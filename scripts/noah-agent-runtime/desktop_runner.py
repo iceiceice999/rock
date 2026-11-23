@@ -59,8 +59,23 @@ def main():
             return 70
         wm = subprocess.Popen(['openbox'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         children.append(wm)
-        if stopping:
-            return 143
+        # Do not race the first application with the window manager's initial
+        # reparent/map pass. A display socket alone is not a ready desktop.
+        managed = False
+        for _ in range(50):
+            if stopping or display.poll() is not None or wm.poll() is not None:
+                break
+            try:
+                prop = subprocess.run(['xprop', '-root', '_NET_SUPPORTING_WM_CHECK'], env=env,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=1)
+                managed = prop.returncode == 0 and b'window id # 0x' in prop.stdout
+            except subprocess.TimeoutExpired:
+                pass
+            if managed:
+                break
+            time.sleep(0.1)
+        if not managed or stopping:
+            return 70
         # Input/output is the existing Noah protocol, not a new network port.
         # Add the source directory only in the guest; the host never imports it.
         if probe:

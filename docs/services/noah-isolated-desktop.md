@@ -17,6 +17,8 @@
 
 `noah-terminal/1` は従来通り変更しない。画面用もネットワークは `none`、外部アカウント・hostのcookieやファイルを渡さない。インターネットを使うブラウザAgent、任意依存の導入、macOS/Windows固有アプリ、閲覧専用viewerは後続の対応が必要。すべての既存Agentが変更なしで動くとは表示しない。
 
+接続時に実imageでTkの起動probeを通す。実行時もXvfbとwindow managerの準備ができるまでentrypointを起動せず、いずれかが終了した場合はAgentを停止する。
+
 仮想画面はcontainer内でのみ作る。`DISPLAY=:99` はguest起動器が内部で設定し、外側の起動引数からDISPLAYやsocketを渡すことは禁止する。画面の数値・サイズ・起動commandをアップロード定義から変更できない。
 
 ## 検証

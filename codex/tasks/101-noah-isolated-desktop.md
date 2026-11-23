@@ -13,6 +13,8 @@
 ## 合格条件と状態
 
 - 実装済み: 共通契約、runtime、登録UI、起動検査、閉じた画面と独立したWork処理の回帰試験。
-- 検証済み: `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` 終了0（主テスト4,591成功・4 skip）。Noah関連577/577、起動引数19/19、guest lifecycle 6試験も成功。最終の入力検査修正後は関連12試験・typecheck・lintを再確認。
-- 検証中: 実VMでのGUI入力・画面取得・停止。host前面・clipboardの非干渉観測は未受入。
-- PR未作成。対応範囲の拡大と全Agent対応・実機受入を混同しない。
+- 検証済み: `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` 終了0（主テスト4,591成功・4 skip）。Noah関連577/577、起動引数19/19、guest lifecycle 7試験も成功。入力検査修正後に関連12試験・typecheck・lint、実測で見つけたwindow manager準備競合の修正後に関連18試験・lintを再確認。
+- 実測成功: 同じMacの既存Colima VMで合成Tkウィンドウへのxdotool入力、scrot画面取得、non-root、host home/input device/daemon socket非共有、取消後のcontainer消滅を確認。実行imageは `sha256:5f9639825a748e0979ef835cef6abfbe8c2494418dbd7e82ee556b854984bc67`。
+- hostの補助観測: 合成試験の前後で前面アプリPID・ポインタ位置・clipboard更新回数が一致。画面画像・入力内容・clipboard本文は取得していない。前後比較であり連続監視や全アプリ受入ではない。
+- 再実行: `NOAH_TEST_ENGINE_HOME=<既存Noah専用Colimaの絶対パス> node --experimental-strip-types scripts/check-noah-desktop.mjs --live`。初回はimageを構築する。保存先を省略すると既存の既定保存先を使う。
+- ✅ 初期実装・合成GUI実測: [PR #29](https://github.com/iceiceice999/rock/pull/29)。Mac/Windows専用アプリ・外部サイト・任意依存・viewer・別Mac受入・配布更新は未対応/未実施。全Agent対応や本番受入を意味しない。

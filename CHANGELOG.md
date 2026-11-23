@@ -1,6 +1,6 @@
 ## 2026-11-23
 
-- NoahにAgent共通の専用仮想画面を追加（`noah-desktop/1`、登録・接続・Work）。hostへ画面・入力を渡さない起動検査、停止と画面を閉じた後の成果保存を回帰検証。全体verify成功、GUI実測中（task101、PR未作成）。
+- NoahにAgent共通の専用仮想画面を追加（`noah-desktop/1`、登録・接続・Work）。hostへ画面・入力を渡さない起動検査、停止と画面を閉じた後の成果保存を回帰検証。全体verify成功、実VM内の入力・画面取得・停止を実測。初期対応はLinux/Python（[PR #29](https://github.com/iceiceice999/rock/pull/29)、task101）。
 
 ## 2026-11-21
 

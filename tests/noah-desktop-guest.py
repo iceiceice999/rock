@@ -52,6 +52,8 @@ class GuestTests(unittest.TestCase):
         def run(args, **kwargs):
             if args[0] == 'xdpyinfo':
                 return SimpleNamespace(returncode=1 if mode == 'startup-failure' else 0)
+            if args[0] == 'xprop':
+                return SimpleNamespace(returncode=0, stdout=b'' if mode == 'wm-not-ready' else b'window id # 0x20000b')
             return SimpleNamespace(returncode=0)
 
         def sleep(_seconds):
@@ -105,6 +107,12 @@ class GuestTests(unittest.TestCase):
         self.assertIn('tkinter', commands[-1][0][-1])
         self.assertNotIn('runpy', commands[-1][0][-1])
         self.assertTrue(all(c.returncode is not None for c in children))
+
+    def test_window_manager_must_be_ready_before_the_agent(self):
+        result, children, commands = self.run_guest('wm-not-ready')
+        self.assertEqual(result, 70)
+        self.assertEqual(len(commands), 2)
+        self.assertTrue(all(c.terminated for c in children))
 
     def test_loss_of_display_or_window_manager_stops_agent(self):
         for mode in ('display-loss', 'wm-loss'):

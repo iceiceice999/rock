@@ -20,18 +20,21 @@ try {
   assert.equal(result.exitCode, 0);
   assert.ok(Object.values(JSON.parse(result.text)).every(value => value === true));
   const before = new Set(await containers()), controller = new AbortController();
+  let finished = false;
   const pending = runtime.run('hold-for-stop', AbortSignal.any([signal, controller.signal])).then(
-    () => ({ succeeded: true }), error => ({ error }));
+    () => { finished = true; return { succeeded: true }; }, error => { finished = true; return { error }; });
   let launched;
   try {
-    for (let n = 0; n < 100; n++) {
+    const deadline = Date.now() + 60000;
+    while (Date.now() < deadline && !finished) {
       const current = (await containers()).filter(name => !before.has(name));
       if (current.length === 1 && (await docker(['top', current[0]])).includes('desktop_runner.py')) {
         const processes = await docker(['top', current[0]]);
         if (processes.includes('Xvfb') && processes.includes('runpy')) { launched = current[0]; break; }
       }
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise(resolve => setTimeout(resolve, 250));
     }
+    if (finished && !launched) throw (await pending).error || new Error('The stop probe exited before cancellation');
     assert.ok(launched, 'A live guest display and agent must exist before cancellation');
   } finally { controller.abort(); await pending; }
   const stopped = await pending;
