@@ -21,6 +21,8 @@
 
 ## 1. 一周の流れ（公開入口は Eve と Noah）
 
+2026-11-23の本人指示: Noahが扱うAgentの画面操作は、同じPC内の専用仮想環境で行う。本人の画面・入力を共用しない。[専用仮想画面](../services/noah-isolated-desktop.md)の共通実行契約を既存のMac runnerとWorkへ接続し、未対応Agentは準備待ちとして示す。仮想環境の実機受入とコード検証は区別する。
+
 ```mermaid
 sequenceDiagram
   participant U as 本人（mii / スマホ / Pro）

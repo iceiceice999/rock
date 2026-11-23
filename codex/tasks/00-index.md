@@ -107,5 +107,6 @@
 
 | # | ファイル | 一言 | 状態 |
 | --- | --- | --- | --- |
+| 101 | [101-noah-isolated-desktop.md](101-noah-isolated-desktop.md) | Agent共通の専用仮想画面・本人の画面を占有しない実行 | 実装中・PR未作成 |
 | 99 | [99-noah-result-data.md](99-noah-result-data.md) | 成果の本人用検索・出力と同意付き運営提供・撤回 | ✅ PR #334 |
 | 100 | [100-noah-standalone-ui.md](100-noah-standalone-ui.md) | Noahの専用UI・登録Agent・利用人数/王冠/コメント・実行中タブ・Macアプリで接続・100人試用と既存MVPの設計照合・開発者向けメール相談 | ✅ PR #337 |

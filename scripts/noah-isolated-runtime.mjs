@@ -7,6 +7,7 @@ import { TERMINAL_SURFACE } from '../lib/noah-terminal-contract.mjs';
 import { MODEL, LIMITS, modelFor, limitsFor, validArtifactName } from './noah-execution-recipes.mjs';
 import { getNoahModelManager } from './noah-model-manager.mjs';
 import { noahModel } from '../lib/noah-model-catalog.mjs';
+import { auditNoahContainerArgs, auditNoahVmArgs } from '../lib/noah-screenless-audit.mjs';
 
 const localEnv = () => ({ PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8' });
 const engineHomes=new Map();
@@ -15,12 +16,22 @@ export const engineHome = root => engineHomes.get(path.resolve(root))??path.join
 export const engineSocket = root => `unix://${engineHome(root)}/noah-exec/docker.sock`;
 const docker = (root, args, options = {}) => runCommand('docker', ['--host', engineSocket(root), ...args], { env: localEnv(), ...options });
 let engineStarting;
+export function engineArgs() {
+  return ['start', 'noah-exec', '--activate=false', '--ssh-config=false', '--mount', 'none', '--cpus', '2', '--memory', '4', '--disk', '40', '--root-disk', '10', '--runtime', 'docker', '--vm-type', 'vz', '--binfmt=false', '--network-address=false', '--network-host-addresses=false'];
+}
+export function assertNoahContainerArgs(args, options = {}) {
+  const violations = auditNoahContainerArgs(args, options);
+  if (violations.length) throw new InstallError('本人の画面を保護する実行条件を満たしていません: ' + violations.join(' / '));
+  return args;
+}
 export async function ensureEngine(root, signal) {
   try { await docker(root, ['info', '--format', '{{.ServerVersion}}'], { signal, timeout: 5000 }); return; } catch { signal.throwIfAborted(); }
   if (!engineStarting) engineStarting = (async () => {
     // Colima ignores COLIMA_HOME if the directory does not already exist.
     await mkdir(engineHome(root), { recursive: true, mode: 0o700 });
-    await runCommand('colima', ['start', 'noah-exec', '--activate=false', '--ssh-config=false', '--mount', 'none', '--cpus', '2', '--memory', '4', '--disk', '40', '--root-disk', '10', '--runtime', 'docker', '--vm-type', 'vz', '--binfmt=false', '--network-address=false', '--network-host-addresses=false'],
+    const args = engineArgs();
+    if (auditNoahVmArgs(args).length) throw new InstallError('本人の端末から分離したVMを準備できません。');
+    await runCommand('colima', args,
       { env: { ...localEnv(), COLIMA_HOME: engineHome(root), COLIMA_CACHE_HOME: path.join(root, 'work/runtime-state/noah-engine/cache') }, timeout: 300000 });
   })().finally(() => { engineStarting = null; });
   await engineStarting; signal.throwIfAborted();
@@ -96,6 +107,7 @@ export function runIsolated({ root, image, recipe, prompt, probe = false, signal
 export function runIsolatedProtocol({ root, args, request, probe = false, signal, onModel = async () => {}, model,
   seconds = 240, requireModel = true, spawnProcess = spawn }) {
   signal.throwIfAborted();
+  assertNoahContainerArgs(args);
   const name = args[args.indexOf('--name') + 1];
   return new Promise((resolve, reject) => {
     const child = spawnProcess('docker', ['--host', engineSocket(root), ...args], { env: localEnv(), stdio: ['pipe', 'pipe', 'pipe'] });
