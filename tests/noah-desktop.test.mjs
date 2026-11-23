@@ -49,9 +49,50 @@ void test('fixed desktop connection preserves revocation and owner-scoped stop',
   for (let i = 0; i < 100 && (await installations.get(scope, id)).busy; i++) await new Promise(r => setTimeout(r, 1));
   const connected = await installations.get(scope, id);
   assert.equal(connected.state, 'connected'); assert.match(connected.message, /仮想画面/); assert.deepEqual(definition, runtime);
+  assert.match(connected.message, /ローカルLinux\/Pythonの試作/);
+  assert.match(connected.message, /macOS・Windows専用アプリ、外部サイトの操作は未対応/);
   await assert.rejects(installations.execution('other', id));
   revoked = true; await assert.rejects(installations.execution(scope, id), /revoked/);
   await installations.disconnect(scope, id); assert.equal(stopped, 1); await installations.close();
+});
+void test('desktop preparation failure denies execution without replacing or stopping another task', async t => {
+  const template = noahTerminalTemplate('python');
+  const desktopId = randomUUID(), terminalId = randomUUID(), scope = 'owner';
+  let desktopAttempts = 0, desktopRuns = 0, terminalStops = 0;
+  const terminal = { execution: { image: 'sha256:' + 'b'.repeat(64) },
+    run: async () => ({ text: 'original task remains usable', files: [], exitCode: 0 }),
+    stop: async () => { terminalStops++; } };
+  const installations = createTerminalInstallations({ root: '/unused', prepare: async input => {
+    if (input.definition.schema === 'noah-desktop/1') { desktopAttempts++; throw new Error('Synthetic display preparation failure'); }
+    return terminal;
+  } });
+  t.after(() => installations.close());
+  const load = (id, definition) => async () => ({ bytes: template.bytes, agent: { id, uploadState: 'ready',
+    manifest: { ...template.manifest, runtime: definition }, manifestSha256: 'a'.repeat(64),
+    source: { name: template.name, sha256: sha256(template.bytes) } } });
+  const settle = async id => {
+    for (let n = 0; n < 100; n++) {
+      const state = await installations.get(scope, id);
+      if (!state.busy) return state;
+      await new Promise(resolve => setTimeout(resolve, 1));
+    }
+    assert.fail('connection did not settle');
+  };
+  await installations.connect(scope, terminalId, load(terminalId, template.manifest.runtime));
+  assert.equal((await settle(terminalId)).state, 'connected');
+  await installations.connect(scope, desktopId, load(desktopId, runtime));
+  const failed = await settle(desktopId);
+  assert.equal(failed.state, 'failed'); assert.equal(failed.busy, false); assert.equal(failed.execution, undefined);
+  assert.match(failed.message, /Synthetic display preparation failure/);
+  assert.match(failed.message, /ローカルLinux\/Pythonの試作/);
+  assert.match(failed.message, /macOS・Windows専用アプリ、外部サイトの操作は未対応/);
+  assert.match(failed.message, /本人の画面で代わりに実行することはありません。元の作業を続けられます/);
+  await assert.rejects(async () => { const ready = await installations.execution(scope, desktopId); desktopRuns++; await ready.run('unused'); });
+  assert.equal(desktopAttempts, 1); assert.equal(desktopRuns, 0);
+  assert.equal((await (await installations.execution(scope, terminalId)).run()).text, 'original task remains usable');
+  await installations.disconnect(scope, desktopId);
+  assert.equal(terminalStops, 0);
+  assert.equal((await installations.get(scope, terminalId)).state, 'connected');
 });
 void test('guest startup failure, display loss and cancellation are fail-closed', () => {
   execFileSync('python3', ['-B', 'tests/noah-desktop-guest.py'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 15000, stdio: 'pipe' });

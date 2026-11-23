@@ -49,7 +49,7 @@ AgentごとにNoahで実行完了を確認した利用人数、1アカウント1
 
 閲覧・検索は会員登録なし。外部Agentで登録が必要な場合は `/noah/registration` で必須項目を入力し、次の画面で送信先・内容・規約を確認して登録Agentへ依頼できます。任意項目は展開式、確認から編集への往復は入力を保持し、完了後は元Agentの利用画面へ戻ります。実際の登録先アダプターと秘密設定は未接続で、未設定時は入力欄を出しません。[登録Agentの設定・契約](docs/services/noah-registration-agent.md)。Mac接続など認証が必要な操作ではアカウント確認・ログイン・再確認を案内し、認証後は登録やMac承認の元の画面へ戻ります。登録・接続・実行・停止の本番通し受入と、別Macの実機受入は未完了です。現在の受入範囲と残件は[Noah単体ローンチ](codex/tasks/71-noah-standalone-launch.md)を参照してください。
 
-同じMacで別の作業を続けられるよう、登録ソースの実行に専用の仮想画面を追加しました（[PR #29](https://github.com/iceiceice999/rock/pull/29)）。登録時に「専用の仮想画面（Python）」を選ぶと、既存のColima VM内の仕事専用containerで画面を作り、成果と停止状態をWorkへ返します。本人の画面・入力・clipboardを渡さず、viewerも自動で開きません。初期対応はPython・Tk・xdotool・scrot。Mac/Windows専用アプリ、外部サイトの操作、任意の追加依存は未対応です。起動引数と停止・画面を閉じた後のWork保存を回帰試験に追加し、実VM内の合成GUI入力・画面取得・停止も確認しました。受入範囲と残件は[task 101](codex/tasks/101-noah-isolated-desktop.md)、契約は[専用仮想画面](docs/services/noah-isolated-desktop.md)へ記録します。
+同じMacで別の作業を続けられるよう、登録ソースの実行に専用の仮想画面を追加しました（[PR #29](https://github.com/iceiceice999/rock/pull/29)）。接続状態にも試作・未対応範囲を表示し、準備に失敗した場合は本人画面で代替実行せず元の作業を続けられることを案内します。登録時に「専用の仮想画面（Python）」を選ぶと、既存のColima VM内の仕事専用containerで画面を作り、成果と停止状態をWorkへ返します。本人の画面・入力・clipboardを渡さず、viewerも自動で開きません。初期対応はPython・Tk・xdotool・scrot。Mac/Windows専用アプリ、外部サイトの操作、任意の追加依存は未対応です。起動引数と停止・画面を閉じた後のWork保存を回帰試験に追加し、実VM内の合成GUI入力・画面取得・停止も確認しました。受入範囲と残件は[task 101](codex/tasks/101-noah-isolated-desktop.md)、契約は[専用仮想画面](docs/services/noah-isolated-desktop.md)へ記録します。
 
 接続要件の検査・接続計画・状態遷移の純関数は `lib/noah-connect-requirements.ts` と `lib/noah-connect-plan.ts` に置いています。MVP L2 の開発範囲で、画面・APIとの接続は後続のL5です。計画の計算だけでは権限や利用権は発行しません。
 

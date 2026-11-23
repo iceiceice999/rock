@@ -18,3 +18,12 @@
 - hostの補助観測: 合成試験の前後で前面アプリPID・ポインタ位置・clipboard更新回数が一致。画面画像・入力内容・clipboard本文は取得していない。前後比較であり連続監視や全アプリ受入ではない。
 - 再実行: `NOAH_TEST_ENGINE_HOME=<既存Noah専用Colimaの絶対パス> node --experimental-strip-types scripts/check-noah-desktop.mjs --live`。初回はimageを構築する。保存先を省略すると既存の既定保存先を使う。
 - ✅ 初期実装・合成GUI実測: [PR #29](https://github.com/iceiceice999/rock/pull/29)。Mac/Windows専用アプリ・外部サイト・任意依存・viewer・別Mac受入・配布更新は未対応/未実施。全Agent対応や本番受入を意味しない。
+
+## 2026-11-23 システム設計とのローカル再照合
+
+- 基準: PR #29の `33e08dff28b034d5377d4599073048fdfc8ef54a` と「avokadoシステム設計 2026-11-23」第8節。Daisukeの本人Mac下書き・並行保存の実測は別経路。専用仮想画面の受入は既存Colima/Linux/Pythonの合成GUIだけであり、一般提供・任意Agentの受入へ合算しない。
+- 既存根拠: 登録画面はLinux内のPython、macOS/Windows専用アプリと外部サイトの未対応を表示。guest起動器はXvfb/window managerの準備を待ち、不成立ならentrypointを開始しない。接続失敗時は実行器を返さず、hostへの代替起動経路はない。
+- 最小追補: 登録画面を通らない配布・招待経路でも接続状態に「ローカルLinux/Pythonの試作」「macOS・Windows専用アプリ、外部サイトは未対応」を表示。準備失敗時は依頼の未開始、本人画面で代替実行しないこと、元の作業を続けられることを案内する。
+- 回帰: 準備失敗を注入し、失敗状態・execution非開示・実行拒否・準備の自動再試行なしを確認。別の接続済み作業は実行可能で、失敗した接続の切断後も停止されない。接続済み/失敗時双方に対応範囲が表示される。
+- 今回のローカル検証: `node --experimental-strip-types --test tests/noah-desktop.test.mjs tests/noah-screenless.test.mjs tests/noah-launch-close.test.mjs tests/noah-terminal.test.mjs` 19/19、`python3 -B tests/noah-desktop-guest.py` 7/7、`npm run noah:screenless:check` 19/19。`node_modules/.bin/oxlint scripts/noah-terminal-installations.mjs tests/noah-desktop.test.mjs` 終了0。
+- 追補は別作業先のローカル変更。PR #29の更新・draft解除・push・外部操作・本番反映なし。今回の全体verify・実VM再測定・ブラウザ実表示・連続したhost非干渉観測は未実施。元作業継続の新規証拠は接続管理の合成回帰であり、Daisukeの並行保存や実Mac連続観測とは区別する。
