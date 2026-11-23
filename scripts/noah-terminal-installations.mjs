@@ -42,7 +42,9 @@ export function createTerminalInstallations({ root, prepare = prepareTerminalRun
             prepared.run = (prompt, signal, onCall) => runWithInviteGrant({ run: ({ signal }) => run(prompt, signal, onCall), input: { signal }, expiresAt: agent.invite.expiresAt, revalidate: () => prepared.revalidate() });
           }
           await slot.runtime.revalidate(); slot.controller.signal.throwIfAborted();
-          slot.state = 'connected'; slot.message = '画面を使わない専用環境に接続しました。依頼を入力できます。';
+          slot.state = 'connected'; slot.message = agent.manifest.runtime.schema === 'noah-desktop/1'
+            ? '専用の仮想画面を使う準備ができました。依頼すると専用環境内で起動します。'
+            : '画面を使わない専用環境に接続しました。依頼を入力できます。';
         } catch (e) {
           await slot.runtime?.stop(); slot.runtime = null;
           slot.state = slot.controller.signal.aborted ? 'disconnected' : 'failed'; slot.message = e instanceof Error ? e.message : '接続できませんでした。';

@@ -1,0 +1,10 @@
+FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-tk xvfb xauth x11-utils xdotool scrot openbox \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 agent && useradd -u 10001 -g 10001 -m agent
+COPY desktop_runner.py /opt/noah/desktop_runner.py
+ENV HOME=/home/agent PYTHONDONTWRITEBYTECODE=1
+USER 10001:10001
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/python3", "-I", "-u", "/opt/noah/desktop_runner.py"]
