@@ -1,3 +1,5 @@
+/** Public catalog identity for the official NousResearch/hermes-agent repository. */
+export const NOAH_EVE_HERMES_PROJECT = 'project-a17476e9d7955152138283110c7070bbcee5ac285cd06e6b5165969c461c4cb6';
 /** Operator-reviewed distributions only. Catalog prose never becomes an executable command. */
 export const NOAH_CLOUD_PROFILES = {
   hermes: {
@@ -41,6 +43,13 @@ export function noahCloudSupported(mode?: string): readonly NoahCloudProfile[] {
   return mode === 'free' ? NOAH_FREE_CLOUD_PROFILES : Object.keys(NOAH_CLOUD_PROFILES) as NoahCloudProfile[];
 }
 export const NOAH_FREE_CLOUD_LIMITS = Object.freeze({ dailyJobs: 10, ownerDailyJobs: 3, modelCalls: 4, outputTokens: 1024, modelInputBytes: 32768 });
+/** gpt-oss-20b の neuron（100 万トークンあたり）。https://developers.cloudflare.com/workers-ai/platform/pricing/ （2026-11-24 に確かめた） */
+export const NOAH_CLOUD_NEURONS = Object.freeze({ inputPerMillion: 18182, outputPerMillion: 27273, usdPerThousand: 0.011 });
+/** 使ったトークンの neuron（切り上げ）。 */
+export function noahCloudNeurons(inputTokens: number, outputTokens: number): number {
+  const input = Number.isFinite(inputTokens) && inputTokens > 0 ? inputTokens : 0, output = Number.isFinite(outputTokens) && outputTokens > 0 ? outputTokens : 0;
+  return Math.ceil((input * NOAH_CLOUD_NEURONS.inputPerMillion + output * NOAH_CLOUD_NEURONS.outputPerMillion) / 1e6);
+}
 export const NOAH_CLOUD_LIMITS = Object.freeze({ seconds: 240, modelCalls: 8, promptBytes: 12000, outputBytes: 131072, modelInputBytes: 131072, outputTokens: 2048, files: 12, fileBytes: 32768, totalFileBytes: 65536, dailyJobs: 50, ownerDailyJobs: 10, concurrent: 2 });
 export const NOAH_CLOUD_MODEL = '@cf/openai/gpt-oss-20b';
 export function noahCloudProfile(repository: string): NoahCloudProfile | null {
@@ -52,8 +61,11 @@ export function noahCloudProfile(repository: string): NoahCloudProfile | null {
 }
 export const noahCloudId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
 export type NoahCloudFile = { name: string; base64: string; bytes: number; sha256: string };
-export type NoahCloudResult = { text: string; files: NoahCloudFile[]; exitCode: number; calls: number };
-export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; result?: NoahCloudResult; error?: string; calls: number };
+export const NOAH_EVE_ADVICE_PURPOSE = 'eve-combination-advice' as const;
+export type NoahCloudResult = { text: string; files: NoahCloudFile[]; exitCode: number; calls: number; operationCount?: 0 };
+export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; purpose?: typeof NOAH_EVE_ADVICE_PURPOSE; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; result?: NoahCloudResult; error?: string; calls: number; usage?: NoahCloudUsage };
+/** 1 件で使ったモデルの量（無料のクラウドで数える。有料の Containers 版はまだ数えない）。 */
+export type NoahCloudUsage = { inputTokens: number; outputTokens: number; neurons: number };
 export type NoahCloudConnection = { id: string; profile: NoahCloudProfile; state: 'preparing' | 'connected' | 'failed' | 'disconnected'; revision: number; probeId: string; activeJob: string | null; jobs: string[]; error?: string };
 export async function noahCloudDigest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -87,5 +99,6 @@ export async function noahCloudResult(value: unknown, calls: number): Promise<No
     if (bytes.length !== file.bytes || bytes.length > NOAH_CLOUD_LIMITS.fileBytes || total > NOAH_CLOUD_LIMITS.totalFileBytes || file.sha256 !== digest) throw Error('成果ファイルが保存記録と一致しません。');
     names.add(file.name); files.push({ name: file.name, base64: file.base64, bytes: file.bytes, sha256: file.sha256 });
   }
-  return { text: v.text, files, exitCode: v.exitCode as number, calls };
+  if (v.operationCount !== undefined && (v.operationCount !== 0 || files.length || calls !== 1 || v.exitCode !== 0)) throw Error('相談の実行記録を確認できません。');
+  return { text: v.text, files, exitCode: v.exitCode as number, calls, ...(v.operationCount === 0 ? { operationCount: 0 as const } : {}) };
 }
