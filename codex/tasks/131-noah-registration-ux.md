@@ -34,8 +34,17 @@
 - 全体verifyの全段階を確認: 型・lint、主要テスト5441件成功 / 5件skip / 0失敗、課金と運営Workerのdry-run、各パッケージ試験、本番ビルド、asset照合、ローカルAPI 1918 assertions、CSV保存385 assertions、mission/work/bot整合性が成功。
 - 実行環境: OpenSSL 3をPATHへ指定。独立作業ツリーのためrootに加えて `sites/avocado-mini` と `toolkits/noah-coconala` にlockfileどおり `npm ci --ignore-scripts`。最初のverifyは不足依存で停止し、補完後に `test:noah-coconala` からverify末尾まで同じ順で再実行して終了コード0。テストの削除・緩和はなし。
 - 外部への実登録・決済・公開切替は未実施。実画面確認は合成APIであり、本番受入の証拠にはしない。
-- 実装と検証: [PR #63](https://github.com/iceiceice999/rock/pull/63)（draft、未公開）。
+- 実装と検証: [PR #63](https://github.com/iceiceice999/rock/pull/63)（未公開）。
 
 ### 最新mainとの整合
 
 2026-11-24: main `b17aa5b684` を取り込み、CHANGELOG・タスク一覧・決定事項の両側の追記を保全して競合を解消。登録関連コードの競合なし。取り込み後のtypecheck・lint:product・登録/プロフィール/Agent詳細/翻訳等の関連テスト84件は成功。上記の全体verifyは取り込み前の実施記録であり、取り込み後は関連範囲を再検証した。公開範囲の回答待ちで、mainへのマージ・公開は未実施。
+
+### 2026-11-26 再確認
+
+本人の同じ要望に対し、未マージのPR #63を最新main `141fdb18792a2ab4d197896fd292aa653c8f9122` に合わせた。記録文書3件の競合は両側を残して解消し、登録関連のコードに競合がないことを確認した。
+
+- `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify`: 全チェーンを1回の実行で終了コード0。主要テスト5464成功・5 skip・0失敗。型・lint、課金dry-run、独立パッケージ試験、本番向けビルド、asset、API、mission/work/botの確認まで通過。
+- Chromeの390px / 1280px: 各幅で合成登録4回・プロフィール保存1回、JavaScriptエラー0。保存なし、編集、保存情報だけでの再利用、任意メールの入力検証、元Agentへの復帰を再確認。
+- 画面検証のコマンドは上記と同じ。今回は `NOAH_TEST_URL=http://127.0.0.1:5197` を使用し、Playwrightは `toolkits/noah-coconala/node_modules/playwright-core` を指定した。
+- mainへのマージ・本番公開・外部への実登録と実決済は未実施。登録UXをレビュー可能なPRとして提出する。
