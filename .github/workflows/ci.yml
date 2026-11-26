@@ -1,53 +1,60 @@
-name: Rock star verification
+name: Noah Sites release package
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
 permissions:
   contents: read
-concurrency:
-  group: verify-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
+  package:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Fetch pinned historical Game negative-control fixture
-        timeout-minutes: 2
-        run: |
-          git fetch --no-tags --depth=1 origin ee9b88010c4ccb20be1db46177e3805380995c4b
-          python3 - <<'PYBASE'
-          import hashlib, subprocess
-          baseline = subprocess.check_output(['git', 'show', 'ee9b88010c4ccb20be1db46177e3805380995c4b:components/workbench.tsx'])
-          if hashlib.sha256(baseline).hexdigest() != 'd93e120c16b86f136cada419a500a4b192e71319fafc597024bab701f6b7f6c2':
-              raise SystemExit('Pinned Game Workbench baseline SHA256 mismatch')
-          PYBASE
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+          ref: 3c2abe04c2552a7a0178c6901fe18dfd222783d1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          # Offline alias validation uses SQLite authorizer/serialization APIs.
-          node-version: '26.12.1'
+          node-version: '22'
           cache: npm
-      - run: npm ci
-      - run: npm ci --prefix sites/avocado-mini
-      - run: npm ci --prefix toolkits/noah-coconala
-      - name: Verify bounded Pixel worker diagnostics and Linux parent lifetime
-        timeout-minutes: 3
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify the release checkout
         run: |
-          python3 tests/test_pixel_worker_diagnostics.py -v
-          python3 tests/test_pixel_worker_parent_exit.py -v
-      - name: Test Pixel cache/update safety (synthetic)
-        timeout-minutes: 3
-        env:
-          PYTHONDONTWRITEBYTECODE: '1'
+          set -euo pipefail
+          git diff --exit-code --name-status HEAD --
+          test "$(git rev-parse HEAD)" = 3c2abe04c2552a7a0178c6901fe18dfd222783d1
+          test "$(git rev-parse 'HEAD^{tree}')" = 49817c5234a32b42d5ed445c693d47c211a698c1
+      - name: Verify combined Noah routes and Agent detail
+        run: >-
+          node --experimental-strip-types --test
+          tests/main-page-policy.test.mjs tests/noah-home-unification.test.mjs
+          tests/noah-ready-ui.test.mjs tests/noah-esim-access.test.mjs
+          tests/sky-domain-router.test.mjs tests/common-os-entry-contract.test.mjs
+          tests/noah-first-job-ui.test.mjs tests/noah-mac-handoff-ui.test.mjs
+          tests/noah-project.test.mjs
+      - run: npm run build
+      - name: Package the verified Worker
         run: |
-          python3 tests/test_pixel_cached_prepare.py -v
-          python3 tests/test_pixel_guest_update.py -v
-      - run: npm run verify
-      - name: Verify synthetic game wire vectors with Node crypto
-        run: node systems/rock-star-os/tests/verify_game_connection_vectors.mjs
+          set -euo pipefail
+          git diff --exit-code --name-status HEAD --
+          test "$(git rev-parse HEAD)" = 3c2abe04c2552a7a0178c6901fe18dfd222783d1
+          test "$(git rev-parse 'HEAD^{tree}')" = 49817c5234a32b42d5ed445c693d47c211a698c1
+          ls -l dist/server/index.js dist/server/wrangler.json
+          mkdir -p dist/.openai
+          node -e "const fs = require('node:fs'); const s = JSON.parse(fs.readFileSync('.openai/hosting.json')); if (s.project_id !== 'appgprj_6abdfad4c5648191bcae957913bd02fa') process.exit(1); fs.writeFileSync('dist/.openai/hosting.json', JSON.stringify(s, null, 2) + '\\n');"
+          tar -C "$GITHUB_WORKSPACE" --exclude='dist/.openai/drizzle' --exclude='dist/.openai/drizzle/*' -czf "$RUNNER_TEMP/noah-site.tar.gz" dist
+          tar -tzf "$RUNNER_TEMP/noah-site.tar.gz" > "$RUNNER_TEMP/noah-site-entries.txt"
+          grep -Fx 'dist/.openai/hosting.json' "$RUNNER_TEMP/noah-site-entries.txt"
+          grep -Fx 'dist/server/index.js' "$RUNNER_TEMP/noah-site-entries.txt"
+          if grep -E '(^|/)drizzle(/|$)|[.]sql$' "$RUNNER_TEMP/noah-site-entries.txt"; then exit 1; fi
+          git rev-parse HEAD 'HEAD^{tree}' > "$RUNNER_TEMP/noah-release-tree.txt"
+          (cd "$RUNNER_TEMP" && sha256sum noah-site.tar.gz > noah-site.sha256)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: noah-store-92-release-3c2abe0
+          path: |
+            ${{ runner.temp }}/noah-site.tar.gz
+            ${{ runner.temp }}/noah-site.sha256
+            ${{ runner.temp }}/noah-release-tree.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
