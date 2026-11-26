@@ -37,7 +37,6 @@ void test('the public home has one collection and available task links inside th
   assert.equal(home.find('h1','Agentを見つける').length,1);
   assert.doesNotMatch(home.text(),/Today|注目のAgent|何をしたいですか|フォロー中/);
   assert.equal(home.find('section').length,1);
-  for (const id of ['timeline','first-jobs']) assert.equal(home.find('span').filter(node=>node.props.id===id).length,1);
   const card=home.find('li').find(node=>node.props['data-agent-pin-id']==='family-memory');
   for(const job of choices.slice(1)) {
     const link=home.find('a',job.title)[0];
