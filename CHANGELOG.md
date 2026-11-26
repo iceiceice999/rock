@@ -1,4 +1,6 @@
 ## 2026-11-26
+
+- Noahホームの重複したToday・注目・目的別・タイムラインを単一Agent一覧へ統合。検索・絞り込み・保存・仕事への入口を維持（task140、PR作成前）。
 - Noahの既存12画面に星座名の短いURLを割り当て、人型アイコンと旧プロフィールURLを `/aries` に接続（task139、[PR #89](https://github.com/iceiceice999/rock/pull/89)）。
 
 - Noah全画面の左ナビと常設下タブを撤去し、全項目を右上の「… メニュー」へ統合（task140、[PR #93](https://github.com/iceiceice999/rock/pull/93)）。
