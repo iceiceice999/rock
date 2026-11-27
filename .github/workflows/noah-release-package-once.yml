@@ -1,0 +1,73 @@
+name: Noah release package (isolated)
+
+on:
+  push:
+    branches: [codex/noah-release-package-20261128]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Select main containing both release PRs
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixes=5a52aa746dafcf90e3bb2987cad0ea29a6bedb6b
+          health=5c528ca48f739d6397c87be6a40178e6ffb04f80
+          for attempt in {1..36}; do
+            git fetch --quiet --depth=32 origin main
+            if git merge-base --is-ancestor "$fixes" FETCH_HEAD && git merge-base --is-ancestor "$health" FETCH_HEAD; then
+              git -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
+              git rev-parse HEAD 'HEAD^{tree}' > "$RUNNER_TEMP/noah-source.txt"
+              break
+            fi
+            sleep 20
+          done
+          test -s "$RUNNER_TEMP/noah-source.txt"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.12.1'
+          cache: npm
+      - name: Build exactly the selected main
+        run: |
+          npm ci
+          npm run build
+          npm run private:check
+          git diff --exit-code HEAD --
+        env:
+          CI: 'true'
+      - name: Package with the already deployed v267 migration lineage
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous=6745d3dd39b3a895f7b21ef9df3da2182f06fbc2
+          mkdir "$RUNNER_TEMP/noah-release"
+          git fetch --quiet --depth=1 origin "$previous"
+          git archive "$previous" drizzle-main | tar -x -C "$RUNNER_TEMP/noah-release"
+          mv dist/.openai/drizzle "$RUNNER_TEMP/noah-release/unpublished-migrations"
+          cp -R "$RUNNER_TEMP/noah-release/drizzle-main" dist/.openai/drizzle
+          diff -qr "$RUNNER_TEMP/noah-release/drizzle-main" dist/.openai/drizzle
+          cp "$RUNNER_TEMP/noah-source.txt" "$RUNNER_TEMP/noah-release/source.txt"
+          test -f dist/.openai/hosting.json
+          test -f dist/server/index.js
+          test -z "$(find dist -type l -print -quit)"
+          tar -czf "$RUNNER_TEMP/noah-release/site.tar.gz" dist
+          sha256sum "$RUNNER_TEMP/noah-release/site.tar.gz" | cut -d ' ' -f 1 > "$RUNNER_TEMP/noah-release/sha256.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: noah-main-release-package
+          path: |
+            ${{ runner.temp }}/noah-release/source.txt
+            ${{ runner.temp }}/noah-release/sha256.txt
+            ${{ runner.temp }}/noah-release/site.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
