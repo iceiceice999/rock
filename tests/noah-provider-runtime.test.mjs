@@ -16,7 +16,7 @@ import {
 } from '../lib/noah-gradio.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 const projectId = 'project-' + 'a'.repeat(64),
-  origin = 'https://example-demo.hf.space';
+  origin = 'https://example-demo.hf.space', sha = 'b'.repeat(40);
 const info = () => ({
   named_endpoints: {
     '/predict': {
@@ -65,9 +65,15 @@ function setup(t, overrides = {}) {
         id: 'example/demo',
         private: false,
         sdk: 'gradio',
+        sha,
+        siblings: [{ rfilename: 'app.py' }],
         host: origin,
         runtime: { stage: 'RUNNING' },
       });
+    if (url.startsWith('https://huggingface.co/api/spaces/example/demo/tree/' + sha + '?'))
+      return Response.json([{ path: 'app.py', type: 'file', size: 100, securityFileStatus: {
+        status: state.scanStatus ?? 'safe', avScan: { status: state.scanStatus ?? 'safe' },
+      } }]);
     if (url === origin + '/config') return Response.json({ version: '6.15.1' });
     if (url === origin + '/gradio_api/info') return Response.json(state.info);
     if (url === origin + '/gradio_api/call/predict') {
@@ -213,6 +219,16 @@ void test('the provider schema and saved permission are checked again before dis
   await allowed.run();
   assert.equal(w.state.posts.length, 0);
 });
+void test('a new malware finding after acceptance stops the Gradio POST', async t => {
+  const w = setup(t);
+  const accepted = await w.runtime.accept('owner-a', false, await w.input());
+  w.state.scanStatus = 'unsafe';
+  await accepted.run();
+  const { noahRemote } = await w.runtime.get('owner-a', accepted.job.id);
+  assert.equal(noahRemote.state, 'failed');
+  assert.match(noahRemote.error, /マルウェア検査/);
+  assert.equal(w.state.posts.length, 0);
+});
 void test('a lost submission response becomes unknown and never retries an external POST', async (t) => {
   const w = setup(t, { lost: true }),
     input = await w.input(),
@@ -344,6 +360,16 @@ void test('public metadata cannot redirect a runtime to another host, private Sp
       }),
     );
     assert.equal(calls, 1);
+  }
+});
+void test('Gradio source screening rejects a finding or pending scan before reaching the Space', async () => {
+  for (const [status, expected] of [['unsafe', 422], ['queued', 503]]) {
+    await assert.rejects(prepareProvider('example/demo', async url => {
+      if (url === 'https://huggingface.co/api/spaces/example/demo')
+        return Response.json({ id: 'example/demo', private: false, sdk: 'gradio', host: origin, sha, siblings: [{ rfilename: 'app.py' }], runtime: { stage: 'RUNNING' } });
+      assert.ok(url.startsWith('https://huggingface.co/api/spaces/example/demo/tree/' + sha + '?'));
+      return Response.json([{ path: 'app.py', type: 'file', size: 100, securityFileStatus: { status, avScan: { status } } }]);
+    }), error => error.status === expected);
   }
 });
 void test('SSE parser ignores intermediate results, joins split CRLF frames and preserves errors', async () => {

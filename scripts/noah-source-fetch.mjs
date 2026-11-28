@@ -5,6 +5,7 @@ import { createWriteStream, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import path from 'node:path';
+import { huggingFaceScanMessage, inspectHuggingFaceRevision } from '../toolkits/spider-guard/huggingface-scan.mjs';
 import { recipeFor } from './noah-execution-recipes.mjs';
 
 export const ANICCA_PIN = '28e7f3f333474f18b5da51acfe18b063cf727ad0';
@@ -131,15 +132,28 @@ async function acquireArtifact({ plan, directory, signal, progress }) {
   } finally { await rm(staging, { recursive: true, force: true }); }
 }
 
-export async function acquireSource({ plan, directory, signal, progress = async () => {} }) {
+export async function acquireSource({ plan, directory, signal, progress = async () => {}, fetcher = fetch }) {
   if (plan.type === 'artifact') return acquireArtifact({ plan, directory, signal, progress });
   if (plan.type !== 'git' || !/^https:\/\/(github\.com\/[a-z0-9-]+|huggingface\.co\/spaces\/[a-z0-9_-]+)\/[a-z0-9_.-]+\.git$/i.test(plan.url)) throw new InstallError('配布元が確認できません。');
+  const hf = /^https:\/\/huggingface\.co\/spaces\/(.+)\.git$/i.exec(plan.url);
+  const inspect = async (commit, bare, scanSignal) => {
+    const tree = await runGit(['--git-dir', bare, 'ls-tree', '-rz', '--name-only', commit], { signal: scanSignal, maxOutput: 4 * 1024 * 1024 });
+    const files = tree.split('\0').filter(Boolean);
+    if (!hf) return { files };
+    await progress('fetching', 'Spider が Hugging Face の固定版のマルウェア検査結果を確認しています。');
+    const malwareScan = await inspectHuggingFaceRevision({ kind: 'spaces', repository: hf[1], commit, paths: files, fetcher, signal: scanSignal });
+    if (malwareScan.status !== 'passed') throw new InstallError(huggingFaceScanMessage(malwareScan.status), malwareScan.status === 'unverified' ? 503 : 422);
+    return { files, malwareScan };
+  };
   const final = path.join(directory, 'source'), receiptFile = path.join(final, 'receipt.json');
   try {
     const old = JSON.parse(await readFile(receiptFile, 'utf8'));
     if (!matchesSourceReceipt(plan, old) || !/^[a-f0-9]{40}$/.test(old.commit) || await hashFile(path.join(final, 'source.tar')) !== old.sha256) throw new InstallError('保存した本体の内容が一致しません。削除して取り寄せ直してください。');
-    await runGit(['--git-dir', path.join(final, 'repo.git'), 'fsck', '--no-reflogs'], { signal });
-    return old;
+    const bare = path.join(final, 'repo.git');
+    await runGit(['--git-dir', bare, 'fsck', '--no-reflogs'], { signal });
+    if (!hf) return old;
+    const { malwareScan } = await inspect(old.commit, bare, signal);
+    return { ...old, malwareScan };
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const staging = path.join(directory, `.fetch-${randomUUID()}`), bare = path.join(staging, 'repo.git');
@@ -162,8 +176,7 @@ export async function acquireSource({ plan, directory, signal, progress = async 
     const commit = (await runGit(['--git-dir', bare, 'rev-parse', 'FETCH_HEAD^{commit}'], options)).trim();
     if (!/^[a-f0-9]{40}$/.test(commit) || (plan.pin && commit !== plan.pin)) throw new InstallError('配布版が一致しません。');
     await runGit(['--git-dir', bare, 'fsck', '--no-reflogs'], options);
-    const tree = await runGit(['--git-dir', bare, 'ls-tree', '-r', '--name-only', commit], { ...options, maxOutput: 4 * 1024 * 1024 });
-    const files = tree.split('\n');
+    const { files, malwareScan } = await inspect(commit, bare, combined);
     const detected = ['Dockerfile', 'docker-compose.yml', 'compose.yaml', 'pyproject.toml', 'requirements.txt', 'package.json', 'SKILL.md', 'README.md'].filter(f => files.includes(f));
     const archive = path.join(staging, 'source.tar');
     const child = spawn('git', gitArgs(['--git-dir', bare, 'archive', '--format=tar', commit]), { env: gitEnvironment(), stdio: ['ignore', 'pipe', 'ignore'], signal: combined });
@@ -175,7 +188,7 @@ export async function acquireSource({ plan, directory, signal, progress = async 
     } }), createWriteStream(archive, { flags: 'wx', mode: 0o600 }), { signal: combined });
     try { await Promise.all([exited, transfer]); } catch (e) { child.kill('SIGKILL'); await Promise.allSettled([exited, transfer]); throw e; }
     combined.throwIfAborted();
-    const receipt = { url: plan.url, commit, sha256: hash.digest('hex'), bytes: size, detected, receivedAt: new Date().toISOString() };
+    const receipt = { url: plan.url, commit, sha256: hash.digest('hex'), bytes: size, detected, ...(malwareScan && { malwareScan }), receivedAt: new Date().toISOString() };
     await writeFile(path.join(staging, 'receipt.json'), JSON.stringify(receipt), { mode: 0o600 });
     await rename(staging, final);
     return receipt;

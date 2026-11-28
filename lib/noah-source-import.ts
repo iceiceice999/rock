@@ -1,3 +1,4 @@
+import { huggingFaceScanMessage, inspectHuggingFaceRevision, type HuggingFaceScanReceipt } from '../toolkits/spider-guard/huggingface-scan.mjs';
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { safeNoahSourcePath, writeNoahArchive, type NoahArchiveFile } from './noah-source-archive.ts';
 
@@ -44,6 +45,7 @@ export async function importNoahSource(input: unknown, fetcher: typeof fetch = f
   }
   const readJson = async (url: string) => object(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await read(url, 1024 * 1024))));
   let commit: unknown, paths: string[];
+  let malwareScan: HuggingFaceScanReceipt | undefined;
   const excluded = new Set<string>();
   const repoPath = `${repository.owner}/${repository.repo}`;
   if (repository.provider === 'github') {
@@ -62,6 +64,9 @@ export async function importNoahSource(input: unknown, fetcher: typeof fetch = f
     if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit) || !Array.isArray(metadata.siblings)) throw fail('固定commitとファイル一覧を確認できません。', 422);
     if (metadata.gated || metadata.private) throw fail('非公開・利用条件付きのリポジトリは本人用の接続が必要です。', 422);
     paths = metadata.siblings.map(object).map(f => typeof f.rfilename === 'string' ? f.rfilename : '');
+    const scan = await inspectHuggingFaceRevision({ kind: repository.kind, repository: repoPath, commit, paths, fetcher, signal });
+    if (scan.status !== 'passed') throw fail(huggingFaceScanMessage(scan.status), scan.status === 'unverified' ? 503 : 422);
+    malwareScan = scan;
   }
   const selected = paths.filter(name => sourceFile(name) && !excluded.has(name)).sort();
   if (!selected.length || selected.length > 32 || new Set(selected.map(p => p.toLowerCase())).size !== selected.length) throw fail('URLから取得できるコードは1〜32ファイルです。必要なコードをZIPで選んで追加してください。', 413);
@@ -74,7 +79,7 @@ export async function importNoahSource(input: unknown, fetcher: typeof fetch = f
     total += bytes.length;
     files.push({ name, bytes, os: 3, attrs: 0o100644 << 16 }); records.push({ name, bytes: bytes.length, sha256: await noahSha256(bytes) });
   }
-  const record = { schema: 'noah-source-import/1', url: repository.url, commit, scope: 'source-files-only', omittedFiles: paths.length - selected.length, files: records };
+  const record = { schema: 'noah-source-import/1', url: repository.url, commit, scope: 'source-files-only', ...(malwareScan && { malwareScan }), omittedFiles: paths.length - selected.length, files: records };
   files.push({ name: 'noah-import.json', bytes: new TextEncoder().encode(JSON.stringify(record, null, 2)), attrs: 0o100644 << 16, os: 3 });
   return { bytes: writeNoahArchive(files), name: `${repository.repo.slice(0, 80)}-${commit.slice(0, 8)}.zip`, record };
 }

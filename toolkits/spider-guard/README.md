@@ -26,3 +26,9 @@ The four code-rule families flag places to review, not proven vulnerabilities:
 - Disabling server-certificate verification changes the TLS trust check. Review the actual API and configuration. [Node.js TLS options](https://nodejs.org/api/tls.html).
 
 Aliases, interpolation, dynamic construction, incomplete syntax and external dependencies can be missed. Comments/strings are masked for code rules, while secret/PII checks still inspect them. A clean report does not establish safety, intercept a running program or activate OS-wide protection. The separate native `security.inspectCode` endpoint and existing Platform guard retain their own authentication and execution boundaries; see [scope, usage and validation](../../docs/spider-guard.md).
+
+## Hugging Face Agent screening
+
+Noah consults [Hugging Face malware scan metadata](https://huggingface.co/docs/hub/en/security-malware) for a fixed commit before importing code, storing or reusing a Mac source checkout, or preparing a public Gradio Space connection. Spider reads the Hub tree without sending credentials or running repository code. A finding, missing antivirus result, incomplete coverage, or scan API failure stops the operation. ZIP imports and local acquisitions compare the Hub file list with the source manifest and return a scan receipt for that commit. Reconnecting checks the current Hub result again. Repositories beyond 12 tree pages of up to 50 entries, or with files at the Hub scanner’s 2 GB limit, stop with a size or file-count error.
+
+The receipt describes the Hub's scan coverage for repository files. A hosted Gradio Space can serve a different build or load external dependencies at runtime. The check does not attest to those live bytes or dependencies.

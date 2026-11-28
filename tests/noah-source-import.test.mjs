@@ -53,6 +53,13 @@ function providerFixture(provider = 'github', extra = {}) {
     requests.push({ url, init }); assert.equal(init.redirect, 'manual'); assert.equal(init.headers.Authorization, undefined);
     if (url.includes('/commits/')) return Response.json({ sha });
     if (url.includes('/git/trees/')) return Response.json({ truncated: false, tree: ['agent.ts', 'LICENSE', 'model.safetensors'].map(path => ({ path, type: 'blob', mode: '100644' })), ...extra });
+    if (url.includes('/tree/')) {
+      assert.ok(url.includes('/tree/' + sha));
+      return Response.json(['agent.ts', 'LICENSE', 'model.safetensors'].map(path => ({
+        path, type: 'file', size: 100,
+        securityFileStatus: { status: 'safe', avScan: { status: 'safe' } },
+      })));
+    }
     if (url.includes('/revision/')) return Response.json({ sha, siblings: ['agent.ts', 'LICENSE', 'model.safetensors'].map(rfilename => ({ rfilename })), ...extra });
     assert.ok(url.includes(sha), 'all file URLs must be pinned to resolved commit');
     return new Response(url.endsWith('LICENSE') ? 'MIT license fixture' : source);
@@ -63,10 +70,24 @@ void test('both providers import immutable source bytes with provenance; weights
   for (const provider of ['github', 'huggingface']) {
     const fixture = providerFixture(provider), result = await importNoahSource(fixture.input, fixture.fetcher);
     assert.equal(result.record.commit, sha); assert.equal(result.record.omittedFiles, 1); assert.equal(result.record.scope, 'source-files-only');
+    assert.equal(result.record.malwareScan?.status, provider === 'huggingface' ? 'passed' : undefined);
     assert.equal(result.record.files.length, 2); assert.ok(fixture.requests.every(r => !r.url.includes('safetensors')));
     const files = readNoahArchive(result.bytes); assert.equal(files.length, 3);
     assert.equal(JSON.parse(text(files.find(f => f.name === 'noah-import.json').bytes)).commit, sha);
     assert.equal((await refactorNoahSource(result.name, result.bytes)).report.status, 'refactored');
+  }
+});
+void test('Hugging Face blocks unsafe omitted assets and incomplete scan results before downloading source', async () => {
+  const fixture = providerFixture('huggingface');
+  for (const [scan, status] of [['unsafe', 422], ['queued', 503], [undefined, 503]]) {
+    await assert.rejects(importNoahSource(fixture.input, (url, init) => {
+      assert.ok(!url.includes('/resolve/'));
+      if (!url.includes('/tree/')) return fixture.fetcher(url, init);
+      return Response.json(['agent.ts', 'LICENSE', 'model.safetensors'].map(path => ({
+        path, type: 'file', size: 100,
+        securityFileStatus: { status: 'safe', avScan: { status: path === 'model.safetensors' ? scan : 'safe' } },
+      })));
+    }), error => error.status === status);
   }
 });
 void test('private/gated, truncated listings, oversized file and external redirect never produce a partial artifact', async () => {

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { createInstallationManager, installationMiddleware, catalogLoader } from '../scripts/noah-managed-installations.mjs';
-import { sourcePlan, InstallError, acquireSource, runCommand } from '../scripts/noah-source-fetch.mjs';
+import { sourcePlan, InstallError, acquireSource, runCommand, runGit, sha256 } from '../scripts/noah-source-fetch.mjs';
 import { codexChannel } from '../scripts/noah-managed-adapters.mjs';
 
 const a = 'owner-v1:' + 'a'.repeat(64), b = 'owner-v1:' + 'b'.repeat(64);
@@ -133,6 +133,33 @@ void test('cached source corruption is rejected, and arbitrary download URLs can
   await mkdir(path.join(directory, 'source')); await writeFile(path.join(directory, 'source/source.tar'), 'tampered'); await writeFile(path.join(directory, 'source/receipt.json'), JSON.stringify(receipt));
   await assert.rejects(acquireSource({ plan: { type: 'git', url: receipt.url }, directory }), /一致/);
   await assert.rejects(acquireSource({ plan: { type: 'git', url: 'https://127.0.0.1/secret.git' }, directory }), /配布元/);
+});
+
+void test('cached Hugging Face source receives a fresh scan before reuse', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'noah-source-legacy-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const checkout = path.join(directory, 'checkout');
+  const source = path.join(directory, 'source');
+  await mkdir(source);
+  await runGit(['init', '--template=', checkout]);
+  await writeFile(path.join(checkout, 'app.py'), 'print("hello")');
+  await runGit(['-C', checkout, 'add', 'app.py']);
+  await runGit(['-C', checkout, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'fixture']);
+  const commit = (await runGit(['-C', checkout, 'rev-parse', 'HEAD'])).trim();
+  // Build the local fixture without changing the HTTPS-only production Git environment.
+  await runGit(['-c', 'protocol.file.allow=always', 'clone', '--bare', checkout, path.join(source, 'repo.git')], {
+    env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  const plan = { type: 'git', url: 'https://huggingface.co/spaces/example/demo.git' };
+  await writeFile(path.join(source, 'source.tar'), 'cached fixture');
+  await writeFile(path.join(source, 'receipt.json'), JSON.stringify({ url: plan.url, commit, sha256: sha256('cached fixture') }));
+  const acquire = status => acquireSource({ plan, directory, fetcher: async url => {
+    assert.ok(url.startsWith('https://huggingface.co/api/spaces/example/demo/tree/' + commit + '?'));
+    return Response.json([{ path: 'app.py', type: 'file', size: 14, securityFileStatus: { status, avScan: { status } } }]);
+  } });
+  assert.equal((await acquire('safe')).malwareScan.commit, commit);
+  await assert.rejects(acquire('unsafe'), error => error.status === 422);
+  await assert.rejects(acquire('queued'), error => error.status === 503);
 });
 
 void test('owned subprocess is canceled or times out without a shell', async () => {
