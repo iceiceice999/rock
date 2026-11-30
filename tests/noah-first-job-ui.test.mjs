@@ -50,11 +50,11 @@ void test('the public home has one collection and available task links inside th
   assert.equal(grids.length,1);
   assert.equal(home.find('h1','Agentを見つける').length,1);
   assert.doesNotMatch(home.text(),/Today|注目のAgent|何をしたいですか|フォロー中/);
-  assert.equal(home.find('section').length,1);
+  assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length, 1);
   const card=home.find('li').find(node=>node.props['data-agent-pin-id']==='family-memory');
   for(const job of choices.slice(1)) {
-    const link=home.find('a',job.title)[0];
-    assert.equal(link.props.href,job.href); assert.ok(home.nodes(card).includes(link));
+    const link=home.find('a',job.title).find(node => home.nodes(card).includes(node));
+    assert.equal(link?.props.href,job.href);
   }
   assert.equal(home.find('a',choices[0].title).length,0);
   for (const label of ['購入履歴', 'ストアに載せる', 'eSIM専用クラウド（準備中）', '接続状況を確認']) {
@@ -128,7 +128,7 @@ void test('all unavailable and a failed lookup both preserve exploration and sav
     const home = ui.mount('components/noah-home.tsx', { mode: state === 'local' ? 'local' : 'public' });
     await home.flush();
     assert.equal(ui.calls[0].url.includes('firstJobs'), state !== 'local');
-    assert.equal(home.find('section').length,1);
+    assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length, 1);
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }
     else assert.match(home.text(),/この条件のAgentはまだありません/);

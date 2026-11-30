@@ -1,5 +1,26 @@
 /* ピンタレスト風のグリッド（task 115）。白地、角の丸いカード、分野ごとの色の面。紫は保存と現在地だけ。 */
 .home { padding-top:8px; }
+.homeVideoPins { margin-block: 0 16px; }
+.homeVideoPins h2 { margin: 0 0 6px; color: var(--noah-theme-text, #252329); font-size: 16px; }
+.homeVideoScroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 4px;
+}
+.homeVideoRail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(146px, 15vw, 190px);
+  gap: 12px;
+  margin: 0;
+  padding: 4px 4px 8px;
+  list-style: none;
+}
+.homeVideoRail > li { min-width: 0; scroll-snap-align: start; }
+.homeVideoRail [data-noah-pin-video] + span strong { font-size:clamp(16px, 1.5vw, 20px); -webkit-line-clamp:3; }
+.homeVideoScroll:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 1px; border-radius: 8px; }
+@media (max-width:600px) { .homeVideoRail { grid-auto-columns: min(43%, 165px); gap: 9px; } }
 .firstJobs { padding: 18px 0 8px; scroll-margin-top: 80px; }
 .firstJobs h1 { margin: 0 0 12px; color: var(--noah-theme-text, #252329); font-size: 22px; line-height: 1.35; }
 .purposeSection { margin: 0 0 12px; }

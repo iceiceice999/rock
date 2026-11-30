@@ -9,11 +9,32 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cropNoahPinVideo, makeNoahPinVideo, planNoahPinVideo, probeNoahPinVideo } from '../scripts/noah-pin-video.mjs';
+import { NOAH_HOME_VIDEO_PINS } from '../lib/noah-home-video-pins.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 
 const video = {
   url: '/api/noah/pin-video/9f2c.mp4', poster: '/api/noah/pin-video/9f2c.jpg', width: 480, height: 640, seconds: 6,
   source: 'higgsfield', sourceId: 'hf-123', sourceUrl: 'https://higgsfield.ai/seedance-2-5-community', ai: true,
 };
+
+void test('Noah ホームの先頭に受領した13本を出し、対応先のある動画だけ詳細へつなぐ', async () => {
+  const fetch = async ({ url }) => ({ body: url === '/api/noah/combinations'
+    ? [] : { items: [], nextCursor: null, ownerScope: null, total: 0 } });
+  const home = screen({ fetch }).mount('components/noah-pin-home.tsx', { showFirstJobs: true });
+  await home.flush();
+  assert.equal(home.find('video').length, 13);
+  assert.ok(home.text().indexOf('雲の上の浮島') < home.text().indexOf('新しく見つかった'));
+  assert.equal(home.find('a', '雲の上の浮島').length, 0);
+  assert.equal(home.find('a', '写真を動かす')[0].props.href,
+    '/noah/ready/agent?id=mcp-registry%3Aai.aiphotoanimator%2Fphoto-animator');
+  assert.equal(NOAH_HOME_VIDEO_PINS.filter(pin => pin.agent).length, 6);
+  for (const { video: clip } of NOAH_HOME_VIDEO_PINS) {
+    assert.equal(parseNoahPinVideo(clip).error, null);
+    for (const path of [clip.url, clip.poster]) assert.ok(existsSync(new URL(`../public${path}`, import.meta.url)), path);
+  }
+  await home.click('接続できる');
+  assert.equal(home.find('h2', '動画ピン').length, 0);
+});
 
 void test('ピンの動画の記録は、mp4 と最初の絵・縦 3:4・5〜8 秒・出どころの記録だけを通す', () => {
   assert.deepEqual(parseNoahPinVideo(video), { video, error: null });

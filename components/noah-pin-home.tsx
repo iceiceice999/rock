@@ -15,6 +15,7 @@ import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
 import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
+import NoahHomeVideoPins from './noah-home-video-pins';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import styles from './noah-pins.module.css';
@@ -181,6 +182,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
   <section id="noah-collection" className={styles.home} aria-label="Agent一覧">
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
+    {featured && <NoahHomeVideoPins />}
     <div className={styles.timelineTools}>
       <div className={styles.timelineTabs} aria-label="Agentを絞り込む">
         {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{label}</button>)}
