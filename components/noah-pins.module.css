@@ -18,7 +18,6 @@
   list-style: none;
 }
 .homeVideoRail > li { min-width: 0; scroll-snap-align: start; }
-.homeVideoRail [data-noah-pin-video] + span strong { font-size:clamp(16px, 1.5vw, 20px); -webkit-line-clamp:3; }
 .homeVideoScroll:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 1px; border-radius: 8px; }
 @media (max-width:600px) { .homeVideoRail { grid-auto-columns: min(43%, 165px); gap: 9px; } }
 .firstJobs { padding: 18px 0 8px; scroll-margin-top: 80px; }
