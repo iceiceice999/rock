@@ -67,6 +67,15 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
 .videoTitle strong { font-size:clamp(20px,2.4vw,32px); line-height:1.15; font-weight:750; letter-spacing:-.035em; }
 .videoTitle>span { font-size:13px; line-height:1.4; }
 @media(max-width:560px) { .videoTitle { inset:auto 12px 14px; gap:6px; } .videoTitle strong { font-size:20px; } .videoTitle>span { font-size:13px; } }
+:global([data-noah-home-video-pins]) .videoPanel::after {
+  content: '';
+  position: absolute;
+  inset: 48% 0 0;
+  background: linear-gradient(transparent, rgb(0 0 0 / 84%));
+  pointer-events: none;
+}
+:global([data-noah-home-video-pins]) .videoTitle { inset: auto 11px 12px; mix-blend-mode: normal; }
+:global([data-noah-home-video-pins]) .videoTitle strong { font-size: clamp(16px, 1.5vw, 20px); line-height: 1.22; }
 @media(forced-colors:active) { .videoTitle { mix-blend-mode:normal; color:CanvasText; background:Canvas; } }
 
 @media (max-width: 600px) {
