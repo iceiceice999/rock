@@ -11,6 +11,7 @@ import { NOAH_PROFILE_FIELDS, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PRO
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { RegistrationField, RegistrationProvider, RegistrationStatus } from '@/lib/noah-registration-contract';
 import styles from './noah-registration.module.css';
+import { noahRegistrationStep } from '@/lib/noah-motion';
 const STORAGE = 'noah-registration-work-v1';
 type Pending = { id: string; key: string };
 const HISTORY = `${STORAGE}-history`;
@@ -153,12 +154,17 @@ export default function NoahRegistration({ agentId,onReturn }: { agentId: string
         onChange={e => setValues(v => ({ ...v, [field.key]: e.target.value }))} />}
     </label></div>;
   }
+  const step = noahRegistrationStep(provider?.accountState, Boolean(pending), job?.state);
+  const showSteps = Boolean(pending || provider?.accountState === 'ready' || provider?.accountState === 'pending' || (provider && !provider.accountState && profileReady && (!provider.requiresAccount || vault.profile)));
   return <main className={styles.page}>
     <header>
       <p className={styles.eyebrow}>{provider?.name ?? 'Noah'}</p>
       <h1>{t(pending || provider?.accountState ? '利用の準備' : reusable.length && !newFields.some(f=>f.required) ? '入力は、もうできています。' : 'このAgentに、必要な分だけ。')}</h1>
       {!pending && !provider?.accountState && <p>{t('保存した情報を使って、次のAgentもスムーズに。送る内容を確認したら、そのまま続けられます。')}</p>}
     </header>
+    {showSteps && <ol className={styles.registrationSteps} aria-label={t('登録の進捗')}>
+      {['入力・確認', '登録の受付', '受付結果'].map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} data-passed={step > index + 1 || undefined}><span aria-hidden="true">{index + 1}</span>{t(label)}</li>)}
+    </ol>}
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {providers === null && !error && <NoahLoading label={t("登録先を確認しています…")} />}
     {providers === null && error && <button disabled={busy} onClick={() => setReload(n => n + 1)}>{t("再読み込み")}</button>}

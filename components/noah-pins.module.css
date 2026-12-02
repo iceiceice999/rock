@@ -203,3 +203,19 @@
     cursor: pointer;
   }
 }
+
+.removeDialog { margin: auto; padding: 24px; width: min(420px, calc(100vw - 32px)); border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 20px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); box-shadow: 0 16px 60px #20202426; }
+.removeDialog h2 { margin: 0 0 12px; font-size: 19px; }
+.removeDialog p { overflow-wrap: anywhere; }
+.removeDialog::backdrop { background: #15111b66; }
+.removeActions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.removeActions button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: inherit; }
+.removeActions .danger { color: var(--noah-theme-danger, #b42318); }
+@media (prefers-reduced-motion: no-preference) {
+  .removeDialog[open], .sheet[open] { animation: noahDialogIn 180ms cubic-bezier(.2,.75,.25,1); }
+  .removeDialog[open]::backdrop, .sheet[open]::backdrop { animation: noahDialogBackdrop 160ms ease-out; }
+  @media (max-width: 600px) { .sheet[open] { animation-name: noahSheetIn; animation-duration: 220ms; } }
+}
+@keyframes noahDialogIn { from { opacity: .5; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes noahSheetIn { from { opacity: .65; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+@keyframes noahDialogBackdrop { from { opacity: 0; } to { opacity: 1; } }

@@ -18,12 +18,15 @@ import NoahDetailPending from './noah-detail-pending';
 import { noahManagementGroups } from './noah-management-groups';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
+import { noahMotionRouteKey, type NoahMotionRect } from '@/lib/noah-motion';
+import { useNoahCompactHeader, useNoahRouteMotion } from './noah-motion';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
   const pathname = noahShortPageDestination(browserPath)?.split('?')[0] ?? browserPath;
   const searchParams = useSearchParams();
-  const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview } | null>(null);
+  const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview; origin?: NoahMotionRect } | null>(null);
+  const content = useRef<HTMLDivElement>(null), header = useRef<HTMLElement>(null);
   const destination = opening ? new URL(opening.href, 'https://avoado.si') : null;
   const navigating = destination && (pathname !== destination.pathname || searchParams.get('id') !== destination.searchParams.get('id'));
   useEffect(() => {
@@ -32,6 +35,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     const timeout = window.setTimeout(() => setOpening(null), navigating ? 15000 : 0);
     return () => window.clearTimeout(timeout);
   }, [opening, navigating]);
+  useNoahRouteMotion(content, pathname, noahMotionRouteKey(pathname, searchParams), navigating && opening ? opening.href : null, opening?.origin);
+  useNoahCompactHeader(header, pathname);
   const appearance = useNoahAppearance();
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
@@ -102,10 +107,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         }}>
           <Search size={18} aria-hidden="true" /><input aria-label={t('Agentを探す')} name="q" key={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} defaultValue={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} maxLength={200} placeholder={t('Agentを探す')} type="search" />
         </form>;
-  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter }}>
+  return <NoahDetailNavigation.Provider value={(href, card, origin) => setOpening({ href, card, origin })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
+      <header ref={header} className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
         <a href={base} className={styles.gridBrand} aria-label={brandName}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></a>
         <search className={styles.gridSearchSlot}>{searchForm}</search>
         {publicStore && <>
@@ -115,7 +120,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {menu}
         <NoahProfileLink href={profileHref}/>
       </header>
-      <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
+      <div ref={content} className={gridHome ? styles.gridBody : styles.content} id="noah-content" tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
     </div>
   </NoahSurfaceContext.Provider></NoahDetailNavigation.Provider>;
 }

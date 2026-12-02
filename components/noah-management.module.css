@@ -79,3 +79,12 @@
   .tabs { gap: 0 6px; }
   .tabs a { padding-inline: 8px; }
 }
+
+.tabs { position: relative; }
+.tabIndicator { display: none; position: absolute; height: 2px; border-radius: 2px; pointer-events: none; background: var(--noah-theme-accent, #b14e12); transform-origin: left center; }
+.tabs[data-noah-tab-motion] .tabIndicator { display: block; }
+.tabs[data-noah-tab-motion] a[aria-current='page'] { border-bottom-color: transparent; }
+@media (forced-colors: active) {
+  .tabs[data-noah-tab-motion] .tabIndicator { display: none; }
+  .tabs[data-noah-tab-motion] a[aria-current='page'] { border-bottom-color: Highlight; }
+}

@@ -144,7 +144,11 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
     const preview = { id, name, summary: shown ?? '' };
     const record = noahDetailPreviewRecord(href, preview);
     if (record) try { window.sessionStorage.setItem(NOAH_DETAIL_PREVIEW_KEY, record); } catch { /* Browsing still works without storage. */ }
-    if (record && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) openDetail(href, preview);
+    if (record && !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+      // A display-only preview has no custom video/cover. Only match geometry when the art can match.
+      const origin = !cover && !diagram && !video ? event.currentTarget.firstElementChild?.getBoundingClientRect() : undefined;
+      openDetail(href, preview, origin);
+    }
   }}>{contents}</Link>;
   if (onSelect) return <button {...attributes} type="button" onClick={onSelect} disabled={disabled} aria-pressed={pressed}>{contents}</button>;
   return <div {...attributes}>{contents}</div>;

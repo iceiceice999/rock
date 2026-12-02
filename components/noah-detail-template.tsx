@@ -56,7 +56,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const more = useRef<HTMLDetailsElement>(null);
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
-    <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}>
+    <section className={styles.screen} data-noah-motion-cover aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}>
       {film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
         aria-label={t(film.title)} poster={film.poster} src={film.video} />
         : assignedVideo ? <video className={styles.assignedVideo} controls muted playsInline preload="none" poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />

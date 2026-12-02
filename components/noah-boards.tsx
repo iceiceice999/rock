@@ -6,7 +6,7 @@
  */
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import { noahSignInHref } from '@/lib/noah-navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_PIN_TEXT, noahPinInitials, type NoahPinTopic } from '@/lib/noah-pins';
 import NoahPinGrid, { type NoahPinView } from './noah-pin-grid';
@@ -56,6 +56,7 @@ export function NoahBoardPage({ id, management = false }: { id: string; manageme
   // 「このボードに合う Agent」（ボードの保存を起点にしたおすすめ）。ボードごとに違う物が出る。
   const [picks, setPicks] = useState<NoahPinView[] | null>(null), [picksFor, setPicksFor] = useState(0);
   const sentinel = useRef<HTMLDivElement>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null), removeTitle = useId(), removeDescription = useId();
   /** 読むだけ（状態は変えない）。 */
   async function fetchBoard(next: string | null) {
     const response = await fetch(`/api/noah/boards?id=${encodeURIComponent(id)}${next ? `&cursor=${encodeURIComponent(next)}` : ''}`, { cache: 'no-store' });
@@ -119,8 +120,19 @@ export function NoahBoardPage({ id, management = false }: { id: string; manageme
       <input aria-label={NOAH_PIN_TEXT.boardName} value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
       <button type="submit" disabled={pending || !name.trim() || name.trim() === board.name}>名前を変える</button>
       <label><input type="checkbox" checked={board.visibility === 'public'} disabled={pending} onChange={(event) => { void send({ action: 'update', id: board.id, revision: board.revision, visibility: event.target.checked ? 'public' : 'private' }).then((ok) => { if (ok) void load(null); }); }} />公開する</label>
-      <button type="button" className={styles.danger} disabled={pending} onClick={() => { if (window.confirm(`ボード「${board.name}」を消しますか？中の保存も消えます（Agent は消えません）。`)) void send({ action: 'remove', id: board.id, revision: board.revision }).then((ok) => { if (ok) window.location.href = management ? noahManagementHref('work', 'saved', { tab: 'boards' }) : '/noah/saved'; }); }}>ボードを消す</button>
+      <button type="button" className={styles.danger} disabled={pending} onClick={() => removeDialog.current?.showModal()}>ボードを消す</button>
     </form>}
+    {board.mine && <dialog ref={removeDialog} className={styles.removeDialog} aria-labelledby={removeTitle} aria-describedby={removeDescription}>
+      <h2 id={removeTitle}>ボードを消しますか？</h2>
+      <p id={removeDescription}>「{board.name}」と中の保存を消します。Agent は消えません。</p>
+      <div className={styles.removeActions}>
+        <button type="button" onClick={() => removeDialog.current?.close()}>キャンセル</button>
+        <button type="button" className={styles.danger} disabled={pending} onClick={() => {
+          removeDialog.current?.close();
+          void send({ action: 'remove', id: board.id, revision: board.revision }).then((ok) => { if (ok) window.location.href = management ? noahManagementHref('work', 'saved', { tab: 'boards' }) : '/noah/saved'; });
+        }}>ボードを消す</button>
+      </div>
+    </dialog>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {items.length === 0 ? <p className={styles.status}>{NOAH_PIN_TEXT.boardEmpty}</p>
       : <NoahPinGrid items={items} signedIn={ownerScope !== null} ownerScope={ownerScope}

@@ -56,3 +56,8 @@
 .requirements a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .actions > [data-noah-inline-connect] { margin: 0; padding: 0; border: 0; }
 .actions > [data-noah-inline-connect] > button { width: 100%; min-height: 46px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: noahNextCard 200ms cubic-bezier(.2,.75,.25,1); }
+}
+@keyframes noahNextCard { from { opacity: .65; transform: translateX(16px); } to { opacity: 1; transform: none; } }

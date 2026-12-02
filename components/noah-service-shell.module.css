@@ -316,3 +316,16 @@
 .gridTopbar[data-store-header] { background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
 .shell:has([data-noah-profile]) > .gridTopbar { display: none; }
 .shell:has(> .gridTopbar[data-store-header]) .gridBody { padding-top: 8px; }
+
+/* Navigation motion: keep existing native popover behavior (focus, Escape, outside click). */
+.shell { overflow-x: clip; }
+@media (min-width: 601px) {
+  .shell:not(:has([data-noah-fullscreen-detail])) > .gridTopbar[data-noah-scrolled] { min-height: 60px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gridTopbar { transition: min-height 180ms cubic-bezier(.2,.75,.25,1); }
+  .gridMenuPanel:popover-open { animation: noahDrawerIn 200ms cubic-bezier(.2,.75,.25,1); transform-origin: top right; }
+  .storeSearchPanel:popover-open { animation: noahSearchIn 180ms cubic-bezier(.2,.75,.25,1); transform-origin: top right; }
+}
+@keyframes noahDrawerIn { from { opacity: .55; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+@keyframes noahSearchIn { from { opacity: .55; transform: scaleX(.76) scaleY(.92); } to { opacity: 1; transform: none; } }

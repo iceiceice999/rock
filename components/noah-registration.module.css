@@ -68,3 +68,16 @@
 .sheet .page { padding: 44px 24px max(24px, env(safe-area-inset-bottom)); }
 @media(max-width: 600px) { .page { padding: 24px 20px 40px; } .page h1 { font-size: 25px; } .savedGroup, .reuseBanner { padding: 14px; } .savedValue { flex-wrap: wrap; } .savedValue select { max-width: 100%; } }
 @media(prefers-reduced-motion: reduce) { .saveSwitch > span::after { transition: none; } }
+
+.registrationSteps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 14px 0; padding: 0; list-style: none; }
+.registrationSteps li { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; font-size: 12px; color: var(--noah-theme-muted, #65616a); }
+.registrationSteps li span { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 50%; }
+.registrationSteps li[aria-current='step'] { color: var(--noah-theme-link, #a14206); font-weight: 650; }
+.registrationSteps li[aria-current='step'] span { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
+.registrationSteps li[data-passed] span { border-color: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[open] { animation: noahRegistrationIn 240ms cubic-bezier(.2,.75,.25,1); }
+  .sheet[open]::backdrop { animation: noahBackdropIn 180ms ease-out; }
+}
+@keyframes noahRegistrationIn { from { opacity: .65; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+@keyframes noahBackdropIn { from { opacity: 0; } to { opacity: 1; } }
