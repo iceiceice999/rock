@@ -1,5 +1,7 @@
 ## 2026-12-04
 
+- 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
+
 - Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
 
