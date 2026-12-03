@@ -105,3 +105,7 @@ PR #64のMac接続・アイコンは#76にも含まれる。両方の履歴を�
 - ローカル3112の一覧503は、ローカルD1の `noah_pin_hidden` / boards関連表が不足していた。SQLiteの一貫したバックアップを上記work配下へ保存し、既存 `drizzle-main/0054_noah_boards.sql` だけを `--local` で適用。ローカル `.dev.vars` の公開カタログ表示を有効化し、同じ3112のdevサーバーを再起動。元設定も保全。本番D1・公開・契約・外部実行は変更していない。
 - 画面確認: ホームの一覧・特集が表示されること、検索が `/noah?q=...#noah-collection` に統合されていること、登録情報の390×844px/1280×900pxで左サイドバーなし・横あふれなしを確認。ローカルの登録済みAgent・実行先設定・保存鍵は本番と別であり、掲載数・Memoryの利用可否・保存可否まで一致したとは扱わない。
 - 検証: `npm run typecheck`、対象oxlint、`git diff --check`、`node --experimental-strip-types --test tests/noah-home-unification.test.mjs tests/noah-ready-ui.test.mjs tests/noah-page-consolidation.test.mjs tests/noah-surface.test.mjs tests/noah-registration-ui.test.mjs tests/noah-first-job-ui.test.mjs tests/noah-project.test.mjs`（78件成功）。初回はsandboxのlocalhost listen制限で失敗したため、同じ試験をlocalhost待受可能な環境で再実行。全体verify・今回差分のPR・公開は未実施。
+
+## 2026-12-04 全未コミット変更のGit保存
+
+本人指示により、共有作業先の追跡済み96ファイル・未追跡35ファイルを保存commit `fb207489792b6794645a72a48be94ffd5cae7765` とブランチ `codex/save-all-uncommitted-20261204` に記録（[PR #177](https://github.com/iceiceice999/rock/pull/177)）。作業先のファイル・ブランチ・通常インデックスは保持。`npm run typecheck`・`npm run design:check`・`npm run sky:check`成功。`npm run verify`はWebセキュリティ検証記録/input hashの不一致で停止。main統合と全体検証の完了はこの保存結果に含めない。
