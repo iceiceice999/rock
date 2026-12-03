@@ -1,0 +1,39 @@
+/*
+ * 「Appleで続ける」「Google で続ける」（登録の 1 ボタン自動入力）。
+ * Apple: Human Interface Guidelines の custom button。高さ 44px のボタンに、高さ 44px のロゴのファイルをそのまま置き、
+ *        文字は高さの 43%（19px）。白か黒だけ。明るい地では黒、暗い地では白。
+ * Google: Sign in with Google Branding Guidelines。Roboto Medium 14/20、G の前 12px・後 10px。
+ *        明るい地は #FFFFFF・枠 #747775・字 #1F1F1F、暗い地は #131314・枠 #8E918F・字 #E3E3E3。
+ * 2 つのボタンは、同じ高さ・同じ幅（どちらも、ほかのログインのボタンより小さくしない）。
+ */
+.root { margin: 4px 0 20px; }
+.root .lead { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--noah-theme-text, #202024); }
+.root .buttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 600px) { .root .buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.root .apple, .root .google {
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 100%; min-width: 140px; height: 44px; min-height: 44px; margin: 0;
+  border-radius: 10px; overflow: hidden; cursor: pointer; white-space: nowrap;
+}
+.root .apple {
+  padding: 0 16px 0 0; border: 0; background: #000; color: #fff;
+  font: 500 19px/1 -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
+}
+.root .apple img { display: block; flex: none; width: auto; height: 44px; }
+.root .apple .appleOnDark { display: none; }
+.root .google {
+  gap: 10px; padding: 0 12px; border: 1px solid #747775; background: #fff; color: #1f1f1f;
+  font: 500 14px/20px Roboto, 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
+}
+.root .googleMark { display: block; flex: none; width: 20px; height: 20px; }
+.root .apple span, .root .google span { overflow: hidden; text-overflow: ellipsis; }
+:global([data-theme="dark"]) .root .apple { background: #fff; color: #000; }
+:global([data-theme="dark"]) .root .apple .appleOnLight { display: none; }
+:global([data-theme="dark"]) .root .apple .appleOnDark { display: block; }
+:global([data-theme="dark"]) .root .google { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+.root .apple:disabled, .root .google:disabled { opacity: .6; cursor: progress; }
+.root .apple:focus-visible, .root .google:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 3px; }
+.root .note { margin: 8px 0 0; font-size: 11px; line-height: 1.8; color: var(--noah-theme-muted, #71717a); }
+.root .message { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--noah-theme-raised, #f4f4f5); color: var(--noah-theme-text, #202024); }
+.root .message p { margin: 0; font-size: 12px; line-height: 1.8; color: inherit; }
+.root .message p + p { margin-top: 6px; }
