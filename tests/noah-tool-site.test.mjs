@@ -97,7 +97,9 @@ void test('the sitemap lists every search page with the request origin, and noth
   assert.equal(sitemap.contentType, 'application/xml; charset=utf-8');
   const locs = [...sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.equal(locs.length, pages.length);
-  assert.ok(locs.includes('https://example.test/tools') && locs.includes('https://example.test/tools/text-tools/en/t/zenkaku-to-hankaku'));
+  // 一覧の中に、その場所がそのままある事を見る（文字の一部の照合にしない）。
+  const listed = new Set(locs);
+  assert.ok(listed.has('https://example.test/tools') && listed.has('https://example.test/tools/text-tools/en/t/zenkaku-to-hankaku'));
   assert.ok(!locs.some((loc) => /\/(buy|thanks)$/.test(loc)));
   for (const loc of locs) assert.equal(page(new URL(loc).pathname).status, 200, loc);
   assert.equal(new Set(locs).size, locs.length);

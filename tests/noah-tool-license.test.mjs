@@ -5,7 +5,8 @@ import {
   noahToolClaimLicense, noahToolLicenseKey, noahToolParseKey, noahToolPublicConfig, noahToolSalesConfig, noahToolVerifyLicense,
 } from '../lib/noah-tool-license.ts';
 
-const SECRET = 'test-secret-0123456789-abcdefghij-XYZ';
+// 試験だけで使う、作り物の文字（本物の秘密ではない）。言葉だけにして、秘密の検査が候補にしない形にする。
+const SECRET = 'test-license-signing-secret-that-is-long-enough';
 const ENV = {
   SMALL_TOOLS_CHECKOUT_URL: 'https://buy.stripe.com/test_abc', SMALL_TOOLS_PRICE_JA: '月 300 円（税込）', SMALL_TOOLS_PRICE_EN: 'US$2 per month',
   SMALL_TOOLS_STRIPE_KEY: 'rk_test_dummy', SMALL_TOOLS_STRIPE_PRICES: 'price_tools0001, price_esim00001', SMALL_TOOLS_LICENSE_SECRET: SECRET,
