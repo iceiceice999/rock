@@ -157,6 +157,8 @@ export function screen(options = {}) {
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;
       if (id === '@/lib/noah-haptics') return load('lib/noah-haptics.ts');
+      // 上限の数だけの lib（使い方の頁が、頼める回数を書くのに使う）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/noah-limits') return load('lib/noah-limits.ts');
       if (id === '@/lib/noah-connection-sound' || id === './noah-connection-sound') return load('lib/noah-connection-sound.ts');
       if (id === '@/lib/noah-tap-sound') return load('lib/noah-tap-sound.ts');
       // 通信も保存もしない、決まった式だけの lib（ピンタレスト風の一覧の分野・形。task 115）は、本物をそのまま渡す。

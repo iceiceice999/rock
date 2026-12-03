@@ -21,8 +21,13 @@
    前は、この画面だけ紺色の面と水色の差し色で、別のサービスに見えていた。明るい表示の時は、上の組のまま。 */
 :global([data-theme="dark"]) .sky:global([data-noah-embedded].rock-workspace) {
   --sky-bg: #080808; --sky-panel: #171719; --sky-line: #3b3b41; --sky-text: #f4f4f5; --sky-muted: #b6b6c0; --sky-accent: #ffb779;
+  /* 外枠の地も同じ黒にする（紺色がかった黒が、PC の幅で左右の帯に見えていた）。 */
+  background: var(--sky-bg);
 }
 .sky :global(.rock-topbar) { padding-inline: max(24px, calc((100% - 1160px) / 2)); border-color: var(--sky-line); background: var(--sky-bg); }
 .sky :global(.rock-bottom-note) { border-color: var(--sky-line); background: var(--sky-bg); }
 .sky :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 3px; }
 @media (max-width: 640px) { .sky :global(.rock-topbar) { padding-inline: 16px; } }
+/* 画面の一番下の案内の帯も、暗い表示では地の色に合わせる（白い帯だけが残っていた）。 */
+:global([data-theme="dark"]) .sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note) { background: transparent; border-color: var(--sky-line); color: var(--sky-muted); }
+:global([data-theme="dark"]) .sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note a) { color: var(--sky-text); }
