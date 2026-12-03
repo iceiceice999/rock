@@ -28,6 +28,7 @@ const firstSentence = (text: string, max: number) => {
 /**
  * 今の状態を、Eve が声で言う形にする。2 文以内。言う事が無い時は空の文字。
  * 成果は、最初の 1 文だけを言う。全部は画面と成果一覧に残る。
+ * 呼びかけの言葉（Hey Eve・Thanks Eve）は、Eve 自身には言わせない。マイクが拾うと、Eve が自分で起きたり止まったりするため。
  */
 export function eveSpokenForm(state: Pick<EveInteractionState, 'phase' | 'request' | 'result' | 'message'>): string {
   switch (state.phase) {
@@ -37,16 +38,30 @@ export function eveSpokenForm(state: Pick<EveInteractionState, 'phase' | 'reques
     case 'creating': return '担当を用意しています。';
     case 'running': return '進めています。';
     case 'result': return state.result.trim() ? `できました。${firstSentence(state.result, 80)}` : 'できました。';
-    default: return firstSentence(state.message, 80);
+    case 'standby': return '待っています。';
+    case 'stopping': return '止めています。';
+    default: return '状態を確かめています。画面を見てください。';
   }
 }
 
 const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
 
-/** 聞こえた文が、Eve が今言っている文の一部か（マイクが拾った Eve 自身の声か）。 */
+/** この割合以上、Eve が言っている文と重なる聞き取りは、こだまとして扱う。 */
+export const EVE_ECHO_OVERLAP = 0.6;
+
+/**
+ * 聞こえた文が、マイクが拾った Eve 自身の声か。
+ * 聞き取りは 1 字 2 字ずれる事があるので、同じ並びかどうかではなく、2 字ずつの重なりの割合で見る。
+ */
 export function eveIsEcho(heard: string, speaking: string): boolean {
   const a = plain(heard), b = plain(speaking);
-  return a.length >= 2 && b.includes(a);
+  if (a.length < 2 || !b) return false;
+  if (b.includes(a)) return true;
+  const pairs = new Set<string>();
+  for (let i = 0; i + 1 < b.length; i += 1) pairs.add(b.slice(i, i + 2));
+  let shared = 0;
+  for (let i = 0; i + 1 < a.length; i += 1) if (pairs.has(a.slice(i, i + 2))) shared += 1;
+  return shared / (a.length - 1) >= EVE_ECHO_OVERLAP;
 }
 
 /** 読み終わってから、この間に聞こえた同じ文は、こだまとして捨てる。 */

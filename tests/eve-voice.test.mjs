@@ -22,7 +22,10 @@ void test('Eve says each state in at most two sentences, and only the first sent
   assert.equal(eveSpokenForm(state('review')), '');
   assert.equal(eveSpokenForm(state('result', { result: '月曜は鮭の塩焼きです。火曜は親子丼です。水曜はカレーです。' })), 'できました。月曜は鮭の塩焼きです。');
   assert.equal(eveSpokenForm(state('result')), 'できました。');
-  assert.equal(eveSpokenForm(state('standby', { message: 'Hey Eveと呼びかけてください。次の文は言いません。' })), 'Hey Eveと呼びかけてください。');
+  // 呼びかけの言葉は、Eve 自身には言わせない（マイクが拾うと、自分で起きてしまう）。
+  for (const phase of ['standby', 'stopping', 'unknown', 'listening', 'review', 'creating', 'running', 'result'])
+    assert.doesNotMatch(eveSpokenForm(state(phase, { request: '依頼', result: '成果', message: 'Hey Eveと呼びかけてください。Thanks Eveで止められます。' })), /eve|イヴ|イブ/iu);
+  assert.equal(eveSpokenForm(state('standby', { message: 'Hey Eveと呼びかけてください。' })), '待っています。');
   const long = eveSpokenForm(state('review', { request: 'あ'.repeat(200) }));
   assert.ok(long.length < 100);
   for (const phase of ['listening', 'review', 'creating', 'running', 'result'])
@@ -34,6 +37,11 @@ void test('speech that matches what Eve is saying is her own echo, not a request
   assert.equal(eveIsEcho('はい、何を　手伝い', 'はい。何を手伝いましょうか。'), true);
   assert.equal(eveIsEcho('献立を作って', 'はい。何を手伝いましょうか。'), false);
   assert.equal(eveIsEcho('は', 'はい。何を手伝いましょうか。'), false);
+  // 聞き取りが 1 字 2 字ずれていても、こだまとして扱う。
+  assert.equal(eveIsEcho('何を手伝いましょうかー', 'はい。何を手伝いましょうか。'), true);
+  assert.equal(eveIsEcho('はい何を手伝いますか', 'はい。何を手伝いましょうか。'), true);
+  assert.equal(eveIsEcho('今日の献立を3日分作って', 'はい。何を手伝いましょうか。'), false);
+  assert.equal(eveIsEcho('手伝いはいらないので止めて', 'はい。何を手伝いましょうか。'), false);
 });
 
 void test('Eve stops talking the moment a person speaks, and never repeats the same announcement', () => {
