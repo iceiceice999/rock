@@ -256,8 +256,9 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
           }
           return { job };
         }
+        // 相手へ送ったか（tool_calls）も渡す。読み取りだけでない道具は、送った後の失敗を自動で頼み直さない（本人が決める）。
         const outcome = row.state === 'succeeded' ? { state: 'succeeded' as const, ...noahRunExcerpt(await resultText(owner, row)) }
-          : { state: row.state === 'unknown' ? 'unknown' as const : row.state === 'stopped' ? 'stopped' as const : 'failed' as const, error: row.error };
+          : { state: row.state === 'unknown' ? 'unknown' as const : row.state === 'stopped' ? 'stopped' as const : 'failed' as const, error: row.error, sent: row.tool_calls > 0 };
         await save(owner, job, noahRunAfterAttempt(run, now(), outcome));
         continue;
       }

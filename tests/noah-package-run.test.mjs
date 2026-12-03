@@ -541,3 +541,41 @@ void test('画面: 読み直しが失敗しても止まらず、間を空けて�
   assert.ok(!page.text().includes('進み具合を読めませんでした。'), page.text());
   assert.deepEqual(calls(w, 2).map((call) => call.name), ['save_note']);
 });
+
+void test('失敗の後の決まり: 読み取りだけでない道具は、相手へ送った後の失敗を自動で頼み直さない。送っていないと分かる時と、読み取りだけの道具は、もう 1 回', () => {
+  const at = 1_000;
+  const run = noahPackageRun({ packageId: 'pkg:a', packageRevision: 1, title: 'A', input: { text: 'x' }, steps: [
+    { kind: 'agent', role: null, label: null, pick: null, candidates: [{ familyId: 'f:1', tool: 't', name: 'One' }, { familyId: 'f:2', tool: 't', name: 'Two' }] },
+  ] }, at);
+  const asked = (readOnly) => noahRunAsked(run, at, { askId: 'ask-1', readOnly, sent: '' });
+  const sentFailed = noahRunAfterAttempt(asked(false), at, { state: 'failed', error: '保存できませんでした。', sent: true });
+  assert.deepEqual([sentFailed.state, sentFailed.steps[0].state, sentFailed.steps[0].wait.reason, sentFailed.steps[0].candidate], ['waiting', 'waiting', 'retry', 0]);
+  const notSent = noahRunAfterAttempt(asked(false), at, { state: 'failed', error: '握手できませんでした。', sent: false });
+  assert.deepEqual([notSent.state, notSent.steps[0].state], ['running', 'pending'], '送っていない: もう 1 回');
+  const readOnly = noahRunAfterAttempt(asked(true), at, { state: 'failed', error: '読めませんでした。', sent: true });
+  assert.deepEqual([readOnly.state, readOnly.steps[0].state], ['running', 'pending'], '読み取りだけ: もう 1 回');
+  assert.deepEqual([noahRunFailure('failed', '保存できませんでした。', false), noahRunFailure('failed', '保存できませんでした。', false, false),
+    noahRunFailure('failed', '相手のサーバーが、この依頼を断りました。', false)], ['person', 'transient', 'agent'], '送ったかが分からなければ、送った物として扱う');
+});
+
+void test('読み取りだけでない道具が、相手へ送った後に「できなかった」と返したら、自動で頼み直さず本人に聞く。「もう一度」で 1 回だけ頼む', async (t) => {
+  const { w, post } = await setup(t, { two: () => ({ isError: true, content: [{ type: 'text', text: '保存できませんでした。' }] }) });
+  assert.equal((await post({ action: 'put', package: card('pkg:run-note', { ref: { kind: 'family', familyId: familyId(2), tool: 'save_note' } }), revision: null })).revision, 1);
+  const api = runs(w, REVIEWER);
+  const started = await api.start(await startBody(uuid(720), uuid(1), '調べる語', 'pkg:run-note'));
+  assert.equal(started.body.steps[1].wait.reason, 'confirm', JSON.stringify(started.body));
+  const confirmed = await api.act(uuid(720), { action: 'confirm', revision: started.body.revision });
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+  const step = confirmed.body.steps[1];
+  assert.deepEqual([confirmed.body.state, step.state, step.wait.reason, step.wait.next], ['waiting', 'waiting', 'retry', false]);
+  assert.equal(step.wait.message, '保存できませんでした。 もう一度頼むか、次の候補に替えるか、止めるかを選んでください。');
+  assert.deepEqual(step.attempts.map((item) => item.state), ['failed']);
+  assert.equal(calls(w, 2).length, 1, '自動で頼み直さない');
+  // 本人が「もう一度」を押すと、同じ Agent へ 1 回だけ頼む（確かめは済んでいる）。また失敗したら、また本人に聞く。
+  const again = await api.act(uuid(720), { action: 'retry', revision: confirmed.body.revision });
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  const after = await settle(w, api, uuid(720));
+  assert.equal(calls(w, 2).length, 2, '「もう一度」で 1 回だけ');
+  assert.deepEqual([after.state, after.steps[1].wait.reason, after.steps[1].attempts.length], ['waiting', 'retry', 2]);
+  assert.equal(after.steps[0].output.excerpt, FOUND, '1 つ目の成果は残る');
+});

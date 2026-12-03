@@ -7,7 +7,7 @@
  *   URL の項目には成果の最初の https の URL、ドメインの項目にはその host、ID の項目には同じ名前の値の最初の 1 つ、文の項目には成果の文。
  *   取り出せない時は、本人に入れてもらう（推し量って入れない）。
  * - 人が押す工程では止まり、知らせる: 読み取りだけと宣言していない道具の最初の 1 回（確かめて押す）・つないでいない Agent・本人がやる工程・送る物を取り出せない時・
- *   相手で動いたかが分からない時（もう一度頼むかを、本人が決める）。
+ *   読み取りだけでない道具で、相手へ送った後に失敗した時（動いたかが分からない・道具が「できなかった」と返した。もう一度頼むかを、本人が決める）。
  * - 途中で失敗した時は、そこまでの成果を残す（成果の正本は、工程ごとの依頼の Work）。同じ Agent を 2 回まで試し、だめなら次の候補（カードの alternates）に替えて再開する。
  *   自動でもう 1 回頼むのは、読み取りだけの道具か、相手へ送っていないと分かっている時だけ（支払い・送信・公開を、人が押さずに進めない。task 126 の 5 章）。
  */
@@ -229,9 +229,10 @@ export function noahStepInput(form: UsableForm, source: NoahStepSource): NoahSte
  * 失敗の種類。依頼の終わりの文（lib/noah-ask.ts の NOAH_ASK_MESSAGES・lib/noah-ask-store.ts・lib/noah-connect.ts の文）で決める。
  * - agent: その Agent では、もう一度頼んでも同じ（断られた・許可や支払いが要る・使えない道具・成果が大きすぎる・取り下げ）。次の候補へ。
  * - input: 相手が入力を受け付けなかった。最初の工程は本人が直す。2 つ目からは次の候補へ（無ければ本人が直す）。
- * - person: 本人が決める（相手で動いたかが分からない、読み取りだけでない道具）。
+ * - person: 本人が決める（読み取りだけと宣言していない道具で、相手へ送った後の失敗。動いたかが分からない時も、道具が「できなかった」と返した時も）。
  * - stopped: 止まった。
- * - transient: それ以外（混んでいる・途中で止まった・道具が「できなかった」と返した等）。同じ Agent を 2 回まで。
+ * - transient: それ以外（読み取りだけの道具の失敗・相手へ送る前の失敗・混んでいる等）。同じ Agent を 2 回まで。
+ * 送ったかどうか（sent）が分からない時は、送った物として扱う。
  */
 export type NoahRunFailure = 'transient' | 'agent' | 'input' | 'person' | 'stopped';
 const AGENT_MESSAGES = [
@@ -240,12 +241,13 @@ const AGENT_MESSAGES = [
   'この Agent は、今は使えません。', 'この Agent の接続先や条件が変わりました。', '道具が見つかりません。', 'この Agent には、今、使える道具がありません。',
 ];
 const INPUT_MESSAGES = ['相手のサーバーが、この入力を受け付けませんでした。', '入力の形が、道具の定義と合いません。'];
-export function noahRunFailure(state: 'failed' | 'unknown' | 'stopped', error: string | null, readOnly: boolean): NoahRunFailure {
+export function noahRunFailure(state: 'failed' | 'unknown' | 'stopped', error: string | null, readOnly: boolean, sent = true): NoahRunFailure {
   if (state === 'stopped') return 'stopped';
   const text = error ?? '';
   if (AGENT_MESSAGES.some((message) => text.startsWith(message))) return 'agent';
   if (INPUT_MESSAGES.some((message) => text.startsWith(message))) return 'input';
-  if (state === 'unknown' && !readOnly) return 'person';
+  // 自動でもう 1 回頼むのは、読み取りだけの道具か、相手へ送っていないと分かっている時だけ（支払い・送信・公開を、人が押さずに進めない）。
+  if (!readOnly && (state === 'unknown' || sent)) return 'person';
   return 'transient';
 }
 
@@ -303,7 +305,7 @@ function afterFailure(run: NoahPackageRun, at: number, kind: NoahRunFailure, err
  */
 export function noahRunAfterAttempt(run: NoahPackageRun, at: number, outcome:
   | { state: 'succeeded'; excerpt: string; truncated: boolean }
-  | { state: 'failed' | 'unknown' | 'stopped'; error: string | null }): NoahPackageRun {
+  | { state: 'failed' | 'unknown' | 'stopped'; error: string | null; /** 相手へ送ったか（依頼の tool_calls）。分からなければ送った物とする。 */ sent?: boolean }): NoahPackageRun {
   const step = run.steps[run.current], last = step?.attempts.at(-1);
   if (!step || !last || last.state !== 'running' || !last.askId) return run;
   const attempts = [...step.attempts.slice(0, -1), { ...last, state: outcome.state, error: outcome.state === 'succeeded' ? null : outcome.error }];
@@ -316,7 +318,7 @@ export function noahRunAfterAttempt(run: NoahPackageRun, at: number, outcome:
   }
   const failed = replaceStep(run, { ...step, attempts, state: 'pending' });
   const message = outcome.error ?? '成果が返りませんでした。';
-  return afterFailure(failed, at, noahRunFailure(outcome.state, outcome.error, last.readOnly), message);
+  return afterFailure(failed, at, noahRunFailure(outcome.state, outcome.error, last.readOnly, outcome.sent ?? true), message);
 }
 
 /** 実行を終える（止めた・始められなかった）。そこまでの成果は残す。 */
