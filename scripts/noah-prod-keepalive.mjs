@@ -7,7 +7,7 @@
 // 本人の決定（2026-12-04、任された既定）: 入口を確かめた物だけ、1 日 1 回、決まった入力で確かめる。
 //
 // 使い方（origin を省くと https://avoado.si）:
-//   node scripts/noah-prod-keepalive.mjs [origin]            読むだけ。対象と、今の入力欄を出す。
+//   node scripts/noah-prod-keepalive.mjs [origin]            頼まない。対象と、今の入力欄を出す（入力欄を読むために、ブラウザだけの本人を 1 人作る）。
 //   node scripts/noah-prod-keepalive.mjs [origin] --write    書き込みあり。ブラウザだけの本人を 1 人作り、1 件ずつ頼む。
 //   --ids=AG0491,AG0477  その物だけ。
 //
