@@ -36,15 +36,18 @@ export const EVE_DEMAND_LEDGER: readonly EveDemand[] = eveDemandLedger(EVE_DEMAN
  * ASP や媒体を変えた物は、別の組み合わせ（別の id）にする。収益の記録（lib/noah-revenue-operation.ts）は id と版に結び付くので、
  * 運用中の組み合わせの版が、足したファイルで黙って変わらないようにする（2026-11-24）。
  */
-const FILES: readonly EveCombination[] = [
+const FILES: readonly EveCombination[] = Object.freeze([
   defineCombination(firstCombination as unknown as EveCombination),
   defineCombination(rentracksCombination as unknown as EveCombination),
   // 版 2（2026-11-25）: 規約を読む部品（長い規約を分けて読む）と、検索の言葉の部品（混んでいる時に 1 回だけ待つ）を直したので、新しい版を指す。
   defineCombination(rentracksCombinationV2 as unknown as EveCombination),
   defineCombination(a8Combination as unknown as EveCombination),
-];
+]);
 
-/** 登録した組み合わせファイル（登録の順。全部の版）。Agent の家系図（lib/eve-agent-lineage-catalog.ts）が読む。 */
+/**
+ * 登録した組み合わせファイル（登録の順。全部の版）。Agent の家系図（lib/eve-agent-lineage-catalog.ts）が読む。
+ * 家系図はこの配列ごとに作った表を使い回すので、配列は凍らせてある（読み手が足したり並べ替えたりできない）。
+ */
 export function eveCombinationFiles(): readonly EveCombination[] {
   return FILES;
 }

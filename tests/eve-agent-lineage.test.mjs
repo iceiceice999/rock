@@ -214,6 +214,8 @@ void test('the registered files: Rentracks records the first combination it was 
   const a8 = eveCatalogLineageView({ combination: 'affiliate:ai-agent-cloud:blog:a8', version: 1 });
   assert.deepEqual([a8.parents.length, a8.parents.every((p) => p.relation === 'part'), a8.unfilledSteps], [10, true, 0]);
   assert.equal(eveCatalogLineage(), eveCatalogLineage());
+  assert.ok(Object.isFrozen(files), 'the registry the tree is cached on cannot be changed by a reader');
+  assert.throws(() => files.push(files[0]), TypeError);
 });
 
 void test('inherited-use counts for the support list (4.13): other Agents that inherited it, and recorded runs that used it', () => {
