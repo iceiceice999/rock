@@ -1,3 +1,4 @@
+import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_COMPANION_REGISTRATION_MESSAGES } from './noah-companion-registration.ts';
 import { NOAH_REGISTRATION_MESSAGES } from './noah-i18n-registration.ts';
@@ -41,6 +42,7 @@ export const NOAH_MESSAGES: Record<
   string,
   readonly [string, string, string, string, string]
 > = {
+  ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,
   ...NOAH_COMPANION_REGISTRATION_MESSAGES,

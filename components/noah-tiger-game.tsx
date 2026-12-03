@@ -22,6 +22,7 @@ import {
   type NoahTigerPreset,
   type Sprite,
 } from '@/lib/noah-tiger-game';
+import { noahCloudOffline } from './noah-cloud-offline';
 
 const pad = (n: number) => String(Math.floor(n)).padStart(5, '0');
 const isJumpKey = (e: KeyboardEvent) => e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
@@ -58,15 +59,60 @@ export default function NoahTigerLoading({ offline = false, preset = NOAH_TIGER_
   );
 }
 
-export function NoahTigerOffline() {
+/** この端末の送信待ちと、クラウドが受け付けた依頼の数（components/noah-cloud-offline.ts。サーバーへは何も送らない）。 */
+function useNoahOfflineWork() {
+  const [work, setWork] = useState({ waiting: 0, continuing: 0 });
+  useEffect(() => {
+    const book = noahCloudOffline();
+    const read = () => setWork(book.summary());
+    const timer = setTimeout(read, 0);
+    const stop = book.subscribe(read);
+    return () => { clearTimeout(timer); stop(); };
+  }, []);
+  return work;
+}
+
+/**
+ * オフラインの画面（点のトラ）。本人の言葉（チャット 197）のとおり、クラウドが受け付けた依頼は端末がオフラインでも続き、
+ * 進み具合と成果はつながった後に見られる事を、数と一緒に出す。onReturn がある時（Noah の画面を読み込み済み）は、
+ * 圏外のまま Noah の画面に戻って、依頼を送信待ちとして書ける。
+ */
+export function NoahTigerOffline({ onReturn }: { onReturn?: () => void } = {}) {
   const { t } = useNoahLocale();
+  const work = useNoahOfflineWork();
   return (
     <main className={styles.offlinePage}>
       <NoahTigerLoading offline />
-      <button className={styles.reload} type="button" onClick={() => window.location.reload()}>
-        {t('再読み込み')}
-      </button>
+      {(work.waiting > 0 || work.continuing > 0) && (
+        <section className={styles.offlineWork} aria-label={t('オフラインの間の依頼')}>
+          {work.waiting > 0 && <p>{t('送信待ちの依頼が{count}件あります。つながったら、同じ依頼IDで送ります。', { count: work.waiting })}</p>}
+          {work.continuing > 0 && <p>{t('クラウドが受け付けた依頼が{count}件あります。端末がオフラインでも、クラウドで続きます。進み具合と成果は、つながった後に見られます。', { count: work.continuing })}</p>}
+        </section>
+      )}
+      <div className={styles.offlineActions}>
+        {onReturn && (
+          <button className={styles.reload} type="button" onClick={onReturn}>
+            {t('Noahの画面に戻る')}
+          </button>
+        )}
+        <button className={styles.reload} type="button" onClick={() => window.location.reload()}>
+          {t('再読み込み')}
+        </button>
+      </div>
     </main>
+  );
+}
+
+/** オフラインのまま Noah の画面に戻った時の、上の細い帯。つながると消える（components/noah-browser-access.tsx）。 */
+export function NoahOfflineBar({ onPlay }: { onPlay: () => void }) {
+  const { t } = useNoahLocale();
+  return (
+    <div className={styles.offlineBar}>
+      <output>{t('オフラインです。書いた依頼は送信待ちとして残り、つながったら送ります。')}</output>
+      <button className={styles.reload} type="button" onClick={onPlay}>
+        {t('トラで遊ぶ')}
+      </button>
+    </div>
   );
 }
 

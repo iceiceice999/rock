@@ -8,3 +8,8 @@
 
 .panel .attachment { margin: 0; max-width: 100%; font-size: 14px; }
 .attachment input { display: block; max-width: 100%; margin-block: 8px; }
+
+/* 圏外の間（docs/services/noah-screenless.md）。新しい色は足さず、この画面の面・線・薄い字の色だけを使う。 */
+.offline,.advanced{display:block;margin:12px 0;padding:10px 14px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:12px;background:var(--noah-theme-raised, #fff1e2);font-size:14px;line-height:1.7}
+.stage{margin:4px 0 0;font-size:13px;color:var(--noah-theme-muted, #706979);font-variant-numeric:tabular-nums}
+.history article[data-noah-cloud-queued]{border-top-style:dashed}
