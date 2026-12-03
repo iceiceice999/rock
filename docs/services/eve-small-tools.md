@@ -107,6 +107,8 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
 
 ## 7. 決めていない事（本人への問い）
 
+2026-12-04 追記: 本人が判断を Claude に任せたので、11 問とも決めた。決めた事と理由は [任された判断の記録の 2 章](../noah/decisions-delegated-20261204.md)。下の表は、決める前の形のまま残す。
+
 | 問 | 事 | 既定案 |
 | --- | --- | --- |
 | 1 | 値段（本人の言葉は「2 ドルぐらい」）と、月額か買い切りか | 入れていない。作る時に渡す |
