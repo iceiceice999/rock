@@ -1,7 +1,7 @@
 ## 2026-12-04
 
 - Spiderの個人用巡回にPaperQAとCheck Point Researchを追加し、Tor提供と地下での利用の根拠を個別に記録・通知するようにした（[PR #183](https://github.com/iceiceice999/rock/pull/183)）。
-
+- Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
 - 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
 
 ## 2026-12-03
@@ -18,6 +18,10 @@
 - Noahの公開Agent 17件に、本人提供の6秒の無音動画を1本ずつカードの表紙に割り当てた（[PR #159](https://github.com/iceiceice999/rock/pull/159)）。
 - Noah に成人向け創作3件、顔の差し替え2件、収益化支援4件を追加。顔の差し替えを掲載対象に含め、「エロ系」「顔の差し替え」「稼げる系」で探せるようにした（[PR #157](https://github.com/iceiceice999/rock/pull/157)）。
 - Noahの収集・公開検索に成人向けAgentを含め、創作Agent「Uncensia」を掲載候補に追加。本番の定期収集を正本 iceiceice999/rock に切り替えた（[PR #156](https://github.com/iceiceice999/rock/pull/156)）。
+
+- Noahの相棒3体に作業・準備・完了の仕草と固有の台詞を追加。登録画面と仕事一覧で、実際の入力準備や依頼の状態を伝える（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
+
+- Noahの初回ガチャで相棒を迎え、呼び名の登録と対応サービスの入力確認へ同じ相棒が案内する導線を追加（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
 
 ## 2026-11-30
 
@@ -58,6 +62,8 @@
 - Noahのタイムラインから3つのToolと収益業務パックを開き、プロフィールに仕事・保存・初回の売上・自分のAgent、操作の設定に接続とヘルプを追加し、利用明細と販売を各工程へ統合（PR #138）。
 
 - Noahの収益Agentをタイムラインに載せ、制作・掲載・端末画面を整理し、プロフィールに管理画面への入口を集約（PR #137）。
+
+- 「すべての人に、一人ひとりのAgentを」を全体・事業設計の目標に置き、Eveで作る人とNoahで選ぶ人の初成果・再依頼を画面、バックエンド、ER図の受入に反映（[PR #136](https://github.com/iceiceice999/rock/pull/136)）。
 
 - NoahのNotion/Linear本番OAuth登録、resource指定とissuer照合を追加（task144、PR #135）。
 
