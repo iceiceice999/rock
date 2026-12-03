@@ -40,7 +40,7 @@ export default function NoahPackagePage({ id }: { id: string }) {
   const shelf = NOAH_SHELVES.find((item) => item.id === pkg?.shelf)?.name;
   return <main className={`${base.page} ${styles.page}`}>
     <p className={styles.back}><Link href="/noah">← {t('戻る')}</Link></p>
-    {pkg ? <article className={styles.detail} data-noah-package={chained ? 'chain' : 'single'}>
+    {pkg ? <article className={`${styles.detail} ${row.packageDetail}`} data-noah-package={chained ? 'chain' : 'single'}>
       {shelf && <p className={row.meta}><span>{t(shelf)}</span>{chained && <span className={row.chain}>{t(NOAH_PACKAGE_TEXT.chain(steps.length))}</span>}</p>}
       <h1>{pkg.title}</h1>
       <p className={row.summary}>{pkg.summary}</p>

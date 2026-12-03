@@ -35,7 +35,10 @@
 .actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 6px; }
 .start { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 112px; padding: 0 20px; border-radius: 22px; background: var(--noah-action, #a14206); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
 
-/* パッケージの中の画面。 */
+/* パッケージの中の画面。
+   並びは共通の .detail（noah-ready.module.css）を使う。今の共通の型は .detail の余白と枠を 0 にしているので、面の色だけが残ると、
+   暗い色の時に文字が面の縁に付いて見える。面の色を外し、ホームと同じく地の上に並べる（属性を足して、読み込みの順に関わらず勝つ強さにする）。 */
+.packageDetail[data-noah-package] { background: transparent; }
 .summary { margin: 8px 0 0; color: var(--noah-theme-muted, #52525b); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
 .io { display: grid; gap: 6px; margin: 14px 0 0; font-size: 13px; line-height: 1.7; }
 .io div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; min-width: 0; }
