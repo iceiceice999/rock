@@ -254,7 +254,7 @@ Enzo’sの例は、提供元が公開する `search_homes` の必須文字欄 `
 - Worker の大きさ: 12-03 から 12-04 の main だけで 53 KiB 増えた（9,625 → 9,678 KiB）。この PR の後の残りは 386 KiB。大きい物（ファイルごとの gzip の目安）は、調べ物の索引 `data/noah-research-index.json`（約 2.5MB）、HTML と SVG を Worker に入れる `asset-map.mjs`（約 1.5MB。`scripts/stage-secure-assets.mjs`）、TypeScript のコンパイラ（約 0.95MB）、取り込みの API（約 0.53MB。道具の写しと訳を含む）、resvg の wasm（約 0.52MB）。このまま増えると、配備が上限で止まる。　その後、一番大きい調べ物の索引を Worker から外した（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。組み立ての時に `scripts/stage-noah-research-index.mjs` が索引を静的なファイルとして置き（`stage-secure-assets` が `/_site-assets/<sha256>/noah-research-index.json` に移す。道は `data/noah-research-index-asset.json`）、Worker は ASSETS から 1 回だけ読む（`lib/noah-research-index-loader.ts`）。Worker は main 4818002dc の 9,926 KiB（上限の 96.9%）から 7,384 KiB（72.1%）になった。読めない時は調査カタログの API だけ 503 で、ホームの一覧・発見・フィードバックは札や名前無しで答える。索引を作り直したら `node scripts/stage-noah-research-index.mjs --write`。
 - 道具の説明: 足した写しの、写しごとの最初の 4 つ（720 件）の日本語の 1 行。提供者の説明がもともと日本語の道具（障害福祉AI辞典の 4 つ）は、写しに同じ文を持ち、画面では訳として出さない（`noahWithToolNotesJa`）。
 - 残り: 道具が 11 個以上の 97 系列の写しと、これから毎日増える系列。写しを Worker の外（本番の巡回が握手の時に道具の定義を D1 に残す、など）へ出すかは本人の判断（本番 D1 の migration が要る）。
-- 残りの写し（[PR #FINALREST](https://github.com/iceiceice999/rock/pull/FINALREST)）: Worker の大きさの直しの後、道具が 11 個以上の 97 系列のうち、まだ掲載中の 70 系列の写しを足した（残りの 27 系列は掲載から外れていた）。写しごとの最初の 4 つの道具の日本語の 1 行 261 件も足した（道具の説明がもともと日本語の IceShore の 4 件は、同じ文のまま）。
+- 残りの写し（[PR #195](https://github.com/iceiceice999/rock/pull/195)）: Worker の大きさの直しの後、道具が 11 個以上の 97 系列のうち、まだ掲載中の 70 系列の写しを足した（残りの 27 系列は掲載から外れていた）。写しごとの最初の 4 つの道具の日本語の 1 行 261 件も足した（道具の説明がもともと日本語の IceShore の 4 件は、同じ文のまま）。
 
 体調ノートの頁（`/noah/goals/health`）の共有のカードに、題「体調ノート — Noah」と説明を出した（今まではストア全体の題と説明だった）。
 
