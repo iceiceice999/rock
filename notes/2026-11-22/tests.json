@@ -540,6 +540,31 @@
    "branch": "production before the deploy (12-04 03:58-04:02 JST)",
    "command": "launch/prodja2.mjs; widecheck/recount.mjs before1204",
    "result": "home Japanese 11/20, 62/100, 125/200, 155/400; tool lists 184 of 496 details (25 listed ids 404)"
+  },
+  {
+   "branch": "ice2/noah-tool-copies-rest (16d556e6d on aa57c90a6 on ice/main 7dcbc6a84)",
+   "command": "node --experimental-strip-types --test (137 related tests: noah-research*, *catalog*, migration-union, noah-summary-ja*, noah-tool-*, noah-agent-explanation*, noah-detail-*, noah-intake-api*, noah-feed*, noah-discovery*, noah-feedback*, noah-project-summary*)",
+   "result": "137 / 137 pass"
+  },
+  {
+   "branch": "ice2/noah-tool-copies-rest (16d556e6d)",
+   "command": "typecheck, lint:product, build, release:web-bundle:check, release:web-assets:check, gitleaks git --log-opts=ice/main..HEAD",
+   "result": "all exit 0; index staged at /_site-assets/052f8dc6.../noah-research-index.json (11,474,256 bytes); no leaks in 2 commits"
+  },
+  {
+   "branch": "ice2/noah-tool-copies-rest (16d556e6d)",
+   "command": "npm run build && WRANGLER_WRITE_LOGS=false npx wrangler deploy --dry-run --config dist/server/wrangler.json",
+   "result": "Total Upload 26,238.67 KiB / gzip 7,572.49 KiB (73.9% of 10,240 KiB); v305 public build of main 7dcbc6a84 was 9,972.47 KiB (Codex)"
+  },
+  {
+   "branch": "patches on ice/main 7dcbc6a84",
+   "command": "git am -3 research-index-asset.patch tool-copies-rest.patch",
+   "result": "both apply cleanly; tree identical to 16d556e6d"
+  },
+  {
+   "branch": "production v305 (12-04 05:23 JST, read only)",
+   "command": "catchup/sizeprod/snap.sh before305",
+   "result": "18 answers equal to the earlier baseline except the cursor snapshot time; /noah-research-index.json 404 (before PR #194)"
   }
  ]
 }

@@ -125,5 +125,15 @@ git worktree add -q --detach ../catchupwt origin/claude/ice2/noah-ja-catchup-120
   node --experimental-strip-types --test tests/noah-summary-ja.test.mjs tests/noah-tool-summary-ja.test.mjs tests/noah-tool-summary-ja-original-japanese.test.mjs \
     tests/noah-tool-catalog-refresh.test.mjs tests/noah-tool-list-explanation.test.mjs tests/noah-project-detail-ja.test.mjs && \
   npm run -s typecheck && npm run -s lint:product )
+# 12-04 Worker size fix (research index out of the Worker) + remaining tool copies (70 listed series with 11+ tools).
+# k999ln push was refused (403, account email not verified), so these went to Codex as patches (Noelle's Mac:
+# outputs/reference-library-template/claude-patches-20261204/). Upstream branches made by Codex: codex/noah-research-index-asset-20261204
+# (PR #194; same tree as local aa57c90a6) and codex/noah-tool-copies-rest-20261204 (same tree as local 16d556e6d once applied).
+git fetch -q ice codex/noah-research-index-asset-20261204 codex/noah-tool-copies-rest-20261204 2>/dev/null || true
+git worktree add -q --detach ../restwt ice/codex/noah-tool-copies-rest-20261204 2>/dev/null || git worktree add -q --detach ../restwt ice/codex/noah-research-index-asset-20261204 2>/dev/null || true
+( cd ../restwt && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/generate-private-modules.mjs >/dev/null && \
+  node --experimental-strip-types --test tests/noah-research-index-asset.test.mjs tests/noah-research-catalog.test.mjs tests/noah-public-catalog.test.mjs \
+    tests/migration-union.test.mjs tests/noah-tool-summary-ja.test.mjs tests/noah-tool-catalog-refresh.test.mjs tests/noah-tool-list-explanation.test.mjs && \
+  npm run -s typecheck && npm run -s lint:product && npm run -s build && npm run -s release:web-assets:check )
 # Worker size (Workers limit 10 MiB = 10,240 KiB gzip): npm run build, then
 #   WRANGLER_WRITE_LOGS=false npx wrangler deploy --dry-run --config dist/server/wrangler.json --outdir /tmp/dry | grep "Total Upload"
