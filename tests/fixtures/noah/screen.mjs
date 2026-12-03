@@ -103,7 +103,7 @@ export function screen(options = {}) {
     cancelAnimationFrame: (id) => { timers.delete(id); },
   });
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
-  context.document = { hidden:false, addEventListener(){}, removeEventListener(){}, ...options.document };
+  context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
   if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
   context.window = {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
