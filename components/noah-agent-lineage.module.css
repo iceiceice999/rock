@@ -1,0 +1,54 @@
+/* Agent の家系図（components/noah-agent-lineage.tsx。指示書 160 の 4.12）。
+ * 組み合わせの詳細（--os-*）と Agent の詳細（--noah-theme-*。黒・白の切り替え）の、どちらの色にも合わせる。
+ * 縦の線で世代をつなぐ（上に親、下に子と孫）。版の流れは横に並べ、狭い幅では折り返す。押す所は 44px 以上。
+ * 右から左の言葉（アラビア語）でも、線と点が反対側に付くよう、位置は inline-start で書く。 */
+.lineage {
+  --lineage-text: var(--os-text, var(--noah-theme-text, #202024));
+  --lineage-muted: var(--os-muted, var(--noah-theme-muted, #5d5866));
+  --lineage-line: var(--os-line, var(--noah-theme-line, #e4e0e8));
+  --lineage-panel: var(--os-panel, var(--noah-theme-panel, #fff));
+  --lineage-accent: var(--os-accent, var(--noah-theme-info, #a14206));
+  --lineage-link: var(--os-accent, var(--noah-theme-link, #a14206));
+  min-width: 0;
+  margin-block-start: 32px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--lineage-line);
+  color: var(--lineage-text);
+  overflow-wrap: anywhere;
+}
+.lineage *, .lineage *::before, .lineage *::after { box-sizing: border-box; }
+.lineage h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.4; }
+.lead { margin: 0 0 16px; color: var(--lineage-muted); font-size: 13px; line-height: 1.7; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.generation { position: relative; min-width: 0; padding-block-end: 20px; padding-inline-start: 26px; }
+.generation::before { content: ''; position: absolute; inset-inline-start: 7px; inset-block: 22px 0; width: 2px; background: var(--lineage-line); }
+.generation::after { content: ''; position: absolute; inset-inline-start: 0; inset-block-start: 5px; width: 16px; height: 16px; border: 2px solid var(--lineage-line); border-radius: 50%; background: var(--lineage-panel); }
+.generation:last-child { padding-block-end: 0; }
+.generation:last-child::before { display: none; }
+.self::after { border-color: var(--lineage-accent); background: var(--lineage-accent); }
+.generation h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 15px; line-height: 1.6; }
+.count { color: var(--lineage-muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nodes { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin: 0; padding: 0; }
+.node { min-width: 0; padding: 8px 12px 10px; border: 1px solid var(--lineage-line); border-radius: 10px; background: var(--lineage-panel); }
+.node[data-missing] { border-style: dashed; }
+.tag { display: inline-block; max-width: 100%; padding: 0 8px; border: 1px solid var(--lineage-line); border-radius: 999px; color: var(--lineage-muted); font-size: 11px; line-height: 1.7; }
+.name { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+a.name { color: var(--lineage-link); text-decoration: underline; text-underline-offset: 3px; }
+a.name:focus-visible { outline: 2px solid var(--lineage-accent); outline-offset: 2px; }
+.meta { margin: 0; color: var(--lineage-muted); font-size: 12px; line-height: 1.6; }
+.abilities { margin-block-start: 6px; }
+.abilitiesLabel { display: block; color: var(--lineage-muted); font-size: 11px; font-weight: 650; line-height: 1.6; }
+.abilities ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 0; padding: 0; }
+.abilities li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--lineage-line); border-radius: 6px; font-size: 12px; line-height: 1.6; }
+.abilities small { color: var(--lineage-muted); font-size: 11px; }
+.selfName { margin: 0 0 8px; font-size: 15px; font-weight: 650; line-height: 1.5; }
+.versions { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; }
+.versions li { position: relative; display: grid; gap: 2px; min-width: 0; max-width: 100%; padding: 6px 10px; border: 1px solid var(--lineage-line); border-radius: 8px; font-size: 12px; line-height: 1.5; }
+.versions li + li::before { content: '→'; position: absolute; inset-inline-start: -17px; inset-block-start: 50%; transform: translateY(-50%); color: var(--lineage-muted); font-size: 12px; }
+[dir='rtl'] .versions li + li::before { content: '←'; }
+.versions small { color: var(--lineage-muted); font-size: 11px; }
+.versions .current { border-color: var(--lineage-accent); }
+.now { color: var(--lineage-accent); }
+.note, .none { margin: 8px 0 0; color: var(--lineage-muted); font-size: 13px; line-height: 1.6; }
+.generation > .none { margin: 0; }
+.warn { margin: 8px 0 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--lineage-accent); color: var(--lineage-text); font-size: 12px; line-height: 1.6; }

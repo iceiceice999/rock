@@ -44,6 +44,11 @@ const FILES: readonly EveCombination[] = [
   defineCombination(a8Combination as unknown as EveCombination),
 ];
 
+/** 登録した組み合わせファイル（登録の順。全部の版）。Agent の家系図（lib/eve-agent-lineage-catalog.ts）が読む。 */
+export function eveCombinationFiles(): readonly EveCombination[] {
+  return FILES;
+}
+
 export type EveStepView = {
   id: string;
   label: string;
