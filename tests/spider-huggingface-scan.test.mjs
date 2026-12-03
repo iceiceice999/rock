@@ -30,7 +30,7 @@ function replay(...answers) {
   return { fetcher, requests };
 }
 
-test('a saved clean Space passes only after every file of its fixed commit is read', async () => {
+void test('a saved clean Space passes only after every file of its fixed commit is read', async () => {
   for (const paths of [undefined, spacePaths]) {
     const { fetcher, requests } = replay(page(hubSamples.spaceTree.body));
     assert.deepEqual(await inspectHuggingFaceRevision({ ...space, paths, fetcher }), passed(space.commit, 10));
@@ -42,7 +42,7 @@ test('a saved clean Space passes only after every file of its fixed commit is re
   }
 });
 
-test('the documented malware example and each flagged file are blocked, including a caution-only pickle finding', async () => {
+void test('the documented malware example and each flagged file are blocked, including a caution-only pickle finding', async () => {
   const saved = hubSamples.malwareExampleTree.body;
   assert.deepEqual(await inspectHuggingFaceRevision({ ...malwareModel, fetcher: replay(page(saved)).fetcher }), { status: 'blocked' });
   const clean = saved.filter(entry => entry.securityFileStatus.status === 'safe');
@@ -61,7 +61,7 @@ test('the documented malware example and each flagged file are blocked, includin
   }
 });
 
-test('a pending, missing or partial scan result stops as unverified', async () => {
+void test('a pending, missing or partial scan result stops as unverified', async () => {
   const changed = (path, edit) => hubTree(spacePaths).map(entry => (entry.path === path ? edit(entry) : entry));
   const antivirusPending = changed('app.py', entry => {
     entry.securityFileStatus.avScan.status = 'unscanned';
@@ -86,7 +86,7 @@ test('a pending, missing or partial scan result stops as unverified', async () =
   }
 });
 
-test('an unreachable, redirected, oversized or malformed Hub answer stops as unverified after one request', async () => {
+void test('an unreachable, redirected, oversized or malformed Hub answer stops as unverified after one request', async () => {
   const endless = () => new Response(new ReadableStream({
     pull(controller) {
       controller.enqueue(new Uint8Array(256 * 1024).fill(0x20));
@@ -111,7 +111,7 @@ test('an unreachable, redirected, oversized or malformed Hub answer stops as unv
   }
 });
 
-test('an unpinned or malformed identity is unverified without contacting the Hub', async () => {
+void test('an unpinned or malformed identity is unverified without contacting the Hub', async () => {
   for (const options of [
     { ...space, commit: 'main' },
     { ...space, commit: space.commit.toUpperCase() },
@@ -129,7 +129,7 @@ test('an unpinned or malformed identity is unverified without contacting the Hub
   }
 });
 
-test('pagination follows only the Hub cursor link in its saved format', async () => {
+void test('pagination follows only the Hub cursor link in its saved format', async () => {
   const link = hubSamples.nextPage.link, next = /<([^<>]+)>/.exec(link)[1];
   const first = replay(page(hubTree(['a.parquet']), link), page(hubTree(['b.parquet'])));
   assert.deepEqual(await inspectHuggingFaceRevision({ ...dataset, paths: ['a.parquet', 'b.parquet'], fetcher: first.fetcher }), passed(dataset.commit, 2));
@@ -158,7 +158,7 @@ test('pagination follows only the Hub cursor link in its saved format', async ()
   assert.equal(loop.requests.length, 2);
 });
 
-test('a file at the Hub scanner size limit or a listing beyond 600 entries stops as too_large', async () => {
+void test('a file at the Hub scanner size limit or a listing beyond 600 entries stops as too_large', async () => {
   const sized = hubTree(spacePaths, { 'screenshot.gif': 'unscanned' }, { 'screenshot.gif': 2_000_000_000 });
   assert.deepEqual(await inspectHuggingFaceRevision({ ...space, paths: spacePaths, fetcher: replay(page(sized)).fetcher }), { status: 'too_large' });
   const next = /<([^<>]+)>/.exec(hubSamples.nextPage.link)[1];
@@ -176,7 +176,7 @@ test('a file at the Hub scanner size limit or a listing beyond 600 entries stops
   assert.equal(none.requests.length, 0);
 });
 
-test('a cancelled operation stops with its own reason instead of a scan verdict', async () => {
+void test('a cancelled operation stops with its own reason instead of a scan verdict', async () => {
   const controller = new AbortController();
   const fetcher = async () => {
     controller.abort(new Error('owner stopped'));
@@ -185,7 +185,7 @@ test('a cancelled operation stops with its own reason instead of a scan verdict'
   await assert.rejects(inspectHuggingFaceRevision({ ...space, fetcher, signal: controller.signal }), /owner stopped/);
 });
 
-test('the current main commit is pinned from the saved revision answer; an unclear answer pins nothing', async () => {
+void test('the current main commit is pinned from the saved revision answer; an unclear answer pins nothing', async () => {
   const { fetcher, requests } = replay(Response.json(hubSamples.spaceRevision.body));
   assert.equal(await huggingFaceRevisionCommit({ kind: 'spaces', repository: 'gradio/hello_world', fetcher }), hubSamples.spaceRevision.body.sha);
   assert.deepEqual(requests, ['https://huggingface.co/api/spaces/gradio/hello_world/revision/main']);
@@ -203,7 +203,7 @@ test('the current main commit is pinned from the saved revision answer; an uncle
   assert.equal(none.requests.length, 0);
 });
 
-test('each stop has a fixed message and HTTP status', () => {
+void test('each stop has a fixed message and HTTP status', () => {
   assert.equal(huggingFaceScanHttpStatus('blocked'), 422);
   assert.equal(huggingFaceScanHttpStatus('too_large'), 422);
   assert.equal(huggingFaceScanHttpStatus('unverified'), 503);
