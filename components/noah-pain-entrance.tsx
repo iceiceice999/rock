@@ -39,9 +39,17 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const [ledger, setLedger] = useState<LedgerState>({ kind: 'idle', text: '' });
   const [copied, setCopied] = useState('');
   const speech = useRef<AbortController | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement | null>(null);
   const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer) : null), [asked, answer, cards]);
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
   const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
+
+  /** 選んだ物で道が変わった時は、押したボタンが消えるので、読む所（「道」の見出し）へ移る。 */
+  function choose(key: string | null) {
+    setAnswer(key);
+    setCopied('');
+    requestAnimationFrame(() => resultHeading.current?.focus());
+  }
 
   function submit(value = text) {
     const trimmed = value.trim();
@@ -138,21 +146,21 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
       </section>
 
       {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
-        <h2 id="pain-result">道</h2>
+        <h2 id="pain-result" ref={resultHeading} tabIndex={-1}>道</h2>
         {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）。</p>}
         {plan.declined && <div className={own.declined}>
           <p className={own.lead}>合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。</p>
           <div className={styles.actions}>
             <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>
             <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
-            <button type="button" className={styles.secondary} onClick={() => setAnswer(null)}>候補に戻る</button>
+            <button type="button" className={styles.secondary} onClick={() => choose(null)}>候補に戻る</button>
           </div>
           {copied && <output className={own.small}>{copied}</output>}
         </div>}
         {plan.question && <fieldset className={own.question}>
           <legend>{plan.question.text}</legend>
           <p className={own.small}>答えで、使う道具が変わります。</p>
-          {plan.question.options.map((option) => <button key={option.key} type="button" className={option.key === EVE_PAIN_NONE ? own.none : own.option} onClick={() => setAnswer(option.key)}>{option.label}</button>)}
+          {plan.question.options.map((option) => <button key={option.key} type="button" className={option.key === EVE_PAIN_NONE ? own.none : own.option} onClick={() => choose(option.key)}>{option.label}</button>)}
         </fieldset>}
         {plan.chosen && <article className={own.route}>
           <p className={own.pain}>{plan.chosen.pain}</p>
@@ -181,7 +189,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
         </article>}
         {others.length > 0 && <div className={own.others}>
           <h3>ほかの候補</h3>
-          <ul>{others.map(({ card }) => <li key={evePainCardKey(card)}><button type="button" className={own.otherButton} onClick={() => setAnswer(evePainCardKey(card))}>{card.pain}</button></li>)}</ul>
+          <ul>{others.map(({ card }) => <li key={evePainCardKey(card)}><button type="button" className={own.otherButton} onClick={() => choose(evePainCardKey(card))}>{card.pain}</button></li>)}</ul>
         </div>}
       </section>}
 
