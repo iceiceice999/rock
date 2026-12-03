@@ -28,7 +28,7 @@ function device(handler = () => ({ body: {} }), options = {}) {
   const fetch = async (url, init = {}) => {
     const call = { url, method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
     calls.push(call);
-    const reply = await handler(call, calls);
+    const reply = await Promise.resolve(handler(call, calls));
     if (reply instanceof Error) throw reply;
     return Response.json(reply.body ?? {}, { status: reply.status ?? 200 });
   };

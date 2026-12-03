@@ -167,7 +167,7 @@ try {
       console.log(`PASS ${width}: airplane mode → waiting → reconnect → accepted → close → finished → reopen → result; offline progress`);
     } catch (error) {
       report.checks.push({ width, pass: false, steps, error: String(error), errors });
-      console.error(`FAIL ${width}: ${error}`);
+      console.error(`FAIL ${width}: ${String(error)}`);
       if (!page.isClosed()) await page.screenshot({ path: `${output}/failure-${width}.png`, fullPage: true }).catch(() => {});
     }
     await context.close();
@@ -191,7 +191,7 @@ try {
     console.log('PASS 390: offline reload shows the waiting request on the offline page');
   } catch (error) {
     report.checks.push({ width: 390, pass: false, steps: ['offline reload'], error: String(error) });
-    console.error(`FAIL offline reload: ${error}`);
+    console.error(`FAIL offline reload: ${String(error)}`);
     await page.screenshot({ path: `${output}/failure-offline-reload.png`, fullPage: true }).catch(() => {});
   }
   await context.close();

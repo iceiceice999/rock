@@ -43,7 +43,7 @@ function tab(server, { storage = memoryStorage(), navigator = { onLine: true }, 
   const ui = screen({ navigator, modules, fetch: request => server.handle(request), ...(now ? { now } : {}) });
   const book = offlineModule.createNoahCloudOffline({
     storage: () => storage, now: () => ui.time(), online: () => navigator.onLine !== false, locks: () => undefined, listen: () => () => {},
-    fetch: async (url, init = {}) => { const reply = server.handle({ url, method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined }); return Response.json(reply.body ?? {}, { status: reply.status ?? 200 }); },
+    fetch: async (url, init = {}) => { const reply = server.handle({ url, method: init.method ?? 'GET', headers: Object.fromEntries(new Headers(init.headers)), body: init.body ? JSON.parse(init.body) : undefined }); return Response.json(reply.body ?? {}, { status: reply.status ?? 200 }); },
   });
   modules['./noah-cloud-offline'] = { ...offlineModule, noahCloudOffline: () => book };
   return { ui, book, storage, navigator };
