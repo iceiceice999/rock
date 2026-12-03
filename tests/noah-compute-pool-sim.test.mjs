@@ -10,7 +10,7 @@ import { poolApp } from './fixtures/noah/compute-pool.mjs';
 // unreliable. People request work, provide devices, send spare points to each other and
 // use the shared tank. At the end every point is accounted for and no wrong result was
 // accepted. The run is seeded, so a failure repeats exactly.
-test('30 people and 40 devices: the books balance and cheating does not pay', async (t) => {
+void test('30 people and 40 devices: the books balance and cheating does not pay', async (t) => {
   let seed = 0x20261204;
   const random = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -63,7 +63,6 @@ test('30 people and 40 devices: the books balance and cheating does not pay', as
       await app.ok(people[25], { action: 'giftRedeem', code: gift.code });
       await app.ok(people[1], { action: 'tankDeposit', requestId: crypto.randomUUID(), amount: 150 });
       await app.ok(people[2], { action: 'tankDeposit', requestId: crypto.randomUUID(), amount: 60 });
-      await app.f.sql.prepare('SELECT 1').get();
     }
     // Devices ask for work in a different order every round, as they would in real life.
     const order = devices.map((device) => [random(), device]).sort((a, b) => a[0] - b[0]).map(([, device]) => device);

@@ -1,5 +1,6 @@
 // Noah shared compute pool: participant program for Linux and macOS. Requires Node 22+.
-// Put eve-agents.mjs and pool-programs.mjs (downloaded from the same page) next to this file.
+// Put pool-loop.mjs, eve-agents.mjs and pool-programs.mjs (downloaded from the same page)
+// next to this file.
 //
 //   node pool-runner.mjs --device <端末ID>
 //
@@ -14,10 +15,10 @@ import { open, readFile, readdir } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { Writable } from 'node:stream';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { processPoolLease as processLease, workLoop as loop } from './pool-loop.mjs';
 
 const runCommand = promisify(execFile);
 export const POOL_API = 'https://avoado.si/api/noah/shared-compute/pool';
@@ -105,12 +106,12 @@ async function executeInWorker({ source, sha256, entry, input, lotMs }) {
   const { SourceTextModule, createContext, runInContext } = await import('node:vm');
   // The program sees only the lot's JSON. No API, token, file, clock or network enters.
   const context = createContext({ URL, TextEncoder, inputJson: input }, { codeGeneration: { strings: false, wasm: false } });
-  const module = new SourceTextModule(source, { context });
-  await module.link(() => {
+  const program = new SourceTextModule(source, { context });
+  await program.link(() => {
     throw new Error('プログラムの外部依存は利用できません。');
   });
-  await module.evaluate({ timeout: lotMs });
-  context.entry = module.namespace[entry];
+  await program.evaluate({ timeout: lotMs });
+  context.entry = program.namespace[entry];
   return runInContext('JSON.stringify(entry(JSON.parse(inputJson)))', context, { timeout: lotMs });
 }
 
@@ -253,83 +254,9 @@ export function makePoolApi({ api = POOL_API, deviceId, token, maxBytes, request
   return call;
 }
 
-/** Run one leased lot and report it. Returns 'accepted', 'returned', 'rejected' or 'skipped'. */
-export async function processPoolLease({ lease, programs, api, signal, compute = runLot }) {
-  const ids = { runId: lease.runId, leaseId: lease.leaseId };
-  const program = programs[lease.workload];
-  const lotMs = Math.min(lease.lotMs ?? 2_000, 30_000);
-  let reported = false;
-  try {
-    // Only the pinned version of a known program runs. Anything else goes back to the pool.
-    if (!program || program.sha256 !== lease.artifactSha256) return 'skipped';
-    // `deadline` is on this device's clock (see workLoop). Extend a lease that is too short.
-    if ((lease.deadline ?? Infinity) - Date.now() < lotMs + 2_000) {
-      const beat = await api('heartbeat', ids, signal);
-      if (beat.expiresAt - beat.now < lotMs + 1_000) return 'skipped';
-    }
-    const local = AbortSignal.any([signal, AbortSignal.timeout(lotMs + 1_000)]);
-    const start = performance.now();
-    const result = await compute(program, lease.input, { signal: local, lotMs });
-    const elapsedMs = Math.ceil(performance.now() - start);
-    signal.throwIfAborted();
-    const reply = await api('complete', { ...ids, result, elapsedMs }, signal);
-    reported = true;
-    return reply.state;
-  } finally {
-    if (!reported) await api('release', ids, AbortSignal.timeout(3_000)).catch(() => {});
-  }
-}
-
-/**
- * The work loop. Stops when aborted, when the device is no longer eligible, when the
- * pool sets this device aside, or when a limit set by the owner is reached.
- */
-export async function workLoop({ api, programs, signal, parallel = 1, maxLots = Infinity, isEligible = async () => true, log = () => {}, compute = runLot, pause = (ms, s) => sleep(ms, undefined, { signal: s }) }) {
-  const workloads = Object.keys(programs);
-  const totals = { lots: 0, accepted: 0, returned: 0, rejected: 0, skipped: 0 };
-  if (!workloads.length) throw new Error('プログラムのファイルが見つかりません。eve-agents.mjs と pool-programs.mjs をこのファイルの隣に置いてください。');
-  let idle = 0;
-  while (!signal.aborted && totals.lots < maxLots) {
-    if (!(await isEligible(signal))) {
-      log('参加条件を満たさなくなったので停止します。');
-      break;
-    }
-    const reply = await api('claim', { max: Math.max(1, Math.min(parallel, maxLots - totals.lots)), workloads }, signal);
-    if (reply.quarantinedUntil) {
-      log('検収で結果が一致しなかったため、この端末は ' + new Date(reply.quarantinedUntil).toLocaleString() + ' まで参加できません。');
-      break;
-    }
-    if (!reply.leases?.length) {
-      idle++;
-      await pause(Math.min(Math.max(reply.retryAfterMs ?? 5_000, 1_000) * Math.min(idle, 4), 60_000), signal);
-      continue;
-    }
-    // Lease times are the server's. Convert them once to this device's clock, so a wrong
-    // device clock cannot make every lease look expired.
-    const received = Date.now();
-    for (const lease of reply.leases) lease.deadline = received + (lease.expiresAt - reply.now);
-    const states = await Promise.allSettled(reply.leases.map((lease) => processPoolLease({ lease, programs, api, signal, compute })));
-    let worked = 0;
-    for (const state of states) {
-      totals.lots++;
-      if (state.status === 'fulfilled' && state.value in totals) totals[state.value]++;
-      else totals.skipped++;
-      if (state.status === 'fulfilled' && state.value !== 'skipped') worked++;
-    }
-    log(`ロット ${totals.lots} 件（合格 ${totals.accepted}、検収待ち ${totals.returned}、不一致 ${totals.rejected}）`);
-    if (worked) idle = 0;
-    else if (++idle >= 3) {
-      // Nothing offered can run here (another program version, or leases too short).
-      log('この端末で実行できる仕事がありません。プログラムのファイルが最新か確認してください。');
-      break;
-    } else await pause(5_000 * idle, signal);
-    if (states.some((state) => state.status === 'rejected' && state.reason?.status === 403)) {
-      log('この端末の登録が停止されました。');
-      break;
-    }
-  }
-  return totals;
-}
+// The lease handling and the work loop are shared with the browser participant.
+export const processPoolLease = (args) => processLease({ compute: runLot, ...args });
+export const workLoop = (args) => loop({ compute: runLot, ...args });
 
 // ---- command line ----
 export function options(argv) {

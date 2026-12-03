@@ -94,9 +94,7 @@ export function readGiftCode(value: unknown) {
     .replace(/[\s-]/g, '')
     .replace(/[IL]/g, '1')
     .replace(/O/g, '0');
-  return raw.length === 16 && [...raw].every((c) => CODE_ALPHABET.includes(c))
-    ? raw
-    : null;
+  return /^[0-9A-HJKMNP-TV-Z]{16}$/.test(raw) ? raw : null;
 }
 
 export function createPointsLedger(db: Database, config: PoolConfig) {
@@ -227,7 +225,7 @@ export function createPointsLedger(db: Database, config: PoolConfig) {
   function earnedLot(owner: string, amount: number, now: number): Credit {
     const day = Math.floor(now / 86_400_000);
     return {
-      id: `earned:${owner}:${day}`,
+      id: `earned:${cohort}:${owner}:${day}`,
       owner,
       source: 'earned',
       amount,

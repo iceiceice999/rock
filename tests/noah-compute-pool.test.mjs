@@ -34,7 +34,7 @@ async function pool(t, providers = ['bob', 'cy'], overrides = {}) {
   return { app, ...devices };
 }
 
-test('closed by default; an allowlist limits a staged trial', async (t) => {
+void test('closed by default; an allowlist limits a staged trial', async (t) => {
   const shut = poolApp(t, {}, { closed: true });
   assert.deepEqual((await shut.view('ann')).data.open, false);
   assert.equal((await shut.send('ann', { action: 'giftRedeem', code: 'x' })).status, 503);
@@ -49,7 +49,7 @@ test('closed by default; an allowlist limits a staged trial', async (t) => {
   assert.equal((await staged.view(null)).status, 401);
 });
 
-test('starter points and the monthly base are each granted once', async (t) => {
+void test('starter points and the monthly base are each granted once', async (t) => {
   let month = 'sub-1:2026-11';
   const app = poolApp(t, { starterPoints: 100 }, {
     monthlyBase: async (owner, now) => ({ ref: 'base:' + month, amount: 3000, expiresAt: jstMonthEnd(now, 1) }),
@@ -67,7 +67,7 @@ test('starter points and the monthly base are each granted once', async (t) => {
   await balanced(app);
 });
 
-test('a request is split into lots, computed by two different people, and paid for', async (t) => {
+void test('a request is split into lots, computed by two different people, and paid for', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1), app.eveLot(2), app.eveLot(3)]);
   assert.deepEqual([job.cost, job.lots], [30, 3]);
@@ -102,7 +102,7 @@ test('a request is split into lots, computed by two different people, and paid f
   await balanced(app);
 });
 
-test('the same request number repeats nothing; changed content is refused', async (t) => {
+void test('the same request number repeats nothing; changed content is refused', async (t) => {
   const { app } = await pool(t, []);
   const requestId = crypto.randomUUID();
   const first = await app.request('ann', [app.eveLot(1)], 'eve-agent-chain-v1', requestId);
@@ -133,7 +133,7 @@ test('the same request number repeats nothing; changed content is refused', asyn
   await balanced(app);
 });
 
-test('nobody computes their own request, and one person counts once per lot', async (t) => {
+void test('nobody computes their own request, and one person counts once per lot', async (t) => {
   const { app, bob } = await pool(t, ['bob', 'ann']);
   const annDevice = (await app.join('ann'));
   await annDevice.prove();
@@ -148,7 +148,7 @@ test('nobody computes their own request, and one person counts once per lot', as
   await balanced(app);
 });
 
-test('a wrong result loses to the fixed program, and the device is set aside', async (t) => {
+void test('a wrong result loses to the fixed program, and the device is set aside', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1)]);
   const [bad] = (await bob.claim()).leases;
@@ -177,7 +177,7 @@ test('a wrong result loses to the fixed program, and the device is set aside', a
   await balanced(app);
 });
 
-test('a result of the wrong shape is a wrong result', async (t) => {
+void test('a result of the wrong shape is a wrong result', async (t) => {
   const { app, bob, cy } = await pool(t);
   await app.request('ann', [app.eveLot(1)]);
   const [lease] = (await bob.claim()).leases;
@@ -187,7 +187,7 @@ test('a result of the wrong shape is a wrong result', async (t) => {
   await balanced(app);
 });
 
-test('two devices that agree on a wrong answer are caught by a spot check', async (t) => {
+void test('two devices that agree on a wrong answer are caught by a spot check', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1)]);
   const [first] = (await bob.claim()).leases;
@@ -202,7 +202,7 @@ test('two devices that agree on a wrong answer are caught by a spot check', asyn
   await balanced(app);
 });
 
-test('with one device online, the server referees the single result after a wait', async (t) => {
+void test('with one device online, the server referees the single result after a wait', async (t) => {
   const { app, bob } = await pool(t, ['bob']);
   const job = await app.request('ann', [app.eveLot(1), app.eveLot(2)]);
   assert.equal(await bob.work(), 2);
@@ -215,7 +215,7 @@ test('with one device online, the server referees the single result after a wait
   await balanced(app);
 });
 
-test('with no device at all, the request waits, expires, and is refunded in full', async (t) => {
+void test('with no device at all, the request waits, expires, and is refunded in full', async (t) => {
   const { app } = await pool(t, []);
   const job = await app.request('ann', [app.eveLot(1), app.eveLot(2)]);
   app.f.advance(29 * MIN);
@@ -230,7 +230,7 @@ test('with no device at all, the request waits, expires, and is refunded in full
   await balanced(app);
 });
 
-test('cancelling pays for finished lots and returns the rest', async (t) => {
+void test('cancelling pays for finished lots and returns the rest', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1), app.eveLot(2), app.eveLot(3)]);
   const [one] = (await bob.claim(1)).leases;
@@ -250,7 +250,7 @@ test('cancelling pays for finished lots and returns the rest', async (t) => {
   await balanced(app);
 });
 
-test('a lapsed lease frees the lot; the late result is refused', async (t) => {
+void test('a lapsed lease frees the lot; the late result is refused', async (t) => {
   const { app, bob, cy, dee } = await pool(t, ['bob', 'cy', 'dee']);
   const job = await app.request('ann', [app.eveLot(1)]);
   const [stalled] = (await bob.claim()).leases;
@@ -267,7 +267,7 @@ test('a lapsed lease frees the lot; the late result is refused', async (t) => {
   await balanced(app);
 });
 
-test('a new device is tested on known-answer lots before it touches real work', async (t) => {
+void test('a new device is tested on known-answer lots before it touches real work', async (t) => {
   const app = poolApp(t, { canaryReward: 10 });
   await app.grant('ann', 100);
   await app.request('ann', [app.eveLot(1)]);
@@ -301,7 +301,7 @@ test('a new device is tested on known-answer lots before it touches real work', 
   assert.equal((await bob.claim(4)).leases.length, 0);
 });
 
-test('a device with a record works alone, except for random audits', async (t) => {
+void test('a device with a record works alone, except for random audits', async (t) => {
   const { app, bob, cy } = await pool(t, ['bob', 'cy'], { trustAfter: 4 });
   // Build Bob's record: 2 tests + 2 verified lots.
   await app.request('ann', [app.eveLot(1), app.eveLot(2)]);
@@ -327,7 +327,7 @@ test('a device with a record works alone, except for random audits', async (t) =
   await balanced(app);
 });
 
-test('leaving: a revoked device gets nothing more and its lease is freed', async (t) => {
+void test('leaving: a revoked device gets nothing more and its lease is freed', async (t) => {
   const { app, bob, cy, dee } = await pool(t, ['bob', 'cy', 'dee']);
   await app.request('ann', [app.eveLot(1)]);
   const [held] = (await bob.claim()).leases;
@@ -348,7 +348,7 @@ test('leaving: a revoked device gets nothing more and its lease is freed', async
   await balanced(app);
 });
 
-test('stopping the delegation stops devices and open requests', async (t) => {
+void test('stopping the delegation stops devices and open requests', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1)]);
   await (await bob.claim()).leases;
@@ -364,7 +364,7 @@ test('stopping the delegation stops devices and open requests', async (t) => {
   await balanced(app);
 });
 
-test('a batch of public texts: charged by size, verified lot by lot', async (t) => {
+void test('a batch of public texts: charged by size, verified lot by lot', async (t) => {
   const { app, bob, cy } = await pool(t);
   const small = sampleSignatureInput(1, 12, 30);
   const large = sampleSignatureInput(2, 200, 40); // about 48,000 characters
@@ -387,7 +387,7 @@ test('a batch of public texts: charged by size, verified lot by lot', async (t) 
   await balanced(app);
 });
 
-test('points that do not divide evenly stay in the pool account', async (t) => {
+void test('points that do not divide evenly stay in the pool account', async (t) => {
   const { app, bob, cy, dee } = await pool(t, ['bob', 'cy', 'dee']);
   await app.request('ann', [app.eveLot(1)]);
   // Three people return the same lot before it is judged: raise the needed count by hand.
@@ -400,7 +400,7 @@ test('points that do not divide evenly stay in the pool account', async (t) => {
   await balanced(app);
 });
 
-test('two judgements of the same lot at once pay once', async (t) => {
+void test('two judgements of the same lot at once pay once', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1)]);
   const [a] = (await bob.claim()).leases;
@@ -412,7 +412,7 @@ test('two judgements of the same lot at once pay once', async (t) => {
   await balanced(app);
 });
 
-test('gifts and the tank through the API', async (t) => {
+void test('gifts and the tank through the API', async (t) => {
   const { app } = await pool(t, []);
   const gift = await app.ok('ann', { action: 'giftCreate', requestId: crypto.randomUUID(), amount: 200 });
   assert.equal((await app.board('ann')).gifts[0].status, 'open');
@@ -438,7 +438,7 @@ test('gifts and the tank through the API', async (t) => {
   await balanced(app);
 });
 
-test('the API refuses malformed, anonymous and cross-site requests', async (t) => {
+void test('the API refuses malformed, anonymous and cross-site requests', async (t) => {
   const { app, bob } = await pool(t, ['bob']);
   const id = crypto.randomUUID();
   assert.equal((await app.send(null, { action: 'giftRedeem', code: 'x' })).status, 401);
@@ -460,7 +460,7 @@ test('the API refuses malformed, anonymous and cross-site requests', async (t) =
   assert.deepEqual(app.errors, []);
 });
 
-test('upkeep: results are kept for a limited time and old test lots are removed', async (t) => {
+void test('upkeep: results are kept for a limited time and old test lots are removed', async (t) => {
   const { app, bob, cy } = await pool(t);
   const job = await app.request('ann', [app.eveLot(1)]);
   await bob.work();

@@ -26,7 +26,7 @@ const runner = fileURLToPath(new URL('../public/noah-shared-compute/pool-runner.
 const never = new AbortController().signal;
 const eveLot = { agents: ['market:tool:rockstar-csv-cleanup'], source: 'name,qty\nitem , 1\nitem , 1\nother,2' };
 
-test('the runner pins the same program versions as the server', () => {
+void test('the runner pins the same program versions as the server', () => {
   assert.equal(PROGRAMS['eve-agent-chain-v1'].sha256, EVE_AGENT_SHA256);
   assert.equal(PROGRAMS['public-text-signature-v1'].sha256, POOL_PROGRAMS_SHA256);
   execFileSync(process.execPath, ['scripts/build-noah-compute-pool.mjs', '--check'], {
@@ -34,7 +34,7 @@ test('the runner pins the same program versions as the server', () => {
   });
 });
 
-test('a device computes exactly what the server computes', async () => {
+void test('a device computes exactly what the server computes', async () => {
   const programs = await loadPrograms();
   assert.deepEqual(Object.keys(programs).sort(), ['eve-agent-chain-v1', 'public-text-signature-v1']);
   const eve = await runLot(programs['eve-agent-chain-v1'], eveLot, { signal: never, lotMs: 2000 });
@@ -50,7 +50,7 @@ test('a device computes exactly what the server computes', async () => {
   );
 });
 
-test('a lot runs isolated: no process, no network, no files, and a hard time limit', async () => {
+void test('a lot runs isolated: no process, no network, no files, and a hard time limit', async () => {
   const fake = (body) => {
     const source = `export function run(input) { ${body} }`;
     return { source, entry: 'run', sha256: createHashHex(source) };
@@ -82,7 +82,7 @@ function createHashHex(text) {
   return execFileSync(process.execPath, ['-e', `process.stdout.write(require('crypto').createHash('sha256').update(${JSON.stringify(text)}).digest('hex'))`], { encoding: 'utf8' });
 }
 
-test('power, heat and network are measured; a measured "no" cannot be declared away', async () => {
+void test('power, heat and network are measured; a measured "no" cannot be declared away', async () => {
   const linux = (files, nmcli = { metered: 'no', type: 'wifi' }) => probe({
     platform: 'linux',
     list: async (dir) => Object.keys(files).filter((p) => p.startsWith(dir + '/')).map((p) => p.slice(dir.length + 1).split('/')[0]).filter((v, i, a) => a.indexOf(v) === i),
@@ -123,7 +123,7 @@ test('power, heat and network are measured; a measured "no" cannot be declared a
   assert.deepEqual(await probe({ platform: 'win32' }), { power: 'unknown', thermal: 'unknown', network: 'unknown' });
 });
 
-test('command line: limits are bounded and other servers are refused', () => {
+void test('command line: limits are bounded and other servers are refused', () => {
   const id = '6f1c9b1e-8a7d-4c55-9c3e-2d1f0a9b8c7d';
   const parsed = options(['--device', id.toUpperCase(), '--hours', '8', '--parallel', '2', '--max-mib', '128', '--on-ac', '--unmetered']);
   assert.deepEqual([parsed.deviceId, parsed.hours, parsed.parallel, parsed.maxMiB, parsed.declared], [id, 8, 2, 128, { power: true, network: true }]);
@@ -150,7 +150,7 @@ async function drain(app, device, programs, extra = {}) {
   }).catch((error) => { if (error.name !== 'AbortError') throw error; });
 }
 
-test('two runners finish a request together, and the points move', async (t) => {
+void test('two runners finish a request together, and the points move', async (t) => {
   const app = poolApp(t, { canaryReward: 0 });
   await app.grant('ann', 500);
   const programs = await loadPrograms();
@@ -168,7 +168,7 @@ test('two runners finish a request together, and the points move', async (t) => 
   assert.deepEqual(app.errors, []);
 });
 
-test('a runner returns lots it cannot run, respects its lot limit, and stops when set aside', async (t) => {
+void test('a runner returns lots it cannot run, respects its lot limit, and stops when set aside', async (t) => {
   const app = poolApp(t, { canaryReward: 0, newHostCanaries: 0 });
   await app.grant('ann', 500);
   const programs = await loadPrograms();
@@ -193,7 +193,7 @@ test('a runner returns lots it cannot run, respects its lot limit, and stops whe
   await assert.rejects(tight('claim', { max: 1, workloads: ['eve-agent-chain-v1'] }, never), /通信枠/);
 });
 
-test('end to end: real runner processes over HTTP finish other people\'s work', async (t) => {
+void test('end to end: real runner processes over HTTP finish other people\'s work', async (t) => {
   const app = poolApp(t, { canaryReward: 10 });
   // The clock moves in this test: runners are separate processes with real time.
   const start = Date.now() - app.f.time();
@@ -250,5 +250,5 @@ test('end to end: real runner processes over HTTP finish other people\'s work', 
   assert.deepEqual(app.errors, []);
   // Stopping a runner: Ctrl-C ends the process cleanly.
   for (const { child } of children) child.kill('SIGINT');
-  await Promise.all(children.map(({ child }) => (child.exitCode === null ? once(child, 'exit') : null)));
+  await Promise.all(children.filter(({ child }) => child.exitCode === null).map(({ child }) => once(child, 'exit')));
 });

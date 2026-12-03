@@ -38,7 +38,7 @@ async function setup(t, overrides) {
   return { f, ledger, alice, bob, carol, base, total, fails };
 }
 
-test('the pool stays closed unless it is switched on with valid settings', async () => {
+void test('the pool stays closed unless it is switched on with valid settings', async () => {
   const [alice] = await owners(['alice']);
   assert.equal(readPoolConfig({}), null);
   assert.equal(readPoolConfig({ NOAH_COMPUTE_POOL: 'true' }), null);
@@ -76,14 +76,14 @@ test('the pool stays closed unless it is switched on with valid settings', async
   assert.equal(bare.monthlyPoints, 0);
 });
 
-test('the business month follows the Japan calendar', () => {
+void test('the business month follows the Japan calendar', () => {
   const lateUtc = Date.UTC(2026, 10, 30, 16); // 1 Dec 01:00 in Japan
   assert.equal(jstMonthStart(lateUtc), Date.UTC(2026, 10, 30, 15));
   assert.equal(jstMonthEnd(lateUtc), Date.UTC(2026, 11, 31, 15));
   assert.equal(jstMonthEnd(lateUtc, 1), Date.UTC(2027, 0, 31, 15));
 });
 
-test('a grant with the same number is recorded once', async (t) => {
+void test('a grant with the same number is recorded once', async (t) => {
   const { f, ledger, alice, base, total } = await setup(t);
   assert.equal(await base(alice, 300, 40, 'base:2026-11'), true);
   assert.equal(await base(alice, 300, 40, 'base:2026-11'), false);
@@ -98,7 +98,7 @@ test('a grant with the same number is recorded once', async (t) => {
   assert.equal(f.sql.prepare('SELECT count(*) n FROM noah_compute_point_lots').get().n, 1);
 });
 
-test('a gift moves spare points to another person once, and cannot be passed on', async (t) => {
+void test('a gift moves spare points to another person once, and cannot be passed on', async (t) => {
   const { f, ledger, alice, bob, carol, base, total, fails } = await setup(t);
   await base(alice, 500);
   const request = id();
@@ -142,7 +142,7 @@ test('a gift moves spare points to another person once, and cannot be passed on'
   assert.deepEqual([audit.balanced, audit.issued, audit.destroyed], [true, 500, 200]);
 });
 
-test('gift limits: size, monthly cap, and only giftable origins', async (t) => {
+void test('gift limits: size, monthly cap, and only giftable origins', async (t) => {
   const { f, ledger, alice, bob, base, total, fails } = await setup(t, {
     giftMonthlyCap: 250,
   });
@@ -172,7 +172,7 @@ test('gift limits: size, monthly cap, and only giftable origins', async (t) => {
   assert.equal((await ledger.audit()).balanced, true);
 });
 
-test('a cancelled or expired gift returns to the lots it came from', async (t) => {
+void test('a cancelled or expired gift returns to the lots it came from', async (t) => {
   const { f, ledger, alice, bob, base, total, fails } = await setup(t);
   await base(alice, 100, 2); // expires in 2 days
   await base(alice, 100, 40);
@@ -214,7 +214,7 @@ test('a cancelled or expired gift returns to the lots it came from', async (t) =
   assert.deepEqual([audit.balanced, audit.remaining], [true, 100]);
 });
 
-test('the shared tank: anyone adds spare points, people who run low take some out', async (t) => {
+void test('the shared tank: anyone adds spare points, people who run low take some out', async (t) => {
   const { f, ledger, alice, bob, carol, base, total, fails } = await setup(t, {
     tankMonthlyCap: 120,
     tankNeedBelow: 100,
@@ -255,7 +255,7 @@ test('the shared tank: anyone adds spare points, people who run low take some ou
   assert.equal((await ledger.audit()).balanced, true);
 });
 
-test('parallel requests never spend the same points twice', async (t) => {
+void test('parallel requests never spend the same points twice', async (t) => {
   const { f, ledger, alice, base, total } = await setup(t, {
     giftMonthlyCap: 100_000,
   });
@@ -271,7 +271,7 @@ test('parallel requests never spend the same points twice', async (t) => {
   assert.deepEqual([audit.balanced, audit.remaining], [true, 500]);
 });
 
-test('random operations keep the ledger balanced', async (t) => {
+void test('random operations keep the ledger balanced', async (t) => {
   const { f, ledger, base, fails } = await setup(t, {
     giftMonthlyCap: 100_000,
     tankMonthlyCap: 500,
@@ -334,7 +334,7 @@ test('random operations keep the ledger balanced', async (t) => {
   await fails(ledger.giftCreate(people[0], 10_000, id(), f.time()), 400);
 });
 
-test('gift codes are unguessable and tolerant of typing', () => {
+void test('gift codes are unguessable and tolerant of typing', () => {
   const seen = new Set(Array.from({ length: 500 }, newGiftCode));
   assert.equal(seen.size, 500);
   const code = [...seen][0];
