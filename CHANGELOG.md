@@ -1,6 +1,6 @@
 ## 2026-12-04
 
-- Noahの札付け（task 128の残り）。task 146で動いた255系列の道具の定義を握手で取り直し、札を付け、決まった規則の確かめ役（`lib/noah-label-rule-verifier.ts`）で照らして、0060の表の形の手元の台帳に保存した。札が付いたのは34系列（13.3%）の44道具。全部の道具に札が揃って図が出る系列は0。札のある行の写しは`data/noah-tool-labels.json`、命令は`scripts/noah-label-agent-tools.mjs`（assemble-captures・ledger・precheck・export）、200系列の目視の一覧は`scripts/noah-agent-human-audit.mjs list`。本番D1と公開は未実施（PR番号は作成後に記入）。
+- Noahの札付け（task 128の残り）。task 146で動いた255系列の道具の定義を握手で取り直し、札を付け、決まった規則の確かめ役（`lib/noah-label-rule-verifier.ts`）で照らして、0060の表の形の手元の台帳に保存した。札が付いたのは24系列（9.4%）の30道具（検査は通ったが根拠が偶然の場所にあった14個は、札付け役が取り下げた）。全部の道具に札が揃って図が出る系列は0。札のある行の写しは`data/noah-tool-labels.json`、命令は`scripts/noah-label-agent-tools.mjs`（assemble-captures・ledger・precheck・export）、200系列の目視の一覧は`scripts/noah-agent-human-audit.mjs list`。本番D1と公開は未実施（PR番号は作成後に記入）。
 - 道具が11個以上でWorkerの大きさのため足していなかった、掲載中の70系列の道具の一覧（「こんな事を頼めます」）の写しと、道具の説明の日本語の1行261件を足した（[PR #195](https://github.com/iceiceice999/rock/pull/195)）。
 - WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。

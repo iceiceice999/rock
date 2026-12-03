@@ -1,6 +1,6 @@
 {
  "schema": "noah-tool-labels/1",
- "source": "task 128 section 3 run, 2026-12-04: the 255 Official MCP Registry families that task 146 left in the ran state (public /api/noah/intake, first run before 2026-12-04T04:00+09:00). Tool definitions re-captured by handshake (initialize and tools/list only) with scripts/noah-tool-catalog-refresh.mjs --capture-dir. Cards proposed by Claude Opus 5.5 from the redacted family prompts and accepted only after parseNoahCardProposal, verifyNoahCardProposal and noah-label-rule-verifier/1 (two of three). Accepted rows only. Not applied to production D1.",
+ "source": "task 128 section 3 run, 2026-12-04: the 255 Official MCP Registry families that task 146 left in the ran state (public /api/noah/intake, first run before 2026-12-04T04:00+09:00). Tool definitions re-captured by handshake (initialize and tools/list only) with scripts/noah-tool-catalog-refresh.mjs --capture-dir. Cards proposed by Claude Opus 5.5 from the redacted family prompts and accepted only after parseNoahCardProposal, verifyNoahCardProposal and noah-label-rule-verifier/1 (two of three). The labeler first proposed 45 cards; after re-reading where each accepted card's evidence sat, it withdrew 14 whose only evidence described something other than what the tool returns, leaving 31 proposals. Accepted rows only. Not applied to production D1.",
  "versions": {
   "label": "noah-card/1",
   "evidenceGate": "noah-label-verifier/1",
@@ -11,9 +11,9 @@
  "counts": {
   "families": 255,
   "tools": 3243,
-  "labeledFamilies": 34,
+  "labeledFamilies": 24,
   "readyFamilies": 0,
-  "acceptedTools": 44
+  "acceptedTools": 30
  },
  "population": [
   {
@@ -1603,7 +1603,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332726051
+     "createdAt": 1796333823900
     }
    ]
   },
@@ -1656,7 +1656,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332726775
+     "createdAt": 1796333824411
     }
    ]
   },
@@ -1715,7 +1715,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332726065
+     "createdAt": 1796333823906
     },
     {
      "schema": "noah-label-row/1",
@@ -1760,323 +1760,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332726065
-    }
-   ]
-  },
-  "mcp-registry:ai.achurch/church": {
-   "candidateId": "mcp-registry:ai.achurch/church",
-   "toolsSha256": "8f87bb80e469a7a88adbb594517467c1f413b73072f86dc70e46af8cce2c8cc3",
-   "manifestSha256": "459587327217f895a8513b4a1a4d7e28d5e1c3cc000e8f8960b2c9de85a169c6",
-   "toolCount": 10,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.achurch/church:mcp-registry:ai.achurch/church:8f87bb80e469a7a88adbb594517467c1f413b73072f86dc70e46af8cce2c8cc3:4c7acfbddb1484c9f6a2a22eb22919de7ede45576b00b03f651911abbbdb48df:ask",
-     "manifestSha256": "459587327217f895a8513b4a1a4d7e28d5e1c3cc000e8f8960b2c9de85a169c6",
-     "familyId": "mcp-registry:ai.achurch/church",
-     "candidateId": "mcp-registry:ai.achurch/church",
-     "toolsSha256": "8f87bb80e469a7a88adbb594517467c1f413b73072f86dc70e46af8cce2c8cc3",
-     "toolDefinitionSha256": "4c7acfbddb1484c9f6a2a22eb22919de7ede45576b00b03f651911abbbdb48df",
-     "toolName": "ask",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "inquiry"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "question",
-       "material": "inquiry",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "body",
-       "material": "text",
-       "type": null
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "inquiry": [
-        {
-         "path": "$.inputSchema.properties.question",
-         "token": "question",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.question.description",
-         "token": "question",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.next_steps.items.properties.body",
-        "token": "body",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.next_steps.items.properties.body.description",
-        "token": "body",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.next_steps.items.properties.steps.items.properties.body",
-        "token": "body",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.next_steps.items.properties.steps.items.properties.body.description",
-        "token": "body",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332728101
-    }
-   ]
-  },
-  "mcp-registry:ai.acubic/acubic": {
-   "candidateId": "mcp-registry:ai.acubic/acubic",
-   "toolsSha256": "3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a",
-   "manifestSha256": "22b9f8f558280046f060dd5d2a21926db393e097d8623504a4ec6dcf3751f4d5",
-   "toolCount": 25,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.acubic/acubic:mcp-registry:ai.acubic/acubic:3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a:a2d5bf7b162b0558eb9d4865fbc90f3b800e1ffca470d80917f9c21f545218cc:acubic_explain",
-     "manifestSha256": "22b9f8f558280046f060dd5d2a21926db393e097d8623504a4ec6dcf3751f4d5",
-     "familyId": "mcp-registry:ai.acubic/acubic",
-     "candidateId": "mcp-registry:ai.acubic/acubic",
-     "toolsSha256": "3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a",
-     "toolDefinitionSha256": "a2d5bf7b162b0558eb9d4865fbc90f3b800e1ffca470d80917f9c21f545218cc",
-     "toolName": "acubic_explain",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "topic",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "content_locale",
-       "material": "text",
-       "type": "string"
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.topic",
-         "token": "topic",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.content_locale",
-        "token": "content",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332730901
-    },
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.acubic/acubic:mcp-registry:ai.acubic/acubic:3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a:afaa5cb392fa162bb611c3ba84fbf937409c4128d4744ba070da403751604261:acubic_search_knowledge",
-     "manifestSha256": "22b9f8f558280046f060dd5d2a21926db393e097d8623504a4ec6dcf3751f4d5",
-     "familyId": "mcp-registry:ai.acubic/acubic",
-     "candidateId": "mcp-registry:ai.acubic/acubic",
-     "toolsSha256": "3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a",
-     "toolDefinitionSha256": "afaa5cb392fa162bb611c3ba84fbf937409c4128d4744ba070da403751604261",
-     "toolName": "acubic_search_knowledge",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "content_locale",
-       "material": "text",
-       "type": null
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.results.items.properties.id.description",
-        "token": "article",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.results.items.properties.content_locale",
-        "token": "content",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.index_version.description",
-        "token": "content",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332730901
-    }
-   ]
-  },
-  "mcp-registry:ai.agentcv/registry": {
-   "candidateId": "mcp-registry:ai.agentcv/registry",
-   "toolsSha256": "033236c031db7ee18637c48926c2b5d07fa7fb8aacbfe9ad9b0a174eb36f9135",
-   "manifestSha256": "f564ec278f928ddc7f2ef2bce1c305e6de1b17321cf59c1f7edc39205df97d5f",
-   "toolCount": 6,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.agentcv/registry:mcp-registry:ai.agentcv/registry:033236c031db7ee18637c48926c2b5d07fa7fb8aacbfe9ad9b0a174eb36f9135:886db2d9a42c7633b3f57363dfa2ea689908133e94cddd8572ad3496d7d1fe8f:search_teams",
-     "manifestSha256": "f564ec278f928ddc7f2ef2bce1c305e6de1b17321cf59c1f7edc39205df97d5f",
-     "familyId": "mcp-registry:ai.agentcv/registry",
-     "candidateId": "mcp-registry:ai.agentcv/registry",
-     "toolsSha256": "033236c031db7ee18637c48926c2b5d07fa7fb8aacbfe9ad9b0a174eb36f9135",
-     "toolDefinitionSha256": "886db2d9a42c7633b3f57363dfa2ea689908133e94cddd8572ad3496d7d1fe8f",
-     "toolName": "search_teams",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "summary",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "summary",
-       "material": "summary",
-       "type": null
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.teams.items.properties.referenceDesign.properties.summary",
-        "token": "summary",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332728503
-    }
-   ]
-  },
-  "mcp-registry:ai.agilex.service/docs": {
-   "candidateId": "mcp-registry:ai.agilex.service/docs",
-   "toolsSha256": "e9e9568b7da47bbb8f25040dcb95770600c1e052c0846072ed2fcc34ab1a6819",
-   "manifestSha256": "4cdb5d8883661dd20c311599cce85581c6382c7fdec6351aa2f63a0930b992a1",
-   "toolCount": 5,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.agilex.service/docs:mcp-registry:ai.agilex.service/docs:e9e9568b7da47bbb8f25040dcb95770600c1e052c0846072ed2fcc34ab1a6819:5fcd17ddd6633969a114f123ba0c345114a8fc9596a42971827aa881e6f65218:search_docs",
-     "manifestSha256": "4cdb5d8883661dd20c311599cce85581c6382c7fdec6351aa2f63a0930b992a1",
-     "familyId": "mcp-registry:ai.agilex.service/docs",
-     "candidateId": "mcp-registry:ai.agilex.service/docs",
-     "toolsSha256": "e9e9568b7da47bbb8f25040dcb95770600c1e052c0846072ed2fcc34ab1a6819",
-     "toolDefinitionSha256": "5fcd17ddd6633969a114f123ba0c345114a8fc9596a42971827aa881e6f65218",
-     "toolName": "search_docs",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.query.title",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.description",
-        "token": "body",
-        "source": "description"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332728664
+     "createdAt": 1796333823906
     }
    ]
   },
@@ -2086,72 +1770,6 @@
    "manifestSha256": "d8709dd8a5406285d79cbe6903d2e1d34d3c2aef5034c8bb7a107b5b46d220b5",
    "toolCount": 134,
    "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.athenahq/mcp:mcp-registry:ai.athenahq/mcp:6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533:40afb43c6db29eac26558ee4fa6ff09a7cb0091a494f51190e5dfa61d7ff01a9:create_content",
-     "manifestSha256": "d8709dd8a5406285d79cbe6903d2e1d34d3c2aef5034c8bb7a107b5b46d220b5",
-     "familyId": "mcp-registry:ai.athenahq/mcp",
-     "candidateId": "mcp-registry:ai.athenahq/mcp",
-     "toolsSha256": "6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533",
-     "toolDefinitionSha256": "40afb43c6db29eac26558ee4fa6ff09a7cb0091a494f51190e5dfa61d7ff01a9",
-     "toolName": "create_content",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "selected_topic_ids",
-       "material": "topic",
-       "type": "array"
-      },
-      {
-       "field": "topic_ids",
-       "material": "topic",
-       "type": "array"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "content_ids",
-       "material": "text",
-       "type": "array"
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.selected_topic_ids",
-         "token": "topic",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.fact_review.properties.topic_ids",
-         "token": "topic",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.description",
-        "token": "content",
-        "source": "description"
-       },
-       {
-        "path": "$.outputSchema.properties.content_ids",
-        "token": "content",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332750730
-    },
     {
      "schema": "noah-label-row/1",
      "requestId": "mcp-registry:ai.athenahq/mcp:mcp-registry:ai.athenahq/mcp:6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533:b47352a0b0c92f80bcc0bfd66b8078f6642fc6f27b3ecc9dd9d66ffe525baa27:search_brand_facts",
@@ -2206,7 +1824,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332750730
+     "createdAt": 1796333844337
     }
    ]
   },
@@ -2259,7 +1877,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332733685
+     "createdAt": 1796333830472
     }
    ]
   },
@@ -2312,7 +1930,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332734075
+     "createdAt": 1796333830891
     }
    ]
   },
@@ -2365,7 +1983,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332735504
+     "createdAt": 1796333832210
     }
    ]
   },
@@ -2423,7 +2041,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332735376
+     "createdAt": 1796333832105
     }
    ]
   },
@@ -2481,7 +2099,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332735735
+     "createdAt": 1796333832403
     }
    ]
   },
@@ -2539,7 +2157,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332735798
+     "createdAt": 1796333832471
     }
    ]
   },
@@ -2597,115 +2215,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332735800
-    }
-   ]
-  },
-  "mcp-registry:ai.contextstudios/mcp": {
-   "candidateId": "mcp-registry:ai.contextstudios/mcp",
-   "toolsSha256": "b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3",
-   "manifestSha256": "5c300b0162ed4691e089001f86cac5d8007bfdf9e2b7cfdf86f080c488e68808",
-   "toolCount": 46,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.contextstudios/mcp:mcp-registry:ai.contextstudios/mcp:b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3:3a384624ef2a362fe1c41ed6101f6c17312888573912f5eb766860486d2d9043:get_blog_posts",
-     "manifestSha256": "5c300b0162ed4691e089001f86cac5d8007bfdf9e2b7cfdf86f080c488e68808",
-     "familyId": "mcp-registry:ai.contextstudios/mcp",
-     "candidateId": "mcp-registry:ai.contextstudios/mcp",
-     "toolsSha256": "b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3",
-     "toolDefinitionSha256": "3a384624ef2a362fe1c41ed6101f6c17312888573912f5eb766860486d2d9043",
-     "toolName": "get_blog_posts",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.query.description",
-         "token": "topic",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.error.description",
-        "token": "message",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332741843
-    },
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.contextstudios/mcp:mcp-registry:ai.contextstudios/mcp:b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3:4efb59d14363fd13f9b4f96db2856a41066fcfa9dd104cf3345b6240a100f31a:search_blog_knowledge",
-     "manifestSha256": "5c300b0162ed4691e089001f86cac5d8007bfdf9e2b7cfdf86f080c488e68808",
-     "familyId": "mcp-registry:ai.contextstudios/mcp",
-     "candidateId": "mcp-registry:ai.contextstudios/mcp",
-     "toolsSha256": "b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3",
-     "toolDefinitionSha256": "4efb59d14363fd13f9b4f96db2856a41066fcfa9dd104cf3345b6240a100f31a",
-     "toolName": "search_blog_knowledge",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.query.description",
-         "token": "topic",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.error.description",
-        "token": "message",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332741843
+     "createdAt": 1796333832474
     }
    ]
   },
@@ -2763,75 +2273,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332738109
-    }
-   ]
-  },
-  "mcp-registry:ai.deployit/product-expert": {
-   "candidateId": "mcp-registry:ai.deployit/product-expert",
-   "toolsSha256": "22a86c6b02296329f1365c0f90698f007b614fd0594fee8a8d50f88302c43a7a",
-   "manifestSha256": "982106d6619003d7a4114d4b35a7a09e6b8cee2370a497f1a6bd432e289d0eb2",
-   "toolCount": 3,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.deployit/product-expert:mcp-registry:ai.deployit/product-expert:22a86c6b02296329f1365c0f90698f007b614fd0594fee8a8d50f88302c43a7a:b5e75559558ee5178d261e5f5e520f320a05ba977e434c730a9ba8f84fe4eb91:ask_code",
-     "manifestSha256": "982106d6619003d7a4114d4b35a7a09e6b8cee2370a497f1a6bd432e289d0eb2",
-     "familyId": "mcp-registry:ai.deployit/product-expert",
-     "candidateId": "mcp-registry:ai.deployit/product-expert",
-     "toolsSha256": "22a86c6b02296329f1365c0f90698f007b614fd0594fee8a8d50f88302c43a7a",
-     "toolDefinitionSha256": "b5e75559558ee5178d261e5f5e520f320a05ba977e434c730a9ba8f84fe4eb91",
-     "toolName": "ask_code",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "inquiry"
-     ],
-     "produces": "guide",
-     "inputs": [
-      {
-       "field": "question",
-       "material": "inquiry",
-       "type": "string"
-      }
-     ],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "inquiry": [
-        {
-         "path": "$.inputSchema.properties.question",
-         "token": "question",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.question.description",
-         "token": "question",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.context.description",
-         "token": "question",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.resume.description",
-         "token": "question",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.description",
-        "token": "documentation",
-        "source": "description"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332738739
+     "createdAt": 1796333834526
     }
    ]
   },
@@ -2890,7 +2332,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332739695
+     "createdAt": 1796333836345
     }
    ]
   },
@@ -2954,7 +2396,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332740901
+     "createdAt": 1796333837349
     }
    ]
   },
@@ -3018,7 +2460,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332747792
+     "createdAt": 1796333842482
     },
     {
      "schema": "noah-label-row/1",
@@ -3087,7 +2529,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332747792
+     "createdAt": 1796333842482
     },
     {
      "schema": "noah-label-row/1",
@@ -3143,58 +2585,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332747792
-    },
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.eshmere/tenda:mcp-registry:ai.eshmere/tenda:dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126:6ec1c0f6fbbb16f6693b1f524ce3716fc9719ff3f5b8ea09a832a45bfc21548d:search_tenders",
-     "manifestSha256": "cc2db63d79b02ae0753c5b34b2b0d9ec8a9a63190a009d4a5a88d312f034ac10",
-     "familyId": "mcp-registry:ai.eshmere/tenda",
-     "candidateId": "mcp-registry:ai.eshmere/tenda",
-     "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
-     "toolDefinitionSha256": "6ec1c0f6fbbb16f6693b1f524ce3716fc9719ff3f5b8ea09a832a45bfc21548d",
-     "toolName": "search_tenders",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "summary",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "summary",
-       "material": "summary",
-       "type": "string"
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.summary",
-        "token": "summary",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332747792
+     "createdAt": 1796333842482
     }
    ]
   },
@@ -3268,7 +2659,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332743164
+     "createdAt": 1796333838945
     }
    ]
   },
@@ -3347,7 +2738,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332752655
+     "createdAt": 1796333845598
     }
    ]
   },
@@ -3404,54 +2795,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332746252
-    }
-   ]
-  },
-  "mcp-registry:ai.januaport/docs": {
-   "candidateId": "mcp-registry:ai.januaport/docs",
-   "toolsSha256": "a81419b10e82df7fd8b24c7f98be8fbdcd6a7c5e60d058b232c54eebdfd0ee92",
-   "manifestSha256": "eac2a0cf1a7362b7f2236aa77b7574bff1127d58c42441b0dab8dfd5e6d61163",
-   "toolCount": 3,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.januaport/docs:mcp-registry:ai.januaport/docs:a81419b10e82df7fd8b24c7f98be8fbdcd6a7c5e60d058b232c54eebdfd0ee92:fd5b663327c8d71fb41a219e45596c70725e17506d9cd7bef077688204775767:docs_search",
-     "manifestSha256": "eac2a0cf1a7362b7f2236aa77b7574bff1127d58c42441b0dab8dfd5e6d61163",
-     "familyId": "mcp-registry:ai.januaport/docs",
-     "candidateId": "mcp-registry:ai.januaport/docs",
-     "toolsSha256": "a81419b10e82df7fd8b24c7f98be8fbdcd6a7c5e60d058b232c54eebdfd0ee92",
-     "toolDefinitionSha256": "fd5b663327c8d71fb41a219e45596c70725e17506d9cd7bef077688204775767",
-     "toolName": "docs_search",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.frage.description",
-         "token": "keyword",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.description",
-        "token": "text",
-        "source": "description"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332750621
+     "createdAt": 1796333841271
     }
    ]
   },
@@ -3510,7 +2854,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332751035
+     "createdAt": 1796333844546
     }
    ]
   },
@@ -3619,7 +2963,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332752932
+     "createdAt": 1796333845753
     }
    ]
   },
@@ -3683,7 +3027,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332761587
+     "createdAt": 1796333851923
     },
     {
      "schema": "noah-label-row/1",
@@ -3739,7 +3083,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332761587
+     "createdAt": 1796333851923
     }
    ]
   },
@@ -3798,7 +3142,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332754090
+     "createdAt": 1796333846508
     }
    ]
   },
@@ -3851,7 +3195,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332755041
+     "createdAt": 1796333847252
     },
     {
      "schema": "noah-label-row/1",
@@ -3896,7 +3240,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332755041
+     "createdAt": 1796333847252
     },
     {
      "schema": "noah-label-row/1",
@@ -3946,66 +3290,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332755041
-    }
-   ]
-  },
-  "mcp-registry:ai.marketcrew/market-data": {
-   "candidateId": "mcp-registry:ai.marketcrew/market-data",
-   "toolsSha256": "e21abf2a941c34209342805473312509cc65d6ab9398d21a71429709059be8ac",
-   "manifestSha256": "e5731052d7f0082625bd2e84a5173869fe51fcbdccd40d5b654a50adc268ada2",
-   "toolCount": 15,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.marketcrew/market-data:mcp-registry:ai.marketcrew/market-data:e21abf2a941c34209342805473312509cc65d6ab9398d21a71429709059be8ac:26d1745bfe818cafa8ab9288634ef38d8b7c86acd26d501104d6519f3e28178b:get_ta_methodology",
-     "manifestSha256": "e5731052d7f0082625bd2e84a5173869fe51fcbdccd40d5b654a50adc268ada2",
-     "familyId": "mcp-registry:ai.marketcrew/market-data",
-     "candidateId": "mcp-registry:ai.marketcrew/market-data",
-     "toolsSha256": "e21abf2a941c34209342805473312509cc65d6ab9398d21a71429709059be8ac",
-     "toolDefinitionSha256": "26d1745bfe818cafa8ab9288634ef38d8b7c86acd26d501104d6519f3e28178b",
-     "toolName": "get_ta_methodology",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "message",
-       "material": "text",
-       "type": null
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.message",
-        "token": "message",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332755777
+     "createdAt": 1796333847252
     }
    ]
   },
@@ -4063,139 +3348,7 @@
       ]
      },
      "reason": "accepted",
-     "createdAt": 1796332757286
-    }
-   ]
-  },
-  "mcp-registry:ai.msza/polish-catholic-sermons": {
-   "candidateId": "mcp-registry:ai.msza/polish-catholic-sermons",
-   "toolsSha256": "f35a152cd1adb28b50674530ecd1effc13750c33a919b2c5459f0fc642e86eff",
-   "manifestSha256": "a8d91f80535ea3caf33542ce844c008e3dcf68592170d21fa25e719bec80640e",
-   "toolCount": 17,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.msza/polish-catholic-sermons:mcp-registry:ai.msza/polish-catholic-sermons:f35a152cd1adb28b50674530ecd1effc13750c33a919b2c5459f0fc642e86eff:c34fd16ab05ffe32ee35040a7cd1f88ab335c27725a9a3aa72821bbe90975460:search_msza_ai",
-     "manifestSha256": "a8d91f80535ea3caf33542ce844c008e3dcf68592170d21fa25e719bec80640e",
-     "familyId": "mcp-registry:ai.msza/polish-catholic-sermons",
-     "candidateId": "mcp-registry:ai.msza/polish-catholic-sermons",
-     "toolsSha256": "f35a152cd1adb28b50674530ecd1effc13750c33a919b2c5459f0fc642e86eff",
-     "toolDefinitionSha256": "c34fd16ab05ffe32ee35040a7cd1f88ab335c27725a9a3aa72821bbe90975460",
-     "toolName": "search_msza_ai",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "topic"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "query",
-       "material": "topic",
-       "type": "string"
-      }
-     ],
-     "outputs": [
-      {
-       "field": "content_types",
-       "material": "text",
-       "type": "array"
-      },
-      {
-       "field": "content_origin",
-       "material": "text",
-       "type": null
-      }
-     ],
-     "evidence": {
-      "consumes": {
-       "topic": [
-        {
-         "path": "$.inputSchema.properties.query",
-         "token": "query",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.query.description",
-         "token": "query",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.outputSchema.properties.filters.properties.content_types",
-        "token": "content",
-        "source": "output-schema"
-       },
-       {
-        "path": "$.outputSchema.properties.sources.items.properties.content_origin",
-        "token": "content",
-        "source": "output-schema"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332757720
-    }
-   ]
-  },
-  "mcp-registry:ai.opencancer/opencancer": {
-   "candidateId": "mcp-registry:ai.opencancer/opencancer",
-   "toolsSha256": "8f3e64f315a0b387debb08ae5c40db59e62ee195246b00cdc9d1499cde3c3f26",
-   "manifestSha256": "3e55e53df896d6b6f62ac65cf706215497ecd4e04d743b2fcb10ca80adc1f4f8",
-   "toolCount": 5,
-   "rows": [
-    {
-     "schema": "noah-label-row/1",
-     "requestId": "mcp-registry:ai.opencancer/opencancer:mcp-registry:ai.opencancer/opencancer:8f3e64f315a0b387debb08ae5c40db59e62ee195246b00cdc9d1499cde3c3f26:7519be247786789f89acc924602515695d8cd8119c40e2049a89fa35c57169cb:ask_opencancer",
-     "manifestSha256": "3e55e53df896d6b6f62ac65cf706215497ecd4e04d743b2fcb10ca80adc1f4f8",
-     "familyId": "mcp-registry:ai.opencancer/opencancer",
-     "candidateId": "mcp-registry:ai.opencancer/opencancer",
-     "toolsSha256": "8f3e64f315a0b387debb08ae5c40db59e62ee195246b00cdc9d1499cde3c3f26",
-     "toolDefinitionSha256": "7519be247786789f89acc924602515695d8cd8119c40e2049a89fa35c57169cb",
-     "toolName": "ask_opencancer",
-     "labelVersion": "noah-card/1",
-     "verifierVersion": "noah-label-verifier/1",
-     "status": "accepted",
-     "consumes": [
-      "inquiry"
-     ],
-     "produces": "text",
-     "inputs": [
-      {
-       "field": "question",
-       "material": "inquiry",
-       "type": "string"
-      }
-     ],
-     "outputs": [],
-     "evidence": {
-      "consumes": {
-       "inquiry": [
-        {
-         "path": "$.inputSchema.properties.question",
-         "token": "question",
-         "source": "input-schema"
-        },
-        {
-         "path": "$.inputSchema.properties.question.description",
-         "token": "question",
-         "source": "input-schema"
-        }
-       ]
-      },
-      "produces": [
-       {
-        "path": "$.description",
-        "token": "message",
-        "source": "description"
-       }
-      ]
-     },
-     "reason": "accepted",
-     "createdAt": 1796332758348
+     "createdAt": 1796333848874
     }
    ]
   }
