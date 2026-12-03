@@ -1,6 +1,6 @@
 ## 2026-12-03
 
-- 拡張機能の作成・改修を依頼できる Codex エージェント `extension-builder` を `.codex/agents/` に追加し、Codex からの設定読み込みを確認（PR 未作成）。
+- 拡張機能の作成・改修を依頼できる Codex エージェント `extension-builder` を `.codex/agents/` に追加。起動試験で生成した Chrome 用サンプルのマニフェスト、ポップアップの参照先と表示文を検証（PR 未作成）。
 
 ## 2026-12-02
 
