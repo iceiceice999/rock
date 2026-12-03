@@ -1,13 +1,25 @@
 ## 2026-12-04
 
-- 困りごとから選ぶ入口（task 148、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。外で広く使われているエージェント 100 個の調べ（task 149）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)。公開の前）。
-- Noah の全エージェントの検査（task 146）を道具の一覧で実行し、動いた道具が 133 件から 255 件、棚の利用可能が 0 件から 4 件になった。入口の許可表をデータ（`data/noah-reviewed-endpoints.json`）へ移し、毎日の確かめ（`scripts/noah-prod-keepalive.mjs`）を足した。エージェントエンジニアリングの決まりを式（`lib/eve-agent-ecosystem.ts`）にし、動いた道具の部品のカード 191 枚と、Eve の声の会話（端末内、割り込み）を足した。棚の GitHub の 534 件などは未検査（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)）。
+- 困りごとから選ぶ入口（task 153、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。外で広く使われているエージェント 100 個の調べ（task 154）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)。枝 `claude/noah-ceo-20261204` の続きで、PR は push の後に作る。公開の前）。
+- WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
+- 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
+
+- Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
+- 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
+
+- 12-04 04:06から止まっていたNoahのクラウドの収集機を直した。PR #174以降、収集機が取り出していない`toolkits/`を読みに行っていた。`boundedNoahBody`を`lib/noah-bounded-body.ts`へ移し、収集機の読み込みがsparse-checkoutの中に収まる事を確かめる試験を足した（[PR #190](https://github.com/iceiceice999/rock/pull/190)）。
+- Noahの成果の読みやすさと入口。接続先が返す「1〜3行の文 + JSON」を、要約と一覧のカードで表示（`lib/noah-result-presentation.ts` の `noahResultLead`）。頼んだ直後に成果の場所まで画面を動かす。成人向け・無検閲・顔の差し替えのAgentは「18歳以上です」と答えた人にだけ表示（`lib/noah-adult.ts`・`components/noah-adult.tsx`、設定で切り替え）。プロフィールにサインインの入口を追加。ホームの一覧の言葉を5言語に翻訳（[PR #175](https://github.com/iceiceice999/rock/pull/175)）。
+- Noahの検索と見つけてもらう仕組み。検索欄に打つと、ページを読み直さずに一覧が変わる（`components/noah-live-search.ts`）。先頭の動画つきAgent 15件に日本語の1行の説明を追加（`data/noah-project-summary-ja.json`）。提供元の名前から同じ提供元のAgentを探せる。サイトマップに掲載中のAgentのページを追加（`services/sky-web/domain-router.mjs` の `listedAgentLocations`）。新しく見つかったAgentの詳細に、Agentごとの題と説明を付けた（PR #175）。
+- Noahの一覧の動く表紙を軽くした。GIF 17本（15.75MB）と同じ動きのWebP（4.91MB、幅480px）を先に出し、出せないブラウザはGIFを使う（`scripts/noah-pin-webp.mjs`・`components/noah-art-motion.tsx`）。ブラウザの上の帯の色を画面の地の色に合わせた（暗い表示 #080808）（PR #175）。
+- Noahの使い方の画面（`/noah/help`）を、今の流れ（見つける→接続する→頼む→受け取る）に書き直し、5言語に翻訳。外の道具を提供している方への説明に英語を追加。困った時の宛先を、古いリポジトリのIssueから本人が決めた窓口に変更。ホームへ戻る道の呼び名を「ホーム」にそろえ（13か所）、接続の管理（`/noah/network`）を暗い表示に合わせた。監査の全部の結果と引き継ぎは `docs/noah/audit-20261204.md`（PR #175）。
 
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
 - Spider実装のPR #174によるmain統合を照合し、PR #134を最新mainへ同期。README・設計決定・検証記録を更新（[PR #134](https://github.com/iceiceice999/rock/pull/134)、本番有効化は未確認）。
 
+- Noah の全エージェントの検査（task 146）を道具の一覧で実行し、動いた道具が 133 件から 255 件、棚の利用可能が 0 件から 4 件になった。入口の許可表をデータ（`data/noah-reviewed-endpoints.json`）へ移し、毎日の確かめ（`scripts/noah-prod-keepalive.mjs`）を足した。エージェントエンジニアリングの決まりを式（`lib/eve-agent-ecosystem.ts`）にし、動いた道具の部品のカード 191 枚と、Eve の声の会話（端末内、割り込み）を足した。棚の GitHub の 534 件などは未検査（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)）。
+- NoahのAgentとホームの見つかった物の説明の日本語、道具の一覧（「こんな事を頼めます」）の写しを、11-28の後に増えた分に足した（本人指示 11-28「今日ローンチするから大事なことから細部までよろしく」の続き）。掲載が212系列から536系列に増え、ホームの日本語は最初の20枚で15枚・100枚で74枚・400枚で156枚に下がり、道具の一覧が出るのは536系列のうち186系列だった。335系列の説明・今日の最初の400枚の見つかった物89件・道具の説明720件の日本語の1行を足し、道具の数が10個までの235系列の写しを足した（11個以上の97系列は、Workerの大きさのため足していない）。提供者の説明がもともと日本語の道具は、訳として出さない（[PR #186](https://github.com/iceiceice999/rock/pull/186)。[task 128 の 9.9](codex/tasks/128-noah-agent-explain.md#99-説明の日本語の-1-行2026-11-28)）。
 - Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
 - Agent別の開発費と配当の試算（[PR #174](https://github.com/iceiceice999/rock/pull/174)）への案内と、平均受取額・継続率・eSIM導入条件を事業設計とREADMEに反映（[PR #179](https://github.com/iceiceice999/rock/pull/179)）。
 

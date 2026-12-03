@@ -1,4 +1,4 @@
-# 外で広く使われているエージェント 100 個の調べ（task 149、2026-12-04）
+# 外で広く使われているエージェント 100 個の調べ（task 154、2026-12-04）
 
 広く使われているエージェント 100 個の公式の説明を読むと、「誰のどの困りごとを消すか」を書いた物は 4 個だけだった（20 個を手で読むと 3 個）。多く書かれていたのは「何を入れれば動くか」（40 個）と「何につながるか」（GitHub・Chrome・GitLab など、使う人がもう使っている物の名前。32 個）である。人気は、困りごとを書いたかどうかでは説明できない。
 
@@ -9,7 +9,7 @@
 - データ: [`data/noah-agent-usability-study.json`](../../data/noah-agent-usability-study.json)（100 個・数え上げ・Noah との比べ・手の読み 20 件・作り直し 10 件）
 - 集める・数える物: [`scripts/noah-usability-study.mjs`](../../scripts/noah-usability-study.mjs)
 - 試験: [`tests/noah-usability-study.test.mjs`](../../tests/noah-usability-study.test.mjs)（出典・日・数字の有無、数え直し、一致の数え直し）
-- 作業の紙: [task 149](../../codex/tasks/149-agent-usability-study.md)
+- 作業の紙: [task 154](../../codex/tasks/154-agent-usability-study.md)
 
 ## 1. やった事
 

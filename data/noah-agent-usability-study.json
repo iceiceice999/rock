@@ -1,6 +1,6 @@
 {
  "schema": "noah-agent-usability-study/1",
- "note": "外で広く使われているエージェント 100 個の調べ（task 149）。読むだけで集め、登録・契約・問い合わせはしていない。数字は各サイトが表示した値で、確かめた日は checkedAt（UTC）。文書: docs/noah/agent-usability-study-20261204.md。",
+ "note": "外で広く使われているエージェント 100 個の調べ（task 154）。読むだけで集め、登録・契約・問い合わせはしていない。数字は各サイトが表示した値で、確かめた日は checkedAt（UTC）。文書: docs/noah/agent-usability-study-20261204.md。",
  "checkedAt": "2026-12-03",
  "groups": [
   {

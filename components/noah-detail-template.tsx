@@ -6,6 +6,8 @@ import NoahCharacterLine from './noah-character-line';
 import { agentCharacterId } from '@/lib/noah-companion';
 import { useNoahAppearance } from './noah-appearance';
 import { useNoahLocale } from './noah-locale';
+import { NoahAdultGate, useNoahAdultAllowed } from './noah-adult';
+import { noahAdultCard } from '@/lib/noah-adult';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import type { NoahPinVideo } from '@/lib/noah-pin-video';
 import type { NoahPin } from '@/lib/noah-pin-scene';
@@ -56,6 +58,9 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
+  // 成人向け・顔の差し替えの Agent は、「18 歳以上です」と答えた人にだけ見せる。自分の Agent は対象外。
+  const adultAllowed = useNoahAdultAllowed();
+  if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
     <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}>
@@ -67,7 +72,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>}
     </section>
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {provider}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
+      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
         <div className={styles.templateAction}>{action || <button className={styles.primary} onClick={() => {
           if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
         }}>{t('利用条件を見る')}</button>}</div>

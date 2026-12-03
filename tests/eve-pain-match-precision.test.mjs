@@ -1,4 +1,4 @@
-// 話から道を出す口の「自分で選ばない」決まり（task 148・149。lib/eve-pain-intake.ts）。合う部品が無い時に、近いだけの物を道として出さない。通信しない。
+// 話から道を出す口の「自分で選ばない」決まり（task 153・154。lib/eve-pain-intake.ts）。合う部品が無い時に、近いだけの物を道として出さない。通信しない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

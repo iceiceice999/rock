@@ -1,5 +1,5 @@
 /**
- * 負の台帳の保存と入口（task 148 の 6。docs/services/agent-engineering-rules.md の 8 章）。
+ * 負の台帳の保存と入口（task 153 の 6。docs/services/agent-engineering-rules.md の 8 章）。
  *
  * GET  /api/noah/pain-ledger          台帳（欲しい成果の型ごとの行。中に試した道が成績の順で並ぶ）。人は載せない（人数だけ）。
  * GET  /api/noah/pain-ledger?want=…   作る前に引く 1 行（evePainLookup: 通った道があれば reuse、無ければ build）。

@@ -218,7 +218,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     </article>
 
     {/* 仕事（この Agent への依頼と成果）。ブラウザの保存先も含め、本人の成果を出す。 */}
-    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} ownerScope={detail.ownerScope} refresh={asked} /></div>}
+    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1} style={{ scrollMarginTop: 88 }}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} ownerScope={detail.ownerScope} refresh={asked} /></div>}
     <details className={styles.agentDetails}>
       <summary>{t('Agentの詳細')}</summary>
       {detail.summary && detail.summary !== lead && <p className={styles.description}>{detail.summary}</p>}

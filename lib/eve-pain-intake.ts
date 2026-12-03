@@ -1,5 +1,5 @@
 /**
- * 話から道を出す口（task 148。docs/services/agent-engineering-rules.md の 4・6・10・14 章）。
+ * 話から道を出す口（task 153。docs/services/agent-engineering-rules.md の 4・6・10・14 章）。
  *
  * 本人が話した文（声か文字。1 分、1,000 文字まで）から、
  *  1. 自分でやると 1 回何分か・月に何回か・自分でやりたい事、を読み取る（eveParsePainSpeech）。

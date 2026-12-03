@@ -25,7 +25,7 @@ type LedgerState = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string }
 const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
 
 /**
- * 困りごとから選ぶ（task 148）。話した文から、合う部品のカードを選び、「自分でやると 1 回◯分 → この道だと◯分」を出す。
+ * 困りごとから選ぶ（task 153）。話した文から、合う部品のカードを選び、「自分でやると 1 回◯分 → この道だと◯分」を出す。
  * 道を出すのは、この端末の中の計算（lib/eve-pain-intake.ts）。頼むのは、道具の画面で本人が押した時だけ。
  * 声は、端末の中で聞き取れる時だけ使う（lib/mini-local-speech.ts。外の音声認識へは送らない）。
  */

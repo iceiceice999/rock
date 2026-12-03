@@ -323,3 +323,9 @@
 .gridTopbar[data-store-header] { background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
 .shell:has([data-noah-profile]) > .gridTopbar { display: none; }
 .shell:has(> .gridTopbar[data-store-header]) .gridBody { padding-top: 8px; }
+/* 以前からある画面を Noah の中に出す時（暗い表示）: 外枠の地と、一番下の案内の帯を、Noah の地の色に合わせる。
+   前は、白い帯と、少し色の違う黒の帯が、画面の端に残っていた。 */
+.shell[data-theme="dark"] .content :global([data-noah-embedded].rock-workspace),
+.shell[data-theme="dark"] .content :has(> :global([data-noah-embedded].rock-workspace)) { background: #080808; }
+.shell[data-theme="dark"] .content :global([data-noah-embedded] .rock-bottom-note) { background: transparent; border-color: #3b3b41; color: #b6b6c0; }
+.shell[data-theme="dark"] .content :global([data-noah-embedded] .rock-bottom-note a) { color: #f4f4f5; }

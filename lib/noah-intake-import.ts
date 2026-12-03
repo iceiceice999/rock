@@ -14,7 +14,7 @@ import { splitNoahIntakeImport, NOAH_INTAKE_IMPORT_LIMITS } from './noah-intake-
 export { NOAH_INTAKE_IMPORT_LIMITS } from './noah-intake-import-parts.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { boundedNoahBody } from './noah-agent-api.ts';
+import { boundedNoahBody } from './noah-bounded-body.ts';
 import { noahListing } from './noah-intake-listing.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { verifyCollectionSignature } from './noah-collection.ts';

@@ -41,6 +41,8 @@ export type NoahBotNotice = {
   source: string;
   /** 節を出すか（宛先が決まっている時だけ）。 */
   shown: boolean;
+  /** 同じ説明の英語（台帳に載せている提供者の多くは、日本語を読まない。名乗りの URL から来た人が読めるようにする）。数と宛先は、日本語の文と同じ物を使う。 */
+  english: { title: string; paragraphs: string[]; report: { before: string; contact: NoahReportContact; after: string } | null; source: string };
 };
 
 export function noahBotNotice(contact: NoahReportContact | null = NOAH_REPORT_CONTACT): NoahBotNotice {
@@ -55,5 +57,20 @@ export function noahBotNotice(contact: NoahReportContact | null = NOAH_REPORT_CO
     report: contact ? { before: '一覧から外してほしい時、説明が違う時、迷惑な内容を見つけた時は、', contact, after: ` へ知らせてください。台帳の記録を外した物・非推奨にした物は、${n.registryEveryHours} 時間以内に、Noah の一覧からも外れます。` } : null,
     source: '出どころ: Official MCP Registry。Noah は、このデータを読んで並べています。台帳の運営と、提携や公認の関係はありません。',
     shown: contact !== null,
+    english: {
+      title: 'For operators of external tools and agents',
+      paragraphs: [
+        `Noah reads the records listed in the Official MCP Registry about ${every(n.registryEveryHours)}, and sends a request to endpoints that need no key, to check whether they respond. It sends only the start of a connection (initialize) and a read of the tool list (tools/list), at most ${every(n.patrolHostEveryHours)} per endpoint. The user agent is NoahBot/1. Noah never calls a tool automatically.`,
+        `When a person uses a tool from a Noah screen, Noah sends only what that person entered, with the user agent Noah/1. It does not send the person's name or account. Connections started by people are limited to ${n.userHandshakesPerMinute} per minute per endpoint, across all users.`,
+        'Noah honours "too many requests" (429) and Retry-After: until that time it sends neither scheduled checks nor connections from people. Endpoints that answer with an authentication challenge (401) are not listed. Noah does not follow redirects to another host.',
+      ],
+      report: contact ? { before: 'To be removed from the list, to correct a description, or to report harmful content, write to ', contact, after: `. Records removed or deprecated in the registry disappear from Noah within ${n.registryEveryHours === 1 ? 'an hour' : `${n.registryEveryHours} hours`}.` } : null,
+      source: 'Source: Official MCP Registry. Noah reads this data and lists it. Noah has no partnership with, or endorsement from, the operators of the registry.',
+    },
   };
+}
+
+/** 「1 時間に 1 回」を英語にする。 */
+function every(hours: number): string {
+  return hours === 1 ? 'once an hour' : `once every ${hours} hours`;
 }

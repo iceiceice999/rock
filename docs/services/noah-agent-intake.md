@@ -2,7 +2,7 @@
 
 - 本人が言う一言: 「まず自社 agent よりも agent を大量に扱うところから始めよう」（11-20）「ここにあるものまず全て noah の agent として入れて」（11-15）
 - Goal（Eveが作る）: 目的＝外にある Agent を、1 件ずつ手で作らずに、つながると確かめた状態で並べる / 入力＝公開の台帳（MCP、Hugging Face、ACP）、今の調査台帳 / 期待成果＝系列ごとのカード、接続要件、接続試験の記録、見本 / 予算上限＝巡回の回数と月の上限（運営） / 要る権限＝公開情報の読取。鍵の要る接続先と、読み取りだけと宣言されていない道具は呼ばない
-- Noaがつなぐもの: `data/noah-research-index.json`（今の調査台帳。残す）、今の発見（[noah-agent-discovery.md](noah-agent-discovery.md)。`lib/noah-discovery-provider.ts`、`lib/noah-discovery-store.ts`）、`lib/mcp-inspection.ts`、`lib/mcp-client.ts`、`lib/a2a-client.ts`、接続要件 `noah-connect/1`、接続計画、専用の端末（[noah-own-device.md](noah-own-device.md)）、Spider、Work
+- Noaがつなぐもの: `data/noah-research-index.json`（今の調査台帳。残す。Web の Worker には入れず、組み立ての時に静的なファイル `/_site-assets/<sha256>/noah-research-index.json` として置き、Worker が ASSETS から 1 回読む。置き場の道は `data/noah-research-index-asset.json`。索引を作り直したら `node scripts/stage-noah-research-index.mjs --write`）、今の発見（[noah-agent-discovery.md](noah-agent-discovery.md)。`lib/noah-discovery-provider.ts`、`lib/noah-discovery-store.ts`）、`lib/mcp-inspection.ts`、`lib/mcp-client.ts`、`lib/a2a-client.ts`、接続要件 `noah-connect/1`、接続計画、専用の端末（[noah-own-device.md](noah-own-device.md)）、Spider、Work
 - AMCの工程:
   1. 取り込む（担当: Spider）— 合格条件: 出どころの URL・取得時刻・元の記録の hash を持つ。
   2. 名寄せ（担当: Noa）— 合格条件: 同じ提供者の量産・教材のコピー・版違いが 1 系列になる。1 系列が 1 枚のカード。

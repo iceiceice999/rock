@@ -15,6 +15,8 @@ import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
 import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
+import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
+import { noahAdultCard } from '@/lib/noah-adult';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import styles from './noah-pins.module.css';
@@ -151,7 +153,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         ...revenueCards.map(({ item, href }) => <NoahAgentPin key={item.id} id={item.id} name={item.title} summary={item.summary}
           href={href} meta={item.state === 'ready' ? '準備票を作る · 広告を含む場合があります' : '利用条件を確認する'} />),
       ] : [];
-  const items = current?.page?.items ?? [];
+  // 成人向け・顔の差し替えの紹介は、「18 歳以上です」と答えた人にだけ見せる（lib/noah-adult.ts）。かくした数は、一覧の上に出す。
+  const adultAllowed = useNoahAdultAllowed();
+  const loadedItems = current?.page?.items ?? [];
+  const items = adultAllowed ? loadedItems : loadedItems.filter(item => !noahAdultCard(item));
+  const hiddenAdult = loadedItems.length - items.length;
   const mobileFeatured = featured && mobile ? [
     ...timelineTools.map(tool => featuredCard(tool.id, tool.name, tool.description, `/noah/tools/${tool.id}`)),
     featuredCard('noah-revenue-pack', '収益業務パック', '商品設計、納品サンプル、提案書を3つの担当で作る', packHref),
@@ -176,32 +182,33 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     if (!revenueAgents) return <NoahLoading variant="page" />;
     return <section className={styles.status} role="alert">
       <p>このAgentの詳細を読み込めませんでした。</p>
-      <Link href={timelineHref}>タイムラインへ戻る</Link>
+      <Link href={timelineHref}>{t('ホームへ戻る')}</Link>
     </section>;
   }
   const availableJobs=current?.page?.firstJobs?.filter((job):job is NoahFirstJob & {href:string}=>job.href!==null);
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
-  <section id="noah-collection" className={styles.home} aria-label="Agent一覧">
+  <section id="noah-collection" className={styles.home} aria-label={t('Agent一覧')}>
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     <div className={styles.timelineTools}>
-      <div className={styles.timelineTabs} aria-label="Agentを絞り込む">
+      <div className={styles.timelineTabs} aria-label={t('Agentを絞り込む')}>
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
-        {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{label}</button>)}
+        {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{t(label)}</button>)}
         {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>{chooseSource('');chooseTopic(id);}}>{t(label)}</button>)}
       </div>
       <details className={styles.timelineOptions}>
-        <summary aria-label="一覧の表示設定">＋</summary>
+        <summary aria-label={t('一覧の表示設定')}>＋</summary>
         <div className={styles.timelineMenu}>
-          <label>並び<select aria-label="並び" value={order} onChange={event=>setOrder(event.target.value as 'hot'|'new')}><option value="hot">おすすめ順</option><option value="new">出た順</option></select></label>
-          <label>提供元<select aria-label="提供元で絞り込む" value={source} onChange={event=>chooseSource(event.target.value)}><option value="">すべて</option><option value="noah">接続できる</option><option value="discovered">新しく見つかった</option>{NOAH_COLLECTION_SOURCES.map(value=><option key={value} value={value}>{NOAH_COLLECTION_LABELS[value]}</option>)}</select></label>
+          <label>{t('並び')}<select aria-label={t('並び')} value={order} onChange={event=>setOrder(event.target.value as 'hot'|'new')}><option value="hot">{t('おすすめ順')}</option><option value="new">{t('出た順')}</option></select></label>
+          <label>{t('提供元')}<select aria-label={t('提供元で絞り込む')} value={source} onChange={event=>chooseSource(event.target.value)}><option value="">{t('すべて')}</option><option value="noah">{t('接続できる')}</option><option value="discovered">{t('新しく見つかった')}</option>{NOAH_COLLECTION_SOURCES.map(value=><option key={value} value={value}>{NOAH_COLLECTION_LABELS[value]}</option>)}</select></label>
           {current?.page && <span>{current.page.total.toLocaleString('ja-JP')}件</span>}
         </div>
       </details>
     </div>
-    {(searchQuery && onClearQuery) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>検索条件をクリア</button>}
+    {(searchQuery && onClearQuery) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>}
+    {hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />}
     {!current && <NoahLoading label="読み込んでいます…" variant="cards"/>}
     {current?.error && <div role="alert" className={styles.status}>{current.error}<button type="button" className={styles.recovery} onClick={()=>current.page&&!current.restart?void more():setAttempt(n=>n+1)}>{current.restart?'一覧を読み直す':'再試行'}</button></div>}
-    {!mobile && current?.page?.items.length === 0 && <p className={styles.status}>この条件のAgentはまだありません。</p>}
+    {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}
     {mobile && active && activeHref && <>
       <p className={styles.swipeHint}>{t('← 見送る / 接続 →')}</p>
       <NoahSwipeCard key={`${current?.page?.ownerScope ?? ''}:${active.id}`} card={active} href={activeHref} ownerScope={current?.page?.ownerScope ?? null}

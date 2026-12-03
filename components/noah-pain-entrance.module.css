@@ -1,4 +1,4 @@
-/* 困りごとから選ぶ（task 148）。共通の形は noah-unified.module.css（page・heading・groups・task・actions・primary・secondary）を使い、ここは入力欄・道・一覧だけ。押す所は 44px 以上、横にはみ出さない。 */
+/* 困りごとから選ぶ（task 153）。共通の形は noah-unified.module.css（page・heading・groups・task・actions・primary・secondary）を使い、ここは入力欄・道・一覧だけ。押す所は 44px 以上、横にはみ出さない。 */
 .lead { margin: 0 0 8px; color: var(--noah-theme-muted, #82748f); line-height: 1.8; overflow-wrap: anywhere; }
 .small { margin: 6px 0 0; color: var(--noah-theme-muted, #82748f); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .form { display: grid; gap: 8px; min-width: 0; }

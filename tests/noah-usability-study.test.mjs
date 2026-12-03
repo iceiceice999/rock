@@ -1,4 +1,4 @@
-// 外で広く使われているエージェント 100 個の調べ（task 149。scripts/noah-usability-study.mjs と data/noah-agent-usability-study.json）。通信しない。
+// 外で広く使われているエージェント 100 個の調べ（task 154。scripts/noah-usability-study.mjs と data/noah-agent-usability-study.json）。通信しない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

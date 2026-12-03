@@ -1,4 +1,4 @@
-// 負の台帳の保存と入口（task 148 の 6。lib/noah-pain-ledger.ts）。R2 の代わりに、手元の Map を使う。通信しない。
+// 負の台帳の保存と入口（task 153 の 6。lib/noah-pain-ledger.ts）。R2 の代わりに、手元の Map を使う。通信しない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NOAH_PAIN_LEDGER_KEY, NOAH_PAIN_LEDGER_LIMITS, createNoahPainLedgerApi, noahPainAppend, noahPainInput, noahPainPerson } from '../lib/noah-pain-ledger.ts';

@@ -1,4 +1,4 @@
-// 話から道を出す口（task 148。lib/eve-pain-intake.ts）と、困りごとを書いた部品のカード（data/noah-part-cards.json）。ここでは通信しない。
+// 話から道を出す口（task 153。lib/eve-pain-intake.ts）と、困りごとを書いた部品のカード（data/noah-part-cards.json）。ここでは通信しない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
