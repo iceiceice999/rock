@@ -476,3 +476,31 @@ void test('upkeep: results are kept for a limited time and old test lots are rem
   assert.match(view.results[0].receiptId, /^[0-9a-f-]{36}$/);
   await balanced(app);
 });
+
+void test('draining: no new requests, devices or leases; open work ends and is refunded', async (t) => {
+  const { app, bob, cy } = await pool(t);
+  const job = await app.request('ann', [app.eveLot(1), app.eveLot(2)]);
+  const [held] = (await bob.claim(1)).leases;
+  // The operator sets NOAH_COMPUTE_POOL=drain.
+  app.config.accepting = false;
+  const refused = await app.send('ann', { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [app.eveLot(3)], ...jobConsent });
+  assert.equal(refused.status, 503);
+  assert.match(refused.data.error, /新しい依頼の受付を止めています/);
+  assert.equal((await app.send('dee', { action: 'enroll', deviceId: crypto.randomUUID(), kind: 'node', ...hostConsent })).status, 503);
+  const quiet = await cy.claim();
+  assert.deepEqual([quiet.leases.length, quiet.closing], [0, true]);
+  // Work already handed out may still finish.
+  assert.equal((await bob.finish(held)).data.state, 'returned');
+  // The books stay open: the board, gifts and cancelling a gift still work.
+  const view = await app.board('ann', job.requestId);
+  assert.deepEqual([view.accepting, view.jobs[0].status], [false, 'open']);
+  const gift = await app.ok('ann', { action: 'giftCreate', requestId: crypto.randomUUID(), amount: 100 });
+  await app.ok('ann', { action: 'giftCancel', giftId: gift.giftId });
+  // After the deadline the upkeep decides the single result and refunds the lot nobody took.
+  app.f.advance(31 * MIN);
+  const after = await app.board('ann', job.requestId);
+  assert.deepEqual([after.jobs[0].status, after.jobs[0].paid, after.jobs[0].refunded], ['expired', 10, 10]);
+  assert.deepEqual([after.results[0].verifiedBy, after.results[1].status], ['referee', 'failed']);
+  assert.deepEqual([await app.points('ann'), await app.points('bob'), await app.points('cy')], [990, 10, 0]);
+  await balanced(app);
+});

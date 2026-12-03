@@ -344,3 +344,12 @@ void test('gift codes are unguessable and tolerant of typing', () => {
   for (const bad of ['', 'U'.repeat(16), '0'.repeat(15), 42, null, 'x'.repeat(100)])
     assert.equal(readGiftCode(bad), null);
 });
+
+void test('"drain" keeps the books running but takes no new work', () => {
+  assert.equal(readPoolConfig({ NOAH_COMPUTE_POOL: 'on' }).accepting, true);
+  const drain = readPoolConfig({ NOAH_COMPUTE_POOL: 'drain' });
+  assert.equal(drain.accepting, false);
+  assert.equal(drain.cohort, 'main');
+  for (const mode of ['off', 'Drain', 'yes', '1', ''])
+    assert.equal(readPoolConfig({ NOAH_COMPUTE_POOL: mode }), null, mode);
+});

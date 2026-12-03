@@ -30,7 +30,7 @@ const n = (value: number) => value.toLocaleString('ja-JP');
 
 type Lot = { source: string; giftable: boolean; expiresAt: number; amount: number };
 type Board = {
-  open: boolean; ownerScope: string; hostConsentVersion: string; jobConsentVersion: string;
+  open: boolean; accepting: boolean; ownerScope: string; hostConsentVersion: string; jobConsentVersion: string;
   points: { total: number; giftable: number; expiringThisMonth: number; lots: Lot[] };
   earnedThisMonth: number;
   tank: { stock: number; withdrawnThisMonth: number; monthlyCap: number; needBelow: number; min: number };
@@ -151,6 +151,7 @@ export default function NoahComputePool() {
     {!!board.points.lots.length && <details className={styles.detail}><summary>内訳と期限</summary>
       <ul className={base.list}>{board.points.lots.map((lot, i) => <li key={i}><strong>{sourceNames[lot.source] ?? lot.source}　{n(lot.amount)}</strong><span>{day.format(lot.expiresAt - 1)} まで{lot.giftable ? '' : '・自分で使う分'}</span></li>)}</ul>
     </details>}
+    {!board.accepting && <output className={base.note}>いまは新しい依頼と端末の参加を止めています。開いている依頼は期限で終わり、残りの計算枠は自動で戻ります。おすそわけとタンクは使えます。</output>}
     <p className={base.note}>いま参加している端末 {n(board.pool.devices)} 台（{n(board.pool.people)} 人）・順番を待つロット {n(board.pool.waitingLots)}・この1時間に合格したロット {n(board.pool.verifiedLastHour)}</p>
     {!!(error || notice) && <div className={base.feedback}>{error ? <p role="alert">{error}</p> : <output>{notice}</output>}</div>}
 
@@ -200,10 +201,10 @@ export default function NoahComputePool() {
       {session
         ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
             <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
-        : <button type="button" className={common.primary} disabled={busy || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
+        : <button type="button" className={common.primary} disabled={busy || !board.accepting || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
       <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
         <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
-        <button type="button" className={common.secondary} disabled={busy || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
+        <button type="button" className={common.secondary} disabled={busy || !board.accepting || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
           { action: 'enroll', deviceId: id, kind: 'node', consentVersion: board.hostConsentVersion, acceptThirdParty: true },
           data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>端末IDとトークンを作る</button>
         {nodeKey && <div className={base.setup}>
@@ -228,7 +229,7 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
       <label className={base.field}>公開してよいCSV（4,000文字まで）
         <textarea rows={4} maxLength={4000} value={csv} onChange={event => { setCsv(event.target.value); setJobOk(false); }} disabled={busy} spellCheck={false} placeholder={'name,qty\nitem , 1\nitem , 1'} /></label>
       <Check value={jobOk} change={setJobOk} disabled={busy || !csv.trim()}>このCSVを、Noahと他の利用者の参加端末に送ることに同意します。端末の持ち主は内容を読めます。</Check>
-      <button type="button" className={common.secondary} disabled={busy || !jobOk || board.points.total < 10} onClick={() => void act(
+      <button type="button" className={common.secondary} disabled={busy || !board.accepting || !jobOk || board.points.total < 10} onClick={() => void act(
         { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }], consentVersion: board.jobConsentVersion, acceptThirdParty: true },
         () => { setCsv(''); setJobOk(false); return '依頼を受け付けました。参加端末を待っています。'; })}>参加端末に依頼</button>
       {board.points.total < 10 && <p className={base.note}>計算枠が足りません。端末で参加してためるか、おすそわけ・タンクを使えます。</p>}

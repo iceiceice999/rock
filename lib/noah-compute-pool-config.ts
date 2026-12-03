@@ -4,6 +4,8 @@ import { readOwnerScope } from './owner-intent.ts';
 // (docs/noah/compute-pool-design.md, chapter 8). Code never derives prices from them.
 export type PoolConfig = {
   cohort: string;
+  /** false while draining: no new requests, devices or leases; open work expires and refunds. */
+  accepting: boolean;
   /** Optional allowlist of owner scopes for staged trials. null = every signed-in account. */
   owners: readonly string[] | null;
   starterPoints: number;
@@ -42,6 +44,7 @@ export type PoolConfig = {
 const DAY = 24 * 60 * 60_000;
 export const POOL_DEFAULTS: Omit<PoolConfig, 'cohort' | 'owners'> =
   Object.freeze({
+    accepting: true,
     starterPoints: 0,
     monthlyPoints: 0,
     starterDays: 60,
@@ -92,12 +95,17 @@ function points(value: unknown, max: number): number | null {
   return n <= max ? n : null;
 }
 
-/** Closed unless NOAH_COMPUTE_POOL is exactly "on". Malformed settings also close it. */
+/**
+ * Closed unless NOAH_COMPUTE_POOL is exactly "on" or "drain". Malformed settings also
+ * close it. "drain" keeps the books running (status, cancel, gifts, tank, upkeep and
+ * refunds) but takes no new requests, devices or leases.
+ */
 export function readPoolConfig(
   env: Record<string, unknown>,
   overrides: Partial<PoolConfig> = {},
 ): PoolConfig | null {
-  if (env.NOAH_COMPUTE_POOL !== 'on') return null;
+  const mode = env.NOAH_COMPUTE_POOL;
+  if (mode !== 'on' && mode !== 'drain') return null;
   const cohort = env.NOAH_COMPUTE_POOL_COHORT ?? 'main';
   if (typeof cohort !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(cohort))
     return null;
@@ -122,6 +130,7 @@ export function readPoolConfig(
   if (starterPoints === null || monthlyPoints === null) return null;
   return {
     ...POOL_DEFAULTS,
+    accepting: mode === 'on',
     cohort,
     owners,
     starterPoints,

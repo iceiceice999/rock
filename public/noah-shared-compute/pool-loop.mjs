@@ -73,6 +73,10 @@ export async function workLoop({ api, programs, signal, parallel = 1, maxLots = 
       break;
     }
     const reply = await api('claim', { max: Math.max(1, Math.min(parallel, maxLots - totals.lots)), workloads }, signal);
+    if (reply.closing) {
+      log('みんなの計算は、いま新しい仕事の配布を止めています。');
+      break;
+    }
     if (reply.quarantinedUntil) {
       log('検収で結果が一致しなかったため、この端末は ' + new Date(reply.quarantinedUntil).toLocaleString() + ' まで参加できません。');
       break;

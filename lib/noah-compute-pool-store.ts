@@ -64,6 +64,11 @@ const closed = () =>
     'このアカウントでは、みんなの計算の受付をしていません。',
     403,
   );
+const draining = (what: string) =>
+  new NoahAgentError(
+    `いまは${what}を止めています。開いている依頼は期限で終わり、残りの計算枠は戻ります。`,
+    503,
+  );
 const FENCE = `NOT EXISTS (SELECT 1 FROM noah_compute_delegation_fences WHERE owner_scope=? AND action=? AND min_revision>?)`;
 const ACTIVE_DEVICE = `EXISTS (SELECT 1 FROM noah_compute_devices WHERE id=? AND token_hash=? AND revoked_at IS NULL AND mode='pool')`;
 const OPEN_JOB = `EXISTS (SELECT 1 FROM noah_compute_pool_jobs j WHERE j.id=? AND j.status='open' AND j.deadline>?)`;
@@ -122,6 +127,7 @@ export function createComputePoolStore(
     now: number,
   ) {
     admit(owner);
+    if (!config.accepting) throw draining('新しい端末の登録');
     const token = crypto.randomUUID(),
       tokenHash = await hash(token);
     const [, enrolled] = await db.batch([
@@ -228,6 +234,7 @@ export function createComputePoolStore(
     now: number,
   ) {
     admit(owner);
+    if (!config.accepting) throw draining('新しい依頼の受付');
     const workload = poolWorkload(workloadId);
     if (
       !Array.isArray(rawLots) ||
@@ -560,6 +567,9 @@ export function createComputePoolStore(
         now,
       };
     if (!supported.length) return { leases: [], retryAfterMs: 60_000, now };
+    // Draining: leases already handed out may still finish, but nothing new is given.
+    if (!config.accepting)
+      return { leases: [], retryAfterMs: 10 * 60_000, now, closing: true };
     const seen = q(
       'UPDATE noah_compute_pool_hosts SET last_claim_at=? WHERE device_id=?',
       now,
@@ -1241,6 +1251,7 @@ export function createComputePoolStore(
       }));
     }
     return {
+      accepting: config.accepting,
       points,
       earnedThisMonth: earned?.n ?? 0,
       tank,
