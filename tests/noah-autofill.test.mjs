@@ -306,3 +306,53 @@ void test('learning: only what the person typed, in a shape that can be trusted'
   const http = planAutofillLearning({ origin: 'http://shop.example.test', fields: [fields[6]] }, {}, ON);
   assert.deepEqual(http, { save: [], ask: [], ignored: 0 });
 });
+
+void test('split groups are decided one group at a time and never mix two numbers', () => {
+  const home = (extra = []) => [input('電話番号', { name: 'h1', ...extra[0] }), input('', { name: 'h2', ...extra[1] }), input('', { name: 'h3', ...extra[2] })];
+  const mobile = (extra = []) => [input('携帯電話', { name: 'm1', ...extra[0] }), input('', { name: 'm2', ...extra[1] }), input('', { name: 'm3', ...extra[2] })];
+  // 2 つの組は別々。どの箱にも番号の全体を入れない。
+  const both = [...home(), ...mobile()];
+  assert.deepEqual(classifyAutofillForm(both).map(c => c.part), [0, 1, 2, 0, 1, 2]);
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: both }, vault, ON), both), { h1: '090', h2: '0000', h3: '1234', m1: '090', m2: '0000', m3: '1234' });
+  // 携帯の組に本人の値があっても、自宅の組には入れる。携帯の組は全部そのまま。
+  const typedMobile = [...home(), ...mobile([{ value: '080' }])];
+  const plan = planAutofill({ origin: SITE, fields: typedMobile }, vault, ON);
+  assert.deepEqual(filled(plan, typedMobile), { h1: '090', h2: '0000', h3: '1234' });
+  assert.deepEqual(reasons(plan, typedMobile), { m1: 'has-value', m2: 'has-value', m3: 'has-value' });
+
+  // 覚える: 全部の箱が埋まった最初の組だけを使い、2 つの組の箱を混ぜない。
+  const typed = values => values.map(value => ({ value }));
+  const homeFull = [...home(typed(['03', '1111', '2222'])), ...mobile(typed(['080', '9999', '']))];
+  assert.deepEqual(planAutofillLearning({ origin: SITE, fields: homeFull }, {}, ON).save, [{ key: 'phone', value: '03-1111-2222' }]);
+  const mobileFull = [...home(typed(['03', '1111', ''])), ...mobile(typed(['080', '9999', '7777']))];
+  assert.deepEqual(planAutofillLearning({ origin: SITE, fields: mobileFull }, {}, ON).save, [{ key: 'phone', value: '080-9999-7777' }]);
+
+  // 同じラベルの箱が 4 つ: 分け方が決まらないので、どの箱にも入れない。
+  const four = [input('電話番号', { name: 'a' }), input('', { name: 'b' }), input('', { name: 'c' }), input('電話番号', { name: 'd' })];
+  assert.deepEqual(classifyAutofillForm(four).map(c => c.kind), ['unknown', 'unknown', 'unknown', 'unknown']);
+  // 英語のフォームの「Name」の下の 2 つの箱: 名と姓の順が決まらないので、両方に氏名の全体を入れない。
+  const enName = [input('Name', { name: 'n1', lang: 'en' }), input('', { name: 'n2', lang: 'en' })];
+  assert.deepEqual(classifyAutofillForm(enName).map(c => c.kind), ['unknown', 'unknown']);
+  // 郵便番号: 1 つ目だけ長さで決まる時も、2 つ目は後ろの 4 桁。
+  const zip = [input('郵便番号', { name: 'z1', maxLength: 3 }), input('', { name: 'z2' })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: zip }, vault, ON), zip), { z1: '100', z2: '0001' });
+});
+
+void test('a field in another row, or one long enough for the whole value, is not taken as the next box', () => {
+  // 画面を読む部品が「別の行」と言った欄は、ラベルが無くても電話の続きにしない。電話の欄には番号の全体が入る。
+  const otherRow = [input('電話番号', { name: 'tel' }), input('', { name: 'q7', joined: false })];
+  assert.deepEqual(classifyAutofillForm(otherRow).map(c => c.kind), ['fill', 'unknown']);
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: otherRow }, vault, ON), otherRow), { tel: '09000001234' });
+  // 同じ行の 3 つの箱は、今までどおり 3 つに分ける。
+  const sameRow = [input('電話番号', { name: 't1' }), input('', { name: 't2', joined: true }), input('', { name: 't3', joined: true })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: sameRow }, vault, ON), sameRow), { t1: '090', t2: '0000', t3: '1234' });
+  // 番号の全体が入る長さの欄は、分かれた欄の 1 つ目にしない。
+  const long = [input('電話番号', { name: 'tel', maxLength: 13 }), input('', { name: 'q8' })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: long }, vault, ON), long), { tel: '09000001234' });
+  // 日付を選ぶ欄（type=date）の後のラベルの無い欄は、日付の続きにしない。
+  const date = [input('生年月日', { name: 'bday', type: 'date' }), input('', { name: 'q9' })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: date }, vault, ON), date), { bday: '1990-04-05' });
+  // 別々の行にある、同じラベルの 2 つの欄は、それぞれ 1 つの番号。
+  const twoRows = [input('電話番号', { name: 'p1' }), input('電話番号', { name: 'p2', joined: false })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields: twoRows }, vault, ON), twoRows), { p1: '09000001234', p2: '09000001234' });
+});

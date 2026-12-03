@@ -15,6 +15,7 @@ import {
   type AutofillFill,
   type AutofillPart,
   autofillJapaneseContext,
+  autofillPartGroups,
   classifyAutofillForm,
   normalizeAutofillLabel,
 } from './noah-autofill-classify.ts';
@@ -356,15 +357,12 @@ export function planAutofill(
     }
     plan.fills.push({ index, key: c.key, tier: autofillTier(c.key), value: result.value });
   }
-  // 分かれた欄（電話 3 つ・年月日など）は、全部入れられる時だけ入れる。一部だけ入れて、本人が打った値と混ぜない。
-  const groups = new Map<AutofillKey, number[]>();
-  classes.forEach((c, index) => {
-    if (c.kind === 'fill' && c.part !== undefined) groups.set(c.key, [...(groups.get(c.key) ?? []), index]);
-  });
-  for (const [key, members] of groups) {
+  // 分かれた欄（電話 3 つ・年月日など）は、組ごとに、全部入れられる時だけ入れる。一部だけ入れて、本人が打った値と混ぜない。
+  // 組は 1 つずつ見る（携帯の電話の組に本人の値があっても、自宅の電話の組には入れる）。
+  for (const members of autofillPartGroups(classes)) {
     const blocked = plan.skipped.find(s => members.includes(s.index));
     if (!blocked) continue;
-    for (const fill of plan.fills.filter(f => members.includes(f.index))) plan.skipped.push({ index: fill.index, reason: blocked.reason, key });
+    for (const fill of plan.fills.filter(f => members.includes(f.index))) plan.skipped.push({ index: fill.index, reason: blocked.reason, key: fill.key });
     plan.fills = plan.fills.filter(f => !members.includes(f.index));
   }
   plan.skipped.sort((a, b) => a.index - b.index);
@@ -425,7 +423,10 @@ export function planAutofillLearning(
   const touched = form.touched ? new Set(form.touched) : null;
   const classes = classifyAutofillForm(form.fields);
   const found = new Map<AutofillKey, string>();
-  const parts = new Map<AutofillKey, Map<AutofillPart, string>>();
+  // 分かれた欄は、組ごとに値を集める。2 つの組（自宅の電話と携帯の電話など）の箱を混ぜて 1 つの番号にしない。
+  const groupOf = new Map<number, number>();
+  autofillPartGroups(classes).forEach((members, group) => members.forEach(index => groupOf.set(index, group)));
+  const parts = new Map<number, { key: AutofillKey; values: Map<AutofillPart, string> }>();
 
   classes.forEach((c, index) => {
     const field = form.fields[index];
@@ -439,11 +440,12 @@ export function planAutofillLearning(
     // name・id だけで決めた欄からは覚えない（取り違えた値を保存しないため）。
     if (c.source !== 'autocomplete' && c.source !== 'label') return;
     if (c.part !== undefined) {
-      const group = parts.get(c.key) ?? new Map<AutofillPart, string>();
+      const group = groupOf.get(index) ?? -1;
+      const entry = parts.get(group) ?? { key: c.key, values: new Map<AutofillPart, string>() };
       const isDate = c.part === 'year' || c.part === 'month' || c.part === 'day';
       const n = isDate ? partNumber(field, c.part) : null;
-      group.set(c.part, isDate ? (n === null ? '' : String(n)) : text.normalize('NFKC'));
-      parts.set(c.key, group);
+      entry.values.set(c.part, isDate ? (n === null ? '' : String(n)) : text.normalize('NFKC'));
+      parts.set(group, entry);
       return;
     }
     if (c.key === 'address' && (c.addressFrom !== 'prefecture' || c.addressThrough !== 'line2')) return;
@@ -454,7 +456,8 @@ export function planAutofillLearning(
     if (!found.has(key)) found.set(key, text);
   });
 
-  for (const [key, group] of parts) {
+  // 上の組から順に見て、全部の箱が埋まった最初の組だけを使う。
+  for (const { key, values: group } of parts.values()) {
     if (found.has(key)) continue;
     if (key === 'phone' && [0, 1, 2].every(n => group.get(n as AutofillPart))) {
       found.set(key, [0, 1, 2].map(n => group.get(n as AutofillPart)).join('-'));

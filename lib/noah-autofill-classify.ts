@@ -28,6 +28,12 @@ export type AutofillFieldSignals = {
   visible?: boolean;
   /** 今入っている値。 */
   value?: string;
+  /**
+   * 1 つ前の欄と同じ行（同じ小さな入れ物）にあるか。画面を読む部品が決める。
+   * false の時は、ラベルの無い欄でも、前の欄の続き（分かれた欄の 2 つ目・3 つ目）として扱わない。
+   * 分からない時は書かない。書かない時は、今までどおり続きとして扱いうる。
+   */
+  joined?: boolean;
 };
 
 export type AutofillPart = 0 | 1 | 2 | 'year' | 'month' | 'day';
@@ -413,11 +419,24 @@ function classifyOwn(field: AutofillFieldSignals): AutofillClass {
 
 /* ---------- フォーム全体での判定（並び順と文脈） ---------- */
 
-/** 1 つの見出しの下に、いくつの欄が並びうるか。 */
+/** 1 つの見出しの下に、いくつの欄が並びうるか。ここにある項目だけが、分かれた欄になりうる。 */
 const GROUP_LIMIT: Partial<Record<AutofillKey, number>> = {
   phone: 3, postalCode: 2, birthDate: 3, passportIssueDate: 3, passportExpiryDate: 3,
   fullName: 2, fullNameKana: 2, fullNameRoman: 2,
 };
+
+/**
+ * 分かれた欄の 1 つの箱に入る長さの上限（電話は市外局番の 5 桁、郵便番号は後ろの 4 桁、日付は年の 4 桁）。
+ * maxLength がこれより長い欄と、日付を選ぶ欄（type=date）は、1 つで全部が入る欄なので、分かれた欄の一部にしない。
+ */
+const PART_MAX: Partial<Record<AutofillKey, number>> = { phone: 5, postalCode: 4, birthDate: 4, passportIssueDate: 4, passportExpiryDate: 4 };
+
+function fitsPart(key: AutofillKey, field: AutofillFieldSignals): boolean {
+  const type = (field.type ?? '').toLowerCase();
+  if (isDateKey(key) && (type === 'date' || type === 'month')) return false;
+  const max = PART_MAX[key];
+  return !max || !field.maxLength || field.maxLength <= max;
+}
 
 const sameGroup = (first: AutofillFieldSignals, other: AutofillFieldSignals): boolean => {
   const a = classLabel(first.label);
@@ -425,26 +444,48 @@ const sameGroup = (first: AutofillFieldSignals, other: AutofillFieldSignals): bo
   return !b || a === b;
 };
 
-function runsOf(classes: AutofillClass[], test: (c: AutofillFill) => boolean): [number, number][] {
-  const runs: [number, number][] = [];
+/**
+ * 同じ項目の欄が続く所を、組に分ける。2 つ目からの欄は、ラベルが無いか最初の欄と同じラベルで、
+ * 前の欄と同じ行にある時だけ、同じ組に入る。「電話番号」の 3 つの箱と「携帯電話」の 3 つの箱は、別の組になる。
+ */
+function clustersOf(classes: AutofillClass[], fields: readonly AutofillFieldSignals[], test: (c: AutofillFill) => boolean): [number, number][] {
+  const clusters: [number, number][] = [];
   let start = -1;
-  let key: AutofillKey | undefined;
   for (let i = 0; i <= classes.length; i++) {
     const c = classes[i];
-    const ok = !!c && c.kind === 'fill' && test(c) && (start < 0 || c.key === key);
-    if (ok && start < 0) {
-      start = i;
-      key = (c as AutofillFill).key;
-    } else if (!ok && start >= 0) {
-      runs.push([start, i]);
+    const fill = c?.kind === 'fill' && test(c) ? c : undefined;
+    const head = start >= 0 ? (classes[start] as AutofillFill) : undefined;
+    const joins = !!fill && !!head && fill.key === head.key && sameGroup(fields[start], fields[i]) && fields[i].joined !== false;
+    if (head && !joins) {
+      clusters.push([start, i]);
       start = -1;
-      if (c && c.kind === 'fill' && test(c)) {
-        start = i;
-        key = c.key;
-      }
     }
+    if (fill && start < 0) start = i;
   }
-  return runs;
+  return clusters;
+}
+
+/** 組の中の欄の役割（何番目か）が、決めたい並び（[0, 1, 2] など）と食い違わないか。 */
+const compatible = (parts: (AutofillPart | undefined)[], wanted: readonly AutofillPart[]): boolean =>
+  parts.length === wanted.length && parts.every((p, n) => p === undefined || p === wanted[n]);
+
+/**
+ * 分かれた欄の組（電話の 3 つの箱・年月日など）を、上から順に分ける。
+ * 同じ項目でも、役割（何番目か）がもう一度出てきたら、別の組（自宅の電話と携帯の電話など）。
+ */
+export function autofillPartGroups(classes: readonly AutofillClass[]): number[][] {
+  const groups: number[][] = [];
+  let current: { key: AutofillKey; parts: Set<AutofillPart>; members: number[] } | null = null;
+  classes.forEach((c, index) => {
+    if (c.kind !== 'fill' || c.part === undefined) return;
+    if (!current || current.key !== c.key || current.parts.has(c.part)) {
+      current = { key: c.key, parts: new Set(), members: [] };
+      groups.push(current.members);
+    }
+    current.parts.add(c.part);
+    current.members.push(index);
+  });
+  return groups;
 }
 
 /**
@@ -457,6 +498,7 @@ export function classifyAutofillForm(fields: readonly AutofillFieldSignals[]): A
 
   // ラベルも手がかりも無い欄は、直前の欄と同じまとまりの 2 つ目・3 つ目として扱う
   // （「電話番号」の下に並ぶ 3 つの箱、「生年月日」の下に並ぶ 3 つの選択肢など）。
+  // 前の欄と別の行にある欄と、1 つで全部が入る長さの欄は、続きにしない。
   let size = 1;
   for (let i = 1; i < fields.length; i++) {
     const head = out[i - 1];
@@ -464,7 +506,11 @@ export function classifyAutofillForm(fields: readonly AutofillFieldSignals[]): A
     const field = fields[i];
     const sameSection = !field.section || field.section === fields[i - 1].section;
     const textLike = field.tag !== 'textarea' && !IGNORED_TYPES.has((field.type ?? '').toLowerCase());
-    if (head.kind === 'fill' && limit && size < limit && !detailed[i].decided && !classLabel(field.label) && sameSection && textLike) {
+    const continues =
+      head.kind === 'fill' && !!limit && size < limit && field.joined !== false &&
+      fitsPart(head.key, fields[i - 1]) && fitsPart(head.key, field) &&
+      !detailed[i].decided && !classLabel(field.label) && sameSection && textLike;
+    if (continues && head.kind === 'fill') {
       const { part: _part, ...rest } = head;
       out[i] = withOwnPart(rest, field);
       size += 1;
@@ -477,42 +523,45 @@ export function classifyAutofillForm(fields: readonly AutofillFieldSignals[]): A
     if (c.kind === 'fill') out[i] = { ...c, ...patch };
   };
 
-  // 電話番号: 同じ見出しの 3 つの欄は、3 つに分けて入れる。2 つだけの時は分け方が決まらないので入れない。
-  for (const [a, b] of runsOf(out, c => c.key === 'phone' && c.part === undefined)) {
-    const grouped = fields.slice(a + 1, b).every(f => sameGroup(fields[a], f));
-    if (!grouped) continue;
-    if (b - a === 3) [0, 1, 2].forEach(n => set(a + n, { part: n as AutofillPart }));
-    else if (b - a === 2) [a, a + 1].forEach(i => (out[i] = UNKNOWN));
-  }
-  // 郵便番号: 同じ見出しの 2 つの欄は、前 3 桁と後ろ 4 桁。
-  for (const [a, b] of runsOf(out, c => c.key === 'postalCode' && c.part === undefined)) {
-    if (b - a === 2 && sameGroup(fields[a], fields[a + 1])) {
-      set(a, { part: 0 });
-      set(a + 1, { part: 1 });
-    }
-  }
-  // 年月日: 3 つの欄。自分の手がかりで決まらない時は、桁数か日本語の並び（年・月・日）で決める。
-  for (const [a, b] of runsOf(out, c => isDateKey(c.key))) {
-    if (b - a !== 3) continue;
-    const parts = [0, 1, 2].map(n => (out[a + n] as AutofillFill).part);
-    if (parts.every(p => p !== undefined) && new Set(parts).size === 3) continue;
-    if (parts.every(p => p === undefined) && !fields.slice(a + 1, b).every(f => sameGroup(fields[a], f))) continue;
-    const lengths = [0, 1, 2].map(n => fields[a + n].maxLength);
-    const yearFirst = lengths[0] === 4 || (lengths.every(l => l === undefined) && autofillJapaneseContext(fields[a]));
-    if (yearFirst && lengths[2] !== 4) {
-      (['year', 'month', 'day'] as const).forEach((part, n) => set(a + n, { part }));
-    } else {
-      [0, 1, 2].forEach(n => (out[a + n] = UNKNOWN));
-    }
-  }
-  // 姓名: 「お名前」の下に欄が 2 つ並ぶ形。日本語のフォームでは姓・名の順。
-  for (const [a, b] of runsOf(out, c => c.key === 'fullName' || c.key === 'fullNameKana' || c.key === 'fullNameRoman')) {
-    if (b - a !== 2 || !sameGroup(fields[a], fields[a + 1]) || !autofillJapaneseContext(fields[a])) continue;
+  // 分かれた欄: 同じ組の欄の役割（何番目か）を決める。役割を決められない組は、組の全部の欄に入れない。
+  // 1 つの値の全体を、小さな箱の 1 つずつに入れない（「090-0000-1234」を 3 つの箱の全部に入れない）。
+  for (const [a, b] of clustersOf(out, fields, c => GROUP_LIMIT[c.key] !== undefined)) {
+    if (b - a < 2) continue;
+    const members = Array.from({ length: b - a }, (_, n) => a + n);
     const key = (out[a] as AutofillFill).key;
-    const [family, given]: [AutofillKey, AutofillKey] =
-      key === 'fullNameKana' ? ['familyNameKana', 'givenNameKana'] : key === 'fullNameRoman' ? ['familyNameRoman', 'givenNameRoman'] : ['familyName', 'givenName'];
-    set(a, { key: family, confidence: 'medium' });
-    set(a + 1, { key: given, confidence: 'medium' });
+    const parts = members.map(i => (out[i] as AutofillFill).part);
+    if (FAMILY[key] === 'name') {
+      // 姓名: 「お名前」の下に欄が 2 つ並ぶ形。日本語のフォームでは姓・名の順。ほかの形は順が決まらない。
+      if (b - a === 2 && autofillJapaneseContext(fields[a])) {
+        const [family, given]: [AutofillKey, AutofillKey] =
+          key === 'fullNameKana' ? ['familyNameKana', 'givenNameKana'] : key === 'fullNameRoman' ? ['familyNameRoman', 'givenNameRoman'] : ['familyName', 'givenName'];
+        set(a, { key: family, confidence: 'medium' });
+        set(a + 1, { key: given, confidence: 'medium' });
+      } else {
+        members.forEach(i => (out[i] = UNKNOWN));
+      }
+      continue;
+    }
+    if (key === 'phone' && compatible(parts, [0, 1, 2])) {
+      // 電話番号: 同じ組の 3 つの欄は、3 つに分けて入れる。
+      members.forEach((i, n) => set(i, { part: n as AutofillPart }));
+    } else if (key === 'postalCode' && compatible(parts, [0, 1])) {
+      // 郵便番号: 同じ組の 2 つの欄は、前 3 桁と後ろ 4 桁。
+      members.forEach((i, n) => set(i, { part: n as AutofillPart }));
+    } else if (isDateKey(key) && b - a === 3 && !(parts.every(p => p !== undefined) && new Set(parts).size === 3)) {
+      // 年月日: 自分の手がかりで決まらない時は、桁数か日本語の並び（年・月・日）で決める。
+      const lengths = members.map(i => fields[i].maxLength);
+      const yearFirst = lengths[0] === 4 || (lengths.every(l => l === undefined) && autofillJapaneseContext(fields[a]));
+      if (yearFirst && lengths[2] !== 4 && compatible(parts, ['year', 'month', 'day'])) {
+        (['year', 'month', 'day'] as const).forEach((part, n) => set(a + n, { part }));
+      } else {
+        members.forEach(i => (out[i] = UNKNOWN));
+      }
+    }
+    // 役割が決まらない欄が 1 つでも残ったら、組の全部に入れない。
+    if (members.some(i => out[i].kind !== 'fill' || (out[i] as AutofillFill).part === undefined)) {
+      members.forEach(i => (out[i] = UNKNOWN));
+    }
   }
 
   // 住所: 「住所」とだけ書いた欄が、どこからどこまでを求めているかを、他の欄から決める。

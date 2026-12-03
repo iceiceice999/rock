@@ -28,7 +28,7 @@ const bundle = (await esbuild.build({
   bundle: true, format: 'iife', globalName: 'NoahAutofill', write: false, target: 'es2022',
 })).outputFiles[0].text;
 
-const fixtures = { '/signup': 'signup-ja.html', '/travel': 'travel-en.html' };
+const fixtures = { '/signup': 'signup-ja.html', '/travel': 'travel-en.html', '/groups': 'groups-ja.html' };
 /** 作り物の本人。実在の人・番号ではない。 */
 const vault = {
   fullName: '試験 花子', familyName: '試験', givenName: '花子', fullNameKana: 'シケン ハナコ', familyNameKana: 'シケン', givenNameKana: 'ハナコ',
@@ -200,6 +200,28 @@ try {
       }, [ON]);
       assert.deepEqual(plan, { save: [], ask: [], ignored: 0 });
       report.push({ width, case: 'no-self-learning' });
+      await page.close();
+    }
+
+    // 7. 電話の組が 2 つ（自宅・携帯）。どちらも箱ごとに分けて入れ、どの箱にも番号の全体を入れない。
+    //    1 つで全部が入る欄の次の行にある、ラベルの無い欄は、電話の続きにしない（電話の欄には番号の全体が入る）。
+    {
+      const { page, errors } = await open(context, 'https://forms.example.test/groups');
+      const read = await page.evaluate(() => {
+        const snapshot = NoahAutofill.readAutofillForm(document.querySelector('form'));
+        return Object.fromEntries(snapshot.fields.map(f => [f.name, { label: f.label ?? '', joined: f.joined }]));
+      });
+      assert.deepEqual(Object.fromEntries(Object.entries(read).map(([name, f]) => [name, f.joined])), {
+        h1: undefined, h2: true, h3: true, m1: false, m2: true, m3: true, c_0: false, q_7: false, mail: false,
+      });
+      assert.deepEqual([read.h2.label, read.m3.label, read.q_7.label], ['電話番号', '携帯電話', '']);
+      const result = await fill(page, ON);
+      const got = await values(page);
+      assert.deepEqual(got, { h1: '090', h2: '0000', h3: '1234', m1: '090', m2: '0000', m3: '1234', c_0: '09000001234', q_7: '', mail: 'hanako@example.test' });
+      assert.equal(result.skipped.q_7, 'unknown');
+      assert.deepEqual(errors, []);
+      await page.screenshot({ path: path.join(output, `groups-filled-${width}.png`), fullPage: true });
+      report.push({ width, case: 'phone-groups', written: result.written.length });
       await page.close();
     }
     await context.close();

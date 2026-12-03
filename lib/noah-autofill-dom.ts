@@ -17,6 +17,8 @@ export type AutofillFormSnapshot = {
 const MAX_FIELDS = 200;
 const MAX_OPTIONS = 400;
 const MAX_TEXT = 80;
+/** 本人が入力できる種類の欄（隠し欄を除く）。 */
+const ENTRY_CONTROLS = 'input:not([type=hidden]), select, textarea';
 
 // このリポジトリでは Cloudflare Workers の型が全域の Element を上書きするので、DOM の要素は HTMLElement で受ける。
 const squash = (text: string | null | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -61,7 +63,7 @@ function labelOf(element: AutofillElement, doc: Document): string {
   let node: HTMLElement | null = element as HTMLElement;
   for (let depth = 0; node && depth < 4; depth++) {
     if (node.tagName === 'FORM' || node.tagName === 'FIELDSET') break;
-    if (node !== element && node.querySelectorAll('input:not([type=hidden]), select, textarea').length > 3) break;
+    if (node !== element && node.querySelectorAll(ENTRY_CONTROLS).length > 3) break;
     for (let before = node.previousElementSibling as HTMLElement | null; before; before = before.previousElementSibling as HTMLElement | null) {
       if (hasControls(before)) break;
       const text = textWithoutControls(before);
@@ -101,6 +103,18 @@ export function autofillVisible(element: AutofillElement): boolean {
   return true;
 }
 
+/**
+ * 2 つの欄が同じ行にあるか。2 つを含む一番近い入れ物が、欄を 3 つ以下しか含まない小さなまとまりなら同じ行
+ * （「電話番号」の 3 つの箱・「生年月日」の 3 つの選択肢）。フォーム全体や別々の行は、同じ行にしない。
+ */
+function sameRow(previous: HTMLElement, element: HTMLElement): boolean {
+  for (let node = previous.parentElement; node; node = node.parentElement) {
+    if (node.tagName === 'FORM' || node.tagName === 'FIELDSET' || node.tagName === 'BODY') return false;
+    if (node.contains(element)) return node.querySelectorAll(ENTRY_CONTROLS).length <= 3;
+  }
+  return false;
+}
+
 /** フォーカスのある欄から、読む範囲（その欄のフォーム。フォームが無ければ文書全体）を決める。 */
 export function autofillRootOf(element: HTMLElement | null, doc: Document = document): HTMLElement {
   return element?.closest('form') ?? doc.body;
@@ -113,10 +127,11 @@ export function readAutofillForm(root: Document | HTMLElement, doc: Document = d
   const headingSelector = root === doc.body || root === doc ? 'h2, h3, h4, h5, h6' : 'h1, h2, h3, h4, h5, h6';
   const headings = Array.from(root.querySelectorAll(headingSelector)) as HTMLElement[];
   const elements = (Array.from(root.querySelectorAll('input, select, textarea')) as AutofillElement[]).slice(0, MAX_FIELDS);
-  const fields = elements.map((element): AutofillFieldSignals => {
+  const fields = elements.map((element, index): AutofillFieldSignals => {
     const tag = element.tagName.toLowerCase() as AutofillFieldSignals['tag'];
     const maxLength = 'maxLength' in element && element.maxLength > 0 ? element.maxLength : undefined;
     return {
+      ...(index > 0 ? { joined: sameRow(elements[index - 1] as HTMLElement, element as HTMLElement) } : {}),
       tag,
       type: tag === 'input' ? (element.getAttribute('type') ?? 'text').toLowerCase() : undefined,
       autocomplete: element.getAttribute('autocomplete') ?? undefined,
