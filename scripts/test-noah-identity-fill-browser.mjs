@@ -1,10 +1,10 @@
 /**
  * 登録の 1 ボタン自動入力（指示書 160 の 4.14）を、本物の Chrome で通す。外へは通信しない。
  * - 画面は手元の開発サーバー（NOAH_TEST_URL）が描く。/api/ は全部、この中の本物の部品（登録情報・自動入力）へつなぐ。
- * - 模擬の発行者の頁（https://issuer.test）は、この中で作った RSA の鍵で ID トークンに署名し、Apple・Google と同じく
- *   外のサイトから form_post で戻す。Chrome が流れの Cookie（SameSite=None）を外からの POST に付け、戻りの 303 の
- *   Cookie を受け取り、画面が結果を 1 回だけ読むところまで確かめる。
- * 使い方: NOAH_TEST_URL=http://127.0.0.1:5199 NOAH_TEST_OUTPUT=<Git の外> NOAH_CHROME_PATH=<Chrome>
+ * - 模擬の発行者の頁（http://127.0.0.1:<同じポート>/__issuer。画面の localhost とは別のサイト）は、この中で作った RSA の鍵で
+ *   ID トークンに署名し、Apple・Google と同じく外のサイトから form_post で戻す。Chrome が流れの Cookie（SameSite=None）を
+ *   外からの POST に付け、戻りの 303 の Cookie を受け取り、画面が結果を 1 回だけ読むところまで確かめる。
+ * 使い方: NOAH_TEST_URL=http://localhost:5199 NOAH_TEST_OUTPUT=<Git の外> NOAH_CHROME_PATH=<Chrome>
  *        NOAH_PLAYWRIGHT_PACKAGE=<playwright-core> node --experimental-strip-types scripts/test-noah-identity-fill-browser.mjs
  */
 import assert from 'node:assert/strict';
@@ -16,12 +16,15 @@ import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
 
 const { chromium } = createRequire(import.meta.url)(process.env.NOAH_PLAYWRIGHT_PACKAGE || '../toolkits/noah-coconala/node_modules/playwright-core');
-const base = new URL(process.env.NOAH_TEST_URL || 'http://127.0.0.1:5199').origin;
-assert.ok(['127.0.0.1', 'localhost'].includes(new URL(base).hostname), 'local test server required');
+const base = new URL(process.env.NOAH_TEST_URL || 'http://localhost:5199').origin;
+assert.equal(new URL(base).hostname, 'localhost', 'local test server on localhost required (127.0.0.1 is the mock issuer site)');
 const output = process.env.NOAH_TEST_OUTPUT;
 if (output) await mkdir(output, { recursive: true });
 
-const ISSUER = 'https://issuer.test';
+// 模擬の発行者は、画面（localhost）と別のサイトとして扱われる 127.0.0.1 に置く（http から http へ送るので、安全でないフォームの警告が出ない）。
+const ISSUER = `http://127.0.0.1:${new URL(base).port || '80'}/__issuer`;
+const ISSUER_ORIGIN = new URL(ISSUER).origin;
+assert.notEqual(ISSUER_ORIGIN, base, 'the mock issuer must be another site');
 const OWNER = 'synthetic-identity-owner';
 const GOOGLE_CLIENT = '1234567890-browserfixture.apps.googleusercontent.com';
 const APPLE_CLIENT = 'test.noah.identity.browser';
@@ -63,7 +66,7 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.
 
 /** 模擬の発行者の頁。本人が許可した事にして、ID トークンを form_post で戻す。 */
 async function issuerPage(url, people) {
-  const provider = url.pathname.split('/')[1], now = Math.floor(Date.now() / 1000);
+  const provider = url.pathname.split('/').at(-2), now = Math.floor(Date.now() / 1000);
   const person = people[provider];
   const claims = provider === 'google'
     ? { iss: `${ISSUER}/google`, aud: GOOGLE_CLIENT, azp: GOOGLE_CLIENT, sub: 'browser-google-1', email: person.email, email_verified: true, name: person.name, iat: now, exp: now + 3600, nonce: url.searchParams.get('nonce') }
@@ -75,8 +78,9 @@ async function issuerPage(url, people) {
 async function wire(context, { identity, people = {}, log }) {
   await context.route('**/*', async (route) => {
     const request = route.request(), url = new URL(request.url());
-    if (url.origin === ISSUER && url.pathname.endsWith('/authorize')) {
-      log.issuer.push({ provider: url.pathname.split('/')[1], cookies: (await context.cookies(base)).map((cookie) => ({ name: cookie.name, path: cookie.path, sameSite: cookie.sameSite, secure: cookie.secure, httpOnly: cookie.httpOnly })) });
+    if (url.origin === ISSUER_ORIGIN && url.pathname.startsWith('/__issuer/') && url.pathname.endsWith('/authorize')) {
+      // Playwright の URL の絞り込みは、道が / でない Cookie を返さないので、この context の全部から探す。
+      log.issuer.push({ provider: url.pathname.split('/').at(-2), cookies: (await context.cookies()).filter((cookie) => cookie.domain === new URL(base).hostname).map((cookie) => ({ name: cookie.name, path: cookie.path, sameSite: cookie.sameSite, secure: cookie.secure, httpOnly: cookie.httpOnly })) });
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: await issuerPage(url, people) });
     }
     if (url.origin !== base) return route.abort();
@@ -149,20 +153,21 @@ try {
       assert.deepEqual(shown.buttons.map((button) => button.text), ['Appleで続ける', 'Google で続ける']);
       assert.deepEqual(shown.buttons.map((button) => button.background), ['rgb(255, 255, 255)', 'rgb(19, 19, 20)'], '暗い地: Apple は白、Google は暗い色');
       await page.getByRole('button', { name: 'Google で続ける' }).click();
-      await page.waitForURL(/\/noah\/profile\?noah-identity=1$/, { waitUntil: 'commit' });
+      // 戻り先の /noah/profile は、短い URL の /aries へ転送される（印のクエリは残る）。
+      await page.waitForURL(/\/(?:noah\/profile|aries)\?noah-identity=1$/, { waitUntil: 'commit' });
       await page.locator('#noah-profile-name').waitFor({ state: 'visible' });
       await page.waitForFunction(() => document.querySelector('#noah-profile-name')?.value === 'Synthetic Google Person');
       assert.equal(await page.locator('#noah-profile-email').inputValue(), 'google.person@example.test');
       assert.doesNotMatch(page.url(), /noah-identity/, '印は読んだら外す');
       const flow = log.issuer[0].cookies.find((cookie) => cookie.name === IDENTITY_FLOW_COOKIE);
       assert.deepEqual(flow, { name: IDENTITY_FLOW_COOKIE, path: '/api/noah/identity-fill/callback', sameSite: 'None', secure: true, httpOnly: true }, 'Chrome が流れの Cookie を受け取った');
-      assert.deepEqual(log.callbacks, [{ origin: ISSUER, site: 'cross-site', flowCookieSent: true }], '外からの form_post に流れの Cookie が付いた');
-      assert.deepEqual((await context.cookies(base)).filter((cookie) => [IDENTITY_FLOW_COOKIE, IDENTITY_RESULT_COOKIE].includes(cookie.name)), [], '流れと結果の Cookie は残らない');
+      assert.deepEqual(log.callbacks, [{ origin: ISSUER_ORIGIN, site: 'cross-site', flowCookieSent: true }], '外からの form_post に流れの Cookie が付いた');
+      assert.deepEqual((await context.cookies()).filter((cookie) => [IDENTITY_FLOW_COOKIE, IDENTITY_RESULT_COOKIE].includes(cookie.name)), [], '流れと結果の Cookie は残らない');
       await page.locator('#noah-profile-name').scrollIntoViewIfNeeded();
       await measure(page, 'profile-google-filled-dark', width);
       assert.equal((await store.load(OWNER)).profile.revision, 0, '確かめる前に保存しない');
       await page.getByRole('button', { name: '同意して保存' }).click();
-      await page.getByText('保存済み').waitFor();
+      await page.getByText('保存済み', { exact: true }).waitFor();
       const saved = (await store.load(OWNER)).profile.fields;
       assert.deepEqual([saved.name, saved.email], ['Synthetic Google Person', 'google.person@example.test']);
       assert.deepEqual(errors, []);
@@ -183,13 +188,13 @@ try {
       const shown = await measure(page, 'profile-buttons-light', width);
       assert.deepEqual(shown.buttons.map((button) => button.background), ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'], '明るい地: Apple は黒、Google は白');
       await page.getByRole('button', { name: 'Appleで続ける' }).click();
-      await page.waitForURL(/\/noah\/profile\?noah-identity=1$/, { waitUntil: 'commit' });
+      await page.waitForURL(/\/(?:noah\/profile|aries)\?noah-identity=1$/, { waitUntil: 'commit' });
       await page.waitForFunction(() => document.querySelector('#noah-profile-email')?.value === 'x7browser@privaterelay.appleid.com');
       assert.equal(await page.locator('#noah-profile-name').inputValue(), '模擬 花子');
       await page.getByText('「メールを非公開」の中継の住所です').waitFor();
       await page.getByText('Appleから氏名とメールを入れました。').scrollIntoViewIfNeeded();
       await measure(page, 'profile-apple-relay-light', width);
-      assert.deepEqual(log.callbacks, [{ origin: ISSUER, site: 'cross-site', flowCookieSent: true }]);
+      assert.deepEqual(log.callbacks, [{ origin: ISSUER_ORIGIN, site: 'cross-site', flowCookieSent: true }]);
       assert.deepEqual(errors, []);
       assert.deepEqual(log.unexpected, []);
       await context.close();

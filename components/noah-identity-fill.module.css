@@ -16,7 +16,7 @@
   border-radius: 10px; overflow: hidden; cursor: pointer; white-space: nowrap;
 }
 .root .apple {
-  padding: 0 16px 0 0; border: 0; background: #000; color: #fff;
+  padding: 0; padding-inline-end: 16px; border: 0; background: #000; color: #fff;
   font: 500 19px/1 -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', system-ui, sans-serif;
 }
 .root .apple img { display: block; flex: none; width: auto; height: 44px; }
@@ -34,6 +34,6 @@
 .root .apple:disabled, .root .google:disabled { opacity: .6; cursor: progress; }
 .root .apple:focus-visible, .root .google:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 3px; }
 .root .note { margin: 8px 0 0; font-size: 11px; line-height: 1.8; color: var(--noah-theme-muted, #71717a); }
-.root .message { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--noah-theme-raised, #f4f4f5); color: var(--noah-theme-text, #202024); }
-.root .message p { margin: 0; font-size: 12px; line-height: 1.8; color: inherit; }
-.root .message p + p { margin-top: 6px; }
+.root .message { display: block; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--noah-theme-raised, #f4f4f5); color: var(--noah-theme-text, #202024); }
+.root .message span { display: block; font-size: 12px; line-height: 1.8; color: inherit; }
+.root .message span + span { margin-top: 6px; }

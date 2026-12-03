@@ -143,7 +143,7 @@ export default function NoahIdentityFill({ ownerScope, returnTo, onFill, disable
       </div>
       <p className={styles.note}>{t('ログインには使いません。入った内容は、保存や送信の前に確かめられます。')}</p>
     </>}
-    {lines.length > 0 && <div className={styles.message} role="status" aria-live="polite">{lines.map((line) => <p key={line}>{line}</p>)}</div>}
+    {lines.length > 0 && <output className={styles.message} aria-live="polite">{lines.map((line) => <span key={line}>{line}</span>)}</output>}
   </section>;
 }
 

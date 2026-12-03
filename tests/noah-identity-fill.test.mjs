@@ -349,7 +349,7 @@ void test('登録情報: 「Google で続ける」から模擬の発行者を通
   const page = ui.mount('components/noah-profile.tsx'); await page.flush();
   assert.match(page.text(), /名前とメールは、AppleかGoogleから入れられます。/);
   assert.match(page.text(), /ログインには使いません。/);
-  const labels = page.find('button').map((node) => page.text(node)).filter((label) => /で続ける$/.test(label));
+  const labels = page.find('button').map((node) => page.text(node)).filter((label) => label.endsWith('で続ける'));
   assert.deepEqual(labels, ['Appleで続ける', 'Google で続ける'], '2 つのボタン（Apple が先）');
   await page.click('Google で続ける');
   const startCall = ui.calls.find((call) => call.body?.action === 'start');
