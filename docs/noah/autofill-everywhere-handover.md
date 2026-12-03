@@ -1,6 +1,6 @@
 # どこでも自動入力 — 引き継ぎの報告書（2026-12-04、Fable から Opus へ）
 
-この文書だけ読めば続きができるように書いた。作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/156-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
+この文書だけ読めば続きができるように書いた。**2 回目の作業（Opus 5.5）の結果と、更新した次の手順は [11 章](#11-2-回目の作業2026-12-04opus-55)。task の番号は 147 から 156 に変わった。**作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/156-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
 
 ## 0. 3 行のまとめ
 
@@ -195,3 +195,71 @@ NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_O
 - 英語の「branch」「account number」は、銀行の文脈が無いと入れない。日本語の「口座」は、それだけで銀行の文脈になる。
 - 覚える処理は、送信の通知と、送信らしいボタンのクリックで動く。画面を切り替えるだけのアプリでは、動かない場合がある。
 - 日本の書き方（住所・電話・氏名）だけに対応している。
+
+## 11. 2 回目の作業（2026-12-04、Opus 5.5）
+
+### 11.1 3 行のまとめ
+
+- 最新の main を取り込み、task の番号を 147 から 156 へ移した。main だけで全体の試験を流し、36 件の失敗が自動入力と無関係だと確かめた。
+- 判定の弱い所を直した。前は、電話の組が 2 つあるフォームで、長さの上限が無い 6 つの箱と、関係の無い欄にまで、電話番号の全体が入っていた。
+- PC の Chrome の拡張機能に「欄の下の候補」を足した（質問 7 の既定案）。送らずに離れたフォームの値は、聞かずに保存せず、確かめ待ちにする。
+
+### 11.2 分かった事
+
+- main に task 147（携帯と PC で動く小さい無検閲 LLM）が入っていた。開いている PR は 155 番まで使っていた（#188 が 153〜155）。だから 156 にした。
+- main（ec110be0）だけで `npm test` を単独で流した結果: 5,978 件のうち失敗 36。内訳は D1 の履歴とバックアップ（`tests/migration-aliases.test.mjs`）24、MCP 5、`game-work-draft-ui`・`mr-pc-adapter`・`noah-eve-browser`・`noah-mac-runner`・`noah-operation-packs`・`undici-dependency-security` が 1 ずつ、入れ子の 1 件。ブランチでも同じ 36 件だけが失敗する。
+- 電話の組の不具合: ラベルが「電話番号」の 3 つの箱と「携帯電話」の 3 つの箱が続くと、組の区切りが無く、どの箱にも番号の全体が入った。次の行のラベルの無い欄（`q_7`）にも入った。直した後は、2 つの組を 3 つずつに分け、`q_7` は空のまま。
+
+| フォーム（`tests/fixtures/noah-autofill/groups-ja.html`） | 直す前 | 直した後 |
+| --- | --- | --- |
+| 電話番号の 3 つの箱 | 3 つとも `09000001234` | `090`・`0000`・`1234` |
+| 携帯電話の 3 つの箱 | 3 つとも `09000001234` | `090`・`0000`・`1234` |
+| 連絡のつく電話（1 つの欄） | `09000001234` | `09000001234` |
+| 次の行のラベルの無い欄 | `09000001234` | 空のまま |
+
+- 候補の細工: 候補をずっと板で隠しておき、ボタンを押し下げた瞬間に板を外すと、押した時だけは「見えている」。ブラウザの「見えているか」の知らせは最大 100ms 遅れる。だから、押した後 200ms 待ち、押す前から 300ms 以上続けて見えていた時だけ入れる形にした。直す前の作りに同じ試験を当てると入ってしまう事も確かめた。
+
+### 11.3 やった事（コミット）
+
+| コミット | 中身 |
+| --- | --- |
+| d65098dc | main の取り込み。task を 156 へ。追記型の文書は両側を残した。structure/04 の 2026-12-03 の行は、main の書き直し（3 分類）を採った |
+| f32ce95f | 分かれた欄をラベルの変わり目で組に分ける。役割を決められない組には入れない。画面を読む部品が `joined`（前の欄と同じ行か）を渡す。入れる時の「全部か、入れないか」と覚える時の組み立てを、組ごとにした |
+| e347fe60 | 拡張機能: 欄の下の候補（閉じた shadow root・本物のクリックだけ・透明化の細工で消える・重要な項目は送り先を見せて 0.9 秒後に押せる確かめ）。「次へ」のようなボタンも送った扱い。送らずに離れたフォームは全部を確かめ待ち。設定に候補の ON/OFF |
+| 38243066 | 候補: 押した後に待って、続けて見えていた時だけ入れる。閉じる・入れないはすぐ動く。見出しが変わる所でも組を区切る |
+| （この記録） | CHANGELOG・task 156・仕様・structure/04（`toolkits/noah-autofill-extension/` を書いた。`sky:check` が求める）・この章 |
+
+### 11.4 確かめた結果（2026-12-04、この作業環境）
+
+| 確かめ | 結果 |
+| --- | --- |
+| `node --experimental-strip-types --test tests/noah-autofill.test.mjs` | 15 件成功（新しい 3 件は、2 件が直す前のコードで失敗する事を確かめた） |
+| `scripts/test-noah-autofill-browser.mjs` | 14 場面成功（390px・1280px。電話の組の場面を足した） |
+| `scripts/test-noah-autofill-extension.mjs` | 6 場面成功（候補が出ても、前からの場面は変わらない） |
+| `scripts/test-noah-autofill-inline.mjs`（新しい） | 10 の場面が成功。候補の中身をページから読めない・ページのクリックで入らない・390px で画面の内側・18 欄に入る・パスポートは確かめの後・出てすぐの確かめは受けない・透明にされたら消える・覆われていたら入らない（板を外すと入る）・押す直前の板・押した瞬間に板を外す細工・Esc・×・打ち始めたら消える・パスワードの欄に出ない・OFF で出ない・送らずに離れた 4 つの値は確かめ待ち・「次へ」で保存 |
+| `npm test`（全体、ブランチだけで単独） | 5,993 件のうち成功 5,953、失敗 36、スキップ 4。失敗は main だけの時と同じ 36 件で、ほかの失敗は無い |
+| `npm run typecheck`・`npm run lint:product` | 終了コード 0 |
+| verify のほかの工程（1 つずつ実行） | 成功: private・project・repository・noah:screenless・version・schema・database・release・release:signing・baseline・avocado:r5・design・system:composition・llm:architecture・csv・sky（`toolkits/noah-autofill-extension/` を structure/04 に書いた後）・sky:launch・sky:a2a:workflow:positive・sky:agent-runtime・android:architecture・device-support・android:first-flash・shared・sdk:package・billing・operator-dock・test:fashion-brand-ops・test:avocado-mini-site（子パッケージの依存を入れた後）・test:public-preview・build・release:web-bundle・release:web-assets・test:api・mission・work・bot |
+| main でも同じく失敗する工程 | `sky:a2a:workflow:test`（プロキシの警告）、`fashion:package:check`・`mcp:package:check`（保存してある ZIP が元のファイルと合わない）、`test:noah-coconala`（専用の Chrome で応募・納品する 1 件） |
+| 実行していない物 | Safari・iPhone・Android の実機。実在のサイト |
+
+再現の命令（`<PW>` は playwright-core の絶対パス。`npm --prefix toolkits/noah-coconala ci` の後なら省ける）:
+
+```
+NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_OUTPUT=<OUT> node scripts/test-noah-autofill-inline.mjs
+```
+
+### 11.5 次にやる事（9 章を更新）
+
+- 済み: 2（main だけの `npm test`）、3（main の取り込みと番号の確認）、6（欄を押した所に候補を出す）。
+- 残り: 1（本人の回答を task 156 と structure/07 に書く。質問は 19 個に増えた）、4（登録情報の項目を増やす）、5（拡張機能と Noah のつなぎ。質問 19）、7（iPhone）、8（Android・RockstarOS）、9（ON/OFF と契約をサーバーとつなぐ）。
+- 新しく分かった残り:
+  - フォーム全体の試験ベクトル。今の共通の表（88 件）は 1 つの欄だけ。Swift・Kotlin に移す時に、組の分け方と住所の役割も同じ結果になるかを確かめる表が要る。
+  - iframe の中の欄と、Web Components（shadow DOM）の中の欄は、読めない。
+  - Safari では、候補が本当に見えているかをブラウザに確かめさせる仕組み（trackVisibility）が無い。見た目（透明・変形・フィルター）は確かめるが、押しても下へ通り抜ける板で覆う細工は見抜けない。Safari の拡張を作る時の課題。
+  - ESTA の性別（ラジオボタン）と出生地（質問 17）。
+
+### 11.6 判定の弱い所（10 章を更新）
+
+- 直した: 電話の組が 2 つあると片方が止まれば両方止まる所。電話の欄の次にラベルの無い別の欄が続くと両方入れない所（画面を読む部品が行を渡す時）。画面を切り替えるだけのアプリでは覚えない所（確かめ待ちで覚える）。
+- 残る: ラベルと `name` の食い違い。英語の「branch」「account number」。日本の書き方だけ。行を渡さない部品（Android など）では、同じ見出しの下のラベルの無い別の欄を、電話の続きと見る事がある。

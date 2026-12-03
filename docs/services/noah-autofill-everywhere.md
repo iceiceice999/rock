@@ -43,7 +43,7 @@
 
 ## 今ある物と、まだ無い物（2026-12-04）
 
-- ある: 項目の判定・入れる計画・覚える計画（純関数）と、ブラウザの画面を読む・書く部品（`lib/noah-autofill-*.ts`）。試験 12 件と、本物の Chrome での確認（`scripts/test-noah-autofill-browser.mjs`、390px・1280px）。値は全部、作り物。
-- 試作がある: PC の Chrome の拡張機能（`toolkits/noah-autofill-extension/`。Noah とは通信しない。重要な項目はメモリだけに置く）。調べた事と続きの手順は[引き継ぎの報告書](../noah/autofill-everywhere-handover.md)。
-- 無い: iPhone と Android に入れる部品（Safari の拡張・iOS の AutoFill 拡張・Android のサービス）、登録情報を端末へ渡す API、重要な段の保存先、ON/OFF と契約の確認、確認の画面。本人の回答（[task 156](../../codex/tasks/156-noah-autofill-everywhere.md) の質問）の後に作る。
+- ある: 項目の判定・入れる計画・覚える計画（純関数）と、ブラウザの画面を読む・書く部品（`lib/noah-autofill-*.ts`）。分かれた欄（電話 3 つ・郵便番号 2 つ・年月日・姓名）は、ラベルの変わり目と「前の欄と同じ行か」で組に分け、組ごとに全部入れるか入れないかを決める。単体試験 14 件と、本物の Chrome での確認（`scripts/test-noah-autofill-browser.mjs`、390px・1280px）。値は全部、作り物。
+- 試作がある: PC の Chrome の拡張機能（`toolkits/noah-autofill-extension/`。Noah とは通信しない。重要な項目はメモリだけに置く）。入れられる空の欄を押すと、欄の下に「Noah で入れる」が出る（閉じた shadow root・本物のクリックだけ・透明化や覆いの細工があると入れない・重要な項目は送り先を見せて少し待ってから押す確かめ）。送らずに離れたフォームの値は、全部を確かめ待ちにする。試験は `scripts/test-noah-autofill-extension.mjs`（6 場面）と `scripts/test-noah-autofill-inline.mjs`（8 場面）。調べた事と続きの手順は[引き継ぎの報告書](../noah/autofill-everywhere-handover.md)。
+- 無い: iPhone と Android に入れる部品（Safari の拡張・iOS の AutoFill 拡張・Android のサービス）、登録情報を端末へ渡す API、重要な段の保存先、ON/OFF と契約の確認をサーバーとつなぐ所。本人の回答（[task 156](../../codex/tasks/156-noah-autofill-everywhere.md) の質問）の後に作る。
 - 登録情報の項目を増やす変更（姓と名を分ける・郵便番号・パスポートなど）は、まだ `lib/noah-profile-contract.ts` に入れていない。今の 1 行の氏名・住所は `vaultFromProfileFields` が読み替える。

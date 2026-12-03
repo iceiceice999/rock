@@ -1,6 +1,6 @@
 ## 2026-12-04
 
-- Noahの登録Agentを Noah の外でも使うための中核（どこでも自動入力: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き）と設計を追加。端末に入れる部品は本人の回答の後に作る（task156、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。
+- Noahの登録Agentを Noah の外でも使うための中核（どこでも自動入力: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き）と設計、PC の Chrome の拡張機能の試作（欄の下の候補・送らずに離れたフォームは確かめてから覚える）を追加。分かれた欄は組ごとに決め、番号の全体を小さな箱に入れない。iPhone・Android の部品は本人の回答の後（task156、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
