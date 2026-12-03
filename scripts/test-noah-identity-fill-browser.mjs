@@ -212,7 +212,9 @@ try {
       await context.close();
     }
     // Agent ごとの登録: 氏名とメールの欄がある登録先だけにボタンが出て、戻ると欄に入る。
+    // 前の段で保存した氏名とメールがあると「保存した情報」が使われてボタンは出ない（正しい動き）ので、保存先を空にして始める。
     {
+      objects.clear();
       const log = { issuer: [], callbacks: [], unexpected: [] }, errors = [];
       const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'ja-JP', serviceWorkers: 'block' });
       await wire(context, { identity: identityWithKeys, people, log });
