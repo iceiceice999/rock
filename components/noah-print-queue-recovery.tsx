@@ -65,6 +65,25 @@ const CONDITION_TEXT: Record<string, string> = {
   pending: '順番待ち',
 };
 
+const OUTCOME_TEXT: Record<string, string> = {
+  'repaired-and-verified': '直り、試し印刷も確かめた',
+  'repaired-awaiting-output-confirmation': '直った（紙が出たかの答え待ち）',
+  'repaired-not-verified': '直ったが、確かめは済んでいない',
+  'not-repaired': '直っていない',
+};
+const STEP_TEXT: Record<string, string> = { list: '一覧', diagnose: '診断', repair: '直す', cancel: '仕事を消す', 'test-print': '試し印刷' };
+
+function stateLine(value: { state?: string; accepting?: boolean | null; jobs?: unknown[] } | null | undefined) {
+  if (!value) return '—';
+  const accepting = value.accepting === false ? '受付が閉じている' : value.accepting ? '受付が開いている' : '受付は読めない';
+  return `${STATE_TEXT[value.state ?? 'unknown'] ?? value.state}・${accepting}・仕事 ${value.jobs?.length ?? 0} 件`;
+}
+
+function versionLine(environment: unknown) {
+  const facts = (environment ?? {}) as { os?: string | null; cups?: string | null };
+  return [facts.os, facts.cups ? `CUPS ${facts.cups}` : null].filter(Boolean).join('・') || '読めない';
+}
+
 function readResult(value: unknown): ToolResult {
   const structured = (value as { structuredContent?: unknown } | null)?.structuredContent;
   if (!structured || typeof structured !== 'object' || Array.isArray(structured) || typeof (structured as ToolResult).status !== 'string')
@@ -251,7 +270,7 @@ export default function NoahPrintQueueRecovery() {
             <li>
               <strong>「Sky MCP 接続」を起動する</strong>
               <span>
-                <a href="/toolkits/sky-mcp-connector.zip" download>配布パック</a>を開き、Mac は「Sky MCP接続.command」、Linux は <code className={own.code}>node sky-mcp-connector/server.mjs</code> を動かします。
+                下の配布パックを開き、Mac は「Sky MCP接続.command」、Linux は <code className={own.code}>node sky-mcp-connector/server.mjs</code> を動かします。
               </span>
             </li>
             <li>
@@ -263,6 +282,11 @@ export default function NoahPrintQueueRecovery() {
               <span>Noah へのサインインが要ります。ブラウザがこの PC への接続を尋ねたら許可します。</span>
             </li>
           </ol>
+          <p>
+            <a className={own.download} href="/toolkits/sky-mcp-connector.zip" download>
+              配布パックを保存する（sky-mcp-connector.zip）
+            </a>
+          </p>
           <p>
             <button type="button" className={styles.primary} disabled={busy} onClick={() => void connect()}>
               {busy ? '接続しています…' : 'このPCを接続'}
@@ -321,13 +345,13 @@ export default function NoahPrintQueueRecovery() {
               <dd>{diagnosis.connection ?? '読めない'}</dd>
             </div>
           </dl>
-          <ul>
+          <ul className={own.list}>
             {diagnosis.findings.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
           {diagnosis.jobs.length > 0 && (
-            <ul aria-label="残っている印刷の仕事">
+            <ul className={own.list} aria-label="残っている印刷の仕事">
               {diagnosis.jobs.map((job) => (
                 <li key={job.id}>
                   仕事 {job.id}: {CONDITION_TEXT[job.condition] ?? job.condition}
@@ -336,8 +360,8 @@ export default function NoahPrintQueueRecovery() {
               ))}
             </ul>
           )}
-          <h3>次にする事</h3>
-          <ol>
+          <h3 className={own.subhead}>次にする事</h3>
+          <ol className={own.numbered}>
             {diagnosis.nextSteps.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -443,8 +467,39 @@ export default function NoahPrintQueueRecovery() {
       {record && (
         <details className={styles.installation}>
           <summary>記録（機種・版・手順・前と後の状態）</summary>
-          <p>結果: {record.outcome}</p>
-          <pre className={own.record}>{JSON.stringify(record, null, 2)}</pre>
+          <dl className={styles.jobFacts}>
+            <div>
+              <dt>結果</dt>
+              <dd>{OUTCOME_TEXT[record.outcome] ?? record.outcome}</dd>
+            </div>
+            <div>
+              <dt>機種</dt>
+              <dd>
+                {record.device.model ?? '読めない'}（{record.device.connection ?? '—'}）
+              </dd>
+            </div>
+            <div>
+              <dt>版</dt>
+              <dd>{versionLine(record.environment)}</dd>
+            </div>
+            <div>
+              <dt>前 → 後</dt>
+              <dd>
+                {stateLine(record.before)} → {stateLine(record.after)}
+              </dd>
+            </div>
+          </dl>
+          <ol className={own.numbered} aria-label="記録した手順">
+            {record.steps.map((step, index) => (
+              <li key={`${step.at}-${index}`}>
+                {STEP_TEXT[step.name] ?? step.name}: {step.status}
+              </li>
+            ))}
+          </ol>
+          <details>
+            <summary>記録の中身（JSON）</summary>
+            <pre className={own.record}>{JSON.stringify(record, null, 2)}</pre>
+          </details>
           <button type="button" onClick={saveRecord}>
             記録を保存する
           </button>
