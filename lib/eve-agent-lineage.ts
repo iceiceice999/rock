@@ -249,6 +249,15 @@ export function eveLineageTable(combinations: readonly EveCombination[]): EveLin
       });
     }
   }
+  // 表は同じ配列から使い回すので、使う側が中身を書き換えられないよう、行まで凍らせる。
+  for (const link of links) {
+    for (const ability of link.abilities) Object.freeze(ability);
+    Object.freeze(link.abilities);
+    Object.freeze(link.child);
+    Object.freeze(link.parent);
+    if (link.shape) Object.freeze(link.shape);
+    Object.freeze(link);
+  }
   const table: EveLineageTable = Object.freeze({ schema: 'eve-lineage/1' as const, combinations: Object.freeze([...files.values()]), links: Object.freeze(links) });
   tables.set(combinations, table);
   return table;

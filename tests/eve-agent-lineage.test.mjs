@@ -148,6 +148,9 @@ void test('the same records give the same tree, whatever the order of the files,
     assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
   }
   assert.equal(eveLineageTable(family), eveLineageTable(family), 'the same list of files is read once');
+  const shared = eveLineageTable(family);
+  assert.ok(shared.links.every((link) => Object.isFrozen(link) && Object.isFrozen(link.abilities) && link.abilities.every(Object.isFrozen)), 'the shared table cannot be changed by a reader');
+  assert.throws(() => { eveLineageView(shared, { combination: 'test:child' }).parents[0].abilities[0].steps = 99; }, TypeError);
   assert.deepEqual(eveInheritedUseCounts(eveLineageTable(family)), eveInheritedUseCounts(eveLineageTable([...family].reverse())));
 });
 
