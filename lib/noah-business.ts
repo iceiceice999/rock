@@ -29,6 +29,7 @@ export {
   noahBlueprintWithout,
 } from './noah-steps.ts';
 export type { NoahStep, NoahStepKind } from './noah-steps.ts';
+import { NOAH_TOOL_FAMILIES, NOAH_TOOL_STORES, noahSmallTools } from './noah-small-tools.ts';
 
 // ---------------------------------------------------------------------------
 // 工程の種類と、要る能力
@@ -68,6 +69,10 @@ export const NOAH_CAPABILITIES = {
   'ads.run': { label: '広告を出す', keywords: ['ads', 'advertising', 'campaign', 'meta ads', 'google ads', '広告'] },
   'order.fulfill': { label: '注文を届ける', keywords: ['order', 'fulfillment', 'shipping', 'print on demand', 'printful', '発送'] },
   'app.build': { label: 'アプリを作る・更新する', keywords: ['ios', 'swift', 'xcode', 'app store', 'build', 'testflight'] },
+  // 小さな道具（2026-12-03 本人指示「考えるエージェントとその他多数のそれを作るエージェントを今作ってNoahに搭載して」）。
+  'tool.spec': { label: '作る道具を 1 つの仕事に絞り、仕様を書く', keywords: ['product spec', 'requirements', 'prd', '仕様'] },
+  'tool.build': { label: '小さな道具（拡張機能・Web の道具）を作る', keywords: ['chrome extension', 'browser extension', 'manifest v3', 'extension builder', 'add-on', '拡張機能'] },
+  'tool.test': { label: '道具を実際のブラウザで動かして確かめる', keywords: ['playwright', 'puppeteer', 'e2e', 'browser test', 'selenium'] },
   // 推し活（2026-11-22 本人指示「推し活向けのイベント予約とかグッズかう代行自動ボットもいれて」）。
   'oshi.watch': { label: '公式の告知（申込・発売・再販）を見張る', keywords: ['rss', 'feed', 'monitor', 'watch', 'alert', 'notify', 'announcement', '告知'] },
   'calendar.schedule': { label: '申込の期間・締切・当落・入金を予定に入れる', keywords: ['calendar', 'schedule', 'reminder', 'ical', '予定'] },
@@ -134,6 +139,14 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('meta-ads', 'Meta 広告', 'ads', ['email', 'phone']),
   A('google-ads', 'Google 広告', 'ads', ['email', 'phone']),
   A('apple-developer', 'Apple Developer Program', 'developer', ['email', 'phone', 'identity', 'bank', 'tax']),
+  A('chrome-web-store', 'Chrome ウェブストア（開発者）', 'developer', ['email'], { publishByTap: true, facts: NOAH_ACCOUNT_FACTS['chrome-web-store'] }),
+  A('edge-addons', 'Microsoft Edge アドオン（パートナー センター）', 'developer', ['email'], { publishByTap: true, facts: NOAH_ACCOUNT_FACTS['edge-addons'] }),
+  A('firefox-amo', 'Firefox Add-ons（開発者）', 'developer', ['email'], { publishByTap: true }),
+  A('vscode-marketplace', 'VS Code Marketplace（発行者）', 'developer', ['email'], { publishByTap: true }),
+  A('figma-community', 'Figma Community（作者）', 'developer', ['email'], { publishByTap: true }),
+  A('workspace-marketplace', 'Google Workspace Marketplace（開発者）', 'developer', ['email'], { publishByTap: true }),
+  A('wordpress-plugins', 'WordPress のプラグイン（開発者）', 'developer', ['email'], { publishByTap: true }),
+  A('shopify-partners', 'Shopify パートナー', 'developer', ['email', 'address'], { publishByTap: true }),
   A('official-shops', '公式通販のアカウント（作品・事務所ごと）', 'marketplace', ['email', 'phone', 'address'], { publishByTap: true, facts: NOAH_ACCOUNT_FACTS['official-shops'] }),
   A('japan-post', '日本郵便（国際郵便マイページ）', 'hosting', ['email', 'address', 'phone']),
 ];
@@ -287,13 +300,97 @@ export type NoahBlueprintFlow = NoahStepFlow;
 export type NoahBlueprintStep = Omit<NoahStep, 'capability'> & { capability?: NoahCapability };
 
 export type NoahBlueprint = {
-  id: string; model: 'affiliate' | 'gig' | 'digital' | 'ads' | 'commerce' | 'app' | 'oshi'; label: string;
+  id: string; model: 'affiliate' | 'gig' | 'digital' | 'ads' | 'commerce' | 'app' | 'oshi' | 'tool'; label: string;
   accounts: string[]; steps: NoahBlueprintStep[]; finance: boolean;
   /** 後回しにした理由（本人の決め事）。並びでは、後回しでない物の後に置く。 */
   hold?: string;
+  /** お金の受け取り方の印（誰の名義で受けるか・売り場を通すか・根拠）。決め方は noahMoneyRoute。 */
+  money: NoahMoneyRoute;
   /** 実際に稼げている事例（出典付き。task 122 の 2 段目で集める。ここでは空から始める）。 */
   evidence: { url: string; claim: string; checkedAt: number }[];
 };
+
+// ---------------------------------------------------------------------------
+// お金の受け取り方の印（2026-12-04）
+// ---------------------------------------------------------------------------
+
+/**
+ * お金の受け取り方。本人の言葉（2026-12-04 の音声メモ）「一旦その会社に、送金されて、そこから分配するっていうシステムを作りたい」
+ * 「どれかのプラットフォームを通さずに収益化できるような仕組み」「機械にどう考えてもらうかの仕組み」の、お金の側の決まり。
+ * 設計は docs/noah/spec-122-business-blueprints.md の 4.1 章。
+ *
+ * - payee: company-seller = 会社（運営。名義は当面ノエル個人）が売主になり、客から会社の決済で受ける形。
+ *          company-referral = 会社が載せる場の持ち主になり、紹介料・広告料だけを受ける形（売主は広告主）。
+ *          person = 今のまま（その売り場・紹介の会社のアカウントの本人が受ける）。会社で受けてよい根拠の文が、まだ無い。
+ * - form: seller = 物・仕事を売って受ける。referral = 紹介料・広告料を受ける。
+ * - platform: 取引が、ほかの会社の売り場・仲立ち（売り場・紹介の会社・広告の会社・アプリのストア）の中で起きるか。その決まりで止まる事がある。
+ * - basis: 会社で受けてよい根拠（出どころ付き）。無い時は null で、payee は person になる。根拠の無い稼ぎ方を、会社で受ける形にしない。
+ * - note: 始める前に確かめる事（1 文）。
+ */
+export type NoahMoneyBasis = { text: string; source: string };
+export type NoahMoneyRoute = {
+  payee: 'company-seller' | 'company-referral' | 'person';
+  form: 'seller' | 'referral';
+  platform: boolean;
+  basis: NoahMoneyBasis | null;
+  note: string;
+};
+export const NOAH_MONEY_LABELS: Readonly<Record<NoahMoneyRoute['payee'], string>> = { 'company-seller': '会社が売主', 'company-referral': '会社は紹介料だけ', person: '本人が受ける' };
+
+/** 紹介料・広告料を払う相手（紹介の会社と、広告の収益化）。 */
+const REFERRAL_ACCOUNTS: ReadonlySet<string> = new Set([...NOAH_ACCOUNTS.filter(a => a.kind === 'asp').map(a => a.id), 'adsense', 'youtube-partner']);
+/**
+ * 取引がその中で起きる売り場・仲立ち。自分の店を作る道具（Shopify・BASE）と、買う先（公式通販）は入れない。
+ * 拡張機能のストアは、道具を置く場所で、決済は外（Stripe）なので入れない。App Store は、ストアの決済を通すので入れる。
+ */
+const PLATFORM_ACCOUNTS: ReadonlySet<string> = new Set([
+  ...REFERRAL_ACCOUNTS,
+  ...NOAH_ACCOUNTS.filter(a => a.kind === 'marketplace' && !['shopify', 'base-shop', 'official-shops'].includes(a.id)).map(a => a.id),
+  'apple-developer',
+]);
+/**
+ * 会社で受けてよい根拠。文を確かめた物だけを入れる（鍵は「tool:<配る場所>」か「account:<紹介の会社・広告の会社>」）。
+ * 紹介の会社（ASP）と売り場の決まりは、まだ 1 つも確かめていない（task 147）。
+ */
+export const NOAH_COMPANY_BASIS: Readonly<Record<string, NoahMoneyBasis>> = {
+  'tool:own-site': { text: '会社のサイト（/tools）で、会社の決済に払う。売り場を通さない。販売者の表示は、会社の設定から出す。', source: 'docs/services/eve-small-tools.md' },
+  'tool:chrome-web-store': NOAH_ACCOUNT_FACTS['chrome-web-store'][1],
+  'tool:edge-addons': NOAH_ACCOUNT_FACTS['edge-addons'][0],
+};
+
+/** 設計図 1 本の、お金の受け取り方を決める（同じ入力なら、いつも同じ答え）。basisTable は、試験と、根拠を足した時の確かめ用。 */
+export function noahMoneyRoute(
+  b: Pick<NoahBlueprint, 'id' | 'model' | 'accounts' | 'finance' | 'hold'>,
+  basisTable: Readonly<Record<string, NoahMoneyBasis>> = NOAH_COMPANY_BASIS,
+): NoahMoneyRoute {
+  const payers = b.accounts.filter(a => REFERRAL_ACCOUNTS.has(a));
+  const form: NoahMoneyRoute['form'] = payers.length ? 'referral' : 'seller';
+  const platform = b.accounts.some(a => PLATFORM_ACCOUNTS.has(a));
+  const noStock = /^commerce:[^:]+:(?:shopify|base)-dropship$/u.test(b.id) || /^oshi:supplies:(?:shopify|base)-dropship$/u.test(b.id);
+  // 止める理由がある物は、根拠があっても会社の名義で始めない。
+  const blocked = b.hold
+    ? `${b.hold}。その間は、会社で受ける形を決めない。`
+    : b.finance
+      ? '金融の紹介は、紹介先が日本で登録された会社かと、道具の渡し方を確かめるまで、会社の名義で始めない。'
+      : noStock
+        ? '在庫を持たない販売は、仕入れ先の決まりと、売主としての表示・返品の義務を確かめるまで、会社の名義で始めない。'
+        : '';
+  let basis: NoahMoneyBasis | null = null;
+  if (!blocked) {
+    if (b.model === 'tool') basis = basisTable[`tool:${b.id.split(':')[2]}`] ?? null;
+    // 紹介料の形は、払う相手の全部に根拠がある時だけ（1 つ目の根拠を出す）。
+    else if (form === 'referral' && payers.every(a => basisTable[`account:${a}`])) basis = basisTable[`account:${payers[0]}`];
+  }
+  const payee: NoahMoneyRoute['payee'] = basis ? (form === 'seller' ? 'company-seller' : 'company-referral') : 'person';
+  const note = blocked || (basis
+    ? (form === 'seller' ? '販売者の表示・値段・決済の登録を、本人が確かめてから始める。' : '紹介料の受け取りの名義を、本人が確かめてから始める。')
+    : form === 'referral'
+      ? '紹介の会社・広告の会社の決まり（登録の名義と、作る人）の文を確かめれば、会社が紹介料だけを受ける形にできる。'
+      : platform
+        ? 'その売り場では、アカウントの本人が売主になる。会社で受ける形にするには、売り場の決まり（名義と、外の人への頼み方）の文が要る。'
+        : '売り場は通さない。会社が売主になるには、販売者の表示と、客への責任（納品・返金）を会社が持つ事の確かめが要る。');
+  return { payee, form, platform, basis, note };
+}
 
 const nodeFlow = (
   inputs: readonly string[],
@@ -338,6 +435,16 @@ const knownDataMaterial = (id: string): string | null => {
     video: '制作物',
     voice: '制作物',
     watch: '公式の告知・日付',
+    spec: '道具の仕様',
+    tool: '道具の一式',
+    'tool-test': '確かめ済みの道具',
+    'store-text': 'ストアの説明',
+    'store-image': '画面の写真',
+    entry: '入口のページ',
+    'entry-host': '公開した入口のページ',
+    policy: 'ストアの決まりの点検結果',
+    price: '値段と無料の回数',
+    'pay-setup': '決済の商品',
   };
   const material = materials[id];
   return material ?? (id.startsWith('publish:') ? '公開済みコンテンツ' : null);
@@ -382,20 +489,26 @@ const produce = (format: NoahChannel['format'], after: readonly string[]): NoahB
 };
 /** 工程の組の、最後の工程たち（組の中の、ほかの工程に待たれていない物）。作った物を全部使う次の工程が、これを待つ。 */
 const finals = (steps: readonly NoahBlueprintStep[]) => steps.filter(s => !steps.some(o => o.after?.includes(s.id))).map(s => s.id);
-const measure = (after: readonly string[], waitNote?: string): NoahBlueprintStep[] => {
+const PAYOUT_PERSON = '銀行の明細は本人の口座（Noah は ASP・売り場の支払明細との照合を用意する）';
+/** 会社が売主の時（小さな道具）。入金は、会社の決済に入る。 */
+const PAYOUT_COMPANY = '入金は会社の決済（Stripe）に入る。決済の明細と銀行の明細は、運営の人が確かめる（Noah は売上の集計との照合を用意する）';
+const measure = (after: readonly string[], waitNote?: string, payoutReason: string = PAYOUT_PERSON): NoahBlueprintStep[] => {
   const links = dataLinks(after);
   const inputs = [...new Set(['公開・対応の結果', '外部の成果・売上データ', ...links.map(({ material }) => material)])];
   return [
   step('track', '成果・売上を読む', 'auto', { capability: 'tracking.results', after, ...(waitNote ? { waitNote } : {}), flow: nodeFlow(inputs, ['成果・売上の集計'], links.length ? { dataFrom: links } : {}) }),
   step('decide', '続ける・増やす・止めるを決める', 'auto', { capability: 'optimize.rules', after: ['track'], flow: nodeFlow(['成果・売上の集計'], ['継続・増加・停止の判断'], { dataFrom: [{ from: 'track', material: '成果・売上の集計' }] }) }),
-  step('payout', '入金を確かめる', 'human', { reason: '銀行の明細は本人の口座（Noah は ASP・売り場の支払明細との照合を用意する）', after: ['track'], flow: nodeFlow(['成果・売上の集計', '支払明細・銀行明細'], ['入金確認'], { dataFrom: [{ from: 'track', material: '成果・売上の集計' }] }) }),
+  step('payout', '入金を確かめる', 'human', { reason: payoutReason, after: ['track'], flow: nodeFlow(['成果・売上の集計', '支払明細・銀行明細'], ['入金確認'], { dataFrom: [{ from: 'track', material: '成果・売上の集計' }] }) }),
   ];
 };
 
 /** 分類表から、全部の設計図を作る（同じ入力なら、いつも同じ順・同じ中身）。 */
 export function noahBlueprints(): NoahBlueprint[] {
   const out: NoahBlueprint[] = [];
-  const push = (b: Omit<NoahBlueprint, 'evidence' | 'accounts'>) => out.push({ ...b, accounts: [...new Set(b.steps.flatMap(s => (s.kind === 'human' && s.account ? [s.account] : [])))], evidence: [] });
+  const push = (b: Omit<NoahBlueprint, 'evidence' | 'accounts' | 'money'>) => {
+    const accounts = [...new Set(b.steps.flatMap(s => (s.kind === 'human' && s.account ? [s.account] : [])))];
+    out.push({ ...b, accounts, money: noahMoneyRoute({ ...b, accounts }), evidence: [] });
+  };
   for (const vertical of NOAH_AFFILIATE_VERTICALS) for (const channel of NOAH_CHANNELS) {
     const asp = vertical.asp[0];
     const made = produce(channel.format, ['offers', 'research']);
@@ -507,6 +620,34 @@ export function noahBlueprints(): NoahBlueprint[] {
     step('fulfill', '注文を届ける', 'auto', { capability: 'order.fulfill', after: ['listing'], waitNote: NOAH_STEP_WAITS.orders, flow: nodeFlow(['注文情報', '公開商品'], ['発送済み注文'], { dataFrom: [{ from: 'listing', material: '公開商品' }] }) }), step('support', '問い合わせに答える', 'auto', { capability: 'support.reply', after: ['listing'], waitNote: NOAH_STEP_WAITS.orders, flow: nodeFlow(['注文情報', '公開商品'], ['問い合わせ返信'], { dataFrom: [{ from: 'listing', material: '公開商品' }] }) }),
     signUpStep('x', []), step('promote', 'X で紹介する', 'auto', { capability: 'publish.sns', account: 'x', after: ['listing', 'signup:x'], flow: nodeFlow(['公開商品', 'Xアカウント'], ['X紹介投稿', '紹介投稿'], { dataFrom: [{ from: 'listing', material: '公開商品' }] }) }), ...measure(['promote']),
   ] });
+  // 小さな道具（1 つの仕事だけをする拡張機能・Web の道具）を作って売る。分類 × 配る場所。道具の一覧と、選び方は lib/noah-small-tools.ts。
+  // 値段と無料の回数は本人が決め、決済の登録と審査への提出は本人が押す。作る側がまだ出せない配る場所は、後回しにする。
+  const toolStores = new Map<string, Set<string>>();
+  for (const tool of noahSmallTools()) for (const store of tool.stores) (toolStores.get(tool.family) ?? toolStores.set(tool.family, new Set()).get(tool.family)!).add(store);
+  for (const [family, familyLabel] of NOAH_TOOL_FAMILIES) for (const store of NOAH_TOOL_STORES) {
+    if (!toolStores.get(family)?.has(store.id)) continue;
+    const ownSite = store.id === 'own-site';
+    const link = (...ids: string[]) => ({ dataFrom: dataLinks(ids) });
+    push({ id: `tool:${family}:${store.id}`, model: 'tool', label: `${familyLabel}の小さな道具 × ${store.label}`, finance: false,
+      ...(store.buildable ? {} : { hold: '後回し（作る側が、この配る場所の形をまだ出せない。今出せるのは Chrome・Edge・Web の道具）' }), steps: [
+      ...signUp(store.account), ...(ownSite ? [] : signUp('hosting')), ...signUp('stripe'),
+      step('research', '検索の多い言葉と、今ある道具の足りない所を調べる', 'auto', { capability: 'research.market', after: [], waitNote: NOAH_STEP_WAITS.research, flow: nodeFlow(['公開情報・検索条件'], ['調査結果']) }),
+      step('spec', '作る道具を 1 つの仕事に絞り、仕様を書く（作らない物に当たらない事も確かめる）', 'auto', { capability: 'tool.spec', after: ['research', `rules:${store.account}`], flow: nodeFlow(['調査結果', '登録要件の確認結果'], ['道具の仕様'], { dataFrom: [{ from: 'research', material: '調査結果' }, { from: `rules:${store.account}`, material: '登録要件の確認結果' }] }) }),
+      step('price', '値段と無料の回数を決める', 'review', { reason: '値段と無料の回数は本人が決める（数字は候補で、変えるのは本人）', after: ['spec'], flow: nodeFlow(['道具の仕様'], ['値段と無料の回数'], { ...link('spec'), gate: true }) }),
+      step('tool', '道具を作る', 'auto', { capability: 'tool.build', after: ['spec', 'price'], flow: nodeFlow(['道具の仕様', '値段と無料の回数'], ['道具の一式'], link('spec', 'price')) }),
+      step('tool-test', '実際のブラウザで動かして確かめる', 'auto', { capability: 'tool.test', after: ['tool'], flow: nodeFlow(['道具の一式'], ['確かめ済みの道具'], { ...link('tool'), gate: true }) }),
+      step('store-text', '説明を書く（料金・権限・プライバシーを含む）', 'auto', { capability: 'content.script', after: ['tool'], flow: nodeFlow(['道具の一式'], ['ストアの説明'], link('tool')) }),
+      step('store-image', '画面の写真を作る', 'auto', { capability: 'content.image', after: ['tool-test'], waitNote: NOAH_STEP_WAITS.storePage, flow: nodeFlow(['確かめ済みの道具'], ['画面の写真'], link('tool-test')) }),
+      step('entry', '検索の言葉ごとの入口のページを作る（その言葉の仕事が、そのページで終わる物だけ）', 'auto', { capability: 'site.build', after: ['tool-test'], flow: nodeFlow(['確かめ済みの道具'], ['入口のページ'], link('tool-test')) }),
+      step('legal-notice', '特定商取引法の表示（名義・連絡先）を確かめる', 'review', { reason: '名義はノエル個人。表示する住所・電話の出し方は本人が決める', after: ['entry'], flow: nodeFlow(['入口のページ', '表示要件'], ['適法表示の承認'], { ...link('entry'), gate: true }) }),
+      step('entry-host', '入口のページを公開する', 'auto', { capability: 'site.host', after: ['entry', 'legal-notice', 'signup:hosting'], flow: nodeFlow(['入口のページ', '適法表示の承認', 'ホスティングアカウント'], ['公開した入口のページ'], link('entry', 'legal-notice')) }),
+      step('policy', '配る場所の決まり（目的が 1 つ・重複しない・説明・権限）を点検する', 'auto', { capability: 'compliance.check', after: ['tool-test', 'store-text'], flow: nodeFlow(['確かめ済みの道具', 'ストアの説明'], ['ストアの決まりの点検結果'], { ...link('tool-test', 'store-text'), gate: true }) }),
+      step('pay-setup', '決済に、商品と値段を登録する', 'tap', { account: 'stripe', reason: '商品の登録と、お金の受け取りの設定は、決済の画面で本人が押す', after: ['price', 'signup:stripe'], flow: nodeFlow(['値段と無料の回数', '決済アカウント'], ['決済の商品'], link('price')) }),
+      step('submit', ownSite ? '道具のページを公開する' : `${store.label}の審査に出す`, 'tap', { account: store.account, reason: ownSite ? '公開は、中身と値段を本人が確かめてから押す' : '審査への提出は、開発者の画面で本人が押す', after: ['policy', 'store-image', 'pay-setup', 'entry-host', `signup:${store.account}`], waitNote: NOAH_STEP_WAITS.toolStore, flow: nodeFlow(['ストアの決まりの点検結果', '画面の写真', '決済の商品', '公開した入口のページ', '開発者アカウント'], ['審査提出'], link('policy', 'store-image', 'pay-setup', 'entry-host')) }),
+      step('support', '問い合わせに答える', 'auto', { capability: 'support.reply', after: ['submit'], waitNote: NOAH_STEP_WAITS.orders, flow: nodeFlow(['利用者の問い合わせ', '審査提出'], ['問い合わせ対応'], link('submit')) }),
+      ...measure(['submit'], NOAH_STEP_WAITS.toolSales, store.buildable ? PAYOUT_COMPANY : PAYOUT_PERSON),
+    ] });
+  }
   return out;
 }
 
@@ -532,6 +673,8 @@ function hasWord(text: string, word: string) {
 }
 /** Noah の中で決まった式で動かす能力（エージェントが要らない）。 */
 export const NOAH_BUILTIN_CAPABILITIES: readonly NoahCapability[] = ['optimize.rules'];
+/** お金の受け取り方で足す点。会社で受けられる（根拠あり）+10、売り場を通さない +5。後回しの物には足さない。 */
+export const NOAH_MONEY_POINTS = { company: 10, noPlatform: 5 } as const;
 /** 確かめた当てはめ: 能力 → その工程を実際にこなすと確かめたエージェントの ID（data/noah-business-capabilities.json）。 */
 export type NoahVerifiedCapabilities = Partial<Record<NoahCapability, readonly string[]>>;
 export type NoahBlueprintPlan = NoahBlueprint & {
@@ -539,7 +682,8 @@ export type NoahBlueprintPlan = NoahBlueprint & {
 };
 /**
  * 並び（学習・乱数なし）。上ほど「お金と手間が少なく、すぐ回せる」物。
- * 点 = 100 × 自動で回せる工程の割合 − 5 × 本人の工程 − 2 × 押すだけの工程 − 1 × 確かめる工程 − 3 × 新しく作るアカウント − 月の費用 / 1,000 円 + 10 × 出典付きの稼げた事例。
+ * 点 = 100 × 自動で回せる工程の割合 − 5 × 本人の工程 − 2 × 押すだけの工程 − 1 × 確かめる工程 − 3 × 新しく作るアカウント − 月の費用 / 1,000 円 + 10 × 出典付きの稼げた事例
+ *      + 10（会社で受けられる。根拠の文がある）+ 5（売り場を通さない）。後ろの 2 つは 2026-12-04 に足した（お金の受け取り方の印）。後回しの物には足さない。
  * 自動で回せる = 種類が auto で、能力に「確かめた」エージェントがある（か、Noah の中の式で動く）工程。語で当たっただけの候補は数えない。
  */
 export function noahPlanBlueprints(verified: NoahVerifiedCapabilities = {}, owned: ReadonlySet<string> = new Set()): NoahBlueprintPlan[] {
@@ -552,7 +696,9 @@ export function noahPlanBlueprints(verified: NoahVerifiedCapabilities = {}, owne
     const covered = auto.filter(s => !s.capability || has(s.capability)).length;
     const humanSteps = steps.filter(s => s.kind === 'human').length, tapSteps = steps.filter(s => s.kind === 'tap').length, reviewSteps = steps.filter(s => s.kind === 'review').length;
     const costYen = steps.reduce((sum, s) => sum + (s.costYen ?? 0), 0), newAccounts = b.accounts.filter(a => !owned.has(a)).length;
-    const score = Math.round((100 * covered / Math.max(1, steps.length) - 5 * humanSteps - 2 * tapSteps - reviewSteps - 3 * newAccounts - costYen / 1000 + 10 * b.evidence.length) * 100) / 100;
+    // 後回しの物には足さない（後回しの間は、お金の受け取り方を決めない）。
+    const moneyPoints = b.hold ? 0 : (b.money.payee === 'person' ? 0 : NOAH_MONEY_POINTS.company) + (b.money.platform ? 0 : NOAH_MONEY_POINTS.noPlatform);
+    const score = Math.round((100 * covered / Math.max(1, steps.length) - 5 * humanSteps - 2 * tapSteps - reviewSteps - 3 * newAccounts - costYen / 1000 + 10 * b.evidence.length + moneyPoints) * 100) / 100;
     return { ...b, steps, covered, gaps, humanSteps, tapSteps, reviewSteps, costYen, newAccounts, score };
   }).sort((a, b) => Number(!!a.hold) - Number(!!b.hold) || b.score - a.score || a.id.localeCompare(b.id));
 }
