@@ -40,7 +40,7 @@ Noah の詳細から接続でき、本物の機器（または公式の模擬機
 
 ## 受入（2026-12-04、Ubuntu 24.04.5・CUPS 2.4.7-1.2ubuntu7.14・cups-filters 2.0.0）
 
-`scripts/noah-print-queue-acceptance.mjs` が、システムの CUPS に触らず一時フォルダに 2 つの CUPS を起こす。本人のキュー（Generic PostScript、`printer-error-policy=stop-printer`）が、IPP で印刷機の役の CUPS（Generic PDF、出口はファイル）へ送る。印刷機を止めた間に送った仕事で CUPS が自分でキューを止め（約 8 秒）、Agent は `lpadmin` の組の普通の利用者として、診断 → 印刷機を戻す → 承認して再開と受付 → 読み戻し → 待っていた仕事と試しのページが出口に届く、を通した。確認の文なしの消去は 0、権限の無い利用者（`nobody`）の変更は 0、確認の文で消した仕事は印刷機に届かなかった。16 の確かめが全部通った（[記録](../noah/device-repair-records/2026-12-04-print-queue-recovery-linux.json)）。
+`scripts/noah-print-queue-acceptance.mjs` が、システムの CUPS に触らず一時フォルダに 2 つの CUPS を起こす。本人のキュー（Generic PostScript、`printer-error-policy=stop-printer`）が、IPP で印刷機の役の CUPS（Generic PDF、出口はファイル）へ送る。印刷機を止めた間に送った仕事で CUPS が自分でキューを止め（約 6.5 秒）、Agent は `lpadmin` の組の普通の利用者として、診断 → 印刷機を戻す → 承認して再開と受付 → 読み戻し → 待っていた仕事と試しのページが出口に届く、を通した。確認の文なしの消去は 0、権限の無い利用者（`nobody`）の変更は 0、確認の文で消した仕事は印刷機に届かなかった。16 の確かめが全部通った（[記録](../noah/device-repair-records/2026-12-04-print-queue-recovery-linux.json)）。
 
 - CUPS 公式の模擬の印刷機 `ippeveprinter` は、この機械のカーネルに IPv6 が無く「Unable to create IPv6 listener」で動かなかった。そのため印刷機の役は 2 つ目の CUPS にした。
 - CUPS 2.4.7 は `file:` の出口を新しく作らず、生の（raw）キューと「フィルターが 0 個」の時は何も書かない。出口のファイルは先に作り、印刷機の役は PDF に変える型にした。

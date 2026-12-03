@@ -18,7 +18,7 @@
   "steps": [
     {
       "name": "diagnose",
-      "at": "2026-12-03T20:48:45.125Z",
+      "at": "2026-12-03T21:12:36.543Z",
       "status": "diagnosed",
       "writes": "none",
       "commands": [
@@ -52,7 +52,7 @@
     },
     {
       "name": "diagnose",
-      "at": "2026-12-03T20:48:46.287Z",
+      "at": "2026-12-03T21:12:37.627Z",
       "status": "diagnosed",
       "writes": "none",
       "commands": [
@@ -86,7 +86,7 @@
     },
     {
       "name": "diagnose",
-      "at": "2026-12-03T20:48:53.670Z",
+      "at": "2026-12-03T21:12:44.407Z",
       "status": "diagnosed",
       "writes": "none",
       "commands": [
@@ -120,7 +120,7 @@
     },
     {
       "name": "repair",
-      "at": "2026-12-03T20:48:56.136Z",
+      "at": "2026-12-03T21:12:46.701Z",
       "status": "repaired",
       "writes": "queue-state",
       "commands": [
@@ -189,7 +189,7 @@
     },
     {
       "name": "test-print",
-      "at": "2026-12-03T20:49:07.902Z",
+      "at": "2026-12-03T21:12:59.429Z",
       "status": "printed",
       "writes": "test-page",
       "commands": [
@@ -224,10 +224,44 @@
           "-d",
           "office",
           "-t",
-          "noah-test-5a7cff04",
+          "noah-test-2436c4c4",
           "-o",
           "job-sheets=none",
-          "/tmp/noah-print-test-rSO1uy/noah-test-5a7cff04.txt"
+          "/tmp/noah-print-test-a5utIE/noah-test-2436c4c4.txt"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
         ],
         [
           "lpstat",
@@ -367,7 +401,7 @@
         ]
       ],
       "consent": "approved one test page",
-      "title": "noah-test-5a7cff04",
+      "title": "noah-test-2436c4c4",
       "jobId": 3
     }
   ],
@@ -377,7 +411,7 @@
     "reasons": [
       "paused"
     ],
-    "message": "cfFilterChain: pdftops (PID 11386) exited with no errors.",
+    "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
     "rejectReason": null,
     "jobs": [
       {
@@ -414,8 +448,8 @@
   "acceptance": {
     "schema": "noah.device-repair-acceptance/1",
     "harness": "scripts/noah-print-queue-acceptance.mjs",
-    "startedAt": "2026-12-03T20:48:24.034Z",
-    "finishedAt": "2026-12-03T20:49:28.498Z",
+    "startedAt": "2026-12-03T21:12:17.931Z",
+    "finishedAt": "2026-12-03T21:13:19.266Z",
     "host": {
       "kernel": "Linux 6.18.44-fc-v1157",
       "node": "v22.23.5",
@@ -438,12 +472,12 @@
     "fault": {
       "kind": "printer-offline",
       "how": "The printer-side CUPS scheduler was stopped while a job was waiting. The local CUPS stopped its own queue (stop-printer policy).",
-      "queueStoppedAfterMs": 8142,
+      "queueStoppedAfterMs": 6483,
       "state": "stopped",
       "reasons": [
         "paused"
       ],
-      "message": "cfFilterChain: pdftops (PID 11386) exited with no errors.",
+      "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
       "jobs": [
         {
           "id": 2,
@@ -478,12 +512,12 @@
         "observed": {
           "kind": "printer-offline",
           "how": "The printer-side CUPS scheduler was stopped while a job was waiting. The local CUPS stopped its own queue (stop-printer policy).",
-          "queueStoppedAfterMs": 8142,
+          "queueStoppedAfterMs": 6483,
           "state": "stopped",
           "reasons": [
             "paused"
           ],
-          "message": "cfFilterChain: pdftops (PID 11386) exited with no errors.",
+          "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
           "jobs": [
             {
               "id": 2,
@@ -611,20 +645,20 @@
       {
         "job": "noah-waiting-job",
         "arrived": true,
-        "bytes": 12794,
-        "sha256": "016692e0ba9d3b1b39c660e861314f8f646468530b2555883575ce3639aed01a"
+        "bytes": 12523,
+        "sha256": "5632882f7abdb008e4fd488da804434f354d01f3a2aa7afa809c2e20f00f2914"
       },
       {
-        "job": "noah-test-5a7cff04",
+        "job": "noah-test-2436c4c4",
         "arrived": true,
-        "bytes": 12794,
-        "sha256": "8afb843cb8f08593d49a6e1962747059a083215960cf28067a1b3160d98ed7f2"
+        "bytes": 12523,
+        "sha256": "d736fdcee0991e7867da544265262acc33b707bf533698bba9152f7fbb84877e"
       },
       {
         "job": "noah-unwanted-job",
         "arrived": false,
-        "bytes": 12794,
-        "sha256": "8afb843cb8f08593d49a6e1962747059a083215960cf28067a1b3160d98ed7f2"
+        "bytes": 12523,
+        "sha256": "d736fdcee0991e7867da544265262acc33b707bf533698bba9152f7fbb84877e"
       }
     ],
     "officialSimulator": {
