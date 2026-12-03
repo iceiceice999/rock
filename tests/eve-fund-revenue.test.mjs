@@ -120,6 +120,7 @@ void test('the expectation follows spec-110: confirmed person-months only, zero 
     ['provisional', 3, 1, 1_000, 0, 1, 1, -500, 3_500, 3],
   );
   assert.deepEqual(months.map((m) => m.netYen).filter((n) => n !== null).sort((x, y) => x - y), [-500, 0, 3_500]);
+  assert.deepEqual([expectation.first, expectation.continuing], [{ confirmedPersonMonths: 3, meanYen: 1_000 }, { confirmedPersonMonths: 0, meanYen: null }]);
   // A month still running is not a closed person-month.
   assert.equal(evePersonMonths(list, { until: at('2026-10-31T00:00:00Z') }).length, 0);
   // With nothing confirmed there is no number at all, not a zero.
@@ -146,7 +147,11 @@ void test('month rows put the expectation made before each month next to what th
     row({ owner: 'a', createdAt: at('2026-10-05T00:00:00Z'), receipts: [receipt('paid', 5_000, at('2026-10-05T00:00:00Z')), receipt('cost', 1_000, at('2026-10-05T00:00:00Z'))] }),
     row({ owner: 'c', createdAt: at('2026-10-07T00:00:00Z'), receipts: [receipt('paid', 2_000, at('2026-10-07T00:00:00Z'))] }),
   );
-  const rows = eveFundMonths(evePersonMonths(list, { until: at('2026-11-01T00:00:00Z') }));
+  const personMonths = evePersonMonths(list, { until: at('2026-11-01T00:00:00Z') });
+  // 初月と継続月を分ける（spec-110）: a と b の 9 月が初月、a の 10 月が継続月。c は初月が未確定。
+  const split = eveFundExpectation(personMonths);
+  assert.deepEqual([split.first, split.continuing], [{ confirmedPersonMonths: 2, meanYen: 2_000 }, { confirmedPersonMonths: 1, meanYen: 4_000 }]);
+  const rows = eveFundMonths(personMonths);
   assert.deepEqual(rows, [
     { month: '2026-10', expectedYen: 2_000, expectedFrom: 2, actualYen: 4_000, confirmedPersonMonths: 1, pendingPersonMonths: 1, netYen: 4_000, differenceYen: 2_000 },
     { month: '2026-09', expectedYen: null, expectedFrom: 0, actualYen: 2_000, confirmedPersonMonths: 2, pendingPersonMonths: 0, netYen: 4_000, differenceYen: null },

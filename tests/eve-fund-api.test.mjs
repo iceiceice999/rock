@@ -108,7 +108,8 @@ void test('per-Agent expectation and actual come only from reconciled receipts; 
   // 見込み（spec-110）: 確定 3 人月 6,400・0・−500 の平均 1,966.6… → 1,967 円。入金だけの 1 人月は未確定として別に数える。
   assert.deepEqual(agent.expectation, {
     state: 'provisional', confirmedPersonMonths: 3, pendingPersonMonths: 1, people: 3, sumYen: 5_900,
-    meanYen: 1_967, medianYen: 0, minYen: -500, maxYen: 6_400, zeroMonths: 1, deficitMonths: 1, firstMonth: '2026-11', lastMonth: '2026-11',
+    meanYen: 1_967, medianYen: 0, minYen: -500, maxYen: 6_400, zeroMonths: 1, deficitMonths: 1,
+    first: { confirmedPersonMonths: 3, meanYen: 1_967 }, continuing: { confirmedPersonMonths: 0, meanYen: null }, firstMonth: '2026-11', lastMonth: '2026-11',
   });
   assert.deepEqual(agent.months, [{ month: '2026-11', expectedYen: null, expectedFrom: 0, actualYen: 1_967, confirmedPersonMonths: 3,
     pendingPersonMonths: 1, netYen: 5_900, differenceYen: null }]);

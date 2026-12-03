@@ -53,6 +53,9 @@ export type EveFundExpectation = {
   /** 0 円の人月・赤字の人月の数（割合は confirmedPersonMonths で割る）。 */
   zeroMonths: number;
   deficitMonths: number;
+  /** 初月（その人がこの Agent の版を使った最初の月）と継続月を分けた、確定した人月の平均（spec-110）。 */
+  first: { confirmedPersonMonths: number; meanYen: number | null };
+  continuing: { confirmedPersonMonths: number; meanYen: number | null };
   firstMonth: string | null;
   lastMonth: string | null;
 };
@@ -123,6 +126,13 @@ export function eveFundExpectation(personMonths: readonly EvePersonMonth[]): Eve
   const n = values.length;
   const months = personMonths.map((m) => m.month).sort();
   const median = n === 0 ? null : n % 2 ? values[(n - 1) / 2] : roundYen((values[n / 2 - 1] + values[n / 2]) / 2);
+  // 初月は、確定・未確定を問わず、その人の最初の人月。初月が未確定なら、その人の確定した月はどれも継続月。
+  const firstOf = new Map<number, string>();
+  for (const m of personMonths) if (!firstOf.has(m.person) || m.month < firstOf.get(m.person)!) firstOf.set(m.person, m.month);
+  const split = (first: boolean) => {
+    const part = confirmed.filter((m) => (firstOf.get(m.person) === m.month) === first).map((m) => m.netYen as number);
+    return { confirmedPersonMonths: part.length, meanYen: part.length ? roundYen(part.reduce((total, value) => total + value, 0) / part.length) : null };
+  };
   return {
     state: n === 0 ? 'unobserved' : pending ? 'provisional' : 'confirmed',
     confirmedPersonMonths: n,
@@ -135,6 +145,8 @@ export function eveFundExpectation(personMonths: readonly EvePersonMonth[]): Eve
     maxYen: n ? values[n - 1] : null,
     zeroMonths: values.filter((value) => value === 0).length,
     deficitMonths: values.filter((value) => value < 0).length,
+    first: split(true),
+    continuing: split(false),
     firstMonth: months[0] ?? null,
     lastMonth: months.at(-1) ?? null,
   };

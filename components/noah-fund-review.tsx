@@ -75,7 +75,7 @@ function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boole
           <dd className={styles.sub}>
             {e.meanYen === null
               ? '確定した人月がまだありません（0 円ではありません）。'
-              : `確定 ${e.confirmedPersonMonths} 人月（${e.people} 人）の平均・中央 ${yen(e.medianYen!)}・0 円の月 ${e.zeroMonths}/${e.confirmedPersonMonths}・赤字の月 ${e.deficitMonths}/${e.confirmedPersonMonths}・幅 ${yen(e.minYen!)}〜${yen(e.maxYen!)}`}
+              : `確定 ${e.confirmedPersonMonths} 人月（${e.people} 人）の平均・中央 ${yen(e.medianYen!)}・0 円の月 ${e.zeroMonths}/${e.confirmedPersonMonths}・赤字の月 ${e.deficitMonths}/${e.confirmedPersonMonths}・幅 ${yen(e.minYen!)}〜${yen(e.maxYen!)}・初月 ${e.first.meanYen === null ? 'なし' : yen(e.first.meanYen)}（${e.first.confirmedPersonMonths} 人月）・継続月 ${e.continuing.meanYen === null ? 'なし' : yen(e.continuing.meanYen)}（${e.continuing.confirmedPersonMonths} 人月）`}
             {e.pendingPersonMonths > 0 && `。未確定 ${e.pendingPersonMonths} 人月は数えていません（確定分だけの暫定）。`}
           </dd>
         </div>
