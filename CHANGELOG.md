@@ -4,6 +4,7 @@
 - Noahの稼ぎ方の設計図 566 本に、お金の受け取り方の印を足した（`lib/noah-business.ts` の `noahMoneyRoute`。会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物 126）。根拠の文が無い稼ぎ方は、会社で受ける形にしない。並びの点に +10（会社で受けられる）と +5（売り場を通さない）を足し、審査役の画面と計画の書き出しに印を出した。根拠を集める仕事は task 147（PR #169）。
 - Noahの小さな道具に 4 本を足した（JWT の中身を読む・正規表現を試す・時刻の数字を日時にする・UUID を作る。今作れる物 6 → 10、入口のページ 44 → 52）。拡張機能の確かめは 10 本 82 項目、会社のサイトの確かめは 27 項目で、どちらも不合格 0。確かめが画面を早く読みすぎる所も直した（PR #169）。
 - Noahの小さな道具を、会社のサイトの `/tools` に並べた（一覧・道具ごとの入口・言葉ごとの入口・販売者の表示・買う・支払いの後。日本語と英語）。鍵の確かめ先 `/api/tools/license` と、売る設定 `/api/tools/config` を足した。Stripe の設定（`SMALL_TOOLS_*`）がそろうまでは売らず、Web の道具は無料で動く。本番用ビルドに Chromium でつなぎ 23 項目を確かめた。本物の決済・公開・売上はまだ無い（PR #169）。
+- Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
 - 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
 - Noah の「お金を会社で受けてから配る形」の設計案を `docs/noah/drafts/company-receives-then-shares-20261204.md` に追加（下書き。決定ではない。3 通目の音声メモと今の設計のつき合わせ、本人への問い 21 件）（PR #170）。
 
@@ -11,6 +12,8 @@
 
 - Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
 - Noah の Agent の家系図・エージェントエンジニアへの支援・計算量からの取り分・プロフィールカードの設計案を `docs/noah/drafts/agent-lineage-support-share-20261203.md` に追加（下書き。決定ではない。本人への問い 27 件）（PR #170）。
+- Noahの「仕事・成果」と「Agent・ストア」を「Agent管理」に統合し、旧URLからも同じ仕事・保存内容を開けるようにした（[PR #168](https://github.com/iceiceice999/rock/pull/168)）。
+- EveのAgent Engineeringに設計雛形・既存LLMの例題比較・Noah用ZIPの生成を追加（[PR #168](https://github.com/iceiceice999/rock/pull/168)）。
 - Noahの4分類の管理ページを本番の公開ルートに登録（PR #167）。
 - Noahの三点メニューから4つの管理ページを開き、各ページ内で管理項目を切り替えられるようにした。プロフィールの重複一覧を削除（PR #166）。
 - Noahの右上の三点メニューとプロフィールの管理先を4分類に揃えた（PR #165）。
@@ -23,6 +26,10 @@
 - Noahの公開Agent 17件に、本人提供の6秒の無音動画を1本ずつカードの表紙に割り当てた（[PR #159](https://github.com/iceiceice999/rock/pull/159)）。
 - Noah に成人向け創作3件、顔の差し替え2件、収益化支援4件を追加。顔の差し替えを掲載対象に含め、「エロ系」「顔の差し替え」「稼げる系」で探せるようにした（[PR #157](https://github.com/iceiceice999/rock/pull/157)）。
 - Noahの収集・公開検索に成人向けAgentを含め、創作Agent「Uncensia」を掲載候補に追加。本番の定期収集を正本 iceiceice999/rock に切り替えた（[PR #156](https://github.com/iceiceice999/rock/pull/156)）。
+
+- Noahの相棒3体に作業・準備・完了の仕草と固有の台詞を追加。登録画面と仕事一覧で、実際の入力準備や依頼の状態を伝える（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
+
+- Noahの初回ガチャで相棒を迎え、呼び名の登録と対応サービスの入力確認へ同じ相棒が案内する導線を追加（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
 
 ## 2026-11-30
 
@@ -63,6 +70,8 @@
 - Noahのタイムラインから3つのToolと収益業務パックを開き、プロフィールに仕事・保存・初回の売上・自分のAgent、操作の設定に接続とヘルプを追加し、利用明細と販売を各工程へ統合（PR #138）。
 
 - Noahの収益Agentをタイムラインに載せ、制作・掲載・端末画面を整理し、プロフィールに管理画面への入口を集約（PR #137）。
+
+- 「すべての人に、一人ひとりのAgentを」を全体・事業設計の目標に置き、Eveで作る人とNoahで選ぶ人の初成果・再依頼を画面、バックエンド、ER図の受入に反映（[PR #136](https://github.com/iceiceice999/rock/pull/136)）。
 
 - NoahのNotion/Linear本番OAuth登録、resource指定とissuer照合を追加（task144、PR #135）。
 
