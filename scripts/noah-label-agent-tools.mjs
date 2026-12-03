@@ -662,6 +662,8 @@ export async function exportNoahLabelLedger(runValue, ledgerPath, options = {}) 
     versions: { label: NOAH_LABEL_VERSION, evidenceGate: NOAH_LABEL_VERIFIER_VERSION, ruleVerifier: options.verifier ?? null, operatorRevision: NOAH_LABEL_OPERATOR_REVISION },
     batchId: run.batchId,
     counts,
+    // The whole labelled population (labelled or not), so the 200-series sample can be drawn again from this file.
+    population: [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId)).map(({ familyId, candidateId, toolsSha256, tools }) => ({ familyId, candidateId, toolsSha256, toolCount: tools.length })),
     families,
   };
 }

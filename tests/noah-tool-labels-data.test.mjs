@@ -31,6 +31,15 @@ void test('the repository copy holds only accepted rows that pass the card parse
   assert.equal(data.counts.labeledFamilies, families.length);
   assert.equal(data.counts.acceptedTools, rows.length);
   assert.ok(data.counts.labeledFamilies <= data.counts.families && data.counts.acceptedTools <= data.counts.tools);
+  // The population lists every family of the run, labelled or not, once and in order.
+  assert.equal(data.population.length, data.counts.families);
+  assert.equal(data.population.reduce((sum, { toolCount }) => sum + toolCount, 0), data.counts.tools);
+  assert.deepEqual(data.population.map(({ familyId }) => familyId), [...data.population.map(({ familyId }) => familyId)].sort((a, b) => a.localeCompare(b)));
+  const population = new Map(data.population.map((row) => [row.familyId, row]));
+  assert.equal(population.size, data.population.length);
+  for (const [familyId, family] of families) {
+    assert.deepEqual(population.get(familyId), { familyId, candidateId: family.candidateId, toolsSha256: family.toolsSha256, toolCount: family.toolCount }, familyId);
+  }
   for (const [familyId, family] of families) {
     assert.ok(HEX64.test(family.toolsSha256) && HEX64.test(family.manifestSha256), familyId);
     assert.ok(family.rows.length >= 1 && family.rows.length <= family.toolCount, familyId);

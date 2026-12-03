@@ -120,4 +120,4 @@ The draft table's primary key includes `manifest_sha256`; a later fixed generati
 4. `run <run.json> <state-dir> --replies <dir> --rule-verifier` で回す。`--rule-verifier` は、確かめ役の 3 観点を `lib/noah-label-rule-verifier.ts` の決まった規則で答える（入力は入力の定義の項目、出力は出力の定義か「返す」動詞の後の節、札の語は確かめ役が見る伏せ字の資料に文字どおりある）。採るのは、札の検査・根拠の検査・3 観点のうち 2 つ以上を全部通った札だけ。受領のファイル名と中身に確かめ役の種類を残し、種類の違う受領は使い回さない。
 5. `ledger <run.json> <state-dir> <ledger.sqlite> --rule-verifier` で、0060 の表の形の手元の SQLite に全部の行を書く（同じ行は 1 行のまま）。手元の取り込みの SQLite に書く時は、候補の表を足さず、無い候補の系列は数えて飛ばす。
 6. `precheck <run.json> <ledger.sqlite> [<out.json>]` が公開前の機械の下見。本番と同じ読み出しで全系列を読み直し、札を定義の hash・札の検査・根拠の検査・3 観点でもう一度確かめ、全部の道具に札がある系列は図を組んで確かめる。
-7. `export <run.json> <ledger.sqlite> <labels.json> --rule-verifier --source <text>` が、札のある行だけを系列の道具の数と一緒に書き出す（リポジトリの `data/noah-tool-labels.json`）。本番 D1 への取り込みは、0060 の適用と同じく本人の許可の後。
+7. `export <run.json> <ledger.sqlite> <labels.json> --rule-verifier --source <text>` が、札のある行だけを系列の道具の数と一緒に書き出す（リポジトリの `data/noah-tool-labels.json`）。札の無い系列も含めた母集団（系列の ID・道具一覧の hash・道具の数）も書くので、200 系列の選び方を再現できる。本番 D1 への取り込みは、0060 の適用と同じく本人の許可の後。

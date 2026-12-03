@@ -105,6 +105,7 @@ void test('the repository copy keeps accepted rows with the full tool count, and
   assert.equal(copy.schema, NOAH_TOOL_LABELS_SCHEMA);
   assert.deepEqual(copy.counts, { families: 3, tools: 4, labeledFamilies: 2, readyFamilies: 1, acceptedTools: 2 });
   assert.deepEqual(Object.keys(copy.families), [labeled, ready]);
+  assert.deepEqual(copy.population.map(({ familyId, toolCount }) => [familyId, toolCount]), [[labeled, 2], [plain, 1], [ready, 1]], 'the population keeps unlabelled families too');
   assert.equal(copy.families[labeled].toolCount, 2);
   assert.deepEqual(copy.families[labeled].rows.map(({ toolName, status, consumes, produces }) => [toolName, status, consumes, produces]), [['summarize_topic', 'accepted', ['topic'], 'summary']]);
   assert.equal(copy.versions.ruleVerifier, RULE);
