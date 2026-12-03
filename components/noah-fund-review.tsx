@@ -24,7 +24,8 @@ const yen = (value: number) => `${value.toLocaleString('ja-JP')} 円`;
 const signedYen = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(value).toLocaleString('ja-JP')} 円`;
 const day = (at: number) => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(at));
 const whole = (text: string) => {
-  const compact = text.normalize('NFKC').replace(/[,\s円]/gu, '');
+  // 全角の数字と、日本語の入力で出やすいマイナス（−・‐ など）も受ける。
+  const compact = text.normalize('NFKC').replace(/[,\s円]/gu, '').replace(/^[−‐‑–—ー]/u, '-');
   return /^-?\d{1,10}$/u.test(compact) ? Number(compact) : Number.NaN;
 };
 
