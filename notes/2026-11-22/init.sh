@@ -135,7 +135,7 @@ git worktree add -q --detach ../restwt ice/codex/noah-tool-copies-rest-20261204 
   node --experimental-strip-types --test tests/noah-research-index-asset.test.mjs tests/noah-research-catalog.test.mjs tests/noah-public-catalog.test.mjs \
     tests/migration-union.test.mjs tests/noah-tool-summary-ja.test.mjs tests/noah-tool-catalog-refresh.test.mjs tests/noah-tool-list-explanation.test.mjs && \
   npm run -s typecheck && npm run -s lint:product && npm run -s build && npm run -s release:web-assets:check )
-# 12-04 durable Japanese line: the collector writes summary_ja (off until the repository variable NOAH_SUMMARY_JA_GENERATE is true).
+# 12-04 durable Japanese line: the collector writes summary_ja for listed series and summaryJa on found-project snapshot items (off until the repository variable NOAH_SUMMARY_JA_GENERATE is true).
 # Local branch ice2/noah-summary-ja-collector (sent to Codex as summary-ja-collector.patch; upstream branch codex/noah-summary-ja-collector-20261204).
 git fetch -q ice codex/noah-summary-ja-collector-20261204 2>/dev/null || true
 git worktree add -q --detach ../sjawt ice/codex/noah-summary-ja-collector-20261204 2>/dev/null || true

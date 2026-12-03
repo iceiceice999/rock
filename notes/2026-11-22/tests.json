@@ -590,6 +590,26 @@
    "branch": "production v305 (05:24-05:37 JST, read only)",
    "command": "npm run noah:prod:check -- https://avoado.si",
    "result": "4 runs x 61 pages (390/1280, signed out/browser session): overflow 0, small 0, errors 0, not found 0; probe broken 0"
+  },
+  {
+   "branch": "production after #194 and #195 (12-04 06:41-06:55 JST, read only)",
+   "command": "snap.sh + compare.py; probe-rest.mjs; widecheck list.mjs + recount.mjs; launch/prodja3.mjs; launch/nonja.mjs; catchup/after/detailshots.mjs (6 series); npm run noah:prod:check",
+   "result": "catalog 17/17 equal; index 200 (11,474,256 bytes); 61 of 70 new series show tool lists; 459 of 497 listed series show tool lists; home Japanese 19/20, 88/100, 177/200, 370/400 (23 English in the first 200: 20 found projects, 3 new series); 6 detail pages x 2 widths: overflow 0, small 0, errors 0; 244 page loads: overflow 0, small 0, errors 0, not found 0; probe broken 0"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector (working tree on 14b3b5f2b: found projects added)",
+   "command": "node --experimental-strip-types --test tests/noah-collector-summary-ja.test.mjs + 39 related files; typecheck; lint:product",
+   "result": "new 8/8; related 283/283; typecheck 0; lint 0"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector = 7c8c3743c (on main eeb764fc tree)",
+   "command": "npm test",
+   "result": "6,039 / 6,000 pass / 35 fail / 4 skipped; all failing names in the known list"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector = 7c8c3743c",
+   "command": "private, project, repository, design, baseline, noah:screenless, version, metadata, database, schema checks; typecheck; lint:product; gitleaks; git am -3 on main eeb764fc",
+   "result": "all exit 0; no leaks; patch applies, same tree"
   }
  ]
 }
