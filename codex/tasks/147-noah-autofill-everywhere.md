@@ -12,6 +12,9 @@
 - `lib/noah-autofill-dom.ts`: ブラウザの画面から欄を読み、計画の値を入れる。本人が打った欄の見分け。
 - `tests/noah-autofill.test.mjs`（12 件）、`tests/fixtures/noah-autofill/`（試験ベクトル 88 件と試験用の画面 2 枚）、`scripts/test-noah-autofill-browser.mjs`（本物の Chrome、390px・1280px）。
 
+- `toolkits/noah-autofill-extension/`（PC の Chrome の拡張機能の試作）と `scripts/test-noah-autofill-extension.mjs`（6 場面）。
+- 調べた事・確かめた結果・続きの手順の全部: [引き継ぎの報告書](../../docs/noah/autofill-everywhere-handover.md)。
+
 ## 合格条件（第 1 段。全部確認済み）
 
 - 試験ベクトルの一致 100%。見えない欄・パスワード・カード・認証コード・個人番号への入力と保存 0。本人が打った値の上書き 0。OFF の時の入力と保存 0。http の画面への重要な項目の入力 0。
