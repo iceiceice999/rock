@@ -139,7 +139,7 @@ export default function SkyToolWorkspace({
         <header className={styles.header}>
           <div className={styles.headerTop}>
             <Link className={styles.back} href={noah ? '/noah#timeline' : workspace ? '/zema/library' : '/sky/marketplace'}>
-              <ArrowLeft size={16} /> {noah ? 'タイムラインへ戻る' : workspace ? 'ライブラリへ戻る' : 'マーケットへ戻る'}
+              <ArrowLeft size={16} /> {noah ? 'ホームへ戻る' : workspace ? 'ライブラリへ戻る' : 'マーケットへ戻る'}
             </Link>
             {!noah && <Link className={styles.skyLink} href="/sky">
               smisアプリ一覧 <ArrowUpRight size={15} />
