@@ -6,6 +6,8 @@
  * - 本人の操作（ブラウザが本物と認めた isTrusted のクリック）だけを受ける。ページが作ったクリックでは入れない。
  * - 枠を透明にする・隠す・覆う・動かす細工をページがしたら、押しても入れない。
  *   Chrome では、枠が本当に見えているかをブラウザに確かめさせる（IntersectionObserver の trackVisibility）。
+ *   ブラウザの知らせは最大 100ms 遅れるので、押した後 200ms 待ち、押す前から 300ms 以上続けて見えていた時だけ入れる。
+ *   ブラウザが知らせられない時（Safari など）は、枠と祖先の見た目（透明・変形・フィルター）を自分で確かめる。
  * - 出てから少し待たないと押せない。重要な項目の確かめは、さらに長く待つ（2 回押しで確かめを飛ばさせないため）。
  */
 import { AUTOFILL_FIELDS, type AutofillKey } from '../../../lib/noah-autofill-fields.ts';
@@ -24,6 +26,10 @@ const ARM_MS = 450;
 const CONFIRM_ARM_MS = 900;
 const DONE_MS = 4000;
 const GUTTER = 16;
+/** 押す前に、候補がこの長さ続けて見えていたこと。 */
+const VISIBLE_MS = 300;
+/** 押した後、ブラウザの「見えているか」の知らせ（最大 100ms 遅れる）を待ってから決める。 */
+const SETTLE_MS = 200;
 
 const CSS = `
 :host { all: initial; }
@@ -62,7 +68,10 @@ export class InlineChip {
   private anchor: HTMLElement | null = null;
   private armedAt = 0;
   private hostStyle = '';
+  /** ブラウザが知らせた、候補が見えているか。null は、ブラウザが知らせられない（Safari など）。 */
   private visible: boolean | null = null;
+  /** 最後に「見えている」に変わった時刻（クリックの時刻と同じ時計）。 */
+  private visibleSince: number | null = null;
   private tampered = false;
   private busy = false;
   private observer: IntersectionObserver | null = null;
@@ -89,7 +98,7 @@ export class InlineChip {
     this.host?.remove();
     this.host = this.root = this.anchor = null;
     this.observer = this.watcher = null;
-    this.visible = null;
+    this.visible = this.visibleSince = null;
     this.busy = false;
   }
 
@@ -131,8 +140,15 @@ export class InlineChip {
       const options = { threshold: [0, 1], trackVisibility: true, delay: 100 } as unknown as IntersectionObserverInit;
       try {
         this.observer = new IntersectionObserver(entries => {
-          const entry = entries[entries.length - 1] as IntersectionObserverEntry & { isVisible?: boolean };
-          this.visible = typeof entry.isVisible === 'boolean' ? entry.isVisible : null;
+          for (const entry of entries as (IntersectionObserverEntry & { isVisible?: boolean })[]) {
+            if (typeof entry.isVisible !== 'boolean') {
+              this.visible = this.visibleSince = null;
+              continue;
+            }
+            if (entry.isVisible && this.visible !== true) this.visibleSince = entry.time;
+            if (!entry.isVisible) this.visibleSince = null;
+            this.visible = entry.isVisible;
+          }
         }, options);
         this.observer.observe(host);
       } catch {
@@ -168,7 +184,7 @@ export class InlineChip {
     this.writeHostStyle(top + window.scrollY, left + window.scrollX, width);
   }
 
-  /** 本人が本当に押したか。ページの細工がある時と、出てすぐの時は、押しても受けない。 */
+  /** 押した時に確かめる事。ページの細工がある時と、出てすぐの時は、押しても受けない。 */
   private trusted(event: MouseEvent): boolean {
     if (!event.isTrusted || this.tampered || this.busy || !this.host || Date.now() < this.armedAt) return false;
     if (this.visible === false) return false;
@@ -176,6 +192,16 @@ export class InlineChip {
     // マウスや指で押した時は、押した所の一番上が候補の枠であること（上に別の物を重ねていない）。
     if (event.detail > 0 && (document.elementFromPoint(event.clientX, event.clientY) as unknown) !== this.host) return false;
     return true;
+  }
+
+  /**
+   * 押してから少し待った後に確かめる事。押す前から続けて見えていて、押した後も見えていること。
+   * 押す直前に板を重ねて隠す細工は、ブラウザの知らせが遅れて届くので、待ってから決める。
+   */
+  private settled(clickedAt: number): boolean {
+    if (this.tampered || !this.host) return false;
+    if (this.visible === null) return this.lookVisible();
+    return this.visible === true && this.visibleSince !== null && clickedAt - this.visibleSince >= VISIBLE_MS;
   }
 
   /** 見えているかを、ブラウザに確かめさせられない時の代わり（Safari など）。 */
@@ -188,7 +214,11 @@ export class InlineChip {
     return true;
   }
 
-  private button(text: string, className: string, onPress: () => void, label?: string): HTMLElement {
+  /**
+   * guarded: 値を入れるボタン。押した時と、少し待った後の両方で、細工が無い事を確かめる。
+   * 閉じる・入れないのボタンは何も入れないので、本人の操作であることだけを確かめて、すぐ動く。
+   */
+  private button(text: string, className: string, onPress: () => void, label?: string, guarded = true): HTMLElement {
     const button = document.createElement('button');
     button.setAttribute('type', 'button');
     if (className) button.setAttribute('class', className);
@@ -197,7 +227,18 @@ export class InlineChip {
     // 押しても欄からフォーカスを動かさない（欄から離れたと見なして候補が消えないように）。
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', event => {
-      if (this.trusted(event as MouseEvent)) onPress();
+      const click = event as MouseEvent;
+      if (!guarded) {
+        if (click.isTrusted) onPress();
+        return;
+      }
+      if (!this.trusted(click)) return;
+      // 待つ間の 2 回目のクリックは受けない。
+      this.busy = true;
+      window.setTimeout(() => {
+        this.busy = false;
+        if (this.settled(click.timeStamp)) onPress();
+      }, SETTLE_MS);
     });
     return button as unknown as HTMLElement;
   }
@@ -226,7 +267,7 @@ export class InlineChip {
       const close = this.button('×', 'close', () => {
         actions.dismiss();
         this.hide();
-      }, '閉じる（このフォームでは出さない）');
+      }, '閉じる（このフォームでは出さない）', false);
       const row = this.text('div', '', 'row');
       row.appendChild(main);
       row.appendChild(close);
@@ -240,7 +281,7 @@ export class InlineChip {
       card.appendChild(this.text('p', labels));
       const actionsRow = this.text('div', '', 'actions');
       actionsRow.appendChild(this.button('確かめて入れる', 'primary', () => void this.runSensitive(offer, actions, written)));
-      actionsRow.appendChild(this.button('入れない', '', () => this.hide()));
+      actionsRow.appendChild(this.button('入れない', '', () => this.hide(), undefined, false));
       card.appendChild(actionsRow);
       this.armedAt = Date.now() + CONFIRM_ARM_MS;
     } else {

@@ -356,3 +356,12 @@ void test('a field in another row, or one long enough for the whole value, is no
   const twoRows = [input('電話番号', { name: 'p1' }), input('電話番号', { name: 'p2', joined: false })];
   assert.deepEqual(filled(planAutofill({ origin: SITE, fields: twoRows }, vault, ON), twoRows), { p1: '09000001234', p2: '09000001234' });
 });
+
+void test('fields under different headings are never one split group', () => {
+  // 画面を読む部品が行を渡さない時（Android など）も、見出しが変われば別の組。2 つとも番号の全体が入る。
+  const fields = [input('電話番号', { name: 'buyer_tel', section: 'ご注文者' }), input('電話番号', { name: 'ship_tel', section: 'お届け先' })];
+  assert.deepEqual(filled(planAutofill({ origin: SITE, fields }, vault, ON), fields), { buyer_tel: '09000001234', ship_tel: '09000001234' });
+  // 同じ見出しの下の、同じラベルの 2 つの箱は、今までどおり分け方が決まらないので入れない。
+  const same = [input('電話番号', { name: 'a', section: 'ご連絡先' }), input('電話番号', { name: 'b', section: 'ご連絡先' })];
+  assert.deepEqual(classifyAutofillForm(same).map(c => c.kind), ['unknown', 'unknown']);
+});

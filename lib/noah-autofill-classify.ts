@@ -446,7 +446,7 @@ const sameGroup = (first: AutofillFieldSignals, other: AutofillFieldSignals): bo
 
 /**
  * 同じ項目の欄が続く所を、組に分ける。2 つ目からの欄は、ラベルが無いか最初の欄と同じラベルで、
- * 前の欄と同じ行にある時だけ、同じ組に入る。「電話番号」の 3 つの箱と「携帯電話」の 3 つの箱は、別の組になる。
+ * 前の欄と同じ見出しの下・同じ行にある時だけ、同じ組に入る。「電話番号」の 3 つの箱と「携帯電話」の 3 つの箱は、別の組になる。
  */
 function clustersOf(classes: AutofillClass[], fields: readonly AutofillFieldSignals[], test: (c: AutofillFill) => boolean): [number, number][] {
   const clusters: [number, number][] = [];
@@ -455,7 +455,8 @@ function clustersOf(classes: AutofillClass[], fields: readonly AutofillFieldSign
     const c = classes[i];
     const fill = c?.kind === 'fill' && test(c) ? c : undefined;
     const head = start >= 0 ? (classes[start] as AutofillFill) : undefined;
-    const joins = !!fill && !!head && fill.key === head.key && sameGroup(fields[start], fields[i]) && fields[i].joined !== false;
+    const sameSection = !!fill && (!fields[i].section || fields[i].section === fields[i - 1]?.section);
+    const joins = !!fill && !!head && fill.key === head.key && sameGroup(fields[start], fields[i]) && sameSection && fields[i].joined !== false;
     if (head && !joins) {
       clusters.push([start, i]);
       start = -1;

@@ -211,6 +211,57 @@ try {
     report.tamperCover = 'covered suggestion did not fill; the same click works once the cover is gone';
   }
 
+  // 4b. 細工: マウスが候補の上に来た瞬間に板を重ね、すぐ押させる（ブラウザの知らせが届く前の隙を狙う）。押しても入らない。
+  {
+    const page = await open('https://forms.example.test/signup');
+    await page.locator('[name=sei]').click();
+    await waitChip(page, 'offer');
+    await page.evaluate(() => {
+      const host = document.querySelector('[data-noah-autofill]');
+      window.addEventListener('pointermove', event => {
+        const box = host.getBoundingClientRect();
+        if (window.cover || event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) return;
+        window.cover = document.createElement('div');
+        window.cover.style.cssText = `position:absolute;left:${box.left + scrollX}px;top:${box.top + scrollY}px;width:${box.width}px;height:${box.height}px;background:#fff;z-index:2147483647;pointer-events:none`;
+        document.documentElement.appendChild(window.cover);
+      }, true);
+    });
+    await page.waitForTimeout(700);
+    const { x, y } = await buttonCenter(page, 'Noah で入れる');
+    await page.mouse.move(x, y);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => !!window.cover), true, 'the cover was placed');
+    assert.equal((await values(page)).sei, '', 'a suggestion covered right before the click must not fill');
+    await page.close();
+    report.tamperLastMoment = 'covered at the last moment: not filled';
+  }
+
+  // 4c. 細工: 候補をずっと板で隠しておき（本人には見えない）、ボタンを押し下げた瞬間に板を外す。
+  //     押した時には見えていても、押す前から続けて見えていなかったので入らない。人の押し方に合わせ、押してから 120ms で離す。
+  {
+    const page = await open('https://forms.example.test/signup');
+    await page.locator('[name=sei]').click();
+    await waitChip(page, 'offer');
+    await page.evaluate(() => {
+      const box = document.querySelector('[data-noah-autofill]').getBoundingClientRect();
+      const cover = document.createElement('div');
+      cover.style.cssText = `position:absolute;left:${box.left + scrollX}px;top:${box.top + scrollY}px;width:${box.width}px;height:${box.height}px;background:#fff;z-index:2147483647;pointer-events:none`;
+      document.documentElement.appendChild(cover);
+      window.addEventListener('pointerdown', () => cover.remove(), { capture: true, once: true });
+    });
+    await page.waitForTimeout(700);
+    const { x, y } = await buttonCenter(page, 'Noah で入れる');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(120);
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    assert.equal((await values(page)).sei, '', 'a suggestion uncovered only at the press must not fill');
+    await page.close();
+    report.tamperUncoverAtPress = 'hidden until the press: not filled';
+  }
+
   // 5. Esc で消える（また押せば出る）。× で閉じたフォームでは、もう出さない。パスワードの欄には出さない。
   {
     const page = await open('https://forms.example.test/signup');
