@@ -486,7 +486,8 @@ function blueskyTime(post) {
  */
 export function judgeBlueskyPost(post, { now, accepted, authors }) {
   const match = typeof post?.uri === 'string' ? BLUESKY_POST.exec(post.uri) : null, handle = post?.author?.handle;
-  if (!match || typeof handle !== 'string' || !BLUESKY_HANDLE.test(handle) || post.author?.did !== match[1]) return { error: 'post' };
+  // handle.invalid は、Bluesky が handle を確かめられなかった時の仮の名前（その頁へのリンクは開けない）。
+  if (!match || typeof handle !== 'string' || !BLUESKY_HANDLE.test(handle) || handle === 'handle.invalid' || post.author?.did !== match[1]) return { error: 'post' };
   const labels = [...(Array.isArray(post.labels) ? post.labels : []), ...(Array.isArray(post.author.labels) ? post.author.labels : [])];
   if (labels.some(label => !label?.neg && BLUESKY_SEARCH.skipLabels.includes(label?.val))) return { error: 'labeled' };
   const at = blueskyTime(post);
@@ -547,7 +548,7 @@ async function bluesky({ fetcher, now, state }) {
       if (Array.isArray(known[1])) {
         const match = BLUESKY_POST.exec(post.uri), handle = post.author?.handle;
         const at = known[0];
-        if (match && typeof handle === 'string' && BLUESKY_HANDLE.test(handle)) items.push(...(blueskyItems(post, { rkey: match[2], handle, at, projects: known[1] }, now) ?? []));
+        if (match && typeof handle === 'string' && BLUESKY_HANDLE.test(handle) && handle !== 'handle.invalid') items.push(...(blueskyItems(post, { rkey: match[2], handle, at, projects: known[1] }, now) ?? []));
       }
       continue;
     }

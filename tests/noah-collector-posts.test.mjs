@@ -100,11 +100,12 @@ void test('Bluesky: posts that link a GitHub repo or HF Space become link-only c
     post({ text: 'MCP space', links: [], embed: { $type: 'app.bsky.embed.external', external: { uri: 'https://huggingface.co/spaces/Maker/Demo', title: 'Demo', description: '' } } }),
     post({ at: NOW + DAY, indexedAt: NOW - 2 * HOUR, text: 'agent', links: ['https://github.com/future/dated'] }),
     { uri: 'at://not-a-did/app.bsky.feed.post/xyz', author: { handle: 'x' } },
+    post({ handle: 'handle.invalid', links: ['https://github.com/a/unverified'] }),
   ];
   const net = bluesky(onlyFirstQuery(posts));
   const result = await collectFeeds({ local, fetcher: net.fetcher, now: () => clock.at, keys: { bluesky: true } });
   assert.equal(result.bluesky.status, 'updated');
-  assert.deepEqual(result.bluesky.tally, { read: 15, kept: 6, dropped: { post: 1, labeled: 2, too_old: 1, project: 1, off_topic: 1, blocked: 1, duplicate: 1, author_cap: 1 } });
+  assert.deepEqual(result.bluesky.tally, { read: 16, kept: 6, dropped: { post: 2, labeled: 2, too_old: 1, project: 1, off_topic: 1, blocked: 1, duplicate: 1, author_cap: 1 } });
   // 送った検索: 決まった検索語ごとに 1 回、新しい順、直近 3 日、100 件まで。鍵は送らない。
   const searches = net.searches();
   assert.equal(searches.length, BLUESKY_SEARCH.queries.length);
