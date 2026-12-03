@@ -236,3 +236,28 @@ void test('声: 端末の中だけで聞き取る。外の音声認識には切�
   engines.at(-1).onerror({ error: 'no-speech' });
   assert.deepEqual(quiet, [NOAH_VOICE_TEXT.failed]);
 });
+
+void test('Eve への受け渡し: 願いの言葉は、新しい会話の下書きに 1 回だけ入り、何も送らない', async () => {
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  const { NOAH_WISH_EVE_KEY } = await import('../lib/noah-wish-store.ts');
+  const local = await import('../lib/eve-chat-local.ts');
+  const modules = {
+    '@/lib/eve-chat': await import('../lib/eve-chat.ts'), '@/lib/noah-engineering-eve': await import('../lib/noah-engineering-eve.ts'),
+    '@/lib/eve-engineering-navigation': await import('../lib/eve-engineering-navigation.ts'), '@/lib/noah-cloud-contract': await import('../lib/noah-cloud-contract.ts'),
+    '@/lib/owner-intent': await import('../lib/owner-intent.ts'), './noah-ready-detail': { default: () => null },
+    // 会話の保存先（IndexedDB）だけを、空の物に差し替える。前の会話があっても、願いの時は新しい会話にする。
+    '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async () => [{ id: 'old', title: '前の会話', updatedAt: 1 }], get: async (owner) => ({ ...local.newEveChat(owner), id: 'old', draft: '前の下書き' }), save: async (chat) => chat }) },
+  };
+  const wish = '「宇宙に行きたい」を叶える Agent を作りたいです。';
+  const ui = screen({ storage: { [NOAH_WISH_EVE_KEY]: wish }, modules,
+    fetch: async ({ url }) => (url === '/api/noah/eve-chat' ? { body: { ownerScope: `owner-v1:${'a'.repeat(64)}`, available: true } } : { status: 404, body: {} }) });
+  const page = ui.mount('components/noah-engineering-eve.tsx', {});
+  await page.flush();
+  assert.equal(page.find('textarea')[0].props.value, wish);
+  assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false, '入れた後で消す');
+  assert.deepEqual(ui.calls.filter((call) => call.method !== 'GET'), []);
+  // 次に開いた時は、前の会話の下書きに戻る。
+  const again = ui.mount('components/noah-engineering-eve.tsx', {});
+  await again.flush();
+  assert.equal(again.find('textarea')[0].props.value, '前の下書き');
+});

@@ -12,7 +12,7 @@ const KATAKANA = /[ァ-ヶ]/gu;
 export function noahWishFold(text: string): string {
   return text.normalize('NFKC').toLowerCase()
     .replace(KATAKANA, (char) => String.fromCodePoint(char.codePointAt(0)! - 0x60))
-    .replace(/[\s　、。，．,.!！?？「」『』（）()・〜~\-]+/gu, '');
+    .replace(/[\s　、。，．,.!！?？「」『』（）()・〜~-]+/gu, '');
 }
 
 /** 文の指紋（FNV-1a 32bit）。同じ文なら同じ数。乱数の代わりに、選ぶ順番を決めるのに使う。 */

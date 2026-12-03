@@ -108,7 +108,7 @@ export type NoahCharacter = {
 /** 顔の部品から、点の絵を作る。 */
 export function noahCharacter(genes: NoahGenes): NoahCharacter {
   const grid = Array.from({ length: NOAH_CHARACTER_H }, () => Array<string>(NOAH_CHARACTER_W).fill('.'));
-  const stamp = (rows: readonly string[], top: number) => rows.forEach((row, y) => [...row].forEach((dot, x) => { if (dot === '#') grid[top + y][x] = '#'; }));
+  const stamp = (rows: readonly string[], top: number) => rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') grid[top + y][x] = '#'; });
   stamp(BODIES[genes.body], 2);
   stamp(EARS[genes.ears], 0);
   const low = genes.body === 'drop';

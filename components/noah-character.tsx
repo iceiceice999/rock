@@ -13,7 +13,7 @@ import { noahPinColors } from '@/lib/noah-pin-diagram';
 import { tigerSprite } from '@/lib/noah-tiger-game';
 import styles from './noah-character.module.css';
 
-const dots = (sprite: NoahSprite, mark: string) => sprite.flatMap((row, y) => [...row].flatMap((dot, x) => (dot === mark ? [`M${x} ${y}h1v1h-1z`] : []))).join('');
+const dots = (sprite: NoahSprite, mark: string) => sprite.flatMap((row, y) => row.split('').flatMap((dot, x) => (dot === mark ? [`M${x} ${y}h1v1h-1z`] : []))).join('');
 
 /** 点の絵を 1 枚描く。色は currentColor（親の color）。 */
 export function NoahDots({ sprite, fills = [], blink = [], className, label }: {

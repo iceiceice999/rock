@@ -38,7 +38,6 @@ export async function startNoahWishVoice(Recognizer: LocalSpeechConstructor | un
   } catch { engine.abort(); throw Error(NOAH_VOICE_TEXT.unprepared); } finally { clearTimeout(waiting); }
   if (availability !== 'available') { engine.abort(); throw Error(NOAH_VOICE_TEXT.unprepared); }
   let closed = false, said = '';
-  let lease: ReturnType<typeof setTimeout> | undefined;
   const close = (message?: string) => {
     if (closed) return;
     closed = true; clearTimeout(lease);
@@ -55,7 +54,7 @@ export async function startNoahWishVoice(Recognizer: LocalSpeechConstructor | un
   };
   engine.onerror = () => close(said ? undefined : NOAH_VOICE_TEXT.failed);
   engine.onend = () => close(said ? undefined : NOAH_VOICE_TEXT.failed);
-  lease = setTimeout(() => close(said ? undefined : NOAH_VOICE_TEXT.failed), limitMs);
+  const lease = setTimeout(() => close(said ? undefined : NOAH_VOICE_TEXT.failed), limitMs);
   try { engine.start(); } catch { close(NOAH_VOICE_TEXT.failed); }
   return () => close();
 }

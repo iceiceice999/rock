@@ -51,11 +51,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const passedIds = new Set(passed.map(item => item.id));
   const lastPassed = passed.at(-1);
   // 「見送りました・元に戻す」の知らせは、6 秒で消す（全画面の並びの絵を、隠したままにしない）。
-  const [undoFor, setUndoFor] = useState(0);
+  const [undoHidden, setUndoHidden] = useState(0);
   useEffect(() => {
     if (!passed.length) return;
-    setUndoFor(passed.length);
-    const timer = setTimeout(() => setUndoFor(0), 6000);
+    const count = passed.length;
+    const timer = setTimeout(() => setUndoHidden(count), 6000);
     return () => clearTimeout(timer);
   }, [passed.length]);
   const [revenueAgents, setRevenueAgents] = useState<ServiceCombination[] | null>(null);
@@ -256,7 +256,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         {current?.page && ordered.length === 0 && !current.page.nextCursor && <p className={styles.status}>{t('表示できるAgentはここまでです。')}</p>}
         {feedEnd}
       </>} />}
-    {mobile && lastPassed && undoFor === passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
+    {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
     {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid}><NoahPinGrid entries={timelineEntries} entriesAfter={prioritizeVideos ? items.filter(item => item.homeVideo).length : 0} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
     {!mobile && feedEnd}

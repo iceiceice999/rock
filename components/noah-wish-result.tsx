@@ -3,7 +3,7 @@
  * その場で答える Agent の結果を出す（lib/noah-wish-instant.ts の部品を、画面の形にする）。
  * 一覧の印は、とっておいた願い（lib/noah-wish-store.ts）に残る。写す・声で聞く・時間をはかる・息を合わせる は、この端末の中だけで動く。
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, Copy, Pause, Play, RotateCcw, Volume2 } from 'lucide-react';
 import type { NoahInstantBlock, NoahInstantResult } from '@/lib/noah-wish-instant';
 import { noahHaptic } from '@/lib/noah-haptics';
@@ -17,7 +17,6 @@ const clock = (seconds: number) => {
 function Timer({ seconds }: { seconds: number }) {
   const [left, setLeft] = useState(seconds), [running, setRunning] = useState(false);
   const end = useRef(0), audio = useRef<AudioContext | null>(null);
-  useEffect(() => { setLeft(seconds); setRunning(false); }, [seconds]);
   useEffect(() => {
     if (!running) return;
     const tick = () => {
@@ -56,24 +55,33 @@ function Timer({ seconds }: { seconds: number }) {
   </div>;
 }
 
+const breathPhases = (inhale: number, hold: number, exhale: number) => [
+  { name: '吸う', seconds: inhale, size: 1 }, { name: '止める', seconds: hold, size: 1 }, { name: '吐く', seconds: exhale, size: 0.56 },
+];
+
 function Breath({ cycles, inhale, hold, exhale }: { cycles: number; inhale: number; hold: number; exhale: number }) {
-  const phases = [{ name: '吸う', seconds: inhale, size: 1 }, { name: '止める', seconds: hold, size: 1 }, { name: '吐く', seconds: exhale, size: 0.56 }] as const;
+  const phases = useMemo(() => breathPhases(inhale, hold, exhale), [inhale, hold, exhale]);
+  const total = cycles * phases.length;
   const [step, setStep] = useState(-1), [count, setCount] = useState(0);
-  const total = cycles * phases.length, phase = step >= 0 && step < total ? phases[step % phases.length] : null;
+  const phase = step >= 0 && step < total ? phases[step % phases.length] : null;
+  // 段を変える時に、残りの秒も同じ所で決める（効果の中で、すぐに状態を書き換えない）。
+  const go = useCallback((next: number) => {
+    setStep(next);
+    setCount(next >= 0 && next < total ? phases[next % phases.length].seconds : 0);
+  }, [phases, total]);
   useEffect(() => {
-    if (!phase) return;
-    setCount(phase.seconds);
+    if (step < 0 || step >= total) return;
     const tick = setInterval(() => setCount((value) => Math.max(0, value - 1)), 1000);
-    const next = setTimeout(() => setStep((value) => value + 1), phase.seconds * 1000);
+    const next = setTimeout(() => go(step + 1), phases[step % phases.length].seconds * 1000);
     return () => { clearInterval(tick); clearTimeout(next); };
-  }, [step, phase]);
+  }, [step, total, phases, go]);
   const done = step >= total;
   return <div className={styles.breath}>
     <span className={styles.breathRing} style={{ '--breath-size': phase?.size ?? 0.56, '--breath-seconds': `${phase?.seconds ?? 0.6}s` } as CSSProperties} aria-hidden="true" />
     <output aria-live="polite">{phase ? `${phase.name} ${count}` : done ? 'おつかれさまでした' : `${inhale} 秒吸う・${hold} 秒止める・${exhale} 秒吐く`}</output>
     {phase && <small>{Math.floor(step / phases.length) + 1} / {cycles} 回目</small>}
     <div className={styles.rowActions}>
-      <button type="button" data-primary="" onClick={() => setStep(phase ? -1 : 0)}>{phase ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}{phase ? '止める' : done ? 'もう一度' : 'はじめる'}</button>
+      <button type="button" data-primary="" onClick={() => go(phase ? -1 : 0)}>{phase ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}{phase ? '止める' : done ? 'もう一度' : 'はじめる'}</button>
     </div>
   </div>;
 }
@@ -127,7 +135,7 @@ function Block({ block, checks, onCheck }: { block: NoahInstantBlock; checks: Re
   if (block.kind === 'letter') return <section className={styles.letter}><h3>{block.title}</h3><pre>{block.text}</pre><div className={styles.rowActions}><CopyButton text={block.text} label="この文を写す" /></div></section>;
   if (block.kind === 'cards') return <Cards cards={block.cards} />;
   if (block.kind === 'breath') return <Breath cycles={block.cycles} inhale={block.inhale} hold={block.hold} exhale={block.exhale} />;
-  if (block.kind === 'timer') return <Timer seconds={block.seconds} />;
+  if (block.kind === 'timer') return <Timer key={block.seconds} seconds={block.seconds} />;
   return <section className={styles.list}>
     {block.title && <h3>{block.title}</h3>}
     <ul>{block.items.map((item) => <li key={item}>{block.check && onCheck

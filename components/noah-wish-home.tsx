@@ -10,7 +10,7 @@
  * - NoahHelperPage: Agent をながめる並びに入る、Noah の小さな Agent の 1 枚。
  * 願いの読み方は lib/noah-wish.ts、その場の答えは lib/noah-wish-instant.ts。どちらも端末の中の計算で、通信しない。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowLeft, ArrowRight, Check, ExternalLink, Mic, Square, X } from 'lucide-react';
@@ -40,11 +40,12 @@ export function noahWishHref(wish?: string | null, helper?: string | null) {
   return params.size ? `/noah?${params}` : '/noah';
 }
 
-/** 今の時刻。サーバーとブラウザで時刻（と時差）が違うので、画面が出た後に入れる。 */
+/** 今の時刻（1 分ごとに新しくする）。サーバーとブラウザで時刻（と時差）が違うので、サーバーでは null（画面が出た後に入る）。 */
+let clock: Date | null = null;
+const readClock = () => { const now = Date.now(); if (!clock || now - clock.getTime() >= 60_000) clock = new Date(now); return clock; };
+const watchClock = (notify: () => void) => { const timer = setInterval(notify, 60_000); return () => clearInterval(timer); };
 export function useNoahNow(): Date | null {
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => { setNow(new Date()); }, []);
-  return now;
+  return useSyncExternalStore(watchClock, readClock, () => null);
 }
 
 const listeners = new Set<() => void>();
@@ -72,16 +73,19 @@ export function useNoahWishStore(): [NoahWishState, (change: (state: NoahWishSta
 }
 
 /** 言う・書く所。声は、端末の中だけで文字にする。使えないブラウザでは、文字の欄へ移って、キーボードのマイクを使ってもらう。 */
-function WishForm({ initial = '', question, hint = '甘いもの食べたい', autoFocus = false, onSubmit }: { initial?: string; question?: string; hint?: string; autoFocus?: boolean; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState(initial), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
+function WishForm({ question, hint = '甘いもの食べたい', onSubmit }: { question?: string; hint?: string; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState(''), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null), stop = useRef<(() => void) | null>(null), heard = useRef('');
-  useEffect(() => { setText(initial); }, [initial]);
-  useEffect(() => { if (autoFocus) input.current?.focus({ preventScroll: true }); }, [autoFocus, question]);
   useEffect(() => () => stop.current?.(), []);
-  function submit(event?: FormEvent) {
+  function send(value: string) {
+    const clean = value.trim();
+    if (!clean) return;
+    setText('');
+    onSubmit(clean);
+  }
+  function submit(event?: { preventDefault(): void }) {
     event?.preventDefault();
-    const value = text.trim();
-    if (value) onSubmit(value);
+    send(text);
   }
   async function speak() {
     if (listening) { stop.current?.(); return; }
@@ -94,7 +98,7 @@ function WishForm({ initial = '', question, hint = '甘いもの食べたい', a
         ended: (message) => {
           setListening(false); stop.current = null;
           if (message) { setNotice(message); input.current?.focus(); }
-          else if (heard.current.trim()) onSubmit(heard.current.trim());
+          else send(heard.current);
         },
       });
       setListening(true);
@@ -112,7 +116,7 @@ function WishForm({ initial = '', question, hint = '甘いもの食べたい', a
       </button>
       <button type="submit" className={styles.go} disabled={!text.trim()} aria-label="頼む"><ArrowRight size={20} aria-hidden="true" /></button>
     </div>
-    {notice && <p className={styles.notice} role="status">{notice}</p>}
+    {notice && <output className={styles.notice}>{notice}</output>}
   </form>;
 }
 
@@ -122,7 +126,7 @@ function KeptTray({ state, update, onEve }: { state: NoahWishState; update: Retu
   const open = noahWishOpen(state), demand = noahWishDemand(state);
   if (open.length + demand.length === 0) return null;
   const shown = all ? open : open.slice(0, 3);
-  return <div className={styles.tray} role="group" aria-label="たまった物">
+  return <div className={styles.tray}>
     {open.length > 0 && <>
       <h3>あとは、やるだけ <span>{open.length}</span></h3>
       <ul>{shown.map((item) => <li key={item.id}>
@@ -154,7 +158,7 @@ function MyCast({ state, now }: { state: NoahWishState; now: Date }) {
       <small>{life === 'active' ? NOAH_STAGE_LABELS[noahStage(use.uses)] : NOAH_LIFE_LABELS[life]}</small>
     </Link>
   </li>;
-  return <div className={styles.cast} role="group" aria-label="うちの係">
+  return <div className={styles.cast}>
     <h3>うちの係 <span>{awake.length}</span></h3>
     <ul>{awake.map(member)}</ul>
     {resting.length > 0 && <details><summary>眠っている係 {resting.length}（使うと起きます）</summary><ul>{resting.map(member)}</ul></details>}
@@ -178,7 +182,7 @@ export function NoahWishHero({ compact = false, children }: {
   const [state, update] = useNoahWishStore();
   const chips = useMemo(() => (now ? [...new Set([...noahWishHabits(state, now), ...noahWishChips(now)])].slice(0, 6) : []), [state, now]);
   const go = (text: string) => router.push(noahWishHref(text));
-  return <div className={styles.hero} data-compact={compact ? '' : undefined} role="region" aria-labelledby="noah-wish-title" data-noah-wish-hero="">
+  return <div className={styles.hero} data-compact={compact ? '' : undefined} data-noah-wish-hero="">
     <div className={styles.heroHead}>
       <NoahTiger />
       <h2 id="noah-wish-title">なにが ほしい？</h2>
@@ -307,7 +311,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
         <div><strong>{member.name}</strong><small>{NOAH_TEMPER_VIEW[member.temper].label}・{result.ask ? '1 つだけ教えてください。' : NOAH_TEMPER_VIEW[member.temper].line}</small></div>
       </header>
       {result.ask
-        ? <><p className={styles.question}>{result.ask}</p><WishForm question={result.ask} autoFocus onSubmit={answer} /></>
+        ? <><p className={styles.question}>{result.ask}</p><WishForm question={result.ask} onSubmit={answer} /></>
         : <NoahWishResult result={result} checks={kept?.checks} onCheck={kept ? (line, on) => update((value) => noahWishCheck(value, kept.id, line, on)) : undefined} />}
     </article>}
 
@@ -329,7 +333,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
 
     {reading.keep && <article className={styles.answer}><p className={styles.big}><strong>とっておきました</strong><small>入口の「あとは、やるだけ」に入っています。</small></p></article>}
 
-    {primary?.kind === 'shelf' && !settled && <p className={styles.say} role="status">棚を探しています…</p>}
+    {primary?.kind === 'shelf' && !settled && <output className={styles.say}>棚を探しています…</output>}
     {primary?.kind === 'shelf' && settled && !unmet && <p className={styles.say}>棚から、{shelf?.items.length} 人が名乗り出ました。</p>}
 
     {unmet && <article className={styles.answer} data-unmet="">
