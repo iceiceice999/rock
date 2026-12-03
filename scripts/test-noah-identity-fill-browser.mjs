@@ -131,7 +131,11 @@ async function measure(page, name, width) {
     assert.ok(button.logos.length === 1 && button.logos[0].loaded, `${name}: ${button.text} のロゴ`);
   }
   if (result.buttons.length === 2) assert.ok(Math.abs(result.buttons[0].width - result.buttons[1].width) <= 1, `${name}: 2 つの幅が違う`);
-  if (output) await page.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
+  // 頁全体の写真は、固定の部品（隠れている「メインコンテンツへ」など）を今の位置に描くので、上まで戻してから撮る。
+  if (output) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true, animations: 'disabled' });
+  }
   report.push({ name, width, ...result });
   return result;
 }
