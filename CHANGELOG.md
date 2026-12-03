@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Noah の棚: Eve の組み方（task 126 の 3.1）を決まった手順にした。仕事の型 9 つの枠に、本番の一覧（494 系列）の道具を、語の一致・成果が返った人数・押すだけ・札のつながりの順で当て、下書き 9 枚（2 工程以上 4 枚）を `data/noah-shelf-eve-packages.json` に置いた。最初のカード 17 枚のうち本番にある Agent は 2 枚だけと分かった（`lib/noah-shelf-assembly.ts`、[spec-110 の 19 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - 道具が11個以上でWorkerの大きさのため足していなかった、掲載中の70系列の道具の一覧（「こんな事を頼めます」）の写しと、道具の説明の日本語の1行261件を足した（[PR #195](https://github.com/iceiceice999/rock/pull/195)）。
 - WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
