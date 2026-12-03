@@ -183,6 +183,8 @@ export default function NoahPrintQueueRecovery() {
   const prepare = (kind: Pending['kind']) =>
     guarded(async () => {
       if (!diagnosis) return;
+      // Act on the queue that was diagnosed, even if another one is selected now.
+      const target = diagnosis.queue;
       let tool = '';
       let args: Record<string, unknown> = {};
       let lines: string[] = [];
@@ -191,22 +193,22 @@ export default function NoahPrintQueueRecovery() {
         const doAccept = accept && diagnosis.actions.accept;
         if (!doResume && !doAccept) throw new Error('直す操作を選んでください。');
         tool = TOOL_NAMES.repair;
-        args = { queue, diagnosisId: diagnosis.diagnosisId, resume: doResume, accept: doAccept };
+        args = { queue: target, diagnosisId: diagnosis.diagnosisId, resume: doResume, accept: doAccept };
         lines = [
-          ...(doResume ? [`「${queue}」のキューを再開します（cupsenable）。`] : []),
-          ...(doAccept ? [`「${queue}」の受付を再開します（cupsaccept）。`] : []),
+          ...(doResume ? [`「${target}」のキューを再開します（cupsenable）。`] : []),
+          ...(doAccept ? [`「${target}」の受付を再開します（cupsaccept）。`] : []),
           ...(doResume && diagnosis.jobs.length ? [`再開すると、残っている ${diagnosis.jobs.length} 件の仕事が印刷されます。`] : []),
           '仕事は消しません。直した後に状態を読み戻します。',
         ];
       } else if (kind === 'test-print') {
         tool = TOOL_NAMES.testPrint;
-        args = { queue };
-        lines = [`「${queue}」で、英数字だけの試しのページを 1 枚印刷します。紙とインクを使います。`, 'CUPS が送り終えるまで最大 40 秒待ちます。'];
+        args = { queue: target };
+        lines = [`「${target}」で、英数字だけの試しのページを 1 枚印刷します。紙とインクを使います。`, 'CUPS が送り終えるまで最大 40 秒待ちます。'];
       } else {
         const ids = [...cancelIds].sort((a, b) => a - b);
         if (!ids.length || !cancelUnderstood) throw new Error('消す仕事を選び、戻せない事を確かめてください。');
         tool = TOOL_NAMES.cancel;
-        args = { queue, diagnosisId: diagnosis.diagnosisId, jobIds: ids, confirmation: cancelConfirmation(queue, ids) };
+        args = { queue: target, diagnosisId: diagnosis.diagnosisId, jobIds: ids, confirmation: cancelConfirmation(target, ids) };
         lines = [`仕事 ${ids.join('・')} を消します。消した仕事は戻せません。`, `確認の文: ${String(args.confirmation)}`];
       }
       const approval = await prepareMcpTool(LOCAL_SERVER_ID, tool, args);
