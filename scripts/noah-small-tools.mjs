@@ -12,6 +12,14 @@
  *     結果は <dir>/check.json、確かめた時の画面の写真（1280×800）は <dir>/<道具>/check/ に置く。Playwright（Chromium）が要る。
  *     ストアに出す画面の写真は、売る版を作った後に撮り直す（確かめ用の写真には、試験の値段が写っている）。
  *
+ *   node --experimental-strip-types scripts/noah-small-tools.mjs sources [--write]
+ *     道具の中身（toolkits/small-tools）を、会社のサイトが読む 1 つのファイル（lib/noah-small-tools-sources.generated.ts）に写す。
+ *     --write が無い時は、今のファイルが最新かを確かめるだけ（古ければ終了コード 1）。中身を変えたら --write で作り直す。
+ *
+ *   node --experimental-strip-types scripts/noah-small-tools.mjs site-check --base=<動いているサーバー> [--out=<Git の外の dir>]
+ *     会社のサイトに並べたページ（/tools）を、実際の Chromium で確かめる。手元の本番用ビルドか、公開した後のサイトに向ける。
+ *     売る設定の答えだけをブラウザの中で差し替えて、買う流れも確かめる（Stripe にはつながない）。
+ *
  * ツールバーのアイコンを押す操作は自動にできない。なので check は、開発版だけにある「手元の試験のページを読む権限」で、同じ処理を確かめる。
  */
 import { execFileSync } from 'node:child_process';
@@ -43,6 +51,32 @@ export async function smallToolSources(engineId) {
     });
   }
   return sources;
+}
+
+export const SOURCES_MODULE = path.join(ROOT, 'lib', 'noah-small-tools-sources.generated.ts');
+
+/** 会社のサイト（/tools）が読む、道具の中身の写し。サーバーはファイルを読めないので、文字として持たせる。 */
+export async function smallToolSourcesModule() {
+  const engines = {};
+  for (const id of smallToolEngines()) {
+    const { engine, meta, variants } = await smallToolSources(id);
+    engines[id] = { engine: Object.fromEntries(meta.files.map((name) => [name, engine[name]])), meta, ...(variants ? { variants } : {}) };
+  }
+  const json = (value) => JSON.stringify(value, null, 2);
+  return `/* eslint-disable */
+// 生成物（手で直さない）。元は toolkits/small-tools。作り直す時:
+//   node --experimental-strip-types scripts/noah-small-tools.mjs sources --write
+import type { EveEngineMeta, EveToolVariant } from './eve-part-extension.ts';
+
+/** 共通の枠（拡張機能のポップアップと、Web のページで同じ物）。 */
+export const NOAH_TOOL_SHELL: Readonly<Record<string, string>> = ${json(readDir(path.join(KIT, 'shell')))};
+
+/** 会社のサイトだけで使う物（販売者の表示・買う・支払いの後のページ）。 */
+export const NOAH_TOOL_SITE_ASSETS: Readonly<Record<string, string>> = ${json(readDir(path.join(KIT, 'site')))};
+
+/** 道具の中身。名前は部品（engine）の名前。 */
+export const NOAH_TOOL_ENGINES: Readonly<Record<string, { engine: Readonly<Record<string, string>>; meta: EveEngineMeta; variants?: readonly EveToolVariant[] }>> = ${json(engines)};
+`;
 }
 
 function writeFiles(dir, files) {
@@ -272,6 +306,112 @@ export async function checkSmallTools({ out }) {
 }
 
 // ---------------------------------------------------------------------------
+// 会社のサイトに並べたページを確かめる（動いているサーバーに、実際の Chromium でつなぐ）
+// ---------------------------------------------------------------------------
+
+const GOOD_KEY = 'NT1-CheckSubscription01-0123456789abcdef0123456789abcdef';
+
+/**
+ * base は、サイトを出しているサーバー（例: 手元の本番用ビルド http://127.0.0.1:8787）。
+ * 前半は、サーバーの本当の答え（売る設定なし）で確かめる。後半は、売る設定と鍵の確かめ先の答えだけをブラウザの中で差し替えて、買う流れを確かめる。
+ * 差し替えるのは答えだけで、ページと道具はサーバーから来た本物を使う。Stripe には 1 回もつながない。
+ */
+export async function checkToolSite({ base, out }) {
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const root = `${base.replace(/\/+$/u, '')}/tools`;
+  const results = [];
+  const errors = [];
+  const browser = await chromium.launch();
+  const watch = (page) => page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
+  const count = async (page, text) => { await page.fill('#text', text); await page.click('[data-action="count"]'); };
+  try {
+    // 1. 売る設定が無い時（サーバーの本当の答え）
+    let context = await browser.newContext({ locale: 'ja-JP' });
+    let page = await context.newPage(); watch(page);
+    await page.goto(root);
+    const links = await page.locator('ul.tools a').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
+    expect(results, '一覧に、道具が 1 つ以上並ぶ', links.length >= 6 && (await page.locator('h1').count()) === 1, String(links.length));
+    const statuses = await Promise.all(links.map(async (href) => (await page.request.get(new URL(href, base).href)).status()));
+    expect(results, '一覧のリンクは、全部開ける', statuses.every((status) => status === 200), statuses.join(','));
+    const sitemap = await (await page.request.get(`${root}/sitemap.xml`)).text();
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)].map((match) => match[1]);
+    const sitemapStatuses = await Promise.all(locs.map(async (loc) => (await page.request.get(loc.replace(/^https?:\/\/[^/]+/u, base.replace(/\/+$/u, '')))).status()));
+    expect(results, 'サイトマップのページは、全部開ける', locs.length >= 40 && sitemapStatuses.every((status) => status === 200), `${locs.length} 件`);
+    if (out) { mkdirSync(out, { recursive: true }); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: path.join(out, 'tools-390.png'), fullPage: true }); await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: path.join(out, 'tools-1280.png'), fullPage: true }); }
+    expect(results, '一覧は、390px の幅で横にはみ出さない', await (async () => { await page.setViewportSize({ width: 390, height: 844 }); return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth); })());
+
+    await page.goto(`${root}/text-count`);
+    await page.waitForSelector('#app[data-ready="1"]');
+    for (let index = 0; index < 7; index += 1) await count(page, 'こんにちは world');
+    expect(results, '売る設定が無い間は、道具が回数の上限なしで動く', (await page.textContent('[data-stat="chars"]')) === '11' && (await page.locator('#gate').getAttribute('data-state')) === 'free' && (await page.locator('#gate *').count()) === 0);
+    expect(results, '道具のページは、390px の幅で横にはみ出さない', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.goto(`${root}/text-tools/t/zenkaku-to-hankaku`);
+    await page.waitForSelector('#app[data-ready="1"]');
+    await page.fill('#in', 'ＡＢＣ１２３'); await page.click('[data-action="convert"]');
+    expect(results, '言葉ごとの入口は、その変換が選ばれた状態で開き、動く', (await page.inputValue('#kind')) === 'zenkaku-to-hankaku' && (await page.inputValue('#out')) === 'ABC123');
+    await page.goto(`${root}/text-count/en`);
+    expect(results, '英語のページは、英語で出る', (await page.locator('html').getAttribute('lang')) === 'en' && (await page.locator('h1').textContent()) === 'Character Counter');
+    await page.goto(`${root}/legal`); await page.waitForSelector('#out[data-ready="1"]');
+    expect(results, '販売者の表示は、「いまは販売していません」と出る', (await page.locator('[data-state="not-selling"]').count()) === 1);
+    await page.goto(`${root}/buy`); await page.waitForSelector('#out[data-ready="1"]');
+    expect(results, '買うページは、売る設定が無い間はどこへも進まない', page.url() === `${root}/buy` && (await page.locator('[data-state="not-selling"]').count()) === 1);
+    await page.goto(`${root}/thanks`); await page.waitForSelector('#out[data-ready="1"]');
+    expect(results, '支払いの後のページは、番号が無ければ鍵を出さない', (await page.locator('[data-state="no-session"]').count()) === 1 && (await page.locator('#license-key').count()) === 0);
+    await context.close();
+
+    // 2. 売る設定がある時（答えだけを差し替える）
+    const selling = { selling: true, priceLabel: { ja: '月 300 円（試験）', en: 'US$2 per month (test)' }, license: { checkoutUrl: 'https://buy.example.test/pay', verifyUrl: `${base.replace(/\/+$/u, '')}/api/tools/license` }, seller: { name: '試験の販売者', contactUrl: 'mailto:seller@example.test', notice: '特定商取引法にもとづく表示（試験）\n2 行目' } };
+    const withSales = async () => {
+      const made = await browser.newContext({ locale: 'ja-JP' });
+      await made.route('**/api/tools/config', (route) => route.fulfill({ json: selling }));
+      await made.route('**/api/tools/license', (route) => route.fulfill({ json: JSON.parse(route.request().postData() ?? '{}').key === GOOD_KEY ? { valid: true, until: Date.now() + 30 * 86_400_000 } : { valid: false } }));
+      await made.route('**/api/tools/license/claim*', (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.get('session_id') === 'cs_test_CheckSession01' ? { key: GOOD_KEY, until: Date.now() + 30 * 86_400_000 } : { reason: 'not-paid' } }));
+      await made.route('https://buy.example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>pay</title><h1>pay</h1>' }));
+      return made;
+    };
+    context = await withSales(); page = await context.newPage(); watch(page);
+    await page.goto(`${root}/text-count`); await page.waitForSelector('#app[data-ready="1"]');
+    expect(results, '売る設定がある時は、無料の残りと値段が出る', (await page.locator('#gate [data-left]').getAttribute('data-left')) === '5' && (await page.locator('#gate .price').textContent()).includes('月 300 円（試験）'));
+    for (let index = 0; index < 5; index += 1) await count(page, 'あいう');
+    await count(page, 'この 6 回目は数えない');
+    expect(results, '無料の 5 回を使い切ると止まる（6 回目は動かない）', (await page.locator('#gate').getAttribute('data-state')) === 'blocked' && (await page.textContent('[data-stat="chars"]')) === '3');
+    const second = await context.newPage(); watch(second);
+    await second.goto(`${root}/text-tools`); await second.waitForSelector('#app[data-ready="1"]');
+    expect(results, '無料の回数は、道具ごとに数える（別の道具は 5 回残っている）', (await second.locator('#gate [data-left]').getAttribute('data-left')) === '5');
+    await page.fill('#license-key', 'NT1-WrongSubscription-00000000000000000000000000000000'); await page.click('#activate');
+    await page.waitForFunction(() => document.getElementById('license-result')?.textContent !== '');
+    expect(results, '違う鍵は「使えません」と出て、止まったまま', (await page.textContent('#license-result')) === 'この鍵は使えません。' && (await page.locator('#gate').getAttribute('data-state')) === 'blocked');
+    await page.fill('#license-key', GOOD_KEY); await page.click('#activate');
+    await page.waitForSelector('#gate[data-state="paid"]');
+    await count(page, '有料なら動く');
+    expect(results, '正しい鍵で有料になり、道具が動く', (await page.textContent('[data-stat="chars"]')) === '6');
+    await second.reload(); await second.waitForSelector('#app[data-ready="1"]');
+    expect(results, '鍵は、同じサイトのほかの道具でも効く', (await second.locator('#gate').getAttribute('data-state')) === 'paid');
+    await page.goto(`${root}/legal`); await page.waitForSelector('#out[data-ready="1"]');
+    const legalText = await page.locator('#out').innerText();
+    expect(results, '販売者の表示に、名前・値段・表示の本文が出る', legalText.includes('試験の販売者') && legalText.includes('月 300 円（試験）') && legalText.includes('2 行目') && (await page.locator('#out a[href="mailto:seller@example.test"]').count()) === 1);
+    await context.close();
+
+    context = await withSales(); page = await context.newPage(); watch(page);
+    await page.goto(`${root}/thanks?session_id=cs_test_Unknown0001`); await page.waitForSelector('#out[data-ready="1"]');
+    expect(results, '支払いを確かめられない番号では、鍵を出さない', (await page.locator('[data-state="not-paid"]').count()) === 1 && (await page.locator('#license-key').count()) === 0);
+    await page.goto(`${root}/thanks?session_id=cs_test_CheckSession01`); await page.waitForSelector('#out[data-ready="1"]');
+    expect(results, '支払いの後のページに、鍵が出る', (await page.inputValue('#license-key')) === GOOD_KEY);
+    await page.goto(`${root}/text-count`); await page.waitForSelector('#app[data-ready="1"]');
+    expect(results, '支払いの後は、このブラウザの道具がすぐ有料版になる', (await page.locator('#gate').getAttribute('data-state')) === 'paid');
+    await page.goto(`${root}/buy`); await page.waitForURL('https://buy.example.test/pay');
+    expect(results, '買うページは、決済のページへ進む', (await page.title()) === 'pay');
+    await context.close();
+    expect(results, 'どのページにもエラーが出ない', errors.length === 0, errors.join(' / '));
+  } finally {
+    await browser.close();
+  }
+  const report = { schema: 'noah.small-tools.site-check/1', base, checkedAt: new Date().toISOString(), passed: results.filter((item) => item.pass).length, failed: results.filter((item) => !item.pass).length, results };
+  if (out) writeFileSync(path.join(out, 'site-check.json'), `${JSON.stringify(report, null, 2)}\n`);
+  return report;
+}
+
+// ---------------------------------------------------------------------------
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
@@ -285,6 +425,23 @@ async function main() {
     for (const plan of plans.filter((item) => item.buildableNow)) console.log(`  ${String(plan.score).padStart(5)}  ${plan.id}  ${plan.label} → ${plan.readyStores.join('・')}`);
     console.log('\n次に中身を作る物（点の高い順、20 個）:');
     for (const plan of noahToolBacklog(plans)) console.log(`  ${String(plan.score).padStart(5)}  ${plan.id}  ${plan.label}（${plan.reasons.map((reason) => `${reason.rule} ${reason.points > 0 ? '+' : ''}${reason.points}`).join('、')}）`);
+    return;
+  }
+  if (command === 'sources') {
+    const next = await smallToolSourcesModule();
+    if (flags.write) { writeFileSync(SOURCES_MODULE, next); console.log(`書きました: ${path.relative(ROOT, SOURCES_MODULE)}（${next.length} 文字）`); return; }
+    let current = '';
+    try { current = readFileSync(SOURCES_MODULE, 'utf8'); } catch { /* まだ無い */ }
+    if (current !== next) { console.error('道具の中身の写しが古いです。sources --write で作り直してください。'); process.exit(1); }
+    console.log('道具の中身の写しは最新です。');
+    return;
+  }
+  if (command === 'site-check') {
+    if (!/^https?:\/\//u.test(flags.base ?? '')) { console.error('--base=<サイトを出しているサーバー。例 http://127.0.0.1:8787> が要ります。'); process.exit(2); }
+    const report = await checkToolSite({ base: flags.base, out: flags.out ? path.resolve(flags.out) : null });
+    for (const result of report.results) console.log(`${result.pass ? 'OK' : 'NG'}  ${result.name}${result.pass || !result.detail ? '' : `: ${result.detail}`}`);
+    console.log(`${report.passed} 件合格、${report.failed} 件不合格`);
+    if (report.failed) process.exit(1);
     return;
   }
   if (!flags.out) { console.error('--out=<Git の外の dir> が要ります。'); process.exit(2); }
@@ -312,7 +469,7 @@ async function main() {
     if (report.tools.some((tool) => tool.failed)) process.exit(1);
     return;
   }
-  console.error('使い方: noah-small-tools.mjs plan | build --out=<dir> | check --out=<dir>');
+  console.error('使い方: noah-small-tools.mjs plan | sources [--write] | build --out=<dir> | check --out=<dir> | site-check --base=<url>');
   process.exit(2);
 }
 

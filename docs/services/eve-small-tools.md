@@ -1,6 +1,6 @@
 # 小さな道具を作って売る（考える役と作る役）
 
-2026-12-03 作成。本人指示（同日）にもとづく。実装: [`lib/noah-small-tools.ts`](../../lib/noah-small-tools.ts)（考える役）・[`lib/noah-small-tools-catalog.ts`](../../lib/noah-small-tools-catalog.ts)（道具の一覧）・[`lib/eve-part-extension.ts`](../../lib/eve-part-extension.ts)（作る役）・[`toolkits/small-tools/`](../../toolkits/small-tools/)（道具の中身）・[`scripts/noah-small-tools.mjs`](../../scripts/noah-small-tools.mjs)（選ぶ・作る・確かめる）・[`lib/noah-business.ts`](../../lib/noah-business.ts)（稼ぎ方の設計図の型「tool」）。試験: [`tests/noah-small-tools.test.mjs`](../../tests/noah-small-tools.test.mjs)。
+2026-12-03 作成。本人指示（同日）にもとづく。実装: [`lib/noah-small-tools.ts`](../../lib/noah-small-tools.ts)（考える役）・[`lib/noah-small-tools-catalog.ts`](../../lib/noah-small-tools-catalog.ts)（道具の一覧）・[`lib/eve-part-extension.ts`](../../lib/eve-part-extension.ts)（作る役）・[`toolkits/small-tools/`](../../toolkits/small-tools/)（道具の中身）・[`scripts/noah-small-tools.mjs`](../../scripts/noah-small-tools.mjs)（選ぶ・作る・確かめる）・[`lib/noah-business.ts`](../../lib/noah-business.ts)（稼ぎ方の設計図の型「tool」）。会社のサイトに並べる所（9 章）: [`lib/noah-tool-site.ts`](../../lib/noah-tool-site.ts)（ページ）・[`lib/noah-tool-license.ts`](../../lib/noah-tool-license.ts)（売る設定と鍵）。試験: [`tests/noah-small-tools.test.mjs`](../../tests/noah-small-tools.test.mjs)・[`tests/noah-tool-site.test.mjs`](../../tests/noah-tool-site.test.mjs)・[`tests/noah-tool-license.test.mjs`](../../tests/noah-tool-license.test.mjs)。
 
 ここで「小さな道具」は、1 つの仕事だけをする道具のこと。ブラウザの拡張機能と、ページを開けばそのまま使える Web の道具の 2 つの形がある。
 
@@ -103,7 +103,7 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
   --seller='販売者の名前' --contact=https://… --legal=https://… --store-url=https://…
 ```
 
-鍵の確かめ先（`--verify`）は、`{ "product": 道具の名前, "key": 鍵 }` を受け取り、`{ "valid": true か false, "until": 期限（ミリ秒） }` を返す。決済の会社は決めていない（7 章の問 3）。
+鍵の確かめ先（`--verify`）は、`{ "product": 道具の名前, "key": 鍵 }` を受け取り、`{ "valid": true か false, "until": 期限（ミリ秒） }` を返す。確かめ先は 9 章で作った（`/api/tools/license`）。拡張機能の売る版は、`--checkout=https://<サイト>/tools/buy --verify=https://<サイト>/api/tools/license --legal=https://<サイト>/tools/legal` で作る。
 
 ## 7. 決めていない事（本人への問い）
 
@@ -145,3 +145,61 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
 | 14 | ほかの配る場所へ広げる | Firefox・VS Code・Figma・Google Workspace・WordPress・Shopify | 設計図は今ある（型「tool」の後回し 26 本）。作る役は未対応 | 配る場所ごとの決まりと審査は未確認 |
 
 3・4・5 は、決済の会社を決める時（問 3）に一緒に決められる。7 と 8 は、道具を 1 本でも公開して数字が出てから使うと、中身が本物になる。
+
+## 9. 会社のサイトに並べて、設定を入れれば売れる形（2026-12-04）
+
+本人の言葉（2026-12-04）は「このチャットで話したこと全部考えて実装までして」「あなたがこの会社のCEOとして考えて全部実行しちゃって」。判断を任されたので、7 章の問 1・3・6 と 8 章の 3 を次のとおり決めて、作った（記録は [`07-decisions-from-minutes.md`](../structure/07-decisions-from-minutes.md) の 2026-12-04）。本人が変える時は、設定の値を変えるだけで済む形にしてある。
+
+### 9.1 決めた事
+
+1. **置き場所は、会社のサイトの `/tools`。** 新しいドメインを買わない。売り場（ストア）を通さない入口になる。
+2. **決済は Stripe を直接使う。** 仲立ちの会社（ExtensionPay など）は使わない。手数料が少なく、今ある Stripe のつなぎ方（[`shared/stripe.mjs`](../../shared/stripe.mjs)）をそのまま使える。
+3. **鍵は 1 つで、全部の道具が有料になる（8 章の 3）。** 道具が増えるほど得になる。道具ごとに払わせない。
+4. **値段・買う行き先・販売者の表示は、コードに書かない。** 実行環境の変数で入れる。全部そろうまでは売らない。その間、Web の道具は回数の上限なしで無料で動く。
+5. **鍵の台帳を持たない。** 鍵は「Stripe の定期課金の ID ＋ サーバーだけが知る秘密で付けた署名」。確かめる時に Stripe へ「今も払っているか」を聞く。解約すれば、次の確かめで有料が止まる。DB の表を足さないので、本番 D1 への migration が要らない。
+
+### 9.2 ページと API
+
+| 場所 | 中身 |
+| --- | --- |
+| `/tools`・`/tools/en` | 道具の一覧（日本語・英語） |
+| `/tools/<道具>`・`/tools/<道具>/en` | 道具の入口。Web で動く道具は、その場で使える |
+| `/tools/text-tools/t/<変換>` など | 検索の言葉ごとの入口（開くと、その変換が選ばれている） |
+| `/tools/legal`・`/tools/en/legal` | 販売者の表示（特定商取引法にもとづく表示）。設定から読む |
+| `/tools/buy` | 買うボタンの行き先。売っている時だけ、Stripe の支払いリンクへ進む。検索に出さない |
+| `/tools/thanks?session_id=…` | 支払いの後のページ。鍵を見せて、このブラウザに入れる。検索に出さない |
+| `/tools/sitemap.xml` | 検索に出すページの一覧 |
+| `GET /api/tools/config` | 売っているか。売っている時は、値段・買う行き先・確かめ先・販売者の表示 |
+| `POST /api/tools/license` | 鍵の確かめ。`{ product, key }` → `{ valid, until }`。拡張機能からも呼べる |
+| `GET /api/tools/license/claim?session_id=…` | 支払いが済んだ事を Stripe に聞き、鍵を返す |
+
+ページは、作る役（`eveBuildSmallTool`）が拡張機能と同じ部品から組む。Workers はファイルを読めないので、部品の写し（[`lib/noah-small-tools-sources.generated.ts`](../../lib/noah-small-tools-sources.generated.ts)）を持つ。部品を直した時は `node --experimental-strip-types scripts/noah-small-tools.mjs sources --write` で写しを作り直す。古いままだと試験が落ちる。
+
+公開ページの決まり（[`services/sky-web/main-page-policy.mjs`](../../services/sky-web/main-page-policy.mjs)）に `/tools` を 1 行足した。この決まりは安全の証拠の入力なので、証拠（`data/web-security-response-current.json`）も本番用ビルドで取り直した。
+
+### 9.3 売り始めるのに要る設定（入れるのは本人か Kaiya）
+
+| 変数 | 中身 | 例・決まり |
+| --- | --- | --- |
+| `SMALL_TOOLS_CHECKOUT_URL` | Stripe の支払いリンク | `https://` で始まる。支払いの後の行き先を `https://<サイト>/tools/thanks?session_id={CHECKOUT_SESSION_ID}` にする |
+| `SMALL_TOOLS_PRICE_JA`・`SMALL_TOOLS_PRICE_EN` | 画面に出す値段の文字 | 候補: 「月 300 円（税込）」「US$2 per month」。数字は候補で、決めるのは本人（AGENTS.md §3） |
+| `SMALL_TOOLS_STRIPE_KEY` | Stripe の制限つきの鍵 | 許すのは、定期課金（Subscriptions）と支払い（Checkout Sessions）の読み取りだけ |
+| `SMALL_TOOLS_STRIPE_PRICES` | 有料として認める価格の ID | コンマ区切り。月 800 円の会員の価格 ID も並べれば、会員は道具も有料になる |
+| `SMALL_TOOLS_LICENSE_SECRET` | 鍵に署名する秘密 | 32 文字以上のでたらめな文字。変えると、前の鍵は全部使えなくなる |
+| `SMALL_TOOLS_SELLER_NAME` | 販売者の名前 | 今までの決めは、名義が固まるまでノエル個人 |
+| `SMALL_TOOLS_SELLER_CONTACT_URL` | 問い合わせ先 | `https://` か `mailto:` |
+| `SMALL_TOOLS_SELLER_NOTICE` | 特定商取引法にもとづく表示の本文 | 住所・電話の出し方は本人が決める |
+
+1 つでも欠けると、`/api/tools/config` は `{ "selling": false }` だけを返す。どれが欠けているかは、外へ出さない。本物の Stripe の鍵を入れる事と、支払いリンクを作る事は、本人の明示の許可が要る操作（AGENTS.md §6）なので、Claude はやっていない。
+
+### 9.4 確かめた結果（2026-12-04）
+
+本番用ビルド（`npm run build`）を手元の Workers（wrangler、`127.0.0.1:8787`）で動かし、実際の Chromium でつないだ（`node --experimental-strip-types scripts/noah-small-tools.mjs site-check --base=http://127.0.0.1:8787`）。23 項目、不合格 0。
+
+確かめた事: 売っていない時は、回数の上限なしで動き、買うボタンが出ない。売っている時は、無料の回数（1 日 5 回）を使い切ると動かない。回数は道具ごとに数える。違う鍵では有料にならない。正しい鍵で有料になり、ほかの道具も有料になる。支払いの後のページが鍵を見せて、このブラウザに入れる。販売者の表示が設定のとおりに出る。買うページが支払いリンクへ進む。ページのエラー 0。スマホの幅（390 px）で横にはみ出さない。`/tools/` は `/tools` へ移る。無い場所は 404。
+
+確かめていない事: 本物の Stripe（「売っている時」の応答は、ブラウザの側で差し替えて確かめた。Stripe へ聞く所は、試験の中の偽の Stripe で確かめた）。本番のサイトへの公開（main へのマージと公開は Kaiya）。検索に出るか。売上は 0 円。
+
+### 9.5 Noah の中での位置づけ
+
+ここは「会社が売主」の形になる（[会社で受けて配る形の設計案](../noah/drafts/company-receives-then-shares-20261204.md)の A）。客は会社のサイトで、会社の決済に払う。売り場の手数料がかからず、売り場の審査で止まらない。作った人への分け方は、Noah の今の決まり（Wallet）のままで、ここでは新しい課金型を足していない。
