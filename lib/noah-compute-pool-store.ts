@@ -536,13 +536,15 @@ export function createComputePoolStore(
     workloads: readonly string[],
   ) {
     const supported = POOL_WORKLOAD_IDS.filter((id) => workloads.includes(id));
+    // `now` lets a device measure lease time against the server's clock, not its own.
     if (device.quarantinedUntil > now)
       return {
         leases: [],
         retryAfterMs: Math.min(device.quarantinedUntil - now, 10 * 60_000),
         quarantinedUntil: device.quarantinedUntil,
+        now,
       };
-    if (!supported.length) return { leases: [], retryAfterMs: 60_000 };
+    if (!supported.length) return { leases: [], retryAfterMs: 60_000, now };
     const seen = q(
       'UPDATE noah_compute_pool_hosts SET last_claim_at=? WHERE device_id=?',
       now,
@@ -554,7 +556,7 @@ export function createComputePoolStore(
       const lease = await leaseCanary(device, now);
       await seen.run();
       if (lease || proving)
-        return { leases: lease ? [lease] : [], retryAfterMs: 2_000 };
+        return { leases: lease ? [lease] : [], retryAfterMs: 2_000, now };
     }
     const limit = Math.max(1, Math.min(max, config.claimMax));
     const marks = supported.map(() => '?').join(',');
@@ -594,6 +596,7 @@ export function createComputePoolStore(
           AND NOT EXISTS (SELECT 1 FROM noah_compute_delegation_fences f JOIN noah_compute_devices d ON d.owner_scope=f.owner_scope
             WHERE d.id=? AND f.action='connect' AND f.min_revision>d.profile_revision)
           AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE r.device_id=? AND r.status='leased' AND r.lease_until>?)
+          AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE ${lot} AND r.device_id=? AND r.status='released' AND r.finished_at>?)
         ORDER BY (SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot} AND r.status='returned') DESC,l.seq,l.created_at,l.job_id
         LIMIT ?`,
         device.id,
@@ -612,6 +615,8 @@ export function createComputePoolStore(
         device.id,
         device.id,
         now,
+        device.id,
+        now - 60_000,
         limit,
       ),
       ...(alone
@@ -634,7 +639,7 @@ export function createComputePoolStore(
         cohort,
         now,
       ).first();
-      return { leases: [], retryAfterMs: waiting ? 3_000 : 15_000 };
+      return { leases: [], retryAfterMs: waiting ? 3_000 : 15_000, now };
     }
     const rows = await q(
       `SELECT r.id AS runId,r.lease_id AS leaseId,r.lease_until AS expiresAt,j.workload,j.artifact_hash AS artifactSha256,l.input_json AS input
@@ -660,6 +665,7 @@ export function createComputePoolStore(
           lotMs: poolWorkload(row.workload).lotMs,
         })),
       retryAfterMs: 0,
+      now,
     };
   }
 
@@ -687,7 +693,7 @@ export function createComputePoolStore(
       ...liveBind(device, runId, leaseId, now),
     ).first<{ expiresAt: number }>();
     if (!row) throw missingLease();
-    return row;
+    return { ...row, now };
   }
 
   async function release(
