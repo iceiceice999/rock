@@ -2,7 +2,7 @@
  * 試行の入口（task 114）。GET /api/noah/trial と POST /api/noah/trial。仕様: docs/noah/trial-300.md の 4・9 章。
  *
  * 切り替え NOAH_TRIAL_OPEN が閉の間は、札を読まず（入口を作らない）、報告の欄も出さない（本人向けは 404）。運営の画面と、札の登録は、閉じていても審査者が使える（出す前の準備）。
- * GET ?state=1（審査者）: 段・4 つの数・足りない条件・経路ごと・カードごとの合計・札の一覧。
+ * GET ?state=1（審査者）: 段・4 つの数・足りない条件・経路ごと（また使った人も）・カードごとの合計・札の一覧（結んだカード）・結べるカード・300 人の到達と決定の一覧。
  * GET ?me=1: サインインしているか（ownerScope）と、もう試行に入っているか。
  * GET ?card=<カードの ID>: 5 人以上の報告の合計（誰にでも）・本人の報告・入れられるか。
  * POST: { action: "enter", via } / { action: "report", packageId, listed, sold, netYen, minutes }（本人）、{ action: "channel", via, label, wave, packageId? } / { action: "close", via }（審査者）。
