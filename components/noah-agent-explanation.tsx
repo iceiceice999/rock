@@ -1,16 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { NOAH_MATERIALS, type NoahMaterial } from '@/lib/noah-shelf';
 import { noahExplanationLevelTitle, noahExplanationWithConnection, type NoahExplanation } from '@/lib/noah-agent-explanation';
 import { useNoahLocale } from './noah-locale';
 import { NoahStepLevels } from './noah-step-levels';
-import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
+/** GET /api/noah/shelf?id= の応答のうち、ここで使う物。explanation（札から作る図）は、審査者か、切り替え NOAH_EXPLAIN_PUBLIC が開いている時だけ返る。 */
 type PackageDetail = {
-  id: string; title: string; summary: string; familyId: string; tool: string; explanation: NoahExplanation;
+  id: string; title: string; summary: string; familyId: string; tool: string; explanation?: NoahExplanation;
 };
 
 const firstSentence = (text: string, locale: string) =>
@@ -61,8 +60,11 @@ export function NoahExplanationSection({ explanation, summary, summaryJa, connec
   </section>;
 }
 
-export function NoahPackageExplanation({ id, familyId, tool }: { id: string; familyId?: string; tool?: string | null }) {
-  const { t } = useNoahLocale();
+/**
+ * 棚のカードから開いた Agent の詳細の中に、そのカードの図を出す（図が返った時だけ）。
+ * パッケージの中の画面（/noah/ready/agent?id=pkg:…）は components/noah-package-page.tsx（task 126 の 3.2）。
+ */
+export function NoahPackageExplanation({ id, familyId, tool }: { id: string; familyId: string; tool?: string | null }) {
   const [result, setResult] = useState<{ id: string; value: PackageDetail | null } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -74,14 +76,6 @@ export function NoahPackageExplanation({ id, familyId, tool }: { id: string; fam
   }, [id]);
 
   const pkg = result?.id === id ? result.value : null;
-  if (familyId) return pkg?.familyId === familyId && (!tool || pkg.tool === tool)
+  return pkg?.explanation && pkg.familyId === familyId && (!tool || pkg.tool === tool)
     ? <NoahExplanationSection explanation={pkg.explanation} summary={pkg.summary} card /> : null;
-  return <main className={`${base.page} ${styles.page}`}>
-    <p className={styles.back}><Link href="/noah/explore">← {t('戻る')}</Link></p>
-    {pkg ? <article className={styles.detail}>
-      <h1>{pkg.title}</h1>
-      <Link className={styles.primary} href={`/noah/ready/agent?${new URLSearchParams({ id: pkg.familyId, tool: pkg.tool, from: pkg.id })}`}>{t('Agent を開く')}</Link>
-      <NoahExplanationSection explanation={pkg.explanation} summary={pkg.summary} card />
-    </article> : <p className={base.empty}>{t(result?.id === id ? '見つかりません。' : '読み込んでいます…')}</p>}
-  </main>;
 }

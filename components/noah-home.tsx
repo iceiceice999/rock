@@ -2,6 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import NoahPinHome from './noah-pin-home';
+import { useNoahShelfOpen } from './noah-shelf-open';
 import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
 import type { ReactNode } from 'react';
@@ -9,10 +10,13 @@ import type { NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
+// ホームの最初の列（パッケージ。task 126 の 3.2）。棚が開いている時だけ要るので、その時に読む。
+const NoahPackageRow = dynamic(() => import('./noah-package-row'));
 // Search and legacy timeline anchors use the same home, without replacing it.
 export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode }) {
   const params = useSearchParams();
   const router = useRouter();
+  const shelfOpen = useNoahShelfOpen();
   function closeMarketDetail() {
     if (noahCanGoBack(window as unknown as Parameters<typeof noahCanGoBack>[0])) { router.back(); return; }
     const url = new URL(window.location.href); url.searchParams.delete('package'); url.searchParams.delete('model');
@@ -44,6 +48,8 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
   }
   return <>
     {mode === 'public' && !query && !source && !tools && <NoahCompanionTutorial/>}
+    {/* ホームの最初の列はパッケージ、単発の一覧はその下（本人の決定 2026-11-22「パッケージを上、単発は下」。task 126 の 3.2）。棚が誰にでも開いている時だけ。探している間・絞っている間は出さない。 */}
+    {shelfOpen && mode === 'public' && !query && !source && !tools && <NoahPackageRow/>}
     <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} showFirstJobs={mode === 'public' && !query}/>
     {tools}
   </>;

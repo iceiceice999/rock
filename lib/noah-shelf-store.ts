@@ -16,11 +16,16 @@ import {
   type NoahCardEvidence, type NoahPackage, type NoahPackageListing, type NoahPackageReason, type NoahShelfId, type NoahStepFact,
 } from './noah-shelf.ts';
 import { canonicalJson } from './noah-connect-requirements.ts';
-import { NOAH_SHELF_REASON_TEXT, noahShelfTarget, type NoahShelfCard, type NoahShelfStateCard } from './noah-shelf-view.ts';
+import { noahPackageType } from './noah-shelf-assembly.ts';
+import { NOAH_SHELF_REASON_TEXT, noahShelfPackageHref, noahShelfTarget, type NoahShelfCard, type NoahShelfCardStep, type NoahShelfStateCard } from './noah-shelf-view.ts';
 
 export { NOAH_SHELF_REASON_TEXT, NOAH_SHELF_TEXT, noahShelfTarget, type NoahShelfCard, type NoahShelfStateCard } from './noah-shelf-view.ts';
 
-export type ShelfDependencies = { db: IntakeDb; now?: () => number };
+/**
+ * chains: 相手のサーバーの工程を 2 つ以上つなぐカードを載せる（切り替え NOAH_SHELF_CHAINS。task 126 の 3.2）。
+ * 棚の一覧・運営の画面・見直しの写しが、同じ切り替えで決める。既定は閉（ローンチの範囲のまま）。
+ */
+export type ShelfDependencies = { db: IntakeDb; now?: () => number; chains?: boolean };
 
 /** 運営が「動かして確かめた」と言えるのは、その審査者自身の、成功した依頼が、この期間の中にある時だけ。 */
 export const NOAH_SHELF_VERIFY_WINDOW_MS = 7 * 86_400_000;
@@ -117,10 +122,38 @@ type CardRow = {
   listed: number; reason: NoahPackageReason | null; reason_step: number | null; checked_at: number | null; created_at: number; updated_at: number; revision: number;
 };
 const CARD_COLUMNS = 'id,shelf,topic,position,status,package_json,package_sha256,listed,reason,reason_step,checked_at,created_at,updated_at,revision';
-/** 系列の今の事実。listed は、一覧に載っていて、取り下げも隠しもしていない時。tools_sha256 は、その系列の代表の、道具の一覧全部の hash。 */
-type FamilyFact = { id: string; listed: number; level: 0 | 1 | 2; withdrawn_at: number | null; hidden_at: number | null; form_tools: number | null; tools_sha256: string | null; checked_at: number | null };
-const FAMILY_FACTS = `SELECT f.id,f.listed,f.level,f.withdrawn_at,f.hidden_at,k.form_tools,k.tools_sha256,k.checked_at
- FROM noah_intake_families f LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id WHERE f.id IN `;
+/**
+ * 系列の今の事実。listed は、一覧に載っていて、取り下げも隠しもしていない時。tools_sha256 は、その系列の代表の、道具の一覧全部の hash。
+ * name は、代表の名前（カードの工程の Agent の名前。接続先の host は読まない）。read_only は、道具が全部読み取りだけと宣言されているか。
+ */
+type FamilyFact = {
+  id: string; listed: number; level: 0 | 1 | 2; withdrawn_at: number | null; hidden_at: number | null; form_tools: number | null; tools_sha256: string | null; checked_at: number | null;
+  read_only: number | null; name: string | null;
+};
+const FAMILY_FACTS = `SELECT f.id,f.listed,f.level,f.withdrawn_at,f.hidden_at,k.form_tools,k.tools_sha256,k.checked_at,k.read_only,c.name
+ FROM noah_intake_families f LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id LEFT JOIN noah_intake_candidates c ON c.id=f.representative_id WHERE f.id IN `;
+/** 系列の ID の、提供者の名前の部分（名前が読めない時の、Agent の呼び名）。例: mcp-registry:ai.keenable/web-search → web-search。 */
+const familyLabel = (familyId: string) => familyId.split('/').pop() || familyId;
+
+/**
+ * カードの工程を、画面の形にする（役割の順）。役割の名前と、前の工程の成果の取り出し方は、Eve が組んだ型（lib/noah-shelf-assembly.ts）の枠から。
+ * 型の無いカード・運営が工程を書き換えて数が違うカードは、null（画面は、出す物の名前で見せる）。
+ */
+export function noahShelfCardSteps(pkg: NoahPackage, families: ReadonlyMap<string, Pick<FamilyFact, 'name' | 'read_only'>>): NoahShelfCardStep[] {
+  const type = noahPackageType(pkg.id), slots = type && type.slots.length === pkg.steps.length ? type.slots : null;
+  return pkg.steps.map((step, index): NoahShelfCardStep => {
+    const ref = step.ref, slot = slots?.[index] ?? null, previous = index > 0 ? pkg.steps[index - 1].produces : null;
+    const material = previous && step.consumes.includes(previous) ? previous : step.consumes[0];
+    const pick = slot && (slot.input === 'url' || slot.input === 'key' || slot.input === 'text') ? slot.input : null;
+    const sends: NoahShelfCardStep['sends'] = index === 0 ? { from: 'person' } : { from: 'previous', material, pick };
+    const base = { role: slot?.role ?? null, sends, consumes: [...step.consumes], produces: step.produces };
+    if (ref.kind === 'owner') return { ...base, kind: 'person', agent: null, tool: ref.label, press: 'person' };
+    if (ref.kind !== 'family') return { ...base, kind: 'agent', agent: null, tool: ref.kind === 'home' ? ref.agentId : ref.kind === 'builtin' ? ref.toolId : ref.note, press: index === 0 ? 'start' : null };
+    const fact = families.get(ref.familyId);
+    return { ...base, kind: 'agent', agent: { id: ref.familyId, name: fact?.name?.trim() || familyLabel(ref.familyId) }, tool: ref.tool,
+      press: index === 0 ? 'start' : fact?.read_only === 1 ? null : 'confirm' };
+  });
+}
 const marks = (n: number) => `(${Array.from({ length: n }, () => '?').join(',')})`;
 const chunks = <T>(values: T[]) => Array.from({ length: Math.ceil(values.length / CHUNK) }, (_, index) => values.slice(index * CHUNK, (index + 1) * CHUNK));
 function shelfError(error: unknown): never {
@@ -147,16 +180,22 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
       return { kind: 'family', listed: row.listed === 1 && row.withdrawn_at === null && row.hidden_at === null, level: row.level, formTool: (row.form_tools ?? 0) >= 1, toolSha256: row.tools_sha256 };
     });
   }
-  const listingOf = (pkg: NoahPackage, families: Map<string, FamilyFact>): NoahPackageListing => noahPackageListing(pkg, factsOf(pkg, families), { chains: false, home: false });
+  const listingOf = (pkg: NoahPackage, families: Map<string, FamilyFact>): NoahPackageListing => noahPackageListing(pkg, factsOf(pkg, families), { chains: deps.chains === true, home: false });
   const parsed = (row: CardRow): NoahPackage | null => {
     try { return parseNoahPackage(JSON.parse(row.package_json)); } catch { return null; }
   };
   const cardRows = async (where: string, ...args: (string | number)[]) => (await prepare(`SELECT ${CARD_COLUMNS} FROM noah_packages ${where}`, ...args).all<CardRow>()).results;
 
   async function detail(id: string): Promise<NoahPackage | null> {
+    return (await packageView(id))?.pkg ?? null;
+  }
+  /** 棚に載っているカード 1 枚と、その工程（パッケージの中の画面。task 126 の 3.2）。載っていなければ null。 */
+  async function packageView(id: string): Promise<{ pkg: NoahPackage; steps: NoahShelfCardStep[] } | null> {
     const row = await prepare(`SELECT ${CARD_COLUMNS} FROM noah_packages WHERE id=? AND status='verified'`, id).first<CardRow>();
     const pkg = row && parsed(row);
-    return pkg && listingOf(pkg, await familyFacts(familyIds([pkg]))).listed ? pkg : null;
+    if (!pkg) return null;
+    const families = await familyFacts(familyIds([pkg]));
+    return listingOf(pkg, families).listed ? { pkg, steps: noahShelfCardSteps(pkg, families) } : null;
   }
 
   async function evidenceOf(ids: string[]): Promise<Map<string, NoahCardEvidence>> {
@@ -237,14 +276,16 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
         const item = byId.get(rank.packageId);
         if (!item || !item.listing.listed) return [];
         const { pkg, listing } = item;
-        // ローンチの範囲で載るのは、相手のサーバーの道具 1 つのカード（noahPackageListing を chains: false で呼んでいる）。その道具を開く。
-        const remote = pkg.steps.find((step) => step.ref.kind === 'family')?.ref;
-        if (!remote || remote.kind !== 'family') return [];
+        // 相手のサーバーの道具 1 つのカードは、その道具を開く（今まで通り）。工程を 2 つ以上つなぐカード（切り替え NOAH_SHELF_CHAINS が開いている時だけ載る）は、パッケージの中を開く。
+        const remotes = pkg.steps.flatMap((step) => (step.ref.kind === 'family' ? [step.ref] : []));
+        if (!remotes.length) return [];
+        const target = remotes.length === 1 ? noahShelfTarget(remotes[0].familyId, remotes[0].tool, pkg.id, rank.position) : noahShelfPackageHref(pkg.id, rank.position);
         return [{
           id: pkg.id, shelf: pkg.shelf, topic: pkg.topic, topicLabel: NOAH_TOPIC_LABELS[pkg.topic], title: pkg.title, promise: pkg.promise, give: pkg.give, get: pkg.get,
           priceHint: pkg.priceHint ?? null, advice: pkg.advice === 'health', runs: listing.runs, ownerSteps: listing.ownerSteps, ownerMinutes: listing.ownerMinutes,
-          position: rank.position, why: rank.why, target: noahShelfTarget(remote.familyId, remote.tool, pkg.id, rank.position),
+          position: rank.position, why: rank.why, target,
           numbers: viewer.byEvidence ? noahCardNumbers(evidence.get(pkg.id) ?? null) : null,
+          steps: noahShelfCardSteps(pkg, families),
         }];
       });
       return { id: shelf.id, name: shelf.name, cards };
@@ -414,5 +455,5 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
     return recheck();
   }
 
-  return { list, detail, state, put, verify, retire, review, recheck, recheckIfDue, record, hide, rollup, rollupIfDue };
+  return { list, detail, packageView, state, put, verify, retire, review, recheck, recheckIfDue, record, hide, rollup, rollupIfDue };
 }

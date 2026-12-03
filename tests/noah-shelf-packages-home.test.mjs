@@ -1,0 +1,224 @@
+// ホームの最初の列（パッケージ）と、パッケージの中の画面（task 126 の 3.2）の試験。
+// 世界は、台帳・合成の接続先 2 つ・本番と同じ migration の表（tests/fixtures/noah/connect-world.mjs）。棚の作りは tests/noah-shelf-store.test.mjs と同じ。
+// 確かめる事: 工程をつなぐカードは、運営が確かめても、切り替え NOAH_SHELF_CHAINS が閉の間は棚に出ず、開くと出る（行き先はパッケージの中）。
+// カードの工程（役割の順・Agent・送る物・押す所）が応答に入り、接続先の host は入らない。ホームは、棚が誰にでも開いている時だけ、単発の一覧の上に列を出す。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseNoahFlags } from '../lib/noah-flags.ts';
+import { noahToolSha256 } from '../lib/noah-form.ts';
+import { createNoahShelfApi } from '../lib/noah-shelf-api.ts';
+import { parseNoahShelfFlags } from '../lib/noah-shelf.ts';
+import { noahPackageType } from '../lib/noah-shelf-assembly.ts';
+import * as shelfView from '../lib/noah-shelf-view.ts';
+import * as ownerIntent from '../lib/owner-intent.ts';
+import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
+import { world, familyId, hostOf, uuid, OPEN, ORIGIN } from './fixtures/noah/connect-world.mjs';
+import { screen } from './fixtures/noah/screen.mjs';
+
+const REVIEWER = 'reviewer-a';
+const SHELF_OPEN = { ...OPEN, NOAH_SHELF_PUBLIC: 'true' };
+const CHAINS_OPEN = { ...SHELF_OPEN, NOAH_SHELF_CHAINS: 'true' };
+const lookup = tool('lookup', true, { description: 'Searches the web.', inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string', maxLength: 200 } } } });
+const readPage = tool('read_page', true, { description: 'Reads one page as Markdown.', inputSchema: { type: 'object', required: ['url'], properties: { url: { type: 'string', maxLength: 2000 } } } });
+const shaOf = (definition) => noahToolSha256({ name: definition.name, description: definition.description ?? '', inputSchema: definition.inputSchema, readOnly: definition.annotations?.readOnlyHint === true });
+const TYPE = noahPackageType('pkg:eve-shirabe-gakushu');
+/** Eve が組む型（調べ学習）と同じ文と札で、Agent 1 の lookup → Agent 2 の read_page をつなぐカード。 */
+const chained = () => ({
+  schema: 'noah-package/1', id: TYPE.id, shelf: TYPE.shelf, topic: TYPE.topic, title: TYPE.title, promise: TYPE.promise, give: TYPE.give, get: TYPE.get,
+  have: ['topic'], want: 'cited-text',
+  steps: [
+    { ref: { kind: 'family', familyId: familyId(1), tool: 'lookup' }, consumes: ['topic'], produces: 'cited-report', ownerMinutes: 1 },
+    { ref: { kind: 'family', familyId: familyId(2), tool: 'read_page' }, consumes: ['cited-report'], produces: 'cited-text', ownerMinutes: 0 },
+  ],
+  checks: TYPE.checks.map((check) => ({ ...check })), position: TYPE.position, status: 'draft', revision: 1,
+});
+/** 相手のサーバーの道具 1 つのカード（Agent 1 の lookup）。 */
+const single = () => ({
+  schema: 'noah-package/1', id: 'pkg:web-lookup', shelf: 'earn', topic: 'research', title: 'Web で調べる', promise: '調べたい事を入れると、出典つきの結果が返ります。',
+  give: '調べたい事', get: '出典つきの結果', have: ['topic'], want: 'cited-report',
+  steps: [{ ref: { kind: 'family', familyId: familyId(1), tool: 'lookup' }, consumes: ['topic'], produces: 'cited-report', ownerMinutes: 1 }],
+  checks: [{ id: 'has-url', text: '結果に https の URL がある', judge: 'rule' }], position: 10, status: 'draft', revision: 1,
+});
+
+function shelfApi(w, user, env = SHELF_OPEN, extra = {}) {
+  const handler = createNoahShelfApi({
+    db: w.f.db, now: w.f.time, reviewers: [REVIEWER], flags: parseNoahFlags(env), shelfFlags: parseNoahShelfFlags(env), ...extra,
+    authenticate: async () => { if (!user) throw Error('UNAUTHORIZED'); return user; },
+  });
+  const send = async (method, path, body) => {
+    const headers = method === 'GET' ? {} : { Origin: ORIGIN, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': user ? await ownerIntent.ownerScopeFor(user) : '' };
+    const response = await handler(new Request(ORIGIN + path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }), headers }));
+    return { status: response.status, body: await response.json() };
+  };
+  return { get: (query = '') => send('GET', `/api/noah/shelf${query}`), post: (body) => send('POST', '/api/noah/shelf', body) };
+}
+const cardsOf = async (api, shelf) => (await api.get()).body.shelves.find((row) => row.id === shelf).cards;
+
+/** 審査者が Agent 1（検索）と Agent 2（頁を読む。読み取りだけでない道具も持つ）へつなぎ、それぞれ 1 回動かして成果が返った世界。カードを置いて確かめる。 */
+async function shelved(t) {
+  const one = mcpServer({ tools: [lookup], call: () => ({ content: [{ type: 'text', text: 'Title: A\nURL: https://example.org/a\n' }] }) });
+  const two = mcpServer({ tools: [readPage, tool('save_note', false)], call: () => ({ content: [{ type: 'text', text: '# A\nbody' }] }) });
+  const w = await world(t, { [hostOf(1)]: one, [hostOf(2)]: two }, { reviewers: [REVIEWER], env: SHELF_OPEN });
+  const waiting = [];
+  const reviewer = w.as(REVIEWER, { waitUntil: (work) => { waiting.push(work); } });
+  for (const [n, definition, input] of [[1, lookup, { query: '保育園 申し込み' }], [2, readPage, { url: 'https://example.org/a' }]]) {
+    assert.equal((await reviewer.connect(familyId(n), uuid(n))).body.state, 'connected');
+    const reply = await reviewer.ask({ id: uuid(100 + n), connectionId: uuid(n), form: { tool: definition.name, toolSha256: await shaOf(definition), input }, screen: 'narrow' });
+    assert.equal(reply.status, 202, JSON.stringify(reply.body));
+    await Promise.all(waiting.splice(0));
+    assert.equal(w.asked('id=?', uuid(100 + n))[0].state, 'succeeded');
+    w.f.advance(61_000);
+  }
+  const operator = shelfApi(w, REVIEWER);
+  for (const pkg of [chained(), single()]) {
+    assert.equal((await operator.post({ action: 'put', package: pkg, revision: null })).status, 200, pkg.id);
+    assert.equal((await operator.post({ action: 'verify', id: pkg.id, revision: 1 })).status, 200, pkg.id);
+  }
+  return w;
+}
+
+void test('つなぐカード: 確かめても、切り替え NOAH_SHELF_CHAINS が閉の間は棚に出ず、開くと、パッケージの中を行き先にして出る', async (t) => {
+  const w = await shelved(t);
+  // 閉の間: 運営の画面は「工程をつなぐカードは、まだ出せません」。棚には、1 工程のカードだけ。
+  const closed = (await shelfApi(w, REVIEWER).get('?state=1')).body.cards.find((row) => row.id === TYPE.id);
+  assert.deepEqual([closed.status, closed.listed, closed.reasonText], ['verified', false, '工程をつなぐカードは、まだ出せません']);
+  assert.deepEqual(await cardsOf(shelfApi(w, null), 'learn'), []);
+  assert.deepEqual((await cardsOf(shelfApi(w, null), 'earn')).map((card) => card.id), ['pkg:web-lookup']);
+  // 開くと: 棚に出て、運営の画面も「棚に出ています」。押した先は、パッケージの中。
+  const anyone = shelfApi(w, null, CHAINS_OPEN);
+  const [card] = await cardsOf(anyone, 'learn');
+  assert.deepEqual([card.id, card.title, card.position, card.target], [TYPE.id, TYPE.title, 1, '/noah/ready/agent?id=pkg%3Aeve-shirabe-gakushu&pos=1']);
+  assert.deepEqual(card.runs, ['provider']);
+  assert.equal((await shelfApi(w, REVIEWER, CHAINS_OPEN).get('?state=1')).body.cards.find((row) => row.id === TYPE.id).listed, true);
+  // 工程は役割の順。役割の名前と、前の工程の成果の取り出し方は、Eve の型の枠から。2 つ目の Agent は読み取りだけでない道具を持つので、最初の 1 回は確かめて押す。
+  assert.deepEqual(card.steps, [
+    { role: '調べる', kind: 'agent', agent: { id: familyId(1), name: 'Agent 1' }, tool: 'lookup', sends: { from: 'person' }, consumes: ['topic'], produces: 'cited-report', press: 'start' },
+    { role: '読む', kind: 'agent', agent: { id: familyId(2), name: 'Agent 2' }, tool: 'read_page', sends: { from: 'previous', material: 'cited-report', pick: 'url' }, consumes: ['cited-report'], produces: 'cited-text', press: 'confirm' },
+  ]);
+  // 応答に、本人の ID・依頼の中身・接続先の host は無い。
+  const body = JSON.stringify((await anyone.get()).body);
+  for (const secret of [REVIEWER, '保育園 申し込み', hostOf(1), hostOf(2)]) assert.ok(!body.includes(secret), secret);
+});
+
+void test('1 工程のカードの工程: 役割の名前は無く、本人が入れて始める。行き先は、今まで通り、その道具の入力欄', async (t) => {
+  const w = await shelved(t);
+  const [card] = await cardsOf(shelfApi(w, null), 'earn');
+  assert.equal(card.target, `/noah/ready/agent?id=${encodeURIComponent(familyId(1))}&tool=lookup&from=pkg%3Aweb-lookup&pos=1`);
+  assert.deepEqual(card.steps, [{ role: null, kind: 'agent', agent: { id: familyId(1), name: 'Agent 1' }, tool: 'lookup', sends: { from: 'person' }, consumes: ['topic'], produces: 'cited-report', press: 'start' }]);
+});
+
+void test('パッケージの中（?id=）: 棚が見える人に、工程と渡す物・受け取る物を返す。札の図は、審査者か NOAH_EXPLAIN_PUBLIC の時だけ', async (t) => {
+  const w = await shelved(t);
+  const guest = await shelfApi(w, null, CHAINS_OPEN).get(`?id=${encodeURIComponent(TYPE.id)}`);
+  assert.equal(guest.status, 200);
+  assert.deepEqual([guest.body.title, guest.body.give, guest.body.get, guest.body.shelf, guest.body.steps.map((step) => step.role), 'explanation' in guest.body],
+    [TYPE.title, TYPE.give, TYPE.get, 'learn', ['調べる', '読む'], false]);
+  assert.ok(!JSON.stringify(guest.body).includes(hostOf(2)));
+  assert.ok((await shelfApi(w, null, CHAINS_OPEN, { explainPublic: true }).get(`?id=${encodeURIComponent(TYPE.id)}`)).body.explanation.steps.length > 0);
+  assert.ok((await shelfApi(w, REVIEWER, CHAINS_OPEN).get(`?id=${encodeURIComponent(TYPE.id)}`)).body.explanation.steps.length > 0);
+  // 棚に出ていないカード（つなぐ切り替えが閉）・棚が閉じている時は、見つからない。
+  assert.equal((await shelfApi(w, null).get(`?id=${encodeURIComponent(TYPE.id)}`)).status, 404);
+  assert.equal((await shelfApi(w, null, OPEN).get(`?id=${encodeURIComponent('pkg:web-lookup')}`)).status, 404);
+});
+
+// --- 画面 ---
+
+const card = (change = {}) => ({
+  id: 'pkg:web-lookup', shelf: 'earn', topic: 'research', topicLabel: '調査', title: 'Web で調べる', promise: '調べたい事を入れると、出典つきの結果が返ります。', give: '調べたい事', get: '出典つきの結果',
+  priceHint: null, advice: false, runs: ['provider'], ownerSteps: 0, ownerMinutes: 1, position: 1, why: 'operator', numbers: null,
+  target: '/noah/ready/agent?id=mcp-registry%3Atest.provider%2Fagent-1&tool=lookup&from=pkg%3Aweb-lookup&pos=1',
+  steps: [{ role: null, kind: 'agent', agent: { id: familyId(1), name: 'Agent 1' }, tool: 'lookup', sends: { from: 'person' }, consumes: ['topic'], produces: 'cited-report', press: 'start' }],
+  ...change,
+});
+const chainCard = card({
+  id: TYPE.id, shelf: 'learn', topic: 'study', topicLabel: '勉強', title: TYPE.title, promise: TYPE.promise, give: TYPE.give, get: TYPE.get, target: '/noah/ready/agent?id=pkg%3Aeve-shirabe-gakushu&pos=1',
+  steps: [
+    { role: '調べる', kind: 'agent', agent: { id: familyId(1), name: 'Agent 1' }, tool: 'lookup', sends: { from: 'person' }, consumes: ['topic'], produces: 'cited-report', press: 'start' },
+    { role: '読む', kind: 'agent', agent: { id: familyId(2), name: 'Bureau' }, tool: 'read_page', sends: { from: 'previous', material: 'cited-report', pick: 'url' }, consumes: ['cited-report'], produces: 'cited-text', press: null },
+  ],
+});
+const shelves = (earn, learn, life = []) => ({ shelves: [{ id: 'earn', name: '稼ぐ・仕事を省く', cards: earn }, { id: 'learn', name: '教育', cards: learn }, { id: 'life', name: '暮らし', cards: life }] });
+const MODULES = { '@/lib/noah-shelf-view': shelfView };
+const rowScreen = (reply) => screen({ modules: MODULES, fetch: async () => (typeof reply === 'function' ? reply() : reply) });
+
+void test('ホームの列: 棚の段の順に 1 列で並べ、カードに棚・名前・何をするか・中の Agent（役割の順）・押す所 1 つ', async () => {
+  const ui = rowScreen({ body: shelves([card()], [chainCard]) });
+  const row = ui.mount('components/noah-package-row.tsx');
+  await row.flush();
+  assert.deepEqual(ui.calls.map((call) => call.url), ['/api/noah/shelf']);
+  const text = row.text();
+  assert.ok(text.startsWith('パッケージ1 つの仕事を、最後までやる組合せです。'), text);
+  const articles = row.find('article');
+  assert.equal(articles.length, 2);
+  const first = row.text(articles[0]), second = row.text(articles[1]);
+  for (const part of ['稼ぐ・仕事を省く', 'Web で調べる', '調べたい事を入れると、出典つきの結果が返ります。', 'Agent 1', '始める']) assert.ok(first.includes(part), part);
+  for (const part of ['教育', '2 つの工程をつなぐ', TYPE.title, '調べる', 'Agent 1', '→', '読む', 'Bureau', '中を見る']) assert.ok(second.includes(part), part);
+  const agents = row.text(row.nodes(articles[1]).find((node) => node.type === 'ol'));
+  // アイコンは Agent の名前の最初の字（A・B）。役割の順に、アイコン・役割・名前が並ぶ（題に同じ語があるので、中の Agent の並びだけで見る）。
+  assert.equal(agents, 'A調べるAgent 1→B読むBureau');
+  // 押す所: 仕事の名前はパッケージの中。1 工程のカードの「始める」は道具の入力欄、つなぐカードの「中を見る」はパッケージの中。
+  const links = (article) => row.nodes(article).filter((node) => node.type === 'a').map((node) => [row.text(node), node.props.href]);
+  assert.deepEqual(links(articles[0]), [['Web で調べる', '/noah/ready/agent?id=pkg%3Aweb-lookup&pos=1'], ['始める', card().target]]);
+  assert.deepEqual(links(articles[1]), [[TYPE.title, '/noah/ready/agent?id=pkg%3Aeve-shirabe-gakushu&pos=1'], ['中を見る', '/noah/ready/agent?id=pkg%3Aeve-shirabe-gakushu&pos=1']]);
+  // 中の Agent は、読み上げで「中の Agent（役割の順）」の並びになる。
+  assert.deepEqual(row.find('ol').map((node) => node.props['aria-label']), ['中の Agent（役割の順）', '中の Agent（役割の順）']);
+});
+
+void test('ホームの列: 読んでいる間は高さを取り、閉じている・読めない・載る物が無い時は、何も出さない', async () => {
+  let release;
+  const pending = new Promise((done) => { release = done; });
+  const ui = rowScreen(async () => { await pending; return { body: shelves([card()], []) }; });
+  const row = ui.mount('components/noah-package-row.tsx');
+  assert.equal(row.find('section')[0]?.props['aria-busy'], 'true', '読んでいる間');
+  release();
+  await row.flush();
+  assert.equal(row.find('article').length, 1);
+  for (const reply of [{ status: 404, body: { error: '見つかりません。' } }, { status: 503, body: {} }, { body: shelves([], []) }, { body: {} }]) {
+    const empty = rowScreen(reply).mount('components/noah-package-row.tsx');
+    await empty.flush();
+    assert.equal(empty.text(), '', JSON.stringify(reply));
+  }
+});
+
+void test('パッケージの中の画面: 役割ごとの Agent と順番・各 Agent へ送る物・あなたが押す所。1 工程なら「始める」で道具の入力欄', async () => {
+  const view = (detail) => {
+    const ui = screen({ modules: MODULES, fetch: async () => detail });
+    return { ui, page: ui.mount('components/noah-package-page.tsx', { id: detail.body?.id ?? 'pkg:none' }) };
+  };
+  const chainDetail = { body: { id: TYPE.id, title: TYPE.title, summary: TYPE.promise, give: TYPE.give, get: TYPE.get, shelf: 'learn', familyId: familyId(1), tool: 'lookup', steps: chainCard.steps } };
+  const { ui, page } = view(chainDetail);
+  await page.flush();
+  assert.deepEqual(ui.calls.map((call) => call.url), [`/api/noah/shelf?id=${encodeURIComponent(TYPE.id)}`]);
+  const text = page.text();
+  for (const part of ['教育', '2 つの工程をつなぐ', TYPE.title, TYPE.promise, `渡す物${TYPE.give}`, `受け取る物${TYPE.get}`, '役割ごとの Agent と順番',
+    '1 番目調べる', 'Agent 1lookup', `Agent へ送る物あなたが入れる物（${TYPE.give}）`, 'あなたが押す所あなたが入れて、「始める」を押す',
+    '2 番目読む', 'Bureauread_page', 'Agent へ送る物前の工程の「出典つきレポート」の、最初の URL', 'あなたが押す所なし（自動で進む）',
+    'Agent へ送るのは、ここに書いた物だけです。あなたの名前やアカウントは送りません。']) assert.ok(text.includes(part), part);
+  assert.ok(text.indexOf('1 番目') < text.indexOf('2 番目'));
+  // つなぐカードを続けて動かす「始める」は、task 126 の 3.3。ここでは出さない。
+  assert.equal(page.find('a').filter((node) => page.text(node) === '始める').length, 0);
+  // 1 工程のカード: 「始める」で、その道具の入力欄（カードから来た印 from 付き）。
+  const one = view({ body: { id: 'pkg:web-lookup', title: 'Web で調べる', summary: '調べたい事を入れると…', give: '調べたい事', get: '出典つきの結果', shelf: 'earn', familyId: familyId(1), tool: 'lookup', steps: card().steps } });
+  await one.page.flush();
+  assert.deepEqual(one.page.find('a').filter((node) => one.page.text(node) === '始める').map((node) => node.props.href),
+    [`/noah/ready/agent?id=${encodeURIComponent(familyId(1))}&tool=lookup&from=pkg%3Aweb-lookup`]);
+  const missing = view({ status: 404, body: { error: 'カードが見つかりません。' } });
+  await missing.page.flush();
+  assert.ok(missing.page.text().includes('見つかりません。'));
+});
+
+void test('ホーム: 棚が誰にでも開いている時だけ、単発の一覧の上に列を出す。探している・絞っている・本人用の画面では出さない', () => {
+  const modules = (open) => ({
+    './noah-pin-home': { default: () => ({ type: 'main', props: { children: 'PIN HOME' }, key: null }) },
+    './noah-companion-tutorial': { default: () => null },
+    './noah-shelf-open': { useNoahShelfOpen: () => open },
+    // 列は、読み込みを後にする部品（next/dynamic）。ここでは、置かれた場所だけを見る。
+    'next/dynamic': { default: () => () => ({ type: 'section', props: { children: 'PACKAGE ROW' }, key: null }) },
+  });
+  const home = (open, options = {}) => screen({ modules: modules(open), ...options }).mount('components/noah-home.tsx', { mode: options.mode ?? 'public' }).text();
+  assert.equal(home(true), 'PACKAGE ROWPIN HOME', '列は単発の一覧の上');
+  assert.equal(home(false), 'PIN HOME', '閉じている間は出さない（棚を読みに行かない）');
+  assert.equal(home(true, { search: '?q=保育園' }), 'PIN HOME', '探している間は出さない');
+  assert.equal(home(true, { search: '?collectionSource=discovered' }), 'PIN HOME', '「新しく見つかった」などで絞っている間は出さない');
+  assert.equal(home(true, { mode: 'local' }), 'PIN HOME', '本人用の画面では出さない');
+});
