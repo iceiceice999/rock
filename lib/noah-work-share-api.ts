@@ -208,7 +208,10 @@ export function createNoahWorkShareApi(deps: WorkShareApiDependencies) {
       const { row, plan } = await store.order(item.id);
       const lots = await store.lotStates(item.id, now());
       const ledger = await store.orderLedger(item.id);
+      // 検収の前の仕事は、今の進み具合（何が足りないか・会社が決める問い）を出す。
+      const review = row.state === 'accepted' ? reviewWork(plan, lots, await store.answers(item.id), await store.decisions(item.id)) : null;
       orders.push({
+        review: review ? { passed: review.passed, reasons: review.reasons, split: review.human.split, waiting: review.human.waitingTasks } : null,
         id: row.id, state: row.state, revision: row.revision, title: row.title, orderRef: row.order_ref, channel: row.channel,
         offerName: plan.offer.name, postingUrl: plan.posting.url, acceptedAt: row.accepted_at, reviewedAt: row.reviewed_at,
         deliveredAt: row.delivered_at, cancelledAt: row.cancelled_at, cancelReason: row.cancel_reason, outputDigest: row.output_digest,

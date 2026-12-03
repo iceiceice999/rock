@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 268,
+    "tableCount": 274,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 191,
+    "tableCount": 197,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -135,6 +135,12 @@
       "noah_trial_channels",
       "noah_trial_entries",
       "noah_trial_reports",
+      "noah_work_contributions",
+      "noah_work_decisions",
+      "noah_work_lots",
+      "noah_work_members",
+      "noah_work_orders",
+      "noah_work_tasks",
       "remote_ai_rate_cards",
       "remote_ai_text_executions",
       "remote_ai_text_inputs",
@@ -218,8 +224,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 47,
-    "latestMigration": "0066_noah_reward_scenarios.sql",
+    "migrationCount": 48,
+    "latestMigration": "0069_noah_work_share.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -343,6 +349,12 @@
           "noah_trial_channels",
           "noah_trial_entries",
           "noah_trial_reports",
+          "noah_work_contributions",
+          "noah_work_decisions",
+          "noah_work_lots",
+          "noah_work_members",
+          "noah_work_orders",
+          "noah_work_tasks",
           "sky_a2a_agent_connections",
           "sky_activation_codes",
           "sky_agent_settings",
@@ -398,7 +410,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 121
+        "tableCount": 127
       },
       {
         "id": "marketplace",
@@ -586,6 +598,12 @@
         "noah_trial_channels",
         "noah_trial_entries",
         "noah_trial_reports",
+        "noah_work_contributions",
+        "noah_work_decisions",
+        "noah_work_lots",
+        "noah_work_members",
+        "noah_work_orders",
+        "noah_work_tasks",
         "remote_ai_rate_cards",
         "remote_ai_text_executions",
         "remote_ai_text_inputs",
@@ -663,8 +681,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0066_noah_reward_scenarios.sql",
-      "tableCount": 191,
+      "expectedAppliedThrough": "0069_noah_work_share.sql",
+      "tableCount": 197,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

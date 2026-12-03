@@ -86,6 +86,8 @@ void test('public menu has one home entry and no separate discovery or timeline 
     ['Agent管理','/noah/manage/store'],
     ['利用状況・クラウド','/noah/manage/cloud'],
     ['端末・接続','/noah/manage/connections'],
+    // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
+    ['仕事・配給','/noah/manage/share'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);

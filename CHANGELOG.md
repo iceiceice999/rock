@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Noah: 仕事を取ってくる Agent（公開の募集 → 条件 → 提案の下書きで止める。応募・送信はしない）と、受けた仕事を人と端末に分けて回し、1 件ごとの貢献（検証を通った計算・人の工程・紹介・判断）を台帳に残す一周。右上の「…」に「仕事・配給」（仕事に参加する・スマホで参加する・仕事と配給の記録）。配給への反映はしない。`lib/noah-work-share*.ts`・`drizzle/0069_noah_work_share.sql`・`docs/services/noah-work-share.md`（指示書 160 の 4.10、PR 番号は作成後に記入）。
 - WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
 

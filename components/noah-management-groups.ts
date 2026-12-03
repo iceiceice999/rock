@@ -1,4 +1,4 @@
-import { BarChart3, Bot, Cable } from 'lucide-react';
+import { BarChart3, Bot, Cable, Handshake } from 'lucide-react';
 
 export const noahManagementGroups = [
   {
@@ -31,6 +31,15 @@ export const noahManagementGroups = [
       ['pair', '端末の追加・解除'],
       ['mac', 'Mac Runnerの接続承認'],
       ['registration', '外部サービスの登録確認'],
+    ],
+  },
+  {
+    // 仕事を取ってくるAgentが取った仕事に、人と端末で参加する（指示書 160 の 4.10。docs/services/noah-work-share.md）。
+    id: 'share', label: '仕事・配給', Icon: Handshake,
+    items: [
+      ['join', '仕事に参加する'],
+      ['phone', 'スマホで参加する'],
+      ['ledger', '仕事と配給の記録'],
     ],
   },
 ] as const;
