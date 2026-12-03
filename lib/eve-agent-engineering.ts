@@ -1,6 +1,6 @@
 import { noahTerminalTemplate } from './noah-terminal-template.ts';
 import { parseNoahAgentManifest } from './noah-agent-upload.ts';
-import { NOAH_MODELS } from './noah-model-catalog.mjs';
+import { NOAH_MODELS, isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import { TERMINAL_MODELS } from './noah-terminal-contract.mjs';
 
 const workloads = ['extract', 'classify', 'synthesize', 'plan'] as const;
@@ -11,7 +11,7 @@ export type EngineeringRules = {
 };
 export type EngineeringSelection = { model: string; reason: string };
 // Unfiltered models are used only when the owner names them, never by this comparison.
-export const engineeringModels = NOAH_MODELS.filter(model => TERMINAL_MODELS.includes(model.id) && !model.unfiltered);
+export const engineeringModels = NOAH_MODELS.filter(model => TERMINAL_MODELS.includes(model.id) && !isNoahUnfilteredModelName(model.id));
 
 function fields(value: unknown, keys: string[]): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
