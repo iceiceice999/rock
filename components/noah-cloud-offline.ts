@@ -202,6 +202,8 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
     if (!sent) { retryLater(item.jobId, true); return 'offline'; }
     if (sent.ok && sent.json) { settle(item.jobId, item.ownerScope, record(sent.data.job) ? sent.data.job.state : 'queued'); return 'sent'; }
     if (sent.ok) { retryLater(item.jobId, true); return 'later'; }
+    // 読んだ後にサインアウトされた: 断られたのではない。消さずに、本人が戻った時に送る。
+    if (sent.status === 401) { retryLater(item.jobId, false); return 'later'; }
     if (sent.status === 409 && sent.data.confirmationRequired === true) { mark(item.jobId, 'confirm'); return 'confirm'; }
     if (sent.status >= 400 && sent.status < 500) {
       // サーバーが断った。Work に失敗として残した時は、履歴に出るので、ここからは消す。残さなかった時は、本文を失わないよう残す。

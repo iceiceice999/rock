@@ -188,6 +188,13 @@ void test('server errors and unreadable answers are retried later with the same 
   [kept] = d.book.queued('scope-a', project);
   assert.equal(kept, undefined);
   assert.deepEqual(d.posts().map(call => call.body.jobId), [id(1), id(1)]);
+
+  // 読んだ後にサインアウトされた（POST が 401）: 断られたのではないので、消さずに後で送る。
+  const signedOut = device(call => (call.method === 'GET' ? { body: { ownerScope: 'scope-a', jobs: [] } } : { status: 401, body: { error: 'Noahを読み直して利用を開始してください。' } }));
+  signedOut.book.put(item());
+  assert.deepEqual(await signedOut.book.flush(), { sent: [], confirm: [], rejected: [], offline: false });
+  const [waiting] = signedOut.book.queued('scope-a', project);
+  assert.equal(waiting.state, 'waiting'); assert.equal(waiting.attempts, 1); assert.equal(waiting.error, undefined);
 });
 
 void test('two flushes at once send once, and a tab without the send lock does not send', async () => {
