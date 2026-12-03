@@ -6,10 +6,13 @@ import NoahLoading from './noah-loading';
 import NoahCompanionTutorial from './noah-companion-tutorial';
 import type { ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
+import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
 // Search and legacy timeline anchors use the same home, without replacing it.
 export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode }) {
   const params = useSearchParams();
+  // 頭の検索欄で打っている途中の語（あれば）を、URL の語より先に使う。
+  const query = useNoahLiveSearch((params.get('q') ?? params.get('collectionQuery') ?? '').slice(0, 200));
   const packageKey = params.get('package')?.slice(0, 256), model = packageKey ? null : params.get('model')?.slice(0, 200);
   if (packageKey || model) {
     const back = new URLSearchParams(params.toString());
@@ -19,11 +22,17 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
     return <MarketDetail key={`${packageKey ?? ''}:${model ?? ''}`} initialPackageKey={packageKey ?? null}
       initialModel={model ?? null} detailsOnly returnHref={returnHref} />;
   }
-  const query = (params.get('q') ?? params.get('collectionQuery') ?? '').slice(0, 200);
   const source = params.get('collectionSource') ?? '';
   function clearQuery() {
     const url = new URL(window.location.href);
+    const inUrl = url.searchParams.has('q') || url.searchParams.has('collectionQuery');
     url.searchParams.delete('q'); url.searchParams.delete('collectionQuery');
+    // 打っている途中の語だけで絞っていた時は、ページを読み直さずに、欄と一覧を元に戻す。
+    if (!inUrl && typeof document.querySelectorAll === 'function') {
+      for (const input of document.querySelectorAll<HTMLInputElement>('input[type="search"][name="q"]')) input.value = '';
+      announceNoahSearch('');
+      return;
+    }
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
   return <>
