@@ -45,5 +45,5 @@
 
 - ある: 項目の判定・入れる計画・覚える計画（純関数）と、ブラウザの画面を読む・書く部品（`lib/noah-autofill-*.ts`）。試験 12 件と、本物の Chrome での確認（`scripts/test-noah-autofill-browser.mjs`、390px・1280px）。値は全部、作り物。
 - 試作がある: PC の Chrome の拡張機能（`toolkits/noah-autofill-extension/`。Noah とは通信しない。重要な項目はメモリだけに置く）。調べた事と続きの手順は[引き継ぎの報告書](../noah/autofill-everywhere-handover.md)。
-- 無い: iPhone と Android に入れる部品（Safari の拡張・iOS の AutoFill 拡張・Android のサービス）、登録情報を端末へ渡す API、重要な段の保存先、ON/OFF と契約の確認、確認の画面。本人の回答（[task 147](../../codex/tasks/147-noah-autofill-everywhere.md) の質問）の後に作る。
+- 無い: iPhone と Android に入れる部品（Safari の拡張・iOS の AutoFill 拡張・Android のサービス）、登録情報を端末へ渡す API、重要な段の保存先、ON/OFF と契約の確認、確認の画面。本人の回答（[task 156](../../codex/tasks/156-noah-autofill-everywhere.md) の質問）の後に作る。
 - 登録情報の項目を増やす変更（姓と名を分ける・郵便番号・パスポートなど）は、まだ `lib/noah-profile-contract.ts` に入れていない。今の 1 行の氏名・住所は `vaultFromProfileFields` が読み替える。

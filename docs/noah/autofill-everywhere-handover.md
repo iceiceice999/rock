@@ -1,6 +1,6 @@
 # どこでも自動入力 — 引き継ぎの報告書（2026-12-04、Fable から Opus へ）
 
-この文書だけ読めば続きができるように書いた。作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/147-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
+この文書だけ読めば続きができるように書いた。作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/156-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
 
 ## 0. 3 行のまとめ
 
@@ -148,7 +148,7 @@
 
 ### 6.3 文書
 
-`docs/services/noah-autofill-everywhere.md`（仕様）、`codex/tasks/147-noah-autofill-everywhere.md`（task と質問）、`docs/structure/07` の先頭の 1 行、`docs/structure/04` の先頭の 1 段落、`codex/tasks/00-index.md` の 147 の行、`CHANGELOG.md` の先頭の 1 行、この報告書。
+`docs/services/noah-autofill-everywhere.md`（仕様）、`codex/tasks/156-noah-autofill-everywhere.md`（task と質問）、`docs/structure/07` の先頭の 1 行、`docs/structure/04` の先頭の 1 段落、`codex/tasks/00-index.md` の 156 の行、`CHANGELOG.md` の先頭の 1 行、この報告書。
 
 ## 7. 確かめた結果（2026-12-04、この作業環境）
 
@@ -173,11 +173,11 @@ NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_O
 
 ## 8. 本人に聞く事（16 個。括弧は、回答が無い時の既定案）
 
-全文は [task 147](../../codex/tasks/147-noah-autofill-everywhere.md) の「本人に聞く事」。要点: ①最初の端末（iPhone の Safari の拡張と PC の拡張）②iPhone では Safari と Noah のアプリの中だけで覚える形でよいか ③iPhone アプリを App Store に出してよいか・Apple Developer の登録はあるか ④個人番号は保存しないでよいか・弁護士に聞くか ⑤パスポートと口座を本人の鍵で暗号化してよいか ⑥普通の項目は 1 回の同意の後は聞かずに覚えてよいか ⑦入れる操作は「欄を押して 1 回」でよいか ⑧解約の後も見る・書き出す・消すをできるようにしてよいか ⑨料金は eSIM の月 800 円に含めるか ⑩登録情報の項目を増やしてよいか・パスポートのカメラ読み取り ⑪クラウドの Agent による代行申請もやるか ⑫「作り手側のメリット」は「Noah で登録」ボタンの意味か ⑬カードは対象外でよいか ⑭家族の分 ⑮最初は日本の書き方だけでよいか ⑯Android は RockstarOS だけか、Google Play にも出すか。
+全文は [task 156](../../codex/tasks/156-noah-autofill-everywhere.md) の「本人に聞く事」。要点: ①最初の端末（iPhone の Safari の拡張と PC の拡張）②iPhone では Safari と Noah のアプリの中だけで覚える形でよいか ③iPhone アプリを App Store に出してよいか・Apple Developer の登録はあるか ④個人番号は保存しないでよいか・弁護士に聞くか ⑤パスポートと口座を本人の鍵で暗号化してよいか ⑥普通の項目は 1 回の同意の後は聞かずに覚えてよいか ⑦入れる操作は「欄を押して 1 回」でよいか ⑧解約の後も見る・書き出す・消すをできるようにしてよいか ⑨料金は eSIM の月 800 円に含めるか ⑩登録情報の項目を増やしてよいか・パスポートのカメラ読み取り ⑪クラウドの Agent による代行申請もやるか ⑫「作り手側のメリット」は「Noah で登録」ボタンの意味か ⑬カードは対象外でよいか ⑭家族の分 ⑮最初は日本の書き方だけでよいか ⑯Android は RockstarOS だけか、Google Play にも出すか。
 
 ## 9. 次にやる事（順番）
 
-1. 本人の回答を task 147 と `docs/structure/07` に書く。
+1. 本人の回答を task 156 と `docs/structure/07` に書く。
 2. main で `npm test` を単独で実行し、7 章の 36 件が今回の変更と無関係である事を確かめる。PR 本文に結果を書く。verify の後半も実行する。
 3. PR #187 を main の最新に合わせる。`CHANGELOG.md`・`docs/structure/04`・`07`・`00-index.md` は追記型なので、両側を残す。開いている PR が 20 本以上あり、task 146 は番号が 2 本重なっている（PR #171・#172）。147 が重なっていないか確かめる。
 4. 登録情報の項目を増やす（質問 10 の後）。`NOAH_PROFILE_FIELDS` に、姓・名・カナの姓名・ローマ字の姓名・郵便番号・都道府県・市区町村・番地・建物を任意の項目として足す。重要な項目は、本人の鍵（task 104）の後。
