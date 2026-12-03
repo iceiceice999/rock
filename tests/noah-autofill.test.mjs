@@ -246,6 +246,11 @@ void test('ambiguous groups stay empty instead of being guessed', () => {
   // 固定電話でハイフンが無い番号は、3 つに分けられない。
   const three = [input('電話番号', { name: 't1' }), input('', { name: 't2' }), input('', { name: 't3' })];
   assert.deepEqual(reasons(planAutofill({ origin: SITE, fields: three }, { phone: '0300001234' }, ON), three), { t1: 'format-unknown', t2: 'format-unknown', t3: 'format-unknown' });
+  // 3 つの箱の 1 つに本人の値がある時は、残りの箱にも入れない（混ぜない）。
+  const typedOne = [input('電話番号', { name: 't1', value: '03' }), input('', { name: 't2' }), input('', { name: 't3' })];
+  const mixed = planAutofill({ origin: SITE, fields: typedOne }, vault, ON);
+  assert.equal(mixed.fills.length, 0);
+  assert.deepEqual(reasons(mixed, typedOne), { t1: 'has-value', t2: 'has-value', t3: 'has-value' });
   // 国の選択肢に無い国は、近い物を選ばない。
   const country = [select('国籍', [{ value: '', text: '選択' }, { value: 'US', text: 'アメリカ合衆国' }], { name: 'nat' })];
   assert.deepEqual(reasons(planAutofill({ origin: SITE, fields: country }, vault, ON), country), { nat: 'no-option' });

@@ -354,10 +354,21 @@ export function planAutofill(
       plan.skipped.push({ index, reason: result, key: c.key });
       continue;
     }
-    const tier = autofillTier(c.key);
-    plan.fills.push({ index, key: c.key, tier, value: result.value });
-    if (tier === 'sensitive') plan.needsConfirm = true;
+    plan.fills.push({ index, key: c.key, tier: autofillTier(c.key), value: result.value });
   }
+  // 分かれた欄（電話 3 つ・年月日など）は、全部入れられる時だけ入れる。一部だけ入れて、本人が打った値と混ぜない。
+  const groups = new Map<AutofillKey, number[]>();
+  classes.forEach((c, index) => {
+    if (c.kind === 'fill' && c.part !== undefined) groups.set(c.key, [...(groups.get(c.key) ?? []), index]);
+  });
+  for (const [key, members] of groups) {
+    const blocked = plan.skipped.find(s => members.includes(s.index));
+    if (!blocked) continue;
+    for (const fill of plan.fills.filter(f => members.includes(f.index))) plan.skipped.push({ index: fill.index, reason: blocked.reason, key });
+    plan.fills = plan.fills.filter(f => !members.includes(f.index));
+  }
+  plan.skipped.sort((a, b) => a.index - b.index);
+  plan.needsConfirm = plan.fills.some(f => f.tier === 'sensitive');
   return plan;
 }
 

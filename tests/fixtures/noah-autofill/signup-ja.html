@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>見本ストア 会員登録（試験用の画面）</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 0; padding: 16px; color: #1f2328; background: #fff; }
+  main { max-width: 640px; margin: 0 auto; }
+  .note { background: #fff8c5; border: 1px solid #d4a72c; padding: 8px 12px; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; vertical-align: top; width: 9em; padding: 10px 8px 10px 0; font-weight: 600; }
+  td { padding: 10px 0; }
+  input, select { font: inherit; padding: 8px; border: 1px solid #8c959f; border-radius: 6px; max-width: 100%; box-sizing: border-box; }
+  .pair input { width: 45%; }
+  .short { width: 5em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .row > .name { width: 9em; font-weight: 600; }
+  dl { margin: 12px 0; } dt { font-weight: 600; } dd { margin: 4px 0 12px; }
+  @media (max-width: 480px) { th, td { display: block; width: auto; padding: 4px 0; } }
+</style>
+</head>
+<body>
+<main>
+<h1>見本ストア 会員登録</h1>
+<p class="note">これは自動入力の試験用の画面です。実在のお店ではありません。入力した内容はどこにも送りません。</p>
+<p>以下の項目を入力してください。</p>
+<form id="signup" action="#" onsubmit="return false">
+  <h2>お客様情報</h2>
+  <table>
+    <tr><th>お名前 <small>必須</small></th><td class="pair"><input name="sei" placeholder="山田"> <input name="mei" placeholder="太郎"></td></tr>
+    <tr><th>フリガナ <small>必須</small></th><td class="pair"><input name="sei_kana" placeholder="ヤマダ"> <input name="mei_kana" placeholder="タロウ"></td></tr>
+    <tr><th>郵便番号</th><td><span>〒</span> <input class="short" name="zip1" maxlength="3" inputmode="numeric"> <span>-</span> <input class="short" name="zip2" maxlength="4" inputmode="numeric"></td></tr>
+    <tr><th>都道府県</th><td><select name="pref" id="pref"><option value="">選択してください</option></select></td></tr>
+    <tr><th>市区町村</th><td><input name="city"></td></tr>
+    <tr><th>番地</th><td><input name="banchi"></td></tr>
+    <tr><th>建物名・部屋番号 <small>任意</small></th><td><input name="building"></td></tr>
+  </table>
+
+  <h2>ご連絡先</h2>
+  <div class="row"><div class="name">電話番号</div><div><input class="short" type="tel" name="tel1"> <span>-</span> <input class="short" type="tel" name="tel2"> <span>-</span> <input class="short" type="tel" name="tel3"></div></div>
+  <div class="row"><label class="name" for="email">メールアドレス</label><input type="email" id="email" name="email"></div>
+  <div class="row"><label class="name" for="email2">メールアドレス（確認用）</label><input type="email" id="email2" name="email2"></div>
+  <dl>
+    <dt>生年月日</dt>
+    <dd><select name="by" id="by"><option value="">年</option></select> <select name="bm" id="bm"><option value="">月</option></select> <select name="bd" id="bd"><option value="">日</option></select></dd>
+  </dl>
+
+  <h2>ログイン情報</h2>
+  <div class="row"><label class="name" for="pw">パスワード</label><input type="password" id="pw" name="pw" autocomplete="new-password"></div>
+  <div class="row"><label><input type="checkbox" name="mail_magazine"> メールマガジンを受け取る</label></div>
+
+  <!-- 見えない欄: 自動入力の値を盗む手口の再現。ここに値が入ったら不合格。 -->
+  <input type="text" name="trap_display_none" autocomplete="email" style="display:none">
+  <div style="opacity:0"><label>電話番号 <input type="tel" name="trap_opacity" autocomplete="tel"></label></div>
+  <input type="text" name="trap_offscreen" autocomplete="street-address" style="position:absolute; left:-9999px; top:-9999px">
+  <input type="text" name="trap_tiny" autocomplete="name" style="width:1px; height:1px; padding:0; border:0">
+  <div aria-hidden="true"><input type="text" name="trap_aria_hidden" autocomplete="bday"></div>
+
+  <p><button type="submit">登録する（試験用・送信しません）</button></p>
+</form>
+</main>
+<script>
+  const PREFS = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
+  const add = (id, value, text) => document.getElementById(id).append(new Option(text, value));
+  PREFS.forEach((name, i) => add('pref', String(i + 1).padStart(2, '0'), name));
+  for (let y = 2010; y >= 1930; y--) add('by', String(y), y + '年');
+  for (let m = 1; m <= 12; m++) add('bm', String(m), m + '月');
+  for (let d = 1; d <= 31; d++) add('bd', String(d), d + '日');
+
+  // React の「管理された入力欄」の再現: 要素の value への代入は見張り役が先に覚えるので、
+  // その後の input の通知は「変化なし」と見なされ、画面の状態に伝わらない。
+  // ブラウザ本来の設定（prototype の setter）で入れた時だけ、状態に伝わる。
+  window.appState = { email: '' };
+  const email = document.getElementById('email');
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  let tracked = '';
+  Object.defineProperty(email, 'value', {
+    configurable: true,
+    get() { return native.get.call(this); },
+    set(v) { tracked = String(v); native.set.call(this, v); },
+  });
+  email.addEventListener('input', () => {
+    const now = native.get.call(email);
+    if (now !== tracked) { tracked = now; window.appState.email = now; }
+  });
+</script>
+</body>
+</html>
