@@ -28,6 +28,3 @@
 .sky :global(.rock-bottom-note) { border-color: var(--sky-line); background: var(--sky-bg); }
 .sky :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 3px; }
 @media (max-width: 640px) { .sky :global(.rock-topbar) { padding-inline: 16px; } }
-/* 画面の一番下の案内の帯も、暗い表示では地の色に合わせる（白い帯だけが残っていた）。 */
-:global([data-theme="dark"]) .sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note) { background: transparent; border-color: var(--sky-line); color: var(--sky-muted); }
-:global([data-theme="dark"]) .sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note a) { color: var(--sky-text); }

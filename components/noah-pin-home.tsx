@@ -182,7 +182,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     if (!revenueAgents) return <NoahLoading variant="page" />;
     return <section className={styles.status} role="alert">
       <p>このAgentの詳細を読み込めませんでした。</p>
-      <Link href={timelineHref}>タイムラインへ戻る</Link>
+      <Link href={timelineHref}>{t('ホームへ戻る')}</Link>
     </section>;
   }
   const availableJobs=current?.page?.firstJobs?.filter((job):job is NoahFirstJob & {href:string}=>job.href!==null);

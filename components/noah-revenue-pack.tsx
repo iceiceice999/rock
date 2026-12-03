@@ -30,7 +30,7 @@ export function NoahRevenuePackDetail({ returnHref }: { returnHref: string }) {
     overviewTitle="商品案から、納品サンプルと提案書まで作る。"
     actionNote="依頼欄を開きます。初回は本人用の接続リンクが必要です。"
     facts={['本人用クラウド', '無料枠で実行', '3担当']}
-    intro={<Link className={detailStyles.back} href={returnHref}>タイムラインへ戻る</Link>}
+    intro={<Link className={detailStyles.back} href={returnHref}>ホームへ戻る</Link>}
     example="架空の店舗向けに、サービスの案と納品見本、提案書の下書きを作りたい。"
     uses={[
       { name: '商品設計', description: '依頼をもとに商品やサービスの案を整理します。' },
