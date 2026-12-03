@@ -176,4 +176,4 @@
 
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
 
-| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性を決める式と試験まで実装。調べた事・設計・残りは指示書（Opus が引き継ぐ）。本物のモデルでの生成と Mac への導入は未実施 |
+| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち |

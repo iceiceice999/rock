@@ -3,7 +3,7 @@
 2026-12-04 04:40（日本時間）に Claude（Fable 5.2）が書いた。本人の利用枠が少なくなったので、作業を止めて、調べた事と決めた事と残りを全部ここに書く。
 続きは Opus が、この 1 枚と `git log` を読んで進める。作業ブランチは `claude/noah-agent-characters`（main の `86e1bf6` から切った）。
 
-**今の状態を先に書く。** できているのは、キャラクターの属性を決める式と、その試験だけ（コミット `646b4a3`）。動画モデルの表・GIF を作る道具・画面とのつなぎ・Mac への導入は、まだ書いていない。本物のモデルでの生成は 1 本もしていない。
+**今の状態を先に書く（2026-12-04 05:30 更新）。** 5 章の (1)〜(5) と (7) は実装して試験した（10 章）。残りは、Mac への導入と本物のモデルでの生成（本人の許可待ち）と、(6) の R2 の置き場（本人の許可待ち）。本物のモデルでの生成は 1 本もしていない。
 
 ## 0. 本人の指示（2026-12-04 03:55。音声の書き起こし。括弧は Claude の読み）
 
@@ -317,3 +317,22 @@ e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458 4548313 tokeniz
 d6e524b3fffede1787a74e81b30976dce5400c4439ba64222168e607ed19e793 507591892 vae/diffusion_pytorch_model.safetensors
 total bytes 42260637120 files 21
 ```
+
+## 10. 進み具合（2026-12-04、Opus 5.5 が続きを実装）
+
+本人の指示（04:44）「実装までやって」。
+
+| 5 章の番 | 物 | 状態 |
+| --- | --- | --- |
+| (1) | `lib/noah-character-video.ts`（モデルの表・選ぶ式・試し作りから選ぶ式・測る式・記録の形・カードの動画への直し方） | 実装・試験 |
+| (2) | `scripts/noah-pin-video.mjs` に `ratio: '16:9'` と `stretch`（今までの 3:4 の結果は同じ） | 実装・試験 |
+| (3) | `scripts/noah-character-video.mjs`（作る道具。`npm run noah:character:make -- --id … --name …` か `--agents 一覧.json`） | 実装・ffmpeg の代わりの動画で通しの試験 |
+| (4) | `scripts/noah-character-video-setup.mjs`（`npm run noah:character:setup`） | 実装・純粋な部分を試験。**どこでも実行していない** |
+| (5) | `scripts/noah-character-video-middleware.mjs`（`/__noah/character-video`）・`lib/noah-character-video-client.ts`・`lib/noah-card-video.ts` の頭 | 実装・試験。入口の束（`createNoahInstallationsPlugin`）は main の `vite.config.ts` に入っていない（前から）ので、効くのはその束を動かす Mac だけ |
+| (6) | `lib/noah-character-videos.ts`・`data/noah-characters/library.json`（0 件）・`lib/noah-agent-directory-server.ts` | 少数をリポジトリに置く形まで。R2 は未着手 |
+| (7) | `docs/services/noah-agent-character.md`・07 の行・spec-115 の節・CHANGELOG | 書いた |
+
+試験: `tests/noah-agent-character.test.mjs`（9 件）・`tests/noah-character-video.test.mjs`（13 件）。関係する前からの試験 7 ファイル 59 件と、`npm run typecheck`・`repository:check`・`project:check`・`design:check` が通った。
+
+次の一手（本人が「Mac で入れて」と言った後）: 6 章の 1〜6。最初のコマンドは `npm run noah:character:setup`、次に `npm run noah:character:make -- --id project-test --name 確定申告の下書き --summary 税と会計の仕訳を作る`。
+
