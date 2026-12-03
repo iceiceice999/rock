@@ -180,7 +180,7 @@
 | 153 | [153-noah-pain-first-entrance.md](153-noah-pain-first-entrance.md) | 困りごとから選ぶ入口、話から道を出す口、部品のカードへの記入、負の台帳の保存 | 未着手 |
 | 154 | [154-agent-usability-study.md](154-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | 未着手 |
 | 155 | [155-eve-voice-device-check.md](155-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 未着手 |
-| 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |
+| 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | ✅ 2026-12-04 一部。PC の Noah に入れた（名前で選んだ時だけ・同意の後）。Pixel の Linux は合格の候補なし、OS は下書き。Mac・Pixel の実機は未完了。PR 未作成（束で渡した） |
 
 | 148 | [148-company-order-intake.md](148-company-order-intake.md) | 会社のサイトに、仕事を受ける入口（会社受注の受付）を作る。第 1 段は、受付・運営の画面・利用者の「届いています」まで。お金は動かさない | 未着手。決めは [docs/noah/decisions-delegated-20261204.md](../../docs/noah/decisions-delegated-20261204.md) |
 
