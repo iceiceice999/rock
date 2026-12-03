@@ -157,6 +157,16 @@ const extensionId = (dir) => Array.from(createHash('sha256').update(dir).digest(
 
 const expect = (results, name, pass, detail = '') => { results.push({ name, pass: !!pass, ...(pass ? {} : { detail: String(detail).slice(0, 300) }) }); };
 
+/**
+ * ボタンを押し、道具がその 1 回分の仕事（仕事・回数を数える・回数の表示を直す）を終えるまで待つ。
+ * 仕事は非同期なので、押した直後に画面を読むと、直る前の表示を読む事がある。枠が付ける #app の data-settled を待つ。
+ */
+async function pressAndSettle(page, selector) {
+  const before = Number((await page.getAttribute('#app', 'data-settled')) ?? 0);
+  await page.click(selector);
+  await page.waitForFunction((count) => Number(document.getElementById('app')?.dataset.settled ?? 0) > count, before, { timeout: 15_000 });
+}
+
 /** 道具ごとの仕事を、開発版のポップアップで確かめる。popup は道具の画面、page は試験のページ。 */
 const SCENARIOS = {
   'text-count': async ({ popup, results }) => {
@@ -183,7 +193,7 @@ const SCENARIOS = {
   'text-tools': async ({ popup, results }) => {
     await popup.selectOption('#kind', 'zenkaku-to-hankaku');
     await popup.fill('#in', 'ＡＢＣ１２３');
-    await popup.click('[data-action="convert"]');
+    await pressAndSettle(popup, '[data-action="convert"]');
     expect(results, '全角「ＡＢＣ１２３」が半角になる', (await popup.inputValue('#out')) === 'ABC123');
   },
   'page-outline': async ({ popup, results }) => {
@@ -201,11 +211,42 @@ const SCENARIOS = {
     await popup.waitForFunction(() => document.querySelector('[data-stat="rate"]').textContent === '1×');
     expect(results, '元の速さに戻る', (await page.evaluate(() => document.getElementById('v').playbackRate)) === 1);
   },
+  'dev-jwt': async ({ popup, results }) => {
+    const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    await popup.fill('#in', `Bearer ${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: '1234567890', name: '山田 花子', iat: 1700000000, exp: 1700003600 })}.c2lnbmF0dXJl`);
+    await pressAndSettle(popup, '[data-action="decode"]');
+    expect(results, 'JWT のヘッダーと中身が、読める形で出る（日本語の名前も）', (await popup.inputValue('#header')).includes('"alg": "HS256"') && (await popup.inputValue('#payload')).includes('"name": "山田 花子"'));
+    expect(results, '期限（exp）が日時で出て、切れている事が分かる', (await popup.textContent('[data-claim="exp"]')) === '2023-11-14T23:13:20.000Z' && (await popup.getAttribute('[data-stat="expired"]', 'data-value')) === 'yes');
+  },
+  'dev-regex': async ({ popup, results }) => {
+    await popup.fill('#pattern', '(\\d{3})-(\\d{4})');
+    await popup.fill('#in', '〒100-0001 と 150-0002');
+    await pressAndSettle(popup, '[data-action="test"]');
+    expect(results, '郵便番号の形が 2 か所に当たる', (await popup.textContent('[data-stat="count"]')) === '2');
+    expect(results, '当たった文字と、かっこの中身が出る', (await popup.textContent('[data-match="0"] [data-text]')) === '100-0001' && (await popup.textContent('[data-match="1"] [data-group="2"]')).endsWith('0002'));
+  },
+  'dev-timestamp': async ({ popup, results }) => {
+    await popup.fill('#in', '1700000000');
+    await pressAndSettle(popup, '[data-action="convert"]');
+    expect(results, '1700000000 秒は 2023-11-14T22:13:20Z', (await popup.textContent('[data-stat="iso"]')) === '2023-11-14T22:13:20.000Z' && (await popup.textContent('[data-stat="milliseconds"]')) === '1700000000000');
+    await popup.fill('#in', '2023-11-14T22:13:20Z');
+    await pressAndSettle(popup, '[data-action="convert"]');
+    expect(results, '日時から Unix 時刻に戻る', (await popup.textContent('[data-stat="seconds"]')) === '1700000000');
+  },
+  'dev-uuid': async ({ popup, results }) => {
+    await popup.fill('#count', '3');
+    await pressAndSettle(popup, '[data-action="make"]');
+    const ids = (await popup.inputValue('#out')).split('\n');
+    expect(results, 'UUID（版 4）が 3 個でき、全部違う', ids.length === 3 && new Set(ids).size === 3 && ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(id)), ids.join(' '));
+  },
 };
+
+/** 貼るだけで動く道具。入口のページの中でも、ポップアップと同じ場面で確かめる。 */
+const PASTE_ONLY = new Set(['dev-jwt', 'dev-regex', 'dev-timestamp', 'dev-uuid']);
 
 /** 無料の回数（試験では合計 2 回）と、有料の切り替えを確かめる。 */
 async function checkGate({ popup, results }) {
-  const convert = async (text) => { await popup.fill('#in', text); await popup.click('[data-action="convert"]'); };
+  const convert = async (text) => { await popup.fill('#in', text); await pressAndSettle(popup, '[data-action="convert"]'); };
   // 前の確かめで使った回数を消して、入れたばかりの状態から始める。
   await popup.evaluate(() => chrome.storage.local.clear());
   await popup.reload();
@@ -241,8 +282,12 @@ async function checkSite({ context, results, base, id, sources }) {
     await page.waitForSelector('#app[data-ready="1"]');
     if (id === 'text-count') {
       await page.fill('#text', 'こんにちは world');
-      await page.click('[data-action="count"]');
+      await pressAndSettle(page, '[data-action="count"]');
       expect(results, '入口のページの中で、道具が動く', (await page.textContent('[data-stat="chars"]')) === '11');
+    } else if (PASTE_ONLY.has(id)) {
+      const inner = [];
+      await SCENARIOS[id]({ popup: page, results: inner });
+      expect(results, '入口のページの中で、道具が動く', inner.length > 0 && inner.every((result) => result.pass), inner.filter((result) => !result.pass).map((result) => result.name).join(' / '));
     }
   }
   if (sources.variants?.length) {
@@ -251,7 +296,7 @@ async function checkSite({ context, results, base, id, sources }) {
     await page.waitForSelector('#app[data-ready="1"]');
     expect(results, '言葉ごとの入口は、その変換が選ばれた状態で開く', (await page.inputValue('#kind')) === variant.id);
     await page.fill('#in', variant.sample);
-    await page.click('[data-action="convert"]');
+    await pressAndSettle(page, '[data-action="convert"]');
     expect(results, '言葉ごとの入口で、ページに書いた例と同じ結果が出る', (await page.inputValue('#out')) === variant.result);
     expect(results, 'ページに、変換の例が書いてある', (await page.locator('.example').textContent()).includes(variant.result.split('\n')[0]));
   }
@@ -323,7 +368,7 @@ export async function checkToolSite({ base, out }) {
   const errors = [];
   const browser = await chromium.launch();
   const watch = (page) => page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
-  const count = async (page, text) => { await page.fill('#text', text); await page.click('[data-action="count"]'); };
+  const count = async (page, text) => { await page.fill('#text', text); await pressAndSettle(page, '[data-action="count"]'); };
   try {
     // 1. 売る設定が無い時（サーバーの本当の答え）
     let context = await browser.newContext({ locale: 'ja-JP' });
@@ -347,8 +392,15 @@ export async function checkToolSite({ base, out }) {
     expect(results, '道具のページは、390px の幅で横にはみ出さない', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.goto(`${root}/text-tools/t/zenkaku-to-hankaku`);
     await page.waitForSelector('#app[data-ready="1"]');
-    await page.fill('#in', 'ＡＢＣ１２３'); await page.click('[data-action="convert"]');
+    await page.fill('#in', 'ＡＢＣ１２３'); await pressAndSettle(page, '[data-action="convert"]');
     expect(results, '言葉ごとの入口は、その変換が選ばれた状態で開き、動く', (await page.inputValue('#kind')) === 'zenkaku-to-hankaku' && (await page.inputValue('#out')) === 'ABC123');
+    for (const id of PASTE_ONLY) {
+      const inner = [];
+      await page.goto(`${root}/${id}`);
+      await page.waitForSelector('#app[data-ready="1"]');
+      await SCENARIOS[id]({ popup: page, results: inner });
+      expect(results, `「${NOAH_TOOL_COPY[id].name.ja}」が、ページの中で動く`, inner.length > 0 && inner.every((result) => result.pass), inner.filter((result) => !result.pass).map((result) => result.name).join(' / '));
+    }
     await page.goto(`${root}/text-count/en`);
     expect(results, '英語のページは、英語で出る', (await page.locator('html').getAttribute('lang')) === 'en' && (await page.locator('h1').textContent()) === 'Character Counter');
     await page.goto(`${root}/legal`); await page.waitForSelector('#out[data-ready="1"]');
