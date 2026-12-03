@@ -2,10 +2,12 @@
 
 - Noahの小さな道具を、会社のサイトの `/tools` に並べた（一覧・道具ごとの入口・言葉ごとの入口・販売者の表示・買う・支払いの後。日本語と英語）。鍵の確かめ先 `/api/tools/license` と、売る設定 `/api/tools/config` を足した。Stripe の設定（`SMALL_TOOLS_*`）がそろうまでは売らず、Web の道具は無料で動く。本番用ビルドに Chromium でつなぎ 23 項目を確かめた。本物の決済・公開・売上はまだ無い（PR #169）。
 - 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
+- Noah の「お金を会社で受けてから配る形」の設計案を `docs/noah/drafts/company-receives-then-shares-20261204.md` に追加（下書き。決定ではない。3 通目の音声メモと今の設計のつき合わせ、本人への問い 21 件）（PR #170）。
 
 ## 2026-12-03
 
 - Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
+- Noah の Agent の家系図・エージェントエンジニアへの支援・計算量からの取り分・プロフィールカードの設計案を `docs/noah/drafts/agent-lineage-support-share-20261203.md` に追加（下書き。決定ではない。本人への問い 27 件）（PR #170）。
 - Noahの4分類の管理ページを本番の公開ルートに登録（PR #167）。
 - Noahの三点メニューから4つの管理ページを開き、各ページ内で管理項目を切り替えられるようにした。プロフィールの重複一覧を削除（PR #166）。
 - Noahの右上の三点メニューとプロフィールの管理先を4分類に揃えた（PR #165）。
