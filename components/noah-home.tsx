@@ -1,6 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import NoahPinHome from './noah-pin-home';
+import NoahCompanionTutorial from './noah-companion-tutorial';
 import type { ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
 // Search and legacy timeline anchors use the same home, without replacing it.
@@ -14,6 +15,7 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
   return <>
+    {mode === 'public' && !query && !source && !tools && <NoahCompanionTutorial/>}
     <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} showFirstJobs={mode === 'public' && !query}/>
     {tools}
   </>;

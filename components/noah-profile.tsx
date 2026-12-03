@@ -12,11 +12,21 @@ import { NoahHapticsSetting } from './noah-interaction';
 import { NoahLanguageSetting, useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
+import NoahCompanionProfile from './noah-companion-profile';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
-export default function NoahProfile(){
+export default function NoahProfile({ fromCompanion = false }: { fromCompanion?: boolean } = {}){
   const {t}=useNoahLocale();
 
   const state=useNoahProfile();
+  if (fromCompanion) {
+    if (state.profile?.companion) return <NoahCompanionProfile key={state.profile.ownerScope} profile={state.profile} companion={state.profile.companion} busy={state.busy} save={state.save} error={state.error}/>;
+    return <main className={styles.page}>
+      {!state.error && !state.guest && !state.profile && <NoahLoading label={t('保存情報を読み込んでいます…')}/>}
+      {state.error && <div className={styles.error} role="alert">{state.error} <button type="button" onClick={()=>void state.reload()}>{t('読み直す')}</button></div>}
+      {(state.guest || state.profile) && <p>{t('ホームのガチャで相棒に出会えます。')}</p>}
+      <Link className={styles.back} href="/noah"><ArrowLeft size={17}/>{t('ホームへ戻る')}</Link>
+    </main>;
+  }
   return <main className={styles.page}>
     <Link href="/noah" className={styles.back}><ArrowLeft size={17}/> {t("タイムライン")}</Link>
     <header className={styles.heading}><h1>{t("登録情報")}</h1><p>{t('次のAgentでも、入力は少なく。')}</p></header>

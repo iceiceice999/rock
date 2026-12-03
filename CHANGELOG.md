@@ -1,12 +1,44 @@
+## 2026-12-03
+
+- 拡張機能の作成・改修を依頼できる Codex エージェント `extension-builder` を `.codex/agents/` に追加し、Codex からの設定読み込みを確認（PR 未作成）。
+
+## 2026-12-02
+
+- Spiderに公開Torフィードの新着取込・根拠別の重複抑止を追加。Macで4配信元の実取得と本人への初回通知を確認（ローカル運用、PR未作成）。
+
+- Eveへ既存AgentのURL・コード・ファイルを渡し、既存の原本保存・リファクタ・結果確認から掲載申請へ進む入口を追加（task130、ローカル検証済み・PR未作成・未公開）。
+
+## 2026-12-01
+
+- Noahの相棒3体に作業・準備・完了の仕草と固有の台詞を追加。登録画面と仕事一覧で、実際の入力準備や依頼の状態を伝える（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
+
+- Noahの初回ガチャで相棒を迎え、呼び名の登録と対応サービスの入力確認へ同じ相棒が案内する導線を追加（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。
+
+## 2026-11-30
+
+- Noahの登録Agentに、許可済みフォームの検出・保存項目だけの自動入力・不一致時の自動送信停止を追加（`services/noah-registration-browser`、task136、PR未作成・本番未受入）。
+
+## 2026-11-29
+
+- モデル取込のSpider検査に危険な保存形式・外部コード読込の停止と、GGUF取得後/再利用/推論前の構造検査を追加（toolkits/spider-guard、toolkits/sky-linux-local、task77、[PR #134](https://github.com/iceiceice999/rock/pull/134)・本番未公開）。
+
+## 2026-11-28
+
+- Agent登録の前後にSpider検査を接続し、自動整理・固定テスト付き修正の採否、原本保持、検知表示と掲載用コピーの再検査を追加（lib/noah-registration-refactor.tsほか、task77、[PR #134](https://github.com/iceiceice999/rock/pull/134)・本番未公開）。
+
 ## 2026-11-26
 
-- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)）。
+- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)） 第259版公開・本番確認済み。main `34622c1031f0e90bc8fa224abbe01e8ac24342f3` と公開source `afbe784ab9587913f47398aa720bf61e5d9369ce` のtree `855e2f1128aa05ee99280fcd115a346df72e3319` が一致。
 
 - READMEの開発状況と設計書を公開第258版のホーム・Agent詳細に合わせ、収益明細と専用eSIMの確認範囲を更新。[PR #103](https://github.com/iceiceice999/rock/pull/103)
-- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。
+- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。 第258版公開、main `b7e4ccfc6b4eb676d0f11949a4740b2a7ebb8aec` とSitesソースのtree `49044254314da1b9ef2f5b30517630684df3bc46` を照合。全体CI成功、本番dotsy詳細で戻るリンク0・境界線0・ロゴから一覧への遷移を確認。
 
-- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。
-- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。
+- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。 第256版公開、main `415f31cb997d1fccb0351204e8767b9db9f2496e` とSitesのtree `3e2defcb13bd2884f863fe40c82711782e954f2d` を照合。本番390px/1280pxで自動追加を確認。
+- 各人が選んだAgentへの出資をeve.siの開発予算に結び付け、作者別Workの予約・実費と配当を確認する[ローカル試作と設計](docs/noah/agent-fund-trial.md)を更新（PR未作成）。
+
+- 自己資金でAgent別の利益分配を検証する[設計とローカル試算](docs/noah/agent-fund-trial.md)を追加。需要予測・模擬市場・外部市場Agentの検討範囲を記載（PR未作成）。
+
+- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。 第254版公開、main `78b59bb63c9fc02ef9c3ed461804c7226721a1ca` とSitesのtree `2b510137f339dc20d955643cb1540cc43d776e88` を照合し、本番の一覧1・タイムライン0を確認。
 
 - Noahの接続・登録・保存・審査から、既存のChatGPTサインインに移動して元の画面へ戻るようにした。選んだAgent・道具・依頼例を同じタブで引き継ぐ（[PR #91](https://github.com/iceiceice999/rock/pull/91)）。
 
@@ -25,6 +57,8 @@
 
 - NoahトップのMemoryがツール実行前の文章や空の要約で終了する回帰を修正。公式ツールの実行と成果ファイルを確認する試験を追加（task125、[PR #95](https://github.com/iceiceice999/rock/pull/95)）。
 
+- ローカルを本番第249版と画面コードが一致するmain `267ffe5f74` へ同期。未公開差分を保全し、ローカル一覧の不足テーブルと表示設定を修復、関連78試験成功（task138、PR未作成・本番変更なし）。
+
 - NoahのAgent詳細を共通の一画面構成へ統一。操作の設定の黒白切替を全画面へ共有し、研修動画の無音ループ・自然な境界・本人用Agentへのプラグイン追加を実装（task129、[PR #90](https://github.com/iceiceice999/rock/pull/90)）。
 
 - Noah Runnerの接続承認URLが公開ページ制限で404になる回帰を修正。接続コードの受け渡しと未知の配下URLの拒否を検証（task139、[PR #87](https://github.com/iceiceice999/rock/pull/87)）。
@@ -40,8 +74,27 @@
 
 
 
+- Noah共通画面の左サイドバーを撤去し、本文を1列に拡張。移動先を上部メニューに集約、390px/1280pxで横あふれなし（task129、PR未作成・未公開）。
+
+- ココナラ型の本人案件・運営案件を無料枠で試し、原資確保後に専用eSIMへ進む[実装設計と受入条件](docs/noah/esim-recurring-work-implementation.md)を追加（設計、PR未作成）。
+
+- eSIM・本人専用クラウドと先払いなしの継続収益を03・05・noah-own-device・spec-122へ接続。費用負担、予算停止、実入金と配分、継続率、実機受入の条件を記載（設計案、PR未作成）。
+
+- 利用開始前に1人あたりの月の収益を示す設計を05・spec-110へ追記。前提付き試算、確定平均・中央値、0円・赤字、費用と作業時間の扱いを定義（設計のみ、PR未作成）。
+
+- 研修Agentの画面構成を共通雛形にし、接続対応・収集・紹介・本人用Agent詳細へ展開。各Agent固有の表紙・接続/実行条件と評価IDを保持（task129、PR作成準備中・未公開）。
+
+- 表示モードをNoah全体へ共有し、公開・本人用Agent詳細、工程、入力欄、口コミの背景と文字にも適用。390px/1280pxの表示、本体5,570試験・型・lint・build・API検証成功（task129、PR未作成・未公開）。
+- 研修Agent詳細の黒白切替を操作の設定へ移動し、白モードの映像境界の黒帯を修正。関連26試験とスマホ／PC表示確認（task129、PR未作成・未公開）。
+- 研修Agentの映像を固定高から残りの表示高いっぱいへ拡大し、本文下の余白を解消。PC／スマホの一画面表示を確認（task129、PR未作成・未公開）。
+- 研修Agent詳細の映像下端をぼかし、黒白の背景へ自然につながるスクリーン表現に調整。390px／1280pxで表示確認（task129、PR未作成・未公開）。
+
 - 第243・244版の公開記録とAgentの受入状況を進捗台帳に反映。READMEの無料クラウド枠と設計案内のEve表記を更新（[task138](codex/tasks/138-cross-chat-sync.md)、[PR #83](https://github.com/iceiceice999/rock/pull/83)）。
 - avoado.siの公開画面を現mainのNoah・Eveの導線へ整理。旧企画の画面を410、未知の画面を404にし、旧URL転送・審査者限定・sitemapを整合（task139、[PR #81](https://github.com/iceiceice999/rock/pull/81)）。
+- 研修Agent詳細に黒白切替と無音自動ループ、本人用Agentへのプラグイン追加を実装。公開詳細の「Noahで使う」を撤去し、390×667px／1280×900pxの表示とローカル保存、全体verify成功（本体5,568成功・失敗0）を確認（task129、PR未作成・未公開）。
+- 研修Agent詳細をスクロールなしで見渡せる大きさへ調整。上部約30svhの動画・詳細・口コミ概要を390×667pxと1280×900pxで確認（task129、PR未作成・未公開）。
+
+- 研修Agent詳細を手描き構成に変更。全面スクリーン・名前とインストール・詳細・口コミの順にし、390px/1280pxの確認用データで表示と設定展開を確認、関連28試験成功（task129、PR未作成・未公開）。
 
 
 - 公開前のCodeQL指摘を受け、Noah収益パックの排他的ファイル作成・開いたファイルの検査と容量制限、登録試験の送信先照合を補強。既存出力の上書き防止とリンク拒否を回帰試験へ追加（[PR #80](https://github.com/iceiceice999/rock/pull/80)）。
