@@ -34,8 +34,9 @@
 .node[data-missing] { border-style: dashed; }
 .tag { display: inline-block; max-width: 100%; padding: 0 8px; border: 1px solid var(--lineage-line); border-radius: 999px; color: var(--lineage-muted); font-size: 11px; line-height: 1.7; }
 .name { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
-a.name { color: var(--lineage-link); text-decoration: underline; text-underline-offset: 3px; }
-a.name:focus-visible { outline: 2px solid var(--lineage-accent); outline-offset: 2px; }
+/* Noah の外枠の `.shell a { color: inherit; text-decoration: none }` と同じ強さだと、読み込みの順で負ける頁がある（組み合わせの詳細）。 */
+.lineage a.name { color: var(--lineage-link); text-decoration: underline; text-underline-offset: 3px; }
+.lineage a.name:focus-visible { outline: 2px solid var(--lineage-accent); outline-offset: 2px; }
 .meta { margin: 0; color: var(--lineage-muted); font-size: 12px; line-height: 1.6; }
 .abilities { margin-block-start: 6px; }
 .abilitiesLabel { display: block; color: var(--lineage-muted); font-size: 11px; font-weight: 650; line-height: 1.6; }
