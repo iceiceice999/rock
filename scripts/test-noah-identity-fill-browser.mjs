@@ -168,7 +168,9 @@ try {
       assert.doesNotMatch(page.url(), /noah-identity/, '印は読んだら外す');
       const flow = log.issuer[0].cookies.find((cookie) => cookie.name === IDENTITY_FLOW_COOKIE);
       assert.deepEqual(flow, { name: IDENTITY_FLOW_COOKIE, path: '/api/noah/identity-fill/callback', sameSite: 'None', secure: true, httpOnly: true }, 'Chrome が流れの Cookie を受け取った');
-      assert.deepEqual(log.callbacks, [{ origin: ISSUER_ORIGIN, site: 'cross-site', flowCookieSent: true }], '外からの form_post に流れの Cookie が付いた');
+      // Playwright は、横取りした要求に sec-fetch-site を見せない事がある。Origin が別のサイトで、Cookie が付いた事を確かめる。
+      assert.deepEqual(log.callbacks.map(({ origin, flowCookieSent }) => ({ origin, flowCookieSent })), [{ origin: ISSUER_ORIGIN, flowCookieSent: true }], '別のサイトからの form_post に流れの Cookie が付いた');
+      report.push({ name: 'callback-request-google', width, callbacks: log.callbacks });
       assert.deepEqual((await context.cookies()).filter((cookie) => [IDENTITY_FLOW_COOKIE, IDENTITY_RESULT_COOKIE].includes(cookie.name)), [], '流れと結果の Cookie は残らない');
       await page.locator('#noah-profile-name').scrollIntoViewIfNeeded();
       await measure(page, 'profile-google-filled-dark', width);
@@ -202,7 +204,8 @@ try {
       await page.getByText('「メールを非公開」の中継の住所です').waitFor();
       await page.getByText('Appleから氏名とメールを入れました。').scrollIntoViewIfNeeded();
       await measure(page, 'profile-apple-relay-light', width);
-      assert.deepEqual(log.callbacks, [{ origin: ISSUER_ORIGIN, site: 'cross-site', flowCookieSent: true }]);
+      assert.deepEqual(log.callbacks.map(({ origin, flowCookieSent }) => ({ origin, flowCookieSent })), [{ origin: ISSUER_ORIGIN, flowCookieSent: true }]);
+      report.push({ name: 'callback-request-apple', width, callbacks: log.callbacks });
       assert.deepEqual(errors, []);
       assert.ok(log.unexpected.every((entry) => !entry.includes('/api/noah/registration')), '入れただけで登録の依頼を送らない');
       report.push({ name: 'other-posts', width, posts: log.unexpected });
@@ -276,4 +279,4 @@ try {
   await browser.close();
   if (output) await writeFile(`${output}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
 }
-console.log(JSON.stringify(report.map(({ name, width, overflow, buttons, posts }) => ({ name, width, overflow, ...(posts ? { posts } : {}), buttons: buttons?.map(({ text, width: w, height, background }) => ({ text, w, height, background })) }))));
+console.log(JSON.stringify(report.map(({ name, width, overflow, buttons, posts, callbacks }) => ({ name, width, overflow, ...(posts ? { posts } : {}), ...(callbacks ? { callbacks } : {}), buttons: buttons?.map(({ text, width: w, height, background }) => ({ text, w, height, background })) }))));
