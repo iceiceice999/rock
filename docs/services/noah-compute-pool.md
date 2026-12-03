@@ -1,6 +1,6 @@
 # Noahのみんなの計算（計算枠の共有）
 
-状態（2026-12-04）　設計と実装。計算枠の台帳、余りを送る「おすそわけ」、共同の「みんなのタンク」、ロットに分けた配分、持ち主の違う端末どうしの相互検収、Linux・Mac・ブラウザーの参加プログラムを実装し、ローカルの試験で確かめた。既定は閉じている（`NOAH_COMPUTE_POOL` 未設定）。携帯の実機での受入、専用eSIMの実回線、一般向けの開始は未実施。全体の設計は[みんなの計算の設計書](../noah/compute-pool-design.md)。
+状態（2026-12-04）　設計と実装。計算枠の台帳、余りを送る「おすそわけ」、共同の「みんなのタンク」、ロットに分けた配分、持ち主の違う端末どうしの相互検収、Linux・Mac・ブラウザーの参加プログラム、受付を止めて片付ける `drain` を実装し、ローカルの試験（44件と30人40台の模擬）で確かめた。既定は閉じている（`NOAH_COMPUTE_POOL` 未設定）。携帯の実機での受入、専用eSIMの実回線、一般向けの開始は未実施。全体の設計は[みんなの計算の設計書](../noah/compute-pool-design.md)。
 
 「計算枠」「おすそわけ」「みんなのタンク」は画面での呼び名の候補（本人確認待ち）。数字（付与量・単価・期限・上限）はすべて設定値で、既定の候補を[設計書の8章](../noah/compute-pool-design.md#8-数字の候補と設定)に置く。
 
@@ -34,7 +34,8 @@
 
 | 設定 | 内容 |
 | --- | --- |
-| `NOAH_COMPUTE_POOL` | `on` で受付を開く。未設定は閉 |
+| `NOAH_COMPUTE_POOL` | `on` で受付を開く。`drain` は新しい依頼・端末・配布を止め、開いている依頼を期限で終わらせて枠を返す。未設定は閉 |
+| `NOAH_COMPUTE_POOL_COHORT` | 任意。台帳と仕事を分ける群の名前。既定 `main` |
 | `NOAH_COMPUTE_POOL_OWNER_SCOPES` | 任意。カンマ区切りの試験用ID。設定した時は、その人だけが参加できる（30人→100人→300人の試行用） |
 | `NOAH_COMPUTE_POOL_STARTER_POINTS` | はじめの枠（1人1回）。既定0 |
 | `NOAH_COMPUTE_POOL_MONTHLY_POINTS` | 月額契約がある人の月の基本枠。既定0 |
@@ -43,6 +44,6 @@
 
 ## 動作確認
 
-`node --experimental-strip-types --test tests/noah-compute-points.test.mjs tests/noah-compute-pool.test.mjs tests/noah-compute-pool-runner.test.mjs tests/noah-compute-pool-sim.test.mjs`。最後の1本は、30人・40台（うち不正3台・不安定4台）の模擬で、計算枠の保存と不正の検出を通しで確かめる。
+`node --experimental-strip-types --test tests/noah-compute-points.test.mjs tests/noah-compute-pool.test.mjs tests/noah-compute-pool-runner.test.mjs tests/noah-compute-pool-sim.test.mjs`。最後の1本は、30人・40台（うち不正3台・不安定4台）の模擬で、計算枠の保存と不正の検出を通しで確かめる。参加プログラムの試験は、別プロセスの参加プログラム3台がHTTPで依頼を仕上げる通し試験を含む。止め方と開く順番は[設計書の11章](../noah/compute-pool-design.md#11-運用)。
 
 [API](../../app/api/noah/shared-compute/pool/route.ts)・[台帳](../../lib/noah-compute-points.ts)・[配分と検収](../../lib/noah-compute-pool-store.ts)・[参加プログラム](../../public/noah-shared-compute/pool-runner.mjs)・[表](../../drizzle/0067_noah_compute_pool.sql)
