@@ -1,8 +1,40 @@
+## 2026-11-04
+
+- 本人の明示した分担に合わせ、[設計04](docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add)・図・機械可読契約を「Eveでビルド、Noahで自分の端末へAdd」に訂正。
+
+- 利用者・外部開発者がAgentを作り、別の人が自分の対応機器で使う方針と、作者・利用者の2アカウントで確認する条件を[設計04](docs/structure/04-eve-noa-amc-sky.md#eve-noah-creators)に追記。
+
+- Noah側のストア・接続・共有設計とEve側の用途・画面名を同期。端末ストアの合成試験と既存クラウド実行の別々の記録を[設計04](docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose)に明記。
+
+- Eveに仕事を頼む場面とNoahで専門Agentを作る場面を、miiのヨガの例で[役割設計](docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose)・構成図・READMEに明記。実装変更なし。
+
+## 2026-11-02 — NoahのAgent作成・Eve接続・使用量
+
+- `/noah` にAgent保存、Eve接続確認、有限のローカル試験実行、本人別Workの応答/usage・未確認状態・履歴を実装。実クラウド先は本人回答により未決。実モデル・Cloud・課金・公開・PR/main統合は未実施。接続/計測/予算の設計を設計04 §9に追加。専用11試験・実ブラウザ1試験・型/lint・全verify合格。
+
+## 2026-11-02 — Eve / Noahの役割設計
+
+- Eveを共通知能、Noahを専門Agentの構成役へ明確化。Skyを現行の独立構成から外し、設計04・全体図・名称・baseline/indexを同期。旧API/保存schema/証拠は維持。設計/要件/LLM整合と全verify合格（3599成功・0失敗・4skip、build/API含む）。設計更新のみ、PR/main統合・runtime移行・学習・公開は未実施。
+
+## 2026-11-02
+
+- NoahをRockstarOSの既存無料Cloudへ接続。実モデルの応答・445/67tokens・US$0.00・追加再送0を確認（local認証/合成契約）。新規クラウド契約なし。専用MLX gatewayは開発用、品質/本番認証は未受入。PR未作成。
+
+- Eve Adapt v0.2の教材生成（400/80/40行）、共通opt-in prompt、8層LoRA/AdamW/8回蓄積、新版会計・checkpoint/停止復旧を実装。`toolkits/eve-model/adapt/`。本学習・品質採用・GitHub保存/PRは未実施。
+
 # CHANGELOG — 内側の人向け更新ログ
 
 このファイルは「何日に何を変えたか」を残す場所です。製品の説明はREADME.md、仕組みの説明はdocs/structure/ にあります。Codexは日常作業でこのファイルを読む必要はありません（読むのは「以前どう変えたか」を調べる時だけ）。
 
 書き方: 新しい日付を上に足す。1件1〜3行。PR番号・main SHA・証拠へのリンクはここに残す。
+
+## 2026-11-02 — Eve LLM構造・学習設計v0.2
+
+- 本人依頼により、[LLM詳細](docs/llm-evaluation-architecture.md#eve-llm-structure-training) と `data/eve-llm-design.json` に1.5B追加学習/自社304M基盤の構造、教材、loss、recipe、独立評価、資源/復旧を具体化。設計保存のみ、PR/main統合・学習・取得・有料実行なし。設計/baseline/LLM/数値整合は合格、全verifyはsandbox localhost制約で停止。詳細は進捗JSON `eveLlmStructureTrainingDesign`。
+
+## 2026-11-02 — Eve仕事完遂の設計初稿
+
+- 本人の設計書作成指示により、[設計v0.1](docs/structure/04-eve-noa-amc-sky.md#eve-work-completion)と文章サービス仕様を追加。現品質FAIL、役割・Work状態・保存/編集/復旧・学習/評価・受入順を具体化。文書保存のみ、PR/main統合・新規学習・実機受入は未実施。design/baseline/typecheck/lint合格、全verifyは借用依存環境の2件で非成功（3591成功/4skip）。詳細は `data/project-status.json` の `eveWorkCompletionDesign`。
 
 ## 2026-11-01 — miiの声・指先入力（PR #311）
 

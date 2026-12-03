@@ -7,7 +7,7 @@
 | OS はいくつか | **一つ。** mii 用・スマホ用・Pro 用・ロケット用の「別OS」は作らない。ハードごとの差は **hardware profile** に閉じ込める |
 | 正本は端末か人か | **人（account）。** 端末は account の「今いる場所」。機種変更・mii の追加・Pro の購入・ロケット搭載でも、同じ account の続きから動く（iCloud と同じ役割をうちが持つ） |
 | 「OSが入る」とは | スマホの場合: eSIM で account と回線が束なり、RockstarOS client（Android: carrier app として自動導入 / iOS: PWA or App Store）が開く。実体は cloud runtime ＋ 端末 client（03-esim.md）。mii・Pro・Pixel の場合: native RockstarOS（Buildroot / GrapheneOS 系）がそのまま載る |
-| ユーザーに見せる名前 | 端末名として **RockstarOS** を見せてよい。中の Eve / Noa / AMC / Jev / Spider / Sky のうち、ユーザーが話す相手は **Eve だけ** |
+| ユーザーに見せる名前 | 端末名として **RockstarOS** を見せてよい。中の Eve / Noah / AMC / Jev / Spider のうち、ユーザーが話す相手は **Eve だけ** |
 
 ## 2. 一つの OS の中身（全ハード共通）
 

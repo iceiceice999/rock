@@ -1337,7 +1337,7 @@
   },
   "updatedAt": "2026-10-29",
   "milestone": "RockstarOS本体の最新設計を基準に、Sky/Home・Eve・eSIM service accessと端末別gateを統合する",
-  "nextAction": "P0候補同期/固定→P1現v4受入→P2一仕事→P3Sky選択→P4Home。C1/C2は独立。同候補prefull後にP5 compile-only、P6初回flash 4gate、P7同image受入。料金はsi cloudサービスplan、数値未決・実課金/flash gate維持。",
+  "nextAction": "P0候補同期/固定→P1現v4受入→P2一仕事→P3Sky選択→P4Home。C1/C2は独立。同候補prefull後にP5 compile-only、P6初回flash 4gate、P7同image受入。料金はsi cloudサービスplan、数値未決・実課金/flash gate維持。 Eve設計v0.1文書保存済み、design/baseline合格。全verifyは依存環境2件で非成功。次は同system教材・内容検査・有限な実験manifestの固定（docs/structure/04-eve-noa-amc-sky.md#eve-work-completion）。実装/学習は未実行。 Eve LLM本体v0.2保存、設計/baseline/LLM検査と数値整合合格。全verifyはsandbox localhost制約で非成功。次は同prompt教材・明示LoRA keys・新版予算/学習recipeのfixture。自社304Mは権利済みcorpusと資源確認前に学習しない。 最新優先: NoahはOS既存Cloudへ実接続済み（data/noah-os-cloud-acceptance.json）。新規Mac cloud契約案は不採用。本番本人認証・専用adapter・品質は別受入。",
   "tasks": [
     {
       "id": "AMC02",
@@ -12709,5 +12709,553 @@
     "mainIntegrated": false,
     "pullRequest": "https://github.com/k999ln/rock/pull/311",
     "sourceCommit": "14474ce3450d91c860d44c10e1d3d91e2c74800e"
+  },
+  "eveWorkCompletionDesign": {
+    "recordedAt": "2026-11-02",
+    "status": "design_draft_documented_full_verify_dependency_fail",
+    "primaryOwner": "ROCK",
+    "primaryWorkstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "AI02",
+      "EVE-04",
+      "EVE-08",
+      "EVE-09"
+    ],
+    "reason": "本人がEve開発チャットの現在地を確認後、設計書を組んでいくと指示。",
+    "baseMainSha": "7bbb4b27ab6ca3b1d42bef4643c9dda8cb8ba0c6",
+    "sourceChat": "01a16c24-5351-76b0-8c89-c98ad309b2d6",
+    "document": "docs/structure/04-eve-noa-amc-sky.md#eve-work-completion",
+    "scope": "design_only",
+    "implementationChanged": false,
+    "trainingExecuted": false,
+    "qualityAccepted": false,
+    "mainIntegrated": false,
+    "verification": {
+      "designCheck": "passed: 19 domains / 38 Tools / 6 native families; research coverage passed",
+      "baselineCheck": "passed; no product requirement changes",
+      "typecheck": "passed",
+      "lintProduct": "passed",
+      "documentLinksAnd11Fields": "passed",
+      "gitDiffCheck": "passed",
+      "fullVerify": {
+        "result": "failed",
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "log": "/private/tmp/eve-design-verify-matched-deps-20261102.log",
+        "tests": 3597,
+        "passed": 3591,
+        "failed": 2,
+        "skipped": 4,
+        "failures": [
+          {
+            "test": "tests/dependency-security.test.mjs:36",
+            "reason": "Borrowed same-lock node_modules resolves vendor/braces to the donor worktree rather than this worktree."
+          },
+          {
+            "test": "tests/undici-dependency-security.test.mjs:52",
+            "reason": "Mini unifont resolves installed undici outside required >=8.12.2 <9; Mini local dependencies not installed in the new worktree."
+          }
+        ],
+        "remainingChain": "Checks after npm test, package suites, build, API and final mission/work/bot checks were not reached.",
+        "environment": "Same-root-lock dependency tree reused through a symlink; no install or package/lock changes. OpenSSL 3 selected; synthetic localhost tests permitted.",
+        "nextValidation": "Install from root and Mini lockfiles in this isolated worktree, rerun the two dependency tests and npm run verify; retain security assertions."
+      }
+    },
+    "designVersion": "0.1",
+    "service": "docs/services/eve-evidence-text.md",
+    "next": "Freeze same-serving-system curriculum, content adjudication and bounded experiment manifest after latest-main source/ownership synchronization; retain quality FAIL.",
+    "sourceEvidence": "docs/evidence/development-execution/eve-semantic-quality.json",
+    "existingQuality": {
+      "baseCompleted": 0,
+      "candidateCompleted": 1,
+      "perArm": 20,
+      "pixelClientMacCompleted": 0,
+      "pixelPlanned": 10,
+      "nativeInferenceAccepted": false
+    },
+    "dependencyUnitIds": [
+      "EVE-01",
+      "EVE-02",
+      "EVE-03",
+      "EVE-10",
+      "EVE-11",
+      "EVE-13",
+      "EVE-14",
+      "EVE-15",
+      "MODEL-01"
+    ],
+    "localBranch": "codex/eve-work-design-20261102",
+    "gitCommitted": false,
+    "githubSaved": false,
+    "artifactSha256": {
+      "docs/structure/04-eve-noa-amc-sky.md#eve-work-completion": "3ad801b7a73aec35ca15bc1424e8cf15afc9d2333a47e6da3ca6901a88c89d92",
+      "docs/services/eve-evidence-text.md": "5bebf9a7d2b48c2d1eea20e54ad0b22a66a8b7d2518143c93b1d7ea9317d66a6"
+    },
+    "artifactHashQualification": "Hashes describe the original v0.1 snapshot before v0.2 appended section6; current document hashes are in eveLlmStructureTrainingDesign."
+  },
+  "eveLlmStructureTrainingDesign": {
+    "recordedAt": "2026-11-02",
+    "status": "design_documented_checks_pass_full_verify_environment_blocked",
+    "reason": "本人がEve自体のLLM構造と学習方法の具体設計を明示依頼。",
+    "primaryOwner": "ROCK",
+    "primaryWorkstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "AI02",
+      "EVE-08",
+      "EVE-09"
+    ],
+    "baseMainSha": "7bbb4b27ab6ca3b1d42bef4643c9dda8cb8ba0c6",
+    "scope": "design_only",
+    "trainingExecuted": false,
+    "runtimeChanged": false,
+    "qualityAccepted": false,
+    "mainIntegrated": false,
+    "document": "docs/llm-evaluation-architecture.md#eve-llm-structure-training",
+    "specification": "data/eve-llm-design.json",
+    "designVersion": "0.2",
+    "baseOwnWeightsPretrainingPreserved": true,
+    "gitCommitted": false,
+    "githubSaved": false,
+    "localBranch": "codex/eve-work-design-20261102",
+    "verification": {
+      "designCheck": "passed",
+      "baselineCheck": "passed",
+      "llmArchitectureCheck": "passed",
+      "dimensionsDatasetBudgetsLinks": "passed: independently recalculated parameter counts, row totals, token slots and generation caps",
+      "fullVerify": {
+        "result": "failed_environment",
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "exitCode": 1,
+        "stoppedAt": "sky:a2a:workflow:test",
+        "reason": "listen EPERM 127.0.0.1 in sandbox",
+        "log": "/private/tmp/eve-llm-verify-20261102.log",
+        "laterChecksExecuted": false,
+        "priorFullRunLimitations": "v0.1 elevated run reported two borrowed-dependency security test failures; unresolved and not represented as current-revision acceptance."
+      },
+      "newTrainingOrInference": "not executed"
+    },
+    "artifactSha256": {
+      "docs/llm-evaluation-architecture.md": "1c45c23a0325ccbb1c577820f65d345761d588e952d4f82687e48246a161fcc3",
+      "data/eve-llm-design.json": "c0935d5379767c2d2be27d7ed02e97febc5b61f6e0c05d1e8a2199eff0b3623c",
+      "docs/structure/04-eve-noa-amc-sky.md": "5d665cd2dd8b1d23a398ebdd7749b91ec9f9cca2cc91d825b9ec5f86cdbaafaa"
+    },
+    "next": "Implement model-free parity/loss/adapter-identity/budget fixtures for v0.2; prepare licensed corpus and resource admission before any new training. Keep random-init Base and Qwen-derived Adapt as separate candidates.",
+    "artifactHashQualification": "Historical acceptance snapshot for this record. Later role-only documentation hashes are tracked in eveNoahRoleDesign; model recipe, prepared curriculum bindings and runtime code are unchanged by that role update."
+  },
+  "eveAdaptImplementation": {
+    "recordedAt": "2026-11-02",
+    "status": "implemented_verified_training_pending",
+    "primaryOwner": "ROCK",
+    "taskIds": [
+      "AI02",
+      "EVE-08",
+      "EVE-09"
+    ],
+    "baseMainSha": "7bbb4b27ab6ca3b1d42bef4643c9dda8cb8ba0c6",
+    "scope": "curriculum_and_training_code",
+    "trainingExecuted": false,
+    "qualityAccepted": false,
+    "mainIntegrated": false,
+    "next": "Run the explicit 8-update local resource probe using the checked prepared dataset and existing pinned base after host admission; candidate150 updates only after successful same-binding probe. Independently author sealed200/retention100 before quality selection. No quality/default adoption from code tests.",
+    "runtimeChanged": true,
+    "defaultPromptChanged": false,
+    "document": "toolkits/eve-model/adapt/README.md",
+    "corpusCounts": {
+      "train": 400,
+      "validation": 80,
+      "development": 40
+    },
+    "verification": {
+      "adaptControlPreparationSupervisor": {
+        "command": "npm run eve:adapt:test",
+        "pythonPassed": 19,
+        "pythonOptionalMlxSkipped": 4,
+        "nodePassed": 6,
+        "result": "passed",
+        "log": "/private/tmp/eve-adapt-focused.log"
+      },
+      "actualMlxNumericFixture": {
+        "command": "EVE_ADAPT_MLX_TESTS=1 existing-venv/bin/python -m unittest discover -s toolkits/eve-model/adapt -p test_mlx_numeric.py",
+        "passed": 4,
+        "device": "CPU synthetic arrays; no base model loaded",
+        "result": "passed",
+        "log": "/private/tmp/eve-adapt-mlx-tests.log"
+      },
+      "legacyPython": {
+        "passed": 78,
+        "result": "passed",
+        "log": "/private/tmp/eve-adapt-legacy-tests.log"
+      },
+      "toolkitCiEntry": {
+        "result": "passed",
+        "coverage": "legacy Python/Node plus new Adapt Python; root npm test also executes curriculum suite",
+        "log": "/private/tmp/eve-adapt-toolkit-ci-test.log"
+      },
+      "tokenizerAndNoExecutionPlan": "passed: 520 rows prepared, no MLX/weights loaded for plan and no session directory created",
+      "fullVerify": {
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "exitCode": 0,
+        "result": "passed",
+        "unitTests": 3603,
+        "unitPassed": 3599,
+        "unitSkipped": 4,
+        "build": "passed",
+        "api": "passed",
+        "missionWorkBotChecks": "passed",
+        "log": "/private/tmp/eve-adapt-verify-final.log",
+        "logSha256": "37a5d2ccd3f8f32789ddec86f92dbef67fe4d856248937d05a6ac5663b6a3777",
+        "environment": "isolated worktree own npm dependencies installed offline with ignore-scripts; OpenSSL3 and localhost/owned-process test permission",
+        "previousFailureResolved": "PID file in old synthetic supervisor test could be read after creation but before content write; fixture now publishes atomically. Assertions and legacy budgets unchanged."
+      },
+      "designCheck": "passed",
+      "llmArchitectureCheck": "passed",
+      "typecheck": "passed",
+      "lintProduct": "passed",
+      "gitDiffCheck": "passed"
+    },
+    "reason": "本人のEve Adapt教材生成・学習コードの実装依頼を受け、設計v0.2を既存のpure Toolと閉じたplanner契約に沿って実装。",
+    "externalDependency": "Pinned local Qwen/MLX runtime; no downloads or external service calls performed",
+    "ownerAction": "none for delivered code; actual model training/resource admission is a subsequent step",
+    "baseModelWeightsLoaded": false,
+    "nativeDeviceAccepted": false,
+    "gitCommitted": false,
+    "githubSaved": false,
+    "localBranch": "codex/eve-work-design-20261102",
+    "corpusDirectory": "work/eve-adapt-v02-20261102/checked-curriculum",
+    "preparedDirectory": "work/eve-adapt-v02-20261102/checked-prepared",
+    "sourceHashesStoredInPreparedManifest": true,
+    "tokenization": {
+      "weightsLoaded": false,
+      "modelCalls": 0,
+      "maxInputAndTargetTokens": 504,
+      "maxTargetTokens": 92,
+      "countsAndHashes": {
+        "train.jsonl": {
+          "sha256": "7e269eaf8856e1290aa836dee151fdcf708fa84c7ae5504cd87aa622cb10e4b4",
+          "rows": 400,
+          "maxTokens": 502,
+          "maxTargetTokens": 92
+        },
+        "validation.jsonl": {
+          "sha256": "396af572b7ade09d7d5c7618f0f1995baa935c4a18a2e5c4de96ff3505f2e399",
+          "rows": 80,
+          "maxTokens": 504,
+          "maxTargetTokens": 89
+        },
+        "development.jsonl": {
+          "sha256": "081579712c7f0eabd1e6c389cc5b32f7d9a12c0c3a48de0f10086a91b8b9c68b",
+          "rows": 40,
+          "maxTokens": 489,
+          "maxTargetTokens": 92
+        }
+      },
+      "preparedManifestSha256": "382b8a8073b41ebf12ca3ef4600497e6085037438d8ac61f9fe26e19046259ab",
+      "corpusManifestSha256": "45b309863bd0760509109b8edda2b86545218a398a0e996332b166de167e2bf4",
+      "privateInputsUsed": false,
+      "sealedOrRetentionRead": false
+    },
+    "artifactSha256": {
+      "lib/zema-local-agent.ts": "2b3b9323fa570f0adc346da98138f5a4d30ff8885640c98e3d797c301e34fbe8",
+      "toolkits/eve-model/prepare_integration.mjs": "75f68e5578dcf53e07acca36e4d89ec24fd30c73bb1397bb7d1c263fd4d1cc53",
+      "toolkits/eve-model/adapt/README.md": "1e22024ea4af163f61f5eb8bb00339af90fbc1e2b908f5dc14582862f312ba50",
+      "toolkits/eve-model/adapt/curriculum.mjs": "dee7abd7ad65ef8d70dd004a9487a6419a6dd0f7848dde707a390a3dc97a7c19",
+      "data/eve-llm-design.json": "9b5ed7fe954be0ada73ba9c773be511c13805c90dbfbb2517d28e7c4cff5fdcc",
+      "docs/llm-evaluation-architecture.md": "7291d7b798b0cabffb4091854628a1939037d692783f13f5810ab4787db19aaa",
+      "docs/structure/04-eve-noa-amc-sky.md": "c08958297aedda0dfeb6277e6790d6f559e90cd3605bb277bcf8a43a607033ce",
+      "tests/eve-adapt-curriculum.test.mjs": "224013a80e4ef3fc52b93b3ef4d6e20e3b714a28bac0f744bd1cc10a1608e5ac",
+      "tests/eve-model-toolkit.test.mjs": "42f43ac150eb709156e4e947d3fe7944e492aa9b656a9d23a2a1e7b406c36537",
+      "toolkits/eve-model/adapt/accounting.py": "d5345f4bace060df9c3397a34022f73022200f51c3e5c1590d6296f42372f7fe",
+      "toolkits/eve-model/adapt/backend.py": "b1639df80ee282b4d1ae945697b7e5ca972a70d05d8b4497dc22fb613616f38e",
+      "toolkits/eve-model/adapt/core.py": "1bc905f8172b235c771fd3a64198d2083dcdd21894e8580fa5d953383a4613f5",
+      "toolkits/eve-model/adapt/engine.py": "a44d2a056f69fa8c12cab5874bf35a85554c256b4c7bca1ca7f2ec440b247c43",
+      "toolkits/eve-model/adapt/prepare.py": "d4c6fba69d62f27e407d210c5e093060256356296f79e69be67b489aa62979c0",
+      "toolkits/eve-model/adapt/test_adapt.py": "d122ecf7e01486f5fe1e21b2197a262d3df2332b06dcef21bbed4b0997fecbcb",
+      "toolkits/eve-model/adapt/test_mlx_numeric.py": "589f045b9c740899830d40f24969beab4d4600d5819d98d87a7d2b4c0a42a332",
+      "toolkits/eve-model/adapt/test_preparation.py": "ae9c5bfd2fb13b1a2cff49b97d418283c757f9e385186511342bc0ddd5ad8907",
+      "toolkits/eve-model/adapt/test_supervisor.py": "630e667edb2f9fa57a2feb4710e485701cad75797a56e42c9453ffa203b73eca",
+      "toolkits/eve-model/adapt/train.py": "dd10017b5f0b5f93759f64dee3318d93fd188c1fedc557d73bcec45ca4cda29f"
+    },
+    "artifactHashQualification": "Historical acceptance snapshot for this record. Later role-only documentation hashes are tracked in eveNoahRoleDesign; model recipe, prepared curriculum bindings and runtime code are unchanged by that role update."
+  },
+  "eveBuildNoahDeviceAdd": {
+    "date": "2026-11-04",
+    "scope": "role design correction; runtime migration pending",
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "design": "docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add",
+    "buildOwner": "Eve",
+    "deviceAddOwner": "Noah",
+    "next": "Verify same-revision build-to-Add on own device, then cross-account use on a shared revision.",
+    "verification": "Design owner, private Add, pinned handoff and references matched. npm run project:update, design:check and verify passed. Main suite: 3619 passed, 4 skipped, 0 failed. Build-to-device acceptance pending."
+  },
+  "eveNoahCreatorParticipation": {
+    "date": "2026-11-04",
+    "scope": "product design",
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "design": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-creators",
+    "next": "First verify creator A to recipient B with the existing text capability; separately validate each mii mode on hardware.",
+    "verification": "Design anchor and cross-references verified. npm run design:check, project:update and verify passed. Main suite: 3619 passed, 4 skipped, 0 failed. Two-account use and physical mii trial remain pending."
+  },
+  "eveNoahStoreSharingAlignment": {
+    "date": "2026-11-04",
+    "design": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose",
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "sourceMain": "9393ed97fc0333ed3a26be49c86b87fd21254b50",
+    "scope": "Eve worktree design reconciliation with Noah store and sharing. Device fixture and real OS cloud remain separate evidence.",
+    "next": "Test discovery, installation, same-job editing and recipient readback on one integrated candidate.",
+    "verification": "Reference consistency, baseline:check, design:check, project:update and full npm run verify passed. Main suite: 3619 passed, 4 skipped, 0 failed. No new runtime or sharing acceptance."
+  },
+  "eveNoahPurposeClarification": {
+    "date": "2026-11-04",
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "EVE-01",
+      "SMITH-02"
+    ],
+    "document": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose",
+    "scope": "role clarification and mii use example; no runtime change or physical acceptance",
+    "verification": "Purpose links and contract agree. npm run project:update and npm run verify passed; main test suite: 3619 passed, 4 skipped, 0 failed. Documentation only.",
+    "next": "Keep mii physical acceptance separate from the existing Noah-to-OS-cloud model connection."
+  },
+  "eveNoahRoleDesign": {
+    "recordedAt": "2026-11-02",
+    "status": "design_updated_checks_pass_runtime_migration_pending",
+    "primaryOwner": "ROCK",
+    "primaryWorkstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "AI02",
+      "EVE-01",
+      "EVE-08",
+      "EVE-09",
+      "SMITH-02"
+    ],
+    "reason": "Explicit user instruction to update Eve and Noah design with no Sky component.",
+    "baseMainSha": "7bbb4b27ab6ca3b1d42bef4643c9dda8cb8ba0c6",
+    "scope": "design_and_documentation",
+    "runtimeChanged": false,
+    "trainingExecuted": false,
+    "mainIntegrated": false,
+    "next": "Map Noah logical fields to current Agent settings/observations/owner-revision records, then implement and accept display/composition/connection changes. Eve Adapt model training and independent quality acceptance remain separate pending work.",
+    "design": "docs/structure/04-eve-noa-amc-sky.md",
+    "contract": "data/eve-noah-design.json",
+    "eveRole": "shared_llm_and_conversation",
+    "noahRole": "agent_composition_and_capability_connection",
+    "skyExistsInCurrentDesign": false,
+    "legacyRuntimeIdentifiersPreserved": true,
+    "sourceCodeChangedInThisRoleUpdate": false,
+    "githubSaved": false,
+    "remaining": [
+      "Map Noah logical configuration fields to existing Agent settings, capability observations and owner/revision contracts.",
+      "Implement and accept current display/composition/connection integration separately from this design update.",
+      "Eve Adapt new model training and independent quality acceptance remain unexecuted."
+    ],
+    "verification": {
+      "designCheck": "passed",
+      "baselineCheck": "passed",
+      "llmArchitectureCheck": "passed",
+      "projectCheck": "passed",
+      "manualConsistency": "passed: role contract, Sky absent from current diagrams, current section links, original README images retained as current or historical references, prior Adapt implementation/model-spec hashes unchanged",
+      "fullVerify": {
+        "result": "passed",
+        "exitCode": 0,
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "log": "/private/tmp/eve-noah-verify.log",
+        "logSha256": "bfe6f828ccc488daf713b5da3f5263227561be15cadcb8d99d5b200498590e69",
+        "rootTests": 3603,
+        "rootPassed": 3599,
+        "rootFailed": 0,
+        "rootSkipped": 4,
+        "scope": "host regression, build and synthetic API/workflow; not model quality, physical device, provider production or deployment acceptance"
+      }
+    },
+    "artifactSha256": {
+      "AGENTS.md": "f47236035b4d5f61021e0d71178c44e7b34784009f42cc1c58af74c21f37f6bb",
+      "README.md": "e33da9155bda0f7424f4e89e2eaa5efbac44afa54714c2ce4badb7da64b85fa8",
+      "docs/README.md": "17a98510973d6c28ebf0e5003f5c734a9cd71dd29462558875d47e3d30e5e5bc",
+      "docs/product-baseline.md": "2696a02cb904e1440d6df1bdb6a719d065d2c02ae3f3d65f1a2b251c3b41ede1",
+      "docs/structure/00-overview.md": "bf3f2201233b4947288802c323253f9e6443fbda770c40c732c1a1992b21fd7f",
+      "docs/structure/02-rockstaros.md": "a6687380f96fce293b4d9ced2eb8b88f0175c09a6b7b7fae78596f0f4b827d17",
+      "docs/structure/03-esim.md": "1478e2a1bdbf6162f866982dde2cce16a8daa8625bd0f64d0e0d061d331bd947",
+      "docs/structure/04-eve-noa-amc-sky.md": "cb25eb355904a7c1af2824dc86d556e385afd8be66d1d350d7beb397752fce22",
+      "docs/structure/05-business.md": "0a1aa78f0f0121cf8460963ab02fd97fc5861fbf6c08df69eb709b7d6d4119e8",
+      "docs/structure/06-naming.md": "013d9db4dc72cf607cd4962296e382c4004094e95de8d7be9e7505977be1624c",
+      "docs/structure/07-decisions-from-minutes.md": "99574f663c6151c7b929d32d5249acd595da2175da4479af905c3fabd00b56ce",
+      "docs/structure/09-repo-layout.md": "ff3720356205a5c5e39e54a4a4803c6291bd3a14fd7d1ed6f3722b9686310ef0",
+      "docs/llm-evaluation-architecture.md": "430a30b73bd29319b3fc44d3f33ba3abde4a4a22e54faec5fda18ede1cf05dff",
+      "docs/services/eve-evidence-text.md": "0264f7db96e771b14c8a82e1695895288ea5cf8337f77ec152f73300ffebb444",
+      "docs/workstreams/README.md": "2b7b029c90735e88c45c365706b8db41796b7d51b7729d13100d16ea27ba0332",
+      "docs/workstreams/00-responsibility-boundaries.md": "83efe16d0feb8915d18e29f89582ae8e344da5672893f57c61bad8374593a9bb",
+      "docs/workstreams/02-sky-mcp.md": "9c2ecb604841c352a195ba2ad280e902842f63b49acaeaf394fa5ef1a01cdeb9",
+      "docs/rockstaros-design-portal.md": "57b28c0cc35ca3477632c32ecfab6793d18822881a833adc14be7e4d6eecb569",
+      "docs/rockstaros-complete-design.md": "52ef87f3eb0eb75ead1cb7da7abcd9a475f18f4f7ea9ddb13232e4b93dddcdad",
+      "docs/sky-tools-complete-design.md": "a4da9947accfe7e979d23074e35558419254ca05e89efd75a35797c44b42f215",
+      "data/eve-noah-design.json": "8d027aefdb87c58524d7b5204b0c725fc34ee56209f49e37accbb641b6e9c37b",
+      "data/product-baseline.json": "b4e131a82e1a0e4d606a7d180c909078b36f9cffadac87aa8d949ecaac272d67",
+      "data/design-document-index.json": "c67b24c1c174e19c9e8ec4885ec0db17adb55062b76681a00f2158ca363de330",
+      "data/llm-capabilities.json": "44371d4e941a2c65784a67ec17bdf906e289fb1307d5c7f1778cfede5131a1c8"
+    },
+    "artifactHashScope": "Historical role-design snapshot before noahEveCloudImplementation. Later local-test runtime and current documentation hashes are tracked by that implementation record."
+  },
+  "noahEveCloudImplementation": {
+    "status": "local_fixture_accepted_cloud_design_pending",
+    "recordedAt": "2026-11-02",
+    "owner": "ROCK",
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "SMITH-02",
+      "EVE-01",
+      "EVE-08",
+      "AI02"
+    ],
+    "baseMainSha": "7bbb4b27ab6ca3b1d42bef4643c9dda8cb8ba0c6",
+    "scope": "Noah Agent creation and shared Eve connection with durable per-Agent cloud usage",
+    "runtimeConnection": "local_test_protocol_accepted_cloud_unconfigured",
+    "cloudProviderAccepted": false,
+    "mainIntegrated": false,
+    "next": "Use design04 §9 to decide the cloud execution profile and monetary cap; keep production cloud disabled until same-artifact authority/rate/usage acceptance.",
+    "cloudProviderDecision": "owner explicitly deferred: 未定なので設計していく",
+    "localBrowserAcceptance": "passed: actual React screen, owner-scoped Agent API, SQLite Work persistence, local HTTP synthetic Eve, metered tokens and reload without replay",
+    "cloudRuns": 0,
+    "actualModelInferenceExecuted": false,
+    "runtimeChanged": true,
+    "newDeploymentExecuted": false,
+    "entry": "/noah",
+    "design": "docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud",
+    "githubSaved": false,
+    "verification": {
+      "focusedTests": "11 passed: finite profile, owner/Agent binding, persistence, replay, concurrency, missing usage, cancellation, capability requirements, preflight recovery, HTTP auth/Origin/owner intent",
+      "browser": "1 passed: actual React/API/SQLite + synthetic local HTTP; create, connect, explicit pre-send rejection and recovery, result/usage, reload without resend, desktop/mobile layout",
+      "typecheck": "passed",
+      "lint": "passed",
+      "fullVerify": {
+        "result": "passed",
+        "exitCode": 0,
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "rootSummary": [
+          "ℹ tests 3615",
+          "ℹ pass 3611",
+          "ℹ fail 0",
+          "ℹ skipped 4"
+        ],
+        "log": "/private/tmp/noah-eve-full-verify.log",
+        "logSha256": "7f74317e03618236c813b09e3e5f5cd470b72bfb965d3d5f11b84780e5e6f554"
+      },
+      "priorRuns": "Two earlier revisions also passed full verify; first browser recovery-test attempt used a button before save UI completion, then fixed the test to wait for enabled controls. Runtime assertions retained.",
+      "finalMetadata": "project, baseline, design, LLM architecture and diff whitespace checks passed"
+    },
+    "remaining": [
+      "Choose cloud host, data region, retention and fixed-capacity versus metered contract with OWNER.",
+      "Pin and validate actual Eve model/tokenizer/adapter and accept real inference quality separately.",
+      "Implement accepted Cloud adapter with trusted price, owner monetary/token limits, reservation/stop/uncertain-result reconciliation and existing Wallet usage.",
+      "Validate real account, same-artifact cloud execution, final usage and invoice separately from local synthetic acceptance."
+    ],
+    "artifactSha256": {
+      "lib/noah-eve.ts": "a1e01c638f788d1ea0e99fa559d4af9ecbeb165e8f5f9694ee27494fa1ea0378",
+      "lib/noah-eve-contract.ts": "687769d8e248ee7cd322f7b2584ccf66ecaa4714426854f02964c3a7d244524e",
+      "lib/workflow.ts": "623d1aa8f5a3eac7be02e3eeb431f4035d92d77e694c4bed6b7a85fcef2434af",
+      "app/api/noah/eve/route.ts": "5cb9c5de5b912a38ce156e4d45d2aebb79390baa39dde2dd0a2509a4f731056a",
+      "app/noah/page.tsx": "5b1207cdc51e6cb351c8ef51d174798d409966b14ae5309c9ae1e24feb03b0cd",
+      "components/noah-workspace.tsx": "3003eec3e29e93b67facacedacbe1d63ef5fd9957039784a99ff7cec8ea2acd6",
+      "components/noah-workspace.module.css": "d4e81b2a088ba4d37b33e692bd456c770367ba52b15344806950efb412c5a661",
+      "components/eve-object-agent-creator.tsx": "9e0271b3256d97d8e7c78d618bb4c9aa09e943284d153a90ad2a1e0da462935a",
+      "tests/noah-eve.test.mjs": "9a954d08b13fa92f6f469a4a65af5cb1744d10c840db36b3b4784ded913423ae",
+      "tests/noah-eve-route.test.mjs": "9b2412ebc8e241fc42c5ae9a69f52cdf1638b9adeb3d2ac0f8ef297af5c281b3",
+      "tests/noah-eve-browser.test.mjs": "50dc79d9bfbac34eb88956f0be852387cd7026e60c87dab1d2b5bd73050aa9fd",
+      "tests/fixtures/noah/entry.tsx": "296939cb6f531279258f479f58cf8902a72a84d33a2e704f0198451dd15c7671",
+      "README.md": "78db41a46d3833ce7c3c424ec5c074770a0d07b6f4c14973d1fc6be7e7813063",
+      "docs/structure/04-eve-noa-amc-sky.md": "48461ae7ec1107a6d2081116d0509f139c94167d89d2ffe10def68d4709a85ac",
+      "docs/structure/07-decisions-from-minutes.md": "a1d364c62ed7170a751d74ef950a2b4a12778d995832933f60959066a73ea609",
+      "docs/llm-evaluation-architecture.md": "2a34b640149f5eb3ac71fa5611059edfa1c6a01b091120bf63c975fa37c1b48e",
+      "docs/workstreams/02-sky-mcp.md": "80b28bd9273dd581bd1c17faa5408fb158c955c904d5b2f786baaf218b1b721e",
+      "docs/rockstaros-complete-design.md": "4627428676d094d1050494af2a98cb435741007bf43f42233686e0802cecab3a",
+      "docs/sky-tools-complete-design.md": "876ec2fdd20c6dfa8596b15293ed8341df91babc71332ec50b26ba03f0b72c1b",
+      "data/product-baseline.json": "adb5ff3a4d8a32e7f0216cbc7e00efba395a8a57f9f9477fa0d46ab1211ed5d9",
+      "data/llm-capabilities.json": "bb28c859572a08eaaec29214c624a78e2eeecf92e6f0017e3df5e7d6c2abe211",
+      "data/design-document-index.json": "0c3996e8ec941254a412567fef089cddb043b3eb12ca75155e4bc0fa7b4b805b",
+      "data/eve-noah-design.json": "32736a1aaa7b05388c1537c3b01c8ff4365d2d4008704cfb707826c5d1251d88"
+    },
+    "screenshotPaths": [
+      "work/noah-eve-preview/noah-desktop.png",
+      "work/noah-eve-preview/noah-mobile.png"
+    ],
+    "acceptanceScope": "Local synthetic provider and auth fixture; real browser, existing owner-scoped API/store and Work CAS. Not actual model quality, real account/provider, billing, physical device, deployment or GitHub CI.",
+    "supersededBy": "eveCloudRealModelImplementation"
+  },
+  "eveCloudRealModelImplementation": {
+    "status": "existing_os_cloud_live_connected_verified",
+    "date": "2026-11-02",
+    "design": "docs/structure/04-eve-noa-amc-sky.md#eve-cloud-real-model",
+    "primaryWorkstream": "Noah / MCP",
+    "taskIds": [
+      "SMITH-02",
+      "EVE-01",
+      "EVE-08",
+      "AI02"
+    ],
+    "scope": "Cloud architecture and cost; authenticated bounded gateway to existing MLX candidate; local real-model connection proof before new paid provisioning",
+    "cloudDeployed": false,
+    "paidProvisioningApproved": false,
+    "qualityAccepted": false,
+    "userCorrection": "Use existing RockstarOS Cloud; new Scaleway contract proposal rejected",
+    "existingCloudRealInferenceExecuted": true,
+    "primaryPath": "Noah -> existing runFreeCloudText -> Pollinations Classic GPT-OSS 20B",
+    "actualEveOwnAdapterInferenceExecuted": false,
+    "ownAdapterLocalAttempt": "standard resource admission rejected: available pages 3146285056 bytes, pressure warning; no relaxation",
+    "evidence": "data/noah-os-cloud-acceptance.json",
+    "measurement": {
+      "inputTokens": 445,
+      "outputTokens": 67,
+      "totalTokens": 512,
+      "elapsedMs": 5887,
+      "chargeMinor": 0,
+      "currency": "USD",
+      "actualPosts": 1,
+      "replayPosts": 0
+    },
+    "testAuthentication": "local fixture",
+    "testContract": "one-hour synthetic free-only",
+    "sourceHashes": {
+      "lib/noah-eve.ts": "716ae3af0b2e8b6bb1780733746ee13f18299ab06bd2a0ee0b4f39f556f37cad",
+      "lib/noah-eve-contract.ts": "ca096422df5ef1d5e66d7a14b56003f60d8250bd7aacfd75f78bf1e87e4e9822",
+      "lib/sky-free-cloud.ts": "df8cfef36f8a4ebd2c8328fdb1b7bd90b85b6b3d966b370aa5c8543a96a1405a",
+      "lib/workflow.ts": "70624f4c2cfc095d2db2a4424563eb22f60444f05d6591540035c959ab63fe90",
+      "app/api/noah/eve/route.ts": "9438197e2440836b7ec834c8b27805e91c57199f8734bafe5d3b53d2d9d584f8",
+      "scripts/probe-noah-os-cloud.mjs": "b6827c53d4a47fc278c39f55447b966675d32002389d1e0bee2b93e133f2df3d"
+    },
+    "verification": {
+      "focusedTests": {
+        "pass": 34,
+        "fail": 0
+      },
+      "browser": {
+        "pass": 2,
+        "fail": 0,
+        "scope": "local and OS Cloud UI with fixture inference"
+      },
+      "typecheck": "pass",
+      "fullVerify": {
+        "result": "pass",
+        "command": "PATH=\"/opt/homebrew/opt/openssl@3/bin:$PATH\" npm run verify",
+        "tests": 3623,
+        "passed": 3619,
+        "failed": 0,
+        "skipped": 4,
+        "build": "pass",
+        "api": "pass",
+        "log": "/private/tmp/noah-os-cloud-full-verify.log"
+      }
+    },
+    "remaining": [
+      "Real account passkey acceptance for the new Noah entry",
+      "Own Eve adapter on a compatible registered host, separately from provider model",
+      "Model quality acceptance",
+      "Parent/child unknown-result reconciliation and deletion linkage"
+    ],
+    "nextAction": "Use existing OS Cloud configuration in Noah; preserve gates and accept real-account route. Do not provision new Mac Cloud.",
+    "delivery": {
+      "workspace": "work/eve-work-design-20261102",
+      "branch": "codex/eve-work-design-20261102",
+      "committed": false,
+      "mergedToMain": false,
+      "productionDeployment": false
+    }
   }
 }

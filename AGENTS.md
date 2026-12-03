@@ -13,8 +13,8 @@
 
 ## 2. 名前
 
-- 正本は `docs/structure/06-naming.md`。外: avokado / mii / Eve / Sky / RockstarOS / Pro。内: Eve, Noa（旧Smith）, AMC（旧Jennifer を吸収）, Jev, Spider, Sky, Work/Job/Receipt（旧Zema）, Broker, Wallet, Game。
-- ユーザーに見せる名前は Eve だけ。他は内部名。AI の表記は si。
+- 正本は `docs/structure/06-naming.md`。外: avokado / mii / Eve / Noah（OS内ストア画面） / RockstarOS / Pro。内: Eve, Noah（旧Noa / Smith）, AMC（旧Jennifer を吸収）, Jev, Spider, Work/Job/Receipt（旧Zema）, Broker, Wallet, Game。
+- Agentビルド・仕事・編集の画面はEve、ストア・接続・共有の画面はNoahと呼ぶ。AMC・Broker等は内部名。AI の表記は si。
 - 旧名が本文にあったら task 03/04 の手順で直す。API path・D1 table・enum・環境変数は変えない。
 
 ## 3. 設計の変え方
@@ -28,7 +28,7 @@
 ## 4. 検証
 
 - PR 前: `npm run verify`（task 02 後は typecheck + lint:product + test。それまでは現行の長いチェーン）。
-- data/ や設計 JSON を触ったら `npm run verify:design`（task 02 後）。Sky/課金なら `npm run sky:check` / `npm run billing:check`。
+- data/ や設計 JSON を触ったら `npm run verify:design`（task 02 後）。旧sky系接続/課金なら `npm run sky:check` / `npm run billing:check`。
 - テストを消して通さない。失敗したテストは直すか、理由を PR 本文に書いて本人に判断を渡す。
 
 ## 5. 記録
@@ -51,7 +51,7 @@
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。
-- Eve → Noa → AMC → Jev の内部構造は潰さない。Jev は権限を持たない。Spider は読むだけ。Broker と Wallet のゲートを飛ばさない。
+- Eveは共通LLMとAgentビルド、Noahは完成版の端末へのAdd・ストア・端末管理・共有、AMCは実行管理、Jevは独立評価。Skyは現行の製品・system・marketplaceに置かない。旧sky系API/DB/証拠は互換として保持する。Jev は権限を持たない。Spider は読むだけ。Broker と Wallet のゲートを飛ばさない。
 - 端末内 LLM の出力、remote 完了、CI 成功は、本人の承認・Tool 成功・実機合格に昇格しない。QEMU / 単体 APK / PWA の合格を実機 OS の合格と呼ばない。
 
 ## 8. マージ時

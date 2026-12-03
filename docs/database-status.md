@@ -93,6 +93,6 @@
 
 ## 次の作業
 
-P0候補同期/固定→P1現v4受入→P2一仕事→P3Sky選択→P4Home。C1/C2は独立。同候補prefull後にP5 compile-only、P6初回flash 4gate、P7同image受入。料金はsi cloudサービスplan、数値未決・実課金/flash gate維持。
+P0候補同期/固定→P1現v4受入→P2一仕事→P3Sky選択→P4Home。C1/C2は独立。同候補prefull後にP5 compile-only、P6初回flash 4gate、P7同image受入。料金はsi cloudサービスplan、数値未決・実課金/flash gate維持。 Eve設計v0.1文書保存済み、design/baseline合格。全verifyは依存環境2件で非成功。次は同system教材・内容検査・有限な実験manifestの固定（docs/structure/04-eve-noa-amc-sky.md#eve-work-completion）。実装/学習は未実行。 Eve LLM本体v0.2保存、設計/baseline/LLM検査と数値整合合格。全verifyはsandbox localhost制約で非成功。次は同prompt教材・明示LoRA keys・新版予算/学習recipeのfixture。自社304Mは権利済みcorpusと資源確認前に学習しない。 最新優先: NoahはOS既存Cloudへ実接続済み（data/noah-os-cloud-acceptance.json）。新規Mac cloud契約案は不採用。本番本人認証・専用adapter・品質は別受入。
 
 本番readbackは読み取り専用で行い、migration適用やデータ変更とは分離して記録する。

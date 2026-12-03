@@ -1,4 +1,43 @@
 {
+  "eveNoahRoleDivision": {
+    "decidedAt": "2026-11-04",
+    "source": "そのagent版でビルドをeveに任せてそれを自分の端末にaddするのがnoah",
+    "authority": "docs/structure/04-eve-noa-amc-sky.md",
+    "contract": "data/eve-noah-design.json",
+    "eve": "build_versioned_agents_and_provide_shared_intelligence",
+    "noah": "discover_add_built_revision_to_selected_device_manage_and_share",
+    "creatorParticipation": {
+      "decision": "Users and third-party developers can create agents for other users on supported hardware.",
+      "document": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-creators"
+    },
+    "storeAndWorkHandoff": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose",
+    "skyExistsInCurrentDesign": false,
+    "discoveryAndConnectionOwner": "Noah",
+    "legacyNoaAndSmithNames": "Noah",
+    "runtimeMigrationExecuted": false,
+    "precedence": "Current role design supersedes older Sky product/system/marketplace descriptions. Existing sky/hub paths, API/database identifiers, task IDs, pricing history and evidence remain compatibility references, not current product roles.",
+    "localImplementation": {
+      "entry": "/noah",
+      "design": "docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud",
+      "progress": "data/project-status.json#noahEveCloudImplementation",
+      "scope": "Agent creation and local-test Eve HTTP connection, Work persistence, usage and recovery",
+      "actualCloudExecuted": false,
+      "actualEveModelInferenceExecuted": false
+    },
+    "realModelConnection": {
+      "design": "docs/structure/04-eve-noa-amc-sky.md#eve-cloud-real-model",
+      "plan": "data/eve-cloud-plan.json",
+      "progress": "data/project-status.json#eveCloudRealModelImplementation",
+      "runtimeChanged": true,
+      "actualCloudExecuted": true,
+      "qualityAccepted": false,
+      "scope": "Existing RockstarOS free Cloud reused by Noah",
+      "ownEveAdapterCloudDeployed": false,
+      "productionAuthAccepted": false,
+      "evidence": "data/noah-os-cloud-acceptance.json"
+    },
+    "buildToAdd": "docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add"
+  },
   "eveSmithMiiPlatformIntent": {
     "source": "2026-10-28 owner instruction: user-defined roles and shared Eve/Smith/mii work",
     "purpose": "用途を固定せず、本人がEveで担当を作り、Smithが能力と実行先を照合し、miiでも同じ仕事を扱う。",
@@ -1004,6 +1043,11 @@
       "capabilityCount": 32,
       "primarySourceCount": 21,
       "runtimeChanged": false
+    },
+    "eveNoahRoles": {
+      "authority": "docs/structure/04-eve-noa-amc-sky.md",
+      "contract": "data/eve-noah-design.json",
+      "decidedAt": "2026-11-02"
     }
   },
   "northStar": {
@@ -1156,26 +1200,34 @@
   "sky": {
     "displayName": "Sky",
     "role": "automation_discovery_connection_and_catalog",
-    "definition": "Discover, install or connect model/Agent/Tool capabilities; explicitly select accepted local or cloud execution with author/version/permissions/data destination/cost, and hand work control to Zema.",
+    "definition": "Legacy Sky/hub capability registry and connection inventory. Current discovery, selection and connection belong to Noah agent composition; no independent Sky product/system/marketplace exists in the current design.",
     "inventory": "docs/sky.md",
     "internalSurfaces": [
       "/csv"
     ],
-    "navigationRule": "CSV remains a Sky Tool surface. Work creation, progress, approval, stop, results and history are managed inside Zema; /chat, /work and /activity remain compatibility routes.",
+    "navigationRule": "Legacy /sky, /csv, /chat, /work and /activity surfaces remain runtime compatibility routes. Current role authority is docs/structure/04-eve-noa-amc-sky.md: Eve conversation/common LLM, Noah composition, AMC/Work execution management.",
     "legacyInternalName": "hub",
-    "compatibilityRule": "Keep existing API fields, database tables and saved records using hub readable; never show Hub as the current product name.",
+    "compatibilityRule": "Keep existing sky/hub API fields, database tables and saved records readable. displayName=Sky is the legacy inventory label; do not infer a current independent product.",
     "executionChoiceAuthority": "docs/llm-evaluation-architecture.md#skyでmodelとagent実行先を選ぶ",
     "eveSelectedSourceAgent": {
       "intent": "Explicit selected saved-resource context and Eve response become an owner-edited confirmed role; no authority from model output or source metadata.",
       "contract": "docs/service-design/02-system-contracts.md#eve-smith-miiの同じ仕事",
       "upstreamContinuousSyncAccepted": false,
       "physicalOrProviderAccepted": false
-    }
+    },
+    "status": "legacy_runtime_compatibility_inventory",
+    "currentProduct": false,
+    "currentDesignAuthority": "data/eve-noah-design.json",
+    "currentRoleOwner": "Noah"
   },
   "baseApps": [
     {
       "id": "sky",
-      "role": "discover_connect_and_manage_automation_apps"
+      "role": "discover_connect_and_manage_automation_apps",
+      "status": "legacy_runtime_route",
+      "currentProduct": false,
+      "currentDesignOwner": "Noah",
+      "currentDesignAuthority": "data/eve-noah-design.json"
     },
     {
       "id": "chat",
@@ -2240,7 +2292,8 @@
       "additionalSpendLimit": 0,
       "design": "docs/avokado-llm-pretraining.md",
       "task": "AI02"
-    }
+    },
+    "eveNoahRoleContract": "data/eve-noah-design.json"
   },
   "commercialPolicyRevision": {
     "requestedAt": "2026-09-17",

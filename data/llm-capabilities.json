@@ -1,4 +1,38 @@
 {
+  "eveNoahRoleDivision": {
+    "decidedAt": "2026-11-04",
+    "source": "そのagent版でビルドをeveに任せてそれを自分の端末にaddするのがnoah",
+    "authority": "docs/structure/04-eve-noa-amc-sky.md",
+    "contract": "data/eve-noah-design.json",
+    "eve": "build_versioned_agents_and_provide_shared_intelligence",
+    "noah": "discover_add_built_revision_to_selected_device_manage_and_share",
+    "skyExistsInCurrentDesign": false,
+    "discoveryAndConnectionOwner": "Noah",
+    "legacyNoaAndSmithNames": "Noah",
+    "runtimeMigrationExecuted": false,
+    "precedence": "Current role design supersedes older Sky product/system/marketplace descriptions. Existing sky/hub paths, API/database identifiers, task IDs, pricing history and evidence remain compatibility references, not current product roles.",
+    "localImplementation": {
+      "entry": "/noah",
+      "design": "docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud",
+      "progress": "data/project-status.json#noahEveCloudImplementation",
+      "scope": "Agent creation and local-test Eve HTTP connection, Work persistence, usage and recovery",
+      "actualCloudExecuted": false,
+      "actualEveModelInferenceExecuted": false
+    },
+    "realModelConnection": {
+      "design": "docs/structure/04-eve-noa-amc-sky.md#eve-cloud-real-model",
+      "plan": "data/eve-cloud-plan.json",
+      "progress": "data/project-status.json#eveCloudRealModelImplementation",
+      "runtimeChanged": true,
+      "actualCloudExecuted": true,
+      "qualityAccepted": false,
+      "scope": "Existing RockstarOS free Cloud reused by Noah",
+      "ownEveAdapterCloudDeployed": false,
+      "productionAuthAccepted": false,
+      "evidence": "data/noah-os-cloud-acceptance.json"
+    },
+    "buildToAdd": "docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add"
+  },
   "executionChoiceDesign": {
     "authority": "docs/llm-evaluation-architecture.md#skyでmodelとagent実行先を選ぶ",
     "status": "designed_not_implemented",
@@ -15,7 +49,7 @@
     ]
   },
   "schemaVersion": 1,
-  "updatedAt": "2026-10-17",
+  "updatedAt": "2026-11-02",
   "product": {
     "displayName": "RockstarOS",
     "internalId": "dev.rock",
@@ -353,5 +387,17 @@
         "backupRecipeRestoreAccepted": "host_and_isolated_Android_SQLite_only"
       }
     }
+  },
+  "eveStructureTrainingDesign": {
+    "status": "adapt_code_implemented_training_not_executed",
+    "document": "docs/llm-evaluation-architecture.md#eve-llm-structure-training",
+    "specification": "data/eve-llm-design.json",
+    "adaptCandidate": "eve-adapt-1.5b-v0.2",
+    "randomInitCandidate": "eve-base-300m-v0.1",
+    "qualityAccepted": false,
+    "automaticallySelected": false,
+    "authority": "none",
+    "existingResearchPrototypeRetained": true,
+    "implementation": "toolkits/eve-model/adapt/README.md"
   }
 }

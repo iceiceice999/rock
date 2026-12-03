@@ -1,17 +1,25 @@
 # rock — avokado の正本リポ（中の人向け）
 
+<details>
+<summary>旧構成のブランド画像（履歴）</summary>
+
 <p align="center">
   <img src="docs/assets/readme/avokado-header.svg" alt="avokado — mii / RockstarOS / Eve / Sky / Pro" width="100%" />
 </p>
 
+</details>
+
 このリポは Noelle と Kaiya のためのもの。公開向けの説明は sites/ と PDF に置く。
-**一つの account、一つの OS（RockstarOS）、どのハードでも続きから動く。** 話す相手は Eve。Eve が目的を決め、Noa が道具をつないで形にし、それを mii で見て触る。
+**一つの account、一つの OS（RockstarOS）、どのハードでも続きから動く。** 話す相手は Eve。Eve が本人の目的に合わせて専門Agentをビルドし、Noah で完成した版を自分の端末に追加し、それを mii で見て触る。
 
 | 知りたいこと | どこ |
 | --- | --- |
 | 設計の正本（世界観 → 製品 → システム → 事業） | [docs/structure/](docs/structure/00-overview.md) |
+| EveとNoahの役割・入出力・保存・復旧 | [Eve：共通知能](docs/structure/04-eve-noa-amc-sky.md#eve-common-intelligence) / [Noah：端末への追加](docs/structure/04-eve-noa-amc-sky.md#noah-agent-composition)。Skyは現行構成に含めない |
+| Eve本体の層構成・LoRA・自社基盤の事前学習 | [LLM設計v0.2](docs/llm-evaluation-architecture.md#eve-llm-structure-training)（Adapt教材・学習コードあり、本学習は未実施） |
+| Eveの仕事完遂・モデル品質・編集/復旧の設計 | [設計v0.1](docs/structure/04-eve-noa-amc-sky.md#eve-work-completion)（品質未受入、設計初稿） |
 | Codex にやらせること | [codex/tasks/00-index.md](codex/tasks/00-index.md) |
-| Codex の作業規則 | [AGENTS.md](AGENTS.md)（57 行） |
+| Codex の作業規則 | [AGENTS.md](AGENTS.md)（作業規則） |
 | いつ・何を変えたか | [CHANGELOG.md](CHANGELOG.md)（旧 README 冒頭の日付ノート全文を含む） |
 | 整理前の README / AGENTS / project.md / PROJECTS.md | [archive/root-snapshot-20261029/](archive/root-snapshot-20261029/)、branch `archive/pre-restructure-20261102-main-1daf5c3` |
 | 旧 393 件のタスク台帳 | [全タスクの進捗](archive/root-snapshot-20261029/project.md#全taskの作業進捗)（`npm run project:update` が更新し続ける） |
@@ -34,32 +42,34 @@ flowchart TB
     K[identity · permission · budget<br/>Work · Job · Receipt<br/>sync · recovery · model router]
     HP[hardware profile: mii / phone / pro / pixel-native]
   end
-  subgraph SV[サービス層 — ユーザーに見えるのは Eve だけ]
-    E[Eve 会話→Goal] --> N[Noa 道具・Agent をつなぐ] --> A[AMC 工程・担当・合格条件] --> WK[Work · Job · Receipt 実行] --> J[Jev 独立評価]
-    SK[Sky 市場] <--> N
-    WK --> B[Broker 本人の承認・予算] --> W[Wallet 天引き・精算]
+  subgraph SV[サービス層 — 仕事・編集は Eve、発見・導入・共有は Noah]
+    N[Noah 探す・追加・共有] -->|準備できた担当| E[Eve ビルド・共通知能・仕事・編集]
+    E -->|ビルドした版| N
+    E --> AG[研究・開発・暮らしのAgent]
+    E -.共通知能.-> AG
+    AG --> A[AMC 工程・担当・合格条件] --> B[Broker 本人の承認・予算] --> WK[Work · Job · Receipt 実行・保存] --> J[Jev 独立評価]
+    WK --> W[Wallet 予約・台帳・精算]
     SP[Spider 巡回検査] -.-> WK
   end
   P --> OS
   HW --> OS --> SV
 ```
 
-## 2. 製品（外から見える名前は 6 つだけ）
+## 2. 製品（外から見える名前）
 
 | 名前 | 何か | 正本 | 状態 |
 | --- | --- | --- | --- |
 | avokado | 会社・ブランド | — | — |
 | **mii**（旧 avocadoMini） | 建築に埋め込む端末。Column / Puck / Slot の 3 筐体、中身は同じ Tower。1 本でも Eve 端末、4 本で空間 | [01-mii.md](docs/structure/01-mii.md) | R5を現行設計世代として維持（[R5 設計](docs/avocado-mini-r5/README.md)）。製造承認は**保留中**、R5実機試験の完了実績は0件。Gen1 試作へ（task 21）。Material Invention のシミュレーション・実験室接続は未実装 |
 | **RockstarOS** | 全ハード共通の実行基盤 | [02-rockstaros.md](docs/structure/02-rockstaros.md) | Buildroot native・Android native・cloud runtime の 3 系統が動作中 |
-| **Eve** | 話しかける相手 | [04-eve-noa-amc-sky.md](docs/structure/04-eve-noa-amc-sky.md) | Web 動作中 |
-| **Sky** | Agent・Tool・情報の市場 | 同上 | Web 動作中、lib 104 本 |
+| **Eve** | 話しかける相手と各Agentの共通LLM | [04-eve-noa-amc-sky.md](docs/structure/04-eve-noa-amc-sky.md) | Web 動作中 |
 | Pro | AI 専用 PC | 旧 README | 今回の整理の対象外 |
 
 配布できるものは **eSIM** — [03-esim.md](docs/structure/03-esim.md)。GB を売らず、RockstarOS の鍵付き回線を月額で。
 
 ## 3. 名前
 
-内側の名前（Eve / Noa / AMC / Jev / Spider / Sky / Work / Broker / Wallet）とコードの場所は下の表。正本と旧名の対応は [06-naming.md](docs/structure/06-naming.md)。
+内側の名前（Eve / Noah / AMC / Jev / Spider / Work / Broker / Wallet）とコードの場所は下の表。正本と旧名の対応は [06-naming.md](docs/structure/06-naming.md)。
 
 ## 4. フォルダ地図（直すときはこの行だけ開く）
 
@@ -68,10 +78,10 @@ flowchart TB
 | mii | docs/structure/01, **docs/mii/design/**（設計書 V1）, docs/avocado-mini-* | systems/rock-star-os/targets/avocado-mini(→mii), lib/mii-*, contracts/avocado-mini-* | tests/mii-*, tests/avocado-mini-* | `avocado:r5:check` |
 | RockstarOS | docs/structure/02, docs/native-os-integration.md, systems/rock-star-os/docs/ | lib/rockstar-*, systems/rock-star-os/os, android/, os/ | tests/rockstar-* | `android:architecture:check`, `device-support:check` |
 | eSIM | docs/structure/03 | app/api/esim, lib/esim-*, lib/esimgo-*, app/connect, toolkits/esim-bootstrap | tests/esim-* | `npm test -- esim` |
-| Eve / Noa | docs/structure/04 | lib/eve-*, lib/zema-chat-session.ts, app/chat, app/api/eve, app/api/llm | tests/eve-*, tests/zema-* | — |
+| Eve / Noah | docs/structure/04 | lib/eve-*, lib/zema-chat-session.ts, app/chat, app/api/eve, app/api/llm | tests/eve-*, tests/zema-* | — |
 | AMC | docs/mission-control.md, docs/amc-*.md | lib/amc-*, lib/jennifer-*, app/amc, app/api/amc, data/amc/ | tests/amc-*, tests/jennifer-* | `mission:check` |
 | Jev / Spider | docs/jev-*.md | lib/jev-*, lib/spider-*, android/jev-provider, toolkits/spider-guard | tests/jev-*, tests/spider-* | — |
-| Sky | docs/service-design/, docs/sky-*.md | lib/sky-*, app/sky, app/api/sky, services/sky-*, sites/sky-live | tests/sky-* | `sky:check` |
+| Noahの能力探索・接続（旧sky系実装） | docs/structure/04 → docs/service-design/, docs/sky-*.md | lib/sky-*, app/sky, app/api/sky, services/sky-*, sites/sky-live | tests/sky-* | `sky:check` |
 | Work / Broker | docs/agent-control-plane.md | lib/work-*, lib/workflow.ts, lib/a2a-broker-*, lib/agent-control-plane.ts | tests/work-*, tests/a2a-* | `work:check` |
 | Wallet | docs/structure/05 | lib/wallet*, lib/settlement.ts, services/sky-billing, shared/stripe.mjs, app/wallet | tests/wallet-*, tests/settlement-* | `billing:check` |
 | Game | docs/gx0*-*.md | lib/game-*, sites/avocado-mini/creator-kit | tests/game-* | `test:avocado-mini-site` |
@@ -85,7 +95,7 @@ flowchart TB
 
 ```bash
 npm install
-npm run dev            # Web（Eve / Sky / Wallet）
+npm run dev            # Web（Eve / Wallet、旧sky系routeは互換として維持）
 npm run verify         # PR 前。task 02 後は typecheck + lint + test（5 分以内が目標）
 npm run verify:full    # 旧 40 段チェーン（task 02 後に用意）
 ```
@@ -106,9 +116,9 @@ native RockstarOS（Buildroot/QEMU）は systems/rock-star-os/README.md、Androi
 
 # 製品の説明（写真・設計・コードの場所・開発状況）
 
-製品ごとに、写真、何のためか、設計の考え方、コードの場所、いま何ができていて何がまだか。名前は旧表記のまま（Mini = mii、Smith = Noa、Jennifer = AMC、Zema = Eve/Work。対応は [docs/structure/06-naming.md](docs/structure/06-naming.md)）。PR 単位の細かい作業メモは [CHANGELOG.md](CHANGELOG.md) に原文のまま移した。**Mini → OS → Eve → Sky → Pro** の順に、何のための製品か、どう使うか、どこまで開発できているかを説明する。
+製品ごとに、写真、何のためか、設計の考え方、コードの場所、いま何ができていて何がまだか。名前は旧表記のまま（Mini = mii、Smith = Noah、Jennifer = AMC、Zema = Eve/Work。対応は [docs/structure/06-naming.md](docs/structure/06-naming.md)）。PR 単位の細かい作業メモは [CHANGELOG.md](CHANGELOG.md) に原文のまま移した。**Mini → OS → Eve / Noah → 旧Skyの実装記録 → Pro** の順に、何のための製品か、どう使うか、どこまで開発できているかを説明する。
 
-[Mini](#mini)　／　[OS](#os)　／　[Eve](#eve)　／　[Sky](#sky)　／　[Pro](#pro)
+[Mini](#mini)　／　[OS](#os)　／　[Eve](#eve)　／　[Noah](#noah)　／　[旧Skyの実装記録](#sky)　／　[Pro](#pro)
 
 <a id="mini"></a>
 
@@ -253,7 +263,7 @@ eSIM に OS 本体は入れない。回線・SIM profile・利用権・client �
 
 <a id="eve"></a>
 
-## Eve — 会話から仕事と成果へ
+## Eve — 会話と専門Agentの共通知能
 
 
 <p align="center">
@@ -271,13 +281,13 @@ eSIM に OS 本体は入れない。回線・SIM profile・利用権・client �
 
 Eveは「話して終わり」にせず、その会話から依頼した仕事が今どうなっているか、何を承認する必要があるか、成果はどこにあるかを追える窓口を目指しています。
 
-たとえばSkyで見つけたAgentへ仕事を頼む場合、Eveから依頼内容や条件を確認し、進捗を見て、必要なら停止し、できた成果と使用額を確認する、という流れです。会話したこと自体を、外部送信や有料実行の許可にはしません。
+たとえばEveが役割・知識・記憶・Toolを組み合わせてビルドしたAgentへ仕事を頼む場合、Eveから依頼内容や条件を確認し、進捗を見て、必要なら停止し、できた成果と使用額を確認する、という流れです。会話したこと自体を、外部送信や有料実行の許可にはしません。
 
 ### 設計の考え方
 
 会話の履歴と実行中の仕事は結び付けつつ、別の状態として扱います。保存した履歴を開く操作と、仕事をもう一度動かす操作を分け、再読込や端末の変更で意図せず再実行しないようにします。
 
-- [Eveを含むOSの最新設計](docs/rockstaros-complete-design.md#redesign-thread-home-sky-eve)
+- [Eve・Noahの最新設計](docs/structure/04-eve-noa-amc-sky.md)
 
 - [サービス間の共通契約](docs/service-design/02-system-contracts.md)
 
@@ -299,6 +309,7 @@ Eveは「話して終わり」にせず、その会話から依頼した仕事�
 
 - [仕事の状態遷移](lib/workflow.ts)
 
+- [Eve Adapt v0.2の教材生成・学習手順](toolkits/eve-model/adapt/README.md) — `npm run eve:adapt:test`。合成教材400/80/40件、tokenizer準備と有限学習コード。本学習・品質合格は未実施。
 - [Eveモデルの学習・比較・Pixelクライアント試験用toolkit](toolkits/eve-model/README.md)（開発用。品質・Pixel本体での推論は別受入）
 
 ### 開発プレビューで今できること
@@ -316,13 +327,30 @@ Eveは「話して終わり」にせず、その会話から依頼した仕事�
 | --- | --- | --- |
 | 会話の保存・読み戻し・削除、成果の HTML 持ち出し | 実アカウントの別端末引継ぎ | account 継続の契約 — [task 30](codex/tasks/30-account-continuity.md) |
 | Tool の能力確認（接続先・版・観測期限）、担当の入出力型と permission の照合 | 本番 Provider の単価・認証・課金 | — |
-| Smith（→ Noa）の保存会話と Agent 参照 | 名前の統一 | Smith→Noa、Zema→Eve/Work — [task 03](codex/tasks/03-naming-display-strings.md) |
+| Smith（→ Noah）の保存会話と Agent 参照 | 名前の統一 | Smith→Noah、Zema→Eve/Work — [task 03](codex/tasks/03-naming-display-strings.md) |
 
 保存・復旧コードの統合範囲は[統合記録](data/runtime-integration-audit.json)。
 
 <br>
 
 ---
+
+<a id="noah"></a>
+
+## Noah — Agent・LLMを探して追加し、Eveの成果や担当を共有する
+
+利用者自身が作者になり、教え方や仕事の手順をEveでAgentにビルドし、試した版をNoahで配布し、別の人が自分の機器で使えるようにする設計です。作者は既存機能を組み合わせ、開発者はSDKで新しい道具を追加できます。[作者と使う人の流れ・最初の実証案](docs/structure/04-eve-noa-amc-sky.md#eve-noah-creators)
+
+利用者はEveに自分用のAgentをビルドしてもらい、Noahでその版を自分の端末にAddします。他の作者のAgentも同じ手順で追加できます。「Eveで使う」で依頼を続け、成果を編集し、Noahで成果または担当設定を選んで共有する設計です。[両画面の引き渡しとmiiの例](docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose)。
+
+Eveは作者の目的に合わせて、役割・教材・Tool・モデルを組み合わせ、試せるAgentの版を作ります。Noahはその版の対応機器と依存機能を確認します。研究、開発、暮らしのAgentは同じEveの知能を使い、構成によって担当を変えます。能力の探索・選択・接続もNoahの工程です。Skyという独立した製品・system・marketplaceは置きません。
+
+保存したAgentの仕事はAMCが管理し、実行権限と予算はBrokerが確認します。Agentの保存だけで実行権限は得られません。[Eveの詳細](docs/structure/04-eve-noa-amc-sky.md#eve-common-intelligence) / [Noahの詳細](docs/structure/04-eve-noa-amc-sky.md#noah-agent-composition) / [役割契約JSON](data/eve-noah-design.json)。従来の開発用試作では `/noah` でAgentの作成・本人別保存・Eve接続状態・実行履歴・使用量を確認できます。OSに実装済みの無料Cloud経路へ接続しました。現在の実モデルはGPT-OSS 20B、実接続試験は入力445/出力67tokens・無料推論US$0.00。新規クラウド契約はありません。Eve専用adapterの配備・品質合格と、本番認証の受入は別に記録します。入力/出力token、途中の応答、結果不明を分けて記録します。[接続・使用量の設計](docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud) / [クラウド構成・費用](docs/structure/04-eve-noa-amc-sky.md#eve-cloud-real-model) / [実モデルの起動とNoah設定](toolkits/eve-model/CLOUD.md)。
+
+<details>
+<summary>旧Skyの実装・画面・画像の参照（履歴）</summary>
+
+以下は既存実装の説明を保存したものです。現行の製品構成ではありません。旧APIや保存データは互換のため維持し、料金案や過去の受入をNoahの合格へ転用しません。
 
 <a id="sky"></a>
 
@@ -383,6 +411,8 @@ Skyを使うためにMiniやProの購入、native OSの導入を必須にはし�
 <br>
 
 ---
+
+</details>
 
 <a id="pro"></a>
 

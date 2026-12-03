@@ -1,3 +1,17 @@
+## Noah / Eve接続と使用量の第一実装
+
+[設計04 §9](structure/04-eve-noa-amc-sky.md#noah-eve-cloud) にAgent作成・接続・入力/出力・使用量・状態・保存・復旧・承認・合格条件・未決定を集約。`/noah` と既存Agent/Workを接続し、実行先未決のCloudは無効、ローカル合成試験のみ。Skyという独立systemは追加しない。
+
+## 現在の役割：Eveでビルド、NoahでAdd（2026-11-04本人指示）
+
+Eveは作者の目的・知識・Tool・対応機器を組み合わせてAgentをビルドし、各Agentの共通知能を提供する。Noahはビルド済みの版を作者または受取人が自分の端末に追加するストア。Skyは現行の独立製品・system・marketplaceに存在せず、能力の探索・選択・接続はNoahの工程とする。[設計正本](structure/04-eve-noa-amc-sky.md) と [役割契約](../data/eve-noah-design.json) が、以下の旧Sky/Noaの役割記述より優先する。旧path・API・保存schema・過去の受入は互換と履歴の参照として保持する。今回の変更は設計であり、runtimeの削除/移行・新料金・学習・公開の完了を意味しない。
+
+Eve Adaptの教材生成・学習コードを追加（AI02/EVE-08/EVE-09、ROCK）。[現行実装境界](llm-evaluation-architecture.md#eve-llm-structure-training)、[入出力・台帳・停止/再開・検証手順](../toolkits/eve-model/adapt/README.md)。Tool権限・料金・製品既定を変更せず、学習・品質・実機は未受入。
+
+## EveとNoaの仕事完遂契約（2026-11-02）
+
+現行の役割分担と次の実装契約は [Eve仕事完遂設計](structure/04-eve-noa-amc-sky.md#eve-work-completion) を参照する。目的・利用体験・責任・入出力・状態・保存・失敗・復旧・承認・合格条件・未決定を具体化した設計初稿である。Mac追加学習候補は作成済みだが比較1/20・Pixel client→Mac 0/10で品質未受入。下記の「未学習」等の日付付き記録は当時の状態として保持する。実験用localhostと製品account/Work統合を区別し、今回の文書更新を実装・学習・実機合格にしない。
+
 <a id="smith-local-agent-settings-rejection"></a>
 ## Smith Local Agentの設定不一致応答
 
@@ -1842,3 +1856,7 @@ Homeから追加した担当はowner別の保存版をEveへ渡す。Agentのins
 - 受入範囲: 合成eventと既存codec/暗号化file-backed SQLiteだけ。wholePRO01、実アカウント保存・本番公開・実機・実収益・Providerを受入へ昇格させない。
 
 統合・検収は[evidence](evidence/development-execution/pro-recovery-eve-drain-main-adoption.json)を参照。
+
+2026-11-02追補: Noah→実MLXモデルの認証・artifact固定・有限実行とクラウド構成/価格は [現行正本04 §10](structure/04-eve-noa-amc-sky.md#eve-cloud-real-model)、[構成JSON](../data/eve-cloud-plan.json) に集約。cloud契約・配備・請求照合・モデル品質は未受入。旧sky API/DBの互換を維持する。
+
+同日最新追補: 本人の「OSにあるクラウドを使う」に合わせ、既存無料Cloud coordinatorをNoahへ接続。実モデル応答・445/67 tokens・無料推論US$0.00・再送0を確認（本人認証/契約はlocal fixture）。新規host契約案は不採用。専用Eve adapter配備・品質・本番認証とは別受入。証拠は `data/noah-os-cloud-acceptance.json`、現行正本04 §10を優先。

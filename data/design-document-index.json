@@ -313,13 +313,16 @@
     }
   },
   "latestRockstarOsDesign": {
-    "authority": "docs/rockstaros-complete-design.md#redesign-thread-home-sky-eve",
+    "authority": "docs/structure/04-eve-noa-amc-sky.md",
     "sourceThread": "codex://threads/01a14d54-daee-7c30-87a8-faea84641a40",
     "scope": "RockstarOS OS design foundation",
-    "status": "current_design_authority_home_sky_runtime_main_integrated",
+    "status": "current_eve_noah_role_design_runtime_migration_pending",
     "linkedWorkstream": "docs/workstreams/05-web-pwa-sites.md#redesign-thread-web",
     "pixelFullOsAccepted": false,
-    "qemuDeveloperPreviewSeparate": true
+    "qemuDeveloperPreviewSeparate": true,
+    "legacyAuthority": "docs/rockstaros-complete-design.md#redesign-thread-home-sky-eve",
+    "roleContract": "data/eve-noah-design.json",
+    "legacyRuntimeIntegrationStatus": "home_sky_runtime_main_integrated_before_current_role_decision"
   },
   "homeSkyPostRuntime": {
     "authority": "docs/rockstaros-complete-design.md#redesign-thread-home-sky-eve",
@@ -613,9 +616,10 @@
   },
   "schema": "rockstaros-design-document-index/1",
   "version": "1.58",
-  "updatedAt": "2026-10-28",
+  "updatedAt": "2026-11-02",
   "authority": "docs/rockstaros-design-portal.md",
   "primaryBooks": [
+    "docs/structure/04-eve-noa-amc-sky.md",
     "docs/service-design/README.md",
     "docs/avocado-mini-r5/README.md",
     "docs/rocketstar-design/README.md",
@@ -1134,7 +1138,11 @@
         "data/decision-fabric-policy.json",
         "docs/avokado-llm-pretraining.md",
         "docs/ai-memory-architecture.md",
-        "docs/llm-evaluation-architecture.md"
+        "docs/llm-evaluation-architecture.md",
+        "docs/structure/04-eve-noa-amc-sky.md",
+        "docs/services/eve-evidence-text.md",
+        "data/eve-llm-design.json",
+        "data/eve-noah-design.json"
       ],
       "interfaceImplementation": [
         "systems/rock-star-os/src/blackberryrock/memory_store.py",
@@ -1225,7 +1233,8 @@
           "retryLimit": 3,
           "modelChoosesTaskOrTool": false
         }
-      }
+      },
+      "currentRoleAuthority": "data/eve-noah-design.json"
     },
     {
       "id": "sky_zema_and_tools",
@@ -1249,7 +1258,10 @@
         "docs/sky-launch-design.md",
         "docs/sky-launch-operations.md",
         "docs/agent-control-plane.md",
-        "docs/amc-autonomy-fixture.md"
+        "docs/amc-autonomy-fixture.md",
+        "docs/structure/04-eve-noa-amc-sky.md",
+        "docs/services/eve-evidence-text.md",
+        "data/eve-noah-design.json"
       ],
       "interfaceImplementation": [
         "lib/conversation-diagram.ts",
@@ -1415,7 +1427,8 @@
           "tests/a2a-client.test.mjs"
         ],
         "limits": "Host and loopback interoperability, not external production acceptance."
-      }
+      },
+      "currentRoleAuthority": "data/eve-noah-design.json"
     },
     {
       "id": "mcp_and_providers",
@@ -1424,7 +1437,9 @@
         "docs/sky-mcp-connector.md",
         "docs/sky-mcp-architecture.md",
         "docs/external-wallet-fund-provider-boundary-20260913.md",
-        "docs/llm-evaluation-architecture.md"
+        "docs/llm-evaluation-architecture.md",
+        "docs/structure/04-eve-noa-amc-sky.md",
+        "data/eve-noah-design.json"
       ],
       "recoveredContractReferences": [
         "docs/sky-mcp-connector.md",
@@ -1528,7 +1543,8 @@
         "contract": "Event and manual list reads share a request generation, mounted guard and captured/current device token. Token removal invalidates outstanding responses, owner changes clear the previous list, and stale success/error cannot replace current availability.",
         "recovery": "A current error clears availability; explicit reconnect/current readback restores it. Existing disconnect stops the active request and selection.",
         "limits": "Synthetic local component and browser response timing; no provider, execution, approval or billing change."
-      }
+      },
+      "currentRoleAuthority": "data/eve-noah-design.json"
     },
     {
       "id": "data_backup_and_recovery",
@@ -4000,5 +4016,153 @@
     "scope": "WorkJob objective only; local speech capability and 2D fingertip adapters; CAS/event readback",
     "physicalAccepted": false,
     "mainIntegrated": false
+  },
+  "eveWorkCompletionDesign": {
+    "recordedAt": "2026-11-02",
+    "status": "design_draft_runtime_unaccepted",
+    "primaryWorkstream": "docs/workstreams/02-sky-mcp.md",
+    "taskIds": [
+      "AI02",
+      "EVE-04",
+      "EVE-08",
+      "EVE-09"
+    ],
+    "authority": "docs/structure/04-eve-noa-amc-sky.md#eve-work-completion",
+    "service": "docs/services/eve-evidence-text.md",
+    "requiredFields": [
+      "purpose_and_user",
+      "end_to_end_experience",
+      "responsibilities_and_forbidden_authority",
+      "inputs_outputs_ids_versions_and_limits",
+      "state_and_failure_transitions",
+      "storage_retention_deletion_and_backup",
+      "offline_retry_duplicate_and_uncertain_result",
+      "update_compatibility_rollback_and_recovery",
+      "safety_privacy_security_and_external_approval",
+      "acceptance_environment_and_evidence",
+      "open_decisions_owner_and_decision_test"
+    ],
+    "qualityAccepted": false,
+    "dependencyUnitIds": [
+      "EVE-01",
+      "EVE-02",
+      "EVE-03",
+      "EVE-10",
+      "EVE-11",
+      "EVE-13",
+      "EVE-14",
+      "EVE-15",
+      "MODEL-01"
+    ]
+  },
+  "eveLlmStructureTrainingDesign": {
+    "version": "0.2",
+    "status": "adapt_code_implemented_training_not_executed",
+    "authority": "docs/llm-evaluation-architecture.md#eve-llm-structure-training",
+    "specification": "data/eve-llm-design.json",
+    "taskIds": [
+      "AI02",
+      "EVE-08",
+      "EVE-09"
+    ],
+    "requiredFields": [
+      "purpose_and_user",
+      "end_to_end_experience",
+      "responsibilities_and_forbidden_authority",
+      "inputs_outputs_ids_versions_and_limits",
+      "state_and_failure_transitions",
+      "storage_retention_deletion_and_backup",
+      "offline_retry_duplicate_and_uncertain_result",
+      "update_compatibility_rollback_and_recovery",
+      "safety_privacy_security_and_external_approval",
+      "acceptance_environment_and_evidence",
+      "open_decisions_owner_and_decision_test"
+    ],
+    "implementation": [
+      "toolkits/eve-model/adapt/README.md",
+      "toolkits/eve-model/adapt/curriculum.mjs",
+      "toolkits/eve-model/adapt/train.py",
+      "lib/zema-local-agent.ts"
+    ],
+    "tests": [
+      "tests/eve-adapt-curriculum.test.mjs",
+      "toolkits/eve-model/adapt/test_adapt.py",
+      "toolkits/eve-model/adapt/test_preparation.py",
+      "toolkits/eve-model/adapt/test_supervisor.py",
+      "toolkits/eve-model/adapt/test_mlx_numeric.py"
+    ]
+  },
+  "eveNoahRoleDesign": {
+    "decidedAt": "2026-11-04",
+    "source": "そのagent版でビルドをeveに任せてそれを自分の端末にaddするのがnoah",
+    "authority": "docs/structure/04-eve-noa-amc-sky.md",
+    "contract": "data/eve-noah-design.json",
+    "eve": "build_versioned_agents_and_provide_shared_intelligence",
+    "noah": "discover_add_built_revision_to_selected_device_manage_and_share",
+    "storeAndWorkHandoff": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose",
+    "skyExistsInCurrentDesign": false,
+    "discoveryAndConnectionOwner": "Noah",
+    "legacyNoaAndSmithNames": "Noah",
+    "runtimeMigrationExecuted": false,
+    "precedence": "Current role design supersedes older Sky product/system/marketplace descriptions. Existing sky/hub paths, API/database identifiers, task IDs, pricing history and evidence remain compatibility references, not current product roles.",
+    "status": "agent_creation_local_eve_usage_implemented_cloud_pending",
+    "sections": {
+      "purpose": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-purpose",
+      "creators": "docs/structure/04-eve-noa-amc-sky.md#eve-noah-creators",
+      "eve": "docs/structure/04-eve-noa-amc-sky.md#eve-common-intelligence",
+      "noah": "docs/structure/04-eve-noa-amc-sky.md#noah-agent-composition",
+      "buildToAdd": "docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add"
+    },
+    "requiredDesignFields": [
+      "purpose_and_user",
+      "end_to_end_experience",
+      "responsibilities_and_forbidden_authority",
+      "inputs_outputs_ids_versions_and_limits",
+      "state_and_failure_transitions",
+      "storage_retention_deletion_and_backup",
+      "offline_retry_duplicate_and_uncertain_result",
+      "update_compatibility_rollback_and_recovery",
+      "safety_privacy_security_and_external_approval",
+      "acceptance_environment_and_evidence",
+      "open_decisions_owner_and_decision_test"
+    ],
+    "taskIds": [
+      "AI02",
+      "EVE-01",
+      "EVE-08",
+      "EVE-09",
+      "SMITH-02"
+    ],
+    "workstream": "docs/workstreams/02-sky-mcp.md",
+    "runtimeChanged": true,
+    "implementation": {
+      "entry": "/noah",
+      "design": "docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud",
+      "code": [
+        "components/noah-workspace.tsx",
+        "app/noah/page.tsx",
+        "app/api/noah/eve/route.ts",
+        "lib/noah-eve.ts",
+        "lib/noah-eve-contract.ts"
+      ],
+      "storage": "existing owner-scoped sky_agent_settings and Work JSON",
+      "scope": "Agent creation and local-test Eve connection/usage",
+      "cloudDeploymentAccepted": false
+    },
+    "realModelConnection": {
+      "design": "docs/structure/04-eve-noa-amc-sky.md#eve-cloud-real-model",
+      "plan": "data/eve-cloud-plan.json",
+      "code": [
+        "lib/noah-eve.ts",
+        "lib/sky-free-cloud.ts",
+        "toolkits/eve-model/gateway.py"
+      ],
+      "cloudDeploymentAccepted": false,
+      "scope": "Noah -> existing OS Cloud coordinator -> real provider",
+      "existingOsCloudConnected": true,
+      "newCloudProvisioned": false,
+      "evidence": "data/noah-os-cloud-acceptance.json"
+    },
+    "buildToAdd": "docs/structure/04-eve-noa-amc-sky.md#eve-build-noah-add"
   }
 }

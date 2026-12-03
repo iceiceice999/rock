@@ -107,7 +107,8 @@
     "test:meme-intelligence": "npm --prefix toolkits/meme-intelligence-sandbox test",
     "test:avocado-farm": "npm --prefix toolkits/avocado-farm-sandbox test",
     "game:bridge": "node --experimental-strip-types toolkits/fivem-bridge/server.mjs",
-    "sky:linux:pixel:build": "node scripts/build-sky-linux-pixel.mjs"
+    "sky:linux:pixel:build": "node scripts/build-sky-linux-pixel.mjs",
+    "eve:adapt:test": "python3 -m unittest discover -s toolkits/eve-model/adapt -p 'test_*.py' && node --experimental-strip-types --test tests/eve-adapt-curriculum.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

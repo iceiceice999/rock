@@ -1,3 +1,17 @@
+## 2026-11-04 — AgentはEveがビルドし、Noahで自分の端末にAddする
+
+作者はEveにビルドを依頼し、試した版をNoahから自分の端末に追加する。共有する場合は受取人も同じ版を自分の端末に追加できる。以下の旧ビルド担当の記述は当時の履歴とする。[ビルドとAddの受け渡し](structure/04-eve-noa-amc-sky.md#eve-build-noah-add)
+
+## 2026-11-04 — Noahのストア・共有とEveの仕事を接続する
+
+運営・利用者・外部開発者が同じ基盤でAgentを作り、別の人が対応機器で利用できることを製品方針とする。[作者と利用者の役割](structure/04-eve-noa-amc-sky.md#eve-noah-creators)
+
+Noahで既存のAgent・LLMを探して追加する。自分用のAgentを作るときはEveにビルドを依頼する。準備した担当を元の依頼へ戻し、Eveで実行・編集し、設定または成果を選んでNoahで共有する。[役割と受け渡し](structure/04-eve-noa-amc-sky.md#eve-noah-purpose)
+
+## 2026-11-02 — Eveは共通知能、NoahはAgent構成、Skyは現行構成に置かない
+
+本人の最新指示を [設計04](structure/04-eve-noa-amc-sky.md) と [役割契約](../data/eve-noah-design.json) に反映。Eveが各AgentのLLMを担い、Noahが役割・知識・記憶・Tool・実行先・制約を構成する。能力探索・接続もNoahの工程。以下の旧Sky/Noaの役割記述よりこの決定を優先する。既存のsky/hub API・DB・task IDと過去の受入は互換/履歴として保持する。RQ番号、料金・外部契約・実装受入を変更済みにせず、runtime移行は未実施。
+
 ## 2026-10-24 — MINI-02有限joint-allocation採用（要件/domain変更なし）
 
 main2.08/RQ01〜50、AMC/material/compose/gridと4要求を保持。排他的pose/共有sourceの有限同時割当だけを採用し、実光学/低眩しさ/全域/実同時viewer/停止/製造は未受入。[詳細](rockstaros-avocado-mini-complete-design.md#mini02-finite-joint-allocation)／[採用証拠](evidence/development-execution/mini-02-joint-main-adoption.json)。

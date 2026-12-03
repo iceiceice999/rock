@@ -19,11 +19,11 @@
 | RockstarOS（共通層） | docs/structure/02 → docs/native-os-integration.md, systems/rock-star-os/docs/architecture.md | lib/rockstar-*.ts, systems/rock-star-os/os（Buildroot）, android/, os/ | tests/rockstar-* | `npm run android:architecture:check`, `npm run device-support:check` |
 | eSIM | docs/structure/03 → docs/service-design/08 | app/api/esim, lib/esim-*.ts, lib/esimgo-*.ts, app/connect, toolkits/esim-bootstrap | tests/esim-* | `npm test -- esim` |
 | Eve | docs/structure/04 | lib/eve-*.ts, lib/zema-chat-session.ts, app/chat, app/zema, app/api/eve | tests/eve-*, tests/zema-* | — |
-| Noa（旧Smith） | docs/structure/04 | lib/eve-agent-*.ts, components/eve-object-agent-creator.tsx, app/api/llm | tests/eve-agent-* | — |
+| Noah（旧Noa / Smith） | docs/structure/04 | lib/eve-agent-*.ts, components/eve-object-agent-creator.tsx, app/api/llm | tests/eve-agent-* | — |
 | AMC（＋旧Jennifer） | docs/structure/04 → docs/mission-control.md, docs/amc-*.md | lib/amc-*.ts, lib/jennifer-*.ts, app/amc, app/api/amc, app/api/jennifer, data/amc/ | tests/amc-*, tests/jennifer-* | `npm run mission:check` |
 | Jev | docs/jev-*.md | lib/jev-*.ts, android/jev-provider, app/api/jev-evaluation | tests/jev-* | — |
 | Spider | docs/structure/04 | lib/spider-*.ts, toolkits/spider-guard, .github/workflows/spider-codeql.yml | tests/spider-* | — |
-| Sky | docs/service-design/, docs/sky-*.md | lib/sky-*.ts（104）, app/sky, app/api/sky, services/sky-*, sites/sky-live, examples/sky | tests/sky-* | `npm run sky:check` |
+| Noahの能力探索・接続（旧sky系実装） | docs/structure/04 → docs/service-design/, docs/sky-*.md | lib/sky-*.ts（104）, app/sky, app/api/sky, services/sky-*, sites/sky-live, examples/sky | tests/sky-* | `npm run sky:check` |
 | Work / Job / Receipt | docs/structure/04 | lib/work-*.ts, lib/workflow.ts, lib/receipt-signature.ts, app/work, app/api/work-jobs | tests/work-* | `npm run work:check` |
 | Broker / 権限 | docs/agent-control-plane.md | lib/a2a-broker-*.ts, lib/agent-control-plane.ts, app/api/agent-control-plane | tests/a2a-* | `npm run sky:a2a:workflow:test` |
 | Wallet / 課金 | docs/structure/05 | lib/wallet*.ts, lib/settlement.ts, services/sky-billing, shared/stripe.mjs, app/wallet, app/api/wallet, app/api/earnings | tests/wallet-*, tests/settlement-* | `npm run billing:check` |
