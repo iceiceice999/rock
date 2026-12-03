@@ -4,6 +4,11 @@
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
 
 - 12-04 04:06から止まっていたNoahのクラウドの収集機を直した。PR #174以降、収集機が取り出していない`toolkits/`を読みに行っていた。`boundedNoahBody`を`lib/noah-bounded-body.ts`へ移し、収集機の読み込みがsparse-checkoutの中に収まる事を確かめる試験を足した（[PR #190](https://github.com/iceiceice999/rock/pull/190)）。
+- Noahの成果の読みやすさと入口。接続先が返す「1〜3行の文 + JSON」を、要約と一覧のカードで表示（`lib/noah-result-presentation.ts` の `noahResultLead`）。頼んだ直後に成果の場所まで画面を動かす。成人向け・無検閲・顔の差し替えのAgentは「18歳以上です」と答えた人にだけ表示（`lib/noah-adult.ts`・`components/noah-adult.tsx`、設定で切り替え）。プロフィールにサインインの入口を追加。ホームの一覧の言葉を5言語に翻訳（[PR #175](https://github.com/iceiceice999/rock/pull/175)）。
+- Noahの検索と見つけてもらう仕組み。検索欄に打つと、ページを読み直さずに一覧が変わる（`components/noah-live-search.ts`）。先頭の動画つきAgent 15件に日本語の1行の説明を追加（`data/noah-project-summary-ja.json`）。提供元の名前から同じ提供元のAgentを探せる。サイトマップに掲載中のAgentのページを追加（`services/sky-web/domain-router.mjs` の `listedAgentLocations`）。新しく見つかったAgentの詳細に、Agentごとの題と説明を付けた（PR #175）。
+- Noahの一覧の動く表紙を軽くした。GIF 17本（15.75MB）と同じ動きのWebP（4.91MB、幅480px）を先に出し、出せないブラウザはGIFを使う（`scripts/noah-pin-webp.mjs`・`components/noah-art-motion.tsx`）。ブラウザの上の帯の色を画面の地の色に合わせた（暗い表示 #080808）（PR #175）。
+- Noahの使い方の画面（`/noah/help`）を、今の流れ（見つける→接続する→頼む→受け取る）に書き直し、5言語に翻訳。外の道具を提供している方への説明に英語を追加。困った時の宛先を、古いリポジトリのIssueから本人が決めた窓口に変更。ホームへ戻る道の呼び名を「ホーム」にそろえ（13か所）、接続の管理（`/noah/network`）を暗い表示に合わせた。監査の全部の結果と引き継ぎは `docs/noah/audit-20261204.md`（PR #175）。
+
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
