@@ -2,6 +2,9 @@ package dev.rock.shell;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -164,7 +167,7 @@ public final class SkyLanguagePhysicalTest {
             assertNotNull("real Android file picker name field",edit);
             android.os.Bundle arguments=new android.os.Bundle();arguments.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,filename);
             assertTrue(edit.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,arguments));
-            clickSystemButton("保存","Save");
+            clickSystemButton(true, "保存", "Save");
             end=SystemClock.elapsedRealtime()+15000;boolean saved=false;
             while(SystemClock.elapsedRealtime()<end){final boolean[] done={false};ui(()->done[0]=((TextView)field(activity,"message")).getText().toString().contains("確認した保存先へ成果を書き出しました"));if(done[0]){saved=true;break;}SystemClock.sleep(200);}
             assertTrue("actual system picker must return and the real export must finish",saved);
@@ -174,26 +177,78 @@ public final class SkyLanguagePhysicalTest {
             stopId=broker.submit(UUID.randomUUID().toString(),input,true,true);String stopped=stopId;
             JSONObject current=new JSONObject(broker.snapshot());
             ui(()->{set(activity,"focusedWorkId",stopped);set(activity,"renderedWorkState",null);call(activity,"render",new Class<?>[]{JSONArray.class},current.optJSONArray("works"));Button stop=button((View)field(activity,"jobs"),"この仕事を中止");assertNotNull(stop);stop.performClick();});
-            clickSystemButton("中止する","Cancel work");waitState(broker,stopped,"cancelled");
+            clickSystemButton(false, "中止する", "Cancel work");waitState(broker,stopped,"cancelled");
             JSONObject after=new JSONObject(broker.snapshot());ui(()->{set(activity,"renderedWorkState",null);call(activity,"render",new Class<?>[]{JSONArray.class},after.optJSONArray("works"));assertTrue(visibleText((View)field(activity,"jobs")).contains("停止済み"));});capture("stopped-from-screen.png");
             assertEquals(before.getInt("totalWorkCount")+1,after.getInt("totalWorkCount"));assertEquals(before.getBoolean("paused"),after.getBoolean("paused"));
             report.put("newSyntheticJobStoppedFromScreen",true).put("existingArtifactUnchanged",true).put("globalPausePreserved",true).put("afterWorkCount",after.getInt("totalWorkCount")).put("status","passed");
             java.nio.file.Files.write(new File(folder(),"readback-report.json").toPath(),report.toString(2).getBytes(StandardCharsets.UTF_8));
-        }finally{if(stopId!=null){JSONObject own=find(new JSONObject(broker.snapshot()),stopId);if(own!=null&&"active".equals(own.optString("state")))broker.cancel(stopId);}ui(activity::finish);}
+        } finally {
+            // A failed picker assertion must not leave a system activity in front of the next test.
+            for (int attempt = 0; attempt < 2 &&
+                    isDocumentPicker(instrument.getUiAutomation().getRootInActiveWindow()); attempt++) {
+                instrument.getUiAutomation().performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                SystemClock.sleep(250);
+            }
+            try {
+                if (stopId != null) {
+                    JSONObject own = find(new JSONObject(broker.snapshot()), stopId);
+                    if (own != null && "active".equals(own.optString("state"))) broker.cancel(stopId);
+                }
+            } finally {
+                ui(activity::finish);
+            }
+        }
     }
     private static String sha256(String text) throws Exception {
         byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));StringBuilder result=new StringBuilder();for(byte b:digest)result.append(String.format("%02x",b&255));return result.toString();
     }
-    private static android.view.accessibility.AccessibilityNodeInfo findNode(android.view.accessibility.AccessibilityNodeInfo root,String text,boolean edit) {
-        if(root==null)return null;
-        if(edit&&root.isEditable()&&root.isVisibleToUser()&&root.getPackageName()!=null&&root.getPackageName().toString().contains("documentsui"))return root;
-        if(!edit&&text.contentEquals(root.getText()==null?"":root.getText())&&root.isVisibleToUser())return root;
-        for(int i=0;i<root.getChildCount();i++){android.view.accessibility.AccessibilityNodeInfo found=findNode(root.getChild(i),text,edit);if(found!=null)return found;}return null;
+    private static boolean isDocumentPicker(AccessibilityNodeInfo node) {
+        return node != null && node.getPackageName() != null
+            && node.getPackageName().toString().endsWith(".documentsui");
     }
-    private void clickSystemButton(String... names) {
-        long end=SystemClock.elapsedRealtime()+10000;
-        while(SystemClock.elapsedRealtime()<end){for(String name:names){android.view.accessibility.AccessibilityNodeInfo node=findNode(instrument.getUiAutomation().getRootInActiveWindow(),name,false);if(node!=null){while(node!=null&&!node.isClickable())node=node.getParent();if(node!=null&&node.isEnabled()&&node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return;}}SystemClock.sleep(150);}
-        fail("Expected system action not found: "+java.util.Arrays.toString(names));
+    private static AccessibilityNodeInfo findNode(AccessibilityNodeInfo root, String text, boolean edit) {
+        if (root == null) return null;
+        if (edit && root.isEditable() && root.isVisibleToUser() && isDocumentPicker(root)) return root;
+        if (!edit && root.isVisibleToUser()) {
+            CharSequence label = root.getText();
+            CharSequence description = root.getContentDescription();
+            String viewId = root.getViewIdResourceName();
+            if ((label != null && text.equalsIgnoreCase(label.toString().trim()))
+                || (description != null && text.equalsIgnoreCase(description.toString().trim()))
+                || ("Save".equals(text) && isDocumentPicker(root) && viewId != null
+                    && (viewId.endsWith(":id/button_save") || viewId.endsWith(":id/action_menu_save")))) return root;
+        }
+        for (int i = 0; i < root.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findNode(root.getChild(i), text, edit);
+            if (found != null) return found;
+        }
+        return null;
+    }
+    private void clickSystemButton(boolean requirePicker, String... names) {
+        android.app.UiAutomation automation = instrument.getUiAutomation();
+        AccessibilityServiceInfo info = automation.getServiceInfo();
+        int originalFlags = info.flags;
+        info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(info);
+        try {
+            long end = SystemClock.elapsedRealtime() + 10_000;
+            while (SystemClock.elapsedRealtime() < end) {
+                AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+                if (!requirePicker || isDocumentPicker(root)) {
+                    for (String name : names) {
+                        AccessibilityNodeInfo node = findNode(root, name, false);
+                        while (node != null && !node.isClickable()) node = node.getParent();
+                        if (node != null && node.isEnabled()
+                            && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                    }
+                }
+                SystemClock.sleep(150);
+            }
+            fail("Expected system action not found: " + java.util.Arrays.toString(names));
+        } finally {
+            info.flags = originalFlags;
+            automation.setServiceInfo(info);
+        }
     }
     private static boolean fillReview(View root) {
         if(root instanceof EditText){((EditText)root).setText("試験用の原稿と内容を確認しました。");return true;}
