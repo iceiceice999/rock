@@ -190,6 +190,11 @@ void test('the launch record: with everything given, every gate passes only with
   // 同じ接続先への握手の数が、範囲の中で 0 でない時・範囲の中で読んでいない時は、通さない。
   assert.equal(noahLaunchRecord(full({ states: [{ json: { ...state, launch: { ...state.launch, hostsProbedTwice: 1 } }, source: 's.json' }] })).gates[3].passed, false);
   assert.equal(noahLaunchRecord(full({ states: [{ json: { ...state, launch: { ...state.launch, at: window - HOUR } }, source: 's.json' }] })).g4.sameHost.result, 'unknown');
+  // 審査者の数は渡したが、見張る数が数えられなかった（launch が null）: G2 は「未」で、その理由と出典を出す（「渡していない」と言わない）。
+  const uncounted = noahLaunchRecord(full({ states: [{ json: { ...state, launch: null }, source: 'state-null.json' }] }));
+  assert.deepEqual([uncounted.gates[1].passed, uncounted.gates[1].auto.result], [false, 'unknown']);
+  assert.match(uncounted.gates[1].auto.text, /審査者の数が読めません/);
+  assert.match(uncounted.gates[1].auto.source, /state-null\.json/);
   // Sites の source の tree が main と違えば、公開しないと書く。
   const differ = without((copy) => { copy.sites.sourceTree = 'd'.repeat(40); });
   assert.match(differ.versions.find((row) => row.label === 'Sites と main の tree の照合').value, /違う.*公開しない/);

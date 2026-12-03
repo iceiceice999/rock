@@ -324,7 +324,9 @@ export function noahLaunchRecord(facts: NoahLaunchFacts): NoahLaunchRecord {
   const states = facts.states.map((state) => ({ ...state, launch: object(state.json) && object(state.json.launch) ? state.json.launch : null }));
   for (const state of states) if (!state.launch) warnings.push(`審査者の数（${state.source}）に、見張る数（launch）がありません。数えられない時は、もう一度読んでください。`);
   const latest = [...states].reverse().find((state) => state.launch && typeof state.launch.at === 'number') ?? null;
-  const g2 = latest ? noahG2(latest.json) : null;
+  // 見張る数が数えられなかった読み取りしか無い時も、その読み取りで「未」と、その理由を出す（「渡していない」と言わない）。
+  const g2From = latest ?? states.at(-1) ?? null;
+  const g2 = g2From ? noahG2(g2From.json) : null;
 
   // --- G4 ---
   const wake = facts.wake ? noahPatrolG4(facts.wake.log.records) : null;
@@ -360,7 +362,7 @@ export function noahLaunchRecord(facts: NoahLaunchFacts): NoahLaunchRecord {
   const g4Text = !wake ? '合図の記録を渡していない。' : wake.passed ? `合図: ${wake.window!.percent}%（${jst(wake.window!.from)}〜${jst(wake.window!.to)}、閉じていた 0 分）。同じ接続先: ${sameHost.text}` : `合図: ${wake.why} 同じ接続先: ${sameHost.text}`;
   const gates: NoahLaunchGate[] = [
     gate('G1', { result: 'none', text: '自動で確かめる物は無い（本番の実機だけ）。', source: null }, true),
-    gate('G2', g2 ? { result: g2.result, text: `${g2.why}（握手していない ${g2.unchecked ?? '?'}・載っている ${g2.listed ?? '?'}・動いた ${g2.ran ?? '?'}）`, source: `審査者の数（${latest!.source}、${g2.at === null ? '時刻なし' : jst(g2.at)}）` } : { result: 'unknown', text: '審査者の数を渡していない。', source: null }, g2?.result === 'pass'),
+    gate('G2', g2 ? { result: g2.result, text: `${g2.why}（握手していない ${g2.unchecked ?? '?'}・載っている ${g2.listed ?? '?'}・動いた ${g2.ran ?? '?'}）`, source: `審査者の数（${g2From!.source}、${g2.at === null ? '時刻なし' : jst(g2.at)}）` } : { result: 'unknown', text: '審査者の数を渡していない。', source: null }, g2?.result === 'pass'),
     gate('G3', { result: ci.result === 'pass' ? (found('g3.target', 'g3.internal', 'g3.form', 'g3.limits', 'g3.switches', 'g3.screenless') ? 'pass' : 'fail') : ci.result, text: `${ci.text}。守りの試験: ${cite('g3.target', 'g3.internal', 'g3.form', 'g3.limits', 'g3.switches', 'g3.screenless')}`, source: ci.source }, ci.result === 'pass' && found('g3.target', 'g3.internal', 'g3.form', 'g3.limits', 'g3.switches', 'g3.screenless')),
     gate('G4', { result: !wake ? 'unknown' : wake.passed && sameHost.result === 'pass' ? 'pass' : wake.passed ? sameHost.result : 'fail', text: g4Text, source: facts.wake ? `合図の記録（${facts.wake.source}）${inside.length ? `・審査者の数 ${inside.length} 回` : ''}` : null }, !!wake?.passed && sameHost.result === 'pass' && !!entries.untouched),
     gate('G5', { result: contact ? 'pass' : 'fail', text: contact ? `宛先は ${contact}。窓口の文の試験: ${cite('g5.notice')}` : '宛先が無い（節が出ない）。', source: contact ? 'lib/noah-bot-notice.ts の NOAH_REPORT_CONTACT' : null }, !!contact && found('g5.notice')),
