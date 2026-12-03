@@ -28,7 +28,8 @@ export const NOAH_FEEDS = {
   awesome: { source: 'awesome', everyMs: 6 * HOUR },
   smithery: { source: 'smithery', everyMs: 6 * HOUR, key: true },
   // 鍵は要らないが、収集機に --bluesky を付けた時だけ読む（クラウドの workflow が付ける。外せば止まる）。
-  bluesky: { source: 'bluesky', everyMs: 2 * HOUR, enable: 'bluesky' },
+  // 間は 1 時間。クラウドの収集機は GitHub の予定で約 2〜3 時間ごとに動くので、動くたびに読む（2 時間にすると、少し早く来た回で飛ばす）。
+  bluesky: { source: 'bluesky', everyMs: HOUR, enable: 'bluesky' },
 };
 /** 一覧のうち、許諾（MIT）を確かめた物だけ。説明 1 行を、出典のリンク付きで載せる。 */
 export const AWESOME_LISTS = [
@@ -448,7 +449,7 @@ async function smithery({ fetcher, now, state, keys }) {
 // クラウドの収集機はこの 3 つを読んでいなかった。X の検索はログインの画面へ転送され、Reddit は自動の読み取りを断る（403「blocked by network security」、
 // robots.txt は全部 Disallow）。Bluesky の public.api.bsky.app の検索も 403 を返す。
 // Bluesky は、公開の API を鍵なしで呼んでよいと案内している（https://docs.bsky.app/docs/advanced-guides/api-directory）。
-// 検索は public.api.bsky.app では 403 なので、同じ案内にある App の host（api.bsky.app）へ送る。2 時間ごと、検索語ごとに新しい 100 件まで。
+// 検索は public.api.bsky.app では 403 なので、同じ案内にある App の host（api.bsky.app）へ送る。収集機が動くたび（1 時間以上あけて）、検索語ごとに新しい 100 件まで。
 // 載せるのは、配布元（GitHub の repo・Hugging Face の Space）へのリンクと、投稿の URL・@handle・いいね・リポストの数だけ（lib/noah-collection.ts の決まり）。
 // 投稿の本文は、話題の確認と載せない種類の確認にだけ使い、残さない。
 // 読まない投稿: 投稿者が「ログインしていない人に見せない」（!no-unauthenticated）と付けた物、spam・なりすまし・危険などの印が付いた物。

@@ -121,7 +121,7 @@ Actions secret に `NOAH_PIN_OPENAI_API_KEY` を設定します。収集機で�
 
 直した事（指示書 160 の 7 章の問い 9 の既定案 b。2026-12-04 の本人の「私にこれ以上聞かないで」による任された既定。本人が変えてよい）:
 
-- Bluesky: クラウドの収集機が、公開の検索 API（`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts`。鍵もログインも要らない）を 2 時間ごとに読む。workflow の `--bluesky` で有効にし、外すと止まる。Bluesky の案内は、公開の API を鍵なしで呼んでよいとしている（[API Hosts and Auth](https://docs.bsky.app/docs/advanced-guides/api-directory)。キャッシュのある public.api.bsky.app を勧めるが、検索は 403 を返すので、同じ案内にある App の host へ送る）。bsky.app の robots.txt は、自動の読み取りに API を案内している。
+- Bluesky: クラウドの収集機が、公開の検索 API（`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts`。鍵もログインも要らない）を、収集機が動くたびに読む（1 時間以上あける。クラウドの収集機は GitHub の予定で約 2〜3 時間ごとに動く）。workflow の `--bluesky` で有効にし、外すと止まる。Bluesky の案内は、公開の API を鍵なしで呼んでよいとしている（[API Hosts and Auth](https://docs.bsky.app/docs/advanced-guides/api-directory)。キャッシュのある public.api.bsky.app を勧めるが、検索は 403 を返すので、同じ案内にある App の host へ送る）。bsky.app の robots.txt は、自動の読み取りに API を案内している。
   - 検索語: MCP・AI agent・Claude Code・エージェント（GitHub へのリンクがある投稿）と、MCP（Hugging Face へのリンク）。それぞれ直近 3 日の新しい 100 件まで（1 回の読み取りで 5 回の要求）。
   - 載せる物: 配布元（GitHub の repo・Hugging Face の Space）のリンクと、投稿の URL・@handle・いいね・リポストの数だけ。投稿の本文は、話題と載せない種類の確かめにだけ使い、残さない。
   - 読まない投稿: 投稿者が `!no-unauthenticated`（ログインしていない人に見せない）を付けた物、`!hide`・`!takedown`・`spam`・`scam`・`impersonation`・`security` の印の物。話題が Agent でない物、配布元へのリンクが無い物、載せない種類（undress 系・規約のすり抜け・なりすましのインストーラー）。
@@ -136,7 +136,7 @@ Actions secret に `NOAH_PIN_OPENAI_API_KEY` を設定します。収集機で�
 
 1. GitHub の Actions「Noah cloud Agent collection」の最新の実行の Summary にある「毎日の記録」で、Bluesky の行の「新しく載った」が、日本時間の 7 日続けて 1 以上である事。記録を始めた回の物は数えないので、最初の日は 2 回目以降の回の数になる。
 2. 同じ実行の log の、結果の JSON の `daily`（同じ数）と、`published` の `{"source":"bluesky","items":…}`。
-3. 本番の `GET https://avoado.si/api/noah/collection?source=bluesky&order=new` の `items[].createdAt` に、毎日の日付の物がある事。`node --experimental-strip-types scripts/noah-collection-freshness.mjs --origin https://avoado.si --source bluesky` が `fresh`（最新が 2 時間以内）である事。
+3. 本番の `GET https://avoado.si/api/noah/collection?source=bluesky&order=new` の `items[].createdAt` に、毎日の日付の物がある事。収集機の実行の間（GitHub の予定で 2〜3 時間あく）に測る時は、`node --experimental-strip-types scripts/noah-collection-freshness.mjs --origin https://avoado.si --source bluesky --max-age-ms 10800000` が `fresh`（最新の確認が 3 時間以内）である事。
 4. 0 件の日があったら、同じ行の「落とした理由」と「最後の状態」で理由が分かる。2 日続いたら、実行が失敗になり、Summary の「人が見る失敗」に `bluesky: no_new_listings` が出る。
 
 試験: `tests/noah-collector-posts.test.mjs`。
