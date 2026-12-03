@@ -72,6 +72,42 @@ const OUTCOME_TEXT: Record<string, string> = {
   'not-repaired': '直っていない',
 };
 const STEP_TEXT: Record<string, string> = { list: '一覧', diagnose: '診断', repair: '直す', cancel: '仕事を消す', 'test-print': '試し印刷' };
+// Every status the agent's tools return (toolkits/noah-print-queue/recovery.mjs), in words.
+const STATUS_TEXT: Record<string, string> = {
+  listed: '読んだ',
+  diagnosed: '診断した',
+  repaired: '直った',
+  'not-repaired': '直らなかった',
+  'nothing-selected': '選んだ操作が無い',
+  'nothing-to-repair': '直す所が無い',
+  'state-changed': '診断の後に状態が変わったため止めた',
+  'permission-denied': '権限が無いため止めた',
+  'command-failed': 'CUPS の命令が失敗した',
+  'result-unverified': '結果を読み戻せなかった',
+  printed: '送り終えた（紙は本人が確かめる）',
+  'still-queued': 'まだ順番を待っている',
+  'queue-stopped-again': 'キューがまた止まった',
+  'queue-not-ready': 'キューが止まっているため送らなかった',
+  'print-rejected': 'CUPS が受け付けなかった',
+  aborted: '途中で止まった',
+  canceled: '取り消された',
+  'not-canceled': '消えずに残った',
+  'invalid-jobs': '消す仕事が選ばれていない',
+  'confirmation-required': '確認の文が無いため止めた',
+  'job-not-found': '診断に無い仕事のため止めた',
+  'invalid-queue': 'キューの名前が正しくない',
+};
+
+/** The record's step status in words; a deleted job reads as done by the person. */
+export function stepStatusText(name: string, status: string | null | undefined) {
+  if (name === 'cancel' && status === 'canceled') return '消した';
+  return (status && STATUS_TEXT[status]) ?? status ?? '—';
+}
+
+// A stable callback ref: React calls it when the element appears, not on every render.
+function focusOnMount(node: HTMLElement | null) {
+  node?.focus();
+}
 
 function stateLine(value: { state?: string; accepting?: boolean | null; jobs?: unknown[] } | null | undefined) {
   if (!value) return '—';
@@ -282,16 +318,14 @@ export default function NoahPrintQueueRecovery() {
               <span>Noah へのサインインが要ります。ブラウザがこの PC への接続を尋ねたら許可します。</span>
             </li>
           </ol>
-          <p>
-            <a className={own.download} href="/toolkits/sky-mcp-connector.zip" download>
+          <div className={own.actions}>
+            <a className={`${overview.starterAction} ${own.download}`} href="/toolkits/sky-mcp-connector.zip" download>
               配布パックを保存する（sky-mcp-connector.zip）
             </a>
-          </p>
-          <p>
             <button type="button" className={styles.primary} disabled={busy} onClick={() => void connect()}>
               {busy ? '接続しています…' : 'このPCを接続'}
             </button>
-          </p>
+          </div>
         </>
       )}
 
@@ -325,7 +359,7 @@ export default function NoahPrintQueueRecovery() {
       {diagnosis && (
         <section className={plain.section} aria-label="診断の結果" aria-live="polite">
           <h2>診断の結果</h2>
-          <dl className={styles.jobFacts}>
+          <dl className={`${styles.jobFacts} ${own.facts}`}>
             <div>
               <dt>キュー</dt>
               <dd>
@@ -388,15 +422,15 @@ export default function NoahPrintQueueRecovery() {
           )}
 
           {diagnosis.actions.testPrint && (
-            <p>
-              <button type="button" disabled={busy || Boolean(pending)} onClick={() => void prepare('test-print')}>
+            <div className={own.actions}>
+              <button type="button" className={overview.starterAction} disabled={busy || Boolean(pending)} onClick={() => void prepare('test-print')}>
                 試し印刷の内容を確かめる
               </button>
-            </p>
+            </div>
           )}
 
           {diagnosis.jobs.length > 0 && (
-            <details className={styles.installation}>
+            <details className={own.disclosure}>
               <summary>印刷の仕事を消す（戻せません）</summary>
               <p>消すのは、要らない仕事だけにしてください。消した仕事は戻せません。</p>
               {diagnosis.jobs.map((job) => (
@@ -415,7 +449,12 @@ export default function NoahPrintQueueRecovery() {
                 <input type="checkbox" checked={cancelUnderstood} onChange={(event) => setCancelUnderstood(event.target.checked)} />
                 選んだ仕事を消すと戻せない事を確かめました
               </label>
-              <button type="button" disabled={busy || Boolean(pending) || !cancelIds.length || !cancelUnderstood} onClick={() => void prepare('cancel')}>
+              <button
+                type="button"
+                className={overview.starterAction}
+                disabled={busy || Boolean(pending) || !cancelIds.length || !cancelUnderstood}
+                onClick={() => void prepare('cancel')}
+              >
                 消す内容を確かめる
               </button>
             </details>
@@ -424,7 +463,7 @@ export default function NoahPrintQueueRecovery() {
       )}
 
       {pending && (
-        <fieldset className={overview.confirmation}>
+        <fieldset ref={focusOnMount} tabIndex={-1} className={`${overview.confirmation} ${own.confirm}`}>
           <legend>この操作を 1 回だけ実行します</legend>
           {pending.lines.map((line) => (
             <p key={line}>{line}</p>
@@ -446,14 +485,15 @@ export default function NoahPrintQueueRecovery() {
       {printed?.status === 'printed' && (
         <fieldset className={own.choices}>
           <legend>紙が出ましたか？（{printed.title}）</legend>
-          <div className={overview.confirmationActions}>
-            <button type="button" onClick={() => setArrival('reported-missing')} aria-pressed={arrival === 'reported-missing'}>
-              出ていない
-            </button>
+          <div className={own.actions}>
             <button type="button" className={styles.primary} onClick={() => setArrival('confirmed-by-person')} aria-pressed={arrival === 'confirmed-by-person'}>
               出た
             </button>
+            <button type="button" className={overview.starterAction} onClick={() => setArrival('reported-missing')} aria-pressed={arrival === 'reported-missing'}>
+              出ていない
+            </button>
           </div>
+          {arrival === 'confirmed-by-person' && <p>「出た」と答えました。下の記録に残りました。</p>}
           {arrival === 'reported-missing' && <p>CUPS は送り終えていますが、紙が出ていません。印刷機の電源・用紙・接続を確かめて、もう一度診断してください。</p>}
         </fieldset>
       )}
@@ -465,9 +505,9 @@ export default function NoahPrintQueueRecovery() {
       )}
 
       {record && (
-        <details className={styles.installation}>
+        <details className={own.disclosure}>
           <summary>記録（機種・版・手順・前と後の状態）</summary>
-          <dl className={styles.jobFacts}>
+          <dl className={`${styles.jobFacts} ${own.facts}`}>
             <div>
               <dt>結果</dt>
               <dd>{OUTCOME_TEXT[record.outcome] ?? record.outcome}</dd>
@@ -492,17 +532,19 @@ export default function NoahPrintQueueRecovery() {
           <ol className={own.numbered} aria-label="記録した手順">
             {record.steps.map((step, index) => (
               <li key={`${step.at}-${index}`}>
-                {STEP_TEXT[step.name] ?? step.name}: {step.status}
+                {STEP_TEXT[step.name] ?? step.name}: {stepStatusText(step.name, step.status)}
               </li>
             ))}
           </ol>
-          <details>
+          <details className={own.innerDisclosure}>
             <summary>記録の中身（JSON）</summary>
             <pre className={own.record}>{JSON.stringify(record, null, 2)}</pre>
           </details>
-          <button type="button" onClick={saveRecord}>
-            記録を保存する
-          </button>
+          <div className={own.actions}>
+            <button type="button" className={overview.starterAction} onClick={saveRecord}>
+              記録を保存する
+            </button>
+          </div>
         </details>
       )}
     </section>

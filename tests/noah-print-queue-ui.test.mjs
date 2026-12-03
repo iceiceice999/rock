@@ -53,7 +53,7 @@ function load(file, extra = {}) {
       throw new Error(`unexpected import ${name}`);
     },
   });
-  return { component: exports.default, calls };
+  return { component: exports.default, exports, calls };
 }
 
 void test('the print-queue panel starts with setup guidance and one connect button, and sends nothing while rendering', () => {
@@ -70,6 +70,23 @@ void test('the print-queue panel starts with setup guidance and one connect butt
   assert.match(words, /スマホからは PC の CUPS に届きません/);
   assert.ok(all.some((node) => node.type === 'a' && node.props.href === '/toolkits/sky-mcp-connector.zip'));
   assert.deepEqual(calls, [], 'no connector call, approval or request happens on render');
+});
+
+void test('every status the agent returns reads as words in the record steps, not as a code', () => {
+  const { exports } = load('noah-print-queue-recovery.tsx');
+  const source = readFileSync(new URL('../toolkits/noah-print-queue/recovery.mjs', import.meta.url), 'utf8');
+  // Statuses written as `status: '…'`, plus the ones the agent computes into a variable first.
+  const computed = ['repaired', 'not-repaired', 'canceled', 'not-canceled', 'printed', 'still-queued', 'queue-stopped-again', 'aborted', 'print-rejected', 'state-changed', 'permission-denied', 'command-failed'];
+  for (const status of computed) assert.ok(source.includes(`'${status}'`), `${status} is still a status of the agent`);
+  const statuses = new Set([...[...source.matchAll(/status: '([a-z-]+)'/g)].map((match) => match[1]), ...computed]);
+  assert.ok(statuses.size >= 20);
+  for (const status of statuses) {
+    const words = exports.stepStatusText('repair', status);
+    assert.doesNotMatch(words, /[a-z]/, `${status} has words on Noah`);
+  }
+  assert.equal(exports.stepStatusText('cancel', 'canceled'), '消した');
+  assert.equal(exports.stepStatusText('test-print', 'canceled'), '取り消された');
+  assert.equal(exports.stepStatusText('diagnose', null), '—');
 });
 
 void test('the Noah detail names the verified platform, the unverified one and the safety rules', () => {

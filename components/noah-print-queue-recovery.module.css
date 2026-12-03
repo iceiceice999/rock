@@ -7,5 +7,21 @@
 .list { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.25em; list-style: disc; line-height: 1.6; overflow-wrap: anywhere; }
 .numbered { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.5em; list-style: decimal; line-height: 1.6; overflow-wrap: anywhere; }
 .subhead { margin: 18px 0 8px; font-size: 16px; line-height: 1.4; }
-.download { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #a14206); font-weight: 600; overflow-wrap: anywhere; }
 .code { overflow-wrap: anywhere; }
+/* 押す所を左から並べ、幅が足りなければ折り返す。 */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+/* 配布パックの保存。見た目は Noah の詳細の小さな操作（overview.starterAction）に揃え、リンクでも高さ 44px にする。 */
+a.download[href] { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; overflow-wrap: anywhere; }
+/* 2 列の事実の表。共通の jobFacts は 2 つ目以降の全部に左の線を引くため、左の列では線を消す。 */
+.facts > div:nth-child(odd) { border-inline-start: 0; padding-inline-start: 0; }
+.facts dd { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  dl.facts { grid-template-columns: minmax(0, 1fr); }
+  .facts > div:nth-child(even) { border-inline-start: 0; padding-inline-start: 0; }
+}
+/* 開いて読む所（仕事を消す・記録）。続けて並んでも線が 1 本になるよう、上の線だけ引く。 */
+.disclosure { margin: 16px 0 0; padding-block: 4px; border-top: 1px solid var(--noah-theme-line, #e5e5e8); }
+.disclosure > summary,
+.innerDisclosure > summary { min-height: 44px; align-content: center; cursor: pointer; }
+/* 承認の枠は、押した操作の後に全幅で出す（共通の枠は右に寄せる作りのため）。 */
+fieldset.confirm { max-width: none; margin: 16px 0 0; }
