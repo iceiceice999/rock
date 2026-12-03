@@ -330,6 +330,13 @@
       "when": 4102444800038,
       "tag": "0066_noah_reward_scenarios",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 4102444800042,
+      "tag": "0070_eve_fund_forecasts",
+      "breakpoints": true
     }
   ]
 }
