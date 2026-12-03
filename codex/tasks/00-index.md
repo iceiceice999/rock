@@ -186,7 +186,7 @@
 
 | 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 未着手 |
 
-| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 未着手 |
+| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 一部（2026-12-04）。カードの入れ物の決まりと色の式（`lib/noah-profile-card.ts`）まで。保存・画面・390/1280 の確かめは未着手。PR 未作成（束で渡した） |
 
 | 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
 
