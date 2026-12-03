@@ -141,10 +141,21 @@ export default function NoahPrintQueueRecovery() {
     }
   }
 
+  async function servers() {
+    try {
+      return await listMcpConnections();
+    } catch (reason) {
+      // A key from before the connector restarted is refused once; connect again.
+      if ((reason as { code?: string }).code !== 'Unauthorized') throw reason;
+      await connectDevice();
+      return listMcpConnections();
+    }
+  }
+
   const connect = () =>
     guarded(async () => {
       if (!deviceToken()) await connectDevice();
-      const server = (await listMcpConnections()).find((item) => item.id === LOCAL_SERVER_ID);
+      const server = (await servers()).find((item) => item.id === LOCAL_SERVER_ID);
       if (!server) throw new Error(`「${APP_NAME}」が見つかりません。下の手順 2 で起動してから、もう一度押してください。`);
       const passport = server.state === 'connected' && server.passport ? server.passport : await connectMcp(LOCAL_SERVER_ID);
       setVersion(passport.server.version);
