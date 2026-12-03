@@ -1,5 +1,7 @@
 ## 2026-12-04
 
+- Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、PR 番号は作成後に記入）。
+
 - WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
 

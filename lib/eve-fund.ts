@@ -201,11 +201,15 @@ export function eveFundQuantiles(value: unknown): EveFundQuantiles | null {
 
 /**
  * 過去の数だけを使う予測の既定値（見込み）。今の前の 90 日を 30 日ずつ 3 つに分け、
- * 50% = 直近 30 日の確定した純収益、10% = 3 つの中で一番少ない値、90% = 一番多い値。
+ * 50% = 直近 30 日の確定した純収益、10% = 期間の中で一番少ない値、90% = 一番多い値。
+ * 最初の仕事を受け付ける前に終わった期間は、まだ使われていない（観測していない）ので、0 円として数えない。
  * 90 日の中に確定した仕事が 1 件も無い時は、算定不能（null）。実績の無い Agent に 0 円の予測を作らない。
  */
 export function eveFundBaseline(works: readonly EveRevenueWork[], asOf: number): EveFundQuantiles | null {
-  const windows = [3, 2, 1].map((back) => ({ from: asOf + 1 - back * EVE_FUND_FORECAST_DAYS * EVE_DAY_MS, to: asOf + 1 - (back - 1) * EVE_FUND_FORECAST_DAYS * EVE_DAY_MS }));
+  const firstUse = Math.min(...works.map((work) => work.createdAt).filter(Number.isFinite));
+  const windows = [3, 2, 1]
+    .map((back) => ({ from: asOf + 1 - back * EVE_FUND_FORECAST_DAYS * EVE_DAY_MS, to: asOf + 1 - (back - 1) * EVE_FUND_FORECAST_DAYS * EVE_DAY_MS }))
+    .filter((window) => window.to > firstUse);
   const totals = windows.map((window) => {
     const revenue = eveAgentRevenue(works, window);
     if (revenue.length > 1) throw new Error('eve_fund_baseline_needs_one_agent');
@@ -213,7 +217,7 @@ export function eveFundBaseline(works: readonly EveRevenueWork[], asOf: number):
   });
   if (!totals.some((total) => (total?.countedWorks ?? 0) > 0)) return null;
   const nets = totals.map((total) => total?.netYen ?? 0);
-  return { p10Yen: Math.min(...nets), p50Yen: nets[2], p90Yen: Math.max(...nets) };
+  return { p10Yen: Math.min(...nets), p50Yen: nets[nets.length - 1], p90Yen: Math.max(...nets) };
 }
 
 /** 答え合わせの数。 */

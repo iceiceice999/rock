@@ -1,0 +1,293 @@
+/* 運営の画面「Eve のファンド（PAPER）」。読みやすさ優先の、数と表と入力欄だけの画面。
+   色は Noah の共通の値（明るい時の既定値つき）。強い色は、押す所（--noah-action）の 1 色だけ。押す所は 44px 以上。 */
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 16px 64px;
+  display: grid;
+  gap: 22px;
+  color: var(--noah-theme-text, #202024);
+  min-width: 0;
+}
+.header {
+  display: grid;
+  gap: 10px;
+}
+.eyebrow {
+  margin: 0;
+  color: var(--noah-ink, #913c04);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.header h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+}
+.lead {
+  margin: 0;
+  max-width: 62em;
+  color: var(--noah-theme-muted, #52525b);
+  line-height: 1.8;
+}
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 18px;
+  margin: 4px 0 0;
+}
+.rules div {
+  border-top: 1px solid var(--noah-theme-line, #e8e5ee);
+  padding-top: 8px;
+  display: grid;
+  gap: 2px;
+}
+.rules dt,
+.fact dt {
+  color: var(--noah-theme-muted, #71717a);
+  font-size: 12px;
+}
+.rules dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.section > h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.help {
+  margin: 0;
+  color: var(--noah-theme-muted, #71717a);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.notice {
+  display: block;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--noah-theme-raised, #fff8f1);
+}
+.warn {
+  margin: 0;
+  color: var(--noah-theme-danger, #b42318);
+}
+.cards {
+  display: grid;
+  gap: 14px;
+}
+.card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  background: var(--noah-theme-panel, #fff);
+}
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.cardHead h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.meta {
+  margin: 2px 0 0;
+  color: var(--noah-theme-muted, #71717a);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.runtime {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  background: var(--noah-theme-raised, #fff8f1);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 18px;
+  margin: 0;
+}
+.fact {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  border-top: 1px solid var(--noah-theme-line, #e8e5ee);
+  padding-top: 8px;
+  min-width: 0;
+}
+.fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.value {
+  font-size: 1.3rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.sub {
+  color: var(--noah-theme-muted, #71717a);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.more {
+  border-top: 1px solid var(--noah-theme-line, #e8e5ee);
+  min-width: 0;
+}
+.more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.moreBody {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 6px;
+  min-width: 0;
+}
+.tableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--noah-theme-line, #e8e5ee);
+  text-align: right;
+  white-space: nowrap;
+}
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+.table th {
+  color: var(--noah-theme-muted, #71717a);
+  font-weight: 500;
+}
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  min-width: 0;
+}
+.form .wide {
+  grid-column: 1 / -1;
+}
+.form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  background: var(--noah-theme-panel, #fff);
+  color: inherit;
+  font: inherit;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.button,
+.primary {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  background: var(--noah-theme-raised, #fff8f1);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.primary {
+  border-color: var(--noah-action, #a14206);
+  background: var(--noah-action, #a14206);
+  color: var(--noah-on-action, #fff);
+  font-weight: 650;
+}
+.button:disabled,
+.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px 18px;
+  margin: 0;
+}
+.forecasts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.forecast {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  background: var(--noah-theme-panel, #fff);
+}
+.forecast p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.state {
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .page {
+    padding: 20px 16px 48px;
+  }
+  .header h1 {
+    font-size: 1.35rem;
+  }
+  .card {
+    padding: 16px;
+  }
+  .value {
+    font-size: 1.15rem;
+  }
+}

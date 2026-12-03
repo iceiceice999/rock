@@ -226,4 +226,6 @@ void test('the baseline uses only the last 90 days of this Agent and refuses to 
   assert.deepEqual(eveFundBaseline(list, now), { p10Yen: 2_000, p50Yen: 3_000, p90Yen: 6_000 });
   assert.equal(eveFundBaseline(list.slice(3), now), null, 'old revenue alone gives no recent rate');
   assert.equal(eveFundBaseline([], now), null);
+  // 40 日前に使われ始めた Agent: その前に終わった 30 日は、観測していない期間なので 0 円として数えない。
+  assert.deepEqual(eveFundBaseline(list.slice(1, 3), now), { p10Yen: 2_000, p50Yen: 3_000, p90Yen: 3_000 });
 });
