@@ -35,7 +35,7 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
     const inUrl = url.searchParams.has('q') || url.searchParams.has('collectionQuery');
     url.searchParams.delete('q'); url.searchParams.delete('collectionQuery');
     // 打っている途中の語だけで絞っていた時は、ページを読み直さずに、欄と一覧を元に戻す。
-    if (!inUrl && typeof document.querySelectorAll === 'function') {
+    if (!inUrl && typeof document !== 'undefined' && 'querySelectorAll' in document) {
       for (const input of document.querySelectorAll<HTMLInputElement>('input[type="search"][name="q"]')) input.value = '';
       announceNoahSearch('');
       return;

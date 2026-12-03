@@ -17,7 +17,7 @@ export function announceNoahSearch(value: string) {
 /** 1 文字だけの語では探さない（当たりすぎる）。空にしたら、元の並びに戻す。 */
 export const noahLiveSearchWord = (value: string): string | null => {
   const word = value.trim().slice(0, 200);
-  return [...word].length === 1 ? null : word;
+  return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)).length === 1 ? null : word;
 };
 
 export function useNoahLiveSearch(urlQuery: string): string {

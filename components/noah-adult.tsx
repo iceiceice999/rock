@@ -60,7 +60,7 @@ export function NoahAdultSetting() {
   const { t } = useNoahLocale();
   const allowed = useNoahAdultAllowed();
   return <section className={interaction.setting}>
-    <label>
+    <label aria-label={t('成人向けのAgentを表示')}>
       <span><strong>{t('成人向けのAgentを表示')}</strong><small>{t('18歳以上の方だけ。成人向けの内容と、顔の差し替えを扱うAgentが対象です。')}</small></span>
       <input type="checkbox" checked={allowed} onChange={event => setNoahAdultAllowed(event.target.checked)} />
     </label>
