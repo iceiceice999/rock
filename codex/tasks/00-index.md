@@ -175,3 +175,5 @@
 | 144 | [144-noah-continuous-work.md](144-noah-continuous-work.md) | 予定実行・画面外通知・OAuth更新・環境に合う候補選定。task143の残る4機能 | ✅ 実装・追加27試験成功。ビルド/APIを含むverify後半も成功。GitHub全体CIはPR記録。[PR #123](https://github.com/iceiceice999/rock/pull/123)。本番v273で予定・通知有効。OAuth接続先の本番登録は[PR #135](https://github.com/iceiceice999/rock/pull/135) |
 
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
+
+| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性を決める式と試験まで実装。調べた事・設計・残りは指示書（Opus が引き継ぐ）。本物のモデルでの生成と Mac への導入は未実施 |
