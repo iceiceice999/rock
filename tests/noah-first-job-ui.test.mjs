@@ -69,7 +69,7 @@ void test('the public home has one collection and available task links inside th
     assert.equal(home.find('a', label).length, 0, label);
   }
   assert.equal(home.find('summary', '利用状況').length, 0);
-  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]), ['/api/noah/discover', '/api/noah/combinations']);
+  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]), ['/api/noah/profile/companion', '/api/noah/discover', '/api/noah/combinations']);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
@@ -88,7 +88,7 @@ void test('catalog cards appear once with or without an available featured job',
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/tools/${toolId}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || call.url === '/api/noah/combinations')));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion'].includes(call.url))));
   }
 });
 
@@ -144,7 +144,7 @@ void test('all unavailable and a failed lookup both preserve exploration and sav
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }
     else if (state === 'local') assert.match(home.text(), /この条件のAgentはまだありません/);
-    else assert.ok(home.find('a').some(link => link.props.href === '/noah/revenue-pack'));
+    else assert.ok(home.find('a').some(link => link.props.href === '/noah?pack=revenue'));
   }
 });
 
