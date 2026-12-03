@@ -393,9 +393,10 @@ void test('次の候補: カードの工程に 1〜2 個。別の Agent で、�
   const form = noahPackageType('pkg:eve-tedori-keisan');
   const calc = (familyId) => ({ familyId, tool: 'calc_take_home_pay', description: 'take-home pay and net pay payroll', agent: '', listed: true, level: 2, people: 1, oneTap: true, required: [] });
   assert.equal(assembleNoahPackages([calc('mcp-registry:a.pay/x'), calc('mcp-registry:b.pay/x')], [form]).assembled[0].package.steps[0].alternates, undefined, '入力欄そのままの枠は替えない');
-  // 組んだ下書きの次の候補は、AI 検索への備えの診断の 2 枚だけ（同業・自分のサイト）。
+  // 組んだ下書きの次の候補は、入力が 1 つの値の枠の 3 枚だけ（AI 検索への備えの診断 2 枚と、メールの送信の設定）。入力欄そのままの枠と、同じ Agent の枠には無い。
   const drafts = JSON.parse(readFileSync(new URL('../data/noah-shelf-eve-packages.json', import.meta.url), 'utf8'));
-  assert.deepEqual(drafts.flatMap((pkg) => pkg.steps.flatMap((step, index) => (step.alternates ? [`${pkg.id} ${index + 1}`] : []))), ['pkg:eve-dougyou-ai-shindan 2', 'pkg:eve-jisha-ai-shindan 1']);
+  assert.deepEqual(drafts.flatMap((pkg) => pkg.steps.flatMap((step, index) => (step.alternates ? [`${pkg.id} ${index + 1}`] : []))),
+    ['pkg:eve-dougyou-ai-shindan 2', 'pkg:eve-jisha-ai-shindan 1', 'pkg:eve-mail-settei 1']);
 });
 
 void test('運営は、下書きのパッケージの中を開ける（動かして確かめるため）。本人には、棚に載った物だけ', async (t) => {
