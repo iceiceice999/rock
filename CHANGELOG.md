@@ -2,11 +2,26 @@
 
 - 農家と Princeton の交流、Noah・Eve の再利用、定期便の原資と家計への効果を確かめる方法を事業設計に加え、紹介・仕入れ・配達の受入条件を更新した。
 
+- 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
+
+## 2026-12-03
+
+- Noahの4分類の管理ページを本番の公開ルートに登録（PR #167）。
+- Noahの三点メニューから4つの管理ページを開き、各ページ内で管理項目を切り替えられるようにした。プロフィールの重複一覧を削除（PR #166）。
+- Noahの右上の三点メニューとプロフィールの管理先を4分類に揃えた（PR #165）。
+
 ## 2026-12-01
 
 - 農家の紹介、Princeton との共同試行、運営の仕入判断から定期便の受取までの担当・証拠・初回採用条件を具体化した（ローカル設計）。
 
 - Princeton と日本の作り手が互いに相談できることを、事業設計と Noah・Eve の設計に記録した（ローカル設計）。
+
+- Noahに成人向け創作4件・案件応募2件・商品出品5件を追加。GitHubとnpmで同分野の多言語巡回を開始する実装を追加した（[PR #162](https://github.com/iceiceice999/rock/pull/162)）。
+- Noahホームの17件を上下余白なしの16:9のGIFにし、映像の下にAgent名、詳細画面に動画を表示（[PR #161](https://github.com/iceiceice999/rock/pull/161)）。
+- 本人提供の動画を割り当てた17件を、Noahホームの初期表示の先頭に移動（[PR #160](https://github.com/iceiceice999/rock/pull/160)）。
+- Noahの公開Agent 17件に、本人提供の6秒の無音動画を1本ずつカードの表紙に割り当てた（[PR #159](https://github.com/iceiceice999/rock/pull/159)）。
+- Noah に成人向け創作3件、顔の差し替え2件、収益化支援4件を追加。顔の差し替えを掲載対象に含め、「エロ系」「顔の差し替え」「稼げる系」で探せるようにした（[PR #157](https://github.com/iceiceice999/rock/pull/157)）。
+- Noahの収集・公開検索に成人向けAgentを含め、創作Agent「Uncensia」を掲載候補に追加。本番の定期収集を正本 iceiceice999/rock に切り替えた（[PR #156](https://github.com/iceiceice999/rock/pull/156)）。
 
 ## 2026-11-30
 
