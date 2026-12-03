@@ -54,13 +54,14 @@ export const NOAH_TEIKIBIN_MESSAGES: Record<string, readonly [string, string, st
     'Pagar {price} al mes por el plan de pago (50 conexiones, ejecución en la nube y una entrega mayor) con mi parte',
     'ادفع {price} شهريًا للخطة المدفوعة (50 اتصالًا وتشغيلًا سحابيًا وتوصيلًا أكبر) من حصتي',
   ],
-  '前に同意した額（{agreed}）と、今の値段が違うので、差し引きません。続けるには、今の値段に同意してください。': [
-    'You agreed to {agreed} before, which differs from the current price, so nothing is deducted. To continue, agree to the current price.',
-    '你之前同意的金额（{agreed}）与当前价格不同，因此不会扣除。如需继续，请同意当前价格。',
-    '이전에 동의한 금액({agreed})이 현재 가격과 달라 공제하지 않습니다. 계속하려면 현재 가격에 동의해 주세요.',
-    'Aceptaste {agreed} antes, que es distinto del precio actual, así que no se descuenta nada. Para continuar, acepta el precio actual.',
-    'وافقت سابقًا على {agreed}، وهو يختلف عن السعر الحالي، لذلك لن يُخصم شيء. للمتابعة، وافق على السعر الحالي.',
+  '前に同意した額（{agreed}）と今の値段が違う間は、差し引きません。今の値段で続けるには、同意し直してください。': [
+    'While the price differs from the {agreed} you agreed to before, nothing is deducted. To continue at the current price, agree again.',
+    '在当前价格与你之前同意的金额（{agreed}）不同期间，不会扣除。如需按当前价格继续，请重新同意。',
+    '현재 가격이 이전에 동의한 금액({agreed})과 다른 동안에는 공제하지 않습니다. 현재 가격으로 계속하려면 다시 동의해 주세요.',
+    'Mientras el precio sea distinto de los {agreed} que aceptaste antes, no se descuenta nada. Para continuar con el precio actual, acepta de nuevo.',
+    'ما دام السعر يختلف عن {agreed} الذي وافقت عليه سابقًا، فلن يُخصم شيء. للمتابعة بالسعر الحالي، وافق مرة أخرى.',
   ],
+  前の同意をやめる: ['Withdraw the earlier agreement', '撤回之前的同意', '이전 동의 철회', 'Retirar el acuerdo anterior', 'سحب الموافقة السابقة'],
   '{date} に、月 {price} で同意しました。{month}分の締めから差し引きます。': [
     'You agreed on {date} to {price} a month. It is deducted from the {month} close onward.',
     '你已于 {date} 同意每月 {price}。从 {month} 的结算开始扣除。',

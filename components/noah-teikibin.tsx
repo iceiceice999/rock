@@ -173,7 +173,12 @@ export default function NoahTeikibin() {
             <span>{t('有料（つなげる数 50・クラウド・定期便の上乗せ）を、本人の分から月 {price} 払う', { price: yen(price) })}</span>
           </label>
           {staleAgreement !== null && (
-            <p className={styles.alert}>{t('前に同意した額（{agreed}）と、今の値段が違うので、差し引きません。続けるには、今の値段に同意してください。', { agreed: yen(staleAgreement) })}</p>
+            <>
+              <p className={styles.alert}>{t('前に同意した額（{agreed}）と今の値段が違う間は、差し引きません。今の値段で続けるには、同意し直してください。', { agreed: yen(staleAgreement) })}</p>
+              <button type="button" className={styles.secondary} disabled={busy} onClick={() => agree(false)}>
+                {t('前の同意をやめる')}
+              </button>
+            </>
           )}
           <p className={styles.muted}>
             {t('有料の値段: {price}', { price: yen(price) })} {t('等分が値段より少ない月は、差し引かず、次の月は無料のままです。')}

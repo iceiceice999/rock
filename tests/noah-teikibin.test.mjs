@@ -755,15 +755,20 @@ void test('an agreement to an old price is shown as not deducted until the perso
     planTermsVersion: TERMS,
     planFromMonth: '2026-12',
   };
-  const page = screen({ modules: screenModules, fetch: async () => ({ body: view }) }).mount('components/noah-teikibin.tsx', {});
+  const ui = screen({ modules: screenModules, fetch: async (request) => ({ body: request.method === 'POST' ? { ...view, person: { ...view.person, planOptIn: false, planConsent: null } } : view }) });
+  const page = ui.mount('components/noah-teikibin.tsx', {});
   await page.flush();
-  assert.match(page.text(), /前に同意した額（[￥¥]2,000）と、今の値段が違うので、差し引きません/);
+  assert.match(page.text(), /前に同意した額（[￥¥]2,000）と今の値段が違う間は、差し引きません/);
   assert.match(page.text(), /同意すると、2026年12月分の締めから差し引きます/);
   assert.equal(page.find('input')[0].props.checked, false);
+  // 前の値段の同意は、ここからやめられる（撤回の時刻が残る）。
+  await page.click('前の同意をやめる');
+  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'plan', optIn: false });
+  assert.doesNotMatch(page.text(), /前に同意した額/);
   const english = screen({ modules: screenModules, locale: 'en', fetch: async () => ({ body: view }) }).mount('components/noah-teikibin.tsx', {});
   await english.flush();
   assert.match(english.text(), /Pay ¥3,000 a month for the paid plan/);
-  assert.match(english.text(), /You agreed to ¥2,000 before, which differs from the current price, so nothing is deducted/);
+  assert.match(english.text(), /While the price differs from the ¥2,000 you agreed to before, nothing is deducted/);
   assert.match(english.text(), /If you agree, it is deducted from the December 2026 close onward/);
 });
 
