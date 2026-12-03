@@ -1,4 +1,4 @@
-# 149 Noah — Agent の家系図（第 1 段: 親子の記録と図）
+# 150 Noah — Agent の家系図（第 1 段: 親子の記録と図）
 
 本人の言葉（2026-12-03 の音声メモ）: たまごっちのように、Agent に遺伝子を持たせる。エージェントのページの下に家系図を置く。使われない物は自然に外れる。設計案は [`docs/noah/drafts/agent-lineage-support-share-20261203.md`](../../docs/noah/drafts/agent-lineage-support-share-20261203.md) の 1 章。2026-12-04 に本人が判断を Claude に任せ、Claude が既定案を採った（[決めた事の記録](../../docs/noah/decisions-delegated-20261204.md) の 3 章）。
 

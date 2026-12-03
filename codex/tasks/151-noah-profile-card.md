@@ -1,4 +1,4 @@
-# 150 Noah — 人に見せるプロフィールカード（第 1 段）
+# 151 Noah — 人に見せるプロフィールカード（第 1 段）
 
 本人の言葉（2026-12-03 の音声メモ。2 通目）: プロフィールに実績や勉強時間は要らない。得意な事・欲しいエージェント・目標を見せる。作る物で、その人の色が決まる。設計案は [`docs/noah/drafts/agent-lineage-support-share-20261203.md`](../../docs/noah/drafts/agent-lineage-support-share-20261203.md) の 6 章と 7 章。2026-12-04 に本人が判断を Claude に任せ、Claude が既定案を採った（[決めた事の記録](../../docs/noah/decisions-delegated-20261204.md) の 3 章）。
 
