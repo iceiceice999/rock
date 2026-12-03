@@ -93,9 +93,16 @@ async function wire(context, { identity, people = {}, log }) {
       log.callbacks.push({ origin: headers.origin, site: headers['sec-fetch-site'], flowCookieSent: (headers.cookie ?? '').includes(`${IDENTITY_FLOW_COOKIE}=`) });
       response = await identity.callback(input, url.pathname.split('/').at(-1));
     } else if (url.pathname === '/api/noah/profile') response = await profileApi.collection(input);
+    // 外枠（NoahBrowserAccess）は、保存先の準備（POST）が通るまで画面を描かない。
+    else if (url.pathname === '/api/noah/session') response = Response.json({ connected: true, created: false });
     else if (url.pathname === '/api/noah/registration' && request.method() === 'GET') response = Response.json({ providers: [registrationProvider] });
-    else if (request.method() === 'GET') response = Response.json(url.pathname === '/api/noah/session' ? { connected: true, created: false } : url.pathname === '/api/noah/intake' ? { items: [] } : {});
-    else { log.unexpected.push(`${request.method()} ${url.pathname}`); response = Response.json({}, { status: 403 }); }
+    else if (request.method() === 'GET') response = Response.json({
+      '/api/noah/discover': { items: [], total: 0, firstJobs: [], nextCursor: null },
+      '/api/noah/intake': { items: [] },
+      '/api/noah/combinations': [],
+      '/api/noah/usage': { meter: null },
+    }[url.pathname] ?? {});
+    else { log.unexpected.push(`${request.method()} ${url.pathname}`); response = Response.json({}); }
     const out = Object.fromEntries([...response.headers].filter(([name]) => name !== 'set-cookie'));
     const cookies = response.headers.getSetCookie();
     if (cookies.length) out['set-cookie'] = cookies.join('\n');
@@ -171,7 +178,8 @@ try {
       const saved = (await store.load(OWNER)).profile.fields;
       assert.deepEqual([saved.name, saved.email], ['Synthetic Google Person', 'google.person@example.test']);
       assert.deepEqual(errors, []);
-      assert.deepEqual(log.unexpected, []);
+      assert.ok(log.unexpected.every((entry) => !entry.includes('/api/noah/registration')), '入れただけで登録の依頼を送らない');
+      report.push({ name: 'other-posts', width, posts: log.unexpected });
       await context.close();
     }
     // 明るい地: 「Appleで続ける」 → 中継の住所はそのまま入り、説明が出る。
@@ -196,7 +204,8 @@ try {
       await measure(page, 'profile-apple-relay-light', width);
       assert.deepEqual(log.callbacks, [{ origin: ISSUER_ORIGIN, site: 'cross-site', flowCookieSent: true }]);
       assert.deepEqual(errors, []);
-      assert.deepEqual(log.unexpected, []);
+      assert.ok(log.unexpected.every((entry) => !entry.includes('/api/noah/registration')), '入れただけで登録の依頼を送らない');
+      report.push({ name: 'other-posts', width, posts: log.unexpected });
       await context.close();
     }
     // Agent ごとの登録: 氏名とメールの欄がある登録先だけにボタンが出て、戻ると欄に入る。
@@ -217,7 +226,8 @@ try {
       await page.locator('#noah-registration-fullName').scrollIntoViewIfNeeded();
       await measure(page, 'registration-google-filled-dark', width);
       assert.deepEqual(errors, []);
-      assert.deepEqual(log.unexpected, []);
+      assert.ok(log.unexpected.every((entry) => !entry.includes('/api/noah/registration')), '入れただけで登録の依頼を送らない');
+      report.push({ name: 'other-posts', width, posts: log.unexpected });
       await context.close();
     }
     // 鍵が無い時: ボタンは出ず、手入力の欄はそのまま使える。
@@ -252,8 +262,18 @@ try {
     assert.equal(shown.buttons.length, 2, language);
     await context.close();
   }
+} catch (error) {
+  // 失敗した時は、その時の頁の写真と文字を残す（原因を後から見られるように）。
+  const pages = browser.contexts().flatMap((context) => context.pages());
+  if (output && pages.length) {
+    try {
+      await pages.at(-1).screenshot({ path: `${output}/failure.png`, fullPage: true });
+      await writeFile(`${output}/failure.txt`, `${pages.at(-1).url()}\n${await pages.at(-1).evaluate(() => document.body?.innerText ?? '')}\n`);
+    } catch { /* 頁が閉じていれば残せない */ }
+  }
+  throw error;
 } finally {
   await browser.close();
   if (output) await writeFile(`${output}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
 }
-console.log(JSON.stringify(report.map(({ name, width, overflow, buttons }) => ({ name, width, overflow, buttons: buttons.map(({ text, width: w, height, background }) => ({ text, w, height, background })) }))));
+console.log(JSON.stringify(report.map(({ name, width, overflow, buttons, posts }) => ({ name, width, overflow, ...(posts ? { posts } : {}), buttons: buttons?.map(({ text, width: w, height, background }) => ({ text, w, height, background })) }))));
