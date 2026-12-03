@@ -7,6 +7,11 @@ import { readNoahDirectory, selectNoahDirectory } from '../lib/noah-agent-direct
 import { noahSearchMatcher, noahSearchTerms } from '../lib/noah-search-terms.ts';
 import { matchesUseCase } from '../scripts/noah-collector-use-cases.mjs';
 import { collectionSnapshots } from '../scripts/noah-collector-publish.mjs';
+import * as ownerIntent from '../lib/owner-intent.ts';
+import * as cloudContract from '../lib/noah-cloud-contract.ts';
+import * as theaterFilms from '../lib/noah-theater-films.ts';
+import * as trainingPlugin from '../lib/noah-training-plugin.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 
 // 成人の ADHD の自己スクリーニングの Agent が「成人向け創作・会話」に分類され、「エロ系」の検索に出ていた（Codex のチャット 47、2026-12-01）。
 // 2026-12-04 の本番（https://avoado.si/api/noah/collection の 2,748 件）で、この札の付いた 8 件の名前・説明（札を除く）と、npm の keywords。
@@ -142,6 +147,23 @@ void test('the public collection list and the next publication carry no stale la
   }
   assert.equal(github.find(row => row.name === PRODUCTION.papaya.name).summary, LABEL + PRODUCTION.papaya.summary);
   assert.deepEqual(selected, [['github', 'creative', PRODUCTION.papaya.url]]);
+});
+
+void test('the detail screen opens the ADHD self-check agent itself, and real adult agents keep the 18+ gate', async () => {
+  const quiet = { default: () => null };
+  const ui = screen({ modules: { './noah-timeline': quiet, './noah-pin-grid': quiet, './noah-work-list': quiet, './noah-agent-feedback': quiet,
+    '@/lib/owner-intent': ownerIntent, '@/lib/noah-cloud-contract': cloudContract, '@/lib/noah-theater-films': theaterFilms, '@/lib/noah-training-plugin': trainingPlugin },
+    fetch: async () => ({ body: {} }) });
+  // 古い札が付いたまま届いた説明（本番の今の形）と、札を外した説明（直した後の本番）の両方で確かめる。
+  for (const key of [...AGE_OR_VERSION, ...ADULT]) for (const summary of [LABEL + PRODUCTION[key].summary, PRODUCTION[key].summary]) {
+    const page = ui.mount('components/noah-detail-template.tsx', { id: `project-${key}`, name: PRODUCTION[key].name, provider: 'maker', summary });
+    await page.flush();
+    const gated = page.find('main').some(node => node.props['data-noah-adult-gate'] !== undefined);
+    // @callirra の 2 件は、npm の keywords（nsfw）だけが根拠。本番では札が残る（上の試験）ので、札を外した説明だけの形は確かめない。
+    if (ADULT.includes(key) && summary === PRODUCTION[key].summary && PRODUCTION[key].source === 'npm' && !/nsfw/iu.test(summary)) continue;
+    assert.equal(gated, ADULT.includes(key), `${key} ${summary.slice(0, 30)}`);
+    if (!gated) assert.ok(page.text().includes(PRODUCTION[key].name), key);
+  }
 });
 
 void test('other search words keep their old meaning', () => {

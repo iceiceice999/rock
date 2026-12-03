@@ -1,5 +1,7 @@
 ## 2026-12-04
 
+- Noahの分類の誤りを直した。成人のADHDの自己チェックのAgentが「成人向け創作・会話」の札・18歳の区切り・「エロ系」の検索に入っていた（Codexのチャット47）。年齢の意味（成人のADHD・成人式・成人病・성인 ADHD・adultos mayores）と版の番号（Node 18+）を外してから決める1つの決まりを`lib/noah-adult.ts`に置き、収集機・区切り・検索・R2に残る古い札の読み直し（`parseCollectionSnapshot`）で使う。本番の3,827件で、札8→5件・区切り40→37件・「エロ系」の検索20→16件（PR 番号は作成後に記入）。
+
 - WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
 
