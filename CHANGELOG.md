@@ -5,7 +5,16 @@
 - Noahの稼ぎ方の設計図 566 本に、お金の受け取り方の印を足した（`lib/noah-business.ts` の `noahMoneyRoute`。会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物 126）。根拠の文が無い稼ぎ方は、会社で受ける形にしない。並びの点に +10（会社で受けられる）と +5（売り場を通さない）を足し、審査役の画面と計画の書き出しに印を出した。根拠を集める仕事は task 156（PR #189）。
 - Noahの小さな道具に 4 本を足した（JWT の中身を読む・正規表現を試す・時刻の数字を日時にする・UUID を作る。今作れる物 6 → 10、入口のページ 44 → 52）。拡張機能の確かめは 10 本 82 項目、会社のサイトの確かめは 27 項目で、どちらも不合格 0。確かめが画面を早く読みすぎる所も直した（PR #189）。
 - Noahの小さな道具を、会社のサイトの `/tools` に並べた（一覧・道具ごとの入口・言葉ごとの入口・販売者の表示・買う・支払いの後。日本語と英語）。鍵の確かめ先 `/api/tools/license` と、売る設定 `/api/tools/config` を足した。Stripe の設定（`SMALL_TOOLS_*`）がそろうまでは売らず、Web の道具は無料で動く。本番用ビルドに Chromium でつなぎ 23 項目を確かめた。本物の決済・公開・売上はまだ無い（PR #189）。
+- 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
+
+- Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
+
+- 12-04 04:06から止まっていたNoahのクラウドの収集機を直した。PR #174以降、収集機が取り出していない`toolkits/`を読みに行っていた。`boundedNoahBody`を`lib/noah-bounded-body.ts`へ移し、収集機の読み込みがsparse-checkoutの中に収まる事を確かめる試験を足した（[PR #190](https://github.com/iceiceice999/rock/pull/190)）。
+- Noahの成果の読みやすさと入口。接続先が返す「1〜3行の文 + JSON」を、要約と一覧のカードで表示（`lib/noah-result-presentation.ts` の `noahResultLead`）。頼んだ直後に成果の場所まで画面を動かす。成人向け・無検閲・顔の差し替えのAgentは「18歳以上です」と答えた人にだけ表示（`lib/noah-adult.ts`・`components/noah-adult.tsx`、設定で切り替え）。プロフィールにサインインの入口を追加。ホームの一覧の言葉を5言語に翻訳（[PR #175](https://github.com/iceiceice999/rock/pull/175)）。
+- Noahの検索と見つけてもらう仕組み。検索欄に打つと、ページを読み直さずに一覧が変わる（`components/noah-live-search.ts`）。先頭の動画つきAgent 15件に日本語の1行の説明を追加（`data/noah-project-summary-ja.json`）。提供元の名前から同じ提供元のAgentを探せる。サイトマップに掲載中のAgentのページを追加（`services/sky-web/domain-router.mjs` の `listedAgentLocations`）。新しく見つかったAgentの詳細に、Agentごとの題と説明を付けた（PR #175）。
+- Noahの一覧の動く表紙を軽くした。GIF 17本（15.75MB）と同じ動きのWebP（4.91MB、幅480px）を先に出し、出せないブラウザはGIFを使う（`scripts/noah-pin-webp.mjs`・`components/noah-art-motion.tsx`）。ブラウザの上の帯の色を画面の地の色に合わせた（暗い表示 #080808）（PR #175）。
+- Noahの使い方の画面（`/noah/help`）を、今の流れ（見つける→接続する→頼む→受け取る）に書き直し、5言語に翻訳。外の道具を提供している方への説明に英語を追加。困った時の宛先を、古いリポジトリのIssueから本人が決めた窓口に変更。ホームへ戻る道の呼び名を「ホーム」にそろえ（13か所）、接続の管理（`/noah/network`）を暗い表示に合わせた。監査の全部の結果と引き継ぎは `docs/noah/audit-20261204.md`（PR #175）。
 
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
