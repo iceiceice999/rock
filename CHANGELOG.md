@@ -2,6 +2,7 @@
 
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
 
+- 12-04 04:06から止まっていたNoahのクラウドの収集機を直した。PR #174以降、収集機が取り出していない`toolkits/`を読みに行っていた。`boundedNoahBody`を`lib/noah-bounded-body.ts`へ移し、収集機の読み込みがsparse-checkoutの中に収まる事を確かめる試験を足した（[PR #190](https://github.com/iceiceice999/rock/pull/190)）。
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
