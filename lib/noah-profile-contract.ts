@@ -1,3 +1,4 @@
+import type { NoahCompanion } from './noah-companion.ts';
 export const NOAH_PROFILE_FIELDS = {
   name: { label: '氏名', group: '基本情報', max: 120, autocomplete: 'name' },
   nameKana: { label: 'フリガナ', group: '基本情報', max: 120, autocomplete: 'off' },
@@ -23,7 +24,7 @@ export type NoahIdentityDocument = { id: string; name: string; type: string; byt
 export const PROFILE_CONSENT_VERSION = '2026-11-22.1';
 export const PROFILE_CONSENT_TEXT = '入力した情報を暗号化して保存し、次の登録でも必要な項目だけ再利用します。提出先への送信は毎回確認します。';
 export type ProfileConsent = { version: string; at: number; action: 'save' | 'reuse-stop' | 'reuse-resume'; fields: ProfileField[]; documents: string[] };
-export type NoahProfile = { revision: number; fields: Partial<Record<ProfileField, string>>; documents: NoahIdentityDocument[]; grants: NoahDelegation[]; paused: boolean; reuseEnabled: boolean; consents: ProfileConsent[] };
+export type NoahProfile = { companion?: NoahCompanion; revision: number; fields: Partial<Record<ProfileField, string>>; documents: NoahIdentityDocument[]; grants: NoahDelegation[]; paused: boolean; reuseEnabled: boolean; consents: ProfileConsent[] };
 export type NoahProfileView = NoahProfile & { ownerScope: string; available: boolean; browserOwned?: boolean };
 export const emptyNoahProfile = (): NoahProfile => ({ revision: 0, fields: {}, documents: [], grants: [], paused: false, reuseEnabled: false, consents: [] });
 export const PROFILE_MAX_DOCUMENT = 5 * 1024 * 1024;
@@ -37,3 +38,9 @@ export const NOAH_PROFILE_SIGNED_IN_GROUPS: readonly string[] = ['受取口座',
 export const NOAH_PROFILE_SIGNED_IN_ONLY = 'お金の受取口座と本人確認の書類は、サインインした本人だけが保存できます。このブラウザだけの保存先は、同じ端末を使う人が開けるためです。';
 export const profileFieldSignedInOnly = (field: ProfileField): boolean => NOAH_PROFILE_SIGNED_IN_GROUPS.includes(NOAH_PROFILE_FIELDS[field].group);
 
+
+/** Saving one nickname must not enable reuse of other, previously unapproved details. */
+export function companionNameReuseEnabled(profile: NoahProfile): boolean {
+  if (profile.consents.length === 0) return !Object.keys(profile.fields).length && !profile.documents.length;
+  return profile.reuseEnabled && profile.consents.some(receipt => receipt.version === PROFILE_CONSENT_VERSION && receipt.action !== 'reuse-stop');
+}

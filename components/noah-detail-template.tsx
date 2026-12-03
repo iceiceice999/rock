@@ -5,6 +5,8 @@ import NoahAgentFeedback from './noah-agent-feedback';
 import { useNoahAppearance } from './noah-appearance';
 import { useNoahLocale } from './noah-locale';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
+import { agentCharacterId } from '@/lib/noah-companion';
+import NoahCharacterLine from './noah-character-line';
 import styles from './noah-project-detail.module.css';
 
 function DetailFeedback({ id }: { id: string }) {
@@ -29,12 +31,12 @@ function DetailFeedback({ id }: { id: string }) {
 
 /** One presentation for catalog, connected and private Agents. Actions stay owned by each caller. */
 export default function NoahDetailTemplate({ id, name, provider, summary, action, children, meta, feedbackId,
-  icon, overviewTitle, intro, requestForm, detailsLabel,
+  icon, overviewTitle, intro, requestForm, detailsLabel, previewOnly = false,
   cover, mediaId = id, expanded = false, category, privateAgent = false,
 }: { id: string; name: string; provider?: string; summary?: string; action?: ReactNode; children?: ReactNode;
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; mediaId?: string; expanded?: boolean;
   category?: string; privateAgent?: boolean;
-  icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
+  previewOnly?: boolean; icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
@@ -55,6 +57,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, action
       <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
         {category && <p className={styles.category}>{category}</p>}
         {summary && <p className={`${styles.summary} ${styles.templateSummary}`} title={summary}>{summary}</p>}
+        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
       </section>
       {intro}
       {requestForm}

@@ -97,3 +97,11 @@ PR #64のMac接続・アイコンは#76にも含まれる。両方の履歴を�
 | [avokado-business-plan-2026-11-26.docx](../../docs/avokado-business-design/avokado-business-plan-2026-11-26.docx) | `a5f62083db437658d289e0dd5cc798532cdfc60faff313d9edef74a7586a7608` |
 | [avokado-product-spec-2026-11-26.docx](../../docs/avokado-business-design/avokado-product-spec-2026-11-26.docx) | `a3114afd33a298747f8f89c16147c96a936144b7ee1427d624b3445128a94edd` |
 | [avokado-system-design-2026-11-26.docx](../../docs/avokado-business-design/avokado-system-design-2026-11-26.docx) | `e36b1c41d0eb425c0346c7be6849cfdf74ea18d459378a60c76c7617b8d4e559` |
+
+## 2026-11-26 19時台 本番仕様とのローカル照合
+
+- 本人指示「ローカルと本番を本番の仕様に合わせて差分が出てる」。公開成功を確認したSites第249版のソース `c22186a86d6d41a686aae3979e07c896e20cec9c` と、取得済み `origin/main` = `267ffe5f7418b97e83f205899de5579e9cf7c5c7` の `app/noah`・`components`・`lib`・`tests`・`services/sky-web`・`app/globals.css` は追跡ファイルの内容・モードが一致。第250版は照合時点では保存のみで、公開基準には採用しなかった。リポジトリ全treeの一致を意味しない。
+- ローカルHEADを `9bd73df9b1` から上記mainへfast-forward。未コミット81ファイルを `work/noah-production-sync-20261126/files`・差分・SHA-256 manifestとstash `1897c7661346c2cea6a8d4ac6e2c620c65e0964c` に保全。既にmainへ入った表示モード・共通詳細・登録情報・検索統合を重複させず、左サイドバー撤去、作業中のfamily ID解決、事業設計差分を復元した。通常の作業先とブランチ名は変更しない。
+- ローカル3112の一覧503は、ローカルD1の `noah_pin_hidden` / boards関連表が不足していた。SQLiteの一貫したバックアップを上記work配下へ保存し、既存 `drizzle-main/0054_noah_boards.sql` だけを `--local` で適用。ローカル `.dev.vars` の公開カタログ表示を有効化し、同じ3112のdevサーバーを再起動。元設定も保全。本番D1・公開・契約・外部実行は変更していない。
+- 画面確認: ホームの一覧・特集が表示されること、検索が `/noah?q=...#noah-collection` に統合されていること、登録情報の390×844px/1280×900pxで左サイドバーなし・横あふれなしを確認。ローカルの登録済みAgent・実行先設定・保存鍵は本番と別であり、掲載数・Memoryの利用可否・保存可否まで一致したとは扱わない。
+- 検証: `npm run typecheck`、対象oxlint、`git diff --check`、`node --experimental-strip-types --test tests/noah-home-unification.test.mjs tests/noah-ready-ui.test.mjs tests/noah-page-consolidation.test.mjs tests/noah-surface.test.mjs tests/noah-registration-ui.test.mjs tests/noah-first-job-ui.test.mjs tests/noah-project.test.mjs`（78件成功）。初回はsandboxのlocalhost listen制限で失敗したため、同じ試験をlocalhost待受可能な環境で再実行。全体verify・今回差分のPR・公開は未実施。

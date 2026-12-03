@@ -22,6 +22,10 @@ export default {
     if (typeof key !== 'string' || key.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${key}`)) return json({ error: 'unauthorized' }, 401);
     try {
       const body = await read(request);
+      if (body?.action === 'owner-usage') {
+        if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
+        return rpc(env.BUDGET.getByName('global'), { action: 'owner-usage', owner: body.owner });
+      }
       if (!body || !/^[a-f0-9]{64}$/.test(body.owner) || !/^project-[a-f0-9]{64}$/.test(body.project) || !Object.hasOwn(profiles, body.profile) || !['status', 'connect', 'disconnect', 'start', 'job', 'stop'].includes(body.action)) return json({ error: 'invalid_request' }, 400);
       if (body.purpose !== undefined && (body.action !== 'start' || body.purpose !== NOAH_EVE_ADVICE_PURPOSE || env.NOAH_CLOUD_MODE !== 'free' || body.profile !== 'hermes' || body.project !== NOAH_EVE_HERMES_PROJECT || (body.mode !== undefined && body.mode !== 'run'))) return json({ error: 'invalid_purpose' }, 400);
       if (!noahCloudSupported(env.NOAH_CLOUD_MODE).includes(body.profile)) return json({ error: 'このAgentは無料クラウドの対応準備中です。' }, 403);
@@ -40,6 +44,10 @@ export class NoahCloudBudget extends DurableObject {
       const free = this.env.NOAH_CLOUD_MODE === 'free';
       const quota = free ? NOAH_FREE_CLOUD_LIMITS : limits;
       let state = await this.ctx.storage.get('budget');
+      if (input.action === 'owner-usage') {
+        const used = state?.day === day ? state.ownerNeurons?.[input.owner] ?? 0 : 0;
+        return json({ used, limit: NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons });
+      }
       if (!state || state.day !== day) state = { day, jobs: 0, probes: 0, owners: {}, neurons: 0, ownerNeurons: {}, leases: state?.leases ?? {} };
       state.neurons ??= 0; state.ownerNeurons ??= {};
       for (const [id, lease] of Object.entries(state.leases)) if (lease.until <= now) delete state.leases[id];

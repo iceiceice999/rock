@@ -2,6 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Stage navigation respects the editor's native unsaved-changes prompt. */
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Code2, Monitor, Plug, Play, Store } from 'lucide-react';
+import { prepareEveExistingAgent, type EveExistingAgent } from '@/lib/eve-existing-agent';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahSignInHref } from '@/lib/noah-navigation';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
@@ -86,10 +87,22 @@ function RegisteredAgent({ step, agent }: { step: 'test' | 'publish'; agent: str
   </>;
 }
 
-export default function NoahEngineering({ step, agent, draftLocale }: { step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale }) {
+export default function NoahEngineering({ step, agent, draftLocale, manageListings = false }: { step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale; manageListings?: boolean }) {
   const { t, locale } = useNoahLocale();
   const links = eveEngineeringNavigation(step, draftLocale ?? locale);
+  const [existingAgent, setExistingAgent] = useState<EveExistingAgent | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  function receiveExisting(input: string, file?: File) {
+    const prepared = prepareEveExistingAgent(input, file);
+    if ((step === 'create' || step === 'connect' || new URLSearchParams(window.location.search).has('draft')) &&
+      !window.confirm(t('入力中の登録フォームを閉じて、このAgentの掲載準備を始めます。保存していない入力は失われます。続けますか？'))) return;
+    const query = new URLSearchParams(); query.set('lang', locale);
+    window.history.replaceState(window.history.state, '', '/noah/engineering?' + query);
+    setExistingAgent(prepared);
+  }
+  useEffect(() => {
+    if (existingAgent) document.getElementById('eve-existing-title')?.focus();
+  }, [existingAgent]);
   return <div className={`${styles.page} ${columns.container}`}>
     <header className={styles.heading}>
       <a className={styles.back} href="/noah"><ArrowLeft size={15} />{t('ストア')}</a>
@@ -117,12 +130,21 @@ export default function NoahEngineering({ step, agent, draftLocale }: { step: No
         </div>
       </div>
       <div className={columns.primary} data-engineering-primary>
-        <NoahEngineeringEve stage={step ?? 'create'} emptyDraft={!step} draftLocale={draftLocale} />
-        {step && <section id="engineering-work" aria-labelledby="engineering-work-title" className={styles.work}>
+        <NoahEngineeringEve stage={step ?? 'create'} emptyDraft={!step} draftLocale={draftLocale} onExistingAgent={existingAgent ? undefined : receiveExisting} />
+        {existingAgent && <section id="eve-existing-agent" className={styles.work} aria-labelledby="eve-existing-title">
+          <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
+          <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>
+          <NoahAgentUploadForm engineeringMode={existingAgent.manifest.adapter === 'web' ? 'connect' : 'create'} existingAgent={existingAgent}
+            onRegistered={id => window.location.assign(noahEngineeringHref('test', id) + '#engineering-work')} />
+        </section>}
+        {!existingAgent && step && <section id="engineering-work" aria-labelledby="engineering-work-title" className={styles.work}>
           <h2 id="engineering-work-title">{t(actions[step].label)}</h2>
           {step === 'create' || step === 'connect'
             ? <NoahAgentUploadForm key={step} engineeringMode={step} onRegistered={id => window.location.assign(noahEngineeringHref('test', id) + '#engineering-work')} />
-            : <RegisteredAgent key={step + (agent ?? '')} step={step} agent={agent} />}
+            : step === 'publish' && manageListings
+              ? <NoahPublisher embedded />
+              : <RegisteredAgent key={step + (agent ?? '')} step={step} agent={agent} />}
+          {step === 'publish' && !manageListings && <a className={styles.textLink} href="/noah/engineering?step=publish&manage=listings#engineering-work">{t('掲載・公開を管理')} <ArrowRight size={16} /></a>}
         </section>}
       </div>
     </div>

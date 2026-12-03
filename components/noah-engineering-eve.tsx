@@ -8,15 +8,16 @@ import NoahCloudAgent from './noah-cloud-agent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
 
-export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false }: {
+export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, onExistingAgent }: {
   stage?: NoahEngineeringStep;
   draftLocale?: NoahLocale;
   emptyDraft?: boolean;
+  onExistingAgent?: (input: string, file?: File) => void;
 }) {
   const { locale } = useNoahLocale();
   const language = draftLocale ?? locale;
   return <section id="eve-compose" className={styles.consultation} aria-label="Eve">
     <NoahCloudAgent key={`${stage}-${language}-${emptyDraft}`} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
-      eveDraft={emptyDraft ? '' : engineeringEveDraft(stage, language)} proposeCombination={stage === 'create'} />
+      eveDraft={emptyDraft ? '' : engineeringEveDraft(stage, language)} proposeCombination={stage === 'create'} onExistingAgent={onExistingAgent} />
   </section>;
 }
