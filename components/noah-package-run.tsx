@@ -41,7 +41,8 @@ type ConnectReply = { connections?: Connection[]; ownerScope?: string };
 type Loaded = { state: 'loading' } | { state: 'error' } | { state: 'ready'; run: NoahPackageRunView | null; connections: Connection[]; ownerScope: string | null };
 
 const finished = (run: NoahPackageRunView) => run.state === 'succeeded' || run.state === 'failed' || run.state === 'stopped';
-const POLL_MS = 2_500, CONNECT_POLL_MS = 4_000;
+/** 読み直す間（ミリ秒）。読めなかった時は、間を 2 倍ずつ空け（8 倍まで）、続けて POLL_MISSES 回読めなければ止めて「読み直す」を出す。 */
+const POLL_MS = 2_500, CONNECT_POLL_MS = 4_000, POLL_MISSES = 5;
 
 async function post(url: string, ownerScope: string | null, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
   const response = await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) }, body: JSON.stringify(body) });
@@ -55,6 +56,7 @@ export default function NoahPackageRun({ detail }: { detail: NoahPackageRunDetai
   const [run, setRun] = useState<NoahPackageRunView | null>(null);
   const [fresh, setFresh] = useState(false);
   const [problem, setProblem] = useState('');
+  const [misses, setMisses] = useState(0);
   const view: Loaded = loaded?.attempt === attempt ? loaded.value : { state: 'loading' };
   const ownerScope = view.state === 'ready' ? view.ownerScope : null;
 
@@ -74,23 +76,27 @@ export default function NoahPackageRun({ detail }: { detail: NoahPackageRunDetai
   }, [detail.id, attempt]);
 
   // 動いている間は、少しずつ読み直す。前の頼みが終わっていれば「進める」を送る。つなぐのを待つ間は、つないで戻ってきたかを見る。
+  // 読めなかった時（通信が切れた・混んでいる）も止まらず、間を空けて読み直す（1 回の失敗で、次の工程へ進まなくならないように）。
   const current = run && !finished(run) ? run.steps[run.current] : null;
-  const watching = !!run && (run.state === 'running' || (run.state === 'waiting' && current?.wait?.reason === 'connect'));
+  const stalled = !!run && !finished(run) && misses >= POLL_MISSES;
+  const watching = !!run && !stalled && (run.state === 'running' || (run.state === 'waiting' && current?.wait?.reason === 'connect'));
   useEffect(() => {
     if (!run || !watching) return;
     let stopped = false;
+    const missed = () => { if (!stopped) setMisses((n) => n + 1); };
     const timer = setTimeout(() => {
       void (async () => {
         const response = await fetch(`/api/noah/package-runs/${run.id}`, { cache: 'no-store' });
+        if (!response.ok) { missed(); return; }
         const next = await response.json() as NoahPackageRunView;
-        if (stopped || !response.ok) return;
-        if (!next.advance) { setRun(next); return; }
+        if (stopped) return;
+        if (!next.advance) { setMisses(0); setRun(next); return; }
         const moved = await post(`/api/noah/package-runs/${run.id}`, ownerScope, { action: 'advance' });
-        if (!stopped) setRun((moved.status === 200 ? moved.body : next) as NoahPackageRunView);
-      })().catch(() => undefined);
-    }, run.state === 'running' ? POLL_MS : CONNECT_POLL_MS);
+        if (!stopped) { setMisses(0); setRun((moved.status === 200 ? moved.body : next) as NoahPackageRunView); }
+      })().catch(missed);
+    }, (run.state === 'running' ? POLL_MS : CONNECT_POLL_MS) * 2 ** Math.min(misses, 3));
     return () => { stopped = true; clearTimeout(timer); };
-  }, [run, watching, ownerScope]);
+  }, [run, watching, ownerScope, misses]);
 
   // 人が押す所で止まった事を、tab の題でも知らせる（画面を裏にしていても気付けるように）。
   const yours = run?.state === 'waiting', turn = t(T.yourTurn);
@@ -107,7 +113,7 @@ export default function NoahPackageRun({ detail }: { detail: NoahPackageRunDetai
     try {
       const reply = await post(`/api/noah/package-runs/${run.id}`, ownerScope, { action, revision: run.revision, ...extra });
       const next = (reply.status === 200 ? reply.body : reply.body.run) as NoahPackageRunView | undefined;
-      if (next?.id) setRun(next);
+      if (next?.id) { setRun(next); setMisses(0); }
       const error = typeof reply.body.error === 'string' ? reply.body.error : undefined;
       if (error) setProblem(error);
       return { status: reply.status, error };
@@ -127,7 +133,8 @@ export default function NoahPackageRun({ detail }: { detail: NoahPackageRunDetai
     <h2 id="noah-package-run" className={styles.stepsTitle}>{t(run && !fresh ? T.progress : T.title)}</h2>
     {detail.draft && <p className={styles.runNote}>{t(T.draft)}</p>}
     {run && !fresh
-      ? <RunPanel run={run} detail={detail} connections={view.connections} ownerScope={ownerScope} problem={problem} act={act} onAgain={() => { setFresh(true); setProblem(''); setAttempt((n) => n + 1); }} />
+      ? <RunPanel run={run} detail={detail} connections={view.connections} ownerScope={ownerScope} problem={problem} act={act} stalled={stalled} onReload={() => setMisses(0)}
+        onAgain={() => { setFresh(true); setProblem(''); setMisses(0); setAttempt((n) => n + 1); }} />
       : <StartPanel detail={detail} connections={view.connections} ownerScope={ownerScope} onStarted={(next) => { setRun(next); setFresh(false); }} onNeeds={() => setAttempt((n) => n + 1)} />}
   </section>;
 }
@@ -190,9 +197,9 @@ function ToolForm({ connectionId, tool, ownerScope, submit, onDone }: { connecti
 }
 
 /** 始めた後: 工程ごとの進み具合と、人が押す所。 */
-function RunPanel({ run, detail, connections, ownerScope, problem, act, onAgain }: {
+function RunPanel({ run, detail, connections, ownerScope, problem, act, stalled, onReload, onAgain }: {
   run: NoahPackageRunView; detail: NoahPackageRunDetail; connections: Connection[]; ownerScope: string | null; problem: string;
-  act: (action: string, extra?: Record<string, unknown>) => Promise<{ status: number; error?: string }>; onAgain: () => void;
+  act: (action: string, extra?: Record<string, unknown>) => Promise<{ status: number; error?: string }>; stalled: boolean; onReload: () => void; onAgain: () => void;
 }) {
   const { t } = useNoahLocale();
   const done = finished(run), last = run.steps.at(-1)?.output ?? null;
@@ -201,6 +208,7 @@ function RunPanel({ run, detail, connections, ownerScope, problem, act, onAgain 
     <ol className={styles.steps}>{run.steps.map((step) => <RunStepItem key={step.index} step={step} run={run} detail={detail} connections={connections} ownerScope={ownerScope} act={act} />)}</ol>
     {run.state === 'failed' && run.error && <p className={styles.runError} role="alert">{run.error}</p>}
     {problem && <p className={styles.runError} role="alert">{t(problem)}</p>}
+    {stalled && <div className={styles.runNote} role="alert"><p>{t(T.stalled)}</p><button type="button" className={styles.secondary} onClick={onReload}>{t(T.reload)}</button></div>}
     <p className={styles.runNote}>{t(T.usage(run.usage.calls))}</p>
     {!done && <p className={styles.runNote}>{t(T.leave)}</p>}
     <div className={styles.detailActions}>

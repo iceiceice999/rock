@@ -489,3 +489,55 @@ void test('画面: 読み取りだけでない道具の前で止まり、tab の
   assert.equal(doc.title, 'Noah', '終わったら、題を戻す');
   assert.deepEqual(calls(w, 2).map((call) => call.name), ['save_note']);
 });
+
+void test('画面: 読み直しが失敗しても止まらず、間を空けて読み直す。続けて読めない時は止めて「読み直す」を出す', async (t) => {
+  const { w, post } = await setup(t);
+  assert.equal((await post({ action: 'put', package: card('pkg:run-note', { ref: { kind: 'family', familyId: familyId(2), tool: 'save_note' } }), revision: null })).revision, 1);
+  const detail = await detailOf(w, 'pkg:run-note', REVIEWER);
+  const pending = [], real = browserFor(w, REVIEWER, { waitUntil: (work) => { pending.push(work); } });
+  // 実行の読み直し（GET /api/noah/package-runs/<id>）だけを、決めた回数だけ失敗させる（混雑の 503 と、通信の切れ）。
+  const fail = { left: 0, how: 'status' }, reads = [];
+  const fetch = async (request) => {
+    const path = new URL(request.url, ORIGIN).pathname;
+    if (request.method === 'GET' && /^\/api\/noah\/package-runs\/[^/]+$/u.test(path)) {
+      reads.push(fail.left > 0 ? 'failed' : 'read');
+      if (fail.left > 0) {
+        fail.left -= 1;
+        if (fail.how === 'network') throw new TypeError('Failed to fetch');
+        return { status: 503, body: { error: '混んでいます。' } };
+      }
+    }
+    return real(request);
+  };
+  const page = screen({ modules: MODULES, fetch, now: w.f.time() }).mount('components/noah-package-run.tsx', { detail });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '調べる語');
+  await page.submit(page.find('form')[0]);
+  await Promise.all(pending.splice(0));
+  // 1 回目の読み直しが失敗しても、止まらない。間を 2 倍（5 秒）空けて読み直し、止まった所（あなたの番）を出す。
+  fail.left = 1;
+  await page.tick(2_500);
+  assert.ok(page.text().includes('動いています'), page.text());
+  assert.ok(!page.text().includes('進み具合を読めませんでした。'), '1 回の失敗では知らせない');
+  await page.tick(4_999);
+  assert.deepEqual(reads, ['failed']);
+  await page.tick(1);
+  assert.deepEqual(reads, ['failed', 'read']);
+  assert.ok(page.text().includes('あなたの番です'), page.text());
+  // 「確かめて進める」の後、続けて 5 回読めなければ（2.5・5・10・20・20 秒の間）、読み直すのを止めて「読み直す」を出す。押すと、また読む。
+  fail.left = 5;
+  fail.how = 'network';
+  await page.click('確かめて進める');
+  await Promise.all(pending.splice(0));
+  await page.tick(2_500 + 5_000 + 10_000 + 20_000 + 20_000);
+  assert.equal(reads.filter((item) => item === 'failed').length, 6);
+  assert.ok(page.text().includes('進み具合を読めませんでした。少し待ってから、読み直してください。'), page.text());
+  await page.tick(60_000);
+  assert.equal(reads.length, 7, '止めた後は読まない');
+  await page.click('読み直す');
+  await page.tick(2_500);
+  assert.equal(reads.at(-1), 'read');
+  assert.ok(page.text().includes('最後の成果まで返りました'), page.text());
+  assert.ok(!page.text().includes('進み具合を読めませんでした。'), page.text());
+  assert.deepEqual(calls(w, 2).map((call) => call.name), ['save_note']);
+});

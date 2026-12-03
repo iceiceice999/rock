@@ -97,6 +97,7 @@ export const NOAH_PACKAGE_RUN_TEXT = {
   loading: '読み込んでいます…',
   unavailable: '今は、ここから始められません。少し待ってから、読み直してください。',
   reload: '読み直す',
+  stalled: '進み具合を読めませんでした。少し待ってから、読み直してください。',
   progress: '進み具合',
   run: { running: '動いています', waiting: 'あなたの番です', succeeded: '最後の成果まで返りました', failed: '途中で止まりました', stopped: '止めました' },
   step: { pending: 'まだです', running: '動いています', waiting: 'あなたの番です', succeeded: '済みました', failed: 'できませんでした' },
