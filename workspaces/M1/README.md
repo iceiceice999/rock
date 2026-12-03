@@ -20,7 +20,7 @@
 
 - **MINI01**: R5要求・OPEN01〜08と部隊別試験の追跡表を作る — 詳細: `npm run work -- MINI01`
 
-MINI01: R5の全要求、OPEN01〜08、試験IDを抽出する
+MINI01: v0.2基板ICD/露光〜最終出力時間/保存電源予算からM3/M7時刻・誤差計測とM6回路レビューへ。表示方式・物理故障注入・閉箱受入は未完了
 
 ## 守る条件・残課題
 
@@ -43,7 +43,7 @@ MINI01: R5の全要求、OPEN01〜08、試験IDを抽出する
 | MAT09 | Mini200 E1専用入力profile・Core adapter・ゲーム／ASR／console OSと20cm実機を独立受入 | 未着手 / 旧版・参考 | — |
 | MAT11 | 4本のMotion Towerと中央Mini200 E2 Coreの統合engineering package・prototype・実機受入 | 未着手 / 旧版・参考 | MAT09 |
 | MAT13 | Tower20 E3の確定CAD・配線・4camera同期・光学・転倒／滑り・熱・電源・音響・OS image・復旧を同一試作機で受入 | 未着手 / 旧版・参考 | — |
-| MINI01（親） | R5要求・OPEN01〜08と部隊別試験の追跡表を作る | 未着手 / 現行製品 | — |
+| MINI01（親） | R5要求・OPEN01〜08と部隊別試験の追跡表を作る | 進行中 / 現行製品 | — |
 
 <details>
 <summary>完了記録のあるtask（当該範囲の記録。製品全体の完成ではありません）</summary>

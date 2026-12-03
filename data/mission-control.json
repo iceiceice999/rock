@@ -2,7 +2,7 @@
   "schema": "avokado-mission-control/3",
   "name": "avokado Mission Control",
   "shortName": "AMC",
-  "updatedAt": "2026-10-12",
+  "updatedAt": "2026-10-27",
   "purpose": "RockstarOS、avocadoMini、avokadoPro、rocketstarを責任単位へ分け、各部隊のGoal、進捗段階、規則、依存、証拠、次の作業を同じ基準で管理する。",
   "authority": {
     "progress": "data/mission-control.json",
@@ -820,7 +820,7 @@
         "docs/avocado-mini-r5/package/integrated_design.md"
       ],
       "acceptanceGate": "確定部品、回路、加工図、Mini–Pro ICD、全未決定の閉じ方が記録される。",
-      "nextAction": "MINI01: R5の全要求、OPEN01〜08、試験IDを抽出する",
+      "nextAction": "MINI01: v0.2基板ICD/露光〜最終出力時間/保存電源予算からM3/M7時刻・誤差計測とM6回路レビューへ。表示方式・物理故障注入・閉箱受入は未完了",
       "relatedTasks": [],
       "nextTaskIds": [
         "MINI01"
@@ -10802,12 +10802,29 @@
         {
           "path": "docs/avocado-mini-r5/package/integrated_design.md",
           "locator": "02 / H9 / 受入試験と要求の追跡 / 未確定事項の担当と閉じ方"
+        },
+        {
+          "path": "docs/avocado-mini-r5/README.md",
+          "locator": "mii-functional-design / 2026-10-27 owner requirements"
+        },
+        {
+          "path": "docs/avocado-mini-r5/hardware-feasibility.md",
+          "locator": "H0〜H4 / display-sensor-power candidates and assumptions"
         }
       ],
       "deliverables": [
         {
           "path": "docs/avocado-mini-r5/requirements-trace.md",
           "description": "R5要求・OPEN01〜08と部隊別試験の追跡表を作る"
+        },
+        {
+          "path": "docs/avocado-mini-r5/README.md",
+          "section": "mii-functional-design",
+          "description": "miiの名称・7機能・制作一周・受入と未決定。既存要求追跡表全体の完成とは別。"
+        },
+        {
+          "path": "docs/avocado-mini-r5/hardware-feasibility.md",
+          "description": "4表示条件を保つ工学候補、7電気シートと算術。確定回路/製造受入ではない。"
         }
       ],
       "steps": [

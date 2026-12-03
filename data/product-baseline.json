@@ -580,9 +580,14 @@
     "products": [
       {
         "id": "avocado-mini",
-        "displayName": "avocadoMini",
+        "displayName": "mii",
         "role": "autonomous_spatial_input_display_game_and_storage_hardware",
-        "currentDesign": "docs/avocado-mini-r5/README.md"
+        "currentDesign": "docs/avocado-mini-r5/README.md",
+        "previousDisplayNames": [
+          "Mini",
+          "avocadoMini"
+        ],
+        "nameDecidedAt": "2026-10-27"
       },
       {
         "id": "avokado-pro",
@@ -3108,5 +3113,55 @@
       "gesture is not physical/financial/sharing approval"
     ],
     "physicalAccepted": false
+  },
+  "miiProductIntent": {
+    "date": "2026-10-27",
+    "source": "owner explicitly confirmed terminal name mii and requested feature organization and continued design; Wii thread 01a175c8-a58a-7bd3-9cf1-a6b2b033abfe supplies life-size glasses-free shared walkaround intent",
+    "displayName": "mii",
+    "previousDisplayNames": [
+      "Mini",
+      "avocadoMini"
+    ],
+    "internalProductId": "avocado-mini",
+    "profile": "R5",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "physicalIntegrationTaskId": "MAT15",
+    "document": "docs/avocado-mini-r5/README.md",
+    "section": "mii-functional-design",
+    "featureIds": [
+      "MII-F01",
+      "MII-F02",
+      "MII-F03",
+      "MII-F04",
+      "MII-F05",
+      "MII-F06",
+      "MII-F07"
+    ],
+    "features": [
+      "immersive_glasses_free_walkaround_display",
+      "voice_hand_body_input",
+      "spatial_vibe_coding_with_real_source",
+      "shared_body_motion_games",
+      "spatial_design_and_creation",
+      "standalone_portable_satellite_wifi",
+      "save_resume_undo_stop"
+    ],
+    "conditions": [
+      "no plate or membrane",
+      "few display parts",
+      "full range including up/down",
+      "low glare",
+      "standalone core; optional Pro",
+      "glasses-free shared walkaround"
+    ],
+    "sensorRippleMeaning": "concept visualization of sensing range, not proven physical emission",
+    "runtimeChanged": false,
+    "physicalAccepted": false,
+    "publicSiteRenamed": false,
+    "fixedOriginalsChanged": false,
+    "hardwareDesign": "docs/avocado-mini-r5/hardware-feasibility.md",
+    "hardwareProposalMeaning": "six directional cameras, 4S pack and 20V/3A are comparison assumptions, not owner-selected specifications or physical acceptance",
+    "hardwareInterfaceRevision": "0.2: board boundaries, timing and recovery design; no new product requirement or physical acceptance"
   }
 }

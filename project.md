@@ -497,7 +497,7 @@ workerのremote完了だけではAMCを進めず、暗号化artifact hashと署�
 ## 全taskの作業進捗
 
 <!-- project-status:start -->
-最終更新: 2026-10-25 / RockstarOS本体の最新設計を基準に、Sky/Home・Eve・eSIM service accessと端末別gateを統合する / 完了記録 114/393件（親32・子192・独立169。実行単位は親を除く361件）
+最終更新: 2026-10-27 / RockstarOS本体の最新設計を基準に、Sky/Home・Eve・eSIM service accessと端末別gateを統合する / 完了記録 114/393件（親32・子192・独立169。実行単位は親を除く361件）
 
 | ID | 作業 | 状態 | 根拠 |
 | --- | --- | --- | --- |
@@ -853,7 +853,7 @@ workerのremote完了だけではAMCを進めず、暗号化artifact hashと署�
 | BIL03 | メルカリを最初の収益経路として出品準備・費用計算・承認・未照合売上の安全な状態管理をSkyへ追加 | 完了 | [記録](docs/mercari-revenue-loop.md) · [記録](lib/mercari-revenue.ts) · [記録](app/api/revenue/mercari/route.ts) · [記録](components/mercari-revenue-starter.tsx) · [記録](tests/mercari-revenue.test.mjs) · [記録](lib/mercari-revenue-store.ts) · [記録](tests/mercari-revenue-route.test.mjs) · [記録](tests/mercari-workspace-recovery.test.mjs) · [記録](components/use-pending-save-navigation.ts) · [記録](tests/pending-save-navigation.test.mjs) · [記録](lib/owner-intent.ts) · [記録](tests/owner-intent-route.test.mjs) |
 | CSV00 | CSV仕事の35作業を名前空間付きで管理し、コード完成と外部実績gateを分離 | 進行中 | [記録](data/csv-business-tasks.json) · [記録](docs/csv-business-v1.ja.md) · [記録](lib/csv-transform.ts) · [記録](lib/csv-job-store.ts) · [記録](components/csv-business-workspace.tsx) |
 | AMC01 | 親タスク: 現行3製品とOSの責任表・未決事項台帳をレビューする | 未着手 | — |
-| MINI01 | 親タスク: R5要求・OPEN01〜08と部隊別試験の追跡表を作る | 未着手 | — |
+| MINI01 | 親タスク: R5要求・OPEN01〜08と部隊別試験の追跡表を作る | 進行中 | [記録](docs/avocado-mini-r5/README.md) |
 | MINI02 | 親タスク: R5の200mm収納と部品干渉を確認する機構評価計画を作る | 未着手 | — |
 | MINI03 | 親タスク: R5単体3D入力の方式比較と測定計画を作る | 未着手 | — |
 | MINI04 | 親タスク: R5裸眼表示の成立条件・方式比較・試験開始条件を整理する | 未着手 | — |
@@ -918,6 +918,18 @@ workerのremote完了だけではAMCを進めず、暗号化artifact hashと署�
 <!-- project-status:end -->
 
 ## Mini埋込・着脱・衛星Wi-FiとAgent月次請求（2026-10-15）
+
+### miiの名称確定と欲しい機能の設計具体化（2026-10-27）
+
+継続着手（2026-10-28、MINI01/M1）: 2026-10-28の継続設計で、基板5機能群の接続責任、露光から最後の光までの時間予算、7状態の起動/停止/復帰、保存エネルギーとICD-T1〜T5の故障注入条件を追加。固定1軸gain10の比較例は26msで出口誤差145mm、仮余裕30mmを超過する。3ms未満は仮定付き局所条件で製品定格ではない。firmware・実回路・通電・物理受入は未実施。 GitHub connectorでmain c3a9a1d76313be2e3aedeb1923faa9d204eefdf7の光学誤差map限定採用を読取確認。local HEAD 1bd7189bと異なり、既存未保存差分を保全してv0.2を追補する。main統合・同SHA CIは今回未確認/未実施。11局所試験と保存計算一致成功。全verify初回はsandboxのlocalhost listen EPERM、許可されたhost再実行はexit0（主Node3072件/3069pass/0fail/3skip、build/API/mission/work/bot成功）。試験内容は弱化していない。[同一source hashと検証記録](docs/evidence/development-execution/mii-hardware-interface-design.json)へ保存。
+
+追加着手・判断: 本人の4条件を保った表示/センサー/電源/回路具体化をMINI01/M1で進める。メーカー/研究一次資料に基づくhardware-feasibility.mdと再計算py/JSONを追加。単体小型固定出口の未達と、粒子研究の規模/密度/安全の未証明を明示。6方向camera案と精密深度を分離し、PD/Power Path/保護pack/CORE/独立監視/出力遮断/同期/無線の責任を7シートへ具体化。31W＋表示の仮予算等は実測ではない。製造値・回路pin・光源条件は未決、旧solver/原本/installer差分は保持。検証と次のH0〜H4はdata/project-status.jsonのmiiHardwareDesignで追跡する。
+
+ハードウェア設計検証完了: 再計算一致・算術/リンク照合、baseline/R5原本/design/metadata成功。全verify初回は既存game-creator-fixtureの子CLIが15秒timeout（3072件/3068pass/1fail/3skip）。無変更の単独17/17成功後、同じ全verify再実行はexit0（3072件/3069pass/0fail/3skip、build/API/mission/work/botまで成功）。試験を削除・弱化せず両ログhashを台帳へ保存。比較仮定の局所検証で、表示engine選定・回路製造・実機光学/無線・main/CI受入は未完了。
+
+局所検証完了: 名称/7機能ID/担当/リンク照合、baseline/R5原本/design/mission/projectチェック成功。全verifyは初回sandboxでlocalhost bindのEPERMにより停止し、OpenSSL3を指定したhost再実行でexit0（主Node3072件、3069pass/0fail/3skip）。ビルド/APIと最終AMC/work/botも通過。既存installer作業を含む作業木の検証で、今回のruntime追加・実機受入ではない。更新した検証台帳は最終metadataチェックで照合する。
+
+本人が端末名をmiiへ確定。MINI01/M1（ROCK）の設計作業として、既存R5入口へ7機能、声と指先によるサイト制作一周、状態/保存/失敗/復旧/承認/受入と未決の決め方を追加する。MAT15の物理統合と表示4条件・単体携帯・日米小容量通信を維持。固定原本、内部ID、既存実装と別作業のgesture installer差分は保持する。開始時local HEADは1bd7189b、GitHub main読取は8e1aacf382ec81c3f636ef5c59c8145e8329d6c1。両者を同一sourceとせず、今回のmain統合・CI・公開は未実施。検証結果はdata/project-status.jsonのmiiFunctionalDesignへ記録する。次は制作の要素ID/版と保存preview照合の詳細、および等身大・同時人数・上下範囲・眩しさの定量試験条件。確定CAD/回路・全機能実装・同一実機受入は未完了。
 
 ### Miniカメラ追跡・ジェスチャー入力（2026-10-25）
 

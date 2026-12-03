@@ -48,7 +48,14 @@ native OSは、署名済みimage・exact SKU・boot/保存/復旧が受け入れ
 
 本人の2026-10-15指示でPixel 10 GL066 / frankelの独自OS統合を最初の物理商品とする。iOSはeSIM通信＋si利用権をaccountへ結び、client/Webと受入済みのApp Intents等で同じJob/Artifact/費用へ接続する後続経路。eSIMとclient/native権限を別状態にし、iOSをPixel経由の中継clientにしない。[多機種契約の保存・失敗・復旧・一次資料・IP01〜04](../device-support-architecture.md#pixel先行とiosへの機能追加)を参照。Pixel全OS/iOS native連携は未受入。
 
-## avocadoMini
+<a id="avocadomini"></a>
+## mii（旧avocadoMini）
+
+表示・センサー・電源の[工学候補と成立条件](../avocado-mini-r5/hardware-feasibility.md)を具体化。固定小型出口の光路不足、短基線の遠距離深度誤差、表示/無線を含む電力と熱を別に評価する。入力の6方向案とPower Path候補は設計であり、部屋規模の裸眼表示/精密追跡/電池時間の受入ではない。
+
+2026-10-28の継続設計で、基板5機能群の接続責任、露光から最後の光までの時間予算、7状態の起動/停止/復帰、保存エネルギーとICD-T1〜T5の故障注入条件を追加。固定1軸gain10の比較例は26msで出口誤差145mm、仮余裕30mmを超過する。3ms未満は仮定付き局所条件で製品定格ではない。firmware・実回路・通電・物理受入は未実施。
+
+2026-10-27に本人が端末名をmiiへ確定。[現行7機能・制作シナリオ・状態と受入](../avocado-mini-r5/README.md#mii-functional-design)を本節の具体化とする。裸眼の等身大・複数人の回り込み、身体操作、声と指先で実sourceを作るサイト制作、共同ゲーム、設計/創作、携帯通信、保存/復旧を目指す。以下のMiniという既存呼称も同じR5を指す。識別子や固定原本は変更しない。
 
 2026-10-25の本人指示で、Miniのカメラ追跡・ジェスチャー入力を追加する。最初は手指の選択/移動/回転/停止を端末内で推定し、VIEW_ONLY候補として扱う。Eveの好み予測、本人の明示feedback、Smithの操作許可を分ける。単眼の画面座標を精密3D/全空間追跡の合格にせず、旧四方向契約や物理/金融承認を迂回しない。Mini単体と表示4条件を維持する。 [カメラ入力契約](../../systems/rock-star-os/targets/avocado-mini/gesture/README.md)。
 

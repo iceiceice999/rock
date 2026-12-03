@@ -393,7 +393,8 @@
         "docs/evidence/development-execution/mini-08-linux-tethering-ci.json",
         "systems/rock-star-os/targets/avocado-mini/tethering/ACCESS.md",
         "docs/evidence/development-execution/mini-08-linux-main-merge.json",
-        "docs/evidence/development-execution/mini-08-access-adapters.json"
+        "docs/evidence/development-execution/mini-08-access-adapters.json",
+        "docs/avocado-mini-r5/hardware-feasibility.md"
       ],
       "implementation": [
         "systems/rock-star-os/targets/avocado-mini/spatial/place-profile.mjs",
@@ -3281,5 +3282,66 @@
     "wholeGAME02Accepted": false,
     "financialExchange": false,
     "publicDeployment": false
+  },
+  "miiFunctionalDesign": {
+    "date": "2026-10-27",
+    "productId": "avocado-mini",
+    "displayName": "mii",
+    "profile": "R5",
+    "documents": [
+      "docs/avocado-mini-r5/README.md",
+      "docs/service-design/03-product-profiles.md",
+      "docs/rockstaros-avocado-mini-complete-design.md",
+      "docs/product-baseline.md"
+    ],
+    "featureIds": [
+      "MII-F01",
+      "MII-F02",
+      "MII-F03",
+      "MII-F04",
+      "MII-F05",
+      "MII-F06",
+      "MII-F07"
+    ],
+    "coverage": "FUNCTIONAL_REQUIREMENTS_WITH_OPEN_ENGINEERING_DECISIONS",
+    "runtimeChanged": false,
+    "physicalAccepted": false,
+    "fixedOriginalsChanged": false
+  },
+  "miiHardwareDesign": {
+    "date": "2026-10-27",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "physicalIntegrationTaskId": "MAT15",
+    "document": "docs/avocado-mini-r5/hardware-feasibility.md",
+    "calculations": [
+      "docs/avocado-mini-r5/hardware-feasibility.py",
+      "docs/avocado-mini-r5/hardware-feasibility.json"
+    ],
+    "displayEngineSelected": false,
+    "physicalAccepted": false,
+    "manufacturingAccepted": false,
+    "componentsPurchased": false,
+    "mainIntegrated": false,
+    "publicSiteModified": false,
+    "scope": "display feasibility, sensor topology, protected power and logical circuit boundaries; comparison assumptions not product ratings",
+    "coverage": "ENGINEERING_CANDIDATES_WITH_UNRESOLVED_DISPLAY_ENGINE",
+    "interfaceRevision": {
+      "date": "2026-10-28",
+      "version": "0.2",
+      "status": "locally_verified_design_and_host_arithmetic",
+      "scope": "logical board ICD, bounded timing sensitivity, boot/stop/recovery design and save-energy budget",
+      "test": "tests/test_mii_hardware_budget.py",
+      "localTests": "11 PASS",
+      "referenceMain": "c3a9a1d76313be2e3aedeb1923faa9d204eefdf7",
+      "referenceDecision": "MII-OPT-ERROR-MAP-01",
+      "localHead": "1bd7189b",
+      "mainIntegrated": false,
+      "physicalAccepted": false,
+      "runtimeConnected": false,
+      "nextAction": "M3/M7 exposure clock and full error envelope; M6 measured save energy; B1/B2 schematic review; ICD-T1..T5 not run",
+      "evidence": "docs/evidence/development-execution/mii-hardware-interface-design.json",
+      "fullVerification": "PASS local npm run verify; 3072 main Node tests, 3069 pass, 3 skip; no remote CI or physical acceptance"
+    }
   }
 }

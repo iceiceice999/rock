@@ -43,16 +43,16 @@ Billing契約snapshot/月次draft binding、service access eligibility、Wallet�
 # avokado
 
 <p align="center">
-  <img src="docs/assets/readme/avokado-header.svg" alt="avokado — Mini / OS / Eve / Sky / Pro" width="100%" />
+  <img src="docs/assets/readme/avokado-header.svg" alt="avokado — mii / OS / Eve / Sky / Pro" width="100%" />
 </p>
 
-avokadoは、暮らしや空間で使うMini、共通の実行基盤となるOS、会話と仕事をつなぐEve、情報や機能に出会うSky、AI専用PCのProを開発しています。
+avokadoは、暮らしや空間で使うmii、共通の実行基盤となるOS、会話と仕事をつなぐEve、情報や機能に出会うSky、AI専用PCのProを開発しています。
 
-Miniは暮らしとまちづくりへの貢献を目指します。ProはAIを使うためのPCを届け、その事業を通じて半導体や関連部品を確保できる基盤づくりを目指します。OS・Eve・Skyは、それぞれの製品やサービスを本人の権限と仕事につなぐ役割を持ちます。
+miiは暮らしとまちづくりへの貢献を目指します。ProはAIを使うためのPCを届け、その事業を通じて半導体や関連部品を確保できる基盤づくりを目指します。OS・Eve・Skyは、それぞれの製品やサービスを本人の権限と仕事につなぐ役割を持ちます。
 
-このページでは **Mini → OS → Eve → Sky → Pro** の順に、何のための製品なのか、どう使うのか、どこまで開発できているのかを説明します。
+このページでは **mii → OS → Eve → Sky → Pro** の順に、何のための製品なのか、どう使うのか、どこまで開発できているのかを説明します。
 
-[Mini](#mini)　／　[OS](#os)　／　[Eve](#eve)　／　[Sky](#sky)　／　[Pro](#pro)
+[mii](#mini)　／　[OS](#os)　／　[Eve](#eve)　／　[Sky](#sky)　／　[Pro](#pro)
 
 詳しい確定要望は[製品ベース](docs/product-baseline.md)と[製品方針JSON](data/product-baseline.json)、全体の進捗は[project.md](project.md)にあります。設計があること、コードがあること、公開されていること、実機や本番で使えることは、それぞれ分けて説明します。
 
@@ -62,7 +62,12 @@ Miniは暮らしとまちづくりへの貢献を目指します。ProはAIを�
 
 <a id="mini"></a>
 
-## Mini — 暮らしとまちづくり
+<a id="mii"></a>
+## mii — 暮らしとまちづくり
+
+[表示・センサー・電源回路の設計](docs/avocado-mini-r5/hardware-feasibility.md)を追加。4表示条件を維持した方式比較、6方向camera案、短基線の精度限界、保護電源と独立出力停止、電池/熱の再計算をまとめています。工学候補であり、全空間表示方式・確定回路・実機は未受入です。 接続責任、データ鮮度、停止後の復帰と保存電源の予算を追補しました。露光から表示までの遅延を含む算術試験は `python3 -B -m unittest discover -s tests -p 'test_mii_hardware_budget.py'` で再現できます。
+
+端末名は **mii**（旧Mini / avocadoMini、2026-10-27本人確定）。[欲しい7機能と設計](docs/avocado-mini-r5/README.md#mii-functional-design)に、裸眼で回り込む空間表示、身体入力、声と指先のサイト制作、共同ゲーム、創作、携帯通信、保存/復旧を整理しました。到達要求と実機の受入を分け、既存の内部ID・パスと原本は保持します。
 
 [Miniのカメラ・ジェスチャー入力](systems/rock-star-os/targets/avocado-mini/gesture/README.md)を追加。手指の選択/移動/回転/停止を端末内で処理する開発用previewです。実カメラ精度・Mini実機・全空間入力は未受入です。
 
@@ -423,7 +428,7 @@ Mini/ProのWebソースは [sites/avocado-mini](sites/avocado-mini/) に共通�
 実装の承認・受入gate、次の作業、検証結果は [project.md](project.md)、[進捗JSON](data/project-status.json)、[作業分野](docs/workstreams/README.md)を確認してください。[全タスクの進捗](project.md#全taskの作業進捗)も参照できます。作業数は製品の完成率を表しません。GitHub保存、mainへの統合、各サイトの配備は別に記録します。
 
 <!-- project-overview:start -->
-Updated: 2026-10-25 / 393 task records (32 parents, 192 children, 169 standalone; 361 execution units excluding parents): 114 done, 48 in progress, 230 planned, 1 blocked
+Updated: 2026-10-27 / 393 task records (32 parents, 192 children, 169 standalone; 361 execution units excluding parents): 114 done, 49 in progress, 229 planned, 1 blocked
 <!-- project-overview:end -->
 
 ## 権利と公開・実機の境界

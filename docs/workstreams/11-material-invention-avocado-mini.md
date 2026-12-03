@@ -18,6 +18,12 @@ ROCKは既存joint solverを制限maskで再利用し、inside edgeだけの有�
 
 ## R5の現行入口
 
+mii工学具体化: [成立設計](../avocado-mini-r5/hardware-feasibility.md)で表示候補/6方向入力/電気7シート/電力・熱を具体化。MINI01/M1が要求とH0、M3/M5がH1のcamera同期/追跡、M6/M7がH2の保護電源、M4がH3の光学、MAT15がH4閉箱受入を担当する。`python3 docs/avocado-mini-r5/hardware-feasibility.py --check`は仮定付き算術のみ。次はH0数値条件表、H1同期/遮蔽fixtureとH2メーカー参照回路照合。部品購入・実出力・確定PCB/製造・公開は未実施。
+
+2026-10-28の継続設計で、基板5機能群の接続責任、露光から最後の光までの時間予算、7状態の起動/停止/復帰、保存エネルギーとICD-T1〜T5の故障注入条件を追加。固定1軸gain10の比較例は26msで出口誤差145mm、仮余裕30mmを超過する。3ms未満は仮定付き局所条件で製品定格ではない。firmware・実回路・通電・物理受入は未実施。 対象試験は `python3 -B -m unittest discover -s tests -p 'test_mii_hardware_budget.py'`。
+
+2026-10-27: 製品名は本人確定の **mii**。主担当は既存MINI01/M1（要求・ICD、ROCK）、物理統合はMAT15（JOINT）。[7機能の要求と受入](../avocado-mini-r5/README.md#mii-functional-design)で等身大・裸眼・回り込み、身体入力、実sourceを保存できるサイト制作、共同ゲーム、創作、携帯通信、復旧を追跡する。今回は設計文書の具体化で、原本・実装・実機の受入変更なし。次は対象IDと作品revisionを固定する制作一周の仕様、および表示/追跡の定量条件表を作る。検証は `npm run baseline:check`、`npm run avocado:r5:check`、`npm run design:check`、`npm run mission:check`、`npm run verify`。
+
 2026-10-25の本人指示で、Miniのカメラ追跡・ジェスチャー入力を追加する。最初は手指の選択/移動/回転/停止を端末内で推定し、VIEW_ONLY候補として扱う。Eveの好み予測、本人の明示feedback、Smithの操作許可を分ける。単眼の画面座標を精密3D/全空間追跡の合格にせず、旧四方向契約や物理/金融承認を迂回しない。Mini単体と表示4条件を維持する。 [カメラ入力契約](../../systems/rock-star-os/targets/avocado-mini/gesture/README.md)。
 
 内蔵衛星modem・antenna・保護付き電池pack/セル・回線契約の[候補比較と実機試験準備](../avocado-mini-r5/satellite-hardware-trial-plan.md)を追加。9770の一般IP、9704のIMT、NB-NTNのUDP主体通信を区別し、共有許諾・網側hard cap・同一閉箱の収納/電源/熱を採用前条件とする。初期地域は日本と米国、用途はsi・メッセージ・小さなファイルに本人確定（2026-10-25）。9704/NB-NTNの小容量通信を優先比較し、国別profileで受け入れる。数値目標・機種/契約は未確定、購入/契約/無線送信/実機合格は未実施。単体携帯、端末/通信量/料金上限と表示4条件を維持。 ROCKはadapter/台帳、JOINTは同一実機のRF/電源/熱、EXTERNALは部品/回線条件、OWNERは地域/用途/費用と実施を確定する。

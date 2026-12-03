@@ -75,6 +75,12 @@ Miniは暮らし・まちづくり、ProはAI専用PC事業と半導体・関連
 
 ## 統合サービスと現行ハードウェアprofile
 
+miiの[表示・センサー・電源回路の成立設計](avocado-mini-r5/hardware-feasibility.md)をR5追補とする。少数出口の経路制約と空中点生成研究を比較し、6方向camera案、短基線の精度限界、充電/pack保護/独立停止と7電気シートを定義した。仮定付きhost算術を実測にせず、既存joint/cone source・固定原本・表示unavailableと物理gateを保持する。
+
+2026-10-28の継続設計で、基板5機能群の接続責任、露光から最後の光までの時間予算、7状態の起動/停止/復帰、保存エネルギーとICD-T1〜T5の故障注入条件を追加。固定1軸gain10の比較例は26msで出口誤差145mm、仮余裕30mmを超過する。3ms未満は仮定付き局所条件で製品定格ではない。firmware・実回路・通電・物理受入は未実施。
+
+現行製品表示名は2026-10-27の本人確定で **mii**（旧Mini / avocadoMini）。[欲しい機能からの現行設計](avocado-mini-r5/README.md#mii-functional-design)に、7機能の入出力・状態・保存・失敗/復旧・承認・合格条件と未決の決め方を記録する。等身大への回り込みと空間バイブコーディングは到達要求であり、本書の旧四方向研究やhost検査をその実機合格へ転用しない。
+
 利用者の今回の設計再構成では[各製品の役割](service-design/03-product-profiles.md)を共通入口にする。MiniはR5の単独空間端末、Proは既存P0の独立NVIDIA PC、rocketstarは独立工学program。共通OSの本人・job・Asset・版・権限・保存/復旧へ接続し、このMaterial研究profileの四方向台や旧HubをR5に適用しない。Mini通信の最新方針は国内LTE/IoT data SIMの任意option。2026-10-14の[建築一体型設置profile](avocado-mini-r5/README.md#建築一体型miniの設置profile2026-10-14)も同じR5 coreの任意取付であり、四方向台・建物管理Hubへ置き換えない。原本・実機0件・表示未成立と各受入境界を維持する。
 
 2026-10-15の本人指示を[携帯を持たない制作/対話](service-design/01-service-experience.md#携帯を持たずpcや対象物の前にもいない制作体験)へ具体化する。対象物の前にいない時も、許可済み資料の由来/単位/版を追って案を作り、検査・本人承認・製作引渡し・測定を別に扱う。Miniは入口、Pro/cloudは任意計算先、lab/製作者は別の実作業主体であり、研究sceneや空間表示を現物製造の合格にしない。

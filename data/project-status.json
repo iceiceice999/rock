@@ -1081,7 +1081,7 @@
       "savedCommit": "0f724cf6efeb04a2971283ea73740c28c8780ff3"
     }
   },
-  "updatedAt": "2026-10-25",
+  "updatedAt": "2026-10-27",
   "milestone": "RockstarOS本体の最新設計を基準に、Sky/Home・Eve・eSIM service accessと端末別gateを統合する",
   "nextAction": "P0候補同期/固定→P1現v4受入→P2一仕事→P3Sky選択→P4Home。C1/C2は独立。同候補prefull後にP5 compile-only、P6初回flash 4gate、P7同image受入。料金はsi cloudサービスplan、数値未決・実課金/flash gate維持。",
   "tasks": [
@@ -5983,11 +5983,13 @@
     {
       "id": "MINI01",
       "title": "R5要求・OPEN01〜08と部隊別試験の追跡表を作る",
-      "status": "planned",
+      "status": "in_progress",
       "dependsOn": [
         "MAT14"
       ],
-      "evidence": []
+      "evidence": [
+        "docs/avocado-mini-r5/README.md"
+      ]
     },
     {
       "id": "MINI02",
@@ -10530,5 +10532,130 @@
     "review": "docs/evidence/development-execution/mini-gesture-input-review.json",
     "mustFixCount": 0,
     "mainIntegrated": false
+  },
+  "miiFunctionalDesign": {
+    "date": "2026-10-27",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "status": "functional_design_locally_verified",
+    "document": "docs/avocado-mini-r5/README.md",
+    "featureIds": [
+      "MII-F01",
+      "MII-F02",
+      "MII-F03",
+      "MII-F04",
+      "MII-F05",
+      "MII-F06",
+      "MII-F07"
+    ],
+    "scope": "name and functional requirements; not full MINI01 closure or hardware acceptance",
+    "verification": [
+      {
+        "command": "npm run project:update / npm run mission:update",
+        "result": "pass"
+      },
+      {
+        "command": "npm run baseline:check / npm run avocado:r5:check / npm run design:check / npm run mission:check / npm run project:check",
+        "result": "pass"
+      },
+      {
+        "command": "mii name/feature IDs/owner/flags/local-link consistency and git diff --check",
+        "result": "pass"
+      },
+      {
+        "command": "npm run verify (sandbox)",
+        "result": "environment_failure",
+        "reason": "listen EPERM on 127.0.0.1; not a successful run"
+      },
+      {
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify (host)",
+        "result": "pass",
+        "exitCode": 0,
+        "primaryNodeSuite": {
+          "tests": 3072,
+          "passed": 3069,
+          "failed": 0,
+          "skipped": 3
+        },
+        "logSha256": "7da52954dd556ab91c84270fcae3a51d36b6c2dd57b141a7a2fb4c2885557061",
+        "scope": "complete working tree including pre-existing installer changes; software verification, not mii physical acceptance"
+      }
+    ],
+    "mainIntegrated": false,
+    "physicalAccepted": false,
+    "publicSiteModified": false,
+    "remoteMainObserved": "8e1aacf382ec81c3f636ef5c59c8145e8329d6c1",
+    "localBase": "1bd7189b",
+    "nextAction": "Specify target ID/revision-bound website create-edit-save-resume scenario and quantitative display/tracking acceptance conditions.",
+    "remoteWorkingBranchObserved": "not_found_on_github_2026-10-27"
+  },
+  "miiHardwareDesign": {
+    "date": "2026-10-27",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "physicalIntegrationTaskId": "MAT15",
+    "document": "docs/avocado-mini-r5/hardware-feasibility.md",
+    "calculations": [
+      "docs/avocado-mini-r5/hardware-feasibility.py",
+      "docs/avocado-mini-r5/hardware-feasibility.json"
+    ],
+    "status": "engineering_design_locally_verified",
+    "displayEngineSelected": false,
+    "physicalAccepted": false,
+    "manufacturingAccepted": false,
+    "componentsPurchased": false,
+    "mainIntegrated": false,
+    "publicSiteModified": false,
+    "sourceResearch": "manufacturer documentation and research papers, accessed 2026-10-27; Nature full text inaccessible, abstract only",
+    "scope": "display feasibility, sensor topology, protected power and logical circuit boundaries; comparison assumptions not product ratings",
+    "nextAction": "H0 quantitative scene/coverage/glare conditions; H1 synchronized camera and occlusion fixture; H2 reference schematic and power sequence review before any physical output",
+    "verification": [
+      {
+        "command": "python3 -B docs/avocado-mini-r5/hardware-feasibility.py --check",
+        "result": "PASS; arithmetic only, physical acceptance false"
+      },
+      {
+        "command": "npm run project:update; npm run mission:update; npm run baseline:check; npm run avocado:r5:check; npm run design:check; npm run metadata:check; git diff --check",
+        "result": "PASS; original R5 package integrity preserved"
+      },
+      {
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "attempt": 1,
+        "exitCode": 1,
+        "result": "3072 tests / 3068 pass / 1 fail / 3 skip; game-creator-fixture child CLI timed out at 15s; no test or timeout changed",
+        "logSha256": "15e4b2a3932cfb2fb68e39a39c38c8428be367a132a514b3e847a865d5ec649d"
+      },
+      {
+        "command": "node --experimental-strip-types --test tests/game-creator-fixture.test.mjs",
+        "exitCode": 0,
+        "result": "17 tests / 17 pass / 0 fail / 0 skip; timeout did not reproduce in isolated run",
+        "logSha256": "1e71d068c7440f7dd151af745511600f879593cd8e71f7e93b35ef0a817476b7"
+      },
+      {
+        "command": "PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify",
+        "attempt": 2,
+        "exitCode": 0,
+        "result": "All stages passed, including build/API/mission/work/bot; main Node suite 3072 tests / 3069 pass / 0 fail / 3 skip",
+        "logSha256": "c5f308e1b7fc7082a05d91a6352735a7c14e9f50581aca370030dc12ad6b58ce",
+        "scope": "Current local worktree including pre-existing gesture installer edits; not physical acceptance, remote CI or main integration"
+      }
+    ],
+    "interfaceRevision": {
+      "date": "2026-10-28",
+      "version": "0.2",
+      "status": "locally_verified_design_and_host_arithmetic",
+      "scope": "logical board ICD, bounded timing sensitivity, boot/stop/recovery design and save-energy budget",
+      "test": "tests/test_mii_hardware_budget.py",
+      "localTests": "11 PASS",
+      "referenceMain": "c3a9a1d76313be2e3aedeb1923faa9d204eefdf7",
+      "referenceDecision": "MII-OPT-ERROR-MAP-01",
+      "localHead": "1bd7189b",
+      "mainIntegrated": false,
+      "physicalAccepted": false,
+      "runtimeConnected": false,
+      "nextAction": "M3/M7 exposure clock and full error envelope; M6 measured save energy; B1/B2 schematic review; ICD-T1..T5 not run",
+      "evidence": "docs/evidence/development-execution/mii-hardware-interface-design.json",
+      "fullVerification": "PASS local npm run verify; 3072 main Node tests, 3069 pass, 3 skip; no remote CI or physical acceptance"
+    }
   }
 }

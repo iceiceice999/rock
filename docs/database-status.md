@@ -2,14 +2,14 @@
 
 > `data/project-status.json`、schema、migration、`data/database-deployments.json`から生成する。source検証と本番readbackを混同しない。
 
-更新日: 2026-10-25
+更新日: 2026-10-27
 
 ## 全体
 
 - データ境界: 6、table: 191
 - source inventory: 6/6確認済み
 - current production readback: 0/6
-- 作業進捗: 393 task中 114 done、48 in progress、230 planned、1 blocked
+- 作業進捗: 393 task中 114 done、49 in progress、229 planned、1 blocked
 - 現在milestone: RockstarOS本体の最新設計を基準に、Sky/Home・Eve・eSIM service accessと端末別gateを統合する
 
 ## 保存境界と配備状態
