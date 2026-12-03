@@ -175,3 +175,5 @@
 | 144 | [144-noah-continuous-work.md](144-noah-continuous-work.md) | 予定実行・画面外通知・OAuth更新・環境に合う候補選定。task143の残る4機能 | ✅ 実装・追加27試験成功。ビルド/APIを含むverify後半も成功。GitHub全体CIはPR記録。[PR #123](https://github.com/iceiceice999/rock/pull/123)。本番v273で予定・通知有効。OAuth接続先の本番登録は[PR #135](https://github.com/iceiceice999/rock/pull/135) |
 
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
+
+| 147 | [147-noah-autofill-everywhere.md](147-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。試験 12 件と本物の Chrome で確認。端末の部品・保存先・画面は未実装 |

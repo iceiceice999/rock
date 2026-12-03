@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Noahの登録Agentを Noah の外でも使うための中核（どこでも自動入力: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き）と設計を追加。端末に入れる部品は本人の回答の後に作る（task147、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。
 - 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
 
 ## 2026-12-03
