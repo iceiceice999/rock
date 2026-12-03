@@ -350,7 +350,7 @@ const PLATFORM_ACCOUNTS: ReadonlySet<string> = new Set([
 ]);
 /**
  * 会社で受けてよい根拠。文を確かめた物だけを入れる（鍵は「tool:<配る場所>」か「account:<紹介の会社・広告の会社>」）。
- * 紹介の会社（ASP）と売り場の決まりは、まだ 1 つも確かめていない（task 147）。
+ * 紹介の会社（ASP）と売り場の決まりは、まだ 1 つも確かめていない（task 148）。
  */
 export const NOAH_COMPANY_BASIS: Readonly<Record<string, NoahMoneyBasis>> = {
   'tool:own-site': { text: '会社のサイト（/tools）で、会社の決済に払う。売り場を通さない。販売者の表示は、会社の設定から出す。', source: 'docs/services/eve-small-tools.md' },
