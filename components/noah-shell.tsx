@@ -36,7 +36,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const appearance = useNoahAppearance();
   useEffect(() => {
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
+    document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
   }, [appearance]);
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
