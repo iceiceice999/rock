@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
-import { EVE_PAIN_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
+import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
@@ -20,6 +21,9 @@ const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u,
 
 type LedgerState = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string };
 
+/** Eve に作ってもらう相談の入口（URL には段と言語だけを載せ、困りごとの文は載せない）。 */
+const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
+
 /**
  * 困りごとから選ぶ（task 148）。話した文から、合う部品のカードを選び、「自分でやると 1 回◯分 → この道だと◯分」を出す。
  * 道を出すのは、この端末の中の計算（lib/eve-pain-intake.ts）。頼むのは、道具の画面で本人が押した時だけ。
@@ -33,6 +37,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const [voiceError, setVoiceError] = useState('');
   const [installing, setInstalling] = useState(false);
   const [ledger, setLedger] = useState<LedgerState>({ kind: 'idle', text: '' });
+  const [copied, setCopied] = useState('');
   const speech = useRef<AbortController | null>(null);
   const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer) : null), [asked, answer, cards]);
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
@@ -44,6 +49,13 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
     setAsked(trimmed);
     setAnswer(null);
     setLedger({ kind: 'idle', text: '' });
+    setCopied('');
+  }
+
+  /** 困りごとの文を写す（Eve の相談の欄に、本人が貼る）。写せない端末では、自分で選んで写してもらう。 */
+  async function copyPain() {
+    try { await navigator.clipboard.writeText(asked); setCopied('写しました。Eve の欄に貼ってください。'); }
+    catch { setCopied('写せませんでした。上の欄の文を選んで写してください。'); }
   }
 
   async function toggleVoice() {
@@ -127,11 +139,20 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
 
       {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
         <h2 id="pain-result">道</h2>
-        {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href="/noah/engineering">Eve に相談する</Link>）。</p>}
+        {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）。</p>}
+        {plan.declined && <div className={own.declined}>
+          <p className={own.lead}>合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。</p>
+          <div className={styles.actions}>
+            <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>
+            <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
+            <button type="button" className={styles.secondary} onClick={() => setAnswer(null)}>候補に戻る</button>
+          </div>
+          {copied && <output className={own.small}>{copied}</output>}
+        </div>}
         {plan.question && <fieldset className={own.question}>
           <legend>{plan.question.text}</legend>
           <p className={own.small}>答えで、使う道具が変わります。</p>
-          {plan.question.options.map((option) => <button key={option.key} type="button" className={own.option} onClick={() => setAnswer(option.key)}>{option.label}</button>)}
+          {plan.question.options.map((option) => <button key={option.key} type="button" className={option.key === EVE_PAIN_NONE ? own.none : own.option} onClick={() => setAnswer(option.key)}>{option.label}</button>)}
         </fieldset>}
         {plan.chosen && <article className={own.route}>
           <p className={own.pain}>{plan.chosen.pain}</p>
