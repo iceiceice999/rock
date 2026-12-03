@@ -57,6 +57,15 @@
   gap: 4px;
   font-size: 0.85rem;
 }
+/* 入力の並びの列は 180px まで縮む。入力欄の生まれつきの幅（約 20 文字）で、隣の列や箱の外へはみ出さないように、列の幅に合わせる。 */
+.grid label {
+  min-width: 0;
+}
+.grid input,
+.grid select {
+  width: 100%;
+  min-width: 0;
+}
 .inline {
   display: flex;
   flex-wrap: wrap;
