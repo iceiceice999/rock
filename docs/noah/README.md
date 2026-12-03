@@ -1,5 +1,7 @@
 # Noah 実装仕様書（作業単位ごと）
 
+**2026-12-04 から、ホームの入口は「願い」。** [願いの入口の設計書](wish-design-20261204.md)に、結局何を作るか・逆説の構造・3 つの輪・本番で足りなかった物・他社の仕組み・本人が決める事をまとめた。動きと合格条件は[サービス文書](../services/noah-wish.md)。
+
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
 
 11月28日版のPDFは[事業設計書](../assets/avokado-business-plan-20261128.pdf)・[フロントエンド仕様書](../assets/noah-business-frontend-spec-20261128.pdf)・[バックエンド仕様書](../assets/noah-business-backend-spec-20261128.pdf)・[ER図](../assets/noah-business-er-20261128.pdf)。eSIMの支払方法と定期便の比較は事業設計書20〜21ページ、対応するデータの関係はER図6〜7ページに掲載した。

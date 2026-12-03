@@ -54,11 +54,23 @@ export default function NoahDeck({ top, pages, end, onNearEnd, focusKey, shortTo
     for (const page of element.querySelectorAll('[data-deck-index]')) observer.observe(page);
     return () => observer.disconnect();
   }, [order]);
-  const first = useRef(true);
+  // 絞り込みを変えた時は、並びの 1 枚目へ戻す。一覧は後から届き、その時ブラウザは、前に止まっていた 1 枚を追いかけて止まり直す。
+  // だから、本人が自分で動かすまでは、並びが入れ替わるたびに 1 枚目へ戻す。
+  const first = useRef(true), pending = useRef(false);
+  const toFirst = () => deck.current?.querySelector('[data-deck-index="0"]')?.scrollIntoView({ block: 'start' });
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    deck.current?.querySelector('[data-deck-index="0"]')?.scrollIntoView({ block: 'start' });
+    pending.current = true;
+    toFirst();
   }, [focusKey]);
+  useEffect(() => { if (pending.current) toFirst(); }, [order]);
+  useEffect(() => {
+    const element = deck.current;
+    if (!element) return;
+    const release = () => { pending.current = false; };
+    for (const type of ['touchstart', 'wheel', 'keydown'] as const) element.addEventListener(type, release, { passive: true });
+    return () => { for (const type of ['touchstart', 'wheel', 'keydown'] as const) element.removeEventListener(type, release); };
+  }, []);
   return <div ref={deck} className={styles.deck} data-noah-deck="">
     <div className={styles.deckTop} data-deck-top="" data-short={shortTop ? '' : undefined}>{top}</div>
     {pages.map((page, index) => <div key={page.key} className={styles.deckPage} data-deck-index={index}>
