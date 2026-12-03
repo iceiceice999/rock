@@ -63,7 +63,10 @@ export async function workLoop({ api, programs, signal, parallel = 1, maxLots = 
   const workloads = Object.keys(programs);
   const totals = { lots: 0, accepted: 0, returned: 0, rejected: 0, skipped: 0 };
   if (!workloads.length) throw new Error('実行できるプログラムが見つかりません。');
+  // `idle` counts polls with nothing offered (to wait longer). `useless` counts rounds in
+  // which every offered lot had to be given back (to stop and say why).
   let idle = 0;
+  let useless = 0;
   while (!signal.aborted && totals.lots < maxLots) {
     if (!(await isEligible(signal))) {
       log('参加条件を満たさなくなったので停止します。');
@@ -79,6 +82,7 @@ export async function workLoop({ api, programs, signal, parallel = 1, maxLots = 
       await pause(Math.min(Math.max(reply.retryAfterMs ?? 5_000, 1_000) * Math.min(idle, 4), 60_000), signal);
       continue;
     }
+    idle = 0;
     // Lease times are the server's. Convert them once to this device's clock, so a wrong
     // device clock cannot make every lease look expired.
     const received = Date.now();
@@ -96,12 +100,12 @@ export async function workLoop({ api, programs, signal, parallel = 1, maxLots = 
       log('この端末の登録が停止されました。');
       break;
     }
-    if (worked) idle = 0;
-    else if (++idle >= 3) {
+    if (worked) useless = 0;
+    else if (++useless >= 3) {
       // Nothing offered can run here (another program version, or leases too short).
       log('この端末で実行できる仕事がありません。プログラムのファイルが最新か確認してください。');
       break;
-    } else await pause(5_000 * idle, signal);
+    } else await pause(5_000 * useless, signal);
   }
   return totals;
 }

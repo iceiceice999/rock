@@ -132,6 +132,27 @@ void test('command line: limits are bounded and other servers are refused', () =
     assert.throws(() => options(bad), undefined, bad.join(' '));
 });
 
+void test('waiting for work does not count toward giving up on work it cannot run', async () => {
+  const now = Date.now();
+  const lease = (runId, workload) => ({ runId, leaseId: runId, workload, artifactSha256: 'x', input: {}, expiresAt: now + 60_000, lotMs: 100 });
+  // Two polls with nothing offered, then a lot of another program, then a lot it can run.
+  const replies = [
+    { leases: [], retryAfterMs: 1000, now },
+    { leases: [], retryAfterMs: 1000, now },
+    { leases: [lease('a', 'other-v1')], retryAfterMs: 0, now },
+    { leases: [lease('b', 'known-v1')], retryAfterMs: 0, now },
+  ];
+  const calls = [];
+  const api = async (action) => {
+    calls.push(action);
+    if (action === 'claim') return replies.shift() ?? { leases: [], retryAfterMs: 1000, now };
+    return action === 'complete' ? { state: 'accepted' } : { ok: true };
+  };
+  const totals = await workLoop({ api, programs: { 'known-v1': { sha256: 'x' } }, signal: never, maxLots: 2, compute: async () => ({}), pause: async () => {} });
+  assert.deepEqual([totals.lots, totals.skipped, totals.accepted], [2, 1, 1]);
+  assert.deepEqual(calls, ['claim', 'claim', 'claim', 'release', 'claim', 'complete']);
+});
+
 /** A runner talking to the in-process pool API. */
 function runnerFor(app, device, overrides = {}) {
   return makePoolApi({
