@@ -75,7 +75,7 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
   // 毎日の記録（投稿の出所ごとの、読んだ数・新しく載った数・落とした理由・状態）。読んでいない出所も、読んでいない事を残す。
   if (!signal?.aborted) {
     local.assertLease();
-    const feeds = steps.feeds ?? {}, read = feed => ({ status: feed?.status, ...(feed?.tally ?? {}) });
+    const feeds = steps.feeds ?? {}, read = feed => ({ status: feed?.status, ...feed?.tally });
     steps.daily = recordCollectorDay({ sql: local.sql, now: exportedAt, snapshots, lanes: {
       bluesky: read(feeds.bluesky), hackernews: read(feeds.hackernews), x: { status: x.status }, reddit: { status: 'not_read' },
       'noah-read': { status: scout.rejected.file ? 'invalid_file' : 'read' },
