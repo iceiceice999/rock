@@ -52,7 +52,7 @@ void test('think: only measured demand counts; what can be built now comes first
   const none = eveThinkTools({ engines: [] }), plans = eveThinkTools({ engines: ENGINES });
   assert.equal(none.filter((plan) => plan.buildableNow).length, 0);
   const ready = plans.filter((plan) => plan.buildableNow);
-  assert.deepEqual(ready.map((plan) => plan.id).sort(), ['copy-link', 'media-speed', 'page-outline', 'table-csv', 'text-count', 'text-tools']);
+  assert.deepEqual(ready.map((plan) => plan.id).sort(), ['copy-link', 'dev-jwt', 'dev-regex', 'dev-timestamp', 'dev-uuid', 'media-speed', 'page-outline', 'table-csv', 'text-count', 'text-tools']);
   assert.ok(ready.every((plan) => NOAH_TOOL_COPY[plan.id] && plan.readyStores.length), 'everything buildable has its selling text and a store the builder can target');
   assert.ok(ready.every((plan) => !plan.readyStores.includes('firefox-amo')), 'Firefox is not claimed until its build is verified');
   for (let i = 1; i < plans.length; i++) assert.ok(plans[i - 1].score >= plans[i].score);
@@ -69,7 +69,7 @@ void test('think: only measured demand counts; what can be built now comes first
   assert.ok(backlog.every((plan) => !plan.buildableNow));
   const counts = noahToolCounts(plans);
   assert.equal(counts.tools, plans.length);
-  assert.equal(counts.buildableNow, 6);
+  assert.equal(counts.buildableNow, 10);
   assert.equal(counts.deviceOnly + counts.needServer, counts.tools);
 });
 
@@ -202,6 +202,82 @@ void test('engines: counting, CSV, links and conversions give the documented res
   const base = { title: 't', description: 'd', headings: [{ level: 1, text: 'a' }, { level: 2, text: 'b' }], imagesWithoutAlt: 0, lang: 'ja', robots: '' };
   assert.deepEqual(outlineNotes(base), []);
   assert.deepEqual(outlineNotes({ ...base, title: '', headings: [{ level: 2, text: 'a' }, { level: 4, text: 'b' }], robots: 'NOINDEX' }), ['noTitle', 'noH1', 'skippedLevel', 'noindex']);
+});
+
+void test('engines for developers: JWT, regular expressions, timestamps and UUIDs give the documented results', async () => {
+  const kit = (engine) => import(new URL(`../toolkits/small-tools/engines/${engine}/core.js`, import.meta.url));
+  const part = (value) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+
+  const { decodeJwt, decodeBase64Url } = await kit('dev-jwt');
+  const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: '1', name: '山田 花子 🙂', iat: 1700000000, exp: 1700003600, nbf: 'soon' })}.c2ln`;
+  const jwt = decodeJwt(`  Bearer ${token}\n`, 1700003600_000);
+  assert.deepEqual(jwt.header, { alg: 'HS256', typ: 'JWT' });
+  assert.equal(jwt.payload.name, '山田 花子 🙂', 'UTF-8 text survives');
+  assert.deepEqual(jwt.times, [{ claim: 'iat', seconds: 1700000000, iso: '2023-11-14T22:13:20.000Z' }, { claim: 'exp', seconds: 1700003600, iso: '2023-11-14T23:13:20.000Z' }], 'only numeric time claims, in a fixed order');
+  assert.equal(jwt.expired, true, 'the moment of exp counts as expired');
+  assert.equal(decodeJwt(token, 1700003599_999).expired, false);
+  assert.equal(jwt.signatureLength, 4);
+  const noExp = decodeJwt(`${part({ alg: 'none' })}.${part({ sub: '1', exp: 1e300 })}.`);
+  assert.equal(noExp.expired, null, 'an unsigned token opens; a time out of range is ignored instead of throwing');
+  assert.deepEqual(noExp.times, []);
+  for (const bad of ['', 'a.b', 'a.b.c.d', `${part('[1]')}.${part({})}.x`, `${part({})}.${part('"text"')}.x`, `${part({})}.${part('{bad')}.x`, `${part({})}.${part({})}.sig!`, `a+b.${part({})}.x`, `${part({})}.a.x`, `${part({})}.${Buffer.from([0xff, 0xfe, 0xfd]).toString('base64url')}.x`]) {
+    assert.throws(() => decodeJwt(bad), /^Error: shape$/, JSON.stringify(bad));
+  }
+  assert.equal(decodeBase64Url('5pel5pys6Kqe'), '日本語');
+
+  const { runRegex, REGEX_MAX_TEXT } = await kit('dev-regex');
+  const found = runRegex('(\\d{3})-(\\d{4})', '', '〒100-0001 と 150-0002');
+  assert.equal(found.flags, 'g');
+  assert.deepEqual(found.matches.map((match) => [match.index, match.end, match.text, match.groups]), [[1, 9, '100-0001', ['100', '0001']], [12, 20, '150-0002', ['150', '0002']]]);
+  assert.deepEqual(runRegex('(?<year>\\d{4})-(?<month>\\d{2})|(x)', 'i', 'On 2026-12, X').matches.map((match) => [match.text, match.groups, match.named]), [
+    ['2026-12', ['2026', '12', null], { year: '2026', month: '12' }],
+    ['X', [null, null, 'X'], { year: null, month: null }],
+  ], 'groups that did not take part are null, not the text "undefined"');
+  assert.equal(runRegex('^b', 'm', 'a\nb').matches.length, 1);
+  assert.equal(runRegex('^b', '', 'a\nb').matches.length, 0);
+  assert.throws(() => runRegex('', 'u', 'x'), /^Error: empty$/);
+  assert.deepEqual(runRegex('\\b', 'g, i', 'ab cd').matches.map((match) => match.index), [0, 2, 3, 5], 'empty matches do not loop forever; g and separators in the flags are accepted');
+  const many = runRegex('a', '', 'a'.repeat(20), 5);
+  assert.deepEqual([many.matches.length, many.truncated], [5, true]);
+  assert.equal(runRegex('a', '', 'a'.repeat(5), 5).truncated, false);
+  assert.throws(() => runRegex('a', 'x', 'a'), /^Error: flags$/);
+  assert.throws(() => runRegex('a', 'y', 'a'), /^Error: flags$/, 'sticky would hide later matches');
+  assert.throws(() => runRegex('(', '', 'a'), /^Error: pattern:/);
+  assert.throws(() => runRegex('a', '', 'a'.repeat(REGEX_MAX_TEXT + 1)), /^Error: long$/);
+
+  const { readTime, describeTime } = await kit('dev-timestamp');
+  assert.deepEqual(readTime(' 1700000000 '), { ms: 1700000000000, from: 'seconds' });
+  assert.deepEqual(readTime('1700000000000'), { ms: 1700000000000, from: 'milliseconds' });
+  assert.deepEqual(readTime('1700000000.5'), { ms: 1700000000500, from: 'seconds' });
+  assert.deepEqual(readTime('0'), { ms: 0, from: 'seconds' });
+  assert.deepEqual(readTime('-86400'), { ms: -86400000, from: 'seconds' });
+  assert.deepEqual(readTime('2023-11-14T22:13:20Z'), { ms: 1700000000000, from: 'date' });
+  assert.deepEqual(readTime('2023-11-15T07:13:20+09:00'), { ms: 1700000000000, from: 'date' });
+  for (const bad of ['tomorrow-ish', '1e400', '99999999999999999999', '2026-13-45']) assert.throws(() => readTime(bad), /^Error: unreadable$/, bad);
+  assert.throws(() => readTime('  '), /^Error: empty$/);
+  const tokyo = describeTime(1700000000000, 'ja', 'Asia/Tokyo');
+  assert.deepEqual([tokyo.seconds, tokyo.milliseconds, tokyo.iso, tokyo.zone], [1700000000, 1700000000000, '2023-11-14T22:13:20.000Z', 'Asia/Tokyo']);
+  assert.match(tokyo.local, /2023年11月15日.*7:13:20/, tokyo.local);
+  assert.match(describeTime(1700000000000, 'en', 'America/New_York').local, /November 14, 2023.*5:13:20/);
+  assert.equal(describeTime(-1, 'en', 'UTC').seconds, -1, 'seconds round down before 1970 too');
+  assert.throws(() => describeTime(Number.NaN), /^Error: unreadable$/);
+
+  const { makeUuids, uuidFromBytes, UUID_MAX } = await kit('dev-uuid');
+  assert.equal(uuidFromBytes(new Uint8Array(16)), '00000000-0000-4000-8000-000000000000', 'version 4 and variant bits are set');
+  assert.equal(uuidFromBytes(new Uint8Array(16).fill(0xff)), 'ffffffff-ffff-4fff-bfff-ffffffffffff');
+  const input = Uint8Array.from({ length: 16 }, (_, index) => index * 17);
+  assert.equal(uuidFromBytes(input), '00112233-4455-4677-8899-aabbccddeeff');
+  assert.equal(input[6], 0x66, 'the caller’s bytes are not changed');
+  let calls = 0;
+  const counting = (bytes) => { calls += 1; bytes.fill(calls); return bytes; };
+  assert.deepEqual(makeUuids(2, 'upper-plain', counting), ['01010101010141018101010101010101', '02020202020242028202020202020202']);
+  assert.deepEqual(makeUuids('1', 'upper', counting), ['03030303-0303-4303-8303-030303030303']);
+  assert.equal(makeUuids(1, 'lower-plain', counting)[0].length, 32);
+  const real = makeUuids(UUID_MAX);
+  assert.equal(new Set(real).size, UUID_MAX, 'real random UUIDs do not repeat');
+  assert.ok(real.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(id)));
+  for (const bad of [0, -1, 1.5, UUID_MAX + 1, 'many', '']) assert.throws(() => makeUuids(bad), /^Error: count$/, String(bad));
+  assert.throws(() => makeUuids(1, 'fancy'), /^Error: format$/);
 });
 
 void test('gate: free uses are counted on the device, reset after the period, and a paid key is trusted for one day at most', async () => {

@@ -5,15 +5,19 @@
  * - 有料の確かめは、鍵を決済の側の確かめ先（BUILD.license.verifyUrl）へ送る。送るのは道具の名前と鍵だけ。
  * - 確かめた結果は LICENSE_TTL_MS の間だけ端末で信じる。その間は通信できなくても使える。解約した鍵は、長くても 24 時間で止まる。
  * - BUILD.license が無い版（開発版）では、有料にできない。売る版は、作る側の検査が license の無い物を通さない。
+ * - Web のページでは、同じサイトに道具が並ぶ。無料の回数は道具ごとに数え、鍵は 1 つを全部の道具で使う。
  */
 import { BUILD } from './build.js';
-import { load, save } from './store.js';
+import { isExtension, load, save } from './store.js';
 
-const KEY = 'gate';
+// 拡張機能は 1 本ごとに保存先が分かれている。Web は同じ保存先を分け合うので、名前を分ける。
+const KEY = isExtension ? 'gate' : `gate:${BUILD.id}`;
+const LICENSE_KEY = isExtension ? KEY : 'license';
 export const LICENSE_TTL_MS = 24 * 3_600_000;
 
 async function read(now) {
   const s = await load(KEY, {});
+  const license = LICENSE_KEY === KEY ? s : await load(LICENSE_KEY, {});
   let used = Number.isSafeInteger(s.used) && s.used > 0 ? s.used : 0;
   let periodStart = Number.isSafeInteger(s.periodStart) ? s.periodStart : now;
   if (BUILD.periodMs > 0 && now - periodStart >= BUILD.periodMs) {
@@ -23,9 +27,18 @@ async function read(now) {
   return {
     used,
     periodStart,
-    licenseKey: typeof s.licenseKey === 'string' ? s.licenseKey : '',
-    paidUntil: Number.isSafeInteger(s.paidUntil) ? s.paidUntil : 0,
+    licenseKey: typeof license.licenseKey === 'string' ? license.licenseKey : '',
+    paidUntil: Number.isSafeInteger(license.paidUntil) ? license.paidUntil : 0,
   };
+}
+
+async function write(s) {
+  if (LICENSE_KEY === KEY) {
+    await save(KEY, s);
+    return;
+  }
+  await save(KEY, { used: s.used, periodStart: s.periodStart });
+  await save(LICENSE_KEY, { licenseKey: s.licenseKey, paidUntil: s.paidUntil });
 }
 
 export async function gateStatus(now = Date.now()) {
@@ -40,7 +53,7 @@ export async function gateStatus(now = Date.now()) {
 export async function gateSpend(now = Date.now()) {
   const s = await read(now);
   if (!BUILD.paywall || s.paidUntil > now) return;
-  await save(KEY, { ...s, used: s.used + 1 });
+  await write({ ...s, used: s.used + 1 });
 }
 
 export async function gateActivate(key, now = Date.now()) {
@@ -62,7 +75,7 @@ export async function gateActivate(key, now = Date.now()) {
   if (!body || body.valid !== true) return { ok: false, reason: 'invalid' };
   const until = Number.isSafeInteger(body.until) ? Math.min(body.until, now + LICENSE_TTL_MS) : now + LICENSE_TTL_MS;
   const s = await read(now);
-  await save(KEY, { ...s, licenseKey: trimmed, paidUntil: until });
+  await write({ ...s, licenseKey: trimmed, paidUntil: until });
   return { ok: true, until };
 }
 
