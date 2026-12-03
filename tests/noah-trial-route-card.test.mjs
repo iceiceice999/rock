@@ -425,8 +425,7 @@ void test('the screen: choose a card for a route, read the reuse per route and t
   text = review.text();
   for (const part of [
     '確定しています。定期便の本人の分と有料の差し引きは、2026-12 の締めからです。',
-    '1. 確定：2026/11/20 19:00・あなた。成果まで行った人 300（「接続」を押した人 300 ／ つながった人 300 ／ また使った人 1）。',
-    '開始の月：2026-12 から',
+    '1. 確定：2026/11/20 19:00・あなた。成果まで行った人 300（「接続」を押した人 300 ／ つながった人 300 ／ また使った人 1）。開始の月：2026-12 から',
   ]) assert.ok(text.includes(part), part);
   // 数え直すには、理由が要る（書くまで押せない）。
   const [recount] = review.find('button', '数え直す');

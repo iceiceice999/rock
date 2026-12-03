@@ -56,6 +56,12 @@ export default function NoahTrialReview({ ownerScope }: { ownerScope: string }) 
   const titleOf = (id: string) => state?.cards.find((item) => item.id === id)?.title ?? id;
   const who = (scope: string) => (scope === ownerScope ? 'あなた' : `審査者 ${scope.slice(9, 17)}…`);
   const reach = state?.reach;
+  /** 決定の 1 行（1 つの文にする。JSX の改行で、句点の後に空白が入らないように）。 */
+  const decisionLine = (item: Decision) => {
+    const start = item.kind === 'confirm' ? `${item.startMonth} から` : item.startMonth === null ? `${item.previousStartMonth} を取り消し` : `${item.startMonth} のまま`;
+    return `${item.seq}. ${item.kind === 'confirm' ? '確定' : '数え直し'}：${jst(item.decidedAt)}・${who(item.decidedBy)}。成果まで行った人 ${item.counts.firstResult}`
+      + `（「接続」を押した人 ${item.counts.pressed} ／ つながった人 ${item.counts.connected} ／ また使った人 ${item.counts.returned}）。開始の月：${start}${item.reason ? `。理由：${item.reason}` : ''}`;
+  };
   return <section className={styles.intake} aria-labelledby="noah-trial-heading">
     <h2 id="noah-trial-heading">試行</h2>
     {error && <p role="alert">{error}</p>}
@@ -98,10 +104,7 @@ export default function NoahTrialReview({ ownerScope }: { ownerScope: string }) 
         {reach.startMonth
           ? <p>確定しています。定期便の本人の分と有料の差し引きは、{reach.startMonth} の締めからです。</p>
           : <p>まだ確定していません。確定するまでの月は、定期便を本人の分の率 0・有料の差し引きなしで締めます。{reach.canConfirm ? '' : `${reach.people} 人に届くと、確定できます。`}</p>}
-        {reach.decisions.length > 0 && <ul>{reach.decisions.map((item) => <li key={item.seq}>
-          {item.seq}. {item.kind === 'confirm' ? '確定' : '数え直し'}：{jst(item.decidedAt)}・{who(item.decidedBy)}。成果まで行った人 {item.counts.firstResult}（「接続」を押した人 {item.counts.pressed} ／ つながった人 {item.counts.connected} ／ また使った人 {item.counts.returned}）。
-          開始の月：{item.kind === 'confirm' ? `${item.startMonth} から` : item.startMonth === null ? `${item.previousStartMonth} を取り消し` : `${item.startMonth} のまま`}{item.reason ? `。理由：${item.reason}` : ''}
-        </li>)}</ul>}
+        {reach.decisions.length > 0 && <ul>{reach.decisions.map((item) => <li key={item.seq}>{decisionLine(item)}</li>)}</ul>}
         {/* 確定と数え直しは、同時には押せない（確定していない時は確定だけ、確定した後は数え直しだけ）。 */}
         {(reach.canConfirm || reach.canRecount) && <form onSubmit={(event) => {
           event.preventDefault();
