@@ -366,3 +366,5 @@ flowchart LR
 現段階: 共通プロフィールと設定済み登録先への選択項目再利用は既存実装。Apple／Googleからの直接取込み、事業者への実申込、発行・私設回線からのクラウド接続は未受入。事業者条件、提供先別の取扱い、外国への提供がある場合の表示を確定し、実申込画面へ組み込んでから公開受入する。
 
 参照確認（2026-11-26）: [Appleの氏名・メール提供](https://developer.apple.com/documentation/signinwithapple/configuring-your-webpage-for-sign-in-with-apple)、[GoogleのOpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)、[個人情報保護委員会の利用目的・第三者提供の説明](https://www.ppc.go.jp/personalinfo/life/faq/)。文言追加のみを、事業者審査・法的適合・実契約の合格とは扱わない。
+
+2026-12-04 追記（指示書160の4.14の既定案、本人の確認待ち）: Apple／Googleからの取込みは、登録情報とAgentごとの登録の「氏名」「メール」の欄へ入れるだけを作った。ログインには使わず、鍵（クライアントID）がある時だけボタンを出し、入った値は本人が確かめてから保存・送信する。Appleの非公開メールはそのまま入れる。模擬の発行者の試験まで済み、Apple・Googleへの登録と実機の受入は未実施。詳細は[登録Agentの2026-12-04の節](../services/noah-registration-agent.md)。

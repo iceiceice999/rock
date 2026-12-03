@@ -140,3 +140,11 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 - **使う所** `/noah` の共通一覧とPackage詳細。
 - **確かめる点** 390px/1280pxで一覧は一つ。旧marketplaceのリンクはPackageを保持して同じ一覧へ戻る。購入操作は詳細を確認してから行う。
 - **出典** 本人指示（2026-11-27）「agentを買うのとタイムラインで表示するのは一緒にして」。
+
+### Apple・Google で続ける（登録の 1 ボタン自動入力のボタン）
+
+- **画像** なし（各社のロゴは商標なので、参照の画像は置かない。ボタンに使うロゴのファイルは `public/brand/sign-in/` に、配布物のまま置いた）。
+- **取り入れる事** Apple は Human Interface Guidelines の custom button。文言は Continue with Apple（日本語は「Appleで続ける」）。色は白か黒だけで、明るい地では黒、暗い地では白。ロゴは Apple Design Resources のファイル（Left-aligned・Medium）を、ボタンと同じ高さで置き、切らず、作り直さない。文字の大きさは高さの 43%（44px に 19px）。Google は Sign in with Google Branding Guidelines。公式の G（配布物から枠だけを外した物）、Roboto Medium 14/20、G の前 12px・後 10px。明るい地は白・枠 #747775・字 #1F1F1F、暗い地は #131314・枠 #8E918F・字 #E3E3E3。2 つは同じ高さ・同じ幅で並べ、Apple を先に置く。
+- **使う所** `components/noah-identity-fill.tsx`（登録情報と、Agent ごとの登録の画面）。
+- **確かめる点** 390 px で縦に 2 つ、1280 px で横に 2 つ並ぶ。どちらも高さ 44 px 以上。暗い地（既定）で Apple は白・Google は暗い色、明るい地で Apple は黒・Google は白。6 言語で文字がはみ出さない。鍵が無い時は何も出ない。
+- **出典** Apple「Sign in with Apple」Human Interface Guidelines（https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple ）、Apple Design Resources の Logo-Sign-in-with-Apple.dmg（https://devimages-cdn.apple.com/design/resources/download/Logo-Sign-in-with-Apple.dmg ）、Google「Sign in with Google Branding Guidelines」（https://developers.google.com/identity/branding-guidelines ）と signin-assets.zip（https://developers.google.com/static/identity/images/signin-assets.zip 、Light・Show text=No・Square）。2026-12-04 に確認。指示書 160 の 4.14（ノエル「登録するときに自動入力させたい」）。

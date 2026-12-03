@@ -68,6 +68,12 @@ export default function NoahIdentityFill({ ownerScope, returnTo, onFill, disable
   const [startFailed, setStartFailed] = useState<Provider | null>(null);
   const latest = useRef(onFill);
   useEffect(() => { latest.current = onFill; });
+  // Apple・Google の画面から「戻る」で帰った時（ページがそのまま戻る）も、ボタンを押せる状態に戻す。
+  useEffect(() => {
+    const shown = (event: PageTransitionEvent) => { if (event.persisted) setBusy((current) => (current === 'reading' ? current : null)); };
+    window.addEventListener('pageshow', shown);
+    return () => window.removeEventListener('pageshow', shown);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     void fetch(API, { cache: 'no-store', signal: controller.signal })

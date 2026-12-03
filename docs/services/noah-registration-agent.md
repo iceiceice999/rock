@@ -122,3 +122,17 @@ HMAC付きのサーバー間通信、登録前の本人別暗号化CAS、入力�
 - 設定済みセレクターと一致する表示中の入力欄だけに、今回の登録に渡された値を入れる。保存していない任意項目は空のままにし、保存項目の種類から他の欄を推測しない。パスワードは一時入力だけで、プロフィールへ保存しない。
 - フォームの配置変更、未対応の必須欄、設定外の入力済み欄、入力後の値の不一致があれば自動送信を止める。分離ブラウザを本人へ渡し、画面で手続きできるようにする。停止理由には入力値を含めない。
 - 合格条件: 未対応必須欄で自動送信0件、設定外の値の転記0件、任意項目が未入力でも必須項目だけで進める、画面変更時の永続化された入力値0件。実在登録先の有効化はそのサイトの手順と規約を個別に検証してから行う。
+
+## 2026-12-04 「Appleで続ける」「Google で続ける」で名前とメールを入れる（登録の 1 ボタン自動入力）
+
+- ノエルの言葉: 「noahも登録する際にわざわざ入力しなくても自動で記入されてる仕様にしたいんだけど、インスタでできる？インスタ以外でもそれができるならなんでもいい」（Codex チャット 218、11-26 17:43）、「登録するときに自動入力させたいんだけど方法ある？iphoneのコンタクト情報みたいなので」（チャット 212、11-26 19:34）。指示書 160 の 4.14 の既定案で作った（本人の確認待ち）。
+- 置き場所: 登録情報（`/noah/profile` の「登録情報と任せる範囲」）と、Agent ごとの登録（`/noah/registration` と登録シート）。Agent ごとの登録では、保存した情報で埋まらない「氏名」「メール」の欄がある時だけ出す（表示名だけを聞く Agentboard には出さない）。部品は `components/noah-identity-fill.tsx`、サーバーは `lib/noah-identity-fill.ts`、道は `/api/noah/identity-fill`（一覧・開始・結果の読み取り）と `/api/noah/identity-fill/callback/{apple|google}`（戻り）。
+- 入れる物は名前とメールだけ。住所は今までどおりブラウザの自動入力で入れ、要る時だけ聞く。入った値は入力欄に入るだけで、保存・送信は本人が今までの「同意して保存」「同意して登録・続ける」を押した時。自動入力は任意で、手入力だけでも最後まで登録できる。
+- ログインには使わない。アカウントの守りはパスキーのまま。メールが同じでも、別のアカウントや保存先をまとめない。
+- 守り: state と nonce は、`NOAH_PROFILE_KEYS` から HKDF で作った鍵で封をした Cookie（10 分、`SameSite=None`、戻りの道だけに送る）に置く。戻りは Apple・Google の画面からの form_post なので、本人のセッションは見ず、この Cookie で確かめる。ID トークンは署名（公開鍵の一覧、RS256 だけ、2048 bit 以上）・発行者・宛先（azp も）・期限・発行の時刻（この 10 分の中）・nonce を確かめる。結果（名前とメール）は封をした Cookie（5 分、`SameSite=Lax`）に置き、流れを始めた同じ本人の画面が 1 回だけ読んで消す。
+- 取ったトークンを残さない: Google は `response_type=id_token`（アクセストークンも更新のトークンも発行されない）。Apple は `code id_token` の code を交換しない（非公開の鍵 .p8 を持たず、更新のトークンも受け取らない）。ID トークンは確かめた後に捨て、記録にも残さない。
+- Apple の非公開のメールの中継の住所（`@privaterelay.appleid.com` など。印は `is_private_email`）は、そのまま入れる。Apple は登録された送り手のメールだけを転送するので、外部のサービスへの登録ではふだんのメールに変える方が確実だと画面で伝える。Apple は名前を最初の 1 回だけ送る（2 回目からは名前が入らない事も伝える）。
+- 鍵: `NOAH_IDENTITY_APPLE_CLIENT_ID`（Apple の Services ID）・`NOAH_IDENTITY_GOOGLE_CLIENT_ID`（Google の OAuth のウェブのクライアント ID）・今ある `NOAH_PROFILE_KEYS`。どれかが無い提供元のボタンは出さない。戻り先として、Apple・Google に `https://avoado.si/api/noah/identity-fill/callback/apple` と `…/google` を登録する。Apple・Google への登録（開発者のアカウントでのアプリの登録）は外部サービスへの申込なので、ノエルの許可の後に行う（AGENTS.md 6 章）。
+- ボタンの見た目: Apple の Human Interface Guidelines（ロゴは Apple Design Resources の配布物のまま、白か黒、文字は高さの 43%）と、Google の Sign in with Google Branding Guidelines（公式の G、Roboto Medium 14/20、決まった色）に合わせ、同じ大きさで並べる（`design/references/README.md`）。
+- Instagram のリード広告からの引き継ぎは作っていない（指示書 7 章の問い 8 の答えの後）。
+- 合格条件: 鍵が無い時のボタン 0 個、手入力だけで登録情報の保存と Agent の登録の依頼が通る、模擬の発行者で名前とメールが入る、偽の署名・違う宛先・期限切れ・state の不一致・nonce の不一致・発行者の不一致・alg none を拒む、別の本人は結果を読めない、トークンと名前・メールを平文で Cookie に置かない（`tests/noah-identity-fill.test.mjs`）。iPhone の Safari と Android の Chrome の実機は、鍵の登録の後（指示書 5 章）。
