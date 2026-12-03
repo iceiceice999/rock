@@ -3,6 +3,7 @@
   "version": "1.1",
   "decidedAt": "2026-11-04",
   "status": "role_design_with_existing_os_cloud_real_connection",
+  "scope": "historical_design_record; current roles follow the canonical architecture",
   "source": "そのagent版でビルドをeveに任せてそれを自分の端末にaddするのがnoah",
   "authority": "docs/structure/04-eve-noa-amc-sky.md",
   "decisionLog": "docs/structure/07-decisions-from-minutes.md",

@@ -4,7 +4,7 @@
 
 ## 現在の役割：Eveでビルド、NoahでAdd（2026-11-04本人指示）
 
-Eveは作者の目的・知識・Tool・対応機器を組み合わせてAgentをビルドし、各Agentの共通知能を提供する。Noahはビルド済みの版を作者または受取人が自分の端末に追加するストア。Skyは現行の独立製品・system・marketplaceに存在せず、能力の探索・選択・接続はNoahの工程とする。[設計正本](structure/04-eve-noa-amc-sky.md) と [役割契約](../data/eve-noah-design.json) が、以下の旧Sky/Noaの役割記述より優先する。旧path・API・保存schema・過去の受入は互換と履歴の参照として保持する。今回の変更は設計であり、runtimeの削除/移行・新料金・学習・公開の完了を意味しない。
+Eveは作者の目的・知識・Tool・対応機器を組み合わせてAgentをビルドし、各Agentの共通知能を提供する。Noahはビルド済みの版を作者または受取人が自分の端末に追加するストア。利用者はNoahでAgentを探し、内部のTool・MCP接続はSkyが担当する。現在の役割は[設計正本](structure/04-eve-noa-amc-sky.md)を参照する。[11月4日の役割案](../data/eve-noah-design.json)は当時の検討記録。旧path・API・保存schema・過去の受入は互換と履歴の参照として保持する。今回の変更は設計であり、runtimeの削除/移行・新料金・学習・公開の完了を意味しない。
 
 Eve Adaptの教材生成・学習コードを追加（AI02/EVE-08/EVE-09、ROCK）。[現行実装境界](llm-evaluation-architecture.md#eve-llm-structure-training)、[入出力・台帳・停止/再開・検証手順](../toolkits/eve-model/adapt/README.md)。Tool権限・料金・製品既定を変更せず、学習・品質・実機は未受入。
 

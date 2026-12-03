@@ -6,11 +6,10 @@
     "contract": "data/eve-noah-design.json",
     "eve": "build_versioned_agents_and_provide_shared_intelligence",
     "noah": "discover_add_built_revision_to_selected_device_manage_and_share",
-    "skyExistsInCurrentDesign": false,
     "discoveryAndConnectionOwner": "Noah",
     "legacyNoaAndSmithNames": "Noah",
     "runtimeMigrationExecuted": false,
-    "precedence": "Current role design supersedes older Sky product/system/marketplace descriptions. Existing sky/hub paths, API/database identifiers, task IDs, pricing history and evidence remain compatibility references, not current product roles.",
+    "precedence": "The linked November 4 draft records the earlier role proposal. Current Eve, AMC, Jev, Noah, and Sky roles follow the canonical architecture; existing API and database identifiers are retained.",
     "localImplementation": {
       "entry": "/noah",
       "design": "docs/structure/04-eve-noa-amc-sky.md#noah-eve-cloud",
