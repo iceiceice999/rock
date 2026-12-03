@@ -72,6 +72,7 @@ export const NOAH_MESSAGES: Record<
   '{agent}を見送りました': ['Skipped {agent}', '已跳过 {agent}', '{agent} 건너뜀', 'Se omitió {agent}', 'تم تخطي {agent}'],
   '元に戻す': ['Undo', '撤销', '되돌리기', 'Deshacer', 'تراجع'],
   '← 見送る / 接続 →': ['← Skip / Connect →', '← 跳过 / 连接 →', '← 건너뛰기 / 연결 →', '← Saltar / Conectar →', '← تخطي / اتصال →'],
+  '困りごとから選ぶ': ['Start from a problem', '从困扰开始选', '고민에서 고르기', 'Empezar por un problema', 'ابدأ من مشكلة'],
   'サインインして接続': ['Sign in to connect', '登录后连接', '로그인하여 연결', 'Iniciar sesión para conectar', 'سجّل الدخول للاتصال'],
   'このAgentの接続・利用条件を確認してください。': ['Review the connection and usage requirements for this Agent.', '请查看此 Agent 的连接和使用条件。', '이 Agent의 연결 및 사용 조건을 확인하세요.', 'Revisa los requisitos de conexión y uso de este Agent.', 'راجع شروط الاتصال واستخدام هذا الوكيل.'],
   '次へ': ['Next', '下一张', '다음', 'Siguiente', 'التالي'],
