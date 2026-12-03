@@ -1,14 +1,15 @@
 /* Agent の家系図（components/noah-agent-lineage.tsx。指示書 160 の 4.12）。
- * 組み合わせの詳細（--os-*）と Agent の詳細（--noah-theme-*。黒・白の切り替え）の、どちらの色にも合わせる。
+ * 組み合わせの詳細も Agent の詳細も Noah の外枠の中にあるので、外枠の黒・白の見た目（--noah-theme-*。既定は黒）に合わせる。
+ * 白の時は変数が無いので、下の既定の色（白の地に墨色の字）を使う。組み合わせの頁の色（--os-*）は白の地の物なので使わない（黒の外枠で字が読めなくなる）。
  * 縦の線で世代をつなぐ（上に親、下に子と孫）。版の流れは横に並べ、狭い幅では折り返す。押す所は 44px 以上。
  * 右から左の言葉（アラビア語）でも、線と点が反対側に付くよう、位置は inline-start で書く。 */
 .lineage {
-  --lineage-text: var(--os-text, var(--noah-theme-text, #202024));
-  --lineage-muted: var(--os-muted, var(--noah-theme-muted, #5d5866));
-  --lineage-line: var(--os-line, var(--noah-theme-line, #e4e0e8));
-  --lineage-panel: var(--os-panel, var(--noah-theme-panel, #fff));
-  --lineage-accent: var(--os-accent, var(--noah-theme-info, #a14206));
-  --lineage-link: var(--os-accent, var(--noah-theme-link, #a14206));
+  --lineage-text: var(--noah-theme-text, #202024);
+  --lineage-muted: var(--noah-theme-muted, #5d5866);
+  --lineage-line: var(--noah-theme-line, #e4e0e8);
+  --lineage-panel: var(--noah-theme-panel, #fff);
+  --lineage-accent: var(--noah-theme-info, #a14206);
+  --lineage-link: var(--noah-theme-link, #a14206);
   min-width: 0;
   margin-block-start: 32px;
   padding-block-start: 18px;
