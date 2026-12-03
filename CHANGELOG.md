@@ -1,6 +1,6 @@
 ## 2026-12-04
 
-- 農家と Princeton の交流、Noah・Eve の再利用、定期便の原資と家計への効果を確かめる方法を事業設計に加え、紹介・仕入れ・配達の受入条件を更新した。
+- 農家と Princeton の交流、Noah・Eve の再利用、定期便の原資と家計への効果を確かめる方法を事業設計に加え、紹介・仕入れ・配達の受入条件を更新した（[PR #181](https://github.com/iceiceice999/rock/pull/181)）。
 
 - 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
 
