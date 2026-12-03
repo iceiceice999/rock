@@ -24,8 +24,9 @@ export const NOAH_CREATIVE_LABEL = '成人向け創作・会話';
 
 /** 読み比べる前の形。NFKC、ラテン文字の記号（á・ç）を外し、camelCase と「-」「_」を空白にする（収集機と同じ形）。 */
 export function noahAdultNormalize(value: string): string {
-  return value.normalize('NFKC').replace(/([a-z])([A-Z])/gu, '$1 $2')
-    .replace(/\p{Script=Latin}+/gu, word => word.normalize('NFD').replace(/\p{M}+/gu, '')).replace(/[-_]/gu, ' ');
+  const text = value.normalize('NFKC').replace(/([a-z])([A-Z])/gu, '$1 $2');
+  // ASCII だけの文には、外す記号が無い（一覧の多くの英語の説明は、ここで済む）。
+  return (/[^\x00-\x7f]/u.test(text) ? text.replace(/\p{Script=Latin}+/gu, word => word.normalize('NFD').replace(/\p{M}+/gu, '')) : text).replace(/[-_]/gu, ' ');
 }
 
 // ---- 年齢の意味の「成人・성인・adult・adulto」（医療・健康・発達・学び・世話・高齢・式と、すぐ隣で使う所だけを外す）
@@ -72,11 +73,14 @@ const AGE_AND_VERSION = [
   String.raw`\b${SOFTWARE} ?(?:v ?|>= ?)?18(?:\.\d+)* ?\+`,
   // 18+ languages・18+ tools（数）
   String.raw`\b18 ?\+ ?(?:languages?|tools?|models?|providers?|integrations?|formats?|countries|apps?|platforms?|templates?|sources?|connectors?|plugins?|servers?|endpoints?|voices?|stars?|contributors?|commands?|functions?|apis?)\b`,
-].map(source => new RegExp(source, 'giu'));
+].join('|');
+const AGE_AND_VERSION_SPANS = new RegExp(AGE_AND_VERSION, 'giu');
+// 外す所の候補が 1 つも無い文（成人・성인・adult・18 の無い文）は、読まずに返す。
+const AGE_OR_VERSION_WORD = /adult|成人|성인|18/iu;
 
-/** 年齢・版の意味で使われた所を空白にした文（noahAdultNormalize の後の形）。 */
+/** 年齢・版の意味で使われた所を空白にした文（noahAdultNormalize の後の形）。外すだけなので、外した後に当たる語は、外す前にも当たる。 */
 function ageAndVersionMasked(normalized: string): string {
-  return AGE_AND_VERSION.reduce((text, pattern) => text.replace(pattern, ' '), normalized);
+  return AGE_OR_VERSION_WORD.test(normalized) ? normalized.replace(AGE_AND_VERSION_SPANS, ' ') : normalized;
 }
 
 // 収集機の札の根拠になる語（2026-12-01 からの語。18+ は、数・版の一部でない時だけ）。
@@ -108,7 +112,10 @@ const DISTINCT = new RegExp([
  * 大人の医療・健康・発達・学び・高齢の話（AGE_CONTEXT）でない時に true。
  */
 export function noahAdultEvidence(text: string): boolean {
-  const normalized = noahAdultNormalize(text);
+  return evidence(noahAdultNormalize(text));
+}
+function evidence(normalized: string): boolean {
+  if (!NOAH_ADULT_MARKER.test(normalized)) return false;
   const masked = ageAndVersionMasked(normalized);
   if (COLLECTOR_EXPLICIT.test(masked)) return true;
   if (!AMBIGUOUS.test(masked)) return false;
@@ -121,7 +128,10 @@ export function noahAdultEvidence(text: string): boolean {
  * 説明に根拠の語が 1 つも無い札（npm の keywords の nsfw など、説明の外の根拠）は、そのまま残す（false）。
  */
 export function noahCreativeLabelOutdated(text: string): boolean {
-  return NOAH_ADULT_MARKER.test(noahAdultNormalize(text)) && !noahAdultEvidence(text);
+  return labelOutdated(noahAdultNormalize(text));
+}
+function labelOutdated(normalized: string): boolean {
+  return NOAH_ADULT_MARKER.test(normalized) && !evidence(normalized);
 }
 
 const EXPLICIT = /\b(?:nsfw|r[ -]?18|18[ -]?plus|erotic\w*|erotik\w*|hentai|porn\w*|xxx|uncensored|abliterated|nudify\w*)\b|(?<![\w.,])18\s?\+|アダルト|エロ|官能|無検閲|無修正/iu;
@@ -139,11 +149,14 @@ export function noahAdultCard(card: NoahAdultSubject): boolean {
   const raw = [card.name, card.summary, card.summaryJa].filter((value): value is string => typeof value === 'string').join(' ');
   // 古い札（年齢・版の意味だけで付いた物）は、根拠にしない。札の付いていない説明だけで決める。
   const provider = raw.replace(CREATIVE_LABEL_BLOCK, ' ');
-  const outdated = noahCreativeLabelOutdated(provider);
+  const providerText = noahAdultNormalize(provider);
+  const outdated = labelOutdated(providerText);
   if (card.useCases?.includes('creative') && !outdated) return true;
-  const text = noahAdultNormalize(outdated ? provider : raw);
+  const text = outdated || provider === raw ? providerText : noahAdultNormalize(raw);
   if (!text.trim()) return false;
   if (SAFETY_TOOL.test(text)) return false;
+  // 外す前に当たらない語は、外した後にも当たらない。
+  if (!EXPLICIT.test(text) && !ADULT_CONTENT.test(text)) return FACE.test(text);
   const masked = ageAndVersionMasked(text);
   if (EXPLICIT.test(masked)) return true;
   if (ADULT_CONTENT.test(masked) && (DISTINCT.test(masked) || !AGE_CONTEXT.test(text))) return true;
@@ -156,6 +169,6 @@ export function noahAdultCard(card: NoahAdultSubject): boolean {
  */
 export function noahAdultSearchText(text: string): string | null {
   const normalized = noahAdultNormalize(text);
-  if (SAFETY_TOOL.test(normalized) || !noahAdultEvidence(normalized)) return null;
+  if (SAFETY_TOOL.test(normalized) || !evidence(normalized)) return null;
   return ageAndVersionMasked(normalized).toLowerCase();
 }

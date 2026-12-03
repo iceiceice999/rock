@@ -222,7 +222,9 @@ export function noahSearchMatcher(groups: string[][]): (text: string) => boolean
     });
     const sense = Object.hasOwn(SENSES, group[0]) ? SENSES[group[0]] : undefined;
     if (!sense) return (text: string) => tests.some((test) => test(text));
+    // 語が 1 つも当たらない文は、前と同じく当てない。意味で読み直すのは、語が当たった文だけ（一覧の全件を毎回読み直さない）。
     return (text: string) => {
+      if (!tests.some((test) => test(text))) return false;
       const read = sense(text);
       return read !== null && tests.some((test) => test(read));
     };
