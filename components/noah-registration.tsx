@@ -228,6 +228,6 @@ export default function NoahRegistration({ agentId,onReturn }: { agentId: string
       </section>
     </form>}
     {history.some(p=>p.id!==pending?.id)&&<details><summary>{t('以前の登録')}</summary>{history.filter(p=>p.id!==pending?.id).map((ticket,index)=><button key={ticket.id} disabled={busy} onClick={()=>restore(ticket)}>{t('登録の状況を確認')} {index+1}</button>)}</details>}
-    <Link href="/noah#timeline">{t("タイムラインへ戻る")}</Link>
+    <Link href="/noah#timeline">{t('ホームへ戻る')}</Link>
   </main>;
 }

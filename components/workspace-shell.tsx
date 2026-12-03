@@ -127,7 +127,7 @@ export default function WorkspaceShell({
           {children}
         </main>
         <div className="rock-bottom-note">
-          <span>{tone === 'sky' ? 'Noah' : PRODUCT_RELEASE_NAME}</span>
+          <span>{noah || tone === 'sky' ? 'Noah' : PRODUCT_RELEASE_NAME}</span>
           <Link
             href={
               noah ? '/noah/help#limits' : tone === 'sky' ? '/sky/help#limits' : '/rockstaros/guide#limits'

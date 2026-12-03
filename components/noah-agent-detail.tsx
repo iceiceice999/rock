@@ -135,7 +135,7 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
           {upload.original && <a href={`/api/noah/agents/${id}/source?variant=original`}>元コード・原本をダウンロード</a>}</div>
         {upload.original && <details><summary>コードの照合情報</summary><code className={styles.digest}>原本 SHA-256: {upload.original.sha256}</code><code className={styles.digest}>保存版 SHA-256: {upload.source?.sha256}</code></details>}
         <details><summary>定義・照合情報</summary><code className={styles.digest}>SHA-256: {upload.manifestSha256}</code><pre>{JSON.stringify(m, null, 2)}</pre></details>
-        <p><Link href="/noah/publisher">マーケットへの掲載を申請する →</Link></p>
+        <p><Link href="/noah/publisher">Noahへの掲載を申請する →</Link></p>
         <p className={styles.muted}>掲載申請は別途入力・審査が必要です。本人用ファイルは自動公開されません。</p>
         {!confirmDelete ? <button onClick={() => setConfirmDelete(true)}>自分の一覧から削除</button> : <div className={styles.actions}><span>この登録を削除します。外部Agent本体は停止しません。</span><button disabled={pending} onClick={() => void remove()}>削除する</button><button onClick={() => setConfirmDelete(false)}>戻る</button></div>}
       </section>}

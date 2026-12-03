@@ -42,6 +42,6 @@ export default function NoahEngineeringMcpTrial({ id, ownerScope }: { id: string
     {match.connection?.state === 'connected' && <NoahAsk key={match.connection.id} agentId={match.id} agentName={match.name}
       connectionId={match.connection.id} ownerScope={ownerScope} onUnusable={() => setLookup({ status: 'error', message: '接続が変わりました。最新の状態を確認してください。' })}
       onAsked={() => setRefresh(n => n + 1)} />}
-    <div id="noah-agent-work" tabIndex={-1}><NoahWorkList agentId={match.id} ownerScope={ownerScope} refresh={refresh} /></div>
+    <div id="noah-agent-work" tabIndex={-1} style={{ scrollMarginTop: 88 }}><NoahWorkList agentId={match.id} ownerScope={ownerScope} refresh={refresh} /></div>
   </section>;
 }
