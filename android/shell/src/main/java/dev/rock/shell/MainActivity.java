@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private TextView homeRoleStatus;
     private String artifactExportWorkId;
     private boolean artifactExportRaw;
+    private boolean artifactPickerReturned;
     private final Handler localTaskHandler = new Handler(Looper.getMainLooper());
     private JSONObject lastAccountPresentation = new JSONObject();
     private JSONObject lastLocalPresentation;
@@ -1247,7 +1248,9 @@ public final class MainActivity extends Activity {
         activityResumed = true;
         restoreA2ARecovery();
         observeCloudReconnect();
-        perform(connection -> null);
+        boolean reportRefreshStatus = !artifactPickerReturned;
+        artifactPickerReturned = false;
+        perform(connection -> null, reportRefreshStatus);
     }
 
     @Override protected void onPause() {
@@ -1338,6 +1341,10 @@ public final class MainActivity extends Activity {
     }
 
     private void perform(Action action) {
+        perform(action, true);
+    }
+
+    private void perform(Action action, boolean reportStatus) {
         worker.execute(() -> {
             try {
                 ShellConnection connection = new ShellConnection(this);
@@ -1359,7 +1366,7 @@ public final class MainActivity extends Activity {
                         applyDeviceLinkStatus(account);
                         if ("linked".equals(account.optString("state"))) refreshCloudServiceHome();
                         else showUnlinkedCloudHome();
-                        message.setText(paused ? "全停止中" : "予約済みの仕事は充電中に実行します。原稿・成果物は実行管理サービス側だけに保存します。");
+                        if (reportStatus) message.setText(paused ? "全停止中" : "予約済みの仕事は充電中に実行します。原稿・成果物は実行管理サービス側だけに保存します。");
                         localWorkPaused = paused;
                         render(workItems);
                         lastAccountPresentation = account;
@@ -1368,7 +1375,7 @@ public final class MainActivity extends Activity {
                     }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> { if (!isDestroyed()) message.setText("処理できませんでした。実行管理サービス、署名、保存同意、入力内容、工程状態を確認してください。"); });
+                runOnUiThread(() -> { if (!isDestroyed() && reportStatus) message.setText("処理できませんでした。実行管理サービス、署名、保存同意、入力内容、工程状態を確認してください。"); });
             }
         });
     }
@@ -3011,6 +3018,8 @@ public final class MainActivity extends Activity {
             return;
         }
         if (requestCode == CREATE_ARTIFACT_DOCUMENT) {
+            // The resume refresh must not replace the outcome from this user-initiated export.
+            artifactPickerReturned = true;
             String workId = artifactExportWorkId; artifactExportWorkId = null;
             boolean originalFormat = artifactExportRaw; artifactExportRaw = false;
             if (resultCode != RESULT_OK || data == null || data.getData() == null || workId == null) return;

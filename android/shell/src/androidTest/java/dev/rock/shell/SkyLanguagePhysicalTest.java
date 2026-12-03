@@ -170,7 +170,9 @@ public final class SkyLanguagePhysicalTest {
             clickSystemButton(true, "保存", "Save");
             end=SystemClock.elapsedRealtime()+15000;boolean saved=false;
             while(SystemClock.elapsedRealtime()<end){final boolean[] done={false};ui(()->done[0]=((TextView)field(activity,"message")).getText().toString().contains("確認した保存先へ成果を書き出しました"));if(done[0]){saved=true;break;}SystemClock.sleep(200);}
-            assertTrue("actual system picker must return and the real export must finish",saved);
+            String[] exportStatus = {""};
+            ui(() -> exportStatus[0] = ((TextView)field(activity, "message")).getText().toString());
+            assertTrue("actual system picker must return and the real export must finish: " + exportStatus[0], saved);
             report.put("systemPickerSaved",true);
             assertEquals(original,broker.result(id));assertEquals(row.optString("state"),find(new JSONObject(broker.snapshot()),id).optString("state"));
             String input=new JSONObject().put("markdown","# 停止確認\n新しく作った試験用文章です。").put("summary","- 確認\n- 停止\n- 保存").put("afterChars",4).put("price",500).put("paidContents","試験").put("noteUrl","https://note.com/example/n/stop_test").toString();
