@@ -2,6 +2,14 @@
 
 PR252/main0dcbbf6の全7check/5workflowとLinux3246/3244pass/0fail/2skip、Android compile/emulator/trial成功を閉じ、別実質batchに最小readback同梱。Smith source3をbyte不変採用し、authorbase c3a9と最新mainのroute旧本文/隣接API/store/workflow/locks互換を確認。元から拒否された6設定不一致のstatus/code/message/no-storeを揃えるだけで新権限ではない。Root source独立PASS/実8、中央関連28成功。全verify3254/3251pass/0fail/3hostskip・build/API1678/CSV385成功。次はRoot最終metadata→Git/HEAD/main同SHA CI。実認証UI/Provider/端末/運転中race/wholeSMITH02は未受入。元95/393/14・優先4系統/OS横断要件・616/OS08拒否境界を維持。
 
+### miiへのメタバース調査反映（2026-11-01 / MINI01・M1）
+
+本人指定の「メタバースを研究」最終17項目と一次資料3件を照合し、既存空間設計をv0.11へ更新。対象確認・入力選択・操作由来・原本/配置分離・保存/再開・共有/アバター/感覚提示/privacy/外部BCIの境界を同じ契約へ接続し、MR01〜08の未実施試験を定義。main1daf5c34と空間本文のbase同一性を確認。既存dirtyソフト候補を保持し、runtime/固定原本/他chat/外部サービスは変更しない。原調査の全文/時間監査を完了扱いせず、新実装・実機・main統合・CIは未受入。次は最新mainの既存入力consumerを再照合してMR01〜04を実装する。検証: project/mission/design/baseline整合成功。全verifyはNode3364件中3359pass/1fail/4skipで停止し、後続build/APIは今回未実施。既存sky-recurring-sandboxの固定時刻fixture失効による拒否契約の不一致が単独でも再現（10pass/1fail）。今回のソフト変更なし、料金gateは変更せず原因と再開条件を証拠へ記録。証拠: docs/evidence/development-execution/mii-metaverse-design-adoption.json。
+
+### mii合成入力から同じ仕事のMCP実行へ（2026-10-28 / MINI01・M1）
+
+着手: main e9433589を基点にclean作業枠を使用し、別worktreeのハード設計を保全。合成文章を既存runnerへ渡し、owner/job/Agent/Tool/一回承認/Connector claimを再利用する。判断: 30秒観測・入力世代で未送信を拒否、begin後pendingとclaim後応答を同じjobへ照合する。独立検収で時計巻戻しによるguard復活と入力編集中の旧非同期処理を修正した。局所80/80と全verify成功（Node3364/3360pass/0fail/4skip、build/APIを含む）。初回lint失敗と修正、source hashは[証拠](docs/evidence/development-execution/mii-synthetic-input.json)。最終React規約対応後の独立統合検収は残る。実機/光学/推論/実課金なし、main統合・CI未確認。次は固定候補をGit担当の独立統合へ渡す。
+
 ### Pixel既存保存fileの限定readback証拠を別scopeで受領（2026-10-28）
 
 Rootの整合/hash独立PASS_SCOPEDを受けたpublic要約1件だけを次revision候補へbyte不変同梱。既存PC/Pixel770byte同hash/過去一致、APK/protected4+欠落1/forward/service前後不変。private4proofや旧OS08拒否候補は未取得/非転載、Gitは端末操作なし。新推論/新job/export/UI/wholeOS合格なし、UIはCUA Terminal拒否で未実施。Pro18/R1やEve13 fixture修正とは受入を分け、最終unionをRootが別検収する。

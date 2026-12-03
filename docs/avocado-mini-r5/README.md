@@ -14,6 +14,8 @@ Miniの目的は暮らしとまちづくりへの貢献。家庭・地域施設�
 
 ## 一式を開く
 
+2026-11-01、本人指定のメタバース調査17項目を[空間設計v0.11](spatial-computer-use-design.md#metaverse-research-adoption)へ反映。対象確認、操作由来、原本と配置、復旧、共有/アバター/感覚提示/支援入力の境界とMR01〜08を追加した。設計追補であり、各新能力の実装・実機受入や固定R5原本/PDFの改版ではない。
+
 - [閲覧用PDF — 51ページ](package/avocadoMini_RockstarOS_R5_Integrated_Design.pdf)
 - [編集用Word](package/avocadoMini_RockstarOS_R5_Integrated_Design.docx)
 - [全文Markdown](package/integrated_design.md)

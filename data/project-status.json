@@ -11852,5 +11852,32 @@
       "fail": 0,
       "skip": 3
     }
+  },
+  "miiSyntheticInput": {
+    "date": "2026-10-28",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "baseMain": "e9433589ada56b783d8164960e6fce26dc2b38c4",
+    "status": "locally_verified_candidate",
+    "evidence": "docs/evidence/development-execution/mii-synthetic-input.json",
+    "scope": "isolated synthetic text through existing MCP/job contract",
+    "mainIntegrated": false,
+    "remoteCiVerified": false,
+    "physicalAccepted": false,
+    "next": "integration review of final compiler-compatible sources, Git save and same-SHA CI by existing Git owner",
+    "verification": "80 focused tests PASS; full verify exit0, main Node 3364/3360pass/0fail/4skip"
+  },
+  "miiMetaverseDesign": {
+    "date": "2026-11-01",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "authority": "docs/avocado-mini-r5/spatial-computer-use-design.md#metaverse-research-adoption",
+    "evidence": "docs/evidence/development-execution/mii-metaverse-design-adoption.json",
+    "scope": "design-only mapping of 17 research topics and 8 unexecuted acceptance plans",
+    "status": "design_checked_full_regression_blocked",
+    "physicalAccepted": false,
+    "runtimeImplementedByThisChange": false,
+    "mainIntegrated": false,
+    "next": "Compare current main consumer; implement MR01..04 with synthetic scene and existing job/approval contracts"
   }
 }

@@ -3115,5 +3115,18 @@
       "gesture is not physical/financial/sharing approval"
     ],
     "physicalAccepted": false
+  },
+  "miiMetaverseResearchDecision": {
+    "date": "2026-11-01",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "authority": "docs/avocado-mini-r5/spatial-computer-use-design.md#metaverse-research-adoption",
+    "evidence": "docs/evidence/development-execution/mii-metaverse-design-adoption.json",
+    "scope": "design-only mapping of 17 research topics and 8 unexecuted acceptance plans",
+    "status": "design_checked_full_regression_blocked",
+    "physicalAccepted": false,
+    "runtimeImplementedByThisChange": false,
+    "mainIntegrated": false,
+    "next": "Compare current main consumer; implement MR01..04 with synthetic scene and existing job/approval contracts"
   }
 }

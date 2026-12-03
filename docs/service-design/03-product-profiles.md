@@ -50,6 +50,8 @@ native OSは、署名済みimage・exact SKU・boot/保存/復旧が受け入れ
 
 ## avocadoMini
 
+2026-11-01、本人指定のメタバース調査17項目を[空間設計v0.11](../avocado-mini-r5/spatial-computer-use-design.md#metaverse-research-adoption)へ反映。対象確認、操作由来、原本と配置、復旧、共有/アバター/感覚提示/支援入力の境界とMR01〜08を追加した。設計追補であり、各新能力の実装・実機受入や固定R5原本/PDFの改版ではない。
+
 2026-10-25の本人指示で、Miniのカメラ追跡・ジェスチャー入力を追加する。最初は手指の選択/移動/回転/停止を端末内で推定し、VIEW_ONLY候補として扱う。Eveの好み予測、本人の明示feedback、Smithの操作許可を分ける。単眼の画面座標を精密3D/全空間追跡の合格にせず、旧四方向契約や物理/金融承認を迂回しない。Mini単体と表示4条件を維持する。 [カメラ入力契約](../../systems/rock-star-os/targets/avocado-mini/gesture/README.md)。
 
 

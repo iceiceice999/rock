@@ -3,13 +3,36 @@
     "authority": "docs/rockstaros-complete-design.md#eve-smith-miiの自由な担当と同じ仕事",
     "toolDesign": "docs/sky-tools-complete-design.md#本人が作る担当の能力照合とsdk-tool",
     "serviceContract": "docs/service-design/02-system-contracts.md#eve-smith-miiの同じ仕事",
-    "implementation": ["components/eve-object-agent-creator.tsx", "components/sky-agent-capability-review.tsx", "components/agent-tool-job-runner.tsx", "components/mii-work-preview.tsx", "app/api/work-jobs/tool-observations/route.ts", "app/api/work-jobs/tool-observations/claim/route.ts", "toolkits/sky-mcp-connector/server.mjs"],
-    "tests": ["tests/eve-smith-mii-browser.test.mjs", "tests/eve-smith-mii-platform-integration.test.mjs", "tests/work-tool-observations-route.test.mjs", "tests/mii-work-adapter.test.mjs"],
+    "implementation": [
+      "components/eve-object-agent-creator.tsx",
+      "components/sky-agent-capability-review.tsx",
+      "components/agent-tool-job-runner.tsx",
+      "components/mii-work-preview.tsx",
+      "app/api/work-jobs/tool-observations/route.ts",
+      "app/api/work-jobs/tool-observations/claim/route.ts",
+      "toolkits/sky-mcp-connector/server.mjs"
+    ],
+    "tests": [
+      "tests/eve-smith-mii-browser.test.mjs",
+      "tests/eve-smith-mii-platform-integration.test.mjs",
+      "tests/work-tool-observations-route.test.mjs",
+      "tests/mii-work-adapter.test.mjs"
+    ],
     "evidence": "docs/evidence/development-execution/eve-smith-mii-host-preview.json",
     "localPreviewOnly": true,
     "normalAccountAndEsimAuthorityAccepted": false,
     "physicalDeviceAccepted": false,
-    "productionOrPaidAccepted": false
+    "productionOrPaidAccepted": false,
+    "syntheticInput": {
+      "implementation": [
+        "lib/mii-work-adapter.ts",
+        "components/mii-work-preview.tsx",
+        "components/workbench.tsx",
+        "components/agent-tool-job-runner.tsx"
+      ],
+      "evidence": "docs/evidence/development-execution/mii-synthetic-input.json",
+      "scope": "synthetic text -> existing approval/claim -> same job observation; no physical acceptance"
+    }
   },
   "latestRockstarOsDesign": {
     "authority": "docs/rockstaros-complete-design.md#redesign-thread-home-sky-eve",
@@ -3653,5 +3676,18 @@
     "providerOrDeviceAccepted": false,
     "mainIntegrated": false,
     "publicDeployment": false
+  },
+  "miiMetaverseDesign": {
+    "date": "2026-11-01",
+    "taskId": "MINI01",
+    "primarySquad": "M1",
+    "authority": "docs/avocado-mini-r5/spatial-computer-use-design.md#metaverse-research-adoption",
+    "evidence": "docs/evidence/development-execution/mii-metaverse-design-adoption.json",
+    "scope": "design-only mapping of 17 research topics and 8 unexecuted acceptance plans",
+    "status": "design_checked_full_regression_blocked",
+    "physicalAccepted": false,
+    "runtimeImplementedByThisChange": false,
+    "mainIntegrated": false,
+    "next": "Compare current main consumer; implement MR01..04 with synthetic scene and existing job/approval contracts"
   }
 }
