@@ -176,7 +176,8 @@
 | 144 | [144-noah-continuous-work.md](144-noah-continuous-work.md) | 予定実行・画面外通知・OAuth更新・環境に合う候補選定。task143の残る4機能 | ✅ 実装・追加27試験成功。ビルド/APIを含むverify後半も成功。GitHub全体CIはPR記録。[PR #123](https://github.com/iceiceice999/rock/pull/123)。本番v273で予定・通知有効。OAuth接続先の本番登録は[PR #135](https://github.com/iceiceice999/rock/pull/135) |
 
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
-| 146 | [146-noah-agents-all-usable.md](146-noah-agents-all-usable.md) | Noah の棚 786 件と道具の一覧を 1 件ずつ実際に動かし、全件の状態を確定して「使える」表示を実際と合わせる（Opus 5.5 向けの指示書） | 未着手。2026-12-04 の本番は利用可能 0 / 786 |
-
-
+| 146 | [146-noah-agents-all-usable.md](146-noah-agents-all-usable.md) | Noah の棚 786 件と道具の一覧を 1 件ずつ実際に動かし、全件の状態を確定して「使える」表示を実際と合わせる | 進行中。道具の一覧は全件に結果が付いた（動いた 255 件）。棚は Hugging Face の 155 件の状態と、利用可能 4 件まで。GitHub の 534 件などは未検査。[記録](../../docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184) |
+| 153 | [153-noah-pain-first-entrance.md](153-noah-pain-first-entrance.md) | 困りごとから選ぶ入口、話から道を出す口、部品のカードへの記入、負の台帳の保存 | 未着手 |
+| 154 | [154-agent-usability-study.md](154-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | 未着手 |
+| 155 | [155-eve-voice-device-check.md](155-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 未着手 |
 | 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |

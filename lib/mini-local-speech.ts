@@ -6,11 +6,12 @@ export type LocalSpeech = {
 };
 export type LocalSpeechConstructor = { new(): LocalSpeech; available?: (options: { langs: string[]; processLocally: true }) => Promise<string> };
 /** Never uses remote recognition or installs a language pack implicitly. */
-export async function startMiniLocalSpeech(Recognizer: LocalSpeechConstructor | undefined, signal: AbortSignal, heard: (text: string) => void, failed: (message: string) => void) {
+/** partial を渡すと、確定前の聞き取りも受け取る（Eve が話している間の割り込みに使う）。渡さなければ、今までどおり確定した文だけ。 */
+export async function startMiniLocalSpeech(Recognizer: LocalSpeechConstructor | undefined, signal: AbortSignal, heard: (text: string) => void, failed: (message: string) => void, partial?: (text: string) => void) {
   if (!Recognizer?.available) throw Error('このブラウザーでは端末内の音声認識を確認できません。音声の試験はまだ始められません。');
   const engine = new Recognizer();
   if (typeof (engine as Partial<LocalSpeech>).processLocally !== 'boolean') { engine.abort(); throw Error('音声を端末内だけで処理する機能がありません。外部の音声認識には切り替えません。'); }
-  engine.processLocally = true; engine.lang = 'ja-JP'; engine.continuous = true; engine.interimResults = false;
+  engine.processLocally = true; engine.lang = 'ja-JP'; engine.continuous = true; engine.interimResults = partial !== undefined;
   let cancelled = signal.aborted, restart: ReturnType<typeof setTimeout> | undefined, lease: ReturnType<typeof setTimeout> | undefined;
   const close = () => { if (cancelled) return; cancelled = true; clearTimeout(restart); clearTimeout(lease); signal.removeEventListener('abort', close); engine.onresult = null; engine.onerror = null; engine.onend = null; engine.abort(); };
   if (cancelled) { engine.abort(); return close; }
@@ -21,7 +22,7 @@ export async function startMiniLocalSpeech(Recognizer: LocalSpeechConstructor | 
     if (cancelled) return close;
     if (availability !== 'available') throw Error('日本語の端末内音声認識が未準備です。音声用データの追加が必要ですが、自動ダウンロードはしていません。');
     const endWith = (message: string) => { close(); failed(message); };
-    engine.onresult = event => { if (!cancelled) for (let i = event.resultIndex; i < event.results.length; i++) if (event.results[i].isFinal) heard(event.results[i][0].transcript); };
+    engine.onresult = event => { if (!cancelled) for (let i = event.resultIndex; i < event.results.length; i++) { if (event.results[i].isFinal) heard(event.results[i][0].transcript); else partial?.(event.results[i][0].transcript); } };
     engine.onerror = () => endWith('音声入力が途切れました。マイクを止め、仕事の停止を確認しています。');
     engine.onend = () => { if (!cancelled) restart = setTimeout(() => { if (!cancelled) { try { engine.start(); } catch { endWith('音声入力を再開できません。待ち受けを開始し直してください。'); } } }, 500); };
     lease = setTimeout(() => endWith('試験の2分が経過したため、マイクと仕事を止めます。成果は残ります。'), 120_000);
