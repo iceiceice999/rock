@@ -1,6 +1,6 @@
 # task 146 の検査の結果（2026-12-04）
 
-2026-12-04 03:40〜05:10 JST。公開先: https://avoado.si/noah 。関係: [task 146](../../codex/tasks/146-noah-agents-all-usable.md)・[D6 の記録（2026-11-27）](d6-unverified-agents-20261127.md)・[786 系列の初回受入](acceptance-127-live-agent-families.md)。
+2026-12-04 03:35〜04:00 JST。公開先: https://avoado.si/noah 。関係: [task 146](../../codex/tasks/146-noah-agents-all-usable.md)・[D6 の記録（2026-11-27）](d6-unverified-agents-20261127.md)・[786 系列の初回受入](acceptance-127-live-agent-families.md)。
 
 ## 1. 最初に読む所
 

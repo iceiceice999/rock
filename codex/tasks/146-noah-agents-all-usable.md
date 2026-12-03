@@ -3,7 +3,7 @@
 作成: 2026-12-04（Fable が本番と公開ソースを調べて書いた）。担当: Opus 5.5（Claude Code）。
 正本のリポジトリ: `iceiceice999/rock`（`k999ln/rock` は古い。main の先頭が違う）。
 
-## 進み具合（2026-12-04 05 時）
+## 進み具合（2026-12-04 04 時）
 
 道具の一覧の分は終わった。棚の分が残っている。結果と残りは [検査の記録](../../docs/noah/acceptance-146-agents-20261204.md) の 7 章と 8 章にある。続きは、その 8 章の 1 から始める。9 章の決め事は、本人が任せたので既定のとおりに決まった（[決定の記録](../../docs/structure/07-decisions-from-minutes.md) の 2026-12-04）。手順 5 の 1（表示を保つ仕組み）と 2（入口の許可表のデータ化）は実装した。直接の検査の道具は `scripts/noah-direct-probe.mjs`、部品のカードは `scripts/noah-part-cards.mjs` で作る。
 
