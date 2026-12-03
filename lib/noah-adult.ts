@@ -6,8 +6,9 @@
  * ここで当たる紹介は、画面で「18 歳以上です」と答えた人にだけ見せる（components/noah-adult.tsx）。載せる・載せないの決まり（lib/noah-collection.ts）は変えない。
  *
  * 決め方: 名前・説明・日本語の説明・分類の札を合わせて読む。
- * - はっきりした語（nsfw・r18・18+・erotic・hentai・porn・uncensored・abliterated など）は、それだけで当てる。
- * - adult・成人向けは、中身の語（content・chat・roleplay・image・video・only など）と並ぶ時だけ当てる（adult education・adult patients は当てない）。
+ * - はっきりした語（nsfw・r18・18+・erotic・hentai・porn・uncensored・abliterated など）は、それだけで当てる（版の番号の Node 18+ は当てない）。
+ * - adult は、中身の語（content・chat・roleplay・image・video・only など）と並ぶ時だけ当てる（adult education・adult patients は当てない）。
+ *   成人向けは、年齢の意味（成人向けワクチン・成人向けの英会話）でない時に当てる。
  * - 顔・頭の差し替え（face swap・deepfake など）も当てる。
  *
  * 語の意味で分ける（2026-12-04）: 成人の ADHD の自己チェックの Agent（「WHO ASRS v1.1 기반 성인 ADHD 자가 선별검사 챗봇」）に
