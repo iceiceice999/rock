@@ -27,7 +27,7 @@
 // 本当のサインイン（ChatGPT）の画面は、この道具では作れない。本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -298,10 +298,10 @@ async function cli() {
   if (command === 'unverified' && write) {
     const limit = Number(flag('limit') ?? Infinity);
     const ids = String(flag('ids') ?? '').split(',').map((id) => id.trim()).filter(Boolean);
-    const module = await import('./noah-prod-unverified.mjs');
+    const probe = await import('./noah-prod-unverified.mjs');
     const inputsPath = flag('inputs');
-    const inputs = inputsPath ? module.noahProbeInputTable(JSON.parse((await import('node:fs')).readFileSync(resolve(root, inputsPath), 'utf8'))) : null;
-    report.unverified = await module.noahProdUnverified({ origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids, inputs, log: (line) => console.error(line) });
+    const inputs = inputsPath ? probe.noahProbeInputTable(JSON.parse(readFileSync(resolve(root, inputsPath), 'utf8'))) : null;
+    report.unverified = await probe.noahProdUnverified({ origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids, inputs, log: (line) => console.error(line) });
   }
   report.ok = Object.values(report).every((part) => typeof part !== 'object' || part.ok !== false);
   if (outDir) writeFileSync(join(outDir, `result-${command}.json`), JSON.stringify(report, null, 1) + '\n');
