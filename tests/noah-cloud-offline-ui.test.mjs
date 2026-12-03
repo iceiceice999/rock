@@ -140,6 +140,23 @@ void test('after closing the page, the cloud finishes; reopening shows the resul
   assert.equal(server.posts().length, 0, 'reading the result never starts work');
 });
 
+void test('the steps-moved notice is about the gap only: it goes away once the request moves on while watched', async () => {
+  const server = cloud(), storage = memoryStorage();
+  server.jobs = [{ id: job, revision: 1, state: 'queued', prompt, files: [], calls: 0 }];
+  const first = tab(server, { storage }), before = panel(first);
+  await before.tick(0);
+  server.jobs[0] = { ...server.jobs[0], revision: 2, state: 'running' };
+  const reopened = tab(server, { storage, now: first.ui.time() + 600_000 }), after = panel(reopened);
+  await after.tick(0);
+  assert.match(after.text(), /前に確かめた時から1段進みました（全3段のうち2段目まで）/);
+  assert.match(after.text(), /全3段のうち2段目/);
+  server.jobs[0] = { ...server.jobs[0], revision: 3, state: 'returned', result: { text: '担当の一覧を保存しました' }, calls: 2 };
+  await after.tick(2000);
+  await until(after, () => /結果を受け取りました/.test(after.text()), 'finished while watched');
+  assert.match(after.text(), /全3段のうち3段目/);
+  assert.doesNotMatch(after.text(), /段進みました/, 'a live step is not reported as a gap');
+});
+
 void test('a request written offline survives closing the page and is sent when Noah is opened online', async () => {
   const server = cloud(), storage = memoryStorage();
   const offline = tab(server, { storage }), page = panel(offline);

@@ -98,7 +98,15 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         const book = noahCloudOffline(), at = Date.now();
         const reason = watch.current.lost ? 'offline' : watch.current.seenAt === null || at - watch.current.seenAt > NOAH_CLOUD_UNWATCHED_MS ? 'unwatched' : null;
         const changes = book.seen(data.ownerScope, data.jobs);
-        if (reason && changes.length) setAdvances(old => ({ ...old, ...Object.fromEntries(changes.map(change => [change.jobId, { reason, count: change.to - change.from, stage: change.to }])) }));
+        if (changes.length) setAdvances(old => {
+          const next = { ...old };
+          // 見ている間に進んだ時は、止まっていた間の知らせが古くなるので消す（作った数を出さない）。
+          for (const change of changes) {
+            if (reason) next[change.jobId] = { reason, count: change.to - change.from, stage: change.to };
+            else delete next[change.jobId];
+          }
+          return next;
+        });
         watch.current = { lost: false, seenAt: at, state: data };
         setState(data); setReadError(''); setOffline(false);
         setQueued(book.queued(data.ownerScope, projectId, purpose));
