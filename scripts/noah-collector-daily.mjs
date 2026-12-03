@@ -36,6 +36,8 @@ export function recordCollectorDay({ sql, now, snapshots = [], lanes = {} }) {
   const day = jstDay(now);
   sql.exec('BEGIN');
   try {
+    // 先に、8 日より長く載らなかった物を忘れる（また載ったら、新しく載った物として数える）。
+    sql.prepare('DELETE FROM _noah_collector_listed WHERE last_at < ?').run(now - LISTED_KEEP_MS);
     const known = sql.prepare('SELECT 1 FROM _noah_collector_listed WHERE lane=? LIMIT 1');
     const insert = sql.prepare('INSERT OR IGNORE INTO _noah_collector_listed(lane,id,first_at,last_at) VALUES(?,?,?,?)');
     const touch = sql.prepare('UPDATE _noah_collector_listed SET last_at=? WHERE lane=? AND id=?');
@@ -59,7 +61,6 @@ export function recordCollectorDay({ sql, now, snapshots = [], lanes = {} }) {
       save.run(day, lane, row.runs + 1, row.read + add(info.read), row.kept + add(info.kept), row.new + fresh, snapshot ? snapshot.items.length : null,
         typeof info.status === 'string' ? info.status.slice(0, 40) : null, JSON.stringify(dropped), now);
     }
-    sql.prepare('DELETE FROM _noah_collector_listed WHERE last_at < ?').run(now - LISTED_KEEP_MS);
     sql.prepare('DELETE FROM _noah_collector_daily WHERE day < ?').run(jstDay(now - DAILY_KEEP_DAYS * DAY));
     sql.exec('COMMIT');
   } catch (error) { sql.exec('ROLLBACK'); throw error; }
