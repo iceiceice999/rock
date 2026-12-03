@@ -386,12 +386,6 @@
         "generalQualityAccepted": false,
         "backupRecipeRestoreAccepted": "host_and_isolated_Android_SQLite_only"
       }
-    },
-    "privateCancellationCandidate": {
-      "source": "os/physical/local-ai-request-cancellation-v4.patch",
-      "evidence": "docs/evidence/local-ai-private-cancellation.json",
-      "fullNativeRebuildAccepted": false,
-      "generalRelease": "on_hold"
     }
   },
   "eveNewsModel": {

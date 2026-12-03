@@ -137,16 +137,5 @@
       "legacyMaxRawCharacters": 24,
       "brokerMaxIdeaUtf8Bytes": 96
     }
-  },
-  "privateDeviceCandidate": {
-    "status": "owner_device_stop_accepted",
-    "sourceExtension": "os/physical/local-ai-request-cancellation-v4.patch",
-    "sourceExtensionSha256": "cdb70936ed7563b7b972d49caa20dcd81fadd3e113c2315f2dfc14881e19979b",
-    "samePackageVersionCode": 8,
-    "sameApiVersion": 4,
-    "nativePayloadUnchanged": true,
-    "fullNativeRebuildAccepted": false,
-    "generalRelease": "on_hold",
-    "evidence": "docs/evidence/local-ai-private-cancellation.json"
   }
 }
