@@ -2,10 +2,12 @@
 // 出所ごとに期限・失敗の待ち・ETag を収集機の SQLite（クラウドの checkpoint に入る）へ残し、続きから動く。
 // 本文の転載はしない: 投稿（Hacker News）は題名とリンクと数だけ。awesome 一覧は MIT の一覧の、1 行の説明だけ。
 // 鍵が要る所: Smithery（無料の鍵 SMITHERY_API_KEY が有る時だけ）。Glama・PulseMCP は鍵と表示義務・申請が要るので読まない。
-// X・Reddit・Bluesky は、運営の Codex が読んだリンクを scripts/noah-collector-social.mjs で受け取る（ここでは読まない）。
+// 投稿（2026-12-04、指示書 160 の問い 9 の既定案 b）: Bluesky は公開の検索 API をここで読む（収集機に --bluesky を付けた時だけ）。
+// X と Reddit は自動では読まない（どちらも robots.txt が全部の自動の読み取りを断り、X の検索はログインの画面へ転送される）。
+// 人が読んだ X・Reddit・Bluesky の紹介は、data/noah-scout/leads.json か scripts/noah-collector-social.mjs で受け取る。
 // task 125（2026-11-22）: Switch（sandbox-quantum/switch）を拾えなかった事への直し。GitHub は MCP だけでなく Agent の道具（複数の Agent の連携・Claude Code・Codex）も読み、
 // 作られたのが前でも急に伸びた物（github-rising）を拾う。Product Hunt の公開フィードも読む。
-import { NOAH_COLLECTION_LIMITS, collectionUrl, collectionMaxAge, noahCollectionBlocked } from '../lib/noah-collection.ts';
+import { NOAH_COLLECTION_LIMITS, NOAH_COLLECTION_SOCIAL_SUMMARY, collectionUrl, collectionMaxAge, noahCollectionBlocked, parseCollectionSnapshot } from '../lib/noah-collection.ts';
 import { looksLikeNoahSecret } from '../lib/noah-connect-requirements.ts';
 import { xAgentProject } from './noah-collector-x.mjs';
 import { matchesUseCase, NOAH_USE_CASES } from './noah-collector-use-cases.mjs';
@@ -25,6 +27,8 @@ export const NOAH_FEEDS = {
   docker: { source: 'docker', everyMs: 6 * HOUR },
   awesome: { source: 'awesome', everyMs: 6 * HOUR },
   smithery: { source: 'smithery', everyMs: 6 * HOUR, key: true },
+  // 鍵は要らないが、収集機に --bluesky を付けた時だけ読む（クラウドの workflow が付ける。外せば止まる）。
+  bluesky: { source: 'bluesky', everyMs: 2 * HOUR, enable: 'bluesky' },
 };
 /** 一覧のうち、許諾（MIT）を確かめた物だけ。説明 1 行を、出典のリンク付きで載せる。 */
 export const AWESOME_LISTS = [
@@ -69,7 +73,8 @@ async function get(fetcher, url, { headers = {}, limit = 4 * 1024 * 1024, etag =
   const response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.timeout(20_000), headers: { 'User-Agent': UA, Accept: 'application/json', ...(etag ? { 'If-None-Match': etag } : {}), ...headers } });
   if (response.status === 304) { await response.body?.cancel(); return { notModified: true }; }
   if (!response.ok) {
-    const retry = response.headers.get('retry-after'), reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
+    // GitHub は x-ratelimit-reset、Bluesky は ratelimit-reset（どちらも秒の時刻）で、待つ時刻を返す。
+    const retry = response.headers.get('retry-after'), reset = Number(response.headers.get('x-ratelimit-reset') ?? response.headers.get('ratelimit-reset')) * 1000;
     const at = retry && /^\d+$/u.test(retry) ? now + Number(retry) * 1000 : Number.isFinite(reset) && reset > now ? reset : 0;
     await response.body?.cancel();
     throw new FeedFailure(response.status === 429 || (response.status === 403 && at) ? 'rate_limited' : [401, 403].includes(response.status) ? 'needs_credentials' : 'unavailable', at);
@@ -438,8 +443,137 @@ async function smithery({ fetcher, now, state, keys }) {
   return items;
 }
 
+// ---- Bluesky（公開の検索 API。鍵もログインも要らない。2026-12-04、指示書 160 の問い 9 の既定案 b）。
+// 2026-11-27〜12-04 の 1 週間、X・Reddit・Bluesky の投稿の列は毎回「受理 0・却下 0」だった。読んでいたのは運営の Mac の Codex の予定で、
+// クラウドの収集機はこの 3 つを読んでいなかった。X の検索はログインの画面へ転送され、Reddit は自動の読み取りを断る（403「blocked by network security」、
+// robots.txt は全部 Disallow）。Bluesky の public.api.bsky.app の検索も 403 を返す。
+// Bluesky は、公開の API を鍵なしで呼んでよいと案内している（https://docs.bsky.app/docs/advanced-guides/api-directory）。
+// 検索は public.api.bsky.app では 403 なので、同じ案内にある App の host（api.bsky.app）へ送る。2 時間ごと、検索語ごとに新しい 100 件まで。
+// 載せるのは、配布元（GitHub の repo・Hugging Face の Space）へのリンクと、投稿の URL・@handle・いいね・リポストの数だけ（lib/noah-collection.ts の決まり）。
+// 投稿の本文は、話題の確認と載せない種類の確認にだけ使い、残さない。
+// 読まない投稿: 投稿者が「ログインしていない人に見せない」（!no-unauthenticated）と付けた物、spam・なりすまし・危険などの印が付いた物。
+// 同じ投稿者は 3 日の間に 3 件まで（新しい版を次々に知らせる bot が列を埋めないように）。同じ配布元は、最初に紹介した投稿の 1 件だけ。
+export const BLUESKY_SEARCH = {
+  url: 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts',
+  queries: [
+    { q: 'MCP', domain: 'github.com' }, { q: 'AI agent', domain: 'github.com' }, { q: 'Claude Code', domain: 'github.com' },
+    { q: 'エージェント', domain: 'github.com' }, { q: 'MCP', domain: 'huggingface.co' },
+  ],
+  limit: 100, perAuthor: 3, perPost: 3, keepPosts: 3000,
+  skipLabels: ['!no-unauthenticated', '!hide', '!takedown', 'spam', 'scam', 'impersonation', 'security'],
+};
+export const BLUESKY_TOPIC = /\bmcp\b|agent|model context|\bllm|\bai\b|claude|codex|\bgpt|copilot|assistant|エージェント|生成ai/iu;
+const BLUESKY_POST = /^at:\/\/(did:[a-z0-9]+:[A-Za-z0-9._:%-]{1,200})\/app\.bsky\.feed\.post\/([a-z0-9]{10,16})$/u;
+const BLUESKY_HANDLE = /^(?=.{3,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/u;
+/** 投稿の記録の中の、外へのリンク（本文の中のリンクと、リンクの札）。 */
+export function blueskyLinks(record) {
+  const links = [];
+  for (const facet of Array.isArray(record?.facets) ? record.facets : []) {
+    for (const feature of Array.isArray(facet?.features) ? facet.features : []) if (feature?.$type === 'app.bsky.richtext.facet#link' && typeof feature.uri === 'string') links.push(feature.uri);
+  }
+  const embed = record?.embed, media = embed?.$type === 'app.bsky.embed.recordWithMedia' ? embed.media : embed;
+  if (media?.$type === 'app.bsky.embed.external' && typeof media.external?.uri === 'string') links.push(media.external.uri);
+  return links;
+}
+/** 投稿の時刻。記録の createdAt と、Bluesky が受け取った indexedAt の早い方（未来の日付を書いた投稿で先頭を取らせない）。 */
+function blueskyTime(post) {
+  const created = iso(post?.record?.createdAt), indexed = iso(post?.indexedAt);
+  return created && indexed ? Math.min(created, indexed) : created ?? indexed;
+}
+/**
+ * 1 つの投稿を、載せるか、落とすか決める。落とす時は理由の符号（毎日の記録に残す）。
+ * accepted: 3 日の間に載せた配布元、authors: 3 日の間に載せた投稿者ごとの数。
+ */
+export function judgeBlueskyPost(post, { now, accepted, authors }) {
+  const match = typeof post?.uri === 'string' ? BLUESKY_POST.exec(post.uri) : null, handle = post?.author?.handle;
+  if (!match || typeof handle !== 'string' || !BLUESKY_HANDLE.test(handle) || post.author?.did !== match[1]) return { error: 'post' };
+  const labels = [...(Array.isArray(post.labels) ? post.labels : []), ...(Array.isArray(post.author.labels) ? post.author.labels : [])];
+  if (labels.some(label => !label?.neg && BLUESKY_SEARCH.skipLabels.includes(label?.val))) return { error: 'labeled' };
+  const at = blueskyTime(post);
+  if (!at || at > now + 120_000) return { error: 'posted_at' };
+  if (at + collectionMaxAge('bluesky') <= now) return { error: 'too_old' };
+  const projects = [...new Set(blueskyLinks(post.record).map(xAgentProject).filter(Boolean))].slice(0, BLUESKY_SEARCH.perPost);
+  if (!projects.length) return { error: 'project' };
+  const body = typeof post.record?.text === 'string' ? post.record.text : '';
+  if (!BLUESKY_TOPIC.test(`${body} ${projects.join(' ')}`)) return { error: 'off_topic' };
+  if (projects.some(project => noahCollectionBlocked({ name: project, summary: body, url: project }))) return { error: 'blocked' };
+  const fresh = projects.filter(project => !accepted.has(project));
+  if (!fresh.length) return { error: 'duplicate' };
+  if ((authors.get(match[1]) ?? 0) >= BLUESKY_SEARCH.perAuthor) return { error: 'author_cap' };
+  return { did: match[1], rkey: match[2], handle, at, projects: fresh };
+}
+function blueskyItems(post, { rkey, handle, at, projects }, now) {
+  const items = [];
+  for (const project of projects) {
+    const item = lead('bluesky', {
+      id: `bluesky:${rkey}:${project}`.slice(0, 320), name: project.split('/').slice(-2).join('/'), summary: NOAH_COLLECTION_SOCIAL_SUMMARY.bluesky,
+      author: `@${handle}`, url: project, sourceUrl: `https://bsky.app/profile/${handle}/post/${rkey}`,
+      createdAt: at, expiresAt: Math.min(now, at) + collectionMaxAge('bluesky'), metrics: metricsOf([['likes', post.likeCount], ['reposts', post.repostCount]]),
+    }, now);
+    const clean = Object.fromEntries(Object.entries(item).filter(([, value]) => value !== undefined));
+    try { parseCollectionSnapshot({ schema: 'noah-collection/1', source: 'bluesky', collectedAt: now, items: [clean] }, now); } catch { return null; }
+    items.push(clean);
+  }
+  return items;
+}
+/**
+ * 検索語ごとに新しい投稿を読む。1 つの投稿は、初めて見た回にだけ数えて決める（state.seen に 3 日と 1 時間残す）。
+ * 前に載せた投稿がまた出たら、いいね・リポストの数を新しくして返す。数えた結果は state.tally（collectFeeds が毎日の記録へ渡し、状態には残さない）。
+ */
+async function bluesky({ fetcher, now, state }) {
+  const posts = new Map(), since = new Date(now - collectionMaxAge('bluesky')).toISOString();
+  for (const { q, domain } of BLUESKY_SEARCH.queries) {
+    const url = new URL(BLUESKY_SEARCH.url);
+    url.search = new URLSearchParams({ q, sort: 'latest', since, domain, limit: String(BLUESKY_SEARCH.limit) }).toString();
+    const page = json((await get(fetcher, url, { now })).body);
+    if (!Array.isArray(page?.posts) || page.posts.length > BLUESKY_SEARCH.limit) throw new FeedFailure('invalid_response');
+    for (const post of page.posts) if (typeof post?.uri === 'string' && post.uri.length <= 400 && !posts.has(post.uri)) posts.set(post.uri, post);
+  }
+  // seen: 投稿の URI → [時刻, 載せた配布元（落とした時は 0）, 投稿者の DID]
+  const keepMs = collectionMaxAge('bluesky') + HOUR;
+  const seen = new Map(Object.entries(state.seen ?? {}).filter(([, row]) => Array.isArray(row) && Number.isSafeInteger(row[0]) && row[0] + keepMs > now));
+  const accepted = new Set(), authors = new Map();
+  for (const [, [, projects, did]] of seen) {
+    if (!Array.isArray(projects)) continue;
+    for (const project of projects) accepted.add(project);
+    authors.set(did, (authors.get(did) ?? 0) + 1);
+  }
+  const tally = { read: 0, kept: 0, dropped: {} }, items = [];
+  // 古い投稿から決める（同じ配布元は、先に紹介した投稿が持つ）。
+  const ordered = [...posts.values()].sort((a, b) => (blueskyTime(a) ?? 0) - (blueskyTime(b) ?? 0) || a.uri.localeCompare(b.uri));
+  for (const post of ordered) {
+    const known = seen.get(post.uri);
+    if (known) {
+      if (Array.isArray(known[1])) {
+        const match = BLUESKY_POST.exec(post.uri), handle = post.author?.handle;
+        const at = known[0];
+        if (match && typeof handle === 'string' && BLUESKY_HANDLE.test(handle)) items.push(...(blueskyItems(post, { rkey: match[2], handle, at, projects: known[1] }, now) ?? []));
+      }
+      continue;
+    }
+    tally.read++;
+    const verdict = judgeBlueskyPost(post, { now, accepted, authors });
+    const made = verdict.error ? null : blueskyItems(post, verdict, now);
+    if (verdict.error || !made) {
+      const code = verdict.error ?? 'contract';
+      tally.dropped[code] = (tally.dropped[code] ?? 0) + 1;
+      // 落とした投稿は、読んだ時から 3 日と 1 時間覚える（同じ投稿を次の回にまた数えない）。
+      seen.set(post.uri, [now, 0, verdict.did ?? '']);
+      continue;
+    }
+    tally.kept++;
+    items.push(...made);
+    for (const project of verdict.projects) accepted.add(project);
+    authors.set(verdict.did, (authors.get(verdict.did) ?? 0) + 1);
+    seen.set(post.uri, [verdict.at, verdict.projects, verdict.did]);
+  }
+  state.seen = Object.fromEntries([...seen].sort((a, b) => b[1][0] - a[1][0] || a[0].localeCompare(b[0])).slice(0, BLUESKY_SEARCH.keepPosts));
+  state.tally = tally;
+  return items;
+}
+
 const READERS = { hackernews, 'github-mcp': githubMcp, 'github-rising': githubRising, 'github-releases': githubReleases,
-  producthunt, 'huggingface-mcp': huggingfaceMcp, npm, docker, awesome, smithery,
+  producthunt, 'huggingface-mcp': huggingfaceMcp, npm, docker, awesome, smithery, bluesky,
   'github-use-cases': args => readUseCaseFeed('github', args), 'npm-use-cases': args => readUseCaseFeed('npm', args) };
 
 /** 収集機の SQLite の、出所の状態と、集めた紹介の表（手元だけ。本番の表ではない）。 */
@@ -462,10 +596,14 @@ export async function collectFeeds({ local, fetcher, now = Date.now, keys = {}, 
     const at = now();
     const row = local.sql.prepare('SELECT next_at,failures,state_json FROM _noah_collector_feeds WHERE id=?').get(id) ?? { next_at: 0, failures: 0, state_json: '{}' };
     if (feed.key && !keys[feed.source]) { results[id] = { status: 'needs_credentials' }; continue; }
+    // 鍵の要らない出所でも、収集機の呼び出しで有効にした時だけ読む物（今は Bluesky）。止めている間は、相手へ 1 回も送らない。
+    if (feed.enable && !keys[feed.enable]) { results[id] = { status: 'disabled' }; continue; }
     if (row.next_at > at) { results[id] = { status: 'not_due', nextAt: row.next_at }; continue; }
     const state = JSON.parse(row.state_json);
     try {
       const items = await READERS[id]({ fetcher, now: at, state, keys });
+      // この回に読んだ数と落とした理由（毎日の記録へ渡す）。状態には残さない。
+      const { tally } = state; delete state.tally;
       local.assertLease();
       local.sql.exec('BEGIN');
       try {
@@ -481,7 +619,7 @@ export async function collectFeeds({ local, fetcher, now = Date.now, keys = {}, 
           ON CONFLICT(id) DO UPDATE SET next_at=excluded.next_at,failures=0,error=NULL,last_success_at=excluded.last_success_at,state_json=excluded.state_json`).run(id, at + feed.everyMs, at, JSON.stringify(state));
         local.sql.exec('COMMIT');
       } catch (error) { local.sql.exec('ROLLBACK'); throw error; }
-      results[id] = { status: 'updated', collected: items.length, ...(state.coverage ? { coverage: state.coverage } : {}) };
+      results[id] = { status: 'updated', collected: items.length, ...(state.coverage ? { coverage: state.coverage } : {}), ...(tally ? { tally } : {}) };
     } catch (error) {
       if (error?.message === 'collector_lease_lost') throw error;
       const code = error instanceof FeedFailure ? error.code : 'unavailable', failures = row.failures + 1;

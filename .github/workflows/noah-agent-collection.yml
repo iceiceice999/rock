@@ -60,4 +60,5 @@ jobs:
           NOAH_PINS_GENERATE: ${{ vars.NOAH_PINS_GENERATE }}
           NOAH_PIN_OPENAI_API_KEY: ${{ secrets.NOAH_PIN_OPENAI_API_KEY }}
         # --import: handshake-passed families go into the Noah grid under a daily cap (task 121). Remove it to stop automatic listing.
-        run: node --experimental-strip-types scripts/noah-cloud-collector.mjs --dir "$RUNNER_TEMP/noah-collector" --origin https://avoado.si --import
+        # --bluesky: read Agent posts through Bluesky's public search API with no login (2026-12-04, default plan b of question 9 in brief 160). Remove it to stop.
+        run: node --experimental-strip-types scripts/noah-cloud-collector.mjs --dir "$RUNNER_TEMP/noah-collector" --origin https://avoado.si --import --bluesky
