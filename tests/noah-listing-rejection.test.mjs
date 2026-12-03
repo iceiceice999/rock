@@ -44,7 +44,7 @@ function fixture(t) {
 }
 const draft = (name) => createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: `https://github.com/example/${name}`, developerName: 'Fixture', developerId: 'fixture', license: 'MIT' });
 async function request(body, owner = 'alice', method = 'POST') {
-  return new Request('https://noah.example/api/noah/publisher', { method, headers: { origin: 'https://noah.example', 'content-type': 'application/json', 'test-owner': owner, 'x-rock-owner-scope': await ownerScopeFor(owner) }, body: JSON.stringify(body) });
+  return new Request('https://noah.example/api/noah/publisher', { method: method === 'PATCH' ? 'PATCH' : 'POST', headers: { origin: 'https://noah.example', 'content-type': 'application/json', 'test-owner': owner, 'x-rock-owner-scope': await ownerScopeFor(owner) }, body: JSON.stringify(body) });
 }
 const listOf = async (api, owner = 'alice') => (await (await api.list(new Request('https://noah.example/api/noah/publisher', { headers: { 'test-owner': owner } }))).json()).packages;
 const transition = (p, action, status = p.status) => ({ action, packageKey: p.packageKey, manifestSha256: p.manifestSha256, status });
