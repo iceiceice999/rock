@@ -79,7 +79,7 @@
 
 - 自動で選ぶ所は 2 つ。Sky の `chooseSkyModel`（`lib/sky-model-routing.ts`）は、一覧で無検閲の印がある物・その Noah 用の別名・名前に abliterated／uncensored／unfiltered／heretic／decensored が入る物を、候補から外す。Eve の比べる候補（`lib/eve-agent-engineering.ts` の `engineeringModels`）も外す。
 - Noah のモデル管理（`scripts/noah-model-manager.mjs`）は、同意の記録が無い無検閲モデルの `acquire` を 403 で断る。実行の入口（`scripts/noah-isolated-runtime.mjs` の `localModel`）も、`acquire` の手形が無い無検閲モデルを断る。準備（取るだけ）は止めない。
-- 画面（`components/noah-models.tsx`）は、印と注意の 5 行を出し、「注意を読み、同意します」に印を付けるまで「モデルを準備」を押せない。準備の依頼は、同意の版（`consent`）を一緒に送る（`scripts/noah-model-middleware.mjs` が確かめる）。
+- 画面: 本人が Agent に依頼する実行の画面（`components/noah-execution-panel.tsx`）が、使うモデルが無検閲の時に印と注意の 5 行を出し、「注意を読み、同意します」に印を付けるまで「依頼して実行」を押せない。押すと、先に同意の版（`consent`）をモデル管理へ送ってから実行を送る（`scripts/noah-model-middleware.mjs` が版を確かめる）。モデルの管理の部品（`components/noah-models.tsx`）にも同じ印と同意を足したが、**この部品は今、どのページにも載っていない**（`/noah/models` へのリンクはあるが、そのページが無い。今回の発見）。
 
 ## 6. やっていない事
 
