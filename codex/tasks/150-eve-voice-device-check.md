@@ -1,4 +1,4 @@
-# 149 — Eve の声の会話を、実機で確かめる
+# 150 — Eve の声の会話を、実機で確かめる
 
 2026-12-04 に入れた声の会話（`lib/eve-voice.ts`、`components/eve-interaction-panel.tsx`）を、本物のマイクとスピーカーで確かめる。
 決定: 音声は端末の外へ出さない。声は実行の承認にしない（[決定の記録](../../docs/structure/07-decisions-from-minutes.md) の 2026-12-04）。
