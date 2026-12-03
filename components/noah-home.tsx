@@ -6,33 +6,20 @@ import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
 import type { ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
-<<<<<<< HEAD
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
-=======
-import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
-import { noahCanGoBack } from '@/lib/noah-back-navigation';
->>>>>>> origin/claude/noah-audit-fixes
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
 // Search and legacy timeline anchors use the same home, without replacing it.
 export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode }) {
   const params = useSearchParams();
-<<<<<<< HEAD
-=======
-  // 頭の検索欄で打っている途中の語（あれば）を、URL の語より先に使う。
-  const query = useNoahLiveSearch((params.get('q') ?? params.get('collectionQuery') ?? '').slice(0, 200));
->>>>>>> origin/claude/noah-audit-fixes
   const router = useRouter();
   function closeMarketDetail() {
     if (noahCanGoBack(window as unknown as Parameters<typeof noahCanGoBack>[0])) { router.back(); return; }
     const url = new URL(window.location.href); url.searchParams.delete('package'); url.searchParams.delete('model');
     router.replace(url.pathname + url.search + '#timeline', { scroll: false });
   }
-<<<<<<< HEAD
   // 頭の検索欄で打っている途中の語（あれば）を、URL の語より先に使う。
   const query = useNoahLiveSearch((params.get('q') ?? params.get('collectionQuery') ?? '').slice(0, 200));
-=======
->>>>>>> origin/claude/noah-audit-fixes
   const packageKey = params.get('package')?.slice(0, 256), model = packageKey ? null : params.get('model')?.slice(0, 200);
   if (packageKey || model) {
     const back = new URLSearchParams(params.toString());

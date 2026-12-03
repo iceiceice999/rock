@@ -20,13 +20,8 @@ import { noahManagementGroups } from './noah-management-groups';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
-<<<<<<< HEAD
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
 import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch, noahLiveSearchWord } from './noah-live-search';
-=======
-import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch, noahLiveSearchWord } from './noah-live-search';
-import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
->>>>>>> origin/claude/noah-audit-fixes
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
@@ -44,7 +39,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const appearance = useNoahAppearance();
   useEffect(() => {
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
-    document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
   }, [appearance]);
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
