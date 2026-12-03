@@ -21,6 +21,7 @@ import { noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
+import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch, noahLiveSearchWord } from './noah-live-search';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
@@ -36,12 +37,17 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     return () => window.clearTimeout(timeout);
   }, [opening, navigating]);
   const appearance = useNoahAppearance();
+  useEffect(() => {
+    // ブラウザの上の帯の色を、画面の地の色に合わせる。
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
+  }, [appearance]);
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   const usageMeter = useNoahUsageMeter(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
   const [hash, setHash] = useState('');
   const storeSearchId = useId(), gridMenuId = useId(), gridMenu = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null);
+  const liveSearchTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     const update = () => {
       const currentHash = window.location.hash;
@@ -95,6 +101,14 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       </nav>
     </div>
   </>;
+  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。ほかの画面では、今までどおり Enter で探す。
+  function liveSearch(value: string, composing: boolean) {
+    if (!gridHome || composing || typeof window.setTimeout !== 'function') return;
+    window.clearTimeout(liveSearchTimer.current);
+    const word = noahLiveSearchWord(value);
+    if (word === null) return;
+    liveSearchTimer.current = window.setTimeout(() => announceNoahSearch(word), NOAH_LIVE_SEARCH_DELAY);
+  }
   const searchForm = <form action={base} className={styles.gridSearch} onSubmit={event=>{
           event.preventDefault();
           const params=new URLSearchParams(window.location.search),data=new FormData(event.currentTarget);
@@ -103,7 +117,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           const topic=params.get('collectionTopic'); if(topic) next.set('collectionTopic',topic);
           window.location.assign(`${base}?${next}#noah-collection`);
         }}>
-          <Search size={18} aria-hidden="true" /><input aria-label={t('Agentを探す')} name="q" key={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} defaultValue={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} maxLength={200} placeholder={t('Agentを探す')} type="search" />
+          <Search size={18} aria-hidden="true" /><input aria-label={t('Agentを探す')} name="q" key={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} defaultValue={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} maxLength={200} placeholder={t('Agentを探す')} type="search"
+            onInput={event => liveSearch(event.currentTarget.value, (event.nativeEvent as InputEvent).isComposing === true)}
+            onCompositionEnd={event => liveSearch(event.currentTarget.value, false)} />
         </form>;
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>

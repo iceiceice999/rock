@@ -5,6 +5,7 @@ import NoahEnvironmentSettings from '@/components/noah-environment';
 import Link from 'next/link';
 import NoahAppearanceSetting from '@/components/noah-appearance';
 import { NoahHapticsSetting } from '@/components/noah-interaction';
+import { NoahAdultSetting } from '@/components/noah-adult';
 import { NoahLanguageSetting, useNoahLocale } from '@/components/noah-locale';
 import styles from '@/components/noah-unified.module.css';
 const settingsLinks = [
@@ -23,6 +24,7 @@ export default function NoahPreferences() {
     <NoahLanguageSetting />
     <NoahAppearanceSetting />
     <NoahHapticsSetting />
+    <NoahAdultSetting />
     <NoahPushSettings />
     <NoahOAuthSettings />
     <NoahEnvironmentSettings />

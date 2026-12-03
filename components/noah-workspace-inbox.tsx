@@ -25,6 +25,14 @@ export default function NoahWorkspaceInbox({ management = false }: { management?
             AbortSignal.timeout(15000),
           ]),
         });
+        // 検品の資料は、サインインした本人の物。ブラウザだけの本人（401）には無いので、失敗として出さない。
+        if (response.status === 401) {
+          if (!controller.signal.aborted) {
+            setItems([]);
+            setError('');
+          }
+          return;
+        }
         const data = (await response.json()) as {
           ownerScope: string;
           items: { id: string; title: string; pending: number }[];

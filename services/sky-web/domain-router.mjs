@@ -235,6 +235,26 @@ async function canonicalManifest(response, path) {
   );
 }
 
+/**
+ * 掲載中の Agent の詳細ページを、サイトマップに足す（前は決まった 5 ページだけで、Agent のページが 1 つも入っていなかった）。
+ * 条件は、公開の一覧（lib/noah-intake-store.ts の counts）と同じ。一覧を公開していない時・DB を読めない時・失敗した時は、何も足さない
+ * （サイトマップのために画面を止めない）。ID は XML の中に置くので、URL の符号化の後に & だけを置き換える。
+ */
+export async function listedAgentLocations(env) {
+  if (env?.NOAH_INTAKE_PUBLIC !== 'true' || typeof env?.DB?.prepare !== 'function') return [];
+  try {
+    const { results } = await env.DB.prepare(
+      'SELECT id FROM noah_intake_families WHERE listed=1 AND level>=1 AND withdrawn_at IS NULL AND hidden_at IS NULL ORDER BY id LIMIT 5000',
+    ).all();
+    return (Array.isArray(results) ? results : [])
+      .map(row => row?.id)
+      .filter(id => typeof id === 'string' && id.length >= 3 && id.length <= 400 && !/[\u0000-\u001f\u007f]/.test(id))
+      .map(id => 'https://avoado.si/noah/ready/agent?id=' + encodeURIComponent(id).replace(/&/g, '&amp;').replace(/'/g, '%27'));
+  } catch {
+    return [];
+  }
+}
+
 export function withMiniSite(skyWorker, upstreamFetch = fetch) {
   const routedWorker = {
     fetch(request, env, context) {
@@ -261,9 +281,11 @@ export function withMiniSite(skyWorker, upstreamFetch = fetch) {
         if (status === 404 || status === 410) return mainPageUnavailable(status, request.method);
         if (['GET', 'HEAD'].includes(request.method)) {
           if (path === '/sitemap.xml' || path === '/noah/sitemap.xml') {
-            const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-              MAIN_DISCOVERY_PATHS.map(page => `<url><loc>https://avoado.si${page}</loc></url>`).join('') + '</urlset>\n';
-            return new Response(request.method === 'HEAD' ? null : xml, { headers: { 'content-type': 'application/xml; charset=utf-8' } });
+            const body = agents => '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+              [...MAIN_DISCOVERY_PATHS.map(page => 'https://avoado.si' + page), ...agents].map(loc => `<url><loc>${loc}</loc></url>`).join('') + '</urlset>\n';
+            const headers = { 'content-type': 'application/xml; charset=utf-8' };
+            if (request.method === 'HEAD') return new Response(null, { headers });
+            return listedAgentLocations(env).then(agents => new Response(body(agents), { headers }));
           }
           if (destination && source.hostname === MINI_PUBLIC_HOST)
             return Response.redirect(noahRedirectURL(source, destination).href, 308);

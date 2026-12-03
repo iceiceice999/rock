@@ -21,7 +21,7 @@ export default function NoahDeveloperMaintenance({
   return (
     <main className={styles.page}>
       <nav>
-        <Link href="/noah">← タイムライン</Link>
+        <Link href="/noah">← ホーム</Link>
         <Link href="/noah/publisher">
           作者の管理画面 <ArrowUpRight size={14} />
         </Link>
