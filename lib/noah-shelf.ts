@@ -55,6 +55,8 @@ const isMaterial = (value: unknown): value is NoahMaterial => typeof value === '
 
 export const NOAH_PACKAGE_LIMITS = {
   steps: 6, materials: 6, checks: 8,
+  /** 工程 1 つの、次の候補の数。 */
+  alternates: 2,
   titleChars: 40, promiseChars: 80, lineChars: 60, checkChars: 80, labelChars: 40,
   /** カード 1 枚の大きさ（canonicalJson）。 */
   bytes: 8_192,
@@ -92,6 +94,11 @@ export type NoahPackageStep = {
   produces: NoahMaterial;
   /** この工程で本人が使う分数（入力・確かめ・本人の作業）。 */
   ownerMinutes: number;
+  /**
+   * 次の候補（相手のサーバーの道具の工程だけ。task 126 の 3.3）。同じ Agent を 2 回試してだめな時に、この順で替える。
+   * その工程の Agent と別の Agent（系列）で、重ねない。運営がカードに書いた物だけを使う。本人がつないでいない候補へは送らない（つなぐのを待つ）。
+   */
+  alternates?: { familyId: string; tool: string }[];
 };
 /** 合格条件。Jev が真偽で判定できる物だけを書く。rule は文字の検査で決まる物、jev は読んで判定する物。 */
 export type NoahPackageCheck = { id: string; text: string; judge: 'rule' | 'jev' };
@@ -191,6 +198,21 @@ function parseRef(value: unknown): NoahStepRef {
   return fail('ref', '工程の先の種類が違います。');
 }
 
+/** 次の候補（task 126 の 3.3）。相手のサーバーの道具の工程だけ。1〜2 個で、その工程の Agent とも、互いにも別の系列。 */
+function parseAlternates(value: unknown, ref: NoahStepRef): { familyId: string; tool: string }[] {
+  if (ref.kind !== 'family') return fail('steps', '次の候補を置けるのは、相手のサーバーの道具の工程だけです。');
+  if (!Array.isArray(value) || value.length < 1 || value.length > NOAH_PACKAGE_LIMITS.alternates) return fail('steps', `次の候補は 1〜${NOAH_PACKAGE_LIMITS.alternates} 個です。`);
+  const out = value.map((raw) => {
+    const a = record(raw, ['familyId', 'tool'], 'steps');
+    const familyId = line(a.familyId, 'steps', '次の候補の系列の ID', 400);
+    if (chars(familyId) < 3) fail('steps', '次の候補の系列の ID が短すぎます。');
+    return { familyId, tool: line(a.tool, 'steps', '次の候補の道具の名前', 128) };
+  });
+  const families = [ref.familyId, ...out.map((item) => item.familyId)];
+  if (new Set(families).size !== families.length) fail('steps', '次の候補は、その工程と別の Agent（系列）にし、重ねません。');
+  return out;
+}
+
 /** 工程の型がつながっているか。つながっていなければ、理由の文。 */
 export function noahPackageChainProblem(have: readonly NoahMaterial[], want: NoahMaterial, steps: readonly Pick<NoahPackageStep, 'consumes' | 'produces'>[]): string | null {
   const ready = new Set<NoahMaterial>(have);
@@ -244,13 +266,14 @@ export function parseNoahPackage(input: unknown): NoahPackage {
 
   if (!Array.isArray(o.steps) || o.steps.length < 1 || o.steps.length > NOAH_PACKAGE_LIMITS.steps) fail('steps', `工程は 1〜${NOAH_PACKAGE_LIMITS.steps} 個です。`);
   const steps = (o.steps as unknown[]).map((raw): NoahPackageStep => {
-    const s = record(raw, ['ref', 'consumes', 'produces', 'ownerMinutes'], 'steps');
+    const s = record(raw, ['ref', 'consumes', 'produces', 'ownerMinutes', 'alternates'], 'steps');
     const ref = parseRef(s.ref);
     const consumes = materials(s.consumes, 'steps', '工程が受け取る物');
     if (!isMaterial(s.produces) || consumes.includes(s.produces)) return fail('steps', '工程が出す物は、決まった素材の型で、受け取る物と別にしてください。');
     // 本人の工程は 1 分以上。自動の工程で本人が使うのは、入力と確かめの分だけ。
     const ownerMinutes = ref.kind === 'owner' ? integer(s.ownerMinutes, 'steps', '本人の工程の分数', 1, 600) : integer(s.ownerMinutes, 'steps', '本人が使う分数', 0, 60);
-    return { ref, consumes, produces: s.produces, ownerMinutes };
+    const alternates = s.alternates === undefined ? undefined : parseAlternates(s.alternates, ref);
+    return { ref, consumes, produces: s.produces, ownerMinutes, ...(alternates ? { alternates } : {}) };
   });
   if (!steps.some((step) => step.ref.kind !== 'owner')) fail('steps', '本人の工程だけのカードは作りません。');
   const broken = noahPackageChainProblem(have, want, steps);

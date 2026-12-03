@@ -150,8 +150,9 @@ export function noahShelfCardSteps(pkg: NoahPackage, families: ReadonlyMap<strin
     if (ref.kind === 'owner') return { ...base, kind: 'person', agent: null, tool: ref.label, press: 'person' };
     if (ref.kind !== 'family') return { ...base, kind: 'agent', agent: null, tool: ref.kind === 'home' ? ref.agentId : ref.kind === 'builtin' ? ref.toolId : ref.note, press: index === 0 ? 'start' : null };
     const fact = families.get(ref.familyId);
+    const alternates = step.alternates?.map((item) => ({ id: item.familyId, name: families.get(item.familyId)?.name?.trim() || familyLabel(item.familyId) }));
     return { ...base, kind: 'agent', agent: { id: ref.familyId, name: fact?.name?.trim() || familyLabel(ref.familyId) }, tool: ref.tool,
-      press: index === 0 ? 'start' : fact?.read_only === 1 ? null : 'confirm' };
+      press: index === 0 ? 'start' : fact?.read_only === 1 ? null : 'confirm', ...(alternates ? { alternates } : {}) };
   });
 }
 const marks = (n: number) => `(${Array.from({ length: n }, () => '?').join(',')})`;
@@ -170,7 +171,8 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
     for (const part of chunks([...new Set(ids)])) for (const row of (await prepare(FAMILY_FACTS + marks(part.length), ...part).all<FamilyFact>()).results) out.set(row.id, row);
     return out;
   }
-  const familyIds = (pkgs: NoahPackage[]) => pkgs.flatMap((pkg) => pkg.steps.flatMap((step) => (step.ref.kind === 'family' ? [step.ref.familyId] : [])));
+  // 次の候補の系列も読む（画面に名前を出すため。載せるかの判定は、工程の先の系列だけで決める）。
+  const familyIds = (pkgs: NoahPackage[]) => pkgs.flatMap((pkg) => pkg.steps.flatMap((step) => (step.ref.kind === 'family' ? [step.ref.familyId, ...(step.alternates ?? []).map((item) => item.familyId)] : [])));
   /** 工程ごとの事実。ローンチの範囲では、取り込んだ系列だけを読む（他の工程は null。本人の工程は、事実を見ない）。 */
   function factsOf(pkg: NoahPackage, families: Map<string, FamilyFact>): (NoahStepFact | null)[] {
     return pkg.steps.map((step) => {
@@ -196,6 +198,18 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
     if (!pkg) return null;
     const families = await familyFacts(familyIds([pkg]));
     return listingOf(pkg, families).listed ? { pkg, steps: noahShelfCardSteps(pkg, families) } : null;
+  }
+  /**
+   * 始められるカード（task 126 の 3.3）。棚に載っているカード。審査者は、運営が確かめる前の下書きと、つなぐ切り替えが閉で載っていないカードも
+   * （動かして確かめるため。spec-110 の 4 章）。動かせるのは、相手のサーバーの道具と本人の工程だけのカード。
+   */
+  async function runnable(id: string, reviewer: boolean): Promise<{ pkg: NoahPackage; steps: NoahShelfCardStep[] } | null> {
+    const row = await prepare(`SELECT ${CARD_COLUMNS} FROM noah_packages WHERE id=? AND status IN ('draft','verified')`, id).first<CardRow>();
+    const pkg = row && parsed(row);
+    if (!pkg || !pkg.steps.every((step) => step.ref.kind === 'family' || step.ref.kind === 'owner') || pkg.steps[0].ref.kind !== 'family') return null;
+    const families = await familyFacts(familyIds([pkg]));
+    if (!reviewer && !listingOf(pkg, families).listed) return null;
+    return { pkg, steps: noahShelfCardSteps(pkg, families) };
   }
 
   async function evidenceOf(ids: string[]): Promise<Map<string, NoahCardEvidence>> {
@@ -455,5 +469,5 @@ export function createNoahShelfStore(deps: ShelfDependencies) {
     return recheck();
   }
 
-  return { list, detail, packageView, state, put, verify, retire, review, recheck, recheckIfDue, record, hide, rollup, rollupIfDue };
+  return { list, detail, packageView, runnable, state, put, verify, retire, review, recheck, recheckIfDue, record, hide, rollup, rollupIfDue };
 }

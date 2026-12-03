@@ -337,6 +337,8 @@ export type WorkJob = {
   /** 相手のサーバーで動く仕事（入力欄から、道具を 1 回呼ぶ）。lib/noah-remote-work.ts。 */
   noahRemote?: NoahRemoteExecution;
   noahRevenue?: import('./noah-revenue-operation.ts').NoahRevenueOperation;
+  /** パッケージの 1 回の実行（役割の順に、工程ごとの依頼を回す）。lib/noah-package-run.ts。task 126 の 3.3。 */
+  noahPackageRun?: import('./noah-package-run.ts').NoahPackageRun;
   toolAttempts?: WorkToolAttempt[];
   toolObservations?: WorkToolObservation[];
   agentBinding?: WorkAgentBinding;
@@ -435,6 +437,11 @@ export function normalizeWorkJob(job: WorkJob): WorkJob {
   }
   if (job.templateId === 'noah-outbox') {
     if (job.noahOutbox?.schema !== 'noah-outbox/1' || job.steps.length || !job.noahOutbox.snapshotSha256) throw new WorkError('送信記録を確認してください。');
+    return job;
+  }
+  if (job.templateId === 'noah-package-run') {
+    // 工程ごとの成果の正本は、それぞれの依頼の Work。ここは進み具合だけで、通った step は持たない。
+    if (job.noahPackageRun?.schema !== 'noah-package-run/1' || job.steps.length || !Array.isArray(job.noahPackageRun.steps)) throw new WorkError('パッケージの実行の記録を確認してください。');
     return job;
   }
   if (job.templateId === 'noah-revenue-operation') {

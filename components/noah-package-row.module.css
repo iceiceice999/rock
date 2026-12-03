@@ -58,9 +58,43 @@
 .stepFacts dt { color: var(--noah-theme-muted, #71717a); }
 .stepFacts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .privacy { margin: 12px 0 0; color: var(--noah-theme-muted, #71717a); font-size: 12px; line-height: 1.7; }
-.detailActions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.detailActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+
+/* パッケージを動かす所（task 126 の 3.3。components/noah-package-run.tsx）。状態の色は、テーマの値（暗い表示でも読める）。 */
+.runSection { min-width: 0; margin: 28px 0 0; padding-top: 4px; border-top: 1px solid var(--noah-theme-line, #ececef); }
+.runPanel, .startPanel { min-width: 0; }
+.runNote { margin: 8px 0 0; color: var(--noah-theme-muted, #52525b); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.runState { display: block; margin: 0 0 10px; font-size: 15px; font-weight: 750; }
+.runState[data-state="waiting"] { color: var(--noah-theme-link, #913c04); }
+.runState[data-state="succeeded"] { color: var(--noah-theme-success, #1f5a33); }
+.runState[data-state="failed"], .runError { color: var(--noah-theme-danger, #8a3c32); }
+.runError { margin: 8px 0 0; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.runBadge { margin-left: auto; padding: 1px 10px; border: 1px solid currentColor; border-radius: 999px; color: var(--noah-theme-muted, #52525b); font-size: 12px; font-weight: 650; line-height: 1.6; }
+.runBadge[data-state="running"] { color: var(--noah-theme-info, #7546c8); }
+.runBadge[data-state="waiting"] { color: var(--noah-theme-link, #913c04); }
+.runBadge[data-state="succeeded"] { color: var(--noah-theme-success, #1f5a33); }
+.runBadge[data-state="failed"] { color: var(--noah-theme-danger, #8a3c32); }
+.step[data-state="waiting"] { border-color: var(--noah-theme-link, #913c04); }
+.runOutput { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--noah-theme-raised, #f4f1f8); }
+.runOutput p { margin: 0; max-height: 9.6em; overflow: hidden; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.runOutput a { justify-self: start; }
+.waitPanel { display: grid; gap: 10px; min-width: 0; margin: 2px 0 0; padding: 12px; border: 1px dashed var(--noah-theme-link, #913c04); border-radius: 12px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.waitPanel p { margin: 0; }
+.waitPanel .detailActions { margin-top: 0; }
+.needs { display: grid; gap: 10px; margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+.needs p { margin: 0; }
+.needs ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.needs li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 12px; background: var(--noah-theme-panel, #fff); }
+.needs li > span:nth-child(2) { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.needs code { color: var(--noah-theme-muted, #71717a); font-size: 12px; }
+.secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 88px; padding: 0 16px; border: 1px solid var(--noah-theme-line, #d9d4e0); border-radius: 22px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.secondary:hover { background: var(--noah-theme-raised, #f4f1f8); }
+.secondary:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
+button.start { border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.secondary:disabled, button.start:disabled { opacity: .55; cursor: default; }
 @media (max-width: 600px) {
   .stepFacts div { grid-template-columns: 1fr; gap: 0; }
   .detailActions .start { width: 100%; }
+  .detailActions .secondary { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .list { scroll-behavior: auto; } }

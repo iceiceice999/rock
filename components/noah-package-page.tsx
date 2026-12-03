@@ -4,13 +4,14 @@
  * 見せる物: 棚・仕事の名前・何をするか・渡す物と受け取る物・役割ごとの Agent と順番・各 Agent へ送る物・あなたが押す所。
  * 中身は GET /api/noah/shelf?id=（棚が見える人に返る。運営の言葉とカードの工程だけ。接続先の host は出ない）。
  * 札から作る図（explanation）は、審査者か、切り替え NOAH_EXPLAIN_PUBLIC が開いている時だけ返り、その時は下に出す（components/noah-agent-explanation.tsx）。
- * 工程が 1 つのカードは「始める」で、その道具の入力欄を開く（今まで通り、接続して頼む）。工程をつなぐカードを続けて動かすのは task 126 の 3.3。
+ * 工程が 1 つのカードは「始める」で、その道具の入力欄を開く（今まで通り、接続して頼む）。
+ * 工程をつなぐカードは、start を渡した時（components/noah-package-screen.tsx）、下に「このパッケージを始める」を出す（task 126 の 3.3）。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { NOAH_MATERIALS, NOAH_SHELVES, type NoahMaterial } from '@/lib/noah-shelf';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
-import { NOAH_PACKAGE_TEXT, NOAH_SHELF_TEXT, type NoahShelfCardStep } from '@/lib/noah-shelf-view';
+import { NOAH_PACKAGE_RUN_TEXT, NOAH_PACKAGE_TEXT, NOAH_SHELF_TEXT, type NoahShelfCardStep } from '@/lib/noah-shelf-view';
 import { useNoahLocale } from './noah-locale';
 import { NoahExplanationSection } from './noah-agent-explanation';
 import { NoahPackageAgentIcon } from './noah-package-row';
@@ -20,10 +21,12 @@ import row from './noah-package-row.module.css';
 
 type PackageView = {
   id: string; title: string; summary: string; familyId: string; tool: string; explanation?: NoahExplanation;
-  give?: string; get?: string; shelf?: string; steps?: NoahShelfCardStep[];
+  give?: string; get?: string; shelf?: string; steps?: NoahShelfCardStep[]; draft?: boolean;
 };
+/** start に渡す中身（パッケージを動かす所が使う物）。 */
+export type NoahPackageStartDetail = { id: string; title: string; steps: NoahShelfCardStep[]; draft?: boolean };
 
-export default function NoahPackagePage({ id }: { id: string }) {
+export default function NoahPackagePage({ id, start }: { id: string; start?: (detail: NoahPackageStartDetail) => ReactNode }) {
   const { t } = useNoahLocale();
   const [result, setResult] = useState<{ id: string; value: PackageView | null } | null>(null);
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function NoahPackagePage({ id }: { id: string }) {
       {!chained && <div className={row.detailActions}>
         <Link className={row.start} href={`/noah/ready/agent?${new URLSearchParams({ id: pkg.familyId, tool: pkg.tool, from: pkg.id })}`}>{t(NOAH_PACKAGE_TEXT.start)}</Link>
       </div>}
+      {chained && start?.({ id: pkg.id, title: pkg.title, steps, ...(pkg.draft ? { draft: true } : {}) })}
       {pkg.explanation && <NoahExplanationSection explanation={pkg.explanation} summary={pkg.summary} card />}
     </article> : <p className={base.empty}>{t(result?.id === id ? '見つかりません。' : '読み込んでいます…')}</p>}
   </main>;
@@ -80,6 +84,7 @@ function NoahPackageStep({ step, index, give }: { step: NoahShelfCardStep; index
     <dl className={row.stepFacts}>
       <div><dt>{t(NOAH_PACKAGE_TEXT.sendsLabel)}</dt><dd>{sends}</dd></div>
       <div><dt>{t(NOAH_PACKAGE_TEXT.pressLabel)}</dt><dd>{t(press)}</dd></div>
+      {step.alternates && step.alternates.length > 0 && <div><dt>{t(NOAH_PACKAGE_RUN_TEXT.alternates)}</dt><dd>{step.alternates.map((item) => item.name).join('・')}</dd></div>}
     </dl>
   </li>;
 }

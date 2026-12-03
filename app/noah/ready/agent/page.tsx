@@ -1,7 +1,7 @@
 import NoahReadyDetail from '@/components/noah-ready-detail';
 import NoahShelfOpened from '@/components/noah-shelf-opened';
 import NoahTrialEntry from '@/components/noah-trial-entry';
-import NoahPackagePage from '@/components/noah-package-page';
+import NoahPackageScreen from '@/components/noah-package-screen';
 import { noahAgentShareMetadata } from '@/lib/noah-agent-share';
 import { publicNoahShareAgent } from '@/lib/noah-agent-share-server';
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
@@ -17,6 +17,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   const via = typeof params.via === 'string' ? params.via.slice(0, 40) : null;
   const pos = typeof params.pos === 'string' && /^[1-9]\d{0,2}$/u.test(params.pos) ? Number(params.pos) : null;
   // パッケージの中（task 126 の 3.2）。ホームの列・棚のカードから来た時（pos 付き）は、開いた事を数える。
-  if (PACKAGE_ID.test(id)) return <>{pos !== null && <NoahShelfOpened from={id} pos={pos} />}<NoahPackagePage key={id} id={id} /></>;
+  if (PACKAGE_ID.test(id)) return <>{pos !== null && <NoahShelfOpened from={id} pos={pos} />}<NoahPackageScreen key={id} id={id} /></>;
   return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} /></>;
 }

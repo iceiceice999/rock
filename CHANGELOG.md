@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを、単発の一覧の上に 1 列で並べ、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - Noah の棚: Eve の組み方（task 126 の 3.1）を決まった手順にした。仕事の型 9 つの枠に、本番の一覧（494 系列）の道具を、語の一致・成果が返った人数・押すだけ・札のつながりの順で当て、下書き 9 枚（2 工程以上 4 枚）を `data/noah-shelf-eve-packages.json` に置いた。最初のカード 17 枚のうち本番にある Agent は 2 枚だけと分かった（`lib/noah-shelf-assembly.ts`、[spec-110 の 19 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - 道具が11個以上でWorkerの大きさのため足していなかった、掲載中の70系列の道具の一覧（「こんな事を頼めます」）の写しと、道具の説明の日本語の1行261件を足した（[PR #195](https://github.com/iceiceice999/rock/pull/195)）。

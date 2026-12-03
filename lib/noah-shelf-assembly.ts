@@ -271,11 +271,21 @@ export type NoahAssembled = {
   package: NoahPackage;
   /** 枠ごとに当てた道具。 */
   picks: NoahAssemblyPick[];
-  /** 枠ごとの、次の候補（同じ決まりで並べた次の物。多くて NOAH_ASSEMBLY_ALTERNATES 個）。動かす所が、失敗の時に替える。 */
+  /**
+   * 枠ごとの、次の候補（同じ決まりで並べた次の物。多くて NOAH_ASSEMBLY_ALTERNATES 個）。パッケージの工程の alternates にも書く。
+   * 動かす所（task 126 の 3.3）が、同じ Agent を 2 回試してだめな時に、この順で替える。
+   */
   alternates: NoahAssemblyPick[][];
 };
 export type NoahAssemblySkip = { typeId: string; slot: number | null; reason: 'type' | 'no_candidate' | 'chain'; detail: string };
 export const NOAH_ASSEMBLY_ALTERNATES = 2;
+/**
+ * 次の候補に置く道具の決まり（task 126 の 3.3）。替えて同じ仕事ができる物だけにする。
+ * ① 当てた Agent と別の Agent（系列）。同じ系列の別の道具は、Agent が止まった時の替えにならない。
+ * ② 枠の入力が 1 つの値（query・url・key・text）。本人の入力欄そのままの枠（form）は、道具ごとに入力欄が違うので替えない。
+ * ③ 能力の語が、道具の名前と説明に、この数以上当たる。Agent の説明だけで当たった道具は、替えに使わない。
+ */
+export const NOAH_ASSEMBLY_ALTERNATE_HITS = 2;
 
 type Ranked = NoahAssemblyPick & { source: NoahAssemblyTool };
 const keyOf = (item: { familyId: string; tool: string }) => `${item.familyId}\u0000${item.tool}`;
@@ -326,9 +336,18 @@ export function assembleNoahPackages(tools: readonly NoahAssemblyTool[], types: 
     if (failed) { skipped.push(failed); continue; }
     const chain = noahPackageChainProblem([...type.slots[0].consumes], type.slots[type.slots.length - 1].produces, steps);
     if (chain) { skipped.push({ typeId: type.id, slot: type.slots.length - 1, reason: 'chain', detail: chain }); continue; }
-    // 次の候補は、同じ型の別の枠に当てた道具を除いて、前から決まった数だけ。
-    const alternates = rest.map((items) => items.filter((item) => !used.has(keyOf(item))).slice(0, NOAH_ASSEMBLY_ALTERNATES).map(pickOf));
-    assembled.push({ typeId: type.id, package: packageOf(type, steps), picks, alternates });
+    // 次の候補は、同じ型の別の枠に当てた道具を除き、上の決まり（NOAH_ASSEMBLY_ALTERNATE_HITS）に合う物を、前から決まった数だけ。系列は重ねない。
+    const alternates = rest.map((items, index) => {
+      if (type.slots[index].input === 'form') return [];
+      const families = new Set([picks[index].familyId]);
+      return items.filter((item) => {
+        if (used.has(keyOf(item)) || item.toolHits < NOAH_ASSEMBLY_ALTERNATE_HITS || families.has(item.familyId)) return false;
+        families.add(item.familyId);
+        return true;
+      }).slice(0, NOAH_ASSEMBLY_ALTERNATES).map(pickOf);
+    });
+    const written = steps.map((step, index) => (alternates[index].length ? { ...step, alternates: alternates[index].map(({ familyId, tool }) => ({ familyId, tool })) } : step));
+    assembled.push({ typeId: type.id, package: packageOf(type, written), picks, alternates });
   }
   return { assembled, skipped };
 }

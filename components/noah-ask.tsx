@@ -132,10 +132,13 @@ function ToolRow({ tool }: { tool: NoahAskTool }) {
   </>;
 }
 
-/** 道具 1 つの入力欄と「頼む」。 */
-function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host, tool, titled, starter, confirmedHere, onAsked, onChanged }: {
+/** 頼む先を替える時の、送る中身（パッケージを始める時。task 126 の 3.3）。 */
+export type NoahAskSubmit = (operation: string, request: { connectionId: string; form: { tool: string; toolSha256: string; input: Record<string, NoahFieldValue>; confirm?: boolean } }) => Promise<{ status: number; error?: string }>;
+
+/** 道具 1 つの入力欄と「頼む」。sendTo を渡すと、/api/noah/ask の代わりに、それで送る（入力欄・確かめ・送り先の表示は同じ）。 */
+export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host, tool, titled, starter, confirmedHere, onAsked, onChanged, sendTo }: {
   agentId?:string; agentName?:string; connectionId: string; ownerScope: string | null; host: string; tool: NoahAskTool; titled: boolean; confirmedHere: Set<string>;
-  starter: NoahDetailStarter | null; onAsked: (askId: string) => void; onChanged: () => void;
+  starter: NoahDetailStarter | null; onAsked: (askId: string) => void; onChanged: () => void; sendTo?: NoahAskSubmit;
 }) {
   const {t}=useNoahLocale();
 
@@ -179,19 +182,24 @@ function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host, tool,
     const askId = operation.current?.body === content ? operation.current.id : crypto.randomUUID();
     operation.current = { id: askId, body: content };
     try {
-      const response = await fetch('/api/noah/ask', {
-        method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
-        body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
-      });
-      const body = await response.json() as { error?: string };
+      let status: number, failure: string | undefined;
+      if (sendTo) ({ status, error: failure } = await sendTo(askId, request));
+      else {
+        const response = await fetch('/api/noah/ask', {
+          method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
+          body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
+        });
+        const body = await response.json() as { error?: string };
+        status = response.status; failure = body.error;
+      }
       operation.current = null;
-      if (response.status === 202 || response.status === 200) {
+      if (status === 202 || status === 200) {
         setConfirming(null); setNotice('受け付けました。'); onAsked(askId);
         // 成果は、同じ画面の下の「仕事」に届く。頼んだ直後に、そこまで画面を動かす（前は、長い道具の一覧の下まで自分で探す必要があった）。
         if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => document.getElementById('noah-agent-work')?.scrollIntoView?.({
           block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         }));
-      } else setError(body.error ?? NOAH_ASK_TEXT.offline);
+      } else setError(failure ?? NOAH_ASK_TEXT.offline);
     } catch { setError(NOAH_ASK_TEXT.offline); } finally { setBusy(false); }
   }
   function submit() {
