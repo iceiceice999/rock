@@ -191,6 +191,8 @@
   color: var(--noah-theme-muted, #71717a);
   font-weight: 500;
   white-space: normal;
+  /* 狭い画面で折る時は、語の途中（「見 / 込み」）ではなく <wbr> の所で折る。 */
+  word-break: keep-all;
   vertical-align: bottom;
 }
 .form {

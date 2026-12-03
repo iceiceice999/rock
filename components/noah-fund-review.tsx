@@ -112,7 +112,7 @@ function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boole
           <summary>月ごとの見込みと実績（1 人あたり）</summary>
           <div className={`${styles.moreBody} ${styles.tableWrap}`}>
             <table className={styles.table}>
-              <thead><tr><th scope="col">月</th><th scope="col">前までの見込み</th><th scope="col">実績</th><th scope="col">差</th><th scope="col">確定・未確定</th></tr></thead>
+              <thead><tr><th scope="col">月</th><th scope="col">前までの<wbr />見込み</th><th scope="col">実績</th><th scope="col">差</th><th scope="col">確定・<wbr />未確定</th></tr></thead>
               <tbody>
                 {agent.months.map((row) => (
                   <tr key={row.month}>
