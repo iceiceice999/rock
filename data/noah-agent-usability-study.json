@@ -1,0 +1,2653 @@
+{
+ "schema": "noah-agent-usability-study/1",
+ "note": "外で広く使われているエージェント 100 個の調べ（task 149）。読むだけで集め、登録・契約・問い合わせはしていない。数字は各サイトが表示した値で、確かめた日は checkedAt（UTC）。文書: docs/noah/agent-usability-study-20261204.md。",
+ "checkedAt": "2026-12-03",
+ "groups": [
+  {
+   "id": "github-stars",
+   "label": "GitHub の星",
+   "size": 40
+  },
+  {
+   "id": "hf-likes",
+   "label": "Hugging Face のいいね",
+   "size": 30
+  },
+  {
+   "id": "npm-weekly",
+   "label": "npm の先週のダウンロード数",
+   "size": 30
+  }
+ ],
+ "coding": "noahStudyFields（scripts/noah-usability-study.mjs）。公式の 1 行の説明だけを読む。",
+ "items": [
+  {
+   "group": "github-stars",
+   "name": "google-gemini/gemini-cli",
+   "description": "An open-source AI agent that brings the power of Gemini directly into your terminal.",
+   "metric": "stars",
+   "value": 109560,
+   "source": "https://github.com/google-gemini/gemini-cli",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "koala73/worldmonitor",
+   "description": "Open-source real-time global intelligence dashboard, REST API, and MCP server — live geopolitics, conflicts, shipping chokepoints, markets, and country risk.",
+   "metric": "stars",
+   "value": 91453,
+   "source": "https://github.com/koala73/worldmonitor",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "ChromeDevTools/chrome-devtools-mcp",
+   "description": "Chrome DevTools for coding agents",
+   "metric": "stars",
+   "value": 60344,
+   "source": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "DeusData/codebase-memory-mcp",
+   "description": "Local code intelligence for developers and AI agents. Connect code, docs and infrastructure in a persistent graph, with CBM Lens, MCP tools, agent integrations and change-aware test selection.",
+   "metric": "stars",
+   "value": 49558,
+   "source": "https://github.com/DeusData/codebase-memory-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": true,
+    "evidence": true,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "reactive-resume/reactive-resume",
+   "description": "A one-of-a-kind resume builder that keeps your privacy in mind. Completely secure, customizable, portable, open-source and free forever. Try it out today!",
+   "metric": "stars",
+   "value": 46337,
+   "source": "https://github.com/reactive-resume/reactive-resume",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "DayuanJiang/next-ai-draw-io",
+   "description": "Draw and edit draw.io diagrams by chatting with an AI. Web app, desktop app, and an MCP server for Claude Code, Cursor, Codex and VS Code.",
+   "metric": "stars",
+   "value": 37342,
+   "source": "https://github.com/DayuanJiang/next-ai-draw-io",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "github/github-mcp-server",
+   "description": "GitHub's official MCP Server",
+   "metric": "stars",
+   "value": 34941,
+   "source": "https://github.com/github/github-mcp-server",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "mksglu/context-mode",
+   "description": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemini CLI, Copilot CLI and 4 more agents. Zero telemetry.",
+   "metric": "stars",
+   "value": 34722,
+   "source": "https://github.com/mksglu/context-mode",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "assafelovic/gpt-researcher",
+   "description": "An autonomous agent that conducts deep research on any data using any LLM providers",
+   "metric": "stars",
+   "value": 31051,
+   "source": "https://github.com/assafelovic/gpt-researcher",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "yikart/AiToEarn",
+   "description": "Let's use AI to Earn!",
+   "metric": "stars",
+   "value": 29017,
+   "source": "https://github.com/yikart/AiToEarn",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "pascalorg/editor",
+   "description": "Open-source 3D architecture software for AECO, scan-to-BIM. Agent-friendly, browser-first, MCP, CLI.",
+   "metric": "stars",
+   "value": 25969,
+   "source": "https://github.com/pascalorg/editor",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "activepieces/activepieces",
+   "description": "AI Agents & MCPs & AI Workflow Automation • (~400 MCP servers for AI agents) • AI Automation / AI Agent with MCPs • AI Workflows & AI Agents • MCPs for AI Agents",
+   "metric": "stars",
+   "value": 25857,
+   "source": "https://github.com/activepieces/activepieces",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "xerj-org/xerj",
+   "description": "AI search engine and MCP server for bots and agents. One Rust binary indexes code, docs, logs, JSONL/CSV and PDFs for BM25 full-text, vector and hybrid search, code search without grep, agent memory and RAG. Elasticsearch-compatible API; Corpus Hub serves hundreds of reference memory corpora.",
+   "metric": "stars",
+   "value": 23568,
+   "source": "https://github.com/xerj-org/xerj",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": true,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "czlonkowski/n8n-mcp",
+   "description": "MCP server that lets Claude, ChatGPT, Cursor and other AI assistants operate n8n: debug, edit, validate, test and build workflows on any n8n instance",
+   "metric": "stars",
+   "value": 23340,
+   "source": "https://github.com/czlonkowski/n8n-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "Evil0ctal/Douyin_TikTok_Download_API",
+   "description": "🚀 自托管的抖音、TikTok、B 站数据采集与无水印视频下载 API，支持 AI agent 通过 MCP 调用与离线语音转文字，Docker 一键部署。| Self-hosted TikTok, Douyin & Bilibili scraper and no-watermark video downloader — async REST API, MCP server for AI agents, CLI and web console, plus offline speech-to-text for downloaded videos. Self-healing identity pool, PostgreSQL archive, one docker compose up.",
+   "metric": "stars",
+   "value": 21705,
+   "source": "https://github.com/Evil0ctal/Douyin_TikTok_Download_API",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "zhouxiaoka/autoclip",
+   "description": "AutoClip｜The open-source OpusClip alternative — local-first AI clipping & MCP server, zero subscriptions. 一个链接，一键出片。开源 AI 视频剪辑桌面工具，将播客、访谈、课程等长视频自动剪成短视频，生成字幕、封面和发布文案，适配抖音、小红书、TikTok、Reels 与 YouTube Shorts。",
+   "metric": "stars",
+   "value": 21522,
+   "source": "https://github.com/zhouxiaoka/autoclip",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": true,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "apify/apify-mcp-server",
+   "description": "The Apify MCP server enables your AI agents to extract data from social media, search engines, maps, e-commerce sites, or any other website using thousands of ready-made scrapers, crawlers, and automation tools available on the Apify Store.",
+   "metric": "stars",
+   "value": 19141,
+   "source": "https://github.com/apify/apify-mcp-server",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": true,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "nukeop/nuclear",
+   "description": "Streaming music player that finds free music for you",
+   "metric": "stars",
+   "value": 19059,
+   "source": "https://github.com/nukeop/nuclear",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "xpzouying/xiaohongshu-mcp",
+   "description": "MCP for xiaohongshu.com",
+   "metric": "stars",
+   "value": 17462,
+   "source": "https://github.com/xpzouying/xiaohongshu-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "MODSetter/SurfSense",
+   "description": "Air-gapped, private AI for confidential documents. Open-source NotebookLM alternative that runs on your computer. Join our Discord: https://discord.gg/ejRNvftDp9",
+   "metric": "stars",
+   "value": 17323,
+   "source": "https://github.com/MODSetter/SurfSense",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": true,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "triggerdotdev/trigger.dev",
+   "description": "Trigger.dev – build and deploy durable AI agents and workflows",
+   "metric": "stars",
+   "value": 16870,
+   "source": "https://github.com/triggerdotdev/trigger.dev",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "budtmo/docker-android",
+   "description": "Android in docker solution with noVNC supported, video recording, mcp server and AI-agent",
+   "metric": "stars",
+   "value": 16237,
+   "source": "https://github.com/budtmo/docker-android",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "liketrek/TREK",
+   "description": "The most complete open-source travel planner: real-time collaboration, bookings, budgets, packing lists, journals, offline PWA, SSO and an AI-ready MCP server, with planet-wide place search and routing built in.",
+   "metric": "stars",
+   "value": 16110,
+   "source": "https://github.com/liketrek/TREK",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "yusufkaraaslan/Skill_Seekers",
+   "description": "Convert documentation websites, GitHub repositories, and PDFs into Claude AI skills with automatic conflict detection",
+   "metric": "stars",
+   "value": 15406,
+   "source": "https://github.com/yusufkaraaslan/Skill_Seekers",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "tonhowtf/omniget",
+   "description": "Local MCP server that lets Claude Code, Codex, Cursor and Gemini CLI use your own computer and your own logged-in accounts: chats, feeds, browser, files and downloads. Also a free, open source downloader for video, music, torrents and the courses you bought. Everything stays on your machine. Windows, macOS, Linux.",
+   "metric": "stars",
+   "value": 14836,
+   "source": "https://github.com/tonhowtf/omniget",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "OpenByteInc/QuantDinger",
+   "description": "The most complete open-source, self-hosted Agentic Trading OS—AI research, Python strategies, factor discovery, backtesting, optimization, paper/live multi-asset execution, risk controls, monitoring, MCP, and multi-tenant SaaS in one auditable stack.",
+   "metric": "stars",
+   "value": 14187,
+   "source": "https://github.com/OpenByteInc/QuantDinger",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": true,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "0x4m4/hexstrike-ai",
+   "description": "HexStrike AI MCP Agents is an advanced MCP server that lets AI agents (Claude, GPT, Copilot, etc.) autonomously run 150+ cybersecurity tools for automated pentesting, vulnerability discovery, bug bounty automation, and security research. Seamlessly bridge LLMs with real-world offensive security capabilities.",
+   "metric": "stars",
+   "value": 14140,
+   "source": "https://github.com/0x4m4/hexstrike-ai",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "mrexodia/ida-pro-mcp",
+   "description": "AI-powered reverse engineering assistant that bridges IDA Pro with language models through MCP.",
+   "metric": "stars",
+   "value": 13682,
+   "source": "https://github.com/mrexodia/ida-pro-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "ccfos/nightingale",
+   "description": "Open-source, self-hosted alerting for metrics, logs, and databases. Includes a built-in AI agent and MCP server.",
+   "metric": "stars",
+   "value": 13543,
+   "source": "https://github.com/ccfos/nightingale",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "JoeanAmier/XHS-Downloader",
+   "description": "小红书（XiaoHongShu、RedNote）链接提取/作品采集工具",
+   "metric": "stars",
+   "value": 13507,
+   "source": "https://github.com/JoeanAmier/XHS-Downloader",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "tadata-org/fastapi_mcp",
+   "description": "Expose your FastAPI endpoints as Model Context Protocol (MCP) tools, with Auth!",
+   "metric": "stars",
+   "value": 12035,
+   "source": "https://github.com/tadata-org/fastapi_mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "0xJacky/nginx-ui",
+   "description": "Yet another WebUI for Nginx",
+   "metric": "stars",
+   "value": 11941,
+   "source": "https://github.com/0xJacky/nginx-ui",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "trailhq/Trail-Code",
+   "description": "One shared memory for every coding agent on your team. Claude Code, Cursor and Codex get a map of your code and your team's past decisions, so they pick up where you left off.",
+   "metric": "stars",
+   "value": 11596,
+   "source": "https://github.com/trailhq/Trail-Code",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "xinnan-tech/xiaozhi-esp32-server",
+   "description": "本项目为xiaozhi-esp32提供后端服务，帮助您快速搭建ESP32设备控制服务器。Backend service for xiaozhi-esp32, helps you quickly build an ESP32 device control server.",
+   "metric": "stars",
+   "value": 11494,
+   "source": "https://github.com/xinnan-tech/xiaozhi-esp32-server",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "Agents365-ai/drawio-skill",
+   "description": "Agent skill that turns natural language, code, Terraform/K8s, SQL, OpenAPI, AsyncAPI, Protobuf and GraphQL sources into editable, tested draw.io architecture diagrams: incremental sync, multi-view projection, drift diff, CI architecture tests, whiteboard derasterize, interactive HTML/PPTX/Mermaid exports.",
+   "metric": "stars",
+   "value": 11109,
+   "source": "https://github.com/Agents365-ai/drawio-skill",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "mobile-next/mobile-mcp",
+   "description": "Mobile MCP: let AI agents drive your iOS and Android apps. MCP server for simulators, emulators and real devices. Works with Claude Code, Codex, Cursor and any MCP client.",
+   "metric": "stars",
+   "value": 11099,
+   "source": "https://github.com/mobile-next/mobile-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "Ryze-AI-Adgent/open-seo-mcp-claude-skills",
+   "description": "Claude skills for SEO audits, keyword research, rank tracking, and AI referral analysis using the Ryze AI MCP connector.",
+   "metric": "stars",
+   "value": 11073,
+   "source": "https://github.com/Ryze-AI-Adgent/open-seo-mcp-claude-skills",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "mutonby/openshorts",
+   "description": "Open source AI clip generator: turns long videos into viral 9:16 shorts with AI moment detection, face tracking, subtitles and dubbing. Self-host free with Docker (MIT), or use the cloud with GPU speed from $12/mo. MCP server and API for AI agents.",
+   "metric": "stars",
+   "value": 10225,
+   "source": "https://github.com/mutonby/openshorts",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "awslabs/mcp",
+   "description": "Open source MCP Servers for AWS",
+   "metric": "stars",
+   "value": 9990,
+   "source": "https://github.com/awslabs/mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "github-stars",
+   "name": "openstatusHQ/openstatus",
+   "description": "Open-source status page, incident response and uptime monitoring",
+   "metric": "stars",
+   "value": 9296,
+   "source": "https://github.com/openstatusHQ/openstatus",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "mrfakename/Z-Image-Turbo",
+   "description": "Z Image Turbo",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 3896,
+   "source": "https://huggingface.co/spaces/mrfakename/Z-Image-Turbo",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+   "description": "generate a video from an image with a text prompt",
+   "metric": "likes",
+   "value": 3853,
+   "source": "https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "r3gm/wan2-2-fp8da-aoti-preview",
+   "description": "generate a video from an image with a text prompt",
+   "metric": "likes",
+   "value": 3269,
+   "source": "https://huggingface.co/spaces/r3gm/wan2-2-fp8da-aoti-preview",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "not-lain/background-removal",
+   "description": "Background Removal",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 3005,
+   "source": "https://huggingface.co/spaces/not-lain/background-removal",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "fffiloni/diffusers-image-outpaint",
+   "description": "Easily expand image boundaries",
+   "metric": "likes",
+   "value": 2563,
+   "source": "https://huggingface.co/spaces/fffiloni/diffusers-image-outpaint",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "linoyts/Qwen-Image-Edit-Angles",
+   "description": "Fast 4 step inference with Qwen Image Edit 2509",
+   "metric": "likes",
+   "value": 2270,
+   "source": "https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-Angles",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "r3gm/wan2-2-fp8da-aoti-preview2",
+   "description": "generate a video from an image with a text prompt",
+   "metric": "likes",
+   "value": 2099,
+   "source": "https://huggingface.co/spaces/r3gm/wan2-2-fp8da-aoti-preview2",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "mediasynthesismuseum/stable-video-diffusion",
+   "description": "Stable Video Diffusion 1.1",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 2046,
+   "source": "https://huggingface.co/spaces/mediasynthesismuseum/stable-video-diffusion",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "Tongyi-MAI/Z-Image-Turbo",
+   "description": "Z Image Turbo",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 1944,
+   "source": "https://huggingface.co/spaces/Tongyi-MAI/Z-Image-Turbo",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "ResembleAI/Chatterbox",
+   "description": "Expressive Zeroshot TTS",
+   "metric": "likes",
+   "value": 1769,
+   "source": "https://huggingface.co/spaces/ResembleAI/Chatterbox",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "black-forest-labs/FLUX.1-Kontext-Dev",
+   "description": "Kontext image editing on FLUX[dev]",
+   "metric": "likes",
+   "value": 1675,
+   "source": "https://huggingface.co/spaces/black-forest-labs/FLUX.1-Kontext-Dev",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "Lightricks/ltx-video-distilled",
+   "description": "ultra-fast video model, LTX 0.9.8 13B distilled",
+   "metric": "likes",
+   "value": 1640,
+   "source": "https://huggingface.co/spaces/Lightricks/ltx-video-distilled",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "multimodalart/wan2-1-fast",
+   "description": "Wan2.1 Fast",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 1632,
+   "source": "https://huggingface.co/spaces/multimodalart/wan2-1-fast",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "prithivMLmods/FireRed-Image-Edit-1.0-Fast",
+   "description": "FireRed-Image-Edit × Qwen-Image-Edit-Rapid (Transformers)",
+   "metric": "likes",
+   "value": 1595,
+   "source": "https://huggingface.co/spaces/prithivMLmods/FireRed-Image-Edit-1.0-Fast",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "kulkas2pintu/wan777",
+   "description": "generate a video from an image with a text prompt",
+   "metric": "likes",
+   "value": 1515,
+   "source": "https://huggingface.co/spaces/kulkas2pintu/wan777",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "fffiloni/CLIP-Interrogator-2",
+   "description": "CLIP Interrogator 2",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 1370,
+   "source": "https://huggingface.co/spaces/fffiloni/CLIP-Interrogator-2",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "prithivMLmods/FLUX-LoRA-DLC",
+   "description": "270+ Impressive LoRAs for Flux.1",
+   "metric": "likes",
+   "value": 1278,
+   "source": "https://huggingface.co/spaces/prithivMLmods/FLUX-LoRA-DLC",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "hugging-apps/bfs-best-face-swap",
+   "description": "Head swap with the BFS LoRA on Qwen-Image-2.1 (+turbo)",
+   "metric": "likes",
+   "value": 1062,
+   "source": "https://huggingface.co/spaces/hugging-apps/bfs-best-face-swap",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "black-forest-labs/FLUX.2-klein-9B",
+   "description": "FLUX.2 [Klein] 9B",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 947,
+   "source": "https://huggingface.co/spaces/black-forest-labs/FLUX.2-klein-9B",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "hf-audio/whisper-large-v3",
+   "description": "Whisper Large V3",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 868,
+   "source": "https://huggingface.co/spaces/hf-audio/whisper-large-v3",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "trellis-community/TRELLIS",
+   "description": "Scalable and Versatile 3D Generation from images",
+   "metric": "likes",
+   "value": 866,
+   "source": "https://huggingface.co/spaces/trellis-community/TRELLIS",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "kulkas2pintu/QWEN_EDIT_IMAGE",
+   "description": "AnyPose pose still with a strong pose-reference lock",
+   "metric": "likes",
+   "value": 767,
+   "source": "https://huggingface.co/spaces/kulkas2pintu/QWEN_EDIT_IMAGE",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "huggingface-projects/ai-video-composer",
+   "description": "Describe what you want, AI writes the FFMPEG command",
+   "metric": "likes",
+   "value": 665,
+   "source": "https://huggingface.co/spaces/huggingface-projects/ai-video-composer",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "fffiloni/LatentSync",
+   "description": "Audio Conditioned LipSync with Latent Diffusion Models",
+   "metric": "likes",
+   "value": 635,
+   "source": "https://huggingface.co/spaces/fffiloni/LatentSync",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "fffiloni/Image-to-Story",
+   "description": "Image To Story",
+   "titleOnly": true,
+   "metric": "likes",
+   "value": 610,
+   "source": "https://huggingface.co/spaces/fffiloni/Image-to-Story",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "prithivMLmods/FLUX-LoRA-DLC2",
+   "description": "100+ Impressive LoRA's For Flux.1",
+   "metric": "likes",
+   "value": 589,
+   "source": "https://huggingface.co/spaces/prithivMLmods/FLUX-LoRA-DLC2",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "fffiloni/image-to-music-v2",
+   "description": "Get a music sample inspired by the mood of an image",
+   "metric": "likes",
+   "value": 578,
+   "source": "https://huggingface.co/spaces/fffiloni/image-to-music-v2",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "hysts/Shap-E",
+   "description": "text-to-3D & image-to-3D",
+   "metric": "likes",
+   "value": 560,
+   "source": "https://huggingface.co/spaces/hysts/Shap-E",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "alexnasa/ltx-2-TURBO",
+   "description": "Fast high quality video with audio generation",
+   "metric": "likes",
+   "value": 559,
+   "source": "https://huggingface.co/spaces/alexnasa/ltx-2-TURBO",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "hf-likes",
+   "name": "ResembleAI/chatterbox-turbo-demo",
+   "description": "Chatterbox Turbo Demo",
+   "metric": "likes",
+   "value": 548,
+   "source": "https://huggingface.co/spaces/ResembleAI/chatterbox-turbo-demo",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "rea-agents",
+   "description": "Reverse engineer anything from your terminal or agent with one CLI and MCP server.",
+   "metric": "weekly-downloads",
+   "value": 285256,
+   "source": "https://www.npmjs.com/package/rea-agents",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@bytebase/dbhub",
+   "description": "Token-efficient database MCP server for PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, ClickHouse, SQLite",
+   "metric": "weekly-downloads",
+   "value": 192409,
+   "source": "https://www.npmjs.com/package/@bytebase/dbhub",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@zereight/mcp-gitlab",
+   "description": "GitLab MCP server for projects, merge requests, issues, pipelines, wiki, releases, and more",
+   "metric": "weekly-downloads",
+   "value": 165404,
+   "source": "https://www.npmjs.com/package/@zereight/mcp-gitlab",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": true,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "kordoc",
+   "description": "Parse Korean documents (HWP3-5, HWPX, HWPML, PDF, XLS(X), DOCX) to Markdown — CLI + MCP server with lossless patch/roundtrip, form-filler, document diff, print & layout-preserving SVG renderer",
+   "metric": "weekly-downloads",
+   "value": 134670,
+   "source": "https://www.npmjs.com/package/kordoc",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@imgly/codesign-mcp",
+   "description": "A real design engine for your AI agent: generate designs, print-ready PDFs and videos with audio, over MCP.",
+   "metric": "weekly-downloads",
+   "value": 94869,
+   "source": "https://www.npmjs.com/package/@imgly/codesign-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@yawlabs/ctxlint",
+   "description": "Linter for AI agent context files and MCP configs: CLAUDE.md, AGENTS.md, .cursorrules, .mcp.json - catches broken paths, wrong commands, leaked secrets",
+   "metric": "weekly-downloads",
+   "value": 41040,
+   "source": "https://www.npmjs.com/package/@yawlabs/ctxlint",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@serdnaley/metabase-mcp",
+   "description": "Headless MCP server for Metabase: API-key auth (no OAuth), stdio or HTTP, 178 tools with toolsets, works on every Metabase tier",
+   "metric": "weekly-downloads",
+   "value": 37189,
+   "source": "https://www.npmjs.com/package/@serdnaley/metabase-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "dsh-windows-parallel-mcp",
+   "description": "Drive a Windows window quietly by default and visibly on request: one tool, eleven actions (windows, status, click, type, focus, snapshot, screenshot, preview, launch, clipboard, window), a channel decision table that prefers the quiet door, a bounded sel",
+   "metric": "weekly-downloads",
+   "value": 35774,
+   "source": "https://www.npmjs.com/package/dsh-windows-parallel-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@bitbonsai/mcpvault",
+   "description": "Universal AI bridge for Obsidian vaults - connect any MCP-compatible assistant",
+   "metric": "weekly-downloads",
+   "value": 35220,
+   "source": "https://www.npmjs.com/package/@bitbonsai/mcpvault",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "ffmpeg-skill",
+   "description": "Agent Skill that gives coding agents (Claude Code, Cursor, Codex) a local video editor: 41 FFmpeg tools with a machine-readable contract, contract-derived MCP server, FFmpeg capability detection, probe-first / verify-last workflow. Cut, join, silence remo",
+   "metric": "weekly-downloads",
+   "value": 26991,
+   "source": "https://www.npmjs.com/package/ffmpeg-skill",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": true,
+    "route": true,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "12306-mcp",
+   "description": "This is a 12306 ticket search server based on the Model Context Protocol (MCP).",
+   "metric": "weekly-downloads",
+   "value": 23954,
+   "source": "https://www.npmjs.com/package/12306-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@benborla29/mcp-server-mysql",
+   "description": "MCP server for interacting with MySQL databases with write operations support",
+   "metric": "weekly-downloads",
+   "value": 21599,
+   "source": "https://www.npmjs.com/package/@benborla29/mcp-server-mysql",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@docmd/core",
+   "description": "Documentation compiler for humans and machines. One Markdown source, one command — generates website, search, AI context, and knowledge formats together.",
+   "metric": "weekly-downloads",
+   "value": 21067,
+   "source": "https://www.npmjs.com/package/@docmd/core",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "mcp-brave-search",
+   "description": "Brave Search MCP Server - Web and News Search via stdio",
+   "metric": "weekly-downloads",
+   "value": 19464,
+   "source": "https://www.npmjs.com/package/mcp-brave-search",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@dangahagan/weather-mcp",
+   "description": "MCP server giving AI assistants 19 weather tools with zero API keys: global forecasts, current conditions, alerts, air quality, marine conditions, lightning detection, radar imagery, river levels, wildfire tracking, and historical weather back to 1940. Bu",
+   "metric": "weekly-downloads",
+   "value": 19338,
+   "source": "https://www.npmjs.com/package/@dangahagan/weather-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@nanonets/graft",
+   "description": "Build a repo's context graph as a folder of linked markdown files: a local, regenerable cache that every query keeps in sync with your code.",
+   "metric": "weekly-downloads",
+   "value": 19071,
+   "source": "https://www.npmjs.com/package/@nanonets/graft",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@aashari/mcp-server-atlassian-jira",
+   "description": "Node.js/TypeScript MCP server for Atlassian Jira. Equips AI systems (LLMs) with tools to list/get projects, search/get issues (using JQL/ID), and view dev info (commits, PRs). Connects AI capabilities directly into Jira project management and issue tracki",
+   "metric": "weekly-downloads",
+   "value": 17220,
+   "source": "https://www.npmjs.com/package/@aashari/mcp-server-atlassian-jira",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "tokensafe",
+   "description": "TokenSafe cuts what your agent reads, Sextant checks the running app, Review Gatekeeper gates the merge. One local install.",
+   "metric": "weekly-downloads",
+   "value": 16785,
+   "source": "https://www.npmjs.com/package/tokensafe",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@next-ai-drawio/mcp-server",
+   "description": "draw.io MCP server for Claude Code, Cursor, Codex and VS Code: the AI draws on a live browser canvas you can also edit by hand, with versions and undo",
+   "metric": "weekly-downloads",
+   "value": 16227,
+   "source": "https://www.npmjs.com/package/@next-ai-drawio/mcp-server",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "comfyui-mcp",
+   "description": "Local-first, agent-native control plane for ComfyUI — MCP server + autonomous sidebar agent that drives your live graph in natural language on ANY LLM: Claude/ChatGPT/Gemini on your subscription (no API key), free local models via Ollama (fully offline),",
+   "metric": "weekly-downloads",
+   "value": 13707,
+   "source": "https://www.npmjs.com/package/comfyui-mcp",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": true,
+    "route": false,
+    "parts": true,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "mcp-tenant-isolation",
+   "description": "Static analysis scanner for MCP server code and multi-tenant SaaS applications. 57 deterministic rules covering tenant isolation, tool visibility, cache key scoping, RLS, IDOR, and credential vault isolation. MCP server for AI agent integration.",
+   "metric": "weekly-downloads",
+   "value": 12911,
+   "source": "https://www.npmjs.com/package/mcp-tenant-isolation",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": true
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "bla-agents",
+   "description": "BLA (Blind LLM Agents) — Adversarial defense shield that protects binaries, Electron apps, JS bundles, Python, WebAssembly, SQLite, AI Models, and Android DEX/IL2CPP against AI reverse-engineering agents like REA.",
+   "metric": "weekly-downloads",
+   "value": 12115,
+   "source": "https://www.npmjs.com/package/bla-agents",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "ai-appsec",
+   "description": "Audit AI applications and agents for security risks before commit, PR, merge, or deployment. Deterministic findings with coverage and evidence receipts.",
+   "metric": "weekly-downloads",
+   "value": 11594,
+   "source": "https://www.npmjs.com/package/ai-appsec",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "hermoso",
+   "description": "AI marketing agent and AI ad generator, run from your own AI agent. 1,800+ tools. Start free: 160+ free credits, no card. No markup on models. Publishing, scheduling, ad campaign management, comments, DMs and analytics cost no credits on any plan; Free in",
+   "metric": "weekly-downloads",
+   "value": 11469,
+   "source": "https://www.npmjs.com/package/hermoso",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": true,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@ironbee-ai/cli",
+   "description": "The CLI for IronBee — Verification and Intelligence Layer for Agentic Development",
+   "metric": "weekly-downloads",
+   "value": 10759,
+   "source": "https://www.npmjs.com/package/@ironbee-ai/cli",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@ironbee-ai/devtools",
+   "description": "MCP Server and CLI for IronBee DevTools",
+   "metric": "weekly-downloads",
+   "value": 10458,
+   "source": "https://www.npmjs.com/package/@ironbee-ai/devtools",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@microsoft/workiq",
+   "description": "MCP server for Microsoft 365 Copilot",
+   "metric": "weekly-downloads",
+   "value": 10449,
+   "source": "https://www.npmjs.com/package/@microsoft/workiq",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@dallay/agentsync",
+   "description": "A fast CLI tool to sync AI agent configurations and MCP servers across Claude, Copilot, Cursor, and more using symbolic links.",
+   "metric": "weekly-downloads",
+   "value": 10140,
+   "source": "https://www.npmjs.com/package/@dallay/agentsync",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "semiotic",
+   "description": "Verified generative visualization for React and agents, with deterministic chart validation, repair, rendering evidence, and MCP.",
+   "metric": "weekly-downloads",
+   "value": 9958,
+   "source": "https://www.npmjs.com/package/semiotic",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": true,
+    "trigger": false,
+    "scope": false,
+    "route": false,
+    "parts": false,
+    "tailoring": false,
+    "inputs": false
+   }
+  },
+  {
+   "group": "npm-weekly",
+   "name": "@pushary/agent-hooks",
+   "description": "Human-in-the-loop (HITL) for AI agents: ask a person for approvals or answers by push notification. One command connects Claude Code, Codex, Cursor, Gemini CLI and more.",
+   "metric": "weekly-downloads",
+   "value": 8535,
+   "source": "https://www.npmjs.com/package/@pushary/agent-hooks",
+   "checkedAt": "2026-12-03",
+   "fields": {
+    "pain": false,
+    "evidence": false,
+    "trigger": true,
+    "scope": false,
+    "route": false,
+    "parts": true,
+    "tailoring": false,
+    "inputs": true
+   }
+  }
+ ],
+ "summary": {
+  "total": 100,
+  "written": {
+   "pain": 4,
+   "evidence": 15,
+   "trigger": 9,
+   "scope": 14,
+   "route": 9,
+   "parts": 32,
+   "tailoring": 16,
+   "inputs": 40
+  },
+  "groups": {
+   "github-stars": {
+    "count": 40,
+    "fields": {
+     "pain": {
+      "written": 4,
+      "medianIfWritten": 22545,
+      "medianIfNot": 16173.5
+     },
+     "evidence": {
+      "written": 8,
+      "medianIfWritten": 14796.5,
+      "medianIfNot": 17392.5
+     },
+     "trigger": {
+      "written": 5,
+      "medianIfWritten": 14187,
+      "medianIfNot": 17462
+     },
+     "scope": {
+      "written": 10,
+      "medianIfWritten": 19422.5,
+      "medianIfNot": 16553.5
+     },
+     "route": {
+      "written": 6,
+      "medianIfWritten": 18005.5,
+      "medianIfNot": 16780
+     },
+     "parts": {
+      "written": 20,
+      "medianIfWritten": 20331.5,
+      "medianIfNot": 16173.5
+     },
+     "tailoring": {
+      "written": 10,
+      "medianIfWritten": 18232,
+      "medianIfNot": 16553.5
+     },
+     "inputs": {
+      "written": 17,
+      "medianIfWritten": 16237,
+      "medianIfNot": 17462
+     }
+    }
+   },
+   "hf-likes": {
+    "count": 30,
+    "fields": {
+     "pain": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "evidence": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "trigger": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "scope": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "route": {
+      "written": 1,
+      "medianIfWritten": 2270,
+      "medianIfNot": 1370
+     },
+     "parts": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "tailoring": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 1442.5
+     },
+     "inputs": {
+      "written": 14,
+      "medianIfWritten": 1617.5,
+      "medianIfNot": 1112.5
+     }
+    }
+   },
+   "npm-weekly": {
+    "count": 30,
+    "fields": {
+     "pain": {
+      "written": 0,
+      "medianIfWritten": null,
+      "medianIfNot": 19204.5
+     },
+     "evidence": {
+      "written": 7,
+      "medianIfWritten": 19338,
+      "medianIfNot": 19071
+     },
+     "trigger": {
+      "written": 4,
+      "medianIfWritten": 15403.5,
+      "medianIfNot": 19267.5
+     },
+     "scope": {
+      "written": 4,
+      "medianIfWritten": 17928,
+      "medianIfNot": 19401
+     },
+     "route": {
+      "written": 2,
+      "medianIfWritten": 96197.5,
+      "medianIfNot": 18145.5
+     },
+     "parts": {
+      "written": 12,
+      "medianIfWritten": 18279,
+      "medianIfNot": 20069
+     },
+     "tailoring": {
+      "written": 6,
+      "medianIfWritten": 17928,
+      "medianIfNot": 19401
+     },
+     "inputs": {
+      "written": 9,
+      "medianIfWritten": 19071,
+      "medianIfNot": 19338
+     }
+    }
+   }
+  }
+ },
+ "comparisons": {
+  "noahShelf": {
+   "text": "products[].summary",
+   "asOf": "2026-11-22",
+   "count": 786,
+   "written": {
+    "pain": 0,
+    "evidence": 162,
+    "trigger": 7,
+    "scope": 189,
+    "route": 37,
+    "parts": 105,
+    "tailoring": 131,
+    "inputs": 310
+   },
+   "source": "本番の /api/noah/agent-registry（2026-12-04 05 時台の日本時間に取得）。summary は Noah が調べた時の覚え書きで、提供元の説明ではない。"
+  },
+  "partCards": {
+   "text": "cards[].description",
+   "count": 242,
+   "written": {
+    "pain": 17,
+    "evidence": 71,
+    "trigger": 34,
+    "scope": 19,
+    "route": 12,
+    "parts": 18,
+    "tailoring": 12,
+    "inputs": 83
+   },
+   "source": "data/noah-part-cards.json（2026-12-04）。description は提供元が道具に書いた説明。"
+  }
+ },
+ "handCheck": {
+  "reader": "Claude（語の表を書いた者と同じ。独立した読み手ではない）",
+  "method": "100 件の並びの 3 番目から 5 個おき（index 2, 7, …, 97）の 20 件を、公式の 1 行の説明だけで読み、8 つの欄を手で判定した。表の結果は見た後に読んだ。",
+  "readAt": "2026-12-04",
+  "items": [
+   {
+    "index": 2,
+    "name": "ChromeDevTools/chrome-devtools-mcp",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "Chrome DevTools という外の物の名前がある。"
+   },
+   {
+    "index": 7,
+    "name": "mksglu/context-mode",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": true,
+     "evidence": false,
+     "trigger": false,
+     "scope": true,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "「道具の出力で、コーディングエージェントの文脈を埋めない」は消す困りごと。local・Sandbox・Zero telemetry は範囲。your は、その人用の調整ではない。"
+   },
+   {
+    "index": 12,
+    "name": "xerj-org/xerj",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "「grep 無しで」は機能の比べで、誰の困りごとかは言っていない。agent memory は、人の好みの記憶ではない。"
+   },
+   {
+    "index": 17,
+    "name": "nukeop/nuclear",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "「無料の音楽を探す」は何をするかで、困りごとではない。"
+   },
+   {
+    "index": 22,
+    "name": "liketrek/TREK",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "real-time collaboration はきっかけではなく、offline PWA は触る範囲の決まりではない。"
+   },
+   {
+    "index": 27,
+    "name": "mrexodia/ida-pro-mcp",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "IDA Pro という外の物の名前がある。"
+   },
+   {
+    "index": 32,
+    "name": "trailhq/Trail-Code",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": true,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": true,
+     "inputs": true
+    },
+    "note": "「中断した所から続けられる」は、毎回説明し直す困りごとを言っている。チームの過去の決定は、その人たち用の調整。"
+   },
+   {
+    "index": 37,
+    "name": "mutonby/openshorts",
+    "group": "github-stars",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": true,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "Self-host は手元で動かす範囲。moment detection は機能で、確かめられる証拠ではない。"
+   },
+   {
+    "index": 42,
+    "name": "r3gm/wan2-2-fp8da-aoti-preview",
+    "group": "hf-likes",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "画像と文で動画を作る。入れる物だけ。"
+   },
+   {
+    "index": 47,
+    "name": "mediasynthesismuseum/stable-video-diffusion",
+    "group": "hf-likes",
+    "titleOnly": true,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "題だけ（説明が無い）。"
+   },
+   {
+    "index": 52,
+    "name": "multimodalart/wan2-1-fast",
+    "group": "hf-likes",
+    "titleOnly": true,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "題だけ（説明が無い）。"
+   },
+   {
+    "index": 57,
+    "name": "hugging-apps/bfs-best-face-swap",
+    "group": "hf-likes",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "BFS LoRA・Qwen-Image という部品の名前がある。何を入れるかは書いていない。"
+   },
+   {
+    "index": 62,
+    "name": "huggingface-projects/ai-video-composer",
+    "group": "hf-likes",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "「したい事を書く」は入れる物、FFMPEG は部品。"
+   },
+   {
+    "index": 67,
+    "name": "hysts/Shap-E",
+    "group": "hf-likes",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "文と画像から 3D。入れる物だけ。"
+   },
+   {
+    "index": 72,
+    "name": "@zereight/mcp-gitlab",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "GitLab という外の物の名前。pipelines は CI の物の種類で、道筋ではない。"
+   },
+   {
+    "index": 77,
+    "name": "dsh-windows-parallel-mcp",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "Windows の窓を操作する。部品は Windows。"
+   },
+   {
+    "index": 82,
+    "name": "@docmd/core",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "Markdown が入れる物。source は「元の文」で、出典ではない。"
+   },
+   {
+    "index": 87,
+    "name": "tokensafe",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": true,
+     "trigger": false,
+     "scope": true,
+     "route": true,
+     "parts": false,
+     "tailoring": false,
+     "inputs": false
+    },
+    "note": "読む量を削る → 動くアプリを確かめる → マージの前に止める、の 3 段は道筋。local install は範囲。"
+   },
+   {
+    "index": 92,
+    "name": "ai-appsec",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": true,
+     "evidence": true,
+     "trigger": true,
+     "scope": false,
+     "route": false,
+     "parts": false,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "「出す前の安全の危険」は消す困りごと。evidence receipts は証拠。commit・PR・merge の前は、動くきっかけ。"
+   },
+   {
+    "index": 97,
+    "name": "@dallay/agentsync",
+    "group": "npm-weekly",
+    "titleOnly": false,
+    "hand": {
+     "pain": false,
+     "evidence": false,
+     "trigger": false,
+     "scope": false,
+     "route": false,
+     "parts": true,
+     "tailoring": false,
+     "inputs": true
+    },
+    "note": "Claude・Copilot・Cursor は部品、エージェントの設定は入れる物。"
+   }
+  ],
+  "agreement": {
+   "cells": 160,
+   "same": 132,
+   "describedCells": 144,
+   "describedSame": 116,
+   "byField": {
+    "pain": {
+     "same": 16,
+     "hand": 3,
+     "table": 1
+    },
+    "evidence": {
+     "same": 17,
+     "hand": 2,
+     "table": 3
+    },
+    "trigger": {
+     "same": 18,
+     "hand": 1,
+     "table": 1
+    },
+    "scope": {
+     "same": 18,
+     "hand": 3,
+     "table": 3
+    },
+    "route": {
+     "same": 18,
+     "hand": 1,
+     "table": 1
+    },
+    "parts": {
+     "same": 14,
+     "hand": 11,
+     "table": 5
+    },
+    "tailoring": {
+     "same": 17,
+     "hand": 1,
+     "table": 4
+    },
+    "inputs": {
+     "same": 14,
+     "hand": 9,
+     "table": 7
+    }
+   }
+  }
+ },
+ "rebuild": {
+  "method": "欄から書いた本人の言い方を、Eve の「話から道を出す口」（lib/eve-pain-intake.ts の evePainPlan）に渡し、Noah の棚の部品で道が出るか、出た道が元と同じ証拠を返すかを見た。Eve に新しく作らせる道（LLM で作る）は、この調べでは試していない。",
+  "checkedAt": "2026-12-04",
+  "rows": [
+   {
+    "name": "mcp-brave-search",
+    "group": "npm-weekly",
+    "source": "https://www.npmjs.com/package/mcp-brave-search",
+    "said": "ウェブとニュースを検索したい",
+    "original": "ウェブとニュースの検索結果",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.mappit/mappit#whats_happening",
+     "mcp-registry:ai.e-acc/eacc#eacc_get_latest",
+     "mcp-registry:ai.alphabazaar/arena#get_daily_brief"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "reactive-resume/reactive-resume",
+    "group": "github-stars",
+    "source": "https://github.com/reactive-resume/reactive-resume",
+    "said": "履歴書を作りたい。自分の情報は外に出したくない",
+    "original": "履歴書（自分で作り、手元に置ける）",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.maxcv/resume#score_cv"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "assafelovic/gpt-researcher",
+    "group": "github-stars",
+    "source": "https://github.com/assafelovic/gpt-researcher",
+    "said": "あるテーマを、資料でもウェブでも深く調べてほしい",
+    "original": "調べた結果のまとめ",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.memestack/mcp#search_charts",
+     "mcp-registry:agency.thirdhemisphere/ai-authority-index#list_index_editions",
+     "mcp-registry:ai.keenable/web-search#search_web_pages"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "liketrek/TREK",
+    "group": "github-stars",
+    "source": "https://github.com/liketrek/TREK",
+    "said": "旅行の計画を立てたい。予約・予算・持ち物をまとめたい",
+    "original": "旅行の計画（予約・予算・持ち物）",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.omnitravel/travelmcp-directory#search_travel_tools",
+     "mcp-registry:ai.offerhopper.mcp/german-grocery-assistant#plan_optimal_shopping_route",
+     "mcp-registry:ai.openstays/property-passports#search_stays"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "@dangahagan/weather-mcp",
+    "group": "npm-weekly",
+    "source": "https://www.npmjs.com/package/@dangahagan/weather-mcp",
+    "said": "世界の天気予報と、今の天気を知りたい",
+    "original": "天気予報と今の天気",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.loci-labs/real-world-observations#search_real_world_observations"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "12306-mcp",
+    "group": "npm-weekly",
+    "source": "https://www.npmjs.com/package/12306-mcp",
+    "said": "中国の鉄道の切符を検索したい",
+    "original": "中国の列車の空席と切符",
+    "outcome": "none",
+    "chosen": null,
+    "candidates": [],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "ai-appsec",
+    "group": "npm-weekly",
+    "source": "https://www.npmjs.com/package/ai-appsec",
+    "said": "AI のアプリを出す前に、安全の問題が無いかを点検したい",
+    "original": "安全の点検の結果（根拠付き）",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.intodns/scanner#scan_domain"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "xerj-org/xerj",
+    "group": "github-stars",
+    "source": "https://github.com/xerj-org/xerj",
+    "said": "コードや資料を全部まとめて検索したい",
+    "original": "コードと資料の検索結果",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.memestack/mcp#search_charts",
+     "mcp-registry:agency.thirdhemisphere/ai-authority-index#list_index_editions"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "@zereight/mcp-gitlab",
+    "group": "npm-weekly",
+    "source": "https://www.npmjs.com/package/@zereight/mcp-gitlab",
+    "said": "GitLab のマージリクエストや課題をまとめて見たい",
+    "original": "GitLab の課題・マージリクエスト",
+    "outcome": "none",
+    "chosen": null,
+    "candidates": [],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   },
+   {
+    "name": "not-lain/background-removal",
+    "group": "hf-likes",
+    "source": "https://huggingface.co/spaces/not-lain/background-removal",
+    "said": "写真の背景を消したい",
+    "original": "背景を消した画像",
+    "outcome": "asked",
+    "chosen": null,
+    "candidates": [
+     "mcp-registry:ai.idphoto/mcp#list_photo_specs",
+     "mcp-registry:ai.duskly/duskly#duskly_list_prohibited_alterations",
+     "mcp-registry:ai.kavel/kavel-mcp#find_kavel_tool"
+    ],
+    "sameEvidence": "道が出ない（自分では選ばない）ので、証拠も出ない。"
+   }
+  ]
+ }
+}

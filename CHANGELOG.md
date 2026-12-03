@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- 困りごとから選ぶ入口（task 148、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。外で広く使われているエージェント 100 個の調べ（task 149）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)。公開の前）。
 - Noah の全エージェントの検査（task 146）を道具の一覧で実行し、動いた道具が 133 件から 255 件、棚の利用可能が 0 件から 4 件になった。入口の許可表をデータ（`data/noah-reviewed-endpoints.json`）へ移し、毎日の確かめ（`scripts/noah-prod-keepalive.mjs`）を足した。エージェントエンジニアリングの決まりを式（`lib/eve-agent-ecosystem.ts`）にし、動いた道具の部品のカード 191 枚と、Eve の声の会話（端末内、割り込み）を足した。棚の GitHub の 534 件などは未検査（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)）。
 
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。

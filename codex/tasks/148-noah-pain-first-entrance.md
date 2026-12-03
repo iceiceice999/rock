@@ -30,3 +30,18 @@ Noah の入口を、エージェントの棚だけでなく「困りごと」か
 - 声や LLM の答えを、実行の承認にしない。お金・外への送信・登録は、本人が押す。
 - 推測で `pain` を書かない。分からない物は `null`。
 - 分け前の計算（`eveSplitAuthorShare`）は、この task では台帳と Wallet につながない。
+
+## 状態（2026-12-04、Claude）
+
+| やる事 | 状態 |
+| --- | --- |
+| 0. 入力が要る道具を確かめる | 済み。表（`data/noah-tool-probe-inputs.json`）の 55 件を本番の Noah 経由で 1 回ずつ呼び、51 件が動いた。本番の一覧で「動いた」は 307 件 |
+| 1. 部品のカードに `pain` と `evidence` を書く | 済み。242 枚のうち `pain` 140 枚、`evidence` 68 枚。残りは `null` |
+| 2. 話した文から欄を埋める口 | 済み（`lib/eve-pain-intake.ts`）。分数・回数・自分でやりたい事を読み、合う部品のカードから `have`・`want` を決める。Eve の相談の案（`lib/eve-consultation-proposal.ts` の `scheme`）への記入は、まだ |
+| 3. 空いた欄を `eveNextQuestion` で選んで聞く | 済み。道が変わらない欄を聞いた回数 0（試験）。合う部品が弱い時は、近い物と「どれも違う」を出す（[07](../../docs/structure/07-decisions-from-minutes.md) の 2026-12-04 06 時の行） |
+| 4. 「自分でやると 1 回◯分 → この道だと◯分」 | 済み |
+| 5. ホームに「困りごとから選ぶ」 | 済み（`/noah/pain`。ホームのタイムラインの並びの先頭から入る） |
+| 6. 負の台帳の保存 | 済み。R2 の 1 つの物（`noah/pain-ledger/v1.json`）に保存し、D1 の表は足していない。応答に本人の id は出ない（試験） |
+
+試験: `tests/eve-pain-intake.test.mjs`（10 本）、`tests/eve-pain-match-precision.test.mjs`（8 本）、`tests/noah-pain-ledger.test.mjs`（5 本）、`tests/eve-voice-install.test.mjs`（3 本）。画面は 390 px と 1280 px で、はみ出し 0・44 px より小さい押す所 0・ページの誤り 0（ローカルの開発用の起動で確かめた。公開の前）。
+

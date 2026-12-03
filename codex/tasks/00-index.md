@@ -176,10 +176,10 @@
 | 144 | [144-noah-continuous-work.md](144-noah-continuous-work.md) | 予定実行・画面外通知・OAuth更新・環境に合う候補選定。task143の残る4機能 | ✅ 実装・追加27試験成功。ビルド/APIを含むverify後半も成功。GitHub全体CIはPR記録。[PR #123](https://github.com/iceiceice999/rock/pull/123)。本番v273で予定・通知有効。OAuth接続先の本番登録は[PR #135](https://github.com/iceiceice999/rock/pull/135) |
 
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
-| 146 | [146-noah-agents-all-usable.md](146-noah-agents-all-usable.md) | Noah の棚 786 件と道具の一覧を 1 件ずつ実際に動かし、全件の状態を確定して「使える」表示を実際と合わせる | 進行中。道具の一覧は全件に結果が付いた（動いた 255 件）。棚は Hugging Face の 155 件の状態と、利用可能 4 件まで。GitHub の 534 件などは未検査。[記録](../../docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184) |
+| 146 | [146-noah-agents-all-usable.md](146-noah-agents-all-usable.md) | Noah の棚 786 件と道具の一覧を 1 件ずつ実際に動かし、全件の状態を確定して「使える」表示を実際と合わせる | 進行中。道具の一覧は全件に結果が付いた（本番の「動いた」307 件。入力の要る道具は表の 55 件のうち 51 件が動いた）。部品のカード 242 枚（困りごと 140 枚）。棚は Hugging Face の 155 件の状態と、利用可能 3 件（2026-12-04 06 時）まで。GitHub の 534 件などは未検査。[記録](../../docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184) |
 
 
 | 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |
-| 148 | [148-noah-pain-first-entrance.md](148-noah-pain-first-entrance.md) | 困りごとから選ぶ入口、話から道を出す口、部品のカードへの記入、負の台帳の保存 | 未着手 |
-| 149 | [149-agent-usability-study.md](149-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | 未着手 |
-| 150 | [150-eve-voice-device-check.md](150-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 未着手 |
+| 148 | [148-noah-pain-first-entrance.md](148-noah-pain-first-entrance.md) | 困りごとから選ぶ入口、話から道を出す口、部品のカードへの記入、負の台帳の保存 | ✅ 実装（公開前。`/noah/pain`、負の台帳は R2）。Eve の相談の案への負の大きさの記入はまだ。[PR #184](https://github.com/iceiceice999/rock/pull/184) |
+| 149 | [149-agent-usability-study.md](149-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | ✅ 調べ済み（[文書](../../docs/noah/agent-usability-study-20261204.md)。公式の直し案 1 つは本人の決定待ち）。[PR #184](https://github.com/iceiceice999/rock/pull/184) |
+| 150 | [150-eve-voice-device-check.md](150-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 🔶 ブラウザー（Chrome 158）で、端末内の日本語の聞き取りのデータを入れる所まで確認。実機は未着手 |
