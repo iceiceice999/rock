@@ -34,7 +34,7 @@ void test('the repository copy holds only accepted rows that pass the card parse
   // The population lists every family of the run, labelled or not, once and in order.
   assert.equal(data.population.length, data.counts.families);
   assert.equal(data.population.reduce((sum, { toolCount }) => sum + toolCount, 0), data.counts.tools);
-  assert.deepEqual(data.population.map(({ familyId }) => familyId), [...data.population.map(({ familyId }) => familyId)].sort((a, b) => a.localeCompare(b)));
+  assert.deepEqual(data.population.map(({ familyId }) => familyId), data.population.map(({ familyId }) => familyId).sort((a, b) => a.localeCompare(b)));
   const population = new Map(data.population.map((row) => [row.familyId, row]));
   assert.equal(population.size, data.population.length);
   for (const [familyId, family] of families) {
