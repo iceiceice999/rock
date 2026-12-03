@@ -692,13 +692,13 @@ void test('a close resent with different content is refused; a correction links 
   assert.equal((await f.operator({ action: 'entry', month: '2026-12', kind: 'refund', amount: 3000, source: 'coconala', reference: 'coconala:refund-8' })).status, 409);
   // 断る形: 元の月が開いている・取り消した記録・無い記録・元の月以前・締めた月・後の月が締めてある月。
   const open = await f.operator({ action: 'entry', month: '2026-12', kind: 'direct_cost', amount: 100, source: 'cloud', reference: 'cloud-12' });
-  for (const [change, status, message] of [
-    [{ originalId: open.body.entry.id, reference: 'fix-open' }, 409, /まだ締めていません/],
-    [{ originalId: typo.body.entry.id, reference: 'fix-void' }, 409, /取り消した記録/],
-    [{ originalId: '00000000-0000-4000-8000-00000000ffff', reference: 'fix-missing' }, 404, /見つかりません/],
-    [{ month: '2026-08', reference: 'fix-same-month' }, 409, /元の月より後/],
-    [{ month: '2026-10', reference: 'fix-closed' }, 409, /締めた月は変えられません/],
-    [{ month: '2026-09', reference: 'fix-stranded' }, 409, /後の月が締めてあります/],
+  for (const { change, status, message } of [
+    { change: { originalId: open.body.entry.id, reference: 'fix-open' }, status: 409, message: /まだ締めていません/ },
+    { change: { originalId: typo.body.entry.id, reference: 'fix-void' }, status: 409, message: /取り消した記録/ },
+    { change: { originalId: '00000000-0000-4000-8000-00000000ffff', reference: 'fix-missing' }, status: 404, message: /見つかりません/ },
+    { change: { month: '2026-08', reference: 'fix-same-month' }, status: 409, message: /元の月より後/ },
+    { change: { month: '2026-10', reference: 'fix-closed' }, status: 409, message: /締めた月は変えられません/ },
+    { change: { month: '2026-09', reference: 'fix-stranded' }, status: 409, message: /後の月が締めてあります/ },
   ]) {
     const refused = await f.operator({ ...body, ...change });
     assert.equal(refused.status, status, change.reference);

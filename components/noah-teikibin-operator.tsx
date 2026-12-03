@@ -110,6 +110,8 @@ const whole = (text: string) => (/^\d+$/u.test(text) ? Number(text) : Number.NaN
 
 type PayoutsState = Payouts & { month: string };
 type PeopleList = { people: PersonRow[]; next: string | null };
+/** 受け取る人の一覧の 1 頁（入口の返事）。 */
+type PeoplePage = { people: PersonRow[]; next?: string | null };
 /** 読んだ頁の数（一覧ごと）。 */
 type PageCounts = { entries: number; contributions: number; payouts: number; people: number };
 const FIRST_PAGES: PageCounts = { entries: 1, contributions: 1, payouts: 1, people: 1 };
@@ -184,7 +186,7 @@ export default function NoahTeikibinOperator() {
     let list: PersonRow[] = [];
     let next: string | null = null;
     for (let page = 0; page < pages.current.people && (page === 0 || next); page++) {
-      const read = await get<{ people: PersonRow[]; next?: string | null }>(`?people=1${next ? `&after=${encodeURIComponent(next)}` : ''}`);
+      const read: PeoplePage | null = await get<PeoplePage>(`?people=1${next ? `&after=${encodeURIComponent(next)}` : ''}`);
       if (!read) break;
       list = [...list, ...read.people];
       next = read.next ?? null;
@@ -301,7 +303,7 @@ export default function NoahTeikibinOperator() {
     more(async () => {
       const after = people.next;
       if (!after) return false;
-      const page = await get<{ people: PersonRow[]; next?: string | null }>(`?people=1&after=${encodeURIComponent(after)}`);
+      const page = await get<PeoplePage>(`?people=1&after=${encodeURIComponent(after)}`);
       if (!page) return false;
       pages.current.people += 1;
       setPeople((current) => ({ people: [...current.people, ...page.people], next: page.next ?? null }));
