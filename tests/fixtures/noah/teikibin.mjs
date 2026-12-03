@@ -1,5 +1,6 @@
-// 定期便の台帳（task 124）の試験の台。本番と同じ migration（0055）を、メモリの SQLite に流し、D1 の形（prepare・bind・first・all・run・batch）で包む。
+// 定期便の台帳（task 124）の試験の台。本番と同じ migration（0055 と 0067）を、メモリの SQLite に流し、D1 の形（prepare・bind・first・all・run・batch）で包む。
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる（締めの途中で止まった時の試験）。
+// options.migrations で流す migration を選べる（表が足りない時の試験）。options.flags で、切り替えの読み方（parseNoahTeikibinFlags の結果）をそのまま渡せる。
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahTeikibinApi } from '../../../lib/noah-teikibin-api.ts';
@@ -12,10 +13,14 @@ export const NOW = Date.UTC(2026, 11, 5, 3);
 export const KEY = 'teikibin-'.repeat(5);
 export const REVIEWER = 'operator-1';
 
+export const TEIKIBIN_MIGRATIONS = ['0055_noah_teikibin.sql', '0067_noah_teikibin_consents.sql'];
+
 export function teikibinFixture(t, options = {}) {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
-  sql.exec(readFileSync(new URL('../../../drizzle/0055_noah_teikibin.sql', import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', ''));
+  for (const name of options.migrations ?? TEIKIBIN_MIGRATIONS) {
+    sql.exec(readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', ''));
+  }
   const hooks = {};
   const batches = [];
   const db = {
@@ -59,7 +64,7 @@ export function teikibinFixture(t, options = {}) {
     // 決まった並びの乱数（受け取り番号が、試験ごとに同じになる）。
     random: (size) => Uint8Array.from({ length: size }, () => ((seed = (seed * 1103515245 + 12345) % 2147483648) >>> 16) & 255),
   };
-  const flags = { open: options.open ?? true, key: options.key === undefined ? KEY : options.key, warnings: [] };
+  const flags = options.flags ?? { open: options.open ?? true, key: options.key === undefined ? KEY : options.key, warnings: [] };
   const api = createNoahTeikibinApi({
     ...deps,
     authenticate: async (request) => {

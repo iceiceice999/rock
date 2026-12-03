@@ -137,3 +137,12 @@ button:disabled {
   display: grid;
   gap: 10px;
 }
+/* 表の中の、訂正の結び付き（元の記録・直しの行）。長い文は折り返す。 */
+.sub {
+  display: block;
+  min-width: 16em;
+  margin-top: 4px;
+  white-space: normal;
+  font-size: 0.8rem;
+  color: var(--os-muted, #71717a);
+}

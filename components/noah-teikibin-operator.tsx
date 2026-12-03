@@ -1,10 +1,11 @@
 'use client';
 /**
  * 運営の画面「定期便の台帳」（審査者だけ。task 124。仕様: docs/noah/spec-124-teikibin-ledger.md の 9.2 章）。日本語だけ。
- * 上から: 約束してよい額 → 月を選ぶ → 入金と費用 → 寄与 → 受け取る人 → 締め（下書き → 締める）→ 払い出しと定期便。
+ * 上から: 約束してよい額 → 月を選ぶ → 入金と費用（締めた月は訂正）→ 寄与 → 受け取る人 → 締め（下書き → 締める）→ 払い出しと定期便。
  * お金は送らない。振込は台帳の外で行い、ここには結果（振込の番号）だけを書く。確かめる値（口座番号など）は、送った後に画面から消す。
+ * 一覧（入金と費用・寄与・受け取る人・人ごとの結果）は 1 頁ずつ読み、「続きを読む」で最後まで出す。人ごとの結果には、その月の全部の件数と総額を出す。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-teikibin-operator.module.css';
 
@@ -26,13 +27,27 @@ type Overview = {
   currentMonth: string;
   open: boolean;
   keyReady: boolean;
+  missingTables?: string[];
   warnings: string[];
   months: MonthSummary[];
   people: { total: number; verified: number; revoked: number };
   coverage: { sustainablePerPersonMinor: number; requiredMonthlyPoolMinor: number; monthlyGapMinor: number; promiseAllowed: boolean } | null;
   ownerScope: string | null;
 };
-type Entry = { id: string; kind: string; amountMinor: number; source: string; reference: string; note: string; voided: boolean; voidReason: string | null };
+type Correction = { originalId: string; originalMonth: string | null; originalReference: string | null; reason: string | null; approvedBy: string | null };
+type CorrectedBy = { entryId: string; month: string; kind: string; amountMinor: number; reason: string; voided: boolean };
+type Entry = {
+  id: string;
+  kind: string;
+  amountMinor: number;
+  source: string;
+  reference: string;
+  note: string;
+  voided: boolean;
+  voidReason: string | null;
+  correction?: Correction | null;
+  correctedBy?: CorrectedBy[];
+};
 type Contribution = { id: string; code: string | null; kind: string; units: number; rateMinor: number; feeMinor: number; reference: string; voided: boolean };
 type MonthDetail = {
   month: string;
@@ -40,6 +55,8 @@ type MonthDetail = {
   contributions: Contribution[];
   sums: Record<string, number>;
   close: MonthSummary | null;
+  counts?: { entries: number; contributions: number };
+  next?: { entries: string | null; contributions: string | null };
 };
 type Preview = {
   digest: string;
@@ -47,11 +64,25 @@ type Preview = {
   people: number;
   lines: number;
   deductionsMinor: number;
+  staleConsents?: number;
   settlement: { netCashMinor: number; feesMinor: number; reserveMinor: number; surplusMinor: number; dividendPoolMinor: number; companyMinor: number; companyShortfallMinor: number };
   sample: { code: string | null; feeMinor: number; dividendMinor: number; deductionMinor: number; cashMinor: number; goodsMinor: number }[];
 };
 type Line = { code: string; feeMinor: number; dividendMinor: number; deductionMinor: number; cashMinor: number; goodsMinor: number; payoutState: string; payoutRef: string | null; goodsState: string; goodsRef: string | null };
-type PersonRow = { code: string; verified: boolean; method: string | null; revoked: boolean; revokeReason: string | null; planOptIn: boolean };
+/** その月の全部の行の件数と総額（頁に関係なく、台帳の締めの結果と照らし合わせる）。 */
+type Totals = {
+  lines: number;
+  feeMinor: number;
+  dividendMinor: number;
+  deductionMinor: number;
+  cashMinor: number;
+  goodsMinor: number;
+  payouts: Record<'pending' | 'held' | 'paid', { count: number; cashMinor: number }>;
+  goods: { pending: number; assigned: number };
+};
+type Payouts = { lines: Line[]; next?: string | null; totals?: Totals };
+type PlanConsent = { priceMinor: number | null; fromMonth: string | null; termsVersion: string | null; consentedAt: number | null };
+type PersonRow = { code: string; verified: boolean; method: string | null; revoked: boolean; revokeReason: string | null; planOptIn: boolean; planConsent?: PlanConsent | null };
 
 const KIND_LABELS: Record<string, string> = { income: '入金', refund: '返金', platform_fee: '手数料', direct_cost: '実費', creator_share: '作った人の分' };
 const SOURCE_LABELS: Record<string, string> = { coconala: 'ココナラ', noah: 'Noah', cloud: 'クラウド', ai: 'AI', bank: '銀行', other: 'その他' };
@@ -62,23 +93,41 @@ const previousMonth = (month: string) => {
   const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
   return number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`;
 };
+const nextMonth = (month: string) => {
+  const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
+};
+/** 有料の同意の短い説明（「3,000 円（2026-11 から・文面 2026-12-04）」）。 */
+const consentText = (consent: PlanConsent | null | undefined) =>
+  consent
+    ? `${consent.priceMinor === null ? '値段が決まる前の同意' : yen(consent.priceMinor)}（${consent.fromMonth ?? '—'} から・文面 ${consent.termsVersion ?? '—'}）`
+    : '—';
 const field = (form: HTMLFormElement, name: string) => {
   const value = new FormData(form).get(name);
   return typeof value === 'string' ? value.trim() : '';
 };
 const whole = (text: string) => (/^\d+$/u.test(text) ? Number(text) : Number.NaN);
 
+type PayoutsState = Payouts & { month: string };
+type PeopleList = { people: PersonRow[]; next: string | null };
+/** 読んだ頁の数（一覧ごと）。 */
+type PageCounts = { entries: number; contributions: number; payouts: number; people: number };
+const FIRST_PAGES: PageCounts = { entries: 1, contributions: 1, payouts: 1, people: 1 };
+
 export default function NoahTeikibinOperator() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [denied, setDenied] = useState(false);
   const [month, setMonth] = useState('');
   const [detail, setDetail] = useState<MonthDetail | null>(null);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [people, setPeople] = useState<PersonRow[]>([]);
+  const [payouts, setPayouts] = useState<PayoutsState>({ month: '', lines: [] });
+  const [people, setPeople] = useState<PeopleList>({ people: [], next: null });
   const [preview, setPreview] = useState<{ result: Preview; params: { form: string; reserveBps: number; dividendBps: number; planPrice: number | null } } | null>(null);
+  const [correcting, setCorrecting] = useState<Entry | null>(null);
   const [target, setTarget] = useState('150000');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  /** 読んだ頁の数。操作の後に読み直す時は、同じ数まで読む（「続きを読む」で出した行が消えないように）。月を変えたら 1 に戻す。 */
+  const pages = useRef<PageCounts>({ ...FIRST_PAGES });
 
   /** 読む（審査者でなければ denied、失敗は notice）。状態は、呼んだ側が await の後に置く。 */
   async function get<T>(query: string): Promise<T | null> {
@@ -94,18 +143,67 @@ export default function NoahTeikibinOperator() {
     }
     return body;
   }
+
+  /** 月の記録（入金と費用・寄与）を、読んだ頁の数まで読む。 */
+  async function readDetail(value: string): Promise<MonthDetail | null> {
+    const first = await get<MonthDetail>(`?month=${value}`);
+    if (!first) return null;
+    let { entries, contributions } = first;
+    let entriesNext = first.next?.entries ?? null;
+    let contributionsNext = first.next?.contributions ?? null;
+    for (let page = 1; page < pages.current.entries && entriesNext; page++) {
+      const more = await get<{ entries: Entry[]; next: string | null }>(`?entries=${value}&after=${encodeURIComponent(entriesNext)}`);
+      if (!more) break;
+      entries = [...entries, ...more.entries];
+      entriesNext = more.next;
+    }
+    for (let page = 1; page < pages.current.contributions && contributionsNext; page++) {
+      const more = await get<{ contributions: Contribution[]; next: string | null }>(`?contributions=${value}&after=${encodeURIComponent(contributionsNext)}`);
+      if (!more) break;
+      contributions = [...contributions, ...more.contributions];
+      contributionsNext = more.next;
+    }
+    return { ...first, entries, contributions, next: { entries: entriesNext, contributions: contributionsNext } };
+  }
+  /** 人ごとの結果を、読んだ頁の数まで読む。totals は、その月の全部の行の件数と総額。 */
+  async function readPayouts(value: string): Promise<PayoutsState> {
+    let lines: Line[] = [];
+    let next: string | null = null;
+    let totals: Totals | undefined;
+    for (let page = 0; page < pages.current.payouts && (page === 0 || next); page++) {
+      const read: Payouts | null = await get<Payouts>(`?payouts=${value}${next ? `&after=${encodeURIComponent(next)}` : ''}`);
+      if (!read) break;
+      lines = [...lines, ...read.lines];
+      next = read.next ?? null;
+      totals = read.totals ?? totals;
+    }
+    return { month: value, lines, next, totals };
+  }
+  /** 受け取る人を、読んだ頁の数まで読む。 */
+  async function readPeople(): Promise<PeopleList> {
+    let list: PersonRow[] = [];
+    let next: string | null = null;
+    for (let page = 0; page < pages.current.people && (page === 0 || next); page++) {
+      const read = await get<{ people: PersonRow[]; next?: string | null }>(`?people=1${next ? `&after=${encodeURIComponent(next)}` : ''}`);
+      if (!read) break;
+      list = [...list, ...read.people];
+      next = read.next ?? null;
+    }
+    return { people: list, next };
+  }
+  async function readMonth(value: string) {
+    const [nextDetail, nextPayouts, nextPeople] = await Promise.all([readDetail(value), readPayouts(value), readPeople()]);
+    return { nextDetail, nextPayouts, nextPeople };
+  }
+
   async function refresh(goal: string, value: string) {
     const next = await get<Overview>(`?state=1&target=${encodeURIComponent(/^\d+$/u.test(goal) ? goal : '0')}`);
     if (next) setOverview(next);
     if (!value) return;
-    const [nextDetail, nextLines, nextPeople] = await Promise.all([
-      get<MonthDetail>(`?month=${value}`),
-      get<{ lines: Line[] }>(`?payouts=${value}`),
-      get<{ people: PersonRow[] }>('?people=1'),
-    ]);
+    const { nextDetail, nextPayouts, nextPeople } = await readMonth(value);
     if (nextDetail) setDetail(nextDetail);
-    setLines(nextLines?.lines ?? []);
-    setPeople(nextPeople?.people ?? []);
+    setPayouts(nextPayouts);
+    setPeople(nextPeople);
   }
 
   useEffect(() => {
@@ -130,27 +228,85 @@ export default function NoahTeikibinOperator() {
   useEffect(() => {
     if (!month) return;
     let stopped = false;
+    pages.current = { ...FIRST_PAGES };
     const read = async () => {
-      const load = async <T,>(query: string) => {
-        const response = await fetch(`/api/noah/teikibin${query}`, { cache: 'no-store' });
-        return response.ok ? ((await response.json()) as T) : null;
-      };
-      const [nextDetail, nextLines, nextPeople] = await Promise.all([
-        load<MonthDetail>(`?month=${month}`),
-        load<{ lines: Line[] }>(`?payouts=${month}`),
-        load<{ people: PersonRow[] }>('?people=1'),
-      ]);
+      const { nextDetail, nextPayouts, nextPeople } = await readMonth(month);
       if (stopped) return;
       setDetail(nextDetail);
-      setLines(nextLines?.lines ?? []);
-      setPeople(nextPeople?.people ?? []);
+      setPayouts(nextPayouts);
+      setPeople(nextPeople);
       setPreview(null);
+      setCorrecting(null);
     };
     void read();
     return () => {
       stopped = true;
     };
+    // readMonth は、この画面の関数（月だけで読み直す）。
   }, [month]);
+
+  /** 一覧の続きの頁を読む（busy の間は押せない）。 */
+  async function more(load: () => Promise<boolean>) {
+    setBusy(true);
+    setNotice('');
+    try {
+      await load();
+    } catch {
+      setNotice('通信できませんでした。もう一度試してください。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const moreEntries = () =>
+    more(async () => {
+      const value = month, after = detail?.next?.entries;
+      if (!after) return false;
+      const page = await get<{ entries: Entry[]; next: string | null }>(`?entries=${value}&after=${encodeURIComponent(after)}`);
+      if (!page) return false;
+      pages.current.entries += 1;
+      setDetail((current) =>
+        current && current.month === value
+          ? { ...current, entries: [...current.entries, ...page.entries], next: { entries: page.next, contributions: current.next?.contributions ?? null } }
+          : current,
+      );
+      return true;
+    });
+  const moreContributions = () =>
+    more(async () => {
+      const value = month, after = detail?.next?.contributions;
+      if (!after) return false;
+      const page = await get<{ contributions: Contribution[]; next: string | null }>(`?contributions=${value}&after=${encodeURIComponent(after)}`);
+      if (!page) return false;
+      pages.current.contributions += 1;
+      setDetail((current) =>
+        current && current.month === value
+          ? { ...current, contributions: [...current.contributions, ...page.contributions], next: { entries: current.next?.entries ?? null, contributions: page.next } }
+          : current,
+      );
+      return true;
+    });
+  const morePayouts = () =>
+    more(async () => {
+      const value = month, after = payouts.next;
+      if (!after) return false;
+      const page = await get<Payouts>(`?payouts=${value}&after=${encodeURIComponent(after)}`);
+      if (!page) return false;
+      pages.current.payouts += 1;
+      setPayouts((current) =>
+        current.month === value ? { month: value, lines: [...current.lines, ...page.lines], next: page.next ?? null, totals: page.totals ?? current.totals } : current,
+      );
+      return true;
+    });
+  const morePeople = () =>
+    more(async () => {
+      const after = people.next;
+      if (!after) return false;
+      const page = await get<{ people: PersonRow[]; next?: string | null }>(`?people=1&after=${encodeURIComponent(after)}`);
+      if (!page) return false;
+      pages.current.people += 1;
+      setPeople((current) => ({ people: [...current.people, ...page.people], next: page.next ?? null }));
+      return true;
+    });
 
   async function post(body: Record<string, unknown>, done?: () => void) {
     const scope = overview?.ownerScope;
@@ -209,6 +365,27 @@ export default function NoahTeikibinOperator() {
       () => form.reset(),
     );
   }
+  /** 締めた月の記録を直す。直しの行は、元の月より後の開いている月（反映する月）に入り、その月の締めで反映される。承認した人は、この操作をした審査者。 */
+  function submitCorrection(form: HTMLFormElement) {
+    if (!correcting) return;
+    void post(
+      {
+        action: 'correction',
+        originalId: correcting.id,
+        month: field(form, 'month'),
+        kind: field(form, 'kind'),
+        amount: whole(field(form, 'amount')),
+        source: field(form, 'source'),
+        reference: field(form, 'reference'),
+        note: field(form, 'note'),
+        reason: field(form, 'reason'),
+      },
+      () => {
+        form.reset();
+        setCorrecting(null);
+      },
+    );
+  }
   function submitContribution(form: HTMLFormElement) {
     void post(
       { action: 'contribution', month, code: field(form, 'code'), kind: field(form, 'kind'), units: whole(field(form, 'units')), rate: whole(field(form, 'rate')), reference: field(form, 'reference') },
@@ -252,13 +429,21 @@ export default function NoahTeikibinOperator() {
   if (denied) return <main className={styles.page}><p>この画面は、運営（審査者）だけが使えます。</p></main>;
   if (!overview) return <main className={styles.page}><p>読み込んでいます…</p></main>;
   const closed = detail?.close ?? null;
+  const missing = overview.missingTables ?? [];
+  // 直しを入れる月の既定: 最後に締めた（締めの途中の）月の次の月。今の月より後にはしない。
+  const latest = overview.months[0]?.month;
+  const correctionDefault = latest && nextMonth(latest) < overview.currentMonth ? nextMonth(latest) : overview.currentMonth;
+  const totals = payouts.month === month ? payouts.totals : undefined;
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <h1>定期便の台帳</h1>
         <p>
-          切り替え NOAH_TEIKIBIN: <strong>{overview.open ? '開' : '閉（利用者には額を出していません）'}</strong> ／ 確かめる鍵: <strong>{overview.keyReady ? 'あり' : 'なし（受け取る人を確かめられません）'}</strong>
+          利用者への公開: <strong>{overview.open ? '開' : '閉（利用者には額・申し込み・有料を出していません）'}</strong> ／ 確かめる鍵:{' '}
+          <strong>{overview.keyReady ? 'あり' : 'なし（受け取る人を確かめられません）'}</strong> ／ 要る D1 の表:{' '}
+          <strong>{missing.length ? `${missing.length} 個が足りない` : 'そろっている'}</strong>
         </p>
+        <p className={styles.help}>利用者に開くのは、切り替え NOAH_TEIKIBIN が true で、鍵 NOAH_TEIKIBIN_KEY が 32 文字以上あり、要る D1 の表が全部ある時だけです。</p>
         {overview.warnings.map((warning) => <p key={warning} className={styles.warn}>{warning}</p>)}
         {notice && <output className={styles.notice}>{notice}</output>}
       </header>
@@ -311,7 +496,10 @@ export default function NoahTeikibinOperator() {
         <>
           <section className={styles.card}>
             <h2>{month} の入金と費用</h2>
-            <p className={styles.help}>実際に入った・出たお金だけを書きます（見込みは書かない）。同じ種類・同じ番号は 1 回だけです。{closed ? 'この月は締めてあるので、変えられません。' : ''}</p>
+            <p className={styles.help}>
+              実際に入った・出たお金だけを書きます（見込みは書かない）。同じ種類・同じ番号は 1 回だけです。
+              {closed ? 'この月は締めてあるので、変えられません。直す時は、行の「直す」から、後の開いている月に直しを入れます（元の記録は変わりません）。' : ''}
+            </p>
             <dl className={styles.facts}>
               {Object.entries(detail.sums).map(([kind, amount]) => <div key={kind}><dt>{KIND_LABELS[kind] ?? kind}</dt><dd>{yen(amount)}</dd></div>)}
             </dl>
@@ -326,7 +514,7 @@ export default function NoahTeikibinOperator() {
               </form>
             )}
             <table className={styles.table}>
-              <thead><tr><th>種類</th><th>金額</th><th>出どころ</th><th>番号</th><th>メモ</th><th>操作</th></tr></thead>
+              <thead><tr><th>種類</th><th>金額</th><th>出どころ</th><th>番号</th><th>メモ・訂正</th><th>操作</th></tr></thead>
               <tbody>
                 {detail.entries.map((entry) => (
                   <tr key={entry.id} className={entry.voided ? styles.voided : undefined}>
@@ -334,7 +522,19 @@ export default function NoahTeikibinOperator() {
                     <td>{yen(entry.amountMinor)}</td>
                     <td>{SOURCE_LABELS[entry.source] ?? entry.source}</td>
                     <td>{entry.reference}</td>
-                    <td>{entry.voided ? `取り消し: ${entry.voidReason ?? ''}` : entry.note}</td>
+                    <td>
+                      {entry.voided ? `取り消し: ${entry.voidReason ?? ''}` : entry.note}
+                      {entry.correction && (
+                        <span className={styles.sub}>
+                          訂正: {entry.correction.originalMonth} の {entry.correction.originalReference ?? entry.correction.originalId}（理由: {entry.correction.reason}）
+                        </span>
+                      )}
+                      {entry.correctedBy?.map((item) => (
+                        <span key={item.entryId} className={styles.sub}>
+                          {item.voided ? '取り消した直し' : '直し'}: {item.month} に {KIND_LABELS[item.kind] ?? item.kind} {yen(item.amountMinor)}（理由: {item.reason}）
+                        </span>
+                      ))}
+                    </td>
                     <td>
                       {!entry.voided && !closed && (
                         <form className={styles.inline} onSubmit={(event) => { event.preventDefault(); voidRow('void-entry', entry.id, event.currentTarget); }}>
@@ -342,11 +542,32 @@ export default function NoahTeikibinOperator() {
                           <button type="submit" disabled={busy}>取り消す</button>
                         </form>
                       )}
+                      {!entry.voided && closed?.state === 'closed' && (
+                        <button type="button" disabled={busy} onClick={() => setCorrecting(entry)}>直す</button>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {detail.counts && <p className={styles.help}>{detail.entries.length} 件を表示（全 {detail.counts.entries} 件）</p>}
+            {detail.next?.entries && <p><button type="button" disabled={busy} onClick={() => void moreEntries()}>入金と費用の続きを読む</button></p>}
+            {correcting && closed?.state === 'closed' && (
+              <form className={styles.grid} aria-label="締めた月の記録を直す" onSubmit={(event) => { event.preventDefault(); submitCorrection(event.currentTarget); }}>
+                <p className={styles.help}>
+                  {month} の「{KIND_LABELS[correcting.kind] ?? correcting.kind} {yen(correcting.amountMinor)}（{correcting.reference}）」を直します。直しの行は、元の月より後の開いている月に入り、その月の締めで反映されます。承認した人として、この操作をした審査者が残ります。
+                </p>
+                <label>反映する月<input type="month" name="month" defaultValue={correctionDefault} min={nextMonth(month)} max={overview.currentMonth} required /></label>
+                <label>種類<select name="kind" defaultValue="refund">{Object.entries(KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
+                <label>出どころ<select name="source" defaultValue={correcting.source}>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label>直しの番号（受領番号など）<input name="reference" required minLength={3} maxLength={120} /></label>
+                <label>メモ<input name="note" maxLength={200} /></label>
+                <label>理由<input name="reason" required minLength={2} maxLength={200} /></label>
+                <button type="submit" disabled={busy}>直しを入れる</button>
+                <button type="button" disabled={busy} onClick={() => setCorrecting(null)}>やめる</button>
+              </form>
+            )}
           </section>
 
           <section className={styles.card}>
@@ -385,6 +606,8 @@ export default function NoahTeikibinOperator() {
                 ))}
               </tbody>
             </table>
+            {detail.counts && <p className={styles.help}>{detail.contributions.length} 件を表示（全 {detail.counts.contributions} 件）</p>}
+            {detail.next?.contributions && <p><button type="button" disabled={busy} onClick={() => void moreContributions()}>寄与の続きを読む</button></p>}
           </section>
         </>
       )}
@@ -404,24 +627,27 @@ export default function NoahTeikibinOperator() {
           <button type="submit" disabled={busy}>受け取りを止める</button>
         </form>
         <table className={styles.table}>
-          <thead><tr><th>番号</th><th>状態</th><th>確かめ方</th><th>有料を希望</th></tr></thead>
+          <thead><tr><th>番号</th><th>状態</th><th>確かめ方</th><th>有料の同意（金額・差し引ける最初の月・文面の版）</th></tr></thead>
           <tbody>
-            {people.map((person) => (
+            {people.people.map((person) => (
               <tr key={person.code}>
                 <td>{person.code}</td>
                 <td>{person.revoked ? `止めた（${person.revokeReason ?? ''}）` : person.verified ? '確かめた' : '確かめ待ち'}</td>
                 <td>{person.method === 'bank_account' ? '口座' : person.method === 'esim_line' ? 'eSIM' : '—'}</td>
-                <td>{person.planOptIn ? 'はい' : '—'}</td>
+                <td>{person.planConsent === undefined ? (person.planOptIn ? 'はい' : '—') : consentText(person.planConsent)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {people.next && <p><button type="button" disabled={busy} onClick={() => void morePeople()}>受け取る人の続きを読む</button></p>}
       </section>
 
       {detail && !closed && (
         <section className={styles.card}>
           <h2>{month} を締める</h2>
-          <p className={styles.help}>下書きで結果を見てから締めます。下書きの後に記録が変わったら、締めずにもう一度下書きを求めます。締めた月は変えられません。</p>
+          <p className={styles.help}>
+            下書きで結果を見てから締めます。下書きの後に記録が変わったら、締めずにもう一度下書きを求めます。締めた月は変えられません。違う中身（渡し方・率・値段）での送り直しは受けません。有料の差し引きは、この値段に同意した人からだけです。
+          </p>
           <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); void submitPreview(event.currentTarget); }}>
             <label>渡し方<select name="form"><option value="cash">現金</option><option value="goods">定期便（物）</option></select></label>
             <label>予備の率（1万分率）<input name="reserve" inputMode="numeric" defaultValue="0" required /></label>
@@ -441,6 +667,7 @@ export default function NoahTeikibinOperator() {
                 <div><dt>会社に残る額</dt><dd>{yen(preview.result.settlement.companyMinor)}</dd></div>
                 <div><dt>会社の持ち出し</dt><dd>{yen(preview.result.settlement.companyShortfallMinor)}</dd></div>
                 <div><dt>有料の差し引き</dt><dd>{yen(preview.result.deductionsMinor)}</dd></div>
+                <div><dt>前の値段にしか同意していない人（引かない）</dt><dd>{preview.result.staleConsents ?? 0} 人</dd></div>
                 <div><dt>等分を受ける人</dt><dd>{preview.result.people} 人（結果の行 {preview.result.lines}）</dd></div>
               </dl>
               <table className={styles.table}>
@@ -462,10 +689,23 @@ export default function NoahTeikibinOperator() {
           <h2>{month} の払い出しと定期便</h2>
           <p className={styles.help}>振込は台帳の外で行い、終わった行に振込の番号を書きます。同じ番号は 2 回使えません。</p>
           <p><button type="button" className={styles.link} disabled={busy} onClick={() => void downloadPayouts()}>振込待ちの一覧（CSV）を受け取る</button></p>
+          {totals && (
+            <dl className={styles.facts} aria-label="この月の全部の行の件数と総額">
+              <div><dt>全部の行</dt><dd>{totals.lines} 行（表示 {payouts.lines.length} 行）</dd></div>
+              <div><dt>等分の合計</dt><dd>{yen(totals.dividendMinor)}</dd></div>
+              <div><dt>作業料の合計</dt><dd>{yen(totals.feeMinor)}</dd></div>
+              <div><dt>差し引きの合計</dt><dd>{yen(totals.deductionMinor)}</dd></div>
+              <div><dt>現金の合計</dt><dd>{yen(totals.cashMinor)}</dd></div>
+              <div><dt>物の合計</dt><dd>{yen(totals.goodsMinor)}</dd></div>
+              <div><dt>振込待ち</dt><dd>{totals.payouts.pending.count} 人・{yen(totals.payouts.pending.cashMinor)}</dd></div>
+              <div><dt>保留</dt><dd>{totals.payouts.held.count} 人・{yen(totals.payouts.held.cashMinor)}</dd></div>
+              <div><dt>振込済み</dt><dd>{totals.payouts.paid.count} 人・{yen(totals.payouts.paid.cashMinor)}</dd></div>
+            </dl>
+          )}
           <table className={styles.table}>
             <thead><tr><th>番号</th><th>作業料</th><th>等分</th><th>差し引き</th><th>現金</th><th>振込</th><th>物</th><th>定期便</th><th>操作</th></tr></thead>
             <tbody>
-              {lines.map((line) => (
+              {(payouts.month === month ? payouts.lines : []).map((line) => (
                 <tr key={line.code}>
                   <td>{line.code}</td>
                   <td>{yen(line.feeMinor)}</td>
@@ -488,6 +728,9 @@ export default function NoahTeikibinOperator() {
               ))}
             </tbody>
           </table>
+          {payouts.month === month && payouts.next && (
+            <p><button type="button" disabled={busy} onClick={() => void morePayouts()}>人ごとの結果の続きを読む</button></p>
+          )}
         </section>
       )}
     </main>

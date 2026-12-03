@@ -142,3 +142,13 @@ void test('the screen: "6 個のうち 2 個" on the connected heading, and the 
   await closed.flush();
   assert.ok(!closed.text().includes('個のうち'));
 });
+
+// 定期便の台帳の読み方は、要る D1 の表がまだ無い間、null（今は読めない）を返す（lib/noah-teikibin-store.ts の teikibinPlanSource）。
+// その間は、読み方が無い時と同じ: 今の上限のまま、カードの行も数も出さない（全員を無料に倒さない）。
+void test('a plan reader that cannot read yet is treated like no reader: today\'s limit, no card rows, no card counts', async (t) => {
+  const { w, connect } = await plans(t, { open: true, source: async () => null });
+  for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-f', family, family === 1 ? 'pkg:pair' : undefined)).body.state, 'connected');
+  assert.deepEqual(state(await connect('owner-f', 7, 'pkg:pair')), [200, 'connected', null]);
+  assert.equal(w.f.sql.prepare('SELECT COUNT(*) n FROM noah_package_connections').get().n, 0);
+  assert.equal('cards' in (await w.as('owner-f').list()).body, false);
+});

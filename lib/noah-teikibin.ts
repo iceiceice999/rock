@@ -90,16 +90,16 @@ export type NoahTeikibinFlags = {
   warnings: string[];
 };
 
-/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0067 の同意・訂正）。1 つでも無ければ、利用者には閉じたままにする。 */
-export const TEIKIBIN_TABLES = [
+/** 台帳の元の 5 つの表（drizzle/0055_noah_teikibin.sql）。運営の画面の全体は、これがあれば読める。 */
+export const TEIKIBIN_LEDGER_TABLES = [
   'noah_teikibin_people',
   'noah_teikibin_entries',
   'noah_teikibin_contributions',
   'noah_teikibin_months',
   'noah_teikibin_lines',
-  'noah_teikibin_plan_consents',
-  'noah_teikibin_corrections',
 ] as const;
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0067 の同意・訂正）。1 つでも無ければ、利用者には閉じたままにする。 */
+export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_consents', 'noah_teikibin_corrections'] as const;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];
@@ -201,6 +201,29 @@ export function teikibinOneOf<T extends string>(value: unknown, list: readonly T
   return value as T;
 }
 
+/** 本人が同意する時に、画面に出ていた有料の値段（円）。 */
+export const teikibinAgreedPrice = (value: unknown) => integer(value, 1, 1_000_000, '同意する値段を確かめてください。');
+/** 本人が同意する時に、画面に出ていた文面の版。 */
+export const teikibinTermsVersion = (value: unknown) => plain(value, 1, 40, '同意の文面の版を確かめてください。');
+
+// ---------------------------------------------------------------------------
+// 月の記録の頁（新しい順。続きの印は、前の頁の最後の行の、作った時刻と ID）
+// ---------------------------------------------------------------------------
+
+export type TeikibinCursor = { at: number; id: string };
+const CURSOR = /^(\d{1,15})\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u;
+
+/** 続きの印の文字（例 `1796443200000.00000000-0000-4000-8000-000000000001`）。 */
+export const teikibinCursorText = (row: { created_at: number; id: string }) => `${row.created_at}.${row.id}`;
+
+/** 続きの印を読む。空なら最初の頁。 */
+export function teikibinCursor(value: unknown): TeikibinCursor | null {
+  if (value === null || value === undefined || value === '') return null;
+  const match = typeof value === 'string' ? CURSOR.exec(value) : null;
+  if (!match) throw new NoahAgentError('続きの印を確かめてください。');
+  return { at: Number(match[1]), id: match[2] };
+}
+
 // ---------------------------------------------------------------------------
 // 受け取り番号（8 文字。見間違えやすい I・L・O・0・1 を使わない）
 // ---------------------------------------------------------------------------
@@ -271,8 +294,11 @@ export type TeikibinCloseInput = {
   sums: TeikibinSums;
   /** 取り消していない寄与。personId は受け取る人の ID。 */
   contributions: readonly { id: string; personId: string; kind: TeikibinContributionKind; units: number; rate: number }[];
-  /** 締める時点で確かめてあり、止めていない人。 */
-  people: readonly { id: string; planOptIn: boolean }[];
+  /**
+   * 締める時点で確かめてあり、止めていない人。planOptIn は、この締めの値段（planPriceMinor）に同意している時だけ真（R7）。
+   * consentId は、差し引きの元にした同意の行（締めの結果に残す。要約には入れない）。
+   */
+  people: readonly { id: string; planOptIn: boolean; consentId?: string | null }[];
 };
 
 export type TeikibinLine = {

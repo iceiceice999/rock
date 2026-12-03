@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { noahReviewerAccess } from './noah-reviewer';
 import { parseNoahTeikibinFlags } from './noah-teikibin';
-import { createNoahTeikibinStore } from './noah-teikibin-store';
+import { teikibinPlanSource } from './noah-teikibin-store';
 
 /**
  * 定期便の台帳の入口の依存（task 124）。環境変数を読むのは、この file だけ。
@@ -18,7 +18,11 @@ export function noahTeikibinDependencies() {
   };
 }
 
-/** 有料かどうかの読み方（spec-124 の 8.4 章）。切り替え NOAH_TEIKIBIN が閉の間は null（今までどおり、読み方なし）。 */
+/**
+ * 有料かどうかの読み方（spec-124 の 8.4 章）。入口と同じ判定（切り替えが true・鍵が有効・要る D1 の表がある）で開いている時だけ読む。
+ * 切り替えか鍵が無ければ null（今までどおり、読み方なし）。表が無い間は、読むたびに null（読み方なしと同じ）。
+ */
 export function noahTeikibinPlanSource(config: Record<string, string | undefined>) {
-  return parseNoahTeikibinFlags(config).open ? createNoahTeikibinStore({ db: database(), now: Date.now }).paidPlan : null;
+  const flags = parseNoahTeikibinFlags(config);
+  return flags.open ? teikibinPlanSource(flags, { db: database(), now: Date.now }) : null;
 }
