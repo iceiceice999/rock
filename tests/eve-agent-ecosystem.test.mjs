@@ -27,7 +27,7 @@ import {
   eveShapeOverlap,
   eveShapeTokens,
   eveSplitAuthorShare,
-} from '../lib/eve-engineering-rules.ts';
+} from '../lib/eve-agent-ecosystem.ts';
 
 const capability = (id, consumes, produces, extra = {}) => ({
   id, name: id, kind: 'tool', consumes, produces, available: true,

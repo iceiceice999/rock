@@ -53,7 +53,7 @@ export type EveCombination = {
   author: EveAuthor;
   /**
    * 元にした組み合わせ（親）。掛け合わせ・作り替えの時に書く。書かなくても、形が重なれば機械が親を記録する
-   * （lib/eve-engineering-rules.ts の eveDetectParents）。系統の記録で、支払いや権限は生まない。
+   * （lib/eve-agent-ecosystem.ts の eveDetectParents）。系統の記録で、支払いや権限は生まない。
    */
   parents?: readonly { id: string; version: number }[];
   finance: boolean;
