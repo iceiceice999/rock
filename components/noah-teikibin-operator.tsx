@@ -556,7 +556,7 @@ export default function NoahTeikibinOperator() {
             {detail.next?.entries && <p><button type="button" disabled={busy} onClick={() => void moreEntries()}>入金と費用の続きを読む</button></p>}
             {correcting && closed?.state === 'closed' && (
               <form className={styles.grid} aria-label="締めた月の記録を直す" onSubmit={(event) => { event.preventDefault(); submitCorrection(event.currentTarget); }}>
-                <p className={styles.help}>
+                <p className={`${styles.help} ${styles.wide}`}>
                   {month} の「{KIND_LABELS[correcting.kind] ?? correcting.kind} {yen(correcting.amountMinor)}（{correcting.reference}）」を直します。直しの行は、元の月より後の開いている月に入り、その月の締めで反映されます。承認した人として、この操作をした審査者が残ります。
                 </p>
                 <label>反映する月<input type="month" name="month" defaultValue={correctionDefault} min={nextMonth(month)} max={overview.currentMonth} required /></label>

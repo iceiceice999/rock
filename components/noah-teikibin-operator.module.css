@@ -16,6 +16,8 @@
 }
 .card {
   display: grid;
+  /* 列の幅を箱の幅までにする（広い表は箱の中で横に動かし、説明と合計は箱の幅で折り返す。スマホ幅で文が切れないように）。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 18px 20px;
   border-radius: 16px;
@@ -136,6 +138,10 @@ button:disabled {
 .preview {
   display: grid;
   gap: 10px;
+}
+/* 入力の並びの中で、行の幅いっぱいに置く説明（訂正の形の説明）。 */
+.wide {
+  grid-column: 1 / -1;
 }
 /* 表の中の、訂正の結び付き（元の記録・直しの行）。長い文は折り返す。 */
 .sub {
