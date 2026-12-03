@@ -491,7 +491,9 @@ void test('a reviewed pin leads the detail with Noah attribution and a grounded 
   assert.equal(ui.calls.length,0);
 });
 
-void test('mobile shows one Agent, advances across pages when skipped, and restores the last card', async () => {
+// 2026-12-04 本人の指示「スマホ画面で、エージェントたちが全画面でスワイプできる形」で、1 枚だけを出す形から、1 画面に 1 枚の並びに変えた。
+// 並びには、今の 1 枚と、その次の 2 枚までを作っておく（めくった時に、絵を待たせない）。見送る・続きを読む・元に戻す の流れは、前と同じ。
+void test('mobile deck starts at the first Agent, advances across pages when skipped, and restores the last card', async () => {
   const card = id => ({ id, name: id, topic: 'work', shape: 0, summary: 'Agent purpose', host: null,
     external: true, provider: 'Example', savedIn: [] });
   const ui = feedScreen({ matchMedia: () => ({ matches: true }), fetch: async ({ url }) => {
@@ -502,7 +504,7 @@ void test('mobile shows one Agent, advances across pages when skipped, and resto
   const home = ui.mount('components/noah-pin-home.tsx', {});
   await home.flush();
   const visible = () => home.find('article').map(article => article.props['data-noah-swipe-card']);
-  assert.deepEqual(visible(), ['first']);
+  assert.deepEqual(visible(), ['first', 'second']);
   assert.equal(home.find('ul').length, 0);
   await home.click('接続を確認');
   assert.equal(home.find('a', '詳細を開く')[0].props.href, '/noah/discover/agent?id=first');
@@ -514,7 +516,7 @@ void test('mobile shows one Agent, advances across pages when skipped, and resto
   await ui.advance(home);
   assert.deepEqual(visible(), ['third']);
   await home.click('元に戻す');
-  assert.deepEqual(visible(), ['second']);
+  assert.deepEqual(visible(), ['second', 'third']);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 

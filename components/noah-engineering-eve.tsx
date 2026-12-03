@@ -8,6 +8,7 @@ import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { eveChatContext, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { useNoahLocale } from './noah-locale';
 import EveParticipantRun from './eve-participant-run';
 import styles from './noah-engineering-eve.module.css';
@@ -59,6 +60,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!current.current) editedWhileOpening.current = true;
     setDraft(value);
   }
+  // 願いの入口（components/noah-wish-home.tsx）から渡された言葉を、下書きに入れる。1 回だけ読んで消す。
+  useEffect(() => {
+    let wish: string | null = null;
+    try { wish = window.sessionStorage.getItem(NOAH_WISH_EVE_KEY); if (wish) window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 渡せない時は、ここで書いてもらう。 */ }
+    if (wish) editDraft(wish.slice(0, 500));
+    // 開いた時に 1 回だけ。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function persist(value: EveLocalChat) {
     current.current = value; setChat(value);
     const task = queue.current.then(async () => {
