@@ -100,16 +100,17 @@ export default function NoahPrintQueueRecovery() {
   const [printed, setPrinted] = useState<ToolResult | null>(null);
   const [arrival, setArrival] = useState<Arrival>('not-confirmed');
 
+  const recordQueue = diagnosis?.queue ?? queue;
   const record = useMemo(() => {
-    if (!queue || !steps.length) return null;
+    if (!recordQueue || !steps.length) return null;
     return composeRecord({
-      queue,
+      queue: recordQueue,
       environment: environment ?? { platform: diagnosis?.platform ?? 'unknown' },
       steps,
       outputArrival: arrival,
       notes: ['Noah の詳細から、Sky MCP 接続を通して本人の PC の CUPS で行った記録です。'],
     });
-  }, [queue, steps, environment, diagnosis, arrival]);
+  }, [recordQueue, steps, environment, diagnosis, arrival]);
 
   function addStep(name: StepName, result: ToolResult, consent?: string) {
     setSteps((current) => [...current, { name, at: new Date().toISOString(), result, ...(consent ? { consent } : {}) }]);
@@ -235,7 +236,7 @@ export default function NoahPrintQueueRecovery() {
     const url = URL.createObjectURL(new Blob([`${JSON.stringify(record, null, 2)}\n`], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `noah-print-queue-${queue}-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `noah-print-queue-${recordQueue}-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
