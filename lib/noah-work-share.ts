@@ -333,12 +333,12 @@ export function draftWork(input: DeskInput & {
 }
 
 /** 公開の一覧から、受けられそうな募集を読む順に並べる（売れる型の語に当たる数が多い順。受付の終わった物と読んだ物は外す）。 */
-export function pickPostingsToRead(
-  cards: readonly { requestId: string; title: string; category: string; open: boolean }[],
+export function pickPostingsToRead<Card extends { requestId: string; title: string; category: string; open: boolean }>(
+  cards: readonly Card[],
   seen: readonly string[],
   limit = 4,
   offers: readonly GigOffer[] = SKY_GIG_OFFERS,
-) {
+): Card[] {
   const done = new Set(seen);
   return cards
     .filter((card) => card.open && !done.has(card.requestId))

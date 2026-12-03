@@ -67,6 +67,12 @@ const CONDITION_LABELS: Record<string, string> = {
   ok: '合う', ng: '合わない', unconfirmed: '未確認', yes: '分けてよい', no: '分けない', allowed: '使ってよい', not_allowed: '使わない',
 };
 
+/** フォームの文字の欄を読む（ファイルの欄は無いので、文字でない値は空として扱う）。 */
+function field(values: FormData, name: string) {
+  const value = values.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
 function ConditionRow({ label, condition, detail }: { label: string; condition: Condition; detail?: string }) {
   return <div><dt>{label}</dt><dd><span className={styles.chip} data-state={condition.state}>{CONDITION_LABELS[condition.state] ?? condition.state}</span> {condition.note}{detail ? `（${detail}）` : ''}</dd></div>;
 }
@@ -78,14 +84,14 @@ function DraftCard({ draft, busy, send, onOrder }: { draft: Draft; busy: boolean
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const questions = CHECKS.map((_, index) => ({
-      question: String(values.get(`q${index}`) ?? ''),
-      options: String(values.get(`o${index}`) ?? '').split(',').map((option) => option.trim()).filter(Boolean),
-      pass: String(values.get(`p${index}`) ?? '').trim(),
+      question: field(values, `q${index}`),
+      options: field(values, `o${index}`).split(',').map((option) => option.trim()).filter(Boolean),
+      pass: field(values, `p${index}`).trim(),
     })).filter((item) => item.question.trim());
     void send({
-      action: 'accept', posting: draft.posting, orderRef: String(values.get('orderRef') ?? '').trim(),
+      action: 'accept', posting: draft.posting, orderRef: field(values, 'orderRef').trim(),
       answers: { ai: values.get('ai') === 'on', split: values.get('split') === 'on', inputPublic: values.get('public') === 'on' },
-      csv: String(values.get('csv') ?? ''), questions, finder: String(values.get('finder') ?? '').trim(),
+      csv: field(values, 'csv'), questions, finder: field(values, 'finder').trim(),
     }).then((result) => { if (result?.operator) onOrder(result.operator as WorkShareOperatorView); });
   }
   return <li className={styles.card}>
@@ -196,8 +202,8 @@ export default function NoahWorkShareOperator({ view, busy, send, onView }: { vi
   function paste(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const text = String(values.get('text') ?? '');
-    const url = String(values.get('url') ?? '').trim();
+    const text = field(values, 'text');
+    const url = field(values, 'url').trim();
     const source = text.trimStart().startsWith('<') ? { kind: 'page', html: text, url } : { kind: 'text', text, url };
     void send({ action: 'draft', source }).then((result) => { if (result?.draft) setDrafts([result.draft as Draft]); });
   }
@@ -211,7 +217,7 @@ export default function NoahWorkShareOperator({ view, busy, send, onView }: { vi
       {view.search
         ? <div className={unified.actions}><button type="button" className={unified.primary} disabled={busy} onClick={() => void search()}>ココナラの公開の募集を探す</button></div>
         : <p className={unified.meta}>公開の募集を読む設定（NOAH_WORK_SHARE_PUBLIC_READ）はまだありません。募集の頁を開き、文字をコピーして貼り付けてください。</p>}
-      {scan && <p className={unified.meta} role="status">{scan}</p>}
+      {scan && <output className={`${unified.meta} ${styles.scanned}`}>{scan}</output>}
       <form className={styles.form} onSubmit={paste}>
         <label>募集のURL<input name="url" type="url" required placeholder="https://coconala.com/requests/…" /></label>
         <label>募集の文面（頁の文字をコピー）か、保存した頁の HTML<textarea name="text" rows={5} required /></label>

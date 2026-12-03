@@ -89,7 +89,6 @@ export const NOAH_WORK_SHARE_MESSAGES: Record<string, readonly [string, string, 
     'Cuando termine el cálculo de los dispositivos, aparecerá el material y podrás responder.',
     'عند انتهاء حساب الأجهزة ستظهر المادة ويمكنك الإجابة.',
   ],
-  答えを選ぶ: ['Choose an answer', '选择回答', '답 고르기', 'Elige una respuesta', 'اختر إجابة'],
   'あなたの答え: {answer}': ['Your answer: {answer}', '你的回答：{answer}', '내 답: {answer}', 'Tu respuesta: {answer}', 'إجابتك: {answer}'],
   '確認は、スマホで答えられます': ['You can answer checks on your phone', '可以用手机回答确认', '확인은 스마트폰으로 답할 수 있습니다', 'Puedes responder las comprobaciones desde el teléfono', 'يمكنك الإجابة عن المراجعات من هاتفك'],
   'この画面は、スマホのブラウザでそのまま使えます。届いた確認に、1件30秒ほどで答えます。': [

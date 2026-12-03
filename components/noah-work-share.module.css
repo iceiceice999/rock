@@ -108,6 +108,7 @@
 }
 
 .count { font-weight: 650; }
+.scanned { display: block; margin: 0 0 10px; }
 
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 12px; margin: 0 0 12px; }
 .totals > div { padding: 14px; border: 1px solid var(--noah-theme-line, #e7e4eb); border-radius: 12px; min-width: 0; }

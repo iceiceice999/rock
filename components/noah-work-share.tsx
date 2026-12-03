@@ -201,10 +201,10 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
               <p className={styles.question}>{task.question}</p>
               {task.state === 'ready' && task.material && <figure className={styles.material}>
                 <figcaption>{t('材料（納品物の頭の部分。全 {total} 行のうち {shown} 行）', { total: task.material.totalRows, shown: task.material.shownRows })}</figcaption>
-                <pre tabIndex={0}>{task.material.text}</pre>
+                <pre>{task.material.text}</pre>
               </figure>}
               {task.state === 'preparing' && <p className={unified.meta}>{t('端末の計算が終わると、材料が出て、答えられるようになります。')}</p>}
-              {task.state === 'ready' && <div className={unified.actions} role="group" aria-label={t('答えを選ぶ')}>
+              {task.state === 'ready' && <div className={unified.actions}>
                 {task.options.map((option) => <button key={option} type="button" className={unified.secondary} disabled={busy} onClick={() => void act({ action: 'answer', taskId: task.taskId, option })}>{option}</button>)}
               </div>}
               {task.answer !== null && <p className={unified.meta}>{t('あなたの答え: {answer}', { answer: task.answer })}</p>}
