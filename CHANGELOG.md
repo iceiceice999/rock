@@ -1,10 +1,14 @@
 ## 2026-12-04
 
+- 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
+
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
 
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
 - Spider実装のPR #174によるmain統合を照合し、PR #134を最新mainへ同期。README・設計決定・検証記録を更新（[PR #134](https://github.com/iceiceice999/rock/pull/134)、本番有効化は未確認）。
 
+- Noah の全エージェントの検査（task 146）を道具の一覧で実行し、動いた道具が 133 件から 255 件、棚の利用可能が 0 件から 4 件になった。入口の許可表をデータ（`data/noah-reviewed-endpoints.json`）へ移し、毎日の確かめ（`scripts/noah-prod-keepalive.mjs`）を足した。エージェントエンジニアリングの決まりを式（`lib/eve-agent-ecosystem.ts`）にし、動いた道具の部品のカード 191 枚と、Eve の声の会話（端末内、割り込み）を足した。棚の GitHub の 534 件などは未検査（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #184](https://github.com/iceiceice999/rock/pull/184)）。
+- NoahのAgentとホームの見つかった物の説明の日本語、道具の一覧（「こんな事を頼めます」）の写しを、11-28の後に増えた分に足した（本人指示 11-28「今日ローンチするから大事なことから細部までよろしく」の続き）。掲載が212系列から536系列に増え、ホームの日本語は最初の20枚で15枚・100枚で74枚・400枚で156枚に下がり、道具の一覧が出るのは536系列のうち186系列だった。335系列の説明・今日の最初の400枚の見つかった物89件・道具の説明720件の日本語の1行を足し、道具の数が10個までの235系列の写しを足した（11個以上の97系列は、Workerの大きさのため足していない）。提供者の説明がもともと日本語の道具は、訳として出さない（[PR #186](https://github.com/iceiceice999/rock/pull/186)。[task 128 の 9.9](codex/tasks/128-noah-agent-explain.md#99-説明の日本語の-1-行2026-11-28)）。
 - Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
 - Agent別の開発費と配当の試算（[PR #174](https://github.com/iceiceice999/rock/pull/174)）への案内と、平均受取額・継続率・eSIM導入条件を事業設計とREADMEに反映（[PR #179](https://github.com/iceiceice999/rock/pull/179)）。
 

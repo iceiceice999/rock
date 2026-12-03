@@ -51,6 +51,11 @@ export type EveCombination = {
   /** 狙う需要（需要の台帳の id）と、見込みの単価。決まるまでは null（試運転だけ）。 */
   demand: { id: string; expectedPriceYen: number } | null;
   author: EveAuthor;
+  /**
+   * 元にした組み合わせ（親）。掛け合わせ・作り替えの時に書く。書かなくても、形が重なれば機械が親を記録する
+   * （lib/eve-agent-ecosystem.ts の eveDetectParents）。系統の記録で、支払いや権限は生まない。
+   */
+  parents?: readonly { id: string; version: number }[];
   finance: boolean;
   /** 本人が自分でやりたい工程の id。自動に置き換えない。 */
   keepForSelf: readonly string[];
@@ -125,6 +130,13 @@ export function defineCombination(input: EveCombination): EveCombination {
   need(
     input.author?.kind === 'eve' || (input.author?.kind === 'person' && text(input.author.id, 64)),
     'author', 'eve か、person と作者の id です。',
+  );
+  need(
+    input.parents === undefined || (Array.isArray(input.parents) && input.parents.length <= 16 &&
+      input.parents.every((parent) => parent && typeof parent.id === 'string' && ID.test(parent.id) && parent.id !== input.id &&
+        Number.isSafeInteger(parent.version) && parent.version >= 1) &&
+      new Set(input.parents.map((parent) => parent.id)).size === input.parents.length),
+    'parents', '親は、自分以外の組み合わせの id と版（1 以上の整数）を、重複なしで 16 個までです。',
   );
   need(typeof input.finance === 'boolean', 'finance', '金融の分野か（true / false）です。');
   need(Array.isArray(input.keepForSelf) && input.keepForSelf.every((s) => typeof s === 'string'), 'keepForSelf', '工程の id の配列です。');

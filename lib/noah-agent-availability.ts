@@ -1,6 +1,7 @@
 import type { IntakeDb } from './noah-intake-db.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import type { ProviderPlan } from './noah-gradio.ts';
+import reviewedEndpoints from '../data/noah-reviewed-endpoints.json' with { type: 'json' };
 
 export const NOAH_AVAILABILITY_TTL = 24 * 60 * 60 * 1000;
 export type AvailabilityObservation = { startedAt: number; leaseUntil?: number };
@@ -15,16 +16,18 @@ const PROJECT = /^project-[a-f0-9]{64}$/;
 export function noahProviderManifest(plan: ProviderPlan) {
   return sha256Hex(JSON.stringify([plan.repository, plan.protocol ?? 'gradio', plan.host, plan.prefix, plan.sourceRevision ?? null, plan.endpoints.map(endpoint => endpoint.digest).sort()]));
 }
-/** These endpoints were reviewed as the Agent's task entry, not a UI helper or status method. */
+/**
+ * These endpoints were reviewed as the Agent's task entry, not a UI helper or status method.
+ * The table lives in data/noah-reviewed-endpoints.json with the review date and evidence (2026-12-04).
+ * An endpoint that is not in the table cannot be promoted to "available", however often it returns.
+ */
+const REVIEWED = new Map<string, Set<string>>();
+for (const entry of reviewedEndpoints.endpoints) {
+  const key = entry.repository.toLowerCase();
+  REVIEWED.set(key, (REVIEWED.get(key) ?? new Set<string>()).add(entry.api));
+}
 export function noahReviewedAgentEndpoint(repository: string, api: string) {
-  const reviewed: Record<string, string> = {
-    'ksufian/ai-car-assistant': 'respond',
-    'jayeshmurthi49-byte/agentic-rag-chatbot-api': 'ask',
-    'coding-it-forward-dc-transit/dc-metro-transit-assistant': 'respond',
-    'samir72/multi-agent-research-paper-analysis-system': 'analyze_research',
-    'jeganvnr1604/trailhaven-ai-assistant': 'respond',
-  };
-  return reviewed[repository.toLowerCase()] === api;
+  return REVIEWED.get(repository.toLowerCase())?.has(api) === true;
 }
 export function presentNoahAvailability(row: AvailabilityRow | undefined, now: number): AvailabilityView {
   if (!row) return { projectId: '', status: 'unverified', checkedAt: null, succeededAt: null, expiresAt: null, protocol: null };
