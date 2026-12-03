@@ -1,33 +1,27 @@
 ## 2026-12-04
 
+- 本人に任された判断（問い 75 個と、ほかに決める事 10 個）を `docs/noah/decisions-delegated-20261204.md` に記録した。残りの仕事を task 148〜153 に書いた（会社で受けてよい根拠の文・会社受注の受付・家系図・プロフィールカード・小さな道具を売り始める準備・弁護士と税理士への質問）。率と金額は変えていない（PR #189）。
+- Noahの稼ぎ方の設計図 566 本に、お金の受け取り方の印を足した（`lib/noah-business.ts` の `noahMoneyRoute`。会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物 126）。根拠の文が無い稼ぎ方は、会社で受ける形にしない。並びの点に +10（会社で受けられる）と +5（売り場を通さない）を足し、審査役の画面と計画の書き出しに印を出した。根拠を集める仕事は task 148（PR #189）。
+- Noahの小さな道具に 4 本を足した（JWT の中身を読む・正規表現を試す・時刻の数字を日時にする・UUID を作る。今作れる物 6 → 10、入口のページ 44 → 52）。拡張機能の確かめは 10 本 82 項目、会社のサイトの確かめは 27 項目で、どちらも不合格 0。確かめが画面を早く読みすぎる所も直した（PR #189）。
+- Noahの小さな道具を、会社のサイトの `/tools` に並べた（一覧・道具ごとの入口・言葉ごとの入口・販売者の表示・買う・支払いの後。日本語と英語）。鍵の確かめ先 `/api/tools/license` と、売る設定 `/api/tools/config` を足した。Stripe の設定（`SMALL_TOOLS_*`）がそろうまでは売らず、Web の道具は無料で動く。本番用ビルドに Chromium でつなぎ 23 項目を確かめた。本物の決済・公開・売上はまだ無い（PR #189）。
+- Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
+- 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
 - Noah・Eveの未反映PRと文書を重複なく統合。戻る履歴・管理メニュー・相棒案内を両立し、旧保存差分の再適用を避けた（task138、[PR #185](https://github.com/iceiceice999/rock/pull/185)、公開前検証中）。
-
 - Noahの画面を閉じてMacで依頼を続ける条件と、本人用Pixelでオフラインの文章生成・保存ができる範囲をサービス文書に記載（task84、[PR #176](https://github.com/iceiceice999/rock/pull/176)）。
 - Spider実装のPR #174によるmain統合を照合し、PR #134を最新mainへ同期。README・設計決定・検証記録を更新（[PR #134](https://github.com/iceiceice999/rock/pull/134)、本番有効化は未確認）。
-
-- Noahの定期収集が同日2回起動し、成人向け創作・案件応募・商品出品を含む掲載内容を公開したことを運用記録に追記（[PR #178](https://github.com/iceiceice999/rock/pull/178)）。
 - Agent別の開発費と配当の試算（[PR #174](https://github.com/iceiceice999/rock/pull/174)）への案内と、平均受取額・継続率・eSIM導入条件を事業設計とREADMEに反映（[PR #179](https://github.com/iceiceice999/rock/pull/179)）。
-
 - 8ジャンル・32機能のシステム間の接続と進捗をまとめた[12月3日版の統合設計書](docs/assets/avokado-system-design-20261203.pdf)を収録（[PR #180](https://github.com/iceiceice999/rock/pull/180)）。
 - NoahのSORACOM問い合わせ受付 #40809 の送信記録を申請資料とtask11に復元し、未送信の旧文案と区別（[PR #182](https://github.com/iceiceice999/rock/pull/182)）。
 - Spiderの個人用巡回にPaperQAとCheck Point Researchを追加し、Tor提供と地下での利用の根拠を個別に記録・通知するようにした（[PR #183](https://github.com/iceiceice999/rock/pull/183)）。
-
-- 別チャットの保存用ブランチからNoahの相棒と登録、Eveの既存Agent取り込み、Spiderの検査、miiの検証資料、Codexの担当設定を統合（task138、[PR #174](https://github.com/iceiceice999/rock/pull/174)）。
-
 - Noahの監査で見つけた不具合を修正。Agent詳細の「接続」が公開終了の `/noah/account`（410）で行き止まりになっていたため、スマホのカードと同じく、ブラウザだけの本人がその場で接続できるようにした。404・410をロゴ・検索・ホームへのボタンがある画面に変更。札を持たない人は試行の入口を読まない（ホームの毎回の404を解消）。表紙の映像を30日保存。
 - Noahの見た目の統一。購入履歴・利用状況・使い方・回線などの画面を、暗い表示ではNoahと同じ色の組に変更し、二重に出ていた白い見出しの帯を読み上げ用だけにした。紫と青緑の差し色をオレンジにそろえた（操作の設定・Macをつなぐ・機能を追加）。クラウドの設定の、黒地に暗い緑で読めなかった文字を修正。PCのホームのカードの説明文の濃さを基準（4.5）以上にした。
 - スマホの検索結果を一覧（2列）に変更（ホームの1枚ずつの表示はそのまま）。「自分が登録したAgent」の検索欄の折り返しを直し、空の時に「Agentを追加」を表示。新しく見つかったAgentの詳細に、Agentごとの題・説明・正規URLを付けた。
-
-## 2026-12-03
-
-- Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
-
 - Noah の「お金を会社で受けてから配る形」の設計案を `docs/noah/drafts/company-receives-then-shares-20261204.md` に追加（下書き。決定ではない。3 通目の音声メモと今の設計のつき合わせ、本人への問い 21 件）（PR #170）。
 
 ## 2026-12-03
 
+- Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
 - Noah の Agent の家系図・エージェントエンジニアへの支援・計算量からの取り分・プロフィールカードの設計案を `docs/noah/drafts/agent-lineage-support-share-20261203.md` に追加（下書き。決定ではない。本人への問い 27 件）（PR #170）。
-
 - Noahの「仕事・成果」と「Agent・ストア」を「Agent管理」に統合し、旧URLからも同じ仕事・保存内容を開けるようにした（[PR #168](https://github.com/iceiceice999/rock/pull/168)）。
 - EveのAgent Engineeringに設計雛形・既存LLMの例題比較・Noah用ZIPの生成を追加（[PR #168](https://github.com/iceiceice999/rock/pull/168)）。
 - Noahの4分類の管理ページを本番の公開ルートに登録（PR #167）。

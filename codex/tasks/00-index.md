@@ -178,5 +178,16 @@
 | 145 | [145-princeton-noah-eve.md](145-princeton-noah-eve.md) | Princeton 向けの Noah・Eve 英語ガイドとクラブ会議の相談例 | ✅ [PR #154](https://github.com/iceiceice999/rock/pull/154)。390px・1280pxで出典整理、研究検索、相談文の編集を確認 |
 | 146 | [146-noah-agents-all-usable.md](146-noah-agents-all-usable.md) | Noah の棚 786 件と道具の一覧を 1 件ずつ実際に動かし、全件の状態を確定して「使える」表示を実際と合わせる（Opus 5.5 向けの指示書） | 未着手。2026-12-04 の本番は利用可能 0 / 786 |
 
-
 | 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |
+
+| 148 | [148-company-money-basis.md](148-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
+
+| 149 | [149-company-order-intake.md](149-company-order-intake.md) | 会社のサイトに、仕事を受ける入口（会社受注の受付）を作る。第 1 段は、受付・運営の画面・利用者の「届いています」まで。お金は動かさない | 未着手。決めは [docs/noah/decisions-delegated-20261204.md](../../docs/noah/decisions-delegated-20261204.md) |
+
+| 150 | [150-noah-lineage-tree.md](150-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 未着手 |
+
+| 151 | [151-noah-profile-card.md](151-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 未着手 |
+
+| 152 | [152-small-tools-release.md](152-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
+
+| 153 | [153-legal-question-sheet.md](153-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | 未着手 |
