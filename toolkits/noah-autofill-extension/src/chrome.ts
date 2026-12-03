@@ -7,7 +7,8 @@ type StorageArea = {
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string | string[]): Promise<void>;
 };
-export type MessageSender = { tab?: { id?: number }; url?: string; id?: string };
+/** ブラウザが付ける送り主。url と frameId はブラウザが決めるので、ページは偽れない。 */
+export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
 type ChromeApi = {
   storage: { local: StorageArea; session: StorageArea };
   runtime: {

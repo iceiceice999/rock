@@ -51,6 +51,9 @@ async function render(message = ''): Promise<void> {
   const learn = el('input', { type: 'checkbox', id: 'learnBasic' });
   learn.checked = settings.learnBasic;
   learn.addEventListener('change', () => void setSettings({ learnBasic: learn.checked }));
+  const inline = el('input', { type: 'checkbox', id: 'inlineSuggest' });
+  inline.checked = settings.inlineSuggest;
+  inline.addEventListener('change', () => void setSettings({ inlineSuggest: inline.checked }));
 
   const clear = el('button', { id: 'clear' }, '登録情報を全部消す');
   let armed = false;
@@ -75,7 +78,9 @@ async function render(message = ''): Promise<void> {
     ...group('sensitive'),
     save,
     el('h2', {}, '覚え方'),
-    el('label', { class: 'check' }, learn, '普通の項目の新しい値を、聞かずに覚える（保存済みと違う値と、重要な項目は、毎回確かめます）'),
+    el('label', { class: 'check' }, learn, '普通の項目の新しい値を、聞かずに覚える（保存済みと違う値と、重要な項目と、送らずに離れたフォームの値は、毎回確かめます）'),
+    el('h2', {}, '入れ方'),
+    el('label', { class: 'check' }, inline, '入れられる欄を押した時に、欄の下に Noah の候補を出す（押した時だけ入れます）'),
     el('h2', {}, '消す'),
     clear,
   );

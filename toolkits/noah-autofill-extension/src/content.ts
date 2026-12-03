@@ -1,22 +1,46 @@
 /**
- * ページの側で動く部分。欄を読む・計画の値を入れる・本人が送ったフォームを知らせる、の 3 つだけを行う。
- * 登録情報は持たない。ページの見た目も変えない。
- * 「保存しない欄」（パスワード・カード番号など）の値は、ここから外へ出さない。
+ * ページの側で動く部分。次の 4 つだけを行う。
+ * 1. 欄を読む・計画の値を入れる（ポップアップから頼まれた時）。
+ * 2. 入れられる欄を本人が押した時に、欄の下に Noah の候補を出す（inline.ts）。値は、本人が候補を押した後に受け取る。
+ * 3. 本人が送ったフォームを知らせる（覚える候補を作るため）。
+ * 4. 送らずに画面が切り替わった・離れたフォームを知らせる。この値は、裏で動く部分が全部を確かめ待ちにする。
+ * 登録情報は持たない。「保存しない欄」（パスワード・カード番号など）の値は、ここから外へ出さない。
  */
-import { classifyAutofillForm } from '../../../lib/noah-autofill-classify.ts';
+import { type AutofillClass, type AutofillFieldSignals, classifyAutofillForm } from '../../../lib/noah-autofill-classify.ts';
+import type { AutofillKey } from '../../../lib/noah-autofill-fields.ts';
 import { type AutofillFormSnapshot, autofillRootOf, autofillVisible, readAutofillForm, trackAutofillTouches, writeAutofillValues } from '../../../lib/noah-autofill-dom.ts';
 import { chrome } from './chrome.ts';
+import type { FormPlan } from './engine.ts';
+import { InlineChip } from './inline.ts';
 
 const CONTROLS = 'input, select, textarea';
 let lastFocus: HTMLElement | null = null;
 let current: { token: string; snapshot: AutofillFormSnapshot } | null = null;
 let lastLearned = '';
 const touches = trackAutofillTouches(document);
+const chip = new InlineChip();
+/** 本人が候補を閉じたフォーム。このページを開いている間は、もう候補を出さない。 */
+const dismissed = new WeakSet<HTMLElement>();
 
-document.addEventListener('focusin', event => {
-  const target = event.target;
-  if (target instanceof HTMLElement && target.matches(CONTROLS)) lastFocus = target;
-}, true);
+/* ---------- Agent の状態（ON・候補を出すか） ---------- */
+
+let state = { active: false, inline: false };
+let stateAt = 0;
+async function refreshState(): Promise<void> {
+  stateAt = Date.now();
+  try {
+    const reply = (await chrome.runtime.sendMessage({ type: 'noah:state' })) as typeof state | null;
+    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline };
+  } catch {
+    state = { active: false, inline: false };
+  }
+}
+void refreshState();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void refreshState();
+});
+
+/* ---------- 欄を読む ---------- */
 
 /** 読む範囲: 最後に触った欄のフォーム。無ければ、見える欄が一番多いフォーム。それも無ければ文書全体。 */
 function pickRoot(): HTMLElement {
@@ -34,8 +58,7 @@ function pickRoot(): HTMLElement {
 }
 
 /** 判定が「入れる欄」ではない欄の値を空にしてから渡す。 */
-function withoutSecrets(snapshot: AutofillFormSnapshot) {
-  const classes = classifyAutofillForm(snapshot.fields);
+function withoutSecrets(snapshot: AutofillFormSnapshot, classes: AutofillClass[] = classifyAutofillForm(snapshot.fields)): AutofillFieldSignals[] {
   return snapshot.fields.map((field, index) => (classes[index].kind === 'fill' ? field : { ...field, value: '' }));
 }
 
@@ -51,24 +74,166 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 });
 
+/* ---------- 欄の下の候補 ---------- */
+
+/** 候補を押した時に、その時の画面を読み直して、その段の値だけを受け取って入れる。 */
+async function fillTier(root: HTMLElement, tier: 'basic' | 'sensitive'): Promise<{ written: number; plan: FormPlan } | null> {
+  const snapshot = readAutofillForm(root);
+  const plan = (await chrome.runtime.sendMessage({ type: 'noah:inline-fill', tier, fields: withoutSecrets(snapshot) })) as FormPlan | null;
+  if (!plan || !Array.isArray(plan.fills)) return null;
+  return { written: writeAutofillValues(snapshot, plan.fills).length, plan };
+}
+
+/** 候補は、文字を打つ欄（input）だけに出す。選択肢の欄は、開いた一覧と重なるので出さない。 */
+async function offerFor(element: HTMLElement): Promise<void> {
+  if (!(element instanceof HTMLInputElement)) return;
+  if (Date.now() - stateAt > 1500) await refreshState();
+  if (!state.inline || chip.shownFor(element)) return;
+  const root = autofillRootOf(element);
+  if (dismissed.has(root)) return;
+  const snapshot = readAutofillForm(root);
+  const index = snapshot.elements.indexOf(element as unknown as (typeof snapshot.elements)[number]);
+  if (index < 0) return;
+  const classes = classifyAutofillForm(snapshot.fields);
+  const field = snapshot.fields[index];
+  if (classes[index].kind !== 'fill' || !field.visible || field.value) return;
+  const offer = (await chrome.runtime.sendMessage({ type: 'noah:preview', fields: withoutSecrets(snapshot, classes) }).catch(() => null)) as
+    | { show: boolean; host?: string; basic?: number; waiting?: AutofillKey[] }
+    | null;
+  if (!offer?.show || !offer.host) return;
+  // 返事を待つ間に、本人が別の欄へ移ったか、自分で打ち始めた時は出さない。
+  if ((document.activeElement as unknown) !== element || element.value) return;
+  chip.show(element, { host: offer.host, basic: offer.basic ?? 0, waiting: offer.waiting ?? [] }, {
+    fillBasic: async () => {
+      const result = await fillTier(root, 'basic');
+      return result && { written: result.written, waiting: result.plan.waiting, host: result.plan.host };
+    },
+    fillSensitive: async () => {
+      const result = await fillTier(root, 'sensitive');
+      return result && { written: result.written };
+    },
+    dismiss: () => dismissed.add(root),
+  });
+}
+
+document.addEventListener('focusin', event => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches(CONTROLS)) return;
+  lastFocus = target;
+  if (event.isTrusted) void offerFor(target);
+}, true);
+// 欄から離れたら消す。候補の中へ移った時は消さない。
+document.addEventListener('focusout', event => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !chip.shownFor(target) || chip.contains(event.relatedTarget)) return;
+  window.setTimeout(() => {
+    if (!chip.contains(document.activeElement) && (document.activeElement as unknown) !== target) chip.hide();
+  }, 150);
+}, true);
+document.addEventListener('keydown', event => {
+  const target = event.target;
+  if (!event.isTrusted || !(target instanceof HTMLElement) || !chip.shownFor(target)) return;
+  if (event.key === 'Escape') chip.hide();
+  else if (event.key === 'ArrowDown' && !event.altKey && !target.matches('select')) {
+    event.preventDefault();
+    chip.focus();
+  }
+}, true);
+
+/* ---------- 覚える ---------- */
+
+/** 本人が打っているフォームの、最後の状態。画面が切り替わって欄が消えた後でも知らせられるよう、少し遅らせて控えておく。 */
+type Draft = { root: HTMLElement; fields: AutofillFieldSignals[]; touched: number[]; elements: HTMLElement[] };
+let draft: Draft | null = null;
+let draftTimer = 0;
+
+function send(fields: AutofillFieldSignals[], touched: number[], trigger: 'submit' | 'leave'): void {
+  const fingerprint = JSON.stringify(touched.map(index => [index, fields[index]?.value]));
+  if (fingerprint === lastLearned) return;
+  lastLearned = fingerprint;
+  void chrome.runtime.sendMessage({ type: 'noah:learn', fields, touched, trigger }).catch(() => undefined);
+}
+
 /** 本人がフォームを送った時に、本人が触った欄だけを知らせる。 */
 function learnFrom(root: HTMLElement): void {
+  if (draft?.root === root) draft = null;
+  if (draftRoot === root) {
+    window.clearTimeout(draftTimer);
+    draftTimer = 0;
+  }
   const snapshot = readAutofillForm(root);
   const touched = touches.touched(snapshot);
   if (!touched.length) return;
-  const fields = withoutSecrets(snapshot);
-  const fingerprint = JSON.stringify(touched.map(index => [index, fields[index].value]));
-  if (fingerprint === lastLearned) return;
-  lastLearned = fingerprint;
-  void chrome.runtime.sendMessage({ type: 'noah:learn', fields, touched }).catch(() => undefined);
+  send(withoutSecrets(snapshot), touched, 'submit');
 }
+
+function captureDraft(root: HTMLElement): void {
+  if (!state.active || !root.isConnected) return;
+  const snapshot = readAutofillForm(root);
+  const touched = touches.touched(snapshot);
+  const classes = classifyAutofillForm(snapshot.fields);
+  // 入れられる種類の欄を 1 つも打っていないフォーム（検索欄など）は、控えない。
+  if (!touched.some(index => classes[index].kind === 'fill')) return;
+  draft = { root, fields: withoutSecrets(snapshot, classes), touched, elements: touched.map(index => snapshot.elements[index] as unknown as HTMLElement) };
+}
+
+/** 送らずに離れたフォームを知らせる。まだ画面にあれば、その時の値で控え直す。 */
+function flushDraft(): void {
+  const root = draftTimer ? draftRoot : draft?.root;
+  window.clearTimeout(draftTimer);
+  draftTimer = 0;
+  if (root?.isConnected) captureDraft(root);
+  if (!draft) return;
+  const { fields, touched } = draft;
+  draft = null;
+  send(fields, touched, 'leave');
+}
+
+/** 打っている間は少し遅らせて控える。欄から離れた時（change）は、すぐ控える。 */
+let draftRoot: HTMLElement | null = null;
+const scheduleDraft = (event: Event) => {
+  const target = event.target;
+  if (!event.isTrusted || !state.active || !(target instanceof HTMLElement) || !target.matches(CONTROLS)) return;
+  if (chip.shownFor(target) && event.type === 'input') chip.hide();
+  window.clearTimeout(draftTimer);
+  draftTimer = 0;
+  draftRoot = autofillRootOf(target);
+  if (event.type === 'change') return captureDraft(draftRoot);
+  draftTimer = window.setTimeout(() => {
+    draftTimer = 0;
+    if (draftRoot) captureDraft(draftRoot);
+  }, 400);
+};
+document.addEventListener('input', scheduleDraft, true);
+document.addEventListener('change', scheduleDraft, true);
 
 document.addEventListener('submit', event => {
   if (event.isTrusted && event.target instanceof HTMLElement) learnFrom(event.target);
 }, true);
+
+/** 送るボタンらしい文字。住所の検索・戻る・消すなどのボタンは、送る操作ではない。 */
+const PROGRESS = /送信|登録|確認|次へ|進む|完了|申し?込|購入|注文|保存|続ける|同意して|submit|next|continue|sign ?up|register|save|confirm|complete|apply|order|checkout|create/i;
+const NOT_PROGRESS = /検索|住所|郵便|自動入力|戻る|キャンセル|閉じる|削除|クリア|やり直|search|look ?up|find|back|cancel|close|delete|remove|clear|reset/i;
+
 // 送信の通知が出ない画面（ボタンのクリックで送る形）にも対応する。
 document.addEventListener('click', event => {
-  if (!event.isTrusted || !(event.target instanceof HTMLElement)) return;
-  const button = event.target.closest('button:not([type=button]):not([type=reset]), input[type=submit], input[type=image]') as HTMLElement | null;
-  if (button) learnFrom(autofillRootOf(button));
+  if (!event.isTrusted || !(event.target instanceof HTMLElement) || chip.contains(event.target)) return;
+  const button = event.target.closest('button, input[type=submit], input[type=image], input[type=button], [role=button]') as HTMLElement | null;
+  if (!button) return;
+  const submits = button.matches('button:not([type=button]):not([type=reset]), input[type=submit], input[type=image]');
+  const words = `${button.textContent ?? ''} ${button.getAttribute('value') ?? ''} ${button.getAttribute('aria-label') ?? ''}`.trim();
+  if (submits || (PROGRESS.test(words) && !NOT_PROGRESS.test(words))) learnFrom(autofillRootOf(button));
 }, true);
+
+// 画面の切り替え（ページの移動・同じページの中での画面の差し替え）で、送らずに離れたフォームを知らせる。
+window.addEventListener('pagehide', flushDraft);
+const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
+navigation?.addEventListener('navigate', flushDraft);
+let removalCheck = 0;
+new MutationObserver(() => {
+  if (!draft || removalCheck) return;
+  removalCheck = window.setTimeout(() => {
+    removalCheck = 0;
+    if (draft && draft.elements.every(element => !element.isConnected)) flushDraft();
+  }, 200);
+}).observe(document.documentElement, { childList: true, subtree: true });

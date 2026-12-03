@@ -15,10 +15,12 @@ export type ExtensionSettings = {
   enabled: boolean;
   /** 普通の項目の新しい値を、聞かずに覚える。 */
   learnBasic: boolean;
+  /** 入れられる欄を押した時に、欄の下に Noah の候補を出す。 */
+  inlineSuggest: boolean;
 };
 export type PendingItem = { key: AutofillKey; value: string; current?: string; host: string; at: number };
 
-const DEFAULT_SETTINGS: ExtensionSettings = { consented: false, enabled: false, learnBasic: true };
+const DEFAULT_SETTINGS: ExtensionSettings = { consented: false, enabled: false, learnBasic: true, inlineSuggest: true };
 const area = (key: AutofillKey) => (autofillTier(key) === 'sensitive' ? chrome.storage.session : chrome.storage.local);
 
 export async function getSettings(): Promise<ExtensionSettings> {
