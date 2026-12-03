@@ -45,7 +45,8 @@ void test('the collector labels the five production agents whose providers wrote
   for (const key of AGE_OR_VERSION) assert.equal(matchesUseCase('creative', PRODUCTION[key].name, PRODUCTION[key].summary, PRODUCTION[key].tags), false, key);
 });
 
-// 年齢の意味の「成人・성인・adult・adulto」と、版・数の「18+」。どれも、前の決まりでは収集機の札が付いた（エージェントの語・会話の語・成人の語がそろう）。
+// 年齢の意味の「成人・성인・adult・adulto」と、版・数の「18+」。どれも、2026-12-04 の main の決まりでは、収集機の札・18 歳の区切り・
+// 「エロ系」の検索の少なくとも 1 つに当たっていた（28 件のうち、札 24 件・区切り 5 件・検索 13 件）。
 const NOT_ADULT = [
   '成人のADHDのセルフチェックができるチャットボット', '成人式の案内をするチャットボット', '成人病の予防を相談できるチャットボット', '成人の発達障害の特性を説明するAIチャット',
   '成人期ADHDの症状を記録するチャットボット', 'ADHDのある成人の困りごとを聞くチャットボット', '成人向けワクチンの接種時期を答えるチャットボット', '成人向けの英会話レッスンをするAIチャット',
