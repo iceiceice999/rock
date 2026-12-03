@@ -173,7 +173,7 @@ export default function NoahComputePool() {
       <button type="button" className={common.secondary} disabled={busy || redeem.replace(/[\s-]/g, '').length !== 16} onClick={() => void act(
         { action: 'giftRedeem', code: redeem }, data => { setRedeem(''); return `${n(data.amount as number)} を受け取りました。`; })}>受け取る</button>
       {!!board.gifts.length && <ul className={base.list} aria-label="送ったおすそわけ">{board.gifts.map(gift => <li key={gift.id}>
-        <strong>{n(gift.amount)}</strong><span>{giftStates[gift.status]}・{day.format(gift.createdAt)}</span>
+        <strong>{n(gift.amount)}</strong><span>{gift.status === 'open' ? `${giftStates.open}・${day.format(gift.codeExpiresAt)}まで（過ぎたら戻ります）` : `${giftStates[gift.status]}・${day.format(gift.createdAt)}に作成`}</span>
         {gift.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'giftCancel', giftId: gift.id }, () => 'おすそわけを取り消しました。元の枠に戻りました。')}>取り消す</button>}
       </li>)}</ul>}
     </section>
