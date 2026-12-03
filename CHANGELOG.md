@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Spiderが、Hugging FaceのAgentを使う前に版（commit）を固定し、その版の全部のファイルをHubの検査結果（`securityFileStatus`）と照合するようにした。コードの取り込み（ZIP）・Macへの取り寄せと再利用・公開Gradioへの依頼の前に照合し、危険・要注意の判定、未確認、検査の上限の超過のどれかで止める。公開Gradioで確かめられるのはHub上の配布ファイルまで（`toolkits/spider-guard/huggingface-scan.mjs`、[Agentビルド](docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04)。PR 番号は作成後に記入）。
 - Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
 
