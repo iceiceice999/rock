@@ -40,8 +40,10 @@ export const TEIKIBIN_LIMITS = {
   monthsShown: 24,
   /** 運営の画面の、受け取る人の一覧の 1 頁。 */
   peoplePage: 200,
-  /** 運営の画面の、人ごとの結果の 1 頁。 */
+  /** 運営の画面の、人ごとの結果の 1 頁。続きは、受け取り番号の順に次の頁で取る。 */
   payoutsPage: 500,
+  /** 運営の画面の、月の記録（入金と費用・寄与）の 1 頁。続きは、新しい順に次の頁で取る。 */
+  detailPage: 500,
   /** 記録できる最初の月。 */
   firstMonth: '2026-01',
   /** 締めの行を書く時の、1 文の人数と、1 回の batch の文の数（D1 の 1 文 100 個・1 回 50 文の上限の内）。 */
@@ -76,7 +78,11 @@ export const TEIKIBIN_CONTRIBUTION_LABELS: Record<TeikibinContributionKind, stri
 // ---------------------------------------------------------------------------
 
 export type NoahTeikibinFlags = {
-  /** NOAH_TEIKIBIN: 利用者の画面と申し込みを開ける。閉じている間は、審査者だけが使える。 */
+  /**
+   * 利用者の画面と申し込みと有料の読み方を開けるか。切り替え NOAH_TEIKIBIN が true で、鍵 NOAH_TEIKIBIN_KEY が有効（32 文字以上）な時だけ真。
+   * 要る D1 の表（TEIKIBIN_TABLES）があるかは、入口と有料の読み方が、読む前に確かめる（表が無ければ、閉じた物として扱う）。
+   * 閉じている間は、審査者だけが使える。
+   */
   open: boolean;
   /** NOAH_TEIKIBIN_KEY: 身元の HMAC の鍵（32 文字以上）。無ければ、受け取る人を確かめられない。 */
   key: string | null;
@@ -84,18 +90,42 @@ export type NoahTeikibinFlags = {
   warnings: string[];
 };
 
+/** 台帳を開けるのに要る D1 の表（0055 の 5 つと、0067 の同意・訂正）。1 つでも無ければ、利用者には閉じたままにする。 */
+export const TEIKIBIN_TABLES = [
+  'noah_teikibin_people',
+  'noah_teikibin_entries',
+  'noah_teikibin_contributions',
+  'noah_teikibin_months',
+  'noah_teikibin_lines',
+  'noah_teikibin_plan_consents',
+  'noah_teikibin_corrections',
+] as const;
+
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];
   const raw = env.NOAH_TEIKIBIN;
   if (raw !== undefined && raw !== '' && raw !== 'true' && raw !== 'false') {
     warnings.push('NOAH_TEIKIBIN は true か false です。閉じた物として扱います。');
   }
-  const key = env.NOAH_TEIKIBIN_KEY ?? '';
-  if (key !== '' && key.length < 32) {
+  const text = env.NOAH_TEIKIBIN_KEY ?? '';
+  const key = text.length >= 32 ? text : null;
+  if (text !== '' && key === null) {
     warnings.push('NOAH_TEIKIBIN_KEY は 32 文字以上にしてください。受け取る人を確かめられません。');
   }
-  return { open: raw === 'true', key: key.length >= 32 ? key : null, warnings };
+  if (raw === 'true' && key === null) {
+    warnings.push('NOAH_TEIKIBIN は true ですが、鍵（NOAH_TEIKIBIN_KEY、32 文字以上）が無いので、利用者には閉じたままにしています。');
+  }
+  return { open: raw === 'true' && key !== null, key, warnings };
 }
+
+// ---------------------------------------------------------------------------
+// 有料の同意の文面の版（spec-124 の 9.1 章）
+// ---------------------------------------------------------------------------
+
+/** 今の画面の、有料の同意の文面の版。同意の行に残す。文面を変えたら、ここを変える（古い版の画面からの同意は、読み直しを求める）。 */
+export const TEIKIBIN_PLAN_TERMS_VERSION = '2026-12-04';
+/** 金額を見せずに有料を選べた、前の画面（2026-11-22）の版。版を送らない古い送り方の同意に残す。 */
+export const TEIKIBIN_PLAN_TERMS_LEGACY = '2026-11-22';
 
 // ---------------------------------------------------------------------------
 // 月（日本時間の暦の月。YYYY-MM）
@@ -114,6 +144,12 @@ export function teikibinMonthOf(now: number): string {
 export function teikibinPreviousMonth(month: string): string {
   const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
   return number === 1 ? `${year - 1}-12` : `${year}-${String(number - 1).padStart(2, '0')}`;
+}
+
+/** 次の月。 */
+export function teikibinNextMonth(month: string): string {
+  const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
 }
 
 /** 記録できる月か（2026-01 から今の月まで。R4）。 */
