@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #FINALSIZE](https://github.com/iceiceice999/rock/pull/FINALSIZE)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
 
 - Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
