@@ -10,7 +10,8 @@ export type EngineeringRules = {
   examples: Array<{ prompt: string; includes: string[]; excludes: string[] }>;
 };
 export type EngineeringSelection = { model: string; reason: string };
-export const engineeringModels = NOAH_MODELS.filter(model => TERMINAL_MODELS.includes(model.id));
+// Unfiltered models are used only when the owner names them, never by this comparison.
+export const engineeringModels = NOAH_MODELS.filter(model => TERMINAL_MODELS.includes(model.id) && !model.unfiltered);
 
 function fields(value: unknown, keys: string[]): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||

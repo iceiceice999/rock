@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { NOAH_MODELS, noahModel } from '../lib/noah-model-catalog.mjs';
+import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT, noahAliasTail, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
 import { deriveModelTemplate } from './noah-model-template.mjs';
 
@@ -110,8 +110,12 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
     .update(path.resolve(root))
     .digest('hex')
     .slice(0, 16);
-  const alias = (m) =>
-    `noah-${namespace}/${m.id.replace(':', '-')}:${m.digest.slice(0, 16)}`;
+  const alias = (m) => `noah-${namespace}/${noahAliasTail(m)}`;
+  // Consent is tied to the pinned version: a new digest asks again.
+  const consented = (m) =>
+    !m.unfiltered ||
+    (records[m.id]?.consent === NOAH_UNFILTERED_CONSENT &&
+      records[m.id]?.digest === m.digest);
   let writing = Promise.resolve(),
     closed = false;
   const jobs = new Map(),
@@ -137,6 +141,7 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           alias: alias(m),
           state,
           message,
+          ...(m.unfiltered && consented(m) ? { consent: NOAH_UNFILTERED_CONSENT } : {}),
           ...extra,
         },
       };
@@ -307,7 +312,19 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           completed: records[m.id]?.completed,
           total: records[m.id]?.total,
           connections: leases.get(m.id) || 0,
+          consented: consented(m),
         };
+      });
+    },
+    // Records the owner's consent to the notice for one unfiltered model version.
+    async consent(id, version) {
+      const m = noahModel(id);
+      if (!m?.unfiltered || version !== NOAH_UNFILTERED_CONSENT)
+        throw new InstallError('同意する注意の版を確認してください。', 400);
+      if (closed) throw new InstallError('モデルを停止・削除中です。', 409);
+      if (consented(m)) return;
+      await save(m, records[m.id]?.state || 'absent', records[m.id]?.message || '', {
+        consent: version,
       });
     },
     async prepare(id, signal) {
@@ -416,6 +433,11 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
         throw new InstallError(
           'モデルの削除が終わってから接続してください。',
           409,
+        );
+      if (!consented(m))
+        throw new InstallError(
+          'このモデルは、初めて使う前に注意を読んで同意する必要があります。「このMacのモデル」で同意してください。',
+          403,
         );
       leases.set(id, (leases.get(id) || 0) + 1);
       let released = false;

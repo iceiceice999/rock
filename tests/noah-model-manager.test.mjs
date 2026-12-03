@@ -9,6 +9,7 @@ import { modelMiddleware } from '../scripts/noah-model-middleware.mjs';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
 import { localModel } from '../scripts/noah-isolated-runtime.mjs';
 import { deriveModelTemplate } from '../scripts/noah-model-template.mjs';
+import { NOAH_UNFILTERED_CONSENT, noahAliasTail } from '../lib/noah-model-catalog.mjs';
 
 const scope = 'owner-v1:' + 'a'.repeat(64),
   m = NOAH_MODELS[0];
@@ -408,4 +409,81 @@ void test('model middleware denies foreign origin, remote host, stale owner and 
     400,
   );
   assert.equal((await invoke()).status, 200);
+});
+
+const unfiltered = NOAH_MODELS.find((model) => model.unfiltered);
+async function postModels(f, value) {
+  const handler = modelMiddleware({
+    root: f.root,
+    port: 3999,
+    getOwner: async () => ({ ownerScope: scope, localHostOwner: true }),
+    referencesFor: () => async () => [],
+    getManager: async () => f.manager,
+  });
+  const request = Readable.from([Buffer.from(JSON.stringify(value))]);
+  request.url = '/__noah/models';
+  request.method = 'POST';
+  request.socket = { remoteAddress: '127.0.0.1' };
+  request.headers = { host: '127.0.0.1:3999', origin: 'http://127.0.0.1:3999', 'content-type': 'application/json', 'x-rock-owner-scope': scope };
+  let status;
+  await handler(request, { writeHead: (n) => { status = n; }, end: () => {} }, () => assert.fail('route missed'));
+  return status;
+}
+void test('unfiltered model is pinned to the verified manifest and prepared under a flat alias', async (t) => {
+  assert.equal(NOAH_MODELS.filter((model) => model.unfiltered).length, 1);
+  assert.deepEqual(
+    { id: unfiltered.id, digest: unfiltered.digest, bytes: unfiltered.bytes, license: unfiltered.license, derivedFrom: unfiltered.derivedFrom },
+    {
+      id: 'hf.co/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF:Q4_K_M',
+      digest: '95a74b8868f87070315f5d1a8bc3349ee9aa5e5c94e049980181c467b2e91666',
+      bytes: 2497283468,
+      license: 'Apache-2.0',
+      derivedFrom: null,
+    },
+  );
+  assert.match(unfiltered.source, /\/blob\/c9e90669eeb205d5af35c28a3e9983fc9293c2ec\/Huihui-Qwen3-4B-Instruct-2507-abliterated\.Q4_K_M\.gguf$/);
+  // Existing aliases keep their old spelling.
+  for (const model of NOAH_MODELS.filter((model) => !model.unfiltered))
+    assert.equal(noahAliasTail(model), `${model.id.replace(':', '-')}:${model.digest.slice(0, 16)}`);
+  const f = await fixture(t, []);
+  await f.manager.prepare(unfiltered.id);
+  assert.deepEqual(f.calls.filter((c) => c.endpoint === '/api/pull').map((c) => c.body.model), [unfiltered.id]);
+  const copy = f.calls.find((c) => c.endpoint === '/api/copy');
+  assert.match(copy.body.destination, /^noah-[a-f0-9]{16}\/hf\.co-mradermacher-Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF-Q4_K_M:95a74b8868f87070$/);
+});
+void test('unfiltered model can be prepared by name but is never used before consent to this version', async (t) => {
+  const f = await fixture(t);
+  await f.manager.prepare(unfiltered.id);
+  const listed = async () => (await f.manager.list()).find((row) => row.id === unfiltered.id);
+  assert.deepEqual([(await listed()).prepared, (await listed()).unfiltered, (await listed()).consented], [true, true, false]);
+  await assert.rejects(f.manager.acquire(unfiltered.id), { status: 403 });
+  assert.equal((await listed()).connections, 0);
+  await assert.rejects(f.manager.consent(unfiltered.id, 'noah-unfiltered-consent/0'), { status: 400 });
+  await assert.rejects(f.manager.consent(m.id, NOAH_UNFILTERED_CONSENT), { status: 400 });
+  await f.manager.consent(unfiltered.id, NOAH_UNFILTERED_CONSENT);
+  const lease = await f.manager.acquire(unfiltered.id);
+  assert.match(lease.model, /\/hf\.co-mradermacher-Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF-Q4_K_M:/);
+  lease.release();
+  await f.manager.prepare(unfiltered.id);
+  assert.equal((await listed()).consented, true);
+  assert.equal((await f.manager.list()).find((row) => row.id === m.id).consented, true);
+});
+void test('runtime refuses an unfiltered model without a consented handle and never calls Ollama', async () => {
+  let calls = 0;
+  await assert.rejects(
+    localModel({ messages: [{ role: 'user', content: 'hello' }] }, new AbortController().signal, async () => { calls++; }, unfiltered.id),
+    /同意/,
+  );
+  assert.equal(calls, 0);
+});
+void test('model API prepares an unfiltered model only with consent to its notice', async (t) => {
+  const f = await fixture(t);
+  const base = { action: 'prepare', model: unfiltered.id, digest: unfiltered.digest, accepted: true };
+  assert.equal(await postModels(f, base), 400);
+  assert.equal(await postModels(f, { ...base, consent: 'yes' }), 400);
+  assert.equal(await postModels(f, { action: 'prepare', model: m.id, digest: m.digest, accepted: true, consent: NOAH_UNFILTERED_CONSENT }), 400);
+  assert.equal((await f.manager.list()).find((row) => row.id === unfiltered.id).consented, false);
+  assert.equal(await postModels(f, { ...base, consent: NOAH_UNFILTERED_CONSENT }), 202);
+  await f.manager.prepare(unfiltered.id);
+  assert.equal((await f.manager.list()).find((row) => row.id === unfiltered.id).consented, true);
 });
