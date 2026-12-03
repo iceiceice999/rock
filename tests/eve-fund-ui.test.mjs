@@ -39,7 +39,7 @@ void test('the screen shows the expectation, the actual and the PAPER book value
   // 設計の PAPER・NO_DEPOSITS: 入金・出金・払い戻し・参加・購入・賭けの操作と、口座の入力欄を出さない。入力は予測の 4 つだけ。
   const buttons = page.find('button').map((node) => page.text(node));
   assert.ok(buttons.every((label) => !/入金する|出金|払い戻|参加|申し込|購入|投資|賭け/.test(label)), buttons.join(' / '));
-  assert.deepEqual([...new Set(page.find('input').map((node) => node.props.name))].sort(), ['note', 'p10', 'p50', 'p90']);
+  assert.deepEqual([...new Set(page.find('input').map((node) => String(node.props.name)))].sort((a, b) => a.localeCompare(b)), ['note', 'p10', 'p50', 'p90']);
   assert.ok(!/口座番号|振込先/.test(text));
 });
 
