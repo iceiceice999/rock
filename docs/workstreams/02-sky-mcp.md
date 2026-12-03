@@ -1,3 +1,15 @@
+## 全体コード確認と取得物の案内（SKY14/15/21 / O5 / ROCK）
+
+2026-10-20の本人依頼。全体verifyを止めた入力/同意/試験/料金設定/共通エラー表示と、追加済みLinux保存2表の古い検査を修正し、root全verifyをexit0（Node1024/1023合格/1skip、API1330、CSV113）。WebとPixelで必要な取得の目的・容量・内部保存・通信・再利用を案内する。キャッシュ再利用時の専用.part回収、owner試験のUUID一時成果の自動回収、353377byteだけの更新転送と回収を実装/実機確認。本人の保存済み成果と6担当/17仕事は保持。新APKは同一画面/保存の受入で、旧実推論の受入を新APKに流用しない。一般公開・実課金は保留。[記録](../evidence/sky-multi-model-pixel.json#codeCheckAndDownloadGuidance)。
+
+
+## 複数モデルと担当のPixel内追加（SKY14/15/21 / O5 / ROCK）
+
+2026-10-20の本人指示。[共通追加契約](../sky-tools-complete-design.md#sky-multi-model-pixel)に従い、model版/容量/形式/RAMを持つデータ定義と可搬な担当設定を追加し、既存workflow/成果/停止を再利用する。ROCKは互換・準備・停止・UI、EXTERNALはHF/llama.cpp/Android、JOINTは同一Pixel一周、OWNERは条件/素材/保存/内容を担う。一般公開保留。集中`tests/sky-linux-models.test.mjs`と既存Linux試験、Android build/実機、独立保存読戻し、design/baseline/verifyで確認する。実装/合成/実機を分け、別モデルが追加できることと全モデル対応を混同しない。
+
+
+同一最終APKでPixel実推論22.225秒、665byte保存/終了後の独立読戻し、実停止、設定保存/再取込み、Terminal入力なしの起動を受入。旧担当4件/仕事12件保持。Downloadの指摘で必要資材をLinux専用領域へ移し、重複導入物約1GBと試験fixtureを回収。起動時のMainActivity NPEは画面生成後のbar設定で修正。本人の内容/使いやすさ、全モデル、電池/熱、全OSは別gate。証拠 [実機記録](../evidence/sky-multi-model-pixel.json)。
+
 ## SKY07/SKY21 — 開かれたaddプラグインの共通条件
 
 2026-10-17本人指示: Skyは、みんなが使いたい能力を持ち寄り、ソフト・機器・家具・建築へ追加・交換するaddプラグインの入口。機能・作者・接続先を固定せず、公式専用枠を設けない。「公式」を必須条件や自動選択の優遇理由にしない。LLM/Agent/Tool/recipe/表示/host adapterは各能力契約で接続する。作者・版・互換・権限・費用・検証実績を共通条件で扱い、Pixel固定catalogは検証範囲として区別する。[目的・体験・責任・保存・状態・復旧・承認・未実行受入](../sky-mcp-architecture.md#使いたいものを追加するaddプラグイン基盤)。 主担当ROCK、host接続はJOINT、導入/送信/外部作用/予算の選択はOWNER。既存package/SDK/registry/Connection Passportを再利用し、独立2作者の追加/交換・別host・更新/失効/取消を未実行の合格条件として持つ。検証入口は `npm run baseline:check`、`npm run design:check`、`npm run llm:architecture:check`、`npm run verify`。

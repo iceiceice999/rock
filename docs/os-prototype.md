@@ -73,7 +73,7 @@ Broker／Shell／Toolの3 APK構成へ、Tool／MCP／Provider共通の`IPlatfor
 ## 3. 業務とデータの詳細
 
 - 利用者が原稿、まとめ3〜5項目、無料範囲、価格表示、完全版の内容/URLを入力し、端末保存・自動実行へ明示同意する。外部への投稿・購入・送金は行わない。
-- 仕事は最大100件、入力/各出力は32 KiB以下。これはDB全体の容量上限ではなく、手動再試行を重ねたイベント履歴の保持上限は未実装。原稿はcredential-encryptedなアプリ専用DBへ保存し、Android backupを無効化。独自Keystore暗号化/削除・保持設定は未実装なので合成原稿だけを使う。
+- 仕事は最大256件（本人の実依頼を継続し、過去の成果を削除せず保存するため2026-10-18に100件から変更。復元時も同じ定数で上限照合）、入力/各出力は32 KiB以下。これはDB全体の容量上限ではなく、手動再試行を重ねたイベント履歴の保持上限は未実装。原稿はcredential-encryptedなアプリ専用DBへ保存し、Android backupを無効化。独自Keystore暗号化/削除・保持設定は未実装。2026-10-18の本人の明示指示により、本人専用Skyでは非機密の開発方針・説明文を実依頼として受け入れ、合成素材の受入と区別する。秘密情報の原稿や全OSの受入へ拡張しない。
 - `works.request_key` は一意。同キー・同入力は既存Workを返し、同キー・別入力/サンプル設定は競合として拒否。
 - `runs` は(work_id,step)で一意。0番だけqueued、1番はpending。最初のpassed出力を次工程の入力hashに結び付ける。
 - claimはDBの書込transaction内で1件だけ取得し、attempt UUID、boot ID、単調時計の60秒期限を保存する。同一端末で同時claimしない。
@@ -167,3 +167,5 @@ Gradleはpackage/versionをbuild設定から補うが、Soongではその設定�
 5. 第三者作者の導入／失効、強制資源隔離、ファイル保持／export、通知、実業務接続・費用計測は[進捗・再開条件](../project.md)と各workstreamの残課題から選ぶ。既存のPlatform Core／SDK／backup契約を再利用し、旧P1の未実装一覧だけで作り直さない。
 
 作業進捗: [project.md](../project.md)。検証した範囲と残課題: [検証記録](validation.md)。
+
+2026-10-19 SKY21の本人用Linux入口: debug試用版だけにSkyLinuxActivityとlocalhost接続・準備通知の権限を追加する。正式版Shellの通信なし/Binder境界とOS受入は維持する。固定guestサービスと共通workflowで起動・依頼・下書き確認・Android保存・停止を行う。実機証拠は docs/evidence/sky-pixel-linux-entry.json。

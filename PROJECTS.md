@@ -1,3 +1,7 @@
+## Skyの本人用Linux試用
+
+[sky-linux-local](toolkits/sky-linux-local/README.md)は、対応する文章AIと担当を追加し、Pixel本体Linuxで環境準備・実推論・料金表示・持出し・停止を行う本人用の経路です。Skyの共通workflowを使い、同一APKの起動・追加AI実推論・保存・独立読戻し・停止を[限定受入](docs/evidence/sky-multi-model-pixel.json)しています。必要な資材は内部へ保存し、開発用Downloadを残しません。全モデル・任意コード・Cloud請求・全OS・一般公開は別gateです.
+
 # プロジェクト別ガイド
 
 担当Botに実装を依頼する場合は[プロジェクト別Bot](toolkits/amc-agent/README.md#プロジェクト別bot)を使います。Sky、Zema、Walletなどの入口から、専用branchとPRへ成果を残します。

@@ -1,69 +1,20 @@
-<div align="center">
+## Pixelで別のAI・担当を追加する（本人用）
 
-無料Cloudは送信・保存・画面外続行に同意して依頼を保存すると、タブを閉じてもサーバー側で待機・自動続行します（最大5試行・10分）。再訪すると本人の保存結果を確認できます。待機中は「自動続行を停止」で停止できます。結果不明の再送・有料切替は行いません。
+AIの追加前に、文章を作るためのAI本体であること、初回の容量、配布元・利用条件、Sky内部に保存して再利用することを確認できます。取得時は通信を使います。必要なAIはSky内部へ保存します。今回の開発用ファイルと重複した導入物約1GBを回収し、Downloadには本人が保存した成果と担当設定を残しました。
 
-Skyの会話モデルは「自動（作業に合わせる）」が標準です。「自分で選ぶ」からProviderとモデルIDを指定できます。自動候補はローカルと、送信同意・プラン確認済みの匿名無料Cloudです。公開Skyの実アカウントと月額140ドル・利用枠100ドルのSandbox契約で、自動選択・実Cloud応答・使用量表示を確認しました。本番課金は無効です。Sandboxは復旧後も「合成100ドルで上限停止を検証」から次周期の試験を繰り返せます。過去の請求は保持します。詳しくは [LLM設計](docs/llm-evaluation-architecture.md)を参照。
+**本人のPixelで、別のAIの追加・準備・実依頼・成果保存・途中停止まで確認しました。** 起動時のTerminal入力は不要です。保存した文章はSkyとLinuxを終了しても読めます。一般公開は保留です。
 
+Sky →「このPixelで依頼する」→「担当・実行の設定」で使うAIを選ぶか、AI/担当の設定ファイルを開き、内容・利用条件を確認して追加します。「選んだAIを準備する」→担当を選んで依頼→下書き確認→文章保存→停止の流れです。設定ファイルの例と制限は[使い方](toolkits/sky-linux-local/README.md)。対応する文章用AIから順に実機確認し、一般公開しません。
 
-# avokado
+## 端末のSkyで自分用の担当を作る
 
-### One account. More ways to play, make, and get things done.
+PixelのSkyで **自分用の担当を作る** を選び、名前と役割、得意にしてほしい仕事を入力します。内容を確認して保存したら、一覧の **この担当に依頼** で実際の仕事を渡せます。使うモデルと保存することを確認して開始します。
 
-Skyは、みんなが使いたい機能を持ち寄り、さまざまなソフト・機器・家具・建築へ追加するaddプラグインの入口です。機能や作者を固定せず、公式専用枠を設けません。現在のPixelモデル一覧は実機検証の範囲で、任意作者の動的native導入は未実装です。[共通の拡張契約](docs/sky-mcp-architecture.md#使いたいものを追加するaddプラグイン基盤)。
+結果は「仕事」で読み、合っていれば確認メモを残して完了にできます。**ファイルに保存** でSkyなしでも読める文章を持ち出せます。途中でやめる場合は、その仕事の **この仕事を中止** を選びます。役割や保存した成果は残ります。今回の変更は本人用で、一般公開は保留です。
 
-[Pixel si implementation design](docs/native-os-integration.md#pixel-si専用端末の実装設計) maps the fixed GrapheneOS source audit to what RockstarOS keeps, adapts and adds: Home, Japanese voice, Sky selection, local/cloud jobs, plans and recovery. Eight modules and twelve unexecuted acceptance cases reuse the current Broker transports and workflow. [Source evidence](docs/evidence/grapheneos-source-audit.json) separates public code, prebuilts and device acceptance; the compile source lock remains unchanged.
+## 端末版のSkyの読み方
 
-Pixel Android Developer Preview now includes a selectable Home, Home/Sky/Work/Settings navigation, explicit execution-route drafts, the real local two-Tool workflow without an LLM, review/cancel/export, and an on-device-only voice adapter. Open RockstarOS → prepare a draft → Work → review the inputs and consent. Select the default Home from Settings; it is never assigned automatically. Japanese voice needs installed on-device services; model planning needs a verified model profile. [Implementation, recovery and acceptance](docs/native-os-integration.md#pixel-terminal-implementation) and [same-candidate evidence](docs/evidence/pixel-si-terminal-implementation.json). This is an APK preview, separate from a full OS image.
-
-Pixel Developer Previewの追加実装では、Skyの公開モデル検索から対応する署名済みモデルを選び、容量・ライセンスへ同意して取得し、「検証してPixelへ導入」を押します。Homeでは「自動」が標準で、発想・計画向けQwen3 4B、コード向けCoder 1.5B、記事・要約・翻訳向けGeneral 1.5Bを作業別に選び、開始前にモデルと理由を表示します。手動指定も可能です。要約・翻訳・コード下書き・アイデアの有限生成を既存の仕事へ保存します。コードは実行しません。5件ずつ保存し、時間切れには仕事の詳細から保存済み案を残して再試行できます。旧v5指示の仕事には一度の「N件を残して続ける」復旧もあります。Pixel 10で実300件の下書き・番号・件数・完全重複検査・再起動したBrokerからの同じ成果の読戻し、現APKの自動/手動Coder選択・通知タップ・公開検索を確認しました。300件では30件時のcompact復旧と220件時の通常再試行が必要でした。意味の近い案や不自然な関連が残り、内容品質・無人完走・全OSの合格ではありません。未検証モデルや検索結果を自動で導入・信頼しません。
-
-The developer APK connects Sky's signed local-model catalog/import/reload to Jennifer's bounded local planning and the existing two-Tool article workflow. In the developer build, open Sky → Local model → review the license/hash → select the matching GGUF, then Home → Local LLM → prepare and explicitly approve the request. Model weights are separate; the release catalog is empty. On 2026-10-17, the actual API v4 model → Broker → two Tools → artifact path passed on Pixel 10 GL066 after fixing model handoff and restart identity. Qwen3 0.6B content quality failed; a signed Qwen2.5 1.5B option passed an earlier functional trial and saved-artifact readback. The frozen compact-prompt candidate passed Home submission, two real Tools, one-job double tap, process readback and system-picker export on that Pixel. Draft quality remains unaccepted: the output is sparse and misses the requested structure. The Pixel UI now separates a review-first work list from each job detail. Home → confirm request → explicit consent starts a job; open its card to inspect, save, review or cancel. Settings → work notifications requests Android permission; tapping a notification only opens the saved job and rereads the Broker. [UX contract and acceptance](docs/native-os-integration.md#pixel-intuitive-experience), [device evidence](docs/evidence/pixel-intuitive-experience.json). The notification failure was reproduced as ReceiverCallNotAllowedException and fixed by binding with application Context. On the same frozen APKs, Pixel passed 15 tests with no failures or skips: actual background notification tap, live GitHub/Hugging Face discovery, and real auto/manual 1.5B planning with exact model pins, two Tools and saved artifacts. Home defaults to Automatic for supported article preparation; use Choose LLM to pin a signed, installed model, then review its name and explicitly consent. Sky → Search public LLMs fetches GGUF candidates using a separate public keyword. Results are unverified and never automatically installed or executed. X opens an explicit external search; its API is not configured. This is developer APK acceptance, separate from the full OS. [Contract and device acceptance steps](docs/native-os-integration.md#pixel-local-jennifer), [candidate evidence](docs/evidence/pixel-local-jennifer.json).
-
-
-公開モデルの導入と有限生成の契約・互換性・受入状況は[LLM設計](docs/llm-evaluation-architecture.md#pixel-discovered-model-install)と[実機証拠](docs/evidence/pixel-discovered-models.json)を参照してください。
-
-
-The cloud service plan is intended to provide si usage allowances, metering, spend caps and itemized statements. US Sky 140 is designed at 140 USD monthly with 100 USD included usage; commercial acceptance and overage rules follow the billing authority. Local-only inference is not cloud usage. [Cloud plan contract](docs/service-design/02-system-contracts.md#siクラウドのサービス事業者としての料金プラン) and [Pixel readiness / delivery order](docs/native-os-integration.md#pixelの現在地と実用化の順番).
-
-The product entry is a connectivity-and-si-access bundle, selected by the owner on 2026-10-15. The account owns the contract, work and costs; eSIM activation, OS installation and cloud execution have separate acceptance gates. [Read the GrapheneOS / eSIM / cloud foundation audit](docs/native-os-integration.md). Live issuance, paid model execution and custom OS flashing remain unaccepted.
-
-RockstarOS integrates Jennifer, Sky and Zema; each service is also designed for standalone use. Sky alone owns the journey from Agent selection and usage to monthly billing, without requiring Jennifer, Zema, Mini, SIM or native OS installation. Shared billing infrastructure is reused; monthly provider acceptance is still pending. [Standalone service and billing contract](docs/sky-billing.md).
-
-Local monthly billing test: run `npm run sky:monthly:sandbox`, then open [Sky billing](http://127.0.0.1:5220/sky/billing). It runs the citation Agent, saves outputs and usage, closes a simulated month and reconciles a mock payment. No external model or real payment is used. State persists under `work/sky-monthly-sandbox/`. [Scope and recovery](docs/sky-billing.md#sky単体の月次請求ローカル実装2026-10-15).
-
-Sky is an Agent/LLM marketplace and open hub across software, hardware, furniture, interiors and architecture. RockstarOS is a first-party runtime and Mini is an optional spatial host. An instrumented sofa could provide validated, consented observations to a weight-trend Agent; this remains a design example, not a working sensor product. [Fusion contract](docs/sky-mcp-architecture.md#家具建築まで開くskyの融合).
-
-Sky is where the user chooses accepted model, Agent and Tool capabilities and their local or cloud execution targets. Model inference and the Agent runner are separate choices; explicit mixed workflows retain the same job, permissions and budget. Unavailable targets require a new choice rather than silent fallback. [Execution choice contract](docs/llm-evaluation-architecture.md#skyでmodelとagent実行先を選ぶ).
-
-Pixel 10 GL066 / frankel is the first physical product target for a GrapheneOS-based RockstarOS image. iOS follows through the connectivity-and-si-access bundle, with client/Web access and accepted native integrations such as App Intents. eSIM activation, account access, client installation and platform permissions remain separate. [Delivery strategy](docs/device-support-architecture.md#pixel先行とiosへの機能追加).
-
-The Pixel reference device is intended to become a dedicated si terminal: after unlock, Jennifer is the primary surface for requests, progress, artifacts, costs and stop controls. Mini can continue the same work without carrying the phone. The APK offers a selectable Home and an on-device voice adapter; Japanese voice, full native Jennifer orchestration and full-OS device acceptance remain pending. [Terminal experience and acceptance](docs/native-os-integration.md#si専用端末の利用体験と実装境界).
-
-Find Agents and Tools in **Sky**, keep a piece of work moving in **Zema**, and follow its costs in **Wallet**. **RockstarOS** provides the shared foundation for identity, permissions, records, and recovery.
-
-The intended experience is to keep making things without standing at a PC or in front of the object, and to interact without holding a phone. Mini or an accepted ambient host provides the conversation and authoring surface; Pro/cloud can supply optional remote compute. Physical production still needs a capable maker or machine, an approved design revision, and separate completion evidence. [Experience and acceptance](docs/service-design/01-service-experience.md#携帯を持たずpcや対象物の前にもいない制作体験) are design requirements, not claims of working hands-free hardware or fabrication.
-
-Sky is designed to connect many specialist Agents with the capabilities of apps, services, games, and eventually appliances. A refrigerator that reads its inventory and prepares a reviewed shopping order is a design example, not a connected product today. Each new host must declare what it can observe or do; Zema tracks the work, and external actions require the owner's scoped approval. See [the fusion contract](docs/sky-mcp-architecture.md#異種hostと複数agentの融合契約).
-
-[Read the service design](docs/service-design/README.md): Jennifer coordinates your goal, Sky supplies capabilities, Zema manages the work and its cost, and RockstarOS enforces identity, permission, storage and recovery. Mini is an independent R5 spatial device; Pro is an NVIDIA si PC; rocketstar has its own engineering and flight-safety gates. The design covers the user journey, shared contracts, product profiles, delivery order, all 50 requirements and 12 cross-system acceptance scenarios.
-
-[Open RockstarOS Home](https://avoado.si/os) · [Open Sky](https://avoado.si/os/sky) · [Run it locally](#start-developing)
-
-[Columbia Sky](https://columbia.avoado.si/) is a campus-specific discovery Home. Its free card drafts and “Save here” list stay in that browser. Explore, Work, account library, purchases, connections, and saved Agent results belong on the main `avoado.si` Sky service; the two hosted Sites currently have separate databases, and old campus data has not been migrated.
-
-Skyの第一者[出典整理Agent](app/sky/agents/citations/page.tsx)は、サインイン前でもブラウザ内で引用を整理し、結果をコピーまたはMarkdownで持ち出せる。結果はその画面限りで、再訪できる[成果一覧](app/sky/outputs/page.tsx)への保存には別の保存操作とサインインが必要。無料の有限処理であり、LLM推論・外部検索・リンク先の真偽判定は行わない。Cloud Agentの本番実行と一般Marketplace決済は別受入。[詳細設計](docs/sky-tools-complete-design.md#sky単体の第一者agent縦断経路2026-10-13)。
-
-The new `/os/sky/outputs` page shows a signed-in person's saved Agent results. `/fitness` demonstrates a first-party app displaying a typed `sky.fitness.plan/1` result from Sky; `/fitness?preview=1` is an explicitly labeled display sample. RockstarOS Home is at `avoado.si/os`, and Sky stays under `avoado.si/os/sky`. The product homepage at `/` links to `avocadomini.si` and `avocadopro.si`. A real Fitness Agent, cross-origin app SDK, and production Provider output are not yet accepted. See [Sky App Output Plugins](docs/sky-launch-design.md#sky-app-output-plugins).
-
-[The promise](#the-promise) · [System map](#system-map) · [From a request to a result](#from-a-request-to-a-result) · [Service atlas](#service-atlas) · [Tool catalog](#sky-tool-catalog) · [Status](#where-it-stands) · [Develop](#start-developing)
-
-</div>
-
-> **Current direction** — avokado starts with an account, not a device. Sign in once and carry identity, work, permissions, results, and usage across a browser, PC, supported device, or cloud job. A physical SIM or eSIM is optional device connectivity for products such as avocadoMini; it is not where the OS is stored.
-
-> **Where it stands** — this repository contains web app source, selected runnable Tools, software previews, and device designs. There is no live billing, carrier contract, full phone OS flash, or manufactured avocadoMini yet.
-
-SkyでモデルやAgentを追加するには、Pixelの「Sky → LLM・Agentを追加」でHugging Faceの公開モデルURL、またはGitHubのAgent定義JSONのURLを指定します。配布元・固定版・license・容量・作者署名なしの範囲を確認して追加し、モデルは別操作で取得/検証/導入、Agentは依頼と使用モデルを確認して開始します。[対応形式・状態・停止と復旧](docs/llm-evaluation-architecture.md#pixelでのllmagentの動的追加)。Toolを使うAgent（schema2）は、追加・依頼時に使用Toolと順番を表示します。表示内容に同意すると、端末内モデル→入力検査→Tool加工→成果保存の順に進み、仕事画面で各工程と成果を確認できます。[対応Toolと失敗時の手順](docs/llm-evaluation-architecture.md#pixelの追加agentから実toolを使う)、[Tool Agentの定義例](examples/sky/document-agent.json)、[Pixel実機の結果](docs/evidence/pixel-agent-tools.json)を参照してください。標準は作業別の自動選択です。追加モデルはまず手動で試し、保存した結果を確認してから「自動選択で使う作業を設定」で試験済みの作業だけ候補にできます。[Pixel実機の受入と制限](docs/evidence/pixel-open-addons.json)を確認してください。
+画面には、できたこと・残ること・次にすることを普通の言葉で表示します。「成果の確認待ち」と「確認済み」は別です。結果が不明なときは、同じ操作を重ねず状態を読み直してください。成果は文章から読み、元のデータは詳細から確認・保存できます。保存した文章はSkyなしで読めます。今回の更新は本人用の試作で、一般公開は保留です。
 
 ## The promise
 

@@ -4,6 +4,15 @@
 
 版: 2.0 / 2026-10-13
 
+
+## Skyの本人専用si社員と実依頼
+
+本人の「avokadoのsi社員を増やして」を、端末のSkyの名前・役割からの作成と既存Zema仕事へ接続する。[作成・本人性・入出力・保存・停止・承認・復旧・受入](sky-tools-complete-design.md#sky-owned-si-employees)を共通契約とする。端末内の本人専用Agentで、一般公開と全OSの受入は保留。
+
+## Skyと端末の表示ルール
+
+本人の2026-10-18明示指示により、画面・進捗・成果・エラーは「できたこと・残ること・次の操作」を普通の言葉で先に示す。元の文章と権限・費用・保存を保持し、技術情報は任意の詳細へ置く。[状態・入出力・保存・失敗復旧・実機受入の共通契約](sky-tools-complete-design.md#sky-plain-language)に従う。一般公開は保留。 追加の[依頼を中心にする構造](sky-tools-complete-design.md#sky-user-first-flow)に従い、設定と以前の全文を必要時に開く。Pixelの入口/依頼画面から適用し、全画面移行と実行受入は別に記録する。
+
 ## サービスを理解するために最初に読む設計
 
 [avokado サービス統合設計](service-design/README.md)を、新しい基本設計の読み始めにする。Sky・Zema・Jenniffer・OS・Mini・Pro・rocketstarを、利用体験→共通契約→各製品→実現順→要求引継ぎの順で読む。現行baselineの通信＋si利用権商品、無料account・単体client経路とRQ01〜RQ50を維持する。Jenniferの役割とsourceはmain統合済み（PR #113、`01d2e418`）、真正検収/Provider/contextは別受入、Mini/Pro/rocketstarの製造・実機・飛行と本番課金は個別受入。

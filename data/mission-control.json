@@ -12895,6 +12895,11 @@
           "path": "docs/evidence/integrated-development-20261011.json",
           "section": "SKY21",
           "description": "対象source、環境、再現操作、合否と未受入条件"
+        },
+        {
+          "path": "docs/evidence/sky-pixel-linux-entry.json",
+          "section": "native Linux entry",
+          "description": "本人用PixelでSky起動・担当作成・実依頼・Android保存・実処理停止。SKY21全体/商用接続の受入とは別。"
         }
       ],
       "steps": [

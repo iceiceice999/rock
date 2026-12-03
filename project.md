@@ -1,4 +1,45 @@
+## 全体確認の修正とダウンロードの案内（SKY14/15/21 / O5 / ROCK）
+
+2026-10-20の本人依頼を完了。主担当Sky/MCP・ROCK。入力検査、料金同意の更新、初期取得の中断、料金設定/URLの型検査、試験コードを修正。全体試験で追加のLinux保存2表に古い検査が追従していない点と共通エラー表示漏れを発見し、名称・件数・履歴保持を保って修正した。
+
+Web/PixelにAIの目的・初回容量・配布元/条件・内部保存・通信・再利用を表示。既存AIの照合時に中断した専用.partを回収し、owner試験のUUID一時成果だけを終了時に自動回収する。更新転送はmanifestの固定9ファイル等353377byteに限定し、モデル/Node/runtime archiveは含めず、転送folderも回収。Pixelで案内/保存済みAIの準備/停止12.788秒、設定保存/再取込み/一時成果の自動回収14.882秒を同一APKで受入。本人の文章と設定のhash、6担当/17仕事の全保存内容は不変。入力/消灯/転送は復旧し、Sky入口へ戻した。
+
+root全npm run verifyはexit0（Node1024中1023合格/1 Linux専用skip、API1330、CSV113）。集中34中33合格/1skip、移行/表示17/17、Android build/unit20/lint/正式版Java compile合格。前回の12 lintでの停止は履歴として残し、今回の解消を別recordへ記録。証拠 docs/evidence/sky-multi-model-pixel.json#codeCheckAndDownloadGuidance。root runtimeとmanaged Android worktreeの実装元を維持し、main70c3e3ef/branch951d82d5の未統合差分を保持。新commit・一般公開・実課金・OS書込なし。次は本人の内容/使いやすさと追加モデル個別受入。
+
+
+最終記録後の再確認ではMac容量不足でログ作成とAPI段階が停止したため、使用中でない専用Gradle cache/展開済みSDK・JDK等約1.2GiBを整理。復元元4 archiveと完成APK・本人成果を保持し、追加downloadなし。API単体と先頭からの全verifyを再実行してともにexit0。共有画面の整形後も表示/料金20/20とlintを再確認。ビルド環境の元archiveは既存 `/Volumes/Extreme SSD/Codex/pixel-update-20261009/runtime/`、APKはGit外 `work/sky-download-guidance/`。
+## Pixelで複数モデルと担当の追加を共通化（SKY14/15/21 / O5 / ROCK）
+
+2026-10-20。本人依頼でモデル/担当の追加→必要な環境準備→実行→下書き確認→持出し→停止をPixel内Linuxへ実装。最終APKでQwen2.5 0.5Bのリンク追加・担当取込み・実推論22.225秒、Android保存、Sky/Terminalと転送終了後の665byte一致読戻し、実推論途中の停止、設定JSON保存/再取込みを合格。Terminal入力なしのSky起動22.824秒、再実行なし、旧担当4件/仕事12件の内容保持を確認した。モデル/担当/仕事は2/6/17。本人の内容/使いやすさは未受入、文章GGUF/プロンプト担当だけの限定範囲。
+
+本人のDownloadの煩雑さの指摘により、固定runtime資材をLinux内部へSHA照合保存し、日常起動の共有Download依存を除去。こちらの診断/fixtureと重複導入物1007526KiBを回収。今回の重複成果はbyte一致確認後整理し、文章と担当設定を普通の名前で残した。通常起動でMainActivityの早期WindowInsetsController取得NPEを実測し、画面生成後の限定修正で同一最終APKの起動/実行一周を再受入。Keyboardと消灯設定は元へ、guest/転送は停止、PixelはSky入口。
+
+検証: Android build/unit20/lint/release compile合格、集中host24件中23合格/1 Linux専用skip、root全verifyはNode1008/1007合格/1skip・API1330・CSV113でexit0。最終root全verifyは、並行して作業中の別Linux serviceのlint12件で停止（lib/sky-linux-service.ts、components/sky-linux-service.tsx、tests/sky-linux-service.test.mjs）。対象集中24件中23合格/1skip、design/baseline/projectとtypecheckは合格。これら別pathのコードは変更していない。Android実装worktreeの全verifyはexit0（Node2298中2297合格/1skip、API1381、CSV385）。rootの別作業由来lint停止をこちらの成功へ置換せず、両方を証拠へ記録した。証拠 docs/evidence/sky-multi-model-pixel.json。正本rootにruntime、managed Android worktreeに実装、entry snapshotとstartup限定patchを区別。GitHub main70c3e3ef/branch951d82d5を再読戻し、既存差分を保持し、commit/main統合/一般公開/実課金/OS書込なし。次は本人の内容確認と追加モデル個別受入、削除UI/全損復旧/熱・電池。
+## Skyの操作を依頼中心に整理（SKY12 / ROCK）
+
+利用者の「無駄なデザインを減らし、まとめて便利に」という指示で着手。共通の体験ルールを設計へ反映し、まずPixelのSky入口と依頼画面を整理する。依頼・現在の状態・成果・停止を中心にし、担当作成/モデル/接続は必要なときに開く。既存の実行/保存/本人承認を再利用。一般公開保留。debug APK/正式版Javaのbuild合格、データを残してPixelへ導入。入口は主操作と二つの管理列にまとまり、依頼欄/起動がスクロールなしで見えることを実画面で確認。自動試験・新UIでの実推論一周・本人の使いやすさ評価は未実施。旧受入はv1 source snapshotへ保管し、新しいUIへ流用しない。証拠 docs/evidence/sky-user-first-design.json。 最終APKの読戻し一致、起動後の担当/費用/同意/主操作の表示、担当4件・仕事12件の保持を確認。更新中の接続不調は既存Terminalの通常再起動で復帰し、コマンド入力なし。新規の実推論/保存一周は実施せず、計算停止とSky入口へ戻して終了。
+
+## PixelのSky入口の実機確認完了（SKY21 / O5 / ROCK）
+
+本人用PixelのSkyで、Terminal入力なしの起動→準備通知→担当追加→実依頼→下書き確認→Android保存→仕事停止→AI停止を最終APKで受入。実推論66690ms、成果792byteをSky/Terminal終了後に一致読戻し。本人の内容確認は未実施。一般公開・課金・全OS受入は保留。 同一APKのhash・実job・停止・実保存先は docs/evidence/sky-pixel-linux-entry.json。Android build/unit20/lint、正式版の通信分離/compile、Android作業ツリー全体verify合格。root全体verifyもexit0（主1003件中1002合格/既存Linux専用skip1、API1330、CSV113）。sourceは作業版でmain未統合。
+
+## PixelのSkyから既存Linuxを使う（SKY21 / O5 / ROCK）
+
+Terminalへの普段の入力なしで、起動・依頼・下書き確認・Android保存・実処理の停止を行うnative入口を追加。固定localhostと共通workflowを使う。最終APKの実機一周を検証中。一般公開は保留。証拠 docs/evidence/sky-pixel-linux-entry.json。
+
 # Cloud依頼フォームの改善
+
+## 端末のSkyで自分用si社員を作って使う（OS10 / O6 / ROCK）
+
+PixelのSkyで開発の段取り・設計の確認・説明文の作成の3担当を保存し、avokadoの実際の依頼を端末内Qwen3-4Bで処理した。各成果を本人確認待ちに残し、Android標準の保存画面から持ち出した3ファイルをSkyを終了した状態で読戻し、本文と元の成果を照合。別の実推論中の仕事を画面から止め、64451msで停止済み・runtime readyへ戻ることを確認した。初回の停止転送identityの不具合は修正後に再検証した。保存枠は100件から256件へ変更し、既存履歴を削除せず、同じ依頼IDの復旧は初期候補で実測し、最終候補の受入へ置き換えていない。
+
+host 232件、runtime JavaScript 38件、隔離したBroker境界6件、実機の本人専用一周1件、既存表示の読取回帰10件、Broker/Shell APK build/lintが成功。全体`npm run verify`はexit 0（主Node 2297成功/既存skip1、仕事API 1381・CSV 385項目）。[同一候補の証拠](docs/evidence/sky-owned-si-employees.json)。
+
+成果の内容の最終確認は本人が行う。現在の3担当は短い文章・確認事項・段取りの下書き。nativeの初期計算中は停止確認まで待つ場合があり、画面は確認中と未確認を区別する。runtime8/API4のprivate JS候補はnative payloadを保つ互換修正で、clean native再ビルドは別gate。次は本人が一覧の「この担当に依頼」で実際の依頼を継続して試す。常時自律協働、外部アプリの任意操作、長文、他機種、Cloud課金、全OSは別受入。一般公開・main統合は保留。
+
+## 端末版も普通の言葉へ（2026-10-18 / OS10）
+
+本人の明示指示を端末アプリにも反映。main 70c3e3efを土台に、状態・次にすること・成果・エラーを普通の言葉へそろえ、文章を先に読む表示と文章ファイルの保存を実装。Pixel 10へ同じ署名で非破壊更新し、実2 Tool→成果確認→確認済み→Android標準画面で保存→画面から停止の12件が成功。元の成果と全体の停止設定を保持。Core/SDK/Broker/Shellの228件、build/lintも成功。全体verifyもbot:checkまで成功（Node 2297成功・既存skip1、A2A 14件、仕事API 1381・CSV 385項目）。[同一候補の証拠](docs/evidence/sky-device-plain-language.json)。一般公開・main統合・全OSのOS11 gateは未実施。次は他の人の理解度と機種別受入。
 
 2026-10-18 SKY07/ROCK: 本人指摘に対応しCloud依頼欄を主画面へ移動、空入力・ログイン導線・送信不可理由・保存確認・日時履歴・回答表示を整理。Sandbox管理操作は折りたたみへ。既存API/台帳/CAS/予算を維持。公開v73/source226a995bへ配備。空入力/同意/未ログインChrome/390px幅のUI確認、実accountの依頼6b314560は自動選択→gpt-oss-20b→回答保存、送信1回・334/1331 tokens・$0。全文の内容正確性は未評価。全体verify exit0。証拠 docs/evidence/sky-cloud-request-ui.json。GitHub main統合は別。本番課金なし。
 

@@ -4,6 +4,15 @@
 
 この文書は、端末内LLM、Sky内の交換可能な文章モデル接続、Jev評価モデル、Broker／Engineの責任を分ける正本である。機械可読の現在地は [`data/llm-capabilities.json`](../data/llm-capabilities.json)、共通Coreの到達設計は [siネイティブOS共通設計](ai-native-os-architecture.md)を参照する。
 
+
+## 端末で作成した担当へ実際の仕事を渡す
+
+本人用の停止修正は [private candidate](evidence/local-ai-private-cancellation.json) を参照。runtime8/API4の互換性と同じ署名を保つJavaScript修正で、manifest・dex・native library・resourcesは既存APKと同一。旧の公式6 overlayとrelease artifactは保持し、修正sourceは `os/physical/local-ai-request-cancellation-v4.patch` を別の候補として保存する。全native再ビルド・OS image受入・一般公開へ転用しない。
+
+本人の「avokadoのsi社員を増やして」を、端末のSkyの名前・役割からの作成と既存Zema仕事へ接続する。[作成・本人性・入出力・保存・停止・承認・復旧・受入](sky-tools-complete-design.md#sky-owned-si-employees)を共通契約とする。端末内の本人専用Agentで、一般公開と全OSの受入は保留。
+
+作業種別を固定して既存LocalModelChoiceで導入済み・同意済み・端末適合のモデルを準備する。表示したモデルdigestで実行する。モデル出力は短い文書の未信頼データで、Shellや外部操作を許可する命令にはしない。本人が役割を無効にした場合は文章だけの後続工程も停止する。
+
 ## 1. 結論
 
 - 現行の端末内LLMはPixel 10の署名済2 profile（Qwen2.5 1.5B / Qwen3 0.6B）と `llama.rn 0.12.9` / Binder v4を使うDeveloper Preview APK。手動指定と記事準備向け自動選択を実装した。全OS image搭載と一般品質は未受入。

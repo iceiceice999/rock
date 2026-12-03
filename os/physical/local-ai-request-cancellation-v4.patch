@@ -1,0 +1,214 @@
+--- a/src/native/osBridge.ts
++++ b/src/native/osBridge.ts
+@@ -1,3 +1,4 @@
++import {cancelRequest, forgetRequest, isRequestCancelled, requireNotCancelled, observeCancellation} from './requestCancellation';
+ import {canonicalIdeaDraft, ideaCount} from './ideaPlan';
+ import AsyncStorage from '@react-native-async-storage/async-storage';
+ import ReactNativeBlobUtil from 'react-native-blob-util';
+@@ -85,12 +86,13 @@
+ 
+ async function complete(data: BridgeData, token: string): Promise<void> {
+   await ensureModel();
++  requireNotCancelled(() => isRequestCancelled(token));
+   bridge?.setStatus('busy', true);
+   const prompt = requiredText(data.prompt, 'prompt', 8000);
+   const messages = parseContext(data.contextJson);
+   messages.push({id: `os-${token}`, role: 'user', content: prompt, createdAt: new Date().toISOString()});
+   const stream = createVisibleTokenStream(chunk => emit(token, 'token', chunk));
+-  const result = await modelRuntime.complete(messages, chunk => stream.push(chunk));
++  const result = await modelRuntime.complete(messages, chunk => stream.push(chunk), () => isRequestCancelled(token));
+   const streamed = stream.finish();
+   if (result.toolCalls.length > 1) throw new Error('MULTIPLE_TOOL_CALLS');
+   if (!result.toolCalls.length) {
+@@ -117,6 +119,7 @@
+   // Use only the already-loaded identity; never autoload or relabel another profile.
+   if (!modelRuntime.loaded || modelRuntime.weightsSha256 !== expectedWeightsSha256)
+     throw new Error('MODEL_PROFILE_MISMATCH');
++  requireNotCancelled(() => isRequestCancelled(token));
+   bridge?.setStatus('busy', true);
+   const schemaId = requiredText(data.schemaId, 'schema_id', 80);
+   const prompt = requiredText(data.prompt, 'prompt', 8000);
+@@ -124,7 +127,7 @@
+   const messages = parseContext(data.contextJson);
+   messages.push({id: `os-plan-${token}`, role: 'user', content: prompt,
+                  createdAt: new Date().toISOString()});
+-  const output = await modelRuntime.plan(spec.systemPrompt, messages, spec.responseFormat, expectedWeightsSha256, schemaId.startsWith('local-work@1/') ? 512 : 768, ideaCount(schemaId) !== null);
++  const output = await modelRuntime.plan(spec.systemPrompt, messages, spec.responseFormat, expectedWeightsSha256, schemaId.startsWith('local-work@1/') ? 512 : 768, ideaCount(schemaId) !== null, () => isRequestCancelled(token));
+   const draft = requiredText(canonicalIdeaDraft(schemaId, output), 'plan_output');
+   bridge?.setStatus('ready', true); // publish readiness before the synchronous Binder callback can return
+   emit(token, 'completed', draft);
+@@ -185,7 +188,7 @@
+     else if (data.kind === 'load_model') await installAndLoadModel(data, token);
+     else if (data.kind === 'confirm') await confirm(data, token);
+     else if (data.kind === 'cancel') {
+-      await modelRuntime.stop();
++      cancelRequest(token);
+       await AsyncStorage.removeItem(`${pendingPrefix}${token}`);
+       emit(token, 'failed', 'CANCELLED');
+     } else throw new Error('INVALID_OPERATION');
+@@ -195,10 +198,19 @@
+     bridge?.setStatus(modelRuntime.loaded ? 'ready' : 'error', modelRuntime.loaded);
+     emit(token, 'failed', code);
+   } finally {
+-    if (data.kind !== 'cancel') bridge?.setStatus(modelRuntime.loaded ? 'ready' : 'error', modelRuntime.loaded);
++    if (data.kind !== 'cancel') {
++      forgetRequest(token);
++      bridge?.setStatus(modelRuntime.loaded ? 'ready' : 'error', modelRuntime.loaded);
++    }
+   }
+ }
+ 
+ export function registerOsBridge(): void {
++  const trace: string[] = [];
++  observeCancellation(stage => {
++    trace.push(`${Date.now()} ${stage}`); if (trace.length > 16) trace.shift();
++    ReactNativeBlobUtil.android?.getSDCardApplicationDir?.()?.then(dir =>
++      ReactNativeBlobUtil.fs.writeFile(`${dir}/sky-stop-lifecycle.txt`, trace.join('\n'), 'utf8')).catch(() => {});
++  });
+   if (bridge) AppRegistry.registerHeadlessTask('RockLocalAi', () => runLocalAiTask);
+ }
+--- a/src/native/modelRuntime.ts
++++ b/src/native/modelRuntime.ts
+@@ -1,3 +1,4 @@
++import {requireNotCancelled, withRequestCancellation} from './requestCancellation';
+ import {completePlanBoundary, requestPlanStop} from './planBoundary';
+ import {Platform} from 'react-native';
+ import ReactNativeBlobUtil from 'react-native-blob-util';
+@@ -96,18 +97,21 @@
+   async complete(
+     messages: ChatMessage[],
+     onToken: (token: string) => void,
++    cancelled: () => boolean = () => false,
+   ): Promise<Completion> {
+-    return this.exclusive(() => this.completeWithinQueue(messages, onToken));
++    return this.exclusive(() => this.completeWithinQueue(messages, onToken, cancelled));
+   }
+ 
+   private async completeWithinQueue(
+     messages: ChatMessage[],
+     onToken: (token: string) => void,
++    cancelled: () => boolean,
+   ): Promise<Completion> {
+     if (!this.context) throw new Error('先にGGUFモデルを読み込んでください');
+     await this.context.clearCache();
+     const started = Date.now();
+-    const result = await this.context.completion(
++    const context = this.context;
++    const result = await withRequestCancellation(cancelled, () => context.stopCompletion(), () => context.completion(
+       {
+         messages: [
+           {role: 'system', content: systemPrompt},
+@@ -127,7 +131,7 @@
+       data => {
+         if (data.token) onToken(data.token);
+       },
+-    );
++    ));
+     const timings = result.timings as Record<string, unknown> | undefined;
+     return {
+       text: visibleAssistantText(result.text ?? ''),
+@@ -149,13 +153,14 @@
+     expectedWeightsSha256: string,
+     maxTokens = 768,
+     creative = false,
++    cancelled: () => boolean = () => false,
+   ): Promise<string> {
+     return this.exclusive(async () => {
+       if (!this.context || this.activeWeightsSha256 === null) {
+         throw new Error('MODEL_PROFILE_MISMATCH');
+       }
+       assertModelWeightsHash(expectedWeightsSha256, this.activeWeightsSha256);
+-      return this.planWithinQueue(system, messages, responseFormat, maxTokens, creative);
++      return this.planWithinQueue(system, messages, responseFormat, maxTokens, creative, cancelled);
+     });
+   }
+ 
+@@ -165,10 +170,13 @@
+     responseFormat: CompletionResponseFormat,
+     maxTokens: number,
+     creative: boolean,
++    cancelled: () => boolean,
+   ): Promise<string> {
+     if (!this.context) throw new Error('先にGGUFモデルを読み込んでください');
+-    await this.context.clearCache();
+     const context = this.context;
++    return withRequestCancellation(cancelled, () => context.stopCompletion(), async () => {
++    await context.clearCache();
++    requireNotCancelled(cancelled);
+     let streamed = '', stopping = false;
+     const result = await context.completion({
+       messages: [
+@@ -198,6 +206,7 @@
+       throw new Error('PLAN_TOOL_CALL_REJECTED');
+     }
+     return strictPlanText(result.text ?? '');
++    });
+   }
+ }
+ 
+--- /dev/null
++++ b/src/native/requestCancellation.ts
+@@ -0,0 +1,27 @@
++import {requestPlanStop} from './planBoundary';
++const cancelled = new Set<string>();
++const active = new Set<{check: () => boolean; stop: () => void}>();
++let observe: (stage: string) => void = () => {};
++function note(stage: string): void { try { observe(stage); } catch {} }
++export function observeCancellation(observer: (stage: string) => void): void { observe = observer; note('loaded'); }
++export function cancelRequest(token: string): void {
++  note('cancel_received'); cancelled.add(token);
++  if (cancelled.size > 128) cancelled.delete(cancelled.values().next().value!);
++  // Synchronous stop of the matching exclusive operation; a queued request never stops its predecessor.
++  for (const operation of active) if (operation.check()) operation.stop();
++}
++export function isRequestCancelled(token: string): boolean { return cancelled.has(token); }
++export function forgetRequest(token: string): void { cancelled.delete(token); }
++export function requireNotCancelled(check: () => boolean): void {
++  if (check()) throw new Error('CANCELLED');
++}
++export async function withRequestCancellation<T>(check: () => boolean, stop: () => unknown,
++                                                operation: () => Promise<T>): Promise<T> {
++  note('operation_entered'); requireNotCancelled(check);
++  let reported = false;
++  const stopCurrent = () => { if (!reported) note('native_stop_requested'); reported = true; requestPlanStop(stop); };
++  const handle = {check, stop: stopCurrent}; active.add(handle);
++  const timer = setInterval(() => { if (check()) stopCurrent(); }, 50);
++  try { const result = await operation(); requireNotCancelled(check); return result; }
++  finally { active.delete(handle); clearInterval(timer); if (reported) note('operation_exited'); }
++}
+--- /dev/null
++++ b/src/native/__tests__/requestCancellation.test.ts
+@@ -0,0 +1,33 @@
++import {cancelRequest, forgetRequest, isRequestCancelled, withRequestCancellation} from '../requestCancellation';
++
++afterEach(() => { forgetRequest('one'); forgetRequest('two'); jest.useRealTimers(); });
++test('a stop before native work exists prevents it from starting', async () => {
++  cancelRequest('one');
++  const work = jest.fn(async () => 'output');
++  await expect(withRequestCancellation(() => isRequestCancelled('one'), jest.fn(), work)).rejects.toThrow('CANCELLED');
++  expect(work).not.toHaveBeenCalled();
++});
++test('a stop remains effective while native initialization resets its interruption flag', async () => {
++  jest.useFakeTimers();
++  let finish!: (text: string) => void;
++  const stop = jest.fn();
++  const promise = withRequestCancellation(() => isRequestCancelled('one'), stop, () => new Promise<string>(resolve => { finish = resolve; }));
++  const rejected = promise.catch(error => error);
++  cancelRequest('one'); jest.advanceTimersByTime(160);
++  expect(stop).toHaveBeenCalledTimes(4);
++  finish('late output'); expect((await rejected).message).toBe('CANCELLED');
++  jest.advanceTimersByTime(1000); expect(stop).toHaveBeenCalledTimes(4);
++});
++test('an old stopped request cannot stop a different operation', async () => {
++  jest.useFakeTimers(); cancelRequest('one');
++  const stop = jest.fn();
++  const promise = withRequestCancellation(() => isRequestCancelled('two'), stop, async () => {
++    jest.advanceTimersByTime(1000); return 'second output';
++  });
++  await expect(promise).resolves.toBe('second output'); expect(stop).not.toHaveBeenCalled();
++});
++test('failure removes the timer before the next queued operation', async () => {
++  jest.useFakeTimers(); const stop = jest.fn();
++  await expect(withRequestCancellation(() => false, stop, async () => { throw new Error('MODEL_FAILED'); })).rejects.toThrow('MODEL_FAILED');
++  cancelRequest('one'); jest.advanceTimersByTime(1000); expect(stop).not.toHaveBeenCalled();
++});

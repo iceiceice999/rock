@@ -2,6 +2,24 @@
 
 # Android / Device / Local si
 
+
+## 本人専用si社員の作成と実依頼（OS10 / O6 / ROCK）
+
+停止の実機検査で、native初期化前の中止フラグが開始時に失われる競合を発見。`local-action-assistant-source-lock.json.privateCandidateExtensions` のpatchを、runtime8の通常6 overlay後の作業コピーに `git apply --check` → `git apply` で適用する。`npm ci --offline --ignore-scripts`、`npm run typecheck`、`npm test -- --runInBand`、変更4ファイルのeslintを実行する。本人用APKは同じHermes bytecode版でbundleを再生成し、既存APKの `assets/index.android.bundle` だけを置換してalignment・同じpreview署名・全480非bundle項目のbyte一致を照合した候補。manifest/API4/runtime8・既存モデルpinは互換、公式artifactとfull native CIは未更新。次は同sourceのclean nativeビルドとartifact更新を別gateで行う。生APKはGit外。[候補の同一性](../evidence/local-ai-private-cancellation.json)。
+
+本人の「avokadoのsi社員を増やして」を、端末のSkyの名前・役割からの作成と既存Zema仕事へ接続する。[作成・本人性・入出力・保存・停止・承認・復旧・受入](../sky-tools-complete-design.md#sky-owned-si-employees)を共通契約とする。端末内の本人専用Agentで、一般公開と全OSの受入は保留。
+
+検証: Shell/automation JVM・APK/build/lint、隔離したSkyAddonStoreBoundaryTest、本人が明示して実データを渡したときだけOwnedEmployeeAcceptanceTest、`npm run verify`。全OSのOS11 gate、QEMU、他機種、課金は別受入。
+
+本人が実際の依頼ファイルを端末へ渡した場合だけ、`adb shell am instrument -w -e avokadoOwnedEmployeeAcceptance true -e class 'dev.rock.shell.OwnedEmployeeAcceptanceTest#ownerRequestedStaffAreCreatedRunAndExportedAndOneActiveModelJobStops' dev.rock.shell.test/androidx.test.runner.AndroidJUnitRunner` を実行する。担当と実依頼・成果は端末に残る。全class指定で復旧用methodも一緒に走らせない。未確認の今回の依頼の復旧は、同じ入力のまま `#recoverOnlyTheOwnersUnconfirmedActualRequestWithoutChangingItsIdentity` を明示し、同じ依頼IDへの照合を確認する。一般の合成試験へ転用しない。
+
+hostは `gradle -p android :core:test :tool-sdk:testDebugUnitTest :automation:testDebugUnitTest :shell:testDebugUnitTest :shell:assembleDebug :automation:assembleDebug :shell:lintDebug :automation:lintDebug`、境界は `adb shell am instrument -w -e class dev.rock.automation.SkyAddonStoreBoundaryTest dev.rock.automation.test/androidx.test.runner.AndroidJUnitRunner`。ビルドしたAPKと実機のSHA256を照合し、`docs/evidence/sky-owned-si-employees.json`へ保存・停止の実測を追加する。原稿・生の成果・全ログはGit外へ保持する。
+
+
+## Sky端末版を普通の言葉へ（OS10 / O6 / ROCK）
+
+本人の明示指示に従い、現mainを土台に共通の[状態・成果・エラー表示](../sky-tools-complete-design.md#sky-plain-language)を実装する。本人のPixel 10で同一APKの表示と実処理を確認し、既存データと停止設定を保つ。WebとJVMの同じ状態fixture、Shell unit/build/lint、実機instrumentation、`npm run verify`とmetadata整合を合格条件とする。全OSのOS11と一般公開は別gateのまま。[証拠](../evidence/sky-device-plain-language.json)。
+
 ## Pixelの動的追加（OS11主担当、SKY07/SKY21連携）
 
 ROCKは[動的LLM・Agent契約](../llm-evaluation-architecture.md#pixelでのllmagentの動的追加)のowner別admission/互換/hash/同意/失効と既存Zema保存を実装する。EXTERNALは公開metadata・weights・Agent定義の提供、OWNERは追加対象/導入/処理保存の選択。host境界試験と同一APKのPixel実推論を独立に記録し、全OS/任意コード/本番課金へ転用しない。

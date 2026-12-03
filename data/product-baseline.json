@@ -1,6 +1,32 @@
 {
-  "freeCloudAutomaticContinuationIntent":{"date":"2026-10-17","source":"direct_owner_instruction","confirmedPreGenerationRejectionOnly":true,"sameRequestId":true,"productionBilling":false,"authority":"docs/llm-evaluation-architecture.md"},
-  "monthlyFreeCloudIntent": {"date": "2026-10-17", "source": "direct_owner_instruction", "monthlyUsd": 140, "includedUsd": 100, "freeCloudSharesContractAndCap": true, "sandboxOnly": true, "productionBilling": false, "authority": "docs/sky-billing.md", "evidence": "docs/evidence/sky-monthly-free-cloud.json"},
+  "skyOwnedSiEmployees": {
+    "date": "2026-10-18",
+    "source": "direct_owner_request_actual_device_agent_lifecycle_and_avokado_si_staff",
+    "authority": "docs/sky-tools-complete-design.md#sky-owned-si-employees",
+    "privateOwnerDefinitions": true,
+    "executionRequiresSeparateConsent": true,
+    "ownerReviewRequired": true,
+    "generalRelease": "on_hold"
+  },
+  "freeCloudAutomaticContinuationIntent": {
+    "date": "2026-10-17",
+    "source": "direct_owner_instruction",
+    "confirmedPreGenerationRejectionOnly": true,
+    "sameRequestId": true,
+    "productionBilling": false,
+    "authority": "docs/llm-evaluation-architecture.md"
+  },
+  "monthlyFreeCloudIntent": {
+    "date": "2026-10-17",
+    "source": "direct_owner_instruction",
+    "monthlyUsd": 140,
+    "includedUsd": 100,
+    "freeCloudSharesContractAndCap": true,
+    "sandboxOnly": true,
+    "productionBilling": false,
+    "authority": "docs/sky-billing.md",
+    "evidence": "docs/evidence/sky-monthly-free-cloud.json"
+  },
   "automaticLlmSelectionIntent": {
     "decidedAt": "2026-10-17",
     "source": "direct_owner_instruction",
@@ -439,7 +465,7 @@
       }
     ]
   },
-  "version": "2.08",
+  "version": "2.10",
   "decidedAt": "2026-10-15",
   "repository": "k999ln/rock",
   "authority": "docs/product-baseline.md",
@@ -2898,33 +2924,33 @@
     "document": "docs/sky-billing.md"
   },
   "skyAutomaticModelSelection": {
-  "date": "2026-10-17",
-  "reason": "Explicit user request: selectable LLM and task-based auto default, not Codex-only",
-  "default": "auto",
-  "manualProviderModelSupported": true,
-  "implementation": "lib/sky-model-routing.ts",
-  "document": "docs/llm-evaluation-architecture.md",
-  "cloudAutoAccepted": false,
-  "policy": "local_and_owner_enabled_consented_free_cloud",
-  "status": "live_account_cloud_verified",
-  "tests": "tests/sky-model-routing.test.mjs"
-},
-"skyFreeCloudAcceptance":{
-  "date": "2026-10-17",
-  "source": "explicit_owner_request_free_cloud_auto_and_live_ui_test",
-  "status": "live_account_real_cloud_accepted_synthetic_contract",
-  "implementation": [
-    "lib/sky-free-cloud.ts",
-    "lib/sky-model-selection.ts",
-    "lib/sky-free-cloud-http.ts",
-    "app/api/llm/free-cloud/route.ts",
-    "components/sky-free-cloud-panel.tsx"
-  ],
-  "evidence": "docs/evidence/sky-free-cloud-live.json",
-  "cloudAutoAccepted": "live_account_synthetic_plan_real_provider",
-  "productionBillingEnabled": false,
-  "mainAuthenticatedUiAccepted": true
-},
+    "date": "2026-10-17",
+    "reason": "Explicit user request: selectable LLM and task-based auto default, not Codex-only",
+    "default": "auto",
+    "manualProviderModelSupported": true,
+    "implementation": "lib/sky-model-routing.ts",
+    "document": "docs/llm-evaluation-architecture.md",
+    "cloudAutoAccepted": false,
+    "policy": "local_and_owner_enabled_consented_free_cloud",
+    "status": "live_account_cloud_verified",
+    "tests": "tests/sky-model-routing.test.mjs"
+  },
+  "skyFreeCloudAcceptance": {
+    "date": "2026-10-17",
+    "source": "explicit_owner_request_free_cloud_auto_and_live_ui_test",
+    "status": "live_account_real_cloud_accepted_synthetic_contract",
+    "implementation": [
+      "lib/sky-free-cloud.ts",
+      "lib/sky-model-selection.ts",
+      "lib/sky-free-cloud-http.ts",
+      "app/api/llm/free-cloud/route.ts",
+      "components/sky-free-cloud-panel.tsx"
+    ],
+    "evidence": "docs/evidence/sky-free-cloud-live.json",
+    "cloudAutoAccepted": "live_account_synthetic_plan_real_provider",
+    "productionBillingEnabled": false,
+    "mainAuthenticatedUiAccepted": true
+  },
   "publicModelDiscoveryIntent": {
     "decidedAt": "2026-10-17",
     "source": "direct_owner_instruction",
@@ -2938,13 +2964,82 @@
     ],
     "newPaidProviderProvisioned": false
   },
-"freeCloudBackgroundIntent":{
-  "date": "2026-10-17",
-  "source": "direct_owner_instruction",
-  "persistConsentAndPrompt": true,
-  "continueAfterTabClose": true,
-  "ownerHistory": true,
-  "productionBilling": false,
-  "authority": "docs/llm-evaluation-architecture.md"
-}
+  "freeCloudBackgroundIntent": {
+    "date": "2026-10-17",
+    "source": "direct_owner_instruction",
+    "persistConsentAndPrompt": true,
+    "continueAfterTabClose": true,
+    "ownerHistory": true,
+    "productionBilling": false,
+    "authority": "docs/llm-evaluation-architecture.md"
+  },
+  "skyPlainLanguage": {
+    "recordedAt": "2026-10-18",
+    "reason": "Owner explicitly requested ordinary language across Sky and device UI, progress, results and errors, with actual device verification and no general release.",
+    "authority": "docs/sky-tools-complete-design.md#sky-plain-language",
+    "preserveOriginalContent": true,
+    "unknownIsSuccess": false,
+    "unknownCostIsFree": false,
+    "generalRelease": "on_hold"
+  },
+  "skyUserFirstDesign": {
+    "recordedAt": "2026-10-19",
+    "reason": "Owner requested user-centered consolidation instead of feature-by-feature clutter",
+    "taskId": "SKY12",
+    "authority": "docs/sky-tools-complete-design.md#sky-user-first-flow",
+    "status": "implementation_and_visual_review",
+    "scope": "Common Sky interaction rule; Pixel Sky hub and local request/results screens first",
+    "generalLaunchAllowed": false,
+    "evidence": "docs/evidence/sky-user-first-design.json",
+    "implementation": [
+      "android/shell/src/main/java/dev/rock/shell/MainActivity.java",
+      "android/shell/src/debug/java/dev/rock/shell/SkyLinuxActivity.java",
+      "android/shell/src/main/java/dev/rock/shell/ShellUi.java"
+    ]
+  },
+  "skyMultiModelPixel": {
+    "recordedAt": "2026-10-20",
+    "reason": "Owner explicitly requested adding other models and agents, preparing and executing on Pixel, review/export/stop, plain language, no general launch; owner download clutter feedback led to private installer resources and verified cleanup.",
+    "authority": "docs/sky-tools-complete-design.md#sky-multi-model-pixel",
+    "sources": [
+      "lib/sky-linux-models.ts",
+      "scripts/sky-linux-local-runtime.mjs",
+      "toolkits/sky-linux-local/models.json",
+      "toolkits/sky-linux-local/prepare-pixel.py",
+      "toolkits/sky-linux-local/worker.py",
+      "toolkits/sky-linux-local/android-entry.patch",
+      "toolkits/sky-linux-local/install-startup.py",
+      "toolkits/sky-linux-local/android-system-bars-startup-fix.patch"
+    ],
+    "generalLaunchAllowed": false,
+    "physicalAccepted": true,
+    "status": "owner_pixel_text_multi_model_lifecycle_accepted",
+    "evidence": "docs/evidence/sky-multi-model-pixel.json",
+    "ownerContentReviewAccepted": false,
+    "apkSha256": "f819a607911767b45b67f6f3200ca4da78d7ab9c86b9ec9ccb0e230ba888d7f1",
+    "guestManifestSha256": "e1781e3929f6dc22e78221f80075661ebd0eb33653efd449c80ba64ffa11fc70",
+    "downloadFilesPolicy": "Keep models/runtime privately inside Linux; collect developer fixtures and duplicate transfer files; preserve owner exports."
+  },
+  "skyCodeCheckAndDownloads": {
+    "recordedAt": "2026-10-20",
+    "reason": "Owner explicitly requested fixing remaining full-code-check failures and explaining necessary downloads plainly without unnecessary files",
+    "authority": "docs/sky-tools-complete-design.md#sky-multi-model-pixel",
+    "generalLaunchAllowed": false,
+    "status": "verified_private_only",
+    "sources": [
+      "components/sky-linux-service.tsx",
+      "lib/sky-linux-service.ts",
+      "lib/sky-linux-payment-handler.ts",
+      "components/sky-linux-local-lab.tsx",
+      "toolkits/sky-linux-local/prepare-pixel.py",
+      "toolkits/sky-linux-local/android-entry.patch",
+      "toolkits/sky-linux-local/owner-tests/dev/rock/shell/PixelMultiModelAcceptanceTest.java"
+    ],
+    "evidence": "docs/evidence/sky-multi-model-pixel.json#codeCheckAndDownloadGuidance",
+    "wholeCodeVerify": "exit0",
+    "pixelGuidanceAccepted": true,
+    "temporaryFilesCollected": true,
+    "currentApkSha256": "c7f8b44180db8045fcc977829fb7f0f583f58a8dad67bc62f7a160a9450c60b5",
+    "currentManifestSha256": "ce3fe5dbd2cb8123735d13094facfa5ed4268587142772e097bde50578938c95"
+  }
 }

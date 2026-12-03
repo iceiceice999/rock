@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Owner-only Linux preview. Release Shell keeps its no-network Binder contract. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <queries><package android:name="com.android.virtualization.terminal" /></queries>
+    <application android:networkSecurityConfig="@xml/sky_linux_network">
+        <activity android:name=".SkyLinuxActivity" android:exported="false" android:launchMode="singleTop" />
+    </application>
+</manifest>
