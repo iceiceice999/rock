@@ -181,3 +181,4 @@
 | 154 | [154-agent-usability-study.md](154-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | 未着手 |
 | 155 | [155-eve-voice-device-check.md](155-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 未着手 |
 | 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |
+| 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | 🔶 指示書（Claude、2026-12-04）。4.1〜4.5・4.9〜4.12・4.14・5 章の一部を、別々の Claude（Opus 5.5）の担当に渡した（指示書の「実行の状況」の節）。4.13 はその後。 |
