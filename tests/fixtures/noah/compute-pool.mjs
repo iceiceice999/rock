@@ -64,16 +64,16 @@ export function poolApp(t, overrides = {}, options = {}) {
   // random() answers come from this queue; when it is empty the answer is 0.99
   // (no extra known-answer lot, no spot check, trusted devices work alone).
   const dice = [];
-  const random = () => (dice.length ? dice.shift() : 0.99);
+  const random = options.random ?? (() => (dice.length ? dice.shift() : 0.99));
   const errors = [];
+  const store = config ? createComputePoolStore(f.db, config, random) : null;
   const api = createComputePoolApi({
-    db: f.db, config, now: f.time, random,
+    db: f.db, config, store, now: f.time, random,
     monthlyBase: options.monthlyBase,
     report: (error) => errors.push(error),
     authenticate: (req) => requestUser(req, { allowEsimCloudIdentity: false, allowDeviceSession: false }),
     authorize: profiles.authorizeRevision,
   });
-  const store = config ? createComputePoolStore(f.db, config, random) : null;
   async function send(who, body, headers = {}) {
     const response = await api(new Request(POOL_PATH, {
       method: 'POST',

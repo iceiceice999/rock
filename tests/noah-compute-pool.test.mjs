@@ -287,10 +287,18 @@ test('a new device is tested on known-answer lots before it touches real work', 
   assert.equal(view.points.total, 20);
   const audit = await balanced(app);
   assert.equal(audit.issued, 120);
-  // Later, a random draw slips in another test.
-  app.dice.push(0.99, 0.01); // no upkeep on this call; draw a test lot
+  // Later, a random draw slips another test in among real work. A device cannot tell which is which.
+  await app.request('ann', [app.eveLot(9)]);
+  app.dice.push(0.99, 0.01); // no upkeep on this call; add a test lot
   const again = (await bob.claim(4)).leases;
-  assert.equal(count(app.f, 'SELECT j.canary n FROM noah_compute_pool_runs r JOIN noah_compute_pool_jobs j ON j.id=r.job_id WHERE r.id=?', again[0].runId), 1);
+  assert.equal(again.length, 2);
+  assert.deepEqual(Object.keys(again[0]).sort(), Object.keys(again[1]).sort());
+  const kinds = again.map((lease) => count(app.f, 'SELECT j.canary n FROM noah_compute_pool_runs r JOIN noah_compute_pool_jobs j ON j.id=r.job_id WHERE r.id=?', lease.runId));
+  assert.deepEqual(kinds.toSorted(), [0, 1]);
+  // With no real work to hide among, no test is made.
+  for (const lease of again) await bob.finish(lease);
+  app.dice.push(0.99, 0.01);
+  assert.equal((await bob.claim(4)).leases.length, 0);
 });
 
 test('a device with a record works alone, except for random audits', async (t) => {
@@ -311,7 +319,7 @@ test('a device with a record works alone, except for random audits', async (t) =
   assert.equal((await cy.claim()).leases.length, 0);
   // An audit draw keeps the second device in the loop.
   const audited = await app.request('ann', [app.eveLot(4)]);
-  app.dice.push(0.99, 0.99, 0.01); // no upkeep, no test lot; audit this claim
+  app.dice.push(0.99, 0.01); // no upkeep on this call; audit this claim
   const [checked] = (await bob.claim()).leases;
   assert.equal((await bob.finish(checked)).data.state, 'returned');
   assert.equal(await cy.work(), 1);

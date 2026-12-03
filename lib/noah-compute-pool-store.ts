@@ -80,6 +80,9 @@ export function createComputePoolStore(
     if (!poolAdmits(config, owner)) throw closed();
   };
   const trusted = (streak: number) => streak >= config.trustAfter;
+  // How often this instance ran the server's copy of a program: to referee real lots,
+  // and to prepare known-answer test lots (for logs and tests).
+  const counters = { references: 0, tests: 0 };
 
   // ---- joining ----
   /** One-time starter points and the month's base points. Each is recorded once. */
@@ -418,6 +421,17 @@ export function createComputePoolStore(
         }),
       );
     }
+    if (job.canary)
+      // A device that walked away from its test lot let a lease lapse.
+      statements.push(
+        q(
+          `UPDATE noah_compute_pool_hosts SET lapsed_total=lapsed_total+1 WHERE device_id IN (
+            SELECT device_id FROM noah_compute_pool_runs WHERE job_id=? AND status='leased')
+          AND EXISTS(SELECT 1 FROM noah_compute_pool_jobs WHERE id=? AND settled=1)`,
+          jobId,
+          jobId,
+        ),
+      );
     statements.push(
       q(
         `UPDATE noah_compute_pool_lots SET status='failed',input_json=NULL WHERE job_id=? AND status='open'
@@ -469,6 +483,7 @@ export function createComputePoolStore(
       workload,
       workload.sample(Math.floor(random() * 0x7fffffff)),
     );
+    counters.tests++;
     const expected = await poolHash(workload.reference(input));
     const jobId = crypto.randomUUID(),
       runId = crypto.randomUUID().replaceAll('-', ''),
@@ -550,13 +565,11 @@ export function createComputePoolStore(
       now,
       device.id,
     );
-    // A device first proves itself on known-answer lots, and is tested again at random.
-    const proving = device.canaryTotal < config.newHostCanaries;
-    if (proving || random() < config.canaryRate) {
+    // A device first proves itself on known-answer lots. Until then it gets nothing else.
+    if (device.canaryTotal < config.newHostCanaries) {
       const lease = await leaseCanary(device, now);
       await seen.run();
-      if (lease || proving)
-        return { leases: lease ? [lease] : [], retryAfterMs: 2_000, now };
+      return { leases: lease ? [lease] : [], retryAfterMs: 2_000, now };
     }
     const limit = Math.max(1, Math.min(max, config.claimMax));
     const marks = supported.map(() => '?').join(',');
@@ -656,17 +669,19 @@ export function createComputePoolStore(
       artifactSha256: string;
       input: string | null;
     }>();
-    return {
-      leases: rows.results
-        .filter((row) => row.input !== null)
-        .map((row) => ({
-          ...row,
-          input: JSON.parse(row.input!),
-          lotMs: poolWorkload(row.workload).lotMs,
-        })),
-      retryAfterMs: 0,
-      now,
-    };
+    const leases = rows.results
+      .filter((row) => row.input !== null)
+      .map((row) => ({
+        ...row,
+        input: JSON.parse(row.input!),
+        lotMs: poolWorkload(row.workload).lotMs,
+      }));
+    // Now and then a known-answer lot rides along with real work. It looks the same.
+    if (leases.length && random() < config.canaryRate) {
+      const test = await leaseCanary(device, now);
+      if (test) leases.splice(Math.floor(random() * (leases.length + 1)), 0, test);
+    }
+    return { leases, retryAfterMs: 0, now };
   }
 
   const liveRun = `id=? AND lease_id=? AND device_id=? AND status='leased' AND lease_until>?
@@ -812,8 +827,12 @@ export function createComputePoolStore(
     let accepted: ReturnedRun[] = [],
       rejected: ReturnedRun[] = [],
       by: 'quorum' | 'referee' | 'canary' | null = null;
-    const reference = async () =>
-      poolHash(poolWorkload(lot.workload).reference(JSON.parse(lot.input!)));
+    const reference = async () => {
+      counters.references++;
+      return poolHash(
+        poolWorkload(lot.workload).reference(JSON.parse(lot.input!)),
+      );
+    };
     const split = (good: string) => {
       accepted = returned.filter((run) => run.hash === good);
       rejected = returned.filter((run) => run.hash !== good);
@@ -1265,6 +1284,7 @@ export function createComputePoolStore(
 
   return {
     ledger,
+    counters,
     welcome,
     enroll,
     revoke,

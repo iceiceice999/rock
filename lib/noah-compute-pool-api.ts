@@ -6,6 +6,7 @@ import {
   POOL_HOST_CONSENT,
   POOL_JOB_CONSENT,
   createComputePoolStore,
+  type ComputePoolStore,
   type PoolDeviceKind,
 } from './noah-compute-pool-store.ts';
 import {
@@ -100,11 +101,15 @@ export function createComputePoolApi(deps: {
   random?: () => number;
   /** Unexpected failures are answered with 503 and handed here for logging. */
   report?: (error: unknown) => void;
+  /** A prepared store (tests). By default one is made from `db` and `config`. */
+  store?: ComputePoolStore | null;
 }) {
   const random = deps.random ?? Math.random;
-  const store = deps.config
-    ? createComputePoolStore(deps.db, deps.config, random)
-    : null;
+  const store =
+    deps.store ??
+    (deps.config
+      ? createComputePoolStore(deps.db, deps.config, random)
+      : null);
   async function account(request: Request, write = false) {
     const user = await deps.authenticate(request);
     if (!user || user.startsWith('noah-browser:')) throw Error('UNAUTHORIZED');
