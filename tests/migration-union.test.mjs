@@ -265,6 +265,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0058_cloud_operations.sql', '0059_noah_agent_availability.sql', '0060_noah_first_earning.sql', '0061_noah_intake_pins.sql',
     '0062_noah_shared_compute.sql', '0063_noah_compute_subscriptions.sql', '0064_noah_eve_participant.sql',
     '0065_noah_compute_review_book.sql', '0066_noah_reward_scenarios.sql',
+    '0070_eve_fund_forecasts.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -634,8 +635,22 @@ await test('fresh and current production D1 databases converge without losing re
       assert.ok(await db.prepare('SELECT 1 FROM sqlite_master WHERE type=? AND name=?').bind(match[1].toLowerCase(), match[2]).first(), match[2]);
     }
   }
+  // The Eve fund forecast migration (0070) protects its own rows with triggers. Every object it creates
+  // must reach the database, and the triggers may only refuse a write (RAISE); they never change data.
+  {
+    const sql = readMain('0070_eve_fund_forecasts.sql');
+    const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER)(?: IF NOT EXISTS)? ([a-z0-9_]+)/g)];
+    assert.deepEqual(created.map(match => match[2]), ['eve_fund_forecasts', 'eve_fund_forecasts_open', 'eve_fund_forecasts_due', 'eve_fund_forecasts_no_delete', 'eve_fund_forecasts_frozen']);
+    for (const match of created) {
+      assert.ok(await db.prepare('SELECT 1 FROM sqlite_master WHERE type=? AND name=?').bind(match[1].toLowerCase(), match[2]).first(), match[2]);
+    }
+    const bodies = [...sql.matchAll(/\bBEGIN\b([\s\S]*?)\bEND;/g)].map(match => match[1].trim());
+    assert.equal(bodies.length, 2);
+    for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, '[^']+'\);$/);
+    assert.doesNotMatch(sql.replace(/BEFORE (?:UPDATE|DELETE) ON eve_fund_forecasts/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP)\b/i);
+  }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800038);
+  ).first()).created_at), 4102444800042);
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });
