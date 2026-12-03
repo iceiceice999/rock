@@ -44,6 +44,7 @@
 | 2 | 出した直後 | 114 | [300 人に出す](trial-300.md)・[300 人の試行の利益の試算](trial-300-profit.md)（Sheets の写し） | `noah-shelf-v1.ts`（`NOAH_TRIAL` ほか）、`noah-shelf-v1.sql`（`noah_trial_*`） | 同上 |
 | 3 | 出した後の確かめ | 129 | [使い勝手と抜け道の確かめ（2026-11-22）](ux-audit-2026-11-22.md)（全体の流れの図・機能ごとの表・抜け道） | `lib/noah-search-terms.ts`、`scripts/noah-public-walk.mjs`、`scripts/noah-public-probe.mjs` | `noah-search-terms.test.mjs`、`noah-library-public-sections.test.mjs`、`noah-usage-operator-tab.test.mjs`、`noah-revenue-catalog-cache.test.mjs` |
 | 3 | 出した後の使い勝手 | — | [戻る操作と、Webアプリとしての使い勝手](spec-128-back-and-feel.md)（有名なWebアプリ7つとAppleの指針から決めた優先順。Eveの会話のURL・iPhoneのホーム画面版の戻るスワイプ） | `lib/noah-back-navigation.ts` | `noah-back-navigation.test.mjs` |
+| 3 | 出した後の使い勝手 | — | [残りの枠の円と、利用状況の画面](spec-129-usage-ring.md)（Claude・Codex・Higgsfieldの使用状況画面を参考に、右上の円から利用状況の管理画面の「残りの枠」へ。数は止める所と同じ式） | `lib/noah-allowance.ts`、`components/noah-allowance-view.ts` | `noah-allowance.test.mjs`、`noah-usage-ring-ui.test.mjs` |
 
 段 2 以降の残り（83・92・94 など）の仕様書は、ローンチの後に同じ形で足す。それまでは詳細設計書の章が入口。
 

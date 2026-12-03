@@ -1,5 +1,6 @@
 ## 2026-12-04
 
+- Noahの右上に残りの枠の円を置き、押すと利用状況の管理画面の一番上の「残りの枠」を開くようにした。数は止める所（無料クラウドの受付・eSIM専用クラウドの料金と上限・接続の上限）と同じ式で出し、新しい上限は作らない（[spec-129](docs/noah/spec-129-usage-ring.md)、ブランチ `claude/noah-usage-ring-20261204`。PR番号はGitHubの書き込み権限が戻ってから追記）。
 - Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
 - 第303版の公開後、完成したPR #175・#183・#184・#186の追補を重複なく統合。日本語説明をキーごとに保全し、task番号を153〜155へ整理（task138、[PR #188](https://github.com/iceiceice999/rock/pull/188)・検証中）。
 
