@@ -192,4 +192,4 @@
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | 未着手 |
 
-| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
+| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR 未作成（GitHub へ書き込めず、束で渡した） |
