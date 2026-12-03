@@ -1,4 +1,5 @@
 import { remoteMcpUrl } from './mcp-inspection.ts';
+import { NOAH_CREATIVE_LABEL, noahCreativeLabelOutdated } from './noah-adult.ts';
 import { sha256Hex, looksLikeNoahSecret } from './noah-connect-requirements.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 import { parseNoahPinForStorage } from './noah-pin-storage.ts';
@@ -11,9 +12,25 @@ import { parseNoahPinForStorage } from './noah-pin-storage.ts';
 export const NOAH_COLLECTION_SOURCES = ['mcp-registry', 'github', 'huggingface', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt', 'noah-read', 'x', 'reddit', 'bluesky'] as const;
 export type NoahCollectionSource = typeof NOAH_COLLECTION_SOURCES[number];
 export const NOAH_USE_CASE_LABELS = {
-  creative: '成人向け創作・会話', bids: '案件応募・受注', listings: '商品出品・販売',
+  creative: NOAH_CREATIVE_LABEL, bids: '案件応募・受注', listings: '商品出品・販売',
 } as const;
 export type NoahCollectionUseCase = keyof typeof NOAH_USE_CASE_LABELS;
+/** 収集機が説明の頭に付ける札（例: 【成人向け創作・会話】）。scripts/noah-collector-publish.mjs が付け、parseCollectionSnapshot が読む。 */
+export function noahUseCaseSummary(summary: string, useCases: readonly NoahCollectionUseCase[]) {
+  return useCases.length ? `【${useCases.map(category => NOAH_USE_CASE_LABELS[category]).join('・')}】${summary}` : summary;
+}
+/**
+ * 前の決まりで付いた「成人向け創作・会話」の札を、今の決まり（lib/noah-adult.ts）で見直す（2026-12-04）。R2 に残る古いスナップショットにも効かせる。
+ * 札の根拠の語が、どれも年齢・版の意味（성인 ADHD・adultos mayores・Node 18+）だった時だけ、札と説明の頭の【】を外す。説明に根拠の語が無い札（npm の keywords の nsfw など）は残す。
+ */
+function currentUseCases(name: string, summary: string, useCases: NoahCollectionUseCase[] | undefined) {
+  if (!useCases?.includes('creative')) return { summary, useCases };
+  const prefix = noahUseCaseSummary('', useCases), labeled = summary.startsWith(prefix);
+  const original = labeled ? summary.slice(prefix.length) : summary;
+  if (!noahCreativeLabelOutdated(`${name} ${original}`)) return { summary, useCases };
+  const kept = useCases.filter(category => category !== 'creative');
+  return { summary: labeled ? noahUseCaseSummary(original, kept) : summary, useCases: kept.length ? kept : undefined };
+}
 export const NOAH_COLLECTION_LABELS: Record<NoahCollectionSource, string> = {
   'mcp-registry': 'MCP Registry', github: 'GitHub', huggingface: 'Hugging Face', hackernews: 'Hacker News', npm: 'npm', docker: 'Docker',
   smithery: 'Smithery', awesome: 'awesome一覧', producthunt: 'Product Hunt', 'noah-read': 'Noahが読んだ', x: 'X', reddit: 'Reddit', bluesky: 'Bluesky',
@@ -149,6 +166,8 @@ export function parseCollectionSnapshot(value: unknown, now: number): NoahCollec
       }
       if (categories.size) extra.useCases = [...categories];
     }
+    const current = currentUseCases(name, summary, extra.useCases);
+    if (current.useCases) extra.useCases = current.useCases; else delete extra.useCases;
     if (raw.createdAt !== undefined) { extra.createdAt = time(raw.createdAt); if (extra.createdAt > at + 120_000) return fail(); }
     if (raw.run !== undefined) { if (!NOAH_COLLECTION_RUNS.includes(raw.run as NoahCollectionRun)) return fail(); extra.run = raw.run as NoahCollectionRun; }
     if (raw.familyId !== undefined) {
@@ -156,7 +175,7 @@ export function parseCollectionSnapshot(value: unknown, now: number): NoahCollec
       extra.familyId = raw.familyId;
     }
     const pin = parseNoahPinForStorage(raw.pin);
-    return { id, source, name, summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}) };
+    return { id, source, name, summary: current.summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}) };
   });
   return { schema: 'noah-collection/1', source, collectedAt: at, items };
 }
