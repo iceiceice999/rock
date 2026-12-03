@@ -20,7 +20,8 @@ const RUNTIME_LABELS: Record<EveFundRuntime, string> = {
   unavailable: '接続: 止まっている',
   none: '接続の記録なし',
 };
-const yen = (value: number) => `${value.toLocaleString('ja-JP')} 円`;
+// 負の額は、差と同じ「−」で書く（「-500 円」と「−1,758 円」が混ざらないように）。
+const yen = (value: number) => `${value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('ja-JP')} 円`;
 const signedYen = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(value).toLocaleString('ja-JP')} 円`;
 const day = (at: number) => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(at));
 const whole = (text: string) => {
@@ -144,7 +145,7 @@ function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boole
             <label>50% の値（真ん中）<input name="p50" inputMode="numeric" autoComplete="off" required /></label>
             <label>90% の値（これより多いのは 1 割）<input name="p90" inputMode="numeric" autoComplete="off" required /></label>
             <label className={styles.wide}>メモ（任意・200 文字まで）<input name="note" maxLength={200} autoComplete="off" /></label>
-            <button type="submit" className={styles.primary} disabled={busy}>この数で予測を記録する</button>
+            <button type="submit" className={`${styles.primary} ${styles.submit}`} disabled={busy}>この数で予測を記録する</button>
           </form>
         </div>
       </details>

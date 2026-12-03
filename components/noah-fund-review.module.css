@@ -190,11 +190,13 @@
 .table th {
   color: var(--noah-theme-muted, #71717a);
   font-weight: 500;
+  white-space: normal;
+  vertical-align: bottom;
 }
 .form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
   align-items: end;
 }
 .form label {
@@ -205,6 +207,11 @@
 }
 .form .wide {
   grid-column: 1 / -1;
+}
+.form .submit {
+  grid-column: 1 / -1;
+  justify-self: start;
+  text-align: center;
 }
 .form input {
   width: 100%;
@@ -289,5 +296,18 @@
   }
   .value {
     font-size: 1.15rem;
+  }
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form .submit {
+    justify-self: stretch;
+  }
+  .table {
+    font-size: 12px;
+  }
+  .table th,
+  .table td {
+    padding: 6px 4px;
   }
 }
