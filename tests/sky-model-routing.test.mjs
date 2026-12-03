@@ -31,7 +31,7 @@ void test('unreachable or remote local-config never becomes a cloud fallback', a
 
 void test('automatic choice never picks an unfiltered model; the owner has to name one', () => {
   const unfiltered = NOAH_MODELS.find(model => model.unfiltered);
-  const names = [unfiltered.id, 'noah-0123456789abcdef/' + noahAliasTail(unfiltered), 'huihui_ai/qwen3.5-abliterated:2b',
+  const names = [unfiltered.id, unfiltered.createdFrom.id, 'noah-0123456789abcdef/' + noahAliasTail(unfiltered), 'huihui_ai/qwen3.5-abliterated:2b',
     'hf.co/someone/Qwen3.5-4B-Uncensored-GGUF:Q4_K_M', 'p-e-w/qwen3-heretic:4b'];
   for (const name of names) assert.equal(isNoahUnfilteredModelName(name), true, name);
   for (const name of ['qwen3:4b', 'qwen2.5:1.5b', 'qwen2.5-coder:3b', 'local/coder']) assert.equal(isNoahUnfilteredModelName(name), false, name);

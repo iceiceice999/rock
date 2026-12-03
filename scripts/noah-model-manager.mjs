@@ -225,10 +225,11 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
         409,
       );
   }
-  async function pull(m, signal) {
+  // Progress is recorded under the catalog model; `source` is what Ollama pulls.
+  async function pull(m, signal, source = m) {
     const r = await request('/api/pull', {
       method: 'POST',
-      body: { model: m.id, stream: true },
+      body: { model: source.id, stream: true },
       signal,
       timeout: 1800000,
     });
@@ -261,7 +262,7 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
             Number.isSafeInteger(v.total) &&
             Number.isSafeInteger(v.completed) &&
             v.total >= 0 &&
-            v.total <= m.bytes + 1048576 &&
+            v.total <= source.bytes + 1048576 &&
             v.completed >= 0 &&
             v.completed <= v.total
           )
@@ -298,7 +299,8 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           prepared,
           sourceAvailable: m.derivedFrom
             ? verified(rows, m.derivedFrom.id, noahModel(m.derivedFrom.id))
-            : verified(rows, m.id, m),
+            : verified(rows, m.id, m) ||
+              Boolean(m.createdFrom && verified(rows, m.createdFrom.id, m.createdFrom)),
           state: jobs.has(m.id)
             ? 'preparing'
             : deleting.has(m.id)
@@ -376,6 +378,36 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
                 await save(m, 'ready', '元モデルを残して、Tool接続版を準備しました。');
                 return;
               } finally { base.release(); }
+            }
+            // Created from a pinned file with a hash-pinned template fix. The source is pulled
+            // and verified first; the result must match the pinned digest (validate).
+            if (m.createdFrom && !rows.some((r) => r.name === m.id)) {
+              const from = m.createdFrom;
+              if (!rows.some((r) => r.name === from.id)) {
+                await pull(m, controller.signal, from);
+                rows = await inventory();
+              }
+              if (!verified(rows, from.id, from))
+                throw new InstallError(
+                  '配布元のモデルが確認済みの版と異なります。自動更新せず停止しました。',
+                  409,
+                );
+              controller.signal.throwIfAborted();
+              const shown = await boundedJson(await request('/api/show', {
+                method: 'POST', body: { model: from.id }, signal: controller.signal,
+              }));
+              const template = deriveModelTemplate(m, shown.template);
+              const created = await boundedJson(await request('/api/create', {
+                method: 'POST',
+                body: { from: from.id, model: alias(m), template, stream: false },
+                signal: controller.signal, timeout: 60000,
+              }));
+              if (created.status !== 'success')
+                throw new InstallError('文章の雛形を直した版の準備を確認できません。', 503);
+              await validate(m);
+              controller.signal.throwIfAborted();
+              await save(m, 'ready', '確かめたファイルから、文章の雛形を直した版を準備しました。');
+              return;
             }
             if (!rows.some((r) => r.name === m.id)) {
               await pull(m, controller.signal);
