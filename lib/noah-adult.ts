@@ -26,7 +26,7 @@ export const NOAH_CREATIVE_LABEL = '成人向け創作・会話';
 export function noahAdultNormalize(value: string): string {
   const text = value.normalize('NFKC').replace(/([a-z])([A-Z])/gu, '$1 $2');
   // ASCII だけの文には、外す記号が無い（一覧の多くの英語の説明は、ここで済む）。
-  return (/[^\x00-\x7f]/u.test(text) ? text.replace(/\p{Script=Latin}+/gu, word => word.normalize('NFD').replace(/\p{M}+/gu, '')) : text).replace(/[-_]/gu, ' ');
+  return (/[^\p{ASCII}]/u.test(text) ? text.replace(/\p{Script=Latin}+/gu, word => word.normalize('NFD').replace(/\p{M}+/gu, '')) : text).replace(/[-_]/gu, ' ');
 }
 
 // ---- 年齢の意味の「成人・성인・adult・adulto」（医療・健康・発達・学び・世話・高齢・式と、すぐ隣で使う所だけを外す）
