@@ -1,0 +1,7 @@
+/* 印刷キューの復旧（components/noah-print-queue-recovery.tsx）。色と線は Noah の表示モードの変数に合わせる。 */
+.choices { min-width: 0; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 14px; }
+.choices legend { padding-inline: 4px; font-weight: 700; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
+.choice input { flex-shrink: 0; width: 20px; height: 20px; }
+.record { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+.code { overflow-wrap: anywhere; }

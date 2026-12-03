@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import * as agent from '../toolkits/noah-print-queue/recovery.mjs';
-import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, createPrintQueueApp } from '../toolkits/noah-print-queue/app.mjs';
+import { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, createPrintQueueApp } from '../toolkits/noah-print-queue/app.mjs';
 import { createConnector } from '../toolkits/sky-mcp-connector/server.mjs';
 
 const SOCKET = '/run/cups/cups.sock';
 const SINCE = 'Fri Dec  4 05:24:55 2026';
 const programs = new Set(Object.values(agent.PROGRAMS));
+const ENVIRONMENT = Object.freeze({ platform: 'linux', platformVerified: true, os: 'Test Linux', cups: '2.4.7' });
 
 async function inspect(file) {
   if (file === SOCKET) return { isSocket: () => true, isFile: () => false, isSymbolicLink: () => false };
@@ -128,7 +130,7 @@ function fakeCups(initial = stoppedOffice()) {
     }
     throw new Error(`unexpected command ${name} ${rest.join(' ')}`);
   };
-  return { state, calls, run, options: { run, inspect, platform: 'linux' } };
+  return { state, calls, run, options: { run, inspect, platform: 'linux', environment: ENVIRONMENT } };
 }
 
 const writes = (calls) => calls.filter(([name]) => ['cupsenable', 'cupsaccept', 'cancel', 'lp'].includes(name));
@@ -178,7 +180,12 @@ void test('diagnosis explains why the queue stopped, what is left and what the p
   assert.deepEqual(diagnosis.actions, { resume: true, accept: true, cancelCandidates: [2], testPrint: false });
   assert.match(diagnosis.diagnosisId, /^[a-f0-9]{32}$/);
   assert.equal(diagnosis.platformVerified, true);
+  assert.deepEqual(result.environment, ENVIRONMENT);
   assert.deepEqual(writes(cups.calls), []);
+});
+
+void test('the Noah page finds the local tool by the id the connector derives from the app id', () => {
+  assert.equal(LOCAL_SERVER_ID, `sdk-${createHash('sha256').update(APP_ID).digest('hex').slice(0, 24)}`);
 });
 
 void test('bad names, other platforms and remote schedulers stop before any command runs', async () => {

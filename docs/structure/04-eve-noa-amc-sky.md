@@ -430,6 +430,8 @@ Noahの共通画面から左サイドバーを外し、本文を1列で表示す
 
 2026-11-27 Noahの機器保守候補 `noah-local-device-maintenance` を追加。明示した `noah.hardware-maintenance/1` の模擬状態JSONだけを読み、12機器ファミリーの接続・操作・消耗品を説明する。端末、ネットワーク、外部API、実機修理、設定変更、flash、ドローン制御は行わず、fixture結果を実機成功と数えない。[PR #115](https://github.com/iceiceice999/rock/pull/115)
 
+2026-12-04 機器を直す Agent の最初の段として、印刷キューの復旧を `toolkits/noah-print-queue/`（本人の PC の Sky Tool SDK の Tool）に置く。Noah の詳細（`/noah/tools/noah-print-queue-recovery`）から Sky MCP 接続の一回券で、診断 → 本人の承認で再開と受付 → 読み戻しと試し印刷まで通す。仕事を消すのは確認の文の後だけ。上の模擬の説明器とは別の Agent で、Linux の本物の CUPS で受入した。[設計と受入](../services/noah-device-repair.md)
+
 2026-11-27 仕事の資料と検品: Noahの保存画面と既存クラウド依頼画面から、選んだ資料・固定条件だけを本人のWorkに保存する。元の成果を保持して修正し、本人確認後の文を次の資料へ渡す。未確認事項と機械的な条件照合を表示し、実行・送信・Jevの許可は既存ゲートへ戻す。別チャットのEve組み合わせ実行・参加端末・月額契約と担当を分ける。受入範囲と残件は[task143](../../codex/tasks/143-noah-work-materials.md)。
 
 2026-11-27 の実装では、Noahの月額利用者が選んだ公開英文を、別アカウントの登録端末が短いリースで分類する。本文から抽出した4種の単語数、または同梱の例文IDだけを渡す。[Androidの参加アプリ](../../toolkits/noah-shared-android/)と[Linuxの参加プログラム](../../public/noah-shared-compute/)で処理し、検収した結果を依頼者に返す。[参加と停止・契約の条件](../services/noah-shared-compute.md)

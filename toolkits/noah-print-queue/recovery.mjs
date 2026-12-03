@@ -14,14 +14,34 @@ import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+  AGENT_ID,
+  AGENT_VERSION,
+  DIAGNOSIS_SCHEMA,
+  RECORD_SCHEMA,
+  SUPPORTED_PLATFORMS,
+  VERIFIED_PLATFORMS,
+  cancelConfirmation,
+  composeRecord,
+  scrubAddresses,
+  validQueueName,
+  validateRecord,
+} from './record.mjs';
 
-export const AGENT_ID = 'noah-print-queue-recovery';
-export const AGENT_VERSION = '1.0.0';
-export const RECORD_SCHEMA = 'noah.device-repair-record/1';
-export const DIAGNOSIS_SCHEMA = 'noah.print-queue-diagnosis/1';
-/** Platforms where the full diagnose -> repair -> verify run has been accepted. */
-export const VERIFIED_PLATFORMS = Object.freeze(['linux']);
-export const SUPPORTED_PLATFORMS = Object.freeze(['linux', 'darwin']);
+export {
+  AGENT_ID,
+  AGENT_VERSION,
+  DIAGNOSIS_SCHEMA,
+  RECORD_SCHEMA,
+  SUPPORTED_PLATFORMS,
+  VERIFIED_PLATFORMS,
+  cancelConfirmation,
+  composeRecord,
+  scrubAddresses,
+  validQueueName,
+  validateRecord,
+};
+
 export const SOURCE = 'https://openprinting.github.io/cups/';
 
 export const PROGRAMS = Object.freeze({
@@ -37,9 +57,6 @@ const LOCAL_SOCKETS = Object.freeze({
   linux: ['/run/cups/cups.sock', '/var/run/cups/cups.sock'],
   darwin: ['/private/var/run/cupsd', '/var/run/cupsd'],
 });
-// Conservative subset of CUPS queue names. A leading letter or digit keeps a
-// name from ever being read as a command-line option.
-const QUEUE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}$/;
 const LOOPBACK = /^(?:127\.0\.0\.1|localhost):([1-9][0-9]{0,4})$/;
 const KEYWORD = /^[a-z][a-z0-9-]{0,62}$/;
 const MAX_OUTPUT = 1024 * 1024;
@@ -95,10 +112,6 @@ export function execute(program, args, { timeout = 8_000 } = {}) {
   });
 }
 
-export function validQueueName(queue) {
-  return typeof queue === 'string' && QUEUE.test(queue);
-}
-
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -113,16 +126,6 @@ function clean(text, max = 200) {
   value = value.replace(/\s+/g, ' ').trim();
   if (!value) return null;
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
-}
-
-/** Messages may contain printer addresses. Records keep the meaning, not the address. */
-export function scrubAddresses(text) {
-  if (typeof text !== 'string') return text;
-  return text
-    .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"')]+/gi, '[address]')
-    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, '[address]')
-    .replace(/\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}\b/gi, '[address]')
-    .replace(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.local\b/gi, '[address]');
 }
 
 const sameName = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
@@ -473,10 +476,18 @@ export async function diagnoseQueue(queue, options = {}) {
   try {
     const ctx = await prepare(options, ['lpstat', 'lpoptions']);
     const diagnosis = publicDiagnosis(await readQueue(ctx, queue, commands), ctx);
-    return { status: 'diagnosed', writes: 'none', diagnosis, commands };
+    return { status: 'diagnosed', writes: 'none', diagnosis, environment: await environmentFor(ctx, options), commands };
   } catch (error) {
     return failure(error, { commands });
   }
+}
+
+let cachedEnvironment = null;
+/** OS and CUPS versions for the record, read once per process (read-only commands). */
+function environmentFor(ctx, options) {
+  if (options.environment) return Promise.resolve(options.environment);
+  cachedEnvironment ??= environmentFacts({ platform: ctx.platform });
+  return cachedEnvironment;
 }
 
 /** Read-only list of the local queues and a short state for each. */
@@ -598,10 +609,6 @@ export async function repairQueue(queue, { resume = false, accept = false, diagn
     applied,
     commands,
   };
-}
-
-export function cancelConfirmation(queue, jobIds) {
-  return `cancel ${queue} ${[...jobIds].sort((a, b) => a - b).join(',')}`;
 }
 
 /**
@@ -831,83 +838,6 @@ export async function environmentFacts({ run = execute, platform = process.platf
     facts.cups = await attempt('/usr/bin/cups-config', ['--version']);
   }
   return facts;
-}
-
-/** Builds a record of one repair session from the step results above. */
-export function composeRecord({ queue, environment, steps, outputArrival = 'not-confirmed', notes = [] }) {
-  const diagnoses = steps.flatMap((step) => [step.result?.diagnosis, step.result?.before, step.result?.after]).filter(Boolean);
-  const first = diagnoses[0] ?? null;
-  const last = diagnoses.at(-1) ?? null;
-  const print = [...steps].reverse().find((step) => step.name === 'test-print')?.result;
-  const repaired = last ? last.state !== 'stopped' && last.accepting === true : false;
-  const outcome = repaired && print?.status === 'printed'
-    ? outputArrival.startsWith('confirmed')
-      ? 'repaired-and-verified'
-      : 'repaired-awaiting-output-confirmation'
-    : repaired
-      ? 'repaired-not-verified'
-      : 'not-repaired';
-  const summarize = (diagnosis) =>
-    diagnosis && {
-      state: diagnosis.state,
-      accepting: diagnosis.accepting,
-      reasons: diagnosis.reasons,
-      message: scrubAddresses(diagnosis.message),
-      rejectReason: scrubAddresses(diagnosis.rejectReason),
-      jobs: diagnosis.jobs.map(({ id, condition, reasons, status }) => ({ id, condition, reasons, status: scrubAddresses(status) })),
-      diagnosisId: diagnosis.diagnosisId,
-    };
-  return {
-    schema: RECORD_SCHEMA,
-    agent: AGENT_ID,
-    agentVersion: AGENT_VERSION,
-    device: {
-      family: 'printer-scanner',
-      kind: 'cups-print-queue',
-      queue,
-      model: first?.model ?? null,
-      connection: first?.connection ?? null,
-    },
-    environment,
-    steps: steps.map((step) => ({
-      name: step.name,
-      at: step.at,
-      status: step.result?.status ?? null,
-      writes: step.result?.writes ?? null,
-      commands: step.result?.commands ?? [],
-      ...(step.consent ? { consent: step.consent } : {}),
-      ...(step.result?.title ? { title: step.result.title } : {}),
-      ...(step.result?.jobId ? { jobId: step.result.jobId } : {}),
-      ...(step.result?.canceled ? { canceled: step.result.canceled } : {}),
-    })),
-    before: summarize(first),
-    after: summarize(last),
-    verification: {
-      stateReadback: last ? (repaired ? 'passed' : 'failed') : 'not-run',
-      testPrint: print ? print.status : 'not-run',
-      outputArrival,
-    },
-    outcome,
-    notes,
-  };
-}
-
-/** Structural check used by tests and by the acceptance script. */
-export function validateRecord(record) {
-  const problems = [];
-  if (record?.schema !== RECORD_SCHEMA) problems.push('schema');
-  if (record?.agent !== AGENT_ID) problems.push('agent');
-  if (!validQueueName(record?.device?.queue)) problems.push('device.queue');
-  if (!record?.environment || typeof record.environment.platform !== 'string') problems.push('environment.platform');
-  if (!Array.isArray(record?.steps) || !record.steps.length) problems.push('steps');
-  for (const step of record?.steps ?? [])
-    if (!['list', 'diagnose', 'repair', 'cancel', 'test-print'].includes(step.name) || typeof step.at !== 'string') problems.push('step');
-  if (!['passed', 'failed', 'not-run'].includes(record?.verification?.stateReadback)) problems.push('verification.stateReadback');
-  if (!['repaired-and-verified', 'repaired-awaiting-output-confirmation', 'repaired-not-verified', 'not-repaired'].includes(record?.outcome))
-    problems.push('outcome');
-  const text = JSON.stringify(record ?? {});
-  if (/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(text) || /:\/\//.test(text)) problems.push('address-in-record');
-  return problems;
 }
 
 function parseFlags(args) {

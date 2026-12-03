@@ -7,7 +7,6 @@
  * tools below add the diagnosis number and, before deleting jobs, the exact
  * confirmation phrase. Everything runs against this machine's CUPS only.
  */
-import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createSkyToolApp } from '../sky-tool-sdk/src/index.mjs';
 import {
@@ -18,11 +17,9 @@ import {
   repairQueue,
   testPrint,
 } from './recovery.mjs';
+import { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES } from './record.mjs';
 
-export const APP_ID = 'si.avoado.noah.print-queue';
-/** The connector lists SDK tools as `sdk-` + the first 24 hex of sha256(app id). */
-export const LOCAL_SERVER_ID = `sdk-${createHash('sha256').update(APP_ID).digest('hex').slice(0, 24)}`;
-export const APP_NAME = 'Noah 印刷キューの復旧';
+export { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES };
 
 const price = {
   model: 'free',
@@ -35,14 +32,6 @@ const outputSchema = {
   required: ['status', 'writes'],
   properties: { status: { type: 'string' }, writes: { type: 'string' }, message: { type: 'string' } },
 };
-
-export const TOOL_NAMES = Object.freeze({
-  list: 'print_queue_list',
-  diagnose: 'print_queue_diagnose',
-  repair: 'print_queue_repair',
-  testPrint: 'print_queue_test_print',
-  cancel: 'print_queue_cancel_jobs',
-});
 
 /** Builds the SDK app. `options` reaches the agent (tests pass a fake CUPS). */
 export function createPrintQueueApp({ options = {}, localToolDirectory, logger } = {}) {
