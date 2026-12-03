@@ -186,6 +186,9 @@ export function screen(options = {}) {
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-game') return load('lib/noah-tiger-game.ts');
 
+      // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
+      if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);

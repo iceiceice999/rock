@@ -33,6 +33,9 @@ const negativeListing = /\b(?:read only|cannot|does not|never|won.t|without) (?:
 const catalogCreation = /\bcreat(?:e[sd]?|ing) and manage (?:designs?, )?(?:products?|listings?)\b/iu;
 const unavailable = /\b(?:not (?:yet )?(?:implemented|supported|available)|not supported|coming soon|roadmap only|planned feature|simulation only)\b|未実装|未対応|未实现|미구현/iu;
 const resource = /\b(?:list of|curated (?:list|collection)|dataset|benchmark|job board|hiring now)\b|データセット|数据集|資料集|데이터셋/iu;
+// 「pacientes adultos」「adultos mayores」「adult learners」の adult は、成人向けの中身ではない（年齢の意味）。薬・病院・介護・学習の bot を外す。
+// 2026-12-04 の本番で、薬の管理の bot（MediBot）に「成人向け創作・会話」の札が付いていた。
+const adultAsAge = /\b(?:medic\w*|pacientes?|patients?|salud|healthcare|clinic\w*|hospital\w*|elderly|adultos mayores|adult (?:learners?|education|patients?|care))\b/iu;
 const negativeAdult = /(?:moderation (?:bot|tool|agent)|detect\w* (?:explicit |adult |unsafe )?nsfw|moderates? (?:adult|nsfw))|\b(?:non nsfw|no nsfw|sfw only|anti nsfw|nsfw (?:detection|detector|filter|classifier|moderation))\b/iu;
 
 export function matchesUseCase(category, name, description, tags) {
@@ -42,7 +45,7 @@ export function matchesUseCase(category, name, description, tags) {
   const feature = normalize(name + ' ' + description);
   const content = feature + ' ' + normalize(Array.isArray(tags) ? tags.filter(tag => typeof tag === 'string').join(' ') : '');
   if (resource.test(feature) || unavailable.test(feature) || !agent.test(content)) return false;
-  if (category === 'creative') return adult.test(content) && fiction.test(content) && !negativeAdult.test(content);
+  if (category === 'creative') return adult.test(content) && fiction.test(content) && !negativeAdult.test(content) && !adultAsAge.test(content);
   if (category === 'bids') return bidContext.test(content) && !negativeBid.test(feature) && (englishBid.test(feature) || internationalBid.test(feature));
   return category === 'listings' && (listingContext.test(content) || /\bprint on demand\b/iu.test(content)) && !negativeListing.test(feature)
     && (englishListing.test(feature) || internationalListing.test(feature) || catalogCreation.test(feature));

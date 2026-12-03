@@ -1,0 +1,21 @@
+/* 入口の部品（18 歳以上の確認・サインインの案内）。色・角の丸み・押す所の大きさは、Noah の共通の値（noah-service-shell の --noah-*）だけを使う。 */
+.adultAllow { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--noah-action, #a14206); color: var(--noah-on-action, #fff); font: inherit; font-weight: 700; cursor: pointer; }
+.adultNotice button:focus-visible, .adultGate :is(a, button):focus-visible { outline: 3px solid var(--noah-theme-text, #202024); outline-offset: 2px; }
+
+.adultNotice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 16px; padding: 10px 12px 10px 16px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 14px; color: var(--noah-theme-muted, #62626a); font-size: 14px; }
+.adultNotice p { margin: 0; }
+.adultNotice button { min-height: 44px; padding: 0 14px; border: 1px solid var(--noah-theme-line, #d9d5e0); border-radius: 22px; background: transparent; color: var(--noah-theme-text, #202024); font: inherit; font-weight: 600; cursor: pointer; }
+
+.adultGate { display: grid; place-items: center; min-height: 70svh; padding: 32px 20px; color: var(--noah-theme-text, #202024); text-align: center; }
+.adultGate > div { width: min(100%, 440px); }
+.adultGate h1 { margin: 0 0 12px; font-size: 24px; line-height: 1.4; text-wrap: balance; word-break: auto-phrase; }
+.adultGate p { margin: 0 0 24px; color: var(--noah-theme-muted, #62626a); line-height: 1.7; }
+.adultGate small { display: block; margin-top: 20px; color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }
+.adultActions { display: grid; gap: 10px; }
+.adultBack { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--noah-theme-line, #d9d5e0); border-radius: 12px; color: var(--noah-theme-text, #202024); font-weight: 600; text-decoration: none; }
+
+.guest { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 14px; background: var(--noah-theme-panel, #fff); }
+.guest strong { display: block; font-size: 15px; }
+.guest p { margin: 2px 0 0; color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }
+.guest > div { flex: 1 1 260px; min-width: 0; }
+.guest a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--noah-action, #a14206); color: var(--noah-on-action, #fff); font-weight: 700; text-decoration: none; }
