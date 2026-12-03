@@ -17,7 +17,7 @@ Worker の大きさのため足していなかった、道具が 11 個以上の
 - 関係する試験（`noah-summary-ja`・`noah-tool-summary-ja`・`noah-tool-catalog-refresh`・`noah-tool-list-explanation`・`noah-agent-explanation`・`noah-detail-*`・`noah-intake-api` ほか）61 件が通る。project・repository・design・baseline・private が通る。
 - build・release:web-bundle:check・release:web-assets:check が通る。Worker: 調べ物の索引を外した後の 7,383.58 KiB → この枝 7,572.01 KiB（上限 10,240 KiB の 73.9%）。
 - gitleaks: 秘密の値は無い。
-- 12-04 05:2x、main 7dcbc6a84（PR #191・#193 の後）と、その上の索引の PR の上に載せ直した。関係する試験 137 件・typecheck・lint:product・build・release:web-bundle:check・release:web-assets:check が通る。Worker は 7,572.49 KiB（上限の 73.9%）。
+- 12-04 05:4x、索引の PR（#194）が入った main bdf660316 の上に載せ直した（CHANGELOG と 00-index は #194 の行を残した。05:2x に確かめた枝との違いは、PR の番号の印だけ）。関係する試験 137 件・typecheck・lint:product・build・release:web-bundle:check・release:web-assets:check が通る。Worker は 7,572.49 KiB（上限の 73.9%）。
 
 ## 次の事
 

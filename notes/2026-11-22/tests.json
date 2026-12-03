@@ -565,6 +565,31 @@
    "branch": "production v305 (12-04 05:23 JST, read only)",
    "command": "catchup/sizeprod/snap.sh before305",
    "result": "18 answers equal to the earlier baseline except the cursor snapshot time; /noah-research-index.json 404 (before PR #194)"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector (on 16d556e6d)",
+   "command": "node --experimental-strip-types --test tests/noah-collector-summary-ja.test.mjs (new) + 33 related files",
+   "result": "new 6/6; related 232/232"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector (on 16d556e6d)",
+   "command": "npm test",
+   "result": "6,037 / 5,998 pass / 35 fail / 4 skipped; all failing names in the known list; Eve browser tests pass after #191"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector (on 16d556e6d)",
+   "command": "typecheck, lint:product, private:check, project:check, repository:check, design:check, baseline:check, noah:screenless:check, version:check, metadata:check, database:check, schema:check, gitleaks",
+   "result": "all exit 0; no leaks"
+  },
+  {
+   "branch": "ice2/noah-summary-ja-collector = 14b3b5f2b (on PR #195 head acffba4c0)",
+   "command": "74 key tests (summary-ja, collector pins/sparse/cloud/agent, intake-import, summary-ja, agent-directory, tool-summary-ja, research-index-asset); git am -3 of summary-ja-collector.patch on acffba4c0",
+   "result": "74/74 pass; patch applies cleanly, same tree"
+  },
+  {
+   "branch": "production v305 (05:24-05:37 JST, read only)",
+   "command": "npm run noah:prod:check -- https://avoado.si",
+   "result": "4 runs x 61 pages (390/1280, signed out/browser session): overflow 0, small 0, errors 0, not found 0; probe broken 0"
   }
  ]
 }

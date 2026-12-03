@@ -135,5 +135,13 @@ git worktree add -q --detach ../restwt ice/codex/noah-tool-copies-rest-20261204 
   node --experimental-strip-types --test tests/noah-research-index-asset.test.mjs tests/noah-research-catalog.test.mjs tests/noah-public-catalog.test.mjs \
     tests/migration-union.test.mjs tests/noah-tool-summary-ja.test.mjs tests/noah-tool-catalog-refresh.test.mjs tests/noah-tool-list-explanation.test.mjs && \
   npm run -s typecheck && npm run -s lint:product && npm run -s build && npm run -s release:web-assets:check )
+# 12-04 durable Japanese line: the collector writes summary_ja (off until the repository variable NOAH_SUMMARY_JA_GENERATE is true).
+# Local branch ice2/noah-summary-ja-collector (sent to Codex as summary-ja-collector.patch; upstream branch codex/noah-summary-ja-collector-20261204).
+git fetch -q ice codex/noah-summary-ja-collector-20261204 2>/dev/null || true
+git worktree add -q --detach ../sjawt ice/codex/noah-summary-ja-collector-20261204 2>/dev/null || true
+( cd ../sjawt && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/generate-private-modules.mjs >/dev/null && \
+  node --experimental-strip-types --test tests/noah-collector-summary-ja.test.mjs tests/noah-collector-pins.test.mjs tests/noah-collector-sparse-checkout.test.mjs \
+    tests/noah-cloud-collector.test.mjs tests/noah-agent-collector.test.mjs tests/noah-intake-import.test.mjs tests/noah-summary-ja.test.mjs tests/noah-agent-directory.test.mjs && \
+  npm run -s typecheck && npm run -s lint:product )
 # Worker size (Workers limit 10 MiB = 10,240 KiB gzip): npm run build, then
 #   WRANGLER_WRITE_LOGS=false npx wrangler deploy --dry-run --config dist/server/wrangler.json --outdir /tmp/dry | grep "Total Upload"
