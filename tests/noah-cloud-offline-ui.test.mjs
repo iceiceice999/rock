@@ -66,8 +66,8 @@ void test('in airplane mode the request waits on this device; reconnecting sends
   const [waiting] = t.book.queued('scope-a', project);
   assert.equal(waiting.prompt, prompt); assert.equal(waiting.uncertain, false);
   assert.match(page.text(), /送信待ち/);
-  assert.match(page.text(), /まだこの端末の中にあります。つながったら、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。/);
-  assert.match(page.text(), /オフラインです。依頼は送信待ちとしてこの端末に残り、つながったら送ります。/);
+  assert.match(page.text(), /まだこの端末の中にあります。つながっている時にNoahを開くと、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。/);
+  assert.match(page.text(), /オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。/);
   assert.equal(field(page).props.value, '');
   assert.equal(page.find('button', '依頼する')[0].props.disabled, true, 'one request at a time');
   await page.tick(5000);
@@ -218,7 +218,7 @@ void test('the offline tiger screen counts waiting and continuing requests and c
   let returned = 0;
   const page = t.ui.mount('components/noah-tiger-game.tsx#NoahTigerOffline', { onReturn: () => { returned++; } });
   await page.tick(0);
-  assert.match(page.text(), /送信待ちの依頼が1件あります。つながったら、同じ依頼IDで送ります。/);
+  assert.match(page.text(), /送信待ちの依頼が1件あります。つながっている時にNoahを開くと、同じ依頼IDで送ります。/);
   assert.match(page.text(), /クラウドが受け付けた依頼が1件あります。端末がオフラインでも、クラウドで続きます。進み具合と成果は、つながった後に見られます。/);
   await page.click('Noahの画面に戻る');
   assert.equal(returned, 1);

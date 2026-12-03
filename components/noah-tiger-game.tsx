@@ -85,7 +85,7 @@ export function NoahTigerOffline({ onReturn }: { onReturn?: () => void } = {}) {
       <NoahTigerLoading offline />
       {(work.waiting > 0 || work.continuing > 0) && (
         <section className={styles.offlineWork} aria-label={t('オフラインの間の依頼')}>
-          {work.waiting > 0 && <p>{t('送信待ちの依頼が{count}件あります。つながったら、同じ依頼IDで送ります。', { count: work.waiting })}</p>}
+          {work.waiting > 0 && <p>{t('送信待ちの依頼が{count}件あります。つながっている時にNoahを開くと、同じ依頼IDで送ります。', { count: work.waiting })}</p>}
           {work.continuing > 0 && <p>{t('クラウドが受け付けた依頼が{count}件あります。端末がオフラインでも、クラウドで続きます。進み具合と成果は、つながった後に見られます。', { count: work.continuing })}</p>}
         </section>
       )}

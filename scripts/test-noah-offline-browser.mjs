@@ -73,7 +73,8 @@ try {
     let page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
     const cloud = await fixture(context);
     const step = name => { steps.push(name); console.log(`  ${width}px: ${name}`); };
-    const shot = async (target, name) => target.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true });
+    // 下へ送ったまま全体を撮ると、固定の見出しが写真の途中に描かれるので、上へ戻してから撮る。
+    const shot = async (target, name) => { await target.evaluate(() => window.scrollTo(0, 0)); await target.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true }); };
     try {
       // 0. ふつうに開いて、接続済みのクラウドの画面を出す。
       await page.goto(`${base}/noah/discover/agent?id=${project}`, { waitUntil: 'domcontentloaded' });
@@ -96,7 +97,7 @@ try {
       assert.ok(await box.evaluate(element => parseFloat(getComputedStyle(element).fontSize) >= 16));
       await panel.getByRole('button', { name: '依頼する', exact: true }).tap();
       await panel.getByText('送信待ち', { exact: true }).waitFor();
-      await panel.getByText('まだこの端末の中にあります。つながったら、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。').waitFor();
+      await panel.getByText('まだこの端末の中にあります。つながっている時にNoahを開くと、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。').waitFor();
       assert.equal(cloud.starts.length, 0, 'nothing was sent while offline');
       const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORE);
       assert.equal(stored.queue.length, 1); assert.equal(stored.queue[0].prompt, first);
@@ -106,7 +107,7 @@ try {
 
       // 2b. トラの画面にも、送信待ちの数が出る。
       await page.getByRole('button', { name: 'トラで遊ぶ' }).tap();
-      await page.getByText('送信待ちの依頼が1件あります。つながったら、同じ依頼IDで送ります。').waitFor();
+      await page.getByText('送信待ちの依頼が1件あります。つながっている時にNoahを開くと、同じ依頼IDで送ります。').waitFor();
       await shot(page, '4-tiger-waiting'); step('tiger counts the waiting request');
       await page.getByRole('button', { name: 'Noahの画面に戻る' }).tap();
 
@@ -183,7 +184,7 @@ try {
     await page.evaluate(([key, scope, job, connection, target]) => localStorage.setItem(key, JSON.stringify({ scope, seen: [], queue: [{ jobId: job, ownerScope: scope, projectId: target, connectionId: connection, prompt: '圏外で書いた依頼', confirm: false, queuedAt: Date.now(), attempts: 0, nextAt: 0, state: 'waiting', uncertain: false }] })), [STORE, owner, 'ab333333-3333-4333-8333-333333333333', connectionId, project]);
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByText('送信待ちの依頼が1件あります。つながったら、同じ依頼IDで送ります。').waitFor();
+    await page.getByText('送信待ちの依頼が1件あります。つながっている時にNoahを開くと、同じ依頼IDで送ります。').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Noahの画面に戻る' }).count(), 0, 'the static offline page has no loaded Noah to return to');
     await page.screenshot({ path: `${output}/10-offline-reload-390.png`, fullPage: true });
     report.checks.push({ width: 390, pass: true, steps: ['offline reload shows the waiting count on the service worker page'] });

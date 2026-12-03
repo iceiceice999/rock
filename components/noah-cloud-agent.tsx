@@ -230,7 +230,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             <textarea id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : profile === 'thinking' ? '例: 小さなサービスを公開するまでの作業順を整理して' : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
             </>}
             <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected') || state.firstEarning?.availableMs === 0}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
-            {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながったら送ります。')}</p>}
+            {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}
           </form>
           {!consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
         </> : <><button className={styles.primary} disabled={pending} onClick={() => void act('connect')}>{t(pending ? '接続中…' : '接続して使う')}</button>{state.connection?.error && <p role="alert">{t(state.connection.error)}</p>}</>}
@@ -239,7 +239,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           <p className={styles.note}>{t(item.state === 'confirm' ? '表示中の入力と送信先を確認して、この操作を実行します。'
             : item.state === 'rejected' ? 'クラウドが受け付けなかったので、実行していません。入力は、この端末に残しています。'
             : item.uncertain ? 'クラウドの受付を、まだ確かめられていません。この端末に残し、同じ依頼IDで確かめ直します。同じ依頼が2回動くことはありません。'
-            : 'まだこの端末の中にあります。つながったら、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。')}</p>
+            : 'まだこの端末の中にあります。つながっている時にNoahを開くと、同じ依頼IDで送ります。同じ依頼が2回動くことはありません。')}</p>
           {item.state === 'rejected' && item.error && <p role="alert">{t(item.error)}</p>}
           <p className={styles.prompt}>{item.prompt}</p>
           <div className={styles.files}>
