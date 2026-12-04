@@ -1,0 +1,62 @@
+{
+  "schema": "noah-reviewed-endpoints/1",
+  "note": "仕事の入口だと公開ソースで確かめた提供元と入口の表。ここに無い入口は、動かしても「利用可能」に上がらない（lib/noah-agent-availability.ts）。足す時は、公開ソースで仕事の入口である事・利用者ごとの分離・外への書き込みが無い事を確かめ、reviewedAt と evidence を書く。probe は scripts/noah-prod-keepalive.mjs が 1 日 1 回使う、害の無い公開の入力と、成果に入っているはずの文。",
+  "endpoints": [
+    {
+      "repository": "ksufian/ai-car-assistant",
+      "api": "respond",
+      "reviewedAt": "2026-11-23",
+      "evidence": "docs/noah/acceptance-127-live-agent-families.md",
+      "probe": {
+        "input": {
+          "message": "I will drive 500 km. My car uses 8 L/100 km and fuel costs 1.5 per litre. What is the fuel cost?"
+        },
+        "expect": "\\b60\\b"
+      }
+    },
+    {
+      "repository": "jayeshmurthi49-byte/agentic-rag-chatbot-api",
+      "api": "ask",
+      "reviewedAt": "2026-11-23",
+      "evidence": "docs/noah/acceptance-127-live-agent-families.md",
+      "probe": {
+        "input": {
+          "message": "What is 17 times 23? Answer with the number."
+        },
+        "expect": "\\b391\\b"
+      }
+    },
+    {
+      "repository": "coding-it-forward-dc-transit/dc-metro-transit-assistant",
+      "api": "respond",
+      "reviewedAt": "2026-11-23",
+      "evidence": "docs/noah/acceptance-127-live-agent-families.md",
+      "probe": {
+        "input": {
+          "message": "What are the first and last Red Line trains at Metro Center?"
+        },
+        "expect": "Red"
+      }
+    },
+    {
+      "repository": "samir72/multi-agent-research-paper-analysis-system",
+      "api": "analyze_research",
+      "reviewedAt": "2026-11-23",
+      "evidence": "docs/noah/acceptance-127-live-agent-families.md",
+      "probe": null,
+      "probeNote": "複数の担当が論文を検索して分析するので、相手の計算と費用が大きい。自動の確かめでは頼まない。利用者の仕事が成功した時だけ「利用可能」になる。"
+    },
+    {
+      "repository": "jeganvnr1604/trailhaven-ai-assistant",
+      "api": "respond",
+      "reviewedAt": "2026-11-23",
+      "evidence": "docs/noah/acceptance-127-live-agent-families.md",
+      "probe": {
+        "input": {
+          "msg": "Do you have an insulated vest? Please give the product ID and the price."
+        },
+        "expect": "TH-\\d{4}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+name: Noah availability keep-alive
+# 「利用可能」は、本番で仕事が成功してから 24 時間だけ付く。誰も使わない日も表示が実際と合うよう、
+# 仕事の入口を確かめた Agent（data/noah-reviewed-endpoints.json）を、1 日 1 回、決まった公開の入力で頼む。
+# 鍵は使わない。ブラウザだけの本人を 1 人作り、知らない人と同じ API を通す（scripts/noah-prod-keepalive.mjs）。
+on:
+  workflow_dispatch:
+  schedule:
+    # 毎日 21:12 UTC（日本の 06:12）。schedule は、このファイルが main に入ってから動く。
+    - cron: '12 21 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: noah-keepalive
+  cancel-in-progress: false
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '26.12.1'
+      - name: Ask each reviewed agent once and compare the answer
+        run: node scripts/noah-prod-keepalive.mjs https://avoado.si --write

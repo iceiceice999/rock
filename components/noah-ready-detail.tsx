@@ -114,7 +114,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   </main>;
 
   const { detail } = loaded, hasWorkspace = detail.ownerScope !== null;
-  const signedIn = detail.accountSignedIn ?? hasWorkspace;
+  // スマホのカード（noah-swipe-card）と同じ決まり: ブラウザだけの本人でも、その場で接続できる。押せるかどうかを決めるのは API の側。
+  const signedIn = hasWorkspace;
   const live = connection && connection.state !== 'disconnected' ? connection : null;
   const checked = noahCheckedText(detail.checkedAt);
   const guide = noahDetailGuide(detail.id, locale);
@@ -217,7 +218,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     </article>
 
     {/* 仕事（この Agent への依頼と成果）。ブラウザの保存先も含め、本人の成果を出す。 */}
-    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} ownerScope={detail.ownerScope} refresh={asked} /></div>}
+    {hasWorkspace && <div id="noah-agent-work" tabIndex={-1} style={{ scrollMarginTop: 88 }}><NoahWorkList key={`work:${detail.id}`} agentId={detail.id} ownerScope={detail.ownerScope} refresh={asked} /></div>}
     <details className={styles.agentDetails}>
       <summary>{t('Agentの詳細')}</summary>
       {detail.summary && detail.summary !== lead && <p className={styles.description}>{detail.summary}</p>}

@@ -88,7 +88,7 @@ export function NoahInstallationsList() {
   return <section className={styles.notice}><h2>このMacに取り寄せたAgent</h2><p>本体・接続状態・停止と削除を管理できます。</p>
     {error && <output>{error}</output>}
     {loading && <output>このMacの接続状態を確認中…</output>}
-    {!loading && !rows.length && !error && <p>タイムラインの詳細で「接続する」を押すと、ここに追加されます。</p>}
+    {!loading && !rows.length && !error && <p>Agentの詳細で「接続する」を押すと、ここに追加されます。</p>}
     <NoahAgentPinGrid>{rows.map(installation => <NoahAgentPin key={installation.id} id={installation.id}
       name={installation.name} href={`/noah/agents/${installation.id}`} meta={labels[installation.state] || installation.state} />)}</NoahAgentPinGrid>
     <Link href="/noah/explore">Agentを探す →</Link>

@@ -61,3 +61,14 @@
 .route{padding:24px 0}.deviceIcon{background:transparent}.route h2{font-family:Georgia, "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", serif;font-weight:500;font-size:28px}
 
 .header{padding:8px 0 20px}.header h1{font:650 26px/1.5 system-ui,sans-serif}.route h2{font:600 20px/1.5 system-ui,sans-serif}
+
+/* Noah の暗い表示の中では、この画面も Noah と同じ色の組にする（白い紙の面だけが残っていた）。明るい表示と、Noah の外では、上の組のまま。 */
+:global([data-theme="dark"]) :global([data-noah-embedded]) .shell {
+  --os-shell-bg: #080808; --os-shell-panel: #171719; --os-shell-raised: #242427; --os-shell-text: #f4f4f5; --os-shell-muted: #b6b6c0;
+  --os-shell-line: #3b3b41; --os-shell-accent: #ffb779; --os-shell-accent-ink: #1b1206;
+  --os-bg: #080808; --os-panel: #171719; --os-raised: #242427; --os-text: #f4f4f5; --os-muted: #b6b6c0; --os-line: #3b3b41; --os-accent: #ffb779; --os-accent-ink: #1b1206;
+  color-scheme: dark;
+}
+:global([data-theme="dark"]) :global([data-noah-embedded]) .shell :is(.device, .route) { background: transparent; }
+:global([data-theme="dark"]) :global([data-noah-embedded]) .shell .primary:hover { background: #ffc994; }
+:global([data-theme="dark"]) :global([data-noah-embedded]) .shell .connectionFeedback strong { color: #ffb4ab; }
