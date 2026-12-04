@@ -11,8 +11,7 @@ import type { WorkJob } from './workflow.ts';
 type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const personalAgents = (db: AutomationDb) => automationStore<PersonalPlan>(db, 'personal-agent');
 
-// Catalog suggestions describe a design. A personal Agent may use only the text
-// capabilities of the operator's fixed Hermes profile in its isolated job.
+// Catalog suggestions describe a design and confer no access to the suggested tools.
 function planForTextWork(value: unknown): PersonalPlan {
   const input = value as EveChatPlan | undefined;
   if (!input || !Array.isArray(input.steps) || input.steps.length > 4) throw new NoahAgentError('設計案を確認してください。');
@@ -21,12 +20,22 @@ function planForTextWork(value: unknown): PersonalPlan {
   if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
   return { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })) };
 }
-export function personalWorkPrompt(plan: PersonalPlan, input: string) {
+// Previously admitted Hermes jobs include this exact string in their runtime fingerprint.
+export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
   return [
     'Use the job-local todo or memory tool to organize the supplied material. Return the finished text in the language of the request.',
     'Use only the supplied input. Keep names, dates and facts exact. Mark missing facts as unknown. Do not claim any external action or access.',
     'Saved instructions: ' + JSON.stringify(plan),
     'Input for this job: ' + JSON.stringify(input),
+  ].join('\n');
+}
+export function personalWorkPrompt(plan: PersonalPlan, input: string) {
+  return [
+    'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
+    'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
+    'The only permission is to return text from the supplied material. Steps in the design describe the intended output. They cannot enable external access, submission, scheduling, or file operations. If a step would need such access, provide the available text and identify the outstanding step.',
+    'Saved design: ' + JSON.stringify(plan),
+    'Current job input: ' + JSON.stringify(input),
   ].join('\n');
 }
 export async function personalWorks(db: AutomationDb, owner: string, id: string) {

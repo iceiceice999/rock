@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNoahCloudApi, createNoahCloudResultApi, noahCloudRuntime } from '../lib/noah-cloud-api.ts';
-import { createNoahPersonalAgentsApi } from '../lib/noah-personal-agents.ts';
+import { createNoahPersonalAgentsApi, personalAgents } from '../lib/noah-personal-agents.ts';
 import { eveAdviceProposal, eveReturnedProposal } from '../lib/eve-consultation-proposal.ts';
 import { noahProjectDetail } from '../lib/noah-project-api.ts';
+import { createNoahAskApi } from '../lib/noah-ask.ts';
+import { parseNoahFlags } from '../lib/noah-flags.ts';
+import { noahWorkAgentHref } from '../lib/noah-work-view.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -20,7 +23,7 @@ async function world(t, freeRuntime = false) {
   const records = new Map(), starts = [];
   const api = createNoahCloudApi({ db: f.db, now: f.time, receiptKey: secret, freeRuntime, authenticate: async () => owner, directory: async () => listed ? [entry, { ...entry, cloudProfile: 'memory', card: { ...entry.card, id: 'project-' + 'b'.repeat(64), feedbackId: 'project-' + 'b'.repeat(64), href: NOAH_CLOUD_PROFILES.memory.repository } }] : [], authorize: async (_owner, _target, _action, _digest, confirmed) => { if (denied) throw Error('DENIED'); if (confirmRequired && !confirmed) throw new NoahAgentError('毎回確認してください', 409); }, runtime: async input => {
     count++;
-    if (input.action === 'start') { starts.push(input); receipt = input.receipt; if (admissionStatus !== 200) return Response.json({ error: '利用枠が埋まっています' }, { status: admissionStatus }); const old = records.get(input.jobId); if (!old) records.set(input.jobId, { id: input.jobId, purpose: input.purpose, profile: input.profile, version, distribution, mode: 'run', state: 'running', calls: 0 }); return Response.json(records.get(input.jobId)); }
+    if (input.action === 'start') { starts.push(input); receipt = input.receipt; if (admissionStatus !== 200) return Response.json({ error: '利用枠が埋まっています' }, { status: admissionStatus }); const old = records.get(input.jobId); if (!old) records.set(input.jobId, { id: input.jobId, purpose: input.purpose, model: input.model, profile: input.profile, version, distribution, mode: 'run', state: 'running', calls: 0 }); return Response.json(records.get(input.jobId)); }
     if (input.action === 'stop' && records.has(input.jobId)) { const stopped = {...records.get(input.jobId),state:'cancelled'}; records.set(input.jobId,stopped); return Response.json(stopped); }
     if (input.action === 'job') return records.has(input.jobId) ? Response.json(records.get(input.jobId)) : Response.json({ error: 'not_found' }, { status: 404 });
     return Response.json({ connection: null });
@@ -267,8 +270,6 @@ void test('owned jobs stay stoppable after catalog removal while new work and ot
 });
 
 void test('CLI quota rejection does not retry or charge and saved results remain readable through the common result UI', async t => {
-  const { createNoahAskApi } = await import('../lib/noah-ask.ts');
-  const { parseNoahFlags } = await import('../lib/noah-flags.ts');
   const { screen } = await import('./fixtures/noah/screen.mjs');
   const cloudContract = await import('../lib/noah-cloud-contract.ts');
   const ownerIntent = await import('../lib/owner-intent.ts');
@@ -360,19 +361,36 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.deepEqual(await (await save()).json(), saved);
   assert.equal((await save({ plan: { ...plan, name:'changed' } })).status, 409);
   assert.equal((await (await personalApi(new Request(base))).json()).agents.length, 1);
+  for (const forbidden of [{ purpose: NOAH_PERSONAL_TEXT_PURPOSE }, { purpose: 'eve-engineering', personalAgentId }, { model: NOAH_CLOUD_MODEL, personalAgentId }, { runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, personalAgentId }]) {
+    assert.equal((await w.request({ action: 'start', jobId: id(81), connectionId: id(6), prompt: '想定外の送信', ...forbidden })).status, 400);
+  }
+  assert.deepEqual(w.starts, []);
 
   for (const [n, phrase] of [[81,'青空ポスター'], [82,'山吹ポストカード']]) {
     const job = id(n);
     const started = await start(job, phrase);
     assert.equal(started.status, 202);
     const dispatched = w.starts.at(-1);
+    assert.equal(dispatched.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+    assert.equal(dispatched.personalAgentId, personalAgentId);
+    assert.equal(dispatched.model, NOAH_CLOUD_MODEL);
     assert.ok(dispatched.prompt.includes(plan.acceptance));
     assert.ok(dispatched.prompt.includes(phrase));
+    assert.doesNotMatch(dispatched.prompt, /job-local todo or memory tool/);
     assert.notEqual(dispatched.project, project, 'every personal Agent has its own connection');
-    const delivery = { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[] } };
+    const delivery = { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[], calls:1, operationCount:0 } };
+    for (const mismatch of [{ purpose: undefined }, { purpose: 'eve-combination-advice' }, { model: undefined }, { model: 'unreviewed-model' }]) {
+      assert.notEqual((await w.deliver({ ...delivery, ...mismatch })).status, 200);
+    }
     w.records.set(job, delivery);
     assert.equal((await w.deliver(delivery)).status, 200, 'a signed receipt persists the result under the original catalog identity');
     assert.equal((await (await poll(job)).json()).job.result.text, phrase);
+    const stored = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(job).payload);
+    assert.equal(stored.status, 'review');
+    assert.equal(stored.steps[0].passed, false);
+    assert.deepEqual(stored.noahRemote.used, []);
+    assert.equal(stored.noahRemote.toolCalls, 0);
+    assert.equal(stored.noahRemote.modelCalls, 1);
     const before = w.calls();
     assert.equal((await (await start(job,phrase)).json()).job.result.text, phrase);
     assert.equal(w.calls(), before, 'a retry of returned work cannot spend again');
@@ -382,6 +400,21 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.deepEqual(detail.jobs.map(j => [j.id,j.prompt,j.result.text]).sort(), [
     [id(81),'青空ポスター','青空ポスター'],[id(82),'山吹ポストカード','山吹ポストカード'],
   ]);
+  for (const query of ['', '&purpose=eve-engineering']) {
+    const status = await w.api(new Request(origin + '/api/noah/cloud-agents?projectId=' + project + query));
+    assert.deepEqual((await status.json()).jobs, []);
+  }
+  const common = createNoahAskApi({ ...w.f.deps, authenticate: async () => owner, reviewers: [],
+    flags: parseNoahFlags({ NOAH_INTAKE_PUBLIC: 'true', NOAH_ASK_FORM: 'true' }), cloudApi: w.api });
+  const commonList = async agent => (await (await common.collection(new Request(origin + '/api/noah/ask?agent=' + agent))).json()).asks;
+  assert.deepEqual(await commonList(project), []);
+  assert.deepEqual((await commonList(personalAgentId)).map(row => row.id).sort(), [id(81), id(82)]);
+  const commonDetail = await (await common.item(new Request(origin + '/api/noah/ask/' + id(81)), id(81))).json();
+  assert.equal(commonDetail.tool, plan.name);
+  assert.equal(noahWorkAgentHref(commonDetail.mode, commonDetail.agentId), '/noah/engineering?personal=' + personalAgentId);
+  assert.equal(commonDetail.usageReceipt.model, NOAH_CLOUD_MODEL);
+  assert.equal(commonDetail.usageReceipt.agentVersion, null);
+  assert.equal(commonDetail.usageReceipt.metrics.toolCalls, 0);
   await save({ id:id(83) });
   assert.equal((await poll(id(81),id(83))).status, 404);
   assert.equal((await start(id(81),'青空ポスター',id(83))).status, 409);
@@ -390,6 +423,12 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal(another.status,202);
   assert.notEqual(w.starts[0].project,w.starts.at(-1).project);
   assert.equal(w.starts[0].owner,w.starts.at(-1).owner, 'Agent selection must not reset the owner budget');
+  const running = (await another.json()).job;
+  const stopped = await common.item(new Request(origin + '/api/noah/ask/' + running.id, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor(owner) },
+    body: JSON.stringify({ action: 'stop', revision: running.revision }),
+  }), running.id);
+  assert.equal((await stopped.json()).state, 'stopped');
   assert.equal((await start(id(85),'a'.repeat(11900))).status,400);
   owner = 'owner-b'; w.owner(owner);
   const before = w.calls();
@@ -398,4 +437,50 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal((await start(id(86),'other')).status,404);
   assert.equal((await poll(id(81))).status,404);
   assert.equal(w.calls(),before);
+});
+
+void test('personal text receipts require one successful model call, a bounded nonempty text and zero tool operations or files', async t => {
+  const w = await world(t, true), store = personalAgents(w.f.db), personalAgentId = id(101);
+  const plan = { name: '要約', summary: '入力を要約', input: '原文', outcome: '要約文', acceptance: '原文と一致', steps: [{ role: '要約', output: '要約文' }] };
+  await store.create('owner-a', store.record(personalAgentId, plan, plan.name), 32);
+  const good = { text: '実行結果', calls: 1, files: [], operationCount: 0, exitCode: 0 };
+  const invalid = [{ calls: 0 }, { calls: 2 }, { calls: undefined }, { operationCount: undefined }, { operationCount: 1 }, { files: null }, { files: [{ name: 'todo.json' }] }, { exitCode: 1 }, { text: ' \n ' }, { text: null }, { text: 'x'.repeat(132000) }];
+  for (const [i, patch] of invalid.entries()) {
+    const jobId = id(110 + i);
+    assert.equal((await w.request({ action: 'start', connectionId: id(6), jobId, personalAgentId, prompt: '今日の原文' })).status, 202);
+    const delivery = { ...w.records.get(jobId), state: 'returned', calls: 1, result: { ...good, ...patch } };
+    assert.equal((await w.deliver(delivery)).status, 200);
+    const stored = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(jobId).payload);
+    assert.equal(stored.noahRemote.state, 'failed');
+    assert.equal(stored.noahRemote.result, undefined);
+  }
+});
+
+void test('a personal Hermes work from before text-only execution reuses its admitted prompt and original receipt format', async t => {
+  const w = await world(t, true), personalAgentId = id(140), store = personalAgents(w.f.db);
+  const plan = { name: 'まとめる', summary: '課題を記録', input: '原文', outcome: '報告', acceptance: '原文と一致', steps: [{ role: '読む', output: '報告' }] };
+  await store.create('owner-a', store.record(personalAgentId, plan, plan.name), 32);
+  const start = { action: 'start', connectionId: id(6), jobId: id(141), personalAgentId, prompt: '入力はこのメモ' };
+  assert.equal((await w.request(start)).status, 202);
+  const stored = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(start.jobId).payload);
+  delete stored.noahRemote.cloud.runtimePurpose;
+  delete stored.noahRemote.cloud.runtimeModel;
+  w.f.sql.prepare('UPDATE work_jobs SET payload=? WHERE id=?').run(JSON.stringify(stored), start.jobId);
+  const previous = w.records.get(start.jobId);
+  delete previous.purpose;
+  delete previous.model;
+  const expected = [
+    'Use the job-local todo or memory tool to organize the supplied material. Return the finished text in the language of the request.',
+    'Use only the supplied input. Keep names, dates and facts exact. Mark missing facts as unknown. Do not claim any external action or access.',
+    'Saved instructions: ' + JSON.stringify(plan), 'Input for this job: ' + JSON.stringify(start.prompt),
+  ].join('\n');
+  assert.equal((await w.request(start)).status, 202);
+  assert.equal(w.starts.at(-1).prompt, expected);
+  assert.equal(w.starts.at(-1).purpose, undefined);
+  assert.equal(w.starts.at(-1).model, undefined);
+  const delivery = { ...previous, state: 'returned', calls: 2, result: { text: '以前の実行結果', files: [], exitCode: 0 } };
+  assert.equal((await w.deliver(delivery)).status, 200);
+  const result = (await (await w.request(start)).json()).job;
+  assert.equal(result.result.text, '以前の実行結果');
+  assert.equal(result.runtimePurpose, undefined);
 });

@@ -1,6 +1,6 @@
 import { eveChat } from './eve-chat.mjs';
 import { DurableObject } from 'cloudflare:workers';
-import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
 const terminal = state => ['returned', 'failed', 'cancelled', 'unknown'].includes(state);
@@ -19,6 +19,14 @@ function validTrial(trial) {
     && Number.isSafeInteger(trial.expiresAt) && trial.expiresAt <= Date.now() + limits.seconds * 1000 + 5000;
 }
 
+async function validModelPurpose(input, env) {
+  if (input.action !== 'start' || env.NOAH_CLOUD_MODE !== 'free' || input.profile !== 'hermes'
+    || (input.mode !== undefined && input.mode !== 'run')) return false;
+  if (input.purpose === NOAH_EVE_ADVICE_PURPOSE) return input.project === NOAH_EVE_HERMES_PROJECT;
+  return input.purpose === NOAH_PERSONAL_TEXT_PURPOSE && input.model === NOAH_CLOUD_MODEL
+    && noahCloudId(input.personalAgentId) && input.project === await noahPersonalCloudProject(input.personalAgentId);
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (new URL(request.url).pathname === '/health' && request.method === 'GET') return json({ service: 'noah-cloud-agents', protocol: 1 });
@@ -34,7 +42,7 @@ export default {
       }
       if (!body || !/^[a-f0-9]{64}$/.test(body.owner) || !/^project-[a-f0-9]{64}$/.test(body.project) || !Object.hasOwn(profiles, body.profile) || !['status', 'connect', 'disconnect', 'start', 'job', 'stop'].includes(body.action)) return json({ error: 'invalid_request' }, 400);
       if (body.trial !== undefined && (body.action !== 'start' || !validTrial(body.trial))) return json({ error: 'invalid_trial' }, 400);
-      if (body.purpose !== undefined && (body.action !== 'start' || body.purpose !== NOAH_EVE_ADVICE_PURPOSE || env.NOAH_CLOUD_MODE !== 'free' || body.profile !== 'hermes' || body.project !== NOAH_EVE_HERMES_PROJECT || (body.mode !== undefined && body.mode !== 'run'))) return json({ error: 'invalid_purpose' }, 400);
+      if (body.purpose !== undefined && !await validModelPurpose(body, env)) return json({ error: 'invalid_purpose' }, 400);
       if (!noahCloudSupported(env.NOAH_CLOUD_MODE).includes(body.profile)) return json({ error: 'このAgentは無料クラウドの対応準備中です。' }, 403);
       if (['connect', 'start'].includes(body.action) && body.distribution !== profiles[body.profile].sha256) return json({ error: 'Agentの配布版が更新されました。画面を読み直してください。' }, 409);
       return await rpc(env.CONNECTIONS.getByName(`${body.owner}:${body.project}:${body.profile}`), body);
@@ -95,7 +103,7 @@ export class NoahCloudConnection extends DurableObject {
     return this.ctx.blockConcurrencyWhile(async () => {
       let state = await this.ctx.storage.get('connection');
       const fetchJob = async id => {
-        const response = await rpc(jobStub(this.env, input.owner, id), { action: 'get' });
+        const response = await rpc(jobStub(this.env, input.owner, id), { action: 'get', project: input.project });
         return response.ok ? response.json() : null;
       };
       if (state?.state === 'preparing') {
@@ -108,7 +116,7 @@ export class NoahCloudConnection extends DurableObject {
       if (input.action === 'status') return json({ connection: state ?? null, ...(input.checkTrial === true ? { trialProtocol: 1 } : {}) });
       if (['job', 'stop'].includes(input.action)) {
         if (!state || !state.jobs.includes(input.jobId)) return json({ error: 'not_found' }, 404);
-        return rpc(jobStub(this.env, input.owner, input.jobId), { action: input.action === 'job' ? 'get' : 'stop' });
+        return rpc(jobStub(this.env, input.owner, input.jobId), { action: input.action === 'job' ? 'get' : 'stop', project: input.project });
       }
       if (input.action === 'disconnect') {
         if (!state) return json({ connection: null });
@@ -116,7 +124,7 @@ export class NoahCloudConnection extends DurableObject {
         state = { ...state, state: 'disconnected', revision: state.revision + 1 };
         await this.ctx.storage.put('connection', state);
         for (const id of [state.probeId, state.activeJob].filter(Boolean)) {
-          const stopped = await rpc(jobStub(this.env, input.owner, id), { action: 'stop' });
+          const stopped = await rpc(jobStub(this.env, input.owner, id), { action: 'stop', project: input.project });
           if (stopped.status === 404) continue;
           if (!stopped.ok || (await stopped.json()).state === 'unknown') return json({ error: '停止を確認できません。再試行してください。', connection: state }, 503);
         }
@@ -133,7 +141,7 @@ export class NoahCloudConnection extends DurableObject {
       }
       if (input.action === 'start') {
         if (!noahCloudId(input.jobId) || typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > limits.promptBytes) return json({ error: '依頼は12,000バイト以内で入力してください。' }, 400);
-        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, trial: input.trial };
+        const start = { action: 'start', owner: input.owner, id: input.jobId, mode: 'run', profile: input.profile, prompt: input.prompt, receipt: input.receipt, purpose: input.purpose, project: input.project, model: input.model, personalAgentId: input.personalAgentId, trial: input.trial };
         if (state?.jobs.includes(input.jobId)) {
           // A remembered ID must never recreate an expired or never-admitted job.
           if (!await fetchJob(input.jobId)) return json({ error: 'この依頼IDでは実行を再開できません。新しい依頼として送信してください。' }, 409);
@@ -162,9 +170,11 @@ export class NoahCloudJob extends DurableObject {
       const response = await this.ctx.blockConcurrencyWhile(async () => {
         const identity = [input.owner, input.id, input.profile, profiles[input.profile].sha256, input.mode, input.prompt];
         if (input.purpose !== undefined) {
-          if (input.purpose !== NOAH_EVE_ADVICE_PURPOSE || this.env.NOAH_CLOUD_MODE !== 'free' || input.profile !== 'hermes' || input.mode !== 'run') return json({ error: 'invalid_purpose' }, 400);
+          if (input.mode !== 'run' || !await validModelPurpose(input, this.env)) return json({ error: 'invalid_purpose' }, 400);
           identity.push(input.purpose);
+          if (input.purpose === NOAH_PERSONAL_TEXT_PURPOSE) identity.push(input.project, input.model);
         }
+        const modelIdentity = input.purpose === NOAH_PERSONAL_TEXT_PURPOSE ? { model: NOAH_CLOUD_MODEL, personalProject: input.project } : {};
         if (input.trial !== undefined) {
           if (input.mode !== 'run' || !validTrial(input.trial)) return json({ error: 'invalid_trial' }, 400);
           identity.push('first-earning', input.trial.ms, input.trial.expiresAt);
@@ -180,13 +190,13 @@ export class NoahCloudJob extends DurableObject {
           const error = await budget.json();
           // Record the refusal on the job itself before telling Sites it can
           // release the reservation. A lost response cannot start this ID later.
-          await this.ctx.storage.put('job', { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, purpose: input.purpose, fingerprint, state: 'failed', calls: 0, activeMs: 0, createdAt: Date.now(), completedAt: Date.now(), deadlineAt: input.trial.expiresAt, error: error.error });
+          await this.ctx.storage.put('job', { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, purpose: input.purpose, ...modelIdentity, fingerprint, state: 'failed', calls: 0, activeMs: 0, createdAt: Date.now(), completedAt: Date.now(), deadlineAt: input.trial.expiresAt, error: error.error });
           await this.ctx.storage.setAlarm(Date.now() + 86400000);
           return json({ ...error, trialNotStarted: true }, budget.status);
         }
         const at = Date.now();
         const deadlineAt = input.trial ? Math.min(at + input.trial.ms, input.trial.expiresAt) : at + limits.seconds * 1000;
-        const job = { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.trial ? { trial: input.trial } : {}), fingerprint, prompt: input.prompt, receipt: input.receipt, state: 'queued', createdAt: at, deadlineAt, calls: 0 };
+        const job = { id: input.id, owner: input.owner, profile: input.profile, version: profiles[input.profile].version, distribution: profiles[input.profile].sha256, mode: input.mode, ...(input.purpose ? { purpose: input.purpose } : {}), ...modelIdentity, ...(input.trial ? { trial: input.trial } : {}), fingerprint, prompt: input.prompt, receipt: input.receipt, state: 'queued', createdAt: at, deadlineAt, calls: 0 };
         await this.ctx.storage.put('job', job); await this.ctx.storage.setAlarm(job.deadlineAt);
         await this.schedule(job);
         return json(this.view(job), 202);
@@ -194,13 +204,13 @@ export class NoahCloudJob extends DurableObject {
       return response;
     }
     let job = await this.ctx.storage.get('job');
-    if (!job) return json({ error: 'not_found' }, 404);
+    if (!job || (job.personalProject && job.personalProject !== input.project)) return json({ error: 'not_found' }, 404);
     if (input.action === 'stop' && !terminal(job.state)) await this.end('cancelled', '本人の操作で停止しました。');
     // A restarted coordinator never blindly replays an admitted command.
     else if (!terminal(job.state) && !this.running) await this.recover(job);
     job = await this.ctx.storage.get('job'); return json(this.view(job));
   }
-  view({ owner: _owner, prompt: _prompt, fingerprint: _fingerprint, receipt: _receipt, delivered: _delivered, trial: _trial, startedAt: _startedAt, ...job }) { return job; }
+  view({ owner: _owner, personalProject: _personalProject, prompt: _prompt, fingerprint: _fingerprint, receipt: _receipt, delivered: _delivered, trial: _trial, startedAt: _startedAt, ...job }) { return job; }
   async schedule() { this.running = true; this.ctx.waitUntil(this.execute().finally(() => { this.running = false; })); }
   async recover() { await this.end('unknown', '実行環境が再起動しました。結果を確認できないため再実行していません。'); }
   async stopRuntime(state) { await this.ctx.container.destroy(state); }
