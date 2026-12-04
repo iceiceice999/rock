@@ -369,7 +369,9 @@ void test('a saved personal plan binds separate new inputs and persisted results
     assert.ok(dispatched.prompt.includes(plan.acceptance));
     assert.ok(dispatched.prompt.includes(phrase));
     assert.notEqual(dispatched.project, project, 'every personal Agent has its own connection');
-    w.records.set(job, { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[] } });
+    const delivery = { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[] } };
+    w.records.set(job, delivery);
+    assert.equal((await w.deliver(delivery)).status, 200, 'a signed receipt persists the result under the original catalog identity');
     assert.equal((await (await poll(job)).json()).job.result.text, phrase);
     const before = w.calls();
     assert.equal((await (await start(job,phrase)).json()).job.result.text, phrase);
