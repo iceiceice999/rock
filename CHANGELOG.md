@@ -1,6 +1,8 @@
 ## 2026-12-05
 
 - スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
+- 保存用ブランチの残り52ファイルを照合し、決定履歴3件と過去の公開版4件の照合記録を補記（task138、[PR #198](https://github.com/iceiceice999/rock/pull/198)）。
+- `extension-builder` の起動試験で生成したサンプルを macOS の Google Chrome 158.0.8127.108 に読み込み、ツールバーから開いたポップアップに「こんにちは」が1文字ずつ改行されて表示されることを確認（エージェント追加は [PR #174](https://github.com/iceiceice999/rock/pull/174)）。 検証記録は [PR #198](https://github.com/iceiceice999/rock/pull/198)。
 
 ## 2026-12-04
 
@@ -205,17 +207,17 @@
 - YouTubeプロフィールからのCowAgentガイド404を復旧し、現行のMac導入・Runner承認・実行対応Agent・成果確認へ接続。CowAgentの紹介情報と未確認の実行を区別（task141、[PR #111](https://github.com/iceiceice999/rock/pull/111)）。
 
 - Noahのタイガーをオフライン専用に分離し、通常の読込を小さな表示へ変更。詳細の重複取得・無関係な外部応答の待機・カードの再計測ループを削減（task140、[PR #105](https://github.com/iceiceice999/rock/pull/105)）。
-- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)）。
+- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)）。 当時のSites第259版は main `34622c1031` と同じtree `855e2f1128aa05ee99280fcd115a346df72e3319` で公開確認済み。
 
 - READMEの開発状況と設計書を公開第258版のホーム・Agent詳細に合わせ、収益明細と専用eSIMの確認範囲を更新。[PR #103](https://github.com/iceiceice999/rock/pull/103)
 
 - Noahの全体設計・図解・定期便仕様を11月24日の決定にそろえ、試行中の無料・配分なし、翌月以降の差し引き、定期便の公開前条件を明記（task124）。
 - 製品と契約の正本を現行GitHubリポジトリにそろえ、旧リポジトリはPRとソースの履歴として記録（task129 D12）。
 
-- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。
+- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。 当時のSites第258版は main `b7e4ccfc6b` と同じtree `49044254314da1b9ef2f5b30517630684df3bc46` で公開確認済み。
 
-- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。
-- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。
+- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。 当時のSites第256版は main `415f31cb99` と同じtree `3e2defcb13bd2884f863fe40c82711782e954f2d` で公開確認済み。
+- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。 当時のSites第254版は main `78b59bb63c` と同じtree `2b510137f339dc20d955643cb1540cc43d776e88` で公開確認済み。
 
 - Noahの接続・登録・保存・審査から、既存のChatGPTサインインに移動して元の画面へ戻るようにした。選んだAgent・道具・依頼例を同じタブで引き継ぐ（[PR #91](https://github.com/iceiceice999/rock/pull/91)）。
 
