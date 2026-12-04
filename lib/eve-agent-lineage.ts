@@ -407,6 +407,39 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
 // ---------------------------------------------------------------------------
 
 /**
+ * 受け継いだ Agent（組み合わせの id）を、子・孫…と generations 世代まで辿る（既定は存在の分と同じ 4 世代。EVE_SHARE_RATES.maxGenerations）。
+ * 自分と循環は入れない。同じ id は 1 回だけ（見つけた世代に入る）。ids は見つけた順、byGeneration は世代ごとの数（[子, 孫, …]）。
+ * eveInheritedUseCount と、作者ごとにまとめる支援の候補の一覧（指示書 160 の 4.13。lib/eve-support-candidates.ts）が、同じ辿り方を使う。
+ */
+export function eveInheritedDescendants(
+  table: EveLineageTable,
+  selector: EveLineageSelector,
+  generations: number = EVE_SHARE_RATES.maxGenerations,
+): { ids: string[]; byGeneration: number[] } {
+  if (!Number.isSafeInteger(generations) || generations < 1 || generations > 16) throw new Error('lineage_generations_invalid');
+  const index = indexOf(table);
+  const start = 'combination' in selector ? `c:${selector.combination}` : `p:${selector.part}`;
+  const visited = new Set<string>([start]);
+  const ids: string[] = [];
+  const byGeneration: number[] = [];
+  let frontier = [start];
+  for (let g = 0; g < generations; g += 1) {
+    const next: string[] = [];
+    for (const node of frontier)
+      for (const link of index.byParent.get(node) ?? []) {
+        const child = `c:${link.child.id}`;
+        if (visited.has(child)) continue;
+        visited.add(child);
+        ids.push(link.child.id);
+        next.push(child);
+      }
+    byGeneration.push(next.length);
+    frontier = next;
+  }
+  return { ids, byGeneration };
+}
+
+/**
  * 他の Agent に受け継がれた数。子・孫…と generations 世代まで（既定は存在の分と同じ 4 世代。EVE_SHARE_RATES.maxGenerations）。
  * runs を渡すと、受け継いだ Agent の回の記録のうち、受け継いだ工程が終わりまで動いた回を数える。
  *  - 部品の Agent: その部品（ref）の工程が done の回。
@@ -418,29 +451,11 @@ export function eveInheritedUseCount(
   selector: EveLineageSelector,
   opts: { generations?: number; runs?: readonly EveLineageRun[] | null } = {},
 ): EveInheritedUse {
-  const generations = opts.generations ?? EVE_SHARE_RATES.maxGenerations;
-  if (!Number.isSafeInteger(generations) || generations < 1 || generations > 16) throw new Error('lineage_generations_invalid');
+  const { ids, byGeneration } = eveInheritedDescendants(table, selector, opts.generations ?? EVE_SHARE_RATES.maxGenerations);
   const index = indexOf(table);
   const kind = 'combination' in selector ? 'combination' as const : 'part' as const;
   const key = 'combination' in selector ? selector.combination : selector.part;
-  const start = kind === 'combination' ? `c:${key}` : `p:${key}`;
-  const visited = new Set<string>([start]);
-  const descendants = new Set<string>();
-  const byGeneration: number[] = [];
-  let frontier = [start];
-  for (let g = 0; g < generations; g += 1) {
-    const next: string[] = [];
-    for (const node of frontier)
-      for (const link of index.byParent.get(node) ?? []) {
-        const child = `c:${link.child.id}`;
-        if (visited.has(child)) continue;
-        visited.add(child);
-        descendants.add(link.child.id);
-        next.push(child);
-      }
-    byGeneration.push(next.length);
-    frontier = next;
-  }
+  const descendants = new Set<string>(ids);
   let usedRuns: number | null = null;
   if (opts.runs) {
     const tokens = new Set(kind === 'combination' ? (index.lines.get(key) ?? []).flatMap((c) => eveCombinationShape(c)) : []);
