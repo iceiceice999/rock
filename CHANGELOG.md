@@ -36,6 +36,7 @@
 
 ## 2026-12-03
 
+- 拡張機能の作成・改修を依頼できる Codex エージェント `extension-builder` を `.codex/agents/` に追加。起動試験で生成した Chrome 用サンプルのマニフェスト、ポップアップの参照先と表示文を検証（12月4日に [PR #174](https://github.com/iceiceice999/rock/pull/174) で main に統合）。
 - Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
 
 - Noah の「お金を会社で受けてから配る形」の設計案を `docs/noah/drafts/company-receives-then-shares-20261204.md` に追加（下書き。決定ではない。3 通目の音声メモと今の設計のつき合わせ、本人への問い 21 件）（PR #170）。
