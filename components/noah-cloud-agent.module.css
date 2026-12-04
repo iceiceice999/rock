@@ -8,3 +8,6 @@
 
 .panel .attachment { margin: 0; max-width: 100%; font-size: 14px; }
 .attachment input { display: block; max-width: 100%; margin-block: 8px; }
+
+.result summary { min-height: 44px; padding: 10px 0; box-sizing: border-box; cursor: pointer; font-weight: 650; color: var(--noah-theme-link, #83401a); }
+.result summary:focus-visible { outline: 2px solid #ab4a08; outline-offset: 2px; }
