@@ -615,6 +615,31 @@
    "branch": "production v307 = main 9c44a886 (12-04 13:0x JST, read only)",
    "command": "snap.sh + compare.py; launch/prodja3.mjs; npm run noah:prod:check",
    "result": "catalog 17/17 equal; index 200; home Japanese 19/20, 87/100, 171/200, 345/400; 244 page loads: overflow 0, small 0, errors 0, not found 0; probe broken 0"
+  },
+  {
+   "branch": "ice2/noah-discovery-gone = 1c7732049",
+   "command": "node --test tests/noah-discovery-provider.test.mjs tests/noah-discovery.test.mjs tests/noah-agent-collector.test.mjs tests/noah-cloud-collector.test.mjs",
+   "result": "51 pass, 0 fail (11 new: withdraw on detail 3xx/451 and ref 409, skip one candidate on other HTTP status, all-failed and 429 stay source failures, fixed error codes only, failure/skip log lines, manual retry of waiting sources only on the first pass)"
+  },
+  {
+   "branch": "ice2/noah-discovery-gone = 1c7732049",
+   "command": "node --test tests/noah-discover*.test.mjs tests/noah-collector*.test.mjs tests/noah-cloud-collector*.test.mjs tests/noah-agent-collector*.test.mjs tests/noah-collection*.test.mjs tests/noah-intake*.test.mjs tests/noah-feed*.test.mjs",
+   "result": "178 pass, 0 fail"
+  },
+  {
+   "branch": "ice2/noah-discovery-gone = 1c7732049",
+   "command": "npm test (full)",
+   "result": "6,050 tests, 6,011 pass, 35 fail, 4 skipped; failing names are the known 34 (2 earlier flaky browser tests passed); no new failure"
+  },
+  {
+   "branch": "ice2/noah-discovery-gone = 1c7732049",
+   "command": "typecheck; lint:product; private, project, repository, design, baseline, noah:screenless, version, metadata, database, schema checks; gitleaks; git am -3 on main e7ebd2a9",
+   "result": "all exit 0 on 1c7732049 (rebased on main 6e1be9b6); no leaks; CHANGELOG adds one line to main"
+  },
+  {
+   "branch": "production (12-04 14:0x JST, read only)",
+   "command": "GET /api/noah/collection?source=github (25 pages); GET /api/noah/discovery; GitHub API /repos/<renamed repo> from the Mac VM; undici 301 with redirect manual",
+   "result": "221 discovery items; each failing run (12-01 18:36 .. 12-04 06:08) stored 7-10 candidates; Worker discovery never ran (last_attempt_at null); GitHub answers 301 for a renamed repository; undici returns status 301 as is"
   }
  ]
 }
