@@ -423,7 +423,7 @@ export default function NoahPrintQueueRecovery() {
 
           {diagnosis.actions.testPrint && (
             <div className={own.actions}>
-              <button type="button" className={overview.starterAction} disabled={busy || Boolean(pending)} onClick={() => void prepare('test-print')}>
+              <button type="button" className={`${overview.starterAction} ${own.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepare('test-print')}>
                 試し印刷の内容を確かめる
               </button>
             </div>
@@ -451,7 +451,7 @@ export default function NoahPrintQueueRecovery() {
               </label>
               <button
                 type="button"
-                className={overview.starterAction}
+                className={`${overview.starterAction} ${own.secondary}`}
                 disabled={busy || Boolean(pending) || !cancelIds.length || !cancelUnderstood}
                 onClick={() => void prepare('cancel')}
               >
@@ -489,7 +489,7 @@ export default function NoahPrintQueueRecovery() {
             <button type="button" className={styles.primary} onClick={() => setArrival('confirmed-by-person')} aria-pressed={arrival === 'confirmed-by-person'}>
               出た
             </button>
-            <button type="button" className={overview.starterAction} onClick={() => setArrival('reported-missing')} aria-pressed={arrival === 'reported-missing'}>
+            <button type="button" className={`${overview.starterAction} ${own.secondary}`} onClick={() => setArrival('reported-missing')} aria-pressed={arrival === 'reported-missing'}>
               出ていない
             </button>
           </div>
@@ -541,7 +541,7 @@ export default function NoahPrintQueueRecovery() {
             <pre className={own.record}>{JSON.stringify(record, null, 2)}</pre>
           </details>
           <div className={own.actions}>
-            <button type="button" className={overview.starterAction} onClick={saveRecord}>
+            <button type="button" className={`${overview.starterAction} ${own.secondary}`} onClick={saveRecord}>
               記録を保存する
             </button>
           </div>

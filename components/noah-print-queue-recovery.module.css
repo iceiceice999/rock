@@ -10,8 +10,12 @@
 .code { overflow-wrap: anywhere; }
 /* 押す所を左から並べ、幅が足りなければ折り返す。 */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
-/* 配布パックの保存。見た目は Noah の詳細の小さな操作（overview.starterAction）に揃え、リンクでも高さ 44px にする。 */
-a.download[href] { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; overflow-wrap: anywhere; }
+/* 配布パックの保存。見た目は Noah の詳細の小さな操作（overview.starterAction）に揃え、リンクでも高さ 44px にする。
+   親の a の決まり（color: inherit）に色を奪われないよう、色もここで指定する（ブラウザで測ると白になっていた）。 */
+a.download[href] { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #a14206); text-decoration: none; overflow-wrap: anywhere; }
+/* 2 つ目以降の操作（試し印刷・消す内容・出ていない・記録の保存）。共通の starterAction の地の色はパネルと同じで、
+   ページの button の決まり（border: 0）で枠も消えるため、枠だけ戻して押す所と分かるようにする。 */
+button.secondary[type='button'] { border: 1px solid var(--noah-theme-line, #c9ac9b); }
 /* 2 列の事実の表。共通の jobFacts は 2 つ目以降の全部に左の線を引くため、左の列では線を消す。 */
 .facts > div:nth-child(odd) { border-inline-start: 0; padding-inline-start: 0; }
 .facts dd { overflow-wrap: anywhere; }
