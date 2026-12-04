@@ -1,0 +1,73 @@
+name: Noah Japanese summary collector production package
+
+on:
+  push:
+    branches: [codex/noah-summary-ja-collector-package-20261204]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify and check out the selected main
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=9c44a886d4277e36e1f128f89c62540c92f5a5c9
+          git fetch --quiet --depth=1 origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$expected"
+          git -c advice.detachedHead=false checkout --quiet --detach "$expected"
+          git fetch --quiet --depth=1 origin eeb764fc12510812caa9e1b84fe62232820a9c24
+          git diff --exit-code eeb764fc12510812caa9e1b84fe62232820a9c24..HEAD -- drizzle drizzle-main .openai/hosting.json
+          git rev-parse HEAD "HEAD^{tree}" > "$RUNNER_TEMP/noah-source.txt"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '26.12.1'
+          cache: npm
+      - name: Build exactly the selected main
+        run: |
+          npm ci
+          npm run build
+          npm run release:web-assets:check
+          test -f dist/client/_site-assets/052f8dc6ebfca001a631829958579a0a2dea930c42b76ca9938c21d5382b3eaf/noah-research-index.json
+          npm run private:check
+          git diff --exit-code HEAD --
+        env:
+          CI: 'true'
+      - name: Measure the Worker with Wrangler and package without D1 SQL
+        shell: bash
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_WRITE_LOGS: 'false'
+          FORCE_COLOR: '0'
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/noah-release"
+          ./node_modules/.bin/wrangler deploy --dry-run --config dist/server/wrangler.json --outdir "$RUNNER_TEMP/noah-worker" 2>&1 | tee "$RUNNER_TEMP/noah-release/wrangler-size.txt"
+          python3 -c 'import pathlib, re, sys; from decimal import Decimal; text = pathlib.Path(sys.argv[1]).read_text(); size = re.search(r"Total Upload:.*?gzip:\s*([0-9.,]+)\s*(KiB|MiB|B)", text); assert size, "Missing Wrangler gzip size"; kib = Decimal(size[1].replace(",", "")) * {"B": Decimal(1)/1024, "KiB": 1, "MiB": 1024}[size[2]]; assert kib < 10240, f"Worker at or above limit: {kib} KiB gzip"' "$RUNNER_TEMP/noah-release/wrangler-size.txt"
+          if test -d dist/.openai/drizzle; then mv dist/.openai/drizzle "$RUNNER_TEMP/noah-built-migrations"; fi
+          test -z "$(find dist/.openai -name '*.sql' -print -quit)"
+          cp "$RUNNER_TEMP/noah-source.txt" "$RUNNER_TEMP/noah-release/source.txt"
+          test -f dist/.openai/hosting.json
+          test -f dist/server/index.js
+          test -z "$(find dist -type l -print -quit)"
+          tar -czf "$RUNNER_TEMP/noah-release/site.tar.gz" dist
+          sha256sum "$RUNNER_TEMP/noah-release/site.tar.gz" | cut -d ' ' -f 1 > "$RUNNER_TEMP/noah-release/sha256.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: noah-summary-ja-collector-package
+          path: |
+            ${{ runner.temp }}/noah-release/source.txt
+            ${{ runner.temp }}/noah-release/sha256.txt
+            ${{ runner.temp }}/noah-release/wrangler-size.txt
+            ${{ runner.temp }}/noah-release/site.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
