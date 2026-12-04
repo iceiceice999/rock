@@ -1,3 +1,7 @@
+## 2026-12-05
+
+- スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
+
 ## 2026-12-04
 
 - 農家と Princeton の交流、Noah・Eve の再利用、定期便の原資と家計への効果を確かめる方法を事業設計に加え、紹介・仕入れ・配達の受入条件を更新した（[PR #181](https://github.com/iceiceice999/rock/pull/181)）。

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNoahCloudApi, createNoahCloudResultApi, noahCloudRuntime } from '../lib/noah-cloud-api.ts';
+import { createNoahPersonalAgentsApi } from '../lib/noah-personal-agents.ts';
 import { eveAdviceProposal, eveReturnedProposal } from '../lib/eve-consultation-proposal.ts';
 import { noahProjectDetail } from '../lib/noah-project-api.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
@@ -330,4 +331,71 @@ void test('CLI quota rejection does not retry or charge and saved results remain
     assert.match(detail.text(), /quota-independent saved result/);
   }
   assert.equal(w.calls(), calls, 'saved-result reads must not consult the CLI runtime or budget');
+});
+
+void test('a saved personal plan binds separate new inputs and persisted results to one owner and immutable Agent', async t => {
+  const w = await world(t, true);
+  let owner = 'owner-a';
+  const personalApi = createNoahPersonalAgentsApi({ db: w.f.db, authenticate: async () => owner });
+  const base = origin + '/api/noah/personal-agents', personalAgentId = id(80);
+  const plan = { name: '引き継ぎメモ', summary: '担当と期限を抽出', input: 'メモ', outcome: '作業一覧',
+    acceptance: '担当と期限が原文と一致', steps: [{ role: '拾う', output: '一覧', agentId: null }] };
+  const save = async (fields = {}, headers = {}) => personalApi(new Request(base, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor(owner), ...headers },
+    body: JSON.stringify({ id: personalAgentId, plan, confirm: true, ...fields }),
+  }));
+  const read = (agent = personalAgentId) => personalApi(new Request(base + '?id=' + agent));
+  const start = (jobId, prompt, agent = personalAgentId) => w.request({ action: 'start', connectionId: id(6), jobId, personalAgentId: agent, prompt });
+  const poll = (jobId, agent = personalAgentId) => w.api(new Request(origin + '/api/noah/cloud-agents?' + new URLSearchParams({ projectId: project, jobId, personalAgentId: agent })));
+  assert.equal(noahBrowserRequestAllowed(new Request(base)), true);
+  assert.equal(noahBrowserRequestAllowed(new Request(base, { method: 'POST' })), true);
+  assert.equal(noahBrowserRequestAllowed(new Request(base + '/admin')), false);
+  assert.equal((await save({}, { Origin: 'https://other.test' })).status, 403);
+  assert.equal((await save({}, { 'X-Rock-Owner-Scope': 'wrong' })).status, 409);
+  assert.equal((await save({confirm:false})).status, 400);
+  assert.equal((await save({plan:{name:'partial'}})).status, 400);
+  const saved = await (await save()).json();
+  assert.equal(saved.agent.id, personalAgentId);
+  assert.equal(saved.agent.outcome, '作業一覧');
+  assert.deepEqual(await (await save()).json(), saved);
+  assert.equal((await save({ plan: { ...plan, name:'changed' } })).status, 409);
+  assert.equal((await (await personalApi(new Request(base))).json()).agents.length, 1);
+
+  for (const [n, phrase] of [[81,'青空ポスター'], [82,'山吹ポストカード']]) {
+    const job = id(n);
+    const started = await start(job, phrase);
+    assert.equal(started.status, 202);
+    const dispatched = w.starts.at(-1);
+    assert.ok(dispatched.prompt.includes(plan.acceptance));
+    assert.ok(dispatched.prompt.includes(phrase));
+    assert.notEqual(dispatched.project, project, 'every personal Agent has its own connection');
+    const delivery = { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[] } };
+    w.records.set(job, delivery);
+    assert.equal((await w.deliver(delivery)).status, 200, 'a signed receipt persists the result under the original catalog identity');
+    assert.equal((await (await poll(job)).json()).job.result.text, phrase);
+    const before = w.calls();
+    assert.equal((await (await start(job,phrase)).json()).job.result.text, phrase);
+    assert.equal(w.calls(), before, 'a retry of returned work cannot spend again');
+    assert.equal((await start(job, 'different input')).status, 409);
+  }
+  const detail = await (await read()).json();
+  assert.deepEqual(detail.jobs.map(j => [j.id,j.prompt,j.result.text]).sort(), [
+    [id(81),'青空ポスター','青空ポスター'],[id(82),'山吹ポストカード','山吹ポストカード'],
+  ]);
+  await save({ id:id(83) });
+  assert.equal((await poll(id(81),id(83))).status, 404);
+  assert.equal((await start(id(81),'青空ポスター',id(83))).status, 409);
+  assert.equal((await w.api(new Request(origin + '/api/noah/cloud-agents?' + new URLSearchParams({ projectId:project,jobId:id(81) })))).status,404);
+  const another = await start(id(84),'new',id(83));
+  assert.equal(another.status,202);
+  assert.notEqual(w.starts[0].project,w.starts.at(-1).project);
+  assert.equal(w.starts[0].owner,w.starts.at(-1).owner, 'Agent selection must not reset the owner budget');
+  assert.equal((await start(id(85),'a'.repeat(11900))).status,400);
+  owner = 'owner-b'; w.owner(owner);
+  const before = w.calls();
+  assert.equal((await read()).status,404);
+  assert.deepEqual((await (await personalApi(new Request(base))).json()).agents, []);
+  assert.equal((await start(id(86),'other')).status,404);
+  assert.equal((await poll(id(81))).status,404);
+  assert.equal(w.calls(),before);
 });
