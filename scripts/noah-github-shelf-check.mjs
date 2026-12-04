@@ -7,6 +7,7 @@
 //
 // 分け方（1 回の読み。D にするのは、6 時間以上あけた 2 回目も同じだった時。task 146 の 3 章）:
 //   missing   検索で見つからない（消えた・非公開になった・名前が変わった。区別はしていない）
+//   unread    読めなかった（通信や鍵の誤り）。見つからないとは数えない
 //   archived  保存済み（作者が更新を止めた）
 //   stale     公開されているが、最後の更新（push）が 365 日より前
 //   active    公開されていて、365 日以内に更新がある
@@ -55,6 +56,17 @@ function search(repositories) {
   return JSON.parse(raw).items ?? [];
 }
 
+/**
+ * 1 件ずつ読み直した時の失敗の種類。GitHub が「無い・見えない」と答えた時（HTTP 422）だけを、見つからないと数える。
+ * それ以外（502・認証・通信の切れ）は、読めなかった物として残す（2026-12-04 の 2 回目の読みで、通信の失敗を見つからないと数えかけた）。
+ */
+export function noahGithubSearchFailure(message) {
+  return /HTTP 422\b/u.test(String(message ?? '')) ? 'missing' : 'unread';
+}
+
+/** 続けて読めなかった回数がこれに届いたら、残りは読まずに止める（読めない時に、全部の件を 1 件ずつ回らない）。 */
+const UNREAD_STOP = 5;
+
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -79,21 +91,32 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     await sleep(2_200);
   }
   // まとめて読んで見つからなかった物は、1 件ずつ読み直す（1 件の誤りで、並び全部を落とさないため）。
+  const unread = new Set();
+  let unreadInRow = 0;
   for (const row of rows) {
     if (found.has(row.repository.toLowerCase())) continue;
+    if (unreadInRow >= UNREAD_STOP) { unread.add(row.repository); continue; }
     try {
       for (const item of search([row.repository])) found.set(item.full_name.toLowerCase(), item);
-    } catch { /* 見つからない時、検索は 422 を返す事がある。missing に数える。 */ }
+      unreadInRow = 0;
+    } catch (error) {
+      if (noahGithubSearchFailure(error.stderr ?? error.message) === 'unread') { unread.add(row.repository); unreadInRow += 1; } else unreadInRow = 0;
+    }
     await sleep(2_200);
   }
   const result = rows.map((row) => {
     const item = found.get(row.repository.toLowerCase()) ?? null;
-    return { id: row.id, repository: row.repository, kind: noahGithubShelfKind(item, checkedAt.getTime()), archived: item?.archived ?? null,
+    const kind = !item && unread.has(row.repository) ? 'unread' : noahGithubShelfKind(item, checkedAt.getTime());
+    return { id: row.id, repository: row.repository, kind, archived: item?.archived ?? null,
       pushedAt: item?.pushed_at ?? null, stars: item?.stargazers_count ?? null, license: item?.license?.spdx_id ?? null };
   });
-  const counts = Object.fromEntries(['active', 'stale', 'archived', 'missing'].map((kind) => [kind, result.filter((row) => row.kind === kind).length]));
+  const counts = Object.fromEntries(['active', 'stale', 'archived', 'missing', 'unread'].map((kind) => [kind, result.filter((row) => row.kind === kind).length]));
   const out = resolve(flag('out'));
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'github-shelf.json'), JSON.stringify({ checkedAt: checkedAt.toISOString(), registryAsOf: registry.asOf ?? null, counts, failed, rows: result }, null, 1));
   console.log(JSON.stringify({ checkedAt: checkedAt.toISOString(), total: result.length, counts, failedBatches: failed.length }));
+  if (counts.unread > 0) {
+    console.error(`読めなかった物が ${counts.unread} 件あります（${failed[0]?.error ?? '1 件ずつの読み直しの失敗'}）。この回の結果で、状態を決めないでください。`);
+    process.exitCode = 1;
+  }
 }
