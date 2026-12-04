@@ -9,6 +9,7 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { NoahExplanation } from './noah-agent-explanation.ts';
+import type { EveLineageView } from './eve-agent-lineage.ts';
 import { noahBundledSummaryJa, noahWithSummaryJa } from './noah-summary-ja.ts';
 export type IntakeApiDependencies = IntakeDependencies & {
   authenticate: (request: Request) => Promise<string>; reviewers: string[]; flags: NoahFlags; wakeKey?: string;
@@ -18,6 +19,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   explainAgent?: (input: { id: string; owner: string | null; reviewer: boolean }) => Promise<{
     explanation: NoahExplanation; summaryJa: string | null;
   } | null>;
+  /** Agent の家系図（指示書 160 の 4.12。lib/eve-agent-lineage-catalog.ts）。詳細の返事に入れる。無い・作れない時は入れない。 */
+  lineage?: (id: string) => EveLineageView | null;
   /** 棚の、載せるかの見直し（lib/noah-shelf-store.ts の recheckIfDue）。無ければ行わない。失敗しても、合図の結果は変えない。 */
   shelfRecheck?: () => Promise<unknown>;
   providerRecheck?: () => Promise<unknown>;
@@ -60,7 +63,10 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         const extra = explain ? await deps.explainAgent?.({ id, owner, reviewer }).catch(() => null) : null;
         // 説明の日本語の 1 行: 取り込みが書いた物（extra.summaryJa）を先に、無ければ同梱の写し（英語の説明が同じ時だけ）。
         const summaryJa = extra?.summaryJa ?? noahBundledSummaryJa(detail.id, detail.summary);
-        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ownerScope, accountSignedIn });
+        // 家系図は登録した組み合わせファイルから作る（通信しない）。作れなくても、詳細は今までどおり返す。
+        let lineage: EveLineageView | null = null;
+        try { lineage = deps.lineage?.(detail.id) ?? null; } catch { lineage = null; }
+        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ownerScope, accountSignedIn });
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);
