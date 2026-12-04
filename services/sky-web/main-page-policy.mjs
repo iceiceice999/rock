@@ -13,7 +13,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning',
   '/noah/review', '/noah/review/intake', '/noah/review/business',
-  '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund',
+  '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
   '/os/eve/combinations', '/account/import/pro',
   '/settings',
   '/signin-with-chatgpt',

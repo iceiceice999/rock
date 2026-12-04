@@ -1,0 +1,40 @@
+/* 運営の画面「エージェントエンジニアの支援の候補（記録の段）」。ページ・カード・事実の格子は noah-fund-review.module.css をそのまま使い、
+   ここには順位つきの一覧と、組み合わせごとの行だけを足す。色は Noah の共通の値（明るい時の既定値つき）。押す所は details の見出しだけ（44px 以上）。 */
+.authors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.authors > li {
+  min-width: 0;
+}
+.rank {
+  display: inline-block;
+  min-width: 2.2em;
+  margin-right: 6px;
+  color: var(--noah-theme-muted, #71717a);
+  font-variant-numeric: tabular-nums;
+}
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.line {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+}
+.line p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
