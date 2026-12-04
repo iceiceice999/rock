@@ -1,0 +1,5 @@
+{
+  "title": "CSV Tidy",
+  "description": "崩れたCSV(空行・ずれたヘッダ)を整形するエージェント",
+  "tags": ["development", "data", "csv"]
+}
