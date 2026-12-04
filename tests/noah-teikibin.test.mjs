@@ -841,3 +841,66 @@ void test('the operator screen reads the payouts page by page up to the 501st pe
   // 送った後も、読んだ頁の数（2 頁）まで読み直すので、501 人目は消えない。
   assert.ok(page.text().includes(codes[500]));
 });
+
+void test('pressing 直す on any row of a closed month brings the box back to its start and moves to the first field of that row\'s correction form', async () => {
+  const closedMonth = {
+    month: '2026-11', state: 'closed', form: 'cash', people: 2, netCashMinor: 4000, poolMinor: 4000, companyMinor: 0, shortfallMinor: 0,
+    planPriceMinor: null, pendingPayouts: 0, pendingCashMinor: 0, pendingGoods: 0,
+  };
+  const entry = (id, source, reference) => ({ id, kind: 'income', amountMinor: 2000, source, reference, note: '', voided: false, voidReason: null, correction: null, correctedBy: [] });
+  const entries = [entry('00000000-0000-4000-8000-0000000000e1', 'coconala', 'coconala:order-1'), entry('00000000-0000-4000-8000-0000000000e2', 'noah', 'noah:order-2')];
+  const totals = {
+    lines: 0, feeMinor: 0, dividendMinor: 0, deductionMinor: 0, cashMinor: 0, goodsMinor: 0,
+    payouts: { pending: { count: 0, cashMinor: 0 }, held: { count: 0, cashMinor: 0 }, paid: { count: 0, cashMinor: 0 } }, goods: { pending: 0, assigned: 0 },
+  };
+  // 直しの形だけを、ブラウザの要素として持つ（箱を横に戻す・最初の欄へ移る、を記録する）。
+  const moves = [];
+  const ui = screen({
+    modules: screenModules,
+    hostElement: (type, props) => (type === 'form' && props['aria-label'] === '締めた月の記録を直す'
+      ? {
+        // 部品の中で作った物は別の realm なので、数だけを残す。
+        closest: (selector) => (selector === 'section' ? { scrollTo: (position) => moves.push(['box left', position.left]) } : null),
+        querySelector: (selector) => (selector === 'input' ? { focus: () => moves.push(['first field']) } : null),
+      }
+      : null),
+    fetch: async ({ url }) => {
+      if (url.includes('state=1')) {
+        return {
+          body: {
+            currentMonth: '2026-12', open: true, keyReady: true, missingTables: [], warnings: [], months: [closedMonth],
+            people: { total: 2, verified: 2, revoked: 0 }, coverage: null, ownerScope: 'scope-a',
+          },
+        };
+      }
+      if (url.includes('?month=')) {
+        return {
+          body: {
+            month: '2026-11', entries, contributions: [], sums: { income: 4000, refund: 0, platform_fee: 0, direct_cost: 0, creator_share: 0 },
+            close: closedMonth, counts: { entries: 2, contributions: 0 }, next: { entries: null, contributions: null },
+          },
+        };
+      }
+      if (url.includes('payouts=')) return { body: { month: '2026-11', lines: [], next: null, totals } };
+      if (url.includes('people=')) return { body: { people: [], next: null } };
+      throw Error(`unexpected ${url}`);
+    },
+  });
+  const page = ui.mount('components/noah-teikibin-operator.tsx', {});
+  await page.flush();
+  const rows = page.find('button', '直す').filter((node) => page.text(node) === '直す');
+  assert.equal(rows.length, 2);
+  assert.deepEqual(moves, []);
+  // 1 行目: 表を横に動かして押しても、箱を始めに戻してから、形の最初の欄へ移る。
+  await page.press(rows[0]);
+  assert.deepEqual(moves, [['box left', 0], ['first field']]);
+  assert.match(page.text(), /入金 2,000 円（coconala:order-1）」を直します/);
+  // 2 行目: 形はその行の物になり、もう一度、最初の欄へ移る（出どころの初めの値も、その行の物）。
+  await page.press(page.find('button', '直す').filter((node) => page.text(node) === '直す')[1]);
+  assert.deepEqual(moves.slice(2), [['box left', 0], ['first field']]);
+  assert.match(page.text(), /入金 2,000 円（noah:order-2）」を直します/);
+  const [source] = page.find('select').filter((node) => node.props.name === 'source');
+  assert.equal(source.props.defaultValue, 'noah');
+  const [form] = page.find('form').filter((node) => node.props['aria-label'] === '締めた月の記録を直す');
+  assert.equal(form.key, entries[1].id);
+});

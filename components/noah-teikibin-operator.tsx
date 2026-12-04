@@ -130,6 +130,8 @@ export default function NoahTeikibinOperator() {
   const [busy, setBusy] = useState(false);
   /** 読んだ頁の数。操作の後に読み直す時は、同じ数まで読む（「続きを読む」で出した行が消えないように）。月を変えたら 1 に戻す。 */
   const pages = useRef<PageCounts>({ ...FIRST_PAGES });
+  /** 直しの形（「直す」を押した時に、最初の欄へ移るため）。 */
+  const correctionForm = useRef<HTMLFormElement>(null);
 
   /** 読む（審査者でなければ denied、失敗は notice）。状態は、呼んだ側が await の後に置く。 */
   async function get<T>(query: string): Promise<T | null> {
@@ -246,6 +248,15 @@ export default function NoahTeikibinOperator() {
     };
     // readMonth は、この画面の関数（月だけで読み直す）。
   }, [month]);
+
+  // 「直す」を押したら、直しの形の最初の欄へ移る。スマホ幅では表を横に動かして「直す」を押すので、
+  // 箱（表と形を入れた section）の横の位置を始めに戻し、形が見えるようにする。
+  useEffect(() => {
+    const form = correctionForm.current;
+    if (!correcting || !form) return;
+    form.closest('section')?.scrollTo({ left: 0 });
+    form.querySelector('input')?.focus();
+  }, [correcting]);
 
   /** 一覧の続きの頁を読む（busy の間は押せない）。 */
   async function more(load: () => Promise<boolean>) {
@@ -555,7 +566,7 @@ export default function NoahTeikibinOperator() {
             {detail.counts && <p className={styles.help}>{detail.entries.length} 件を表示（全 {detail.counts.entries} 件）</p>}
             {detail.next?.entries && <p><button type="button" disabled={busy} onClick={() => void moreEntries()}>入金と費用の続きを読む</button></p>}
             {correcting && closed?.state === 'closed' && (
-              <form className={styles.grid} aria-label="締めた月の記録を直す" onSubmit={(event) => { event.preventDefault(); submitCorrection(event.currentTarget); }}>
+              <form key={correcting.id} ref={correctionForm} className={styles.grid} aria-label="締めた月の記録を直す" onSubmit={(event) => { event.preventDefault(); submitCorrection(event.currentTarget); }}>
                 <p className={`${styles.help} ${styles.wide}`}>
                   {month} の「{KIND_LABELS[correcting.kind] ?? correcting.kind} {yen(correcting.amountMinor)}（{correcting.reference}）」を直します。直しの行は、元の月より後の開いている月に入り、その月の締めで反映されます。承認した人として、この操作をした審査者が残ります。
                 </p>
