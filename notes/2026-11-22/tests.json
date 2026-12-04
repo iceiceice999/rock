@@ -610,6 +610,11 @@
    "branch": "ice2/noah-summary-ja-collector = 7c8c3743c",
    "command": "private, project, repository, design, baseline, noah:screenless, version, metadata, database, schema checks; typecheck; lint:product; gitleaks; git am -3 on main eeb764fc",
    "result": "all exit 0; no leaks; patch applies, same tree"
+  },
+  {
+   "branch": "production v307 = main 9c44a886 (12-04 13:0x JST, read only)",
+   "command": "snap.sh + compare.py; launch/prodja3.mjs; npm run noah:prod:check",
+   "result": "catalog 17/17 equal; index 200; home Japanese 19/20, 87/100, 171/200, 345/400; 244 page loads: overflow 0, small 0, errors 0, not found 0; probe broken 0"
   }
  ]
 }
