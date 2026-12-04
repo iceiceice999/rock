@@ -41,7 +41,14 @@ function per(row: EveUnitEarnings) {
   return `${lead ? `${lead} ` : ''}${amount(row.unit, row.scale)}${/[a-z]$/u.test(counter) ? ' ' : ''}あたり`;
 }
 
-/** 計算量あたりの稼ぎ（大きく出す値）。組が無ければ算定不能、量が 0 なら割らない。 */
+/** 大きく出す値（金額だけ。何あたりかは項目名に書く）。組が無ければ算定不能、量が 0 なら割らない。 */
+function amountText(row: EveUnitEarnings) {
+  if (row.state === 'unobserved') return '算定不能';
+  if (row.state === 'zero-units') return '割りません（計算量が 0）';
+  return yen(row.yenPerScale!);
+}
+
+/** 1 行で書く計算量あたりの稼ぎ（「道具の呼び出し 1 回あたり 3,800 円」）。 */
 function earnings(row: EveUnitEarnings) {
   if (row.state === 'unobserved') return '算定不能';
   if (row.state === 'zero-units') return '割りません（組にした仕事の計算量が 0）';
@@ -98,8 +105,8 @@ function AuthorCard({ author, rank }: { author: EveSupportAuthor; rank: number }
           <dd className={styles.sub}>{`うち ほかの作者の Agent ${count(i.byOthers)}・受け継がれて動いた回 ${count(i.usedRuns)}（4 世代まで）`}</dd>
         </div>
         <div className={styles.fact}>
-          <dt>計算量あたりの稼ぎ（この作者の Agent の全部）</dt>
-          <dd className={styles.value}>{works ? earnings(works) : '数え切れません'}</dd>
+          <dt>{works ? `${per(works)}の稼ぎ（この作者の Agent の全部）` : '計算量あたりの稼ぎ（この作者の Agent の全部）'}</dt>
+          <dd className={styles.value}>{works ? amountText(works) : '数え切れません'}</dd>
           <dd className={styles.sub}>{works ? basis(works) : '収益の仕事が上限を超えたので、一部だけの数は出しません。'}</dd>
           {others.map((row) => (
             <dd key={row.unit} className={styles.sub}>{`${row.yenPerScale === null ? `${UNITS[row.unit].name}: ` : ''}${earnings(row)}（${brief(row)}）`}</dd>
@@ -148,8 +155,8 @@ function AgentCard({ agent }: { agent: EveSupportAgentView }) {
         </div>
         {recorded(agent.units).map((row) => (
           <div key={row.unit} className={styles.fact}>
-            <dt>{`単位: ${UNITS[row.unit].name}`}</dt>
-            <dd className={styles.value}>{earnings(row)}</dd>
+            <dt>{`${per(row)}の稼ぎ`}</dt>
+            <dd className={styles.value}>{amountText(row)}</dd>
             <dd className={styles.sub}>{basis(row)}</dd>
           </div>
         ))}
@@ -179,17 +186,18 @@ export default function NoahSupportReview() {
     return () => controller.abort();
   }, []);
 
-  if (denied) return <main className={styles.page}><h1>エージェントエンジニアの支援の候補</h1><p>審査担当のアカウントで開いてください。</p></main>;
+  const title = <h1 className={own.title}>エージェントエンジニアの<wbr />支援の候補</h1>;
+  if (denied) return <main className={styles.page}><header className={styles.header}>{title}<p className={styles.lead}>審査担当のアカウントで開いてください。</p></header></main>;
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <p className={styles.eyebrow}>運営だけ・記録の段（お金は動かさない）</p>
-        <h1>エージェントエンジニアの支援の候補</h1>
+        {title}
         <p className={styles.lead}>
           {'Agent の作者ごとに、保守と改善の記録・ほかの Agent に受け継がれた数・計算量あたりの稼ぎを並べます。支援を選ぶための記録で、支援金を払う操作はありません。現金か、プラットフォームの中のお金か、額と期間、選び方が決まってから作ります。'}
         </p>
         {overview && (
-          <dl className={styles.rules}>
+          <dl className={`${styles.rules} ${own.rules}`}>
             <div><dt>並べ方（既定案）</dt><dd>{overview.order.map((key) => ORDER_LABELS[key] ?? key).join(' → ')}。計算量あたりの稼ぎは並べ方に使いません。</dd></div>
             <div><dt>計算量の単位</dt><dd>{overview.units.map((u) => (u.scale === 1 ? UNITS[u.unit].name : `${UNITS[u.unit].name}（${count(u.scale)} あたり）`)).join('・')}。違う単位は足しません。仕事 1 件は、Eve の組み合わせの検収の単位（依頼 1 件で 1 単位）です。</dd></div>
             <div><dt>数える稼ぎ</dt><dd>提供元が署名し、照合した入金で、最終の費用と作者の分が決まった物だけ（入金 − 費用 − 作者の分）。照合待ちは 0 円にせず、割り算から外します。</dd></div>
@@ -204,7 +212,7 @@ export default function NoahSupportReview() {
       )}
       {overview && (
         <section className={styles.section} aria-labelledby="support-authors">
-          <h2 id="support-authors">作者ごとの支援の候補</h2>
+          <h2 id="support-authors" className={own.title}>作者ごとの<wbr />支援の候補</h2>
           <p className={styles.help}>
             {'保守と改善は組み合わせのファイル（版と作り替え）から、受け継がれた数は家系図の記録から出します。組み合わせのファイルには日付が無いので、最後に更新した日は出せません。代わりに、最後に使われた日（収益の仕事の受付と回の記録）を出します。'}
           </p>
@@ -218,7 +226,7 @@ export default function NoahSupportReview() {
       )}
       {overview && !overview.overLimit && (
         <section className={styles.section} aria-labelledby="support-agents">
-          <h2 id="support-agents">Agent ごとの利用量と、計算量あたりの稼ぎ</h2>
+          <h2 id="support-agents" className={own.title}>Agent ごとの利用量と、<wbr />計算量あたりの稼ぎ</h2>
           <p className={styles.help}>
             {'どの仕事で、どの Agent の版を、どれだけ使ったかを、仕事の記録から読みます（新しい表は作っていません）。計算量あたりの稼ぎは、照合済みの稼ぎと、その単位の計算量の両方がそろった仕事だけで割ります。'}
           </p>

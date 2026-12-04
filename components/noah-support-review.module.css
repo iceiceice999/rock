@@ -10,10 +10,19 @@
 .authors > li {
   min-width: 0;
 }
+/* 見出しは語の途中（「候 / 補」「稼 / ぎ」）で折らず、<wbr> と空白の所で折る。入らない時だけ、どこでも折る。 */
+.title {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* 決まりの列の高さがそろっても、項目名と中身の間を開けない（上にそろえる）。 */
+.rules > div {
+  align-content: start;
+}
 .rank {
   display: inline-block;
-  min-width: 2.2em;
-  margin-right: 6px;
+  min-width: 1.5em;
+  margin-right: 4px;
   color: var(--noah-theme-muted, #71717a);
   font-variant-numeric: tabular-nums;
 }
