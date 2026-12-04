@@ -5,17 +5,33 @@
 番号: 147〜152 は開いている PR が使おうとしている（3 章の終わり）。160 も使われていたら、空いている次の番号に変える。
 行番号: この文書の行番号は 12-04 04:26 の main の物です。main は速く動くので、行番号ではなく中身で探してください。
 
-## 実行の状況（2026-12-04 05:05 JST に追記）
+## 実行の状況（2026-12-04 10:30 JST に更新）
 
-ノエルの依頼（2026-12-04 04:42）「今noahに実装できるものは全部それぞれ違う新しいチャットでopus最大で実装させて」を受けて、次の節を、別々の Claude（Opus 5.5）の担当に 1 つずつ渡した。各担当は `claude/*-20261204` の枝で PR を作り、マージはしない（統合は別にまとめて行う）。同じ節を重ねて始めないでください。
+ノエルの依頼（2026-12-04 04:42）「今noahに実装できるものは全部それぞれ違う新しいチャットでopus最大で実装させて」を受けて、15 の節を、別々の Claude（Opus 5.5）の担当に 1 つずつ渡した。15 の担当は全部、手元の枝に commit し、手元の確かめを終えた。ただし、このセッションからは GitHub へ push できなかった（04:58〜09:44 は 403「Claude doesn't have GitHub access to iceiceice999/rock for your organization」、09:46 からは 503「credential service temporarily unavailable」）。そのため、どの枝もまだ PR になっていない。push の代わりの方法（API で枝を作るなど）は使っていない。各枝の PR の本文は、担当が作業用のマシンの `/home/claude/out/pr-bodies/` に書いた。同じ節を重ねて始めないでください。
 
-- 渡した節: 4.1、4.2、4.3、4.4、4.5、4.9 の最初の段（公開の道具の台帳、印刷キューの復旧を本物の CUPS で通す、DJI Mini 4 Pro は調べるだけ）、4.10、4.11、4.12 の記録と表示、4.14 の「Apple で続ける」「Google で続ける」、5 章の「分類の誤り」、5 章の「公開の判定の記録」と「本番の巡回」の数え方。
-- 4.14 は、登録の画面と #187 のファイルが重ならないので、#187 を待たずに main の上で作る。
-- 4.13 は、4.11 と 4.12 の枝ができた後に、その上で作る。
-- migration の番号は、重なりを防ぐために 0067〜0078 を割り当てた（0067 定期便、0068 300 人の試行、0069 仕事と貢献、0070 ファンドの予測、0071 家系図、0072 オフライン、0073 機器、0074 公開の判定、0075 支援と計算量、0076 分類、0077 パッケージ、0078 Apple と Google）。どれも journal の idx を 47 で作るので、統合の時に番号を詰め直す。
-- 渡していない節: 4.6（Codex の Luna Max で約 1.7 万件を作る仕事）、4.7（加工済みの GIF がノエルの Mac の別のフォルダにある）、4.8（#184 の後）、4.15（本番と本物の案件が要る）、4.16（#190 と 7 章の問い 9 の後）、4.17（rock 側）、5 章のその他（本番とノエルの許可が要る）。
-- 05:10 の追記: 04:56 に #188（#175・#183・#184・#186 の追補の統合）・#183・#186 が main に入った（main `4818002d`）。新しく #192（願いの入口「なにがほしい？」、下書き。ホームを変える）と #193（収集機と最後の直し、下書き）が開いた。3 章の表は 04:45 の時点の物なので、作業の前に開いている PR を取り直してください。
-- この時点では、このセッションから iceiceice999/rock へ push できない（`git push` が 403。Claude の GitHub App の権限）。各担当の commit は手元の枝に残し、権限が戻ってから push して PR にする。
+| 節 | 枝（`claude/…-20261204`） | 最後の commit | 土台 | 手元の確かめ |
+| --- | --- | --- | --- | --- |
+| 4.1 Spider の Hugging Face の照合 | `spider-hf-scan` | `c5c55aff` | main `c81f37eb` | 関係 40 ファイル、tsc・lint 0 |
+| 4.2 定期便（監査の 12・15・21・22 番） | `teikibin-consent-pages` | `ea9e5631` | main `7dcbc6a8` | 定期便 26 件、typecheck・lint・build 0 |
+| 4.3 300 人の試行 | `noah-trial-route-card` | `96b36ebe` | main `7dcbc6a8` | 新しい試験 11 件、関係 56 ファイル 468 件 |
+| 4.4 オフラインの送信待ち | `noah-offline-queue` | `493cfbc5` | main `7dcbc6a8` | 関係 33 ファイル 296 件、本物の Chrome の通し |
+| 4.5 パッケージを先頭に（4 段） | `noah-packages-1-eve` → `-2-home` → `-3-run` → `-4-open` | `bb4d3793` → `4cbc8e86` → `5fe23012` → `d8a0c285` | main `eeb764fc`（PR の base は前の枝） | verify の 37 段、関係 34 ファイル 290 件 |
+| 4.8 説明の札（task 128 の残り） | `noah-agent-labels` | `30570b65` | main `eeb764fc` | 12 ファイル 67 件。札は 24 / 255 系列 |
+| 4.9 機器を直す Agent の最初の段 | `noah-device-repair` | `8e092b8e` | main `bdf66031` | 本物の CUPS で 16 / 16、tsc・lint 0 |
+| 4.10 仕事を取ってくる Agent と貢献の台帳 | `work-share` | `bcab7b3e` | main `bdf66031` | 一周の試験、関係 31 ファイル |
+| 4.11 ファンドの見込みと PAPER の予測 | `eve-agent-fund-paper` | `4540b24d` | main `bdf66031` | 関係 20 ファイル 104 件 |
+| 4.12 家系図 | `agent-lineage` | `0c491c2b` | main `bdf66031` | 関係 31 ファイル 294 件 |
+| 4.13 支援と計算量あたりの稼ぎ | `agent-support-share` | `694256d4` | 4.11 の枝に 4.12 の枝を取り込んだ物 | 関係 28 ファイル 223 件 |
+| 4.14「Apple で続ける」「Google で続ける」 | `noah-identity-fill` | `554b8397` | main `bdf66031` | 新しい試験 12 件、本物の Chrome の通し |
+| 4.16 の 1 番 収集が 0 件だった理由 | `noah-collect-zero` | `2a668b40` | main `eeb764fc` | 収集機の 13 ファイル 96 件 |
+| 5 章 分類の誤り（成人の ADHD） | `noah-adult-classify` | `996274de` | main `bdf66031` | 関係 77 ファイル 557 件 |
+| 5 章 公開の判定の記録と巡回の数え方 | `noah-launch-record` | `b2e0afd7` | main `7dcbc6a8` | 関係 18 ファイル 142 件 |
+
+- 手元で必ず落ちる段がある（変更の前の main でも同じ名前で落ちる。理由はこの作業用のマシンの環境）: `sky:a2a:workflow:test`（wrangler の proxy の警告が JSON に混ざる）、`fashion:package:check`・`mcp:package:check`（zlib-ng）、`test:noah-coconala`（Mac 用）、`test:avocado-mini-site`（astro が無い）、`npm test` の 9 ファイルの 36 件ほど（Node 22 の sqlite・root で動く・浅い clone など）。GitHub の CI は、どの枝もまだ回っていない。
+- migration を作ったのは 4 本だけ: `0067`（定期便）・`0068`（300 人の試行）・`0069`（仕事と貢献）・`0070`（ファンド）。どれも journal の idx を 47 で作ったので、統合の時に 47〜50 へ詰め直す（when は 4102444800039〜42 で、番号の順と同じ）。`database-status` と `migration-union` の決め打ちの値も、統合の後に作り直す。本番 D1 には、どれも当てていない。
+- 統合の時に気を付ける所: CHANGELOG・07・00-index の先頭の行（両方を残す）。`data/web-security-response-current.json`（4.10・4.11・4.13 が記録し直した。統合の後にもう一度作り直す）。`public/toolkits/*.zip` は標準の zlib で作る（4.9 の報告: `LD_LIBRARY_PATH=/lib/x86_64-linux-gnu /usr/bin/python3.12 scripts/package-sky-mcp.py`）。`lib/noah-teikibin-store.ts`・`lib/noah-teikibin-server.ts`（4.2 と 4.3 が変える）。`lib/noah-i18n.ts`（4.4・4.10 と、開いている #158・#177・#192）。
+- 渡していない節: 4.6（Codex の Luna Max で約 1.7 万件を作る仕事）、4.7（加工済みの GIF のフォルダを読む許可が通らなかった）、4.15（本番と本物の案件が要る）、4.16 の 2 番（X の読み方。7 章の問い 9）、4.17（rock 側）、5 章の本番の運用（ノエルの許可が要る）。
+- main の動き: 04:56 に #188・#183・#186、05:14 に #175・#184・#190・#191・#193、その後に #194・#195 が入った（main `eeb764fc`）。3 章の表は 04:45 の時点の物なので、作業の前に開いている PR を取り直してください。
 
 ## 0. 最初に読む事（3 文）
 
