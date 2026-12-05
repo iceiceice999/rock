@@ -2,6 +2,8 @@
 
 - Sky の Akira 接続・デモ試験にある固定値2件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
 - 300円のアキラ決済公開テストをNöahアカウントのログインに接続。ログイン後は同じAgentに戻り、購入と自動接続へ進める（task 78）。
+- Chrome版NöahのポップアップをiPhone版と同じ背景写真と中央の丸いロゴスイッチに変更（task 157、mainへ直接反映）。
+
 - Eveで作成した本人用Agentの詳細を、公開Agentと共通の表紙・名前・主操作・使い方の構成に統一（task 130、mainへ直接反映）。
 - NöahのChrome版に、許可したサイトを開くだけで氏名と連絡先を入力する設定を追加。Appleなどから取り込んだラテン文字の氏名は英語欄にも使う（task 157、mainへ直接反映）。
 

@@ -59,6 +59,9 @@ try {
     watch(popup);
     await popup.setViewportSize({ width: 360, height: 640 });
     await popup.goto(`chrome-extension://${id}/popup.html?tabId=${tabId}`);
+    const controls = popup.locator('#site-controls summary');
+    await popup.locator('#consent, #toggle').waitFor();
+    if (await controls.count()) await controls.click();
     return popup;
   };
 
@@ -117,6 +120,18 @@ try {
   assert.equal((await values(signup)).sei, '');
   await popup.screenshot({ path: path.join(output, 'popup-consent.png') });
   await popup.locator('#consent').click();
+  for (const width of [390, 1280]) {
+    await popup.setViewportSize({ width, height: 740 });
+    const sizing = await popup.locator('.connection-panel').evaluate(panel => {
+      const switchButton = panel.querySelector('button');
+      const { width, height } = switchButton.getBoundingClientRect();
+      return { width, height, overflow: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(panel).backgroundImage };
+    });
+    assert.deepEqual([sizing.width, sizing.height, sizing.overflow], [116, 116, false]);
+    assert.match(sizing.background, /connection-background\.jpg/);
+    await popup.locator('body').screenshot({ path: path.join(output, `popup-connection-${width}.png`) });
+  }
+  await popup.locator('#site-controls summary').click();
   await popup.locator('#fill').click();
   await popup.locator('#result').waitFor();
   assert.match(await popup.locator('#result').innerText(), /17 個の欄に入れました/);
