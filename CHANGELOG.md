@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- main の検査を通るように戻した（2）。ea1a4be7（iPhone の Safari とアプリの自動入力）のあと main で落ちていた 2 つを直した。① SPIDER / secrets: 試験の台本 `scripts/test-noah-ios-safari-browser.mjs` の作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。② verify の sky の確かめ: `toolkits/noah-ios-autofill/` の置き場所を `docs/structure/04` に書いた（PR 番号は作成後に記入）。
+- main の検査を通るように戻した（2）。ea1a4be7（iPhone の Safari とアプリの自動入力）のあと main で落ちていた 2 つを直した。① SPIDER / secrets: 試験の台本 `scripts/test-noah-ios-safari-browser.mjs` の作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。② verify の sky の確かめ: `toolkits/noah-ios-autofill/` の置き場所を `docs/structure/04` に書いた（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
 - NoahのiPhone用Safari拡張に、中央の会社ロゴで相棒との連携を接続・解除するボタンを追加。iOS 18.5シミュレーターで切り替えを確認（task 157、mainへ直接反映）。
 - Eveの相談から自分用Agentを作るときに、設計の用途に応じてクラウドLLMを選び、Agent詳細・実行・利用記録に引き継ぐ（task 130、mainへ直接反映）。
 - Noahの右上にプロフィール写真と残量リングを組み合わせた共通メニューを追加。写真はプロフィール編集で保存し、初期表示は相棒。言語は共通メニューから変更できる（task 129・150、mainへ直接反映）。
