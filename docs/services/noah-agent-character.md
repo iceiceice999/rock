@@ -1,5 +1,11 @@
 # Noah — Agent のキャラクターと GIF（自動で属性を決め、軽い蒸留モデルで作る）
 
+## 登録時の静止画表紙
+
+新規Agentの登録フォームで JPEG・PNG・WebP の静止画を選ぶと、Web Worker が Depth Anything V2 Small で奥行きを推定します。奥行きに応じて画像を少しずつずらし、320×180、5.000秒、32コマの往復ループGIFを既存の表紙保存処理に渡します。動画・GIFと、表紙を後で設定する選択はそのまま保存します。モデルの取得先へ画像を送ることはありません。生成の失敗や12秒のタイムアウト時は選択された画像で登録します。
+
+モデルは [ONNX Community の Apache-2.0 版](https://huggingface.co/onnx-community/depth-anything-v2-small/tree/34f40a4c93991327074907b51792dbc27e7d6f1c) を版とSHA-256で照合して使います。推定の入力は224×126です。Apple M2のChromeで、既存のChess画像をWorkerへ渡してからGIFを保存するまで初回7.82秒、再実行4.46秒・4.38秒でした。異なるコマは17枚あり、残りのコマが逆順に一致し、無限ループと5.000秒を確認しました。
+
 - 本人が言う一言: 「エージェント一つ一つをキャラクターに見立てて、それぞれの価値を上げる」「こっちが…ランダムに属性与えてやってほしい」「お金に関するエージェントは黄色っぽい感じ…ブルがスーツ着とうみたいな…擬人化できてれば無機物とか、その動物でもいい」「エージェントビルドするときに…それも一緒に生成してほしい」「もっと軽いやつ…蒸留された…すごい軽いモデル」（2026-12-04）
 - Goal（Eve が作る）: 目的＝どの Agent も、一目で分野と性格が伝わるキャラクターの動く絵を持ち、作者が育てたくなる / 入力＝Agent の id・名前・説明（分野は `noahPinTopic`）、組み合わせの親（あれば）/ 期待成果＝属性（色・かたち・持ち物・目印・体つき・しぐさ）、6 秒・16:9 のループの mp4・GIF・最初の絵、記録 `noah-character-clip/1` / 予算上限＝外部費用 0 円（本人の Mac で作る。1 本 約 60〜160 秒・配布元の計測）/ 要る権限＝本人の Mac の作業フォルダーの読み書き。
 - Eve がつなぐもの: 属性の式 [lib/noah-agent-character.ts](../../lib/noah-agent-character.ts)、モデルの表と選ぶ式・測る式 [lib/noah-character-video.ts](../../lib/noah-character-video.ts)、作る道具 [scripts/noah-character-video.mjs](../../scripts/noah-character-video.mjs)、Mac に入れる道具 [scripts/noah-character-video-setup.mjs](../../scripts/noah-character-video-setup.mjs)、ループと GIF の変換 [scripts/noah-pin-video.mjs](../../scripts/noah-pin-video.mjs)、表紙の「おまかせ生成」（[lib/noah-card-video.ts](../../lib/noah-card-video.ts) → [本人の Mac の入口](../../scripts/noah-character-video-middleware.mjs)）、カードへの付け方 [lib/noah-character-videos.ts](../../lib/noah-character-videos.ts)。動画モデル: FastMetal-1.3B-QAD（Wan2.1 1.3B を 3 ステップに蒸留・8bit・Apple Silicon 専用・Apache-2.0）を FastVideo（Apache-2.0）で動かす。

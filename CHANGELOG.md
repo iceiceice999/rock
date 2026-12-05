@@ -2,6 +2,8 @@
 
 - Noahの検索候補の表紙をカード内に収め、検索欄に重ならないように修正（task 175、mainへ直接反映）。
 
+- Noahの新規Agent登録で静止画の表紙をDepth Anything V2 Smallで320×180・5秒の往復GIFにする。Chessで初回7.82秒を計測（task 170、mainへ直接反映）。
+
 - Noahの右上メニューをアバターに右揃えし、neuronカードからeSIM加入案内と「みんなの計算」へつないだ（task 140、mainへ直接反映）。
 
 - Eveの見出しを「what do u want？」に変更し、「開発中のAgent」に設計案と登録下書きの再開を集約。Eveヘッダーの共通検索を撤去（task 130、mainへ直接反映）。

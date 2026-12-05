@@ -1,6 +1,6 @@
 /** Media is presented only through the owning Agent or reviewed package endpoint. */
 export const NOAH_COVER_LIMIT = 8 * 1024 * 1024;
-export const NOAH_COVER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'video/webm', 'video/mp4'] as const;
+export const NOAH_COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/webm', 'video/mp4'] as const;
 export type NoahCover = { type: typeof NOAH_COVER_TYPES[number]; bytes: number; sha256: string };
 export function isNoahCover(value: unknown): value is NoahCover {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -8,6 +8,10 @@ export function isNoahCover(value: unknown): value is NoahCover {
   return Object.keys(value).length === 3 && NOAH_COVER_TYPES.includes(pin.type) &&
     Number.isInteger(pin.bytes) && pin.bytes >= 16 && pin.bytes <= NOAH_COVER_LIMIT &&
     typeof pin.sha256 === 'string' && /^[a-f0-9]{64}$/.test(pin.sha256);
+}
+
+export function isNoahDepthCoverSource(file: File) {
+  return file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp';
 }
 
 export function noahPrivateCoverUrl(id: string) {
