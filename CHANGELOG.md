@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Noahの登録情報と登録シートに「Appleで続ける」「Google で続ける」を追加。名前とメールだけを入力欄に入れ、ログインには使わない。鍵が無い時はボタンを出さず、手入力だけで登録できる。どこでも自動入力の拡張機能（#187）は、Noah 自身の画面では動かさないようにした（同じ欄に 2 つの自動入力を重ねない）（指示書160の4.14、`lib/noah-identity-fill.ts`・`components/noah-identity-fill.tsx`、試験15本、PR 番号は作成後に記入。Apple・Googleへの登録と実機は未実施）。
+- Noahの登録情報と登録シートに「Appleで続ける」「Google で続ける」を追加。名前とメールだけを入力欄に入れ、ログインには使わない。鍵が無い時はボタンを出さず、手入力だけで登録できる。どこでも自動入力の拡張機能（#187）は、Noah 自身の画面では動かさないようにした（同じ欄に 2 つの自動入力を重ねない）（指示書160の4.14、`lib/noah-identity-fill.ts`・`components/noah-identity-fill.tsx`、試験15本、[PR #232](https://github.com/iceiceice999/rock/pull/232)。Apple・Googleへの登録と実機は未実施）。
 - Noahのプロフィールをポートフォリオ構成にし、作成したAgentのグリッドと公開リンク（`/noah/u/<id>`）を追加した。`/noah` のローカル開発で本番の公開カタログを表示できる（task 150、mainへ直接反映）。
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
