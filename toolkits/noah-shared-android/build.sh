@@ -21,7 +21,6 @@ if [[ ${2:-} == --instrumentation ]]; then
 else
   rule_file="$here/../../public/noah-shared-compute/sharing-rules.json"
   cp "$rule_file" "$tmp/assets/"
-  cp "$here/../../public/brand/noah-orange-icon.png" "$tmp/assets/noah-brand.png"
   mkdir -p "$tmp/src"
   cp "$sources"/*.java "$tmp/src/"
   sources="$tmp/src"

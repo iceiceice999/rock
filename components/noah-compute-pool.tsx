@@ -81,7 +81,34 @@ function Check({ value, change, disabled, children }: { value: boolean; change: 
 }
 
 /** The shared compute pool: points left, sharing them, taking part, and asking for work. */
+type AndroidSharing = {
+  state(): string;
+  setEnabled(enabled: boolean): void;
+  batterySettings(): void;
+};
+type AndroidSharingState = { enabled: boolean; status: string; passed: number; earned: number };
+
+function useAndroidSharing() {
+  const [state, setState] = useState<AndroidSharingState | null>(null);
+  const bridge = useRef<AndroidSharing | undefined>(undefined);
+  useEffect(() => {
+    bridge.current = (window as Window & { NoahAndroidSharing?: AndroidSharing }).NoahAndroidSharing;
+    if (!bridge.current) return;
+    const read = () => {
+      try {
+        const result: AndroidSharingState = JSON.parse(bridge.current!.state());
+        if (typeof result.enabled === 'boolean' && typeof result.status === 'string') setState(result);
+      } catch { /* The Android controls can still be opened from Quick Settings. */ }
+    };
+    read();
+    window.addEventListener('noah-android-sharing', read);
+    return () => window.removeEventListener('noah-android-sharing', read);
+  }, []);
+  return { state, bridge };
+}
+
 export default function NoahComputePool() {
+  const android = useAndroidSharing();
   const [board, setBoard] = useState<Board | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -94,6 +121,14 @@ export default function NoahComputePool() {
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
   const [shown, setShown] = useState<{ requestId: string; text: string } | null>(null);
   const stopper = useRef<AbortController | null>(null);
+  const scrolledToAndroidControls = useRef(false);
+  const hasAndroidControls = android.state !== null && board?.open === true;
+
+  useEffect(() => {
+    if (!hasAndroidControls || scrolledToAndroidControls.current || location.hash !== '#pool-join') return;
+    scrolledToAndroidControls.current = true;
+    document.getElementById('pool-join')?.scrollIntoView();
+  }, [hasAndroidControls]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -222,9 +257,21 @@ export default function NoahComputePool() {
       </div>
     </section>
 
-    <section className={base.section} aria-labelledby="pool-join">
-      <h3 id="pool-join">端末で参加する</h3>
+    <section className={base.section} aria-labelledby="pool-join-title" id="pool-join">
+      <h3 id="pool-join-title">端末で参加する</h3>
       <p>この端末の計算を、他の人の仕事に貸します。合格した分だけ計算枠がたまります。渡されるのは、依頼した人が送信に同意した公開の入力だけです。あなたのファイルや画面は使いません。</p>
+      {android.state && <div className={base.setup}>
+        <p>共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。</p>
+        <p role="status">{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</p>
+        <div className={styles.row}>
+          <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
+            onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
+            {android.state.enabled ? 'この端末の共有を止める' : 'この端末の共有を始める'}
+          </button>
+          <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>電池の最適化設定</button>
+        </div>
+      </div>}
+      {!android.state && <>
       <Check value={hostOk} change={setHostOk} disabled={!!session}>他の人の仕事を、この端末の電力と通信で計算することに同意します。いつでも止められます。</Check>
       <Check value={onPower} change={setOnPower} disabled={!!session}>充電器・電源につないでいます。</Check>
       <Check value={onWifi} change={setOnWifi} disabled={!!session}>Wi-Fiなど、使い放題の回線です。</Check>
@@ -232,6 +279,7 @@ export default function NoahComputePool() {
         ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
             <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
         : <button type="button" className={common.primary} disabled={busy || !board.accepting || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
+      </>}
       <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
         <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
         <button type="button" className={common.secondary} disabled={busy || !board.accepting || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
