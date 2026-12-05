@@ -264,12 +264,22 @@ try {
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.evaluate(([key, scope, job, connection, target]) => localStorage.setItem(key, JSON.stringify({ scope, seen: [], queue: [{ jobId: job, ownerScope: scope, projectId: target, connectionId: connection, prompt: '圏外で書いた依頼', confirm: false, queuedAt: Date.now(), attempts: 0, nextAt: 0, state: 'waiting', uncertain: false }] })), [STORE, owner, 'ab333333-3333-4333-8333-333333333333', connectionId, project]);
     await context.setOffline(true);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    // Playwright の offline の真似は、Service Worker が自分で取りに行く通信に、まれに間に合わない（2026-12-05 の通しで 1 回、
+    // サーバーに届いてふつうの頁が出た。同じ手順の 6 回の調べでは 0 回）。本物の圏外では Service Worker も通信できない。
+    // だから、静的なオフラインの頁（#noah-offline。前の頁の中のトラとは別の物）が出るまで、3 回まで読み直して確かめる。
+    let attempts = 0, staticPage = false;
+    while (!staticPage && attempts < 3) {
+      attempts++;
+      await page.waitForTimeout(500);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      staticPage = await page.locator('#noah-offline').count() > 0;
+    }
+    assert.ok(staticPage, 'the service worker serves the static offline page');
     await page.getByText('送信待ちの依頼が1件あります。つながっている時にNoahを開くと、同じ依頼IDで送ります。').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Noahの画面に戻る' }).count(), 0, 'the static offline page has no loaded Noah to return to');
     await page.screenshot({ path: `${output}/10-offline-reload-390.png`, fullPage: true });
-    report.checks.push({ width: 390, pass: true, steps: ['offline reload shows the waiting count on the service worker page'] });
-    console.log('PASS 390: offline reload shows the waiting request on the offline page');
+    report.checks.push({ width: 390, pass: true, steps: ['offline reload shows the waiting count on the service worker page'], offlineReloadAttempts: attempts });
+    console.log(`PASS 390: offline reload shows the waiting request on the offline page (reloads: ${attempts})`);
   } catch (error) {
     report.checks.push({ width: 390, pass: false, steps: ['offline reload'], error: String(error) });
     console.error(`FAIL offline reload: ${String(error)}`);
