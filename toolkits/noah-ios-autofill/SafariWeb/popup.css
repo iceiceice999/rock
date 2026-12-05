@@ -17,8 +17,18 @@ main.power-sheet {
   min-height: 100dvh;
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
   justify-items: center;
+  background: #211b19 url("connection-background.jpg") center / cover no-repeat;
 }
-.power-sheet #status { grid-row: 3; text-align: center; }
+.power-sheet #status {
+  grid-row: 3;
+  align-self: start;
+  max-width: 28em;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #211b19;
+  color: #fff;
+  text-align: center;
+}
 #power {
   grid-row: 2;
   display: grid;
@@ -36,5 +46,5 @@ main.power-sheet {
   background: light-dark(#fff3e8, #3a2518);
   box-shadow: 0 0 0 6px light-dark(#a1420620, #ffa06333);
 }
-#power:focus-visible { outline: 2px solid currentColor; outline-offset: 10px; }
+#power:focus-visible { outline: 2px solid #fff; outline-offset: 10px; }
 #power:disabled { cursor: wait; opacity: .65; }

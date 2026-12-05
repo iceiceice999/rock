@@ -11,7 +11,7 @@ import { noahBundledSummaryJa } from './noah-summary-ja.ts';
 
 type Family = { id: string; name: string; summary: string; summary_ja: string | null; external_key: string; repository: string | null; record_json: string; connect_json: string | null };
 export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-maintenance' | 'ec-production'; cloudProfile?: NoahCloudProfile; card: NoahAgentCard; families: string[]; observedAt: number; createdAt?: number; hot?: number;
-  useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[] };
+  recommendationTags?: readonly string[]; executionIds?: readonly string[]; useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[] };
 export type DirectoryDependencies = { db: IntakeDb; bucket?: Pick<R2Bucket, 'get'>; listed: boolean; showGeneratedPins?: boolean; now?: () => number };
 // Exact project URLs only: a shared host or a similar name never establishes identity.
 export function noahProjectUrl(value: unknown): string | null {

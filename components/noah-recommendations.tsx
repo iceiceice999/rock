@@ -1,43 +1,95 @@
 'use client';
-import NoahEnvironmentSettings from './noah-environment';
-import { useEffect, useRef, useState } from 'react';
-import type { NoahRecommendationSettings, NoahRuntimePreference } from '@/lib/noah-recommendation-policy';
-import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import styles from './noah-timeline.module.css';
 
-type State = { settings: NoahRecommendationSettings; ownerScope: string };
-export default function NoahRecommendations() {
-  const [state,setState]=useState<State|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[attempt,setAttempt]=useState(0),[notice,setNotice]=useState('');
-  const generation=useRef(0),lock=useRef(false);
-  useEffect(()=>{
-    const controller=new AbortController(),version=++generation.current;
-    void (async()=>{ try {
-      const r=await fetch('/api/noah/recommendations',{cache:'no-store',signal:controller.signal}),data=await r.json() as State & {error?:string};
-      if(!r.ok||!data.settings||!data.ownerScope) throw new Error(data.error||'推薦の設定を確認できません。');
-      if(!controller.signal.aborted&&version===generation.current){setState(data);setError('');}
-    }catch(e){if(!controller.signal.aborted&&version===generation.current){setState(null);setError(e instanceof Error?e.message:'設定を確認できません。');}}})();
-    return ()=>{controller.abort();generation.current=version+1;};
-  },[attempt]);
-  async function save(patch:Partial<NoahRecommendationSettings>,clearHistory=false){
-    if(!state||lock.current)return;lock.current=true;setBusy(true);setError('');setNotice('');const version=generation.current;
-    try{
-      const value={...state.settings,...patch};
-      const r=await fetch('/api/noah/recommendations',{method:'PUT',headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:state.ownerScope},body:JSON.stringify({revision:state.settings.revision,historyEnabled:value.historyEnabled,runtime:value.runtime,clearHistory})}),data=await r.json() as State & {error?:string};
-      if(version!==generation.current)return;
-      if(!r.ok||!data.settings||data.ownerScope!==state.ownerScope) throw new Error(data.error||'アカウントまたは設定が変わりました。読み直してください。');
-      setState(data);setNotice(clearHistory?'これまでの履歴を推薦から除外しました。仕事の記録・成果は残ります。':'保存しました。タイムラインを読み直すと反映されます。');
-    }catch(e){if(version===generation.current)setError(e instanceof Error?e.message:'保存できません。');}
-    finally{lock.current=false;setBusy(false);}
+import { useEffect, useRef, useState } from 'react';
+import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import type { NoahRecommendationSettings } from '@/lib/noah-recommendation-policy';
+import type { NoahFeedPreference } from '@/lib/noah-recommendations';
+import { useNoahLocale } from './noah-locale';
+import styles from './noah-pins.module.css';
+
+type Settings = { settings: NoahRecommendationSettings; preferences: NoahFeedPreference[]; ownerScope: string };
+type Props = { ownerScope: string; onChange: () => void };
+
+export default function NoahRecommendations({ ownerScope, onChange }: Props) {
+  const { t } = useNoahLocale();
+  const [state, setState] = useState<Settings | null>(null);
+  const [tag, setTag] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const pending = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/noah/recommendations', { signal: controller.signal, cache: 'no-store' }).then(async response => {
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok || data.ownerScope !== ownerScope) throw new Error(data.error);
+      setState(data);
+      setError('');
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('おすすめの設定を読み込めませんでした。');
+    });
+    return () => {
+      controller.abort();
+      pending.current?.abort();
+    };
+  }, [ownerScope, attempt]);
+
+  async function save(path: string, body: object) {
+    if (!state || pending.current) return false;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(path, {
+        method: 'PUT', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return false;
+      if (!response.ok || data.ownerScope !== ownerScope) throw new Error(data.error);
+      setState({ ...state, ...data });
+      onChange();
+      return true;
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error instanceof Error && error.message ? error.message : 'おすすめの設定を保存できませんでした。');
+      return false;
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
   }
-  return <section className={styles.notice} aria-label="利用履歴と実行方法の推薦設定"><h2>自分に合うAgentを見つける</h2>
-    <p>おすすめ順が有効なときに使います。推薦は接続の成功や現在の端末の稼働を保証しません。接続状態はAgentの詳細で確認できます。</p>
-    {state&&<><label>希望する実行方法<select value={state.settings.runtime} disabled={busy} onChange={e=>void save({runtime:e.target.value as NoahRuntimePreference})}>
-      <option value="any">指定しない</option><option value="headless">Macで画面を使わず動く</option><option value="local-model">Macのローカルモデルで動く</option><option value="codex">本人のCodexで動く</option></select></label>
-      <p><label><input type="checkbox" checked={state.settings.historyEnabled} disabled={busy} onChange={e=>void save({historyEnabled:e.target.checked})}/>これからの利用履歴をおすすめに使うことに同意する</label></p>
-      <p>同意後に開始して成功した仕事から、直近30日・最大500件のAgent IDと公開タグだけを使います。依頼文・成果・私有コードは読みません。現在は公開カタログで確認できるAgentが対象です。</p>
-      <button disabled={busy} onClick={()=>void save({},true)}>推薦に使う履歴を消去</button>
-      <p>仕事の履歴や成果は削除しません。消去前に始まった仕事は、後から終了しても推薦に戻しません。</p></>}
-    {error&&<p role="alert">{error} <button disabled={busy} onClick={()=>setAttempt(n=>n+1)}>設定を読み直す</button></p>}
-    {notice&&<output>{notice}</output>}<NoahEnvironmentSettings/>
-  </section>;
+
+  const preference = (kind: 'interest' | 'personalize', subject: string, active: boolean) =>
+    save('/api/noah/feed', { kind, subject, active });
+  const history = (historyEnabled: boolean, clearHistory = false) => {
+    if (state) {
+      const { revision, runtime } = state.settings;
+      void save('/api/noah/recommendations', { revision, runtime, historyEnabled, clearHistory });
+    }
+  };
+  const enabled = Boolean(state?.preferences.some(p => p.kind === 'personalize' && p.subject === 'enabled'));
+
+  return <div className={styles.recommendations} aria-busy={busy}>
+    {state && <>
+      <label><input type="checkbox" checked={enabled} disabled={busy} onChange={event => void preference('personalize', 'enabled', event.target.checked)} />{t('興味と利用履歴でおすすめを調整する')}</label>
+      <form onSubmit={async event => {
+        event.preventDefault();
+        if (tag.trim() && await preference('interest', tag, true)) setTag('');
+      }}>
+        <label>{t('興味タグ')}<input type="text" maxLength={160} value={tag} onChange={event => setTag(event.target.value)} /></label>
+        <button disabled={busy || !tag.trim()}>{t('興味を追加')}</button>
+      </form>
+      {state.preferences.filter(p => p.kind === 'interest').map(p =>
+        <button key={p.subject} type="button" disabled={busy} onClick={() => void preference('interest', p.subject, false)} aria-label={t('興味タグ「{tag}」を削除', { tag: p.subject })}>{p.subject} ×</button>
+      )}
+      <label><input type="checkbox" checked={state.settings.historyEnabled} disabled={busy} onChange={event => history(event.target.checked)} />{t('これからの利用履歴をおすすめに使う')}</label>
+      <p>{t('同意後に成功した仕事のうち、直近30日のAgentの公開タグを使います。')}</p>
+      {state.settings.historyEnabled && <button type="button" disabled={busy} onClick={() => history(true, true)}>{t('推薦に使う履歴を消去')}</button>}
+    </>}
+    {error && <p role="alert">{t(error)} {!state && <button type="button" onClick={() => setAttempt(n => n + 1)}>{t('再試行')}</button>}</p>}
+  </div>;
 }

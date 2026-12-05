@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Noah 自動入力",
-  "version": "0.1.0",
+  "name": "Nöah",
+  "version": "0.2.0",
   "description": "相棒に保存した登録情報を、開いているフォームの空欄に入力します。",
   "icons": { "128": "icon.png" },
-  "action": { "default_title": "Noah 自動入力", "default_popup": "popup.html" },
+  "action": { "default_title": "Nöah", "default_popup": "popup.html" },
   "permissions": ["activeTab", "scripting", "nativeMessaging"],
   "host_permissions": ["https://avoado.si/*"]
 }

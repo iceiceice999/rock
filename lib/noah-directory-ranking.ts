@@ -1,9 +1,54 @@
+import { NOAH_USE_CASE_LABELS } from './noah-collection.ts';
+import { noahFeedPreferences, noahRecommendationContext, noahRecommendationSettings } from './noah-recommendations.ts';
+import { normalizeRecommendationTag } from './noah-recommendation-policy.ts';
+import { noahSearchMatcher, noahSearchTerms } from './noah-search-terms.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
-import { noahComposePins, NOAH_PIN_RANK, type NoahPinCandidate, type NoahPinSources } from './noah-pins.ts';
+import { noahComposePins, NOAH_PIN_RANK, NOAH_PIN_TOPIC_LABELS, type NoahPinCandidate, type NoahPinSources } from './noah-pins.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
 
+function directoryTags(entry: DirectoryEntry) {
+  const { topic } = entry.card;
+  return [
+    ...(topic !== 'other' ? [topic, NOAH_PIN_TOPIC_LABELS[topic]] : []),
+    ...(entry.useCases ?? []).flatMap(useCase => [useCase, NOAH_USE_CASE_LABELS[useCase]]),
+    ...(entry.recommendationTags ?? []),
+  ];
+}
+
+export async function noahDirectoryRecommendationScores(db: IntakeDb, owner: string, now: number, visible: DirectoryEntry[], selected: DirectoryEntry[]) {
+  const preferences = await noahFeedPreferences(db, owner);
+  if (!preferences.some(p => p.kind === 'personalize' && p.subject === 'enabled')) return undefined;
+  const settings = await noahRecommendationSettings(db, owner);
+  const byExecutionId = new Map<string, DirectoryEntry>();
+  if (settings.historyEnabled) for (const entry of visible) {
+    for (const id of [entry.card.id, entry.card.feedbackId, ...entry.families, ...(entry.executionIds ?? [])]) {
+      if (id) byExecutionId.set(id, entry);
+    }
+  }
+  const context = await noahRecommendationContext(db, owner, now, settings, preferences, id => {
+    const entry = byExecutionId.get(id);
+    return entry ? directoryTags(entry) : [];
+  }, true);
+  const matchers = context.interests.flatMap(tag => {
+    const groups = noahSearchTerms(tag);
+    return groups.some(group => group.length) ? [noahSearchMatcher(groups)] : [];
+  });
+  const historyTags = new Set(context.historyTags);
+  const interests = new Set(context.interests);
+  const scores = new Map<DirectoryEntry, number>();
+  for (const entry of selected) {
+    const tags = directoryTags(entry).map(normalizeRecommendationTag);
+    const text = matchers.length ? `${entry.card.name} ${entry.card.summary} ${entry.card.summaryJa ?? ''}`.toLowerCase() : '';
+    const interest = tags.some(tag => interests.has(tag)) || matchers.some(matches => matches(text));
+    const history = tags.some(tag => historyTags.has(tag));
+    const score = (interest ? 20 : 0) + (history ? 10 : 0);
+    if (score) scores.set(entry, score);
+  }
+  return scores;
+}
+
 /** Use the existing pin policy on canonical project identities, not source popularity. */
-export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb, personal: string[]) {
+export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb, personal: string[], scores?: ReadonlyMap<DirectoryEntry, number>) {
   type Fact = { id: string; votes: number; hot: number; level: number; ran: number; fresh: number };
   const facts = new Map<string, Fact>();
   const ids = [...new Set(entries.flatMap(entry => entry.families))];
@@ -27,8 +72,13 @@ export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb,
     return {entry, pool:popular ? 'popular' : ran ? 'ran' : 'fresh', score:popular?.hot ?? ran?.ran ?? Math.max(entry.createdAt ?? entry.observedAt, ...rows.map(row => row.fresh))};
   }).sort((a,b) => b.score-a.score || key(a.entry).localeCompare(key(b.entry)));
   const of = (pool: string) => ranked.filter(row => row.pool===pool).map(row => candidate(row.entry));
+  const boardPicks = personal.flatMap(id => family.has(id) ? [key(family.get(id)!)] : []);
+  const tagPicks = scores?.size ? ranked.filter(({entry}) => scores.has(entry))
+    .sort((a,b) => scores.get(b.entry)! - scores.get(a.entry)!).map(({entry}) => key(entry)) : [];
+  // Keep the first board pick and leave room for tag matches in the personal slots.
+  const personalIds = [...new Set([...boardPicks.slice(0, 1), ...tagPicks, ...boardPicks.slice(1)])];
   const sources: NoahPinSources = {
-    personal: [...new Set(personal.flatMap(id => family.has(id) ? [key(family.get(id)!)] : []))].map(id => candidate(byId.get(id)!)),
+    personal: personalIds.map(id => candidate(byId.get(id)!)),
     popular:of('popular'), ran:of('ran'), fresh:of('fresh'),
   };
   return noahComposePins(sources, entries.length, new Set(), 20).map(item => byId.get(item.id)!);

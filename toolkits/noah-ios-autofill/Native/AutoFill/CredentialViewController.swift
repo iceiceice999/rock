@@ -57,7 +57,7 @@ private struct ContactPicker: View {
                 if let message { Text(message).foregroundStyle(.secondary) }
                 if busy { ProgressView("相棒に確認中…") }
             }
-            .navigationTitle(contact?.companionName ?? "Noah 自動入力")
+            .navigationTitle(contact?.companionName ?? "Nöah")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("キャンセル", action: cancel) }
