@@ -2861,6 +2861,45 @@ export const noahRewardScenarios = sqliteTable('noah_reward_scenarios', {
   check('noah_reward_scenarios_revision', sql`${t.revision} > 0`),
 ]);
 
+// Eve のファンドの、お金を賭けない予測（PAPER。指示書 4.11）。DDL は drizzle/0070_eve_fund_forecasts.sql。
+// 賭け金・景品・換金・持分は無い。記録した後は直せず、答え合わせの欄だけを 1 回書く（trigger）。人の ID は持たず owner scope だけ。
+export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
+  id: text('id').primaryKey().notNull(),
+  agentId: text('agent_id').notNull(),
+  agentVersion: integer('agent_version').notNull(),
+  rule: text('rule').notNull(),
+  basis: text('basis').notNull(),
+  forecaster: text('forecaster').notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  p10Yen: integer('p10_yen').notNull(),
+  p50Yen: integer('p50_yen').notNull(),
+  p90Yen: integer('p90_yen').notNull(),
+  windowStart: integer('window_start').notNull(),
+  windowEnd: integer('window_end').notNull(),
+  judgeAt: integer('judge_at').notNull(),
+  note: text('note').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  state: text('state').notNull().default('open'),
+  actualYen: integer('actual_yen'),
+  hit: integer('hit'),
+  errorYen: integer('error_yen'),
+  pinballYen: integer('pinball_yen'),
+  countedWorks: integer('counted_works'),
+  pendingWorks: integer('pending_works'),
+  resolvedAt: integer('resolved_at'),
+}, t => [
+  uniqueIndex('eve_fund_forecasts_open').on(t.agentId, t.agentVersion, t.forecaster).where(sql`${t.state} = 'open'`),
+  index('eve_fund_forecasts_due').on(t.state, t.judgeAt),
+  check('eve_fund_forecasts_id', sql`length(${t.id}) = 36`),
+  check('eve_fund_forecasts_agent', sql`length(${t.agentId}) BETWEEN 1 AND 160 AND ${t.agentVersion} >= 1`),
+  check('eve_fund_forecasts_rule', sql`${t.rule} IN ('eve-fund-revenue/1')`),
+  check('eve_fund_forecasts_basis', sql`${t.basis} IN ('expectation', 'person')`),
+  check('eve_fund_forecasts_quantiles', sql`${t.p10Yen} <= ${t.p50Yen} AND ${t.p50Yen} <= ${t.p90Yen}`),
+  check('eve_fund_forecasts_window', sql`${t.windowStart} > ${t.createdAt} AND ${t.windowEnd} > ${t.windowStart} AND ${t.judgeAt} >= ${t.windowEnd}`),
+  check('eve_fund_forecasts_state', sql`${t.state} IN ('open', 'resolved')`),
+  check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
+]);
+
 // 定期便の台帳（受け取る人・入金と費用・寄与・月の締め・人ごとの結果）。DDL は drizzle/0055_noah_teikibin.sql（task 124。docs/noah/spec-124-teikibin-ledger.md の 4 章）。
 // 生の口座番号・回線番号は持たない（identity_key は HMAC）。お金は送らない（振込は運営が行い、結果だけを書く）。
 export const noahTeikibinPeople = sqliteTable('noah_teikibin_people', {

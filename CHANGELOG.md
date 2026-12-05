@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、[PR #229](https://github.com/iceiceice999/rock/pull/229)）。
 - Noahの登録情報と登録シートに「Appleで続ける」「Google で続ける」を追加。名前とメールだけを入力欄に入れ、ログインには使わない。鍵が無い時はボタンを出さず、手入力だけで登録できる。どこでも自動入力の拡張機能（#187）は、Noah 自身の画面では動かさないようにした（同じ欄に 2 つの自動入力を重ねない）（指示書160の4.14、`lib/noah-identity-fill.ts`・`components/noah-identity-fill.tsx`、試験15本、[PR #232](https://github.com/iceiceice999/rock/pull/232)。Apple・Googleへの登録と実機は未実施）。
 - Noahのクラウドの依頼を、圏外で押すと「送信待ち」として端末の中に残し、つながっている時にNoahを開くと同じ依頼IDで送るようにした。受け付けた後は「クラウド受付済み」と「端末がオフラインでも、画面を閉じても、クラウドで続きます」、段（全3段のうち何段目）、つながり直した時・開き直した時に止まっていた間に進んだ段を出す。オフラインの点のトラの画面に送信待ちとクラウドで続く依頼の数と「Noahの画面に戻る」を足した（`components/noah-cloud-offline.ts`・`docs/services/noah-screenless.md`、指示書160の4.4、[PR #231](https://github.com/iceiceice999/rock/pull/231)）。
 - Noahのプロフィールを、人物と大見出しが重なるヒーロー、名前が表紙より先に読める作品段、制作と利用状況の2列へ再構成した（task 150、mainへ直接反映）。
