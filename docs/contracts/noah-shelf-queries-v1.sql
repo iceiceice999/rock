@@ -1,6 +1,6 @@
 -- Noah: 棚の一覧、載せるかの見直し、実績の数え直し、見せた記録、つなげる数、300 人の試行の問い合わせ。
 -- Design contract only. 実装する task が、同じ文を lib/ へ移す（文字列のまま。書き直さない）。
--- 表は docs/contracts/noah-shelf-v1.sql と docs/contracts/noah-v1.sql。
+-- 表は docs/contracts/noah-shelf-v1.sql と docs/contracts/noah-v1.sql。経路に結んだカード（noah_trial_channel_packages）だけは drizzle/0068_noah_trial_reach.sql（2026-12-04）。
 -- 検証: python3 docs/design-validation/noah/validate-noah-shelf-v1.py（索引を使うこと、手で数えた値と同じになること、5 人未満を出さないこと）。
 -- 文の名前は「-- name: …」。引数は :名前。
 
@@ -110,20 +110,62 @@ SELECT COUNT(DISTINCT COALESCE(p.package_id, c.id)) AS live_cards
 --> statement-breakpoint
 -- name: trial_totals
 -- 段を終えたかの判定（noahTrialGate）へ渡す 4 つの数。試行に入った人（:wave までの段）だけを数える。試行の人から引く（接続と依頼の表を、端から読まない）。
+-- 成果は、経路のカードと結び付けて数える（2026-12-04 の既定案）: 経路にカードを結んである時（noah_trial_channel_packages）は、そのカードの相手のサーバーの工程の
+-- 系列と道具（noah_package_steps の family の行）で頼んだ依頼だけ。カードを結んでいない経路は、どの系列・道具でもよい。どちらも、試行に入った時刻（e.created_at）より前に
+-- 頼んだ依頼の成功は数えない。最初の成果の時刻（tf.at）は、数えた成功のうち、いちばん早く終わった時刻。また使ったは、その次の日（UTC）以降に、同じ数え方の依頼をもう 1 回頼んだ人。
+-- 「接続」を押した・つながったも、経路のカードの系列への接続だけを数える。接続は時刻で切らない（入口と接続が同じ頃に書かれても、数の並びが逆にならないように）。
+-- tp・tf と、カードの道具かを見る EXISTS は、trial_funnel・trial_reuse と同じ書き方（定義をそろえる）。
+WITH tp AS (
+  SELECT e.owner_id, e.created_at, k.package_id FROM noah_trial_entries e LEFT JOIN noah_trial_channel_packages k ON k.via = e.via WHERE e.wave <= :wave
+),
+tf AS (
+  SELECT tp.owner_id, tp.package_id,
+         (SELECT MIN(a.finished_at) FROM noah_asks a WHERE a.owner_id = tp.owner_id AND a.created_at >= tp.created_at AND a.state = 'succeeded'
+             AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_connections c JOIN noah_package_steps s ON s.ref = c.family_key
+                   WHERE c.id = a.connection_id AND s.package_id = tp.package_id AND s.kind = 'family' AND s.tool = a.tool))) AS at
+    FROM tp
+)
 SELECT
-  (SELECT COUNT(*) FROM noah_trial_entries e WHERE e.wave <= :wave AND EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = e.owner_id)) AS pressed,
-  (SELECT COUNT(*) FROM noah_trial_entries e WHERE e.wave <= :wave AND EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = e.owner_id AND c.connected_at IS NOT NULL)) AS connected,
-  (SELECT COUNT(*) FROM noah_trial_entries e WHERE e.wave <= :wave AND EXISTS (SELECT 1 FROM noah_asks a WHERE a.owner_id = e.owner_id AND a.state = 'succeeded')) AS first_result,
-  (SELECT COUNT(*) FROM noah_trial_entries e WHERE e.wave <= :wave AND EXISTS (
-     SELECT 1 FROM noah_asks b WHERE b.owner_id = e.owner_id
-        AND b.created_at >= ((SELECT MIN(a.finished_at) FROM noah_asks a WHERE a.owner_id = e.owner_id AND a.state = 'succeeded') / 86400000 + 1) * 86400000)) AS returned;
+  (SELECT COUNT(*) FROM tp WHERE EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = tp.owner_id
+      AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_package_steps s WHERE s.package_id = tp.package_id AND s.kind = 'family' AND s.ref = c.family_key)))) AS pressed,
+  (SELECT COUNT(*) FROM tp WHERE EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = tp.owner_id AND c.connected_at IS NOT NULL
+      AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_package_steps s WHERE s.package_id = tp.package_id AND s.kind = 'family' AND s.ref = c.family_key)))) AS connected,
+  (SELECT COUNT(*) FROM tf WHERE tf.at IS NOT NULL) AS first_result,
+  (SELECT COUNT(*) FROM tf WHERE EXISTS (SELECT 1 FROM noah_asks b WHERE b.owner_id = tf.owner_id AND b.created_at >= (tf.at / 86400000 + 1) * 86400000
+      AND (tf.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_connections c JOIN noah_package_steps s ON s.ref = c.family_key
+            WHERE c.id = b.connection_id AND s.package_id = tf.package_id AND s.kind = 'family' AND s.tool = b.tool)))) AS returned;
 --> statement-breakpoint
 -- name: trial_funnel
--- 経路ごとの数（運営の画面）。5 人未満の経路は出さない。
-SELECT e.via, COUNT(*) AS entered,
-       SUM(EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = e.owner_id AND c.connected_at IS NOT NULL)) AS connected,
-       SUM(EXISTS (SELECT 1 FROM noah_asks a WHERE a.owner_id = e.owner_id AND a.state = 'succeeded')) AS first_result
-  FROM noah_trial_entries e GROUP BY e.via HAVING COUNT(*) >= 5 ORDER BY e.via;
+-- 経路ごとの数（運営の画面）。5 人未満の経路は出さない。数え方は trial_totals と同じ（経路のカード・試行に入った後の成功）。
+WITH tp AS (
+  SELECT e.owner_id, e.via, e.created_at, k.package_id FROM noah_trial_entries e LEFT JOIN noah_trial_channel_packages k ON k.via = e.via
+)
+SELECT tp.via, COUNT(*) AS entered,
+       SUM(EXISTS (SELECT 1 FROM noah_connections c WHERE c.owner_id = tp.owner_id AND c.connected_at IS NOT NULL
+           AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_package_steps s WHERE s.package_id = tp.package_id AND s.kind = 'family' AND s.ref = c.family_key)))) AS connected,
+       SUM(EXISTS (SELECT 1 FROM noah_asks a WHERE a.owner_id = tp.owner_id AND a.created_at >= tp.created_at AND a.state = 'succeeded'
+           AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_connections c JOIN noah_package_steps s ON s.ref = c.family_key
+                 WHERE c.id = a.connection_id AND s.package_id = tp.package_id AND s.kind = 'family' AND s.tool = a.tool)))) AS first_result
+  FROM tp GROUP BY tp.via HAVING COUNT(*) >= 5 ORDER BY tp.via;
+--> statement-breakpoint
+-- name: trial_reuse
+-- 経路ごとの、また使った人（運営の画面）。定義は trial_totals の returned と同じ（最初の成果の次の日〔UTC〕以降に、同じ数え方の依頼をもう 1 回頼んだ人）。
+-- 段 2 からの「また使う割合」（noahTrialGate）を、どの経路が支えているかを見るため。5 人未満の経路は出さない（trial_funnel と同じ経路が並ぶ）。
+WITH tp AS (
+  SELECT e.owner_id, e.via, e.created_at, k.package_id FROM noah_trial_entries e LEFT JOIN noah_trial_channel_packages k ON k.via = e.via
+),
+tf AS (
+  SELECT tp.owner_id, tp.via, tp.package_id,
+         (SELECT MIN(a.finished_at) FROM noah_asks a WHERE a.owner_id = tp.owner_id AND a.created_at >= tp.created_at AND a.state = 'succeeded'
+             AND (tp.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_connections c JOIN noah_package_steps s ON s.ref = c.family_key
+                   WHERE c.id = a.connection_id AND s.package_id = tp.package_id AND s.kind = 'family' AND s.tool = a.tool))) AS at
+    FROM tp
+)
+SELECT tf.via, COUNT(*) AS entered, COUNT(tf.at) AS first_result,
+       SUM(EXISTS (SELECT 1 FROM noah_asks b WHERE b.owner_id = tf.owner_id AND b.created_at >= (tf.at / 86400000 + 1) * 86400000
+           AND (tf.package_id IS NULL OR EXISTS (SELECT 1 FROM noah_connections c JOIN noah_package_steps s ON s.ref = c.family_key
+                 WHERE c.id = b.connection_id AND s.package_id = tf.package_id AND s.kind = 'family' AND s.tool = b.tool)))) AS returned
+  FROM tf GROUP BY tf.via HAVING COUNT(*) >= 5 ORDER BY tf.via;
 --> statement-breakpoint
 -- name: trial_earn
 -- 「稼ぐ・仕事を省く」の棚の、本人からの報告の合計（運営の画面と、本人への公開）。5 人未満のカードは出さない。
