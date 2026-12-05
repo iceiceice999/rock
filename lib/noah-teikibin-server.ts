@@ -3,6 +3,7 @@ import { database, requestUser } from './fund-store';
 import { noahReviewerAccess } from './noah-reviewer';
 import { parseNoahTeikibinFlags } from './noah-teikibin';
 import { createNoahTeikibinStore } from './noah-teikibin-store';
+import { noahTrialStartMonth } from './noah-trial';
 
 /**
  * 定期便の台帳の入口の依存（task 124）。環境変数を読むのは、この file だけ。
@@ -10,10 +11,13 @@ import { createNoahTeikibinStore } from './noah-teikibin-store';
  */
 export function noahTeikibinDependencies() {
   const config = env as unknown as Record<string, string | undefined>;
+  const db = database();
   return {
-    db: database(),
+    db,
     now: Date.now,
     flags: parseNoahTeikibinFlags(config),
+    // 本人の分と有料の差し引きは、300 人の到達を確定した次の月の締めから（docs/noah/trial-300.md の 11 章）。
+    trialStartMonth: () => noahTrialStartMonth(db),
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }

@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 276,
+    "tableCount": 278,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 199,
+    "tableCount": 201,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -140,8 +140,10 @@
       "noah_teikibin_lines",
       "noah_teikibin_months",
       "noah_teikibin_people",
+      "noah_trial_channel_packages",
       "noah_trial_channels",
       "noah_trial_entries",
+      "noah_trial_reach",
       "noah_trial_reports",
       "remote_ai_rate_cards",
       "remote_ai_text_executions",
@@ -226,8 +228,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 48,
-    "latestMigration": "0067_noah_compute_pool.sql",
+    "migrationCount": 49,
+    "latestMigration": "0068_noah_trial_reach.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -356,8 +358,10 @@
           "noah_teikibin_lines",
           "noah_teikibin_months",
           "noah_teikibin_people",
+          "noah_trial_channel_packages",
           "noah_trial_channels",
           "noah_trial_entries",
+          "noah_trial_reach",
           "noah_trial_reports",
           "sky_a2a_agent_connections",
           "sky_activation_codes",
@@ -414,7 +418,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 129
+        "tableCount": 131
       },
       {
         "id": "marketplace",
@@ -607,8 +611,10 @@
         "noah_teikibin_lines",
         "noah_teikibin_months",
         "noah_teikibin_people",
+        "noah_trial_channel_packages",
         "noah_trial_channels",
         "noah_trial_entries",
+        "noah_trial_reach",
         "noah_trial_reports",
         "remote_ai_rate_cards",
         "remote_ai_text_executions",
@@ -687,8 +693,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0067_noah_compute_pool.sql",
-      "tableCount": 199,
+      "expectedAppliedThrough": "0068_noah_trial_reach.sql",
+      "tableCount": 201,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
