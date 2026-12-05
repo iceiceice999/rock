@@ -16,9 +16,20 @@ const bundle = await buildFree({ entryPoints: undefined, stdin: { contents: sour
 void test('stateless chat uses shared quota and deduplicates requests without persisting transcript or model output', async t => {
   let calls = 0, release;
   const tool = { id: 'market:tool:mr-citations', name: '出典整理ツール', summary: '原稿の出典を整理する' };
-  const design = { name: '出典整理', summary: '出典の一覧を作る', input: '公開原稿', outcome: '整理した原稿', acceptance: '出典一覧がある', steps: [{ agentId: tool.id, role: '出典整理', output: '原稿' }] };
+  const design = { name: '出典整理', summary: '出典の一覧を作る', input: '公開原稿', outcome: '整理した原稿', acceptance: '出典一覧がある', workload: 'extract', steps: [{ agentId: tool.id, role: '出典整理', output: '原稿' }] };
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], bindings: { NOAH_CLOUD_KEY: key, NOAH_CLOUD_MODE: 'free' }, durableObjects: { BUDGET: { className: 'TestBudget', useSQLite: true } },
-    serviceBindings: { MODEL: async request => { const value = await request.json(); calls++; assert.equal(value.input.tools, undefined); if (calls === 1) await new Promise(r => { release = r; }); return Response.json({ usage: { prompt_tokens: 100, completion_tokens: 100 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ reply: 'private-model-answer', plan: value.input.messages[0].content.includes(tool.id) ? design : null }) } }] }); } },
+    serviceBindings: { MODEL: async request => {
+      const { input } = await request.json();
+      calls++;
+      assert.equal(input.tools, undefined);
+      const hasCandidate = input.messages[0].content.includes(tool.id);
+      assert.equal(input.response_format.type, 'json_schema');
+      const planFields = input.response_format.json_schema.schema.properties.plan.anyOf[1].properties;
+      assert.ok(planFields.workload.enum.includes(design.workload));
+      assert.deepEqual(planFields.steps.items.properties.agentId.enum, hasCandidate ? [null, tool.id] : [null]);
+      if (calls === 1) await new Promise(r => { release = r; });
+      return Response.json({ usage: { prompt_tokens: 100, completion_tokens: 100 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ reply: 'private-model-answer', plan: hasCandidate ? design : null }) } }] });
+    } },
   }));
   t.after(() => mf.dispose());
   const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
