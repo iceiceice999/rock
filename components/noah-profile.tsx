@@ -2,10 +2,10 @@
 import { noahSignInHref } from '@/lib/noah-navigation';
 import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
-import { noahCompanionImage, NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
+import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
 import entrance from './noah-entrance.module.css';
@@ -22,7 +22,7 @@ import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
-export default function NoahProfile({ fromCompanion = false, showAgents = false }: { fromCompanion?: boolean; showAgents?: boolean } = {}){
+export default function NoahProfile({ fromCompanion = false, cloud, ownerNavigation }: { fromCompanion?: boolean; cloud?: ReactNode; ownerNavigation?: ReactNode } = {}){
   const { t } = useNoahLocale();
   const surface = useNoahSurface();
   const state = useNoahProfile();
@@ -38,7 +38,7 @@ export default function NoahProfile({ fromCompanion = false, showAgents = false 
     </main>;
   }
   return <section className={styles.page} data-noah-profile aria-label={t('プロフィール')}>
-    <NoahProfileHero displayName={displayName} avatar={state.profile?.avatar} companionImage={noahCompanionImage(state.profile?.companion?.characterId)} homeHref={surface ? null : undefined} embedded>
+    <NoahProfileHero displayName={displayName} avatar={state.profile?.avatar} homeHref={surface ? null : undefined}>
       {state.profile?.available && <button type="button" className={styles.appearanceToggle} aria-expanded={editingAppearance} aria-controls="profile-appearance" onClick={() => setEditingAppearance(open => !open)}>
         <Pencil size={15} aria-hidden="true" />{t('プロフィールを編集')}
       </button>}
@@ -56,8 +56,10 @@ export default function NoahProfile({ fromCompanion = false, showAgents = false 
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
-    {showAgents && state.profile && <AuthoredAgents key={state.profile.ownerScope}
+    {state.profile && <AuthoredAgents key={state.profile.ownerScope}
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+    {cloud}
+    {ownerNavigation}
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>

@@ -7,8 +7,8 @@ import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
 import { legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
-import { noahManagementGroups, type NoahManagementView } from '@/components/noah-management-groups';
-import NoahManagementPage, { NoahManagementSignIn } from '@/components/noah-management-page';
+import { noahManagementGroups, noahProfileCloudItems, type NoahManagementView } from '@/components/noah-management-groups';
+import NoahManagementPage, { NoahManagementSignIn, NoahProfileCloud, NoahProfileOwnerNavigation } from '@/components/noah-management-page';
 import NoahWorkPage from '@/components/noah-work-page';
 import NoahSaved from '@/components/noah-saved';
 import NoahLibrary from '@/components/noah-library';
@@ -37,9 +37,10 @@ type Props = {
   searchParams: Promise<NoahPageParams>;
 };
 
-export async function generateMetadata({ params }: Pick<Props, 'params'>) {
-  const { group } = await params;
-  const title = noahManagementGroups.find(item => item.id === group)?.label;
+export async function generateMetadata({ params, searchParams }: Props) {
+  const [{ group }, query] = await Promise.all([params, searchParams]);
+  const title = group === 'cloud' && query.view === 'profile'
+    ? 'プロフィール' : noahManagementGroups.find(item => item.id === group)?.label;
   return { title: title ? `${title} — Noah` : 'Noah', robots: { index: false, follow: false } };
 }
 
@@ -75,7 +76,6 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
         </NoahUsageDashboard>
       </>;
     }
-    case 'profile': return <NoahProfile showAgents />;
     case 'settings': return <FreeCloudSettings />;
     case 'esim': return <EsimCatalogPage />;
     case 'status': return <NoahCloudConnectionStatus />;
@@ -104,6 +104,13 @@ export default async function Page({ params, searchParams }: Props) {
     ? await requestUser(new Request(new URL('/noah/manage/cloud', NOAH_PUBLIC_ORIGIN), { headers: await headers() }))
         .catch(() => null)
     : null;
+  if (view === 'profile') {
+    const cloudView = noahProfileCloudItems.find(([key]) => key === query.cloud)?.[0] ?? 'usage';
+    return <NoahProfile
+      cloud={<NoahProfileCloud view={cloudView}>{managementPanel(cloudView, query)}</NoahProfileCloud>}
+      ownerNavigation={owner ? <NoahProfileOwnerNavigation /> : undefined}
+    />;
+  }
   return <NoahManagementPage groupId={category.id} view={view} showOwnerNav={Boolean(owner)}>
     {ownerView && !owner
       ? <NoahManagementSignIn href={noahSignInHref(noahOwnerManagementHref(ownerView, query))} />

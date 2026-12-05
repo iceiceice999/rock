@@ -88,7 +88,7 @@ void test('management usage reads personal history on demand and displays separa
   assert.equal(panel.find('meter').length, 0);
 });
 
-void test('profile keeps appearance editing and omits registration and settings', () => {
+void test('profile puts authored agents before cloud and keeps appearance editing available', () => {
   const ui = screen({ modules: {
     './use-noah-profile': { useNoahProfile: () => ({ profile: {
       ownerScope: 'fixture', available: true, fields: { displayName: 'Noah User', name: 'Private Legal Name' },
@@ -96,16 +96,16 @@ void test('profile keeps appearance editing and omits registration and settings'
     } }) },
     './noah-profile-readiness': { default: () => null },
   } });
-  const page = ui.mount('components/noah-profile.tsx', {});
+  const page = ui.mount('components/noah-profile.tsx', { cloud: 'Cloud panel fixture' });
   const [heading] = page.find('header');
-  assert.match(page.text(heading), /作品一覧/);
+  assert.match(page.text(heading), /PORTFOLIO/);
   assert.match(page.text(heading), /プロフィール/);
   assert.match(page.text(heading), /Noah User/);
   assert.doesNotMatch(page.text(heading), /Private Legal Name/);
   assert.ok(page.find('button', 'プロフィールを編集').length);
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
-  assert.doesNotMatch(page.text(), /作成したAgent|無料クラウド枠/);
+  assert.match(page.text(), /作成したAgent[\s\S]*Cloud panel fixture/);
   assert.ok(page.find('button', 'プロフィールを共有').length);
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);
   assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
@@ -126,6 +126,17 @@ void test('management categories render their selected content with navigation o
     assert.deepEqual(page.find('a').filter(link => link.props['aria-current'] === 'page').map(link => link.props.href), [`/noah/manage/${groupId}?view=${view}`]);
     assert.match(page.text(), /Selected panel/);
   }
+});
+
+void test('profile cloud switches four panels without leaving the portfolio', () => {
+  const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
+  const page = ui.mount('components/noah-management-page.tsx#NoahProfileCloud', { view: 'settings', children: 'Selected settings' });
+  const links = page.find('a');
+  const destinations = links.map(link => new URL(link.props.href, 'https://avoado.si'));
+  assert.deepEqual(destinations.map(url => url.searchParams.get('cloud')), ['usage', 'settings', 'esim', 'status']);
+  assert.ok(destinations.every(url => url.pathname === '/noah/manage/cloud' && url.searchParams.get('view') === 'profile' && url.hash === '#profile-cloud'));
+  assert.equal(links.filter(link => link.props['aria-current'] === 'page')[0], links[1]);
+  assert.match(page.text(), /Selected settings/);
 });
 
 void test('only the owner management panel offers agent management links on the cloud path', () => {
