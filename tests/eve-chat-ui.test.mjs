@@ -7,7 +7,7 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, starter, locale } = {}) {
+function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -23,7 +23,7 @@ function setup({ saved = [], failedSave = false, failedReply = false, confirm = 
     if (url.includes('/drafts/')) { assert.equal(body.content.rights, false); assert.equal(body.content.manifest.name, plan.name); assert.equal('messages' in body.content, false); return { body: {} }; }
     if (failedReply) return { status: 429, body: { error: '利用枠が埋まっています' } };
     if (confirm && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
-    return { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } };
+    return { body: { ownerScope: scope, reply: replyPlan ? '案を作りました。' : '何を成果として受け取りたいですか？', plan: replyPlan, candidates: [] } };
   } });
   return { ui, storage, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, starter }) };
 }
@@ -40,6 +40,44 @@ void test('reading an exported design permits review before a build is sent', as
   await page.click('この設計で自分用Agentを作る');
   assert.equal(ui.calls.at(-1).url, '/api/noah/personal-agents');
 });
+void test('pasted prose previews a personal design and builds only after a second click', async () => {
+  const pasted = '打ち合わせのメモを渡すと、担当者ごとにタスクを整理して一覧にする。担当者が書かれていることを確認する。';
+  const proposed = { ...plan, steps: [{ ...plan.steps[0], agentId: 'market:tool:suggested' }] };
+  const { ui, page, storage } = setup({ replyPlan: proposed });
+  await page.flush();
+  await page.click('設計を読み込む');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-design-text'), pasted);
+  assert.ok(ui.calls.every(request => request.method === 'GET'));
+  await page.submit(page.find('form').find(node => node.props.id === 'eve-design-import'));
+  await page.flush();
+  const posted = ui.calls.filter(request => request.method === 'POST');
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].url, '/api/noah/eve-chat');
+  assert.equal(posted[0].body.confirm, true);
+  assert.ok(posted[0].body.messages[0].content.endsWith(pasted));
+  assert.deepEqual([...storage.values()].at(-1).messages[0].plan, plan);
+  assert.ok(!JSON.stringify([...storage.values()]).includes(pasted));
+  assert.match(page.text(), /議事録/);
+  assert.ok(page.text().indexOf(plan.steps[0].output) < page.text().indexOf('この設計で自分用Agentを作る'));
+  await page.click('この設計で自分用Agentを作る');
+  assert.equal(ui.calls.at(-1).url, '/api/noah/personal-agents');
+});
+
+void test('a clarification keeps the pasted design editable and creates no agent', async () => {
+  const { ui, page, storage } = setup({ replyPlan: null });
+  await page.flush();
+  await page.click('設計を読み込む');
+  const source = 'いい感じのAgentがほしい。';
+  const field = () => page.find('textarea').find(node => node.props.id === 'eve-design-text');
+  await page.change(field(), source);
+  await page.submit(page.find('form').find(node => node.props.id === 'eve-design-import'));
+  await page.flush();
+  assert.equal(field().props.value, source);
+  assert.match(page.text(), /何を成果として受け取りたいですか/);
+  assert.equal(storage.size, 0);
+  assert.ok(!ui.calls.some(request => request.url === '/api/noah/personal-agents'));
+});
+
 void test('club agenda link opens an editable conversation, keeps earlier work, and resumes local edits', async () => {
   const earlier = { ...local.newEveChat(scope), draft: 'A different unfinished question' };
   const starter = 'club-agenda';
