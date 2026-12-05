@@ -1,6 +1,6 @@
 # Noah — 願いの入口
 
-なぜこの形かは [設計書](../noah/wish-design-20261204.md)。実装は [task 157](../../codex/tasks/157-noah-wish-home.md)。
+なぜこの形かは [設計書](../noah/wish-design-20261204.md)。実装は [task 171](../../codex/tasks/171-noah-wish-home.md)。
 
 ## 1. 書式（04 §3）
 

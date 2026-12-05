@@ -23,8 +23,6 @@
 
 ## 10 番台: eSIM（配布できるもの）
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 10 | [10-esim-provider-research.md](10-esim-provider-research.md) | ARF 対応 MVNE 候補比較と RFQ 質問票 | |
 | 11 | [11-esim-first-live.md](11-esim-first-live.md) | eSIM発行・導入証明 → 端末利用権 → Eve／Noahへ。回線月額の照合 | ✅ [標準導入・仕事別料金・公開試用](../../docs/structure/03-esim.md#esimから最初の仕事まで)を設計（[PR #35](https://github.com/iceiceice999/rock/pull/35)）。実回線・実機・本番請求の通し受入は未完了。✅ Noahの0円模擬回線・成果受取（PR #378）。運営Dockの指定配給・本人受取（模擬環境）と朝9時の開発指示 ✅ [#382](https://github.com/k999ln/rock/pull/382)。✅ 住所登録・ロット在庫・通知Agent・定期配給を模擬回線で検証（[PR #387](https://github.com/k999ln/rock/pull/387)）。✅ 購入履歴から設定を再開し、利用権を照合して案内（[PR #389](https://github.com/k999ln/rock/pull/389)）。✅ 登録情報再利用の共通同意説明・6言語・現行版同意の実効化（[PR #96](https://github.com/iceiceice999/rock/pull/96)、未公開。実申込・OAuth直接取込みは未受入）  ✅ SORACOM問い合わせ送信記録の復元（[PR #182](https://github.com/iceiceice999/rock/pull/182)、回線発行は未受入） |
 | 12 | [12-android-carrier-client.md](12-android-carrier-client.md) | carrier privileges を使う Android client と Play 自動導入 | |
@@ -32,8 +30,6 @@
 
 ## 20 番台: mii
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 20 | [20-mii-architecture-research.md](20-mii-architecture-research.md) | Tower/Hub/表示層の部品候補・工場・BOM の調査（価格は決めない） | |
 | 21 | [21-mii-motion-parallax-prototype.md](21-mii-motion-parallax-prototype.md) | Gen1 試作: 1 プロジェクター＋1 壁＋頭追跡 | 成人研修比較キット・匿名fixture追加。17試験成功、実追跡・実機・参加者未受入。[PR #80](https://github.com/iceiceice999/rock/pull/80) |
 | 22 | [22-mii-hardware-profile.md](22-mii-hardware-profile.md) | targets/avocado-mini → targets/mii、4 筐体（column/puck/slot/**ceiling**）の profile 記述 | |
@@ -41,8 +37,6 @@
 
 ## 30 番台: RockstarOS 共通層
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 30 | [30-account-continuity.md](30-account-continuity.md) | 別端末で同じ Job / 会話を続ける契約とテスト | |
 | 31 | [31-hardware-profiles.md](31-hardware-profiles.md) | phone / pro / pixel-native profile と Buildroot・Android 系の対応表 | |
 | 32 | [32-service-template-first-three.md](32-service-template-first-three.md) | サービス書式で最初の 3 枚（ヨガ・工場保守・請求書） | |
@@ -54,14 +48,10 @@
 
 ## 40 番台: 統合
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 40 | [40-jennifer-into-amc.md](40-jennifer-into-amc.md) | Jennifer のコード・docs・data を AMC へ統合 | |
 
 ## 60番台: Noah公開
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 69 | [69-noah-public-timeline.md](69-noah-public-timeline.md) | 統合タイムラインの公開とGit保存 | ✅ 公開v144・ヘッダー検証済み・[PR #319](https://github.com/k999ln/rock/pull/319) |
 
 | 70 | [70-noah-route-unification.md](70-noah-route-unification.md) | 旧画面とNoahの統合・404修正 | ✅ 公開版149・Eveヘッダー確認済み・[PR #320](https://github.com/k999ln/rock/pull/320) |
@@ -111,8 +101,6 @@
 
 ## 本人の追加指示
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 138 | [138-cross-chat-sync.md](138-cross-chat-sync.md) | 別チャット・未マージPR・miiの差分を最新設計/コードへ統合 | ✅ 統合・全体verify成功・VS Code確認 [PR #80](https://github.com/iceiceice999/rock/pull/80)。第243版の公開・スマホとPCでの確認済み。第244版までの[照合 #83](https://github.com/iceiceice999/rock/pull/83)、[共有Word 3冊](../../docs/README.md#共有word-3冊)の収録 [PR #88](https://github.com/iceiceice999/rock/pull/88)。✅ 第258版のREADME・画面設計・実装の照合 [PR #103](https://github.com/iceiceice999/rock/pull/103)。12月4日の保存差分は [PR #174](https://github.com/iceiceice999/rock/pull/174) ✅ [12月3日版の統合設計書・32機能の進捗](../../docs/assets/avokado-system-design-20261203.pdf)（[PR #180](https://github.com/iceiceice999/rock/pull/180)）。  ✅ Spiderの巡回・通知の更新 [PR #183](https://github.com/iceiceice999/rock/pull/183) ✅ 未反映差分を統合 [PR #185](https://github.com/iceiceice999/rock/pull/185)（公開前検証中）。  ✅ 完成PRの追補統合 [PR #188](https://github.com/iceiceice999/rock/pull/188)、検証中。  ✅ 最終運用修正 [PR #193](https://github.com/iceiceice999/rock/pull/193)、検証中。  ✅ 保存差分52件の再照合 [PR #198](https://github.com/iceiceice999/rock/pull/198)。 |
 | 133 | [133-workspace-consolidation.md](133-workspace-consolidation.md) | 最新mainとローカル作業をavokdoへ一本化 | ✅ ファイル統合・型・lint・17試験成功。VS Codeはavokado統合版1ウインドウを確認、[PR #80](https://github.com/iceiceice999/rock/pull/80) |
 | 134 | [134-noah-revenue-pack.md](134-noah-revenue-pack.md) | 本人用収益Agent・無料クラウド直接接続 | 3担当無料推論・Pixel Wi-Fi起動を受入。クラウド実行器6試験通過。最新版はtask132、統合 [PR #80](https://github.com/iceiceice999/rock/pull/80) |
@@ -130,8 +118,6 @@
 
 本人の決定（11-19〜21。[07](../../docs/structure/07-decisions-from-minutes.md)）: 領域ごとのパッケージ、1 つの仕事を最後までやる組合せ、今動かせる物だけ、入口の棚は「稼ぐ・仕事を省く」「教育」「暮らし」、無料は 6 枚までつなげる、まず 300 人に試してもらう。設計は [docs/noah/spec-110-shelf.md](../../docs/noah/spec-110-shelf.md)（110〜113 が、同じ仕様書の章を分けて使う）と [docs/noah/trial-300.md](../../docs/noah/trial-300.md)（114）。型契約と参照実装は docs/contracts/noah-shelf-v1.ts、試験は docs/design-validation/noah/noah-shelf.test.mjs と validate-noah-shelf-v1.py。
 
-| 順 | ローンチ | # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- | --- | --- |
 | 1 | L5・L8 に足す | 110 | [110-noah-shelf.md](110-noah-shelf.md) | 棚とカード: カードの形、載せる条件（今動かせる物だけ）、運営が動かして確かめる、`/noah/ready` の棚、運営の画面 |✅ [#353](https://github.com/k999ln/rock/pull/353) |
 | 2 | —（出した後） | 111 | [111-noah-shelf-rank.md](111-noah-shelf-rank.md) | 実績の並び（学習なし）、見せた記録、カードをタイムラインへ流す |✅ [#355](https://github.com/k999ln/rock/pull/355) |
 | 2 | —（出した後） | 112 | [112-noah-package-chains.md](112-noah-package-chains.md) | 家の端末のカード、工程をつなぐカード、札の候補、工程の計画へのつなぎ | |
@@ -143,8 +129,6 @@
 
 ## Agent収集
 
-| # | ファイル | 一言 | 状態 |
-| --- | --- | --- | --- |
 | 120 | [120-noah-agent-collection.md](120-noah-agent-collection.md) | 4出所のAgent継続収集・再開・Noahへの自動掲載 | ✅ 継続収集と公開MCP接続を現mainへ統合。[PR #7](https://github.com/iceiceice999/rock/pull/7) でSites205の接続→実処理→保存→再表示を本番受入。全掲載Agentの実行受入は残り。収集の運用残件はtask125-scout |
 | 121 | [121-noah-collect-more.md](121-noah-collect-more.md) | 集める場所を増やす（HN・GitHub MCP・HF MCP Space・npm・Docker・awesome一覧・Smithery、Codexが読むX/Reddit/Bluesky）・新しく使いやすい順・握手済みの系列を一覧へ自動で入れる | ✅ #385（本番の配備は Codex）。✅ 成人向けAgentの掲載と検索 [PR #156](https://github.com/iceiceice999/rock/pull/156)。✅ 顔の差し替えを含む掲載と用途別検索 [PR #157](https://github.com/iceiceice999/rock/pull/157) |
 | 122 | [122-noah-business-blueprints.md](122-noah-business-blueprints.md) | 稼ぎ方の設計図（分類表から433件・工程の種類と理由・確かめたエージェントだけ当てる・アカウントを作る順・Eveが作る物・稼いだ分だけの予算・続けるか止めるか） | 1段目 #391 ／ ✅ 何を待つか・工程の段・審査者の説明画面 [PR #25](https://github.com/iceiceice999/rock/pull/25)・[旧 PR #424](https://github.com/k999ln/rock/pull/424) |
@@ -184,14 +168,20 @@
 
 | 148 | [148-company-order-intake.md](148-company-order-intake.md) | 会社のサイトに、仕事を受ける入口（会社受注の受付）を作る。第 1 段は、受付・運営の画面・利用者の「届いています」まで。お金は動かさない | 未着手。決めは [docs/noah/decisions-delegated-20261204.md](../../docs/noah/decisions-delegated-20261204.md) |
 
-| 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 未着手 |
+| 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-04）。親・子・版をたどる関数（`lib/noah-lineage.ts`）まで。画面・冬眠の印は未着手。PR #207 |
 
-| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 未着手 |
+| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 一部（2026-12-04）。カードの入れ物の決まりと色の式（`lib/noah-profile-card.ts`）まで。保存・画面・390/1280 の確かめは未着手。PR #206 |
+
+| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
 
 | 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
 
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
+| 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品・Noah との接続・重要な項目の保存先は未実装 |
+| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 
-| 157 | [157-noah-wish-home.md](157-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
+
+| 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |
