@@ -5,6 +5,7 @@ import { readSkyStripeConfig, skyStripe, SkyPaymentError, type SkyStripeConfig, 
 import { verifyStripeSignature } from '../services/sky-billing/src/stripe-signature.ts';
 import type { SkyToolPackage } from './sky-tool-package.ts';
 import { includedSkyPackage } from './sky-package-entitlement.ts';
+import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-connection.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Runtime = Record<string, unknown>;
@@ -16,6 +17,7 @@ const commerceMethods = new Map<string, readonly string[]>([
   ['reconcile', ['POST']],
   ['refund', ['POST']],
   ['webhook', ['POST']],
+  ['agent', ['POST']],
 ]);
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const string = (value: unknown, max = 256) => {
@@ -55,6 +57,7 @@ export function skyCommerce(
   config: SkyStripeConfig,
   fetcher: typeof fetch = fetch,
   serviceOfferProfiles?: string,
+  connection?: ReturnType<typeof skyPurchaseConnection>,
 ) {
   const store = skyCommerceStore(db);
   const stripe = skyStripe(config, fetcher);
@@ -70,6 +73,8 @@ export function skyCommerce(
   }
   async function purchaseView(order: CommerceOrder, seller = false) {
     const manifest = await store.access(order);
+    const connectionState = seller ? null : await store.connectionDecision(order.id);
+    const connected = !!manifest && connectionState === 'connected';
     return {
       id: order.id, packageKey: order.packageKey, name: order.name, amountMinor: order.amountMinor,
       commissionMinor: order.commissionMinor, currency: order.currency, status: order.status,
@@ -78,10 +83,11 @@ export function skyCommerce(
       checkoutUrl: !seller && order.status === 'pending' ? order.checkoutUrl : null,
       termsUrl: order.termsUrl, refundPolicy: order.refundPolicy,
       access: Boolean(manifest) && !seller, endpointUrl: !seller && manifest ? manifest.adapter.endpointUrl : null,
+      connected, connectionFailed: order.status === 'failed' && connectionState === 'declined',
       releaseManifestSha256: !seller && manifest?.source.artifact?.runtime ? order.manifestSha256 : null,
     };
   }
-  async function verifyIntent(order: CommerceOrder, intent: StripePaymentIntent) {
+  function assertIntent(order: CommerceOrder, intent: StripePaymentIntent) {
     if (intent.livemode !== (config.mode === 'live') || intent.metadata?.order_id !== order.id ||
       intent.amount !== order.amountMinor || intent.currency !== order.currency ||
       intent.application_fee_amount !== order.commissionMinor ||
@@ -89,6 +95,9 @@ export function skyCommerce(
       intent.transfer_data?.amount != null ||
       (order.paymentIntentId && intent.id !== order.paymentIntentId))
       throw new SkyPaymentError('支払い情報が注文と一致しません。', 409);
+  }
+  async function verifyIntent(order: CommerceOrder, intent: StripePaymentIntent) {
+    assertIntent(order, intent);
     if (intent.status !== 'succeeded' || intent.amount_received !== order.amountMinor) return null;
     const charge = typeof intent.latest_charge === 'object' ? intent.latest_charge : null;
     if (!charge || charge.paid !== true || charge.amount !== order.amountMinor || charge.currency !== order.currency ||
@@ -96,6 +105,31 @@ export function skyCommerce(
       charge.livemode !== (config.mode === 'live') || objectId(charge.payment_intent) !== intent.id)
       throw new SkyPaymentError('入金の確認がまだ完了していません。時間をおいて確認してください。', 409);
     return charge;
+  }
+  async function settleConnectedOrder(order: CommerceOrder, intent: StripePaymentIntent) {
+    assertIntent(order, intent);
+    if (intent.capture_method !== 'manual' || intent.metadata?.akira_connect !== 'required')
+      throw new SkyPaymentError('接続後に確定する決済情報が一致しません。', 409);
+    if (intent.status !== 'requires_capture' || order.status !== 'pending') return intent;
+    if (intent.amount_capturable !== order.amountMinor || intent.amount_received !== 0)
+      throw new SkyPaymentError('仮売上の金額が注文と一致しません。', 409);
+
+    let decision = await store.connectionDecision(order.id);
+    if (!decision) {
+      const item = await store.package(order.packageKey);
+      const eligible = item?.installable === 1 && item.manifestSha256 === order.manifestSha256 &&
+        item.userId === order.sellerUserId;
+      const manifest = eligible ? JSON.parse(item.manifest) as SkyToolPackage : null;
+      let connected = false;
+      if (connection && manifest?.adapter.connectionType === 'mcp_streamable_http' && manifest.adapter.endpointUrl === connection.endpoint) {
+        try { await connectSkyPurchaseAgent(connection, order); connected = true; }
+        catch { /* A failed connection cannot authorize capture. */ }
+      }
+      decision = await store.decideConnection(order.id, connected);
+    }
+    if (decision === 'declined') return stripe.cancelPaymentIntent(intent.id, order.id);
+    if (decision !== 'connected') throw new SkyPaymentError('接続結果を照合できません。', 503);
+    return stripe.capturePaymentIntent(intent.id, order.id, order.amountMinor);
   }
   async function sync(order: CommerceOrder, eventId = `check:${crypto.randomUUID()}`, providedSession?: StripeCheckoutSession) {
     if (!providedSession && !order.sessionId) return order;
@@ -107,7 +141,18 @@ export function skyCommerce(
       throw new SkyPaymentError('支払い情報が注文と一致しません。', 409);
     await store.attachSession(order.id, session.id, session.url ?? null);
     const intentId = objectId(session.payment_intent);
-    const intent = intentId ? await stripe.retrievePaymentIntent(intentId) : null;
+    let intent = intentId ? await stripe.retrievePaymentIntent(intentId) : null;
+    if (intent && intent.id !== intentId) throw new SkyPaymentError('支払い情報が注文と一致しません。', 409);
+    const connectFirst = session.metadata?.akira_connect === 'required' || intent?.metadata?.akira_connect === 'required' || intent?.capture_method === 'manual';
+    if (intent && connectFirst) {
+      if (session.status !== 'complete' || session.metadata?.akira_connect !== 'required')
+        throw new SkyPaymentError('Stripeでの仮売上を確認できません。', 409);
+      intent = await settleConnectedOrder(order, intent);
+      if (intent.id !== intentId) throw new SkyPaymentError('支払い情報が注文と一致しません。', 409);
+      // Capture responses can return a charge ID without the expanded evidence.
+      if (intent.status === 'succeeded' && typeof intent.latest_charge === 'string')
+        intent = await stripe.retrievePaymentIntent(intent.id);
+    }
     let next: CommerceStatus = 'pending';
     let receipt: string | null = null;
     let refundedMinor = order.refundedMinor;
@@ -119,10 +164,11 @@ export function skyCommerce(
         if (charge.refunded || charge.amount_refunded === order.amountMinor) next = 'refunded';
         else if (charge.disputed) next = 'disputed';
         else if ((charge.amount_refunded ?? 0) > 0) next = 'partially_refunded';
-        else if (session.payment_status === 'paid') next = 'paid';
+        else if (connectFirst ? await store.connectionDecision(order.id) === 'connected' : session.payment_status === 'paid') next = 'paid';
       }
     }
     if (next === 'pending' && session.status === 'expired') next = 'expired';
+    if (next === 'pending' && connectFirst && intent?.status === 'canceled') next = 'failed';
     return store.record(order, next, eventId, intent?.id ?? null, receipt, refundedMinor);
   }
   return {
@@ -148,12 +194,16 @@ export function skyCommerce(
         offers, sales: await Promise.all(sales.map((order) => purchaseView(order, true))),
       };
     },
-    async onboard(userId: string) {
-      const seller = await store.reserveSeller(userId, config.mode);
+    async onboard(userId: string, email: unknown) {
+      const existing = await store.seller(userId, config.mode);
+      if (existing?.accountId) return stripe.createAccountLink(existing.accountId);
+      const contact = string(email, 254);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(contact)) throw new SkyPaymentError('Stripeに登録するメールを確認してください。', 400);
+      const seller = existing ?? await store.reserveSeller(userId, config.mode);
       if (!seller.accountId) {
         if (Date.now() - seller.createdAt > 20 * 60 * 60 * 1000)
           throw new SkyPaymentError('受取先の登録結果をStripeで確認してください。新しい口座は作成しません。', 409);
-        const account = await stripe.createAccount(`sky-seller:${seller.id}`);
+        const account = await stripe.createAccount(`sky-seller:${seller.id}`, contact);
         await store.attachAccount(seller.id, account.id);
       }
       const attached = (await store.seller(userId, config.mode))!;
@@ -184,6 +234,8 @@ export function skyCommerce(
     async checkout(userId: string, input: Record<string, unknown>) {
       const packageKey = string(input.packageKey);
       const item = await validPackage(packageKey);
+      const managed = item.definition.adapter.connectionType === 'mcp_streamable_http' &&
+        item.definition.adapter.endpointUrl === connection?.endpoint;
       if (await isIncludedInActiveServiceOffer(userId, packageKey))
         throw new SkyPaymentError('このPackageは有効なSIM/eSIM利用権に含まれています。別購入は不要です。Cloud実行等に別料金がかかる場合は、依頼前に見積を確認してください。', 409);
       const offer = await store.offer(packageKey, config.mode);
@@ -215,7 +267,8 @@ export function skyCommerce(
       if (Date.now() - order.createdAt > 20 * 60 * 60 * 1000)
         throw new SkyPaymentError('この注文の決済結果を確認できません。提供者へ注文番号を伝えてください。', 409);
       const session = await stripe.createCheckout({ id: order.id, packageKey, name: order.name, amountMinor: order.amountMinor,
-        currency: order.currency, commissionMinor: order.commissionMinor, accountId: order.accountId }, `sky-checkout:${order.id}`);
+        currency: order.currency, commissionMinor: order.commissionMinor, accountId: order.accountId,
+        connectBeforeCapture: managed }, `sky-checkout:${order.id}`);
       await store.attachSession(order.id, session.id, session.url ?? null);
       if (!session.url) throw new SkyPaymentError('支払い画面を取得できませんでした。購入履歴から確認してください。', 503);
       return { url: session.url, orderId: order.id };
@@ -228,6 +281,18 @@ export function skyCommerce(
       if (!order || order.mode !== config.mode || order.buyerUserId !== userId)
         throw new SkyPaymentError('購入が見つかりません。', 404);
       return purchaseView(await sync(order));
+    },
+    async agent(userId: string, orderId: string, name: string, args: unknown) {
+      const order = await store.order(orderId);
+      if (!order || order.mode !== config.mode || order.buyerUserId !== userId)
+        throw new SkyPaymentError('購入が見つかりません。', 404);
+      const manifest = await store.access(order);
+      if (!connection || manifest?.adapter.connectionType !== 'mcp_streamable_http' || manifest.adapter.endpointUrl !== connection.endpoint ||
+        await store.connectionDecision(order.id) !== 'connected')
+        throw new SkyPaymentError('この購入でAgentを実行できません。', 403);
+      if (!args || typeof args !== 'object' || Array.isArray(args)) throw new SkyPaymentError('Agentの入力を確認してください。', 400);
+      try { return await connectSkyPurchaseAgent(connection, order, { name, args: args as Record<string, unknown> }); }
+      catch { throw new SkyPaymentError('Agentとの接続を確認できませんでした。', 502); }
     },
     async refund(userId: string, orderId: string) {
       let order = await store.order(orderId);
@@ -289,7 +354,7 @@ export function skyCommerce(
   };
 }
 
-export async function handleSkyCommerce(request: Request, action: string, db: Database, runtime: Runtime, fetcher: typeof fetch = fetch) {
+export async function handleSkyCommerce(request: Request, action: string, db: Database, runtime: Runtime, fetcher: typeof fetch = fetch, agentFetcher: typeof fetch = fetch) {
   const methods = commerceMethods.get(action);
   if (!methods) return json({ error: '操作が見つかりません。' }, 404);
   if (!methods.includes(request.method))
@@ -312,6 +377,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       typeof runtime.ROCKSTAR_SERVICE_OFFER_PROFILES === 'string'
         ? runtime.ROCKSTAR_SERVICE_OFFER_PROFILES
         : undefined,
+      skyPurchaseConnection(runtime, agentFetcher),
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();
@@ -328,11 +394,12 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
     if (request.method === 'GET' && action === 'seller') return json({ configured: true, mode: config.mode, ...await commerce.seller(userId) });
     if (request.method === 'GET' && action === 'purchases') return json({ configured: true, mode: config.mode, purchases: await commerce.purchases(userId) });
     const input = await body(request);
-    if (action === 'seller' && input.action === 'onboard') return json(await commerce.onboard(userId));
+    if (action === 'seller' && input.action === 'onboard') return json(await commerce.onboard(userId, input.email));
     if (action === 'offers') return json({ offer: await commerce.saveOffer(userId, input) });
     if (action === 'checkout') return json(await commerce.checkout(userId, input));
     if (action === 'reconcile') return json({ purchase: await commerce.reconcile(userId, string(input.orderId)) });
     if (action === 'refund') return json({ purchase: await commerce.refund(userId, string(input.orderId)) });
+    if (action === 'agent') return json({ result: await commerce.agent(userId, string(input.orderId), string(input.tool, 128), input.args) });
     return json({ error: '操作が見つかりません。' }, 404);
   } catch (error) {
     if (error instanceof SkyPaymentError) return json({ error: error.message }, error.status);

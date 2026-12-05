@@ -65,6 +65,15 @@ export async function putValue(key: AutofillKey, raw: string): Promise<boolean> 
   return true;
 }
 
+/** Apply a set of validated ordinary values in one Chrome storage write. */
+export async function putBasicValues(values: AutofillVault): Promise<void> {
+  const store = chrome.storage.local;
+  const vault = clean((await store.get('vault')).vault);
+  const basic = Object.fromEntries(Object.entries(vault).filter(([key]) => autofillKey(key) && autofillTier(key) === 'basic'));
+  const updates = Object.fromEntries(Object.entries(values).filter(([key]) => autofillKey(key) && autofillTier(key) === 'basic'));
+  await store.set({ vault: { ...basic, ...updates } });
+}
+
 export async function getPending(): Promise<PendingItem[]> {
   const [local, session] = await Promise.all([chrome.storage.local.get('pending'), chrome.storage.session.get('pending')]);
   const list = [...((local.pending as PendingItem[] | undefined) ?? []), ...((session.pending as PendingItem[] | undefined) ?? [])];

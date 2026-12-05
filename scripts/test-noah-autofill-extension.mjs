@@ -76,6 +76,7 @@ try {
     name: 'my-card.vcf', mimeType: 'text/vcard', buffer: Buffer.from(buffer),
   });
   await options.setViewportSize({ width: 390, height: 850 });
+  await options.getByText('連絡先ファイルを使う', { exact: true }).click();
   await chooseCard(card);
   await options.getByText('連絡先を下の欄に反映しました。', { exact: false }).waitFor();
   assert.equal(await options.locator('[name=fullName]').inputValue(), '試験 花子');
@@ -140,6 +141,27 @@ try {
     settings: { enabled: true, learnBasic: true, inlineSuggest: true, companionConnected: false },
   });
   report.agentExport = 'JSON download contained only the feature switches and connection status';
+
+  await options.evaluate(() => {
+    chrome.permissions.request = async ({ permissions }) => permissions.includes('nativeMessaging');
+    chrome.runtime.sendNativeMessage = async (host, request) => {
+      if (host !== 'si.avoado.noah.contacts' || request.type !== 'read-my-card') throw new Error('unexpected host request');
+      return { status: 'ok', values: { fullName: '連絡 試験', email: 'apple-card@example.test', passportNumber: 'ignored' } };
+    };
+  });
+  await options.getByRole('button', { name: '自分のカードを読み込んで保存' }).click();
+  await options.getByText('自分のカードから 2 項目を保存しました。').waitFor();
+  assert.equal(await options.locator('[name=email]').inputValue(), 'apple-card@example.test');
+  state = await stored();
+  assert.equal(state.local.vault.email, 'apple-card@example.test');
+  assert.equal(state.local.vault.phone, '090-0000-1234');
+  assert.equal(state.session.vault.passportNumber, 'TS0000001');
+  await (await worker()).evaluate(async () => {
+    const { vault } = await chrome.storage.local.get('vault');
+    delete vault.fullName;
+    await chrome.storage.local.set({ vault: { ...vault, email: 'hanako@example.test' } });
+  });
+  report.appleContacts = 'one click applied a synthesized native reply, preserving fields absent from My Card and all sensitive fields';
 
   // 3. 渡航フォーム: 普通の項目だけ先に入る。パスポートは、送り先を見せて、本人が押してから入る。
   const travel = await context.newPage();
