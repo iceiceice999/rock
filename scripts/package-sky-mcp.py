@@ -10,6 +10,9 @@ sources = [
     root / 'toolkits/spider-guard',
     root / 'toolkits/mr',
     root / 'toolkits/fashion-brand-ops',
+    # Device-repair agents run as Sky Tool SDK local tools beside the connector.
+    root / 'toolkits/noah-print-queue',
+    root / 'toolkits/sky-tool-sdk',
 ]
 
 buffer = BytesIO()

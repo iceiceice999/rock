@@ -1,5 +1,5 @@
 ---
-description: Task-owned Git changes, verification, and safe branch preservation
+description: Verified updates to GitHub main and avoado.si
 alwaysApply: true
 ---
 
@@ -8,7 +8,7 @@ alwaysApply: true
 - Keep unrelated dirty changes untouched and out of the task diff.
 - Before saving a task change, run the checks relevant to the changed paths.
 - Stage and inspect only task-owned paths, then create a meaningful local commit.
-- Per this repository's standing instruction, push each verified task work unit to the current working branch with a normal push; higher-priority instructions control.
-- Before pushing, verify the remote branch and whether it advanced. If it advanced, fetch and rebase, stop and report conflicts, then rerun checks before pushing.
-- Do not push directly to `main` or another protected branch. Never force-push, merge into `main`, or publish/release here.
+- Fetch `origin/main` at task start and before each push. Verify that `origin` points to GitHub `iceiceice999/rock`.
+- Push each verified unit to `main` with `git push origin HEAD:refs/heads/main`. If main has advanced, incorporate it and rerun the relevant checks. Use a normal fast-forward push.
+- Use `https://avoado.si` for production verification. For a web release, follow the Git tree comparison and post-publication checks in AGENTS.md.
 - If the remote, permission, network, check, commit, or push fails, do not bypass safeguards: keep any local commit, report its SHA, destination, and exact reason, and do not guess an unknown remote.

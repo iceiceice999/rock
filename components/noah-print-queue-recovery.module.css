@@ -1,0 +1,31 @@
+/* 印刷キューの復旧（components/noah-print-queue-recovery.tsx）。色と線は Noah の表示モードの変数に合わせる。 */
+.choices { min-width: 0; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 14px; }
+.choices legend { padding-inline: 4px; font-weight: 700; }
+.choice { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
+.choice input { flex-shrink: 0; width: 20px; height: 20px; }
+.record { max-height: 20rem; margin: 8px 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
+.list { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.25em; list-style: disc; line-height: 1.6; overflow-wrap: anywhere; }
+.numbered { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.5em; list-style: decimal; line-height: 1.6; overflow-wrap: anywhere; }
+.subhead { margin: 18px 0 8px; font-size: 16px; line-height: 1.4; }
+.code { overflow-wrap: anywhere; }
+/* 押す所を左から並べ、幅が足りなければ折り返す。 */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+/* 配布パックの保存。見た目は Noah の詳細の小さな操作（overview.starterAction）に揃え、リンクでも高さ 44px にする。
+   親の a の決まり（color: inherit）に色を奪われないよう、色もここで指定する（ブラウザで測ると白になっていた）。 */
+a.download[href] { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #a14206); text-decoration: none; overflow-wrap: anywhere; }
+/* 2 つ目以降の操作（試し印刷・消す内容・出ていない・記録の保存）。共通の starterAction の地の色はパネルと同じで、
+   ページの button の決まり（border: 0）で枠も消えるため、枠だけ戻して押す所と分かるようにする。 */
+button.secondary[type='button'] { border: 1px solid var(--noah-theme-line, #c9ac9b); }
+/* 2 列の事実の表。共通の jobFacts は 2 つ目以降の全部に左の線を引くため、左の列では線を消す。 */
+.facts > div:nth-child(odd) { border-inline-start: 0; padding-inline-start: 0; }
+.facts dd { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  dl.facts { grid-template-columns: minmax(0, 1fr); }
+  .facts > div:nth-child(even) { border-inline-start: 0; padding-inline-start: 0; }
+}
+/* 開いて読む所（仕事を消す・記録）。続けて並んでも線が 1 本になるよう、上の線だけ引く。 */
+.disclosure { margin: 16px 0 0; padding-block: 4px; border-top: 1px solid var(--noah-theme-line, #e5e5e8); }
+.disclosure > summary,
+.innerDisclosure > summary { min-height: 44px; align-content: center; cursor: pointer; }
+/* 承認の枠は、押した操作の後に全幅で出す（共通の枠は右に寄せる作りのため）。 */
+fieldset.confirm { max-width: none; margin: 16px 0 0; }
