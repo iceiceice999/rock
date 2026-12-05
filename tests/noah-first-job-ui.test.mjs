@@ -576,7 +576,7 @@ void test('homepage puts an assigned video above editorial pins and inline agent
   }
 });
 
-void test('assigned Agent details show the full video with controls for both setup and ready Agents', async () => {
+void test('assigned Agent details loop the cover video without controls for both setup and ready Agents', async () => {
   const familyId = 'mcp-registry:test.provider/character';
   const assigned = { url: '/character.mp4', gif: '/character.gif', poster: '/character.jpg', width: 576, height: 324 };
   const card = { id: project, feedbackId: project, name: 'Character Agent', topic: 'media', summary: 'Video Agent', pinVideo: assigned };
@@ -594,9 +594,11 @@ void test('assigned Agent details show the full video with controls for both set
     const [video] = page.find('video');
     assert.equal(video.props.src, assigned.url);
     assert.equal(video.props.poster, assigned.poster);
-    assert.equal(video.props.controls, true);
+    assert.equal(video.props.controls, undefined);
     assert.equal(video.props.muted, true);
     assert.equal(video.props.playsInline, true);
-    assert.equal(video.props.autoPlay, undefined);
+    assert.equal(video.props.autoPlay, true);
+    assert.equal(video.props.loop, true);
+    assert.equal(page.find('aside').length, 0);
   }
 });

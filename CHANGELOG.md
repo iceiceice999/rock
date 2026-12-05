@@ -2,6 +2,8 @@
 
 - みんなの計算の参加操作を「同意して参加する」にし、直前に規約を表示する。規約版 v2、FAQ、弁護士への質問を最新 main に統合（task 186、[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-main-integration)）。
 - みんなの計算の埋め込みを既存の Android 連携と統合し、共有ルールの境界、停止時の割当返却、端末登録の再利用を検証（task 187、[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。
+- NoahのAgent詳細から自動推薦の関連Agent一覧を外し、表紙動画を操作バーなしの無音自動ループに変更（task 129、mainへ直接反映）。
+
 - Noahのホームと「探す」から「このモーター使う？」の街角アンケートを撤去（task 140、mainへ直接反映）。
 
 - Noahの検索候補の表紙をカード内に収め、検索欄に重ならないように修正（task 175、mainへ直接反映）。
