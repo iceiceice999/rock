@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -50,14 +52,14 @@ export default function NoahManagedInstallation({ id, terminal = false }: { id: 
     <p>{requirements?.executable || terminal ? '「接続する」で裏側の実行環境を準備し、依頼を待ちます。ターミナルを前に出さず、本人の画面・マウス・キーボードを使わずに処理します。' : 'このAgentの利用条件と、Noahの接続対応状況です。'}</p>
     {requirements && <div><p><strong>必要なもの：</strong>{requirements.requirements}</p><p>{requirements.note}</p><a href={requirements.reference} target="_blank" rel="noopener noreferrer">提供元の説明を確認 ↗</a></div>}
     <div aria-live="polite"><strong>{record ? labels[record.state] || record.state : '接続先を確認しています…'}</strong><p>{record?.message}</p></div>
-    {error && <p className={styles.error} role="alert">{error} <button onClick={() => setRetry(n => n + 1)}>再確認</button></p>}
+    {error && <p className={styles.error} role="alert">{error} <button onClick={() => setRetry(n => n + 1)}><NoahText text={"再確認"} /></button></p>}
     <div className={styles.actions}>
       {record?.canAcquire !== false && <button className={styles.primary} disabled={!scope || pending || record?.busy} onClick={() => void act('connect')}>{record?.busy ? '取り寄せ・接続中…' : record?.state === 'connected' ? '接続を再確認' : record?.automaticRuntime === false ? '本体を取得（実行は未対応）' : record?.source ? '再接続する' : '接続する'}</button>}
       {(record?.busy || ['connected', 'setup_required'].includes(record?.state || '')) && <button disabled={pending} onClick={() => void act('disconnect')}>{record?.busy ? '取り寄せを中止' : '接続を停止'}</button>}
       {record?.url === 'http://127.0.0.1:18791' && <a className={styles.primary} href={record.url} target="_blank" rel="noopener noreferrer">Aniccaの設定画面を開く ↗</a>}
       {!terminal && record && record.state !== 'idle' && !record.busy && !confirmRemove && <button disabled={pending} onClick={() => setConfirmRemove(true)}>取り寄せた本体を削除</button>}
     </div>
-    {confirmRemove && <div className={styles.actions}><p>Noahの接続を停止し、このMacに取り寄せた本体を削除します。</p><button disabled={pending} onClick={() => void act('remove')}>削除する</button><button disabled={pending} onClick={() => setConfirmRemove(false)}>戻る</button></div>}
+    {confirmRemove && <div className={styles.actions}><p>Noahの接続を停止し、このMacに取り寄せた本体を削除します。</p><button disabled={pending} onClick={() => void act('remove')}>削除する</button><button disabled={pending} onClick={() => setConfirmRemove(false)}><NoahText text={"戻る"} /></button></div>}
     {record?.busy && <p>準備は裏側で続きます。他の画面で作業して大丈夫です。MacとNoahの実行ホストを起動しておいてください。</p>}
     {(requirements?.executable || terminal) && <p><Link href="/noah/models">必要なモデルの準備状況を見る →</Link></p>}
     {id === "research-ce4e58553bea6313acf7" && <p><Link href="/noah/code">VS Codeの保存時リファクタを設定 →</Link></p>}
@@ -85,7 +87,7 @@ export function NoahInstallationsList() {
     }, 10000);
   }, []);
   if (hidden) return null;
-  return <section className={styles.notice}><h2>このMacに取り寄せたAgent</h2><p>本体・接続状態・停止と削除を管理できます。</p>
+  return <section className={styles.notice}><h2><NoahText text={"このMacに取り寄せたAgent"} /></h2><p>本体・接続状態・停止と削除を管理できます。</p>
     {error && <output>{error}</output>}
     {loading && <output>このMacの接続状態を確認中…</output>}
     {!loading && !rows.length && !error && <p>Agentの詳細で「接続する」を押すと、ここに追加されます。</p>}

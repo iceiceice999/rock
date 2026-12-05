@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { AutomationRecord } from '@/lib/noah-automation-store';
 import type { NoahSchedule, ScheduleTarget } from '@/lib/noah-schedules';
+import { useNoahLocale } from './noah-locale';
 import styles from './noah-workspace-panel.module.css';
 type State = {
   ownerScope: string;
@@ -26,6 +27,7 @@ export default function NoahSchedules({
   prompt?: string;
   blocked?: boolean;
 }) {
+  const { t, locale } = useNoahLocale();
   const [data, setData] = useState<State | null>(null),
     [error, setError] = useState(''),
     [pending, setPending] = useState(false),
@@ -132,12 +134,14 @@ export default function NoahSchedules({
     ) ?? [];
   return (
     <details className={styles.panel}>
-      <summary>予定実行{items.length ? `（${items.length}件）` : ''}</summary>
-      {error && <p role="alert">{error}</p>}
+      <summary>{items.length
+        ? t('予定実行（{count}件）', { count: items.length.toLocaleString(locale) })
+        : t('予定実行')}</summary>
+      {error && <p role="alert">{t(error)}</p>}
       <button type="button" disabled={pending} onClick={() => void read()}>
-        予定を読み直す
+        {t('予定を読み直す')}
       </button>
-      {data && !data.enabled && <p>予定実行の接続を準備しています。</p>}
+      {data && !data.enabled && <p>{t('予定実行の接続を準備しています。')}</p>}
       {projectId && data?.enabled && data.target && (
         <form
           onSubmit={(e) => {
@@ -146,10 +150,10 @@ export default function NoahSchedules({
           }}
         >
           <p>
-            今の入力を同じAgentに送ります。無料クラウドの枠内で、毎回、接続と許可を確認します。応答が不明な回は停止します。
+            {t('今の入力を同じAgentに送ります。無料クラウドの枠内で、毎回、接続と許可を確認します。応答が不明な回は停止します。')}
           </p>
           <label>
-            開始（{new Intl.DateTimeFormat().resolvedOptions().timeZone}）
+            {t('開始（{zone}）', { zone: new Intl.DateTimeFormat().resolvedOptions().timeZone })}
             <input
               type="datetime-local"
               value={first}
@@ -161,7 +165,7 @@ export default function NoahSchedules({
             />
           </label>
           <label>
-            間隔
+            {t('間隔')}
             <select
               value={interval}
               onChange={(e) => {
@@ -169,15 +173,15 @@ export default function NoahSchedules({
                 setConsent('');
               }}
             >
-              <option value={0}>1回だけ</option>
-              <option value={3600000}>1時間ごと</option>
-              <option value={86400000}>24時間ごと</option>
-              <option value={604800000}>7日ごと</option>
+              <option value={0}>{t('1回だけ')}</option>
+              <option value={3600000}>{t('1時間ごと')}</option>
+              <option value={86400000}>{t('24時間ごと')}</option>
+              <option value={604800000}>{t('7日ごと')}</option>
             </select>
           </label>
           {!!interval && (
             <label>
-              最大回数
+              {t('最大回数')}
               <input
                 type="number"
                 min={1}
@@ -191,7 +195,7 @@ export default function NoahSchedules({
             </label>
           )}
           <p>
-            最大30日で終了します。停止中に過ぎた回は実行しません。受付済みの回はAgentの画面から確認できます。
+            {t('最大30日で終了します。停止中に過ぎた回は実行しません。受付済みの回はAgentの画面から確認できます。')}
           </p>
           <label>
             <input
@@ -199,14 +203,14 @@ export default function NoahSchedules({
               checked={confirmed}
               onChange={(e) => setConsent(e.target.checked ? consentKey : '')}
             />
-            入力・送信先・開始・間隔・回数を確認しました
+            {t('入力・送信先・開始・間隔・回数を確認しました')}
           </label>
           <button
             disabled={
               !confirmed || !prompt.trim() || !first || pending || blocked
             }
           >
-            予定を保存
+            {t('予定を保存')}
           </button>
         </form>
       )}
@@ -215,26 +219,26 @@ export default function NoahSchedules({
         return (
           <article className={styles.review} key={row.id}>
             <strong>
-              {s.spec.name} · {labels[s.state]}
+              {s.spec.name} · {t(labels[s.state])}
             </strong>
             <p>
               {s.state === 'active' && s.nextAt
-                ? new Date(s.nextAt).toLocaleString()
-                : '次の実行なし'}{' '}
-              · {s.attempts}/{s.spec.maxRuns}回 · {s.spec.timeZone}
+                ? new Date(s.nextAt).toLocaleString(locale)
+                : t('次の実行なし')}{' '}
+              · {t('{used}/{total}回', { used: s.attempts.toLocaleString(locale), total: s.spec.maxRuns.toLocaleString(locale) })} · {s.spec.timeZone}
             </p>
-            {s.error && <output>{s.error}</output>}
+            {s.error && <output>{t(s.error)}</output>}
             <Link
               href={
                 '/noah/discover/agent?' +
                 new URLSearchParams({ id: s.spec.projectId })
               }
             >
-              Agentで結果を確認
+              {t('Agentで結果を確認')}
             </Link>
             {s.state === 'active' ? (
               <button disabled={pending} onClick={() => void act('pause', row)}>
-                次の回から停止
+                {t('次の回から停止')}
               </button>
             ) : (
               s.state !== 'completed' && (
@@ -247,7 +251,7 @@ export default function NoahSchedules({
                         setConsent(e.target.checked ? consentKey : '')
                       }
                     />
-                    保存した入力・送信先・残り回数で再開する
+                    {t('保存した入力・送信先・残り回数で再開する')}
                   </label>
                   <button
                     disabled={
@@ -258,7 +262,7 @@ export default function NoahSchedules({
                     }
                     onClick={() => void act('resume', row)}
                   >
-                    再開
+                    {t('再開')}
                   </button>
                 </>
               )
@@ -268,7 +272,7 @@ export default function NoahSchedules({
                 disabled={pending}
                 onClick={() => void act('delete', row)}
               >
-                予定を削除
+                {t('予定を削除')}
               </button>
             )}
           </article>

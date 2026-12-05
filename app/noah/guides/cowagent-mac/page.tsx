@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { COWAGENT_GUIDE_PATH, COWAGENT_PUBLIC_ID } from '@/lib/noah-public-guide';
@@ -81,7 +82,7 @@ export default function CowAgentMacGuide() {
           <li><Link href="/noah/devices#mac">Mac用Noahの導入手順</Link>を開き、Apple Silicon MacへRunnerを入れます。</li>
           <li><code>noah pair</code> が表示するURLを同じブラウザで開き、<Link href="/noah/mac/connect">8文字のコードと端末名を確認して承認</Link>します。</li>
           <li><Link href="/noah">実行対応と表示されるAgent</Link>を選び、入力と送信先を確認して依頼します。</li>
-          <li><Link href="/noah/activity">実行中</Link>で状態を確認し、完了後は<Link href="/noah/saved?tab=results">保存した成果</Link>からも開けます。結果が不明な場合は自動で同じ依頼を送り直しません。</li>
+          <li><Link href="/noah/activity"><NoahText text={"実行中"} /></Link>で状態を確認し、完了後は<Link href="/noah/saved?tab=results">保存した成果</Link>からも開けます。結果が不明な場合は自動で同じ依頼を送り直しません。</li>
         </ol>
       </section>
       <nav className={styles.actions} aria-label="次に進む">

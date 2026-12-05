@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { VerifiedRegistry } from '@/lib/noah-verified-registry';
@@ -67,7 +69,7 @@ export default function NoahVerifiedAgents() {
   const total = view === 'products' ? products.length : reviews.length, pages = Math.max(1, Math.ceil(total / 25)), current = Math.min(page, pages - 1);
   const start = current * 25;
   return <main className={styles.feed} style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
-    <Link href="/noah/explore">Agentを探す</Link>
+    <Link href="/noah/explore"><NoahText text={"Agentを探す"} /></Link>
     <header className={styles.feedHeader}><h1>本体を確認したAgent</h1>
       {data && <p>{data.summary.families.toLocaleString('ja-JP')}系列 · {data.summary.categories}分類 · 今回 {data.summary.added}系列追加</p>}
     </header>
@@ -111,7 +113,7 @@ export default function NoahVerifiedAgents() {
     })}</NoahAgentPinGrid> : reviews.slice(start, start + 25).map(r => <article className={styles.post} key={r.key}>
         <div className={styles.postContent}><h2 className={styles.postTitle}><a href={r.url} target="_blank" rel="noreferrer">{r.name}</a></h2><p>{r.key} · {r.source} · {labels[r.decision] || r.decision}</p><p>{r.reason}</p><p className={styles.researchNote}>{r.method.startsWith('individual') ? '個別資料の精査' : '取得資料の自動一次選別'}</p></div>
       </article>)}
-    {data && <div className={styles.feedEnd}><p>{total.toLocaleString('ja-JP')}件 · {current + 1} / {pages}ページ</p><button disabled={current === 0} onClick={() => setPage(current - 1)}>前へ</button> <button disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>次へ</button></div>}
+    {data && <div className={styles.feedEnd}><p>{total.toLocaleString('ja-JP')}件 · {current + 1} / {pages}ページ</p><button disabled={current === 0} onClick={() => setPage(current - 1)}>前へ</button> <button disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}><NoahText text={"次へ"} /></button></div>}
     <p className={styles.researchNote}>Noahの <Link href="/noah/ready">接続候補の一覧</Link> で、接続の状態と条件を確認できます。</p>
   </main>;
 }

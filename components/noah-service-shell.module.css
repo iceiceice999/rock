@@ -224,12 +224,10 @@
 .gridMenuPanel a[aria-current="page"] { background: var(--noah-theme-raised, #fff8f1); }
 .gridMenuPanel .accountIdentity { min-height: 58px; }
 .accountIdentity .accountPhoto { width: 38px; height: 38px; flex: none; }
-.accountIdentity > span, .accountUsage > span { display: grid; gap: 2px; min-width: 0; }
+.accountIdentity > span { display: grid; gap: 2px; min-width: 0; }
 .accountIdentity strong { overflow-wrap: anywhere; }
-.accountIdentity > span > span, .accountUsage small { color: var(--noah-theme-muted); }
-.accountIdentity > svg, .accountUsage > svg { margin-inline-start: auto; flex: none; }
-.gridMenuPanel .accountUsage { margin-block: 4px 8px; padding: 10px; background: var(--noah-theme-raised); }
-.accountUsage:hover { text-decoration: underline; }
+.accountIdentity > span > span { color: var(--noah-theme-muted); }
+.accountIdentity > svg { margin-inline-start: auto; flex: none; }
 .creditsCard {
   margin-block: 2px 8px;
   padding: 8px 10px 4px;
@@ -251,7 +249,6 @@
   min-width: 0;
 }
 .creditsHeadingLeft > strong { font-size: 1rem; letter-spacing: .01em; }
-.creditsBalance { flex: none; color: var(--noah-theme-muted, #b6b6c0); font-size: .75rem; white-space: nowrap; }
 .creditsDisclosure { position: relative; flex: none; }
 .creditsDisclosure summary {
   display: grid;
@@ -266,11 +263,11 @@
 .creditsDisclosure summary::-webkit-details-marker { display: none; }
 .creditsDisclosure summary:hover,
 .creditsDisclosure[open] summary { background: var(--noah-theme-panel, #171719); color: var(--noah-theme-text, #f4f4f5); }
-.creditsDisclosure p {
+.creditsDisclosureBody {
   position: absolute;
   z-index: 2;
   inset-block-start: 44px;
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   width: min(250px, calc(100vw - 56px));
   margin: 0;
   padding: 9px 10px;
@@ -282,6 +279,8 @@
   font-size: .75rem;
   line-height: 1.45;
 }
+.creditsDisclosureBody p { margin: 0 0 7px; }
+.creditsDisclosureBody p:last-child { margin-bottom: 0; }
 .creditsLegend {
   display: grid;
   gap: 5px;
@@ -312,6 +311,27 @@
   background: var(--noah-theme-muted, #7f8088);
   opacity: .72;
 }
+.creditsDot[data-state="expiring"] { background: #FFB879; opacity: 1; }
+.gridMenuPanel .creditsBalanceLink {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 0;
+  border-radius: 8px;
+  text-align: end;
+}
+.creditsBalance {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  min-width: 0;
+  color: var(--noah-theme-muted, #b6b6c0);
+  font-size: .75rem;
+  white-space: nowrap;
+}
+.creditsBalance strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.creditsBalance small { font-size: .68rem; }
 .gridMenuPanel .creditsAction {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
@@ -379,13 +399,12 @@
 @media (max-width: 600px) {
   .gridMenuPanel { inset-block-start: 58px; max-height: calc(100svh - 70px); }
 }
-/* Popovers use the invoker's right edge when CSS anchor positioning is available; the inset above remains the fallback. */
-@supports (right: anchor(right)) {
+/* Align the popover with the invoker on the outside edge of the header. */
+@supports (inset-inline-end: anchor(end)) {
   .gridMenuPanel {
     position-anchor: --noah-account-trigger;
-    inset-inline-end: auto;
     inset-block-start: calc(anchor(bottom) + 12px);
-    right: anchor(right);
+    inset-inline-end: anchor(end);
   }
   @media (max-width: 600px) {
     .gridMenuPanel { inset-block-start: calc(anchor(bottom) + 7px); }

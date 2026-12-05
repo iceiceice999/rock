@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
@@ -106,8 +108,8 @@ export default function NoahRewardPreview() {
         <p>共同還元前の利益は、受取人全員で平均{yen(view.estimate.ownerMeanYen)}、中央値{yen(view.estimate.ownerMedianYen)}。黒字の割合は{Math.round(view.estimate.profitableShare * 100)}％です。Agent一体の平均は{view.estimate.agentMeanYen === null ? '対象数が未入力のため未算定' : yen(view.estimate.agentMeanYen)}です。</p>
       </details>
       {view.ownerScope ? <NoahRewardObservations owner={view.ownerScope} key={view.ownerScope} /> :
-        <p id="reward-observations"><Link className={styles.back} href={noahEsimAccessHref('/noah/esim#reward-observations')}>eSIMの利用案内</Link></p>}
+        <p id="reward-observations"><Link className={styles.back} href={noahEsimAccessHref('/noah/esim#reward-observations')}><NoahText text={"eSIMの利用案内"} /></Link></p>}
     </> : !error && <output>試算を読み込んでいます。</output>}
-    {notice && <output>{notice}</output>}{error && <p role="alert" className={styles.error}>{error} {!view && <button className={styles.secondary} type="button" onClick={() => { setError(''); setNotice(''); setReload(n => n + 1); }}>読み直す</button>}</p>}
+    {notice && <output>{notice}</output>}{error && <p role="alert" className={styles.error}>{error} {!view && <button className={styles.secondary} type="button" onClick={() => { setError(''); setNotice(''); setReload(n => n + 1); }}><NoahText text={"読み直す"} /></button>}</p>}
   </section>;
 }

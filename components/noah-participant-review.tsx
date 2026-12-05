@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import ui from './noah-unified.module.css';
 import styles from './noah-participant-review.module.css';
 
@@ -148,7 +148,7 @@ export function ParticipantReviewBook({ owner, onRefresh }: { owner: string; onR
   return <details className={styles.book}><summary>見本帳を管理する</summary>
     <p>自分の仕事の採否と参照先をまとめて保存できます。</p>
     {confirm ? <><p>すべての見本を削除して、今後の検収から外します。成果と元の検収番号は残ります。</p>
-      <div className={styles.choices}><button className={ui.secondary} type="button" disabled={busy} onClick={() => void act(true)}>見本をすべて削除する</button><button className={ui.secondary} type="button" disabled={busy} onClick={() => setConfirm(false)}>戻る</button></div></> :
+      <div className={styles.choices}><button className={ui.secondary} type="button" disabled={busy} onClick={() => void act(true)}>見本をすべて削除する</button><button className={ui.secondary} type="button" disabled={busy} onClick={() => setConfirm(false)}><NoahText text={"戻る"} /></button></div></> :
       <div className={styles.choices}><button className={ui.secondary} type="button" disabled={busy} onClick={() => void act(false)}>全部を書き出す</button><button className={ui.secondary} type="button" disabled={busy} onClick={() => setConfirm(true)}>見本帳を空にする</button></div>}
     {notice && <output>{notice}</output>}{error && <p role="alert">{error}</p>}
   </details>;

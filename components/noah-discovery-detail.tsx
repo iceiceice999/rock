@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import WorkspaceShell from './workspace-shell';
@@ -78,7 +80,7 @@ export function DiscoveryDetail({ id }: { id: string }) {
             <section className={styles.notice}>
               <h2>確認した内容</h2>
               <dl>
-                <dt>提供元</dt>
+                <dt><NoahText text={"提供元"} /></dt>
                 <dd>
                   {m.author} · {m.provider}
                 </dd>

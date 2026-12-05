@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState, type SubmitEvent, type ReactNode } from 'react';
 import type { ResaleWork, ResaleItem } from '@/lib/noah-resale';
 import Link from 'next/link';
@@ -257,7 +259,7 @@ export default function NoahResale() {
                 : '探索・新規の購入・出品を停止'}
             </button>
             <button disabled={busy} onClick={() => void load()}>
-              再読み込み
+              <NoahText text={"再読み込み"} />
             </button>
           </div>
           {data.job.resale.paused && (

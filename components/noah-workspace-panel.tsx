@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import {
@@ -477,7 +479,7 @@ function WorkspacePanel({
           setOpened(event.currentTarget.open);
       }}
     >
-      <summary>仕事の資料・条件・検品</summary>
+      <summary><NoahText text={"仕事の資料・条件・検品"} /></summary>
       <p>
         この仕事で使う資料と条件だけを本人用にWebへ保存します。保存した条件は次の依頼でも選べます。実行・外部への送信は依頼画面で確認します。
       </p>
@@ -495,7 +497,7 @@ function WorkspacePanel({
           })
         }
       >
-        仕事の一覧を読み直す
+        <NoahText text={"仕事の一覧を読み直す"} />
       </button>
       <label>
         保存した仕事
@@ -514,7 +516,7 @@ function WorkspacePanel({
             });
           }}
         >
-          <option value="">新しい仕事</option>
+          <option value=""><NoahText text={"新しい仕事"} /></option>
           {items.map((w) => (
             <option key={w.id} value={w.id}>
               {w.title}
@@ -629,7 +631,7 @@ function WorkspacePanel({
             })
           }
         >
-          確認条件を追加
+          <NoahText text={"確認条件を追加"} />
         </button>
       </fieldset>
       <label>
@@ -704,7 +706,7 @@ function WorkspacePanel({
             })
           }
         >
-          資料と条件を保存
+          <NoahText text={"資料と条件を保存"} />
         </button>
         <button
           type="button"
@@ -720,7 +722,7 @@ function WorkspacePanel({
             )
           }
         >
-          資料と条件を書き出す
+          <NoahText text={"資料と条件を書き出す"} />
         </button>
         <label>
           書き出した条件を読み込む

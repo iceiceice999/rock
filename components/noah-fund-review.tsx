@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * 運営の画面「Eve のファンド（PAPER）」（審査者だけ。指示書 4.11。設計: docs/services/eve-noah-agent-fund.md の 2026-12-04 の節）。日本語だけ。
  * 上から: 段の説明 → Agent ごとの見込みと実績・帳簿の値（予測を記録する所つき）→ 予測と答え合わせ → Agent に結び付いていない入金。
@@ -237,7 +239,7 @@ export default function NoahFundReview() {
         )}
       </header>
       {notice && <output className={styles.notice}>{notice}</output>}
-      {!overview && !notice && <p className={styles.help}>読み込んでいます…</p>}
+      {!overview && !notice && <p className={styles.help}><NoahText text={"読み込んでいます…"} /></p>}
       {overview?.overLimit && (
         <p className={styles.warn}>収益の仕事が上限（{overview.limits.works.toLocaleString('ja-JP')} 件・証憑 {overview.limits.receipts.toLocaleString('ja-JP')} 件）を超えたので、一部だけの数は出しません。</p>
       )}
