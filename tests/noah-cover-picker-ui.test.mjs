@@ -76,7 +76,7 @@ void test('the author can regenerate a different edition, accept its preview, or
   input.props.onChange({currentTarget:{files:[new File([new Uint8Array(32)],'x.svg',{type:'image/svg+xml'})]}});
   page.render();
   assert.equal(props.value.file,undefined);
-  assert(page.text().includes('PNG・JPEG・WebP・MP4・WebMから選んでください。'));
+  assert(page.text().includes('PNG・JPEG・GIF・WebP・MP4・WebMから選んでください。'));
   const image = new File([new Uint8Array(32)],'x.png',{type:'image/png'});
   input.props.onChange({currentTarget:{files:[image]}});
   page.render();
