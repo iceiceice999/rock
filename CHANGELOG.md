@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noahの相棒をAndroid標準の自動入力に接続。Pixel 10で外部サイトと別アプリの試験用登録欄を確認（task 157、mainへ直接反映）。
 - Eveの相談からAgentを作るとき、設計内容に合うLLMでAgentの実行手順をビルドし、使用モデルと手順をAgent詳細に表示する（task 130、mainへ直接反映）。
 - Noahスマホ版ホームのヘッダーをセーフエリア下60pxに揃え、下部3ボタンを60×60px、間隔8px、下端は33pxまたはセーフエリアに調整（task 129、mainへ直接反映）。
 - みんなの計算: 参加をアプリにし、iPhone・Macはコントロールセンター、Androidはクイック設定のタイルでオン・オフする設計を足した。寝ている間の参加と時差のシェアの案と、本人に決めてもらう事（13章の10〜15）も足した。作業は task 173（iPhone）・174（Mac）と task 172 の追記（`docs/noah/compute-pool-design.md`・`docs/structure/07-decisions-from-minutes.md`・`codex/tasks/172〜174`、main への直接反映）。
