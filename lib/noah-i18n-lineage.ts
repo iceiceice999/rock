@@ -125,5 +125,15 @@ export const NOAH_LINEAGE_MESSAGES: Record<string, readonly [string, string, str
   '国際発送の送り状・税関の書類を作る': ['Prepare international shipping labels and customs forms', '制作国际快递运单与报关文件', '국제 배송 송장·세관 서류 작성', 'Preparar etiquetas de envío internacional y documentos de aduana', 'إعداد بوالص الشحن الدولي ومستندات الجمارك'],
   '交通の早割の締切と払い戻しの手数料を比べる': ['Compare early-booking deadlines and refund fees for transport', '比较交通早鸟票截止与退票手续费', '교통 조기 할인 마감과 환불 수수료 비교', 'Comparar plazos de reserva anticipada y comisiones de reembolso del transporte', 'مقارنة مواعيد الحجز المبكر ورسوم الاسترداد للمواصلات'],
   '無料で取り消せる宿を押さえ、取消の期限を見張る': ['Hold free-cancellation lodging and watch the cancellation deadline', '预订可免费取消的住宿并关注取消期限', '무료 취소 가능한 숙소를 잡고 취소 기한을 확인', 'Reservar alojamiento con cancelación gratuita y vigilar el plazo de cancelación', 'حجز إقامة قابلة للإلغاء مجانًا ومتابعة موعد الإلغاء'],
+  // 棚の仕事の能力（task 126 の 3.1。lib/noah-business.ts の NOAH_CAPABILITIES に足した 9 つ）。
+  'Web を検索する': ['Search the web', '搜索网页', '웹 검색', 'Buscar en la web', 'البحث في الويب'],
+  '頁を読んで本文にする': ['Read a page and turn it into text', '读取网页并转为正文', '페이지를 읽어 본문으로 변환', 'Leer una página y convertirla en texto', 'قراءة صفحة وتحويلها إلى نص'],
+  'サイトの AI 検索への備えを診断する': ['Check how ready a site is for AI search', '诊断网站对 AI 搜索的准备情况', '사이트의 AI 검색 대비 상태 진단', 'Diagnosticar si un sitio está preparado para la búsqueda con IA', 'تشخيص جاهزية الموقع للبحث بالذكاء الاصطناعي'],
+  'メールの送信の設定を確かめる': ['Check email sending settings', '检查邮件发送设置', '메일 발송 설정 확인', 'Comprobar la configuración de envío de correo', 'التحقق من إعدادات إرسال البريد'],
+  '練習の問題を作る': ['Make practice problems', '出练习题', '연습 문제 만들기', 'Crear ejercicios de práctica', 'إعداد تمارين للتدريب'],
+  '決まりや仕組みを説明する': ['Explain rules and how things work', '解释规则和原理', '규칙과 원리 설명', 'Explicar reglas y cómo funcionan las cosas', 'شرح القواعد وكيف تعمل الأشياء'],
+  '手取りを計算する': ['Calculate take-home pay', '计算到手工资', '실수령액 계산', 'Calcular el salario neto', 'حساب صافي الراتب'],
+  '保育の施設を調べる': ['Look up childcare facilities', '查询托育机构', '보육 시설 찾아보기', 'Buscar centros de cuidado infantil', 'البحث عن مرافق رعاية الأطفال'],
+  '福祉の制度を調べる': ['Look up welfare programs', '查询福利制度', '복지 제도 찾아보기', 'Consultar los programas de bienestar social', 'البحث في برامج الرعاية الاجتماعية'],
   'つなぎ目の変換': ['Connector conversion', '衔接转换', '연결부 변환', 'Conversión de enlace', 'تحويل الوصلة'],
 };
