@@ -105,7 +105,7 @@ async function setup(t, { open = true, readPage, basis = TEST_BASIS, closed = fa
       const { leases } = await device.claim(max, ['eve-agent-chain-v1']);
       if (!leases.length) return done;
       for (const lease of leases) {
-        const honest = await runEveAgents(lease.input);
+        const honest = runEveAgents(lease.input);
         const finished = await device.finish(lease, forge ? forge(honest) : honest);
         assert.equal(finished.status, 200, JSON.stringify(finished.data));
         done++;
@@ -193,7 +193,7 @@ void test('模擬の案件 1 件で、受付 → 分ける → 人と端末で�
   // 書き換えた結果: provider-c が 1 つの塊の結果に偽の行を足して返す。provider-a の正しい結果と食い違い、
   // みんなの計算がクラウドの参照計算で判定して、正しい方だけを採る。ほかの塊は provider-a と provider-b の 2 台が一致して通る。
   const [bad] = (await deviceC.claim(1, ['eve-agent-chain-v1'])).leases;
-  const forged = await runEveAgents(bad.input);
+  const forged = runEveAgents(bad.input);
   assert.equal((await deviceC.finish(bad, { ...forged, text: forged.text + 'T0000,偽の行,どこか,24時間,あり\r\n' })).data.state, 'returned');
   assert.equal(await w.work(deviceA), lots);
   assert.equal(await w.work(deviceB), lots - 1, '参照計算で決まった塊は、もう配らない');
@@ -263,7 +263,7 @@ void test('模擬の案件 1 件で、受付 → 分ける → 人と端末で�
   assert.deepEqual([count('compute', pa), count('compute', pb), count('compute', pc)], [lots, lots - 1, 0], '書き換えた結果を返した端末は数えない');
   const runs = w.f.sql.prepare('SELECT id, device_id, owner_scope, status FROM noah_compute_pool_runs').all();
   for (const row of rows.filter((item) => item.kind === 'compute')) {
-    const run = runs.find((item) => `compute:${item.id}` === row.reference);
+    const run = runs.find((item) => typeof item.id === 'string' && `compute:${item.id}` === row.reference);
     assert.ok(run && run.status === 'accepted' && run.device_id === row.device_id && run.owner_scope === row.member_scope, row.reference);
   }
   assert.ok(runs.some((run) => run.owner_scope === pc && run.status === 'rejected'), '書き換えた結果は、みんなの計算が退けた');
