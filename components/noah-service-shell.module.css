@@ -314,6 +314,7 @@
 }
 @media (max-width: 900px) {
   .publicPrimaryNav { display: none; }
+  .gridTopbar[data-public-navigation] .gridBrand { margin-inline-end: auto; }
   .gridMenuPanel .mobilePublicMenuLink { display: flex; }
   .gridTopbar[data-public-navigation] { padding-inline: 12px; }
 }
@@ -357,6 +358,7 @@
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .accountTrigger):hover { background: #ffffff24; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .usageDialTrack { stroke: #ffffff59; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .publicPrimaryNav { display: none; }
+.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridBrand { margin-inline-end: auto; }
 @media(max-width:520px) { .shell:has([data-noah-fullscreen-detail]) { --noah-detail-header-height: 58px; } }
 
 /* The store header shares the page surface, with no horizontal divider. */

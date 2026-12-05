@@ -1,22 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
+import {
+  noahContestDateLabel,
+  noahContestPhase,
+  noahContests,
+} from '@/lib/noah-editorial';
 import type { ResearchPage } from '@/lib/noah-research-types';
 import type { SkySocialPost, SkySocialState } from '@/lib/sky-social';
 import {
   COWAGENT_COMMUNITY_CARD,
+  COWAGENT_ID,
+  COWAGENT_TUTORIAL,
   NOAH_COMMUNITY_NAV,
   type NoahCommunityNavId,
   noahCommunityAuthorHref,
   noahCommunityCard,
   noahCommunityCardHref,
 } from '@/lib/noah-community';
-import NoahHomeCommunity from './noah-store-community-home';
-import { NoahPinMotion } from './noah-art-motion';
 import styles from './noah-community.module.css';
 
 export type NoahCommunityView =
@@ -62,18 +67,201 @@ function CommunityNav({ current }: { current: NoahCommunityNavId }) {
   );
 }
 
-function ProjectVisual({ card }: { card: NoahAgentCard }) {
-  return card.pinVideo?.url ? (
-    <video muted loop playsInline preload="none" poster={card.pinVideo.poster}>
-      <source src={card.pinVideo.url} type="video/mp4" />
+function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boolean }) {
+  const marketplace = card.marketplace?.cover;
+  const video =
+    card.id === COWAGENT_ID
+      ? COWAGENT_TUTORIAL.video
+      : card.pinVideo?.url ??
+        (marketplace?.type.startsWith('video/') ? marketplace.url : undefined);
+  const poster =
+    card.id === COWAGENT_ID
+      ? COWAGENT_TUTORIAL.poster
+      : card.pinVideo?.poster;
+  const image =
+    !video && marketplace?.type.startsWith('image/')
+      ? marketplace.url
+      : undefined;
+  return video ? (
+    <video muted loop playsInline preload={hero ? 'metadata' : 'none'} poster={poster}>
+      <source src={video} type={marketplace?.type.startsWith('video/') ? marketplace.type : 'video/mp4'} />
+      {card.id === COWAGENT_ID && (
+        <track
+          kind="captions"
+          src={COWAGENT_TUTORIAL.captions}
+          srcLang="ja"
+          label="日本語"
+          default
+        />
+      )}
     </video>
+  ) : image ? (
+    // The catalog has already restricted marketplace covers to image media.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={image} alt="" loading={hero ? 'eager' : 'lazy'} />
   ) : (
-    <NoahPinMotion
-      id={card.id}
-      name={card.name}
-      summary={card.summary}
-      caption={card.summaryJa ?? card.summary}
-    />
+    <span className={styles.mediaFallback}>
+      <span>PREVIEW NOT REGISTERED</span>
+      <small>実在する公開Agentのメディアは未登録です</small>
+    </span>
+  );
+}
+
+function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
+  const featured = cards.slice(0, 5);
+  const [active, setActive] = useState(0);
+  const touchStart = useRef<number | null>(null);
+  const count = featured.length;
+  const activeIndex = count ? Math.min(active, count - 1) : 0;
+  const select = (next: number) => {
+    if (count < 2) return;
+    setActive((next + count) % count);
+  };
+  if (!featured.length) return null;
+  const positions = count === 1
+    ? [{ index: 0, position: 'active' as const }]
+    : [
+        { index: (activeIndex - 1 + count) % count, position: 'previous' as const },
+        { index: activeIndex, position: 'active' as const },
+        { index: (activeIndex + 1) % count, position: 'next' as const },
+      ];
+  const current = featured[activeIndex] ?? featured[0];
+  return (
+    <section
+      className={styles.showcase}
+      aria-roledescription="carousel"
+      aria-label="注目の公開Agent"
+    >
+      <p className={styles.showcaseEyebrow}>COMMUNITY SHOWCASE</p>
+      <div className={styles.showcaseStage}>
+        {positions.map(({ index, position }) => {
+          const card = featured[index];
+          const isActive = position === 'active';
+          return (
+            <article
+              key={`${position}-${cardKey(card)}`}
+              className={styles.showcaseCard}
+              data-position={position}
+              aria-hidden={!isActive}
+            >
+              <Link
+                href={noahCommunityCardHref(card)!}
+                tabIndex={isActive ? 0 : -1}
+                aria-label={`${card.name}の使い方を見る`}
+                onKeyDown={(event) => {
+                  if (!isActive) return;
+                  if (event.key === 'ArrowLeft') {
+                    event.preventDefault();
+                    select(activeIndex - 1);
+                  } else if (event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    select(activeIndex + 1);
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    setActive(0);
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    setActive(count - 1);
+                  }
+                }}
+                onTouchStart={(event) => {
+                  if (isActive)
+                    touchStart.current = event.changedTouches[0]?.clientX ?? null;
+                }}
+                onTouchEnd={(event) => {
+                  if (!isActive) return;
+                  const start = touchStart.current;
+                  const end = event.changedTouches[0]?.clientX;
+                  touchStart.current = null;
+                  if (
+                    start === null ||
+                    end === undefined ||
+                    Math.abs(end - start) < 42
+                  )
+                    return;
+                  event.preventDefault();
+                  select(activeIndex + (end < start ? 1 : -1));
+                }}
+              >
+                <span className={styles.showcaseMedia}>
+                  <ProjectVisual card={card} hero />
+                </span>
+                <span className={styles.showcaseShade} aria-hidden="true" />
+                <span className={styles.showcaseCopy}>
+                  <small>{card.provider}</small>
+                  <strong>{card.name}</strong>
+                  <span>{card.summaryJa ?? card.summary}</span>
+                </span>
+              </Link>
+            </article>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className={styles.showcasePrevious}
+        onClick={() => select(activeIndex - 1)}
+        disabled={count < 2}
+        aria-label="前のAgent"
+      >
+        ←
+      </button>
+      <button
+        type="button"
+        className={styles.showcaseNext}
+        onClick={() => select(activeIndex + 1)}
+        disabled={count < 2}
+        aria-label="次のAgent"
+      >
+        →
+      </button>
+      <p className={styles.showcasePosition} aria-live="polite">
+        {current.name} · {activeIndex + 1}/{count}
+      </p>
+    </section>
+  );
+}
+
+function CommunityContests() {
+  const contests = noahContests();
+  if (!contests.length) return null;
+  const featured = contests.find((contest) => contest.featured) ?? contests[0];
+  return (
+    <>
+      <section className={styles.block}>
+        <header>
+          <h2>Contests</h2>
+          <Link href="/noah/contests">企画をすべて見る</Link>
+        </header>
+        <article className={styles.contestFeature}>
+          <Link href={`/noah/contests/${featured.slug}`} className={styles.contestVisual}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={featured.cover} alt="" loading="lazy" />
+          </Link>
+          <div>
+            <span>{noahContestPhase(featured) === 'planning' ? '準備中 · 応募受付前' : '公開中'}</span>
+            <h3>{featured.title.ja}</h3>
+            <p>{featured.summary.ja}</p>
+            <Link href={`/noah/contests/${featured.slug}`}>企画の状態を見る</Link>
+          </div>
+        </article>
+      </section>
+      <section className={styles.block}>
+        <header>
+          <h2>Weekly Challenges</h2>
+          <Link href="/noah/contests">すべて見る</Link>
+        </header>
+        <div className={styles.challengeList}>
+          {contests.map((contest) => (
+            <Link href={`/noah/contests/${contest.slug}`} key={contest.id}>
+              <span>{contest.theme.ja}</span>
+              <small>{noahContestDateLabel(contest, 'ja')}</small>
+              <strong>{noahContestPhase(contest) === 'planning' ? '準備中' : '詳細'}</strong>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -413,7 +601,7 @@ export default function NoahCommunity({
         <>
           {view === 'community' && (
             <>
-              <NoahHomeCommunity cards={cards} />
+              <CommunityShowcase cards={cards} />
               <section className={styles.block}>
                 <header>
                   <h2>Featured Creators</h2>
@@ -454,6 +642,7 @@ export default function NoahCommunity({
                 </header>
                 <ProjectCards cards={cards.slice(0, 8)} />
               </section>
+              <CommunityContests />
               <section className={styles.block}>
                 <header>
                   <h2>Rooms</h2>
