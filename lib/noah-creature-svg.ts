@@ -17,7 +17,7 @@
 import { noahFractionNumber } from './noah-genome.ts';
 import {
   NOAH_FAMILY_VIEW, noahColorLab, noahCreatureSpecies, noahMeanColor, noahMixColor, noahShiftHue, noahTopicFamily,
-  type NoahBackKind, type NoahCoat, type NoahEarKind, type NoahEyeKind, type NoahHornKind, type NoahLeg, type NoahMuzzle, type NoahPatternKind, type NoahPlan, type NoahSlot, type NoahTailKind,
+  type NoahBackKind, type NoahCoat, type NoahEarKind, type NoahEyeKind, type NoahFaceDetail, type NoahHornKind, type NoahLeg, type NoahMuzzle, type NoahPatternKind, type NoahPlan, type NoahSlot, type NoahTailKind,
 } from './noah-creature-dex.ts';
 import { noahPhenotypeParts, type NoahMark, type NoahPhenotype, type NoahPhenotypePart, type NoahTone } from './noah-creature.ts';
 
@@ -73,7 +73,7 @@ function visible(mark: string, body: string): string {
 
 type Look = {
   plan: NoahPlan; bodyLen: number; bodyTall: number; neck: number;
-  head: 'round' | 'wide' | 'long'; headSize: number; muzzle: NoahMuzzle;
+  head: 'round' | 'wide' | 'long'; headSize: number; muzzle: NoahMuzzle; face: NoahFaceDetail;
   ears: NoahEarKind; earSize: number; horns: NoahHornKind; hornSize: number;
   eyes: NoahEyeKind; coat: NoahCoat;
   fore: NoahLeg; hind: NoahLeg; legLen: number;
@@ -107,7 +107,7 @@ function lookOf(phenotype: NoahPhenotype): Look {
   const legKinds = of('legs');
   return {
     plan: of('body').plan, bodyLen: of('body').bodyLen, bodyTall: of('body').bodyTall * parts.body.innate.body, neck: of('body').neck * (0.7 + 0.3 * strength('body')),
-    head: of('head').head, headSize: of('head').headSize * parts.head.innate.head * (0.9 + 0.1 * strength('head')), muzzle: of('head').muzzle,
+    head: of('head').head, headSize: of('head').headSize * parts.head.innate.head * (0.9 + 0.1 * strength('head')), muzzle: of('head').muzzle, face: of('head').face,
     ears: of('ears').ears, earSize: of('ears').earSize * parts.ears.innate.ear * strength('ears'),
     horns: of('horns').horns, hornSize: of('horns').hornSize * parts.horns.innate.horn * strength('horns'),
     eyes: of('eyes').eyes, coat: of('coat').coat,
@@ -355,10 +355,16 @@ function drawFace(look: Look, frame: Frame, clip: string): string {
   const light = noahMixColor(look.headC, look.belly, 0.75);
   if (look.muzzle === 'flat') out += blob(hx, hy + r * 0.14, r * 0.72, r * 0.62, light) + blob(hx - 1.6, hy + r * 0.3, 1, 1.3, INK) + blob(hx + 1.6, hy + r * 0.3, 1, 1.3, INK) + line(`M${f(hx - 3.4)} ${f(hy + r * 0.5)}q3.4 2.6 6.8 0`);
   if (look.muzzle === 'snout') out += blob(hx, hy + r * 0.42, r * 0.44, r * 0.32, light) + `<path d="M${f(hx - 2.4)} ${f(hy + r * 0.26)}h4.8l-2.4 2.6z" fill="${INK}" ${OUT}/>` + line(`M${f(hx)} ${f(hy + r * 0.42)}v2.2m-3 0.6q3 2.4 6 0`);
+  if (look.muzzle === 'cow') out += ell(hx, hy + r * 0.44, r * 0.52, r * 0.3, noahMixColor(look.headAccent, WHITE, 0.25), 'stroke-width="1.6"') + blob(hx - r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + blob(hx + r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + line(`M${f(hx - 2.6)} ${f(hy + r * 0.6)}q2.6 1.6 5.2 0`, 1.3);
   if (look.muzzle === 'long') out += ell(hx - r * 0.04, hy + r * 0.56, r * 0.5, r * 0.46, light) + blob(hx - r * 0.22, hy + r * 0.58, 1.5, 2, INK) + blob(hx + r * 0.16, hy + r * 0.58, 1.5, 2, INK);
   if (look.muzzle === 'pig') out += ell(hx, hy + r * 0.34, r * 0.36, r * 0.27, look.headAccent) + blob(hx - r * 0.13, hy + r * 0.34, 1.5, 2.2, INK) + blob(hx + r * 0.13, hy + r * 0.34, 1.5, 2.2, INK);
   if (look.muzzle === 'beak') out += shape(`M${f(hx - r * 0.24)} ${f(hy + r * 0.14)}L${f(hx + r * 0.24)} ${f(hy + r * 0.14)}L${f(hx)} ${f(hy + r * 0.6)}Z`, look.headAccent) + line(`M${f(hx - r * 0.2)} ${f(hy + r * 0.26)}h${f(r * 0.4)}`, 1.2);
   if (look.muzzle === 'none') out += blob(hx - 2, hy + r * 0.36, 0.9, 1.2, INK) + blob(hx + 2, hy + r * 0.36, 0.9, 1.2, INK) + line(`M${f(hx - 4)} ${f(hy + r * 0.56)}q4 2.4 8 0`);
+  // 口元の飾り（ひげ・前歯・舌）。
+  const mouthY = hy + r * (look.muzzle === 'snout' ? 0.58 : look.muzzle === 'flat' ? 0.56 : look.muzzle === 'none' ? 0.62 : 0.66);
+  if (look.face === 'whiskers') out += [-1, 1].map((side) => [-0.1, 0.06].map((dy) => line(`M${f(hx + side * r * 0.42)} ${f(hy + r * (0.4 + dy))}l${f(side * r * 0.4)} ${f(r * dy * 0.9)}`, 1.1, INK, 'opacity=".7"')).join('')).join('');
+  if (look.face === 'teeth') out += `<path d="M${f(hx - 2.3)} ${f(mouthY)}h4.6v3.4h-4.6zM${f(hx)} ${f(mouthY)}v3.4" fill="${WHITE}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>`;
+  if (look.face === 'tongue') out += `<path d="M${f(hx - 2)} ${f(mouthY)}q0 4.4 2 4.4q2 0 2 -4.4z" fill="#f08a9c" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>`;
   if (look.mark === 'cheeks') out += [-1, 1].map((side) => blob(hx + side * r * 0.66, hy + r * 0.3, r * 0.17, r * 0.11, '#f08a9c', 'opacity=".75"')).join('');
   if (look.mark === 'freckles') out += [-1, 1].map((side) => [[0.56, 0.2], [0.7, 0.3], [0.56, 0.4]].map(([dx, dy]) => blob(hx + side * r * dx, hy + r * dy, 0.9, 0.9, INK, 'opacity=".6"')).join('')).join('');
   // 目。

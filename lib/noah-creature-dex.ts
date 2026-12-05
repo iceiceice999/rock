@@ -96,7 +96,9 @@ const chromaOf = (hex: string) => { const [, a, b] = noahColorLab(hex); return M
 // ---------------------------------------------------------------------------
 
 export type NoahPlan = 'quad' | 'upright' | 'serpent' | 'fish';
-export type NoahMuzzle = 'snout' | 'beak' | 'long' | 'pig' | 'flat' | 'none';
+export type NoahMuzzle = 'snout' | 'cow' | 'beak' | 'long' | 'pig' | 'flat' | 'none';
+/** 口元の飾り（ひげ・前歯・舌）。顔を、その動物らしく見せる。 */
+export type NoahFaceDetail = 'none' | 'whiskers' | 'teeth' | 'tongue';
 export type NoahEarKind = 'round' | 'point' | 'long' | 'flop' | 'side' | 'tuft' | 'none';
 export type NoahHornKind = 'none' | 'horn' | 'antler' | 'spiral' | 'comb' | 'crest' | 'knob' | 'nose';
 export type NoahEyeKind = 'dot' | 'round' | 'big' | 'slit';
@@ -109,8 +111,8 @@ export type NoahPatternKind = 'plain' | 'stripes' | 'spots' | 'patches' | 'mask'
 export type NoahShape = {
   /** 胴: 体の作り（4 つ足・立つ・とぐろ・魚）、長さ、高さ、首の長さ。 */
   plan: NoahPlan; bodyLen: number; bodyTall: number; neck: number;
-  /** 顔: 形、大きさ、口元。 */
-  head: 'round' | 'wide' | 'long'; headSize: number; muzzle: NoahMuzzle;
+  /** 顔: 形、大きさ、口元、口元の飾り。 */
+  head: 'round' | 'wide' | 'long'; headSize: number; muzzle: NoahMuzzle; face: NoahFaceDetail;
   ears: NoahEarKind; earSize: number;
   horns: NoahHornKind; hornSize: number;
   eyes: NoahEyeKind; coat: NoahCoat;
@@ -141,7 +143,7 @@ function signature(shape: NoahShape): Record<NoahSlot, number> {
   const legs = shape.fore === 'none' && shape.hind === 'none' ? 2
     : { talon: 6, flipper: 7, hoof: 4, paw: 3, none: 3 }[shape.hind === 'none' ? shape.fore : shape.hind] + (shape.legLen >= 0.8 ? 3 : shape.legLen >= 0.6 ? 1 : 0);
   return {
-    head: clamp({ pig: 8, beak: 7, long: 7, flat: 7, snout: 5, none: 4 }[shape.muzzle] + (shape.head === 'wide' ? 1 : 0), 1, 9),
+    head: clamp({ pig: 8, beak: 7, long: 7, flat: 7, cow: 6, snout: 5, none: 4 }[shape.muzzle] + (shape.head === 'wide' ? 1 : 0) + (shape.face === 'none' ? 0 : 1), 1, 9),
     ears: shape.ears === 'none' ? 1 : clamp({ long: 8, flop: 7, tuft: 6.5, point: 5.5, round: 5, side: 3 }[shape.ears] * (0.6 + 0.4 * shape.earSize), 2, 9),
     horns: shape.horns === 'none' ? 1 : clamp({ antler: 9, spiral: 9, horn: 8, nose: 8, comb: 8, crest: 7, knob: 7 }[shape.horns] * (0.7 + 0.3 * shape.hornSize), 2, 9),
     eyes: { big: 8, slit: 6, round: 3, dot: 3 }[shape.eyes],
@@ -156,19 +158,19 @@ function signature(shape: NoahShape): Record<NoahSlot, number> {
   };
 }
 
-const FUR = { horns: 'none', hornSize: 0, hc: '#efe2c4', back: 'none', backSize: 0, coat: 'fur', eyes: 'round', neck: 0, pattern: 'plain' } as const;
+const FUR = { horns: 'none', hornSize: 0, hc: '#efe2c4', back: 'none', backSize: 0, coat: 'fur', eyes: 'round', neck: 0, pattern: 'plain', face: 'none' } as const;
 const FAMILY_SHAPE: Readonly<Record<NoahFamily, NoahShape>> = {
-  ne: { ...FUR, plan: 'quad', bodyLen: 0.2, bodyTall: 0.5, head: 'round', headSize: 0.85, muzzle: 'snout', ears: 'round', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.05, tail: 'thin', tailSize: 1, c1: '#b9b2ab', c2: '#f6efe6', c3: '#f4a9b8', pc: '#5b4a42', bc: '#5b4a42', tc: '#5b4a42' },
-  ushi: { ...FUR, plan: 'quad', bodyLen: 0.75, bodyTall: 0.75, neck: 0.05, head: 'wide', headSize: 0.9, muzzle: 'snout', ears: 'side', earSize: 0.9, horns: 'horn', hornSize: 1, fore: 'hoof', hind: 'hoof', legLen: 0.4, tail: 'tuft', tailSize: 1, pattern: 'patches', c1: '#fbf7f0', c2: '#f7c6c0', c3: '#f1b8b4', pc: '#3a3336', bc: '#3a3336', tc: '#3a3336' },
-  tora: { ...FUR, plan: 'quad', bodyLen: 0.6, bodyTall: 0.5, head: 'round', headSize: 0.92, muzzle: 'snout', ears: 'round', earSize: 0.8, eyes: 'slit', fore: 'paw', hind: 'paw', legLen: 0.3, tail: 'thin', tailSize: 1.1, pattern: 'stripes', c1: '#f39a2b', c2: '#fff3e0', c3: '#f7b7a3', pc: '#3a2a22', bc: '#8a4f1d', tc: '#3a2a22' },
-  u: { ...FUR, plan: 'upright', bodyLen: 0.4, bodyTall: 0.4, head: 'round', headSize: 0.92, muzzle: 'snout', ears: 'long', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.2, tail: 'pom', tailSize: 1, c1: '#fdfbf7', c2: '#fdeef0', c3: '#f7b6c2', pc: '#b9a48e', bc: '#c98f4a', tc: '#b9a48e' },
+  ne: { ...FUR, plan: 'quad', bodyLen: 0.2, bodyTall: 0.5, head: 'round', headSize: 0.85, muzzle: 'snout', face: 'whiskers', ears: 'round', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.05, tail: 'thin', tailSize: 1, c1: '#b9b2ab', c2: '#f6efe6', c3: '#f4a9b8', pc: '#5b4a42', bc: '#5b4a42', tc: '#5b4a42' },
+  ushi: { ...FUR, plan: 'quad', bodyLen: 0.75, bodyTall: 0.75, neck: 0.05, head: 'wide', headSize: 0.9, muzzle: 'cow', ears: 'side', earSize: 0.9, horns: 'horn', hornSize: 1, fore: 'hoof', hind: 'hoof', legLen: 0.4, tail: 'tuft', tailSize: 1, pattern: 'patches', c1: '#fbf7f0', c2: '#f7c6c0', c3: '#f1b8b4', pc: '#3a3336', bc: '#3a3336', tc: '#3a3336' },
+  tora: { ...FUR, plan: 'quad', bodyLen: 0.6, bodyTall: 0.5, head: 'round', headSize: 0.92, muzzle: 'snout', face: 'whiskers', ears: 'round', earSize: 0.8, eyes: 'slit', fore: 'paw', hind: 'paw', legLen: 0.3, tail: 'thin', tailSize: 1.1, pattern: 'stripes', c1: '#f39a2b', c2: '#fff3e0', c3: '#f7b7a3', pc: '#3a2a22', bc: '#8a4f1d', tc: '#3a2a22' },
+  u: { ...FUR, plan: 'upright', bodyLen: 0.4, bodyTall: 0.4, head: 'round', headSize: 0.92, muzzle: 'snout', face: 'teeth', ears: 'long', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.2, tail: 'pom', tailSize: 1, c1: '#fdfbf7', c2: '#fdeef0', c3: '#f7b6c2', pc: '#b9a48e', bc: '#c98f4a', tc: '#b9a48e' },
   tatsu: { ...FUR, plan: 'serpent', bodyLen: 0.8, bodyTall: 0.6, neck: 0.3, head: 'long', headSize: 0.88, muzzle: 'long', ears: 'none', earSize: 0, horns: 'antler', hornSize: 0.8, hc: '#b8862e', eyes: 'slit', coat: 'scale', fore: 'paw', hind: 'paw', legLen: 0.1, tail: 'fish', tailSize: 0.8, back: 'spikes', backSize: 1, c1: '#3fae7c', c2: '#f6e7a8', c3: '#f2b84b', pc: '#1f6b54', bc: '#f2b84b', tc: '#f2b84b' },
   mi: { ...FUR, plan: 'quad', bodyLen: 0.7, bodyTall: 0.3, head: 'round', headSize: 0.82, muzzle: 'none', ears: 'none', earSize: 0, eyes: 'slit', coat: 'scale', fore: 'paw', hind: 'paw', legLen: 0.05, tail: 'thin', tailSize: 1.3, c1: '#7cc46a', c2: '#f3f0b8', c3: '#e5522d', pc: '#2f6b3a', bc: '#5a7d3a', tc: '#2f6b3a' },
   uma: { ...FUR, plan: 'quad', bodyLen: 0.85, bodyTall: 0.6, neck: 0.55, head: 'long', headSize: 0.82, muzzle: 'long', ears: 'point', earSize: 0.6, fore: 'hoof', hind: 'hoof', legLen: 0.85, tail: 'hair', tailSize: 1, back: 'neckmane', backSize: 1, c1: '#a8683a', c2: '#e9c9a3', c3: '#e0a890', pc: '#3d2a1f', bc: '#3d2a1f', tc: '#3d2a1f' },
   hitsuji: { ...FUR, plan: 'quad', bodyLen: 0.6, bodyTall: 0.8, neck: 0.1, head: 'round', headSize: 0.82, muzzle: 'snout', ears: 'side', earSize: 0.8, horns: 'spiral', hornSize: 0.9, hc: '#d9c7a3', eyes: 'dot', coat: 'wool', fore: 'hoof', hind: 'hoof', legLen: 0.35, tail: 'pom', tailSize: 0.8, c1: '#fbf7ef', c2: '#f0e6d8', c3: '#f2b9b0', pc: '#4a3f3c', bc: '#4a3f3c', tc: '#4a3f3c' },
   saru: { ...FUR, plan: 'upright', bodyLen: 0.5, bodyTall: 0.5, head: 'round', headSize: 0.96, muzzle: 'flat', ears: 'round', earSize: 0.9, fore: 'paw', hind: 'paw', legLen: 0.3, tail: 'thin', tailSize: 1.2, c1: '#a8703f', c2: '#f6d9b8', c3: '#f2b9a0', pc: '#5a3a22', bc: '#5a3a22', tc: '#5a3a22' },
   tori: { ...FUR, plan: 'upright', bodyLen: 0.45, bodyTall: 0.45, head: 'round', headSize: 0.88, muzzle: 'beak', ears: 'none', earSize: 0, coat: 'feather', fore: 'none', hind: 'talon', legLen: 0.35, tail: 'fan', tailSize: 0.7, back: 'wings', backSize: 1, c1: '#b98a5a', c2: '#f6ead6', c3: '#f2a23a', pc: '#6b4a2e', bc: '#6b4a2e', tc: '#6b4a2e' },
-  inu: { ...FUR, plan: 'quad', bodyLen: 0.55, bodyTall: 0.5, neck: 0.05, head: 'round', headSize: 0.92, muzzle: 'snout', ears: 'flop', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.35, tail: 'fluffy', tailSize: 0.8, c1: '#e2b377', c2: '#fff6e6', c3: '#f2b0a0', pc: '#6b4a2e', bc: '#6b4a2e', tc: '#6b4a2e' },
+  inu: { ...FUR, plan: 'quad', bodyLen: 0.55, bodyTall: 0.5, neck: 0.05, head: 'round', headSize: 0.92, muzzle: 'snout', face: 'tongue', ears: 'flop', earSize: 1, fore: 'paw', hind: 'paw', legLen: 0.35, tail: 'fluffy', tailSize: 0.8, c1: '#e2b377', c2: '#fff6e6', c3: '#f2b0a0', pc: '#6b4a2e', bc: '#6b4a2e', tc: '#6b4a2e' },
   i: { ...FUR, plan: 'quad', bodyLen: 0.7, bodyTall: 0.8, head: 'wide', headSize: 0.96, muzzle: 'pig', ears: 'point', earSize: 0.7, eyes: 'dot', fore: 'hoof', hind: 'hoof', legLen: 0.15, tail: 'tuft', tailSize: 0.7, c1: '#7a5540', c2: '#b89478', c3: '#e9a9a0', pc: '#3d2b22', bc: '#3d2b22', tc: '#3d2b22' },
 };
 
@@ -182,10 +184,10 @@ function species(family: NoahFamily, id: string, name: string, change: Partial<N
 
 // 子（ねずみの仲間）
 species('ne', 'nezumi', 'ネズミ', { earSize: 1.15 });
-species('ne', 'risu', 'リス', { plan: 'upright', c1: '#b9743c', c2: '#f7e7cf', ears: 'point', earSize: 0.7, tail: 'fluffy', tailSize: 1.25 });
+species('ne', 'risu', 'リス', { face: 'teeth', plan: 'upright', c1: '#b9743c', c2: '#f7e7cf', ears: 'point', earSize: 0.7, tail: 'fluffy', tailSize: 1.25 });
 species('ne', 'hamster', 'ハムスター', { plan: 'upright', c1: '#f0b46a', c2: '#fff6e8', earSize: 0.7, tail: 'pom', tailSize: 0.6, pattern: 'patches', pc: '#fff6e8', headSize: 1, bodyLen: 0.5 });
-species('ne', 'beaver', 'ビーバー', { c1: '#7a5234', c2: '#c9a27a', earSize: 0.55, tail: 'paddle', tc: '#4a3526', bodyLen: 0.5 });
-species('ne', 'capybara', 'カピバラ', { c1: '#b08a5a', c2: '#d8b98a', earSize: 0.5, tail: 'none', head: 'wide', bodyLen: 0.7, bodyTall: 0.7, legLen: 0.2, eyes: 'dot' });
+species('ne', 'beaver', 'ビーバー', { face: 'teeth', c1: '#7a5234', c2: '#c9a27a', earSize: 0.55, tail: 'paddle', tc: '#4a3526', bodyLen: 0.5 });
+species('ne', 'capybara', 'カピバラ', { face: 'none', c1: '#b08a5a', c2: '#d8b98a', earSize: 0.5, tail: 'none', head: 'wide', bodyLen: 0.7, bodyTall: 0.7, legLen: 0.2, eyes: 'dot' });
 species('ne', 'momonga', 'モモンガ', { c1: '#9a8f86', c2: '#f7f2ea', eyes: 'big', earSize: 0.7, back: 'wings', backSize: 0.9, tail: 'fluffy', tailSize: 0.9 });
 species('ne', 'yamaarashi', 'ヤマアラシ', { c1: '#5a4a44', c2: '#b9a89a', earSize: 0.5, back: 'spikes', backSize: 1.5, bc: '#efe6d8', tail: 'none', bodyLen: 0.5, bodyTall: 0.7 });
 species('ne', 'chinchilla', 'チンチラ', { plan: 'upright', c1: '#9aa3b2', c2: '#f4f6f9', earSize: 1.45, tail: 'fluffy', tailSize: 0.9, headSize: 0.96 });
@@ -281,15 +283,15 @@ species('tori', 'kawasemi', 'カワセミ', { c1: '#2f9fd0', c2: '#f29a4a', c3: 
 species('tori', 'hakuchou', 'ハクチョウ', { c1: '#fbfbf9', c2: '#ffffff', neck: 0.9, hind: 'flipper', legLen: 0.1, backSize: 1.1, tailSize: 0.5, tc: '#e9e9e4' });
 // 戌（いぬの仲間）
 species('inu', 'inu', 'イヌ', { pattern: 'patches', pc: '#a8703f' });
-species('inu', 'ookami', 'オオカミ', { c1: '#8f949c', c2: '#eef0f2', ears: 'point', tailSize: 1, eyes: 'slit' });
-species('inu', 'kitsune', 'キツネ', { c1: '#f08a2e', c2: '#fff6ea', ears: 'point', earSize: 1.2, tailSize: 1.3 });
-species('inu', 'tanuki', 'タヌキ', { c1: '#8a6a4a', c2: '#e9d6b8', ears: 'round', earSize: 0.7, pattern: 'mask', pc: '#3a2c24', tailSize: 1, bodyTall: 0.7 });
+species('inu', 'ookami', 'オオカミ', { face: 'none', c1: '#8f949c', c2: '#eef0f2', ears: 'point', tailSize: 1, eyes: 'slit' });
+species('inu', 'kitsune', 'キツネ', { face: 'whiskers', c1: '#f08a2e', c2: '#fff6ea', ears: 'point', earSize: 1.2, tailSize: 1.3 });
+species('inu', 'tanuki', 'タヌキ', { face: 'none', c1: '#8a6a4a', c2: '#e9d6b8', ears: 'round', earSize: 0.7, pattern: 'mask', pc: '#3a2c24', tailSize: 1, bodyTall: 0.7 });
 species('inu', 'shiba', 'シバイヌ', { c1: '#e89a4a', c2: '#fff6ea', ears: 'point', earSize: 0.9, tail: 'curl', tailSize: 1.2 });
 species('inu', 'poodle', 'プードル', { c1: '#f4e6d2', c2: '#fbf6ee', coat: 'wool', tail: 'pom', tailSize: 0.9, earSize: 1.1 });
 species('inu', 'dalmatian', 'ダルメシアン', { c1: '#fbfaf8', c2: '#ffffff', pattern: 'spots', pc: '#2b2b30', tail: 'thin', tailSize: 0.9, legLen: 0.5 });
-species('inu', 'husky', 'ハスキー', { c1: '#7f8894', c2: '#fbfbfb', ears: 'point', earSize: 0.9, pattern: 'mask', pc: '#fbfbfb', tail: 'curl', tailSize: 1.1 });
+species('inu', 'husky', 'ハスキー', { face: 'none', c1: '#7f8894', c2: '#fbfbfb', ears: 'point', earSize: 0.9, pattern: 'mask', pc: '#fbfbfb', tail: 'curl', tailSize: 1.1 });
 species('inu', 'corgi', 'コーギー', { c1: '#e8a04e', c2: '#fff6ea', ears: 'point', earSize: 1.35, legLen: 0.02, bodyLen: 0.85, tail: 'pom', tailSize: 0.5 });
-species('inu', 'fennec', 'フェネック', { c1: '#f1d9a8', c2: '#fffaf0', ears: 'point', earSize: 1.8, tailSize: 1.1, bodyLen: 0.3, bodyTall: 0.35, legLen: 0.2 });
+species('inu', 'fennec', 'フェネック', { face: 'whiskers', c1: '#f1d9a8', c2: '#fffaf0', ears: 'point', earSize: 1.8, tailSize: 1.1, bodyLen: 0.3, bodyTall: 0.35, legLen: 0.2 });
 // 亥（いのししと、ずんぐりした仲間）
 species('i', 'inoshishi', 'イノシシ', { back: 'neckmane', backSize: 0.8 });
 species('i', 'buta', 'ブタ', { c1: '#f7b9bd', c2: '#fbd6d8', c3: '#ef8f9a', ears: 'flop', earSize: 0.8, tail: 'curl', tailSize: 1 });

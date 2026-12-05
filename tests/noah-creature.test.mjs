@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { noahFraction, noahFractionText, noahGenomeBook, noahGenomeFuse, noahGenomeRoot } from '../lib/noah-genome.ts';
 import { NOAH_FAMILIES, NOAH_FAMILY_VIEW, NOAH_SLOTS, NOAH_SPECIES_LIST, noahCreatureSpecies, noahMixColor, noahTopicFamily } from '../lib/noah-creature-dex.ts';
 import {
-  NOAH_MARKS, NOAH_TONES, noahAncestry, noahEvolutionLine, noahFuseNames, noahInnate, noahPartStrength, noahPhenotype, noahPhenotypeParts, noahSeats,
+  NOAH_MARKS, NOAH_TONES, noahAncestry, noahEvolutionLine, noahFuseNames, noahInnate, noahPartStrength, noahPhenotype, noahPhenotypeParts, noahPhenotypePoints, noahSeats,
 } from '../lib/noah-creature.ts';
 import { noahCreatureGrowth, noahCreatureSvg } from '../lib/noah-creature-svg.ts';
 
@@ -207,12 +207,27 @@ void test('親が 3 つ以上でも、全部の親が姿に出る（12 までは
   assert.notEqual(noahCreatureSpecies(twelve.slots.back.species).back, 'none');
 });
 
-void test('変わる部位は、いつも一番少ない数。土台の顔 → 体の色 → 胴 の順に残る（でたらめな合体 300 回で確かめる）', () => {
+void test('変わる部位は、いつも一番少ない数。土台の顔は残る。割り当ては、点の合計が一番大きい（でたらめな合体 300 回で確かめる）', () => {
   const book = noahGenomeBook();
   const next = random(20261205);
   const pool = NOAH_SPECIES_LIST.filter((_, index) => index % 3 === 0).map((kind) => rootOf(book, kind.id, {}));
-  const sticky = ['head', 'color1', 'body'];
-  let checked = 0;
+  /** 全部の配り方を数えて、点の合計の一番大きい値を出す（先祖が 3 人までの時だけ。同じ先祖の議席は入れ替えても同じなので、組み合わせで数える）。 */
+  const bestByCounting = (lines, points) => {
+    const distinct = [...new Set(lines)], rowOf = new Map(distinct.map((line) => [line, lines.indexOf(line)])), left = new Map(distinct.map((line) => [line, lines.filter((item) => item === line).length]));
+    let best = -Infinity;
+    const walk = (slot, total) => {
+      if (slot === NOAH_SLOTS.length) { best = Math.max(best, total); return; }
+      for (const line of distinct) {
+        if (!left.get(line)) continue;
+        left.set(line, left.get(line) - 1);
+        walk(slot + 1, total + points[rowOf.get(line)][slot]);
+        left.set(line, left.get(line) + 1);
+      }
+    };
+    walk(0, 0);
+    return best;
+  };
+  let checked = 0, counted = 0, headMoved = 0;
   for (let round = 0; round < 300; round += 1) {
     const count = 2 + Math.floor(next() * 3);
     const parts = Array.from({ length: count }, () => [pool[Math.floor(next() * pool.length)], 1 + Math.floor(next() * 4)]);
@@ -232,16 +247,50 @@ void test('変わる部位は、いつも一番少ない数。土台の顔 → �
     let keepable = 0;
     for (const [line, seats] of has) keepable += Math.min(seats, had.get(line) ?? 0);
     assert.equal(phenotype.changed.length, 12 - keepable, `変わる部位が一番少ない数ではない（${round} 回目）`);
-    // 先祖ごとに、残せる数だけ、顔 → 体の色 → 胴 の順で残っている。
-    for (const [line, seats] of has) {
-      const held = sticky.filter((slot) => before[slot].line === line);
-      const keep = Math.min(seats, had.get(line) ?? 0);
-      held.slice(0, keep).forEach((slot) => assert.equal(phenotype.slots[slot].line, line, `${slot} が残っていない（${round} 回目）`));
-    }
+    // 土台の顔は、その先祖が部位を 1 つでも持てる間は残る。
+    if (has.get(before.head.line)) assert.equal(phenotype.slots.head.line, before.head.line, `顔が残っていない（${round} 回目）`);
+    else headMoved += 1;
+    // 割り当ては、点の合計が一番大きい配り方（全部の配り方を数えて確かめる）。
+    const { lines, points } = noahPhenotypePoints(child, book.lookup);
+    assert.equal(lines.length, 12);
+    const total = NOAH_SLOTS.reduce((sum, slot, column) => { const row = lines.findIndex((line, index) => line === phenotype.slots[slot].line && !usedRows.has(index)); usedRows.add(row); return sum + points[row][column]; }, (usedRows.clear(), 0));
+    if (new Set(lines).size <= 3) { assert.equal(total, bestByCounting(lines, points), `点の合計が一番大きくない（${round} 回目）`); counted += 1; }
     checked += 1;
   }
   assert.equal(checked, 300);
+  assert.ok(counted >= 20, `全部の配り方を数えて確かめた回数: ${counted}`);
+  assert.ok(headMoved >= 1, '顔の先祖が部位を持てなくなって、顔が替わった回もある');
   assert.ok(pool.some((genome) => noahPhenotype(genome, book.lookup).generation >= 6), '深い家系ができている');
+});
+const usedRows = new Set();
+
+void test('血の薄い先祖は、一番その動物らしい部位を残す（ウサギなら耳、キツネならしっぽ）', () => {
+  const book = noahGenomeBook();
+  const rabbit = rootOf(book, 'usagi'), fox = rootOf(book, 'kitsune'), cow = rootOf(book, 'ushi'), boar = rootOf(book, 'inoshishi');
+  // ウサギの系統を土台にしたまま、ウシを足し続ける（ウサギの血は 2/3 → 1/3 → 1/6）。
+  const first = fuse(book, [[rabbit, 2], [cow, 1]]), second = fuse(book, [[first, 1], [cow, 1]]), third = fuse(book, [[second, 1], [cow, 1]]);
+  const of = (genome) => noahPhenotype(genome, book.lookup);
+  const rabbitSlots = (genome) => NOAH_SLOTS.filter((slot) => of(genome).slots[slot].species === 'usagi').sort();
+  assert.equal(of(third).main, second.ref, '同じ数の工程なら、先に書いた方が土台');
+  // 血が 1/3（部位 4 つ）: 顔・耳・体の色・胴を残す。
+  assert.deepEqual(of(second).species.map((item) => [item.id, item.seats]), [['ushi', 8], ['usagi', 4]]);
+  assert.deepEqual(rabbitSlots(second), ['body', 'color1', 'ears', 'head']);
+  // 血が 1/6（部位 2 つ）: 顔と耳を残す（体の色や胴より、耳の方がウサギらしい）。
+  assert.deepEqual(of(third).species.map((item) => [item.id, item.seats]), [['ushi', 10], ['usagi', 2]]);
+  assert.deepEqual(rabbitSlots(third), ['ears', 'head']);
+  // ウシが土台の時（ウシの工程の方が多い）は、ウサギは、ウシが特に持っていない所（耳）に入る。
+  const onCow = of(fuse(book, [[rabbit, 1], [cow, 5]]));
+  assert.equal(onCow.main, cow.ref, '工程が多い方が土台');
+  assert.equal(onCow.slots.head.species, 'ushi');
+  assert.equal(onCow.slots.ears.species, 'usagi');
+  // 血が半分より濃い土台は、顔・体の色・胴を全部残す。
+  const half = noahPhenotype(fuse(book, [[rabbit, 1], [fox, 1]]), book.lookup);
+  for (const slot of ['head', 'color1', 'body', 'ears']) assert.equal(half.slots[slot].species, 'usagi', slot);
+  assert.equal(half.slots.tail.species, 'kitsune', 'キツネは、しっぽをくれる');
+  // キツネを 1 工程だけ足した時（キツネの部位は 1 つ）: しっぽが入る。
+  const dash = noahPhenotype(fuse(book, [[boar, 11], [fox, 1]]), book.lookup);
+  assert.deepEqual(dash.changed, ['tail']);
+  assert.equal(dash.slots.tail.species, 'kitsune');
 });
 
 void test('自分で書いた単位が一番多い個体は、自分の分野の動物が土台になる', () => {

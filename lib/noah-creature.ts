@@ -10,8 +10,11 @@
  * 1. 生まれつき: 個体は、分野で科が決まる。種・色あい・印・耳やしっぽの大きさは、個体の名前と種（たね）の hash で決まる（作り手は選べない）。
  * 2. 部位の数: 体の 12 の部位を、血の割合で配る。まず種に配り、次にその種の中の先祖に配る（議席を配るサント・ラグ方式）。
  * 3. 部位の割り当て: どの部位をどの先祖が持つかは、次の順で決める（割り当て問題。ハンガリアン法で、いつも一番良い答えを出す）。
- *    (1) 土台の姿から変える部位を、一番少なくする。 (2) 顔 → 体の色 → 胴 の順で、土台の物を残す。
- *    (3) 先祖が変わっても、同じ種の部位はなるべく残す。 (4) 残りは「その種らしさ」が一番大きくなるように配る。同点なら、新しく入った先祖に渡す。
+ *    (1) 土台の姿から変える部位を、一番少なくする。 (2) 土台の顔は、その先祖が部位を 1 つでも持てる間は残す。
+ *    (3) 残りは「その種らしさ × 血の濃さ」の合計が一番大きくなるように配る。土台から残す体の色と胴には、らしさに上乗せを付ける
+ *        （血が 3 分の 1 より濃い間は、どちらも +6。血が薄くなるほど小さい）。だから、血の濃い土台は色と体つきを保ち、
+ *        血の薄い先祖は、一番その動物らしい部位（ウサギなら耳、キツネならしっぽ）を残す。
+ *        先祖が替わっても同じ種なら +2。同点なら、新しく入った先祖に渡す。
  * 4. 土台: 前の版 → 元にした親 → 単位を一番多くやる個体（自分も数える。同じ数なら先に書いた方）。自分が一番なら、自分の生まれつきの姿が土台。
  *    だから、同じ血でも、合体の順が違えば姿が違う。姿は、たどってきた道の記録になる。
  * 5. 姿は遺伝子の記録の写し。この式を良くしても、遺伝子の記録は変わらない。式には版（NOAH_CREATURE_VERSION）がある。
@@ -137,10 +140,13 @@ function assign(cost: readonly (readonly number[])[]): number[] {
 
 /**
  * 割り当ての点。上の決まりほど、けたが大きい（下の決まりを全部足しても、上の決まり 1 つに届かない）。
- * らしさの点は、1 部位で最大 9 × 2,000,900。12 部位で 2.2 億より小さい。
+ * らしさの点は、らしさ（千分の 1 が単位。最大 15,000）× 重み（最大 2,000,900）。12 部位の合計は 3,700 億より小さい。
  */
-const POINT = { keep: 200_000_000_000, head: 80_000_000_000, color1: 40_000_000_000, body: 20_000_000_000, sameSpecies: 1_000_000_000 } as const;
-const STICKY: Partial<Record<NoahSlot, number>> = { head: POINT.head, color1: POINT.color1, body: POINT.body };
+const POINT = { keep: 2_000_000_000_000, head: 1_000_000_000_000 } as const;
+/** 土台から残す時の、らしさへの上乗せ（体の色 +6、胴 +6）。血が 3 分の 1 より濃い間は全部、薄くなるほど小さい。 */
+const STICK: Partial<Record<NoahSlot, number>> = { color1: 6, body: 6 };
+/** 先祖が替わっても同じ種の部位を残す時の、らしさへの上乗せ（+2。千分の 1 が単位）。 */
+const SAME_SPECIES = 2000;
 
 // ---------------------------------------------------------------------------
 // 名前（種の名前を、同じ音でつなぐ）
@@ -219,6 +225,59 @@ function mainParent(genome: NoahGenome, lookup: NoahGenomeLookup): NoahGenome | 
   return parent;
 }
 
+type Slots = Readonly<Record<NoahSlot, { line: string; species: string }>>;
+type Founder = { ref: string; innate: NoahInnate; share: NoahFraction };
+const byShare = <T extends { share: NoahFraction }>(id: (item: T) => string) => (a: T, b: T) => noahFractionCompare(b.share, a.share) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
+
+/** 自分の生まれつきの種だけの姿（親のいない個体の姿。自分が土台の時の、土台の姿）。 */
+function pureSlots(genome: NoahGenome): Slots {
+  const self = noahInnate(genome);
+  return Object.fromEntries(NOAH_SLOTS.map((slot) => [slot, { line: self.line, species: self.species }])) as Record<NoahSlot, { line: string; species: string }>;
+}
+
+/**
+ * 部位の数と、割り当ての点を出す。
+ * rows は議席（先祖を、もらった部位の数だけ並べた列）。points[行][部位] は、その先祖がその部位を持つ時の点。
+ */
+function layout(current: NoahGenome, lookup: NoahGenomeLookup, before: Slots) {
+  // 1) 先祖の個体ごとの血（同じ個体の版は、まとめて数える）。
+  const byLine = new Map<string, Founder>();
+  for (const [ref, share] of noahBlood(current, lookup)) {
+    const founder = ref === current.ref ? current : lookup(ref);
+    if (!founder) throw new Error(`記録の無い個体です: ${ref}`);
+    const innate = noahInnate(founder), held = byLine.get(innate.line);
+    byLine.set(innate.line, held ? { ...held, share: noahFractionAdd(held.share, share) } : { ref, innate, share });
+  }
+  const founders = [...byLine.values()].sort(byShare((item) => item.innate.line));
+
+  // 2) 部位の数: まず種に配り、次にその種の中の先祖に配る。
+  const bySpecies = new Map<string, NoahFraction>();
+  for (const founder of founders) bySpecies.set(founder.innate.species, noahFractionAdd(bySpecies.get(founder.innate.species) ?? noahFraction(0), founder.share));
+  const species = [...bySpecies].map(([id, share]) => ({ id, share })).sort(byShare((item) => item.id));
+  const speciesSeats = noahSeats(species);
+  const lineSeats = new Map<string, number>();
+  for (const kind of species) {
+    const members = founders.filter((founder) => founder.innate.species === kind.id).map((founder) => ({ id: founder.innate.line, share: founder.share }));
+    for (const [line, seats] of noahSeats(members, speciesSeats.get(kind.id) ?? 0)) lineSeats.set(line, seats);
+  }
+
+  // 3) 割り当ての点。行 = 議席。列 = 部位。
+  const inBefore = new Set(NOAH_SLOTS.map((slot) => before[slot].line));
+  const rows = founders.flatMap((founder) => Array.from({ length: lineSeats.get(founder.innate.line) ?? 0 }, () => founder));
+  const points = rows.map((row) => {
+    const kind = noahCreatureSpecies(row.innate.species);
+    const blood = noahFractionParts(bySpecies.get(kind.id)!, 1000);
+    const weight = (1000 + blood) * 1000 + (inBefore.has(row.innate.line) ? 0 : 500) + noahFractionParts(row.share, 400);
+    const hold = Math.min(1000, 3 * blood);
+    return NOAH_SLOTS.map((slot) => {
+      const was = before[slot], mine = was.line === row.innate.line;
+      const likeness = kind.sig[slot] * 1000 + (mine ? (STICK[slot] ?? 0) * hold : was.species === kind.id ? SAME_SPECIES : 0);
+      return (mine ? POINT.keep + (slot === 'head' ? POINT.head : 0) : 0) + likeness * weight;
+    });
+  });
+  return { founders, species, speciesSeats, lineSeats, rows, points };
+}
+
 const cache = new WeakMap<NoahGenomeLookup, Map<string, NoahPhenotype>>();
 
 /** 遺伝子の記録から、姿（どの部位が、どの先祖の、どの種か）を決める。同じ記録からは、いつも同じ姿。 */
@@ -229,53 +288,16 @@ export function noahPhenotype(genome: NoahGenome, lookup: NoahGenomeLookup): Noa
   const go = (current: NoahGenome): NoahPhenotype => {
     const held = done.get(current.hash);
     if (held) return held;
-
-    // 1) 先祖の個体ごとの血（同じ個体の版は、まとめて数える）。
-    const byLine = new Map<string, { ref: string; innate: NoahInnate; share: NoahFraction }>();
-    for (const [ref, share] of noahBlood(current, lookup)) {
-      const founder = ref === current.ref ? current : lookup(ref);
-      if (!founder) throw new Error(`記録の無い個体です: ${ref}`);
-      const innate = noahInnate(founder), before = byLine.get(innate.line);
-      byLine.set(innate.line, before ? { ...before, share: noahFractionAdd(before.share, share) } : { ref, innate, share });
-    }
-    const byShare = <T extends { share: NoahFraction }>(id: (item: T) => string) => (a: T, b: T) => noahFractionCompare(b.share, a.share) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
-    const founders = [...byLine.values()].sort(byShare((item) => item.innate.line));
-
-    // 2) 部位の数: まず種に配り、次にその種の中の先祖に配る。
-    const bySpecies = new Map<string, NoahFraction>();
-    for (const founder of founders) bySpecies.set(founder.innate.species, noahFractionAdd(bySpecies.get(founder.innate.species) ?? noahFraction(0), founder.share));
-    const species = [...bySpecies].map(([id, share]) => ({ id, share })).sort(byShare((item) => item.id));
-    const speciesSeats = noahSeats(species);
-    const lineSeats = new Map<string, number>();
-    for (const kind of species) {
-      const members = founders.filter((founder) => founder.innate.species === kind.id).map((founder) => ({ id: founder.innate.line, share: founder.share }));
-      for (const [line, seats] of noahSeats(members, speciesSeats.get(kind.id) ?? 0)) lineSeats.set(line, seats);
-    }
-
-    // 3) 土台の姿。
+    // 土台の姿（親が土台なら親の姿。自分が土台なら、自分の生まれつきの種だけの姿）。
     const main = mainParent(current, lookup);
-    const self = noahInnate(current);
-    const before: Readonly<Record<NoahSlot, { line: string; species: string }>> = main
-      ? go(main).slots
-      : Object.fromEntries(NOAH_SLOTS.map((slot) => [slot, { line: self.line, species: self.species }])) as Record<NoahSlot, { line: string; species: string }>;
-    const inBefore = new Set(NOAH_SLOTS.map((slot) => before[slot].line));
-
-    // 4) 割り当て。行 = 議席（先祖を、議席の数だけ並べる）。列 = 部位。
-    const rows = founders.flatMap((founder) => Array.from({ length: lineSeats.get(founder.innate.line) ?? 0 }, () => founder));
-    const cost = rows.map((row) => {
-      const kind = noahCreatureSpecies(row.innate.species);
-      const weight = (1000 + noahFractionParts(bySpecies.get(kind.id)!, 1000)) * 1000 + (inBefore.has(row.innate.line) ? 0 : 500) + noahFractionParts(row.share, 400);
-      return NOAH_SLOTS.map((slot) => {
-        const was = before[slot];
-        const keep = was.line === row.innate.line ? POINT.keep + (STICKY[slot] ?? 0) : was.species === kind.id ? POINT.sameSpecies : 0;
-        return -(keep + kind.sig[slot] * weight);
-      });
-    });
-    const picked = assign(cost);
+    const before = main ? go(main).slots : pureSlots(current);
+    const { founders, species, speciesSeats, lineSeats, rows, points } = layout(current, lookup, before);
+    // 点の合計が一番大きい割り当て。
+    const picked = assign(points.map((row) => row.map((point) => -point)));
     const slots = {} as Record<NoahSlot, { line: string; species: string }>;
     picked.forEach((column, row) => { slots[NOAH_SLOTS[column]] = Object.freeze({ line: rows[row].innate.line, species: rows[row].innate.species }); });
 
-    // 5) 名前と型。顔の種を先頭に、部位を持つ種を血の濃い順につなぐ（3 つ目は、血が 2 割より濃い時だけ）。
+    // 名前と型。顔の種を先頭に、部位を持つ種を血の濃い順につなぐ（3 つ目は、血が 2 割より濃い時だけ）。
     const seated = species.filter((kind) => (speciesSeats.get(kind.id) ?? 0) > 0);
     const others = seated.filter((kind) => kind.id !== slots.head.species);
     const named = [slots.head.species, ...others.filter((kind, index) => index === 0 || (index === 1 && noahFractionParts(kind.share, 100) >= 20)).map((kind) => kind.id)];
@@ -295,6 +317,16 @@ export function noahPhenotype(genome: NoahGenome, lookup: NoahGenomeLookup): Noa
     return phenotype;
   };
   return go(genome);
+}
+
+/**
+ * 割り当ての点の表（検査と、画面の「なぜこの部位か」の説明に使う）。
+ * lines[行] は、その議席の先祖。points[行][部位] は点（NOAH_SLOTS の順）。姿は、点の合計が一番大きい割り当て。
+ */
+export function noahPhenotypePoints(genome: NoahGenome, lookup: NoahGenomeLookup): { lines: string[]; points: number[][] } {
+  const main = mainParent(genome, lookup);
+  const { rows, points } = layout(genome, lookup, main ? noahPhenotype(main, lookup).slots : pureSlots(genome));
+  return { lines: rows.map((row) => row.innate.line), points };
 }
 
 /** 血の濃さ → 部位の出方の強さ（血が全部なら 1、薄いほど小さく、0.62 まで）。耳・つの・しっぽの大きさ、模様の濃さに掛ける。 */
