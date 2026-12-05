@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example Travel Form (test fixture)</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; margin: 0; padding: 16px; color: #1f2328; background: #fff; }
+  main { max-width: 640px; margin: 0 auto; }
+  .note { background: #fff8c5; border: 1px solid #d4a72c; padding: 8px 12px; border-radius: 6px; }
+  fieldset { border: 1px solid #d0d7de; border-radius: 8px; margin: 16px 0; padding: 12px 16px; }
+  legend { font-weight: 700; padding: 0 6px; }
+  label, .label { display: block; font-weight: 600; margin-top: 12px; }
+  input, select { font: inherit; padding: 8px; border: 1px solid #8c959f; border-radius: 6px; max-width: 100%; box-sizing: border-box; }
+  .date select { margin-right: 6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Example Travel Form</h1>
+<p class="note">This is a test fixture for autofill. It is not a government site and it does not send anything.</p>
+<form id="travel" action="#" onsubmit="return false">
+  <fieldset>
+    <legend>Applicant Information</legend>
+    <label for="family">Family Name</label><input id="family" name="family">
+    <label for="given">First (Given) Name</label><input id="given" name="given">
+    <div class="label" id="dob-label">Date of Birth</div>
+    <div class="date">
+      <select name="dob_day" aria-labelledby="dob-label" class="days"><option value="">Day</option></select>
+      <select name="dob_month" aria-labelledby="dob-label" class="months"><option value="">Month</option></select>
+      <select name="dob_year" aria-labelledby="dob-label" class="years"><option value="">Year</option></select>
+    </div>
+    <label for="birth_city">City of Birth</label><input id="birth_city" name="birth_city">
+  </fieldset>
+
+  <fieldset>
+    <legend>Passport Information</legend>
+    <label for="passport">Passport Number</label><input id="passport" name="pp_no">
+    <label for="issuing">Issuing Country</label><select id="issuing" name="pp_issuing" class="countries"><option value="">Select</option></select>
+    <div class="label" id="iss-label">Issuance Date</div>
+    <div class="date">
+      <select name="iss_day" aria-labelledby="iss-label" class="days"><option value="">Day</option></select>
+      <select name="iss_month" aria-labelledby="iss-label" class="months"><option value="">Month</option></select>
+      <select name="iss_year" aria-labelledby="iss-label" class="years"><option value="">Year</option></select>
+    </div>
+    <div class="label" id="exp-label">Expiration Date</div>
+    <div class="date">
+      <select name="exp_day" aria-labelledby="exp-label" class="days"><option value="">Day</option></select>
+      <select name="exp_month" aria-labelledby="exp-label" class="months"><option value="">Month</option></select>
+      <select name="exp_year" aria-labelledby="exp-label" class="years"><option value="">Year</option></select>
+    </div>
+    <label for="citizen">Country of Citizenship</label><select id="citizen" name="citizen" class="countries"><option value="">Select</option></select>
+  </fieldset>
+
+  <fieldset>
+    <legend>Parents</legend>
+    <label for="father_family">Father's Family Name</label><input id="father_family" name="p1_family">
+    <label for="mother_family">Mother's Family Name</label><input id="mother_family" name="p2_family">
+  </fieldset>
+
+  <fieldset>
+    <legend>Contact Information</legend>
+    <label for="addr1">Address Line 1</label><input id="addr1" name="addr1">
+    <label for="mail">Email Address</label><input id="mail" name="mail" type="email">
+  </fieldset>
+
+  <fieldset>
+    <legend>Payment</legend>
+    <label for="cc">Card number</label><input id="cc" name="cc" autocomplete="cc-number">
+    <label for="cc_exp">Expiration Date</label><input id="cc_exp" name="cc_exp" placeholder="MM/YY">
+    <label for="cc_name">Name on card</label><input id="cc_name" name="cc_name">
+  </fieldset>
+  <p><button type="submit">Submit (test fixture, nothing is sent)</button></p>
+</form>
+</main>
+<script>
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const COUNTRIES = [['FRA','FRANCE (FRA)'],['DEU','GERMANY (DEU)'],['JPN','JAPAN (JPN)'],['KOR','KOREA, SOUTH (KOR)'],['GBR','UNITED KINGDOM (GBR)']];
+  document.querySelectorAll('.days').forEach(s => { for (let d = 1; d <= 31; d++) s.append(new Option(String(d), String(d))); });
+  document.querySelectorAll('.months').forEach(s => MONTHS.forEach((m, i) => s.append(new Option(m, String(i + 1).padStart(2, '0')))));
+  document.querySelectorAll('.years').forEach(s => { for (let y = 2040; y >= 1920; y--) s.append(new Option(String(y), String(y))); });
+  document.querySelectorAll('.countries').forEach(s => COUNTRIES.forEach(([v, t]) => s.append(new Option(t, v))));
+</script>
+</body>
+</html>
