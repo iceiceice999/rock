@@ -50,6 +50,10 @@ void test('browser capability never grants admin, account, payment, local runner
     ['/noah/manage/cloud', ['GET']], ['/api/noah/intake', ['GET']], ['/api/noah/boards', ['GET', 'POST']],
     ['/api/noah/connect/id/tools', ['GET']], ['/api/noah/registration', ['GET', 'POST']],
   ]) for (const method of methods) assert.ok(await sessions.authenticate(request(path, { method, cookie })));
+  const coverPath = '/api/noah/agents/00000000-0000-4000-8000-000000000001/cover';
+  assert.ok(await sessions.authenticate(request(coverPath, { cookie })));
+  for (const method of ['POST','DELETE']) await assert.rejects(() => sessions.authenticate(request(coverPath, { method, cookie })), /UNAUTHORIZED/);
+  assert.equal(noahBrowserRequestAllowed(request('/api/noah/agents/not-an-id/cover')), false);
   await assert.rejects(() => sessions.authenticate(request('/noah/manage/cloud')), /UNAUTHORIZED/);
   assert.equal(noahBrowserRequestAllowed(request('/noah/manage/cloud', { method: 'POST', cookie })), false);
   for (const path of ['/api/noah/intake/import', '/api/noah/intake/tick', '/api/noah/review', '/api/noah/publisher', '/api/noah/runner', '/api/noah/profile/other', '/api/noah/registration/worker', '/api/account', '/api/work-jobs', '/api/esim/orders', '/api/billing']) {

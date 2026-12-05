@@ -33,7 +33,7 @@ export const PROFILE_CONSENT_DETAILS = [
 ] as const;
 export type ProfileConsent = { version: string; at: number; action: 'save' | 'reuse-stop' | 'reuse-resume'; fields: ProfileField[]; documents: string[] };
 export const PROFILE_AVATAR_MAX_LENGTH = 24_000;
-export type NoahProfile = { companion?: NoahCompanion; avatar?: string; revision: number; fields: Partial<Record<ProfileField, string>>; documents: NoahIdentityDocument[]; grants: NoahDelegation[]; paused: boolean; reuseEnabled: boolean; consents: ProfileConsent[] };
+export type NoahProfile = { companion?: NoahCompanion; avatar?: string; portfolioTools?: string[]; revision: number; fields: Partial<Record<ProfileField, string>>; documents: NoahIdentityDocument[]; grants: NoahDelegation[]; paused: boolean; reuseEnabled: boolean; consents: ProfileConsent[] };
 /** Reuse is available only after an explicit receipt for the current explanation version. */
 export const hasCurrentProfileConsent = (profile: Pick<NoahProfile, 'consents'>): boolean =>
   profile.consents.some(consent => consent.version === PROFILE_CONSENT_VERSION && consent.action !== 'reuse-stop');

@@ -57,7 +57,9 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
     {state.profile && <AuthoredAgents key={state.profile.ownerScope}
-      ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+      ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}
+      portfolioTools={state.profile.portfolioTools} saving={state.busy} portfolioError={state.error}
+      onPortfolioTool={state.profile.available ? (id, included) => { void state.save({ action: 'portfolioTool', id, included }); } : undefined} />}
     <div className={styles.actions} id="profile-cloud">
       <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
         {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
