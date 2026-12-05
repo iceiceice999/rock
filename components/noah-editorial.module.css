@@ -98,7 +98,7 @@
 .promptBox button { min-height:44px; padding:0 15px; border:1px solid var(--noah-theme-line,#555); border-radius:9px; background:transparent; color:inherit; cursor:pointer; }
 .toc { position:sticky; top:92px; }
 .toc strong { display:block; margin-bottom:12px; }
-.toc a { display:block; min-height:38px; padding:8px 10px; border-inline-start:2px solid var(--noah-theme-line,#333); color:var(--noah-theme-muted,#999); font-size:13px; }
+.toc a { display:flex; align-items:center; min-height:44px; padding:8px 10px; border-inline-start:2px solid var(--noah-theme-line,#333); color:var(--noah-theme-muted,#999); font-size:13px; }
 .toc a[data-active='true'] { border-color:var(--noah-theme-link,#ff9b51); color:inherit; }
 .articleFooter { display:grid; gap:18px; margin-top:65px; padding-top:28px; border-top:1px solid var(--noah-theme-line,#333); }
 .articleFooterActions { display:flex; flex-wrap:wrap; gap:10px; }
