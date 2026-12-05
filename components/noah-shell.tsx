@@ -80,8 +80,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     .some(root => pathname === root || pathname.startsWith(`${root}/`));
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
-  const showGlobalSearch = groupedMenu && !profilePage;
   const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
+  const showGlobalSearch = groupedMenu && !profilePage && !showEveDevelopment;
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
