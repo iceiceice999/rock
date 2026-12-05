@@ -12,7 +12,7 @@ async function get(path, expectedStatus, expectedPath) {
   await response.arrayBuffer(); results.push({path,status:response.status,destination});
   return destination;
 }
-const pages=new Set(['/noah','/noah/explore?tab=tools','/noah/saved','/noah/explore']);
+const pages=new Set(['/noah','/noah/learn','/noah/explore?tab=tools','/noah/saved','/noah/explore']);
 for(const [from,to] of NOAH_REDIRECTS) {
   if(from.includes(':id')) continue; // A real shared-code/catalog record is not fabricated by this route check.
   const source=from.replace(':campusId','nyu').replace(':toolId','mr-citations');

@@ -48,18 +48,26 @@ async function step(name, run) {
 
 await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await open('/noah');
-  await page.locator('[data-noah-storefront]').waitFor();
-  await page.locator('[data-noah-wish-hero]').waitFor();
-  if (await page.getByRole('searchbox', { name: 'Agentを探す' }).count()) throw new Error('Agent search should open on discovery');
-  const discovery = page.getByRole('link', { name: '探す', exact: true });
-  await discovery.click();
-  await page.waitForURL(url => url.searchParams.get('view') === 'discover');
-  await page.getByRole('searchbox', { name: 'Agentを探す' }).waitFor();
+  await page.locator('#noah-collection[data-noah-view="discover"]').waitFor();
   await page.getByRole('link', { name: /^困りごとから選ぶ/ }).waitFor();
-  if (await page.locator('[data-noah-wish-hero]').count()) throw new Error('discovery exposes the logo home hero');
-  for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
-    if (await page.locator(`header a[href="${href}"]`).count() < 1) throw new Error(`header is missing ${href}`);
-  }
+  if (await page.locator('#street-poll').count()) throw new Error('the retired poll is still rendered');
+  if (await page.locator('[data-noah-storefront], [data-noah-wish-hero]').count()) throw new Error('canonical discovery exposes the old storefront or wish hero');
+  const learn = page.locator('header a[href="/noah/learn"]');
+  await learn.waitFor({ state: 'visible' });
+  await page.locator('header').getByRole('button', { name: '検索', exact: true }).click();
+  const globalSearch = page.getByRole('searchbox', { name: 'NoahのAgentを検索' });
+  await globalSearch.waitFor({ state: 'visible' });
+  if (!await globalSearch.evaluate(input => input === document.activeElement)) throw new Error('global search did not receive focus');
+  const suggestionArt = page.getByRole('region', { name: '検索', exact: true }).locator('[data-noah-motion="pin"]');
+  await suggestionArt.first().waitFor({ state: 'visible' });
+  const coversFit = await suggestionArt.evaluateAll(covers => covers.every(cover => {
+    const image = cover.getBoundingClientRect();
+    const thumbnail = cover.parentElement.getBoundingClientRect();
+    return image.top >= thumbnail.top - 1 && image.bottom <= thumbnail.bottom + 1
+      && image.left >= thumbnail.left - 1 && image.right <= thumbnail.right + 1;
+  }));
+  if (!coversFit) throw new Error('a search suggestion cover extends outside its thumbnail');
+  await page.getByRole('button', { name: '検索を閉じる' }).click();
   const desktopHeader = await page.locator('header[data-public-navigation]').evaluate(element => {
     const items = [...element.children].filter(child => getComputedStyle(child).display !== 'none');
     const centers = items.map(item => {
@@ -69,7 +77,13 @@ await step('logo-home-discovery-community-detail-author-md-back', async () => {
     return { overflow: element.scrollWidth > element.clientWidth, rowSpread: Math.max(...centers) - Math.min(...centers) };
   });
   if (desktopHeader.overflow || desktopHeader.rowSpread > 3) throw new Error('1280px header is not a single non-overflowing row');
-  await page.locator('header > nav a[href="/noah/community"]').click();
+  await learn.click();
+  await page.waitForURL(url => url.pathname === '/noah/learn');
+  await page.locator('[data-noah-storefront]').waitFor();
+  await page.getByRole('heading', { name: '継続利用のeSIM' }).waitFor();
+  await page.getByRole('button', { name: /^(メニュー|menu)$/i }).click();
+  const desktopAccount = page.locator('[popover]:popover-open').filter({ has: page.locator('a[href="/noah/community"]') }).first();
+  await desktopAccount.locator('a[href="/noah/community"]').click();
   await page.waitForURL(url => url.pathname === '/noah/community');
   const section = page.getByRole('region', { name: '注目の公開Agent' });
   const active = section.locator('[data-position="active"] a');
@@ -105,7 +119,7 @@ await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await settle();
   if (new URL(page.url()).pathname !== '/noah/community') throw new Error('Back did not restore Community');
   await page.getByRole('link', { name: 'Nöah', exact: true }).click();
-  await page.locator('[data-noah-wish-hero]').waitFor();
+  await page.locator('#noah-collection[data-noah-view="discover"]').waitFor();
   return { alternativeDetailHref: selectedHref, detailHref, authorHref };
 });
 
@@ -146,20 +160,18 @@ for (const path of [
 await step('mobile-shell-navigation', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open('/noah');
-  if (await page.locator('header > nav a[href="/noah/community"]').isVisible()) throw new Error('desktop editorial navigation is visible at 390px');
+  await page.locator('header a[href="/noah/learn"]').waitFor({ state: 'visible' });
   const bottom = page.locator('nav:visible').filter({ has: page.locator('a[href*="view=saved"]:visible') }).first();
   await bottom.waitFor({ state: 'visible' });
-  if (await bottom.locator('a[href="/noah"]').count() !== 1 || await bottom.locator('a[href="/noah#noah-wish-input"]').count() !== 1) {
-    throw new Error('mobile storefront navigation is incomplete');
-  }
-  await page.locator('header').getByRole('link', { name: '探す', exact: true }).click();
-  await page.waitForURL(url => url.searchParams.get('view') === 'discover');
-  if (await bottom.locator('a[href="/noah?view=discover"]').count() !== 1 || await bottom.getByRole('button', { name: '検索' }).count() !== 1) {
+  if (await bottom.getByRole('link', { name: '探す', exact: true }).getAttribute('href') !== '/noah' ||
+      await bottom.getByRole('button', { name: '検索' }).count() !== 1 ||
+      await bottom.locator('a[href*="view=saved"]').count() !== 1) {
     throw new Error('mobile discovery, search or saved navigation is incomplete');
   }
   await bottom.getByRole('button', { name: '検索' }).click();
-  const focused = await page.getByRole('searchbox', { name: 'Agentを探す' }).evaluate(input => input === document.activeElement);
+  const focused = await page.getByRole('searchbox', { name: 'NoahのAgentを検索' }).evaluate(input => input === document.activeElement);
   if (!focused) throw new Error('mobile search did not focus the Agent search field');
+  await page.getByRole('button', { name: '検索を閉じる' }).click();
   await page.getByRole('button', { name: /^(メニュー|menu)$/i }).click();
   const account = page.locator('[popover]:popover-open').filter({ has: page.locator('a[href="/noah/community"]') }).first();
   await account.waitFor({ state: 'visible' });

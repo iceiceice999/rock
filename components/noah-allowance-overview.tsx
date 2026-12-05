@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ChevronRight, RefreshCw } from 'lucide-react';
 import type { NoahAllowanceKind } from '@/lib/noah-allowance';
 import { noahManagementHref } from '@/lib/noah-management-routes';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useNoahLocale } from './noah-locale';
 import { useNoahSurface } from './noah-surface-context';
 import { useNoahAllowances } from './use-noah-usage-meter';
@@ -47,7 +47,7 @@ export default function NoahAllowanceOverview() {
     </header>
     {(!state || state.status === 'loading') && <output className={styles.allowancesMessage}>{t('残りの枠を読み込んでいます…')}</output>}
     {state?.status === 'signin' && <p className={styles.allowancesMessage}>
-      {t('サインインすると、残りの枠を確認できます。')} <a href={noahSignInHref(NOAH_USAGE_HREF)}>{t('サインイン')}</a>
+      {t('利用できるeSIMで接続すると、残りの枠を確認できます。')} <a href={noahEsimAccessHref(NOAH_USAGE_HREF)}>{t('eSIMの利用案内')}</a>
     </p>}
     {state?.status === 'error' && <div role="alert" className={styles.allowancesMessage}>
       {t('残りの枠を確認できません。再試行してください。')} <button type="button" onClick={reload}>{t('もう一度読み込む')}</button>

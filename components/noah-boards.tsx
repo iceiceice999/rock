@@ -5,7 +5,7 @@
  * 仕様: docs/noah/spec-115-pin-grid.md の 3 章・5 章。
  */
 import { noahManagementHref } from '@/lib/noah-management-routes';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_PIN_TEXT, noahPinInitials, type NoahPinTopic } from '@/lib/noah-pins';
@@ -38,7 +38,7 @@ export function NoahBoardsPage({embedded=false, management=false}:{embedded?:boo
     <Heading>{NOAH_PIN_TEXT.boards}</Heading>
     <p className={styles.boardsLead}>ホームの Agent の「保存」で、ボードを作って集めます。公開したボードは、他の人がフォローできます。</p>
     {state.status === 'loading' && <p className={styles.status}><output>{NOAH_PIN_TEXT.more}</output></p>}
-    {state.status === 'signin' && <p className={styles.status}><a href={noahSignInHref(management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved?tab=boards')}>{NOAH_PIN_TEXT.signIn}</a></p>}
+    {state.status === 'signin' && <p className={styles.status}><a href={noahEsimAccessHref(management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved?tab=boards')}>eSIMの利用案内</a></p>}
     {state.status === 'closed' && <p className={styles.status}>{NOAH_PIN_TEXT.closed}</p>}
     {state.status === 'error' && <p className={styles.status} role="alert">ボードを読めませんでした。少し後で開き直してください。</p>}
     {state.status === 'ready' && <>

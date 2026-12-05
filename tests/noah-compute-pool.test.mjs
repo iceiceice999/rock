@@ -102,6 +102,23 @@ void test('a request is split into lots, computed by two different people, and p
   await balanced(app);
 });
 
+void test('enroll requires the current sharing terms and reclaims slots from older versions', async (t) => {
+  const app = poolApp(t, { maxDevices: 1 });
+  const original = await app.join('host', 'browser');
+  app.f.sql.prepare('UPDATE noah_compute_devices SET consent_version=? WHERE id=?')
+    .run('pool-participant-v1', original.deviceId);
+
+  assert.equal((await app.board('host')).devices[0].active, false);
+  assert.equal((await original.call('claim', { max: 1, workloads: ['eve-agent-chain-v1'] })).status, 403);
+  const enroll = { action: 'enroll', deviceId: original.deviceId, kind: 'browser', ...hostConsent };
+  assert.equal((await app.send('host', { ...enroll, consentVersion: 'pool-participant-v1' })).status, 403);
+  assert.equal((await app.send('host', { ...enroll, acceptThirdParty: false })).status, 403);
+  assert.equal((await app.send('host', enroll)).status, 200);
+  const board = await app.board('host');
+  assert.equal(board.hostConsentVersion, 'pool-participant-v2');
+  assert.equal(board.devices.find(device => device.id === original.deviceId)?.active, true);
+});
+
 void test('the same request number repeats nothing; changed content is refused', async (t) => {
   const { app } = await pool(t, []);
   const requestId = crypto.randomUUID();

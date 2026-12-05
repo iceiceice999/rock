@@ -1,5 +1,5 @@
 'use client';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -279,11 +279,11 @@ export default function NoahLaunch({
       )}
       {signedOut && (
         <section className={styles.notice}>
-          <p>自分のAgentとMacを管理するにはサインインしてください。</p>
+          <p>自分のAgentとMacを管理するにはNoah用eSIMで接続してください。</p>
           <a
-            href={noahSignInHref(returnTo)}
+            href={noahEsimAccessHref(returnTo)}
           >
-            サインイン
+            eSIMの利用案内
           </a>
         </section>
       )}

@@ -14,11 +14,12 @@ const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, lo
 // パッケージの列（task 126 の 3.2）。棚が開いている時に読む。
 const NoahPackageRow = dynamic(() => import('./noah-package-row'));
 // Search and legacy timeline anchors use the same home, without replacing it.
-export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode }) {
+export default function NoahHome({ mode = 'local', tools, section = 'home' }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode; section?: 'home' | 'learn' }) {
   const params = useSearchParams();
   const router = useRouter();
   const shelfOpen = useNoahShelfOpen();
-  const view = mode === 'public' ? noahHomeView(params) : undefined;
+  const legacyWish = params.has('wish') || params.has('helper');
+  const view = mode === 'public' && !legacyWish ? noahHomeView(params) : undefined;
   // スマホの並びの 1 枚にした列が、読めない・載る物が無いと分かったら、並びから外す（何も無い 1 枚を残さない）。
   const [noPackages, setNoPackages] = useState(false);
   function closeMarketDetail() {
@@ -38,7 +39,8 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
       initialModel={model ?? null} detailsOnly onClose={closeMarketDetail} returnHref={returnHref} />;
   }
   const source = params.get('collectionSource') ?? '';
-  const packages = shelfOpen && mode === 'public' && !query && !source && !tools;
+  const topic = params.get('collectionTopic') ?? '';
+  const packages = section === 'home' && shelfOpen && mode === 'public' && !query && !source && !topic && !tools;
   function clearQuery() {
     const url = new URL(window.location.href);
     const inUrl = url.searchParams.has('q') || url.searchParams.has('collectionQuery');
@@ -53,10 +55,9 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
   return <>
-    {/* 棚が開いている場合、PC のホームはストア特集の下、単発 Agent 一覧の上（task 126 の 3.2）。
-        スマホの表紙の格子では、
-        表紙の最初のまとまりの後の 1 段。スマホで 1 枚ずつ見る時は、並びの、願いの入口の次の 1 枚（task 171。一覧の上に置くと、画面に固定の並びの下に隠れる）。 */}
-    <NoahPinHome key={`${view ?? ''}:${source}`} view={view === 'discover' ? view : undefined} searchQuery={query} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={mode === 'public' && !tools} showFirstJobs={mode === 'public' && !query}
+    {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
+        旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
+    <NoahPinHome key={`${section}:${view ?? ''}:${source}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
       packages={packages ? <NoahPackageRow/> : undefined}
       packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>
     {tools}

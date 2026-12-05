@@ -1,6 +1,7 @@
 'use client';
+/* oxlint-disable next/no-html-link-for-pages -- Preserve the editor’s native unsaved-changes prompt. */
 import type { EveExistingAgent } from '@/lib/eve-existing-agent';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { noahTerminalTemplate } from '@/lib/noah-terminal-template';
 import { noahUploadPath } from '@/lib/noah-surface';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
@@ -13,6 +14,7 @@ import NoahGuideEditor from './noah-guide-editor';
 import NoahDraftStoragePanel from './noah-draft-storage';
 import type { NoahDraft, NoahDraftContent } from '@/lib/noah-drafts';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { isNoahDepthCoverSource } from '@/lib/noah-cover';
 import { NOAH_CODE_LIMIT } from '@/lib/noah-agent-upload';
 import { bundleUploadTest, processUpload } from '@/lib/noah-upload-processing-client';
 import styles from './noah-agent-catalog.module.css';
@@ -40,10 +42,10 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
   const [cover, setCover] = useState<CoverChoice>({ kind: 'later' });
   const coverValid = coverReady(cover, manifest.name, manifest.summary);
   const coverFile = 'file' in cover && coverValid ? cover.file : undefined;
+  const preparedCover = useRef<{ id: string; source: File; result: File } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [accountChecking, setAccountChecking] = useState(true), [signedOut, setSignedOut] = useState(false);
   const [returnPath, setReturnPath] = useState('/noah/agents/new?launch=1');
-  const [drafts, setDrafts] = useState<Array<{id:string;name:string;revision:number;updatedAt:number}>>([]);
   const [storageTick,setStorageTick] = useState(0);
   const [draftMessage, setDraftMessage] = useState(''), [draftError, setDraftError] = useState('');
   const [draftRevision, setDraftRevision] = useState(0), [draftLoading, setDraftLoading] = useState(true);
@@ -106,7 +108,6 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
       if (!response.ok) throw new Error(data.error || '下書きを保存できません。');
       if (!mounted.current) return false;
       draft.current.revision = data.draft.revision; draft.current.saved = draftSignature; draftRetry.current = null;
-      setDrafts(rows => [{ id: data.draft.id, name: typeof data.draft.content.manifest.name === 'string' && data.draft.content.manifest.name || '名前未設定', revision: data.draft.revision, updatedAt: data.draft.updatedAt }, ...rows.filter(d => d.id !== data.draft.id)]);
       setStorageTick(n=>n+1); setDraftRevision(data.draft.revision); setDraftMessage(`下書き保存済み · ${new Date(data.draft.updatedAt).toLocaleTimeString('ja-JP')}`);
       window.history.replaceState(window.history.state, '', noahUploadPath(window.location.search, draft.current.id, engineeringMode));
       return true;
@@ -119,10 +120,6 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
     const controller = new AbortController();
     const restore = async () => {
       try {
-        const list = await fetch('/api/noah/drafts', { cache: 'no-store', signal: controller.signal });
-        const available = await list.json() as { drafts: Array<{id:string;name:string;revision:number;updatedAt:number}>; ownerScope: string; error?: string }; if (!list.ok) throw new Error(available.error || '下書きを取得できません。');
-        if (available.ownerScope !== scope) throw new Error('アカウントが変わりました。画面を再読込してください。');
-        setDrafts(available.drafts);
         const savedId = new URLSearchParams(window.location.search).get('draft');
         if (!savedId) {
           const params=new URLSearchParams(window.location.search),sourceUrl=params.get('sourceUrl'),revision=params.get('revision');
@@ -169,7 +166,7 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasInput, hashing, draftSignature, draftRevision]);
-  async function openDraft(savedId: string) {
+  async function openRestoredDraft(savedId: string) {
     if (pending || draft.current.busy || draftLoading || hashing) return;
     if ((code || source || testCode) && !rights) { setDraftError('保存権利を確認すると、入力中のコードを保存して別の下書きを開けます。'); return; }
     if (await saveDraft()) window.location.assign(noahUploadPath(window.location.search, savedId, engineeringMode));
@@ -180,7 +177,6 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
     try {
       const response = await fetch(`/api/noah/drafts/${savedId}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify({ revision: savedId === draft.current.id ? draft.current.revision : revision }) });
       const result = await response.json() as { error?: string }; if (!response.ok) throw new Error(result.error || '下書きを削除できません。');
-      setDrafts(rows => rows.filter(d => d.id !== savedId));
       setStorageTick(n=>n+1);
       if (draft.current.id === savedId) {
         draft.current = { id:'', revision:0, saved:'', busy:true }; draftRetry.current = null;
@@ -226,6 +222,24 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
       if (!await saveDraft() || !draft.current.id || draft.current.revision < 1) throw new Error('最新の入力を下書きへ保存してから登録します。保存・再試行を確認してください。');
       const draftReference = { id: draft.current.id, revision: draft.current.revision };
       const parsed = parseNoahAgentManifest(manifest), uploadId = id || crypto.randomUUID(); setId(uploadId);
+      let submittedCover = coverFile;
+      if (cover.kind === 'upload' && coverFile) {
+        const prior = preparedCover.current;
+        if (prior?.id === uploadId && prior.source === coverFile) {
+          submittedCover = prior.result;
+        } else if (isNoahDepthCoverSource(coverFile)) {
+          setProcessingMessage('画像から動く表紙を作成中…');
+          let animatedCover = coverFile;
+          try {
+            const { animateNoahCover } = await import('@/lib/noah-depth-gif');
+            animatedCover = await animateNoahCover(coverFile, controller.signal);
+          } catch {
+            controller.signal.throwIfAborted();
+          }
+          preparedCover.current = { id: uploadId, source: coverFile, result: animatedCover };
+          submittedCover = animatedCover;
+        }
+      }
       const headers = { [OWNER_SCOPE_HEADER]: scope };
       let body: BodyInit;
       let inputFile = source;
@@ -243,12 +257,12 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
           const receipt = await processUpload(inputFile, uploadId, scope, setProcessingMessage, controller.signal);
           form.set('processingReceipt', JSON.stringify(receipt));
         }
-        if (coverFile) form.set('cover', coverFile);
+        if (submittedCover) form.set('cover', submittedCover);
         body = form;
       } else {
         const payload = JSON.stringify({ id: uploadId, manifest: parsed, rightsConfirmed: true, draft: draftReference });
-        if (coverFile) {
-          const form = new FormData(); form.set('payload', payload); form.set('cover', coverFile); body = form;
+        if (submittedCover) {
+          const form = new FormData(); form.set('payload', payload); form.set('cover', submittedCover); body = form;
         } else { body = payload; Object.assign(headers, { 'Content-Type': 'application/json' }); }
       }
       controller.signal.throwIfAborted(); setProcessingMessage('Spiderの検査・自動整理・保存中…');
@@ -275,7 +289,7 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
     {!scope && <section className={styles.notice} aria-label="アカウントの確認">
       {accountChecking ? <output>アカウントを確認中…</output> : <>
         <p>{signedOut ? 'サインインすると、自分のAgentの登録と下書きの保存ができます。' : 'アカウントの確認後に登録できます。'}</p>
-        <a className={styles.primary} href={noahSignInHref(returnPath)}>サインインして登録を続ける</a>
+        <a className={styles.primary} href={noahEsimAccessHref(returnPath)}>eSIMの利用案内</a>
         <button type="button" onClick={() => { setAccountChecking(true); setSignedOut(false); setError(''); setAttempt(n => n + 1); }}>アカウントを再確認</button>
       </>}
     </section>}
@@ -285,9 +299,12 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
       <output aria-live="polite">{!scope ? 'サインイン後に保存した下書きを確認します。' : draftLoading ? '保存した下書きを確認中…' : draftMessage || '入力すると自動保存します。'}</output>
       {(draftError || (source && source.size > NOAH_SOURCE_LIMIT)) && <p role="alert" className={styles.error}>{source && source.size > NOAH_SOURCE_LIMIT ? 'ファイルは10MiBまでです。選び直してください。' : draftError}</p>}
       {restoreFailed ? <button type="button" disabled={draftLoading} onClick={() => { setDraftLoading(true); setRestoreFailed(false); setDraftError(''); restoreStarted.current = false; setRestoreAttempt(n => n + 1); }}>保存した下書きを読み直す</button> : <button type="button" disabled={!scope || draftLoading || pending || hashing} onClick={() => { void saveDraft(); }}>下書きを保存・再試行</button>}
-      {!!drafts.length && <details><summary>保存した下書きから再開</summary>{drafts.map(d => <p key={d.id}><button type="button" disabled={pending || draftLoading || hashing || restoreFailed} onClick={() => { void openDraft(d.id); }}>{d.name} · {new Date(d.updatedAt).toLocaleString('ja-JP')}</button> <button type="button" disabled={pending} onClick={() => { void removeDraft(d.id, d.revision); }}>削除</button></p>)}</details>}
+      <a href="/noah/engineering#eve-development">開発中のAgentを開く</a>
+      {draftRevision > 0 && <button type="button" disabled={pending} onClick={() => {
+        void removeDraft(draft.current.id, draft.current.revision);
+      }}>この下書きを削除</button>}
     </section>
-    {scope && <NoahDraftStoragePanel key={scope} scope={scope} refresh={storageTick} disabled={pending || draftLoading || hashing} onRestored={(restoredId)=>{ void openDraft(restoredId); }} />}
+    {scope && <NoahDraftStoragePanel key={scope} scope={scope} refresh={storageTick} disabled={pending || draftLoading || hashing} onRestored={(restoredId)=>{ void openRestoredDraft(restoredId); }} />}
     <form onSubmit={save}><fieldset disabled={!scope || accountChecking || pending || draftLoading || restoreFailed} className={styles.fields}>
       {externalForm ? <label className={styles.check}><input type="checkbox" required checked={rights} onChange={e => setRights(e.target.checked)} />提供元の利用条件を確認し、この接続情報を自分のNoahに保存します。</label> : <section className={styles.notice} aria-labelledby="source-heading"><h2 id="source-heading">Agentのコード</h2><p>Spiderで検査 → 自動リファクタ → 再検査 · 元コードを保管</p>
         <p>専用画面を作らずに始められます。ターミナル用テンプレートには処理コードと固定テストが入っています。</p>

@@ -8,7 +8,7 @@ import SkyDeviceAgentConnections from './sky-device-agent-connections';
 import styles from './sky-device-agent-connections.module.css';
 import unified from './noah-unified.module.css';
 import { useNoahLocale } from './noah-locale';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref, noahStaffSignInHref } from '@/lib/noah-navigation';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 export default function SkyConnectedRuntime({ initialAgent, embedded = false }: { initialAgent?: string; embedded?: boolean }) {
   const { t } = useNoahLocale();
@@ -70,8 +70,8 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
         {status === 'loading' && <p>{t('接続した能力を確認しています…')}</p>}
         {status === 'signed_out' && (
           <p>
-            <Link href={noahSignInHref(devicesHref)}>
-              {t('サインインして自分の担当を見る')}
+            <Link href={embedded ? noahEsimAccessHref(devicesHref) : noahStaffSignInHref(devicesHref)}>
+              {t(embedded ? 'eSIMの利用案内' : 'サインインして自分の担当を見る')}
             </Link>
           </p>
         )}

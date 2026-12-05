@@ -2,9 +2,9 @@
   "schema": "rockstaros-web-third-party-license-audit/1",
   "evaluatedAt": "2026-10-01",
   "scope": "PACKAGE_LOCK_INVENTORY_NOT_RUNTIME_BUNDLE_OR_LEGAL_CLEARANCE",
-  "packageLockSha256": "d5c45663d37e697f94ec414f6fe1737e88b948233e8fe75a28449567f49a9914",
-  "packageEntries": 984,
-  "uniqueComponents": 941,
+  "packageLockSha256": "dd898bffc2df4adffaabfcefae158265e965f9bd23445d7e826996b69e1bc0a8",
+  "packageEntries": 1001,
+  "uniqueComponents": 958,
   "missingLicenseMetadata": 0,
   "licenses": [
     {
@@ -24,7 +24,7 @@
     },
     {
       "expression": "Apache-2.0",
-      "uniqueComponents": 59,
+      "uniqueComponents": 61,
       "reviewClass": "standard-license-text-and-notice"
     },
     {
@@ -49,7 +49,7 @@
     },
     {
       "expression": "BSD-3-Clause",
-      "uniqueComponents": 10,
+      "uniqueComponents": 20,
       "reviewClass": "standard-license-text-and-notice"
     },
     {
@@ -64,7 +64,7 @@
     },
     {
       "expression": "ISC",
-      "uniqueComponents": 35,
+      "uniqueComponents": 36,
       "reviewClass": "standard-license-text-and-notice"
     },
     {
@@ -74,7 +74,7 @@
     },
     {
       "expression": "MIT",
-      "uniqueComponents": 768,
+      "uniqueComponents": 772,
       "reviewClass": "standard-license-text-and-notice"
     },
     {
@@ -99,7 +99,7 @@
     }
   ],
   "reviewSummary": {
-    "standard-license-text-and-notice": 890,
+    "standard-license-text-and-notice": 907,
     "reciprocal-source-terms-review": 41,
     "license-choice-review": 9,
     "attribution-review": 1

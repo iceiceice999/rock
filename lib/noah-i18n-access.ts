@@ -1,4 +1,6 @@
 export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  'eSIMの利用案内': ['eSIM access guide', 'eSIM 使用指南', 'eSIM 이용 안내', 'Guía de acceso con eSIM', 'دليل الوصول عبر eSIM'],
+  'Noah用eSIMで接続してください。': ['Connect with a Noah eSIM.', '请使用 Noah eSIM 连接。', 'Noah eSIM으로 연결하세요.', 'Conéctate con una eSIM de Noah.', 'اتصل باستخدام eSIM من Noah.'],
   'アカウントメニュー': ['Account menu', '账户菜单', '계정 메뉴', 'Menú de cuenta', 'قائمة الحساب'],
   '相棒の画像に戻す': ['Use companion picture', '恢复伙伴图片', '동료 이미지 사용', 'Usar la imagen del compañero', 'استخدم صورة الرفيق'],
   '作品一覧': ['Portfolio', '作品集', '포트폴리오', 'Portafolio', 'معرض الأعمال'],
@@ -18,6 +20,7 @@ export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, stri
   'プロフィールを共有': ['Share profile', '分享个人资料', '프로필 공유', 'Compartir perfil', 'مشاركة الملف الشخصي'],
   'リンクを知っている人に表示名・写真・掲載中のAgentを表示します。': ['Anyone with the link can see your display name, photo, and published agents.', '知道链接的人可以看到你的显示名称、照片和已发布的 Agent。', '링크가 있는 사람은 표시 이름, 사진, 게시한 Agent를 볼 수 있습니다.', 'Quien tenga el enlace podrá ver tu nombre visible, foto y agentes publicados.', 'يمكن لأي شخص لديه الرابط رؤية اسم العرض والصورة والوكلاء المنشورين.'],
   '公開リンクを作る': ['Create public link', '创建公开链接', '공개 링크 만들기', 'Crear enlace público', 'إنشاء رابط عام'],
+  '公開プロフィール': ['Public profile', '公开个人资料', '공개 프로필', 'Perfil público', 'الملف العام'],
   '公開プロフィールを更新': ['Update public profile', '更新公开个人资料', '공개 프로필 업데이트', 'Actualizar perfil público', 'تحديث الملف العام'],
   '公開を停止': ['Unpublish profile', '取消公开个人资料', '프로필 공개 중지', 'Dejar de publicar el perfil', 'إلغاء نشر الملف الشخصي'],
   '共有設定を読み込めませんでした。': ['Sharing settings could not be loaded.', '无法加载分享设置。', '공유 설정을 불러오지 못했습니다.', 'No se pudo cargar la configuración para compartir.', 'تعذّر تحميل إعدادات المشاركة.'],

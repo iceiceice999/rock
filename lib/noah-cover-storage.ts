@@ -19,7 +19,7 @@ export async function prepareNoahCover(file: FormDataEntryValue | null) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = file.type.toLowerCase().split(';')[0].trim() as NoahCover['type'];
   if (bytes.length < 16 || !NOAH_COVER_TYPES.includes(type) || type !== (noahRasterMime(bytes) ?? videoType(bytes)))
-    throw new NoahAgentError('PNG・JPEG・WebP・WebM・MP4の画像または動画を選んでください。', 415);
+    throw new NoahAgentError('PNG・JPEG・GIF・WebP・WebM・MP4の画像または動画を選んでください。', 415);
   return { bytes, pin: { type, bytes: bytes.length, sha256: await noahSha256(bytes) } };
 }
 

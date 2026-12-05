@@ -1,6 +1,6 @@
 # 197 — アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)・[193](193-akira-stripe-collection.md)・[195](195-akira-money-screens.md)。弁護士の答え（質問表の Q32）の前でも、realm `'test'` で作れます。**既定は閉（`titleOpen` が偽）。**
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)・[193](193-akira-stripe-collection.md)・[195](195-akira-money-screens.md)。弁護士の答え（質問表の Q35）の前でも、realm `'test'` で作れます。**既定は閉（`titleOpen` が偽）。**
 
 ## 目的
 
@@ -70,7 +70,7 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
       - 直近 12 か月の、月ごとの作者の分（`sale` の動きの合計 − `refund_sale` の合計）。
       - 入金になった行の数、返金した行の数、不審請求の数。
       - 今の名義の持ち主になった日。
-      - 見込み・平均・利回りは、入れない（利回りの表示は、質問表の Q32 の答えの後に決める）。
+      - 見込み・平均・利回りは、入れない（利回りの表示は、質問表の Q35 の答えの後に決める）。
    4. 紙を、決まった並びの JSON にして、SHA-256 の 16 進（64 字）を `facts_digest` に保存する。紙そのものは、列 `facts` に保存する。読む時は、作り直さずに、保存した物を返す（申し出の後に帳簿が進んでも、2 人が見る紙は変わらない）。4,000 字を超える時は、月ごとの行を新しい 12 か月に限る。
    5. 売り買いの番号は、推測できない物（今ある番号の作り方。例: `crypto.randomUUID()`）。売り手は、この番号の付いた URL を、買い手に自分で伝える。
 7. `title.agree` を作る。入力は `{ trade, factsDigest, terms }`。
@@ -96,7 +96,7 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
     5. 通知 `checkout.session.async_payment_succeeded`・`checkout.session.async_payment_failed` を、task 193 の通知の入口で受ける（番号で読み直して決める。同じ決まり）。
     6. 多く払った・少なく払った時の扱いは、決済会社の「顧客の残高」に残る（[設計書の 8 章](../../docs/noah/akira-payment-design.md#8-決済会社とのつなぎstripe)）。Noah の帳簿には、入金になった額だけを書く。運営の紙（[task 198](198-akira-go-live.md)）に、月に 1 回、顧客の残高を見る事を書く。
 12. 入口に足す。
-    - 利用者 GET `?trade=<番号>`: 売り手と買い手、そして、まだ買い手がいない `offered` の売り買いは、番号を知っている、サインインした人が読める。返す物は、Agent の名前、値段、手付、手数料、状態、重要な事の紙、次に押せる操作。**相手の本人の ID は返さない。**
+    - 利用者 GET `?trade=<番号>`: 売り手と買い手、そして、まだ買い手がいない `offered` の売り買いは、番号を知っている人のうち、本人が確かめられた人（入口の `requestUser` が本人を返す人）が読める。返す物は、Agent の名前、値段、手付、手数料、状態、重要な事の紙、次に押せる操作。**相手の本人の ID は返さない。**
     - 利用者 GET（引数なし）の答えに、`trades`（自分が売り手か買い手の、新しい 20 件）と、`titles`（自分が名義の持ち主の Agent）を足す。
     - 利用者 POST: 手順 5 の表の操作と、`pay.cancel`。
     - 運営 GET `?trades=1`（進行中の全部。頁に分ける）。運営 POST `title.record`・`title.freeze`・`title.resolve`。

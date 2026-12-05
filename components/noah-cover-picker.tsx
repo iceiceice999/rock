@@ -57,7 +57,7 @@ export default function NoahCoverPicker({ name, summary, id, value, onChange, ex
   function chooseFile(selected?: File) {
     if (!selected) return;
     choose({ kind: 'upload' });
-    if (!formats.includes(baseMime(selected.type))) { setMessage('PNG・JPEG・WebP・MP4・WebMから選んでください。'); return; }
+    if (!formats.includes(baseMime(selected.type))) { setMessage('PNG・JPEG・GIF・WebP・MP4・WebMから選んでください。'); return; }
     if (selected.size < 16 || selected.size > NOAH_COVER_LIMIT) { setMessage('ファイルは8 MiBまでです。サイズを確認して選び直してください。'); return; }
     onChange({ kind: 'upload', file: selected });
   }
@@ -105,7 +105,7 @@ export default function NoahCoverPicker({ name, summary, id, value, onChange, ex
     </div>
     {value.kind === 'upload' && <label className={css.upload}>画像・動画を選ぶ
       <input type="file" accept={formats.join(',')} onChange={event => chooseFile(event.currentTarget.files?.[0])} />
-      <small>PNG・JPEG・WebP・MP4・WebM、8 MiBまで</small>
+      <small>PNG・JPEG・GIF・WebP・MP4・WebM、8 MiBまで</small>
     </label>}
     {value.kind === 'generate' && <div className={css.generate}>
       {!name.trim() || !summary.trim() ? <p>Agentの名前と説明を先に入力してください。</p> : busy ? <output aria-live="polite">Agentの表紙動画を作成中…</output> :

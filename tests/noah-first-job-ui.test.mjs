@@ -18,10 +18,6 @@ function feedScreen(options) {
   const ui = screen({...options,
     fetch: async request => {
       if (request.url === '/api/noah/combinations') return { body: [] };
-      if (request.url === '/api/noah/polls/motor') {
-        assert.equal(request.method, 'GET', 'opening the catalog must never vote');
-        return { body: { counts: { use: 0, depends: 0, skip: 0 }, choice: null, signedIn: false } };
-      }
       if (request.url === '/api/noah/profile/companion') {
         assert.equal(request.method, 'GET', 'opening the catalog must never draw a companion');
         return { body: { ownerScope: 'test-owner', available: true, companion: { id: 'fixture-instance', characterId: 'mugi' } } };
@@ -76,23 +72,13 @@ void test('the public home has one collection and available task links inside th
     assert.equal(home.find('a', label).length, 0, label);
   }
   assert.equal(home.find('summary', '利用状況').length, 0);
-  const storefront = home.find('section').filter(node => node.props['data-noah-storefront']);
-  assert.equal(storefront.length, 1);
-  assert.equal(storefront[0].props['data-card-count'], items.length);
-  assert.ok(home.text().indexOf('STORE HOME') < home.text().indexOf('なにが ほしい？'));
+  assert.equal(home.find('section').filter(node => node.props['data-noah-storefront']).length, 0);
+  assert.doesNotMatch(home.text(), /なにが\s*ほしい/);
   assert.equal(home.find('a', '相棒のムギに会う').length, 0);
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor',
+    '/api/noah/combinations', '/api/noah/discover',
   ]);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
-});
-
-void test('a malformed poll response shows a retry action instead of crashing the home', async () => {
-  const ui = screen({ fetch: async () => ({ body: {} }) });
-  const poll = ui.mount('components/noah-motor-poll.tsx');
-  await poll.flush();
-  assert.match(poll.text(), /投票結果を読み込めませんでした/);
-  assert.equal(poll.find('button', '再読み込み').length, 1);
 });
 
 void test('catalog cards appear once with or without an available featured job', async () => {
@@ -115,7 +101,7 @@ void test('catalog cards appear once with or without an available featured job',
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/polls/motor', '/api/noah/profile/companion'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion'].includes(call.url))));
   }
 });
 
@@ -171,7 +157,8 @@ void test('all unavailable and a failed lookup both preserve exploration and sav
     assert.equal(ui.calls.some(call => call.url === '/api/noah/profile/companion'), false);
     assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
     assert.equal(home.find('section').filter(node => node.props['data-noah-storefront']).length, 0);
-    assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), state !== 'local');
+    assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), false);
+    assert.doesNotMatch(home.text(), /街角アンケート|このモーター使う/);
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }
     else if (state === 'local') assert.match(home.text(), /この条件のAgentはまだありません/);
@@ -589,7 +576,7 @@ void test('homepage puts an assigned video above editorial pins and inline agent
   }
 });
 
-void test('assigned Agent details show the full video with controls for both setup and ready Agents', async () => {
+void test('assigned Agent details loop the cover video without controls for both setup and ready Agents', async () => {
   const familyId = 'mcp-registry:test.provider/character';
   const assigned = { url: '/character.mp4', gif: '/character.gif', poster: '/character.jpg', width: 576, height: 324 };
   const card = { id: project, feedbackId: project, name: 'Character Agent', topic: 'media', summary: 'Video Agent', pinVideo: assigned };
@@ -607,9 +594,35 @@ void test('assigned Agent details show the full video with controls for both set
     const [video] = page.find('video');
     assert.equal(video.props.src, assigned.url);
     assert.equal(video.props.poster, assigned.poster);
-    assert.equal(video.props.controls, true);
+    assert.equal(video.props.controls, undefined);
     assert.equal(video.props.muted, true);
     assert.equal(video.props.playsInline, true);
-    assert.equal(video.props.autoPlay, undefined);
+    assert.equal(video.props.autoPlay, true);
+    assert.equal(video.props.loop, true);
+    assert.equal(page.find('aside').length, 0);
   }
+});
+
+void test('LTX Motion Studio keeps its HD cover above the guide, with listing information after reviews', async () => {
+  const id = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
+  const card = {
+    id, feedbackId: id, name: 'LTX Motion Studio', topic: 'media', summary: '画像を動かします。',
+    pinVideo: { url: '/cover.mp4', gif: '/cover.gif', poster: '/cover.jpg', width: 576, height: 324 },
+    sources: [{ source: 'huggingface', sourceUrl: 'https://huggingface.co/spaces/alfiesummo/ltx-motion-studio', observedAt: Date.UTC(2026, 11, 1) }],
+  };
+  const ui = feedScreen({
+    modules: { ...sharedModules, '@/lib/noah-bot-notice': botNotice, './noah-ask': quiet, './noah-agent-feedback': { default: () => '口コミ・評価' } },
+    fetch: async () => ({ body: { items: [] } }),
+  });
+  const page = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
+  await page.flush();
+  const [video] = page.find('video');
+  assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
+  assert.equal(video.props.controls, undefined);
+  assert.equal(video.props.loop, true);
+  const names = ['LTX Motion Studio', 'こんな用途に使えます', '画像を動かします。', '口コミ・評価', '掲載元と確認日'];
+  const text = page.text();
+  const positions = names.map(name => text.indexOf(name));
+  assert.equal(positions[0] >= 0, true);
+  for (let i = 1; i < positions.length; i++) assert.ok(positions[i] > positions[i - 1], names[i]);
 });

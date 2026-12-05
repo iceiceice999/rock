@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Grid3X3 } from 'lucide-react';
 import Link from 'next/link';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { NOAH_OWNER_PROFILE_HREF } from '@/lib/noah-management-routes';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahPrivateCoverUrl } from '@/lib/noah-cover';
@@ -102,7 +102,7 @@ export function AuthoredAgents({ ownerScope, browserOwned = false, portfolioTool
     {result && !result.incomplete && agents.length === 0 && <div className={styles.profileAgentsEmpty}>
       {browserOwned ? <>
         <p>{t('別の保存先で作ったAgentは、作成時と同じアカウントまたはブラウザで開けます。')}</p>
-        <Link className={styles.profileAgentAction} href={noahSignInHref(NOAH_OWNER_PROFILE_HREF)}>{t('サインイン')}</Link>
+        <Link className={styles.profileAgentAction} href={noahEsimAccessHref(NOAH_OWNER_PROFILE_HREF)}>{t('eSIMの利用案内')}</Link>
       </> : <p>{t('作成したAgentがここに並びます。')}</p>}
     </div>}
   </section>;
