@@ -88,6 +88,19 @@ export default function EsimCatalog({ initialCatalog, initialError }: {
           <RefreshCw size={14} />{loading ? '確認中…' : '提供状況を再確認'}
         </button>
       </header>
+      <section id="conditions" className={styles.esimCatalog} aria-labelledby="noah-connection-conditions">
+        <div className={styles.esimCatalogTitle}>
+          <h2 id="noah-connection-conditions">継続利用のeSIM　月800円（予定）</h2>
+          <p>提供準備中です。初回体験は無料です。継続利用の契約・課金は現在受け付けていません。</p>
+        </div>
+        <dl className={styles.connectionFees}>
+          <div><dt>Agentの接続枠</dt><dd>標準5件、Pro 18件を検討しています。Proの価格は未定です。</dd></div>
+          <div><dt>Agentの購入・実行</dt><dd>個別の購入費と実行ごとの従量料金は、各Agentの利用条件で確認できます。</dd></div>
+          <div><dt>外部サービス</dt><dd>接続先のサービス利用料は別途です。</dd></div>
+          <div><dt>実行場所・同時実行数</dt><dd>手元の端末・クラウドなどの実行場所はAgentによって異なります。同時に実行できる件数は未定です。</dd></div>
+        </dl>
+        <Link href="/noah/guides/how-to-use-noah" className={styles.secondary}>初回の使い方を見る</Link>
+      </section>
       <section className={styles.esimCatalog} aria-labelledby="esim-registration-title">
         <div className={styles.esimCatalogTitle}>
           <h2 id="esim-registration-title">{t('登録情報を次のAgentでも使う')}</h2>

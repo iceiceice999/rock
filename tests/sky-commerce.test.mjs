@@ -605,6 +605,22 @@ void test('unconfigured reads show setup state and writes cannot create charges'
   assert.equal(f.stripe.calls.length, 0);
 });
 
+void test('unknown actions and unsupported methods are rejected before configuration and authentication', async (t) => {
+  const f = await setup(t);
+  for (const configuration of [{}, runtime]) {
+    const options = { user: null, method: 'GET', runtime: configuration };
+    for (const action of ['probe-id', 'status', 'constructor'])
+      assert.equal((await f.call(action, {}, options)).status, 404);
+    const checkout = await f.call('checkout', {}, options);
+    assert.equal(checkout.status, 405);
+    assert.equal(checkout.headers.get('Allow'), 'POST');
+    const purchases = await f.call('purchases', {}, { ...options, method: 'POST' });
+    assert.equal(purchases.status, 405);
+    assert.equal(purchases.headers.get('Allow'), 'GET');
+  }
+  assert.equal(f.stripe.calls.length, 0);
+});
+
 void test('authentication, same-origin and live gateway checks reject untrusted requests', async (t) => {
   const f = await setup(t);
   assert.equal((await f.call('seller', {}, { method: 'GET', user: null })).status, 401);

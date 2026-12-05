@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import * as modelCatalog from '../lib/noah-model-catalog.mjs';
+import { legacyConnectionsHref } from '../lib/noah-management-routes.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 void test('signed-out help and device settings lead to the optional Mac runner, checksum and supported models', async () => {
@@ -15,6 +16,13 @@ void test('signed-out help and device settings lead to the optional Mac runner, 
     '@/lib/noah-model-catalog.mjs': modelCatalog,
     '@/components/noah-push-settings': { default: () => null },
     '@/components/noah-oauth-settings': { default: () => null },
+    '@/components/noah-management-page': { default: ({ children }) => children },
+    '@/components/noah-management-groups': { noahConnectionItems: [['devices'], ['mac']] },
+    '@/components/sky-connected-runtime': { default: () => null },
+    '@/components/sky-network': { default: () => null },
+    '@/components/noah-registration-browser': { default: () => null },
+    '@/components/noah-profile': { NoahProfileRegistrationSettings: () => null },
+    '@/components/rockstar-device-authorization': { RockstarDeviceAuthorization: props => props.initialCode ?? null },
     '@/components/noah-environment': { default: () => null },
     '@/components/noah-appearance': { default: () => null },
     '@/components/noah-interaction': { NoahHapticsSetting: () => null },
@@ -26,11 +34,10 @@ void test('signed-out help and device settings lead to the optional Mac runner, 
     assert.equal(matches.length, 1, label);
     return matches[0].props.href;
   };
-  const settings = ui.mount('app/noah/preferences/page.tsx');
-  assert.equal(href(settings, '端末・実行先'), '/sagittarius');
-  assert.equal(href(settings, '接続の管理'), '/aquarius');
-  assert.equal(href(settings, '端末の追加・解除'), '/connect/device');
-  assert.equal(href(settings, 'Mac Runnerの接続承認'), '/noah/mac/connect');
+  const legacy = legacyConnectionsHref({ view: 'mac', user_code: 'ABCD-EFGH' });
+  assert.equal(legacy, '/noah/preferences?view=mac&user_code=ABCD-EFGH');
+  const mac = screen({ modules, search: new URL(legacy, 'https://avoado.si').search }).mount('app/noah/preferences/page.tsx');
+  assert.match(mac.text(), /ABCD-EFGH/);
   const devices = ui.mount('components/sky-connected-runtime.tsx');
   await devices.flush();
   assert.match(devices.text(), /サインインして自分の担当を見る/);

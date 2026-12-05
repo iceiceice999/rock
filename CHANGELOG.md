@@ -3,6 +3,17 @@
 - Noah の棚を開ける前の確かめ（task 126 の 3.4）: 本番の公開の一覧を読み、置くカードの Agent が全部一覧にあるかと、受入（棚 3 段に 3 枚以上・2 工程以上 3 枚以上）に届くかを出す台本を足した。2026-12-04 の本番では、11 枚を確かめれば届く。棚の切り替えは閉のまま（開けるのは本人の答えの後。`scripts/noah-shelf-open-check.mjs`、[spec-110 の 22 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを 1 列で並べ（PC は単発の一覧の上、スマホは本人の表紙の格子の最初のまとまりの後）、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
+- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- Noahのオフライン虎ゲームを中くらい版と激ムズ版の中間に調整。ハトに当たるとゲームに赤い文字を重ね、コインを無料クラウドの月1%の加算枠につなぐ（task 100、mainへ直接反映）。
+- みんなの計算の第2段の設計書を足した（Opus への引き継ぎ）。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、稼ぎ方の今の状態、足りない物をまとめた。本人の決定を 07 に記録し、task 180〜184 を足し、task 172〜174 を直した（`docs/noah/compute-pool-always-on-20261205.md`・`docs/noah/compute-pool-design.md`・`docs/services/noah-compute-pool.md`・`codex/tasks/172〜174・180〜184`、main への直接反映）。
+- Noahの「端末・接続」を「操作の設定」に統合し、旧URLを転送（task 140、mainへ直接反映）。
+- Noah公開ストアのHome／Community／Blog／Contests／4ガイドを結ぶ共通ヘッダー、公開URL境界、404／410回帰、読み取り専用の操作一周検査を追加（task 175、mainへ直接反映）。公開検証は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)に記録。
+- Sky決済APIで操作名とHTTPメソッドを先に確認し、未知の操作は404、未対応のメソッドは405を返す（mainへ直接反映）。ライセンス受取と実決済の接続設定はtask 151に記録。
+- デスクトップChromeの拡張機能メニューに追加できるNöahの名前と会社ロゴをChrome版に設定（task 157、mainへ直接反映）。
+- Noahのライセンス取得・確認APIで入力を接続設定より先に検証し、入力不足や形式不正にはHTTP 400を返す（task 151、mainへ直接反映）。
+- Noahホームの検索を「なにが ほしい？」に一本化し、ヘッダーの検索欄を削除（task 140、mainへ直接反映）。
+- Noahのクラウド管理の初期URLとメニューを「残りの枠」の同じURLへ統一（task 150、mainへ直接反映）。
+- NoahホームのOllamaカードから本番のモデル管理画面を開けるようにした（task 130、mainへ直接反映）。
 - NoahホームのOllamaで準備した対応モデルをEveのビルド候補に加え、書き出した相談JSONから設計案を開けるようにした（task 130、mainへ直接反映）。
 - みんなの計算: 寝ている間の参加を広げる案7つ（朝まで便・iPhoneのおやすみ時計・引き出しのスマホ・同意をプランと明細に・生活の時間の差・Macが自分で起きる・眠らない端末）を、設計の 7.8 と 13章の16〜21 に案として足した（`docs/noah/compute-pool-design.md`、main への直接反映）。
 - Noahの全画面ロードで花形ロゴを中央に揃え、オフライン画面の中央に「Nöah · オフラインです」を表示（task 100、mainへ直接反映）。Chromeの390px・1280pxで確認し、読み込み・オフライン関連10試験が成功。

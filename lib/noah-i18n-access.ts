@@ -41,6 +41,7 @@ export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, stri
   '初回の売上': ['First sale', '首笔收入', '첫 매출', 'Primera venta', 'أول عملية بيع'],
   '保存一覧': ['All saved items', '收藏列表', '저장 목록', 'Todos los guardados', 'كل العناصر المحفوظة'],
   '端末と接続': ['Devices and connections', '设备与连接', '기기 및 연결', 'Dispositivos y conexiones', 'الأجهزة والاتصالات'],
+  'ストアナビゲーション': ['Store navigation', '商店导航', '스토어 탐색', 'Navegación de la tienda', 'التنقل في المتجر'],
   '管理項目': ['Management sections', '管理项目', '관리 항목', 'Secciones de gestión', 'أقسام الإدارة'],
   'Agent・端末・接続': ['Agents, devices and connections', 'Agent、设备与连接', 'Agent, 기기 및 연결', 'Agents, dispositivos y conexiones', 'الوكلاء والأجهزة والاتصالات'],
   '過去7日の利用状況': ['Usage over the past 7 days','过去7天的用量','최근 7일 사용 현황','Uso de los últimos 7 días','الاستخدام خلال آخر 7 أيام'],

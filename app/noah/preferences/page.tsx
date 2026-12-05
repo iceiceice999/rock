@@ -3,24 +3,39 @@ import NoahPushSettings from '@/components/noah-push-settings';
 import NoahOAuthSettings from '@/components/noah-oauth-settings';
 import NoahEnvironmentSettings from '@/components/noah-environment';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import NoahManagementPage from '@/components/noah-management-page';
+import { noahConnectionItems } from '@/components/noah-management-groups';
+import SkyConnectedRuntime from '@/components/sky-connected-runtime';
+import SkyNetwork from '@/components/sky-network';
+import { RockstarDeviceAuthorization } from '@/components/rockstar-device-authorization';
+import NoahRegistrationBrowser from '@/components/noah-registration-browser';
+import { NoahProfileRegistrationSettings } from '@/components/noah-profile';
 import NoahAppearanceSetting from '@/components/noah-appearance';
 import { NoahHapticsSetting } from '@/components/noah-interaction';
 import { NoahAdultSetting } from '@/components/noah-adult';
 import { NoahLanguageSetting, useNoahLocale } from '@/components/noah-locale';
 import styles from '@/components/noah-unified.module.css';
 const settingsLinks = [
-  ['/aquarius', '接続の管理'],
-  ['/sagittarius', '端末・実行先'],
-  ['/connect/device', '端末の追加・解除'],
-  ['/noah/mac/connect', 'Mac Runnerの接続承認'],
   ['/noah/shared-compute', '参加型計算'],
   ['/noah/help', '使い方・制限'],
 ] as const;
 
 export default function NoahPreferences() {
   const { t } = useNoahLocale();
+  const query = useSearchParams();
+  const view = noahConnectionItems.find(([key]) => key === query.get('view'))?.[0] ?? 'devices';
+  const panels = {
+    devices: <SkyConnectedRuntime embedded initialAgent={query.get('agent') ?? undefined} />,
+    network: <SkyNetwork />,
+    pair: <RockstarDeviceAuthorization key="pair" initialCode={query.get('user_code') ?? undefined} />,
+    mac: <RockstarDeviceAuthorization key="mac" initialCode={query.get('user_code') ?? undefined} noah />,
+    registration: <NoahRegistrationBrowser job={query.get('job') ?? ''} provider={query.get('provider') ?? ''} />,
+    'profile-data': <NoahProfileRegistrationSettings />,
+  };
   return <main className={styles.page}>
     <header className={styles.heading}><h1>{t('操作の設定')}</h1></header>
+    <NoahManagementPage groupId="connections" view={view} embedded>{panels[view]}</NoahManagementPage>
     <NoahLanguageSetting />
     <NoahAppearanceSetting />
     <NoahHapticsSetting />

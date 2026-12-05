@@ -29,5 +29,7 @@ export const NOAH_OFFLINE_MESSAGES: Record<string, readonly [string, string, str
   'クラウドが受け付けた依頼が{count}件あります。端末がオフラインでも、クラウドで続きます。進み具合と成果は、つながった後に見られます。': ['Requests accepted by the cloud: {count}. They continue in the cloud while your device is offline. You can see progress and results after you reconnect.', '云端已受理的请求有{count}个。即使设备离线，也会在云端继续。重新连接后可以查看进度和结果。', '클라우드가 접수한 요청이 {count}건 있습니다. 기기가 오프라인이어도 클라우드에서 계속됩니다. 진행 상황과 결과는 다시 연결된 뒤 볼 수 있습니다.', 'Solicitudes aceptadas por la nube: {count}. Continúan en la nube aunque tu dispositivo esté sin conexión. Podrás ver el progreso y los resultados al reconectarte.', 'طلبات قبلتها السحابة: {count}. تستمر في السحابة أثناء انقطاع اتصال جهازك. يمكنك رؤية التقدم والنتائج بعد عودة الاتصال.'],
   'Noahの画面に戻る': ['Back to Noah', '返回 Noah', 'Noah 화면으로 돌아가기', 'Volver a Noah', 'العودة إلى Noah'],
   'オフラインです。書いた依頼は送信待ちとして残り、つながったら送ります。': ['You’re offline. Requests you write wait on this device and are sent when you’re back online.', '你已离线。你写的请求会作为待发送项保留，连接后发送。', '오프라인 상태입니다. 작성한 요청은 전송 대기로 남고, 다시 연결되면 보냅니다.', 'Sin conexión. Las solicitudes que escribas quedarán pendientes de envío y se enviarán al reconectarte.', 'أنت غير متصل. تبقى الطلبات التي تكتبها بانتظار الإرسال وتُرسل عند عودة الاتصال.'],
+  '練習': ['Practice', '练习', '연습', 'Práctica', 'تدريب'],
+  'コイン': ['Coins', '金币', '코인', 'Monedas', 'العملات'],
   'トラで遊ぶ': ['Play with the tiger', '和老虎玩', '호랑이와 놀기', 'Jugar con el tigre', 'العب مع النمر'],
 };

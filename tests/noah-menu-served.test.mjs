@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 import { noahManagementGroups } from '../components/noah-management-groups.ts';
-import { legacyStoreManagementHref, legacyWorkManagementHref, noahManagementHref, noahOwnerManagementItems } from '../lib/noah-management-routes.ts';
+import { legacyStoreManagementHref, legacyWorkManagementHref, noahManagementHref, noahOwnerManagementItems, noahUsageHref, NOAH_USAGE_HREF } from '../lib/noah-management-routes.ts';
 
 const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
 
@@ -15,6 +15,16 @@ void test('メニューの決まった行き先（/noah/…）は、全部、公
   assert.ok(!fixed.includes('/noah/goals/health'));
   assert.ok(fixed.length >= 1);
   for (const path of fixed) assert.equal(mainPageStatus(path), 200, path);
+});
+
+void test('the Home Ollama card opens model settings on the public site', async () => {
+  const home = readFileSync(new URL('../components/sky-marketplace.tsx', import.meta.url), 'utf8');
+  assert.ok(home.includes("selectedAi.id === 'ollama' ? '/noah/models'"));
+  const app = withMiniSite({ fetch: request => new Response(new URL(request.url).pathname) }, () => assert.fail('unexpected proxy'));
+  const response = await app.fetch(new Request('https://avoado.si/noah/models'));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '/noah/models');
+  assert.equal(mainPageStatus('/noah/models/unknown'), 404);
 });
 
 void test('体調ノートの画面は公開終了し、下の知らない道は404を返す', () => {
@@ -40,6 +50,12 @@ void test('every management menu destination reaches the app on the public hosts
       assert.equal((await app.fetch(new Request(`https://${host}${path}`))).status, 404, path);
     }
   }
+});
+
+void test('the default cloud entry points to allowances and preserves usage filters', () => {
+  assert.equal(noahUsageHref(), NOAH_USAGE_HREF);
+  assert.equal(noahUsageHref({ view: 'invalid', scope: 'publisher', agent: 'a/b', tag: ['one', 'two'] }),
+    '/noah/manage/cloud?view=usage&scope=publisher&agent=a%2Fb&tag=one&tag=two#noah-allowances');
 });
 
 void test('old work links keep their filters and send activity to cloud management', () => {
