@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Noahの公開の判定（G1〜G7）を1枚の記録にまとめる道具を追加（`npm run noah:launch:record`、`docs/noah/launch-record.md`）。巡回の合図は200の`{"disabled":true}`を「閉じていた」として成功に数えず、72時間の連続と99%を合図の記録から数える。G2の集計の固定、G6の切替と同時の依頼・再送・滞留、外のAgentの掲載の拒否、migrationが途中で失敗した時の戻し方の試験も追加。本番の配備・切り替え・migrationは未実施（指示書160の5章、PR 番号は作成後に記入）。
+- Noahの公開の判定（G1〜G7）を1枚の記録にまとめる道具を追加（`npm run noah:launch:record`、`docs/noah/launch-record.md`）。巡回の合図は200の`{"disabled":true}`を「閉じていた」として成功に数えず、72時間の連続と99%を合図の記録から数える。G2の集計の固定、G6の切替と同時の依頼・再送・滞留、外のAgentの掲載の拒否、migrationが途中で失敗した時の戻し方の試験も追加。本番の配備・切り替え・migrationは未実施（指示書160の5章、[PR #226](https://github.com/iceiceice999/rock/pull/226)）。
 
 - Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（PR 番号は作成後に記入）。
 - Noah 意図マッチ（Ask 入口）の参照実装と統合方針を足した。本人が Noah に預けた言葉から負（topic）を読み、棚のエージェントを理由つきで出す決定論のマッチャ（`lib/noah-intent-match.ts`）と、学習を棚に入れず個人化フィードに限る方針（`docs/noah/intent-match.md`）。棚（`lib/noah-shelf.ts`）のランキングには触れていない。（[PR #217](https://github.com/iceiceice999/rock/pull/217)）
