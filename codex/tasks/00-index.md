@@ -183,7 +183,7 @@
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 | 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | 🔶 指示書（Claude、2026-12-04）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節を別々の Claude（Opus 5.5）の担当が実装し、手元の枝に commit した。push の権限が戻るまで PR は未作成（枝と最後の commit は指示書の「実行の状況」）。 |
 
-| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の今の手順に Android のアプリを対応させる。クイック設定のタイルで許可し、画面を消して 3 分で、アプリを開かずに電池でも共有を始める（前面サービス。APK と Play の両方の形） | 未着手 |
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の今の手順に Android のアプリを対応させる。クイック設定のタイルで許可し、画面を消して 3 分で、アプリを開かずに電池でも共有を始める（前面サービス。APK と Play の両方の形） | 消灯・返却をPixelで確認、連続運転等は未検証 |
 
 | 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |
 
@@ -207,7 +207,7 @@
 
 | 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 未着手 |
 
-| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 未着手 |
+| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | Androidの接続を検証済み、共通ルールの境界試験は残件 |
 
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 

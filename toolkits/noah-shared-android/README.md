@@ -1,8 +1,35 @@
 # Noah 端末参加（Android）
 
+Android 11 以降のアプリです。「Noah」でサインインして「計算共有」でこの端末の共有をオンにすると、画面を消してから180秒後に参加条件を確認します。「Noahで依頼・成果を見る」から、Webと同じ参加型計算の画面を開けます。端末IDはサインイン中のアカウントに結び付けて再利用します。
+
+- Androidのクイック設定を編集すると「計算共有」タイルを追加できます。画面を点けるか、共有をオフにすると新しい割当の取得を止めます。
+- 従量制に設定されていない検証済みの回線を使います。充電中は同時に2ロット、電池では50%以上で開始し、40%未満または30分で停止します。省電力モードや強い発熱の間は参加を止めます。
+- Androidが表示する共有通知からも停止できます。端末登録の取り消しはNoahの参加端末一覧から行います。
+- [Pixelでの試験と配布条件](../../docs/noah/compute-pool-android-results.md)。
+
+## APKをビルドする
+
+JDK 17、Android SDK Platform 35、Build Tools 35.0.0、Node.js、zip を用意して `JAVA_HOME` と `ANDROID_HOME` を設定します。リポジトリのルートで実行します。
+
+```sh
+bash toolkits/noah-shared-android/build.sh /tmp/Noah-Participant-unsigned.apk
+bash toolkits/noah-shared-android/build.sh /tmp/Noah-Participant-Play-unsigned.apk --play
+```
+
+ローカル検証用に既存の Android アプリ開発キーで署名する例です。パスワードはコマンドの入力待ちで指定します。
+
+```sh
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /path/to/developer-test.jks --out /tmp/Noah-Participant-test.apk /tmp/Noah-Participant-unsigned.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs /tmp/Noah-Participant-test.apk
+```
+
+通常APKは電池の最適化の除外を開けます。Play用ビルドはAndroid標準の電池設定を開きます。実機試験では `--fixture` を使用し、別パッケージとループバックの試験サーバーを指定します。
+
+## 旧バージョンの方式
+
 Android 11 以降のスマートフォンで、提供者が画面を開いている間、他の利用者の仕事を実行できます。英文の分類に加え、提供者が追加で同意すると、Eveで選んだ出典整形・無料記事作成・CSV整理のAgentが動きます。充電中、非従量かつ検証済みの Wi-Fi または Ethernet、省電力オフ、温度状態が正常で温度の余裕を測定できる端末が対象です。
 
-## 使い方
+### 旧アプリの使い方
 
 1. 信頼する配布元の署名済み APK を端末へ転送し、パッケージと署名を確認してインストールします。パッケージ名は `si.avoado.noah.participant` です。
 2. [Noah の端末参加画面](https://avoado.si/noah/shared-compute)にログインし、この端末の提供に同意して端末 ID とトークンを発行します。
@@ -17,22 +44,7 @@ Eveの仕事では、依頼者が提供に同意した公開原稿またはCSV�
 
 アプリはAPK内のAgent処理のSHA-256を照合し、仕事ごとに専用のAndroid System WebViewレンダラーを用意します。分離レンダラーで動作確認に成功した時にEveの仕事を受け付けます。入力はデータとして受け取り、外部ネットワークやファイルへのアクセスを遮断して、結果を返すとレンダラーを閉じます。端末ID・トークンは参加画面のプロセスで扱います。
 
-## APKをビルドする
-
-JDK 17、Android SDK Platform 35、Build Tools 35.0.0、zip を用意して `JAVA_HOME` と `ANDROID_HOME` を設定します。リポジトリのルートで実行します。
-
-```sh
-bash toolkits/noah-shared-android/build.sh /tmp/Noah-Participant-unsigned.apk
-```
-
-ローカル検証用に既存の Android アプリ開発キーで署名する例です。パスワードはコマンドの入力待ちで指定します。
-
-```sh
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /path/to/developer-test.jks --out /tmp/Noah-Participant-test.apk /tmp/Noah-Participant-unsigned.apk
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs /tmp/Noah-Participant-test.apk
-```
-
-## 専用エミュレーターでの試験
+## 旧バージョンの専用エミュレーター試験
 
 同じテストキーで試験 APK を署名し、対象エミュレーターのシリアルを指定します。
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPoolEmbed } from '../lib/noah-compute-pool-embed.ts';
 
-test('unsupported Android version cannot start or enroll', async t => {
+void test('unsupported Android version cannot start or enroll', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected request'); });
   const updates = [];
   const embed = createPoolEmbed(state => updates.push(state.phase), '?app=android&v=0.0.9');
@@ -13,7 +13,7 @@ test('unsupported Android version cannot start or enroll', async t => {
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-test('Android embed waits for sign-in and does not enroll a signed-out device', async t => {
+void test('Android embed waits for sign-in and does not enroll a signed-out device', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }));
   const embed = createPoolEmbed(() => {}, '?app=android&v=0.4.0');
   await embed.refresh();

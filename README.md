@@ -106,6 +106,8 @@ npm run amc:cycle -- demo
 
 ## Noahで、仕事に合うAgentを探す
 
+Android版の「計算共有」をオンにすると、画面を消して3分後に参加条件を確認してNoahの仕事を受け取ります。依頼と検収済みの成果は、Webと共通の「参加型計算」で確認できます。[Androidの実装と試験](docs/noah/compute-pool-android-results.md)
+
 Harvest Gateで確認した[MCP Sequential Thinking](https://avoado.si/noah?tab=catalog&collectionSource=noah-read&collectionQuery=MCP%20Sequential%20Thinking)は、詳細の「接続して使う」から公式2.2.0に依頼を送れます。
 
 2026-12-05の公開ストア改修では、Home／Community／Blog／Contestsと4つのガイドを共通ヘッダーと正規URLで結ぶ実装・ルート検査を追加しました。mainへの統合と本番公開は、この作業時点では未確認です。[設計](docs/noah/store-public-shell-20261205.md)・[task 175](codex/tasks/175-noah-store-public-shell.md)
