@@ -2,7 +2,7 @@ import { OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
   loadBrowserPrograms, makeBrowserPoolApi, releaseBrowserPrograms, runBrowserLot,
 } from './noah-compute-pool-browser.ts';
-import { compareVersion, parseSharingRules } from './noah-sharing-rules.ts';
+import { compareVersion, isSharingVersion, parseSharingRules } from './noah-sharing-rules.ts';
 import { workLoop } from '../public/noah-shared-compute/pool-loop.mjs';
 
 const endpoint = '/api/noah/shared-compute/pool';
@@ -165,8 +165,8 @@ export function createNoahPoolEmbed({
   }
 
   async function checkVersion() {
-    if (!app) return true;
-    if (!appKind || !version || !/^\d+\.\d+\.\d+$/.test(version)) return false;
+    if (app === undefined) return true;
+    if (!appKind || !isSharingVersion(version)) return false;
     const response = await fetch(rulesUrl, { cache: 'no-store', signal: lifetime.signal }).catch(() => null);
     const value: unknown = response?.ok ? await response.json().catch(() => null) : null;
     return compareVersion(version, parseSharingRules(value).apps[appKind].min) >= 0;
@@ -237,7 +237,8 @@ export function createNoahPoolEmbed({
       ? Math.max(1, Math.min(4, Math.trunc(options.workers))) : 1;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, lifetime.signal]);
-    const ready = Promise.withResolvers<void>();
+    let resolveReady!: () => void;
+    const ready = new Promise<void>(resolve => { resolveReady = resolve; });
     const running = { controller, done: Promise.resolve() };
     session = running;
     activeId = undefined;
@@ -257,7 +258,7 @@ export function createNoahPoolEmbed({
               writeSaved('noah.pool.passed-today.v1.' + id, baseline, storage);
             }
           },
-          onSharing: () => { update('sharing'); ready.resolve(); },
+          onSharing: () => { update('sharing'); resolveReady(); },
           onReply: (action, reply) => {
             if (action === 'complete' || reply.quarantinedUntil || reply.closing) void refresh();
           },
@@ -271,10 +272,10 @@ export function createNoahPoolEmbed({
         } else {
           update(state.phase, { workers: 0 });
         }
-        ready.resolve();
+        resolveReady();
       }
     })();
-    await ready.promise;
+    await ready;
   }
 
   async function stop() {

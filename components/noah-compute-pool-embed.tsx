@@ -4,9 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { createNoahPoolEmbed, type EmbedState, type NoahPoolEmbed } from '@/lib/noah-compute-pool-embed';
 import { useNoahLocale } from './noah-locale';
-import { NoahInteraction } from './noah-interaction';
-import NoahBrowserAccess from './noah-browser-access';
-import NoahShell from './noah-shell';
 import styles from './noah-unified.module.css';
 
 type NativeReceiver = { postMessage: (message: string) => void };
@@ -16,10 +13,8 @@ type PoolWindow = Window & {
   NoahPoolAndroid?: NativeReceiver;
 };
 
-export function NoahPageFrame({ children }: { children: ReactNode }) {
-  const path = usePathname();
-  if (path === '/noah/shared-compute/embed') return children;
-  return <NoahInteraction><NoahBrowserAccess><NoahShell mode="public">{children}</NoahShell></NoahBrowserAccess></NoahInteraction>;
+export function NoahPageFrame({ children, standard }: { children: ReactNode; standard: ReactNode }) {
+  return usePathname()?.replace(/\/$/, '') === '/noah/shared-compute/embed' ? children : standard;
 }
 
 function broadcast(target: PoolWindow, state: EmbedState) {

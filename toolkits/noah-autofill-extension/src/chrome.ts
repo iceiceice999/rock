@@ -11,10 +11,12 @@ type StorageArea = {
 export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
 type ChromeApi = {
   storage: { local: StorageArea; session: StorageArea };
+  permissions: { request(details: { permissions: string[] }): Promise<boolean> };
   runtime: {
     id: string;
     onMessage: { addListener(listener: (message: unknown, sender: MessageSender, sendResponse: (response: unknown) => void) => boolean | void): void };
     sendMessage(message: unknown): Promise<unknown>;
+    sendNativeMessage(application: string, message: unknown): Promise<unknown>;
     openOptionsPage(): Promise<void>;
   };
   tabs: {
