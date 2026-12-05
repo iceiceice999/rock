@@ -78,10 +78,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const groupedMenu = publicStore && !preview;
   const showPublicNavigation = publicStore && !preview && !profilePage;
   const publicNavigation = [
-    { href: base, label: 'Home', Icon: Home, current: gridHome },
-    { href: '/noah/community', label: 'Community', Icon: Users, current: pathname.startsWith('/noah/community') },
-    { href: '/noah/blog', label: 'Blog', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
-    { href: '/noah/contests', label: 'Contests', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
+    { href: base, label: 'ホーム', Icon: Home, current: gridHome },
+    { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
+    { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
+    { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
   ];
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
@@ -130,7 +130,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
         {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
-          {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{label}</Link>)}
+          {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
         </nav>}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}

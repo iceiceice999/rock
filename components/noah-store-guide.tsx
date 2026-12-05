@@ -12,10 +12,11 @@ import { useNoahLocale } from './noah-locale';
 import styles from './noah-store-guide.module.css';
 
 function BackToNoah() {
+  const { t } = useNoahLocale();
   return <button type="button" className={styles.back} onClick={() => {
     if (noahCanGoBack(window as unknown as Parameters<typeof noahCanGoBack>[0])) window.history.back();
     else window.location.assign('/noah');
-  }}><ArrowLeft size={18} aria-hidden="true"/> Noahへ戻る</button>;
+  }}><ArrowLeft size={18} aria-hidden="true"/> {t('Noahへ戻る')}</button>;
 }
 
 function GuideVideo({ id, title }: { id: Exclude<NoahStoreGuideId, 'claude-mcp'>; title: string }) {
@@ -173,10 +174,10 @@ function HowToUse() {
 
 export default function NoahStoreGuide({ id }: { id: NoahStoreGuideId }) {
   const guide = noahGuide(id);
-  const { locale } = useNoahLocale();
+  const { locale, t } = useNoahLocale();
   return <main className={styles.guide} lang={locale}>
     <BackToNoah/>
-    <header className={styles.header}><p>NOAH GUIDE</p><h1>{guide.title}</h1><p>{guide.summary}</p></header>
-    {id === 'eve-workshop' ? <EveWorkshop/> : id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}
+    <header className={styles.header}><p>{t('Noahガイド')}</p><h1>{t(guide.title)}</h1><p>{t(guide.summary)}</p></header>
+    <div className={styles.guideBody} lang="ja" dir="ltr">{id === 'eve-workshop' ? <EveWorkshop/> : id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
   </main>;
 }

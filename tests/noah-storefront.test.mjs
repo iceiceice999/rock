@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
+import { NOAH_STOREFRONT_MESSAGES } from '../lib/noah-i18n-storefront.ts';
 import {
   NOAH_CLAUDE_MCP_URL, NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref,
 } from '../lib/noah-storefront.ts';
@@ -29,4 +31,20 @@ void test('problem links preserve search context and keep source and topic mutua
   const all = new URL(noahStoreFilterHref(NOAH_PROBLEM_FILTERS[0], initial), 'https://avoado.si');
   assert.equal(all.searchParams.has('collectionSource'), false);
   assert.equal(all.searchParams.has('collectionTopic'), false);
+});
+
+void test('all six menu languages cover storefront labels and descriptions', () => {
+  const fields = [...NOAH_PROBLEM_FILTERS, ...NOAH_STORE_GUIDES].flatMap(({ title, summary }) => [title, summary]);
+  fields.push(...Object.keys(NOAH_STOREFRONT_MESSAGES));
+  for (const source of fields) {
+    assert.equal(noahTranslate('ja', source), source);
+    for (const [index, locale] of NOAH_LOCALES.slice(1).entries()) {
+      const translated = noahTranslate(locale, source);
+      assert.ok(NOAH_MESSAGES[source]?.[index], `${locale} falls back to Japanese for ${source}`);
+      if (locale === 'en') assert.doesNotMatch(translated, /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u);
+    }
+  }
+  assert.equal(noahTranslate('en', '困りごとから選ぶ'), 'Start from a problem');
+  assert.equal(noahTranslate('en', '月800円'), '¥800 per month');
+  assert.equal(noahTranslate('en', '{title}を開く', { title: 'Eve Workshop' }), 'Open Eve Workshop');
 });

@@ -9,6 +9,7 @@ import {
   noahContestDateLabel,
   noahContestPhase,
   noahContests,
+  noahText,
 } from '@/lib/noah-editorial';
 import type { ResearchPage } from '@/lib/noah-research-types';
 import type { SkySocialPost, SkySocialState } from '@/lib/sky-social';
@@ -22,6 +23,7 @@ import {
   noahCommunityCard,
   noahCommunityCardHref,
 } from '@/lib/noah-community';
+import { useNoahLocale } from './noah-locale';
 import styles from './noah-community.module.css';
 
 export type NoahCommunityView =
@@ -52,15 +54,16 @@ function distinct(cards: readonly NoahAgentCard[]) {
 }
 
 function CommunityNav({ current }: { current: NoahCommunityNavId }) {
+  const { t } = useNoahLocale();
   return (
-    <nav className={styles.nav} aria-label="Community">
+    <nav className={styles.nav} aria-label={t('コミュニティ')}>
       {NOAH_COMMUNITY_NAV.map((item) => (
         <Link
           key={item.id}
           href={item.href}
           aria-current={item.id === current ? 'page' : undefined}
         >
-          {item.label}
+          {t(item.label)}
         </Link>
       ))}
     </nav>
@@ -68,6 +71,7 @@ function CommunityNav({ current }: { current: NoahCommunityNavId }) {
 }
 
 function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boolean }) {
+  const { locale, t } = useNoahLocale();
   const marketplace = card.marketplace?.cover;
   const video =
     card.id === COWAGENT_ID
@@ -90,8 +94,8 @@ function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boo
           kind="captions"
           src={COWAGENT_TUTORIAL.captions}
           srcLang="ja"
-          label="日本語"
-          default
+          label={t('日本語字幕')}
+          default={locale === 'ja'}
         />
       )}
     </video>
@@ -101,8 +105,8 @@ function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boo
     <img src={image} alt="" loading={hero ? 'eager' : 'lazy'} />
   ) : (
     <span className={styles.mediaFallback}>
-      <span>PREVIEW NOT REGISTERED</span>
-      <small>実在する公開Agentのメディアは未登録です</small>
+      <span>{t('プレビュー未登録')}</span>
+      <small>{t('実在する公開Agentのメディアは未登録です')}</small>
     </span>
   );
 }
@@ -223,6 +227,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
 }
 
 function CommunityContests() {
+  const { locale, t } = useNoahLocale();
   const contests = noahContests();
   if (!contests.length) return null;
   const featured = contests.find((contest) => contest.featured) ?? contests[0];
@@ -230,8 +235,8 @@ function CommunityContests() {
     <>
       <section className={styles.block}>
         <header>
-          <h2>Contests</h2>
-          <Link href="/noah/contests">企画をすべて見る</Link>
+          <h2>{t('コンテスト')}</h2>
+          <Link href="/noah/contests">{t('すべて見る')}</Link>
         </header>
         <article className={styles.contestFeature}>
           <Link href={`/noah/contests/${featured.slug}`} className={styles.contestVisual}>
@@ -239,24 +244,24 @@ function CommunityContests() {
             <img src={featured.cover} alt="" loading="lazy" />
           </Link>
           <div>
-            <span>{noahContestPhase(featured) === 'planning' ? '準備中 · 応募受付前' : '公開中'}</span>
-            <h3>{featured.title.ja}</h3>
-            <p>{featured.summary.ja}</p>
-            <Link href={`/noah/contests/${featured.slug}`}>企画の状態を見る</Link>
+            <span>{t(noahContestPhase(featured) === 'planning' ? '準備中 · 応募受付前' : '公開中')}</span>
+            <h3>{noahText(featured.title, locale)}</h3>
+            <p>{noahText(featured.summary, locale)}</p>
+            <Link href={`/noah/contests/${featured.slug}`}>{t('企画の状態を見る')}</Link>
           </div>
         </article>
       </section>
       <section className={styles.block}>
         <header>
-          <h2>Weekly Challenges</h2>
-          <Link href="/noah/contests">すべて見る</Link>
+          <h2>{t('今週の企画')}</h2>
+          <Link href="/noah/contests">{t('すべて見る')}</Link>
         </header>
         <div className={styles.challengeList}>
           {contests.map((contest) => (
             <Link href={`/noah/contests/${contest.slug}`} key={contest.id}>
-              <span>{contest.theme.ja}</span>
-              <small>{noahContestDateLabel(contest, 'ja')}</small>
-              <strong>{noahContestPhase(contest) === 'planning' ? '準備中' : '詳細'}</strong>
+              <span>{noahText(contest.theme, locale)}</span>
+              <small>{contest.openAt && contest.closesAt ? noahContestDateLabel(contest, locale) : t('日程未定')}</small>
+              <strong>{t(noahContestPhase(contest) === 'planning' ? '提供準備中' : '詳細')}</strong>
             </Link>
           ))}
         </div>
@@ -484,6 +489,7 @@ export default function NoahCommunity({
   view: NoahCommunityView;
   roomId?: string;
 }) {
+  const { t } = useNoahLocale();
   const params = useSearchParams();
   const q = (params.get('q') ?? '').slice(0, 200),
     order = params.get('order') === 'latest' ? 'latest' : 'recommended';
@@ -604,8 +610,8 @@ export default function NoahCommunity({
               <CommunityShowcase cards={cards} />
               <section className={styles.block}>
                 <header>
-                  <h2>Featured Creators</h2>
-                  <Link href="/noah/community/creators">作者をすべて見る</Link>
+                  <h2>{t('注目の作り手')}</h2>
+                  <Link href="/noah/community/creators">{t('すべて見る')}</Link>
                 </header>
                 <div className={styles.creatorRail}>
                   {creators.map(([name, works]) => {
@@ -635,9 +641,9 @@ export default function NoahCommunity({
               </section>
               <section className={styles.block}>
                 <header>
-                  <h2>Open Projects</h2>
+                  <h2>{t('公開プロジェクト')}</h2>
                   <Link href="/noah/community/projects">
-                    Explore all projects
+                    {t('すべて見る')}
                   </Link>
                 </header>
                 <ProjectCards cards={cards.slice(0, 8)} />
@@ -645,8 +651,8 @@ export default function NoahCommunity({
               <CommunityContests />
               <section className={styles.block}>
                 <header>
-                  <h2>Rooms</h2>
-                  <Link href="/noah/community/rooms">すべて見る</Link>
+                  <h2>{t('ルーム')}</h2>
+                  <Link href="/noah/community/rooms">{t('すべて見る')}</Link>
                 </header>
                 <Rooms social={social} compact />
               </section>
@@ -656,8 +662,8 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>COMMUNITY</p>
-                  <h1>Projects</h1>
+                  <p className={styles.eyebrow}>{t('コミュニティ')}</p>
+                  <h1>{t('プロジェクト')}</h1>
                 </div>
               </header>
               <form className={styles.filters}>
@@ -680,7 +686,7 @@ export default function NoahCommunity({
                 <button>表示する</button>
               </form>
               {catalog.status === 'loading' ? (
-                <p className={styles.status}>公開Agentを読み込んでいます…</p>
+                <p className={styles.status}>{t('公開Agentを読み込んでいます…')}</p>
               ) : catalog.status === 'error' ? (
                 <div role="alert" className={styles.error}>
                   {catalog.error}
@@ -697,7 +703,7 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>SHORT DEMOS</p>
+                  <p className={styles.eyebrow}>{t('短いデモ')}</p>
                   <h1>Shots</h1>
                 </div>
               </header>
@@ -711,8 +717,7 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>PUBLIC AUTHORS</p>
-                  <h1>Creators</h1>
+                  <h1>{t('作り手')}</h1>
                 </div>
               </header>
               {creators.length ? (
@@ -744,8 +749,7 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>PUBLIC UPDATES</p>
-                  <h1>Feed</h1>
+                  <h1>{t('フィード')}</h1>
                 </div>
               </header>
               {social.status === 'idle' || social.status === 'loading' ? (
@@ -772,8 +776,7 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>GROUPS</p>
-                  <h1>Rooms</h1>
+                  <h1>{t('ルーム')}</h1>
                 </div>
               </header>
               <Rooms social={social} />
@@ -783,8 +786,7 @@ export default function NoahCommunity({
             <section className={styles.block}>
               <header>
                 <div>
-                  <p className={styles.eyebrow}>NOAH ORIGINALS</p>
-                  <h1>Originals</h1>
+                  <h1>{t('Noah制作')}</h1>
                 </div>
               </header>
               <EmptyState>
