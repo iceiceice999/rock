@@ -61,14 +61,14 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
             <source src={guide.video} type="video/mp4"/>
             {guide.captions && <track kind="captions" src={guide.captions} srcLang="ja" label="日本語" default/>}
           </video> : guide.id === 'claude-mcp' ? <Image unoptimized className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
-          <Link className={styles.guideCoverLink} href={guide.href} aria-label={`${guide.title}を開く`}/>
           {guide.video && <button className={styles.play} type="button" onClick={() => toggle(guide.id)}
             aria-label={`${guide.title}の動画を${playing === guide.id ? '一時停止' : '再生'}`}>
             {playing === guide.id ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}
           </button>}
         </div>
-        <h2><Link href={guide.href}>{guide.title}</Link></h2>
-        <p>{guide.summary}</p>
+        <h2>{guide.title}</h2>
+        <p className={styles.guideSummary} id={`guide-summary-${guide.id}`}>{guide.summary}</p>
+        <Link className={styles.guideCoverLink} href={guide.href} aria-label={`${guide.title}を開く`} aria-describedby={`guide-summary-${guide.id}`}/>
       </article>)}
     </div>
   </section>;
