@@ -14,7 +14,7 @@
  *
  * 絵は Noah 独自の物。他社のキャラクターの絵は使わない。
  */
-import { noahFractionNumber } from './noah-genome.ts';
+import { noahFractionNumber, noahGenomeLine, noahSha256 } from './noah-genome.ts';
 import {
   NOAH_FAMILY_VIEW, noahColorLab, noahCreatureSpecies, noahMeanColor, noahMixColor, noahShiftHue, noahTopicFamily,
   type NoahBackKind, type NoahCoat, type NoahEarKind, type NoahEyeKind, type NoahFaceDetail, type NoahHornKind, type NoahLeg, type NoahMuzzle, type NoahPatternKind, type NoahPlan, type NoahSlot, type NoahTailKind,
@@ -31,8 +31,11 @@ const GROUND = 106;
 
 /** 飾り。どれも 0 = 無し。段が上がるほど、良い物。 */
 export type NoahGear = {
-  /** 冠（同じ分野の中での順位）。1 = はちまき、2 = 小さな冠、3 = 大きな冠。 */
-  crown?: 0 | 1 | 2 | 3;
+  /**
+   * はちまき（同じ分野の中での順位）。1 = 白、2 = 赤（結び目つき）、3 = 金（結び目と星つき）。
+   * 冠にはしない。Noah には、利用者が 1 人 1 票で付ける「王冠」がもうあり、まぎらわしいため（components/noah-agent-feedback.tsx）。
+   */
+  rank?: 0 | 1 | 2 | 3;
   /** メダル（節目）。1 = 銅、2 = 銀、3 = 金。 */
   medal?: 0 | 1 | 2 | 3;
   /** えりまき（続けて使う人の多さ）。1〜3。 */
@@ -86,7 +89,7 @@ type Look = {
   id: string; random: () => number;
 };
 
-/** 個体ごとの小さな違い（記録の hash から決まる、いつも同じ並びの数）。 */
+/** 模様の置き方に使う、いつも同じ並びの数（hash から決まる）。 */
 function wobble(hash: string) {
   let state = Number.parseInt(hash.slice(0, 8), 16) >>> 0;
   return () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -122,7 +125,9 @@ function lookOf(phenotype: NoahPhenotype): Look {
     legC: tint('legs'), footC: toned(of('legs').c3, tone('legs'), 'accent'),
     tailC: tint('tail'), tailAccent: toned(of('tail').tc, tone('tail'), 'mark'),
     backC: toned(of('back').bc, tone('back'), 'mark'), wingC: parts.back.line === parts.color1.line ? noahMixColor(c1, INK, 0.18) : noahMixColor(bodyColor('back'), c1, 0.3),
-    id: `n${phenotype.hash.slice(0, 10)}`, random: wobble(phenotype.hash),
+    // 絵の中の名前（切り抜きの id）は、個体の名前（版を除く）で決まる。模様の置き方（ぶちの位置）は、模様をくれた先祖で決まる。
+    // どちらも、記録の hash では決めない。版が上がっても、同じ部品のままなら、同じ絵になる（更新では姿が変わらない）。
+    id: `n${noahSha256(`noah-look/1|${noahGenomeLine(phenotype.ref)}`).slice(0, 10)}`, random: wobble(noahSha256(`noah-spots/1|${parts.pattern.line}`)),
   };
 }
 
@@ -194,7 +199,8 @@ function extentOf(look: Look, frame: Frame, gear: NoahGear) {
   if (look.tail === 'fluffy') high(ty - 34 * t);
   if (look.tail === 'fan') high(ty - 22 * t);
   if (look.tail === 'thin') high(ty - 19 * t);
-  if (gear.crown) high(hy - r * 0.9 - [0, 4, 9, 12][gear.crown]);
+  // はちまきの結び目は、頭の右へ少し出る。
+  if ((gear.rank ?? 0) >= 2) right = Math.max(right, hx + hrx * 0.86 + 10);
   return { left, right, top };
 }
 
@@ -399,9 +405,9 @@ function drawItem(topic: string, x: number, y: number): string {
   }
 }
 
-/** 身に着ける飾り（えりまき・メダル・冠）。姿と一緒に大きさが変わる。 */
-function drawWorn(gear: NoahGear, look: Look, frame: Frame): string {
-  const { hx, hy, r, cx, cy, ry } = frame;
+/** 身に着ける飾り（えりまき・メダル・はちまき）。姿と一緒に大きさが変わる。clip は、頭の形の切り抜き（はちまきを、頭の中だけに描く）。 */
+function drawWorn(gear: NoahGear, look: Look, frame: Frame, clip: string): string {
+  const { hx, hy, r, hrx, hry, cx, cy, ry } = frame;
   let out = '';
   const medalAt = look.plan === 'upright' ? [cx - 1, cy - ry * 0.42] : [hx + r * 0.1, hy + r * 1.02];
   if (gear.scarf) {
@@ -413,12 +419,15 @@ function drawWorn(gear: NoahGear, look: Look, frame: Frame): string {
     const color = ['', '#c57a3d', '#c9ced6', '#f6c400'][gear.medal];
     out += line(`M${f(medalAt[0] - 4)} ${f(medalAt[1] - 5)}L${f(medalAt[0])} ${f(medalAt[1] + 1)}L${f(medalAt[0] + 4)} ${f(medalAt[1] - 5)}`, 2.2, '#e5372d') + ell(medalAt[0], medalAt[1] + 3.5, 4.2, 4.2, color, 'stroke-width="1.8"');
   }
-  if (gear.crown) {
-    const y = hy - r * 0.9, w = [0, 7, 7.5, 10][gear.crown], h = [0, 2.6, 7, 10][gear.crown];
-    out += gear.crown === 1
-      ? shape(`M${f(hx - w)} ${f(y + 1)}Q${f(hx)} ${f(y - 4)} ${f(hx + w)} ${f(y + 1)}L${f(hx + w)} ${f(y + 1 + h)}Q${f(hx)} ${f(y - 4 + h)} ${f(hx - w)} ${f(y + 1 + h)}Z`, '#e5372d')
-      : shape(`M${f(hx - w)} ${f(y + 1)}L${f(hx - w)} ${f(y - h)}L${f(hx - w / 2)} ${f(y - h * 0.45)}L${f(hx)} ${f(y - h * 1.15)}L${f(hx + w / 2)} ${f(y - h * 0.45)}L${f(hx + w)} ${f(y - h)}L${f(hx + w)} ${f(y + 1)}Z`, '#f6c400')
-        + (gear.crown === 3 ? blob(hx, y - h * 0.3, 1.9, 1.9, '#e5372d') + blob(hx - w * 0.6, y - h * 0.22, 1.4, 1.4, '#2bb3f0') + blob(hx + w * 0.6, y - h * 0.22, 1.4, 1.4, '#2bb3f0') : '');
+  if (gear.rank) {
+    // はちまき。おでこに巻く（目より上）。2 段目からは、頭の右に結び目。3 段目は、金色で、真ん中に星。
+    const color = ['', WHITE, '#e5372d', '#f6c400'][gear.rank];
+    const y = hy - hry * 0.66, thick = Math.max(3, r * 0.19), kx = hx + hrx * 0.86, ky = y + 1.8;
+    const band = `M${f(hx - hrx - 2)} ${f(y + 2.4)}Q${f(hx)} ${f(y - 3.2)} ${f(hx + hrx + 2)} ${f(y + 2.4)}`;
+    if (gear.rank >= 2) out += shape(`M${f(kx)} ${f(ky - 1.2)}l8.6 3.2l-1.7 3.1l-7.5 -2.5z`, color, 'stroke-width="1.6"') + shape(`M${f(kx - 0.8)} ${f(ky)}l4.4 8.4l-3.1 1l-3.5 -7.6z`, color, 'stroke-width="1.6"');
+    out += `<g clip-path="url(#${clip})">${line(band, thick + 2.8)}${line(band, thick, color)}</g>`;
+    if (gear.rank >= 2) out += ell(kx, ky, 2.4, 2.4, color, 'stroke-width="1.6"');
+    if (gear.rank === 3) out += `<path d="M${f(hx)} ${f(y - 3.6)}l1.1 2.2l2.4 .4l-1.8 1.7l.5 2.4l-2.2 -1.2l-2.2 1.2l.5 -2.4l-1.8 -1.7l2.4 -.4z" fill="#e5372d" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`;
   }
   return out;
 }
@@ -473,7 +482,7 @@ export function noahCreatureSvg(phenotype: NoahPhenotype, options: NoahCreatureO
     + `<ellipse cx="${f(hx)}" cy="${f(hy)}" rx="${f(hrx)}" ry="${f(hry)}" fill="${look.headC}" ${OUT}/>`;
   const creature = [
     drawTail(look, frame), drawBackBehind(look, frame), farLegs, body, drawPattern(look, frame, bodyClip), drawBackFront(look, frame), nearLegs, arms, neck,
-    drawHorns(look, frame, false), drawEars(look, frame, false), head, drawFace(look, frame, headClip), drawEars(look, frame, true), drawHorns(look, frame, true), drawWorn(gear, look, frame),
+    drawHorns(look, frame, false), drawEars(look, frame, false), head, drawFace(look, frame, headClip), drawEars(look, frame, true), drawHorns(look, frame, true), drawWorn(gear, look, frame, headClip),
   ].join('');
   // 枠いっぱいに描く。代を重ねるほど、少し大きく。
   const extent = extentOf(look, frame, gear);

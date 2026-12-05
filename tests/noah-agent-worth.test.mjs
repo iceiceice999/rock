@@ -63,6 +63,22 @@ void test('成果は、分野ごとに意味のある数で見る（お金・評
   // 評価が低ければ、人数が多くても伸びない（星 1 だけ 100 件 → 割り引いた平均 1.18 → 4.5 人）。
   near(noahOutcome(record({ kind: 'rating', ratingSum: 100, ratingCount: 100 })).now, 4.545, 0.01);
 
+  // 星の評価が無い時は、Noah の王冠（1 人 1 票）で数える: 使った人 ×「使った人のうち、王冠を付けた人」の割合（少ない人数は割り引く）。
+  // 10 人中 10 人 → 割り引いた割合は 10 ÷（10 + 1.28²）= 0.8592 → 8.59 人。
+  const crowned = noahOutcome(record({ kind: 'rating', users: 10, endorsed: 10 }));
+  near(crowned.now, 100 / (10 + 1.28 * 1.28), 1e-9);
+  near(crowned.now, 8.592, 0.001);
+  assert.equal(crowned.n, 10, '根拠の数は、使った人の数');
+  // 100 人中 100 人 → 98.39 人。1,000 人中 100 人 → 割り引いた割合 0.0885 → 88.5 人（人数が多くても、付けた人が少なければ伸びない）。
+  near(noahOutcome(record({ kind: 'rating', users: 100, endorsed: 100 })).now, 98.388, 0.001);
+  near(noahOutcome(record({ kind: 'rating', users: 1000, endorsed: 100 })).now, 88.503, 0.001);
+  assert.equal(noahOutcome(record({ kind: 'rating', users: 50, endorsed: 0 })).now, 0, '王冠が 0 なら 0 人');
+  assert.equal(noahOutcome(record({ kind: 'rating' })).n, 0, '使った人も評価も無ければ、根拠は 0');
+  // 星の評価がある時は、星を使う（王冠と二重に数えない）。
+  assert.equal(noahOutcome(record({ kind: 'rating', ratingSum: 50, ratingCount: 10, users: 100, endorsed: 100 })).now, 7.5);
+  // 使っていない人の王冠は数えないので、王冠を付けた人が、使った人より多い記録は誤り。
+  assert.deepEqual(noahRecordProblems(record({ users: 3, endorsed: 4 })), ['王冠を付けた人の数は、使った人の数より多くできません。']);
+
   // 検証売買: +2 % と 0 % を 40 日くり返す → 平均 1 %、ゆれ 1.0127 % → 0.9874 × √252 = 15.675 → 短い期間の割り引き（40 ÷ 100）で 6.270。
   const daily = Array.from({ length: 40 }, (_, i) => (i % 2 ? 0 : 0.02));
   const paper = noahPaperScore(daily);
@@ -109,7 +125,7 @@ void test('能力値は 6 つ。理論値は、部品の実績から出る上限
 void test('飾りは、確かめられた実績だけで決まる。なぜその飾りかを、文で返す', () => {
   const peers = Array.from({ length: 99 }, (_, i) => i + 1);
   const earned = (change, context) => noahEarnedGear(record(change), context).gear;
-  assert.deepEqual(noahEarnedGear(NOAH_RECORD_EMPTY).gear, { item: false, medal: 0, crown: 0, scarf: 0, aura: 0, frame: 0 }, '生まれたばかりの個体は、飾りなし');
+  assert.deepEqual(noahEarnedGear(NOAH_RECORD_EMPTY).gear, { item: false, medal: 0, rank: 0, scarf: 0, aura: 0, frame: 0 }, '生まれたばかりの個体は、飾りなし');
   assert.equal(earned({ runs: 1, accepted: 1 }).item, true);
   // メダル: 純収入の合計が 1 万・10 万・100 万円。
   assert.equal(earned({ monthlyNetYen: [9_999] }).medal, 0);
@@ -117,13 +133,15 @@ void test('飾りは、確かめられた実績だけで決まる。なぜその
   assert.equal(earned({ monthlyNetYen: [50_000, 50_000] }).medal, 2);
   assert.equal(earned({ monthlyNetYen: Array(10).fill(100_000) }).medal, 3);
   assert.equal(earned({ kind: 'rating', ratingSum: 500, ratingCount: 100 }).medal, 1, '満足した人が 95 人 → 銅（10 人より多く、100 人より少ない）');
-  // 冠: 同じ分野の 100 体の中での順位。相手が少ない間・合格が少ない間は出さない。
-  const ranked = (now, extra = {}) => earned({ runs: 10, accepted: 10, monthlyNetYen: [now, now, now], ...extra }, { peers }).crown;
+  assert.equal(earned({ kind: 'rating', users: 100, endorsed: 100 }).medal, 1, '王冠で数えても同じ。100 人中 100 人 → 98 人 → 銅');
+  assert.equal(earned({ kind: 'rating', users: 200, endorsed: 150 }).medal, 2, '200 人中 150 人 → 割り引いて 71 % → 142 人 → 銀');
+  // はちまき: 同じ分野の 100 体の中での順位。相手が少ない間・合格が少ない間は出さない。
+  const ranked = (now, extra = {}) => earned({ runs: 10, accepted: 10, monthlyNetYen: [now, now, now], ...extra }, { peers }).rank;
   assert.equal(ranked(30_000), 3, '1 位（上から 1 %）');
   assert.equal(ranked(95), 2, '5 位（上から 5 %）');
   assert.equal(ranked(50), 1, '50 位（上から 50 %）');
   assert.equal(ranked(49), 0);
-  assert.equal(earned({ runs: 10, accepted: 10, monthlyNetYen: [30_000] }, { peers: peers.slice(0, 19) }).crown, 0, '相手が 20 体より少ない');
+  assert.equal(earned({ runs: 10, accepted: 10, monthlyNetYen: [30_000] }, { peers: peers.slice(0, 19) }).rank, 0, '相手が 20 体より少ない');
   assert.equal(ranked(30_000, { runs: 4, accepted: 4 }), 0, '合格が 5 回より少ない');
   // えりまき: また使った人の割合（少ない人数を割り引く）。
   assert.equal(earned({ users: 20, returning: 10 }).scarf, 1);
@@ -139,7 +157,7 @@ void test('飾りは、確かめられた実績だけで決まる。なぜその
   assert.equal(earned({}, { rarityTop: 0.04 }).frame, 2);
   assert.equal(earned({}, { rarityTop: 0.01 }).frame, 3);
   const { why } = noahEarnedGear(record({ runs: 10, accepted: 10, monthlyNetYen: [50_000, 50_000] }), { peers });
-  assert.deepEqual(why.map((item) => item.key), ['item', 'medal', 'crown', 'scarf', 'aura', 'frame']);
+  assert.deepEqual(why.map((item) => item.key), ['item', 'medal', 'rank', 'scarf', 'aura', 'frame']);
   assert.ok(why.find((item) => item.key === 'medal').text.includes('¥100,000'));
   assert.ok(why.every((item) => item.text.endsWith('。')));
 });
@@ -162,14 +180,14 @@ void test('珍しさは、形質ごとの出にくさを足す。まだ 1 体も
   const child = book.add(noahGenomeFuse({ ref: 'c@1', born: '2026-12-05', maker: 'm', topic: 'money', units: [{ key: '1', by: a }, { key: '2', by: b }] }));
   const phenotype = noahPhenotype(child, book.lookup);
   const traits = noahTraits(phenotype, { medal: 2 });
-  assert.deepEqual(traits.map((trait) => trait.key), ['kind', 'face', 'animals', 'families', 'tone', 'mark', 'generation', 'medal', 'crown', 'scarf', 'aura']);
+  assert.deepEqual(traits.map((trait) => trait.key), ['kind', 'face', 'animals', 'families', 'tone', 'mark', 'generation', 'medal', 'rank', 'scarf', 'aura']);
   const value = Object.fromEntries(traits.map((trait) => [trait.key, trait.value]));
   assert.equal(value.kind, phenotype.kind);
   assert.equal(value.animals, '2');
   assert.equal(value.families, '2');
   assert.equal(value.generation, '2 代目');
   assert.equal(value.medal, '2');
-  assert.equal(value.crown, '0');
+  assert.equal(value.rank, '0');
   // 表を作って、同じ個体をもう 1 回数えると、初めてではなくなる。
   const roots = [noahTraits(noahPhenotype(a, book.lookup)), noahTraits(noahPhenotype(b, book.lookup))];
   assert.equal(noahRarity(traits, noahCensus(roots)).first, true);
@@ -255,7 +273,7 @@ void test('まとめ: 記録に誤りがあれば、何も数えない。同じ�
   assert.equal(worth.stats.length, 6);
   assert.equal(worth.total, Math.round(worth.stats.reduce((sum, stat) => sum + stat.score, 0)));
   assert.ok(worth.total > 0 && worth.total <= 600);
-  assert.deepEqual(worth.gear, { item: true, medal: 3, crown: 0, scarf: 2, aura: 2, frame: 2 });
+  assert.deepEqual(worth.gear, { item: true, medal: 3, rank: 0, scarf: 2, aura: 2, frame: 2 });
   assert.equal(worth.valuation.midYen, 2_800_000);
   assert.deepEqual(noahWorth(good, context), worth);
   // 誤りのある記録（合格が、動いた回数より多い）。

@@ -15,6 +15,8 @@
  *   部品の版を替えた工程は、新しい単位になり、古い単位は眠って残る（替えた事が、記録に残る）。
  * - 分野: 組み合わせは、一番古い版の題から（カードと同じ noahPinTopic）。部品は、一番多く使われた能力から。更新しても変えない。
  * - 種（たね）は、台帳ができるまで空。
+ * - 生まれ（生まれた日・分野・種（たね）・作った人）を外から渡せる（options.births）。台帳（codex/tasks/191）と、一覧のカードが使う。
+ *   一覧の Agent は、組み合わせの部品として使われる時も、同じ名前（p:一覧の id）なので、カードの顔と家系図の顔が同じ姿になる。
  */
 import type { EveCombination, EveStep } from './eve-combination.ts';
 import type { EveLineageTable } from './eve-agent-lineage.ts';
@@ -37,6 +39,18 @@ export type NoahLineageGenomes = {
 export const noahPartGenomeRef = (ref: string, version: string) => `p:${ref}@${version}`;
 export const noahCombinationGenomeRef = (id: string, version: number) => `${id}@${version}`;
 
+/** 個体の生まれ。生まれた日・生まれた時の分野・種（たね）・作った人。1 回決めたら、変えない（台帳が持つ。codex/tasks/191）。 */
+export type NoahBirth = { born: string; topic: string; seed?: string; maker?: string };
+/** 一覧の Agent の、個体の名前（版を除く）。組み合わせの工程が部品として使う時の名前と同じ（部品の ref ＝ 一覧の id）。 */
+export const noahAgentLine = (id: string) => `p:${id}`;
+/**
+ * 一覧の Agent の記録（親のいない 1 代目）。カードの顔は、これから描く。
+ * 同じ生まれを noahGenomesFromLineage の births に渡すと、家系図の中の同じ Agent（部品の、どの版）も、同じ姿になる。
+ */
+export function noahAgentGenome(id: string, birth: NoahBirth): NoahGenome {
+  return noahGenomeRoot({ ref: `${noahAgentLine(id)}@1`, born: birth.born, maker: birth.maker ?? `agent:${id}`, topic: birth.topic, seed: birth.seed ?? '' });
+}
+
 /** 中身が同じかを比べるための文（鍵の順をそろえる）。 */
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
@@ -49,8 +63,9 @@ const works = (step: EveStep) => step.kind === 'auto' && Boolean(step.agent || s
 /**
  * 親子の表から、遺伝子の記録を作る。
  * born は、生まれた日（記録に日付が無いので、渡す。省くと、図鑑を最初に開いた日）。
+ * births は、個体ごとの生まれ（鍵は、個体の名前。部品は noahAgentLine(ref)、組み合わせは id）。返さない個体は、今までどおりに決める。
  */
-export function noahGenomesFromLineage(table: EveLineageTable, options: { born?: string } = {}): NoahLineageGenomes {
+export function noahGenomesFromLineage(table: EveLineageTable, options: { born?: string; births?: (line: string) => NoahBirth | undefined } = {}): NoahLineageGenomes {
   const born = options.born ?? NOAH_DEX_FIRST;
   const book = noahGenomeBook();
   const problems: string[] = [];
@@ -70,7 +85,10 @@ export function noahGenomesFromLineage(table: EveLineageTable, options: { born?:
   };
   const partOf = (ref: string, version: string): NoahGenome => {
     const name = noahPartGenomeRef(ref, version);
-    return book.lookup(name) ?? book.add(noahGenomeRoot({ ref: name, born, maker: `agent:${ref}`, topic: partTopic(ref) }));
+    const held = book.lookup(name);
+    if (held) return held;
+    const birth = options.births?.(noahAgentLine(ref));
+    return book.add(noahGenomeRoot({ ref: name, born: birth?.born ?? born, maker: birth?.maker ?? `agent:${ref}`, topic: birth?.topic ?? partTopic(ref), seed: birth?.seed ?? '' }));
   };
 
   // 組み合わせ: id ごとに、版の古い順。分野は、一番古い版の題から。
@@ -120,7 +138,9 @@ export function noahGenomesFromLineage(table: EveLineageTable, options: { born?:
       }
       return step.agent ? { key: step.id, by: partOf(step.agent.ref, step.agent.version) } : { key: step.id };
     });
-    const genome = book.add(noahGenomeFuse({ ref: name, born, maker: maker(c), topic: topicOf(c.id), units: units.length ? units : [{ key: 'self' }], bases, previous }));
+    // 生まれは、個体（id）ごとに 1 つ。版が上がっても同じ物を使う（前の版と違うと、記録が作れない）。
+    const birth = options.births?.(c.id);
+    const genome = book.add(noahGenomeFuse({ ref: name, born: birth?.born ?? born, maker: maker(c), topic: birth?.topic ?? topicOf(c.id), seed: birth?.seed ?? '', units: units.length ? units : [{ key: 'self' }], bases, previous }));
     building.delete(name);
     return genome;
   };

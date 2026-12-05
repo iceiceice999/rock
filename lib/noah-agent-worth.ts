@@ -13,7 +13,8 @@
  * - レベルは、合格した回数の 3 乗根（Pokémon の経験値の「レベルの 3 乗」と同じ形）。
  * - 能力値は 6 つ。少ない回数の良い成績は、割り引いて数える（ウィルソンの下限）。
  * - 理論値は、部品の実績から出る上限（たしかさは掛け算、時間・費用・手間は足し算）。理論値を上げるには、部品を替える（＝進化）。
- * - 飾りは、節目（メダル）・今の順位（冠）・続けて使う人（えりまき）・最初の実績（持ち物）・先祖の実績（後光）・珍しさ（わく）。
+ * - 飾りは、節目（メダル）・今の順位（はちまき）・続けて使う人（えりまき）・最初の実績（持ち物）・先祖の実績（後光）・珍しさ（わく）。
+ *   冠は使わない。Noah には、利用者が 1 人 1 票で付ける「王冠」がもうある（lib/noah-feedback.ts）。その王冠は、評価の成果（満足した人の数）に数える。
  * - 珍しさは、形質ごとの「出にくさ」を足した数（OpenRarity の情報量と同じ形）。お金の評価額とは別に出す。
  * - 評価額は、不動産の収益還元法と同じ形（純収益 ÷ 利回り）。実績の無い個体は、親の実績からの見込みを小さく数える（競走馬の血統の見方）。
  *   出すのは「試算」で、幅と根拠を必ず付ける。実際の値段は、売る人と買う人が決める。
@@ -41,8 +42,8 @@ export const NOAH_WORTH_RULES = {
   paper: { priorDays: 60, minDays: 20, yearDays: 252 },
   /** メダルの節目（銅・銀・金）。純収入の合計（円）・満足した人の数・成績が正の日数。 */
   medal: { net: [10_000, 100_000, 1_000_000], rating: [10, 100, 1_000], paper: [60, 180, 365] },
-  /** 冠: 同じ分野の中で、上から何割に入ったら（はちまき・小さな冠・大きな冠）。比べる相手・合格の回数が少ない間は出さない。 */
-  crown: { top: [0.5, 0.1, 0.01], minPeers: 20, minAccepted: 5 },
+  /** はちまき: 同じ分野の中で、上から何割に入ったら（白・赤・金）。比べる相手・合格の回数が少ない間は出さない。 */
+  rank: { top: [0.5, 0.1, 0.01], minPeers: 20, minAccepted: 5 },
   /** えりまき: また使った人の割合（少ない人数を割り引いた後）。 */
   scarf: [0.2, 0.4, 0.6],
   /** 後光: 先祖のメダルの段を、血の割合で平均した数。 */
@@ -65,7 +66,7 @@ export const NOAH_WORTH_RULES = {
 export type NoahOutcomeKind = 'net' | 'rating' | 'paper';
 export const NOAH_OUTCOME_LABELS: Readonly<Record<NoahOutcomeKind, { label: string; unit: string; note: string }>> = {
   net: { label: '月の純収入', unit: '円', note: '確かめられた入金 − 費用。直近 3 か月の平均。' },
-  rating: { label: '満足した人の数', unit: '人', note: '評価の件数 ×（割り引いた平均の星 − 1）÷ 4。' },
+  rating: { label: '満足した人の数', unit: '人', note: '星の評価がある時は、件数 ×（割り引いた平均の星 − 1）÷ 4。無い時は、使った人 × 王冠を付けた人の割合（少ない人数は割り引く）。' },
   paper: { label: '検証売買の成績', unit: '', note: '日ごとの成績の平均 ÷ ゆれ × √252。短い期間は割り引く。' },
 };
 /** 個体 1 つの、確かめられた記録。全部、外部の記録か Jev の判定から数えた数（本人の申告は入れない）。 */
@@ -77,6 +78,8 @@ export type NoahRecord = {
   minutes: number; costYen: number; ownerMinutes: number;
   /** 使った人の数と、30 日のうちにまた使った人の数。 */
   users: number; returning: number;
+  /** 使った人のうち、王冠（1 人 1 票の評価。lib/noah-feedback.ts）を付けている人の数。使っていない人の王冠は、数えない。 */
+  endorsed: number;
   /** 月ごとの「確かめられた入金 − 費用」（円。古い順）。 */
   monthlyNetYen: readonly number[];
   /** 評価（星 1〜5）の合計と件数。 */
@@ -87,7 +90,7 @@ export type NoahRecord = {
   topBuyerShare: number;
 };
 /** 何も記録が無い個体。 */
-export const NOAH_RECORD_EMPTY: NoahRecord = Object.freeze({ kind: 'net', runs: 0, accepted: 0, minutes: 0, costYen: 0, ownerMinutes: 0, users: 0, returning: 0, monthlyNetYen: Object.freeze([]), ratingSum: 0, ratingCount: 0, paperDailyReturns: Object.freeze([]), topBuyerShare: 0 });
+export const NOAH_RECORD_EMPTY: NoahRecord = Object.freeze({ kind: 'net', runs: 0, accepted: 0, minutes: 0, costYen: 0, ownerMinutes: 0, users: 0, returning: 0, endorsed: 0, monthlyNetYen: Object.freeze([]), ratingSum: 0, ratingCount: 0, paperDailyReturns: Object.freeze([]), topBuyerShare: 0 });
 
 /** 記録の誤り（無ければ空）。誤りのある記録は、数えない。 */
 export function noahRecordProblems(record: NoahRecord): string[] {
@@ -97,6 +100,7 @@ export function noahRecordProblems(record: NoahRecord): string[] {
   if (!count(record.runs) || !count(record.accepted) || record.accepted > record.runs) problems.push('合格した回数は、動いた回数より多くできません。');
   if (![record.minutes, record.costYen, record.ownerMinutes].every((value) => Number.isFinite(value) && value >= 0)) problems.push('時間・費用・手間は、0 以上の数です。');
   if (!count(record.users) || !count(record.returning) || record.returning > record.users) problems.push('また使った人の数は、使った人の数より多くできません。');
+  if (!count(record.endorsed) || record.endorsed > record.users) problems.push('王冠を付けた人の数は、使った人の数より多くできません。');
   if (record.monthlyNetYen.length > 240 || !record.monthlyNetYen.every((value) => Number.isFinite(value))) problems.push('月ごとの純収入は、240 か月までの数です。');
   if (!count(record.ratingCount) || !Number.isFinite(record.ratingSum) || record.ratingSum < record.ratingCount || record.ratingSum > record.ratingCount * 5) problems.push('評価の合計は、件数 × 1 〜 件数 × 5 の間です。');
   if (record.paperDailyReturns.length > 5000 || !record.paperDailyReturns.every((value) => Number.isFinite(value) && value > -1)) problems.push('検証売買の成績は、5000 日までの、-100 % より大きい数です。');
@@ -180,8 +184,12 @@ export function noahOutcome(record: NoahRecord, rules: typeof NOAH_WORTH_RULES =
   const view = NOAH_OUTCOME_LABELS[record.kind];
   const logScore = (value: number, full: number, unit: number) => clamp((100 * Math.log10(1 + Math.max(0, value) / unit)) / Math.log10(1 + full / unit), 0, 100);
   if (record.kind === 'rating') {
-    const satisfied = (record.ratingCount * (noahBayesRating(record.ratingSum, record.ratingCount, rules.rating) - 1)) / 4;
-    return { kind: 'rating', ...view, now: satisfied, total: satisfied, n: record.ratingCount, score: logScore(satisfied, rules.full.satisfied, 1) };
+    // 星の評価がある時は、星で数える。無い時は、使った人のうち王冠を付けた人の割合（少ない人数は割り引く）× 使った人。
+    const stars = record.ratingCount > 0;
+    const satisfied = stars
+      ? (record.ratingCount * (noahBayesRating(record.ratingSum, record.ratingCount, rules.rating) - 1)) / 4
+      : record.users * noahWilson(record.endorsed, record.users, rules.z);
+    return { kind: 'rating', ...view, now: satisfied, total: satisfied, n: stars ? record.ratingCount : record.users, score: logScore(satisfied, rules.full.satisfied, 1) };
   }
   if (record.kind === 'paper') {
     const paper = noahPaperScore(record.paperDailyReturns, rules.paper);
@@ -246,7 +254,7 @@ export function noahStats(record: NoahRecord, steps: readonly NoahStepRecord[] =
 // ---------------------------------------------------------------------------
 
 export type NoahGearContext = {
-  /** 同じ分野・同じ成果の種類の、ほかの個体の「今の力」（冠の順位に使う）。 */
+  /** 同じ分野・同じ成果の種類の、ほかの個体の「今の力」（はちまきの順位に使う）。 */
   peers?: readonly number[];
   /** 親の、血の割合とメダルの段（後光に使う）。 */
   pedigree?: readonly { share: number; medal: number }[];
@@ -260,9 +268,9 @@ export function noahEarnedGear(record: NoahRecord, context: NoahGearContext = {}
   const outcome = noahOutcome(record, rules);
   const medal = tier(outcome.total, rules.medal[record.kind]);
   const peers = context.peers ?? [];
-  const ranked = peers.length >= rules.crown.minPeers && record.accepted >= rules.crown.minAccepted && outcome.now > 0;
+  const ranked = peers.length >= rules.rank.minPeers && record.accepted >= rules.rank.minAccepted && outcome.now > 0;
   const top = ranked ? noahRankTop(outcome.now, peers) : 1;
-  const crown = ranked ? topTier(top, rules.crown.top) : 0;
+  const rank = ranked ? topTier(top, rules.rank.top) : 0;
   const again = noahWilson(record.returning, record.users, rules.z);
   const scarf = tier(again, rules.scarf);
   const heir = (context.pedigree ?? []).reduce((sum, parent) => sum + parent.share * parent.medal, 0);
@@ -273,12 +281,12 @@ export function noahEarnedGear(record: NoahRecord, context: NoahGearContext = {}
   const why: NoahGearReason[] = [
     { key: 'item', label: '持ち物', level: item ? 1 : 0, text: item ? '合格した実績が 1 回以上ある。' : 'まだ、合格した実績が無い。' },
     { key: 'medal', label: 'メダル', level: medal, text: `${outcome.label}の合計が ${record.kind === 'net' ? yen(outcome.total) : Math.round(outcome.total)}。節目は ${rules.medal[record.kind].map((step) => (record.kind === 'net' ? yen(step) : step)).join('・')}。` },
-    { key: 'crown', label: '冠', level: crown, text: ranked ? `同じ分野の ${peers.length + 1} 体の中で、上から ${percent(top)}。` : `順位は、比べる相手が ${rules.crown.minPeers} 体以上・合格が ${rules.crown.minAccepted} 回以上になってから出す。` },
+    { key: 'rank', label: 'はちまき', level: rank, text: ranked ? `同じ分野の ${peers.length + 1} 体の中で、上から ${percent(top)}。` : `順位は、比べる相手が ${rules.rank.minPeers} 体以上・合格が ${rules.rank.minAccepted} 回以上になってから出す。` },
     { key: 'scarf', label: 'えりまき', level: scarf, text: `使った ${record.users} 人のうち、${record.returning} 人がまた使った（少ない人数を割り引いて ${percent(again)}）。` },
     { key: 'aura', label: '後光', level: aura, text: `親のメダルの段を、血の割合で平均すると ${Math.round(heir * 100) / 100}。` },
     { key: 'frame', label: 'わく', level: frame, text: frame || (context.rarityTop !== null && context.rarityTop !== undefined) ? `珍しさは、上から ${percent(context.rarityTop ?? 1)}。` : '珍しさの順位は、まだ出していない。' },
   ];
-  return { gear: { item, medal, crown, scarf, aura, frame }, why };
+  return { gear: { item, medal, rank, scarf, aura, frame }, why };
 }
 
 // ---------------------------------------------------------------------------
@@ -301,7 +309,7 @@ export function noahTraits(phenotype: NoahPhenotype, gear: NoahGear = {}): NoahT
     { key: 'mark', label: '印', value: lines.get(phenotype.slots.pattern.line)?.innate.mark ?? 'none' },
     { key: 'generation', label: '代', value: generationBand(phenotype.generation) },
   ];
-  for (const [key, label] of [['medal', 'メダル'], ['crown', '冠'], ['scarf', 'えりまき'], ['aura', '後光']] as const) traits.push({ key, label, value: String(gear[key] ?? 0) });
+  for (const [key, label] of [['medal', 'メダル'], ['rank', 'はちまき'], ['scarf', 'えりまき'], ['aura', '後光']] as const) traits.push({ key, label, value: String(gear[key] ?? 0) });
   return traits;
 }
 

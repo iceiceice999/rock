@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eveCatalogLineage } from '../lib/eve-agent-lineage-catalog.ts';
 import { eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
-import { noahBlood, noahBloodTotal, noahFractionText, noahGeneration, noahGenomeLine, noahGenomeVerify, noahUpdates } from '../lib/noah-genome.ts';
-import { noahCombinationGenomeRef, noahGenomesFromLineage, noahPartGenomeRef } from '../lib/noah-genome-lineage.ts';
+import { noahBlood, noahBloodTotal, noahFractionText, noahGeneration, noahGenomeBook, noahGenomeLine, noahGenomeVerify, noahUpdates } from '../lib/noah-genome.ts';
+import { noahAgentGenome, noahAgentLine, noahCombinationGenomeRef, noahGenomesFromLineage, noahPartGenomeRef } from '../lib/noah-genome-lineage.ts';
 import { noahPhenotype } from '../lib/noah-creature.ts';
 import { noahCreatureSvg } from '../lib/noah-creature-svg.ts';
 
@@ -79,6 +79,7 @@ void test('部品の版を替えた更新: 替える前の単位は眠って残�
   assert.deepEqual(two.slots, one.slots);
   assert.deepEqual(two.changed, []);
   assert.equal(two.name, one.name);
+  assert.equal(noahCreatureSvg(two), noahCreatureSvg(one), '絵も、1 字も変わらない（模様の位置は、記録の hash ではなく、模様をくれた先祖で決まる）');
   assert.equal(one.main, 'affiliate:ai-tools:blog@1', '土台は、元にした組み合わせ');
   assert.equal(two.main, first.ref, '更新の土台は、前の版');
   // 血すじ: 工程 6 つのうち、規約を読む部品が 2 つ → 1/3。元にした組み合わせから受け継いだつなぎ目が 1 つ → 1/6。
@@ -86,4 +87,37 @@ void test('部品の版を替えた更新: 替える前の単位は眠って残�
   assert.equal(lines['p:eve-part:terms-reader'], '1/3');
   assert.equal(lines['affiliate:ai-tools:blog'], '1/6');
   assert.equal(two.lines.length, 5);
+});
+
+void test('生まれを外から渡せる: 一覧の Agent は、カードの顔と、家系図の中の顔が、同じ絵になる', () => {
+  const table = eveCatalogLineage();
+  const id = 'eve-part:terms-reader', combination = 'affiliate:ai-tools:blog:rentracks';
+  const birth = { born: '2026-12-03', topic: 'words', seed: 'tane-ichi', maker: 'person:someone' };
+  const births = (line) => (line === noahAgentLine(id) ? birth : line === combination ? { born: '2026-12-04', topic: 'learn', seed: 'tane-ni' } : undefined);
+  const genomes = noahGenomesFromLineage(table, { births });
+  assert.deepEqual(genomes.problems, []);
+  for (const genome of genomes.all()) assert.deepEqual(noahGenomeVerify(genome, genomes.lookup), [], genome.ref);
+  // 部品の、どの版も、渡した生まれを持つ。
+  const versions = genomes.all().filter((genome) => noahGenomeLine(genome.ref) === noahAgentLine(id));
+  assert.equal(versions.length, 2, 'この部品は、2 つの版が使われている');
+  for (const genome of versions) assert.deepEqual([genome.born, genome.topic, genome.seed, genome.maker], ['2026-12-03', 'words', 'tane-ichi', 'person:someone']);
+  // カードの顔（一覧の Agent の記録）と、家系図の中の顔（部品の記録）は、1 字も違わない絵。
+  const card = noahAgentGenome(id, birth);
+  assert.equal(noahGenomeLine(card.ref), noahAgentLine(id), '個体の名前が同じ');
+  assert.deepEqual(noahGenomeVerify(card, noahGenomeBook([card]).lookup), []);
+  const cardSvg = noahCreatureSvg(noahPhenotype(card, noahGenomeBook([card]).lookup));
+  for (const genome of versions) assert.equal(noahCreatureSvg(noahPhenotype(genome, genomes.lookup)), cardSvg, genome.ref);
+  // 生まれが違えば、違う絵（分野が変わると、科が変わる）。
+  const other = noahAgentGenome(id, { ...birth, topic: 'money' });
+  assert.notEqual(noahCreatureSvg(noahPhenotype(other, noahGenomeBook([other]).lookup)), cardSvg);
+  // 組み合わせは、id ごとの生まれを、全部の版で使う。
+  for (const version of [1, 2]) {
+    const genome = genomes.combination(combination, version);
+    assert.deepEqual([genome.born, genome.topic, genome.seed], ['2026-12-04', 'learn', 'tane-ni'], `版 ${version}`);
+  }
+  // 渡さなかった個体は、今までどおり（記録の hash が同じ）。
+  const plain = noahGenomesFromLineage(table);
+  const untouched = plain.all().find((genome) => noahGenomeLine(genome.ref) === noahAgentLine('eve-part:ad-check'));
+  assert.equal(genomes.lookup(untouched.ref).hash, untouched.hash);
+  assert.notEqual(genomes.lookup(versions[0].ref).hash, plain.lookup(versions[0].ref).hash, '生まれを渡した個体は、記録が変わる');
 });

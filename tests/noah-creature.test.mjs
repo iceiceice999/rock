@@ -376,7 +376,7 @@ void test('絵: 同じ姿なら同じ SVG。数の欠けが無く、飾りは別
     const child = fuse(book, [[a, 1 + Math.floor(next() * 3)], [b, 1 + Math.floor(next() * 3)]]);
     pool.push(child);
     const phenotype = noahPhenotype(child, book.lookup);
-    const svg = noahCreatureSvg(phenotype, { gear: { crown: Math.floor(next() * 4), medal: Math.floor(next() * 4), scarf: Math.floor(next() * 4), item: next() < 0.5, aura: Math.floor(next() * 4), frame: Math.floor(next() * 4) } });
+    const svg = noahCreatureSvg(phenotype, { gear: { rank: Math.floor(next() * 4), medal: Math.floor(next() * 4), scarf: Math.floor(next() * 4), item: next() < 0.5, aura: Math.floor(next() * 4), frame: Math.floor(next() * 4) } });
     svgOk(svg, child.ref);
     assert.equal(noahCreatureSvg(phenotype), noahCreatureSvg(noahPhenotype(child, book.lookup)));
   }
@@ -390,7 +390,9 @@ void test('絵: 同じ姿なら同じ SVG。数の欠けが無く、飾りは別
   assert.ok(plain.includes('aria-hidden="true"'));
   assert.ok(noahCreatureSvg(phenotype, { label: 'ネズミ <1 代目>' }).includes('role="img" aria-label="ネズミ 1 代目"'));
   assert.ok(!noahCreatureSvg(phenotype, { background: false }).includes('<rect'));
-  assert.notEqual(noahCreatureSvg(phenotype, { gear: { crown: 3 } }), plain);
+  assert.notEqual(noahCreatureSvg(phenotype, { gear: { rank: 3 } }), plain);
+  // はちまきは、段ごとに違う絵（白・赤・金）。
+  assert.equal(new Set([0, 1, 2, 3].map((rank) => noahCreatureSvg(phenotype, { gear: { rank } }))).size, 4);
   assert.notEqual(noahCreatureSvg(phenotype, { gear: { medal: 1 } }), noahCreatureSvg(phenotype, { gear: { medal: 2 } }));
   assert.ok(noahCreatureSvg(phenotype, { resting: true }).includes('grayscale'));
   // 代を重ねるほど、少し大きく描く。
