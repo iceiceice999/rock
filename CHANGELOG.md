@@ -1,7 +1,10 @@
 ## 2026-12-05
+
+- Mac版ChromeのNöah設定に「自分のカードを読み込んで保存」を追加。macOSの連絡先から許可済みの自分のカードを反映する（task 157、mainへ直接反映）。
 - みんなの計算の残りを Codex に渡す文書を足した。iPhone の参加アプリの設計書（コントロールセンターのスイッチ、アプリが前にある間は 3 分さわらなければ電池でも共有、充電中のおさそいの通知、測定を先に）、Codex への指示書（決定の表・止まる条件・順番・報告の型・足りない物の一覧）、計算共有の規約の下書き。本人の 2026-12-05 17:38 の答え（計算枠だけ・同意は規約に含める・0067 の許可・Mac は自社のサイト・Android は APK と Play・iPhone は測定を先に）を 07 と 2 つの設計書に記録。作業票 185〜189 を足し、172・173・174・180〜184 を手順つきに書き直した（docs/noah/compute-pool-iphone-app-20261205.md、docs/noah/compute-pool-codex-playbook-20261205.md、docs/noah/terms-compute-sharing.md、codex/tasks/。コードは変えていない。mainへ直接反映）。
 - Pixel 10のVanadiumで模擬eSIMの専用入口を確認し、端末のCSV計算がMac側と一致して成果と計算枠に反映されることを検証（task 11、mainへ直接反映）。
 
+- アキラ決済にStripe Accounts v2の受取先登録と、対象Agentへの自動接続後に仮売上を確定する処理を追加（task 78、mainへ直接反映）。接続失敗時は仮売上を取り消す。
 - デスクトップChromeのNöah設定に、Appleの連絡先カードからの入力とAgent設定JSONの書き出しを追加（task 157、mainへの直接反映）。
 - NoahのAgent・Toolの買い切り決済の表示名を「アキラ決済」に変更（task 78、mainへ直接反映）。300円のテスト用Agentでホーム掲載・模擬購入・MCP実行を確認し、Stripeの実テストを止めている条件を記録。
 - Noah Harvest Gateの審査済み紹介を既存の収集機へ接続。公開Tor v3を含む出どころと検査・承認を版に紐付ける（mainへの直接反映）。
