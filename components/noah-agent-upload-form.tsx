@@ -14,6 +14,7 @@ import NoahGuideEditor from './noah-guide-editor';
 import NoahDraftStoragePanel from './noah-draft-storage';
 import type { NoahDraft, NoahDraftContent } from '@/lib/noah-drafts';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { isNoahDepthCoverSource } from '@/lib/noah-cover';
 import { NOAH_CODE_LIMIT } from '@/lib/noah-agent-upload';
 import { bundleUploadTest, processUpload } from '@/lib/noah-upload-processing-client';
 import styles from './noah-agent-catalog.module.css';
@@ -41,6 +42,7 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
   const [cover, setCover] = useState<CoverChoice>({ kind: 'later' });
   const coverValid = coverReady(cover, manifest.name, manifest.summary);
   const coverFile = 'file' in cover && coverValid ? cover.file : undefined;
+  const preparedCover = useRef<{ id: string; source: File; result: File } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [accountChecking, setAccountChecking] = useState(true), [signedOut, setSignedOut] = useState(false);
   const [returnPath, setReturnPath] = useState('/noah/agents/new?launch=1');
@@ -220,6 +222,24 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
       if (!await saveDraft() || !draft.current.id || draft.current.revision < 1) throw new Error('最新の入力を下書きへ保存してから登録します。保存・再試行を確認してください。');
       const draftReference = { id: draft.current.id, revision: draft.current.revision };
       const parsed = parseNoahAgentManifest(manifest), uploadId = id || crypto.randomUUID(); setId(uploadId);
+      let submittedCover = coverFile;
+      if (cover.kind === 'upload' && coverFile) {
+        const prior = preparedCover.current;
+        if (prior?.id === uploadId && prior.source === coverFile) {
+          submittedCover = prior.result;
+        } else if (isNoahDepthCoverSource(coverFile)) {
+          setProcessingMessage('画像から動く表紙を作成中…');
+          let animatedCover = coverFile;
+          try {
+            const { animateNoahCover } = await import('@/lib/noah-depth-gif');
+            animatedCover = await animateNoahCover(coverFile, controller.signal);
+          } catch {
+            controller.signal.throwIfAborted();
+          }
+          preparedCover.current = { id: uploadId, source: coverFile, result: animatedCover };
+          submittedCover = animatedCover;
+        }
+      }
       const headers = { [OWNER_SCOPE_HEADER]: scope };
       let body: BodyInit;
       let inputFile = source;
@@ -237,12 +257,12 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
           const receipt = await processUpload(inputFile, uploadId, scope, setProcessingMessage, controller.signal);
           form.set('processingReceipt', JSON.stringify(receipt));
         }
-        if (coverFile) form.set('cover', coverFile);
+        if (submittedCover) form.set('cover', submittedCover);
         body = form;
       } else {
         const payload = JSON.stringify({ id: uploadId, manifest: parsed, rightsConfirmed: true, draft: draftReference });
-        if (coverFile) {
-          const form = new FormData(); form.set('payload', payload); form.set('cover', coverFile); body = form;
+        if (submittedCover) {
+          const form = new FormData(); form.set('payload', payload); form.set('cover', submittedCover); body = form;
         } else { body = payload; Object.assign(headers, { 'Content-Type': 'application/json' }); }
       }
       controller.signal.throwIfAborted(); setProcessingMessage('Spiderの検査・自動整理・保存中…');

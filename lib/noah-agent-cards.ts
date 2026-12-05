@@ -1,3 +1,4 @@
+import type { NoahCover } from './noah-cover';
 import type { NoahCollectionItem, NoahCollectionRun } from './noah-collection.ts';
 import type { NoahPinTopic } from './noah-pins.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
@@ -6,7 +7,7 @@ export type NoahAgentSource = Pick<NoahCollectionItem, 'source' | 'sourceUrl' | 
 export type NoahAgentCard = {
   id: string; name: string; provider: string; summary: string; host: string | null; users: number; oneTap: boolean;
   topic: NoahPinTopic; shape: 0 | 1 | 2; savedIn: string[];
-  marketplace?: { kind: 'package' | 'tool' | 'model'; key: string; label: string; cover?: { type: 'image/png' | 'image/jpeg' | 'image/webp' | 'video/mp4' | 'video/webm'; url: string } };
+  marketplace?: { kind: 'package' | 'tool' | 'model'; key: string; label: string; cover?: { type: NoahCover['type']; url: string } };
   feedbackId?: string; href?: string; external?: boolean; sources?: NoahAgentSource[]; run?: NoahCollectionRun;
   /** Noah 自身の紹介の窓口（広告を含む）。カードの表に、送信先の名前の代わりに、その事を書く。送信先は詳細の画面に出す。 */
   notice?: 'noah-ad';

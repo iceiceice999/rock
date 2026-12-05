@@ -78,14 +78,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const view = publicStore && gridHome && !preview ? noahHomeView(searchParams) : undefined;
   const publicEditorialPage = ['/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', '/noah/guides']
     .some(root => pathname === root || pathname.startsWith(`${root}/`));
-  const brandName = publicStore ? 'Nöah' : 'Noah';
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
-  const showPublicNavigation = groupedMenu && !profilePage;
-  const evePage = pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/');
-  const publicNavigation = [
-    { href: '/noah/learn', label: '学ぶ', current: pathname === '/noah/learn' },
-  ];
+  const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
+  const showGlobalSearch = groupedMenu && !profilePage && !showEveDevelopment;
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
@@ -136,13 +132,12 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
-        <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        {showPublicNavigation && evePage && <NoahEveDevelopment />}
-        {showPublicNavigation && !evePage && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
-          {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
+      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
+        <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>
+        {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+          <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}
-        {showPublicNavigation && <NoahGlobalSearch />}
+        {showGlobalSearch && <NoahGlobalSearch />}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}

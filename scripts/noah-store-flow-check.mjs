@@ -50,7 +50,7 @@ await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await open('/noah');
   await page.locator('#noah-collection[data-noah-view="discover"]').waitFor();
   await page.getByRole('link', { name: /^困りごとから選ぶ/ }).waitFor();
-  await page.locator('#street-poll').waitFor();
+  if (await page.locator('#street-poll').count()) throw new Error('the retired poll is still rendered');
   if (await page.locator('[data-noah-storefront], [data-noah-wish-hero]').count()) throw new Error('canonical discovery exposes the old storefront or wish hero');
   const learn = page.locator('header a[href="/noah/learn"]');
   await learn.waitFor({ state: 'visible' });
@@ -58,6 +58,15 @@ await step('logo-home-discovery-community-detail-author-md-back', async () => {
   const globalSearch = page.getByRole('searchbox', { name: 'NoahのAgentを検索' });
   await globalSearch.waitFor({ state: 'visible' });
   if (!await globalSearch.evaluate(input => input === document.activeElement)) throw new Error('global search did not receive focus');
+  const suggestionArt = page.getByRole('region', { name: '検索', exact: true }).locator('[data-noah-motion="pin"]');
+  await suggestionArt.first().waitFor({ state: 'visible' });
+  const coversFit = await suggestionArt.evaluateAll(covers => covers.every(cover => {
+    const image = cover.getBoundingClientRect();
+    const thumbnail = cover.parentElement.getBoundingClientRect();
+    return image.top >= thumbnail.top - 1 && image.bottom <= thumbnail.bottom + 1
+      && image.left >= thumbnail.left - 1 && image.right <= thumbnail.right + 1;
+  }));
+  if (!coversFit) throw new Error('a search suggestion cover extends outside its thumbnail');
   await page.getByRole('button', { name: '検索を閉じる' }).click();
   const desktopHeader = await page.locator('header[data-public-navigation]').evaluate(element => {
     const items = [...element.children].filter(child => getComputedStyle(child).display !== 'none');

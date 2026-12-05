@@ -1,5 +1,7 @@
 # 170 Agent ごとのキャラクターと GIF の自動生成（引き継ぎ書。Opus 向け）
 
+2026-12-05追記。既存のChess画像から、Depth Anything V2 Small と視差で320×180・5秒の往復GIFを実生成。M2のChromeでGIF書き出しまで初回7.82秒、続けて4.46秒・4.38秒。静止画を選んだ新規Agentの登録フォームにつなぎ、生成不可時は元の画像を使う。[実装仕様](../../docs/services/noah-agent-character.md#登録時の静止画表紙)
+
 2026-12-04 04:40（日本時間）に Claude（Fable 5.2）が書いた。本人の利用枠が少なくなったので、作業を止めて、調べた事と決めた事と残りを全部ここに書く。
 続きは Opus が、この 1 枚と `git log` を読んで進める。作業ブランチは `claude/noah-agent-characters`（main の `86e1bf6` から切った）。
 

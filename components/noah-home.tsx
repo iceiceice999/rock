@@ -55,7 +55,7 @@ export default function NoahHome({ mode = 'local', tools, section = 'home' }: { 
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
   return <>
-    {/* 棚が開いている場合、PC の正規ホームは、街角アンケートの後、単発 Agent 一覧の直前に置く。
+    {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
         旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
     <NoahPinHome key={`${section}:${view ?? ''}:${source}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
       packages={packages ? <NoahPackageRow/> : undefined}

@@ -79,7 +79,8 @@
 }
 
 .legal p { margin: 0 0 18px; }
-.legal ol { margin: 0 0 20px; padding-inline-start: 1.7em; }
+/* The clauses are cited by number ("2 の 1"), so the numbers must be shown. */
+.legal ol { margin: 0 0 20px; padding-inline-start: 1.7em; list-style: decimal; }
 .legal li { margin: 0 0 9px; padding-inline-start: 5px; }
 .legal strong { font-weight: 750; }
 

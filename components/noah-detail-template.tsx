@@ -12,7 +12,6 @@ import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import type { NoahPinVideo } from '@/lib/noah-pin-video';
 import type { NoahPin } from '@/lib/noah-pin-scene';
 import styles from './noah-project-detail.module.css';
-import NoahRelatedPublicAgents from './noah-related-public-agents';
 import NoahAppIcon from './noah-app-icon';
 import { noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
 import overview from './noah-detail-overview.module.css';
@@ -45,7 +44,7 @@ function DetailFeedback({ id }: { id: string }) {
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, related, relatedId, documentation, topic,
+  breadcrumb, media, related, documentation, topic,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -54,7 +53,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; pin?: NoahPin; assignedVideo?: NoahPinVideo; mediaId?: string;
   category?: string; privateAgent?: boolean; previewOnly?: boolean; topic?: NoahPinTopic;
   icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
-  breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; relatedId?: string; documentation?: ReactNode;
+  breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; documentation?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
   actionNote?: ReactNode;
   /** 料金・道具の数・利用の数などの札。操作のすぐ下に出す（大手のストアの並び。2026-11-28）。 */
@@ -64,22 +63,19 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
-  // Private Agent names, plans and version data stay in the main column. The
-  // related rail reads the same public catalog without sending the private ID.
-  const relatedContent = related ?? <NoahRelatedPublicAgents currentId={relatedId ?? feedbackId ?? (privateAgent ? '' : id)} />;
   // 成人向け・顔の差し替えの Agent は、「18 歳以上です」と答えた人にだけ見せる。自分の Agent は対象外。
   const adultAllowed = useNoahAdultAllowed();
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
-    <div className={relatedContent ? styles.detailColumns : undefined}>
-      <div className={relatedContent ? styles.detailMain : undefined}>
+    <div className={related ? styles.detailColumns : undefined}>
+      <div className={related ? styles.detailMain : undefined}>
     <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
       data-noah-media-detail={media ? '' : undefined}>
       {media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
         aria-label={t(film.title)} poster={film.poster} src={film.video} />
-        : assignedVideo ? <video className={styles.assignedVideo} controls muted playsInline preload="none" poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
+        : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
         : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
         : <div className={styles.screenArt}><NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
@@ -112,7 +108,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         : privateAgent ? <section className={styles.privateFeedback}><h2>{t('口コミ・評価')}</h2><p>{t('自分のAgent')}</p></section> : null}
     </div>
       </div>
-      {relatedContent && <aside className={styles.relatedRail} aria-label={t('関連Agent')}>{relatedContent}</aside>}
+      {related && <aside className={styles.relatedRail} aria-label={t('関連Agent')}>{related}</aside>}
     </div>
   </main>;
 }

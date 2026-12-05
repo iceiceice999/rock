@@ -382,7 +382,7 @@ iPhoneは、今もアプリが画面に出ている間だけです。OSが変わ
 | 所 | 決まった事 | 詳しい設計 |
 | --- | --- | --- |
 | もらえる物 | 計算枠だけ。現金の作業料と、定期便の寄与へのつなぎは、今は作らない | [第2段の設計書 9.1](compute-pool-always-on-20261205.md) |
-| 同意 | 登録の時の規約に含める。別の同意の画面は作らない。参加の時のチェックを外す | [規約の下書き](terms-compute-sharing.md)、[task 186](../../codex/tasks/186-compute-sharing-terms.md) |
+| 同意 | 規約に含める。別の同意の画面は作らない。参加の時のチェックを外す。同じ日の夜に登録の入口が無くなったので、同意は「同意して参加する」を押した時に成り立つ | [規約の下書き](terms-compute-sharing.md)、[task 186](../../codex/tasks/186-compute-sharing-terms.md) |
 | スマホの合図 | スイッチがオンなら、充電していなくても、3分さわらなければ共有する。充電中は、ロック画面におさそいの通知を出す | [iPhone の参加アプリの設計書](compute-pool-iphone-app-20261205.md)、[task 172](../../codex/tasks/172-compute-pool-android.md)・[173](../../codex/tasks/173-compute-pool-iphone.md) |
 | 7.2 の「充電中だけ」 | スマホのアプリでは、電池でも参加する（電池の残りに下限）。パソコンと、ブラウザーの参加は、今のまま電源につないでいる時だけ | 同上 |
 | 配り方 | Mac は自社のサイト。Android は APK と Play の両方。iPhone は測定を先にする | [Codex への指示書](compute-pool-codex-playbook-20261205.md) |

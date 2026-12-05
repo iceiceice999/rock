@@ -98,7 +98,7 @@ void test('opening Eve writes the open conversation into the URL without adding 
 
 void test('the account-menu entrance starts an empty consultation and turns its one-shot query into a normal local chat URL', async () => {
   const { page, pushes, replaces } = eve('?eveStart=new', { buildHome: true }, false, { [NOAH_WISH_EVE_KEY]: '前の入口に残った言葉' }); await page.flush();
-  assert.match(page.text(), /なにが ほしい？/);
+  assert.match(page.text(), /what do u want？/);
   assert.equal(page.find('textarea')[0].props.value, '');
   assert.doesNotMatch(page.text(), /会議メモを整理したい|毎朝ニュースを集めたい/);
   assert.deepEqual(pushes, []);
@@ -111,7 +111,7 @@ void test('the account-menu entrance starts an empty consultation and turns its 
 
 void test('the fresh Eve entrance still opens and gets a local chat URL when browser conversation storage is unavailable', async () => {
   const { page, replaces } = eve('?eveStart=new', { buildHome: true }, true); await page.flush();
-  assert.match(page.text(), /なにが ほしい？/);
+  assert.match(page.text(), /what do u want？/);
   assert.match(page.text(), /このブラウザーでは会話を保存できません/);
   assert.equal(replaces.length, 1);
   assert.ok(back.eveChatFromSearch(new URL(replaces[0], 'https://avoado.si').search));

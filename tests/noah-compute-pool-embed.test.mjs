@@ -396,6 +396,124 @@ void test('reports a closed pool and a signed-out viewer without enrolling', asy
   signedOut.dispose();
 });
 
+// A phone or a computer shares while nobody watches it. One failed read, a closed pool or
+// a lost connection must not leave it stopped until a person opens the app again.
+function workingRuntime() {
+  return {
+    loadPrograms: async () => programs(),
+    releasePrograms: () => {},
+    compute: async (program, input) => poolWorkload(program.workload).reference(input),
+  };
+}
+
+void test('a failed status read keeps the session; repeated failures end it and the embed recovers by itself', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const routed = globalThis.fetch;
+  let readsFail = false;
+  globalThis.fetch = async (input, init = {}) => {
+    if (readsFail && (init.method ?? 'GET') === 'GET') throw new TypeError('network down');
+    return routed(input, init);
+  };
+  const embed = testEmbed({
+    publish: () => {},
+    storage: memoryStorage(),
+    runtime: workingRuntime(),
+    online: () => true,
+    recoveryMs: 20,
+  });
+
+  await embed.start({ workers: 1, kind: 'browser' });
+  await eventually(
+    () => embed.state().passedTotal >= 2,
+    'the embed did not pass both canaries: ' + JSON.stringify({ calls: safeCalls(calls), state: embed.state() }),
+  );
+
+  readsFail = true;
+  await embed.refresh();
+  assert.equal(embed.state().phase, 'sharing', 'one failed status read ended a working session');
+
+  for (let read = 0; read < 5 && embed.state().phase !== 'error'; read++) await embed.refresh();
+  await eventually(
+    () => embed.state().phase === 'error' && embed.state().workers === 0,
+    'repeated failed reads did not end the session: ' + JSON.stringify(embed.state()),
+  );
+
+  readsFail = false;
+  await eventually(
+    () => embed.state().phase === 'idle',
+    'the embed stayed stopped after the network came back: ' + JSON.stringify(embed.state()),
+  );
+  await embed.start({ workers: 1, kind: 'browser' });
+  assert.equal(embed.state().phase, 'sharing');
+  assert.equal(calls.filter((call) => call.action === 'enroll').length, 1, 'recovery registered the device again');
+  await embed.stop();
+  assert.equal(embed.state().phase, 'idle');
+  embed.dispose();
+});
+
+void test('a closed pool that opens again and a restored connection bring the embed back to idle', async (t) => {
+  const closedApp = poolApp(t, {}, { closed: true });
+  const openApp = poolApp(t, { canaryReward: 0 });
+  let current = closedApp;
+  const calls = installFetch(t, { api: (request) => current.api(request) });
+  const routed = globalThis.fetch;
+  let connected = true;
+  globalThis.fetch = async (input, init = {}) =>
+    connected ? routed(input, init) : new Response(null, { status: 401 });
+  const embed = testEmbed({
+    publish: () => {},
+    storage: memoryStorage(),
+    runtime: workingRuntime(),
+    online: () => true,
+    recoveryMs: 20,
+  });
+
+  await embed.refresh();
+  assert.equal(embed.state().phase, 'closed');
+  current = openApp;
+  await eventually(
+    () => embed.state().phase === 'idle',
+    'the embed did not notice that the pool opened: ' + JSON.stringify(embed.state()),
+  );
+
+  connected = false;
+  await embed.refresh();
+  assert.equal(embed.state().phase, 'signedOut');
+  connected = true;
+  await eventually(
+    () => embed.state().phase === 'idle',
+    'the embed did not notice the restored connection: ' + JSON.stringify(embed.state()),
+  );
+  assert.equal(calls.filter((call) => call.action === 'enroll').length, 0, 'reading the board must not register a device');
+
+  // After dispose, no read is sent any more.
+  embed.dispose();
+  const reads = calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(calls.length, reads, 'a disposed embed kept reading the board');
+});
+
+void test('an idle embed leaves no timer behind and an outdated app version is never retried', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const calls = installFetch(t, app);
+  const activeTimers = trackTimeouts(t);
+  const idle = testEmbed({ publish: () => {}, storage: memoryStorage(), online: () => true, recoveryMs: 20 });
+  await idle.refresh();
+  assert.equal(idle.state().phase, 'idle');
+  assert.equal(activeTimers.size, 0, 'an idle embed scheduled a read');
+
+  const outdated = testEmbed({ publish: () => {}, search: '?app=android&v=0.0.9', storage: memoryStorage(), online: () => true, recoveryMs: 20 });
+  await outdated.refresh();
+  assert.equal(outdated.state().phase, 'updateRequired');
+  assert.equal(activeTimers.size, 0, 'an outdated app scheduled a read');
+  const reads = calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(calls.length, reads);
+  idle.dispose();
+  outdated.dispose();
+});
+
 void test('routes the embed page exactly and rejects deeper paths', () => {
   assert.equal(mainPageStatus('/noah/shared-compute/embed'), 200);
   assert.equal(mainPageStatus('/noah/shared-compute/embed/x'), 404);

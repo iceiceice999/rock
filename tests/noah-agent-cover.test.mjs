@@ -109,6 +109,19 @@ void test('a generated or uploaded video pins identical bytes; a failed write re
   assert.equal(video.headers.get('content-type'),'video/webm');assert.deepEqual(new Uint8Array(await video.arrayBuffer()),bytes);
 });
 
+void test('an animated GIF cover is stored with its MIME type and only served to the owner', async t => {
+  const f = setup(t), id = randomUUID();
+  const bytes = Buffer.from('R0lGODlhAQABAPAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64');
+  const file = new File([bytes], 'agent-cover.gif', { type: 'image/gif' });
+  const created = await f.agents.create(await request('/api/noah/agents', { owner: 'alice', body: registration(id), file }));
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).agent.manifest.cover.type, 'image/gif');
+  const response = await f.agents.cover(await request(noahPrivateCoverUrl(id), { owner: 'alice' }), id);
+  assert.equal(response.headers.get('content-type'), 'image/gif');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  assert.equal((await f.agents.cover(await request(noahPrivateCoverUrl(id), { owner: 'bob' }), id)).status, 404);
+});
+
 void test('content mismatch, oversize, untrusted pins, and legacy no-cover results remain distinct',async t=>{
   const f=setup(t), id=randomUUID(), body=registration(id);
   const files=[new File([png],'fake.webp',{type:'image/webp'}),new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'],'cover.svg',{type:'image/svg+xml'}),new File([new Uint8Array(NOAH_COVER_LIMIT+1)],'big.mp4',{type:'video/mp4'})];

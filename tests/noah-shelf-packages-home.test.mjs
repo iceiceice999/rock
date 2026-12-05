@@ -291,7 +291,7 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   assert.equal(slot(pc.home).length, 0);
   assert.ok(!pc.text.includes('PACKAGE PAGE'));
 
-  // 正規の Discover ホーム: PC は街角アンケートの後、最初の Agent の直前。スマホでは列を重ねない。
+  // 正規の Discover ホーム: PC は最初の Agent の直前。スマホでは列を重ねない。
   const discoverPc = await view(false, [agent(1), agent(2)], { mobileHome: true, view: 'discover' });
   assert.ok(at(discoverPc.text, 'PACKAGE ROW') >= 0 && at(discoverPc.text, 'PACKAGE ROW') < at(discoverPc.text, 'Agent 1'), discoverPc.text.slice(0, 160));
   assert.equal(slot(discoverPc.home).length, 0);
