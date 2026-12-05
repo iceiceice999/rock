@@ -17,6 +17,7 @@ export type ExtensionSettings = {
   learnBasic: boolean;
   /** 入れられる欄を押した時に、欄の下に Noah の候補を出す。 */
   inlineSuggest: boolean;
+  autoFillOrigins?: string[];
   companionScope?: string;
 };
 export type PendingItem = { key: AutofillKey; value: string; current?: string; host: string; at: number };

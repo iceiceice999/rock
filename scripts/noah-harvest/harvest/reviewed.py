@@ -196,7 +196,7 @@ def review_drops(manifest, root, approvals=None, now=None):
                     "readBy": f"Harvest Gate · {reviewer}",
                     "understanding": {
                         "name": candidate["name"], "maker": candidate["maker"],
-                        "summary": f"{candidate['summaryJa']} 利用条件: {candidate['license']}。静的検査済み。動作は未確認。",
+                        "summary": f"{candidate['summaryJa']} 利用条件: {candidate['license']}。Harvest Gateで静的検査済み。",
                         "page": candidate["evidence"],
                     },
                 })

@@ -1,6 +1,6 @@
 import { remoteMcpUrl } from './mcp-inspection.ts';
 import { createNoahGuardedFetch, noahMcpCall, noahMcpClose, noahMcpHandshake } from './noah-mouth-mcp-remote.ts';
-import type { CommerceOrder } from './sky-commerce-store.ts';
+import type { CommerceMode, CommerceOrder } from './sky-commerce-store.ts';
 
 type ConnectionConfig = { endpoint: string; secret: string; fetcher: typeof fetch };
 type Access = {
@@ -9,7 +9,7 @@ type Access = {
   order: string;
   package: string;
   digest: string;
-  mode: 'live' | 'test';
+  mode: CommerceMode;
   phase: 'probe' | 'use';
   exp: number;
 };

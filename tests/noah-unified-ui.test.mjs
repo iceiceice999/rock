@@ -120,7 +120,7 @@ void test('management categories render their selected content with navigation o
   const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
   /** @type {[string, string, string[]][]} */
   const groups = [
-    ['cloud', 'status', ['usage', 'settings', 'esim', 'status', 'profile']],
+    ['cloud', 'status', ['usage', 'settings', 'esim', 'status']],
     ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
   ];
   for (const [groupId, view, items] of groups) {

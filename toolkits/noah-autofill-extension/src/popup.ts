@@ -1,7 +1,9 @@
 /** ポップアップ: ON/OFF、このページに入れる、重要な項目の確かめ、覚える物の確かめ。 */
-import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
+import { autofillNoahOwnOrigin, autofillOriginSecure, type AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
+import manifest from '../manifest.json';
 import { type FillResult, fillTab } from './engine.ts';
+import { createAgentSwitch } from './agent-switch.ts';
 import { FIELD_LABELS, getPending, getSettings, resolvePending, setSettings } from './storage.ts';
 
 type Child = HTMLElement | string | null | false;
@@ -64,7 +66,7 @@ function consentView(): HTMLElement[] {
     h('h1', {}, 'Noah 自動入力（試作）'),
     h('p', {}, '登録情報を、開いているページの入力欄へ 1 回の操作で入れます。'),
     h('ul', {},
-      h('li', {}, '入れるのは、あなたがボタン（この画面か、欄を押した時に下に出る候補）を押した時だけです。'),
+      h('li', {}, '自動入力を有効にしたサイトでは、登録欄をクリックするかTabで選ぶと、氏名や連絡先が入ります。ほかのサイトでは入力ボタンを使います。'),
       h('li', {}, 'あなたが自分で打って送ったフォームから、氏名・住所・電話などを覚えます。送らずに離れたフォームの値は、覚える前に必ず確かめます。'),
       h('li', {}, 'パスワード・カード番号・認証コード・個人番号は、覚えません。入れません。'),
       h('li', {}, '普通の項目は、このブラウザの中に保存します。口座とパスポートは、ブラウザを閉じると消えます（試作の間）。'),
@@ -123,13 +125,32 @@ async function render(): Promise<void> {
   if (!settings.consented) return void app.replaceChildren(...consentView());
   const tab = await targetTab();
   let host = '';
+  let origin = '';
   try {
-    host = new URL(tab?.url ?? '').host;
+    const url = new URL(tab?.url ?? '');
+    host = url.host;
+    origin = url.origin;
   } catch {
     host = '';
   }
-  const toggle = h('button', { class: 'switch', id: 'toggle', role: 'switch', 'aria-checked': String(settings.enabled), 'aria-label': 'Noah 自動入力' }, settings.enabled ? 'ON' : 'OFF');
-  toggle.addEventListener('click', () => void setSettings({ enabled: !settings.enabled }).then(() => { result = null; return render(); }));
+  const toggle = createAgentSwitch(settings, () => { result = null; void render(); });
+  const autoFill = h('input', { type: 'checkbox', id: 'auto-fill-site' });
+  autoFill.checked = !!settings.autoFillOrigins?.includes(origin);
+  autoFill.addEventListener('change', async () => {
+    autoFill.disabled = true;
+    try {
+      const current = await getSettings();
+      const origins = new Set(current.autoFillOrigins ?? []);
+      if (autoFill.checked) origins.add(origin);
+      else origins.delete(origin);
+      await setSettings({ autoFillOrigins: [...origins] });
+    } catch {
+      autoFill.checked = !autoFill.checked;
+    } finally {
+      autoFill.disabled = false;
+    }
+  });
+  const supportsAuto = chrome.runtime.getManifest().version === manifest.version && origin && autofillOriginSecure(origin) && !autofillNoahOwnOrigin(origin);
   const fill = h('button', { class: 'primary', id: 'fill' }, busy ? '入れています' : 'このページに入れる');
   fill.disabled = !settings.enabled || busy;
   fill.addEventListener('click', () => void run('basic'));
@@ -142,6 +163,7 @@ async function render(): Promise<void> {
     h('div', { class: 'bar' }, h('h1', {}, 'Noah 自動入力（試作）'), toggle),
     h('p', { class: 'muted', id: 'site' }, host ? `このページ: ${host}` : 'ページを開いてから押してください。'),
     settings.enabled ? h('span') : h('p', { class: 'muted' }, 'OFF の間は、入れません。覚えません。'),
+    ...(supportsAuto ? [h('label', { class: 'check' }, autoFill, `このサイト（${host}）では、登録欄を選ぶだけで自動入力`)] : []),
     fill,
     live,
     ...(pending ? [pending] : []),

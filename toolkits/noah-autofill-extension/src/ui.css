@@ -39,3 +39,10 @@ input[aria-invalid="true"] { border-color: #c62828; }
 @media (prefers-color-scheme: dark) { .error { color: #ff8a80; } input[aria-invalid="true"] { border-color: #ff8a80; } }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; }
 .check input { width: 20px; height: 20px; margin-top: 2px; }
+
+.agent-switch { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; }
+.agent-switch img { width: 24px; height: 24px; }
+.agent-switch[aria-checked="true"] { background: var(--panel); color: var(--action); border-color: var(--action); }
+.agent-switch[aria-checked="false"] img { opacity: .65; }
+
+.agent-switch[hidden] { display: none; }

@@ -1,3 +1,4 @@
+import { AKIRA_DEMO_PACKAGE } from './sky-akira-demo.ts';
 import { noahAssignedPinVideos } from './noah-assigned-pin-videos.ts';
 import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
@@ -39,7 +40,9 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         if (card.pinVideo && !card.marketplace?.cover && noahAssignedPinVideos.get(id)?.url === card.pinVideo.url) homeVideos.add(id);
       }
       const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
-      const all = homeVideos.size ? [...ranked.filter(isHomeVideo), ...ranked.filter(entry => !isHomeVideo(entry))] : ranked;
+      const isAkiraDemo = ({ card }: DirectoryEntry) => card.marketplace?.key === AKIRA_DEMO_PACKAGE;
+      const home = homeVideos.size ? [...ranked.filter(isHomeVideo), ...ranked.filter(entry => !isHomeVideo(entry))] : ranked;
+      const all = showHomeVideos ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       const fingerprint=await sha256Hex(JSON.stringify([owner,source,q,topic,order,showHomeVideos,all.map(e=>e.card.feedbackId??e.card.id)]));
       const [position,previous]=cursor.split('.');

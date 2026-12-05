@@ -12,6 +12,7 @@ import {
   noahCommunityCard,
   noahCommunityCardHref,
 } from '@/lib/noah-community';
+import { useNoahLocale } from './noah-locale';
 import { NoahPinMotion } from './noah-art-motion';
 import styles from './noah-store-community.module.css';
 
@@ -24,6 +25,7 @@ function Media({
   card: NoahAgentCard;
   hero?: boolean;
 }) {
+  const { locale, t } = useNoahLocale();
   const video = useRef<HTMLVideoElement>(null);
   const source =
     card.id === COWAGENT_ID ? COWAGENT_TUTORIAL.video : card.pinVideo?.url;
@@ -69,7 +71,7 @@ function Media({
           ? COWAGENT_TUTORIAL.poster
           : card.pinVideo?.poster
       }
-      aria-label={`${card.name}の紹介`}
+      aria-label={t('{title}の紹介', { title: card.name })}
     >
       <source src={source} type="video/mp4" />
       {captions && (
@@ -77,8 +79,8 @@ function Media({
           kind="captions"
           src={captions}
           srcLang="ja"
-          label="日本語"
-          default
+          label={t('日本語字幕')}
+          default={locale === 'ja'}
         />
       )}
     </video>
@@ -88,7 +90,7 @@ function Media({
         id={card.id}
         name={card.name}
         summary={card.summary}
-        caption={card.summaryJa ?? card.summary}
+        caption={locale === 'ja' ? card.summaryJa ?? card.summary : card.summary}
       />
     </div>
   );
@@ -110,6 +112,7 @@ export default function NoahHomeCommunity({
 }: {
   cards?: readonly NoahAgentCard[];
 }) {
+  const { locale, t } = useNoahLocale();
   const [loaded, setLoaded] = useState<readonly NoahAgentCard[]>(cards ?? []);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
     cards ? 'ready' : 'loading',
@@ -188,23 +191,23 @@ export default function NoahHomeCommunity({
       aria-labelledby="noah-community-heading"
     >
       <header className={styles.sectionHeading}>
-        <h2 id="noah-community-heading">EXPLORE COMMUNITY PROJECTS</h2>
-        <Link href="/noah/community">See all</Link>
+        <h2 id="noah-community-heading">{t('コミュニティの作品を探す')}</h2>
+        <Link href="/noah/community">{t('すべて見る')}</Link>
       </header>
       <div className={styles.featured}>
         <Link
           className={styles.hero}
           href={href}
-          aria-label={`${selected.name}の使い方を見る`}
+          aria-label={t('{title}の使い方を見る', { title: selected.name })}
         >
           <Media key={selected.id} card={selected} hero />
           <span className={styles.heroCopy}>
             <strong>{selected.name}</strong>
-            <span>{selected.summary}</span>
+            <span>{locale === 'ja' ? selected.summaryJa ?? selected.summary : selected.summary}</span>
           </span>
         </Link>
-        <aside className={styles.selection} aria-label="Noah Selected">
-          <p className={styles.selectedMark}>Noah Selected</p>
+        <aside className={styles.selection} aria-label={t('Noahのおすすめ')}>
+          <p className={styles.selectedMark}>{t('Noahのおすすめ')}</p>
           <div className={styles.selectorList}>
             {featured.map((card) => {
               const id = card.feedbackId ?? card.id;
@@ -229,10 +232,10 @@ export default function NoahHomeCommunity({
           </div>
           <div className={styles.featureActions}>
             <Link className={styles.watch} href={href}>
-              使い方を見る
+              {t('使い方を見る')}
             </Link>
             <span className={styles.author}>
-              Created by{' '}
+              {t('作者')}{' '}
               {authorHref ? (
                 <Link href={authorHref}>{selected.provider}</Link>
               ) : (
@@ -243,7 +246,7 @@ export default function NoahHomeCommunity({
         </aside>
       </div>
       {below.length > 0 ? (
-        <div className={styles.projectGrid} aria-label="CommunityのAgent">
+        <div className={styles.projectGrid} aria-label={t('コミュニティのAgent')}>
           {below.map((card) => (
             <Link
               key={card.feedbackId ?? card.id}
@@ -260,15 +263,15 @@ export default function NoahHomeCommunity({
         </div>
       ) : status === 'loading' ? (
         <p className={styles.state} aria-live="polite">
-          公開Agentを読み込んでいます…
+          {t('公開Agentを読み込んでいます…')}
         </p>
       ) : status === 'error' ? (
         <p className={styles.state}>
-          追加の公開Agentを読み込めませんでした。CowAgentの詳細は開けます。
+          {t('追加の公開Agentを読み込めませんでした。CowAgentの詳細は開けます。')}
         </p>
       ) : (
         <p className={styles.state}>
-          この選集に追加できる公開Agentはまだありません。
+          {t('この選集に追加できる公開Agentはまだありません。')}
         </p>
       )}
     </section>

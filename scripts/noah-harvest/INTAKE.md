@@ -83,7 +83,7 @@ python -m harvest.cli viz --registry <カタログ> --out lineage.html
 }
 ```
 
-`origin.kind` は `public`・`community`・`onion`。最後の種類には提供元が公開した正しいTor v3 URLを使う。 `project` と `evidence` は、いずれも提供元を確認できる公開HTTPSのURL。実際に審査する時は例のURLと日時を観測値に置き換える。候補フォルダにはライセンス本文を置く。固定した上流のGitコミットまたは成果物のSHA-256がある場合は、`sourceRevision` に記録する。これは審査と版の照合用で、公開カードのURLには含めない。
+`origin.kind` は `public`・`community`・`onion`。最後の種類には提供元が公開した正しいTor v3 URLを使う。 `project` と `evidence` は、いずれも提供元を確認できる公開HTTPSのURL。実際に審査する時は例のURLと日時を観測値に置き換える。候補フォルダにはライセンス本文を置く。固定した上流のGitコミットまたは成果物のSHA-256がある場合は、`sourceRevision` に記録する。これは審査と版の照合用で、公開カードのURLには含めない。 共用リポジトリに複数のAgentがある場合は、`project` に対象だけを識別できる公式パッケージのURLを、`evidence` に検査した上流版のURLを置く。
 
 ```bash
 python -m harvest.cli review-drops --manifest /path/to/candidates.json --path /path/to/staged
