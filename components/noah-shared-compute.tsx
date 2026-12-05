@@ -6,6 +6,7 @@ import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { encodePublicTopicTerms, readPublicTopicTerms } from '@/lib/noah-shared-workload';
 import { EVE_WORKLOAD } from '@/lib/noah-eve-participant';
 import { ParticipantReview, ParticipantReviewBook, type ParticipantReviewState } from './noah-participant-review';
+import NoahComputePool from './noah-compute-pool';
 import topicModel from '@/public/noah-shared-compute/model.json';
 import common from './noah-unified.module.css';
 import styles from './noah-shared-compute.module.css';
@@ -206,6 +207,7 @@ export default function NoahSharedCompute() {
 
   return <main className={common.page}>
     <header className={common.heading}><h1>参加型計算</h1></header>
+    <NoahComputePool />
     {login ? <section className={styles.section}><p>月額契約や参加端末を管理するには、Noahのアカウントにログインしてください。</p>
       <Link className={common.secondary} href={noahSignInHref('/noah/shared-compute')}>ログインする</Link></section> :
     <div className={styles.groups}>

@@ -8,8 +8,10 @@
  * - <hash>.jpg: 最初の絵（読み込む前と、動きを減らす設定の人に見せる）。
  * - <hash>.gif（--gif の時だけ）: 本物の GIF（保存や共有に使う。画面では mp4 を使う。mp4 の方がずっと軽く、色もきれい）。
  *
- * 使い方: node scripts/noah-pin-video.mjs --in 元の動画 --out 出す所 [--start 秒] [--seconds 6] [--x 0.5] [--width 480] [--gif]
+ * 使い方: node scripts/noah-pin-video.mjs --in 元の動画 --out 出す所 [--start 秒] [--seconds 6] [--x 0.5] [--width 480] [--gif] [--ratio 16:9] [--stretch 1.3]
  * --x は、横長の動画から縦 3:4 を切り出す時の横の位置（0 = 左端、1 = 右端）。結果の記録（JSON）を標準出力に書く。
+ * --ratio 16:9 は、本人が配った 17 本と同じ横長（576×324。GIF は 320×180・8 コマ/秒。PR #161）。
+ * --stretch は、短い動画をゆっくりにする倍率（1〜2）。5 秒ほどの生成動画を、6 秒とつなぎ 0.5 秒のループにする時に使う（task 150）。
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,6 +22,14 @@ import { parseArgs } from 'node:util';
 
 /** 長さ（秒）・つなぎの長さ・コマの数・画質。長さの範囲は lib/noah-pin-video.ts の NOAH_PIN_VIDEO_SECONDS と同じ。 */
 export const NOAH_PIN_VIDEO_MAKE = { min: 5, max: 8, seconds: 6, blend: 0.5, fps: 24, width: 480, crf: 28 };
+/** 横 16:9 の大きさ（本人が配った 17 本と同じ。mp4 は 576×324、GIF は 320×180・8 コマ/秒）。 */
+export const NOAH_PIN_VIDEO_WIDE = { width: 576, gifWidth: 320, gifFps: 8 };
+const RATIOS = { '3:4': [3, 4], '16:9': [16, 9] };
+const ratioOf = (ratio) => {
+  const sides = RATIOS[ratio];
+  if (!sides) throw Object.assign(new Error('縦横は 3:4 か 16:9 にしてください。'), { code: 'bad_ratio' });
+  return sides;
+};
 
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 const floor = (value) => Math.floor(value * 10 + 1e-9) / 10;
@@ -51,26 +61,30 @@ export function planNoahPinVideo(duration, { start = 0, seconds = NOAH_PIN_VIDEO
   throw Object.assign(new Error(`使える長さが ${min} 秒に足りません。`), { code: 'too_short' });
 }
 
-/** 縦 3:4 に切り出す枠（偶数の画素）。横長なら x の位置で横を切り、縦長なら真ん中で縦を切る。 */
-export function cropNoahPinVideo(width, height, x = 0.5) {
-  const across = Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0.5));
-  if (width * 4 > height * 3) {
-    const w = even(height * 3 / 4), h = even(height);
-    return { w, h, x: offset((width - w) * across), y: 0 };
+/** 縦 3:4（または 16:9）に切り出す枠（偶数の画素）。目当てより横長なら x の位置で横を切り、縦長なら真ん中で縦を切る。 */
+export function cropNoahPinVideo(width, height, x = 0.5, ratio = '3:4') {
+  const [across, down] = ratioOf(ratio);
+  const at = Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0.5));
+  if (width * down > height * across) {
+    const w = even(height * across / down), h = even(height);
+    return { w, h, x: offset((width - w) * at), y: 0 };
   }
-  const w = even(width), h = even(width * 4 / 3);
+  const w = even(width), h = even(width * down / across);
   return { w, h, x: 0, y: offset((height - h) / 2) };
 }
 
 /** 1 本を作る。出す所に <hash>.mp4・<hash>.jpg（と --gif なら <hash>.gif）を置き、記録を返す。 */
-export function makeNoahPinVideo({ input, outDir, start, seconds, x, width = NOAH_PIN_VIDEO_MAKE.width, gif = false, ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' }) {
+export function makeNoahPinVideo({ input, outDir, start, seconds, x, width, gif = false, ratio = '3:4', stretch = 1, ffmpeg = 'ffmpeg', ffprobe = 'ffprobe' }) {
+  const [across, down] = ratioOf(ratio);
+  if (!Number.isFinite(stretch) || stretch < 1 || stretch > 2) throw Object.assign(new Error('ゆっくりにする倍率は 1〜2 にしてください。'), { code: 'bad_stretch' });
   const source = probeNoahPinVideo(input, { ffprobe });
-  const plan = planNoahPinVideo(source.duration, { start, seconds });
-  const crop = cropNoahPinVideo(source.width, source.height, x);
-  const W = even(width), H = even(W * 4 / 3);
-  if (W * 4 !== H * 3) throw Object.assign(new Error('幅は 6 の倍数にしてください（縦 3:4 の偶数の画素にするため）。'), { code: 'bad_width' });
+  const plan = planNoahPinVideo(source.duration * stretch, { start, seconds });
+  const crop = cropNoahPinVideo(source.width, source.height, x, ratio);
+  const W = even(width ?? (ratio === '16:9' ? NOAH_PIN_VIDEO_WIDE.width : NOAH_PIN_VIDEO_MAKE.width)), H = even(W * down / across);
+  if (W * down !== H * across) throw Object.assign(new Error(ratio === '16:9' ? '幅は 32 の倍数にしてください（16:9 の偶数の画素にするため）。' : '幅は 6 の倍数にしてください（縦 3:4 の偶数の画素にするため）。'), { code: 'bad_width' });
   const { fps, crf } = NOAH_PIN_VIDEO_MAKE;
-  const base = `[0:v]trim=start=${plan.start}:duration=${plan.seconds + plan.blend},setpts=PTS-STARTPTS,`
+  const slow = stretch === 1 ? '' : `setpts=${stretch}*PTS,`;
+  const base = `[0:v]${slow}trim=start=${plan.start}:duration=${plan.seconds + plan.blend},setpts=PTS-STARTPTS,`
     + `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},scale=${W}:${H}:flags=lanczos,fps=${fps},format=yuv420p`;
   const graph = plan.blend > 0
     ? `${base},split[a][b];[a]trim=start=${plan.blend}:duration=${plan.seconds},setpts=PTS-STARTPTS[main];`
@@ -94,7 +108,7 @@ export function makeNoahPinVideo({ input, outDir, start, seconds, x, width = NOA
     if (gif) {
       const out = join(work, 'pin.gif');
       run(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-i', mp4, '-filter_complex',
-        `fps=12,scale=${even(W * 3 / 4)}:-2:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', out]);
+        `${ratio === '16:9' ? `fps=${NOAH_PIN_VIDEO_WIDE.gifFps},scale=${NOAH_PIN_VIDEO_WIDE.gifWidth}` : `fps=12,scale=${even(W * 3 / 4)}`}:-2:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', out]);
       renameSync(out, join(outDir, `${hash}.gif`));
       Object.assign(record, { gif: `${hash}.gif`, gifBytes: statSync(join(outDir, `${hash}.gif`)).size });
     }
@@ -109,7 +123,7 @@ export function makeNoahPinVideo({ input, outDir, start, seconds, x, width = NOA
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { values } = parseArgs({ options: {
     in: { type: 'string' }, out: { type: 'string' }, start: { type: 'string' }, seconds: { type: 'string' },
-    x: { type: 'string' }, width: { type: 'string' }, gif: { type: 'boolean', default: false },
+    x: { type: 'string' }, width: { type: 'string' }, gif: { type: 'boolean', default: false }, ratio: { type: 'string', default: '3:4' }, stretch: { type: 'string' },
   } });
   if (!values.in || !values.out) {
     console.error('使い方: node scripts/noah-pin-video.mjs --in 元の動画 --out 出す所 [--start 秒] [--seconds 6] [--x 0.5] [--width 480] [--gif]');
@@ -117,7 +131,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const number = (text) => (text === undefined ? undefined : Number(text));
   try {
-    const record = makeNoahPinVideo({ input: resolve(values.in), outDir: resolve(values.out), start: number(values.start), seconds: number(values.seconds), x: number(values.x), width: number(values.width), gif: values.gif });
+    const record = makeNoahPinVideo({ input: resolve(values.in), outDir: resolve(values.out), start: number(values.start), seconds: number(values.seconds), x: number(values.x), width: number(values.width), gif: values.gif, ratio: values.ratio, stretch: number(values.stretch) ?? 1 });
     console.log(JSON.stringify(record));
   } catch (error) {
     console.error(`${error.code ?? 'error'}: ${error.message}`);
