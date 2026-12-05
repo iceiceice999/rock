@@ -43,7 +43,6 @@ export const NOAH_CLOUD_TOKEN_SAMPLES: Partial<Record<NoahCloudProfile, Readonly
   version: string; inputTokens: number; outputTokens: number;
 }>>> = {
   time: { version: '2026.11.18', inputTokens: 1576, outputTokens: 313 },
-  thinking: { version: '2.2.0', inputTokens: 1418, outputTokens: 773 },
   memory: { version: '2.2.1', inputTokens: 4042, outputTokens: 364 },
   filesystem: { version: '2.4.0', inputTokens: 1968, outputTokens: 182 },
   hermes: { version: '0.19.0', inputTokens: 8985, outputTokens: 203 },
@@ -105,6 +104,7 @@ export const noahCloudId = (value: unknown): value is string => typeof value ===
 export type NoahCloudFile = { name: string; base64: string; bytes: number; sha256: string };
 export const NOAH_EVE_ADVICE_PURPOSE = 'eve-combination-advice' as const;
 export const NOAH_PERSONAL_TEXT_PURPOSE = 'personal-text' as const;
+export const NOAH_THINKING_DIRECT_PURPOSE = 'sequential-thinking-direct' as const;
 export async function noahPersonalCloudProject(id: string) {
   return 'project-' + await noahCloudDigest('noah-personal-v1:' + id);
 }

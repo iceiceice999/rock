@@ -1,4 +1,6 @@
 'use client';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
@@ -16,11 +18,12 @@ const inputs = [
   ['agentCount', '対象Agent数（不明なら空欄）'], ['cashGoalYen', '本人が月に残したい現金（円）'],
 ] as const satisfies ReadonlyArray<readonly [keyof NoahRewardScenario, string]>;
 type Field = typeof inputs[number][0];
-const currency = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
-const yen = (value: number | null) => value === null ? '未算定' : currency.format(value);
 const toForm = (s: NoahRewardScenario) => Object.fromEntries(inputs.map(([k]) => [k, String(s[k] ?? '')])) as Record<Field, string>;
 
 export default function NoahRewardPreview() {
+  const { t, locale } = useNoahLocale();
+  const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY' });
+  const yen = (value: number | null) => value === null ? t('未算定') : currency.format(value);
   const [view, setView] = useState<NoahRewardView | null>(null);
   const [form, setForm] = useState<Record<Field, string> | null>(null);
   const [reload, setReload] = useState(0), [busy, setBusy] = useState(false);
@@ -72,42 +75,42 @@ export default function NoahRewardPreview() {
     finally { action.current = null; if (!ctl.signal.aborted) setBusy(false); }
   }
   return <section className={styles.esimCatalog} aria-labelledby="rewards-preview">
-    <div className={styles.esimCatalogTitle}><h2 id="rewards-preview">eSIM月800円と定期便の試算</h2>
-      <p>初回の無料体験を終えた後の2つの案です。試算や選択の保存で請求は発生しません。</p></div>
+    <div className={styles.esimCatalogTitle}><h2 id="rewards-preview">{t('eSIM月800円と定期便の試算')}</h2>
+      <p>{t('初回の無料体験を終えた後の2つの案です。試算や選択の保存で請求は発生しません。')}</p></div>
     {view && form ? <>
-      <p className={styles.subtle}>受取人{view.scenario.recipientCount}人、受注する人{view.scenario.profitableOwnerCount}人。1人あたりの還元は月{yen(view.estimate.grossAllocationYen)}、生活必需品1箱は送料・梱包込み{yen(view.scenario.boxCostYen)}と仮定します。</p>
+      <p className={styles.subtle}>{t('受取人{recipients}人、受注する人{owners}人。1人あたりの還元は月{allocation}、生活必需品1箱は送料・梱包込み{boxCost}と仮定します。', { recipients: view.scenario.recipientCount, owners: view.scenario.profitableOwnerCount, allocation: yen(view.estimate.grossAllocationYen), boxCost: yen(view.scenario.boxCostYen) })}</p>
       <div className={styles.esimPlanList}>{(Object.keys(modes) as NoahRewardMode[]).map(mode => {
         const preview = view.estimate.modes[mode];
-        return <article key={mode} className={styles.esimPlanCard}><h3>{modes[mode]}</h3>
-          {preview.status === 'insufficient' ? <p>還元額が料金に届かず、支払方法は未決です。</p> : <dl>
-            <div><dt>本人の月間現金支出</dt><dd>{yen(preview.cashOutlayYen)}</dd></div>
-            <div><dt>受注した人に残る現金</dt><dd>{yen(preview.ownerCashYen)}</dd></div>
-            <div><dt>毎月の箱用予算</dt><dd>{yen(preview.monthlyGoodsYen)}</dd></div>
-            <div><dt>最初の1箱分が貯まる時期</dt><dd>{preview.monthsToBox === null ? '現条件では届かない' : preview.monthsToBox === 0 ? '繰越で手配可能' : preview.monthsToBox + 'か月目'}</dd></div>
-            <div><dt>1箱の割当後の残高</dt><dd>{yen(preview.afterBoxYen)}</dd></div>
+        return <article key={mode} className={styles.esimPlanCard}><h3>{t(modes[mode])}</h3>
+          {preview.status === 'insufficient' ? <p>{t('還元額が料金に届かず、支払方法は未決です。')}</p> : <dl>
+            <div><dt>{t('本人の月間現金支出')}</dt><dd>{yen(preview.cashOutlayYen)}</dd></div>
+            <div><dt>{t('受注した人に残る現金')}</dt><dd>{yen(preview.ownerCashYen)}</dd></div>
+            <div><dt>{t('毎月の箱用予算')}</dt><dd>{yen(preview.monthlyGoodsYen)}</dd></div>
+            <div><dt>{t('最初の1箱分が貯まる時期')}</dt><dd>{preview.monthsToBox === null ? t('現条件では届かない') : preview.monthsToBox === 0 ? t('繰越で手配可能') : t('{months}か月目', { months: preview.monthsToBox })}</dd></div>
+            <div><dt>{t('1箱の割当後の残高')}</dt><dd>{yen(preview.afterBoxYen)}</dd></div>
           </dl>}
-          <details className={styles.rewardConditions}><summary>目標に必要な受注件数</summary>
-            <p>月に{yen(view.scenario.cashGoalYen)}の現金を残す目標　{preview.targetCashJobs === null ? '未算定' : '1人' + preview.targetCashJobs + '件（残る現金' + yen(preview.cashAtTargetYen) + '）'}</p>
-            <p>全員に毎月1箱を手配する目標　{preview.monthlyBoxJobsPerOwner === null ? '未算定' : '受注する1人につき月' + preview.monthlyBoxJobsPerOwner + '件（利益' + yen(preview.monthlyBoxProfitPerOwnerYen) + '）'}</p>
+          <details className={styles.rewardConditions}><summary>{t('目標に必要な受注件数')}</summary>
+            <p>{t('月に{goal}の現金を残す目標　{jobs}', { goal: yen(view.scenario.cashGoalYen), jobs: preview.targetCashJobs === null ? t('未算定') : t('1人{jobs}件（残る現金{cash}）', { jobs: preview.targetCashJobs, cash: yen(preview.cashAtTargetYen) }) })}</p>
+            <p>{t('全員に毎月1箱を手配する目標　{jobs}', { jobs: preview.monthlyBoxJobsPerOwner === null ? t('未算定') : t('受注する1人につき月{jobs}件（利益{profit}）', { jobs: preview.monthlyBoxJobsPerOwner, profit: yen(preview.monthlyBoxProfitPerOwnerYen) }) })}</p>
           </details>
           {!!view.ownerScope && view.preferenceAvailable && <button className={styles.secondary} type="button" disabled={busy || view.selectedMode === mode}
-            onClick={() => void update(mode)}>{view.selectedMode === mode ? '試算用に保存済み' : modes[mode] + '案を試算用に保存'}</button>}
+            onClick={() => void update(mode)}>{view.selectedMode === mode ? t('試算用に保存済み') : t('{mode}案を試算用に保存', { mode: t(modes[mode]) })}</button>}
         </article>;
       })}</div>
-      {view.selectedMode && view.preferenceAvailable && <button className={styles.secondary} type="button" disabled={busy} onClick={() => void update(null)}>試算用の選択を解除</button>}
-      <p className={styles.esimDeviceNote}>箱は各月の確定残高を積み立てて手配します。到着日は在庫と発送日で決まります。</p>
-      <details className={styles.rewardConditions}><summary>受注件数や原価を変えて比較する</summary>
+      {view.selectedMode && view.preferenceAvailable && <button className={styles.secondary} type="button" disabled={busy} onClick={() => void update(null)}>{t('試算用の選択を解除')}</button>}
+      <p className={styles.esimDeviceNote}>{t('箱は各月の確定残高を積み立てて手配します。到着日は在庫と発送日で決まります。')}</p>
+      <details className={styles.rewardConditions}><summary>{t('受注件数や原価を変えて比較する')}</summary>
         <form onSubmit={e => { e.preventDefault(); void update(); }}><fieldset disabled={busy}>
-          {inputs.map(([key, label]) => <label key={key}>{label}<input type="number" step="1" required={key !== 'agentCount'} value={form[key]} onChange={e => setForm({...form, [key]:e.target.value})} /></label>)}
-          </fieldset><button className={styles.secondary} disabled={busy} type="submit">この条件で再計算</button></form>
+          {inputs.map(([key, label]) => <label key={key}>{t(label)}<input type="number" step="1" required={key !== 'agentCount'} value={form[key]} onChange={e => setForm({...form, [key]:e.target.value})} /></label>)}
+          </fieldset><button className={styles.secondary} disabled={busy} type="submit">{t('この条件で再計算')}</button></form>
       </details>
-      <details className={styles.rewardConditions}><summary>共同還元の内訳と収入の平均</summary>
-        <p>会社から{yen(view.estimate.companyShareYen)}、個人から{yen(view.estimate.contributionReceivedYen)}。最低給付用に{yen(view.estimate.reserveDepositYen)}を積み立て、{yen(view.estimate.reserveDrawYen)}を取り崩した後、{yen(view.estimate.distributableYen)}が当月の配分額です。</p>
-        <p>共同還元前の利益は、受取人全員で平均{yen(view.estimate.ownerMeanYen)}、中央値{yen(view.estimate.ownerMedianYen)}。黒字の割合は{Math.round(view.estimate.profitableShare * 100)}％です。Agent一体の平均は{view.estimate.agentMeanYen === null ? '対象数が未入力のため未算定' : yen(view.estimate.agentMeanYen)}です。</p>
+      <details className={styles.rewardConditions}><summary>{t('共同還元の内訳と収入の平均')}</summary>
+        <p>{t('会社から{company}、個人から{individual}。最低給付用に{deposit}を積み立て、{draw}を取り崩した後、{distributable}が当月の配分額です。', { company: yen(view.estimate.companyShareYen), individual: yen(view.estimate.contributionReceivedYen), deposit: yen(view.estimate.reserveDepositYen), draw: yen(view.estimate.reserveDrawYen), distributable: yen(view.estimate.distributableYen) })}</p>
+        <p>{t('共同還元前の利益は、受取人全員で平均{mean}、中央値{median}。黒字の割合は{share}％です。Agent一体の平均は{agent}です。', { mean: yen(view.estimate.ownerMeanYen), median: yen(view.estimate.ownerMedianYen), share: Math.round(view.estimate.profitableShare * 100), agent: view.estimate.agentMeanYen === null ? t('対象数が未入力のため未算定') : yen(view.estimate.agentMeanYen) })}</p>
       </details>
       {view.ownerScope ? <NoahRewardObservations owner={view.ownerScope} key={view.ownerScope} /> :
-        <p id="reward-observations"><Link className={styles.back} href={noahEsimAccessHref('/noah/esim#reward-observations')}>eSIMの利用案内</Link></p>}
-    </> : !error && <output>試算を読み込んでいます。</output>}
-    {notice && <output>{notice}</output>}{error && <p role="alert" className={styles.error}>{error} {!view && <button className={styles.secondary} type="button" onClick={() => { setError(''); setNotice(''); setReload(n => n + 1); }}>読み直す</button>}</p>}
+        <p id="reward-observations"><Link className={styles.back} href={noahEsimAccessHref('/noah/esim#reward-observations')}><NoahText text={"eSIMの利用案内"} /></Link></p>}
+    </> : !error && <output>{t('試算を読み込んでいます。')}</output>}
+    {notice && <output>{t(notice)}</output>}{error && <p role="alert" className={styles.error}>{t(error)} {!view && <button className={styles.secondary} type="button" onClick={() => { setError(''); setNotice(''); setReload(n => n + 1); }}><NoahText text={"読み直す"} /></button>}</p>}
   </section>;
 }

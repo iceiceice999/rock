@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 /**
  * 稼ぎ方の設計図（審査者だけ。task 122 の 5 段目「設計図の並び・止まっている工程・帳簿を、審査者だけが見る画面」の最初の分）。
  * 一覧（並びの順）と、1 件の説明画面（?id=）。説明画面には、工程を「何を待つか」で段に並べた図を出す。
@@ -31,7 +32,7 @@ async function reviewer(deps: ReturnType<typeof noahIntakeDependencies>): Promis
 export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
   const deps = noahIntakeDependencies();
   if (!(await reviewer(deps))) {
-    return <main className={styles.page}><h1>稼ぎ方の設計図</h1><p>審査担当のアカウントで開いてください。<a href={noahStaffSignInHref(HREF)}>ログイン</a></p></main>;
+    return <main className={styles.page}><h1>稼ぎ方の設計図</h1><p>審査担当のアカウントで開いてください。<a href={noahStaffSignInHref(HREF)}><NoahText text={"ログイン"} /></a></p></main>;
   }
   const { id } = await searchParams;
   const plans = noahPlanBlueprints(capabilities.verified as NoahVerifiedCapabilities);

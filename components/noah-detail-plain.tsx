@@ -22,8 +22,8 @@ function Needs({ needs }: { needs: readonly string[] }) {
     : t('なし（任意 {count} 個）', { count: optional })}</p>;
 }
 
-export default function NoahDetailPlain({ steps, host, provider, signedIn, connected = false, uses: showUses = true }: {
-  steps?: readonly NoahStep[]; host: string | null; provider: string; signedIn: boolean; connected?: boolean; uses?: boolean;
+export default function NoahDetailPlain({ steps, signedIn, connected = false, uses: showUses = true }: {
+  steps?: readonly NoahStep[]; signedIn: boolean; connected?: boolean; uses?: boolean;
 }) {
   const { t, locale } = useNoahLocale();
   const id = useId();
@@ -49,13 +49,18 @@ export default function NoahDetailPlain({ steps, host, provider, signedIn, conne
         <li><strong><span className={styles.flowLabel}>{t('出力')}</span>{t('結果がこの画面に出る')}</strong><span>{t('結果は「仕事」に残り、保存もできます。')}</span></li>
       </ol>
     </section>
-    <section className={styles.section} aria-labelledby={`${id}-safe`}>
-      <h2 id={`${id}-safe`}>{t('安全のために')}</h2>
-      <ul className={styles.safety}>
-        {host && <li>{t('入力は {host} へ送られます。Noah が送るのは、あなたが入力した内容だけです。', { host })}</li>}
-        <li>{t('Noah が作った物ではありません（提供: {provider}）。', { provider })}</li>
-        <li>{t('つないだ後も、いつでもやめられます。')}</li>
-      </ul>
-    </section>
   </>;
+}
+
+export function NoahDetailSafety({ host, provider }: { host: string | null; provider: string }) {
+  const { t } = useNoahLocale();
+  const id = useId();
+  return <section className={styles.section} aria-labelledby={`${id}-safe`}>
+    <h2 id={`${id}-safe`}>{t('安全のために')}</h2>
+    <ul className={styles.safety}>
+      {host && <li>{t('入力は {host} へ送られます。Noah が送るのは、あなたが入力した内容だけです。', { host })}</li>}
+      <li>{t('Noah が作った物ではありません（提供: {provider}）。', { provider })}</li>
+      <li>{t('つないだ後も、いつでもやめられます。')}</li>
+    </ul>
+  </section>;
 }

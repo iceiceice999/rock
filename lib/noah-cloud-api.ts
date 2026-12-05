@@ -1,7 +1,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
-import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_THINKING_DIRECT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile } from './noah-cloud-contract.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { createNoahRemoteWork, finishNoahRemoteWork, startNoahRemoteWork, noahCloudWorkView as view } from './noah-remote-work.ts';
 import { legacyPersonalHermesPrompt, personalAgents, personalWorkPrompt, personalWorks } from './noah-personal-agents.ts';
@@ -12,6 +12,7 @@ import { eveAdviceProposal, eveProposalBrief, eveProposalTargets, eveReturnedPro
 import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
 import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
+import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -47,6 +48,7 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     const jobs = workStore(db);
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
     const cloud = work.noahRemote.cloud;
+    if (cloud.runtimePurpose === NOAH_THINKING_DIRECT_PURPOSE) throw new NoahAgentError('この依頼はNoah内で処理します。', 409);
     if (remote.purpose !== cloud.runtimePurpose) throw new NoahAgentError('依頼の実行方式が一致しません。', 502);
     if (cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && (!cloud.personalAgentId || !isNoahPersonalModel(cloud.runtimeModel) || remote.model !== cloud.runtimeModel)) throw new NoahAgentError('依頼の実行モデルが一致しません。', 502);
   if (Number.isSafeInteger(remote.activeMs) && ['returned', 'failed', 'cancelled'].includes(remote.state)) {
@@ -154,6 +156,7 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (!existingAction && deps.profiles && !deps.profiles.includes(profile)) throw new NoahAgentError('このAgentは無料クラウドの対応準備中です。', 403);
       // Each saved Agent has its own connection; usage remains charged to the same owner.
       const runtimeProject = personal ? await noahPersonalCloudProject(personal.id) : project;
+      const directThinking = profile === 'thinking';
       const call = async (extra: Record<string, unknown>, onNotStarted?: () => Promise<void>) => {
         const response = await deps.runtime({ owner: runtimeOwner, project: runtimeProject, profile, distribution: NOAH_CLOUD_PROFILES[profile].sha256, ...extra });
         const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(new Request('https://runtime.invalid', { method: 'POST', body: response.body, duplex: 'half' } as RequestInit), 262144))) as Record<string, unknown>;
@@ -191,6 +194,53 @@ export function createNoahCloudApi(deps: Dependencies) {
         const hash = await noahCloudDigest(JSON.stringify(hashParts));
         if (work && (work.noahRemote?.cloud?.projectId !== project || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud.purpose !== input.purpose)) throw new NoahAgentError('同じ依頼IDの内容は変更できません。', 409);
         if (work && !active(work)) return json({ job: view(work), ownerScope: scope });
+        if (directThinking) {
+          if (work && work.noahRemote?.cloud?.runtimePurpose !== NOAH_THINKING_DIRECT_PURPOSE)
+            throw new NoahAgentError('以前の方式で受け付けた依頼です。依頼履歴で状態を確認してください。', 409);
+          const steps = noahThinkingSteps(input.prompt);
+          if (!steps)
+            throw new NoahAgentError('項目を1行ずつ、12行以内で入力してください。');
+          if (!work || work.noahRemote?.state === 'queued') {
+            const { connection } = await call({ action: 'status' }) as { connection?: { id: string; state: string } };
+            if (connection?.id !== input.connectionId || connection.state !== 'connected')
+              throw new NoahAgentError('接続を確認できません。接続し直してください。', 409);
+          }
+          if (!work) {
+            const definition = NOAH_CLOUD_PROFILES.thinking;
+            const created = createNoahRemoteWork(input.jobId, {
+              connectionId: input.connectionId, familyKey: project, digest: definition.sha256, agentName: entry!.card.name,
+              host: 'Noahクラウド', tool: NOAH_THINKING_TOOL, toolSha256: definition.sha256,
+              toolsSha256: definition.sha256, args: { prompt: input.prompt }, inputSha256: hash,
+            }, now());
+            created.noahRemote = {
+              ...created.noahRemote!, prompt: input.prompt,
+              cloud: {
+                projectId: project, profile: 'thinking', version: definition.version, runtimePurpose: NOAH_THINKING_DIRECT_PURPOSE,
+                reportedModelCalls: 0, usage: { inputTokens: 0, outputTokens: 0, neurons: 0 },
+              },
+            };
+            work = await jobs.create(owner, created);
+            if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.runtimePurpose !== NOAH_THINKING_DIRECT_PURPOSE)
+              throw new NoahAgentError('依頼IDが使用されています。', 409);
+          }
+          const running = startNoahRemoteWork(work, now());
+          if (running === work || !await jobs.update(owner, running, work.revision))
+            return json({ job: view((await jobs.get(owner, work.id))!), ownerScope: scope }, 202);
+          let finished;
+          try {
+            const result = await runNoahThinking(steps);
+            finished = finishNoahRemoteWork(running, {
+              state: 'returned', result: { text: result.text, truncated: false, attachments: 1 },
+              note: '公式Sequential Thinkingで入力した項目を順に記録しました。',
+              used: steps.map(() => NOAH_THINKING_TOOL),
+            }, now());
+            finished.noahRemote!.cloud = { ...running.noahRemote!.cloud!, files: [result.file] };
+          } catch {
+            finished = finishNoahRemoteWork(running, { state: 'failed', error: '公式Sequential Thinkingで項目を記録できませんでした。' }, now());
+          }
+          await jobs.update(owner, finished, running.revision);
+          return json({ job: view((await jobs.get(owner, work.id))!), ownerScope: scope }, 202);
+        }
         const targets = language ? work?.noahRemote?.cloud?.proposalTargets ?? eveProposalTargets(directory) : undefined;
         const brief = work?.noahRemote?.cloud?.proposalBrief ?? (targets ? eveProposalBrief(input.prompt, language as NoahLocale, targets) : '');
         const renderPersonalPrompt = work && !work.noahRemote?.cloud?.runtimePurpose ? legacyPersonalHermesPrompt : personalWorkPrompt;
@@ -240,6 +290,16 @@ export function createNoahCloudApi(deps: Dependencies) {
       }
       if (!work || work.noahRemote?.cloud?.projectId !== project) throw new NoahAgentError('依頼が見つかりません。', 404);
       if (!active(work)) return json({ job: view(work), ownerScope: scope });
+      if (work.noahRemote.cloud.runtimePurpose === NOAH_THINKING_DIRECT_PURPOSE) {
+        if (action === 'stop' || now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
+          const next = finishNoahRemoteWork(work, action === 'stop'
+            ? { state: 'cancelled', error: '停止しました。' }
+            : { state: 'unknown', error: '実行結果を確認できません。' }, now());
+          await jobs.update(owner, next, work.revision);
+          work = (await jobs.get(owner, work.id))!;
+        }
+        return json({ job: view(work), ownerScope: scope });
+      }
       let remote;
       try { remote = await call({ action, jobId: work.id }); }
       catch (error) {

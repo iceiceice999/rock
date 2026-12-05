@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -237,7 +239,7 @@ export default function NoahLaunch({
             {compose ? '依頼入力を閉じる' : '仕事を頼む'}
           </button>
         )}
-        <Link href="/noah/explore">Agentを探す</Link>
+        <Link href="/noah/explore"><NoahText text={"Agentを探す"} /></Link>
         <Link href="/noah/data">保存した成果</Link>
       </nav></>}
       {error && (
@@ -283,7 +285,7 @@ export default function NoahLaunch({
           <a
             href={noahEsimAccessHref(returnTo)}
           >
-            eSIMの利用案内
+            <NoahText text={"eSIMの利用案内"} />
           </a>
         </section>
       )}
@@ -294,7 +296,7 @@ export default function NoahLaunch({
             <summary>Agentを作る・公開する</summary>
             <nav className={styles.nav}>
               <Link href="/noah/agents/new?launch=1">自分のAgentを登録</Link>
-              <Link href="/noah/publisher">掲載・公開を管理</Link>
+              <Link href="/noah/publisher"><NoahText text={"掲載・公開を管理"} /></Link>
               {state?.canReview && <Link href="/noah/review">審査</Link>}
             </nav>
           </details>
@@ -324,7 +326,7 @@ export default function NoahLaunch({
                 setConsent(false);
               }}
             >
-              <option value="">Agentを選択</option>
+              <option value=""><NoahText text={"Agentを選択"} /></option>
               {selected && !chosen && (
                 <option value={selected}>選択した自分のAgent</option>
               )}
@@ -353,7 +355,7 @@ export default function NoahLaunch({
                     <dd>{chosen.summary}</dd>
                   </div>
                   <div>
-                    <dt>実行先</dt>
+                    <dt><NoahText text={"実行先"} /></dt>
                     <dd>
                       {chosen.model === 'codex-account'
                         ? '本人のCodexの利用枠を使用'
@@ -481,7 +483,7 @@ export default function NoahLaunch({
                 ).length
               }
             </strong>
-            <span>進行中</span>
+            <span><NoahText text={"進行中"} /></span>
           </div>
           <div>
             <strong>

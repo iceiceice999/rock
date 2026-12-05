@@ -1,6 +1,7 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Stage navigation respects the editor's native unsaved-changes prompt. */
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Monitor } from 'lucide-react';
 import { prepareEveExistingAgent, type EveExistingAgent } from '@/lib/eve-existing-agent';
@@ -132,5 +133,9 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           </nav>
       </div>
     </div>
+    {!management && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">
+      <h2 id="eve-contest-title">{t('コンテストに参加しませんか？')}</h2>
+      <Link className={styles.textLink} href="/noah/contests">{t('コンテストを見る')}</Link>
+    </section>}
   </div>;
 }

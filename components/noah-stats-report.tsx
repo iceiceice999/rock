@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import { NoahText } from '@/components/noah-locale';
 import Link from 'next/link';
 import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
 import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind, type NoahPublicStatsReport } from '@/lib/noah-stats';
@@ -20,25 +22,25 @@ function NoahStatsOverview({ report }: { report: NoahPublicStatsReport }) {
   const external = listed.total - listed.connectable;
   return (
     <>
-      <p className={styles.meta}>集計 {jst(report.generatedAt)}（日本時間）· 公開の一覧と同じ物を数えています</p>
+      <p className={styles.meta}><NoahText text={'集計 {time}（日本時間）· 公開の一覧と同じ物を数えています'} values={{ time: jst(report.generatedAt) }} /></p>
       <p className={styles.lead}>
-        一覧に出ている {n(listed.total)} 件のうち、Noah からつなげる物は {n(listed.connectable)} 件、外のサイトへ飛ぶ物は {n(external)} 件です。
-        1 人以上が使って成果が返った物は {n(usage.agentsUsed)} 件で、使った人は {n(usage.people)} 人です。
+        <NoahText text={'一覧に出ている {total} 件のうち、Noah からつなげる物は {connectable} 件、外のサイトへ飛ぶ物は {external} 件です。1 人以上が使って成果が返った物は {used} 件で、使った人は {people} 人です。'} values={{ total: n(listed.total), connectable: n(listed.connectable), external: n(external), used: n(usage.agentsUsed), people: n(usage.people) }} />
       </p>
-      <ul className={styles.kpis} aria-label="要点の数">
-        <li className={styles.kpi}><p>一覧に出ている</p><strong>{n(listed.total)}</strong></li>
-        <li className={styles.kpi}><p>Noah からつなげる</p><strong>{n(listed.connectable)}</strong></li>
-        <li className={styles.kpi}><p>1 人以上が使った</p><strong>{n(usage.agentsUsed)}</strong></li>
-        <li className={styles.kpi}><p>使った人</p><strong>{n(usage.people)}</strong></li>
+      <span className={service.srOnly} id="stats-overview-kpis"><NoahText text="要点の数" /></span>
+      <ul className={styles.kpis} aria-labelledby="stats-overview-kpis">
+        <li className={styles.kpi}><p><NoahText text={'一覧に出ている'} /></p><strong>{n(listed.total)}</strong></li>
+        <li className={styles.kpi}><p><NoahText text={'Noah からつなげる'} /></p><strong>{n(listed.connectable)}</strong></li>
+        <li className={styles.kpi}><p><NoahText text={'1 人以上が使った'} /></p><strong>{n(usage.agentsUsed)}</strong></li>
+        <li className={styles.kpi}><p><NoahText text={'使った人'} /></p><strong>{n(usage.people)}</strong></li>
       </ul>
 
       <section className={styles.section} aria-labelledby="stats-topics">
-        <h2 id="stats-topics">分野ごと</h2>
-        <p>分野は名前と説明の語で決めています（人が分野を付けた Agent は、その分野）。「いろいろ」は、語で分野が決まらなかった物です。</p>
+        <h2 id="stats-topics"><NoahText text={'分野ごと'} /></h2>
+        <p><NoahText text={'分野は名前と説明の語で決めています（人が分野を付けた Agent は、その分野）。「いろいろ」は、語で分野が決まらなかった物です。'} /></p>
         <div className={styles.scroll}>
           <table className={styles.table}>
-            <caption>分野ごとの、出ている数・つなげる数・使われた数・使った人数</caption>
-            <thead><tr><th scope="col">分野</th><th scope="col">出ている</th><th scope="col"><span className={service.srOnly}>割合</span></th><th scope="col">つなげる</th><th scope="col">外へ飛ぶ</th><th scope="col">使われた</th><th scope="col">使った人</th></tr></thead>
+            <caption><NoahText text={'分野ごとの、出ている数・つなげる数・使われた数・使った人数'} /></caption>
+            <thead><tr><th scope="col"><NoahText text={'分野'} /></th><th scope="col"><NoahText text={'出ている'} /></th><th scope="col"><span className={service.srOnly}><NoahText text={'割合'} /></span></th><th scope="col"><NoahText text={'つなげる'} /></th><th scope="col"><NoahText text={'外へ飛ぶ'} /></th><th scope="col"><NoahText text={'使われた'} /></th><th scope="col"><NoahText text={'使った人'} /></th></tr></thead>
             <tbody>
               {report.topics.map(row => (
                 <tr key={row.topic}>
@@ -65,12 +67,12 @@ function NoahStatsOverview({ report }: { report: NoahPublicStatsReport }) {
 function NoahStatsSources({ report }: { report: NoahPublicStatsReport }) {
   return (
     <section className={styles.section} aria-labelledby="stats-sources">
-      <h2 id="stats-sources">見つけた場所ごと</h2>
-      <p>1 件が複数の場所で見つかる事があるので、合計は一覧の数より多くなります。</p>
+      <h2 id="stats-sources"><NoahText text={'見つけた場所ごと'} /></h2>
+      <p><NoahText text={'1 件が複数の場所で見つかる事があるので、合計は一覧の数より多くなります。'} /></p>
       <div className={styles.scroll}>
         <table className={styles.table}>
-          <caption>見つけた場所ごとの件数</caption>
-          <thead><tr><th scope="col">場所</th><th scope="col">件数</th></tr></thead>
+          <caption><NoahText text={'見つけた場所ごとの件数'} /></caption>
+          <thead><tr><th scope="col"><NoahText text={"場所"} /></th><th scope="col"><NoahText text={"件数"} /></th></tr></thead>
           <tbody>{report.sources.map(row => <tr key={row.source}><th scope="row">{row.label}</th><td>{n(row.listed)}</td></tr>)}</tbody>
         </table>
       </div>
@@ -92,45 +94,44 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
       <NoahStatsOverview report={report} />
 
       <section className={styles.section} aria-labelledby="stats-people">
-        <h2 id="stats-people">使った人の種類</h2>
+        <h2 id="stats-people"><NoahText text={'使った人の種類'} /></h2>
         <p>
-          審査者は運営のアカウントです。ブラウザだけの人は、サインインせずに Cookie で使った人です。
-          全部の Agent を動かす検査（task 146）は、ブラウザだけの人を作って動かすので、ここに入ります。
+          <NoahText text={'審査者は運営のアカウントです。ブラウザだけの人は、サインインせずに Cookie で使った人です。全部の Agent を動かす検査（task 146）は、ブラウザだけの人を作って動かすので、ここに入ります。'} />
         </p>
         <div className={styles.scroll}>
           <table className={styles.table}>
-            <caption>使った人の種類ごとの人数</caption>
-            <thead><tr><th scope="col">種類</th><th scope="col">人数</th></tr></thead>
-            <tbody>{KINDS.map(kind => <tr key={kind}><th scope="row">{NOAH_OWNER_KIND_LABELS[kind]}</th><td>{n(usage.kinds[kind])}</td></tr>)}</tbody>
+            <caption><NoahText text={'使った人の種類ごとの人数'} /></caption>
+            <thead><tr><th scope="col"><NoahText text={"種類"} /></th><th scope="col"><NoahText text={'人数'} /></th></tr></thead>
+            <tbody>{KINDS.map(kind => <tr key={kind}><th scope="row"><NoahText text={NOAH_OWNER_KIND_LABELS[kind]} /></th><td>{n(usage.kinds[kind])}</td></tr>)}</tbody>
           </table>
         </div>
         <p className={styles.note}>
-          1 件を使った人の数: 1 人 {n(usage.agentsByPeople.one)} 件 · 2〜4 人 {n(usage.agentsByPeople.twoToFour)} 件 · 5 人以上 {n(usage.agentsByPeople.fiveOrMore)} 件。
-          {usage.unlisted.pairs > 0 && ` 一覧に出ていない系列（取り下げなど）でも ${n(usage.unlisted.agents)} 件・${n(usage.unlisted.pairs)} 組の成果が返っています。`}
+          <NoahText text={'1 件を使った人の数: 1 人 {one} 件 · 2〜4 人 {twoToFour} 件 · 5 人以上 {fiveOrMore} 件。'} values={{ one: n(usage.agentsByPeople.one), twoToFour: n(usage.agentsByPeople.twoToFour), fiveOrMore: n(usage.agentsByPeople.fiveOrMore) }} />
+          {usage.unlisted.pairs > 0 && <> <NoahText text={'一覧に出ていない系列（取り下げなど）でも {agents} 件・{pairs} 組の成果が返っています。'} values={{ agents: n(usage.unlisted.agents), pairs: n(usage.unlisted.pairs) }} /></>}
         </p>
       </section>
 
       <section className={styles.section} aria-labelledby="stats-days">
-        <h2 id="stats-days">初めて成果が返った日（直近 30 日）</h2>
-        <p>Agent と人の組が、初めて成果を受け取った日ごとの数です。検査をした日に急に増えていないかを見ます。</p>
+        <h2 id="stats-days"><NoahText text={'初めて成果が返った日（直近 30 日）'} /></h2>
+        <p><NoahText text={'Agent と人の組が、初めて成果を受け取った日ごとの数です。検査をした日に急に増えていないかを見ます。'} /></p>
         {usage.firstSuccessByDay.length ? (
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <caption>初めて成果が返った日ごとの組の数</caption>
-              <thead><tr><th scope="col">日付</th><th scope="col">組</th></tr></thead>
+              <caption><NoahText text={'初めて成果が返った日ごとの組の数'} /></caption>
+              <thead><tr><th scope="col"><NoahText text={'日付'} /></th><th scope="col"><NoahText text={'組'} /></th></tr></thead>
               <tbody>{usage.firstSuccessByDay.map(row => <tr key={row.day}><th scope="row">{row.day}</th><td>{n(row.pairs)}</td></tr>)}</tbody>
             </table>
           </div>
-        ) : <p className={styles.note}>直近 30 日に、初めて成果が返った組はありません。</p>}
+        ) : <p className={styles.note}><NoahText text={'直近 30 日に、初めて成果が返った組はありません。'} /></p>}
       </section>
 
       {usage.top.length > 0 && (
         <section className={styles.section} aria-labelledby="stats-top">
-          <h2 id="stats-top">使った人が多い Agent</h2>
+          <h2 id="stats-top"><NoahText text={'使った人が多い Agent'} /></h2>
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <caption>使った人が多い Agent の上位</caption>
-              <thead><tr><th scope="col">Agent</th><th scope="col">分野</th><th scope="col">使った人</th>{KINDS.map(kind => <th key={kind} scope="col">{NOAH_OWNER_KIND_LABELS[kind]}</th>)}</tr></thead>
+              <caption><NoahText text={'使った人が多い Agent の上位'} /></caption>
+              <thead><tr><th scope="col">Agent</th><th scope="col"><NoahText text={'分野'} /></th><th scope="col"><NoahText text={'使った人'} /></th>{KINDS.map(kind => <th key={kind} scope="col"><NoahText text={NOAH_OWNER_KIND_LABELS[kind]} /></th>)}</tr></thead>
               <tbody>{usage.top.map(row => (
                 <tr key={row.name}><th scope="row">{row.name}</th><td>{row.label}</td><td>{n(row.people)}</td>{KINDS.map(kind => <td key={kind}>{n(row.kinds[kind])}</td>)}</tr>
               ))}</tbody>
@@ -143,15 +144,14 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
 
       {report.intake && (
         <section className={styles.section} aria-labelledby="stats-intake">
-          <h2 id="stats-intake">本番の取り込みの台帳</h2>
+          <h2 id="stats-intake"><NoahText text={'本番の取り込みの台帳'} /></h2>
           <p>
-            本番に取り込んだ系列のうち、一覧に載っている物は {n(report.intake.listed)} 件です（人が動かして成果が出た {n(report.intake.confirmed.ran)} 件、
-            握手まで確かめた {n(report.intake.confirmed.handshake)} 件）。クラウドの収集機の台帳と、Mac の巡回の台帳（握手済み 17,046 系列）は、本番とは別の場所にあります。
+            <NoahText text={'本番に取り込んだ系列のうち、一覧に載っている物は {listed} 件です（人が動かして成果が出た {ran} 件、握手まで確かめた {handshake} 件）。クラウドの収集機の台帳と、Mac の巡回の台帳（握手済み 17,046 系列）は、本番とは別の場所にあります。'} values={{ listed: n(report.intake.listed), ran: n(report.intake.confirmed.ran), handshake: n(report.intake.confirmed.handshake) }} />
           </p>
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <caption>取り込みの出どころごとの数</caption>
-              <thead><tr><th scope="col">出どころ</th><th scope="col">見つけた</th><th scope="col">取り下げ</th><th scope="col">最後に成功</th><th scope="col">止まった理由</th></tr></thead>
+            <caption><NoahText text={'取り込みの出どころごとの数'} /></caption>
+            <thead><tr><th scope="col"><NoahText text={'出どころ'} /></th><th scope="col"><NoahText text={'見つけた'} /></th><th scope="col"><NoahText text={'取り下げ'} /></th><th scope="col"><NoahText text={'最後に成功'} /></th><th scope="col"><NoahText text={'止まった理由'} /></th></tr></thead>
               <tbody>{report.intake.sources.map(source => (
                 <tr key={source.id}><th scope="row">{source.id}</th><td>{n(source.observed)}</td><td>{n(source.withdrawn)}</td><td>{source.lastSuccessAt ? jst(source.lastSuccessAt) : '—'}</td><td>{source.errorCode ?? '—'}</td></tr>
               ))}</tbody>
@@ -159,12 +159,12 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
           </div>
           {Object.keys(report.intake.reasons).length > 0 && (
             <p className={styles.note}>
-              一覧に出ない理由: {Object.entries(report.intake.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count]) => `${REASONS[reason] ?? reason} ${n(count)}`).join(' · ')}
+              <NoahText text={'一覧に出ない理由'} />: {Object.entries(report.intake.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count], index) => <Fragment key={reason}>{index > 0 ? ' · ' : ''}<NoahText text={REASONS[reason] ?? reason} /> {n(count)}</Fragment>)}
             </p>
           )}
         </section>
       )}
-      <Link className={styles.back} href="/noah/review">運営の画面へ戻る</Link>
+      <Link className={styles.back} href="/noah/review"><NoahText text={'運営の画面へ戻る'} /></Link>
     </>
   );
 }

@@ -602,3 +602,51 @@ void test('assigned Agent details loop the cover video without controls for both
     assert.equal(page.find('aside').length, 0);
   }
 });
+
+void test('LTX Motion Studio keeps its HD cover above the guide, with listing information after reviews', async () => {
+  const id = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
+  const card = {
+    id, feedbackId: id, name: 'LTX Motion Studio', topic: 'media', summary: '画像を動かします。',
+    pinVideo: { url: '/cover.mp4', gif: '/cover.gif', poster: '/cover.jpg', width: 576, height: 324 },
+    sources: [{ source: 'huggingface', sourceUrl: 'https://huggingface.co/spaces/alfiesummo/ltx-motion-studio', observedAt: Date.UTC(2026, 11, 1) }],
+  };
+  const saved = new Map();
+  let responseUrl = 'https://alfiesummo-ltx-motion-studio.hf.space/';
+  const ui = feedScreen({
+    document: { getElementById: () => null },
+    localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
+    modules: { ...sharedModules, '@/lib/noah-bot-notice': botNotice, './noah-ask': quiet, './noah-agent-feedback': { default: () => '口コミ・評価' } },
+    fetch: async ({ url }) => ({ body: url.includes('open=space') ? { url: responseUrl } : { items: [] } }),
+  });
+  const page = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
+  await page.flush();
+  const [video] = page.find('video');
+  assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
+  assert.equal(video.props.controls, undefined);
+  assert.equal(video.props.loop, true);
+  const names = ['LTX Motion Studio', 'こんな用途に使えます', '画像を動かします。', '実行する場所', '写真を選ぶ', '口コミ・評価', '掲載元と確認日'];
+  const text = page.text();
+  const positions = names.map(name => text.indexOf(name));
+  assert.equal(positions[0] >= 0, true);
+  for (let i = 1; i < positions.length; i++) assert.ok(positions[i] > positions[i - 1], names[i]);
+  assert.equal(page.find('iframe').length, 0);
+  await page.click('利用画面を開く');
+  assert.equal(page.find('iframe')[0].props.src, responseUrl);
+  assert.match(page.text(), /この経路の結果は提供元の画面に表示されます/);
+  await page.click('閉じる');
+  responseUrl = 'https://example.com/';
+  await page.click('利用画面を開く');
+  assert.equal(page.find('iframe').length, 0);
+  assert.equal(page.find('a', 'Hugging Faceで開く')[0].props.href, card.sources[0].sourceUrl);
+
+  await page.click('このブラウザに追加');
+  assert.match(page.text(), /このブラウザに追加済み/);
+  assert.equal(page.find('a', 'プロフィールの仕事場を見る')[0].props.href, '/noah/manage/cloud?view=profile#noah-agent-office');
+  const reopened = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
+  assert.match(reopened.text(), /このブラウザに追加済み/);
+  const library = ui.mount('components/noah-project-shortcuts.tsx#NoahProjectShortcuts');
+  assert.equal(library.find('a', card.name)[0].props.href, `/noah/discover/agent?id=${id}`);
+  await library.click('外す');
+  assert.equal(library.find('a', card.name).length, 0);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});

@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import NoahWorkUsageReceiptPanel from './noah-work-usage-receipt';
@@ -118,9 +120,9 @@ export default function NoahResultData({ phoneResults, embedded=false }: { phone
     <p>ここにはWebに保存されたNoahのAgent成果を表示します。<Link href="/noah/saved?tab=files">ほかの保存した成果</Link> · <Link href="/noah/add/data">手元のファイルをまとめる</Link></p>
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>
-      <button disabled={pending} onClick={() => { void perform(() => load()); }}>読み直す</button>
+      <button disabled={pending} onClick={() => { void perform(() => load()); }}><NoahText text={"読み直す"} /></button>
       {page && <>
-        <button disabled={pending || view === 'personal'} onClick={() => { void perform(() => load('personal', '')); setQuery(''); }}>自分の成果</button>
+        <button disabled={pending || view === 'personal'} onClick={() => { void perform(() => load('personal', '')); setQuery(''); }}><NoahText text={"自分の成果"} /></button>
         <button disabled={pending || view === 'contributions'} onClick={() => { void perform(() => load('contributions', '')); setQuery(''); }}>自分の提供履歴</button>
       </>}
       {page?.operatorAllowed && <button disabled={pending || view === 'operator'} onClick={() => { void perform(() => load('operator', '')); setQuery(''); }}>運営に提供された成果</button>}
@@ -129,9 +131,9 @@ export default function NoahResultData({ phoneResults, embedded=false }: { phone
     {view === 'contributions' && <p>元の仕事を削除した後でも、ここで提供を取り消せます。取り消し済みの記録に成果の本文・ファイルは残りません。</p>}
     {view === 'operator' && <p>明示同意を受けた品質確認・不具合調査専用の成果です。学習・販売・一般公開には使えません。</p>}
     <form onSubmit={event => { event.preventDefault(); void perform(() => load(view, query)); }} className={styles.actions}>
-      <label>本文・Agent・ファイル名 <input value={query} maxLength={80} onChange={event => setQuery(event.target.value)} /></label><button disabled={pending || !page}>検索</button>
+      <label><NoahText text={"本文・Agent・ファイル名"} /> <input value={query} maxLength={80} onChange={event => setQuery(event.target.value)} /></label><button disabled={pending || !page}><NoahText text={"検索"} /></button>
     </form>
-    {pending && <output>確認しています…</output>}
+    {pending && <output><NoahText text={"確認しています…"} /></output>}
     {page?.items?.length === 0 && <p>{search ? '一致する成果はありません。' : view !== 'personal' ? '提供の記録はまだありません。' : '受け取った成果はまだありません。'}</p>}
     <ul className={styles.list}>{page?.items?.map(item => <li key={item.id}>{view === 'contributions' ? <>
       <span>{item.agentId} · {new Date(item.completedAt).toLocaleString('ja-JP')} · {item.state === 'active' ? '提供中' : '取り消し済み'}</span>

@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * その場で答える Agent の結果を出す（lib/noah-wish-instant.ts の部品を、画面の形にする）。
  * 一覧の印は、とっておいた願い（lib/noah-wish-store.ts）に残る。写す・声で聞く・時間をはかる・息を合わせる は、この端末の中だけで動く。
@@ -97,7 +99,7 @@ function Cards({ cards }: { cards: { front: string; back: string }[] }) {
     <div className={styles.rowActions}>
       <button type="button" onClick={() => move(-1)}>前へ</button>
       <output>{index + 1} / {cards.length}</output>
-      <button type="button" data-primary="" onClick={() => move(1)}>次へ</button>
+      <button type="button" data-primary="" onClick={() => move(1)}><NoahText text={"次へ"} /></button>
     </div>
   </div>;
 }

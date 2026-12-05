@@ -12,16 +12,6 @@
 .assignedVideo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 .detailBreadcrumb { padding:14px 24px 0; background:#0b0c0d; color:#a1a3a8; }
 .detailBreadcrumb a { display:inline-grid; min-height:44px; align-items:center; color:inherit; }
-.detailColumns { display:grid; grid-template-columns:minmax(0,73.3fr) minmax(260px,26.7fr); gap:20px; align-items:start; padding:18px 24px 60px; background:#0b0c0d; }
-.detailMain { min-width:0; }
-.detailColumns .compactPage { max-width:none; padding-inline:0; color:#f5f5f5; }
-.relatedRail { position:sticky; top:18px; display:grid; gap:12px; max-height:calc(100svh - 36px); overflow:auto; color:#f5f5f5; }
-.fullscreenDetail[data-theme="light"] .detailColumns { background:rgb(var(--screen-surface)); }
-.fullscreenDetail[data-theme="light"] :is(.detailColumns .compactPage, .relatedRail) { color:var(--noah-theme-text,#242329); }
-@media(max-width:900px) {
-  .detailColumns { grid-template-columns:1fr; padding-inline:16px; }
-  .relatedRail { position:static; max-height:none; }
-}
 .identityRow { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 0 28px; }
 .identityRow > div { min-width: 0; }
 .page .identityRow h1 { margin: 0; font-size: clamp(22px, 3.4vw, 36px); }
@@ -215,3 +205,16 @@
   .screen[data-noah-media-detail] + .page .templateIdentity { flex: 1 0 100%; }
   .screen[data-noah-media-detail] + .page .templateAction { width: 100%; }
 }
+
+.runRoute { margin: 14px 0 20px; padding: 16px; scroll-margin-top: 5rem; border: 1px solid var(--noah-theme-line, #e5e5e8); border-radius: 16px; background: var(--noah-theme-panel, #faf9fc); }
+.runRoute p { margin: 4px 0; }
+.runRoute ol { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-block: 10px; padding-inline-start: 21px; }
+.runRoute .frame { display: block; box-sizing: border-box; }
+.shortcutActions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.shortcutActions > :is(span, output) { color: var(--noah-theme-muted, #66666e); font-size: 13px; }
+.routeLink { display: inline-flex; min-height: 44px; align-items: center; color: var(--noah-theme-link, #913c04); }
+.shortcutList { scroll-margin-top: 5rem; margin-bottom: 18px; }
+.shortcutList ul { list-style: none; margin: 0; padding: 0; }
+.shortcutList li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--noah-theme-line, #e5e5e8); }
+.shortcutList button { padding-inline: 12px; cursor: pointer; }
+.identityRow .primary[aria-controls="noah-space-run"] { white-space: normal; }

@@ -1,4 +1,6 @@
 'use client';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
+
 /**
  * ボードの頁（task 115）。/noah/boards: 本人のボードとフォロー中のボード。/noah/boards/<id>: 1 つのボード（持ち主か、公開のボード）。
  * 持ち主は、名前・公開の切り替え・消すができる。他の人の公開ボードは、フォローできる。
@@ -18,11 +20,12 @@ function Collage({ board }: { board: Board }) {
   const covers = [...board.covers, ...Array.from({ length: 3 }, () => null)].slice(0, 3);
   return <span className={styles.collage} aria-hidden="true">{covers.map((cover, index) => <span key={cover?.id ?? `empty-${index}`} className={styles.tone} data-topic={cover?.topic ?? 'other'}>{cover ? noahPinInitials(cover.name) : ''}</span>)}</span>;
 }
-const boardCards = (boards: Board[], management: boolean) => <ul className={styles.boardCards}>{boards.map((board) => <li key={board.id} className={styles.boardCard}>
-  <Link href={management ? noahManagementHref('cloud', 'saved', { tab: 'boards', board: board.id }) : `/noah/saved?board=${encodeURIComponent(board.id)}`}><Collage board={board} /><strong>{board.name}</strong><small>{board.pins} 件 · {board.visibility === 'public' ? `公開${board.followers ? ` · フォロー ${board.followers}` : ''}` : '自分だけ'}</small></Link>
+const boardCards = (boards: Board[], management: boolean, t: (source: string, values?: Record<string, string | number>) => string) => <ul className={styles.boardCards}>{boards.map((board) => <li key={board.id} className={styles.boardCard}>
+  <Link href={management ? noahManagementHref('cloud', 'saved', { tab: 'boards', board: board.id }) : `/noah/saved?board=${encodeURIComponent(board.id)}`}><Collage board={board} /><strong>{board.name}</strong><small>{t('{count}件', { count: board.pins })} · {board.visibility === 'public' ? board.followers ? t('公開 · フォロー {count}', { count: board.followers }) : t('公開') : t('自分だけ')}</small></Link>
 </li>)}</ul>;
 
 export function NoahBoardsPage({embedded=false, management=false}:{embedded?:boolean; management?:boolean}={}) {
+  const { t } = useNoahLocale();
   const Heading=embedded?'h2':'h1';
   const [state, setState] = useState<{ status: 'loading' | 'ready' | 'signin' | 'closed' | 'error'; mine: Board[]; following: Board[] }>({ status: 'loading', mine: [], following: [] });
   useEffect(() => {
@@ -35,21 +38,22 @@ export function NoahBoardsPage({embedded=false, management=false}:{embedded?:boo
     }).catch(() => setState((old) => ({ ...old, status: 'error' })));
   }, []);
   return <main className={styles.boardsPage}>
-    <Heading>{NOAH_PIN_TEXT.boards}</Heading>
-    <p className={styles.boardsLead}>ホームの Agent の「保存」で、ボードを作って集めます。公開したボードは、他の人がフォローできます。</p>
-    {state.status === 'loading' && <p className={styles.status}><output>{NOAH_PIN_TEXT.more}</output></p>}
-    {state.status === 'signin' && <p className={styles.status}><a href={noahEsimAccessHref(management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved?tab=boards')}>eSIMの利用案内</a></p>}
-    {state.status === 'closed' && <p className={styles.status}>{NOAH_PIN_TEXT.closed}</p>}
-    {state.status === 'error' && <p className={styles.status} role="alert">ボードを読めませんでした。少し後で開き直してください。</p>}
+    <Heading>{t(NOAH_PIN_TEXT.boards)}</Heading>
+    <p className={styles.boardsLead}>{t('ホームの Agent の「保存」で、ボードを作って集めます。')} {t('公開したボードは、他の人がフォローできます。')}</p>
+    {state.status === 'loading' && <p className={styles.status}><output>{t(NOAH_PIN_TEXT.more)}</output></p>}
+    {state.status === 'signin' && <p className={styles.status}><a href={noahEsimAccessHref(management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved?tab=boards')}><NoahText text={"eSIMの利用案内"} /></a></p>}
+    {state.status === 'closed' && <p className={styles.status}>{t(NOAH_PIN_TEXT.closed)}</p>}
+    {state.status === 'error' && <p className={styles.status} role="alert">{t('ボードを読めませんでした。少し後で開き直してください。')}</p>}
     {state.status === 'ready' && <>
-      <h2>{NOAH_PIN_TEXT.myBoards}</h2>
-      {state.mine.length ? boardCards(state.mine, management) : <p className={styles.boardsLead}>まだボードがありません。<Link href="/noah">ホーム</Link>で Agent を保存してみてください。</p>}
-      {state.following.length > 0 && <><h2>{NOAH_PIN_TEXT.following}</h2>{boardCards(state.following, management)}</>}
+      <h2>{t(NOAH_PIN_TEXT.myBoards)}</h2>
+      {state.mine.length ? boardCards(state.mine, management, t) : <p className={styles.boardsLead}>{t('まだボードがありません。')}<Link href="/noah"><NoahText text={"ホーム"} /></Link>{t('で Agent を保存してみてください。')}</p>}
+      {state.following.length > 0 && <><h2>{t(NOAH_PIN_TEXT.following)}</h2>{boardCards(state.following, management, t)}</>}
     </>}
   </main>;
 }
 
 export function NoahBoardPage({ id, management = false }: { id: string; management?: boolean }) {
+  const { t } = useNoahLocale();
   const [board, setBoard] = useState<Board | null>(null), [items, setItems] = useState<NoahPinView[]>([]), [cursor, setCursor] = useState<string | null>(null);
   const [ownerScope, setOwnerScope] = useState<string | null>(null), [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [error, setError] = useState(''), [pending, setPending] = useState(false), [name, setName] = useState(''), [more, setMore] = useState(false);
@@ -104,31 +108,31 @@ export function NoahBoardPage({ id, management = false }: { id: string; manageme
       return true;
     } catch (e) { setError(e instanceof Error ? e.message : '保存できません。'); return false; } finally { setPending(false); }
   }
-  if (status === 'loading') return <main className={styles.boardsPage}><p className={styles.status}><output>{NOAH_PIN_TEXT.more}</output></p></main>;
-  if (status === 'missing') return <main className={styles.boardsPage}><p className={styles.status}>ボードが見つかりません（非公開か、消されました）。</p></main>;
-  if (status === 'error' || !board) return <main className={styles.boardsPage}><p className={styles.status} role="alert">ボードを読めませんでした。</p></main>;
+  if (status === 'loading') return <main className={styles.boardsPage}><p className={styles.status}><output>{t(NOAH_PIN_TEXT.more)}</output></p></main>;
+  if (status === 'missing') return <main className={styles.boardsPage}><p className={styles.status}>{t('ボードが見つかりません（非公開か、消されました）。')}</p></main>;
+  if (status === 'error' || !board) return <main className={styles.boardsPage}><p className={styles.status} role="alert">{t('ボードを読めませんでした。')}</p></main>;
   return <main className={styles.boardsPage}>
     <div className={styles.boardHead}>
       {management ? <h2>{board.name}</h2> : <h1>{board.name}</h1>}
-      <small>{board.pins} 件 · {board.visibility === 'public' ? `公開 · フォロー ${board.followers}` : '自分だけ'}</small>
+      <small>{t('{count}件', { count: board.pins })} · {board.visibility === 'public' ? t('公開 · フォロー {count}', { count: board.followers }) : t('自分だけ')}</small>
       {!board.mine && ownerScope && board.visibility === 'public' && <button type="button" disabled={pending} data-on={board.following || undefined}
         onClick={() => { void send({ action: board.following ? 'unfollow' : 'follow', id: board.id }).then((ok) => ok && setBoard({ ...board, following: !board.following, followers: board.followers + (board.following ? -1 : 1) })); }}>
-        {board.following ? NOAH_PIN_TEXT.unfollow : NOAH_PIN_TEXT.follow}</button>}
+        {t(board.following ? NOAH_PIN_TEXT.unfollow : NOAH_PIN_TEXT.follow)}</button>}
     </div>
     {board.mine && <form className={styles.boardEdit} onSubmit={(event) => { event.preventDefault(); void send({ action: 'update', id: board.id, revision: board.revision, name }).then((ok) => { if (ok) void load(null); }); }}>
-      <input aria-label={NOAH_PIN_TEXT.boardName} value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
-      <button type="submit" disabled={pending || !name.trim() || name.trim() === board.name}>名前を変える</button>
-      <label><input type="checkbox" checked={board.visibility === 'public'} disabled={pending} onChange={(event) => { void send({ action: 'update', id: board.id, revision: board.revision, visibility: event.target.checked ? 'public' : 'private' }).then((ok) => { if (ok) void load(null); }); }} />公開する</label>
-      <button type="button" className={styles.danger} disabled={pending} onClick={() => { if (window.confirm(`ボード「${board.name}」を消しますか？中の保存も消えます（Agent は消えません）。`)) void send({ action: 'remove', id: board.id, revision: board.revision }).then((ok) => { if (ok) window.location.href = management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved'; }); }}>ボードを消す</button>
+      <input aria-label={t(NOAH_PIN_TEXT.boardName)} value={name} maxLength={40} onChange={(event) => setName(event.target.value)} />
+      <button type="submit" disabled={pending || !name.trim() || name.trim() === board.name}>{t('名前を変える')}</button>
+      <label><input type="checkbox" checked={board.visibility === 'public'} disabled={pending} onChange={(event) => { void send({ action: 'update', id: board.id, revision: board.revision, visibility: event.target.checked ? 'public' : 'private' }).then((ok) => { if (ok) void load(null); }); }} /><NoahText text={"公開する"} /></label>
+      <button type="button" className={styles.danger} disabled={pending} onClick={() => { if (window.confirm(t('ボード「{name}」を消しますか？中の保存も消えます（Agent は消えません）。', { name: board.name }))) void send({ action: 'remove', id: board.id, revision: board.revision }).then((ok) => { if (ok) window.location.href = management ? noahManagementHref('cloud', 'saved', { tab: 'boards' }) : '/noah/saved'; }); }}>{t('ボードを消す')}</button>
     </form>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    {items.length === 0 ? <p className={styles.status}>{NOAH_PIN_TEXT.boardEmpty}</p>
+    {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {items.length === 0 ? <p className={styles.status}>{t(NOAH_PIN_TEXT.boardEmpty)}</p>
       : <NoahPinGrid items={items} signedIn={ownerScope !== null} ownerScope={ownerScope}
         onChange={(familyId, savedIn) => { setItems((old) => (board.mine && !savedIn.includes(board.id) ? old.filter((item) => item.id !== familyId) : old.map((item) => (item.id === familyId ? { ...item, savedIn } : item)))); setPicksFor((n) => n + 1); }} />}
-    {cursor && <div ref={sentinel} className={styles.moreRow}><button type="button" disabled={more} onClick={() => { setMore(true); void load(cursor).finally(() => setMore(false)); }}>{more ? NOAH_PIN_TEXT.more : '続きを読む'}</button></div>}
+    {cursor && <div ref={sentinel} className={styles.moreRow}><button type="button" disabled={more} onClick={() => { setMore(true); void load(cursor).finally(() => setMore(false)); }}>{more ? t(NOAH_PIN_TEXT.more) : t('続きを読む')}</button></div>}
     {picks && picks.length > 0 && <section className={styles.related} aria-labelledby="noah-board-picks">
-      <h2 id="noah-board-picks">{NOAH_PIN_TEXT.boardPicks}</h2>
-      <p className={styles.status}>{NOAH_PIN_TEXT.boardPicksNote}</p>
+      <h2 id="noah-board-picks">{t(NOAH_PIN_TEXT.boardPicks)}</h2>
+      <p className={styles.status}>{t(NOAH_PIN_TEXT.boardPicksNote)}</p>
       <NoahPinGrid items={picks} signedIn={ownerScope !== null} ownerScope={ownerScope}
         onChange={(familyId, savedIn) => { setPicks((old) => old?.map((item) => (item.id === familyId ? { ...item, savedIn } : item)) ?? null); if (savedIn.includes(board.id)) { void load(null); setPicksFor((n) => n + 1); } }} />
     </section>}

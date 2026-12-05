@@ -1,4 +1,18 @@
 .groups { display: grid; gap: 28px; color: var(--noah-theme-text); }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 0 28px; }
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a[aria-current='page'] { background: var(--noah-theme-panel); border-color: var(--noah-theme-link); }
+.workShare { min-width: 0; }
 .section { display: grid; gap: 12px; min-width: 0; justify-items: start; padding-block: 0 24px; border-bottom: 1px solid var(--noah-theme-line); }
 .section[id="pool-join"] { scroll-margin-top: 88px; }
 .section h2, .section h3, .section p { margin: 0; }

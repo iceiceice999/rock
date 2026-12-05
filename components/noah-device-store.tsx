@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import { useRef, useState } from 'react';
 import type { NoahCatalogItem } from '@/lib/noah-device-catalog';
@@ -42,8 +44,8 @@ export default function NoahDeviceStore({ noah, agents, models, preparedModels, 
       <h2 id="noah-search">Agent・LLMを探す</h2>
       <p>追加先：<strong>{noah?.device.name ?? '接続を確認しています'}</strong></p>
       <p>端末内で文章を作るLLMとAgentです。モデルの取得には通信を使います。依頼文をクラウドAIに送りません。</p>
-      <label>検索<input type="search" placeholder="要約、下書き、モデル名" value={query} onChange={e => setQuery(e.target.value)} /></label>
-      <label>種類<select value={kind} onChange={e => setKind(e.target.value)}><option value="all">すべて</option><option value="agent">Agent</option><option value="model">LLM</option></select></label>
+      <label><NoahText text={"検索"} /><input type="search" placeholder="要約、下書き、モデル名" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <label>種類<select value={kind} onChange={e => setKind(e.target.value)}><option value="all"><NoahText text={"すべて"} /></option><option value="agent">Agent</option><option value="model">LLM</option></select></label>
       {!items.length && <p>{noah ? '一致するAgent・LLMはありません。検索語を変えてください。' : '端末に接続するとカタログを表示します。'}</p>}
       {items.map(item => <article key={item.id}>
         <h3>{item.name}</h3><p>{item.description}</p><p>{item.kind === 'agent' ? 'Agent' : 'LLM'} · {item.model.name} · 約{Math.ceil(item.model.bytes / 1e6)}MB · {item.model.license}</p>

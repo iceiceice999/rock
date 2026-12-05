@@ -5,6 +5,7 @@ import { useNoahLocale } from './noah-locale';
 import { NoahBoardsPage, NoahBoardPage } from './noah-boards';
 import SkyAgentLibrary from './sky-agent-library';
 import NoahResultData from './noah-result-data';
+import { NoahProjectShortcuts } from './noah-project-shortcuts';
 import NoahWorkspacePanel from './noah-workspace-panel';
 import { workspaceUuid } from '@/lib/noah-workspace';
 import NoahWorkPage from './noah-work-page';
@@ -48,7 +49,7 @@ export default function NoahSaved({ params, management = false }: { params: Noah
         board ? (
           <NoahBoardPage key={board} id={board} management={management} />
         ) : (
-          <NoahBoardsPage embedded management={management} />
+          <><NoahProjectShortcuts /><NoahBoardsPage embedded management={management} /></>
         )
       ) : tab === 'roles' ? (
         <SkyAgentLibrary embedded pinView />

@@ -1,17 +1,17 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ResearchDetail, ResearchPage } from '@/lib/noah-research-types';
+import type { ResearchDetail } from '@/lib/noah-research-types';
 import type { NoahStep } from '@/lib/noah-steps';
 import {
   COWAGENT_ID,
   COWAGENT_TUTORIAL,
-  noahCommunityCard,
 } from '@/lib/noah-community';
 import NoahDetailTemplate from './noah-detail-template';
 import NoahAppIcon from './noah-app-icon';
-import { NoahPinMotion } from './noah-art-motion';
 import { NoahStepLevels } from './noah-step-levels';
 import styles from './noah-community-detail.module.css';
 
@@ -109,15 +109,15 @@ function Metadata({ entry }: { entry: ResearchDetail }) {
           <dd>{entry.author}</dd>
         </div>
         <div>
-          <dt>確認状況</dt>
-          <dd>一次資料を確認</dd>
+          <dt><NoahText text={"確認状況"} /></dt>
+          <dd><NoahText text={"一次資料を確認"} /></dd>
         </div>
         <div>
           <dt>ライセンス</dt>
           <dd>{entry.license || '未確認'}</dd>
         </div>
         <div>
-          <dt>実行</dt>
+          <dt><NoahText text={"実行"} /></dt>
           <dd>Noahでは未確認</dd>
         </div>
       </dl>
@@ -138,7 +138,7 @@ function Metadata({ entry }: { entry: ResearchDetail }) {
           open
           aria-label="Agentの詳細"
         >
-          <h2>Agentの詳細</h2>
+          <h2><NoahText text={"Agentの詳細"} /></h2>
           <dl>
             <div>
               <dt>必要な環境</dt>
@@ -256,63 +256,6 @@ function Documentation() {
   );
 }
 
-function Related() {
-  const [entries, setEntries] = useState<ResearchPage['entries']>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(
-      '/api/noah/public-catalog?kind=agent&limit=8&order=recommended',
-      { signal: controller.signal, cache: 'no-store' },
-    )
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as ResearchPage) : null,
-      )
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setEntries(
-            value?.entries
-              .filter((entry) => entry.id !== COWAGENT_ID)
-              .slice(0, 7) ?? [],
-          );
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  return (
-    <>
-      <h2>関連Agent</h2>
-      {entries.length ? (
-        entries.map((entry) => {
-          const card = noahCommunityCard(entry);
-          return (
-            <Link
-              key={entry.id}
-              className={styles.related}
-              href={`/noah/agents/${entry.id}`}
-            >
-              <span>
-                <NoahPinMotion
-                  id={card.id}
-                  name={card.name}
-                  summary={card.summary}
-                />
-              </span>
-              <span>
-                <strong>{entry.name}</strong>
-                <small>{entry.author}</small>
-              </span>
-            </Link>
-          );
-        })
-      ) : (
-        <p className={styles.relatedEmpty}>
-          関連Agentを読み込んでいます。読み込めない場合もCowAgentの手順は読めます。
-        </p>
-      )}
-    </>
-  );
-}
-
 export default function NoahCommunityAgentDetail({
   entry,
 }: {
@@ -343,7 +286,7 @@ export default function NoahCommunityAgentDetail({
   const actions = (
     <div className={styles.actions}>
       <Link className={styles.primary} href="#cowagent-steps">
-        使い方を読む
+        <NoahText text={"使い方を読む"} />
       </Link>
       <Link href="/noah/mac/connect">Mac接続を確認</Link>
     </div>
@@ -357,7 +300,8 @@ export default function NoahCommunityAgentDetail({
       category="Agent本体候補"
       feedbackId={entry.id}
       media={media}
-      related={<Related />}
+      usageCases={[{ title: '依頼とファイルから仕事を進める', input: '依頼内容・ファイル', output: '実行結果と保存先' }]}
+      listingInfo={<Metadata entry={entry} />}
       breadcrumb={
         <>
           <Link href="/noah/community/projects">Projects</Link>
@@ -376,7 +320,6 @@ export default function NoahCommunityAgentDetail({
       }
       documentation={<Documentation />}
     >
-      <Metadata entry={entry} />
       <section id="cowagent-steps" className={styles.howTo}>
         <h2>CowAgentの使い方</h2>
         <ol>

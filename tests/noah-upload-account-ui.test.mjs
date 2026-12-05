@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -22,7 +23,7 @@ function harness(fetcher, search = '?launch=1', props, animateNoahCover) {
     useEffect(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps }; effects.push(() => { old?.cleanup?.(); slots[i].cleanup = fn(); }); } },
   };
   const paths = [];
-  const jsx = (type, props, key) => ({ type, props, key });
+  const jsx = (type, props, key) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props, key });
   runInNewContext(code, {
     exports, Error, AbortController, AbortSignal, URL, URLSearchParams, crypto, TextEncoder, File, FormData,
     window: { history:{state:{}, replaceState(_state,_title,href){paths.push(href);}}, location: { search }, addEventListener() {}, removeEventListener() {} },
@@ -30,6 +31,7 @@ function harness(fetcher, search = '?launch=1', props, animateNoahCover) {
     fetch: async (url, options) => { calls.push({ url, options }); return url === '/__noah/upload-refactor' ? reply(404, {}) : fetcher(url, options); },
     require(id) {
       if (id === 'react') return react;
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };

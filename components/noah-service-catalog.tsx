@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Bot, Laptop, Search, ArrowRight } from 'lucide-react';
@@ -19,14 +21,14 @@ export default function NoahServiceCatalog({ compact = false, initialQuery = '' 
   const filtered = agents?.filter(a => `${a.name} ${a.summary}`.toLocaleLowerCase('ja-JP').includes(search));
   const shown = compact ? filtered?.slice(0, 3) : filtered;
   if (compact) return <div className={styles.suggestions} aria-label="使えるAgentの一覧">
-    {error ? <div role="alert"><p>一覧を取得できませんでした。</p><button onClick={() => { setError(''); setAgents(null); setRetry(n => n + 1); }}>再読み込み</button></div> : agents === null ? <output>読み込み中…</output> : shown?.length === 0 ? <p>公開中のAgentはまだありません。</p> : shown?.map(a => <Link key={a.id} href={`/noah/devices?${new URLSearchParams({ agent: a.id })}#mac`} className={styles.suggestion}><span className={styles.suggestionAvatar}><Bot size={21} /></span><span><strong>{a.name}</strong><small>Macで使う · 接続条件を確認</small></span><ArrowUpRight size={16} /></Link>)}
-    <Link className={styles.suggestionMore} href="/noah/explore">さらに表示</Link>
+    {error ? <div role="alert"><p>一覧を取得できませんでした。</p><button onClick={() => { setError(''); setAgents(null); setRetry(n => n + 1); }}><NoahText text={"再読み込み"} /></button></div> : agents === null ? <output><NoahText text={"読み込み中…"} /></output> : shown?.length === 0 ? <p>公開中のAgentはまだありません。</p> : shown?.map(a => <Link key={a.id} href={`/noah/devices?${new URLSearchParams({ agent: a.id })}#mac`} className={styles.suggestion}><span className={styles.suggestionAvatar}><Bot size={21} /></span><span><strong>{a.name}</strong><small>Macで使う · 接続条件を確認</small></span><ArrowUpRight size={16} /></Link>)}
+    <Link className={styles.suggestionMore} href="/noah/explore"><NoahText text={"さらに表示"} /></Link>
   </div>;
   return <section aria-label="実行対応Agent" className={styles.catalog}>
-    <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>FIND YOUR AGENT</span><h2>{compact ? 'まずは、ひとつ選んでみよう。' : 'あなたに合うAgentを。'}</h2></div>{compact && <Link href="/noah/explore">すべて見る <ArrowRight size={16} /></Link>}</div>
+    <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>FIND YOUR AGENT</span><h2>{compact ? 'まずは、ひとつ選んでみよう。' : 'あなたに合うAgentを。'}</h2></div>{compact && <Link href="/noah/explore"><NoahText text={"すべて見る"} /> <ArrowRight size={16} /></Link>}</div>
     <p className={styles.sectionNote}>現在は、接続したMacで動くAgentを掲載しています。使う前に、できることと接続条件を確認できます。</p>
     {!compact && <label className={styles.search}><Search size={19} /><span className={styles.srOnly}>Agentを検索</span><input type="search" value={query} maxLength={120} placeholder="名前や、頼みたい仕事で探す" onChange={e => setQuery(e.target.value)} /></label>}
-    {error ? <div className={styles.empty} role="alert"><p>{error}</p><button onClick={() => { setError(''); setAgents(null); setRetry(n => n + 1); }}>再読み込み</button></div> : agents === null ? <div className={styles.loading}><output>Agentを読み込んでいます…</output></div> : <>
+    {error ? <div className={styles.empty} role="alert"><p>{error}</p><button onClick={() => { setError(''); setAgents(null); setRetry(n => n + 1); }}><NoahText text={"再読み込み"} /></button></div> : agents === null ? <div className={styles.loading}><output>Agentを読み込んでいます…</output></div> : <>
       {!compact && <p className={styles.count}>{filtered?.length}件のAgent{search && ` · 「${query.trim()}」の検索結果`}</p>}
       {shown?.length === 0 && <div className={styles.empty}><Bot size={28} /><p>{search ? '条件に合うAgentが見つかりませんでした。別の言葉で探してみてください。' : '実行対応Agentはまだありません。時間をおいてご確認ください。'}</p>{search && <button onClick={() => setQuery('')}>検索をクリア</button>}</div>}
       <div className={styles.agentGrid}>{shown?.map((a, i) => <article key={a.id} className={styles.agentCard}>

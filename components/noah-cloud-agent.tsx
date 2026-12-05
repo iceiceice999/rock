@@ -72,6 +72,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   const consultation = eveDraft !== undefined;
   const combinationAdvice = consultation && proposeCombination;
   const ownAgent = Boolean(personal || consultation);
+  const directThinking = profile === 'thinking' && !ownAgent;
   const sample = NOAH_CLOUD_TOKEN_SAMPLES[profile];
   const currentSample = !ownAgent && sample?.version === definition.version ? sample : undefined;
   const tokenGuide = currentSample ?? state?.jobs.find(job => job.state === 'returned' && job.usage)?.usage;
@@ -217,11 +218,14 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         <h2>{t(personal ? 'Noahで仕事を頼む' : consultation ? 'Eveに相談する' : 'Noahのクラウドで使う')}</h2>
         <span>{personal ? t('本人用') : combinationAdvice ? t('Noahの無料クラウド') : <>{consultation && 'Hermes · '}v{definition.version}</>}</span>
       </div>
-      {!personal && <p>{t(combinationAdvice ? 'やりたいことを教えてください。EveがAgentの担当と、次のAgentに何を渡すかを提案します。' : consultation ? '作りたいAgentについて教えてください。EveはNoahの無料クラウドでHermesを使い、設計案をこの画面に返します。' : definition.description)}</p>}
+      {!personal && <p>{t(combinationAdvice ? 'やりたいことを教えてください。EveがAgentの担当と、次のAgentに何を渡すかを提案します。' : consultation ? '作りたいAgentについて教えてください。EveはNoahの無料クラウドでHermesを使い、設計案をこの画面に返します。' : directThinking ? '入力した項目を公式Sequential Thinkingで順番に記録し、一覧を返します。' : definition.description)}</p>}
       <p className={styles.note}>{personal ? t('文章の整理や計画の下書きを作ります。今回の入力と保存した設計をNoahの無料クラウドとCloudflareのモデルに送信します。外部サービスを使う工程には別途接続が必要です。') : combinationAdvice
         ? t('相談文をNoahの無料クラウドに送り、Cloudflare Workers AIの{model}で設計案を作ります。', { model: NOAH_CLOUD_MODEL.split('/').pop() ?? NOAH_CLOUD_MODEL })
-        : t('インストールやモデルの設定は不要です。入力はNoahのクラウドとCloudflareのモデルに送信されます。')}</p>
-      <div className={styles.tokenGuide}>
+        : t(directThinking ? '入力した項目はNoahのクラウド内で処理します。' : 'インストールやモデルの設定は不要です。入力はNoahのクラウドとCloudflareのモデルに送信されます。')}</p>
+      {directThinking ? <div className={styles.tokenGuide}>
+        <p><strong>{t('モデル消費 0 トークン')}</strong></p>
+        <p className={styles.note}>{t('考えや作業を1行ずつ書くと、上から順番に記録します。')}</p>
+      </div> : <div className={styles.tokenGuide}>
         <p><strong>{t('1回のトークン消費の目安')}</strong>{tokenGuide && <>
           {' · '}{t('{n} トークン', { n: (tokenGuide.inputTokens + tokenGuide.outputTokens).toLocaleString(locale) })}
         </>}</p>
@@ -231,7 +235,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           {' '}{t('消費量は依頼の長さや処理回数によって変わります。')}
         </> : t('このAgentの目安は、依頼の利用記録ができると表示されます。')}</p>
         {!ownAgent && <p className={styles.note}>{t('無料クラウドのモデル呼び出しは、1件につき最大 {calls} 回です。', { calls: NOAH_FREE_CLOUD_LIMITS.modelCalls })}</p>}
-      </div>
+      </div>}
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {offline && state && <output className={styles.offline}>{t('オフラインです。最後に確かめた状態を出しています。つながると自動で確かめ直します。')}</output>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
@@ -253,10 +257,10 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
         </p>}
         {state.connection?.state === 'preparing' ? <div className={styles.preparing}><NoahLoading variant="connection" label={t('実行環境を準備しています')} /><p>{t('実行環境を準備しています')}</p><button disabled={pending} onClick={() => void act('disconnect')}>{t('準備を止める')}</button></div> : state.connection?.state === 'connected' ? <>
           <div className={styles.connected}><span>{t('接続済み')}</span><button disabled={pending} onClick={() => void act('disconnect')}>{t('切断')}</button></div>
-          {!personal && !consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} blocked={pending} onBusy={setMaterialsPending} request={prompt} onPrepared={value => { setPrompt(value); setConfirmation(null); submission.current = null; }} />}
+          {!personal && !consultation && !directThinking && <NoahWorkspacePanel ownerScope={state.ownerScope} blocked={pending} onBusy={setMaterialsPending} request={prompt} onPrepared={value => { setPrompt(value); setConfirmation(null); submission.current = null; }} />}
           <form onSubmit={event => { event.preventDefault(); void act('start'); }}>
-            {!consultation && <><label htmlFor={`cloud-prompt-${profile}`}>{personal ? t('この仕事の入力') : profile === 'boss' ? '面接を準備したい求人票' : profile === 'memory' ? t('整理したいメモ') : '何をしてほしいですか'}</label>
-            <textarea ref={promptRef} id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={personal ? personal.input : profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : profile === 'thinking' ? '例: 小さなサービスを公開するまでの作業順を整理して' : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
+            {!consultation && <><label htmlFor={`cloud-prompt-${profile}`}>{personal ? t('この仕事の入力') : profile === 'boss' ? '面接を準備したい求人票' : profile === 'memory' ? t('整理したいメモ') : directThinking ? t('順番に記録する項目') : '何をしてほしいですか'}</label>
+            <textarea ref={promptRef} id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={personal ? personal.input : profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : directThinking ? t('材料をそろえる\n開店前に確認する\n店を開ける') : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
             </>}
             <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected') || state.firstEarning?.availableMs === 0}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
             {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}

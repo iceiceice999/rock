@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ const code = ts.transpileModule(
     },
   },
 ).outputText;
-const jsx = (type, props) => ({ type, props });
+const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
 function nodes(tree) {
   return Array.isArray(tree)
     ? tree.flatMap(nodes)
@@ -66,6 +67,7 @@ function harness(reply, activity = false, props) {
         : reply(url, options);
     },
     require(id) {
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
       if (id === 'next/link') return { default: 'a' };

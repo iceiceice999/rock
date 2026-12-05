@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import { noahStaffSignInHref } from '@/lib/noah-navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
@@ -18,6 +19,6 @@ export default async function Page() {
   return <main className={styles.page}>
     <h1>Agentの掲載管理</h1>
     {scope && <p><Link href="/noah/review/pins">図解ピン 200 件の審査</Link></p>}
-    {scope ? <NoahIntakeReview ownerScope={scope} /> : <p>掲載担当のアカウントで開いてください。<a href={noahStaffSignInHref('/noah/review/intake')}>ログイン</a></p>}
+    {scope ? <NoahIntakeReview ownerScope={scope} /> : <p>掲載担当のアカウントで開いてください。<a href={noahStaffSignInHref('/noah/review/intake')}><NoahText text={"ログイン"} /></a></p>}
   </main>;
 }

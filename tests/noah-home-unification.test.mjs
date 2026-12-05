@@ -87,13 +87,12 @@ void test('public account menu omits home and separate discovery or timeline des
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
     ['コミュニティ','/noah/community'],
     ['ブログ','/noah/blog'],
-    ['コンテスト','/noah/contests'],
     ['Eve','/noah/engineering?eveStart=new'],
-    // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
-    ['仕事・配給','/noah/manage/share'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
+  assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/shared-compute#pool-title').length, 1);
+  assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/share').length, 0);
   assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/cloud?view=profile').length, 1);
 });
 
@@ -156,11 +155,11 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
     const grouped = mode === 'public' && base === '/noah';
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
-    const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
+    const editorial = ['/noah/community', '/noah/blog'];
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/manage/share', `${base}/preferences`]
+        ? [...editorial, '/noah/engineering?eveStart=new', `${base}/preferences`]
         : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');

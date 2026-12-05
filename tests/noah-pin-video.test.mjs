@@ -25,7 +25,7 @@ void test('each supplied cover is assigned to exactly one public Noah Agent iden
     assert.match(id, /^project-[a-f0-9]{64}$/u);
     assert.equal(parseNoahPinVideo(clip).error, null);
     assert.equal(clip.width * 9, clip.height * 16);
-    assert.equal(clip.gif, clip.url.slice(0, -4) + '.gif');
+    assert.equal(clip.gif, clip.url.slice(0, -4) + '-hq.gif');
     assert.ok(existsSync(new URL('../public' + clip.gif, import.meta.url)));
     assert.ok(existsSync(new URL(`../public${clip.url}`, import.meta.url)));
     assert.ok(existsSync(new URL(`../public${clip.poster}`, import.meta.url)));

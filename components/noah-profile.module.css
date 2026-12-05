@@ -156,6 +156,74 @@
 .profileIdentity { grid-area: 2 / 2; justify-self: end; }
 .profileIdentity .appearanceToggle { border-radius: 999px; text-align: start; }
 
+.profileExternalLinks h2 {
+  margin: 0;
+  padding: 12px var(--portfolio-gutter);
+  border-block-end: 1px solid var(--noah-theme-line);
+  font-size: 0.9375rem;
+}
+.profileExternalLinks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.profileExternalLinks li {
+  border-block-end: 1px solid var(--noah-theme-line);
+}
+.profileExternalLinks a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px var(--portfolio-gutter);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.profileExternalLinks a:hover { background: var(--noah-theme-raised); }
+.profileExternalLinks small {
+  display: block;
+  color: var(--noah-theme-muted);
+  font-size: 0.8125rem;
+}
+.profileLinkEditor {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--noah-theme-line);
+}
+.profileLinkEditor legend { padding-inline-end: 10px; font-weight: 650; }
+.profileLinkEditor p { margin: 0 0 12px; color: var(--noah-theme-muted); font-size: 0.875rem; }
+.profileLinkFields { display: grid; list-style: none; margin: 0 0 12px; padding: 0; }
+.profileLinkFields li {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--noah-theme-line);
+}
+.profileLinkFields input {
+  width: 100%;
+  padding-inline: 9px;
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 6px;
+  background: var(--noah-theme-bg);
+  color: inherit;
+  font: inherit;
+}
+.profileLinkActions { display: flex; gap: 4px; }
+.appearanceForm .profileLinkActions button {
+  justify-content: center;
+  min-width: 44px;
+  background: var(--noah-theme-raised);
+  color: var(--noah-theme-text);
+}
+@media (max-width: 600px) {
+  .profileLinkFields li { grid-template-columns: minmax(0, 1fr); }
+}
+
 .profileAgents { background: var(--noah-theme-bg); }
 .profileAgentsHeader {
   display: flex;

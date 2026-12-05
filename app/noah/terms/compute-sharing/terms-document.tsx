@@ -11,7 +11,7 @@ function inlineMarkdown(text: string): ReactNode[] {
 }
 
 export function ComputeSharingTermsDocument() {
-  return <div className={styles.legal} data-terms-revision="2026-12-05">
+  return <div className={styles.legal} data-terms-revision="2026-12-05" lang="ja" dir="ltr">
     {parseComputeSharingTerms(COMPUTE_SHARING_TERMS_MARKDOWN).map((block, index) => {
       if (block.kind === 'heading') {
         const Heading = index === 0 ? 'h1' : 'h2';

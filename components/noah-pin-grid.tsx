@@ -9,7 +9,7 @@ import { noahCardHref, noahProjectHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import styles from './noah-pins.module.css';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
@@ -35,8 +35,8 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
   const cards = items.map((item, index) => {
       const taskLinks = jobs?.filter(job => new URL(job.href, 'https://avoado.si').searchParams.get('id') === (item.feedbackId ?? item.id));
       const tasks = taskLinks?.map(job => <Link key={job.id} className={styles.taskLink} href={job.href}>{t(job.title)}</Link>);
-      const runStatus = item.external ? 'Noahで接続を確認'
-        : item.run ? NOAH_COLLECTION_RUN_LABELS[item.run] : item.oneTap ? 'すぐ試せる' : '接続して使う';
+      const runStatus = item.external ? t('Noahで接続を確認')
+        : item.run ? t(NOAH_COLLECTION_RUN_LABELS[item.run]) : item.oneTap ? t('すぐ試せる') : t('接続して使う');
       // ピンのカード（spec-115 の 9・10 章）: 題名だけ（本人の指示 2026-11-25「文章いらない、題名だけ」）。太い題に日本語の題。説明・提供元の行・評価は出さない。
       // ただし、Noah の案内（広告を含む）は、その事をカードに必ず書く（noahCardOrigin）。
       // 絵は、作者の表紙 → ピンの動画 → 図解 → 場面の絵の順（NoahPinMotion）。動画と図解は見えている間繰り返す。図解の色は並びの index 枚目で回す。
@@ -50,14 +50,14 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
         actions={<>
           {/* 保存と「その他」: PC はマウスを乗せた時（キーで選んだ時）だけ絵の上に。スマホは絵に何も重ねず、カードの右下の「…」から保存と「表示しない」
               （本人の決定 2026-11-25「乗せた時だけ出す」。11-26 にカードを 1 つの並びにした後も、全部のカードで同じ。絵の題に重ねない）。 */}
-          {!item.external && <button type="button" className={styles.save} data-saved={saved || undefined} onClick={() => setSaving(item)} aria-label={`${item.name}を${saved ? '保存済み' : '保存'}`}>
-            {saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save}
+          {!item.external && <button type="button" className={styles.save} data-saved={saved || undefined} onClick={() => setSaving(item)} aria-label={`${item.name}${t(saved ? 'を保存済み' : 'を保存')}`}>
+            {t(saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save)}
           </button>}
           {!item.external && <details className={styles.more}>
-            <summary aria-label="その他の操作"><MoreHorizontal size={18} /></summary>
+            <summary aria-label={t('その他の操作')}><MoreHorizontal size={18} /></summary>
             <div>
-              <button type="button" data-touch="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setSaving(item); }}>{saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save}</button>
-              {signedIn && onHide && <button type="button" data-hide="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onHide(item.id); }}>{NOAH_PIN_TEXT.hide}</button>}
+              <button type="button" data-touch="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setSaving(item); }}>{t(saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save)}</button>
+              {signedIn && onHide && <button type="button" data-hide="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onHide(item.id); }}>{t(NOAH_PIN_TEXT.hide)}</button>}
             </div>
           </details>}
           {tasks}
@@ -74,6 +74,7 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
 
 /** 保存先を選ぶ画面。本人のボードの一覧（入っている物に印）と、新しいボードを作って保存。 */
 export function NoahSaveSheet({ pin, signedIn, ownerScope, onClose, onChange }: { pin: NoahPinView; signedIn: boolean; ownerScope: string | null; onClose: () => void; onChange: (savedIn: string[]) => void }) {
+  const { t } = useNoahLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const [boards, setBoards] = useState<BoardView[] | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
   const [name, setName] = useState(''), [visibility, setVisibility] = useState<'private' | 'public'>('private');
@@ -126,21 +127,21 @@ export function NoahSaveSheet({ pin, signedIn, ownerScope, onClose, onChange }: 
     } catch (e) { setError(e instanceof Error ? e.message : '保存できません。'); } finally { setPending(false); }
   }
   return <dialog ref={dialog} className={styles.sheet} onClose={onClose} aria-labelledby="noah-save-title">
-    <header><h2 id="noah-save-title">{NOAH_PIN_TEXT.saveTo}</h2><button type="button" onClick={() => dialog.current?.close()} aria-label="閉じる"><X size={20} /></button></header>
+    <header><h2 id="noah-save-title">{t(NOAH_PIN_TEXT.saveTo)}</h2><button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><X size={20} /></button></header>
     <p className={styles.sheetPin}>{pin.name}</p>
-    {!signedIn ? <p><a href={noahEsimAccessHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}>eSIMの利用案内</a></p> : <>
+    {!signedIn ? <p><a href={noahEsimAccessHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}><NoahText text={"eSIMの利用案内"} /></a></p> : <>
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {boards === null && !error && <p><output>{NOAH_PIN_TEXT.more}</output></p>}
+      {boards === null && !error && <p><output>{t(NOAH_PIN_TEXT.more)}</output></p>}
       {boards && boards.length > 0 && <ul className={styles.boardList}>{boards.map((board) => <li key={board.id}>
         <button type="button" disabled={pending} aria-pressed={savedIn.includes(board.id)} onClick={() => { void toggle(board); }}>
-          <span><strong>{board.name}</strong><small>{board.visibility === 'public' ? '公開' : '自分だけ'} · {board.pins} 件</small></span>
+          <span><strong>{board.name}</strong><small>{board.visibility === 'public' ? t('公開') : t('自分だけ')} · {t('{count}件', { count: board.pins })}</small></span>
           {savedIn.includes(board.id) ? <Check size={18} /> : <Plus size={18} />}
         </button>
       </li>)}</ul>}
       <form className={styles.newBoard} onSubmit={(event) => { void create(event); }}>
-        <label>{NOAH_PIN_TEXT.boardName}<input value={name} maxLength={40} required placeholder="例: 経理の道具" onChange={(event) => setName(event.target.value)} /></label>
-        <label className={styles.check}><input type="checkbox" checked={visibility === 'public'} onChange={(event) => setVisibility(event.target.checked ? 'public' : 'private')} />{NOAH_PIN_TEXT.public}</label>
-        <button type="submit" disabled={pending || !name.trim()}>{NOAH_PIN_TEXT.create}</button>
+        <label>{t(NOAH_PIN_TEXT.boardName)}<input value={name} maxLength={40} required placeholder={t('例: 経理の道具')} onChange={(event) => setName(event.target.value)} /></label>
+        <label className={styles.check}><input type="checkbox" checked={visibility === 'public'} onChange={(event) => setVisibility(event.target.checked ? 'public' : 'private')} />{t(NOAH_PIN_TEXT.public)}</label>
+        <button type="submit" disabled={pending || !name.trim()}>{t(NOAH_PIN_TEXT.create)}</button>
       </form>
     </>}
   </dialog>;

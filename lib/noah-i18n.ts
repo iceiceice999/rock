@@ -1,3 +1,19 @@
+import { NOAH_STORE_GUIDE_MESSAGES } from './noah-i18n-store-guide.ts';
+import { NOAH_DISCOVER_MARKET_MESSAGES } from './noah-i18n-discover-market.ts';
+import { NOAH_FIRST_EARNING_MESSAGES } from './noah-i18n-first-earning.ts';
+import { NOAH_COMBINATION_CATALOG_MESSAGES } from './noah-i18n-combination-catalog.ts';
+import { NOAH_NATIVE_ROUTE_MESSAGES } from './noah-i18n-native-routes.ts';
+import { NOAH_DEVELOPER_MAINTENANCE_MESSAGES } from './noah-i18n-developer-maintenance.ts';
+import { NOAH_COMMUNITY_STATUS_MESSAGES } from './noah-i18n-community-status.ts';
+import { NOAH_LOCAL_DATA_MESSAGES } from './noah-i18n-local-data.ts';
+import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
+import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
+import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
+import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
+import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
+import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
+import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
+import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_COMPANION_REGISTRATION_MESSAGES } from './noah-companion-registration.ts';
@@ -49,6 +65,22 @@ export const NOAH_MESSAGES: Record<
   string,
   readonly [string, string?, string?, string?, string?]
 > = {
+  ...NOAH_SCHEDULE_MESSAGES,
+  ...NOAH_PUBLIC_LABEL_MESSAGES,
+  ...NOAH_COMPUTE_SHARE_MESSAGES,
+  ...NOAH_POOL_MESSAGES,
+  ...NOAH_NEURON_MENU_MESSAGES,
+  ...NOAH_ESIM_MESSAGES,
+  ...NOAH_AUTHOR_FORMS_MESSAGES,
+  ...NOAH_REWARD_PREVIEW_MESSAGES,
+  ...NOAH_LOCAL_DATA_MESSAGES,
+  ...NOAH_COMMUNITY_STATUS_MESSAGES,
+  ...NOAH_DEVELOPER_MAINTENANCE_MESSAGES,
+  ...NOAH_NATIVE_ROUTE_MESSAGES,
+  ...NOAH_COMBINATION_CATALOG_MESSAGES,
+  ...NOAH_FIRST_EARNING_MESSAGES,
+  ...NOAH_STORE_GUIDE_MESSAGES,
+  ...NOAH_DISCOVER_MARKET_MESSAGES,
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,
@@ -75,6 +107,12 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_WORK_SHARE_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
+  '入力した項目を公式Sequential Thinkingで順番に記録し、一覧を返します。': ['Official Sequential Thinking records your items in order and returns a list.', '官方 Sequential Thinking 按顺序记录您的项目，并返回列表。', '공식 Sequential Thinking으로 항목을 순서대로 기록하고 목록을 반환합니다.', 'Sequential Thinking oficial registra los elementos en orden y devuelve la lista.', 'تسجّل أداة Sequential Thinking الرسمية العناصر بالترتيب وتعيد قائمة.'],
+  '入力した項目はNoahのクラウド内で処理します。': ['Noah processes the items in its cloud.', '输入的项目在 Noah 的云端处理。', '입력 항목은 Noah 클라우드에서 처리됩니다.', 'Noah procesa los elementos en su nube.', 'يعالج Noah العناصر في سحابته.'],
+  'モデル消費 0 トークン': ['0 model tokens', '模型用量 0 个 token', '모델 사용량 0 토큰', '0 tokens de modelo', '0 رمز للنموذج'],
+  '考えや作業を1行ずつ書くと、上から順番に記録します。': ['Enter one idea or task per line to record them in order.', '每行输入一个想法或任务，系统按顺序记录。', '한 줄에 생각이나 작업을 하나씩 입력하면 순서대로 기록합니다.', 'Escribe una idea o tarea por línea para registrarlas en orden.', 'أدخل فكرة أو مهمة واحدة في كل سطر لتسجيلها بالترتيب.'],
+  '順番に記録する項目': ['Items to record in order', '按顺序记录的项目', '순서대로 기록할 항목', 'Elementos para registrar en orden', 'العناصر المراد تسجيلها بالترتيب'],
+  '材料をそろえる\n開店前に確認する\n店を開ける': ['Gather supplies\nCheck before opening\nOpen the shop', '备齐材料\n开店前检查\n开店', '재료 준비\n개점 전 점검\n가게 열기', 'Preparar materiales\nRevisar antes de abrir\nAbrir la tienda', 'جهّز المستلزمات\nراجع قبل الافتتاح\nافتح المتجر'],
   '1回のトークン消費の目安': ['Estimated tokens per request', '单次请求的 token 用量参考', '요청 1건당 예상 토큰', 'Tokens estimados por solicitud', 'الرموز المقدّرة لكل طلب'],
   '短い依頼の利用記録': ['Usage from a short request', '简短请求的用量记录', '짧은 요청의 사용량 기록', 'Uso de una solicitud breve', 'استخدام طلب قصير'],
   'このAgentの前回の利用記録': ['This Agent’s last recorded usage', '此 Agent 上次运行的用量', '이 에이전트의 이전 사용량', 'Último uso registrado de este agente', 'آخر استخدام مسجّل لهذا الوكيل'],

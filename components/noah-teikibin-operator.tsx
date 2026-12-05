@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * 運営の画面「定期便の台帳」（審査者だけ。task 124。仕様: docs/noah/spec-124-teikibin-ledger.md の 9.2 章）。日本語だけ。
  * 上から: 約束してよい額 → 月を選ぶ → 入金と費用（締めた月は訂正）→ 寄与 → 受け取る人 → 締め（下書き → 締める）→ 払い出しと定期便。
@@ -440,7 +442,7 @@ export default function NoahTeikibinOperator() {
   }
 
   if (denied) return <main className={styles.page}><p>この画面は、運営（審査者）だけが使えます。</p></main>;
-  if (!overview) return <main className={styles.page}><p>読み込んでいます…</p></main>;
+  if (!overview) return <main className={styles.page}><p><NoahText text={"読み込んでいます…"} /></p></main>;
   const closed = detail?.close ?? null;
   const missing = overview.missingTables ?? [];
   // 直しを入れる月の既定: 最後に締めた（締めの途中の）月の次の月。今の月より後にはしない。
@@ -488,7 +490,7 @@ export default function NoahTeikibinOperator() {
           <input type="month" value={month} max={overview.currentMonth} min="2026-01" onChange={(event) => setMonth(event.target.value)} />
         </label>
         <table className={styles.table}>
-          <thead><tr><th>月</th><th>状態</th><th>人数</th><th>入金（返金後）</th><th>等分に回した額</th><th>会社</th><th>振込待ち</th></tr></thead>
+          <thead><tr><th>月</th><th><NoahText text={"状態"} /></th><th>人数</th><th>入金（返金後）</th><th>等分に回した額</th><th>会社</th><th><NoahText text={"振込待ち"} /></th></tr></thead>
           <tbody>
             {overview.months.map((row) => (
               <tr key={row.month}>
@@ -522,12 +524,12 @@ export default function NoahTeikibinOperator() {
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source">{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>受領番号<input name="reference" required minLength={3} maxLength={120} /></label>
-                <label>メモ<input name="note" maxLength={200} /></label>
+                <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <button type="submit" disabled={busy}>記録する</button>
               </form>
             )}
             <table className={styles.table}>
-              <thead><tr><th>種類</th><th>金額</th><th>出どころ</th><th>番号</th><th>メモ・訂正</th><th>操作</th></tr></thead>
+              <thead><tr><th><NoahText text={"種類"} /></th><th>金額</th><th>出どころ</th><th>番号</th><th>メモ・訂正</th><th><NoahText text={"操作"} /></th></tr></thead>
               <tbody>
                 {detail.entries.map((entry) => (
                   <tr key={entry.id} className={entry.voided ? styles.voided : undefined}>
@@ -575,10 +577,10 @@ export default function NoahTeikibinOperator() {
                 <label>金額（円）<input name="amount" inputMode="numeric" required /></label>
                 <label>出どころ<select name="source" defaultValue={correcting.source}>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>直しの番号（受領番号など）<input name="reference" required minLength={3} maxLength={120} /></label>
-                <label>メモ<input name="note" maxLength={200} /></label>
+                <label><NoahText text={"メモ"} /><input name="note" maxLength={200} /></label>
                 <label>理由<input name="reason" required minLength={2} maxLength={200} /></label>
                 <button type="submit" disabled={busy}>直しを入れる</button>
-                <button type="button" disabled={busy} onClick={() => setCorrecting(null)}>やめる</button>
+                <button type="button" disabled={busy} onClick={() => setCorrecting(null)}><NoahText text={"やめる"} /></button>
               </form>
             )}
           </section>
@@ -588,7 +590,7 @@ export default function NoahTeikibinOperator() {
             <p className={styles.help}>検収に通った量 × 割り当てた時の単価。確かめた人にだけ記録できます。</p>
             {!closed && (
               <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); submitContribution(event.currentTarget); }}>
-                <label>受け取り番号<input name="code" required placeholder="K7QM-2XPA" /></label>
+                <label><NoahText text={"受け取り番号"} /><input name="code" required placeholder="K7QM-2XPA" /></label>
                 <label>種類<select name="kind">{Object.entries(CONTRIBUTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label>量<input name="units" inputMode="numeric" required /></label>
                 <label>単価（円）<input name="rate" inputMode="numeric" required /></label>
@@ -597,7 +599,7 @@ export default function NoahTeikibinOperator() {
               </form>
             )}
             <table className={styles.table}>
-              <thead><tr><th>番号</th><th>種類</th><th>量</th><th>単価</th><th>作業料</th><th>検収</th><th>操作</th></tr></thead>
+              <thead><tr><th>番号</th><th><NoahText text={"種類"} /></th><th>量</th><th>単価</th><th><NoahText text={"作業料"} /></th><th>検収</th><th><NoahText text={"操作"} /></th></tr></thead>
               <tbody>
                 {detail.contributions.map((row) => (
                   <tr key={row.id} className={row.voided ? styles.voided : undefined}>
@@ -629,7 +631,7 @@ export default function NoahTeikibinOperator() {
         <h2>受け取る人</h2>
         <p className={styles.help}>受け取り番号の人を、振込先の口座（または eSIM の回線）で確かめます。同じ口座で 2 人分は確かめられません。打った値は台帳に残らず、鍵付きの要約だけが残ります。</p>
         <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); submitVerify(event.currentTarget); }} autoComplete="off">
-          <label>受け取り番号<input name="code" required placeholder="K7QM-2XPA" /></label>
+          <label><NoahText text={"受け取り番号"} /><input name="code" required placeholder="K7QM-2XPA" /></label>
           <label>確かめ方<select name="method"><option value="bank_account">振込先の口座</option><option value="esim_line">eSIM の回線</option></select></label>
           <label>確かめる値（銀行コード・支店・口座番号など）<input name="identity" required minLength={4} maxLength={200} autoComplete="off" /></label>
           <button type="submit" disabled={busy || !overview.keyReady}>確かめる</button>
@@ -640,7 +642,7 @@ export default function NoahTeikibinOperator() {
           <button type="submit" disabled={busy}>受け取りを止める</button>
         </form>
         <table className={styles.table}>
-          <thead><tr><th>番号</th><th>状態</th><th>確かめ方</th><th>有料の同意（金額・差し引ける最初の月・文面の版）</th></tr></thead>
+          <thead><tr><th>番号</th><th><NoahText text={"状態"} /></th><th>確かめ方</th><th>有料の同意（金額・差し引ける最初の月・文面の版）</th></tr></thead>
           <tbody>
             {people.people.map((person) => (
               <tr key={person.code}>
@@ -662,7 +664,7 @@ export default function NoahTeikibinOperator() {
             下書きで結果を見てから締めます。下書きの後に記録が変わったら、締めずにもう一度下書きを求めます。締めた月は変えられません。違う中身（渡し方・率・値段）での送り直しは受けません。有料の差し引きは、この値段に同意した人からだけです。
           </p>
           <form className={styles.grid} onSubmit={(event) => { event.preventDefault(); void submitPreview(event.currentTarget); }}>
-            <label>渡し方<select name="form"><option value="cash">現金</option><option value="goods">定期便（物）</option></select></label>
+            <label>渡し方<select name="form"><option value="cash"><NoahText text={"現金"} /></option><option value="goods">定期便（物）</option></select></label>
             <label>予備の率（1万分率）<input name="reserve" inputMode="numeric" defaultValue="0" required /></label>
             <label>本人の分の率（1万分率）<input name="dividend" inputMode="numeric" defaultValue="0" required /></label>
             <label>有料の値段（円・空なら差し引かない）<input name="price" inputMode="numeric" /></label>
@@ -673,7 +675,7 @@ export default function NoahTeikibinOperator() {
               {preview.result.problems.map((problem) => <p key={problem} className={styles.warn}>{problem}</p>)}
               <dl className={styles.facts}>
                 <div><dt>入金（返金後）</dt><dd>{yen(preview.result.settlement.netCashMinor)}</dd></div>
-                <div><dt>作業料</dt><dd>{yen(preview.result.settlement.feesMinor)}</dd></div>
+                <div><dt><NoahText text={"作業料"} /></dt><dd>{yen(preview.result.settlement.feesMinor)}</dd></div>
                 <div><dt>予備</dt><dd>{yen(preview.result.settlement.reserveMinor)}</dd></div>
                 <div><dt>余剰</dt><dd>{yen(preview.result.settlement.surplusMinor)}</dd></div>
                 <div><dt>等分に回す額</dt><dd>{yen(preview.result.settlement.dividendPoolMinor)}</dd></div>
@@ -684,7 +686,7 @@ export default function NoahTeikibinOperator() {
                 <div><dt>等分を受ける人</dt><dd>{preview.result.people} 人（結果の行 {preview.result.lines}）</dd></div>
               </dl>
               <table className={styles.table}>
-                <thead><tr><th>番号</th><th>作業料</th><th>等分</th><th>差し引き</th><th>現金</th><th>物</th></tr></thead>
+                <thead><tr><th>番号</th><th><NoahText text={"作業料"} /></th><th><NoahText text={"等分"} /></th><th><NoahText text={"差し引き"} /></th><th><NoahText text={"現金"} /></th><th>物</th></tr></thead>
                 <tbody>
                   {preview.result.sample.map((line, index) => (
                     <tr key={line.code ?? index}><td>{line.code}</td><td>{yen(line.feeMinor)}</td><td>{yen(line.dividendMinor)}</td><td>{yen(line.deductionMinor)}</td><td>{yen(line.cashMinor)}</td><td>{yen(line.goodsMinor)}</td></tr>
@@ -710,13 +712,13 @@ export default function NoahTeikibinOperator() {
               <div><dt>差し引きの合計</dt><dd>{yen(totals.deductionMinor)}</dd></div>
               <div><dt>現金の合計</dt><dd>{yen(totals.cashMinor)}</dd></div>
               <div><dt>物の合計</dt><dd>{yen(totals.goodsMinor)}</dd></div>
-              <div><dt>振込待ち</dt><dd>{totals.payouts.pending.count} 人・{yen(totals.payouts.pending.cashMinor)}</dd></div>
-              <div><dt>保留</dt><dd>{totals.payouts.held.count} 人・{yen(totals.payouts.held.cashMinor)}</dd></div>
-              <div><dt>振込済み</dt><dd>{totals.payouts.paid.count} 人・{yen(totals.payouts.paid.cashMinor)}</dd></div>
+              <div><dt><NoahText text={"振込待ち"} /></dt><dd>{totals.payouts.pending.count} 人・{yen(totals.payouts.pending.cashMinor)}</dd></div>
+              <div><dt><NoahText text={"保留"} /></dt><dd>{totals.payouts.held.count} 人・{yen(totals.payouts.held.cashMinor)}</dd></div>
+              <div><dt><NoahText text={"振込済み"} /></dt><dd>{totals.payouts.paid.count} 人・{yen(totals.payouts.paid.cashMinor)}</dd></div>
             </dl>
           )}
           <table className={styles.table}>
-            <thead><tr><th>番号</th><th>作業料</th><th>等分</th><th>差し引き</th><th>現金</th><th>振込</th><th>物</th><th>定期便</th><th>操作</th></tr></thead>
+            <thead><tr><th>番号</th><th><NoahText text={"作業料"} /></th><th><NoahText text={"等分"} /></th><th><NoahText text={"差し引き"} /></th><th><NoahText text={"現金"} /></th><th>振込</th><th>物</th><th><NoahText text={"定期便"} /></th><th><NoahText text={"操作"} /></th></tr></thead>
             <tbody>
               {(payouts.month === month ? payouts.lines : []).map((line) => (
                 <tr key={line.code}>
@@ -732,7 +734,7 @@ export default function NoahTeikibinOperator() {
                     <form className={styles.inline} onSubmit={(event) => { event.preventDefault(); submitLine(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter, line.code); }}>
                       {(line.payoutState === 'pending' || line.goodsState === 'pending') && <input name="ref" placeholder="振込の番号・割当の ID" aria-label="振込の番号・割当の ID" minLength={3} maxLength={120} />}
                       {line.payoutState === 'pending' && <button type="submit" name="action" value="paid" disabled={busy}>振込済みにする</button>}
-                      {line.payoutState === 'pending' && <button type="submit" name="action" value="hold" disabled={busy}>保留</button>}
+                      {line.payoutState === 'pending' && <button type="submit" name="action" value="hold" disabled={busy}><NoahText text={"保留"} /></button>}
                       {line.payoutState === 'held' && <button type="submit" name="action" value="release" disabled={busy}>保留を戻す</button>}
                       {line.goodsState === 'pending' && <button type="submit" name="action" value="goods" disabled={busy}>割り当てた</button>}
                     </form>

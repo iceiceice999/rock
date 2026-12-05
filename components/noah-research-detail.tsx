@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import NoahAgentFeedback from './noah-agent-feedback';
@@ -29,8 +31,8 @@ export default function NoahResearchDetail({ id }: { id: string }) {
   }, [id, attempt]);
   const agent = entry?.kind === 'agent' || entry?.kind === 'candidate';
   return <WorkspaceShell title="Noah" tone="sky"><div className={`${styles.page} ${styles.formPage}`}>
-    <nav className={styles.nav}><Link href="/noah/explore">← ホーム</Link><Link href="/noah/saved?tab=agents">自分のAgent</Link></nav>
-    {error && <div className={styles.error} role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}>再試行</button></div>}
+    <nav className={styles.nav}><Link href="/noah/explore">← ホーム</Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link></nav>
+    {error && <div className={styles.error} role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"再試行"} /></button></div>}
     {!entry && !error && <output>詳細を読み込んでいます…</output>}
     {entry && <>
       <header className={styles.hero}><div><span className={styles.eyebrow}>WORLD AGENT CATALOG</span><h1>{entry.name}</h1><p>{entry.summary}</p></div></header>
@@ -46,11 +48,11 @@ export default function NoahResearchDetail({ id }: { id: string }) {
       </section>
       {agent && <NoahManagedInstallation key={id} id={id} />}
       {agent && <NoahAgentFeedback key={id} id={id} />}
-      <section className={styles.notice}><h2>配布元・出典</h2>
+      <section className={styles.notice}><h2><NoahText text={"配布元・出典"} /></h2>
         <p>{entry.identity === 'name_group' ? '紹介サイトの名称グループです。同名の掲載が同一製品かは未確定です。' : '配布元・公式資料の確認先です。リンクを開いただけではNoahからの接続は完了しません。'}</p>
         <ul>{entry.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.type === 'citation' ? s.label : s.type === 'directory' ? '紹介記事を見る' : '配布元・資料を見る'} ↗</a><p>{s.url}</p></li>)}</ul>
       </section>
-      <section className={styles.notice}><h2>確認した情報</h2>
+      <section className={styles.notice}><h2><NoahText text={"確認した情報"} /></h2>
         <p>{entry.tags.join(' · ')}</p><ul>{entry.notes.map((note, n) => <li key={n}>{note}</li>)}</ul>
         <p>調査日：{entry.asOf}。動作試験・継続運用・購入の完了を示すものではありません。</p>
         <details><summary>取込元の記録</summary><p>調査チャット：世界のagentを徹底調査</p><p>登録ID：{entry.id}</p><ul>{entry.references.map((r, n) => <li key={n}>{r.dataset} / {r.ref}</li>)}</ul></details>

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Grid3X3 } from 'lucide-react';
+import { ArrowUpRight, Grid3X3 } from 'lucide-react';
+import type { NoahProfileLink } from '@/lib/noah-profile-links';
 import type { ReactNode } from 'react';
 import { profileAgentCharacterVideo, type ProfileAgent } from '@/lib/noah-profile-agent-view';
 import { NoahPinMotion } from './noah-art-motion';
@@ -53,10 +54,25 @@ export function NoahProfileAgentGrid({ agents, shared = false }: { agents: Profi
   </ul>;
 }
 
-export function NoahPublicProfile({ displayName, avatar, agents }: { displayName: string; avatar?: string; agents: ProfileAgent[] }) {
+export function NoahProfileLinks({ links }: { links?: NoahProfileLink[] }) {
+  const { t } = useNoahLocale();
+  if (!links?.length) return null;
+  return <section className={styles.profileExternalLinks} aria-labelledby="profile-links-title">
+    <h2 id="profile-links-title">{t('リンク')}</h2>
+    <ul>{links.map(({ label, url }, index) => <li key={`${index}:${url}`}>
+      <a href={url} rel="ugc nofollow noreferrer">
+        <span dir="auto">{label}<small dir="ltr">{new URL(url).hostname}</small></span>
+        <ArrowUpRight size={17} aria-hidden="true" />
+      </a>
+    </li>)}</ul>
+  </section>;
+}
+
+export function NoahPublicProfile({ displayName, avatar, agents, links }: { displayName: string; avatar?: string; agents: ProfileAgent[]; links?: NoahProfileLink[] }) {
   const { t } = useNoahLocale();
   return <main className={styles.page} data-noah-profile>
     <NoahProfileHero displayName={displayName} avatar={avatar} shared />
+    <NoahProfileLinks links={links} />
     <section className={styles.profileAgents} aria-labelledby="profile-agents-title">
       <div className={styles.profileAgentsHeader}>
         <h2 id="profile-agents-title"><Grid3X3 size={19} aria-hidden="true" />{t('作成したAgent')}</h2>
