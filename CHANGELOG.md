@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、PR 番号は作成後に記入）。
+- Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、[PR #229](https://github.com/iceiceice999/rock/pull/229)）。
 - Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
 - Spiderが、Hugging FaceのAgentを使う前に版（commit）を固定し、その版の全部のファイルをHubの検査結果（`securityFileStatus`）と照合するようにした。コードの取り込み（ZIP）・Macへの取り寄せと再利用・公開Gradioへの依頼の前に照合し、危険・要注意の判定、未確認、検査の上限の超過のどれかで止める。公開Gradioで確かめられるのはHub上の配布ファイルまで（`toolkits/spider-guard/huggingface-scan.mjs`、[Agentビルド](docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04)。[PR #225](https://github.com/iceiceice999/rock/pull/225)）。
 - Noahのプロフィール（`/aries`）から「登録情報」と「操作の設定」を外し、保存済み情報と委任の管理を「端末・接続」へ移した（task 140、mainへ直接反映）。
