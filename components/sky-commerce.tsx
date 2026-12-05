@@ -173,13 +173,13 @@ export function MarketplacePurchase({ offer, mode, compatible = true, onOfferCha
       setPending(false);
     }
   }
-  return <section className={styles.purchaseBox} aria-label="購入条件">
+  return <section className={styles.purchaseBox} aria-label="アキラ決済の購入条件">
     <div className={styles.price}><strong>{commerceAmount(offer.amountMinor, offer.currency)}</strong><span>買い切り</span></div>
     <TestMode mode={mode} />
     <a href={offer.termsUrl} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件 <ExternalLink size={13} /></a>
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
-    <p className={styles.subtle}>次のStripe画面で金額を確認して支払います。購入後は購入履歴から接続情報を確認できます。</p>
-    {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済ページを準備中…' : '購入して使う'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
+    <p className={styles.subtle}>アキラ決済では、Stripeの支払い画面で金額を確認できます。購入後は購入履歴から接続情報を確認できます。</p>
+    {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済ページを準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
     <ErrorNotice error={error} returnTo="/sky/marketplace" />
   </section>;
 }
@@ -199,7 +199,7 @@ function CommercePage({ title, description, children, embedded = false }: { titl
 }
 
 function NotConfigured() {
-  return <section className={styles.empty}><CreditCard size={28} /><h2>決済サービスの接続待ち</h2><p>Noahの決済設定が完了すると、購入・販売が使えるようになります。</p><Link href="/noah/marketplace" className={styles.secondary}>ツールを探す <ArrowRight size={16} /></Link></section>;
+  return <section className={styles.empty}><CreditCard size={28} /><h2>アキラ決済の接続待ち</h2><p>設定が完了すると、購入・販売が使えるようになります。</p><Link href="/noah/marketplace" className={styles.secondary}>ツールを探す <ArrowRight size={16} /></Link></section>;
 }
 
 const statusLabels: Record<string, string> = {
@@ -286,7 +286,7 @@ export function SkyPurchases({ embedded = false }: { embedded?: boolean } = {}) 
         .finally(() => { busy.current = false; });
     }
   }, [orderId, canceled, refresh]);
-  return <CommercePage embedded={embedded} title="購入履歴" description="注文ごとの支払いと領収書を確認できます。eSIMの設定を再開するには、購入した回線の「状態を確認」を押してください。">
+  return <CommercePage embedded={embedded} title="購入履歴" description="アキラ決済の注文ごとの支払いと領収書を確認できます。eSIMの設定を再開するには、購入した回線の「状態を確認」を押してください。">
     {canceled && <output className={styles.notice}>決済を途中で閉じました。支払いが必要な場合は、購入履歴から再開できます。</output>}
     <ErrorNotice error={error || actionError} returnTo={embedded ? noahManagementHref('cloud', 'purchases') : '/noah/purchases'} />
     {loading && !data && <output className={styles.loading}>購入履歴を読み込んでいます…</output>}
@@ -432,7 +432,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
       setPending(false);
     }
   }
-  return <CommercePage embedded={embedded} title="ツールを販売する" description="受取先を登録して、販売価格を設定。売上の90%を受け取れます。">
+  return <CommercePage embedded={embedded} title="ツールを販売する" description="アキラ決済の受取先を登録して販売価格を設定します。売上の90%を受け取れます。">
     <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/sky/sell"} />
     {loading && !data && <output className={styles.loading}>販売設定を読み込んでいます…</output>}
     {data && <><TestMode mode={data.mode} />{!data.configured ? <NotConfigured /> : <>
