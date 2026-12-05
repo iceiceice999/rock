@@ -15,6 +15,8 @@ import { startTrialServers } from '../toolkits/esim-bootstrap/noah-trial/server.
 import { receiveLot } from '../services/operator-dock/src/distribution-stock.ts';
 import { registerAddress } from '../services/operator-dock/src/distribution-address.ts';
 import { base } from '../toolkits/esim-bootstrap/noah-trial/view.mjs';
+import { jobConsent, poolApp } from './fixtures/noah/compute-pool.mjs';
+import { poolWorkload } from '../lib/noah-compute-pool-workloads.ts';
 
 function fixture(t, options = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'noah-trial-'));
@@ -749,4 +751,54 @@ await test('selecting an Agent before enrollment returns to that package over th
   );
   assert.equal(hostile.status, 401);
   assert.equal(hostile.headers.get('location'), null);
+});
+
+await test('a simulated eSIM subscriber can complete device work after separate Noah sign-in', async (t) => {
+  const f = fixture(t);
+  const session = f.trial.login(f.invite());
+  const { owner } = f.trial.session(session);
+  await phone(f.trial, owner);
+  assert.equal((await f.trial.cloudWork(owner, true, 'list')).jobs.length, 0);
+  await assert.rejects(f.trial.cloudWork(owner, false, 'list'), /回線/);
+
+  const pool = poolApp(t, { starterPoints: 0, canaryReward: 0 });
+  const lot = pool.eveLot(12);
+  const submission = {
+    action: 'submit',
+    requestId: crypto.randomUUID(),
+    workload: 'eve-agent-chain-v1',
+    lots: [lot],
+    ...jobConsent,
+  };
+  // An eSIM bearer is not the pool's account credential. Sign-in and the
+  // initial pool balance are separate fixtures for the same person.
+  const rejected = await pool.send(null, submission, {
+    authorization: `Bearer rock_esim_${'a'.repeat(43)}`,
+  });
+  assert.equal(rejected.status, 401);
+  assert.equal(pool.f.sql.prepare('SELECT count(*) AS n FROM noah_compute_pool_jobs').get().n, 0);
+
+  await pool.grant(owner, 100);
+  const firstDevice = await pool.join('participant-one');
+  const secondDevice = await pool.join('participant-two');
+  await firstDevice.prove();
+  await secondDevice.prove();
+  const job = await pool.ok(owner, submission);
+  assert.equal((await pool.ok(owner, submission)).jobId, job.jobId);
+  assert.equal(await firstDevice.work(), 1);
+  assert.equal((await pool.board(owner, submission.requestId)).jobs[0].verifiedLots, 0);
+  assert.equal(await secondDevice.work(), 1);
+
+  const result = await pool.board(owner, submission.requestId);
+  assert.deepEqual(
+    [result.jobs[0].status, result.jobs[0].verifiedLots, result.jobs[0].paid, result.jobs[0].refunded],
+    ['done', 1, 10, 0],
+  );
+  assert.equal(result.results[0].verifiedBy, 'quorum');
+  assert.deepEqual(result.results[0].result, poolWorkload(submission.workload).reference(lot));
+  assert.equal((await pool.board('participant-one', submission.requestId)).results, null);
+  assert.deepEqual(await Promise.all([pool.points(owner), pool.points('participant-one'), pool.points('participant-two')]), [90, 5, 5]);
+  assert.equal((await pool.store.ledger.audit()).balanced, true);
+  assert.deepEqual(pool.errors, []);
+  t.diagnostic('eSIM-only: 401; account: one CSV job, two owners, one verified result, 10 points settled once');
 });
