@@ -62,6 +62,8 @@ targets:
         buildPhase: resources
       - path: .generated/SafariWeb/popup.css
         buildPhase: resources
+      - path: .generated/SafariWeb/connection-background.jpg
+        buildPhase: resources
     info:
       path: .generated/Safari-Info.plist
       properties:
