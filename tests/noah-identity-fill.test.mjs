@@ -333,9 +333,9 @@ void test('登録情報: 鍵が無い時はボタンが出ず、手入力だけ�
   const page = ui.mount('components/noah-profile.tsx'); await page.flush();
   assert.doesNotMatch(page.text(), /Appleで続ける|Google で続ける|AppleかGoogle/);
   assert.equal(page.find('button').filter((node) => /Apple|Google/.test(page.text(node))).length, 0);
-  await page.change(input(page, 'name'), 'Manual Person');
-  await page.change(input(page, 'email'), 'manual@example.test');
-  await page.submit(page.find('form')[0]);
+  // 入力欄は値を持たない（task 136。保存の時に、入力欄の今の値を FormData で読む）。手で打った値を、送る時の値として渡す。
+  assert.deepEqual([input(page, 'name').props.autoComplete, input(page, 'email').props.autoComplete], ['name', 'email']);
+  await page.submit(page.find('form')[0], { name: 'Manual Person', email: 'manual@example.test' });
   assert.match(page.text(), /保存済み/);
   const saved = (await profile.store.load('alice')).profile;
   assert.deepEqual([saved.fields.name, saved.fields.email], ['Manual Person', 'manual@example.test']);
@@ -372,15 +372,16 @@ void test('登録情報: 「Google で続ける」から模擬の発行者を通
   const back = screen({ search: '?noah-identity=1', modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: server({ profile, identity, jar }) });
   const returned = back.mount('components/noah-profile.tsx'); await returned.flush();
   assert.equal(back.calls.filter((call) => call.body?.action === 'read').length, 1);
-  assert.equal(input(returned, 'name').props.value, 'Google Person');
-  assert.equal(input(returned, 'email').props.value, 'google.person@example.test');
+  // 入った値は、入力欄の最初の値になる（ブラウザでは、そのまま入力欄の今の値として、保存の時に読まれる）。
+  assert.equal(input(returned, 'name').props.defaultValue, 'Google Person');
+  assert.equal(input(returned, 'email').props.defaultValue, 'google.person@example.test');
   assert.match(returned.text(), /Googleから氏名とメールを入れました。内容を確かめてから続けてください。/);
   const basic = returned.find('details').find((node) => returned.text(node).startsWith('基本情報'));
   assert.equal(basic.props.open, true, '基本情報を開いて見せる');
   assert.equal((await profile.store.load('alice')).profile.revision, 0, '確かめる前に保存しない');
   assert.deepEqual(jar.names(), [], '結果の Cookie は読んだら消える');
-  await returned.change(input(returned, 'name'), 'Google Person Edited');
-  await returned.submit(returned.find('form')[0]);
+  // 本人が氏名を直してから保存する。メールは入った値のまま（入力欄の今の値を渡す。ブラウザの FormData と同じ）。
+  await returned.submit(returned.find('form')[0], { name: 'Google Person Edited', email: input(returned, 'email').props.defaultValue });
   const saved = (await profile.store.load('alice')).profile;
   assert.deepEqual([saved.fields.name, saved.fields.email], ['Google Person Edited', 'google.person@example.test']);
   assert.deepEqual(saved.consents.at(-1).fields.sort(), ['email', 'name']);
@@ -400,7 +401,7 @@ void test('登録情報: Apple の中継の住所はそのまま入れて説明�
     } });
     const page = ui.mount('components/noah-profile.tsx'); await page.flush();
     assert.match(page.text(), expectText, result.status);
-    assert.deepEqual([input(page, 'name').props.value, input(page, 'email').props.value], filled, result.status);
+    assert.deepEqual([input(page, 'name').props.defaultValue, input(page, 'email').props.defaultValue], filled, result.status);
   }
 });
 

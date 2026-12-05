@@ -14,6 +14,7 @@ import { createNoahSummaryJaWriter } from './noah-collector-summary-ja.mjs';
 import { publishCollection } from './noah-collector-publish.mjs';
 import { NOAH_USE_CASES } from './noah-collector-use-cases.mjs';
 import { readCollectionFreshness } from './noah-collection-freshness.mjs';
+import { collectorDailyNotices, dailySummary, NOAH_DAILY_REASONS } from './noah-collector-daily.mjs';
 
 const SQLITE_LIMIT = 256 * 1024 * 1024;
 async function boundedResponse(response) {
@@ -165,17 +166,23 @@ export function collectorSummary(result) {
     lines.push('');
   }
   if (result.freshness) lines.push(`本番 ${cell(result.freshness.source)} の鮮度: ${cell(result.freshness.status)}（確認 ${cell(result.freshness.checkedAt)}・最新 ${cell(result.freshness.observedAt)}・経過 ${cell(result.freshness.ageMs)} ms）`, '');
+  if (result.scout) {
+    const rejected = Object.entries(result.scout.rejected ?? {}).map(([code, count]) => `${NOAH_DAILY_REASONS[code] ?? code} ${count}`).join('・');
+    lines.push(`読んだ紹介のファイル（data/noah-scout/leads.json）: 載せる ${cell(result.scout.collected)} 件・落とした ${rejected ? cell(rejected) : '0 件'}`, '');
+  }
+  lines.push(...dailySummary(result.daily));
   const { alerts = [], warnings = [] } = result;
   lines.push(alerts.length ? `**人が見る失敗: ${alerts.length} 件**` : '人が見る失敗: なし');
-  for (const item of alerts) lines.push(`- ${cell(item.source)}: ${cell(item.code)}${item.failures ? `（${item.failures} 回続けて）` : ''}`);
+  const days = item => (item.days ? `（${item.days} 日続けて、新しく載った物が 0 件）` : '');
+  for (const item of alerts) lines.push(`- ${cell(item.source)}: ${cell(item.code)}${item.failures ? `（${item.failures} 回続けて）` : ''}${days(item)}`);
   if (warnings.length) {
     lines.push('', `次の回に任せる失敗: ${warnings.length} 件（続きから動く）`);
-    for (const item of warnings) lines.push(`- ${cell(item.source)}: ${cell(item.code)}${item.failures ? `（${item.failures} 回目）` : ''}`);
+    for (const item of warnings) lines.push(`- ${cell(item.source)}: ${cell(item.code)}${item.failures ? `（${item.failures} 回目）` : ''}${days(item)}`);
   }
   return lines.join('\n') + '\n';
 }
 
-export async function runCloudCollector({ directory, origin, key, xToken, runId, fetcher, now = Date.now, collect = runCollector, bootstrap, importIntake = false, smitheryKey, githubToken, pinEnabled = false, pinImportEnabled = false, pinKey, summaryJaEnabled = false, retryDiscovery = false }) {
+export async function runCloudCollector({ directory, origin, key, xToken, runId, fetcher, now = Date.now, collect = runCollector, bootstrap, importIntake = false, smitheryKey, githubToken, pinEnabled = false, pinImportEnabled = false, pinKey, summaryJaEnabled = false, retryDiscovery = false, blueskySearch = false }) {
   if (!/^(bootstrap|[0-9]{1,25})$/.test(runId)) throw Error('cloud_run_id');
   const network = fetcher ? null : createCollectorNetwork();
   const transport = fetcher ?? network.fetch;
@@ -191,7 +198,7 @@ export async function runCloudCollector({ directory, origin, key, xToken, runId,
     if (!saved?.etag || !saved.checkpoint) throw Error('cloud_checkpoint_missing');
     restoreCheckpoint(directory, saved.checkpoint, now());
     // 収集機の鍵と同じ鍵で、握手の済んだ系列を一覧へ入れる（--import。紹介の掲載より前に入れ、カードの「スマホで今すぐ」を入れ終えた物に合わせる）。
-    const status = await collect({ directory, fetcher: transport, now, xToken, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter: pinEnabled && pinKey ? createNoahPinWriter(pinKey, fetcher) : undefined, summaryJaEnabled, summaryJaWriter: summaryJaEnabled && pinKey ? createNoahSummaryJaWriter(pinKey, fetcher) : undefined, retryDiscovery, ...(importIntake ? { importOrigin: origin, publishKey: key } : {}) });
+    const status = await collect({ directory, fetcher: transport, now, xToken, smitheryKey, githubToken, pinEnabled, pinImportEnabled, blueskySearch, pinWriter: pinEnabled && pinKey ? createNoahPinWriter(pinKey, fetcher) : undefined, summaryJaEnabled, summaryJaWriter: summaryJaEnabled && pinKey ? createNoahSummaryJaWriter(pinKey, fetcher) : undefined, retryDiscovery, ...(importIntake ? { importOrigin: origin, publishKey: key } : {}) });
     const checkpoint = encodeCheckpoint(directory, runId, Math.max(now(), saved.checkpoint.updatedAt + 1));
     // Commit progress before publishing. A stale runner cannot publish its snapshot.
     await request({ action: 'write', etag: saved.etag, checkpoint });
@@ -202,20 +209,24 @@ export async function runCloudCollector({ directory, origin, key, xToken, runId,
     catch { freshness = { source: 'hackernews', checkedAt: now(), total: null, observedAt: null, ageMs: null, limitMs: 7_200_000, status: 'unavailable' }; }
     const notices = collectorAlerts(status);
     if (freshness.status !== 'fresh') notices.alerts.push({ source: 'freshness', code: freshness.status });
+    // 読んでいる投稿の出所で、新しく載った物が 0 件の日が続いたら知らせる（1 日は warnings、2 日以上は alerts）。
+    const quiet = collectorDailyNotices(status.steps?.daily ?? [], now(), blueskySearch ? ['bluesky', 'hackernews'] : ['hackernews']);
+    notices.alerts.push(...quiet.alerts); notices.warnings.push(...quiet.warnings);
     const result = { runId, updatedAt: checkpoint.updatedAt, previousRunId: saved.checkpoint.runId, counts: status.counts, errors: status.errors, ...notices, x: status.steps.x.status,
       feeds: Object.fromEntries(Object.entries(status.steps.feeds ?? {}).map(([id, feed]) => [id, feed.status])), useCases: summarizeUseCases(status.steps.feeds, status.steps.selectedUseCases, published),
-      import: status.steps.import ?? null, pins: status.steps.pins ?? null, summaryJa: status.steps.summaryJa ?? null, summaryJaItems: status.steps.summaryJaItems ?? null, published, freshness,
+      import: status.steps.import ?? null, pins: status.steps.pins ?? null, summaryJa: status.steps.summaryJa ?? null, summaryJaItems: status.steps.summaryJaItems ?? null,
+      scout: status.steps.scout ?? null, daily: status.steps.daily ?? [], published, freshness,
       // 手で回した実行だけ: 待っていた発見の源を今試した数と、その回の発見の結果（源ごと）。
       ...(status.steps.discoveryRetried === undefined ? {} : { discoveryRetried: status.steps.discoveryRetried, discovery: status.steps.discovery ?? null }) };
     return { ...result, outcomes: collectorOutcomes(result) };
   } finally { await network?.close(); }
 }
 async function main() {
-  const { values } = parseArgs({ options: { dir: { type: 'string' }, origin: { type: 'string' }, bootstrap: { type: 'string' }, import: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { dir: { type: 'string' }, origin: { type: 'string' }, bootstrap: { type: 'string' }, import: { type: 'boolean' }, bluesky: { type: 'boolean' } } });
   if (!values.dir || !values.origin) throw Error('cloud_arguments');
   const result = await runCloudCollector({ directory: resolve(values.dir), origin: values.origin, bootstrap: values.bootstrap && resolve(values.bootstrap),
     key: process.env.NOAH_COLLECTION_KEY, xToken: process.env.NOAH_X_BEARER_TOKEN, runId: values.bootstrap ? 'bootstrap' : process.env.GITHUB_RUN_ID,
-    importIntake: !!values.import, smitheryKey: process.env.SMITHERY_API_KEY || undefined, githubToken: process.env.GITHUB_TOKEN || undefined, pinEnabled: process.env.NOAH_PINS_GENERATE === 'true', pinImportEnabled: process.env.NOAH_PINS_IMPORT === 'true', pinKey: process.env.NOAH_PIN_OPENAI_API_KEY,
+    importIntake: !!values.import, blueskySearch: !!values.bluesky, smitheryKey: process.env.SMITHERY_API_KEY || undefined, githubToken: process.env.GITHUB_TOKEN || undefined, pinEnabled: process.env.NOAH_PINS_GENERATE === 'true', pinImportEnabled: process.env.NOAH_PINS_IMPORT === 'true', pinKey: process.env.NOAH_PIN_OPENAI_API_KEY,
     summaryJaEnabled: process.env.NOAH_SUMMARY_JA_GENERATE === 'true',
     // 人が手で回した実行（Actions の「Run workflow」）だけ、失敗の後で待っている発見の源を今試す。
     retryDiscovery: process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' });

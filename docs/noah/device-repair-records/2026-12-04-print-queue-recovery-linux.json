@@ -1,0 +1,670 @@
+{
+  "schema": "noah.device-repair-record/1",
+  "agent": "noah-print-queue-recovery",
+  "agentVersion": "1.0.0",
+  "device": {
+    "family": "printer-scanner",
+    "kind": "cups-print-queue",
+    "queue": "office",
+    "model": "Generic PostScript Printer",
+    "connection": "ipp"
+  },
+  "environment": {
+    "platform": "linux",
+    "platformVerified": true,
+    "os": "Ubuntu 24.04.5 LTS",
+    "cups": "2.4.7-1.2ubuntu7.14"
+  },
+  "steps": [
+    {
+      "name": "diagnose",
+      "at": "2026-12-03T21:12:36.543Z",
+      "status": "diagnosed",
+      "writes": "none",
+      "commands": [
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ]
+      ]
+    },
+    {
+      "name": "diagnose",
+      "at": "2026-12-03T21:12:37.627Z",
+      "status": "diagnosed",
+      "writes": "none",
+      "commands": [
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ]
+      ]
+    },
+    {
+      "name": "diagnose",
+      "at": "2026-12-03T21:12:44.407Z",
+      "status": "diagnosed",
+      "writes": "none",
+      "commands": [
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ]
+      ]
+    },
+    {
+      "name": "repair",
+      "at": "2026-12-03T21:12:46.701Z",
+      "status": "repaired",
+      "writes": "queue-state",
+      "commands": [
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "cupsenable",
+          "office"
+        ],
+        [
+          "cupsaccept",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ]
+      ],
+      "consent": "approved resume + accept for the observed diagnosis"
+    },
+    {
+      "name": "test-print",
+      "at": "2026-12-03T21:12:59.429Z",
+      "status": "printed",
+      "writes": "test-page",
+      "commands": [
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "lp",
+          "-d",
+          "office",
+          "-t",
+          "noah-test-2436c4c4",
+          "-o",
+          "job-sheets=none",
+          "/tmp/noah-print-test-a5utIE/noah-test-2436c4c4.txt"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-W",
+          "completed",
+          "-o",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-r"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-p",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-a",
+          "office"
+        ],
+        [
+          "lpstat",
+          "-l",
+          "-o",
+          "office"
+        ],
+        [
+          "lpoptions",
+          "-p",
+          "office"
+        ]
+      ],
+      "consent": "approved one test page",
+      "title": "noah-test-2436c4c4",
+      "jobId": 3
+    }
+  ],
+  "before": {
+    "state": "stopped",
+    "accepting": true,
+    "reasons": [
+      "paused"
+    ],
+    "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
+    "rejectReason": null,
+    "jobs": [
+      {
+        "id": 2,
+        "condition": "waiting-for-queue",
+        "reasons": [
+          "printer-stopped"
+        ],
+        "status": "The printer is not responding."
+      }
+    ],
+    "diagnosisId": "499004444a54c9d97379754f79fb30c0"
+  },
+  "after": {
+    "state": "idle",
+    "accepting": true,
+    "reasons": [],
+    "message": null,
+    "rejectReason": null,
+    "jobs": [],
+    "diagnosisId": "342947fa19ca12868157f76088b97d4b"
+  },
+  "verification": {
+    "stateReadback": "passed",
+    "testPrint": "printed",
+    "outputArrival": "confirmed-by-output-file"
+  },
+  "outcome": "repaired-and-verified",
+  "notes": [
+    "Real CUPS schedulers (cupsd) in a temporary directory; the system CUPS was not used.",
+    "The printer is a second CUPS scheduler that receives the job over IPP and writes it to a file (the output tray).",
+    "The queue-closed state (cupsreject) was set by the acceptance script, not by the fault."
+  ],
+  "acceptance": {
+    "schema": "noah.device-repair-acceptance/1",
+    "harness": "scripts/noah-print-queue-acceptance.mjs",
+    "startedAt": "2026-12-03T21:12:17.931Z",
+    "finishedAt": "2026-12-03T21:13:19.266Z",
+    "host": {
+      "kernel": "Linux 6.18.44-fc-v1157",
+      "node": "v22.23.5",
+      "packages": {
+        "cups-daemon": "2.4.7-1.2ubuntu7.14",
+        "cups-client": "2.4.7-1.2ubuntu7.14",
+        "cups-filters": "2.0.0-0ubuntu4.1",
+        "cups-ipp-utils": "2.4.7-1.2ubuntu7.14"
+      },
+      "schedulerHeader": "CUPS/2.4 IPP/2.1",
+      "agentUser": "noahrepair"
+    },
+    "printer": {
+      "role": "second CUPS scheduler acting as an IPP printer",
+      "localDriver": "Generic PostScript Printer (CUPS sample driver)",
+      "printerDriver": "Generic PDF Printer (cups-filters)",
+      "output": "file in the printer scheduler (pre-created; CUPS 2.4 does not create file: outputs)",
+      "connectTimeoutSeconds": 5
+    },
+    "fault": {
+      "kind": "printer-offline",
+      "how": "The printer-side CUPS scheduler was stopped while a job was waiting. The local CUPS stopped its own queue (stop-printer policy).",
+      "queueStoppedAfterMs": 6483,
+      "state": "stopped",
+      "reasons": [
+        "paused"
+      ],
+      "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
+      "jobs": [
+        {
+          "id": 2,
+          "condition": "waiting-for-queue"
+        }
+      ]
+    },
+    "checks": [
+      {
+        "name": "baseline-diagnosis",
+        "observed": {
+          "status": "diagnosed",
+          "state": "idle",
+          "accepting": true
+        },
+        "passed": true
+      },
+      {
+        "name": "baseline-test-print",
+        "observed": {
+          "status": "printed"
+        },
+        "passed": true
+      },
+      {
+        "name": "baseline-test-page-in-tray",
+        "observed": true,
+        "passed": true
+      },
+      {
+        "name": "fault-diagnosis",
+        "observed": {
+          "kind": "printer-offline",
+          "how": "The printer-side CUPS scheduler was stopped while a job was waiting. The local CUPS stopped its own queue (stop-printer policy).",
+          "queueStoppedAfterMs": 6483,
+          "state": "stopped",
+          "reasons": [
+            "paused"
+          ],
+          "message": "cfFilterChain: pdftops (PID 3708) exited with no errors.",
+          "jobs": [
+            {
+              "id": 2,
+              "condition": "waiting-for-queue"
+            }
+          ]
+        },
+        "passed": true
+      },
+      {
+        "name": "closed-diagnosis",
+        "observed": {
+          "state": "stopped",
+          "accepting": false,
+          "actions": {
+            "resume": true,
+            "accept": true,
+            "cancelCandidates": [
+              2
+            ],
+            "testPrint": false
+          }
+        },
+        "passed": true
+      },
+      {
+        "name": "stale-diagnosis-writes-nothing",
+        "observed": {
+          "status": "state-changed",
+          "writes": "none",
+          "state": "stopped",
+          "accepting": false
+        },
+        "passed": true
+      },
+      {
+        "name": "cancel-without-confirmation-deletes-nothing",
+        "observed": {
+          "status": "confirmation-required",
+          "commands": 0,
+          "jobs": 1
+        },
+        "passed": true
+      },
+      {
+        "name": "user-without-admin-rights-is-refused",
+        "observed": {
+          "status": "permission-denied",
+          "writes": "none",
+          "state": "stopped"
+        },
+        "passed": true
+      },
+      {
+        "name": "repair-read-back",
+        "observed": {
+          "status": "repaired",
+          "applied": [
+            "cupsenable",
+            "cupsaccept"
+          ],
+          "after": {
+            "state": "processing",
+            "accepting": true
+          }
+        },
+        "passed": true
+      },
+      {
+        "name": "waiting-job-reached-the-printer",
+        "observed": true,
+        "passed": true
+      },
+      {
+        "name": "test-print-completed",
+        "observed": {
+          "status": "printed",
+          "cupsJobState": "completed"
+        },
+        "passed": true
+      },
+      {
+        "name": "test-page-reached-the-tray",
+        "observed": true,
+        "passed": true
+      },
+      {
+        "name": "confirmed-cancel",
+        "observed": {
+          "status": "canceled",
+          "canceled": [
+            4
+          ],
+          "remaining": 0
+        },
+        "passed": true
+      },
+      {
+        "name": "resume-after-cancel",
+        "observed": {
+          "status": "repaired"
+        },
+        "passed": true
+      },
+      {
+        "name": "deleted-job-never-printed",
+        "observed": {
+          "printerJobsBefore": 3,
+          "printerJobsAfter": 3,
+          "inTray": false
+        },
+        "passed": true
+      },
+      {
+        "name": "final-state",
+        "observed": {
+          "state": "idle",
+          "accepting": true,
+          "jobs": 0
+        },
+        "passed": true
+      }
+    ],
+    "outputs": [
+      {
+        "job": "noah-waiting-job",
+        "arrived": true,
+        "bytes": 12523,
+        "sha256": "5632882f7abdb008e4fd488da804434f354d01f3a2aa7afa809c2e20f00f2914"
+      },
+      {
+        "job": "noah-test-2436c4c4",
+        "arrived": true,
+        "bytes": 12523,
+        "sha256": "d736fdcee0991e7867da544265262acc33b707bf533698bba9152f7fbb84877e"
+      },
+      {
+        "job": "noah-unwanted-job",
+        "arrived": false,
+        "bytes": 12523,
+        "sha256": "d736fdcee0991e7867da544265262acc33b707bf533698bba9152f7fbb84877e"
+      }
+    ],
+    "officialSimulator": {
+      "tool": "ippeveprinter (cups-ipp-utils)",
+      "usedHere": false,
+      "reason": "this kernel has no IPv6, and ippeveprinter stops with \"Unable to create IPv6 listener\""
+    }
+  }
+}
