@@ -17,6 +17,16 @@ void test('メニューの決まった行き先（/noah/…）は、全部、公
   for (const path of fixed) assert.equal(mainPageStatus(path), 200, path);
 });
 
+void test('the Home Ollama card opens model settings on the public site', async () => {
+  const home = readFileSync(new URL('../components/sky-marketplace.tsx', import.meta.url), 'utf8');
+  assert.ok(home.includes("selectedAi.id === 'ollama' ? '/noah/models'"));
+  const app = withMiniSite({ fetch: request => new Response(new URL(request.url).pathname) }, () => assert.fail('unexpected proxy'));
+  const response = await app.fetch(new Request('https://avoado.si/noah/models'));
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '/noah/models');
+  assert.equal(mainPageStatus('/noah/models/unknown'), 404);
+});
+
 void test('体調ノートの画面は公開終了し、下の知らない道は404を返す', () => {
   assert.equal(mainPageStatus('/noah/goals/health'), 410);
   assert.equal(mainPageStatus('/noah/goals/health/'), 410);
