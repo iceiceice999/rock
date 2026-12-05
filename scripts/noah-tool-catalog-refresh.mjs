@@ -5,7 +5,10 @@
 // 使い方（--experimental-strip-types が要る。lib の .ts を読むため）:
 //   node --experimental-strip-types scripts/noah-tool-catalog-refresh.mjs           本番で道具の一覧が出ていない系列だけ。表を出すだけ
 //   node --experimental-strip-types scripts/noah-tool-catalog-refresh.mjs --write   写しを data/noah-tool-catalog.json に書く
-//   --all（掲載中の全部の系列）・--ids a,b（その系列だけ）・--origin https://avoado.si
+//   --all（掲載中の全部の系列）・--ids a,b（その系列だけ）・--ids-file <file>（1 行 1 系列）・--origin https://avoado.si
+//   --capture-dir <Git の外の dir>  札付け（task 128 の 3 章）の採取も書く。握手で取れた全文の定義を、
+//     巡回の --capture-dir と同じ形（scripts/noah-local-capture.mjs。1 系列 1 ファイル、秘密に見える値は伏せる）で残し、
+//     取った時刻・道具の数・hash の表を <dir>/capture-log.json に書く。--resume は、採取が既にある系列の握手を飛ばす。
 //
 // 決まり:
 // - 道具は呼ばない。握手 → 初期化の通知 → 道具の一覧 → 閉じる、だけ（lib/noah-mouth-mcp-remote.ts の noahMcpHandshake。巡回と同じ名乗り）。
@@ -14,8 +17,9 @@
 //   本番の記録の hash（接続の計画の digest）と違う時も取り直すが、表に「台帳が新しい」と書く（本番が台帳を読み直すまで、写しは合わないことがある）。
 // - 写しは系列ごとに、新しい順に 2 つまで。本番の巡回が相手を確かめ直すのは 3〜7 日おきなので、取り直した直後は、本番の今の hash が 1 つ前の写しと合う事がある。
 // - 道具の説明は、提供者の説明の最初の 1 文を 160 文字まで（原文のまま）。秘密に見える文は載せない。入力・出力は項目名と型と必須かどうかだけ。
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+// - 同じ相手のサーバーへは同時に 1 つだけ。前の握手が終わってから 6.5 秒あける（task 146 の決まりと同じ）。全体でも同時に 4 つまで。
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const NOAH_CATALOG_PATH = 'data/noah-tool-catalog.json';
@@ -97,7 +101,13 @@ async function main(argv) {
   const flag = (name) => argv.includes(name);
   const value = (name) => { const at = argv.indexOf(name); return at >= 0 ? argv[at + 1] : undefined; };
   const origin = new URL(value('--origin') ?? 'https://avoado.si').origin;
-  const only = value('--ids')?.split(',').map((id) => id.trim()).filter(Boolean) ?? null;
+  const idsFile = value('--ids-file');
+  const only = idsFile
+    ? readFileSync(resolve(idsFile), 'utf8').split(/\r?\n/u).map((id) => id.trim()).filter(Boolean)
+    : value('--ids')?.split(',').map((id) => id.trim()).filter(Boolean) ?? null;
+  const captureDir = value('--capture-dir') ? resolve(value('--capture-dir')) : null;
+  const { createNoahLocalCaptureWriter, familyFileName } = captureDir ? await import('./noah-local-capture.mjs') : {};
+  const capture = captureDir ? createNoahLocalCaptureWriter(captureDir) : null;
   const [{ draftFromRegistry }, { canonicalJson, sha256Hex, looksLikeNoahSecret }, { createNoahGuardedFetch, noahMcpHandshake, noahMcpClose }] = await Promise.all([
     import('../lib/noah-intake-draft.ts'), import('../lib/noah-connect-requirements.ts'), import('../lib/noah-mouth-mcp-remote.ts'),
   ]);
@@ -136,6 +146,55 @@ async function main(argv) {
     headers: async () => ({ 'user-agent': `NoahBot/1 (+${origin}/noah/help#bot)` }),
   };
   const rows = [];
+  if (only) for (const id of only) if (!listed.some((item) => item.id === id)) rows.push({ id, listedTools: null, result: '掲載に無い', tools: null, registry: '' });
+  /** 系列 1 つ。row に結果を書く。 */
+  async function refreshOne(item, row) {
+    const name = item.id.replace(/^mcp-registry:/, '');
+    if (name === item.id) { row.result = '公式台帳の系列ではない'; return; }
+    if (capture && flag('--resume') && existsSync(join(captureDir, familyFileName(item.id)))) {
+      try {
+        const saved = JSON.parse(readFileSync(join(captureDir, familyFileName(item.id)), 'utf8')).series?.[0];
+        if (saved?.familyId === item.id && Array.isArray(saved.tools)) {
+          Object.assign(row, { result: '採取済み（使い回し）', tools: saved.tools.length, toolsSha256: saved.toolsSha256, capture: 'resumed' });
+          return;
+        }
+      } catch { /* 読めない採取は、取り直す */ }
+    }
+    const [plan, registry] = await Promise.all([
+      get(`${origin}/api/noah/connect-plan?agent=${encodeURIComponent(item.id)}`),
+      get(`https://registry.modelcontextprotocol.io/v0.1/servers/${encodeURIComponent(name)}/versions/latest`),
+    ]);
+    const record = noahCatalogRegistryRecord(registry.json?.server);
+    if (!record) { row.result = `台帳を読めない（${registry.status}）`; return; }
+    row.registry = plan.json?.digest === await sha256Hex(canonicalJson(record)) ? '本番と同じ' : '台帳が新しい';
+    const draft = await draftFromRegistry(record);
+    const url = draft.ok && draft.connect.mouth === 'mcp-remote' ? draft.connect.target?.url : null;
+    if (typeof url !== 'string') { row.result = '接続先が無い'; return; }
+    let handshake;
+    try { handshake = await noahMcpHandshake(url, { ...ctx, signal: AbortSignal.timeout(20_000) }); }
+    catch (error) { row.result = `握手が通らない（${error?.code ?? 'unreachable'}）`; return; }
+    await noahMcpClose(handshake.session, ctx).catch(() => {});
+    row.tools = handshake.tools.length;
+    row.toolsSha256 = handshake.toolsSha256;
+    row.at = new Date().toISOString();
+    if (!handshake.tools.length) { row.result = '道具が無い'; return; }
+    const entry = { toolsSha256: handshake.toolsSha256, tools: handshake.tools.map((tool) => noahCatalogDefinition(tool, looksLikeNoahSecret)) };
+    const merged = noahCatalogMerge(catalog.series[item.id], entry);
+    catalog.series[item.id] = merged.value;
+    row.result = !merged.changed ? '写しと同じ' : merged.added ? (row.tools === item.tools ? '足した' : '足した（数が本番と違う）') : '並べ替えた';
+    if (capture) {
+      // 一覧の系列は 1 件だけの系列なので、代表の候補は系列と同じ ID（lib/noah-intake-sync.ts が id,id で作る）。
+      try { row.capture = (await capture({ familyId: item.id, candidateId: item.id, toolsSha256: handshake.toolsSha256, tools: handshake.tools })).status; }
+      catch (error) { row.capture = `採取できない（${String(error?.message ?? error).slice(0, 80)}）`; }
+    }
+  }
+  // 同じ相手のサーバーへは、前の握手が終わってから 6.5 秒あけて、1 つずつ。
+  const hostChain = new Map();
+  const onHost = (host, work) => {
+    const mine = (hostChain.get(host) ?? Promise.resolve()).then(work);
+    hostChain.set(host, mine.catch(() => {}).then(() => pause(6_500)));
+    return mine;
+  };
   let index = 0;
   async function worker() {
     while (index < targets.length) {
@@ -143,28 +202,7 @@ async function main(argv) {
       const row = { id: item.id, listedTools: item.tools, result: '', tools: null, registry: '' };
       rows.push(row);
       try {
-        const name = item.id.replace(/^mcp-registry:/, '');
-        if (name === item.id) { row.result = '公式台帳の系列ではない'; continue; }
-        const [plan, registry] = await Promise.all([
-          get(`${origin}/api/noah/connect-plan?agent=${encodeURIComponent(item.id)}`),
-          get(`https://registry.modelcontextprotocol.io/v0.1/servers/${encodeURIComponent(name)}/versions/latest`),
-        ]);
-        const record = noahCatalogRegistryRecord(registry.json?.server);
-        if (!record) { row.result = `台帳を読めない（${registry.status}）`; continue; }
-        row.registry = plan.json?.digest === await sha256Hex(canonicalJson(record)) ? '本番と同じ' : '台帳が新しい';
-        const draft = await draftFromRegistry(record);
-        const url = draft.ok && draft.connect.mouth === 'mcp-remote' ? draft.connect.target?.url : null;
-        if (typeof url !== 'string') { row.result = '接続先が無い'; continue; }
-        let handshake;
-        try { handshake = await noahMcpHandshake(url, { ...ctx, signal: AbortSignal.timeout(20_000) }); }
-        catch (error) { row.result = `握手が通らない（${error?.code ?? 'unreachable'}）`; continue; }
-        await noahMcpClose(handshake.session, ctx).catch(() => {});
-        row.tools = handshake.tools.length;
-        if (!handshake.tools.length) { row.result = '道具が無い'; continue; }
-        const entry = { toolsSha256: handshake.toolsSha256, tools: handshake.tools.map((tool) => noahCatalogDefinition(tool, looksLikeNoahSecret)) };
-        const merged = noahCatalogMerge(catalog.series[item.id], entry);
-        catalog.series[item.id] = merged.value;
-        row.result = !merged.changed ? '写しと同じ' : merged.added ? (row.tools === item.tools ? '足した' : '足した（数が本番と違う）') : '並べ替えた';
+        await onHost(item.host ?? item.id, () => refreshOne(item, row));
       } catch (error) {
         row.result = `失敗（${String(error?.message ?? error).slice(0, 80)}）`;
       }
@@ -172,9 +210,16 @@ async function main(argv) {
   }
   await Promise.all(Array.from({ length: 4 }, worker));
   rows.sort((a, b) => (a.id < b.id ? -1 : 1));
-  for (const row of rows) console.log([row.id, row.result, `本番 ${row.listedTools} 個・取得 ${row.tools ?? '-'} 個`, row.registry].filter(Boolean).join('\t'));
+  for (const row of rows) console.log([row.id, row.result, `本番 ${row.listedTools} 個・取得 ${row.tools ?? '-'} 個`, row.registry, row.capture && `採取 ${row.capture}`].filter(Boolean).join('\t'));
   const count = (pattern) => rows.filter((row) => pattern.test(row.result)).length;
-  console.log(`対象 ${targets.length} 系列（掲載 ${listed.length}）: 足した ${count(/^足した$/)}・足した（数が本番と違う）${count(/数が本番と違う/)}・写しと同じ ${count(/写しと同じ/)}・取れなかった ${rows.length - count(/^足した|写しと同じ|並べ替えた/)}`);
+  console.log(`対象 ${targets.length} 系列（掲載 ${listed.length}）: 足した ${count(/^足した$/)}・足した（数が本番と違う）${count(/数が本番と違う/)}・写しと同じ ${count(/写しと同じ/)}・採取済み ${count(/^採取済み/)}・取れなかった ${rows.length - count(/^足した|写しと同じ|並べ替えた|採取済み/)}`);
+  if (captureDir) {
+    const captured = rows.filter((row) => ['written', 'resumed'].includes(row.capture)).length;
+    mkdirSync(captureDir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(captureDir, 'capture-log.json'), `${JSON.stringify({ schema: 'noah-label-capture-log/1', origin, at: new Date().toISOString(),
+      rows: rows.map(({ id, listedTools, tools, toolsSha256, result, registry, capture: status, at }) => ({ id, listedTools, tools, toolsSha256: toolsSha256 ?? null, result, registry, capture: status ?? null, at: at ?? null })) })}\n`, { mode: 0o600 });
+    console.log(`採取: ${captured} 系列（${join(captureDir, 'capture-log.json')}）`);
+  }
   if (flag('--write')) {
     catalog.source = `Noah production tools/list handshake catalog refresh, ${new Date().toISOString().slice(0, 10)} (scripts/noah-tool-catalog-refresh.mjs)`;
     writeFileSync(path, noahCatalogText(catalog));
