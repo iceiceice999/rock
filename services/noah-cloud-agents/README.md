@@ -8,6 +8,8 @@ rootで `npm ci --ignore-scripts`、このディレクトリで固定Wranglerの
 
 Workers Freeの旧accountへ `noah-free-cloud-agents` を配置する。Noahのsecretと同じ `NOAH_CLOUD_KEY`、Sitesへ `NOAH_CLOUD_URL=https://noah-free-cloud-agents.mr-kirin999.workers.dev` と `NOAH_CLOUD_MODE=free` を設定し、検証を通した6種の対応範囲だけを公開する。URL/keyだけで有効化せず、必ずmodeも同時設定する。通常のAgent実行では入力した本文を実モデルへ送信し、元のWorkに保存する。開発相談 `action:chat` は例外で、本文・返答をWorkやJOBS/CONNECTIONSへ保存しない。追加の課金・Gateway・有料モデルは使わない。
 
+自分用Agentの文章整理と計画の下書きには、署名付きの `personal-text` を使う。仕事ごとに渡した入力と保存版の設計からモデルが本文を返す。返答は既存のcallbackで本人のWorkに保存する。外部の道具やファイルを求める仕事は別の接続を使う。
+
 使ったモデルの量で数える（全体 8,000 neuron/UTC日・本人 2,400・1 件 1,200。`NOAH_CLOUD_DAILY_NEURONS` で全体を下げられる）・件数の上限は全体60件/本人12件・同時2件・モデル4回/応答1024tokens・入力32768bytes、既存240秒/成果上限を保持。Cloudflareの共有無料枠が先に尽きた場合もエラーで停止する。alarmが仕事を開始し、結果だけを既存callbackへ送る。停止は以後のモデル/Tool開始とlate結果の採用を閉じる。すでに提供元が開始したモデル計算の物理中断は保証しない。
 
 検証はrootで `node --experimental-strip-types --test tests/noah-free-cloud.test.mjs tests/noah-cloud-runtime.test.mjs tests/noah-cloud-api.test.mjs`。公式本体・SQLite alarm・呼出と停止競合・期限・隔離・配布版・実成果hashを検査する。旧コンテナ版は以下に残し、追加料金なしの依頼では配備しない。

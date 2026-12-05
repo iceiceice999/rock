@@ -41,6 +41,11 @@ export type EveToolBuildInput = {
   storeUrl?: string | null;
   /** 販売者の表示（名前・問い合わせ先・特定商取引法の表示の URL）。 */
   seller?: { name: string; contactUrl: string; legalUrl: string } | null;
+  /**
+   * 会社のサイトに並べて出す時の設定。base は道具の一覧の場所（例: '/tools'）、configUrl は売る設定を返す入口。
+   * この時、入口のページのリンクは base から始まる形になり、値段・買う行き先・販売者は、開いた時にサイトから読む。
+   */
+  hosted?: { base: string; configUrl: string } | null;
 };
 export type EveToolListing = {
   name: Both; summary: Both; purpose: Both; description: Both; privacy: Both;
@@ -191,7 +196,8 @@ function listingFor(input: EveToolBuildInput, free: { freeUses: number; periodMs
 // 入口のページ
 // ---------------------------------------------------------------------------
 
-const SITE_CSS = `:root{color-scheme:light dark;--bg:#ffffff;--fg:#1d1d1f;--muted:#5f6368;--line:#d9dde3;--accent:#1f4e79;--accent-fg:#ffffff}
+/** 入口のページの見た目。一覧・販売者の表示のページでも同じ物を使う。 */
+export const EVE_TOOL_SITE_CSS = `:root{color-scheme:light dark;--bg:#ffffff;--fg:#1d1d1f;--muted:#5f6368;--line:#d9dde3;--accent:#1f4e79;--accent-fg:#ffffff}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--fg:#eceff3;--muted:#a7adb6;--line:#2c3138;--accent:#7fb2e5;--accent-fg:#0b1220}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
 .page{max-width:680px;margin:0 auto;padding:16px}.page h1{font-size:26px;line-height:1.4;margin:8px 0 12px}.page h2{font-size:20px;margin:32px 0 8px}
@@ -203,6 +209,13 @@ const SITE_CSS = `:root{color-scheme:light dark;--bg:#ffffff;--fg:#1d1d1f;--mute
 function sitePage(input: EveToolBuildInput, listing: EveToolListing, free: { freeUses: number; periodMs: number }, lang: Lang, variant: EveToolVariant | null, depth: number): string {
   const { tool, sources } = input;
   const up = '../'.repeat(depth);
+  const hosted = input.hosted ?? null;
+  /** 道具の中の場所（'' = 日本語の入口、'en/'、't/<名前>/'、'app/app.js' など）への行き先。 */
+  const to = (target: string) => (hosted ? `${hosted.base}/${tool.id}/${target}`.replace(/\/+$/u, '') : `${up}${target}`);
+  const here = variant ? `t/${variant.id}/` : '';
+  const H = lang === 'ja'
+    ? { hub: '小さな道具の一覧', legal: '販売者の表示', other: 'English', price: (free: string) => `販売を始めるまでは、回数の上限なしで無料です。販売を始めた後は、${free} それより多く使う時は有料です。今の状態と値段は、「販売者の表示」のページに出ます。` }
+    : { hub: 'All small tools', legal: 'Seller information', other: '日本語', price: (free: string) => `Until sales start, it is free with no limit. After sales start: ${free} More uses need the paid plan. The current status and price are on the “Seller information” page.` };
   const title = variant ? `${variant.label[lang]} | ${listing.name[lang]}` : `${listing.name[lang]} | ${lang === 'ja' ? tool.job : listing.purpose.en}`;
   const heading = variant ? variant.label[lang] : listing.name[lang];
   const web = sources.meta.web;
@@ -217,13 +230,15 @@ function sitePage(input: EveToolBuildInput, listing: EveToolListing, free: { fre
     variant ? `<h2>${L.example}</h2><div class="example"><p><strong>${L.before}:</strong> ${esc(variant.sample)}</p><p><strong>${L.after}:</strong> ${esc(variant.result)}</p></div>` : '',
     web ? `<p class="note">${L.here}</p><div class="box"><main class="app" id="app"></main></div>` : '',
     `<h2>${L.how}</h2><ol>${NOAH_TOOL_COPY[tool.id].steps[lang].map((step) => `<li>${esc(step)}</li>`).join('')}</ol>`,
-    `<h2>${L.price}</h2><p>${priceLines(input, free, lang).map(esc).join(' ')}</p>`,
+    `<h2>${L.price}</h2><p>${hosted ? esc(H.price(freeLine(free, lang))) : priceLines(input, free, lang).map(esc).join(' ')}</p>`,
     `<h2>${L.ext}</h2>`,
     https(input.storeUrl) ? `<p><a class="cta" href="${esc(input.storeUrl as string)}" rel="noopener">${L.install}</a></p>` : `<p class="note">${L.soon}</p>`,
     `<h2>${L.perms}</h2><ul>${listing.permissions.map((item) => `<li><code>${esc(item.permission)}</code>: ${esc(item.reason[lang])}</li>`).join('')}</ul>`,
     `<h2>${L.privacy}</h2><p>${esc(listing.privacy[lang])}</p>`,
-    variants.length ? `<h2>${L.other}</h2><ul>${variants.filter((other) => other.id !== variant?.id).map((other) => `<li><a href="${up}${lang === 'en' ? 'en/' : ''}t/${esc(other.id)}/">${esc(other.label[lang])}</a></li>`).join('')}</ul>` : '',
-    input.seller
+    variants.length ? `<h2>${L.other}</h2><ul>${variants.filter((other) => other.id !== variant?.id).map((other) => `<li><a href="${esc(to(`${lang === 'en' ? 'en/' : ''}t/${other.id}/`))}">${esc(other.label[lang])}</a></li>`).join('')}</ul>` : '',
+    hosted
+      ? `<footer><p><a href="${esc(hosted.base)}${lang === 'en' ? '/en' : ''}">${H.hub}</a> / <a href="${esc(hosted.base)}${lang === 'en' ? '/en' : ''}/legal">${H.legal}</a> / <a href="${esc(to(`${lang === 'en' ? '' : 'en/'}${here}`))}">${H.other}</a></p></footer>`
+      : input.seller
       ? `<footer><p>${L.seller}: ${esc(input.seller.name)} / <a href="${esc(input.seller.contactUrl)}">${L.contact}</a> / <a href="${esc(input.seller.legalUrl)}">${L.legal}</a></p></footer>`
       : `<footer><p>${L.dev}</p></footer>`,
   ].filter(Boolean).join('\n');
@@ -234,13 +249,13 @@ function sitePage(input: EveToolBuildInput, listing: EveToolListing, free: { fre
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${input.mode === 'dev' ? '<meta name="robots" content="noindex">\n' : ''}<title>${esc(title)}</title>
 <meta name="description" content="${esc(variant ? `${variant.label[lang]}。${listing.summary[lang]}` : listing.summary[lang])}">
-${web ? `<link rel="stylesheet" href="${up}app/style.css">\n` : ''}<style>${SITE_CSS}</style>
+${web ? `<link rel="stylesheet" href="${esc(to('app/style.css'))}">\n` : ''}<style>${EVE_TOOL_SITE_CSS}</style>
 </head>
 <body>
 <div class="page">
 ${body}
 </div>
-${web ? `<script type="module" src="${up}app/app.js"></script>\n` : ''}</body>
+${web ? `<script type="module" src="${esc(to('app/app.js'))}"></script>\n` : ''}</body>
 </html>
 `;
 }
@@ -251,6 +266,25 @@ ${web ? `<script type="module" src="${up}app/app.js"></script>\n` : ''}</body>
 
 const buildJs = (config: Record<string, unknown>) => `/** 作る側が書いた設定（手で直さない）。 */\nexport const BUILD = ${JSON.stringify(config, null, 2)};\n`;
 
+/** 会社のサイトに並べる版の設定。売る設定がそろうまでは、無料の線を置かない（買えないのに止める事をしない）。 */
+const hostedBuildJs = (config: Record<string, unknown>, configUrl: string) => `/** 作る側が書いた設定（手で直さない）。売る設定は、開いた時にサイトから読む。 */
+const base = ${JSON.stringify(config, null, 2)};
+let sales = { selling: false };
+try {
+  const response = await fetch(${JSON.stringify(configUrl)}, { cache: 'no-store' });
+  if (response.ok) sales = await response.json();
+} catch {
+  // 読めない時は、無料のまま動かす。
+}
+const selling = sales && sales.selling === true && sales.license && typeof sales.license.checkoutUrl === 'string' && typeof sales.license.verifyUrl === 'string';
+export const BUILD = {
+  ...base,
+  paywall: Boolean(selling),
+  priceLabel: selling ? sales.priceLabel ?? null : null,
+  license: selling ? { checkoutUrl: sales.license.checkoutUrl, verifyUrl: sales.license.verifyUrl } : null,
+};
+`;
+
 export function eveBuildSmallTool(input: EveToolBuildInput): EveToolBuild {
   const { tool, sources, mode } = input;
   const problems: string[] = [];
@@ -259,6 +293,7 @@ export function eveBuildSmallTool(input: EveToolBuildInput): EveToolBuild {
   if (!tool.engine || tool.engine !== sources.meta.id) throw new Error(`「${tool.id}」の中身（${tool.engine ?? 'なし'}）と、渡された部品（${sources.meta.id}）が合いません。`);
   if (!/^\d+\.\d+\.\d+$/u.test(input.version)) throw new Error('版は「1.2.3」の形で書きます。');
   const free = input.free ?? NOAH_TOOL_FREE_DEFAULT;
+  if (input.hosted && (!/^\/[a-z0-9/-]*[a-z0-9]$/u.test(input.hosted.base) || !/^\/[A-Za-z0-9/_-]+$/u.test(input.hosted.configUrl))) throw new Error('会社のサイトに並べる時の場所は、「/tools」のように / から始めます。');
   if (!Number.isSafeInteger(free.freeUses) || free.freeUses < 1 || !Number.isSafeInteger(free.periodMs) || free.periodMs < 0) throw new Error('無料の回数は 1 以上、戻る間隔は 0 以上の整数です。');
   const listing = listingFor(input, free);
   const license = input.license ?? null;
@@ -303,7 +338,7 @@ export function eveBuildSmallTool(input: EveToolBuildInput): EveToolBuild {
   };
   if (sources.meta.web) {
     for (const [name, value] of Object.entries(code)) site[`app/${name}`] = value;
-    site['app/build.js'] = buildJs(config(true));
+    site['app/build.js'] = input.hosted ? hostedBuildJs(config(true), input.hosted.configUrl) : buildJs(config(true));
     for (const variant of sources.variants ?? []) {
       if (!/^[a-z0-9-]+$/u.test(variant.id)) throw new Error(`入口の名前の形が違います（${variant.id}）。`);
       site[`t/${variant.id}/index.html`] = sitePage(input, listing, free, 'ja', variant, 2);
@@ -339,7 +374,7 @@ export function eveCheckToolBuild(args: { tool: NoahSmallTool; mode: 'dev' | 're
     if (/\beval\s*\(|new\s+Function\s*\(/u.test(value)) problems.push(`${name}: 文字をコードとして動かす書き方があります。`);
     if (/<script[^>]+src=["']?https?:/iu.test(value) || /\bimport\s*\(?\s*["']https?:/u.test(value) || /\bfrom\s+["']https?:/u.test(value)) problems.push(`${name}: 外のコードを読んでいます。`);
   }
-  if (mode === 'release') {
+  if (mode === 'release' && !input.hosted) {
     if (!input.license || !https(input.license.checkoutUrl) || !https(input.license.verifyUrl)) problems.push('売る版には、決済の行き先と、鍵の確かめ先（どちらも https）が要ります。');
     if (!input.priceLabel?.ja || !input.priceLabel?.en) problems.push('売る版には、値段の表示（日本語と英語）が要ります。');
     if (!input.seller || !input.seller.name || !https(input.seller.contactUrl) || !https(input.seller.legalUrl)) problems.push('売る版の入口のページには、販売者の名前・問い合わせ先・特定商取引法の表示の URL が要ります。');

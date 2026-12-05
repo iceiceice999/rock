@@ -6,7 +6,7 @@ import type { WorkJob } from '@/lib/workflow';
 import type { NoahFile } from '@/lib/noah-execution';
 import styles from './noah-agent-catalog.module.css';
 import NoahOperationPanel from './noah-operation-panel';
-import { noahModel } from '@/lib/noah-model-catalog.mjs';
+import { noahModel, NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE } from '@/lib/noah-model-catalog.mjs';
 
 type Execution = { model: string; providerModel?: string; capability: string; limits: { seconds: number; modelCalls: number } };
 export const noahExecutionLabels: Record<string, string> = { queued: '実行待ち', running: 'Agentが処理しています', returned: '結果を受け取りました', failed: '実行できませんでした', cancelled: '停止しました', unknown: '結果を確認できません' };
@@ -29,6 +29,10 @@ export default function NoahExecutionPanel({ id, scope, execution }: { id: strin
   const [prompt, setPrompt] = useState(''), [jobs, setJobs] = useState<WorkJob[]>([]), [error, setError] = useState(''), [pollError, setPollError] = useState(''), [pending, setPending] = useState(false), [tick, setTick] = useState(0);
   const [providerConsent, setProviderConsent] = useState(false);
   const ownCodex = execution?.model === 'codex-account';
+  // task 147: an unfiltered model runs only after the owner reads the notice; consent is recorded per model version.
+  const unfilteredModel = execution ? noahModel(execution.model) as { digest: string; unfiltered?: boolean } | undefined : undefined;
+  const unfiltered = Boolean(unfilteredModel?.unfiltered);
+  const [modelConsent, setModelConsent] = useState(false);
   const anicca = id === 'anicca';
   const intent = useRef<{ id: string; prompt: string } | null>(null), busy = useRef(false);
   useEffect(() => {
@@ -47,10 +51,16 @@ export default function NoahExecutionPanel({ id, scope, execution }: { id: strin
     }, 10000);
   }, [id, scope, tick]);
   async function action(stopId?: string) {
-    if (busy.current || !scope || (!stopId && ownCodex && !providerConsent)) return;
+    if (busy.current || !scope || (!stopId && ((ownCodex && !providerConsent) || (unfiltered && !modelConsent)))) return;
     busy.current = true; setPending(true); setError('');
     if (!stopId && (!intent.current || intent.current.prompt !== prompt)) intent.current = { id: crypto.randomUUID(), prompt };
     try {
+      if (!stopId && unfiltered && execution && unfilteredModel) {
+        const consent = await fetch('/__noah/models', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
+          body: JSON.stringify({ action: 'prepare', model: execution.model, digest: unfilteredModel.digest, accepted: true, consent: NOAH_UNFILTERED_CONSENT }) });
+        const reply = await consent.json() as { ownerScope?: string; error?: string };
+        if (!consent.ok || reply.ownerScope !== scope) throw new Error(reply.error || '注意への同意を記録できません。');
+      }
       const response = await fetch(`/__noah/executions${stopId ? `/${stopId}/stop` : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(stopId ? {} : { ...intent.current, agentId: id, ...(ownCodex ? { providerConsent: 'codex-account/1' } : {}) }) });
       const data = await response.json() as { ownerScope?: string; error?: string };
       if (!response.ok || data.ownerScope !== scope) throw new Error(data.error || '実行の受付を確認できません。');
@@ -63,9 +73,10 @@ export default function NoahExecutionPanel({ id, scope, execution }: { id: strin
     <h2>このAgentに仕事を頼む</h2>
     {execution ? <><p>{execution.capability}</p><p>{ownCodex ? `本人のCodex（${execution.providerModel || '設定済みモデル'}）を使用。1依頼最大${execution.limits.seconds}秒。契約の利用枠を消費します。料金は未計測です。` : <>{execution.model === 'none' ? 'モデルを使わずコードを実行します。' : `このMacの ${noahModel(execution.model)?.name || execution.model} を使用。`}1回最大{execution.limits.seconds}秒{execution.model === 'none' ? '' : `・モデル${execution.limits.modelCalls}回`}、API利用料0円。</>}</p>
       <label htmlFor={`request-${id}`}>依頼内容</label><textarea id={`request-${id}`} value={prompt} maxLength={3000} rows={5} style={{ width: '100%', boxSizing: 'border-box', padding: 12 }} placeholder={anicca ? '例：毎週金曜に資料を整理するための30分の作業計画を日本語で作って（16文字以上）' : '例：Pythonで税込価格を計算する関数を作り、price.pyに保存して'} onChange={e => setPrompt(e.target.value)} />
+      {unfiltered && <div role="note" aria-label="制限の少ないモデルの注意"><p><strong>制限の少ないモデル（無検閲）</strong></p><ul>{NOAH_UNFILTERED_NOTICE.map(line => <li key={line}>{line}</li>)}</ul><label><input type="checkbox" checked={modelConsent} onChange={e => setModelConsent(e.target.checked)} />注意を読み、同意します</label></div>}
       {ownCodex && <label><input type="checkbox" checked={providerConsent} onChange={e => setProviderConsent(e.target.checked)} />依頼と作業結果をOpenAIへ送り、本人のCodexの利用枠を使うことを確認しました。</label>}
-      <div className={styles.actions}><button className={styles.primary} disabled={!prompt.trim() || (anicca && prompt.trim().length < 16) || pending || Boolean(pollError) || jobs.some(active) || (ownCodex && !providerConsent)} onClick={() => void action()}>{anicca ? 'Aniccaへ依頼して実行' : ownCodex ? 'Codexへ依頼して実行' : '依頼して実行'}</button>
-      {!jobs.some(active) && <button disabled={pending} onClick={() => { intent.current = null; setPrompt(''); setProviderConsent(false); }}>新しい依頼にする</button>}</div>
+      <div className={styles.actions}><button className={styles.primary} disabled={!prompt.trim() || (anicca && prompt.trim().length < 16) || pending || Boolean(pollError) || jobs.some(active) || (ownCodex && !providerConsent) || (unfiltered && !modelConsent)} onClick={() => void action()}>{anicca ? 'Aniccaへ依頼して実行' : ownCodex ? 'Codexへ依頼して実行' : '依頼して実行'}</button>
+      {!jobs.some(active) && <button disabled={pending} onClick={() => { intent.current = null; setPrompt(''); setProviderConsent(false); setModelConsent(false); }}>新しい依頼にする</button>}</div>
       <p className={styles.muted}>{ownCodex ? '認証は公式Codexに保持し、Agentのコマンドは専用Linux作業領域で処理します。本人の画面・ブラウザ・ファイルは操作しません。' : '専用の作業領域で処理します。Mac内のファイルやアカウントにはアクセスせず、外部送信・購入は行いません。'}画面を閉じても処理は続きますが、MacとNoahの起動が必要です。</p>
       <p className={styles.muted}>処理中も他の画面へ移動できます。このMacでの仕事は同時に1件ずつ進みます。Macの負荷が気になるときは、実行中の仕事を停止できます。</p></> : <p>上で接続すると依頼できます。保存済みの実行結果は下で確認できます。</p>}
     <NoahOperationPanel key={`${scope}/${id}`} id={id} scope={scope} prompt={prompt} connected={Boolean(execution)} ownCodex={ownCodex} providerConsent={providerConsent} />

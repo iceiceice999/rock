@@ -1,0 +1,41 @@
+/* 色と角の丸みは、Noah の登録の画面（components/noah-registration.module.css）に合わせる。 */
+:root {
+  --text: #202024; --muted: #71717a; --line: #e8e5ee; --action: #a14206; --panel: #fff; --page: #faf9f7; --on-action: #fff; --warn: #fff4e5;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --text: #f4f4f5; --muted: #a1a1aa; --line: #34343a; --action: #ffb779; --panel: #1f1f23; --page: #17171a; --on-action: #2a1300; --warn: #3a2a14; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.7 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: var(--text); background: var(--page); overflow-wrap: anywhere; }
+body.popup { width: 360px; }
+main { padding: 16px; }
+body.options main { max-width: 640px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 17px; line-height: 1.4; margin: 0; }
+body.options h1 { font-size: 26px; margin-bottom: 8px; }
+h2 { font-size: 14px; margin: 20px 0 8px; }
+h2.flush { margin-top: 0; }
+p { margin: 8px 0; }
+ul { margin: 8px 0; padding-left: 1.3em; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button { font: inherit; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--action); cursor: pointer; }
+button.primary { width: 100%; background: var(--action); color: var(--on-action); border-color: var(--action); font-weight: 650; margin-top: 12px; }
+button.small { padding: 4px 12px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:is(button, input, a):focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.switch { min-width: 72px; font-weight: 650; }
+.switch[aria-checked="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.card.warn { background: var(--warn); }
+.item { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.item:first-of-type { border-top: 0; }
+.item .value { font-weight: 650; }
+.item .actions { display: flex; gap: 6px; }
+label.field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+input[type=text] { font: inherit; width: 100%; min-height: 46px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+input[aria-invalid="true"] { border-color: #c62828; }
+.error { color: #c62828; font-size: 12.5px; }
+@media (prefers-color-scheme: dark) { .error { color: #ff8a80; } input[aria-invalid="true"] { border-color: #ff8a80; } }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; }
+.check input { width: 20px; height: 20px; margin-top: 2px; }

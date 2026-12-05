@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createEveInteractionSession, type EveWorkReference, type EveWorkPort, type EveInteractionState } from '@/lib/rockstar-eve-interaction';
-import { startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
+import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { createEveVoice, eveLocalSynth } from '@/lib/eve-voice';
 
 export default function EveInteractionPanel({ work, connected, pendingKey, executionNotice, preparesAgent = true, onPhase, previewRole, textFirst = false, savedWork = [], loadSavedWork }: { textFirst?: boolean; loadSavedWork?: (cursor:string)=>Promise<{references:EveWorkReference[];cursor:string|null}>; savedWork?: EveWorkReference[]; work: EveWorkPort; connected: boolean; pendingKey?: string; executionNotice: string; preparesAgent?: boolean; onPhase?: (phase: EveInteractionState['phase']) => void; previewRole?: (input: string) => {name: string; instructions: string} | null }) {
@@ -67,6 +67,14 @@ export default function EveInteractionPanel({ work, connected, pendingKey, execu
     {loadSavedWork&&<div><button type="button" disabled={loadingHistory||historyCursor===null} onClick={()=>void loadHistory()}>以前の端末実行を50件ずつ読む</button>{historyCursor!==undefined&&<button type="button" disabled={loadingHistory} onClick={()=>void loadHistory(true)}>端末実行履歴の最初から読む</button>}<p>この一覧は読込時点の記録です。選ぶと同じ仕事を読み直します。表示は1ページずつで、再実行はしません。</p>{historyCursor===null&&<p>この会話の端末実行履歴を最後まで読みました。</p>}</div>}
     {(savedWork.length>0||olderWork.length>0)&&<div><h3>保存済みの仕事を引き継ぐ</h3><p>今選んでいる担当・AI・実行先と一致する仕事です。読み直すだけで、再実行しません。</p>{[...savedWork,...olderWork.filter(ref=>!savedWork.some(saved=>saved.id===ref.id))].map(ref=><button key={ref.id} type="button" disabled={!['disabled','standby'].includes(state.phase)} onClick={()=>void controller.current?.resume(ref)}>同じ仕事を確認：{ref.input.slice(0,80)}</button>)}</div>}
     {error && <p role="alert">{error}</p>}
+    {/未準備/u.test(error) && <p><button type="button" onClick={() => void (async () => {
+      // 本人が押した時だけ、Chrome に日本語の端末内の聞き取りのデータを入れてもらう。話した音声は外へ出ない。数分かかることがある。
+      setError('日本語の端末内音声認識が未準備です。Chrome が音声データを入れています。数分かかることがあります。');
+      const result = await installMiniLocalSpeech((window as unknown as { SpeechRecognition?: LocalSpeechConstructor }).SpeechRecognition);
+      if (!mounted.current) return;
+      if (result === 'installed') { setError(''); void start(); }
+      else setError(result === 'unsupported' ? 'このブラウザーでは、日本語の音声データを入れられません。文字で頼んでください。' : '日本語の音声データを入れられませんでした。通信とブラウザーの設定を確かめて、もう一度押してください。');
+    })()}>日本語の音声データを入れる</button> Chrome が、聞き取りのデータをこの端末に入れます。話した音声は端末の外へ出ません。</p>}
     {state.phase === 'review' && <><p>依頼：{state.request}</p>{role&&<><h3>作成する担当：{role.name}</h3><details><summary>この担当の役割を確認</summary><p style={{whiteSpace:'pre-wrap'}}>{role.instructions}</p></details></>}<p>{executionNotice}</p><button type="button" disabled={!connected} onClick={() => void controller.current?.confirm()}>{preparesAgent ? 'この内容で担当を作り、実行する' : 'この内容を選んだ担当で実行する'}</button></>}
     {['running', 'result', 'unknown', 'stopping'].includes(state.phase) && <button type="button" onClick={() => void controller.current?.stop()}>この会話を終えて、停止を確認する</button>}
     {state.result && <div><h3>担当からの成果</h3><p style={{ whiteSpace: 'pre-wrap' }}>{state.result}</p><p>同じ仕事は下の成果一覧から確認・保存できます。</p></div>}
