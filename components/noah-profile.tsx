@@ -18,6 +18,7 @@ import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
+import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
 import NoahProfileAgents from './noah-profile-agents';
 import { NoahProfileHero } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
@@ -64,19 +65,26 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
     {state.profile && <NoahProfileAgents key={`agents:${state.profile.ownerScope}`} ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+    <div className={styles.profileLinks}>
+      <section className={styles.portfolioPanel}>
+        <h2>{t('Agentエンジニアリング')}</h2>
+        <Link href="/noah/engineering" className={styles.usageSummary}>
+          <p>{t('自分のAgentを作る')}</p><Plus size={17} aria-hidden="true" />
+        </Link>
+        <Link href="/noah/agents/new" className={styles.usageSummary}>{t('Agentを追加')}</Link>
+      </section>
+      <section className={styles.portfolioPanel}>
+        <h2>{t('利用状況・クラウド')}</h2>
+        <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
+          {usageMeter && resetTime ? <>
+            <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
+            <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
+          </> : <p>{t('利用状況とクラウド明細')}</p>}
+        </Link>
+      </section>
+    </div>
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
-    <div className={styles.profileLinks}>
-      <Link href="/noah/engineering" className={styles.usageSummary}>
-        <p>{t('自分のAgentを作る')}</p><Plus size={17} aria-hidden="true" />
-      </Link>
-      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
-        {usageMeter && resetTime ? <>
-          <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
-          <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
-        </> : <p>{t('利用状況・クラウド')}</p>}
-      </Link>
-    </div>
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
       <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
       <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
@@ -110,6 +118,10 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
   const {t,locale}=useNoahLocale();
 
   const [notice,setNotice]=useState('');
+  // Apple・Google から入った名前とメールは、入力欄に入れるだけ。保存は「同意して保存」を押した時（入力欄の今の値を FormData で読む）。
+  // 入力欄は state を持たないので、入った欄だけ key を変えて、その値で入れ直す。
+  const [identity,setIdentity]=useState<{values:NoahIdentityFillValues;version:number}>({values:{},version:0});
+  const fillIdentity=(values:NoahIdentityFillValues)=>{setIdentity(previous=>({values:{...previous.values,...(values.name?{name:values.name}:{}),...(values.email?{email:values.email}:{})},version:previous.version+1}));setNotice('');};
   const fileInput=useRef<HTMLInputElement>(null);
   useEffect(()=>{const input=fileInput.current;input?.addEventListener('cancel',cancelFileSelection);return()=>input?.removeEventListener('cancel',cancelFileSelection);},[cancelFileSelection]);
   const groups=[...new Set(Object.values(NOAH_PROFILE_FIELDS).map(f=>f.group))];
@@ -128,6 +140,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
       <summary>{t('eSIM・Agent登録での情報の再利用について')}</summary>
       {PROFILE_CONSENT_DETAILS.map(section=><p key={section.title}><strong>{t(section.title)}</strong><br/>{t(section.text)}</p>)}
     </details>
+    {profile.available&&<NoahIdentityFill ownerScope={profile.ownerScope} returnTo={NOAH_PROFILE_DATA_HREF} onFill={fillIdentity} disabled={busy}/>}
     <form autoComplete="on" onInput={() => setNotice('')} onSubmit={async event => {
       event.preventDefault();
       setNotice('');
@@ -152,17 +165,19 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
           {group === '基本情報' && <p className={styles.autofillHint} id="noah-profile-autofill-hint">{t('入力欄を選び、Safariの「連絡先を自動入力」やChromeの候補から氏名・住所・電話番号・メールを入れられます。内容を確認してから保存してください。')}</p>}
           {locked&&<p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p>}
           <div className={styles.inputs}>{entries.map(([key, field]) => {
+            // Apple・Google から入った値（名前とメールだけ）。入った欄は、その値で入れ直す。
+            const filled = key === 'name' || key === 'email' ? identity.values[key] : undefined;
             const attributes = {
               name: key,
               id: `noah-profile-${key}`,
               autoComplete: field.autocomplete,
               maxLength: field.max,
-              ...(locked ? { readOnly: true, value: profile.fields[key] ?? '' } : { defaultValue: profile.fields[key] ?? '' }),
+              ...(locked ? { readOnly: true, value: profile.fields[key] ?? '' } : { defaultValue: filled ?? profile.fields[key] ?? '' }),
             };
             return <label key={key}>
               {t(field.label)}
               {key === 'address' || key === 'bio' || key === 'skills' ? <textarea {...attributes} rows={key === 'address' ? 2 : 3}/> :
-                <input {...attributes} aria-describedby={key === 'name' ? 'noah-profile-autofill-hint' : undefined}
+                <input key={filled === undefined ? key : `${key}:${identity.version}`} {...attributes} aria-describedby={key === 'name' ? 'noah-profile-autofill-hint' : undefined}
                   type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : key === 'birthDate' || key === 'identityExpiry' ? 'date' : 'text'}/>}
             </label>;
           })}</div>

@@ -4,12 +4,13 @@
  */
 import type { AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
 import type { AutofillKey, AutofillTier } from '../../../lib/noah-autofill-fields.ts';
-import { type AutofillSkip, autofillOriginSecure, planAutofill } from '../../../lib/noah-autofill-plan.ts';
+import { type AutofillSkip, autofillNoahOwnOrigin, autofillOriginSecure, planAutofill } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { getSettings, getVault } from './storage.ts';
+import { getCompanionVault } from './companion.ts';
 
 export type FillResult =
-  | { ok: false; reason: 'off' | 'unsupported' | 'no-form' }
+  | { ok: false; reason: 'off' | 'unsupported' | 'no-form' | 'noah' }
   | {
       ok: true;
       host: string;
@@ -39,7 +40,10 @@ const TELL: AutofillSkip[] = ['no-data', 'needs-roman', 'no-option', 'format-unk
 export async function planForm(origin: string, fields: readonly AutofillFieldSignals[], tier: AutofillTier): Promise<FormPlan | null> {
   const settings = await getSettings();
   if (!settings.consented || !settings.enabled || !autofillOriginSecure(origin)) return null;
-  const plan = planAutofill({ origin, fields }, await getVault(), { enabled: true, learnBasic: settings.learnBasic });
+  const vault = settings.companionScope ? await getCompanionVault(settings.companionScope) : await getVault();
+  const current = await getSettings();
+  if (!current.consented || !current.enabled || current.companionScope !== settings.companionScope) return null;
+  const plan = planAutofill({ origin, fields }, vault, { enabled: true, learnBasic: settings.learnBasic });
   return {
     host: new URL(origin).host,
     fills: plan.fills.filter(fill => fill.tier === tier).map(({ index, value }) => ({ index, value })),
@@ -58,6 +62,8 @@ export async function fillTab(tabId: number, tier: AutofillTier): Promise<FillRe
   } catch {
     return { ok: false, reason: 'unsupported' };
   }
+  // Noah 自身の画面は、Noah の登録の仕組み（保存した情報・「Appleで続ける」「Google で続ける」）が埋める。
+  if (autofillNoahOwnOrigin(origin)) return { ok: false, reason: 'noah' };
   if (!autofillOriginSecure(origin)) return { ok: false, reason: 'unsupported' };
 
   let collected: { token: string; fields: AutofillFieldSignals[] } | undefined;

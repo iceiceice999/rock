@@ -98,6 +98,7 @@ void test('profile keeps appearance editing and omits registration and settings'
   } });
   const page = ui.mount('components/noah-profile.tsx', {});
   const [heading] = page.find('header');
+  assert.match(page.text(heading), /PORTFOLIO/);
   assert.match(page.text(heading), /プロフィール/);
   assert.match(page.text(heading), /Noah User/);
   assert.doesNotMatch(page.text(heading), /Private Legal Name/);

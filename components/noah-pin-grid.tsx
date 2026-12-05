@@ -19,8 +19,9 @@ import { NOAH_COLLECTION_RUN_LABELS } from '@/lib/noah-collection';
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, entries, entriesAfter = 0 }: {
+export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, entries, entriesAfter = 0, mobileHome = false }: {
   entries?: ReactNode;
+  mobileHome?: boolean;
   entriesAfter?: number;
   jobs?: (NoahFirstJob & { href: string })[];
   items: NoahPinView[]; signedIn: boolean; ownerScope: string | null;
@@ -45,13 +46,11 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
         meta={item.marketplace ? <>{noahCardOrigin(item)} · {item.marketplace.label}</> : plain ? (item.notice ? <>{noahCardOrigin(item)}</> : undefined) : <>{noahCardOrigin(item)} · {runStatus}</>}
         menu={!item.external}
         actions={<>
-          {tasks}
           {/* 保存と「その他」: PC はマウスを乗せた時（キーで選んだ時）だけ絵の上に。スマホは絵に何も重ねず、カードの右下の「…」から保存と「表示しない」
               （本人の決定 2026-11-25「乗せた時だけ出す」。11-26 にカードを 1 つの並びにした後も、全部のカードで同じ。絵の題に重ねない）。 */}
           {!item.external && <button type="button" className={styles.save} data-saved={saved || undefined} onClick={() => setSaving(item)} aria-label={`${item.name}を${saved ? '保存済み' : '保存'}`}>
             {saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save}
           </button>}
-          {!plain && <NoahAgentSourceRatings sources={item.sources} detailHref={`${noahProjectHref(item.feedbackId ?? item.id)}#ratings`} />}
           {!item.external && <details className={styles.more}>
             <summary aria-label="その他の操作"><MoreHorizontal size={18} /></summary>
             <div>
@@ -59,10 +58,12 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
               {signedIn && onHide && <button type="button" data-hide="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onHide(item.id); }}>{NOAH_PIN_TEXT.hide}</button>}
             </div>
           </details>}
+          {tasks}
+          {!plain && <NoahAgentSourceRatings sources={item.sources} detailHref={`${noahProjectHref(item.feedbackId ?? item.id)}#ratings`} />}
         </>} />;
   });
   return <>
-    <NoahAgentPinGrid>{cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
+    <NoahAgentPinGrid mobileHome={mobileHome}>{cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
     {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
   </>;
 }

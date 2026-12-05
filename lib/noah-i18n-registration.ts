@@ -1,5 +1,7 @@
+import { NOAH_IDENTITY_FILL_MESSAGES } from './noah-i18n-identity-fill.ts';
 /** Consent and pricing remain visible in every supported locale. */
 export const NOAH_REGISTRATION_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  ...NOAH_IDENTITY_FILL_MESSAGES,
   'ホームのガチャで相棒に出会えます。': ['Open a capsule on the home page to meet your companion.', '在首页打开扭蛋，遇见你的伙伴。', '홈에서 캡슐을 열어 나의 파트너를 만나 보세요.', 'Abre una cápsula en el inicio para conocer a tu acompañante.', 'افتح كبسولة في الصفحة الرئيسية للتعرّف على رفيقك.'],
   'ホームへ戻る': ['Back to home', '返回首页', '홈으로 돌아가기', 'Volver al inicio', 'العودة إلى الرئيسية'],
   'なんて呼べばいい？': ['What should I call you?', '我该怎么称呼你？', '뭐라고 부르면 될까?', '¿Cómo te llamo?', 'بماذا أناديك؟'],

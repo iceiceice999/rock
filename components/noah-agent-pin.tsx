@@ -11,7 +11,7 @@ import { NOAH_DETAIL_PREVIEW_KEY, noahDetailPreviewRecord, noahDetailTarget } fr
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import { useNoahLocale } from './noah-locale';
 
-export function NoahAgentPinGrid({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+export function NoahAgentPinGrid({ children, compact = false, mobileHome = false }: { children: ReactNode; compact?: boolean; mobileHome?: boolean }) {
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const grid = list.current;
@@ -44,7 +44,7 @@ export function NoahAgentPinGrid({ children, compact = false }: { children: Reac
     grid.dataset.measured = 'true';
     return () => { observer.disconnect(); cancelAnimationFrame(frame); pending.clear(); };
   }, [children]);
-  return <ul className={styles.grid} data-agent-pin-grid={compact ? 'compact' : 'list'} ref={list}>{children}</ul>;
+  return <ul className={styles.grid} data-agent-pin-grid={compact ? 'compact' : 'list'} data-mobile-home-grid={mobileHome ? '' : undefined} ref={list}>{children}</ul>;
 }
 
 type PinFaceProps = {
@@ -153,7 +153,9 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
         {shown && <span className={video ? pins.srOnly : undefined}>{shown}</span>}
       </span>}
     </span>
-    {!videoTitle && <strong className={wideVideo ? styles.wideCoverName : styles.name}>{name}</strong>}
+    {videoTitle
+      ? <strong className={styles.mobileVideoName}>{name}</strong>
+      : <strong className={wideVideo ? styles.wideCoverName : styles.name}>{name}</strong>}
     {shown && wideVideo && <span className={pins.srOnly}>{shown}</span>}
     {shown && !plain && !videoTitle && !wideVideo && <span className={styles.summary}>{shown}</span>}
   </>;
