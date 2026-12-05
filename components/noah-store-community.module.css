@@ -30,7 +30,7 @@
 .selectorList { display:grid; gap:1px; border-block:1px solid var(--community-line); }
 .selector { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:center; gap:14px; min-height:94px; padding:10px 0; border:0; border-bottom:1px solid var(--community-line); background:transparent; color:inherit; text-align:start; cursor:pointer; }
 .selector:last-child { border-bottom:0; }
-.selectorMedia { display:block; aspect-ratio:16/9; overflow:hidden; border:2px solid transparent; border-radius:10px; }
+.selectorMedia { position:relative; display:block; aspect-ratio:16/9; overflow:hidden; border:2px solid transparent; border-radius:10px; }
 .selector[aria-pressed="true"] .selectorMedia { border-color:white; }
 .selector strong,.selector small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .selector strong { font-size:16px; }
@@ -41,7 +41,7 @@
 .author a { color:var(--community-text); text-decoration:underline; text-underline-offset:3px; }
 .projectGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px 14px; margin-top:28px; }
 .projectCard { display:grid; min-width:0; gap:5px; color:inherit; }
-.projectMedia { display:block; aspect-ratio:16/9; overflow:hidden; border-radius:13px; background:#111; }
+.projectMedia { position:relative; display:block; aspect-ratio:16/9; overflow:hidden; border-radius:13px; background:#111; }
 .projectCard strong,.projectCard small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .projectCard strong { font-size:15px; }
 .projectCard small { color:var(--community-muted); font-size:13px; }

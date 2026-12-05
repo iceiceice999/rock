@@ -38,7 +38,7 @@ async function step(name, run) {
     const details = await run();
     const errors = pageErrors.slice(errorsAtStart);
     if (errors.length) throw new Error(`browser errors: ${errors.join(' | ')}`);
-    if (outDir) await page.screenshot({ path: join(outDir, `${String(results.length + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), fullPage: true });
+    if (outDir) await page.screenshot({ path: join(outDir, `${String(results.length + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), animations: 'disabled', timeout: 45_000 });
     results.push({ name, status: 'PASS', path: new URL(page.url()).pathname, ...details });
   } catch (error) {
     results.push({ name, status: 'FAIL', path: new URL(page.url()).pathname, error: String(error).slice(0, 650), visibleHeadings: await page.locator('h1,h2').allTextContents().catch(() => []) });
@@ -98,7 +98,7 @@ await step('home-community-detail-author-md-back', async () => {
 
 await step('blog-list-and-article', async () => {
   await open('/noah/blog');
-  const article = page.locator('main a[href^="/noah/blog/"]:not([href="/noah/blog/creatorstories"]), #noah-content a[href^="/noah/blog/"]:not([href="/noah/blog/creatorstories"])').first();
+  const article = page.getByRole('link', { name: /記事を読む|Read now/i }).first();
   const href = await article.getAttribute('href');
   if (!href || href === '/noah/blog/creatorstories') throw new Error('Blog has no published article link');
   await article.click(); await settle();
@@ -137,7 +137,7 @@ await step('mobile-shell-navigation', async () => {
   if (await primary.isVisible()) throw new Error('desktop primary navigation is visible at 390px');
   const bottom = page.locator('nav').filter({ has: page.locator('a[href*="view=saved"]') }).first();
   await bottom.waitFor({ state: 'visible' });
-  if (await bottom.locator('a[href="/noah"]').count() < 1 || await bottom.locator('button').count() < 1) {
+  if (await bottom.locator('a[href="/noah"]').count() < 1 || await bottom.locator('a[href$="#noah-wish-input"]').count() < 1) {
     throw new Error('mobile Home/search/saved navigation is incomplete');
   }
   await page.locator('header button[popovertarget]:has(img)').click();
