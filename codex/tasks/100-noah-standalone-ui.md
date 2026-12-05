@@ -431,3 +431,8 @@ PR #24の追補で、受付可能な目的を「お店・会社のサイト運�
 公式CLIの無料枠は本人3回・全体10回・UTC日次として再起動と日付切替も検査。上限後は429で実行予約・モデル呼出が0、画面の60秒自動再送が0、失敗WorkのchargeMinorが0。マイAgentの保存一覧・詳細の再表示は実行器を呼ばない。法人専用ホーム枠を復活させず、準備票にCLI上限を案内しない。
 
 検証: `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify`（検査対象`5421b8fdd`）が全工程exit 0。主要5,237成功・5skip・0失敗、仕事API1,918、CSV385、型検査・lint・ビルド・資産検査・bot:check成功。初回は新規worktreeのココナラ専用playwright-core不足で後段1件が500となり、同toolkitのlockfileどおり依存を補って単独3件と全体を再実行した。テストの削除・無効化なし。追加導線を含む8関連ファイルは65成功。証拠はGit外`work/noah-store-quota-regressions-20261123/work/entry-quota-evidence/`のreport.json、regression.log、full-verify-final.log。画面はReact操作ハーネス、WorkerはMiniflareの合成入力によるローカル検査であり、CSS・実機・本番の受入ではない。本番配備・実行枠消費なし。
+
+
+## 2026-12-05 虎ゲームの調整
+
+速度は激ムズ版と中くらい版の中点。街の障害物の間隔は 40〜52 フレーム。ハトでゲームオーバーになると赤い「FUCK YOU PAY ME」を同じ画面に出す。コーンなどは既存の案内を使う。コインの付与先と月上限は [残りの枠の仕様](../../docs/noah/spec-129-usage-ring.md#2026-12-05-虎ゲームのコイン)。

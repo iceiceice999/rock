@@ -4,6 +4,7 @@ import { useNoahLocale } from './noah-locale';
 import styles from './noah-tiger-game.module.css';
 import {
   CLOUD,
+  COIN,
   DOT,
   GROUND,
   MAGIC_STAR,
@@ -23,6 +24,8 @@ import {
   type Sprite,
 } from '@/lib/noah-tiger-game';
 import { noahCloudOffline } from './noah-cloud-offline';
+import { saveTigerRewardRun, startTigerRewardRun } from './noah-tiger-reward';
+import { tigerRandom } from '@/lib/noah-tiger-reward';
 
 const pad = (n: number) => String(Math.floor(n)).padStart(5, '0');
 const isJumpKey = (e: KeyboardEvent) => e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
@@ -122,9 +125,11 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nowRef = useRef<HTMLSpanElement>(null);
   const scoreRef = useRef<HTMLDivElement>(null);
-  const [phase, setPhase] = useState<'idle' | 'run' | 'over'>(preset.autoStart ? 'run' : 'idle');
+  const [phase, setPhase] = useState<'idle' | 'run' | 'over' | 'pigeon'>(preset.autoStart ? 'run' : 'idle');
   const [hi, setHi] = useState(0);
   const [wizardSeconds, setWizardSeconds] = useState(0);
+  const [coins, setCoins] = useState(0);
+  const [canEarn, setCanEarn] = useState<boolean | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -135,12 +140,22 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
     let best = readHi(preset.hiScoreKey);
     let lastWizardSeconds = 0;
     setHi(best);
-    if (preset.autoStart) startNoahTigerGame(game);
+    let reward: ReturnType<typeof startTigerRewardRun> = null;
+    let random = Math.random;
+    let frames = 0;
+    const start = () => {
+      reward = preset.id === 'advanced' ? startTigerRewardRun() : null;
+      random = reward ? tigerRandom(reward.claim.ticket, reward.claim.run) : Math.random;
+      frames = 0;
+      startNoahTigerGame(game, random);
+      setCanEarn(reward !== null);
+    };
+    if (preset.autoStart) start();
 
     const colors: Record<string, string> = {};
     const readColors = () => {
       const cs = getComputedStyle(stage);
-      for (const name of ['fg', 'tiger', 'hole', 'thing', 'cloud', 'magic']) colors[name] = cs.getPropertyValue('--tiger-' + name).trim();
+      for (const name of ['fg', 'tiger', 'hole', 'thing', 'cloud', 'magic', 'coin', 'coin-shine']) colors[name] = cs.getPropertyValue('--tiger-' + name).trim();
     };
     readColors();
 
@@ -179,6 +194,7 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
       for (const o of game.obstacles) {
         sprite(o.kind === 'thing' ? o.rows : pigeon, o.x, o.y, { '#': colors.thing });
       }
+      for (const coin of game.coins) sprite(COIN, coin.x, coin.y, { '#': colors.coin, '+': colors['coin-shine'] });
       for (const star of game.magicStars) sprite(MAGIC_STAR, star.x, star.y, { '#': colors.magic });
       sprite(currentTigerSprite(game), TIGER_X, game.y, { '#': colors.tiger, o: colors.hole, b: colors.fg });
       if (game.wizardFrames > 0) {
@@ -189,11 +205,24 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     let lastT = performance.now();
     let raf = 0;
+    let accumulated = 0;
     const tick = (now: number) => {
-      const dt = Math.max(0, Math.min(2.5, (now - lastT) / (1000 / 60)));
+      accumulated += Math.max(0, Math.min(2.5, (now - lastT) / (1000 / 60)));
       lastT = now;
       const before = game.phase;
-      const { crashed, milestone } = stepNoahTigerGame(game, dt, { reduceMotion: reduce.matches });
+      const priorCoins = game.collectedCoins;
+      let milestone = false;
+      let collision: 'thing' | 'pigeon' | undefined;
+      while (accumulated >= 1) {
+        accumulated--;
+        if (game.phase === 'run') frames++;
+        const coinsBeforeStep = game.collectedCoins;
+        const step = stepNoahTigerGame(game, 1, { random, reduceMotion: reduce.matches });
+        if (reward && game.collectedCoins !== coinsBeforeStep) saveTigerRewardRun(reward, frames);
+        milestone ||= step.milestone;
+        collision ??= step.collision;
+      }
+      if (game.collectedCoins !== priorCoins) setCoins(game.collectedCoins);
       const seconds = Math.ceil(game.wizardFrames / 60);
       if (seconds !== lastWizardSeconds) {
         lastWizardSeconds = seconds;
@@ -206,7 +235,7 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
         void el.offsetWidth;
         el.classList.add(styles.flash);
       }
-      if (crashed) {
+      if (collision) {
         if (game.score > best) {
           best = Math.floor(game.score);
           try {
@@ -216,17 +245,25 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
           }
           setHi(best);
         }
-        setPhase('over');
+        setPhase(collision === 'pigeon' ? 'pigeon' : 'over');
       }
       draw();
       raf = requestAnimationFrame(tick);
     };
 
     const press = () => {
-      if (pressNoahTigerJump(game) === 'started') {
+      if (game.phase !== 'run') {
+        start();
         if (nowRef.current) nowRef.current.textContent = pad(0);
+        setCoins(0);
         setPhase('run');
+      } else if (pressNoahTigerJump(game, random) === 'jumped') {
+        reward?.claim.inputs.push([frames, 1]);
       }
+    };
+    const release = () => {
+      if (game.holding) reward?.claim.inputs.push([frames, 0]);
+      releaseNoahTigerJump(game);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isJumpKey(e) || isTyping(e.target)) return;
@@ -234,13 +271,13 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
       if (!e.repeat) press();
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (isJumpKey(e)) releaseNoahTigerJump(game);
+      if (isJumpKey(e) && !isTyping(e.target)) release();
     };
     const onPointerDown = (e: PointerEvent) => {
       e.preventDefault();
       press();
     };
-    const onPointerUp = () => releaseNoahTigerJump(game);
+    const onPointerUp = release;
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -276,10 +313,15 @@ export function NoahTigerGame({ preset = NOAH_TIGER_ACTIVE }: { preset?: NoahTig
           00000
         </span>
       </div>
+      {preset.id === 'advanced' && <output className={styles.coins}>
+        {t('コイン')} <span>{coins}</span>
+        {canEarn === false && <span className={styles.practice}> · {t('練習')}</span>}
+      </output>}
       {wizardSeconds > 0 && <output className={styles.wizard}>
         {t('魔法使い・無敵')} <span aria-hidden="true">{wizardSeconds}s</span>
       </output>}
-      {phase !== 'run' && (
+      {phase === 'pigeon' && <output className={styles.pigeonCrash} lang="en">FUCK YOU PAY ME</output>}
+      {(phase === 'idle' || phase === 'over') && (
         <div className={styles.callout}>
           {phase === 'over' ? t('ぶつかった！') : t('スペースキーかタップでスタート')}
           <small>{phase === 'over' ? t('スペースキーかタップで、もう一度') : t('待っている間、トラのスケボーをどうぞ')}</small>

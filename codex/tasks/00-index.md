@@ -106,7 +106,7 @@
 | 134 | [134-noah-revenue-pack.md](134-noah-revenue-pack.md) | 本人用収益Agent・無料クラウド直接接続 | 3担当無料推論・Pixel Wi-Fi起動を受入。クラウド実行器6試験通過。最新版はtask132、統合 [PR #80](https://github.com/iceiceice999/rock/pull/80) |
 | 135 | [135-esim-private-cloud-design.md](135-esim-private-cloud-design.md) | eSIMから本人専用クラウド・適法な犯罪予防への協力 | ✅ ローカル設計反映・文書検証・VS Code表示確認。実装／提携は未実施、[PR #80](https://github.com/iceiceice999/rock/pull/80)  ✅ 提供状況の画面・設計表記を整合（[PR #86](https://github.com/iceiceice999/rock/pull/86)、未公開） |
 | 99 | [99-noah-result-data.md](99-noah-result-data.md) | 成果の本人用検索・出力と同意付き運営提供・撤回 | ✅ PR #334 |
-| 100 | [100-noah-standalone-ui.md](100-noah-standalone-ui.md) | Noahの専用UI・登録Agent・利用人数/王冠/コメント・実行中タブ・接続案内・開発者向けメール相談 | ✅ 現mainにUI・登録・保存・タップ反応を統合（[PR #3](https://github.com/iceiceice999/rock/pull/3)、[PR #6](https://github.com/iceiceice999/rock/pull/6)）。公開203のPixelでAgentboard新規登録→認証付き実行→成果再読込、音・振動を確認（[PR #10](https://github.com/iceiceice999/rock/pull/10)）。公開210のPixelで公開209の保存済み成果を再読込して保持を確認 [PR #19](https://github.com/iceiceice999/rock/pull/19)。過去の公開版別記録はtask100/CHANGELOG。任意サービスのブラウザ登録・100人同時外部実行・実eSIM連携は未受入。[PR #24](https://github.com/iceiceice999/rock/pull/24)で目的別の初回導線を追加。初見利用者の評価は[受入手順](../../docs/noah/first-use-architecture.md)で確認する。✅ オレンジのストアとマイAgent、専用Linuxと利用明細（[PR #37](https://github.com/iceiceice999/rock/pull/37)）。 ✅ Today特集、Agent一覧の共通ピン・商品詳細・登録時の表紙動画生成（[PR #41](https://github.com/iceiceice999/rock/pull/41)）。  ✅ 研修導線とCLI上限後の成果閲覧をローカル回帰で確認（[PR #39](https://github.com/iceiceice999/rock/pull/39)）。点のトラのオフライン表示、中くらいの難易度、魔法の星を実装。 [PR #91](https://github.com/iceiceice999/rock/pull/91)。 ✅ [ロード画面の中央揃えとオフラインのNöah表記をmainへ反映](https://github.com/iceiceice999/rock/commits/main/components/noah-loading.module.css)。 |
+| 100 | [100-noah-standalone-ui.md](100-noah-standalone-ui.md) | Noahの専用UI・登録Agent・利用人数/王冠/コメント・実行中タブ・接続案内・開発者向けメール相談 | ✅ 現mainにUI・登録・保存・タップ反応を統合（[PR #3](https://github.com/iceiceice999/rock/pull/3)、[PR #6](https://github.com/iceiceice999/rock/pull/6)）。公開203のPixelでAgentboard新規登録→認証付き実行→成果再読込、音・振動を確認（[PR #10](https://github.com/iceiceice999/rock/pull/10)）。公開210のPixelで公開209の保存済み成果を再読込して保持を確認 [PR #19](https://github.com/iceiceice999/rock/pull/19)。過去の公開版別記録はtask100/CHANGELOG。任意サービスのブラウザ登録・100人同時外部実行・実eSIM連携は未受入。[PR #24](https://github.com/iceiceice999/rock/pull/24)で目的別の初回導線を追加。初見利用者の評価は[受入手順](../../docs/noah/first-use-architecture.md)で確認する。✅ オレンジのストアとマイAgent、専用Linuxと利用明細（[PR #37](https://github.com/iceiceice999/rock/pull/37)）。 ✅ Today特集、Agent一覧の共通ピン・商品詳細・登録時の表紙動画生成（[PR #41](https://github.com/iceiceice999/rock/pull/41)）。  ✅ 研修導線とCLI上限後の成果閲覧をローカル回帰で確認（[PR #39](https://github.com/iceiceice999/rock/pull/39)）。点のトラのオフライン表示、中くらいの難易度、魔法の星を実装。 [PR #91](https://github.com/iceiceice999/rock/pull/91)。 ✅ [ロード画面の中央揃えとオフラインのNöah表記をmainへ反映](https://github.com/iceiceice999/rock/commits/main/components/noah-loading.module.css)。 ✅ [虎ゲームと無料クラウドのコイン報酬をmainへ反映](https://github.com/iceiceice999/rock/commits/main/lib/noah-tiger-reward.ts)。 |
 | 101 | [101-compute-placement.md](101-compute-placement.md) | 黒殿の 1 ノードを Linux 版 runner の host にし、従量の引き金を測る | 項目 1・4 [#370](https://github.com/k999ln/rock/pull/370)（main への統合は [PR #414](https://github.com/k999ln/rock/pull/414)） |
 | 102 | [102-sim-proof-endorse.md](102-sim-proof-endorse.md) | SIM の証明（N1）: Endorse のトークンを確かめ、SIM を account に束ねる | ✅ [PR #365](https://github.com/k999ln/rock/pull/365)（main への統合は [PR #411](https://github.com/k999ln/rock/pull/411)） |
 | 103 | [103-esim-churn-measure.md](103-esim-churn-measure.md) | 続けて使う割合を測る: eSIM を入れた人と入れていない人を、同じ機能で比べる（集計の関数は実装済み） | ✅ [PR #415](https://github.com/k999ln/rock/pull/415)（使い続けた割合。月額の版 #364 は入れない） |
@@ -189,6 +189,16 @@
 
 | 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | みんなの計算に iPhone のアプリで参加し、コントロールセンターでオン・オフする | 未着手 |
 
-| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする | 未着手 |
+| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする。電源につないでいる間は、蓋を閉じても動かす | 未着手 |
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 |
+
+| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（待ち行列・順番・締め切り・会社の計算枠・分配の寄与） | 未着手 |
+
+| 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 未着手 |
+
+| 182 | [182-device-llm-lot.md](182-device-llm-lot.md) | 端末で動く LLM のロットを測り、試作する（一致・検算・速さと電力） | 未着手 |
+
+| 183 | [183-compute-pool-windows.md](183-compute-pool-windows.md) | みんなの計算に Windows の参加アプリで参加する（蓋を閉じても動く） | 未着手 |
+
+| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル） | 未着手 |

@@ -8,6 +8,8 @@
 
 [みんなの計算の設計書](compute-pool-design.md)は、計算枠・おすそわけ・みんなのタンク・2台一致の検収と、eSIMの追加から余りを送るまでの動線をまとめる。調べた事と選ばなかった案は[調査と作り直しの報告](compute-pool-research-20261204.md)。
 
+[端末を空かせない設計書（2026-12-05）](compute-pool-always-on-20261205.md)は、みんなの計算の第2段。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、足りない物、Opus への作業の順をまとめる。
+
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
 
 11月28日版のPDFは[事業設計書](../assets/avokado-business-plan-20261128.pdf)・[フロントエンド仕様書](../assets/noah-business-frontend-spec-20261128.pdf)・[バックエンド仕様書](../assets/noah-business-backend-spec-20261128.pdf)・[ER図](../assets/noah-business-er-20261128.pdf)。eSIMの支払方法と定期便の比較は事業設計書20〜21ページ、対応するデータの関係はER図6〜7ページに掲載した。

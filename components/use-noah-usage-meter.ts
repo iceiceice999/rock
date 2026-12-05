@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { NoahAllowancesView } from '@/lib/noah-allowance';
 import { readNoahAllowances } from './noah-allowance-view';
+import { TIGER_REWARD_SYNCED } from './noah-tiger-reward';
 
 /** プロフィールの「今日の無料クラウド枠の残り」の形（残りの枠の「今日のクラウド」から作る）。 */
 export type NoahUsageMeter = { used: number; limit: number; resetsAt: number };
@@ -51,9 +52,11 @@ export function useNoahAllowances(enabled: boolean): { state: NoahAllowancesStat
     };
     refresh();
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener(TIGER_REWARD_SYNCED, refresh);
     return () => {
       active?.abort();
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener(TIGER_REWARD_SYNCED, refresh);
       window.clearTimeout(timer);
     };
   }, [enabled, attempt]);
