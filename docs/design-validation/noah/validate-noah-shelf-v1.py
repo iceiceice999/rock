@@ -130,7 +130,7 @@ def ddl_twice():
     for table in ("noah_package_evidence", "noah_shelf_daily", "noah_packages", "noah_package_steps", "noah_trial_channels"):
         assert "owner_id" not in [r[1] for r in db.execute(f"PRAGMA table_info({table})")], table
     assert sorted(Q) == sorted(["shelf", "packages_of_family", "package_touch", "evidence_rollup", "evidence", "shown", "seen", "seen_hide", "seen_of_owner",
-                                "seen_forget", "seen_forget_hidden", "live_cards", "trial_totals", "trial_funnel", "trial_earn"]), sorted(Q)
+                                "seen_forget", "seen_forget_hidden", "live_cards", "trial_totals", "trial_funnel", "trial_reuse", "trial_earn"]), sorted(Q)
 
 
 check("棚の DDL 案を 2 回流しても壊れず、既存の定義も noah-v1.sql の定義も変えない。新しい表は 9 個（drizzle/ へ移した表は、DDL 案と同じ定義）", ddl_twice)
@@ -356,6 +356,54 @@ def trial():
 
 
 check("300 人の試行: 経路の札・入口は 1 人 1 行・段を終えたかの 4 つの数・5 人未満を出さない・報告の制約", trial)
+
+
+def trial_cards():
+    """2026-12-04 の既定案: 経路にカードを結ぶと、そのカードの道具で、試行に入った後に成功した人だけを数える。経路ごとの、また使った人。"""
+    put(db, "noah_trial_channels", dict(via="video-1", label="動画 1（天気のカード）", wave=3, created_at=3))
+    put(db, "noah_trial_channel_packages", dict(via="video-1", package_id="pkg:weather"))
+    variants(db, "noah_trial_channel_packages", dict(via="salon-1", package_id="pkg:weather"), (dict(via="unknown"), dict(package_id="pkg:none"), dict(via="video-1")))
+    entry = T0 + 10 * DAY
+    for n in range(1, 8):
+        put(db, "noah_trial_entries", dict(owner_id=f"v{n}", via="video-1", wave=3, created_at=entry))
+    rows = [
+        connection(uid(201), "v1", at=entry + 1000),
+        connection(uid(202), "v2", at=entry + 1000),
+        connection(uid(203), "v3", family="mcp-registry:ex/other", at=entry + 1000),   # 別のカードの系列だけ
+        connection(uid(204), "v4", at=entry - 2 * DAY),                                 # 試行の前からつないでいた
+        connection(uid(205), "v5", at=entry - 2 * DAY),
+        connection(uid(206), "v6", at=entry + 1000, connected=False),                   # つながらなかった
+        connection(uid(207), "v7", at=entry + 1000),
+        connection(uid(208), "v7", family="mcp-registry:ex/other", at=entry + 1000),
+    ]
+    for row in rows:
+        put(db, "noah_connections", row)
+    asks = [
+        ask(uid(301), "v1", uid(201), entry + 2000),                                    # カードの道具で成功（最初の成果 entry + 3,000）
+        ask(uid(302), "v1", uid(201), entry + DAY + 10, state="failed"),               # 次の日に、カードへもう 1 回（成果でなくても「また使った」）
+        ask(uid(303), "v2", uid(202), entry + 2000, tool="other_tool"),                # 同じ系列の、カードに無い道具で成功（数えない）
+        ask(uid(304), "v3", uid(203), entry + 2000),                                    # 別のカードの系列で成功（数えない）
+        ask(uid(305), "v4", uid(204), entry - DAY),                                     # 試行の前の成功だけ（数えない）
+        ask(uid(306), "v5", uid(205), entry - DAY),                                     # 試行の前の成功と、
+        ask(uid(307), "v5", uid(205), entry + 5000),                                    # 試行に入った後の成功（数える）
+        ask(uid(308), "v5", uid(205), entry + 7000),                                    # 同じ日の 2 回目（「また使った」に数えない）
+        ask(uid(309), "v7", uid(207), entry + 2000),                                    # カードの道具で成功（数える）
+        ask(uid(310), "v7", uid(208), entry + 2 * DAY),                                 # 2 日後に、別のカードへ（「また使った」に数えない）
+    ]
+    for row in asks:
+        put(db, "noah_asks", row)
+    # 動画 1 の 7 人: 「接続」を押した 6（v3 は別の系列だけ）、つながった 5（v6 は失敗）、成果まで 3（v1・v5・v7）、また使った 1（v1）。
+    assert db.execute(Q["trial_totals"], {"wave": 3}).fetchone() == (13, 11, 9, 3), db.execute(Q["trial_totals"], {"wave": 3}).fetchone()
+    assert db.execute(Q["trial_totals"], {"wave": 2}).fetchone() == (7, 6, 6, 2), "段 3 の経路は、段 2 までの数に入らない"
+    assert db.execute(Q["trial_funnel"]).fetchall() == [("salon-1", 6, 5, 5), ("video-1", 7, 5, 3)], db.execute(Q["trial_funnel"]).fetchall()
+    # 経路ごとの、また使った人。定義は trial_totals と同じ（サロンは o1・o6、動画 1 は v1）。
+    assert db.execute(Q["trial_reuse"]).fetchall() == [("salon-1", 6, 5, 2), ("video-1", 7, 3, 1)], db.execute(Q["trial_reuse"]).fetchall()
+    for name, args in (("trial_totals", {"wave": 3}), ("trial_funnel", {}), ("trial_reuse", {})):
+        p = plan(db, Q[name], args)
+        assert "SCAN c" not in p and "SCAN a" not in p and "SCAN b" not in p, (name, p)   # 接続と依頼の表を、端から読まない
+
+
+check("300 人の試行（2026-12-04）: 経路のカードと試行に入った後の成功だけを数える・別のカードと試行の前の成功は数えない・経路ごとの、また使った人", trial_cards)
 
 failed = [r for r in results if r["status"] != "pass"]
 summary = {"sqlite": sqlite3.sqlite_version, "rejections": REJECTED[0], "migrationsApplied": len(applied), "migrationsSkipped": skipped, "checks": len(results),
