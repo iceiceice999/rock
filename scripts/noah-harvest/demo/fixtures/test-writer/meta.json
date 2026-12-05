@@ -1,0 +1,6 @@
+{
+  "title": "Test Writer",
+  "description": "関数シグネチャからpytestのテストひな形を生成する開発支援エージェント",
+  "license": "Apache-2.0",
+  "tags": ["development", "testing", "pytest"]
+}
