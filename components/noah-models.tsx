@@ -47,6 +47,8 @@ export default function NoahModels() {
             cache: 'no-store',
             signal,
           });
+          if (!response.headers.get('content-type')?.includes('application/json'))
+            throw new Error('モデルを接続するには、このMacで起動したNoahから開いてください。');
           const data = (await response.json()) as {
             models?: Model[];
             ownerScope?: string;
@@ -143,7 +145,7 @@ export default function NoahModels() {
           </div>
         </header>
         <p>
-          対応モデルとTool接続版を管理します。Agentの「接続する」からも自動で準備されます。MacとNoah・Ollamaの起動が必要です。
+          対応モデルとTool接続版を管理します。Qwen 2.5 1.5BとQwen 3 4Bが利用できる状態になると、このMacのEveでAgentをビルドする際に選ばれます。
         </p>
         {(error || readError) && (
           <p role="alert" className={styles.error}>
@@ -176,6 +178,7 @@ export default function NoahModels() {
                 </div>
               )}
               {m.derivedFrom && <p>元モデル（{m.derivedFrom.id}）の重みを再利用し、Toolとの通信形式を修正した版です。元モデルと過去の仕事はそのまま残ります。</p>}
+              {m.prepared && (m.id === 'qwen2.5:1.5b' || m.id === 'qwen3:4b') && <Link href="/noah/engineering">EveでAgentを作る</Link>}
               <p>
                 {(m.bytes / 1024 ** 3).toFixed(2)} GiB · {m.license} ·{' '}
                 <a href={m.source} target="_blank" rel="noopener noreferrer">

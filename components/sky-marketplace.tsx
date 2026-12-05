@@ -275,8 +275,8 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       name={selectedAi.name}
       topic="dev"
       summary={selectedAi.detail}
-      action={<Link className={detailStyles.primary} href="/noah/network">接続設定</Link>}
-      actionNote="Noahの接続設定から、対応する実行先と認証方法を確認できます。"
+      action={<Link className={detailStyles.primary} href={selectedAi.id === 'ollama' ? '/noah/models' : '/noah/network'}>接続設定</Link>}
+      actionNote={selectedAi.id === 'ollama' ? 'このMacのNoahで対応モデルを準備すると、EveのAgentビルドに使えます。' : 'Noahの接続設定から、対応する実行先と認証方法を確認できます。'}
       facts={[selectedAi.defaultModel, selectedAi.connectionLabel]}
       intro={back}
       steps={['標準モデルと実行場所を確認する', '接続設定で必要な認証を確認する', '依頼ごとに使うToolと権限を選ぶ']}
@@ -572,7 +572,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
               <div><dt>認証</dt><dd>{selectedAi.credentialEnv ? 'Noahの接続設定で管理' : '追加の外部鍵なし'}</dd></div>
             </dl>
             <p className={styles.modalNote}>LLMは勝手に外部操作しません。Noah BrokerがToolの権限・確認・結果検証を通してからMCPを呼び出します。</p>
-            <Link className={styles.modalAction} href="/noah/network">接続設定を開く <ArrowRight size={17} /></Link>
+            <Link className={styles.modalAction} href={selectedAi.id === 'ollama' ? '/noah/models' : '/noah/network'}>接続設定を開く <ArrowRight size={17} /></Link>
           </DialogContent>
         )}
       </Dialog>

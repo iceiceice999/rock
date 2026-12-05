@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_EVE_HERMES_PROJECT, type NoahPersonalModel } from '@/lib/noah-cloud-contract';
+import type { EveDeviceBuild } from '@/lib/eve-personal-build';
 import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
 import styles from './noah-engineering.module.css';
 import eve from './noah-engineering-eve.module.css';
 
-type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; model?: NoahPersonalModel; build?: { model: NoahPersonalModel; instructions: string } };
+type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild };
 type View = { ownerScope: string; agents: Agent[] };
 export default function NoahPersonalAgents({ id }: { id: string | null }) {
   const { t } = useNoahLocale();
@@ -45,6 +46,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
           </details>
           {agent.build && <details className={eve.privacy}>
             <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
+            {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
             <p>{agent.build.instructions}</p>
           </details>}
           <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
