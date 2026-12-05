@@ -262,7 +262,7 @@ export default function NoahComputePool() {
       <p>この端末の計算を、他の人の仕事に貸します。合格した分だけ計算枠がたまります。渡されるのは、依頼した人が送信に同意した公開の入力だけです。あなたのファイルや画面は使いません。</p>
       {android.state && <div className={base.setup}>
         <p>共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。</p>
-        <p role="status">{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</p>
+        <output>{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</output>
         <div className={styles.row}>
           <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
             onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
