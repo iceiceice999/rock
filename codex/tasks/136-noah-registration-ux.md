@@ -5,6 +5,7 @@
 `/aries` の「登録情報」で基本情報を最初から展開し、Safariの連絡先とChromeの候補の使い方を記載。住所は複数行で入力できる。フォームが受け取った値を「同意して保存」で読み取り、自動入力時に入力イベントが発生しない場合も保存できる。ログイン用の認証情報は共通プロフィールの対象外。
 
 - 検証は `NOAH_TEST_URL=http://localhost:3000 NOAH_TEST_OUTPUT=<保存先> node scripts/test-noah-profile-autofill-browser.mjs`。架空の連絡先を使って、Chromeの390px・1280pxで自動入力、入力イベントのない複数行住所の保存、次のAgent登録での再利用を確認。関連の単体・画面試験57件は成功。iPhone・MacのSafariが出す自動入力候補は未確認。
+- `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` は終了コード0。主要試験6315件成功、5件スキップ、WebビルドとAPI試験も成功。最新mainの取り込み後に関連57件と型検査を再実行した。本番公開は対象外。
 
 ## 2026-12-01 相棒と始める登録
 
