@@ -1,4 +1,4 @@
-import { isTigerClaim, replayTigerCoins, tigerMonthLimit, tigerTicketDate } from '../../lib/noah-tiger-reward.ts';
+import { isTigerClaim, tigerMonthLimit, tigerTicketDate } from '../../lib/noah-tiger-reward.ts';
 
 const encoder = new TextEncoder();
 const payload = (owner, day, device) => encoder.encode(`noah-tiger/v1:${owner}:${day}:${device}`);
@@ -11,7 +11,7 @@ export async function issueTigerTicket(owner, device, secret, now) {
   return { ticket: `${day}.${device}.${signature}`, owner };
 }
 
-export async function checkTigerClaim(owner, secret, claim, now) {
+export async function verifyTigerClaim(owner, secret, claim, now) {
   if (!isTigerClaim(claim)) return { error: 'invalid_game', status: 400 };
   const day = tigerTicketDate(claim.ticket, now);
   if (!day) return { error: 'game_ticket_expired', status: 410 };
@@ -20,7 +20,7 @@ export async function checkTigerClaim(owner, secret, claim, now) {
   if (!await crypto.subtle.verify('HMAC', await hmac(secret, 'verify'), signature, payload(owner, day, device))) {
     return { error: 'invalid_game_ticket', status: 403 };
   }
-  return { run: `${day}:${device}:${claim.run}`, coins: replayTigerCoins(claim) };
+  return { run: `${day}:${device}:${claim.run}` };
 }
 
 export function tigerRewardState(saved, day) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isTigerClaim, replayTigerCoins, tigerMonthLimit } from '../lib/noah-tiger-reward.ts';
-import { checkTigerClaim, grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState } from '../services/noah-cloud-agents/tiger-reward.mjs';
+import { verifyTigerClaim, grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState } from '../services/noah-cloud-agents/tiger-reward.mjs';
 
 const now = Date.UTC(2026, 11, 5, 3);
 const owner = 'a'.repeat(64);
@@ -19,12 +19,12 @@ void test('tickets bind device, account and month, and submitted inputs determin
     }
   }
   assert.equal(replayTigerCoins(claim), 1);
-  assert.deepEqual(await checkTigerClaim(owner, secret, claim, now), { run: `2026-12-05:${device}:0`, coins: 1 });
-  assert.equal((await checkTigerClaim('c'.repeat(64), secret, claim, now)).status, 403);
-  assert.equal((await checkTigerClaim(owner, secret, { ...claim, inputs: [[90, 1]] }, now)).status, 400);
-  assert.equal((await checkTigerClaim(owner, secret, claim, Date.UTC(2026, 11, 12))).status, 410);
+  assert.deepEqual(await verifyTigerClaim(owner, secret, claim, now), { run: `2026-12-05:${device}:0` });
+  assert.equal((await verifyTigerClaim('c'.repeat(64), secret, claim, now)).status, 403);
+  assert.equal((await verifyTigerClaim(owner, secret, { ...claim, inputs: [[90, 1]] }, now)).status, 400);
+  assert.equal((await verifyTigerClaim(owner, secret, claim, Date.UTC(2026, 11, 12))).status, 410);
   const yearEnd = await issueTigerTicket(owner, device, secret, Date.UTC(2026, 11, 31));
-  assert.equal((await checkTigerClaim(owner, secret, { ...claim, ticket: yearEnd.ticket }, Date.UTC(2027, 0, 1))).status, 410);
+  assert.equal((await verifyTigerClaim(owner, secret, { ...claim, ticket: yearEnd.ticket }, Date.UTC(2027, 0, 1))).status, 410);
 });
 
 void test('one coin grants 24 neurons; retries, partial proofs and monthly cap conserve the balance', () => {
