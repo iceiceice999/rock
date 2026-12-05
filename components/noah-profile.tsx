@@ -64,19 +64,26 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
     {state.profile && <NoahProfileAgents key={`agents:${state.profile.ownerScope}`} ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+    <div className={styles.profileLinks}>
+      <section className={styles.portfolioPanel}>
+        <h2>{t('Agentエンジニアリング')}</h2>
+        <Link href="/noah/engineering" className={styles.usageSummary}>
+          <p>{t('自分のAgentを作る')}</p><Plus size={17} aria-hidden="true" />
+        </Link>
+        <Link href="/noah/agents/new" className={styles.usageSummary}>{t('Agentを追加')}</Link>
+      </section>
+      <section className={styles.portfolioPanel}>
+        <h2>{t('利用状況・クラウド')}</h2>
+        <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
+          {usageMeter && resetTime ? <>
+            <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
+            <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
+          </> : <p>{t('利用状況とクラウド明細')}</p>}
+        </Link>
+      </section>
+    </div>
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
-    <div className={styles.profileLinks}>
-      <Link href="/noah/engineering" className={styles.usageSummary}>
-        <p>{t('自分のAgentを作る')}</p><Plus size={17} aria-hidden="true" />
-      </Link>
-      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
-        {usageMeter && resetTime ? <>
-          <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
-          <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
-        </> : <p>{t('利用状況・クラウド')}</p>}
-      </Link>
-    </div>
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
       <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
       <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
