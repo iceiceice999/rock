@@ -52,6 +52,10 @@
 - 2026-12-05 17:38 に足した物: 本番の開始の点検（task 185）、規約（task 186）、埋め込みページと共有の決まりの数（task 187）、運営の見張り（task 188）、一般に開く前の守り（task 189）。進め方は [Codex への指示書](../noah/compute-pool-codex-playbook-20261205.md)、iPhone のアプリの形は [iPhone の参加アプリの設計書](../noah/compute-pool-iphone-app-20261205.md)。
 - 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`、`NOAH_COMPUTE_POOL_LLM`。
 
+## 本人確認
+
+依頼・参加登録では、発行済みのNoah用eSIMクラウド利用権を検査する。登録済み端末の割当・返却は、その端末に発行したトークンを検査する。計算受付を試験だけに開く場合は、利用権の所有者に対応する試験用 `ownerScope` を列挙する。Macの模擬eSIMは本番で有効な利用権を発行しない。
+
 ## 設定
 
 | 設定 | 内容 |

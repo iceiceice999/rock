@@ -15,7 +15,7 @@ import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
 import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import * as profileContract from '../lib/noah-profile-contract.ts';
 import { registrationCompanionLine } from '../lib/noah-companion-registration.ts';
-import { noahSignInHref } from '../lib/noah-navigation.ts';
+import { noahEsimAccessHref } from '../lib/noah-navigation.ts';
 import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
 import { NOAH_PROFILE_DATA_HREF } from '../lib/noah-management-routes.ts';
@@ -438,7 +438,7 @@ function registration({ fields, identityFill }) {
       };
       if (id === './use-noah-profile') return { useNoahProfile: () => ({ profile, guest: false, error: '', busy: false, reload: async () => {}, save: async () => profile }) };
       if (id === '@/lib/noah-profile-contract') return profileContract;
-      if (id === '@/lib/noah-navigation') return { noahSignInHref };
+      if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
       if (id === '@/lib/noah-management-routes') return { NOAH_PROFILE_DATA_HREF };
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
       if (id === '@/lib/noah-haptics') return { noahHaptic: () => false };

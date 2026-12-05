@@ -2,7 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Leaving Agent engineering must trigger its unsaved-changes prompt. */
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView } from './noah-management-groups';
 import { noahManagementHref, noahOwnerManagementItems } from '@/lib/noah-management-routes';
 import { useNoahLocale } from './noah-locale';
@@ -60,7 +60,7 @@ function ManagementTabs({ groupId, view, items, label, owner = false }: {
 }) {
   const { t } = useNoahLocale();
   const editingAgent = view === 'publish';
-  return <nav className={styles.tabs} data-agent-tabs={owner || undefined} aria-label={label}>
+  return <nav className={view === 'profile' ? styles.profileTabs : styles.tabs} data-agent-tabs={owner || undefined} aria-label={label}>
     {items.map(([key, title]) => {
       const href = noahManagementHref(groupId, key);
       const current = view === key ? 'page' : undefined;
@@ -82,7 +82,7 @@ export function NoahProfileOwnerNavigation() {
 export function NoahManagementSignIn({ returnTo }: { returnTo: string }) {
   const { t } = useNoahLocale();
   return <section className={styles.status}>
-    <h2>{t('サインインして続ける')}</h2>
-    <Link href={noahSignInHref(returnTo)}>{t('サインイン')}</Link>
+    <h2>{t('eSIMの利用案内')}</h2>
+    <Link href={noahEsimAccessHref(returnTo)}>{t('eSIMの利用案内')}</Link>
   </section>;
 }

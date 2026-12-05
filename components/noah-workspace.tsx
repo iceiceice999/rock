@@ -1,5 +1,6 @@
 /* oxlint-disable next/no-html-link-for-pages -- Full-page navigation also abandons local drafts explicitly. */
 'use client';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEveAgent, prepareEveAgentPending, readEveAgentPending, reconcileEveAgentCreation, type EveAgentPending } from '@/lib/eve-agent-creation';
 import type { SkyLibraryAgent } from '@/lib/sky-agent-library';
@@ -91,7 +92,7 @@ export default function NoahWorkspace() {
   return <main className={styles.page}>
     <header className={styles.header}><a href="/chat">Eveへ戻る</a><span>NOAH / AGENT STUDIO</span></header>
     <section className={styles.hero}><p>共通知能はEve。役割を組み合わせる。</p><h1>あなたのAgentを作る</h1><p>役割を保存し、Eveにつなぎ、使った量を確認します。</p></section>
-    {error&&<p className={styles.error} role="alert">{error} <a href="/signin-with-chatgpt?return_to=%2Fnoah">サインイン</a></p>}
+    {error&&<p className={styles.error} role="alert">{error} <a href={noahEsimAccessHref()}>eSIMの利用案内</a></p>}
     {notice&&<output>{notice}</output>}
     <section className={styles.connection} aria-label="Eveの接続状態"><div><h2>Eveの接続</h2><p>{data?.connection.message??'接続状態を確認中…'}</p><strong>{cloud?'OSの既存クラウド':real?'実モデル接続（手元）':ready?'ローカル試験のみ':'クラウド未接続'}</strong></div>
       <div><p>モデル：{data?.connection.model??'未定'}</p><button disabled={!ready||busy} onClick={()=>void action(async()=>{await request('/api/noah/eve',{method:'POST',headers:{'Content-Type':'application/json','X-Rock-Owner-Scope':owner.current!},body:JSON.stringify({action:'check'})});if(mounted.current)setNotice('設定したモデルIDを接続先で確認しました。推論は開始していません。');})}>接続を確認</button></div></section>

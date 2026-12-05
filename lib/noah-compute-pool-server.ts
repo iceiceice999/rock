@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
-import { database, requestUser } from './fund-store';
+import { database } from './fund-store';
+import { authenticateEsimCloudRequest } from './esim-cloud-access';
 import { createComputePoolApi } from './noah-compute-pool-api';
 import { subscriptionBase } from './noah-compute-pool-base';
 import { readPoolConfig } from './noah-compute-pool-config';
@@ -24,11 +25,7 @@ export function noahComputePoolHandler() {
     config,
     monthlyBase: subscriptionBase(db, readComputeBillingScope(settings), config),
     authorize: noahProfileStore().authorizeRevision,
-    authenticate: (req) =>
-      requestUser(req, {
-        allowEsimCloudIdentity: false,
-        allowDeviceSession: false,
-      }),
+    authenticate: (request) => authenticateEsimCloudRequest(request, db, env),
     report: (error) =>
       console.error(
         JSON.stringify({

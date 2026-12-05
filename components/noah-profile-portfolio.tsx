@@ -24,7 +24,7 @@ export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', share
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */
         <img src={avatar} alt="" />
-      ) : <Image src={noahPortfolioPortrait} width={768} height={768} alt="" unoptimized />}
+      ) : <Image src={noahPortfolioPortrait} width={900} height={823} alt="" unoptimized />}
     </div>
     {displayName && <p className={styles.profileName} dir="auto">{displayName}</p>}
     {children && !shared && <div className={styles.profileIdentity}>{children}</div>}

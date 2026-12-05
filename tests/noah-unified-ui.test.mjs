@@ -107,7 +107,9 @@ void test('profile puts authored agents before cloud and keeps appearance editin
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
   assert.match(page.text(), /作成したAgent[\s\S]*利用状況・クラウド/);
-  assert.deepEqual(page.find('a', '利用状況・クラウド').map(link => link.props.href), [NOAH_USAGE_HREF]);
+  assert.deepEqual(page.find('a', '利用状況とクラウド明細').map(link => link.props.href), [NOAH_USAGE_HREF]);
+  const [footer] = page.find('footer');
+  assert.match(page.text(footer), /利用状況・クラウド[\s\S]*公開プロフィール[\s\S]*NoahでAgentを探す/);
   assert.equal(page.find('section').filter(node => node.props['data-management-view']).length, 0);
   assert.ok(page.find('button', 'プロフィールを共有').length);
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);

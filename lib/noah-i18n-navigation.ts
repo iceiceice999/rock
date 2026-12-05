@@ -1,5 +1,6 @@
 // 画面の移り方とキーボードの近道の文言（spec-128）。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
 export const NOAH_NAVIGATION_MESSAGES = {
+  '学ぶ': ['Learn', '学习', '학습', 'Aprender', 'تعلّم'],
   'キーボードの近道': ['Keyboard shortcuts', '键盘快捷键', '키보드 단축키', 'Atajos de teclado', 'اختصارات لوحة المفاتيح'],
   'ホームへ': ['Go to Home', '前往首页', '홈으로', 'Ir a Inicio', 'الانتقال إلى الرئيسية'],
   'Agentエンジニアリングへ': ['Go to Agent engineering', '前往 Agent 工程', 'Agent 엔지니어링으로', 'Ir a Ingeniería de agentes', 'الانتقال إلى هندسة الوكلاء'],

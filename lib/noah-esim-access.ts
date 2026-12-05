@@ -3,6 +3,7 @@ export function noahEsimRequestScope(request: Request): 'noah' | null {
   const path = new URL(request.url).pathname, method = request.method;
   if (['GET', 'POST'].includes(method) && path === '/api/noah/session') return 'noah';
   if (['GET', 'POST'].includes(method) && [
+    '/api/noah/shared-compute/pool',
     '/api/noah/connect', '/api/noah/ask', '/api/noah/profile',
     '/api/noah/registration', '/api/noah/registration/browser',
     '/api/noah/data', '/api/noah/feedback',

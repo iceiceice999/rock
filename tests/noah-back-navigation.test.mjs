@@ -8,6 +8,7 @@ import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
+import { NOAH_WISH_EVE_KEY } from '../lib/noah-wish-store.ts';
 
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -73,19 +74,19 @@ void test('only a new page gets the short entrance; back, forward, reduced motio
 const scope = await intent.ownerScopeFor('eve-back-test');
 const chatA = { id: 'aaaaaaaa-0000-4000-8000-000000000001', owner: scope, revision: 1, updatedAt: 2, title: '議事録の相談', draft: '', messages: [{ id: 'm1', role: 'user', content: '会議メモを整理したい' }] };
 const chatB = { id: 'bbbbbbbb-0000-4000-8000-000000000002', owner: scope, revision: 1, updatedAt: 1, title: 'ニュースの相談', draft: '', messages: [{ id: 'm2', role: 'user', content: '毎朝ニュースを集めたい' }] };
-function eve(search = '') {
+function eve(search = '', props = {}, storageUnavailable = false, session = {}) {
   const storage = new Map([chatA, chatB].map(c => [c.id, structuredClone(c)]));
   const pushes = [], replaces = [];
-  const ui = screen({ search, modules: {
+  const ui = screen({ search, storage: session, modules: {
     '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/noah-back-navigation': { ...back, noahPushUrl: url => pushes.push(url), noahReplaceUrl: url => replaces.push(url) },
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({
-      list: async owner => [...storage.values()].filter(c => c.owner === owner).sort((a, b) => b.updatedAt - a.updatedAt),
-      get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
-      save: async chat => { const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; },
+      list: async owner => { if (storageUnavailable) throw Error('storage'); return [...storage.values()].filter(c => c.owner === owner).sort((a, b) => b.updatedAt - a.updatedAt); },
+      get: async (owner, id) => { if (storageUnavailable) throw Error('storage'); return storage.get(id)?.owner === owner ? storage.get(id) : null; },
+      save: async chat => { if (storageUnavailable) throw Error('storage'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; },
     }) },
   }, fetch: () => ({ body: { ownerScope: scope, available: true } }) });
-  return { ui, pushes, replaces, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true }) };
+  return { ui, pushes, replaces, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, ...props }) };
 }
 
 void test('opening Eve writes the open conversation into the URL without adding a back step', async () => {
@@ -93,6 +94,27 @@ void test('opening Eve writes the open conversation into the URL without adding 
   assert.match(page.text(), /会議メモを整理したい/, 'the newest conversation opens');
   assert.deepEqual(replaces, [`/noah?eveChat=${chatA.id}`]);
   assert.deepEqual(pushes, []);
+});
+
+void test('the account-menu entrance starts an empty consultation and turns its one-shot query into a normal local chat URL', async () => {
+  const { page, pushes, replaces } = eve('?eveStart=new', { buildHome: true }, false, { [NOAH_WISH_EVE_KEY]: '前の入口に残った言葉' }); await page.flush();
+  assert.match(page.text(), /なにが ほしい？/);
+  assert.equal(page.find('textarea')[0].props.value, '');
+  assert.doesNotMatch(page.text(), /会議メモを整理したい|毎朝ニュースを集めたい/);
+  assert.deepEqual(pushes, []);
+  assert.equal(replaces.length, 1);
+  const canonical = new URL(replaces[0], 'https://avoado.si');
+  const fresh = back.eveChatFromSearch(canonical.search);
+  assert.ok(fresh && fresh !== chatA.id && fresh !== chatB.id);
+  assert.equal(canonical.searchParams.has('eveStart'), false);
+});
+
+void test('the fresh Eve entrance still opens and gets a local chat URL when browser conversation storage is unavailable', async () => {
+  const { page, replaces } = eve('?eveStart=new', { buildHome: true }, true); await page.flush();
+  assert.match(page.text(), /なにが ほしい？/);
+  assert.match(page.text(), /このブラウザーでは会話を保存できません/);
+  assert.equal(replaces.length, 1);
+  assert.ok(back.eveChatFromSearch(new URL(replaces[0], 'https://avoado.si').search));
 });
 
 void test('choosing another conversation or a new one adds exactly one back step each', async () => {
@@ -112,6 +134,9 @@ void test('a URL that names a conversation reopens it; an unsaved one reopens em
   assert.match(named.page.text(), /毎朝ニュースを集めたい/);
   assert.doesNotMatch(named.page.text(), /会議メモを整理したい/);
   assert.deepEqual(named.replaces, [`/noah?eveChat=${chatB.id}`]);
+  const namedWithFreshMarker = eve(`?eveStart=new&eveChat=${chatB.id}`); await namedWithFreshMarker.page.flush();
+  assert.match(namedWithFreshMarker.page.text(), /毎朝ニュースを集めたい/);
+  assert.deepEqual(namedWithFreshMarker.replaces, [`/noah?eveChat=${chatB.id}`]);
   const unsaved = 'cccccccc-0000-4000-8000-000000000003';
   const empty = eve(`?eveChat=${unsaved}`); await empty.page.flush();
   assert.doesNotMatch(empty.page.text(), /会議メモを整理したい|毎朝ニュースを集めたい/);

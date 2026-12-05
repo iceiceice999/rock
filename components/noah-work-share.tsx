@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 import { WORK_KINDS, WORK_KIND_LABELS, WORK_LIMITS, type WorkKind, type WorkShareView } from '@/lib/noah-work-share-view';
 import { useNoahLocale } from './noah-locale';
@@ -139,7 +139,7 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
   if (!state.signedIn) {
     return <section className={styles.view}>
       <p>{t('サインインすると、仕事に参加して、自分の貢献の記録を見られます。')}</p>
-      <div className={unified.actions}><Link className={unified.primary} href={noahSignInHref(noahManagementHref('share', view))}>{t('サインイン')}</Link></div>
+      <div className={unified.actions}><Link className={unified.primary} href={noahEsimAccessHref(noahManagementHref('share', view))}>{t('eSIMの利用案内')}</Link></div>
     </section>;
   }
   if (!state.open) {

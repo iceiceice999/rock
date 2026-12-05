@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
-import { noahSignInHref } from '../lib/noah-navigation.ts';
+import { noahEsimAccessHref } from '../lib/noah-navigation.ts';
 const code = ts.transpileModule(
   readFileSync(
     new URL('../components/noah-launch.tsx', import.meta.url),
@@ -67,7 +67,7 @@ function harness(reply, activity = false, props) {
     },
     require(id) {
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (id === '@/lib/noah-navigation') return { noahSignInHref };
+      if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'next/navigation')
         return {
@@ -179,10 +179,10 @@ void test('initial load and signed-out state are not empty results and sign-in p
     /まだ登録していません|まだ仕事はありません/,
   );
   await h.flush();
-  const link = h.nodes.find((n) => n.type === 'a' && text(n) === 'サインイン');
+  const link = h.nodes.find((n) => n.type === 'a' && text(n) === 'eSIMの利用案内');
   assert.equal(
     new URL(link.props.href, 'https://example.test').searchParams.get(
-      'return_to',
+      'returnTo',
     ),
     '/noah/activity?agent=anicca#library',
   );
@@ -269,10 +269,10 @@ void test('activity sign-in returns to the execution page', async (t) => {
   const h = harness(() => Response.json({}, { status: 401 }), true);
   t.after(() => h.close());
   await h.flush();
-  const link = h.nodes.find((n) => n.type === 'a' && text(n) === 'サインイン');
+  const link = h.nodes.find((n) => n.type === 'a' && text(n) === 'eSIMの利用案内');
   assert.equal(
     new URL(link.props.href, 'https://example.test').searchParams.get(
-      'return_to',
+      'returnTo',
     ),
     '/noah/activity',
   );
@@ -416,11 +416,11 @@ void test('a work detail clears the previous result on sign-out and returns to t
     await ui.poll();
     assert.doesNotMatch(text(ui.tree), /本人の試験成果/);
     const signIn = ui.nodes.find(
-      (n) => n.type === 'a' && n.props.href.startsWith('/signin-with-chatgpt?'),
+      (n) => n.type === 'a' && n.props.href.startsWith('/noah/esim?'),
     );
     assert.equal(
       new URL(signIn.props.href, 'https://example.test').searchParams.get(
-        'return_to',
+        'returnTo',
       ),
       '/noah/work/' + id,
     );

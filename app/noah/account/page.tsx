@@ -1,4 +1,6 @@
-import NoahAccess from '@/components/noah-access';
-export const dynamic = 'force-dynamic';
-export const metadata = { title: '利用開始 — Noah' };
-export default function Page() { return <NoahAccess />; }
+import { redirect } from 'next/navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+  redirect(noahEsimAccessHref((await searchParams).returnTo));
+}
