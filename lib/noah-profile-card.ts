@@ -29,7 +29,7 @@ function line(value: unknown, chars: number, label: string): string {
   if (value === undefined) return '';
   if (typeof value !== 'string') throw new Error(`${label}は文字で書いてください。`);
   const text = value.normalize('NFC').replace(/\s+/gu, ' ').trim();
-  if ([...text].length > chars) throw new Error(`${label}は${chars}文字までです。`);
+  if (Array.from(text).length > chars) throw new Error(`${label}は${chars}文字までです。`);
   return text;
 }
 function lines(value: unknown, count: number, chars: number, label: string): string[] {
