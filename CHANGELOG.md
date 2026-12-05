@@ -1,4 +1,5 @@
 ## 2026-12-05
+- Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
 
 - Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを 1 列で並べ（PC は単発の一覧の上、スマホは本人の表紙の格子の最初のまとまりの後）、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。

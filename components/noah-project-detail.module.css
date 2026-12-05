@@ -203,3 +203,9 @@
 /* 提供元の名前から、同じ提供元の Agent を探せる。字の見た目は変えず、乗せた時と選んだ時だけ下線（文の中のリンク）。 */
 .templateIdentity p > a:not([class]) { color: inherit; text-decoration: none; }
 .templateIdentity p > a:not([class]):is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .screen[data-noah-media-detail] + .page .identityRow { flex-wrap: wrap; }
+  .screen[data-noah-media-detail] + .page .templateIdentity { flex: 1 0 100%; }
+  .screen[data-noah-media-detail] + .page .templateAction { width: 100%; }
+}
