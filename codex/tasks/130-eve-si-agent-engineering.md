@@ -112,3 +112,15 @@ Sites 355のソース `e0108e79aa51482f358423ab849b575c426b17d4` とGitHub main 
 最新mainの共通詳細、Eve、接続済み、版管理の対象46試験が通過した。
 
 `npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-all-detail-prod` は全体合格。81経路の画面比較と公開API確認が通過した。
+
+## 2026-12-05 ビルドの入口と使用モデルの選択
+
+Eveのビルド入口をトラ、中央の音声・文章入力、相談例の構成にした。作成・登録済みAgentの表示で「自分のAgentを作る」「外部Agentをつなぐ」「動きを試す」「ストアに載せる」を出す。本人用Agentの試運転は同じAgentの入力欄へ進む。
+
+設計確認のビルド用LLMは自動選択が初期値。抽出・分類と統合・計画に応じてクラウドモデルを選ぶ。同じMacに準備済みの対応モデルがあれば、用途に応じた優先順で使う。本人がモデルを指定した場合は、そのモデルで手順を生成して記録する。同じ設計で別のモデルを指定したときは別のAgentとして保存される。
+
+公開時のGitHub main `475ea4527e6d8a4866b97d7e55a421e8041e6bb4` とSites版368のソース `cb6c5f04e1344448f0c103b5fefb87a2ddf3b68d` のtreeは `281f9df09d1be539ac67165a20865a567035e229` で一致した。Sites配備 `appgdep_6b140d78c2948191b6bc51214106b52c` と推論Worker版 `96e55709-931d-4e14-814a-ac1bde30944a` は公開済み。Sites版367からD1の差分はない。
+
+関連77試験、型検査、製品lint、Webビルド、推論Workerのdry runを実施して通過した。Chrome（390px・1280px）で、開発環境と本番配信の両方に試験用の応答を渡し、設計前の画面、自動・手動の各ビルド経路、作成後の4項目、同じAgentの試運転欄を確認した。本番の本人のEve相談では、初期表示の自動選択がGPT OSS 20Bであることと、GPT OSS 120Bにも切り替えられることを確認した。
+
+固定依存の準備後に `npm run verify` が全体合格。`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-eve-build-home-prod` も全体合格し、81経路の画面比較、端末比較、公開API確認が通過した。
