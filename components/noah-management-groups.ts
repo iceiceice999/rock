@@ -31,6 +31,7 @@ export const noahManagementGroups = [
       ['pair', '端末の追加・解除'],
       ['mac', 'Mac Runnerの接続承認'],
       ['registration', '外部サービスの登録確認'],
+      ['profile-data', '登録情報と任せる範囲'],
     ],
   },
 ] as const;
