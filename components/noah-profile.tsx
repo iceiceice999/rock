@@ -11,7 +11,8 @@ import styles from './noah-profile.module.css';
 import entrance from './noah-entrance.module.css';
 import NoahProfileReadiness from './noah-profile-readiness';
 import { useNoahSurface } from './noah-surface-context';
-import { noahRemainingPercent } from './use-noah-usage-meter';
+import { noahAllowancePercent } from './noah-allowance-view';
+import { NOAH_USAGE_HREF } from './noah-usage-ring';
 import { useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
@@ -66,10 +67,10 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
         }}>{t('登録情報')}<ChevronDown size={16} aria-hidden="true" /></a>
       </div>
     </header>
-    {usageMeter && resetTime && <div className={styles.usageSummary}>
-      <p>{t('今日の無料クラウド枠の残り')} <strong>{noahRemainingPercent(usageMeter, locale)}</strong></p>
+    {usageMeter && resetTime && <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
+      <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
       <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
-    </div>}
+    </Link>}
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
       <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。受取口座と本人確認も保存できます。')}</p></div>
       <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
