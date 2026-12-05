@@ -602,7 +602,7 @@ void test('Spider reads the Hub scan of the fixed Space commit before any reques
   ]) {
     const { fetcher, requests } = hub(answer, metadata);
     await assert.rejects(prepareProvider('example/demo', fetcher), error => error.status === status && /Spider が使用を止めました/.test(error.message), name);
-    assert.ok(requests.every(url => !url.startsWith(origin)), name);
+    assert.ok(requests.every(url => new URL(url).origin !== origin), name);
   }
 });
 void test('a finding that appears after acceptance stops the Gradio POST', async (t) => {
