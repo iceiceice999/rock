@@ -78,3 +78,4 @@ Switch のコードは Apache 2.0 + Commons Clause なので、Noah には入れ
 
 - 3.1 Eve の組み方: 済み（枝 `claude/noah-packages-1-eve-20261204`）。手順・仕事の型 9 つ・受け渡しの決まり・本番の一覧で回した結果は [spec-110 の 19 章](../../docs/noah/spec-110-shelf.md#19-eve-の組み方task-126-の-312026-12-04)。下書きは `data/noah-shelf-eve-packages.json`（9 枚。2 工程以上 4 枚）。
 - 分かった事: 最初のカード 17 枚のうち、本番の一覧にある Agent は 2 枚だけ（`pkg:web-shirabe`・`pkg:hoikuen`）。ほかの 15 枚は本番の取り込みに無い。
+- 3.2 画面: 済み（枝 `claude/noah-packages-2-home-20261204`）。ホームの最初の列（`components/noah-package-row.tsx`）と、パッケージの中（`components/noah-package-page.tsx`）。棚が誰にでも開いている時だけ出す。中身は [spec-110 の 20 章](../../docs/noah/spec-110-shelf.md#20-ホームの最初の列とパッケージの中task-126-の-322026-12-04)。

@@ -45,7 +45,8 @@ const exactly = (value: Record<string, unknown>, keys: string[]) => {
 };
 
 export function createNoahShelfApi(deps: ShelfApiDependencies) {
-  const store = createNoahShelfStore(deps);
+  // 工程を 2 つ以上つなぐカードを載せるかは、切り替え NOAH_SHELF_CHAINS（棚の一覧・パッケージの中・運営の画面が、同じ決まり）。
+  const store = createNoahShelfStore({ ...deps, chains: deps.shelfFlags.chains });
   return async (request: Request) => {
     try {
       if (!['GET', 'POST'].includes(request.method)) return json({ error: '対応しない操作です。' }, 405);
@@ -62,16 +63,21 @@ export function createNoahShelfApi(deps: ShelfApiDependencies) {
         if (url.searchParams.get('state') === '1') return reviewer ? json({ ...await store.state(), warnings: deps.shelfFlags.warnings, ownerScope }) : json({ error: '見つかりません。' }, 404);
         const id = url.searchParams.get('id');
         if (id !== null) {
-          if (!reviewer && !deps.explainPublic) return json({ error: '見つかりません。' }, 404);
-          const pkg = await store.detail(idOf(id));
-          const target = pkg?.steps.find((step) => step.ref.kind === 'family')?.ref;
-          const explanation = pkg && noahShelfExplanation(pkg);
-          if (!pkg || !explanation || target?.kind !== 'family') return json({ error: 'カードが見つかりません。' }, 404);
-          const display = deps.explainLabels === false ? {
+          // パッケージの中（task 126 の 3.2）: 棚が見える人には、役割ごとの Agent と順番・人が押す所・各 Agent へ送る物を返す（運営の言葉と、カードの工程だけ）。
+          // 札から作る図（explanation）は、今まで通り、審査者か、切り替え NOAH_EXPLAIN_PUBLIC が開いている時だけ（task 128 の点検の前は出さない）。
+          const view = await store.packageView(idOf(id));
+          const target = view?.pkg.steps.find((step) => step.ref.kind === 'family')?.ref;
+          if (!view || target?.kind !== 'family') return json({ error: 'カードが見つかりません。' }, 404);
+          const { pkg, steps } = view;
+          const explanation = reviewer || deps.explainPublic ? noahShelfExplanation(pkg) : null;
+          const display = !explanation ? null : deps.explainLabels === false ? {
             consumes: [], produces: [], showMaterials: false,
             steps: explanation.steps.map(({ flow: _flow, ...step }) => step),
           } : explanation;
-          return json({ id, title: pkg.title, summary: pkg.promise, familyId: target.familyId, tool: target.tool, explanation: display });
+          return json({
+            id, title: pkg.title, summary: pkg.promise, give: pkg.give, get: pkg.get, shelf: pkg.shelf, steps, familyId: target.familyId, tool: target.tool,
+            ...(display ? { explanation: display } : {}),
+          });
         }
         const listed = await store.list({ owner, byEvidence: options.byEvidence, seen: deps.shelfFlags.seen });
         if (deps.shelfFlags.seen) await later(store.record(owner, listed.shelves.flatMap((shelf) => shelf.cards.map((card) => ({ id: card.id, position: card.position }))), 'shown'));

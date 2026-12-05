@@ -1,0 +1,71 @@
+/* ホームの最初の列（パッケージ）と、パッケージの中の画面（task 126 の 3.2）。
+   色と角と押す所の大きさは、今のホームのカード（noah-pins.module.css・noah-ready.module.css）と同じ値。押す所は 44px 以上。
+   アイコンの色は、ピンの図解と同じ、ポップな 8 組（lib/noah-pin-diagram.ts）から、系列の ID で決める（部品の中の style）。 */
+.row { margin: 10px 0 22px; min-width: 0; }
+/* スマホのホームの並び（components/noah-deck.tsx）の 1 枚にする時（願いの入口の次）。並びの 1 枚は画面の端まであるので、左右に余白を取り、画面の真ん中に置く。 */
+.deckRow { align-self: center; margin: 0; padding: 12px 16px 16px; }
+/* スマホの 2 列の格子（ホームの既定。本人の 2026-12-05 の形）の上に置く時。格子の地の左右の余白は 5px なので、
+   見出しと端のカードを、頭の帯の文字（左右 12px）にそろえる。 */
+@media (max-width: 600px) { .row:not(.deckRow) { margin: 8px 0 14px; padding-inline: 7px; } }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.head h2 { margin: 0; color: var(--noah-theme-text, #202026); font-size: clamp(19px, 2vw, 23px); line-height: 1.3; letter-spacing: -.03em; }
+.head p { margin: 4px 0 0; color: var(--noah-theme-muted, #71717a); font-size: 13px; line-height: 1.7; }
+.nav { display: none; gap: 8px; flex-shrink: 0; }
+.nav button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--noah-theme-line, #e7e1ef); border-radius: 50%; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202026); cursor: pointer; }
+.nav button:hover { background: var(--noah-theme-raised, #f4f1f8); }
+.nav button:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
+@media (hover: hover) and (min-width: 601px) { .nav { display: flex; } }
+
+.placeholder { height: 236px; border-radius: 16px; background: var(--noah-theme-raised, #f4f1f8); }
+.list { display: flex; gap: 12px; margin: 0; padding: 2px 2px 12px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 2px; scrollbar-width: thin; }
+.item { flex: 0 0 min(300px, calc(100vw - 72px)); min-width: 0; scroll-snap-align: start; }
+.card { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; height: 100%; min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 16px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0; color: var(--noah-theme-muted, #71717a); font-size: 12px; line-height: 1.5; }
+.chain { color: var(--noah-theme-link, #913c04); font-weight: 650; }
+.title { margin: 0; font-size: 16px; line-height: 1.45; letter-spacing: -.01em; }
+.title a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 44px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.title a:focus-visible, .start:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; border-radius: 6px; }
+.promise { margin: 0; color: var(--noah-theme-muted, #52525b); font-size: 13px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+.agents { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin: 2px 0 0; padding: 0; list-style: none; min-width: 0; }
+.agent { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.arrow { color: var(--noah-theme-muted, #8a8494); font-size: 13px; padding: 0 2px; }
+.icon { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; font-size: 13px; font-weight: 800; line-height: 1; }
+.icon[data-person] { background: var(--noah-theme-raised, #efeff1); color: var(--noah-theme-text, #202024); }
+.agentText { display: grid; min-width: 0; font-size: 11px; line-height: 1.35; color: var(--noah-theme-muted, #71717a); }
+.agentText b { color: var(--noah-theme-text, #202024); font-size: 12px; font-weight: 700; }
+.agentText span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.actions { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 6px; }
+.start { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 112px; padding: 0 20px; border-radius: 22px; background: var(--noah-action, #a14206); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+
+/* パッケージの中の画面。
+   並びは共通の .detail（noah-ready.module.css）を使う。今の共通の型は .detail の余白と枠を 0 にしているので、面の色だけが残ると、
+   暗い色の時に文字が面の縁に付いて見える。面の色を外し、ホームと同じく地の上に並べる（属性を足して、読み込みの順に関わらず勝つ強さにする）。 */
+.packageDetail[data-noah-package] { background: transparent; }
+.summary { margin: 8px 0 0; color: var(--noah-theme-muted, #52525b); font-size: 15px; line-height: 1.8; overflow-wrap: anywhere; }
+.io { display: grid; gap: 6px; margin: 14px 0 0; font-size: 13px; line-height: 1.7; }
+.io div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; min-width: 0; }
+.io dt { color: var(--noah-theme-muted, #71717a); }
+.io dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.stepsTitle { margin: 24px 0 10px; font-size: 18px; letter-spacing: -.02em; }
+.steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.step { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 14px; background: var(--noah-theme-panel, #fff); }
+.stepHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.stepNumber { color: var(--noah-theme-muted, #71717a); font-size: 12px; }
+.stepRole { font-size: 15px; font-weight: 750; }
+.stepAgent { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.stepAgent > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.stepAgent code { color: var(--noah-theme-muted, #71717a); font-size: 12px; }
+.stepFacts { display: grid; gap: 4px; margin: 0; font-size: 13px; line-height: 1.7; }
+.stepFacts div { display: grid; grid-template-columns: minmax(7.5em, auto) minmax(0, 1fr); gap: 10px; min-width: 0; }
+.stepFacts dt { color: var(--noah-theme-muted, #71717a); }
+.stepFacts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.privacy { margin: 12px 0 0; color: var(--noah-theme-muted, #71717a); font-size: 12px; line-height: 1.7; }
+.detailActions { display: flex; justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 600px) {
+  .stepFacts div { grid-template-columns: 1fr; gap: 0; }
+  .detailActions .start { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .list { scroll-behavior: auto; } }

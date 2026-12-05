@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState, type ComponentType } from 'react';
 import { NOAH_MATERIALS, type NoahMaterial } from '@/lib/noah-shelf';
 import { noahExplanationLevelTitle, noahExplanationWithConnection, type NoahExplanation } from '@/lib/noah-agent-explanation';
 import { useNoahLocale } from './noah-locale';
 import { NoahStepLevels } from './noah-step-levels';
-import base from './noah-service.module.css';
+import NoahLoading from './noah-loading';
 import styles from './noah-ready.module.css';
 
+/** GET /api/noah/shelf?id= の応答のうち、ここで使う物。explanation（札から作る図）は、審査者か、切り替え NOAH_EXPLAIN_PUBLIC が開いている時だけ返る。 */
 type PackageDetail = {
-  id: string; title: string; summary: string; familyId: string; tool: string; explanation: NoahExplanation;
+  id: string; title: string; summary: string; familyId: string; tool: string; explanation?: NoahExplanation;
 };
 
 const firstSentence = (text: string, locale: string) =>
@@ -61,8 +61,34 @@ export function NoahExplanationSection({ explanation, summary, summaryJa, connec
   </section>;
 }
 
+/**
+ * 棚のカードの説明。
+ * - familyId がある時: 棚のカードから開いた Agent の詳細の中に、そのカードの図を出す（図が返った時だけ）。
+ * - familyId が無い時: パッケージの中の画面（/noah/ready/agent?id=pkg:…。components/noah-package-page.tsx。task 126 の 3.2）。
+ *   頁（app/noah/ready/agent/page.tsx）は、試行の経路の札（main の #221）と、開いた事の数えと一緒に、これを出す。
+ */
 export function NoahPackageExplanation({ id, familyId, tool }: { id: string; familyId?: string; tool?: string | null }) {
+  return familyId ? <NoahPackageDiagram id={id} familyId={familyId} tool={tool} /> : <NoahPackageRoute id={id} />;
+}
+
+/**
+ * パッケージの中の画面は、開いた時に読む（この file を読む Agent の詳細などへ、パッケージの画面の部品を持ち込まない。
+ * パッケージの画面はこの file の図を使うので、ここで先に読むと、読み込みが輪にもなる）。
+ */
+function NoahPackageRoute({ id }: { id: string }) {
   const { t } = useNoahLocale();
+  const [loaded, setLoaded] = useState<{ Screen: ComponentType<{ id: string }> } | 'failed' | null>(null);
+  useEffect(() => {
+    let live = true;
+    import('./noah-package-page').then((imported) => { if (live) setLoaded({ Screen: imported.default }); }, () => { if (live) setLoaded('failed'); });
+    return () => { live = false; };
+  }, []);
+  if (loaded === 'failed') return <main className={styles.page}><p role="alert">{t('読み込めませんでした。再読込してください。')}</p></main>;
+  if (!loaded) return <NoahLoading variant="page" />;
+  return <loaded.Screen id={id} />;
+}
+
+function NoahPackageDiagram({ id, familyId, tool }: { id: string; familyId: string; tool?: string | null }) {
   const [result, setResult] = useState<{ id: string; value: PackageDetail | null } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -74,14 +100,6 @@ export function NoahPackageExplanation({ id, familyId, tool }: { id: string; fam
   }, [id]);
 
   const pkg = result?.id === id ? result.value : null;
-  if (familyId) return pkg?.familyId === familyId && (!tool || pkg.tool === tool)
+  return pkg?.explanation && pkg.familyId === familyId && (!tool || pkg.tool === tool)
     ? <NoahExplanationSection explanation={pkg.explanation} summary={pkg.summary} card /> : null;
-  return <main className={`${base.page} ${styles.page}`}>
-    <p className={styles.back}><Link href="/noah/explore">← {t('戻る')}</Link></p>
-    {pkg ? <article className={styles.detail}>
-      <h1>{pkg.title}</h1>
-      <Link className={styles.primary} href={`/noah/ready/agent?${new URLSearchParams({ id: pkg.familyId, tool: pkg.tool, from: pkg.id })}`}>{t('Agent を開く')}</Link>
-      <NoahExplanationSection explanation={pkg.explanation} summary={pkg.summary} card />
-    </article> : <p className={base.empty}>{t(result?.id === id ? '見つかりません。' : '読み込んでいます…')}</p>}
-  </main>;
 }
