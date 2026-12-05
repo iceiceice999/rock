@@ -78,7 +78,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const groupedMenu = publicStore && !preview;
   const showPublicNavigation = publicStore && !preview && !profilePage;
   const publicNavigation = [
-    { href: base, label: 'ホーム', Icon: Home, current: gridHome },
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
     { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
@@ -95,7 +94,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}>
-        {showPublicNavigation && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
+        {showPublicNavigation && publicNavigation.map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} className={styles.mobilePublicMenuLink} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{label}
           </Link>)}
