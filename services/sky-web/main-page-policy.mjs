@@ -58,6 +58,8 @@ export function mainPageStatus(pathname) {
   if (exact.has(path) || dynamic.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path)) return 200;
   // Device claim callbacks and existing installation/deep-link handoffs.
   if (below(path, '/connect') || path === '/install') return 200;
+  // 小さな道具の入口（売り場を通さないページ）。中身は lib/noah-tool-site.ts が決める。無い場所はそこで 404 になる。
+  if (below(path, '/tools')) return 200;
   // These are not documents governed by this policy. Preserve all existing
   // authorization, streaming, callbacks, static assets and other products.
   if (below(path, '/api') || below(path, '/_next') || below(path, '/.well-known') ||

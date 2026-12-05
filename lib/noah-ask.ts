@@ -465,7 +465,7 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
         if (!deps.cloudApi) throw new NoahAgentError('クラウドに接続できません。時間をおいて再試行してください。', 503);
         const stopped = await deps.cloudApi(new Request(new URL('/api/noah/cloud-agents', request.url), {
           method: 'POST', headers: request.headers,
-          body: JSON.stringify({ action: 'stop', projectId: managed.noahRemote!.cloud!.projectId, jobId: id }),
+          body: JSON.stringify({ action: 'stop', projectId: managed.noahRemote!.cloud!.projectId, personalAgentId: managed.noahRemote!.cloud!.personalAgentId, jobId: id }),
         }));
         if (!stopped.ok) return stopped;
         await stopped.body?.cancel();

@@ -57,6 +57,8 @@ const shell = SHELL[lang];
 const status = h('p', { class: 'status', role: 'status', id: 'status' });
 const gate = h('footer', { class: 'gate', id: 'gate', 'aria-live': 'polite' });
 
+let settled = 0;
+
 const say = (text) => {
   status.textContent = text;
 };
@@ -101,17 +103,25 @@ const ctx = {
       return false;
     }
   },
-  /** 無料の回数に数える 1 回分の仕事。残りがある時か、有料の時だけ動かす。失敗した時は数えない。 */
+  /**
+   * 無料の回数に数える 1 回分の仕事。残りがある時か、有料の時だけ動かす。失敗した時は数えない。
+   * 終わるたびに、#app の data-settled の数を 1 つ増やす（回数の表示まで直し終えた印。確かめが、これを待って画面を読む）。
+   */
   async run(work) {
-    const before = await gateStatus();
-    if (!before.allowed) {
+    try {
+      const before = await gateStatus();
+      if (!before.allowed) {
+        await renderGate();
+        return false;
+      }
+      if (!(await ctx.act(work))) return false;
+      await gateSpend();
       await renderGate();
-      return false;
+      return true;
+    } finally {
+      settled += 1;
+      root.dataset.settled = String(settled);
     }
-    if (!(await ctx.act(work))) return false;
-    await gateSpend();
-    await renderGate();
-    return true;
   },
   async copy(text) {
     try {

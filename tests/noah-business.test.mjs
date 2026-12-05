@@ -99,6 +99,9 @@ void test('report: verified mappings for agents no longer listed are ignored; th
   assert.ok(report.eve.find((e) => e.capability === 'publish.sns').discovered.some((d) => d.name === 'Social Poster'));
   const md = businessMarkdown(report);
   assert.match(md, /## アカウントを作る順/); assert.match(md, /\[本人\]/);
+  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 0, person: 496, noPlatform: 126 });
+  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物は 126 件。/);
+  assert.ok(report.top.every((row) => md.includes(`| ${row.label} |`) && row.money.note));
   // 確かめた事実は、出典の URL と一緒に出る。
   for (const account of report.accounts) for (const fact of account.facts ?? []) assert.ok(md.includes(fact.source), fact.source);
   const data = JSON.parse(readFileSync(new URL('../data/noah-business-capabilities.json', import.meta.url), 'utf8'));
@@ -244,6 +247,70 @@ void test('the blueprint page (/noah/review/business) shows plans only to an aut
   assert.equal(levels.props.steps.length, 19);
   assert.match(JSON.stringify(nodes(detail.page).map((n) => n.props?.children).filter((c) => typeof c === 'string' || Array.isArray(c))), /待つ相手の前提/);
   assert.equal((await render('reviewer', 'no-such-plan')).name, 'List', 'an unknown id falls back to the list');
+  // お金の受け取り方の印（2026-12-04）: 一覧の行と、説明画面に出る。
+  const texts = (page) => JSON.stringify(nodes(page).map((n) => n.props?.children).flat(Infinity).filter((c) => typeof c === 'string'));
+  assert.match(texts(list.page), /会社が売主・売り場を通さない/);
+  assert.match(texts(list.page), /本人が受ける・売り場を通す/);
+  const fxMoney = texts(detail.page);
+  assert.match(fxMoney, /お金の受け取り方/);
+  assert.match(fxMoney, /金融の紹介は、紹介先が日本で登録された会社か/);
+  assert.match(fxMoney, /まだ無い（根拠の文が無い間は、会社で受ける形にしない）/);
+  const toolMoney = texts((await render('reviewer', 'tool:text:own-site')).page);
+  assert.match(toolMoney, /会社のサイト（\/tools）で、会社の決済に払う/);
+});
+
+// 2026-12-04 本人「一旦その会社に、送金されて、そこから分配する」「どれかのプラットフォームを通さずに収益化できるような仕組み」。
+void test('money: every blueprint says who receives, whether a platform sits in between, and on what basis; no basis means no company route', async () => {
+  const { NOAH_COMPANY_BASIS, NOAH_MONEY_LABELS, NOAH_MONEY_POINTS, noahMoneyRoute } = await import('../lib/noah-business.ts');
+  const all = noahBlueprints();
+  const pick = (id) => all.find((b) => b.id === id);
+  const tally = (key) => all.reduce((sum, b) => ({ ...sum, [key(b)]: (sum[key(b)] ?? 0) + 1 }), {});
+  for (const b of all) {
+    assert.ok(NOAH_MONEY_LABELS[b.money.payee], b.id);
+    assert.ok(['seller', 'referral'].includes(b.money.form) && typeof b.money.platform === 'boolean' && b.money.note.endsWith('。'), b.id);
+    assert.equal(b.money.payee === 'person', b.money.basis === null, `${b.id}: a company route always carries its basis, and nothing else does`);
+    if (b.money.basis) assert.ok(b.money.basis.text && (b.money.basis.source.startsWith('https://') || /^docs\/[\w/.-]+\.md$/.test(b.money.basis.source)), b.id);
+    if (b.hold || b.finance) assert.equal(b.money.payee, 'person', `${b.id}: held and finance blueprints never start under the company name`);
+    assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
+  }
+  assert.deepEqual(tally((b) => b.money.payee), { person: 496, 'company-seller': 70 });
+  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 150, 'seller:direct': 126 });
+  // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
+  assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
+  assert.ok(all.filter((b) => b.money.payee === 'company-seller').every((b) => b.model === 'tool' && !b.hold && !b.money.platform));
+  assert.match(pick('tool:text:chrome-web-store').money.basis.source, /^https:\/\/developer\.chrome\.com\//);
+  assert.match(pick('tool:text:edge-addons').money.basis.text, /secure third-party purchase API/);
+  assert.equal(pick('tool:text:firefox-amo').money.payee, 'person', 'a store the builder cannot target yet is on hold');
+  assert.match(pick('tool:text:own-site').steps.find((s) => s.id === 'payout').reason, /会社の決済（Stripe）/);
+  assert.match(pick('tool:text:firefox-amo').steps.find((s) => s.id === 'payout').reason, /本人の口座/);
+  assert.match(pick('affiliate:beauty:x').steps.find((s) => s.id === 'payout').reason, /本人の口座/);
+  // 形と売り場: 紹介・広告は「紹介料」で売り場を通す。自分の店（Shopify・BASE）は通さない。SUZURI・KDP・ココナラ・App Store は通す。
+  assert.deepEqual([pick('affiliate:beauty:x').money.form, pick('ads:ai:youtube').money.form, pick('oshi:calendar-media:idol').money.form], ['referral', 'referral', 'referral']);
+  assert.deepEqual(['commerce:apparel:shopify-dropship', 'commerce:apparel:base-dropship', 'commerce:apparel:suzuri-pod', 'commerce:books:kdp-books', 'gig:writing:coconala', 'digital:prompts:note', 'app:utility:ios'].map((id) => [pick(id)?.money.form, pick(id)?.money.platform]),
+    [['seller', false], ['seller', false], ['seller', true], ['seller', true], ['seller', true], ['seller', true], ['seller', true]]);
+  assert.match(pick('commerce:apparel:shopify-dropship').money.note, /在庫を持たない販売は/);
+  assert.match(pick('affiliate:fx:x').money.note, /金融の紹介は/);
+  assert.match(pick('oshi:proxy-overseas:idol:x').money.note, /後回し.*その間は、会社で受ける形を決めない。$/);
+  // 根拠の文が足されたら、紹介の形は「会社は紹介料だけ」に変わる。金融は、根拠があっても変わらない。払う相手の全部に根拠が要る。
+  const a8 = { 'account:asp-a8': { text: '見本の根拠', source: 'https://example.com/terms' } };
+  const beauty = pick('affiliate:beauty:x'), fx = pick('affiliate:fx:x');
+  assert.ok(beauty.accounts.includes('asp-a8'), 'the fixture below relies on this blueprint using A8.net');
+  assert.deepEqual([noahMoneyRoute(beauty, a8).payee, noahMoneyRoute(beauty, a8).basis.text, noahMoneyRoute(fx, a8).payee], ['company-referral', '見本の根拠', 'person']);
+  assert.equal(noahMoneyRoute(pick('ads:ai:blog'), a8).payee, 'person');
+  assert.equal(noahMoneyRoute(pick('tool:text:own-site'), {}).payee, 'person', 'without the basis table, nothing is a company route');
+  // 並び: 会社で受けられる物に +10、売り場を通さない物に +5。ほかが同じなら、その分だけ上がる。
+  assert.deepEqual(NOAH_MONEY_POINTS, { company: 10, noPlatform: 5 });
+  const plans = noahPlanBlueprints({});
+  const plan = (id) => plans.find((p) => p.id === id);
+  const formula = (p) => Math.round((100 * p.covered / Math.max(1, p.steps.length) - 5 * p.humanSteps - 2 * p.tapSteps - p.reviewSteps - 3 * p.newAccounts - p.costYen / 1000 + 10 * p.evidence.length + (p.hold ? 0 : (p.money.payee === 'person' ? 0 : 10) + (p.money.platform ? 0 : 5))) * 100) / 100;
+  for (const p of plans) assert.equal(p.score, formula(p), p.id);
+  const own = plan('tool:text:own-site'), dropship = plan('commerce:apparel:shopify-dropship'), suzuri = plan('commerce:apparel:suzuri-pod');
+  assert.equal(own.money.payee, 'company-seller');
+  assert.equal(Math.round((dropship.score - suzuri.score) * 100) / 100, 5, 'the same steps, one without a marketplace in between');
+  // 後回しの物には足さない。工程が同じ Chrome の設計図（+15）と比べると、ちょうど 15 低い。
+  const held = plan('tool:text:firefox-amo'), chrome = plan('tool:text:chrome-web-store');
+  assert.ok(held.hold && !held.money.platform && held.steps.length === chrome.steps.length);
+  assert.equal(Math.round((chrome.score - held.score) * 100) / 100, 15, 'a held blueprint gets no money points');
 });
 
 // 2026-11-22 に確かめた事実（出典付き）: ASP は登録の時に載せる場の情報を入れる。AdSense は独自のコンテンツ、YouTube パートナーは公開した動画の再生で決まる。
