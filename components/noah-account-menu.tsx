@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Languages } from 'lucide-react';
+import { ChevronRight, CircleHelp, Database, Languages, RadioTower } from 'lucide-react';
 import {
   NOAH_PROFILE_APPEARANCE_CHANGED,
   noahCompanionImage,
@@ -15,6 +15,7 @@ import { NoahAllowanceDial, NOAH_USAGE_HREF } from './noah-usage-ring';
 import styles from './noah-service-shell.module.css';
 
 const noahIcon = '/brand/noah-icon-v2.png';
+const NEURON_DOT_COUNT = 33;
 
 export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, children }: {
   profileHref: string;
@@ -87,6 +88,44 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
         </span>
         <ChevronRight size={17} aria-hidden="true" />
       </Link>
+      <section className={styles.creditsCard} aria-labelledby={`${menuId}-neuron-title`}>
+        <div className={styles.creditsHeading}>
+          <div className={styles.creditsHeadingLeft}>
+            <strong id={`${menuId}-neuron-title`}>{t('neuron')}</strong>
+            <details className={styles.creditsDisclosure}>
+              <summary aria-label={t('neuronの丸の色について')}>
+                <CircleHelp size={17} aria-hidden="true" />
+                <span className={styles.creditsVisuallyHidden}>{t('丸の色について')}</span>
+              </summary>
+              <p>{t('丸の色の意味は次の通りです。')}</p>
+              <ul className={styles.creditsLegend}>
+                <li><span className={`${styles.creditsLegendChip} ${styles.creditsLegendPermanent}`} aria-hidden="true" />{t('永久neuron = 緑')}</li>
+                <li><span className={`${styles.creditsLegendChip} ${styles.creditsLegendExpiring}`} aria-hidden="true" />{t('期限付きneuron = オレンジ')}</li>
+              </ul>
+              <p>{t('残高データはまだ取得できないため、現在は中立色の丸を表示しています。')}</p>
+            </details>
+          </div>
+          <span className={styles.creditsBalance}>{t('残高は未取得')}</span>
+        </div>
+        <ul className={styles.creditsDots} aria-label={t('neuron残高の内訳は未取得です')}>
+          {Array.from({ length: NEURON_DOT_COUNT }, (_, index) => <li key={index} className={styles.creditsDot} data-neuron-dot data-state="neutral" aria-hidden="true" />)}
+        </ul>
+        <Link href="/noah/esim" prefetch={false} className={styles.creditsAction} data-action="esim">
+          <RadioTower size={19} aria-hidden="true" />
+          <span className={styles.creditsActionCopy}>
+            <strong>{t('neuronを増やす')}</strong>
+          </span>
+          <span className={styles.creditsActionCta}>{t('eSIMへ')}</span>
+        </Link>
+        <Link href="/noah/shared-compute#pool-title" prefetch={false} className={styles.creditsAction} data-action="compute">
+          <Database size={19} aria-hidden="true" />
+          <span className={styles.creditsActionCopy}>
+            <strong>{t('計算資源共有')}</strong>
+            <small>{t('実績と計算枠を確認')}</small>
+          </span>
+          <span className={styles.creditsActionCta}>{t('実績を見る')}</span>
+        </Link>
+      </section>
       <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.accountUsage} aria-current={usageCurrent ? 'page' : undefined}>
         <span>
           <strong>{summary ?? t('利用状況')}</strong>

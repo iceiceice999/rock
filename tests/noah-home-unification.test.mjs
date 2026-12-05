@@ -121,7 +121,7 @@ void test('the common header uses one global search control and the canonical ho
 
 void test('all Noah pages keep the common menu, with quick navigation on the mobile public home', () => {
     const paths = ['/noah', '/noah/learn', '/noah/my', '/noah/activity', '/noah/saved', '/noah/profile', '/noah/preferences',
-    '/noah/engineering', '/noah/manage/work', '/noah/manage/cloud', '/noah/manage/share', '/noah/discover/agent',
+    '/noah/engineering', '/noah/agents/new', '/noah/manage/work', '/noah/manage/cloud', '/noah/manage/share', '/noah/discover/agent',
     '/noah/community', '/noah/blog', '/noah/contests', '/noah/guides', '/noah/u/example', '/noah/public/my',
     ...NOAH_SHORT_PAGES.map(([short]) => short)];
   const routes = [...paths.map(path => [path, '']),
@@ -156,7 +156,6 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
     const grouped = mode === 'public' && base === '/noah';
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
-    const publicPrimaryExpected = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && resolvedPath !== '/noah/engineering';
     const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
@@ -179,14 +178,16 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
-    assert.equal(shell.find('summary', '開発中のAgent').length, grouped && resolvedPath === '/noah/engineering' ? 1 : 0, pathname);
+    const eveDevelopment = grouped && resolvedPath === '/noah/engineering';
+    assert.equal(shell.find('summary', '開発中のAgent').length, Number(eveDevelopment), pathname);
     const headerSearch = shell.nodes(shell.find('header')[0]).filter(node => node.type === 'button' && node.props['aria-label'] === '検索');
-    assert.equal(headerSearch.length, publicPrimaryExpected ? 1 : 0, pathname);
-    assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
-    if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
+    const hasHeaderSearch = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && !eveDevelopment;
+    assert.equal(headerSearch.length, Number(hasHeaderSearch), pathname);
+    assert.equal(primary.length, Number(!eveDevelopment), pathname);
+    if (!eveDevelopment) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
       ['学ぶ', '/noah/learn'],
     ]);
-    assert.equal(shell.find('nav').length, 1 + Number(publicPrimaryExpected) + Number(mobileHome), pathname);
+    assert.equal(shell.find('nav').length, 1 + Number(!eveDevelopment) + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
@@ -196,7 +197,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       assert.equal(actions[1].type, 'button');
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
-    const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';
+    const brandName = 'Nöah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
     assert.equal(shell.find('a').filter(node=>node.props.href===base && node.props['aria-label']===brandName).length,1,pathname);
     assert.equal(typeof onMenuClick, 'function', pathname);

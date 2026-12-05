@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { isNoahDepthCoverSource } from '../lib/noah-cover.ts';
 import * as manifestApi from '../lib/noah-agent-upload.ts';
 import { noahUploadPath } from '../lib/noah-surface.ts';
 import { noahEsimAccessHref } from '../lib/noah-navigation.ts';
@@ -11,7 +12,7 @@ const code = ts.transpileModule(readFileSync(new URL('../components/noah-agent-u
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
 const reply = (status, body) => ({ status, ok: status < 400, json: async () => body });
-function harness(fetcher, search = '?launch=1', props) {
+function harness(fetcher, search = '?launch=1', props, animateNoahCover) {
   const slots = [], effects = [], exports = {}, calls = [], timers = new Set();
   let cursor = 0, tree;
   const react = {
@@ -35,6 +36,8 @@ function harness(fetcher, search = '?launch=1', props) {
       if (id === '@/lib/noah-surface') return { noahUploadPath };
       if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
       if (id === '@/lib/noah-agent-upload') return manifestApi;
+      if (id === '@/lib/noah-cover') return { isNoahDepthCoverSource };
+      if (id === '@/lib/noah-depth-gif') return { animateNoahCover };
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
       if (id === '@/lib/noah-upload-processing-client') return { bundleUploadTest: async file => file };
       if (id === '@/lib/noah-terminal-template') return {};
@@ -234,4 +237,48 @@ void test('the builder and draft storage keep separate identities after sign-in'
   const builder = h.nodes().filter(node => node.type === 'engineering-builder');
   assert.equal(builder.length, 1);
   assert.notEqual(builder[0].key, h.nodes().find(node => node.type === 'draft-storage').key);
+});
+
+void test('an imported Eve Agent gets a GIF on its first registration and reuses it after a save error', async t => {
+  const uploads = [];
+  let generations = 0;
+  const photo = new File(['photo'], 'chess.jpg', { type: 'image/jpeg' });
+  const gif = new File(['gif'], 'agent-cover.gif', { type: 'image/gif' });
+  const h = harness(async (url, options) => {
+    if (url === '/api/noah/agents' && options?.method === 'POST') {
+      uploads.push(options.body);
+      const id = JSON.parse(options.body.get('payload')).id;
+      return uploads.length === 1 ? reply(503, { error: '保存を再試行' }) : reply(201, { agent: { id } });
+    }
+    if (url === '/api/noah/agents') return reply(200, { ownerScope: 'owner-a' });
+    if (url === '/api/noah/drafts') return reply(200, { ownerScope: 'owner-a', drafts: [] });
+    if (url.startsWith('/api/noah/drafts/') && options.method === 'PUT') {
+      const payload = JSON.parse(options.body);
+      return reply(200, { draft: { id: url.split('/').at(-1), revision: 1, content: payload.content, updatedAt: Date.now() } });
+    }
+    throw Error('Unexpected request ' + url);
+  }, '', { engineeringMode: 'create', existingAgent: { manifest: {} } }, async file => {
+    assert.equal(file, photo);
+    generations++;
+    return gif;
+  });
+  t.after(() => h.unmount());
+  await h.flush();
+  const fill = (predicate, value) => h.nodes().find(predicate).props.onChange({ target: { value } });
+  fill(n => n.type === 'input' && n.props.placeholder === '例：毎朝のニュース担当', 'Chess');
+  fill(n => n.type === 'textarea' && n.props.rows === 4, 'チェス盤の配置を示します。');
+  fill(n => n.type === 'input' && n.props.required && n.props.maxLength === 100 && !n.props.placeholder, '作者');
+  fill(n => n.type === 'textarea' && n.props.maxLength === 500, '無料');
+  h.nodes().find(n => n.type === 'input' && n.props.type === 'checkbox' && n.props.required).props.onChange({ target: { checked: true } });
+  h.nodes().find(n => n.type === 'cover-picker').props.onChange({ kind: 'upload', file: photo });
+  await h.flush();
+  for (let i = 0; i < 2; i++) {
+    await h.nodes().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+    await h.flush();
+  }
+  assert.equal(generations, 1, h.nodes().find(node => node.props?.role === 'alert')?.props.children);
+  assert.equal(uploads.length, 2, h.text());
+  assert.equal(uploads[0].get('cover'), gif);
+  assert.equal(uploads[1].get('cover'), gif);
+  assert.equal(JSON.parse(uploads[0].get('payload')).id, JSON.parse(uploads[1].get('payload')).id);
 });

@@ -2,7 +2,20 @@
 
 - みんなの計算の参加操作を「同意して参加する」にし、直前に規約を表示する。規約版 v2、FAQ、弁護士への質問を最新 main に統合（task 186、[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-main-integration)）。
 - みんなの計算の埋め込みを既存の Android 連携と統合し、共有ルールの境界、停止時の割当返却、端末登録の再利用を検証（task 187、[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。
+- Noahのホームと「探す」から「このモーター使う？」の街角アンケートを撤去（task 140、mainへ直接反映）。
+
+- Noahの検索候補の表紙をカード内に収め、検索欄に重ならないように修正（task 175、mainへ直接反映）。
+
+- Noahの新規Agent登録で静止画の表紙をDepth Anything V2 Smallで320×180・5秒の往復GIFにする。Chessで初回7.82秒を計測（task 170、mainへ直接反映）。
+
+- Noahの右上メニューをアバターに右揃えし、neuronカードからeSIM加入案内と「みんなの計算」へつないだ（task 140、mainへ直接反映）。
+
 - Eveの見出しを「what do u want？」に変更し、「開発中のAgent」に設計案と登録下書きの再開を集約。Eveヘッダーの共通検索を撤去（task 130、mainへ直接反映）。
+
+- Eveの見出しを「what do u want？」に変更し、「開発中のAgent」に設計案と登録下書きの再開を集約（task 130、mainへ直接反映）。
+
+- Noahの共通ヘッダーを「Nöah」「学ぶ」に統一し、ホームの街角アンケートの表示と投票受付を終了（task 140・175、mainへ直接反映）。
+
 - Noah の本人用プロフィールで作品一覧の下を Agent 管理、利用状況、公開プロフィールまたは端末・接続、最下段の探索リンクに分け、罫線でつないだ（task 150、main へ直接反映）。
 
 - Noahの右上メニューから、トラと入力欄がある新しいEve設計相談を開く（task 130、mainへ直接反映）。

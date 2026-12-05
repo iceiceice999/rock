@@ -82,6 +82,7 @@ export default function NoahComputePool() {
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
   const [shown, setShown] = useState<{ requestId: string; text: string } | null>(null);
   const stopper = useRef<AbortController | null>(null);
+  const focusedPoolTitle = useRef(false);
   const scrolledToAndroidControls = useRef(false);
   const hasAndroidControls = android.state !== null && board?.open === true;
 
@@ -90,6 +91,22 @@ export default function NoahComputePool() {
     scrolledToAndroidControls.current = true;
     document.getElementById('pool-join')?.scrollIntoView();
   }, [hasAndroidControls]);
+
+  useEffect(() => {
+    if (!board?.open) {
+      focusedPoolTitle.current = false;
+      return;
+    }
+    if (window.location.hash !== '#pool-title' || focusedPoolTitle.current) return;
+    const frame = requestAnimationFrame(() => {
+      const heading = document.getElementById('pool-title');
+      if (window.location.hash !== '#pool-title' || !heading || focusedPoolTitle.current) return;
+      heading.scrollIntoView({ block: 'start' });
+      heading.focus({ preventScroll: true });
+      focusedPoolTitle.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [board?.open]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -157,7 +174,7 @@ export default function NoahComputePool() {
   </p>;
 
   return <section className={styles.pool} aria-labelledby="pool-title">
-    <h2 id="pool-title">みんなの計算</h2>
+    <h2 id="pool-title" tabIndex={-1}>みんなの計算</h2>
     <p>使っていない端末の計算を持ち寄って、Agentの仕事に使う仕組みです。使わなかった計算枠は、人に送れます。</p>
     <div className={styles.balance}>
       <p className={styles.total}><span>計算枠の残り</span><strong>{n(board.points.total)}</strong></p>

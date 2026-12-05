@@ -311,6 +311,10 @@
   outline-offset: 1px;
 }
 
+.agentArt {
+  position: relative;
+}
+
 .agentArt > span,
 .agentArt img,
 .agentArt video {

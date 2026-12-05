@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PIN_TOPIC_LABELS, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
@@ -16,7 +15,6 @@ import { ArrowDown } from 'lucide-react';
 import RevenueAgentDetail from './noah-combination-entry';
 import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
-import NoahMotorPoll from './noah-motor-poll';
 import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
 import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
@@ -304,7 +302,6 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !frontPage && tools}
     {!mobile && clear}
     {!mobile && !frontPage && adult}
-    {frontPage && !source && !topic && <NoahMotorPoll returnHref={view === 'discover' ? `${NOAH_DISCOVER_HREF}#street-poll` : undefined} />}
     {view && !phone && packages && <div data-noah-packages-before-cards="">{packages}</div>}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
