@@ -166,7 +166,7 @@ void test('the shell carries one shortcuts list without adding a form, a link or
     assert.equal(dialogs.length, 1);
     assert.equal(shell.find('form').filter(form => shell.nodes(dialogs[0]).includes(form)).length, 0);
     assert.equal(shell.find('a').filter(link => shell.nodes(dialogs[0]).includes(link)).length, 0);
-    assert.equal(shell.find('nav').length, 1);
+    assert.equal(shell.find('nav').filter(nav => shell.nodes(dialogs[0]).includes(nav)).length, 0);
     assert.match(shell.text(dialogs[0]), locale === 'ja' ? /キーボードの近道/ : /Keyboard shortcuts/);
     assert.match(shell.text(dialogs[0]), locale === 'ja' ? /続けて押す/ : /then/);
   }

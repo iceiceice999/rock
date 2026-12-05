@@ -17,6 +17,7 @@ export const NOAH_PROFILE_FIELDS = {
   bankHolder: { label: '口座名義', group: '受取口座', max: 160, autocomplete: 'off' },
   identityExpiry: { label: '書類の有効期限', group: '本人確認', max: 10, autocomplete: 'off' },
 } as const;
+export const NOAH_COMPANION_CONTACT_FIELDS = ['name', 'email', 'phone', 'address'] as const;
 export type ProfileField = keyof typeof NOAH_PROFILE_FIELDS;
 export type DelegationMode = 'allow' | 'confirm' | 'deny';
 export type NoahDelegation = { target: string; name: string; action: string; label: string; digest: string; mode: DelegationMode };
