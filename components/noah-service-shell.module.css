@@ -121,7 +121,7 @@
   background: var(--noah-theme-panel, #fffffffa);
   backdrop-filter: blur(14px);
 }
-.gridBrand, .gridMenuButton, .gridAccount {
+.gridBrand {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -135,33 +135,29 @@
   background: transparent;
   color: inherit;
 }
-.gridBrand:hover, .gridMenuButton:hover, .gridAccount:hover {
+.gridBrand:hover {
   background: var(--noah-theme-panel, #fff8f1);
 }
 .gridBrand strong { font-size: 23px; letter-spacing: -1px; }
-.gridMenuButton { cursor: pointer; }
-.gridMenuButton svg { flex-shrink: 0; }
-.gridAccount { position: relative; }
-/*
- * 残りの枠の円（docs/noah/spec-129-usage-ring.md）。線の長さが残り。押すと利用状況の管理画面へ行く。
- * 色の段: ok は Noah の色、low は残り 2 割以下、out は新しい仕事を始められない時。色だけに頼らず、説明と読み上げにも同じ事を書く。
- */
-.usageRing {
+.accountTrigger {
   position: relative;
   display: inline-grid;
   place-items: center;
-  flex-shrink: 0;
+  flex: 0 0 44px;
   width: 44px;
   height: 44px;
-  min-width: 44px;
-  min-height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
+  background: transparent;
   color: inherit;
-  text-decoration: none;
+  cursor: pointer;
 }
-/* app/globals.css の a:hover{opacity:.8} を打ち消す（中の説明まで薄くなるため）。 */
-.usageRing:hover { background: var(--noah-theme-panel, #fff8f1); opacity: 1; }
-.usageRing:focus-visible { outline: 2px solid var(--noah-theme-link, var(--noah-action)); outline-offset: 2px; }
+.accountTrigger:hover { background: var(--noah-theme-raised); }
+.accountTrigger:focus-visible { outline: 2px solid var(--noah-theme-link); outline-offset: 2px; }
+.accountTrigger .usageDial { position: absolute; width: 40px; height: 40px; }
+.accountPhoto { display: block; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.accountPhoto[data-companion] { image-rendering: pixelated; }
 .usageDial {
   --noah-usage-color: var(--noah-theme-link, var(--noah-action));
   display: block;
@@ -176,41 +172,8 @@
 .usageDialFill { stroke: var(--noah-usage-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 600ms ease; }
 .usageDialDot { fill: var(--noah-usage-color); }
 .usageDialFigure { fill: currentColor; font-size: 8.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
-/* 説明は、マウスを重ねた時とキーで選んだ時だけ（指で押した時は、そのまま管理画面へ行く）。 */
-.usageRingTip {
-  position: absolute;
-  inset-block-start: calc(100% + 6px);
-  inset-inline-end: 0;
-  z-index: 50;
-  display: grid;
-  gap: 2px;
-  width: max-content;
-  max-width: min(300px, calc(100vw - 24px));
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: #1f1d24;
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: start;
-  white-space: normal;
-  box-shadow: 0 8px 24px #14121833;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-2px);
-  transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
-  pointer-events: none;
-}
-.usageRingTip strong { font-weight: 650; }
-.usageRingTip span { color: #d4d4d8; font-size: 12px; }
-@media (hover: hover) {
-  .usageRing:hover .usageRingTip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-}
-.usageRing:focus-visible .usageRingTip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-.shell[data-theme="dark"] .usageRingTip { background: #f4f4f5; color: #18181b; box-shadow: 0 8px 24px #00000080; }
-.shell[data-theme="dark"] .usageRingTip span { color: #3f3f46; }
 @media (prefers-reduced-motion: reduce) {
-  .usageDialFill, .usageRingTip { transition: none; }
+  .usageDialFill { transition: none; }
 }
 .gridSearchSlot { flex: 1; min-width: 0; }
 .gridSearch {
@@ -235,13 +198,17 @@
 }
 .gridSearch input:focus-visible { outline: none; }
 .gridMenuPanel {
-  inset: 64px 12px auto auto;
-  width: min(20rem, calc(100vw - 24px));
-  max-height: calc(100svh - 76px);
+  inset: auto;
+  inset-block-start: 66px;
+  inset-inline-end: max(12px, calc((100vw - 1220px) / 2 + clamp(16px, 3vw, 42px)));
+  width: min(21rem, calc(100vw - 24px));
+  max-height: calc(100svh - 78px);
   margin: 0;
   padding: 8px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
-  border-radius: 16px;
+  border-radius: 18px;
+  background: var(--noah-theme-panel, #fff);
+  color: var(--noah-theme-text, #232129);
   box-shadow: 0 10px 32px #20202424;
   overflow-y: auto;
 }
@@ -255,10 +222,40 @@
 }
 .gridMenuPanel a:hover { background: var(--noah-theme-raised, #fff8f1); }
 .gridMenuPanel a[aria-current="page"] { background: var(--noah-theme-raised, #fff8f1); }
+.gridMenuPanel .accountIdentity { min-height: 58px; }
+.accountIdentity .accountPhoto { width: 38px; height: 38px; flex: none; }
+.accountIdentity > span, .accountUsage > span { display: grid; gap: 2px; min-width: 0; }
+.accountIdentity strong { overflow-wrap: anywhere; }
+.accountIdentity > span > span, .accountUsage small { color: var(--noah-theme-muted); }
+.accountIdentity > svg, .accountUsage > svg { margin-inline-start: auto; flex: none; }
+.gridMenuPanel .accountUsage { margin-block: 4px 8px; padding: 10px; background: var(--noah-theme-raised); }
+.accountUsage:hover { text-decoration: underline; }
+.accountLanguage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 10px;
+  align-items: center;
+  margin-block-start: 4px;
+  padding: 4px 10px 0;
+  border-top: 1px solid var(--noah-theme-line);
+}
+.accountLanguageSelect {
+  width: 100%;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--noah-theme-raised);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
+@media (max-width: 600px) {
+  .gridMenuPanel { inset-block-start: 58px; max-height: calc(100svh - 70px); }
+}
 .gridBody { padding: 0 16px 48px; min-width: 0; }
 @media (max-width: 520px) {
   .gridTopbar { gap: 5px; min-height: 58px; padding: 6px 8px; }
-  .gridBrand, .gridMenuButton, .gridAccount { padding-inline: 6px; }
+  .gridBrand { padding-inline: 6px; }
   .gridBrand strong { display: none; }
   .gridBody { padding-inline: 8px; }
 }
@@ -335,11 +332,10 @@
   .gridTopbar[data-store-header] .gridBrand { margin-inline-end: auto; gap: 6px; }
   .gridTopbar[data-store-header] .gridBrand strong { display: inline; }
   .gridTopbar[data-store-header] .gridSearchSlot { display: none; }
-  .gridTopbar[data-store-header] :is(.mobileStoreSearch,.gridMenuButton,.gridAccount) {
+  .gridTopbar[data-store-header] .mobileStoreSearch {
     display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 44px; padding: 0; border: 0;
     border-radius: 50%; background: transparent; color: var(--noah-theme-link, var(--noah-action)); cursor: pointer;
   }
-  .gridTopbar[data-store-header] .gridAccount { background: var(--noah-soft); }
   .gridTopbar[data-store-header] + .gridBody { padding: 22px 20px calc(24px + env(safe-area-inset-bottom)); }
 }
 
@@ -369,7 +365,7 @@
   -webkit-mask-image: linear-gradient(#000 0 64%, transparent);
   mask-image: linear-gradient(#000 0 64%, transparent);
 }
-.shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .gridMenuButton, .gridAccount, .usageRing):hover { background: #ffffff24; }
+.shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .accountTrigger):hover { background: #ffffff24; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .usageDialTrack { stroke: #ffffff59; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot .gridSearch { background: #171719a6; color: #fff; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot input::placeholder,
@@ -378,7 +374,7 @@
 
 /* The store header shares the page surface, with no horizontal divider. */
 .gridTopbar[data-store-header] { background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
-.shell:has([data-noah-profile]) > .gridTopbar { display: none; }
+.shell:has([data-noah-profile]) > .gridTopbar { background: var(--os-bg, #fff); border-bottom: 0; }
 .shell:has(> .gridTopbar[data-store-header]) .gridBody { padding-top: 8px; }
 /* 以前からある画面を Noah の中に出す時（暗い表示）: 外枠の地と、一番下の案内の帯を、Noah の地の色に合わせる。
    前は、白い帯と、少し色の違う黒の帯が、画面の端に残っていた。 */

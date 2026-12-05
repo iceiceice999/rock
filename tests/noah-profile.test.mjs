@@ -320,3 +320,18 @@ void test('iPhone pairing issues a scoped, expiring credential and refuses previ
   time = reconnected.expiresAt;
   assert.equal((await read(reconnected.token)).status, 401);
 });
+
+void test('the header appearance view returns only owner display data and the companion character', async () => {
+  const { store, api } = fixture();
+  await store.change('alice', 0, profile => ({
+    ...profile, fields: { displayName: 'First name', email: 'private@example.test' },
+    companion: { id: 'private-companion-id', characterId: 'sora' },
+  }));
+  const url = 'https://noah.test/api/noah/profile?view=appearance';
+  const response = await api.collection(new Request(url, { headers: { 'X-Test-User': 'alice' } }));
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await response.json(), { displayName: 'First name', characterId: 'sora' });
+  const bob = await api.collection(new Request(url, { headers: { 'X-Test-User': 'bob' } }));
+  assert.deepEqual(await bob.json(), {});
+  assert.equal((await api.collection(new Request(url))).status, 401);
+});

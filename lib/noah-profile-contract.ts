@@ -38,6 +38,14 @@ export type NoahProfile = { companion?: NoahCompanion; avatar?: string; revision
 export const hasCurrentProfileConsent = (profile: Pick<NoahProfile, 'consents'>): boolean =>
   profile.consents.some(consent => consent.version === PROFILE_CONSENT_VERSION && consent.action !== 'reuse-stop');
 export type NoahProfileView = NoahProfile & { ownerScope: string; available: boolean; browserOwned?: boolean };
+export type NoahHeaderProfile = {
+  displayName?: string;
+  avatar?: string;
+  characterId?: NoahCompanion['characterId'];
+};
+export const NOAH_PROFILE_APPEARANCE_CHANGED = 'noah-profile-appearance-changed';
+export const noahCompanionImage = (characterId?: NoahCompanion['characterId']) =>
+  characterId ? `/brand/companions/${characterId}.png` : undefined;
 export const emptyNoahProfile = (): NoahProfile => ({ revision: 0, fields: {}, documents: [], grants: [], paused: false, reuseEnabled: false, consents: [] });
 export const PROFILE_MAX_DOCUMENT = 5 * 1024 * 1024;
 export const profileField = (value: unknown): value is ProfileField => typeof value === 'string' && Object.hasOwn(NOAH_PROFILE_FIELDS, value);

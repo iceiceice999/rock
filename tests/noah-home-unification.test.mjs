@@ -90,7 +90,7 @@ void test('public menu has one home entry and no separate discovery or timeline 
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
-  assert.equal(shell.find('a').filter(node=>node.props.href === '/aries').length, 1);
+  assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/cloud?view=profile').length, 1);
   assert.ok(shell.find('form').every(node=>node.props.action==='/noah'));
   assert.ok(shell.find('input').every(node=>node.props.defaultValue==='資料'));
 });
@@ -125,7 +125,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       assert.equal(actions[2].props.href, '/noah/manage/store?tab=boards&view=saved');
       assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));
     }
-    const profileHref = mode === 'public' && base === '/noah' ? '/aries' : `${base}/profile`;
+    const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
     assert.equal(shell.find('a').filter(node=>node.props.href===base && node.props['aria-label']===brandName).length,1,pathname);

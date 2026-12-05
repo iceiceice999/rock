@@ -80,6 +80,11 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
       const user=await owner(request,request.method==='POST');
       if (request.method === 'GET') {
         const profile = deps.store.available ? (await deps.store.load(user)).profile : emptyNoahProfile();
+        if (requestedView === 'appearance') return json({
+          displayName: profile.fields.displayName,
+          avatar: profile.avatar,
+          characterId: profile.companion?.characterId,
+        });
         if (requestedView !== 'companion-autofill') return view(user, profile);
         const ownerScope = await ownerScopeFor(user);
         const fields = companionContacts(profile);

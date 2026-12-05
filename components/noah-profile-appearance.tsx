@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { NOAH_PROFILE_FIELDS, PROFILE_AVATAR_MAX_LENGTH, type NoahProfileView } from '@/lib/noah-profile-contract';
+import { noahCompanionImage, NOAH_PROFILE_FIELDS, PROFILE_AVATAR_MAX_LENGTH, type NoahProfileView } from '@/lib/noah-profile-contract';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
@@ -44,7 +44,8 @@ export default function NoahProfileAppearance({
   const [avatar, setAvatar] = useState<string | null | undefined>();
   const [preparing, setPreparing] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const preview = avatar === undefined ? profile.avatar : avatar;
+  const customPhoto = avatar === undefined ? profile.avatar : avatar;
+  const preview = customPhoto ?? noahCompanionImage(profile.companion?.characterId);
   const imageInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export default function NoahProfileAppearance({
         event.currentTarget.value = '';
         if (file) void chooseImage(file);
       }} /></label>
-    {preview && <button type="button" disabled={busy || preparing} onClick={() => { setAvatar(null); setImageError(false); }}>{t('画像を削除')}</button>}
+    {(customPhoto || imageError) && <button type="button" disabled={busy || preparing} onClick={() => { setAvatar(null); setImageError(false); }}>{t(profile.companion ? '相棒の画像に戻す' : '画像を削除')}</button>}
     {imageError && <p role="alert">{t('10 MB以下のJPEG・PNG・WebPを選んでください。')}</p>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>

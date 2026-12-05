@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView } from './noah-management-groups';
 import { noahManagementHref } from '@/lib/noah-management-routes';
-import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
+import { useNoahLocale } from './noah-locale';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import styles from './noah-management.module.css';
 
@@ -40,7 +40,6 @@ export default function NoahManagementPage({ groupId, view, children }: {
     <header className={styles.heading}>
       <Icon size={26} aria-hidden="true" />
       <h1 id="noah-management-title">{title}</h1>
-      {groupId === 'store' && <NoahLanguageSelect className={styles.language} />}
     </header>
     <nav className={styles.tabs} data-agent-tabs={groupId === 'store' || undefined} aria-label={t('管理項目')}>
       {items.map(([key, title]) => {

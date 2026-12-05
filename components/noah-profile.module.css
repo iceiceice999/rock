@@ -108,6 +108,8 @@
   object-position: center bottom;
 }
 
+.avatar[data-companion] img { image-rendering: pixelated; }
+
 .avatar[data-portrait] img {
   object-fit: cover;
   object-position: center 36%;

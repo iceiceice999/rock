@@ -5,7 +5,7 @@ import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
-import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
+import { noahCompanionImage, NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
 import entrance from './noah-entrance.module.css';
@@ -37,7 +37,7 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     </main>;
   }
   return <section className={styles.page} data-noah-profile aria-label={t('プロフィール')}>
-    <NoahProfileHero displayName={displayName} avatar={state.profile?.avatar} homeHref={surface?.base} embedded>
+    <NoahProfileHero displayName={displayName} avatar={state.profile?.avatar} companionImage={noahCompanionImage(state.profile?.companion?.characterId)} homeHref={surface ? null : undefined} embedded>
       {state.profile?.available && <button type="button" className={styles.appearanceToggle} aria-expanded={editingAppearance} aria-controls="profile-appearance" onClick={() => setEditingAppearance(open => !open)}>
         <Pencil size={15} aria-hidden="true" />{t('プロフィールを編集')}
       </button>}
