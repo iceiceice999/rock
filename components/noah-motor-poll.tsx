@@ -9,6 +9,17 @@ import styles from './noah-public-activity.module.css';
 const endpoint = '/api/noah/polls/motor';
 const labels = { use: '使う', depends: '条件次第', skip: '使わない' };
 
+async function readPollResponse(response: Response): Promise<MotorPollResult> {
+  if (!response.ok) throw new Error('poll-unavailable');
+  const data: Partial<MotorPollResult> | null = await response.json();
+  if (!data?.counts || typeof data.signedIn !== 'boolean' ||
+    (data.choice !== null && !motorPollChoices.some(choice => choice === data.choice)) ||
+    !motorPollChoices.every(choice => Number.isSafeInteger(data.counts?.[choice]) && (data.counts?.[choice] ?? -1) >= 0)) {
+    throw new Error('invalid-poll-response');
+  }
+  return data as MotorPollResult;
+}
+
 export default function NoahMotorPoll() {
   const [result, setResult] = useState<MotorPollResult>();
   const [loading, setLoading] = useState(true);
@@ -21,8 +32,7 @@ export default function NoahMotorPoll() {
     const controller = new AbortController();
     void fetch(endpoint, { signal: controller.signal })
       .then(async response => {
-        if (!response.ok) throw new Error('poll-unavailable');
-        const data: MotorPollResult = await response.json();
+        const data = await readPollResponse(response);
         if (!controller.signal.aborted) setResult(data);
       })
       .catch(() => {
@@ -51,8 +61,7 @@ export default function NoahMotorPoll() {
         setNeedsSignIn(true);
         return;
       }
-      if (!response.ok) throw new Error('vote-unavailable');
-      setResult(await response.json() as MotorPollResult);
+      setResult(await readPollResponse(response));
       setNeedsSignIn(false);
     } catch {
       setError('投票を確認できませんでした。もう一度お試しください。');

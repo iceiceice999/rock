@@ -111,6 +111,7 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "自分用Agent": ["My agent", "我的 Agent", "내 Agent", "Mi agente", "وكيلي"],
   "このAgentに任せること": ["What this agent does", "这个 Agent 负责什么", "이 Agent에게 맡길 일", "Qué hace este agente", "مهام هذا الوكيل"],
   "ビルドに使ったモデル": ["Build model", "构建使用的模型", "빌드에 사용한 모델", "Modelo de construcción", "النموذج المستخدم للبناء"],
+  "設計を読み込む": ["Import design", "导入设计", "설계 가져오기", "Importar diseño", "استيراد التصميم"],
   "確認すること": ["What to check", "检查事项", "확인할 내용", "Qué comprobar", "ما ينبغي التحقق منه"],
   "まだ自分用Agentがありません。Eveに困りごとを伝えて作れます。": ["You have no personal agents yet. Tell Eve about a task you need help with to create one.", "还没有自己的 Agent。告诉 Eve 你遇到的难题即可开始创建。", "아직 내 Agent가 없습니다. Eve에게 어려운 일을 말해 만들어 보세요.", "Aún no tienes agentes personales. Cuéntale a Eve en qué necesitas ayuda para crear uno.", "ليس لديك وكلاء خاصون بعد. أخبر Eve بمهمة تحتاج إلى مساعدة فيها لإنشاء وكيل."],
   "Noahで仕事を頼む": ["Give your agent a task", "在 Noah 委派任务", "Noah에 일 맡기기", "Encargar una tarea en Noah", "كلّف وكيلك بمهمة في Noah"],

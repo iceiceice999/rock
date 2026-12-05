@@ -12,6 +12,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
+import { noahModel } from '../lib/noah-model-catalog.mjs';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const distribution = NOAH_CLOUD_PROFILES.hermes.sha256, version = NOAH_CLOUD_PROFILES.hermes.version;
@@ -379,6 +380,13 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal((await read(id(89))).status, 404);
   assert.equal((await save({ plan: { ...plan, name:'changed' } })).status, 409);
   assert.equal((await (await personalApi(new Request(base))).json()).agents.length, 1);
+  const localBuild = { source: 'device', model: 'qwen3:4b', digest: noahModel('qwen3:4b').digest, instructions: '端末で生成した手順' };
+  const beforeLocalBuild = builds.length;
+  assert.equal((await save({ id: id(90), deviceBuild: { ...localBuild, digest: 'unverified' } })).status, 400);
+  const localSaved = await save({ id: id(90), deviceBuild: localBuild });
+  assert.equal(localSaved.status, 200);
+  assert.deepEqual((await localSaved.json()).agent.build, localBuild);
+  assert.equal(builds.length, beforeLocalBuild, 'local build results must not send the design for cloud inference');
   for (const forbidden of [{ purpose: NOAH_PERSONAL_TEXT_PURPOSE }, { purpose: 'eve-engineering', personalAgentId }, { model: NOAH_CLOUD_MODEL, personalAgentId }, { runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, personalAgentId }]) {
     assert.equal((await w.request({ action: 'start', jobId: id(81), connectionId: id(6), prompt: '想定外の送信', ...forbidden })).status, 400);
   }

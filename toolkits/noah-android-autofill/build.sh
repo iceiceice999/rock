@@ -23,6 +23,7 @@ case "${2:-}" in
     cp -R "$here/res" "$tmp/res"
     mkdir -p "$tmp/res/drawable-nodpi"
     cp "$here/../../public/brand/noah-icon-v2.png" "$tmp/res/drawable-nodpi/noah_logo.png"
+    cp "$here/../noah-ios-autofill/SafariWeb/connection-background.jpg" "$tmp/res/drawable-nodpi/connection_background.jpg"
     "$tools/aapt2" compile --dir "$tmp/res" -o "$tmp/resources/resources.zip"
     link_args+=(--java "$tmp/generated" "$tmp/resources/resources.zip")
     sources+=("$tmp/generated/si/avoado/noah/autofill/R.java")

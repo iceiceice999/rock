@@ -27,6 +27,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 public final class SetupActivity extends Activity {
+    private static final int PHOTO_SURFACE = 0xff211b19;
+    private static final int PROFILE_SURFACE = 0xfffdfcfa;
     private CompanionConnection connection;
     private ImageButton power;
     private TextView status;
@@ -38,7 +40,6 @@ public final class SetupActivity extends Activity {
         super.onCreate(state);
         connection = new CompanionConnection(this);
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xfffdfcfa);
         root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars());
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
@@ -46,15 +47,20 @@ public final class SetupActivity extends Activity {
         });
         makeManagement();
         setContentView(root);
-        int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-        getWindow().getInsetsController().setSystemBarsAppearance(lightBars, lightBars);
+        setProfileAppearance(false);
         render();
     }
 
     private void makeManagement() {
         management = new FrameLayout(this);
         root.addView(management, new FrameLayout.LayoutParams(-1, -1));
+        ImageView photo = new ImageView(this);
+        photo.setImageResource(R.drawable.connection_background);
+        photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        photo.setForeground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] {0x33211b19, 0x00211b19, 0xf2211b19}));
+        management.addView(photo, new FrameLayout.LayoutParams(-1, -1));
         power = new ImageButton(this);
         power.setImageResource(R.drawable.noah_logo);
         power.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -72,10 +78,15 @@ public final class SetupActivity extends Activity {
         management.addView(power, new FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER));
         status = new TextView(this);
         status.setGravity(Gravity.CENTER);
-        status.setTextColor(0xff4b3b31);
+        status.setTextColor(0xffffffff);
         status.setTextSize(15);
+        status.setPadding(dp(12), dp(6), dp(12), dp(6));
+        GradientDrawable caption = new GradientDrawable();
+        caption.setColor(0xeb211b19);
+        caption.setCornerRadius(dp(8));
+        status.setBackground(caption);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        FrameLayout.LayoutParams statusPosition = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        FrameLayout.LayoutParams statusPosition = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         statusPosition.setMargins(dp(20), 0, dp(20), 0);
         status.setTranslationY(dp(82));
         management.addView(status, statusPosition);
@@ -85,10 +96,12 @@ public final class SetupActivity extends Activity {
         actions.setGravity(Gravity.CENTER_HORIZONTAL);
         Button profile = new Button(this, null, android.R.attr.borderlessButtonStyle);
         profile.setText("相棒の登録情報を開く");
+        profile.setTextColor(0xffffffff);
         profile.setOnClickListener(button -> showProfile());
         actions.addView(profile, new LinearLayout.LayoutParams(-1, -2));
         Button enable = new Button(this, null, android.R.attr.borderlessButtonStyle);
         enable.setText("Androidの自動入力設定");
+        enable.setTextColor(0xffffffff);
         enable.setAllCaps(false);
         enable.setOnClickListener(button -> startActivity(new Intent(
             Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:" + getPackageName()))));
@@ -107,6 +120,7 @@ public final class SetupActivity extends Activity {
             back.setOnClickListener(button -> {
                 onboarding.setVisibility(View.GONE);
                 management.setVisibility(View.VISIBLE);
+                setProfileAppearance(false);
             });
             onboarding.addView(back);
             WebView web = makeWebView();
@@ -116,6 +130,14 @@ public final class SetupActivity extends Activity {
         }
         management.setVisibility(View.GONE);
         onboarding.setVisibility(View.VISIBLE);
+        setProfileAppearance(true);
+    }
+
+    private void setProfileAppearance(boolean showingProfile) {
+        root.setBackgroundColor(showingProfile ? PROFILE_SURFACE : PHOTO_SURFACE);
+        int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(showingProfile ? lightBars : 0, lightBars);
     }
 
     private WebView makeWebView() {

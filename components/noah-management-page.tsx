@@ -2,6 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Leaving Agent engineering must trigger its unsaved-changes prompt. */
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
+import { noahSignInHref } from '@/lib/noah-navigation';
 import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView } from './noah-management-groups';
 import { noahManagementHref, noahOwnerManagementItems } from '@/lib/noah-management-routes';
 import { useNoahLocale } from './noah-locale';
@@ -76,10 +77,10 @@ export function NoahProfileOwnerNavigation() {
   return <ManagementTabs groupId="cloud" view="profile" items={noahOwnerManagementItems} label={t('Agent管理')} owner />;
 }
 
-export function NoahManagementSignIn({ href }: { href: string }) {
+export function NoahManagementSignIn({ returnTo }: { returnTo: string }) {
   const { t } = useNoahLocale();
   return <section className={styles.status}>
     <h2>{t('サインインして続ける')}</h2>
-    <Link href={href}>{t('サインイン')}</Link>
+    <Link href={noahSignInHref(returnTo)}>{t('サインイン')}</Link>
   </section>;
 }

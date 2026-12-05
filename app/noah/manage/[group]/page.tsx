@@ -2,7 +2,6 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { requestUser } from '@/lib/request-auth';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
-import { noahSignInHref } from '@/lib/noah-navigation';
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
 import { legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
@@ -113,7 +112,7 @@ export default async function Page({ params, searchParams }: Props) {
   }
   return <NoahManagementPage groupId={category.id} view={view} showOwnerNav={Boolean(owner)}>
     {ownerView && !owner
-      ? <NoahManagementSignIn href={noahSignInHref(noahOwnerManagementHref(ownerView, query))} />
+      ? <NoahManagementSignIn returnTo={noahOwnerManagementHref(ownerView, query)} />
       : managementPanel(view, query)}
   </NoahManagementPage>;
 }
