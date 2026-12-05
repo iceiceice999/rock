@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 194,
+  "distinctValues": 195,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -20,7 +20,7 @@
     "public-fixture-digest": 1,
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
-    "synthetic-handoff-fixture": 1
+    "synthetic-handoff-fixture": 2
   },
   "values": [
     {
@@ -2739,6 +2739,17 @@
         "line": 2
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "d16fcf4b85a33e3f795f9c8e5b431f1b1a25245b231415a50abf1fba4ff84d75",
+      "classification": "synthetic-handoff-fixture",
+      "evidence": "Synthetic companion connection token returned by the Playwright route stub and asserted after the native bridge connect call in the iPhone Safari autofill browser test. It is never issued by Noah or any service and is not a credential.",
+      "source": {
+        "commit": "ea1a4be73b39c7483da0ba4e064f3b46433b432a",
+        "path": "scripts/test-noah-ios-safari-browser.mjs",
+        "line": 48
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2807,6 +2818,16 @@
       "addedDistinctValues": 19,
       "basis": "44 metadata findings represent19 exact nonsecret values:12 named Git source digests recomputed,5 historical receipt input hashes classified by explicit source-file fields (original bytes unavailable; no measurement acceptance claimed),1 verified Git commit and1 pure parser UUID fixture. Exact path AND literal only; changed values and unrelated paths remain detectable. Original scan snapshot counts remain historical.",
       "policySha256": "c8f8b332408b179fa4396d52b5915a4bc78e524f8942bba34f392370981a255e"
+    },
+    {
+      "head": "8923d677cbbf56dbf9b864c146e05898d1b5c732",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "scripts/test-noah-ios-safari-browser.mjs"
+      ],
+      "basis": "One synthetic browser-test token (af1.synthetic) at lines 48 and 91 of the iPhone Safari autofill test, added in ea1a4be7. Exact path AND literal value only; a changed value, another path or a new credential remains detectable. Historical occurrence counts and reviewedHead unchanged.",
+      "policySha256": "6a4206de49c4c1d1747e10070ed95cfeeabce5189a6f2ef8b45d176954b9f6b6"
     }
   ],
   "integratedReview": {
