@@ -87,7 +87,7 @@ void test('management usage reads personal history on demand and displays separa
   assert.equal(panel.find('meter').length, 0);
 });
 
-void test('profile leads with the display name and keeps registration fields collapsed', () => {
+void test('profile keeps appearance editing and omits registration and settings', () => {
   const ui = screen({ modules: {
     './use-noah-profile': { useNoahProfile: () => ({ profile: {
       ownerScope: 'fixture', available: true, fields: { displayName: 'Noah User', name: 'Private Legal Name' },
@@ -100,13 +100,12 @@ void test('profile leads with the display name and keeps registration fields col
   assert.match(page.text(heading), /プロフィール/);
   assert.match(page.text(heading), /Noah User/);
   assert.doesNotMatch(page.text(heading), /Private Legal Name/);
-  const registration = page.find('details').find(node => node.props.id === 'profile-registration');
-  assert.ok(registration);
-  assert.equal(registration.props.open, undefined);
-  assert.ok(page.nodes(registration).some(node => node.type === 'form'));
+  assert.ok(page.find('button', 'プロフィールを編集').length);
+  assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|Agent管理|利用状況・クラウド|端末・接続|過去7日の利用状況/);
-  assert.ok(page.find('a').some(node => node.props.href === '/virgo'));
+  assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
+  assert.ok(page.find('a').every(node => !['/virgo', '#profile-registration'].includes(node.props.href)));
 });
 
 
@@ -116,7 +115,7 @@ void test('management categories render their selected content with navigation o
   const groups = [
     ['store', 'saved', ['agents', 'engineering', 'activity', 'saved', 'publish', 'outbox', 'sales', 'purchases']],
     ['cloud', 'status', ['usage', 'settings', 'esim', 'status']],
-    ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration']],
+    ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
   ];
   for (const [groupId, view, items] of groups) {
     const page = ui.mount('components/noah-management-page.tsx', { groupId, view, children: 'Selected panel' });

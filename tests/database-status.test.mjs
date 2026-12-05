@@ -44,7 +44,8 @@ void test('database status inventories every boundary and keeps production readb
   assert.ok(report.webSchema.tables.includes('noah_first_earning_runs'));
   for (const name of ['noah_compute_devices', 'noah_compute_jobs', 'noah_compute_delegation_fences', 'noah_compute_subscriptions', 'noah_compute_review_jobs', 'noah_compute_review_events', 'noah_compute_review_quota_adjustments', 'noah_reward_scenarios',
     'noah_compute_point_ops', 'noah_compute_point_lots', 'noah_compute_point_entries', 'noah_compute_point_gifts',
-    'noah_compute_pool_jobs', 'noah_compute_pool_lots', 'noah_compute_pool_runs', 'noah_compute_pool_hosts', 'eve_fund_forecasts']) {
+    'noah_compute_pool_jobs', 'noah_compute_pool_lots', 'noah_compute_pool_runs', 'noah_compute_pool_hosts',
+    'eve_fund_forecasts']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
     assert.ok(report.webSchema.tables.includes(name), name);
   }

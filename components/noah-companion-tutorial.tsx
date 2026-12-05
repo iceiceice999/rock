@@ -87,11 +87,11 @@ export default function NoahCompanionTutorial() {
 
   const companion = owner.companion;
   if (companion && !revealed) return <aside className={styles.returning}>
-    <Link href="/aries?from=companion" aria-label={t('相棒の{name}と登録情報を見る', { name: t(noahCharacter(companion.characterId).name) })}>
+    <Link href="/aries?from=companion" aria-label={t('相棒の{name}に会う', { name: t(noahCharacter(companion.characterId).name) })}>
       <NoahCompanionPortrait characterId={companion.characterId} size={48}/>
       <span className={styles.welcome}>
         <strong>{t(noahCharacter(companion.characterId).welcome)}</strong>
-        <span>{t('相棒の{name}と登録情報を見る', { name: t(noahCharacter(companion.characterId).name) })}</span>
+        <span>{t('相棒の{name}に会う', { name: t(noahCharacter(companion.characterId).name) })}</span>
       </span>
       <ArrowRight size={16} aria-hidden="true"/>
     </Link>

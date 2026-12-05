@@ -8,6 +8,8 @@ import { PassThrough, Readable, Writable } from 'node:stream';
 import { createInstallationManager, installationMiddleware, catalogLoader } from '../scripts/noah-managed-installations.mjs';
 import { sourcePlan, InstallError, acquireSource, runCommand } from '../scripts/noah-source-fetch.mjs';
 import { codexChannel } from '../scripts/noah-managed-adapters.mjs';
+import { runGit, sha256 } from '../scripts/noah-source-fetch.mjs';
+import { hubSamples, hubTree } from './fixtures/spider/huggingface-hub.mjs';
 
 const a = 'owner-v1:' + 'a'.repeat(64), b = 'owner-v1:' + 'b'.repeat(64);
 const id = 'research-' + '1'.repeat(20), id2 = 'research-' + '2'.repeat(20), id3 = 'research-' + '3'.repeat(20);
@@ -139,4 +141,63 @@ void test('owned subprocess is canceled or times out without a shell', async () 
   const c = new AbortController(); const p = runCommand(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { signal: c.signal, timeout: 2000 });
   c.abort(new InstallError('cancelled')); await assert.rejects(p, /cancelled/);
   await assert.rejects(runCommand(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { timeout: 30 }), /時間切れ/);
+});
+
+const hfSpace = { type: 'git', url: 'https://huggingface.co/spaces/spider-fixture/demo.git', adapter: 'source' };
+const hfTree = 'https://huggingface.co/api/spaces/spider-fixture/demo/tree/';
+void test('a Hugging Face Space is checked before any Git step; a flagged, unverified or oversized commit leaves nothing behind', async t => {
+  const pinned = 'c'.repeat(40), current = hubSamples.spaceRevision.body.sha, paths = ['app.py', 'model.bin'];
+  for (const [name, plan, revision, tree, status] of [
+    ['flagged file at the current commit', hfSpace, () => Response.json(hubSamples.spaceRevision.body), () => Response.json(hubTree(paths, { 'model.bin': 'unsafe' })), 422],
+    ['caution at a pinned commit', { ...hfSpace, pin: pinned }, null, () => Response.json(hubTree(paths, { 'app.py': 'caution' })), 422],
+    ['file beyond the scanner size limit', hfSpace, () => Response.json(hubSamples.spaceRevision.body), () => Response.json(hubTree(paths, {}, { 'model.bin': 2_000_000_000 })), 422],
+    ['scan still pending', hfSpace, () => Response.json(hubSamples.spaceRevision.body), () => Response.json(hubTree(paths, { 'model.bin': 'queued' })), 503],
+    ['Hub scan unavailable', { ...hfSpace, pin: pinned }, null, () => new Response(null, { status: 429 }), 503],
+    ['current commit unknown', hfSpace, () => new Response(null, { status: 429 }), null, 503],
+  ]) {
+    const directory = await mkdtemp(path.join(tmpdir(), 'noah-source-hf-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const requests = [], steps = [];
+    const fetcher = async url => {
+      requests.push(url);
+      if (url === 'https://huggingface.co/api/spaces/spider-fixture/demo/revision/main' && revision) return revision();
+      if (url.startsWith(hfTree + (plan.pin || current) + '?') && tree) return tree();
+      throw Error('Unexpected URL ' + url);
+    };
+    await assert.rejects(acquireSource({ plan, directory, fetcher, progress: async (_state, message) => { steps.push(message); } }),
+      error => error.status === status && /Spider が使用を止めました/.test(error.message), name);
+    assert.ok(steps.every(message => !message.includes('取り寄せています')), name);
+    assert.equal(requests.some(url => url.endsWith('/revision/main')), !plan.pin, name);
+    assert.deepEqual(await readdir(directory), [], name);
+  }
+});
+
+void test('a saved Space is reused only after the Hub result for its commit and complete file list is read again', async t => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'noah-source-hf-reuse-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const checkout = path.join(directory, 'checkout'), source = path.join(directory, 'source');
+  await mkdir(source);
+  await runGit(['init', '--template=', checkout]);
+  await writeFile(path.join(checkout, 'app.py'), 'print("hello")');
+  await runGit(['-C', checkout, 'add', 'app.py']);
+  await runGit(['-C', checkout, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'fixture']);
+  const commit = (await runGit(['-C', checkout, 'rev-parse', 'HEAD'])).trim();
+  // A local fixture only: the HTTPS-only Git environment for real sources stays unchanged.
+  await runGit(['-c', 'protocol.file.allow=always', 'clone', '--bare', checkout, path.join(source, 'repo.git')], {
+    env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  await writeFile(path.join(source, 'source.tar'), 'cached fixture');
+  await writeFile(path.join(source, 'receipt.json'), JSON.stringify({ url: hfSpace.url, commit, sha256: sha256('cached fixture') }));
+  const reuse = answer => acquireSource({ plan: hfSpace, directory, fetcher: async url => {
+    assert.ok(url.startsWith(hfTree + commit + '?'), url);
+    return answer();
+  } });
+  assert.deepEqual((await reuse(() => Response.json(hubTree(['app.py'])))).malwareScan,
+    { status: 'passed', provider: 'huggingface-hub', scope: 'hub-repository-files', commit, files: 1 });
+  for (const [name, answer, status] of [
+    ['flagged since the first fetch', () => Response.json(hubTree(['app.py'], { 'app.py': 'unsafe' })), 422],
+    ['file beyond the scanner size limit', () => Response.json(hubTree(['app.py'], {}, { 'app.py': 2_000_000_000 })), 422],
+    ['scan pending', () => Response.json(hubTree(['app.py'], { 'app.py': 'unscanned' })), 503],
+    ['Hub lists a file the saved copy lacks', () => Response.json(hubTree(['app.py', 'model.bin'])), 503],
+  ]) await assert.rejects(reuse(answer), error => error.status === status, name);
 });
