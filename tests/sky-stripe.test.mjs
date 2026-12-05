@@ -94,7 +94,7 @@ void test('Checkout sends the stored amount, exact ten percent, seller destinati
   assert.equal(call.redirect, 'manual');
   assert.ok(call.signal instanceof AbortSignal);
   const expected = {
-    mode: 'payment', 'payment_method_types[0]': 'card',
+    mode: 'payment', integration_identifier: 'akira-market-fwynupqr',
     'line_items[0][price_data][unit_amount]': '10000',
     'line_items[0][price_data][currency]': 'jpy',
     'line_items[0][price_data][product_data][name]': order.name,
@@ -127,25 +127,27 @@ void test('invalid amounts, commission, IDs and idempotency keys cannot reach St
   assert.equal(calls.length, 0);
 });
 
-void test('Express onboarding lets the seller select country and returns only a Stripe-hosted URL', async () => {
+void test('Accounts v2 onboarding preserves the Stripe platform country and offers only Stripe-hosted onboarding', async () => {
   const { client, calls } = mockedStripe([
-    { id: 'acct_seller', charges_enabled: false, payouts_enabled: false, details_submitted: false, capabilities: {} },
+    { country: 'JP' },
+    { id: 'acct_seller' },
     { url: 'https://connect.stripe.com/setup/s/test' },
     { id: 'acct_seller', charges_enabled: true, payouts_enabled: true, details_submitted: true, capabilities: { transfers: 'active' } },
   ]);
-  assert.equal((await client.createAccount('sky:seller:user')).id, 'acct_seller');
-  const fields = calls[0].fields;
-  assert.equal(fields.get('controller[stripe_dashboard][type]'), 'express');
-  assert.equal(fields.get('controller[fees][payer]'), 'application');
-  assert.equal(fields.get('controller[losses][payments]'), 'application');
-  assert.equal(fields.has('country'), false);
-  assert.equal([...fields.keys()].some((key) => key.startsWith('capabilities')), false);
+  assert.equal((await client.createAccount('sky:seller:user', 'seller@example.com')).id, 'acct_seller');
+  assert.equal(calls[0].url.pathname, '/v1/account');
+  assert.equal(calls[1].url.pathname, '/v2/core/accounts');
+  assert.equal(calls[1].headers['Content-Type'], 'application/json');
+  const account = JSON.parse(calls[1].body);
+  assert.equal(account.dashboard, 'express');
+  assert.equal(account.identity.country, 'jp');
+  assert.equal(account.contact_email, 'seller@example.com');
+  assert.equal(account.defaults.responsibilities.losses_collector, 'stripe');
+  assert.equal(account.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested, true);
   assert.equal((await client.createAccountLink('acct_seller')).url, 'https://connect.stripe.com/setup/s/test');
-  assert.equal(calls[1].fields.get('return_url'), 'http://localhost:3107/sky/sell');
-  assert.equal(calls[1].fields.get('refresh_url'), 'http://localhost:3107/sky/sell?onboarding=refresh');
-  assert.equal(calls[1].fields.get('account'), 'acct_seller');
+  assert.equal(calls[2].fields.get('account'), 'acct_seller');
   assert.equal((await client.retrieveAccount('acct_seller')).capabilities.transfers, 'active');
-  assert.equal(calls[2].url.pathname, '/v1/accounts/acct_seller');
+  assert.equal(calls[3].url.pathname, '/v1/accounts/acct_seller');
 });
 
 void test('server reconciliation retrieves expanded payment and refund/dispute evidence', async () => {
