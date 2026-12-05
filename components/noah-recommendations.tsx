@@ -22,7 +22,7 @@ export default function NoahRecommendations({ ownerScope, onChange }: Props) {
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/noah/recommendations', { signal: controller.signal, cache: 'no-store' }).then(async response => {
-      const data = await response.json();
+      const data = await response.json() as Settings & { error?: string };
       if (controller.signal.aborted) return;
       if (!response.ok || data.ownerScope !== ownerScope) throw new Error(data.error);
       setState(data);
@@ -48,7 +48,7 @@ export default function NoahRecommendations({ ownerScope, onChange }: Props) {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
         body: JSON.stringify(body),
       });
-      const data = await response.json();
+      const data = await response.json() as Partial<Settings> & { error?: string };
       if (controller.signal.aborted) return false;
       if (!response.ok || data.ownerScope !== ownerScope) throw new Error(data.error);
       setState({ ...state, ...data });
