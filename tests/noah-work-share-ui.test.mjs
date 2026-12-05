@@ -91,19 +91,21 @@ void test('サインインしていない時・閉の時は、参加の操作を
   assert.equal(closed.page.find('button').length, 0);
 });
 
-void test('参加は、同意の印を付けてから。一度に引き受ける件数を送る', async () => {
-  const { page, posts } = mount({ get: openView(), post: (body) => openView({ member: { humanCapacity: body.humanCapacity, computeCapacity: body.computeCapacity, consentCurrent: true } }) });
+void test('参加は、同意の印を付けてから。一度に引き受ける確認の件数を送る（端末の計算は、みんなの計算に端末を登録する）', async () => {
+  const { page, posts } = mount({ get: openView(), post: (body) => openView({ member: { humanCapacity: body.humanCapacity, consentCurrent: true } }) });
   await page.tick(1);
   assert.ok(page.find('button', '参加する')[0].props.disabled, '同意の前は押せない');
+  assert.ok(!page.find('input').some((node) => node.props.name === 'compute'), '端末の計算の件数は、ここでは聞かない');
+  assert.match(page.text(), /みんなの計算の検収/);
   const consent = page.find('input').find((node) => node.props.type === 'checkbox');
   consent.props.onChange({ target: { checked: true } });
   page.render();
   await page.flush();
   assert.equal(page.find('button', '参加する')[0].props.disabled, false);
-  page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: { human: '4', compute: '2' } } });
+  page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: { human: '4' } } });
   page.render();
   await page.flush();
-  assert.deepEqual(posts, [{ action: 'join', humanCapacity: 4, computeCapacity: 2, consentVersion: view.WORK_SHARE_CONSENT }]);
+  assert.deepEqual(posts, [{ action: 'join', humanCapacity: 4, consentVersion: view.WORK_SHARE_CONSENT }]);
   assert.ok(page.find('button', '件数を保存する').length);
   assert.ok(page.find('button', '参加をやめる').length);
   assert.ok(page.find('input').some((node) => node.props.value === owner), '確認コード（紹介の時に伝える）を出す');
@@ -115,13 +117,13 @@ void test('届いた確認: 材料がそろうまで答えを出さず、そろ�
     deliverable: '整形後のCSV', question: '列の並びは元のCSVと同じですか', options: ['はい', 'いいえ', 'わからない'], answer: null, state,
     material: state === 'ready' ? { text: '施設番号,名前\nT0001,第1公園トイレ', shownRows: 1, totalRows: 191 } : null, ...change,
   });
-  const preparing = mount({ get: openView({ member: { humanCapacity: 5, computeCapacity: 0, consentCurrent: true }, tasks: [task('preparing')] }) });
+  const preparing = mount({ get: openView({ member: { humanCapacity: 5, consentCurrent: true }, tasks: [task('preparing')] }) });
   await preparing.page.tick(1);
   assert.match(preparing.page.text(), /材料の準備中/);
   assert.equal(preparing.page.find('button', 'はい').length, 0);
   const ready = mount({
-    get: openView({ member: { humanCapacity: 5, computeCapacity: 0, consentCurrent: true }, tasks: [task('ready')] }),
-    post: () => openView({ member: { humanCapacity: 5, computeCapacity: 0, consentCurrent: true }, tasks: [task('answered', { answer: 'はい' })] }),
+    get: openView({ member: { humanCapacity: 5, consentCurrent: true }, tasks: [task('ready')] }),
+    post: () => openView({ member: { humanCapacity: 5, consentCurrent: true }, tasks: [task('answered', { answer: 'はい' })] }),
   });
   await ready.page.tick(1);
   assert.match(ready.page.text(), /全 191 行のうち 1 行/);
@@ -132,16 +134,18 @@ void test('届いた確認: 材料がそろうまで答えを出さず、そろ�
   assert.equal(ready.page.find('button', 'いいえ').length, 0);
 });
 
-void test('スマホで参加する: 答えはスマホで。計算は Android だけで、端末の登録は今ある参加型計算の画面', async () => {
+void test('スマホで参加する: 答えはスマホで。計算は、みんなの計算に登録した端末（ブラウザーと参加プログラム）', async () => {
   const { page } = mount({ get: openView({ devices: 2 }) }, { screenView: 'phone' });
   await page.tick(1);
-  assert.match(page.text(), /計算を引き受ける準備ができた端末: 2 台/);
-  assert.match(page.text(), /iPhoneは、確認だけ/);
+  assert.match(page.text(), /みんなの計算に登録した端末: 2 台/);
+  assert.match(page.text(), /「このブラウザーで参加する」/);
+  assert.match(page.text(), /iPhoneも同じです/);
+  assert.match(page.text(), /持ち主の違う端末の結果が一致した物だけ/);
   assert.ok(page.find('a').some((node) => node.props.href === '/noah/shared-compute'));
   assert.ok(page.find('a').some((node) => node.props.href === '/noah/manage/share?view=join'));
   const english = mount({ get: openView({ devices: 0 }) }, { screenView: 'phone', locale: 'en' });
   await english.page.tick(1);
-  assert.match(english.page.text(), /Android phones can also take on computation/);
+  assert.match(english.page.text(), /Device computation is done by devices registered in Community Compute/);
 });
 
 void test('仕事と配給の記録: 自分の貢献を種類ごとに出し、額は出さない。運営には運営の道具を出す', async () => {
@@ -157,10 +161,20 @@ void test('仕事と配給の記録: 自分の貢献を種類ごとに出し、�
   assert.match(text, /配給（お金や品物）への反映は、配り方の決め事が決まってから/);
   assert.doesNotMatch(text, /円|¥/, '額は出さない（単価は未定）');
   assert.doesNotMatch(text, /運営: 仕事を取ってくるAgent/);
-  const operatorView = { capacity: { people: 3, humanFree: 15, computePeople: 2, computeFree: 20 }, environment: 'test', search: false, company: '（出品者名）', orders: [] };
+  const operatorView = {
+    capacity: { people: 3, humanFree: 15, computePeople: 2, computeFree: 20 },
+    pool: { open: true, points: 200, lotCost: 10, replication: 2 },
+    basis: { channel: 'coconala', text: null, source: null },
+    search: false, company: '（出品者名）', orders: [],
+  };
   const reviewer = mount({ get: openView({ reviewer: true, operator: operatorView }) }, { screenView: 'ledger' });
   await reviewer.page.tick(1);
   assert.match(reviewer.page.text(), /運営: 仕事を取ってくるAgentと、受けた仕事/);
   assert.match(reviewer.page.text(), /応募と送信はしません|NOAH_WORK_SHARE_PUBLIC_READ/);
-  assert.match(reviewer.page.text(), /確認 15 件（3 人）|人の確認 15 件（3 人）/);
+  assert.match(reviewer.page.text(), /人の確認 15 件（3 人）/);
+  assert.match(reviewer.page.text(), /今動いている端末の持ち主 2 人（1 つの塊に 2 人要る）· 計算枠の残り 200（1 つの塊 10。今送れる塊 20 個）/);
+  assert.match(reviewer.page.text(), /根拠（coconala）は、まだありません/);
+  const closedPool = mount({ get: openView({ reviewer: true, operator: { ...operatorView, pool: { ...operatorView.pool, open: false } } }) }, { screenView: 'ledger' });
+  await closedPool.page.tick(1);
+  assert.match(closedPool.page.text(), /みんなの計算が依頼を受け付けていません（NOAH_COMPUTE_POOL）/);
 });

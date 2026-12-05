@@ -1,10 +1,10 @@
 /**
  * 「仕事・配給」の台帳の保存（migration 0069。docs/services/noah-work-share.md）。
  * - 参加者・受けた仕事・端末へ回す塊・人の確認・会社が決めた問い・貢献の行を持つ。お金は動かさない。
- * - 端末の計算の状態は、参加型の計算の表（noah_compute_jobs ほか、0062〜0064）から読むだけ。書き込みは、今ある入口を通す。
- * - 塊の結果を数えるのは、依頼番号が一致し、サーバーのやり直し計算で一致して検収番号が付いた物だけ。
+ * - 端末の計算は、みんなの計算（0067。docs/services/noah-compute-pool.md）の依頼とロットになる。その状態は、あちらの表から読むだけ。
+ *   書き込み（依頼・取消）は、あちらの入口を通す。配り方・検収・計算枠の精算は、あちらが持つ。
+ * - 塊の結果を数えるのは、あちらの検収に通って検収番号が付き、結果が採用された端末がある物だけ。
  */
-import { EVE_COMPUTE_CONSENT } from './noah-shared-compute-store.ts';
 import {
   WorkShareError,
   materialPreview,
@@ -14,15 +14,15 @@ import {
   type WorkCapacityInput,
   type WorkDecision,
   type WorkLedgerRow,
+  type WorkLotRun,
   type WorkLotState,
   type WorkPlan,
+  type WorkPoolCapacity,
 } from './noah-work-share.ts';
 import { WORK_SHARE_CONSENT, type WorkKind } from './noah-work-share-view.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Bind = string | number | null;
-/** 参加型の計算の環境（試行なら pilot.<id>、月額なら Stripe のアカウント）。端末は同じ環境の依頼だけを取れる。 */
-export type WorkComputeEnvironment = { mode: string; accountId: string } | null;
 
 type OrderRow = {
   id: string; channel: string; order_ref: string; title: string; offer_id: string; state: 'accepted' | 'reviewed' | 'delivered' | 'cancelled';
@@ -30,34 +30,38 @@ type OrderRow = {
   delivered_by: string | null; delivered_at: number | null; cancelled_at: number | null; cancel_reason: string | null; revision: number;
 };
 type LotRow = {
-  lot: number; attempt: number; request_id: string; job_id: string | null; status: string | null; receipt_id: string | null; device_id: string | null;
-  deadline: number | null; attempts: number | null; lease_until: number | null; result_label: string | null; provider: string | null; result_json: string | null;
+  lot: number; attempt: number; request_id: string; job_id: string | null; seq: number | null;
+  lot_status: string | null; receipt_id: string | null; verified_by: string | null; result_json: string | null;
+  job_status: string | null; deadline: number | null;
 };
 
 export type WorkOrder = { row: OrderRow; plan: WorkPlan };
+export type WorkLot = WorkLotState & { attempt: number; requestId: string; seq: number | null };
 
-/** 参加型の計算の表と同じ数え方で、今の状態にする（期限切れ・取られた後に戻った物）。 */
-function lotState(row: LotRow, now: number): WorkLotState & { attempt: number; requestId: string } {
-  let status: WorkLotState['status'] = row.job_id === null || row.status === null ? 'missing' : (row.status as WorkLotState['status']);
-  if ((status === 'queued' || status === 'leased') && ((row.deadline ?? 0) <= now || ((row.attempts ?? 0) >= 3 && (row.lease_until ?? 0) <= now))) status = 'expired';
-  else if (status === 'leased' && (row.lease_until ?? 0) <= now) status = 'queued';
-  // 本人の採否で作り直しになった結果（review-rework）は、検証を通った物として数えない。
-  if (status === 'completed' && row.result_label === 'review-rework') status = 'cancelled';
+/** みんなの計算の表の状態を、塊の状態にする（期限の過ぎた依頼の残りは、送り直せる失敗として扱う）。 */
+function lotState(row: LotRow, runs: readonly WorkLotRun[], now: number): WorkLot {
+  let status: WorkLotState['status'];
   let resultText: string | null = null;
-  if (status === 'completed' && row.result_json) {
+  if (row.job_id === null) status = 'missing';
+  else if (row.lot_status === 'verified') {
     try {
-      const parsed = JSON.parse(row.result_json) as { text?: unknown };
-      resultText = typeof parsed.text === 'string' ? parsed.text : null;
+      const parsed = row.result_json ? (JSON.parse(row.result_json) as { text?: unknown }) : null;
+      resultText = typeof parsed?.text === 'string' ? parsed.text : null;
     } catch {
       resultText = null;
     }
-  }
+    // 結果は、みんなの計算が検収の後の決まった間だけ持つ。消えた後の塊は、送り直す。
+    status = resultText === null ? 'failed' : 'verified';
+  } else if (row.job_status === 'cancelled') status = 'cancelled';
+  else if (row.lot_status === 'open' && row.job_status === 'open' && (row.deadline ?? 0) > now) status = 'open';
+  else status = 'failed';
+  const verified = status === 'verified';
   return {
-    lot: row.lot, attempt: row.attempt, requestId: row.request_id, jobId: row.job_id, status,
-    receiptId: status === 'completed' ? row.receipt_id : null,
-    deviceId: status === 'completed' ? row.device_id : null,
-    provider: status === 'completed' ? row.provider : null,
-    resultText,
+    lot: row.lot, attempt: row.attempt, requestId: row.request_id, jobId: row.job_id, seq: row.seq, status,
+    receiptId: verified ? row.receipt_id : null,
+    verifiedBy: verified ? row.verified_by : null,
+    resultText: verified ? resultText : null,
+    runs: verified ? [...runs] : [],
   };
 }
 
@@ -65,26 +69,25 @@ export function createNoahWorkShareStore(db: Database) {
   const q = (sql: string, ...binds: Bind[]) => db.prepare(sql).bind(...binds);
 
   async function member(scope: string) {
-    return q('SELECT human_capacity, compute_capacity, joined_at, updated_at, left_at, consent_version FROM noah_work_members WHERE owner_scope = ?', scope)
-      .first<{ human_capacity: number; compute_capacity: number; joined_at: number; updated_at: number; left_at: number | null; consent_version: string }>();
+    return q('SELECT human_capacity, joined_at, updated_at, left_at, consent_version FROM noah_work_members WHERE owner_scope = ?', scope)
+      .first<{ human_capacity: number; joined_at: number; updated_at: number; left_at: number | null; consent_version: string }>();
   }
 
-  /** 計算を引き受ける準備ができた端末（Eve の工程に同意し、止めていない端末）の数。環境が分かる時は、その環境の端末だけ。 */
-  async function devices(scope: string, environment: WorkComputeEnvironment) {
-    const row = environment
-      ? await q('SELECT count(*) AS n FROM noah_compute_devices WHERE owner_scope = ? AND revoked_at IS NULL AND consent_version = ? AND mode = ? AND stripe_account = ?',
-        scope, EVE_COMPUTE_CONSENT, environment.mode, environment.accountId).first<{ n: number }>()
-      : await q('SELECT count(*) AS n FROM noah_compute_devices WHERE owner_scope = ? AND revoked_at IS NULL AND consent_version = ?', scope, EVE_COMPUTE_CONSENT).first<{ n: number }>();
+  /** みんなの計算に登録して、止めていない端末の数（その人の分）。cohort はみんなの計算の群（既定 main）。 */
+  async function devices(scope: string, cohort: string | null) {
+    if (!cohort) return 0;
+    const row = await q(`SELECT count(*) AS n FROM noah_compute_pool_hosts h JOIN noah_compute_devices d ON d.id = h.device_id
+      WHERE h.owner_scope = ? AND h.cohort = ? AND d.revoked_at IS NULL`, scope, cohort).first<{ n: number }>();
     return row?.n ?? 0;
   }
 
-  async function join(scope: string, human: number, compute: number, now: number) {
-    await q(`INSERT INTO noah_work_members (owner_scope, consent_version, human_capacity, compute_capacity, joined_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+  async function join(scope: string, human: number, now: number) {
+    await q(`INSERT INTO noah_work_members (owner_scope, consent_version, human_capacity, joined_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(owner_scope) DO UPDATE SET consent_version = excluded.consent_version, human_capacity = excluded.human_capacity,
-        compute_capacity = excluded.compute_capacity, updated_at = excluded.updated_at, left_at = NULL,
+        updated_at = excluded.updated_at, left_at = NULL,
         joined_at = CASE WHEN noah_work_members.left_at IS NULL THEN noah_work_members.joined_at ELSE excluded.joined_at END`,
-    scope, WORK_SHARE_CONSENT, human, compute, now, now).run();
+    scope, WORK_SHARE_CONSENT, human, now, now).run();
   }
 
   async function leave(scope: string, now: number) {
@@ -92,27 +95,16 @@ export function createNoahWorkShareStore(db: Database) {
     if (!result.meta.changes) throw new WorkShareError('MEMBER_MISSING', '参加していません。', 404);
   }
 
-  /** 受注の前の空き容量（参加者ごとの人の空き・計算の宣言・端末の数と、残っている計算の数）。 */
-  async function capacity(operator: string | null, environment: WorkComputeEnvironment): Promise<WorkCapacityInput> {
-    const envFilter = environment ? 'AND d.mode = ? AND d.stripe_account = ?' : 'AND 0';
-    const rows = await q(`SELECT m.owner_scope AS scope, m.human_capacity, m.compute_capacity,
+  /** 受注の前の空き容量（参加者ごとの人の空きと、みんなの計算の今の様子）。 */
+  async function capacity(operator: string | null, pool: WorkPoolCapacity): Promise<WorkCapacityInput> {
+    const rows = await q(`SELECT m.owner_scope AS scope, m.human_capacity,
         (SELECT count(*) FROM noah_work_tasks t JOIN noah_work_orders o ON o.id = t.order_id
-          WHERE t.member_scope = m.owner_scope AND t.answer IS NULL AND o.state = 'accepted') AS open_tasks,
-        (SELECT count(*) FROM noah_compute_devices d WHERE d.owner_scope = m.owner_scope AND d.revoked_at IS NULL AND d.consent_version = ? ${envFilter}) AS devices
-      FROM noah_work_members m WHERE m.left_at IS NULL AND m.consent_version = ? ORDER BY m.owner_scope LIMIT 5000`,
-    EVE_COMPUTE_CONSENT, ...(environment ? [environment.mode, environment.accountId] : []), WORK_SHARE_CONSENT)
-      .all<{ scope: string; human_capacity: number; compute_capacity: number; open_tasks: number; devices: number }>();
-    const outstanding = await q(`SELECT count(*) AS n FROM noah_work_lots l JOIN noah_work_orders o ON o.id = l.order_id
-      LEFT JOIN noah_compute_jobs j ON j.id = l.job_id AND j.request_id = l.request_id
-      WHERE o.state = 'accepted' AND (j.id IS NULL OR j.status <> 'completed')`).first<{ n: number }>();
+          WHERE t.member_scope = m.owner_scope AND t.answer IS NULL AND o.state = 'accepted') AS open_tasks
+      FROM noah_work_members m WHERE m.left_at IS NULL AND m.consent_version = ? ORDER BY m.owner_scope LIMIT 5000`, WORK_SHARE_CONSENT)
+      .all<{ scope: string; human_capacity: number; open_tasks: number }>();
     return {
-      members: rows.results.map((row) => ({
-        scope: row.scope,
-        humanFree: Math.max(0, row.human_capacity - row.open_tasks),
-        computeDeclared: row.devices > 0 ? row.compute_capacity : 0,
-        devices: row.devices,
-      })),
-      outstandingLots: outstanding?.n ?? 0,
+      members: rows.results.map((row) => ({ scope: row.scope, humanFree: Math.max(0, row.human_capacity - row.open_tasks) })),
+      pool,
       operator,
     };
   }
@@ -122,14 +114,14 @@ export function createNoahWorkShareStore(db: Database) {
   }
 
   /** 受けた仕事・塊（検証を通るまでの入力つき）・人の確認の割当を、1 回の書き込みで残す。同じ売り場の同じ取引は、取り消していない物の中で 1 件だけ。 */
-  async function insertOrder(plan: WorkPlan, lots: readonly { lot: number; requestId: string; source: string }[]) {
+  async function insertOrder(plan: WorkPlan, requestId: string, lots: readonly { lot: number; source: string }[]) {
     try {
       await db.batch([
         q(`INSERT INTO noah_work_orders (id, channel, order_ref, title, offer_id, state, plan_json, accepted_by, accepted_at)
           VALUES (?, ?, ?, ?, ?, 'accepted', ?, ?, ?)`,
         plan.orderId, plan.channel, plan.orderRef, plan.posting.title, plan.offer.id, JSON.stringify(plan), plan.acceptedBy, plan.acceptedAt),
         q(`INSERT INTO noah_work_lots (order_id, lot, attempt, request_id, source)
-          SELECT ?, json_extract(value, '$.lot'), 1, json_extract(value, '$.requestId'), json_extract(value, '$.source') FROM json_each(?)`, plan.orderId, JSON.stringify(lots)),
+          SELECT ?, json_extract(value, '$.lot'), 1, ?, json_extract(value, '$.source') FROM json_each(?)`, plan.orderId, requestId, JSON.stringify(lots)),
         q(`INSERT INTO noah_work_tasks (task_id, member_scope, order_id, item_id)
           SELECT json_extract(value, '$.taskId'), json_extract(value, '$.member'), ?, json_extract(value, '$.itemId') FROM json_each(?)`,
         plan.orderId, JSON.stringify(plan.assignments)),
@@ -155,17 +147,24 @@ export function createNoahWorkShareStore(db: Database) {
       : q('UPDATE noah_work_lots SET source = NULL WHERE order_id = ? AND source IS NOT NULL', orderId)).run();
   }
 
-  async function setLotJob(orderId: string, lot: number, requestId: string, jobId: string) {
-    await q('UPDATE noah_work_lots SET job_id = ? WHERE order_id = ? AND lot = ? AND request_id = ? AND (job_id IS NULL OR job_id = ?)',
-      jobId, orderId, lot, requestId, jobId).run();
+  /**
+   * 送り直す塊を、次の回の依頼番号に移す（前の回の依頼は、そのまま期限切れ・取消として残る）。
+   * 今の回の番号が一致する塊だけを動かす（同時に 2 人が送り直しても、二重に動かさない）。
+   */
+  async function nextAttempt(orderId: string, lots: readonly { lot: number; attempt: number }[], attempt: number, requestId: string) {
+    const result = await q(`UPDATE noah_work_lots SET attempt = ?, request_id = ?, job_id = NULL, seq = NULL
+      WHERE order_id = ? AND EXISTS (SELECT 1 FROM json_each(?) j WHERE json_extract(j.value, '$.lot') = noah_work_lots.lot
+        AND json_extract(j.value, '$.attempt') = noah_work_lots.attempt)
+      AND EXISTS (SELECT 1 FROM noah_work_orders WHERE id = ? AND state = 'accepted')`,
+    attempt, requestId, orderId, JSON.stringify(lots), orderId).run();
+    if (result.meta.changes !== lots.length) throw new WorkShareError('LOT_CHANGED', '塊の状態が変わりました。読み直してください。', 409);
   }
 
-  /** 期限が切れた塊を、次の回の依頼番号に替える（前の依頼は、そのまま期限切れとして残る）。 */
-  async function nextLotAttempt(orderId: string, lot: number, attempt: number, requestId: string) {
-    const result = await q(`UPDATE noah_work_lots SET attempt = attempt + 1, request_id = ?, job_id = NULL
-      WHERE order_id = ? AND lot = ? AND attempt = ? AND EXISTS (SELECT 1 FROM noah_work_orders WHERE id = ? AND state = 'accepted')`,
-    requestId, orderId, lot, attempt, orderId).run();
-    if (!result.meta.changes) throw new WorkShareError('LOT_CHANGED', '塊の状態が変わりました。読み直してください。', 409);
+  /** みんなの計算が受け付けた依頼の番号と、塊ごとのロットの番号を書く。 */
+  async function setLotsJob(orderId: string, requestId: string, jobId: string, lots: readonly { lot: number; seq: number }[]) {
+    await q(`UPDATE noah_work_lots SET job_id = ?, seq = (SELECT json_extract(j.value, '$.seq') FROM json_each(?) j WHERE json_extract(j.value, '$.lot') = noah_work_lots.lot)
+      WHERE order_id = ? AND request_id = ? AND job_id IS NULL AND lot IN (SELECT json_extract(value, '$.lot') FROM json_each(?))`,
+    jobId, JSON.stringify(lots), orderId, requestId, JSON.stringify(lots)).run();
   }
 
   async function order(orderId: string): Promise<WorkOrder> {
@@ -175,15 +174,23 @@ export function createNoahWorkShareStore(db: Database) {
     return { row, plan: readWorkPlan(row.plan_json) };
   }
 
-  async function lotStates(orderId: string, now: number) {
-    const rows = await q(`SELECT l.lot, l.attempt, l.request_id, l.job_id, j.status, j.receipt_id, j.device_id, j.deadline, j.attempts, j.lease_until, j.result_label,
-        d.owner_scope AS provider, c.result_json
-      FROM noah_work_lots l
-      LEFT JOIN noah_compute_jobs j ON j.id = l.job_id AND j.request_id = l.request_id
-      LEFT JOIN noah_compute_devices d ON d.id = j.device_id
-      LEFT JOIN noah_compute_chain_payloads c ON c.job_id = j.id
-      WHERE l.order_id = ? ORDER BY l.lot`, orderId).all<LotRow>();
-    return rows.results.map((row) => lotState(row, now));
+  async function lotStates(orderId: string, now: number): Promise<WorkLot[]> {
+    const [rows, runs] = await Promise.all([
+      q(`SELECT l.lot, l.attempt, l.request_id, l.job_id, l.seq, pl.status AS lot_status, pl.receipt_id, pl.verified_by, pl.result_json,
+          pj.status AS job_status, pj.deadline
+        FROM noah_work_lots l
+        LEFT JOIN noah_compute_pool_jobs pj ON pj.id = l.job_id
+        LEFT JOIN noah_compute_pool_lots pl ON pl.job_id = l.job_id AND pl.seq = l.seq
+        WHERE l.order_id = ? ORDER BY l.lot`, orderId).all<LotRow>(),
+      // 結果が採用された端末（みんなの計算が accepted にした回だけ。外れた・期限後の結果は入らない）。
+      q(`SELECT l.lot, r.id AS run_id, r.device_id, r.owner_scope
+        FROM noah_work_lots l JOIN noah_compute_pool_runs r ON r.job_id = l.job_id AND r.seq = l.seq AND r.status = 'accepted'
+        WHERE l.order_id = ? ORDER BY l.lot, r.id`, orderId).all<{ lot: number; run_id: string; device_id: string; owner_scope: string }>(),
+    ]);
+    const byLot = new Map<number, WorkLotRun[]>();
+    for (const run of runs.results)
+      byLot.set(run.lot, [...(byLot.get(run.lot) ?? []), { runId: run.run_id, deviceId: run.device_id, provider: run.owner_scope }]);
+    return rows.results.map((row) => lotState(row, byLot.get(row.lot) ?? [], now));
   }
 
   async function answers(orderId: string): Promise<WorkAnswer[]> {
@@ -330,7 +337,7 @@ export function createNoahWorkShareStore(db: Database) {
   }
 
   return {
-    member, devices, join, leave, capacity, isMember, insertOrder, lotSources, clearSources, setLotJob, nextLotAttempt, order, lotStates, answers, decisions,
+    member, devices, join, leave, capacity, isMember, insertOrder, lotSources, clearSources, nextAttempt, setLotsJob, order, lotStates, answers, decisions,
     answer, task, decide, markReviewed, deliver, cancel, memberTasks, memberLedger, orderLedger, recentOrders,
   };
 }

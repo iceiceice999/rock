@@ -7,8 +7,10 @@
  *
  * 決まっている考え方（チャット 192 の案。ノエルは否定していない）:
  * - 次の仕事をどれだけ任せるかは「受注の前の空き容量」で決める。足りなければ下書きを作らず保留にする。
- * - 計算の対価は「検証を通った処理量」で決める。数えるのは、サーバーが同じ計算をやり直して一致した単位だけ
- *   （docs/structure/05-business.md「端末提供者への還元」: 採用単位数 × 割当時の単価。待機時間・自己申告の時間は数えない）。
+ * - 計算の対価は「検証を通った処理量」で決める。数えるのは、みんなの計算（docs/services/noah-compute-pool.md）の検収で
+ *   結果が採用された端末の単位だけ（持ち主の違う端末の一致。食い違いはクラウドの参照計算が判定。
+ *   docs/structure/05-business.md「端末提供者への還元」: 採用単位数 × 割当時の単価。待機時間・自己申告の時間は数えない）。
+ *   端末への配り方・検収・計算枠の精算は、みんなの計算が持つ。ここはその記録を仕事ごとに写すだけで、別の検収や配り方を作らない。
  * - 案件を見つけた人（紹介）と、確かめた人（判断）の貢献も、別の種類として残す。
  *
  * ここは決まった式だけで、通信・保存・送信・送金をしない。
@@ -16,7 +18,8 @@
  * - 配給（お金・品物）への反映は作らない。台帳の行（誰が・どの端末が・何を・どれだけ）までにする。単価は未定（null）のまま残す
  *   （定期便の決めていない事が決まるまで。指示書 7 章の問い 16）。
  * - 今ある部品を使う: 募集の判定・下書き・人の確認の配り方と多数決は lib/sky-gig-desk.ts、実行先の判定は lib/sky-company-order.ts と
- *   lib/sky-device-tiers.ts、端末で動く道具は参加型の計算（lib/noah-eve-agent-program.ts の CSV 整理）。
+ *   lib/sky-device-tiers.ts、端末で動く道具は Eve の工程（lib/noah-eve-agent-program.ts の CSV 整理）、
+ *   端末へ回す口は、みんなの計算の eve-agent-chain-v1（lib/noah-compute-pool-workloads.ts）。
  */
 
 import {
@@ -166,17 +169,29 @@ export type WorkMemberCapacity = {
   scope: string;
   /** 今引き受けられる人の確認の件数（一度に持てる件数 − まだ答えていない割当）。 */
   humanFree: number;
-  /** 一度に引き受ける計算の件数（宣言した数）。端末が無い人は 0 として扱う。 */
-  computeDeclared: number;
-  /** 計算を引き受ける準備ができた端末（Eve の工程に同意し、止めていない端末）の数。 */
-  devices: number;
+};
+
+/**
+ * みんなの計算（lib/noah-compute-pool-*.ts。docs/services/noah-compute-pool.md）の今の様子。
+ * 端末の計算は、みんなの計算に登録した端末が引き受ける。配り方・検収・計算枠の精算は、あちらが持つ（ここで作り直さない）。
+ */
+export type WorkPoolCapacity = {
+  /** 依頼を受け付けているか（NOAH_COMPUTE_POOL が on の時だけ。drain・閉の時は false）。 */
+  open: boolean;
+  /** 依頼する人（運営）の計算枠の残り。依頼の時に、塊の値段の合計を先に預ける。 */
+  points: number;
+  /** 1 つの塊（ロット）の値段（計算枠）。入力の大きさだけで決まる。 */
+  lotCost: number;
+  /** 今動いている端末の持ち主の人数（依頼する人を除く。自分の依頼は自分の端末に回らない）。 */
+  providers: number;
+  /** 1 つの塊の結果を確かめるのに要る、持ち主の違う端末の数。 */
+  replication: number;
 };
 
 export type WorkCapacityInput = {
   members: readonly WorkMemberCapacity[];
-  /** 受けた仕事のうち、まだ検証を通っていない計算の塊の数（全員の分の合計。計算は待ち行列から取られるので人ごとには割り当てない）。 */
-  outstandingLots: number;
-  /** 依頼する側（運営）の本人。自分の端末は自分の依頼を取らない（参加型の計算の決まり）ので、計算の空きから外す。 */
+  pool: WorkPoolCapacity;
+  /** 依頼する側（運営）の本人。 */
   operator: string | null;
 };
 
@@ -184,12 +199,15 @@ export type CapacitySnapshot = {
   /** 人の確認を引き受けられる人数（空きが 1 件以上）。 */
   people: number;
   humanFree: number;
-  /** 計算を引き受けられる人数（端末があり、宣言が 1 件以上）。 */
+  /** 計算を引き受けている人数（みんなの計算で今動いている端末の持ち主。依頼する人を除く）。 */
   computePeople: number;
+  /** 今の計算枠で送れる塊の数（受け付けていない時と、引き受ける人が足りない時は 0）。 */
   computeFree: number;
 };
 
-export type CapacityFit = CapacitySnapshot & { fits: boolean; needHuman: number; needLots: number; shortHuman: number; shortCompute: number; reasons: string[] };
+export type CapacityFit = CapacitySnapshot & {
+  fits: boolean; needHuman: number; needLots: number; needPoints: number; shortHuman: number; shortCompute: number; reasons: string[];
+};
 
 function validateCapacity(input: WorkCapacityInput) {
   requireValue(Array.isArray(input?.members) && input.members.length <= 5_000, 'CAPACITY_MEMBERS', '参加者の一覧を確認してください。');
@@ -197,22 +215,26 @@ function validateCapacity(input: WorkCapacityInput) {
   for (const member of input.members) {
     requireValue(isWorkScope(member?.scope) && !seen.has(member.scope), 'CAPACITY_MEMBER', '参加者の印が不正か重複しています。');
     seen.add(member.scope);
-    for (const value of [member.humanFree, member.computeDeclared, member.devices])
-      requireValue(Number.isSafeInteger(value) && value >= 0, 'CAPACITY_MEMBER', '参加者の件数が不正です。');
+    requireValue(Number.isSafeInteger(member.humanFree) && member.humanFree >= 0, 'CAPACITY_MEMBER', '参加者の件数が不正です。');
   }
-  requireValue(Number.isSafeInteger(input.outstandingLots) && input.outstandingLots >= 0, 'CAPACITY_LOTS', '残っている計算の数が不正です。');
+  const pool = input.pool;
+  requireValue(
+    !!pool && typeof pool.open === 'boolean' &&
+      [pool.points, pool.providers].every((value) => Number.isSafeInteger(value) && value >= 0) &&
+      [pool.lotCost, pool.replication].every((value) => Number.isSafeInteger(value) && value >= 1),
+    'CAPACITY_POOL', 'みんなの計算の様子を確認してください。',
+  );
   requireValue(input.operator === null || isWorkScope(input.operator), 'CAPACITY_OPERATOR', '運営の印が不正です。');
 }
 
 export function capacitySnapshot(input: WorkCapacityInput): CapacitySnapshot {
   validateCapacity(input);
-  const computing = input.members.filter((member) => member.devices > 0 && member.computeDeclared > 0 && member.scope !== input.operator);
-  const declared = computing.reduce((sum, member) => sum + member.computeDeclared, 0);
+  const { pool } = input;
   return {
     people: input.members.filter((member) => member.humanFree > 0).length,
     humanFree: input.members.reduce((sum, member) => sum + member.humanFree, 0),
-    computePeople: computing.length,
-    computeFree: Math.max(0, declared - input.outstandingLots),
+    computePeople: pool.providers,
+    computeFree: pool.open && pool.providers >= pool.replication ? Math.floor(pool.points / pool.lotCost) : 0,
   };
 }
 
@@ -231,7 +253,8 @@ function fitHuman(items: number, quorum: number, members: readonly WorkMemberCap
 
 /**
  * 次の仕事を受けられるかを、受注の前の空き容量で決める。
- * 人: 確認項目 × 確認する人数を、別々の人に割り当てられるか。計算: 塊の数が、計算の空きに収まるか。
+ * 人: 確認項目 × 確認する人数を、別々の人に割り当てられるか。
+ * 計算: みんなの計算が受け付けていて、持ち主の違う端末が要る数だけ動いていて、塊の値段の合計が運営の計算枠に収まるか。
  */
 export function capacityFit(need: { humanItems: number; quorum: number; lots: number }, input: WorkCapacityInput): CapacityFit {
   requireValue(
@@ -240,14 +263,20 @@ export function capacityFit(need: { humanItems: number; quorum: number; lots: nu
     'CAPACITY_NEED', '必要な件数が不正です。',
   );
   const snapshot = capacitySnapshot(input);
+  const { pool } = input;
   const shortHuman = need.humanItems ? fitHuman(need.humanItems, need.quorum, input.members).short.reduce((sum, item) => sum + item.missing, 0) : 0;
   const shortCompute = Math.max(0, need.lots - snapshot.computeFree);
+  const needPoints = need.lots * pool.lotCost;
+  const computeReason = !need.lots || !shortCompute ? null
+    : !pool.open ? 'みんなの計算が依頼を受け付けていない（NOAH_COMPUTE_POOL）'
+      : pool.providers < pool.replication ? `計算を引き受けている人が足りない（今 ${pool.providers} 人。1 つの塊に持ち主の違う端末が ${pool.replication} 台要る）`
+        : `計算枠が足りない（必要 ${needPoints}、残り ${pool.points}）`;
   const reasons = [
     ...(shortHuman ? [`人の確認が ${shortHuman} 件分足りない（確認 ${need.humanItems} 項目を ${need.quorum} 人ずつ）`] : []),
-    ...(shortCompute ? [`端末の計算が ${shortCompute} 件分足りない（必要 ${need.lots} 件、空き ${snapshot.computeFree} 件）`] : []),
+    ...(computeReason ? [computeReason] : []),
   ];
   return {
-    ...snapshot, fits: reasons.length === 0, needHuman: need.humanItems * need.quorum, needLots: need.lots,
+    ...snapshot, fits: reasons.length === 0, needHuman: need.humanItems * need.quorum, needLots: need.lots, needPoints,
     shortHuman, shortCompute, reasons,
   };
 }
@@ -395,10 +424,13 @@ async function sha256Hex(text: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** 塊の依頼番号。受注・塊・何回目で決まる UUID v4 の形（参加型の計算の依頼番号の決まりに合わせる）。同じ番号を二度送っても二重にならない。 */
-export async function workLotRequestId(orderId: string, lot: number, attempt: number) {
-  requireValue(uuidPattern.test(orderId) && Number.isSafeInteger(lot) && lot >= 1 && Number.isSafeInteger(attempt) && attempt >= 1, 'LOT_ID', '塊の番号が不正です。');
-  const hex = await sha256Hex(`noah-work-lot/1:${orderId}:${lot}:${attempt}`);
+/**
+ * みんなの計算への依頼番号。受注と何回目で決まる UUID v4 の形（あちらの依頼番号の決まりに合わせる）。
+ * 1 回目は全部の塊、2 回目からは検収に通らなかった塊だけを、1 件の依頼にまとめる。同じ番号を二度送っても二重にならない。
+ */
+export async function workJobRequestId(orderId: string, attempt: number) {
+  requireValue(uuidPattern.test(orderId) && Number.isSafeInteger(attempt) && attempt >= 1 && attempt <= 20, 'LOT_ID', '依頼の回の番号が不正です。');
+  const hex = await sha256Hex(`noah-work-pool/1:${orderId}:${attempt}`);
   const variant = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -410,7 +442,7 @@ const edgeWhitespace = /^[\s　]+|[\s　]+$/gu;
  * 依頼の CSV を、端末へ回す塊に分ける。
  * - 重複（端を整えた後に全部の列が同じ行）は、ここで先に 1 つにする。塊をまたいだ重複が残らないので、
  *   端末の結果をつなげた物は、全体を 1 回で整えた結果と同じになる。
- * - 塊は見出しの行を付けて 4,096 バイト以内（参加型の計算の入力の上限）。行の途中では切らない。
+ * - 塊は見出しの行を付けて 4,096 バイト以内（Eve の工程の入力の上限。みんなの計算の eve-agent-chain-v1 も同じ）。行の途中では切らない。
  */
 export function splitCsvForDevices(csv: string) {
   requireValue(typeof csv === 'string' && csv.trim().length > 0, 'INPUT_EMPTY', '依頼のCSVを貼り付けてください。');
@@ -476,7 +508,8 @@ function validateQuestions(questions: unknown): WorkQuestion[] {
 
 /**
  * 受けた仕事を工程に分けて、割当を固定する（受注の時に 1 回）。
- * - 端末: 依頼の CSV を塊に分け、参加型の計算の CSV 整理へ回す（検収はサーバーのやり直し計算）。
+ * - 端末: 依頼の CSV を塊に分け、みんなの計算の CSV 整理（eve-agent-chain-v1）へ回す。
+ *   検収は、あちらの決まり（持ち主の違う端末の結果の一致。食い違いはクラウドの参照計算が判定）。
  * - 人: 確認の問いを、受注の前の空き容量の中で、引き受けの少ない人から 1 問ずつ別の人へ配る。
  * - 分けてよいと依頼者が答え、資料が公開してよい物で、個人情報・秘密を含まない仕事だけを受ける（それ以外は会社の中で進める）。
  */
@@ -570,16 +603,25 @@ export function readWorkPlan(json: string): WorkPlan {
 // 6. 検収（端末の結果をつなげ、人の確認を多数決でまとめる）
 // ---------------------------------------------------------------------------
 
+/** 結果が採用された端末（みんなの計算の、採用された 1 回分の計算）。 */
+export type WorkLotRun = { runId: string; deviceId: string; provider: string };
+
 export type WorkLotState = {
   lot: number;
+  /** みんなの計算の依頼（その回）。まだ送っていない塊は null。 */
   jobId: string | null;
-  status: 'missing' | 'queued' | 'leased' | 'completed' | 'cancelled' | 'expired';
-  /** サーバーがやり直し計算で一致を確かめた時の検収番号。無い物は数えない。 */
+  /**
+   * missing: まだ送っていない / open: 端末の計算と検収の途中 / verified: 検収に通った /
+   * failed: その回の依頼の期限までに通らなかった（送り直せる） / cancelled: その回の依頼を取り消した。
+   */
+  status: 'missing' | 'open' | 'verified' | 'failed' | 'cancelled';
+  /** みんなの計算の検収番号。無い物は数えない。 */
   receiptId: string | null;
-  deviceId: string | null;
-  /** 端末の持ち主（owner-v1:…）。 */
-  provider: string | null;
+  /** 検収の仕方（quorum: 持ち主の違う端末の一致 / referee: クラウドの参照計算が判定）。 */
+  verifiedBy: string | null;
   resultText: string | null;
+  /** 結果が採用された端末（検収に通った時だけ）。 */
+  runs: WorkLotRun[];
 };
 export type WorkAnswer = { taskId: string; member: string; option: string };
 export type WorkDecision = { taskId: string; option: string; by: string };
@@ -597,9 +639,10 @@ export type WorkReview = {
   adopted: WorkLedgerRow[];
 };
 
-/** 検証を通った塊（サーバーのやり直し計算で一致し、検収番号と端末の持ち主がある物）。 */
+/** 検証を通った塊（みんなの計算の検収に通り、検収番号・結果・採用された端末と持ち主がある物）。 */
 export const verifiedLot = (lot: WorkLotState) =>
-  lot.status === 'completed' && !!lot.receiptId && !!lot.deviceId && isWorkScope(lot.provider) && typeof lot.resultText === 'string';
+  lot.status === 'verified' && !!lot.receiptId && typeof lot.resultText === 'string' && lot.runs.length > 0 &&
+  lot.runs.every((run) => !!run.runId && !!run.deviceId && isWorkScope(run.provider));
 
 /** 塊の結果を順につなげる。見出しが全部同じで、行の数が計画と合う事を確かめる。 */
 export function mergeLotResults(plan: WorkPlan, lots: readonly WorkLotState[]) {
@@ -667,10 +710,11 @@ export function reviewWork(plan: WorkPlan, lots: readonly WorkLotState[], answer
   if (waiting) reasons.push(`人の確認が ${waiting} 問、まだそろっていない`);
   if (split.length) reasons.push(`答えが割れた問いが ${split.length} 問ある（会社の担当が決める）`);
   if (failed.length) reasons.push(`確認で問題が見つかった: ${failed.join(' / ')}`);
+  // 計算は、結果が採用された端末ごとに 1 単位（2 台が一致した塊は 2 単位。外れた結果・期限後の結果は数えない）。
   const adopted: WorkLedgerRow[] = [
-    ...lots.filter(verifiedLot).filter((lot) => plan.device.lots.some((item) => item.lot === lot.lot)).map((lot): WorkLedgerRow => ({
-      reference: `compute:${lot.receiptId}`, kind: 'compute', member: lot.provider!, deviceId: lot.deviceId, units: 1, rateMinor: null,
-    })),
+    ...lots.filter(verifiedLot).filter((lot) => plan.device.lots.some((item) => item.lot === lot.lot)).flatMap((lot) => lot.runs.map((run): WorkLedgerRow => ({
+      reference: `compute:${run.runId}`, kind: 'compute', member: run.provider, deviceId: run.deviceId, units: 1, rateMinor: null,
+    }))),
     ...resolved.contributions.map((item): WorkLedgerRow => ({
       reference: `human:${item.id}`, kind: 'human', member: item.participantRef, deviceId: null, units: item.acceptedUnits, rateMinor: null,
     })),

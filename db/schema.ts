@@ -3341,20 +3341,18 @@ export const noahComputePoolHosts = sqliteTable('noah_compute_pool_hosts', {
 ]);
 
 // 仕事・配給の台帳（指示書 160 の 4.10）。DDL は drizzle/0069_noah_work_share.sql（docs/services/noah-work-share.md）。
-// 参加者の空き容量・受けた仕事（計画は受けた時に固定）・端末へ回す塊・人の確認・会社が決めた問い・1 単位 1 行の貢献。
+// 参加者の空き容量・受けた仕事（計画は受けた時に固定）・端末へ回す塊（みんなの計算の依頼とロット）・人の確認・会社が決めた問い・1 単位 1 行の貢献。
 // お金は動かさない。単価（unit_rate_minor）は配給の決め事の後（今は NULL）。依頼者の資料の本文は、塊が検証を通るまでだけ持つ。
 export const noahWorkMembers = sqliteTable('noah_work_members', {
   ownerScope: text('owner_scope').primaryKey().notNull(),
   consentVersion: text('consent_version').notNull(),
   humanCapacity: integer('human_capacity').notNull(),
-  computeCapacity: integer('compute_capacity').notNull(),
   joinedAt: integer('joined_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
   leftAt: integer('left_at'),
 }, t => [
   check('noah_work_members_scope', sql`length(${t.ownerScope}) = 73`),
   check('noah_work_members_human', sql`${t.humanCapacity} BETWEEN 0 AND 50`),
-  check('noah_work_members_compute', sql`${t.computeCapacity} BETWEEN 0 AND 200`),
 ]);
 export const noahWorkOrders = sqliteTable('noah_work_orders', {
   id: text('id').primaryKey().notNull(),
@@ -3393,15 +3391,19 @@ export const noahWorkLots = sqliteTable('noah_work_lots', {
   orderId: text('order_id').notNull().references(() => noahWorkOrders.id),
   lot: integer('lot').notNull(),
   attempt: integer('attempt').notNull().default(1),
-  requestId: text('request_id').notNull().unique(),
-  jobId: text('job_id').unique(),
+  requestId: text('request_id').notNull(),
+  jobId: text('job_id'),
+  seq: integer('seq'),
   source: text('source'),
 }, t => [
   primaryKey({ columns: [t.orderId, t.lot] }),
+  uniqueIndex('noah_work_lots_pool').on(t.jobId, t.seq).where(sql`${t.jobId} IS NOT NULL`),
   check('noah_work_lots_lot', sql`${t.lot} BETWEEN 1 AND 30`),
   check('noah_work_lots_attempt', sql`${t.attempt} BETWEEN 1 AND 20`),
   check('noah_work_lots_request', sql`length(${t.requestId}) = 36`),
   check('noah_work_lots_job', sql`${t.jobId} IS NULL OR length(${t.jobId}) = 36`),
+  check('noah_work_lots_seq', sql`${t.seq} IS NULL OR ${t.seq} BETWEEN 0 AND 99`),
+  check('noah_work_lots_pool_pair', sql`(${t.jobId} IS NULL) = (${t.seq} IS NULL)`),
   check('noah_work_lots_source', sql`${t.source} IS NULL OR length(${t.source}) BETWEEN 1 AND 4096`),
 ]);
 export const noahWorkTasks = sqliteTable('noah_work_tasks', {

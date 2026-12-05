@@ -34,7 +34,7 @@ type View = {
   reviewer?: boolean;
   ownerScope?: string;
   consentVersion?: string;
-  member?: { humanCapacity: number; computeCapacity: number; consentCurrent: boolean } | null;
+  member?: { humanCapacity: number; consentCurrent: boolean } | null;
   devices?: number;
   tasks?: Task[];
   ledger?: LedgerLine[];
@@ -46,7 +46,7 @@ const endpoint = '/api/noah/work-share';
 const TASK_STATES = { preparing: '材料の準備中', ready: '答えられます', answered: '答えました', closed: '締め切りました' } as const;
 const ORDER_STATES = { accepted: '進行中', reviewed: '検収済み', delivered: '納品済み', cancelled: '取り消し' } as const;
 const KIND_NOTES: Record<WorkKind, string> = {
-  compute: 'サーバーが同じ計算をやり直して、結果が一致した塊の数。',
+  compute: 'みんなの計算の検収で、あなたの端末の結果が採用された塊の数。',
   human: '多数側だった答えの数。答えが割れた問いは、答えた全員の分。',
   referral: '見つけて運営に知らせた案件を、受けた数。',
   judgment: '条件を確かめて受けた・検収した・割れた問いを決めた数。',
@@ -127,7 +127,6 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
     void act({
       action: 'join',
       humanCapacity: Number(values.get('human')),
-      computeCapacity: Number(values.get('compute')),
       consentVersion: state?.consentVersion,
     });
   }
@@ -165,15 +164,12 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
           <label>{t('一度に引き受ける確認の件数')}
             <input name="human" type="number" inputMode="numeric" min={0} max={WORK_LIMITS.humanCapacity} required defaultValue={member?.humanCapacity ?? 5} key={`human-${member?.humanCapacity ?? 'new'}`} />
           </label>
-          <label>{t('一度に引き受ける端末の計算の件数')}
-            <input name="compute" type="number" inputMode="numeric" min={0} max={WORK_LIMITS.computeCapacity} required defaultValue={member?.computeCapacity ?? 0} key={`compute-${member?.computeCapacity ?? 'new'}`} />
-          </label>
-          <p className={unified.meta}>{t('次の仕事をどれだけ受けるかは、参加している全員の空いている件数で決めます。端末の計算は、計算を引き受ける端末を登録した人だけに回ります。')}</p>
+          <p className={unified.meta}>{t('次の仕事をどれだけ受けるかは、参加している全員の空いている確認の件数と、みんなの計算で動いている端末で決めます。端末の計算は、みんなの計算に端末を登録した人に回ります。')}</p>
           {(!member || !member.consentCurrent) && <fieldset className={styles.consent}>
             <legend>{t('参加する前に読んでください')}</legend>
             <ul>
               <li>{t('依頼者が「参加者に見せてよい」と答えた資料だけを見ます。個人情報や秘密を含む仕事は回しません。')}</li>
-              <li>{t('答えと端末の計算の結果は、仕事ごとに記録します。計算は、サーバーが同じ計算をやり直して一致した物だけを数えます。')}</li>
+              <li>{t('答えと端末の計算の結果は、仕事ごとに記録します。計算は、みんなの計算の検収（持ち主の違う端末の結果の一致）に通った物だけを数えます。')}</li>
               <li>{t('配給（お金や品物）への反映は、配り方の決め事が決まるまで行いません。今は、貢献の記録だけです。')}</li>
             </ul>
             <label className={styles.check}><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t('読んで同意しました')}</label>
@@ -220,15 +216,12 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
         <div className={unified.actions}><Link className={unified.secondary} href={noahManagementHref('share', 'join')}>{t('届いた確認を見る')}</Link></div>
       </section>
       <section className={styles.card}>
-        <h2>{t('Androidのスマホは、計算も引き受けられます')}</h2>
-        <p>{t('Android 11以降で、参加アプリを開いている間だけ計算します。充電中で、定額のWi-Fiなどにつながり、省電力がオフで、熱くない時だけです。条件が変わる・画面を離れると止まります。')}</p>
-        <p>{t('参加アプリは、ストアではまだ配っていません。運営が署名したAPKを入れます。端末の電気代と通信は、参加する人の負担です。')}</p>
-        <p className={styles.count}>{t('計算を引き受ける準備ができた端末: {count} 台', { count: state.devices ?? 0 })}</p>
-        <div className={unified.actions}><Link className={unified.primary} href="/noah/shared-compute">{t('参加型計算の画面で端末を登録する')}</Link></div>
-      </section>
-      <section className={styles.card}>
-        <h2>{t('iPhoneは、確認だけに参加できます')}</h2>
-        <p>{t('iPhoneは、画面を閉じた後の計算をOSが約束しないため、端末の計算には使いません。')}</p>
+        <h2>{t('端末の計算は、みんなの計算に登録した端末が引き受けます')}</h2>
+        <p>{t('スマホとパソコンは、みんなの計算の画面で「このブラウザーで参加する」を押すと、その画面を開いて見えている間だけ計算します（充電中で、Wi-Fiなどにつながっている時）。iPhoneも同じです。')}</p>
+        <p>{t('MacとLinuxは、参加プログラムを使うと、画面を閉じても動きます。Androidのアプリの新しい手順は、まだです（今はブラウザーで参加します）。')}</p>
+        <p>{t('計算は、持ち主の違う端末の結果が一致した物だけを数えます。端末の電気代と通信は、参加する人の負担です。')}</p>
+        <p className={styles.count}>{t('みんなの計算に登録した端末: {count} 台', { count: state.devices ?? 0 })}</p>
+        <div className={unified.actions}><Link className={unified.primary} href="/noah/shared-compute">{t('みんなの計算の画面で端末を登録する')}</Link></div>
       </section>
     </>}
 

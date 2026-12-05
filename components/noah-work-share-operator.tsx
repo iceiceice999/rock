@@ -2,6 +2,7 @@
 /**
  * 「仕事・配給」の運営の道具（審査者だけに出る。運営の画面なので日本語だけ。docs/services/noah-work-share.md）。
  * 営業の Agent（公開の募集を読む → 条件を確かめる → 提案の下書き）→ 受けた仕事を記録して人と端末に分ける → 検収 → 納品の記録 → 台帳。
+ * 端末の計算は、みんなの計算（/noah/shared-compute）へ送る。受けて分けるのは、会社で受けてよい根拠（task 156）がある売り場だけ。
  * 応募と送信はしない（下書きをコピーして、本人が売り場で確かめてから送る。許可の後）。お金は動かさない。
  */
 import { useState, type SubmitEvent } from 'react';
@@ -37,7 +38,7 @@ type Order = {
   outputDigest: string | null;
   cancelReason: string | null;
   input: { rows: number; keptRows: number; removedDuplicates: number };
-  lots: { lot: number; attempt: number; status: string; verified: boolean; device: string | null }[];
+  lots: { lot: number; attempt: number; status: string; verified: boolean; verifiedBy: string | null; devices: string[] }[];
   tasks: { total: number; answered: number };
   questions: { taskId: string; question: string; options: string[]; pass: string }[];
   review: { passed: boolean; reasons: string[]; split: string[]; waiting: string[] } | null;
@@ -46,7 +47,10 @@ type Order = {
 };
 export type WorkShareOperatorView = {
   capacity: { people: number; humanFree: number; computePeople: number; computeFree: number };
-  environment: string | null;
+  /** みんなの計算（受け付けているか・運営の計算枠の残り・1 つの塊の値段・1 つの塊に要る端末の数）。 */
+  pool: { open: boolean; points: number; lotCost: number; replication: number };
+  /** 売り場で受けた仕事を会社で受けて参加者に分けてよい根拠（task 156。無い時は text が null）。 */
+  basis: { channel: string; text: string | null; source: string | null };
   search: boolean;
   company: string;
   orders: Order[];
@@ -55,7 +59,10 @@ type Send = (body: Record<string, unknown>) => Promise<Record<string, unknown> |
 
 const DECISIONS = { draft: '下書きを作った', skip: '見送り', hold: '保留（空き容量が足りない）' } as const;
 const STATES = { accepted: '進行中', reviewed: '検収済み', delivered: '納品済み', cancelled: '取り消し' } as const;
-const LOT_STATES: Record<string, string> = { missing: '未送信', queued: '端末を待っている', leased: '端末で計算中', completed: '検証済み', cancelled: '取り消し', expired: '期限切れ' };
+const LOT_STATES: Record<string, string> = {
+  missing: '未送信', open: 'みんなの計算で計算・検収中', verified: '検収済み', failed: '期限までに通らなかった（送り直せます）', cancelled: '取り消し',
+};
+const VERIFIED_BY: Record<string, string> = { quorum: '持ち主の違う端末が一致', referee: 'クラウドの参照計算で判定' };
 const CHECKS = [
   { question: '依頼の条件（列・形式）どおりになっていますか', pass: 'はい' },
   { question: '消すべき重複が残っていませんか（残っていなければ「はい」）', pass: 'はい' },
@@ -77,7 +84,7 @@ function ConditionRow({ label, condition, detail }: { label: string; condition: 
   return <div><dt>{label}</dt><dd><span className={styles.chip} data-state={condition.state}>{CONDITION_LABELS[condition.state] ?? condition.state}</span> {condition.note}{detail ? `（${detail}）` : ''}</dd></div>;
 }
 
-function DraftCard({ draft, busy, send, onOrder }: { draft: Draft; busy: boolean; send: Send; onOrder: (view: WorkShareOperatorView) => void }) {
+function DraftCard({ draft, busy, send, onOrder, canAccept }: { draft: Draft; busy: boolean; send: Send; onOrder: (view: WorkShareOperatorView) => void; canAccept: boolean }) {
   const [copied, setCopied] = useState(false);
   const { budget, deadline, split, ai } = draft.conditions;
   function accept(event: SubmitEvent<HTMLFormElement>) {
@@ -116,7 +123,8 @@ function DraftCard({ draft, busy, send, onOrder }: { draft: Draft; busy: boolean
         <button type="button" className={unified.secondary} onClick={() => void navigator.clipboard?.writeText(draft.proposal!.text).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'コピーしました' : '下書きをコピー'}</button>
       </div>
     </>}
-    {draft.decision === 'draft' && draft.deviceSteps && <details className={styles.details}>
+    {draft.decision === 'draft' && draft.deviceSteps && !canAccept && <p className={unified.meta}>受けて人と端末に分けるには、会社で受けてよい根拠（task 156）と、みんなの計算の受け付けが要ります。今は下書きまでです。</p>}
+    {draft.decision === 'draft' && draft.deviceSteps && canAccept && <details className={styles.details}>
       <summary>受けた仕事を記録して、人と端末に分ける</summary>
       <form className={styles.form} onSubmit={accept}>
         <label>売り場の取引番号<input name="orderRef" required minLength={3} maxLength={60} pattern="[A-Za-z0-9][A-Za-z0-9_\x2D]{2,59}" autoComplete="off" /></label>
@@ -153,7 +161,10 @@ function OrderCard({ order, busy, send, onView }: { order: Order; busy: boolean;
     </header>
     <p className={unified.meta}>取引 {order.orderRef} · {order.offerName} · 行 {order.input.rows}（重複を消して {order.input.keptRows}）</p>
     <p>端末の計算: {verified}/{order.lots.length} 件が検証済み · 人の確認: {order.tasks.answered}/{order.tasks.total} 件の答え</p>
-    <ul className={styles.lots}>{order.lots.map((lot) => <li key={lot.lot}>塊 {lot.lot}: {LOT_STATES[lot.status] ?? lot.status}{lot.attempt > 1 ? `（${lot.attempt} 回目）` : ''}{lot.device ? ` · 端末 ${lot.device}` : ''}</li>)}</ul>
+    <ul className={styles.lots}>{order.lots.map((lot) => <li key={lot.lot}>
+      塊 {lot.lot}: {LOT_STATES[lot.status] ?? lot.status}{lot.attempt > 1 ? `（${lot.attempt} 回目）` : ''}
+      {lot.verifiedBy ? ` · ${VERIFIED_BY[lot.verifiedBy] ?? lot.verifiedBy}` : ''}{lot.devices.length ? ` · 端末 ${lot.devices.join('・')}` : ''}
+    </li>)}</ul>
     {order.review && !order.review.passed && order.review.reasons.length > 0 && <ul className={unified.meta}>{order.review.reasons.map((item) => <li key={item}>{item}</li>)}</ul>}
     {order.state === 'accepted' && pending.map((taskId) => {
       const question = order.questions.find((item) => item.taskId === taskId);
@@ -210,7 +221,12 @@ export default function NoahWorkShareOperator({ view, busy, send, onView }: { vi
 
   return <section className={styles.operator} aria-labelledby="work-share-operator">
     <h2 id="work-share-operator">運営: 仕事を取ってくるAgentと、受けた仕事</h2>
-    <p>受注の前の空き容量: 人の確認 {view.capacity.humanFree} 件（{view.capacity.people} 人）· 端末の計算 {view.capacity.computeFree} 件（{view.capacity.computePeople} 人）{view.environment ? ` · 参加型の計算の環境: ${view.environment}` : ' · 参加型の計算の依頼枠がありません（試行か月額の設定が要ります）'}</p>
+    <p>受注の前の空き容量: 人の確認 {view.capacity.humanFree} 件（{view.capacity.people} 人）· {view.pool.open
+      ? `みんなの計算: 今動いている端末の持ち主 ${view.capacity.computePeople} 人（1 つの塊に ${view.pool.replication} 人要る）· 計算枠の残り ${view.pool.points}（1 つの塊 ${view.pool.lotCost}。今送れる塊 ${view.capacity.computeFree} 個）`
+      : 'みんなの計算が依頼を受け付けていません（NOAH_COMPUTE_POOL）'}</p>
+    <p className={unified.meta}>{view.basis.text
+      ? `会社で受けて参加者に分ける根拠（${view.basis.channel}）: ${view.basis.text}（${view.basis.source}）`
+      : `会社で受けて参加者に分ける根拠（${view.basis.channel}）は、まだありません。売り場の規約の文を確かめるまで（task 156）、受けた仕事を記録して分ける事はできません。下書きまでは作れます。`}</p>
     <section className={styles.card}>
       <h3>仕事を取ってくるAgent</h3>
       <p className={unified.meta}>公開の募集を読み、予算・期限・分けて処理してよいか・AIの可否を確かめ、受注の前の空き容量に収まる物だけ下書きを作ります。応募と送信はしません。提案の名乗りは「{view.company}」です。</p>
@@ -223,7 +239,7 @@ export default function NoahWorkShareOperator({ view, busy, send, onView }: { vi
         <label>募集の文面（頁の文字をコピー）か、保存した頁の HTML<textarea name="text" rows={5} required /></label>
         <div className={unified.actions}><button className={unified.secondary} disabled={busy}>条件を確かめて下書きを作る</button></div>
       </form>
-      {drafts.length > 0 && <ul className={styles.tasks}>{drafts.map((draft) => <DraftCard key={draft.posting.id} draft={draft} busy={busy} send={send} onOrder={onView} />)}</ul>}
+      {drafts.length > 0 && <ul className={styles.tasks}>{drafts.map((draft) => <DraftCard key={draft.posting.id} draft={draft} busy={busy} send={send} onOrder={onView} canAccept={!!view.basis.text && view.pool.open} />)}</ul>}
     </section>
     <section>
       <h3>受けた仕事</h3>
