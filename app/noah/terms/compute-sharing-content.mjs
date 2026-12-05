@@ -66,8 +66,14 @@ export const COMPUTE_SHARING_TERMS_MARKDOWN = `## 計算共有の規約
 この規約を変える時は、変える前に、Noah の画面とアプリで知らせます。変えた後に計算共有を続けると、新しい規約に同意した事になります。
 `;
 
+/** @typedef {{kind: 'heading', level: number, text: string} |
+  {kind: 'ordered', items: {number: number, text: string}[]} |
+  {kind: 'paragraph', text: string}} TermsBlock */
+
+/** @returns {TermsBlock[]} */
 export function parseComputeSharingTerms(markdown = COMPUTE_SHARING_TERMS_MARKDOWN) {
   const lines = markdown.trimEnd().split('\n');
+  /** @type {TermsBlock[]} */
   const blocks = [];
   let index = 0;
   while (index < lines.length) {
