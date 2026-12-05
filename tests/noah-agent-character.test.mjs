@@ -34,9 +34,9 @@ void test('色は分野で決まる。お金・税は黄色で、分野ごとに
     const { hue } = hueOf(hex);
     assert.ok(hue === null || hue < 250 || hue > 330, `${topic} ${hex} ${hue}`);
   }
-  // 色の付いた 8 色（あざやかさ 0.2 以上。白とグレーを除く）は、色の向きが 15 度以上離れている（隣の分野と見分けられる）。
+  // 色の付いた 9 色（あざやかさ 0.2 以上。白とグレーを除く。2026-12-05 にアシスタント・操作の空色を足した）は、色の向きが 15 度以上離れている（隣の分野と見分けられる）。
   const hues = TOPICS.map((topic) => hueOf(NOAH_CHARACTER_COLORS[topic].hex)).filter((color) => color.saturation >= 0.2).map((color) => color.hue).sort((a, b) => a - b);
-  assert.equal(hues.length, 8);
+  assert.equal(hues.length, 9);
   for (const topic of ['words', 'other']) assert.ok(hueOf(NOAH_CHARACTER_COLORS[topic].hex).saturation < 0.2, topic);
   for (let at = 0; at < hues.length; at++) {
     const gap = (hues[(at + 1) % hues.length] - hues[at] + 360) % 360;

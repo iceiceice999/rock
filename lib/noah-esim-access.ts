@@ -11,7 +11,7 @@ export function noahEsimRequestScope(request: Request): 'noah' | null {
   if (method === 'GET' && /^\/api\/noah\/connect\/[A-Za-z0-9._:-]{1,160}\/tools$/.test(path)) return 'noah';
   if (method === 'POST' && path === '/api/noah/profile/documents') return 'noah';
   if (method === 'GET' && /^\/api\/noah\/profile\/documents\/[A-Za-z0-9._:-]{1,160}$/.test(path)) return 'noah';
-  if (method === 'GET' && ['/api/noah/connect-plan', '/api/noah/usage'].includes(path)) return 'noah';
+  if (method === 'GET' && ['/api/noah/connect-plan', '/api/noah/usage', '/api/noah/usage/allowances'].includes(path)) return 'noah';
   return null;
 }
 
