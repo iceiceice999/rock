@@ -50,3 +50,11 @@ Noahのメニューの「Eve」がAgent Engineeringの作者画面。相談か�
 再現試験は `node --experimental-strip-types --test tests/eve-agent-engineering.test.mjs tests/noah-terminal.test.mjs tests/noah-model-manager.test.mjs tests/noah-upload-account-ui.test.mjs tests/noah-upload-runs-on.test.mjs`。
 
 [PR #168](https://github.com/iceiceice999/rock/pull/168) のローカル検証は、関連45試験成功。全体は `npm run verify` のリポジトリ試験5,870成功・5スキップ。検証用Workerの作業データをdist外へ退避し、ビルドから残りの全工程を再開して通過した。
+
+## 2026-12-05 相談から作る自分用Agentのモデル選定
+
+Eveの設計に用途を付け、自分用Agentの作成時に抽出・分類はGPT-OSS 20B、統合・計画はGPT-OSS 120Bを選ぶ。選定したモデルはAgent詳細・無料クラウドの実行・利用記録で確認できる。既に保存したAgentは20Bで再実行できる。[実装](https://github.com/iceiceice999/rock/commit/c3e55a4017)
+
+関連132試験で、設計の保存からモデルを固定した実行、異なるモデルの返答の拒否、120Bの利用量と記録を検証した。ローカルのChromeで390pxと1280pxのモデル表示を確認した（API応答は模擬）。`npm run verify` はWebセキュリティ実測の既存の証拠照合で停止した。
+
+公開には無料クラウドWorkerへの反映、最新mainとSites保存版のtree照合、公開後の `noah:prod:check` が残る。mainには別件の未適用D1 migration 0071が含まれる。Sitesの公開で自動適用されるため、公開には本人の適用許可が必要。
