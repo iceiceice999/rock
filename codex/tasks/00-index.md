@@ -195,3 +195,5 @@
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
 
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
+
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
