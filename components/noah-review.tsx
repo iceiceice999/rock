@@ -111,6 +111,8 @@ export default function NoahReview() {
       {scope && <p><Link href="/noah/review/business">稼ぎ方の設計図（工程の段）を開く</Link></p>}
       {/* Agent の種類と利用の集計（2026-12-04）。分野ごとの数と、使った人の種類。審査者だけ。 */}
       {scope && <p><Link href="/noah/review/stats">Agentの種類と利用の集計を開く</Link></p>}
+      {/* Eve のファンド（指示書 4.11）。Agent ごとの見込みと実績・お金を賭けない予測。審査者だけ。 */}
+      {scope && <p><Link href="/noah/review/fund">Eve のファンド（見込み・実績・予測。お金を動かさない段）を開く</Link></p>}
       {scope && <NoahIntakeReview key={scope} ownerScope={scope} />}
       {scope && <NoahShelfReview key={`shelf:${scope}`} ownerScope={scope} />}
       {scope && <NoahTrialReview key={`trial:${scope}`} ownerScope={scope} />}

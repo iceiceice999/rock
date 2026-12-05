@@ -42,10 +42,24 @@ const context = await chromium.launchPersistentContext(profile, {
 });
 const report = {};
 const errors = [];
+let connected = false;
+let companionReads = 0;
+let paused = false;
+const companionScope = 'synthetic-companion-owner';
+
 try {
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.protocol === 'chrome-extension:') return route.continue();
+    if (url.href === 'https://avoado.si/api/noah/profile?view=companion-autofill') {
+      assert.ok(connected, 'companion is read only after explicit connection');
+      companionReads++;
+      const header = route.request().headers()['x-rock-owner-scope'];
+      if (paused) return route.fulfill({ status: 403, json: {} });
+      if (!header) return route.fulfill({ json: { ownerScope: companionScope } });
+      assert.equal(header, companionScope);
+      return route.fulfill({ json: { ownerScope: companionScope, fields: { name: '相棒 太郎', email: 'companion@example.test' } } });
+    }
     const file = fixtures[url.pathname];
     if (!file || !url.hostname.endsWith('.example.test')) return route.abort();
     await route.fulfill({ contentType: 'text/html; charset=utf-8', body: await readFile(path.join(root, 'tests/fixtures/noah-autofill', file)) });
@@ -134,6 +148,42 @@ try {
     await page.close();
   }
   report.offer = 'chip on focus, unreadable and unclickable from the page, 18 fields after a real click (390px and 1280px)';
+
+  // 相棒連携は手動で有効にし、候補を表示した後に再利用を停止しても値を渡さない。
+  {
+    connected = true;
+    const extensionHost = new URL((await worker()).url()).host;
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionHost}/options.html`);
+    await options.getByRole('button', { name: 'Noahの相棒とつなぐ' }).click();
+    await options.getByText(/相棒とつながりました/).waitFor();
+    assert.equal(companionReads, 1);
+    const page = await open('https://forms.example.test/signup', 390);
+    await page.locator('[name=sei]').click();
+    await waitChip(page, 'offer');
+    assert.deepEqual(pick(await values(page), Object.keys(empty)), empty);
+    await page.waitForTimeout(600);
+    await press(page, 'Noah で入れる');
+    await waitChip(page, 'done');
+    const got = await values(page);
+    assert.deepEqual([got.sei, got.mei, got.email, got.tel1, got.trap_display_none], ['相棒', '太郎', 'companion@example.test', '', '']);
+    assert.deepEqual((await stored()).local.vault, basic);
+    await page.reload();
+    await page.locator('[name=sei]').click();
+    await waitChip(page, 'offer');
+    paused = true;
+    await page.waitForTimeout(600);
+    await press(page, 'Noah で入れる');
+    await page.waitForFunction(() => !document.querySelector('[data-noah-autofill]'));
+    assert.deepEqual(pick(await values(page), Object.keys(empty)), empty);
+    assert.ok(companionReads >= 5);
+    await options.getByRole('button', { name: '相棒との連携を解除' }).click();
+    await options.getByText('相棒との連携を解除しました。').waitFor();
+    connected = false;
+    await page.close();
+    await options.close();
+    report.companion = 'explicit linking, own contact available on click only, stopped reuse applies before write';
+  }
 
   // 2. 渡航フォーム: 普通の項目が先。パスポートは、送り先を見せた確かめのボタンを、少し待ってから押した時だけ入る。
   {
