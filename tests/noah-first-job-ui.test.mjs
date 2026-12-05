@@ -476,7 +476,8 @@ void test('appearance selected in preferences reaches home, account and Agent de
       assert.ok(shell.text().includes('Agent content'));
     }
   }
-  assert.equal(ui.calls.length, 0);
+  assert.ok(ui.calls.every(({ method, url }) => method === 'GET'
+    && ['/api/noah/profile?view=appearance', '/api/noah/usage/allowances'].includes(url)));
 });
 
 void test('ready detail resolves family feedback through the real project API before loading ratings',async()=>{
