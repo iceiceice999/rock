@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 
 // task 129 の D7 の続き: 本番の avoado.si の /noah/help（2026-11-27、スマホ幅）で、文の外に 1 つで置いたリンク
 // 「マーケットへ戻る」（120×19px）と「Mac用Noahと導入手順を見る」（203×19px）が小さかった（scripts/noah-public-walk.mjs で測った）。
@@ -18,6 +19,12 @@ await test('/noah/help の、文の外に置いたリンクは、高さ 44px 以
   assert.match(found[2], /display:\s*inline-flex/, 'インラインのまま、高さを持つ');
 
   const page = readFileSync(new URL('../components/sky-service-help.tsx', import.meta.url), 'utf8');
-  assert.match(page, /<article className=\{styles\.page\}>\s*<Link href="\/noah\/marketplace">マーケットへ戻る<\/Link>/, '「マーケットへ戻る」は .page の直下');
+  assert.match(page, /<article className=\{styles\.page\}>\s*<Link href="\/noah\/marketplace">\{t\('マーケットへ戻る'\)\}<\/Link>/, '「マーケットへ戻る」は翻訳済みの .page 直下リンク');
+  const marketLabel = 'マーケットへ戻る';
+  assert.equal(NOAH_MESSAGES[marketLabel]?.length, 5, '「マーケットへ戻る」は6言語の辞書にある');
+  assert.equal(noahTranslate('ja', marketLabel), marketLabel);
+  for (const locale of NOAH_LOCALES.filter((code) => code !== 'ja')) {
+    assert.notEqual(noahTranslate(locale, marketLabel), marketLabel, `${locale}: 「マーケットへ戻る」`);
+  }
   assert.match(page, /<section aria-labelledby="noah-help-mac">.*<\/p><Link href="\/noah\/devices#mac">/, '「Mac用Noahと導入手順を見る」は section の直下');
 });

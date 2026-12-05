@@ -1,3 +1,4 @@
+import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
 import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
 import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
 import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
@@ -63,6 +64,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_NEURON_MENU_MESSAGES,
   ...NOAH_ESIM_MESSAGES,
   ...NOAH_AUTHOR_FORMS_MESSAGES,
+  ...NOAH_REWARD_PREVIEW_MESSAGES,
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,

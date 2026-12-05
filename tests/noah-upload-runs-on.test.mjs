@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -5,6 +6,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import * as navigation from '../lib/noah-navigation.ts';
 import { noahUploadPath } from '../lib/noah-surface.ts';
+import * as cover from '../lib/noah-cover.ts';
 
 const code = ts.transpileModule(readFileSync(new URL('../components/noah-agent-upload-form.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
@@ -19,7 +21,7 @@ function harness(fetcher, search = '?launch=1') {
     useCallback(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) slots[i] = { deps, value: fn }; return slots[i].value; },
     useEffect(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps }; effects.push(() => { old?.cleanup?.(); slots[i].cleanup = fn(); }); } },
   };
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
   runInNewContext(code, {
     exports, Error, AbortController, AbortSignal, URL, URLSearchParams, crypto, TextEncoder,
     window: { location: { search }, addEventListener() {}, removeEventListener() {} },
@@ -27,6 +29,7 @@ function harness(fetcher, search = '?launch=1') {
     fetch: async (url, options) => { calls.push({ url, options }); return url === '/__noah/upload-refactor' ? reply(404, {}) : fetcher(url, options); },
     require(id) {
       if (id === 'react') return react;
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === 'next/link') return { default: 'a' };
       if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };
@@ -35,6 +38,7 @@ function harness(fetcher, search = '?launch=1') {
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
       if (id === '@/lib/noah-navigation') return navigation;
       if (['@/lib/noah-terminal-template', '@/lib/noah-upload-processing-client'].includes(id)) return {};
+      if (id === '@/lib/noah-cover') return cover;
       if (id === './noah-cover-picker') return { default: 'cover-picker', coverReady: ({ kind }) => kind === 'later' };
       if (id === './noah-draft-storage') return { default: 'draft-storage' };
       if (id === './eve-engineering-builder') return { default: 'engineering-builder' };

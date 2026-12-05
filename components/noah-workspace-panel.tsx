@@ -500,7 +500,7 @@ function WorkspacePanel({
         <NoahText text={"仕事の一覧を読み直す"} />
       </button>
       <label>
-        保存した仕事
+        <NoahText text="保存した仕事" />
         <select
           value={workspace?.id ?? ''}
           disabled={disabled || dirty || reviewDirty}
@@ -531,7 +531,7 @@ function WorkspacePanel({
         </output>
       )}
       <label>
-        仕事の名前
+        <NoahText text="仕事の名前" />
         <input
           value={content.title}
           maxLength={100}
@@ -540,7 +540,7 @@ function WorkspacePanel({
         />
       </label>
       <label>
-        目的・引き継ぐ条件
+        <NoahText text="目的・引き継ぐ条件" />
         <textarea
           value={content.brief}
           rows={3}
@@ -550,7 +550,7 @@ function WorkspacePanel({
         />
       </label>
       <label>
-        本人が確認した事実
+        <NoahText text="本人が確認した事実" />
         <textarea
           value={content.facts}
           rows={3}
@@ -560,7 +560,7 @@ function WorkspacePanel({
         />
       </label>
       <label>
-        まだ分からないこと・確認が必要なこと
+        <NoahText text="まだ分からないこと・確認が必要なこと" />
         <textarea
           value={content.unknowns}
           rows={2}
@@ -635,7 +635,7 @@ function WorkspacePanel({
         </button>
       </fieldset>
       <label>
-        資料を追加
+        <NoahText text="資料を追加" />
         <input
           type="file"
           multiple

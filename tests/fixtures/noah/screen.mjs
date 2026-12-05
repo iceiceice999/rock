@@ -163,7 +163,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-collection') return collection;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
-      if(id==='./noah-locale')return {useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
+      if(id==='./noah-locale'||id==='@/components/noah-locale')return {NoahText:({text})=>noahTranslate(options.locale??'ja',text),useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
       // The storefront has its own geometry/data tests. Legacy collection tests stub it so they keep
       // exercising paging, URL state and filters without loading the editorial/media-only children.
       if(id==='./noah-storefront')return {default:()=>null};

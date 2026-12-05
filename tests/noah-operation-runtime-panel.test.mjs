@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -12,8 +13,8 @@ function harness(fetcher) {
   const slots=[],effects=[],exports={};let cursor=0,tree,updates=0;
   const props={job:structuredClone(job),scope:'owner-a',connected:true,disabled:false,onUpdated(){updates++;}};
   const react={useState(initial){const i=cursor++;slots[i]??={value:initial};return [slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;}];},useRef(initial){const i=cursor++;return slots[i]??={current:initial};},useEffect(fn,deps){const i=cursor++,old=slots[i];if(!old||deps.some((v,n)=>!Object.is(v,old.deps[n]))){slots[i]={deps};effects.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
-  const jsx=(type,props)=>({type,props});
-  runInNewContext(code,{exports,Error,crypto,fetch:fetcher,require(id){if(id==='react')return react;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='@/lib/noah-operation-contract.mjs')return contract;if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};throw Error(id);}});
+  const jsx=(type,props)=>type === japaneseNoahLocale.NoahText ? type(props) : ({type,props});
+  runInNewContext(code,{exports,Error,crypto,fetch:fetcher,require(id){if(id==='react')return react;if(id==='@/components/noah-locale'||id==='./noah-locale')return japaneseNoahLocale;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='@/lib/noah-operation-contract.mjs')return contract;if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};throw Error(id);}});
   function render(){cursor=0;tree=exports.default(props);effects.splice(0).forEach(f=>f());}
   function walk(n){return Array.isArray(n)?n.flatMap(walk):n&&typeof n==='object'?[n,...walk(n.props?.children)]:[];}
   const nodes=()=>walk(tree),flush=async()=>{for(let i=0;i<3;i++){await new Promise(setImmediate);render();}};
