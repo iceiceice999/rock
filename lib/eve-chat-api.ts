@@ -5,6 +5,7 @@ import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahClou
 import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
 import { validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveParticipantAgent } from './noah-eve-participant.ts';
+import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
 export function eveChatCandidates(entries: DirectoryEntry[], query: string): EveChatCandidate[] {
   const matchers = noahSearchTerms(query).map(group => noahSearchMatcher([group]));
@@ -17,11 +18,13 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
   return entries.flatMap(({ card }) => {
     const id = card.feedbackId ?? card.id;
     const market = card.marketplace;
-    const tool = market?.kind === 'tool' && card.provider === 'Noah' && id === 'market:tool:' + market.key && isEveParticipantAgent(id);
+    const externalTool = card.external && card.provider === 'Mr.' && card.href === noahProjectHref(id) ? noahExternalToolId(id) : null;
+    const marketplaceTool = market?.kind === 'tool' && card.provider === 'Noah' && id === 'market:tool:' + market.key ? market.key : null;
+    const tool = isEveParticipantAgent(id) ? externalTool ?? marketplaceTool : null;
     if (!tool && !/^project-[a-f0-9]{64}$/.test(id)) return [];
     const searchable = (card.name + ' ' + card.summary).toLowerCase();
     const score = matchers.reduce((sum, match) => sum + Number(match(searchable)), 0)
-      + (tool && participantTerms[market.key]?.some(term => queryText.includes(term)) ? 8 : 0);
+      + (tool && participantTerms[tool]?.some(term => queryText.includes(term)) ? 8 : 0);
     return score > 0 ? [{ score, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }] : [];
   }).sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
 }

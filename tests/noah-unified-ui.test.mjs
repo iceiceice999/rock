@@ -6,6 +6,7 @@ import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate, resolveNoahLocale } from '.
 import { noahWorkGroups, noahWorkStages, noahWorkState } from '../lib/noah-work-view.ts';
 import * as askView from '../lib/noah-ask-view.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import { legacyProfileCloudHref, NOAH_USAGE_HREF } from '../lib/noah-management-routes.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 void test('locale negotiation uses supported device languages and falls back to English',()=>{
@@ -96,7 +97,7 @@ void test('profile puts authored agents before cloud and keeps appearance editin
     } }) },
     './noah-profile-readiness': { default: () => null },
   } });
-  const page = ui.mount('components/noah-profile.tsx', { cloud: 'Cloud panel fixture' });
+  const page = ui.mount('components/noah-profile.tsx', {});
   const [heading] = page.find('header');
   assert.match(page.text(heading), /PORTFOLIO/);
   assert.match(page.text(heading), /プロフィール/);
@@ -105,7 +106,9 @@ void test('profile puts authored agents before cloud and keeps appearance editin
   assert.ok(page.find('button', 'プロフィールを編集').length);
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
-  assert.match(page.text(), /作成したAgent[\s\S]*Cloud panel fixture/);
+  assert.match(page.text(), /作成したAgent[\s\S]*利用状況・クラウド/);
+  assert.deepEqual(page.find('a', '利用状況・クラウド').map(link => link.props.href), [NOAH_USAGE_HREF]);
+  assert.equal(page.find('section').filter(node => node.props['data-management-view']).length, 0);
   assert.ok(page.find('button', 'プロフィールを共有').length);
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);
   assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
@@ -128,15 +131,14 @@ void test('management categories render their selected content with navigation o
   }
 });
 
-void test('profile cloud switches four panels without leaving the portfolio', () => {
-  const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
-  const page = ui.mount('components/noah-management-page.tsx#NoahProfileCloud', { view: 'settings', children: 'Selected settings' });
-  const links = page.find('a');
-  const destinations = links.map(link => new URL(link.props.href, 'https://avoado.si'));
-  assert.deepEqual(destinations.map(url => url.searchParams.get('cloud')), ['usage', 'settings', 'esim', 'status']);
-  assert.ok(destinations.every(url => url.pathname === '/noah/manage/cloud' && url.searchParams.get('view') === 'profile' && url.hash === '#profile-cloud'));
-  assert.equal(links.filter(link => link.props['aria-current'] === 'page')[0], links[1]);
-  assert.match(page.text(), /Selected settings/);
+void test('old profile cloud tabs open their corresponding management page and keep filters', () => {
+  assert.equal(legacyProfileCloudHref('usage', { view: 'profile', cloud: 'usage' }), NOAH_USAGE_HREF);
+  for (const view of ['settings', 'esim', 'status']) {
+    assert.equal(legacyProfileCloudHref(view, { view: 'profile', cloud: view, lang: 'en' }),
+      `/noah/manage/cloud?view=${view}&lang=en#noah-management-title`);
+  }
+  assert.equal(legacyProfileCloudHref('usage', { view: 'profile', cloud: 'usage', scope: 'publisher', agent: 'a/b' }),
+    '/noah/manage/cloud?view=usage&scope=publisher&agent=a%2Fb#noah-allowances');
 });
 
 void test('only the owner management panel offers agent management links on the cloud path', () => {

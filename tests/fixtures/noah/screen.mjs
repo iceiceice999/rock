@@ -144,6 +144,7 @@ export function screen(options = {}) {
       if (id === 'react') return hooks;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment };
       if (id === 'next/link') return { default: 'a' };
+      if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
@@ -192,6 +193,7 @@ export function screen(options = {}) {
       // 詳細の頁へのリンクを作るだけの式（集めたAgentのカードの「Noahで開く」。task 121）。
       if (id === '@/lib/noah-ready-view') return readyView;
       if (id === '@/lib/noah-navigation') return navigation;
+      if (id === '@/lib/noah-public-activity') return load('lib/noah-public-activity.ts');
       if (id === '@/lib/noah-management-routes') return load('lib/noah-management-routes.ts');
       if (id === '@/lib/noah-detail-guide') return load('lib/noah-detail-guide.ts');
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');

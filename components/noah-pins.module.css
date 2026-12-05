@@ -247,3 +247,10 @@
   .feedControls .timelineMenu { position: static; width: 100%; box-shadow: none; }
   .home[data-noah-mobile-home]:has(.feedControls) { padding-top: 0; }
 }
+
+.recommendations { display:grid; gap:8px; min-width:0; }
+.recommendations form { display:grid; gap:6px; }
+.recommendations label:has(input[type="checkbox"]) { grid-template-columns:auto 1fr; align-items:center; min-height:44px; }
+.recommendations button, .recommendations input[type="text"] { min-height:44px; min-width:0; overflow-wrap:anywhere; }
+.timelineMenu > details > summary { display:list-item; min-height:44px; align-content:center; cursor:pointer; }
+.timelineMenu:has(.recommendations) { max-height:min(65dvh, 520px); overflow-y:auto; }

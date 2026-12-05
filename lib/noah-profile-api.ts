@@ -1,3 +1,4 @@
+import { NOAH_EXTERNAL_TOOL_IDS } from './noah-page-routes.ts';
 import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -100,13 +101,19 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
       if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new NoahAgentError('入力の形式を確認してください。',415);
       const input=JSON.parse(new TextDecoder().decode(await profileBody(request,30000))) as Record<string,unknown>;
       if(!input || typeof input!=='object' || Array.isArray(input) || !Number.isSafeInteger(input.revision))throw new NoahAgentError('情報を読み直してください。');
-      const allowed:Record<string,string[]>={appearance:['displayName','avatar'],displayName:['value','consentVersion'],fields:['fields','consentVersion','reuse'],reuse:['enabled','consentVersion'],grant:['grant'],pause:['paused'],deleteDocument:['id'],clear:[]};
+      const allowed:Record<string,string[]>={appearance:['displayName','avatar'],portfolioTool:['id','included'],displayName:['value','consentVersion'],fields:['fields','consentVersion','reuse'],reuse:['enabled','consentVersion'],grant:['grant'],pause:['paused'],deleteDocument:['id'],clear:[]};
       const keys=Object.hasOwn(allowed,String(input.action))?allowed[String(input.action)]:undefined;
       if(!keys || Object.keys(input).some(k=>!['action','revision',...keys].includes(k)))throw new NoahAgentError('操作を確認してください。');
       let profile;
       const revision=Number(input.revision);
       if(input.action==='deleteDocument')profile=await deps.store.removeDocument(user,revision,String(input.id));
       else profile=await deps.store.change(user,revision,p=>{
+        if (input.action === 'portfolioTool') {
+          const id = NOAH_EXTERNAL_TOOL_IDS.find(tool => tool === input.id);
+          if (!id || typeof input.included !== 'boolean') throw new NoahAgentError('操作を確認してください。');
+          const tools = (p.portfolioTools ?? []).filter(tool => tool !== id);
+          return { ...p, portfolioTools: input.included ? [...tools, id] : tools };
+        }
         if (input.action === 'appearance') {
           const { displayName } = validateProfileFields({ displayName: input.displayName });
           const fields = { ...p.fields };
@@ -126,7 +133,7 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
         if(input.action==='reuse' && typeof input.enabled==='boolean')return deps.store.consent(p,input.consentVersion,input.enabled,Object.keys(p.fields) as (keyof typeof p.fields)[],p.documents.map(d=>d.id),input.enabled?'reuse-resume':'reuse-stop');
         if(input.action==='grant'){const grant=validateGrant(input.grant);return {...p,grants:[...p.grants.filter(g=>!(g.target===grant.target && g.action===grant.action)),grant]};}
         if(input.action==='pause' && typeof input.paused==='boolean')return {...p,paused:input.paused};
-        if(input.action==='clear')return {...p,fields:{},avatar:undefined};
+        if(input.action==='clear')return {...p,fields:{},avatar:undefined,portfolioTools:undefined};
         throw new NoahAgentError('操作を確認してください。');
       });
       return view(user,profile);

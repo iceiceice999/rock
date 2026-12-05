@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { catalog, noahTimelineToolIds } from '@/lib/catalog';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PIN_TOPIC_LABELS, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
 import { NOAH_COLLECTION_LABELS, NOAH_COLLECTION_SOURCES } from '@/lib/noah-collection';
 import { NoahAgentPin } from './noah-agent-pin';
+import NoahRecommendations from './noah-recommendations';
 import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import { ArrowDown } from 'lucide-react';
 import RevenueAgentDetail from './noah-combination-entry';
 import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
+import NoahMotorPoll from './noah-motor-poll';
 import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
 import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
@@ -28,11 +29,6 @@ import NoahStorefront from './noah-storefront';
 import type { NoahProblemFilter } from '@/lib/noah-storefront';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
-const timelineTools = noahTimelineToolIds.flatMap(id => {
-  const tool = catalog.find(item => item.id === id && item.status === 'ready');
-  return tool ? [tool] : [];
-});
-
 const mobileQuery = '(max-width: 600px)';
 const isMobile = () => typeof window.matchMedia === 'function' && window.matchMedia(mobileQuery).matches;
 function watchMobile(notify: () => void) {
@@ -74,6 +70,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [revenueAgents, setRevenueAgents] = useState<ServiceCombination[] | null>(null);
   const [source,setSource]=useState(params.get('collectionSource')??initialSource),[attempt,setAttempt]=useState(0);
   const [topic,setTopic]=useState(params.get('collectionTopic')??'');
+  const [showRecommendations, setShowRecommendations] = useState(false);
   const [order,setOrder]=useState<'hot'|'new'>('hot');
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean}>();
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
@@ -185,8 +182,6 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   }) : [];
   const timelineEntries = featured && !mobile && (!prioritizeVideos || current)
     ? [
-        ...timelineTools.map(tool => <NoahAgentPin key={tool.id} id={tool.id} name={tool.name}
-          summary={tool.description} href={`/noah/tools/${tool.id}`} />),
         <NoahRevenuePackCard key="noah-revenue-pack" href={packHref} />,
         ...revenueCards.map(({ item, href }) => <NoahAgentPin key={item.id} id={item.id} name={item.title} summary={item.summary}
           href={href} meta={t(item.state === 'ready' ? '準備票を作る · 広告を含む場合があります' : '利用条件を確認する')} />),
@@ -198,16 +193,13 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const hiddenAdult = loadedItems.length - items.length;
   const storeHome = showFirstJobs && !searchQuery && !source && !topic;
   const mobileFeatured = featured && mobile ? [
-    ...timelineTools.map(tool => featuredCard(tool.id, tool.name, tool.description, `/noah/tools/${tool.id}`)),
     featuredCard('noah-revenue-pack', '収益業務パック', '商品設計、納品サンプル、提案書を3つの担当で作る', packHref),
     ...revenueCards.map(({ item, href }) => ({
       ...featuredCard(item.id, item.title, item.summary, href),
       notice: item.state === 'ready' ? 'noah-ad' as const : undefined,
     })),
   ] : [];
-  const featuredIds = new Set(mobileFeatured.map(item => item.id));
-  const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)
-    && !(item.marketplace?.kind === 'tool' && featuredIds.has(item.marketplace.key))) : [];
+  const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)) : [];
   // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → Noah 自身の道具 → ほか。
   const video = (item: NoahPinView) => prioritizeVideos && Boolean(item.homeVideo);
   const ordered = mobile && current?.page ? [
@@ -269,6 +261,10 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
             }}>{t(singleCard ? '2列で見る' : '1枚ずつ見る')}</button>}
           <label>{t('並び')}<select aria-label={t('並び')} value={order} onChange={event=>setOrder(event.target.value as 'hot'|'new')}><option value="hot">{t('おすすめ順')}</option><option value="new">{t('出た順')}</option></select></label>
           <label>{t('提供元')}<select aria-label={t('提供元で絞り込む')} value={source} onChange={event=>chooseSource(event.target.value)}><option value="">{t('すべて')}</option><option value="noah">{t('接続できる')}</option><option value="discovered">{t('新しく見つかった')}</option>{NOAH_COLLECTION_SOURCES.map(value=><option key={value} value={value}>{t(NOAH_COLLECTION_LABELS[value])}</option>)}</select></label>
+          {current?.page?.ownerScope && <details onToggle={event => setShowRecommendations(event.currentTarget.open)}>
+            <summary>{t('おすすめの設定')}</summary>
+            {showRecommendations && <NoahRecommendations key={current.page.ownerScope} ownerScope={current.page.ownerScope} onChange={() => setAttempt(n => n + 1)} />}
+          </details>}
           {current?.page && <span>{t('{count}件', { count: current.page.total.toLocaleString(locale) })}</span>}
         </div>
       </details>
@@ -292,6 +288,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !frontPage && tools}
     {!mobile && clear}
     {!mobile && !frontPage && adult}
+    {frontPage && !source && !topic && <NoahMotorPoll />}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
     {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}

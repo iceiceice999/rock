@@ -1,4 +1,4 @@
-import type { NoahManagementGroup, NoahManagementView } from '../components/noah-management-groups.ts';
+import type { noahCloudManagementItems, NoahManagementGroup, NoahManagementView } from '../components/noah-management-groups.ts';
 
 import type { NoahPageParams } from './noah-page-routes.ts';
 
@@ -60,6 +60,13 @@ export function noahOwnerManagementHref(view: NoahOwnerManagementView, params: N
   return noahManagementHref('cloud') + legacyManagementQuery(params, view);
 }
 
+export function legacyProfileCloudHref(view: typeof noahCloudManagementItems[number][0], params: NoahPageParams) {
+  const { cloud: _cloud, ...search } = params;
+  const anchor = view === 'usage' ? '#noah-allowances' : '#noah-management-title';
+  return noahManagementHref('cloud') + legacyManagementQuery(search, view) + anchor;
+}
+
+export const NOAH_USAGE_HREF = `${noahManagementHref('cloud', 'usage')}#noah-allowances`;
 export const NOAH_OWNER_PROFILE_HREF = noahManagementHref('cloud', 'profile');
 export const NOAH_CLOUD_ACTIVITY_HREF = cloudActivityHref({});
 export const NOAH_PROFILE_DATA_HREF = noahManagementHref('connections', 'profile-data');

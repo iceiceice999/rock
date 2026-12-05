@@ -5,10 +5,10 @@ import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { noahSignInHref } from '@/lib/noah-navigation';
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
-import { legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
+import { legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
-import { noahManagementGroups, noahProfileCloudItems, type NoahManagementView } from '@/components/noah-management-groups';
-import NoahManagementPage, { NoahManagementSignIn, NoahProfileCloud, NoahProfileOwnerNavigation } from '@/components/noah-management-page';
+import { noahCloudManagementItems, noahManagementGroups, type NoahManagementView } from '@/components/noah-management-groups';
+import NoahManagementPage, { NoahManagementSignIn, NoahProfileOwnerNavigation } from '@/components/noah-management-page';
 import NoahWorkPage from '@/components/noah-work-page';
 import NoahSaved from '@/components/noah-saved';
 import NoahLibrary from '@/components/noah-library';
@@ -98,6 +98,10 @@ export default async function Page({ params, searchParams }: Props) {
   const category = noahManagementGroups.find(item => item.id === group);
   if (!category) notFound();
   const ownerView = category.id === 'cloud' ? noahOwnerManagementView(query.view) : undefined;
+  if (ownerView === 'profile') {
+    const legacyView = noahCloudManagementItems.find(([key]) => key === query.cloud)?.[0];
+    if (legacyView) permanentRedirect(legacyProfileCloudHref(legacyView, query));
+  }
   const view = ownerView ?? category.items.find(([key]) => key === query.view)?.[0] ?? category.items[0][0];
   // Read the verified owner from the request. The query only selects the panel.
   const owner = ownerView
@@ -105,11 +109,7 @@ export default async function Page({ params, searchParams }: Props) {
         .catch(() => null)
     : null;
   if (view === 'profile') {
-    const cloudView = noahProfileCloudItems.find(([key]) => key === query.cloud)?.[0] ?? 'usage';
-    return <NoahProfile
-      cloud={<NoahProfileCloud view={cloudView}>{managementPanel(cloudView, query)}</NoahProfileCloud>}
-      ownerNavigation={owner ? <NoahProfileOwnerNavigation /> : undefined}
-    />;
+    return <NoahProfile ownerNavigation={owner ? <NoahProfileOwnerNavigation /> : undefined} />;
   }
   return <NoahManagementPage groupId={category.id} view={view} showOwnerNav={Boolean(owner)}>
     {ownerView && !owner
