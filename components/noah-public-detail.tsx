@@ -9,6 +9,7 @@ import NoahCommunityAgentDetail from './noah-community-agent-detail';
 import { COWAGENT_ID } from '@/lib/noah-community';
 import { researchKindLabels, type ResearchDetail, type ResearchSummary } from '@/lib/noah-research-types';
 import styles from './noah-agent-catalog.module.css';
+import NoahDetailFallback from './noah-detail-fallback';
 
 export default function NoahPublicDetail({ id }: { id: string; basePath?: string }) {
   const {t}=useNoahLocale();
@@ -53,5 +54,7 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
     </>}
   </div></div>;
   return entry ? <NoahDetailTemplate id={id} name={entry.name} provider={entry.author} summary={entry.summary}
-    category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}>{content}</NoahDetailTemplate> : content;
+    category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}
+    explain={<NoahDetailFallback operation={entry.summary} runnable={runnable} agent={agent} />}
+    detailsLabel={t('詳しい情報')}>{content}</NoahDetailTemplate> : content;
 }
