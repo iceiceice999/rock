@@ -18,6 +18,7 @@ import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
+import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
 import NoahProfileAgents from './noah-profile-agents';
 import { NoahProfileHero } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
@@ -117,6 +118,10 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
   const {t,locale}=useNoahLocale();
 
   const [notice,setNotice]=useState('');
+  // Apple・Google から入った名前とメールは、入力欄に入れるだけ。保存は「同意して保存」を押した時（入力欄の今の値を FormData で読む）。
+  // 入力欄は state を持たないので、入った欄だけ key を変えて、その値で入れ直す。
+  const [identity,setIdentity]=useState<{values:NoahIdentityFillValues;version:number}>({values:{},version:0});
+  const fillIdentity=(values:NoahIdentityFillValues)=>{setIdentity(previous=>({values:{...previous.values,...(values.name?{name:values.name}:{}),...(values.email?{email:values.email}:{})},version:previous.version+1}));setNotice('');};
   const fileInput=useRef<HTMLInputElement>(null);
   useEffect(()=>{const input=fileInput.current;input?.addEventListener('cancel',cancelFileSelection);return()=>input?.removeEventListener('cancel',cancelFileSelection);},[cancelFileSelection]);
   const groups=[...new Set(Object.values(NOAH_PROFILE_FIELDS).map(f=>f.group))];
@@ -135,6 +140,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
       <summary>{t('eSIM・Agent登録での情報の再利用について')}</summary>
       {PROFILE_CONSENT_DETAILS.map(section=><p key={section.title}><strong>{t(section.title)}</strong><br/>{t(section.text)}</p>)}
     </details>
+    {profile.available&&<NoahIdentityFill ownerScope={profile.ownerScope} returnTo={NOAH_PROFILE_DATA_HREF} onFill={fillIdentity} disabled={busy}/>}
     <form autoComplete="on" onInput={() => setNotice('')} onSubmit={async event => {
       event.preventDefault();
       setNotice('');
@@ -159,17 +165,19 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
           {group === '基本情報' && <p className={styles.autofillHint} id="noah-profile-autofill-hint">{t('入力欄を選び、Safariの「連絡先を自動入力」やChromeの候補から氏名・住所・電話番号・メールを入れられます。内容を確認してから保存してください。')}</p>}
           {locked&&<p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p>}
           <div className={styles.inputs}>{entries.map(([key, field]) => {
+            // Apple・Google から入った値（名前とメールだけ）。入った欄は、その値で入れ直す。
+            const filled = key === 'name' || key === 'email' ? identity.values[key] : undefined;
             const attributes = {
               name: key,
               id: `noah-profile-${key}`,
               autoComplete: field.autocomplete,
               maxLength: field.max,
-              ...(locked ? { readOnly: true, value: profile.fields[key] ?? '' } : { defaultValue: profile.fields[key] ?? '' }),
+              ...(locked ? { readOnly: true, value: profile.fields[key] ?? '' } : { defaultValue: filled ?? profile.fields[key] ?? '' }),
             };
             return <label key={key}>
               {t(field.label)}
               {key === 'address' || key === 'bio' || key === 'skills' ? <textarea {...attributes} rows={key === 'address' ? 2 : 3}/> :
-                <input {...attributes} aria-describedby={key === 'name' ? 'noah-profile-autofill-hint' : undefined}
+                <input key={filled === undefined ? key : `${key}:${identity.version}`} {...attributes} aria-describedby={key === 'name' ? 'noah-profile-autofill-hint' : undefined}
                   type={key === 'email' ? 'email' : key === 'phone' ? 'tel' : key === 'birthDate' || key === 'identityExpiry' ? 'date' : 'text'}/>}
             </label>;
           })}</div>
