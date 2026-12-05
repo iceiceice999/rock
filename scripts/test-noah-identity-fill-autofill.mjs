@@ -18,7 +18,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GOOGLE_IDENTITY, createNoahIdentityFill } from '../lib/noah-identity-fill.ts';
+import { GOOGLE_IDENTITY, IDENTITY_FLOW_COOKIE, IDENTITY_RESULT_COOKIE, createNoahIdentityFill } from '../lib/noah-identity-fill.ts';
 import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
 import { NOAH_PUBLIC_ORIGIN } from '../lib/noah-public-origin.ts';
@@ -76,6 +76,16 @@ const registrationProvider = {
   ],
 };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+/**
+ * 3xx の答えを Chrome に渡すと、Chrome は次の要求を横取りの外で追いかける（https://avoado.si の本番へ届いてしまう）。
+ * この中では、同じ先へすぐ移る頁（200）にして返す。Cookie などの見出しはそのまま残す。
+ */
+function withoutRedirect({ status, headers, body }) {
+  const location = headers.location;
+  if (status < 300 || status >= 400 || !location) return { status, headers, body };
+  const rest = Object.fromEntries(Object.entries(headers).filter(([name]) => !['location', 'content-length', 'content-type'].includes(name)));
+  return { status: 200, headers: { ...rest, 'content-type': 'text/html; charset=utf-8' }, body: `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${escape(location)}">` };
+}
 
 /** 模擬の発行者（Google の代わり）。本人が許可した事にして、ID トークンを外のサイトから form_post で戻す。 */
 async function issuerPage(url) {
@@ -103,6 +113,20 @@ async function api(request, url, log) {
     '/api/noah/usage': { meter: null },
   }[url.pathname] ?? {});
   else { log.unexpected.push(`${request.method()} ${url.pathname}`); response = Response.json({}); }
+  // 自動入力の道は、Cookie が届いたか・何を返したかを控える（落ちた時に、どこで止まったかを見るため）。
+  if (url.pathname.startsWith('/api/noah/identity-fill')) {
+    const cookie = headers.cookie ?? '';
+    const entry = {
+      method: request.method(), path: url.pathname, status: response.status, origin: headers.origin ?? null,
+      flowCookie: cookie.includes(`${IDENTITY_FLOW_COOKIE}=`), resultCookie: cookie.includes(`${IDENTITY_RESULT_COOKIE}=`),
+      setsCookie: response.headers.getSetCookie().map((value) => value.split(';')[0].split('=')[0] + (/Max-Age=0\b/.test(value) ? '(clear)' : '')),
+      location: response.headers.get('location'),
+    };
+    if (request.method() === 'POST' && url.pathname === '/api/noah/identity-fill') {
+      entry.answer = await response.clone().json().then((body) => body.result?.status ?? body.error ?? Object.keys(body).join(','), () => 'unreadable');
+    }
+    log.identity.push(entry);
+  }
   const out = Object.fromEntries([...response.headers].filter(([name]) => name !== 'set-cookie'));
   const cookies = response.headers.getSetCookie();
   if (cookies.length) out['set-cookie'] = cookies.join('\n');
@@ -120,12 +144,14 @@ async function wire(context, log) {
     if (url.origin !== NOAH) { log.aborted.add(url.origin); return route.abort(); }
     // Noah の画面の service worker は登録させない（登録されると、要求がここを通らなくなる）。
     if (['/noah-sw.js', '/sw.js'].includes(url.pathname)) return route.abort();
-    if (url.pathname.startsWith('/api/')) return route.fulfill(await api(request, url, log));
+    if (url.pathname.startsWith('/api/')) return route.fulfill(withoutRedirect(await api(request, url, log)));
     // 画面と部品は、手元の開発サーバーから取る。送り先の名前（host・origin・referer）と Cookie は渡さない。
     const headers = Object.fromEntries(Object.entries(await request.allHeaders()).filter(([name]) => !name.startsWith(':') && !['host', 'origin', 'referer', 'cookie'].includes(name)));
     const response = await route.fetch({ url: `${dev}${url.pathname}${url.search}`, headers, maxRedirects: 0 });
-    const location = response.headers().location;
-    if (location?.startsWith(dev)) return route.fulfill({ response, headers: { ...response.headers(), location: `${NOAH}${location.slice(dev.length)}` } });
+    if (response.status() >= 300 && response.status() < 400) {
+      const location = response.headers().location ?? '';
+      return route.fulfill(withoutRedirect({ status: response.status(), headers: { location: location.startsWith(dev) ? `${NOAH}${location.slice(dev.length)}` : location }, body: '' }));
+    }
     return route.fulfill({ response });
   });
 }
@@ -145,9 +171,10 @@ async function run(name, extension, before) {
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: process.env.NOAH_CHROME_PATH || '/usr/bin/google-chrome',
     headless: true, viewport: { width: 1280, height: 900 }, locale: 'ja-JP',
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+    // 守りの網: 横取りの外へ出た要求は、つながらない proxy へ向けて失敗させる（本番へも外へも届かない）。
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--proxy-server=http://127.0.0.1:9'],
   });
-  const log = { callbacks: [], unexpected: [], aborted: new Set() }, errors = [], result = { name };
+  const log = { callbacks: [], unexpected: [], aborted: new Set(), identity: [], console: [] }, errors = [], result = { name, identity: log.identity, console: log.console };
   try {
     await wire(context, log);
     const worker = async () => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
@@ -176,7 +203,9 @@ async function run(name, extension, before) {
     for (const width of before ? [1280] : [390, 1280]) {
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(`noah ${width}: ${error.message}`));
+      page.on('console', (message) => { if (message.type() === 'error') log.console.push(`${width}: ${message.text().slice(0, 300)}`); });
       await page.setViewportSize({ width, height: 900 });
+      try {
       await page.goto(`${NOAH}/noah/registration?agent=fixture-agent`);
       await page.getByRole('button', { name: 'Google で続ける' }).waitFor();
       const fullName = page.locator('#noah-registration-fullName');
@@ -187,7 +216,9 @@ async function run(name, extension, before) {
       await fullName.pressSequentially('途中');
       await page.getByRole('button', { name: 'Google で続ける' }).click();
       await page.waitForURL(/\/noah\/registration\?agent=fixture-agent&noah-identity=1$/, { waitUntil: 'commit' });
-      await page.waitForFunction(() => document.querySelector('#noah-registration-contact')?.value === 'google.person@example.test');
+      // 戻った後は、欄に入るか、「受け取れませんでした」が出るかのどちらか。先に出た方を見る。
+      await page.waitForFunction(() => document.querySelector('#noah-registration-contact')?.value === 'google.person@example.test' || document.body?.innerText.includes('受け取れませんでした'));
+      assert.equal(await page.locator('#noah-registration-contact').inputValue(), person.email, `${name} ${width}: the page says it could not receive the values: ${JSON.stringify(log.identity)}`);
       const filled = [await fullName.inputValue(), await page.locator('#noah-registration-contact').inputValue()];
       await page.waitForTimeout(800);
       const state = await stored();
@@ -223,6 +254,13 @@ async function run(name, extension, before) {
           await popup.close();
         }
       }
+      } catch (error) {
+        // 落ちた時は、その時の画面の写真・文字・自動入力の道の控えを残す（原因を後から見られるように）。
+        await page.screenshot({ path: path.join(output, `${name}-failure-${width}.png`), fullPage: true }).catch(() => undefined);
+        const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
+        await writeFile(path.join(output, `${name}-failure-${width}.txt`), `${page.url()}\n${JSON.stringify({ identity: log.identity, console: log.console, unexpected: log.unexpected, aborted: [...log.aborted] }, null, 2)}\n${text}\n`);
+        throw error;
+      }
       await page.close();
     }
     assert.deepEqual(log.unexpected.filter((entry) => entry.includes('/api/noah/registration')), [], `${name}: filling never sends the registration`);
@@ -235,13 +273,23 @@ async function run(name, extension, before) {
   }
 }
 
-const report = [];
+// 直した後の拡張機能を先に通す。直す前の物は比べるためだけに通し、どちらかが落ちても、もう一方は最後まで通す。
+const report = [], failures = [];
 try {
   const after = path.join(output, 'extension-after');
   execFileSync(process.execPath, [path.join(root, 'toolkits/noah-autofill-extension/build.mjs'), after], { stdio: 'pipe' });
-  if (process.env.NOAH_AUTOFILL_EXTENSION_BEFORE) report.push(await run('before', path.resolve(process.env.NOAH_AUTOFILL_EXTENSION_BEFORE), true));
-  report.push(await run('after', after, false));
+  const runs = [['after', after, false]];
+  if (process.env.NOAH_AUTOFILL_EXTENSION_BEFORE) runs.push(['before', path.resolve(process.env.NOAH_AUTOFILL_EXTENSION_BEFORE), true]);
+  for (const [name, extension, before] of runs) {
+    try {
+      report.push(await run(name, extension, before));
+    } catch (error) {
+      failures.push(`${name}: ${error.message}`);
+      report.push({ name, error: String(error.stack ?? error) });
+    }
+  }
 } finally {
   await writeFile(path.join(output, 'identity-autofill-report.json'), `${JSON.stringify(report, null, 2)}\n`);
 }
 console.log(JSON.stringify(report));
+if (failures.length) throw Error(failures.join('\n'));
