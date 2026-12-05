@@ -1,6 +1,5 @@
 'use client';
 import { useNoahLocale } from './noah-locale';
-import noahControls from './noah-unified.module.css';
 import NoahContractLinks from './noah-contract-links';
 import { useSearchParams } from 'next/navigation';
 import { accountReturnNavigation } from '@/lib/eve-noah-navigation';
@@ -79,9 +78,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   }, []);
   const signedIn = access?.signedIn === true;
   const showChoices = choosing && !signedIn;
-  const sharingTerms = noah && !signedIn && (showChoices || mode === 'signup') ? <p className={styles.hint}>
-    {t('登録すると、')}<Link className={noahControls.secondary} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に同意した事になります。計算共有は、あなたがオンにした端末だけで動きます。')}
-  </p> : null;
   const configured = Boolean(access?.passwordLogin);
   const enteringPassword = kind === 'password' && !(signedIn && configured && mode === 'add');
   async function authenticate(authMode = mode, authKind = kind) {
@@ -149,7 +145,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
         <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="#e6eee2" /><path d="m15 26 7 7 15-15" fill="none" stroke="#285541" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <h2>{t("準備できました。")}</h2><p>{t("同じアカウントで、続きから使えます。")}</p><button className={styles.primary} onClick={() => window.location.assign(returnNavigation.href)}>{t(returnNavigation.label)}</button>
       </div> : showChoices ? <div className={styles.step}>
-        {sharingTerms}
         <div className={styles.choices}>
           <button className={styles.primary} disabled={busy || !access || !supported} onClick={() => void authenticate('signup', 'passkey')}>
             {busy ? <NoahLoading compact label={t("確認しています…")} /> : t("パスキーで新しく始める")}
@@ -165,7 +160,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
           {enteringPassword && <><label>{t("ユーザーID")}<input name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required pattern="[A-Za-z0-9][A-Za-z0-9_]{2,31}" minLength={3} maxLength={32} value={handle} onChange={e => setHandle(e.target.value)} placeholder="your_name" /><small>{t("英数字と_で3〜32文字")}</small></label><label>{mode === 'recover' ? t("新しいパスワード") : t("パスワード")}<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={8} maxLength={128} value={secret} onChange={e => setSecret(e.target.value)} placeholder={t("8文字以上")} /></label>{mode !== 'login' && <label>{t("パスワードをもう一度")}<input name="password-confirmation" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>}</>}
           {kind === 'passkey' && <p className={styles.hint}>{supported ? t("この端末のパスキー、または別の対応端末で本人確認します。") : t("このブラウザではパスキーを使えません。ユーザーIDとパスワードへ切り替えてください。")}</p>}
           {mode !== 'login' && mode !== 'recover' && <p className={styles.hint}>{signedIn ? noah ? t("今のデータへログイン方法を追加します。") : t("今のデータへログイン方法を追加します。Pixelの接続は保持します。") : t("登録だけで請求や有料実行は始まりません。")}</p>}
-          {sharingTerms}
           <button className={styles.primary} type="submit" disabled={busy || !access || kind === 'passkey' && !supported}><span className={busy && !noah ? styles.spinner : undefined} aria-hidden="true" />{busy ? noah ? <NoahLoading compact label={t("確認しています…")} /> : t("確認しています…") : kind === 'password' ? mode === 'login' ? t("ログイン") : mode === 'recover' ? t("復旧して続ける") : t("登録して続ける") : mode === 'login' ? t("パスキーでログイン") : mode === 'recover' ? t("新しいパスキーで復旧") : t("パスキーを追加")}</button>
         </form>}
         <div className={styles.links}><button disabled={busy} onClick={() => change(mode === 'recover' ? 'recover' : signedIn ? 'add' : mode, kind === 'password' ? 'passkey' : 'password')}>{kind === 'password' ? t("パスキーを使う") : t("ユーザーIDとパスワードを使う")}</button><button disabled={busy} onClick={() => change(mode === 'recover' ? signedIn ? 'add' : 'login' : 'recover')}>{mode === 'recover' ? t("戻る") : t("ログインできないとき")}</button>{signedIn && <button disabled={busy} onClick={() => void logout()}>{t("ログアウト")}</button>}{noah && !signedIn && <button disabled={busy} onClick={() => { setChoosing(true); setError(''); }}>{t("利用開始に戻る")}</button>}</div>

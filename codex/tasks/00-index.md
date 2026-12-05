@@ -205,7 +205,7 @@
 
 | 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | 未着手 |
 
-| 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 🔶 規約・提供の案内・同意版を実装し、公開前の検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-wip)）。旧登録ページは公開終了のため、公開の新規登録導線は判断待ち。 |
+| 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 🔶 規約・提供の案内・同意版を実装し、公開前の検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-wip)）。本人の決定により、同意の案内は「参加する」の直前に表示。 |
 
 | 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 🔶 共有の決まりと埋め込みページを実装（[作業枝](https://github.com/iceiceice999/rock/tree/codex/187-wip)）。本番公開は 185 の D1 台帳照合待ち。 |
 
