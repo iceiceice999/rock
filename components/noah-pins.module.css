@@ -42,6 +42,7 @@
 .tone[data-topic="data"] { --pin-bg:#e0f0f1; --pin-ink:#134b52; }
 .tone[data-topic="media"] { --pin-bg:#f3e6f7; --pin-ink:#5e1f73; }
 .tone[data-topic="words"] { --pin-bg:#f6f0dc; --pin-ink:#5a4a12; }
+.tone[data-topic="assist"] { --pin-bg:#fde8d7; --pin-ink:#7a3110; } /* 対比 7.78:1 */
 
 /* 保存先を選ぶ画面。 */
 .sheet { margin:auto; width:min(420px, calc(100vw - 24px)); max-height:min(640px, calc(100svh - 40px)); padding:18px 20px 20px; border:0; border-radius:20px; box-shadow:0 20px 60px #19141f33; color:var(--noah-theme-text, #202024); }

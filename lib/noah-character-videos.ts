@@ -1,5 +1,5 @@
 /**
- * Noah が作った Agent のキャラクターの動画を、カードに付ける（task 150）。
+ * Noah が作った Agent のキャラクターの動画を、カードに付ける（task 170）。
  * 一覧は data/noah-characters/library.json（scripts/noah-character-video.mjs が書く）、ファイルは public/noah/characters/。
  * 付けるのは、作者の表紙も、ほかの動画（本人が配った 17 本など）も無いカードだけ。形が違う記録は使わない。
  */
