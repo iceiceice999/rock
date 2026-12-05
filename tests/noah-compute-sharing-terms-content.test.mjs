@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { COMPUTE_SHARING_TERMS_MARKDOWN } from '../app/noah/terms/compute-sharing-content.mjs';
+
+const canonical = readFileSync(new URL('../docs/noah/terms-compute-sharing.md', import.meta.url), 'utf8');
+const separator = '\n---\n\n';
+const canonicalDisplayedSource = canonical.slice(canonical.indexOf(separator) + separator.length);
+
+test('the displayed compute-sharing terms source is exactly the canonical Markdown section', () => {
+  assert.notEqual(canonical.indexOf(separator), -1, 'canonical terms must have a document separator');
+  assert.equal(COMPUTE_SHARING_TERMS_MARKDOWN, canonicalDisplayedSource);
+  assert.match(COMPUTE_SHARING_TERMS_MARKDOWN, /^## 計算共有の規約\n\n版: 2026-12-05\n/u);
+});
+
+test('the terms routes render the shared canonical document and keep legal prose Japanese', () => {
+  const page = readFileSync(new URL('../app/noah/terms/compute-sharing/terms-document.tsx', import.meta.url), 'utf8');
+  const route = readFileSync(new URL('../app/noah/terms/compute-sharing/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /COMPUTE_SHARING_TERMS_MARKDOWN/u);
+  assert.match(page, /parseComputeSharingTerms/u);
+  assert.match(route, /ComputeSharingTermsPage/u);
+  assert.doesNotMatch(page, /readFileSync|node:fs|process\.cwd/u);
+});

@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useNoahLocale } from './noah-locale';
 import { browserConditions, browserEligible } from '@/lib/noah-compute-pool-browser';
 import { callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
 import common from './noah-unified.module.css';
@@ -40,13 +42,14 @@ function Check({ value, change, disabled, children }: { value: boolean; change: 
 
 /** The shared compute pool: points left, sharing them, taking part, and asking for work. */
 export default function NoahComputePool() {
+  const { t } = useNoahLocale();
   const [board, setBoard] = useState<Board | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [giftAmount, setGiftAmount] = useState('100'), [redeem, setRedeem] = useState(''), [tankAmount, setTankAmount] = useState('50');
   const [issued, setIssued] = useState<{ code: string; amount: number; until: number } | null>(null);
-  const [hostOk, setHostOk] = useState(false), [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
+  const [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [nodeKey, setNodeKey] = useState<{ id: string; token: string } | null>(null);
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
@@ -172,16 +175,18 @@ export default function NoahComputePool() {
     <section className={base.section} aria-labelledby="pool-join">
       <h3 id="pool-join">端末で参加する</h3>
       <p>この端末の計算を、他の人の仕事に貸します。合格した分だけ計算枠がたまります。渡されるのは、依頼した人が送信に同意した公開の入力だけです。あなたのファイルや画面は使いません。</p>
-      <Check value={hostOk} change={setHostOk} disabled={!!session}>他の人の仕事を、この端末の電力と通信で計算することに同意します。いつでも止められます。</Check>
       <Check value={onPower} change={setOnPower} disabled={!!session}>充電器・電源につないでいます。</Check>
       <Check value={onWifi} change={setOnWifi} disabled={!!session}>Wi-Fiなど、使い放題の回線です。</Check>
+      {!session && <p className={base.note}>
+        {t('参加すると、')}<Link className={common.secondary} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
+      </p>}
       {session
         ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
             <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
-        : <button type="button" className={common.primary} disabled={busy || !board.accepting || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
+        : <button type="button" className={common.primary} disabled={busy || !board.accepting || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
       <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
         <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
-        <button type="button" className={common.secondary} disabled={busy || !board.accepting || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
+        <button type="button" className={common.secondary} disabled={busy || !board.accepting} onClick={() => { const id = crypto.randomUUID(); void act(
           { action: 'enroll', deviceId: id, kind: 'node', consentVersion: board.hostConsentVersion, acceptThirdParty: true },
           data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>端末IDとトークンを作る</button>
         {nodeKey && <div className={base.setup}>
