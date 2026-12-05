@@ -121,6 +121,7 @@
   .showcase { height:586px; margin:-28px -16px 52px; }
   .showcaseEyebrow { top:14px; }
   .showcaseCard { top:48px; width:calc(100vw - 2px); height:470px; border-radius:16px; }
+  .showcaseMedia video { object-fit:contain; object-position:center 18%; }
   .showcaseCard[data-position='previous'] { transform:translateX(calc(-150% - 5px)); }
   .showcaseCard[data-position='next'] { transform:translateX(calc(50% + 5px)); }
   .showcaseCopy { padding:24px 22px 25px; }
