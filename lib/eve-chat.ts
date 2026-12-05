@@ -4,6 +4,13 @@ export type EveChatCandidate = { id: string; name: string; summary: string };
 export const eveChatWorkloads = ['extract', 'classify', 'synthesize', 'plan'] as const;
 export type EveChatPlan = { name: string; summary: string; input: string; outcome: string; acceptance: string; workload?: typeof eveChatWorkloads[number]; steps: { agentId: string | null; role: string; output: string }[] };
 export type EveChatReply = { reply: string; plan: EveChatPlan | null };
+export function eveChatWorkload(plan: Pick<EveChatPlan, 'workload' | 'summary' | 'outcome'> & { steps: { output: string }[] }) {
+  if (plan.workload) return plan.workload;
+  const deliverable = [plan.summary, plan.outcome, ...plan.steps.map(step => step.output)].join(' ');
+  if (/計画|提案|優先順位|\b(?:plan(?:s|ning)?|prioriti[sz]e|trade-?offs?)\b/i.test(deliverable)) return 'plan';
+  if (/統合|比較|矛盾|\b(?:synthesi[sz]e|compar\w+)\b/i.test(deliverable)) return 'synthesize';
+  return /分類|\bclassif\w+\b/i.test(deliverable) ? 'classify' : 'extract';
+}
 export const EVE_CHAT_BYTES = 18000;
 export const eveChatBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 export function validEveMessages(value: unknown): value is EveChatMessage[] {

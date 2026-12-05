@@ -28,7 +28,8 @@ void test('stateless chat uses shared quota and deduplicates requests without pe
       assert.ok(planFields.workload.enum.includes(design.workload));
       assert.deepEqual(planFields.steps.items.properties.agentId.enum, hasCandidate ? [null, tool.id] : [null]);
       if (calls === 1) await new Promise(r => { release = r; });
-      return Response.json({ usage: { prompt_tokens: 100, completion_tokens: 100 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ reply: 'private-model-answer', plan: hasCandidate ? design : null }) } }] });
+      const plan = hasCandidate ? { ...design, workload: undefined } : null;
+      return Response.json({ usage: { prompt_tokens: 100, completion_tokens: 100 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ reply: 'private-model-answer', plan }) } }] });
     } },
   }));
   t.after(() => mf.dispose());

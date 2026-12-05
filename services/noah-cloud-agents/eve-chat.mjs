@@ -1,5 +1,5 @@
 import { isEveParticipantAgent } from '../../lib/noah-eve-participant.ts';
-import { validEveMessages, eveChatModelMessages, parseEveChatReply, eveChatBytes, eveChatWorkloads } from '../../lib/eve-chat.ts';
+import { validEveMessages, eveChatModelMessages, parseEveChatReply, eveChatBytes, eveChatWorkload, eveChatWorkloads } from '../../lib/eve-chat.ts';
 import { NOAH_CLOUD_MODEL, noahCloudId, noahCloudCallNeuronsCap, NOAH_FREE_CLOUD_LIMITS } from '../../lib/noah-cloud-contract.ts';
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
@@ -8,7 +8,7 @@ function eveChatResponseFormat(candidates) {
   const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
   const plan = object({
     name: text(100), summary: text(500), input: text(300), outcome: text(300), acceptance: text(300),
-    workload: { enum: eveChatWorkloads },
+    workload: { type: 'string', enum: eveChatWorkloads },
     steps: { type: 'array', minItems: 1, maxItems: 4, items: object({
       agentId: { enum: [null, ...new Set(candidates.map(candidate => candidate.id))] }, role: text(180), output: text(180),
     }) },
@@ -47,7 +47,9 @@ export async function eveChat(body, env, ctx) {
     const content = choice?.message?.content;
     if (typeof content !== 'string' || content.length > 16000 || choice.finish_reason !== 'stop') return json({ error: 'invalid_reply' }, 502);
     const result = parseEveChatReply(content, body.candidates);
-    return result ? json(result) : json({ error: 'invalid_reply' }, 502);
+    if (!result) return json({ error: 'invalid_reply' }, 502);
+    const plan = result.plan && { ...result.plan, workload: eveChatWorkload(result.plan) };
+    return json({ ...result, plan });
   })();
   ctx.waitUntil(work.then(() => {}, () => {}));
   let timer;

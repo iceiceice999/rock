@@ -431,6 +431,7 @@ void test('a saved personal plan binds separate new inputs and persisted results
   }), running.id);
   assert.equal((await stopped.json()).state, 'stopped');
   assert.equal((await start(id(85),'a'.repeat(11900))).status,400);
+  assert.equal((await (await save({ id:id(87), plan: { ...plan, workload: undefined } })).json()).agent.model, NOAH_CLOUD_REASONING_MODEL);
   owner = 'owner-b'; w.owner(owner);
   const before = w.calls();
   assert.equal((await read()).status,404);

@@ -5,7 +5,7 @@ import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-brows
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
-import { parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
+import { eveChatWorkload, parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
 import type { WorkJob } from './workflow.ts';
 
 type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
@@ -13,11 +13,8 @@ type SavedPersonalPlan = PersonalPlan & { model?: NoahPersonalModel };
 export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');
 
 function selectPersonalModel(plan: PersonalPlan): NoahPersonalModel {
-  if (plan.workload) return plan.workload === 'synthesize' || plan.workload === 'plan' ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
-  // Consultations saved before workload was added include free-text deliverables.
-  const deliverable = [plan.summary, plan.outcome, ...plan.steps.map(step => step.output)].join(' ');
-  const needsReasoning = /統合|比較|提案|計画|優先順位|矛盾|\b(?:synthesi[sz]e|compar\w+|plan(?:s|ning)?|prioriti[sz]e|trade-?offs?)\b/i;
-  return needsReasoning.test(deliverable) ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
+  const workload = eveChatWorkload(plan);
+  return workload === 'synthesize' || workload === 'plan' ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
 }
 
 // Catalog suggestions describe a design and confer no access to the suggested tools.
