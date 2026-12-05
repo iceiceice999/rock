@@ -8,6 +8,7 @@
 
 ## 2026-12-04
 
+- 紹介の会社の規約から「会社で受けてよい根拠の文」を集め、A8.net ともしもアフィリエイトを根拠に足した（`lib/noah-business.ts` の `NOAH_COMPANY_BASIS`、事実は `lib/noah-steps.ts`。会社は紹介料だけ 0 → 170・本人が受ける 496 → 326。task 156、PR #205）
 - PC の Noah に、制限の少ないモデル（無検閲。Qwen3-4B-Instruct-2507 の拒否の向きを消した物）を足した。名前で選んだ時だけ・注意に同意した後だけ使える。自動で選ぶ所には出ない（`lib/noah-model-catalog.mjs`・`scripts/noah-model-manager.mjs`・`components/noah-models.tsx`。task 147、PR #204）。Pixel の Linux の入口は合格の候補が無く入れていない
 - 弁護士と税理士への質問を 1 枚にまとめた（`docs/noah/legal-questions.md`。14 個。定期便・会社で受ける形・支援・金融の紹介と転売・小さな道具の月額販売。元の文書ごとの対応の表つき。法律の答えではなく、聞くのは本人）（task 152）。
 - 本人に任された判断（問い 75 個と、ほかに決める事 10 個）を `docs/noah/decisions-delegated-20261204.md` に記録した。残りの仕事を task 148〜152・156 に書いた（会社で受けてよい根拠の文・会社受注の受付・家系図・プロフィールカード・小さな道具を売り始める準備・弁護士と税理士への質問）。率と金額は変えていない（PR #202）。
