@@ -19,6 +19,7 @@ import NoahDetailPending from './noah-detail-pending';
 import NoahRegistrationStatus from './noah-registration-status';
 import NoahLtxMotionGuide from './noah-ltx-motion-guide';
 import { NoahProjectShortcut } from './noah-project-shortcuts';
+import { announceNoahSpaceScreen } from '@/lib/noah-agent-office';
 
 const ltxMotionStudioId = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
 const ltxDetailCover = '/noah/assigned-clips/409cf89fdc3caba593cc7aa499156b860';
@@ -56,6 +57,9 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     const timer = setTimeout(() => setSlow(true), 15000);
     return () => clearTimeout(timer);
   }, [url, frameLoaded]);
+  useEffect(() => {
+    if (url && frameLoaded) return announceNoahSpaceScreen(id);
+  }, [id, url, frameLoaded]);
   async function openSpace() {
     if (opening) return;
     setOpening(true); setSpaceError(''); setUrl(''); setSlow(false); setFrameLoaded(false);
@@ -99,7 +103,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   if (detail?.connection.kind === 'ready') {
     return <NoahReadyDetail id={detail.connection.familyId} preview={detail.card} feedbackId={detail.card.feedbackId ?? id} internalOnly sourceNotes={sourceNotes} trailer={trailer} mediaId={id} assignedVideo={detail.card.pinVideo?.gif ? detail.card.pinVideo : undefined} />;
   }
-  if (!detail) return !error ? <NoahDetailPending href={`/noah/discover/agent?${new URLSearchParams({ id })}`} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{error}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"読み直す"} /></button></div></main>;
+  if (!detail) return !error ? <NoahDetailPending href={`/noah/discover/agent?${new URLSearchParams({ id })}`} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{t(error)}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"読み直す"} /></button></div></main>;
   const training = id === noahTrainingFilm.projectId;
   // 見つかった物（GitHub など）の説明の日本語の 1 行（`data/noah-project-summary-ja.json`。ホームのカードと同じ物）。spec-74: 提供者が書いた元の説明は「自動翻訳 · 原文」で読める。
   // 絵の場面は、カードと同じく元の説明で選び、絵の中の字だけを日本語にする（一覧と詳細で同じ絵）。
@@ -148,9 +152,9 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     feedbackId={id} category={detail.card.topic ? `${t('カテゴリ')} · ${t(NOAH_PIN_TOPIC_LABELS[detail.card.topic])}` : undefined}
     topic={card.topic}
     detailsLabel={training ? t('使い方を読む') : undefined}
-    facts={[detail.connection.kind === 'cloud' ? 'Noahクラウド' : detail.connection.kind === 'space' ? t('Hugging Faceで実行') : '提供元の接続条件を確認']}
-    actionNote={training || space ? undefined : '利用方法と、どこに接続するかをこのページで確認できます。'}
-    steps={training || space ? undefined : ['提供元と利用条件を確認する', '対応する利用方法を選ぶ', '入力や接続先を確かめて使う']}
+    facts={[detail.connection.kind === 'cloud' ? t('Noahクラウド') : detail.connection.kind === 'space' ? t('Hugging Faceで実行') : t('提供元の接続条件を確認')]}
+    actionNote={training || space ? undefined : t('利用方法と、どこに接続するかをこのページで確認できます。')}
+    steps={training || space ? undefined : [t('提供元と利用条件を確認する'), t('対応する利用方法を選ぶ'), t('入力や接続先を確かめて使う')]}
     safety={outsideInput ? [outsideInput] : undefined}
     listingInfo={sourceNotes}
     action={training ? <NoahTrainingPlugin /> : space ? <button className={styles.primary} type="button" aria-controls="noah-space-run" onClick={() => {
@@ -168,10 +172,10 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
             </details> : <NoahProviderRunner key={id} projectId={id}/>}
         </div>
       </>}
-      {!!detail.card.sources?.length && <p><Link className={styles.back} href={eveNoahProjectHref(id)}>Eveで使い方を組み立てる</Link></p>}
-      {training || detail.connection.kind !== 'setup' ? null : <details className={styles.connection}><summary>自分で実行設定を追加する</summary>
-        <p>通常は「使う」から提供元の接続先を確認できます。自分で接続を追加する場合だけ、取込・設定を開いてください。</p>
-        <Link className={styles.back} href={detail.connection.importHref ?? '/noah/agents/new'}>取込・設定</Link>
+      {!!detail.card.sources?.length && <p><Link className={styles.back} href={eveNoahProjectHref(id)}>{t('Eveで使い方を組み立てる')}</Link></p>}
+      {training || detail.connection.kind !== 'setup' ? null : <details className={styles.connection}><summary>{t('自分で実行設定を追加する')}</summary>
+        <p>{t('通常は「使う」から提供元の接続先を確認できます。自分で接続を追加する場合だけ、取込・設定を開いてください。')}</p>
+        <Link className={styles.back} href={detail.connection.importHref ?? '/noah/agents/new'}>{t('取込・設定')}</Link>
       </details>}
   </NoahGuidedDetail>;
 }

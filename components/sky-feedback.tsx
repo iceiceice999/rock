@@ -1,9 +1,10 @@
+import { NoahText } from './noah-locale';
 import { skyError, skyProgress } from '@/lib/sky-presentation';
 import type { WorkJob } from '@/lib/workflow';
 
 export function SkyNotice({ message, className }: { message: unknown; className?: string }) {
   const notice = skyError(message);
-  return <div className={className} role="alert"><p>{notice.message}</p>{notice.next && <p>{notice.next}</p>}
+  return <div className={className} role="alert"><p><NoahText text={notice.message} /></p>{notice.next && <p><NoahText text={notice.next} /></p>}
     {notice.reference && <details><summary>問い合わせ用の記録</summary><p>確認用の番号: <code>{notice.reference}</code></p></details>}
   </div>;
 }

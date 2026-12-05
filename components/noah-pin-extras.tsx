@@ -8,8 +8,10 @@ import { NOAH_PIN_TEXT, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
 import { NoahSaveSheet, type NoahPinView } from './noah-pin-grid';
 import styles from './noah-pins.module.css';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
+import { useNoahLocale } from './noah-locale';
 
 export default function NoahPinExtras({ item, ownerScope }: { item: Omit<NoahPinView, 'topic' | 'shape' | 'savedIn'>; ownerScope: string | null }) {
+  const { t } = useNoahLocale();
   const signedIn = ownerScope !== null;
   const [sources,setSources]=useState<NoahPinView['sources']>(item.sources);
   const [savedIn, setSavedIn] = useState<string[]>([]), [open, setOpen] = useState(false);
@@ -24,7 +26,7 @@ export default function NoahPinExtras({ item, ownerScope }: { item: Omit<NoahPin
   const pin: NoahPinView = { ...item, topic: noahPinTopic(item.name, item.summary), shape: noahPinShape(item.id), savedIn };
   return <>
     <NoahAgentSourceRatings sources={sources} />
-    <div className={styles.detailSave}><button type="button" className={styles.saveButton} data-saved={savedIn.length > 0 || undefined} onClick={() => setOpen(true)}>{savedIn.length ? `${NOAH_PIN_TEXT.saved}（${savedIn.length}）` : NOAH_PIN_TEXT.save}</button></div>
+    <div className={styles.detailSave}><button type="button" className={styles.saveButton} data-saved={savedIn.length > 0 || undefined} onClick={() => setOpen(true)}>{savedIn.length ? `${t(NOAH_PIN_TEXT.saved)}（${savedIn.length}）` : t(NOAH_PIN_TEXT.save)}</button></div>
     {open && <NoahSaveSheet pin={pin} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setOpen(false)} onChange={setSavedIn} />}
   </>;
 }

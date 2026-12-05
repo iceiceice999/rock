@@ -240,7 +240,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.summary && detail.summary !== lead && <p className={styles.description}>{detail.summary}</p>}
       {!guide && <NoahAgentVisual name={detail.name} summary={detail.summary}/>}
       {checked && <p className={styles.quiet}>{t(checked)}</p>}
-      {detail.website && <p className={styles.quiet}>{internalOnly ? <span>提供元: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
+      {detail.website && <p className={styles.quiet}>{internalOnly ? <span>{t('提供元')}: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
       {detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />}
     </details>
     {/* 棚のカードから来た時: 試行の本人の報告と、5 人以上の報告の合計（切り替えが閉の間は、何も出ない）。頼んだ後に、入れられるかを読み直す。 */}

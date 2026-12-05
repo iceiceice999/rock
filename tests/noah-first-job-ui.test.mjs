@@ -641,7 +641,7 @@ void test('LTX Motion Studio keeps its HD cover above the guide, with listing in
 
   await page.click('このブラウザに追加');
   assert.match(page.text(), /このブラウザに追加済み/);
-  assert.equal(page.find('a', '追加したAgentを開く')[0].props.href, '/noah/saved?tab=boards#noah-added-agents');
+  assert.equal(page.find('a', 'プロフィールの仕事場を見る')[0].props.href, '/noah/manage/cloud?view=profile#noah-agent-office');
   const reopened = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
   assert.match(reopened.text(), /このブラウザに追加済み/);
   const library = ui.mount('components/noah-project-shortcuts.tsx#NoahProjectShortcuts');

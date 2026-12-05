@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { noahMyHref } from '@/lib/noah-my-routes';
+import { NOAH_AGENT_OFFICE_HREF, NOAH_PROJECT_ID } from '@/lib/noah-agent-office';
 import { noahProjectHref } from '@/lib/noah-project-view';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-project-detail.module.css';
@@ -29,7 +29,7 @@ function shortcuts(value: string): Shortcut[] {
   try {
     const items: unknown = JSON.parse(value);
     return Array.isArray(items) ? items.filter((item): item is Shortcut =>
-      typeof item?.id === 'string' && /^project-[a-f0-9]{64}$/.test(item.id) &&
+      typeof item?.id === 'string' && NOAH_PROJECT_ID.test(item.id) &&
       typeof item.name === 'string' && item.name.length > 0 && item.name.length <= 200) : [];
   } catch { return []; }
 }
@@ -39,9 +39,13 @@ function write(items: Shortcut[]) {
   window.dispatchEvent(new Event(changed));
 }
 
+export function useNoahProjectShortcuts() {
+  return shortcuts(useSyncExternalStore(subscribe, snapshot, () => '[]'));
+}
+
 export function NoahProjectShortcut({ id, name }: Shortcut) {
   const { t } = useNoahLocale();
-  const items = shortcuts(useSyncExternalStore(subscribe, snapshot, () => '[]'));
+  const items = useNoahProjectShortcuts();
   const added = items.some(item => item.id === id);
   const [failed, setFailed] = useState(false);
 
@@ -54,8 +58,8 @@ export function NoahProjectShortcut({ id, name }: Shortcut) {
   }
 
   return <div className={styles.shortcutActions}>
-    {added ? <Link className={styles.routeLink} href={noahMyHref('saved', 'boards') + '#noah-added-agents'}>
-      {t('追加したAgentを開く')}
+    {added ? <Link className={styles.routeLink} href={NOAH_AGENT_OFFICE_HREF}>
+      {t('プロフィールの仕事場を見る')}
     </Link> : <button type="button" onClick={add}>{t('このブラウザに追加')}</button>}
     <output>{added && t('このブラウザに追加済み')}</output>
     {failed && <span role="alert">{t('このブラウザに追加できませんでした。')}</span>}
@@ -64,7 +68,7 @@ export function NoahProjectShortcut({ id, name }: Shortcut) {
 
 export function NoahProjectShortcuts() {
   const { t } = useNoahLocale();
-  const items = shortcuts(useSyncExternalStore(subscribe, snapshot, () => '[]'));
+  const items = useNoahProjectShortcuts();
   const [failed, setFailed] = useState(false);
   if (!items.length) return null;
   return <section className={styles.shortcutList} id="noah-added-agents" aria-labelledby="noah-added-agents-title">

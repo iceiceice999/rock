@@ -208,6 +208,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-ready-view') return readyView;
       if (id === '@/lib/noah-navigation') return navigation;
       if (id === '@/lib/noah-public-activity') return load('lib/noah-public-activity.ts');
+      if (id === '@/lib/noah-agent-office') return load('lib/noah-agent-office.ts');
       if (id === '@/lib/noah-my-routes') return load('lib/noah-my-routes.ts');
       if (id === '@/lib/noah-management-routes') return load('lib/noah-management-routes.ts');
       if (id === '@/lib/noah-detail-guide') return load('lib/noah-detail-guide.ts');
