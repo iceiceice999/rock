@@ -78,3 +78,6 @@ Switch のコードは Apache 2.0 + Commons Clause なので、Noah には入れ
 
 - 3.1 Eve の組み方: 済み（枝 `claude/noah-packages-1-eve-20261204`）。手順・仕事の型 9 つ・受け渡しの決まり・本番の一覧で回した結果は [spec-110 の 19 章](../../docs/noah/spec-110-shelf.md#19-eve-の組み方task-126-の-312026-12-04)。下書きは `data/noah-shelf-eve-packages.json`（9 枚。2 工程以上 4 枚）。
 - 分かった事: 最初のカード 17 枚のうち、本番の一覧にある Agent は 2 枚だけ（`pkg:web-shirabe`・`pkg:hoikuen`）。ほかの 15 枚は本番の取り込みに無い。
+- 3.2 画面: 済み（枝 `claude/noah-packages-2-home-20261204`）。ホームの最初の列（`components/noah-package-row.tsx`）と、パッケージの中（`components/noah-package-page.tsx`）。棚が誰にでも開いている時だけ出す。中身は [spec-110 の 20 章](../../docs/noah/spec-110-shelf.md#20-ホームの最初の列とパッケージの中task-126-の-322026-12-04)。
+- 3.3 動かす: 済み（枝 `claude/noah-packages-3-run-20261204`）。「頼む」1 回で役割の順に回し、前の成果を次の入力にする。人が押す所で止まり、tab の題で知らせる。同じ Agent を 2 回まで試し、カードに書いた次の候補（`alternates`）へ替える。成果は工程ごとの依頼の Work に残る。中身は [spec-110 の 21 章](../../docs/noah/spec-110-shelf.md#21-パッケージを動かすtask-126-の-332026-12-04)。画面を閉じている間に次の工程へ進めるのは、まだ（21.8）。
+- 3.4 公開: 準備まで（枝 `claude/noah-packages-4-open-20261204`）。開ける前の確かめ（`scripts/noah-shelf-open-check.mjs`）と手順は [spec-110 の 22 章](../../docs/noah/spec-110-shelf.md#22-棚を開けるtask-126-の-342026-12-04)。2026-12-04 の本番では、11 枚を置いて確かめれば受入の数に届く。切り替え（`NOAH_SHELF_PUBLIC`・`NOAH_SHELF_CHAINS`）は閉のまま。開けるのは、本人に見せて答えをもらった後。

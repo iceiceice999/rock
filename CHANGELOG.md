@@ -1,13 +1,19 @@
 ## 2026-12-05
-- 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
+
+- 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 126・160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
+- Mac版ChromeのNöah設定に「自分のカードを読み込んで保存」を追加。macOSの連絡先から許可済みの自分のカードを反映する（task 157、mainへ直接反映）。
 - みんなの計算の残りを Codex に渡す文書を足した。iPhone の参加アプリの設計書（コントロールセンターのスイッチ、アプリが前にある間は 3 分さわらなければ電池でも共有、充電中のおさそいの通知、測定を先に）、Codex への指示書（決定の表・止まる条件・順番・報告の型・足りない物の一覧）、計算共有の規約の下書き。本人の 2026-12-05 17:38 の答え（計算枠だけ・同意は規約に含める・0067 の許可・Mac は自社のサイト・Android は APK と Play・iPhone は測定を先に）を 07 と 2 つの設計書に記録。作業票 185〜189 を足し、172・173・174・180〜184 を手順つきに書き直した（docs/noah/compute-pool-iphone-app-20261205.md、docs/noah/compute-pool-codex-playbook-20261205.md、docs/noah/terms-compute-sharing.md、codex/tasks/。コードは変えていない。mainへ直接反映）。
 - Pixel 10のVanadiumで模擬eSIMの専用入口を確認し、端末のCSV計算がMac側と一致して成果と計算枠に反映されることを検証（task 11、mainへ直接反映）。
 
+- アキラ決済にStripe Accounts v2の受取先登録と、対象Agentへの自動接続後に仮売上を確定する処理を追加（task 78、mainへ直接反映）。接続失敗時は仮売上を取り消す。
 - デスクトップChromeのNöah設定に、Appleの連絡先カードからの入力とAgent設定JSONの書き出しを追加（task 157、mainへの直接反映）。
 - NoahのAgent・Toolの買い切り決済の表示名を「アキラ決済」に変更（task 78、mainへ直接反映）。300円のテスト用Agentでホーム掲載・模擬購入・MCP実行を確認し、Stripeの実テストを止めている条件を記録。
 - Noah Harvest Gateの審査済み紹介を既存の収集機へ接続。公開Tor v3を含む出どころと検査・承認を版に紐付ける（mainへの直接反映）。
 - 模擬eSIMの開通から、同じ利用者がNoahにサインインして参加端末2台の検収済み成果を受け取る試験を追加（task 11、mainへ直接反映）。
 - Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
+- Noah の棚を開ける前の確かめ（task 126 の 3.4）: 本番の公開の一覧を読み、置くカードの Agent が全部一覧にあるかと、受入（棚 3 段に 3 枚以上・2 工程以上 3 枚以上）に届くかを出す台本を足した。2026-12-04 の本番では、11 枚を確かめれば届く。棚の切り替えは閉のまま（開けるのは本人の答えの後。`scripts/noah-shelf-open-check.mjs`、[spec-110 の 22 章](docs/noah/spec-110-shelf.md)、[PR #241](https://github.com/iceiceice999/rock/pull/241)）。
+- Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、[PR #240](https://github.com/iceiceice999/rock/pull/240)）。
+- Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを 1 列で並べ（PC は単発の一覧の上、スマホは本人の表紙の格子の最初のまとまりの後）、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、[PR #239](https://github.com/iceiceice999/rock/pull/239)）。
 
 - Noah: 仕事を取ってくる Agent（公開の募集 → 条件 → 提案の下書きで止める。応募・送信はしない）と、受けた仕事を人と端末に分けて回し、1 件ごとの貢献（検証を通った計算・人の工程・紹介・判断）を台帳に残す一周。端末の計算はみんなの計算（#208）の依頼として回し、受けて分けるのは会社で受けてよい根拠（task 156）がある売り場だけ。右上の「…」に「仕事・配給」（仕事に参加する・スマホで参加する・仕事と配給の記録）。配給への反映はしない。`lib/noah-work-share*.ts`・`drizzle/0069_noah_work_share.sql`・`docs/services/noah-work-share.md`（指示書 160 の 4.10、[PR #234](https://github.com/iceiceice999/rock/pull/234)）。
 - main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。

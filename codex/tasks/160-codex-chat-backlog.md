@@ -9,6 +9,8 @@
 
 12-05 12:00 に git push が通るようになり、15 の節の枝を最新の main に合わせて push し、PR にしました。12:19〜13:00 はノエルの別の会話が、13:17 からはノエルの指示（「担当の枝の PR は、検査（verify・SPIDER・CodeQL）が全部通ったら自分で main にマージして」）で Claude が、マージしました。Claude のマージは、検査が全部通った head に、マージの直前に最新の main を取り込み（main から来た変更と追記型の文書のぶつかりだけ）、その形で入れています。
 
+引き継いだ Codex が同じ手順で #239・#240・#241 を順に main へ入れました。棚の公開切り替えは閉じたままです。
+
 | 節 | PR | 状態 |
 | --- | --- | --- |
 | 指示書（この文書） | [#218](https://github.com/iceiceice999/rock/pull/218) | マージ済み（別の会話） |
@@ -17,9 +19,9 @@
 | 4.3 300 人の試行 | [#221](https://github.com/iceiceice999/rock/pull/221) | マージ済み（別の会話） |
 | 4.4 オフラインの送信待ち | [#231](https://github.com/iceiceice999/rock/pull/231) | マージ済み（Claude） |
 | 4.5 パッケージを先頭に（3.1 Eve の組み方） | [#236](https://github.com/iceiceice999/rock/pull/236) | マージ済み（Claude） |
-| 4.5 パッケージを先頭に（3.2 ホームの列） | [#239](https://github.com/iceiceice999/rock/pull/239) | {{S239}} |
-| 4.5 パッケージを先頭に（3.3 動かす） | [#240](https://github.com/iceiceice999/rock/pull/240) | {{S240}} |
-| 4.5 パッケージを先頭に（3.4 公開の準備） | [#241](https://github.com/iceiceice999/rock/pull/241) | {{S241}} |
+| 4.5 パッケージを先頭に（3.2 ホームの列） | [#239](https://github.com/iceiceice999/rock/pull/239) | マージ済み（Codex） |
+| 4.5 パッケージを先頭に（3.3 動かす） | [#240](https://github.com/iceiceice999/rock/pull/240) | マージ済み（Codex） |
+| 4.5 パッケージを先頭に（3.4 公開の準備） | [#241](https://github.com/iceiceice999/rock/pull/241) | マージ済み（Codex） |
 | 4.8 説明の札 | [#223](https://github.com/iceiceice999/rock/pull/223) | マージ済み（別の会話） |
 | 4.9 機器を直す Agent の最初の段 | [#220](https://github.com/iceiceice999/rock/pull/220) | マージ済み（別の会話） |
 | 4.10 仕事を取ってくる Agent と貢献の台帳 | [#234](https://github.com/iceiceice999/rock/pull/234) | マージ済み（Claude） |
