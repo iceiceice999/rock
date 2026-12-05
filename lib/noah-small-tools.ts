@@ -320,6 +320,30 @@ export const NOAH_TOOL_COPY: Readonly<Record<string, NoahToolCopy>> = {
     purpose: { ja: '開いているページの動画と音声の、再生の速さを変える。', en: 'Change the playback speed of video and audio on the open page.' },
     steps: { ja: ['動画のあるページを開きます。', 'アイコンを押して、速さを選びます。', '「元の速さに戻す」で 1 倍に戻ります。'], en: ['Open a page with a video.', 'Click the icon and choose a speed.', 'Click “Back to normal speed” to return to 1×.'] },
   },
+  'dev-jwt': {
+    name: { ja: 'JWT の中身を読む', en: 'JWT Decoder' },
+    summary: { ja: 'JWT を貼ると、ヘッダーと中身を読める形で出します。期限の日時も出ます。文字は端末の外へ出ません。署名は確かめません。', en: 'Paste a JWT to read its header and payload as formatted JSON, with expiry shown as a date. Nothing leaves your device.' },
+    purpose: { ja: 'JWT の中身を、端末の中だけで読む。', en: 'Read the contents of a JWT on the device.' },
+    steps: { ja: ['JWT を貼ります。', '「中身を読む」を押します。', 'ヘッダー・中身・期限の日時が出ます。'], en: ['Paste a JWT.', 'Click “Decode”.', 'The header, payload and expiry date appear.'] },
+  },
+  'dev-regex': {
+    name: { ja: '正規表現を試す', en: 'Regex Tester' },
+    summary: { ja: '正規表現と文字を入れると、当たった所・位置・かっこの中身を一覧で出します。文字は端末の外へ出ません。', en: 'Enter a regular expression and text to list every match with its position and capture groups. Nothing leaves your device.' },
+    purpose: { ja: '正規表現が、文字のどこに当たるかを調べる。', en: 'Find where a regular expression matches in text.' },
+    steps: { ja: ['正規表現と、試す文字を入れます。', '「当たる所を探す」を押します。', '当たった所と、かっこの中身が出ます。'], en: ['Enter a regular expression and the text to test.', 'Click “Find matches”.', 'The matches and capture groups appear.'] },
+  },
+  'dev-timestamp': {
+    name: { ja: '時刻の数字を日時にする', en: 'Unix Timestamp Converter' },
+    summary: { ja: 'Unix 時刻（秒・ミリ秒）を日時に、日時を Unix 時刻に変えます。UTC と、この端末の場所の日時の両方が出ます。', en: 'Convert Unix timestamps (seconds or milliseconds) to dates, and dates back to timestamps. Shows UTC and your local time.' },
+    purpose: { ja: 'Unix 時刻と日時を変え合う。', en: 'Convert between Unix timestamps and dates.' },
+    steps: { ja: ['Unix 時刻の数字か、日時を入れます。', '「変える」を押します。', '秒・ミリ秒・UTC・この端末の場所の日時が出ます。'], en: ['Enter a Unix timestamp or a date.', 'Click “Convert”.', 'Seconds, milliseconds, UTC and local time appear.'] },
+  },
+  'dev-uuid': {
+    name: { ja: 'UUID を作る', en: 'UUID Generator' },
+    summary: { ja: 'UUID（版 4）を、1 回で 1,000 個まで作ります。大文字・ハイフンなしも選べます。乱数は端末の中で作ります。', en: 'Generate up to 1,000 version 4 UUIDs at once, in upper or lower case, with or without hyphens. Made on your device.' },
+    purpose: { ja: 'UUID を作る。', en: 'Generate UUIDs.' },
+    steps: { ja: ['作る数と形を選びます。', '「UUID を作る」を押します。', '「全部を写す」で写します。'], en: ['Choose how many and the format.', 'Click “Generate UUIDs”.', 'Click “Copy all”.'] },
+  },
 };
 
 /**

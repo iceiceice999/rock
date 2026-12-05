@@ -1,0 +1,205 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useRef, useState } from 'react';
+import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
+import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
+import styles from './noah-unified.module.css';
+import own from './noah-pain-entrance.module.css';
+
+const EXAMPLES = [
+  '届いたSMSが詐欺かどうか分からない',
+  'スイスの取引先が本当に登記された会社か確かめたい。毎回30分かかる。月に3回くらい。',
+  'サワードウのパンを焼くたびに、粉と水の量を計算している。1回15分。',
+];
+
+/** 部品の名前を、人が読む形にする（相手の id の前置きを落とす）。 */
+const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u, '');
+
+type LedgerState = { kind: 'idle' | 'saving' | 'saved' | 'error'; text: string };
+
+/** Eve に作ってもらう相談の入口（URL には段と言語だけを載せ、困りごとの文は載せない）。 */
+const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
+
+/**
+ * 困りごとから選ぶ（task 153）。話した文から、合う部品のカードを選び、「自分でやると 1 回◯分 → この道だと◯分」を出す。
+ * 道を出すのは、この端末の中の計算（lib/eve-pain-intake.ts）。頼むのは、道具の画面で本人が押した時だけ。
+ * 声は、端末の中で聞き取れる時だけ使う（lib/mini-local-speech.ts。外の音声認識へは送らない）。
+ */
+export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
+  const [text, setText] = useState('');
+  const [asked, setAsked] = useState('');
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [installing, setInstalling] = useState(false);
+  const [ledger, setLedger] = useState<LedgerState>({ kind: 'idle', text: '' });
+  const [copied, setCopied] = useState('');
+  const speech = useRef<AbortController | null>(null);
+  const resultHeading = useRef<HTMLHeadingElement | null>(null);
+  const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer) : null), [asked, answer, cards]);
+  const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
+  const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
+
+  /** 選んだ物で道が変わった時は、押したボタンが消えるので、読む所（「道」の見出し）へ移る。 */
+  function choose(key: string | null) {
+    setAnswer(key);
+    setCopied('');
+    requestAnimationFrame(() => resultHeading.current?.focus());
+  }
+
+  function submit(value = text) {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    setAsked(trimmed);
+    setAnswer(null);
+    setLedger({ kind: 'idle', text: '' });
+    setCopied('');
+  }
+
+  /** 困りごとの文を写す（Eve の相談の欄に、本人が貼る）。写せない端末では、自分で選んで写してもらう。 */
+  async function copyPain() {
+    try { await navigator.clipboard.writeText(asked); setCopied('写しました。Eve の欄に貼ってください。'); }
+    catch { setCopied('写せませんでした。上の欄の文を選んで写してください。'); }
+  }
+
+  async function toggleVoice() {
+    if (listening) { speech.current?.abort(); speech.current = null; setListening(false); return; }
+    setVoiceError('');
+    const controller = new AbortController();
+    speech.current = controller;
+    try {
+      const browser = window as unknown as { SpeechRecognition?: LocalSpeechConstructor };
+      await startMiniLocalSpeech(browser.SpeechRecognition, controller.signal,
+        (heard) => setText((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${heard}`.slice(0, EVE_PAIN_MAX_CHARS)),
+        (message) => { setVoiceError(message); setListening(false); });
+      if (!controller.signal.aborted) setListening(true);
+    } catch (reason) {
+      setVoiceError(reason instanceof Error ? reason.message : '声の入力を始められません。');
+      setListening(false);
+    }
+  }
+
+  /** 本人が押した時だけ、Chrome に日本語の端末内の聞き取りのデータを入れてもらう（話した音声は外へ出ない）。入ったら、そのまま聞き始める。 */
+  async function installVoice() {
+    setInstalling(true);
+    const result = await installMiniLocalSpeech((window as unknown as { SpeechRecognition?: LocalSpeechConstructor }).SpeechRecognition);
+    setInstalling(false);
+    if (result === 'installed') { setVoiceError(''); await toggleVoice(); return; }
+    setVoiceError(result === 'unsupported' ? 'このブラウザーでは、日本語の音声データを入れられません。文字で書いてください。' : '日本語の音声データを入れられませんでした。通信とブラウザーの設定を確かめて、もう一度押してください。');
+  }
+
+  async function record(accepted: boolean) {
+    if (!plan?.chosen) return;
+    const capability = noahPartCapability(plan.chosen);
+    if (!capability) return;
+    setLedger({ kind: 'saving', text: '記録しています…' });
+    try {
+      const profile = await fetch('/api/noah/profile', { headers: { Accept: 'application/json' } });
+      const scope = profile.ok ? ((await profile.json()) as { ownerScope?: string | null }).ownerScope ?? null : null;
+      if (!scope) { setLedger({ kind: 'error', text: '記録するには、Noah を開き直してから、もう一度押してください。' }); return; }
+      const response = await fetch('/api/noah/pain-ledger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Rock-Owner-Scope': scope },
+        body: JSON.stringify({ want: capability.produces, routeKey: evePainCardKey(plan.chosen), accepted, expectedMinor: 0 }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setLedger(response.ok
+        ? { kind: 'saved', text: accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。' }
+        : { kind: 'error', text: body.error ?? '記録できませんでした。少し待ってから、もう一度押してください。' });
+    } catch {
+      setLedger({ kind: 'error', text: '記録できませんでした。通信を確かめてから、もう一度押してください。' });
+    }
+  }
+
+  return <main className={styles.page}>
+    <Link className={styles.back} href="/noah">Noahに戻る</Link>
+    <header className={styles.heading}><h1>困りごとから選ぶ</h1></header>
+    <p className={own.lead}>困っている事を、話すか書いてください（1 分ほど、{EVE_PAIN_MAX_CHARS.toLocaleString('ja-JP')} 文字まで）。合う道具と、自分でやるより得かどうかを出します。道を出すのはこの端末の中の計算で、頼むのは、道具の画面であなたが押した時だけです。</p>
+    <div className={styles.groups}>
+      <section className={styles.task} aria-labelledby="pain-input">
+        <h2 id="pain-input">困っている事</h2>
+        <form className={own.form} onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <label className={own.field}>
+            <span className={own.hint}>誰が・いつ・何に困るか。自分でやると 1 回何分か、月に何回か、自分でやりたい事があれば、それも。</span>
+            <textarea value={text} maxLength={EVE_PAIN_MAX_CHARS} rows={4} onChange={(event) => setText(event.target.value)}
+              placeholder="例：届いたSMSが詐欺かどうか分からない" />
+          </label>
+          <div className={own.count} aria-live="polite">{text.length} / {EVE_PAIN_MAX_CHARS}</div>
+          <div className={styles.actions}>
+            <button type="submit" className={styles.primary} disabled={!text.trim()}>道を出す</button>
+            <button type="button" className={styles.secondary} onClick={() => void toggleVoice()} aria-pressed={listening}>{listening ? '声を止める' : '声で入れる'}</button>
+          </div>
+          {voiceError && <p role="alert" className={styles.error}>{voiceError}</p>}
+          {/未準備/u.test(voiceError) && <div className={styles.actions}>
+            <button type="button" className={styles.secondary} disabled={installing} onClick={() => void installVoice()}>{installing ? '音声データを入れています…' : '日本語の音声データを入れる'}</button>
+          </div>}
+          {installing && <output className={own.small}>Chrome が、聞き取りのデータをこの端末に入れています。数分かかることがあります。話した音声は端末の外へ出ません。</output>}
+          <p className={own.small}>声は、この端末の中で聞き取れる時だけ使います。録音や、外の音声認識への送信はしません。</p>
+        </form>
+        <div className={own.examples} aria-label="例">
+          {EXAMPLES.map((example) => <button key={example} type="button" className={own.example} onClick={() => { setText(example); submit(example); }}>{example}</button>)}
+        </div>
+      </section>
+
+      {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
+        <h2 id="pain-result" ref={resultHeading} tabIndex={-1}>道</h2>
+        {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）。</p>}
+        {plan.declined && <div className={own.declined}>
+          <p className={own.lead}>合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。</p>
+          <div className={styles.actions}>
+            <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>
+            <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
+            <button type="button" className={styles.secondary} onClick={() => choose(null)}>候補に戻る</button>
+          </div>
+          {copied && <output className={own.small}>{copied}</output>}
+        </div>}
+        {plan.question && <fieldset className={own.question}>
+          <legend>{plan.question.text}</legend>
+          <p className={own.small}>答えで、使う道具が変わります。</p>
+          {plan.question.options.map((option) => <button key={option.key} type="button" className={option.key === EVE_PAIN_NONE ? own.none : own.option} onClick={() => choose(option.key)}>{option.label}</button>)}
+        </fieldset>}
+        {plan.chosen && <article className={own.route}>
+          <p className={own.pain}>{plan.chosen.pain}</p>
+          <dl className={own.facts}>
+            <div><dt>使う道具</dt><dd>{serverLabel(plan.chosen)}（{plan.chosen.tool}）</dd></div>
+            {plan.inputs.length > 0 && <div><dt>入れる物</dt><dd>{plan.inputs.join('・')}</dd></div>}
+            <div><dt>確かめられる点</dt><dd>{plan.chosen.evidence ?? '書かれていません。成果を見て、本人が確かめてください。'}</dd></div>
+            <div><dt>本番で動いた日</dt><dd>{plan.chosen.ranAt}</dd></div>
+          </dl>
+          {plan.verdictLine && <p className={own.verdict} data-mvp={plan.mvp === null ? 'unknown' : String(plan.mvp)}>{plan.verdictLine}</p>}
+          {plan.defaulted.map((line) => <p key={line} className={own.small}>{line}</p>)}
+          <div className={styles.actions}>
+            <Link className={styles.primary} href={noahReadyDetailHref(plan.chosen.server, { tool: plan.chosen.tool })}>この道具の画面を開く</Link>
+          </div>
+          <p className={own.small}>開いただけでは、何も頼みません。道具の画面で入力を確かめてから、あなたが押した時だけ頼みます。</p>
+          <div className={own.ledger}>
+            <p>使ってみて、困りごとは消えましたか？</p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.secondary} disabled={ledger.kind === 'saving'} onClick={() => void record(true)}>消えた</button>
+              <button type="button" className={styles.secondary} disabled={ledger.kind === 'saving'} onClick={() => void record(false)}>消えなかった</button>
+            </div>
+            {ledger.kind === 'error' && <p role="alert" className={styles.error}>{ledger.text}</p>}
+            {(ledger.kind === 'saved' || ledger.kind === 'saving') && <output className={own.saved}>{ledger.text}</output>}
+            <p className={own.small}>記録するのは、困りごとの種類・使った道・消えたかどうかだけです。誰の記録かは、人数を数えるためだけに使い、表には出しません。</p>
+          </div>
+        </article>}
+        {others.length > 0 && <div className={own.others}>
+          <h3>ほかの候補</h3>
+          <ul>{others.map(({ card }) => <li key={evePainCardKey(card)}><button type="button" className={own.otherButton} onClick={() => choose(evePainCardKey(card))}>{card.pain}</button></li>)}</ul>
+        </div>}
+      </section>}
+
+      <section className={styles.task} aria-labelledby="pain-list">
+        <details className={own.list}>
+          <summary><h2 id="pain-list">困りごとの一覧（{cards.length}）</h2></summary>
+          <p className={own.small}>本番で実際に動いた道具のうち、消す困りごとが書けた物だけです。押すと、その道具の画面を開きます。</p>
+          <ul>{sorted.map((card) => <li key={evePainCardKey(card)}><Link href={noahReadyDetailHref(card.server, { tool: card.tool })}>{card.pain}</Link></li>)}</ul>
+        </details>
+      </section>
+    </div>
+  </main>;
+}
