@@ -1,6 +1,13 @@
 ## 2026-12-05
 
 - Noahの札付け（task 128の残り）。task 146で動いた系列のうち、入力の要らない道具で確かめた255系列の道具の定義を握手で取り直し、札を付け、決まった規則の確かめ役（`lib/noah-label-rule-verifier.ts`）で照らして、0060の表の形の手元の台帳に保存した。札が付いたのは255系列のうち24系列（9.4%）の30道具（検査は通ったが根拠が偶然の場所にあった14個は、札付け役が取り下げた）。全部の道具に札が揃って図が出る系列は0。札のある行の写しは`data/noah-tool-labels.json`、命令は`scripts/noah-label-agent-tools.mjs`（assemble-captures・ledger・precheck・export）、200系列の目視の一覧は`scripts/noah-agent-human-audit.mjs list`。146が入力の表で動かした52系列の札付けと、本番D1・公開は未実施（[PR #223](https://github.com/iceiceice999/rock/pull/223)）。
+- Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（PR 番号は作成後に記入）。
+- Noah 意図マッチ（Ask 入口）の参照実装と統合方針を足した。本人が Noah に預けた言葉から負（topic）を読み、棚のエージェントを理由つきで出す決定論のマッチャ（`lib/noah-intent-match.ts`）と、学習を棚に入れず個人化フィードに限る方針（`docs/noah/intent-match.md`）。棚（`lib/noah-shelf.ts`）のランキングには触れていない。（[PR #217](https://github.com/iceiceice999/rock/pull/217)）
+- みんなの計算: ブラウザーで参加した端末を次の参加でも使い、やめても登録と実績が残るようにした（「提供を停止」で終える）。本文が読めない応答は失敗として扱う。task 一覧で2つあった task 156 の行を、新しい状態の1行にまとめた（`components/noah-compute-pool.tsx`・`lib/noah-compute-pool-browser.ts`・`codex/tasks/00-index.md`、[PR #219](https://github.com/iceiceice999/rock/pull/219)）。
+- Noah の願いの入口の task を、157（どこでも自動入力）と番号がぶつかったため 171 に変えた（`codex/tasks/171-noah-wish-home.md`、PR #192）
+- Noahのホームに願いの入口（なにがほしい？）、その場で答える小さなAgent 12個、スマホの全画面の並び、係の顔と性格を追加。設計書とサービス文書を追加（task171、[PR #192](https://github.com/iceiceice999/rock/pull/192)）。
+- task の番号の重なりを直した。Agent のキャラクターを 150 → 170 に変え（150 はプロフィールカード）、`codex/tasks/00-index.md` で 2 行あった 156 の古い行を消した（`codex/tasks/170-noah-agent-characters.md`、PR #215）
+- Noah の仕入れを「表の検索に出てこない埋もれた合法供給」まで広げる、ソースの静的な安全・品質ゲートの参照実装を `scripts/noah-harvest/` に追加した。候補のコードを実行せずに走査して accept/review/reject に分け、通った物だけ系統付きでカタログに載せる。設計書は `docs/services/noah-harvest-gate.md`、検証は `npm run noah:harvest:check`（[PR #209](https://github.com/iceiceice999/rock/pull/209)）。
 - 困りごとから選ぶ入口（task 153、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。棚の GitHub の 534 件は公開の状態だけを読んだ（見つからない 2 件。動かす検査はまだ）。外で広く使われているエージェント 100 個の調べ（task 154）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)。枝 `claude/noah-ceo-20261204` の 13 コミットを、本人の指示で PR を通さず main へ直接 push した（2026-12-05）。公開の前）。
 - みんなの計算の Android の手順の task を、156（会社で受ける根拠）と番号がぶつかったため 172 に変えた（`codex/tasks/172-compute-pool-android.md`、PR #208）
 - Noah の Agent 一つ一つに、分野の色が付いたキャラクター（人・ロボット・動物・物）を Agent の id から自動で決める式と、その 6 秒のループ動画と GIF を本人の Mac で軽い蒸留モデル（FastMetal-1.3B-QAD）で作る道具・Mac に入れる道具・Agent を作る時のつなぎを足した。設計書は `docs/services/noah-agent-character.md`。本物のモデルでの生成はまだ 0 本で、Mac への導入は本人の許可待ち（task 150、[PR #210](https://github.com/iceiceice999/rock/pull/210)）。
@@ -13,6 +20,8 @@
 
 ## 2026-12-04
 
+- Noahの分野の分け方を直した。本番の一覧の「いろいろ」は41%（3,829件中1,585件）から18%（672件）になる見込み。分野「アシスタント・操作」を足し、台帳786件は人が付けた分野を使い、どこにでも出る語は半分の重さで数える。成人向け・無検閲・顔の差し替えの物は、18歳以上の区切りと同じ判定（`lib/noah-adult.ts`）で「いろいろ」に入れる（`lib/noah-pins.ts`）。Agentの種類と利用の集計を、運営の画面 `/noah/review/stats` と `GET /api/noah/stats`（審査者だけ）に足した。使った人は審査者・アカウントの人・ブラウザだけの人に分けて数える（[PR #216](https://github.com/iceiceice999/rock/pull/216)）。
+- Noahの右上に残りの枠の円を置き、押すと利用状況の管理画面の一番上の「残りの枠」を開くようにした。数は止める所（無料クラウドの受付・eSIM専用クラウドの料金と上限・接続の上限）と同じ式で出し、新しい上限は作らない（[spec-129](docs/noah/spec-129-usage-ring.md)、ブランチ `claude/noah-usage-ring-20261204` を本人の指示で main へ直接 push）。
 - task 146 のつながらなかった道具 6 件を 6 時間あけて確かめ直し、6 件とも同じ結果だった（4 件は直接はつながり Noah 経由ではつながらない）。毎日の確かめに、休んでいる Space が起きるのを待つ手順を足し、朝に落ちていた AG0574 を「利用可能」へ戻した（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #211](https://github.com/iceiceice999/rock/pull/211)）。
 - Noahの登録Agentを Noah の外でも使うための中核（どこでも自動入力: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き）と設計、PC の Chrome の拡張機能の試作（欄の下の候補・送らずに離れたフォームは確かめてから覚える）を追加。分かれた欄は組ごとに決め、番号の全体を小さな箱に入れない。iPhone・Android の部品は本人の回答の後（task157、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。
 - みんなの計算（参加型計算の作り直し）。計算枠の台帳・おすそわけ・みんなのタンク・ロットの配布・持ち主の違う端末2台の一致による検収・見本ロット・Mac/Linuxとブラウザーの参加プログラム・画面・受付を止めて片付ける `drain` と、eSIMから余りを送るまでの設計書を追加（`docs/noah/compute-pool-design.md`、試験44件と30人40台の模擬が合格。既定は閉、実機は未。ブランチ `claude/shared-compute-pool-20261204`、[PR #208](https://github.com/iceiceice999/rock/pull/208)）。

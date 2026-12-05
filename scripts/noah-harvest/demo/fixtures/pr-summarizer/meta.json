@@ -1,0 +1,6 @@
+{
+  "title": "PR Summarizer",
+  "description": "GitHubのプルリクエストを読み、変更点を箇条書きで要約する開発支援エージェント",
+  "license": "MIT",
+  "tags": ["development", "code-review", "github"]
+}
