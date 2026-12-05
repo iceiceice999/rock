@@ -18,10 +18,6 @@ function feedScreen(options) {
   const ui = screen({...options,
     fetch: async request => {
       if (request.url === '/api/noah/combinations') return { body: [] };
-      if (request.url === '/api/noah/polls/motor') {
-        assert.equal(request.method, 'GET', 'opening the catalog must never vote');
-        return { body: { counts: { use: 0, depends: 0, skip: 0 }, choice: null, signedIn: false } };
-      }
       if (request.url === '/api/noah/profile/companion') {
         assert.equal(request.method, 'GET', 'opening the catalog must never draw a companion');
         return { body: { ownerScope: 'test-owner', available: true, companion: { id: 'fixture-instance', characterId: 'mugi' } } };
@@ -113,7 +109,7 @@ void test('catalog cards appear once with or without an available featured job',
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/polls/motor', '/api/noah/profile/companion'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion'].includes(call.url))));
   }
 });
 
@@ -169,7 +165,7 @@ void test('all unavailable and a failed lookup both preserve exploration and sav
     assert.equal(ui.calls.some(call => call.url === '/api/noah/profile/companion'), false);
     assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
     assert.equal(home.find('section').filter(node => node.props['data-noah-storefront']).length, 0);
-    assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), state !== 'local');
+    assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), false);
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }
     else if (state === 'local') assert.match(home.text(), /この条件のAgentはまだありません/);
