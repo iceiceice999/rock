@@ -158,7 +158,7 @@ void test('the English Eve composer localizes controls, placeholder and examples
 void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  assert.equal(page.find('h1', 'なにが ほしい？').length, 1);
+  assert.equal(page.find('h1', 'what do u want？').length, 1);
   assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
   const example = '会議メモから担当者別のタスクを作りたい';
   await page.click(example);
@@ -166,7 +166,7 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.ok(ui.calls.every(call => call.method === 'GET'));
   await page.submit(page.find('form')[0]);
   await page.flush();
-  assert.equal(page.find('h1', 'なにが ほしい？').length, 0);
+  assert.equal(page.find('h1', 'what do u want？').length, 0);
   const picker = page.find('select').find(node => node.props.id?.startsWith('eve-build-model-'));
   assert.equal(picker.props.value, '');
   await page.change(picker, '@cf/openai/gpt-oss-120b');

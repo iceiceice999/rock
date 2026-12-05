@@ -156,7 +156,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
     const grouped = mode === 'public' && base === '/noah';
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
-    const publicPrimaryExpected = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/');
+    const publicPrimaryExpected = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && resolvedPath !== '/noah/engineering';
     const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
@@ -179,6 +179,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
+    assert.equal(shell.find('summary', '開発中のAgent').length, grouped && resolvedPath === '/noah/engineering' ? 1 : 0, pathname);
     assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
     if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
       ['学ぶ', '/noah/learn'],

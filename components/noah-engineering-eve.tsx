@@ -140,6 +140,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     })().catch(() => { if (!controller.signal.aborted) setError('Eveに接続できません。接続を確認して画面を読み直してください。'); });
     return () => { mounted.current = false; controller.abort(); };
   }, [starter]);
+  const resumedDesign = useRef('');
+  useEffect(() => {
+    const hash = window.location.hash;
+    const id = chat?.messages.find(message => message.plan && hash === '#eve-imported-' + message.id)?.id;
+    if (!id || resumedDesign.current === id) return;
+    resumedDesign.current = id;
+    document.getElementById('eve-imported-' + id)?.focus();
+  }, [chat]);
   function editDraft(value: string) {
     if (!current.current) editedWhileOpening.current = true;
     setDraft(value);
@@ -401,7 +409,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {(!buildLanding || importOpen) && agentLinks}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <NoahTiger />
-      <h1>{t('なにが ほしい？')}</h1>
+      <h1>what do u want？</h1>
       <p>{t('話すか、書くだけ。EveがAgentの設計を手伝います。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>

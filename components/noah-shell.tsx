@@ -24,6 +24,7 @@ import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
 import { announceNoahSearch } from './noah-live-search';
+import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
@@ -81,6 +82,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
   const showPublicNavigation = groupedMenu && !profilePage;
+  const evePage = pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/');
   const publicNavigation = [
     { href: '/noah/learn', label: '学ぶ', current: pathname === '/noah/learn' },
   ];
@@ -136,7 +138,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+        {showPublicNavigation && evePage && <NoahEveDevelopment />}
+        {showPublicNavigation && !evePage && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
         </nav>}
         {showPublicNavigation && <NoahGlobalSearch />}

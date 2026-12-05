@@ -63,7 +63,7 @@ function harness(fetcher, search = '?launch=1', props) {
   };
 }
 
-void test('signed-out registration offers usable sign-in and retry, then loads drafts after authentication', async t => {
+void test('signed-out registration offers sign-in and retry, then links to the central drafts menu', async t => {
   let authenticated = false;
   const h = harness(async url => url === '/api/noah/agents'
     ? authenticated ? reply(200, { ownerScope: 'owner-a' }) : reply(401, { error: 'sign in' })
@@ -77,7 +77,8 @@ void test('signed-out registration offers usable sign-in and retry, then loads d
   authenticated = true; h.click('アカウントを再確認'); await h.flush();
   assert.equal(h.nodes().find(n => n.type === 'fieldset').disabled, false);
   assert.match(h.text(), /入力すると自動保存します/);
-  assert.equal(h.calls.filter(c => c.url === '/api/noah/drafts').length, 1);
+  assert.equal(h.calls.filter(c => c.url === '/api/noah/drafts').length, 0);
+  assert.ok(h.nodes().some(n => n.type === 'a' && n.props.href === '/noah/engineering#eve-development'));
   assert.ok(h.calls.every(c => !c.options?.method || c.options.method === 'GET'));
 });
 
