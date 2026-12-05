@@ -26,6 +26,8 @@
 
 [Agentのモデル選択とジャンル別データ設計](agent-models-and-data.md)では、現在の実行モデルと、7種類の仕事で材料をどんな成果に変えるかを確認できる。
 
+機器を直す Agent（task 141）は、[設計と受入](../services/noah-device-repair.md)、12 の種類の[公開の道具の台帳](device-repair-tools.md)、[DJI Mini 4 Pro の下調べ](device-repair-dji-mini-4-pro.md)、[受入の記録](device-repair-records/)。
+
 2026-11-20。[Noah の設計書（全体）](../noah-design.md) と [詳細設計書](../noah-detailed-design.md) の下の層。**作業単位 1 つ（＝ `codex/tasks/` の 1 枚＝ 1 PR）につき 1 本**で、その単位を実装するのに要る事を全部書く: 今あるコードのどこをどう変えるか、入出力の形、規則の全表、画面と文言、処理の順、試験、完了の定義。
 
 まず[Eve・Noah 図解設計書](illustrated-specifications.md)で、製品の全体設計、機能仕様と事業スキームを8枚の図でたどれる。[PDF版](../assets/noah-illustrated-specifications.pdf)
@@ -106,3 +108,4 @@
 - [154: 外で広く使われているエージェント 100 個の調べ（2026-12-04）](agent-usability-study-20261204.md)。困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個。公式の直し案 1 つ
 - [次世代設計の研究と発明案（見本帳と切替検収）](next-design-research-20261128.md)（2026-11-28。研究の報告で、中身は提案。実装仕様書ではない）
 - [Noahの監査と引き継ぎ](audit-20261204.md)（2026-12-04。本番を見た監査の全文、直した物、残り、確かめ方。PR #175）
+- [公開の判定の記録](launch-record.md)（2026-12-04。G1〜G7・版・配備の ID・migration・切り替えを 1 枚に。G4 の数え方、G2 の集計、G6 の境目、migration が途中で失敗した時の戻し方。`npm run noah:launch:record`）
