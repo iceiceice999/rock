@@ -164,18 +164,27 @@ async function render(): Promise<void> {
   const live = h('div', { 'aria-live': 'polite' });
   add(live, resultView(), waitingView());
   const pending = await pendingView();
-  app.replaceChildren(
-    h('div', { class: 'bar' }, h('h1', {}, 'Noah 自動入力（試作）'), toggle),
+  const wasOpen = app.querySelector<HTMLDetailsElement>('#site-controls')?.open ?? false;
+  const siteControls = h('details', { class: 'site-controls', id: 'site-controls' },
+    h('summary', {}, 'サイト設定'),
     h('p', { class: 'muted', id: 'site' }, host ? `このページ: ${host}` : 'ページを開いてから押してください。'),
-    settings.enabled ? h('span') : h('p', { class: 'muted' }, 'OFF の間は、入れません。覚えません。'),
     ...(supportsAuto ? [
-      h('label', { class: 'check' }, pageAutoFill, `このサイト（${host}）は、開くだけで氏名・連絡先を自動入力`),
+      h('label', { class: 'check' }, pageAutoFill, '開くだけで氏名・連絡先を自動入力'),
       h('label', { class: 'check' }, autoFill, '登録欄を選んだときにも自動入力'),
     ] : []),
     fill,
     live,
-    ...(pending ? [pending] : []),
-    h('p', {}, options),
+  );
+  siteControls.open = wasOpen || busy || result !== null;
+  app.classList.add('connection-popup');
+  app.replaceChildren(
+    h('h1', { class: 'connection-title' }, 'Nöah'),
+    h('div', { class: 'connection-panel' },
+      toggle,
+      h('p', { class: 'connection-state', role: 'status' }, settings.enabled ? 'オン' : 'オフ'),
+    ),
+    h('div', { class: 'connection-actions' }, siteControls, options),
+    ...(pending ? [h('div', { class: 'connection-pending' }, pending)] : []),
   );
 }
 
