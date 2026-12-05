@@ -190,3 +190,5 @@
 | 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | みんなの計算に iPhone のアプリで参加し、コントロールセンターでオン・オフする | 未着手 |
 
 | 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする | 未着手 |
+
+| 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | 🔶 実装・対象24試験成功。main反映、Sites公開、390px／1280px本番受入は親担当の検証待ち。 |

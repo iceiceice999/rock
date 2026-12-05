@@ -1,0 +1,86 @@
+.storefront {
+  --lime: #d5ff00;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 0 58px;
+  color: #f5f5f5;
+  background: #000;
+  color-scheme: dark;
+}
+.storefront :is(a, button):focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+.hero { position: relative; margin-bottom: 48px; }
+.guideRail { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-inline: contain; }
+.guideRail::-webkit-scrollbar { display: none; }
+.guideCard { flex: 0 0 min(512px, 72vw); min-width: 0; scroll-snap-align: start; }
+.guideMedia { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; border: 1px solid #252525; border-radius: 14px; background: radial-gradient(circle at 50% 110%, #345100, #090d05 48%, #030303 74%); }
+.guideMedia video, .guideMedia > :global(*) { width: 100%; height: 100%; }
+.guideMedia video { display: block; object-fit: cover; }
+.guideCoverLink { position: absolute; inset: 0; z-index: 1; }
+.guideFallback { display: grid; place-items: center; height: 100%; color: var(--lime); }
+.guideFallback svg { width: 54px; height: 54px; }
+.play { position: absolute; z-index: 2; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #ffffff40; border-radius: 50%; background: #050505c9; color: #fff; cursor: pointer; }
+.guideCard h2 { margin: 13px 0 2px; font-size: 18px; line-height: 1.35; }
+.guideCard h2 a { color: inherit; text-decoration: none; }
+.guideCard p { margin: 0; color: #a1a1a1; font-size: 14px; }
+.railControls { position: absolute; z-index: 3; top: -52px; right: 0; display: flex; gap: 8px; }
+.railControls button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #303030; border-radius: 50%; background: #141414; color: #f5f5f5; cursor: pointer; }
+.pricing { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 216px; margin: 0 0 60px; padding: 30px clamp(18px, 4vw, 48px); overflow: hidden; border: 1px solid #324600; border-radius: 24px; text-align: center; box-shadow: inset 0 0 28px #9acd001e, 0 0 18px #8fbf001f; }
+.pricing::before, .pricing::after { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.pricing::before { background: linear-gradient(to top, #8bd00088, transparent 46%), repeating-linear-gradient(90deg, transparent 0 9.9%, #ffffff13 10%), repeating-linear-gradient(0deg, transparent 0 27px, #ffffff13 28px); transform: perspective(420px) rotateX(58deg) scale(1.2) translateY(44%); transform-origin: bottom; }
+.pricing::after { background: radial-gradient(ellipse at 50% 115%, #8bd00088, transparent 48%); }
+.status { margin: 0 0 5px; padding: 3px 11px; border-radius: 999px; background: #e5ff4f; color: #151800; font-size: 12px; font-weight: 800; }
+.pricing h2 { margin: 0; font-size: clamp(24px, 3.2vw, 40px); line-height: 1.04; letter-spacing: -.04em; }
+.pricing h2 span, .pricing h2 strong { display: block; }
+.pricing h2 strong { color: var(--lime); font-size: 1.18em; }
+.pricing h2 small { font-size: .45em; font-weight: 700; }
+.pricing > p:not(.status) { margin: 10px 0 14px; color: #c6c6c6; font-size: 14px; }
+.pricingActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pricingActions a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 8px 20px; border: 1px solid #ffffff1c; border-radius: 12px; background: #ffffff10; color: #fff; font-weight: 750; text-decoration: none; }
+.pricingActions a:first-child { background: var(--lime); color: #111; }
+.problems, .agentShelf { margin-bottom: 58px; }
+.sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.sectionHead h2 { margin: 0; font-size: clamp(20px, 2vw, 24px); line-height: 1.2; letter-spacing: -.025em; }
+.sectionHead h2 a, .sectionHead > a { color: inherit; text-decoration: none; }
+.sectionHead > a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 14px; border-radius: 12px; background: #171717; font-size: 14px; }
+.problemGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.problemGrid a { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 6px 13px; min-height: 124px; padding: 18px; border: 1px solid #272727; border-radius: 16px; background: linear-gradient(145deg, #1a1a1a, #111); color: #f5f5f5; text-decoration: none; }
+.problemGrid svg { grid-row: 1/3; padding: 8px; box-sizing: content-box; border: 1px solid #343434; border-radius: 11px; background: #202020; }
+.problemGrid strong { align-self: end; font-size: 16px; line-height: 1.3; }
+.problemGrid span { align-self: start; display: -webkit-box; overflow: hidden; color: #9b9b9b; font-size: 13px; line-height: 1.35; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.agentRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.agentShelf[data-portrait] .agentRow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.agentRow article { min-width: 0; }
+.agentRow a { display: block; color: inherit; text-decoration: none; }
+.agentMedia { display: block; aspect-ratio: 16/9; overflow: hidden; border: 1px solid #242424; border-radius: 15px; background: #141414; }
+.agentShelf[data-portrait] .agentMedia { aspect-ratio: 9/16; }
+.agentMedia > :global(*) { width: 100%; height: 100%; }
+.agentRow strong, .agentRow small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.agentRow strong { margin-top: 10px; font-size: 16px; white-space: nowrap; }
+.agentRow small { color: #929292; font-size: 13px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .storefront { padding-top: 4px; padding-bottom: 42px; }
+  .hero { margin-bottom: 36px; }
+  .railControls { display: none; }
+  .guideRail { gap: 12px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .guideCard { flex-basis: 312px; }
+  .guideCard h2 { font-size: 16px; }
+  .pricing { min-height: 216px; margin-bottom: 46px; padding: 26px 16px; border-radius: 18px; }
+  .pricing h2 { font-size: 27px; }
+  .pricingActions { width: 100%; }
+  .pricingActions a { flex: 1 1 145px; padding-inline: 12px; }
+  .problems, .agentShelf { margin-bottom: 44px; }
+  .problemGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .problemGrid a { display: flex; flex-direction: column; min-height: 142px; padding: 12px; gap: 7px; }
+  .problemGrid svg { flex: none; }
+  .problemGrid strong { margin-top: auto; font-size: 14px; }
+  .problemGrid span { font-size: 11px; }
+  .agentRow, .agentShelf[data-portrait] .agentRow { gap: 5px; }
+  .agentRow strong { margin-top: 7px; font-size: 12px; }
+  .agentRow small { font-size: 10px; }
+  .agentMedia { border-radius: 10px; }
+  .sectionHead { margin-bottom: 12px; }
+  .sectionHead h2 { font-size: 17px; }
+  .sectionHead > a { min-height: 44px; padding-inline: 9px; font-size: 12px; }
+}
+@media (max-width: 350px) { .problemGrid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .guideRail { scroll-behavior: auto; } }
