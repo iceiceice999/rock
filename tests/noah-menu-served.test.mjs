@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 import { noahManagementGroups } from '../components/noah-management-groups.ts';
-import { legacyStoreManagementHref, legacyWorkManagementHref, noahManagementHref, noahOwnerManagementItems } from '../lib/noah-management-routes.ts';
+import { legacyStoreManagementHref, legacyWorkManagementHref, noahManagementHref, noahOwnerManagementItems, noahUsageHref, NOAH_USAGE_HREF } from '../lib/noah-management-routes.ts';
 
 const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
 
@@ -40,6 +40,12 @@ void test('every management menu destination reaches the app on the public hosts
       assert.equal((await app.fetch(new Request(`https://${host}${path}`))).status, 404, path);
     }
   }
+});
+
+void test('the default cloud entry points to allowances and preserves usage filters', () => {
+  assert.equal(noahUsageHref(), NOAH_USAGE_HREF);
+  assert.equal(noahUsageHref({ view: 'invalid', scope: 'publisher', agent: 'a/b', tag: ['one', 'two'] }),
+    '/noah/manage/cloud?view=usage&scope=publisher&agent=a%2Fb&tag=one&tag=two#noah-allowances');
 });
 
 void test('old work links keep their filters and send activity to cloud management', () => {
