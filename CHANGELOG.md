@@ -1,4 +1,5 @@
 ## 2026-12-05
+- 模擬eSIMの開通から、同じ利用者がNoahにサインインして参加端末2台の検収済み成果を受け取る試験を追加（task 11、mainへ直接反映）。
 - Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
 
 - main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
