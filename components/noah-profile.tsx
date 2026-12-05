@@ -4,8 +4,7 @@ import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, UserRound, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
 import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
@@ -19,6 +18,9 @@ import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
+import NoahProfileAgents from './noah-profile-agents';
+import { NoahProfileHero } from './noah-profile-portfolio';
+import NoahProfileShare from './noah-profile-share';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
 export default function NoahProfile({ fromCompanion = false }: { fromCompanion?: boolean } = {}){
@@ -43,36 +45,13 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     </main>;
   }
   return <main className={styles.page} data-noah-profile>
-    <Link className={styles.homeLink} href={surface?.base ?? '/noah'} aria-label={t('ホーム')}>
-      <Image src="/brand/noah-icon-v2.png" width={36} height={36} alt="" unoptimized />
-    </Link>
-    <header className={styles.profileHeader}>
-      <div className={styles.avatar} aria-hidden="true">
-        {state.profile?.avatar ? (
-          /* oxlint-disable-next-line next/no-img-element -- The owner-only JPEG is stored as a bounded data URL. */
-          <img src={state.profile.avatar} alt="" />
-        ) : displayName ? Array.from(displayName)[0] : <UserRound size={32} />}
-      </div>
-      <div className={styles.profileIdentity}>
-        <h1>{t('プロフィール')}</h1>
-        {displayName && <p dir="auto">{displayName}</p>}
-      </div>
-      <div className={styles.profileActions}>
-        {state.profile?.available && <button type="button" className={styles.appearanceToggle} aria-expanded={editingAppearance} aria-controls="profile-appearance" onClick={() => setEditingAppearance(open => !open)}>
-          <Pencil size={15} aria-hidden="true" />{t('プロフィールを編集')}
-        </button>}
-      </div>
-    </header>
-    {usageMeter && resetTime && <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
-      <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
-      <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
-    </Link>}
-    {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
-      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
-      <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
-    </aside>}
+    <NoahProfileHero displayName={displayName} avatar={state.profile?.avatar} homeHref={surface?.base}>
+      {state.profile?.available && <button type="button" className={styles.appearanceToggle} aria-expanded={editingAppearance} aria-controls="profile-appearance" onClick={() => setEditingAppearance(open => !open)}>
+        <Pencil size={15} aria-hidden="true" />{t('プロフィールを編集')}
+      </button>}
+    </NoahProfileHero>
     {editingAppearance && state.profile?.available && <NoahProfileAppearance
-      key={state.profile.ownerScope}
+      key={`appearance:${state.profile.ownerScope}`}
       profile={state.profile}
       busy={state.busy}
       error={state.error}
@@ -84,6 +63,24 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
+    {state.profile && <NoahProfileAgents key={`agents:${state.profile.ownerScope}`} ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+    {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
+      ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
+    <div className={styles.profileLinks}>
+      <Link href="/noah/engineering" className={styles.usageSummary}>
+        <p>{t('自分のAgentを作る')}</p><Plus size={17} aria-hidden="true" />
+      </Link>
+      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
+        {usageMeter && resetTime ? <>
+          <p>{t('今日の無料クラウド枠の残り')} <strong>{noahAllowancePercent((usageMeter.limit - usageMeter.used) / usageMeter.limit, locale)}</strong></p>
+          <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
+        </> : <p>{t('利用状況・クラウド')}</p>}
+      </Link>
+    </div>
+    {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
+      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
+      <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
+    </aside>}
   </main>;
 }
 

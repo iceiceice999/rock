@@ -98,6 +98,7 @@ void test('the English Eve composer localizes controls, placeholder and examples
   assert.match(page.text(), /What kind of agent would you like to build/);
   assert.equal(page.find('textarea')[0].props.placeholder, 'Describe what you want to do or change');
   assert.equal(page.find('button', 'New conversation').length, 1);
+  assert.equal(page.find('button', 'Send').length, 1);
   const example = 'Turn meeting notes into tasks grouped by assignee';
   await page.click(example);
   assert.equal(page.find('textarea')[0].props.value, example);

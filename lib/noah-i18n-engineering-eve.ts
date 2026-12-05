@@ -142,6 +142,7 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "この設計案だけをクラウドに保存し、コード・接続先の設定へ進みます。会話履歴は送りません。": ["Save only this design to the cloud to continue configuring code and connections. Your conversation stays on this device."],
   "Eveが考えています…": ["Eve is thinking…"],
   "この相談をクラウドへ送信してよいですか？": ["Send this conversation to the cloud?"],
+  "相談を送信": ["Send", "发送咨询", "상담 보내기", "Enviar consulta", "إرسال الاستشارة"],
   "確認して送信": ["Confirm and send"],
   "編集に戻る": ["Back to editing"],
   "やりたいこと、変えたいところを書いてください": ["Describe what you want to do or change"],
