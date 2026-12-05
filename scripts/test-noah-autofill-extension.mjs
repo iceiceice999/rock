@@ -291,7 +291,7 @@ try {
   const powerURL = 'https://avoado.si/api/noah/profile/agent-power';
   await context.route(powerURL, powerRoute);
   popup = await openPopup(await tabIdOf('https://forms.example.test/signup'));
-  await popup.route(powerURL, powerRoute);
+  await popup.route(powerURL, route => route.fulfill({ status: 401 }));
   await popup.getByRole('button', { name: '接続したAgentも管理' }).click();
   await popup.getByText('接続したAgentのみオン').waitFor();
   assert.equal(writes, 0);

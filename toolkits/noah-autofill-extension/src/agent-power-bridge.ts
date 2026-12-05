@@ -10,14 +10,19 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     return;
   }
   const scope = readOwnerScope(input?.ownerScope);
-  if (input?.type !== 'noah:agent-power-write' || !scope || !Number.isSafeInteger(input.revision) || typeof input.paused !== 'boolean') return;
+  const read = input?.type === 'noah:agent-power-read' && (input.ownerScope === undefined || scope !== null);
+  const write = input?.type === 'noah:agent-power-write' && scope && Number.isSafeInteger(input.revision) && typeof input.paused === 'boolean';
+  if (!read && !write) return;
+  const headers = new Headers();
+  if (scope) headers.set(OWNER_SCOPE_HEADER, scope);
+  if (write) headers.set('Content-Type', 'application/json');
   void fetch('/api/noah/profile/agent-power', {
-    method: 'POST',
+    method: write ? 'POST' : 'GET',
     credentials: 'same-origin',
     cache: 'no-store',
     redirect: 'error',
-    headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
-    body: JSON.stringify({ revision: input.revision, paused: input.paused }),
+    headers,
+    body: write ? JSON.stringify({ revision: input.revision, paused: input.paused }) : undefined,
     signal: AbortSignal.timeout(5_000),
   }).then(async response => reply(response.ok ? await response.json() : null)).catch(() => reply(null));
   return true;

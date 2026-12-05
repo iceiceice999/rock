@@ -244,3 +244,15 @@ void test('browser private intake allows only its exact customer methods and UUI
   for(const method of ['PUT','DELETE','PATCH'])await assert.rejects(()=>sessions.authenticate(request('/api/noah/agents',{method,cookie})),/UNAUTHORIZED/);
   await assert.rejects(()=>sessions.authenticate(request(`/api/noah/drafts/${id}`,{method:'PUT',cookie,origin:'https://other.test'})),/ORIGIN/);
 });
+
+void test('Chrome delegation power can use the existing Noah browser owner', async () => {
+  const sessions = createNoahBrowserSessions(keyset());
+  const cookie = (await sessions.issue(request())).split(';')[0];
+  const owner = await sessions.authenticate(request(undefined, { cookie }));
+  const path = '/api/noah/profile/agent-power';
+  for (const method of ['GET', 'POST']) {
+    assert.equal(await sessions.authenticate(request(path, { method, cookie })), owner);
+    await assert.rejects(sessions.authenticate(request(path, { method })), /UNAUTHORIZED/);
+  }
+  await assert.rejects(sessions.authenticate(request(path, { method: 'POST', cookie, origin: 'https://attacker.test' })), /ORIGIN/);
+});
