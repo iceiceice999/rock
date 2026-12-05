@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
 - Noahのオフライン虎ゲームを中くらい版と激ムズ版の中間に調整。ハトに当たるとゲームに赤い文字を重ね、コインを無料クラウドの月1%の加算枠につなぐ（task 100、mainへ直接反映）。
 - みんなの計算の第2段の設計書を足した（Opus への引き継ぎ）。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、稼ぎ方の今の状態、足りない物をまとめた。本人の決定を 07 に記録し、task 180〜184 を足し、task 172〜174 を直した（`docs/noah/compute-pool-always-on-20261205.md`・`docs/noah/compute-pool-design.md`・`docs/services/noah-compute-pool.md`・`codex/tasks/172〜174・180〜184`、main への直接反映）。
 - Noahの「端末・接続」を「操作の設定」に統合し、旧URLを転送（task 140、mainへ直接反映）。
