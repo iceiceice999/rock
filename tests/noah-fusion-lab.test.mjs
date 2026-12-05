@@ -31,6 +31,14 @@ function pictures(dir, names) {
 }
 const NAMED = ['01.svg', 'ushi.svg', 'tiger.svg', '卯.svg', '05_dragon.svg', 'hebi.svg', 'ウマ.svg', '08-sheep.svg', 'monkey.svg', '10.svg', 'dog.svg', 'inoshishi.svg'];
 const errorOf = async (run) => { try { await run(); } catch (error) { return error; } return null; };
+/** 文の中に、決まった並びが何回あるか（大文字と小文字は、同じ字として数える）。 */
+const count = (text, part) => text.toLowerCase().split(part).length - 1;
+/** ページの中に入れた絵のセット（window.NOAH_LAB_SET に入れた JSON の文）。入っていなければ null。 */
+function embeddedSet(html) {
+  const mark = 'window.NOAH_LAB_SET = ', start = html.indexOf(mark);
+  if (start < 0) return null;
+  return html.slice(start + mark.length, html.indexOf(';</script>', start));
+}
 /** 気を付ける事のうち、絵を縮める道具（sharp）が無い所だけで出る 1 行を除く（検査は、sharp が無い所でも同じ答えにする）。 */
 const notesOf = (built) => built.notes.filter((note) => !note.includes('sharp'));
 
@@ -112,10 +120,10 @@ void test('ページ: 式と画面の動きを、1 つの HTML にまとめる�
   assert.ok(plain.document.includes('<title>合体ラボ</title>'));
   assert.ok(plain.document.indexOf('<title>') < plain.document.indexOf('</head>'), '題と見た目は head に入る');
   assert.ok(plain.document.indexOf('<div class="wrap">') > plain.document.indexOf('<body>'));
-  assert.ok(!plain.document.includes('NOAH_LAB_SET = '));
+  assert.equal(embeddedSet(plain.document), null);
   // 外から読む script は無い（式も、画面の動きも、中に入っている）。
-  assert.ok(!/<script[^>]*\ssrc=/u.test(plain.document));
-  assert.equal(plain.document.match(/<script>/gu).length, 2);
+  // script の札は 2 つで、どちらも属性が無い（外のファイルを指す src が無い）。
+  assert.deepEqual([count(plain.document, '<script>'), count(plain.document, '<script'), count(plain.document, '</script>')], [2, 2, 2]);
   // 囲みの無い形（囲みを自分で付ける場所に載せる時）は、同じ中身で、html・head・body の札が無い。
   assert.ok(!/<html|<head>|<body>|<!doctype/u.test(plain.fragment));
   assert.ok(plain.fragment.includes('<title>合体ラボ</title>') && plain.fragment.includes('window.NoahLab = NoahLab;'));
@@ -123,9 +131,8 @@ void test('ページ: 式と画面の動きを、1 つの HTML にまとめる�
   // セットの言葉に、script を閉じる並びがあっても、ページは壊れない。
   const set = { schema: 'noah-creature-set/1', name: '</script><script>alert(1)</script>', style: '<!-- x -->', frame: 'full', base: { ushi: 'data:image/svg+xml;base64,AAAA' }, made: {} };
   const withSet = noahLabPage({ lib, set });
-  assert.equal(withSet.document.match(/<script>/gu).length, 3);
-  assert.equal(withSet.document.match(/<\/script>/gu).length, 3);
-  const json = /window\.NOAH_LAB_SET = (.*);<\/script>/u.exec(withSet.document)[1];
+  assert.deepEqual([count(withSet.document, '<script'), count(withSet.document, '</script')], [3, 3]);
+  const json = embeddedSet(withSet.document);
   assert.ok(!json.includes('<'));
   assert.deepEqual(JSON.parse(json), set);
 });
@@ -215,7 +222,7 @@ void test('作る: 絵のセットを入れたページと、絵の注文書。�
 
     // ページの中のセット: 12 枚の絵が、文字列（data:image/…）で入っている。
     const html = readFileSync(built.files.html, 'utf8');
-    const inside = JSON.parse(/window\.NOAH_LAB_SET = (.*);<\/script>/u.exec(html)[1]);
+    const inside = JSON.parse(embeddedSet(html));
     assert.deepEqual([inside.schema, inside.name, inside.style, inside.frame], ['noah-creature-set/1', '作る検査', 'flat poster', 'full']);
     assert.deepEqual(Object.keys(inside.base).sort(), [...ZODIAC].sort());
     assert.deepEqual(inside.made, {});
@@ -256,7 +263,7 @@ void test('作る: 絵のセットを入れたページと、絵の注文書。�
     const thirdNow = again.orders.find((order) => order.key === third.key);
     assert.equal(thirdNow.ready, true);
     assert.equal(thirdNow.images[0].file, join(setDir, 'made', `${second.key}.svg`));
-    const insideAgain = JSON.parse(/window\.NOAH_LAB_SET = (.*);<\/script>/u.exec(readFileSync(again.files.html, 'utf8'))[1]);
+    const insideAgain = JSON.parse(embeddedSet(readFileSync(again.files.html, 'utf8')));
     assert.deepEqual(Object.keys(insideAgain.made), [second.key]);
 
     // 言葉だけを直す（絵に出す部位を、頭だけが動物の絵の物にする）。注文は、作り直される。
@@ -270,7 +277,7 @@ void test('作る: 絵のセットを入れたページと、絵の注文書。�
     const shapes = await noahLabBuild({ out });
     assert.deepEqual(shapes.files, { html: join(out, 'index.html') });
     assert.deepEqual(readdirSync(out), ['index.html']);
-    assert.ok(!readFileSync(shapes.files.html, 'utf8').includes('NOAH_LAB_SET = '));
+    assert.equal(embeddedSet(readFileSync(shapes.files.html, 'utf8')), null);
   });
 });
 

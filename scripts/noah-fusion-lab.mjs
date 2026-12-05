@@ -24,7 +24,7 @@
  * この道具は、画像モデルを呼ばない。絵を描くと、お金がかかる。どの道具で、何枚まで描くかは、本人が決める（codex/tasks/197-noah-creature-art-sets.md）。
  */
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -51,7 +51,28 @@ const isPicture = (file) => Object.hasOwn(MIME, kindOf(file)) && !basename(file)
 const fail = (code, message) => Object.assign(new Error(message), { code });
 /** リポジトリの中の場所は、リポジトリからの道で書く。外の場所は、そのまま書く。 */
 const shown = (file) => { const rel = relative(ROOT, file); return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel.split(sep).join('/') : file; };
-const pictures = (dir) => (existsSync(dir) ? readdirSync(dir).filter((file) => isPicture(file) && statSync(join(dir, file)).isFile()).sort(noahNaturalCompare) : []);
+/**
+ * フォルダの中の、絵のファイルの名前（名前の順）。フォルダが無い時は null。
+ * 「あるか」を先に聞いてから読むと、その間に中身が替わる事がある。だから、読んでみて、無かった時だけ null を返す。
+ */
+function pictures(dir) {
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  }
+  return entries.filter((entry) => entry.isFile() && isPicture(entry.name)).map((entry) => entry.name).sort(noahNaturalCompare);
+}
+/** set.json を読む。無い時は null。こわれている時は、止まる。 */
+function readSetInfo(dir) {
+  const file = join(dir, 'set.json');
+  let text;
+  try { text = readFileSync(file, 'utf8'); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  }
+  try { return JSON.parse(text); } catch (error) { throw fail('bad-set-json', `set.json を読めません（${shown(file)}）: ${error.message}`); }
+}
 const speciesName = (species) => noahCreatureSpecies(species).name;
 
 // ---------------------------------------------------------------- 絵のセット（フォルダ）
@@ -71,20 +92,16 @@ export function noahLabSetDir(set) {
  * 見分けられない絵と、同じ動物・同じ鍵の 2 枚目は、使わない（problems に書く）。
  */
 export function noahLabReadSet(dir) {
-  if (!existsSync(dir)) throw fail('no-set', `絵のセットのフォルダがありません: ${shown(dir)}`);
-  const file = join(dir, 'set.json');
-  let info = {};
-  if (existsSync(file)) {
-    try { info = JSON.parse(readFileSync(file, 'utf8')); } catch (error) { throw fail('bad-set-json', `set.json を読めません（${shown(file)}）: ${error.message}`); }
-  }
+  if (pictures(dir) === null) throw fail('no-set', `絵のセットのフォルダがありません: ${shown(dir)}`);
+  const info = readSetInfo(dir) ?? {};
   const base = {}, made = {}, problems = [];
-  for (const name of pictures(join(dir, 'base'))) {
+  for (const name of pictures(join(dir, 'base')) ?? []) {
     const found = noahArtSpeciesOfFile(name);
     if (!found) problems.push(`base/${name}: 名前で動物を見分けられません。使いません。`);
     else if (base[found.species]) problems.push(`base/${name}: ${speciesName(found.species)} の絵は、もうあります（${basename(base[found.species])}）。使いません。`);
     else base[found.species] = join(dir, 'base', name);
   }
-  for (const name of pictures(join(dir, 'made'))) {
+  for (const name of pictures(join(dir, 'made')) ?? []) {
     const key = /look-[0-9a-f]{12}/u.exec(name)?.[0];
     if (!key) problems.push(`made/${name}: 名前に姿の鍵（look-…）がありません。使いません。`);
     else if (made[key]) problems.push(`made/${name}: 同じ姿の絵が、もうあります（${basename(made[key])}）。使いません。`);
@@ -107,8 +124,8 @@ export function noahLabReadSet(dir) {
  */
 export function noahLabImportSet({ dir, from, byOrder = false, name, style, rights, frame }) {
   const source = resolve(from);
-  if (!existsSync(source) || !statSync(source).isDirectory()) throw fail('no-from', `--from のフォルダがありません: ${from}`);
   const files = pictures(source);
+  if (files === null) throw fail('no-from', `--from のフォルダがありません: ${from}`);
   if (!files.length) throw fail('no-pictures', `--from のフォルダに、絵（${Object.keys(MIME).join('・')}）がありません: ${from}`);
   const assignment = noahArtAssign(files);
   if (assignment.guessed.length && !byOrder) {
@@ -118,7 +135,9 @@ export function noahLabImportSet({ dir, from, byOrder = false, name, style, righ
       '絵が、名前の順で十二支の順に並んでいる時だけ、--by-order を付けると、その順に当てます。',
     ].join('\n'));
   }
-  const before = existsSync(dir) ? noahLabReadSet(dir) : null;
+  // 今のセット（まだ無い時は null）。
+  let before = null;
+  try { before = noahLabReadSet(dir); } catch (error) { if (error.code !== 'no-set') throw error; }
   const clash = Object.keys(assignment.picks).filter((species) => before?.base[species]);
   if (clash.length) {
     throw fail('set-has-pictures', `このセット（${shown(dir)}）には、もう ${clash.map(speciesName).join('・')} の絵があります。絵を入れ替える時は、新しい名前のセットにしてください（例: ${basename(dir)}-2）。前のセットの絵は、そのまま残ります。`);
@@ -137,11 +156,12 @@ export function noahLabImportSet({ dir, from, byOrder = false, name, style, righ
 
 /** set.json の言葉（呼び名・絵の出どころ・絵の様子・絵に出す部位）を書く。渡した物だけを直す。無ければ作る。 */
 export function noahLabWriteSetInfo(dir, changes) {
-  if (!existsSync(dir)) throw fail('no-set', `絵のセットのフォルダがありません: ${shown(dir)}`);
-  const file = join(dir, 'set.json');
-  const info = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: basename(dir), rights: '', style: '', frame: 'full' };
+  const info = readSetInfo(dir) ?? { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: basename(dir), rights: '', style: '', frame: 'full' };
   Object.assign(info, Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)));
-  writeFileSync(file, `${JSON.stringify(info, null, 2)}\n`);
+  try { writeFileSync(join(dir, 'set.json'), `${JSON.stringify(info, null, 2)}\n`); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw fail('no-set', `絵のセットのフォルダがありません: ${shown(dir)}`);
+    throw error;
+  }
   return info;
 }
 
@@ -398,7 +418,9 @@ export async function noahLabCheck({ html, out, widths = [390, 1280] }) {
 // ---------------------------------------------------------------- 入口
 
 function openInBrowser(file) {
-  const [command, args] = process.platform === 'darwin' ? ['open', [file]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', file]] : ['xdg-open', [file]];
+  // どの OS でも、シェルを通さずに、開く道具へファイルの場所だけを渡す。
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer.exe' : 'xdg-open';
+  const args = [file];
   return new Promise((done) => {
     const child = spawn(command, args, { detached: true, stdio: 'ignore' });
     child.on('error', () => done(false));
@@ -422,7 +444,7 @@ async function main() {
     set: values.set, from: values.from, byOrder: values['by-order'], name: values.name, rights: values.rights, style: values.style, frame: values.frame,
     out: values.out ? resolve(values.out) : NOAH_LAB_OUT,
   });
-  console.log(`合体ラボを作りました: ${shown(result.html)}（${megabytes(statSync(result.html).size)}）`);
+  console.log(`合体ラボを作りました: ${shown(result.html)}（${megabytes(Buffer.byteLength(result.page.document))}）`);
   if (result.imported) {
     console.log('取り込んだ絵:');
     for (const item of result.imported.copied) console.log(`  ${speciesName(item.species)} ← ${item.from} → ${item.to}${item.guessed ? '（名前の順で当てた。絵を見て確かめる）' : ''}`);
