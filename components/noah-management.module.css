@@ -75,6 +75,114 @@
 .usagePanel label { display: flex; justify-content: space-between; gap: 10px; }
 .usagePanel meter { width: 100%; accent-color: var(--noah-theme-accent, #b14e12); }
 
+/* 残りの枠（docs/noah/spec-129-usage-ring.md）。利用状況の管理画面の一番上。右上の円と同じ数を、枠ごとの大きい円で見せる。 */
+.allowances {
+  margin: 0 auto 20px;
+  max-width: 1050px;
+  padding-inline: 16px;
+  scroll-margin-top: 88px;
+}
+.allowancesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-block-end: 12px;
+}
+.allowancesHead h2 { margin: 0; font-size: 1.25rem; }
+.allowancesHead time { color: var(--noah-theme-muted, #71717a); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.allowancesHead button,
+.allowancesMessage button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--noah-theme-line, #e7e4eb);
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.allowancesHead button { margin-inline-start: auto; }
+.allowancesHead button:hover,
+.allowancesMessage button:hover { background: var(--noah-theme-raised, #fff8f1); }
+.allowancesMessage { display: block; margin: 8px 0; color: var(--noah-theme-muted, #65616a); font-size: 0.875rem; }
+.allowancesMessage a { display: inline-flex; align-items: center; min-height: 44px; }
+.allowanceList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* 日本語を文節で折り返す（対応するブラウザだけ。Chrome 119 以降）。 */
+  word-break: auto-phrase;
+}
+.allowanceList > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--noah-theme-line, #e7e4eb);
+  border-radius: 16px;
+  background: var(--noah-theme-panel, #fff);
+}
+.allowanceList > li[data-primary] { border-color: var(--noah-theme-link, var(--noah-action, #a14206)); box-shadow: inset 0 0 0 1px var(--noah-theme-link, var(--noah-action, #a14206)); }
+.allowanceHead {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-block-end: 10px;
+}
+/* 共通の円（noah-service-shell.module.css の .usageDial は 30px）より強く、ここでは大きくする。 */
+.allowanceHead > .allowanceDial { width: 76px; height: 76px; }
+.allowanceHead h3 { margin: 0; font-size: 0.9375rem; font-weight: 650; }
+.allowanceStatus { margin: 2px 0 0; font-size: 1.375rem; font-weight: 750; line-height: 1.3; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.allowanceList > li[data-tone='low'] .allowanceStatus { color: var(--noah-theme-warning, #9a5b00); }
+.allowanceList > li[data-tone='out'] .allowanceStatus { color: var(--noah-theme-danger, #b42318); }
+.allowanceMeta { margin: 0; color: var(--noah-theme-muted, #65616a); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.allowanceNote {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--noah-soft, #fff1e2);
+  font-size: 0.8125rem;
+}
+.allowanceAbout { margin: 10px 0 0; color: var(--noah-theme-muted, #65616a); font-size: 0.8125rem; }
+.allowanceFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block-start: auto; padding-block-start: 6px; }
+/* 色は Noah の共通の決まり（.shell a は文字の色）に合わせ、太字と矢印で押せる事を示す。 */
+.allowanceFoot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.allowanceFoot a:dir(rtl) svg { transform: scaleX(-1); }
+.allowanceBadge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  background: var(--noah-soft, #fff1e2);
+  color: var(--noah-ink, #913c04);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+@media (max-width: 520px) {
+  .allowanceList > li { padding: 14px; }
+  .allowanceHead { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+  .allowanceHead > .allowanceDial { width: 64px; height: 64px; }
+  .allowanceStatus { font-size: 1.25rem; }
+}
+
 .status { max-width: 44rem; }
 .status h2 { margin-block-start: 0; }
 .status output { display: block; margin-block: 12px; }
