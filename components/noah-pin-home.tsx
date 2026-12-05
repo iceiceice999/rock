@@ -25,6 +25,8 @@ import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
 import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
+import NoahStorefront from './noah-storefront';
+import type { NoahProblemFilter } from '@/lib/noah-storefront';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
 const mobileQuery = '(max-width: 600px)';
@@ -75,15 +77,28 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   function chooseSource(value:string){
-    setSource(value);
-    const url=new URL(window.location.href);url.searchParams.set('collectionSource',value);
+    setSource(value);setTopic('');
+    const url=new URL(window.location.href);
+    if(value)url.searchParams.set('collectionSource',value);else url.searchParams.delete('collectionSource');
+    url.searchParams.delete('collectionTopic');
     window.history.replaceState(window.history.state,'',url);
   }
   function chooseTopic(value:string){
-    setTopic(value);
+    setTopic(value); if(value)setSource('');
     const url=new URL(window.location.href);
-    if(value) url.searchParams.set('collectionTopic',value); else url.searchParams.delete('collectionTopic');
+    if(value){url.searchParams.set('collectionTopic',value);url.searchParams.delete('collectionSource');}
+    else url.searchParams.delete('collectionTopic');
     window.history.replaceState(window.history.state,'',url);
+  }
+  function chooseStoreFilter(filter: NoahProblemFilter){
+    const nextSource=filter.source??'',nextTopic=filter.topic??'';
+    setSource(nextSource);setTopic(nextTopic);
+    const url=new URL(window.location.href);
+    url.searchParams.delete('collectionSource');url.searchParams.delete('collectionTopic');
+    if(nextSource)url.searchParams.set('collectionSource',nextSource);
+    if(nextTopic)url.searchParams.set('collectionTopic',nextTopic);
+    url.hash='noah-collection';window.history.replaceState(window.history.state,'',url);
+    requestAnimationFrame(()=>document.getElementById('noah-collection')?.focus());
   }
   useEffect(()=>{
     const restore=()=>{
@@ -176,6 +191,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const loadedItems = current?.page?.items ?? [];
   const items = adultAllowed ? loadedItems : loadedItems.filter(item => !noahAdultCard(item));
   const hiddenAdult = loadedItems.length - items.length;
+  const storeHome = showFirstJobs && !searchQuery && !source && !topic;
   const mobileFeatured = featured && mobile ? [
     featuredCard('noah-revenue-pack', '収益業務パック', '商品設計、納品サンプル、提案書を3つの担当で作る', packHref),
     ...revenueCards.map(({ item, href }) => ({
@@ -232,8 +248,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         {mobileHome && phone && !searchQuery && wishHome && !singleCard &&
           <button type="button" onClick={() => changeHomeLayout(true)}>{t('なにが ほしい？')}</button>}
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
-        {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{t(label)}</button>)}
-        {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>{chooseSource('');chooseTopic(id);}}>{t(label)}</button>)}
+        {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>chooseSource(value)}>{t(label)}</button>)}
+        {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>chooseTopic(id)}>{t(label)}</button>)}
       </div>
       <details className={styles.timelineOptions}>
         <summary aria-label={t('一覧の表示設定')}>＋</summary>
@@ -258,8 +274,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const feedEnd = current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && ordered.length === 0 && !current.error) ? t('読み込み中…') : mobile ? t('ここまで見ました。続きを読み込んでいます…') : ''}</output>;
   const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
-  {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
-  <section id="noah-collection" className={styles.home} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
+  {!controlsInPopover && companion && !storeHome && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
+    {storeHome && <NoahStorefront cards={items} params={Object.fromEntries(params)} onChoose={chooseStoreFilter}/>}
+  <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
     {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}

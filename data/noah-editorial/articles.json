@@ -1,0 +1,220 @@
+{
+  "schema": "noah.editorial-articles/1",
+  "articles": [
+    {
+      "slug": "first-agent-from-a-problem",
+      "status": "published",
+      "featured": true,
+      "category": "guides",
+      "title": { "ja": "困りごとから、最初のAgentを見つける", "en": "Find your first Agent from a problem" },
+      "summary": { "ja": "名前を知らなくても、困っていることから候補を絞り、送信先と条件を読んでから最初の操作へ進む手順です。", "en": "Narrow the catalog from a problem, review the destination and requirements, then prepare the first action." },
+      "author": { "name": "Noah編集部", "role": "操作確認と編集" },
+      "publishedAt": "2026-12-05",
+      "updatedAt": "2026-12-05",
+      "cover": "/brand/noah-memory-today.webp",
+      "guideHref": "/noah/guides/how-to-use-noah",
+      "relatedAgent": {
+        "id": "mcp-registry:ae.brainy.tipline/gta6",
+        "name": "Tipline: unofficial GTA 6 guide",
+        "href": "/noah/ready/agent?id=mcp-registry%3Aae.brainy.tipline%2Fgta6&tool=search_gta6_guide"
+      },
+      "sections": [
+        {
+          "id": "before-you-start",
+          "title": { "ja": "始める前に", "en": "Before you start" },
+          "paragraphs": [
+            { "ja": "Noahの一覧には、接続を確認できるAgentと、公開資料から見つけたAgentが並びます。「Ready to connect」は一覧の区分であり、あなたが接続済みという意味ではありません。", "en": "Noah lists both connection-ready Agents and Agents found in public sources. “Ready to connect” is a catalog section, not proof that your browser is connected." },
+            { "ja": "閲覧しただけでは依頼を送りません。詳細で提供元、入力の送信先、必要なアカウント、料金条件を読み、接続と依頼を別々に選びます。", "en": "Opening a page does not send a request. Read the provider, data destination, account needs, and pricing before choosing connection and submission separately." }
+          ]
+        },
+        {
+          "id": "stage-one",
+          "title": { "ja": "1. 困りごとを選ぶ", "en": "1. Choose the problem" },
+          "paragraphs": [
+            { "ja": "ホームの「Start from a problem」から分野を選びます。検索語がある場合はそのまま残るので、分野と検索語を組み合わせて候補を狭められます。", "en": "Choose a field under “Start from a problem.” Existing search text stays in place, so the topic and query can narrow the same catalog together." }
+          ],
+          "steps": [
+            { "ja": "「Research」を選ぶと、URLに collectionTopic=research が入り、同じ結果を共有できます。", "en": "Choosing Research adds collectionTopic=research to a shareable URL." },
+            { "ja": "接続を確認できるものに絞る時は「Ready to connect」を選びます。", "en": "Choose Ready to connect to limit the list to connection-ready records." },
+            { "ja": "解除すると元の一覧へ戻ります。検索語は自分で消すまで残ります。", "en": "Clear the topic to return to the full list. The query remains until you clear it." }
+          ],
+          "image": "/brand/noah-social-card-orange.png",
+          "caption": { "ja": "Noahの公開用ブランド画像。実際の候補数や利用者数を画像内で主張しません。", "en": "Noah's own public brand artwork; it makes no claims about catalog or user counts." }
+        },
+        {
+          "id": "stage-two",
+          "title": { "ja": "2. 詳細で送信先を読む", "en": "2. Read the destination" },
+          "paragraphs": [
+            { "ja": "カードを開いたら、用途、提供元、接続方式、送る情報、外部費用、最後に確認した状態を順に読みます。公開資料だけを確認したAgentでは、稼働未試験や準備が必要という表示を結果と取り違えないでください。", "en": "Open a card and read its purpose, provider, connection method, transmitted data, external cost, and latest verification state. Public-source research is not the same as a successful run." }
+          ],
+          "prompt": { "ja": "GTA VI の発売情報について、出典付きの項目だけを探してください。推測は分けてください。", "en": "Find only sourced entries about GTA VI release information, and separate any uncertainty." }
+        },
+        {
+          "id": "stage-three",
+          "title": { "ja": "3. 例文を編集してから進む", "en": "3. Edit the example first" },
+          "paragraphs": [
+            { "ja": "入力例をコピーしても送信は始まりません。Agentの入力欄で固有名詞、対象期間、欲しい形式を直し、接続先と権限をもう一度確認してから依頼します。", "en": "Copying an example does not submit it. Edit names, time range, and output format in the Agent form, then recheck the destination and permissions before sending." },
+            { "ja": "途中で条件が分からなければ送信せず、ガイドへ戻れます。結果は同じ本人の「保存した成果」から開きます。", "en": "If a requirement is unclear, do not submit; return to the guide. Completed output opens from the same owner's saved results." }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "read-connection-permissions",
+      "status": "published",
+      "featured": false,
+      "category": "editorial",
+      "title": { "ja": "接続の前に、権限と送信先を読む", "en": "Read permissions and destinations before connecting" },
+      "summary": { "ja": "接続、依頼、外部アカウント、料金を一つの操作だと思わないための読み方です。", "en": "A practical way to keep connection, submission, external accounts, and pricing as separate decisions." },
+      "author": { "name": "Noah編集部", "role": "安全と操作の編集" },
+      "publishedAt": "2026-12-05",
+      "updatedAt": "2026-12-05",
+      "cover": "/brand/noah-cloud-glass.webp",
+      "guideHref": "/noah/guides/how-to-use-noah",
+      "relatedAgent": {
+        "id": "mcp-registry:ac.mizan/registry",
+        "name": "Mizan Registry",
+        "href": "/noah/ready/agent?id=mcp-registry%3Aac.mizan%2Fregistry&tool=list_sources"
+      },
+      "sections": [
+        {
+          "id": "four-decisions",
+          "title": { "ja": "四つの判断を分ける", "en": "Separate four decisions" },
+          "paragraphs": [
+            { "ja": "詳細を開く、接続する、入力を送る、外部で支払う、は別の操作です。Noahは閲覧だけでAgentを実行せず、接続後も入力欄を確認してから依頼します。", "en": "Opening details, connecting, submitting input, and paying an external service are separate actions. Noah does not run an Agent just because you viewed it." }
+          ],
+          "steps": [
+            { "ja": "提供元のhostと、入力が送られる先を確認する。", "en": "Confirm the provider host and input destination." },
+            { "ja": "read、network、external accountなど必要な権限を読む。", "en": "Read required permissions such as read, network, or external account." },
+            { "ja": "無料、従量、外部契約のどれかを確認する。", "en": "Check whether pricing is free, usage-based, or an external contract." },
+            { "ja": "実行済み、応答確認、未試験を区別する。", "en": "Distinguish a successful run, a response check, and an untested listing." }
+          ]
+        },
+        {
+          "id": "read-only-example",
+          "title": { "ja": "読み取り操作から確かめる", "en": "Start with a read-only action" },
+          "paragraphs": [
+            { "ja": "Mizan Registryの list_sources は、Mizanが参照する公開リストを読む操作です。対象の詳細で、送信先と現在の接続状態を確認してから試します。", "en": "Mizan Registry's list_sources reads the public lists Mizan uses. Review the destination and current connection state on the Agent page before trying it." }
+          ],
+          "prompt": { "ja": "対象ゲームを指定せず、参照しているリストを上位5件だけ表示してください。", "en": "Without selecting a game, show only the first five source lists." }
+        },
+        {
+          "id": "failure-return",
+          "title": { "ja": "止まった時の戻り先", "en": "Where to return after a failure" },
+          "paragraphs": [
+            { "ja": "接続失敗では入力を残して詳細へ戻り、提供元の停止、認証不足、権限変更を確認します。応答が不明な送信を自動で繰り返すと二重操作になるため、結果の状態を読んでから再試行します。", "en": "On connection failure, keep the input and return to details to check provider availability, authentication, or permission changes. Do not blindly repeat an unknown submission." }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "what-ready-to-connect-means",
+      "status": "published",
+      "featured": false,
+      "category": "development",
+      "title": { "ja": "開発ノート：Ready to connect の判定", "en": "Development note: what Ready to connect means" },
+      "summary": { "ja": "公開資料、接続確認、本人の接続、成果受領を同じ「使える」にまとめないための状態設計です。", "en": "Why public research, endpoint checks, owner connection, and received results remain separate states." },
+      "author": { "name": "Noah実装・設計", "role": "対象版と制約の記録" },
+      "publishedAt": "2026-12-05",
+      "updatedAt": "2026-12-05",
+      "cover": "/brand/noah-social-card-v1.png",
+      "guideHref": "/noah/help",
+      "relatedAgent": null,
+      "sections": [
+        {
+          "id": "state-boundaries",
+          "title": { "ja": "状態の境界", "en": "State boundaries" },
+          "paragraphs": [
+            { "ja": "Noahでは、公開資料で本体を確認した状態、接続先が応答した状態、本人が接続した状態、依頼の成果を受け取った状態を別々に保存します。カードの一語だけで後の段階へ昇格させません。", "en": "Noah stores public-source verification, endpoint response, owner connection, and received results as separate facts. A card label never promotes a record to a later state." }
+          ],
+          "steps": [
+            { "ja": "公開資料を確認：用途と配布元が分かる。稼働は未確認。", "en": "Public material checked: purpose and source are known; runtime is not." },
+            { "ja": "応答を確認：接続先が返答した。本人の依頼成功ではない。", "en": "Endpoint responded: not yet a successful owner request." },
+            { "ja": "本人が接続：本人ごとの接続が保存された。依頼はまだ別操作。", "en": "Owner connected: an owner-scoped connection exists; submission is still separate." },
+            { "ja": "成果を受領：同じ本人のWorkに結果が保存された。", "en": "Result received: output is saved in the same owner's Work." }
+          ]
+        },
+        {
+          "id": "version",
+          "title": { "ja": "確認した版を残す", "en": "Keep the checked version" },
+          "paragraphs": [
+            { "ja": "提供元の説明や道具一覧が変わるため、対象ID、版、確認時刻を結びます。新しい版が出ても、過去の成果や審査結果は当時の版のまま表示します。", "en": "Provider descriptions and tools can change, so Noah binds identity, version, and verification time. Historical results remain attached to their checked version." }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "compare-three-agent-states",
+      "status": "published",
+      "featured": false,
+      "category": "comparisons",
+      "title": { "ja": "比較：見つけた、接続できる、接続済み", "en": "Compare: found, connectable, and connected" },
+      "summary": { "ja": "似て見える三つの表示を、誰の何が確認されたかで比較します。", "en": "Compare three similar-looking labels by whose state and what evidence they represent." },
+      "author": { "name": "Noah編集部", "role": "比較と検証" },
+      "publishedAt": "2026-12-05",
+      "updatedAt": "2026-12-05",
+      "cover": "/brand/noah-icon-v2.png",
+      "guideHref": "/noah/guides/how-to-use-noah",
+      "relatedAgent": {
+        "id": "mcp-registry:ai.enzos/enzos",
+        "name": "Enzo's",
+        "href": "/noah/ready/agent?id=mcp-registry%3Aai.enzos%2Fenzos&tool=search_homes"
+      },
+      "sections": [
+        {
+          "id": "found",
+          "title": { "ja": "Newly found", "en": "Newly found" },
+          "paragraphs": [
+            { "ja": "公開された配布元や説明をNoahが見つけた状態です。必要環境や利用条件を調べる入口で、接続や実行の成功は表しません。", "en": "Noah found a public source or description. It is a research starting point, not a successful connection or run." }
+          ]
+        },
+        {
+          "id": "ready",
+          "title": { "ja": "Ready to connect", "en": "Ready to connect" },
+          "paragraphs": [
+            { "ja": "Noahの接続手順に進める公開系列です。必要なアカウントや外部料金が残る場合があります。あなたの接続状態は詳細で別に表示します。", "en": "A public family can enter Noah's connection flow. It may still require an account or external fee. Your own connection state appears separately in details." }
+          ]
+        },
+        {
+          "id": "connected",
+          "title": { "ja": "Connected", "en": "Connected" },
+          "paragraphs": [
+            { "ja": "この本人の保存先に接続がある状態です。他の人の接続や一般公開の可用性ではありません。「頼む」で入力を確認するまで依頼は送りません。", "en": "A connection exists in this owner's saved workspace. It is not another person's connection or a global availability claim. Nothing is submitted until the owner reviews the request." }
+          ],
+          "prompt": { "ja": "シアトルで、寝室2つ以上、予算を指定した売り出し中の家を探す。住所と出典URLを含める。", "en": "Find currently listed homes in Seattle with at least two bedrooms and a stated budget; include the address and source URL." }
+        }
+      ]
+    },
+    {
+      "slug": "results-stay-with-the-same-owner",
+      "status": "published",
+      "featured": false,
+      "category": "updates",
+      "title": { "ja": "更新：結果は同じ本人の保存先へ", "en": "Update: results return to the same owner" },
+      "summary": { "ja": "接続、依頼、結果、再訪を同じ本人の保存先に結ぶ現在の動きを説明します。", "en": "How connection, requests, results, and return visits stay bound to one owner workspace." },
+      "author": { "name": "Noah実装・設計", "role": "更新内容の確認" },
+      "publishedAt": "2026-12-05",
+      "updatedAt": "2026-12-05",
+      "cover": "/brand/noah-portfolio-silhouette.webp",
+      "guideHref": "/noah/guides/how-to-use-noah",
+      "relatedAgent": null,
+      "sections": [
+        {
+          "id": "same-owner",
+          "title": { "ja": "同じ保存先へ戻す", "en": "Return to the same workspace" },
+          "paragraphs": [
+            { "ja": "Noahの本人確認は、接続と依頼を保存した本人の範囲をAPI側で照合します。画面に表示された名前やクライアントから渡されたIDだけを所有権の根拠にしません。", "en": "Noah's APIs verify the owner scope that saved the connection and request. A displayed name or client-supplied identifier is not ownership proof." },
+            { "ja": "結果が返ると同じ本人のWorkへ保存され、詳細から離れても「保存した成果」から開けます。別のブラウザ保存先は読みません。", "en": "When output arrives, it is saved to the same owner's Work and remains available from Saved results after leaving the Agent page. Another browser workspace cannot read it." }
+          ]
+        },
+        {
+          "id": "unknown-response",
+          "title": { "ja": "応答不明は二重送信しない", "en": "Do not duplicate an unknown submission" },
+          "paragraphs": [
+            { "ja": "外部へ送った後に応答だけ失われた場合、同じ操作を自動再送せず「不明」として照会します。入力を変えた再試行は別の依頼として本人が確認します。", "en": "If the response is lost after an external submission, Noah keeps the operation unknown and reconciles it instead of blindly resending. A changed retry requires a new owner decision." }
+          ]
+        }
+      ]
+    }
+  ]
+}

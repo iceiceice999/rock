@@ -176,6 +176,28 @@
   .usageDialFill { transition: none; }
 }
 .gridTopbar .gridBrand { margin-inline-end: auto; }
+.gridTopbar[data-public-navigation] .gridBrand { margin-inline-end: 0; }
+.publicPrimaryNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.publicPrimaryNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 11px;
+  color: var(--noah-theme-muted, #71717a);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.publicPrimaryNav a:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
+.publicPrimaryNav a[aria-current="page"] { color: var(--noah-theme-text); }
+.gridMenuPanel .mobilePublicMenuLink { display: none; }
 .gridMenuPanel {
   inset: auto;
   inset-block-start: 66px;
@@ -276,6 +298,12 @@
 }
 
 .gridTopbar { border-bottom:1px solid var(--noah-theme-line, #ededf2); max-width:1220px; margin-inline:auto; padding-inline:clamp(16px,3vw,42px); }
+.gridTopbar[data-public-navigation] {
+  max-width: none;
+  min-height: 64px;
+  padding-inline: max(20px, calc((100vw - 1152px) / 2));
+}
+.gridTopbar[data-public-navigation] .publicPrimaryNav { margin-inline-end: auto; }
 .gridBody { max-width:1220px; margin-inline:auto; padding:28px clamp(16px,3vw,42px) 64px; }
 @media(max-width:600px) {
   .gridBody { padding:16px 16px calc(80px + env(safe-area-inset-bottom)); }
@@ -283,6 +311,11 @@
   .gridBrand strong { display:inline; font-size:20px; }
   .gridBrand { gap:2px; }
   .gridBrand img { width:30px; height:30px; }
+}
+@media (max-width: 900px) {
+  .publicPrimaryNav { display: none; }
+  .gridMenuPanel .mobilePublicMenuLink { display: flex; }
+  .gridTopbar[data-public-navigation] { padding-inline: 12px; }
 }
 @media(max-width:355px) { .gridBrand strong { display:none; } }
 
@@ -323,12 +356,16 @@
 }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .accountTrigger):hover { background: #ffffff24; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .usageDialTrack { stroke: #ffffff59; }
+.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .publicPrimaryNav { display: none; }
 @media(max-width:520px) { .shell:has([data-noah-fullscreen-detail]) { --noah-detail-header-height: 58px; } }
 
 /* The store header shares the page surface, with no horizontal divider. */
-.gridTopbar[data-store-header] { background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
+.gridTopbar[data-store-header] { min-height: 52px; padding-block: 4px; background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
 .shell:has([data-noah-profile]) > .gridTopbar { background: var(--os-bg, #fff); border-bottom: 0; }
 .shell:has(> .gridTopbar[data-store-header]) .gridBody { padding-top: 8px; }
+@media (min-width: 901px) {
+  .gridTopbar[data-store-header] + .gridBody { width: 90%; max-width: 1400px; padding-inline: 0; }
+}
 /* 以前からある画面を Noah の中に出す時（暗い表示）: 外枠の地と、一番下の案内の帯を、Noah の地の色に合わせる。
    前は、白い帯と、少し色の違う黒の帯が、画面の端に残っていた。 */
 .shell[data-theme="dark"] .content :global([data-noah-embedded].rock-workspace),
@@ -347,8 +384,8 @@
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] {
     position: relative;
     --home-safe-top: env(safe-area-inset-top, 0px);
-    min-height: calc(60px + var(--home-safe-top));
-    padding: calc(6px + var(--home-safe-top)) 14px 6px;
+    min-height: calc(52px + var(--home-safe-top));
+    padding: calc(4px + var(--home-safe-top)) 14px 4px;
     gap: 4px;
   }
   .shell:has([data-noah-mobile-home]) {

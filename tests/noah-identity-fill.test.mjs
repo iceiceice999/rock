@@ -249,9 +249,10 @@ void test('結果は流れを始めた本人だけが読める。外からの操
 });
 
 void test('戻り先は、登録情報と Agent ごとの登録の画面だけ（開いた転送にしない）', () => {
-  assert.equal(PROFILE, '/noah/manage/connections?view=profile-data');
+  assert.equal(PROFILE, '/noah/preferences?view=profile-data');
   for (const [input, expected] of [
     [PROFILE, PROFILE],
+    ['/noah/manage/connections?view=profile-data', PROFILE],
     // 前の場所（/noah/profile）から始まった流れも、今の登録情報の画面へ戻す。
     ['/noah/profile', PROFILE],
     ['/noah/registration', '/noah/registration'],

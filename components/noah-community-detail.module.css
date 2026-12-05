@@ -1,0 +1,47 @@
+.player { display:block; width:100%; height:100%; object-fit:contain; background:#000; }
+.actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.actions a { display:grid; min-height:44px; place-items:center; padding:0 16px; border:1px solid var(--noah-theme-line,#3b3b41); border-radius:999px; }
+.actions .primary { border-color:#d8ff2f; background:#d8ff2f; color:#17180f; font-weight:800; }
+.metadata { position:relative; margin:14px 0; padding:16px; border:1px solid var(--noah-theme-line,#333); border-radius:14px; background:var(--noah-theme-raised,#151517); }
+.metadata > dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; }
+.metadata > dl > div { min-width:0; padding:0 14px; border-inline-end:1px solid var(--noah-theme-line,#333); }
+.metadata > dl > div:last-child { border:0; }
+.metadata dt,.metadataPanel dt { color:var(--noah-theme-muted,#aaa); font-size:12px; }
+.metadata dd,.metadataPanel dd { margin:3px 0 0; overflow-wrap:anywhere; font-size:14px; font-weight:700; }
+.metadata > button { display:grid; width:100%; min-height:44px; margin-top:13px; place-items:center; border:0; border-radius:10px; background:var(--noah-theme-panel,#242427); color:inherit; cursor:pointer; }
+.metadataPanel { position:absolute; z-index:4; inset:auto 0 0 auto; width:min(620px,100%); max-height:min(70svh,520px); overflow:auto; padding:22px; border:1px solid #3c3d42; border-radius:16px; background:#202124; color:#f5f5f5; box-shadow:0 18px 48px #0009; transform:translateY(calc(100% + 8px)); }
+.metadataPanel h2 { margin-top:0; }
+.metadataPanel dl { display:grid; gap:14px; }
+.metadataPanel dl div { padding-bottom:12px; border-bottom:1px solid #38393d; }
+.howTo { line-height:1.65; }
+.howTo ol { padding-inline-start:1.4rem; }
+.howTo a { color:var(--noah-theme-link,#ffb779); text-decoration:underline; text-underline-offset:3px; }
+.docs { margin:32px 0 18px; padding-top:24px; border-top:1px solid var(--noah-theme-line,#333); }
+.docs > h2 { font-size:clamp(25px,4vw,34px); }
+.docLayout { display:grid; grid-template-columns:minmax(150px,23%) minmax(0,77%); gap:22px; }
+.docLayout > nav { display:grid; align-content:start; gap:4px; }
+.docLayout > nav button { justify-content:start; width:100%; min-height:44px; border:0; border-radius:9px; background:transparent; color:inherit; text-align:start; cursor:pointer; }
+.docLayout > nav button[aria-pressed="true"] { background:var(--noah-theme-raised,#242427); color:var(--noah-theme-link,#ffb779); font-weight:750; }
+.docBody { min-width:0; }
+.docBody > p { color:var(--noah-theme-muted,#aaa); line-height:1.65; }
+.markdown { margin-top:20px; border-top:1px solid var(--noah-theme-line,#333); }
+.markdown summary { min-height:44px; align-content:center; cursor:pointer; }
+.markdown pre { max-width:100%; overflow:auto; padding:16px; border-radius:12px; background:#101112; color:#dedfe2; white-space:pre-wrap; }
+.markdown button { min-height:44px; }
+.markdown output { margin-inline-start:12px; color:var(--noah-theme-success,#9cdbb1); }
+.related { display:grid; grid-template-columns:123px minmax(0,1fr); align-items:center; gap:12px; min-height:76px; color:inherit; }
+.related > span:first-child { display:block; aspect-ratio:16/9; overflow:hidden; border-radius:10px; }
+.related > span:first-child > span { width:100%; height:100%; border-radius:0; }
+.related strong,.related small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.related small { margin-top:4px; color:#9b9da2; }
+.relatedEmpty { color:#a1a3a8; font-size:14px; line-height:1.6; }
+@media(max-width:700px) {
+  .actions { justify-content:stretch; }
+  .actions a { flex:1; }
+  .metadata > dl { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:16px; }
+  .metadata > dl > div:nth-child(2) { border:0; }
+  .metadataPanel { position:fixed; inset:auto 12px 12px; width:auto; transform:none; }
+  .docLayout { grid-template-columns:1fr; }
+  .docLayout > nav { display:flex; overflow-x:auto; }
+  .docLayout > nav button { flex:0 0 auto; width:auto; }
+}
