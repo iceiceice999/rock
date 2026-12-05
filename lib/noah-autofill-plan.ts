@@ -204,7 +204,7 @@ function dateValue(iso: string | undefined, c: AutofillFill, field: AutofillFiel
 
 function literalLatinName(value: string | undefined): string | undefined {
   const text = value?.normalize('NFKC').trim();
-  if (text && /\p{Script=Latin}/u.test(text) && /^[\p{Script=Latin}\p{M} .'’\-]+$/u.test(text)) return text;
+  if (text && /\p{Script=Latin}/u.test(text) && /^[\p{Script=Latin}\p{M} .'’-]+$/u.test(text)) return text;
   return undefined;
 }
 
