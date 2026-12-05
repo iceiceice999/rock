@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
+import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { novemberWorks } from './fixtures/noah/eve-fund.mjs';
 import { supportSetup } from './fixtures/noah/eve-support.mjs';
@@ -106,4 +107,6 @@ void test('the page sits under the reviewer layout, which answers 404 to everyon
   assert.match(readFileSync(new URL('../app/api/noah/support/route.ts', import.meta.url), 'utf8'), /export const GET = .*createEveSupportApi\(eveFundDependencies\(\)\)/);
   assert.doesNotMatch(readFileSync(new URL('../app/api/noah/support/route.ts', import.meta.url), 'utf8'), /export const (POST|PUT|PATCH|DELETE)/);
   assert.match(readFileSync(new URL('../components/noah-review.tsx', import.meta.url), 'utf8'), /\{scope && <p><Link href="\/noah\/review\/support">/);
+  // 入口のリンクと公開の道の一覧は、main の取り込みで何度もぶつかった。道が公開の一覧に残っている事も確かめる（4.11 の画面の試験と同じ）。
+  assert.equal(mainPageStatus('/noah/review/support'), 200);
 });
