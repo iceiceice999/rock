@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 const compile = source => ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
 } }).outputText;
@@ -74,6 +75,7 @@ function harness(visibility = 'visible', resultsOnly = false) {
     if (name === 'next/link') return 'a';
     if (name === './workspace-shell') return 'shell';
     if (name === './sky-feedback') return { SkyNotice: 'notice' };
+    if (name === '@/components/noah-locale') return japaneseNoahLocale;
     if (name === '@/lib/operations-client') return operations;
     if (name.endsWith('.css')) return {};
     throw Error('unexpected module ' + name);

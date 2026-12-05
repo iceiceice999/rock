@@ -112,7 +112,7 @@ function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boo
 }
 
 function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
-  const { t } = useNoahLocale();
+  const { locale, t } = useNoahLocale();
   const featured = cards.slice(0, 5);
   const [active, setActive] = useState(0);
   const touchStart = useRef<number | null>(null);
@@ -135,7 +135,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
     <section
       className={styles.showcase}
       aria-roledescription="carousel"
-      aria-label="注目の公開Agent"
+      aria-label={t('注目の公開Agent')}
     >
       <p className={styles.showcaseEyebrow}>COMMUNITY SHOWCASE</p>
       <div className={styles.showcaseStage}>
@@ -195,7 +195,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
                 <span className={styles.showcaseCopy}>
                   <small>{card.provider}</small>
                   <strong>{card.name}</strong>
-                  <span>{card.summaryJa ?? card.summary}</span>
+                  <span>{locale === 'ja' ? card.summaryJa ?? card.summary : card.summary}</span>
                 </span>
               </Link>
             </article>
@@ -278,6 +278,7 @@ function ProjectCards({
   cards: readonly NoahAgentCard[];
   empty?: string;
 }) {
+  const { locale } = useNoahLocale();
   return cards.length ? (
     <div className={styles.projects}>
       {cards.map((card) => (
@@ -293,7 +294,7 @@ function ProjectCards({
               <strong>{card.name}</strong>
             </Link>
             <span>{card.provider}</span>
-            <p>{card.summaryJa ?? card.summary}</p>
+            <p>{locale === 'ja' ? card.summaryJa ?? card.summary : card.summary}</p>
           </div>
         </article>
       ))}
@@ -304,10 +305,11 @@ function ProjectCards({
 }
 
 function EmptyState({ children }: { children: ReactNode }) {
+  const { t } = useNoahLocale();
   return (
     <div className={styles.empty}>
-      <p>{children}</p>
-      <Link href="/noah/community/projects">公開Agentを見る</Link>
+      <p>{typeof children === 'string' ? t(children.trim()) : children}</p>
+      <Link href="/noah/community/projects">{t('公開Agentを見る')}</Link>
     </div>
   );
 }
@@ -319,6 +321,7 @@ function SocialPost({
   post: SkySocialPost;
   cards: readonly NoahAgentCard[];
 }) {
+  const { locale, t } = useNoahLocale();
   const linked =
     post.attachment?.kind === 'agent'
       ? cards.find(
@@ -338,7 +341,7 @@ function SocialPost({
           {post.community && <span>{post.community.name}</span>}
         </div>
         <time dateTime={new Date(post.createdAt).toISOString()}>
-          {new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium' }).format(
+          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
             post.createdAt,
           )}
         </time>
@@ -349,7 +352,7 @@ function SocialPost({
           className={styles.inlineAgent}
           href={noahCommunityCardHref(linked)!}
         >
-          {linked.name}を見る
+          {t('{name}を見る', { name: linked.name })}
         </Link>
       )}
     </article>
@@ -363,21 +366,20 @@ function Rooms({
   social: SocialState;
   compact?: boolean;
 }) {
+  const { t } = useNoahLocale();
   if (social.status === 'idle' || social.status === 'loading')
-    return <p className={styles.status}>ルームを読み込んでいます…</p>;
+    return <p className={styles.status}>{t('ルームを読み込んでいます…')}</p>;
   if (social.status === 'error')
     return (
       <div role="alert" className={styles.error}>
-        {social.error}
+        {t(social.error ?? 'Communityを読み込めません。')}
       </div>
     );
   if (!social.value?.profile)
     return (
       <div className={styles.permission}>
         <h2><NoahText text={"ルームは参加状態に合わせて表示されます"} /></h2>
-        <p>
-          サインインすると、参加中の実在するルームと閲覧権限を確認できます。匿名の状態で参加者用投稿は表示しません。
-        </p>
+        <p>{t('サインインすると、参加中の実在するルームと閲覧権限を確認できます。匿名の状態で参加者用投稿は表示しません。')}</p>
       </div>
     );
   const rooms = social.value.communities;
@@ -388,12 +390,12 @@ function Rooms({
       {rooms.slice(0, compact ? 2 : undefined).map((room) => (
         <article key={room.id} className={styles.room}>
           <p className={styles.roomState}>
-            {room.member ? '参加中' : '閲覧のみ'} ·{' '}
-            {room.unlocked ? '閲覧可能' : '専用鍵が必要'}
+            {t(room.member ? '参加中' : '閲覧のみ')} ·{' '}
+            {t(room.unlocked ? '閲覧可能' : '専用鍵が必要')}
           </p>
           <h3>{room.name}</h3>
-          <p>{room.description || 'このルームの公開説明はまだありません。'}</p>
-          <Link href={`/noah/community/rooms/${room.id}`}>ルームを開く</Link>
+          <p>{room.description || t('このルームの公開説明はまだありません。')}</p>
+          <Link href={`/noah/community/rooms/${room.id}`}>{t('ルームを開く')}</Link>
         </article>
       ))}
     </div>
@@ -409,28 +411,29 @@ function RoomDetail({
   social: SocialState;
   cards: readonly NoahAgentCard[];
 }) {
+  const { t } = useNoahLocale();
   if (social.status === 'idle' || social.status === 'loading')
-    return <p className={styles.status}>ルームを読み込んでいます…</p>;
+    return <p className={styles.status}>{t('ルームを読み込んでいます…')}</p>;
   if (social.status === 'permission')
     return (
       <div className={styles.permission}>
-        <h1>このルームには専用鍵が必要です</h1>
-        <p>{social.error}</p>
-        <Link href="/noah/community/rooms">ルーム一覧へ戻る</Link>
+        <h1>{t('このルームには専用鍵が必要です')}</h1>
+        <p>{t(social.error ?? '閲覧権限を確認できません。')}</p>
+        <Link href="/noah/community/rooms">{t('ルーム一覧へ戻る')}</Link>
       </div>
     );
   if (social.status === 'error')
     return (
       <div role="alert" className={styles.error}>
-        {social.error}
+        {t(social.error ?? 'Communityを読み込めません。')}
       </div>
     );
   const room = social.value?.communities.find((item) => item.id === roomId);
   if (!social.value?.profile)
     return (
       <div className={styles.permission}>
-        <h1>参加状態を確認できません</h1>
-        <p>サインインしてからこのルームを開いてください。</p>
+        <h1>{t('参加状態を確認できません')}</h1>
+        <p>{t('サインインしてからこのルームを開いてください。')}</p>
       </div>
     );
   if (!room)
@@ -445,24 +448,24 @@ function RoomDetail({
   return (
     <>
       <header className={styles.roomHero}>
-        <Link href="/noah/community/rooms">Rooms</Link>
+        <Link href="/noah/community/rooms">{t('ルーム')}</Link>
         <h1>{room.name}</h1>
-        <p>{room.description || 'このルームの公開説明はまだありません。'}</p>
+        <p>{room.description || t('このルームの公開説明はまだありません。')}</p>
         <dl>
           <div>
-            <dt>参加</dt>
-            <dd>{room.member ? '参加中' : '未参加'}</dd>
+            <dt>{t('参加')}</dt>
+            <dd>{t(room.member ? '参加中' : '未参加')}</dd>
           </div>
           <div>
-            <dt>閲覧</dt>
-            <dd>{room.unlocked ? '専用鍵を確認済み' : '専用鍵が必要'}</dd>
+            <dt>{t('閲覧')}</dt>
+            <dd>{t(room.unlocked ? '専用鍵を確認済み' : '専用鍵が必要')}</dd>
           </div>
         </dl>
       </header>
       <div className={styles.roomColumns}>
         <aside>
-          <h2>ルール</h2>
-          <p>{room.rules || '公開されたルールはありません。'}</p>
+          <h2>{t('ルール')}</h2>
+          <p>{room.rules || t('公開されたルールはありません。')}</p>
         </aside>
         <section aria-labelledby="room-posts">
           <h2 id="room-posts"><NoahText text={"投稿"} /></h2>
@@ -475,7 +478,7 @@ function RoomDetail({
           )}
         </section>
         <aside>
-          <h2>関連Agent</h2>
+          <h2>{t('関連Agent')}</h2>
           <ProjectCards cards={cards.slice(0, 2)} />
         </aside>
       </div>
@@ -690,7 +693,7 @@ export default function NoahCommunity({
                 <p className={styles.status}>{t('公開Agentを読み込んでいます…')}</p>
               ) : catalog.status === 'error' ? (
                 <div role="alert" className={styles.error}>
-                  {catalog.error}
+                  {t(catalog.error ?? '公開Agentを読み込めません。')}
                 </div>
               ) : (
                 <ProjectCards
@@ -734,7 +737,7 @@ export default function NoahCommunity({
                         </span>
                         <div>
                           <h2>{name}</h2>
-                          <p>{works.length}件の公開Agent</p>
+                          <p>{t('{count}件の公開Agent', { count: works.length })}</p>
                         </div>
                       </div>
                       <ProjectCards cards={works.slice(0, 3)} />
@@ -754,13 +757,11 @@ export default function NoahCommunity({
                 </div>
               </header>
               {social.status === 'idle' || social.status === 'loading' ? (
-                <p className={styles.status}>公開更新を読み込んでいます…</p>
+                <p className={styles.status}>{t('公開更新を読み込んでいます…')}</p>
               ) : !social.value?.profile ? (
                 <div className={styles.permission}>
-                  <h2>公開更新の閲覧状態を確認できません</h2>
-                  <p>
-                    現在のSocial契約は、サインインした本人に許可された投稿だけを返します。サインイン前に投稿や反応数を作って表示しません。
-                  </p>
+                  <h2>{t('公開更新の閲覧状態を確認できません')}</h2>
+                  <p>{t('現在のSocial契約は、サインインした本人に許可された投稿だけを返します。サインイン前に投稿や反応数を作って表示しません。')}</p>
                 </div>
               ) : socialPosts.length ? (
                 <div className={styles.feed}>
@@ -790,9 +791,7 @@ export default function NoahCommunity({
                   <h1>{t('Noah制作')}</h1>
                 </div>
               </header>
-              <EmptyState>
-                Noah編集部制作として登録済みの実演はまだありません。権利確認済みの短いデモはShotsで見られます。
-              </EmptyState>
+              <EmptyState>{t('Noah編集部制作として登録済みの実演はまだありません。権利確認済みの短いデモはShotsで見られます。')}</EmptyState>
             </section>
           )}
         </>

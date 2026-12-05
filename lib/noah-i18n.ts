@@ -1,3 +1,11 @@
+import { NOAH_STORE_GUIDE_MESSAGES } from './noah-i18n-store-guide.ts';
+import { NOAH_DISCOVER_MARKET_MESSAGES } from './noah-i18n-discover-market.ts';
+import { NOAH_FIRST_EARNING_MESSAGES } from './noah-i18n-first-earning.ts';
+import { NOAH_COMBINATION_CATALOG_MESSAGES } from './noah-i18n-combination-catalog.ts';
+import { NOAH_NATIVE_ROUTE_MESSAGES } from './noah-i18n-native-routes.ts';
+import { NOAH_DEVELOPER_MAINTENANCE_MESSAGES } from './noah-i18n-developer-maintenance.ts';
+import { NOAH_COMMUNITY_STATUS_MESSAGES } from './noah-i18n-community-status.ts';
+import { NOAH_LOCAL_DATA_MESSAGES } from './noah-i18n-local-data.ts';
 import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
 import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
 import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
@@ -65,6 +73,14 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_ESIM_MESSAGES,
   ...NOAH_AUTHOR_FORMS_MESSAGES,
   ...NOAH_REWARD_PREVIEW_MESSAGES,
+  ...NOAH_LOCAL_DATA_MESSAGES,
+  ...NOAH_COMMUNITY_STATUS_MESSAGES,
+  ...NOAH_DEVELOPER_MAINTENANCE_MESSAGES,
+  ...NOAH_NATIVE_ROUTE_MESSAGES,
+  ...NOAH_COMBINATION_CATALOG_MESSAGES,
+  ...NOAH_FIRST_EARNING_MESSAGES,
+  ...NOAH_STORE_GUIDE_MESSAGES,
+  ...NOAH_DISCOVER_MARKET_MESSAGES,
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,

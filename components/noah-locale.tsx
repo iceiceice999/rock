@@ -89,9 +89,9 @@ export function useNoahLocale() {
   );
   return { ...context, t };
 }
-export function NoahText({ text }: { text: string }) {
+export function NoahText({ text, values }: { text: string; values?: Record<string, string | number> }) {
   const { t } = useNoahLocale();
-  return t(text);
+  return t(text, values);
 }
 
 export function NoahLanguageSelect({ className }: { className?: string }) {

@@ -8,8 +8,10 @@ import { NOAH_PIN_TEXT, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
 import NoahPinGrid, { NoahSaveSheet, type NoahPinView } from './noah-pin-grid';
 import styles from './noah-pins.module.css';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
+import { useNoahLocale } from './noah-locale';
 
 export default function NoahPinExtras({ item, ownerScope }: { item: Omit<NoahPinView, 'topic' | 'shape' | 'savedIn'>; ownerScope: string | null }) {
+  const { t } = useNoahLocale();
   const signedIn = ownerScope !== null;
   const [sources,setSources]=useState<NoahPinView['sources']>(item.sources);
   const [savedIn, setSavedIn] = useState<string[]>([]), [open, setOpen] = useState(false), [related, setRelated] = useState<NoahPinView[] | null>(null);
@@ -28,10 +30,10 @@ export default function NoahPinExtras({ item, ownerScope }: { item: Omit<NoahPin
   const pin: NoahPinView = { ...item, topic: noahPinTopic(item.name, item.summary), shape: noahPinShape(item.id), savedIn };
   return <>
     <NoahAgentSourceRatings sources={sources} />
-    <div className={styles.detailSave}><button type="button" className={styles.saveButton} data-saved={savedIn.length > 0 || undefined} onClick={() => setOpen(true)}>{savedIn.length ? `${NOAH_PIN_TEXT.saved}（${savedIn.length}）` : NOAH_PIN_TEXT.save}</button></div>
+    <div className={styles.detailSave}><button type="button" className={styles.saveButton} data-saved={savedIn.length > 0 || undefined} onClick={() => setOpen(true)}>{savedIn.length ? `${t(NOAH_PIN_TEXT.saved)}（${savedIn.length}）` : t(NOAH_PIN_TEXT.save)}</button></div>
     {open && <NoahSaveSheet pin={pin} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setOpen(false)} onChange={setSavedIn} />}
     {related && related.length > 0 && <section className={styles.related} aria-labelledby="noah-related">
-      <h2 id="noah-related">{NOAH_PIN_TEXT.related}</h2>
+      <h2 id="noah-related">{t(NOAH_PIN_TEXT.related)}</h2>
       <NoahPinGrid items={related} signedIn={signedIn} ownerScope={ownerScope} onChange={(id, next) => setRelated((old) => old?.map((row) => (row.id === id ? { ...row, savedIn: next } : row)) ?? old)} />
     </section>}
   </>;
