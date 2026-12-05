@@ -163,7 +163,7 @@ checks の行は、**動いている時にだけ**作る（`draftFromSpace`）�
 
 ## 9. 決めていない事
 
-- 日本語の 1 行説明（`summary_ja`）を作るモデルと費用。列は作る。作るのは `NOAH_MODEL_RELAY` を決めた後。
+- ~~日本語の 1 行説明（`summary_ja`）を作るモデルと費用。列は作る。作るのは `NOAH_MODEL_RELAY` を決めた後。~~ 2026-12-04 に決めた: 収集機が、図解ピンと同じモデル・鍵で書く（`scripts/noah-collector-summary-ja.mjs`、[task 128 の 9.9](../../codex/tasks/128-noah-agent-explain.md#99-説明の日本語の-1-行2026-11-28)）。月の見積もりは 10 米ドルまで（見つかった物の訳は別に 20 米ドルまで）。始めるのはリポジトリ変数 `NOAH_SUMMARY_JA_GENERATE`。
 - `q` の検索（今は `LIKE`）。件数が 10 万を越えたら、検索用の表を足す。
 - ~~公式台帳の「更新された物だけ」の取り方（`updated_since`）。~~ 2026-11-20 に確かめて、11.2 で決めた（毎時は更新された物だけ。全件は 7 日に 1 回）。
 - 発見の候補（`noah_discovery_candidates`）と同じリポジトリの系列を、詳細の画面で並べて見せるか。
