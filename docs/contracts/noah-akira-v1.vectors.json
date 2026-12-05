@@ -1,6 +1,6 @@
 {
   "schema": "noah-akira-vectors/1",
-  "note": "設計書 docs/noah/akira-payment-design.md の 6 章の式の見本（18 章の検算）。fn は lib/noah-akira.ts の関数の名前。呼び方は codex/tasks/190-akira-ledger-core.md の表。決済の実費は見本（3.6% の四捨五入）。率と額は候補で、決定ではない。",
+  "note": "設計書 docs/noah/akira-payment-design.md の 6 章の式の見本（18 章の検算）。fn は lib/noah-akira.ts の関数の名前。呼び方は codex/tasks/190-akira-ledger-core.md の表。決済の実費は見本（3.6% の四捨五入）。見本の中の率と額は、式を確かめるための入力。本人が決めた値は docs/contracts/noah-akira-v1.rules.json。",
   "vectors": [
     {
       "id": "A1",
@@ -686,6 +686,46 @@
         "amountMinor": 0,
         "costShareMinor": 0,
         "netMinor": 0
+      }
+    },
+    {
+      "id": "O6",
+      "title": "率の分は切り捨てる（分担は、実費を超えない）",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 3999,
+        "balanceAtCutoffMinor": 3999,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 3999,
+        "costShareMinor": 459,
+        "netMinor": 3540,
+        "estimatedCostMinor": 459
+      }
+    },
+    {
+      "id": "O7",
+      "title": "銀行振込。振込手数料の実額が、まだ設定に無い（0 円）。分担は 0",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 5000,
+        "balanceAtCutoffMinor": 5000,
+        "minMinor": 3000,
+        "fixedCostMinor": 0,
+        "costBps": 0,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 5000,
+        "costShareMinor": 0,
+        "netMinor": 5000,
+        "estimatedCostMinor": 0
       }
     },
     {

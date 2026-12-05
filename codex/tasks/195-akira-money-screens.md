@@ -18,7 +18,7 @@
 
 ## 先に読むファイル（この順）
 
-1. [設計書](../../docs/noah/akira-payment-design.md) の 10 章・11 章・7 章の R26・R28・R29・12 章の J13〜J15。
+1. [設計書](../../docs/noah/akira-payment-design.md) の 10 章・11 章・7 章の R26・R28・R29・R33・R34・12 章の J13〜J15。[決定の記録](../../docs/noah/akira-payment-decisions-20261206.md) の 3.2〜3.5（画面に出す文が、書いてあります）。
 2. `design/references/README.md` と、`components/` の参照の画像のうち、一覧・箱・タブの物（AGENTS.md §9）。
 3. `app/noah/manage/[group]/page.tsx`（全部）。`lib/noah-management-routes.ts`（全部）。`components/noah-management-page.tsx`（全部）。
 4. `components/noah-revenue-pack.tsx` の `NoahRevenuePackMenuItem`（16〜41 行）。
@@ -37,10 +37,11 @@
 
 1. 入口の答えに、画面が要る物を足す（`lib/noah-akira-api.ts`）。利用者 GET（引数なし）の答えに、次を足す。全部、実数か設定の値です。見込みは足しません（R29）。
    - `merchant`: `NOAH_AKIRA_MERCHANT` の値。無ければ `null`。
-   - `limits`: `{ capMaxMinor, thresholdMinor, minChargeMinor, payoutMinMinor, payerTerms }`（設定の値）。
+   - `limits`: `{ capDefaultMinor, capMaxMinor, thresholdMinor, minChargeMinor, graceDays, payoutMinMinor, payerTerms, payoutTerms, payoutStripeMonthlyMinor, payoutStripePerPayoutMinor, payoutStripeBps, payoutBankFeeMinor, brokerFeeBps, brokerFeeMinMinor }`（決めた値。画面の文に入れる数は、ここから読む。画面の file に、数字を書かない）。
    - `me.unpaidMinor`: まだ入金になっていない額（`unpaid()` の答え）。
    - `me.usageThisMonthMinor`: 今の月の、使った分の合計（`usageOf()` の答え。月の上限と比べる数）。
-   - `me.payoutMinMinor`: 本人が決めた最低額（無ければ `null`）。
+   - `me.payoutMinMinor`: その利用者が決めた最低額（無ければ `null`）。
+   - `me.payoutAgreed`・`me.payoutQuote`: [task 194](194-akira-payout.md) の手順 4 が返す物（払い出しの実費への同意があるか。今の残高を払い出した時の、額・実費・届く額）。
    - `payoutOpen`: 払い出しが開いているか。
 2. 管理の中に「お金」を足す。
    1. `lib/noah-management-routes.ts`: 型 `NoahOwnerManagementView` の最後に `| 'money'` を足す。`noahOwnerManagementView` の最初の行を `if (view === 'profile' || view === 'revenue' || view === 'money') return view;` にする。**`noahOwnerManagementItems` には足さない**（足すと、閉の時もタブが出て、今と見え方が変わるため）。
@@ -56,13 +57,25 @@
    | 2 | 今月の利用 | 月の上限（`me.capMinor`）と、今月の使った分（`me.usageThisMonthMinor`）を並べて「今月の上限 ○ 円のうち ○ 円」。その下に、まだ払っていない額（`me.unpaidMinor`）と、`openLines` の新しい 20 件（名前・額・日） | — |
    | 3 | 支払いが要る明細 | `statements` のうち、`open`・`past_due` で、集金の額が 50 円以上の物。合計・相殺の額・カードで払う額・期限 | 「今すぐ払う」（`pay`）。答えに URL があれば、そこへ移る |
    | 4 | 明細の記録 | `statements` の全部（月かきっかけ・合計・相殺・カード・状態）。1 枚を開くと `?statement=<番号>` を読み、行と分け前レシートを出す | 開く |
-   | 5 | 支払い方法 | `me.method` の短い名前（例: Visa 4242）。無ければ「まだ登録していません」 | 「登録する」（同意の文と、チェックの後だけ押せる。`method.start` に `agreed: true` と `terms: limits.payerTerms` を送る）。「外す」（`method.remove`） |
-   | 6 | 設定 | 月の上限（0〜`limits.capMaxMinor`）。相殺を使うか。払い出しの最低額（`limits.payoutMinMinor` 以上） | 「保存」（`settings`） |
-   | 7 | 払い出し | `payouts` の記録（月・額・分担・届く額・状態）。`payoutOpen` が偽の時は「払い出しは、まだ始まっていません。」 | — |
+   | 5 | 支払い方法と月の上限 | `me.method` の短い名前（例: Visa 4242）。無ければ「まだ登録していません」。登録の前に、月の上限を入れる欄（0〜`limits.capMaxMinor` の整数。最初に入っている値は `limits.capDefaultMinor`）と、同意の文を出す | 「登録する」（月の上限を入れ、同意にチェックした後だけ押せる。`method.start` に `agreed: true`・`terms: limits.payerTerms`・`capMinor` を送る）。「外す」（`method.remove`） |
+   | 6 | 設定 | 月の上限（0〜`limits.capMaxMinor`。0 にすると、後払いを使わない）。「受け取り残高を、自分の支払いに先に使う」（最初はオン）。払い出しの最低額（`limits.payoutMinMinor` 以上） | 「保存」（`settings`） |
+   | 7 | 払い出し | 条件の文（下の「払い出しの文」）。`me.payoutQuote` がある時は「今の残高 ○ 円を払い出すと、実費は ○ 円、届く額は ○ 円です。」。`payouts` の記録（月・額・分担・戻した額・届く額・状態）。`payoutOpen` が偽の時は「払い出しは、まだ始まっていません。」 | `me.payoutAgreed` が偽の時だけ「この条件で、払い出しを受け取る」（`payout.agree` に `agreed: true`・`terms: limits.payoutTerms`）。同意の後は「同意を取り消す」（`payout.disagree`） |
    | 8 | 売上（自分が作者の時だけ） | `?sales=<月>` の行（Agent の名前・売れた額・Noah の分・決済の実費・受け取る額）。買った人の名前は出さない | 月を選ぶ |
 
    - 状態の言葉は、表にして 1 か所に置く。明細: `open`「支払い待ち」・`collecting`「確認中」・`paid`「支払い済み」・`past_due`「支払いが必要」・`void`「取り消し」。払い出し: `pending`「振込待ち」・`requested`「送金中」・`paid`「振込済み」・`failed`「やり直し待ち」・`held`「保留」・`unknown`「確認中」。
-   - 同意の文（支払い方法の登録）は、次の 3 つを必ず含める: 何に使うか（Noah の利用料の後払い）、いつ請求するか（合計が `limits.thresholdMinor` 円に届いた時と、月の終わり）、いつでも外せる事。文の正式な形は、本人が決める（[task 198](198-akira-go-live.md) の紙）。この作業票では、この 3 つを短い文で書き、文の版は `limits.payerTerms` を使う。
+   - 同意の文（支払い方法の登録）は、次の 5 つを必ず含める。数は、`limits` から入れる。文の正式な形は、本人が決める（[task 198](198-akira-go-live.md) の紙）。この作業票では、この 5 つを短い文で書き、文の版は `limits.payerTerms` を使う。
+     1. 何に使うか: 「Noah の利用料を、後払いで請求します。」
+     2. いつ請求するか: 「まだ払っていない額が 1,000 円に届いた時と、月の終わりに、登録したカードへ請求します。」（1,000 は `limits.thresholdMinor`）
+     3. 月の上限: 「この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。」
+     4. 払えなかった時: 「カードで払えなかった時は、お知らせします。明細ができてから 14 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。」（14 は `limits.graceDays`）
+     5. やめ方: 「支払い方法は、いつでも外せます。」
+   - 払い出しの文（7 の箱。[決定の記録の 3.2](../../docs/noah/akira-payment-decisions-20261206.md#32-問-3-払い出しの実費は受け取る人が持つ最低額は-3000-円) と同じ。数は `limits` から入れる）:
+     1. 「払い出しで、Noah が取る手数料は 0 円です。」
+     2. 「決済会社の送金の実費は、受け取る額から引きます。払い出しのあった月に 200 円、払い出し 1 回に 250 円、送る額の 0.25% です。」（200 は `limits.payoutStripeMonthlyMinor`、250 は `limits.payoutStripePerPayoutMinor`、0.25% は `limits.payoutStripeBps` を 100 で割った数）
+     3. 「実費が、引いた額より少なかった時は、差を受け取り残高に戻します。」
+     4. 「払い出すのは、受け取り残高が 3,000 円以上の月です。少ない月は、次の月へ繰り越します。」（3,000 は、その人の最低額。無ければ `limits.payoutMinMinor`）
+     5. 銀行振込の人（`me.payoutQuote.rail` が `bank_manual`）で、`limits.payoutBankFeeMinor` が 0 の時は、2 の代わりに「今は、振込手数料を Noah が持ちます。」
+   - 同意していない人には、4 の下に「この条件に同意するまで、払い出しは繰り越します。受け取り残高は、消えません。」を出す。
    - `me.restricted` が真の時は、一番上に「支払いが確認できるまで、新しい有料の利用を止めています。データと、支払いと、問い合わせは使えます。」と、3 の箱への移動を出す。
    - 入口が `{ open: false }` の時は、「準備中です。」だけを出す（額も、押す所も出さない）。
    - 額は、今ある `commerceAmount` と同じ見え方（円の整数。小数なし）。
@@ -77,16 +90,16 @@
    | 払い方 | realm が `test` の時は「テスト取引（お金は動きません）」。残高とカードの内訳は、[task 199](199-akira-instant-stripe.md) で足す |
    | 返金 | 今ある `offer.refundPolicy` |
 
-   realm が `live` で、`merchant` が無い時は、買うボタンを出さずに「準備中です。」を出す（[設計書の 9 章](../../docs/noah/akira-payment-design.md#9-設定と数字の候補) の `NOAH_AKIRA_MERCHANT`）。この道は、試験でだけ通す。
+   realm が `live` で、`merchant` が無い時は、買うボタンを出さずに「準備中です。」を出す（[設計書の 9 章](../../docs/noah/akira-payment-design.md#9-設定と数字) の `NOAH_AKIRA_MERCHANT`）。この道は、試験でだけ通す。
 6. 運営の画面 `components/noah-akira-operator.tsx` と `app/noah/review/akira/page.tsx` を作る。日本語だけ。上から、次の順に置く。危ない操作（締め・取り消し・返金・払い出しの実行・送金・直し）は、定期便の運営の画面と同じ「下書きを見る → 実行」の 2 段にする。`window.confirm` と `alert` は使わない。
 
    | # | 箱 | 読む物 | 押す所 |
    | --- | --- | --- | --- |
-   | 1 | 監査 | `?audit=1`。J1〜J17 を 1 行ずつ（数・合格の値・合否）。`null` は「未測定」 | 読み直す |
+   | 1 | 監査 | `?audit=1`。J1〜J18 を 1 行ずつ（数・合格の値・合否）。`null` は「未測定」 | 読み直す |
    | 2 | 月の締め | 月を選ぶ。`?statements=<月>` | 「この月を締める」（`close`）。続きがある時は、もう一度押せる |
    | 3 | 集金 | `collecting`・`past_due` の明細と、`unknown` の集金 | 「期限の分を進める」（`collect.due`）。明細ごとに「取り消す」（`statement.void`。理由が要る） |
    | 4 | 返金 | 行の番号と理由（10 字以上）を入れる | 「返金する」（`refund`） |
-   | 5 | 払い出し | 月を選ぶ。`payout.preview` の下書き（人数・総額・人ごとの額と道） | 「実行」（`payout.run`）。行ごとに「送金」（`payout.send`）・「結果を確かめる」（`payout.check`。`unknown` の行だけ）・「振込済みを記録」（`payout.paid`。振込の番号を入れる。送った後、入力を消す）・「失敗にする」・「やり直す」・「保留」・「保留を外す」。「振込の一覧（CSV）」（`?export=<月>`）。「決済会社の払い出しの実費を書く」（`payout.fee`） |
+   | 5 | 払い出し | 月を選ぶ。`payout.preview` の下書き（人数・総額・人ごとの額と道） | 「実行」（`payout.run`）。行ごとに「送金」（`payout.send`）・「結果を確かめる」（`payout.check`。`unknown` の行だけ）・「振込済みを記録」（`payout.paid`。振込の番号と、銀行に払った振込手数料の実額を入れる。送った後、入力を消す）・「失敗にする」・「やり直す」・「保留」・「保留を外す」。「振込の一覧（CSV）」（`?export=<月>`）。「決済会社の払い出しの実費を書く」（`payout.fee`。月・決済会社が請求した実額・理由を入れる。分担の合計の方が多い時は、差を戻す。戻した件数と額を出す） |
    | 6 | 突き合わせ | 月を選ぶ | 「決済会社の記録と比べる」（`reconcile`）。合わない物を一覧に出す |
    | 7 | 帳簿 | 口の名前を入れると、動きを新しい順に出す（`?ledger=<口>`。頁に分ける） | 続きを読む |
    | 8 | 直し | 出す口・入れる口・額・番号・理由（10 字以上） | 「直しを書く」（`adjust`） |
@@ -102,8 +115,11 @@
    - 利用者の画面と買う前の箱に、次の言葉が無い: 「見込み」「予想」「平均」「目標」「解約しにくい」「無制限」。
    - 利用者の画面の文が、全部 `t(` を通っている（日本語の文字列を、`t(` の外に直接書いていない。定期便の試験に同じ確かめがあれば、同じ書き方を使う）。
    - 運営の画面に `window.confirm`・`alert(` が無い。
+   - 利用者の画面の文に、決めた数を直接書いていない。確かめ方: 画面の file の、`t(` に渡している文の中に、「3,000」「30,000」「1,000 円」「200 円」「250 円」「0.25」「14 日」の文字が無い事。数は、入口の `limits` から読み、文に差し込む。差し込み方は、定期便の画面（`components/noah-teikibin.tsx`）が、額を文に入れている書き方と同じにする。
+   - 払い出しの箱に、「Noah が取る手数料は 0 円」の文がある。「払い出しの手数料」を、Noah の料金として書いた文が無い。
+   - 「登録する」の押す所が、月の上限の欄と、同意のチェックの両方が入るまで、押せない書き方である。
 9. 画面を、自分で開いて確かめる（AGENTS.md §9）。`NOAH_AKIRA=on` を、手元の開発の設定にだけ入れる。390 px と 1280 px の幅で、次を見る。結果を、報告に書く。
-   - 「お金」: 8 つの箱が、はみ出さずに並ぶ。押す所の高さが 44 px 以上。額が、折り返さずに読める。
+   - 「お金」: 8 つの箱が、はみ出さずに並ぶ。押す所の高さが 44 px 以上。額が、折り返さずに読める。月の上限の欄に、最初に 3,000 が入っている。払い出しの箱に、今の残高での実費と届く額が出る。
    - 買う前の箱: 5 行が、買うボタンの上に出る。
    - 閉（`NOAH_AKIRA` を外す）: タブ「お金」が無い。買う前の箱が、今と同じ。`/noah/manage/cloud?view=money` を直接開くと「準備中です。」。
    - 運営: 監査の表が読める。危ない操作が 2 段になっている。

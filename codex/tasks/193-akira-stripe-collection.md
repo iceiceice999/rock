@@ -47,7 +47,7 @@
    | `refund({ lineId, paymentRef, amountMinor })` | `POST /v1/refunds` に `payment_intent`・`amount` | `akira-refund:<行>` |
 
 2. 支払い方法の登録を作る（`lib/noah-akira-collect.ts` と入口）。
-   1. 利用者の POST `method.start`: 入力に、同意の印 `agreed: true` と、文の版 `terms`（`rules.payerTerms` と同じ値）が要る。違えば 409「同意の文が新しくなりました。画面を更新して、もう一度確かめてください。」。`ensureCustomer` → `setupCheckout` → URL を返す。`payer_ref` を保存する。
+   1. 利用者の POST `method.start`: 入力に、同意の印 `agreed: true` と、文の版 `terms`（`rules.payerTerms` と同じ値）と、月の上限 `capMinor`（0〜`rules.capMaxMinor` の整数。無い・範囲の外は 400）が要る。月の上限は、利用者が自分で決める物です（[決定の記録の 3.4](../../docs/noah/akira-payment-decisions-20261206.md#34-問-5-月の上限最初に見せる値は-3000-円一番上は-30000-円)）。`capMinor` は、この時に `saveSettings` で保存する。違えば 409「同意の文が新しくなりました。画面を更新して、もう一度確かめてください。」。`ensureCustomer` → `setupCheckout` → URL を返す。`payer_ref` を保存する。
    2. 利用者が戻った後の GET（引数なし）で、進行中の登録があれば `readSetup` で読み直す。`complete` で、`customer` が保存した `payer_ref` と同じ時だけ、`method_ref`・`method_label`・`payer_terms`・`payer_agreed_at` を保存する。戻りの URL の値では、保存しない。
    3. 利用者の POST `method.remove`: まだ入金になっていない額（`open`・`billed` の行）がある時は 409「まだ払っていない利用があります。支払いの後に、もう一度お試しください。」。無ければ、`method_ref`・`method_label`・`payer_terms`・`payer_agreed_at` を消す。
 3. 後払いの集金を作る。`collectStatement(statementId)`:
@@ -92,11 +92,11 @@
    3. `charge.dispute.closed`: 読み直した `status` が `won` なら `dispute_won`、`lost` なら `dispute_lost` の取引を書き、その明細の行を `refunded` にし、その人に `restricted_at`（`restricted_reason = 'dispute_lost'`）を付ける。
    4. 預かっている間、その作者の払い出しが、預かった分だけ減る事（残高が減っているので、自然にそうなる）を、テストで確かめる。
 10. テストを作る。決済会社は、テストの中の偽の `fetch`（番号ごとに、決めた答えを返す）にする。見る事:
-    - **登録。** `method.start` が、同意の印と版が無いと 409。`readSetup` が `complete` の時だけ保存する。`customer` が違う答えでは保存しない。保存した物に、カードの番号が無い。
+    - **登録。** `method.start` が、同意の印と版が無いと 409。`capMinor` が無い・30,001 以上だと 400。保存した月の上限が、次の GET で返る。`readSetup` が `complete` の時だけ保存する。`customer` が違う答えでは保存しない。保存した物に、カードの番号が無い。
     - **後払いの成功。** 見本 P4 の明細（1,493 円。実費 54）で、`collectStatement` の後、残高が [task 191](191-akira-ledger-store.md) の一周と同じ。`psp:stripe` が −1,439。
     - **確定の前に番号を保存。** `confirmOffSession` を時間切れにしても、集金に `provider_ref` があり、状態は `unknown`。`collect.due` で読み直すと、入金になる。請求は 1 回だけ（偽の相手が、`createPayment` を 1 回しか受けていない）。
     - **カードが通らない。** `requires_payment_method` の答えで、明細が `past_due`、行は `billed`、残高は変わらない。`pay` で払うと、入金になる。
-    - **やり直しと期限。** `retryDays` を `[3, 7]` にした試験の設定で、3 日後・7 日後に 1 回ずつやり直す。`due_at` を過ぎると `restricted_at` が付く。入金で消える。止められている間、新しい行が `payment_required` で足せない。
+    - **やり直しと期限。** 決めた値（`retryDays` は `[3, 7]`、`graceDays` は 14。設定を渡さなくても、この値で動く）で、最初の失敗の 3 日後・7 日後に 1 回ずつやり直す。8 日後にもう一度 `collect.due` を呼んでも、3 回目は無い。明細を作ってから 14 日（`due_at`）を過ぎると `restricted_at` が付く。入金で消える。止められている間、新しい行が `payment_required` で足せない。
     - **実費が後から来る。** `feeMinor` が `null` の間は、明細が入金にならない。次の読み直しで入る。
     - **食い違い。** 額・通貨・`livemode`・明細の番号が違う答えでは、何も書かない。
     - **通知。** 署名が違うと 400。同じ通知を 3 回送っても、取引は 1 つ。`akira_statement` の無い通知は、何もしない。通知の本文の額が偽でも、読み直した額で決まる。

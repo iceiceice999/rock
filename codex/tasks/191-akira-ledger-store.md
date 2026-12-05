@@ -35,14 +35,14 @@
    | 関数 | する事 | 決まり |
    | --- | --- | --- |
    | `ready()` | 9 つの表が全部あるかを返す | 無ければ `false`（R27） |
-   | `person(ownerId)` | 人の設定を読む。行が無ければ、既定（相殺 1、月の上限 `rules.capDefaultMinor`）を返す。書かない | — |
+   | `person(ownerId)` | 人の設定を読む。行が無ければ、既定（相殺は `rules.offsetDefault`、**月の上限は 0**）を返す。書かない | 月の上限は、利用者が自分で保存した値だけを使う（R34）。`rules.capDefaultMinor`（3,000 円）は、画面に最初に入れておく値で、ここでは使わない |
    | `saveSettings(ownerId, { offset?, capMinor?, payoutMinMinor? })` | 人の設定を書く（無ければ作る） | `capMinor` は 0〜`rules.capMaxMinor`。`payoutMinMinor` は `rules.payoutMinMinor` 以上 |
    | `balance(account, before?)` | [設計書の 5.7](../../docs/noah/akira-payment-design.md#57-残高の読み方問い合わせ) の問い合わせ | `posted` の取引だけ |
    | `unpaid(ownerId)` | その人の、まだ入金になっていない額（`open`・`billed` の行の合計。月と種類を問わない） | — |
    | `usageOf(ownerId, month)` | その月の、使った分の合計（`cloud_usage`・`agent_usage` の行。`open`・`billed`・`paid`。`void` と `refunded` は数えない） | 月の上限と比べる数（[設計書の 6.6](../../docs/noah/akira-payment-design.md#66-後払いの行を足してよいか)） |
    | `post({ kind, reference, moves, totalMinor, note, actor })` | 取引を 2 段で書く（[設計書の 5.6](../../docs/noah/akira-payment-design.md#56-大きい取引の書き方途中で止まっても壊れない)） | 同じ realm・種類・reference の取引があり、`plan` が同じなら、続きを書くか、今の物を返す。`plan` が違えば 409（R3） |
    | `addLine(input)` | 請求の行を足す。入力は `{ ownerId, kind, amountMinor, reference, label, month, creatorOwnerId?, agentRef?, titleTradeId?, detail?, instant? }`。`take_bps` と `psp_bearer` は、作者がいる行なら `rules.takeBps`・`rules.pspBearer`、いない行なら 10000・`'company'` | 同じ reference の行があり、中身が同じなら、今の行を返す。違えば 409（R3）。`instant` でない行は、先に `akiraCanCharge` を見る（R11）。足せない時は `{ ok: false, reason }` を返し、書かない |
-   | `formStatement({ ownerId, cause, month?, lineIds? })` | 明細を作る。`akiraPlanStatement` で、相殺と集金の額を決める。繰り越しなら `{ carried: true }` を返し、書かない。作る時は、1 回の batch で、明細の行・行の `billed`・（相殺が 1 以上なら）預かりの取引を書く | 1 人に進行中は 1 つ（R8）。もう進行中の明細がある時は、それを返す。行は 1,000 まで（R32）。預かりの動きは、「今の残高が相殺の額以上」の時だけ入る書き方にする。入らなかった時は、その明細を `void` にして、残高を読み直し、もう 1 回だけ作る |
+   | `formStatement({ ownerId, cause, month?, lineIds? })` | 明細を作る。`due_at`（支払いの期限）は、作った時刻に `rules.graceDays` × 24 時間を足した値（決めた値は 14 日）。`akiraPlanStatement` で、相殺と集金の額を決める。繰り越しなら `{ carried: true }` を返し、書かない。作る時は、1 回の batch で、明細の行・行の `billed`・（相殺が 1 以上なら）預かりの取引を書く | 1 人に進行中は 1 つ（R8）。もう進行中の明細がある時は、それを返す。行は 1,000 まで（R32）。預かりの動きは、「今の残高が相殺の額以上」の時だけ入る書き方にする。入らなかった時は、その明細を `void` にして、残高を読み直し、もう 1 回だけ作る |
    | `payByBalance(statementId)` | 集金が 0 円の明細を、入金にする | `collect_minor = 0` の時だけ |
    | `startCollection(statementId, { rail, presence })` | 集金の行を `requested` で作り、明細を `collecting` にし、`attempts` を 1 増やす | 進行中の集金は 1 つ（一意の決まり） |
    | `settleCollection(collectionId, { outcome, feeMinor?, providerRef?, failure? })` | `succeeded` の時: 集金を `succeeded` にし、`akiraSplit` と `akiraPaidMoves` で入金の取引を書き、行を `paid`、明細を `paid` にする。`failed`・`canceled` の時: 集金を閉じ、明細を `past_due` にする。`unknown` の時: 集金を `unknown` にするだけ | `feeMinor` は、`succeeded` の時に必ず要る（R14）。額が明細の `collect_minor` と違う時は、何も書かずに 409（R13） |
@@ -79,6 +79,7 @@
    - **realm。** `'live'` の store で `simulateCollection` が 409。`'test'` の行は、`'live'` の一覧に出ない。
    - **監査。** どのテストの最後でも、`audit()` の J1〜J11 が合格の値。動きを 1 行、テストの中だけで直接入れて壊した DB では、J1 か J2 がずれを返す。
    - **月の締め。** 終わった月の `open` の行が、人ごとに 1 つの明細になる。今の月は 409。同じ月をもう一度締めても、明細は増えない。
+   - **本人の決定（[決定の記録](../../docs/noah/akira-payment-decisions-20261206.md) の 3 章）。** 設定を渡さない store（決めた値で動く）で、次を見る。行の無い人の相殺はオン、月の上限は 0（`capDefaultMinor` が 3000 でも、使った分の行は `cap_required`）。`saveSettings` で上限を 30,000 まで保存でき、30,001 は 400。明細の `due_at` が、作った時刻＋14 日。買い切りの行（`instant: true`）は、月の締めで月の明細に入らず、月の上限にも数えない。
 8. 検査を全部動かす。記録を直す。
 
 ## 受け入れ条件

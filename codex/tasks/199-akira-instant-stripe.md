@@ -35,7 +35,7 @@ Agent の買い切りで、次の 2 つをできるようにする。
 
 ## 手順
 
-1. 設定に `instantRail` を足す（`lib/noah-akira-config.ts`）。値は `'akira_test'`（既定）か `'stripe_card'`。デモ（`hosted`。設定に `packageKey` がある時）では、設定が何でも `'akira_test'` として動かす。
+1. 設定 `instantRail` は、もう決めた値の file にあります（`'akira_test'`）。値は変えません。この作業票の道は、試験の上書きで `'stripe_card'` にした時だけ動きます。デモ（`hosted`。設定に `packageKey` がある時）では、設定が何でも `'akira_test'` として動かす。
 2. `lib/noah-akira-stripe.ts` に、3 つの関数を足す。形は、固定している版の資料で確かめる（指示書の R4）。
 
    | 関数 | 呼ぶ物 | 冪等キー |
@@ -129,6 +129,6 @@ Agent の買い切りで、次の 2 つをできるようにする。
 ## やらない事
 
 - アキラ決済の買い切りを、本番の場所で開ける事。開けるには、`readAkiraSandbox` の条件・売り手の名義・法律の確かめが要ります。[task 198](198-akira-go-live.md) の紙に入れ、本人の許可の後に、別の作業票にします。
-- 買い切りを、月の明細にまとめる事（[設計書の 16 章](../../docs/noah/akira-payment-design.md#16-本人に決めてもらう事) の問 2 の既定は「しない」）。
+- 買い切りを、月の明細にまとめる事（本人が 2026-12-06 に「しない」と決めた。[設計書の 16 章](../../docs/noah/akira-payment-design.md#16-本人が決めた事とまだ待っている事) の問 2）。
 - 一部だけの返金。PayPay・コンビニ払い。
 - Stripe の道（destination charge）を、帳簿の道へ移す事。

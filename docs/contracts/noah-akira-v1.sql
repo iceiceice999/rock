@@ -21,12 +21,17 @@ CREATE TABLE IF NOT EXISTS noah_akira_people (
   payout_min_minor INTEGER CHECK (payout_min_minor IS NULL OR payout_min_minor BETWEEN 1 AND 99999999),
   -- 運営が「この人には銀行振込で払う」と決めた印。
   manual_payout INTEGER NOT NULL DEFAULT 0 CHECK (manual_payout IN (0, 1)),
+  -- 払い出しの時に、外の実費（決済会社の送金の料金・銀行の振込の料金）を受け取る人が持つ事への同意。
+  -- 文の版と、同意した時刻。確定している決まり（product-baseline の RQ15）: 外の実費は、事前の同意が要る。
+  payout_terms TEXT CHECK (payout_terms IS NULL OR length(payout_terms) BETWEEN 1 AND 80),
+  payout_agreed_at INTEGER,
   restricted_at INTEGER,
   restricted_reason TEXT CHECK (restricted_reason IS NULL OR length(restricted_reason) <= 80),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (realm, owner_id),
   CHECK ((method_ref IS NULL) = (payer_agreed_at IS NULL)),
+  CHECK ((payout_terms IS NULL) = (payout_agreed_at IS NULL)),
   CHECK ((method_ref IS NULL) = (payer_terms IS NULL)),
   CHECK (method_ref IS NULL OR payer_ref IS NOT NULL),
   CHECK ((restricted_at IS NULL) = (restricted_reason IS NULL))
@@ -250,9 +255,14 @@ CREATE TABLE IF NOT EXISTS noah_akira_payouts (
   provider_ref TEXT CHECK (provider_ref IS NULL OR length(provider_ref) BETWEEN 3 AND 255),
   paid_by TEXT,
   note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+  -- 分担がある払い出しは、その時の同意の文の版を写す。同意の無い人から、分担を取らない（RQ15）。
+  consent_terms TEXT CHECK (consent_terms IS NULL OR length(consent_terms) BETWEEN 1 AND 80),
+  -- 銀行振込の時に、運営が入れる、振込手数料の実額。分担がこれより多かった時は、差を受け取る人へ戻す。
+  actual_fee_minor INTEGER CHECK (actual_fee_minor IS NULL OR actual_fee_minor BETWEEN 0 AND 99999999),
   created_at INTEGER NOT NULL,
   settled_at INTEGER,
   CHECK (cost_share_minor + net_minor = amount_minor),
+  CHECK (cost_share_minor = 0 OR consent_terms IS NOT NULL),
   CHECK (realm = 'test' OR rail <> 'akira_test'),
   CHECK ((rail = 'stripe_connect') = (destination_ref IS NOT NULL)),
   CHECK ((state = 'paid') = (provider_ref IS NOT NULL AND settled_at IS NOT NULL AND paid_by IS NOT NULL) OR state IN ('requested', 'unknown', 'failed'))
