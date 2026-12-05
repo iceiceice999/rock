@@ -73,19 +73,18 @@ void test('home searches its existing collection with the selected category and 
   }
 });
 
-void test('public menu has one home entry and no separate discovery or timeline destinations', () => {
+void test('public account menu omits home and separate discovery or timeline destinations', () => {
   const ui = screen({search:'?q=資料&collectionSource=',modules:{'next/navigation':{usePathname:()=>'/noah'},'@/lib/noah-surface':surface}});
   const shell = ui.mount('components/noah-shell.tsx',{mode:'public',children:null});
   const menu = shell.find('nav').find(node=>node.props['aria-label']==='メインメニュー');
   const links = shell.nodes(menu).filter(node=>node.type==='a');
-  assert.equal(links.filter(node=>shell.text(node)==='ホーム').length,1);
+  assert.equal(links.filter(node=>node.props.href==='/noah').length,0);
   assert.ok(links.every(node=>!['Agentを探す','タイムライン','登録情報','任せる範囲','ココナラの仕事'].includes(shell.text(node))));
   assert.ok(links.every(node=>!node.props.href.includes('/explore') && !node.props.href.includes('#timeline')));
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
-    ['ホーム','/noah'],
-    ['Community','/noah/community'],
-    ['Blog','/noah/blog'],
-    ['Contests','/noah/contests'],
+    ['コミュニティ','/noah/community'],
+    ['ブログ','/noah/blog'],
+    ['コンテスト','/noah/contests'],
     ['Eve','/noah/engineering'],
     ['利用状況・クラウド','/noah/manage/cloud?view=usage#noah-allowances'],
     // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
@@ -136,12 +135,13 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const publicPrimaryExpected = mode === 'public' && base === '/noah' && resolvedPath !== '/noah/profile';
     const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
-      ? [base, '/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
+      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [base, ...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', `${base}/preferences`]
-        : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
+        ? [...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', `${base}/preferences`]
+        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
+    assert.equal(navLinks.filter(link => link.props.href === base).length, 0, pathname);
     for (const href of destinations) {
       assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);
     }
@@ -149,7 +149,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
     assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
     if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
-      ['Home', '/noah'], ['Community', '/noah/community'], ['Blog', '/noah/blog'], ['Contests', '/noah/contests'],
+      ['ホーム', '/noah'], ['コミュニティ', '/noah/community'], ['ブログ', '/noah/blog'], ['コンテスト', '/noah/contests'],
     ]);
     assert.equal(shell.find('nav').length, 1 + Number(publicPrimaryExpected) + Number(mobileHome), pathname);
     if (mobileHome) {
