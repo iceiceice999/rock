@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noahの公開の判定（G1〜G7）を1枚の記録にまとめる道具を追加（`npm run noah:launch:record`、`docs/noah/launch-record.md`）。巡回の合図は200の`{"disabled":true}`を「閉じていた」として成功に数えず、72時間の連続と99%を合図の記録から数える。G2の集計の固定、G6の切替と同時の依頼・再送・滞留、外のAgentの掲載の拒否、migrationが途中で失敗した時の戻し方の試験も追加。本番の配備・切り替え・migrationは未実施（指示書160の5章、[PR #226](https://github.com/iceiceice999/rock/pull/226)）。
 - task 146 の受入の記録で、PR #211 の取り込みで重なった行を 1 つずつにまとめた。毎日の確かめを main の上で手で 1 回動かし、休んでいる Space を待つ手順が効く事（AG0574）と、提供元が混み合っている時（HTTP 429）に動いている Agent が「利用できない」になる事を記録した（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #224](https://github.com/iceiceice999/rock/pull/224)）。
 - Noahの `/aries` でSafari・Chromeの連絡先自動入力を案内し、氏名・住所・電話番号・メールの入力値を確認後に保存できるようにした（`components/noah-profile.tsx`、task 136、mainへ直接反映）。
 - Noahの機器を直すAgentの最初の段: 印刷キューの復旧を本人のPCのCUPSで診断→承認して再開→読み戻しと試し印刷まで作り、Noahの詳細からSky MCP接続で繋いだ。Linuxの本物のCUPS 2.4.7で受入し記録を残した。12種の公開の道具の台帳とDJI Mini 4 Proの下調べ（`toolkits/noah-print-queue/`・`docs/services/noah-device-repair.md`、task141、[PR #220](https://github.com/iceiceice999/rock/pull/220)）。
