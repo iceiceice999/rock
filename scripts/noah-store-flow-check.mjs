@@ -133,8 +133,21 @@ await step('blog-list-and-article', async () => {
   return { href };
 });
 
+async function openContestsFromEve() {
+  const invitation = page.getByRole('region', { name: 'コンテストに参加しませんか？' });
+  const link = invitation.getByRole('link', { name: 'コンテストを見る' });
+  await link.waitFor({ state: 'visible' });
+  if (!(await invitation.evaluate(section => section === section.parentElement.lastElementChild))) {
+    throw new Error('Contest invitation is not at the end of Eve');
+  }
+  if ((await link.boundingBox()).height < 44) throw new Error('Contest invitation link is shorter than 44px');
+  await link.click();
+  await page.waitForURL(url => url.pathname === '/noah/contests');
+}
+
 await step('contest-list-and-detail', async () => {
-  await open('/noah/contests');
+  await open('/noah/engineering');
+  await openContestsFromEve();
   const contest = page.getByRole('link', { name: /規約案を読む|Read draft rules/i }).first();
   const href = await contest.getAttribute('href');
   if (!href) throw new Error('Contests has no public contest detail link');
@@ -175,11 +188,15 @@ await step('mobile-shell-navigation', async () => {
   await page.getByRole('button', { name: /^(メニュー|menu)$/i }).click();
   const account = page.locator('[popover]:popover-open').filter({ has: page.locator('a[href="/noah/community"]') }).first();
   await account.waitFor({ state: 'visible' });
-  for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
+  for (const href of ['/noah/community', '/noah/blog']) {
     if (await account.locator(`a[href="${href}"]`).count() < 1) throw new Error(`mobile account menu is missing ${href}`);
   }
+  if (await account.locator('a[href="/noah/contests"]').count()) throw new Error('Contest link remains in the account menu');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error('390px page overflows horizontally');
+  await account.getByRole('link', { name: 'Eve', exact: true }).click();
+  await page.waitForURL(url => url.pathname === '/noah/engineering');
+  await openContestsFromEve();
   return {};
 });
 
