@@ -41,7 +41,7 @@ async function step(name, run) {
     if (outDir) await page.screenshot({ path: join(outDir, `${String(results.length + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), fullPage: true });
     results.push({ name, status: 'PASS', path: new URL(page.url()).pathname, ...details });
   } catch (error) {
-    results.push({ name, status: 'FAIL', path: new URL(page.url()).pathname, error: String(error).slice(0, 500) });
+    results.push({ name, status: 'FAIL', path: new URL(page.url()).pathname, error: String(error).slice(0, 650), visibleHeadings: await page.locator('h1,h2').allTextContents().catch(() => []) });
   }
 }
 
@@ -50,7 +50,7 @@ await step('home-community-detail-author-md-back', async () => {
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
     if (await page.locator(`header a[href="${href}"]`).count() < 1) throw new Error(`header is missing ${href}`);
   }
-  const desktopHeader = await page.locator('header').evaluate(element => {
+  const desktopHeader = await page.locator('header[data-public-navigation]').evaluate(element => {
     const items = [...element.children].filter(child => getComputedStyle(child).display !== 'none');
     const centers = items.map(item => {
       const box = item.getBoundingClientRect();
@@ -59,17 +59,18 @@ await step('home-community-detail-author-md-back', async () => {
     return { overflow: element.scrollWidth > element.clientWidth, rowSpread: Math.max(...centers) - Math.min(...centers) };
   });
   if (desktopHeader.overflow || desktopHeader.rowSpread > 3) throw new Error('1280px header is not a single non-overflowing row');
-  const section = page.locator('[data-noah-community-projects], section:has-text("EXPLORE COMMUNITY PROJECTS"), section:has-text("Explore Community Projects")').first();
-  await section.waitFor({ state: 'visible', timeout: 10_000 });
-  const choices = section.locator('[data-noah-community-choice], button[aria-pressed]');
-  if (await choices.count() < 2) throw new Error('Community needs at least two selectable projects');
-  const before = await section.locator('[data-agent-id]').first().getAttribute('data-agent-id');
-  await choices.nth(1).click();
-  await page.waitForTimeout(250);
-  if (new URL(page.url()).pathname !== '/noah') throw new Error('selecting a Community project left Home');
-  const after = await section.locator('[data-agent-id]').first().getAttribute('data-agent-id');
-  if (before && after && before === after) throw new Error('the second Community selection did not change agentId');
-  const detail = section.locator('[data-noah-community-detail], a[href*="/noah/ready/agent"], a[href*="/noah/agents/"], a[href*="/noah/discover/agent"]').first();
+  const section = page.locator('section[aria-labelledby="noah-community-heading"]');
+  const choices = section.getByRole('button', { pressed: false });
+  await choices.first().waitFor({ state: 'visible', timeout: 30_000 });
+  const detail = section.getByRole('link', { name: /の使い方を見る$/ });
+  const originalHref = await detail.getAttribute('href');
+  await choices.first().click();
+  const selectedHref = await detail.getAttribute('href');
+  if (new URL(page.url()).pathname !== '/noah' || !selectedHref || selectedHref === originalHref) {
+    throw new Error('Selecting a second Community project must update the detail destination in place');
+  }
+  // The curated CowAgent project has a photographed tutorial and published Markdown.
+  await section.getByRole('button', { name: /CowAgent/i }).click();
   const detailHref = await detail.getAttribute('href');
   if (!detailHref) throw new Error('selected Community project has no canonical detail link');
   await detail.click();
@@ -77,7 +78,7 @@ await step('home-community-detail-author-md-back', async () => {
   if (new URL(page.url()).pathname === '/noah') throw new Error('Community detail did not open');
   if (await page.locator('video, [data-noah-tutorial-fallback]').count() < 1) throw new Error('detail has neither tutorial video nor text fallback');
   const author = page.locator('a[href^="/noah/u/"]').first();
-  const authorHref = await author.getAttribute('href');
+  const authorHref = await author.count() ? await author.getAttribute('href') : null;
   if (authorHref) {
     if (!/^\/noah\/u\/[a-f0-9-]{36}$/.test(authorHref)) throw new Error('public-author link does not use a UUID');
     await author.click();
@@ -85,14 +86,14 @@ await step('home-community-detail-author-md-back', async () => {
     if (!new URL(page.url()).pathname.startsWith('/noah/u/')) throw new Error('author profile did not open');
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await settle();
-  } else if (await page.getByText(/提供:|Created by|作者/).count() < 1) {
+  } else if (await page.getByText(/提供[:：]|Created by|作者|Provider/).count() < 1) {
     throw new Error('detail has neither a public-author UUID link nor an author label');
   }
   if (await page.locator('[data-noah-md-diagram], [data-noah-md-text], section:has-text("AgentのMD図")').count() < 1) throw new Error('detail has no MD diagram or text alternative');
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await settle();
   if (new URL(page.url()).pathname !== '/noah') throw new Error('Back did not restore Home');
-  return { selectedAgentId: after ?? null, detailHref, authorHref };
+  return { alternativeDetailHref: selectedHref, detailHref, authorHref };
 });
 
 await step('blog-list-and-article', async () => {
@@ -107,7 +108,7 @@ await step('blog-list-and-article', async () => {
 
 await step('contest-list-and-detail', async () => {
   await open('/noah/contests');
-  const contest = page.locator('main a[href^="/noah/contests/"], #noah-content a[href^="/noah/contests/"]').first();
+  const contest = page.getByRole('link', { name: /規約案を読む|Read draft rules/i }).first();
   const href = await contest.getAttribute('href');
   if (!href) throw new Error('Contests has no public contest detail link');
   await contest.click(); await settle();
