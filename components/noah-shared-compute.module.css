@@ -1,5 +1,6 @@
 .groups { display: grid; gap: 28px; color: var(--noah-theme-text); }
 .section { display: grid; gap: 12px; min-width: 0; justify-items: start; padding-block: 0 24px; border-bottom: 1px solid var(--noah-theme-line); }
+.section[id="pool-join"] { scroll-margin-top: 88px; }
 .section h2, .section h3, .section p { margin: 0; }
 .section h2 { font-size: 1.25rem; font-weight: 700; }
 .field input, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; line-height: 1.5; font-weight: 400; }
