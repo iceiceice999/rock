@@ -6,7 +6,8 @@
 - HTTP の入口が無い（`scheduled` だけ。`workers_dev`・`preview_urls` は閉）。
 - 持つ物は、行き先の host（`NOAH_ORIGIN`。設定の file にある）と、合図の鍵（`NOAH_PATROL_WAKE_KEY`。secret）だけ。利用者の情報・依頼・接続先・モデルの鍵は持たない。
 - 合図が持つ物は、時刻（`x-noah-time`。ミリ秒 13 桁）と、署名（`x-noah-signature`。HMAC-SHA256 の hex 64 桁）と、空の本文だけ。
-- Web の本体が 2xx を返さなければ、その回の実行は失敗として残る（監視で、成功に見せない）。転送には従わない。待つのは 55 秒まで。
+- Web の本体が 2xx を返さなければ、その回の実行は失敗として残る（監視で、成功に見せない）。2xx でも、巡回の答えの形でない応答（行き先を取り違えて、別の頁が 200 を返した時など）は、失敗にする。転送には従わない。待つのは 55 秒まで。
+- 実行ごとに 1 行を書く: `{"event":"noah-wake","at":<cron の予定の時刻>,"status":<HTTP。送れなかった時は 0>,"outcome":"ok"|"closed"|"failed","reason":<config・network・http・body か null>}`。巡回が閉じていた回（200 `{"disabled":true}`）は、実行は失敗にしないが、`outcome` は `closed`（成功ではない）。G4 は、この行から数える（[公開の判定の記録](../../docs/noah/launch-record.md) の 3 章）。
 - 鍵や行き先の形が違う時（鍵を置く前に配備した時も）は、何も送らずに、`Invalid Noah wake configuration` で失敗する。
 
 仕様は [docs/noah/spec-97-launch-ops.md](../../docs/noah/spec-97-launch-ops.md) の 4 章（配備と止め方）・7 章（切り替えと戻し方）・8 章（本番への適用）。
@@ -23,6 +24,8 @@ WRANGLER_WRITE_LOGS=false npx wrangler deploy --dry-run --config services/noah-p
 ```
 
 2026-11-21 の結果（wrangler 4.122.0）: 束ねた物は 1.84 KiB。binding は `env.NOAH_ORIGIN`（`avoado.si`）だけ。中身は、合図の署名（`lib/noah-intake-wake.ts`）と、この Worker の `scheduled` だけ（握手・台帳・表を読むコードは入らない）。
+
+2026-12-04 の結果（wrangler 4.122.0。`--outdir` は Git の外）: 3.17 KiB。足されたのは、合図の結果を決める `noahWakeOutcome` と、`noah-wake` の 1 行だけ。binding は `env.NOAH_ORIGIN` だけのまま（握手・台帳・表を読むコードは入らない）。
 
 ## 配備の手順（本人が行う。段 1）
 
@@ -45,7 +48,8 @@ WRANGLER_WRITE_LOGS=false npx wrangler deploy --dry-run --config services/noah-p
 
 ## 動いているかの見方
 
-- この Worker の実行の記録（Cloudflare の画面の Logs。`observability` を開けてある）: 毎分 1 回、成功している。失敗の文は、`Noah wake HTTP 401`（鍵が合わない・時刻が 2 分より離れている）、`Noah wake HTTP 500`（Web の本体が、台帳を読めなかった）、`Noah wake HTTP 503`（Web の本体が、表を読み書きできなかった）、`Invalid Noah wake configuration`（鍵が無い・短い、行き先の形が違う）。
+- この Worker の実行の記録（Cloudflare の画面の Logs。`observability` を開けてある）: 毎分 1 回、`noah-wake` の行の `outcome` が `ok`。失敗の文は、`Noah wake HTTP 401`（鍵が合わない・時刻が 2 分より離れている）、`Noah wake HTTP 500`（Web の本体が、台帳を読めなかった）、`Noah wake HTTP 503`（Web の本体が、表を読み書きできなかった）、`Noah wake unexpected response`（2xx でも巡回の答えでない。行き先の取り違え）、`Invalid Noah wake configuration`（鍵が無い・短い、行き先の形が違う）。
+- **画面の「成功」の数には、巡回が閉じていた回も入る**（閉じていた回は、実行を失敗にしないため）。G4（72 時間・合図の成功 99% 以上）は、画面の数ではなく、`noah-wake` の行を書き出して数える: `npm run noah:launch:record -- --wake-log=<書き出したファイル>`（閉じていた・失敗・記録の無い分は、成功に数えない）。
 - Web の本体の記録: 合図 1 回に 1 行。`{"event":"noah-patrol","pages":…,"seen":…,"changed":…,"skipped":…,"probes":…,"ok":…,"authRequired":…,"unreachable":…,"rateLimited":…,"skippedHost":…,"toolsChanged":…,"swept":…,"error":…,"ms":…}`。数と、理由の符号だけ（接続先の名前・URL・本人の ID は出ない）。
 - 運営の画面（`/noah/review` の「取り込み」→「見張る数」）: 切り替えが「巡回 開」。台帳の巡回の「最後の成功」が進む。「まだ握手していない数」が減っていき、0 になったら最初の 1 巡が終わっている。「同じ接続先へ、1 時間に 2 回以上握手した数」が 0。
 

@@ -21,6 +21,14 @@ node scripts/noah-agent-human-audit.mjs prepare \
 
 選び方は、系列 ID を昇順に並べる方法ではありません。`sha256(seed + NUL + familyId)` を全系列に対して計算し、その hash、同値なら ID の順で並べて先頭 200 件を取ります。seed、母集団の総数、全 ID の digest、選んだ ID、選択後の digest を manifest に保存するため、同じ入力と seed なら同じ 200 件を再現できます。母集団が 200 件未満なら、既定の準備は失敗します。`--size` を小さくした場合はプレビューであり、200 件の合格結果とは数えません。
 
+審査する人には、manifest から一覧を作って渡します（2026-12-04）。一覧は manifest だけを読み、札の台帳もプロバイダーも読みません。各行は、番号・Agent の名前・幅 390px で開く詳細の URL（`/noah/ready/agent?id=…`）・版の合う定義の有無・`auditId` です。
+
+```sh
+node scripts/noah-agent-human-audit.mjs list \
+  --manifest work/noah-agent-human-audit/manifest.json \
+  --out work/noah-agent-human-audit/checklist.md
+```
+
 manifest の各行には、名前・原文の短い説明・（あれば）`summary_ja`、系列・代表候補・握手の位置、`family:<id>`・`candidate:<id>`・`check:<id>` の source evidence ID が入ります。握手のない系列も除外しません。`record_json` や接続 JSON の中身は manifest に複製せず、元ファイルの JSON Pointer と digest を記録します。
 
 `--definitions` は任意ですが、`noah-label-export/1` の `series`（`familyId`、`candidateId`、`toolsSha256`、`tools`）を渡す場合は、3 つのキーが intake の代表候補・握手の `tools_sha256` と完全一致した行だけを採用します。採用した行には `definition:<familyId>:<candidateId>:<toolsSha256>` の evidence ID と定義の digest を付けます。定義が無い、候補が変わった、道具の版が変わった系列は、母集団から外さず「定義なし」として残ります。

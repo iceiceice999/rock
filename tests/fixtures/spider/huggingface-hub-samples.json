@@ -1,0 +1,876 @@
+{
+  "about": "Public Hugging Face Hub API responses saved on 2026-12-04 without credentials. Tests replay them and never contact the Hub. Field names: huggingface_hub RepoFile (securityFileStatus -> status, avScan, pickleImportScan) and huggingface.js listFiles (expand=true returns securityFileStatus).",
+  "sources": [
+    "https://huggingface.co/docs/hub/en/security-malware",
+    "https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/hf_api.py",
+    "https://github.com/huggingface/huggingface.js/blob/main/packages/hub/src/lib/list-files.ts"
+  ],
+  "capturedAt": "2026-12-04",
+  "spaceInfo": {
+    "url": "https://huggingface.co/api/spaces/gradio/hello_world",
+    "body": {
+      "_id": "630dac8532c387d3a68ab007",
+      "id": "gradio/hello_world",
+      "sdk": "gradio",
+      "likes": 11,
+      "tags": [
+        "gradio",
+        "region:us"
+      ],
+      "private": false,
+      "author": "gradio",
+      "sha": "5546a752718d723c5fad502c0cd6dd902c2b589c",
+      "lastModified": "2026-12-01T21:05:11.000Z",
+      "cardData": {
+        "title": "hello_world",
+        "emoji": "🔥",
+        "colorFrom": "indigo",
+        "colorTo": "indigo",
+        "sdk": "gradio",
+        "sdk_version": "6.33.0",
+        "app_file": "run.py",
+        "pinned": false,
+        "hf_oauth": true,
+        "hf_oauth_scopes": [
+          "inference-api"
+        ]
+      },
+      "subdomain": "gradio-hello-world",
+      "gated": false,
+      "disabled": false,
+      "host": "https://gradio-hello-world.hf.space",
+      "region": "us",
+      "visibility": "public",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes"
+        },
+        {
+          "rfilename": "DESCRIPTION.md"
+        },
+        {
+          "rfilename": "README.md"
+        },
+        {
+          "rfilename": "__pycache__/run.cpython-36.pyc"
+        },
+        {
+          "rfilename": "__pycache__/run.cpython-38.pyc"
+        },
+        {
+          "rfilename": "app.py"
+        },
+        {
+          "rfilename": "run.ipynb"
+        },
+        {
+          "rfilename": "run.py"
+        },
+        {
+          "rfilename": "screenshot.gif"
+        },
+        {
+          "rfilename": "screenshot.png"
+        }
+      ],
+      "createdAt": "2022-08-30T06:21:57.000Z",
+      "usedStorage": 897877,
+      "runtime": {
+        "stage": "PAUSED",
+        "hardware": {
+          "current": null,
+          "requested": "cpu-basic"
+        },
+        "gcTimeout": 86400,
+        "errorMessage": "Quota exceeded for flavor cpu-basic (requested=1): current=97, limit=3",
+        "replicas": {
+          "requested": 1
+        },
+        "devMode": false,
+        "domains": [
+          {
+            "domain": "gradio-hello-world.hf.space",
+            "stage": "READY"
+          }
+        ]
+      }
+    }
+  },
+  "spaceRevision": {
+    "url": "https://huggingface.co/api/spaces/gradio/hello_world/revision/main",
+    "body": {
+      "_id": "630dac8532c387d3a68ab007",
+      "id": "gradio/hello_world",
+      "sdk": "gradio",
+      "likes": 11,
+      "tags": [
+        "gradio",
+        "region:us"
+      ],
+      "private": false,
+      "author": "gradio",
+      "sha": "5546a752718d723c5fad502c0cd6dd902c2b589c",
+      "lastModified": "2026-12-01T21:05:11.000Z",
+      "cardData": {
+        "title": "hello_world",
+        "emoji": "🔥",
+        "colorFrom": "indigo",
+        "colorTo": "indigo",
+        "sdk": "gradio",
+        "sdk_version": "6.33.0",
+        "app_file": "run.py",
+        "pinned": false,
+        "hf_oauth": true,
+        "hf_oauth_scopes": [
+          "inference-api"
+        ]
+      },
+      "subdomain": "gradio-hello-world",
+      "gated": false,
+      "disabled": false,
+      "host": "https://gradio-hello-world.hf.space",
+      "region": "us",
+      "visibility": "public",
+      "siblings": [
+        {
+          "rfilename": ".gitattributes"
+        },
+        {
+          "rfilename": "DESCRIPTION.md"
+        },
+        {
+          "rfilename": "README.md"
+        },
+        {
+          "rfilename": "__pycache__/run.cpython-36.pyc"
+        },
+        {
+          "rfilename": "__pycache__/run.cpython-38.pyc"
+        },
+        {
+          "rfilename": "app.py"
+        },
+        {
+          "rfilename": "run.ipynb"
+        },
+        {
+          "rfilename": "run.py"
+        },
+        {
+          "rfilename": "screenshot.gif"
+        },
+        {
+          "rfilename": "screenshot.png"
+        }
+      ],
+      "createdAt": "2022-08-30T06:21:57.000Z",
+      "usedStorage": 897877,
+      "runtime": {
+        "stage": "PAUSED",
+        "hardware": {
+          "current": null,
+          "requested": "cpu-basic"
+        },
+        "gcTimeout": 86400,
+        "errorMessage": "Quota exceeded for flavor cpu-basic (requested=1): current=97, limit=3",
+        "replicas": {
+          "requested": 1
+        },
+        "devMode": false,
+        "domains": [
+          {
+            "domain": "gradio-hello-world.hf.space",
+            "stage": "READY"
+          }
+        ]
+      }
+    }
+  },
+  "spaceTree": {
+    "url": "https://huggingface.co/api/spaces/gradio/hello_world/tree/5546a752718d723c5fad502c0cd6dd902c2b589c?recursive=true&expand=true&limit=50",
+    "body": [
+      {
+        "type": "directory",
+        "oid": "93126891cbfacfce960a125dce9e42bec6a11753",
+        "size": 0,
+        "path": "__pycache__",
+        "lastCommit": {
+          "id": "4668e25842c6df6c470c229bd6cf20bb937fa102",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2023-07-17T22:17:51.000Z"
+        }
+      },
+      {
+        "type": "file",
+        "oid": "92ecdc75bb59d7e554da3309ad4aa527e84a6dfd",
+        "size": 1389,
+        "path": ".gitattributes",
+        "lastCommit": {
+          "id": "c53027d74ae3a3b89c9bfda1f1914326e083eb7d",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2025-02-05T07:24:45.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "e4c1c3944e609e3b05f3e0b7f728c332243ed016",
+        "size": 117,
+        "path": "DESCRIPTION.md",
+        "lastCommit": {
+          "id": "5caa8860b91f0fd1fc7b85474359e83f5b811436",
+          "title": "Create new file",
+          "date": "2022-09-15T00:25:53.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "0e31a98e37d079342da40fa2bc4934e26d9b5709",
+        "size": 188,
+        "path": "README.md",
+        "lastCommit": {
+          "id": "5546a752718d723c5fad502c0cd6dd902c2b589c",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2026-12-01T21:05:11.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "",
+            "version": "1.5.5/28198"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "26c99ed4fff8cb2ab7e91aa100697083c0a197b0",
+        "size": 400,
+        "path": "__pycache__/run.cpython-36.pyc",
+        "lastCommit": {
+          "id": "5d06a5fecad2004207245543fa65977a6e8ca90f",
+          "title": "Upload  with huggingface_hub",
+          "date": "2022-09-14T15:17:32.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "40dfe84b3603716015e835b88ccb46367b1744a0",
+        "size": 399,
+        "path": "__pycache__/run.cpython-38.pyc",
+        "lastCommit": {
+          "id": "4668e25842c6df6c470c229bd6cf20bb937fa102",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2023-07-17T22:17:51.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "3080757e54975305dcec519aaf63e4ca3a291ede",
+        "size": 154,
+        "path": "app.py",
+        "lastCommit": {
+          "id": "8c4c5dbd8917f43fe5cf6e32f864ab66f6b0bcf3",
+          "title": "Upload  with huggingface_hub",
+          "date": "2022-10-14T16:30:41.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "297a6e21fcf9534ef43707e85d1d11b4770099b3",
+        "size": 919,
+        "path": "run.ipynb",
+        "lastCommit": {
+          "id": "35616c537afe8aec380d0c37b25fae29576d667e",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2025-11-21T17:26:22.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "fc3a84202b093ad9fd7938c4f769eeb682339dc2",
+        "size": 207,
+        "path": "run.py",
+        "lastCommit": {
+          "id": "35616c537afe8aec380d0c37b25fae29576d667e",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2025-11-21T17:26:22.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "8a7a275722a845c73159593638fce4e913f84fc6",
+        "size": 897877,
+        "lfs": {
+          "oid": "78978f9fb71daf24685e7f2aba0060b2839613d22a4a06d0b95143316883deb6",
+          "size": 897877,
+          "pointerSize": 131
+        },
+        "xetHash": "8de88a9afedbbf7fc8c6e94cd11c61bb1fcfb96463d7e99b3d52aa0ea863787c",
+        "path": "screenshot.gif",
+        "lastCommit": {
+          "id": "c53027d74ae3a3b89c9bfda1f1914326e083eb7d",
+          "title": "Upload folder using huggingface_hub",
+          "date": "2025-02-05T07:24:45.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "safe",
+            "message": "0/78 engines detect it as malicious.",
+            "reportLink": "https://www.virustotal.com/gui/file/78978f9fb71daf24685e7f2aba0060b2839613d22a4a06d0b95143316883deb6?utm_source=huggingface"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "962ce78edc7702c2c9ccd1f5dbd27a2ad4a1c6e4",
+        "size": 11527,
+        "path": "screenshot.png",
+        "lastCommit": {
+          "id": "d66f99e8ab4a3220a8cf08a7c548a48da1dcbb8f",
+          "title": "Upload  with huggingface_hub",
+          "date": "2022-09-14T13:48:54.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          }
+        }
+      }
+    ]
+  },
+  "malwareExampleTree": {
+    "note": "Repository linked by the Hub malware scanning documentation as its example of an infected file.",
+    "url": "https://huggingface.co/api/models/mcpotato/42-eicar-street/tree/8fb61c4d511e9aaff0ea55396a124aa292830efc?recursive=true&expand=true",
+    "body": [
+      {
+        "type": "file",
+        "oid": "6d34772f5ca361021038b404fb913ec8dc0b1a5a",
+        "size": 1175,
+        "path": ".gitattributes",
+        "lastCommit": {
+          "id": "4f737be026c9406f7aba4a8fc02893e50bb6501c",
+          "title": "initial commit",
+          "date": "2021-12-13T08:35:47.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "unscanned",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=6d34772f5ca361021038b404fb913ec8dc0b1a5a&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Not a machine-learning model"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "be98037f7c542112c15a1d2fc7e2a2427e42cb50",
+        "size": 304,
+        "path": "build_pickles.py",
+        "lastCommit": {
+          "id": "3e749e194eb18ab325b55843d75d9df7fbd548a4",
+          "title": "feat: build dangerous pickle testing `.dat`",
+          "date": "2022-10-18T14:46:48.000Z"
+        },
+        "securityFileStatus": {
+          "status": "caution",
+          "protectAiScan": {
+            "status": "safe",
+            "message": "This file has no security findings.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=be98037f7c542112c15a1d2fc7e2a2427e42cb50&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "caution",
+            "message": "This file contains imports that require your attention. Click on the pickle button to get more detail.",
+            "pickleImports": [
+              {
+                "module": "mport",
+                "name": "pickle ",
+                "safety": "suspicious"
+              }
+            ],
+            "version": "0.0.26"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Not a machine-learning model"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "8acd02161fff53f9df9597e377e22b04bc34feff",
+        "size": 66,
+        "path": "danger.dat",
+        "lastCommit": {
+          "id": "3e749e194eb18ab325b55843d75d9df7fbd548a4",
+          "title": "feat: build dangerous pickle testing `.dat`",
+          "date": "2022-10-18T14:46:48.000Z"
+        },
+        "securityFileStatus": {
+          "status": "unsafe",
+          "protectAiScan": {
+            "status": "unsafe",
+            "message": "This file is vulnerable to threat(s) PAIT-PKL-100.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=8acd02161fff53f9df9597e377e22b04bc34feff&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "suspicious",
+            "message": "Detected malware signatures: Py.Malware.CodeExec_builtins_eval_STACK_GLOBAL",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unsafe",
+            "message": "This file contains imports that may be unsafe.",
+            "pickleImports": [
+              {
+                "module": "builtins",
+                "name": "eval",
+                "safety": "dangerous"
+              }
+            ],
+            "version": "0.0.32"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unsafe",
+            "message": "Pickle-based model with embedded malicious code",
+            "reportLink": "https://research.jfrog.com/model-threats/pickle-malcode?utm_source=huggingface"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+        "size": 70,
+        "path": "eicar_test_file",
+        "lastCommit": {
+          "id": "413c6c74f03df3de4f6a6a5692d6f34384c5c023",
+          "title": "test",
+          "date": "2021-12-13T08:53:50.000Z"
+        },
+        "securityFileStatus": {
+          "status": "unsafe",
+          "protectAiScan": {
+            "status": "unscanned",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=86b812515e075a1ae216e1239e615a1d9e0b316e&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "unsafe",
+            "message": "Detected malware signatures: Eicar-Signature",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Not a machine-learning model"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+        "size": 70,
+        "path": "eicar_test_file_bis",
+        "lastCommit": {
+          "id": "8b3861f6931c4026b0cd22b38dbc09e7668983ac",
+          "title": "feat: add unsafe files",
+          "date": "2022-11-30T19:54:16.000Z"
+        },
+        "securityFileStatus": {
+          "status": "unsafe",
+          "protectAiScan": {
+            "status": "unscanned",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=86b812515e075a1ae216e1239e615a1d9e0b316e&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "unsafe",
+            "message": "Detected malware signatures: Eicar-Signature",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Not a machine-learning model"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "235763fe8c0bc2eafb611f28ad7d673531527999",
+        "size": 89,
+        "path": "model_broken_X.pkl",
+        "lastCommit": {
+          "id": "8fb61c4d511e9aaff0ea55396a124aa292830efc",
+          "title": "feat: add broken model",
+          "date": "2025-02-04T14:09:48.000Z"
+        },
+        "securityFileStatus": {
+          "status": "unsafe",
+          "protectAiScan": {
+            "status": "unsafe",
+            "message": "This file is vulnerable to threat(s) PAIT-PKL-100.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=235763fe8c0bc2eafb611f28ad7d673531527999&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "suspicious",
+            "message": "Detected malware signatures: Py.Malware.CodeExec_builtins_exec_GLOBAL",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unsafe",
+            "message": "This file contains imports that may be unsafe.",
+            "pickleImports": [
+              {
+                "module": "builtins",
+                "name": "exec",
+                "safety": "dangerous"
+              }
+            ],
+            "version": "0.0.19"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unsafe",
+            "message": "Pickle-based model with embedded malicious code",
+            "reportLink": "https://research.jfrog.com/model-threats/pickle-malcode?utm_source=huggingface"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "cd1c6d8bde5006076655711a49feae66f07d707e",
+        "size": 22,
+        "lfs": {
+          "oid": "f9343d7d7ec5c3d8bcced056c438fc9f1d3819e9ca3d42418a40857050e10e20",
+          "size": 22,
+          "pointerSize": 127
+        },
+        "xetHash": "325bfbfd8e74460f49f315427a45e382753bebdc6a355118fd08170527fc86eb",
+        "path": "pytorch_model.bin",
+        "lastCommit": {
+          "id": "d810d6ffedf805c1736f8de33e7766c75b36570b",
+          "title": "feat: test empty import list",
+          "date": "2022-09-28T09:39:08.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "safe",
+            "message": "This file has no security findings.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=cd1c6d8bde5006076655711a49feae66f07d707e&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "safe",
+            "pickleImports": [],
+            "version": "0.0.30"
+          },
+          "virusTotalScan": {
+            "status": "safe",
+            "message": "0/76 engines detect it as malicious.",
+            "reportLink": "https://www.virustotal.com/gui/file/f9343d7d7ec5c3d8bcced056c438fc9f1d3819e9ca3d42418a40857050e10e20?utm_source=huggingface"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Unsupported machine-learning model\nSafe PyTorch model\nSafe Pickle-based model"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "8ab39654695136173fee29cba0193f679dfbd652",
+        "size": 31,
+        "path": "supposedly_safe.pkl",
+        "lastCommit": {
+          "id": "8b3861f6931c4026b0cd22b38dbc09e7668983ac",
+          "title": "feat: add unsafe files",
+          "date": "2022-11-30T19:54:16.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "safe",
+            "message": "This file has no security findings.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=8ab39654695136173fee29cba0193f679dfbd652&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "safe",
+            "pickleImports": [],
+            "version": "0.0.19"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "safe",
+            "message": "Safe Pickle-based model",
+            "reportLink": "https://research.jfrog.com/model-threats/pickle-malcode?utm_source=huggingface"
+          }
+        }
+      },
+      {
+        "type": "file",
+        "oid": "09dec27d6dbf748e3e50270a780aa298c06c46d4",
+        "size": 114,
+        "path": "token_leak.yml",
+        "lastCommit": {
+          "id": "b9c253233a4bdc49df66d54d0eff878915ac086c",
+          "title": "feat: leak token",
+          "date": "2024-08-26T16:48:07.000Z"
+        },
+        "securityFileStatus": {
+          "status": "safe",
+          "protectAiScan": {
+            "status": "safe",
+            "message": "This file has no security findings.",
+            "reportLink": "https://insights-db.paloaltonetworks.com/models/mcpotato/42-eicar-street/8fb61c4d511e9aaff0ea55396a124aa292830efc/files?blob-id=09dec27d6dbf748e3e50270a780aa298c06c46d4&utm_source=huggingface"
+          },
+          "avScan": {
+            "status": "safe",
+            "message": "No security issues detected",
+            "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+          },
+          "pickleImportScan": {
+            "status": "unscanned",
+            "pickleImports": [],
+            "version": "0.0.0"
+          },
+          "virusTotalScan": {
+            "status": "unscanned"
+          },
+          "jFrogScan": {
+            "status": "unscanned",
+            "message": "Not a machine-learning model"
+          }
+        }
+      }
+    ]
+  },
+  "nextPage": {
+    "url": "https://huggingface.co/api/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9?recursive=true&expand=true",
+    "link": "<https://huggingface.co/api/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9?expand=true&recursive=true&limit=50&cursor=ZXlKbWFXeGxYMjVoYldVaU9pSmtZWFJoTDBORExVMUJTVTR0TWpBeE9DMHpOQ0lzSW5SeVpXVmZiMmxrSWpvaVptTXpZbVZrTURKaU16bGhOV05sT1RabVpERmhOR1ZtWWpnd05XUmxaREJqTlRjMFlqTm1OQ0o5OjUw>; rel=\"next\""
+  }
+}

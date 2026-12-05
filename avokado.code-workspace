@@ -1,11 +1,11 @@
 {
   "folders": [
     {
-      "name": "avokado（統合版）",
+      "name": "avokado llc",
       "path": "."
     }
   ],
   "settings": {
-    "window.title": "avokado（統合版） — ${activeEditorShort}${separator}${dirty}"
+    "window.title": "avokado llc — ${activeEditorShort}${separator}${dirty}"
   }
 }

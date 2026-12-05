@@ -19,6 +19,12 @@
 .reuseExplanation{margin-top:24px;font-size:1rem;line-height:1.8}
 .reuseExplanation summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
 .reuseExplanation p{margin:12px 0}
+.autofillHint {
+  margin: 0 0 16px;
+  color: var(--noah-theme-muted, #77717e);
+  font-size: 14px;
+  line-height: 1.6;
+}
 
 .homeLink {
   display: grid;
@@ -64,19 +70,12 @@
   margin-top: 24px;
 }
 
-.registration > summary {
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-inline: 16px;
-  gap: 10px;
-  cursor: pointer;
-  list-style: none;
+.registrationTitle {
+  margin: 0;
+  padding: 16px;
+  font-size: 18px;
 }
 
-.registration > summary::-webkit-details-marker { display: none; }
-.registration[open] > summary svg { transform: rotate(180deg); }
 .registrationContent { padding: 8px 16px 20px; }
 
 @media (max-width: 600px) {

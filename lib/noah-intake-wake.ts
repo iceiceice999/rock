@@ -20,6 +20,20 @@ export async function verifyNoahWake(input: { key: string | undefined; timestamp
   return crypto.subtle.verify('HMAC', await hmacKey(key, 'verify'), bytes, wakeMessage(timestamp, input.path ?? NOAH_WAKE.path));
 }
 
+/**
+ * 合図 1 回の結果（G4 の数え方。docs/noah/launch-record.md の 3 章。監査の 6 番）。巡回を起こす専用の Worker が、毎回 1 行に書く。
+ * - ok: 2xx で、巡回が動いた応答（台帳の数 `pages`・`seen` を持ち、`error` が無い）。
+ * - closed: 2xx でも `{"disabled":true}`（NOAH_PATROL_ENABLED が閉じていた）。**成功に数えない**（「閉じていた」として別に数える）。
+ * - failed: 2xx でない・本文が読めない・形が違う（行き先の取り違えで、別の頁が 200 を返した時も）。
+ */
+export type NoahWakeOutcome = 'ok' | 'closed' | 'failed';
+export function noahWakeOutcome(status: number, body: unknown): NoahWakeOutcome {
+  if (!Number.isInteger(status) || status < 200 || status > 299 || !body || typeof body !== 'object' || Array.isArray(body)) return 'failed';
+  const value = body as Record<string, unknown>;
+  if (value.disabled === true) return 'closed';
+  return typeof value.pages === 'number' && typeof value.seen === 'number' && (value.error === undefined || value.error === null) ? 'ok' : 'failed';
+}
+
 /** 1 回の合図で進める量。数値は候補。配備先の上限（CPU・外向きの通信・D1 の query）の中に収まるように、本人が変える。 */
 export const NOAH_PATROL_BUDGET = {
   /** 台帳の頁。手元の計測で、1 頁（100 件）の下書きと hash に CPU 約 27 ms。 */

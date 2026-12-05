@@ -10,6 +10,8 @@ import { eveAuthorShareExample } from '@/lib/eve-author-share-example';
 import styles from '../eve-combinations.module.css';
 import EveRunView from '@/components/eve-run-view';
 import { eveLatestRun } from '@/lib/eve-run-records';
+import NoahAgentLineage from '@/components/noah-agent-lineage';
+import { eveCatalogLineageView } from '@/lib/eve-agent-lineage-catalog';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string }> };
 
@@ -53,6 +55,8 @@ export default async function EveCombinationPage(p: Props) {
   const general = entry.problems.filter((x) => !x.step);
   const order = new Map(entry.steps.map((s, i) => [s.id, i + 1]));
   const latest = eveLatestRun(c.id, c.version);
+  // 家系図（指示書 160 の 4.12）。親（元にした組み合わせと部品）・この組み合わせの版の流れ・子・孫。記録だけから作る。
+  const lineage = eveCatalogLineageView({ combination: c.id, version: c.version });
   return (
     <div className={styles.shell}>
       <article className={`${styles.page} ${columns.container}`} lang="ja" dir="ltr">
@@ -77,7 +81,7 @@ export default async function EveCombinationPage(p: Props) {
           </dl>
           <EveStartRevenueWork combinationId={c.id} version={c.version} />
           <nav className={styles.jumps} aria-label="組み合わせの詳細">
-            {latest ? <a href="#eve-run">最新の回</a> : null}<a href="#eve-flow">組み合わせの図</a><a href="#eve-owner">本人の番</a><a href="#eve-score">成績表</a><a href="#eve-author">作者の取り分</a>
+            {latest ? <a href="#eve-run">最新の回</a> : null}<a href="#eve-flow">組み合わせの図</a><a href="#eve-owner">本人の番</a><a href="#eve-score">成績表</a><a href="#eve-author">作者の取り分</a>{lineage ? <a href="#noah-lineage">家系図</a> : null}
           </nav>
         </header>
 
@@ -193,6 +197,7 @@ export default async function EveCombinationPage(p: Props) {
             </section>
           </aside>
         </div>
+        {lineage ? <NoahAgentLineage view={lineage} /> : null}
       </article>
     </div>
   );
