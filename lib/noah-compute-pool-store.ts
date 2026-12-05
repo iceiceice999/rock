@@ -227,6 +227,22 @@ export function createComputePoolStore(
     return { id, tokenHash, ...row };
   }
 
+  async function deviceStatus(device: PoolDevice, now: number) {
+    const host = await q(
+      `SELECT valid_total AS validTotal,invalid_total AS invalidTotal,
+        quarantined_until AS quarantinedUntil,last_claim_at AS lastClaimAt
+      FROM noah_compute_pool_hosts WHERE device_id=?`,
+      device.id,
+    ).first<{
+      validTotal: number;
+      invalidTotal: number;
+      quarantinedUntil: number;
+      lastClaimAt: number;
+    }>();
+    if (!host) throw closed();
+    return { now, accepting: config.accepting, ...host };
+  }
+
   // ---- requesting ----
   async function submit(
     owner: string,
@@ -1307,6 +1323,7 @@ export function createComputePoolStore(
     enroll,
     revoke,
     authenticateDevice,
+    deviceStatus,
     submit,
     cancel,
     settle,
