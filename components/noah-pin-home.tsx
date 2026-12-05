@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { catalog, noahTimelineToolIds } from '@/lib/catalog';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
@@ -24,6 +24,7 @@ import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
 import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
+import { useNoahPhone } from './noah-phone';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
 const timelineTools = noahTimelineToolIds.flatMap(id => {
@@ -31,25 +32,20 @@ const timelineTools = noahTimelineToolIds.flatMap(id => {
   return tool ? [tool] : [];
 });
 
-const mobileQuery = '(max-width: 600px)';
-const isMobile = () => typeof window.matchMedia === 'function' && window.matchMedia(mobileQuery).matches;
-function watchMobile(notify: () => void) {
-  const media = window.matchMedia(mobileQuery);
-  media.addEventListener('change', notify);
-  return () => media.removeEventListener('change', notify);
-}
 function featuredCard(id: string, name: string, summary: string, href: string): NoahPinView {
   return { id, name, summary, href, external: false, host: null, provider: 'Noah', users: 0,
     oneTap: false, savedIn: [], shape: noahPinShape(id), topic: noahPinTopic(name, summary) };
 }
 
 type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[]};
-export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean}) {
+export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,packages}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;
+  /** パッケージの列（task 126 の 3.2）。スマホの並びの、願いの入口の次の 1 枚にする。PC では components/noah-home.tsx が一覧の上に置く。 */
+  packages?:ReactNode}) {
   const params=useSearchParams();
   const {t,locale}=useNoahLocale();
   const now = useNoahNow();
   // スマホでも、探した結果は一覧で見せる（1 枚ずつだと、結果を見比べられない）。1 枚ずつ見せるのは、ホームの並びだけ。
-  const phone = useSyncExternalStore(watchMobile, isMobile, () => false), mobile = phone && !searchQuery;
+  const phone = useNoahPhone(), mobile = phone && !searchQuery;
   const [passed, setPassed] = useState<{ id: string; name: string; skipped: boolean }[]>([]);
   const passedIds = new Set(passed.map(item => item.id));
   const lastPassed = passed.at(-1);
@@ -212,6 +208,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   });
   // 一覧を読んでいる間・一覧が短い時も、小さな Agent は見られる。
   if (nextHelper === 0) for (const id of helperIds.slice(0, ordered.length ? 1 : 3)) deckPages.push(helperPage(id));
+  // パッケージの列は、スマホでは、願いの入口（1 枚目。task 171）の次の 1 枚にする（単発の Agent より上。task 126 の「パッケージを上、単発は下」）。
+  // 並びの中で絞った時は出さない（絞ると、並びは 1 枚目の次へ動くので、そこに絞った Agent が来るように）。
+  if (mobile && packages && featured) deckPages.unshift({ key: 'noah-packages', label: t('パッケージ'), render: () => packages });
   // スマホは、今の束を見終わった時に、続きを読む（残りが 3 枚より少なくなった時にも、並びが先に読む。components/noah-deck.tsx）。
   const canLoadMore = Boolean(current?.page && !current.more && !current.error && (!mobile || ordered.length === 0));
   const end = useNoahAutoPage(canLoadMore, current?.page?.nextCursor, more);

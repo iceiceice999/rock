@@ -3,9 +3,10 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import NoahPinHome from './noah-pin-home';
 import { useNoahShelfOpen } from './noah-shelf-open';
+import { useNoahPhone } from './noah-phone';
 import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
@@ -17,6 +18,9 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
   const params = useSearchParams();
   const router = useRouter();
   const shelfOpen = useNoahShelfOpen();
+  const phone = useNoahPhone();
+  // スマホの並びの 1 枚にした列が、読めない・載る物が無いと分かったら、並びから外す（何も無い 1 枚を残さない）。
+  const [noPackages, setNoPackages] = useState(false);
   function closeMarketDetail() {
     if (noahCanGoBack(window as unknown as Parameters<typeof noahCanGoBack>[0])) { router.back(); return; }
     const url = new URL(window.location.href); url.searchParams.delete('package'); url.searchParams.delete('model');
@@ -34,6 +38,7 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
       initialModel={model ?? null} detailsOnly onClose={closeMarketDetail} returnHref={returnHref} />;
   }
   const source = params.get('collectionSource') ?? '';
+  const packages = shelfOpen && mode === 'public' && !query && !source && !tools;
   function clearQuery() {
     const url = new URL(window.location.href);
     const inUrl = url.searchParams.has('q') || url.searchParams.has('collectionQuery');
@@ -48,9 +53,11 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
   }
   return <>
     {mode === 'public' && !query && !source && !tools && <NoahCompanionTutorial/>}
-    {/* ホームの最初の列はパッケージ、単発の一覧はその下（本人の決定 2026-11-22「パッケージを上、単発は下」。task 126 の 3.2）。棚が誰にでも開いている時だけ。探している間・絞っている間は出さない。 */}
-    {shelfOpen && mode === 'public' && !query && !source && !tools && <NoahPackageRow/>}
-    <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} showFirstJobs={mode === 'public' && !query}/>
+    {/* ホームの最初の列はパッケージ、単発の一覧はその下（本人の決定 2026-11-22「パッケージを上、単発は下」。task 126 の 3.2）。棚が誰にでも開いている時だけ。探している間・絞っている間は出さない。
+        スマホのホームは 1 画面に 1 枚の並びで、1 枚目は願いの入口（task 171）。そこでは列を並びの 2 枚目にする（ここに置くと、並びの下に隠れる）。 */}
+    {packages && !phone && <NoahPackageRow/>}
+    <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} showFirstJobs={mode === 'public' && !query}
+      packages={packages && phone && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>
     {tools}
   </>;
 }
