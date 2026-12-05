@@ -7,7 +7,7 @@
 - Noah Harvest Gateの審査済み紹介を既存の収集機へ接続。公開Tor v3を含む出どころと検査・承認を版に紐付ける（mainへの直接反映）。
 - 模擬eSIMの開通から、同じ利用者がNoahにサインインして参加端末2台の検収済み成果を受け取る試験を追加（task 11、mainへ直接反映）。
 - Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
-- Noah の棚を開ける前の確かめ（task 126 の 3.4）: 本番の公開の一覧を読み、置くカードの Agent が全部一覧にあるかと、受入（棚 3 段に 3 枚以上・2 工程以上 3 枚以上）に届くかを出す台本を足した。2026-12-04 の本番では、11 枚を確かめれば届く。棚の切り替えは閉のまま（開けるのは本人の答えの後。`scripts/noah-shelf-open-check.mjs`、[spec-110 の 22 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
+- Noah の棚を開ける前の確かめ（task 126 の 3.4）: 本番の公開の一覧を読み、置くカードの Agent が全部一覧にあるかと、受入（棚 3 段に 3 枚以上・2 工程以上 3 枚以上）に届くかを出す台本を足した。2026-12-04 の本番では、11 枚を確かめれば届く。棚の切り替えは閉のまま（開けるのは本人の答えの後。`scripts/noah-shelf-open-check.mjs`、[spec-110 の 22 章](docs/noah/spec-110-shelf.md)、[PR #241](https://github.com/iceiceice999/rock/pull/241)）。
 - Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、[PR #240](https://github.com/iceiceice999/rock/pull/240)）。
 - Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを 1 列で並べ（PC は単発の一覧の上、スマホは本人の表紙の格子の最初のまとまりの後）、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、[PR #239](https://github.com/iceiceice999/rock/pull/239)）。
 
