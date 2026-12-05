@@ -235,7 +235,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     if (item) return <RevenueAgentDetail key={item.id} item={item} returnHref={timelineHref} />;
     if (!revenueAgents) return <NoahLoading variant="page" />;
     return <section className={styles.status} role="alert">
-      <p>このAgentの詳細を読み込めませんでした。</p>
+      <p>{t('このAgentの詳細を読み込めませんでした。')}</p>
       <Link href={timelineHref}>{t('ホームへ戻る')}</Link>
     </section>;
   }

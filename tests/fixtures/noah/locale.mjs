@@ -4,5 +4,5 @@ const t = (source, values) => noahTranslate('ja', source, values);
 
 export const japaneseNoahLocale = {
   useNoahLocale: () => ({ locale: 'ja', t }),
-  NoahText: ({ text }) => t(text),
+  NoahText: ({ text, values }) => t(text, values),
 };

@@ -5,6 +5,7 @@ import { operationRequest, OperationRequestError } from '@/lib/operations-client
 import { SkyNotice } from './sky-feedback';
 import WorkspaceShell from './workspace-shell';
 import NoahContractResults from './noah-contract-results';
+import { useNoahLocale } from '@/components/noah-locale';
 import type {
   linuxMonthUsage,
   LinuxWorkspace,
@@ -43,6 +44,7 @@ const dollars = (minor: number) =>
     minor / 100,
   );
 export default function SkyLinuxService({ resultsOnly = false, embedded = false }: { resultsOnly?: boolean; embedded?: boolean } = {}) {
+  const { t } = useNoahLocale();
   const [view, setView] = useState<View | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -240,77 +242,71 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
         .includes(query.toLowerCase()),
     ) ?? [];
   return (
-    <WorkspaceShell title="Skyの専用Linux" tone="sky">
+    <WorkspaceShell title={t('Skyの専用Linux')} tone="sky">
       <div className={styles.page}>
-        <Link href="/sky/marketplace">← Sky Market</Link>
+        <Link href="/sky/marketplace">{t('← Sky Market')}</Link>
         <header>
-          <p>LLM・Agentを選んで、自分の仕事に追加</p>
-          <h1>Sky Linux 16</h1>
+          <p>{t('LLM・Agentを選んで、自分の仕事に追加')}</p>
+          <h1>{t('Sky Linux 16')}</h1>
           <p className={styles.price}>
-            月額 $16 <span>SI・Linuxの利用枠付き</span>
+            {t('月額 $16')} <span>{t('SI・Linuxの利用枠付き')}</span>
           </p>
           <p>
-            含まれる利用枠を超えた分だけ、事前単価と承認した上限で計算します。枠の量と超過単価は準備中です。支払いが止まると新しい実行を制限し、設定と成果を保持します。
+            {t('含まれる利用枠を超えた分だけ、事前単価と承認した上限で計算します。枠の量と超過単価は準備中です。支払いが止まると新しい実行を制限し、設定と成果を保持します。')}
           </p>
         </header>
         {confirmation && <output>
-          {confirmation.saved ? `操作を保存しました（保存版 ${confirmation.revision}）。現在の表示を再確認しています。`
-            : '操作の保存結果を確認中です。自動再送しません。'}
-          <p>この表示だけでは、閲覧権限・契約の利用開始・入金・仕事の完了は確認できません。</p>
+          {confirmation.saved ? t('操作を保存しました（保存版 {revision}）。現在の表示を再確認しています。', { revision: confirmation.revision ?? '' })
+            : t('操作の保存結果を確認中です。自動再送しません。')}
+          <p>{t('この表示だけでは、閲覧権限・契約の利用開始・入金・仕事の完了は確認できません。')}</p>
         </output>}
-        {readState === 'signin' && <p role="alert">現在の閲覧権限を確認できません。サインインを確認してから状態を更新してください。</p>}
-        {readState === 'changed' && <p role="alert">アカウントまたは契約の表示先が変わりました。元のアカウントで本人を再確認してください。</p>}
+        {readState === 'signin' && <p role="alert">{t('現在の閲覧権限を確認できません。サインインを確認してから状態を更新してください。')}</p>}
+        {readState === 'changed' && <p role="alert">{t('アカウントまたは契約の表示先が変わりました。元のアカウントで本人を再確認してください。')}</p>}
         {error && <SkyNotice message={error} className={styles.notice} />}
-        {readState !== 'ready' && <p>保存データと現在の費用は再確認待ちです。新しい契約・依頼・請求操作は開始しません。</p>}
+        {readState !== 'ready' && <p>{t('保存データと現在の費用は再確認待ちです。新しい契約・依頼・請求操作は開始しません。')}</p>}
         <button
           disabled={busy}
           onClick={() => void refresh()}
         >
-          状態を更新
+          {t('状態を更新')}
         </button>
         <section id="monthly-statement" aria-labelledby="monthly-statement-heading">
-          <h2 id="monthly-statement-heading">専用クラウドの使用額・請求明細</h2>
-          <p>契約したRockstar IDで明細を確認できます。基本料は利用期間に応じて計算し、確定した使用料と合わせて月別の請求書に記録します。</p>
+          <h2 id="monthly-statement-heading">{t('専用クラウドの使用額・請求明細')}</h2>
+          <p>{t('契約したRockstar IDで明細を確認できます。基本料は利用期間に応じて計算し、確定した使用料と合わせて月別の請求書に記録します。')}</p>
           {readState === 'ready' && visible() && (workspace ? <>
-            {workspace.mode === 'sandbox' && <p>テスト契約の明細です。実際の引き落としはありません。</p>}
-            {workspace.serviceStartAt === null ? <p>専用クラウドの利用開始待ちです。</p> :
+            {workspace.mode === 'sandbox' && <p>{t('テスト契約の明細です。実際の引き落としはありません。')}</p>}
+            {workspace.serviceStartAt === null ? <p>{t('専用クラウドの利用開始待ちです。')}</p> :
               view?.currentMonthUsage ? <>
-                <h3>{view.currentMonthUsage.period} の利用状況（UTC集計・米ドル）</h3>
+                <h3>{t('{period} の利用状況（UTC集計・米ドル）', { period: view.currentMonthUsage.period })}</h3>
                 <dl>
-                  <div><dt>契約の基本月額</dt><dd>{dollars(view.currentMonthUsage.baseMinor)}</dd></div>
-                  <div><dt>確定した計算使用料</dt><dd>{dollars(view.currentMonthUsage.computeMinor)}</dd></div>
-                  <div><dt>確定したAgent利用料</dt><dd>{dollars(view.currentMonthUsage.authorMinor)}</dd></div>
-                  <div><dt>予約中の金額（請求未確定）</dt><dd>{dollars(view.currentMonthUsage.reservedMinor)}</dd></div>
-                  <div><dt>承認した月間上限</dt><dd>{dollars(workspace.terms.monthlyCapMinor)}</dd></div>
+                  <div><dt>{t('契約の基本月額')}</dt><dd>{dollars(view.currentMonthUsage.baseMinor)}</dd></div>
+                  <div><dt>{t('確定した計算使用料')}</dt><dd>{dollars(view.currentMonthUsage.computeMinor)}</dd></div>
+                  <div><dt>{t('確定したAgent利用料')}</dt><dd>{dollars(view.currentMonthUsage.authorMinor)}</dd></div>
+                  <div><dt>{t('予約中の金額（請求未確定）')}</dt><dd>{dollars(view.currentMonthUsage.reservedMinor)}</dd></div>
+                  <div><dt>{t('承認した月間上限')}</dt><dd>{dollars(workspace.terms.monthlyCapMinor)}</dd></div>
                 </dl>
-              </> : <p>今月の使用額は未確認です。</p>}
-            {workspace.invoices.length ? <a href="#issued-statements">発行済みの月別明細を見る</a> : <p>発行済みの月別明細はありません。</p>}
-          </> : <p>このアカウントで表示できる専用クラウドの契約明細はありません。</p>)}
-          <p><Link href="/noah/usage">Agentごとの利用記録</Link> · <Link href="/noah/purchases">eSIMの購入履歴・領収書</Link></p>
+              </> : <p>{t('今月の使用額は未確認です。')}</p>}
+            {workspace.invoices.length ? <a href="#issued-statements">{t('発行済みの月別明細を見る')}</a> : <p>{t('発行済みの月別明細はありません。')}</p>}
+          </> : <p>{t('このアカウントで表示できる専用クラウドの契約明細はありません。')}</p>)}
+          <p><Link href="/noah/usage">{t('Agentごとの利用記録')}</Link> · <Link href="/noah/purchases">{t('eSIMの購入履歴・領収書')}</Link></p>
         </section>
         {readState === 'ready' && visible() && <>
         {!view?.enabled && (
           <p className={styles.notice}>
-            この環境は契約・実行先・決済の受入準備中です。まだ契約や請求を開始しません。
+            {t('この環境は契約・実行先・決済の受入準備中です。まだ契約や請求を開始しません。')}
           </p>
         )}
         {terms && (
           <section>
-            <h2>料金と契約</h2>
+            <h2>{t('料金と契約')}</h2>
             <p>
-              基本料金 {dollars(terms.baseMinor)} / 月。CPUの実使用{' '}
-              {terms.cpuUnitMs / 1000} 秒ごとに {dollars(terms.cpuUnitMinor)}
-              。月内の対象使用量を合算して端数を切り上げます。
+              {t('基本料金 {base} / 月。CPUの実使用 {seconds} 秒ごとに {unit}。月内の対象使用量を合算して端数を切り上げます。', { base: dollars(terms.baseMinor), seconds: terms.cpuUnitMs / 1000, unit: dollars(terms.cpuUnitMinor) })}
             </p>
             <p>
-              月額に含まれるCPU利用枠 {terms.includedCpuMs / 1000}{' '}
-              秒。Agent利用料は各商品の表示額です。月間上限{' '}
-              {dollars(terms.monthlyCapMinor)}。支払期限は翌月開始から{' '}
-              {terms.graceDays} 日。保持期間は契約上 {terms.retentionDays}{' '}
-              日です。
+              {t('月額に含まれるCPU利用枠 {included} 秒。Agent利用料は各商品の表示額です。月間上限 {maximum}。支払期限は翌月開始から {grace} 日。保持期間は契約上 {retention} 日です。', { included: terms.includedCpuMs / 1000, maximum: dollars(terms.monthlyCapMinor), grace: terms.graceDays, retention: terms.retentionDays })}
             </p>
             <a href={terms.termsUrl} target="_blank" rel="noreferrer">
-              契約条件を読む
+              {t('契約条件を読む')}
             </a>
             {workspace ? (
               <>
@@ -319,8 +315,8 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                 </p>
                 <p>
                   {view?.access?.canExecute
-                    ? '専用LinuxはAdd済みです。'
-                    : '専用LinuxのAddを停止中です。設定と成果を回収できます。'}
+                    ? t('専用LinuxはAdd済みです。')
+                    : t('専用LinuxのAddを停止中です。設定と成果を回収できます。')}
                 </p>
                 <button
                   onClick={() =>
@@ -343,10 +339,10 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     })
                   }
                 >
-                  電子契約と証明を保存
+                  {t('電子契約と証明を保存')}
                 </button>
                 <button onClick={() => download('Skyのデータ.json', workspace)}>
-                  設定・仕事・成果を持ち出す
+                  {t('設定・仕事・成果を持ち出す')}
                 </button>
               </>
             ) : (
@@ -364,7 +360,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                 }}
               >
                 <label>
-                  確認済みのサービス利用権
+                  {t('確認済みのサービス利用権')}
                   <select
                     required
                     value={orderId}
@@ -377,10 +373,10 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                       setAgreed(false);
                     }}
                   >
-                    <option value="">選択してください</option>
+                    <option value="">{t('選択してください')}</option>
                     {view?.eligibleOrders.map((choice, index) => (
                       <option key={choice.orderId} value={choice.orderId}>
-                        購入済みサービス {index + 1} / 導入確認済み
+                        {t('購入済みサービス {index} / 導入確認済み', { index: index + 1 })}
                       </option>
                     ))}
                   </select>
@@ -388,7 +384,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                 {!view?.eligibleOrders.length && (
                   <p>
                     <Link href="/sky/purchases">
-                      購入履歴からeSIMの導入を確認してください。
+                      {t('購入履歴からeSIMの導入を確認してください。')}
                     </Link>
                   </p>
                 )}
@@ -398,20 +394,20 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     checked={agreed}
                     onChange={(e) => setAgreed(e.target.checked)}
                   />
-                  月額・従量単価・上限・停止と保持条件に同意します
+                  {t('月額・従量単価・上限・停止と保持条件に同意します')}
                 </label>
                 <button disabled={busy || !agreed || !view?.enabled}>
-                  eSIMの利用権を確認して契約する
+                  {t('eSIMの利用権を確認して契約する')}
                 </button>
               </form>
             )}
           </section>
         )}
         <section>
-          <h2>モデル・Agentを探す</h2>
+          <h2>{t('モデル・Agentを探す')}</h2>
           <input
-            aria-label="モデルとAgentを検索"
-            placeholder="用途・AI名で検索"
+            aria-label={t('モデルとAgentを検索')}
+            placeholder={t('用途・AI名で検索')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -425,35 +421,33 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                   {Math.ceil(l.model.bytes / 1024 ** 2)} MB
                 </p>
                 <p>
-                  Agent利用料 {dollars(l.authorFeeMinor)} / 成功した実行 ＋
-                  Linuxの使用料
+                  {t('Agent利用料 {fee} / 成功した実行 ＋ Linuxの使用料', { fee: dollars(l.authorFeeMinor) })}
                 </p>
                 <a href={l.model.source} target="_blank" rel="noreferrer">
-                  モデルの配布元
+                  {t('モデルの配布元')}
                 </a>
                 <button
                   disabled={busy || !view?.access?.canExecute}
                   onClick={() => void act({ action: 'add', listingId: l.id })}
                 >
                   {workspace?.attachments.includes(l.id)
-                    ? 'Add済み'
-                    : '自分のLinuxへAdd'}
+                    ? t('Add済み')
+                    : t('自分のLinuxへAdd')}
                 </button>
               </article>
             ))}
           </div>
           {!catalog.length && (
             <p>
-              現在利用できる登録はありません。審査済みのPackageと実行先を確認してから掲載します。
+              {t('現在利用できる登録はありません。審査済みのPackageと実行先を確認してから掲載します。')}
             </p>
           )}
         </section>
         {workspace && (
           <section>
-            <h2>依頼する</h2>
+            <h2>{t('依頼する')}</h2>
             <p>
-              今月の基本料金・確定使用分・実行中の予約上限：
-              {view?.currentMonthMaximumMinor == null ? '現在の費用は未確認' : dollars(view.currentMonthMaximumMinor)}
+              {t('今月の基本料金・確定使用分・実行中の予約上限：{amount}', { amount: view?.currentMonthMaximumMinor == null ? t('現在の費用は未確認') : dollars(view.currentMonthMaximumMinor) })}
             </p>
             <form
               onSubmit={(e) => {
@@ -479,7 +473,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
               }}
             >
               <label>
-                担当
+                {t('担当')}
                 <select
                   required
                   value={selected}
@@ -488,7 +482,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     setRunAgreed(false);
                   }}
                 >
-                  <option value="">選択してください</option>
+                  <option value="">{t('選択してください')}</option>
                   {view?.catalog
                     .filter((l) => workspace.attachments.includes(l.id))
                     .map((l) => (
@@ -499,7 +493,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                 </select>
               </label>
               <label>
-                依頼
+                {t('依頼')}
                 <textarea
                   required
                   maxLength={4000}
@@ -511,7 +505,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                 />
               </label>
               <label>
-                今回の追加料金の上限（米ドル）
+                {t('今回の追加料金の上限（米ドル）')}
                 <input
                   required
                   type="number"
@@ -530,40 +524,39 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                   checked={runAgreed}
                   onChange={(e) => setRunAgreed(e.target.checked)}
                 />
-                料金・保存・実行内容を確認しました
+                {t('料金・保存・実行内容を確認しました')}
               </label>
               <button
                 disabled={busy || !view?.access?.canExecute || !runAgreed}
               >
-                この担当に依頼する
+                {t('この担当に依頼する')}
               </button>
             </form>
           </section>
         )}
         {workspace && (
           <section>
-            <h2>仕事と成果</h2>
+            <h2>{t('仕事と成果')}</h2>
             {workspace.jobs.map((j) => (
               <article key={j.id}>
                 <h3>{j.listing.agent.name}</h3>
                 <p>
                   {j.state === 'review'
-                    ? '下書きの確認待ち'
+                    ? t('下書きの確認待ち')
                     : j.state === 'queued'
-                      ? '実行待ち'
+                      ? t('実行待ち')
                       : j.state === 'running'
-                        ? '実行中'
+                        ? t('実行中')
                         : j.state === 'cancel_requested'
-                          ? '停止の確認中'
+                          ? t('停止の確認中')
                           : j.state === 'cancelled'
-                            ? '停止済み'
+                            ? t('停止済み')
                             : j.state === 'completed'
-                              ? '確認済み'
-                              : '結果を照合中'}
+                              ? t('確認済み')
+                              : t('結果を照合中')}
                 </p>
                 <p>
-                  実行予約上限 {dollars(j.reservedMinor)} / 確定使用分{' '}
-                  {j.receiptId ? dollars(j.computeMinor + j.authorMinor) : '確定額の記録なし'}
+                  {t('実行予約上限 {reserved} / 確定使用分 {confirmed}', { reserved: dollars(j.reservedMinor), confirmed: j.receiptId ? dollars(j.computeMinor + j.authorMinor) : t('確定額の記録なし') })}
                 </p>
                 {j.run.text && (
                   <>
@@ -571,7 +564,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     <button
                       onClick={() => download('Skyの成果.txt', j.run.text!)}
                     >
-                      文章で保存
+                      {t('文章で保存')}
                     </button>
                   </>
                 )}
@@ -580,7 +573,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     disabled={busy}
                     onClick={() => void act({ action: 'confirm', jobId: j.id })}
                   >
-                    内容を確認した
+                    {t('内容を確認した')}
                   </button>
                 )}
                 {['queued', 'running', 'cancel_requested'].includes(
@@ -590,7 +583,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     disabled={busy}
                     onClick={() => void act({ action: 'cancel', jobId: j.id })}
                   >
-                    仕事を停止する
+                    {t('仕事を停止する')}
                   </button>
                 )}
               </article>
@@ -599,41 +592,36 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
         )}
         {workspace && (
           <section>
-            <h2 id="issued-statements">月ごとの請求と作者への配分</h2>
+            <h2 id="issued-statements">{t('月ごとの請求と作者への配分')}</h2>
             {workspace.invoices.map((i) => (
               <article key={i.id}>
                 <h3>
                   {i.period}：{dollars(i.amountMinor)}
                 </h3>
                 <p>
-                  基本 {dollars(i.baseMinor)} / Linux {dollars(i.computeMinor)}{' '}
-                  / Agent {dollars(i.authorMinor)} /{' '}
-                  {i.state === 'paid'
-                    ? '入金確認済み'
+                  {t('基本 {base} / Linux {linux} / Agent {agent} / {state}', { base: dollars(i.baseMinor), linux: dollars(i.computeMinor), agent: dollars(i.authorMinor), state:
+                  i.state === 'paid'
+                    ? t('入金確認済み')
                     : i.state === 'reversed'
-                      ? '返金・異議の照合中'
-                      : '未入金'}
+                      ? t('返金・異議の照合中')
+                      : t('未入金') })}
                 </p>
                 <p>
-                  作者への精算対象{' '}
-                  {dollars(
-                    i.allocations.reduce((s, a) => s + a.payableMinor, 0),
-                  )}
-                  。実際の送金は入金と提供元の記録を照合して確定します。
+                  {t('作者への精算対象 {amount}。実際の送金は入金と提供元の記録を照合して確定します。', { amount: dollars(i.allocations.reduce((s, a) => s + a.payableMinor, 0)) })}
                 </p>
                 {i.state === 'open' && (
                   <button
                     disabled={busy}
                     onClick={() => void payment(i.id, 'collect')}
                   >
-                    {dollars(i.amountMinor)}の支払い手続きに進む
+                    {t('{amount}の支払い手続きに進む', { amount: dollars(i.amountMinor) })}
                   </button>
                 )}
                 <button
                   disabled={busy}
                   onClick={() => void payment(i.id, 'reconcile')}
                 >
-                  入金状態を確認
+                  {t('入金状態を確認')}
                 </button>
               </article>
             ))}
@@ -641,40 +629,38 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
         )}
         {!!view?.creatorEarnings.length && (
           <section>
-            <h2>自分のAgentの収益</h2>
+            <h2>{t('自分のAgentの収益')}</h2>
             {view.creatorEarnings.map((e, index) => (
               <article key={index}>
                 <p>
-                  {e.period} / 利用料 {dollars(e.grossMinor)} / Sky手数料{' '}
-                  {dollars(e.commissionMinor)} / 作者分{' '}
-                  {dollars(e.payableMinor)}
+                  {t('{period} / 利用料 {gross} / Sky手数料 {commission} / 作者分 {payable}', { period: e.period, gross: dollars(e.grossMinor), commission: dollars(e.commissionMinor), payable: dollars(e.payableMinor) })}
                 </p>
                 <p>
                   {e.recoveryRequired
-                    ? '返金に伴う送金の取消確認中'
+                    ? t('返金に伴う送金の取消確認中')
                     : e.transferRef
-                      ? '送金確認済み'
+                      ? t('送金確認済み')
                       : e.state === 'paid'
-                        ? '入金済み・精算待ち'
-                        : '利用料の入金待ち'}
+                        ? t('入金済み・精算待ち')
+                        : t('利用料の入金待ち')}
                 </p>
               </article>
             ))}
           </section>
         )}
         <details>
-          <summary>作者としてLLM・Agentを登録する</summary>
+          <summary>{t('作者としてLLM・Agentを登録する')}</summary>
           <p>
             <Link href="/studio">Studio</Link>
-            の審査済みPackageに、対応モデル・担当設定・Agent利用料を結びます。既存版は上書きしません。
+            {t('の審査済みPackageに、対応モデル・担当設定・Agent利用料を結びます。既存版は上書きしません。')}
           </p>
           <label>
-            登録定義JSON
+            {t('登録定義JSON')}
             <textarea
-              aria-label="登録定義JSON"
+              aria-label={t('登録定義JSON')}
               value={listingJson}
               onChange={(e) => setListingJson(e.target.value)}
-              placeholder="Package ID、版のhash、対応AIと担当の設定"
+              placeholder={t('Package ID、版のhash、対応AIと担当の設定')}
             />
           </label>
           <label className={styles.check}>
@@ -683,7 +669,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
               checked={rights}
               onChange={(e) => setRights(e.target.checked)}
             />
-            配布と商用利用の権利・利用料を確認しました
+            {t('配布と商用利用の権利・利用料を確認しました')}
           </label>
           <button
             disabled={busy || !rights}
@@ -699,7 +685,7 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
               }
             }}
           >
-            登録する
+            {t('登録する')}
           </button>
         </details>
         </>}

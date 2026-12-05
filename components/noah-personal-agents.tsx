@@ -45,6 +45,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
         <NoahEngineeringActions personal />
         <p>{t('ストア掲載には、別途配布用のAgentを登録して審査に提出します。')}</p>
       </section>}
+      usageCases={[{ title: agent.name, input: agent.input, output: agent.outcome }]}
       steps={[agent.input, t('依頼内容を確認する'), agent.outcome]}
       detailsLabel={t('このAgentに任せること')}
       documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>

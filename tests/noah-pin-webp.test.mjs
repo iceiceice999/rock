@@ -20,13 +20,21 @@ void test('a pin video may carry a lighter WebP loop, and only a WebP file is ac
 void test('every assigned cover has an animated WebP that is far lighter than its GIF', () => {
   let gifBytes = 0, webpBytes = 0;
   for (const [, clip] of noahAssignedPinVideos) {
-    assert.equal(clip.webp, clip.url.slice(0, -4) + '.webp');
+    assert.equal(clip.webp, clip.url.slice(0, -4) + '-hq.webp');
     const file = new URL('../public' + clip.webp, import.meta.url);
     const bytes = readFileSync(file);
     assert.equal(bytes.subarray(0, 4).toString('latin1'), 'RIFF');
     assert.equal(bytes.subarray(8, 12).toString('latin1'), 'WEBP');
     assert.ok(bytes.includes(Buffer.from('ANIM')), '動く WebP である事');
-    const gif = statSync(new URL('../public' + clip.gif, import.meta.url)).size;
+    const gifFile = new URL('../public' + clip.gif, import.meta.url);
+    const gifHeader = readFileSync(gifFile).subarray(0, 10);
+    assert.equal(gifHeader.readUInt16LE(6), 384);
+    assert.equal(gifHeader.readUInt16LE(8), 216);
+    const extended = bytes.indexOf('VP8X');
+    assert.ok(extended >= 0);
+    assert.equal(bytes.readUIntLE(extended + 12, 3) + 1, 480);
+    assert.equal(bytes.readUIntLE(extended + 15, 3) + 1, 270);
+    const gif = statSync(gifFile).size;
     assert.ok(bytes.length * 2 < gif, `${clip.webp} は GIF の半分より軽い事`);
     gifBytes += gif; webpBytes += bytes.length;
   }

@@ -4,16 +4,14 @@ import { NoahText } from '@/components/noah-locale';
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ResearchDetail, ResearchPage } from '@/lib/noah-research-types';
+import type { ResearchDetail } from '@/lib/noah-research-types';
 import type { NoahStep } from '@/lib/noah-steps';
 import {
   COWAGENT_ID,
   COWAGENT_TUTORIAL,
-  noahCommunityCard,
 } from '@/lib/noah-community';
 import NoahDetailTemplate from './noah-detail-template';
 import NoahAppIcon from './noah-app-icon';
-import { NoahPinMotion } from './noah-art-motion';
 import { NoahStepLevels } from './noah-step-levels';
 import styles from './noah-community-detail.module.css';
 
@@ -258,63 +256,6 @@ function Documentation() {
   );
 }
 
-function Related() {
-  const [entries, setEntries] = useState<ResearchPage['entries']>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(
-      '/api/noah/public-catalog?kind=agent&limit=8&order=recommended',
-      { signal: controller.signal, cache: 'no-store' },
-    )
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as ResearchPage) : null,
-      )
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setEntries(
-            value?.entries
-              .filter((entry) => entry.id !== COWAGENT_ID)
-              .slice(0, 7) ?? [],
-          );
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  return (
-    <>
-      <h2>関連Agent</h2>
-      {entries.length ? (
-        entries.map((entry) => {
-          const card = noahCommunityCard(entry);
-          return (
-            <Link
-              key={entry.id}
-              className={styles.related}
-              href={`/noah/agents/${entry.id}`}
-            >
-              <span>
-                <NoahPinMotion
-                  id={card.id}
-                  name={card.name}
-                  summary={card.summary}
-                />
-              </span>
-              <span>
-                <strong>{entry.name}</strong>
-                <small>{entry.author}</small>
-              </span>
-            </Link>
-          );
-        })
-      ) : (
-        <p className={styles.relatedEmpty}>
-          関連Agentを読み込んでいます。読み込めない場合もCowAgentの手順は読めます。
-        </p>
-      )}
-    </>
-  );
-}
-
 export default function NoahCommunityAgentDetail({
   entry,
 }: {
@@ -359,7 +300,8 @@ export default function NoahCommunityAgentDetail({
       category="Agent本体候補"
       feedbackId={entry.id}
       media={media}
-      related={<Related />}
+      usageCases={[{ title: '依頼とファイルから仕事を進める', input: '依頼内容・ファイル', output: '実行結果と保存先' }]}
+      listingInfo={<Metadata entry={entry} />}
       breadcrumb={
         <>
           <Link href="/noah/community/projects">Projects</Link>
@@ -378,7 +320,6 @@ export default function NoahCommunityAgentDetail({
       }
       documentation={<Documentation />}
     >
-      <Metadata entry={entry} />
       <section id="cowagent-steps" className={styles.howTo}>
         <h2>CowAgentの使い方</h2>
         <ol>

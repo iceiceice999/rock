@@ -3,6 +3,7 @@
  * 審査者でなければ、app/noah/review/layout.tsx が「見つかりません」にする。集計は lib/noah-stats-server.ts（/api/noah/stats と同じ物）。
  */
 import NoahStatsReport from '@/components/noah-stats-report';
+import { NoahText } from '@/components/noah-locale';
 import { noahStatsServer } from '@/lib/noah-stats-server';
 import styles from '@/components/noah-service.module.css';
 
@@ -14,9 +15,9 @@ export default async function Page() {
   try { report = await noahStatsServer(); } catch { /* 集計が読めない時は、読めない事を出す。 */ }
   return (
     <main className={styles.page}>
-      <p className={styles.eyebrow}>運営だけ</p>
-      <h1>Agentの種類と利用</h1>
-      {report ? <NoahStatsReport report={report} /> : <p>集計を読み込めませんでした。少し待ってから開き直してください。</p>}
+      <p className={styles.eyebrow}><NoahText text="運営だけ" /></p>
+      <h1><NoahText text="Agentの種類と利用" /></h1>
+      {report ? <NoahStatsReport report={report} /> : <p><NoahText text="集計を読み込めませんでした。少し待ってから開き直してください。" /></p>}
     </main>
   );
 }

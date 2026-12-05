@@ -272,7 +272,7 @@ export default function NoahSharedCompute() {
         {queueError && <p role="alert">{queueError}</p>}
         <label className={styles.field}>{t('入力する文')}
           <select value={selectedPreset} disabled={busy} onChange={event => editPublicText(topicModel.samples.find(preset => preset.id === event.target.value)?.text ?? '')}>
-            <option value="">{t('自分の公開英文')}</option>{topicModel.samples.map(preset => <option key={preset.id} value={preset.id}>{t('例文')} · {preset.title}</option>)}
+            <option value="">{t('自分の公開英文')}</option>{topicModel.samples.map(preset => <option key={preset.id} value={preset.id}>{t('例文')} · {t(preset.title)}</option>)}
           </select>
         </label>
         <label className={styles.field}>{t('公開英文')}
@@ -293,7 +293,7 @@ export default function NoahSharedCompute() {
         <button className={common.secondary} type="button" disabled={busy || !jobConsent} onClick={submit}>{t('参加端末に依頼')}</button>
         {plan && !plan.subscription.entitled && <p className={styles.note}>{t('依頼には有効な月額プランが必要です。')}</p>}
         {board && !!classificationJobs.length && <ul className={styles.list} aria-label={t('自分の依頼')}>{classificationJobs.map(job => <li key={job.id}>
-          <strong>{job.title ?? sampleTitle.get(job.sampleId) ?? t('公開英文')}</strong><span>{t(states[job.status])}</span>
+          <strong>{t(job.title ?? sampleTitle.get(job.sampleId) ?? '公開英文')}</strong><span>{t(states[job.status])}</span>
           {job.result && <p>{t('分類結果　{label}（スコア {score}）', { label: categories[job.result.label] ? t(categories[job.result.label]) : job.result.label, score: job.result.score })}</p>}
           {job.receiptId && <small>{t('検収記録 {receipt}', { receipt: job.receiptId })}</small>}
           {(job.status === 'queued' || job.status === 'leased') && <button className={common.secondary} type="button" disabled={busy} onClick={() => void run(async signal => {

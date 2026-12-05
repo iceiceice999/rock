@@ -88,8 +88,6 @@
 .boardEdit label { display:flex; align-items:center; gap:6px; font-size:13px; }
 .boardEdit button { min-height:40px; padding:0 14px; border:0; border-radius:20px; background:var(--noah-theme-raised, #efeff1); cursor:pointer; }
 .boardEdit .danger { color:var(--noah-theme-link, #b42318); }
-.related { margin-top:36px; }
-.related h2 { font-size:18px; margin:0 0 12px; }
 @media (prefers-reduced-motion:reduce) { .panel,.save,.more summary { transition:none; } }
 .saveButton { min-height:44px; padding:0 22px; border:0; border-radius:22px; background:#a14206; color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
 .saveButton[data-saved] { background:#202024; }

@@ -534,6 +534,10 @@ export default function CoconalaTeamWorkspace({ workspace = false, noah = false 
     category={coconalaTool.category}
     summary={coconalaTool.description}
     overviewTitle="応募前の確認から、受注後の案件管理まで。"
+    usageCases={[
+      { title: '応募前チェック', input: '案件の依頼文・送信前の提案文', output: '応募条件と確認項目' },
+      { title: '受注後の案件管理', input: '受注条件・制作担当者への発注条件', output: '発注・納品・入金・支払いの記録' },
+    ]}
     action={<button type="button" className={detailStyles.primary} disabled={viewLocked} onClick={() => openNoahWorkspace(view)}>使う</button>}
     actionNote="案件管理と応募前チェックをこの画面で開けます。利用にはサインインが必要です。"
     facts={<ul aria-label="利用条件"><li>サインインが必要</li><li>Noah内で利用</li><li>機能 2 個</li></ul>}

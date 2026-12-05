@@ -49,12 +49,14 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
         {agent && <Link className={styles.primary} href={`/noah?${new URLSearchParams({q:entry.name.slice(0,80)})}`}>{t("スマホで使えるAgentを探す")}</Link>}
         {runnable && <NoahRegistrationSheet agentId={id}/>}
       </section>
-      <section className={styles.notice}><h2>{t("配布元・出典")}</h2><ul>{entry.sources.filter(source => /^https?:\/\//.test(source.url)).map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label || '配布元・資料を見る'} ↗</a><p>{source.url}</p></li>)}</ul></section>
-      <section className={styles.notice}><h2>{t("確認した情報")}</h2><p>{entry.tags.join(' · ')}</p><ul>{entry.notes.map((note, n) => <li key={n}>{note}</li>)}</ul><p>{t("調査日：")}{entry.asOf}{t("。掲載は動作試験・購入・継続運用の完了を示しません。")}</p></section>
     </>}
   </div></div>;
   return entry ? <NoahDetailTemplate id={id} name={entry.name} provider={entry.author} summary={entry.summary}
     category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}
+    listingInfo={<>
+      <section className={styles.notice}><h2>{t("配布元・出典")}</h2><ul>{entry.sources.filter(source => /^https?:\/\//.test(source.url)).map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label || '配布元・資料を見る'} ↗</a><p>{source.url}</p></li>)}</ul></section>
+      <section className={styles.notice}><h2>{t("確認した情報")}</h2><p>{entry.tags.join(' · ')}</p><ul>{entry.notes.map((note, n) => <li key={n}>{note}</li>)}</ul><p>{t("調査日：")}{entry.asOf}{t("。掲載は動作試験・購入・継続運用の完了を示しません。")}</p></section>
+    </>}
     explain={<NoahDetailFallback operation={entry.summary} runnable={runnable} agent={agent} />}
     detailsLabel={t('詳しい情報')}>{content}</NoahDetailTemplate> : content;
 }

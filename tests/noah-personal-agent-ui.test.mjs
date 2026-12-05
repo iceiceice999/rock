@@ -79,6 +79,10 @@ void test('Eve personal Agent uses the common storefront detail and keeps the ow
   });
   const page = ui.mount('components/noah-personal-agents.tsx', { id });
   await page.flush();
+  const guide = page.find('section').find(node => page.nodes(node).some(child => child.type === 'h2' && child.props.children === 'こんな用途に使えます'));
+  assert.ok(guide);
+  assert.ok(page.nodes(guide).some(node => node.type === 'dd' && node.props.children === agent.input));
+  assert.ok(page.nodes(guide).some(node => node.type === 'dd' && node.props.children === agent.outcome));
   assert.ok(page.find('main')[0].props['data-noah-fullscreen-detail'] !== undefined);
   assert.equal(page.find('h1', agent.name).length, 1);
   assert.equal(page.find('a', '使う').find(node => page.text(node) === '使う').props.href, '#noah-personal-use');

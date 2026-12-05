@@ -126,6 +126,7 @@ export function screen(options = {}) {
   if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
   const windowEvents = new EventTarget();
   context.window = {
+    localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
     location: { assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
@@ -207,6 +208,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-ready-view') return readyView;
       if (id === '@/lib/noah-navigation') return navigation;
       if (id === '@/lib/noah-public-activity') return load('lib/noah-public-activity.ts');
+      if (id === '@/lib/noah-agent-office') return load('lib/noah-agent-office.ts');
+      if (id === '@/lib/noah-my-routes') return load('lib/noah-my-routes.ts');
       if (id === '@/lib/noah-management-routes') return load('lib/noah-management-routes.ts');
       if (id === '@/lib/noah-detail-guide') return load('lib/noah-detail-guide.ts');
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');

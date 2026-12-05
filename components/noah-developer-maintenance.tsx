@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -7,45 +9,37 @@ import {
   ShieldCheck,
   Mail,
 } from 'lucide-react';
+import { useNoahLocale } from './noah-locale';
 import styles from './noah-developer-maintenance.module.css';
 export default function NoahDeveloperMaintenance({
   initialAgent = '',
 }: {
   initialAgent?: string;
 }) {
+  const { t } = useNoahLocale();
   const agent = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(initialAgent)
     ? initialAgent
     : '';
   const email = 'smash@avoado.si';
-  const mailHref = `mailto:${email}?subject=${encodeURIComponent('Noah Agent継続改善の相談')}&body=${encodeURIComponent(`${agent ? `対象Agent: ${agent}\n\n` : ''}ご相談内容:\n\n対象リポジトリ（任意）:\n`)}`;
+  const mailHref = `mailto:${email}?subject=${encodeURIComponent(t('Noah Agent継続改善の相談'))}&body=${encodeURIComponent(`${agent ? `${t('対象Agent: {agent}', { agent })}\n\n` : ''}${t('ご相談内容:')}\n\n${t('対象リポジトリ（任意）:')}\n`)}`;
   return (
     <main className={styles.page}>
       <nav>
-        <Link href="/noah">← ホーム</Link>
-        <Link href="/noah/publisher">
-          作者の管理画面 <ArrowUpRight size={14} />
+        <Link href="/noah">{t('← ホーム')}</Link>
+        <Link href="/noah/publisher">{t('作者の管理画面')} <ArrowUpRight size={14} />
         </Link>
       </nav>
       <header className={styles.hero}>
-        <span>NOAH FOR DEVELOPERS</span>
-        <h1>
-          ユーザーの声を、
-          <br />
-          <em>次のアップデートへ。</em>
+        <span>{t('開発者向けNoah')}</span>
+        <h1>{t('ユーザーの声を、')} <br />
+          <em>{t('次のアップデートへ。')}</em>
         </h1>
-        <p>
-          コメントを読み解き、改善を提案。
-          <br />
-          承認した変更を、検証済みのPRで届ける運用パッケージ。
-        </p>
-        <a href={mailHref}>
-          メールで相談する <ArrowUpRight size={17} />
+        <p>{t('コメントを読み解き、改善を提案。')} <br />{t('承認した変更を、検証済みのPRで届ける運用パッケージ。')} </p>
+        <a href={mailHref}>{t('メールで相談する')} <ArrowUpRight size={17} />
         </a>
-        <small>
-          ご相談・お見積もりはメールで。料金・作業範囲は個別に合意します。
-        </small>
+        <small>{t('ご相談・お見積もりはメールで。料金・作業範囲は個別に合意します。')} </small>
       </header>
-      <section className={styles.steps} aria-label="パッケージに含む作業">
+      <section className={styles.steps} aria-label={t('パッケージに含む作業')}>
         {[
           {
             Icon: MessageCircle,
@@ -66,42 +60,32 @@ export default function NoahDeveloperMaintenance({
           <article key={title}>
             <span>0{i + 1}</span>
             <Icon size={23} />
-            <h2>{title}</h2>
-            <p>{text}</p>
+            <h2>{t(title)}</h2>
+            <p>{t(text)}</p>
           </article>
         ))}
       </section>
       <section className={styles.scope}>
-        <h2>変える前に、意図を合わせる。</h2>
-        <p>
-          どの声を採用するか、何を変えるかは開発者と決めます。リポジトリへの権限確認と見積もりの承認後に着手。納品するPRを確認し、本番への反映は開発者が判断します。
-        </p>
+        <h2>{t('変える前に、意図を合わせる。')}</h2>
+        <p>{t('どの声を採用するか、何を変えるかは開発者と決めます。リポジトリへの権限確認と見積もりの承認後に着手。納品するPRを確認し、本番への反映は開発者が判断します。')} </p>
         <div>
           <span>
-            <Check size={15} />
-            改善提案と優先順位
-          </span>
+            <Check size={15} />{t('改善提案と優先順位')} </span>
           <span>
-            <Check size={15} />
-            修正・リファクタリング
-          </span>
+            <Check size={15} />{t('修正・リファクタリング')} </span>
           <span>
-            <Check size={15} />
-            試験結果・PR納品
-          </span>
+            <Check size={15} />{t('試験結果・PR納品')} </span>
         </div>
       </section>
       <section id="contact" className={styles.contact}>
-        <h2>ご相談は、メールで。</h2>
-        <p>
-          対象のAgentと、改善したい体験や気になっているコメントをお知らせください。
-        </p>
+        <h2>{t('ご相談は、メールで。')}</h2>
+        <p>{t('対象のAgentと、改善したい体験や気になっているコメントをお知らせください。')} </p>
         <a href={mailHref}>
           <Mail size={18} />
           {email}
           <ArrowUpRight size={16} />
         </a>
-        <small>メールアプリが開きます。内容を確認して送信してください。</small>
+        <small>{t('メールアプリが開きます。内容を確認して送信してください。')}</small>
       </section>
     </main>
   );
