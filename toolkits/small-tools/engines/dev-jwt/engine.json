@@ -1,0 +1,7 @@
+{
+  "id": "dev-jwt",
+  "permissions": [],
+  "web": true,
+  "files": ["core.js", "engine.js"],
+  "permissionReasons": { "ja": {}, "en": {} }
+}

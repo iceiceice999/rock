@@ -119,7 +119,9 @@
     "web:security:record": "node scripts/record-web-security-evidence.mjs",
     "noah:mac:package": "node scripts/package-noah-mac.mjs",
     "noah:revenue:package": "node scripts/package-noah-revenue.mjs",
-    "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs"
+    "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs",
+    "noah:character:setup": "node --experimental-strip-types scripts/noah-character-video-setup.mjs",
+    "noah:character:make": "node --experimental-strip-types scripts/noah-character-video.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
