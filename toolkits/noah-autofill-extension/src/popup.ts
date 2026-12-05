@@ -2,6 +2,7 @@
 import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { type FillResult, fillTab } from './engine.ts';
+import { createAgentSwitch } from './agent-switch.ts';
 import { FIELD_LABELS, getPending, getSettings, resolvePending, setSettings } from './storage.ts';
 
 type Child = HTMLElement | string | null | false;
@@ -128,8 +129,7 @@ async function render(): Promise<void> {
   } catch {
     host = '';
   }
-  const toggle = h('button', { class: 'switch', id: 'toggle', role: 'switch', 'aria-checked': String(settings.enabled), 'aria-label': 'Noah 自動入力' }, settings.enabled ? 'ON' : 'OFF');
-  toggle.addEventListener('click', () => void setSettings({ enabled: !settings.enabled }).then(() => { result = null; return render(); }));
+  const toggle = createAgentSwitch(settings, () => { result = null; void render(); });
   const fill = h('button', { class: 'primary', id: 'fill' }, busy ? '入れています' : 'このページに入れる');
   fill.disabled = !settings.enabled || busy;
   fill.addEventListener('click', () => void run('basic'));

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nöah",
   "short_name": "Nöah",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "登録情報を、いろいろなサイトの入力欄へ 1 回の操作で入れます。開発中の試作です。",
   "icons": { "128": "icon.png" },
   "action": { "default_title": "Nöah", "default_icon": "icon.png", "default_popup": "popup.html" },

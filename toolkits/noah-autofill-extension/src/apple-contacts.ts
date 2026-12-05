@@ -17,8 +17,9 @@ export async function readAppleMyCard(): Promise<AutofillVault> {
   let reply: ContactReply;
   try {
     reply = await chrome.runtime.sendNativeMessage('si.avoado.noah.contacts', { type: 'read-my-card' }) as ContactReply;
-  } catch {
-    throw new Error('Mac用のNöah連絡先ヘルパーに接続できませんでした。');
+  } catch (error) {
+    const detail = error instanceof Error ? `（${error.message}）` : '';
+    throw new Error(`Mac用のNöah連絡先ヘルパーに接続できませんでした。${detail}`);
   }
   if (reply?.status === 'permission-denied') {
     throw new Error('Macの「システム設定」→「プライバシーとセキュリティ」→「連絡先」でアクセスを許可してください。');

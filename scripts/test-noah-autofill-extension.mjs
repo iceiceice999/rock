@@ -131,6 +131,15 @@ try {
   await popup.screenshot({ path: path.join(output, 'popup-filled.png') });
   await popup.close();
   report.signup = '17 fields filled including the email imported from a vCard, 5 hidden traps and the password untouched';
+  const agentSwitch = options.getByRole('switch', { name: 'Nöah 登録Agent' });
+  await options.locator('#toggle[aria-checked=true]').waitFor();
+  await agentSwitch.click();
+  await options.locator('#toggle[aria-checked=false]').waitFor();
+  assert.equal((await stored()).local.settings.enabled, false);
+  await agentSwitch.click();
+  await options.locator('#toggle[aria-checked=true]').waitFor();
+  assert.equal((await stored()).local.settings.enabled, true);
+  report.agentSwitch = 'settings logo switched the existing registration Agent off and back on';
   const [download] = await Promise.all([
     options.waitForEvent('download'),
     options.getByRole('button', { name: 'Agent設定を書き出す（JSON）' }).click(),
