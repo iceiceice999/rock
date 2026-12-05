@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を標準の zlib で作り直した。#225 と `d3bf3ce8` の ZIP は zlib-ng（Claude の作業用のマシンの Python）で作られていて、CI（標準の zlib）の `mcp:package:check` と SPIDER の repair regressions が main でも落ちていた。中身は同じで、圧縮した後のバイトだけが違う。zlib-ng のマシンでは `LD_PRELOAD=/lib/x86_64-linux-gnu/libz.so.1.3 npm run mcp:package` で作る（[PR #231](https://github.com/iceiceice999/rock/pull/231)）。
 - Noahのクラウドの依頼を、圏外で押すと「送信待ち」として端末の中に残し、つながっている時にNoahを開くと同じ依頼IDで送るようにした。受け付けた後は「クラウド受付済み」と「端末がオフラインでも、画面を閉じても、クラウドで続きます」、段（全3段のうち何段目）、つながり直した時・開き直した時に止まっていた間に進んだ段を出す。オフラインの点のトラの画面に送信待ちとクラウドで続く依頼の数と「Noahの画面に戻る」を足した（`components/noah-cloud-offline.ts`・`docs/services/noah-screenless.md`、指示書160の4.4、[PR #231](https://github.com/iceiceice999/rock/pull/231)）。
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
