@@ -7,6 +7,7 @@ import { useNoahLocale } from './noah-locale';
 import { NOAH_PIN_TOPIC_LABELS, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
 import { NOAH_COLLECTION_LABELS, NOAH_COLLECTION_SOURCES } from '@/lib/noah-collection';
 import { NoahAgentPin } from './noah-agent-pin';
+import NoahRecommendations from './noah-recommendations';
 import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
@@ -72,6 +73,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [revenueAgents, setRevenueAgents] = useState<ServiceCombination[] | null>(null);
   const [source,setSource]=useState(params.get('collectionSource')??initialSource),[attempt,setAttempt]=useState(0);
   const [topic,setTopic]=useState(params.get('collectionTopic')??'');
+  const [showRecommendations, setShowRecommendations] = useState(false);
   const [order,setOrder]=useState<'hot'|'new'>('hot');
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean}>();
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
@@ -253,6 +255,10 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
             }}>{t(singleCard ? '2列で見る' : '1枚ずつ見る')}</button>}
           <label>{t('並び')}<select aria-label={t('並び')} value={order} onChange={event=>setOrder(event.target.value as 'hot'|'new')}><option value="hot">{t('おすすめ順')}</option><option value="new">{t('出た順')}</option></select></label>
           <label>{t('提供元')}<select aria-label={t('提供元で絞り込む')} value={source} onChange={event=>chooseSource(event.target.value)}><option value="">{t('すべて')}</option><option value="noah">{t('接続できる')}</option><option value="discovered">{t('新しく見つかった')}</option>{NOAH_COLLECTION_SOURCES.map(value=><option key={value} value={value}>{t(NOAH_COLLECTION_LABELS[value])}</option>)}</select></label>
+          {current?.page?.ownerScope && <details onToggle={event => setShowRecommendations(event.currentTarget.open)}>
+            <summary>{t('おすすめの設定')}</summary>
+            {showRecommendations && <NoahRecommendations key={current.page.ownerScope} ownerScope={current.page.ownerScope} onChange={() => setAttempt(n => n + 1)} />}
+          </details>}
           {current?.page && <span>{t('{count}件', { count: current.page.total.toLocaleString(locale) })}</span>}
         </div>
       </details>
