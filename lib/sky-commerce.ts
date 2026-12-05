@@ -2,6 +2,7 @@ import { requestUser } from './request-auth.ts';
 import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
+import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
 import { SkyPaymentError } from './sky-payment-error.ts';
 import { AKIRA_SANDBOX_MODE, akiraPayments, akiraRecipient, readAkiraSandbox } from './sky-akira-payments.ts';
 import { verifyStripeSignature } from '../services/sky-billing/src/stripe-signature.ts';
@@ -11,7 +12,7 @@ import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-c
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Runtime = Record<string, unknown>;
-type CommerceConfig = SkyStripeConfig | (NonNullable<ReturnType<typeof readAkiraSandbox>> & { provider: 'akira' });
+type CommerceConfig = SkyStripeConfig | (NonNullable<ReturnType<typeof readAkiraSandbox>> & { provider: 'akira'; packageKey?: string });
 const commerceMethods = new Map<string, readonly string[]>([
   ['offers', ['GET', 'POST']],
   ['seller', ['GET', 'POST']],
@@ -64,6 +65,7 @@ export function skyCommerce(
 ) {
   const store = skyCommerceStore(db);
   const local = 'provider' in config;
+  const demo = 'provider' in config ? config.packageKey : undefined;
   const mode = local ? AKIRA_SANDBOX_MODE : config.mode;
   const akira = akiraPayments(store);
   const stripeProvider = 'secretKey' in config ? skyStripe(config, fetcher) : null;
@@ -81,6 +83,7 @@ export function skyCommerce(
   }
 
   async function validPackage(packageKey: string) {
+    if (demo && packageKey !== demo) throw new SkyPaymentError('このAgentはテスト販売の対象外です。', 404);
     const item = await store.package(packageKey);
     if (!item?.installable) throw new SkyPaymentError('このツールは現在販売されていません。', 409);
     return { ...item, definition: JSON.parse(item.manifest) as SkyToolPackage };
@@ -196,8 +199,9 @@ export function skyCommerce(
   }
   return {
     async offers() {
-      const offers = await store.offers(mode);
+      const offers = demo ? [await store.offer(demo, mode)].filter(offer => offer?.active && offer.packageKey === demo) : await store.offers(mode);
       const visible = await Promise.all(offers.map(async (offer) => {
+        if (!offer) return null;
         const item = await store.package(offer.packageKey);
         if (!item?.installable || item.manifestSha256 !== offer.manifestSha256 ||
             (local && !canConnect(JSON.parse(item.manifest) as SkyToolPackage))) return null;
@@ -309,17 +313,17 @@ export function skyCommerce(
       return { url: session.url, orderId: order.id };
     },
     async purchases(userId: string) {
-      return Promise.all((await store.orders(userId, mode)).map((order) => purchaseView(order)));
+      return Promise.all((await store.orders(userId, mode)).filter(order => !demo || order.packageKey === demo).map((order) => purchaseView(order)));
     },
     async reconcile(userId: string, orderId: string) {
       const order = await store.order(orderId);
-      if (!order || order.mode !== mode || order.buyerUserId !== userId)
+      if (!order || order.mode !== mode || (demo && order.packageKey !== demo) || order.buyerUserId !== userId)
         throw new SkyPaymentError('購入が見つかりません。', 404);
       return purchaseView(await sync(order));
     },
     async agent(userId: string, orderId: string, name: string, args: unknown) {
       const order = await store.order(orderId);
-      if (!order || order.mode !== mode || order.buyerUserId !== userId)
+      if (!order || order.mode !== mode || (demo && order.packageKey !== demo) || order.buyerUserId !== userId)
         throw new SkyPaymentError('購入が見つかりません。', 404);
       const manifest = await store.access(order);
       if (!connection || manifest?.adapter.connectionType !== 'mcp_streamable_http' || manifest.adapter.endpointUrl !== connection.endpoint ||
@@ -400,16 +404,30 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       headers: { 'Cache-Control': 'no-store', Allow: methods.join(', ') },
     });
   try {
+    const demoSecret = akiraDemoSecret(runtime);
     let config: CommerceConfig;
     try {
       const local = readAkiraSandbox(runtime);
-      config = local ? { ...local, provider: 'akira' } : readSkyStripeConfig(runtime);
+      config = demoSecret && new URL(request.url).origin === AKIRA_DEMO_ORIGIN
+        ? { mode: 'test', origin: AKIRA_DEMO_ORIGIN, provider: 'akira', packageKey: AKIRA_DEMO_PACKAGE }
+        : local ? { ...local, provider: 'akira' } : readSkyStripeConfig(runtime);
     }
     catch (error) {
       if (request.method === 'GET')
         return json({ configured: false, mode: null, offers: [], packages: [], seller: null, sales: [], purchases: [] });
       throw error;
     }
+    const hosted = 'provider' in config && config.packageKey && demoSecret;
+    if (hosted && (action === 'seller' || action === 'refund' || action === 'webhook' ||
+      (action === 'offers' && request.method !== 'GET'))) return json({ error: '操作が見つかりません。' }, 404);
+    const connection = hosted
+      ? skyPurchaseConnection({ SKY_AKIRA_AGENT_ENDPOINT: AKIRA_DEMO_ENDPOINT, SKY_AKIRA_AGENT_SECRET: hosted },
+        async (input, init) => {
+          const request = new Request(input, init);
+          return request.url === AKIRA_DEMO_ENDPOINT
+            ? akiraDemoMcp(request, hosted) : new Response(null, { status: 403 });
+        })
+      : skyPurchaseConnection(runtime, agentFetcher);
     const commerce = skyCommerce(
       db,
       config,
@@ -417,7 +435,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       typeof runtime.ROCKSTAR_SERVICE_OFFER_PROFILES === 'string'
         ? runtime.ROCKSTAR_SERVICE_OFFER_PROFILES
         : undefined,
-      skyPurchaseConnection(runtime, agentFetcher),
+      connection,
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();

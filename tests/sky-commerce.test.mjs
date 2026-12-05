@@ -912,3 +912,26 @@ void test('native Akira sandbox registers the recipient, captures only after MCP
   assert.deepEqual(events(), [`akira-payment:${orderId}:authorized`, `akira-payment:${orderId}:expired`]);
   assert.deepEqual(f.stripe.calls, []);
 });
+
+void test('hosted Akira demo seeds one approved 300 yen offer and connects its bundled MCP Agent', async t => {
+  const f = await setup(t);
+  const { AKIRA_DEMO_ORIGIN, AKIRA_DEMO_ENDPOINT, seedAkiraDemo, akiraDemoMcp } = await import('../lib/sky-akira-demo.ts');
+  const { skyCommerce } = await import('../lib/sky-commerce.ts');
+  const { skyPurchaseConnection } = await import('../lib/sky-purchase-connection.ts');
+  const packageKey = await seedAkiraDemo(f.db);
+  assert.equal(await seedAkiraDemo(f.db), packageKey);
+  const secret = '1234567890abcdef'.repeat(4);
+  const connection = skyPurchaseConnection({ SKY_AKIRA_AGENT_ENDPOINT: AKIRA_DEMO_ENDPOINT, SKY_AKIRA_AGENT_SECRET: secret },
+    (url, init) => akiraDemoMcp(new Request(url, init), secret));
+  const demo = skyCommerce(f.db, { mode: 'test', provider: 'akira', origin: AKIRA_DEMO_ORIGIN, packageKey }, f.stripe.fetcher, undefined, connection);
+  const [offer] = await demo.offers();
+  assert.equal(offer.amountMinor, 300);
+  const checkout = await demo.checkout('buyer', { packageKey, offerRevision: offer.revision });
+  assert.equal(checkout.authorized, true);
+  assert.equal(f.order(checkout.orderId).status, 'pending');
+  const purchase = await demo.reconcile('buyer', checkout.orderId);
+  assert.equal(purchase.connected, true);
+  assert.equal(purchase.status, 'paid');
+  assert.equal((await demo.agent('buyer', checkout.orderId, 'normalize_text', { text: ' x   y ' })).content[0].text, 'x y');
+  assert.equal(f.stripe.calls.length, 0);
+});
