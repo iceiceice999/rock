@@ -37,6 +37,10 @@ export function sharedDelegationStop(db: Database) {
       ('noah_compute_delegation_fences','noah_compute_jobs','noah_compute_devices') LIMIT 1`)
       .first();
     if (!installed) return;
+    // The shared compute pool (0067) obeys the same stop. Older lineages may not have it.
+    const pool = await db
+      .prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='noah_compute_pool_jobs'`)
+      .first();
     const owner = await ownerScopeFor(user);
     const statements: D1PreparedStatement[] = [];
     for (const { action, onlyEve } of actions) {
@@ -57,6 +61,14 @@ export function sharedDelegationStop(db: Database) {
           WHERE owner_scope=? AND profile_revision<? AND status IN ('queued','leased')${jobFilter}`)
             .bind(now, owner, next.revision),
         );
+        // Open pool requests end here. The pool's upkeep returns the unspent points.
+        if (pool)
+          statements.push(
+            db
+              .prepare(`UPDATE noah_compute_pool_jobs SET status='cancelled',finished_at=?
+            WHERE owner_scope=? AND profile_revision<? AND status='open'${jobFilter}`)
+              .bind(now, owner, next.revision),
+          );
       } else {
         statements.push(
           db
@@ -64,6 +76,14 @@ export function sharedDelegationStop(db: Database) {
           WHERE status='leased' AND device_id IN (SELECT id FROM noah_compute_devices WHERE owner_scope=? AND profile_revision<?${hostFilter})`)
             .bind(now, owner, next.revision),
         );
+        // Pool devices take part under the general shared-compute permission only.
+        if (pool && !onlyEve)
+          statements.push(
+            db
+              .prepare(`UPDATE noah_compute_pool_runs SET status='released',finished_at=?
+            WHERE status='leased' AND device_id IN (SELECT id FROM noah_compute_devices WHERE owner_scope=? AND profile_revision<?)`)
+              .bind(now, owner, next.revision),
+          );
         statements.push(
           db
             .prepare(`UPDATE noah_compute_devices SET revoked_at=?

@@ -1,11 +1,16 @@
 import { resolveNoahAgentArt } from './noah-agent-art';
 import { drawNoahCardVideoFrame } from './noah-card-video-paint';
+import { requestNoahCharacterVideo } from './noah-character-video-client';
 
 type VideoOptions = { id?: string; name: string; summary?: string; variation?: number; signal?: AbortSignal };
 const duration = 4000;
 
 export async function generateNoahAgentCardVideo({ id, name, summary, variation = 0, signal }: VideoOptions): Promise<Blob> {
   signal?.throwIfAborted();
+  // 本人の Mac の Noah に、キャラクターの動画モデルが入っている時は、Agent のキャラクターの動画を作る（task 150。本人の指示 2026-12-04
+  // 「エージェントビルドするときに…それも一緒に生成してほしい」）。入っていない・公開サイトの時は、今までの絵の動画。
+  const character = await requestNoahCharacterVideo({ id, name, summary, variation, signal });
+  if (character) return character;
   const canvas = document.createElement('canvas');
   canvas.width = 720;
   canvas.height = 720;
