@@ -8,13 +8,13 @@
 - 出力先: Noahタイムラインの「公開ソースの新着候補」、`/noah/candidates/[id]` の出典/固定版、既存登録画面。
 - Wallet: 公開metadataの読取だけ。契約・購入・有料API・実行を開始しない。OSSの表示をモデル/インフラの無費用保証としない。
 - hardware profile依存: 取得hostとaccount DBが稼働していれば画面閉鎖後も更新。Mac常駐とcloud cronを同じserviceへ接続するが、実cloud/Pixelは別受入。
-- 失敗時: 取得失敗/制限は既存候補を保持し、次回取得可能時刻と未確認を表示。検索に出ないことだけで撤回しない。404/410/非公開を個別metadataで確認した場合だけ取り下げる。
+- 失敗時: 取得失敗/制限は既存候補を保持し、次回取得可能時刻と未確認を表示。検索に出ないことだけで撤回しない。404/410/非公開を個別metadataで確認した場合だけ取り下げる。2026-12-04 から、個別metadataの名前の変更・移転（3xx。redirectは追わない）と法的な非表示（451）、既定ブランチの参照が空のリポジトリ（409）も、その1件だけを取り下げて残りを続ける。1件の個別metadata・参照がそれ以外のHTTPの状態（5xxなど）で落ちた時は、その1件だけを飛ばす（取り下げず前の版を残し、次の回にもう一度確かめる。検索の一覧の物を飛ばした回はETagを残さない）。全部が落ちた時と、検索の一覧自体の失敗（3xxを含む）・通信の切断・時間切れ・制限・形の違いは、今までどおり源の失敗（以前は1件で源全体がunavailableになり、確認が古い順の既知候補が毎回先頭に来るため、止まり続ける作りだった。githubは12-01 18:36から毎回unavailableだが、元の応答はログに無く、これが原因とは確定していない）。源の失敗は `{"event":"noah_discovery_failure","source","code","detail"}`、飛ばした1件は `{"event":"noah_discovery_skipped","source","details"}` の1行のJSONで実行ログに出す。detailは段（search/detail/ref）とHTTPの状態の数、またはtimeout・network・本文の途中の切断（body-timeout/body-network）と決まった形の短いエラー名（ECONNRESETなど）だけで、URL・本文・鍵・例外の文は出さない。
 - 記録: sourceのlease/期限/成功/失敗/次回/ETag、candidateのprovider ID/URL/現在状態/確認時刻、内容hash別のmetadataとcommit版。秘密・私有repo・重み・原本コードは収集しない。
 
 ## 取得と保存
 
 GitHubは公開・非fork・非archiveの`topic:ai-agent`を更新順、HFは公開Spaceの`agent`検索を更新順に取得する。各回先頭10件と、保存済み候補の古い確認3件まで。既知であっても接続受入件数85の台帳へ自動加算しない。全世界の網羅を主張しない。
-sourceごとに2時間間隔、5分lease、1回20秒の外部通信上限。`Retry-After`/rate-limit resetを尊重し、失敗は最大24時間のbackoff。再起動では期限が残ったleaseを奪わず、同じmetadata版を二重作成しない。
+sourceごとに2時間間隔、5分lease、1回20秒の外部通信上限。`Retry-After`/rate-limit resetを尊重し、失敗は最大24時間のbackoff。収集機を手で回した実行（`workflow_dispatch`）だけは、失敗の後で待っている源を今試す（leaseが残る源・失敗していない源・制限（rate_limited。相手のRetry-After/resetを守る）の源には触らない）。再起動では期限が残ったleaseを奪わず、同じmetadata版を二重作成しない。
 GitHubの[公式Search API](https://docs.github.com/en/rest/search/search)、[回数制限](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)、[条件付き取得](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)、HFの[公式Hub API](https://huggingface.co/docs/hub/api)に従う。HTTP転送を自動追跡せず、固定host/検証済みrepository識別子からURLを組む。受信JSONと表示文字列を制限する。
 `noah_discovery_sources`、`noah_discovery_candidates`、`noah_discovery_versions`を使用する。仕事のJob DBは作らない。候補上限10,000、各候補の直近20版を保持し、15分以内の版はcursor保護のため回収しない。上限を隠して成功扱いにしない。
 metadataだけが変わった更新とcommit変更はともに記録する。検索時の更新日時は提供元の値、タイムラインの「確認した新着」はNoahの初回/内容変更観測時刻。再確認時刻だけの変化を新着にしない。ライセンス不明を許諾へ補完しない。
