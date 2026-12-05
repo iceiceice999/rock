@@ -2,6 +2,10 @@
 
 [作業票 185](../../codex/tasks/185-compute-pool-go-live.md) の引き継ぎ。ノエルの 2026-12-05 17:38 の許可は 0067 の適用。公開は本番台帳と許可の照合を終えてから進める。
 
+## 公開前の検証
+
+`1d1b0b9ba` の `npm run verify` は `npm test` で失敗が出たため打ち切った（2,158 件合格、11 件失敗、583 件中断）。AMC のファイル取得テストの 6 件は子プロセスのタイムアウトで、`node --test tests/amc-workspace-snapshot.test.mjs` で再実行した 9 件は合格した。MCP の 5 件は `tests/mcp-connector.test.mjs` と `tests/mcp.test.mjs` にある。公開の前に `npm run verify` の再検証が必要。
+
 ## 本番台帳を読む
 
 2026-12-05 の確認対象は GitHub の `main` `1d1b0b9ba` と Sites の公開第 346 版。Sites のコネクターと設定画面で本番 `DB` のテーブル一覧を確認した。`eve_fund_forecasts` は表示され、`__drizzle_migrations` と SQL 入力欄は表示されなかった。Cloudflare の画面はサインインが必要で、Mac の Wrangler からも本番 D1 への読み取り認証を確立できなかった。
