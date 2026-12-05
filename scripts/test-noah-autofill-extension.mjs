@@ -66,7 +66,31 @@ try {
   const options = await context.newPage();
   watch(options);
   await options.goto(`chrome-extension://${id}/options.html`);
-  for (const [key, value] of Object.entries(person)) await options.locator(`[name=${key}]`).fill(value);
+  const card = [
+    'BEGIN:VCARD', 'VERSION:3.0', 'FN:試験 花子', 'N:試験;花子;;;',
+    'item1.EMAIL;TYPE=WORK:other@example.test', 'EMAIL;TYPE=INTERNET,PREF:hanako@example.test',
+    'TEL;TYPE=CELL:090-0000-1234', 'ADR;TYPE=HOME:;;試験町1-2-3;千代田区;東京;100-0001;Japan',
+    'NOTE:do not import notes', 'END:VCARD',
+  ].join('\r\n');
+  const chooseCard = buffer => options.locator('input[type=file]').setInputFiles({
+    name: 'my-card.vcf', mimeType: 'text/vcard', buffer: Buffer.from(buffer),
+  });
+  await options.setViewportSize({ width: 390, height: 850 });
+  await chooseCard(card);
+  await options.getByText('連絡先を下の欄に反映しました。', { exact: false }).waitFor();
+  assert.equal(await options.locator('[name=fullName]').inputValue(), '試験 花子');
+  assert.equal(await options.locator('[name=email]').inputValue(), 'hanako@example.test');
+  assert.equal(await options.locator('[name=postalCode]').inputValue(), '1000001');
+  assert.equal((await stored()).local.vault, undefined);
+  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth), 390);
+  await options.screenshot({ path: path.join(output, 'options-import-390.png') });
+  await chooseCard(card + '\r\n' + card);
+  await options.getByText('1人分の連絡先', { exact: false }).waitFor();
+  await options.locator('[name=fullName]').fill('');
+  await options.setViewportSize({ width: 1280, height: 900 });
+  for (const [key, value] of Object.entries(person)) {
+    if (key !== 'email') await options.locator(`[name=${key}]`).fill(value);
+  }
   await options.locator('[name=bankNumber]').fill('abc');
   await options.locator('#save').click();
   await options.getByText('1 個の項目を保存できませんでした').waitFor();
@@ -105,7 +129,17 @@ try {
   assert.equal(await signup.evaluate(() => window.appState.email), 'hanako@example.test');
   await popup.screenshot({ path: path.join(output, 'popup-filled.png') });
   await popup.close();
-  report.signup = '17 fields filled, 5 hidden traps and the password untouched';
+  report.signup = '17 fields filled including the email imported from a vCard, 5 hidden traps and the password untouched';
+  const [download] = await Promise.all([
+    options.waitForEvent('download'),
+    options.getByRole('button', { name: 'Agent設定を書き出す（JSON）' }).click(),
+  ]);
+  assert.equal(download.suggestedFilename(), 'noah-agent.json');
+  assert.deepEqual(JSON.parse(await readFile(await download.path(), 'utf8')), {
+    schemaVersion: 1, name: 'Nöah', kind: 'chrome-autofill',
+    settings: { enabled: true, learnBasic: true, inlineSuggest: true, companionConnected: false },
+  });
+  report.agentExport = 'JSON download contained only the feature switches and connection status';
 
   // 3. 渡航フォーム: 普通の項目だけ先に入る。パスポートは、送り先を見せて、本人が押してから入る。
   const travel = await context.newPage();

@@ -41,3 +41,9 @@ CSV整理を1件送り、同じ依頼の再送でも同じ仕事番号を返す�
 - eSIM・専用クラウド既存試験61件、模擬eSIM通し試験16件、参加端末試験53件が成功。30人・40台の模擬では12依頼、61ロット検収、誤った結果の採用0件。
 - 新規試験は `node --experimental-strip-types --test --test-name-pattern='a simulated eSIM subscriber' tests/esim-noah-free-trial.test.mjs` で再現できる。
 - 型チェックとLintも成功。全体の `npm run verify` はサンドボックスでローカルの待受が拒否されて停止し、該当の `npm run sky:a2a:workflow:test` は権限付きの個別実行で成功した。
+
+### Pixel 10 実機のブラウザ試験（2026-12-05）
+
+Pixel 10（Android 17）のVanadiumで、ADBの一時転送を経由してMac上の模擬回線を発行・追加し、専用入口から「クラウドでAgentを使う」が表示されることを確認した。続いて別のローカル試験画面で、Pixel上のWeb Workerがハッシュ照合済みのCSV整理プログラムを実行した。異なる模擬所有者を割り当てたMac側の結果1件と一致し、検収後のCSVがPixelに表示された。
+
+試験の依頼者は100枠から90枠となり、Pixel側とMac側に5枠ずつ記帳した。成果1件、10枠の消費1回、台帳差分0。対象ソースは `eb7a5b1baa`。計算と試験APIは現行の実装を使い、専用入口から計算プールへの移動と計算枠は試験が用意した。通信事業者のeSIM、一般向け計算プールの自動連携、Androidアプリのバックグラウンド計算は、引き続き受入待ち。試験後に追加した転送とローカルサーバーを停止した。Pixelの結果画面のSHA-256は `a52996fed18e29b7f9ed4c7a73806a65c2cb8535feaae01f1e75e4ce62be8e9d`。

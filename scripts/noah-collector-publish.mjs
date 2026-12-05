@@ -11,11 +11,11 @@ const text = (value, max) => Array.from(String(value ?? '')).map(char => char.ch
  * X は、公式 API の鍵が有る時だけ出す（鍵の無い収集機が、運営の Codex が送った X の紹介を、空で上書きしないため）。
  * Bluesky は、収集機が公開の検索を読む時（blueskyConfigured。--bluesky）だけ出す（2026-12-04 から、Bluesky の列はクラウドの収集機が持つ）。Reddit は、ここでは出さない。
  */
-export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', blueskyConfigured = false, scout = [], onUseCaseSelected }) {
+export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', blueskyConfigured = false, scout = [], replaceEmptyScout = false, onUseCaseSelected }) {
   // scout: 読んだ紹介のファイル（data/noah-scout/leads.json）の紹介。ファイルに有る出所だけを送る（無い出所は、前の掲載を空で上書きしない）。
   const scoutSources = [...new Set(scout.map(item => item.source))];
   const sources = [...new Set(['github', 'huggingface', 'mcp-registry', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt',
-    ...(xConfigured ? ['x'] : []), ...(blueskyConfigured ? ['bluesky'] : []), ...scoutSources])];
+    ...(xConfigured ? ['x'] : []), ...(blueskyConfigured ? ['bluesky'] : []), ...(replaceEmptyScout ? ['noah-read'] : []), ...scoutSources])];
   const pending = new Map(sources.map(source => [source, []]));
   const add = item => {
     const list = pending.get(item.source);
