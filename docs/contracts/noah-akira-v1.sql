@@ -1,0 +1,330 @@
+-- Noah: アキラ決済の帳簿（下書き。2026-12-05）。設計: docs/noah/akira-payment-design.md の 5 章。
+-- Akira payment ledger draft: people, charge lines, statements, collections, entries/moves, payouts, titles, trades.
+-- これは移行（migration）ではない。drizzle/ と drizzle-main/ に置かない。置くと、次の公開で本番の D1 に当たる（AGENTS.md §8）。
+-- 試験は、この file をメモリの SQLite に流して使う（tests/fixtures/noah/akira.mjs）。本番へ当てる手順は codex/tasks/198-akira-go-live.md。
+-- お金の単位は円の整数（amount_minor = 円）。通貨は jpy だけ。realm は test（お金が動かない）と live（本物）。混ぜない。
+
+-- 1. 人の設定。カードの番号・口座の番号は持たない。持つのは、決済会社が出した番号（cus_…・pm_…）だけ。
+CREATE TABLE IF NOT EXISTS noah_akira_people (
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  -- 受け取り残高を、自分の支払いに先に使うか（相殺）。1 = 使う。
+  offset_opt INTEGER NOT NULL DEFAULT 1 CHECK (offset_opt IN (0, 1)),
+  -- 後払いの月の上限（円）。0 = 後払いを使わない。
+  monthly_cap_minor INTEGER NOT NULL DEFAULT 0 CHECK (monthly_cap_minor BETWEEN 0 AND 99999999),
+  payer_ref TEXT CHECK (payer_ref IS NULL OR length(payer_ref) BETWEEN 3 AND 255),
+  method_ref TEXT CHECK (method_ref IS NULL OR length(method_ref) BETWEEN 3 AND 255),
+  method_label TEXT CHECK (method_label IS NULL OR length(method_label) <= 60),
+  payer_terms TEXT CHECK (payer_terms IS NULL OR length(payer_terms) BETWEEN 1 AND 80),
+  payer_agreed_at INTEGER,
+  -- 本人が決めた、払い出しの最低額（円）。null = 全体の最低額を使う。
+  payout_min_minor INTEGER CHECK (payout_min_minor IS NULL OR payout_min_minor BETWEEN 1 AND 99999999),
+  -- 運営が「この人には銀行振込で払う」と決めた印。
+  manual_payout INTEGER NOT NULL DEFAULT 0 CHECK (manual_payout IN (0, 1)),
+  restricted_at INTEGER,
+  restricted_reason TEXT CHECK (restricted_reason IS NULL OR length(restricted_reason) <= 80),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (realm, owner_id),
+  CHECK ((method_ref IS NULL) = (payer_agreed_at IS NULL)),
+  CHECK ((method_ref IS NULL) = (payer_terms IS NULL)),
+  CHECK (method_ref IS NULL OR payer_ref IS NOT NULL),
+  CHECK ((restricted_at IS NULL) = (restricted_reason IS NULL))
+);
+--> statement-breakpoint
+
+-- 2. 請求の行。利用者に払ってもらう物の 1 行。分け方（率・実費を持つ側・作者）は、行を作った時に固定する。
+CREATE TABLE IF NOT EXISTS noah_akira_lines (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  kind TEXT NOT NULL CHECK (kind IN ('purchase', 'agent_usage', 'cloud_usage', 'plan', 'broker_fee')),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor BETWEEN 1 AND 99999999),
+  currency TEXT NOT NULL DEFAULT 'jpy' CHECK (currency = 'jpy'),
+  reference TEXT NOT NULL CHECK (length(reference) BETWEEN 3 AND 200),
+  label TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 120),
+  month TEXT NOT NULL CHECK (length(month) = 7),
+  creator_owner_id TEXT CHECK (creator_owner_id IS NULL OR length(creator_owner_id) BETWEEN 1 AND 256),
+  agent_ref TEXT CHECK (agent_ref IS NULL OR length(agent_ref) BETWEEN 3 AND 300),
+  -- 名義の売り買いの途中（仮の名義）の間に作った行は、作者の分を預かり口へ入れる。
+  title_trade_id TEXT,
+  take_bps INTEGER NOT NULL CHECK (take_bps BETWEEN 0 AND 10000),
+  psp_bearer TEXT NOT NULL CHECK (psp_bearer IN ('company', 'creator')),
+  detail TEXT NOT NULL DEFAULT '{}' CHECK (length(detail) <= 2000),
+  statement_id TEXT,
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'billed', 'paid', 'refunded', 'void')),
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
+  CHECK (creator_owner_id IS NULL OR creator_owner_id <> owner_id),
+  CHECK (kind IN ('purchase', 'agent_usage') OR creator_owner_id IS NULL),
+  CHECK (creator_owner_id IS NOT NULL OR (take_bps = 10000 AND psp_bearer = 'company')),
+  CHECK (title_trade_id IS NULL OR creator_owner_id IS NOT NULL),
+  CHECK (CASE state WHEN 'open' THEN statement_id IS NULL WHEN 'void' THEN 1 ELSE statement_id IS NOT NULL END)
+);
+--> statement-breakpoint
+-- 同じ出来事の行は 1 つだけ（取り消した行の番号も、もう使わない）。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_lines_reference ON noah_akira_lines(realm, kind, reference);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_lines_owner ON noah_akira_lines(realm, owner_id, state, month);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_lines_statement ON noah_akira_lines(statement_id);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_lines_creator ON noah_akira_lines(realm, creator_owner_id, created_at);
+--> statement-breakpoint
+
+-- 3. 明細。請求の行をまとめた 1 枚。きっかけは、その場（instant）・しきい値（threshold）・月の締め（month）。
+CREATE TABLE IF NOT EXISTS noah_akira_statements (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  cause TEXT NOT NULL CHECK (cause IN ('instant', 'threshold', 'month')),
+  month TEXT CHECK (month IS NULL OR length(month) = 7),
+  line_count INTEGER NOT NULL CHECK (line_count BETWEEN 1 AND 1000),
+  total_minor INTEGER NOT NULL CHECK (total_minor BETWEEN 1 AND 99999999),
+  -- 受け取り残高から払う額と、カードなどで集金する額。集金は 0 か、50 円以上（円の最小の請求額）。
+  offset_minor INTEGER NOT NULL CHECK (offset_minor >= 0),
+  collect_minor INTEGER NOT NULL CHECK (collect_minor = 0 OR collect_minor >= 50),
+  state TEXT NOT NULL CHECK (state IN ('open', 'collecting', 'paid', 'past_due', 'void')),
+  due_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 20),
+  digest TEXT NOT NULL CHECK (length(digest) = 64),
+  created_at INTEGER NOT NULL,
+  paid_at INTEGER,
+  closed_at INTEGER,
+  close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
+  CHECK (offset_minor + collect_minor = total_minor),
+  CHECK ((cause = 'month') = (month IS NOT NULL)),
+  CHECK ((state = 'paid') = (paid_at IS NOT NULL))
+);
+--> statement-breakpoint
+-- 1 人につき、進行中の明細は 1 つ。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_active ON noah_akira_statements(realm, owner_id) WHERE state IN ('open', 'collecting', 'past_due');
+--> statement-breakpoint
+-- 同じ月の「月の締め」の明細は 1 つ（取り消した物は数えない）。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_month ON noah_akira_statements(realm, owner_id, month) WHERE cause = 'month' AND state <> 'void';
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_statements_owner ON noah_akira_statements(realm, owner_id, created_at);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_statements_due ON noah_akira_statements(realm, state, due_at);
+--> statement-breakpoint
+
+-- 4. 集金。1 つの明細に対する、1 回の受け取りの試み。
+CREATE TABLE IF NOT EXISTS noah_akira_collections (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  statement_id TEXT NOT NULL REFERENCES noah_akira_statements(id),
+  attempt INTEGER NOT NULL CHECK (attempt BETWEEN 1 AND 20),
+  rail TEXT NOT NULL CHECK (rail IN ('akira_test', 'stripe_card', 'stripe_bank')),
+  -- on_session = 本人が画面にいる。off_session = 本人がいない（保存した支払い方法へ請求）。
+  presence TEXT NOT NULL CHECK (presence IN ('on_session', 'off_session')),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 50),
+  state TEXT NOT NULL CHECK (state IN ('requested', 'authorized', 'succeeded', 'failed', 'canceled', 'unknown')),
+  provider_ref TEXT CHECK (provider_ref IS NULL OR length(provider_ref) BETWEEN 3 AND 255),
+  session_ref TEXT CHECK (session_ref IS NULL OR length(session_ref) BETWEEN 3 AND 255),
+  -- 決済会社が取った実費（円）。成功した時に、決済会社の記録から読む。
+  fee_minor INTEGER CHECK (fee_minor IS NULL OR fee_minor >= 0),
+  failure TEXT CHECK (failure IS NULL OR length(failure) <= 80),
+  requested_at INTEGER NOT NULL,
+  settled_at INTEGER,
+  CHECK ((state = 'succeeded') = (fee_minor IS NOT NULL)),
+  CHECK (realm = 'test' OR rail <> 'akira_test'),
+  CHECK (fee_minor IS NULL OR fee_minor <= amount_minor)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_collections_attempt ON noah_akira_collections(statement_id, attempt);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_collections_provider ON noah_akira_collections(realm, provider_ref) WHERE provider_ref IS NOT NULL;
+--> statement-breakpoint
+-- 1 つの明細で、成功した集金は 1 つだけ。進行中の集金も 1 つだけ。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_collections_succeeded ON noah_akira_collections(statement_id) WHERE state = 'succeeded';
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_collections_running ON noah_akira_collections(statement_id) WHERE state IN ('requested', 'authorized', 'unknown');
+--> statement-breakpoint
+
+-- 5. 取引。同じ出来事で起きた動きのまとまり。plan に動きの全部を先に書き、動きを全部入れてから posted にする。
+CREATE TABLE IF NOT EXISTS noah_akira_entries (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  kind TEXT NOT NULL CHECK (kind IN (
+    'statement_hold', 'statement_paid', 'statement_void', 'refund',
+    'payout_hold', 'payout_paid', 'payout_failed',
+    'dispute_open', 'dispute_won', 'dispute_lost',
+    'title_done', 'title_cancel', 'credit', 'adjust'
+  )),
+  reference TEXT NOT NULL CHECK (length(reference) BETWEEN 3 AND 200),
+  move_count INTEGER NOT NULL CHECK (move_count BETWEEN 1 AND 4000),
+  total_minor INTEGER NOT NULL CHECK (total_minor >= 1),
+  state TEXT NOT NULL CHECK (state IN ('posting', 'posted')),
+  plan TEXT NOT NULL CHECK (length(plan) >= 2),
+  note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+  actor TEXT NOT NULL CHECK (length(actor) BETWEEN 1 AND 256),
+  created_at INTEGER NOT NULL,
+  posted_at INTEGER,
+  CHECK ((state = 'posted') = (posted_at IS NOT NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_entries_reference ON noah_akira_entries(realm, kind, reference);
+--> statement-breakpoint
+
+-- 6. 動き。1 つの口から別の口へ、何円動いたかの 1 行。足すだけで、変えない・消さない。
+-- 口の名前: person:<本人の ID>・company・psp:akira_test・psp:stripe・bank:manual・hold:<種類>:<番号>。
+CREATE TABLE IF NOT EXISTS noah_akira_moves (
+  entry_id TEXT NOT NULL REFERENCES noah_akira_entries(id),
+  seq INTEGER NOT NULL CHECK (seq BETWEEN 1 AND 4000),
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  kind TEXT NOT NULL CHECK (kind IN (
+    'card_in', 'offset_hold', 'offset_apply', 'offset_release',
+    'sale', 'market_take', 'plan', 'cloud_usage', 'broker_fee', 'psp_share', 'psp_fee',
+    'refund_sale', 'refund_take', 'refund_out',
+    'payout_hold', 'payout_out', 'payout_share', 'payout_release', 'payout_fee',
+    'dispute_hold', 'dispute_release', 'dispute_out', 'dispute_fee',
+    'title_release', 'credit', 'adjust'
+  )),
+  from_account TEXT NOT NULL,
+  to_account TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor BETWEEN 1 AND 99999999999),
+  line_id TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (entry_id, seq),
+  CHECK (from_account <> to_account),
+  CHECK (from_account = 'company' OR from_account IN ('psp:akira_test', 'psp:stripe', 'bank:manual')
+    OR (from_account LIKE 'person:_%' AND length(from_account) <= 263) OR (from_account LIKE 'hold:_%:_%' AND length(from_account) <= 300)),
+  CHECK (to_account = 'company' OR to_account IN ('psp:akira_test', 'psp:stripe', 'bank:manual')
+    OR (to_account LIKE 'person:_%' AND length(to_account) <= 263) OR (to_account LIKE 'hold:_%:_%' AND length(to_account) <= 300)),
+  -- 本物のお金の帳簿に、試験の決済会社の口は出てこない。
+  CHECK (realm = 'test' OR (from_account <> 'psp:akira_test' AND to_account <> 'psp:akira_test'))
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_moves_to ON noah_akira_moves(realm, to_account);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_moves_from ON noah_akira_moves(realm, from_account);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_moves_line ON noah_akira_moves(line_id) WHERE line_id IS NOT NULL;
+--> statement-breakpoint
+-- 動きを足せるのは、posting の取引にだけ。realm は取引と同じ。番号は取引の数の内。
+CREATE TRIGGER IF NOT EXISTS noah_akira_moves_insert_guard BEFORE INSERT ON noah_akira_moves
+WHEN NOT EXISTS (
+  SELECT 1 FROM noah_akira_entries e
+  WHERE e.id = NEW.entry_id AND e.state = 'posting' AND e.realm = NEW.realm AND NEW.seq <= e.move_count
+)
+BEGIN SELECT RAISE(ABORT, 'AKIRA_MOVE_ENTRY'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_moves_no_update BEFORE UPDATE ON noah_akira_moves
+BEGIN SELECT RAISE(ABORT, 'AKIRA_MOVE_IMMUTABLE'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_moves_no_delete BEFORE DELETE ON noah_akira_moves
+BEGIN SELECT RAISE(ABORT, 'AKIRA_MOVE_IMMUTABLE'); END;
+--> statement-breakpoint
+-- 取引は消さない。変えられるのは、動きが全部そろった時の posting → posted だけ。
+CREATE TRIGGER IF NOT EXISTS noah_akira_entries_no_delete BEFORE DELETE ON noah_akira_entries
+BEGIN SELECT RAISE(ABORT, 'AKIRA_ENTRY_IMMUTABLE'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_entries_update_guard BEFORE UPDATE ON noah_akira_entries
+WHEN NOT (
+  OLD.state = 'posting' AND NEW.state = 'posted' AND NEW.posted_at IS NOT NULL
+  AND NEW.id = OLD.id AND NEW.realm = OLD.realm AND NEW.kind = OLD.kind AND NEW.reference = OLD.reference
+  AND NEW.move_count = OLD.move_count AND NEW.total_minor = OLD.total_minor AND NEW.plan = OLD.plan
+  AND NEW.note = OLD.note AND NEW.actor = OLD.actor AND NEW.created_at = OLD.created_at
+  AND (SELECT COUNT(*) FROM noah_akira_moves m WHERE m.entry_id = OLD.id) = OLD.move_count
+  AND (SELECT COALESCE(SUM(m.amount_minor), 0) FROM noah_akira_moves m WHERE m.entry_id = OLD.id) = OLD.total_minor
+)
+BEGIN SELECT RAISE(ABORT, 'AKIRA_ENTRY_IMMUTABLE'); END;
+--> statement-breakpoint
+
+-- 7. 払い出し。受け取り残高を、その人の銀行口座へ送る 1 回。口座の番号は持たない。
+CREATE TABLE IF NOT EXISTS noah_akira_payouts (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  -- 締めた月。この月の終わりまでに入った残高を払う。
+  month TEXT NOT NULL CHECK (length(month) = 7),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 1),
+  cost_share_minor INTEGER NOT NULL CHECK (cost_share_minor >= 0),
+  net_minor INTEGER NOT NULL CHECK (net_minor >= 1),
+  rail TEXT NOT NULL CHECK (rail IN ('akira_test', 'stripe_connect', 'bank_manual')),
+  destination_ref TEXT CHECK (destination_ref IS NULL OR length(destination_ref) BETWEEN 3 AND 255),
+  state TEXT NOT NULL CHECK (state IN ('pending', 'requested', 'paid', 'failed', 'held', 'unknown')),
+  -- 何回目の送金か。失敗して、預かりを戻してからやり直すたびに 1 増える。取引の番号（payout:<id>:<回>）に使う。
+  attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 20),
+  provider_ref TEXT CHECK (provider_ref IS NULL OR length(provider_ref) BETWEEN 3 AND 255),
+  paid_by TEXT,
+  note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+  created_at INTEGER NOT NULL,
+  settled_at INTEGER,
+  CHECK (cost_share_minor + net_minor = amount_minor),
+  CHECK (realm = 'test' OR rail <> 'akira_test'),
+  CHECK ((rail = 'stripe_connect') = (destination_ref IS NOT NULL)),
+  CHECK ((state = 'paid') = (provider_ref IS NOT NULL AND settled_at IS NOT NULL AND paid_by IS NOT NULL) OR state IN ('requested', 'unknown', 'failed'))
+);
+--> statement-breakpoint
+-- 同じ人・同じ締めの月の払い出しは 1 つ。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_payouts_month ON noah_akira_payouts(realm, owner_id, month);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_payouts_provider ON noah_akira_payouts(realm, provider_ref) WHERE provider_ref IS NOT NULL;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_payouts_state ON noah_akira_payouts(realm, month, state);
+--> statement-breakpoint
+
+-- ここから下は第 6 段（名義の売り買い。codex/tasks/197）。それまでは、表はあるが、行は入らない。
+-- 8. 名義。その Agent の「作者の分」を受け取る人の記録。足すだけ。今の名義は、effective_at が今以前で一番新しい行。
+CREATE TABLE IF NOT EXISTS noah_akira_titles (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  cause TEXT NOT NULL CHECK (cause IN ('first', 'trade', 'claim', 'operator')),
+  trade_id TEXT,
+  effective_at INTEGER NOT NULL,
+  recorded_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  CHECK ((cause = 'trade') = (trade_id IS NOT NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_titles_time ON noah_akira_titles(realm, agent_ref, effective_at);
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_titles_no_update BEFORE UPDATE ON noah_akira_titles
+BEGIN SELECT RAISE(ABORT, 'AKIRA_TITLE_IMMUTABLE'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_titles_no_delete BEFORE DELETE ON noah_akira_titles
+BEGIN SELECT RAISE(ABORT, 'AKIRA_TITLE_IMMUTABLE'); END;
+--> statement-breakpoint
+
+-- 9. 名義の売り買い。代金は、買い手が売り手へ直接払う。この表は、2 人の申し出と確かめを記録するだけ。お金を預からない。
+CREATE TABLE IF NOT EXISTS noah_akira_trades (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  seller_owner_id TEXT NOT NULL CHECK (length(seller_owner_id) BETWEEN 1 AND 256),
+  buyer_owner_id TEXT CHECK (buyer_owner_id IS NULL OR length(buyer_owner_id) BETWEEN 1 AND 256),
+  price_minor INTEGER NOT NULL CHECK (price_minor BETWEEN 1 AND 99999999999),
+  deposit_minor INTEGER NOT NULL CHECK (deposit_minor BETWEEN 0 AND 99999999999),
+  fee_minor INTEGER NOT NULL CHECK (fee_minor BETWEEN 0 AND 99999999),
+  fee_line_id TEXT,
+  -- 重要な事の紙（台帳の実数）の要約。申し込みの時に固定する。
+  facts_digest TEXT CHECK (facts_digest IS NULL OR length(facts_digest) = 64),
+  -- 重要な事の紙そのもの（申し出の時の JSON）。後から作り直さず、ここから返す。
+  facts TEXT CHECK (facts IS NULL OR length(facts) <= 4000),
+  terms_version TEXT NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 80),
+  state TEXT NOT NULL CHECK (state IN (
+    'offered', 'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received', 'done', 'cancelled', 'frozen'
+  )),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
+  -- 止める前の状態。運営が「止める前に戻す」と決めた時に、ここへ戻す。
+  frozen_from TEXT CHECK (frozen_from IS NULL OR frozen_from IN (
+    'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received'
+  )),
+  CHECK ((state = 'frozen') = (frozen_from IS NOT NULL)),
+  CHECK (buyer_owner_id IS NULL OR buyer_owner_id <> seller_owner_id),
+  CHECK (deposit_minor <= price_minor),
+  CHECK ((state = 'offered') = (buyer_owner_id IS NULL) OR state IN ('cancelled')),
+  CHECK ((state IN ('done', 'cancelled')) = (closed_at IS NOT NULL))
+);
+--> statement-breakpoint
+-- 1 つの Agent で、進行中の売り買いは 1 つ。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_trades_active ON noah_akira_trades(realm, agent_ref) WHERE state NOT IN ('done', 'cancelled');
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_trades_people ON noah_akira_trades(realm, seller_owner_id, buyer_owner_id);
