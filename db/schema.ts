@@ -8,6 +8,7 @@ import {
   unique,
   check,
   primaryKey,
+  foreignKey,
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 
@@ -3168,6 +3169,176 @@ export const noahComputeReviewQuotaAdjustments = sqliteTable('noah_compute_revie
   recordedAt: integer('recorded_at').notNull(),
   periodStart: integer('period_start'),
 }, t => [index('noah_compute_review_quota_period').on(t.contractAttempt,t.providerSubscription,t.periodStart),index('noah_compute_review_quota_source').on(t.jobId)]);
+
+// Shared compute pool (0067): points ledger, gift codes, lot-based work with cross-owner verification.
+export const noahComputePointOps = sqliteTable('noah_compute_point_ops', {
+  id: text('id').primaryKey().notNull(),
+  cohort: text('cohort').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  kind: text('kind').notNull(),
+  amount: integer('amount').notNull(),
+  ref: text('ref').notNull(),
+  counterparty: text('counterparty'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  unique().on(t.cohort, t.ownerScope, t.kind, t.ref),
+  index('noah_compute_point_ops_history').on(t.cohort, t.ownerScope, t.createdAt),
+  check('noah_compute_point_ops_kind', sql`${t.kind} IN ('grant','mint','spend','earn','fee','refund','gift','redeem','gift_return','tank_in','tank_out','expire')`),
+  check('noah_compute_point_ops_amount', sql`${t.amount} > 0`),
+]);
+
+export const noahComputePointLots = sqliteTable('noah_compute_point_lots', {
+  id: text('id').primaryKey().notNull(),
+  cohort: text('cohort').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  source: text('source').notNull(),
+  amount: integer('amount').notNull(),
+  remaining: integer('remaining').notNull(),
+  giftable: integer('giftable').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  index('noah_compute_point_lots_owner').on(t.cohort, t.ownerScope, t.expiresAt, t.id),
+  check('noah_compute_point_lots_source', sql`${t.source} IN ('base','starter','earned','gift','tank','refund','escrow','pool')`),
+  check('noah_compute_point_lots_amount', sql`${t.amount} > 0`),
+  check('noah_compute_point_lots_remaining', sql`${t.remaining} >= 0 AND ${t.remaining} <= ${t.amount}`),
+  check('noah_compute_point_lots_giftable', sql`${t.giftable} IN (0,1)`),
+]);
+
+export const noahComputePointEntries = sqliteTable('noah_compute_point_entries', {
+  opId: text('op_id').notNull().references(() => noahComputePointOps.id),
+  lotId: text('lot_id').notNull().references(() => noahComputePointLots.id),
+  delta: integer('delta').notNull(),
+}, t => [
+  primaryKey({ columns: [t.opId, t.lotId] }),
+  index('noah_compute_point_entries_lot').on(t.lotId),
+  check('noah_compute_point_entries_delta', sql`${t.delta} <> 0`),
+]);
+
+export const noahComputePointGifts = sqliteTable('noah_compute_point_gifts', {
+  id: text('id').primaryKey().notNull(),
+  cohort: text('cohort').notNull(),
+  senderScope: text('sender_scope').notNull(),
+  codeHash: text('code_hash').notNull().unique(),
+  amount: integer('amount').notNull(),
+  createdAt: integer('created_at').notNull(),
+  codeExpiresAt: integer('code_expires_at').notNull(),
+  status: text('status').notNull(),
+  receiverScope: text('receiver_scope'),
+  closedAt: integer('closed_at'),
+}, t => [
+  index('noah_compute_point_gifts_sender').on(t.cohort, t.senderScope, t.createdAt),
+  index('noah_compute_point_gifts_open').on(t.status, t.codeExpiresAt),
+  check('noah_compute_point_gifts_amount', sql`${t.amount} > 0`),
+  check('noah_compute_point_gifts_status', sql`${t.status} IN ('open','redeemed','returned')`),
+  check('noah_compute_point_gifts_closed', sql`(${t.status} = 'open') = (${t.closedAt} IS NULL)`),
+  check('noah_compute_point_gifts_receiver', sql`${t.status} <> 'redeemed' OR ${t.receiverScope} IS NOT NULL`),
+]);
+
+export const noahComputePoolJobs = sqliteTable('noah_compute_pool_jobs', {
+  id: text('id').primaryKey().notNull(),
+  cohort: text('cohort').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  requestId: text('request_id').notNull(),
+  workload: text('workload').notNull(),
+  artifactHash: text('artifact_hash').notNull(),
+  inputHash: text('input_hash').notNull(),
+  lotCount: integer('lot_count').notNull(),
+  cost: integer('cost').notNull(),
+  verifiedLots: integer('verified_lots').notNull().default(0),
+  paid: integer('paid').notNull().default(0),
+  consentVersion: text('consent_version').notNull(),
+  profileRevision: integer('profile_revision').notNull(),
+  canary: integer('canary').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  deadline: integer('deadline').notNull(),
+  status: text('status').notNull(),
+  settled: integer('settled').notNull().default(0),
+  finishedAt: integer('finished_at'),
+}, t => [
+  unique().on(t.ownerScope, t.requestId),
+  index('noah_compute_pool_jobs_owner').on(t.ownerScope, t.createdAt),
+  index('noah_compute_pool_jobs_open').on(t.cohort, t.status, t.deadline),
+  check('noah_compute_pool_jobs_lots', sql`${t.lotCount} BETWEEN 1 AND 100`),
+  check('noah_compute_pool_jobs_cost', sql`${t.cost} >= 0`),
+  check('noah_compute_pool_jobs_verified', sql`${t.verifiedLots} >= 0 AND ${t.verifiedLots} <= ${t.lotCount}`),
+  check('noah_compute_pool_jobs_paid', sql`${t.paid} >= 0 AND ${t.paid} <= ${t.cost}`),
+  check('noah_compute_pool_jobs_canary', sql`${t.canary} IN (0,1)`),
+  check('noah_compute_pool_jobs_status', sql`${t.status} IN ('open','done','failed','cancelled','expired')`),
+  check('noah_compute_pool_jobs_settled', sql`${t.settled} IN (0,1)`),
+  check('noah_compute_pool_jobs_finished', sql`(${t.status} = 'open') = (${t.finishedAt} IS NULL)`),
+]);
+
+export const noahComputePoolLots = sqliteTable('noah_compute_pool_lots', {
+  jobId: text('job_id').notNull().references(() => noahComputePoolJobs.id),
+  seq: integer('seq').notNull(),
+  cost: integer('cost').notNull(),
+  inputJson: text('input_json'),
+  inputHash: text('input_hash').notNull(),
+  replication: integer('replication').notNull(),
+  status: text('status').notNull(),
+  expectedHash: text('expected_hash'),
+  resultHash: text('result_hash'),
+  resultJson: text('result_json'),
+  receiptId: text('receipt_id').unique(),
+  verifiedBy: text('verified_by'),
+  verifiedAt: integer('verified_at'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.jobId, t.seq] }),
+  index('noah_compute_pool_lots_open').on(t.status, t.seq, t.createdAt),
+  check('noah_compute_pool_lots_seq', sql`${t.seq} >= 0`),
+  check('noah_compute_pool_lots_cost', sql`${t.cost} >= 0`),
+  check('noah_compute_pool_lots_replication', sql`${t.replication} BETWEEN 1 AND 5`),
+  check('noah_compute_pool_lots_status', sql`${t.status} IN ('open','verified','failed')`),
+  check('noah_compute_pool_lots_verified_by', sql`${t.verifiedBy} IS NULL OR ${t.verifiedBy} IN ('quorum','referee','canary')`),
+  check('noah_compute_pool_lots_receipt', sql`(${t.status} = 'verified') = (${t.receiptId} IS NOT NULL)`),
+  check('noah_compute_pool_lots_verified', sql`${t.status} <> 'verified' OR (${t.resultHash} IS NOT NULL AND ${t.verifiedBy} IS NOT NULL AND ${t.verifiedAt} IS NOT NULL)`),
+]);
+
+export const noahComputePoolRuns = sqliteTable('noah_compute_pool_runs', {
+  id: text('id').primaryKey().notNull(),
+  jobId: text('job_id').notNull(),
+  seq: integer('seq').notNull(),
+  deviceId: text('device_id').notNull().references(() => noahComputeDevices.id),
+  ownerScope: text('owner_scope').notNull(),
+  leaseId: text('lease_id').notNull(),
+  leasedAt: integer('leased_at').notNull(),
+  leaseUntil: integer('lease_until').notNull(),
+  status: text('status').notNull(),
+  resultHash: text('result_hash'),
+  resultJson: text('result_json'),
+  elapsedMs: integer('elapsed_ms'),
+  finishedAt: integer('finished_at'),
+}, t => [
+  foreignKey({ columns: [t.jobId, t.seq], foreignColumns: [noahComputePoolLots.jobId, noahComputePoolLots.seq] }),
+  uniqueIndex('noah_compute_pool_runs_owner').on(t.jobId, t.seq, t.ownerScope).where(sql`${t.status} IN ('leased','returned','accepted','rejected')`),
+  index('noah_compute_pool_runs_lot').on(t.jobId, t.seq, t.status),
+  index('noah_compute_pool_runs_device').on(t.deviceId, t.status, t.leaseUntil),
+  check('noah_compute_pool_runs_status', sql`${t.status} IN ('leased','returned','accepted','rejected','released','expired')`),
+  check('noah_compute_pool_runs_elapsed', sql`${t.elapsedMs} IS NULL OR ${t.elapsedMs} >= 0`),
+  check('noah_compute_pool_runs_result', sql`${t.status} NOT IN ('returned','accepted','rejected') OR ${t.resultHash} IS NOT NULL`),
+]);
+
+export const noahComputePoolHosts = sqliteTable('noah_compute_pool_hosts', {
+  deviceId: text('device_id').primaryKey().notNull().references(() => noahComputeDevices.id),
+  cohort: text('cohort').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  kind: text('kind').notNull(),
+  validStreak: integer('valid_streak').notNull().default(0),
+  validTotal: integer('valid_total').notNull().default(0),
+  invalidTotal: integer('invalid_total').notNull().default(0),
+  lapsedTotal: integer('lapsed_total').notNull().default(0),
+  canaryTotal: integer('canary_total').notNull().default(0),
+  quarantinedUntil: integer('quarantined_until').notNull().default(0),
+  lastClaimAt: integer('last_claim_at').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  index('noah_compute_pool_hosts_owner').on(t.cohort, t.ownerScope),
+  index('noah_compute_pool_hosts_seen').on(t.cohort, t.lastClaimAt),
+  check('noah_compute_pool_hosts_kind', sql`${t.kind} IN ('node','browser','android')`),
+  check('noah_compute_pool_hosts_counts', sql`${t.validStreak} >= 0 AND ${t.validTotal} >= 0 AND ${t.invalidTotal} >= 0 AND ${t.lapsedTotal} >= 0 AND ${t.canaryTotal} >= 0`),
+]);
 
 // 仕事・配給の台帳（指示書 160 の 4.10）。DDL は drizzle/0069_noah_work_share.sql（docs/services/noah-work-share.md）。
 // 参加者の空き容量・受けた仕事（計画は受けた時に固定）・端末へ回す塊・人の確認・会社が決めた問い・1 単位 1 行の貢献。

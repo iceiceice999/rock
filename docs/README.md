@@ -131,6 +131,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Jev UltrafastをRockstarOSへ入れるための詳細設計](jev-ultrafast-integration-design.md)（設計）
 - [avocadoOS — LLM・評価モデル設計](llm-evaluation-architecture.md)（設計）
 - [Local Action AssistantのRockstarOS導入](local-ai-os-integration-20260915.md)（設計）
+- [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
@@ -218,6 +219,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Noah ローンチの最小限（MVP）](noah/mvp-launch.md)（本人指示 11-20。出すまでに作る範囲の線、作る順 L1〜L9、出す前に確かめる事 G1〜G7、本人が決める事 13 個、実測の出どころ）。**出すまでは、これと、各実装仕様書の「ローンチの範囲」の章だけを見て作る。**
 - [Noah 実装仕様書（作業単位ごと）](noah/README.md)（task 1 枚につき 1 本。今あるコードのどこをどう変えるか、規則の全表、画面と文言、処理の順、試験。84・85・96・86・87・74・88・89・90・97。各仕様書の最後が「ローンチの範囲」）。動く型契約と参照実装は [contracts/](contracts/) の `noah-*`、実データでの試験と実測は [design-validation/noah/](design-validation/noah/README.md)。
 - [Noah の棚とパッケージ](noah/spec-110-shelf.md)（本人の決定 11-19〜21。入口の棚「稼ぐ・仕事を省く」「教育」「暮らし」、カード 1 枚 ＝ 1 つの仕事を最後までやる組合せ、今動かせる物だけを載せる条件、学習を使わない並び、札、つなげる数。書式は [services/noah-shelf.md](services/noah-shelf.md)、最初のカード案 12 枚もそこ）。
+- [みんなの計算の設計書](noah/compute-pool-design.md)（本人依頼 12-04。端末の空いた計算を集めてAgentの仕事に使い、余った計算枠をおすそわけ・みんなのタンクで人に回す。eSIMの追加から余りを送るまでの動線、検収、運用）。
 - [Noah を 300 人に出す](noah/trial-300.md)（30 → 100 → 300 の段と次へ進む条件、出し方の決まり、稼げる額の式と測り方、守る決まり、先に要る物）。
 - [Eve（eve.si）— エージェントエンジニアリング](services/eve-si.md)（本人の決定 11-24。エージェントをつないで入金が起きる流れを、手で書く・自動の探索・Eve に話す、のどれでも同じファイルにし、検査・試運転・入金での採点・悪い工程だけの作り直しを通す。作る順と合格条件）。
   - [eve.si 設計書の写し](services/eve-si-design.md)（2026-11-24。定義・他社の同じ言葉との違い・理念・全体像・組み合わせファイル・見つけ方・採点と作り直し・お金の流れ・守る決まり・画面・既存のコードとの対応・作る順・本人への 36 問）。

@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 274,
+    "tableCount": 282,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 197,
+    "tableCount": 205,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -93,6 +93,14 @@
       "noah_compute_delegation_fences",
       "noah_compute_devices",
       "noah_compute_jobs",
+      "noah_compute_point_entries",
+      "noah_compute_point_gifts",
+      "noah_compute_point_lots",
+      "noah_compute_point_ops",
+      "noah_compute_pool_hosts",
+      "noah_compute_pool_jobs",
+      "noah_compute_pool_lots",
+      "noah_compute_pool_runs",
       "noah_compute_review_events",
       "noah_compute_review_jobs",
       "noah_compute_review_quota_adjustments",
@@ -224,7 +232,7 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 48,
+    "migrationCount": 49,
     "latestMigration": "0069_noah_work_share.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
@@ -307,6 +315,14 @@
           "noah_compute_delegation_fences",
           "noah_compute_devices",
           "noah_compute_jobs",
+          "noah_compute_point_entries",
+          "noah_compute_point_gifts",
+          "noah_compute_point_lots",
+          "noah_compute_point_ops",
+          "noah_compute_pool_hosts",
+          "noah_compute_pool_jobs",
+          "noah_compute_pool_lots",
+          "noah_compute_pool_runs",
           "noah_compute_review_events",
           "noah_compute_review_jobs",
           "noah_compute_review_quota_adjustments",
@@ -410,7 +426,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 127
+        "tableCount": 135
       },
       {
         "id": "marketplace",
@@ -556,6 +572,14 @@
         "noah_compute_delegation_fences",
         "noah_compute_devices",
         "noah_compute_jobs",
+        "noah_compute_point_entries",
+        "noah_compute_point_gifts",
+        "noah_compute_point_lots",
+        "noah_compute_point_ops",
+        "noah_compute_pool_hosts",
+        "noah_compute_pool_jobs",
+        "noah_compute_pool_lots",
+        "noah_compute_pool_runs",
         "noah_compute_review_events",
         "noah_compute_review_jobs",
         "noah_compute_review_quota_adjustments",
@@ -682,7 +706,7 @@
         "work_jobs"
       ],
       "expectedAppliedThrough": "0069_noah_work_share.sql",
-      "tableCount": 197,
+      "tableCount": 205,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

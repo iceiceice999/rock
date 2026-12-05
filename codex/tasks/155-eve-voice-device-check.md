@@ -5,7 +5,18 @@
 
 ## 今の状態
 
-通信も保存もしない部分の試験（`tests/eve-voice.test.mjs`、7 本）は通っている。本物の音では確かめていない。作った環境に、マイクも、ブラウザーの検査の道具も無かったためである。
+通信も保存もしない部分の試験（`tests/eve-voice.test.mjs`、7 本）は通っている。本物の音では確かめていない。作った環境に、マイクが無かったためである。
+
+## 2026-12-04 にこの環境で確かめた事（実機ではない）
+
+マイクの無い作業用の機械で、Google Chrome for Testing 158.0.8127.88（Linux）と、Chrome の偽のマイク（`--use-fake-device-for-media-stream`）を使って確かめた。本物の音は入れていない。
+
+- `SpeechRecognition.available({ langs: ['ja-JP'], processLocally: true })` は `downloadable` を返した（端末内の日本語の聞き取りは、データを入れれば使える）。
+- `/noah/pain` で「声で入れる」を押すと、「未準備」の知らせと「日本語の音声データを入れる」のボタンが出た（`lib/mini-local-speech.ts` の `installMiniLocalSpeech`、`tests/eve-voice-install.test.mjs` の 3 本）。Eve の画面（`components/eve-interaction-panel.tsx`）にも同じボタンを入れたが、そちらは画面では確かめていない。
+- ボタンを押すと `SpeechRecognition.install` が呼ばれ、状態は `downloading` になった。データが入り切って `available` になる所までは、この環境では確かめていない。
+- ページから、外の音声認識への通信は無かった。
+
+下の 1 は「データを入れれば使える」まで。2〜6 は、実機で確かめる。
 
 ## 確かめる事（1 つずつ、できた・できないを書く）
 
