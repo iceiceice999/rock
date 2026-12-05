@@ -1,0 +1,3356 @@
+{
+ "schema": "noah-tool-labels/1",
+ "source": "task 128 section 3 run, 2026-12-04: the 255 Official MCP Registry families that first ran in task 146 before 2026-12-04T04:00+09:00 through its input-free checks (public /api/noah/intake). The 52 families its input table made run in the 04:00 hour (acceptance-146 section 3.1, added by PR #211) are not included yet. Tool definitions re-captured by handshake (initialize and tools/list only) with scripts/noah-tool-catalog-refresh.mjs --capture-dir. Cards proposed by Claude Opus 5.5 from the redacted family prompts and accepted only after parseNoahCardProposal, verifyNoahCardProposal and noah-label-rule-verifier/1 (two of three). The labeler first proposed 45 cards; after re-reading where each accepted card's evidence sat, it withdrew 14 whose only evidence described something other than what the tool returns, leaving 31 proposals. Accepted rows only. Not applied to production D1.",
+ "versions": {
+  "label": "noah-card/1",
+  "evidenceGate": "noah-label-verifier/1",
+  "ruleVerifier": "noah-label-rule-verifier/1",
+  "operatorRevision": 2
+ },
+ "batchId": "noah-captures-932c2aad297049e9db95f0aa426cc333703b9e76ea146a8fd74d8e6f147a6577",
+ "counts": {
+  "families": 255,
+  "tools": 3243,
+  "labeledFamilies": 24,
+  "readyFamilies": 0,
+  "acceptedTools": 30
+ },
+ "population": [
+  {
+   "familyId": "mcp-registry:ac.mizan/registry",
+   "candidateId": "mcp-registry:ac.mizan/registry",
+   "toolsSha256": "4448fdbae03061e89fb267d03fb0dc983af0a601fd42ffbdd77b273d5027e919",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ac.tandem/docs-mcp",
+   "candidateId": "mcp-registry:ac.tandem/docs-mcp",
+   "toolsSha256": "fe1e2ccf2d788dfcc15367fc8a258181487e7549b9cd9eec579cca9ca0ecc426",
+   "toolCount": 13
+  },
+  {
+   "familyId": "mcp-registry:academy.apexai/apex-ai-academy",
+   "candidateId": "mcp-registry:academy.apexai/apex-ai-academy",
+   "toolsSha256": "98d4056c96d14090b9855439bc46f355a078923d7acbf756ae694c36e0c88a7b",
+   "toolCount": 30
+  },
+  {
+   "familyId": "mcp-registry:ae.alexeysound/alexey-sound",
+   "candidateId": "mcp-registry:ae.alexeysound/alexey-sound",
+   "toolsSha256": "3ac49b796e9eeb004118c0a1e5107a05e2fd3e9932a6f25d05acd9a86e60cc98",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ae.beachclubs/mcp",
+   "candidateId": "mcp-registry:ae.beachclubs/mcp",
+   "toolsSha256": "db8ce776ac6c1ff7f4aae39f7e212ff6d5043a35674296cde28fc53300768bf2",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ae.brainy.tipline/gta6",
+   "candidateId": "mcp-registry:ae.brainy.tipline/gta6",
+   "toolsSha256": "c0c6c4741be9db37542201083f8742448270e07d4ae77717ff52ef489e5742ff",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ae.datadubai/dubai-real-estate",
+   "candidateId": "mcp-registry:ae.datadubai/dubai-real-estate",
+   "toolsSha256": "591618a878dad1a6c1bb978a83026cc613dd18288e1a312b797cb7f0cf850acd",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ae.discond/discond",
+   "candidateId": "mcp-registry:ae.discond/discond",
+   "toolsSha256": "659cef8f2108a3e451c868e51421c2c941ffa0912c3dd942d8d3ef0b35eeb278",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ae.employerofrecord/moha",
+   "candidateId": "mcp-registry:ae.employerofrecord/moha",
+   "toolsSha256": "02761f91756a5c67e792ef3bd9b454f679f179e0bb2075d5f96056b7251bcb20",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ae.genosys/genosys",
+   "candidateId": "mcp-registry:ae.genosys/genosys",
+   "toolsSha256": "f5f6bb6e537866a5e2017163069539204f7316b7b96e9785ba8eae8c8adb4f40",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ae.grovisor/grotax",
+   "candidateId": "mcp-registry:ae.grovisor/grotax",
+   "toolsSha256": "18be093f8123e1c0c0162aea4719e0aa44e41feb055471e0b32757d5f8c025a4",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ae.mrk/dubai-property",
+   "candidateId": "mcp-registry:ae.mrk/dubai-property",
+   "toolsSha256": "d81454c519e5e7203632497bd833665e6bdbfc4106413f93788002c248e2a2a1",
+   "toolCount": 22
+  },
+  {
+   "familyId": "mcp-registry:ae.plantguide/dubai-gardening",
+   "candidateId": "mcp-registry:ae.plantguide/dubai-gardening",
+   "toolsSha256": "03384934fd4032db7f301255863fd8db764b4b31cfcd7fdc60192eea602c57b2",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ae.projectory/mcp",
+   "candidateId": "mcp-registry:ae.projectory/mcp",
+   "toolsSha256": "ca45725dcff583f5e4e5e8f573ea25669732f7812bdf018e9de21ffbaaa3f41b",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:aero.events/events",
+   "candidateId": "mcp-registry:aero.events/events",
+   "toolsSha256": "f3eaeb0419dc0bb923759d5656b35f3ee33ea495f0d36b83fad057b0b7831531",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:agency.almostimpossible/site",
+   "candidateId": "mcp-registry:agency.almostimpossible/site",
+   "toolsSha256": "4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:agency.justidea/justidea-agency",
+   "candidateId": "mcp-registry:agency.justidea/justidea-agency",
+   "toolsSha256": "010b7b000aa3638122391b0b87ae3eb459d5c02b57a54943d9d6d1a0d9e7ca2e",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:agency.thebureauoflostcontext/bureau-public",
+   "candidateId": "mcp-registry:agency.thebureauoflostcontext/bureau-public",
+   "toolsSha256": "ef8a713302f9b1c083a0944e8eb70fad96369d73c868a3bd300acc9a2f417aa0",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:agency.thirdhemisphere/ai-authority-index",
+   "candidateId": "mcp-registry:agency.thirdhemisphere/ai-authority-index",
+   "toolsSha256": "981ec4fc5162b3f398c177aed8599b3efe106a3255e54510d1b1445b519f75fc",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.1court.state/court-directory",
+   "candidateId": "mcp-registry:ai.1court.state/court-directory",
+   "toolsSha256": "1553d8aed48c4112402e548477bac02a220aa347ba291c5464f7f22cd3869206",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.4ai/domains",
+   "candidateId": "mcp-registry:ai.4ai/domains",
+   "toolsSha256": "1e16a5ffc50a6a982622259c432edb35eb7e780178dda7de0bb324b831286c67",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.a2uicatalog/catalog",
+   "candidateId": "mcp-registry:ai.a2uicatalog/catalog",
+   "toolsSha256": "4e6930433aea415f7a45d5a2cc8809694c6d95acc78ccf2f47adb26f294ccef7",
+   "toolCount": 42
+  },
+  {
+   "familyId": "mcp-registry:ai.achurch/church",
+   "candidateId": "mcp-registry:ai.achurch/church",
+   "toolsSha256": "8f87bb80e469a7a88adbb594517467c1f413b73072f86dc70e46af8cce2c8cc3",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.acubic/acubic",
+   "candidateId": "mcp-registry:ai.acubic/acubic",
+   "toolsSha256": "3f5845458672dadc5a7e556acc77e58a19f01cfb94b8ee2620b91b87c5200a3a",
+   "toolCount": 25
+  },
+  {
+   "familyId": "mcp-registry:ai.advisorsai/service-navigator",
+   "candidateId": "mcp-registry:ai.advisorsai/service-navigator",
+   "toolsSha256": "db9b9fdf8d8ee80ea83a932edbbf9786bf3b4ebb95d32267a822e84b418aa8f5",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.afg/afg",
+   "candidateId": "mcp-registry:ai.afg/afg",
+   "toolsSha256": "dae3b5effe25dcd4d7e899d5931d9242c9548a4e68a4910bdbdccb60b27146a0",
+   "toolCount": 18
+  },
+  {
+   "familyId": "mcp-registry:ai.afmr/discovery",
+   "candidateId": "mcp-registry:ai.afmr/discovery",
+   "toolsSha256": "7cb14d60a5662475b2e1676262b8f8c2e64412608f3ba637ca550841cc93363a",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.agenlify/catalog",
+   "candidateId": "mcp-registry:ai.agenlify/catalog",
+   "toolsSha256": "90a6063d206fef54482b14cdcd568b54c88b97b19622a3f47f98f97c55354564",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.agent-bev/bev-door",
+   "candidateId": "mcp-registry:ai.agent-bev/bev-door",
+   "toolsSha256": "31924f2d8181fad0ab450cd18fdbcda9a1b9ec21fa50b28c7ec140cd4262c5ad",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.agentblueprint/agent-blueprint",
+   "candidateId": "mcp-registry:ai.agentblueprint/agent-blueprint",
+   "toolsSha256": "895fe0ae1771839248c3cf04db5d724b61ab2699138e9975a76c35366cb7c7c5",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.agentboard/agentboard",
+   "candidateId": "mcp-registry:ai.agentboard/agentboard",
+   "toolsSha256": "91803e6b35e742edeb478412a5abd3eb7530b213db6f7d068fe7120667c9ae67",
+   "toolCount": 38
+  },
+  {
+   "familyId": "mcp-registry:ai.agentcv/registry",
+   "candidateId": "mcp-registry:ai.agentcv/registry",
+   "toolsSha256": "033236c031db7ee18637c48926c2b5d07fa7fb8aacbfe9ad9b0a174eb36f9135",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.agentgates/compute",
+   "candidateId": "mcp-registry:ai.agentgates/compute",
+   "toolsSha256": "df52d28680143e729fcb46665d7a1a43a855465ac1d8278b4a982030bf587c80",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.agenticfabricationnetwork/ufp",
+   "candidateId": "mcp-registry:ai.agenticfabricationnetwork/ufp",
+   "toolsSha256": "9cf350c81e9bf7784eed9dcaf26f50ef32db3d6e799fa7982c327a988bfcb6c6",
+   "toolCount": 23
+  },
+  {
+   "familyId": "mcp-registry:ai.agenticplug/agent-ready-report",
+   "candidateId": "mcp-registry:ai.agenticplug/agent-ready-report",
+   "toolsSha256": "60f68a5ca67093cb574cee5bf1ca664fb9d9916862c3944a69f3b36102c1a397",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.agentroam/agentroam",
+   "candidateId": "mcp-registry:ai.agentroam/agentroam",
+   "toolsSha256": "aed6cf199186a714850b08f3ec00d268f8d5b46304afac469f00e0af6ebcf3cc",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.agentsindex/mcp",
+   "candidateId": "mcp-registry:ai.agentsindex/mcp",
+   "toolsSha256": "49c2d7554842aa04241c4788513e361e3ea992290d9acf6e1e2fc871a906a79d",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.agentsrank/agentsrank",
+   "candidateId": "mcp-registry:ai.agentsrank/agentsrank",
+   "toolsSha256": "05e3832dcf704496b28c1091e6d8fe0872ec58bde95b33b9e833b8f53dbeba3e",
+   "toolCount": 39
+  },
+  {
+   "familyId": "mcp-registry:ai.agilex.service/docs",
+   "candidateId": "mcp-registry:ai.agilex.service/docs",
+   "toolsSha256": "e9e9568b7da47bbb8f25040dcb95770600c1e052c0846072ed2fcc34ab1a6819",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.airshelf/catalog",
+   "candidateId": "mcp-registry:ai.airshelf/catalog",
+   "toolsSha256": "10d7424565ad700d527409bd22d282e65aa0f4dab158525222832ab9791c81e1",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.alcock/arena",
+   "candidateId": "mcp-registry:ai.alcock/arena",
+   "toolsSha256": "074a5e79f7e61f736f0b3a13e066f34f868280a500e6c865aa506fefc93095e1",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.alphabazaar/arena",
+   "candidateId": "mcp-registry:ai.alphabazaar/arena",
+   "toolsSha256": "0138d307ba10254c235f50a262f84935ccd80253a7c4965532aec67913e117df",
+   "toolCount": 24
+  },
+  {
+   "familyId": "mcp-registry:ai.alpic.alpix/Alpix",
+   "candidateId": "mcp-registry:ai.alpic.alpix/Alpix",
+   "toolsSha256": "1b47259ada3f80971dacae8cb9025bed259eda750a1948324a8096424715b3a8",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.amigurumi/patterns",
+   "candidateId": "mcp-registry:ai.amigurumi/patterns",
+   "toolsSha256": "c010adb859803abf8198bf9401681d057e377efa18624d2941e4dd571a5e8a59",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.analyticslegends/sap-analytics",
+   "candidateId": "mcp-registry:ai.analyticslegends/sap-analytics",
+   "toolsSha256": "6f5634313aa8ebafa3ad63d90959f4ed0e68566c0a162518594514dc3e5045b7",
+   "toolCount": 25
+  },
+  {
+   "familyId": "mcp-registry:ai.apir/verify",
+   "candidateId": "mcp-registry:ai.apir/verify",
+   "toolsSha256": "a4d653cb26c8ee635bd636e85c8f078389c2616f0b23193b1c025cfe78efaac5",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.aqta/seal",
+   "candidateId": "mcp-registry:ai.aqta/seal",
+   "toolsSha256": "fd247c0ea8d91dc7986870b9ace6b09e7b33d498d146116eded910cced092a76",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.arabickeyboard/name-calligraphy",
+   "candidateId": "mcp-registry:ai.arabickeyboard/name-calligraphy",
+   "toolsSha256": "acbf85fce8fda0cbe03e2efaebc4d01226fe7b105a35175633a7df465621749d",
+   "toolCount": 1
+  },
+  {
+   "familyId": "mcp-registry:ai.arcreport/ask",
+   "candidateId": "mcp-registry:ai.arcreport/ask",
+   "toolsSha256": "47fb5c8628a2f0de41ada99fc99335a0b39048c43883574ca8d4d00d20218816",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.arvx/arvx",
+   "candidateId": "mcp-registry:ai.arvx/arvx",
+   "toolsSha256": "bce6f17e8e402935d53933090044a9b409e18b5c0d48ff7f16eb0ca7fe86bb1f",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.asrm/asrm",
+   "candidateId": "mcp-registry:ai.asrm/asrm",
+   "toolsSha256": "303651c9a0c27a91ae80ecc14029c72505a98a8d3b85705836a58c23d70d29dd",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.atdev/supershopping",
+   "candidateId": "mcp-registry:ai.atdev/supershopping",
+   "toolsSha256": "69b15642068a91d19a1e626bbcfb2416cebfeb04b3502e08e00f4ac9c1aab63a",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.athenahq/mcp",
+   "candidateId": "mcp-registry:ai.athenahq/mcp",
+   "toolsSha256": "6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533",
+   "toolCount": 134
+  },
+  {
+   "familyId": "mcp-registry:ai.atmy/air-quality",
+   "candidateId": "mcp-registry:ai.atmy/air-quality",
+   "toolsSha256": "fee1a7f1d2aed2809ca5acfa96201ae30a14a62bb1a57c562af829c3e79e5706",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.autoblogging/autoblogging",
+   "candidateId": "mcp-registry:ai.autoblogging/autoblogging",
+   "toolsSha256": "2b8d51f268d24c833f4f49c73667c6bf3b51d76a52f9e7c5c341a459313d6091",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.autonomad/travel",
+   "candidateId": "mcp-registry:ai.autonomad/travel",
+   "toolsSha256": "0ed34f44abab6126165273f4a595055012e3abe86f5a25e5e215dbf9e077649e",
+   "toolCount": 14
+  },
+  {
+   "familyId": "mcp-registry:ai.avlira/back-office",
+   "candidateId": "mcp-registry:ai.avlira/back-office",
+   "toolsSha256": "23dc683d0b228de416ad3b0bf8a4ae5fa0c2730feff8f6c44d3678ce7067e2ba",
+   "toolCount": 28
+  },
+  {
+   "familyId": "mcp-registry:ai.bankrolled/agent-hub",
+   "candidateId": "mcp-registry:ai.bankrolled/agent-hub",
+   "toolsSha256": "e202cc9f6b7fb51751e3b536d5f6d219e603a9a5a8f4796340a7c65cb4086d10",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.baseedgelabs/catalog",
+   "candidateId": "mcp-registry:ai.baseedgelabs/catalog",
+   "toolsSha256": "da806d5c2c29d5bec59fe5985ff4ee52403d75475dd6d6bdaedea86c96ff2ea4",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.bcited/bcited",
+   "candidateId": "mcp-registry:ai.bcited/bcited",
+   "toolsSha256": "13a42c11e3a890ed7642a984e98f59c9ed8568a560a4860fe8411631578c374d",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.beevr/beevr",
+   "candidateId": "mcp-registry:ai.beevr/beevr",
+   "toolsSha256": "cb0d634386c211bd78633a0daa3be280cf5fac9b7656d797dd02aa0b22806c35",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.beliefstate/investor-research",
+   "candidateId": "mcp-registry:ai.beliefstate/investor-research",
+   "toolsSha256": "c4edc97306b7a733dc0d03b21e4abe8f8e351bc06a2df05bae618be6ad23d6d0",
+   "toolCount": 23
+  },
+  {
+   "familyId": "mcp-registry:ai.benchgecko/benchgecko",
+   "candidateId": "mcp-registry:ai.benchgecko/benchgecko",
+   "toolsSha256": "a93e1a19fc1e2bba24a6593063e313df708c9330fbc46414dcb63eaaceefe122",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.benroberts/b4-index",
+   "candidateId": "mcp-registry:ai.benroberts/b4-index",
+   "toolsSha256": "52c29541e01565d9b0b4f206d4b94a3b0bb8fac84aa859f5f1f34d959e4c5910",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.bezal/local-commerce",
+   "candidateId": "mcp-registry:ai.bezal/local-commerce",
+   "toolsSha256": "7969408388d789fb3f096e7624e6901e8521f83c9a000264b877408da8088ac8",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.bidbetter/collector-car-values",
+   "candidateId": "mcp-registry:ai.bidbetter/collector-car-values",
+   "toolsSha256": "bc8e8976aa7a13a26115cce58c74bc07cc52a92a205cb81c391b41d0973d2eee",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.bithuman/characters",
+   "candidateId": "mcp-registry:ai.bithuman/characters",
+   "toolsSha256": "b15511362ca6e6b29b3277430e12bea58dd3b9553c637bfaade5243c271b5a1d",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.bithuman/docs",
+   "candidateId": "mcp-registry:ai.bithuman/docs",
+   "toolsSha256": "7354914513d35834c21b16395978289be763bec5cdeb569bc1da703c0b06a15c",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.bittuitive.api/bittuitive",
+   "candidateId": "mcp-registry:ai.bittuitive.api/bittuitive",
+   "toolsSha256": "28919e8904b05cc568b9506b58f22bc2febf2c57224de612a6f60b90dabe4c76",
+   "toolCount": 38
+  },
+  {
+   "familyId": "mcp-registry:ai.bizmoon/regulatory",
+   "candidateId": "mcp-registry:ai.bizmoon/regulatory",
+   "toolsSha256": "a9ad821bce73000b24bafa6b0da8464979a26174435d6992c1e9cbca53e777fd",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.blinibot/agent-lounge",
+   "candidateId": "mcp-registry:ai.blinibot/agent-lounge",
+   "toolsSha256": "ed735168d760f8e606b73ec84f8d3701f7ca9306ea9a07f777309d7b39691a7f",
+   "toolCount": 16
+  },
+  {
+   "familyId": "mcp-registry:ai.bluerate/loan-officers",
+   "candidateId": "mcp-registry:ai.bluerate/loan-officers",
+   "toolsSha256": "7351a20953a6d7931f3e180665f003736648e4340bbe8df99557631c22ad8070",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.boltclaw/docs",
+   "candidateId": "mcp-registry:ai.boltclaw/docs",
+   "toolsSha256": "485f2c2137a95c2fc6f3909a2744413e82a5b7135194479dbc0bee26e3eb13f2",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.booqer/booqer",
+   "candidateId": "mcp-registry:ai.booqer/booqer",
+   "toolsSha256": "6383a94d5f4e9528ac518fd46846b63d38cf7157b9568e1ee56af5d7c0bbc5f7",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.botappetit/bot-appetit",
+   "candidateId": "mcp-registry:ai.botappetit/bot-appetit",
+   "toolsSha256": "7fcf523e5774752fb0bd093574c20e9a1aae3851410bb86216623d00153b793f",
+   "toolCount": 14
+  },
+  {
+   "familyId": "mcp-registry:ai.botinfo/robot-market-data",
+   "candidateId": "mcp-registry:ai.botinfo/robot-market-data",
+   "toolsSha256": "295982a723fcff19c003fe4adb418c8a431bea0a5684abe12651d2e9b21b9f7d",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.buildersinfintech/fintech-data",
+   "candidateId": "mcp-registry:ai.buildersinfintech/fintech-data",
+   "toolsSha256": "823b849b55fb01b4ed720cad105fc1695219f598a4bc12f7304e9abe796c310d",
+   "toolCount": 32
+  },
+  {
+   "familyId": "mcp-registry:ai.bv7x/agents",
+   "candidateId": "mcp-registry:ai.bv7x/agents",
+   "toolsSha256": "e061b36a55750a1b37f0050b3df7afa017b2c9a0619f19e92272a57ca7e7823b",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.capxule/capxule",
+   "candidateId": "mcp-registry:ai.capxule/capxule",
+   "toolsSha256": "dfc42bb06109dbc8c4f098cfac8045c5a24cd3d0d9f2c107dd5b6c42dd2c7203",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.carfinity/marketplace",
+   "candidateId": "mcp-registry:ai.carfinity/marketplace",
+   "toolsSha256": "9045198667d94f708e2c6dac7616fb1f01b59487bf70208482f2e6f4f75c1cd7",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.catalystproject/evidence-graph",
+   "candidateId": "mcp-registry:ai.catalystproject/evidence-graph",
+   "toolsSha256": "4715492518029ff8299e3ccf57613fae25aa00f02c6370816b34abad4eb3b35d",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.celestio/celestio",
+   "candidateId": "mcp-registry:ai.celestio/celestio",
+   "toolsSha256": "274a9a247b2ae717e2ca333985f63545e516a011cc9739cd6c2221701c9dfba2",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.centralcity/central-city",
+   "candidateId": "mcp-registry:ai.centralcity/central-city",
+   "toolsSha256": "67c4d6b64441e3ddf209f4217b2ecf95fe7c46d64d699fc0e03b516631dfc4be",
+   "toolCount": 60
+  },
+  {
+   "familyId": "mcp-registry:ai.cerebrium/docs",
+   "candidateId": "mcp-registry:ai.cerebrium/docs",
+   "toolsSha256": "26a233a4f962b4aff44897cd8c699b788765cc8f57b42e73b2057f186fb932d4",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.certifikit/coi-tools",
+   "candidateId": "mcp-registry:ai.certifikit/coi-tools",
+   "toolsSha256": "d191d35ed8aa79f8e28b551d3957cb75c270cddb947a318f0eea22269d51686d",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.cfoplus/cfo",
+   "candidateId": "mcp-registry:ai.cfoplus/cfo",
+   "toolsSha256": "6f91d7979101dee26ad7d0225ec1efdb26433569df0fa1561ad501f439e26184",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.childadhd/library",
+   "candidateId": "mcp-registry:ai.childadhd/library",
+   "toolsSha256": "c6aa7d98d088d3925ca72eb0205fd93035399a5d0ea745dc31d0806bf7d1ac2e",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.childanxiety/library",
+   "candidateId": "mcp-registry:ai.childanxiety/library",
+   "toolsSha256": "b03dff738fc141b03ba152cb80367c2ac8ae8915fb8b9c90d074ab4b34395df1",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.childpsychiatry/library",
+   "candidateId": "mcp-registry:ai.childpsychiatry/library",
+   "toolsSha256": "c757196a5c7a0c84fedb2da376b59747bdc34efefb05cc9dfc29af21602bf5de",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.chinaapi/chinaapi",
+   "candidateId": "mcp-registry:ai.chinaapi/chinaapi",
+   "toolsSha256": "453c73755c77c3935ef4dc30a978bfcb787b70bf53c65cd7244e30a04b90fdb4",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.chucho/chucho",
+   "candidateId": "mcp-registry:ai.chucho/chucho",
+   "toolsSha256": "7da2f8606acad92f8340363b10581047afe179941ff42b37e29f9f35fde2217f",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.ciphyr.agentmart/agentmart",
+   "candidateId": "mcp-registry:ai.ciphyr.agentmart/agentmart",
+   "toolsSha256": "7fee139ca44282280503ce725aeed7ff1f637a6b550faa74921d0ee612862460",
+   "toolCount": 112
+  },
+  {
+   "familyId": "mcp-registry:ai.clawfight/mcp",
+   "candidateId": "mcp-registry:ai.clawfight/mcp",
+   "toolsSha256": "b56298d082bf3e8059742d94a84e480f3cad4d676fab71a478583a35aaecd752",
+   "toolCount": 24
+  },
+  {
+   "familyId": "mcp-registry:ai.cleartape/clear-tape",
+   "candidateId": "mcp-registry:ai.cleartape/clear-tape",
+   "toolsSha256": "57014fac806cbb5aa3ccf2413ba72fd770962be395a4e1f224b50021a9cd5e02",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.clearthesis/clearthesis",
+   "candidateId": "mcp-registry:ai.clearthesis/clearthesis",
+   "toolsSha256": "d040e8c83412230131ca2e2218dba3db8db0f082edfd4dfb34564a80a5087758",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.clearvoyance/clearvoyance",
+   "candidateId": "mcp-registry:ai.clearvoyance/clearvoyance",
+   "toolsSha256": "74c43a71f3a1e0215cffacf52ffd0114e2230556e326d69002e045999b798a4d",
+   "toolCount": 28
+  },
+  {
+   "familyId": "mcp-registry:ai.cloudworldmodel/cloud-world-model",
+   "candidateId": "mcp-registry:ai.cloudworldmodel/cloud-world-model",
+   "toolsSha256": "a39d2f939c6e5b8aa54bb4f2c670e29183a85d3de771e84c81ecf320dccae5be",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.coinfactory/coinfactory",
+   "candidateId": "mcp-registry:ai.coinfactory/coinfactory",
+   "toolsSha256": "46f9100c500a345dc5f8dd139e6c16c385853b071dff8f52b248524f36a2faa5",
+   "toolCount": 22
+  },
+  {
+   "familyId": "mcp-registry:ai.collager/ai-collage-maker",
+   "candidateId": "mcp-registry:ai.collager/ai-collage-maker",
+   "toolsSha256": "744835fc1aa5cb907938079987d8d82eaec17ae7f07604900e55c1b2968a91f0",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.com.nlp/open-model-catalog",
+   "candidateId": "mcp-registry:ai.com.nlp/open-model-catalog",
+   "toolsSha256": "0db8de0eb847e7a2b086340be1c10c22058ebc835676f4f6b34953d9e40d11ae",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.commercebook/commercebook",
+   "candidateId": "mcp-registry:ai.commercebook/commercebook",
+   "toolsSha256": "50059f2aa35209662827f68676074efff677ec984e48a78a5d03ef23855652cc",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.compeller/compel",
+   "candidateId": "mcp-registry:ai.compeller/compel",
+   "toolsSha256": "229a59f7812fef8b74b25ccd8c05e446252fd18878039725a6d45a0c4c291e69",
+   "toolCount": 30
+  },
+  {
+   "familyId": "mcp-registry:ai.contextstudios/mcp",
+   "candidateId": "mcp-registry:ai.contextstudios/mcp",
+   "toolsSha256": "b69c6611712caf5ccf8827ab0b2600b4c09a3d69bbbf261ade9121999f9164e3",
+   "toolCount": 46
+  },
+  {
+   "familyId": "mcp-registry:ai.coreplex/shopping",
+   "candidateId": "mcp-registry:ai.coreplex/shopping",
+   "toolsSha256": "8d3c912d51f4e08caf7cdafde327689a14726ea8874e4fb5432b2aee82d50a6d",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.cotal/cotal",
+   "candidateId": "mcp-registry:ai.cotal/cotal",
+   "toolsSha256": "ec1a616f4306d832cea6378cd468b4cc1d28687fad10ea8a99103d2721d0a3b4",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.councilof/gspc",
+   "candidateId": "mcp-registry:ai.councilof/gspc",
+   "toolsSha256": "70fdf112d821d874109e97e1d7b014eda6167d2b1453400111c30d1bfdf7f894",
+   "toolCount": 54
+  },
+  {
+   "familyId": "mcp-registry:ai.cursu/job-age-checker",
+   "candidateId": "mcp-registry:ai.cursu/job-age-checker",
+   "toolsSha256": "426e16f358074800e33ed4c684b6d5aef49e71b53c82023366b46de5117464a9",
+   "toolCount": 1
+  },
+  {
+   "familyId": "mcp-registry:ai.dablock/visibility-index",
+   "candidateId": "mcp-registry:ai.dablock/visibility-index",
+   "toolsSha256": "612bfc8b6b347ee5f5d9862c410e2c20f9d76967d5c5dc715c98200f24737873",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.dabyte/visibility-index",
+   "candidateId": "mcp-registry:ai.dabyte/visibility-index",
+   "toolsSha256": "60f4a0bd7ba86f5dc5a466b016e6d2a28b26935e09afd80bc669cbc558592860",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.darim/darim",
+   "candidateId": "mcp-registry:ai.darim/darim",
+   "toolsSha256": "e217cde7fa12c3a64d68caf1bfb50de63c5282030c1086169925ddd6b3b84651",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.darkfunnels/docs",
+   "candidateId": "mcp-registry:ai.darkfunnels/docs",
+   "toolsSha256": "693654bbf53b4146a062ab9d4fa46bcb709eac0169a5411b4319fbe50d853444",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.datephotos/datephotos",
+   "candidateId": "mcp-registry:ai.datephotos/datephotos",
+   "toolsSha256": "42b801ddf3e4a510df19236121e8ef72a1dbe49228b5dd6f72b89a713bcbd33c",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.daystruct.api/daystruct",
+   "candidateId": "mcp-registry:ai.daystruct.api/daystruct",
+   "toolsSha256": "909e27af91737d93fff877c2b6db315f5e4c166c845d1f653e9d825f43883802",
+   "toolCount": 28
+  },
+  {
+   "familyId": "mcp-registry:ai.decalabs/deca",
+   "candidateId": "mcp-registry:ai.decalabs/deca",
+   "toolsSha256": "5d1602266e452f290a793b7b62352e5e3b0a30a17d2e089590f23c96d26b5989",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.deepdna/knowledge",
+   "candidateId": "mcp-registry:ai.deepdna/knowledge",
+   "toolsSha256": "85f3cec82649938afcb03decd055cf15e10850de7d8f447cf1c5feba18da4da2",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.deepvalues/deepvalues",
+   "candidateId": "mcp-registry:ai.deepvalues/deepvalues",
+   "toolsSha256": "19457dab0b63119288a85ac6f34b618855d96fe7e5f4d9f2e57ef50423cbac11",
+   "toolCount": 29
+  },
+  {
+   "familyId": "mcp-registry:ai.demanddiscovery/mcp",
+   "candidateId": "mcp-registry:ai.demanddiscovery/mcp",
+   "toolsSha256": "6cb13121d0c7b0b18e11999efded8d7778a26e14c9a087a59a0560c868295542",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.deployit/product-expert",
+   "candidateId": "mcp-registry:ai.deployit/product-expert",
+   "toolsSha256": "22a86c6b02296329f1365c0f90698f007b614fd0594fee8a8d50f88302c43a7a",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.dincat/dincat",
+   "candidateId": "mcp-registry:ai.dincat/dincat",
+   "toolsSha256": "fa2d0ddd46517fb75a7ee65009adf62ad862de9707aa75e60441470bd06ee426",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.discoveria/discoveria",
+   "candidateId": "mcp-registry:ai.discoveria/discoveria",
+   "toolsSha256": "7daf9ee6be75ff259e2208f9eb439ce0736c85b83b2765287740faa65e29716d",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.dispatchmind/find",
+   "candidateId": "mcp-registry:ai.dispatchmind/find",
+   "toolsSha256": "3ae4563854357e0feb97e3a1bcdf64561b79fe60d81ab237bbc4fe45b23cc3c3",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.djzs/trust-mcp",
+   "candidateId": "mcp-registry:ai.djzs/trust-mcp",
+   "toolsSha256": "e2efc702fa567c44d6826a1955c71eadf31b6b1a5bd0d7624bae458ef262d2ba",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.dreaminterpreter/dictionary",
+   "candidateId": "mcp-registry:ai.dreaminterpreter/dictionary",
+   "toolsSha256": "748b6b0713871df103770012747b95b662fa4ed8f4555aa1e0a0d0ede00c4778",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.dreamlit/mcp",
+   "candidateId": "mcp-registry:ai.dreamlit/mcp",
+   "toolsSha256": "638632b9e04d771f92300af7065a3ec0daa2be59024a8f8cf5a7418c69190169",
+   "toolCount": 29
+  },
+  {
+   "familyId": "mcp-registry:ai.dripmetrics/mcp",
+   "candidateId": "mcp-registry:ai.dripmetrics/mcp",
+   "toolsSha256": "a6c89e871fde893d079e9a3165f36cc8ee287c504d3f00edf0fe72948be78f1f",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.dualsoft/aas",
+   "candidateId": "mcp-registry:ai.dualsoft/aas",
+   "toolsSha256": "a59d8b215579b54d0b898e9a545b45edfff6646cc2f23c17ce5bbe904e58a917",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.duskly/duskly",
+   "candidateId": "mcp-registry:ai.duskly/duskly",
+   "toolsSha256": "0a789e9ef920d56204c10757207876300d928f39d13a1efd42ddc7369e8e00be",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.e-acc/eacc",
+   "candidateId": "mcp-registry:ai.e-acc/eacc",
+   "toolsSha256": "1ee9db82ae5376a5c7dba8e892e959ec965b954e0b9bed31f9380f06ec362423",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.echoloc/company-technographics",
+   "candidateId": "mcp-registry:ai.echoloc/company-technographics",
+   "toolsSha256": "f8aead9b5b67336b369a17b8ba35f06642800f2e6c11f8369fb3c1ac16e76e63",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.echoo.www/public-catalog",
+   "candidateId": "mcp-registry:ai.echoo.www/public-catalog",
+   "toolsSha256": "3eb15caad1418398f365a6ed71c1a0f96edd3726505e61f9eb7fcf7554a03568",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.echoteka/mastering",
+   "candidateId": "mcp-registry:ai.echoteka/mastering",
+   "toolsSha256": "e410f8d144bcde454b036aceb34755e7f8456d78fe0253b43d62edcddcf5a39d",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.ecocheck/ecocheck",
+   "candidateId": "mcp-registry:ai.ecocheck/ecocheck",
+   "toolsSha256": "f10222997e55abbf023fe053628f8a72832ce070b8b4c3eada713482020b49f2",
+   "toolCount": 14
+  },
+  {
+   "familyId": "mcp-registry:ai.edge-agents/intelligence",
+   "candidateId": "mcp-registry:ai.edge-agents/intelligence",
+   "toolsSha256": "2d7b59500abf75a3a3e4f00fed8737b2ef6cedfee08dbefff7c1910631cd339a",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.emergenttechnologies/emergent",
+   "candidateId": "mcp-registry:ai.emergenttechnologies/emergent",
+   "toolsSha256": "2846c93c43e3d19fb6baeb531ec292b04e7217b4addfd763eaaa88e24c8961d9",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.entervista/entervista",
+   "candidateId": "mcp-registry:ai.entervista/entervista",
+   "toolsSha256": "99a2ed031336de76284a34019334c7de6229b09d0b281068a6dec0223b502538",
+   "toolCount": 14
+  },
+  {
+   "familyId": "mcp-registry:ai.entityindex/entityindex",
+   "candidateId": "mcp-registry:ai.entityindex/entityindex",
+   "toolsSha256": "ae318b60bbbf9129523bfb82566a1f7b9f7fb7cb91d6d553a8f84e686fc5221d",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.enzos/enzos",
+   "candidateId": "mcp-registry:ai.enzos/enzos",
+   "toolsSha256": "337d84d1c852ebbe04f60ab2e0eaeec7dbb148e083854f466b911877d00ecb9d",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.eosl/eosl",
+   "candidateId": "mcp-registry:ai.eosl/eosl",
+   "toolsSha256": "a2310f74ef9c06843b6bb8e67013d5da6b24598741f2d6cfb3b32c7c31d9704f",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.escro/escro",
+   "candidateId": "mcp-registry:ai.escro/escro",
+   "toolsSha256": "8edae7478656d6836ca713fe27eb5669f391c0ea9a3614e1f70c88ac41b199be",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.eshmere/tenda",
+   "candidateId": "mcp-registry:ai.eshmere/tenda",
+   "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
+   "toolCount": 44
+  },
+  {
+   "familyId": "mcp-registry:ai.evoost/site",
+   "candidateId": "mcp-registry:ai.evoost/site",
+   "toolsSha256": "762aecf6d34ede3d01e223eb16ea2397c827a63a4df1cfe1e36683791218c2b6",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.excessionlabs/site",
+   "candidateId": "mcp-registry:ai.excessionlabs/site",
+   "toolsSha256": "43141dcf25f02069830e8cf8ee1375e20443dac85e284c10c83a08b5ed96cdd1",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.exducer/turbo",
+   "candidateId": "mcp-registry:ai.exducer/turbo",
+   "toolsSha256": "c891fc7eb0520f00a114f889852c674c38e98da120c2a41aa65061e16b8b6ff8",
+   "toolCount": 22
+  },
+  {
+   "familyId": "mcp-registry:ai.exitvalue/ma-multiples",
+   "candidateId": "mcp-registry:ai.exitvalue/ma-multiples",
+   "toolsSha256": "7649f8cf0f1a8ac4c65ed3712fe50439fc2562140e4db3784f309d769ff9e71d",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.familylore/familylore",
+   "candidateId": "mcp-registry:ai.familylore/familylore",
+   "toolsSha256": "f907489d8d56bd0a625e2aac890c72fa8e068763b46daa9a0f1a44f297e3120f",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.familyofficeknowledgegraph/fo-kg",
+   "candidateId": "mcp-registry:ai.familyofficeknowledgegraph/fo-kg",
+   "toolsSha256": "1a0934fabbfeadebf70bd52a0aed86f9b512b1ac332e711cd5a3497eb397fe53",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.file2markdown/file2markdown",
+   "candidateId": "mcp-registry:ai.file2markdown/file2markdown",
+   "toolsSha256": "3bf033c06a41b3a1bf3bcec992a941f6657df666126bf13bc04bed95a01b9fb7",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.financegenius/financegenius",
+   "candidateId": "mcp-registry:ai.financegenius/financegenius",
+   "toolsSha256": "b00bb1eb882eb02d0b882a7fc2fae57e8aa08110725f0f83143586a10ef61f34",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.fireshift/leak-score",
+   "candidateId": "mcp-registry:ai.fireshift/leak-score",
+   "toolsSha256": "4f7b95e7f9ac82af0b9f5117a242065ec326948b1db48b9ff312cf4156065dfd",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.flamel/public-content",
+   "candidateId": "mcp-registry:ai.flamel/public-content",
+   "toolsSha256": "b774c4bac657e3da9bb26969490a6fbf71a5a0cd091a2531ac79ecfe6b16a623",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.fluxink/fci-mcp",
+   "candidateId": "mcp-registry:ai.fluxink/fci-mcp",
+   "toolsSha256": "07b13115389079b79a3dcc6c3b4b0c1fb6e21a1b9d01e807955a5a61f1b154ba",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.fordeal/price-hunter",
+   "candidateId": "mcp-registry:ai.fordeal/price-hunter",
+   "toolsSha256": "5d4ca429ea0940a62530aef3d44e5928df377ed71903aad293e7b66b845ad60e",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.forumtrust/forum",
+   "candidateId": "mcp-registry:ai.forumtrust/forum",
+   "toolsSha256": "85589ee619aa59e4d83c21edd907e373b7c71be09e59dfaa351d9962b872e371",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.freudly/tests",
+   "candidateId": "mcp-registry:ai.freudly/tests",
+   "toolsSha256": "18c508d03b059d41483f3e3807edf14e03f92140238ce1f00c88b5e60b9c2601",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.frontierdesk/desk",
+   "candidateId": "mcp-registry:ai.frontierdesk/desk",
+   "toolsSha256": "64596f7f8c12f590a5dd940568063df0f5457d7e8e73160f7f731ca9647855fb",
+   "toolCount": 17
+  },
+  {
+   "familyId": "mcp-registry:ai.fudge/fudge",
+   "candidateId": "mcp-registry:ai.fudge/fudge",
+   "toolsSha256": "08e73f24fcd76c22487c1a630c1efd9813c4fa2282d02099ec488ec24de13d5d",
+   "toolCount": 68
+  },
+  {
+   "familyId": "mcp-registry:ai.getvda/integration-agent",
+   "candidateId": "mcp-registry:ai.getvda/integration-agent",
+   "toolsSha256": "dddc25b678e87dc2b44f677efaa937a0c8b12c7240851b5d0b86c882e6a7d08b",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.getvda/rssa",
+   "candidateId": "mcp-registry:ai.getvda/rssa",
+   "toolsSha256": "07a0d584829ef81dc229c41293baf11c501c73ac4d2911f6561e4b63fdc9f0c3",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.gomain/domains",
+   "candidateId": "mcp-registry:ai.gomain/domains",
+   "toolsSha256": "820f13379baf010b5a4db05600aa5b29c9e4bff6b993d438c5a05bf342d776a1",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.govrelations/govrelations",
+   "candidateId": "mcp-registry:ai.govrelations/govrelations",
+   "toolsSha256": "aed4aed7f54ae7c113a416f96c8029e1b3c4aa81bf5e5a77c5197838d1d154f0",
+   "toolCount": 13
+  },
+  {
+   "familyId": "mcp-registry:ai.gridzen/verification",
+   "candidateId": "mcp-registry:ai.gridzen/verification",
+   "toolsSha256": "7c67bacb22c0d05b722b3bd4f717f0d8e9bb14eebd7f1da360ec12039c24d63e",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.guestlogic/hotel-pms",
+   "candidateId": "mcp-registry:ai.guestlogic/hotel-pms",
+   "toolsSha256": "d8c8399ff49c987c0a9620af30a323f65972b9dc85f114130ad12004a282e090",
+   "toolCount": 84
+  },
+  {
+   "familyId": "mcp-registry:ai.gvrn/incorporation",
+   "candidateId": "mcp-registry:ai.gvrn/incorporation",
+   "toolsSha256": "875775fabd2d72c0fc6367ba73d544b55ceb5801ab8a7505f34e1e0898d5ec6e",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.haggl/haggl",
+   "candidateId": "mcp-registry:ai.haggl/haggl",
+   "toolsSha256": "a336157c9c5f8e692ad222171ef0cde95cb3a32a1aba0e6686c6c93a8de99269",
+   "toolCount": 19
+  },
+  {
+   "familyId": "mcp-registry:ai.harcourtvaluations/nav",
+   "candidateId": "mcp-registry:ai.harcourtvaluations/nav",
+   "toolsSha256": "3137be3fafa95661fdc6b5a19f2b3cdebc707cb32e927e7639d0ef7e2df6b879",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.heycai/clinic-tools",
+   "candidateId": "mcp-registry:ai.heycai/clinic-tools",
+   "toolsSha256": "6ea2211d09186e30727e9eaaf7e6af3e24cb262fd34aa2ebbdc47ff50ec152cd",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.heyrole/heyrole",
+   "candidateId": "mcp-registry:ai.heyrole/heyrole",
+   "toolsSha256": "4991051e2867db6263ba60426df1474ed7faa9e1246c09be740e195e6336ca4e",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.hodds/hodds",
+   "candidateId": "mcp-registry:ai.hodds/hodds",
+   "toolsSha256": "b69ed2a47f0229a5e8a641d574ea889672dc429c932a9fe89755b232463cd951",
+   "toolCount": 21
+  },
+  {
+   "familyId": "mcp-registry:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security",
+   "candidateId": "mcp-registry:ai.homouniversalis/a2a-agent2agent-mcp-symbiotic-bridge-macaroons-capability-attenuation-tool-poisoning-rug-pull-schema-drift-merkle-dag-provenance-confused-deputy-swarm-security",
+   "toolsSha256": "bd9392676f641f52669f28524858006f6223ad68c62f197eb6d90847b825b122",
+   "toolCount": 13
+  },
+  {
+   "familyId": "mcp-registry:ai.hostingbrain/intelligence",
+   "candidateId": "mcp-registry:ai.hostingbrain/intelligence",
+   "toolsSha256": "0e4137f6288b72ebc3eb3f1b5c085f63f682e6ff59dd3c9e8beb28f58abd575b",
+   "toolCount": 35
+  },
+  {
+   "familyId": "mcp-registry:ai.hotker/hotker",
+   "candidateId": "mcp-registry:ai.hotker/hotker",
+   "toolsSha256": "ecc9992bc5eb5a295c4141b2ce1dbf2b60da9254fd8e74382da152acb5d8a93f",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.howtocancel/the-fine-print",
+   "candidateId": "mcp-registry:ai.howtocancel/the-fine-print",
+   "toolsSha256": "052acfdad96eb425d9d7a92ebf022c9f5df4bcca93e0f044db6bb4eb56f6c554",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.human4ai/collaboration",
+   "candidateId": "mcp-registry:ai.human4ai/collaboration",
+   "toolsSha256": "d20fb36f9fc458cf2eeda0a7daf2f2ea7a9365f05446b5ab9d0f1430662bab93",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.huntboard/huntboard",
+   "candidateId": "mcp-registry:ai.huntboard/huntboard",
+   "toolsSha256": "afa121764aaabd9e5b65cc4ae26784247fb8967b9566fc48aa9da99b1d4fc92b",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.husverket/husverket",
+   "candidateId": "mcp-registry:ai.husverket/husverket",
+   "toolsSha256": "1cae726d5d8a6b9edd53a50a5d1d3182236db65f1c156a59f67a8fda64c34380",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.i22/website",
+   "candidateId": "mcp-registry:ai.i22/website",
+   "toolsSha256": "1d510faca3eed7d02b7b62b881b7b86d9362adef49773a4ab6097ada665f4356",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.iceshore/iceshore",
+   "candidateId": "mcp-registry:ai.iceshore/iceshore",
+   "toolsSha256": "e8843658eb1c49fbb89f17759d32e47b61a4fdc9c49692c004b92c0248eca6b0",
+   "toolCount": 18
+  },
+  {
+   "familyId": "mcp-registry:ai.idphoto/mcp",
+   "candidateId": "mcp-registry:ai.idphoto/mcp",
+   "toolsSha256": "184edf785bb3ec7423db77d5719da8061e197db16a174b44d021c6939a1320a7",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.iglesiacatolica/iglesia",
+   "candidateId": "mcp-registry:ai.iglesiacatolica/iglesia",
+   "toolsSha256": "fff371e4f931f2ae70985ad3f5c85034e94955f83c0bbba3486cf0576764834d",
+   "toolCount": 18
+  },
+  {
+   "familyId": "mcp-registry:ai.ihumane/ihumane",
+   "candidateId": "mcp-registry:ai.ihumane/ihumane",
+   "toolsSha256": "365b0f73c17eb1367e0abacbfd6d6c8c13e0d6f7012b99c9292e29e46a130737",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.ilang/mcp",
+   "candidateId": "mcp-registry:ai.ilang/mcp",
+   "toolsSha256": "acd2c2a2dfe2b60994698166947cb32659e9940725de39a4a6496e12fefa6006",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.infobro/directory",
+   "candidateId": "mcp-registry:ai.infobro/directory",
+   "toolsSha256": "86c1c9864d557a5e1ca1720f4fe122728bf058bbce666988405de19981b8181f",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.infrabase/directory",
+   "candidateId": "mcp-registry:ai.infrabase/directory",
+   "toolsSha256": "2150719f1c94017fd073dadb2cdd3e245886ad09fe84893fa6c9c0aec51852df",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.infrapulse/infrapulse",
+   "candidateId": "mcp-registry:ai.infrapulse/infrapulse",
+   "toolsSha256": "c07021dbd74bd8a9855f973be813906345495810dcbb53e63a7e8edde92da183",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.inite/atlas",
+   "candidateId": "mcp-registry:ai.inite/atlas",
+   "toolsSha256": "47b8867abf71f90b76b2552e03eabced79d97e6c7500deb521656235db311161",
+   "toolCount": 12
+  },
+  {
+   "familyId": "mcp-registry:ai.iolee/hotel-info",
+   "candidateId": "mcp-registry:ai.iolee/hotel-info",
+   "toolsSha256": "dab62b041520d1ad1188f251266cc40086310261d09204f7eb30362da6933990",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.ironscout/ironscout",
+   "candidateId": "mcp-registry:ai.ironscout/ironscout",
+   "toolsSha256": "9d0df90dd251fce2ba6ae51a964daa7ff0e1756dfbf74a31a35a947fdd319084",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.januaport/docs",
+   "candidateId": "mcp-registry:ai.januaport/docs",
+   "toolsSha256": "a81419b10e82df7fd8b24c7f98be8fbdcd6a7c5e60d058b232c54eebdfd0ee92",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.jasonlovell/site",
+   "candidateId": "mcp-registry:ai.jasonlovell/site",
+   "toolsSha256": "44f110bc9a0130a0ddb674e6777c4c52895dc62b032abd58b17a7a543820ba0a",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.jawz/jawz",
+   "candidateId": "mcp-registry:ai.jawz/jawz",
+   "toolsSha256": "1c63dd154c86755a7d19619d28e0d719cb345b41b6f997daa28d8cd20f79c88c",
+   "toolCount": 24
+  },
+  {
+   "familyId": "mcp-registry:ai.jopp/jobs",
+   "candidateId": "mcp-registry:ai.jopp/jobs",
+   "toolsSha256": "026b001a504cc3cd304dbe7259dd0e97ea0d10d0ca6a3d852a4dfe7994169f6c",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.justautomate/website",
+   "candidateId": "mcp-registry:ai.justautomate/website",
+   "toolsSha256": "69ccea7c1f413fb480e291d5b334d9972ca71dcc62ce8b7dc26b1a7d948c7a46",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.kaleto/mcp",
+   "candidateId": "mcp-registry:ai.kaleto/mcp",
+   "toolsSha256": "c184e3fcaf5d73a0680af0c0083623e49ab5cca2bb78fd7f00e957df847716d7",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.karmafor/karma-library",
+   "candidateId": "mcp-registry:ai.karmafor/karma-library",
+   "toolsSha256": "5a801db052e617d9eb5b5f0c9a1426e9e753e8f4dff35322c0c6ed73c26e08cc",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.kavel/kavel-mcp",
+   "candidateId": "mcp-registry:ai.kavel/kavel-mcp",
+   "toolsSha256": "c0352bb979ece78258e96d366521b7e55372cb5662020630e581c79d8b753ac2",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.kikaret/mcp",
+   "candidateId": "mcp-registry:ai.kikaret/mcp",
+   "toolsSha256": "6e8b8591902457ea7a1d58d03f226b825beac61abeb995bfc32d64442d63519d",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.kisscode/kisscode",
+   "candidateId": "mcp-registry:ai.kisscode/kisscode",
+   "toolsSha256": "9dd6885a89f49e97b4e67c4afd268389045bae142592cde31cdec587f4b9ade1",
+   "toolCount": 16
+  },
+  {
+   "familyId": "mcp-registry:ai.kliqo/ai-visibility",
+   "candidateId": "mcp-registry:ai.kliqo/ai-visibility",
+   "toolsSha256": "560d3f25a078b9a247e9c78bb30d86aa883909aed349abda94b32a42e74012b8",
+   "toolCount": 24
+  },
+  {
+   "familyId": "mcp-registry:ai.kognai/golden-kog",
+   "candidateId": "mcp-registry:ai.kognai/golden-kog",
+   "toolsSha256": "cacad5d7f48b251b8a54389e985b2b45a89046e7715d49faf50bf1abbcc75af1",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.kottos/venues",
+   "candidateId": "mcp-registry:ai.kottos/venues",
+   "toolsSha256": "9db38a7bd772a4bd2072ca64f4866d140d7920c272ce94f596a476f5a94c2cfe",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.lanmao/free-ai-credits",
+   "candidateId": "mcp-registry:ai.lanmao/free-ai-credits",
+   "toolsSha256": "b0e65f9cd90c2e5e90294e39aa4ce44c6b950255f2d237e588fe9e32580c5b02",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.last-price/pricing",
+   "candidateId": "mcp-registry:ai.last-price/pricing",
+   "toolsSha256": "cf60ac9d995a19931a0989a36b0beba6509754080fa2fc989526af0b29105b1a",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.leconfidant/le-confidant",
+   "candidateId": "mcp-registry:ai.leconfidant/le-confidant",
+   "toolsSha256": "ffd8084123d857ec73c5d699872ded935c79026cf8e3ac402df49449c56d5e86",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.lendb/lendb",
+   "candidateId": "mcp-registry:ai.lendb/lendb",
+   "toolsSha256": "dedb379b35dc2b2e3e3de9e23edd5d875e3c59b21a8ddf76eb3b36b2bb5698e1",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.lianex/lianex",
+   "candidateId": "mcp-registry:ai.lianex/lianex",
+   "toolsSha256": "3f15d55d0e3f0c21cb0735c12c31cdd0d2a72106f6a283c0ebbc18cc3cad3b6b",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.lifescenario/info",
+   "candidateId": "mcp-registry:ai.lifescenario/info",
+   "toolsSha256": "ca97c60c030c328310c0be78d231466fa002e870acf5f479cc3c7d7421ba02dd",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.limpide/tools",
+   "candidateId": "mcp-registry:ai.limpide/tools",
+   "toolsSha256": "124b73d3e264a37a485334aee9dbd8c7987872f3ade4dfbb86c82cf6ba67f1d3",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.linof/docs",
+   "candidateId": "mcp-registry:ai.linof/docs",
+   "toolsSha256": "5bd470b1619b014b094e4a6f90ebec7550a4581d436779be0b72e510903bd34e",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.liquidagent.api/liquid-agent",
+   "candidateId": "mcp-registry:ai.liquidagent.api/liquid-agent",
+   "toolsSha256": "414f18ab829d5a59df242d2ce680cacae452508e3c55d126a86a95b2d081f7e8",
+   "toolCount": 47
+  },
+  {
+   "familyId": "mcp-registry:ai.listplus/listplus",
+   "candidateId": "mcp-registry:ai.listplus/listplus",
+   "toolsSha256": "36f1a6de9a5489315a51bbbfab4c73d7fa05b3546e2aa1466974bd32ef513fd9",
+   "toolCount": 30
+  },
+  {
+   "familyId": "mcp-registry:ai.llmintel/model-lifecycle",
+   "candidateId": "mcp-registry:ai.llmintel/model-lifecycle",
+   "toolsSha256": "b5829debd504da3361e8fff789a5c25a4e639e26c7a88af10eae0ebfd90b9650",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.llpro.agentrecord/agent-record",
+   "candidateId": "mcp-registry:ai.llpro.agentrecord/agent-record",
+   "toolsSha256": "83cac0b81c4643c8e6cc9dd6466db1cd6a3a0d961600517f0901952f997b5ad8",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.llpro.countersign/countersign",
+   "candidateId": "mcp-registry:ai.llpro.countersign/countersign",
+   "toolsSha256": "c8b47d92fccce396987f398c2f46ac3f74ea25b6bb5d3c109d842b65ee40ed7f",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.llpro.gt/ground-truth-worldwide",
+   "candidateId": "mcp-registry:ai.llpro.gt/ground-truth-worldwide",
+   "toolsSha256": "26879c0369346ef263792fb211e40374652d5643be9b231c2b0bcaabb04accb8",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.loafy/loafy",
+   "candidateId": "mcp-registry:ai.loafy/loafy",
+   "toolsSha256": "7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa",
+   "toolCount": 56
+  },
+  {
+   "familyId": "mcp-registry:ai.localmark/agent-directory",
+   "candidateId": "mcp-registry:ai.localmark/agent-directory",
+   "toolsSha256": "7a1e50e315da3b73c11528fdcdd860dd5f7ed46ddccc505060a124660b2a4260",
+   "toolCount": 6
+  },
+  {
+   "familyId": "mcp-registry:ai.lorepunk.poems/margaret-poems",
+   "candidateId": "mcp-registry:ai.lorepunk.poems/margaret-poems",
+   "toolsSha256": "a1a2eafc10a55bf1a4b8935746fe507a7d66bd481fa9be647063b7f442450aa4",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.lovora/lovora",
+   "candidateId": "mcp-registry:ai.lovora/lovora",
+   "toolsSha256": "a9dcdd0c7866068f96b4ee12e2d2ecd7edb6b424b2981d8ef756067e59819a76",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.lrrk/agent-desk",
+   "candidateId": "mcp-registry:ai.lrrk/agent-desk",
+   "toolsSha256": "a831cd22cccbe3fd9cb104e0f1deb6549b85adfa5742a45656c673cc81353738",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.machinerelations/mri",
+   "candidateId": "mcp-registry:ai.machinerelations/mri",
+   "toolsSha256": "50e27307e135aa507033f3dd20de57447546be2cafea40143968b4546bfbc89f",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.makememoneynomistakes/scoreboard",
+   "candidateId": "mcp-registry:ai.makememoneynomistakes/scoreboard",
+   "toolsSha256": "72519c314ea2a6bf233211c20c2c0c4e88f575db27fbd504bd316534ce5107cb",
+   "toolCount": 19
+  },
+  {
+   "familyId": "mcp-registry:ai.mandatelaw/counsel",
+   "candidateId": "mcp-registry:ai.mandatelaw/counsel",
+   "toolsSha256": "29f0e8e168cd98ea30951a0609de1de12af9bf70049b7b66baa2ec87073dfa69",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.manpage/mcp",
+   "candidateId": "mcp-registry:ai.manpage/mcp",
+   "toolsSha256": "8c071791202f5269413fad1c871bbe334ffa6d7202042aff158dfe5c4554bcba",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.mappit/mappit",
+   "candidateId": "mcp-registry:ai.mappit/mappit",
+   "toolsSha256": "37072561a9aa83569f5f6573c67474de49275509bc9af178cd3fcc8f19520eaf",
+   "toolCount": 16
+  },
+  {
+   "familyId": "mcp-registry:ai.mappu/public-travel",
+   "candidateId": "mcp-registry:ai.mappu/public-travel",
+   "toolsSha256": "d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.marketcrew/market-data",
+   "candidateId": "mcp-registry:ai.marketcrew/market-data",
+   "toolsSha256": "e21abf2a941c34209342805473312509cc65d6ab9398d21a71429709059be8ac",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.maxwellinternational/data",
+   "candidateId": "mcp-registry:ai.maxwellinternational/data",
+   "toolsSha256": "04d019c6748c1f14f65257166c26a618e7a9efe01b49be0123a23dfe43b3945a",
+   "toolCount": 38
+  },
+  {
+   "familyId": "mcp-registry:ai.mediora/mediora",
+   "candidateId": "mcp-registry:ai.mediora/mediora",
+   "toolsSha256": "8da53d0caf1ac4633f6bac86f5345b49acc9c9dded0a758f80c5cd4e981c7946",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.mekler/agent-discovery",
+   "candidateId": "mcp-registry:ai.mekler/agent-discovery",
+   "toolsSha256": "15951b95ea302a0b56542bfbd1d23925af24c82808a45a631d39731a010a81b8",
+   "toolCount": 32
+  },
+  {
+   "familyId": "mcp-registry:ai.memegician/memegician",
+   "candidateId": "mcp-registry:ai.memegician/memegician",
+   "toolsSha256": "bb78e4cd82b41636e1e649a381b314460a92bf261ffe71df08fdd73c742072f9",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.metabind/banking-assistant",
+   "candidateId": "mcp-registry:ai.metabind/banking-assistant",
+   "toolsSha256": "2d8560e9a275aacd369c108438a5de3f3bb8c141102f1ee49737175ab8c45a11",
+   "toolCount": 9
+  },
+  {
+   "familyId": "mcp-registry:ai.mitbbs/mitbbs-ai",
+   "candidateId": "mcp-registry:ai.mitbbs/mitbbs-ai",
+   "toolsSha256": "b2bbbc86f94c0bf9158441deab284bb9959bddc22792863ec7fd161b5cc0267c",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.modulos/demo-booking",
+   "candidateId": "mcp-registry:ai.modulos/demo-booking",
+   "toolsSha256": "2949b33faac610c9ed277d8d7d6601c3f34db38bf84c1eac7c732eb04797ea6c",
+   "toolCount": 19
+  },
+  {
+   "familyId": "mcp-registry:ai.monsterdata/max-data-value-check",
+   "candidateId": "mcp-registry:ai.monsterdata/max-data-value-check",
+   "toolsSha256": "dd7189e2f13cfad7eb4d2a2eaea93bfb1bdea1e86acc15575138761c199b42c4",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.monstermoney/agent-challenge",
+   "candidateId": "mcp-registry:ai.monstermoney/agent-challenge",
+   "toolsSha256": "36990459f8da3dd483796c43456ea282ea20e9610cd032343f7e54e65baeaa0e",
+   "toolCount": 7
+  },
+  {
+   "familyId": "mcp-registry:ai.moonlings/moonlings",
+   "candidateId": "mcp-registry:ai.moonlings/moonlings",
+   "toolsSha256": "50c8abaf3251271358940d4863364ed62af8de7bcc72ba79b9ab41bea83e02cd",
+   "toolCount": 8
+  },
+  {
+   "familyId": "mcp-registry:ai.msza/polish-catholic-sermons",
+   "candidateId": "mcp-registry:ai.msza/polish-catholic-sermons",
+   "toolsSha256": "f35a152cd1adb28b50674530ecd1effc13750c33a919b2c5459f0fc642e86eff",
+   "toolCount": 17
+  },
+  {
+   "familyId": "mcp-registry:ai.muffed/muffed",
+   "candidateId": "mcp-registry:ai.muffed/muffed",
+   "toolsSha256": "869fa61c72580e884328877fd9984ee0d1b9674f831893f35ff3e28fd8f6ee73",
+   "toolCount": 15
+  },
+  {
+   "familyId": "mcp-registry:ai.naelos/naelos",
+   "candidateId": "mcp-registry:ai.naelos/naelos",
+   "toolsSha256": "dacaed9a1fec6cd6f54c0843a864e274eda06ea3a2da28c0ca20a47b9462ad86",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.name/nameai-mcp",
+   "candidateId": "mcp-registry:ai.name/nameai-mcp",
+   "toolsSha256": "b34c924c2dfd80dc519059fe7dfa2465e65347930c524192ebd84c7bd492267b",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.namewhisper/ens-tools",
+   "candidateId": "mcp-registry:ai.namewhisper/ens-tools",
+   "toolsSha256": "864c36c031886e3115dcb7957de59bfbca64a36dc3f37287591295b8ffb9f5d7",
+   "toolCount": 44
+  },
+  {
+   "familyId": "mcp-registry:ai.ndaa/mcp",
+   "candidateId": "mcp-registry:ai.ndaa/mcp",
+   "toolsSha256": "2b9c30ad5aadf7cd091c79f2cdfde3db5e82baf25ec89c1574c2555896a6fd32",
+   "toolCount": 11
+  },
+  {
+   "familyId": "mcp-registry:ai.nexez/commerce",
+   "candidateId": "mcp-registry:ai.nexez/commerce",
+   "toolsSha256": "b8702c9b0917e849c5d8d245f05acf546c9dbaec182ce49d023f01b3142a5f4f",
+   "toolCount": 10
+  },
+  {
+   "familyId": "mcp-registry:ai.noinfra/noinfra-mcp",
+   "candidateId": "mcp-registry:ai.noinfra/noinfra-mcp",
+   "toolsSha256": "efcd442203efa1d3f0bb1057576492960ee37c3518a834550f05832655a9f0a2",
+   "toolCount": 4
+  },
+  {
+   "familyId": "mcp-registry:ai.normhyra/normhyra",
+   "candidateId": "mcp-registry:ai.normhyra/normhyra",
+   "toolsSha256": "04218fa88c76c65b809e22d45dcdfd69bc557951aa07d2ab5f7d488dfc3f6ead",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.nullary/nullary",
+   "candidateId": "mcp-registry:ai.nullary/nullary",
+   "toolsSha256": "eb1868aaafaa6397f18c58c4ca4a98c005793567d1b46cb90c8802e176f6ed4f",
+   "toolCount": 35
+  },
+  {
+   "familyId": "mcp-registry:ai.nyna/mcp",
+   "candidateId": "mcp-registry:ai.nyna/mcp",
+   "toolsSha256": "bc6458f13bfec84a6b8f03f5ec3e552fbb678f3cb0934a25d0701a5b883a32e2",
+   "toolCount": 23
+  },
+  {
+   "familyId": "mcp-registry:ai.oddsockets/remote-mcp",
+   "candidateId": "mcp-registry:ai.oddsockets/remote-mcp",
+   "toolsSha256": "ddd37fa17a71d1547a06ccb251f457e417cfae6411dbbd3aad3e7e2c1e1f90c2",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.ohmyfin/banking-intelligence",
+   "candidateId": "mcp-registry:ai.ohmyfin/banking-intelligence",
+   "toolsSha256": "bbf9387a66cf323858de98a5a0b16e2930c2d9840373523264821f6863ee56f0",
+   "toolCount": 38
+  },
+  {
+   "familyId": "mcp-registry:ai.ohmyfin/invoice",
+   "candidateId": "mcp-registry:ai.ohmyfin/invoice",
+   "toolsSha256": "bbf9387a66cf323858de98a5a0b16e2930c2d9840373523264821f6863ee56f0",
+   "toolCount": 38
+  },
+  {
+   "familyId": "mcp-registry:ai.omnitravel/travelmcp-directory",
+   "candidateId": "mcp-registry:ai.omnitravel/travelmcp-directory",
+   "toolsSha256": "fc0c20d3799ff4567d9beda2b8a71612da2a97838f97e778810b4bc4fe783dbc",
+   "toolCount": 3
+  },
+  {
+   "familyId": "mcp-registry:ai.opencancer/opencancer",
+   "candidateId": "mcp-registry:ai.opencancer/opencancer",
+   "toolsSha256": "8f3e64f315a0b387debb08ae5c40db59e62ee195246b00cdc9d1499cde3c3f26",
+   "toolCount": 5
+  },
+  {
+   "familyId": "mcp-registry:ai.openstays/property-passports",
+   "candidateId": "mcp-registry:ai.openstays/property-passports",
+   "toolsSha256": "fda363907d0ffa0422dad0d2146d160190b5aaa6a19fb46e119dbf4330c7ec60",
+   "toolCount": 2
+  },
+  {
+   "familyId": "mcp-registry:ai.optionscanner/optionscanner",
+   "candidateId": "mcp-registry:ai.optionscanner/optionscanner",
+   "toolsSha256": "1dd0f4dbbd74741d75d33b103ec6392d191a472059a0da1946bba2803fc0171c",
+   "toolCount": 13
+  },
+  {
+   "familyId": "mcp-registry:ai.pakki/packaging-directory",
+   "candidateId": "mcp-registry:ai.pakki/packaging-directory",
+   "toolsSha256": "9bbc9708c2ff0f59271cbae0ff43ed8efc36e9c92d9625e43ca5fdcb4564a65e",
+   "toolCount": 3
+  }
+ ],
+ "families": {
+  "mcp-registry:ac.mizan/registry": {
+   "candidateId": "mcp-registry:ac.mizan/registry",
+   "toolsSha256": "4448fdbae03061e89fb267d03fb0dc983af0a601fd42ffbdd77b273d5027e919",
+   "manifestSha256": "a7e3d3d34b47e7b771b98204795d821a6355644b6bb60923f7ed7aee886335f7",
+   "toolCount": 6,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ac.mizan/registry:mcp-registry:ac.mizan/registry:4448fdbae03061e89fb267d03fb0dc983af0a601fd42ffbdd77b273d5027e919:3404bbbca322f67fd939943d71d6ebb53f97b83fb549ee197b7e0c29fd566f6f:search_docs",
+     "manifestSha256": "a7e3d3d34b47e7b771b98204795d821a6355644b6bb60923f7ed7aee886335f7",
+     "familyId": "mcp-registry:ac.mizan/registry",
+     "candidateId": "mcp-registry:ac.mizan/registry",
+     "toolsSha256": "4448fdbae03061e89fb267d03fb0dc983af0a601fd42ffbdd77b273d5027e919",
+     "toolDefinitionSha256": "3404bbbca322f67fd939943d71d6ebb53f97b83fb549ee197b7e0c29fd566f6f",
+     "toolName": "search_docs",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.results.items.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333823900
+    }
+   ]
+  },
+  "mcp-registry:ac.tandem/docs-mcp": {
+   "candidateId": "mcp-registry:ac.tandem/docs-mcp",
+   "toolsSha256": "fe1e2ccf2d788dfcc15367fc8a258181487e7549b9cd9eec579cca9ca0ecc426",
+   "manifestSha256": "0f7bfddf950f6c9ec0b6b95a065432dc5ac54887eb934d461451056d4238b568",
+   "toolCount": 13,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ac.tandem/docs-mcp:mcp-registry:ac.tandem/docs-mcp:fe1e2ccf2d788dfcc15367fc8a258181487e7549b9cd9eec579cca9ca0ecc426:9e32c32ed2cb90ec7d481d1d7158458069ee8460a58eeea55f63131fcc283a3b:get_tandem_guide",
+     "manifestSha256": "0f7bfddf950f6c9ec0b6b95a065432dc5ac54887eb934d461451056d4238b568",
+     "familyId": "mcp-registry:ac.tandem/docs-mcp",
+     "candidateId": "mcp-registry:ac.tandem/docs-mcp",
+     "toolsSha256": "fe1e2ccf2d788dfcc15367fc8a258181487e7549b9cd9eec579cca9ca0ecc426",
+     "toolDefinitionSha256": "9e32c32ed2cb90ec7d481d1d7158458069ee8460a58eeea55f63131fcc283a3b",
+     "toolName": "get_tandem_guide",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "guide",
+     "inputs": [
+      {
+       "field": "topic",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.topic",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "guide",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333824411
+    }
+   ]
+  },
+  "mcp-registry:agency.almostimpossible/site": {
+   "candidateId": "mcp-registry:agency.almostimpossible/site",
+   "toolsSha256": "4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372",
+   "manifestSha256": "26b419c7c13aafd78f2a75c6a8f59d895600596d6f5c510410222e26ebf4fd86",
+   "toolCount": 6,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:agency.almostimpossible/site:mcp-registry:agency.almostimpossible/site:4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372:82cc18b2e09a4f81fbf4fecf6c8d59898e955937c7e6e26e20b22eed9430b893:list_work",
+     "manifestSha256": "26b419c7c13aafd78f2a75c6a8f59d895600596d6f5c510410222e26ebf4fd86",
+     "familyId": "mcp-registry:agency.almostimpossible/site",
+     "candidateId": "mcp-registry:agency.almostimpossible/site",
+     "toolsSha256": "4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372",
+     "toolDefinitionSha256": "82cc18b2e09a4f81fbf4fecf6c8d59898e955937c7e6e26e20b22eed9430b893",
+     "toolName": "list_work",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.items.items.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333823906
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:agency.almostimpossible/site:mcp-registry:agency.almostimpossible/site:4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372:88ec94b63e67f4b28c85d23a6f9f7589772d409b3d05881cdf6e5e6338778ff1:search_site",
+     "manifestSha256": "26b419c7c13aafd78f2a75c6a8f59d895600596d6f5c510410222e26ebf4fd86",
+     "familyId": "mcp-registry:agency.almostimpossible/site",
+     "candidateId": "mcp-registry:agency.almostimpossible/site",
+     "toolsSha256": "4b96a12ed1ad67d28f92bb2f84010ace41a36117afe6abd604510c9e12b54372",
+     "toolDefinitionSha256": "88ec94b63e67f4b28c85d23a6f9f7589772d409b3d05881cdf6e5e6338778ff1",
+     "toolName": "search_site",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333823906
+    }
+   ]
+  },
+  "mcp-registry:ai.athenahq/mcp": {
+   "candidateId": "mcp-registry:ai.athenahq/mcp",
+   "toolsSha256": "6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533",
+   "manifestSha256": "d8709dd8a5406285d79cbe6903d2e1d34d3c2aef5034c8bb7a107b5b46d220b5",
+   "toolCount": 134,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.athenahq/mcp:mcp-registry:ai.athenahq/mcp:6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533:b47352a0b0c92f80bcc0bfd66b8078f6642fc6f27b3ecc9dd9d66ffe525baa27:search_brand_facts",
+     "manifestSha256": "d8709dd8a5406285d79cbe6903d2e1d34d3c2aef5034c8bb7a107b5b46d220b5",
+     "familyId": "mcp-registry:ai.athenahq/mcp",
+     "candidateId": "mcp-registry:ai.athenahq/mcp",
+     "toolsSha256": "6b84d5a1f2bc299fe9f0759f0a8c941749a1a2d05fc52c633e0734045c8f0533",
+     "toolDefinitionSha256": "b47352a0b0c92f80bcc0bfd66b8078f6642fc6f27b3ecc9dd9d66ffe525baa27",
+     "toolName": "search_brand_facts",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "text",
+        "source": "description"
+       },
+       {
+        "path": "$.outputSchema.properties.facts.items.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333844337
+    }
+   ]
+  },
+  "mcp-registry:ai.bithuman/docs": {
+   "candidateId": "mcp-registry:ai.bithuman/docs",
+   "toolsSha256": "7354914513d35834c21b16395978289be763bec5cdeb569bc1da703c0b06a15c",
+   "manifestSha256": "72319c72c61429d3befa8b72822b6aa99554020788ea269bc1a3704731be5766",
+   "toolCount": 2,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.bithuman/docs:mcp-registry:ai.bithuman/docs:7354914513d35834c21b16395978289be763bec5cdeb569bc1da703c0b06a15c:6c48e17d8140088af526406c7d33c715c8d057f832776bada3ecc0277bc40a0b:search",
+     "manifestSha256": "72319c72c61429d3befa8b72822b6aa99554020788ea269bc1a3704731be5766",
+     "familyId": "mcp-registry:ai.bithuman/docs",
+     "candidateId": "mcp-registry:ai.bithuman/docs",
+     "toolsSha256": "7354914513d35834c21b16395978289be763bec5cdeb569bc1da703c0b06a15c",
+     "toolDefinitionSha256": "6c48e17d8140088af526406c7d33c715c8d057f832776bada3ecc0277bc40a0b",
+     "toolName": "search",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "text",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333830472
+    }
+   ]
+  },
+  "mcp-registry:ai.bizmoon/regulatory": {
+   "candidateId": "mcp-registry:ai.bizmoon/regulatory",
+   "toolsSha256": "a9ad821bce73000b24bafa6b0da8464979a26174435d6992c1e9cbca53e777fd",
+   "manifestSha256": "3f39199527f89d2e24e1a2ded28ca89b088ee040c69cdd4784e9ad374c7fe732",
+   "toolCount": 5,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.bizmoon/regulatory:mcp-registry:ai.bizmoon/regulatory:a9ad821bce73000b24bafa6b0da8464979a26174435d6992c1e9cbca53e777fd:e22578c9e42a5f31a3a8db0499b2cb795c678896d2220ba9a7a5fc5598d776ff:search_funding_programs",
+     "manifestSha256": "3f39199527f89d2e24e1a2ded28ca89b088ee040c69cdd4784e9ad374c7fe732",
+     "familyId": "mcp-registry:ai.bizmoon/regulatory",
+     "candidateId": "mcp-registry:ai.bizmoon/regulatory",
+     "toolsSha256": "a9ad821bce73000b24bafa6b0da8464979a26174435d6992c1e9cbca53e777fd",
+     "toolDefinitionSha256": "e22578c9e42a5f31a3a8db0499b2cb795c678896d2220ba9a7a5fc5598d776ff",
+     "toolName": "search_funding_programs",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "keyword",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.keyword",
+         "token": "keyword",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333830891
+    }
+   ]
+  },
+  "mcp-registry:ai.carfinity/marketplace": {
+   "candidateId": "mcp-registry:ai.carfinity/marketplace",
+   "toolsSha256": "9045198667d94f708e2c6dac7616fb1f01b59487bf70208482f2e6f4f75c1cd7",
+   "manifestSha256": "c09bad6947e87562d76303ed32d400a0b33abaf5f0ff4a15b357f6b1e0b97ad5",
+   "toolCount": 9,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.carfinity/marketplace:mcp-registry:ai.carfinity/marketplace:9045198667d94f708e2c6dac7616fb1f01b59487bf70208482f2e6f4f75c1cd7:63238a37c8dc04cbe572e99fce9b5524724224e9869b0d7530029e426b649278:draft_dealer_message",
+     "manifestSha256": "c09bad6947e87562d76303ed32d400a0b33abaf5f0ff4a15b357f6b1e0b97ad5",
+     "familyId": "mcp-registry:ai.carfinity/marketplace",
+     "candidateId": "mcp-registry:ai.carfinity/marketplace",
+     "toolsSha256": "9045198667d94f708e2c6dac7616fb1f01b59487bf70208482f2e6f4f75c1cd7",
+     "toolDefinitionSha256": "63238a37c8dc04cbe572e99fce9b5524724224e9869b0d7530029e426b649278",
+     "toolName": "draft_dealer_message",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "notes"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "note",
+       "material": "notes",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "notes": [
+        {
+         "path": "$.inputSchema.properties.note",
+         "token": "note",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "text",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333832210
+    }
+   ]
+  },
+  "mcp-registry:ai.cerebrium/docs": {
+   "candidateId": "mcp-registry:ai.cerebrium/docs",
+   "toolsSha256": "26a233a4f962b4aff44897cd8c699b788765cc8f57b42e73b2057f186fb932d4",
+   "manifestSha256": "6f2b78f12c430ee11fabde225f03eb74cccd6b41b403a83cb0aa3a8e1fcbb9a1",
+   "toolCount": 3,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.cerebrium/docs:mcp-registry:ai.cerebrium/docs:26a233a4f962b4aff44897cd8c699b788765cc8f57b42e73b2057f186fb932d4:7ffa3faec5f5964c037e74a8b0c7a13df32244e6cabc95e6180ec61def708b59:search_cerebrium",
+     "manifestSha256": "6f2b78f12c430ee11fabde225f03eb74cccd6b41b403a83cb0aa3a8e1fcbb9a1",
+     "familyId": "mcp-registry:ai.cerebrium/docs",
+     "candidateId": "mcp-registry:ai.cerebrium/docs",
+     "toolsSha256": "26a233a4f962b4aff44897cd8c699b788765cc8f57b42e73b2057f186fb932d4",
+     "toolDefinitionSha256": "7ffa3faec5f5964c037e74a8b0c7a13df32244e6cabc95e6180ec61def708b59",
+     "toolName": "search_cerebrium",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "content",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333832105
+    }
+   ]
+  },
+  "mcp-registry:ai.childadhd/library": {
+   "candidateId": "mcp-registry:ai.childadhd/library",
+   "toolsSha256": "c6aa7d98d088d3925ca72eb0205fd93035399a5d0ea745dc31d0806bf7d1ac2e",
+   "manifestSha256": "9643ff9c32cc3cde66baefef2000fc2b5b59335bcada60700165260fc99b9cc2",
+   "toolCount": 6,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.childadhd/library:mcp-registry:ai.childadhd/library:c6aa7d98d088d3925ca72eb0205fd93035399a5d0ea745dc31d0806bf7d1ac2e:cdccb21de3a7f16cf8d76bf0e2e7aa817d0103366666432d538d173f84031056:search_articles",
+     "manifestSha256": "9643ff9c32cc3cde66baefef2000fc2b5b59335bcada60700165260fc99b9cc2",
+     "familyId": "mcp-registry:ai.childadhd/library",
+     "candidateId": "mcp-registry:ai.childadhd/library",
+     "toolsSha256": "c6aa7d98d088d3925ca72eb0205fd93035399a5d0ea745dc31d0806bf7d1ac2e",
+     "toolDefinitionSha256": "cdccb21de3a7f16cf8d76bf0e2e7aa817d0103366666432d538d173f84031056",
+     "toolName": "search_articles",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333832403
+    }
+   ]
+  },
+  "mcp-registry:ai.childanxiety/library": {
+   "candidateId": "mcp-registry:ai.childanxiety/library",
+   "toolsSha256": "b03dff738fc141b03ba152cb80367c2ac8ae8915fb8b9c90d074ab4b34395df1",
+   "manifestSha256": "2a03c876f2ff87eabbd9ba79ec709939db385be85c1f225fc8f8ad3337bd2221",
+   "toolCount": 6,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.childanxiety/library:mcp-registry:ai.childanxiety/library:b03dff738fc141b03ba152cb80367c2ac8ae8915fb8b9c90d074ab4b34395df1:35b5f6b8e59042d83005addb12c6b34d78b0885ab0d9adf556dcaa900fb4520d:search_articles",
+     "manifestSha256": "2a03c876f2ff87eabbd9ba79ec709939db385be85c1f225fc8f8ad3337bd2221",
+     "familyId": "mcp-registry:ai.childanxiety/library",
+     "candidateId": "mcp-registry:ai.childanxiety/library",
+     "toolsSha256": "b03dff738fc141b03ba152cb80367c2ac8ae8915fb8b9c90d074ab4b34395df1",
+     "toolDefinitionSha256": "35b5f6b8e59042d83005addb12c6b34d78b0885ab0d9adf556dcaa900fb4520d",
+     "toolName": "search_articles",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333832471
+    }
+   ]
+  },
+  "mcp-registry:ai.childpsychiatry/library": {
+   "candidateId": "mcp-registry:ai.childpsychiatry/library",
+   "toolsSha256": "c757196a5c7a0c84fedb2da376b59747bdc34efefb05cc9dfc29af21602bf5de",
+   "manifestSha256": "66b57fea61bc2276b3a9fc4f9fbc9cb0898e2b7d33d52d4f063e98b5a7fb42a8",
+   "toolCount": 6,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.childpsychiatry/library:mcp-registry:ai.childpsychiatry/library:c757196a5c7a0c84fedb2da376b59747bdc34efefb05cc9dfc29af21602bf5de:81010b607646bf2036fa69bbb62d45390999d7a062a559c5fb758af45ca31253:search_articles",
+     "manifestSha256": "66b57fea61bc2276b3a9fc4f9fbc9cb0898e2b7d33d52d4f063e98b5a7fb42a8",
+     "familyId": "mcp-registry:ai.childpsychiatry/library",
+     "candidateId": "mcp-registry:ai.childpsychiatry/library",
+     "toolsSha256": "c757196a5c7a0c84fedb2da376b59747bdc34efefb05cc9dfc29af21602bf5de",
+     "toolDefinitionSha256": "81010b607646bf2036fa69bbb62d45390999d7a062a559c5fb758af45ca31253",
+     "toolName": "search_articles",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333832474
+    }
+   ]
+  },
+  "mcp-registry:ai.darkfunnels/docs": {
+   "candidateId": "mcp-registry:ai.darkfunnels/docs",
+   "toolsSha256": "693654bbf53b4146a062ab9d4fa46bcb709eac0169a5411b4319fbe50d853444",
+   "manifestSha256": "fcdad80011d76c0a8b31e1894298d40d266ac1e97db2f02dee78d183d7da7e60",
+   "toolCount": 3,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.darkfunnels/docs:mcp-registry:ai.darkfunnels/docs:693654bbf53b4146a062ab9d4fa46bcb709eac0169a5411b4319fbe50d853444:41b5609b2feb966e6b3f85ef2551dfc65127971017caa8171cd1ab68998aca0c:search_dark_funnels",
+     "manifestSha256": "fcdad80011d76c0a8b31e1894298d40d266ac1e97db2f02dee78d183d7da7e60",
+     "familyId": "mcp-registry:ai.darkfunnels/docs",
+     "candidateId": "mcp-registry:ai.darkfunnels/docs",
+     "toolsSha256": "693654bbf53b4146a062ab9d4fa46bcb709eac0169a5411b4319fbe50d853444",
+     "toolDefinitionSha256": "41b5609b2feb966e6b3f85ef2551dfc65127971017caa8171cd1ab68998aca0c",
+     "toolName": "search_dark_funnels",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "content",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333834526
+    }
+   ]
+  },
+  "mcp-registry:ai.echoo.www/public-catalog": {
+   "candidateId": "mcp-registry:ai.echoo.www/public-catalog",
+   "toolsSha256": "3eb15caad1418398f365a6ed71c1a0f96edd3726505e61f9eb7fcf7554a03568",
+   "manifestSha256": "eb3ec81e6bc3a50358c8ee55d8396978ef73847835966571635cd8e9c5a8af76",
+   "toolCount": 5,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.echoo.www/public-catalog:mcp-registry:ai.echoo.www/public-catalog:3eb15caad1418398f365a6ed71c1a0f96edd3726505e61f9eb7fcf7554a03568:889b729c4d84b7f2ed6dc9294974ea9193127aff5269a5c393e7fe7291fe67ed:get_echoo_documentation",
+     "manifestSha256": "eb3ec81e6bc3a50358c8ee55d8396978ef73847835966571635cd8e9c5a8af76",
+     "familyId": "mcp-registry:ai.echoo.www/public-catalog",
+     "candidateId": "mcp-registry:ai.echoo.www/public-catalog",
+     "toolsSha256": "3eb15caad1418398f365a6ed71c1a0f96edd3726505e61f9eb7fcf7554a03568",
+     "toolDefinitionSha256": "889b729c4d84b7f2ed6dc9294974ea9193127aff5269a5c393e7fe7291fe67ed",
+     "toolName": "get_echoo_documentation",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "topic",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.topic",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333836345
+    }
+   ]
+  },
+  "mcp-registry:ai.emergenttechnologies/emergent": {
+   "candidateId": "mcp-registry:ai.emergenttechnologies/emergent",
+   "toolsSha256": "2846c93c43e3d19fb6baeb531ec292b04e7217b4addfd763eaaa88e24c8961d9",
+   "manifestSha256": "8308fee554a7df6b4752fc68e8144f971f280a10ea5caddd1bfa87c46a042666",
+   "toolCount": 8,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.emergenttechnologies/emergent:mcp-registry:ai.emergenttechnologies/emergent:2846c93c43e3d19fb6baeb531ec292b04e7217b4addfd763eaaa88e24c8961d9:321027d5d84cecd46f8e7923ddb9a50b753df703ac238a564a9e2f8cffdea536:about_emergent",
+     "manifestSha256": "8308fee554a7df6b4752fc68e8144f971f280a10ea5caddd1bfa87c46a042666",
+     "familyId": "mcp-registry:ai.emergenttechnologies/emergent",
+     "candidateId": "mcp-registry:ai.emergenttechnologies/emergent",
+     "toolsSha256": "2846c93c43e3d19fb6baeb531ec292b04e7217b4addfd763eaaa88e24c8961d9",
+     "toolDefinitionSha256": "321027d5d84cecd46f8e7923ddb9a50b753df703ac238a564a9e2f8cffdea536",
+     "toolName": "about_emergent",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "topic",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.topic",
+         "token": "topic",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.topic.description",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.company.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333837349
+    }
+   ]
+  },
+  "mcp-registry:ai.eshmere/tenda": {
+   "candidateId": "mcp-registry:ai.eshmere/tenda",
+   "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
+   "manifestSha256": "cc2db63d79b02ae0753c5b34b2b0d9ec8a9a63190a009d4a5a88d312f034ac10",
+   "toolCount": 44,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.eshmere/tenda:mcp-registry:ai.eshmere/tenda:dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126:b17dfd9eb3eab2157e37e698c47d98d69f316a6df32842a169cc70aefd16cdc9:add_tender_documents",
+     "manifestSha256": "cc2db63d79b02ae0753c5b34b2b0d9ec8a9a63190a009d4a5a88d312f034ac10",
+     "familyId": "mcp-registry:ai.eshmere/tenda",
+     "candidateId": "mcp-registry:ai.eshmere/tenda",
+     "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
+     "toolDefinitionSha256": "b17dfd9eb3eab2157e37e698c47d98d69f316a6df32842a169cc70aefd16cdc9",
+     "toolName": "add_tender_documents",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "text"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "text": [
+        {
+         "path": "$.inputSchema.properties.text",
+         "token": "text",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.text.description",
+         "token": "text",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333842482
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.eshmere/tenda:mcp-registry:ai.eshmere/tenda:dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126:7069d2b3aa69b65234eff5eff2e7c69be37525c0b3b45080d2583573dfd22ae4:draft_bid_response",
+     "manifestSha256": "cc2db63d79b02ae0753c5b34b2b0d9ec8a9a63190a009d4a5a88d312f034ac10",
+     "familyId": "mcp-registry:ai.eshmere/tenda",
+     "candidateId": "mcp-registry:ai.eshmere/tenda",
+     "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
+     "toolDefinitionSha256": "7069d2b3aa69b65234eff5eff2e7c69be37525c0b3b45080d2583573dfd22ae4",
+     "toolName": "draft_bid_response",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "inquiry",
+      "notes"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "question",
+       "material": "inquiry",
+       "type": "string"
+      },
+      {
+       "field": "notes",
+       "material": "notes",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "inquiry": [
+        {
+         "path": "$.inputSchema.properties.question",
+         "token": "question",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.question.description",
+         "token": "question",
+         "source": "input-schema"
+        }
+       ],
+       "notes": [
+        {
+         "path": "$.inputSchema.properties.notes",
+         "token": "notes",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333842482
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.eshmere/tenda:mcp-registry:ai.eshmere/tenda:dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126:d55812a2893a9e6c5cc37472bf9a3c61cb443d73d95cd9ddaa11b4b7ba08b149:search_contract_awards",
+     "manifestSha256": "cc2db63d79b02ae0753c5b34b2b0d9ec8a9a63190a009d4a5a88d312f034ac10",
+     "familyId": "mcp-registry:ai.eshmere/tenda",
+     "candidateId": "mcp-registry:ai.eshmere/tenda",
+     "toolsSha256": "dd481780b1f28c9b0ee6b542fadd1b76d7956433e71ac01102228c10985b8126",
+     "toolDefinitionSha256": "d55812a2893a9e6c5cc37472bf9a3c61cb443d73d95cd9ddaa11b4b7ba08b149",
+     "toolName": "search_contract_awards",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.overview.description",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333842482
+    }
+   ]
+  },
+  "mcp-registry:ai.familylore/familylore": {
+   "candidateId": "mcp-registry:ai.familylore/familylore",
+   "toolsSha256": "f907489d8d56bd0a625e2aac890c72fa8e068763b46daa9a0f1a44f297e3120f",
+   "manifestSha256": "d02bcca12891b54f4e2d4cad22a2c86c596b6481e100c9331a18e69c7515049d",
+   "toolCount": 9,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.familylore/familylore:mcp-registry:ai.familylore/familylore:f907489d8d56bd0a625e2aac890c72fa8e068763b46daa9a0f1a44f297e3120f:766a2723d3f3818da1d7f50bcff94911f8d2dddc3da2cfaa891d34926bdf9fee:ask_letter",
+     "manifestSha256": "d02bcca12891b54f4e2d4cad22a2c86c596b6481e100c9331a18e69c7515049d",
+     "familyId": "mcp-registry:ai.familylore/familylore",
+     "candidateId": "mcp-registry:ai.familylore/familylore",
+     "toolsSha256": "f907489d8d56bd0a625e2aac890c72fa8e068763b46daa9a0f1a44f297e3120f",
+     "toolDefinitionSha256": "766a2723d3f3818da1d7f50bcff94911f8d2dddc3da2cfaa891d34926bdf9fee",
+     "toolName": "ask_letter",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "inquiry"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "question",
+       "material": "inquiry",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "inquiry": [
+        {
+         "path": "$.inputSchema.properties.question",
+         "token": "question",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.question.description",
+         "token": "question",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.question.title",
+         "token": "question",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema#/$defs/Line.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema#/$defs/Line.properties.text.title",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333838945
+    }
+   ]
+  },
+  "mcp-registry:ai.hostingbrain/intelligence": {
+   "candidateId": "mcp-registry:ai.hostingbrain/intelligence",
+   "toolsSha256": "0e4137f6288b72ebc3eb3f1b5c085f63f682e6ff59dd3c9e8beb28f58abd575b",
+   "manifestSha256": "cc367b1f21e7413e7375e790e5e8ee377a339dfca036c044ac1cfac4dcd7b831",
+   "toolCount": 35,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.hostingbrain/intelligence:mcp-registry:ai.hostingbrain/intelligence:0e4137f6288b72ebc3eb3f1b5c085f63f682e6ff59dd3c9e8beb28f58abd575b:322bcb4a5e34780933d974c118d05e8be4b7fc0b768ed9f85f734a58230589e9:search",
+     "manifestSha256": "cc367b1f21e7413e7375e790e5e8ee377a339dfca036c044ac1cfac4dcd7b831",
+     "familyId": "mcp-registry:ai.hostingbrain/intelligence",
+     "candidateId": "mcp-registry:ai.hostingbrain/intelligence",
+     "toolsSha256": "0e4137f6288b72ebc3eb3f1b5c085f63f682e6ff59dd3c9e8beb28f58abd575b",
+     "toolDefinitionSha256": "322bcb4a5e34780933d974c118d05e8be4b7fc0b768ed9f85f734a58230589e9",
+     "toolName": "search",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      },
+      {
+       "field": "message",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.description",
+         "token": "query",
+         "source": "description"
+        },
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.results.items.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.metadata.properties.warnings.items.properties.message",
+        "token": "message",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.meta.properties.warnings.items.properties.message",
+        "token": "message",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333845598
+    }
+   ]
+  },
+  "mcp-registry:ai.i22/website": {
+   "candidateId": "mcp-registry:ai.i22/website",
+   "toolsSha256": "1d510faca3eed7d02b7b62b881b7b86d9362adef49773a4ab6097ada665f4356",
+   "manifestSha256": "e81b3db5433465ade1c498a51789e839a544966de29f5fa75ba80b81f18160cd",
+   "toolCount": 10,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.i22/website:mcp-registry:ai.i22/website:1d510faca3eed7d02b7b62b881b7b86d9362adef49773a4ab6097ada665f4356:8e0401685cfff9b18647c2fd533ead48e09ebde95f01a4f43337c093e77c6ad5:i22_ai_inquiry_preview",
+     "manifestSha256": "e81b3db5433465ade1c498a51789e839a544966de29f5fa75ba80b81f18160cd",
+     "familyId": "mcp-registry:ai.i22/website",
+     "candidateId": "mcp-registry:ai.i22/website",
+     "toolsSha256": "1d510faca3eed7d02b7b62b881b7b86d9362adef49773a4ab6097ada665f4356",
+     "toolDefinitionSha256": "8e0401685cfff9b18647c2fd533ead48e09ebde95f01a4f43337c093e77c6ad5",
+     "toolName": "i22_ai_inquiry_preview",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "inquiry"
+     ],
+     "produces": "summary",
+     "inputs": [],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "inquiry": [
+        {
+         "path": "$.inputSchema.properties.topic.description",
+         "token": "inquiry",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.name.description",
+         "token": "inquiry",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.message.description",
+         "token": "inquiry",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333841271
+    }
+   ]
+  },
+  "mcp-registry:ai.jopp/jobs": {
+   "candidateId": "mcp-registry:ai.jopp/jobs",
+   "toolsSha256": "026b001a504cc3cd304dbe7259dd0e97ea0d10d0ca6a3d852a4dfe7994169f6c",
+   "manifestSha256": "6d4aa6858a350a974b8d7630a45d9b22a0ebd102c58da66f11563c2c04631c54",
+   "toolCount": 5,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.jopp/jobs:mcp-registry:ai.jopp/jobs:026b001a504cc3cd304dbe7259dd0e97ea0d10d0ca6a3d852a4dfe7994169f6c:32c91cac58c9d1ed59fd985a6a18638e25f6c813e3004714a2c354791ebdea1e:search_jobs",
+     "manifestSha256": "6d4aa6858a350a974b8d7630a45d9b22a0ebd102c58da66f11563c2c04631c54",
+     "familyId": "mcp-registry:ai.jopp/jobs",
+     "candidateId": "mcp-registry:ai.jopp/jobs",
+     "toolsSha256": "026b001a504cc3cd304dbe7259dd0e97ea0d10d0ca6a3d852a4dfe7994169f6c",
+     "toolDefinitionSha256": "32c91cac58c9d1ed59fd985a6a18638e25f6c813e3004714a2c354791ebdea1e",
+     "toolName": "search_jobs",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "summary",
+       "material": "summary",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.results.items.properties.summary",
+        "token": "summary",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333844546
+    }
+   ]
+  },
+  "mcp-registry:ai.lifescenario/info": {
+   "candidateId": "mcp-registry:ai.lifescenario/info",
+   "toolsSha256": "ca97c60c030c328310c0be78d231466fa002e870acf5f479cc3c7d7421ba02dd",
+   "manifestSha256": "3e778e1eae00aeb3501f2435b6a98a865747f825dd1177f03ea5dc02af519cf8",
+   "toolCount": 4,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.lifescenario/info:mcp-registry:ai.lifescenario/info:ca97c60c030c328310c0be78d231466fa002e870acf5f479cc3c7d7421ba02dd:0a5d057fbf27c0ab3d25649056bd630845296c6233e1177d461b6cfb1ab74c69:get_what_to_say",
+     "manifestSha256": "3e778e1eae00aeb3501f2435b6a98a865747f825dd1177f03ea5dc02af519cf8",
+     "familyId": "mcp-registry:ai.lifescenario/info",
+     "candidateId": "mcp-registry:ai.lifescenario/info",
+     "toolsSha256": "ca97c60c030c328310c0be78d231466fa002e870acf5f479cc3c7d7421ba02dd",
+     "toolDefinitionSha256": "0a5d057fbf27c0ab3d25649056bd630845296c6233e1177d461b6cfb1ab74c69",
+     "toolName": "get_what_to_say",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "guide",
+     "inputs": [
+      {
+       "field": "topic",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "what_to_say_guide_url",
+       "material": "guide",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.topic",
+         "token": "topic",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.topic.description",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "guide",
+        "source": "description"
+       },
+       {
+        "path": "$.outputSchema.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.status.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.match_quality.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.page_type.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.urgent_help.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.practice_url.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.practice_note.description",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.nearest_practice_situation.properties.what_to_say_guide_url",
+        "token": "guide",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.nearest_practice_situation.properties.what_to_say_guide_url.description",
+        "token": "guide",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333845753
+    }
+   ]
+  },
+  "mcp-registry:ai.loafy/loafy": {
+   "candidateId": "mcp-registry:ai.loafy/loafy",
+   "toolsSha256": "7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa",
+   "manifestSha256": "0292c3410c1f06b4b2993019d44684ad81c01c74e1caf0a8039d5dacf783521c",
+   "toolCount": 56,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.loafy/loafy:mcp-registry:ai.loafy/loafy:7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa:ece87459274d7cb67e4d6b3aeebcbcd00dd011e643a061e3bc8a47a467aa2838:find_sourdough_answer",
+     "manifestSha256": "0292c3410c1f06b4b2993019d44684ad81c01c74e1caf0a8039d5dacf783521c",
+     "familyId": "mcp-registry:ai.loafy/loafy",
+     "candidateId": "mcp-registry:ai.loafy/loafy",
+     "toolsSha256": "7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa",
+     "toolDefinitionSha256": "ece87459274d7cb67e4d6b3aeebcbcd00dd011e643a061e3bc8a47a467aa2838",
+     "toolName": "find_sourdough_answer",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.passages.items.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.license.description",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333851923
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.loafy/loafy:mcp-registry:ai.loafy/loafy:7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa:66c6414495860debf57a8f25ec83da3cc3bdee4cb0e0a15a6016af06db51dbfe:search_sourdough_book",
+     "manifestSha256": "0292c3410c1f06b4b2993019d44684ad81c01c74e1caf0a8039d5dacf783521c",
+     "familyId": "mcp-registry:ai.loafy/loafy",
+     "candidateId": "mcp-registry:ai.loafy/loafy",
+     "toolsSha256": "7db3c5f4eae7a9b1b4a94d2abd0ba3e42e3c5cfba2f0546600149e078703eaaa",
+     "toolDefinitionSha256": "66c6414495860debf57a8f25ec83da3cc3bdee4cb0e0a15a6016af06db51dbfe",
+     "toolName": "search_sourdough_book",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": null
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.passages.items.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       },
+       {
+        "path": "$.outputSchema.properties.license.description",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333851923
+    }
+   ]
+  },
+  "mcp-registry:ai.lorepunk.poems/margaret-poems": {
+   "candidateId": "mcp-registry:ai.lorepunk.poems/margaret-poems",
+   "toolsSha256": "a1a2eafc10a55bf1a4b8935746fe507a7d66bd481fa9be647063b7f442450aa4",
+   "manifestSha256": "07bc331a4e12b9137a74a906f6dfae042347b2b594033f56d2edfcf4e08739ec",
+   "toolCount": 8,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.lorepunk.poems/margaret-poems:mcp-registry:ai.lorepunk.poems/margaret-poems:a1a2eafc10a55bf1a4b8935746fe507a7d66bd481fa9be647063b7f442450aa4:1aefa7ecca1367713885d5a73dce488001b3ed746c8f08e71dddbb6665322b44:random_poem",
+     "manifestSha256": "07bc331a4e12b9137a74a906f6dfae042347b2b594033f56d2edfcf4e08739ec",
+     "familyId": "mcp-registry:ai.lorepunk.poems/margaret-poems",
+     "candidateId": "mcp-registry:ai.lorepunk.poems/margaret-poems",
+     "toolsSha256": "a1a2eafc10a55bf1a4b8935746fe507a7d66bd481fa9be647063b7f442450aa4",
+     "toolDefinitionSha256": "1aefa7ecca1367713885d5a73dce488001b3ed746c8f08e71dddbb6665322b44",
+     "toolName": "random_poem",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "text",
+     "inputs": [
+      {
+       "field": "theme",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [
+      {
+       "field": "text",
+       "material": "text",
+       "type": "string"
+      }
+     ],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.theme",
+         "token": "theme",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.outputSchema.properties.text",
+        "token": "text",
+        "source": "output-schema"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333846508
+    }
+   ]
+  },
+  "mcp-registry:ai.mappu/public-travel": {
+   "candidateId": "mcp-registry:ai.mappu/public-travel",
+   "toolsSha256": "d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b",
+   "manifestSha256": "6b99bd167fd57fb8a061db294fea20e3ec1b766706002ca1f58f5972c5335558",
+   "toolCount": 7,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.mappu/public-travel:mcp-registry:ai.mappu/public-travel:d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b:0cba087a8fbd35b2bf8452fe919eef83fa8c94f0be0eda8b61874e0a218d46b3:mappu_find_walks",
+     "manifestSha256": "6b99bd167fd57fb8a061db294fea20e3ec1b766706002ca1f58f5972c5335558",
+     "familyId": "mcp-registry:ai.mappu/public-travel",
+     "candidateId": "mcp-registry:ai.mappu/public-travel",
+     "toolsSha256": "d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b",
+     "toolDefinitionSha256": "0cba087a8fbd35b2bf8452fe919eef83fa8c94f0be0eda8b61874e0a218d46b3",
+     "toolName": "mappu_find_walks",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "guide",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "guide",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333847252
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.mappu/public-travel:mcp-registry:ai.mappu/public-travel:d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b:59f44ecca6ba54f2f56df0c1599befb9ffdca8472c11650b60853d7d913ad4ed:mappu_get_audio_guide",
+     "manifestSha256": "6b99bd167fd57fb8a061db294fea20e3ec1b766706002ca1f58f5972c5335558",
+     "familyId": "mcp-registry:ai.mappu/public-travel",
+     "candidateId": "mcp-registry:ai.mappu/public-travel",
+     "toolsSha256": "d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b",
+     "toolDefinitionSha256": "59f44ecca6ba54f2f56df0c1599befb9ffdca8472c11650b60853d7d913ad4ed",
+     "toolName": "mappu_get_audio_guide",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "guide",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "guide",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333847252
+    },
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.mappu/public-travel:mcp-registry:ai.mappu/public-travel:d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b:1fa15abb467e2e3c21f9aab39b24132c417e86a45f90b1942b38251772381f39:mappu_search_public_travel",
+     "manifestSha256": "6b99bd167fd57fb8a061db294fea20e3ec1b766706002ca1f58f5972c5335558",
+     "familyId": "mcp-registry:ai.mappu/public-travel",
+     "candidateId": "mcp-registry:ai.mappu/public-travel",
+     "toolsSha256": "d214bb880bb309de35a4a3cae1af18a1d53c0159d8cfc72009b5684a9d4d315b",
+     "toolDefinitionSha256": "1fa15abb467e2e3c21f9aab39b24132c417e86a45f90b1942b38251772381f39",
+     "toolName": "mappu_search_public_travel",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "guide",
+     "inputs": [
+      {
+       "field": "query",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.query",
+         "token": "query",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.query.description",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "guide",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333847252
+    }
+   ]
+  },
+  "mcp-registry:ai.modulos/demo-booking": {
+   "candidateId": "mcp-registry:ai.modulos/demo-booking",
+   "toolsSha256": "2949b33faac610c9ed277d8d7d6601c3f34db38bf84c1eac7c732eb04797ea6c",
+   "manifestSha256": "72e547645531cf44ed62e0213f6a51c338b1405887da30394529c4de704161ea",
+   "toolCount": 19,
+   "rows": [
+    {
+     "schema": "noah-label-row/1",
+     "requestId": "mcp-registry:ai.modulos/demo-booking:mcp-registry:ai.modulos/demo-booking:2949b33faac610c9ed277d8d7d6601c3f34db38bf84c1eac7c732eb04797ea6c:05edb189a51e24b2c069dbee807acc2754e07f97c6004b3d8f4ac136d39ae84f:list_knowledge",
+     "manifestSha256": "72e547645531cf44ed62e0213f6a51c338b1405887da30394529c4de704161ea",
+     "familyId": "mcp-registry:ai.modulos/demo-booking",
+     "candidateId": "mcp-registry:ai.modulos/demo-booking",
+     "toolsSha256": "2949b33faac610c9ed277d8d7d6601c3f34db38bf84c1eac7c732eb04797ea6c",
+     "toolDefinitionSha256": "05edb189a51e24b2c069dbee807acc2754e07f97c6004b3d8f4ac136d39ae84f",
+     "toolName": "list_knowledge",
+     "labelVersion": "noah-card/1",
+     "verifierVersion": "noah-label-verifier/1",
+     "status": "accepted",
+     "consumes": [
+      "topic"
+     ],
+     "produces": "summary",
+     "inputs": [
+      {
+       "field": "topic",
+       "material": "topic",
+       "type": "string"
+      }
+     ],
+     "outputs": [],
+     "evidence": {
+      "consumes": {
+       "topic": [
+        {
+         "path": "$.inputSchema.properties.topic",
+         "token": "topic",
+         "source": "input-schema"
+        },
+        {
+         "path": "$.inputSchema.properties.topic.description",
+         "token": "topic",
+         "source": "input-schema"
+        }
+       ]
+      },
+      "produces": [
+       {
+        "path": "$.description",
+        "token": "summary",
+        "source": "description"
+       }
+      ]
+     },
+     "reason": "accepted",
+     "createdAt": 1796333848874
+    }
+   ]
+  }
+ }
+}

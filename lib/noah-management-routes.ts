@@ -24,3 +24,5 @@ export function noahManagementHref(
   if (view) query.set('view', view);
   return `/noah/manage/${group}${query.size ? '?' + query : ''}`;
 }
+
+export const NOAH_PROFILE_DATA_HREF = noahManagementHref('connections', 'profile-data');

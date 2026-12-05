@@ -19,6 +19,7 @@ async function filledContact(page, prefix) {
   return values;
 }
 async function autofill(page, selector) {
+  await page.locator(selector).focus();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Autofill.enable');
   const { root } = await cdp.send('DOM.getDocument');
@@ -30,6 +31,7 @@ async function autofill(page, selector) {
     { name: 'ADDRESS_HOME_COUNTRY', value: 'US' },
   ] } });
   await cdp.detach();
+  await page.waitForFunction(({selector, name}) => document.querySelector(selector)?.value === name, {selector, name: contact.name});
 }
 try {
   for (const width of [390, 1280]) {
@@ -46,7 +48,9 @@ try {
         if(profileGate) await profileGate;
         if(route.request().method()==='POST') {
           const input=route.request().postDataJSON(); saves.push(input);
-          profile={...profile,fields:input.fields,revision:profile.revision+1,reuseEnabled:input.reuse};
+          profile={...profile,fields:input.fields,revision:profile.revision+1,reuseEnabled:input.reuse,consents:[
+            { version: input.consentVersion, at: Date.now(), action: 'save', fields: Object.keys(input.fields), documents: [] },
+          ]};
         }
         body=profile;
       } else if(url.pathname==='/api/noah/registration') {
@@ -55,16 +59,31 @@ try {
       } else if(url.pathname==='/api/noah/intake') body={items:[]};
       await route.fulfill({json:body});
     });
-    await page.goto(`${base}/noah/profile`);
-    await page.locator('summary').filter({hasText:'基本情報'}).click();
+    await page.goto(`${base}/aries#profile-registration`);
+    await page.getByRole('button',{name:'プロフィールを編集'}).click();
+    await page.locator('#profile-appearance').waitFor();
+    assert.equal(await page.locator('#profile-registration, a[href="/virgo"]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:`${output}/profile-${width}.png`,fullPage:true});
+    await page.goto(`${base}/noah/manage/connections?view=profile-data`);
+    await page.locator('#noah-profile-name').waitFor();
+    await page.getByText(/Safariの「連絡先を自動入力」/).waitFor();
     await autofill(page,'#noah-profile-name');
     const filledProfile=await filledContact(page,'noah-profile-');
+    assert.equal(saves.length,0);
+    assert.equal(sends.length,0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    // Some autofill providers update the DOM without notifying React.
+    await page.locator('#noah-profile-address').evaluate(field => {
+      field.value += '\nSuite 5';
+    });
+    filledProfile.address += '\nSuite 5';
     await page.getByRole('button',{name:'同意して保存',exact:true}).click();
     await page.getByText('保存済み',{exact:true}).waitFor();
     assert.equal(saves.length,1);
     for(const key of Object.keys(contact)) assert.equal(profile.fields[key],filledProfile[key],`profile ${key}`);
     await page.evaluate(()=>window.scrollTo(0,0));
-    await page.screenshot({path:`${output}/profile-${width}.png`,fullPage:true});
+    await page.screenshot({path:`${output}/profile-data-${width}.png`,fullPage:true});
     profileGate=new Promise(resolve=>{releaseProfile=resolve;});
     await page.goto(`${base}/noah/registration?agent=autofill-agent`);
     await page.getByText('保存情報を読み込んでいます…',{exact:true}).waitFor();
@@ -74,7 +93,7 @@ try {
     assert.equal(await page.locator('main input').count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.evaluate(()=>window.scrollTo(0,0));
-    await page.screenshot({path:`${output}/registration-${sends.length}-${width}.png`,fullPage:true});
+    await page.screenshot({path:`${output}/registration-reuse-${width}.png`,fullPage:true});
     await page.getByRole('button',{name:'同意して登録・続ける'}).click();
     await page.getByRole('link',{name:'Agentへ戻って続ける'}).waitFor();
     assert.equal(saves.length,1);assert.equal(sends.length,1);
@@ -87,7 +106,7 @@ try {
     const filledRegistration=await filledContact(page,'noah-registration-provider_');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.evaluate(()=>window.scrollTo(0,0));
-    await page.screenshot({path:`${output}/registration-${sends.length}-${width}.png`,fullPage:true});
+    await page.screenshot({path:`${output}/registration-autofill-${width}.png`,fullPage:true});
     await page.getByRole('button',{name:'同意して登録・続ける'}).click();
     await page.getByRole('link',{name:'Agentへ戻って続ける'}).waitFor();
     assert.equal(saves.length,2);assert.equal(sends.length,2);

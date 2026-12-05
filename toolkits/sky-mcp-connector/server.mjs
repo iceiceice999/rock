@@ -40,6 +40,9 @@ const OBSERVATION_TTL_MS = 30_000;
 const MAX_APPROVALS = 10_000;
 const ORIGINS = new Set([
   PILOT_ORIGIN,
+  // Public Noah (the same single origin the Mac runner trusts). Needed for the
+  // device-repair agents' detail pages; every tool call still needs approval.
+  'https://avoado.si',
   'https://rockstaros-kaiya.noellesugar1.chatgpt.site',
   'https://rock-star.kirin-999.chatgpt.site',
   'https://loop-automation-hub.kirin-999.chatgpt.site',
