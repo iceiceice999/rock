@@ -58,6 +58,7 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
         >
           <Link href="/connect/device">端末の追加・解除</Link>
           <Link href="#mac">自分のMacでAgentを動かす</Link>
+          <Link href="/noah/tools/noah-print-queue-recovery">止まった印刷を直す</Link>
           <Link href="/leo">自分のAgentを見る</Link>
         </nav>
         {status === 'loading' && <p>接続した能力を確認しています…</p>}

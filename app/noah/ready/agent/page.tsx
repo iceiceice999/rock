@@ -16,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   const from = typeof params.from === 'string' && PACKAGE_ID.test(params.from) ? params.from : null;
   const via = typeof params.via === 'string' ? params.via.slice(0, 40) : null;
   const pos = typeof params.pos === 'string' && /^[1-9]\d{0,2}$/u.test(params.pos) ? Number(params.pos) : null;
-  if (PACKAGE_ID.test(id)) return <NoahPackageExplanation key={id} id={id} />;
+  // カードの説明（?id=pkg:…）も、試行の経路の札を受ける（経路にカードを結んだ時、リンクはカードの頁へ直接つなぐ。docs/noah/trial-300.md の 11 章）。
+  if (PACKAGE_ID.test(id)) return <><NoahTrialEntry via={via} /><NoahPackageExplanation key={id} id={id} /></>;
   return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} /></>;
 }

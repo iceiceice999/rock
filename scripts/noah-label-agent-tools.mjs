@@ -5,8 +5,20 @@
  * The normal operator path is family-level:
  *   preflight <intake.json> <preflight.json> <capture-dir>
  *   prepare-families <preflight.json> <work-dir>
- *   run <preflight.json> <state-dir> [--codex|--replies <dir>]
+ *   run <preflight.json> <state-dir> [--codex|--replies <dir>] [--rule-verifier]
  *   watch <intake.json> <capture-dir> <state-dir> --acquisition-state <rounds.json> [--codex|--replies <dir>]
+ *
+ * Without a local intake export (task 128 §9.1: re-capture by handshake), the
+ * population is an explicit id list and the captures come from
+ * `scripts/noah-tool-catalog-refresh.mjs --capture-dir`:
+ *   assemble-captures <capture-dir> <ids.txt> <run.json>
+ *   run <run.json> <state-dir> --replies <dir> --rule-verifier
+ *   ledger <run.json> <state-dir> <ledger.sqlite>     (local file only; never D1)
+ *   precheck <run.json> <ledger.sqlite> [<out.json>]  (machine pre-check before the 200-series human audit)
+ *   export <run.json> <ledger.sqlite> <labels.json> [--rule-verifier] [--source <text>]  (accepted rows only)
+ * `--rule-verifier` fills the verifier slot with lib/noah-label-rule-verifier.ts
+ * (fixed rules, no model). Receipts remember which verifier made them, and a
+ * resume never reuses a receipt made by a different verifier.
  *
  * `preflight.json` is a noah-label-export/1 file and can be passed directly to
  * the 200-series human-audit command as its --definitions input. A family is
@@ -40,11 +52,16 @@ import {
   buildNoahLabelPrompt,
   labelNoahBatch,
   NOAH_LABEL_RUN_SCHEMA,
+  NOAH_LABEL_UPSERT_SQL,
+  NOAH_LABEL_VERIFIER_VERSION,
+  NOAH_LABEL_VERSION,
   parseNoahLabelBatch,
   parseNoahLabelRun,
   prepareNoahLabelBatch,
   prepareNoahLabelRun,
+  readCurrentNoahAgentLabels,
   splitNoahLabelBatches,
+  verifyNoahCardProposal,
 } from '../lib/noah-agent-labels.ts';
 import {
   buildNoahFamilyLabelPrompt,
@@ -52,10 +69,13 @@ import {
   NOAH_LABEL_FAMILY_JOB_SCHEMA,
   NOAH_LABEL_OPERATOR_LIMITS,
   NOAH_LABEL_OPERATOR_REVISION,
+  redactNoahLabelTool,
 } from '../lib/noah-label-operator.ts';
+import { createNoahRuleVerifier, NOAH_LABEL_RULE_VERIFIER_VERSION, noahRuleVerifierJudgment } from '../lib/noah-label-rule-verifier.ts';
+import { noahAgentExplanation } from '../lib/noah-agent-explanation.ts';
 import { readOllamaModelInventory } from '../lib/ollama-model-inventory.ts';
 import { generateText } from '../lib/llm-providers.ts';
-import { NOAH_MATERIALS } from '../lib/noah-shelf.ts';
+import { NOAH_MATERIALS, parseNoahCardProposal } from '../lib/noah-shelf.ts';
 
 const HEX64 = /^[0-9a-f]{64}$/u;
 const FAMILY_FILE = /^series-[a-f0-9]{64}\.json$/u;
@@ -179,23 +199,40 @@ function receiptDirectory(stateDirectory, familyId) {
   return join(resolve(stateDirectory), 'families', familyKey(familyId));
 }
 
-function existingReceipt(stateDirectory, family, manifestSha256, retryRejected) {
+/** Receipts made by the fixed-rule verifier carry its version; model-verified receipts carry none. */
+const receiptVerifier = (value) => (typeof value?.verifier === 'string' ? value.verifier : null);
+
+function matchingReceipts(stateDirectory, family, manifestSha256, verifier) {
   const directory = receiptDirectory(stateDirectory, family.familyId);
   let files = [];
-  try { files = readdirSync(directory).filter((file) => file.endsWith('.receipt.json')).sort(); } catch { return null; }
-  for (const file of files.reverse()) {
-    const value = readJsonIfPresent(join(directory, file));
-    if (!value || value.schema !== 'noah-label-family-receipt/1' || value.generation?.familyId !== family.familyId || value.generation?.candidateId !== family.candidateId || value.generation?.toolsSha256 !== family.toolsSha256 || value.generation?.manifestSha256 !== manifestSha256) continue;
+  try { files = readdirSync(directory).filter((file) => file.endsWith('.receipt.json')).sort(); } catch { return []; }
+  return files.reverse().map((file) => readJsonIfPresent(join(directory, file))).filter((value) => value && value.schema === 'noah-label-family-receipt/1' && value.generation?.familyId === family.familyId && value.generation?.candidateId === family.candidateId && value.generation?.toolsSha256 === family.toolsSha256 && value.generation?.manifestSha256 === manifestSha256 && receiptVerifier(value) === (verifier ?? null));
+}
+
+function existingReceipt(stateDirectory, family, manifestSha256, retryRejected, verifier = null) {
+  for (const value of matchingReceipts(stateDirectory, family, manifestSha256, verifier)) {
     if (value.status === 'ready' || (!retryRejected && value.status !== 'blocked' && value.generation.operatorRevision === NOAH_LABEL_OPERATOR_REVISION)) return value;
   }
   return null;
 }
 
-/** Save generation metadata and the receipt as two atomic local artifacts. */
-export function saveNoahFamilyReceipt(stateDirectory, receipt) {
+/** The newest receipt of this exact generation and verifier, whatever its status (for the ledger). */
+function latestReceipt(stateDirectory, family, manifestSha256, verifier = null) {
+  const receipts = matchingReceipts(stateDirectory, family, manifestSha256, verifier);
+  return receipts.sort((a, b) => (b.generation.createdAt ?? 0) - (a.generation.createdAt ?? 0))[0] ?? null;
+}
+
+/**
+ * Save generation metadata and the receipt as two atomic local artifacts.
+ * The generation id does not depend on the verifier, so a receipt made by the
+ * fixed-rule verifier carries the verifier in its file name; it can never
+ * overwrite (or be overwritten by) a model-verified receipt of the same generation.
+ */
+export function saveNoahFamilyReceipt(stateDirectory, receipt, verifier = null) {
   const directory = receiptDirectory(stateDirectory, receipt.generation.familyId);
-  atomicJson(join(directory, `${receipt.generation.generationId}.generation.json`), receipt.generation);
-  atomicJson(join(directory, `${receipt.generation.generationId}.receipt.json`), receipt);
+  const name = `${receipt.generation.generationId}${verifier ? `.${verifier.replace(/[^A-Za-z0-9-]+/gu, '-')}` : ''}`;
+  atomicJson(join(directory, `${name}.generation.json`), receipt.generation);
+  atomicJson(join(directory, `${name}.receipt.json`), verifier ? { ...receipt, verifier } : receipt);
   return directory;
 }
 
@@ -219,13 +256,14 @@ export async function runNoahLabelOperator(runValue, stateDirectory, options = {
   const concurrency = Math.min(options.concurrency ?? NOAH_LABEL_OPERATOR_LIMITS.concurrentFamilies, NOAH_LABEL_OPERATOR_LIMITS.concurrentFamilies);
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new Error('operator_concurrency_invalid');
   const retryRejected = options.retryRejected === true;
+  const verifier = options.verifier ?? null;
   const series = [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId));
   const outcomes = await boundedFamilies(series, concurrency, async (family) => {
     const prepared = await familyManifestFor(run, family);
-    const existing = existingReceipt(stateDirectory, family, prepared.manifest.manifestSha256, retryRejected);
+    const existing = existingReceipt(stateDirectory, family, prepared.manifest.manifestSha256, retryRejected, verifier);
     if (existing) return { familyId: family.familyId, status: 'skipped', receipt: existing };
     const receipt = await labelNoahFamily(family, options.models ?? {}, { now: options.now });
-    saveNoahFamilyReceipt(stateDirectory, receipt);
+    saveNoahFamilyReceipt(stateDirectory, receipt, verifier);
     return { familyId: family.familyId, status: 'saved', receipt };
   });
   const saved = outcomes.filter((item) => item.status === 'saved').length;
@@ -352,13 +390,16 @@ async function runCommand(runPath, stateDirectory, flags) {
     if (flags.replies) models = replyModels(flags.replies);
     else models = await createNoahLabelModels({ codex: flags.codex, ollama: flags.ollama, labelModel: flags.labelModel, verifierModel: flags.verifierModel, ollamaBase: flags.ollamaBase });
   } catch { blocker = 'label_model_unavailable'; }
-  const result = await runNoahLabelOperator(run, stateDirectory, { models, concurrency: flags.codex ? 4 : undefined, retryRejected: flags.retryRejected });
+  // The fixed-rule verifier replaces only the verifier slot; labels still come from a model (or its saved replies).
+  const verifier = flags.ruleVerifier ? NOAH_LABEL_RULE_VERIFIER_VERSION : null;
+  if (models && verifier) models = { ...models, verifier: createNoahRuleVerifier() };
+  const result = await runNoahLabelOperator(run, stateDirectory, { models, concurrency: flags.codex ? 4 : undefined, retryRejected: flags.retryRejected, verifier });
   const receipts = result.outcomes.map(({ receipt }) => receipt);
   const readyFamilies = receipts.filter(({ status }) => status === 'ready').length;
   const labeledFamilies = receipts.filter(({ acceptedTools }) => acceptedTools > 0).length;
   const verifierRejectedFamilies = receipts.filter(({ rejectCounts }) => rejectCounts.verifier_insufficient_judgments > 0).length;
   const blockedFamilies = receipts.filter(({ status }) => status === 'blocked').length;
-  console.log(JSON.stringify({ schema: result.schema, families: result.families, saved: result.saved, skipped: result.skipped, readyFamilies, labeledFamilies, verifierRejectedFamilies, blockedFamilies, accepted: result.accepted, rejected: result.rejected, rejectCounts: result.rejectCounts, ...(blocker || !models ? { blocker: blocker ?? 'label_model_unavailable' } : {}) }));
+  console.log(JSON.stringify({ schema: result.schema, families: result.families, saved: result.saved, skipped: result.skipped, readyFamilies, labeledFamilies, verifierRejectedFamilies, blockedFamilies, accepted: result.accepted, rejected: result.rejected, rejectCounts: result.rejectCounts, verifier: verifier ?? 'model', ...(blocker || !models ? { blocker: blocker ?? 'label_model_unavailable' } : {}) }));
   return result;
 }
 
@@ -405,6 +446,226 @@ async function watchCommand(intakePath, captureDirectory, stateDirectory, flags)
     }
     await sleep(flags.intervalMs);
   }
+}
+
+/**
+ * Build a noah-label-export/1 run from handshake captures for an explicit
+ * population (task 128 §9.1: no local intake export, so re-capture by
+ * handshake). A family whose capture is absent or fails the strict batch
+ * parser is listed, never silently dropped.
+ */
+export function assembleNoahLabelCaptures(ids, captureDirectory) {
+  const population = [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+  const series = [];
+  const missing = [];
+  const invalid = [];
+  for (const familyId of population) {
+    const value = readJsonIfPresent(join(resolve(captureDirectory), `series-${familyKey(familyId)}.json`));
+    if (!value) { missing.push(familyId); continue; }
+    let capture;
+    try { capture = parseNoahLabelBatch(value); } catch { invalid.push(familyId); continue; }
+    if (capture.series.length !== 1 || capture.series[0].familyId !== familyId) { invalid.push(familyId); continue; }
+    series.push(capture.series[0]);
+  }
+  const run = series.length ? { schema: NOAH_LABEL_RUN_SCHEMA, batchId: `noah-captures-${hash(series.map((item) => `${item.familyId}\u0000${item.toolsSha256}`))}`, series } : null;
+  if (run) parseNoahLabelRun(run);
+  return { run, population: population.length, captured: series.length, missing, invalid };
+}
+
+function writeAssembled(captureDirectory, idsPath, outputPath) {
+  const ids = readFileSync(resolve(idsPath), 'utf8').split(/\r?\n/u).map((id) => id.trim()).filter(Boolean);
+  const result = assembleNoahLabelCaptures(ids, captureDirectory);
+  if (!result.run) throw new Error('No captures for the given population.');
+  atomicJson(outputPath, result.run);
+  console.log(JSON.stringify({ step: 'assemble-captures', output: resolve(outputPath), population: result.population, captured: result.captured, missing: result.missing, invalid: result.invalid }));
+}
+
+const LABEL_TABLE_SQL = new URL('../docs/noah/migrations/0060_noah_intake_tool_labels.sql', import.meta.url);
+
+/**
+ * Write the newest receipt of each family (same generation and verifier) into
+ * a local SQLite ledger with the 0060 table, using the module's own upsert
+ * shape. This never touches D1. A standalone ledger gets a one-column
+ * candidates table only so that the 0060 foreign key holds.
+ */
+export async function writeNoahLabelLedger(runValue, stateDirectory, ledgerPath, options = {}) {
+  const run = parseNoahLabelRun(runValue);
+  const verifier = options.verifier ?? null;
+  const prepared = [];
+  for (const family of [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId))) {
+    const manifestSha256 = (await familyManifestFor(run, family)).manifest.manifestSha256;
+    prepared.push({ family, receipt: latestReceipt(stateDirectory, family, manifestSha256, verifier) });
+  }
+  const summary = { families: prepared.length, withReceipt: 0, missingReceipt: 0, unknownCandidate: 0, rows: 0, accepted: 0, readyFamilies: 0, labeledFamilies: 0 };
+  const db = new DatabaseSync(resolve(ledgerPath));
+  try {
+    db.exec('PRAGMA foreign_keys=ON');
+    const table = (name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+    const standalone = !table('noah_intake_candidates');
+    db.exec('BEGIN IMMEDIATE');
+    if (standalone) db.exec('CREATE TABLE noah_intake_candidates (id text PRIMARY KEY NOT NULL)');
+    if (!table('noah_intake_tool_labels')) db.exec(readFileSync(LABEL_TABLE_SQL, 'utf8'));
+    const addCandidate = standalone ? db.prepare('INSERT OR IGNORE INTO noah_intake_candidates (id) VALUES (?)') : null;
+    const knownCandidate = db.prepare('SELECT 1 FROM noah_intake_candidates WHERE id=?');
+    const upsert = db.prepare(NOAH_LABEL_UPSERT_SQL);
+    for (const { family, receipt } of prepared) {
+      if (!receipt) { summary.missingReceipt++; continue; }
+      if (addCandidate) addCandidate.run(family.candidateId);
+      else if (!knownCandidate.get(family.candidateId)) { summary.unknownCandidate++; continue; }
+      summary.withReceipt++;
+      for (const row of receipt.rows) {
+        upsert.run(row.schema, row.requestId, row.manifestSha256, row.familyId, row.candidateId, row.toolsSha256, row.toolDefinitionSha256, row.toolName, row.labelVersion, row.verifierVersion, row.status, row.consumes ? JSON.stringify(row.consumes) : null, row.produces, JSON.stringify(row.inputs), JSON.stringify(row.outputs), JSON.stringify(row.evidence), row.reason, row.createdAt);
+        summary.rows++;
+        if (row.status === 'accepted') summary.accepted++;
+      }
+      if (receipt.status === 'ready') summary.readyFamilies++;
+      if (receipt.acceptedTools > 0) summary.labeledFamilies++;
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* transaction may not have opened */ }
+    throw error;
+  } finally {
+    db.close();
+  }
+  return summary;
+}
+
+/** node:sqlite behind the D1-shaped surface that readCurrentNoahAgentLabels uses in production. */
+function sqliteReader(db) {
+  return { prepare: (sql) => ({ bind: (...values) => ({ all: async () => ({ results: db.prepare(sql).all(...values) }) }) }) };
+}
+
+/** What a signed-out viewer of a listed, free family must do first (every other plan step is automatic). */
+const SIGNED_OUT_PLAN = [{ kind: 'account', fill: 'tap', state: 'needed', label: 'サインイン' }];
+
+/**
+ * Machine pre-check before the public switch (task 128 §3.7 and §9 row 14).
+ * Every family is read back through the production read path; every stored
+ * label is re-checked against the captured definition with the canonical
+ * parser, the evidence gate and the fixed-rule verifier; fully labelled
+ * families must yield an explanation graph signed out and connected. No model
+ * or provider is called. The human 200-series audit is counted separately.
+ */
+export async function precheckNoahLabelLedger(runValue, ledgerPath) {
+  const run = parseNoahLabelRun(runValue);
+  const counts = { families: 0, ready: 0, partial: 0, missing: 0, stale: 0, labeledFamilies: 0, tools: 0, labeledTools: 0, recheckOk: 0, recheckFailed: 0, graphsBuilt: 0, graphsFailed: 0, graphsWithLinks: 0 };
+  const failures = {};
+  const families = [];
+  const db = new DatabaseSync(resolve(ledgerPath), { readOnly: true });
+  try {
+    const reader = sqliteReader(db);
+    for (const family of [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId))) {
+      const batch = await prepareNoahLabelBatch({ schema: 'noah-label-batch/1', batchId: run.batchId, series: [family] });
+      const byName = new Map(batch.work.map((work) => [work.tool.name, work]));
+      const read = await readCurrentNoahAgentLabels(reader, { familyId: family.familyId, candidateId: family.candidateId, toolsSha256: family.toolsSha256 });
+      counts.families++;
+      counts[read.status]++;
+      counts.tools += family.tools.length;
+      if (read.tools.length) counts.labeledFamilies++;
+      const problems = [];
+      for (const label of read.tools) {
+        counts.labeledTools++;
+        const work = byName.get(label.toolName);
+        let problem = null;
+        if (!work) problem = 'tool_not_in_definitions';
+        else if (work.toolDefinitionSha256 !== label.toolDefinitionSha256) problem = 'definition_hash_changed';
+        else {
+          let card = null;
+          try { card = parseNoahCardProposal(JSON.stringify({ schema: NOAH_LABEL_VERSION, consumes: label.consumes, produces: [label.produces] })); } catch { problem = 'card_parse_failed'; }
+          if (card && !verifyNoahCardProposal(work.tool, card).ok) problem = 'evidence_gate_failed';
+          if (card && !problem) {
+            const judgment = noahRuleVerifierJudgment(redactNoahLabelTool(work.tool), label.toolName, card);
+            if ([judgment.input, judgment.output, judgment.noInventedWords].filter(Boolean).length < 2) problem = 'rule_verifier_failed';
+          }
+        }
+        if (problem) {
+          counts.recheckFailed++;
+          failures[problem] = (failures[problem] ?? 0) + 1;
+          problems.push({ toolName: label.toolName, problem });
+        } else counts.recheckOk++;
+      }
+      let graph = null;
+      if (read.status === 'ready' && read.tools.length === family.tools.length) {
+        const tools = read.tools.map(({ toolName, ...label }) => ({ ...label, name: toolName }));
+        const signedOut = noahAgentExplanation(tools, SIGNED_OUT_PLAN);
+        const connected = noahAgentExplanation(tools, []);
+        if (signedOut && connected) {
+          counts.graphsBuilt++;
+          const links = connected.steps.reduce((sum, step) => sum + (step.flow?.dataFrom?.length ?? 0), 0);
+          if (links) counts.graphsWithLinks++;
+          graph = { steps: signedOut.steps.length, links, consumes: connected.consumes, produces: connected.produces };
+        } else {
+          counts.graphsFailed++;
+          problems.push({ toolName: null, problem: 'graph_not_built' });
+        }
+      }
+      families.push({ familyId: family.familyId, tools: family.tools.length, status: read.status, labeledTools: read.tools.length, graph, problems });
+    }
+  } finally {
+    db.close();
+  }
+  return {
+    schema: 'noah-label-precheck/1',
+    versions: { label: NOAH_LABEL_VERSION, evidenceGate: NOAH_LABEL_VERIFIER_VERSION, ruleVerifier: NOAH_LABEL_RULE_VERIFIER_VERSION, operatorRevision: NOAH_LABEL_OPERATOR_REVISION },
+    batchId: run.batchId,
+    counts,
+    failures: Object.fromEntries(Object.entries(failures).sort(([a], [b]) => a.localeCompare(b))),
+    families,
+  };
+}
+
+export const NOAH_TOOL_LABELS_SCHEMA = 'noah-tool-labels/1';
+const ROW_COLUMNS = `schema,request_id AS requestId,manifest_sha256 AS manifestSha256,family_id AS familyId,candidate_id AS candidateId,
+  tools_sha256 AS toolsSha256,tool_definition_sha256 AS toolDefinitionSha256,tool_name AS toolName,label_version AS labelVersion,
+  verifier_version AS verifierVersion,status,consumes_json AS consumesJson,produces,inputs_json AS inputsJson,outputs_json AS outputsJson,
+  evidence_json AS evidenceJson,reason,created_at AS createdAt`;
+
+/**
+ * The accepted rows of each family's current generation, for the repository
+ * copy of the ledger (data/noah-tool-labels.json) and a later D1 import after
+ * approval. Rejected rows stay in the local ledger. The detail page draws a
+ * diagram only when every tool has an accepted row (toolCount is kept for that
+ * check), so this copy can never make a partial family look complete.
+ */
+export async function exportNoahLabelLedger(runValue, ledgerPath, options = {}) {
+  const run = parseNoahLabelRun(runValue);
+  const counts = { families: 0, tools: 0, labeledFamilies: 0, readyFamilies: 0, acceptedTools: 0 };
+  const families = {};
+  const db = new DatabaseSync(resolve(ledgerPath), { readOnly: true });
+  try {
+    const reader = sqliteReader(db);
+    const accepted = db.prepare(`SELECT ${ROW_COLUMNS} FROM noah_intake_tool_labels WHERE family_id=? AND candidate_id=? AND tools_sha256=? AND manifest_sha256=?
+      AND label_version=? AND verifier_version=? AND status='accepted' AND invalidated_at IS NULL ORDER BY tool_name`);
+    for (const family of [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId))) {
+      counts.families++;
+      counts.tools += family.tools.length;
+      const read = await readCurrentNoahAgentLabels(reader, { familyId: family.familyId, candidateId: family.candidateId, toolsSha256: family.toolsSha256 });
+      if (!read.tools.length) continue;
+      const rows = accepted.all(family.familyId, family.candidateId, family.toolsSha256, read.manifestSha256, NOAH_LABEL_VERSION, NOAH_LABEL_VERIFIER_VERSION).map((row) => ({
+        schema: row.schema, requestId: row.requestId, manifestSha256: row.manifestSha256, familyId: row.familyId, candidateId: row.candidateId,
+        toolsSha256: row.toolsSha256, toolDefinitionSha256: row.toolDefinitionSha256, toolName: row.toolName, labelVersion: row.labelVersion,
+        verifierVersion: row.verifierVersion, status: row.status, consumes: JSON.parse(row.consumesJson), produces: row.produces,
+        inputs: JSON.parse(row.inputsJson), outputs: JSON.parse(row.outputsJson), evidence: JSON.parse(row.evidenceJson), reason: row.reason, createdAt: row.createdAt,
+      }));
+      counts.labeledFamilies++;
+      counts.acceptedTools += rows.length;
+      if (rows.length === family.tools.length) counts.readyFamilies++;
+      families[family.familyId] = { candidateId: family.candidateId, toolsSha256: family.toolsSha256, manifestSha256: read.manifestSha256, toolCount: family.tools.length, rows };
+    }
+  } finally {
+    db.close();
+  }
+  return {
+    schema: NOAH_TOOL_LABELS_SCHEMA,
+    source: options.source ?? null,
+    versions: { label: NOAH_LABEL_VERSION, evidenceGate: NOAH_LABEL_VERIFIER_VERSION, ruleVerifier: options.verifier ?? null, operatorRevision: NOAH_LABEL_OPERATOR_REVISION },
+    batchId: run.batchId,
+    counts,
+    // The whole labelled population (labelled or not), so the 200-series sample can be drawn again from this file.
+    population: [...run.series].sort((a, b) => a.familyId.localeCompare(b.familyId)).map(({ familyId, candidateId, toolsSha256, tools }) => ({ familyId, candidateId, toolsSha256, toolCount: tools.length })),
+    families,
+  };
 }
 
 // Legacy per-tool commands remain offline and are not used by `prepare`.
@@ -468,9 +729,28 @@ async function main(argv = process.argv.slice(2)) {
   if (action === 'prepare' || action === 'prepare-tools') return legacyPrepare(first, second);
   if (action === 'verify' || action === 'verify-tools') return legacyVerifyOrSave('verify-tools', first, second, third, fourth);
   if (action === 'save' || action === 'save-tools') return legacyVerifyOrSave('save-tools', first, second, third, fourth);
-  if (action === 'run') return runCommand(first, second, { codex: argv.includes('--codex'), ollama: argv.includes('--ollama'), replies: flagValue(argv, '--replies'), labelModel: flagValue(argv, '--label-model'), verifierModel: flagValue(argv, '--verifier-model'), ollamaBase: flagValue(argv, '--ollama-base'), retryRejected: argv.includes('--retry-rejected') });
-  if (action === 'watch') return watchCommand(first, second, third, { codex: argv.includes('--codex'), ollama: argv.includes('--ollama'), replies: flagValue(argv, '--replies'), labelModel: flagValue(argv, '--label-model'), verifierModel: flagValue(argv, '--verifier-model'), ollamaBase: flagValue(argv, '--ollama-base'), retryRejected: argv.includes('--retry-rejected'), acquisitionState: flagValue(argv, '--acquisition-state'), intervalMs: Math.max(250, Math.min(60_000, Number(flagValue(argv, '--interval-ms', '5000')) || 5000)) });
-  throw new Error('usage: preflight <intake.json> <preflight.json> <capture-dir> | prepare-families <preflight.json> <work-dir> | run <preflight.json> <state-dir> [--codex|--ollama|--replies DIR] | watch <intake.json> <capture-dir> <state-dir> [--codex|--ollama|--replies DIR] | assemble|prepare|verify|save ...');
+  if (action === 'assemble-captures') return writeAssembled(first, second, third);
+  if (action === 'ledger') {
+    const summary = await writeNoahLabelLedger(json(first), second, third, { verifier: argv.includes('--rule-verifier') ? NOAH_LABEL_RULE_VERIFIER_VERSION : null });
+    console.log(JSON.stringify({ step: 'ledger', ledger: resolve(third), ...summary }));
+    return summary;
+  }
+  if (action === 'precheck') {
+    const report = await precheckNoahLabelLedger(json(first), second);
+    if (third && !third.startsWith('--')) atomicJson(third, report);
+    console.log(JSON.stringify({ step: 'precheck', versions: report.versions, counts: report.counts, failures: report.failures }));
+    return report;
+  }
+  if (action === 'export') {
+    const labels = await exportNoahLabelLedger(json(first), second, { source: flagValue(argv, '--source'), verifier: argv.includes('--rule-verifier') ? NOAH_LABEL_RULE_VERIFIER_VERSION : null });
+    mkdirSync(dirname(resolve(third)), { recursive: true });
+    writeFileSync(resolve(third), `${JSON.stringify(labels, null, 1)}\n`);
+    console.log(JSON.stringify({ step: 'export', output: resolve(third), counts: labels.counts }));
+    return labels;
+  }
+  if (action === 'run') return runCommand(first, second, { codex: argv.includes('--codex'), ollama: argv.includes('--ollama'), replies: flagValue(argv, '--replies'), labelModel: flagValue(argv, '--label-model'), verifierModel: flagValue(argv, '--verifier-model'), ollamaBase: flagValue(argv, '--ollama-base'), retryRejected: argv.includes('--retry-rejected'), ruleVerifier: argv.includes('--rule-verifier') });
+  if (action === 'watch') return watchCommand(first, second, third, { codex: argv.includes('--codex'), ollama: argv.includes('--ollama'), replies: flagValue(argv, '--replies'), labelModel: flagValue(argv, '--label-model'), verifierModel: flagValue(argv, '--verifier-model'), ollamaBase: flagValue(argv, '--ollama-base'), retryRejected: argv.includes('--retry-rejected'), ruleVerifier: argv.includes('--rule-verifier'), acquisitionState: flagValue(argv, '--acquisition-state'), intervalMs: Math.max(250, Math.min(60_000, Number(flagValue(argv, '--interval-ms', '5000')) || 5000)) });
+  throw new Error('usage: preflight <intake.json> <preflight.json> <capture-dir> | assemble-captures <capture-dir> <ids.txt> <run.json> | prepare-families <run.json> <work-dir> | run <run.json> <state-dir> [--codex|--ollama|--replies DIR] [--rule-verifier] | ledger <run.json> <state-dir> <ledger.sqlite> [--rule-verifier] | precheck <run.json> <ledger.sqlite> [<out.json>] | export <run.json> <ledger.sqlite> <labels.json> [--rule-verifier] [--source TEXT] | watch <intake.json> <capture-dir> <state-dir> [--codex|--ollama|--replies DIR] | assemble|prepare|verify|save ...');
 }
 
 export { main };

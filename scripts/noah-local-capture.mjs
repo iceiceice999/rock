@@ -35,7 +35,8 @@ export function redactNoahCaptureTool(tool) {
   };
 }
 
-function familyFileName(familyId) {
+/** One capture file per family; the name is content-addressed so provider IDs never become path segments. */
+export function familyFileName(familyId) {
   return `series-${createHash('sha256').update(familyId, 'utf8').digest('hex')}.json`;
 }
 

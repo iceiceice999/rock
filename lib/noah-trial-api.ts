@@ -2,21 +2,21 @@
  * 試行の入口（task 114）。GET /api/noah/trial と POST /api/noah/trial。仕様: docs/noah/trial-300.md の 4・9 章。
  *
  * 切り替え NOAH_TRIAL_OPEN が閉の間は、札を読まず（入口を作らない）、報告の欄も出さない（本人向けは 404）。運営の画面と、札の登録は、閉じていても審査者が使える（出す前の準備）。
- * GET ?state=1（審査者）: 段・4 つの数・足りない条件・経路ごと・カードごとの合計・札の一覧。
+ * GET ?state=1（審査者）: 段・4 つの数・足りない条件・経路ごと（また使った人も）・カードごとの合計・札の一覧（結んだカード）・結べるカード・300 人の到達と決定の一覧。
  * GET ?me=1: サインインしているか（ownerScope）と、もう試行に入っているか。
  * GET ?card=<カードの ID>: 5 人以上の報告の合計（誰にでも）・本人の報告・入れられるか。
- * POST: { action: "enter", via } / { action: "report", packageId, listed, sold, netYen, minutes }（本人）、{ action: "channel", via, label, wave } / { action: "close", via }（審査者）。
+ * POST: { action: "enter", via } / { action: "report", packageId, listed, sold, netYen, minutes }（本人）、{ action: "channel", via, label, wave, packageId? } / { action: "close", via }（審査者）。
+ * POST（審査者。閉じていても使える）: { action: "reach", reason? }＝300 人の到達を確定する、{ action: "recount", reason }＝数え直す。確定した人は、審査者の本人の印で残す（docs/noah/trial-300.md の 11 章）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { NoahShelfFlags } from './noah-shelf.ts';
-import { createNoahTrialStore, type TrialDependencies } from './noah-trial.ts';
+import { createNoahTrialStore, NOAH_TRIAL_PACKAGE_ID, type TrialDependencies } from './noah-trial.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type TrialApiDependencies = TrialDependencies & { authenticate: (request: Request) => Promise<string>; reviewers: string[]; shelfFlags: NoahShelfFlags };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const missing = () => json({ error: '見つかりません。' }, 404);
-const PACKAGE_ID = /^pkg:[a-z0-9][a-z0-9-]{1,62}$/u;
 function failure(error: unknown) {
   if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
   if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。' }, 400);
@@ -43,7 +43,7 @@ export function createNoahTrialApi(deps: TrialApiDependencies) {
         if (url.searchParams.get('me') === '1') return json({ ownerScope, entered: owner ? await store.entered(owner) : false });
         const card = url.searchParams.get('card');
         if (card !== null) {
-          if (!PACKAGE_ID.test(card)) return missing();
+          if (!NOAH_TRIAL_PACKAGE_ID.test(card)) return missing();
           return json({ ...await store.card(owner, card), ownerScope });
         }
         return missing();
@@ -54,9 +54,15 @@ export function createNoahTrialApi(deps: TrialApiDependencies) {
       const input: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, 4096)));
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new NoahAgentError('入力形式を確認してください。');
       const value = input as Record<string, unknown>;
-      if (value.action === 'channel' || value.action === 'close') {
-        if (!reviewer) return json({ error: '同じNoahから操作してください。' }, 403);
-        if (value.action === 'channel') { exactly(value, ['action', 'via', 'label', 'wave']); return json({ ...await store.addChannel(value.via, value.label, value.wave), ownerScope }); }
+      if (value.action === 'channel' || value.action === 'close' || value.action === 'reach' || value.action === 'recount') {
+        if (!reviewer || !ownerScope) return json({ error: '同じNoahから操作してください。' }, 403);
+        if (value.action === 'channel') {
+          // カードは任意（結ばない経路は、どのカードの成果も数える）。結んだ経路は、そのカードの道具の成功だけを数える。
+          exactly(value, 'packageId' in value ? ['action', 'via', 'label', 'wave', 'packageId'] : ['action', 'via', 'label', 'wave']);
+          return json({ ...await store.addChannel(value.via, value.label, value.wave, value.packageId), ownerScope });
+        }
+        if (value.action === 'reach') { exactly(value, 'reason' in value ? ['action', 'reason'] : ['action']); return json({ ...await store.confirmReach(ownerScope, value.reason), ownerScope }); }
+        if (value.action === 'recount') { exactly(value, ['action', 'reason']); return json({ ...await store.recountReach(ownerScope, value.reason), ownerScope }); }
         exactly(value, ['action', 'via']);
         return json({ ...await store.closeChannel(value.via), ownerScope });
       }
@@ -64,7 +70,7 @@ export function createNoahTrialApi(deps: TrialApiDependencies) {
       if (value.action === 'enter') { exactly(value, ['action', 'via']); return json({ ...await store.enter(owner, value.via), ownerScope }); }
       if (value.action === 'report') {
         exactly(value, ['action', 'packageId', 'listed', 'sold', 'netYen', 'minutes']);
-        if (typeof value.packageId !== 'string' || !PACKAGE_ID.test(value.packageId)) throw new NoahAgentError('カードの ID を確認してください。');
+        if (typeof value.packageId !== 'string' || !NOAH_TRIAL_PACKAGE_ID.test(value.packageId)) throw new NoahAgentError('カードの ID を確認してください。');
         return json({ ...await store.report(owner, value.packageId, value), ownerScope });
       }
       throw new NoahAgentError('操作を確認してください。');

@@ -19,5 +19,6 @@ Skyの **Toolそのものの実装**、Toolを作るための **SDK**、接続�
 | [`esim-bootstrap/`](esim-bootstrap/) | 試験fixture | eSIM provider接続を試すhost fixtureとadapter | catalog Toolではない。製品形態を限定しない |
 | [`avokado-llm/`](avokado-llm/) | 研究試作 | random-initの小型モデルをCPUで学習・保存・再開する試作 | catalog Toolではない |
 | [`mini-game-client/`](mini-game-client/) | 診断launcher | 本人の明示操作で公式Remote Play（PS5／Xbox）へ渡す | catalog Toolではない |
+| [`noah-print-queue/`](noah-print-queue/) | Agent実装 | 本人のPCのCUPSで、止まった印刷キューを診断・再開し、試し印刷で確かめる（機器を直すAgentの1つ目） | catalog Toolではない。Noahの詳細からSky MCP接続で使う |
 
 Toolkitを足したら、[プロジェクト別ガイド](../PROJECTS.md) にも同じ変更で載せます（`npm run sky:check` が欠落を検出します）。

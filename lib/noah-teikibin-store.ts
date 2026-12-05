@@ -9,6 +9,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { NoahPlanSource } from './noah-plan.ts';
+import { noahTrialPayoutNeedsStart, noahTrialPayoutProblem } from './noah-trial-reach.ts';
 import {
   TEIKIBIN_LEDGER_TABLES,
   TEIKIBIN_LIMITS,
@@ -46,6 +47,11 @@ export type TeikibinDependencies = {
   uuid?: () => string;
   /** 受け取り番号の乱数（試験で差し替える）。 */
   random?: (size: number) => Uint8Array;
+  /**
+   * 300 人の到達を確定した次の月（YYYY-MM。確定していなければ null。lib/noah-trial.ts の noahTrialStartMonth）。
+   * 本人の分と有料の差し引きは、この月の締めから（docs/noah/trial-300.md の 11 章）。渡さない台では、開始の月を見ない。
+   */
+  trialStartMonth?: () => Promise<string | null>;
 };
 
 type PersonRow = {
@@ -848,6 +854,14 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     };
   }
 
+  /** 本人の分か有料の差し引きを使う締めは、300 人の到達を確定した次の月から（試行の間は、率 0・差し引きなし）。 */
+  async function startProblems(month: string, params: TeikibinCloseParams): Promise<string[]> {
+    // 率 0・差し引きなしの締めは、試行の間もできる（開始の月を読まない）。
+    if (!deps.trialStartMonth || !noahTrialPayoutNeedsStart(params)) return [];
+    const problem = noahTrialPayoutProblem(month, await deps.trialStartMonth(), params);
+    return problem ? [problem] : [];
+  }
+
   async function problemsOf(month: string) {
     const problems: string[] = [];
     if (month >= teikibinMonthOf(now())) problems.push(MONTH_RUNNING);
@@ -875,7 +889,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     return {
       month,
       digest,
-      problems: await problemsOf(month),
+      problems: [...(await problemsOf(month)), ...(await startProblems(month, params))],
       sums: input.sums,
       settlement: result.settlement,
       deductionsMinor: result.deductionsMinor,
@@ -896,6 +910,8 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (row?.state === 'closed') throw new NoahAgentError(ALREADY_CLOSED, 409);
     if (!row) {
       if (month >= teikibinMonthOf(now())) throw new NoahAgentError(MONTH_RUNNING, 409);
+      const [start] = await startProblems(month, params);
+      if (start) throw new NoahAgentError(start, 409);
       if (await one<{ later: number }>('SELECT 1 AS later FROM noah_teikibin_months WHERE month>? LIMIT 1', month)) throw new NoahAgentError(LATER_CLOSED, 409);
       const { input } = await closeInput(month, params);
       const result = teikibinClose(input);

@@ -4,6 +4,8 @@ import NoahGuidedDetail from '@/components/noah-guided-detail';
 import { MrToolRunner } from '@/components/mr-tool-runner';
 import { catalog } from '@/lib/catalog';
 import { noahPinTopic } from '@/lib/noah-pins';
+import NoahPrintQueueDetail from '@/components/noah-print-queue-detail';
+import { AGENT_ID as PRINT_QUEUE_AGENT_ID } from '@/toolkits/noah-print-queue/record.mjs';
 
 export const metadata = { title: 'Toolの詳細 — Noah' };
 
@@ -12,6 +14,7 @@ type Props = Parameters<typeof SkyToolPage>[0];
 export default async function NoahToolPage(props: Props) {
   const { toolId } = await props.params;
   if (toolId === 'coconala') return <SkyToolWorkspace toolId={toolId} workspace noah />;
+  if (toolId === PRINT_QUEUE_AGENT_ID) return <NoahPrintQueueDetail />;
 
   const query = await props.searchParams;
   const language = [query?.lang].flat().includes('en') ? 'en' : 'ja';
