@@ -1,4 +1,4 @@
-import { boundedNoahBody } from './noah-agent-api.ts';
+import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { noahShelfForget } from './noah-shelf-store.ts';

@@ -108,10 +108,11 @@ function PinLoopVideo({ video, onError }: { video: NoahPinVideo; onError: () => 
   return <video ref={ref} className={styles.coverMedia} muted loop playsInline preload="none" poster={video.poster} onError={onError} aria-hidden="true" />;
 }
 
-function PinLoopGif({ gif, poster, onError }: { gif: string; poster: string; onError: () => void }) {
+function PinLoopGif({ gif, webp, poster, onError }: { gif: string; webp?: string; poster: string; onError: () => void }) {
   const ref = useRef<HTMLPictureElement>(null);
   const [visible, setVisible] = useState(false);
   const [animationFailed, setAnimationFailed] = useState(false);
+  const [lightFailed, setLightFailed] = useState(false);
   useEffect(() => {
     if (!ref.current || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
@@ -122,11 +123,16 @@ function PinLoopGif({ gif, poster, onError }: { gif: string; poster: string; onE
     return () => observer.disconnect();
   }, []);
   const animation = visible && !animationFailed;
+  const light = animation && !lightFailed ? webp : undefined;
   return <picture ref={ref} className={styles.coverMedia}>
+    {/* 同じ動きの軽い WebP を先に出す。出せないブラウザと、読めなかった時は GIF。 */}
+    {light && <source type="image/webp" media="(prefers-reduced-motion: no-preference)" srcSet={light} />}
     {animation && <source media="(prefers-reduced-motion: no-preference)" srcSet={gif} />}
     {/* oxlint-disable-next-line next/no-img-element -- The same-origin GIF loads only on screen, with a still-image fallback. */}
     <img className={styles.coverMedia} src={poster} alt="" loading="lazy" onError={event => {
-      if (animation && event.currentTarget.currentSrc.endsWith(gif)) setAnimationFailed(true);
+      const failed = event.currentTarget.currentSrc;
+      if (light && failed.endsWith(light)) setLightFailed(true);
+      else if (animation && failed.endsWith(gif)) setAnimationFailed(true);
       else onError();
     }} />
   </picture>;
@@ -151,7 +157,7 @@ export function NoahPinMotion({ id, name, summary, caption, cover, diagram, vide
       <AuthorVideo key={source.url} cover={source} onError={() => fail(source.url)} /> :
       /* oxlint-disable-next-line next/no-img-element -- Private author covers use their authenticated, same-origin URL. */
       <img className={styles.coverMedia} src={source.url} alt="" loading="lazy" onError={() => fail(source.url)} /> :
-      loop?.gif ? <PinLoopGif key={loop.gif} gif={loop.gif} poster={loop.poster} onError={() => fail(loop.url)} /> :
+      loop?.gif ? <PinLoopGif key={loop.gif} gif={loop.gif} webp={loop.webp} poster={loop.poster} onError={() => fail(loop.url)} /> :
       loop ? <PinLoopVideo key={loop.url} video={loop} onError={() => fail(loop.url)} /> :
       drawn ? <NoahPinSceneArt scene={drawn.scene} tone={drawn.tone} /> :
       <NoahAgentScene art={resolveNoahAgentArt(id,name,summary)} name={name} summary={caption || summary} />}

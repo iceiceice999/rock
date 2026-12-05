@@ -15,13 +15,14 @@ import { collectFeeds, feedLeads, feedStatus } from './noah-collector-feeds.mjs'
 import { importFamilies, importedFamilies } from './noah-collector-import.mjs';
 import { readScoutFile } from './noah-collector-social.mjs';
 import { addCollectorPins, collectorPinFilter, prepareCollectorPins, writeCollectorPins } from './noah-collector-pins.mjs';
+import { addCollectorSummariesJa, writeCollectorSummariesJa } from './noah-collector-summary-ja.mjs';
 import { fileURLToPath } from 'node:url';
 
 /** 読んだ紹介のファイル data/noah-scout/leads.json（task 125）。Codex・Claude が読んで理解した紹介を書き、収集機が毎回まとめて載せる。 */
 export const NOAH_SCOUT_LEADS_PATH = fileURLToPath(new URL('../data/noah-scout/leads.json', import.meta.url));
 
 /** One bounded pass. Provider failures retain their own checkpoints and retry deadlines. */
-export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, scoutPath = NOAH_SCOUT_LEADS_PATH }) {
+export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, summaryJaWriter, summaryJaEnabled = !!summaryJaWriter, scoutPath = NOAH_SCOUT_LEADS_PATH }) {
   const startedAt = now(), steps = {}, errors = [];
   const capture = pinWriter ? prepareCollectorPins(local) : undefined;
   const intake = createIntakeStore({ db: local.db, fetcher, now, budget, onCommittedRepresentativeHandshake: capture });
@@ -48,6 +49,11 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
     const preview = snapshotsFor(await noahIntakeExport(local.db, at, { includePins: false }), at);
     steps.pins = await writeCollectorPins({ local, snapshots: preview, writer: pinWriter, now, signal });
   }
+  // 説明の日本語の 1 行（summary_ja）。書き出しの前に書く。説明が変わった系列の古い訳は、変数が無効でも消す。
+  if (!signal?.aborted) {
+    steps.summaryJa = await writeCollectorSummariesJa({ local, writer: summaryJaWriter, now, signal });
+    if (summaryJaEnabled && !summaryJaWriter) steps.summaryJa.status = 'needs_credentials';
+  }
   const exportedAt = now();
   const includePinFor = pinWriter ? collectorPinFilter(local) : undefined;
   const exported = await noahIntakeExport(local.db, exportedAt, { includePins: !!pinWriter, includePinFor });
@@ -67,8 +73,15 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
   });
   steps.selectedUseCases = selectedUseCases;
   if (pinWriter) addCollectorPins(local, snapshots, exported);
+  // 見つかった物の説明の日本語の 1 行。公開する束に付ける（前に訳した物は、変数が無効でも付け直す）。
+  if (!signal?.aborted) {
+    steps.summaryJaItems = await addCollectorSummariesJa({ local, snapshots, writer: summaryJaWriter, now, signal });
+    if (summaryJaEnabled && !summaryJaWriter) steps.summaryJaItems.status = 'needs_credentials';
+  }
   writeCollectorJson(join(directory, 'collection.json'), { snapshots });
   if (pinEnabled && ['needs_credentials', 'unavailable'].includes(steps.pins?.status)) errors.push({ source: 'pins', code: steps.pins.status });
+  if (summaryJaEnabled && ['needs_credentials', 'unavailable'].includes(steps.summaryJa?.status)) errors.push({ source: 'summary_ja', code: steps.summaryJa.status });
+  else if (summaryJaEnabled && steps.summaryJaItems?.status === 'unavailable') errors.push({ source: 'summary_ja', code: 'unavailable' });
   const sources = [...collectorSources(local.sql), ...feedStatus(local.sql)];
   for (const source of collectorSources(local.sql)) if (source.error_code) errors.push({ source: source.id, code: source.error_code });
   for (const [id, feed] of Object.entries(steps.feeds ?? {})) if (feed.status === 'invalid_response') errors.push({ source: id, code: feed.status });
@@ -83,7 +96,7 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
   return state;
 }
 
-export async function runCollector({ directory, watch = false, signal, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, onStatus = () => {}, wait = sleep, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter }) {
+export async function runCollector({ directory, watch = false, signal, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, onStatus = () => {}, wait = sleep, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter }) {
   const local = openCollectorStore(directory, { now });
   const network = fetcher ? null : createCollectorNetwork();
   const controller = new AbortController();
@@ -98,7 +111,7 @@ export async function runCollector({ directory, watch = false, signal, fetcher, 
   try {
     do {
       if (stop.aborted) break;
-      last = await collectAgents({ local, directory, fetcher: transport, now, budget, signal: stop, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter });
+      last = await collectAgents({ local, directory, fetcher: transport, now, budget, signal: stop, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter });
       if (leaseError) throw leaseError;
       onStatus(last);
       if (!watch || stop.aborted) break;
