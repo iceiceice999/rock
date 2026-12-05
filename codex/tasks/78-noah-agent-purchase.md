@@ -4,7 +4,7 @@
 
 ## 最初に確かめること
 
-Stripe の sandbox で、分配付き（destination charge）の後確定が通るか。通らない時は、支払い → 接続の確認 → 失敗なら自動で全額返金、の順にする。sandbox の受入は本人の Stripe アカウントが要る。
+自社アキラ決済の sandbox で、受取先登録 → 仮売上 → 接続確認 → 確定の順を300円Agentで通す。接続失敗は仮売上の取消を確認する。
 
 ## やること
 
@@ -42,3 +42,10 @@ Stripe の sandbox で、分配付き（destination charge）の後確定が通�
 - Chromeの390px・1280pxで、ローカルNoahホームの文字整形Agent、300円、購入履歴の「Agentに自動接続し、決済を確定しました」を確認。模擬決済で、接続の3リクエスト中は注文が未確定で、接続が成功した後に300円が確定。実際に動かしたローカルMCP Agentが文字整形を返した。テストでは接続失敗時の取消と、他人・未購入・返金済みの実行拒否も確認した。
 - 実Stripeサンドボックスでv2受取先の作成とStripe登録画面の表示を確認。テスト受取先の登録が未完了で分配権限が有効にならず、300円の実Checkout作成は `insufficient_capabilities_for_transfer`。実決済・実分配は登録完了後に受入する。
 - 検証コマンドは `node --experimental-strip-types --test tests/sky-stripe.test.mjs tests/sky-commerce.test.mjs tests/noah-marketplace-unified.test.mjs` と `npm run typecheck`、`npm run lint:product`、`npm run billing:check`、`npm run sky:check`。
+
+
+### 自社アキラ決済への切り替え
+
+- ローカルのテスト台帳とChromeで、テスト用受取先の登録、390px・1280pxのNoahホームから文字整形Agentの300円表示、購入とMCP自動接続後の確定を確認。確定前の台帳は未確定。確定後に購入権で文字整形を実行し、手数料30円・作者分270円を照合した。
+- API試験では二重確定の防止、他人の注文へのアクセス拒否、接続失敗の取消、期限切れ、返金後の実行拒否、Stripeテスト注文との分離を確認。実資金の決済・出金は未受入。
+- `npm run verify` は最新mainの `components/noah-shell.tsx` とWebセキュリティ検証記録のハッシュ不一致で停止。本変更の親と候補で当該ファイルのハッシュは同一。対象のテスト3本は70件合格。

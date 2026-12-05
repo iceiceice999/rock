@@ -232,7 +232,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       : activePackageIncluded ? <>
         <p className={packageNote}>このPackageは購入済みSIM/eSIMのサービス構成に含まれています。Eveへ依頼仕様として渡せます。実行先Agentは別途選び、Providerへ送る内容・見積・上限を確認してください。このPackage自体が選んだAgent上で実行できる保証はありません。</p>
         <Link className={packageAction} href={`/chat?view=work&package=${encodeURIComponent(activeSelection.packageKey)}`}>Eveでクラウド依頼を作る</Link>
-      </> : activeOffer ? <MarketplacePurchase key={activeSelection.packageKey} offer={activeOffer} mode={commerce.data?.mode ?? null}
+      </> : activeOffer ? <MarketplacePurchase key={activeSelection.packageKey} offer={activeOffer} mode={commerce.data?.mode ?? null} provider={commerce.data?.provider}
         compatible={Boolean(host && !registryHostMismatch(activeSelection.manifest.capabilities.executionTargets, host))} onOfferChanged={commerce.refresh} />
         : <>
           <p className={packageNote}>{commerce.loading ? '販売情報を確認しています。' : commerce.error ? '販売情報を取得できませんでした。購入履歴を確認するか、再度開いてください。' : 'Noahでの販売設定はありません。料金と利用方法は提供元の案内を確認してください。'}審査済みは実行・購入・自動接続の完了を意味しません。</p>
