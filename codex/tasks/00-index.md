@@ -188,8 +188,8 @@
 
 | 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 未着手 |
 
-| 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
+| 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | 未着手 |
 
-| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #189](https://github.com/iceiceice999/rock/pull/189) |
+| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
