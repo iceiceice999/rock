@@ -1,0 +1,27 @@
+/**
+ * この拡張が使うブラウザの API だけを、型つきで受ける。
+ * 全域の chrome の型は入れない（リポジトリのほかのコードに影響させないため）。
+ */
+type StorageArea = {
+  get(keys: string | string[]): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+};
+/** ブラウザが付ける送り主。url と frameId はブラウザが決めるので、ページは偽れない。 */
+export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
+type ChromeApi = {
+  storage: { local: StorageArea; session: StorageArea };
+  runtime: {
+    id: string;
+    onMessage: { addListener(listener: (message: unknown, sender: MessageSender, sendResponse: (response: unknown) => void) => boolean | void): void };
+    sendMessage(message: unknown): Promise<unknown>;
+    openOptionsPage(): Promise<void>;
+  };
+  tabs: {
+    query(query: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    get(tabId: number): Promise<{ id?: number; url?: string }>;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+  };
+  action: { setBadgeText(details: { text: string }): Promise<void>; setBadgeBackgroundColor(details: { color: string }): Promise<void> };
+};
+export const chrome = (globalThis as unknown as { chrome: ChromeApi }).chrome;

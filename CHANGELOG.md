@@ -1,6 +1,8 @@
 ## 2026-12-05
 
 - ココナラ・出典整理ツール・記事の無料版メーカーをNoahの通常の外部Agent一覧と共通詳細へ統合し、旧Tool URLを転送（task140、[PR #212](https://github.com/iceiceice999/rock/pull/212)）。
+- みんなの計算の Android の手順の task を、156（会社で受ける根拠）と番号がぶつかったため 172 に変えた（`codex/tasks/172-compute-pool-android.md`、PR #208）
+- Noah の Agent 一つ一つに、分野の色が付いたキャラクター（人・ロボット・動物・物）を Agent の id から自動で決める式と、その 6 秒のループ動画と GIF を本人の Mac で軽い蒸留モデル（FastMetal-1.3B-QAD）で作る道具・Mac に入れる道具・Agent を作る時のつなぎを足した。設計書は `docs/services/noah-agent-character.md`。本物のモデルでの生成はまだ 0 本で、Mac への導入は本人の許可待ち（task 150、[PR #210](https://github.com/iceiceice999/rock/pull/210)）。
 - 自分用Agentが文章整理や計画の下書きを頼まれたとき、Noahが文章用の実行先を選び、本人の依頼にモデルの成果を保存する仕様を追加（[PR #200](https://github.com/iceiceice999/rock/pull/200)）。
 
 - スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
@@ -9,6 +11,11 @@
 
 ## 2026-12-04
 
+- Noahの登録Agentを Noah の外でも使うための中核（どこでも自動入力: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き）と設計、PC の Chrome の拡張機能の試作（欄の下の候補・送らずに離れたフォームは確かめてから覚える）を追加。分かれた欄は組ごとに決め、番号の全体を小さな箱に入れない。iPhone・Android の部品は本人の回答の後（task157、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。
+- みんなの計算（参加型計算の作り直し）。計算枠の台帳・おすそわけ・みんなのタンク・ロットの配布・持ち主の違う端末2台の一致による検収・見本ロット・Mac/Linuxとブラウザーの参加プログラム・画面・受付を止めて片付ける `drain` と、eSIMから余りを送るまでの設計書を追加（`docs/noah/compute-pool-design.md`、試験44件と30人40台の模擬が合格。既定は閉、実機は未。ブランチ `claude/shared-compute-pool-20261204`、[PR #208](https://github.com/iceiceice999/rock/pull/208)）。
+- Agent の家系図の土台を作った（`lib/noah-lineage.ts`。今ある組み合わせの記録から、親・子・版をたどる。同じ記録からいつも同じ図。task 149 の一部、PR #207）
+- 人に見せるプロフィールカードの土台を作った（`lib/noah-profile-card.ts`。カードの入れ物の決まり・色の式・見る人ごとの形。登録情報を断る・公開した Agent だけを使う事を試験で確かめる。task 150 の一部、PR #206）
+- NoahのGitHubの発見（ai-agentタグ）は、1件の詳細・参照の応答で源全体がunavailableになり、確認が古い順の既知の候補が毎回先頭に来るため、1件で止まると止まり続ける作りだった。名前の変更・移転（3xx）・法的な非表示（451）・空のリポジトリ（409）はその1件だけを取り下げ、それ以外のHTTPの状態（5xxなど）で落ちた1件は飛ばして（取り下げず、次の回にもう一度確かめる）残りを続けるようにした。全部が落ちた時と、検索の一覧・通信の切断・時間切れ・制限は今までどおり源の失敗。源の失敗と飛ばした1件は、段とHTTPの状態か決まった形のエラー名だけを1行のJSONで実行ログに出す（URL・本文・鍵・例外の文は出さない）。収集機を手で回した実行（Run workflow）だけは、失敗の後で最大24時間待っている発見の源を今試し（制限の源は相手のRetry-Afterを守って待つ）、結果と要約に出す（直した後の確かめのため）。githubは12-01 18:36から毎回unavailableで、12-04 06:08から収集機の実行が毎回「失敗」になっているが、元の応答はログに無く、これが原因とは確定していない（[PR #201](https://github.com/iceiceice999/rock/pull/201)）。
 - 紹介の会社の規約から「会社で受けてよい根拠の文」を集め、A8.net ともしもアフィリエイトを根拠に足した（`lib/noah-business.ts` の `NOAH_COMPANY_BASIS`、事実は `lib/noah-steps.ts`。会社は紹介料だけ 0 → 170・本人が受ける 496 → 326。task 156、PR #205）
 - PC の Noah に、制限の少ないモデル（無検閲。Qwen3-4B-Instruct-2507 の拒否の向きを消した物）を足した。名前で選んだ時だけ・注意に同意した後だけ使える。自動で選ぶ所には出ない（`lib/noah-model-catalog.mjs`・`scripts/noah-model-manager.mjs`・`components/noah-models.tsx`。task 147、PR #204）。Pixel の Linux の入口は合格の候補が無く入れていない
 - 弁護士と税理士への質問を 1 枚にまとめた（`docs/noah/legal-questions.md`。14 個。定期便・会社で受ける形・支援・金融の紹介と転売・小さな道具の月額販売。元の文書ごとの対応の表つき。法律の答えではなく、聞くのは本人）（task 152）。
