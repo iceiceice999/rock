@@ -83,6 +83,7 @@ void test('Eve personal Agent uses the common storefront detail and keeps the ow
   assert.equal(page.find('h1', agent.name).length, 1);
   assert.equal(page.find('a', '使う').find(node => page.text(node) === '使う').props.href, '#noah-personal-use');
   assert.equal(page.find('h2', '使い方').length, 1);
+  assert.equal(page.find('a', '自分用Agentの一覧')[0].props.href, '/noah/engineering?personal=list');
   assert.equal(page.find('summary', 'ビルドに使ったモデル gpt-oss-20b').length, 1);
   assert.equal(page.text(page.find('pre')[0]), agent.build.instructions);
   await page.tick(0);

@@ -39,7 +39,6 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
     if (!view || agent?.id !== id) return <NoahDetailPending href={'/noah/engineering?personal=' + encodeURIComponent(id)} />;
     return <NoahGuidedDetail
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
-      breadcrumb={<Link href="/noah/engineering?personal=list">{t('自分用Agentの一覧')}</Link>}
       facts={[t('本人用')]}
       action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
       steps={[agent.input, t('依頼内容を確認する'), agent.outcome]}
@@ -48,6 +47,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>
         <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
           personal={{ id: agent.id, input: agent.input, ownerScope: view.ownerScope }} />
+        <Link className={detail.back} href="/noah/engineering?personal=list">{t('自分用Agentの一覧')}</Link>
       </div>}
     >
       <dl className={detail.personalCriteria}><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
