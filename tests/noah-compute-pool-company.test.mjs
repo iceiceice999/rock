@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createCompanyBacklog } from '../lib/noah-company-backlog.ts';
+import { noahToolSha256 } from '../lib/noah-form.ts';
+import { createNoahShelfStore } from '../lib/noah-shelf-store.ts';
+import { familyId, hostOf, OPEN, uuid, world } from './fixtures/noah/connect-world.mjs';
+import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
 import { decideExecutionPlacement } from '../lib/sky-company-order.ts';
 import { POOL_SYSTEM, readPoolConfig } from '../lib/noah-compute-pool-config.ts';
 import { poolUtilization } from '../lib/noah-compute-pool-store.ts';
@@ -371,4 +376,57 @@ void test('30 owners and 40 devices: company work raises utilization without del
   );
   assert.equal(withCompany.companyMetrics.companyWaitingLots, 0);
   assert.ok(withCompany.companyMetrics.companyMintedLastDay >= 1_700);
+});
+
+void test('backlog pumps only public shelf promises and reuses the normalized input hash', async (t) => {
+  const owner = 'local-company-shelf-reviewer';
+  const env = { ...OPEN, NOAH_SHELF_PUBLIC: 'true' };
+  const definition = tool('lookup', true, {
+    description: 'Looks up a player.',
+    inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string', maxLength: 200 } } },
+  });
+  const server = mcpServer({ tools: [definition], call: () => ({ content: [{ type: 'text', text: 'Fixture answer' }] }) });
+  const shelfWorld = await world(t, { [hostOf(1)]: server }, { reviewers: [owner], env });
+  const pending = [];
+  const reviewer = shelfWorld.as(owner, { waitUntil: work => pending.push(work) });
+  const connectionId = uuid(1);
+  assert.equal((await reviewer.connect(familyId(1), connectionId)).body.state, 'connected');
+  const toolSha256 = await noahToolSha256({
+    name: definition.name, description: definition.description,
+    inputSchema: definition.inputSchema, readOnly: true,
+  });
+  assert.equal((await reviewer.ask({
+    id: uuid(101), connectionId,
+    form: { tool: 'lookup', toolSha256, input: { query: 'Local fixture' } },
+    screen: 'narrow',
+  })).status, 202);
+  await Promise.all(pending);
+
+  const publicPromise = '選手の名前から記録の要点を返します。';
+  const card = { schema: 'noah-package/1', id: 'pkg:public-test', shelf: 'earn', topic: 'research',
+    title: '選手を調べる', promise: publicPromise, give: '選手の名前', get: '記録の要点',
+    have: ['topic'], want: 'summary', position: 10,
+    steps: [{ ref: { kind: 'family', familyId: familyId(1), tool: 'lookup' }, consumes: ['topic'], produces: 'summary', ownerMinutes: 1 }],
+    checks: [{ id: 'has-answer', text: '答えが返る', judge: 'rule' }], status: 'draft', revision: 1,
+  };
+  const shelf = createNoahShelfStore({ db: shelfWorld.f.db, now: shelfWorld.f.time });
+  await shelf.put(card, null);
+  assert.equal((await shelf.verify(owner, card.id, 1)).listed, true);
+  await shelf.put({ ...card, id: 'pkg:public-copy-test', position: 11 }, null);
+  assert.equal((await shelf.verify(owner, 'pkg:public-copy-test', 1)).listed, true);
+  await shelf.put({ ...card, id: 'pkg:draft-test', promise: '公開前の下書きです。', position: 12 }, null);
+
+  const app = poolApp(t, { companyEnabled: true, companyMintDaily: 100, companyBacklogMax: 4, newHostCanaries: 0 });
+  const now = app.f.time();
+  await app.store.mintCompany(100, 'public-shelf-fixture', now);
+  const deps = { db: shelfWorld.f.db, submitCompany: app.store.submitCompany };
+  const hidden = createCompanyBacklog({ ...deps, env: { ...env, NOAH_INTAKE_PUBLIC: 'false' } });
+  assert.deepEqual(await hidden.pumpCompanyBacklog(now), { submitted: 0, already: 0, stopped: 'disabled' });
+  const backlog = createCompanyBacklog({ ...deps, env });
+  assert.deepEqual(await backlog.pumpCompanyBacklog(now), { submitted: 1, already: 0, stopped: null });
+  assert.deepEqual(await createCompanyBacklog({ ...deps, env }).pumpCompanyBacklog(now), { submitted: 0, already: 1, stopped: null });
+  const worker = await app.join('local-company-participant');
+  const { leases } = await worker.claim(4);
+  assert.equal(leases.length, 1);
+  assert.deepEqual(leases[0].input, { docs: [publicPromise] });
 });
