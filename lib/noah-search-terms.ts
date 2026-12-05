@@ -9,7 +9,9 @@
  * 2. よく頼まれる日本語の語を、英語の語幹にも広げる（「画像」→ image・photo・picture）。元の日本語でも当てる。
  * 3. 空白の無い日本語（「画像生成」「猫の画像」）は、辞書の語を長い順に拾う。拾えた時は、助詞などの残りを捨てる。
  * 4. 英語の語は、簡単な語尾を落とした語幹で当てる（translation・translator・translate は同じ物に当たる）。
+ * 5. 「エロ系」は、語の意味で読む（2026-12-04。下の SENSES）。
  */
+import { noahAdultSearchText } from './noah-adult.ts';
 
 const FREELANCE_APPLICATION_TERMS = ['案件応募', '案件に応募', 'submit a proposal', 'submit proposals', 'place a bid', 'place_bid'];
 const PRODUCT_LISTING_TERMS = ['商品出品', '商品を出品', 'publish listings', 'publish_offer', 'create listings', 'list products'];
@@ -199,16 +201,33 @@ export function noahSearchTerms(query: string): string[][] {
 }
 
 /**
+ * 語の意味で読む組（2026-12-04）。「エロ系」は、見張りの道具（NSFW detection）と、成人向けの根拠が年齢・版の意味でしか無い文
+ * （成人の ADHD・성인 ADHD・adultos mayores・Node 18+）には当てない。前は「adult」「18+」「成人向け」の文字だけで当て、成人の ADHD の
+ * 自己チェックの Agent が出ていた（Codex のチャット 47、2026-12-01）。決まりは lib/noah-adult.ts（収集機の札・18 歳の区切りと同じ）。
+ */
+const SENSES: Readonly<Record<string, (text: string) => string | null>> = { エロ系: noahAdultSearchText };
+
+/**
  * 組の並びから、文に当たるかを返す関数を作る（正規表現は 1 回だけ作る）。文は小文字にして渡す。
  * 英数字だけの短い語は、語の切れ目で当てる: 3 文字までは語全体（tax は syntax に当てない。cat は catalog に当てない）、
  * 5 文字までは語の頭（map は roadmap に当てない）。それより長い語と日本語は、文の中のどこでも当てる。
  */
 export function noahSearchMatcher(groups: string[][]): (text: string) => boolean {
   const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const compiled = groups.filter((group) => group.length).map((group) => group.map((word) => {
-    if (!/^[a-z0-9 -]+$/.test(word) || word.length > 5) return (text: string) => text.includes(word);
-    const pattern = word.length <= 3 ? new RegExp(`(^|[^a-z0-9])${escape(word)}(s|es)?([^a-z0-9]|$)`) : new RegExp(`(^|[^a-z0-9])${escape(word)}`);
-    return (text: string) => pattern.test(text);
-  }));
-  return (text) => compiled.every((group) => group.some((test) => test(text)));
+  const compiled = groups.filter((group) => group.length).map((group) => {
+    const tests = group.map((word) => {
+      if (!/^[a-z0-9 -]+$/.test(word) || word.length > 5) return (text: string) => text.includes(word);
+      const pattern = word.length <= 3 ? new RegExp(`(^|[^a-z0-9])${escape(word)}(s|es)?([^a-z0-9]|$)`) : new RegExp(`(^|[^a-z0-9])${escape(word)}`);
+      return (text: string) => pattern.test(text);
+    });
+    const sense = Object.hasOwn(SENSES, group[0]) ? SENSES[group[0]] : undefined;
+    if (!sense) return (text: string) => tests.some((test) => test(text));
+    // 語が 1 つも当たらない文は、前と同じく当てない。意味で読み直すのは、語が当たった文だけ（一覧の全件を毎回読み直さない）。
+    return (text: string) => {
+      if (!tests.some((test) => test(text))) return false;
+      const read = sense(text);
+      return read !== null && tests.some((test) => test(read));
+    };
+  });
+  return (text) => compiled.every((group) => group(text));
 }
