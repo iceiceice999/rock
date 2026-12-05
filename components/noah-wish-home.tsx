@@ -73,7 +73,7 @@ export function useNoahWishStore(): [NoahWishState, (change: (state: NoahWishSta
 }
 
 /** 言う・書く所。声は、端末の中だけで文字にする。使えないブラウザでは、文字の欄へ移って、キーボードのマイクを使ってもらう。 */
-function WishForm({ question, hint = '甘いもの食べたい', onSubmit }: { question?: string; hint?: string; onSubmit: (text: string) => void }) {
+function WishForm({ inputId, question, hint = '甘いもの食べたい', onSubmit }: { inputId?: string; question?: string; hint?: string; onSubmit: (text: string) => void }) {
   const [text, setText] = useState(''), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null), stop = useRef<(() => void) | null>(null), heard = useRef('');
   useEffect(() => () => stop.current?.(), []);
@@ -109,7 +109,7 @@ function WishForm({ question, hint = '甘いもの食べたい', onSubmit }: { q
   }
   return <form className={styles.form} onSubmit={submit} data-listening={listening ? '' : undefined}>
     <div className={styles.field}>
-      <input ref={input} type="text" name="wish" value={text} onChange={(event) => setText(event.target.value)} maxLength={400} autoComplete="off" enterKeyHint="go"
+      <input ref={input} id={inputId} type="text" name="wish" value={text} onChange={(event) => setText(event.target.value)} maxLength={400} autoComplete="off" enterKeyHint="go"
         aria-label={question ?? 'ほしい物・やりたい事'} placeholder={listening ? '聞いています…' : question ?? hint} />
       <button type="button" className={styles.mic} onClick={() => void speak()} aria-pressed={listening} aria-label={listening ? '聞くのを止める' : '声で言う'}>
         {listening ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
@@ -188,7 +188,7 @@ export function NoahWishHero({ compact = false, children }: {
       <h2 id="noah-wish-title">なにが ほしい？</h2>
       <p>話すか、書くだけ。Noah の係が名乗り出ます。</p>
     </div>
-    <WishForm onSubmit={go} />
+    <WishForm inputId="noah-wish-input" onSubmit={go} />
     {chips.length > 0 && <ul className={styles.chips} aria-label="今の時間の例">
       {chips.map((chip) => <li key={chip}><Link href={noahWishHref(chip)}>{chip}</Link></li>)}
     </ul>}
