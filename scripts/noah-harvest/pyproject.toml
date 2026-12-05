@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noah-harvest"
+version = "0.1.0"
+description = "埋もれた合法エージェントを集め、安全・品質ゲートに通して系統付きで Noah カタログに登録するパイプライン"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
+[project.scripts]
+noah-harvest = "harvest.cli:main"
+
+[tool.setuptools]
+packages = ["harvest", "harvest.sources", "harvest.gate"]
