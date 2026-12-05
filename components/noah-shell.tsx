@@ -18,7 +18,7 @@ import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
 import { noahManagementGroups } from './noah-management-groups';
-import { noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
@@ -70,7 +70,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const gridHome = isTimeline;
   const publicStore = effectiveMode === 'public';
   const brandName = publicStore ? 'Nöah' : 'Noah';
-  const profileHref = publicStore && !preview ? noahManagementHref('cloud', 'profile') : `${base}/profile`;
+  const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
@@ -102,7 +102,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         </>}
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
-  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。ほかの画面では、今までどおり Enter で探す。
+  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。
   function liveSearch(value: string, composing: boolean) {
     if (!gridHome || composing || typeof window.setTimeout !== 'function') return;
     window.clearTimeout(liveSearchTimer.current);
@@ -135,8 +135,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        <search className={styles.gridSearchSlot}>{searchForm}</search>
-        {publicStore && <>
+        {gridHome && <search className={styles.gridSearchSlot}>{searchForm}</search>}
+        {publicStore && gridHome && <>
           <button type="button" className={styles.mobileStoreSearch} aria-label={t('Agentを探す')} popoverTarget={storeSearchId}><Search size={21}/></button>
           <search popover="auto" id={storeSearchId} className={styles.storeSearchPanel}>{searchForm}</search>
         </>}
@@ -146,9 +146,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
-        <Link href={base} onClick={goHome}><Home size={20} aria-hidden="true"/>{t('ホーム')}</Link>
-        <button type="button" popoverTarget={storeSearchId}><Search size={20} aria-hidden="true"/>{t('検索')}</button>
-        <Link href={noahManagementHref('store', 'saved', { tab: 'boards' })}><Bookmark size={20} aria-hidden="true"/>{t('保存')}</Link>
+        <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>
+        <button type="button" popoverTarget={storeSearchId}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
+        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存済み')}</span></Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>

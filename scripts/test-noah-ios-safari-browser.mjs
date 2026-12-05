@@ -33,9 +33,9 @@ try {
       const url = new URL(request.url());
       if (url.origin === 'https://safari-extension.example.test') {
         const file = url.pathname.slice(1);
-        assert.ok(['popup.html', 'popup.js', 'popup.css', 'icon.png'].includes(file));
+        assert.ok(['popup.html', 'popup.js', 'popup.css', 'icon.png', 'connection-background.jpg'].includes(file));
         const body = await readFile(join(bundle, file));
-        const contentType = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png' }[file.split('.').at(-1)];
+        const contentType = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg' }[file.split('.').at(-1)];
         return route.fulfill({ body, contentType });
       }
       if (url.origin === 'https://avoado.si') {
@@ -110,7 +110,10 @@ try {
       };
     });
     await tab.goto(profile);
+    const background = popup.waitForResponse(response => response.url().endsWith('/connection-background.jpg') && response.ok());
     await popup.goto(popupURL);
+    await background;
+    assert.match(await popup.locator('main').evaluate(element => getComputedStyle(element).backgroundImage), /connection-background\.jpg/);
     const power = popup.getByRole('switch', { name: '相棒との接続' });
     await popup.getByRole('switch', { checked: false }).waitFor();
     await popup.waitForFunction(() => document.querySelector('#power img').naturalWidth > 0);
@@ -134,6 +137,8 @@ try {
     assert.equal(posted, 2);
     await tab.goto(external);
     await popup.reload();
+    await popup.getByRole('button', { name: 'Noahで入れる' }).waitFor();
+    assert.equal(await popup.locator('main').evaluate(element => getComputedStyle(element).backgroundImage), 'none');
     await popup.getByRole('button', { name: 'Noahで入れる' }).click();
     await popup.getByText(/4項目を入力しました/).waitFor();
     for (const [field, value] of Object.entries(contact)) {

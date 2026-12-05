@@ -1,6 +1,29 @@
 ## 2026-12-05
 
-- main の検査を通るように戻した（2）。ea1a4be7（iPhone の Safari とアプリの自動入力）のあと main で落ちていた 2 つを直した。① SPIDER / secrets: 試験の台本 `scripts/test-noah-ios-safari-browser.mjs` の作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。② verify の sky の確かめ: `toolkits/noah-ios-autofill/` の置き場所を `docs/structure/04` に書いた（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した（ToolKit の置き場所は main の 02f5d0cf4 が書いたので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- NoahホームのOllamaで準備した対応モデルをEveのビルド候補に加え、書き出した相談JSONから設計案を開けるようにした（task 130、mainへ直接反映）。
+- みんなの計算: 寝ている間の参加を広げる案7つ（朝まで便・iPhoneのおやすみ時計・引き出しのスマホ・同意をプランと明細に・生活の時間の差・Macが自分で起きる・眠らない端末）を、設計の 7.8 と 13章の16〜21 に案として足した（`docs/noah/compute-pool-design.md`、main への直接反映）。
+- Noahの全画面ロードで花形ロゴを中央に揃え、オフライン画面の中央に「Nöah · オフラインです」を表示（task 100、mainへ直接反映）。Chromeの390px・1280pxで確認し、読み込み・オフライン関連10試験が成功。
+- Android版Nöahの接続画面にiPhoneと同じ写真を追加。Pixel 10のプレビュー版で背景と接続切り替えを確認（task 157、mainへ直接反映）。
+- Noahの街角アンケートが不完全な応答を受けたとき、ホーム内で再読み込みを案内するように修正（task 140、mainへ直接反映）。
+- Noahのホームに街角アンケート「このモーター使う？」を追加し、Noahで配布する版の詳細に日別・7日／30日のダウンロード推移を表示（task 140、mainへ直接反映）。
+- ココナラ・出典整理・記事の無料版メーカーを通常の外部Agent一覧と共通詳細へ統合。既存URLから転送し、利用欄とEveの候補を引き継ぐ（PR #212 の変更を main へ直接反映）。
+- Noahの検索結果を高さの異なるカードの一覧に揃え、390pxで2列、1280pxで5列を目安に表示する（task 140、mainへ直接反映）。
+- Noahの共通ヘッダーの検索欄をホームに限定（task 140、mainへ直接反映）。
+- Noahの利用状況とクラウドを共通の管理画面に統合。プロフィールと残量表示から同じ画面を開く（task 150、mainへ直接反映）。
+- Noahの本人用プロフィールにココナラなどの公開Toolを選んで載せる機能を追加し、取得できた自作Agentと表紙を表示する（task 150、mainへ直接反映）。
+- Noahの検索の「おすすめ順」に、興味タグと同意後の利用履歴を反映し、一覧に設定を追加（task 140、mainへ直接反映）。
+- iPhoneのNöah接続画面の背景に本人のスクリーンセーバー写真を追加。iOS 18.5シミュレーターのSafariで確認（task 157、mainへ直接反映）。
+- iPhoneの自動入力設定とSafari拡張の表示名を「Nöah」に統一。iOS 18.5シミュレーターで両方の表示を確認（task 157、mainへ直接反映）。
+- Noahの本人用プロフィールと外部向け公開プロフィールからヘッダーの検索欄を外した（task 150、mainへ直接反映）。
+- Androidの接続管理を中央の会社ロゴに統一し、端末に表示されるアプリ名とサービス名を「Nöah」に更新（task 157、mainへ直接反映）。
+- Noahの相棒をAndroid標準の自動入力に接続。Pixel 10で外部サイトと別アプリの試験用登録欄を確認（task 157、mainへ直接反映）。
+- Eveの相談からAgentを作るとき、設計内容に合うLLMでAgentの実行手順をビルドし、使用モデルと手順をAgent詳細に表示する（task 130、mainへ直接反映）。
+- Noahスマホ版ホームのヘッダーをセーフエリア下60pxに揃え、下部3ボタンを60×60px、間隔8px、下端は33pxまたはセーフエリアに調整（task 129、mainへ直接反映）。
+- みんなの計算: 参加をアプリにし、iPhone・Macはコントロールセンター、Androidはクイック設定のタイルでオン・オフする設計を足した。寝ている間の参加と時差のシェアの案と、本人に決めてもらう事（13章の10〜15）も足した。作業は task 173（iPhone）・174（Mac）と task 172 の追記（`docs/noah/compute-pool-design.md`・`docs/structure/07-decisions-from-minutes.md`・`codex/tasks/172〜174`、main への直接反映）。
+- Noahのプロフィールで、人物と大見出し、作成したAgent、利用状況・クラウドの4タブをこの順に表示するようにした（task 150、mainへ直接反映）。
+- Noahの右上メニューから「Agent管理」を外し、利用状況・クラウドの本人用プロフィールへ統合。旧管理URLを転送し、本人確認後に管理項目を表示する（task 140・150、mainへ直接反映）。
+- ブラウザで確認できる作業更新のたびに、外部ブラウザで対象ページを再読み込みして反映を確かめる手順を追加（`AGENTS.md`、`.cursor/rules/task-git-workflow.mdc`）。
 - NoahのiPhone用Safari拡張に、中央の会社ロゴで相棒との連携を接続・解除するボタンを追加。iOS 18.5シミュレーターで切り替えを確認（task 157、mainへ直接反映）。
 - Eveの相談から自分用Agentを作るときに、設計の用途に応じてクラウドLLMを選び、Agent詳細・実行・利用記録に引き継ぐ（task 130、mainへ直接反映）。
 - Noahの右上にプロフィール写真と残量リングを組み合わせた共通メニューを追加。写真はプロフィール編集で保存し、初期表示は相棒。言語は共通メニューから変更できる（task 129・150、mainへ直接反映）。

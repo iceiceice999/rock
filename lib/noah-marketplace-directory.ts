@@ -1,7 +1,9 @@
 import { catalog } from './catalog.ts';
+import { noahExternalToolHref } from './noah-page-routes.ts';
 import { skyAiMarketplaceEntries } from './sky-ai-marketplace.ts';
 import { noahCardIdentity, noahProjectUrl, type DirectoryEntry } from './noah-agent-directory.ts';
 import { noahPinShape, noahPinTopic } from './noah-pins.ts';
+import { releaseAgentId } from './noah-release-contract.mjs';
 import { noahReleaseCoverUrl } from './noah-cover.ts';
 import type { StoredSkyToolPackage } from './sky-tool-package-store.ts';
 
@@ -13,8 +15,15 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
       users: 0, oneTap: false, savedIn: [], external: true, topic: noahPinTopic(name, summary), shape: noahPinShape(id) },
   });
   for (const tool of catalog) {
-    const entry = base(`market:tool:${tool.id}`, tool.name, tool.description, 'Noah');
-    entry.card.marketplace = { kind: 'tool', key: tool.id, label: tool.status === 'ready' ? '利用条件を確認' : '導入候補' };
+    const href = noahExternalToolHref(tool.id);
+    const entry = base(`market:tool:${tool.id}`, tool.name, tool.description, href ? 'Mr.' : 'Noah');
+    if (href) {
+      entry.card.href = href;
+      entry.card.host = new URL(tool.source).hostname;
+      entry.collectionSources = ['github'];
+    } else {
+      entry.card.marketplace = { kind: 'tool', key: tool.id, label: tool.status === 'ready' ? '利用条件を確認' : '導入候補' };
+    }
     entries.set(entry.card.id, entry);
   }
   for (const model of skyAiMarketplaceEntries) {
@@ -40,6 +49,9 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
     const prior = projectId ? entries.get(projectId) : undefined;
     const entry = prior ? { ...prior, card: { ...prior.card } } : base(`market:package:${manifest.id}`, manifest.name, manifest.summary, manifest.developer.displayName);
     // Keep the source identity and saves, but render the same approved version as the detail.
+    entry.recommendationTags = [...(prior?.recommendationTags ?? []), ...manifest.fund.categories, ...(manifest.fund.tags ?? [])];
+    const executionId = releaseAgentId(row.manifestSha256);
+    if (executionId) entry.executionIds = [executionId];
     entry.card.name = manifest.name;
     entry.card.summary = manifest.summary;
     entry.card.provider = manifest.developer.displayName;

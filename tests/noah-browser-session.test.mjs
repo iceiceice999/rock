@@ -47,9 +47,15 @@ void test('browser capability never grants admin, account, payment, local runner
   const sessions = createNoahBrowserSessions(keyset()), cookie = (await sessions.issue(request())).split(';')[0];
   for (const [path, methods] of [
     ['/api/noah/profile', ['GET', 'POST']], ['/api/noah/profile/companion', ['GET', 'POST']], ['/api/noah/ask/id', ['GET', 'POST']],
-    ['/api/noah/intake', ['GET']], ['/api/noah/boards', ['GET', 'POST']],
+    ['/noah/manage/cloud', ['GET']], ['/api/noah/intake', ['GET']], ['/api/noah/boards', ['GET', 'POST']],
     ['/api/noah/connect/id/tools', ['GET']], ['/api/noah/registration', ['GET', 'POST']],
   ]) for (const method of methods) assert.ok(await sessions.authenticate(request(path, { method, cookie })));
+  const coverPath = '/api/noah/agents/00000000-0000-4000-8000-000000000001/cover';
+  assert.ok(await sessions.authenticate(request(coverPath, { cookie })));
+  for (const method of ['POST','DELETE']) await assert.rejects(() => sessions.authenticate(request(coverPath, { method, cookie })), /UNAUTHORIZED/);
+  assert.equal(noahBrowserRequestAllowed(request('/api/noah/agents/not-an-id/cover')), false);
+  await assert.rejects(() => sessions.authenticate(request('/noah/manage/cloud')), /UNAUTHORIZED/);
+  assert.equal(noahBrowserRequestAllowed(request('/noah/manage/cloud', { method: 'POST', cookie })), false);
   for (const path of ['/api/noah/intake/import', '/api/noah/intake/tick', '/api/noah/review', '/api/noah/publisher', '/api/noah/runner', '/api/noah/profile/other', '/api/noah/registration/worker', '/api/account', '/api/work-jobs', '/api/esim/orders', '/api/billing']) {
     for (const method of ['GET', 'POST', 'DELETE']) {
       assert.equal(noahBrowserRequestAllowed(request(path, { method })), false);
@@ -90,6 +96,19 @@ void test('continuous work retains browser ownership and does not grant the sche
     for (const method of ['GET', 'POST']) await assert.rejects(() => sessions.authenticate(request(path, { method, cookie })), /UNAUTHORIZED/);
   }
   await assert.rejects(() => sessions.authenticate(request('/api/noah/oauth/callback/registered-provider', { method: 'POST', cookie })), /UNAUTHORIZED/);
+});
+
+void test('recommendation settings use the same browser owner as discovery and require same-origin writes', async () => {
+  const sessions = createNoahBrowserSessions(keyset());
+  const cookie = (await sessions.issue(request())).split(';')[0];
+  const owner = await sessions.authenticate(request('/api/noah/discover', { cookie }));
+  for (const path of ['/api/noah/feed', '/api/noah/recommendations']) {
+    assert.equal(await sessions.authenticate(request(path, { cookie })), owner);
+    assert.equal(await sessions.authenticate(request(path, { cookie, method: 'PUT' })), owner);
+    await assert.rejects(() => sessions.authenticate(request(path, { method: 'PUT' })), /UNAUTHORIZED/);
+    await assert.rejects(() => sessions.authenticate(request(path, { cookie, method: 'PUT', origin: 'https://attacker.test' })), /ORIGIN/);
+    await assert.rejects(() => sessions.authenticate(request(path, { cookie, method: 'POST' })), /UNAUTHORIZED/);
+  }
 });
 
 void test('expiry and signing-key rotation preserve boundaries and renew the same owner', async () => {
@@ -185,6 +204,11 @@ void test('real Workers requestUser accepts only the signed Noah cookie and reta
   const created = await mf.dispatchFetch(`${ORIGIN}/api/noah/session`, { method: 'POST', headers: { Origin: ORIGIN } });
   assert.equal(created.status, 200); const cookie = cookieOf(created);
   const read = await mf.dispatchFetch(`${ORIGIN}/api/noah/profile`, { headers: { Cookie: cookie } }); assert.equal(read.status, 200); assert.deepEqual(await read.json(), { browser: true });
+  const ownerPanel = `${ORIGIN}/noah/manage/cloud?view=agents&owner=someone-else`;
+  const management = await mf.dispatchFetch(ownerPanel, { headers: { Cookie: cookie } });
+  assert.equal(management.status, 200);
+  assert.deepEqual(await management.json(), { browser: true });
+  assert.equal((await mf.dispatchFetch(ownerPanel)).status, 401);
   for (const path of ['/api/noah/review', '/api/account', '/api/esim/orders']) assert.equal((await mf.dispatchFetch(`${ORIGIN}${path}`, { headers: { Cookie: cookie } })).status, 401);
   assert.equal((await mf.dispatchFetch(`${ORIGIN}/api/noah/profile`, { headers: { Cookie: `${NOAH_BROWSER_COOKIE}=tampered` } })).status, 401);
 });

@@ -13,5 +13,5 @@ await Promise.all([
   build({ ...shared, entryPoints: [join(source, 'popup.ts')], format: 'esm' }),
   build({ ...shared, entryPoints: [join(source, 'pair.ts'), join(source, 'form.ts')], format: 'iife' }),
 ]);
-await Promise.all(['manifest.json', 'popup.html', 'popup.css'].map(name => cp(join(source, name), join(output, name))));
+await Promise.all(['manifest.json', 'popup.html', 'popup.css', 'connection-background.jpg'].map(name => cp(join(source, name), join(output, name))));
 await cp(join(root, '../../public/brand/noah-icon-v2.png'), join(output, 'icon.png'));

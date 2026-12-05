@@ -38,7 +38,7 @@ function readHi(key: string): number {
 }
 
 /**
- * 全画面の読み込み中に出す画面。上に「Noah」、その下で点のトラのスケボーゲーム。
+ * オフライン時に出す画面。上に「Nöah」、その下で点のトラのスケボーゲーム。
  * 見本: design/references/components/noah-tiger-loading.html / noah-tiger-loading-hard.html
  */
 export default function NoahTigerLoading({ offline = false, preset = NOAH_TIGER_ACTIVE }: { offline?: boolean; preset?: NoahTigerPreset }) {
@@ -47,7 +47,7 @@ export default function NoahTigerLoading({ offline = false, preset = NOAH_TIGER_
   return (
     <div className={styles.screen}>
       <span className={styles.brand} aria-hidden={offline ? undefined : true}>
-        Noah{offline && <> · {t('オフラインです')}</>}
+        Nöah{offline && <> · {t('オフラインです')}</>}
       </span>
       <NoahTigerGame preset={preset} />
       <p className={styles.hint}>

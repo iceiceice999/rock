@@ -9,21 +9,22 @@ import { NoahPinMotion } from './noah-art-motion';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
-export function NoahProfileHero({ displayName, avatar, companionImage, homeHref = '/noah', shared = false, embedded = false, children }: {
-  displayName?: string; avatar?: string; companionImage?: string; homeHref?: string | null; shared?: boolean; embedded?: boolean; children?: ReactNode;
+export const noahPortfolioPortrait = '/brand/noah-portfolio-silhouette.webp';
+
+export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', shared = false, children }: {
+  displayName?: string; avatar?: string; homeHref?: string | null; shared?: boolean; children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
-  const Heading = embedded ? 'h2' : 'h1';
   return <header className={styles.profileHeader} data-noah-portfolio-hero>
     {homeHref && <Link className={styles.homeLink} href={homeHref} aria-label={t('ホーム')}>
       <Image src="/brand/noah-icon-v2.png" width={28} height={28} alt="" unoptimized />
     </Link>}
-    <Heading className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">{t('作品一覧')}</span></Heading>
-    <div className={styles.avatar} data-portrait={avatar ? '' : undefined} data-companion={!avatar && companionImage ? '' : undefined} aria-hidden="true">
+    <h1 className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></h1>
+    <div className={styles.avatar} data-portrait={avatar ? '' : undefined} aria-hidden="true">
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */
         <img src={avatar} alt="" />
-      ) : <Image src={companionImage ?? "/brand/noah-portfolio-silhouette.webp"} width={768} height={768} alt="" unoptimized />}
+      ) : <Image src={noahPortfolioPortrait} width={768} height={768} alt="" unoptimized />}
     </div>
     {displayName && <p className={styles.profileName} dir="auto">{displayName}</p>}
     {children && !shared && <div className={styles.profileIdentity}>{children}</div>}
@@ -34,18 +35,18 @@ export function NoahProfileAgentGrid({ agents, shared = false }: { agents: Profi
   const { t } = useNoahLocale();
   return <ul className={styles.profileAgentGrid}>
     {agents.map(agent => {
-      const { id, name, summary, href, cover, published } = agent;
+      const { id, name, summary, href, cover, published, catalogTool } = agent;
       const video = profileAgentCharacterVideo(agent);
-      const description = summary && <span className={styles.projectSummary} dir="auto">{summary}</span>;
+      const fallback = <span className={styles.projectPoster}>{summary || name}</span>;
       return <li key={id} data-agent-pin-id={id}>
         <Link href={href} prefetch={false} className={styles.portfolioProject}>
-          <h3 dir="auto">{name}</h3>
-          {cover || video ? (
-            <span className={styles.projectCover} data-character-art={cover ? 'cover' : 'video'}>
-              <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video} fallback={description || <></>} />
-            </span>
-          ) : description}
-          {!shared && <span className={styles.projectStatus}>{t(published ? '掲載中' : '自分だけに表示')}</span>}
+          <h3 dir="auto">{catalogTool ? t(name) : name}</h3>
+          <span className={styles.projectCover} data-character-art={cover ? 'cover' : video ? 'video' : 'poster'} aria-hidden="true">
+            <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video}
+              fallback={catalogTool && !cover && !video ? undefined : fallback} />
+          </span>
+          {summary && <span className={styles.projectSummary} dir="auto">{summary}</span>}
+          {!shared && <span className={styles.projectStatus}>{t(catalogTool ? '掲載作品' : published ? '掲載中' : '自分だけに表示')}</span>}
         </Link>
       </li>;
     })}

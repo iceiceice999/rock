@@ -63,6 +63,27 @@ await test('review matches exact code; verified free distribution retains snapsh
   assert.equal((await f.download(p)).status,409,'recheck after reading storage');
   assert.equal((await f.download(p,'alice')).status,200,'author retains their own version');
 });
+await test('download tracking runs for verified GET responses after the final entitlement check', async t => {
+  const f = await fixture(t);
+  const p = (await (await f.save()).json()).package;
+  const tracked = [];
+  const release = createNoahReleaseApi({
+    db: f.db, bucket: f.bucket, authenticate: f.authenticate, mode: 'test',
+    recordDownload: digest => tracked.push(digest),
+  });
+  assert.equal((await f.download(p, 'alice', release)).status, 200);
+  assert.deepEqual(tracked, []);
+  await f.review(p);
+  assert.equal((await release.download(new Request(origin + '/source?manifest=' + p.manifestSha256, {
+    method: 'HEAD', headers: { 'test-owner': 'bob' },
+  }), p.packageKey)).status, 200);
+  assert.deepEqual(tracked, []);
+  assert.equal((await f.download(p, 'bob', release)).status, 200);
+  assert.deepEqual(tracked, [p.manifestSha256]);
+  f.onGet(() => f.sqlite.prepare("UPDATE sky_tool_packages SET status='revoked' WHERE package_key=?").run(p.packageKey));
+  assert.equal((await f.download(p, 'bob', release)).status, 409);
+  assert.deepEqual(tracked, [p.manifestSha256]);
+});
 await test('paid artifact access follows the exact buyer, reviewed version and payment mode, and fails after refund',async t=>{
   const f=await fixture(t);f.body.manifest.pricing.model='usage';
   const p=(await(await f.save()).json()).package;await f.review(p);

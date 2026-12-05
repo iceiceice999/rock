@@ -175,6 +175,7 @@
 @media (prefers-reduced-motion: reduce) {
   .usageDialFill { transition: none; }
 }
+.gridTopbar[data-detail-header] .gridBrand { margin-inline-end: auto; }
 .gridSearchSlot { flex: 1; min-width: 0; }
 .gridSearch {
   display: flex;
@@ -294,9 +295,6 @@
 :is(.content, .gridBody):is(.content, .gridBody) :global(.sky-post-save) { min-width: 44px; min-height: 44px; }
 @media (max-width: 600px) {
   .content :global([data-noah-embedded] .rock-main) { padding: 16px; }
-  .gridTopbar[data-detail-header] .gridSearchSlot { display: none; }
-  .gridTopbar[data-detail-header] .mobileStoreSearch { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; }
-  .gridTopbar[data-detail-header] .gridBrand { margin-inline-end: auto; }
 }
 
 .gridTopbar { border-bottom:1px solid var(--noah-theme-line, #ededf2); max-width:1220px; margin-inline:auto; padding-inline:clamp(16px,3vw,42px); }
@@ -367,9 +365,6 @@
 }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .accountTrigger):hover { background: #ffffff24; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .usageDialTrack { stroke: #ffffff59; }
-.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot .gridSearch { background: #171719a6; color: #fff; }
-.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot input::placeholder,
-.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot svg { color: #e4e4e7; }
 @media(max-width:520px) { .shell:has([data-noah-fullscreen-detail]) { --noah-detail-header-height: 58px; } }
 
 /* The store header shares the page surface, with no horizontal divider. */
@@ -383,55 +378,75 @@
 .shell[data-theme="dark"] .content :global([data-noah-embedded] .rock-bottom-note) { background: transparent; border-color: #3b3b41; color: #b6b6c0; }
 .shell[data-theme="dark"] .content :global([data-noah-embedded] .rock-bottom-note a) { color: #f4f4f5; }
 
+@font-face {
+  font-family: "Noah Mobile Labels";
+  src: url("/fonts/noah-mobile-labels.ttf") format("truetype");
+  font-display: swap;
+  unicode-range: U+307F, U+30DB, U+30E0, U+30FC, U+4FDD, U+5B58, U+691C, U+6E08, U+7D22;
+}
 .mobileHomeNav, .feedControlsButton { display: none; }
 @media (max-width: 600px) {
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] {
     position: relative;
-    min-height: 62px;
-    padding-inline: 11px;
+    --home-safe-top: env(safe-area-inset-top, 0px);
+    min-height: calc(60px + var(--home-safe-top));
+    padding: calc(6px + var(--home-safe-top)) 14px 6px;
+    gap: 4px;
   }
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] .mobileStoreSearch { display: none; }
-  .shell:has([data-noah-mobile-home]) > .gridBody {
-    padding: 0 4px calc(114px + env(safe-area-inset-bottom));
+  .shell:has([data-noah-mobile-home]) {
+    --home-action-size: 60px;
+    --home-action-bottom: max(33px, env(safe-area-inset-bottom, 0px));
+  }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] + .gridBody {
+    padding: 0 4px calc(var(--home-action-bottom) + var(--home-action-size) + 20px);
   }
   .shell:has([data-noah-mobile-home]) > .mobileHomeNav {
     display: flex;
     position: fixed;
     z-index: 35;
-    inset: auto auto calc(21px + env(safe-area-inset-bottom)) 50%;
+    inset: auto auto var(--home-action-bottom) 50%;
     translate: -50% 0;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     width: max-content;
     max-width: calc(100% - 20px);
     padding: 0;
   }
   .mobileHomeNav > :is(a, button) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     align-content: center;
-    gap: 2px;
-    min-width: 57px;
-    min-height: 58px;
-    padding: 4px 12px;
+    gap: 3px;
+    flex: 0 0 var(--home-action-size);
+    width: var(--home-action-size);
+    height: var(--home-action-size);
+    padding: 4px;
     border: 1px solid var(--noah-theme-line);
     border-radius: 17px;
     background: var(--noah-theme-raised);
     box-shadow: 0 3px 16px #0004;
     color: var(--noah-theme-text);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
+    font: 700 11px/1.2 "Noah Mobile Labels", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     text-decoration: none;
     cursor: pointer;
   }
+  .mobileHomeNav > :is(a, button) > span {
+    width: 100%;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mobileHomeNav > a:first-child {
-    min-width: 68px;
     background: var(--noah-soft);
     color: var(--noah-theme-link);
   }
   .mobileHomeNav > :focus-visible { outline: 2px solid var(--noah-theme-link); outline-offset: -2px; }
-  .shell:has([data-noah-mobile-home]) .storeSearchPanel { inset: auto 12px calc(97px + env(safe-area-inset-bottom)) auto; }
+  .shell:has([data-noah-mobile-home]) .storeSearchPanel { inset: auto 12px calc(var(--home-action-bottom) + var(--home-action-size) + 12px) auto; }
   .shell:has([data-noah-feed-controls]) .feedControlsButton {
     display: grid;
     place-items: center;
@@ -444,6 +459,7 @@
     color: var(--noah-theme-link);
     cursor: pointer;
   }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand { padding: 0; }
   .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 27px; }
   .shell:has([data-noah-mobile-home]) .gridSearch input { font-size: 16px; }
 }

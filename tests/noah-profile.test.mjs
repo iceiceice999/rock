@@ -32,6 +32,21 @@ void test('owner vault is encrypted, authenticated, bounded and concurrent chang
   assert.equal((await f.api.collection(await f.request({action:'fields',revision:1,fields:{}}))).status,409);
   assert.throws(()=>validateProfileFields({password:'secret'}));assert.throws(()=>validateProfileFields({birthDate:'2026-99-31'}));assert.throws(()=>validateProfileFields({birthDate:'2026-02-30'}));
 });
+void test('portfolio tools are restricted to the existing catalog and persist only for the current owner', async () => {
+  const f = fixture();
+  const add = { action:'portfolioTool', revision:0, id:'coconala', included:true };
+  assert.equal((await f.api.collection(await f.request({...add, id:'other'}))).status, 400);
+  assert.equal((await f.api.collection(await f.request(add,'bob',{'X-Rock-Owner-Scope':await ownerScopeFor('alice')}))).status, 409);
+  const added = await f.api.collection(await f.request(add));
+  assert.equal(added.status, 200);
+  assert.deepEqual((await added.json()).portfolioTools, ['coconala']);
+  assert.deepEqual((await (await f.api.collection(await f.request(undefined))).json()).portfolioTools, ['coconala']);
+  assert.equal((await f.store.load('bob')).profile.portfolioTools, undefined);
+  assert.equal((await f.api.collection(await f.request(add))).status, 409);
+  const removed = await f.api.collection(await f.request({...add, revision:1, included:false}));
+  assert.deepEqual((await removed.json()).portfolioTools, []);
+});
+
 void test('copied ciphertext, tampering and missing keys cannot expose data or bypass denials',async()=>{
   const f=fixture();await f.store.change('alice',0,p=>({...p,reuseEnabled:true,fields:{name:'Private Alice'}}));const [path,value]=[...f.objects][0];
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bob'));const hex=Buffer.from(hash).toString('hex');f.objects.set(`noah-private/v1/${hex}/profile`,value);await assert.rejects(()=>f.store.load('bob'));
