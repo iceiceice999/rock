@@ -14,14 +14,16 @@ import { NOAH_PUBLIC_ORIGIN } from '../lib/noah-public-origin.ts';
 
 const NOAH_HOST = new URL(NOAH_PUBLIC_ORIGIN).hostname;
 
-void test('拡張機能のページの側は、Noah 自身の画面（avoado.si と、その下のホスト）では動かない。ほかの https のページでは今までどおり動く', async () => {
+void test('入力欄を読む拡張は Noah 自身の画面を外し、ロゴ操作だけが設定ページで動く', async () => {
   const manifest = JSON.parse(await readFile(new URL('../toolkits/noah-autofill-extension/manifest.json', import.meta.url), 'utf8'));
-  assert.ok(manifest.content_scripts.length > 0);
-  for (const entry of manifest.content_scripts) {
-    assert.ok(entry.matches.includes('https://*/*'), 'still runs on the other https pages');
-    // Chrome の一致の型で「*.avoado.si」は、avoado.si そのものと、その下の全部のホスト（columbia.avoado.si など）に当たる。
-    assert.deepEqual(entry.exclude_matches, [`https://*.${NOAH_HOST}/*`]);
-  }
+  const formScripts = manifest.content_scripts.filter(entry => entry.js.includes('content.js'));
+  assert.equal(formScripts.length, 1);
+  assert.ok(formScripts[0].matches.includes('https://*/*'), 'the form script still runs on other HTTPS pages');
+  assert.deepEqual(formScripts[0].exclude_matches, [`https://*.${NOAH_HOST}/*`]);
+  const bridge = manifest.content_scripts.find(entry => entry.js.includes('agent-power-bridge.js'));
+  assert.ok(bridge, 'the logo bridge is registered');
+  assert.deepEqual(bridge.js, ['agent-power-bridge.js']);
+  assert.deepEqual(bridge.matches, [`https://${NOAH_HOST}/noah/preferences*`]);
 });
 
 void test('Noah 自身の画面かどうかは、avoado.si と、その下のホストだけで決める（似た名前のホストは含めない）', () => {
