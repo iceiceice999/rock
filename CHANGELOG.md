@@ -1,9 +1,23 @@
+## 2026-12-05
+
+- 自分用Agentが文章整理や計画の下書きを頼まれたとき、Noahが文章用の実行先を選び、本人の依頼にモデルの成果を保存する仕様を追加（[PR #200](https://github.com/iceiceice999/rock/pull/200)）。
+
+- スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
+- 保存用ブランチの残り52ファイルを照合し、決定履歴3件と過去の公開版4件の照合記録を補記（task138、[PR #198](https://github.com/iceiceice999/rock/pull/198)）。
+- `extension-builder` の起動試験で生成したサンプルを macOS の Google Chrome 158.0.8127.108 に読み込み、ツールバーから開いたポップアップに「こんにちは」が1文字ずつ改行されて表示されることを確認（エージェント追加は [PR #174](https://github.com/iceiceice999/rock/pull/174)）。 検証記録は [PR #198](https://github.com/iceiceice999/rock/pull/198)。
+
 ## 2026-12-04
 
 - 本人に任された判断（問い 75 個と、ほかに決める事 10 個）を `docs/noah/decisions-delegated-20261204.md` に記録した。残りの仕事を task 148〜152・156 に書いた（会社で受けてよい根拠の文・会社受注の受付・家系図・プロフィールカード・小さな道具を売り始める準備・弁護士と税理士への質問）。率と金額は変えていない（PR #189）。
 - Noahの稼ぎ方の設計図 566 本に、お金の受け取り方の印を足した（`lib/noah-business.ts` の `noahMoneyRoute`。会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物 126）。根拠の文が無い稼ぎ方は、会社で受ける形にしない。並びの点に +10（会社で受けられる）と +5（売り場を通さない）を足し、審査役の画面と計画の書き出しに印を出した。根拠を集める仕事は task 156（PR #189）。
 - Noahの小さな道具に 4 本を足した（JWT の中身を読む・正規表現を試す・時刻の数字を日時にする・UUID を作る。今作れる物 6 → 10、入口のページ 44 → 52）。拡張機能の確かめは 10 本 82 項目、会社のサイトの確かめは 27 項目で、どちらも不合格 0。確かめが画面を早く読みすぎる所も直した（PR #189）。
 - Noahの小さな道具を、会社のサイトの `/tools` に並べた（一覧・道具ごとの入口・言葉ごとの入口・販売者の表示・買う・支払いの後。日本語と英語）。鍵の確かめ先 `/api/tools/license` と、売る設定 `/api/tools/config` を足した。Stripe の設定（`SMALL_TOOLS_*`）がそろうまでは売らず、Web の道具は無料で動く。本番用ビルドに Chromium でつなぎ 23 項目を確かめた。本物の決済・公開・売上はまだ無い（PR #189）。
+
+- 農家と Princeton の交流、Noah・Eve の再利用、定期便の原資と家計への効果を確かめる方法を事業設計に加え、紹介・仕入れ・配達の受入条件を更新した（[PR #181](https://github.com/iceiceice999/rock/pull/181)）。
+
+- 掲載中の系列の説明の日本語の1行（`summary_ja`）を、収集機が書くようにした（`scripts/noah-collector-summary-ja.mjs`）。毎日増える系列の訳を、人が同梱の写しへ足す追い付きをやめるため。同梱の写しが今の説明に合う系列と、もとから日本語の説明は書かない。図解ピンと同じモデル・鍵で、名前と説明だけを送り、日本語・90字まで・元の文に無い数を使わない事を確かめる。1巡20件・1日120系列・月の見積もり10米ドルまで。説明が変わった系列の古い訳は、その回で消す。取り込みは、台帳の記録が同じで日本語の1行だけが変わった行も入れる。ホームのカードも取り込みの1行を先に使う。見つかった物（GitHub・npm・Hugging Faceなど）も、公開する紹介の束に同じ決まりで訳を付ける（1巡20件・1日150件・月の見積もり20米ドル）。始めるのはリポジトリ変数 `NOAH_SUMMARY_JA_GENERATE`（既定は無効）（task 128 の 9.9、[PR #196](https://github.com/iceiceice999/rock/pull/196)）。
+- 道具が11個以上でWorkerの大きさのため足していなかった、掲載中の70系列の道具の一覧（「こんな事を頼めます」）の写しと、道具の説明の日本語の1行261件を足した（[PR #195](https://github.com/iceiceice999/rock/pull/195)）。
+- WebのWorkerから調べ物の索引（約8万件・11.5MB）を外し、組み立ての時に静的なファイルとして置いて、WorkerがASSETSから1回だけ読むようにした。Workerのgzipは9,926 KiB（上限10,240 KiBの96.9%）から7,384 KiB（72.1%）。読めない時は調査カタログのAPIだけ503で、ホームの一覧などは札無しで答える（[PR #194](https://github.com/iceiceice999/rock/pull/194)）。
 - 第304版の公開後、収集機の停止修正・Eve試験の待機・詳細画面の外枠を最終統合（task138、[PR #193](https://github.com/iceiceice999/rock/pull/193)）。
 
 - Eveのブラウザ試験（`tests/noah-eve-browser.test.mjs`）が、ページの読み込み中（`document.body` がまだ無い時）に確かめを走らせて落ちていたのを、その間は「まだ」として待つように直した。確かめる中身は変えていない。PR #186のCIの`verify`がこの試験で落ちていた（[PR #191](https://github.com/iceiceice999/rock/pull/191)）。
@@ -37,6 +51,7 @@
 
 ## 2026-12-03
 
+- 拡張機能の作成・改修を依頼できる Codex エージェント `extension-builder` を `.codex/agents/` に追加。起動試験で生成した Chrome 用サンプルのマニフェスト、ポップアップの参照先と表示文を検証（12月4日に [PR #174](https://github.com/iceiceice999/rock/pull/174) で main に統合）。
 - Noahに、1 つの仕事だけをする小さな道具（拡張機能・Web の道具）を作って売る稼ぎ方を足した。考える役 `lib/noah-small-tools.ts`（道具の案 204）、作る役 `lib/eve-part-extension.ts`、中身 `toolkits/small-tools/`（今作れる 6 本を Chromium で 51 項目確かめた）、設計図の型「tool」96 本（470 → 566）。保存の道具は作らない。公開・売上はまだ無い（PR #169）。
 
 - Noah の「お金を会社で受けてから配る形」の設計案を `docs/noah/drafts/company-receives-then-shares-20261204.md` に追加（下書き。決定ではない。3 通目の音声メモと今の設計のつき合わせ、本人への問い 21 件）（PR #170）。
@@ -52,6 +67,10 @@
 - Noahの右上の三点メニューとプロフィールの管理先を4分類に揃えた（PR #165）。
 
 ## 2026-12-01
+
+- 農家の紹介、Princeton との共同試行、運営の仕入判断から定期便の受取までの担当・証拠・初回採用条件を具体化した（ローカル設計）。
+
+- Princeton と日本の作り手が互いに相談できることを、事業設計と Noah・Eve の設計に記録した（ローカル設計）。
 
 - Noahのスマホホームで、短い横スワイプでも左で次のAgentへ進み、右で接続操作に進めるようタッチ判定を修正（[PR #163](https://github.com/iceiceice999/rock/pull/163)）。
 - Noahに成人向け創作4件・案件応募2件・商品出品5件を追加。GitHubとnpmで同分野の多言語巡回を開始する実装を追加した（[PR #162](https://github.com/iceiceice999/rock/pull/162)）。
@@ -195,17 +214,17 @@
 - YouTubeプロフィールからのCowAgentガイド404を復旧し、現行のMac導入・Runner承認・実行対応Agent・成果確認へ接続。CowAgentの紹介情報と未確認の実行を区別（task141、[PR #111](https://github.com/iceiceice999/rock/pull/111)）。
 
 - Noahのタイガーをオフライン専用に分離し、通常の読込を小さな表示へ変更。詳細の重複取得・無関係な外部応答の待機・カードの再計測ループを削減（task140、[PR #105](https://github.com/iceiceice999/rock/pull/105)）。
-- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)）。
+- Noah詳細の待機画面を公開情報の先行表示へ変更し、全件を初期表示、トップの帯を撤去、登録の不足情報を詳細に表示（task140、[PR #104](https://github.com/iceiceice999/rock/pull/104)）。 当時のSites第259版は main `34622c1031` と同じtree `855e2f1128aa05ee99280fcd115a346df72e3319` で公開確認済み。
 
 - READMEの開発状況と設計書を公開第258版のホーム・Agent詳細に合わせ、収益明細と専用eSIMの確認範囲を更新。[PR #103](https://github.com/iceiceice999/rock/pull/103)
 
 - Noahの全体設計・図解・定期便仕様を11月24日の決定にそろえ、試行中の無料・配分なし、翌月以降の差し引き、定期便の公開前条件を明記（task124）。
 - 製品と契約の正本を現行GitHubリポジトリにそろえ、旧リポジトリはPRとソースの履歴として記録（task129 D12）。
 
-- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。
+- Noahの戻る導線をロゴに統一し、詳細ヘッダーと表紙の境界を撤去（task140、[PR #102](https://github.com/iceiceice999/rock/pull/102)）。 当時のSites第258版は main `b7e4ccfc6b` と同じtree `49044254314da1b9ef2f5b30517630684df3bc46` で公開確認済み。
 
-- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。
-- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。
+- Noahの単一一覧を既存推薦規則に接続し、スクロールによる連続読込へ変更（task140、[PR #99](https://github.com/iceiceice999/rock/pull/99)）。 当時のSites第256版は main `415f31cb99` と同じtree `3e2defcb13bd2884f863fe40c82711782e954f2d` で公開確認済み。
+- NoahホームのToday・注目・目的別・タイムラインを一つのAgent一覧へ統合。利用できる仕事はカード内に表示し、スマホ上部メニューの重なりを解消（[PR #97](https://github.com/iceiceice999/rock/pull/97)）。 当時のSites第254版は main `78b59bb63c` と同じtree `2b510137f339dc20d955643cb1540cc43d776e88` で公開確認済み。
 
 - Noahの接続・登録・保存・審査から、既存のChatGPTサインインに移動して元の画面へ戻るようにした。選んだAgent・道具・依頼例を同じタブで引き継ぐ（[PR #91](https://github.com/iceiceice999/rock/pull/91)）。
 

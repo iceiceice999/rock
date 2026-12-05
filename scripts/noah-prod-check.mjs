@@ -12,7 +12,7 @@
 //     受入（書き込みあり）: ブラウザだけの本人で、つなぐ → 読むだけの道具を 1 回頼む → 切る、ボードを作って消す、
 //     登録情報に試験の名前を入れて消す。作った物は、途中で落ちても最後に消す。
 //   node scripts/noah-prod-check.mjs loop [origin] --write
-//     一周（書き込みあり。spec-90 の 5 章のうちアカウントの要らない 1 と 8 の前半。scripts/noah-prod-loop.mjs）。
+//     一周（書き込みあり。未登録のスマホでホーム、詳細での接続・道具表示・解除・再読込。scripts/noah-prod-loop.mjs）。
 //   node scripts/noah-prod-check.mjs unverified [origin] --write [--limit=N] [--ids=<id>,<id>]
 //     「まだ誰も動かしていない」Agent を 1 つずつ動かす（task 129 の D6。外の道具を呼ぶ。scripts/noah-prod-unverified.mjs）。
 //     読み取りだけと宣言され、入力の要らない道具だけを 1 回。成果が返った物は「動いた」になる。all には入れない。

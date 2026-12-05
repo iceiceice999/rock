@@ -8,6 +8,7 @@ import { createWebBundleInventoryPlugin } from './scripts/web-bundle-inventory.m
 import { createSkyLocalRuntimePlugin } from './scripts/sky-local-runtime.mjs';
 import { createSkyZoomLocalPlugin } from './scripts/sky-zoom-local-runtime.mjs';
 import { createSkyLinuxLocalPlugin } from './scripts/sky-linux-local-runtime.mjs';
+import { createNoahResearchIndexDevPlugin } from './scripts/stage-noah-research-index.mjs';
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   '00000000-0000-4000-8000-000000000000';
@@ -82,6 +83,7 @@ export default defineConfig(async () => {
       createSkyLocalRuntimePlugin(),
       createSkyZoomLocalPlugin(),
       createWebBundleInventoryPlugin(),
+      createNoahResearchIndexDevPlugin(),
       clientCloudflareWorkersStub,
       vinext(),
       sites(),

@@ -1,6 +1,6 @@
 import { database, requestUser } from './fund-store';
 import { createNoahFeedbackApi } from './noah-feedback';
-import { noahResearchCatalog } from './noah-research-catalog';
+import { noahResearchCatalogOrNull } from './noah-research-catalog';
 import { recipeFor } from './noah-execution-contract.mjs';
 import { createNoahLaunchService } from './noah-launch';
 import { noahReleaseDependencies } from './noah-release-server';
@@ -31,12 +31,12 @@ export function noahFeedbackApi(request?: Request) {
       return Number(row?.n??0);
     },
     agentName: async (id) =>
-      (await entryFor(id))?.card.name ?? noahResearchCatalog.get(id)?.entry.name ??
+      (await entryFor(id))?.card.name ?? (await noahResearchCatalogOrNull(request))?.get(id)?.entry.name ??
       recipeFor(id)?.name ??
       '公開Agent',
     publicAgent: async (id) => {
       if (id.startsWith('project-')) return !!await entryFor(id);
-      const entry = noahResearchCatalog.get(id)?.entry;
+      const entry = (await noahResearchCatalogOrNull(request))?.get(id)?.entry;
       if (entry) return entry.kind === 'agent' || entry.kind === 'candidate';
       if (recipeFor(id)) return true;
       if (!/^release-[a-f0-9]{64}$/.test(id)) return false;
