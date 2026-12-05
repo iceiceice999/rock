@@ -1,4 +1,4 @@
-import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
+import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -37,6 +37,28 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
     if(e instanceof SyntaxError)return json({error:'入力を確認してください。'},400);
     return json({error:'保存先に接続できません。もう一度お試しください。'},503);
   }}
+  function companionContacts(profile: NoahProfile) {
+    if (!profile.companion || !profile.reuseEnabled || profile.paused || !hasCurrentProfileConsent(profile)) {
+      throw new NoahAgentError('相棒の登録情報を再利用できません。', 403);
+    }
+    return Object.fromEntries(NOAH_COMPANION_CONTACT_FIELDS.flatMap(field =>
+      profile.fields[field] ? [[field, profile.fields[field]]] : []));
+  }
+  const reuseStops = (profile: NoahProfile) => profile.consents.filter(consent => consent.action === 'reuse-stop').length;
+  async function companionDevice(request: Request, origin: string) {
+    if (request.method === 'POST') {
+      const user = await owner(request, true);
+      const { profile } = await deps.store.load(user);
+      if (!Object.keys(companionContacts(profile)).length) throw new NoahAgentError('相棒に登録情報を保存してください。', 409);
+      return json(await deps.store.issueCompanionDevice(user, origin, reuseStops(profile)));
+    }
+    if (request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
+    const claim = await deps.store.readCompanionDevice(request.headers.get('authorization'), origin);
+    const { profile } = await deps.store.load(claim.owner);
+    const fields = companionContacts(profile);
+    if (reuseStops(profile) !== claim.reuseStops) throw new NoahAgentError('iPhoneとの連携をやり直してください。', 401);
+    return json({ fields, characterId: profile.companion?.characterId });
+  }
   const view=async(user:string,profile:Awaited<ReturnType<NoahProfileStore['load']>>['profile'])=>json({...profile,ownerScope:await ownerScopeFor(user),available:deps.store.available,browserOwned:user.startsWith('noah-browser:')});
   return {
     companion: (request: Request) => respond(async () => {
@@ -52,24 +74,21 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
       return json({ ownerScope: await ownerScopeFor(user), available: deps.store.available, companion });
     }),
     collection:(request:Request)=>respond(async()=>{
+      const url = new URL(request.url);
+      const requestedView = url.searchParams.get('view');
+      if (requestedView === 'companion-device') return companionDevice(request, url.origin);
       const user=await owner(request,request.method==='POST');
       if (request.method === 'GET') {
         const profile = deps.store.available ? (await deps.store.load(user)).profile : emptyNoahProfile();
-        if (new URL(request.url).searchParams.get('view') !== 'companion-autofill') return view(user, profile);
+        if (requestedView !== 'companion-autofill') return view(user, profile);
         const ownerScope = await ownerScopeFor(user);
-        if (!profile.companion || !profile.reuseEnabled || profile.paused || !hasCurrentProfileConsent(profile)) {
-          throw new NoahAgentError('相棒の登録情報を再利用できません。', 403);
-        }
+        const fields = companionContacts(profile);
         const expected = request.headers.get(OWNER_SCOPE_HEADER);
         if (!expected) {
-          if (!NOAH_COMPANION_CONTACT_FIELDS.some(field => profile.fields[field])) {
-            throw new NoahAgentError('相棒に登録情報を保存してください。', 409);
-          }
+          if (!Object.keys(fields).length) throw new NoahAgentError('相棒に登録情報を保存してください。', 409);
           return json({ ownerScope });
         }
         if (expected !== ownerScope) throw new NoahAgentError('アカウントが変わりました。', 409);
-        const fields = Object.fromEntries(NOAH_COMPANION_CONTACT_FIELDS.flatMap(field =>
-          profile.fields[field] ? [[field, profile.fields[field]]] : []));
         return json({ ownerScope, fields });
       }
       if(request.method!=='POST')return json({error:'対応しない操作です。'},405);

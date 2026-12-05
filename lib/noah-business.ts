@@ -83,6 +83,16 @@ export const NOAH_CAPABILITIES = {
   'shipping.label': { label: '国際発送の送り状・税関の書類を作る', keywords: ['shipping', 'customs', 'label', 'ems', 'dhl', 'fedex', '発送'] },
   'travel.fare': { label: '交通の早割の締切と払い戻しの手数料を比べる', keywords: ['fare', 'flight', 'shinkansen', 'train', 'airline', 'bus', '運賃', '新幹線'] },
   'travel.hold': { label: '無料で取り消せる宿を押さえ、取消の期限を見張る', keywords: ['hotel', 'booking', 'reservation', 'cancel', 'availability', '宿', 'ホテル'] },
+  // 棚の仕事の型（2026-12-04、task 126「Eve の組み方」。lib/noah-shelf-assembly.ts）。語は、本番の一覧の道具の説明に当てて、狙った仕事の道具が上に来る事を確かめた。
+  'research.web': { label: 'Web を検索する', keywords: ['web search', 'search engine', 'search the web', 'live web', 'web index', 'serp', 'ウェブ検索', 'web を検索', 'web の検索'] },
+  'research.read': { label: '頁を読んで本文にする', keywords: ['url to markdown', 'html to markdown', 'any url', 'web page', 'webpage', 'markdown', 'markdown に'] },
+  'site.audit': { label: 'サイトの AI 検索への備えを診断する', keywords: ['ai search', 'ai readiness', 'readiness', 'aeo', 'geo', 'ai crawler', 'llms.txt', 'robots.txt', 'ai の検索', 'ai 検索'] },
+  'mail.auth': { label: 'メールの送信の設定を確かめる', keywords: ['spf', 'dkim', 'dmarc', 'mta-sts', 'email authentication', 'メールの認証'] },
+  'study.exercise': { label: '練習の問題を作る', keywords: ['exercise', 'exercises', 'practice problems', 'worksheet', 'quiz', '問題'] },
+  'study.explain': { label: '決まりや仕組みを説明する', keywords: ['explain', 'principle', 'proof', '説明', '成り立つ'] },
+  'life.payroll': { label: '手取りを計算する', keywords: ['take-home', 'take home', 'net pay', 'payroll', '手取り', '給与'] },
+  'life.childcare': { label: '保育の施設を調べる', keywords: ['childcare', 'nursery', 'daycare', 'kindergarten', '保育', '幼稚園'] },
+  'life.welfare': { label: '福祉の制度を調べる', keywords: ['welfare', 'disability', '福祉', '障害'] },
 } as const;
 export type NoahCapability = keyof typeof NOAH_CAPABILITIES;
 
@@ -664,9 +674,15 @@ export type NoahAgentRef = { id: string; name: string; summary: string };
  * 候補は、確かめるまで工程に当てない。確かめる（実際にその工程の見本を頼み、成果の形を照合する）のは Eve の仕事（task 122 の 2 段目）。
  */
 export function noahAgentsFor(capability: NoahCapability, agents: readonly NoahAgentRef[]) {
-  const words = NOAH_CAPABILITIES[capability].keywords;
-  if (!words.length) return [];
-  return agents.filter(a => { const text = `${a.name} ${a.summary}`.toLowerCase(); return words.some(w => (/^[a-z0-9 .]+$/u.test(w) ? hasWord(text, w) : text.includes(w))); });
+  return agents.filter(a => noahCapabilityHits(capability, `${a.name} ${a.summary}`) > 0);
+}
+/**
+ * 能力の語のうち、文に当たった語の数（同じ語は 1 回）。当て方は noahAgentsFor と同じ: 小文字にして、英数字の語は前後が英数字でない所だけ、
+ * それ以外（日本語・記号を含む語）は文字の並びで。Eve の組み方（lib/noah-shelf-assembly.ts）が、道具を並べる時に数で比べる。
+ */
+export function noahCapabilityHits(capability: NoahCapability, text: string): number {
+  const lower = text.toLowerCase(), words: readonly string[] = NOAH_CAPABILITIES[capability].keywords;
+  return words.filter(w => (/^[a-z0-9 .]+$/u.test(w) ? hasWord(lower, w) : lower.includes(w))).length;
 }
 /** 英数字の語は、前後が英数字でない所だけで当てる（「app」が「happy」に当たらない）。 */
 function hasWord(text: string, word: string) {
