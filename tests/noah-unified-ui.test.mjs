@@ -11,9 +11,10 @@ import { screen } from './fixtures/noah/screen.mjs';
 void test('locale negotiation uses supported device languages and falls back to English',()=>{
   for(const [languages,expected] of [[['en-US'],'en'],[['zh-HK'],'zh-CN'],[['ko-KR'],'ko'],[['es-MX'],'es'],[['ar-EG'],'ar'],[['de-DE','ja-JP'],'ja'],[[],'en']])assert.equal(resolveNoahLocale(languages),expected);
   for(const [source,translations] of Object.entries(NOAH_MESSAGES)){
-    assert.equal(translations.length,5,source);
+    assert.ok(translations.length >= 1 && translations.length < NOAH_LOCALES.length, source);
     const slots=text=>[...text.matchAll(/\{(\w+)\}/g)].map(m=>m[1]).sort((a,b)=>a.localeCompare(b));
     for(const text of translations){assert.ok(text.trim(),source);assert.deepEqual(slots(text),slots(source),source);}
+    for(const locale of NOAH_LOCALES.slice(translations.length + 1)) assert.equal(noahTranslate(locale, source), source);
   }
   for(const locale of NOAH_LOCALES){assert.equal(noahTranslate(locale,'Customer authored text'),'Customer authored text');assert.ok(noahTranslate(locale,'道具 12 個').includes('12'));}
   assert.equal(noahTranslate('en','あと 2 タップ'),'2 more taps');

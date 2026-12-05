@@ -13,7 +13,7 @@ export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', share
   displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
-  return <header className={styles.profileHeader}>
+  return <header className={styles.profileHeader} data-shared={shared ? '' : undefined}>
     <Link className={styles.homeLink} href={homeHref} aria-label={t('ホーム')}>
       <Image src="/brand/noah-icon-v2.png" width={30} height={30} alt="" unoptimized />
     </Link>

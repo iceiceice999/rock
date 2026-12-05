@@ -51,7 +51,7 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
       </button>}
     </NoahProfileHero>
     {editingAppearance && state.profile?.available && <NoahProfileAppearance
-      key={state.profile.ownerScope}
+      key={`appearance:${state.profile.ownerScope}`}
       profile={state.profile}
       busy={state.busy}
       error={state.error}
@@ -63,8 +63,8 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
-    {state.profile && <NoahProfileAgents key={state.profile.ownerScope} ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
-    {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={state.profile.ownerScope}
+    {state.profile && <NoahProfileAgents key={`agents:${state.profile.ownerScope}`} ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
+    {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
     <div className={styles.profileLinks}>
       <Link href="/noah/engineering" className={styles.usageSummary}>

@@ -57,8 +57,11 @@
   letter-spacing: -0.065em;
   line-height: 1.15;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
+.profileHeader[data-shared] .profileTitle { font-size: clamp(33px, 7vw, 82px); }
 
 .avatar {
   grid-area: 3 / 2;
@@ -102,6 +105,7 @@
 @media (min-width: 601px) { .profileAgentGrid > li:nth-child(3n) { border-inline-end: 0; } }
 @media (max-width: 600px) {
   .profileHeader { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); gap: 8px; padding-block-end: 18px; }
+  .profileHeader[data-shared] .avatar { grid-column: 1 / -1; width: min(55%, 168px); }
   .profileAgentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profileAgentGrid > li { padding-inline: 7px; }
   .profileAgentGrid > li:nth-child(2n) { border-inline-end: 0; }
