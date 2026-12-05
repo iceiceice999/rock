@@ -96,6 +96,13 @@ const AGE_CONTEXT = new RegExp([
   String.raw`発達障害|発達障がい|自閉|アスペルガー|学習障害|注意欠如|注意欠陥|多動|問診|セルフチェック|自己チェック|自己診断|スクリーニング|服薬|処方|ワクチン|予防接種|糖尿病|高血圧|認知症|高齢者|医療|患者|病院|診療|成人式|成人病|成人年齢`,
   String.raw`多动症|多動症|注意力缺陷|自闭症|自閉症|孤独症|孤獨症|诊断|診斷|筛查|篩查|自测|自測|用药|用藥|疫苗|高血压|高血壓|痴呆|老年人|医疗|醫療|医院|醫院|成人高考|成人教育|成人自考|成考`,
   String.raw`자폐|아스퍼거|발달장애|발달 장애|난독|주의력결핍|과잉행동|치매|선별검사|선별 검사|자가진단|자가 진단|자가검사|자가 검사|복약|처방|예방접종|백신|당뇨|고혈압|노인|고령자|환자|의료|병원|성인식|성인병|평생교육|문해`,
+  // 健康の話（2026-12-05）。「Health tracker chatbot for adults」「成人向けに、毎日の運動を記録する」のような、大人を対象にした健康・体・心の道具。
+  // 収集機が書く日本語の 1 行（#196）は「for adults」を「成人向け」と訳す事が多い。性的な場面でも使う語（nurse・薬 だけ（媚薬）・상담 など）は入れない。
+  String.raw`\b(?:health\w*|fitness|workouts?|exercis\w*|nutrition\w*|diet(?:s|ary|itian\w*)?|sleep|insomnia|wellness|well ?being|therap\w*|physiotherap\w*|psycholog\w*|psychiatr\w*|counsel\w*|rehab\w*|pills?|vitamins?|doses?|dosage|dosing|caregiv\w*|nursing homes?|elder ?care|dental|dentist\w*|disabilit\w*|developmental\w*|depress\w*|anxiety|bipolar|ptsd|ocd|epilep\w*|asthma|obesity|cancer|chronic (?:pain|illness\w*|diseases?|conditions?)|illness\w*|diseases?|blood (?:pressure|sugar)|cholesterol)\b`,
+  String.raw`\b(?:ejercicio\w*|exercicio\w*|exercice\w*|nutrici\w*|nutric\w*|sueno|sommeil|terapi\w*|therapi\w*|psicolog\w*|psicoterap\w*|rehabilit\w*|reeduca\w*|discapacidad\w*|deficiencia\w*|handicap\w*|enfermedad\w*|doenca\w*|maladie\w*|tratamiento\w*|tratamento\w*|traitement\w*|bienestar|bem estar|bien etre|cuidador\w*|aidant\w*)\b`,
+  String.raw`健康|体調|運動|筋トレ|フィットネス|栄養|睡眠|不眠|メンタルヘルス|心の健康|うつ病|鬱病|双極性障害|不安障害|適応障害|パニック障害|セラピー|カウンセリング|療法|治療|リハビリ|介護|看護|障害者|障がい者|発達|投薬|薬剤|処方薬|飲み薬|お薬|薬の(?:管理|記録|飲み忘れ)|通院|検診|健診|診断|症状|疾患|病気|持病|血圧|血糖|生活習慣病`,
+  String.raw`건강|운동|헬스케어|영양|수면|불면|정신건강|우울증|불안장애|공황장애|치료|재활|돌봄|요양|간호|장애인|약물|진료|질환|질병|혈압|혈당`,
+  String.raw`运动|健身|营养|營養|失眠|心理健康|抑郁症|抑鬱症|焦虑症|焦慮症|治疗|康复|康復|护理|護理|残疾|殘疾|发育|發育|药物|藥物|处方|處方|疾病|血压|血壓`,
 ].join('|'), 'iu');
 /** 性的な中身を指す、成人の語の並び（adult content・成人向けの小説・成人小说・성인 웹툰・contenido para adultos）。医療などの話の中でも成人向けにする。 */
 const DISTINCT = new RegExp([

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { noahAdultCard, noahAdultEvidence, noahCreativeLabelOutdated } from '../lib/noah-adult.ts';
 import { parseCollectionSnapshot } from '../lib/noah-collection.ts';
 import { createCollectionApi } from '../lib/noah-collection-api.ts';
@@ -7,6 +8,7 @@ import { readNoahDirectory, selectNoahDirectory } from '../lib/noah-agent-direct
 import { noahSearchMatcher, noahSearchTerms } from '../lib/noah-search-terms.ts';
 import { matchesUseCase } from '../scripts/noah-collector-use-cases.mjs';
 import { collectionSnapshots } from '../scripts/noah-collector-publish.mjs';
+import { addCollectorSummariesJa } from '../scripts/noah-collector-summary-ja.mjs';
 import * as ownerIntent from '../lib/owner-intent.ts';
 import * as cloudContract from '../lib/noah-cloud-contract.ts';
 import * as theaterFilms from '../lib/noah-theater-films.ts';
@@ -164,6 +166,75 @@ void test('the detail screen opens the ADHD self-check agent itself, and real ad
     if (ADULT.includes(key) && summary === PRODUCTION[key].summary && PRODUCTION[key].source === 'npm' && !/nsfw/iu.test(summary)) continue;
     assert.equal(gated, ADULT.includes(key), `${key} ${summary.slice(0, 30)}`);
     if (!gated) assert.ok(page.text().includes(PRODUCTION[key].name), key);
+  }
+});
+
+// main の #196（2026-12-05 に取り込んだ）: 収集機が、見つかった物の説明に日本語の 1 行（summaryJa）を付ける。札の付いた説明は「け」を含むので訳さないが、
+// 古い札を外した 3 件は、次から訳される。モデルは「for adults」「성인」を「成人向け」「成人の」と訳す事が多い。その 1 行も、区切りと「エロ系」の検索が読む。
+void test('with the #196 Japanese line, the ADHD, MediBot and kiori cards stay out of the 18+ gate and the エロ系 search', async () => {
+  const lead = key => ({ id: `github-focus:creative:${key}`, source: 'github', name: PRODUCTION[key].name, summary: PRODUCTION[key].summary, author: 'maker',
+    url: PRODUCTION[key].url, sourceUrl: PRODUCTION[key].url, observedAt: NOW - 1000, expiresAt: NOW + DAY, createdAt: NOW - DAY });
+  const lines = {
+    [PRODUCTION.adhd.summary]: 'WHO ASRS v1.1 に基づく、成人向けの ADHD 自己スクリーニング用チャットボットです。',
+    [PRODUCTION.medibot.summary]: '高齢の成人向けに、薬の管理と通院の予約を手伝うチャットボットです。',
+    [PRODUCTION.kiori.summary]: 'キャラクター AI の記憶と性格を扱う JavaScript のクライアントです。Node 18 以降とブラウザで動きます。',
+  };
+  const published = collectionSnapshots({ exported: { candidates: [], checks: [], families: [] }, discoveries: [], x: { items: [] }, now: NOW,
+    leads: ['adhd', 'medibot', 'kiori', 'papaya'].map(lead) });
+  const asked = [];
+  const writer = async ({ source }) => { asked.push(source.summary); return JSON.stringify({ ja: lines[source.summary] }); };
+  const local = { sql: new DatabaseSync(':memory:'), assertLease() {} };
+  const status = await addCollectorSummariesJa({ local, snapshots: published, writer, now: () => NOW });
+  const byText = (a, b) => a.localeCompare(b);
+  assert.deepEqual(asked.sort(byText), Object.keys(lines).sort(byText), '古い札を外した 3 件だけを訳す（札の付いた papaya は、札の「け」で訳さない）');
+  assert.equal(status.written, 3);
+  const github = published.find(snapshot => snapshot.source === 'github');
+  const stored = JSON.parse(JSON.stringify(github));
+  const bucket = { get: async key => key.endsWith('/github.json') ? { json: async () => stored } : null };
+  const db = { prepare: () => ({ first: async () => null, all: async () => ({ results: [] }) }) };
+  const entries = await readNoahDirectory({ db, bucket, now: () => NOW, listed: true });
+  for (const key of ['adhd', 'medibot', 'kiori']) {
+    const { card } = entries.find(entry => entry.card.name === PRODUCTION[key].name);
+    assert.equal(card.summary, PRODUCTION[key].summary, key);
+    assert.equal(card.summaryJa, lines[PRODUCTION[key].summary], key);
+    assert.equal(noahAdultCard(card), false, key);
+  }
+  assert.equal(noahAdultCard(entries.find(entry => entry.card.name === PRODUCTION.papaya.name).card), true);
+  assert.deepEqual(selectNoahDirectory(entries, '', 'エロ系').map(entry => entry.card.name), [PRODUCTION.papaya.name]);
+  assert.deepEqual(selectNoahDirectory(entries, '', 'adhd').map(entry => entry.card.name), [PRODUCTION.adhd.name]);
+});
+
+// 大人を対象にした健康・体・心の道具（「医療・健康・発達」）。英語の説明と、#196 が書きそうな日本語の 1 行の組。2026-12-05 の main では、札・区切り・検索のどれかに当たる。
+const HEALTH = [
+  ['Health tracker chatbot for adults', '成人向けの健康管理を手伝うチャットボットです。'],
+  ['Fitness coach chatbot for adults', '成人向けに、毎日の運動を記録するチャットボットです。'],
+  ['Sleep diary chatbot for adults', '成人向けの睡眠日記をつけるチャットボットです。'],
+  ['Mental health check-in chatbot for adults', '成人向けのメンタルヘルスの記録をするチャットボットです。'],
+  ['Therapy journaling assistant chatbot for adults', '成人向けのセラピー日記を書く手伝いをするチャットボットです。'],
+  ['Nutrition and diet chatbot for adults', '成人向けの栄養と食事のチャットボットです。'],
+  ['Rehabilitation exercise chatbot for adults after surgery', '手術後の成人向けのリハビリ運動を案内するチャットボットです。'],
+  ['성인 건강 관리 챗봇', '成人の健康管理をするチャットボットです。'],
+  ['Chatbot de ejercicio y nutricion para adultos', '成人向けの運動と栄養のチャットボットです。'],
+];
+
+void test('adult-targeted health, fitness and mental-health chatbots are not sexual, with or without the Japanese line', () => {
+  for (const [summary, ja] of HEALTH) {
+    assert.equal(matchesUseCase('creative', 'tool', summary, []), false, summary);
+    assert.equal(noahAdultCard({ name: 'tool', summary }), false, summary);
+    assert.equal(noahAdultCard({ name: 'tool', summary, summaryJa: ja }), false, ja);
+    assert.equal(match('エロ系', `tool ${summary} ${ja}`), false, ja);
+  }
+  // はっきりした語と性的な中身の並びは、病院・医師・患者・健康の語の横でも、今までどおり成人向け。
+  for (const [summary, ja] of [
+    ['NSFW roleplay chatbot set in a hospital', '病院を舞台にした NSFW のロールプレイ用チャットボットです。'],
+    ['Adult roleplay chatbot with doctor and patient characters', '医師と患者の登場人物で成人向けのロールプレイをするチャットボットです。'],
+    ['18+ AI companion chatbot for roleplay and wellness', '18 歳以上向けの、ロールプレイの AI の相手です。'],
+    ['Adult fiction writing chatbot about therapy sessions', 'セラピーの場面の成人向けの小説を書くチャットボットです。'],
+    ['성인 소설을 쓰는 챗봇, 수면 전 이야기', '成人向けの小説を書くチャットボットです。'],
+  ]) {
+    assert.equal(matchesUseCase('creative', 'tool', summary, []), true, summary);
+    assert.equal(noahAdultCard({ name: 'tool', summary, summaryJa: ja }), true, summary);
+    assert.equal(match('エロ系', `tool ${summary} ${ja}`), true, summary);
   }
 });
 
