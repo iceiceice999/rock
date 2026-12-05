@@ -33,6 +33,7 @@
 | サイト | — | sites/avocado-mini（Astro）, sites/sky-live, public/, public-release/ | — | `npm run test:avocado-mini-site` |
 | Codex 運用 | AGENTS.md, codex/tasks/ | .codex/agents, .codex/skills, .github/ | — | `npm run bot:check` |
 | 画面のデザイン参照 | design/references/README.md | design/references/moodboard, design/references/components（WebP・1 枚 300 KB 以内） | — | — |
+| 合成獣の絵と合体ラボ（試作） | docs/noah/agent-genome.md（4.12）, design/noah-creatures/README.md | design/noah-creatures/lab, design/noah-creatures/sets（絵のセット。本人が決めるまで Git に入れない）, lib/noah-creature-art.ts, scripts/noah-fusion-lab.mjs | tests/noah-creature-art.test.mjs, tests/noah-fusion-lab.test.mjs | `npm run noah:lab -- --check` |
 | 歴史（読まない） | archive/, docs/evidence/（212 件・17MB）, workspaces/, docs/merge-loss-audit-*, toolkits/mr, vendor/mr | — | — | — |
 
 ## 3. 「読まなくてよい」の定義
