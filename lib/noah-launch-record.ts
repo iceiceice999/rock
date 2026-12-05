@@ -455,7 +455,7 @@ export function noahLaunchRecord(facts: NoahLaunchFacts): NoahLaunchRecord {
 // 1 枚の Markdown。
 // ---------------------------------------------------------------------------
 
-const cell = (value: string) => value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+const cell = (value: string) => value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const RESULT: Record<string, string> = { pass: '通った', fail: '通らない', unknown: '未', none: '—' };
 
 export function noahLaunchRecordMarkdown(record: NoahLaunchRecord): string {
