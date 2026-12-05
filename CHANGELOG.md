@@ -4,6 +4,7 @@
 - 模擬eSIMの開通から、同じ利用者がNoahにサインインして参加端末2台の検収済み成果を受け取る試験を追加（task 11、mainへ直接反映）。
 - Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
 
+- Noah: 仕事を取ってくる Agent（公開の募集 → 条件 → 提案の下書きで止める。応募・送信はしない）と、受けた仕事を人と端末に分けて回し、1 件ごとの貢献（検証を通った計算・人の工程・紹介・判断）を台帳に残す一周。端末の計算はみんなの計算（#208）の依頼として回し、受けて分けるのは会社で受けてよい根拠（task 156）がある売り場だけ。右上の「…」に「仕事・配給」（仕事に参加する・スマホで参加する・仕事と配給の記録）。配給への反映はしない。`lib/noah-work-share*.ts`・`drizzle/0069_noah_work_share.sql`・`docs/services/noah-work-share.md`（指示書 160 の 4.10、[PR #234](https://github.com/iceiceice999/rock/pull/234)）。
 - main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、ffa76f865・7f838813b の後に main だけで落ちていた試験 2 つ（ホームの検索が「なにがほしい？」の欄だけになった件、メニューが「端末・接続」を除いて並ぶ件）を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が、bb9736536 の後に古くなった試験 2 つは main の 4c0b9c786 が直したので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
 - Noahのオフライン虎ゲームを中くらい版と激ムズ版の中間に調整。ハトに当たるとゲームに赤い文字を重ね、コインを無料クラウドの月1%の加算枠につなぐ（task 100、mainへ直接反映）。
 - みんなの計算の第2段の設計書を足した（Opus への引き継ぎ）。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、稼ぎ方の今の状態、足りない物をまとめた。本人の決定を 07 に記録し、task 180〜184 を足し、task 172〜174 を直した（`docs/noah/compute-pool-always-on-20261205.md`・`docs/noah/compute-pool-design.md`・`docs/services/noah-compute-pool.md`・`codex/tasks/172〜174・180〜184`、main への直接反映）。

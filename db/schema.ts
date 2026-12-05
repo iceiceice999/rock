@@ -3441,3 +3441,113 @@ export const noahComputePoolHosts = sqliteTable('noah_compute_pool_hosts', {
   check('noah_compute_pool_hosts_kind', sql`${t.kind} IN ('node','browser','android')`),
   check('noah_compute_pool_hosts_counts', sql`${t.validStreak} >= 0 AND ${t.validTotal} >= 0 AND ${t.invalidTotal} >= 0 AND ${t.lapsedTotal} >= 0 AND ${t.canaryTotal} >= 0`),
 ]);
+
+// 仕事・配給の台帳（指示書 160 の 4.10）。DDL は drizzle/0069_noah_work_share.sql（docs/services/noah-work-share.md）。
+// 参加者の空き容量・受けた仕事（計画は受けた時に固定）・端末へ回す塊（みんなの計算の依頼とロット）・人の確認・会社が決めた問い・1 単位 1 行の貢献。
+// お金は動かさない。単価（unit_rate_minor）は配給の決め事の後（今は NULL）。依頼者の資料の本文は、塊が検証を通るまでだけ持つ。
+export const noahWorkMembers = sqliteTable('noah_work_members', {
+  ownerScope: text('owner_scope').primaryKey().notNull(),
+  consentVersion: text('consent_version').notNull(),
+  humanCapacity: integer('human_capacity').notNull(),
+  joinedAt: integer('joined_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  leftAt: integer('left_at'),
+}, t => [
+  check('noah_work_members_scope', sql`length(${t.ownerScope}) = 73`),
+  check('noah_work_members_human', sql`${t.humanCapacity} BETWEEN 0 AND 50`),
+]);
+export const noahWorkOrders = sqliteTable('noah_work_orders', {
+  id: text('id').primaryKey().notNull(),
+  channel: text('channel').notNull(),
+  orderRef: text('order_ref').notNull(),
+  title: text('title').notNull(),
+  offerId: text('offer_id').notNull(),
+  state: text('state').notNull(),
+  planJson: text('plan_json').notNull(),
+  acceptedBy: text('accepted_by').notNull(),
+  acceptedAt: integer('accepted_at').notNull(),
+  reviewedBy: text('reviewed_by'),
+  reviewedAt: integer('reviewed_at'),
+  outputDigest: text('output_digest'),
+  deliveredBy: text('delivered_by'),
+  deliveredAt: integer('delivered_at'),
+  cancelledBy: text('cancelled_by'),
+  cancelledAt: integer('cancelled_at'),
+  cancelReason: text('cancel_reason'),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  uniqueIndex('noah_work_orders_ref').on(t.channel, t.orderRef).where(sql`${t.state} <> 'cancelled'`),
+  index('noah_work_orders_state').on(t.state, t.acceptedAt),
+  check('noah_work_orders_id', sql`length(${t.id}) = 36`),
+  check('noah_work_orders_ref_length', sql`length(${t.orderRef}) BETWEEN 3 AND 60`),
+  check('noah_work_orders_title', sql`length(${t.title}) BETWEEN 2 AND 200`),
+  check('noah_work_orders_state_value', sql`${t.state} IN ('accepted', 'reviewed', 'delivered', 'cancelled')`),
+  check('noah_work_orders_output', sql`${t.outputDigest} IS NULL OR length(${t.outputDigest}) = 64`),
+  check('noah_work_orders_reason', sql`${t.cancelReason} IS NULL OR length(${t.cancelReason}) BETWEEN 2 AND 200`),
+  check('noah_work_orders_revision', sql`${t.revision} >= 1`),
+  check('noah_work_orders_reviewed', sql`${t.state} NOT IN ('reviewed', 'delivered') OR (${t.reviewedBy} IS NOT NULL AND ${t.reviewedAt} IS NOT NULL AND ${t.outputDigest} IS NOT NULL)`),
+  check('noah_work_orders_delivered', sql`(${t.state} = 'delivered') = (${t.deliveredBy} IS NOT NULL AND ${t.deliveredAt} IS NOT NULL)`),
+  check('noah_work_orders_cancelled', sql`(${t.state} = 'cancelled') = (${t.cancelledBy} IS NOT NULL AND ${t.cancelledAt} IS NOT NULL AND ${t.cancelReason} IS NOT NULL)`),
+]);
+export const noahWorkLots = sqliteTable('noah_work_lots', {
+  orderId: text('order_id').notNull().references(() => noahWorkOrders.id),
+  lot: integer('lot').notNull(),
+  attempt: integer('attempt').notNull().default(1),
+  requestId: text('request_id').notNull(),
+  jobId: text('job_id'),
+  seq: integer('seq'),
+  source: text('source'),
+}, t => [
+  primaryKey({ columns: [t.orderId, t.lot] }),
+  uniqueIndex('noah_work_lots_pool').on(t.jobId, t.seq).where(sql`${t.jobId} IS NOT NULL`),
+  check('noah_work_lots_lot', sql`${t.lot} BETWEEN 1 AND 30`),
+  check('noah_work_lots_attempt', sql`${t.attempt} BETWEEN 1 AND 20`),
+  check('noah_work_lots_request', sql`length(${t.requestId}) = 36`),
+  check('noah_work_lots_job', sql`${t.jobId} IS NULL OR length(${t.jobId}) = 36`),
+  check('noah_work_lots_seq', sql`${t.seq} IS NULL OR ${t.seq} BETWEEN 0 AND 99`),
+  check('noah_work_lots_pool_pair', sql`(${t.jobId} IS NULL) = (${t.seq} IS NULL)`),
+  check('noah_work_lots_source', sql`${t.source} IS NULL OR length(${t.source}) BETWEEN 1 AND 4096`),
+]);
+export const noahWorkTasks = sqliteTable('noah_work_tasks', {
+  taskId: text('task_id').notNull(),
+  memberScope: text('member_scope').notNull(),
+  orderId: text('order_id').notNull().references(() => noahWorkOrders.id),
+  itemId: text('item_id').notNull(),
+  answer: text('answer'),
+  answeredAt: integer('answered_at'),
+}, t => [
+  primaryKey({ columns: [t.taskId, t.memberScope] }),
+  index('noah_work_tasks_member').on(t.memberScope, t.answeredAt),
+  index('noah_work_tasks_order').on(t.orderId),
+  check('noah_work_tasks_member_length', sql`length(${t.memberScope}) = 73`),
+  check('noah_work_tasks_answer', sql`(${t.answer} IS NULL) = (${t.answeredAt} IS NULL)`),
+]);
+export const noahWorkDecisions = sqliteTable('noah_work_decisions', {
+  taskId: text('task_id').primaryKey().notNull(),
+  orderId: text('order_id').notNull().references(() => noahWorkOrders.id),
+  option: text('option').notNull(),
+  decidedBy: text('decided_by').notNull(),
+  decidedAt: integer('decided_at').notNull(),
+}, t => [
+  check('noah_work_decisions_option', sql`length(${t.option}) BETWEEN 1 AND 80`),
+  check('noah_work_decisions_by', sql`length(${t.decidedBy}) = 73`),
+]);
+export const noahWorkContributions = sqliteTable('noah_work_contributions', {
+  reference: text('reference').primaryKey().notNull(),
+  orderId: text('order_id').notNull().references(() => noahWorkOrders.id),
+  kind: text('kind').notNull(),
+  memberScope: text('member_scope').notNull(),
+  deviceId: text('device_id'),
+  units: integer('units').notNull(),
+  unitRateMinor: integer('unit_rate_minor'),
+  recordedAt: integer('recorded_at').notNull(),
+}, t => [
+  index('noah_work_contributions_member').on(t.memberScope, t.recordedAt),
+  index('noah_work_contributions_order').on(t.orderId),
+  check('noah_work_contributions_reference', sql`length(${t.reference}) BETWEEN 8 AND 200`),
+  check('noah_work_contributions_kind', sql`${t.kind} IN ('compute', 'human', 'referral', 'judgment')`),
+  check('noah_work_contributions_member_length', sql`length(${t.memberScope}) = 73`),
+  check('noah_work_contributions_units', sql`${t.units} BETWEEN 1 AND 100000`),
+  check('noah_work_contributions_rate', sql`${t.unitRateMinor} IS NULL OR ${t.unitRateMinor} BETWEEN 0 AND 1000000`),
+  check('noah_work_contributions_device', sql`(${t.kind} = 'compute') = (${t.deviceId} IS NOT NULL)`),
+]);
