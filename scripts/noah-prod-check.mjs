@@ -32,7 +32,7 @@ import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { measureNoahPage } from './noah-page-measure.mjs';
-import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
+import { mainPageStatus, NOAH_PUBLIC_STATS_PATH } from '../services/sky-web/main-page-policy.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 import { NOAH_DISCOVER_HREF, noahExternalToolHref } from '../lib/noah-page-routes.ts';
 import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
@@ -50,7 +50,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * app/noah の page（URL の中に値の要らない物）と、星座名の URL。値の要る画面は、公開の例を 1 つずつ。
- * 審査者の画面（/noah/review の下）は、審査者でない人には 404（決めた通り）なので入れない。
+ * 審査のページは、サインインなしで開ける公開集計だけを測る。
  */
 export function noahPagePaths() {
   const found = [];
@@ -66,7 +66,10 @@ export function noahPagePaths() {
   };
   walk('app/noah');
   walk('app/(noah-embed)/noah');
-  const fixed = found.filter((path) => mainPageStatus(path) !== 410 && !path.includes('[') && !/^\/noah\/review(?:\/|$)/.test(path)).sort((a, b) => a.localeCompare(b));
+  const fixed = found
+    .filter((path) => mainPageStatus(path) !== 410 && !path.includes('['))
+    .filter((path) => path === NOAH_PUBLIC_STATS_PATH || !/^\/noah\/review(?:\/|$)/.test(path))
+    .sort((a, b) => a.localeCompare(b));
   return [...fixed, NOAH_DISCOVER_HREF, ...NOAH_SHORT_PAGES.map(([source]) => source), ...['coconala', 'mr-citations', 'mr-free-article'].map(noahExternalToolHref)];
 }
 
@@ -113,6 +116,10 @@ async function pages() {
             try {
               status = (await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45_000 }))?.status() ?? null;
               await settle(page);
+              if (path === NOAH_PUBLIC_STATS_PATH) {
+                await page.getByRole('table', { name: '分野ごとの、出ている数・つなげる数・使われた数・使った人数' })
+                  .waitFor({ state: 'visible', timeout: 10_000 });
+              }
               const found = await page.evaluate(measureNoahPage);
               const landed = found.path;
               const same = seen.get(landed);

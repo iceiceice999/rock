@@ -45,7 +45,7 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 
 type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[]};
 export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,view,companion,packages,packagesPage}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;view?:'discover';companion?:ReactNode;
-  /** パッケージの列（task 126 の 3.2）。PC は一覧の上（相棒の案内の次）。スマホの表紙の格子（本人の 2026-12-05 の形）では、表紙の最初のまとまりの後に、格子の 1 段として入れる。 */
+  /** パッケージの列（task 126 の 3.2）。PC のホームはストア特集の下、一覧の上。スマホの表紙の格子（本人の 2026-12-05 の形）では、表紙の最初のまとまりの後に、格子の 1 段として入れる。 */
   packages?:ReactNode;
   /** スマホで 1 枚ずつ見る時のパッケージの列。並びの、願いの入口の次の 1 枚にする（一覧の上に置くと、画面に固定の並びの下に隠れる）。 */
   packagesPage?:ReactNode}) {

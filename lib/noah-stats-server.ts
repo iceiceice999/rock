@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { database } from './fund-store';
 import { noahAgentDirectory } from './noah-agent-directory-server';
+import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin';
 import { noahIntakeDependencies } from './noah-intake-server';
 import { createIntakeStore } from './noah-intake-store';
-import { NOAH_USE_PAIRS_SQL, noahOwnerKinds, noahStatsReport, type NoahStatsReport, type NoahUsePair } from './noah-stats';
+import { NOAH_USE_PAIRS_SQL, noahOwnerKinds, noahPublicStatsReport, noahStatsReport, type NoahPublicStatsReport, type NoahStatsReport, type NoahUsePair } from './noah-stats';
 import { ownerScopeFor } from './owner-intent';
 
 /** 本番の取り込みの台帳（D1）の要約。運営の画面（/noah/review/intake）と同じ関数で数える。 */
@@ -14,16 +15,37 @@ export type NoahStatsIntake = {
 };
 export type NoahStatsServerReport = NoahStatsReport & { intake: NoahStatsIntake | null };
 
+function loadStatsInputs() {
+  return Promise.all([
+    noahAgentDirectory(),
+    database().prepare(NOAH_USE_PAIRS_SQL).all<NoahUsePair>().then(result => result.results.map(row => ({ ...row, firstAt: Number(row.firstAt), asks: Number(row.asks) }))),
+  ]);
+}
+
+export async function noahPublicStatsServer(storage: Pick<CacheStorage, 'open'> = caches): Promise<NoahPublicStatsReport> {
+  // Store just the public totals in a separate cache. Review details and the
+  // HTML shell, which can include the viewer's state, stay request-specific.
+  const cache = await storage.open('noah-public-stats').catch(() => undefined);
+  const key = new URL('/__noah-public-stats/v1', NOAH_PUBLIC_ORIGIN).href;
+  const cached = await cache?.match(key)
+    .then(async response => response ? await response.json() as NoahPublicStatsReport : undefined)
+    .catch(() => undefined);
+  if (cached) return cached;
+
+  const [entries, pairs] = await loadStatsInputs();
+  const report = noahPublicStatsReport(entries, pairs, Date.now());
+  await cache?.put(key, Response.json(report, { headers: { 'Cache-Control': 'public, max-age=300' } }))
+    .catch(() => undefined);
+  return report;
+}
+
 /**
- * 審査者だけが見る集計（lib/noah-stats.ts）を、本番のデータから作る。呼ぶ側が審査者を確かめる（/api/noah/stats と /noah/review/stats）。
+ * 審査者だけが見る集計（lib/noah-stats.ts）を、本番のデータから作る。呼ぶ側が審査者を確かめる（/api/noah/stats と /noah/review/stats/internal）。
  * 一覧は公開と同じ物（noahAgentDirectory を審査者の印なしで読む）。台帳が読めなくても、一覧と利用の集計は返す。
  */
 export async function noahStatsServer(now = Date.now()): Promise<NoahStatsServerReport> {
   const config = env as unknown as { NOAH_REVIEWER_USER_IDS?: string; NOAH_REVIEWER_OWNER_SCOPES?: string };
-  const [entries, pairs] = await Promise.all([
-    noahAgentDirectory(),
-    database().prepare(NOAH_USE_PAIRS_SQL).all<NoahUsePair>().then(result => result.results.map(row => ({ ...row, firstAt: Number(row.firstAt), asks: Number(row.asks) }))),
-  ]);
+  const [entries, pairs] = await loadStatsInputs();
   const kindOf = await noahOwnerKinds(pairs.map(pair => pair.owner), config.NOAH_REVIEWER_USER_IDS ?? '', config.NOAH_REVIEWER_OWNER_SCOPES ?? '', ownerScopeFor);
   let intake: NoahStatsIntake | null = null;
   try {

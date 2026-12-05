@@ -31,6 +31,8 @@ export const NOAH_PUBLIC_ARTICLE_PATHS = [
   '/noah/blog/results-stay-with-the-same-owner',
 ];
 
+export const NOAH_PUBLIC_STATS_PATH = '/noah/review/stats';
+
 export const MAIN_PAGE_PATHS = [
   '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
   '/noah/profile', '/noah/preferences', '/noah/help', '/noah/usage',
@@ -45,6 +47,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
+  NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
   '/os/eve/combinations', '/account/import/pro',
   '/settings',
