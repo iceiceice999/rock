@@ -15,6 +15,7 @@
 // 決まり:
 // - 頼むのは、data/noah-reviewed-endpoints.json にある入口だけ。入力もそこに書いた物だけ（公開の値。本人の情報を入れない）。
 // - 同じ相手へは 1 回だけ。間を 6.5 秒あける。Noah の上限（1 分 6 件）を守る。
+// - 休んでいる相手は、入口の一覧を読み直す事で起きるのを待つ（75 秒 × 2 回まで）。仕事を頼むのは、起きた後の 1 回だけ。
 // - Noah の runtime の中に「持ち主のいない仕事」を作らない。外から、本物の入口を通す。
 // - 返った文が期待と違う時は、成功に数えない（終わりの値が 1）。秘密の値・Cookie・成果の全文は出力しない。
 import { randomUUID } from 'node:crypto';
@@ -77,8 +78,19 @@ export async function noahProdKeepalive({ origin, write = false, ids = [], revie
       if (!target.projectId) { row.kind = 'not-listed'; rows.push(row); continue; }
       // 相手の計算が大きい入口は、自動では頼まない（probe が null）。利用者の仕事が成功した時だけ「利用可能」になる。
       if (!target.probe) { row.kind = 'no-probe'; rows.push(row); continue; }
-      const planned = await call(`/api/noah/provider?project=${encodeURIComponent(target.projectId)}`);
-      const endpoint = planned.data?.plan?.endpoints?.find((one) => one.name === target.api);
+      // 休んでいる Space は、最初に読んだ時に入口の一覧を返さない事がある（読みに行った事で起き始める）。
+      // 75 秒待って、2 回まで読み直す。それでも返らなければ、動いていないと数える。
+      const plan = async () => {
+        const answer = await call(`/api/noah/provider?project=${encodeURIComponent(target.projectId)}`);
+        return { planned: answer, endpoint: answer.data?.plan?.endpoints?.find((one) => one.name === target.api) };
+      };
+      let { planned, endpoint } = await plan();
+      for (let again = 0; again < 2 && (planned.status !== 200 || !endpoint); again++) {
+        row.woke = again + 1;
+        log(`  ${target.agentId} の入口の一覧が返らない。75 秒待って読み直す（${again + 1} 回目）`);
+        await sleep(75_000);
+        ({ planned, endpoint } = await plan());
+      }
       if (planned.status !== 200 || !endpoint) { row.kind = 'plan-failed'; row.error = planned.data?.error ?? `入口 ${target.api} がありません。`; rows.push(row); continue; }
       row.fields = endpoint.fields.filter((field) => field.kind !== 'fixed').map((field) => `${field.name}:${field.kind}${field.optional ? '?' : ''}`);
       if (!write) { row.kind = 'planned'; rows.push(row); continue; }
