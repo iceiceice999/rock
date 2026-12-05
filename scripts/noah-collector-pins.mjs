@@ -20,8 +20,9 @@ const instructions = () => noahPinWritingInstructions(JSON.parse(readFileSync(sh
   ({ title, give, get, scene: NOAH_SHELF_SCENES[id], reason: EXAMPLE_REASONS[index] })));
 const migration = new URL('../docs/noah/migrations/0061_noah_intake_pins.sql', import.meta.url);
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const sourceOf = ({ name, summary, summary_ja, tools = [] }) =>
-  ({ name, summary, ...(summary_ja ? { summary_ja } : {}), tools });
+// 説明の日本語の 1 行（summary_ja）は送らない。訳を書き足しても、図解を作り直さず、書き出しからも外さないため
+// （summary_ja を書く前に作った図解の元の文と同じ）。
+const sourceOf = ({ name, summary, tools = [] }) => ({ name, summary, tools });
 const collectionKey = (item) => `${item.source}:${item.id}`;
 
 export function prepareCollectorPins(local) {

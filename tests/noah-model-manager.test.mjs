@@ -9,11 +9,15 @@ import { modelMiddleware } from '../scripts/noah-model-middleware.mjs';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
 import { localModel } from '../scripts/noah-isolated-runtime.mjs';
 import { deriveModelTemplate } from '../scripts/noah-model-template.mjs';
+import { NOAH_UNFILTERED_CONSENT, noahAliasTail } from '../lib/noah-model-catalog.mjs';
 
 const scope = 'owner-v1:' + 'a'.repeat(64),
   m = NOAH_MODELS[0];
 const derived = NOAH_MODELS.find(m => m.derivedFrom);
 const sourceTemplate = await readFile(new URL('./fixtures/noah-qwen25-template.txt', import.meta.url), 'utf8');
+// task 147: the unfiltered model is created from a pinned source with a fixed template.
+const created = NOAH_MODELS.find(m => m.createdFrom);
+const thinkingTemplate = await readFile(new URL('./fixtures/noah-qwen3-thinking-template.txt', import.meta.url), 'utf8');
 const row = (m, name = m.id) => ({ name, digest: m.digest, size: m.bytes });
 async function fixture(t, initial = NOAH_MODELS.filter(m => !m.derivedFrom).map((m) => row(m))) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'noah-model-'));
@@ -30,7 +34,12 @@ async function fixture(t, initial = NOAH_MODELS.filter(m => !m.derivedFrom).map(
     if (endpoint === '/api/tags')
       return Response.json({ models: [...rows.values()] });
     if (endpoint === '/api/ps') return Response.json({ models: loaded });
-    if (endpoint === '/api/show') return Response.json({ template: sourceTemplate });
+    if (endpoint === '/api/show') return Response.json({ template: body.model === created?.createdFrom.id ? thinkingTemplate : sourceTemplate });
+    if (endpoint === '/api/create' && body.from === created?.createdFrom.id) {
+      assert.equal(body.template, deriveModelTemplate(created, thinkingTemplate));
+      rows.set(body.model, row(created, body.model));
+      return Response.json({ status: 'success' });
+    }
     if (endpoint === '/api/create') {
       assert.equal(body.from, derived.derivedFrom.id);
       assert.equal(body.stream, false);
@@ -46,7 +55,7 @@ async function fixture(t, initial = NOAH_MODELS.filter(m => !m.derivedFrom).map(
       });
     } else if (endpoint === '/api/delete') rows.delete(body.model);
     else if (endpoint === '/api/pull') {
-      const model = NOAH_MODELS.find((m) => m.id === body.model);
+      const model = NOAH_MODELS.find((m) => m.id === body.model) ?? (created?.createdFrom.id === body.model ? created.createdFrom : undefined);
       rows.set(model.id, row(model));
       return new Response('{"status":"success"}\n');
     } else assert.fail(endpoint);
@@ -177,7 +186,7 @@ void test('missing source downloads a fixed supported model and concurrent state
       .filter((c) => c.endpoint === '/api/pull')
       .map((c) => c.body.model)
       .sort((a, b) => a.localeCompare(b)),
-    NOAH_MODELS.filter(m => !m.derivedFrom).map((m) => m.id).sort((a, b) => a.localeCompare(b)),
+    NOAH_MODELS.filter(m => !m.derivedFrom).map((m) => m.createdFrom?.id ?? m.id).sort((a, b) => a.localeCompare(b)),
   );
 });
 void test('changed source or owned alias cannot be overwritten, executed or removed as a verified version', async (t) => {
@@ -408,4 +417,128 @@ void test('model middleware denies foreign origin, remote host, stale owner and 
     400,
   );
   assert.equal((await invoke()).status, 200);
+});
+
+const unfiltered = NOAH_MODELS.find((model) => model.unfiltered);
+async function postModels(f, value) {
+  const handler = modelMiddleware({
+    root: f.root,
+    port: 3999,
+    getOwner: async () => ({ ownerScope: scope, localHostOwner: true }),
+    referencesFor: () => async () => [],
+    getManager: async () => f.manager,
+  });
+  const request = Readable.from([Buffer.from(JSON.stringify(value))]);
+  request.url = '/__noah/models';
+  request.method = 'POST';
+  request.socket = { remoteAddress: '127.0.0.1' };
+  request.headers = { host: '127.0.0.1:3999', origin: 'http://127.0.0.1:3999', 'content-type': 'application/json', 'x-rock-owner-scope': scope };
+  let status;
+  await handler(request, { writeHead: (n) => { status = n; }, end: () => {} }, () => assert.fail('route missed'));
+  return status;
+}
+void test('unfiltered model is pinned to the verified file, recreated with the instruct template, under a flat alias', async (t) => {
+  assert.equal(NOAH_MODELS.filter((model) => model.unfiltered).length, 1);
+  assert.deepEqual(
+    { id: unfiltered.id, digest: unfiltered.digest, bytes: unfiltered.bytes, license: unfiltered.license, derivedFrom: unfiltered.derivedFrom },
+    {
+      id: 'huihui-qwen3-4b-2507-abliterated:q4km-instruct-v1',
+      digest: '1b4f3e8efbe447135853b9dd8127b5771a38dbd582eebda7fb08bbff919de11a',
+      bytes: 2497282907,
+      license: 'Apache-2.0',
+      derivedFrom: null,
+    },
+  );
+  assert.deepEqual({ ...unfiltered.createdFrom }, {
+    id: 'hf.co/mradermacher/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF:Q4_K_M',
+    digest: '95a74b8868f87070315f5d1a8bc3349ee9aa5e5c94e049980181c467b2e91666',
+    bytes: 2497283468,
+    transform: 'qwen3-instruct-no-think/1',
+    templateSha256: '2d54db2b9bb29ce7db54fea63a891f5859603813c555b1f88b5e0994652897f9',
+    resultTemplateSha256: 'eade0a07cac7712787bbce23d12f9306adb4781d873d1df6e16f7840fa37afec',
+  });
+  assert.match(unfiltered.source, /\/blob\/c9e90669eeb205d5af35c28a3e9983fc9293c2ec\/Huihui-Qwen3-4B-Instruct-2507-abliterated\.Q4_K_M\.gguf$/);
+  // Existing aliases keep their old spelling.
+  for (const model of NOAH_MODELS.filter((model) => !model.unfiltered))
+    assert.equal(noahAliasTail(model), `${model.id.replace(':', '-')}:${model.digest.slice(0, 16)}`);
+  const thinking = await readFile(new URL('./fixtures/noah-qwen3-thinking-template.txt', import.meta.url), 'utf8');
+  const instruct = deriveModelTemplate(unfiltered, thinking);
+  assert.ok(!instruct.includes('<think>') && instruct.endsWith('<|im_start|>assistant\n{{ end }}\n{{- end }}'));
+  for (const changed of [thinking + ' ', thinking.replace('<think>\n{{ end }}', '{{ end }}')])
+    assert.throws(() => deriveModelTemplate(unfiltered, changed), { status: 409 });
+  const from = unfiltered.createdFrom;
+  const f = await fixture(t, []);
+  f.hook(async (endpoint, body) => {
+    if (endpoint === '/api/pull' && body.model === from.id) {
+      f.rows.set(from.id, { name: from.id, digest: from.digest, size: from.bytes });
+      return new Response('{"status":"success"}\n');
+    }
+    if (endpoint === '/api/show' && body.model === from.id) return Response.json({ template: thinking });
+    if (endpoint === '/api/create' && body.from === from.id) {
+      assert.equal(body.template, instruct);
+      assert.equal(body.stream, false);
+      f.rows.set(body.model, { name: body.model, digest: unfiltered.digest, size: unfiltered.bytes });
+      return Response.json({ status: 'success' });
+    }
+  });
+  await f.manager.prepare(unfiltered.id);
+  assert.deepEqual(f.calls.filter((c) => c.endpoint === '/api/pull').map((c) => c.body.model), [from.id]);
+  assert.equal(f.calls.filter((c) => c.endpoint === '/api/copy').length, 0);
+  const create = f.calls.find((c) => c.endpoint === '/api/create');
+  assert.match(create.body.model, /^noah-[a-f0-9]{16}\/huihui-qwen3-4b-2507-abliterated-q4km-instruct-v1:1b4f3e8efbe44713$/);
+  const row = (await f.manager.list()).find((r) => r.id === unfiltered.id);
+  assert.deepEqual([row.prepared, row.sourceAvailable, row.consented], [true, true, false]);
+});
+void test('a changed source file or result stops preparation instead of using another version', async (t) => {
+  const from = unfiltered.createdFrom;
+  const f = await fixture(t, [{ name: from.id, digest: 'f'.repeat(64), size: from.bytes }]);
+  await assert.rejects(f.manager.prepare(unfiltered.id), { status: 409 });
+  assert.equal(f.calls.filter((c) => ['/api/pull', '/api/show', '/api/create'].includes(c.endpoint)).length, 0);
+  const thinking = await readFile(new URL('./fixtures/noah-qwen3-thinking-template.txt', import.meta.url), 'utf8');
+  const g = await fixture(t, [{ name: from.id, digest: from.digest, size: from.bytes }]);
+  g.hook(async (endpoint, body) => {
+    if (endpoint === '/api/show') return Response.json({ template: thinking });
+    if (endpoint === '/api/create') {
+      g.rows.set(body.model, { name: body.model, digest: 'e'.repeat(64), size: unfiltered.bytes });
+      return Response.json({ status: 'success' });
+    }
+  });
+  await assert.rejects(g.manager.prepare(unfiltered.id), { status: 409 });
+  assert.equal((await g.manager.list()).find((r) => r.id === unfiltered.id).prepared, false);
+});
+void test('unfiltered model can be prepared by name but is never used before consent to this version', async (t) => {
+  const f = await fixture(t);
+  await f.manager.prepare(unfiltered.id);
+  const listed = async () => (await f.manager.list()).find((row) => row.id === unfiltered.id);
+  assert.deepEqual([(await listed()).prepared, (await listed()).unfiltered, (await listed()).consented], [true, true, false]);
+  await assert.rejects(f.manager.acquire(unfiltered.id), { status: 403 });
+  assert.equal((await listed()).connections, 0);
+  await assert.rejects(f.manager.consent(unfiltered.id, 'noah-unfiltered-consent/0'), { status: 400 });
+  await assert.rejects(f.manager.consent(m.id, NOAH_UNFILTERED_CONSENT), { status: 400 });
+  await f.manager.consent(unfiltered.id, NOAH_UNFILTERED_CONSENT);
+  const lease = await f.manager.acquire(unfiltered.id);
+  assert.match(lease.model, /\/huihui-qwen3-4b-2507-abliterated-q4km-instruct-v1:1b4f3e8efbe44713$/);
+  lease.release();
+  await f.manager.prepare(unfiltered.id);
+  assert.equal((await listed()).consented, true);
+  assert.equal((await f.manager.list()).find((row) => row.id === m.id).consented, true);
+});
+void test('runtime refuses an unfiltered model without a consented handle and never calls Ollama', async () => {
+  let calls = 0;
+  await assert.rejects(
+    localModel({ messages: [{ role: 'user', content: 'hello' }] }, new AbortController().signal, async () => { calls++; }, unfiltered.id),
+    /同意/,
+  );
+  assert.equal(calls, 0);
+});
+void test('model API prepares an unfiltered model only with consent to its notice', async (t) => {
+  const f = await fixture(t);
+  const base = { action: 'prepare', model: unfiltered.id, digest: unfiltered.digest, accepted: true };
+  assert.equal(await postModels(f, base), 400);
+  assert.equal(await postModels(f, { ...base, consent: 'yes' }), 400);
+  assert.equal(await postModels(f, { action: 'prepare', model: m.id, digest: m.digest, accepted: true, consent: NOAH_UNFILTERED_CONSENT }), 400);
+  assert.equal((await f.manager.list()).find((row) => row.id === unfiltered.id).consented, false);
+  assert.equal(await postModels(f, { ...base, consent: NOAH_UNFILTERED_CONSENT }), 202);
+  await f.manager.prepare(unfiltered.id);
+  assert.equal((await f.manager.list()).find((row) => row.id === unfiltered.id).consented, true);
 });

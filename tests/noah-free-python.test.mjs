@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildFree, officialPackaging } from '../services/noah-cloud-agents/build-free.mjs';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, noahCloudModelInput } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_CLOUD_MODEL, noahCloudModelInput } from '../lib/noah-cloud-contract.ts';
 
 const bundle = await buildFree({write:false,entryPoints:undefined,stdin:{contents:"export {NoahFreeCloudJob} from './free-worker.mjs'; export {validatePythonResult,pythonJob} from './free-python.mjs';",resolveDir:new URL('../services/noah-cloud-agents/',import.meta.url).pathname},plugins:[officialPackaging,{name:'rpc-unit-host',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'rpc',namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env}}; export class RpcTarget {}'}));}}]});
 const {NoahFreeCloudJob,validatePythonResult,pythonJob}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
@@ -94,6 +94,56 @@ void test('Eve advice returns the original model reply with one model call and n
   await w.job.execute();
   assert.equal(w.calls(), 1);
 });
+void test('personal text delivers the actual bounded model reply and pinned model through its callback', async t => {
+  const prompt = JSON.stringify({ plan: { outcome: '引継ぎ', acceptance: '担当と期限を含む' }, input: '木曜までに森さんが資料を提出。' });
+  const text = '森さんは木曜までに資料を提出する。';
+  const deliveries = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://avoado.si/api/noah/cloud-agents/result');
+    deliveries.push(JSON.parse(init.body));
+    return Response.json({ saved: true });
+  });
+  const w = world({ profile: 'hermes', purpose: NOAH_PERSONAL_TEXT_PURPOSE,
+    execute: async () => assert.fail('personal text must not start Python/Hermes tools'),
+    model: async (model, input) => {
+      assert.equal(model, NOAH_CLOUD_MODEL);
+      assert.equal(input.tools, undefined);
+      assert.equal(input.tool_choice, undefined);
+      assert.equal(input.response_format, undefined);
+      assert.equal(input.max_tokens, 1024);
+      assert.match(input.messages[0].content, /text-only/);
+      assert.deepEqual(input.messages[1], { role: 'user', content: prompt });
+      return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 48, completion_tokens: 60 } };
+    },
+  });
+  Object.assign(w.data.get('job'), { prompt, model: NOAH_CLOUD_MODEL, receipt: 'r'.repeat(40) });
+  await w.job.execute();
+  await w.job.execute();
+  await w.job.deliver();
+  assert.equal(w.calls(), 1);
+  assert.equal(deliveries.length, 1);
+  const { ticket, job } = deliveries[0];
+  assert.equal(ticket, 'r'.repeat(40));
+  assert.equal(job.state, 'returned');
+  assert.equal(job.model, NOAH_CLOUD_MODEL);
+  assert.equal(job.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+  assert.equal(job.prompt, undefined);
+  assert.deepEqual(job.result, { text, exitCode: 0, calls: 1, files: [], operationCount: 0 });
+  assert.deepEqual(job.usage, { inputTokens: 48, outputTokens: 60, neurons: 3 });
+});
+void test('personal text never promotes an empty, truncated or tool reply to a deliverable', async () => {
+  for (const [finish_reason, message] of [
+    ['length', { content: 'partial' }], ['stop', { content: '  ' }], ['stop', { role: 'user', content: 'input' }],
+    ['tool_calls', { content: 'called' }], ['stop', { content: 'called', tool_calls: [{ id: '1' }] }],
+    ['stop', { content: 'called', function_call: { name: 'todo' } }],
+  ]) {
+    const w = world({ profile: 'hermes', purpose: NOAH_PERSONAL_TEXT_PURPOSE, model: async () => ({ choices: [{ finish_reason, message }] }) });
+    await w.job.execute();
+    assert.equal(w.data.get('job').state, 'failed');
+    assert.equal(w.data.get('job').result, undefined);
+    assert.equal(w.calls(), 1);
+  }
+});
 void test('a proposed revenue scheme can finish at the specified approval milestone', async () => {
   const text = JSON.stringify({
     input: 'partner terms and inquiry',
@@ -133,10 +183,10 @@ void test('Eve rejects partial, empty, unstructured, or unsolicited tool replies
     assert.equal(w.calls(), 1);
   }
 });
-void test('stopping an Eve consultation fences late model output and cannot create a result or rerun', async () => {
+for (const purpose of [NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE]) await test('stopping ' + purpose + ' fences late model output and cannot create a result or rerun', async () => {
   let resolve;
   const pending = new Promise(done => { resolve = done; });
-  const w = world({ profile: 'hermes', purpose: NOAH_EVE_ADVICE_PURPOSE, model: async () => pending });
+  const w = world({ profile: 'hermes', purpose, model: async () => pending });
   const execution = w.job.execute();
   await until(() => w.calls() === 1);
   await w.job.end('cancelled');

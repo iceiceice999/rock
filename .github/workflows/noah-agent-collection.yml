@@ -40,6 +40,8 @@ jobs:
             /services/noah-collector-runtime/
             /data/noah-scout/
             /data/noah-shelf-first-cards.json
+            /data/noah-summary-ja.json
+            /data/noah-project-summary-ja.json
             /docs/noah/migrations/0061_noah_intake_pins.sql
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -59,6 +61,8 @@ jobs:
           NOAH_PINS_IMPORT: ${{ vars.NOAH_PINS_IMPORT }}
           NOAH_PINS_GENERATE: ${{ vars.NOAH_PINS_GENERATE }}
           NOAH_PIN_OPENAI_API_KEY: ${{ secrets.NOAH_PIN_OPENAI_API_KEY }}
+          # 説明の日本語の 1 行（summary_ja）を書く。図解ピンと同じ鍵。'true' の時だけモデルを呼ぶ（既定は無効）。
+          NOAH_SUMMARY_JA_GENERATE: ${{ vars.NOAH_SUMMARY_JA_GENERATE }}
         # --import: handshake-passed families go into the Noah grid under a daily cap (task 121). Remove it to stop automatic listing.
         # --bluesky: read Agent posts through Bluesky's public search API with no login (2026-12-04, default plan b of question 9 in brief 160). Remove it to stop.
         run: node --experimental-strip-types scripts/noah-cloud-collector.mjs --dir "$RUNNER_TEMP/noah-collector" --origin https://avoado.si --import --bluesky
