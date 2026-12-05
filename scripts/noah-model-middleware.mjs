@@ -5,7 +5,7 @@ import {
 import { getNoahModelManager } from './noah-model-manager.mjs';
 import { compareEngineeringModels } from './eve-engineering-models.mjs';
 import { parseEngineeringRules } from '../lib/eve-agent-engineering.ts';
-import { noahModel } from '../lib/noah-model-catalog.mjs';
+import { NOAH_UNFILTERED_CONSENT, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
 export function modelMiddleware({
   root,
@@ -76,15 +76,17 @@ export function modelMiddleware({
           } finally { response.off('close', cancel); }
           return;
         }
+        // Preparing an unfiltered model also carries the owner's consent to its notice.
+        const unfiltered = v?.action === 'prepare' && noahModel(v?.model)?.unfiltered === true;
+        const keys = ['action', 'model', 'digest', 'accepted', ...(unfiltered ? ['consent'] : [])];
         if (
           !v ||
           Array.isArray(v) ||
-          Object.keys(v).length !== 4 ||
-          Object.keys(v).some(
-            (k) => !['action', 'model', 'digest', 'accepted'].includes(k),
-          ) ||
+          Object.keys(v).length !== keys.length ||
+          Object.keys(v).some((k) => !keys.includes(k)) ||
           !['prepare', 'remove'].includes(v.action) ||
           v.accepted !== true ||
+          (unfiltered && v.consent !== NOAH_UNFILTERED_CONSENT) ||
           noahModel(v.model)?.digest !== v.digest
         )
           throw new InstallError(
@@ -95,6 +97,7 @@ export function modelMiddleware({
         if (current.ownerScope !== scope || !current.localHostOwner)
           throw new InstallError('本人の接続が変わりました。', 409);
         if (v.action === 'prepare') {
+          if (unfiltered) await manager.consent(v.model, v.consent);
           void manager.prepare(v.model).catch(() => {});
           send(202, { ownerScope: scope, accepted: true });
           return;

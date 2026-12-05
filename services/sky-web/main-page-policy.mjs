@@ -11,7 +11,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/devices', '/noah/network', '/noah/shared-compute', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
-  '/noah/revenue-pack', '/noah/first-earning',
+  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund',
   '/os/eve/combinations', '/account/import/pro',
@@ -58,6 +58,8 @@ export function mainPageStatus(pathname) {
   if (exact.has(path) || dynamic.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path)) return 200;
   // Device claim callbacks and existing installation/deep-link handoffs.
   if (below(path, '/connect') || path === '/install') return 200;
+  // 小さな道具の入口（売り場を通さないページ）。中身は lib/noah-tool-site.ts が決める。無い場所はそこで 404 になる。
+  if (below(path, '/tools')) return 200;
   // These are not documents governed by this policy. Preserve all existing
   // authorization, streaming, callbacks, static assets and other products.
   if (below(path, '/api') || below(path, '/_next') || below(path, '/.well-known') ||

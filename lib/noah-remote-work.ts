@@ -1,7 +1,7 @@
 import type { EveProposal, EveProposalTargets } from './eve-consultation-proposal.ts';
 import type { NoahProviderRun } from './noah-provider-types.ts';
 import type { NoahReceivedResult } from './noah-result-media.ts';
-import type { NoahCloudFile, NoahCloudProfile, NoahCloudUsage } from './noah-cloud-contract.ts';
+import type { NoahCloudFile, NoahCloudJob, NoahCloudProfile, NoahCloudUsage } from './noah-cloud-contract.ts';
 /**
  * 相手のサーバーで動く仕事（置き場所が provider）の、Work の記録。
  *
@@ -43,7 +43,7 @@ export type NoahRemoteExecution = {
   note?: string;
   error?: string;
   /** Managed-cloud results keep the existing unverified Work/owner boundary. */
-  cloud?: { projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: 'eve-combination-advice'; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
+  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose']; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
 };
 
 const iso = (at: number) => new Date(at).toISOString();
@@ -95,3 +95,5 @@ export function finishNoahRemoteWork(job: WorkJob, outcome: NoahRemoteOutcome, a
   } else next.error = head(outcome.error, 300);
   return { ...job, noahRemote: next, status: outcome.state === 'cancelled' ? 'cancelled' : 'review', revision: job.revision + 1, updatedAt: iso(at) };
 }
+
+export const noahCloudWorkView = (job: WorkJob) => ({ id: job.id, revision: job.revision, name: job.title, state: job.noahRemote?.state, createdAt: job.createdAt, completedAt: job.noahRemote?.completedAt, prompt: job.noahRemote?.prompt, runtimePurpose: job.noahRemote?.cloud?.runtimePurpose, proposal: job.noahRemote?.cloud?.proposal, result: job.noahRemote?.result, files: job.noahRemote?.cloud?.files ?? [], error: job.noahRemote?.error, calls: job.noahRemote?.cloud?.reportedModelCalls ?? job.noahRemote?.modelCalls ?? 0, usage: job.noahRemote?.cloud?.usage ?? null });

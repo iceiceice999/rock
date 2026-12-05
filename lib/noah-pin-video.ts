@@ -8,8 +8,8 @@
  * ここは、外から来た 1 本の記録を確かめる関数と、Agent ごとに動画を選ぶ式だけ（通信も保存もしない）。
  */
 
-/** 動画の出どころ。higgsfield は本人が許可を取ってある物。coverr・pexels は商用で使えて作り変えてよい素材のサイト。 */
-export const NOAH_PIN_VIDEO_SOURCES = ['higgsfield', 'coverr', 'pexels', 'other'] as const;
+/** 動画の出どころ。higgsfield は本人が許可を取ってある物。coverr・pexels は商用で使えて作り変えてよい素材のサイト。noah-character は Noah が Agent のキャラクターを作った物（task 150）。 */
+export const NOAH_PIN_VIDEO_SOURCES = ['higgsfield', 'coverr', 'pexels', 'noah-character', 'other'] as const;
 export type NoahPinVideoSource = typeof NOAH_PIN_VIDEO_SOURCES[number];
 
 /** 1 本のピンの動画。url は mp4（音なし）、poster は最初の絵、gif は一覧用の任意のループ。webp は gif と同じ動きの軽い物（出せるブラウザにだけ先に出す）。width:height は 3:4 または 16:9。seconds は 5〜8。sourceId と sourceUrl は、元をたどるための記録（画面には出さない）。 */

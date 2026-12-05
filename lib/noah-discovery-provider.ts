@@ -1,4 +1,5 @@
 import { noahSha256 } from './noah-agent-upload.ts';
+import { looksLikeNoahSecret } from './noah-connect-requirements.ts';
 import { canonicalOperationValue } from './noah-operation-contract.mjs';
 export type DiscoveryProvider = 'github' | 'huggingface';
 export type DiscoveryMetadata = {
@@ -30,11 +31,51 @@ export class DiscoveryFailure extends Error {
     | 'capacity'
     | 'lease_lost';
   retryAt?: number;
-  constructor(code: DiscoveryFailure['code'], retryAt?: number) {
+  /** どの段（search・detail・ref）で、何が起きたか（HTTP の状態の数・timeout・network・本文の途中の切断と、決まった形のエラー名）。URL・本文・鍵・例外の文は入れない。 */
+  detail?: string;
+  constructor(code: DiscoveryFailure['code'], retryAt?: number, detail?: string) {
     super(code);
     this.code = code;
     this.retryAt = retryAt;
+    this.detail = detail;
   }
+}
+/**
+ * 1 件の詳細で、その候補が今は公開の物として無いと分かる応答。名前の変更・移転（3xx。手動の redirect なので追わない）・
+ * 法的な理由で見せない（451）。検索の一覧（1 件目の要求）では、今までどおり unavailable にする。
+ */
+const DETAIL_GONE = [301, 302, 303, 307, 308, 404, 410, 451];
+/** 既定のブランチの参照で、固定する commit が無いと分かる応答。空のリポジトリ（409）は候補にしない。 */
+const REF_EMPTY = [409];
+const REF_NONE = [301, 302, 303, 307, 308, 404, 410, 451];
+/** 1 件だけを飛ばしてよい失敗: 1 件の詳細・参照が、HTTP の状態（5xx など）で落ちた時。通信の切断・時間切れは源の失敗のまま。 */
+const ONE_CANDIDATE = /^(?:detail|ref):\d{3}$/;
+/**
+ * 失敗の記録に足す、決まった形の短い名前だけ（ECONNRESET・UND_ERR_CONNECT_TIMEOUT・collector_address_blocked・
+ * ERR_SQLITE_ERROR と SQLite の番号など）。例外の文（URL・本文が入りうる）は入れず、形に合わない物は何も足さない。
+ */
+export function discoveryErrorCode(e: unknown) {
+  const field = (value: unknown, key: string) =>
+      value && typeof value === 'object'
+        ? (value as Record<string, unknown>)[key]
+        : undefined,
+    pick = (value: unknown, pattern: RegExp) =>
+      typeof value === 'string' &&
+      pattern.test(value) &&
+      !looksLikeNoahSecret(value)
+        ? value
+        : '',
+    cause = field(e, 'cause'),
+    constant = /^[A-Z][A-Z0-9_]{1,39}$/,
+    name = /^(?!(?:Type)?Error$)[A-Za-z]{2,40}$/,
+    code =
+      pick(field(cause, 'code'), constant) ||
+      pick(field(e, 'code'), constant) ||
+      pick(field(cause, 'message'), /^[a-z][a-z_]{2,39}$/) ||
+      pick(field(cause, 'name'), name) ||
+      pick(field(e, 'name'), name),
+    sqlite = field(e, 'errcode');
+  return `${code ? `:${code}` : ''}${Number.isSafeInteger(sqlite) ? `:${String(sqlite)}` : ''}`;
 }
 export const discoverySources = [
   {
@@ -195,7 +236,7 @@ export async function collectDiscoverySource(input: {
   let calls = 0,
     observed = 0,
     withdrawn = 0;
-  async function request(url: string, etag?: string | null) {
+  async function request(url: string, etag?: string | null, step: 'search' | 'detail' | 'ref' = 'search', pass: readonly number[] = []) {
     if (++calls > 32) throw new DiscoveryFailure('invalid_response');
     let response: Response;
     try {
@@ -211,8 +252,14 @@ export async function collectDiscoverySource(input: {
           ...(etag ? { 'If-None-Match': etag } : {}),
         },
       });
-    } catch {
-      throw new DiscoveryFailure('unavailable');
+    } catch (e) {
+      throw new DiscoveryFailure(
+        'unavailable',
+        undefined,
+        signal.aborted
+          ? `${step}:timeout`
+          : `${step}:network${discoveryErrorCode(e)}`,
+      );
     }
     if ([403, 429].includes(response.status)) {
       const retry = response.headers.get('retry-after'),
@@ -232,26 +279,40 @@ export async function collectDiscoverySource(input: {
         ),
       );
       await response.body?.cancel();
-      throw new DiscoveryFailure('rate_limited', retryAt);
+      throw new DiscoveryFailure('rate_limited', retryAt, `${step}:${response.status}`);
     }
-    if ([304, 404, 410].includes(response.status)) {
+    if ([304, 404, 410, ...pass].includes(response.status)) {
       await response.body?.cancel();
       return { status: response.status, data: null, etag: null };
     }
     if (!response.ok) {
       await response.body?.cancel();
-      throw new DiscoveryFailure('unavailable');
+      throw new DiscoveryFailure('unavailable', undefined, `${step}:${response.status}`);
     }
     const tag = response.headers.get('etag');
+    let data: unknown;
+    try {
+      data = await boundedJson(response);
+    } catch (e) {
+      if (e instanceof DiscoveryFailure) throw e;
+      // 本文の途中で切れた（時間切れ・接続の切断）。前は保存の側で、段の分からない unavailable になっていた。
+      throw new DiscoveryFailure(
+        'unavailable',
+        undefined,
+        signal.aborted
+          ? `${step}:body-timeout`
+          : `${step}:body-network${discoveryErrorCode(e)}`,
+      );
+    }
     return {
       status: response.status,
-      data: await boundedJson(response),
+      data,
       etag: tag && tag.length <= 200 && !/[\r\n]/.test(tag) ? tag : null,
     };
   }
   const listing = await request(source.url, input.etag);
   if ([404, 410].includes(listing.status))
-    throw new DiscoveryFailure('unavailable');
+    throw new DiscoveryFailure('unavailable', undefined, `search:${listing.status}`);
   const values =
     listing.status === 304
       ? []
@@ -284,32 +345,27 @@ export async function collectDiscoverySource(input: {
     if (exists) exists.known = old;
     else entries.set(old.external_id, { repo: old.repository, known: old });
   }
-  for (const [expectedId, entry] of entries) {
-    let value = entry.value;
+  /** 1 件を確かめて、候補として保存したか（observed）、取り下げたか（withdrawn）を返す。 */
+  async function check(expectedId: string, entry: { repo: string }) {
+    const withdraw = async () => {
+      await input.onWithdrawn(
+        await discoveryIdentity(input.provider, expectedId),
+      );
+      return 'withdrawn' as const;
+    };
     // Search results may lag visibility changes. Confirm the individual resource
     // before treating it as a currently public candidate.
     const url =
       input.provider === 'github'
         ? `https://api.github.com/repos/${entry.repo}`
         : `https://huggingface.co/api/spaces/${entry.repo}`;
-    const detail = await request(url);
-    if ([404, 410].includes(detail.status)) {
-      await input.onWithdrawn(
-        await discoveryIdentity(input.provider, expectedId),
-      );
-      withdrawn++;
-      continue;
-    }
-    value = object(detail.data);
+    // 1 件の名前の変更・移転・法的な非表示で、源全体を止めない（その候補だけを外す）。
+    const detail = await request(url, null, 'detail', DETAIL_GONE);
+    if (DETAIL_GONE.includes(detail.status)) return withdraw();
+    const value = object(detail.data);
     const actualId =
       input.provider === 'github' ? String(value.id) : String(value._id);
-    if (actualId !== expectedId) {
-      await input.onWithdrawn(
-        await discoveryIdentity(input.provider, expectedId),
-      );
-      withdrawn++;
-      continue;
-    }
+    if (actualId !== expectedId) return withdraw();
     let commit: unknown = null;
     if (
       input.provider === 'github' &&
@@ -327,25 +383,51 @@ export async function collectDiscoverySource(input: {
       ) {
         const ref = await request(
           `https://api.github.com/repos/${entry.repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`,
+          null,
+          'ref',
+          [...REF_EMPTY, ...REF_NONE],
         );
+        // 空のリポジトリ（中身が無い）は候補にしない。
+        if (REF_EMPTY.includes(ref.status)) return withdraw();
         commit = object(object(ref.data).object).sha;
       }
     }
     const metadata = normalizeDiscovery(input.provider, value, commit);
-    if (!metadata) {
-      await input.onWithdrawn(
-        await discoveryIdentity(input.provider, expectedId),
-      );
-      withdrawn++;
-      continue;
-    }
+    if (!metadata) return withdraw();
     await input.onCandidate(metadata);
-    observed++;
+    return 'observed' as const;
   }
+  // 1 件の詳細・参照が HTTP の状態（5xx など）で落ちた時は、その 1 件だけを飛ばして残りを続ける（取り下げず、前の版を残す）。
+  // 確認が古い順の既知の候補は同じ物が毎回先頭に来るので、1 件で源全体を止めると止まり続ける。全部が落ちた時だけ源の失敗にする。
+  const skipped: string[] = [];
+  let listingSkipped = false;
+  for (const [expectedId, entry] of entries) {
+    try {
+      if ((await check(expectedId, entry)) === 'withdrawn') withdrawn++;
+      else observed++;
+    } catch (e) {
+      if (
+        !(e instanceof DiscoveryFailure) ||
+        e.code !== 'unavailable' ||
+        !ONE_CANDIDATE.test(e.detail ?? '')
+      )
+        throw e;
+      skipped.push(String(e.detail));
+      if (entry.value) listingSkipped = true;
+    }
+  }
+  if (skipped.length && !observed && !withdrawn)
+    throw new DiscoveryFailure('unavailable', undefined, skipped[0]);
   return {
-    etag: listing.status === 304 ? input.etag : listing.etag,
+    // 飛ばした中に検索の一覧の物があれば、ETag を残さない（次の回に一覧を取り直して、もう一度確かめる）。
+    etag: listingSkipped
+      ? null
+      : listing.status === 304
+        ? input.etag
+        : listing.etag,
     observed,
     withdrawn,
     calls,
+    skipped,
   };
 }

@@ -17,6 +17,7 @@ import { createExecutionManager, executionMiddleware } from './noah-executions.m
 import { createGeneralOperations, generalOperationsMiddleware } from './noah-general-operations.mjs';
 import { createInstancePreparation, instancePreparationMiddleware } from './noah-instance-preparation.mjs';
 import { modelMiddleware } from './noah-model-middleware.mjs';
+import { characterVideoMiddleware, createNoahCharacterVideoJobs } from './noah-character-video-middleware.mjs';
 import { closeNoahModelManager } from './noah-model-manager.mjs';
 
 const ID = /^(anicca|research-[a-f0-9]{20})$/;
@@ -202,6 +203,8 @@ export function createNoahInstallationsPlugin() {
     const instancePreparation = createInstancePreparation();
     const saveRefactor = createSaveRefactorManager({ root: server.config.root, installations: manager, executions });
     const uploadProcessing = createUploadProcessingManager({ root: server.config.root, installations: manager, executions });
+    const characterVideos = createNoahCharacterVideoJobs({ home: path.join(server.config.root, 'work/runtime-state/noah-character-video') });
+    server.httpServer?.once('close', () => characterVideos.close());
     server.middlewares.use((request, response, next) => {
       const address = server.httpServer?.address(), port = typeof address === 'object' ? address?.port : server.config.server.port;
       const getOwner = async incoming => {
@@ -228,9 +231,9 @@ export function createNoahInstallationsPlugin() {
         if (action === 'status') { await load(false); return terminals.get(scope, id); }
         return terminals.disconnect(scope, id);
       };
-      void modelMiddleware({ root: server.config.root, port, getOwner, referencesFor })(request, response, () => {
+      void characterVideoMiddleware({ port, getOwner, jobs: characterVideos })(request, response, () => { void modelMiddleware({ root: server.config.root, port, getOwner, referencesFor })(request, response, () => {
         void instancePreparationMiddleware({manager:instancePreparation,installations:requestManager,port,getOwner,instanceFor})(request,response,()=>{ void generalOperationsMiddleware({ manager: operations, port, getOwner, workFor, operationFor })(request, response, () => { void uploadProcessingMiddleware({ manager: uploadProcessing, port, getOwner, workFor })(request, response, () => { void saveRefactorMiddleware({ manager: saveRefactor, port, getOwner, workFor })(request, response, () => { void executionMiddleware({ manager: executions, port, getOwner, workFor })(request, response, () => { void installationMiddleware({ manager: requestManager, port, getOwner })(request, response, next); }); }); }); }); });
-      });
+      }); });
     });
     server.httpServer?.once('close', () => { saveRefactor.close(); void instancePreparation.close().finally(() => operations.close()).finally(() => uploadProcessing.close()).finally(() => executions.close()).finally(() => terminals.close()).finally(() => manager.close()).finally(() => closeNoahModelManager(server.config.root)); });
   } };

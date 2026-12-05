@@ -4,6 +4,8 @@
 //   node scripts/noah-direct-probe.mjs mcp [origin] --out=<Git の外の dir> [--limit=N] [--ids=<id>,<id>]
 //     つなげる道具（/api/noah/intake の全件）を、公式の MCP レジストリで入口の URL を引き、
 //     initialize → notifications/initialized → tools/list まで行う。道具の一覧と入力の形を記録する。
+//     --schemas を付けると、読み取りだけと宣言された道具の入力の形（inputSchema）も記録する（入力の例を決める材料。task 146 の 8 章の 2）。
+//     --badge=unverified を付けると、一覧の接続の札がその物だけを読む。
 //   node scripts/noah-direct-probe.mjs hf [origin] --out=<dir> [--limit=N]
 //     確認済みの棚（/api/noah/agent-registry）のうち Hugging Face の Space を、公開 API で読む。
 //     今の状態（RUNNING・SLEEPING など）と、動いている Gradio の入口の名前と入力欄を記録する。
@@ -83,7 +85,23 @@ async function get(url, { timeout = 20_000, headers = {} } = {}) {
 }
 const failure = (error) => (error?.name === 'TimeoutError' || /timed? ?out|aborted/iu.test(String(error?.message)) ? 'timeout' : String(error?.cause?.code ?? error?.message ?? error).slice(0, 120));
 
-async function probeMcp(family) {
+/** 読み取りだけと宣言された道具の、入力の形を記録する（呼ばない）。大きすぎる形は切る。 */
+export function noahReadOnlySchemas(list, { maxTools = 30, maxSchemaChars = 6000 } = {}) {
+  return (Array.isArray(list) ? list : [])
+    .filter((tool) => tool?.annotations?.readOnlyHint === true && tool?.annotations?.destructiveHint !== true && typeof tool?.name === 'string')
+    .slice(0, maxTools)
+    .map((tool) => {
+      const schema = JSON.stringify(tool.inputSchema ?? { type: 'object' });
+      return {
+        tool: tool.name.slice(0, 120),
+        description: String(tool.description ?? '').replace(/\s+/gu, ' ').trim().slice(0, 600),
+        inputSchema: schema.length <= maxSchemaChars ? JSON.parse(schema) : null,
+        schemaTooLarge: schema.length > maxSchemaChars || undefined,
+      };
+    });
+}
+
+async function probeMcp(family, { schemas = false } = {}) {
   const row = { id: family.id, name: family.name ?? null, section: family.section ?? null, at: new Date().toISOString() };
   const name = family.id.replace(/^mcp-registry:/u, '');
   try {
@@ -110,6 +128,7 @@ async function probeMcp(family) {
     if (!Array.isArray(list)) return row;
     row.tools = list.length;
     row.cards = list.slice(0, 60).map(noahMcpToolCard);
+    if (schemas) row.readOnlyTools = noahReadOnlySchemas(list);
     return row;
   } catch (error) {
     return { ...row, error: failure(error) };
@@ -144,7 +163,7 @@ async function probeSpace(product) {
   }
 }
 
-export async function noahDirectProbe({ mode, origin, limit = Infinity, ids = [], log = () => undefined }) {
+export async function noahDirectProbe({ mode, origin, limit = Infinity, ids = [], schemas = false, badge = null, log = () => undefined }) {
   const wanted = new Set(ids);
   const rows = [];
   if (mode === 'mcp') {
@@ -157,9 +176,9 @@ export async function noahDirectProbe({ mode, origin, limit = Infinity, ids = []
       if (!cursor) break;
       await new Promise((done) => setTimeout(done, 300));
     }
-    const targets = families.filter((family) => family.id?.startsWith('mcp-registry:') && (!wanted.size || wanted.has(family.id))).slice(0, limit);
+    const targets = families.filter((family) => family.id?.startsWith('mcp-registry:') && (!wanted.size || wanted.has(family.id)) && (!badge || family.connect?.badge === badge)).slice(0, limit);
     await pool(targets, 4, (family) => family.host ?? family.id, async (family) => {
-      const row = await probeMcp(family);
+      const row = await probeMcp(family, { schemas });
       row.kind = noahDirectKind(row);
       rows.push(row);
       log(`${rows.length}/${targets.length} ${row.kind} ${row.id}`);
@@ -187,9 +206,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mode = args.find((value) => value === 'mcp' || value === 'hf');
   const origin = (args.find((value) => /^https?:\/\//u.test(value)) ?? 'https://avoado.si').replace(/\/$/u, '');
   const out = flag('out');
-  if (!mode || !out) { console.error('使い方: node scripts/noah-direct-probe.mjs <mcp|hf> [origin] --out=<Git の外の dir> [--limit=N] [--ids=a,b]'); process.exit(2); }
+  if (!mode || !out) { console.error('使い方: node scripts/noah-direct-probe.mjs <mcp|hf> [origin] --out=<Git の外の dir> [--limit=N] [--ids=a,b] [--schemas] [--badge=unverified]'); process.exit(2); }
   const limit = Number(flag('limit'));
-  const report = await noahDirectProbe({ mode, origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids: (flag('ids') ?? '').split(',').filter(Boolean), log: (line) => console.error(line) });
+  const report = await noahDirectProbe({ mode, origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids: (flag('ids') ?? '').split(',').filter(Boolean), schemas: args.includes('--schemas'), badge: flag('badge') ?? null, log: (line) => console.error(line) });
   const dir = resolve(out);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `direct-${mode}.jsonl`), report.rows.map((row) => JSON.stringify(row)).join('\n') + '\n');

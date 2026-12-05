@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, noahCloudModelInput, noahCloudResult, noahCloudProfile } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_MODEL, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, noahCloudModelInput, noahCloudResult, noahCloudProfile } from '../lib/noah-cloud-contract.ts';
 
 const bundle = await build({ entryPoints: ['services/noah-cloud-agents/worker.mjs'], bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'durable-object-test-host', setup(b) {
   b.onResolve({ filter: /^cloudflare:workers$/ }, () => ({ path: 'durable', namespace: 'test' }));
@@ -30,9 +30,10 @@ void test('runtime is private and never accepts browser origins or unknown profi
   assert.equal((await worker.fetch(make({ Authorization: `Bearer ${key}` }, { action: 'start', distribution: 'b'.repeat(64) }), env)).status, 409);
   assert.equal(calls, 1);
 });
-void test('only the private free official Eve start accepts the advice purpose and binds it to the existing owner and job ID', async () => {
+void test('private model purposes bind Eve and personal text to their own free project, model and work ID', async () => {
   const key = 'worker-test-' + 'x'.repeat(40);
   const jobs = new Map(), connections = new Map();
+  const personalProject = await noahPersonalCloudProject(id(3)), otherProject = await noahPersonalCloudProject(id(4));
   let admissions = 0;
   const env = {
     NOAH_CLOUD_KEY: key, NOAH_CLOUD_MODE: 'free',
@@ -49,7 +50,7 @@ void test('only the private free official Eve start accepts the advice purpose a
     CONNECTIONS: { getByName(name) {
       if (!connections.has(name)) {
         const ctx = context();
-        if (name === owner + ':' + NOAH_EVE_HERMES_PROJECT + ':hermes') ctx.data.set('connection', { id: id(1), state: 'connected', revision: 1, jobs: [] });
+        if ([NOAH_EVE_HERMES_PROJECT, personalProject, otherProject].some(project => name === owner + ':' + project + ':hermes')) ctx.data.set('connection', { id: id(1), state: 'connected', revision: 1, jobs: [] });
         const conn = new NoahCloudConnection(ctx, env);
         connections.set(name, { fetch: (url, init) => conn.fetch(new Request(url, init)) });
       }
@@ -71,6 +72,29 @@ void test('only the private free official Eve start accepts the advice purpose a
   assert.equal((await rpc({ ...payload, purpose: undefined })).status, 409);
   assert.equal((await rpc({ ...payload, action: 'job', purpose: undefined, owner: 'c'.repeat(64) })).status, 404);
   assert.equal(admissions, 1);
+
+  const personal = { ...payload, purpose: NOAH_PERSONAL_TEXT_PURPOSE, project: personalProject, model: NOAH_CLOUD_MODEL, personalAgentId: id(3), jobId: id(5) };
+  for (const patch of [
+    { project: NOAH_EVE_HERMES_PROJECT }, { project }, { personalAgentId: id(4) }, { personalAgentId: undefined },
+    { model: 'guest-model' }, { model: undefined }, { action: 'connect' }, { mode: 'probe' }, { profile: 'boss' },
+  ]) assert.equal((await rpc({ ...personal, ...patch })).status, 400);
+  assert.equal((await rpc(personal, env, 'wrong')).status, 401);
+  assert.equal((await rpc(personal, { ...env, NOAH_CLOUD_MODE: 'paid' })).status, 400);
+  const accepted = await rpc(personal);
+  assert.equal(accepted.status, 202);
+  const queued = await accepted.json();
+  assert.equal(queued.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+  assert.equal(queued.model, NOAH_CLOUD_MODEL);
+  assert.deepEqual(await (await rpc(personal)).json(), queued);
+  assert.equal((await rpc({ ...personal, purpose: undefined })).status, 409);
+  assert.equal((await rpc({ ...personal, project: otherProject, personalAgentId: id(4) })).status, 409);
+  for (const action of ['job', 'stop']) {
+    assert.equal((await rpc({ ...personal, purpose: undefined, project: otherProject, action })).status, 404);
+  }
+  const retrieved = await rpc({ ...personal, purpose: undefined, action: 'job' });
+  assert.deepEqual(await retrieved.json(), queued);
+  assert.equal(queued.personalProject, undefined);
+  assert.equal(admissions, 2);
 });
 void test('global budget serializes admission, keeps midnight leases, and releases only the given job', async () => {
   const ctx = context(), budget = new NoahCloudBudget(ctx, {});
