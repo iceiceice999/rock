@@ -19,9 +19,10 @@ import NoahProfileAppearance from './noah-profile-appearance';
 import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
 import { NoahProfileHero } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
+import { AuthoredAgents } from './noah-profile-agents';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
-export default function NoahProfile({ fromCompanion = false }: { fromCompanion?: boolean } = {}){
+export default function NoahProfile({ fromCompanion = false, showAgents = false }: { fromCompanion?: boolean; showAgents?: boolean } = {}){
   const { t } = useNoahLocale();
   const surface = useNoahSurface();
   const state = useNoahProfile();
@@ -55,6 +56,8 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
+    {showAgents && state.profile && <AuthoredAgents key={state.profile.ownerScope}
+      ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>

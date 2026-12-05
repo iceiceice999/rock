@@ -1,10 +1,14 @@
 import { notFound, permanentRedirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { requestUser } from '@/lib/request-auth';
+import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
+import { noahSignInHref } from '@/lib/noah-navigation';
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
-import { legacyStoreManagementHref, legacyWorkManagementHref } from '@/lib/noah-management-routes';
+import { legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 import { noahManagementGroups, type NoahManagementView } from '@/components/noah-management-groups';
-import NoahManagementPage from '@/components/noah-management-page';
+import NoahManagementPage, { NoahManagementSignIn } from '@/components/noah-management-page';
 import NoahWorkPage from '@/components/noah-work-page';
 import NoahSaved from '@/components/noah-saved';
 import NoahLibrary from '@/components/noah-library';
@@ -25,6 +29,8 @@ import { RockstarDeviceAuthorization } from '@/components/rockstar-device-author
 import NoahRegistrationBrowser from '@/components/noah-registration-browser';
 import NoahProfile, { NoahProfileRegistrationSettings } from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
+
+export const dynamic = 'force-dynamic';
 
 type Props = {
   params: Promise<{ group: string }>;
@@ -69,7 +75,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
         </NoahUsageDashboard>
       </>;
     }
-    case 'profile': return <NoahProfile />;
+    case 'profile': return <NoahProfile showAgents />;
     case 'settings': return <FreeCloudSettings />;
     case 'esim': return <EsimCatalogPage />;
     case 'status': return <NoahCloudConnectionStatus />;
@@ -88,16 +94,19 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
 export default async function Page({ params, searchParams }: Props) {
   const [{ group }, query] = await Promise.all([params, searchParams]);
   if (group === 'work') permanentRedirect(legacyWorkManagementHref(query));
-  if (group === 'store') {
-    const destination = legacyStoreManagementHref(query);
-    if (destination) permanentRedirect(destination);
-  }
+  if (group === 'store') permanentRedirect(legacyStoreManagementHref(query));
   const category = noahManagementGroups.find(item => item.id === group);
   if (!category) notFound();
-  const view = group === 'store' && query.view === 'revenue'
-    ? 'revenue'
-    : category.items.find(([key]) => key === query.view)?.[0] ?? category.items[0][0];
-  return <NoahManagementPage groupId={category.id} view={view}>
-    {managementPanel(view, query)}
+  const ownerView = category.id === 'cloud' ? noahOwnerManagementView(query.view) : undefined;
+  const view = ownerView ?? category.items.find(([key]) => key === query.view)?.[0] ?? category.items[0][0];
+  // Read the verified owner from the request. The query only selects the panel.
+  const owner = ownerView
+    ? await requestUser(new Request(new URL('/noah/manage/cloud', NOAH_PUBLIC_ORIGIN), { headers: await headers() }))
+        .catch(() => null)
+    : null;
+  return <NoahManagementPage groupId={category.id} view={view} showOwnerNav={Boolean(owner)}>
+    {ownerView && !owner
+      ? <NoahManagementSignIn href={noahSignInHref(noahOwnerManagementHref(ownerView, query))} />
+      : managementPanel(view, query)}
   </NoahManagementPage>;
 }

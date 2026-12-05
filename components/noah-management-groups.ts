@@ -1,17 +1,7 @@
-import { BarChart3, Bot, Cable } from 'lucide-react';
+import { BarChart3, Cable } from 'lucide-react';
+import type { NoahOwnerManagementView } from '../lib/noah-management-routes.ts';
 
 export const noahManagementGroups = [
-  {
-    id: 'store', label: 'Agent管理', Icon: Bot,
-    items: [
-      ['agents', '自分のAgent'],
-      ['saved', '保存したもの'],
-      ['publish', 'ストアに載せる'],
-      ['outbox', '送信履歴'],
-      ['sales', '初回の売上'],
-      ['purchases', '購入履歴'],
-    ],
-  },
   {
     id: 'cloud', label: '利用状況・クラウド', Icon: BarChart3,
     items: [
@@ -36,4 +26,4 @@ export const noahManagementGroups = [
 ] as const;
 
 export type NoahManagementGroup = typeof noahManagementGroups[number];
-export type NoahManagementView = NoahManagementGroup['items'][number][0] | 'revenue';
+export type NoahManagementView = NoahManagementGroup['items'][number][0] | NoahOwnerManagementView;

@@ -249,7 +249,7 @@ export default function NoahWorkList({
   if (shown.length === 0) {
     if (!showEmpty) return null;
     const activityHref = management ? NOAH_CLOUD_ACTIVITY_HREF : '/noah/activity';
-    const resultsHref = management ? noahManagementHref('store', 'saved', { tab: 'results' }) : '/noah/saved?tab=results';
+    const resultsHref = management ? noahManagementHref('cloud', 'saved', { tab: 'results' }) : '/noah/saved?tab=results';
     const retry = () => {
       setListState('loading');
       setAttempt((n) => n + 1);

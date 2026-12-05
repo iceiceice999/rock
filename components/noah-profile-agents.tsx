@@ -29,11 +29,16 @@ async function loadAgents(ownerScope: string, browserOwned: boolean, signal: Abo
     ownerList<PersonalAgent>('personal-agents', 'agents', ownerScope, signal),
     browserOwned ? [] : ownerList<StoredSkyToolPackage>('publisher', 'packages', ownerScope, signal),
   ]);
-  const published = profilePublishedAgents(packages);
+  const readyUploads = uploads.filter(item => item.uploadState === 'ready');
+  const uploadsByPublication = new Map(readyUploads.map(item => [noahPublicationAgentId(ownerScope, item.id), item.id]));
+  const published = profilePublishedAgents(packages).map(agent => {
+    const uploadId = uploadsByPublication.get(agent.id);
+    return uploadId ? { ...agent, href: `/noah/agents/${encodeURIComponent(uploadId)}` } : agent;
+  });
   const publishedIds = new Set(published.map(agent => agent.id));
   return [
     ...published,
-    ...uploads.filter(item => item.uploadState === 'ready' && !publishedIds.has(noahPublicationAgentId(ownerScope, item.id)))
+    ...readyUploads.filter(item => !publishedIds.has(noahPublicationAgentId(ownerScope, item.id)))
       .map(({ id, manifest }) => ({ id, name: manifest.name, summary: manifest.summary,
         href: `/noah/agents/${encodeURIComponent(id)}`,
         cover: manifest.cover && { type: manifest.cover.type, url: noahPrivateCoverUrl(id) },
@@ -47,7 +52,7 @@ export default function NoahProfileAgents() {
   return profile ? <AuthoredAgents key={profile.ownerScope} ownerScope={profile.ownerScope} browserOwned={profile.browserOwned} /> : null;
 }
 
-function AuthoredAgents({ ownerScope, browserOwned = false }: { ownerScope: string; browserOwned?: boolean }) {
+export function AuthoredAgents({ ownerScope, browserOwned = false }: { ownerScope: string; browserOwned?: boolean }) {
   const { t } = useNoahLocale();
   const [agents, setAgents] = useState<ProfileAgent[] | null>(null);
   const [error, setError] = useState(false);

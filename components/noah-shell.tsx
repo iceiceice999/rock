@@ -18,7 +18,7 @@ import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
 import { noahManagementGroups } from './noah-management-groups';
-import { noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
@@ -70,7 +70,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const gridHome = isTimeline;
   const publicStore = effectiveMode === 'public';
   const brandName = publicStore ? 'Nöah' : 'Noah';
-  const profileHref = publicStore && !preview ? noahManagementHref('cloud', 'profile') : `${base}/profile`;
+  const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
@@ -148,7 +148,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
         <Link href={base} onClick={goHome}><Home size={20} aria-hidden="true"/>{t('ホーム')}</Link>
         <button type="button" popoverTarget={storeSearchId}><Search size={20} aria-hidden="true"/>{t('検索')}</button>
-        <Link href={noahManagementHref('store', 'saved', { tab: 'boards' })}><Bookmark size={20} aria-hidden="true"/>{t('保存')}</Link>
+        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={20} aria-hidden="true"/>{t('保存')}</Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>

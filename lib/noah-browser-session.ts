@@ -10,7 +10,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   const path = new URL(request.url).pathname, method = request.method;
   if (method === 'GET' && [
     '/api/noah/intake', '/api/noah/pins', '/api/noah/discover', '/api/noah/shelf', '/api/noah/usage', '/api/noah/usage/allowances',
-    '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
+    '/noah/manage/cloud', '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
     '/api/noah/agents', '/api/noah/public-catalog', '/api/noah/feed',
   ].includes(path)) return true;
   // Private source intake shares this browser's owner; review/publish/runner APIs remain excluded. Mac grants and user commands have their own explicit routes.

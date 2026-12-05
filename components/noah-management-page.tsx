@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView } from './noah-management-groups';
-import { noahManagementHref } from '@/lib/noah-management-routes';
+import { noahManagementHref, noahOwnerManagementItems } from '@/lib/noah-management-routes';
 import { useNoahLocale } from './noah-locale';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import styles from './noah-management.module.css';
@@ -18,9 +18,10 @@ function revealTab(link: HTMLAnchorElement | null) {
   else if (tab.right > nav.right) strip.scrollBy(tab.right - nav.right, 0);
 }
 
-export default function NoahManagementPage({ groupId, view, children }: {
+export default function NoahManagementPage({ groupId, view, showOwnerNav = false, children }: {
   groupId: NoahManagementGroup['id'];
   view: NoahManagementView;
+  showOwnerNav?: boolean;
   children: ReactNode;
 }) {
   const { t } = useNoahLocale();
@@ -35,22 +36,45 @@ export default function NoahManagementPage({ groupId, view, children }: {
       if (document.title === localizedTitle) document.title = previousTitle;
     };
   }, [title]);
-  const editingAgent = view === 'publish';
   return <section className={styles.page} aria-labelledby="noah-management-title">
     <header className={styles.heading}>
       <Icon size={26} aria-hidden="true" />
       <h1 id="noah-management-title">{title}</h1>
     </header>
-    <nav className={styles.tabs} data-agent-tabs={groupId === 'store' || undefined} aria-label={t('管理項目')}>
-      {items.map(([key, title]) => {
-        const href = noahManagementHref(groupId, key);
-        const current = view === key ? 'page' : undefined;
-        return editingAgent
-          ? <a key={key} href={href} ref={current && groupId === 'store' ? revealTab : undefined} aria-current={current}>{t(title)}</a>
-          : <Link key={key} href={href} ref={current && groupId === 'store' ? revealTab : undefined} aria-current={current} scroll={false} prefetch={false}>{t(title)}</Link>;
-      })}
-      {groupId === 'store' && <NoahRevenuePackMenuItem href={noahManagementHref('store', 'revenue')} current={view === 'revenue'} editingAgent={editingAgent} activeRef={view === 'revenue' ? revealTab : undefined} />}
-    </nav>
+    <ManagementTabs groupId={groupId} view={view} items={items} label={t('管理項目')} />
+    {showOwnerNav && <ManagementTabs groupId={groupId} view={view} items={noahOwnerManagementItems}
+      label={t('Agent管理')} owner />}
     <div className={styles.panel} data-management-view={view}>{children}</div>
+  </section>;
+}
+
+function ManagementTabs({ groupId, view, items, label, owner = false }: {
+  groupId: NoahManagementGroup['id'];
+  view: NoahManagementView;
+  items: readonly (readonly [NoahManagementView, string])[];
+  label: string;
+  owner?: boolean;
+}) {
+  const { t } = useNoahLocale();
+  const editingAgent = view === 'publish';
+  return <nav className={styles.tabs} data-agent-tabs={owner || undefined} aria-label={label}>
+    {items.map(([key, title]) => {
+      const href = noahManagementHref(groupId, key);
+      const current = view === key ? 'page' : undefined;
+      const ref = current && owner ? revealTab : undefined;
+      return editingAgent
+        ? <a key={key} href={href} ref={ref} aria-current={current}>{t(title)}</a>
+        : <Link key={key} href={href} ref={ref} aria-current={current} scroll={false} prefetch={false}>{t(title)}</Link>;
+    })}
+    {owner && <NoahRevenuePackMenuItem href={noahManagementHref('cloud', 'revenue')}
+      current={view === 'revenue'} editingAgent={editingAgent} activeRef={view === 'revenue' ? revealTab : undefined} />}
+  </nav>;
+}
+
+export function NoahManagementSignIn({ href }: { href: string }) {
+  const { t } = useNoahLocale();
+  return <section className={styles.status}>
+    <h2>{t('サインインして続ける')}</h2>
+    <Link href={href}>{t('サインイン')}</Link>
   </section>;
 }

@@ -84,7 +84,6 @@ void test('public menu has one home entry and no separate discovery or timeline 
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
     ['ホーム','/noah'],
     ['Eve','/noah/engineering'],
-    ['Agent管理','/noah/manage/store'],
     ['利用状況・クラウド','/noah/manage/cloud'],
     ['端末・接続','/noah/manage/connections'],
     ['操作の設定','/noah/preferences'],
@@ -126,7 +125,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const destinations = base === '/noah/public'
       ? [base, '/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [base, '/noah/engineering', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', `${base}/preferences`]
+        ? [base, '/noah/engineering', '/noah/manage/cloud', '/noah/manage/connections', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     for (const href of destinations) assert.equal(urls.filter(url=>url===href).length,1,`${pathname} → ${href}`);
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
@@ -136,7 +135,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
       assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存']);
       assert.equal(actions[0].props.href, '/noah');
-      assert.equal(actions[2].props.href, '/noah/manage/store?tab=boards&view=saved');
+      assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
       assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;

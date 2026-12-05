@@ -84,7 +84,7 @@ void test('management keeps publication in the store and opens other stages in E
   assert.ok(stages.length >= 6);
   for (const url of stages) {
     const publish = url.searchParams.get('step') === 'publish';
-    assert.equal(url.pathname, publish ? '/noah/manage/store' : '/noah/engineering');
+    assert.equal(url.pathname, publish ? '/noah/manage/cloud' : '/noah/engineering');
     assert.equal(url.searchParams.get('view'), publish ? 'publish' : null);
   }
   assert.match(page.text(), new RegExp('publish-' + id));

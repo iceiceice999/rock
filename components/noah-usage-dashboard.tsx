@@ -68,7 +68,7 @@ export default function NoahUsageDashboard({ initialScope, agent, children, mana
       <p>{t('ここには選んだ期間の実行記録と、確認できた費用を表示します。')}</p>
       <nav className={styles.nav} aria-label={t('利用記録')}>
         <Link href="#cloud-results">{t('このページのクラウド明細')}</Link>
-        <Link href={management ? noahManagementHref('store', 'purchases') : '/noah/purchases'}>{t('回線の購入代金')}</Link>
+        <Link href={management ? noahManagementHref('cloud', 'purchases') : '/noah/purchases'}>{t('回線の購入代金')}</Link>
         <Link href={(management ? noahManagementHref('cloud', 'esim') : '/noah/esim') + '#reward-observations'}>{t('自分のAgentの月間実績')}</Link>
       </nav>
     </div>}

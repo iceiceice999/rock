@@ -619,7 +619,7 @@ void test('the public store and detail pages keep management categories in the m
     assert.ok(!links.includes('/noah/registration'));
     assert.ok(!links.includes('/noah/profile') && !links.includes('/noah/profile#permissions') && !links.includes('/noah/coconala'));
     assert.ok(shell.find('a').some(link => link.props.href === '/noah/manage/cloud?view=profile'));
-    for (const href of ['/noah', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections']) assert.ok(links.includes(href), pathname + ' → ' + href);
+    for (const href of ['/noah', '/noah/engineering', '/noah/manage/cloud', '/noah/manage/connections']) assert.ok(links.includes(href), pathname + ' → ' + href);
     assert.equal(shell.find('aside').length, 0);
     assert.deepEqual(ui.calls.map(call => [call.method, call.url]), [['GET', '/api/noah/profile?view=appearance']]);
   }

@@ -117,7 +117,6 @@ void test('management categories render their selected content with navigation o
   const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
   /** @type {[string, string, string[]][]} */
   const groups = [
-    ['store', 'saved', ['agents', 'saved', 'publish', 'outbox', 'sales', 'purchases']],
     ['cloud', 'status', ['usage', 'settings', 'esim', 'status', 'profile']],
     ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
   ];
@@ -126,6 +125,22 @@ void test('management categories render their selected content with navigation o
     assert.deepEqual(page.find('a').map(link => link.props.href), items.map(item => `/noah/manage/${groupId}?view=${item}`));
     assert.deepEqual(page.find('a').filter(link => link.props['aria-current'] === 'page').map(link => link.props.href), [`/noah/manage/${groupId}?view=${view}`]);
     assert.match(page.text(), /Selected panel/);
+  }
+});
+
+void test('only the owner management panel offers agent management links on the cloud path', () => {
+  for (const showOwnerNav of [false, true]) {
+    const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
+    const page = ui.mount('components/noah-management-page.tsx', {
+      groupId: 'cloud', view: 'profile', showOwnerNav, children: null,
+    });
+    const menu = page.find('nav').find(node => node.props['aria-label'] === 'Agent管理');
+    assert.equal(Boolean(menu), showOwnerNav);
+    if (menu) {
+      const links = page.nodes(menu).filter(node => node.type === 'a');
+      assert.deepEqual(links.map(node => node.props.href), ['agents', 'saved', 'publish', 'outbox', 'sales', 'purchases']
+        .map(view => '/noah/manage/cloud?view=' + view));
+    }
   }
 });
 
