@@ -77,7 +77,7 @@ function consentView(): HTMLElement[] {
 function resultView(): HTMLElement | null {
   if (!result) return null;
   if (!result.ok) {
-    const text = result.reason === 'off' ? 'OFF の間は入れません。' : result.reason === 'no-form' ? 'このページに、入れられる欄が見つかりません。' : 'このページでは使えません（https のページで使えます）。ページを開き直すと使える事があります。';
+    const text = result.reason === 'off' ? 'OFF の間は入れません。' : result.reason === 'no-form' ? 'このページに、入れられる欄が見つかりません。' : result.reason === 'noah' ? 'Noah の画面では使いません（Noah の外のページで使えます）。' : 'このページでは使えません（https のページで使えます）。ページを開き直すと使える事があります。';
     return h('div', { class: 'card', id: 'result' }, text);
   }
   const box = h('div', { class: 'card', id: 'result' }, h('div', { class: 'value' }, `${result.written + confirmed} 個の欄に入れました。`));

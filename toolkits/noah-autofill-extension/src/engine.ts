@@ -4,12 +4,12 @@
  */
 import type { AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
 import type { AutofillKey, AutofillTier } from '../../../lib/noah-autofill-fields.ts';
-import { type AutofillSkip, autofillOriginSecure, planAutofill } from '../../../lib/noah-autofill-plan.ts';
+import { type AutofillSkip, autofillNoahOwnOrigin, autofillOriginSecure, planAutofill } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { getSettings, getVault } from './storage.ts';
 
 export type FillResult =
-  | { ok: false; reason: 'off' | 'unsupported' | 'no-form' }
+  | { ok: false; reason: 'off' | 'unsupported' | 'no-form' | 'noah' }
   | {
       ok: true;
       host: string;
@@ -58,6 +58,8 @@ export async function fillTab(tabId: number, tier: AutofillTier): Promise<FillRe
   } catch {
     return { ok: false, reason: 'unsupported' };
   }
+  // Noah 自身の画面は、Noah の登録の仕組み（保存した情報・「Appleで続ける」「Google で続ける」）が埋める。
+  if (autofillNoahOwnOrigin(origin)) return { ok: false, reason: 'noah' };
   if (!autofillOriginSecure(origin)) return { ok: false, reason: 'unsupported' };
 
   let collected: { token: string; fields: AutofillFieldSignals[] } | undefined;
