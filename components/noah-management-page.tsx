@@ -60,7 +60,7 @@ function ManagementTabs({ groupId, view, items, label, owner = false }: {
 }) {
   const { t } = useNoahLocale();
   const editingAgent = view === 'publish';
-  return <nav className={styles.tabs} data-agent-tabs={owner || undefined} aria-label={label}>
+  return <nav className={view === 'profile' ? styles.profileTabs : styles.tabs} data-agent-tabs={owner || undefined} aria-label={label}>
     {items.map(([key, title]) => {
       const href = noahManagementHref(groupId, key);
       const current = view === key ? 'page' : undefined;

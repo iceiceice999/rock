@@ -1,14 +1,15 @@
 'use client';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { NOAH_PROFILE_DATA_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
 import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
-import entrance from './noah-entrance.module.css';
 import NoahProfileReadiness from './noah-profile-readiness';
 import { useNoahSurface } from './noah-surface-context';
 import { useNoahLocale } from './noah-locale';
@@ -17,16 +18,20 @@ import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
 import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
-import { NoahProfileHero } from './noah-profile-portfolio';
+import { NoahProfileHero, noahPortfolioPortrait } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
+import { noahAllowancePercent } from './noah-allowance-view';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
 export default function NoahProfile({ fromCompanion = false, ownerNavigation }: { fromCompanion?: boolean; ownerNavigation?: ReactNode } = {}){
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const surface = useNoahSurface();
   const state = useNoahProfile();
   const displayName = state.profile?.fields.displayName?.trim();
+  const meter = surface?.usageMeter;
+  const remaining = meter ? noahAllowancePercent((meter.limit - meter.used) / meter.limit, locale) : null;
+  const browserAccess = state.guest || state.profile?.browserOwned;
   const [editingAppearance, setEditingAppearance] = useState(false);
   if (fromCompanion) {
     if (state.profile?.companion) return <NoahCompanionProfile key={state.profile.ownerScope} profile={state.profile} companion={state.profile.companion} busy={state.busy} save={state.save} error={state.error}/>;
@@ -60,20 +65,47 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}
       portfolioTools={state.profile.portfolioTools} saving={state.busy} portfolioError={state.error}
       onPortfolioTool={state.profile.available ? (id, included) => { void state.save({ action: 'portfolioTool', id, included }); } : undefined} />}
-    <div className={styles.portfolioFooter}>
-      <div className={styles.actions} id="profile-cloud">
-        <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
-          {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
+    <footer className={styles.portfolioFooter}>
+      <div className={styles.portfolioSections}>
+        {ownerNavigation && <section className={styles.portfolioSection} aria-labelledby="profile-management-title">
+          <h2 id="profile-management-title">{t('Agent管理')}</h2>
+          {ownerNavigation}
+        </section>}
+        <section className={styles.portfolioSection} id="profile-cloud" aria-labelledby="profile-cloud-title">
+          <h2 id="profile-cloud-title">{t('利用状況・クラウド')}</h2>
+          {remaining !== null && <p className={styles.portfolioUsage}>
+            <strong>{remaining}</strong>{t('今日の無料クラウド枠の残り')}
+          </p>}
+          <Link className={styles.portfolioLink} href={NOAH_USAGE_HREF} prefetch={false}>
+            {t('利用状況とクラウド明細')}<ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
       </div>
-      {ownerNavigation}
-    </div>
-    {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
-      ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
-    {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
-      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('Noah用eSIMで接続してください。')}</p></div>
-      <a href={noahEsimAccessHref(noahManagementHref('cloud', 'profile'))}>{t('eSIMの利用案内')}</a>
-    </aside>}
+      {(browserAccess || state.profile?.available) && <section className={styles.portfolioClosing} aria-labelledby="profile-sharing-title">
+        <div className={styles.portfolioSection}>
+          {browserAccess ? <>
+            <h2 id="profile-sharing-title">{t('端末・接続')}</h2>
+            <div className={styles.portfolioAccess} data-noah-guest>
+              {state.profile?.browserOwned && <p>{t('このブラウザだけで使っています')}</p>}
+              <p>{t('Noah用eSIMで接続してください。')}</p>
+              <Link className={styles.portfolioLink} href={noahEsimAccessHref(noahManagementHref('cloud', 'profile'))}>
+                {t('eSIMの利用案内')}<ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </> : <>
+            <h2 id="profile-sharing-title">{t('公開プロフィール')}</h2>
+            {state.profile?.available && <NoahProfileShare key={state.profile.ownerScope}
+              ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
+          </>}
+        </div>
+        <div className={styles.portfolioPortrait} aria-hidden="true">
+          <Image src={state.profile?.avatar ?? noahPortfolioPortrait} alt="" width={900} height={823} loading="lazy" unoptimized />
+        </div>
+      </section>}
+      <div className={styles.portfolioEnd}>
+        <Link href={NOAH_DISCOVER_HREF}>{t('NoahでAgentを探す')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+      </div>
+    </footer>
   </section>;
 }
 

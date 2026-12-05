@@ -49,6 +49,26 @@
   font-weight: 650;
 }
 
+.profileTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+.profileTabs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--noah-theme-raised);
+  color: var(--noah-theme-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.profileTabs a:hover { color: var(--noah-theme-link); }
+.profileTabs a svg { flex: none; }
+
 .panel { min-width: 0; }
 
 .usage {
