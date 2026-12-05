@@ -94,7 +94,7 @@ void test('public menu has one home entry and no separate discovery or timeline 
   assert.ok(shell.find('input').every(node=>node.props.defaultValue==='資料'));
 });
 
-void test('all Noah pages keep every primary destination in one top menu without a sidebar or bottom tabs', () => {
+void test('all Noah pages keep the common menu, with quick navigation on the mobile public home', () => {
   for (const mode of ['public', 'local']) for (const pathname of ['/noah', '/noah/my', '/noah/activity', '/noah/saved', '/noah/profile', '/noah/preferences', '/noah/engineering', '/noah/manage/work', '/noah/manage/cloud', '/noah/discover/agent', '/noah/public/my', ...NOAH_SHORT_PAGES.map(([short])=>short)]) {
     const ui = screen({modules:{'next/navigation':{usePathname:()=>pathname},'@/lib/noah-surface':surface}});
     const shell = ui.mount('components/noah-shell.tsx',{mode,children:'PAGE CONTENT'});
@@ -114,7 +114,16 @@ void test('all Noah pages keep every primary destination in one top menu without
         ? [base, '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     for (const href of destinations) assert.equal(urls.filter(url=>url===href).length,1,`${pathname} → ${href}`);
-    assert.equal(shell.find('nav').length,1,pathname);
+    const mobileHome = mode === 'public' && pathname === '/noah';
+    assert.equal(shell.find('nav').length, mobileHome ? 2 : 1, pathname);
+    if (mobileHome) {
+      const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
+      const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
+      assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存']);
+      assert.equal(actions[0].props.href, '/noah');
+      assert.equal(actions[2].props.href, '/noah/manage/store?tab=boards&view=saved');
+      assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));
+    }
     const profileHref = mode === 'public' && base === '/noah' ? '/aries' : `${base}/profile`;
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
