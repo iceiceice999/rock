@@ -215,3 +215,16 @@
   .screen[data-noah-media-detail] + .page .templateIdentity { flex: 1 0 100%; }
   .screen[data-noah-media-detail] + .page .templateAction { width: 100%; }
 }
+
+.runRoute { margin: 14px 0 20px; padding: 16px; scroll-margin-top: 5rem; border: 1px solid var(--noah-theme-line, #e5e5e8); border-radius: 16px; background: var(--noah-theme-panel, #faf9fc); }
+.runRoute p { margin: 4px 0; }
+.runRoute ol { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-block: 10px; padding-inline-start: 21px; }
+.runRoute .frame { display: block; box-sizing: border-box; }
+.shortcutActions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.shortcutActions > :is(span, output) { color: var(--noah-theme-muted, #66666e); font-size: 13px; }
+.routeLink { display: inline-flex; min-height: 44px; align-items: center; color: var(--noah-theme-link, #913c04); }
+.shortcutList { scroll-margin-top: 5rem; margin-bottom: 18px; }
+.shortcutList ul { list-style: none; margin: 0; padding: 0; }
+.shortcutList li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--noah-theme-line, #e5e5e8); }
+.shortcutList button { padding-inline: 12px; cursor: pointer; }
+.identityRow .primary[aria-controls="noah-space-run"] { white-space: normal; }
