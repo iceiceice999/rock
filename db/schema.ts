@@ -2822,6 +2822,34 @@ export const noahTrialReports = sqliteTable('noah_trial_reports', {
   check('noah_trial_reports_check_6', sql`${t.netYen} = 0 OR ${t.sold} > 0`),
   index('noah_trial_reports_package').on(t.packageId),
 ]);
+// 300 人の試行の続き（docs/noah/trial-300.md の 11 章。2026-12-04）。DDL は drizzle/0068_noah_trial_reach.sql。
+// 経路に結んだカード（経路を足す時に 1 回だけ書く）。行の無い経路は、どのカードの成果も数える。
+export const noahTrialChannelPackages = sqliteTable('noah_trial_channel_packages', {
+  via: text('via').primaryKey().references(() => noahTrialChannels.via),
+  packageId: text('package_id').notNull().references(() => noahPackages.id),
+});
+// 300 人の到達の確定と数え直し。1 行が 1 回の決定（消さない・書き換えない）。確定した人は本人の印（owner-v1:…）で残す。
+export const noahTrialReach = sqliteTable('noah_trial_reach', {
+  seq: integer('seq').primaryKey(),
+  kind: text('kind').notNull(),
+  pressed: integer('pressed').notNull(),
+  connected: integer('connected').notNull(),
+  firstResult: integer('first_result').notNull(),
+  returned: integer('returned').notNull(),
+  startMonth: text('start_month'),
+  previousStartMonth: text('previous_start_month'),
+  reason: text('reason'),
+  decidedBy: text('decided_by').notNull(),
+  decidedAt: integer('decided_at').notNull(),
+}, t => [
+  check('noah_trial_reach_seq', sql`${t.seq} >= 1`),
+  check('noah_trial_reach_kind', sql`${t.kind} IN ('confirm','recount')`),
+  check('noah_trial_reach_counts', sql`${t.pressed} >= 0 AND ${t.connected} BETWEEN 0 AND ${t.pressed} AND ${t.firstResult} BETWEEN 0 AND ${t.connected} AND ${t.returned} BETWEEN 0 AND ${t.firstResult}`),
+  check('noah_trial_reach_reason', sql`${t.reason} IS NULL OR length(${t.reason}) BETWEEN 1 AND 200`),
+  check('noah_trial_reach_confirm', sql`${t.kind} = 'recount' OR (${t.startMonth} IS NOT NULL AND ${t.previousStartMonth} IS NULL)`),
+  check('noah_trial_reach_recount', sql`${t.kind} = 'confirm' OR (${t.seq} > 1 AND ${t.previousStartMonth} IS NOT NULL AND (${t.startMonth} IS NULL OR ${t.startMonth} = ${t.previousStartMonth}))`),
+  check('noah_trial_reach_later_reason', sql`${t.seq} = 1 OR ${t.reason} IS NOT NULL`),
+]);
 
 // The comparison preference has no payment authority.
 export const noahRewardScenarios = sqliteTable('noah_reward_scenarios', {

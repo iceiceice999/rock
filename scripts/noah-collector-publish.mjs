@@ -1,4 +1,5 @@
-import { NOAH_COLLECTION_LIMITS, NOAH_COLLECTION_PATH, collectionSignature, collectionUrl, noahCollectionBlocked, noahCollectionHot, parseCollectionSnapshot } from '../lib/noah-collection.ts';
+import { NOAH_COLLECTION_LIMITS, NOAH_COLLECTION_PATH, collectionSignature, collectionUrl, noahCollectionBlocked, noahCollectionHot, noahUseCaseSummary, parseCollectionSnapshot } from '../lib/noah-collection.ts';
+import { noahCreativeLabelOutdated } from '../lib/noah-adult.ts';
 import { looksLikeNoahSecret } from '../lib/noah-connect-requirements.ts';
 import { xAgentProject } from './noah-collector-x.mjs';
 import { NOAH_USE_CASES, listingUseCase } from './noah-collector-use-cases.mjs';
@@ -7,12 +8,14 @@ const text = (value, max) => Array.from(String(value ?? '')).map(char => char.ch
 /**
  * 出所ごとの紹介のスナップショット。各出所の中で「新しく使いやすい順」（lib/noah-collection.ts の noahCollectionHot）に並べ、同じ配布 URL は 1 件にして、500 件まで。
  * leads: 足した出所（scripts/noah-collector-feeds.mjs）。sent: 本番の一覧へ入れ終えた系列（スマホで今すぐ・詳細へのリンクは、入れ終えた物だけ）。
- * X は、公式 API の鍵が有る時だけ出す（鍵の無い収集機が、運営の Codex が送った X の紹介を、空で上書きしないため）。Reddit・Bluesky は、ここでは出さない。
+ * X は、公式 API の鍵が有る時だけ出す（鍵の無い収集機が、運営の Codex が送った X の紹介を、空で上書きしないため）。
+ * Bluesky は、収集機が公開の検索を読む時（blueskyConfigured。--bluesky）だけ出す（2026-12-04 から、Bluesky の列はクラウドの収集機が持つ）。Reddit は、ここでは出さない。
  */
-export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', scout = [], onUseCaseSelected }) {
+export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', blueskyConfigured = false, scout = [], onUseCaseSelected }) {
   // scout: 読んだ紹介のファイル（data/noah-scout/leads.json）の紹介。ファイルに有る出所だけを送る（無い出所は、前の掲載を空で上書きしない）。
-  const scoutSources = [...new Set(scout.map(item => item.source))].filter(source => !(source === 'x' && xConfigured));
-  const sources = ['github', 'huggingface', 'mcp-registry', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt', ...(xConfigured ? ['x'] : []), ...scoutSources];
+  const scoutSources = [...new Set(scout.map(item => item.source))];
+  const sources = [...new Set(['github', 'huggingface', 'mcp-registry', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt',
+    ...(xConfigured ? ['x'] : []), ...(blueskyConfigured ? ['bluesky'] : []), ...scoutSources])];
   const pending = new Map(sources.map(source => [source, []]));
   const add = item => {
     const list = pending.get(item.source);
@@ -64,7 +67,8 @@ export function collectionSnapshots({ exported, discoveries, x, now, leads = [],
     for (const item of candidates) {
       if (item.expiresAt <= now) continue;
       const category = listingUseCase(item.id);
-      if (category) {
+      // 前の決まりで集めた紹介（手元の表に 7 日まで残る）でも、根拠が年齢・版の意味だけなら、成人向けの札を付けない（lib/noah-adult.ts）。
+      if (category && !(category === 'creative' && noahCreativeLabelOutdated(`${item.name} ${item.summary}`))) {
         const categories = categoriesByUrl.get(item.url) ?? new Set();
         categories.add(category);
         categoriesByUrl.set(item.url, categories);
@@ -101,8 +105,7 @@ export function collectionSnapshots({ exported, discoveries, x, now, leads = [],
     const items = eligible.filter(item => selected.has(item)).map(item => {
       const categories = [...(categoriesByUrl.get(item.url) ?? [])];
       for (const category of categories) onUseCaseSelected?.(source, category, item.sourceUrl);
-      const labels = categories.map(category => NOAH_USE_CASES[category].label);
-      return labels.length ? { ...item, useCases: categories, summary: text('【' + labels.join('・') + '】' + item.summary, 500) } : item;
+      return categories.length ? { ...item, useCases: categories, summary: text(noahUseCaseSummary(item.summary, categories), 500) } : item;
     });
     return { schema: 'noah-collection/1', source, collectedAt: now, items };
   });
