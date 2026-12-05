@@ -313,9 +313,9 @@ export function screen(options = {}) {
         await flush();
       },
       /** その form を送る（Enter や、submit のボタンを押した時と同じ）。 */
-      async submit(node) {
+      async submit(node, values = {}) {
         if (!node?.props.onSubmit) throw Error('送れる form がありません');
-        node.props.onSubmit({ preventDefault() {} });
+        node.props.onSubmit({ preventDefault() {}, currentTarget: { values } });
         render();
         await flush();
       },
