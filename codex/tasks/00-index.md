@@ -183,17 +183,17 @@
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 | 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | 🔶 指示書（Claude、2026-12-04）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節を別々の Claude（Opus 5.5）の担当が実装し、手元の枝に commit した。push の権限が戻るまで PR は未作成（枝と最後の commit は指示書の「実行の状況」）。 |
 
-| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させ、クイック設定のタイルでオン・オフする | 未着手 |
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の今の手順に Android のアプリを対応させる。クイック設定のタイルで許可し、画面を消して 3 分で、アプリを開かずに電池でも共有を始める（前面サービス。APK と Play の両方の形） | 未着手 |
 
 | 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |
 
-| 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | みんなの計算に iPhone のアプリで参加し、コントロールセンターでオン・オフする | 未着手 |
+| 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | iPhone の参加アプリ。コントロールセンターのスイッチ、アプリが前にある間は 3 分さわらなければ電池でも共有、充電中のおさそいの通知、ロックした後の時間の測定（設計は docs/noah/compute-pool-iphone-app-20261205.md） | 未着手 |
 
-| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする。電源につないでいる間は、蓋を閉じても動かす | 未着手 |
+| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | Mac の参加アプリ。メニューバーのスイッチ、電源につないで 3 分さわらなければ共有、電源につないでいる間は蓋を閉じても眠らせない（管理者の権限の小さい助手）。自社のサイトで配る形 | 未着手 |
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 |
 
-| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（待ち行列・順番・締め切り・会社の計算枠・分配の寄与） | 未着手 |
+| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 未着手 |
 
 | 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 未着手 |
 
@@ -202,3 +202,13 @@
 | 183 | [183-compute-pool-windows.md](183-compute-pool-windows.md) | みんなの計算に Windows の参加アプリで参加する（蓋を閉じても動く） | 未着手 |
 
 | 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル） | 未着手 |
+
+| 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | 未着手 |
+
+| 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 未着手 |
+
+| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 未着手 |
+
+| 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
+
+| 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
