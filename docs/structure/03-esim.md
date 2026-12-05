@@ -368,3 +368,7 @@ flowchart LR
 参照確認（2026-11-26）: [Appleの氏名・メール提供](https://developer.apple.com/documentation/signinwithapple/configuring-your-webpage-for-sign-in-with-apple)、[GoogleのOpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)、[個人情報保護委員会の利用目的・第三者提供の説明](https://www.ppc.go.jp/personalinfo/life/faq/)。文言追加のみを、事業者審査・法的適合・実契約の合格とは扱わない。
 
 2026-12-04 追記（指示書160の4.14の既定案、本人の確認待ち）: Apple／Googleからの取込みは、登録情報とAgentごとの登録の「氏名」「メール」の欄へ入れるだけを作った。ログインには使わず、鍵（クライアントID）がある時だけボタンを出し、入った値は本人が確かめてから保存・送信する。Appleの非公開メールはそのまま入れる。模擬の発行者の試験まで済み、Apple・Googleへの登録と実機の受入は未実施。詳細は[登録Agentの2026-12-04の節](../services/noah-registration-agent.md)。
+
+## アキラ決済の公開試験
+
+承認済みの固定300円Agentは、登録済み端末と発行済みのNöah用eSIM利用権を注文ごとに照合する。購入・自動接続後の確定はテスト台帳に記録する。既存のeSIM鍵で一般決済を操作する権限は付与しない。

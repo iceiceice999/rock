@@ -34,6 +34,7 @@
 | 5 章 公開の判定の記録と巡回の数え方 | [#226](https://github.com/iceiceice999/rock/pull/226) | マージ済み（別の会話） |
 | main の検査の直し（動画のカードの名前） | [#235](https://github.com/iceiceice999/rock/pull/235) | マージ済み（Claude） |
 | main の検査の直し（SPIDER の作り物の鍵・main だけで落ちた試験 2 つ） | [#237](https://github.com/iceiceice999/rock/pull/237) | マージ済み（Claude） |
+| main の検査の直し（SPIDER の Akira 試験用固定値と共通詳細の試験） | [#243](https://github.com/iceiceice999/rock/pull/243) | マージ済み（Codex） |
 
 - migration の順: main の 0067・0068 の後に、0070（#229、idx 49）・0071（#230、idx 50）・0069（#234、idx 51、when 4102444800044）の順で journal に入れました。名前の順と journal の順は違いますが、`scripts/check-web-schema.mjs` は SQL と journal の集合・idx が続く事・when が増える事だけを見ます。
 - Web の安全の記録: main で `components/noah-shell.tsx` や `services/sky-web/main-page-policy.mjs` などの入力が変わるたびに、D-2 の手順（`docs/noah/audit-20261204.md`）で記録し直しが要りました。`npm run web:security:record` は使っていません。

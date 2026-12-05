@@ -2,7 +2,8 @@
 import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { type FillResult, fillTab } from './engine.ts';
-import { FIELD_LABELS, getPending, getSettings, resolvePending, setSettings } from './storage.ts';
+import { createAgentManagement, createAgentSwitch } from './agent-switch.ts';
+import { FIELD_LABELS, getPending, getSettings, pageAutofillEnabled, resolvePending, setSettings } from './storage.ts';
 
 type Child = HTMLElement | string | null | false;
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record<string, string>> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -59,12 +60,12 @@ async function run(tier: 'basic' | 'sensitive'): Promise<void> {
 
 function consentView(): HTMLElement[] {
   const start = h('button', { class: 'primary', id: 'consent' }, '同意して使い始める');
-  start.addEventListener('click', () => void setSettings({ consented: true, enabled: true }).then(render));
+  start.addEventListener('click', () => void setSettings({ consented: true, enabled: true, globalAutofillConsent: true }).then(render));
   return [
     h('h1', {}, 'Noah 自動入力（試作）'),
-    h('p', {}, '登録情報を、開いているページの入力欄へ 1 回の操作で入れます。'),
+    h('p', {}, '対応する外部サイトの登録欄に、氏名や連絡先を入れます。'),
     h('ul', {},
-      h('li', {}, '入れるのは、あなたがボタン（この画面か、欄を押した時に下に出る候補）を押した時だけです。'),
+      h('li', {}, 'ロゴがオンの間は、外部サイトを開くと、そのサイトが読める登録欄へ氏名や連絡先が自動で入ります。'),
       h('li', {}, 'あなたが自分で打って送ったフォームから、氏名・住所・電話などを覚えます。送らずに離れたフォームの値は、覚える前に必ず確かめます。'),
       h('li', {}, 'パスワード・カード番号・認証コード・個人番号は、覚えません。入れません。'),
       h('li', {}, '普通の項目は、このブラウザの中に保存します。口座とパスポートは、ブラウザを閉じると消えます（試作の間）。'),
@@ -124,12 +125,12 @@ async function render(): Promise<void> {
   const tab = await targetTab();
   let host = '';
   try {
-    host = new URL(tab?.url ?? '').host;
+    const url = new URL(tab?.url ?? '');
+    host = url.host;
   } catch {
     host = '';
   }
-  const toggle = h('button', { class: 'switch', id: 'toggle', role: 'switch', 'aria-checked': String(settings.enabled), 'aria-label': 'Noah 自動入力' }, settings.enabled ? 'ON' : 'OFF');
-  toggle.addEventListener('click', () => void setSettings({ enabled: !settings.enabled }).then(() => { result = null; return render(); }));
+  const toggle = createAgentSwitch(settings, () => { result = null; void render(); });
   const fill = h('button', { class: 'primary', id: 'fill' }, busy ? '入れています' : 'このページに入れる');
   fill.disabled = !settings.enabled || busy;
   fill.addEventListener('click', () => void run('basic'));
@@ -138,14 +139,26 @@ async function render(): Promise<void> {
   const live = h('div', { 'aria-live': 'polite' });
   add(live, resultView(), waitingView());
   const pending = await pendingView();
-  app.replaceChildren(
-    h('div', { class: 'bar' }, h('h1', {}, 'Noah 自動入力（試作）'), toggle),
+  const wasOpen = app.querySelector<HTMLDetailsElement>('#site-controls')?.open ?? false;
+  const siteControls = h('details', { class: 'site-controls', id: 'site-controls' },
+    h('summary', {}, '手動入力'),
     h('p', { class: 'muted', id: 'site' }, host ? `このページ: ${host}` : 'ページを開いてから押してください。'),
-    settings.enabled ? h('span') : h('p', { class: 'muted' }, 'OFF の間は、入れません。覚えません。'),
     fill,
     live,
-    ...(pending ? [pending] : []),
-    h('p', {}, options),
+  );
+  siteControls.open = wasOpen || busy || result !== null;
+  app.classList.add('connection-popup');
+  app.replaceChildren(
+    h('h1', { class: 'connection-title' }, 'Nöah'),
+    h('div', { class: 'connection-panel' },
+      toggle.button,
+      h('p', { class: 'connection-state', role: 'status' }, settings.agentPowerScope ? '一括管理' : pageAutofillEnabled(settings) ? 'オン' : 'オフ'),
+    ),
+    ...(!settings.globalAutofillConsent ? [h('p', { class: 'muted global-autofill-note' }, 'ロゴをオンにすると、対応する外部サイトを開いたときに氏名・連絡先が入力されます。サイトは入力された情報を読み取れます。')] : []),
+    toggle.report,
+    h('div', { class: 'connection-actions' }, siteControls, options),
+    createAgentManagement(settings, () => void render()),
+    ...(pending ? [h('div', { class: 'connection-pending' }, pending)] : []),
   );
 }
 

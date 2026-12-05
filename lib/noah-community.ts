@@ -12,15 +12,15 @@ export const COWAGENT_TUTORIAL = {
 } as const;
 
 export const NOAH_COMMUNITY_NAV = [
-  { id: 'community', label: 'Community', href: '/noah/community' },
-  { id: 'feed', label: 'Feed', href: '/noah/community/feed' },
-  { id: 'projects', label: 'Projects', href: '/noah/community/projects' },
-  { id: 'shots', label: 'Shots', href: '/noah/community/shots' },
-  { id: 'creators', label: 'Creators', href: '/noah/community/creators' },
-  { id: 'contests', label: 'Contests', href: '/noah/contests' },
-  { id: 'rooms', label: 'Rooms', href: '/noah/community/rooms' },
-  { id: 'blogs', label: 'Blogs', href: '/noah/community/blogs' },
-  { id: 'originals', label: 'Originals', href: '/noah/community/originals' },
+  { id: 'community', label: 'コミュニティ', href: '/noah/community' },
+  { id: 'feed', label: 'フィード', href: '/noah/community/feed' },
+  { id: 'projects', label: 'プロジェクト', href: '/noah/community/projects' },
+  { id: 'shots', label: '短いデモ', href: '/noah/community/shots' },
+  { id: 'creators', label: '作り手', href: '/noah/community/creators' },
+  { id: 'contests', label: 'コンテスト', href: '/noah/contests' },
+  { id: 'rooms', label: 'ルーム', href: '/noah/community/rooms' },
+  { id: 'blogs', label: 'コミュニティブログ', href: '/noah/community/blogs' },
+  { id: 'originals', label: 'Noah制作', href: '/noah/community/originals' },
 ] as const;
 
 export type NoahCommunityNavId = (typeof NOAH_COMMUNITY_NAV)[number]['id'];

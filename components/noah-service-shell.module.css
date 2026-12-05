@@ -455,5 +455,90 @@
     cursor: pointer;
   }
   .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand { padding: 0; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 27px; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 23px; }
+}
+
+.gridSearchSlot { flex: 1 1 220px; min-width: 0; max-width: 340px; }
+.gridSearch {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 13px;
+  background: var(--noah-theme-raised);
+  color: var(--noah-theme-muted);
+}
+.gridSearch:focus-within { outline: 2px solid var(--noah-theme-link); }
+.gridSearch button {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.gridSearch input[type="search"] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--noah-theme-text);
+  font: inherit;
+  font-size: 16px;
+}
+.gridSearch input::placeholder { color: var(--noah-theme-muted); }
+.gridSearch input:focus-visible { outline: none; }
+.gridTopbar[data-noah-view="landing"] .publicPrimaryNav a:not(:first-child) { display: none; }
+.gridTopbar[data-noah-view="landing"] .gridMenuPanel .mobilePublicMenuLink { display: flex; }
+
+@media (min-width: 601px) {
+  .gridTopbar[data-noah-view="landing"] {
+    max-width: 1136px;
+    min-height: 72px;
+    padding-inline: 8px;
+  }
+  .shell > .gridTopbar[data-noah-view="landing"] + .gridBody {
+    width: calc(100% - 32px);
+    max-width: 1136px;
+    padding: 16px 0 64px;
+  }
+  .gridTopbar[data-noah-view="discover"] {
+    min-height: 74px;
+    padding-inline: clamp(16px, 2vw, 28px);
+  }
+  .shell > .gridTopbar[data-noah-view="discover"] + .gridBody {
+    width: auto;
+    max-width: 1800px;
+    padding: 0 16px 64px;
+  }
+  .gridTopbar[data-noah-view="discover"] .gridSearchSlot { max-width: 260px; }
+}
+
+@media (max-width: 600px) {
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view] {
+    min-height: calc(60px + var(--home-safe-top));
+    padding-inline: 8px;
+  }
+  .gridTopbar[data-noah-view] .gridSearchSlot { flex-basis: 140px; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="landing"] + .gridBody {
+    padding-inline: 12px;
+  }
+  .mobileHomeNav > a:first-child:not([aria-current]) {
+    color: var(--noah-theme-text);
+    background: var(--noah-theme-raised);
+  }
+}
+
+@media (601px <= width <= 900px) {
+  .gridTopbar[data-noah-view] .publicPrimaryNav { display: flex; }
+  .gridTopbar[data-noah-view] .publicPrimaryNav a:not(:first-child) { display: none; }
+  .gridTopbar[data-noah-view] .gridBrand { margin-inline-end: 0; }
 }

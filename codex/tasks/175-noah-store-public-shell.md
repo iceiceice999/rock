@@ -21,7 +21,7 @@ Community、Blog、Contests、ガイド各ページの本文は別担当の所�
 1. `/noah/community` と明示された各一覧、`/noah/blog`、`/noah/blog/creatorstories`、`/noah/contests`、4ガイドが公開ホストの文書境界を通る。
 2. Room、記事、企画の動的URLは安全なslug形だけをアプリへ渡す。ページ本体が公開レコードを解決し、未知・非公開・予約・取り下げは `notFound()` にする。
 3. 旧 `/noah/guides/cowagent-mac` は410、未知のガイドと余分な階層は404のまま。
-4. 1280pxではNoahロゴ、Home、Community、Blog、Contests、検索、本人メニューが一行に並ぶ。390pxでは主ナビを本人メニューへ収め、既存のHome／検索／保存済み下部ナビを壊さない。
+4. ロゴで旧ホームを開き、「探す」は「困りごとから選ぶ」で始まる。1280pxで縦長カードを6列に並べる。390pxで探す／検索／保存済みの下部ボタンを60px四方、間隔8pxにする。
 5. 既存の言語、ダーク／ライト設定、プロフィール画像、利用枠リング、ARIES、短縮URL、ローカル専用画面と他ホストの境界を維持する。
 6. `node --test tests/noah-public-editorial-routes.test.mjs tests/main-page-policy.test.mjs tests/noah-route-unification.test.mjs tests/noah-menu-served.test.mjs` が成功する。
 7. `node scripts/noah-store-flow-check.mjs <preview-origin>` でHome→Community選択→詳細→作者／MD→戻る、Blog、Contests、4ガイドを読み取り専用で確認できる。

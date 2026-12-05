@@ -16,10 +16,11 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 const common = { bundle: true, target: 'es2022', logLevel: 'warning', legalComments: 'none' };
 await esbuild.build({ ...common, entryPoints: [path.join(here, 'src/background.ts')], outfile: path.join(out, 'background.js'), format: 'esm' });
-for (const name of ['content', 'popup', 'options']) {
+for (const name of ['content', 'popup', 'options', 'agent-power-bridge']) {
   await esbuild.build({ ...common, entryPoints: [path.join(here, `src/${name}.ts`)], outfile: path.join(out, `${name}.js`), format: 'iife' });
 }
 await cp(path.join(here, 'manifest.json'), path.join(out, 'manifest.json'));
 await cp(path.join(here, '../../public/brand/noah-icon-v2.png'), path.join(out, 'icon.png'));
+await cp(path.join(here, '../noah-ios-autofill/SafariWeb/connection-background.jpg'), path.join(out, 'connection-background.jpg'));
 for (const file of ['popup.html', 'options.html', 'ui.css']) await cp(path.join(here, 'src', file), path.join(out, file));
 console.log(out);

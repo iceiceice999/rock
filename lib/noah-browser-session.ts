@@ -24,7 +24,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'DELETE'].includes(method) && new RegExp(`^/api/noah/agents/${uploadId}$`, 'i').test(path)) return true;
   if (method === 'GET' && new RegExp(`^/api/noah/(?:drafts/${uploadId}/source|agents/${uploadId}/(?:source|cover))$`, 'i').test(path)) return true;
   if (['GET', 'POST'].includes(method) && [
-    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
+    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/agent-power', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser', '/api/noah/identity-fill',
     '/api/noah/data', '/api/noah/feedback', '/api/noah/boards',
     '/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment',

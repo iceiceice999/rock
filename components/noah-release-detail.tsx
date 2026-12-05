@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import NoahDetailTemplate from './noah-detail-template';
-import NoahLoading from './noah-loading';
+import NoahDetailPending from './noah-detail-pending';
+import NoahGuidedDetail from './noah-guided-detail';
 import NoahReleaseDownloads from './noah-release-downloads';
 import detailStyles from './noah-project-detail.module.css';
 import { noahReleaseCoverUrl } from '@/lib/noah-cover';
@@ -22,23 +22,30 @@ export default function NoahReleaseDetail({ digest }: { digest: string }) {
   },[digest,attempt]);
   if (release) {
     const { manifest, packageKey, manifestSha256 } = release;
-    return <NoahDetailTemplate
+    return <NoahGuidedDetail
       id={packageKey}
       name={manifest.name}
       provider={manifest.developer.displayName}
       summary={manifest.summary}
-      meta={<span>v{manifest.version} · {manifest.source.license}</span>}
+      facts={[`v${manifest.version}`, manifest.source.license]}
+      steps={[
+        '購入した配布版と利用条件を確認する',
+        '「自分のMacで接続・実行」を押し、Noahで起動する',
+        '起動時の確認を終えた配布版をMacの隔離環境で使う',
+      ]}
       cover={manifest.cover ? {type:manifest.cover.type, url:noahReleaseCoverUrl(packageKey,manifestSha256)} : undefined}
       action={<Link className={detailStyles.primary} href={`/noah/launch?agent=${release.id}`}>自分のMacで接続・実行</Link>}
       intro={<><section className={styles.notice}><p>{manifest.pricing.note}</p><p>このMacの隔離環境で実行します。購入した配布版を固定し、起動時に利用権と配布状態を再確認します。</p></section><NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} /></>}
       detailsLabel="配布版の照合情報"
     >
       <p>{packageKey}</p><p className={styles.digest}>{manifestSha256}</p><p className={styles.digest}>{manifest.source.artifact?.sha256}</p>
-    </NoahDetailTemplate>;
+    </NoahGuidedDetail>;
   }
+
+  if (!error) return <NoahDetailPending href={`/noah/releases/${encodeURIComponent(digest)}`} />;
 
   return <main className={styles.page}>
     <nav className={styles.nav}><Link href="/noah/saved?tab=agents">自分のAgent</Link><Link href="/noah">ホーム</Link><Link href="/noah/purchases">購入履歴</Link></nav>
-    {error ? <section className={styles.notice}><h1>配布版の利用条件を確認してください</h1><p role="alert">{error}</p><button onClick={()=>setAttempt(n=>n+1)}>再確認</button><p>購入・審査・配布の有効性を確認してから接続します。購入履歴から支払い状況を確認できます。</p></section> : <NoahLoading label="配布版と利用権を確認中…" />}
+    <section className={styles.notice}><h1>配布版の利用条件を確認してください</h1><p role="alert">{error}</p><button onClick={()=>setAttempt(n=>n+1)}>再確認</button><p>購入・審査・配布の有効性を確認してから接続します。購入履歴から支払い状況を確認できます。</p></section>
   </main>;
 }

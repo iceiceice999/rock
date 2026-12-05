@@ -58,3 +58,5 @@
   .maker dl div { grid-template-columns: 1fr; gap: 0; }
   .makerActions a { width: 100%; }
 }
+
+.guideBody { display: contents; }

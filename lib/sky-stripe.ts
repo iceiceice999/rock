@@ -1,14 +1,8 @@
 import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 
-export class SkyPaymentError extends Error {
-  readonly status: number;
+import { SkyPaymentError } from './sky-payment-error.ts';
 
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = 'SkyPaymentError';
-    this.status = status;
-  }
-}
+export { SkyPaymentError } from './sky-payment-error.ts';
 
 export type SkyStripeConfig = {
   secretKey: string;
