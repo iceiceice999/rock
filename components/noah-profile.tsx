@@ -60,12 +60,14 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}
       portfolioTools={state.profile.portfolioTools} saving={state.busy} portfolioError={state.error}
       onPortfolioTool={state.profile.available ? (id, included) => { void state.save({ action: 'portfolioTool', id, included }); } : undefined} />}
-    <div className={styles.actions} id="profile-cloud">
-      <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
-        {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
-      </Link>
+    <div className={styles.portfolioFooter}>
+      <div className={styles.actions} id="profile-cloud">
+        <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
+          {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+      {ownerNavigation}
     </div>
-    {ownerNavigation}
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
