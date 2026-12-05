@@ -98,3 +98,17 @@ Sites 355のソース `e0108e79aa51482f358423ab849b575c426b17d4` とGitHub main 
 詳細とEveの関連11試験、型検査、本番用ビルドは通過。最初の全体検証で検出した自動入力拡張の試験は `cc0ec97984` で修正し、Miniの作業領域へ固定依存を入れた後に両者の再試験7件が通過した。最新mainでの全体検証は、別機能の `lib/noah-autofill-plan.ts` の不要なエスケープを検出するlintで停止した。
 
 `npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-detail-unify-prod` が全体合格。79経路を390px・1280pxとブラウザーセッションの有無で測定し、はみ出し・44px未満の操作・画面エラー・404はすべて0。端末比較と公開API確認も合格。
+
+## 2026-12-05 全種類のAgent詳細の本番確認
+
+公開版364の配備 `appgdep_6b13fe9a2d0481918fa5a7f72f671f5a` は成功した。Sitesのソース `dc088917b4cb543c2338de191588341699f0ff8e` と公開時のGitHub main `acdc92057f70dbbe7dc8729142a3dc68d7daaf33` のtreeは `4df6246900b6297e2a6a4cbbb54057f27f95ebe7` で一致した。前の公開版362とのD1差分はない。
+
+外部Chromeで、指定されたAetherWaveの詳細と、実際にEveでビルドした会議メモ担当表抽出Agentの詳細を見比べ、表紙、名前と主操作、詳細、使い方の順を確認した。Eveの詳細でビルド用のGPT OSS 20Bと保存済みの4手順も表示した。
+
+本番の別セッションで、Pakki Packaging Brand Directoryを接続し、取り込み確認用のWeb Agentを登録した。390pxと1280pxのChromeでそれぞれ開き、共通の詳細・使い方・関連Agent、接続済み表示、取り込み済みAgentの「使う」から登録内容への移動を確認した。各画面の横はみ出しは0。試験用接続は解除し、登録は削除後の404を確認した。
+
+配布版とライブラリの版管理は、本番のページに試験用API応答を渡して同じ幅で表示した。配布版の「自分のMacで接続・実行」と、版管理の閲覧専用表示を確認した。確認した本人の一覧に利用可能な配布版はなく、公開レジストリにある1件は配布ファイルを持たなかった。実物の配布版の表示とMac上での実行は未確認。
+
+最新mainの共通詳細、Eve、接続済み、版管理の対象46試験が通過した。
+
+`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-all-detail-prod` は全体合格。81経路の画面比較と公開API確認が通過した。
