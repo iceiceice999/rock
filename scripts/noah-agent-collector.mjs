@@ -22,12 +22,14 @@ import { fileURLToPath } from 'node:url';
 export const NOAH_SCOUT_LEADS_PATH = fileURLToPath(new URL('../data/noah-scout/leads.json', import.meta.url));
 
 /** One bounded pass. Provider failures retain their own checkpoints and retry deadlines. */
-export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, summaryJaWriter, summaryJaEnabled = !!summaryJaWriter, scoutPath = NOAH_SCOUT_LEADS_PATH }) {
+export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, summaryJaWriter, summaryJaEnabled = !!summaryJaWriter, scoutPath = NOAH_SCOUT_LEADS_PATH, retryDiscovery = false }) {
   const startedAt = now(), steps = {}, errors = [];
   const capture = pinWriter ? prepareCollectorPins(local) : undefined;
   const intake = createIntakeStore({ db: local.db, fetcher, now, budget, onCommittedRepresentativeHandshake: capture });
   const discovery = createDiscoveryStore({ db: local.db, fetcher, now });
   // Each source fails independently. Database/lease failures remain fatal.
+  // 手で回した実行は、失敗の後で待っている発見の源を今試す（直した後に、最大 24 時間の backoff を待たずに確かめる）。
+  if (retryDiscovery && !signal?.aborted) steps.discoveryRetried = await discovery.retryFailed();
   if (!signal?.aborted) steps.discovery = await discovery.sync();
   if (!signal?.aborted) steps.registry = await intake.sync();
   if (!signal?.aborted) steps.probe = await intake.probeDue(now() + budget.seconds * 1000);
@@ -96,12 +98,12 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
   return state;
 }
 
-export async function runCollector({ directory, watch = false, signal, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, onStatus = () => {}, wait = sleep, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter }) {
+export async function runCollector({ directory, watch = false, signal, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, onStatus = () => {}, wait = sleep, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter, retryDiscovery = false }) {
   const local = openCollectorStore(directory, { now });
   const network = fetcher ? null : createCollectorNetwork();
   const controller = new AbortController();
   const stop = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-  let leaseError, last;
+  let leaseError, last, first = true;
   const heartbeat = setInterval(() => {
     try { local.renew(); } catch (error) { leaseError = error; controller.abort(); }
   }, 15_000);
@@ -111,7 +113,9 @@ export async function runCollector({ directory, watch = false, signal, fetcher, 
   try {
     do {
       if (stop.aborted) break;
-      last = await collectAgents({ local, directory, fetcher: transport, now, budget, signal: stop, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter });
+      // 待っている源を今試すのは、最初の 1 回だけ（watch の 2 回目からは、いつもの backoff に戻す）。
+      last = await collectAgents({ local, directory, fetcher: transport, now, budget, signal: stop, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinEnabled, pinImportEnabled, pinWriter, summaryJaEnabled, summaryJaWriter, retryDiscovery: retryDiscovery && first });
+      first = false;
       if (leaseError) throw leaseError;
       onStatus(last);
       if (!watch || stop.aborted) break;
