@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 268);
+  assert.equal(report.summary.tableCount, 276);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 191);
-  assert.equal(report.webSchema.migrationCount, 47);
+  assert.equal(report.webSchema.tableCount, 199);
+  assert.equal(report.webSchema.migrationCount, 48);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -42,7 +42,9 @@ void test('database status inventories every boundary and keeps production readb
   assert.ok(report.webSchema.tables.includes('noah_agent_availability'));
   assert.ok(report.webSchema.tables.includes('noah_first_earnings'));
   assert.ok(report.webSchema.tables.includes('noah_first_earning_runs'));
-  for (const name of ['noah_compute_devices', 'noah_compute_jobs', 'noah_compute_delegation_fences', 'noah_compute_subscriptions', 'noah_compute_review_jobs', 'noah_compute_review_events', 'noah_compute_review_quota_adjustments', 'noah_reward_scenarios']) {
+  for (const name of ['noah_compute_devices', 'noah_compute_jobs', 'noah_compute_delegation_fences', 'noah_compute_subscriptions', 'noah_compute_review_jobs', 'noah_compute_review_events', 'noah_compute_review_quota_adjustments', 'noah_reward_scenarios',
+    'noah_compute_point_ops', 'noah_compute_point_lots', 'noah_compute_point_entries', 'noah_compute_point_gifts',
+    'noah_compute_pool_jobs', 'noah_compute_pool_lots', 'noah_compute_pool_runs', 'noah_compute_pool_hosts']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -74,7 +76,7 @@ void test('database status inventories every boundary and keeps production readb
   assert.ok(report.webSchema.tables.includes('jennifer_task_attempts'));
   assert.ok(report.webSchema.tables.includes('jennifer_passkey_credentials'));
   assert.ok(report.webSchema.tables.includes('jennifer_passkey_sessions'));
-  assert.equal(report.webSchema.latestMigration, '0066_noah_reward_scenarios.sql');
+  assert.equal(report.webSchema.latestMigration, '0067_noah_compute_pool.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -82,7 +84,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 33],
-      ['sky', 121],
+      ['sky', 129],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],
