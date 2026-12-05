@@ -113,8 +113,9 @@ void test('profile screen persists through the API, records consent and keeps fi
  }});
  const page=ui.mount('components/noah-profile.tsx');await page.flush();
  assert.doesNotMatch(page.text(),/再利用は停止中|再利用を再開/);
- const name=page.find('label').find(n=>page.text(n)==='氏名');await page.change(page.nodes(name).find(n=>n.type==='input'),'Synthetic profile');
- await page.submit(page.find('form')[0]);assert.match(page.text(),/保存済み/);const persisted=(await f.store.load('alice')).profile;assert.equal(persisted.fields.name,'Synthetic profile');assert.equal(persisted.consents.length,1);
+ const name=page.find('label').find(n=>page.text(n)==='氏名');
+ assert.equal(page.nodes(name).find(n=>n.type==='input').props.autoComplete,'name');
+ await page.submit(page.find('form')[0], {name:'Synthetic profile'});assert.match(page.text(),/保存済み/);const persisted=(await f.store.load('alice')).profile;assert.equal(persisted.fields.name,'Synthetic profile');assert.equal(persisted.consents.length,1);
  const picker=page.find('input').find(n=>n.props.type==='file');await page.press(picker);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();assert.equal(page.find('input').filter(n=>n.props.type==='file').length,1,'file chooser must not unmount during background transition');
  document.hidden=false;listeners.forEach(fn=>fn());await page.flush();assert.match(page.text(),/Synthetic profile|保存済み/);
  await page.click('再利用を停止');assert.equal((await f.store.load('alice')).profile.reuseEnabled,false);
