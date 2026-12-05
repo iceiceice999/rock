@@ -1,4 +1,4 @@
-import { requestUser } from './request-auth.ts';
+import { requestNoahAccountUser, requestUser } from './request-auth.ts';
 import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
@@ -452,7 +452,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
     // Live commerce uses the existing trusted Sites gateway; do not expose a direct untrusted Worker origin.
     if (config.mode === 'live' && (!new URL(request.url).hostname.endsWith('.chatgpt.site') ||
       !request.headers.get('x-dispatched-app')?.startsWith('site---'))) throw new Error('UNAUTHORIZED');
-    const userId = await requestUser(request);
+    const userId = hosted ? await requestNoahAccountUser(request, db) : await requestUser(request);
     if (request.method === 'GET' && action === 'seller') return json({ ...publicConfig, ...await commerce.seller(userId) });
     if (request.method === 'GET' && action === 'purchases') return json({ ...publicConfig, purchases: await commerce.purchases(userId) });
     const input = await body(request);
