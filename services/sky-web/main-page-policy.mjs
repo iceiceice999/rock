@@ -11,7 +11,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/devices', '/noah/network', '/noah/shared-compute', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
-  '/noah/revenue-pack', '/noah/first-earning',
+  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   '/noah/review/teikibin', '/noah/review/pins',
   '/os/eve/combinations', '/account/import/pro',

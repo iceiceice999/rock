@@ -1,6 +1,6 @@
 {
   "schema": "noah-reviewed-endpoints/1",
-  "note": "仕事の入口だと公開ソースで確かめた提供元と入口の表。ここに無い入口は、動かしても「利用可能」に上がらない（lib/noah-agent-availability.ts）。足す時は、公開ソースで仕事の入口である事・利用者ごとの分離・外への書き込みが無い事を確かめ、reviewedAt と evidence を書く。probe は scripts/noah-prod-keepalive.mjs が 1 日 1 回使う、害の無い公開の入力と、成果に入っているはずの文。",
+  "note": "仕事の入口だと公開ソースで確かめた提供元と入口の表。ここに無い入口は、動かしても「利用可能」に上がらない（lib/noah-agent-availability.ts）。足す時は、公開ソースで仕事の入口である事・利用者ごとの分離・外への書き込みが無い事を確かめ、reviewedAt と evidence を書く。probe は scripts/noah-prod-keepalive.mjs が 1 日 2 回（12 時間ごと）使う、害の無い公開の入力と、成果に入っているはずの文。",
   "endpoints": [
     {
       "repository": "ksufian/ai-car-assistant",
