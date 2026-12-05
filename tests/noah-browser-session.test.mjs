@@ -98,6 +98,19 @@ void test('continuous work retains browser ownership and does not grant the sche
   await assert.rejects(() => sessions.authenticate(request('/api/noah/oauth/callback/registered-provider', { method: 'POST', cookie })), /UNAUTHORIZED/);
 });
 
+void test('recommendation settings use the same browser owner as discovery and require same-origin writes', async () => {
+  const sessions = createNoahBrowserSessions(keyset());
+  const cookie = (await sessions.issue(request())).split(';')[0];
+  const owner = await sessions.authenticate(request('/api/noah/discover', { cookie }));
+  for (const path of ['/api/noah/feed', '/api/noah/recommendations']) {
+    assert.equal(await sessions.authenticate(request(path, { cookie })), owner);
+    assert.equal(await sessions.authenticate(request(path, { cookie, method: 'PUT' })), owner);
+    await assert.rejects(() => sessions.authenticate(request(path, { method: 'PUT' })), /UNAUTHORIZED/);
+    await assert.rejects(() => sessions.authenticate(request(path, { cookie, method: 'PUT', origin: 'https://attacker.test' })), /ORIGIN/);
+    await assert.rejects(() => sessions.authenticate(request(path, { cookie, method: 'POST' })), /UNAUTHORIZED/);
+  }
+});
+
 void test('expiry and signing-key rotation preserve boundaries and renew the same owner', async () => {
   const keys = keyset(); let now = Date.now();
   const sessions = createNoahBrowserSessions(keys, () => now), initial = (await sessions.issue(request())).split(';')[0];
