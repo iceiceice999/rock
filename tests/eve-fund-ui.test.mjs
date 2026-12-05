@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { agentId, DAY, fundSetup, novemberWorks, site } from './fixtures/noah/eve-fund.mjs';
@@ -75,6 +77,15 @@ void test('a reviewer records forecasts from the screen and judges them after th
   assert.match(later.text(), /実績 0 円・当たり（10%〜90% の幅の中）・誤差 −5,000 円/);
   assert.match(later.text(), /実績 0 円・外れ（幅の外）・誤差 −5,900 円/);
   assert.equal(later.find('button', '答え合わせをする').length, 0);
+});
+
+// 運営の入口（components/noah-review.tsx）は、main の取り込みで何度もぶつかった。入口のリンクと、ページの公開の決まりが残っている事を確かめる。
+void test('the review hub keeps its link to the fund screen, and the page policy serves the page', () => {
+  const hub = readFileSync(new URL('../components/noah-review.tsx', import.meta.url), 'utf8');
+  // 審査者の範囲がある時だけ出す（ほかの審査の画面の入口と同じ形）。
+  assert.match(hub, /\{scope && <p><Link href="\/noah\/review\/fund">/);
+  assert.ok(existsSync(new URL('../app/noah/review/fund/page.tsx', import.meta.url)));
+  assert.equal(mainPageStatus('/noah/review/fund'), 200);
 });
 
 void test('non-reviewers see only the sign-in note, and a D1 without the forecast table says so', async (t) => {
