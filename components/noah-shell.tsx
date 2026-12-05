@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Bot, Compass, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, Trophy } from 'lucide-react';
 import { NOAH_DISCOVER_HREF, noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
@@ -29,7 +29,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const browserPath = usePathname();
   const pathname = noahShortPageDestination(browserPath)?.split('?')[0] ?? browserPath;
   const searchParams = useSearchParams();
-  const router = useRouter();
   const searchInput = useRef<HTMLInputElement>(null);
   const searchDelay = useRef<number>(undefined);
   const selectedView = searchParams.get('view');
@@ -148,7 +147,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
         </nav>}
-        {view && <form action={base} className={styles.gridSearch} role="search" onSubmit={event => {
+        {view && <search className={styles.gridSearchSlot}><form action={base} className={styles.gridSearch} onSubmit={event => {
           event.preventDefault();
           window.clearTimeout(searchDelay.current);
           const next = new URLSearchParams({ view: 'discover' });
@@ -159,7 +158,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             const value = current.get(key);
             if (value) next.set(key, value);
           }
-          router.push(`${base}?${next}#noah-collection`);
+          window.location.assign(`${base}?${next}#noah-collection`);
         }}>
           <input type="hidden" name="view" value="discover" />
           <button type="submit" aria-label={t('検索')}><Search size={18} aria-hidden="true" /></button>
@@ -167,7 +166,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             placeholder={t('Agentを探す')} defaultValue={searchWord} maxLength={200}
             onInput={event => queueSearch(event.currentTarget.value, (event.nativeEvent as InputEvent).isComposing)}
             onCompositionEnd={event => queueSearch(event.currentTarget.value, false)} />
-        </form>}
+        </form></search>}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}

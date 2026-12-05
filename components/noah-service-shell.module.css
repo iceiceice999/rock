@@ -455,15 +455,14 @@
     cursor: pointer;
   }
   .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand { padding: 0; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 27px; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 23px; }
 }
 
+.gridSearchSlot { flex: 1 1 220px; min-width: 0; max-width: 340px; }
 .gridSearch {
   display: flex;
-  flex: 1 1 220px;
   align-items: center;
   min-width: 0;
-  max-width: 340px;
   min-height: 44px;
   border-radius: 13px;
   background: var(--noah-theme-raised);
@@ -520,7 +519,7 @@
     max-width: 1800px;
     padding: 0 16px 64px;
   }
-  .gridTopbar[data-noah-view="discover"] .gridSearch { max-width: 260px; }
+  .gridTopbar[data-noah-view="discover"] .gridSearchSlot { max-width: 260px; }
 }
 
 @media (max-width: 600px) {
@@ -528,8 +527,7 @@
     min-height: calc(60px + var(--home-safe-top));
     padding-inline: 8px;
   }
-  .gridTopbar[data-noah-view] .gridSearch { flex-basis: 140px; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 23px; }
+  .gridTopbar[data-noah-view] .gridSearchSlot { flex-basis: 140px; }
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="landing"] + .gridBody {
     padding-inline: 12px;
   }
@@ -537,4 +535,10 @@
     color: var(--noah-theme-text);
     background: var(--noah-theme-raised);
   }
+}
+
+@media (601px <= width <= 900px) {
+  .gridTopbar[data-noah-view] .publicPrimaryNav { display: flex; }
+  .gridTopbar[data-noah-view] .publicPrimaryNav a:not(:first-child) { display: none; }
+  .gridTopbar[data-noah-view] .gridBrand { margin-inline-end: 0; }
 }
