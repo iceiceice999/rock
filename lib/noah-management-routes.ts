@@ -2,14 +2,29 @@ import type { NoahManagementGroup, NoahManagementView } from '../components/noah
 
 import type { NoahPageParams } from './noah-page-routes.ts';
 
-export function legacyWorkManagementHref(params: NoahPageParams) {
-  const view = params.view === 'saved' || params.view === 'revenue' ? params.view : 'activity';
-  const query = new URLSearchParams({ view });
+function legacyManagementQuery(params: NoahPageParams, view?: 'saved' | 'revenue') {
+  const query = new URLSearchParams(view && { view });
   for (const [key, value] of Object.entries(params)) {
     if (key === 'view' || value === undefined) continue;
     for (const item of Array.isArray(value) ? value : [value]) query.append(key, item);
   }
-  return noahManagementHref('store') + '?' + query;
+  return query.size ? '?' + query : '';
+}
+
+function cloudActivityHref(params: NoahPageParams) {
+  return noahManagementHref('cloud') + legacyManagementQuery(params) + '#active-work';
+}
+
+export function legacyWorkManagementHref(params: NoahPageParams) {
+  return params.view === 'saved' || params.view === 'revenue'
+    ? noahManagementHref('store') + legacyManagementQuery(params, params.view)
+    : cloudActivityHref(params);
+}
+
+export function legacyStoreManagementHref(params: NoahPageParams) {
+  if (params.view === 'activity') return cloudActivityHref(params);
+  if (params.view === 'engineering') return '/noah/engineering' + legacyManagementQuery(params);
+  return null;
 }
 
 export function noahManagementHref(
@@ -25,4 +40,5 @@ export function noahManagementHref(
   return `/noah/manage/${group}${query.size ? '?' + query : ''}`;
 }
 
+export const NOAH_CLOUD_ACTIVITY_HREF = cloudActivityHref({});
 export const NOAH_PROFILE_DATA_HREF = noahManagementHref('connections', 'profile-data');
