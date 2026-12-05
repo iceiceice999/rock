@@ -16,6 +16,7 @@ const outDir = args.find(value => value.startsWith('--out='))?.slice(6);
 if (outDir) mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
+page.setDefaultTimeout(15_000);
 const results = [];
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(String(error).slice(0, 240)));
@@ -135,13 +136,13 @@ await step('mobile-shell-navigation', async () => {
   await open('/noah');
   const primary = page.locator('header > nav').filter({ has: page.locator('a[href="/noah/community"]') });
   if (await primary.isVisible()) throw new Error('desktop primary navigation is visible at 390px');
-  const bottom = page.locator('nav').filter({ has: page.locator('a[href*="view=saved"]') }).first();
+  const bottom = page.locator('nav:visible').filter({ has: page.locator('a[href*="view=saved"]:visible') }).first();
   await bottom.waitFor({ state: 'visible' });
   if (await bottom.locator('a[href="/noah"]').count() < 1 || await bottom.locator('a[href$="#noah-wish-input"]').count() < 1) {
     throw new Error('mobile Home/search/saved navigation is incomplete');
   }
-  await page.locator('header button[popovertarget]:has(img)').click();
-  const account = page.locator('[popover]:visible').filter({ has: page.locator('select') }).first();
+  await page.getByRole('button', { name: /^(メニュー|menu)$/i }).click();
+  const account = page.locator('[popover]:popover-open').filter({ has: page.locator('a[href="/noah/community"]') }).first();
   await account.waitFor({ state: 'visible' });
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
     if (await account.locator(`a[href="${href}"]`).count() < 1) throw new Error(`mobile account menu is missing ${href}`);
