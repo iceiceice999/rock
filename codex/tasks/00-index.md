@@ -183,6 +183,10 @@
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 | 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | 🔶 指示書（Claude、2026-12-04）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節を別々の Claude（Opus 5.5）の担当が実装し、手元の枝に commit した。push の権限が戻るまで PR は未作成（枝と最後の commit は指示書の「実行の状況」）。 |
 
-| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させ、クイック設定のタイルでオン・オフする | 未着手 |
 
 | 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |
+
+| 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | みんなの計算に iPhone のアプリで参加し、コントロールセンターでオン・オフする | 未着手 |
+
+| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする | 未着手 |
