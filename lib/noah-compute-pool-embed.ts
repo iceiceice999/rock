@@ -21,7 +21,7 @@ export type EmbedState = {
   activeLots: number | null;
 };
 const messages: Record<Phase, string> = {
-  signedOut: 'Noahにサインインしてください。', closed: '計算共有の受付を停止しています。',
+  signedOut: 'Noah用eSIMの接続を確認してください。', closed: '計算共有の受付を停止しています。',
   updateRequired: 'アプリを更新してください。', idle: '計算共有の待機中',
   starting: '登録とプログラムを確認中', sharing: '計算共有中', stopping: '計算共有を停止中',
   rest: 'この端末の参加を一時停止しています。', error: '計算共有を続けられませんでした。',

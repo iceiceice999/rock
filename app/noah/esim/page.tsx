@@ -2,11 +2,11 @@ import EsimCatalogPage from '@/app/sky/esim/page';
 
 export const metadata = { title: '回線 — Noah' };
 
-export default function NoahEsimPage() {
-  if (process.env.NODE_ENV !== 'development') return <EsimCatalogPage />;
+export default function NoahEsimPage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+  if (process.env.NODE_ENV !== 'development') return <EsimCatalogPage searchParams={searchParams} />;
   return (
     <>
-      <EsimCatalogPage />
+      <EsimCatalogPage searchParams={searchParams} />
       <aside aria-label="開発用の模擬回線">
         <p>
           このMacで <code>npm run noah:esim:trial</code>{' '}

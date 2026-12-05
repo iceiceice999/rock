@@ -346,7 +346,7 @@ export function createComputePoolApi(deps: {
       if (e instanceof SyntaxError || e instanceof TypeError)
         return respond({ error: '入力形式を確認してください。' }, 400);
       if (e instanceof Error && e.message === 'UNAUTHORIZED')
-        return respond({ error: 'サインインしてください。' }, 401);
+        return respond({ error: 'Noah用eSIMの接続を確認してください。' }, 401);
       if (e instanceof Error && e.message === 'ORIGIN')
         return respond({ error: 'Noahの画面から操作してください。' }, 403);
       deps.report?.(e);

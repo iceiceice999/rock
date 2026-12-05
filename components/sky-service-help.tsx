@@ -26,19 +26,19 @@ export default function SkyServiceHelp() {
       <section id="start" aria-labelledby="noah-help-start"><h2 id="noah-help-start">{t('はじめての流れ')}</h2>
         <ol className={styles.steps}>
           <li><strong>{t('見つける')}</strong>{t('ホームのカードから選びます。上の検索に、名前・提供元・やりたい事を入れても探せます。')}</li>
-          <li><strong>{t('接続する')}</strong>{t('Agentの画面で「接続」を押します。鍵の要らないAgentは、サインインなしで、このブラウザだけで使い始められます。')}</li>
+          <li><strong>{t('接続する')}</strong>{t('Agentの画面で「接続」を押します。利用権の確認が必要な場合は、Noah用eSIMで接続します。')}</li>
           <li><strong>{t('頼む')}</strong>{t('やってほしい事を言葉で書いて送ります。送る前に、送信先と任せる範囲を確かめられます。')}</li>
           <li><strong>{t('受け取る')}</strong>{t('成果は、実行の履歴に残ります。後から見直せます。')}</li>
         </ol>
         <p><Link href="/noah">{t('ホームでAgentを探す')}</Link> · <Link href="/noah/activity">{t('実行の履歴と成果を見る')}</Link></p>
         <Link href="/princeton" lang="en">Noah and Eve for Princeton</Link>
       </section>
-      <section id="account" aria-labelledby="noah-help-account"><h2 id="noah-help-account">{t('サインインなしの時と、サインインした時')}</h2>
+      <section id="account" aria-labelledby="noah-help-account"><h2 id="noah-help-account">{t('eSIMでの利用開始')}</h2>
         <ul>
-          <li>{t('サインインなしの時は、接続と成果が、このブラウザに結び付きます。ブラウザのデータを消すと、続きから使えなくなります。')}</li>
-          <li>{t('サインインすると、別の端末でも続きから使えます。受取口座と本人確認も保存できます。')}</li>
+          <li>{t('Noah用eSIMの利用権で接続を確認します。')}</li>
+          <li>{t('eSIMを追加した端末で、Noahの利用状況を確認できます。')}</li>
         </ul>
-        <p>{t('サインインは、プロフィールからできます。')} <Link href="/noah/profile">{t('プロフィールを開く')}</Link></p>
+        <p><Link href="/noah/esim">{t('eSIMの利用案内')}</Link></p>
       </section>
       <section id="cost" aria-labelledby="noah-help-cost"><h2 id="noah-help-cost">{t('料金')}</h2>
         <ul aria-live="polite">

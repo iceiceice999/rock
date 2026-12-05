@@ -1,4 +1,6 @@
 export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  'eSIMの利用案内': ['eSIM access guide', 'eSIM 使用指南', 'eSIM 이용 안내', 'Guía de acceso con eSIM', 'دليل الوصول عبر eSIM'],
+  'Noah用eSIMで接続してください。': ['Connect with a Noah eSIM.', '请使用 Noah eSIM 连接。', 'Noah eSIM으로 연결하세요.', 'Conéctate con una eSIM de Noah.', 'اتصل باستخدام eSIM من Noah.'],
   'アカウントメニュー': ['Account menu', '账户菜单', '계정 메뉴', 'Menú de cuenta', 'قائمة الحساب'],
   '相棒の画像に戻す': ['Use companion picture', '恢复伙伴图片', '동료 이미지 사용', 'Usar la imagen del compañero', 'استخدم صورة الرفيق'],
   '作品一覧': ['Portfolio', '作品集', '포트폴리오', 'Portafolio', 'معرض الأعمال'],

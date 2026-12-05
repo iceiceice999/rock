@@ -2,7 +2,7 @@
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 
 export function noahReturnPath(value: string | null | undefined): string {
-  if (!value || value.length > 2000 || !value.startsWith('/') || /[\\\r\n]/.test(value)) return '/noah';
+  if (typeof value !== 'string' || value.length > 2000 || !value.startsWith('/') || /[\\\r\n]/.test(value)) return '/noah';
   try {
     const url = new URL(value, 'https://avoado.si');
     if (url.origin !== 'https://avoado.si' ||
@@ -12,10 +12,11 @@ export function noahReturnPath(value: string | null | undefined): string {
   } catch { return '/noah'; }
 }
 
-export function noahSignInHref(returnTo = '/noah'): string {
+export function noahStaffSignInHref(returnTo = '/noah'): string {
   return `/signin-with-chatgpt?${new URLSearchParams({ return_to: noahReturnPath(returnTo) })}`;
 }
 
-export function noahAccountHref(returnTo = '/noah'): string {
-  return `/noah/account?${new URLSearchParams({ returnTo: noahReturnPath(returnTo) })}`;
+export function noahEsimAccessHref(returnTo = '/noah'): string {
+  const destination = noahReturnPath(returnTo);
+  return /^\/noah\/esim(?:[?#]|$)/.test(destination) ? '/noah/esim' : `/noah/esim?${new URLSearchParams({ returnTo: destination })}`;
 }

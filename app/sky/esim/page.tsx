@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { env } from 'cloudflare:workers';
 import EsimCatalog from '@/components/esim-catalog';
+import { noahReturnPath } from '@/lib/noah-navigation';
 import { readEsimPublicCatalog, type EsimPublicCatalogState } from '@/lib/esim-public-catalog';
 import { database } from '@/lib/fund-store';
 import { skyToolPackageStore } from '@/lib/sky-tool-package-store';
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   description: 'RockstarOSサービス利用権と接続するSIM/eSIMプランの条件・提供状況を確認する。',
 };
 
-export default async function EsimCatalogPage() {
+export default async function EsimCatalogPage({ searchParams }: { searchParams?: Promise<{ returnTo?: string }> } = {}) {
+  const { returnTo } = (await searchParams) ?? {};
   const config = env as unknown as {
     ESIMGO_PLAN_CATALOG_JSON?: string;
     ESIM_PUBLIC_CATALOG_JSON?: string;
@@ -31,5 +33,5 @@ export default async function EsimCatalogPage() {
   } catch {
     initialError = true;
   }
-  return <EsimCatalog initialCatalog={initialCatalog} initialError={initialError} />;
+  return <EsimCatalog initialCatalog={initialCatalog} initialError={initialError} returnTo={returnTo ? noahReturnPath(returnTo) : undefined} />;
 }

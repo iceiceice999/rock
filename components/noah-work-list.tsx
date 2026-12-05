@@ -1,6 +1,6 @@
 'use client';
 import { NOAH_CLOUD_ACTIVITY_HREF, noahManagementHref } from '@/lib/noah-management-routes';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 /**
  * 頼んだ仕事の一覧（新しい順）と、成果。
@@ -263,7 +263,7 @@ export default function NoahWorkList({
             <p>{t('接続を確認すると、あなたの仕事と成果が開きます。')}</p>
             <a
               className={styles.primary}
-              href={noahSignInHref(only === 'succeeded' ? resultsHref : activityHref)}
+              href={noahEsimAccessHref(only === 'succeeded' ? resultsHref : activityHref)}
             >
               {t('接続を確認して続ける')}
             </a>

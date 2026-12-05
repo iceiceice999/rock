@@ -50,9 +50,10 @@ function formatStart(value: PublicPlan['serviceStarts']) {
   return value === 'after_profile_installation' ? 'プロファイル導入後' : '対応網へ初回接続後';
 }
 
-export default function EsimCatalog({ initialCatalog, initialError }: {
+export default function EsimCatalog({ initialCatalog, initialError, returnTo }: {
   initialCatalog: EsimPublicCatalogState | null;
   initialError: boolean;
+  returnTo?: string;
 }) {
   const { t } = useNoahLocale();
   const [catalog, setCatalog] = useState<CatalogResponse | null>(initialCatalog);
@@ -78,7 +79,7 @@ export default function EsimCatalog({ initialCatalog, initialError }: {
 
   return <main className={styles.shell}>
     <div className={styles.page}>
-      <Link href="/connect" className={styles.back}><ArrowLeft size={15} /> 利用開始案内へ戻る</Link>
+      <Link href={returnTo ?? "/noah"} className={styles.back}><ArrowLeft size={15} /> {returnTo ? t("戻る") : "Noahへ戻る"}</Link>
       <header className={styles.header}>
         <div><span className={styles.eyebrow}>ROCKSTAROS SERVICE ACCESS</span><h1>RockstarOS利用用 SIM / eSIM</h1>
           <p>対応端末にRockstarOSの回線を追加し、NoahでAgentに仕事を頼むための利用案内です。</p>

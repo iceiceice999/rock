@@ -6,7 +6,7 @@
  * 仕様: docs/noah/spec-74-one-click-connect.md の 5.2・6.3・11.4・11.5、spec-96-connect-plan.md の 6 章。
  */
 
-import { noahAccountHref } from './noah-navigation.ts';
+import { noahEsimAccessHref } from './noah-navigation.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 
 /** 一覧の 1 件（GET /api/noah/intake の items。lib/noah-intake-store.ts の item）。 */
@@ -62,7 +62,7 @@ export const noahSendsToText = (host: string) => `入力は ${host} へ送られ
 
 /** カードの印（色だけで分けない。必ず文字で出す）。 */
 export function noahBadgeText(connect: Pick<NoahReadyItem['connect'], 'badge' | 'taps' | 'need'>, needsAccount = false): string {
-  if ((connect.badge === 'one_click' || connect.badge === 'taps') && (needsAccount || connect.need === 'サインイン')) return 'ログインまたは新規登録が必要';
+  if ((connect.badge === 'one_click' || connect.badge === 'taps') && (needsAccount || connect.need === 'サインイン')) return 'eSIMでの接続が必要';
   if (connect.badge === 'one_click') return '1 クリック';
   if (connect.badge === 'taps') return `あと ${connect.taps} タップ${connect.need ? `（${connect.need}）` : ''}`;
   if (connect.badge === 'setup') return `準備が必要${connect.need ? `（${connect.need}）` : ''}`;
@@ -84,18 +84,18 @@ export function noahReadyDetailHref(agentId: string, context: { tool?: string | 
   if (context.from && /^pkg:[a-z0-9][a-z0-9-]{1,62}$/u.test(context.from)) params.set('from', context.from);
   return `/noah/ready/agent?${params}`;
 }
-/** サインインの画面の場所。戻る先に渡すのは、/noah/ready で始まるパスだけ（それ以外は、一覧へ戻す）。 */
-export function noahReadyAccountHref(returnTo: string): string {
+/** eSIM利用案内の場所。戻る先に渡すのは、/noah/ready で始まるパスだけ（それ以外は、一覧へ戻す）。 */
+export function noahReadyEsimHref(returnTo: string): string {
   const safe = /^\/noah\/ready(?:[/?#]|$)/.test(returnTo) && !/[\\\r\n]/.test(returnTo) && returnTo.length < 2000 ? returnTo : '/noah/ready';
-  return noahAccountHref(safe);
+  return noahEsimAccessHref(safe);
 }
 
 // ---------------------------------------------------------------------------
-// その場のサインイン（未サインインの人が「接続」を押した時だけ通る）
+// 回線接続前の引き継ぎ
 // ---------------------------------------------------------------------------
 
 export const NOAH_CONNECT_HANDOFF_KEY = 'noah-connect-handoff';
-/** サインインから戻った時に、続きを行ってよい時間。 */
+/** 回線の案内から戻った時に、続きを行ってよい時間。 */
 export const NOAH_CONNECT_HANDOFF_MS = 600_000;
 /** 持つのは、接続の操作 ID と、Agent の ID と、押した時刻だけ。 */
 export type NoahConnectHandoff = { agentId: string; id: string; at: number };
