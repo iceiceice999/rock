@@ -14,6 +14,12 @@ function setup({ saved = [], failedSave = false, failedReply = false, confirm = 
   }, fetch({ method, body, headers, url }) {
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
+    if (url === '/api/noah/personal-agents') {
+      assert.equal(body.confirm, true);
+      assert.deepEqual(JSON.parse(JSON.stringify(body.plan)), plan);
+      assert.equal('messages' in body, false);
+      return { body: { ownerScope: scope, agent: { id: body.id } } };
+    }
     if (url.includes('/drafts/')) { assert.equal(body.content.rights, false); assert.equal(body.content.manifest.name, plan.name); assert.equal('messages' in body.content, false); return { body: {} }; }
     if (failedReply) return { status: 429, body: { error: '利用枠が埋まっています' } };
     if (confirm && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
@@ -70,4 +76,18 @@ void test('storage failure prevents sending; quota failure preserves question fo
   const confirmed = setup({ confirm: true }); await confirmed.page.flush(); await confirmed.page.change(confirmed.page.find('textarea')[0], 'テスト相談'); await confirmed.page.submit(confirmed.page.find('form')[0]); await confirmed.page.flush();
   assert.equal(confirmed.page.find('button', '確認して送信').length, 1); await confirmed.page.click('確認して送信'); await confirmed.page.flush();
   assert.equal(confirmed.ui.calls.filter(c => c.method === 'POST').at(-1).body.confirm, true); assert.equal([...confirmed.storage.values()][0].messages.length, 2);
+});
+
+void test('a saved Eve proposal creates one private Agent with a recoverable ID and opens it in Noah', async () => {
+  const { ui, page } = setup();
+  await page.flush();
+  await page.click('会議メモから担当者別のタスクを作りたい');
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.equal(ui.calls.filter(c => c.url === '/api/noah/personal-agents').length, 0);
+  await page.click('この設計で自分用Agentを作る');
+  const first = ui.calls.find(c => c.url === '/api/noah/personal-agents');
+  assert.ok(first?.body.id);
+  assert.equal(ui.visits.at(-1), '/noah/engineering?personal=' + first.body.id);
+  await page.click('この設計で自分用Agentを作る');
+  assert.equal(ui.calls.at(-1).body.id, first.body.id);
 });

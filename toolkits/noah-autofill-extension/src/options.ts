@@ -1,0 +1,89 @@
+/** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
+import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
+import { clearEverything, getSettings, getVault, putValue, setSettings } from './storage.ts';
+
+const app = document.getElementById('app') as HTMLElement;
+const HINTS: Partial<Record<AutofillKey, string>> = {
+  fullNameKana: 'カタカナ', familyNameKana: 'カタカナ', givenNameKana: 'カタカナ',
+  fullNameRoman: 'パスポートと同じつづり', familyNameRoman: 'パスポートと同じつづり', givenNameRoman: 'パスポートと同じつづり',
+  phone: '例: 090-1234-5678', postalCode: '例: 100-0001', birthDate: '例: 1990-04-05', address: '1 行で書く時だけ。下の 4 つに分けて書くと、より多くの欄に入ります',
+  passportIssueDate: '例: 2020-06-07', passportExpiryDate: '例: 2030-06-07', passportCountry: '例: 日本', nationality: '例: 日本', bankType: '普通・当座・貯蓄',
+};
+const COUNTRY_KEYS: AutofillKey[] = ['passportCountry', 'nationality'];
+const shown = (key: AutofillKey, value: string | undefined): string => (value && COUNTRY_KEYS.includes(key) ? countryNames(value)[1] ?? value : value ?? '');
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string> = {}, ...children: (HTMLElement | string)[]): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) element.setAttribute(name, value);
+  for (const child of children) element.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+  return element;
+}
+
+async function render(message = ''): Promise<void> {
+  const [vault, settings] = await Promise.all([getVault(), getSettings()]);
+  const inputs = new Map<AutofillKey, HTMLInputElement>();
+  const errors = new Map<AutofillKey, HTMLElement>();
+  const group = (tier: 'basic' | 'sensitive') =>
+    (Object.keys(AUTOFILL_FIELDS) as AutofillKey[]).filter(key => autofillTier(key) === tier).map(key => {
+      const input = el('input', { type: 'text', name: key, value: shown(key, vault[key]), autocomplete: 'off' });
+      const error = el('span', { class: 'error', role: 'alert' });
+      inputs.set(key, input);
+      errors.set(key, error);
+      return el('label', { class: 'field' }, AUTOFILL_FIELDS[key].label, input, ...(HINTS[key] ? [el('span', { class: 'muted' }, HINTS[key])] : []), error);
+    });
+
+  const status = el('p', { id: 'status', role: 'status' }, message);
+  const save = el('button', { class: 'primary', id: 'save' }, '保存する');
+  save.addEventListener('click', () => void (async () => {
+    let bad = 0;
+    for (const [key, input] of inputs) {
+      const before = shown(key, vault[key]);
+      if (input.value.trim() === before) continue;
+      const ok = await putValue(key, input.value);
+      input.setAttribute('aria-invalid', String(!ok));
+      errors.get(key)!.textContent = ok ? '' : 'この形では保存できません。書き方を確かめてください。';
+      if (!ok) bad += 1;
+    }
+    if (bad) status.textContent = `${bad} 個の項目を保存できませんでした。ほかの項目は保存しました。`;
+    else await render('保存しました。');
+  })());
+
+  const learn = el('input', { type: 'checkbox', id: 'learnBasic' });
+  learn.checked = settings.learnBasic;
+  learn.addEventListener('change', () => void setSettings({ learnBasic: learn.checked }));
+  const inline = el('input', { type: 'checkbox', id: 'inlineSuggest' });
+  inline.checked = settings.inlineSuggest;
+  inline.addEventListener('change', () => void setSettings({ inlineSuggest: inline.checked }));
+
+  const clear = el('button', { id: 'clear' }, '登録情報を全部消す');
+  let armed = false;
+  clear.addEventListener('click', () => void (async () => {
+    if (!armed) {
+      armed = true;
+      clear.textContent = 'もう一度押すと、全部消します（戻せません）';
+      return;
+    }
+    await clearEverything();
+    await render('全部消しました。');
+  })());
+
+  app.replaceChildren(
+    el('h1', {}, 'Noah 自動入力の登録情報（試作）'),
+    el('p', { class: 'muted' }, '入れたい項目だけ書いてください。空の項目は使いません。Noah のサーバーへは、まだ何も送りません。'),
+    status,
+    el('h2', {}, '普通の項目（このブラウザの中に保存）'),
+    ...group('basic'),
+    el('h2', {}, '重要な項目（ブラウザを閉じると消えます）'),
+    el('p', { class: 'muted' }, '口座とパスポートは、入れる前に毎回、送り先と項目を確かめます。本人の鍵で暗号化する保存先ができるまで、ディスクには書きません。'),
+    ...group('sensitive'),
+    save,
+    el('h2', {}, '覚え方'),
+    el('label', { class: 'check' }, learn, '普通の項目の新しい値を、聞かずに覚える（保存済みと違う値と、重要な項目と、送らずに離れたフォームの値は、毎回確かめます）'),
+    el('h2', {}, '入れ方'),
+    el('label', { class: 'check' }, inline, '入れられる欄を押した時に、欄の下に Noah の候補を出す（押した時だけ入れます）'),
+    el('h2', {}, '消す'),
+    clear,
+  );
+}
+
+void render();

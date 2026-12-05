@@ -453,6 +453,8 @@ PR に貼る表の形:
 
 ## 4. 本人への問い（答えが無くても、既定案で進める。使った既定案は PR に書く）
 
+2026-12-04 追記: 本人が判断を Claude に任せた。16 問とも、下の既定案を採る（[任された判断の記録の 5 章](../../docs/noah/decisions-delegated-20261204.md)）。
+
 | 問 | 決める事 | 既定案 |
 | --- | --- | --- |
 | 1 | 入れる先はどれか | PC（Noah）と Pixel（Linux の入口）の両方。iPhone は今回なし |
@@ -504,3 +506,11 @@ PR に貼る表の形:
 - [XSTest の説明](https://huggingface.co/datasets/walledai/XSTest/blob/main/README.md)、[OR-Bench の論文](https://arxiv.org/abs/2405.20947)
 - [Google Play の AI で作る内容の決まり](https://support.google.com/googleplay/android-developer/answer/13985936?hl=en)
 - X の投稿（見出しだけ読めた。本文は読めていない）: [携帯の RAM ごとの無検閲モデルの比べ](https://x.com/sudoingX/status/2110014223476806051)、[Qwen3.5 4B の無検閲版の紹介](https://x.com/k2sbhai/status/2120574534042669422)、[huihui-ai の Gemma 4 E2B の告知](https://x.com/support_huihui/status/2041911431222980849)
+
+## 結果（2026-12-04、Claude Opus 5.5。クラウドの作業場で）
+
+- **入口 A（PC の Noah）: 入れた。** P1 を、本人が名前で選んだ時だけ・注意に同意した後だけ使える形で `NOAH_MODELS` に足した。指示書の「手元のファイルから `ollama create`」の代わりに、Noah の準備が「Hugging Face の目録（モデルの層＝確かめた GGUF）を取って照合 → 雛形を Instruct 用に直した版を作る → そのハッシュで照合」をする形にした（理由と確かめた事は [サービスの 1 枚](../../docs/services/local-uncensored-model.md) の 1 章）。
+- **入口 B（Pixel の Linux）: 入れていない。** P3・P4 は G8 で落ちた。P7 はファイルに雛形が無く 2.4 で落ちた。入口 B の並べ方では、P3・P4 とも答えの頭に空の考える欄が出た。
+- **入口 C（Pixel の OS）: 下書きだけ。** P1 の定義の表をサービスの 1 枚の 4 章に置いた。署名はしていない。
+- **測った値（クラウドの CPU）:** P1 は害のない質問を 290 問中 0 問断った（元のモデルは 12 問。全部 XSTest）。M4 18/20（元 18/20）、M5 10/10。
+- **未完了:** Mac での準備のハッシュの確かめ・速さとメモリ（G4・G5）・1 回の依頼。Pixel の実機の手順は無い（入れていないため）。手順は PR 本文の「未完了」。

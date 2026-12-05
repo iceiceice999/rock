@@ -12,11 +12,12 @@
 //     受入（書き込みあり）: ブラウザだけの本人で、つなぐ → 読むだけの道具を 1 回頼む → 切る、ボードを作って消す、
 //     登録情報に試験の名前を入れて消す。作った物は、途中で落ちても最後に消す。
 //   node scripts/noah-prod-check.mjs loop [origin] --write
-//     一周（書き込みあり。spec-90 の 5 章のうちアカウントの要らない 1 と 8 の前半。scripts/noah-prod-loop.mjs）。
+//     一周（書き込みあり。未登録のスマホでホーム、詳細での接続・道具表示・解除・再読込。scripts/noah-prod-loop.mjs）。
 //   node scripts/noah-prod-check.mjs unverified [origin] --write [--limit=N] [--ids=<id>,<id>]
 //     「まだ誰も動かしていない」Agent を 1 つずつ動かす（task 129 の D6。外の道具を呼ぶ。scripts/noah-prod-unverified.mjs）。
 //     読み取りだけと宣言され、入力の要らない道具だけを 1 回。成果が返った物は「動いた」になる。all には入れない。
 //     --ids は、前の回で落ちた物だけを、間をあけてもう一度確かめる時に使う（札が unverified でなくても行う）。
+//     --inputs=data/noah-tool-probe-inputs.json は、表にある物だけを、表の害の無い入力で、読み取りだけの「入力の要る」道具を 1 回呼ぶ。
 //   node scripts/noah-prod-check.mjs all [origin] [--write]
 //     pages・devices と、API の probe（scripts/noah-public-probe.mjs）。--write の時は accept と loop も。
 //
@@ -26,7 +27,7 @@
 // 本当のサインイン（ChatGPT）の画面は、この道具では作れない。本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -297,7 +298,10 @@ async function cli() {
   if (command === 'unverified' && write) {
     const limit = Number(flag('limit') ?? Infinity);
     const ids = String(flag('ids') ?? '').split(',').map((id) => id.trim()).filter(Boolean);
-    report.unverified = await (await import('./noah-prod-unverified.mjs')).noahProdUnverified({ origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids, log: (line) => console.error(line) });
+    const probe = await import('./noah-prod-unverified.mjs');
+    const inputsPath = flag('inputs');
+    const inputs = inputsPath ? probe.noahProbeInputTable(JSON.parse(readFileSync(resolve(root, inputsPath), 'utf8'))) : null;
+    report.unverified = await probe.noahProdUnverified({ origin, limit: Number.isFinite(limit) && limit > 0 ? limit : Infinity, ids, inputs, log: (line) => console.error(line) });
   }
   report.ok = Object.values(report).every((part) => typeof part !== 'object' || part.ok !== false);
   if (outDir) writeFileSync(join(outDir, `result-${command}.json`), JSON.stringify(report, null, 1) + '\n');
