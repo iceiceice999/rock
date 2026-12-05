@@ -439,7 +439,7 @@ void test('the switch opens only with the flag, a valid key and every ledger tab
   assert.deepEqual([state.body.open, state.body.keyReady, state.body.missingTables], [false, false, []]);
   assert.match(state.body.warnings.join('\n'), /鍵/);
 
-  // 鍵はあるが、0067 の表が無い: 開かない。有料の読み方は「今は読めない」（読み方が無い時と同じ）。
+  // 鍵はあるが、0071 の表が無い: 開かない。有料の読み方は「今は読めない」（読み方が無い時と同じ）。
   const old = teikibinFixture(t, { flags: keyed, migrations: ['0055_noah_teikibin.sql'] });
   const oldShown = await old.call('alice', 'GET');
   assert.deepEqual(oldShown.body, { open: false, signedIn: true, ownerScope: oldShown.body.ownerScope });

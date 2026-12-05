@@ -156,7 +156,7 @@
 
 - 読んだのは 1 行の説明だけで、判定は Claude の読みである。別の人が読むと数件は変わる。
 - 棚の 786 件の説明は、Noah が調べた時の覚え書きで、提供元の説明ではない。
-- 抜いたのは無作為の 100 件で、「使いやすい 100 個」ではない。メモの案そのものは、まだやっていない（14 章の 6）。
+- 抜いたのは無作為の 100 件で、「使いやすい 100 個」ではない。メモの案そのもの（外で広く使われている 100 個）は、[task 154 の調べ](../noah/agent-usability-study-20261204.md) でやった。外の 100 個でも、困りごとを書いた物は 4 個だった。
 
 ## 5. 負は誰の物か
 
@@ -418,10 +418,15 @@
 | --- | --- | --- | --- |
 | 負の大きさ・MVP の判定・質問の選び方・差し替え損・作者の分の分け方・形の指紋と親・新しさと権利・生む決まり・負の台帳 | `lib/eve-agent-ecosystem.ts`（通信も保存もしない関数） | `tests/eve-agent-ecosystem.test.mjs`（13 本） | 画面、保存、台帳と Wallet への接続。話から欄を埋める口 |
 | 親の記録 | `lib/eve-combination.ts`（`parents`） | 同上 | 既にある組み合わせファイルへの記入、系統樹の画面 |
-| 部品のカード（作る順の 1） | `lib/noah-part-cards.ts`、`scripts/noah-direct-probe.mjs`、`scripts/noah-part-cards.mjs`、`data/noah-part-cards.json`（191 枚） | `tests/noah-part-cards.test.mjs`（6 本） | 消す困りごとと確かめられる点（全部 `null`）。道具どうしをつなぐための、素材の型そろえ |
+| 部品のカード（作る順の 1） | `lib/noah-part-cards.ts`、`scripts/noah-direct-probe.mjs`、`scripts/noah-part-cards.mjs`、`data/noah-part-cards.json`（242 枚。消す困りごと 140 枚、確かめられる点 68 枚） | `tests/noah-part-cards.test.mjs`、`tests/noah-tool-probe-inputs.test.mjs` | 困りごとの文を、使う人が言う言葉で書き足す（[task 154 の調べ](../noah/agent-usability-study-20261204.md) の 3.5）。道具どうしをつなぐための、素材の型そろえ |
+| 話から道を出す口（作る順の 3） | `lib/eve-pain-intake.ts`、`components/noah-pain-entrance.tsx`（`/noah/pain`。文字と、端末の中の声） | `tests/eve-pain-intake.test.mjs`（10 本）、`tests/eve-pain-match-precision.test.mjs`（8 本） | Eve の相談の案（`lib/eve-consultation-proposal.ts` の `scheme`）への、負の大きさの記入。「どれも違う」を作る候補として数える事 |
+| 負の台帳の保存（作る順の 5） | `lib/noah-pain-ledger.ts`、`/api/noah/pain-ledger`（R2 の 1 つの物。D1 の表は足さない） | `tests/noah-pain-ledger.test.mjs`（5 本） | 本番での書き込みの確かめ（公開の後） |
+| 外の 100 個の調べ（作る順の 6） | `scripts/noah-usability-study.mjs`、`data/noah-agent-usability-study.json`、[文書](../noah/agent-usability-study-20261204.md) | `tests/noah-usability-study.test.mjs`（6 本） | 別の読み手での手の読み。公式の直し案の決定（本人） |
 | 声の会話 | `lib/eve-voice.ts`、`lib/mini-local-speech.ts`、`components/eve-interaction-panel.tsx` | `tests/eve-voice.test.mjs`（7 本） | 実機のマイクとスピーカーでの確かめ。2 分の試験の時間の延長。声だけでの承認（入れていない） |
 
 入れていない物は、作る順の 3（話から `RecipeGoal` を埋める口）・4（収益型の組み合わせファイルの出口の種類）・5（負の台帳の保存）・6（外の「使いやすい 100 個」の調べ）である。3 と 5 は画面と保存が要り、この作業では本番の migration と画面の確かめができなかった。
+
+（2026-12-04 の後の追記）3・5・6 は、上の表の行のとおり入れた。5 は、本番 D1 への migration を要らなくするため、R2 の 1 つの物に保存する。4 は、本人の決定を待っている。
 
 ## 15. 悪い使われ方と、先に置く手当て
 

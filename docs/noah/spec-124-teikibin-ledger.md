@@ -74,7 +74,7 @@
 | `lib/noah-intake-server.ts` | 切り替えが開いている時、有料の読み方（`NOAH_PLAN_SOURCE` の代わり）に台帳を使う（8.4 章） |
 | `lib/noah-shelf-server.ts`・`lib/noah-trial-server.ts`・`lib/noah-release-server.ts` | 審査者を `noahReviewerAccess` で読む（`NOAH_REVIEWER_OWNER_SCOPES` も効くように）。本番は `NOAH_REVIEWER_USER_IDS` が無く、これらの運営の操作が使えなかった |
 | `tests/noah-teikibin.test.mjs`（新）・`tests/noah-unified-ui.test.mjs` | 10 章の試験。利用者の画面を、文の 6 言語の検査に足す |
-| `drizzle/0067_noah_teikibin_consents.sql`・`drizzle-main/` の同じ file・両方の `meta/_journal.json`・`db/schema.ts`（2026-12-04） | 4.6 章と 4.7 章の 2 つの表を足す。本番への適用は、本人の許可の後 |
+| `drizzle/0071_noah_teikibin_consents.sql`・`drizzle-main/` の同じ file・両方の `meta/_journal.json`・`db/schema.ts`（2026-12-04） | 4.6 章と 4.7 章の 2 つの表を足す。本番への適用は、本人の許可の後 |
 | `lib/noah-plan.ts`・`lib/noah-connect.ts`（2026-12-04） | 有料の読み方が「今は読めない」（null）を返した時は、読み方が無い時と同じに扱う（料金ごとの数を使わない。全員を無料に倒さない） |
 
 ## 4. 表
@@ -151,7 +151,7 @@
 | `goods_state` | `none`・`pending`（割当待ち）・`assigned`（Dock で割り当てた） |
 | `goods_ref`・`assigned_by`・`assigned_at` | Dock の割当の ID・運営・時刻 |
 
-### 4.6 `noah_teikibin_plan_consents`（有料の同意。2026-12-04、`drizzle/0067_noah_teikibin_consents.sql`）
+### 4.6 `noah_teikibin_plan_consents`（有料の同意。2026-12-04、`drizzle/0071_noah_teikibin_consents.sql`）
 
 ローンチ設計監査（Codex チャット 215）の 15 番「何円に同意したかが残らない」への対応。同意も撤回も、行を足すか時刻を入れるだけで、前の行は消さない。
 
@@ -372,7 +372,7 @@
 ## 12. 開ける前に要る事（本人と運営）
 
 1. 税理士・弁護士の回答（質問表）。受け取る人の収入・生活保護・扶養、景品の上限、資金移動業などに当たらないか。
-2. 本番の migration（0055 と 0067）の適用と、鍵 `NOAH_TEIKIBIN_KEY`（32 文字以上の秘密）の設定。どれかが欠けている間は、切り替えを `true` にしても開かない（R15。運営の画面の見出しと警告に、欠けている物が出る）。
+2. 本番の migration（0055 と 0071）の適用と、鍵 `NOAH_TEIKIBIN_KEY`（32 文字以上の秘密）の設定。どれかが欠けている間は、切り替えを `true` にしても開かない（R15。運営の画面の見出しと警告に、欠けている物が出る）。
 3. 最初の月の入金と費用の記録（実際の受領番号つき）。
 4. 無料試行を完了し、300人到達の翌月以降の初回月締めで、決めた率と金額を確認する。本人の分は余剰の75%。作者分はその Agent の「入金 − 費用」の 20%（2026-11-27 に置き換え）。有料の差し引きは eSIM の月 800 円に置き換える（2026-11-27。予算から引くかカードかは未決）。予備の率は 5%。無料試行中は差し引きも本人への配分も行わない。
 5. 本番で停止中の利用者向け `/noah/teikibin` を公開ページ制限に戻し、切り替え `NOAH_TEIKIBIN` とメニューの「定期便」を連動させる。開ける直前に、閉状態では金額・申込みを出さず、開状態でも本人確認済みの確定月だけ本人に表示することを確認する。公開ページの制限は [`main-page-policy.mjs`](../../services/sky-web/main-page-policy.mjs)。
