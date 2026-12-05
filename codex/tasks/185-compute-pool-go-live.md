@@ -31,7 +31,7 @@
 ## 手順
 
 1. 最新の main を取る。`npm run verify` を動かす。落ちたら、ここで止まる（公開できる状態でないため）。
-2. **本番の台帳を読む（読むだけ）。** 読む文は `SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 3`。一番上の `created_at` を控える。Codex が本番の D1 を読めない時は、この文と、結果の貼り方を紙に書いて本人に渡し、止まる。
+2. **本番の台帳を読む（読むだけ）。** 2026-12-06 に足した道: [task 188](188-compute-pool-watch.md) の口（`GET /api/noah/shared-compute/pool/ops`。審査者だけ）が公開された後は、その `migrations` と `tables` を読めば足りる（[続きの設計書](../../docs/noah/compute-pool-next-20261206.md) の 2.7）。Cloudflare の画面は要らない。下は、その口が無い時の読み方。 読む文は `SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 3`。一番上の `created_at` を控える。Codex が本番の D1 を読めない時は、この文と、結果の貼り方を紙に書いて本人に渡し、止まる。
 3. **まだ当たっていない移行の一覧を作る。** 手順 2 の `created_at` を入れて、次を動かす。
 
    ```bash

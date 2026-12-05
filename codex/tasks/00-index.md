@@ -212,3 +212,9 @@
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
+
+| 190 | [190-compute-sharing-device-token.md](190-compute-sharing-device-token.md) | 共有を、端末のトークンだけで続ける（端末の状態を読む口・埋め込みページ・読む回数）。パソコンは、スマホで許して登録する | 未着手 |
+
+| 191 | [191-compute-sharing-check-tool.md](191-compute-sharing-check-tool.md) | みんなの計算のブラウザーの確かめ（50 項目）を、リポジトリの道具にする（Codex が自分で検証するため） | 未着手 |
+
+| 192 | [192-compute-pool-android-fixes.md](192-compute-pool-android-fixes.md) | Android の参加アプリの直し（計算する画面を自分で開き直す・電池の設定を守る・再起動の後・JDK だけの試験） | 未着手 |
