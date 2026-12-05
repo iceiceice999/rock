@@ -8,7 +8,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import capabilities from '@/data/noah-business-capabilities.json';
 import NoahBlueprintLevels from '@/components/noah-blueprint-levels';
-import { noahBlueprintLevels, noahPlanBlueprints, type NoahBlueprint, type NoahBlueprintPlan, type NoahVerifiedCapabilities } from '@/lib/noah-business';
+import { NOAH_MONEY_LABELS, noahBlueprintLevels, noahPlanBlueprints, type NoahBlueprint, type NoahBlueprintPlan, type NoahMoneyRoute, type NoahVerifiedCapabilities } from '@/lib/noah-business';
 import { noahIntakeDependencies } from '@/lib/noah-intake-server';
 import styles from '@/components/noah-service.module.css';
 import own from '@/components/noah-blueprint-levels.module.css';
@@ -16,8 +16,10 @@ import own from '@/components/noah-blueprint-levels.module.css';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: '稼ぎ方の設計図 — Noah', robots: { index: false, follow: false } };
 
-const MODELS: Record<NoahBlueprint['model'], string> = { affiliate: '紹介（アフィリエイト）', gig: '受注', digital: 'デジタル商品', ads: '広告収益', commerce: '物販', app: 'アプリ', oshi: '推し活' };
+const MODELS: Record<NoahBlueprint['model'], string> = { affiliate: '紹介（アフィリエイト）', gig: '受注', digital: 'デジタル商品', ads: '広告収益', commerce: '物販', app: 'アプリ', oshi: '推し活', tool: '小さな道具' };
 const HREF = '/noah/review/business';
+/** お金の受け取り方の 1 行（例: 「会社が売主・売り場を通さない」）。 */
+const moneyLine = (money: NoahMoneyRoute) => `${NOAH_MONEY_LABELS[money.payee]}・${money.platform ? '売り場を通す' : '売り場を通さない'}`;
 
 async function reviewer(deps: ReturnType<typeof noahIntakeDependencies>): Promise<boolean> {
   try {
@@ -47,6 +49,14 @@ function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterial
       <p className={own.summary}>工程 {plan.steps.length} を {levels} 段で進めます。本人の工程は {people}（登録・押す・確かめる）。横に並んだ工程は同時に進み、本人の工程は、その結果を使う工程だけを止めます。</p>
       <p className={own.legend}><span className={own.legendAuto}>自動の工程</span><span className={own.legendPerson}>本人の工程</span><span>押すと、理由と待つ物が開きます</span></p>
       {plan.hold && <p className={own.hold}>{plan.hold}</p>}
+      <section className={own.notes} aria-labelledby="money">
+        <h2 id="money">お金の受け取り方</h2>
+        <p>{moneyLine(plan.money)}（{plan.money.form === 'seller' ? '売って受ける' : '紹介料・広告料を受ける'}）</p>
+        <ul>
+          <li>確かめる事: {plan.money.note}</li>
+          <li>会社で受けてよい根拠: {plan.money.basis ? `${plan.money.basis.text}（${plan.money.basis.source}）` : 'まだ無い（根拠の文が無い間は、会社で受ける形にしない）'}</li>
+        </ul>
+      </section>
       <NoahBlueprintLevels steps={plan.steps} showMaterials={showMaterials} />
       {notes.length > 0 && (
         <section className={own.notes} aria-labelledby="waits">
@@ -65,7 +75,7 @@ function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
   return (
     <main className={styles.page}>
       <h1>稼ぎ方の設計図</h1>
-      <p className={own.summary}>上ほど、お金と手間が少なく、すぐ回せる物です（並びの式は spec-122 の 4 章）。押すと、工程を「何を待つか」で段に並べた説明が開きます。</p>
+      <p className={own.summary}>上ほど、お金と手間が少なく、すぐ回せる物です（並びの式は spec-122 の 4 章）。会社で受けられる物と、売り場を通さない物には、点を足しています（4.1 章）。押すと、工程を「何を待つか」で段に並べた説明が開きます。</p>
       {models.map((model, index) => {
         const rows = plans.filter((p) => p.model === model);
         return (
@@ -76,7 +86,7 @@ function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
                 <li key={p.id}>
                   <Link href={`${HREF}?id=${encodeURIComponent(p.id)}`}>
                     <span>{p.label}</span>
-                    <span>工程 {p.steps.length} → {noahBlueprintLevels(p.steps).length} 段・本人 {p.humanSteps + p.tapSteps + p.reviewSteps}{p.hold ? '・後回し' : ''}</span>
+                    <span>工程 {p.steps.length} → {noahBlueprintLevels(p.steps).length} 段・本人 {p.humanSteps + p.tapSteps + p.reviewSteps}{p.hold ? '・後回し' : ''}・{moneyLine(p.money)}</span>
                   </Link>
                 </li>
               ))}

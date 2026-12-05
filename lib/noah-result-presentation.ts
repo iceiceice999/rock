@@ -57,6 +57,31 @@ const fields = (value: Record<string, unknown>) =>
       label: labels[key] ?? key.replaceAll('_', ' '),
       value: str(value),
     }));
+const linkKeys = ['url', 'href', 'link', 'pageUrl', 'page_url', 'html_url', 'homepage', 'website', 'sourceUrl', 'source_url'];
+/** 項目の中の、題・説明・リンクのほかの値を、読める 1 行にする（最大 3 つ。ID と入れ子の値は出さない。値は作らない）。 */
+const facts = (item: Record<string, unknown>, used: string[]) =>
+  Object.entries(item)
+    .filter(
+      ([key, v]) =>
+        !used.includes(key) &&
+        !linkKeys.includes(key) &&
+        !/(^|_)id$|Id$|^uuid$|^slug$/.test(key) &&
+        ['string', 'number', 'boolean'].includes(typeof v) &&
+        v !== '' &&
+        !noahResultUrl(v) &&
+        str(v).length <= 80,
+    )
+    .slice(0, 3)
+    .map(([key, v]) => `${labels[key] ?? key.replaceAll('_', ' ')}: ${str(v)}`)
+    .join(' · ');
+/**
+ * 「24 vendors tracked.」のような短い前置きの後に、行の頭から JSON が続く成果（MCP の道具に多い形）を、前置きと JSON に分ける。
+ * 前置きは 3 行まで・1 行 400 字まで。後ろが `{` か `[` で始まらない時、前置きが無い時は null。
+ */
+export function noahResultLead(text: string): { lead: string; data: string } | null {
+  const match = /^((?:[^\n{[][^\n]{0,399}\n){1,3})\s*([{[][\s\S]*)$/.exec(text);
+  return match ? { lead: match[1].trim(), data: match[2] } : null;
+}
 /** Deterministic presentation, not an invented summary or a claim that provider content is verified. */
 export function noahResultPresentation(
   result: NoahReceivedResult,
@@ -95,12 +120,18 @@ export function noahResultPresentation(
     };
   let value: unknown,
     partial = false;
+  // 前置きの後に JSON が続く成果は、前置きを要点に、JSON を一覧・項目にする（前は、全体を 1 つの文章として出していた）。
+  const split = /^[{[]/.test(text) ? null : noahResultLead(text),
+    data = split?.data ?? text,
+    lead = split?.lead ?? '';
   try {
-    value = JSON.parse(text);
+    value = JSON.parse(data);
   } catch {
-    if (!/^[{[]/.test(text)) return base;
+    if (!/^[{[]/.test(data)) return base;
     // 長いので切れた一覧は、最後まで届いた項目だけを出す（切れた項目は捨て、補わない）。
-    value = result.truncated ? noahResultWholeItems(text) : undefined;
+    value = result.truncated ? noahResultWholeItems(data) : undefined;
+    // 前置きの後ろが JSON として読めない時は、文章のまま出す（JSON だと決めつけない）。
+    if (value === undefined && split) return base;
     if (value === undefined)
       return {
         ...base,
@@ -148,14 +179,15 @@ export function noahResultPresentation(
             title:
               first(item, ['title', 'name', 'label', 'handle']) ||
               `${index + 1}`,
-            text: first(item, [
-              'summary',
-              'description',
-              'text',
-              'content',
-              'message',
-            ]),
-            href: noahResultUrl(item.url ?? item.href ?? item.link),
+            text:
+              first(item, [
+                'summary',
+                'description',
+                'text',
+                'content',
+                'message',
+              ]) || facts(item, ['title', 'name', 'label', 'handle']),
+            href: linkKeys.map((key) => noahResultUrl(item[key])).find(Boolean),
           }
         : { title: str(item) || `${index + 1}`, text: '' },
     );
@@ -163,7 +195,7 @@ export function noahResultPresentation(
       ...base,
       kind: 'list',
       title: '届いた一覧',
-      summary: partial ? '成果の一部を表示しています' : '',
+      summary: partial ? '成果の一部を表示しています' : lead,
       cards,
       count: list.length,
       raw: true,
@@ -176,7 +208,7 @@ export function noahResultPresentation(
       title: '受け取ったデータ',
       summary: partial
         ? '成果の一部を表示しています'
-        : first(value, ['summary', 'message', 'description']),
+        : lead || first(value, ['summary', 'message', 'description']),
       fields: fields(value),
       raw: true,
     };

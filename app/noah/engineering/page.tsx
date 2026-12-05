@@ -1,12 +1,14 @@
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
+import NoahPersonalAgents from '@/components/noah-personal-agents';
 import NoahEngineering from '@/components/noah-engineering';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 
-export const metadata = { title: 'Agentエンジニアリング — Noah' };
+export const metadata = { title: 'Agent Engineering — Noah' };
 
 export default async function Page({ searchParams }: { searchParams: Promise<NoahPageParams> }) {
   const params = await searchParams;
+  if (typeof params.personal === 'string') return <NoahPersonalAgents key={params.personal} id={params.personal === 'list' ? null : params.personal} />;
   const selection = noahEngineeringSelection(params);
   const starter = !selection.step && params.starter === 'club-agenda' ? params.starter : undefined;
   return <NoahEngineering manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)} />;

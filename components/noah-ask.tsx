@@ -185,7 +185,13 @@ function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host, tool,
       });
       const body = await response.json() as { error?: string };
       operation.current = null;
-      if (response.status === 202 || response.status === 200) { setConfirming(null); setNotice('受け付けました。'); onAsked(askId); } else setError(body.error ?? NOAH_ASK_TEXT.offline);
+      if (response.status === 202 || response.status === 200) {
+        setConfirming(null); setNotice('受け付けました。'); onAsked(askId);
+        // 成果は、同じ画面の下の「仕事」に届く。頼んだ直後に、そこまで画面を動かす（前は、長い道具の一覧の下まで自分で探す必要があった）。
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => document.getElementById('noah-agent-work')?.scrollIntoView?.({
+          block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        }));
+      } else setError(body.error ?? NOAH_ASK_TEXT.offline);
     } catch { setError(NOAH_ASK_TEXT.offline); } finally { setBusy(false); }
   }
   function submit() {
