@@ -602,3 +602,27 @@ void test('assigned Agent details loop the cover video without controls for both
     assert.equal(page.find('aside').length, 0);
   }
 });
+
+void test('LTX Motion Studio keeps its HD cover above the guide, with listing information after reviews', async () => {
+  const id = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
+  const card = {
+    id, feedbackId: id, name: 'LTX Motion Studio', topic: 'media', summary: '画像を動かします。',
+    pinVideo: { url: '/cover.mp4', gif: '/cover.gif', poster: '/cover.jpg', width: 576, height: 324 },
+    sources: [{ source: 'huggingface', sourceUrl: 'https://huggingface.co/spaces/alfiesummo/ltx-motion-studio', observedAt: Date.UTC(2026, 11, 1) }],
+  };
+  const ui = feedScreen({
+    modules: { ...sharedModules, '@/lib/noah-bot-notice': botNotice, './noah-ask': quiet, './noah-agent-feedback': { default: () => '口コミ・評価' } },
+    fetch: async () => ({ body: { items: [] } }),
+  });
+  const page = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
+  await page.flush();
+  const [video] = page.find('video');
+  assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
+  assert.equal(video.props.controls, undefined);
+  assert.equal(video.props.loop, true);
+  const names = ['LTX Motion Studio', 'こんな用途に使えます', '画像を動かします。', '口コミ・評価', '掲載元と確認日'];
+  const text = page.text();
+  const positions = names.map(name => text.indexOf(name));
+  assert.equal(positions[0] >= 0, true);
+  for (let i = 1; i < positions.length; i++) assert.ok(positions[i] > positions[i - 1], names[i]);
+});

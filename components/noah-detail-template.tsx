@@ -44,7 +44,7 @@ function DetailFeedback({ id }: { id: string }) {
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, related, documentation, topic,
+  breadcrumb, media, related, documentation, topic, guide, listingInfo,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -53,7 +53,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; pin?: NoahPin; assignedVideo?: NoahPinVideo; mediaId?: string;
   category?: string; privateAgent?: boolean; previewOnly?: boolean; topic?: NoahPinTopic;
   icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
-  breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; documentation?: ReactNode;
+  breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; documentation?: ReactNode; guide?: ReactNode; listingInfo?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
   actionNote?: ReactNode;
   /** 料金・道具の数・利用の数などの札。操作のすぐ下に出す（大手のストアの並び。2026-11-28）。 */
@@ -88,6 +88,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       </header>
       {actionNote && <p className={styles.actionNote}>{actionNote}</p>}
       {facts && <div className={styles.templateFacts}>{facts}</div>}
+      {guide}
       <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
         {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
         {category && <p className={styles.category}>{category}</p>}
@@ -106,6 +107,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       {documentation}
       {feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} />
         : privateAgent ? <section className={styles.privateFeedback}><h2>{t('口コミ・評価')}</h2><p>{t('自分のAgent')}</p></section> : null}
+      {listingInfo}
     </div>
       </div>
       {related && <aside className={styles.relatedRail} aria-label={t('関連Agent')}>{related}</aside>}
