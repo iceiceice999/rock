@@ -178,11 +178,13 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
-    assert.equal(primary.length, 1, pathname);
-    assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
+    const eveDevelopment = grouped && resolvedPath === '/noah/engineering';
+    assert.equal(shell.find('summary', '開発中のAgent').length, Number(eveDevelopment), pathname);
+    assert.equal(primary.length, Number(!eveDevelopment), pathname);
+    if (!eveDevelopment) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
       ['学ぶ', '/noah/learn'],
     ]);
-    assert.equal(shell.find('nav').length, 2 + Number(mobileHome), pathname);
+    assert.equal(shell.find('nav').length, 1 + Number(!eveDevelopment) + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
