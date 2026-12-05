@@ -209,6 +209,6 @@
 
 | 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | ✅ Fable が検証して main へ直接反映（[検証の記録](../../docs/noah/compute-pool-verification-20261205.md)）。埋め込みページが自分で戻る決まりを足した。iPhone の実機は未確認 |
 
-| 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
+| 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 🔶 審査者用の監視と移行履歴の読み取り、停止手順を実装し検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/188-wip)） |
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
