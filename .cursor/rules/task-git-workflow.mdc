@@ -10,5 +10,5 @@ alwaysApply: true
 - Stage and inspect only task-owned paths, then create a meaningful local commit.
 - Fetch `origin/main` at task start and before each push. Verify that `origin` points to GitHub `iceiceice999/rock`.
 - Push each verified unit to `main` with `git push origin HEAD:refs/heads/main`. If main has advanced, incorporate it and rerun the relevant checks. Use a normal fast-forward push.
-- Use `https://avoado.si` for production verification. For a web release, follow the Git tree comparison and post-publication checks in AGENTS.md.
+- After updating the avoado.si web source on main, save and deploy it to the existing public Site, then verify the live domain. Apply the same rule to scheduled runs when the deployed tree differs and the new changes affect the public build. Use the tree comparison and post-publication checks in AGENTS.md.
 - If the remote, permission, network, check, commit, or push fails, do not bypass safeguards: keep any local commit, report its SHA, destination, and exact reason, and do not guess an unknown remote.

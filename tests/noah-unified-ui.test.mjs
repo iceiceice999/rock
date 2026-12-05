@@ -98,13 +98,14 @@ void test('profile keeps appearance editing and omits registration and settings'
   } });
   const page = ui.mount('components/noah-profile.tsx', {});
   const [heading] = page.find('header');
+  assert.match(page.text(heading), /PORTFOLIO/);
   assert.match(page.text(heading), /プロフィール/);
   assert.match(page.text(heading), /Noah User/);
   assert.doesNotMatch(page.text(heading), /Private Legal Name/);
   assert.ok(page.find('button', 'プロフィールを編集').length);
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
-  assert.match(page.text(), /作成したAgent/);
+  assert.doesNotMatch(page.text(), /作成したAgent|無料クラウド枠/);
   assert.ok(page.find('button', 'プロフィールを共有').length);
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);
   assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
@@ -116,8 +117,8 @@ void test('management categories render their selected content with navigation o
   const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
   /** @type {[string, string, string[]][]} */
   const groups = [
-    ['store', 'saved', ['agents', 'engineering', 'activity', 'saved', 'publish', 'outbox', 'sales', 'purchases']],
-    ['cloud', 'status', ['usage', 'settings', 'esim', 'status']],
+    ['store', 'saved', ['agents', 'saved', 'publish', 'outbox', 'sales', 'purchases']],
+    ['cloud', 'status', ['usage', 'settings', 'esim', 'status', 'profile']],
     ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
   ];
   for (const [groupId, view, items] of groups) {

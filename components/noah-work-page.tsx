@@ -19,15 +19,23 @@ export default function NoahWorkPage({
   legacyResults?: ReactNode;
 }) {
   const { t } = useNoahLocale();
+  const cloudActivity = embedded && management && !results;
   const Container = embedded ? 'section' : 'main';
   return (
     <Container
       className={styles.page}
-      aria-label={embedded ? t(results ? '成果' : '実行中') : undefined}
+      id={cloudActivity ? 'active-work' : undefined}
+      aria-label={embedded && !cloudActivity ? t(results ? '成果' : '実行中') : undefined}
+      aria-labelledby={cloudActivity ? 'active-work-title' : undefined}
     >
       {!embedded && (
         <header className={styles.heading}>
           <h1>{t(results ? '成果' : '実行中')}</h1>
+        </header>
+      )}
+      {cloudActivity && (
+        <header className={styles.heading}>
+          <h2 id="active-work-title">{t('実行中のAgent')}</h2>
         </header>
       )}
       {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /></>}

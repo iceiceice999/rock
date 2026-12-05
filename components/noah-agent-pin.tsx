@@ -154,7 +154,7 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
       </span>}
     </span>
     {videoTitle
-      ? <strong className={styles.mobileVideoName}>{name}</strong>
+      ? <span className={styles.mobileVideoName}>{name}</span>
       : <strong className={wideVideo ? styles.wideCoverName : styles.name}>{name}</strong>}
     {shown && wideVideo && <span className={pins.srOnly}>{shown}</span>}
     {shown && !plain && !videoTitle && !wideVideo && <span className={styles.summary}>{shown}</span>}

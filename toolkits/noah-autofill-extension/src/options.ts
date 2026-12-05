@@ -1,5 +1,6 @@
 /** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
 import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
+import { connectCompanion } from './companion.ts';
 import { clearEverything, getSettings, getVault, putValue, setSettings } from './storage.ts';
 
 const app = document.getElementById('app') as HTMLElement;
@@ -33,6 +34,24 @@ async function render(message = ''): Promise<void> {
     });
 
   const status = el('p', { id: 'status', role: 'status' }, message);
+  const connection = el('button', { id: 'companion-connection' }, settings.companionScope ? '相棒との連携を解除' : 'Noahの相棒とつなぐ');
+  connection.addEventListener('click', () => void (async () => {
+    connection.disabled = true;
+    try {
+      if (settings.companionScope) {
+        await setSettings({ companionScope: '' });
+        await render('相棒との連携を解除しました。');
+      } else {
+        const companionScope = await connectCompanion();
+        await setSettings({ companionScope });
+        await render('相棒とつながりました。拡張機能をONにすると、外部サイトの入力欄で「Noah で入れる」を選べます。');
+      }
+    } catch {
+      status.textContent = '相棒とつながりませんでした。このChromeでNoahを開き、相棒の登録情報と再利用の設定を確認してください。';
+    } finally {
+      connection.disabled = false;
+    }
+  })());
   const save = el('button', { class: 'primary', id: 'save' }, '保存する');
   save.addEventListener('click', () => void (async () => {
     let bad = 0;
@@ -69,20 +88,27 @@ async function render(message = ''): Promise<void> {
 
   app.replaceChildren(
     el('h1', {}, 'Noah 自動入力の登録情報（試作）'),
-    el('p', { class: 'muted' }, '入れたい項目だけ書いてください。空の項目は使いません。Noah のサーバーへは、まだ何も送りません。'),
+    el('h2', {}, '相棒の登録情報を使う'),
+    el('p', { class: 'muted' }, '相棒が覚えた氏名・住所・電話番号・メールを、外部サイトの欄に入れられます。サイトで「Noah で入れる」を押して内容を確認し、送信してください。'),
+    el('p', {}, el('a', { href: 'https://avoado.si/aries?from=companion', target: '_blank', rel: 'noopener noreferrer' }, 'Noahで相棒を開く')),
+    connection,
     status,
-    el('h2', {}, '普通の項目（このブラウザの中に保存）'),
-    ...group('basic'),
-    el('h2', {}, '重要な項目（ブラウザを閉じると消えます）'),
-    el('p', { class: 'muted' }, '口座とパスポートは、入れる前に毎回、送り先と項目を確かめます。本人の鍵で暗号化する保存先ができるまで、ディスクには書きません。'),
-    ...group('sensitive'),
-    save,
-    el('h2', {}, '覚え方'),
-    el('label', { class: 'check' }, learn, '普通の項目の新しい値を、聞かずに覚える（保存済みと違う値と、重要な項目と、送らずに離れたフォームの値は、毎回確かめます）'),
+    ...(settings.companionScope ? [
+      el('p', { class: 'muted' }, '連携中は相棒の登録情報を使います。このブラウザに保存した項目を使うには、連携を解除してください。'),
+    ] : [
+      el('h2', {}, '普通の項目（このブラウザの中に保存）'),
+      ...group('basic'),
+      el('h2', {}, '重要な項目（ブラウザを閉じると消えます）'),
+      el('p', { class: 'muted' }, '口座とパスポートは、入れる前に毎回、送り先と項目を確かめます。本人の鍵で暗号化する保存先ができるまで、ディスクには書きません。'),
+      ...group('sensitive'),
+      save,
+      el('h2', {}, '覚え方'),
+      el('label', { class: 'check' }, learn, '普通の項目の新しい値を、聞かずに覚える（保存済みと違う値と、重要な項目と、送らずに離れたフォームの値は、毎回確かめます）'),
+      el('h2', {}, 'このブラウザの登録情報を消す'),
+      clear,
+    ]),
     el('h2', {}, '入れ方'),
     el('label', { class: 'check' }, inline, '入れられる欄を押した時に、欄の下に Noah の候補を出す（押した時だけ入れます）'),
-    el('h2', {}, '消す'),
-    clear,
   );
 }
 
