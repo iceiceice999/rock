@@ -96,6 +96,30 @@ export function createNoahProfileStore(bucket: ProfileBucket | undefined, keys: 
       throw error;
     }
   }
+  // Bind the capability to the paired owner, the Site origin and the reuse-stop history.
+  // A separate envelope purpose keeps it unusable as a profile or sign-in credential.
+  const companionDevicePurpose = 'noah-companion-device-v1';
+  const deviceLifetime = 7 * 24 * 60 * 60 * 1000;
+  async function issueCompanionDevice(owner: string, origin: string, reuseStops: number) {
+    const expiresAt = now() + deviceLifetime;
+    const envelope = await seal(companionDevicePurpose, origin, encoder.encode(JSON.stringify({ owner, expiresAt, reuseStops })));
+    const token = toBase64(encoder.encode(envelope)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return { token: `af1.${token}`, expiresAt };
+  }
+  async function readCompanionDevice(authorization: string | null, origin: string) {
+    requireStore();
+    const denied = () => bad('iPhoneとの連携をやり直してください。', 401);
+    const token = /^Bearer af1\.([A-Za-z0-9_-]{1,4096})$/.exec(authorization ?? '');
+    if (!token) return denied();
+    try {
+      const envelope = new TextDecoder().decode(fromBase64(token[1].replace(/-/g, '+').replace(/_/g, '/')));
+      const bytes = await unseal(companionDevicePurpose, origin, envelope);
+      const claim = JSON.parse(new TextDecoder().decode(bytes)) as { owner: string; expiresAt: number; reuseStops: number };
+      if (typeof claim.owner !== 'string' || !claim.owner || !Number.isSafeInteger(claim.expiresAt) ||
+          !Number.isSafeInteger(claim.reuseStops) || claim.expiresAt <= now() || claim.expiresAt > now() + deviceLifetime) return denied();
+      return claim;
+    } catch { return denied(); }
+  }
   async function document(owner: string, id: string) {
     const {profile} = await load(owner); const meta = profile.documents.find(d=>d.id===id);
     if (!meta) bad('書類が見つかりません。',404);
@@ -139,6 +163,6 @@ export function createNoahProfileStore(bucket: ProfileBucket | undefined, keys: 
   async function authorize(owner:string,target:string,action:string,digest:string,confirmed:boolean) {
     await authorizeRevision(owner,target,action,digest,confirmed);
   }
-  return {available,load,change,companion,document,addDocument,removeDocument,authorize,authorizeRevision,consent};
+  return {available,load,change,companion,document,addDocument,removeDocument,authorize,authorizeRevision,consent,issueCompanionDevice,readCompanionDevice};
 }
 export type NoahProfileStore = ReturnType<typeof createNoahProfileStore>;

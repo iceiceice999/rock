@@ -1,6 +1,7 @@
 ## 2026-12-05
 
 - Noah の棚: Eve の組み方（task 126 の 3.1）を決まった手順にした。仕事の型 9 つの枠に、本番の一覧（494 系列）の道具を、語の一致・成果が返った人数・押すだけ・札のつながりの順で当て、下書き 9 枚（2 工程以上 4 枚）を `data/noah-shelf-eve-packages.json` に置いた。最初のカード 17 枚のうち本番にある Agent は 2 枚だけと分かった（`lib/noah-shelf-assembly.ts`、[spec-110 の 19 章](docs/noah/spec-110-shelf.md)、[PR #236](https://github.com/iceiceice999/rock/pull/236)）。
+- iPhoneに相棒の登録情報をつなぎ、Safariの他サイトではフォーム入力、他のアプリではiOSの自動入力から一項目ずつ入力できる拡張を追加（task 157、mainへ直接反映）。
 - main の検査を通るように戻した。04a80edb（スマホのホームの縦長のカードの格子）が足した、動画のカードのスマホの格子だけで見える名前を `<strong>` から `<span>` にした（見た目は CSS で同じ。名前の strong は 1 つという `tests/noah-loading-performance.test.mjs` の確かめが main でも落ちていた）（[PR #235](https://github.com/iceiceice999/rock/pull/235)）。
 - Noahのスマホ版ホームはヘッダー直下から画像を表示。絞り込みと相棒ガチャを上部の操作にまとめ、最初の4枚の縦長動画に全幅の動画カードを続ける（task 129、mainへ直接反映）。
 - NoahのAriesを利用状況・クラウドへ転送し、Agentの一覧と作成・追加はAgent管理にまとめた（task 140、mainへ直接反映）。
