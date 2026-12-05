@@ -1,0 +1,35 @@
+{
+  "schema": "noah.contests/1",
+  "contests": [
+    {
+      "id": "contest-five-eight-second-demo",
+      "slug": "five-eight-second-agent-demo",
+      "status": "planning",
+      "title": { "ja": "5〜8秒で用途がわかるAgentデモ", "en": "An Agent demo understood in 5–8 seconds" },
+      "summary": { "ja": "Agentの入力・操作・出力を短い表紙で伝える企画案です。現在は主催条件を準備しており、応募は受け付けていません。", "en": "A proposed showcase for short covers that communicate an Agent's input, action, and output. Entry is not open while the operating terms are prepared." },
+      "theme": { "ja": "一つの用途を、誇張せず5〜8秒で示す", "en": "Show one use accurately in 5–8 seconds" },
+      "organizer": "Noah",
+      "timezone": "Asia/Tokyo",
+      "openAt": null,
+      "closesAt": null,
+      "rulesVersion": "draft-0",
+      "rulesUpdatedAt": "2026-12-05",
+      "resultsPublishedAt": null,
+      "featured": true,
+      "cover": "/brand/noah-social-card-orange.png",
+      "rules": [
+        { "ja": "主催者、募集期間、審査担当、掲載条件、特典を確定してから受付を開始します。", "en": "Entry opens only after the organizer, dates, reviewers, publication terms, and benefits are confirmed." },
+        { "ja": "応募者本人が所有し、Noahで公開中の固定版Agentだけを対象にします。", "en": "The entrant must own the exact Agent version, and that version must already be publicly verified on Noah." },
+        { "ja": "デモは5〜8秒。入力、操作、出力のどれを映すか説明し、素材の掲載権を確認します。", "en": "The demo must be 5–8 seconds, identify whether it shows input, action, or output, and carry confirmed media rights." },
+        { "ja": "個人情報、認証情報、他人の仕事、未確認の成果・数値を映しません。", "en": "Do not show personal data, credentials, another person's work, or unverified claims and metrics." },
+        { "ja": "提出は審査前は非公開です。公開、受賞、取下げは版付きの記録として残します。", "en": "Entries remain private before review. Publication, awards, and withdrawal are recorded against an immutable version." }
+      ],
+      "criteria": [
+        { "ja": "何を入力し、何が返るかを誤解なく読める", "en": "The input and result are unambiguous" },
+        { "ja": "実際のAgent版とデモの内容が一致する", "en": "The demo matches the submitted Agent version" },
+        { "ja": "音がなくても用途が伝わり、字幕または本文で補える", "en": "The use is understandable without audio and supported by captions or text" }
+      ],
+      "awards": []
+    }
+  ]
+}
