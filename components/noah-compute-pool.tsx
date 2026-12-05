@@ -18,8 +18,6 @@ const opNames: Record<string, string> = {
 };
 const jobStates: Record<string, string> = { open: '参加端末で計算中', done: '検収済み', failed: '検収できませんでした', cancelled: '取り消し済み', expired: '期限切れ（枠は戻りました）' };
 const giftStates = { open: '受け取り待ち', redeemed: '受け取り済み', returned: '戻りました' };
-const day = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' });
-const n = (value: number) => value.toLocaleString('ja-JP');
 
 type Lot = { source: string; giftable: boolean; expiresAt: number; amount: number };
 type Board = {
@@ -68,7 +66,9 @@ function useAndroidSharing() {
 }
 
 export default function NoahComputePool() {
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
+  const day = new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' });
+  const n = (value: number) => value.toLocaleString(locale);
   const android = useAndroidSharing();
   const [board, setBoard] = useState<Board | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -93,10 +93,6 @@ export default function NoahComputePool() {
   }, [hasAndroidControls]);
 
   useEffect(() => {
-    if (!board?.open) {
-      focusedPoolTitle.current = false;
-      return;
-    }
     if (window.location.hash !== '#pool-title' || focusedPoolTitle.current) return;
     const frame = requestAnimationFrame(() => {
       const heading = document.getElementById('pool-title');
@@ -121,7 +117,10 @@ export default function NoahComputePool() {
   }, [refresh, session]);
   useEffect(() => () => stopper.current?.abort(), []);
 
-  if (!board?.open) return null;
+  if (!board?.open) return <section className={styles.pool} aria-labelledby="pool-title">
+    <h2 id="pool-title" tabIndex={-1}>{t('みんなの計算')}</h2>
+    <p>{t('計算枠と提供実績を表示できません。')}</p>
+  </section>;
   const owner = board.ownerScope;
   const waiting = board.jobs.some(job => job.status === 'open');
   const reload = () => setRefresh(value => value + 1);
@@ -148,7 +147,7 @@ export default function NoahComputePool() {
         onDevice: deviceId => setSession({ deviceId, line: 'プログラムを確かめています…' }),
         log: line => setSession(current => current && { ...current, line }),
       });
-      setNotice(`参加を終えました。ロット ${totals.lots} 件のうち ${totals.accepted} 件が合格しました。`);
+      setNotice(t('参加を終えました。ロット {total} 件のうち {passed} 件が合格しました。', { total: n(totals.lots), passed: n(totals.accepted) }));
     } catch (failure) {
       if (controller.signal.aborted) setNotice('参加をやめました。登録は残るので、次に参加する時も同じ記録で続けられます。');
       else setError(failure instanceof Error ? failure.message : '参加を続けられませんでした。');
@@ -169,137 +168,142 @@ export default function NoahComputePool() {
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
 
+  const [beforeTerms, afterTerms] = t('参加すると、{terms}に沿って、この端末の計算を貸します。いつでも止められます。').split('{terms}');
   const joinTerms = <p className={base.note}>
-    {t('参加すると、')}<Link className={styles.termsLink} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
+    {beforeTerms}<Link className={styles.termsLink} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{afterTerms}
   </p>;
 
   return <section className={styles.pool} aria-labelledby="pool-title">
-    <h2 id="pool-title" tabIndex={-1}>みんなの計算</h2>
-    <p>使っていない端末の計算を持ち寄って、Agentの仕事に使う仕組みです。使わなかった計算枠は、人に送れます。</p>
+    <h2 id="pool-title" tabIndex={-1}>{t('みんなの計算')}</h2>
+    <p>{t('使っていない端末の計算を持ち寄って、Agentの仕事に使う仕組みです。使わなかった計算枠は、人に送れます。')}</p>
     <div className={styles.balance}>
-      <p className={styles.total}><span>計算枠の残り</span><strong>{n(board.points.total)}</strong></p>
+      <p className={styles.total}><span>{t('計算枠の残り')}</span><strong>{n(board.points.total)}</strong></p>
       <dl className={styles.facts}>
-        <div><dt>今月ためた分</dt><dd>{n(board.earnedThisMonth)}</dd></div>
-        <div><dt>人に送れる分</dt><dd>{n(board.points.giftable)}</dd></div>
-        <div><dt>今月末で消える分</dt><dd>{n(board.points.expiringThisMonth)}</dd></div>
+        <div><dt>{t('今月ためた分')}</dt><dd>{n(board.earnedThisMonth)}</dd></div>
+        <div><dt>{t('人に送れる分')}</dt><dd>{n(board.points.giftable)}</dd></div>
+        <div><dt>{t('今月末で消える分')}</dt><dd>{n(board.points.expiringThisMonth)}</dd></div>
       </dl>
     </div>
-    {!!board.points.lots.length && <details className={styles.detail}><summary>内訳と期限</summary>
-      <ul className={base.list}>{board.points.lots.map((lot, i) => <li key={i}><strong>{sourceNames[lot.source] ?? lot.source}　{n(lot.amount)}</strong><span>{day.format(lot.expiresAt - 1)} まで{lot.giftable ? '' : '・自分で使う分'}</span></li>)}</ul>
+    {!!board.points.lots.length && <details className={styles.detail}><summary>{t('内訳と期限')}</summary>
+      <ul className={base.list}>{board.points.lots.map((lot, i) => <li key={i}><strong>{t(sourceNames[lot.source] ?? lot.source)} · {n(lot.amount)}</strong><span>{t('有効期限 {date}', { date: day.format(lot.expiresAt - 1) })}{lot.giftable ? null : <> · {t('自分で使う分')}</>}</span></li>)}</ul>
     </details>}
-    {!board.accepting && <output className={base.note}>いまは新しい依頼と端末の参加を止めています。開いている依頼は期限で終わり、残りの計算枠は自動で戻ります。おすそわけとタンクは使えます。</output>}
-    <p className={base.note}>いま参加している端末 {n(board.pool.devices)} 台（{n(board.pool.people)} 人）・順番を待つロット {n(board.pool.waitingLots)}・この1時間に合格したロット {n(board.pool.verifiedLastHour)}</p>
-    {!!(error || notice) && <div className={base.feedback}>{error ? <p role="alert">{error}</p> : <output>{notice}</output>}</div>}
+    {!board.accepting && <output className={base.note}>{t('いまは新しい依頼と端末の参加を止めています。開いている依頼は期限で終わり、残りの計算枠は自動で戻ります。おすそわけとタンクは使えます。')}</output>}
+    <p className={base.note}>{t('参加端末 {devices} 台・参加者 {people} 人・待機 {waiting} ロット・直近1時間の合格 {passed} ロット', {
+      devices: n(board.pool.devices), people: n(board.pool.people), waiting: n(board.pool.waitingLots), passed: n(board.pool.verifiedLastHour),
+    })}</p>
+    {!!(error || notice) && <div className={base.feedback}>{error ? <p role="alert">{t(error)}</p> : <output>{t(notice)}</output>}</div>}
 
     <section className={base.section} aria-labelledby="pool-gift">
-      <h3 id="pool-gift">おすそわけ</h3>
-      <p>余った計算枠を、コードで人に送れます。コードは3日以内（月末まで）に使ってもらってください。受け取った枠は翌月末まで使えます。</p>
-      <label className={base.field}>送る量（{board.limits.giftMin}〜{n(board.limits.giftMaxPerGift)}）
+      <h3 id="pool-gift">{t('おすそわけ')}</h3>
+      <p>{t('余った計算枠を、コードで人に送れます。コードは3日以内（月末まで）に使ってもらってください。受け取った枠は翌月末まで使えます。')}</p>
+      <label className={base.field}>{t('送る量（{min}〜{max}）', { min: n(board.limits.giftMin), max: n(board.limits.giftMaxPerGift) })}
         <input inputMode="numeric" value={giftAmount} onChange={event => setGiftAmount(event.target.value)} disabled={busy} /></label>
       <button type="button" className={common.secondary} disabled={busy || !(amount(giftAmount) >= board.limits.giftMin)} onClick={() => void act(
         { action: 'giftCreate', requestId: crypto.randomUUID(), amount: amount(giftAmount) },
-        data => { if (typeof data.code === 'string') setIssued({ code: data.code, amount: data.amount as number, until: data.codeExpiresAt as number }); })}>おすそわけコードを作る</button>
+        data => { if (typeof data.code === 'string') setIssued({ code: data.code, amount: data.amount as number, until: data.codeExpiresAt as number }); })}>{t('おすそわけコードを作る')}</button>
       {issued && <div className={base.setup}>
-        <p>{n(issued.amount)} のおすそわけコードです。送りたい相手に伝えてください。この画面を閉じると、もう表示できません。</p>
+        <p>{t('{amount} 枠のおすそわけコードです。相手に伝えてください。この画面を閉じると、もう表示できません。', { amount: n(issued.amount) })}</p>
         <code className={styles.code}>{issued.code}</code>
-        <p className={base.note}>{day.format(issued.until - 1)} までに使われなければ、自動で元の枠に戻ります。</p>
+        <p className={base.note}>{t('{date} までに使われなければ、自動で元の枠に戻ります。', { date: day.format(issued.until - 1) })}</p>
       </div>}
-      <label className={base.field}>受け取ったコード
+      <label className={base.field}>{t('受け取ったコード')}
         <input value={redeem} onChange={event => setRedeem(event.target.value)} disabled={busy} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
       <button type="button" className={common.secondary} disabled={busy || redeem.replace(/[\s-]/g, '').length !== 16} onClick={() => void act(
-        { action: 'giftRedeem', code: redeem }, data => { setRedeem(''); return `${n(data.amount as number)} を受け取りました。`; })}>受け取る</button>
-      {!!board.gifts.length && <ul className={base.list} aria-label="送ったおすそわけ">{board.gifts.map(gift => <li key={gift.id}>
-        <strong>{n(gift.amount)}</strong><span>{gift.status === 'open' ? `${giftStates.open}・${day.format(gift.codeExpiresAt)}まで（過ぎたら戻ります）` : `${giftStates[gift.status]}・${day.format(gift.createdAt)}に作成`}</span>
-        {gift.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'giftCancel', giftId: gift.id }, () => 'おすそわけを取り消しました。元の枠に戻りました。')}>取り消す</button>}
+        { action: 'giftRedeem', code: redeem }, data => { setRedeem(''); return t('{amount} 枠を受け取りました。', { amount: n(data.amount as number) }); })}>{t('受け取る')}</button>
+      {!!board.gifts.length && <ul className={base.list} aria-label={t('送ったおすそわけ')}>{board.gifts.map(gift => <li key={gift.id}>
+        <strong>{n(gift.amount)}</strong><span>{t(giftStates[gift.status])} · {gift.status === 'open'
+          ? t('{date} まで（過ぎたら戻ります）', { date: day.format(gift.codeExpiresAt) })
+          : t('作成日 {date}', { date: day.format(gift.createdAt) })}</span>
+        {gift.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'giftCancel', giftId: gift.id }, () => 'おすそわけを取り消しました。元の枠に戻りました。')}>{t('取り消す')}</button>}
       </li>)}</ul>}
     </section>
 
     <section className={base.section} aria-labelledby="pool-tank">
-      <h3 id="pool-tank">みんなのタンク</h3>
-      <p>余った計算枠を入れておく、みんなの置き場です。残りが {n(board.tank.needBelow)} より少ない人が、月 {n(board.tank.monthlyCap)} まで出せます。</p>
-      <p><strong className={base.price}>{n(board.tank.stock)}</strong> がタンクにあります。今月あなたが出した量は {n(board.tank.withdrawnThisMonth)} です。</p>
-      <label className={base.field}>量
+      <h3 id="pool-tank">{t('みんなのタンク')}</h3>
+      <p>{t('余った計算枠を共有します。残りが {min} 未満の人は月に {max} 枠まで受け取れます。', { min: n(board.tank.needBelow), max: n(board.tank.monthlyCap) })}</p>
+      <p><strong className={base.price}>{t('タンクに {count} 枠', { count: n(board.tank.stock) })}</strong> · {t('今月受け取った量は {count} 枠', { count: n(board.tank.withdrawnThisMonth) })}</p>
+      <label className={base.field}>{t('量')}
         <input inputMode="numeric" value={tankAmount} onChange={event => setTankAmount(event.target.value)} disabled={busy} /></label>
       <div className={styles.row}>
         <button type="button" className={common.secondary} disabled={busy || !(amount(tankAmount) >= board.tank.min)} onClick={() => void act(
-          { action: 'tankDeposit', requestId: crypto.randomUUID(), amount: amount(tankAmount) }, () => 'タンクに入れました。ありがとうございます。')}>タンクに入れる</button>
+          { action: 'tankDeposit', requestId: crypto.randomUUID(), amount: amount(tankAmount) }, () => 'タンクに入れました。ありがとうございます。')}>{t('タンクに入れる')}</button>
         <button type="button" className={common.secondary} disabled={busy || !canTake || !(amount(tankAmount) >= board.tank.min)} onClick={() => void act(
-          { action: 'tankWithdraw', requestId: crypto.randomUUID(), amount: amount(tankAmount) }, () => 'タンクから出しました。翌月末まで使えます。')}>タンクから出す</button>
+          { action: 'tankWithdraw', requestId: crypto.randomUUID(), amount: amount(tankAmount) }, () => 'タンクから出しました。翌月末まで使えます。')}>{t('タンクから出す')}</button>
       </div>
     </section>
 
     <section className={base.section} aria-labelledby="pool-join-title" id="pool-join">
-      <h3 id="pool-join-title">端末で参加する</h3>
-      <p>この端末の計算を、他の人の仕事に貸します。合格した分だけ計算枠がたまります。渡されるのは、依頼した人が送信に同意した公開の入力だけです。あなたのファイルや画面は使いません。</p>
+      <h3 id="pool-join-title">{t('端末で参加する')}</h3>
+      <p>{t('この端末の計算を、他の人の仕事に貸します。合格した分だけ計算枠がたまります。渡されるのは、依頼した人が送信に同意した公開の入力だけです。あなたのファイルや画面は使いません。')}</p>
       {android.state && <div className={base.setup}>
-        <p>共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。</p>
-        <output>{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</output>
+        <p>{t('共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。')}</p>
+        <output>{t(android.state.status)} · {t('合格 {passed} 件・今月 {earned} 枠', { passed: n(android.state.passed), earned: n(android.state.earned) })}</output>
         {!android.state.enabled && joinTerms}
         <div className={styles.row}>
           <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
             onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
-            {android.state.enabled ? 'この端末の共有を止める' : t('同意して参加する')}
+            {android.state.enabled ? t('この端末の共有を止める') : t('同意して参加する')}
           </button>
-          <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>電池の最適化設定</button>
+          <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>{t('電池の最適化設定')}</button>
         </div>
       </div>}
       {!android.state && <>
-      <Check value={onPower} change={setOnPower} disabled={!!session}>充電器・電源につないでいます。</Check>
-      <Check value={onWifi} change={setOnWifi} disabled={!!session}>Wi-Fiなど、使い放題の回線です。</Check>
+      <Check value={onPower} change={setOnPower} disabled={!!session}>{t('充電器・電源につないでいます。')}</Check>
+      <Check value={onWifi} change={setOnWifi} disabled={!!session}>{t('Wi-Fiなど、使い放題の回線です。')}</Check>
       {session
-        ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
-            <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
+        ? <div className={base.setup} aria-live="polite"><p><strong>{t('このブラウザーで参加中です。')}</strong>{t('画面を閉じる・隠すと止まります。')}</p><p>{t(session.line)}</p>
+            <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>{t('参加をやめる')}</button></div>
         : <>
             {joinTerms}
             <button type="button" className={common.primary} disabled={busy || !board.accepting || !onPower || !onWifi} onClick={() => void joinHere()}>{t('同意して参加する')}</button>
           </>}
       </>}
-      <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
-        <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
+      <details className={styles.detail}><summary>{t('Mac・Linuxで、画面を閉じても参加する')}</summary>
+        <p>{t('Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。')}</p>
         {joinTerms}
         <button type="button" className={common.secondary} disabled={busy || !board.accepting} onClick={() => { const id = crypto.randomUUID(); void act(
           { action: 'enroll', deviceId: id, kind: 'node', consentVersion: board.hostConsentVersion, acceptThirdParty: true },
           data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>{t('同意して参加する')}</button>
         {nodeKey && <div className={base.setup}>
-          <p>ターミナルで次を実行し、聞かれたらトークンを貼り付けます。トークンはこの画面にだけ表示します。</p>
+          <p>{t('ターミナルで次を実行し、聞かれたらトークンを貼り付けます。トークンはこの画面にだけ表示します。')}</p>
           <pre className={styles.command}><code>{`mkdir -p noah-pool && cd noah-pool
 for f in pool-runner.mjs pool-loop.mjs pool-programs.mjs eve-agents.mjs; do curl -fsSLO ${origin}/noah-shared-compute/$f; done
 node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
-          <p>トークン　<code className={styles.code}>{nodeKey.token}</code></p>
-          <p className={base.note}>電源・温度・回線を測れない機械では、参加プログラムが必要な申告（--on-ac など）を案内します。</p>
+          <p>{t('トークン')}　<code className={styles.code}>{nodeKey.token}</code></p>
+          <p className={base.note}>{t('電源・温度・回線を測れない機械では、参加プログラムが必要な申告（--on-ac など）を案内します。')}</p>
         </div>}
       </details>
-      {!!board.devices.length && <ul className={base.list} aria-label="登録した端末">{board.devices.map(device => <li key={device.id}>
-        <strong>{device.kind === 'browser' ? 'ブラウザー' : device.kind === 'node' ? 'Mac・Linux' : 'Android'}{device.id === savedDevice(owner)?.id ? '（このブラウザー）' : ''}　{device.active ? '登録中' : '停止済み'}</strong>
-        <span>合格 {n(device.validTotal)} 件{device.invalidTotal ? `・不一致 ${n(device.invalidTotal)} 件` : ''}{device.trusted ? '・実績あり' : device.proven ? '' : '・テスト中'}{device.quarantinedUntil ? `・${day.format(device.quarantinedUntil)} まで休み` : ''}</span>
+      {!!board.devices.length && <ul className={base.list} aria-label={t('登録した端末')}>{board.devices.map(device => <li key={device.id}>
+        <strong>{t(device.kind === 'browser' ? 'ブラウザー' : device.kind === 'node' ? 'Mac・Linux' : 'Android')}{device.id === savedDevice(owner)?.id ? <> · {t('このブラウザー')}</> : null} · {t(device.active ? '登録中' : '停止済み')}</strong>
+        <span>{t('合格 {count} 件', { count: n(device.validTotal) })}{device.invalidTotal ? <> · {t('不一致 {count} 件', { count: n(device.invalidTotal) })}</> : null}{device.trusted ? <> · {t('実績あり')}</> : device.proven ? null : <> · {t('テスト中')}</>}{device.quarantinedUntil ? <> · {t('{date} まで休み', { date: day.format(device.quarantinedUntil) })}</> : null}</span>
         {device.active && device.id !== session?.deviceId && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'revoke', deviceId: device.id }, () => {
           if (device.id === savedDevice(owner)?.id) clearPoolBrowserDevice();
           return '端末の提供を停止しました。';
-        })}>提供を停止</button>}
+        })}>{t('提供を停止')}</button>}
       </li>)}</ul>}
     </section>
 
     <section className={base.section} aria-labelledby="pool-job">
-      <h3 id="pool-job">仕事を頼む（CSVを整える・10）</h3>
-      <p>公開してよいCSVを、参加端末が整えます（前後の空白を取り、重複した行をまとめます）。別々の人の端末2台の結果が一致したら合格です。</p>
-      <label className={base.field}>公開してよいCSV（4,000文字まで）
+      <h3 id="pool-job">{t('仕事を頼む（CSVを整える・10）')}</h3>
+      <p>{t('公開してよいCSVを、参加端末が整えます（前後の空白を取り、重複した行をまとめます）。別々の人の端末2台の結果が一致したら合格です。')}</p>
+      <label className={base.field}>{t('公開してよいCSV（4,000文字まで）')}
         <textarea rows={4} maxLength={4000} value={csv} onChange={event => { setCsv(event.target.value); setJobOk(false); }} disabled={busy} spellCheck={false} placeholder={'name,qty\nitem , 1\nitem , 1'} /></label>
-      <Check value={jobOk} change={setJobOk} disabled={busy || !csv.trim()}>このCSVを、Noahと他の利用者の参加端末に送ることに同意します。端末の持ち主は内容を読めます。</Check>
+      <Check value={jobOk} change={setJobOk} disabled={busy || !csv.trim()}>{t('このCSVを、Noahと他の利用者の参加端末に送ることに同意します。端末の持ち主は内容を読めます。')}</Check>
       <button type="button" className={common.secondary} disabled={busy || !board.accepting || !jobOk || board.points.total < 10} onClick={() => void act(
         { action: 'submit', requestId: crypto.randomUUID(), workload: 'eve-agent-chain-v1', lots: [{ agents: [CSV_AGENT], source: csv }], consentVersion: board.jobConsentVersion, acceptThirdParty: true },
-        () => { setCsv(''); setJobOk(false); return '依頼を受け付けました。参加端末を待っています。'; })}>参加端末に依頼</button>
-      {board.points.total < 10 && <p className={base.note}>計算枠が足りません。端末で参加してためるか、おすそわけ・タンクを使えます。</p>}
-      {waiting && <output className={base.note}>計算中の依頼があります。数秒ごとに確認しています。</output>}
-      {!!board.jobs.length && <ul className={base.list} aria-label="自分の依頼">{board.jobs.map(job => <li key={job.id}>
-        <strong>{job.title}</strong><span>{jobStates[job.status] ?? job.status}・{job.verifiedLots}/{job.lots} ロット・使った枠 {n(job.cost - job.refunded)}{job.refunded ? `（戻り ${n(job.refunded)}）` : ''}</span>
-        {job.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'cancel', jobId: job.id }, () => '依頼を取り消しました。未完了の分の枠は戻りました。')}>取り消す</button>}
-        {job.status === 'done' && <button type="button" className={common.secondary} onClick={() => void showResult(job.requestId)}>成果を見る</button>}
+        () => { setCsv(''); setJobOk(false); return '依頼を受け付けました。参加端末を待っています。'; })}>{t('参加端末に依頼')}</button>
+      {board.points.total < 10 && <p className={base.note}>{t('計算枠が足りません。端末で参加してためるか、おすそわけ・タンクを使えます。')}</p>}
+      {waiting && <output className={base.note}>{t('計算中の依頼があります。数秒ごとに確認しています。')}</output>}
+      {!!board.jobs.length && <ul className={base.list} aria-label={t('自分の依頼')}>{board.jobs.map(job => <li key={job.id}>
+        <strong>{job.title}</strong><span>{t(jobStates[job.status] ?? job.status)} · {t('ロット {verified}/{total}・使った枠 {used}', { verified: n(job.verifiedLots), total: n(job.lots), used: n(job.cost - job.refunded) })}{job.refunded ? <> · {t('戻り {amount} 枠', { amount: n(job.refunded) })}</> : null}</span>
+        {job.status === 'open' && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'cancel', jobId: job.id }, () => '依頼を取り消しました。未完了の分の枠は戻りました。')}>{t('取り消す')}</button>}
+        {job.status === 'done' && <button type="button" className={common.secondary} onClick={() => void showResult(job.requestId)}>{t('成果を見る')}</button>}
         {shown?.requestId === job.requestId && <pre className={base.chainResult}>{shown.text}</pre>}
       </li>)}</ul>}
     </section>
 
-    {!!board.history.length && <details className={styles.detail}><summary>計算枠の記録</summary>
-      <ul className={base.list}>{board.history.map((op, i) => <li key={i}><strong>{opNames[op.kind] ?? op.kind}　{n(op.amount)}</strong><span>{day.format(op.at)}</span></li>)}</ul>
+    {!!board.history.length && <details className={styles.detail}><summary>{t('計算枠の記録')}</summary>
+      <ul className={base.list}>{board.history.map((op, i) => <li key={i}><strong>{t(opNames[op.kind] ?? op.kind)} · {n(op.amount)}</strong><span>{day.format(op.at)}</span></li>)}</ul>
     </details>}
   </section>;
 }

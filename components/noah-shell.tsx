@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, Trophy } from 'lucide-react';
+import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
@@ -18,7 +18,6 @@ import { NoahSurfaceContext } from './noah-surface-context';
 import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
-import { noahManagementGroups } from './noah-management-groups';
 import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
@@ -85,7 +84,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
-    { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
   ];
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
@@ -109,12 +107,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </a>}
-        {groupedMenu ? noahManagementGroups.filter(group => group.id === 'share').map(({ id, label, Icon }) => {
-          const href = noahManagementHref(id);
-          return <Link key={id} href={href} prefetch={false} aria-current={pathname === href ? 'page' : undefined}>
-            <Icon size={19} aria-hidden="true" />{t(label)}
-          </Link>;
-        }) : <>
+        {!groupedMenu && <>
           <NoahRevenuePackMenuItem />
           {legacyMenuItems.map(({ href, label, Icon }) => (
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>

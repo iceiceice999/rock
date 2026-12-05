@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -132,9 +134,9 @@ export default function NoahModels() {
     <WorkspaceShell title="Noah" tone="sky">
       <main className={styles.page}>
         <nav className={styles.nav}>
-          <Link href="/noah/explore">見つける</Link>
-          <Link href="/noah/saved?tab=agents">自分のAgent</Link>
-          <Link href="/noah/work">仕事・成果</Link>
+          <Link href="/noah/explore"><NoahText text={"見つける"} /></Link>
+          <Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link>
+          <Link href="/noah/work"><NoahText text={"仕事・成果"} /></Link>
         </nav>
         <header className={styles.hero}>
           <div>
@@ -178,7 +180,7 @@ export default function NoahModels() {
                 </div>
               )}
               {m.derivedFrom && <p>元モデル（{m.derivedFrom.id}）の重みを再利用し、Toolとの通信形式を修正した版です。元モデルと過去の仕事はそのまま残ります。</p>}
-              {m.prepared && (m.id === 'qwen2.5:1.5b' || m.id === 'qwen3:4b') && <Link href="/noah/engineering">EveでAgentを作る</Link>}
+              {m.prepared && (m.id === 'qwen2.5:1.5b' || m.id === 'qwen3:4b') && <Link href="/noah/engineering"><NoahText text={"EveでAgentを作る"} /></Link>}
               <p>
                 {(m.bytes / 1024 ** 3).toFixed(2)} GiB · {m.license} ·{' '}
                 <a href={m.source} target="_blank" rel="noopener noreferrer">
@@ -261,7 +263,7 @@ export default function NoahModels() {
                     disabled={Boolean(pending)}
                     onClick={() => setConfirm('')}
                   >
-                    戻る
+                    <NoahText text={"戻る"} />
                   </button>
                 </div>
               )}

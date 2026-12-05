@@ -8,7 +8,7 @@ import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { noahEngineeringHref } from '@/lib/noah-engineering';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { NOAH_CLAUDE_MCP_URL, noahGuide, type NoahStoreGuideId } from '@/lib/noah-storefront';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import styles from './noah-store-guide.module.css';
 
 function BackToNoah() {
@@ -133,12 +133,12 @@ function AgentGifMaker() {
   }
   return <section className={styles.maker} aria-labelledby="agent-gif-maker">
     <h2 id="agent-gif-maker">自分のAgentから表紙動画を作る</h2>
-    {agents === null ? <output>自分のAgentを読み込んでいます…</output> : error && agents.length === 0 ? <div role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}>読み直す</button></div> : agents.length === 0 ? <p>作成済みのAgentがまだありません。先にEveで自分用Agentを作成してください。</p> : <>
+    {agents === null ? <output>自分のAgentを読み込んでいます…</output> : error && agents.length === 0 ? <div role="alert">{error}<button type="button" onClick={() => setAttempt(value => value + 1)}><NoahText text={"読み直す"} /></button></div> : agents.length === 0 ? <p>作成済みのAgentがまだありません。先にEveで自分用Agentを作成してください。</p> : <>
       <label>対象のAgent<select value={selected} onChange={event => choose(event.target.value)}>{agents.map(item => <option key={item.id} value={item.id}>{item.manifest.name} · {item.id}</option>)}</select></label>
-      {agent && <dl><div><dt>対象ID</dt><dd>{agent.id}</dd></div><div><dt>版</dt><dd>{agent.manifest.version}</dd></div><div><dt>説明</dt><dd>{agent.manifest.summary}</dd></div></dl>}
+      {agent && <dl><div><dt>対象ID</dt><dd>{agent.id}</dd></div><div><dt>版</dt><dd>{agent.manifest.version}</dd></div><div><dt><NoahText text={"説明"} /></dt><dd>{agent.manifest.summary}</dd></div></dl>}
       <button className={styles.generate} type="button" disabled={!agent || busy} onClick={() => void generate()}>{busy ? '表紙動画を作成中…' : generated ? <><RefreshCw size={17}/> 作り直す</> : '表紙動画を作る'}</button>
     </>}
-    {error && agents !== null && agents.length > 0 && <p role="alert">{error} <button type="button" onClick={() => void generate()}>再試行</button></p>}
+    {error && agents !== null && agents.length > 0 && <p role="alert">{error} <button type="button" onClick={() => void generate()}><NoahText text={"再試行"} /></button></p>}
     {generated && generated.agentId === selected && generated.brief === brief && <figure className={styles.preview}>
       <video src={generated.url} controls muted playsInline loop aria-label="生成した表紙動画のプレビュー"/>
       <figcaption>出力形式: <code>{generated.file.type}</code> · {(generated.file.size / 1024).toFixed(1)} KiB</figcaption>
@@ -165,10 +165,11 @@ const howToSteps = [
   ['保存した場所へ戻る', '/noah/manage/cloud?tab=boards&view=saved', '保存済みのAgentと成果から、同じ対象を開き直します。'],
 ] as const;
 function HowToUse() {
+  const { t } = useNoahLocale();
   return <>
-    <GuideVideo id="how-to-use-noah" title="How to use Noah"/>
-    <section><h2>Agentを探して最初の結果を見る</h2><ol className={styles.chapters}>{howToSteps.map(([title, href, text], index) => <li key={title}><span>{index + 1}</span><div><h3>{title}</h3><p>{text}</p><Link href={href}>この画面を開く</Link></div></li>)}</ol></section>
-    <aside className={styles.note}><strong>失敗したとき</strong><p>同じ依頼を自動で送り直しません。実行中の状態と接続先を確認し、入力画面へ戻ってから再試行してください。</p><Link href="/noah/activity">実行中を確認する</Link></aside>
+    <GuideVideo id="how-to-use-noah" title={t('Noahの利用方法')}/>
+    <section><h2><NoahText text={"Agentを探して最初の結果を見る"} /></h2><ol className={styles.chapters}>{howToSteps.map(([title, href, text], index) => <li key={title}><span>{index + 1}</span><div><h3>{t(title)}</h3><p>{t(text)}</p><Link href={href}><NoahText text={"この画面を開く"} /></Link></div></li>)}</ol></section>
+    <aside className={styles.note}><strong>{t('失敗したとき')}</strong><p>{t('同じ依頼を自動で送り直しません。実行中の状態と接続先を確認し、入力画面へ戻ってから再試行してください。')}</p><Link href="/noah/activity">{t('実行中を確認する')}</Link></aside>
   </>;
 }
 
@@ -178,6 +179,6 @@ export default function NoahStoreGuide({ id }: { id: NoahStoreGuideId }) {
   return <main className={styles.guide} lang={locale}>
     <BackToNoah/>
     <header className={styles.header}><p>{t('Noahガイド')}</p><h1>{t(guide.title)}</h1><p>{t(guide.summary)}</p></header>
-    <div className={styles.guideBody} lang="ja" dir="ltr">{id === 'eve-workshop' ? <EveWorkshop/> : id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
+    <div className={styles.guideBody} lang={id === 'how-to-use-noah' ? undefined : 'ja'} dir={id === 'how-to-use-noah' ? undefined : 'ltr'}>{id === 'eve-workshop' ? <EveWorkshop/> : id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
   </main>;
 }

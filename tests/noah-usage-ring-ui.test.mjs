@@ -97,7 +97,7 @@ const accountMenu = (ui) => ui.mount('components/noah-account-menu.tsx#NoahAccou
   profileHref: '/aries', pathname: '/noah', children: null,
 });
 
-void test('one account menu displays the tightest allowance and links to its details and profile', async () => {
+void test('the neuron bar replaces the duplicate cloud row and shows the daily balance', async () => {
   const ui = withSurface({ allowances: ready([cloud(600), agents(5)]) }, {
     fetch: ({ url }) => {
       assert.equal(url, '/api/noah/profile?view=appearance');
@@ -111,10 +111,13 @@ void test('one account menu displays the tightest allowance and links to its det
   assert.equal(trigger.props.popoverTarget, popover.props.id);
   assert.equal(trigger.props.title, '今日のクラウド · 残り 75%');
   assert.equal(menu.find('select')[0].props['aria-label'], '言語');
-  // 2026-12-05 (0fecfbb7): the menu also links to the eSIM guide and to みんなの計算.
-  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/esim', '/noah/shared-compute#pool-title', '/noah/manage/cloud?view=usage#noah-allowances']);
+  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/esim', '/noah/shared-compute#pool-title']);
   assert.match(menu.text(), /Noah User/);
-  assert.match(menu.text(), /に戻ります/);
+  const dots = menu.find('li').filter(item => item.props['data-neuron-dot'] === true);
+  assert.equal(dots.length, 33);
+  assert.equal(dots.filter(item => item.props['data-state'] === 'expiring').length, 25);
+  assert.match(menu.text(), /1,800 \/ 2,400 neuron/);
+  assert.doesNotMatch(menu.text(), /今日のクラウド · 残り/);
   assert.ok(menu.find('img').every(img => img.props.src === '/brand/companions/sora.png'));
   const [fill] = menu.find('circle').filter(node => node.props.pathLength === '100');
   assert.equal(fill.props.strokeDasharray, '75 100');
@@ -126,7 +129,7 @@ void test('a blocked ring reports when requests return and the account menu rema
   assert.match(blocked.find('button')[0].props.title, /新しい依頼は .+ から/);
   for (const allowances of [{ status: 'loading' }, { status: 'signin' }, { status: 'error' }, ready([]), null, undefined]) {
     const menu = accountMenu(withSurface({ allowances }));
-    assert.equal(menu.find('svg').length, 0);
+    assert.equal(menu.find('svg').filter(node => node.props['data-tone']).length, 0);
     assert.equal(menu.find('button').length, 1);
     assert.equal(menu.find('a').length, 4);
   }

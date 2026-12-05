@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * 運営の画面「エージェントエンジニアの支援の候補（記録の段）」（審査者だけ。指示書 160 の 4.13）。日本語だけ。
  * 設計: docs/services/eve-noah-agent-fund.md の「2026-12-04 計算量あたりの稼ぎと支援の候補（記録の段）」。
@@ -206,7 +208,7 @@ export default function NoahSupportReview() {
         )}
       </header>
       {notice && <output className={styles.notice}>{notice}</output>}
-      {!overview && !notice && <p className={styles.help}>読み込んでいます…</p>}
+      {!overview && !notice && <p className={styles.help}><NoahText text={"読み込んでいます…"} /></p>}
       {overview?.overLimit && (
         <p className={styles.warn}>収益の仕事が上限（{count(overview.limits.works)} 件・証憑 {count(overview.limits.receipts)} 件）を超えたので、稼ぎと最後に使われた日は出しません（一部だけの数を出さない）。</p>
       )}

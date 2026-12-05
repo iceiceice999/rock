@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import styles from './noah-detail-plain.module.css';
 
@@ -20,7 +22,7 @@ export default function NoahDetailFallback({ operation, runnable, agent }: {
     : '確認できるのは公開された紹介情報と出典です。実行結果や購入完了を示すものではありません。';
   return <>
     <section className={styles.section} aria-label="使い方">
-      <h2>使い方</h2>
+      <h2><NoahText text={"使い方"} /></h2>
       <ol className={styles.steps}>
         {[['入力', input], ['操作', action], ['出力', output]].map(([label, text]) => <li key={label}>
           <strong><span className={styles.flowLabel}>{label}</span>{text}</strong>

@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import Link from 'next/link';
 import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
 import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind, type NoahPublicStatsReport } from '@/lib/noah-stats';
@@ -70,7 +71,7 @@ function NoahStatsSources({ report }: { report: NoahPublicStatsReport }) {
       <div className={styles.scroll}>
         <table className={styles.table}>
           <caption>見つけた場所ごとの件数</caption>
-          <thead><tr><th scope="col">場所</th><th scope="col">件数</th></tr></thead>
+          <thead><tr><th scope="col"><NoahText text={"場所"} /></th><th scope="col"><NoahText text={"件数"} /></th></tr></thead>
           <tbody>{report.sources.map(row => <tr key={row.source}><th scope="row">{row.label}</th><td>{n(row.listed)}</td></tr>)}</tbody>
         </table>
       </div>
@@ -100,7 +101,7 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
         <div className={styles.scroll}>
           <table className={styles.table}>
             <caption>使った人の種類ごとの人数</caption>
-            <thead><tr><th scope="col">種類</th><th scope="col">人数</th></tr></thead>
+            <thead><tr><th scope="col"><NoahText text={"種類"} /></th><th scope="col">人数</th></tr></thead>
             <tbody>{KINDS.map(kind => <tr key={kind}><th scope="row">{NOAH_OWNER_KIND_LABELS[kind]}</th><td>{n(usage.kinds[kind])}</td></tr>)}</tbody>
           </table>
         </div>

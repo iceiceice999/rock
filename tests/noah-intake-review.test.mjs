@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,11 +9,12 @@ const code = ts.transpileModule(readFileSync(new URL('../components/noah-intake-
 const snapshot = () => ({ sources: [], mouths: { remote: 3, remoteReady: 2, terminal: 1, terminalReady: 0 }, reasons: { not_checked: 3 }, unsupported: {}, listed: 0, warnings: [], ownerScope: 'reviewer-scope', families: [{ id: 'mcp-registry:provider/name', name: 'Test Agent', members: 1, mouth: 'mcp-remote', level: 0, revision: 2, withdrawn: false }], nextOffset: null });
 function harness(fetcher) {
   const slots = [], effects = [], exports = {}, calls = []; let cursor = 0, tree;
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
   runInNewContext(code, { exports, AbortController, URLSearchParams, Error, Date,
     fetch: async (url, init) => { calls.push({ url, init }); return fetcher(url, init); },
     require(id) {
       if (id === '@/lib/noah-intake-import-parts') return { splitNoahIntakeImport };
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       // 見た目（CSS）は、ここでは確かめない。class の名前だけを返す。
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };

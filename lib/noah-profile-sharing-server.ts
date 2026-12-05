@@ -5,6 +5,7 @@ import { createNoahProfileSharing } from './noah-profile-sharing';
 import { createNoahProfileSharingApi } from './noah-profile-sharing-api';
 import { skyToolPackageStore } from './sky-tool-package-store';
 import { profilePublishedAgents } from './noah-profile-agent-view';
+import { parseNoahProfileLinks } from './noah-profile-links';
 
 function sharing() {
   const { BUCKET } = env as unknown as { BUCKET?: R2Bucket };
@@ -22,6 +23,10 @@ export async function noahProfileShareRequest(request: Request) {
 export async function readNoahPublicProfile(slug: string) {
   const shared = await sharing()?.readPublic(slug);
   if (!shared) return null;
-  const packages = await skyToolPackageStore(database()).listRegistry({ owner: shared.owner, forTimeline: true });
-  return { ...shared.card, agents: profilePublishedAgents(packages) };
+  const profiles = noahProfileStore();
+  const [packages, saved] = await Promise.all([
+    skyToolPackageStore(database()).listRegistry({ owner: shared.owner, forTimeline: true }),
+    profiles.available ? profiles.load(shared.owner) : null,
+  ]);
+  return { ...shared.card, agents: profilePublishedAgents(packages), links: parseNoahProfileLinks(saved?.profile.links) ?? [] };
 }

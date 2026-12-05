@@ -25,6 +25,7 @@ import { noahTranslate } from '../../../lib/noah-i18n.ts';
 import * as resultPresentation from '../../../lib/noah-result-presentation.ts';
 import * as resultMedia from '../../../lib/noah-result-media.ts';
 import * as workView from '../../../lib/noah-work-view.ts';
+import * as profileLinks from '../../../lib/noah-profile-links.ts';
 import * as profileContract from '../../../lib/noah-profile-contract.ts';
 import * as profileAgentView from '../../../lib/noah-profile-agent-view.ts';
 import * as noahPublicationForm from '../../../lib/noah-publication-form.ts';
@@ -162,7 +163,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-collection') return collection;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
-      if(id==='./noah-locale')return {useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
+      if(id==='./noah-locale'||id==='@/components/noah-locale')return {NoahText:({text})=>noahTranslate(options.locale??'ja',text),useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
       // The storefront has its own geometry/data tests. Legacy collection tests stub it so they keep
       // exercising paging, URL state and filters without loading the editorial/media-only children.
       if(id==='./noah-storefront')return {default:()=>null};
@@ -177,6 +178,7 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-result-media')return resultMedia;
       if(id==='@/components/noah-work-page')return load('components/noah-work-page.tsx');
       if(id==='@/lib/noah-profile-contract')return profileContract;
+      if(id==='@/lib/noah-profile-links')return profileLinks;
       if(id==='@/lib/noah-profile-agent-view')return profileAgentView;
       if(id==='@/lib/noah-publication-form')return noahPublicationForm;
       if(id==='@/lib/noah-companion-registration')return load('lib/noah-companion-registration.ts');

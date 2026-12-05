@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -109,15 +111,15 @@ function Metadata({ entry }: { entry: ResearchDetail }) {
           <dd>{entry.author}</dd>
         </div>
         <div>
-          <dt>確認状況</dt>
-          <dd>一次資料を確認</dd>
+          <dt><NoahText text={"確認状況"} /></dt>
+          <dd><NoahText text={"一次資料を確認"} /></dd>
         </div>
         <div>
           <dt>ライセンス</dt>
           <dd>{entry.license || '未確認'}</dd>
         </div>
         <div>
-          <dt>実行</dt>
+          <dt><NoahText text={"実行"} /></dt>
           <dd>Noahでは未確認</dd>
         </div>
       </dl>
@@ -138,7 +140,7 @@ function Metadata({ entry }: { entry: ResearchDetail }) {
           open
           aria-label="Agentの詳細"
         >
-          <h2>Agentの詳細</h2>
+          <h2><NoahText text={"Agentの詳細"} /></h2>
           <dl>
             <div>
               <dt>必要な環境</dt>
@@ -343,7 +345,7 @@ export default function NoahCommunityAgentDetail({
   const actions = (
     <div className={styles.actions}>
       <Link className={styles.primary} href="#cowagent-steps">
-        使い方を読む
+        <NoahText text={"使い方を読む"} />
       </Link>
       <Link href="/noah/mac/connect">Mac接続を確認</Link>
     </div>

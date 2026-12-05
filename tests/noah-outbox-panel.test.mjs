@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -13,8 +14,8 @@ function harness(fetcher,{page=false}={}){
  const slots=[],effects=[],exports={},updates=[],polls=[];let cursor=0,tree,alive=true;
  const props={job:job(),scope:'owner-a',disabled:false,onUpdated:j=>updates.push(j)};
  const react={useState(initial){const i=cursor++;slots[i]??={value:initial};return [slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;}];},useRef(initial){const i=cursor++;return slots[i]??={current:initial};},useEffect(fn,deps){const i=cursor++,old=slots[i];if(!old||deps.some((v,n)=>!Object.is(v,old.deps[n]))){slots[i]={deps};effects.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
- const jsx=(type,props)=>({type,props});
- runInNewContext(code,{exports,Error,URLSearchParams,AbortSignal,crypto:{randomUUID},window:{location:{search:'',reload(){}}},fetch:fetcher,require(id){if(id==='react')return react;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='next/link')return {default:'a'};if(id==='./workspace-shell')return {default:'shell'};if(id.endsWith('.css'))return {default:{}};if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};if(id==='@/lib/noah-visible-polling')return {startNoahVisiblePolling(fn){const controller=new AbortController();polls.push(()=>fn(controller.signal));void fn(controller.signal);return ()=>controller.abort();}};throw Error(id);}});
+ const jsx=(type,props)=>type === japaneseNoahLocale.NoahText ? type(props) : ({type,props});
+ runInNewContext(code,{exports,Error,URLSearchParams,AbortSignal,crypto:{randomUUID},window:{location:{search:'',reload(){}}},fetch:fetcher,require(id){if(id==='react')return react;if(id==='@/components/noah-locale'||id==='./noah-locale')return japaneseNoahLocale;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='next/link')return {default:'a'};if(id==='./workspace-shell')return {default:'shell'};if(id.endsWith('.css'))return {default:{}};if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};if(id==='@/lib/noah-visible-polling')return {startNoahVisiblePolling(fn){const controller=new AbortController();polls.push(()=>fn(controller.signal));void fn(controller.signal);return ()=>controller.abort();}};throw Error(id);}});
  function render(){if(!alive)return;cursor=0;tree=page?exports.default():exports.NoahOutboxCard(props);effects.splice(0).forEach(f=>f());}
  function walk(n){return Array.isArray(n)?n.flatMap(walk):n&&typeof n==='object'?[n,...walk(n.props?.children)]:[];}
  const nodes=()=>walk(tree),flush=async()=>{for(let i=0;i<4;i++){await new Promise(setImmediate);render();}};

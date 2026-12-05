@@ -56,7 +56,7 @@ export default function NoahProfileShare({ ownerScope, profileRevision }: { owne
       <Link2 size={16} aria-hidden="true" />{t('プロフィールを共有')}
     </button>
     {editing && <div className={styles.sharePanel} id="profile-share">
-      <p>{t('リンクを知っている人に表示名・写真・掲載中のAgentを表示します。')}</p>
+      <p>{t('リンクを知っている人に表示名・写真・登録したリンク・掲載中のAgentを表示します。')}</p>
       {error && <div role="alert" className={styles.shareError}>{t(error)} <button type="button" className={styles.profileAgentAction} onClick={() => { setStatus(null); setError(''); setAttempt(n => n + 1); }}>{t('読み直す')}</button></div>}
       {status?.href && <>
         <a className={styles.shareUrl} href={status.href} target="_blank" rel="noreferrer">{url}</a>

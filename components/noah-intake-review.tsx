@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState } from 'react';
 import { splitNoahIntakeImport } from '@/lib/noah-intake-import-parts';
 import type { IntakeStatus } from '@/lib/noah-intake-store';
@@ -128,8 +130,8 @@ export default function NoahIntakeReview({ ownerScope }: { ownerScope: string })
       {imported && <output>{imported}</output>}
     </>}
     <form onSubmit={event => { event.preventDefault(); setQ(query.trim()); setOffset(0); }}>
-      <label>動く場所 <select value={mouth} onChange={event => { setMouth(event.target.value); setOffset(0); }}><option value="">すべて</option><option value="mcp-remote">相手のサーバー</option><option value="mcp-package">端末で動かす</option></select></label>
-      <label>確認の段階 <select value={level} onChange={event => { setLevel(event.target.value); setOffset(0); }}><option value="">すべて</option><option value="0">まだ確かめていない</option><option value="1">つながった</option><option value="2">動いた</option></select></label>
+      <label>動く場所 <select value={mouth} onChange={event => { setMouth(event.target.value); setOffset(0); }}><option value=""><NoahText text={"すべて"} /></option><option value="mcp-remote">相手のサーバー</option><option value="mcp-package">端末で動かす</option></select></label>
+      <label>確認の段階 <select value={level} onChange={event => { setLevel(event.target.value); setOffset(0); }}><option value=""><NoahText text={"すべて"} /></option><option value="0">まだ確かめていない</option><option value="1">つながった</option><option value="2"><NoahText text={"動いた"} /></option></select></label>
       <label>名前・説明 <input value={query} maxLength={80} onChange={event => setQuery(event.target.value)} /></label><button type="submit">絞り込む</button>
     </form>
     {state?.families.map(row => <p key={row.id}>{row.name}{row.members > 1 ? ` の道具 ${row.members} 個` : ''} · {row.mouth === 'mcp-remote' ? '相手のサーバー' : row.mouth === 'mcp-package' ? '端末で動かす' : '接続先を確認できない'} · {['まだ確かめていない', 'つながった', '動いた'][row.level]} <button type="button" disabled={pending} onClick={() => { void moderate(row); }}>{row.withdrawn ? '一覧の対象に戻す' : '取り下げる'}</button></p>)}

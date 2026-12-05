@@ -1,4 +1,6 @@
 'use client';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import Link from 'next/link';
 import WorkspaceShell from './workspace-shell';
@@ -30,7 +32,7 @@ export function NoahOutboxCard({job,scope,disabled,onUpdated}:{job:NoahOutboxJob
     <h2>{o.payload.agent.name} · {labels[o.state]}</h2>
     <p>{o.destination.label} → <strong>{o.payload.recipient}</strong></p><p style={{overflowWrap:'anywhere'}}>送信先：{o.destination.endpoint}</p>
     {o.destination.test&&<p>このMacの試験用受信箱です。外部サービスには送りません。</p>}
-    <dl><dt>Agentの版</dt><dd>{o.payload.agent.version}</dd>{Object.entries(o.payload.agent).filter(([k])=>k!=='name'&&k!=='version').map(([k,v])=><div key={k}><dt>{fieldLabels[k]}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{v}</dd></div>)}</dl>
+    <dl><dt><NoahText text={"Agentの版"} /></dt><dd>{o.payload.agent.version}</dd>{Object.entries(o.payload.agent).filter(([k])=>k!=='name'&&k!=='version').map(([k,v])=><div key={k}><dt>{fieldLabels[k]}</dt><dd style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{v}</dd></div>)}</dl>
     <p>送る本文</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{o.payload.body||'（本文なし）'}</pre>
     <p>コード・原本・招待リンクのtoken・仕事の内容は自動添付しません。</p>
     {o.source.invite&&<p>招待の期限：{new Date(o.source.invite.expiresAt).toLocaleString('ja-JP')}。撤回・権限変更後の送信は拒否します。</p>}
@@ -49,6 +51,7 @@ export function NoahOutboxCard({job,scope,disabled,onUpdated}:{job:NoahOutboxJob
 }
 type Listing={observedAt:number;jobs:NoahOutboxJob[];next:string|null;ownerScope:string;targets:NoahDeliveryDestination[];targetError?:string;agents:{id:string;name:string;version:string}[];invites:{id:string;agentId:string;recipient:string|null;expiresAt:number;revokedAt:number|null}[];error?:string};
 export default function NoahOutboxPage({ embedded = false }: { embedded?: boolean } = {}){
+  const { t, locale } = useNoahLocale();
   const Container = embedded ? 'section' : 'main';
   const Heading = embedded ? 'h2' : 'h1';
   const [listing,setListing]=useState<Listing|null>(null),[jobs,setJobs]=useState<NoahOutboxJob[]>([]),[error,setError]=useState(''),[pending,setPending]=useState(false),[scope,setScope]=useState(''),[tick,setTick]=useState(0);
@@ -85,21 +88,21 @@ export default function NoahOutboxPage({ embedded = false }: { embedded?: boolea
     }catch(e){if(guard.current.active&&epoch===guard.current.mutationEpoch)setError((e as Error).message);}finally{guard.current.busy=false;if(guard.current.active)setPending(false);}
   }
   const content = <Container className={styles.page}>
-    {!embedded && <nav className={styles.nav}><Link href="/noah/explore">見つける</Link><Link href="/noah/saved?tab=agents">自分のAgent</Link><Link href="/noah/work">仕事</Link><Link href="/noah/outbox">送信履歴</Link></nav>}
-    <header className={styles.hero}><div><Heading>Agentの情報を送る</Heading><p>下書きを保存し、宛先・内容を確認してから送信します。画面を閉じても受付結果はここで確認できます。</p></div></header>
-    {error&&<p role="alert">{error} <button onClick={()=>window.location.reload()}>画面を読み直す</button></p>}
-    {listing?.targetError&&<p role="alert">{listing.targetError}</p>}
-    {listing&&!listing.targets.length&&<p>対応する送信先が未設定です。任意の外部サービスへ自動送信はしません。</p>}
+    {!embedded && <nav className={styles.nav}><Link href="/noah/explore"><NoahText text={"見つける"} /></Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link><Link href="/noah/work"><NoahText text={"仕事"} /></Link><Link href="/noah/outbox">{t('送信履歴')}</Link></nav>}
+    <header className={styles.hero}><div><Heading>{t('Agentの情報を送る')}</Heading><p>{t('下書きを保存し、宛先・内容を確認してから送信します。画面を閉じても受付結果はここで確認できます。')}</p></div></header>
+    {error&&<p role="alert">{t(error)} <button onClick={()=>window.location.reload()}>{t('画面を読み直す')}</button></p>}
+    {listing?.targetError&&<p role="alert">{t(listing.targetError)}</p>}
+    {listing&&!listing.targets.length&&<p>{t('対応する送信先が未設定です。任意の外部サービスへ自動送信はしません。')}</p>}
     <form onSubmit={create}><fieldset disabled={pending||!scope||!listing?.targets.length} className={styles.fields}>
-      <label>送るAgent<select required value={agent} onChange={e=>{setAgent(e.target.value);setInvite('');}}>{listing?.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.version}</option>)}</select></label>
-      <label>限定共有の招待<select value={invite} onChange={e=>{setInvite(e.target.value);const i=listing?.invites.find(v=>v.id===e.target.value);if(i?.recipient)setRecipient(i.recipient);}}><option value="">招待を参照しない</option>{listing?.invites.filter(i=>i.agentId===agent&&!i.revokedAt&&i.expiresAt>listing.observedAt).map(i=><option key={i.id} value={i.id}>{i.recipient||'受取人未指定'} · {new Date(i.expiresAt).toLocaleString('ja-JP')}</option>)}</select></label>
-      <label>送信先<select required value={target} onChange={e=>setTarget(e.target.value)}>{listing?.targets.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-      <label>宛先（受信側の識別名）<input required maxLength={200} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>
-      <p>名前・版は必ず含めます。ほかに送る項目を選んでください。</p>{Object.entries(fieldLabels).map(([key,label])=><label key={key}><input type="checkbox" checked={fields.includes(key)} onChange={e=>setFields(old=>e.target.checked?[...old,key]:old.filter(f=>f!==key))}/>{label}</label>)}
-      <label>本文<textarea maxLength={4000} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
-      <button type="submit">送信せず下書きを保存</button><p>送信先は設定済みの対応先に限ります。実メールなどの個別接続が済んでいない先には送れません。</p>
+      <label>{t('送るAgent')}<select required value={agent} onChange={e=>{setAgent(e.target.value);setInvite('');}}>{listing?.agents.map(a=><option key={a.id} value={a.id}>{a.name} · {a.version}</option>)}</select></label>
+      <label>{t('限定共有の招待')}<select value={invite} onChange={e=>{setInvite(e.target.value);const i=listing?.invites.find(v=>v.id===e.target.value);if(i?.recipient)setRecipient(i.recipient);}}><option value="">{t('招待を参照しない')}</option>{listing?.invites.filter(i=>i.agentId===agent&&!i.revokedAt&&i.expiresAt>listing.observedAt).map(i=><option key={i.id} value={i.id}>{i.recipient||t('受取人未指定')} · {new Date(i.expiresAt).toLocaleString(locale)}</option>)}</select></label>
+      <label>{t('送信先')}<select required value={target} onChange={e=>setTarget(e.target.value)}>{listing?.targets.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+      <label>{t('宛先（受信側の識別名）')}<input required maxLength={200} value={recipient} onChange={e=>setRecipient(e.target.value)}/></label>
+      <p>{t('名前・版は必ず含めます。ほかに送る項目を選んでください。')}</p>{Object.entries(fieldLabels).map(([key,label])=><label key={key}><input type="checkbox" checked={fields.includes(key)} onChange={e=>setFields(old=>e.target.checked?[...old,key]:old.filter(f=>f!==key))}/>{t(label)}</label>)}
+      <label>{t('本文')}<textarea maxLength={4000} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
+      <button type="submit">{t('送信せず下書きを保存')}</button><p>{t('送信先は設定済みの対応先に限ります。実メールなどの個別接続が済んでいない先には送れません。')}</p>
     </fieldset></form>
-    <section aria-label="送信履歴">{jobs.map(j=><NoahOutboxCard key={`${scope}:${j.id}`} job={j} scope={scope} disabled={!scope||pending} onUpdated={update}/>)}{listing?.next&&<button disabled={pending||!scope} onClick={()=>void more()}>送信履歴の続きを表示</button>}</section>
+    <section aria-label={t('送信履歴')}>{jobs.map(j=><NoahOutboxCard key={`${scope}:${j.id}`} job={j} scope={scope} disabled={!scope||pending} onUpdated={update}/>)}{listing?.next&&<button disabled={pending||!scope} onClick={()=>void more()}>{t('送信履歴の続きを表示')}</button>}</section>
   </Container>;
   return embedded ? content : <WorkspaceShell title="Noah" tone="sky">{content}</WorkspaceShell>;
 }

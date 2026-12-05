@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
@@ -24,7 +25,7 @@ export default async function EveCombinationsPage({ searchParams }: { searchPara
           <Link href={links.consultation}>Agent Engineering</Link>
         </nav>
         <header className={styles.hero}>
-          <h1>組み合わせ例</h1>
+          <h1><NoahText text={"組み合わせ例"} /></h1>
           <p className={styles.lead}>
             エージェントの出力を、別のエージェントの入力につなぎます。ここでは、ASP・売り場・銀行の入金を確認するまでの設計例を読めます。
           </p>

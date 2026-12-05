@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { WorkJob } from '@/lib/workflow';
@@ -71,11 +73,11 @@ export default function NoahOperationPanel({ id, scope, prompt, connected, ownCo
     {editing && <p>条件{editing.noahOperation.configVersion ?? 1}を変更中。保存後も停止したままです。過去の依頼と成果は残します。</p>}
     {editing && <label>運用する依頼<textarea value={editPrompt} onChange={e => setEditPrompt(e.target.value)} /></label>}
     <label>実行のきっかけ <select aria-label="実行のきっかけ" value={triggerAgent ? 'event' : 'interval'} onChange={e => { setTriggerAgent(e.target.value === 'event' ? (sources[0]?.id || 'select-agent') : ''); setConfirmed(false); }}><option value="interval">指定した間隔</option><option value="event">別のAgentの成果が届いたら</option></select></label>
-    {triggerAgent && <label>成果を受け取るAgent <select aria-label="成果を受け取るAgent" value={triggerAgent} onChange={e => {setTriggerAgent(e.target.value); setConfirmed(false);}}><option value="select-agent">選んでください</option>{sources.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
+    {triggerAgent && <label>成果を受け取るAgent <select aria-label="成果を受け取るAgent" value={triggerAgent} onChange={e => {setTriggerAgent(e.target.value); setConfirmed(false);}}><option value="select-agent"><NoahText text={"選んでください"} /></option>{sources.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
     {triggerAgent && <p>直近100件の仕事にあるAgentから選べます。開始・再開後の正常な成果本文を、1件ずつ次の依頼へ渡します（最大2,000文字、ファイルは除外）。停止中の成果は取り込みません。自己申告の成功を業務完了とは扱いません。</p>}
     <div className={styles.actions}>
       <label>{triggerAgent ? '実行の最小間隔 ' : '間隔 '} <select value={intervalSeconds} onChange={e => setIntervalSeconds(Number(e.target.value))}>{[[60,'1分'],[300,'5分'],[900,'15分'],[3600,'1時間']].map(([v,label]) => <option key={v} value={v}>{label}</option>)}</select></label>
-      <label>最大回数 <input type="number" min={1} max={100} value={maxRuns} onChange={e => setMaxRuns(Number(e.target.value))} style={{ width: 72 }} /></label>
+      <label><NoahText text={"最大回数"} /> <input type="number" min={1} max={100} value={maxRuns} onChange={e => setMaxRuns(Number(e.target.value))} style={{ width: 72 }} /></label>
       <label>期限 <select value={hours} onChange={e => setHours(Number(e.target.value))}>{[1,6,24].map(h => <option key={h} value={h}>{h}時間後</option>)}</select></label>
     </div>
     {!ownCodex && <label>モデル呼出しの累計上限（任意）<input aria-label="モデル呼出しの累計上限" type="number" min={1} max={1200} value={maxModelCalls} onChange={e=>{setMaxModelCalls(e.target.value);setConfirmed(false);}} /></label>}

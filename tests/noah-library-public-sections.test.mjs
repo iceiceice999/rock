@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
@@ -17,13 +18,14 @@ function render(file, name, replies) {
     useRef(value) { const i = cursor++; return slots[i] ??= { current: value }; },
     useEffect(fn) { const i = cursor++; if (!slots[i]) { slots[i] = {}; pending.push(fn); } },
   };
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
   const delays = [];
   runInNewContext(code, {
     exports, Error, AbortController, URL, URLSearchParams, crypto, Array,
     fetch: async url => { calls.push(url); const [status, body] = replies(url); return { status, ok: status < 400, json: async () => { if (body === undefined) throw Error('not json'); return body; } }; },
     require(id) {
       if (id === 'react') return react;
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === 'next/link') return { default: 'a' };
       if (id === '@/lib/noah-visible-polling') return { startNoahVisiblePolling: (read) => { pending.push(async () => { delays.push(await read(new AbortController().signal)); }); return () => {}; } };
