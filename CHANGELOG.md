@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Eveの相談からAgentを作るとき、設計内容に合うLLMでAgentの実行手順をビルドし、使用モデルと手順をAgent詳細に表示する（task 130、mainへ直接反映）。
 - Noahスマホ版ホームのヘッダーをセーフエリア下60pxに揃え、下部3ボタンを60×60px、間隔8px、下端は33pxまたはセーフエリアに調整（task 129、mainへ直接反映）。
 - みんなの計算: 参加をアプリにし、iPhone・Macはコントロールセンター、Androidはクイック設定のタイルでオン・オフする設計を足した。寝ている間の参加と時差のシェアの案と、本人に決めてもらう事（13章の10〜15）も足した。作業は task 173（iPhone）・174（Mac）と task 172 の追記（`docs/noah/compute-pool-design.md`・`docs/structure/07-decisions-from-minutes.md`・`codex/tasks/172〜174`、main への直接反映）。
 - Noahのプロフィールで、人物と大見出し、作成したAgent、利用状況・クラウドの4タブをこの順に表示するようにした（task 150、mainへ直接反映）。

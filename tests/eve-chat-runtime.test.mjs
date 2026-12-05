@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { buildFree } from '../services/noah-cloud-agents/build-free.mjs';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL } from '../lib/noah-cloud-contract.ts';
 const key = 'test-only-' + 'k'.repeat(40), owner = 'a'.repeat(64);
 const source = `
 import worker, { NoahCloudBudget } from './worker.mjs';
@@ -14,12 +15,21 @@ export default {fetch(request, env, ctx) {
 }};`;
 const bundle = await buildFree({ entryPoints: undefined, stdin: { contents: source, resolveDir: new URL('../services/noah-cloud-agents/', import.meta.url).pathname }, write: false });
 void test('stateless chat uses shared quota and deduplicates requests without persisting transcript or model output', async t => {
-  let calls = 0, release;
+  let calls = 0, release, releaseBuild;
+  const buildModels = [];
   const tool = { id: 'market:tool:mr-citations', name: '出典整理ツール', summary: '原稿の出典を整理する' };
   const design = { name: '出典整理', summary: '出典の一覧を作る', input: '公開原稿', outcome: '整理した原稿', acceptance: '出典一覧がある', workload: 'extract', steps: [{ agentId: tool.id, role: '出典整理', output: '原稿' }] };
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-10-01', compatibilityFlags: ['nodejs_compat'], bindings: { NOAH_CLOUD_KEY: key, NOAH_CLOUD_MODE: 'free' }, durableObjects: { BUDGET: { className: 'TestBudget', useSQLite: true } },
     serviceBindings: { MODEL: async request => {
-      const { input } = await request.json();
+      const { input, model } = await request.json();
+      if (input.response_format.json_schema.name === 'eve_agent_build') {
+        const plan = JSON.parse(input.messages[1].content);
+        assert.equal(input.tools, undefined);
+        assert.equal(plan.steps[0].agentId, undefined);
+        buildModels.push(model);
+        if (plan.workload === 'plan') await new Promise(resolve => { releaseBuild = resolve; });
+        return Response.json({ choices: [{ finish_reason: 'stop', message: { content: '{"instructions":"Use the supplied input."}' } }] });
+      }
       calls++;
       assert.equal(input.tools, undefined);
       const hasCandidate = input.messages[0].content.includes(tool.id);
@@ -54,4 +64,17 @@ void test('stateless chat uses shared quota and deduplicates requests without pe
   assert.deepEqual((await selection.json()).plan, design);
   for (let n = 3; n <= 12; n++) assert.equal((await rpc(n)).status, 200);
   assert.equal((await rpc(13)).status, 429); assert.equal(calls, 12);
+
+  const build = (n, workload, changes = {}) => rpc(n, { action: 'eve-build', owner: 'b'.repeat(64),
+    messages: undefined, candidates: undefined, plan: { ...design, workload }, ...changes });
+  assert.equal((await build(1, 'extract', { model: NOAH_CLOUD_REASONING_MODEL })).status, 400);
+  const extraction = await build(1, 'extract');
+  assert.deepEqual(await extraction.json(), { id: id(1), model: NOAH_CLOUD_MODEL, instructions: 'Use the supplied input.' });
+  const planning = build(2, 'plan');
+  for (let i = 0; !releaseBuild && i < 100; i++) await new Promise(r => setTimeout(r, 20));
+  assert.ok(releaseBuild);
+  assert.equal((await build(2, 'plan')).status, 409);
+  releaseBuild();
+  assert.deepEqual(await (await planning).json(), { id: id(2), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.' });
+  assert.deepEqual(buildModels, [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL]);
 });

@@ -8,7 +8,7 @@ import NoahCloudAgent from './noah-cloud-agent';
 import styles from './noah-engineering.module.css';
 import eve from './noah-engineering-eve.module.css';
 
-type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; model?: NoahPersonalModel };
+type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; model?: NoahPersonalModel; build?: { model: NoahPersonalModel; instructions: string } };
 type View = { ownerScope: string; agents: Agent[] };
 export default function NoahPersonalAgents({ id }: { id: string | null }) {
   const { t } = useNoahLocale();
@@ -43,7 +43,10 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
           <details className={eve.privacy}><summary>{t('このAgentに任せること')}</summary>
             <dl><dt>{t('入力')}</dt><dd>{agent.input}</dd><dt>{t('受け取る成果')}</dt><dd>{agent.outcome}</dd><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
           </details>
-          {agent.model && <p>{t('使用モデル')} <strong>{agent.model.split('/').at(-1)}</strong></p>}
+          {agent.build && <details className={eve.privacy}>
+            <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
+            <p>{agent.build.instructions}</p>
+          </details>}
           <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
             personal={{ id: agent.id, input: agent.input, ownerScope: view.ownerScope }} />
         </> : view.agents.length ? <ul className={styles.personalList}>{view.agents.map(item => <li key={item.id}>

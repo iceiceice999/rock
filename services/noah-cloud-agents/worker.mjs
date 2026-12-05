@@ -35,7 +35,7 @@ export default {
     if (typeof key !== 'string' || key.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${key}`)) return json({ error: 'unauthorized' }, 401);
     try {
       const body = await read(request);
-      if (body?.action === 'chat') return await eveChat(body, env, ctx);
+      if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
       if (body?.action === 'owner-usage') {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
         return rpc(env.BUDGET.getByName('global'), { action: 'owner-usage', owner: body.owner });
@@ -68,6 +68,7 @@ export class NoahCloudBudget extends DurableObject {
       for (const [id, at] of Object.entries(state.chatIds)) if (at < now - 86400000) delete state.chatIds[id];
       if (input.action === 'admit-chat' && state.chatIds[input.id]) return json({ error: 'chat_already_admitted' }, 409);
       for (const [id, lease] of Object.entries(state.leases)) if (lease.until <= now) delete state.leases[id];
+      if (input.action === 'admit-build' && state.leases[input.id]) return json({ error: 'build_in_progress' }, 409);
       if (input.action === 'release') { delete state.leases[input.id]; await this.ctx.storage.put('budget', state); return json({ ok: true }); }
       // 使ったモデルの量（neuron）を足す。受け付けた時の取り置きは、使った分だけ減らす（取り置きと使った分の合計は、1 日の上限を超えない）。
       if (input.action === 'use') {

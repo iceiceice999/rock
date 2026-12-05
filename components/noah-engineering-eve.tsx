@@ -28,6 +28,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
+  const [buildingId, setBuildingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const editedWhileOpening = useRef(false);
   const current = useRef<EveLocalChat | null>(null), sending = useRef(false);
@@ -157,18 +158,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   async function createPersonalAgent(id: string, plan: EveChatPlan) {
     const owner = current.current?.owner;
     if (!owner || sending.current) return;
-    sending.current = true; setBusy(true); setError('');
+    sending.current = true; setBusy(true); setBuildingId(id); setError('');
     try {
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner },
-        body: JSON.stringify({ id, plan, confirm: true }), signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ id, plan, confirm: true }), signal: AbortSignal.timeout(65000),
       });
       const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
       if (!response.ok) throw Error(result.error || '自分用Agentを保存できませんでした。');
       if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
       window.location.assign('/noah/engineering?personal=' + encodeURIComponent(id));
     } catch (err) { setError(err instanceof Error ? err.message : '自分用Agentを保存できませんでした。'); }
-    finally { sending.current = false; setBusy(false); }
+    finally { sending.current = false; setBusy(false); setBuildingId(null); }
   }
   async function savePlan(plan: EveChatPlan, candidates: EveChatCandidate[]) {
     if (!current.current || sending.current) return;
@@ -205,6 +206,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
           <button type="button" className={styles.primary} disabled={busy || !!storageError}
             onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
+          {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
