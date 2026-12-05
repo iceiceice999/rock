@@ -1,12 +1,10 @@
 'use client';
 
 import type { NoahAllowance } from '@/lib/noah-allowance';
-import { noahManagementHref } from '@/lib/noah-management-routes';
 import { noahAllowanceLeft, noahAllowanceTone } from './noah-allowance-view';
 import styles from './noah-service-shell.module.css';
 
-/** 円を押した時の行き先: 利用状況・クラウドの管理画面の「残りの枠」（2026-12-04 本人指示「押したら管理画面に行く」）。 */
-export const NOAH_USAGE_HREF = `${noahManagementHref('cloud', 'usage')}#noah-allowances`;
+export { NOAH_USAGE_HREF } from '@/lib/noah-management-routes';
 
 /**
  * 残りを示す円（12 時の位置から時計回りに、残っている分だけ線を引く）。右上の小さい円と、利用状況の画面の大きい円で同じ物を使う。
