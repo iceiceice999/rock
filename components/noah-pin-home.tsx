@@ -85,6 +85,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   function chooseSource(value:string){
     setSource(value);setTopic('');
     const url=new URL(window.location.href);
+    if(view === 'discover') url.searchParams.set('view', 'discover');
     if(value)url.searchParams.set('collectionSource',value);else url.searchParams.delete('collectionSource');
     url.searchParams.delete('collectionTopic');
     window.history.replaceState(window.history.state,'',url);
