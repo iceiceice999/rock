@@ -1,11 +1,13 @@
 import { isLoopbackLlmEndpoint, type LlmRuntimeEnv, type TextModelProviderId } from './llm-providers.ts';
+import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 
 export type ModelCandidate = { provider: TextModelProviderId; model: string; cloud?: boolean };
 
-/** A transparent heuristic, not a benchmark or a grant of execution permission. */
+/** A transparent heuristic, not a benchmark or a grant of execution permission.
+ *  Unfiltered models are never chosen here; the owner has to name one. */
 export function chooseSkyModel(prompt: string, candidates: ModelCandidate[]) {
   const coding = /コード|実装|デバッグ|プログラ|\b(code|coding|debug|typescript|python|javascript)\b/i.test(prompt);
-  const ranked = candidates.map((candidate, index) => ({ candidate, index,
+  const ranked = candidates.filter(candidate => !isNoahUnfilteredModelName(candidate.model)).map((candidate, index) => ({ candidate, index,
     score: /coder|codestral|starcoder/i.test(candidate.model) === coding ? 1 : 0,
   })).sort((a, b) => b.score - a.score || a.index - b.index);
   if (!ranked.length) return null;
