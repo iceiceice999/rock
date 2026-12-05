@@ -47,7 +47,7 @@
 
 ## 結果（2026-12-05、Claude Opus 5.5。第 1 段の続き。[指示書 160](160-codex-chat-backlog.md) の 4.12 と同じ物）
 
-作った物: やる事の 1 の残り（元にした組み合わせの記録）、2 の画面、4 の確かめ。枝 `claude/agent-lineage-20261204`（PR 番号は作成後に記入）。
+作った物: やる事の 1 の残り（元にした組み合わせの記録）、2 の画面、4 の確かめ。枝 `claude/agent-lineage-20261204`（[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
 
 - 記録: 組み合わせを作った時に `parents`（元にした組み合わせ）を書く（`lib/eve-agent-lineage.ts` の `eveRecordParents`。名乗った親と、形が 6 割以上重なる先の組み合わせ。Eve が見つけた道から組み合わせを作る `eveCombinationFromDiscovery` も呼ぶ）。今ある記録では、rentracks の版 1・2 に最初の組み合わせ（`affiliate:ai-tools:blog` の版 1）を書いた（eve-si.md の表の記述と、形の重なり 0.77）。最初の組み合わせは一番先に登録した物なので、親の組み合わせが無い。A8.net の組み合わせは、元にした記録が無く、形の重なりも 6 割に届かない（0.42）ので書いていない。
 - 誰が親で誰が子か、どの版があるかは、上の `noahLineage` が決める（同じ役目の関数を 2 つにしない）。`noahLineage` には読む種類（`kind`）を渡せるようにした。記録（ファイル）の無い組み合わせも、元にしたと書いた子をたどれる。渡さない時の答えは前と同じ。
