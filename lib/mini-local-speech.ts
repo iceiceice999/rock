@@ -4,7 +4,30 @@ export type LocalSpeech = {
   onerror: null | ((event: { error: string }) => void); onend: null | (() => void);
   start(): void; abort(): void;
 };
-export type LocalSpeechConstructor = { new(): LocalSpeech; available?: (options: { langs: string[]; processLocally: true }) => Promise<string> };
+export type LocalSpeechConstructor = {
+  new(): LocalSpeech;
+  available?: (options: { langs: string[]; processLocally: true }) => Promise<string>;
+  /** Chrome の端末内の言語データを入れる（本人が押した時だけ呼ぶ）。音声そのものは送らない。 */
+  install?: (options: { langs: string[]; processLocally: true }) => Promise<boolean>;
+};
+export type MiniLocalSpeechState = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'unsupported';
+/** 日本語の端末内の聞き取りが、今使えるかを読む。読むだけで、入れない・聞かない。 */
+export async function miniLocalSpeechState(Recognizer: LocalSpeechConstructor | undefined): Promise<MiniLocalSpeechState> {
+  if (!Recognizer?.available) return 'unsupported';
+  try {
+    const state = await Recognizer.available({ langs: ['ja-JP'], processLocally: true });
+    return state === 'available' || state === 'downloadable' || state === 'downloading' ? state : 'unavailable';
+  } catch { return 'unavailable'; }
+}
+/**
+ * 本人が「日本語の音声データを入れる」を押した時だけ呼ぶ。Chrome が端末内の聞き取りのデータを入れる。
+ * 入れるのは聞き取りの仕組みのデータで、話した音声は端末の外へ出ない。自動では呼ばない（startMiniLocalSpeech は入れずに止まる）。
+ */
+export async function installMiniLocalSpeech(Recognizer: LocalSpeechConstructor | undefined): Promise<'installed' | 'unsupported' | 'failed'> {
+  if (!Recognizer?.install) return 'unsupported';
+  try { return (await Recognizer.install({ langs: ['ja-JP'], processLocally: true })) ? 'installed' : 'failed'; }
+  catch { return 'failed'; }
+}
 /** Never uses remote recognition or installs a language pack implicitly. */
 /** partial を渡すと、確定前の聞き取りも受け取る（Eve が話している間の割り込みに使う）。渡さなければ、今までどおり確定した文だけ。 */
 export async function startMiniLocalSpeech(Recognizer: LocalSpeechConstructor | undefined, signal: AbortSignal, heard: (text: string) => void, failed: (message: string) => void, partial?: (text: string) => void) {

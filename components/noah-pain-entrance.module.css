@@ -1,0 +1,39 @@
+/* 困りごとから選ぶ（task 153）。共通の形は noah-unified.module.css（page・heading・groups・task・actions・primary・secondary）を使い、ここは入力欄・道・一覧だけ。押す所は 44px 以上、横にはみ出さない。 */
+.lead { margin: 0 0 8px; color: var(--noah-theme-muted, #82748f); line-height: 1.8; overflow-wrap: anywhere; }
+.small { margin: 6px 0 0; color: var(--noah-theme-muted, #82748f); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.form { display: grid; gap: 8px; min-width: 0; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.hint { color: var(--noah-theme-muted, #82748f); font-size: 13px; line-height: 1.7; }
+.field textarea { box-sizing: border-box; width: 100%; min-height: 104px; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #493756); font: inherit; font-size: 16px; line-height: 1.7; resize: vertical; }
+.field textarea:focus-visible { outline: 2px solid #7628df; outline-offset: 2px; }
+.count { justify-self: end; color: var(--noah-theme-muted, #82748f); font-size: 12px; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; min-width: 0; }
+.example, .option, .otherButton { box-sizing: border-box; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 12px; background: var(--noah-theme-raised, #f6f1fb); color: var(--noah-theme-text, #493756); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.example:focus-visible, .option:focus-visible, .otherButton:focus-visible { outline: 2px solid #7628df; outline-offset: 2px; }
+.question { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+.question legend { padding: 0; margin-bottom: 4px; font-weight: 650; }
+.route { display: grid; gap: 10px; min-width: 0; }
+.pain { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.6; color: var(--noah-theme-text, #493756); overflow-wrap: anywhere; }
+.facts { display: grid; gap: 8px; margin: 0; }
+.facts div { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--noah-theme-line, #ece6f2); }
+.facts dt { color: var(--noah-theme-muted, #82748f); font-size: 13px; }
+.facts dd { margin: 0; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.verdict { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--noah-theme-raised, #f6f1fb); color: var(--noah-theme-text, #493756); font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
+.verdict[data-mvp='true'] { background: #eaf7ee; color: #1f5131; }
+.ledger { display: grid; gap: 6px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--noah-theme-line, #ece6f2); }
+.ledger > p:first-child { margin: 0; font-weight: 650; }
+.saved { display: block; color: var(--noah-theme-text, #493756); font-weight: 600; }
+.others h3 { margin: 12px 0 8px; font-size: 14px; }
+.others ul, .list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; }
+.list summary::-webkit-details-marker { display: none; }
+.list summary h2 { margin: 0; font-size: inherit; }
+.list summary::before { content: '＋'; margin-right: 8px; color: var(--noah-theme-muted, #82748f); }
+.list[open] summary::before { content: '－'; }
+.list li a { display: flex; align-items: center; min-height: 44px; padding: 6px 0; color: var(--noah-theme-text, #493756); line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .facts div { grid-template-columns: minmax(0, 1fr); }
+}
+.none { box-sizing: border-box; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 1px dashed var(--noah-theme-line, #d9d0e4); border-radius: 12px; background: transparent; color: var(--noah-theme-muted, #82748f); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; }
+.none:focus-visible { outline: 2px solid #7628df; outline-offset: 2px; }
+.declined { display: grid; gap: 8px; min-width: 0; }

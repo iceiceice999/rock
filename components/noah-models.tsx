@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { startNoahVisiblePolling } from '@/lib/noah-visible-polling';
 import type { NoahModelReference } from '@/lib/noah-model-references';
+import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE } from '@/lib/noah-model-catalog.mjs';
 import WorkspaceShell from './workspace-shell';
 import styles from './noah-agent-catalog.module.css';
 
@@ -23,6 +24,8 @@ type Model = {
   completed?: number;
   total?: number;
   derivedFrom?: { id: string } | null;
+  unfiltered?: boolean;
+  consented?: boolean;
 };
 export default function NoahModels() {
   const [models, setModels] = useState<Model[]>([]),
@@ -31,7 +34,8 @@ export default function NoahModels() {
     [readError, setReadError] = useState('');
   const [pending, setPending] = useState(''),
     [confirm, setConfirm] = useState(''),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    [agreed, setAgreed] = useState('');
   const revision = useRef(0),
     busy = useRef(false);
   useEffect(
@@ -95,6 +99,7 @@ export default function NoahModels() {
           model: model.id,
           digest: model.digest,
           accepted: true,
+          ...(kind === 'prepare' && model.unfiltered ? { consent: NOAH_UNFILTERED_CONSENT } : {}),
         }),
       });
       const data = (await response.json()) as {
@@ -149,10 +154,27 @@ export default function NoahModels() {
         {!scope && !error && !readError && <output>モデルを確認中…</output>}
         {models.map((m) => {
           const working = ['preparing', 'removing'].includes(m.state),
-            blocked = working || m.connections > 0 || m.references.length > 0;
+            blocked = working || m.connections > 0 || m.references.length > 0,
+            needsConsent = Boolean(m.unfiltered && !m.consented);
           return (
             <section key={m.id} className={styles.notice} aria-label={m.name}>
               <h2>{m.name}</h2>
+              {m.unfiltered && (
+                <div role="note" aria-label="制限の少ないモデルの注意">
+                  <p><strong>制限の少ないモデル（無検閲）</strong> · 自動では選ばれません。Agentで名前を指定した時だけ使います。</p>
+                  {needsConsent ? (
+                    <>
+                      <ul>{NOAH_UNFILTERED_NOTICE.map((line) => <li key={line}>{line}</li>)}</ul>
+                      <label>
+                        <input type="checkbox" checked={agreed === m.id} onChange={(e) => setAgreed(e.target.checked ? m.id : '')} />{' '}
+                        注意を読み、同意します
+                      </label>
+                    </>
+                  ) : (
+                    <p>この版の注意に同意済みです。</p>
+                  )}
+                </div>
+              )}
               {m.derivedFrom && <p>元モデル（{m.derivedFrom.id}）の重みを再利用し、Toolとの通信形式を修正した版です。元モデルと過去の仕事はそのまま残ります。</p>}
               <p>
                 {(m.bytes / 1024 ** 3).toFixed(2)} GiB · {m.license} ·{' '}
@@ -187,7 +209,7 @@ export default function NoahModels() {
               <div className={styles.actions}>
                 <button
                   className={styles.primary}
-                  disabled={!scope || Boolean(pending) || working}
+                  disabled={!scope || Boolean(pending) || working || (needsConsent && agreed !== m.id)}
                   onClick={() => void performModelAction(m, 'prepare')}
                 >
                   {m.prepared ? '準備状態を確認' : 'モデルを準備'}
