@@ -50,7 +50,7 @@ export default function NoahLibrary({ embedded = false, createHref = '/noah/agen
       <NoahAgentPinGrid>{data.releases.map(release => <NoahAgentPin key={release.packageKey} id={release.packageKey}
         name={release.name} cover={release.cover && { type:release.cover.type, url:noahReleaseCoverUrl(release.packageKey,release.manifestSha256) }} href={`/noah/releases/${release.manifestSha256}`} meta={`v${release.version} · ${t('詳細・接続')}`} />)}</NoahAgentPinGrid>
     </section>}
-    <section aria-label={t('自作・登録したAgent')}><div className={styles.sectionTitle}><h2>{t('自分が登録したAgent')}</h2><Link href={createHref}>{t('下書きを再開・新規登録')}</Link></div>
+    <section aria-label={t('自作・登録したAgent')}><div className={styles.sectionTitle}><h2>{t('自分が登録したAgent')}</h2><Link href={createHref}>{t('新規登録')}</Link></div>
       <label className={styles.search}>{t('検索')}<input aria-label={t('登録したAgentを検索')} value={query} onChange={e => setQuery(e.target.value)} placeholder={t('名前・任せたい仕事')} /></label>
       {loading && <output>{t('登録を読み込み中…')}</output>}
       {error && <p className={styles.error} role="alert">{t(error)} <button onClick={() => { setLoading(true); setAttempt(n => n + 1); }}>{t('再試行')}</button></p>}

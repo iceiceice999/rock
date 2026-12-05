@@ -23,6 +23,7 @@ void test('the four guides and every fixed community, blog and contest route dis
     '/noah/guides/how-to-use-noah',
   ]);
   assert.ok(NOAH_PUBLIC_COMMUNITY_PATHS.includes('/noah/community/rooms'));
+  assert.ok(NOAH_PUBLIC_EDITORIAL_PATHS.includes('/noah/learn'));
   assert.ok(NOAH_PUBLIC_EDITORIAL_PATHS.includes('/noah/blog/creatorstories'));
   for (const path of NOAH_PUBLIC_EDITORIAL_PATHS) {
     assert.equal(mainPageStatus(path), 200, path);
@@ -84,7 +85,7 @@ void test('the retired CowAgent guide stays gone and unknown guide names never b
 });
 
 void test('the public sitemap exposes hubs and verified fixed guides, not retired or management documents', () => {
-  for (const path of ['/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS]) {
+  for (const path of ['/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS]) {
     assert.ok(MAIN_DISCOVERY_PATHS.includes(path), path);
   }
   assert.ok(!MAIN_DISCOVERY_PATHS.includes('/noah/guides/cowagent-mac'));
@@ -98,7 +99,11 @@ void test('the public sitemap exposes hubs and verified fixed guides, not retire
 
 void test('the shared shell keeps canonical navigation, search, account language and mobile saved access', () => {
   const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
+  assert.ok(shell.includes("href: '/noah/learn'"));
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) assert.ok(shell.includes(`href: '${href}'`), href);
+  assert.match(shell, /<NoahGlobalSearch\s*\/>/);
+  assert.match(shell, /requestNoahGlobalSearch\(\)/);
+  assert.doesNotMatch(shell, /type="search"/);
   assert.match(shell, /<NoahAccountMenu/);
   assert.match(shell, /className=\{styles\.mobileHomeNav\}/);
   assert.match(shell, /<Bookmark[^>]+\/>/);
@@ -107,4 +112,19 @@ void test('the shared shell keeps canonical navigation, search, account language
   const css = readFileSync(new URL('../components/noah-service-shell.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.publicPrimaryNav/);
   assert.match(css, /calc\(\(100vw - 1152px\) \/ 2\)/);
+});
+
+void test('Learn owns the former storefront and renders it independently of catalog success', () => {
+  const page = readFileSync(new URL('../app/noah/learn/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /section="learn"/);
+  assert.match(page, /title: '学ぶ — Noah'/);
+  const home = readFileSync(new URL('../components/noah-pin-home.tsx', import.meta.url), 'utf8');
+  const branch = home.slice(home.indexOf('if (learn)'), home.indexOf('return <><span id="timeline"'));
+  assert.match(branch, /<h1[^>]+>\{t\('学ぶ'\)\}<\/h1>/);
+  assert.match(branch, /<NoahStorefront cards=\{items\}/);
+  assert.ok(branch.indexOf('<NoahStorefront') < branch.indexOf('!current'), 'the Learn content renders before catalog status');
+  assert.doesNotMatch(home.slice(home.indexOf('return <><span id="timeline"')), /<NoahStorefront/);
+  const homeController = readFileSync(new URL('../components/noah-home.tsx', import.meta.url), 'utf8');
+  assert.match(homeController, /params\.has\('wish'\) \|\| params\.has\('helper'\)/);
+  assert.match(homeController, /!legacyWish \? noahHomeView\(params\) : undefined/);
 });

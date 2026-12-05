@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { NoahPlanView } from '@/lib/noah-connect-source';
 import {
-  NOAH_READY_TEXT, noahConnectButtonView, noahConnectionPreparing, noahReadyAccountHref, noahReadyDetailHref,
+  NOAH_READY_TEXT, noahConnectButtonView, noahConnectionPreparing, noahReadyEsimHref, noahReadyDetailHref,
   takeNoahConnectHandoff, writeNoahConnectHandoff, type NoahReadyConnection,
 } from '@/lib/noah-ready-view';
 import styles from './noah-ready.module.css';
@@ -77,16 +77,16 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     });
     return { status: response.status, body: await response.json() as Reply };
   }
-  function leaveToSignIn(id: string) {
-    try { writeNoahConnectHandoff(window.sessionStorage, { agentId, id, at: Date.now() }); } catch { /* 保存できないブラウザでも、同じ詳細へログインして戻れる。 */ }
-    window.location.assign(noahReadyAccountHref(detail));
+  function openEsimGuide(id: string) {
+    try { writeNoahConnectHandoff(window.sessionStorage, { agentId, id, at: Date.now() }); } catch { /* 保存できないブラウザでも、元の詳細に戻れる。 */ }
+    window.location.assign(noahReadyEsimHref(detail));
   }
   /** 応答を、画面へ映す。つながった時は、動く所を 3 秒だけ出す。 */
   function settle(reply: { status: number; body: Reply }, id: string | null) {
     operation.current = null;
     const next = asConnection(reply.body) ?? reply.body.connection ?? null;
     if (next) onChange(next);
-    if (reply.status === 401 && id) { clearFeedback(); leaveToSignIn(id); return; }
+    if (reply.status === 401 && id) { clearFeedback(); openEsimGuide(id); return; }
     if (reply.status !== 200) { clearFeedback(); setError(reply.body.error ?? NOAH_READY_TEXT.offline); return; }
     if (next?.state === 'connected') { setNotice(`${reply.body.placeLabel ?? '相手のサーバー'}につなぎました`); connectedFeedback(); }
     // つなぐ途中で止まって、後始末が切った接続: 理由を出す（ボタンは「接続」に戻る。押すと、新しい操作として、つなぎ直す）。
@@ -134,7 +134,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     if (view.action === 'connect') {
       onboarding?.beforeConnect(useExample);
       const id = operation.current ?? crypto.randomUUID();
-      if (!signedIn) leaveToSignIn(id); else void connect(id);
+      if (!signedIn) openEsimGuide(id); else void connect(id);
     } else if (view.action === 'retry' && connection) void retry(connection);
   }
 

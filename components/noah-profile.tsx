@@ -1,14 +1,15 @@
 'use client';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { NOAH_PROFILE_DATA_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, Pencil } from 'lucide-react';
 import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
-import entrance from './noah-entrance.module.css';
 import NoahProfileReadiness from './noah-profile-readiness';
 import { useNoahSurface } from './noah-surface-context';
 import { useNoahLocale } from './noah-locale';
@@ -17,16 +18,20 @@ import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
 import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
-import { NoahProfileHero } from './noah-profile-portfolio';
+import { NoahProfileHero, noahPortfolioPortrait } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
+import { noahAllowancePercent } from './noah-allowance-view';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
 export default function NoahProfile({ fromCompanion = false, ownerNavigation }: { fromCompanion?: boolean; ownerNavigation?: ReactNode } = {}){
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const surface = useNoahSurface();
   const state = useNoahProfile();
   const displayName = state.profile?.fields.displayName?.trim();
+  const meter = surface?.usageMeter;
+  const remaining = meter ? noahAllowancePercent((meter.limit - meter.used) / meter.limit, locale) : null;
+  const browserAccess = state.guest || state.profile?.browserOwned;
   const [editingAppearance, setEditingAppearance] = useState(false);
   if (fromCompanion) {
     if (state.profile?.companion) return <NoahCompanionProfile key={state.profile.ownerScope} profile={state.profile} companion={state.profile.companion} busy={state.busy} save={state.save} error={state.error}/>;
@@ -60,18 +65,47 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}
       portfolioTools={state.profile.portfolioTools} saving={state.busy} portfolioError={state.error}
       onPortfolioTool={state.profile.available ? (id, included) => { void state.save({ action: 'portfolioTool', id, included }); } : undefined} />}
-    <div className={styles.actions} id="profile-cloud">
-      <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
-        {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
-      </Link>
-    </div>
-    {ownerNavigation}
-    {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
-      ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
-    {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
-      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
-      <a href={noahSignInHref(noahManagementHref('cloud', 'profile'))}>{t('サインイン')}</a>
-    </aside>}
+    <footer className={styles.portfolioFooter}>
+      <div className={styles.portfolioSections}>
+        {ownerNavigation && <section className={styles.portfolioSection} aria-labelledby="profile-management-title">
+          <h2 id="profile-management-title">{t('Agent管理')}</h2>
+          {ownerNavigation}
+        </section>}
+        <section className={styles.portfolioSection} id="profile-cloud" aria-labelledby="profile-cloud-title">
+          <h2 id="profile-cloud-title">{t('利用状況・クラウド')}</h2>
+          {remaining !== null && <p className={styles.portfolioUsage}>
+            <strong>{remaining}</strong>{t('今日の無料クラウド枠の残り')}
+          </p>}
+          <Link className={styles.portfolioLink} href={NOAH_USAGE_HREF} prefetch={false}>
+            {t('利用状況とクラウド明細')}<ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+      {(browserAccess || state.profile?.available) && <section className={styles.portfolioClosing} aria-labelledby="profile-sharing-title">
+        <div className={styles.portfolioSection}>
+          {browserAccess ? <>
+            <h2 id="profile-sharing-title">{t('端末・接続')}</h2>
+            <div className={styles.portfolioAccess} data-noah-guest>
+              {state.profile?.browserOwned && <p>{t('このブラウザだけで使っています')}</p>}
+              <p>{t('Noah用eSIMで接続してください。')}</p>
+              <Link className={styles.portfolioLink} href={noahEsimAccessHref(noahManagementHref('cloud', 'profile'))}>
+                {t('eSIMの利用案内')}<ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </> : <>
+            <h2 id="profile-sharing-title">{t('公開プロフィール')}</h2>
+            {state.profile?.available && <NoahProfileShare key={state.profile.ownerScope}
+              ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
+          </>}
+        </div>
+        <div className={styles.portfolioPortrait} aria-hidden="true">
+          <Image src={state.profile?.avatar ?? noahPortfolioPortrait} alt="" width={900} height={823} loading="lazy" unoptimized />
+        </div>
+      </section>}
+      <div className={styles.portfolioEnd}>
+        <Link href={NOAH_DISCOVER_HREF}>{t('NoahでAgentを探す')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+      </div>
+    </footer>
   </section>;
 }
 
@@ -90,7 +124,7 @@ export function NoahProfileRegistrationSettings() {
           </dl>
           <Link href="/noah/explore">{t('Agentを探す')}<ArrowUpRight size={16}/></Link>
         </section>
-        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahSignInHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection} cancelFileSelection={state.cancelFileSelection}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
+        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahEsimAccessHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection} cancelFileSelection={state.cancelFileSelection}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
         {state.error&&<div role="alert" className={styles.error}>{state.error}<button type="button" onClick={()=>void state.reload()}>{t("読み直す")}</button></div>}
         <NoahContractLinks/>
         {state.profile?.browserOwned&&<details className={styles.receipts}><summary>{t('このブラウザへの保存について')}</summary><p>{t('登録情報と成果は、このブラウザで再び開けます。共有端末では同じ保存先を開けるため、個人の端末を使ってください。')}</p><p>{t('ブラウザのデータを消した場合、別の端末を使う場合、180日以上利用しない場合は、保存先を引き継げません。')}</p></details>}
@@ -143,7 +177,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
         const count=entries.filter(([key])=>profile.fields[key]).length+(group==='本人確認'?profile.documents.length:0);
         // ブラウザだけの本人は、お金の受取口座と本人確認を新しく置けない（サーバーも断る）。置いた物は読んで消せる。
         const locked=Boolean(profile.browserOwned)&&NOAH_PROFILE_SIGNED_IN_GROUPS.includes(group);
-        if(locked&&!count)return <details key={group} className={styles.group}><summary><span>{t(group)}</span><small>{t('サインインした本人だけ')}</small><Plus size={18}/></summary><p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p><p><a className={styles.settingsLink} href={noahSignInHref(NOAH_PROFILE_DATA_HREF)}>{t('サインインして追加する')}</a></p></details>;
+        if(locked&&!count)return <details key={group} className={styles.group}><summary><span>{t(group)}</span><small>{t('サインインした本人だけ')}</small><Plus size={18}/></summary><p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p><p><a className={styles.settingsLink} href={noahEsimAccessHref(NOAH_PROFILE_DATA_HREF)}>{t('eSIMの利用案内')}</a></p></details>;
         return <details key={group} className={styles.group} open={group === '基本情報'}><summary><span>{t(group)}</span><small>{count?t('{count}項目を保存済み',{count}):t("必要なときに追加")}</small><Plus size={18}/></summary>
           {group === '基本情報' && <p className={styles.autofillHint} id="noah-profile-autofill-hint">{t('入力欄を選び、Safariの「連絡先を自動入力」やChromeの候補から氏名・住所・電話番号・メールを入れられます。内容を確認してから保存してください。')}</p>}
           {locked&&<p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p>}

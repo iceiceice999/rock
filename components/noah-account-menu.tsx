@@ -16,10 +16,11 @@ import styles from './noah-service-shell.module.css';
 
 const noahIcon = '/brand/noah-icon-v2.png';
 
-export function NoahAccountMenu({ profileHref, pathname, profileCurrent, children }: {
+export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, children }: {
   profileHref: string;
   pathname: string;
   profileCurrent?: boolean;
+  usageCurrent?: boolean;
   children: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
@@ -86,7 +87,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, childre
         </span>
         <ChevronRight size={17} aria-hidden="true" />
       </Link>
-      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.accountUsage}>
+      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.accountUsage} aria-current={usageCurrent ? 'page' : undefined}>
         <span>
           <strong>{summary ?? t('利用状況')}</strong>
           {reset && <small>{reset}</small>}

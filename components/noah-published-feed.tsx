@@ -1,4 +1,5 @@
 'use client';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
@@ -72,7 +73,7 @@ function NoahPublishedContent({ query = '', order = 'recommended', settings = fa
       {page?.ownerScope ? <><label><input type="checkbox" checked={has('personalize','enabled')} disabled={busy} onChange={e => { void preference('personalize','enabled',e.target.checked); }} />自分の設定をおすすめ順に反映する</label>
         <form onSubmit={e => { e.preventDefault(); void preference('interest',interest,true); }}><label>興味のある用途・タグを1つ入力<input value={interest} maxLength={80} onChange={e => setInterest(e.target.value)} placeholder="例：開発" /></label><button disabled={busy || !interest.trim()}>興味を追加</button></form>
         {page.preferences.filter(p => p.kind !== 'personalize').map(p => <p key={`${p.kind}:${p.subject}`}>{({follow:'提供元をフォロー',hide:'非表示',interest:'興味'})[p.kind as 'follow'|'hide'|'interest']}：{p.subject} <button disabled={busy} onClick={() => { void preference(p.kind,p.subject,false); }}>解除</button></p>)}
-      </> : page && <Link href="/signin-with-chatgpt?return_to=%2Fnoah%2Fsettings">サインインして設定する</Link>}</div>}
+      </> : page && <Link href={noahEsimAccessHref('/noah/settings')}>eSIMの利用案内</Link>}</div>}
     {!settings && <div className={styles.feedLabel}><span>公開・更新されたAgentとTool</span><Link href="/noah/settings">おすすめ設定</Link></div>}
     {fresh && <div className={styles.notice}><button onClick={() => setAttempt(n => n + 1)}>新着・更新を読み込む</button></div>}
     {error && <div className={styles.notice} role="alert"><p>{error}</p><button onClick={() => setAttempt(n => n + 1)}>先頭から読み直す</button></div>}

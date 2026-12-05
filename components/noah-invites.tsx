@@ -1,4 +1,5 @@
 'use client';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -125,7 +126,7 @@ export function NoahSharedDetail({id}:{id:string}) {
   return <WorkspaceShell title="Noah" tone="sky"><main className={`${styles.page} ${styles.formPage}`}><nav className={styles.nav}><Link href="/noah/saved?tab=agents">自分のAgent</Link><Link href="/noah">タイムライン</Link></nav><h1>Agentの限定共有</h1>
     {!loaded && <NoahLoading label="招待を確認中…" />}
     {loaded && token && scope && <section className={styles.notice}><p>このアカウントで招待を受け取ると、共有されたAgentの内容を確認できます。Agentの実行は開始しません。</p><button disabled={busy} onClick={()=>{void claim();}}>このアカウントで受け取る</button></section>}
-    {signedOut && <p><Link href={`/signin-with-chatgpt?return_to=${encodeURIComponent(`/noah/invites/${id}`)}`}>サインイン</Link>して、招待リンクをもう一度開いてください。</p>}
+    {signedOut && <p><Link href={noahEsimAccessHref(`/noah/invites/${id}`)}>eSIMの利用案内</Link>。接続後、招待リンクをもう一度開いてください。</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </main></WorkspaceShell>;
 }

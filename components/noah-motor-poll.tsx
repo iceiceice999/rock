@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { motorPollChoices, type MotorPollChoice, type MotorPollResult } from '@/lib/noah-public-activity';
 import styles from './noah-public-activity.module.css';
 
@@ -82,7 +82,7 @@ export default function NoahMotorPoll({ returnHref = '/noah#street-poll' }: { re
         {labels[choice]}
       </button>)}
     </fieldset>
-    {needsSignIn && <Link className={styles.signIn} href={noahSignInHref(returnHref)}>サインインして投票</Link>}
+    {needsSignIn && <Link className={styles.signIn} href={noahEsimAccessHref(returnHref)}>eSIMの利用案内</Link>}
     {error && <p role="alert" className={styles.muted}>{error}</p>}
     {error && !result && <button className={styles.retry} type="button" onClick={() => {
       setLoading(true);

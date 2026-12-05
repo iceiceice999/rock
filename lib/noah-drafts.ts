@@ -68,7 +68,10 @@ export function createNoahDraftApi(deps: { authenticate: (request: Request) => P
   return {
     list: (request: Request) => handle(request, false, async owner => {
       const rows = await deps.db.prepare('SELECT * FROM noah_agent_drafts WHERE owner_id=? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT 32').bind(owner).all<DraftRow>();
-      return output({ drafts: rows.results.map(r => ({ id: r.id, revision: r.revision, updatedAt: r.updated_at, name: JSON.parse(r.content).manifest.name || '名前未設定' })), ownerScope: await ownerScopeFor(owner) });
+      return output({ drafts: rows.results.map(r => {
+        const { manifest } = JSON.parse(r.content) as NoahDraftContent;
+        return { id: r.id, revision: r.revision, updatedAt: r.updated_at, name: manifest.name || '名前未設定', adapter: manifest.adapter };
+      }), ownerScope: await ownerScopeFor(owner) });
     }),
     get: (request: Request, id: string) => handle(request, false, async owner => {
       const saved = await row(owner, noahUploadId(id));

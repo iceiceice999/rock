@@ -14,6 +14,7 @@ export const NOAH_PUBLIC_COMMUNITY_PATHS = [
 ];
 
 export const NOAH_PUBLIC_EDITORIAL_PATHS = [
+  '/noah/learn',
   ...NOAH_PUBLIC_COMMUNITY_PATHS,
   '/noah/blog', '/noah/blog/creatorstories', '/noah/contests',
   ...NOAH_PUBLIC_GUIDE_PATHS,
@@ -64,7 +65,7 @@ export const RETIRED_MAIN_PAGE_ROOTS = [
 
 export const MAIN_DISCOVERY_PATHS = [
   '/', '/princeton', '/noah', '/noah/help', '/noah/engineering',
-  '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS,
+  '/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS,
   ...NOAH_PUBLIC_ARTICLE_PATHS,
 ];
 

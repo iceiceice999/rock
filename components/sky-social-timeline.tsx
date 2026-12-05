@@ -91,6 +91,7 @@ export default function SkySocialTimeline({
   externalFeed,
   agentManagementHref,
   accountHref = "/signin-with-chatgpt?return_to=%2F%23timeline",
+  accessLabel,
   translate = (source:string)=>source,
   loadingIndicator,
 }: {
@@ -102,6 +103,7 @@ export default function SkySocialTimeline({
   externalFeed?: ReactNode;
   agentManagementHref?: string;
   accountHref?: string;
+  accessLabel?: string;
   translate?: (source:string)=>string;
   loadingIndicator?: ReactNode;
 } = {}) {
@@ -1257,10 +1259,10 @@ export default function SkySocialTimeline({
           <Users size={28} />
           <h3>{postsOnly ? t("投稿して、フォローしよう。") : "アカウントから、コミュニティーへ。"}</h3>
           <p>
-            {postsOnly ? t("サインインすると、フォロー、投稿と共有ができます。") : "サインインすると、コミュニティーの作成・参加、フォロー、投稿と共有ができます。"}
+            {accessLabel ? t("Noah用eSIMで接続してください。") : postsOnly ? t("サインインすると、フォロー、投稿と共有ができます。") : "サインインすると、コミュニティーの作成・参加、フォロー、投稿と共有ができます。"}
           </p>
           <a href={accountHref} target="_top">
-            {t("サインインする")}</a>
+            {t(accessLabel ?? "サインインする")}</a>
         </div>
       ) : !data.profile && loading ? (
         <output className={styles.loading}>
