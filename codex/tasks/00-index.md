@@ -203,11 +203,11 @@
 
 | 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル） | 未着手 |
 
-| 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | 未着手 |
+| 185 | [185-compute-pool-go-live.md](185-compute-pool-go-live.md) | 本番で、みんなの計算を始める（D1 の 0067 の点検・適用・運営 2 人の一周。許可は 0067 だけ） | ⏸ 本番の台帳を読める人を待つ（[引き継ぎ](../../docs/noah/compute-pool-go-live-handoff-20261205.md)。本人が Cloudflare にサインインするか、読み取りの文を自分で動かす。[検証の記録](../../docs/noah/compute-pool-verification-20261205.md) の 5 章） |
 
-| 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・参加直前の案内・参加者の別の同意チェックを外す・よくある質問・弁護士への質問） | 🔶 最新 main に統合し、規約本文と参加導線の検証中 |
+| 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・参加直前の案内・参加者の別の同意チェックを外す・よくある質問・弁護士への質問） | ✅ Fable が検証して main へ直接反映（[検証の記録](../../docs/noah/compute-pool-verification-20261205.md)）。規約の文は弁護士の確認の前 |
 
-| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 🔶 Android 連携と共通ルールの境界・停止をローカルで検証済み（[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。最新 main に統合し、全体検査と公開前 D1 の照合待ち |
+| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | ✅ Fable が検証して main へ直接反映（[検証の記録](../../docs/noah/compute-pool-verification-20261205.md)）。埋め込みページが自分で戻る決まりを足した。iPhone の実機は未確認 |
 
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 

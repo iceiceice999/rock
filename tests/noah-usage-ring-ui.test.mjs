@@ -111,7 +111,8 @@ void test('one account menu displays the tightest allowance and links to its det
   assert.equal(trigger.props.popoverTarget, popover.props.id);
   assert.equal(trigger.props.title, '今日のクラウド · 残り 75%');
   assert.equal(menu.find('select')[0].props['aria-label'], '言語');
-  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances']);
+  // 2026-12-05 (0fecfbb7): the menu also links to the eSIM guide and to みんなの計算.
+  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/esim', '/noah/shared-compute#pool-title', '/noah/manage/cloud?view=usage#noah-allowances']);
   assert.match(menu.text(), /Noah User/);
   assert.match(menu.text(), /に戻ります/);
   assert.ok(menu.find('img').every(img => img.props.src === '/brand/companions/sora.png'));
@@ -127,7 +128,7 @@ void test('a blocked ring reports when requests return and the account menu rema
     const menu = accountMenu(withSurface({ allowances }));
     assert.equal(menu.find('svg').length, 0);
     assert.equal(menu.find('button').length, 1);
-    assert.equal(menu.find('a').length, 2);
+    assert.equal(menu.find('a').length, 4);
   }
   assert.equal(accountMenu(withSurface(null)).find('button').length, 1);
 });
