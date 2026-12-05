@@ -95,8 +95,8 @@ export function AuthoredAgents({ ownerScope, browserOwned = false, portfolioTool
     {portfolioError && <p role="alert" className={styles.projectSummary}>{t(portfolioError)}</p>}
     {agents.length > 0 && <NoahProfileAgentGrid agents={agents} />}
     {result === null && <output>{t('読み込み中…')}</output>}
-    {result?.incomplete && <div role="status" className={styles.projectSummary}>
-      {t(agents.length ? '一部のAgentを読み込めませんでした。' : '作成したAgentを読み込めませんでした。')}
+    {result?.incomplete && <div className={styles.projectSummary}>
+      <output>{t(agents.length ? '一部のAgentを読み込めませんでした。' : '作成したAgentを読み込めませんでした。')}</output>
       <button type="button" className={styles.profileAgentAction} onClick={() => setAttempt(n => n + 1)}>{t('読み直す')}</button>
     </div>}
     {result && !result.incomplete && agents.length === 0 && <div className={styles.profileAgentsEmpty}>
