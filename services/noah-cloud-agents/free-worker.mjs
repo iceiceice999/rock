@@ -2,7 +2,7 @@ import worker, { NoahCloudJob, NoahCloudConnection, NoahCloudBudget } from './wo
 import { parseEveAdvice } from '../../lib/noah-eve-advice.ts';
 import { officialSession, executionFile } from './free-official.mjs';
 import { pythonProfiles, pythonJob, timeSession, PythonModelBridge, validatePythonResult } from './free-python.mjs';
-import { NOAH_FREE_CLOUD_LIMITS as limits, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, noahCloudModelInput, noahCloudDigest, noahCloudResult, noahCloudCallNeuronsCap, noahCloudReplyUsage } from '../../lib/noah-cloud-contract.ts';
+import { NOAH_FREE_CLOUD_LIMITS as limits, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudModelInput, noahCloudDigest, noahCloudResult, noahCloudCallNeuronsCap, noahCloudReplyUsage } from '../../lib/noah-cloud-contract.ts';
 export { NoahCloudConnection, NoahCloudBudget };
 export default worker;
 const terminal = job => !job || ['returned', 'failed', 'cancelled', 'unknown'].includes(job.state);
@@ -14,6 +14,13 @@ const eveAdviceInstructions = [
   'Use kind user_goal for a personal outcome such as a health goal. Follow the user’s own goal; never assume a medical outcome.',
   'Use kind conversion for revenue. Check the offer’s qualifying milestone (e.g. approval), with payment only if specified. Mark unspecified conditions as proposed. Name evidence to collect.',
   'Keep each value to one short phrase. Never report an unobserved result.',
+].join('\n');
+
+const personalTextInstructions = [
+  'Produce the requested text deliverable for this job using the saved personal Agent plan and the current input.',
+  'Apply the plan’s relevant steps and acceptance conditions. Write the finished answer in the language and format requested by the user.',
+  'Preserve the supplied facts, names, dates and constraints. Mark missing information clearly.',
+  'This is text-only work. No tools, files, external services, or actions are available. Never claim to have used them.',
 ].join('\n');
 
 // The Python Hermes adapter accepts only successful, correlated todo/memory results.
@@ -132,15 +139,17 @@ export class NoahFreeCloudJob extends NoahCloudJob {
       });
       if (!job) return;
       this.abort = new AbortController();
-      if (job.purpose === NOAH_EVE_ADVICE_PURPOSE) {
+      if (job.purpose === NOAH_EVE_ADVICE_PURPOSE || job.purpose === NOAH_PERSONAL_TEXT_PURPOSE) {
+        const advice = job.purpose === NOAH_EVE_ADVICE_PURPOSE;
         const reply = await this.runModel({ messages: [
-          { role: 'system', content: eveAdviceInstructions },
+          { role: 'system', content: advice ? eveAdviceInstructions : personalTextInstructions },
           { role: 'user', content: job.prompt },
         ] });
         const choice = reply?.choices?.[0], message = choice?.message;
         const noTool = message?.tool_calls == null || (Array.isArray(message.tool_calls) && message.tool_calls.length === 0);
-        if (choice?.finish_reason !== 'stop' || !noTool || (message?.role != null && message.role !== 'assistant') || typeof message?.content !== 'string' || !parseEveAdvice(message.content)) {
-          throw Error('Eveの相談に対する有効な組み合わせ案を受け取れませんでした。');
+        if (choice?.finish_reason !== 'stop' || !noTool || message?.function_call != null || (message?.role != null && message.role !== 'assistant')
+          || typeof message?.content !== 'string' || !message.content.trim() || (advice && !parseEveAdvice(message.content))) {
+          throw Error(advice ? 'Eveの相談に対する有効な組み合わせ案を受け取れませんでした。' : 'モデルから今回の依頼に対する完成した文章を受け取れませんでした。');
         }
         const latest = await this.live();
         const result = await noahCloudResult({ type: 'result', exitCode: 0, text: message.content, files: [], operationCount: 0 }, latest.calls);

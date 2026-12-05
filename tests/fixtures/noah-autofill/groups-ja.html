@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>連絡先の登録（試験用の作り物）</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 16px; font: 16px/1.6 system-ui, sans-serif; background: #fff; color: #202024; }
+  @media (prefers-color-scheme: dark) { body { background: #17171a; color: #f4f4f5; } }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .row label { min-width: 120px; }
+  input { font: inherit; min-height: 44px; padding: 6px 10px; width: 76px; }
+  input.wide { width: min(100%, 280px); }
+  button { font: inherit; min-height: 44px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<h1>連絡先の登録（試験用）</h1>
+<p>名前・番号は全部作り物です。外へは送りません。</p>
+<form id="contact-form" onsubmit="return false">
+  <!-- 電話番号が 3 つの箱に分かれた組が 2 つ。どちらにも長さの上限（maxlength）を付けない。 -->
+  <div class="row"><label>電話番号</label><span class="boxes"><input name="h1"> - <input name="h2"> - <input name="h3"></span></div>
+  <div class="row"><label>携帯電話</label><span class="boxes"><input name="m1"> - <input name="m2"> - <input name="m3"></span></div>
+  <!-- 1 つで番号の全体を入れる欄の次の行に、ラベルを見つけられない別の欄がある。 -->
+  <div class="row"><label for="contact">連絡のつく電話</label><input id="contact" name="c_0" class="wide"></div>
+  <div class="row"><input name="q_7" class="wide"></div>
+  <div class="row"><label for="mail">メールアドレス</label><input id="mail" name="mail" type="email" class="wide"></div>
+  <button type="submit">登録する</button>
+</form>
+</body>
+</html>

@@ -35,6 +35,8 @@ export type NoahCloudQueued = {
   ownerScope: string;
   projectId: string;
   purpose?: 'eve-engineering';
+  /** 本人用の Agent（Eve で作って保存した物）への依頼。読む時も送る時も、サーバーへこの ID を付ける（無いと、その Agent の履歴に入らない）。 */
+  personalAgentId?: string;
   connectionId: string;
   prompt: string;
   proposalLanguage?: string;
@@ -104,10 +106,12 @@ function queuedItem(value: unknown): NoahCloudQueued | null {
   if (!text('jobId') || !text('ownerScope') || !text('projectId') || !text('connectionId') || typeof v.prompt !== 'string' || !v.prompt || v.prompt.length > LIMITS.prompt
     || !count('queuedAt') || !count('attempts') || !count('nextAt') || !['waiting', 'confirm', 'rejected'].includes(String(v.state))
     || (v.purpose !== undefined && v.purpose !== 'eve-engineering') || (v.proposalLanguage !== undefined && !text('proposalLanguage'))
+    || (v.personalAgentId !== undefined && (!text('personalAgentId') || v.purpose !== undefined))
     || (v.error !== undefined && typeof v.error !== 'string')) return null;
   return {
     jobId: v.jobId as string, ownerScope: v.ownerScope as string, projectId: v.projectId as string,
     ...(v.purpose ? { purpose: 'eve-engineering' as const } : {}),
+    ...(v.personalAgentId ? { personalAgentId: v.personalAgentId as string } : {}),
     connectionId: v.connectionId as string, prompt: v.prompt,
     ...(v.proposalLanguage ? { proposalLanguage: v.proposalLanguage as string } : {}),
     confirm: v.confirm === true, queuedAt: v.queuedAt as number, attempts: v.attempts as number, nextAt: v.nextAt as number,
@@ -185,7 +189,7 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
 
   /** 1 件を送る。返す物: sent（受け付けられた・前に受け付けられていた）/ confirm / rejected / offline（応答が無い）/ later（あとで送り直す）。 */
   async function sendOne(item: NoahCloudQueued): Promise<'sent' | 'confirm' | 'rejected' | 'offline' | 'later'> {
-    const target = `${ENDPOINT}?${new URLSearchParams({ projectId: item.projectId, ...(item.purpose ? { purpose: item.purpose } : {}) })}`;
+    const target = `${ENDPOINT}?${new URLSearchParams({ projectId: item.projectId, ...(item.purpose ? { purpose: item.purpose } : {}), ...(item.personalAgentId ? { personalAgentId: item.personalAgentId } : {}) })}`;
     const status = await noahCloudAnswer(env.fetch, target, { cache: 'no-store', signal: timeout() });
     if (!status) { retryLater(item.jobId, false); return 'offline'; }
     // サインアウト中・一時的な失敗は、消さずに、あとで送り直す。
@@ -195,7 +199,7 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
     // 前に送った時に、応答だけが届かなかった（受付済み）。送り直さない。
     const known = listed(status.data.jobs, item.jobId);
     if (known) { settle(item.jobId, item.ownerScope, known.state); return 'sent'; }
-    const body = { action: 'start', projectId: item.projectId, ...(item.purpose ? { purpose: item.purpose } : {}), jobId: item.jobId, connectionId: item.connectionId,
+    const body = { action: 'start', projectId: item.projectId, ...(item.purpose ? { purpose: item.purpose } : {}), ...(item.personalAgentId ? { personalAgentId: item.personalAgentId } : {}), jobId: item.jobId, connectionId: item.connectionId,
       prompt: item.prompt, ...(item.proposalLanguage ? { proposalLanguage: item.proposalLanguage } : {}), confirm: item.confirm };
     const sent = await noahCloudAnswer(env.fetch, ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', [NOAH_CLOUD_OFFLINE_SCOPE_HEADER]: item.ownerScope }, body: JSON.stringify(body), signal: timeout() });
     // 送った後に応答が無い: 届いたかもしれない。同じ ID で確かめ直す（サーバーが二重の実行を防ぐ）。
@@ -230,9 +234,9 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
   }
 
   return {
-    /** この端末の本人の、その Agent（と相談かどうか）の送信待ち。古い順。 */
-    queued(scope: string, projectId: string, purpose?: 'eve-engineering'): NoahCloudQueued[] {
-      return load().queue.filter(item => item.ownerScope === scope && item.projectId === projectId && item.purpose === purpose).sort((a, b) => a.queuedAt - b.queuedAt);
+    /** この端末の本人の、その Agent（と相談かどうか、本人用の Agent ならその ID）の送信待ち。古い順。 */
+    queued(scope: string, projectId: string, purpose?: 'eve-engineering', personalAgentId?: string): NoahCloudQueued[] {
+      return load().queue.filter(item => item.ownerScope === scope && item.projectId === projectId && item.purpose === purpose && item.personalAgentId === personalAgentId).sort((a, b) => a.queuedAt - b.queuedAt);
     },
     /** 送信待ちに入れる（同じ依頼 ID の物は置き換える）。 */
     put(item: NoahCloudQueued) {

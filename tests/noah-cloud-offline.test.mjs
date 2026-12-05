@@ -9,7 +9,8 @@ import {
 } from '../components/noah-cloud-offline.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import { createNoahCloudApi } from '../lib/noah-cloud-api.ts';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
+import { personalAgents } from '../lib/noah-personal-agents.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 import { NOAH_OFFLINE_MESSAGES } from '../lib/noah-i18n-offline.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
@@ -309,4 +310,57 @@ void test('every offline message has five translations and is used by the offlin
     visit(tree);
   }
   for (const text of ['クラウド受付済み', '送信待ち', '送る前の確認', '送れませんでした', '送れませんでした。']) assert.ok(NOAH_MESSAGES[text]);
+});
+
+// 2026-12-05: 本人用の Agent（main の #199・#200）。読む時も送る時も personalAgentId を付け、その Agent の送信待ちだけに出す。
+void test('a personal Agent request waits under that Agent only and is sent with its personalAgentId on the read and the start', async () => {
+  const personal = 'b535ad77-8070-4019-9ed6-ba9ba224cd03', other = 'c535ad77-8070-4019-9ed6-ba9ba224cd03';
+  const d = device(call => call.method === 'GET'
+    ? { body: { ownerScope: 'scope-a', jobs: [] } }
+    : { status: 202, body: { ownerScope: 'scope-a', job: { id: call.body.jobId, state: 'queued' } } });
+  d.book.put(item({ projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId: personal }));
+  assert.equal(d.book.queued('scope-a', NOAH_EVE_HERMES_PROJECT, undefined, personal).length, 1);
+  assert.deepEqual(d.book.queued('scope-a', NOAH_EVE_HERMES_PROJECT), [], 'not on the plain Hermes listing');
+  assert.deepEqual(d.book.queued('scope-a', NOAH_EVE_HERMES_PROJECT, undefined, other), [], 'not on another personal Agent');
+  assert.deepEqual(d.book.queued('scope-a', NOAH_EVE_HERMES_PROJECT, 'eve-engineering'), [], 'not on the Eve consultation');
+  assert.deepEqual(d.book.summary(), { waiting: 1, continuing: 0 });
+  assert.deepEqual((await d.book.flush()).sent, [id(1)]);
+  assert.equal(d.calls[0].url, `/api/noah/cloud-agents?projectId=${NOAH_EVE_HERMES_PROJECT}&personalAgentId=${personal}`);
+  assert.deepEqual(d.posts()[0].body, { action: 'start', projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId: personal, jobId: id(1), connectionId: id(2), prompt: '春の展示会の担当を整理して', confirm: false });
+  assert.throws(() => d.book.put(item({ personalAgentId: personal, purpose: 'eve-engineering' })), /送信待ちの依頼を確認できません/, 'a personal Agent request is never an Eve consultation');
+});
+
+void test('with the real cloud API, a personal Agent request sent again after a lost answer starts once and stays under that Agent', async t => {
+  const f = fixture(t), origin = 'https://noah.test', owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const hermes = NOAH_CLOUD_PROFILES.hermes, records = new Map(), starts = [], personalAgentId = id(80);
+  const store = personalAgents(f.db);
+  const plan = { name: '引き継ぎメモ', summary: '担当と期限を抽出', input: 'メモ', outcome: '作業一覧', acceptance: '原文と一致', steps: [{ role: '抽出', output: '作業一覧' }] };
+  await store.create(owner, store.record(personalAgentId, plan, plan.name), 32);
+  const entry = { card: { id: NOAH_EVE_HERMES_PROJECT, feedbackId: NOAH_EVE_HERMES_PROJECT, href: hermes.repository, name: 'Hermes', sources: [] }, families: [] };
+  const api = createNoahCloudApi({ db: f.db, now: f.time, receiptKey: crypto.randomUUID() + crypto.randomUUID(), freeRuntime: true, authenticate: async () => owner, directory: async () => [entry], authorize: async () => {}, runtime: async input => {
+    if (input.action === 'start') { starts.push(input); if (!records.has(input.jobId)) records.set(input.jobId, { id: input.jobId, purpose: input.purpose, model: input.model, profile: 'hermes', version: hermes.version, distribution: hermes.sha256, mode: 'run', state: 'queued', calls: 0 }); return Response.json(records.get(input.jobId)); }
+    if (input.action === 'job') return records.has(input.jobId) ? Response.json(records.get(input.jobId)) : Response.json({ error: 'not_found' }, { status: 404 });
+    return Response.json({ connection: { id: id(2), state: 'connected' } });
+  } });
+  let dropNextAnswer = false, clock = f.time();
+  const fetch = async (url, init = {}) => {
+    const response = await api(new Request(origin + url, { ...init, headers: { ...init.headers, ...(init.method === 'POST' ? { Origin: origin } : {}) } }));
+    if (dropNextAnswer && init.method === 'POST') { dropNextAnswer = false; throw lost(); }
+    return response;
+  };
+  const shared = memoryStorage();
+  const book = createNoahCloudOffline({ storage: () => shared, fetch, now: () => clock, online: () => true, locks: () => undefined, listen: () => () => {} });
+  book.put(item({ jobId: id(85), ownerScope: scope, projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId, prompt: '今日の引き継ぎメモ' }));
+  dropNextAnswer = true;
+  assert.equal((await book.flush()).offline, true);
+  assert.equal(book.queued(scope, NOAH_EVE_HERMES_PROJECT, undefined, personalAgentId)[0].uncertain, true);
+  clock += 10_000; f.advance(10_000);
+  assert.deepEqual((await book.flush()).sent, [id(85)], 'the Agent history shows it was accepted');
+  assert.equal(starts.length, 1, 'no second start was sent');
+  assert.equal(starts[0].personalAgentId, personalAgentId);
+  assert.equal(starts[0].purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+  assert.equal(starts[0].model, NOAH_CLOUD_MODEL);
+  const read = async query => (await (await fetch('/api/noah/cloud-agents?' + new URLSearchParams(query))).json()).jobs.map(job => job.id);
+  assert.deepEqual(await read({ projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId }), [id(85)]);
+  assert.deepEqual(await read({ projectId: NOAH_EVE_HERMES_PROJECT }), [], 'the plain Hermes history does not show a personal Agent request');
 });

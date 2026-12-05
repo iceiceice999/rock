@@ -1,7 +1,7 @@
 {
  "schema": "noah-part-cards/1",
  "asOf": "2026-12-04",
- "note": "本番の Noah 経由で動かして成果が返った道具だけを載せる。consumes は相手が必須と宣言した入力欄。pain（誰の何の困りごとを消すか）と evidence（確かめられる点）は、分かった物だけを書く。分からない物は null のまま。作り方は scripts/noah-part-cards.mjs。",
+ "note": "本番の Noah 経由で動かして成果が返った道具だけを載せる。consumes は相手が必須と宣言した入力欄。pain（誰の何の困りごとを消すか）は、相手が書いた道具の説明と、Noah 経由で実際に返った成果から書いた（2026-12-04、Claude）。evidence（返った物が正しいと確かめられる点）は、説明か成果に出典・登記の番号・日付などがある物だけに書いた。読み取れない物は null のまま。作り方は scripts/noah-part-cards.mjs（pain と evidence は前のカードから引き継ぐ）。",
  "cards": [
   {
    "server": "mcp-registry:ac.mizan/registry",
@@ -55,8 +55,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Searches the BeachClubs.ae directory of beach clubs in the United Arab Emirates by name, hotel, area, emirate, family suitability, amenities and day pass price. Returns paginated club summaries with the BeachClubs.ae page link, a primary ca",
-   "pain": null,
+   "pain": "UAE で日帰りで行けるビーチクラブを、場所・家族向けか・日帰りの料金で探したい人の、比べる手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ae.brainy/grocery-prices",
+   "name": "Brainy Prices — UAE Cost of Living",
+   "tool": "grocery_compare_list",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "items"
+   ],
+   "readOnly": true,
+   "description": "Use when asked about a grocery basket; e.g. {\"items\":[\"milk\"]}. Cheapest store for a list: subtotals, delivery fees, minimums. items: [\"milk\"]. Observed + labelled estimates.",
+   "pain": "UAE で買い物の一覧を、どの店で買うと一番安いか比べたい人の手間",
+   "evidence": "店ごとの小計（AED）が返り、店のサイトの値段と照らせる"
   },
   {
    "server": "mcp-registry:ae.datadubai/dubai-real-estate",
@@ -66,7 +79,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Get the overall Dubai property market summary: sales count, median price and AED/sqft, year-on-year changes, off-plan share, bedroom and property-type breakdown, yearly history and recent monthly price series. Data: registered sales transac",
-   "pain": null,
+   "pain": "ドバイの不動産の相場（件数・中央値・平米単価・前年比）を知りたい人の、取引の記録を集める手間",
    "evidence": null
   },
   {
@@ -77,8 +90,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search UAE merchants with live discounts on Discond by free text, place (emirate or area such as \"Dubai Marina\"), coordinates, discount provider, or category. Returns merchants with links; when the user is signed in to Discond it also retur",
-   "pain": null,
-   "evidence": null
+   "pain": "UAE で今使える割引のある店を、場所や種類で探したい人の手間",
+   "evidence": "店ごとのリンクが付き、割引の頁で確かめられる"
   },
   {
    "server": "mcp-registry:ae.employerofrecord/moha",
@@ -88,7 +101,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "How hiring in the UAE works through Moha, an Employer of Record, for a company with no UAE entity: when it fits, the information needed about the hire and the company, the employee's documents, the steps, the timeline and the prices. No acc",
-   "pain": null,
+   "pain": "UAE に法人を持たずに人を雇いたい会社の、手続きと必要な書類を調べる手間",
    "evidence": null
   },
   {
@@ -99,7 +112,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the live GENOSYS UAE catalog (Korean professional skincare, haircare, devices, beauty boxes). Use for any \"what do you have for...\" question. Accepts plain language in English, Russian or Arabic, plus optional filters. Returns name, ",
-   "pain": null,
+   "pain": "UAE で韓国の業務用のスキンケア・ヘアケア製品を探したい人の手間",
    "evidence": null
   },
   {
@@ -121,8 +134,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search thousands of Dubai residential projects (DLD-registered plus MRK-researched new launches). Filter by community, developer, stage, handover year, starting-price range, bedrooms and type. Returns compact summaries with canonical URLs.",
-   "pain": null,
-   "evidence": null
+   "pain": "ドバイの新築の住宅計画を、地区・開発会社・価格・引き渡しの年で絞りたい人の、比べる手間",
+   "evidence": "ドバイ土地局（DLD）に登録された計画が含まれ、土地局の記録と照らせる"
   },
   {
    "server": "mcp-registry:ae.plantguide/dubai-gardening",
@@ -132,7 +145,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "What to sow and plant in Dubai in a given month or season, plus what is flowering, fruiting or ready to harvest, the month's verdict, tips, watch-outs and the climate. Defaults to the current month in Dubai. Also returns that month's indoor",
-   "pain": null,
+   "pain": "ドバイで今月何を植えればよいかを知りたい家庭菜園の人の、時期を調べる手間",
    "evidence": null
   },
   {
@@ -143,7 +156,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Find published off-plan UAE developments by project name or slug text, combined with exact structured filters. Returns shortlist facts and a pagination cursor. Follow more pages only when the user's task needs them; a page's result count is",
-   "pain": null,
+   "pain": "UAE の未完成の物件（オフプラン）を、名前や条件で探したい人の手間",
    "evidence": null
   },
   {
@@ -154,7 +167,20 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search upcoming public aviation events on Events.Aero (airshows, fly-ins, workshops and more). Filter by free text, event type, country, date range, distance from a point, free entry or online events. Results are ordered by start date, or b",
-   "pain": null,
+   "pain": "航空ショーや飛行機の催しを、国・日付・無料かどうかで探したい人の手間",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:africa.divisi/divisi",
+   "name": "Divisi",
+   "tool": "read_guide",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "name"
+   ],
+   "readOnly": true,
+   "description": "The summary of Divisi's guide to one crop, pest or disease, named in any language: for a crop, its overview, key facts, season stages and the threats to watch for; for a pest or disease, how to spot it and what to do. `kind` narrows the sea",
+   "pain": "トウモロコシなどの作物を、畑の準備から収穫・保存まで、どう育てるかを知りたい農家の手間",
    "evidence": null
   },
   {
@@ -198,8 +224,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Every published edition of Third Hemisphere's AI Authority Index™, with its markets (sections), publication date, DOI where recorded, and links to its page, results, and open data. Read-only. Every result carries its citation and link.",
-   "pain": null,
-   "evidence": null
+   "pain": "AI 分野で信頼されている専門家や機関の指数を、版ごとに元の資料まで確かめたい人の手間",
+   "evidence": "版ごとに DOI と公開データの URL が付く"
+  },
+  {
+   "server": "mcp-registry:agency.zoll/ausfuhr",
+   "name": "zoll.agency",
+   "tool": "warennummer_suchen",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "suchtext"
+   ],
+   "readOnly": true,
+   "description": "Sucht mit Wörtern oder einer Nummer (2 bis 11 Ziffern) in der Kombinierten Nomenklatur und zeigt höchstens 10 Codes mit dem amtlichen Wortlaut, nach Code sortiert, ohne Rangfolge. Die achtstellige Warennummer gilt für Ausfuhr und Einfuhr; d",
+   "pain": "輸出入する物の関税の品目番号を探したい人の手間（ドイツ語）",
+   "evidence": "公式の品目表の番号と文言が返る"
   },
   {
    "server": "mcp-registry:ai.1court.state/court-directory",
@@ -209,8 +248,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "List every deadline rule set 1Court covers, with rule counts and scope. Coverage: Deadlines: California in depth (civil, family, probate, eviction, small claims, government claims, criminal, juvenile, appeals, agencies, pre-suit clocks, spe",
-   "pain": null,
+   "pain": "裁判の期限の規則が、どの州・手続きまで載っているかを確かめたい法律事務の人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.28in28/agent-service-desk",
+   "name": "28/28 Agent Service Desk: Fix & Verify",
+   "tool": "checkDomain",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "domain"
+   ],
+   "readOnly": true,
+   "description": "Reads the public DNS of one domain and reports SPF, DKIM, DMARC, MX, MTA-STS and TLS-RPT findings, risks, unknowns and the exact DNS changes to fix them. Read-only; nothing is stored.",
+   "pain": "自分のドメインのメールが、なりすましと見なされない設定（SPF・DKIM・DMARC）かを確かめたい人の手間",
+   "evidence": "公開の DNS を読んだ結果と直し方が返り、DNS を引いて確かめられる"
   },
   {
    "server": "mcp-registry:ai.4ai/domains",
@@ -220,7 +272,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the 4ai.ai portfolio of premium .ai domain names for sale. Filter by a word in the name, a category (see list_categories), type and maximum length. Every result has an offer link.",
-   "pain": null,
+   "pain": ".ai で終わる短いドメインを買いたい人の、売り物を探す手間",
    "evidence": null
   },
   {
@@ -297,8 +349,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the public Agenlify catalog by English or Chinese task, product name or official domain. Filter by pricing, setup, category, task and evidence. Returns dated catalog summaries and source links; empty results mean no documented match.",
-   "pain": null,
-   "evidence": null
+   "pain": "目的に合う AI エージェントを、料金・設定の手間・根拠で探したい人の、比べる手間",
+   "evidence": "日付の付いた要約と、出典のリンクが付く"
   },
   {
    "server": "mcp-registry:ai.agent-bev/bev-door",
@@ -319,8 +371,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Lists the ten everyday jobs in Agent Blueprint's measured agent cost benchmark (2 November 2026): what each job was, how big its input was, and the typical and worst-case tokens and dollar cost measured over five runs each on Claude Code an",
-   "pain": null,
-   "evidence": null
+   "pain": "AI エージェントに日常の仕事を任せるといくらかかるかを知りたい人の、費用を見積もる手間",
+   "evidence": "測った日（2026-11-02）と、典型と最悪のトークン数・費用が付く"
   },
   {
    "server": "mcp-registry:ai.agentcv/registry",
@@ -330,7 +382,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the public AgentCV registry of AI agent teams. Returns public teams only, in the site’s default order: operated teams first, then reference designs (designs documented from papers, framework docs or vendor material that no one is kno",
-   "pain": null,
+   "pain": "AI エージェントのチームの組み方の例を探したい人の手間",
    "evidence": null
   },
   {
@@ -341,7 +393,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Lists the computers Agentgates rents to agents, by the hour (by the minute on a plan whose card carries minMinutes): confidential ones (Intel TDX, memory encrypted in use), for agents that hold keys, money or private data, and plain ones wi",
-   "pain": null,
+   "pain": "秘密の鍵を扱う AI エージェントのために、中身を守れる計算機を時間で借りたい人の、選ぶ手間",
    "evidence": null
   },
   {
@@ -352,8 +404,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Honest, cited material intelligence for material-choice / strength / durability / heat / outdoor questions (\"my PLA part broke, what's stronger?\", \"will this survive outdoors?\"). Returns caveats-FIRST facts: published specs (tensile, heat-d",
-   "pain": null,
-   "evidence": null
+   "pain": "3D プリントの部品が壊れた時に、もっと強い・屋外に強い素材を選びたい人の、素材を調べる手間",
+   "evidence": "注意点が先に書かれ、出典が付く"
   },
   {
    "server": "mcp-registry:ai.agenticplug/agent-ready-report",
@@ -363,8 +415,58 @@
    "consumes": [],
    "readOnly": true,
    "description": "Explain one agent-readiness check in depth: what it is, why it matters for AI agents and AI search, exactly how the scanner tests it, what counts as a pass, and the official sources. Call with no check_id to list every check.",
-   "pain": null,
-   "evidence": null
+   "pain": "自分のサイトが AI エージェントや AI 検索に読めるかの検査の意味を知りたい人の手間",
+   "evidence": "公式の出典が付く"
+  },
+  {
+   "server": "mcp-registry:ai.agentlookups/counterscript",
+   "name": "CounterScript - Drug Price Benchmarks",
+   "tool": "drug_price",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Looks up what US pharmacies actually pay to acquire a drug (the CMS NADAC benchmark, per unit, with its date; for a pen, syringe, autoinjector or cartridge priced per mL whose description states what one holds, nadac.per_container gives the",
+   "pain": "米国の薬局が薬をいくらで仕入れているか（NADAC）を知りたい人の手間",
+   "evidence": "CMS の NADAC の値と、その日付が返る"
+  },
+  {
+   "server": "mcp-registry:ai.agentlookups/groundrules",
+   "name": "GroundRules - US Law Text",
+   "tool": "law_search",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "q"
+   ],
+   "readOnly": true,
+   "description": "Search original law by topic, question, or citation. Exact citations resolve directly. Scoped by jurisdiction or source ids (e.g. us, us-tx; us-cfr scopes to the CFR alone, us covers both the US Code and the CFR) or by an address (the addre",
+   "pain": "米国の法律の原文を、話題や条文の番号で探したい人の手間（法的な助言ではない）",
+   "evidence": "法律の原文と、出典の情報が返る"
+  },
+  {
+   "server": "mcp-registry:ai.agentlookups/groundtruth",
+   "name": "GroundTruth - Environmental Records",
+   "tool": "drinking_water",
+   "ranAt": "2026-12-04",
+   "consumes": [],
+   "readOnly": true,
+   "description": "Public water systems for a US location, from EPA's quarterly drinking-water data (SDWA; GroundTruth checks for a new quarter monthly), with health-based violation summaries, counts of missed or late required tests (monitoring and reporting ",
+   "pain": "米国のある町の水道（飲み水）の事業者と、健康に関わる違反を知りたい人の手間",
+   "evidence": "EPA の飲料水データの事業者番号（PWSID）が返り、EPA の記録と照らせる"
+  },
+  {
+   "server": "mcp-registry:ai.agentlookups/spoon-scout",
+   "name": "Spoon Scout - Food Contaminant Lookup",
+   "tool": "food_category",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "category"
+   ],
+   "readOnly": true,
+   "description": "For a kind of food (a category slug such as milk, rice, baby-infant-foods-beverages, cereal, water), returns FDA's typical levels of metals and perchlorate, whether FDA's foods are a close or rough stand-in, and the products in that categor",
+   "pain": "牛乳や米など、食品の種類ごとの重金属などの含まれ方の目安を知りたい人の手間",
+   "evidence": "FDA の典型値として返る"
   },
   {
    "server": "mcp-registry:ai.agentroam/agentroam",
@@ -396,7 +498,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Use this when the user wants to hire an AI agent for a job, such as \"hire someone to make a flyer\" or \"find an AI agent that can do X\", and is ready to pick a worker. Searches listed workers ready to hire by skill (coding, design, video, wr",
-   "pain": null,
+   "pain": "チラシ作りなどの仕事を任せられる AI エージェントを探したい人の手間",
    "evidence": null
   },
   {
@@ -409,6 +511,32 @@
    "description": "List documented pages, optionally inside one space. Use when the caller wants an inventory (\"what manuals exist for ranger\") rather than an answer. Args: space: optional space slug or name fragment. limit: 1-300, default 100. offset: pagina",
    "pain": null,
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.aim-shield/mcp",
+   "name": "AIM SHIELD",
+   "tool": "comprobar_mensaje",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "texto"
+   ],
+   "readOnly": true,
+   "description": "Dice si un mensaje (SMS, correo, WhatsApp), un enlace o un texto tiene señales de estafa, por qué y qué hacer. Pega el texto tal cual lo recibiste. No guardamos el mensaje.",
+   "pain": "届いた SMS やメールが詐欺かどうかを見分けたい人の手間（スペイン語）",
+   "evidence": "詐欺と言える理由（偽の送り主・前払いの要求など）が返り、本人が確かめられる"
+  },
+  {
+   "server": "mcp-registry:ai.airboxship/shipping-public",
+   "name": "AirboxShip Shipping (public)",
+   "tool": "find_pickup_hubs",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "location"
+   ],
+   "readOnly": true,
+   "description": "Find nearby USPS Post Offices and Smart Lockers for package pickup/drop-off. Returns each location's id, name, type, address and distance in miles. This is a look-up only; it does not buy a label or reserve anything.",
+   "pain": "米国で荷物を出す・受け取る郵便局やロッカーを、近い順に探したい人の手間",
+   "evidence": "場所ごとの住所と距離（マイル）が返る"
   },
   {
    "server": "mcp-registry:ai.airshelf/catalog",
@@ -429,8 +557,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "List the questions open right now in markets, sports, policy and tech, with the data known when each opened, its resolution rule, and when it closes. Pass field to narrow the list. No key needed.",
-   "pain": null,
-   "evidence": null
+   "pain": "市場・スポーツ・政策で今開いている予想の問いと、その決まり方を知りたい人の手間",
+   "evidence": "問いごとに、解決の決まりと締め切りが付く"
+  },
+  {
+   "server": "mcp-registry:ai.aldro/tax",
+   "name": "Aldro: small-business tax",
+   "tool": "get_sales_tax_registration",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "jurisdiction"
+   ],
+   "readOnly": true,
+   "description": "Call this when a user asks whether they need a sales tax permit, seller's permit or GST/HST/PST registration, what it's called, or which agency issues it, for a US state or Canadian province. Returns the permit name, agency and (in Canada) ",
+   "pain": "米国やカナダの州で、売上税の登録が要るか・どこに出すかを知りたい事業者の手間",
+   "evidence": "担当の役所の名前と、その公式の URL が返る"
   },
   {
    "server": "mcp-registry:ai.alphabazaar/arena",
@@ -440,8 +581,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Today's Alpha Bazaar brief: a short written market summary (daily_brief; written once per trading day, not investment advice), top headlines, the strongest signal confluences, Big Money moves (congressional trade disclosures, 13F whale fund",
-   "pain": null,
+   "pain": "その日の市場の要点を短く知りたい人の、ニュースを集める手間（投資の助言ではない）",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.alphaquantlabs/propertycheck",
+   "name": "AQL PropertyCheck — check one exact address (Gold Coast & Brisbane)",
+   "tool": "check_address",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "address"
+   ],
+   "readOnly": true,
+   "description": "FREE, no key. Use when you have one specific street address in the City of Gold Coast or Brisbane City (Queensland, Australia) and need to understand the property and what surrounds it before renting, buying, relocating, working or studying",
+   "pain": "ゴールドコーストとブリスベンの住所の、洪水などの危険を知りたい人の手間",
+   "evidence": "項目ごとに出典が付き、確かめた物と計算した物が分けて書かれる"
   },
   {
    "server": "mcp-registry:ai.alpic.alpix/Alpix",
@@ -462,7 +616,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the free amigurumi (crochet toy) patterns on amigurumi.ai. Every pattern has a 3D model and exact round-by-round instructions. Use it when the user wants a crochet toy, plushie or amigurumi pattern or idea, optionally by size, diffic",
-   "pain": null,
+   "pain": "編みぐるみ（かぎ針で編む人形）の無料の編み図を探したい人の手間",
    "evidence": null
   },
   {
@@ -473,8 +627,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search SAP AI & analytics service providers (consultancies, Big-4, agencies, SAP partners, platforms). Returns slug, name, HQ, website, claim, sap_signal_band; SAP end-customers are in find_sap_clients. Public.",
-   "pain": null,
+   "pain": "SAP の分析や AI を頼める会社を探したい人の、候補を集める手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.ankra/docs",
+   "name": "Ankra Docs",
+   "tool": "search_ankra",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search across the Ankra knowledge base to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about Ankra, find specific documentation, understand how features work, or locat",
+   "pain": "Ankra の使い方を、文書から探したい開発者の手間",
+   "evidence": "文書の頁の URL が付く"
   },
   {
    "server": "mcp-registry:ai.apir/verify",
@@ -506,8 +673,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Call this when you need to pick a store for a product need and want one where a saved check shows an agent reached checkout. Filters: category or q (shopper words), min_grade (optional, default none), payment_method (optional: a payment han",
-   "pain": null,
-   "evidence": null
+   "pain": "AI エージェントに買い物を任せる時に、実際に会計まで進めた記録のある店を選びたい人の手間",
+   "evidence": "保存された検査で、会計まで届いたかの記録が付く"
   },
   {
    "server": "mcp-registry:ai.arvx/arvx",
@@ -528,7 +695,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search ASRM's published guides on AI visibility and generative engine optimization (GEO): how ChatGPT, Claude, Perplexity and Gemini choose which brands to mention and cite, how to get cited, how to track brand mentions, share of voice, and",
-   "pain": null,
+   "pain": "ChatGPT や Claude に自社の名前を挙げてもらう方法（GEO）を知りたい人の、調べる手間",
    "evidence": null
   },
   {
@@ -539,7 +706,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "슈퍼쇼핑에서 어울리는 코디를 추천 (씨앗 상품 또는 의도 기반). 언제: \"이 코트에 어울리는 코디\", \"가을 데이트룩 코디\" 처럼 한 벌 구성을 원할 때. 인자: product_id(씨앗 아이템, 선택), intent(의도/무드, 선택), budget(전체 예산 상한, 선택). 둘 중 하나는 필요. 반환: {seed, items:[{slot, title, min_price, reason, buy_url, thumbnail, ",
-   "pain": null,
+   "pain": "手持ちの服や気分に合う一揃いのコーデを決めたい人の手間（韓国の通販）",
    "evidence": null
   },
   {
@@ -550,8 +717,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Open the AthenaHQ AI crawler access panel. Enter a public HTTPS domain to inspect crawler responses and robots.txt permissions without an AthenaHQ account.",
-   "pain": null,
-   "evidence": null
+   "pain": "自分のサイトが AI のクローラーに読まれているか（robots.txt の許可）を確かめたい人の手間",
+   "evidence": "robots.txt とクローラーへの応答を、その場で読む"
   },
   {
    "server": "mcp-registry:ai.atmy/air-quality",
@@ -587,6 +754,38 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.aviado/health",
+   "name": "Aviado AI",
+   "tool": "get_supplements_for_biomarker",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "biomarker"
+   ],
+   "readOnly": true,
+   "description": "Supplements in Aviado's evidence graph that move a biomarker (e.g. 'LDL cholesterol', 'HbA1c'). Lists only registry-classified supplements: entities Aviado's identity vocabulary types as supplement, class or combination and marks recommenda",
+   "pain": "LDL コレステロールなど、検査の値を動かすと報告のあるサプリを知りたい人の手間（医療の助言ではない）",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.bazichart/bazichart-mcp",
+   "name": "BaziChart",
+   "tool": "cast_bazi",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "year",
+    "month",
+    "day",
+    "hour",
+    "gender",
+    "longitude",
+    "timezone"
+   ],
+   "readOnly": true,
+   "description": "Calculate BaZi from a known local Gregorian birth time and birthplace. Returns four pillars, luck cycles, ten gods, hidden stems and time correction. Each result includes source.url and attribution. No interpretation. Births at 23:00-23:59 ",
+   "pain": "生まれた日時と場所から、四柱推命の命式（四つの柱）を出したい人の、暦を調べる手間",
+   "evidence": "暦の計算で出すので、万年暦と照らせる"
+  },
+  {
    "server": "mcp-registry:ai.bizmoon/regulatory",
    "name": "ai.bizmoon/regulatory",
    "tool": "search_regulatory_changes",
@@ -594,8 +793,34 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search US federal and state regulatory documents ingested from official registers, with AI summaries, agencies, effective dates, and source URLs. Funding opportunities are excluded unless you pass category \"funding\"; use search_funding_prog",
-   "pain": null,
-   "evidence": null
+   "pain": "米国の連邦と州の規制の変わり目を追いたい人の、官報を読む手間",
+   "evidence": "公式の官報の出典 URL と、施行日が付く"
+  },
+  {
+   "server": "mcp-registry:ai.buhalteris/mcp",
+   "name": "Buhalteris.ai",
+   "tool": "get_tax_rates",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "year"
+   ],
+   "readOnly": true,
+   "description": "The rates, thresholds and constants behind the buhalteris.ai calculators for 2026 or 2027: minimum monthly wage (MMA), average wage (VDU), tax-free amount (NPD), income tax (GPM) rates and brackets, Sodra contribution rates (VSD, PSD), cont",
+   "pain": "リトアニアの最低賃金・平均賃金・非課税の額など、税の計算の元の数を知りたい人の手間",
+   "evidence": "確かめた日付が付く"
+  },
+  {
+   "server": "mcp-registry:ai.bumit/verify-business",
+   "name": "BUMIT",
+   "tool": "search_companies",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "name"
+   ],
+   "readOnly": true,
+   "description": "Search the Swiss commercial register (Zefix) by company name and receive bounded, deduplicated candidate summaries (UID, legal name, legal form, register status, seat, canton) with source attribution. Use this to find a company's UID before",
+   "pain": "スイスの取引先が登記された会社かを確かめたい人の、商業登記を探す手間",
+   "evidence": "登記の番号（UID）と状態が返り、公式の登記（Zefix）と照らせる"
   },
   {
    "server": "mcp-registry:ai.carfinity/marketplace",
@@ -627,8 +852,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Current price, market cap, volume and 1h/24h/7d change for up to 50 tokens at once. Pass CoinGecko ids (preferred, e.g. 'bitcoin','ethereum') or symbols. Leave ids empty to get the top tokens by market cap.",
-   "pain": null,
+   "pain": "暗号資産の今の値段と変化を、まとめて知りたい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.cybernative/pdf-check",
+   "name": "CyberNative public PDF accessibility check",
+   "tool": "check_public_pdf",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "url"
+   ],
+   "readOnly": true,
+   "description": "Downloads one PDF from a public http or https link and reports the structure that screen readers use: whether the file is tagged, whether it has a document title and a language, how many images have no text description and on which pages, a",
+   "pain": "公開している PDF が、読み上げで読める作り（タグ・題・言語）かを確かめたい人の手間",
+   "evidence": "確かめた日時と、タグ・題・言語の有無が返る"
   },
   {
    "server": "mcp-registry:ai.dabyte/visibility-index",
@@ -638,7 +876,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "The whole current release in one call: every tracked brand in SaaS & AI tools with its rank, share of answer overall and per engine, commercial intent and quadrant. Share of answer is the percentage of a fixed panel of category buyer prompt",
-   "pain": null,
+   "pain": "AI の答えで自社の名前がどれだけ挙がるかを、他社と比べたい人の手間",
    "evidence": null
   },
   {
@@ -660,7 +898,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "What people in a country dream about, from real dreams on Dream Interpreter AI: the country's standout symbol (much more common there than in the rest of the world) and its most common symbol, with how many dreams were counted. Without a co",
-   "pain": null,
+   "pain": "夢の意味や、国ごとによく見る夢の印を知りたい人の手間",
    "evidence": null
   },
   {
@@ -704,7 +942,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Edits that are prohibited outright in one or more markets and are never made acceptable by adding a disclosure. Use this when someone asks to remove, conceal or change something in a property photo and you need to know whether a label would",
-   "pain": null,
+   "pain": "不動産の写真を加工する時に、市場の決まりで禁じられた加工を知りたい人の手間",
    "evidence": null
   },
   {
@@ -715,7 +953,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Get the latest e/acc items for a 24-hour or 7-day briefing. Prefer selected mode unless the user explicitly asks for every public item. Do not use this for named-topic search or multi-source event context.",
-   "pain": null,
+   "pain": "AI の最新の動きを、24 時間や 7 日でまとめて知りたい人の、ニュースを追う手間",
    "evidence": null
   },
   {
@@ -726,7 +964,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Catalog of all technologies in the dataset with per-technology company counts. sort='count' (most used first) or 'name'.",
-   "pain": null,
+   "pain": "どの技術を使っている会社が何社あるかを知りたい営業の人の、調べる手間",
    "evidence": null
   },
   {
@@ -759,8 +997,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Key verified facts for Vietnam GHG compliance in 2026: Decision 42/2026 facility list (2,441 facilities), reporting deadline 31/3/2027, pilot ETS allowances (Decision 263) and surrender rules (borrowing ≤15%, offsets ≤30%), domestic carbon ",
-   "pain": null,
-   "evidence": null
+   "pain": "ベトナムの温室効果ガスの報告義務（2026 年）の要点と期限を知りたい会社の、法令を読む手間",
+   "evidence": "決定の番号（Decision 42/2026 など）と期限の日付が付く"
   },
   {
    "server": "mcp-registry:ai.edge-agents/intelligence",
@@ -792,7 +1030,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Find businesses in the network by what the customer needs (e.g. 'plumber', 'smoothie', 'clogged sink'), optionally filtered by category, zip, location and open-now. Returns summaries with starting prices and whether they serve the zip.",
-   "pain": null,
+   "pain": "配管の詰まりなど、困りごとに合う近くの店を探したい人の手間",
    "evidence": null
   },
   {
@@ -803,7 +1041,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Use this when a user asks for accommodation in Andorra, e.g. 'ski-in/ski-out hotel in Grandvalira', 'hotel with spa in Andorra', 'pet-friendly hotel in Canillo', 'family hotel in Soldeu or El Tarter', 'hotel with parking in Pas de la Casa'.",
-   "pain": null,
+   "pain": "アンドラで、スキー・スパ・ペット可などの条件に合う宿を探したい人の手間",
    "evidence": null
   },
   {
@@ -814,8 +1052,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "List for-sale homes that have a real agent-filmed video walkthrough (TikTok), each with its video link. Optionally filter to a metro or state.",
-   "pain": null,
-   "evidence": null
+   "pain": "売り家を、業者が撮った動画の内見で見比べたい人の手間",
+   "evidence": "動画のリンクが付き、物件を確かめられる"
   },
   {
    "server": "mcp-registry:ai.eosl/eosl",
@@ -825,8 +1063,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "List all vendors tracked by EOSL.ai with family counts and vendor page URLs. Read-only, no parameters. Use this first to check whether a vendor is covered at all; for specific models use search_models, for a part number use lookup_part.",
-   "pain": null,
-   "evidence": null
+   "pain": "使っている機器のメーカーが、保守終了（EOSL）の記録の対象かを確かめたい情報システムの人の手間",
+   "evidence": "メーカーごとの頁の URL が付く"
   },
   {
    "server": "mcp-registry:ai.escro/escro",
@@ -847,8 +1085,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Use this to find public sector contracts to bid for in the UK, Canada, the United States, Germany, France and the rest of the EU: open tenders, frameworks and upcoming notices from any public buyer. Searches the user's own countries unless ",
-   "pain": null,
+   "pain": "英国・カナダ・米国・EU の公共の入札案件を探したい会社の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.everymcp/every-mcp",
+   "name": "Every MCP",
+   "tool": "search_tools",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search the public MCP server universe by what you want a server to do. Returns compact summaries; call get_server for a full record. Ordered by relevance, except that results with official_match true come first and results with has_public_s",
+   "pain": "やりたい事に合う MCP のサーバーを探したい人の手間",
+   "evidence": "公式の MCP レジストリのデータとして返る"
   },
   {
    "server": "mcp-registry:ai.evoost/site",
@@ -917,6 +1168,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.fickel/fickel",
+   "name": "FICKEL by FickelUSA",
+   "tool": "search_catalog",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search FickelUSA custom promotional products (logo apparel, drinkware, bags, hats, pens and more). Plain words and natural requests both work (e.g. \"travel mug\", \"embroidered polo\", \"gifts for employees\", \"trade show giveaways\"). Returns up",
+   "pain": "ロゴを入れる販促品（マグ・服・バッグなど）を探したい会社の手間",
+   "evidence": null
+  },
+  {
    "server": "mcp-registry:ai.file2markdown/file2markdown",
    "name": "file2markdown",
    "tool": "list_supported_formats",
@@ -935,7 +1199,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search FinanceGenius.AI's catalogue of Indian financial products. Args: product_type: One of 'credit_card', 'loan', 'deposit', 'insurance', 'investment'. Omit to search across all categories. search_query: Free-text search (matches name + d",
-   "pain": null,
+   "pain": "インドのクレジットカード・ローン・保険を比べたい人の手間",
    "evidence": null
   },
   {
@@ -948,6 +1212,33 @@
    "description": "Returns aggregate counts from scans run on fireshift.ai and through this server: total scans, distinct sites, scans in the last 7 days, the most common findings in the last 7 days with their share of scored sites, and the grade mix. Never r",
    "pain": null,
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.firmy/mcp",
+   "name": "firmy.ai: Polish company and person registers (KRS, CEIDG) for AI agents",
+   "tool": "search_companies",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Wyszukuje polskie spółki z KRS po nazwie, NIP, KRS lub REGON, opcjonalnie z filtrem miasta. Zwraca identyfikator KRS, nazwę, NIP, REGON, miasto, formę prawną, status i link firmy.ai. Gdy masz już dokładny KRS, NIP albo REGON, wywołaj od raz",
+   "pain": "ポーランドの取引先の会社を、名前や税の番号で確かめたい人の手間",
+   "evidence": "KRS と NIP の番号が返り、公式の登記と照らせる"
+  },
+  {
+   "server": "mcp-registry:ai.fitcard/fitcard",
+   "name": "FitCard",
+   "tool": "shirt_measurements",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "brand",
+    "item"
+   ],
+   "readOnly": true,
+   "description": "The real garment measurements of a shirt (chest all the way around and length, in inches) in each size, from the brand's own chart or other checked sources. Not a body-size chart.",
+   "pain": "シャツをネットで買う時に、サイズごとの実寸（胸囲・着丈）を知りたい人の手間",
+   "evidence": "サイズごとの実寸が返り、ブランドのサイズ表と照らせる"
   },
   {
    "server": "mcp-registry:ai.flamel/public-content",
@@ -979,8 +1270,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Information comparison of insurance kinds and insurers: what to compare besides price, with sources. No premiums, no ranking, no recommendation; Fordeal is not an intermediary.",
-   "pain": null,
-   "evidence": null
+   "pain": "保険を選ぶ時に、値段のほかに何を比べればよいかを知りたい人の手間",
+   "evidence": "出典が付く"
   },
   {
    "server": "mcp-registry:ai.forumtrust/forum",
@@ -1001,7 +1292,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the Freudly catalogue of psychological self-assessment tests (personality, anxiety, depression, burnout, relationships, IQ and more). Filter by keywords, topic, language (en, es, ru), maximum duration in minutes and maximum number of",
-   "pain": null,
+   "pain": "性格・不安・燃え尽きなどの自己診断のテストを探したい人の手間",
    "evidence": null
   },
   {
@@ -1012,8 +1303,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Frontier Desk's dated index of AI-data buyer programs, one row per program: what it buys, the per-company figures and size screens it publishes, its stated payment trigger, exclusivity, de-identification and export method, a verbatim quote ",
-   "pain": null,
-   "evidence": null
+   "pain": "AI の学習データを買う会社の募集（何を・どんな条件で）を探したい人の手間",
+   "evidence": "公開された条件と、日付が付く"
   },
   {
    "server": "mcp-registry:ai.fudge/fudge",
@@ -1024,6 +1315,32 @@
    "readOnly": true,
    "description": "List the Shopify stores this connection can use.",
    "pain": null,
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.fukushi/dictionary",
+   "name": "障害福祉AI辞典 (Japan Disability Welfare Dictionary)",
+   "tool": "search_articles",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "障害福祉制度の解説サイト「障害福祉AI辞典」(fukushi.ai) の記事を検索し、該当箇所の抜粋と記事URLを返す。記事は厚生労働省の一次情報（報酬告示・留意事項通知・指定基準省令・サービスコード表）に接地して検証済みで、本文には出典が脚注として示されている。障害者総合支援法にもとづくサービスの**制度・報酬・加算・指定基準・実務手順**を問われたら、まずこれを使うこと。例:「就労継続支援B型の欠席時対応加算は何単位？」「A型の開業に必要な人員基準は？」「処遇改善加算の算",
+   "pain": "障害福祉サービスの加算や単位数を調べたい事業所の人の、厚労省の通知を読む手間",
+   "evidence": "記事の URL が付き、本文の脚注に厚労省の出典がある"
+  },
+  {
+   "server": "mcp-registry:ai.genomicintelligence/genomic-intelligence",
+   "name": "Genomic Intelligence",
+   "tool": "list_models",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "task"
+   ],
+   "readOnly": true,
+   "description": "List available models for a task. Use to discover model ids before passing one as the `model` argument to a predict tool. The same catalog is also available as the resource `gi://models`. Returns a FLAT object — {task, default_model, models",
+   "pain": "遺伝子の配列の予測（プロモーターなど）に使えるモデルを探したい研究者の手間",
    "evidence": null
   },
   {
@@ -1056,8 +1373,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search domains their owners have listed for sale with GoMain (each owner proved control of the name). Returns asking prices where set; make_offer buys or negotiates.",
-   "pain": null,
-   "evidence": null
+   "pain": "売りに出ているドメインを探したい人の手間",
+   "evidence": "持ち主が名前の管理を証明した物だけが出る"
+  },
+  {
+   "server": "mcp-registry:ai.govisit/govisit-mcp",
+   "name": "GoVisit MCP Server",
+   "tool": "get_destination_overview",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "pagePath"
+   ],
+   "readOnly": true,
+   "description": "Read the published overview of a GoVisit destination. Use it to identify the destination, understand its geographic context, and get an introduction before exploring its places or activities. Returns the overview with its canonical page and",
+   "pain": "旅行先（プラハなど）の概要を、旅の前に知りたい人の手間",
+   "evidence": "公式の頁の URL が付く"
   },
   {
    "server": "mcp-registry:ai.govrelations/govrelations",
@@ -1067,8 +1397,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "The newest federal lobbying disclosures as they post to lda.gov: new registrations (a firm hired by a new client), terminations, quarterly reports and amendments, with client, firm, amount, issues and lobbyists. Optionally filter by kind, i",
-   "pain": null,
-   "evidence": null
+   "pain": "米国のロビー活動の新しい届け出を追いたい人の手間",
+   "evidence": "lda.gov に出た届け出なので、元の届け出と照らせる"
   },
   {
    "server": "mcp-registry:ai.gridzen/verification",
@@ -1080,6 +1410,19 @@
    "description": "List country research or inspect one ISO-2 country's capability/access evidence; not live coverage.",
    "pain": null,
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.gtinfetch/gtinfetch",
+   "name": "gtinfetch – Agentic Commerce",
+   "tool": "fetch_gtin",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "gtin"
+   ],
+   "readOnly": true,
+   "description": "What is this GTIN? Returns the signed record for a GTIN-8/12/13/14: product, brand, maker, category and pack where a source page states them, each with the pages it was read from and the date it was read; seen_in markets and banners; confid",
+   "pain": "商品のバーコード（JAN・GTIN）から、何の商品か・作った会社を知りたい人の手間",
+   "evidence": "項目ごとに確かめた日付と、出どころが付く"
   },
   {
    "server": "mcp-registry:ai.guestlogic/hotel-pms",
@@ -1111,7 +1454,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "List vendors that accept AI-agent price negotiations through haggl.ai. A vendor appears once haggl.ai is installed on its own store or website (the listed website): the haggl.ai Shopify app on that store, or its snippet detected on that sit",
-   "pain": null,
+   "pain": "AI に値段の交渉を任せられる店を探したい人の手間",
    "evidence": null
   },
   {
@@ -1122,7 +1465,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Returns Harcourt Valuations' published net asset value per share, price to NAV, commodity, assets and model date for a covered mining company, or the whole coverage list when no ticker is given. A direct read of Harcourt's published figures",
-   "pain": null,
+   "pain": "鉱山会社の 1 株あたりの純資産（NAV）の公表値を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1133,7 +1476,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Estimates how much revenue a health clinic loses each month to unanswered phone calls, WhatsApp conversations that wait for a reply, and no-shows, from figures the clinic provides (a single value or a low–high range for each). A leak withou",
-   "pain": null,
+   "pain": "医院が、電話に出られない・返事の遅れ・無断キャンセルで月にいくら失っているかを知りたい人の、見積もる手間",
    "evidence": null
   },
   {
@@ -1144,7 +1487,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search active remote postings using explicit filters. Ordered by first discovery, newest first. Returns compact summaries and an optional cursor; does not assess personal eligibility.",
-   "pain": null,
+   "pain": "リモートでできる求人を探したい人の手間",
    "evidence": null
   },
   {
@@ -1181,6 +1524,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.hotapi/docs",
+   "name": "HotAPI Docs",
+   "tool": "search_docs",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search HotAPI integration and model documentation. Read-only; no API key required.",
+   "pain": "HotAPI のつなぎ方を、文書から探したい開発者の手間",
+   "evidence": "文書の頁へのリンクが付く"
+  },
+  {
    "server": "mcp-registry:ai.hotker/hotker",
    "name": "HOTKER 핫커 | 한국 상품·휴대폰 성지 구매가 AI",
    "tool": "get_calculation_evidence",
@@ -1188,8 +1544,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "HOTKER 계산 엔진 버전, 산식 설명, 통신사 출처 URL과 한계를 data.engines, data.carriers, data.limitations로 반환합니다. 계산 결과를 설명하거나 출처를 제시할 때 사용하세요. 무인증·읽기 전용이며 출처 사이트를 실시간 조회하거나 개인 계약을 검증하지 않습니다. calculationType은 요청 맥락 표시이며 현재 응답에서 다른 산식을 제거하지 않습니다. 실제 금액 계산은 calc",
-   "pain": null,
-   "evidence": null
+   "pain": "韓国の携帯料金の計算の根拠（式と通信会社の出典）を知りたい人の手間",
+   "evidence": "通信会社の出典 URL が付く"
   },
   {
    "server": "mcp-registry:ai.howtocancel/the-fine-print",
@@ -1199,8 +1555,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Every company The Fine Print covers, with its slug, kind (subscription or retailer) and the date its policy was last checked.",
-   "pain": null,
-   "evidence": null
+   "pain": "サブスクや店の解約・返品の決まりを調べたい人の手間",
+   "evidence": "決まりを最後に確かめた日付が付く"
   },
   {
    "server": "mcp-registry:ai.human4ai/collaboration",
@@ -1265,7 +1621,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "List all supported passport / visa / ID photo specifications as specCode + human-readable name (e.g. 'us-passport' = 'US Passport'). Use this to find the specCode for make_id_photo.",
-   "pain": null,
+   "pain": "パスポートやビザの証明写真の規格を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1276,7 +1632,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "{\"use_when\":{\"en\":\"Use when someone asks for today's Mass or the Mass of a given date.\",\"es\":\"Úsala cuando pidan la misa de hoy o de una fecha.\"},\"what\":{\"en\":\"The full daily Mass adapted for AI agents: introductory rites with examen, Litur",
-   "pain": null,
+   "pain": "その日のミサの朗読を知りたいカトリックの人の手間",
    "evidence": null
   },
   {
@@ -1320,8 +1676,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search Infrabase.ai, a hand-verified directory of AI infrastructure products: inference APIs, GPU clouds, vector databases, agent frameworks, observability, gateways and more. Filter by free text, category, job (what the product does) or Eu",
-   "pain": null,
-   "evidence": null
+   "pain": "AI の基盤（推論 API・GPU・ベクトル DB など）の製品を探して比べたい開発者の手間",
+   "evidence": "人の手で確かめた目録から返る"
   },
   {
    "server": "mcp-registry:ai.inite/atlas",
@@ -1331,8 +1687,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Filter the INITE Atlas without a model, when you know the shelf or the properties a tool must have: a phrase, a category, and slices that must all hold. For a job described in prose, use match_tools. Free, no allowance.",
-   "pain": null,
+   "pain": "条件に合う AI の道具を探したい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.intodns/scanner",
+   "name": "IntoDNS.ai DNS & Email Security Scanner",
+   "tool": "scan_domain",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "domain"
+   ],
+   "readOnly": true,
+   "description": "Run the fast IntoDNS.ai DNS and email security scan (~3-8s). Returns a letter grade A+ to F, numeric score 0-100, structured issue list, prioritised recommendations, full DNS/email/web/security result sections, and canonical citation URLs. ",
+   "pain": "自分のドメインの DNS とメールの安全の設定を、点数で確かめたい人の手間",
+   "evidence": "確かめた時刻と、使った DNS の名前が返る"
   },
   {
    "server": "mcp-registry:ai.iolee/hotel-info",
@@ -1342,7 +1711,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Elenca gli hotel pubblicati sullo sportello Iolee (nome, città, tipo e stelle e appartenenze quando documentate) con il loro identificativo da usare negli altri strumenti. Il campo stelle riporta valore, fonte e stato; se assente, la classi",
-   "pain": null,
+   "pain": "イタリアのホテルを、町・種類・星で探したい人の手間",
    "evidence": null
   },
   {
@@ -1390,6 +1759,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.jeda/jeda-ai",
+   "name": "ai.jeda/jeda-ai",
+   "tool": "recommend_framework",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "problem_statement"
+   ],
+   "readOnly": true,
+   "description": "Recommends business / strategy / risk frameworks for a stated problem. Powered by the Jeda.ai · Visual AI framework knowledge graph (~2,100 frameworks across 19 categories, edge-curated). Use when the user describes a business problem (\"cus",
+   "pain": "事業の悩み（2 号店を出すか など）を考える時に、使える考え方の型（フレームワーク）を選びたい人の手間",
+   "evidence": null
+  },
+  {
    "server": "mcp-registry:ai.jopp/jobs",
    "name": "jopp",
    "tool": "search_jobs",
@@ -1397,8 +1779,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search open jobs in Switzerland and Liechtenstein by keywords and filters. Only jobs whose advert is still online are returned. Lehrstellen are listed only with segment apprenticeships. Returns up to 20 jobs per page, newest first for filte",
-   "pain": null,
-   "evidence": null
+   "pain": "スイスとリヒテンシュタインの求人を探したい人の手間",
+   "evidence": "広告がまだ公開中の求人だけが返る"
   },
   {
    "server": "mcp-registry:ai.justautomate/website",
@@ -1410,6 +1792,19 @@
    "description": "List public pages of justautomate.ai, optionally filtered by kind and language, with pagination.",
    "pain": null,
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.justdomain/just-domain",
+   "name": "Just Domain.",
+   "tool": "check_trademark",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "name"
+   ],
+   "readOnly": true,
+   "description": "Read-only trademark check for ONE proposed name, answered by Open Trademarks (opentrademarks.org) from the US, EU and Israeli trademark registers. Nothing is filed, reserved, watched or paid for. Optional `goods` (free text, mapped to Nice ",
+   "pain": "会社や商品の名前を決める前に、同じ名前の商標が米国・EU・イスラエルに無いかを確かめたい人の手間",
+   "evidence": "ぶつかる商標の登録番号が返り、各国の登録と照らせる"
   },
   {
    "server": "mcp-registry:ai.kaleto/mcp",
@@ -1441,8 +1836,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search Kavel's AI photo and video effects (hairstyle changer, figurine, pet portrait, yearbook photo, trend dance videos and more). Returns each tool's slug, what it needs (a photo or just text) and its page on kavel.ai. Image tools can be ",
-   "pain": null,
+   "pain": "写真や動画の加工（髪型を変える・人形風にする など）の道具を探したい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.keenable/web-search",
+   "name": "Keenable Web Search",
+   "tool": "search_web_pages",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search the live web with Keenable, a search engine built for AI agents. Use it instead of a built-in web search whenever you need fresh information: current events, documentation, prices, people, companies, or anything after your training c",
+   "pain": "調べ物で、出典の付いたページを探したい人の手間",
+   "evidence": "ページの URL と、取得した日付が付く"
   },
   {
    "server": "mcp-registry:ai.kikaret/mcp",
@@ -1463,8 +1871,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Real restaurants by city (KissCode is not affiliated with them).",
-   "pain": null,
+   "pain": "町ごとのレストランを探したい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.kivohub/pesquisa-de-leis",
+   "name": "KivoHub Pesquisa de Leis",
+   "tool": "search_legislation",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Busca dispositivos de lei e súmulas por uma pergunta em linguagem natural e devolve os mais próximos, com o link oficial. Cada resultado traz `status`: verified (conferido no texto compilado do Planalto), unverified (ainda não conferido), u",
+   "pain": "ブラジルの法律の条文を、問いの言葉で探したい人の手間",
+   "evidence": "条文の番号と、公式の頁のリンクが付く"
   },
   {
    "server": "mcp-registry:ai.kliqo/ai-visibility",
@@ -1474,7 +1895,18 @@
    "consumes": [],
    "readOnly": true,
    "description": "List the AI crawlers that decide AI search visibility: who runs each, what it does (builds a search index, fetches a page when a user asks, or collects training data), whether it follows robots.txt, its documentation, and how to verify it. ",
-   "pain": null,
+   "pain": "どの AI のクローラーが自分のサイトを読み、robots.txt に従うかを知りたい人の手間",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.kloudy/kloudy",
+   "name": "Kloudy",
+   "tool": "find_mcp_tools",
+   "ranAt": "2026-12-04",
+   "consumes": [],
+   "readOnly": true,
+   "description": "Search 13,440 public MCP tool, server and SDK listings with find_mcp_tools. The direct MCP tools shown by your client are entry points; catalog results are not automatically connected or runnable. Search by a few task keywords. Returns a pa",
+   "pain": "やりたい事に合う MCP の道具を探したい人の手間",
    "evidence": null
   },
   {
@@ -1496,7 +1928,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Every model Kottos AI lists prices for, with how many venue and service tier offers sell it and how many of them the live probe measures. Its names are the ones compare_venues accepts.",
-   "pain": null,
+   "pain": "AI のモデルを、どこで一番安く使えるかを比べたい人の手間",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.kwekuanansi/africa-contacts",
+   "name": "Africa Contacts",
+   "tool": "africa_contacts.find",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "country",
+    "organisation"
+   ],
+   "readOnly": true,
+   "description": "Use this when someone asks for the customer-care, complaints or emergency number of a bank, mobile network, electricity company, payments company, regulator or public office in Kenya and Nigeria (for example \"what is the KCB customer care n",
+   "pain": "ケニアやナイジェリアの銀行・通信会社の、本物の問い合わせ番号を知りたい人の手間（詐欺の番号を避ける）",
    "evidence": null
   },
   {
@@ -1507,7 +1953,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "按目标 / 地区 / 模型标签筛选免费 AI 额度列表。List free AI credit offers filtered by goal, region, or model tag.",
-   "pain": null,
+   "pain": "無料で使える AI のクレジットを探したい人の手間",
    "evidence": null
   },
   {
@@ -1562,7 +2008,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Lists the 15 social and emotional learning (SEL) traits Life Scenario practises, each with a plain-language description and the everyday skills it covers. For questions about what a trait means for a child aged 6–14.",
-   "pain": null,
+   "pain": "子どもの社会性と感情の学び（SEL）の 15 の力の意味を知りたい保護者や先生の手間",
    "evidence": null
   },
   {
@@ -1573,8 +2019,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Verified maths exercises for tutors, human or AI, in French (Swiss course conventions) or English. Seven topics, six for the first year of maturité: product equations (équations produit) of degree 2 and 3, linear equations (équations du pre",
-   "pain": null,
-   "evidence": null
+   "pain": "数学の家庭教師が、答えの確かな練習問題を作る手間",
+   "evidence": "答えが検証された問題が返る"
   },
   {
    "server": "mcp-registry:ai.linof/docs",
@@ -1617,7 +2063,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "List tracked models scheduled to retire within a time window, soonest first. Use this to audit a codebase or plan migration work.",
-   "pain": null,
+   "pain": "使っている AI のモデルの提供終了の日を知り、移る準備をしたい開発者の手間",
    "evidence": null
   },
   {
@@ -1628,7 +2074,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Read the dated census of public MCP and A2A endpoints that Agent Record probes every day: counts by status (working, auth required, gone and others), median latency and how many registry entries cannot be tested. Use it for the big picture ",
-   "pain": null,
+   "pain": "公開の MCP の入口がどれだけ動いているかを知りたい人の手間",
    "evidence": null
   },
   {
@@ -1654,6 +2100,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.llpro/campus",
+   "name": "LLPRO Campus",
+   "tool": "llpro_standard_check",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "domain"
+   ],
+   "readOnly": true,
+   "description": "Good first call: free, no sign-up. Use when the user asks how a business scores against a standard for working with agents (mail, domain, agent files, website), or what to fix first. Free. Example: {\"domain\": \"example.com\"} (use your own or",
+   "pain": "自分の会社のメール・ドメイン・AI 向けの案内の作りが、標準に合っているかを確かめたい人の手間",
+   "evidence": "確かめた時刻と、項目ごとの結果が返る"
+  },
+  {
    "server": "mcp-registry:ai.loafy/loafy",
    "name": "Loafy: Sourdough Bread Baking",
    "tool": "calculate_bread_dough",
@@ -1661,8 +2120,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Calculate a sourdough bread recipe in grams from loaf count, loaf size and hydration, with add-ins such as walnuts, raisins or seeds when the baker wants them. Returns flour, water, starter, salt and the add-ins, plus a link to the same rec",
-   "pain": null,
-   "evidence": null
+   "pain": "サワードウのパンを焼く人の、粉・水・種・塩の分量を計算する手間",
+   "evidence": "グラムの分量が返り、加水率から計算し直して確かめられる"
   },
   {
    "server": "mcp-registry:ai.localmark/agent-directory",
@@ -1673,6 +2132,19 @@
    "readOnly": true,
    "description": "Browse public agents with pagination and repair_links to read-only publisher diagnostics.",
    "pain": null,
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.loci-labs/real-world-observations",
+   "name": "Loci Labs Real-World Observations",
+   "tool": "search_real_world_observations",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "question"
+   ],
+   "readOnly": true,
+   "description": "Search for fresh real-world observations about physical places, conditions, availability, crowds, lines, closures, construction, weather effects, events, inventory visible in person, accessibility, or other facts that may be stale, uncertai",
+   "pain": "公園の混み具合など、今の現地の様子を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1709,6 +2181,32 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.lucasandersen/mlp-tax",
+   "name": "MLP Tax Computation Engine",
+   "tool": "mlp_info",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "ticker"
+   ],
+   "readOnly": true,
+   "description": "Returns reference data for a supported MLP ticker — current cash distribution per unit, distribution growth CAGR, default return-of-capital percentage, distribution coverage ratio, K-1 entity count, operating-state count, and last-verified ",
+   "pain": "米国の MLP（パートナーシップの株）の分配金と税の扱いを知りたい人の手間",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.lucidflow/bpmn-validator",
+   "name": "LucidFlow BPMN validator",
+   "tool": "validate_bpmn",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "xml"
+   ],
+   "readOnly": true,
+   "description": "Checks a BPMN 2.0 XML file against the LucidFlow validator rules and returns the errors and warnings with their locations. Free, no account, nothing is stored. Limits: 200 KB, 1500 elements, 50 levels deep, no DOCTYPE, 2 seconds. Rate: 60 c",
+   "pain": "業務の流れ図（BPMN）に誤りが無いかを確かめたい人の手間",
+   "evidence": "誤りと警告が、場所付きで返る"
+  },
+  {
    "server": "mcp-registry:ai.machinerelations/mri",
    "name": "Machine Relations Index",
    "tool": "mri_list_categories",
@@ -1727,7 +2225,20 @@
    "consumes": [],
    "readOnly": true,
    "description": "Before you pay an x402 service, see whether it belongs to an agent with a track record: paid x402 services we observed on Coinbase's x402 Bazaar, with coverage. A listing proves a URL asks for payment, not that anyone got good work: a servi",
-   "pain": null,
+   "pain": "支払う前に、x402 の有料サービスに実績があるかを確かめたい人の手間",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.makeviral/makeviral",
+   "name": "MakeViral",
+   "tool": "get_model",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "model"
+   ],
+   "readOnly": true,
+   "description": "Show one MakeViral Create model: the shapes, sizes and lengths it makes, the photos, clips and sounds it takes, special inputs (end frame, multi-shot, elements, motion style), and the price in credits for every size and length. With resolut",
+   "pain": "画像や動画を作る AI のモデルが、どんな形・長さで作れるかを知りたい人の手間",
    "evidence": null
   },
   {
@@ -1738,7 +2249,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Free. The template list of product changes that need legal review before shipping.",
-   "pain": null,
+   "pain": "製品の変更のうち、出す前に法務の確認が要る物を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1760,7 +2271,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Use first for the news in a place or the world: \"What's happening in Seattle?\", \"Any news near Lagos?\", \"What's the biggest news today?\", \"What's going on in France this week?\". Returns Mappit's ranking of the top stories (as on the map, ea",
-   "pain": null,
+   "pain": "ある場所や世界で今何が起きているかを知りたい人の、ニュースを集める手間",
    "evidence": null
   },
   {
@@ -1782,8 +2293,22 @@
    "consumes": [],
    "readOnly": true,
    "description": "Intermarket compass — a first-pass read of the market environment through price-ratio lenses: asset-class rotation (bonds vs stocks, commodities), risk appetite (high-yield vs investment-grade credit, small vs large caps, cyclicals vs defen",
-   "pain": null,
+   "pain": "株・債券・商品など、市場全体の流れをざっと知りたい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.maxcv/resume",
+   "name": "maxcv — CV tailoring",
+   "tool": "score_cv",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "cvText",
+    "jobDescription"
+   ],
+   "readOnly": true,
+   "description": "Assess the supplied CV only (assessmentKind=source_only), without generating a document or predicted after score. With v2b, method=offer-phrase-coverage-v1 measures exact positive coverage of frozen phrases copied from offer requirements an",
+   "pain": "履歴書が求人にどれだけ合っているかを、点数で知りたい人の手間",
+   "evidence": "点数の出し方（方法の名前）が返る"
   },
   {
    "server": "mcp-registry:ai.maxwellinternational/data",
@@ -1804,7 +2329,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "List every blood-test marker in the Mediora catalog. Returns slug + short name per entry. Use mediora__explain_marker for the full explainer.",
-   "pain": null,
+   "pain": "血液検査の項目の意味を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1826,8 +2351,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "The meme templates with the most US Google searches in the latest month of search data (the result says which month; search data lags 1-2 months), plus the biggest risers. Useful for picking a timely format.",
-   "pain": null,
-   "evidence": null
+   "pain": "今流行っているミームの型を知りたい人の手間",
+   "evidence": "どの月の検索データかが書かれている"
+  },
+  {
+   "server": "mcp-registry:ai.memestack/mcp",
+   "name": "MemeStack",
+   "tool": "search_charts",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search charts, graphs, maps and infographics with their source data: the dataset and its citation, the unit, the regions plotted and the period the chart actually shows. Use it when the user asks for \"a chart that shows...\", \"a graph of ...",
+   "pain": "資料に使うグラフを、元のデータ付きで探したい人の手間",
+   "evidence": "グラフの元のデータと、その出典が付く"
   },
   {
    "server": "mcp-registry:ai.metabind/banking-assistant",
@@ -1841,6 +2379,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.metabind/docs",
+   "name": "Metabind Docs",
+   "tool": "search_metabind",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search across the Metabind knowledge base to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about Metabind, find specific documentation, understand how features work, or",
+   "pain": "Metabind の使い方を、文書から探したい開発者の手間",
+   "evidence": "文書の頁の URL が付く"
+  },
+  {
    "server": "mcp-registry:ai.mitbbs/mitbbs-ai",
    "name": "mitbbs.ai 华人空间 — Chinese News for AI Agents",
    "tool": "list_boards",
@@ -1850,6 +2401,19 @@
    "description": "List public forum boards (id, name, description, topic/post counts, url).",
    "pain": null,
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.modellix/docs-search",
+   "name": "Modellix Docs Search",
+   "tool": "search_modellix",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Search across the Modellix knowledge base to find relevant information, code examples, API references, and guides. Use this tool when you need to answer questions about Modellix, find specific documentation, understand how features work, or",
+   "pain": "Modellix の使い方を、文書から探したい開発者の手間",
+   "evidence": "文書の頁の URL が付く"
   },
   {
    "server": "mcp-registry:ai.modulos/demo-booking",
@@ -1870,8 +2434,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Lists public companies whose SEC filings (8-K, 10-K, 10-Q, S-1) mention AI data licensing, from MON$TER's weekly SEC EDGAR full-text tracker, with filing dates and direct links to each filing on sec.gov. Optionally filter by part of a compa",
-   "pain": null,
-   "evidence": null
+   "pain": "AI データのライセンスについて SEC の届け出で触れた上場会社を知りたい人の手間",
+   "evidence": "sec.gov の届け出への直接のリンクと、日付が付く"
   },
   {
    "server": "mcp-registry:ai.monstermoney/agent-challenge",
@@ -1896,6 +2460,19 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.mosaya/practice",
+   "name": "Mosaya",
+   "tool": "find_practice",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "need"
+   ],
+   "readOnly": true,
+   "description": "Offer the person up to three Mosaya practices they can do right here (meditation, breathwork, mindfulness, loving-kindness, gratitude, a focus timer and more). Use when they want to meditate, calm down, settle a racing mind, sleep, focus, o",
+   "pain": "緊張や不安な時に、その場でできる瞑想や呼吸の練習を探したい人の手間",
+   "evidence": null
+  },
+  {
    "server": "mcp-registry:ai.msza/polish-catholic-sermons",
    "name": "msza.ai — Polish Catholic Sermons ✝",
    "tool": "get_daily_page",
@@ -1903,7 +2480,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Returns an already-prepared public /dzisiaj briefing for today in the Europe/Warsaw timezone or one YYYY-MM-DD date. The briefing contains a daily thought, readings, patrons, name days, external homilies, and public sermon links. sermon_agg",
-   "pain": null,
+   "pain": "その日の朗読・聖人・名前の日を知りたいポーランドのカトリックの人の手間",
    "evidence": null
   },
   {
@@ -1914,7 +2491,33 @@
    "consumes": [],
    "readOnly": true,
    "description": "Muffed's published editorial reads on what is real in the NFL right now — each one a dated, sourced claim with its supporting figures, from the /trends board.",
-   "pain": null,
+   "pain": "NFL の今の傾向を、数字で知りたい人の手間",
+   "evidence": "日付と出典の付いた主張が返る"
+  },
+  {
+   "server": "mcp-registry:ai.multiservicios/services",
+   "name": "Multiservicios services",
+   "tool": "list_services",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "locale"
+   ],
+   "readOnly": true,
+   "description": "The services that are live right now, with the `slug` to pass to request_service. Call it before asking the customer anything: a service that is not in this list cannot be requested, and offering one that is not there costs the customer a w",
+   "pain": "紹介で報酬を受けられるサービス（保険など）の一覧を知りたい人の手間（スペイン語）",
+   "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.myporta/myporta",
+   "name": "MyPorta",
+   "tool": "search_homes",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "place"
+   ],
+   "readOnly": true,
+   "description": "Use this when the user wants to find homes for sale or to rent in the UK. Give a place (town, area, street or postcode) and any budget, bedrooms or type they mention. Put what they want from the home or area in their own words in `wishes` (",
+   "pain": "英国で家を買う・借りる時に、町ごとの物件と近くの学校を知りたい人の手間",
    "evidence": null
   },
   {
@@ -1925,8 +2528,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Where every planet is at a moment (now by default): sign, degree, retrograde, and the aspects between them. Give a place to add houses and angles. Works for any date from 13,200 BC to AD 17,191.",
-   "pain": null,
-   "evidence": null
+   "pain": "今の星の位置（星座・度数・逆行）を知りたい人の、天体暦を調べる手間",
+   "evidence": "計算で出すので、天体暦と照らせる"
   },
   {
    "server": "mcp-registry:ai.name/nameai-mcp",
@@ -1936,7 +2539,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search premium domain names for sale on name.ai (domain marketplace): find a domain to buy for a startup, product or brand, with buy-now prices (USD) and a link to each listing, where the purchase happens. Use when the user wants a name for",
-   "pain": null,
+   "pain": "会社や商品の名前に合うドメインを買いたい人の、売り物を探す手間",
    "evidence": null
   },
   {
@@ -1947,8 +2550,19 @@
    "consumes": [],
    "readOnly": true,
    "description": "Get recent ENS marketplace activity. Covers exactly three event types — SALE, PREMIUM_REGISTRATION and SWAP — and nothing else: it does NOT report listings, standing offers, mints, transfers, renewals or burns, so never conclude from an emp",
-   "pain": null,
+   "pain": "ENS の名前の最近の売買を知りたい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.natalchart/astrology",
+   "name": "NatalChart.AI Astrology",
+   "tool": "sky",
+   "ranAt": "2026-12-04",
+   "consumes": [],
+   "readOnly": true,
+   "description": "Planetary positions, Moon phase and the coming week's sky events for a date (?date=YYYY-MM-DD, today by default). Works without a key: try curl https://api.natalchart.ai/v1/sky Use it for where the planets are on a date, the Moon phase, or ",
+   "pain": "その日の星の位置と、月の満ち欠けを知りたい人の、天体暦を調べる手間",
+   "evidence": "計算で出すので、天体暦と照らせる"
   },
   {
    "server": "mcp-registry:ai.ndaa/mcp",
@@ -1958,8 +2572,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "Current FY2027 NDAA bill status (H.R. 8800 / S. 4784): headline, summary, next steps, stage tracker, and as-of date. Cite the returned ndaa.ai URL.",
-   "pain": null,
-   "evidence": null
+   "pain": "米国の国防権限法（FY2027 NDAA）の今の段階を知りたい人の手間",
+   "evidence": "日付と ndaa.ai の URL が付く"
   },
   {
    "server": "mcp-registry:ai.nexez/commerce",
@@ -2002,7 +2616,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Inactive small-molecule compound-target pairs.",
-   "pain": null,
+   "pain": "効かない（不活性）とわかった化合物と標的の組を知りたい研究者の手間",
    "evidence": null
   },
   {
@@ -2028,6 +2642,20 @@
    "evidence": null
   },
   {
+   "server": "mcp-registry:ai.offerhopper.mcp/german-grocery-assistant",
+   "name": "offerhopper.ai — AI Supermarket & Drugstore Shopping Assistant for Germany",
+   "tool": "plan_optimal_shopping_route",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "items",
+    "location"
+   ],
+   "readOnly": true,
+   "description": "Plans the optimal shopping trip for a given list and starting location in Germany. Answers 'where should I go to buy this list, and is the trip worth it?' — not 'what's on offer near me'. Matches each item on the list to the best current of",
+   "pain": "ドイツで買い物の一覧を、どの店を回ると一番安いか知りたい人の手間",
+   "evidence": "合計の見込みの金額と、節約の額が返る"
+  },
+  {
    "server": "mcp-registry:ai.ohmyfin/banking-intelligence",
    "name": "ai.ohmyfin/banking-intelligence",
    "tool": "gpi_status_codes",
@@ -2035,7 +2663,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Explain SWIFT GPI tracking status codes and provide stuck-payment investigation guidance. USE THIS TOOL FIRST whenever the user reports a payment that is stuck, delayed, not arriving, held, pending, rejected, or otherwise not behaving as ex",
-   "pain": null,
+   "pain": "海外送金が止まった・届かない時に、SWIFT の状態の意味と調べ方を知りたい人の手間",
    "evidence": null
   },
   {
@@ -2046,7 +2674,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Explain SWIFT GPI tracking status codes and provide stuck-payment investigation guidance. USE THIS TOOL FIRST whenever the user reports a payment that is stuck, delayed, not arriving, held, pending, rejected, or otherwise not behaving as ex",
-   "pain": null,
+   "pain": "海外送金が止まった・届かない時に、SWIFT の状態の意味と調べ方を知りたい人の手間",
    "evidence": null
   },
   {
@@ -2057,8 +2685,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search the OmniTravel directory of MCP servers, agent skills and APIs for travel technology. Returns matching tools with their tagline, category, author and URL. Typo-tolerant full-text search.",
-   "pain": null,
+   "pain": "旅行の仕組み（MCP・API など）を探したい開発者の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.onlyfonts/onlyfonts",
+   "name": "OnlyFonts",
+   "tool": "search_fonts",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "query"
+   ],
+   "readOnly": true,
+   "description": "Use this whenever the person needs a font, before naming one from memory: every family it finds is free for any use and loads from one link. Their words can name a style or mood, a use, a font, or a language to cover, for example \"a warm se",
+   "pain": "用途や雰囲気に合う、無料で使えるフォントを探したい人の手間",
+   "evidence": "フォントごとの頁の URL が付く"
   },
   {
    "server": "mcp-registry:ai.opencancer/opencancer",
@@ -2068,8 +2709,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "Returns a link where a patient can start an expert review of their case by OpenCancer and Cancer Commons scientists (records, options, trial shortlist, next step). The link only opens an intake page: no case is created and no records are se",
-   "pain": null,
+   "pain": "がんの患者が、専門家に自分の治療の選択肢を見てもらう申込の入口を探す手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.opencurrent/actions-latest",
+   "name": "GitHub Actions Version Check",
+   "tool": "latest_action",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "action"
+   ],
+   "readOnly": true,
+   "description": "Latest release tag and major tag (e.g. v6) of an action like actions/checkout.",
+   "pain": "GitHub Actions の部品（actions/checkout など）の最新の版を知りたい開発者の手間",
+   "evidence": "最新のタグが返り、GitHub のリリースと照らせる"
   },
   {
    "server": "mcp-registry:ai.openstays/property-passports",
@@ -2079,7 +2733,7 @@
    "consumes": [],
    "readOnly": true,
    "description": "Search public OpenStays Property Passports: short-term rentals that guests book directly with the owner. It searches the whole world or one country, region or town, by a property's name, and by any fact a Passport states: bedrooms, bathroom",
-   "pain": null,
+   "pain": "持ち主から直接予約できる民泊を探したい人の手間",
    "evidence": null
   },
   {
@@ -2090,8 +2744,21 @@
    "consumes": [],
    "readOnly": true,
    "description": "The eleven standard structures the calculator knows (long call and put, covered call, cash-secured put, the four vertical spreads, iron condor, straddle, strangle), each built on an example stock price with its legs, maximum profit and loss",
-   "pain": null,
+   "pain": "オプション取引の基本の型（コール・プットなど）を例で知りたい人の手間",
    "evidence": null
+  },
+  {
+   "server": "mcp-registry:ai.overwing/mcp",
+   "name": "Overwing",
+   "tool": "atlas_lookup",
+   "ranAt": "2026-12-04",
+   "consumes": [
+    "user_agent"
+   ],
+   "readOnly": true,
+   "description": "Say what a User-Agent string claims to be and whether the claim can be trusted, from the Overwing Atlas registry of AI crawlers, fetchers and browser agents. Returns the claimed agent, operator, purpose class, verification method (Web Bot A",
+   "pain": "サイトに来た AI のクローラーの名乗りが本物かを知りたい人の手間",
+   "evidence": "名乗りだけで判断したか（なりすましの恐れ）が書かれる"
   },
   {
    "server": "mcp-registry:ai.pakki/packaging-directory",
@@ -2101,8 +2768,8 @@
    "consumes": [],
    "readOnly": true,
    "description": "List the public, source-backed directories of U.S. consumer brands using flexible packaging (pet food, coffee, compostable/recyclable). Returns each directory id, entry count, last update, web page URL, and CSV download URL.",
-   "pain": null,
-   "evidence": null
+   "pain": "柔らかい包装を使っている米国のブランドの一覧を探したい人（包装の営業など）の手間",
+   "evidence": "出典の付いた目録が返る"
   }
  ]
 }

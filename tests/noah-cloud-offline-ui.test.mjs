@@ -282,3 +282,33 @@ void test('the Noah frame shows the tiger offline, can return to the loaded page
   assert.equal(wrapper().props.style.display, 'contents');
   assert.equal(page.find('button', 'tiger').length, 0);
 });
+
+// 2026-12-05: Eve で作った本人用の Agent（main の #199・#200）の画面でも、圏外の依頼は送信待ちになり、その Agent の ID を付けて送る。
+void test('a personal Agent request made offline waits under that Agent and is sent with its personalAgentId when back online', async () => {
+  const personalId = 'b535ad77-8070-4019-9ed6-ba9ba224cd03', server = cloud(), reads = [];
+  const answer = server.handle;
+  server.handle = request => { if (request.method === 'GET') reads.push(new URL(request.url, 'https://noah.test').searchParams.get('personalAgentId')); return answer(request); };
+  const t = tab(server);
+  const props = { projectId: cloudContract.NOAH_EVE_HERMES_PROJECT, profile: 'hermes', providerFamilyId: null, personal: { id: personalId, ownerScope: 'scope-a', input: '引き継ぎメモ' } };
+  const page = t.ui.mount('components/noah-cloud-agent.tsx', props);
+  await page.tick(0);
+  assert.match(page.text(), /Noahで仕事を頼む/);
+  t.navigator.onLine = false; server.up = false;
+  await page.change(page.find('textarea')[0], '今日の引き継ぎ');
+  await page.submit(page.find('form')[0]);
+  assert.equal(server.posts().length, 0);
+  const [waiting] = t.book.queued('scope-a', cloudContract.NOAH_EVE_HERMES_PROJECT, undefined, personalId);
+  assert.equal(waiting.personalAgentId, personalId);
+  assert.deepEqual(t.book.queued('scope-a', cloudContract.NOAH_EVE_HERMES_PROJECT), [], 'not shown on the plain Hermes page');
+  assert.match(page.text(), /届いた成果と依頼履歴/);
+  assert.match(page.text(), /送信待ち/);
+  t.navigator.onLine = true; server.up = true;
+  await page.tick(5000);
+  await until(page, () => /クラウド受付済み/.test(page.text()), 'accepted');
+  const [post] = server.posts();
+  assert.equal(post.body.personalAgentId, personalId);
+  assert.equal(post.body.jobId, waiting.jobId);
+  assert.equal(post.body.prompt, '今日の引き継ぎ');
+  assert.ok(reads.length > 0 && reads.every(value => value === personalId), 'every read asks for that Agent history');
+  assert.equal(page.find('article').filter(node => node.props['data-job-id'] === waiting.jobId).length, 1);
+});

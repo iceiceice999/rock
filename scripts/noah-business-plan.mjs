@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { NOAH_CAPABILITIES, NOAH_OSHI_AGENT, noahAccountKit, noahAgentsFor, noahEveBacklog, noahPlanBlueprints } from '../lib/noah-business.ts';
+import { NOAH_CAPABILITIES, NOAH_MONEY_LABELS, NOAH_OSHI_AGENT, noahAccountKit, noahAgentsFor, noahEveBacklog, noahPlanBlueprints } from '../lib/noah-business.ts';
 
 const UA = 'NoahBot/1 (+https://avoado.si/noah/help#bot)';
 async function readJson(fetcher, url) {
@@ -56,17 +56,21 @@ export function businessReport({ runnable, discovered, verified = {}, owned = ne
   const coverage = Object.keys(NOAH_CAPABILITIES).map(capability => ({ capability, label: NOAH_CAPABILITIES[capability].label, verified: usable[capability]?.length ?? 0, runnable: noahAgentsFor(capability, runnable).length, discovered: noahAgentsFor(capability, discovered).length }));
   const byModel = {};
   for (const plan of plans) byModel[plan.model] = (byModel[plan.model] ?? 0) + 1;
+  // お金の受け取り方の印ごとの数（2026-12-04）。noPlatform は、売り場を通さない設計図の数。
+  const byMoney = { 'company-seller': 0, 'company-referral': 0, person: 0, noPlatform: 0 };
+  for (const plan of plans) { byMoney[plan.money.payee] += 1; if (!plan.money.platform) byMoney.noPlatform += 1; }
   // Noah の推し活エージェントの工程ごとに、確かめたエージェントがあるか（無い能力は Eve が確かめるか作る）。
   const oshiAgent = NOAH_OSHI_AGENT.steps.map(step => ({ id: step.id, label: step.label, kind: step.kind, capability: step.capability ?? null, ready: !step.capability || (usable[step.capability]?.length ?? 0) > 0 }));
-  return { schema: 'noah-business-plan/1', generatedAt: now, oshiAgent, blueprints: plans.length, byModel, agents: { runnable: runnable.length, discovered: discovered.length }, coverage, accounts: noahAccountKit(plans), eve: backlog,
-    top: plans.slice(0, 30).map(p => ({ id: p.id, label: p.label, score: p.score, covered: p.covered, steps: p.steps.length, human: p.humanSteps, tap: p.tapSteps, review: p.reviewSteps, costYen: p.costYen, gaps: p.gaps, accounts: p.accounts })), plans };
+  return { schema: 'noah-business-plan/1', generatedAt: now, oshiAgent, blueprints: plans.length, byModel, byMoney, agents: { runnable: runnable.length, discovered: discovered.length }, coverage, accounts: noahAccountKit(plans), eve: backlog,
+    top: plans.slice(0, 30).map(p => ({ id: p.id, label: p.label, score: p.score, covered: p.covered, steps: p.steps.length, human: p.humanSteps, tap: p.tapSteps, review: p.reviewSteps, costYen: p.costYen, gaps: p.gaps, accounts: p.accounts, money: p.money })), plans };
 }
 const kindLabel = { auto: '自動', tap: '押すだけ', human: '本人', review: '本人が確かめる' };
 export function businessMarkdown(report) {
   const lines = [`# 稼ぎ方の設計図の計画（${new Date(report.generatedAt).toISOString().slice(0, 16)}Z）`, '',
     `設計図 ${report.blueprints} 件（${Object.entries(report.byModel).map(([k, v]) => `${k} ${v}`).join('・')}）。今動かせるエージェント ${report.agents.runnable} 件、集めた紹介 ${report.agents.discovered} 件。`, '',
-    '## 上位 30 件', '', '| 順 | 設計図 | 点 | 自動で回せる工程 | 本人 | 押すだけ | 確かめる | 月の費用 | 足りない能力 |', '|---|---|---|---|---|---|---|---|---|',
-    ...report.top.map((p, i) => `| ${i + 1} | ${p.label} | ${p.score} | ${p.covered}/${p.steps} | ${p.human} | ${p.tap} | ${p.review} | ${p.costYen.toLocaleString('ja-JP')}円 | ${p.gaps.join('・') || 'なし'} |`), '',
+    `お金の受け取り方: ${Object.entries(NOAH_MONEY_LABELS).map(([key, label]) => `${label} ${report.byMoney[key]}`).join('・')}。売り場を通さない物は ${report.byMoney.noPlatform} 件。根拠の文が無い稼ぎ方は、会社で受ける形にしない。`, '',
+    '## 上位 30 件', '', '| 順 | 設計図 | 点 | 自動で回せる工程 | 本人 | 押すだけ | 確かめる | 月の費用 | 足りない能力 | お金の受け取り方 |', '|---|---|---|---|---|---|---|---|---|---|',
+    ...report.top.map((p, i) => `| ${i + 1} | ${p.label} | ${p.score} | ${p.covered}/${p.steps} | ${p.human} | ${p.tap} | ${p.review} | ${p.costYen.toLocaleString('ja-JP')}円 | ${p.gaps.join('・') || 'なし'} | ${NOAH_MONEY_LABELS[p.money.payee]}・${p.money.platform ? '売り場を通す' : '売り場を通さない'} |`), '',
     '## アカウントを作る順', '', '| 順 | アカウント | 上位 100 件のうち使う数 | 要る物 | 確かめた事実 |', '|---|---|---|---|---|',
     ...report.accounts.map((a, i) => `| ${i + 1} | ${a.label} | ${a.unlocks} | ${a.needs.join('・')} | ${(a.facts ?? []).map(f => `${f.text}（[出典](${f.source})）`).join(' ') || '登録の時に確かめる'} |`), '',
     '## Eve が作る物（確かめたエージェントが無い能力）', '', '候補は名前・説明の語で当たっただけ（外れが多い）。Eve が見本の仕事を頼んで確かめるか、包むか、新しく作る。', '',
