@@ -231,7 +231,7 @@
   .feedControls:popover-open {
     display: block;
     position: fixed;
-    inset: max(64px, env(safe-area-inset-top)) 8px auto;
+    inset: calc(64px + env(safe-area-inset-top, 0px)) 8px auto;
     width: auto;
     max-width: 420px;
     margin: 0 auto;

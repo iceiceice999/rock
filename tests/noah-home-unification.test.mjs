@@ -133,7 +133,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
-      assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存']);
+      assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存済み']);
       assert.equal(actions[0].props.href, '/noah');
       assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
       assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));

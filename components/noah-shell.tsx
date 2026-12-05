@@ -146,9 +146,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
-        <Link href={base} onClick={goHome}><Home size={20} aria-hidden="true"/>{t('ホーム')}</Link>
-        <button type="button" popoverTarget={storeSearchId}><Search size={20} aria-hidden="true"/>{t('検索')}</button>
-        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={20} aria-hidden="true"/>{t('保存')}</Link>
+        <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/>{t('ホーム')}</Link>
+        <button type="button" popoverTarget={storeSearchId}><Search size={21} aria-hidden="true"/>{t('検索')}</button>
+        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/>{t('保存済み')}</Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>
