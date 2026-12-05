@@ -19,10 +19,11 @@ function revealTab(link: HTMLAnchorElement | null) {
   else if (tab.right > nav.right) strip.scrollBy(tab.right - nav.right, 0);
 }
 
-export default function NoahManagementPage({ groupId, view, showOwnerNav = false, children }: {
+export default function NoahManagementPage({ groupId, view, showOwnerNav = false, embedded = false, children }: {
   groupId: NoahManagementGroup['id'];
   view: NoahManagementView;
   showOwnerNav?: boolean;
+  embedded?: boolean;
   children: ReactNode;
 }) {
   const { t } = useNoahLocale();
@@ -30,17 +31,18 @@ export default function NoahManagementPage({ groupId, view, showOwnerNav = false
   const { Icon, label, items } = group;
   const title = t(label);
   useEffect(() => {
+    if (embedded) return;
     const previousTitle = document.title;
     const localizedTitle = `${title} — Noah`;
     document.title = localizedTitle;
     return () => {
       if (document.title === localizedTitle) document.title = previousTitle;
     };
-  }, [title]);
-  return <section className={styles.page} aria-labelledby="noah-management-title">
+  }, [embedded, title]);
+  return <section className={embedded ? undefined : styles.page} aria-labelledby="noah-management-title">
     <header className={styles.heading}>
       <Icon size={26} aria-hidden="true" />
-      <h1 id="noah-management-title">{title}</h1>
+      {embedded ? <h2 id="noah-management-title">{title}</h2> : <h1 id="noah-management-title">{title}</h1>}
     </header>
     <ManagementTabs groupId={groupId} view={view} items={items} label={t('管理項目')} />
     {showOwnerNav && <ManagementTabs groupId={groupId} view={view} items={noahOwnerManagementItems}

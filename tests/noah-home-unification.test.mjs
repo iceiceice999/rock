@@ -88,7 +88,6 @@ void test('public menu has one home entry and no separate discovery or timeline 
     ['Contests','/noah/contests'],
     ['Eve','/noah/engineering'],
     ['利用状況・クラウド','/noah/manage/cloud?view=usage#noah-allowances'],
-    ['端末・接続','/noah/manage/connections'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
@@ -137,7 +136,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const destinations = base === '/noah/public'
       ? [base, '/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [base, ...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/connections', `${base}/preferences`]
+        ? [base, ...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
