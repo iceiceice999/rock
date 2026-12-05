@@ -1,4 +1,5 @@
 // Search public distribution metadata in the original language. A search hit alone is not evidence of a capability.
+import { noahAdultEvidence, noahAdultNormalize } from '../lib/noah-adult.ts';
 import { NOAH_USE_CASE_LABELS } from '../lib/noah-collection.ts';
 
 export const NOAH_USE_CASES = {
@@ -20,7 +21,6 @@ export const NOAH_USE_CASES = {
 };
 
 const agent = /\b(?:ai|ia|ki|llm|mcp|agents?|agentes?|agentic|chatbots?|bots?|assistant\w*|asistente|assistente|assistent|assistenz\w*|copilot|workflow|automat\w*|gpt|agenten)\b|エージェント|アシスタント|チャットボット|自動化|智能[体體]?|助手|机器人|機器人|챗봇|에이전트|어시스턴트|자동화/iu;
-const adult = /\b(?:nsfw|r\s?18|18\s?plus|adult[oes]?s?|eroti\w*)\b|18\s?\+|成人|성인|청불/iu;
 const fiction = /\b(?:role\s?play\w*|chat(?:bot|s|ting)?|characters?|companion\w*|fiction|story|stories|novel\w*|narrativ\w*|personaj\w*|personag\w*|romanc\w*|rollenspiel\w*)\b|物語|小説|創作|チャット|会話|キャラクター|角色|聊天|小说|小說|소설|캐릭터|역할극|채팅|챗봇/iu;
 const bidContext = /\b(?:upwork|freelancer\w*|fiver{1,2}|rfps?|tenders?|contract work|licita\w*|appel.s? d.?offres?|ausschreibung\w*)\b|案件|受注|入札|投标|投標|招标|招標|竞标|接单|接案|입찰|수주|프리랜서/iu;
 const englishBid = /\b(?:submit(?:s|ted|ting)?|send(?:s|ing)?|plac(?:e[sd]?|ing)|fil(?:e[sd]?|ing))\s+(?:(?:tailored|custom|personalized|your|job|a|the|freelance|upwork|project)\s+){0,3}(?:bids?|proposals?|applications?)\b|\b(?:auto\s?appl(?:y|ies)|appl(?:y|ies|ying)\s+(?:for|to)|bid(?:s|ding)?\s+on)\s+(?:\w+\s+){0,3}(?:jobs?|projects?|contracts?|gigs?)\b|\b(?:bid|proposal|application)\s+submission\b/iu;
@@ -33,19 +33,17 @@ const negativeListing = /\b(?:read only|cannot|does not|never|won.t|without) (?:
 const catalogCreation = /\bcreat(?:e[sd]?|ing) and manage (?:designs?, )?(?:products?|listings?)\b/iu;
 const unavailable = /\b(?:not (?:yet )?(?:implemented|supported|available)|not supported|coming soon|roadmap only|planned feature|simulation only)\b|未実装|未対応|未实现|미구현/iu;
 const resource = /\b(?:list of|curated (?:list|collection)|dataset|benchmark|job board|hiring now)\b|データセット|数据集|資料集|데이터셋/iu;
-// 「pacientes adultos」「adultos mayores」「adult learners」の adult は、成人向けの中身ではない（年齢の意味）。薬・病院・介護・学習の bot を外す。
-// 2026-12-04 の本番で、薬の管理の bot（MediBot）に「成人向け創作・会話」の札が付いていた。
-const adultAsAge = /\b(?:medic\w*|pacientes?|patients?|salud|healthcare|clinic\w*|hospital\w*|elderly|adultos mayores|adult (?:learners?|education|patients?|care))\b/iu;
+// 成人向けの根拠（nsfw・18+・成人・성인・adult など）は lib/noah-adult.ts で読む。年齢の意味（成人の ADHD・성인 ADHD・pacientes adultos・
+// adultos mayores・adult learners・成人式・成人病）と版の番号（Node 18+）を外してから決める。2026-12-04 の本番で、成人の ADHD の自己チェック・
+// 薬の管理の bot（MediBot）・「Node 18+」と書いた道具（kiori）に「成人向け創作・会話」の札が付いていた。
 const negativeAdult = /(?:moderation (?:bot|tool|agent)|detect\w* (?:explicit |adult |unsafe )?nsfw|moderates? (?:adult|nsfw))|\b(?:non nsfw|no nsfw|sfw only|anti nsfw|nsfw (?:detection|detector|filter|classifier|moderation))\b/iu;
 
 export function matchesUseCase(category, name, description, tags) {
   if (typeof description !== 'string' || !description.trim() || /^(@[^/]+\/)?awesome[-_]/iu.test(name)) return false;
-  const normalize = value => value.normalize('NFKC').replace(/([a-z])([A-Z])/gu, '$1 $2')
-    .replace(/\p{Script=Latin}+/gu, word => word.normalize('NFD').replace(/\p{M}+/gu, '')).replace(/[-_]/gu, ' ');
-  const feature = normalize(name + ' ' + description);
-  const content = feature + ' ' + normalize(Array.isArray(tags) ? tags.filter(tag => typeof tag === 'string').join(' ') : '');
+  const feature = noahAdultNormalize(name + ' ' + description);
+  const content = feature + ' ' + noahAdultNormalize(Array.isArray(tags) ? tags.filter(tag => typeof tag === 'string').join(' ') : '');
   if (resource.test(feature) || unavailable.test(feature) || !agent.test(content)) return false;
-  if (category === 'creative') return adult.test(content) && fiction.test(content) && !negativeAdult.test(content) && !adultAsAge.test(content);
+  if (category === 'creative') return noahAdultEvidence(content) && fiction.test(content) && !negativeAdult.test(content);
   if (category === 'bids') return bidContext.test(content) && !negativeBid.test(feature) && (englishBid.test(feature) || internationalBid.test(feature));
   return category === 'listings' && (listingContext.test(content) || /\bprint on demand\b/iu.test(content)) && !negativeListing.test(feature)
     && (englishListing.test(feature) || internationalListing.test(feature) || catalogCreation.test(feature));

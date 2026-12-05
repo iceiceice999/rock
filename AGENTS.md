@@ -34,15 +34,15 @@
 ## 5. 記録
 
 - README.md の後半（製品ごとの説明・写真・コードの場所・開発状況）は**消さない**。製品の使い方や状況が変わったら同じ commit でその節を更新する。日付付きの受領票は CHANGELOG.md へ。
-- 完了したら `CHANGELOG.md` の**先頭**に `## YYYY-MM-DD` の下へ 1 行（何を・どこを・PR #）。末尾追記や README への受領票は書かない。
-- `codex/tasks/00-index.md` の該当行に ✅ と PR #。
-- 次の担当が再開できるよう、未完了・検証コマンド・結果を PR 本文に残す。証拠のない「完了」「収益」「公開」は書かない。
+- 完了したら `CHANGELOG.md` の**先頭**に `## YYYY-MM-DD` の下へ 1 行（何を・どこを・PR # または main への直接反映）。末尾追記や README への受領票は書かない。
+- `codex/tasks/00-index.md` の該当行に ✅ と PR # または反映コミットを記録する。
+- 次の担当が再開できるよう、未完了・検証コマンド・結果を PR 本文か作業記録に残す。証拠のない「完了」「収益」「公開」は書かない。
 
 ## 6. やってはいけないこと（本人の明示許可が要る）
 
 - 実資金の移動、本番 Stripe 鍵、本番 D1 への migration 適用、外部サービスとの契約・申込・問い合わせ送信。
 - 端末の購入・初期化・bootloader 解除・flash、OS 署名鍵の生成・保管、Play / App Store への公開。
-- `docs/evidence/`・`archive/` の中身の編集・削除。git 履歴の書き換え、main への直接 push。
+- `docs/evidence/`・`archive/` の中身の編集・削除。公開済み git 履歴の書き換え。
 - 「解約しにくい」「データ無制限」を UI・広告文に書くこと（03-esim.md §7）。
 - Private Pixel、Pro、robo data bank、MATOU、Princeton 関連は今回の整理の対象外。触らない。
 
@@ -57,7 +57,8 @@
 ## 8. マージ時
 
 - 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。
-- avoado.si のリリースは GitHub `iceiceice999/rock` の `origin/main` を正本とする。新しい変更と PR はこのリポジトリに集約する。公開済みソースに独自の変更があれば先に PR で main に取り込む。Sites の版を有効にする前に、最新 main と保存する Sites ソースの両方で `git rev-parse 'HEAD^{tree}'` を照合する。照合には追跡ファイルの内容、パス、実行属性が含まれる。検証した main の SHA と公開版を記録する。
+- GitHub `iceiceice999/rock` の `origin/main` を正本とする。作業開始時と push 前に最新 main を確認し、作業のまとまりごとに対象差分を検証・コミットして `git push origin HEAD:refs/heads/main` で反映する。main が進んだら新しい変更を取り込んで再検証する。競合や拒否があれば変更を保全して報告する。force push は禁止。
+- avoado.si の動作は本番で確認する。公開済みソースに独自の変更があれば先に main に取り込む。Sites の版を有効にする前に、GitHub 最新 main と保存した Sites ソースの両方で `git rev-parse 'HEAD^{tree}'` を照合する。検証した main の SHA と公開版を記録する。
 - 公開した後は `npm run noah:prod:check -- https://avoado.si --out=<Git の外の dir>` で本番を確かめ、結果を PR か記録に書く（Noah の全部の画面を 390px・1280px、本人の有無で測る。はみ出し・44px より小さい押す所・画面の誤りは 0。API の probe と端末の違い）。接続・依頼の流れを変えた時は `--write` も付ける（受入と一周。作った物は最後に消す）。Playwright（Chromium）が要る。無い所では、ある所で動かす。
 
 ## 9. 画面を作る時（デザイン参照ライブラリ）

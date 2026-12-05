@@ -12,3 +12,6 @@
 .intake form input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--os-line); border-radius: 10px; background: transparent; }
 .intake textarea { min-height: 120px; padding: 8px 12px; border: 1px solid var(--os-line); border-radius: 10px; background: transparent; font: 13px/1.6 ui-monospace, monospace; }
 .intake button + button { margin-left: 8px; }
+/* 試行の節（components/noah-trial-review.tsx）だけが使う: 選ぶ欄は入れる欄と同じ幅・高さ（スマホの幅で、長いカードの名前がはみ出さない）。説明の行は控えめに。 */
+.intake .choice { width: 100%; max-width: 100%; min-height: 44px; }
+.intake .quiet { color: var(--os-muted); font-size: 13px; }

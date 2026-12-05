@@ -64,4 +64,5 @@ jobs:
           # 説明の日本語の 1 行（summary_ja）を書く。図解ピンと同じ鍵。'true' の時だけモデルを呼ぶ（既定は無効）。
           NOAH_SUMMARY_JA_GENERATE: ${{ vars.NOAH_SUMMARY_JA_GENERATE }}
         # --import: handshake-passed families go into the Noah grid under a daily cap (task 121). Remove it to stop automatic listing.
-        run: node --experimental-strip-types scripts/noah-cloud-collector.mjs --dir "$RUNNER_TEMP/noah-collector" --origin https://avoado.si --import
+        # --bluesky: read Agent posts through Bluesky's public search API with no login (2026-12-04, default plan b of question 9 in brief 160). Remove it to stop.
+        run: node --experimental-strip-types scripts/noah-cloud-collector.mjs --dir "$RUNNER_TEMP/noah-collector" --origin https://avoado.si --import --bluesky

@@ -14,6 +14,11 @@
  *     --corpus work/noah-collector/import.json \
  *     --out work/noah-agent-human-audit/manifest.json
  *
+ * List the sampled series with the detail page to open at 390px (Markdown):
+ *   node scripts/noah-agent-human-audit.mjs list \
+ *     --manifest work/noah-agent-human-audit/manifest.json \
+ *     --out work/noah-agent-human-audit/checklist.md
+ *
  * Score a reviewer's separate JSON (see docs/noah/agent-human-audit.md):
  *   node scripts/noah-agent-human-audit.mjs score \
  *     --manifest work/noah-agent-human-audit/manifest.json \
@@ -612,6 +617,30 @@ export function scoreAudit({
   };
 }
 
+/**
+ * The reviewer's checklist for a prepared manifest: one row per sampled series
+ * with the detail page to open at 390px. It reads the manifest only (no labels,
+ * no provider), so it cannot steer the sample or the judgments.
+ */
+export function auditChecklist(manifest, origin = 'https://avoado.si') {
+  const { value } = readManifest(manifest);
+  const base = new URL(origin).origin;
+  const cell = (text) => String(text ?? '').replace(/[|\r\n]+/gu, ' ').trim();
+  const lines = [
+    `# Noah Agent の説明画面の目視（${value.sampleSize} 系列）`,
+    '',
+    `- seed: \`${value.seed}\`。母集団 ${value.population?.total ?? '?'} 系列（ID の digest \`${value.population?.idsSha256 ?? '?'}\`）。選んだ ID の digest \`${value.selection?.idsSha256 ?? '?'}\`。`,
+    `- 合格: ${value.threshold} 系列以上が match。判定の書き方と集計は docs/noah/agent-human-audit.md の 2 章と 3 章。`,
+    '- 各行の画面を幅 390px で開き、段の図が道具の説明と合うかを見る。画面の写真の SHA-256 を outputEvidenceIds に書く。',
+    '',
+    '| # | Agent | 開く画面 | 定義 | auditId |',
+    '| ---: | --- | --- | --- | --- |',
+    ...value.items.map((item) => `| ${item.sampleIndex} | ${cell(item.name ?? item.familyId)} | ${base}/noah/ready/agent?id=${encodeURIComponent(item.familyId)} | ${item.definitionEvidenceIds?.length ? 'あり' : 'なし'} | \`${item.auditId}\` |`),
+    '',
+  ];
+  return lines.join('\n');
+}
+
 function writeJson(path, value) {
   if (!path) {
     console.log(JSON.stringify(value, null, 2));
@@ -661,11 +690,12 @@ export function auditArguments(args) {
       judgments: { type: 'string' },
       seed: { type: 'string' },
       size: { type: 'string' },
+      origin: { type: 'string' },
       help: { type: 'boolean' },
     },
   });
   const command = positionals[0] ?? 'help';
-  if (!['prepare', 'score', 'help'].includes(command))
+  if (!['prepare', 'score', 'list', 'help'].includes(command))
     throw Error('audit_command_invalid');
   return {
     command,
@@ -677,6 +707,7 @@ export function auditArguments(args) {
     seed: values.seed ?? NOAH_HUMAN_AUDIT_SEED,
     size:
       values.size === undefined ? NOAH_HUMAN_AUDIT_SIZE : Number(values.size),
+    origin: values.origin ?? 'https://avoado.si',
     help: !!values.help,
   };
 }
@@ -685,7 +716,7 @@ async function main(args = process.argv.slice(2)) {
   const options = auditArguments(args);
   if (options.help || options.command === 'help') {
     console.log(
-      'Noah task 127 human audit: prepare --corpus <import.json> [--definitions label-export.json] [--size 200] [--seed fixed] [--out manifest.json] | score --manifest <manifest.json> --judgments <judgments.json> [--corpus import.json] [--definitions label-export.json] [--out score.json]',
+      'Noah task 127 human audit: prepare --corpus <import.json> [--definitions label-export.json] [--size 200] [--seed fixed] [--out manifest.json] | list --manifest <manifest.json> [--origin https://avoado.si] [--out checklist.md] | score --manifest <manifest.json> --judgments <judgments.json> [--corpus import.json] [--definitions label-export.json] [--out score.json]',
     );
     return 0;
   }
@@ -700,6 +731,16 @@ async function main(args = process.argv.slice(2)) {
         sampleSize: options.size,
       }),
     );
+    return 0;
+  }
+  if (options.command === 'list') {
+    if (!options.manifest) throw Error('audit_manifest_required');
+    const text = auditChecklist(jsonAt(options.manifest), options.origin);
+    if (!options.out) console.log(text);
+    else {
+      mkdirSync(dirname(options.out), { recursive: true, mode: 0o700 });
+      writeFileSync(options.out, text, { mode: 0o600 });
+    }
     return 0;
   }
   if (!options.manifest || !options.judgments)
