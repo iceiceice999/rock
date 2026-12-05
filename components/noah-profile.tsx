@@ -18,7 +18,7 @@ import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
 import NoahIdentityFill, { type NoahIdentityFillValues } from './noah-identity-fill';
-import { NoahProfileHero, noahPortfolioPortrait } from './noah-profile-portfolio';
+import { NoahProfileHero, NoahProfileLinks, noahPortfolioPortrait } from './noah-profile-portfolio';
 import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
 import { noahAllowancePercent } from './noah-allowance-view';
@@ -61,6 +61,7 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
+    <NoahProfileLinks links={state.profile?.links} />
     {state.profile && <AuthoredAgents key={state.profile.ownerScope}
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}
       portfolioTools={state.profile.portfolioTools} saving={state.busy} portfolioError={state.error}
