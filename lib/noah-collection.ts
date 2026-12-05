@@ -21,7 +21,8 @@ export function noahUseCaseSummary(summary: string, useCases: readonly NoahColle
 }
 /**
  * 前の決まりで付いた「成人向け創作・会話」の札を、今の決まり（lib/noah-adult.ts）で見直す（2026-12-04）。R2 に残る古いスナップショットにも効かせる。
- * 札の根拠の語が、どれも年齢・版の意味（성인 ADHD・adultos mayores・Node 18+）だった時だけ、札と説明の頭の【】を外す。説明に根拠の語が無い札（npm の keywords の nsfw など）は残す。
+ * 札の根拠の語が、どれも年齢・版の意味（성인 ADHD・adultos mayores・Node 18+）か、大人を対象にした医療・健康・発達の話の中の「成人」だった時だけ、
+ * 札と説明の頭の【】を外す。説明に根拠の語が無い札（npm の keywords の nsfw など）は残す。
  */
 function currentUseCases(name: string, summary: string, useCases: NoahCollectionUseCase[] | undefined) {
   if (!useCases?.includes('creative')) return { summary, useCases };
