@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectAgents, runCollector, collectorArguments } from '../scripts/noah-agent-collector.mjs';
@@ -50,6 +50,37 @@ void test('three sources are collected separately; only checked MCP exports reac
   }
   assert.equal((await prod.store.list(null, new URLSearchParams())).items.length, 1);
   assert.equal(readCollectorStatus(dir, NOW).running, false);
+});
+
+void test('reviewed Harvest cards use the existing discovery feed, and withdrawal removes them', async t => {
+  const dir = directory(t), net = world(), local = openCollectorStore(dir, { now: () => NOW });
+  t.after(() => local.close());
+  const scoutPath = join(dir, 'scout.json'), harvestScoutPath = join(dir, 'harvest-leads.json');
+  const file = (path, leads) => writeFileSync(path, JSON.stringify({ schema: 'noah-scout-leads/1', leads }));
+  const lead = (name, slug) => ({
+    project: `https://github.com/maker/${slug}`,
+    foundAt: new Date(NOW - 1000).toISOString(),
+    understanding: { name, maker: 'Maker', page: `https://github.com/maker/${slug}`, summary: '配布元を確認したAgent。' },
+  });
+  file(scoutPath, [lead('Existing Scout', 'scout')]);
+  file(harvestScoutPath, [lead('Reviewed Harvest', 'harvest')]);
+  const options = { local, directory: dir, fetcher: net.fetch, now: () => NOW, budget, scoutPath, harvestScoutPath };
+  const snapshot = () => JSON.parse(readFileSync(join(dir, 'collection.json'))).snapshots.find(row => row.source === 'noah-read');
+  const report = await collectAgents(options);
+  assert.equal(report.steps.harvest.collected, 1);
+  assert.deepEqual(snapshot().items.map(row => row.name).sort(), ['Existing Scout', 'Reviewed Harvest']);
+  assert.ok(snapshot().items.every(row => row.run === undefined && row.familyId === undefined));
+  assert.ok(net.calls.every(url => !url.hostname.endsWith('.onion')));
+  writeFileSync(harvestScoutPath, '{broken');
+  const degraded = await collectAgents(options);
+  assert.ok(degraded.errors.some(error => error.source === 'harvest'));
+  assert.equal(snapshot(), undefined);
+  file(harvestScoutPath, []);
+  await collectAgents(options);
+  assert.deepEqual(snapshot().items.map(row => row.name), ['Existing Scout']);
+  file(scoutPath, []);
+  await collectAgents(options);
+  assert.deepEqual(snapshot().items, []);
 });
 
 void test('import failures expose only an allow-listed category, never the response body', async t => {

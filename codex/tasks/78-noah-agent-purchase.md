@@ -27,3 +27,11 @@ Stripe の sandbox で、分配付き（destination charge）の後確定が通�
 - 更新を含む条件で買った本人が、直した版を追加の支払い無しで使える。この版のみの条件では使えない。
 - 返金の後、全部の版で新しい実行が拒否される。
 - tests/noah-agent-purchase.test.mjs、`npm run billing:check`、`npm run typecheck`。
+
+## 2026-12-05 アキラ決済の名称と300円の試験
+
+- **合格した範囲。** ローカルのNoahホームに、審査済みデータを使ってテスト専用の文字整形Agentを掲載。Chromeの390px・1280pxで同じカードから利用条件を開き、「アキラ決済で購入する」と300円を確認。模擬Stripeの署名通知を実装済みの決済ハンドラで検証し、購入履歴・MCP URLコピー・接続画面への遷移まで確認。300円の注文で既存の手数料30円と作者分270円を確認した。
+- **接続の範囲。** 隔離したMCPテストAgentは未購入時の呼び出しを拒否し、購入後に試験用クライアントから握手・道具一覧・文字整形を実行。権利を提供元へ渡してNoah内からそのまま接続する機能は未受入。テスト用Agentの接続判定を製品の購入権受け渡しの証拠にしない。
+- **Stripeの実サンドボックス。** テストモードを確認してConnectをテスト環境で有効化した後、現行の受取先作成 `POST /v1/accounts` がこのサンドボックスで拒否され、StripeはAccounts v2を案内した。このため実Stripe Checkoutでの300円の支払い、実Webhook、実分配は未受入。
+- **残り。** Accounts v2での受取先登録と準備状況の確認、実サンドボックスのホスト型CheckoutとWebhook、購入者の利用権を接続先へ渡す経路。task 78の仮売上→接続確認→確定も今回の試験範囲外。
+- **検証の再開。** `node --experimental-strip-types --test tests/sky-commerce.test.mjs tests/noah-marketplace-unified.test.mjs`。ブラウザの証拠は作業時のGit外ディレクトリ `work/akira` に保存。テスト出品と注文はローカルの一時DBを使った。

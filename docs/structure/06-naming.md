@@ -12,6 +12,7 @@
 | **Noah** | Agentを集める・つなげる・載せる最小構成。情報・Tool・コミュニティとEveへの導線も持つ | avoado.si/noah | Jennifer, Smith, Sky, smis（公開画面の旧名） |
 | **RockstarOS** | どのハードでも同じ内部実行基盤。avoado.siの公開サービス・接続画面ではNoahとEveを使い、RockstarOS／Rockstar IDをサービス名として出さない | — | Rockstar OS, Rock, rock, rocketstar（別物: docs/rocketstar-design は旧設計資料）, dev.rock（内部識別子として残す） |
 | **Pro** | AI専用PC（今は構造整理の対象外） | avocadopro.si | avocado Pro, avokadoPro |
+| **アキラ決済** | Noahで公開Agent・Toolの買い切り利用権を購入する決済 | avoado.si/noah | Sky決済、Sky Market決済 |
 
 ## 内側の名前（コード・設計書・会話で使う。ユーザーには見せない）
 
