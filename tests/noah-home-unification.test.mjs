@@ -90,28 +90,15 @@ void test('public menu has one home entry and no separate discovery or timeline 
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
   assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/cloud?view=profile').length, 1);
-  assert.ok(shell.find('form').every(node=>node.props.action==='/noah'));
-  assert.ok(shell.find('input').every(node=>node.props.defaultValue==='資料'));
 });
 
-void test('header search is available only on Noah home', () => {
-  for (const [pathname, search, searchExpected] of [
-    ['/aries', '', false],
-    ['/noah/manage/cloud', '?view=profile', false],
-    ['/noah/u/fixture-profile', '', false],
-    ['/noah/public/profile', '', false],
-    ['/noah/manage/cloud', '?view=usage', false],
-    ['/noah/manage/cloud', '', false],
-    ['/noah/manage/connections', '', false],
-    ['/noah/discover/agent', '?id=fixture', false],
-    ['/noah', '', true],
-    ['/noah/public', '', true],
-  ]) {
-    const ui = screen({ search, modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
+void test('the common header omits its separate search field on home and other pages', () => {
+  for (const pathname of ['/noah', '/noah/public', '/noah/manage/connections', '/noah/discover/agent', '/aries']) {
+    const ui = screen({ modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });
-    assert.equal(shell.find('search').length, searchExpected ? 2 : 0, pathname + search);
-    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'Agentを探す').length, searchExpected ? 1 : 0);
-    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'メニュー').length, 1);
+    assert.equal(shell.find('input').length, 0, pathname);
+    assert.equal(shell.find('search').length, 0, pathname);
+    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'Agentを探す').length, 0);
   }
 });
 
@@ -159,7 +146,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存済み']);
       assert.equal(actions[0].props.href, '/noah');
       assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
-      assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));
+      assert.equal(actions[1].props.href, '/noah#noah-wish-input');
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';

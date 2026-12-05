@@ -1,6 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Hash destinations work in the local OS as well. */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -22,7 +22,7 @@ import { NOAH_OWNER_PROFILE_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
-import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch, noahLiveSearchWord } from './noah-live-search';
+import { announceNoahSearch } from './noah-live-search';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
@@ -42,15 +42,14 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
   }, [appearance]);
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
   const allowances = useNoahAllowances(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
   const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
-  const storeSearchId = useId(), content = useRef<HTMLDivElement>(null);
-  const liveSearchTimer = useRef<number | undefined>(undefined);
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const update = () => {
       const currentHash = window.location.hash;
@@ -119,47 +118,20 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         </>}
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
-  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。
-  function liveSearch(value: string, composing: boolean) {
-    if (!gridHome || composing || typeof window.setTimeout !== 'function') return;
-    window.clearTimeout(liveSearchTimer.current);
-    const word = noahLiveSearchWord(value);
-    if (word === null) return;
-    liveSearchTimer.current = window.setTimeout(() => announceNoahSearch(word), NOAH_LIVE_SEARCH_DELAY);
-  }
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
     event.preventDefault();
-    for (const input of document.querySelectorAll<HTMLInputElement>('input[type="search"][name="q"]')) input.value = '';
-    window.clearTimeout(liveSearchTimer.current);
     announceNoahSearch('');
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
-  const searchForm = <form action={base} className={styles.gridSearch} onSubmit={event=>{
-          event.preventDefault();
-          const params=new URLSearchParams(window.location.search),data=new FormData(event.currentTarget);
-          const word=data.get('q');
-          const next=new URLSearchParams({q:typeof word==='string'?word:'',collectionSource:params.get('collectionSource')??''});
-          const topic=params.get('collectionTopic'); if(topic) next.set('collectionTopic',topic);
-          window.location.assign(`${base}?${next}#noah-collection`);
-        }}>
-          <Search size={18} aria-hidden="true" /><input aria-label={t('Agentを探す')} name="q" key={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} defaultValue={searchParams.get('q') ?? searchParams.get('collectionQuery') ?? ''} maxLength={200} placeholder={t('Agentを探す')} type="search"
-            onInput={event => liveSearch(event.currentTarget.value, (event.nativeEvent as InputEvent).isComposing === true)}
-            onCompositionEnd={event => liveSearch(event.currentTarget.value, false)} />
-        </form>;
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('メインメニュー')}>
+        {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{label}</Link>)}
         </nav>}
-        {gridHome && <search className={styles.gridSearchSlot}>{searchForm}</search>}
-        {publicStore && gridHome && <>
-          <button type="button" className={styles.mobileStoreSearch} aria-label={t('Agentを探す')} popoverTarget={storeSearchId}><Search size={21}/></button>
-          <search popover="auto" id={storeSearchId} className={styles.storeSearchPanel}>{searchForm}</search>
-        </>}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}
@@ -167,7 +139,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
         <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>
-        <button type="button" popoverTarget={storeSearchId}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
+        {locale === 'ja' && <a href={`${base}#noah-wish-input`}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></a>}
         <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存済み')}</span></Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
