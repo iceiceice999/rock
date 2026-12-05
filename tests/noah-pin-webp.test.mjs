@@ -28,8 +28,8 @@ void test('every assigned cover has an animated WebP that is far lighter than it
     assert.ok(bytes.includes(Buffer.from('ANIM')), '動く WebP である事');
     const gifFile = new URL('../public' + clip.gif, import.meta.url);
     const gifHeader = readFileSync(gifFile).subarray(0, 10);
-    assert.equal(gifHeader.readUInt16LE(6), 416);
-    assert.equal(gifHeader.readUInt16LE(8), 234);
+    assert.equal(gifHeader.readUInt16LE(6), 384);
+    assert.equal(gifHeader.readUInt16LE(8), 216);
     const extended = bytes.indexOf('VP8X');
     assert.ok(extended >= 0);
     assert.equal(bytes.readUIntLE(extended + 12, 3) + 1, 480);
