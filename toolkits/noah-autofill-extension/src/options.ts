@@ -1,9 +1,10 @@
 /** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
 import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
 import { parseContactCard } from './contact-card.ts';
+import { readAppleMyCard } from './apple-contacts.ts';
 import { describeAgent } from './agent-export.ts';
 import { connectCompanion } from './companion.ts';
-import { clearEverything, getSettings, getVault, putValue, setSettings } from './storage.ts';
+import { clearEverything, getSettings, getVault, putBasicValues, putValue, setSettings } from './storage.ts';
 
 const app = document.getElementById('app') as HTMLElement;
 const HINTS: Partial<Record<AutofillKey, string>> = {
@@ -67,6 +68,31 @@ async function render(message = ''): Promise<void> {
     }
     if (bad) status.textContent = `${bad} 個の項目を保存できませんでした。ほかの項目は保存しました。`;
     else await render('保存しました。');
+  })());
+
+  const appleStatus = el('p', { role: 'status' });
+  const readContacts = el('button', { type: 'button' }, '自分のカードを読み込んで保存');
+  readContacts.addEventListener('click', () => void (async () => {
+    readContacts.disabled = true;
+    appleStatus.textContent = 'Appleの連絡先を読み込んでいます…';
+    try {
+      const values = await readAppleMyCard();
+      await putBasicValues(values);
+      for (const [key, value] of Object.entries(values) as [AutofillKey, string][]) {
+        vault[key] = value;
+        const input = inputs.get(key);
+        if (input) {
+          input.value = value;
+          input.removeAttribute('aria-invalid');
+          errors.get(key)!.textContent = '';
+        }
+      }
+      appleStatus.textContent = `自分のカードから ${Object.keys(values).length} 項目を保存しました。`;
+    } catch (error) {
+      appleStatus.textContent = error instanceof Error ? error.message : 'Appleの連絡先を読み込めませんでした。';
+    } finally {
+      readContacts.disabled = false;
+    }
   })());
 
   const filePicker = el('input', { type: 'file', accept: '.vcf,text/vcard,text/x-vcard', hidden: '' });
@@ -143,11 +169,17 @@ async function render(message = ''): Promise<void> {
     ] : [
       el('section', { class: 'card', 'aria-labelledby': 'apple-card-title' },
         el('h2', { id: 'apple-card-title', class: 'flush' }, 'Appleの連絡先から取り込む'),
-        el('p', { class: 'muted' }, 'Macの「連絡先」で自分のカードを選び、「ファイル」→「書き出す」→「vCardを書き出す」で .vcf を保存してください。'),
-        pickCard,
-        filePicker,
-        importStatus,
-        saveCard,
+        el('p', { class: 'muted' }, 'Macの「連絡先」にある自分のカードの氏名・連絡先・住所を、このChromeの登録情報に反映します。初回はアクセスの許可が必要です。'),
+        readContacts,
+        appleStatus,
+        el('details', {},
+          el('summary', {}, '連絡先ファイルを使う'),
+          el('p', { class: 'muted' }, '「連絡先」で自分のカードを選び、「ファイル」→「書き出す」→「vCardを書き出す」で .vcf を保存してください。'),
+          pickCard,
+          filePicker,
+          importStatus,
+          saveCard,
+        ),
       ),
       el('h2', {}, '普通の項目（このブラウザの中に保存）'),
       ...group('basic'),
