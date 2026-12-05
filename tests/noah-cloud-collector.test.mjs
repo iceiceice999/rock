@@ -107,6 +107,33 @@ void test('two independent cloud runners resume progress and publish refreshed H
   await assert.rejects(() => runCloudCollector({ ...options, directory: join(directory, 'stale'), runId: '103', collect }), /cloud_checkpoint_http_409/);
   assert.equal(events.at(-1), 'write'); // Nothing was published after the rejected checkpoint.
 });
+void test('a manual run passes the discovery retry to the collector and reports it; scheduled runs do not', async t => {
+  const directory = fixture(t), seed = join(directory, 'seed');
+  const local = openCollectorStore(seed); local.sql.exec('CREATE TABLE progress(value INTEGER); INSERT INTO progress VALUES(0)'); local.close();
+  const store = bucket(); let clock = NOW;
+  const stateApi = createCollectorCheckpointApi({ bucket: store, key, now: () => clock });
+  const publicApi = createCollectionApi({ bucket: store, key, now: () => clock });
+  const fetcher = (url, init) => { const request = new Request(url, init); return request.url.endsWith('/checkpoint') ? stateApi(request) : publicApi(request); };
+  const options = { origin: 'https://avoado.si', key, fetcher, now: () => clock };
+  await runCloudCollector({ ...options, runId: 'bootstrap', bootstrap: seed });
+  const seen = [];
+  const collect = async ({ directory, retryDiscovery }) => {
+    seen.push(retryDiscovery);
+    const db = openCollectorStore(directory, { now: () => clock }); db.close();
+    writeCollectorJson(join(directory, 'collection.json'), { snapshots: [] });
+    return { counts: {}, errors: [], steps: { x: { status: 'needs_credentials' }, discovery: { github: 'updated', huggingface: 'not_due' },
+      ...(retryDiscovery ? { discoveryRetried: 1 } : {}) } };
+  };
+  clock++;
+  const scheduled = await runCloudCollector({ ...options, directory: join(directory, 'one'), runId: '201', collect });
+  clock++;
+  const manual = await runCloudCollector({ ...options, directory: join(directory, 'two'), runId: '202', collect, retryDiscovery: true });
+  assert.deepEqual(seen, [false, true]);
+  assert.equal('discoveryRetried' in scheduled, false);
+  assert.deepEqual([manual.discoveryRetried, manual.discovery], [1, { github: 'updated', huggingface: 'not_due' }]);
+  assert.match(collectorSummary(manual), /手で回したので、失敗の後で待っていた発見の源を今試しました（1 個）。発見の結果: github updated・huggingface not_due/);
+  assert.doesNotMatch(collectorSummary(scheduled), /手で回した/);
+});
 void test('missing or unavailable cloud state aborts before collection or publication', async t => {
   for (const status of [404, 503]) {
     let collected = false, calls = 0;

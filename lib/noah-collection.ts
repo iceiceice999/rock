@@ -92,6 +92,8 @@ export type NoahCollectionItem = {
   /** run が phone の時の、Noah の系列（詳細の頁へつなぐ）。 */
   familyId?: string;
   pin?: NoahPin;
+  /** 収集機が書いた、説明の日本語の 1 行（scripts/noah-collector-summary-ja.mjs）。説明（summary）と同じ時に書いた物だけが来る。投稿（x・reddit・bluesky）には無い。 */
+  summaryJa?: string;
   // Collection cards are discoveries, never an execution entitlement.
 };
 export type NoahCollectionSnapshot = { schema: 'noah-collection/1'; source: NoahCollectionSource; collectedAt: number; items: NoahCollectionItem[] };
@@ -175,7 +177,14 @@ export function parseCollectionSnapshot(value: unknown, now: number): NoahCollec
       extra.familyId = raw.familyId;
     }
     const pin = parseNoahPinForStorage(raw.pin);
-    return { id, source, name, summary: current.summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}) };
+    // 説明の日本語の 1 行: 200 字まで・日本語の字を含む・鍵のような文字が無い。投稿の決まった説明には付けない。
+    let summaryJa: string | undefined;
+    if (raw.summaryJa !== undefined) {
+      summaryJa = clean(raw.summaryJa, 200);
+      if (NOAH_COLLECTION_SOCIAL.includes(source as never) || !summaryJa.trim() || !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(summaryJa)) return fail();
+    }
+    // summary は、古い「成人向け創作・会話」の札を見直した後の物（currentUseCases）。日本語の 1 行は、そのまま残す。
+    return { id, source, name, summary: current.summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}), ...(summaryJa ? { summaryJa } : {}) };
   });
   return { schema: 'noah-collection/1', source, collectedAt: at, items };
 }

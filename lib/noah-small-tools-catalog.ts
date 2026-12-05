@@ -108,10 +108,10 @@ dev-json-view|dev|-|d|cef|json viewer|JSON を見やすくする|開いた JSON 
 dev-color-pick|dev|-|d|cef|color picker|画面の色を取る|画面の好きな所の色を、色コードで写す
 dev-css-inspect|dev|-|d|cef|css inspector|部品の CSS を見る|ページの部品に乗せると、その CSS を出す
 dev-ruler|dev|-|d|cef|page ruler|画面の長さを測る|部品の幅・高さ・間の長さをピクセルで出す
-dev-regex|dev|-|d|w|regex tester|正規表現を試す|正規表現が、どの文字に当たるかを出す
-dev-timestamp|dev|-|d|cew|unix timestamp converter|時刻の数字を日時にする|Unix 時刻と、読める日時を変え合う
-dev-uuid|dev|-|d|w|uuid generator|UUID を作る|UUID を好きな数だけ作る
-dev-jwt|dev|-|d|cew|jwt decoder|JWT の中身を読む|JWT を、端末の中だけで開いて中身を出す
+dev-regex|dev|dev-regex|d|w|regex tester|正規表現を試す|正規表現が、どの文字に当たるかを出す
+dev-timestamp|dev|dev-timestamp|d|cew|unix timestamp converter|時刻の数字を日時にする|Unix 時刻と、読める日時を変え合う
+dev-uuid|dev|dev-uuid|d|w|uuid generator|UUID を作る|UUID を好きな数だけ作る
+dev-jwt|dev|dev-jwt|d|cew|jwt decoder|JWT の中身を読む|JWT を、端末の中だけで開いて中身を出す
 dev-cookie-edit|dev|-|d|cef|cookie editor|Cookie を見て直す|開いているサイトの Cookie を見る・直す・消す
 dev-user-agent|dev|-|d|cef|user agent switcher|別の端末のふりで開く|開発の確かめ用に、ブラウザの名乗りを変える
 dev-headers|dev|-|d|cef|http headers viewer|ヘッダーを見る|開いたページの応答のヘッダーを出す

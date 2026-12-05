@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { NOAH_MODELS, noahModel } from '../lib/noah-model-catalog.mjs';
+import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT, noahAliasTail, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
 import { deriveModelTemplate } from './noah-model-template.mjs';
 
@@ -110,8 +110,12 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
     .update(path.resolve(root))
     .digest('hex')
     .slice(0, 16);
-  const alias = (m) =>
-    `noah-${namespace}/${m.id.replace(':', '-')}:${m.digest.slice(0, 16)}`;
+  const alias = (m) => `noah-${namespace}/${noahAliasTail(m)}`;
+  // Consent is tied to the pinned version: a new digest asks again.
+  const consented = (m) =>
+    !m.unfiltered ||
+    (records[m.id]?.consent === NOAH_UNFILTERED_CONSENT &&
+      records[m.id]?.digest === m.digest);
   let writing = Promise.resolve(),
     closed = false;
   const jobs = new Map(),
@@ -137,6 +141,7 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           alias: alias(m),
           state,
           message,
+          ...(m.unfiltered && consented(m) ? { consent: NOAH_UNFILTERED_CONSENT } : {}),
           ...extra,
         },
       };
@@ -220,10 +225,11 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
         409,
       );
   }
-  async function pull(m, signal) {
+  // Progress is recorded under the catalog model; `source` is what Ollama pulls.
+  async function pull(m, signal, source = m) {
     const r = await request('/api/pull', {
       method: 'POST',
-      body: { model: m.id, stream: true },
+      body: { model: source.id, stream: true },
       signal,
       timeout: 1800000,
     });
@@ -256,7 +262,7 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
             Number.isSafeInteger(v.total) &&
             Number.isSafeInteger(v.completed) &&
             v.total >= 0 &&
-            v.total <= m.bytes + 1048576 &&
+            v.total <= source.bytes + 1048576 &&
             v.completed >= 0 &&
             v.completed <= v.total
           )
@@ -293,7 +299,8 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           prepared,
           sourceAvailable: m.derivedFrom
             ? verified(rows, m.derivedFrom.id, noahModel(m.derivedFrom.id))
-            : verified(rows, m.id, m),
+            : verified(rows, m.id, m) ||
+              Boolean(m.createdFrom && verified(rows, m.createdFrom.id, m.createdFrom)),
           state: jobs.has(m.id)
             ? 'preparing'
             : deleting.has(m.id)
@@ -307,7 +314,19 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
           completed: records[m.id]?.completed,
           total: records[m.id]?.total,
           connections: leases.get(m.id) || 0,
+          consented: consented(m),
         };
+      });
+    },
+    // Records the owner's consent to the notice for one unfiltered model version.
+    async consent(id, version) {
+      const m = noahModel(id);
+      if (!m?.unfiltered || version !== NOAH_UNFILTERED_CONSENT)
+        throw new InstallError('同意する注意の版を確認してください。', 400);
+      if (closed) throw new InstallError('モデルを停止・削除中です。', 409);
+      if (consented(m)) return;
+      await save(m, records[m.id]?.state || 'absent', records[m.id]?.message || '', {
+        consent: version,
       });
     },
     async prepare(id, signal) {
@@ -359,6 +378,36 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
                 await save(m, 'ready', '元モデルを残して、Tool接続版を準備しました。');
                 return;
               } finally { base.release(); }
+            }
+            // Created from a pinned file with a hash-pinned template fix. The source is pulled
+            // and verified first; the result must match the pinned digest (validate).
+            if (m.createdFrom && !rows.some((r) => r.name === m.id)) {
+              const from = m.createdFrom;
+              if (!rows.some((r) => r.name === from.id)) {
+                await pull(m, controller.signal, from);
+                rows = await inventory();
+              }
+              if (!verified(rows, from.id, from))
+                throw new InstallError(
+                  '配布元のモデルが確認済みの版と異なります。自動更新せず停止しました。',
+                  409,
+                );
+              controller.signal.throwIfAborted();
+              const shown = await boundedJson(await request('/api/show', {
+                method: 'POST', body: { model: from.id }, signal: controller.signal,
+              }));
+              const template = deriveModelTemplate(m, shown.template);
+              const created = await boundedJson(await request('/api/create', {
+                method: 'POST',
+                body: { from: from.id, model: alias(m), template, stream: false },
+                signal: controller.signal, timeout: 60000,
+              }));
+              if (created.status !== 'success')
+                throw new InstallError('文章の雛形を直した版の準備を確認できません。', 503);
+              await validate(m);
+              controller.signal.throwIfAborted();
+              await save(m, 'ready', '確かめたファイルから、文章の雛形を直した版を準備しました。');
+              return;
             }
             if (!rows.some((r) => r.name === m.id)) {
               await pull(m, controller.signal);
@@ -416,6 +465,11 @@ export async function createNoahModelManager({ root, fetcher = fetch } = {}) {
         throw new InstallError(
           'モデルの削除が終わってから接続してください。',
           409,
+        );
+      if (!consented(m))
+        throw new InstallError(
+          'このモデルは、初めて使う前に注意を読んで同意する必要があります。「このMacのモデル」で同意してください。',
+          403,
         );
       leases.set(id, (leases.get(id) || 0) + 1);
       let released = false;
