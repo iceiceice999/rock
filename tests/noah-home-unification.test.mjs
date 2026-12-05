@@ -89,7 +89,6 @@ void test('public account menu omits home and separate discovery or timeline des
     ['ブログ','/noah/blog'],
     ['コンテスト','/noah/contests'],
     ['Eve','/noah/engineering'],
-    ['利用状況・クラウド','/noah/manage/cloud?view=usage#noah-allowances'],
     // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
     ['仕事・配給','/noah/manage/share'],
     ['操作の設定','/noah/preferences'],
@@ -162,17 +161,18 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/share', `${base}/preferences`]
+        ? [...editorial, '/noah/engineering', '/noah/manage/share', `${base}/preferences`]
         : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
+    const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
+    assert.equal(usageLinks.length, 1, pathname + search);
+    assert.equal(usageLinks[0].props['aria-current'], resolvedPath === '/noah/manage/cloud' && ['', '?view=usage'].includes(search) ? 'page' : undefined, pathname + search);
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
     assert.equal(navLinks.filter(link => link.props.href === base).length, 0, pathname);
     if (grouped) {
       assert.deepEqual(navLinks.map(link => link.props.href), destinations, pathname + search);
       const profileLink = menuLinks.find(link => link.props.href === '/noah/manage/cloud?view=profile');
-      const cloudLink = navLinks.find(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
       assert.equal(profileLink?.props['aria-current'], ownerProfile ? 'page' : undefined, pathname + search);
-      assert.equal(cloudLink?.props['aria-current'], resolvedPath === '/noah/manage/cloud' && ['', '?view=usage'].includes(search) ? 'page' : undefined, pathname + search);
     }
     for (const href of destinations) {
       assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);

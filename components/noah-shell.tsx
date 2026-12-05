@@ -18,8 +18,8 @@ import { NoahSurfaceContext } from './noah-surface-context';
 import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
-import { noahCloudManagementItems, noahManagementGroups } from './noah-management-groups';
-import { NOAH_OWNER_PROFILE_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { noahManagementGroups } from './noah-management-groups';
+import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
@@ -102,7 +102,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
-    profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}>
+    profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
+    usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
         {groupedMenu && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
@@ -111,12 +112,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </Link>}
-        {groupedMenu ? noahManagementGroups.filter(group => group.id !== 'connections').map(({ id, label, Icon }) => {
-          const path = noahManagementHref(id);
-          const href = id === 'cloud' ? NOAH_USAGE_HREF : path;
-          const current = pathname === path && (id !== 'cloud' || !selectedView ||
-            noahCloudManagementItems.some(([item]) => item === selectedView));
-          return <Link key={id} href={href} prefetch={false} aria-current={current ? 'page' : undefined}>
+        {groupedMenu ? noahManagementGroups.filter(group => group.id === 'share').map(({ id, label, Icon }) => {
+          const href = noahManagementHref(id);
+          return <Link key={id} href={href} prefetch={false} aria-current={pathname === href ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
           </Link>;
         }) : <>
