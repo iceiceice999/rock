@@ -30,6 +30,5 @@ Community、Blog、Contests、ガイド各ページの本文は別担当の所�
 
 - 実装土台: `f39f22ef76c3b3e8ab6933da3fdc21ed03614624`
 - 対象24試験: 成功
-- 操作一周: この作業環境にはPlaywrightがなく未実施。外部Chromeから共有の`localhost:4365`も接続不能だったため、Playwrightがある親担当のプレビュー／本番受入へ引き継ぐ
-- main反映、Sites保存・公開、本番390px／1280px受入: 親担当の検証待ち
+- ホーム、ガイド、Communityの選択と詳細、Blog記事、Contests企画の公開導線をPlaywrightで検証する。モバイル390pxとPC1280pxの結果、公開版とGitの照合は[日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)に記録する。
 - 本番D1 migration: 追加なし

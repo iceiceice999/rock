@@ -60,7 +60,7 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
             onEnded={() => setPlaying(null)} onPause={() => setPlaying(value => value === guide.id ? null : value)}>
             <source src={guide.video} type="video/mp4"/>
             {guide.captions && <track kind="captions" src={guide.captions} srcLang="ja" label="日本語" default/>}
-          </video> : guide.id === 'claude-mcp' ? <Image className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
+          </video> : guide.id === 'claude-mcp' ? <Image unoptimized className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
           <Link className={styles.guideCoverLink} href={guide.href} aria-label={`${guide.title}を開く`}/>
           {guide.video && <button className={styles.play} type="button" onClick={() => toggle(guide.id)}
             aria-label={`${guide.title}の動画を${playing === guide.id ? '一時停止' : '再生'}`}>

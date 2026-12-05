@@ -15,7 +15,7 @@ export function NoahHomeBlog() {
     </header>
     <div className={styles.homeBlogGrid}>
       <Link className={styles.homeFeature} href={`/noah/blog/${featured.slug}`}>
-        <span className={styles.homeFeatureImage}><Image src={featured.cover} alt="" fill sizes="(max-width: 600px) 358px, 760px"/></span>
+        <span className={styles.homeFeatureImage}><Image unoptimized src={featured.cover} alt="" fill sizes="(max-width: 600px) 358px, 760px"/></span>
         <span className={styles.homeFeatureShade}/>
         <span className={styles.homeFeatureCopy}>
           <strong>{featured.title.ja}</strong>
@@ -25,7 +25,7 @@ export function NoahHomeBlog() {
       <div className={styles.latestPosts}>
         <h3>Latest posts</h3>
         {latest.map(article => <Link href={`/noah/blog/${article.slug}`} key={article.slug}>
-          <span><Image src={article.cover} alt="" fill sizes="180px"/></span>
+          <span><Image unoptimized src={article.cover} alt="" fill sizes="180px"/></span>
           <span><strong>{article.title.ja}</strong><small>{noahArticleMinutes(article)}分</small></span>
         </Link>)}
       </div>
@@ -43,7 +43,7 @@ export function NoahHomeContests() {
     </header>
     <div className={styles.homeContestGrid}>
       <article className={styles.contestLead}>
-        <Image src={contest.cover} alt="" fill sizes="(max-width: 600px) 358px, 760px"/>
+        <Image unoptimized src={contest.cover} alt="" fill sizes="(max-width: 600px) 358px, 760px"/>
         <span className={styles.contestLeadShade}/>
         <div>
           <p>PROPOSED SHOWCASE</p>

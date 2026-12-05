@@ -32,7 +32,7 @@ function ArticleCard({ article, community = false }: { article: NoahArticle; com
   const { locale } = useNoahLocale();
   return <article className={styles.articleCard} data-community-card={community || undefined}>
     <Link href={`/noah/blog/${article.slug}`}>
-      <span className={styles.cardMedia}><Image src={article.cover} alt="" fill sizes={community ? '(max-width: 600px) 358px, 274px' : '309px'}/></span>
+      <span className={styles.cardMedia}><Image unoptimized src={article.cover} alt="" fill sizes={community ? '(max-width: 600px) 358px, 274px' : '309px'}/></span>
       <h3>{noahText(article.title, locale)}</h3>
       <p>{noahText(article.summary, locale)}</p>
       <span className={styles.meta}><span>{article.author.name}</span><span>{noahArticleMinutes(article, locale === 'ja' ? 'ja' : 'en')} {locale === 'ja' ? '分' : 'min'}</span></span>
@@ -50,7 +50,7 @@ export function NoahBlogIndex({ creatorStoriesOnly = false }: { creatorStoriesOn
       <h1>{creatorStoriesOnly ? (locale === 'ja' ? '作り手が、自分の言葉で話す場所' : 'Stories told by their makers') : (locale === 'ja' ? '見つけて、確かめて、最初の結果まで' : 'FROM DISCOVERY TO A FIRST RESULT')}</h1>
     </header>
     {featured && <article className={styles.featuredArticle}>
-      <Link className={styles.featuredMedia} href={`/noah/blog/${featured.slug}`}><Image src={featured.cover} alt="" fill priority sizes="(max-width: 600px) 358px, 760px"/></Link>
+      <Link className={styles.featuredMedia} href={`/noah/blog/${featured.slug}`}><Image unoptimized src={featured.cover} alt="" fill priority sizes="(max-width: 600px) 358px, 760px"/></Link>
       <div className={styles.featuredCopy}>
         <span className={styles.categoryPill}>{categoryName(featured.category, locale)}</span>
         <h2>{noahText(featured.title, locale)}</h2>
@@ -108,14 +108,14 @@ export function NoahBlogArticle({ article }: { article: NoahArticle }) {
       <p>{noahText(article.summary, locale)}</p>
       <span className={styles.meta}><span>{article.author.name} · {article.author.role}</span><span>{locale === 'ja' ? '公開' : 'Published'} {article.publishedAt}</span><span>{locale === 'ja' ? '更新' : 'Updated'} {article.updatedAt}</span><span>{noahArticleMinutes(article, locale === 'ja' ? 'ja' : 'en')} {locale === 'ja' ? '分' : 'min'}</span></span>
     </header>
-    <span className={styles.articleCover}><Image src={article.cover} alt="" fill priority sizes="900px"/></span>
+    <span className={styles.articleCover}><Image unoptimized src={article.cover} alt="" fill priority sizes="900px"/></span>
     <div className={styles.articleLayout}>
       <article className={styles.articleBody}>
         {article.sections.map(section => <section id={section.id} key={section.id}>
           <h2>{noahText(section.title, locale)}</h2>
           {section.paragraphs.map((paragraph, index) => <p key={index}>{noahText(paragraph, locale)}</p>)}
           {section.steps && <ol>{section.steps.map((step, index) => <li key={index}>{noahText(step, locale)}</li>)}</ol>}
-          {section.image && <figure className={styles.articleFigure}><span><Image src={section.image} alt="" fill sizes="790px"/></span>{section.caption && <figcaption>{noahText(section.caption, locale)}</figcaption>}</figure>}
+          {section.image && <figure className={styles.articleFigure}><span><Image unoptimized src={section.image} alt="" fill sizes="790px"/></span>{section.caption && <figcaption>{noahText(section.caption, locale)}</figcaption>}</figure>}
           {section.prompt && <div className={styles.promptBox}><pre>{noahText(section.prompt, locale)}</pre><div><button type="button" onClick={() => copy(section.id, noahText(section.prompt!, locale))}>{copied === section.id ? <><Check size={16}/> {locale === 'ja' ? 'コピーしました' : 'Copied'}</> : <><Clipboard size={16}/> {locale === 'ja' ? 'コピー' : 'Copy'}</>}</button></div></div>}
         </section>)}
         <footer className={styles.articleFooter}>
@@ -225,9 +225,9 @@ export function NoahContestsHub({ contests }: { contests: NoahContest[] }) {
   const featured = contests.find(contest => contest.featured) ?? contests[0];
   if (!featured) return null;
   return <main className={styles.page}><EditorialNav current="contests"/><header className={styles.contestHubIntro}><h1>CONTESTS</h1><p>{locale === 'ja' ? '実在する主催、期間、規約、審査状態から企画を表示します。未確定の賞、締切、応募数、受賞者は作りません。' : 'Contests are shown from real organizer, dates, rules, and judging records. Unconfirmed prizes, deadlines, entry counts, and winners are never invented.'}</p></header>
-    <article className={styles.contestHubCard}><Link className={styles.contestHubMedia} href={`/noah/contests/${featured.slug}`}><Image src={featured.cover} alt="" fill priority sizes="752px"/></Link><div className={styles.contestHubCopy}><span className={styles.statusBadge}>{locale === 'ja' ? '準備中 · 受付前' : 'Planning · Not open'}</span><h2>{noahText(featured.title, locale)}</h2><p>{noahText(featured.summary, locale)}</p><span className={styles.meta}>{noahContestDateLabel(featured, locale)} · {featured.timezone}</span><Link className={styles.readLink} href={`/noah/contests/${featured.slug}?tab=rules`}>{locale === 'ja' ? '規約案を読む' : 'Read draft rules'} <ArrowRight size={17}/></Link></div></article>
+    <article className={styles.contestHubCard}><Link className={styles.contestHubMedia} href={`/noah/contests/${featured.slug}`}><Image unoptimized src={featured.cover} alt="" fill priority sizes="752px"/></Link><div className={styles.contestHubCopy}><span className={styles.statusBadge}>{locale === 'ja' ? '準備中 · 受付前' : 'Planning · Not open'}</span><h2>{noahText(featured.title, locale)}</h2><p>{noahText(featured.summary, locale)}</p><span className={styles.meta}>{noahContestDateLabel(featured, locale)} · {featured.timezone}</span><Link className={styles.readLink} href={`/noah/contests/${featured.slug}?tab=rules`}>{locale === 'ja' ? '規約案を読む' : 'Read draft rules'} <ArrowRight size={17}/></Link></div></article>
     <h2 className={styles.weeklyHeading}>{locale === 'ja' ? '企画一覧' : 'Challenges'}</h2>
-    {contests.map(contest => <article className={styles.contestRow} key={contest.slug}><span><Image src={contest.cover} alt="" fill sizes="120px"/></span><div><strong>{noahText(contest.title, locale)}</strong><small>{noahText(contest.theme, locale)}</small></div><div><strong>{noahContestDateLabel(contest, locale)}</strong><small>{locale === 'ja' ? '公開応募数はAPIの確定記録だけを表示' : 'Counts include published records only'}</small></div><Link href={`/noah/contests/${contest.slug}`}>{locale === 'ja' ? '詳細を見る' : 'View details'}</Link></article>)}
+    {contests.map(contest => <article className={styles.contestRow} key={contest.slug}><span><Image unoptimized src={contest.cover} alt="" fill sizes="120px"/></span><div><strong>{noahText(contest.title, locale)}</strong><small>{noahText(contest.theme, locale)}</small></div><div><strong>{noahContestDateLabel(contest, locale)}</strong><small>{locale === 'ja' ? '公開応募数はAPIの確定記録だけを表示' : 'Counts include published records only'}</small></div><Link href={`/noah/contests/${contest.slug}`}>{locale === 'ja' ? '詳細を見る' : 'View details'}</Link></article>)}
   </main>;
 }
 
@@ -238,7 +238,7 @@ export function NoahContestDetail({ contest, tab }: { contest: NoahContest; tab:
   return <main className={styles.page}>
     <EditorialNav current="contests"/>
     <nav className={styles.breadcrumbs}><Link href="/noah/contests">Contests</Link><span>/</span><span>{noahText(contest.title, locale)}</span></nav>
-    <header className={styles.contestDetailHead}><Image src={contest.cover} alt="" fill priority sizes="1152px"/><div><span className={styles.statusBadge}>{phase === 'planning' ? (locale === 'ja' ? '準備中 · 応募受付前' : 'Planning · Not open') : phase}</span><h1>{noahText(contest.title, locale)}</h1><p>{noahText(contest.summary, locale)}</p></div></header>
+    <header className={styles.contestDetailHead}><Image unoptimized src={contest.cover} alt="" fill priority sizes="1152px"/><div><span className={styles.statusBadge}>{phase === 'planning' ? (locale === 'ja' ? '準備中 · 応募受付前' : 'Planning · Not open') : phase}</span><h1>{noahText(contest.title, locale)}</h1><p>{noahText(contest.summary, locale)}</p></div></header>
     <nav className={styles.contestTabs} aria-label={locale === 'ja' ? '企画の内容' : 'Contest sections'}>{tabs.map(item => <Link key={item} href={`/noah/contests/${contest.slug}?tab=${item}`} aria-current={tab === item ? 'page' : undefined}>{labels[item]}</Link>)}</nav>
     <section className={styles.contestPanel}>
       {tab === 'general' && <><h2>{noahText(contest.theme, locale)}</h2><p>{noahText(contest.summary, locale)}</p><dl className={styles.facts}><div><dt>{locale === 'ja' ? '主催' : 'Organizer'}</dt><dd>{contest.organizer}</dd></div><div><dt>{locale === 'ja' ? '状態' : 'Status'}</dt><dd>{phase === 'open' ? (locale === 'ja' ? '応募受付中' : 'Open for entries') : (locale === 'ja' ? '企画案・受付前' : 'Proposal · Not accepting entries')}</dd></div><div><dt>{locale === 'ja' ? '期間' : 'Dates'}</dt><dd>{noahContestDateLabel(contest, locale)}</dd></div><div><dt>{locale === 'ja' ? 'タイムゾーン' : 'Time zone'}</dt><dd>{contest.timezone}</dd></div></dl>{phase === 'open' ? <ContestEntryForm contest={contest}/> : <div className={styles.truthfulEmpty}><strong>{locale === 'ja' ? '応募フォームはまだ開いていません。' : 'The entry form is not open.'}</strong>{locale === 'ja' ? '主催条件、期間、審査担当、掲載条件、特典を確定したレコードがないためです。' : 'There is no authorized record with confirmed dates, reviewers, publication terms, and benefits.'}</div>}</>}
