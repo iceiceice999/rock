@@ -14,6 +14,15 @@ export function noahExternalToolId(id: string) {
   const toolId = id.startsWith(toolPrefix) ? id.slice(toolPrefix.length) : '';
   return externalToolIds.has(toolId) ? toolId : null;
 }
+export const NOAH_DISCOVER_HREF = '/noah?view=discover';
+
+/** 旧URLの検索語も「探す」の結果として開く。 */
+export function noahHomeView(params: Pick<URLSearchParams, 'get'>) {
+  if (params.get('tab') === 'tools') return undefined;
+  const query = params.get('q') ?? params.get('collectionQuery');
+  return params.get('view') === 'discover' || query?.trim() ? 'discover' : 'landing';
+}
+
 export const NOAH_EXPLORE_TABS = ['ready', 'catalog', 'tools'] as const;
 export const NOAH_SAVED_TABS = ['boards', 'agents', 'roles', 'results', 'files'] as const;
 export function noahPageTab<T extends string>(value: unknown, tabs: readonly T[], fallback: T): T {

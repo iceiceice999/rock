@@ -253,3 +253,13 @@
 .recommendations button, .recommendations input[type="text"] { min-height:44px; min-width:0; overflow-wrap:anywhere; }
 .timelineMenu > details > summary { display:list-item; min-height:44px; align-content:center; cursor:pointer; }
 .timelineMenu:has(.recommendations) { max-height:min(65dvh, 520px); overflow-y:auto; }
+
+.home[data-noah-view] { scroll-margin-top: 80px; }
+
+@media (min-width: 601px) {
+  .landingCompanion { margin: 10px 0 24px; }
+  .home[data-noah-view="landing"] .desktopWish { margin-bottom: 22px; }
+  .home[data-noah-view="discover"] { padding-top: 0; }
+  .home[data-noah-view="discover"] .timelineTools { margin-bottom: 12px; }
+  .home[data-noah-view="discover"] .timelineTabs :is(button, .painEntry) { padding-inline: 14px; }
+}
