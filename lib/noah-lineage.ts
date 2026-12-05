@@ -27,21 +27,26 @@ const latest = (records: readonly Record_[]) => {
 };
 const agentsOf = (r: Record_) => [...new Set(r.steps.flatMap(s => (s.agent?.ref ? [s.agent.ref] : [])))];
 
-/** id が組み合わせならその版（省くと一番新しい版）の家系図、それ以外は Agent（部品）の家系図。 */
-export function noahLineage(id: string, records: readonly Record_[], version?: number): NoahLineage {
-  const same = records.filter(r => r.id === id);
+/**
+ * id が組み合わせならその版（省くと一番新しい版）の家系図、それ以外は Agent（部品）の家系図。
+ * kind を渡すと、その種類として読む。記録（ファイル）の無い組み合わせも、ほかの記録が元にしたと書いていれば子をたどれる
+ * （親と版は空。版を渡した時は、その版が無いので投げる）。家系図の画面と受け継がれた数（lib/eve-agent-lineage.ts）が使う。
+ */
+export function noahLineage(id: string, records: readonly Record_[], version?: number, kind?: NoahLineageRef['kind']): NoahLineage {
+  const same = kind === 'agent' ? [] : records.filter(r => r.id === id);
   const versions = [...new Set(same.map(r => r.version))].sort((a, b) => a - b);
   const newest = latest(records);
-  if (same.length) {
+  if (same.length || kind === 'combination') {
     const node = same.find(r => r.version === (version ?? versions.at(-1)));
-    if (!node) throw new Error('その版の組み合わせがありません。');
+    if (!node && (same.length || version !== undefined)) throw new Error('その版の組み合わせがありません。');
+    const children = newest.filter(r => r.id !== id && (r.parents ?? []).some(p => p.id === id))
+      .map(r => ({ id: r.id, kind: 'combination' as const, version: r.version })).sort(order);
+    if (!node) return { version: NOAH_LINEAGE_VERSION, node: { id, kind: 'combination' }, parents: [], children, versions };
     const parents: NoahLineageRef[] = [
       ...agentsOf(node).map(ref => ({ id: ref, kind: 'agent' as const })),
       ...(node.parents ?? []).map(p => ({ id: p.id, kind: 'combination' as const, version: p.version })),
     ];
-    const children = newest.filter(r => r.id !== id && (r.parents ?? []).some(p => p.id === id))
-      .map(r => ({ id: r.id, kind: 'combination' as const, version: r.version }));
-    return { version: NOAH_LINEAGE_VERSION, node: { id, kind: 'combination', version: node.version }, parents: parents.sort(order), children: children.sort(order), versions };
+    return { version: NOAH_LINEAGE_VERSION, node: { id, kind: 'combination', version: node.version }, parents: parents.sort(order), children, versions };
   }
   const children = newest.filter(r => agentsOf(r).includes(id)).map(r => ({ id: r.id, kind: 'combination' as const, version: r.version }));
   return { version: NOAH_LINEAGE_VERSION, node: { id, kind: 'agent' }, parents: [], children: children.sort(order), versions: [] };

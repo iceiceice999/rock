@@ -23,6 +23,7 @@ import SkyConnectedRuntime from '@/components/sky-connected-runtime';
 import SkyNetwork from '@/components/sky-network';
 import { RockstarDeviceAuthorization } from '@/components/rockstar-device-authorization';
 import NoahRegistrationBrowser from '@/components/noah-registration-browser';
+import { NoahProfileRegistrationSettings } from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
 import NoahWorkShare from '@/components/noah-work-share';
 
@@ -81,6 +82,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
       return <RockstarDeviceAuthorization key={view} initialCode={code} noah={view === 'mac'} />;
     }
     case 'registration': return <NoahRegistrationBrowser job={value('job') ?? ''} provider={value('provider') ?? ''} />;
+    case 'profile-data': return <NoahProfileRegistrationSettings />;
     case 'join':
     case 'phone':
     case 'ledger': return <NoahWorkShare key={view} view={view} />;

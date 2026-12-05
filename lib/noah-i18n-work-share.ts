@@ -177,7 +177,9 @@ export const NOAH_WORK_SHARE_MESSAGES: Record<string, readonly [string, string, 
     'لا توجد سجلات بعد. عند تسليم عمل أو إلغائه ستظهر هنا المساهمات المقبولة.',
   ],
   進行中: ['In progress', '进行中', '진행 중', 'En curso', 'قيد التنفيذ'],
-  検収済み: ['Reviewed', '已验收', '검수 완료', 'Revisado', 'تمت المراجعة'],
+  // 同じ鍵が lib/noah-i18n-engineering-eve.ts（英語だけ）にもあり、この辞書が後から広がって上書きする。
+  // ほかの画面（参加端末の実行・みんなの計算など）の英語が変わらないよう、英語は向こうと同じ "Accepted" にする。
+  検収済み: ['Accepted', '已验收', '검수 완료', 'Aceptado', 'تم القبول'],
   納品済み: ['Delivered', '已交付', '납품 완료', 'Entregado', 'تم التسليم'],
   取り消し: ['Cancelled', '已取消', '취소', 'Cancelado', 'أُلغي'],
   '端末 {device}': ['device {device}', '设备 {device}', '기기 {device}', 'dispositivo {device}', 'الجهاز {device}'],
