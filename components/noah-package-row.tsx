@@ -52,7 +52,11 @@ export function NoahPackageAgents({ steps }: { steps: NoahShelfCardStep[] }) {
   </ol>;
 }
 
-export default function NoahPackageRow() {
+/**
+ * deck: スマホのホームの並び（components/noah-deck.tsx）の 1 枚として出す（components/noah-pin-home.tsx が、願いの入口の次に置く）。
+ * onEmpty: 読めない・載る物が無いと分かった時（並びに、何も無い 1 枚を残さないため）。
+ */
+export default function NoahPackageRow({ deck = false, onEmpty }: { deck?: boolean; onEmpty?: () => void } = {}) {
   const { t } = useNoahLocale();
   // loading の間は、列の高さを先に取っておく（読み終わった時に、下の一覧が動かないように）。読めない・載る物が無い時は、何も出さない。
   const [shelves, setShelves] = useState<Shelf[] | 'loading' | 'none'>('loading');
@@ -65,18 +69,21 @@ export default function NoahPackageRow() {
     }).catch(() => { if (!controller.signal.aborted) setShelves('none'); });
     return () => controller.abort();
   }, []);
-  if (shelves === 'loading') return <section className={styles.row} aria-busy="true" aria-label={t(NOAH_PACKAGE_TEXT.rowTitle)} data-noah-package-row="loading">
+  const cards = (shelves === 'loading' || shelves === 'none' ? [] : shelves).flatMap((shelf) => (Array.isArray(shelf.cards) ? shelf.cards : []).map((card) => ({ card, shelf: shelf.name })));
+  const empty = shelves !== 'loading' && !cards.length;
+  useEffect(() => { if (empty) onEmpty?.(); }, [empty, onEmpty]);
+  const rowClass = deck ? `${styles.row} ${styles.deckRow}` : styles.row;
+  if (shelves === 'loading') return <section className={rowClass} aria-busy="true" aria-label={t(NOAH_PACKAGE_TEXT.rowTitle)} data-noah-package-row="loading">
     <div className={styles.head}><div><h2>{t(NOAH_PACKAGE_TEXT.rowTitle)}</h2><p>{t(NOAH_PACKAGE_TEXT.rowLead)}</p></div></div>
     <div className={styles.placeholder} />
   </section>;
-  const cards = (shelves === 'none' ? [] : shelves).flatMap((shelf) => (Array.isArray(shelf.cards) ? shelf.cards : []).map((card) => ({ card, shelf: shelf.name })));
   if (!cards.length) return null;
   // PC の、横に送るボタン（スマホは指で送る）。1 枚分ずつ送る。
   const scroll = (direction: 1 | -1) => {
     const element = list.current, first = element?.firstElementChild as HTMLElement | null;
     if (element && first) element.scrollBy({ left: direction * (first.offsetWidth + 12), behavior: 'smooth' });
   };
-  return <section className={styles.row} aria-labelledby="noah-package-row-title" data-noah-package-row="">
+  return <section className={rowClass} aria-labelledby="noah-package-row-title" data-noah-package-row="">
     <div className={styles.head}>
       <div>
         <h2 id="noah-package-row-title">{t(NOAH_PACKAGE_TEXT.rowTitle)}</h2>
