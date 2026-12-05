@@ -222,3 +222,52 @@ void test('ホーム: 棚が誰にでも開いている時だけ、単発の一�
   assert.equal(home(true, { search: '?collectionSource=discovered' }), 'PIN HOME', '「新しく見つかった」などで絞っている間は出さない');
   assert.equal(home(true, { mode: 'local' }), 'PIN HOME', '本人用の画面では出さない');
 });
+
+// 2026-12-05 main の取り込み: スマホのホームは 1 画面に 1 枚の並び（components/noah-deck.tsx。画面に固定）で、1 枚目は願いの入口（task 171）。
+// 一覧の上に置いた列は、並びの下に隠れるので、スマホでは並びの 2 枚目にする（単発の Agent より上）。PC は今まで通り。
+void test('ホーム（スマホ）: 列は一覧の上に置かず、並びへ渡す。PC は今まで通り、単発の一覧の上', () => {
+  const modules = {
+    './noah-pin-home': { default: (props) => ({ type: 'main', props: { children: ['PIN HOME', props.packages ?? null] }, key: null }) },
+    './noah-companion-tutorial': { default: () => null },
+    './noah-shelf-open': { useNoahShelfOpen: () => true },
+    'next/dynamic': { default: () => (props) => ({ type: 'section', props: { children: props?.deck ? 'PACKAGE ROW (DECK)' : 'PACKAGE ROW' }, key: null }) },
+  };
+  const home = (phone, options = {}) => screen({ modules, matchMedia: () => ({ matches: phone }), ...options }).mount('components/noah-home.tsx', { mode: 'public' }).text();
+  assert.equal(home(false), 'PACKAGE ROWPIN HOME', 'PC: 単発の一覧の上');
+  assert.equal(home(true), 'PIN HOMEPACKAGE ROW (DECK)', 'スマホ: 上には置かず、並びの 1 枚として渡す');
+  assert.equal(home(true, { search: '?q=保育園' }), 'PIN HOME', '探している間は、どちらにも出さない');
+});
+
+void test('ホームの並び（スマホ）: 列は、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びの中で絞ると外す', async () => {
+  const agent = { id: 'first', name: 'First Agent', topic: 'work', shape: 0, summary: 'Agent purpose', host: null, external: true, provider: 'Example', savedIn: [] };
+  const ui = screen({
+    matchMedia: () => ({ matches: true }),
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    fetch: async ({ url }) => (url === '/api/noah/combinations' ? { body: [] }
+      : url === '/api/noah/profile/companion' ? { body: { ownerScope: null, available: false, companion: null } }
+        : { body: { items: [agent], total: 1, nextCursor: null, ownerScope: null } }),
+  });
+  const packages = { type: 'section', props: { 'data-noah-package-row': '', children: 'PACKAGE ROW' }, key: null };
+  const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, packages });
+  await home.flush();
+  const text = home.text();
+  const wish = text.indexOf('なにが ほしい？'), row = text.indexOf('PACKAGE ROW'), first = text.indexOf('First Agent');
+  assert.ok(wish >= 0 && row > wish && first > row, `願いの入口 → パッケージ → 単発の Agent の順: ${JSON.stringify([wish, row, first])}`);
+  await home.click('仕事');
+  assert.ok(!home.text().includes('PACKAGE ROW'), '並びの中で絞った時は出さない');
+  assert.ok(ui.calls.every((call) => call.method === 'GET'));
+});
+
+void test('ホームの列（スマホの並びの 1 枚）: 真ん中に置く印を付け、読めない・載る物が無い時は、並びから外すよう知らせる', async () => {
+  const full = rowScreen({ body: shelves([card()], []) }).mount('components/noah-package-row.tsx', { deck: true, onEmpty: () => assert.fail('載る物がある時は知らせない') });
+  await full.flush();
+  assert.equal(full.find('article').length, 1);
+  assert.equal(full.find('section')[0].props.className, 'row deckRow');
+  for (const reply of [{ status: 503, body: {} }, { body: shelves([], []) }]) {
+    let told = 0;
+    const empty = rowScreen(reply).mount('components/noah-package-row.tsx', { deck: true, onEmpty: () => { told += 1; } });
+    await empty.flush();
+    assert.equal(empty.text(), '', JSON.stringify(reply));
+    assert.ok(told >= 1, JSON.stringify(reply));
+  }
+});
