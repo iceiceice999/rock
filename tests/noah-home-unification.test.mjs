@@ -146,6 +146,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       : mode === 'public'
         ? [base, '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/connections', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
+    const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
     for (const href of destinations) {
       assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);
