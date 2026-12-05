@@ -4,7 +4,7 @@ import { requestUser } from '@/lib/request-auth';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
-import { legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView } from '@/lib/noah-management-routes';
+import { legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView, noahUsageHref } from '@/lib/noah-management-routes';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 import { noahCloudManagementItems, noahManagementGroups, type NoahManagementView } from '@/components/noah-management-groups';
 import NoahManagementPage, { NoahManagementSignIn, NoahProfileOwnerNavigation } from '@/components/noah-management-page';
@@ -102,6 +102,9 @@ export default async function Page({ params, searchParams }: Props) {
     if (legacyView) permanentRedirect(legacyProfileCloudHref(legacyView, query));
   }
   const view = ownerView ?? category.items.find(([key]) => key === query.view)?.[0] ?? category.items[0][0];
+  if (category.id === 'cloud' && view === 'usage' && query.view !== 'usage') {
+    permanentRedirect(noahUsageHref(query));
+  }
   // Read the verified owner from the request. The query only selects the panel.
   const owner = ownerView
     ? await requestUser(new Request(new URL('/noah/manage/cloud', NOAH_PUBLIC_ORIGIN), { headers: await headers() }))

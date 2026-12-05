@@ -18,7 +18,7 @@ import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
 import { noahManagementGroups } from './noah-management-groups';
-import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_OWNER_PROFILE_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
@@ -106,8 +106,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </Link>}
         {groupedMenu ? noahManagementGroups.map(({ id, label, Icon }) => {
-          const href = noahManagementHref(id);
-          return <Link key={id} href={href} prefetch={false} aria-current={pathname === href ? 'page' : undefined}>
+          const path = noahManagementHref(id);
+          const href = id === 'cloud' ? NOAH_USAGE_HREF : path;
+          return <Link key={id} href={href} prefetch={false} aria-current={pathname === path ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
           </Link>;
         }) : <>
