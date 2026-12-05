@@ -64,7 +64,7 @@ void test('the public home has one collection and available task links inside th
   const grids=home.find('ul').filter(node=>node.props['data-agent-pin-grid']);
   assert.equal(grids.length,1);
   assert.equal(home.find('h1','Agentを見つける').length,1);
-  assert.doesNotMatch(home.text(),/Today|注目のAgent|何をしたいですか|フォロー中/);
+  assert.doesNotMatch(home.text(),/Today|注目のAgent|何をしたいですか|フォロー中|街角アンケート|このモーター使う/);
   assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
   const card=home.find('li').find(node=>node.props['data-agent-pin-id']==='family-memory');
   for(const job of choices.slice(1)) {
@@ -80,7 +80,7 @@ void test('the public home has one collection and available task links inside th
   assert.doesNotMatch(home.text(), /なにが\s*ほしい/);
   assert.equal(home.find('a', '相棒のムギに会う').length, 0);
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor',
+    '/api/noah/combinations', '/api/noah/discover',
   ]);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
