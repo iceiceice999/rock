@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 196,
+  "distinctValues": 197,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -21,7 +21,7 @@
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
     "synthetic-handoff-fixture": 2,
-    "synthetic-agent-secret-fixture": 1
+    "synthetic-agent-secret-fixture": 2
   },
   "values": [
     {
@@ -2762,6 +2762,17 @@
         "line": 776
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Deterministic string repeated four times in the in-memory Akira demo test. The test injects akiraDemoMcp as the connection transport and asserts that the Stripe test fetcher receives no calls.",
+      "source": {
+        "commit": "6d8d73c1f20d4044ff7e29590d33af0b88d4a720",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 923
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2850,6 +2861,16 @@
       ],
       "basis": "One synthetic Akira Agent shared secret in the Sky commerce tests, added in 1d1b0b9b and c8bdb3c1. The reviewed exception requires an exact path AND literal value; changed values, other paths, and new credentials remain detectable. Historical occurrence counts and reviewedHead are unchanged.",
       "policySha256": "4cededc6a0f3103a7362b272ea18592ebd358a85fcb49d3182fe9ce7e080f5ed"
+    },
+    {
+      "head": "7c1bbfbbbe0c07a3a22864d9bcdeb3982117c3fb",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "One deterministic Akira demo test label introduced in 6d8d73c1f. Gitleaks extracts the literal before the repeat call. The exact path AND literal condition leaves other paths, changed values, and history scanning covered.",
+      "policySha256": "0daf4e5278398973f20c1c037d89e28c12c3d951539385540c8d4199f48483b3"
     }
   ],
   "integratedReview": {
