@@ -9,7 +9,7 @@ import { parseStoredNoahPin } from './noah-pin-storage.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 import { noahBundledSummaryJa } from './noah-summary-ja.ts';
 
-type Family = { id: string; name: string; summary: string; external_key: string; repository: string | null; record_json: string; connect_json: string | null };
+type Family = { id: string; name: string; summary: string; summary_ja: string | null; external_key: string; repository: string | null; record_json: string; connect_json: string | null };
 export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-maintenance' | 'ec-production'; cloudProfile?: NoahCloudProfile; card: NoahAgentCard; families: string[]; observedAt: number; createdAt?: number; hot?: number;
   useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[] };
 export type DirectoryDependencies = { db: IntakeDb; bucket?: Pick<R2Bucket, 'get'>; listed: boolean; showGeneratedPins?: boolean; now?: () => number };
@@ -40,7 +40,7 @@ export function noahFamilyUrl(row: Pick<Family, 'repository' | 'record_json' | '
 export async function readNoahDirectory(deps: DirectoryDependencies, target?: { id: string; family: string | null }): Promise<DirectoryEntry[]> {
   const now = (deps.now ?? Date.now)();
   const [rows, snapshots] = await Promise.all([
-    deps.listed ? deps.db.prepare(`SELECT f.id,c.name,c.summary,c.external_key,c.repository,c.record_json,k.connect_json
+    deps.listed ? deps.db.prepare(`SELECT f.id,c.name,c.summary,c.summary_ja,c.external_key,c.repository,c.record_json,k.connect_json
       FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
       LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id
       WHERE f.listed=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL ORDER BY f.id`).all<Family>() : Promise.resolve({ results: [] as Family[] }),
@@ -77,7 +77,8 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
     if (target && feedbackId !== targetId) continue;
     const existing = entries.get(feedbackId);
     if (existing) { existing.families.push(row.id); continue; }
-    const summaryJa = noahBundledSummaryJa(row.id, row.summary);
+    // 収集機が書いた日本語の 1 行（summary_ja）を先に、無ければ同梱の写し（説明が 1 字でも違えば使わない）。
+    const summaryJa = row.summary_ja || noahBundledSummaryJa(row.id, row.summary);
     entries.set(feedbackId, { families: [row.id], observedAt: 0, card: { ...base(row.id, row.name, row.summary, row.external_key.split('/')[0], url), feedbackId,
       ...(summaryJa ? { summaryJa } : {}),
       ...(familyPins.has(row.id) ? { pin: familyPins.get(row.id) } : {}) } });
@@ -98,6 +99,8 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
     const projectJa = noahBundledSummaryJa(feedbackId, item.summary);
     const entry: DirectoryEntry = entries.get(feedbackId) ?? { families: [], observedAt: item.observedAt,
       card: { ...base(feedbackId, item.name, item.summary, item.author, url), feedbackId, href: url, external: true, ...(projectJa ? { summaryJa: projectJa } : {}) } };
+    // 写しが無い時は、収集機が紹介の束の項目に書いた 1 行（scripts/noah-collector-summary-ja.mjs。同じ説明の時に書いた物だけが来る）。見つかった物のカードだけ。
+    if (entry.card.external && !entry.card.summaryJa && item.summaryJa) entry.card.summaryJa = item.summaryJa;
     const seen = new Set<string>();
     entry.card.sources = item.sources.filter((source: NoahAgentSource) => {
       if (seen.has(source.sourceUrl)) return false;

@@ -9,21 +9,10 @@ import { refactorNoahRegistration } from './noah-registration-refactor.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE, noahBrowserOwner } from './noah-browser-quota.ts';
 import { importNoahSource } from './noah-source-import.ts';
 import type { ProcessingReference, ProcessingResolver } from './noah-processing-receipt.ts';
+import { boundedNoahBody } from './noah-bounded-body.ts';
 
-export async function boundedNoahBody(request: Request, limit: number) {
-  const reader = request.body?.getReader();
-  if (!reader) throw new NoahAgentError('送信内容がありません。');
-  const chunks: Uint8Array[] = []; let size = 0;
-  while (true) {
-    const part = await reader.read(); if (part.done) break;
-    size += part.value.byteLength;
-    if (size > limit) { await reader.cancel(); throw new NoahAgentError('アップロードの上限を超えています。定義は32KiB、ファイルは10MiB、貼り付けコードは64KiBまでです。', 413); }
-    chunks.push(part.value);
-  }
-  const bytes = new Uint8Array(size); let offset = 0;
-  for (const part of chunks) { bytes.set(part, offset); offset += part.byteLength; }
-  return bytes;
-}
+// 本体は lib/noah-bounded-body.ts（クラウドの収集機も読むので軽いファイルに置く）。今までの読み込み先のまま使えるよう、ここからも渡す。
+export { boundedNoahBody };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 export function createNoahAgentApi(deps: {
   authenticate: (request: Request) => Promise<string>;

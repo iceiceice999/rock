@@ -2,7 +2,8 @@
 // 部品のカード（data/noah-part-cards.json）を作る。
 // 材料は 2 つ: 直接の検査の記録（scripts/noah-direct-probe.mjs mcp の direct-mcp.jsonl。道具の一覧と入力の形）と、
 // 本番で動かした記録（scripts/noah-prod-check.mjs unverified --write の JSON。どの道具が成果を返したか）。
-// カードにするのは、動かして成果が返った道具だけ。pain と evidence は null のまま置く（推測で埋めない）。
+// カードにするのは、動かして成果が返った道具だけ。新しいカードの pain と evidence は null のまま置き、今あるカードの物は引き継ぐ（推測で埋めない。
+// 書くのは人か Claude で、相手の説明と Noah 経由で返った成果を読んでから。2026-12-04 に 140 枚へ書いた）。
 //
 //   node scripts/noah-part-cards.mjs --probe=<direct-mcp.jsonl> --ran=<report.json>[,<report.json>…] [--date=YYYY-MM-DD] [--keep=<今の data/noah-part-cards.json>]
 //   標準出力に、新しい data/noah-part-cards.json の中身を出す。
@@ -47,7 +48,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   console.log(JSON.stringify({
     schema: 'noah-part-cards/1',
     asOf: date,
-    note: '本番の Noah 経由で動かして成果が返った道具だけを載せる。consumes は相手が必須と宣言した入力欄。pain（誰の何の困りごとを消すか）と evidence（確かめられる点）は、分かった物だけを書く。分からない物は null のまま。作り方は scripts/noah-part-cards.mjs。',
+    note: JSON.parse(readFileSync(new URL('../data/noah-part-cards.json', import.meta.url), 'utf8')).note,
     cards: built.cards,
   }, null, 1));
 }

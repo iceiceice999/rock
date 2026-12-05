@@ -68,6 +68,9 @@ export async function localModel(body, signal, fetcher = fetch, selectedModel = 
   if (!noahModel(selectedModel)) throw new InstallError('対応していないローカルモデルです。');
   if (noahModel(selectedModel).derivedFrom && !modelHandle)
     throw new InstallError('Tool接続版はモデル管理で準備してから実行してください。');
+  // Only a handle from acquire() proves the owner consented to this unfiltered version.
+  if (noahModel(selectedModel).unfiltered && !modelHandle)
+    throw new InstallError('制限の少ないモデルは、モデル管理で注意に同意して準備してから実行してください。');
   if (!body || typeof body !== 'object' || !Array.isArray(body.messages) || !body.messages.length || body.messages.length > 100 || Buffer.byteLength(JSON.stringify(body)) > 262144)
     throw new InstallError('モデルへの入力が上限を超えました。');
   // Select a fixed local endpoint/model and bounded options. Never forward URLs,
