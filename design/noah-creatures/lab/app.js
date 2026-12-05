@@ -100,7 +100,7 @@
   const artOn = () => S.art.on && Boolean(S.art.set);
   const hasBase = (species) => Boolean(S.art.set?.base[species]);
   const hasMade = (key) => Boolean(S.art.set?.made[key]);
-  /** 絵に写っている部位（セットごとに決める。全身か、胸から上か）。写っていない部位は、絵では替えない。 */
+  /** 絵に出す部位（セットごとに決める。全身が動物の絵か、頭だけが動物の絵か）。絵に出さない部位は、絵では替えない。 */
   const shows = () => L.noahArtShows(S.art.set);
   /** その種の絵（無ければ、科の代表の絵。それも無ければ null）。 */
   function baseSrc(species) {
@@ -193,8 +193,8 @@
     if (!raw || raw.schema !== L.NOAH_ART_SET_SCHEMA) throw new Error('絵のセットのファイルではありません。');
     const pictures = (map, ok) => Object.fromEntries(Object.entries(map ?? {}).filter(([key, value]) => ok(key) && typeof value === 'string' && value.startsWith('data:image/')));
     const species = new Set(L.NOAH_SPECIES_LIST.map((kind) => kind.id));
-    const set = { name: String(raw.name ?? '名前の無いセット').slice(0, 80), style: String(raw.style ?? '').slice(0, 600), frame: raw.frame === 'bust' ? 'bust' : 'full', base: pictures(raw.base, (key) => species.has(key)), made: pictures(raw.made, (key) => /^look-[0-9a-f]{12}$/u.test(key)) };
-    // 絵に写っている部位を、自分で決めた並び（フォルダの set.json の shows）。知らない名前は捨てる。
+    const set = { name: String(raw.name ?? '名前の無いセット').slice(0, 80), style: String(raw.style ?? '').slice(0, 600), frame: raw.frame === 'head' ? 'head' : 'full', base: pictures(raw.base, (key) => species.has(key)), made: pictures(raw.made, (key) => /^look-[0-9a-f]{12}$/u.test(key)) };
+    // 絵に出す部位を、自分で決めた並び（フォルダの set.json の shows）。知らない名前は捨てる。
     if (Array.isArray(raw.shows)) set.shows = L.NOAH_SLOTS.filter((slot) => raw.shows.includes(slot));
     return set;
   }
@@ -333,16 +333,16 @@
       el('div', { class: 'art-grid' }, L.NOAH_ART_BASE.map(slot)),
       set ? el('p', { class: 'note', text: `「${set.name}」: 十二支の絵 ${count} / 12 枚。合体した姿の絵 ${Object.keys(set.made).length} 枚。まだ絵が無い姿 ${orders.length}（机の上）。` }) : null,
       set ? el('div', { class: 'art-frame' },
-        el('span', { class: 'note', text: '絵に写っている所' }),
-        el('div', { class: 'seg', role: 'group', 'aria-label': '絵に写っている所' }, Object.entries(L.NOAH_ART_FRAMES).map(([id, frame]) => {
+        el('span', { class: 'note', text: '絵に出す部位（絵の型）' }),
+        el('div', { class: 'seg', role: 'group', 'aria-label': '絵に出す部位' }, Object.entries(L.NOAH_ART_FRAMES).map(([id, frame]) => {
           const on = !set.shows && set.frame === id;
           return el('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), onclick: () => { const next = { ...set, frame: id }; delete next.shows; S.art.set = next; render(); } }, frame.label);
         })),
         el('span', { class: 'note', text: set.shows
-          ? `このセットは、写っている部位を自分で決めています: ${shows().map((part) => L.NOAH_SLOT_LABELS[part]).join('・')}。`
-          : set.frame === 'bust'
-            ? '胸から上の絵では、胴の形・足・しっぽ・背中は写りません。この 4 つは、絵では替えません（記録と血すじには、そのまま残ります）。'
-            : '全身の絵では、12 の部位を全部、絵で替えます。服を着た絵で、胴の形を変えたくない時は「胸から上」を選びます。' }),
+          ? `このセットは、絵に出す部位を自分で決めています: ${shows().map((part) => L.NOAH_SLOT_LABELS[part]).join('・')}。`
+          : set.frame === 'head'
+            ? '頭だけが動物の絵（体は、服を着た人）に使います。絵で替えるのは、顔・耳・つの・目・毛・模様・色です。胴の形・足・しっぽ・背中は、絵では替えません（記録と血すじには、そのまま残ります）。'
+            : '全身が動物の絵に使います。12 の部位を全部、絵で替えます。服を着た人の体に、動物の頭が付いた絵の時は「頭だけが動物」を選びます。' }),
         Object.keys(set.made).length ? el('span', { class: 'note', text: 'ここを変えると、姿の鍵が変わります。前に描いた絵は、合わなくなることがあります。絵を描き始める前に決めてください。' }) : null) : null,
       set ? el('label', { class: 'art-style' }, el('span', { text: '絵の様子（画像モデルへの指示の最後に足す文。英語がおすすめ。空でもよい）' }),
         el('textarea', { rows: 2, maxlength: 600, placeholder: '例: vintage screen-print poster, muted teal and sand colors, grainy texture', onchange: (event) => { S.art.set = { ...set, style: event.target.value.trim() }; render(); } }, set.style)) : null,
@@ -569,7 +569,7 @@
     if (picture.kind === 'base') {
       return [
         el('h3', { text: 'この個体の絵' }),
-        el('p', { text: `${nameOf(picture.species)} の絵を、そのまま出しています。${genome.parents.length ? '合体で変わった部位は、絵に写っている所には、ありません。' : ''}${hasBase(picture.species) ? '' : baseSrc(picture.species) ? 'この種の絵がセットに無いので、科の代表の絵を出しています。' : 'この科の絵がセットに無いので、図形の絵を出しています。'}` }),
+        el('p', { text: `${nameOf(picture.species)} の絵を、そのまま出しています。${genome.parents.length ? '合体で変わった部位は、このセットで絵に出す部位には、ありません。' : ''}${hasBase(picture.species) ? '' : baseSrc(picture.species) ? 'この種の絵がセットに無いので、科の代表の絵を出しています。' : 'この科の絵がセットに無いので、図形の絵を出しています。'}` }),
         picture.tone === 'plain' ? null : el('p', { class: 'note', text: `色あい（${L.NOAH_TONES.find((item) => item.id === picture.tone).label}）は、絵の上に色を重ねて出しています。絵そのものは変えていません。` }),
         el('div', { class: 'actions' }, open),
       ];
@@ -584,7 +584,7 @@
         : el('p', { text: '絵は、まだありません。設計図（顔の動物の絵と、部位をくれた動物の小さな絵）を出しています。下の注文書どおりに画像モデルで描いて、読み込むと、絵に替わります。' }),
       el('p', { class: 'note' }, '保存する時の名前（姿の鍵）: ', el('span', { class: 'mono', text: key })),
     ];
-    if (!order) return [...head, el('p', { class: 'note', text: 'この姿は、土台と同じ絵を使います（絵に写っている所は、土台から変わっていません）。' }), el('div', { class: 'actions' }, loadOne, open)];
+    if (!order) return [...head, el('p', { class: 'note', text: 'この姿は、土台と同じ絵を使います（絵に出す部位は、土台から変わっていません）。' }), el('div', { class: 'actions' }, loadOne, open)];
     const images = L.noahArtOrderImages(order, hasBase);
     const thumb = (image) => {
       const made = image.source.kind === 'made';

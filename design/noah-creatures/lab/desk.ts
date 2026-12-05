@@ -48,7 +48,7 @@ export type NoahLabDesk = {
   seed(kind: NoahLabSeed): string;
   /** from を土台に、10 代目になるまで、毎回「今の個体 3 工程 : 机の上の 1 代目 1 工程」で合体する。最後の個体の名前を返す。 */
   evolve(from: string): string;
-  /** 机の上の個体の、絵の注文書。made にある絵は作らない。土台の絵が先に来る順。shows は、絵に写っている部位。 */
+  /** 机の上の個体の、絵の注文書。made にある絵は作らない。土台の絵が先に来る順。shows は、絵に出す部位。 */
   orders(made?: (key: string) => boolean, shows?: readonly NoahSlot[]): NoahArtOrder[];
 };
 

@@ -100,8 +100,8 @@ void test('机: 生む・合体する・更新する・おまかせで 10 代目
   assert.equal(new Set(orders.map((order) => order.key)).size, orders.length);
   const made = new Set(orders.slice(0, 3).map((order) => order.key));
   assert.deepEqual(seeded.orders((key) => made.has(key)).map((order) => order.key), orders.slice(3).map((order) => order.key));
-  // 胸から上の絵では、写らない部位の注文が無くなる（注文は、増えない）。
-  assert.ok(seeded.orders(() => false, NOAH_ART_FRAMES.bust.shows).length <= orders.length);
+  // 頭だけが動物の絵では、絵に出さない部位の注文が無くなる（注文は、増えない）。
+  assert.ok(seeded.orders(() => false, NOAH_ART_FRAMES.head.shows).length <= orders.length);
 });
 
 void test('ページ: 式と画面の動きを、1 つの HTML にまとめる。絵のセットは、script を閉じない形で中に入る', async () => {
@@ -133,7 +133,7 @@ void test('ページ: 式と画面の動きを、1 つの HTML にまとめる�
 void test('絵のセットの取り込み: 名前で動物を見分けて、決まった名前で写す。見分けられない絵では、止まる', async () => {
   await withTemp(async (dir) => {
     const from = pictures(join(dir, 'in'), NAMED), setDir = join(dir, 'sets', 'one');
-    const done = noahLabImportSet({ dir: setDir, from, name: '検査のセット', rights: '検査のために作った絵。', frame: 'bust' });
+    const done = noahLabImportSet({ dir: setDir, from, name: '検査のセット', rights: '検査のために作った絵。', frame: 'head' });
     assert.deepEqual(done.copied.map((item) => `${item.from}>${item.to}`).sort(), [
       '01.svg>base/01-nezumi.svg', '05_dragon.svg>base/05-ryu.svg', '08-sheep.svg>base/08-hitsuji.svg', '10.svg>base/10-niwatori.svg', 'dog.svg>base/11-inu.svg', 'hebi.svg>base/06-hebi.svg',
       'inoshishi.svg>base/12-inoshishi.svg', 'monkey.svg>base/09-saru.svg', 'tiger.svg>base/03-tora.svg', 'ushi.svg>base/02-ushi.svg', 'ウマ.svg>base/07-uma.svg', '卯.svg>base/04-usagi.svg',
@@ -143,10 +143,10 @@ void test('絵のセットの取り込み: 名前で動物を見分けて、決�
     // 元の絵は、そのまま残る。写した絵は、中身が同じ。
     assert.equal(readdirSync(from).length, 12);
     assert.equal(readFileSync(join(setDir, 'base', '02-ushi.svg'), 'utf8'), readFileSync(join(from, 'ushi.svg'), 'utf8'));
-    assert.deepEqual(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')), { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: '検査のセット', rights: '検査のために作った絵。', style: '', frame: 'bust' });
+    assert.deepEqual(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')), { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: '検査のセット', rights: '検査のために作った絵。', style: '', frame: 'head' });
 
     const set = noahLabReadSet(setDir);
-    assert.deepEqual([set.name, set.rights, set.style, set.frame, set.shows], ['検査のセット', '検査のために作った絵。', '', 'bust', undefined]);
+    assert.deepEqual([set.name, set.rights, set.style, set.frame, set.shows], ['検査のセット', '検査のために作った絵。', '', 'head', undefined]);
     assert.deepEqual(Object.keys(set.base).sort(), [...ZODIAC].sort());
     assert.deepEqual([set.made, set.problems, set.missing], [{}, [], []]);
 
@@ -157,7 +157,7 @@ void test('絵のセットの取り込み: 名前で動物を見分けて、決�
     // 十二支でない種の絵は、同じセットに足せる。set.json の言葉は、渡した物だけが変わる。
     const more = noahLabImportSet({ dir: setDir, from: pictures(join(dir, 'more'), ['kitsune.svg']), style: 'flat poster' });
     assert.deepEqual(more.copied, [{ species: 'kitsune', from: 'kitsune.svg', to: 'base/kitsune.svg', guessed: false }]);
-    assert.deepEqual(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')), { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: '検査のセット', rights: '検査のために作った絵。', style: 'flat poster', frame: 'bust' });
+    assert.deepEqual(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')), { schema: NOAH_LAB_SET_FOLDER_SCHEMA, name: '検査のセット', rights: '検査のために作った絵。', style: 'flat poster', frame: 'head' });
 
     // 名前で見分けられない絵がある時は、止まる（何も写さない）。--by-order の時だけ、名前の順に当てる。
     const camera = pictures(join(dir, 'camera'), Array.from({ length: 12 }, (_, i) => `IMG_${6501 + i}.svg`));
@@ -259,12 +259,12 @@ void test('作る: 絵のセットを入れたページと、絵の注文書。�
     const insideAgain = JSON.parse(/window\.NOAH_LAB_SET = (.*);<\/script>/u.exec(readFileSync(again.files.html, 'utf8'))[1]);
     assert.deepEqual(Object.keys(insideAgain.made), [second.key]);
 
-    // 言葉だけを直す（絵に写っている所を、胸から上にする）。注文は、作り直される。
-    const bust = await noahLabBuild({ set: setDir, frame: 'bust', out });
-    assert.equal(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')).frame, 'bust');
-    assert.deepEqual(JSON.parse(readFileSync(bust.files.ordersJson, 'utf8')).set.shows, [...NOAH_ART_FRAMES.bust.shows]);
-    assert.deepEqual(noahLabOrders(bust.set).map((order) => order.key), bust.orders.map((order) => order.key));
-    assert.ok(bust.orders.every((order) => order.change.every((slot) => NOAH_ART_FRAMES.bust.shows.includes(slot))));
+    // 言葉だけを直す（絵に出す部位を、頭だけが動物の絵の物にする）。注文は、作り直される。
+    const headOnly = await noahLabBuild({ set: setDir, frame: 'head', out });
+    assert.equal(JSON.parse(readFileSync(join(setDir, 'set.json'), 'utf8')).frame, 'head');
+    assert.deepEqual(JSON.parse(readFileSync(headOnly.files.ordersJson, 'utf8')).set.shows, [...NOAH_ART_FRAMES.head.shows]);
+    assert.deepEqual(noahLabOrders(headOnly.set).map((order) => order.key), headOnly.orders.map((order) => order.key));
+    assert.ok(headOnly.orders.every((order) => order.change.every((slot) => NOAH_ART_FRAMES.head.shows.includes(slot))));
 
     // 絵のセット無しで作ると、前の注文書は片付ける（今のページと合わないため）。ページに、セットは入らない。
     const shapes = await noahLabBuild({ out });

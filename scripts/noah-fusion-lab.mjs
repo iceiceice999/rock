@@ -9,7 +9,7 @@
  *   npm run noah:lab -- --set <名前>                     design/noah-creatures/sets/<名前>/ の絵を入れて作る
  *   npm run noah:lab -- --set <名前> --from <フォルダ>    <フォルダ> の絵（十二支の 12 枚）を、新しいセットに取り込んでから作る
  * 足せる物:
- *   --name "<セットの呼び名>"  --rights "<絵の出どころと、使ってよい理由>"  --style "<絵の様子。英語>"  --frame full|bust（絵に写っている所。全身か、胸から上か）
+ *   --name "<セットの呼び名>"  --rights "<絵の出どころと、使ってよい理由>"  --style "<絵の様子。英語>"  --frame full|head（絵に出す部位。full は全身が動物の絵。head は頭だけが動物で、体は服を着た人の絵）
  *   --by-order   名前で動物を見分けられない絵を、名前の順に、空いている十二支の所へ当てる（十二支の順に並んでいる時だけ使う）
  *   --open       作った後、ブラウザで開く
  *   --check      作った後、390 px と 1280 px の幅で開き、はみ出し・小さい押す所・画面の誤り・読めない絵を数える（Playwright が要る）
@@ -65,7 +65,7 @@ export function noahLabSetDir(set) {
 
 /**
  * セットのフォルダを読む。
- *   set.json   呼び名・絵の出どころ・絵の様子・絵に写っている所
+ *   set.json   呼び名・絵の出どころ・絵の様子・絵に出す部位
  *   base/      動物の絵（名前で動物を見分ける。例: 02-ushi.png）
  *   made/      画像モデルが描いた、合体した姿の絵（名前に、姿の鍵 look-… が入っている）
  * 見分けられない絵と、同じ動物・同じ鍵の 2 枚目は、使わない（problems に書く）。
@@ -92,10 +92,10 @@ export function noahLabReadSet(dir) {
   }
   const set = {
     dir, name: String(info.name ?? basename(dir)), style: String(info.style ?? ''), rights: String(info.rights ?? ''),
-    frame: info.frame === 'bust' ? 'bust' : 'full', base, made, problems,
+    frame: info.frame === 'head' ? 'head' : 'full', base, made, problems,
     missing: NOAH_ART_BASE.filter((item) => !base[item.species]).map((item) => item.species),
   };
-  // 絵に写っている部位を、自分で決めた並び（知らない名前は捨てる）。
+  // 絵に出す部位を、自分で決めた並び（知らない名前は捨てる）。
   if (Array.isArray(info.shows)) set.shows = NOAH_SLOTS.filter((slot) => info.shows.includes(slot));
   return set;
 }
@@ -135,7 +135,7 @@ export function noahLabImportSet({ dir, from, byOrder = false, name, style, righ
   return { copied, extra: assignment.extra, missing: assignment.missing };
 }
 
-/** set.json の言葉（呼び名・絵の出どころ・絵の様子・絵に写っている所）を書く。渡した物だけを直す。無ければ作る。 */
+/** set.json の言葉（呼び名・絵の出どころ・絵の様子・絵に出す部位）を書く。渡した物だけを直す。無ければ作る。 */
 export function noahLabWriteSetInfo(dir, changes) {
   if (!existsSync(dir)) throw fail('no-set', `絵のセットのフォルダがありません: ${shown(dir)}`);
   const file = join(dir, 'set.json');
@@ -209,7 +209,7 @@ export function noahLabOrdersText(set, orders) {
     `# 絵の注文書（${set.name}）`, '',
     `合体した姿のうち、まだ絵が無い物です。${orders.length} 件。上から順に作ります（土台の絵が先に来る順）。`,
     '1 枚作ったら「保存する名前」で保存して、もう一度 `npm run noah:lab -- --set …` を回します。作った絵の注文は消えて、次の注文が一番上に来ます。',
-    `絵に写っている部位: ${noahArtShows(set).map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}。`, '',
+    `絵に出す部位: ${noahArtShows(set).map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}。`, '',
   ];
   for (const order of orders) {
     lines.push(
@@ -432,7 +432,7 @@ async function main() {
     const set = result.set;
     console.log(`絵のセット: 「${set.name}」 ${shown(set.dir)}`);
     console.log(`  十二支の絵 ${NOAH_ART_BASE.length - set.missing.length} / ${NOAH_ART_BASE.length} 枚。ほかの動物の絵 ${Object.keys(set.base).length - (NOAH_ART_BASE.length - set.missing.length)} 枚。合体した姿の絵 ${Object.keys(set.made).length} 枚。`);
-    console.log(`  絵に写っている部位: ${noahArtShows(set).map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}`);
+    console.log(`  絵に出す部位: ${noahArtShows(set).map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}`);
     for (const item of NOAH_ART_BASE) console.log(`  ${String(item.order).padStart(2, '0')} ${item.kanji} ${item.name}: ${set.base[item.species] ? basename(set.base[item.species]) : '絵が無い'}`);
     const next = result.orders.find((order) => order.ready);
     console.log(`絵の注文書: ${result.orders.length} 件（${shown(result.files.ordersText)}）。${next ? `次に作る絵: ${next.step} 番「${next.name}」→ ${next.save_as}` : result.orders.length ? '今すぐ作れる注文は、ありません（渡す絵がそろっていない）。' : '机の上の姿は、全部、絵があります。'}`);

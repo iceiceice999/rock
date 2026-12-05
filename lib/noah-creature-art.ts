@@ -10,8 +10,8 @@
  * - 合体した個体の絵は、式では作れない。1 枚の絵は、耳・しっぽ・胴に分かれていないからである。画像モデルに描かせる。
  *   この式は、そのための「絵の注文書」を、姿の記録（12 の部位）から、いつも同じに作る。
  *   注文は「土台の絵を元に、変わった部位だけを替える」形にする。合体のたびに、少しずつ変わる絵になる。
- * - 絵に写っている所は、セットごとに決める（全身か、胸から上か）。写っていない部位は、絵では変えない（注文に書かない。姿の鍵にも入れない）。
- * - 描いた絵は、姿の鍵（絵に写っている部位ごとの種と、色あい）の名前で保存する。同じ姿は、同じ絵を使う。
+ * - 絵に出す部位は、セットごとに決める（全身が動物の絵か、頭だけが動物で体は服を着た人の絵か）。絵に出さない部位は、絵では変えない（注文に書かない。姿の鍵にも入れない）。
+ * - 描いた絵は、姿の鍵（絵に出す部位ごとの種と、色あい）の名前で保存する。同じ姿は、同じ絵を使う。
  *   絵は、描き直すと別の絵になる。だから、描いた絵そのものを保存する（式から作り直せる写しではない）。
  * - 通信も保存もしない関数だけ。乱数なし。画像モデルを呼ぶのは、この式の外。
  */
@@ -149,16 +149,19 @@ export function noahArtBaseSpecies(species: string, has: (species: string) => bo
   return fallback && has(fallback) ? fallback : null;
 }
 
-// ---------------------------------------------------------------- 絵に写っている所
+// ---------------------------------------------------------------- 絵に出す部位
 
-/** 絵に写っている所。full は全身（12 の部位全部）。bust は胸から上（頭のまわりと、毛・模様・色）。 */
-export type NoahArtFrame = 'full' | 'bust';
+/**
+ * 絵に出す部位。full は、全身が動物の絵（12 の部位全部）。
+ * head は、頭だけが動物の絵（体は、服を着た人。頭のまわりと、毛・模様・色だけを絵に出す。胴の形・足・しっぽ・背中は出さない）。
+ */
+export type NoahArtFrame = 'full' | 'head';
 export const NOAH_ART_FRAMES: Readonly<Record<NoahArtFrame, { label: string; shows: readonly NoahSlot[] }>> = Object.freeze({
-  full: { label: '全身', shows: NOAH_SLOTS },
-  bust: { label: '胸から上', shows: Object.freeze<NoahSlot[]>(['head', 'ears', 'horns', 'eyes', 'coat', 'pattern', 'color1', 'color2']) },
+  full: { label: '全身が動物', shows: NOAH_SLOTS },
+  head: { label: '頭だけが動物', shows: Object.freeze<NoahSlot[]>(['head', 'ears', 'horns', 'eyes', 'coat', 'pattern', 'color1', 'color2']) },
 });
 /**
- * セットの決めた「絵に写っている部位」。shows（部位の並び）があれば、それ。無ければ frame（full か bust）。どちらも無ければ全身。
+ * セットの決めた「絵に出す部位」。shows（部位の並び）があれば、それ。無ければ frame（full か head）。どちらも無ければ全身。
  * 頭は、いつも入る（頭の無い絵は無い）。並びは、部位の決まった順。
  */
 export function noahArtShows(set?: { frame?: unknown; shows?: unknown } | null): readonly NoahSlot[] {
@@ -172,7 +175,7 @@ export function noahArtShows(set?: { frame?: unknown; shows?: unknown } | null):
 
 // ---------------------------------------------------------------- 姿の鍵と、出す絵
 
-/** 体の色をくれた先祖の色あい。体の色が絵に写っていない時は、ふつう。 */
+/** 体の色をくれた先祖の色あい。体の色を絵に出さない時は、ふつう。 */
 const toneOf = (phenotype: NoahPhenotype, shows: readonly NoahSlot[]): NoahTone =>
   (shows.includes('color1') ? phenotype.lines.find((item) => item.line === phenotype.slots.color1.line)?.innate.tone ?? 'plain' : 'plain');
 /**
@@ -187,15 +190,15 @@ export function noahArtSeen(slot: NoahSlot, species: string): string {
   };
   return none[slot] ? '-' : species;
 }
-/** 絵に写っている部位に見える物。写っていない部位は「-」。 */
+/** 絵に出す部位に見える物。絵に出さない部位は「-」。 */
 const seenIn = (phenotype: NoahPhenotype, slot: NoahSlot, shows: readonly NoahSlot[]): string => (shows.includes(slot) ? noahArtSeen(slot, phenotype.slots[slot].species) : '-');
-/** 絵の上で 1 種だけに見える姿なら、その種（顔の種）。違えば null（合体した姿）。shows は、絵に写っている部位。 */
+/** 絵の上で 1 種だけに見える姿なら、その種（顔の種）。違えば null（合体した姿）。shows は、絵に出す部位。 */
 export function noahArtPure(phenotype: NoahPhenotype, shows: readonly NoahSlot[] = NOAH_SLOTS): string | null {
   const first = phenotype.slots.head.species;
   return shows.every((slot) => noahArtSeen(slot, phenotype.slots[slot].species) === noahArtSeen(slot, first)) ? first : null;
 }
 /**
- * 姿の鍵。絵に写っている部位ごとに見える物（種）と、体の色をくれた先祖の色あいから決まる。個体の名前は入れない（同じ姿は、同じ絵を使う）。
+ * 姿の鍵。絵に出す部位ごとに見える物（種）と、体の色をくれた先祖の色あいから決まる。個体の名前は入れない（同じ姿は、同じ絵を使う）。
  * 描いた絵は、この名前で保存する（例: look-1a2b3c4d5e6f.webp）。
  */
 export function noahLookKey(phenotype: NoahPhenotype, shows: readonly NoahSlot[] = NOAH_SLOTS): string {
@@ -209,7 +212,7 @@ export type NoahArtPicture =
   | { kind: 'made'; key: string }
   /** 絵がまだ無い。設計図（顔の動物の絵と、部位をくれた動物の小さな絵）を出す。 */
   | { kind: 'plan'; key: string; main: string; tone: NoahTone; others: { species: string; seats: number }[] };
-/** この姿に、どの絵を出すか。made は、描いた絵があるかを答える関数。shows は、絵に写っている部位。 */
+/** この姿に、どの絵を出すか。made は、描いた絵があるかを答える関数。shows は、絵に出す部位。 */
 export function noahArtPicture(phenotype: NoahPhenotype, made: (key: string) => boolean, shows: readonly NoahSlot[] = NOAH_SLOTS): NoahArtPicture {
   const pure = noahArtPure(phenotype, shows), tone = toneOf(phenotype, shows);
   if (pure) return { kind: 'base', species: pure, tone };
@@ -254,7 +257,7 @@ function partLine(slot: NoahSlot, kind: NoahSpecies, image: number): string {
     horns: HORN[kind.horns] ? `horns: add the ${HORN[kind.horns]} of ${animal}.` : `horns: no horns, antlers or crest, like ${animal} (remove them if IMAGE 1 has any).`,
     eyes: `eyes: use the ${EYE[kind.eyes]} eyes of ${animal}.`,
     body: `body: use the ${BODY[kind.plan]} body shape and build of ${animal}.`,
-    coat: `coat: cover the body with ${COAT[kind.coat]} like ${animal}.`,
+    coat: `coat: give all visible parts of the body the ${COAT[kind.coat]} of ${animal}.`,
     legs: legs ? `legs: use the legs and feet of ${animal} (${legs}).` : `legs: no legs, like ${animal}.`,
     tail: TAIL[kind.tail] ? `tail: use the ${TAIL[kind.tail]} tail of ${animal}.` : `tail: no tail, like ${animal} (remove it if IMAGE 1 has one).`,
     back: BACK[kind.back] ? `back: add the ${BACK[kind.back]} of ${animal}.` : `back: nothing on the back, like ${animal} (remove wings, shell, fin or mane if IMAGE 1 has any).`,
@@ -280,9 +283,9 @@ export type NoahArtOrder = {
   base: NoahArtSource; baseName: string;
   /** IMAGE 2 から後: 部位をくれる動物の絵（セットの絵）。 */
   references: { image: number; species: string; name: string; english: string; slots: NoahSlot[] }[];
-  /** 土台の絵から替える部位（絵に写っていて、見える物が変わる部位だけ）。 */
+  /** 土台の絵から替える部位（絵に出す部位のうち、見える物が変わる部位だけ）。 */
   change: NoahSlot[];
-  /** 土台から変わったが、絵に写っていないので、絵では替えない部位。 */
+  /** 土台から変わったが、このセットでは絵に出さないので、絵では替えない部位。 */
   hidden: NoahSlot[];
   /** 体の色をくれた先祖の色あい。 */
   tone: NoahTone;
@@ -297,7 +300,7 @@ export type NoahArtOrder = {
 /**
  * 1 体の、絵の注文書。セットの絵をそのまま使える姿（1 種だけ）と、土台と同じ姿の時は null。
  * 土台は、姿を決めた時の土台（前の版 → 元にした親 → 単位を一番多くやる個体）。その絵を元に、種が変わった部位だけを替える。
- * shows は、絵に写っている部位（セットごとに決める）。写っていない部位は、替えない。
+ * shows は、絵に出す部位（セットごとに決める）。絵に出さない部位は、替えない。
  */
 export function noahArtOrder(genome: NoahGenome, lookup: NoahGenomeLookup, shows: readonly NoahSlot[] = NOAH_SLOTS): NoahArtOrder | null {
   const phenotype = noahPhenotype(genome, lookup);
@@ -311,7 +314,7 @@ export function noahArtOrder(genome: NoahGenome, lookup: NoahGenomeLookup, shows
   const pure = mainLook ? noahArtPure(mainLook, shows) : own;
   const base: NoahArtSource = pure ? { kind: 'base', species: pure } : { kind: 'made', key: noahLookKey(mainLook as NoahPhenotype, shows) };
   if (base.kind === 'made' && base.key === key) return null;
-  // 替える部位は、絵に写っていて、見える物が変わった部位だけ（「しっぽ無し」から「しっぽ無し」は、替えない）。
+  // 替える部位は、絵に出す部位のうち、見える物が変わった部位だけ（「しっぽ無し」から「しっぽ無し」は、替えない）。
   const differs = (slot: NoahSlot) => noahArtSeen(slot, phenotype.slots[slot].species) !== noahArtSeen(slot, before(slot));
   const change = shows.filter(differs);
   const hidden = NOAH_SLOTS.filter((slot) => !shows.includes(slot) && differs(slot));
@@ -341,7 +344,7 @@ export function noahArtOrder(genome: NoahGenome, lookup: NoahGenomeLookup, shows
     `土台の絵: ${baseName}${base.kind === 'made' ? '（合体の絵）' : '（セットの絵）'}。`,
     change.length ? `替える所: ${change.map((slot) => `${NOAH_SLOT_LABELS[slot]} → ${noahCreatureSpecies(phenotype.slots[slot].species).name}`).join('、')}。ほかは変えない。` : '替える部位は無い。',
     recolor ? `体の色は、${TONE_LABELS[tone]}。` : '',
-    hidden.length ? `絵に写っていない所（${hidden.map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}）は、絵では替えない。` : '',
+    hidden.length ? `このセットでは絵に出さない所（${hidden.map((slot) => NOAH_SLOT_LABELS[slot]).join('・')}）は、替えない。` : '',
   ].filter(Boolean).join('');
   return {
     version: NOAH_ART_VERSION, key, ref: genome.ref, name: phenotype.name, generation: phenotype.generation,

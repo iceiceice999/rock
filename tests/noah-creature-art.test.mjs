@@ -1,6 +1,6 @@
 // Agent の姿を、絵のセット（イラストや写真）で出すための式（本人の指示 2026-12-06 00:07。設計は docs/noah/agent-genome.md の 4.12）。
 // 合格条件: 絵のファイルは、名前で動物に割り当てる（同じ並びからは、いつも同じ答え）。同じ姿は、同じ鍵（同じ絵）。
-// 絵の注文書は、絵に写っていて、見える物が変わった部位だけを替える。土台の絵が先に来る順に並ぶ。式は、絵を作らない（画像モデルを呼ばない）。
+// 絵の注文書は、絵に出す部位のうち、見える物が変わった部位だけを替える。土台の絵が先に来る順に並ぶ。式は、絵を作らない（画像モデルを呼ばない）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noahGenomeBook, noahGenomeFuse, noahGenomeLine, noahGenomeRoot } from '../lib/noah-genome.ts';
@@ -14,7 +14,7 @@ import {
 
 const DAY = '2026-12-05';
 const ZODIAC = ['nezumi', 'ushi', 'tora', 'usagi', 'ryu', 'hebi', 'uma', 'hitsuji', 'saru', 'niwatori', 'inu', 'inoshishi'];
-const BUST = NOAH_ART_FRAMES.bust.shows;
+const HEAD = NOAH_ART_FRAMES.head.shows;
 /** 決めた種と色あいの 1 代目を作る（名前の番号を変えて、そうなる名前を探す。本番では、作り手は種を選べない）。 */
 function rootOf(book, id, tone = 'plain', tag = '') {
   const kind = noahCreatureSpecies(id), topic = NOAH_FAMILY_VIEW[kind.family].topic;
@@ -128,18 +128,18 @@ void test('絵を動物に割り当てる。名前で見分けた絵が先。見
   assert.deepEqual(['p10', 'p2', 'P1', 'a'].sort(noahNaturalCompare), ['a', 'P1', 'p2', 'p10']);
 });
 
-void test('絵に写っている所は、セットごとに決める（全身・胸から上・自分で決めた並び）。頭は、いつも入る', () => {
+void test('絵に出す部位は、セットごとに決める（全身が動物・頭だけが動物・自分で決めた並び）。頭は、いつも入る', () => {
   assert.deepEqual(noahArtShows(), [...NOAH_SLOTS]);
   assert.deepEqual(noahArtShows(null), [...NOAH_SLOTS]);
   assert.deepEqual(noahArtShows({ frame: 'full' }), [...NOAH_SLOTS]);
-  assert.deepEqual(noahArtShows({ frame: 'bust' }), ['head', 'ears', 'horns', 'eyes', 'coat', 'pattern', 'color1', 'color2']);
-  assert.deepEqual([...BUST], noahArtShows({ frame: 'bust' }));
-  // 胸から上では、胴の形・足・しっぽ・背中が写らない。
-  assert.deepEqual(NOAH_SLOTS.filter((slot) => !BUST.includes(slot)), ['body', 'legs', 'tail', 'back']);
+  assert.deepEqual(noahArtShows({ frame: 'head' }), ['head', 'ears', 'horns', 'eyes', 'coat', 'pattern', 'color1', 'color2']);
+  assert.deepEqual([...HEAD], noahArtShows({ frame: 'head' }));
+  // 頭だけが動物の絵（体は、服を着た人）では、胴の形・足・しっぽ・背中を、絵に出さない。
+  assert.deepEqual(NOAH_SLOTS.filter((slot) => !HEAD.includes(slot)), ['body', 'legs', 'tail', 'back']);
   // 自分で決めた並びは、frame より先。部位の決まった順に直す。知らない名前は捨てる。
-  assert.deepEqual(noahArtShows({ frame: 'bust', shows: ['tail', 'ears', 'しらない'] }), ['head', 'ears', 'tail']);
+  assert.deepEqual(noahArtShows({ frame: 'head', shows: ['tail', 'ears', 'しらない'] }), ['head', 'ears', 'tail']);
   // 並びが空・知らない frame の時は、決まった物に戻る。
-  assert.deepEqual(noahArtShows({ frame: 'bust', shows: [] }), [...BUST]);
+  assert.deepEqual(noahArtShows({ frame: 'head', shows: [] }), [...HEAD]);
   assert.deepEqual(noahArtShows({ frame: 'constructor' }), [...NOAH_SLOTS]);
   assert.deepEqual(noahArtShows({ frame: 7, shows: 'head' }), [...NOAH_SLOTS]);
 });
@@ -258,6 +258,8 @@ void test('絵の注文書: 土台の絵を元に、見える物が変わった�
   assert.deepEqual(three.references.flatMap((item) => item.slots).sort(), [...three.change].sort());
   assert.equal(linesOf(three.prompt).filter((line) => line.startsWith('- ')).length, three.change.length);
   assert.ok(three.prompt.includes('Reference animals: IMAGE 2 is a mouse; IMAGE 3 is a rooster.'));
+  // 毛は、絵の中で見えている所だけに付ける（服を着た絵でも、服の上には付けない）。
+  assert.ok(linesOf(three.prompt).includes('- coat: give all visible parts of the body the feathers of the rooster (IMAGE 3).'));
   for (const made of [order, three]) {
     assert.match(made.prompt, /^[\x20-\x7e\n]+$/u, '指示は、英語の字だけ');
     assert.ok(made.prompt.endsWith('Do not imitate any existing character or brand mascot.'));
@@ -295,7 +297,7 @@ void test('合体を重ねた姿は、前の絵（土台の絵）を元にする
   assert.equal(noahArtOrders([second, twin], lookup)[0].ref, second.ref);
 });
 
-void test('土台と同じ絵を使う個体（合体しても、絵に写る所が変わらない）をはさんでも、元の絵の注文は抜けない', () => {
+void test('土台と同じ絵を使う個体（合体しても、絵に出す部位が変わらない）をはさんでも、元の絵の注文は抜けない', () => {
   const { book, lookup, roots, look, key } = desk();
   const second = fuse(book, [[roots.ushi, 3], [roots.tora, 1]]);
   // ネズミは血が薄く、部位をもらえない。姿は 2 代目と同じ。絵の注文は要らない（2 代目の絵を使う）。
@@ -315,34 +317,34 @@ void test('土台と同じ絵を使う個体（合体しても、絵に写る所
   assert.deepEqual(noahArtOrders([next], lookup, (asked) => asked === key(second)).map((item) => item.key), [key(next)]);
 });
 
-void test('胸から上の絵では、写っていない部位（胴の形・足・しっぽ・背中）は替えない。鍵にも入れない', () => {
+void test('頭だけが動物の絵（体は、服を着た人）では、絵に出さない部位（胴の形・足・しっぽ・背中）は替えない。鍵にも入れない', () => {
   const { book, lookup, roots, look, key } = desk();
-  // ウシ 5 : ウマ 1。ウマは、足と背中（たてがみ）をもらう。どちらも、胸から上の絵には写らない。
+  // ウシ 5 : ウマ 1。ウマは、足と背中（たてがみ）をもらう。どちらも、頭だけが動物の絵には出さない。
   const legs = fuse(book, [[roots.ushi, 5], [roots.uma, 1]]);
   assert.deepEqual(look(legs).changed, ['legs', 'back']);
   assert.deepEqual(noahArtOrder(legs, lookup).change, ['legs', 'back']);
   assert.equal(noahArtPure(look(legs)), null);
-  assert.equal(noahArtPure(look(legs), BUST), 'ushi');
-  assert.deepEqual(noahArtPicture(look(legs), () => false, BUST), { kind: 'base', species: 'ushi', tone: 'plain' });
-  assert.equal(noahArtOrder(legs, lookup, BUST), null);
-  assert.deepEqual(noahArtOrders([legs], lookup, () => false, BUST), []);
+  assert.equal(noahArtPure(look(legs), HEAD), 'ushi');
+  assert.deepEqual(noahArtPicture(look(legs), () => false, HEAD), { kind: 'base', species: 'ushi', tone: 'plain' });
+  assert.equal(noahArtOrder(legs, lookup, HEAD), null);
+  assert.deepEqual(noahArtOrders([legs], lookup, () => false, HEAD), []);
 
-  // ウシ 3 : ウマ 1。耳は写る。足と背中は写らない。
+  // ウシ 3 : ウマ 1。耳は絵に出す。足と背中は出さない。
   const mixed = fuse(book, [[roots.ushi, 3], [roots.uma, 1]]);
   assert.deepEqual(look(mixed).changed, ['ears', 'legs', 'back']);
-  const full = noahArtOrder(mixed, lookup), bust = noahArtOrder(mixed, lookup, BUST);
+  const full = noahArtOrder(mixed, lookup), headOnly = noahArtOrder(mixed, lookup, HEAD);
   assert.deepEqual([full.change, full.hidden], [['ears', 'legs', 'back'], []]);
-  assert.deepEqual([bust.change, bust.hidden], [['ears'], ['legs', 'back']]);
-  assert.equal(bust.summary, '土台の絵: ウシ（セットの絵）。替える所: 耳 → ウマ。ほかは変えない。絵に写っていない所（足・背中）は、絵では替えない。');
-  assert.deepEqual(linesOf(bust.prompt).filter((line) => line.startsWith('- ')), ['- ears: use the pointed ears of the horse (IMAGE 2).']);
+  assert.deepEqual([headOnly.change, headOnly.hidden], [['ears'], ['legs', 'back']]);
+  assert.equal(headOnly.summary, '土台の絵: ウシ（セットの絵）。替える所: 耳 → ウマ。ほかは変えない。このセットでは絵に出さない所（足・背中）は、替えない。');
+  assert.deepEqual(linesOf(headOnly.prompt).filter((line) => line.startsWith('- ')), ['- ears: use the pointed ears of the horse (IMAGE 2).']);
   assert.deepEqual(linesOf(full.prompt).filter((line) => line.startsWith('- ')), [
     '- ears: use the pointed ears of the horse (IMAGE 2).',
     '- legs: use the legs and feet of the horse (IMAGE 2) (hooves).',
     '- back: add the neck mane of the horse (IMAGE 2).',
   ]);
-  // 写っている所が違えば、鍵も違う（全身の絵と、胸から上の絵は、別の絵）。耳だけが変わった姿と、胸から上では同じ鍵。
-  assert.notEqual(key(mixed, BUST), key(mixed));
-  const picture = noahArtPicture(look(mixed), () => false, BUST);
+  // 絵に出す部位が違えば、鍵も違う（全身が動物の絵と、頭だけが動物の絵は、別の絵）。
+  assert.notEqual(key(mixed, HEAD), key(mixed));
+  const picture = noahArtPicture(look(mixed), () => false, HEAD);
   assert.deepEqual(picture.others, [{ species: 'uma', seats: 1 }]);
   assert.deepEqual(noahArtPicture(look(mixed), () => false).others, [{ species: 'uma', seats: 3 }]);
 });
