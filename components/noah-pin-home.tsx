@@ -44,7 +44,7 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 }
 
 type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[]};
-export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean}) {
+export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,companion}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;companion?:ReactNode}) {
   const params=useSearchParams();
   const {t,locale}=useNoahLocale();
   const now = useNoahNow();
@@ -52,6 +52,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [singleCard, setSingleCard] = useState(false);
   const mobile = phone && !searchQuery && (!mobileHome || singleCard);
   const mobileFeed = mobileHome && !singleCard;
+  const frontPage = mobileFeed && !searchQuery;
+  const controlsInPopover = frontPage && phone;
   function changeHomeLayout(single: boolean) {
     window.scrollTo({ top: 0 });
     setSingleCard(single);
@@ -260,12 +262,19 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const feedEnd = current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && ordered.length === 0 && !current.error) ? '読み込み中…' : mobile ? t('ここまで見ました。続きを読み込んでいます…') : ''}</output>;
   const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
+  {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   <section id="noah-collection" className={styles.home} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
-    {!mobile && tools}
+    {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}
+      role={controlsInPopover ? 'region' : undefined} aria-label={controlsInPopover ? t('一覧の表示設定') : undefined}>
+      {tools}
+      {controlsInPopover && companion}
+      {adult}
+    </div>}
+    {!mobile && !frontPage && tools}
     {!mobile && clear}
-    {!mobile && adult}
+    {!mobile && !frontPage && adult}
     {!mobile && !current && <NoahLoading label="読み込んでいます…" variant="cards"/>}
     {!mobile && failed}
     {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}
