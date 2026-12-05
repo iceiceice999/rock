@@ -3,15 +3,22 @@ import assert from 'node:assert/strict';
 import * as surface from '../lib/noah-surface.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
-void test('home search goes through the wish field on Noah home, whatever source is selected, and opens no tab', async () => {
-  // ffa76f865（Use the Noah wish field as the only home search）から、ホームの検索は「なにがほしい？」の欄（#noah-wish-input）だけ。
-  // 上の帯には、出どころ（collectionSource）を付けて送る検索の欄が無い（tests/noah-home-unification.test.mjs も同じ）。
-  // 願いの欄は出どころで絞らずに、打った言葉を Noah のホームへ渡す。
+void test('header Agent search keeps its filters and the wish field opens a separate result', async () => {
   for (const source of [undefined,'noah','github','']) {
     const pushed=[];
-    const ui=screen({search:source===undefined?'':`?collectionSource=${source}`,modules:{'next/navigation':{usePathname:()=>'/noah',useRouter:()=>({push:href=>pushed.push(href),replace:href=>pushed.push(href)})},'@/lib/noah-surface':surface}});
+    const ui=screen({
+      search: source === undefined ? '' : `?collectionSource=${source}`,
+      modules: {'next/navigation': {usePathname: () => '/noah', useRouter: () => ({push: href => pushed.push(href)})}, '@/lib/noah-surface': surface},
+      hostElement: (tag, props) => tag === 'input' && props.name === 'q' ? { value: 'BeevR' } : null,
+    });
     const shell=ui.mount('components/noah-shell.tsx',{mode:'public',children:null});
-    assert.equal(shell.find('form').length,0,String(source));
+    assert.equal(shell.find('header')[0].props['data-noah-view'], 'landing');
+    await shell.submit(shell.find('form').find(node => node.props.action === '/noah'));
+    const discovery = new URL(ui.visits.at(-1), 'https://avoado.si');
+    assert.equal(discovery.pathname, '/noah');
+    assert.equal(discovery.searchParams.get('view'), 'discover');
+    assert.equal(discovery.searchParams.get('q'), 'BeevR');
+    assert.equal(discovery.searchParams.get('collectionSource'), source || null);
     const hero=ui.mount('components/noah-wish-home.tsx#NoahWishHero',{});
     const [input]=hero.find('input').filter(node=>node.props.id==='noah-wish-input');
     await hero.change(input,'BeevR');
@@ -19,7 +26,7 @@ void test('home search goes through the wish field on Noah home, whatever source
     const url=new URL(pushed.at(-1),'https://avoado.si');
     assert.equal(url.pathname,'/noah');assert.equal(url.searchParams.get('wish'),'BeevR');
     assert.equal(url.searchParams.has('tab'),false);
-    assert.equal(ui.visits.length,0);
+    assert.equal(ui.visits.length,1);
   }
 });
 void test('discovery starts with all Agents and uses one result feed',async()=>{

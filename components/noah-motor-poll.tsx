@@ -20,7 +20,7 @@ async function readPollResponse(response: Response): Promise<MotorPollResult> {
   return data as MotorPollResult;
 }
 
-export default function NoahMotorPoll() {
+export default function NoahMotorPoll({ returnHref = '/noah#street-poll' }: { returnHref?: string }) {
   const [result, setResult] = useState<MotorPollResult>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -82,7 +82,7 @@ export default function NoahMotorPoll() {
         {labels[choice]}
       </button>)}
     </fieldset>
-    {needsSignIn && <Link className={styles.signIn} href={noahSignInHref('/noah#street-poll')}>サインインして投票</Link>}
+    {needsSignIn && <Link className={styles.signIn} href={noahSignInHref(returnHref)}>サインインして投票</Link>}
     {error && <p role="alert" className={styles.muted}>{error}</p>}
     {error && !result && <button className={styles.retry} type="button" onClick={() => {
       setLoading(true);

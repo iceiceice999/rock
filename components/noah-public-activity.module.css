@@ -18,7 +18,7 @@
 }
 .kicker { font-weight: 650; margin-top: 0; }
 .choices, .periods { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
-.choices { margin-block: 10px 7px; }
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 10px 7px; }
 .choices button, .periods button, .retry {
   min-width: 44px;
   min-height: 44px;
@@ -32,7 +32,7 @@
   font-weight: 650;
   cursor: pointer;
 }
-.choices button { flex: 1; }
+.choices button { padding-inline: 4px; }
 .choices button:disabled { cursor: default; opacity: .65; }
 .choices button[aria-pressed="true"], .periods button[aria-pressed="true"] {
   background: var(--noah-theme-text, #252329);

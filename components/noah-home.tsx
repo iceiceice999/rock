@@ -7,6 +7,7 @@ import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
 import { useState, type ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
+import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
@@ -17,6 +18,7 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
   const params = useSearchParams();
   const router = useRouter();
   const shelfOpen = useNoahShelfOpen();
+  const view = mode === 'public' ? noahHomeView(params) : undefined;
   // スマホの並びの 1 枚にした列が、読めない・載る物が無いと分かったら、並びから外す（何も無い 1 枚を残さない）。
   const [noPackages, setNoPackages] = useState(false);
   function closeMarketDetail() {
@@ -47,13 +49,14 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
       announceNoahSearch('');
       return;
     }
+    if (view === 'discover') url.searchParams.set('view', 'discover');
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
   return <>
     {/* ホームの最初の列はパッケージ、単発の一覧はその下（本人の決定 2026-11-22「パッケージを上、単発は下」。task 126 の 3.2）。棚が誰にでも開いている時だけ。探している間・絞っている間は出さない。
         置き場所は、今の並べ方を知っている NoahPinHome が決める。PC は一覧の上（相棒の案内の次）。スマホの表紙の格子（本人の 2026-12-05 の形。表紙はヘッダーの直下）では、
         表紙の最初のまとまりの後の 1 段。スマホで 1 枚ずつ見る時は、並びの、願いの入口の次の 1 枚（task 171。一覧の上に置くと、画面に固定の並びの下に隠れる）。 */}
-    <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={mode === 'public' && !tools} showFirstJobs={mode === 'public' && !query}
+    <NoahPinHome key={`${view ?? ''}:${source}`} view={view} searchQuery={query} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={mode === 'public' && !tools} showFirstJobs={mode === 'public' && !query}
       packages={packages ? <NoahPackageRow/> : undefined}
       packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>
     {tools}

@@ -2,12 +2,13 @@
 
 ## 決定
 
-Noahの公開ストアの共通ヘッダーでは、NoahロゴからHome、ナビからCommunity、Blog、Contestsへ移動できる。PCはロゴ、3つのナビ項目、検索、本人メニューを一行に置く。狭い画面では3つのナビ項目を本人メニューへ収め、HomeにあるHome／検索／保存済みの60px下部ナビは維持する。ヘッダーは既存の言語、テーマ、プロフィール画像、利用枠リングを再利用する。
+ロゴから相棒と「なにが ほしい？」のあるホームを開く。「探す」は「困りごとから選ぶ」で始まり、カテゴリ、街角アンケート、Agent一覧を表示する。PCでは縦長カードを列ごとに詰めて並べる。ホームからCommunity、Blog、Contestsへは本人メニューから移動できる。「探す」ではPCのナビにも3項目を置く。スマホの下部には探す／検索／保存済みの60pxボタンを8px間隔で置く。ヘッダーは既存の言語、テーマ、プロフィール画像、利用枠リングを再利用する。
 
 ## 正規URL
 
 | 種類 | URL |
 | --- | --- |
+| ホーム・探す | `/noah`、`/noah?view=discover` |
 | Communityハブ | `/noah/community` |
 | Community一覧 | `/noah/community/feed`、`projects`、`shots`、`creators`、`rooms`、`blogs`、`originals` |
 | 公開Room | `/noah/community/rooms/<slug>` |
