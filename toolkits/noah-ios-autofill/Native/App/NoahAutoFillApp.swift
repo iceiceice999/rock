@@ -18,7 +18,7 @@ private struct SetupView: View {
                 Section("相棒との連携") {
                     Text(connected ? "このiPhoneで連携中" : "Safariで相棒とつなぐ")
                         .font(.headline)
-                    Text("設定の「アプリ › Safari › 機能拡張」でNoahをオンにします。Safariで相棒を開き、ページメニューの「Noah 自動入力」からつないでください。")
+                    Text("設定の「アプリ › Safari › 機能拡張」でNoahをオンにします。Safariで相棒を開き、ページメニューの「Noah 自動入力」で中央のロゴを押してください。もう一度押すと連携を解除します。")
                     Link(destination: CompanionAccess.companionURL) {
                         Text("Noahで相棒を開く")
                             .frame(minHeight: 44)

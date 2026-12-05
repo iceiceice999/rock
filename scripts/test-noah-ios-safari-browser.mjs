@@ -33,9 +33,9 @@ try {
       const url = new URL(request.url());
       if (url.origin === 'https://safari-extension.example.test') {
         const file = url.pathname.slice(1);
-        assert.ok(['popup.html', 'popup.js', 'popup.css'].includes(file));
-        const body = await readFile(join(bundle, file), 'utf8');
-        const contentType = { html: 'text/html', js: 'text/javascript', css: 'text/css' }[file.split('.').at(-1)];
+        assert.ok(['popup.html', 'popup.js', 'popup.css', 'icon.png'].includes(file));
+        const body = await readFile(join(bundle, file));
+        const contentType = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png' }[file.split('.').at(-1)];
         return route.fulfill({ body, contentType });
       }
       if (url.origin === 'https://avoado.si') {
@@ -111,9 +111,27 @@ try {
     });
     await tab.goto(profile);
     await popup.goto(popupURL);
-    await popup.getByRole('button', { name: '相棒とこのiPhoneをつなぐ' }).click();
-    await popup.getByText('相棒とつながりました。').waitFor();
-    assert.equal(posted, 1);
+    const power = popup.getByRole('switch', { name: '相棒との接続' });
+    await popup.getByRole('switch', { checked: false }).waitFor();
+    await popup.waitForFunction(() => document.querySelector('#power img').naturalWidth > 0);
+    const bounds = await power.boundingBox();
+    assert.equal(bounds.x + bounds.width / 2, width / 2);
+    assert.equal(bounds.y + bounds.height / 2, 844 / 2);
+    assert.ok(bounds.width >= 44 && bounds.height >= 44);
+    assert.equal(await popup.getByRole('button').count(), 0);
+    assert.equal(await popup.getByRole('heading').count(), 0);
+    await popup.screenshot({ path: join(output, `safari-power-off-${width}.png`) });
+    await power.click();
+    await popup.getByRole('switch', { checked: true }).waitFor();
+    assert.equal(linked, true);
+    await popup.screenshot({ path: join(output, `safari-power-on-${width}.png`) });
+    await power.click();
+    await popup.getByRole('switch', { checked: false }).waitFor();
+    assert.equal(linked, false);
+    await popup.reload();
+    await power.click();
+    await popup.getByRole('switch', { checked: true }).waitFor();
+    assert.equal(posted, 2);
     await tab.goto(external);
     await popup.reload();
     await popup.getByRole('button', { name: 'Noahで入れる' }).click();

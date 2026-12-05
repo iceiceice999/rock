@@ -17,7 +17,7 @@ open toolkits/noah-ios-autofill/NoahAutoFill.xcodeproj
 ## iPhoneで使う
 
 1. 設定の「アプリ → Safari → 機能拡張」でNoahをオンにします。Safariで [相棒の画面](https://avoado.si/aries?from=companion) を開き、ガチャで迎えた相棒に使いたい項目を保存します。
-2. Safariのページメニューから「Noah 自動入力」を開き、「相棒とこのiPhoneをつなぐ」を選びます。
+2. Safariのページメニューから「Noah 自動入力」を開き、中央のロゴを押してつなぎます。もう一度押すと、このiPhoneの連携を解除します。
 3. Safariで別のHTTPSサイトの登録欄を開き、ページメニューの「Noahで入れる」を選びます。
 4. 他のアプリで使うときは、「一般 → 自動入力とパスワード」でNoahを有効にします。対応する入力欄で「自動入力」を開き、Noahから入力する項目を選びます。
 
