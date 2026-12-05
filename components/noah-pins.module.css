@@ -208,3 +208,20 @@
     cursor: pointer;
   }
 }
+
+.layoutSwitch {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 8px;
+  background: var(--noah-theme-panel);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .home[data-noah-mobile-home] .desktopWish { display: none; }
+  .home[data-noah-mobile-home] .timelineTools { margin-bottom: 6px; }
+  .home[data-noah-mobile-home] .timelineTabs :is(button, .painEntry) { padding-inline: 11px; font-size: 13px; }
+  .home[data-noah-mobile-home] .desktopGrid { display: block; }
+}
