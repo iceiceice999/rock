@@ -35,6 +35,7 @@
 .related strong,.related small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .related small { margin-top:4px; color:#9b9da2; }
 .relatedEmpty { color:#a1a3a8; font-size:14px; line-height:1.6; }
+:global([data-noah-fullscreen-detail][data-theme="light"]) :is(.related small,.relatedEmpty) { color:var(--noah-theme-muted,#68686f); }
 @media(max-width:700px) {
   .actions { justify-content:stretch; }
   .actions a { flex:1; }
