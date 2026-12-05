@@ -2,7 +2,7 @@ import { ownerRevisionJsonStore } from './owner-revision-json-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { workspaceDigest } from './noah-workspace.ts';
 export type AutomationDb = Pick<D1Database, 'prepare'>;
-export type AutomationKind = 'schedule' | 'push' | 'notice' | 'environment';
+export type AutomationKind = 'schedule' | 'push' | 'notice' | 'environment' | 'personal-agent';
 export type AutomationRecord<T> = {
   id: string;
   revision: number;
