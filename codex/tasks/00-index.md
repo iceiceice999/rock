@@ -171,7 +171,7 @@
 
 | 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-05）。親・子・版をたどる関数（`lib/noah-lineage.ts`、PR #207）。元にした組み合わせの記録（作った時と、rentracks への書き足し）と、組み合わせと Agent の詳細の下の家系図（`components/noah-agent-lineage.tsx`。指示書 160 の 4.12。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。冬眠の印は未着手 |
 
-| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 公開カードの土台は PR #206。✅ 本人用の作品一覧と公開カタログのローカル表示（`0a0de1d2f6`）。✅ ポートフォリオと公開リンク（`cee6bc92e6`）。作者紹介文の編集とAgent詳細から作者へのリンクは未実装。 |
+| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 公開カードの土台は PR #206。✅ 本人用の作品一覧と公開カタログのローカル表示（`0a0de1d2f6`）。✅ ポートフォリオと公開リンク（`cee6bc92e6`）。✅ ヒーローと案内の囲みを外し、390pxと1280pxで確認（mainへ直接反映）。作者紹介文の編集とAgent詳細から作者へのリンクは未実装。 |
 
 | 170 | [170-noah-agent-characters.md](170-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
 
