@@ -178,6 +178,10 @@ export const NOAH_ACCOUNT_FACTS = {
     { text: '基本の機能に支払いが要る時は、入れる前に読む説明にそれを書く（原文「you must make that clear in the description that the user sees when choosing whether to install it」）。', source: 'https://developer.chrome.com/docs/webstore/program-policies/policies' },
     { text: '許可の無い保存を助ける道具は載せられない。2026-03-12 の却下の通知は、理由を「Facilitating unauthorized access to or download of copyrighted content or media, specifically, YouTube.」とした。', source: 'https://groups.google.com/a/chromium.org/g/chromium-extensions/c/K17UE-7Bjgs' },
   ],
+  'edge-addons': [
+    { text: '課金のある拡張機能は、外の安全な決済の口を使う（原文「You must use a secure third-party purchase API for purchases of physical goods or services.」。1.8.1 Paid features。2026-12-04 に確かめた）。', source: 'https://learn.microsoft.com/legal/microsoft-edge/extensions/developer-policies' },
+    { text: '課金の種類と値段の幅を、拡張機能と説明に書く（原文「Your extension and associated metadata must clearly provide information about the types of in-product purchases offered and the range of prices.」。1.8.2 Disclosing paid features）。', source: 'https://learn.microsoft.com/legal/microsoft-edge/extensions/developer-policies' },
+  ],
   'asp-a8': [
     { text: '会員登録の途中で、載せる場（サイト）の情報を入れる。サイトが無ければ A8 のブログ（ファンブログ）を作る形。初回の登録にサイトの審査は無い。', source: 'https://www.onamae.com/column/affiliate/32/' },
     { text: '案件の報酬・成果の条件・否認の条件は、ログインした後の「プログラム検索」で見る。提携の申請は、案件によって審査があり、断られる事もある。', source: 'https://www.onamae.com/column/affiliate/32/' },

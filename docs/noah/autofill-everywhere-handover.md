@@ -1,6 +1,6 @@
 # どこでも自動入力 — 引き継ぎの報告書（2026-12-04、Fable から Opus へ）
 
-この文書だけ読めば続きができるように書いた。**2 回目の作業（Opus 5.5）の結果と、更新した次の手順は [11 章](#11-2-回目の作業2026-12-04opus-55)。task の番号は 147 から 156 に変わった。**作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/156-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
+この文書だけ読めば続きができるように書いた。**2 回目の作業（Opus 5.5）の結果と、更新した次の手順は [11 章](#11-2-回目の作業2026-12-04opus-55)。task の番号は 147 から 156、さらに 157 に変わった（2026-12-05、main に 156-company-money-basis が入ったため）。**作業ブランチは `claude/noah-autofill-everywhere-20261204`、下書きの PR は [#187](https://github.com/iceiceice999/rock/pull/187)。task は [147](../../codex/tasks/157-noah-autofill-everywhere.md)、仕様は [docs/services/noah-autofill-everywhere.md](../services/noah-autofill-everywhere.md)。
 
 ## 0. 3 行のまとめ
 
@@ -148,7 +148,7 @@
 
 ### 6.3 文書
 
-`docs/services/noah-autofill-everywhere.md`（仕様）、`codex/tasks/156-noah-autofill-everywhere.md`（task と質問）、`docs/structure/07` の先頭の 1 行、`docs/structure/04` の先頭の 1 段落、`codex/tasks/00-index.md` の 156 の行、`CHANGELOG.md` の先頭の 1 行、この報告書。
+`docs/services/noah-autofill-everywhere.md`（仕様）、`codex/tasks/157-noah-autofill-everywhere.md`（task と質問）、`docs/structure/07` の先頭の 1 行、`docs/structure/04` の先頭の 1 段落、`codex/tasks/00-index.md` の 156 の行、`CHANGELOG.md` の先頭の 1 行、この報告書。
 
 ## 7. 確かめた結果（2026-12-04、この作業環境）
 
@@ -173,11 +173,11 @@ NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_O
 
 ## 8. 本人に聞く事（16 個。括弧は、回答が無い時の既定案）
 
-全文は [task 156](../../codex/tasks/156-noah-autofill-everywhere.md) の「本人に聞く事」。要点: ①最初の端末（iPhone の Safari の拡張と PC の拡張）②iPhone では Safari と Noah のアプリの中だけで覚える形でよいか ③iPhone アプリを App Store に出してよいか・Apple Developer の登録はあるか ④個人番号は保存しないでよいか・弁護士に聞くか ⑤パスポートと口座を本人の鍵で暗号化してよいか ⑥普通の項目は 1 回の同意の後は聞かずに覚えてよいか ⑦入れる操作は「欄を押して 1 回」でよいか ⑧解約の後も見る・書き出す・消すをできるようにしてよいか ⑨料金は eSIM の月 800 円に含めるか ⑩登録情報の項目を増やしてよいか・パスポートのカメラ読み取り ⑪クラウドの Agent による代行申請もやるか ⑫「作り手側のメリット」は「Noah で登録」ボタンの意味か ⑬カードは対象外でよいか ⑭家族の分 ⑮最初は日本の書き方だけでよいか ⑯Android は RockstarOS だけか、Google Play にも出すか。
+全文は [task 157](../../codex/tasks/157-noah-autofill-everywhere.md) の「本人に聞く事」。要点: ①最初の端末（iPhone の Safari の拡張と PC の拡張）②iPhone では Safari と Noah のアプリの中だけで覚える形でよいか ③iPhone アプリを App Store に出してよいか・Apple Developer の登録はあるか ④個人番号は保存しないでよいか・弁護士に聞くか ⑤パスポートと口座を本人の鍵で暗号化してよいか ⑥普通の項目は 1 回の同意の後は聞かずに覚えてよいか ⑦入れる操作は「欄を押して 1 回」でよいか ⑧解約の後も見る・書き出す・消すをできるようにしてよいか ⑨料金は eSIM の月 800 円に含めるか ⑩登録情報の項目を増やしてよいか・パスポートのカメラ読み取り ⑪クラウドの Agent による代行申請もやるか ⑫「作り手側のメリット」は「Noah で登録」ボタンの意味か ⑬カードは対象外でよいか ⑭家族の分 ⑮最初は日本の書き方だけでよいか ⑯Android は RockstarOS だけか、Google Play にも出すか。
 
 ## 9. 次にやる事（順番）
 
-1. 本人の回答を task 156 と `docs/structure/07` に書く。
+1. 本人の回答を task 157 と `docs/structure/07` に書く。
 2. main で `npm test` を単独で実行し、7 章の 36 件が今回の変更と無関係である事を確かめる。PR 本文に結果を書く。verify の後半も実行する。
 3. PR #187 を main の最新に合わせる。`CHANGELOG.md`・`docs/structure/04`・`07`・`00-index.md` は追記型なので、両側を残す。開いている PR が 20 本以上あり、task 146 は番号が 2 本重なっている（PR #171・#172）。147 が重なっていないか確かめる。
 4. 登録情報の項目を増やす（質問 10 の後）。`NOAH_PROFILE_FIELDS` に、姓・名・カナの姓名・ローマ字の姓名・郵便番号・都道府県・市区町村・番地・建物を任意の項目として足す。重要な項目は、本人の鍵（task 104）の後。
@@ -227,7 +227,7 @@ NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_O
 | f32ce95f | 分かれた欄をラベルの変わり目で組に分ける。役割を決められない組には入れない。画面を読む部品が `joined`（前の欄と同じ行か）を渡す。入れる時の「全部か、入れないか」と覚える時の組み立てを、組ごとにした |
 | e347fe60 | 拡張機能: 欄の下の候補（閉じた shadow root・本物のクリックだけ・透明化の細工で消える・重要な項目は送り先を見せて 0.9 秒後に押せる確かめ）。「次へ」のようなボタンも送った扱い。送らずに離れたフォームは全部を確かめ待ち。設定に候補の ON/OFF |
 | 38243066 | 候補: 押した後に待って、続けて見えていた時だけ入れる。閉じる・入れないはすぐ動く。見出しが変わる所でも組を区切る |
-| （この記録） | CHANGELOG・task 156・仕様・structure/04（`toolkits/noah-autofill-extension/` を書いた。`sky:check` が求める）・この章 |
+| （この記録） | CHANGELOG・task 157・仕様・structure/04（`toolkits/noah-autofill-extension/` を書いた。`sky:check` が求める）・この章 |
 
 ### 11.4 確かめた結果（2026-12-04、この作業環境）
 
@@ -252,7 +252,7 @@ NOAH_PLAYWRIGHT_PACKAGE=<PW> NOAH_CHROME_PATH=/usr/bin/google-chrome NOAH_TEST_O
 ### 11.5 次にやる事（9 章を更新）
 
 - 済み: 2（main だけの `npm test`）、3（main の取り込みと番号の確認）、6（欄を押した所に候補を出す）。
-- 残り: 1（本人の回答を task 156 と structure/07 に書く。質問は 19 個に増えた）、4（登録情報の項目を増やす）、5（拡張機能と Noah のつなぎ。質問 19）、7（iPhone）、8（Android・RockstarOS）、9（ON/OFF と契約をサーバーとつなぐ）。
+- 残り: 1（本人の回答を task 157 と structure/07 に書く。質問は 19 個に増えた）、4（登録情報の項目を増やす）、5（拡張機能と Noah のつなぎ。質問 19）、7（iPhone）、8（Android・RockstarOS）、9（ON/OFF と契約をサーバーとつなぐ）。
 - 新しく分かった残り:
   - フォーム全体の試験ベクトル。今の共通の表（88 件）は 1 つの欄だけ。Swift・Kotlin に移す時に、組の分け方と住所の役割も同じ結果になるかを確かめる表が要る。
   - iframe の中の欄と、Web Components（shadow DOM）の中の欄は、読めない。
