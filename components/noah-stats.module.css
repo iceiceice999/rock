@@ -1,0 +1,33 @@
+/* Agent の種類と利用の集計（審査者だけ。/noah/review/stats）。色はテーマの変数だけを使う（明るい・暗いの両方）。 */
+.meta { margin:4px 0 0; color:var(--noah-theme-muted, #6b6b75); font-size:13px; }
+.lead { margin:18px 0 0; max-width:62ch; line-height:1.7; }
+.kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin:24px 0 8px; padding:0; list-style:none; }
+.kpi { min-width:0; padding:16px 18px; border:1px solid var(--noah-theme-line, #ececef); border-radius:12px; background:var(--noah-theme-panel, #fff); }
+.kpi p { margin:0; color:var(--noah-theme-muted, #6b6b75); font-size:13px; }
+.kpi strong { display:block; margin-top:6px; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
+.section { margin-top:34px; }
+.section h2 { margin:0 0 6px; font-size:19px; }
+.section > p { margin:0 0 12px; color:var(--noah-theme-muted, #6b6b75); font-size:13px; line-height:1.6; max-width:70ch; }
+/* 表は、狭い幅では表の中だけ横に動かす（画面全体ははみ出さない）。 */
+.scroll { overflow-x:auto; border:1px solid var(--noah-theme-line, #ececef); border-radius:12px; background:var(--noah-theme-panel, #fff); }
+.table { width:100%; border-collapse:collapse; font-size:14px; }
+.table caption { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.table th, .table td { padding:10px 14px; text-align:end; white-space:nowrap; border-bottom:1px solid var(--noah-theme-line, #ececef); font-variant-numeric:tabular-nums; }
+.table th:first-child, .table td:first-child { text-align:start; }
+.table thead th { color:var(--noah-theme-muted, #6b6b75); font-size:12px; font-weight:600; }
+.table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom:0; }
+.table tbody th { font-weight:500; }
+.name { display:inline-flex; align-items:center; gap:8px; }
+/* 分野の印。色は分野の色（components/noah-pins.module.css の .tone）。分野は字でも書くので、色だけに頼らない。 */
+.swatch { width:10px; height:10px; flex-shrink:0; border-radius:3px; background:var(--pin-ink); }
+/* 出ている数の割合の棒。1 色（テーマの info）と、同じ色の薄い道。 */
+.bar { width:120px; min-width:80px; }
+.track { position:relative; height:8px; border-radius:4px; background:var(--noah-theme-raised, #efeff1); overflow:hidden; }
+.fill { position:absolute; inset-block:0; inset-inline-start:0; border-radius:4px; background:var(--noah-theme-info, #913c04); }
+.note { margin:10px 0 0; color:var(--noah-theme-muted, #6b6b75); font-size:13px; line-height:1.6; max-width:70ch; }
+.back { display:inline-flex; align-items:center; min-height:44px; margin-top:28px; }
+@media (max-width:700px) {
+  .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .kpi strong { font-size:24px; }
+  .bar { width:80px; }
+}

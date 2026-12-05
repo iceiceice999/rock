@@ -1,4 +1,4 @@
-// Agent のキャラクターの動画（task 150）: モデルの表と選び方・できた動画の確かめ方・記録・作る道具・Mac に入れる道具・本人の Mac の入口・画面からの呼び方。
+// Agent のキャラクターの動画（task 170）: モデルの表と選び方・できた動画の確かめ方・記録・作る道具・Mac に入れる道具・本人の Mac の入口・画面からの呼び方。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
