@@ -15,9 +15,7 @@ import { createIntakeApi } from '../lib/noah-intake-api.ts';
 import { parseNoahFlags } from '../lib/noah-flags.ts';
 import { NOAH_LINEAGE_CAST_SCHEMA, noahLineageCast, noahLineageFaceKey } from '../lib/noah-lineage-cast.ts';
 import { NOAH_PIN_TOPIC_LABELS, noahPinTopic } from '../lib/noah-pins.ts';
-import {
-  NOAH_BODY_LABELS, NOAH_SPECIES, noahCapabilityTopic, noahSpeciesCharacter, noahSpeciesCharacterOf, noahSpeciesColors, noahSpeciesFace, noahSpeciesTitle,
-} from '../lib/noah-species.ts';
+import { NOAH_SPECIES, noahCapabilityTopic, noahSpeciesCharacter, noahSpeciesCharacterOf, noahSpeciesColors, noahSpeciesFace } from '../lib/noah-species.ts';
 import { fixture, entry, page as registryPage, markListed } from './fixtures/noah/intake.mjs';
 import { familyId } from './fixtures/noah/connect-world.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -38,11 +36,9 @@ void test('種族は、分野ごとに 1 つ（11）。名前・頭の形・体�
     assert.ok(species.origin && species.mark);
     // しずくの体は、細い頭の形しか付けられないので、種族には使わない（どの親の頭でも受け継げるようにする）。
     assert.notEqual(species.body, 'drop', topic);
-    assert.ok(NOAH_BODY_LABELS[species.body]);
     // 画面の言葉: 日本語でない画面では、読みをそのまま出す。
     assert.deepEqual(NOAH_MESSAGES[species.name], Array(5).fill(species.roman), species.name);
     assert.equal(noahTranslate('en', species.name), species.roman);
-    assert.equal(noahSpeciesTitle(topic), `${species.name}（${NOAH_PIN_TOPIC_LABELS[topic]}）`);
   }
   for (const key of ['name', 'roman', 'ears', 'mark']) assert.equal(new Set(all.map((species) => species[key])).size, 11, `${key} が重なっている`);
   assert.equal(new Set(all.map((species) => `${species.body}+${species.ears}`)).size, 11);

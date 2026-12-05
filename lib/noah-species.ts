@@ -21,7 +21,7 @@
  */
 import { NOAH_CHARACTER_COLORS } from './noah-agent-character.ts';
 import { noahCharacter, noahGenes, type NoahBody, type NoahCharacter, type NoahEars, type NoahGenes } from './noah-character.ts';
-import { NOAH_PIN_TOPIC_LABELS, type NoahPinTopic } from './noah-pins.ts';
+import type { NoahPinTopic } from './noah-pins.ts';
 
 export type NoahSpecies = {
   topic: NoahPinTopic;
@@ -50,9 +50,6 @@ export const NOAH_SPECIES: Readonly<Record<NoahPinTopic, NoahSpecies>> = {
   assist: species('assist', 'キキミ', 'Kikimi', '犬', 'ghost', 'flop', 'たれ耳'),
   other: species('other', 'モクモ', 'Mokumo', '雲', 'ghost', 'none', '飾りのない頭'),
 };
-
-/** 体の形の呼び名。 */
-export const NOAH_BODY_LABELS: Readonly<Record<NoahBody, string>> = { round: 'まるい体', square: 'しかくい体', drop: 'しずくの体', ghost: 'すそ広の体', pill: 'ほそ長い体' };
 
 /** Agent 1 体の、種族の顔。 */
 export type NoahSpeciesFace = {
@@ -99,9 +96,6 @@ export function noahSpeciesCharacter(face: NoahSpeciesFace): NoahCharacter {
 
 /** 親のいない Agent の、種族の顔の絵（一覧のカードなど。親の記録を読まない所の近道）。 */
 export const noahSpeciesCharacterOf = (id: string, topic: NoahPinTopic): NoahCharacter => noahSpeciesCharacter(noahSpeciesFace({ id, topic }));
-
-/** 画面に出す、種族の一言（例: 「ツノル（お金・税）」）。分野の名前は、色だけで伝えないために必ず付ける。 */
-export const noahSpeciesTitle = (topic: NoahPinTopic) => `${NOAH_SPECIES[topic].name}（${NOAH_PIN_TOPIC_LABELS[topic]}）`;
 
 /**
  * 能力（lib/noah-business.ts の NOAH_CAPABILITIES のキー）から、分野を決める。
