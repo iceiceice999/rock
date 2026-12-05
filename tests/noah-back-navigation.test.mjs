@@ -121,7 +121,8 @@ void test('a URL that names a conversation reopens it; an unsaved one reopens em
 
 void test('the shell moves without reloading, mounts the navigation feel once, and the market detail closes by going back', () => {
   const shell = source('components/noah-shell.tsx');
-  assert.match(shell, /noahManagementGroups\.map/);
+  // 7f838813b から、「端末・接続」は操作の設定へ移り、メニューは管理の組からそれを除いて並べる。
+  assert.match(shell, /noahManagementGroups(?:\.filter\([^)]*\))?\.map/);
   assert.match(shell, /<Link key=\{id\} href=\{href\} prefetch=\{false\}/);
   assert.match(shell, /<Link key=\{href\} href=\{href\} prefetch=\{false\}/);
   assert.match(shell, /<Link href=\{base\} className=\{styles\.gridBrand\}/);
