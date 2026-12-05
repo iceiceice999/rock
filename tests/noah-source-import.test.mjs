@@ -6,8 +6,9 @@ import { refactorNoahSource } from '../lib/noah-upload-refactor.ts';
 import { importNoahSource, noahSourceRepository } from '../lib/noah-source-import.ts';
 import { createNoahAgentApi } from '../lib/noah-agent-api.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { hubTree } from './fixtures/spider/huggingface-hub.mjs';
 
-const source = 'export function enabled(x) { if (x) return true; else return false; }';
+const source ='export function enabled(x) { if (x) return true; else return false; }';
 const sha = 'a'.repeat(40);
 const text = bytes => new TextDecoder().decode(bytes);
 const archive = files => writeNoahArchive(Object.entries(files).map(([name, content]) => ({ name, bytes: strToU8(content), os: 3, attrs: 0o100644 << 16 })));
@@ -53,6 +54,7 @@ function providerFixture(provider = 'github', extra = {}) {
     requests.push({ url, init }); assert.equal(init.redirect, 'manual'); assert.equal(init.headers.Authorization, undefined);
     if (url.includes('/commits/')) return Response.json({ sha });
     if (url.includes('/git/trees/')) return Response.json({ truncated: false, tree: ['agent.ts', 'LICENSE', 'model.safetensors'].map(path => ({ path, type: 'blob', mode: '100644' })), ...extra });
+    if (url.includes(`/tree/${sha}?`)) return Response.json(hubTree(['agent.ts', 'LICENSE', 'model.safetensors']));
     if (url.includes('/revision/')) return Response.json({ sha, siblings: ['agent.ts', 'LICENSE', 'model.safetensors'].map(rfilename => ({ rfilename })), ...extra });
     assert.ok(url.includes(sha), 'all file URLs must be pinned to resolved commit');
     return new Response(url.endsWith('LICENSE') ? 'MIT license fixture' : source);
@@ -91,4 +93,32 @@ void test('source-import API requires account, same origin, current owner intent
   assert.equal((await api.importSource(request({}, { ...fixture.input, rightsConfirmed: false }))).status, 400); assert.equal(calls, 0);
   const result = await api.importSource(request()); assert.equal(result.status, 200); assert.equal(result.headers.get('x-noah-source-commit'), sha);
   assert.equal(readNoahArchive(new Uint8Array(await result.arrayBuffer())).length, 3);
+});
+void test('Hugging Face import checks every file of the fixed commit, omitted weights included, before any download', async () => {
+  const paths = ['agent.ts', 'LICENSE', 'model.safetensors'];
+  for (const [name, answer, status] of [
+    ['flagged weights', () => Response.json(hubTree(paths, { 'model.safetensors': 'unsafe' })), 422],
+    ['caution on the code', () => Response.json(hubTree(paths, { 'agent.ts': 'caution' })), 422],
+    ['beyond the scanner size limit', () => Response.json(hubTree(paths, {}, { 'model.safetensors': 2_000_000_000 })), 422],
+    ['not scanned yet', () => Response.json(hubTree(paths, { 'model.safetensors': 'unscanned' })), 503],
+    ['no scan result', () => Response.json(hubTree(paths, { LICENSE: null })), 503],
+    ['listing differs from the commit', () => Response.json(hubTree(paths.slice(0, 2))), 503],
+    ['Hub unavailable', () => new Response(null, { status: 429 }), 503],
+  ]) {
+    const fixture = providerFixture('huggingface'), requests = [];
+    await assert.rejects(importNoahSource(fixture.input, (url, init) => {
+      requests.push(url);
+      return url.includes('/tree/') ? answer() : fixture.fetcher(url, init);
+    }), error => error.status === status && /Spider が使用を止めました/.test(error.message), name);
+    assert.ok(requests.some(url => url.startsWith(`https://huggingface.co/api/spaces/owner/repo/tree/${sha}?`)), name);
+    assert.ok(requests.every(url => !url.includes('/resolve/')), name);
+  }
+});
+void test('the imported ZIP keeps the Hub scan receipt for its commit; GitHub imports have none', async () => {
+  const fixture = providerFixture('huggingface'), result = await importNoahSource(fixture.input, fixture.fetcher);
+  const receipt = { status: 'passed', provider: 'huggingface-hub', scope: 'hub-repository-files', commit: sha, files: 3 };
+  assert.deepEqual(result.record.malwareScan, receipt);
+  assert.deepEqual(JSON.parse(text(readNoahArchive(result.bytes).find(f => f.name === 'noah-import.json').bytes)).malwareScan, receipt);
+  const github = providerFixture('github');
+  assert.equal((await importNoahSource(github.input, github.fetcher)).record.malwareScan, undefined);
 });

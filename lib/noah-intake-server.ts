@@ -16,6 +16,7 @@ import { parseNoahShelfFlags } from './noah-shelf';
 import { createNoahShelfStore } from './noah-shelf-store';
 import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
+import { eveCatalogLineageView } from './eve-agent-lineage-catalog';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -31,6 +32,8 @@ export function noahIntakeDependencies() {
     explainAgent: (input: Parameters<typeof readNoahAgentExplanation>[1]) => readNoahAgentExplanation(database(), input, {
       labels: config.NOAH_EXPLAIN_LABELS === 'true', connectionFallback: true,
     }),
+    // Agent の家系図（指示書 160 の 4.12）。一覧の Agent は、組み合わせの工程の部品（ref ＝ 一覧の id）として子を持つ。
+    lineage: (id: string) => eveCatalogLineageView({ part: id }),
     // 収集機（GitHub の定期実行）が、握手の済んだ系列を一覧へ入れる時の鍵（紹介の掲載と同じ。lib/noah-intake-import.ts）。
     collectorKey: config.NOAH_COLLECTION_KEY,
     origin: noahPublicOrigin(config.NOAH_ORIGIN),

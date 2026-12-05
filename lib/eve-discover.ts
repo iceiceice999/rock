@@ -17,6 +17,7 @@
 import { RECIPE_TRIAL_INTERVAL, planRecipes, type RecipeCapability, type RecipeObservation } from './sky-recipe-planner.ts';
 import { eveSaleRate, type EveDemand, type EveSaleRecord } from './eve-demand.ts';
 import { EVE_COMBINATION_SCHEMA, defineCombination, type EveAuthor, type EveCombination, type EveStep } from './eve-combination.ts';
+import { eveRecordParents } from './eve-agent-lineage.ts';
 
 /** 地図の矢印（エージェント 1 つの道具、またはつなぎ目の変換）。 */
 export type EveArrow = {
@@ -186,8 +187,10 @@ export function eveChooseCandidate(candidates: readonly EveDiscovery[], complete
 /**
  * 見つけた道を、組み合わせファイルにする。道の最後に、お金の出口までの工程（本人が確かめて出す → 成果・売上を読む → 入金を確かめる）を足す。
  * 「成果・売上を読む」の部品は、確かめた物が決まるまで空（paper）。
+ * 家系図の記録（指示書 160 の 4.12）: 道の Agent は、工程の部品（版の hash と道具つき）として親になる。
+ * earlier（先に登録した組み合わせ）を渡すと、形が 6 割以上重なる組み合わせも親として parents に記録する（lib/eve-agent-lineage.ts）。
  */
-export function eveCombinationFromDiscovery(d: EveDiscovery, demand: EveDemand, author: EveAuthor, budgetYen = 3_000): EveCombination {
+export function eveCombinationFromDiscovery(d: EveDiscovery, demand: EveDemand, author: EveAuthor, budgetYen = 3_000, earlier?: readonly EveCombination[]): EveCombination {
   const steps: EveStep[] = [];
   const producer = new Map<string, string>();
   d.arrows.forEach((a, i) => {
@@ -212,7 +215,7 @@ export function eveCombinationFromDiscovery(d: EveDiscovery, demand: EveDemand, 
     { id: 'track', label: '成果・売上を読む', kind: 'auto', capability: 'tracking.results', after: ['deliver'], flow: { inputs: ['外へ出した成果'], outputs: ['成果・売上の集計'], dataFrom: [{ from: 'deliver', material: '外へ出した成果' }] } },
     { id: 'payout', label: '入金を確かめる', kind: 'human', reason: '銀行の明細は本人の口座', after: ['track'], flow: { inputs: ['成果・売上の集計', '支払明細・銀行明細'], outputs: ['入金確認'], dataFrom: [{ from: 'track', material: '成果・売上の集計' }] } },
   );
-  return defineCombination({
+  const made = defineCombination({
     schema: EVE_COMBINATION_SCHEMA,
     id: `${d.origin}:${demand.id}:${d.arrows.map((a) => a.id).join('-')}`.toLowerCase().replace(/[^a-z0-9:._-]/gu, '-').slice(0, 96),
     version: 1,
@@ -227,4 +230,5 @@ export function eveCombinationFromDiscovery(d: EveDiscovery, demand: EveDemand, 
     steps,
     exit: { step: 'payout', material: '入金確認', source: `${demand.place} の明細と、銀行の入金`, counts: 'approved-or-paid' },
   });
+  return earlier ? eveRecordParents(made, earlier) : made;
 }
