@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { resolve, join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -21,12 +22,13 @@ import { fileURLToPath } from 'node:url';
 
 /** 読んだ紹介のファイル data/noah-scout/leads.json（task 125）。Codex・Claude が読んで理解した紹介を書き、収集機が毎回まとめて載せる。 */
 export const NOAH_SCOUT_LEADS_PATH = fileURLToPath(new URL('../data/noah-scout/leads.json', import.meta.url));
+const NOAH_HARVEST_SCOUT_PATH = fileURLToPath(new URL('../data/noah-scout/harvest-leads.json', import.meta.url));
 
 /**
  * One bounded pass. Provider failures retain their own checkpoints and retry deadlines.
  * blueskySearch: Bluesky の公開検索で、Agent を紹介した投稿を読む（--bluesky。2026-12-04、指示書 160 の問い 9 の既定案 b）。
  */
-export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, summaryJaWriter, summaryJaEnabled = !!summaryJaWriter, scoutPath = NOAH_SCOUT_LEADS_PATH, retryDiscovery = false, blueskySearch = false }) {
+export async function collectAgents({ local, directory, fetcher, now = Date.now, budget = NOAH_PATROL_BUDGET, signal, xToken, publishOrigin, publishKey, importOrigin, smitheryKey, githubToken, pinWriter, pinEnabled = !!pinWriter, pinImportEnabled = false, summaryJaWriter, summaryJaEnabled = !!summaryJaWriter, scoutPath = NOAH_SCOUT_LEADS_PATH, harvestScoutPath = NOAH_HARVEST_SCOUT_PATH, retryDiscovery = false, blueskySearch = false }) {
   const startedAt = now(), steps = {}, errors = [];
   const capture = pinWriter ? prepareCollectorPins(local) : undefined;
   const intake = createIntakeStore({ db: local.db, fetcher, now, budget, onCommittedRepresentativeHandshake: capture });
@@ -47,9 +49,18 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
     .map(({ metadata_json, ...row }) => ({ ...row, metadata: JSON.parse(metadata_json), verified: false }));
   const at = now(), scout = readScoutFile(scoutPath, at), leads = feedLeads(local, at);
   steps.scout = { collected: scout.items.length, rejected: scout.rejected };
+  const harvest = readScoutFile(harvestScoutPath, at);
+  steps.harvest = { collected: harvest.items.length, rejected: harvest.rejected };
+  if (harvest.rejected.file) errors.push({ source: 'harvest', code: 'invalid_file' });
+  // A valid empty Harvest file is a withdrawal. Only replace the public lane if
+  // both input files are available and well-formed.
+  const replaceEmptyScout = existsSync(harvestScoutPath) && existsSync(scoutPath)
+    && !harvest.rejected.file && !scout.rejected.file;
+  const scoutItems = [...harvest.items, ...scout.items].filter(item =>
+    item.source !== 'noah-read' || (!harvest.rejected.file && !scout.rejected.file));
   if (scout.rejected.file) errors.push({ source: 'scout', code: 'invalid_file' });
   const snapshotsFor = (exported, now, onUseCaseSelected) => collectionSnapshots({ exported, discoveries: candidates, x, now, leads, onUseCaseSelected,
-    sent: importedFamilies(local.sql), xConfigured: !!xToken, blueskyConfigured: !!blueskySearch, scout: scout.items });
+    sent: importedFamilies(local.sql), xConfigured: !!xToken, blueskyConfigured: !!blueskySearch, scout: scoutItems, replaceEmptyScout });
   if (pinEnabled && !pinWriter) steps.pins = { status: 'needs_credentials' };
   if (pinWriter && !signal?.aborted) {
     const preview = snapshotsFor(await noahIntakeExport(local.db, at, { includePins: false }), at);
@@ -91,7 +102,7 @@ export async function collectAgents({ local, directory, fetcher, now = Date.now,
     const feeds = steps.feeds ?? {}, read = feed => ({ status: feed?.status, ...feed?.tally });
     steps.daily = recordCollectorDay({ sql: local.sql, now: exportedAt, snapshots, lanes: {
       bluesky: read(feeds.bluesky), hackernews: read(feeds.hackernews), x: { status: x.status }, reddit: { status: 'not_read' },
-      'noah-read': { status: scout.rejected.file ? 'invalid_file' : 'read' },
+      'noah-read': { status: scout.rejected.file || harvest.rejected.file ? 'invalid_file' : 'read' },
     } });
   }
   if (pinEnabled && ['needs_credentials', 'unavailable'].includes(steps.pins?.status)) errors.push({ source: 'pins', code: steps.pins.status });

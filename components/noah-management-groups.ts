@@ -1,4 +1,4 @@
-import { BarChart3, Cable } from 'lucide-react';
+import { BarChart3, Cable, Handshake } from 'lucide-react';
 import type { NoahOwnerManagementView } from '../lib/noah-management-routes.ts';
 
 export const noahCloudManagementItems = [
@@ -28,6 +28,15 @@ export const noahManagementGroups = [
   {
     id: 'connections', label: '端末・接続', Icon: Cable,
     items: noahConnectionItems,
+  },
+  {
+    // 仕事を取ってくるAgentが取った仕事に、人と端末で参加する（指示書 160 の 4.10。docs/services/noah-work-share.md）。
+    id: 'share', label: '仕事・配給', Icon: Handshake,
+    items: [
+      ['join', '仕事に参加する'],
+      ['phone', 'スマホで参加する'],
+      ['ledger', '仕事と配給の記録'],
+    ],
   },
 ] as const;
 

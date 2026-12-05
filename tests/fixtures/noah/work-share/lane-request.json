@@ -1,0 +1,12 @@
+{
+  "request_id": "9000001",
+  "canonical_url": "https://coconala.com/requests/9000001",
+  "title": "公開データ（公衆トイレの一覧）のCSVの重複削除と整形",
+  "category": "データ整理・クリーニング",
+  "visible_text": "自治体が公開しているオープンデータ（公衆トイレの一覧、約200行）のCSVのデータ整形をお願いします。\n各セルの前後の空白を消し、まったく同じ行は1つにしてください。列の並びは変えないでください。\n生成AIの使用も可です。公開データなので、複数人で分担しての作業も可です。\n納品希望日 2026年12月5日\n締切日 2026年11月29日",
+  "accepting_applications": true,
+  "budget_min_jpy": 5000,
+  "budget_max_jpy": 10000,
+  "applicants_count": 3,
+  "contracted_count": 0
+}
