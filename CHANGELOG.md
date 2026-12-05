@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- ココナラ・出典整理ツール・記事の無料版メーカーをNoahの通常の外部Agent一覧と共通詳細へ統合し、旧Tool URLを転送（task140、[PR #212](https://github.com/iceiceice999/rock/pull/212)）。
 - 自分用Agentが文章整理や計画の下書きを頼まれたとき、Noahが文章用の実行先を選び、本人の依頼にモデルの成果を保存する仕様を追加（[PR #200](https://github.com/iceiceice999/rock/pull/200)）。
 
 - スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
