@@ -1,5 +1,7 @@
 ## 2026-12-05
 
+- Noahのロゴで開くホームをガイドと特集のある公開ストアの構成に戻し、「探す」の縦長カード一覧を維持（task 175、mainへ直接反映）。
+
 - NoahのクラウドAgentで、依頼前にAgent別のトークン消費の目安、依頼後に入力と出力の計上値を表示（task 125、mainへ直接反映）。
 - 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態。#243 まで）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 126・160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
 - Noahの公開ページは、ホーム・プロフィールを含めてアカウントメニューの項目と順序を揃える（task 140、mainへ直接反映）。

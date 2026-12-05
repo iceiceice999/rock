@@ -48,11 +48,13 @@ async function step(name, run) {
 
 await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await open('/noah');
+  await page.locator('[data-noah-storefront]').waitFor();
   await page.locator('[data-noah-wish-hero]').waitFor();
-  await page.getByRole('searchbox', { name: 'Agentを探す' }).waitFor();
+  if (await page.getByRole('searchbox', { name: 'Agentを探す' }).count()) throw new Error('Agent search should open on discovery');
   const discovery = page.getByRole('link', { name: '探す', exact: true });
   await discovery.click();
   await page.waitForURL(url => url.searchParams.get('view') === 'discover');
+  await page.getByRole('searchbox', { name: 'Agentを探す' }).waitFor();
   await page.getByRole('link', { name: /^困りごとから選ぶ/ }).waitFor();
   if (await page.locator('[data-noah-wish-hero]').count()) throw new Error('discovery exposes the logo home hero');
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
@@ -144,10 +146,14 @@ for (const path of [
 await step('mobile-shell-navigation', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open('/noah');
-  const primary = page.locator('header > nav').filter({ has: page.locator('a[href="/noah/community"]') });
-  if (await primary.isVisible()) throw new Error('desktop primary navigation is visible at 390px');
+  if (await page.locator('header > nav a[href="/noah/community"]').isVisible()) throw new Error('desktop editorial navigation is visible at 390px');
   const bottom = page.locator('nav:visible').filter({ has: page.locator('a[href*="view=saved"]:visible') }).first();
   await bottom.waitFor({ state: 'visible' });
+  if (await bottom.locator('a[href="/noah"]').count() !== 1 || await bottom.locator('a[href="/noah#noah-wish-input"]').count() !== 1) {
+    throw new Error('mobile storefront navigation is incomplete');
+  }
+  await page.locator('header').getByRole('link', { name: '探す', exact: true }).click();
+  await page.waitForURL(url => url.searchParams.get('view') === 'discover');
   if (await bottom.locator('a[href="/noah?view=discover"]').count() !== 1 || await bottom.getByRole('button', { name: '検索' }).count() !== 1) {
     throw new Error('mobile discovery, search or saved navigation is incomplete');
   }

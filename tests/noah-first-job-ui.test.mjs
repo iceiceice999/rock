@@ -77,10 +77,12 @@ void test('the public home has one collection and available task links inside th
   }
   assert.equal(home.find('summary', '利用状況').length, 0);
   const storefront = home.find('section').filter(node => node.props['data-noah-storefront']);
-  assert.equal(storefront.length, 0);
-  assert.equal(home.find('a', '相棒のムギに会う').length, 1);
+  assert.equal(storefront.length, 1);
+  assert.equal(storefront[0].props['data-card-count'], items.length);
+  assert.ok(home.text().indexOf('STORE HOME') < home.text().indexOf('なにが ほしい？'));
+  assert.equal(home.find('a', '相棒のムギに会う').length, 0);
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor', '/api/noah/profile/companion',
+    '/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor',
   ]);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });

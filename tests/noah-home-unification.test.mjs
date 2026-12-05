@@ -98,7 +98,7 @@ void test('public account menu omits home and separate discovery or timeline des
   assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/cloud?view=profile').length, 1);
 });
 
-void test('the common header shows Agent search on logo home and discovery only', () => {
+void test('the common header shows Agent search on discovery only', () => {
   for (const [pathname, search, view] of [
     ['/noah', '', 'landing'],
     ['/noah', '?view=discover', 'discover'],
@@ -116,7 +116,7 @@ void test('the common header shows Agent search on logo home and discovery only'
     const ui = screen({ search, modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });
     assert.equal(shell.find('header')[0].props['data-noah-view'], view, pathname);
-    assert.equal(shell.find('input').filter(node => node.props.type === 'search').length, view ? 1 : 0, pathname);
+    assert.equal(shell.find('input').filter(node => node.props.type === 'search').length, view === 'discover' ? 1 : 0, pathname);
   }
 });
 
@@ -187,10 +187,12 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
-      assert.deepEqual(actions.map(node => shell.text(node)), ['探す', '検索', '保存済み']);
-      assert.equal(actions[0].props.href, '/noah?view=discover');
+      const discovery = search === '?view=discover';
+      assert.deepEqual(actions.map(node => shell.text(node)), [discovery ? '探す' : 'ホーム', '検索', '保存済み']);
+      assert.equal(actions[0].props.href, discovery ? '/noah?view=discover' : '/noah');
       assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
-      assert.equal(actions[1].type, 'button');
+      if (discovery) assert.equal(actions[1].type, 'button');
+      else assert.equal(actions[1].props.href, '/noah#noah-wish-input');
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';
