@@ -1,5 +1,7 @@
 ## 2026-12-05
 
+- Noahの自動の投稿の収集が11-27〜12-04に毎回「受理0・却下0」だった理由を、Actionsの記録（#87〜#181）と公開のAPIで特定した（クラウドの収集機はX・Reddit・Blueskyを読んでおらず、Macの読み取りはXのログインの画面とRedditの自動の読み取りの拒否で1件も渡せていなかった）。指示書160の問い9の既定案bで、Blueskyの公開の検索をクラウドの収集機で読み（`--bluesky`）、XとRedditは自動では読まない。出所ごとの毎日の記録（件数と落とした理由）を実行の要約に出し、新しく載った物が0件の日が2日続いたら失敗にする（`scripts/noah-collector-feeds.mjs`・`scripts/noah-collector-daily.mjs`・`tests/noah-collector-posts.test.mjs`、task 125、[PR #222](https://github.com/iceiceice999/rock/pull/222)）。
+
 - Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（PR 番号は作成後に記入）。
 - Noah 意図マッチ（Ask 入口）の参照実装と統合方針を足した。本人が Noah に預けた言葉から負（topic）を読み、棚のエージェントを理由つきで出す決定論のマッチャ（`lib/noah-intent-match.ts`）と、学習を棚に入れず個人化フィードに限る方針（`docs/noah/intent-match.md`）。棚（`lib/noah-shelf.ts`）のランキングには触れていない。（[PR #217](https://github.com/iceiceice999/rock/pull/217)）
 - みんなの計算: ブラウザーで参加した端末を次の参加でも使い、やめても登録と実績が残るようにした（「提供を停止」で終える）。本文が読めない応答は失敗として扱う。task 一覧で2つあった task 156 の行を、新しい状態の1行にまとめた（`components/noah-compute-pool.tsx`・`lib/noah-compute-pool-browser.ts`・`codex/tasks/00-index.md`、[PR #219](https://github.com/iceiceice999/rock/pull/219)）。
