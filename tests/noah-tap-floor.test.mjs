@@ -41,7 +41,8 @@ await test('利用開始の画面（/noah/account。殻の中身の箱の外）�
 
 await test('Noah の全部の画面が、この殻の中身の箱に入る', () => {
   const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
-  assert.match(shell, /className=\{gridHome \? styles\.gridBody : styles\.content\} id="noah-content"/);
+  assert.match(shell, /<div className=\{gridHome \? styles\.gridBody : styles\.content\}[^>]*id="noah-content"[^>]*>/);
+  assert.match(shell, /data-public-editorial=\{publicEditorialPage \|\| undefined\}/, '公開ストアの本文も同じ中身の箱を使う');
   const layout = readFileSync(new URL('../app/noah/layout.tsx', import.meta.url), 'utf8');
   assert.match(layout, /<NoahShell mode="public">\{children\}<\/NoahShell>/);
 });

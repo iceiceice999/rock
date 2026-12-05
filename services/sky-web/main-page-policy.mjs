@@ -1,5 +1,36 @@
 // Public document boundary for the Noah/Eve site. APIs, assets, stored work and
 // other hardware/campus hosts have their own routing and authorization.
+export const NOAH_PUBLIC_GUIDE_PATHS = [
+  '/noah/guides/eve-workshop',
+  '/noah/guides/claude-mcp',
+  '/noah/guides/agent-gif',
+  '/noah/guides/how-to-use-noah',
+];
+
+export const NOAH_PUBLIC_COMMUNITY_PATHS = [
+  '/noah/community', '/noah/community/feed', '/noah/community/projects',
+  '/noah/community/shots', '/noah/community/creators', '/noah/community/rooms',
+  '/noah/community/blogs', '/noah/community/originals',
+];
+
+export const NOAH_PUBLIC_EDITORIAL_PATHS = [
+  ...NOAH_PUBLIC_COMMUNITY_PATHS,
+  '/noah/blog', '/noah/blog/creatorstories', '/noah/contests',
+  ...NOAH_PUBLIC_GUIDE_PATHS,
+];
+
+// Published editorial records are repeated here so the edge-generated sitemap
+// remains complete without importing application data into the routing worker.
+// tests/noah-public-editorial-routes.test.mjs keeps this list in sync with the
+// published projection; draft and withdrawn records must never be added.
+export const NOAH_PUBLIC_ARTICLE_PATHS = [
+  '/noah/blog/first-agent-from-a-problem',
+  '/noah/blog/read-connection-permissions',
+  '/noah/blog/what-ready-to-connect-means',
+  '/noah/blog/compare-three-agent-states',
+  '/noah/blog/results-stay-with-the-same-owner',
+];
+
 export const MAIN_PAGE_PATHS = [
   '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
   '/noah/profile', '/noah/preferences', '/noah/help', '/noah/usage',
@@ -8,10 +39,11 @@ export const MAIN_PAGE_PATHS = [
   '/noah/agents/new', '/noah/agents/verified', '/noah/discover/agent', '/noah/ready/agent',
   '/noah/registration', '/noah/registration/browser', '/noah/publisher',
   '/noah/publish', '/noah/register', '/noah/developers',
-  '/noah/devices', '/noah/network', '/noah/shared-compute', '/noah/free-cloud', '/noah/linux', '/noah/esim',
+  '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
+  ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
   '/os/eve/combinations', '/account/import/pro',
@@ -29,6 +61,8 @@ export const RETIRED_MAIN_PAGE_ROOTS = [
 
 export const MAIN_DISCOVERY_PATHS = [
   '/', '/princeton', '/noah', '/noah/help', '/noah/engineering',
+  '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS,
+  ...NOAH_PUBLIC_ARTICLE_PATHS,
 ];
 
 export const RETIRED_MAIN_EXACT_PATHS = [
@@ -43,6 +77,11 @@ const retiredExact = new Set(RETIRED_MAIN_EXACT_PATHS);
 const exact = new Set(MAIN_PAGE_PATHS);
 const below = (path, root) => path === root || path.startsWith(root + '/');
 const dynamic = /^\/noah\/(?:agents|boards|code|combinations|feedback|invites|library|releases|tasks|tools)\/[^/]+$/;
+// The page itself resolves the public record and calls notFound for an unknown,
+// private, scheduled or withdrawn slug. The edge only opens the three explicit
+// document namespaces and rejects extra segments or unsafe slug shapes.
+const publicRoom = /^\/noah\/community\/rooms\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const publicEditorialRecord = /^\/noah\/(?:blog|contests)\/[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/;
 
 export function normalizedMainPath(path) {
   try { return decodeURIComponent(path).replace(/\/+$/, '') || '/'; }
@@ -55,7 +94,7 @@ export function mainPageStatus(pathname) {
   const path = normalizedMainPath(pathname);
   if (!path) return 404;
   if (retiredExact.has(path) || RETIRED_MAIN_PAGE_ROOTS.some(root => below(path, root))) return 410;
-  if (exact.has(path) || dynamic.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path) ||
+  if (exact.has(path) || dynamic.test(path) || publicRoom.test(path) || publicEditorialRecord.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path) ||
       /^\/noah\/u\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path)) return 200;
   // Device claim callbacks and existing installation/deep-link handoffs.
   if (below(path, '/connect') || path === '/install') return 200;

@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  NOAH_CLAUDE_MCP_URL, NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref,
+} from '../lib/noah-storefront.ts';
+
+void test('storefront guide rail and problem filters use the canonical destinations', () => {
+  assert.deepEqual(NOAH_STORE_GUIDES.map(item => item.id), ['eve-workshop', 'claude-mcp', 'agent-gif', 'how-to-use-noah']);
+  assert.equal(new Set(NOAH_STORE_GUIDES.map(item => item.href)).size, 4);
+  assert.ok(NOAH_STORE_GUIDES.filter(item => item.video).every(item => item.video.endsWith('.mp4') && item.captions.endsWith('.vtt')));
+  assert.equal(NOAH_STORE_GUIDES.find(item => item.id === 'claude-mcp').video, null, 'a CowAgent recording is not relabelled as a Claude recording');
+  assert.equal(NOAH_PROBLEM_FILTERS.length, 14);
+  assert.equal(new Set(NOAH_PROBLEM_FILTERS.map(item => item.id)).size, 14);
+  assert.equal(NOAH_CLAUDE_MCP_URL, 'https://sky-marketplace.noellesugar1.chatgpt.site/mcp');
+});
+
+void test('problem links preserve search context and keep source and topic mutually exclusive', () => {
+  const initial = 'q=%E8%B3%87%E6%96%99&collectionSource=github&collectionTopic=work&tag=a&tag=b';
+  const ready = new URL(noahStoreFilterHref(NOAH_PROBLEM_FILTERS[1], initial), 'https://avoado.si');
+  assert.equal(ready.pathname, '/noah');
+  assert.equal(ready.searchParams.get('q'), '資料');
+  assert.deepEqual(ready.searchParams.getAll('tag'), ['a', 'b']);
+  assert.equal(ready.searchParams.get('collectionSource'), 'noah');
+  assert.equal(ready.searchParams.has('collectionTopic'), false);
+  assert.equal(ready.hash, '#noah-collection');
+  const research = new URL(noahStoreFilterHref(NOAH_PROBLEM_FILTERS[5], initial), 'https://avoado.si');
+  assert.equal(research.searchParams.get('collectionTopic'), 'research');
+  assert.equal(research.searchParams.has('collectionSource'), false);
+  const all = new URL(noahStoreFilterHref(NOAH_PROBLEM_FILTERS[0], initial), 'https://avoado.si');
+  assert.equal(all.searchParams.has('collectionSource'), false);
+  assert.equal(all.searchParams.has('collectionTopic'), false);
+});

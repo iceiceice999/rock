@@ -5,7 +5,7 @@ import * as surface from '../lib/noah-surface.ts';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 import { MAIN_DISCOVERY_PATHS } from '../services/sky-web/main-page-policy.mjs';
 import { noahReturnPath } from '../lib/noah-navigation.ts';
-import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
+import { NOAH_SHORT_PAGES, noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 
 void test('short URLs reach the Noah app with the original URL and stay out of the public sitemap', async () => {
   const seen = [];
@@ -83,35 +83,24 @@ void test('public menu has one home entry and no separate discovery or timeline 
   assert.ok(links.every(node=>!node.props.href.includes('/explore') && !node.props.href.includes('#timeline')));
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
     ['ホーム','/noah'],
+    ['Community','/noah/community'],
+    ['Blog','/noah/blog'],
+    ['Contests','/noah/contests'],
     ['Eve','/noah/engineering'],
-    ['利用状況・クラウド','/noah/manage/cloud'],
-    ['端末・接続','/noah/manage/connections'],
+    ['利用状況・クラウド','/noah/manage/cloud?view=usage#noah-allowances'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
   assert.equal(shell.find('a').filter(node=>node.props.href === '/noah/manage/cloud?view=profile').length, 1);
-  assert.ok(shell.find('form').every(node=>node.props.action==='/noah'));
-  assert.ok(shell.find('input').every(node=>node.props.defaultValue==='資料'));
 });
 
-void test('header search is available only on Noah home', () => {
-  for (const [pathname, search, searchExpected] of [
-    ['/aries', '', false],
-    ['/noah/manage/cloud', '?view=profile', false],
-    ['/noah/u/fixture-profile', '', false],
-    ['/noah/public/profile', '', false],
-    ['/noah/manage/cloud', '?view=usage', false],
-    ['/noah/manage/cloud', '', false],
-    ['/noah/manage/connections', '', false],
-    ['/noah/discover/agent', '?id=fixture', false],
-    ['/noah', '', true],
-    ['/noah/public', '', true],
-  ]) {
-    const ui = screen({ search, modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
+void test('the common header omits its separate search field on home and other pages', () => {
+  for (const pathname of ['/noah', '/noah/public', '/noah/manage/connections', '/noah/discover/agent', '/aries']) {
+    const ui = screen({ modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });
-    assert.equal(shell.find('search').length, searchExpected ? 2 : 0, pathname + search);
-    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'Agentを探す').length, searchExpected ? 1 : 0);
-    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'メニュー').length, 1);
+    assert.equal(shell.find('input').length, 0, pathname);
+    assert.equal(shell.find('search').length, 0, pathname);
+    assert.equal(shell.find('button').filter(node => node.props['aria-label'] === 'Agentを探す').length, 0);
   }
 });
 
@@ -141,23 +130,33 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const panel = shell.find('div').find(node=>node.props.id===trigger.props.popoverTarget && node.props.popover==='auto');
     assert.ok(panel && shell.nodes(shell.find('header')[0]).includes(panel), pathname);
     const base = pathname.startsWith('/noah/public') ? '/noah/public' : '/noah';
-    const menuLinks = shell.nodes(panel).filter(node=>node.type==='a');
-    const urls = menuLinks.map(node=>node.props.href);
+    const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
+    const publicPrimaryExpected = mode === 'public' && base === '/noah' && resolvedPath !== '/noah/profile';
+    const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
       ? [base, '/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [base, '/noah/engineering', '/noah/manage/cloud', '/noah/manage/connections', `${base}/preferences`]
+        ? [base, ...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
-    for (const href of destinations) assert.equal(urls.filter(url=>url===href).length,1,`${pathname} → ${href}`);
+    const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
+    const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
+    for (const href of destinations) {
+      assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);
+    }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
-    assert.equal(shell.find('nav').length, mobileHome ? 2 : 1, pathname);
+    const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
+    assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
+    if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
+      ['Home', '/noah'], ['Community', '/noah/community'], ['Blog', '/noah/blog'], ['Contests', '/noah/contests'],
+    ]);
+    assert.equal(shell.find('nav').length, 1 + Number(publicPrimaryExpected) + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
       assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存済み']);
       assert.equal(actions[0].props.href, '/noah');
       assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
-      assert.ok(shell.find('search').some(node => node.props.id === actions[1].props.popoverTarget));
+      assert.equal(actions[1].props.href, '/noah#noah-wish-input');
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';

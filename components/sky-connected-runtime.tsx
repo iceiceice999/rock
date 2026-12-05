@@ -9,8 +9,12 @@ import styles from './sky-device-agent-connections.module.css';
 import unified from './noah-unified.module.css';
 import { useNoahLocale } from './noah-locale';
 import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahManagementHref } from '@/lib/noah-management-routes';
 export default function SkyConnectedRuntime({ initialAgent, embedded = false }: { initialAgent?: string; embedded?: boolean }) {
   const { t } = useNoahLocale();
+  const devicesHref = embedded
+    ? noahManagementHref('connections', 'devices', { agent: initialAgent })
+    : (initialAgent ? `/noah/devices?agent=${encodeURIComponent(initialAgent)}` : '/noah/devices');
   const [owner, setOwner] = useState(''),
     [status, setStatus] = useState<
       'loading' | 'signed_out' | 'unavailable' | 'ready'
@@ -58,7 +62,7 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
           aria-label={t('接続した能力の操作')}
           className={styles.deviceActions}
         >
-          <Link href="/connect/device">{t('端末の追加・解除')}</Link>
+          <Link href={embedded ? noahManagementHref('connections', 'pair') : '/connect/device'}>{t('端末の追加・解除')}</Link>
           <Link href="#mac">{t('自分のMacでAgentを動かす')}</Link>
           <Link href="/noah/tools/noah-print-queue-recovery">{t('止まった印刷を直す')}</Link>
           <Link href="/leo">{t('自分のAgentを見る')}</Link>
@@ -66,7 +70,7 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
         {status === 'loading' && <p>{t('接続した能力を確認しています…')}</p>}
         {status === 'signed_out' && (
           <p>
-            <Link href={noahSignInHref(initialAgent ? `/noah/devices?agent=${encodeURIComponent(initialAgent)}` : '/noah/devices')}>
+            <Link href={noahSignInHref(devicesHref)}>
               {t('サインインして自分の担当を見る')}
             </Link>
           </p>
@@ -83,7 +87,7 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
       <NoahMacHandoff initialAgent={initialAgent} />
     </>
   );
-  return embedded ? <main>{content}</main> : (
+  return embedded ? content : (
     <WorkspaceShell title="Noah" hideTopActions contentClassName={styles.content}>
       <NoahNavigation active="devices" />
       {content}

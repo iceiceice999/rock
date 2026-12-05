@@ -103,7 +103,13 @@ export function screen(options = {}) {
       inflight++;
       try {
         const reply = await options.fetch(request);
-        return { status: reply.status ?? 200, ok: (reply.status ?? 200) < 400, json: async () => structuredClone(reply.body ?? {}), body: { cancel: async () => undefined } };
+        return {
+          status: reply.status ?? 200,
+          ok: (reply.status ?? 200) < 400,
+          headers: new Headers(reply.headers),
+          json: async () => structuredClone(reply.body ?? {}),
+          body: { cancel: async () => undefined },
+        };
       } finally { inflight--; }
     },
     setTimeout: (fn, ms = 0) => { timers.set(++timerId, { at: clock + ms, fn }); return timerId; },
@@ -156,6 +162,9 @@ export function screen(options = {}) {
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
       if(id==='./noah-locale')return {useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
+      // The storefront has its own geometry/data tests. Legacy collection tests stub it so they keep
+      // exercising paging, URL state and filters without loading the editorial/media-only children.
+      if(id==='./noah-storefront')return {default:()=>null};
       if(id==='@/lib/noah-operation-labels')return operationLabels;
       if(id==='@/lib/currency-format')return currencyFormat;
       if(id==='@/lib/noah-agent-explanation')return explanation;
@@ -205,7 +214,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
-      if (id === '@/lib/noah-tiger-game') return load('lib/noah-tiger-game.ts');
+      if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
+      if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
       if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');
 

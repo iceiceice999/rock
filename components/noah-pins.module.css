@@ -220,7 +220,6 @@
   cursor: pointer;
 }
 @media (max-width: 600px) {
-  .home[data-noah-mobile-home] .desktopWish { display: none; }
   .home[data-noah-mobile-home] .timelineTools { margin-bottom: 6px; }
   .home[data-noah-mobile-home] .timelineTabs :is(button, .painEntry) { padding-inline: 11px; font-size: 13px; }
   .home[data-noah-mobile-home] .desktopGrid { display: block; }

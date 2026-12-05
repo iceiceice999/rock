@@ -1,4 +1,6 @@
+import { replayTigerCoins, TIGER_DEVICE, tigerMonthLimit } from '../../lib/noah-tiger-reward.ts';
 import { eveChat } from './eve-chat.mjs';
+import { grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState, verifyTigerClaim } from './tiger-reward.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
 
@@ -36,9 +38,19 @@ export default {
     try {
       const body = await read(request);
       if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
-      if (body?.action === 'owner-usage') {
+      if (['owner-usage', 'tiger-ticket', 'tiger-claim'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
-        return rpc(env.BUDGET.getByName('global'), { action: 'owner-usage', owner: body.owner });
+        if (body.action === 'tiger-ticket') {
+          if (typeof body.device !== 'string' || !TIGER_DEVICE.test(body.device)) return json({ error: 'invalid_request' }, 400);
+          return json(await issueTigerTicket(body.owner, body.device, key, Date.now()));
+        }
+        const budget = env.BUDGET.getByName('global');
+        if (body.action === 'owner-usage') return rpc(budget, { action: body.action, owner: body.owner });
+        const checked = await verifyTigerClaim(body.owner, key, body.claim, Date.now());
+        if ('error' in checked) return json({ error: checked.error }, checked.status);
+        const preflight = await rpc(budget, { action: 'tiger-preflight', owner: body.owner });
+        if (preflight.status !== 204) return preflight;
+        return rpc(budget, { action: body.action, owner: body.owner, ...checked, coins: replayTigerCoins(body.claim) });
       }
       if (!body || !/^[a-f0-9]{64}$/.test(body.owner) || !/^project-[a-f0-9]{64}$/.test(body.project) || !Object.hasOwn(profiles, body.profile) || !['status', 'connect', 'disconnect', 'start', 'job', 'stop'].includes(body.action)) return json({ error: 'invalid_request' }, 400);
       if (body.trial !== undefined && (body.action !== 'start' || !validTrial(body.trial))) return json({ error: 'invalid_trial' }, 400);
@@ -58,10 +70,37 @@ export class NoahCloudBudget extends DurableObject {
       const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
       const free = this.env.NOAH_CLOUD_MODE === 'free';
       const quota = free ? NOAH_FREE_CLOUD_LIMITS : limits;
-      let state = await this.ctx.storage.get('budget');
+      const rewardKey = free && /^[a-f0-9]{64}$/.test(input.owner ?? '') ? `tiger-reward:${input.owner}` : null;
+      if (input.action === 'tiger-preflight' && rewardKey) {
+        const meterKey = `tiger-rate:${input.owner}`;
+        const saved = await this.ctx.storage.get([rewardKey, meterKey]);
+        const reward = tigerRewardState(saved.get(rewardKey), day);
+        const cap = tigerMonthLimit(now, quota.ownerDailyNeurons);
+        if (reward.earned >= cap) return json({ granted: 0, earned: reward.earned, cap });
+        const minute = Math.floor(now / 60_000);
+        const old = saved.get(meterKey);
+        const count = old?.minute === minute ? old.count : 0;
+        if (count >= 48) return json({ error: 'game_claim_rate_limited' }, 429);
+        await this.ctx.storage.put(meterKey, { minute, count: count + 1 });
+        return new Response(null, { status: 204 });
+      }
+      const saved = rewardKey
+        ? await this.ctx.storage.get(['budget', rewardKey])
+        : new Map([['budget', await this.ctx.storage.get('budget')]]);
+      let state = saved.get('budget');
+      const rawReward = rewardKey ? saved.get(rewardKey) : null;
+      const reward = rawReward ? tigerRewardState(rawReward, day) : null;
+      const ownerLimit = tigerDailyLimit(NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons, reward);
+      if (input.action === 'tiger-claim' && rewardKey) {
+        if (input.run.slice(0, 7) !== day.slice(0, 7)) return json({ error: 'game_ticket_expired' }, 410);
+        const month = tigerRewardState(rawReward, day);
+        const { granted, cap } = grantTigerReward(month, input.run, input.coins, now, quota.ownerDailyNeurons);
+        if (granted) await this.ctx.storage.put(rewardKey, month);
+        return json({ granted, earned: month.earned, cap });
+      }
       if (input.action === 'owner-usage') {
         const used = state?.day === day ? state.ownerNeurons?.[input.owner] ?? 0 : 0;
-        return json({ used, limit: NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons });
+        return json({ used, limit: ownerLimit });
       }
       if (!state || state.day !== day) state = { day, jobs: 0, probes: 0, owners: {}, neurons: 0, ownerNeurons: {}, leases: state?.leases ?? {}, chatIds: state?.chatIds ?? {} };
       state.neurons ??= 0; state.ownerNeurons ??= {}; state.chatIds ??= {};
@@ -73,11 +112,16 @@ export class NoahCloudBudget extends DurableObject {
       // 使ったモデルの量（neuron）を足す。受け付けた時の取り置きは、使った分だけ減らす（取り置きと使った分の合計は、1 日の上限を超えない）。
       if (input.action === 'use') {
         if (!Number.isSafeInteger(input.neurons) || input.neurons < 0 || input.neurons > 1000000 || !/^[a-f0-9]{64}$/.test(input.owner ?? '')) return json({ error: 'invalid_usage' }, 400);
+        const used = state.ownerNeurons[input.owner] ?? 0;
         state.neurons += input.neurons;
-        state.ownerNeurons[input.owner] = (state.ownerNeurons[input.owner] ?? 0) + input.neurons;
+        state.ownerNeurons[input.owner] = used + input.neurons;
         const lease = state.leases[input.id];
         if (lease?.reserve) lease.reserve = Math.max(0, lease.reserve - input.neurons);
-        await this.ctx.storage.put('budget', state); return json({ ok: true });
+        if (reward && rewardKey && used + input.neurons > quota.ownerDailyNeurons && reward.earned > reward.spent) {
+          spendTigerReward(reward, used, input.neurons, quota.ownerDailyNeurons);
+          await this.ctx.storage.put({ budget: state, [rewardKey]: reward });
+        } else await this.ctx.storage.put('budget', state);
+        return json({ ok: true });
       }
       if (state.leases[input.id]) return json({ ok: true });
       if (Object.keys(state.leases).length >= limits.concurrent || (input.mode === 'run' ? state.jobs >= quota.dailyJobs || (state.owners[input.owner] ?? 0) >= quota.ownerDailyJobs : state.probes >= 100)) return json({ error: 'クラウドの利用枠が埋まっています。時間をおいて再試行してください。' }, 429);
@@ -87,7 +131,7 @@ export class NoahCloudBudget extends DurableObject {
         const reserved = leases.reduce((sum, lease) => sum + (lease.reserve ?? 0), 0);
         const ownerReserved = leases.filter(lease => lease.owner === input.owner).reduce((sum, lease) => sum + (lease.reserve ?? 0), 0);
         if (state.neurons + reserved + quota.jobNeurons > noahCloudDailyNeurons(this.env.NOAH_CLOUD_DAILY_NEURONS)) return json({ error: `今日の無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。` }, 429);
-        if ((state.ownerNeurons[input.owner] ?? 0) + ownerReserved + quota.jobNeurons > quota.ownerDailyNeurons) return json({ error: `今日のあなたの無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。` }, 429);
+        if ((state.ownerNeurons[input.owner] ?? 0) + ownerReserved + quota.jobNeurons > ownerLimit) return json({ error: `今日のあなたの無料のクラウドの枠を使い切りました。${NOAH_CLOUD_RESET_TEXT}に戻ります。` }, 429);
       }
       if (input.action === 'admit-chat') state.chatIds[input.id] = now;
       if (input.mode === 'run') { state.jobs++; state.owners[input.owner] = (state.owners[input.owner] ?? 0) + 1; } else state.probes++;
