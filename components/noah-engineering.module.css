@@ -51,3 +51,8 @@
   .actions a + a { border-inline-start: 0; border-block-start: 1px solid var(--line); }
   .actions a[aria-current] { box-shadow: inset 3px 0 #d9681f; }
 }
+
+.personalList { display: grid; gap: 8px; padding: 0; list-style: none; }
+.personalList li { padding: 10px 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+.personalList a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: var(--noah-theme-link, var(--accent)); text-decoration: underline; text-underline-offset: 3px; }
+.personalList p { margin: 0 0 8px; }

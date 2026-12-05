@@ -1,4 +1,4 @@
-import { boundedNoahBody } from './noah-agent-api.ts';
+import { boundedNoahBody } from './noah-bounded-body.ts';
 import { verifyCollectionSignature } from './noah-collection.ts';
 
 export const NOAH_CHECKPOINT_PATH = '/api/noah/collection/checkpoint';
