@@ -42,7 +42,7 @@ function programs() {
   );
 }
 
-function installFetch(t, app, { user = 'ann' } = {}) {
+function installFetch(t, app, { user = 'ann', rules = sharingRules, afterResponse } = {}) {
   const original = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
@@ -51,7 +51,8 @@ function installFetch(t, app, { user = 'ann' } = {}) {
     const method =
       init.method ?? (input instanceof Request ? input.method : 'GET');
     if (url.pathname === RULES_ROUTE) {
-      return new Response(JSON.stringify(sharingRules), {
+      const value = typeof rules === 'function' ? rules() : rules;
+      return new Response(JSON.stringify(value), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
@@ -85,6 +86,7 @@ function installFetch(t, app, { user = 'ann' } = {}) {
       row.deviceToken = data.deviceToken;
     }
     calls.push(row);
+    if (afterResponse) await afterResponse(action);
     return response;
   };
   t.after(() => {
@@ -308,6 +310,47 @@ void test('starts while the host page is hidden because visibility is not an emb
   embed.dispose();
 });
 
+void test('stop releases a claim whose response arrives after abort', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  let claimCommitted;
+  const claimReady = new Promise((resolve) => { claimCommitted = resolve; });
+  let releaseClaimResponse;
+  const claimGate = new Promise((resolve) => { releaseClaimResponse = resolve; });
+  const calls = installFetch(t, app, {
+    afterResponse: async (action) => {
+      if (action === 'claim') {
+        claimCommitted();
+        await claimGate;
+      }
+    },
+  });
+  let computeCount = 0;
+  const embed = createNoahPoolEmbed({
+    t: (message) => message,
+    publish: () => {},
+    storage: memoryStorage(),
+    runtime: {
+      loadPrograms: async () => programs(),
+      releasePrograms: () => {},
+      compute: async () => { computeCount++; return null; },
+    },
+    online: () => true,
+  });
+
+  const started = embed.bridge.start({ workers: 1, kind: 'browser' });
+  await claimReady;
+  assert.equal(computeCount, 0);
+  const stopped = embed.bridge.stop();
+  releaseClaimResponse();
+  await Promise.all([started, stopped]);
+
+  assert.equal(computeCount, 0);
+  assert.equal(calls.filter((call) => call.action === 'release').length, 1);
+  assert.equal(calls.filter((call) => call.action === 'complete').length, 0);
+  assert.equal(embed.bridge.state().phase, 'idle');
+  embed.dispose();
+});
+
 void test('blocks an old app version before it reads or enrolls in the pool', async (t) => {
   const app = poolApp(t);
   const calls = installFetch(t, app);
@@ -327,6 +370,43 @@ void test('blocks an old app version before it reads or enrolls in the pool', as
   assert.equal(embed.bridge.state().phase, 'updateRequired');
   assert.equal(calls.filter((call) => call.path === POOL_ROUTE).length, 0);
   assert.ok(messages.at(-1).message.startsWith('translated:'));
+  embed.dispose();
+});
+
+void test('rechecks the app minimum before a second start', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  let ruleReads = 0;
+  const updatedRules = {
+    ...sharingRules,
+    apps: { ...sharingRules.apps, android: { min: '0.2.0' } },
+  };
+  const calls = installFetch(t, app, {
+    rules: () => (++ruleReads <= 2 ? sharingRules : updatedRules),
+  });
+  const embed = createNoahPoolEmbed({
+    app: 'android',
+    version: '0.1.0',
+    t: (message) => message,
+    publish: () => {},
+    storage: memoryStorage(),
+    runtime: {
+      loadPrograms: async () => programs(),
+      releasePrograms: () => {},
+      compute: async (program, input) => poolWorkload(program.workload).reference(input),
+    },
+    online: () => true,
+  });
+
+  await embed.bridge.start({ workers: 1, kind: 'android' });
+  assert.equal(embed.bridge.state().phase, 'sharing');
+  const enrollments = calls.filter((call) => call.action === 'enroll').length;
+  await embed.bridge.stop();
+  const poolReads = calls.filter((call) => call.path === POOL_ROUTE).length;
+
+  await embed.bridge.start({ workers: 1, kind: 'android' });
+  assert.equal(embed.bridge.state().phase, 'updateRequired');
+  assert.equal(calls.filter((call) => call.action === 'enroll').length, enrollments);
+  assert.equal(calls.filter((call) => call.path === POOL_ROUTE).length, poolReads);
   embed.dispose();
 });
 

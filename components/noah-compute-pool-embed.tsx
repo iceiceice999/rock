@@ -45,11 +45,13 @@ export default function NoahComputePoolEmbed({ app, version }: { app?: string; v
     const refresh = () => { void embed.refresh(); };
     const stop = () => { void embed.bridge.stop(); };
     target.addEventListener('online', refresh);
+    target.addEventListener('focus', refresh);
     target.addEventListener('offline', stop);
     target.addEventListener('pagehide', stop);
     return () => {
       target.clearInterval(timer);
       target.removeEventListener('online', refresh);
+      target.removeEventListener('focus', refresh);
       target.removeEventListener('offline', stop);
       target.removeEventListener('pagehide', stop);
       if (target.noahPoolEmbed === embed.bridge) delete target.noahPoolEmbed;

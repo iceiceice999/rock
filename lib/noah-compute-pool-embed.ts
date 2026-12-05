@@ -7,6 +7,7 @@ import { workLoop } from '../public/noah-shared-compute/pool-loop.mjs';
 
 const endpoint = '/api/noah/shared-compute/pool';
 const rulesUrl = '/noah-shared-compute/sharing-rules.json';
+const accountTimeoutMs = 20_000;
 const appKinds = ['ios', 'android', 'mac', 'windows'] as const;
 type Kind = 'browser' | 'android';
 type Device = { id: string; token: string };
@@ -85,7 +86,7 @@ function savedDevice(board: HostBoard, kind: Kind, storage?: StorageAccess): Dev
 }
 
 export async function callBrowserPool<T>(owner: string | null, body: object | null, signal?: AbortSignal, query = ''): Promise<T> {
-  const timeout = AbortSignal.timeout(20_000);
+  const timeout = AbortSignal.timeout(accountTimeoutMs);
   const response = await fetch(endpoint + query, {
     method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -125,7 +126,22 @@ export async function runPoolBrowser({
     const api = makeBrowserPoolApi(endpoint, device.id, device.token);
     return await workLoop({
       api: async (action, data, leaseSignal) => {
-        const reply = await api(action, data, leaseSignal);
+        if (action !== 'claim') {
+          const reply = await api(action, data, leaseSignal);
+          onReply?.(action, reply);
+          return reply;
+        }
+        leaseSignal.throwIfAborted();
+        // A claim already sent can commit before its response arrives. Keep its
+        // response alive long enough to release any leases acquired during stop.
+        const reply = await api(action, data, new AbortController().signal);
+        if (leaseSignal.aborted) {
+          const leases = reply.leases as { runId: string; leaseId: string }[] | undefined;
+          await Promise.allSettled((leases ?? []).map(({ runId, leaseId }) =>
+            api('release', { runId, leaseId }, AbortSignal.timeout(3_000)),
+          ));
+          leaseSignal.throwIfAborted();
+        }
         onReply?.(action, reply);
         return reply;
       },
@@ -167,11 +183,12 @@ export function createNoahPoolEmbed({
   async function checkVersion() {
     if (app === undefined) return true;
     if (!appKind || !isSharingVersion(version)) return false;
-    const response = await fetch(rulesUrl, { cache: 'no-store', signal: lifetime.signal }).catch(() => null);
+    const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(accountTimeoutMs)]);
+    const response = await fetch(rulesUrl, { cache: 'no-store', signal }).catch(() => null);
     const value: unknown = response?.ok ? await response.json().catch(() => null) : null;
     return compareVersion(version, parseSharingRules(value).apps[appKind].min) >= 0;
   }
-  const versionAllowed = checkVersion();
+  let versionAllowed = checkVersion();
 
   let pendingRead: Promise<void> | null = null;
   async function readBoard() {
@@ -218,8 +235,9 @@ export function createNoahPoolEmbed({
         activeId = undefined;
         session?.controller.abort();
         update('signedOut', { passedTotal: 0, passedToday: 0, earnedThisMonth: 0, balance: 0, restUntil: 0 });
-      } else if (!session || state.phase === 'starting') {
+      } else {
         board = null;
+        session?.controller.abort();
         update('error');
       }
     }
@@ -244,12 +262,23 @@ export function createNoahPoolEmbed({
     activeId = undefined;
     running.done = (async () => {
       try {
+        versionAllowed = checkVersion();
+        if (!(await versionAllowed)) {
+          board = null;
+          update('updateRequired');
+          return;
+        }
         await refresh();
         if (!board || signal.aborted || !online()) return;
+        const participating = board;
         update('starting', { workers });
         await runPoolBrowser({
-          board, kind, workers, signal, storage, runtime,
-          eligible: async () => online(),
+          board: participating, kind, workers, signal, storage, runtime,
+          eligible: async () => {
+            if (!online()) return false;
+            await refresh();
+            return board?.ownerScope === participating.ownerScope && !signal.aborted;
+          },
           onDevice: id => {
             activeId = id;
             if (!baseline || baseline.id !== id) {
@@ -288,9 +317,9 @@ export function createNoahPoolEmbed({
   }
 
   function tick() {
-    if (state.phase === 'sharing') void refresh().then(() => {
-      if (state.phase === 'sharing') update('sharing', {}, true);
-    });
+    if (state.phase !== 'sharing') return;
+    update('sharing', {}, true);
+    void refresh();
   }
 
   return {
