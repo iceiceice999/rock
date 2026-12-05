@@ -212,3 +212,11 @@
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
+
+| 190 | [190-noah-creature-screens.md](190-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
+
+| 191 | [191-noah-genome-ledger.md](191-noah-genome-ledger.md) | 生まれの記録の台帳（生まれた日・分野・種（たね）を、直せない表に持つ。記録の控え・点検の口・今いる個体の表。本番の D1 は本人の許可の後） | 未着手 |
+
+| 192 | [192-noah-agent-growth.md](192-noah-agent-growth.md) | 成長を画面に出す（確かめた実績 → レベル・能力値・飾り。評価は今ある王冠で数える。入金の数え方は Eve のファンドと同じ関数） | 未着手 |
+
+| 193 | [193-noah-agent-valuation.md](193-noah-agent-valuation.md) | 試算の評価額と、Agent の売買（段 1: 審査者だけの画面と、式の検算。段 2: 一般の画面と売買。**専門家の答えの後**） | 未着手 |
