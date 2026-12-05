@@ -8,11 +8,11 @@ import { registrationProfileResolver } from '../lib/noah-registration-profile.ts
 import { createNoahRegistrationApi, parseRegistrationProviders } from '../lib/noah-registration.ts';
 import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-function fixture(){
+function fixture(now = Date.now){
   const objects=new Map();let etag=0;
   const bucket={async get(key){const item=objects.get(key);return item?{size:item.text.length,etag:item.etag,text:async()=>item.text}:null;},async put(key,text,options){const old=objects.get(key);if(options?.onlyIf?.etagMatches&&old?.etag!==options.onlyIf.etagMatches)return null;if(options?.onlyIf?.etagDoesNotMatch==='*'&&old)return null;const item={text,etag:String(++etag)};objects.set(key,item);return item;},async delete(key){objects.delete(key);}};
   const keys={active:'v1',keys:{v1:randomBytes(32).toString('hex')}};
-  const store=createNoahProfileStore(bucket,keys);
+  const store=createNoahProfileStore(bucket,keys,now);
   const authenticate=async r=>{const user=r.headers.get('X-Test-User');if(!user)throw Error('UNAUTHORIZED');return user;};
   const api=createNoahProfileApi({store,authenticate});
   const request=async(body,user='alice',headers={})=>new Request('https://noah.test/api/noah/profile',{method:body?'POST':'GET',headers:{'X-Test-User':user,Origin:'https://noah.test','Content-Type':'application/json','X-Rock-Owner-Scope':await ownerScopeFor(user),...headers},...(body?{body:JSON.stringify(body)}:{})});
@@ -267,4 +267,56 @@ void test('the extension receives only reusable contact fields for its connected
   assert.equal((await read('alice', aliceScope)).status, 403);
   await f.store.change('alice', paused.revision, p => ({ ...p, paused: false, reuseEnabled: false }));
   assert.equal((await read('alice', aliceScope)).status, 403);
+});
+
+
+void test('iPhone pairing issues a scoped, expiring credential and refuses previously revoked reuse', async () => {
+  let time = Date.now();
+  const f = fixture(() => time);
+  const url = 'https://noah.test/api/noah/profile?view=companion-device';
+  const aliceScope = await ownerScopeFor('alice');
+  const issue = (headers = {}, endpoint = url) => f.api.collection(new Request(endpoint, { method: 'POST', headers: {
+    'X-Test-User': 'alice', Origin: 'https://noah.test', 'X-Rock-Owner-Scope': aliceScope, ...headers,
+  } }));
+  const read = (token, endpoint = url) => f.api.collection(new Request(endpoint, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }));
+  const privateFields = { name: 'テスト 花子', email: 'synthetic@example.test', bankNumber: '0000012' };
+  await f.store.companion('alice', true);
+  await f.store.change('alice', 1, p => f.store.consent({ ...p, fields: privateFields },
+    PROFILE_CONSENT_VERSION, true, Object.keys(privateFields), []));
+
+  assert.equal((await issue({ Origin: 'https://outside.test' })).status, 403);
+  assert.equal((await issue({ 'X-Rock-Owner-Scope': 'wrong-owner' })).status, 409);
+  assert.equal((await read()).status, 401);
+  const issued = await issue();
+  assert.equal(issued.status, 200);
+  assert.match(issued.headers.get('cache-control'), /no-store/);
+  const { token, expiresAt } = await issued.json();
+  assert.match(token, /^af1\.[A-Za-z0-9_-]+$/);
+  assert.equal(expiresAt, time + 7 * 86_400_000);
+
+  const contact = await read(token);
+  assert.deepEqual((await contact.json()).fields, { name: privateFields.name, email: privateFields.email });
+  assert.equal((await read(token.replace(/^af1\../, 'af1._'))).status, 401);
+  assert.equal((await read(token, url.replace('noah.test', 'other.test'))).status, 401);
+  assert.equal((await read(token, url.replace('?view=companion-device', ''))).status, 401);
+
+  const change = async (body) => {
+    const { profile } = await f.store.load('alice');
+    const response = await f.api.collection(await f.request({ ...body, revision: profile.revision }));
+    assert.equal(response.status, 200);
+  };
+  await change({ action: 'pause', paused: true });
+  assert.equal((await read(token)).status, 403);
+  await change({ action: 'pause', paused: false });
+  assert.equal((await read(token)).status, 200);
+  await change({ action: 'reuse', enabled: false, consentVersion: PROFILE_CONSENT_VERSION });
+  assert.equal((await read(token)).status, 403);
+  await change({ action: 'reuse', enabled: true, consentVersion: PROFILE_CONSENT_VERSION });
+  assert.equal((await read(token)).status, 401);
+  const reconnected = await (await issue()).json();
+  assert.equal((await read(reconnected.token)).status, 200);
+  time = reconnected.expiresAt;
+  assert.equal((await read(reconnected.token)).status, 401);
 });
