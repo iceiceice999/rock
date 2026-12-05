@@ -61,3 +61,53 @@ python -m harvest.cli viz --registry <カタログ> --out lineage.html
 - `accept` … 検査を通った。カタログに登録される。
 - `review` … 怪しい点がある(ライセンス不明、説明文中の実行コマンド等)。人の確認に回す。自動では通さない。
 - `reject` … 致命的な兆候(窃取・破壊・明確な悪性目的・他人の秘密鍵)。登録しない。
+
+## 審査したAgentをNoahの紹介に渡す
+
+運営が取得した公開の配布物を、候補ごとに一つのフォルダへ置く。公開ウェブ・コミュニティ・公開Tor v3 の出どころから入った候補を同じ形で審査する。マニフェストと承認は候補フォルダの外で運営が作る。配布された `meta.json` は承認として読まない。
+
+```json
+{
+  "schema": "noah-harvest-drops/1",
+  "candidates": [{
+    "folder": "csv-helper",
+    "origin": {"kind": "public", "url": "https://example.org/catalog/csv-helper"},
+    "project": "https://example.org/tools/csv-helper",
+    "evidence": "https://example.org/tools/csv-helper/about",
+    "observedAt": "2026-12-05T08:00:00Z",
+    "name": "CSV Helper",
+    "maker": "Example",
+    "license": "MIT",
+    "summaryJa": "CSVを整形する。"
+  }]
+}
+```
+
+`origin.kind` は `public`・`community`・`onion`。最後の種類には提供元が公開した正しいTor v3 URLを使う。 `project` と `evidence` は、いずれも提供元を確認できる公開HTTPSのURL。実際に審査する時は例のURLと日時を観測値に置き換える。候補フォルダにはライセンス本文を置く。固定した上流のGitコミットまたは成果物のSHA-256がある場合は、`sourceRevision` に記録する。これは審査と版の照合用で、公開カードのURLには含めない。
+
+```bash
+python -m harvest.cli review-drops --manifest /path/to/candidates.json --path /path/to/staged
+```
+
+提供元・ライセンスと掲載の権利を確認し、静的検査が `accept` の版に承認を記録する。 `reviewDigest` は先のコマンドの結果、 `reviewedAt` は実際の審査時刻をUTCで書く。
+
+```json
+{
+  "schema": "noah-harvest-approvals/1",
+  "approvals": [{
+    "reviewDigest": "<検査結果の64桁SHA-256>",
+    "decision": "approve",
+    "rightsConfirmed": true,
+    "reviewedAt": "2026-12-05T08:15:00Z",
+    "reviewer": "審査担当"
+  }]
+}
+```
+
+```bash
+python -m harvest.cli review-drops --manifest /path/to/candidates.json \
+  --path /path/to/staged --approvals /path/to/approvals.json \
+  --scout-out /path/to/new-harvest-leads.json
+```
+
+公開用のJSONだけを `data/noah-scout/harvest-leads.json` として審査のうえmainへ入れる。既存の収集機が「Noahが読んだ」の紹介に合流させる。候補本体、観測元のTor URL、審査用マニフェストは手元に置く。撤回する時は `decision` を `withdraw` に変えて同じ公開ファイルを再作成する。全件撤回なら、有効な空の `leads` を反映する。
