@@ -427,16 +427,16 @@
     background: var(--noah-theme-raised);
     box-shadow: 0 3px 16px #0004;
     color: var(--noah-theme-text);
-    font: inherit;
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.2;
+    font: 700 11px/1.2 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     text-decoration: none;
     cursor: pointer;
   }
   .mobileHomeNav > :is(a, button) > span {
-    max-width: 100%;
+    width: 100%;
     overflow: hidden;
+    text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
