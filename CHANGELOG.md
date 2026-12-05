@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Noahの自動の投稿の収集が11-27〜12-04に毎回「受理0・却下0」だった理由を、Actionsの記録（#87〜#181）と公開のAPIで特定した（クラウドの収集機はX・Reddit・Blueskyを読んでおらず、Macの読み取りはXのログインの画面とRedditの自動の読み取りの拒否で1件も渡せていなかった）。指示書160の問い9の既定案bで、Blueskyの公開の検索をクラウドの収集機で読み（`--bluesky`）、XとRedditは自動では読まない。出所ごとの毎日の記録（件数と落とした理由）を実行の要約に出し、新しく載った物が0件の日が2日続いたら失敗にする（`scripts/noah-collector-feeds.mjs`・`scripts/noah-collector-daily.mjs`・`tests/noah-collector-posts.test.mjs`、task 125、PR 番号は作成後に記入）。
+- Noahの自動の投稿の収集が11-27〜12-04に毎回「受理0・却下0」だった理由を、Actionsの記録（#87〜#181）と公開のAPIで特定した（クラウドの収集機はX・Reddit・Blueskyを読んでおらず、Macの読み取りはXのログインの画面とRedditの自動の読み取りの拒否で1件も渡せていなかった）。指示書160の問い9の既定案bで、Blueskyの公開の検索をクラウドの収集機で読み（`--bluesky`）、XとRedditは自動では読まない。出所ごとの毎日の記録（件数と落とした理由）を実行の要約に出し、新しく載った物が0件の日が2日続いたら失敗にする（`scripts/noah-collector-feeds.mjs`・`scripts/noah-collector-daily.mjs`・`tests/noah-collector-posts.test.mjs`、task 125、[PR #222](https://github.com/iceiceice999/rock/pull/222)）。
 
 - 困りごとから選ぶ入口（task 153、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。棚の GitHub の 534 件は公開の状態だけを読んだ（見つからない 2 件。動かす検査はまだ）。外で広く使われているエージェント 100 個の調べ（task 154）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)。枝 `claude/noah-ceo-20261204` の 13 コミットを、本人の指示で PR を通さず main へ直接 push した（2026-12-05）。公開の前）。
 - みんなの計算の Android の手順の task を、156（会社で受ける根拠）と番号がぶつかったため 172 に変えた（`codex/tasks/172-compute-pool-android.md`、PR #208）
