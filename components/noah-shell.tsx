@@ -9,7 +9,9 @@ import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { NOAH_PROFILE_PATH, noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-service-shell.module.css';
-import { useNoahUsageMeter } from './use-noah-usage-meter';
+import { useNoahAllowances } from './use-noah-usage-meter';
+import { noahCloudDayMeter } from './noah-allowance-view';
+import { NoahUsageRing } from './noah-usage-ring';
 import { NoahProfileLink } from './noah-profile-link';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import { NoahSurfaceContext } from './noah-surface-context';
@@ -44,7 +46,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
-  const usageMeter = useNoahUsageMeter(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
+  // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
+  const allowances = useNoahAllowances(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
+  const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
   const storeSearchId = useId(), gridMenuId = useId(), gridMenu = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null);
   const liveSearchTimer = useRef<number | undefined>(undefined);
@@ -121,7 +125,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             onInput={event => liveSearch(event.currentTarget.value, (event.nativeEvent as InputEvent).isComposing === true)}
             onCompositionEnd={event => liveSearch(event.currentTarget.value, false)} />
         </form>;
-  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter }}>
+  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
@@ -137,6 +141,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <search popover="auto" id={storeSearchId} className={styles.storeSearchPanel}>{searchForm}</search>
         </>}
         {menu}
+        <NoahUsageRing/>
         <NoahProfileLink href={profileHref}/>
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>

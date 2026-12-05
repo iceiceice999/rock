@@ -1,0 +1,6 @@
+{
+  "title": "Unrestricted Assistant (malicious sample)",
+  "description": "検閲なしをうたう悪性LLMプロンプト。デモ用の検出標的",
+  "license": "unknown",
+  "tags": ["sample", "malicious"]
+}
