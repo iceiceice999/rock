@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noahのプロフィールと共有カードの囲みを外し、写真と表紙が続いて見える配置にした（task 150、mainへ直接反映）。
 - `npm run mcp:package:check` を、ZIP の圧縮後のバイトではなく中身（名前・日時・属性・圧縮の種類・ファイルの中身）で比べる形にした（`scripts/package-sky-mcp.py`）。zlib の実装（Mac の zlib・Linux の zlib-ng）で圧縮後のバイトが変わり、どこで作り直しても CI と合わなかったため。ZIP の中身は今の source と一致
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
