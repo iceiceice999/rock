@@ -22,6 +22,9 @@ export type NoahProfileCard = {
 export const emptyNoahProfileCard = (): NoahProfileCard =>
   ({ version: NOAH_CARD_VERSION, making: '', good: [], wants: [], goal: '', featured: [], public: false });
 
+// 見た目の 1 文字（絵文字や結合文字を含む）を 1 と数える。
+const SEGMENTER = new Intl.Segmenter('ja', { granularity: 'grapheme' });
+const graphemes = (text: string): number => { let n = 0; for (const _ of SEGMENTER.segment(text)) n += 1; return n; };
 const KEYS: readonly string[] = ['version', 'making', 'good', 'wants', 'goal', 'featured', 'public'];
 const AGENT_ID = /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,159}$/u;
 
@@ -29,7 +32,7 @@ function line(value: unknown, chars: number, label: string): string {
   if (value === undefined) return '';
   if (typeof value !== 'string') throw new Error(`${label}は文字で書いてください。`);
   const text = value.normalize('NFC').replace(/\s+/gu, ' ').trim();
-  if ([...text].length > chars) throw new Error(`${label}は${chars}文字までです。`);
+  if (graphemes(text) > chars) throw new Error(`${label}は${chars}文字までです。`);
   return text;
 }
 function lines(value: unknown, count: number, chars: number, label: string): string[] {
