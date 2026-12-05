@@ -244,46 +244,61 @@ void test('ホーム: 列は NoahPinHome へ渡す（一覧の上に置く列と
   assert.equal(home(true, { search: '?q=保育園' }), 'PIN HOME', '探している間は、どちらも渡さない');
 });
 
-// 置き場所（NoahPinHome）。2 列の格子（スマホの公開のホームの既定。本人の 2026-12-05 の形）と PC では、一覧の上（「パッケージを上、単発は下」）。
-// 1 枚ずつの並びでは、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びは画面に固定なので、その時は一覧の上には置かない。
+// 置き場所（NoahPinHome）。2026-12-05 の 3 回目の取り込み（本人の 5a84e126「写真と動画をヘッダー直下に置き、一覧の絞り込みと初回ガチャはヘッダーから開く」）から:
+// スマホの表紙の格子（公開のホームの既定）では、表紙をヘッダーの直下に置いたまま、表紙の最初のまとまりの後に、格子の 2 列分の 1 段として入れる。
+// 格子は高さで段を取るので、2 列の高さがそろう所だけ: 最初の 4 枚が横長の動画で、5 枚目も横長の動画（2 列分で出す）なら 5 枚目の後、
+// 5 枚目がそうでなければ 4 枚目の後。そろう所が無い時は、格子には入れない（表紙の上にも置かない）。
+// PC は一覧の上（相棒の案内の次）。1 枚ずつの並びでは、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びの中で絞ると外す。
 // 並びは、公開のホームで「1枚ずつ見る」を選んだ時と同じ並べ方を、ここでは格子の印（mobileHome）を付けずに開いて見る
 // （「1枚ずつ見る」は window.scrollTo を呼ぶが、試験の台の window には無い。押した後の画面は、ブラウザーの写真で確かめる）。
-void test('ホームの列の置き場所: スマホの 2 列の格子と PC は一覧の上、1 枚ずつの並びは願いの入口の次の 1 枚。並びの中で絞ると外す', async () => {
-  const agent = { id: 'first', name: 'First Agent', topic: 'work', shape: 0, summary: 'Agent purpose', host: null, external: true, provider: 'Example', savedIn: [] };
-  const fetch = async ({ url }) => (url === '/api/noah/combinations' ? { body: [] }
-    : url === '/api/noah/profile/companion' ? { body: { ownerScope: null, available: false, companion: null } }
-      : { body: { items: [agent], total: 1, nextCursor: null, ownerScope: null } });
+void test('ホームの列の置き場所: スマホの表紙の格子は表紙の最初のまとまりの後、PC は一覧の上、1 枚ずつの並びは願いの入口の次の 1 枚。並びの中で絞ると外す', async () => {
+  // 横長（16:9）の動画。本番のホームの動画と同じ大きさ（576×324）。
+  const wide = { url: 'https://media.test/a.mp4', poster: 'https://media.test/a.jpg', width: 576, height: 324, seconds: 6, source: 'other', sourceId: 'a', sourceUrl: 'https://media.test/a', ai: false };
+  const agent = (n, video = false) => ({ id: `agent-${n}`, name: `Agent ${n}`, topic: 'work', shape: 0, summary: 'Agent purpose', host: null, external: true, provider: 'Example', savedIn: [],
+    ...(video ? { homeVideo: true, pinVideo: wide } : {}) });
   const packages = { type: 'section', props: { 'data-noah-package-row': '', children: 'PACKAGE ROW' }, key: null };
   const packagesPage = { type: 'section', props: { 'data-noah-package-row': '', children: 'PACKAGE PAGE' }, key: null };
-  const view = async (phone, props = {}) => {
+  const view = async (phone, list, props = {}) => {
+    const fetch = async ({ url }) => (url === '/api/noah/combinations' ? { body: [] }
+      : url === '/api/noah/profile/companion' ? { body: { ownerScope: null, available: false, companion: null } }
+        : { body: { items: list, total: list.length, nextCursor: null, ownerScope: null } });
     const ui = screen({ matchMedia: () => ({ matches: phone }), IntersectionObserver: class { observe() {} disconnect() {} }, fetch });
     const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, packages, packagesPage, ...props });
     await home.flush();
-    return { ui, home };
+    return { ui, home, text: home.text() };
   };
-  const above = (text) => text.indexOf('PACKAGE ROW') >= 0 && text.indexOf('PACKAGE ROW') < text.indexOf('First Agent');
+  const at = (text, word) => text.indexOf(word);
+  const slot = (home) => home.find('li').filter((node) => node.props['data-noah-package-slot'] === '');
 
-  // スマホの公開のホーム（既定は 2 列の格子）: 一覧の上。格子の印も、1 枚ずつの並びへ移る入口（「なにが ほしい？」）もそのまま。並びの 1 枚は出さない。
-  const grid = await view(true, { mobileHome: true });
-  assert.ok(above(grid.home.text()), `格子の上: ${grid.home.text().slice(0, 120)}`);
-  assert.ok(!grid.home.text().includes('PACKAGE PAGE'));
-  assert.ok(grid.home.find('section').some((node) => node.props['data-noah-mobile-home'] === ''), '本人の 2 列の格子のまま');
-  assert.equal(grid.home.find('button', 'なにが ほしい？').length, 1, '1 枚ずつの並びへ移る入口もそのまま');
+  // スマホの表紙の格子: 横長の動画 5 枚の後（5 枚目は 2 列分）。表紙が先で、パッケージは格子の 2 列分の 1 段、その後に残りの Agent。
+  const five = await view(true, [1, 2, 3, 4, 5].map((n) => agent(n, true)).concat(agent(6)), { mobileHome: true });
+  assert.ok(at(five.text, 'Agent 1') >= 0 && at(five.text, 'Agent 5') < at(five.text, 'PACKAGE ROW') && at(five.text, 'PACKAGE ROW') < at(five.text, 'Agent 6'),
+    `表紙 5 枚 → パッケージ → 残り: ${five.text.slice(0, 160)}`);
+  assert.equal(slot(five.home).length, 1);
+  assert.equal(slot(five.home)[0].props.style.gridColumn, '1 / -1', '格子の 2 列分');
+  assert.ok(!five.text.includes('PACKAGE PAGE'));
+  assert.ok(five.home.find('section').some((node) => node.props['data-noah-mobile-home'] === ''), '本人の表紙の格子のまま');
+  // 横長の動画が 4 枚だけ（5 枚目は動画でない）: 4 枚目の後。
+  const four = await view(true, [1, 2, 3, 4].map((n) => agent(n, true)).concat(agent(5), agent(6)), { mobileHome: true });
+  assert.ok(at(four.text, 'Agent 4') < at(four.text, 'PACKAGE ROW') && at(four.text, 'PACKAGE ROW') < at(four.text, 'Agent 5'), `表紙 4 枚 → パッケージ: ${four.text.slice(0, 160)}`);
+  // 2 列の高さがそろう所が無い（動画が無い）時: 格子にも、表紙の上にも置かない。
+  const none = await view(true, [agent(1), agent(2), agent(3)], { mobileHome: true });
+  assert.ok(!none.text.includes('PACKAGE ROW') && !none.text.includes('PACKAGE PAGE'), none.text.slice(0, 160));
 
-  // PC: 一覧の上（今まで通り）。
-  const pc = await view(false, { mobileHome: true });
-  assert.ok(above(pc.home.text()));
-  assert.ok(!pc.home.text().includes('PACKAGE PAGE'));
+  // PC: 一覧の上（相棒の案内の次。格子の中には入れない）。
+  const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)), { mobileHome: true, companion: { type: 'aside', props: { children: 'COMPANION' }, key: null } });
+  assert.ok(at(pc.text, 'COMPANION') >= 0 && at(pc.text, 'COMPANION') < at(pc.text, 'PACKAGE ROW') && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 1'), pc.text.slice(0, 160));
+  assert.equal(slot(pc.home).length, 0);
+  assert.ok(!pc.text.includes('PACKAGE PAGE'));
 
-  // 1 枚ずつの並び: 願いの入口 → パッケージ → 単発の Agent。一覧の上には置かない。並びの中で絞った時は出さない。
-  const deck = await view(true);
-  const text = deck.home.text();
-  const wish = text.indexOf('なにが ほしい？'), row = text.indexOf('PACKAGE PAGE'), first = text.indexOf('First Agent');
+  // 1 枚ずつの並び: 願いの入口 → パッケージ → 単発の Agent。一覧の上にも格子にも置かない。並びの中で絞った時は出さない。
+  const deck = await view(true, [agent(1)]);
+  const wish = at(deck.text, 'なにが ほしい？'), row = at(deck.text, 'PACKAGE PAGE'), first = at(deck.text, 'Agent 1');
   assert.ok(wish >= 0 && row > wish && first > row, `願いの入口 → パッケージ → 単発の Agent の順: ${JSON.stringify([wish, row, first])}`);
-  assert.ok(!text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
+  assert.ok(!deck.text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
   await deck.home.click('仕事');
   assert.ok(!deck.home.text().includes('PACKAGE PAGE'), '並びの中で絞った時は出さない');
-  for (const { ui } of [grid, pc, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
+  for (const { ui } of [five, four, none, pc, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
 });
 
 void test('ホームの列（スマホの並びの 1 枚）: 真ん中に置く印を付け、読めない・載る物が無い時は、並びから外すよう知らせる', async () => {

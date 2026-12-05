@@ -76,15 +76,16 @@ void test('unavailable and changed-owner selections cannot open the runner or a 
 });
 
 
-void test('management engineering keeps stage and listing links inside the store page', async () => {
+void test('management keeps publication in the store and opens other stages in Eve', async () => {
   const { page } = browse('publish', id, () => ({ body: { agents: [agent], ownerScope: scope } }), true);
   await page.flush();
   const links = page.find('a').map(link => new URL(link.props.href, 'https://avoado.si'));
   const stages = links.filter(url => url.searchParams.has('step'));
   assert.ok(stages.length >= 6);
   for (const url of stages) {
-    assert.equal(url.pathname, '/noah/manage/store');
-    assert.equal(url.searchParams.get('view'), url.searchParams.get('step') === 'publish' ? 'publish' : 'engineering');
+    const publish = url.searchParams.get('step') === 'publish';
+    assert.equal(url.pathname, publish ? '/noah/manage/store' : '/noah/engineering');
+    assert.equal(url.searchParams.get('view'), publish ? 'publish' : null);
   }
   assert.match(page.text(), new RegExp('publish-' + id));
 });

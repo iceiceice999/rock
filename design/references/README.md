@@ -15,7 +15,7 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 ### ポートフォリオ型のプロフィール（2026-12-05）
 
 - **出典** 本人添付 `Creative Portfolio Website Design Inspiration _ Modern Web Designer UI UX Portfolio.jpeg`。
-- **取り入れる事** 大きな見出しと人物画像を最上段に置き、下に作品を等幅で並べ、利用状況と制作のリンクを最下段に置く。外枠と作品間の罫線を外し、余白で区切る。
+- **取り入れる事** 大きな見出しと人物画像を最上段に置き、下に作品を等幅で並べ、利用状況と制作のリンクを最下段に置く。外枠と作品間の罫線を外し、余白で区切る。見出しの前に人物を重ね、Agent名は表紙の上へ置く。写真未設定時の人物はNoah用の生成画像を使う。
 - **使う所** `/aries` の本人用プロフィール。本人画像、表示名、既存のNoahのAgent表紙を使う。
 - **確かめる点** 390pxで作品2列、1280pxで3列。表示名と編集ボタンが画像と重ならず、カードを押すと掲載版・本人用の各詳細が開く。
 
@@ -113,6 +113,8 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 
 ふつう版と難しい版の見本を保持し、製品の既定は中くらいに変更した。障害物は50〜64フレーム間隔で出る。障害物ごとに1/404でその手前に紫色の星が現れ、拾うと8秒間、トラに魔法使いの帽子と無敵の残り時間を表示する。オンライン待機とオフライン時は同じゲームを使う。オフライン時は接続状態と再読み込みを表示する。
 
+2026-12-04（本人の言葉、チャット 197「端末自体がオフラインになってもクラウド上でエージェントがオフラインでも動く」）: オフライン時は、この端末の送信待ちの依頼の数と、クラウドが受け付けた依頼の数も出す。長い文なので点の書体にせず、ふつうの書体で、この画面の墨・灰・雲の色だけを使う（点の書体は使う字だけを切り出した版）。読み込み済みの Noah がある時は「Noahの画面に戻る」を出し、圏外のまま依頼を書ける。その間は上に白い細い帯を出し、「トラで遊ぶ」でゲームへ戻れる。確かめる点: 390 px と 1280 px で、数の文・帯・ボタンが横にはみ出さず、押す所は 44 px 以上。オンラインへ戻ったら、トラと帯が消える。圏外で読み直した時のオフラインの頁（`/noah-offline.html`）にも、送信待ちの数が出て、戻るボタンは出ない。
+
 ### 使用状況の円と画面（Claude・Codex・Higgsfield）
 
 - **画像** なし（他の会社の画面なので、リポジトリには入れない。本人の添付は Claude のデスクトップの円と「Weekly · 88% left」の説明）。
@@ -156,8 +158,16 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 - **確かめる点** 390px/1280pxで一覧は一つ。旧marketplaceのリンクはPackageを保持して同じ一覧へ戻る。購入操作は詳細を確認してから行う。
 - **出典** 本人指示（2026-11-27）「agentを買うのとタイムラインで表示するのは一緒にして」。
 
+### Apple・Google で続ける（登録の 1 ボタン自動入力のボタン）
+
+- **画像** なし（各社のロゴは商標なので、参照の画像は置かない。ボタンに使うロゴのファイルは `public/brand/sign-in/` に、配布物のまま置いた）。
+- **取り入れる事** Apple は Human Interface Guidelines の custom button。文言は Continue with Apple（日本語は「Appleで続ける」）。色は白か黒だけで、明るい地では黒、暗い地では白。ロゴは Apple Design Resources のファイル（Left-aligned・Medium）を、ボタンと同じ高さで置き、切らず、作り直さない。文字の大きさは高さの 43%（44px に 19px）。Google は Sign in with Google Branding Guidelines。公式の G（配布物から枠だけを外した物）、Roboto Medium 14/20、G の前 12px・後 10px。明るい地は白・枠 #747775・字 #1F1F1F、暗い地は #131314・枠 #8E918F・字 #E3E3E3。2 つは同じ高さ・同じ幅で並べ、Apple を先に置く。
+- **使う所** `components/noah-identity-fill.tsx`（登録情報と、Agent ごとの登録の画面）。
+- **確かめる点** 390 px で縦に 2 つ、1280 px で横に 2 つ並ぶ。どちらも高さ 44 px 以上。暗い地（既定）で Apple は白・Google は暗い色、明るい地で Apple は黒・Google は白。6 言語で文字がはみ出さない。鍵が無い時は何も出ない。
+- **出典** Apple「Sign in with Apple」Human Interface Guidelines（https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple ）、Apple Design Resources の Logo-Sign-in-with-Apple.dmg（https://devimages-cdn.apple.com/design/resources/download/Logo-Sign-in-with-Apple.dmg ）、Google「Sign in with Google Branding Guidelines」（https://developers.google.com/identity/branding-guidelines ）と signin-assets.zip（https://developers.google.com/static/identity/images/signin-assets.zip 、Light・Show text=No・Square）。2026-12-04 に確認。指示書 160 の 4.14（ノエル「登録するときに自動入力させたい」）。
+
 ### スマホの縦長カードと狭い余白
 
 - 2026-12-05の本人添付5枚。390px幅に換算すると、列間は約4px、主なカードの幅は約190px、最初のカードは縦横比9:16。スクロール後は4:5、2:3などの高さが混ざり、短い列が先に次のカードを表示する。
-- Noahは左右・列間を5pxとし、4:5、2:3、9:16を使う。表紙の下に1行のAgent名と操作を置く。下部はNoah色を使った1つのナビゲーションにまとめる。
+- Noahは左右・列間を4pxとし、9:16の縦長カードから始める。5番目が横型動画なら全幅にし、その後に高さの違う2列を続ける。表紙の下に1行のAgent名と操作を置く。フィードはヘッダーの直下から始め、絞り込みと初回ガチャはヘッダーの操作から開く。下部にはNoah色のナビゲーションを固定する。
 - 390pxと1280pxで、横にはみ出さず、題名と操作が重ならず、スクロールで続きを読めることを確認する。押す所は44px以上。

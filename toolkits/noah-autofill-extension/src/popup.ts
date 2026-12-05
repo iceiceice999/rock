@@ -68,7 +68,7 @@ function consentView(): HTMLElement[] {
       h('li', {}, 'あなたが自分で打って送ったフォームから、氏名・住所・電話などを覚えます。送らずに離れたフォームの値は、覚える前に必ず確かめます。'),
       h('li', {}, 'パスワード・カード番号・認証コード・個人番号は、覚えません。入れません。'),
       h('li', {}, '普通の項目は、このブラウザの中に保存します。口座とパスポートは、ブラウザを閉じると消えます（試作の間）。'),
-      h('li', {}, 'Noah のサーバーへは、まだ何も送りません。'),
+      h('li', {}, '設定でNoahの相棒とつなぐと、相棒が覚えた氏名・住所・電話番号・メールを使えます。'),
     ),
     start,
   ];
@@ -77,7 +77,7 @@ function consentView(): HTMLElement[] {
 function resultView(): HTMLElement | null {
   if (!result) return null;
   if (!result.ok) {
-    const text = result.reason === 'off' ? 'OFF の間は入れません。' : result.reason === 'no-form' ? 'このページに、入れられる欄が見つかりません。' : 'このページでは使えません（https のページで使えます）。ページを開き直すと使える事があります。';
+    const text = result.reason === 'off' ? 'OFF の間は入れません。' : result.reason === 'no-form' ? 'このページに、入れられる欄が見つかりません。' : result.reason === 'noah' ? 'Noah の画面では使いません（Noah の外のページで使えます）。' : 'このページでは使えません（https のページで使えます）。ページを開き直すと使える事があります。';
     return h('div', { class: 'card', id: 'result' }, text);
   }
   const box = h('div', { class: 'card', id: 'result' }, h('div', { class: 'value' }, `${result.written + confirmed} 個の欄に入れました。`));

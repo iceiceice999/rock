@@ -1,5 +1,5 @@
 'use client';
-import { noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_CLOUD_ACTIVITY_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import { noahSignInHref } from '@/lib/noah-navigation';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 /**
@@ -248,7 +248,7 @@ export default function NoahWorkList({
       : asks;
   if (shown.length === 0) {
     if (!showEmpty) return null;
-    const activityHref = management ? noahManagementHref('store', 'activity') : '/noah/activity';
+    const activityHref = management ? NOAH_CLOUD_ACTIVITY_HREF : '/noah/activity';
     const resultsHref = management ? noahManagementHref('store', 'saved', { tab: 'results' }) : '/noah/saved?tab=results';
     const retry = () => {
       setListState('loading');
