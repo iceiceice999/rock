@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Sky の Akira 接続・デモ試験にある固定値2件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
+- Sky の Akira 接続・デモ試験にある固定値2件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した。自動入力の文字判定で不要なエスケープを外し、サイトごとの入力許可を示す2項目に合わせて既存の境界テストの期待値を更新した（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
 - 300円のアキラ決済公開テストをNöahアカウントのログインに接続。ログイン後は同じAgentに戻り、購入と自動接続へ進める（task 78）。
 - Chrome版NöahのポップアップをiPhone版と同じ背景写真と中央の丸いロゴスイッチに変更（task 157、mainへ直接反映）。
 

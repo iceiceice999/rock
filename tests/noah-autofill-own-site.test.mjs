@@ -84,12 +84,12 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
   const noah = 'https://avoado.si/noah/registration?agent=fixture-agent', campus = 'https://columbia.avoado.si/noah/profile', outside = 'https://forms.example.test/signup';
 
   // ほかのページ: 今までどおり、候補を出せる。
-  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true });
+  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true, automatic: false, pageAutomatic: false });
   assert.equal((await ask({ type: 'noah:preview', fields }, outside)).show, true);
 
   // Noah 自身の画面: 何もしない。
   for (const url of [noah, campus]) {
-    assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false }, url);
+    assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false, automatic: false, pageAutomatic: false }, url);
     assert.deepEqual(await ask({ type: 'noah:preview', fields }, url), { show: false }, url);
     assert.equal(await ask({ type: 'noah:inline-fill', fields, tier: 'basic' }, url), null, url);
     assert.deepEqual(await ask({ type: 'noah:learn', fields: typed, touched: [0, 1], trigger: 'submit' }, url), { ok: true }, url);
