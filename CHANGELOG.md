@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Noahのプロフィールをポートフォリオ構成にし、作成したAgentのグリッドと公開リンク（`/noah/u/<id>`）を追加した。`/noah` のローカル開発で本番の公開カタログを表示できる（task 150、mainへ直接反映）。
+- `npm run mcp:package:check` を、ZIP の圧縮後のバイトではなく中身（名前・日時・属性・圧縮の種類・ファイルの中身）で比べる形にした（`scripts/package-sky-mcp.py`）。zlib の実装（Mac の zlib・Linux の zlib-ng）で圧縮後のバイトが変わり、どこで作り直しても CI と合わなかったため。ZIP の中身は今の source と一致
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
 - Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
