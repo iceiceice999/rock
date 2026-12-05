@@ -141,6 +141,7 @@
 .gridBrand strong { font-size: 23px; letter-spacing: -1px; }
 .accountTrigger {
   position: relative;
+  anchor-name: --noah-account-trigger;
   display: inline-grid;
   place-items: center;
   flex: 0 0 44px;
@@ -229,6 +230,133 @@
 .accountIdentity > svg, .accountUsage > svg { margin-inline-start: auto; flex: none; }
 .gridMenuPanel .accountUsage { margin-block: 4px 8px; padding: 10px; background: var(--noah-theme-raised); }
 .accountUsage:hover { text-decoration: underline; }
+.creditsCard {
+  margin-block: 2px 8px;
+  padding: 8px 10px 4px;
+  border: 1px solid var(--noah-theme-line, #3b3b41);
+  border-radius: 14px;
+  background: var(--noah-theme-raised, #242427);
+}
+.creditsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.creditsHeadingLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.creditsHeadingLeft > strong { font-size: 1rem; letter-spacing: .01em; }
+.creditsBalance { flex: none; color: var(--noah-theme-muted, #b6b6c0); font-size: .75rem; white-space: nowrap; }
+.creditsDisclosure { position: relative; flex: none; }
+.creditsDisclosure summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  color: var(--noah-theme-muted, #b6b6c0);
+  cursor: pointer;
+  list-style: none;
+}
+.creditsDisclosure summary::-webkit-details-marker { display: none; }
+.creditsDisclosure summary:hover,
+.creditsDisclosure[open] summary { background: var(--noah-theme-panel, #171719); color: var(--noah-theme-text, #f4f4f5); }
+.creditsDisclosure p {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 44px;
+  inset-inline-end: 0;
+  width: min(250px, calc(100vw - 56px));
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--noah-theme-line, #3b3b41);
+  border-radius: 10px;
+  background: var(--noah-theme-panel, #171719);
+  color: var(--noah-theme-text, #f4f4f5);
+  box-shadow: 0 8px 20px #0005;
+  font-size: .75rem;
+  line-height: 1.45;
+}
+.creditsLegend {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .75rem;
+}
+.creditsLegend li { display: flex; align-items: center; gap: 6px; }
+.creditsLegendChip { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.creditsLegendPermanent { background: #67DDA6; }
+.creditsLegendExpiring { background: #FFB879; }
+.creditsDots {
+  display: grid;
+  grid-template-columns: repeat(33, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 7px 0 11px;
+  list-style: none;
+}
+.creditsDot {
+  display: block;
+  width: min(100%, 13px);
+  aspect-ratio: 1;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--noah-theme-muted, #7f8088);
+  opacity: .72;
+}
+.gridMenuPanel .creditsAction {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 6px 0;
+  border-top: 1px solid var(--noah-theme-line, #3b3b41);
+  border-radius: 0;
+}
+.creditsAction > svg { color: var(--noah-theme-muted, #b6b6c0); }
+.creditsActionCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.creditsActionCopy strong,
+.creditsActionCopy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creditsActionCopy strong { font-size: .875rem; }
+.creditsActionCopy small { color: var(--noah-theme-muted, #b6b6c0); font-size: .7rem; }
+.creditsActionCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--noah-theme-panel, #171719);
+  color: var(--noah-theme-text, #f4f4f5);
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.creditsAction[data-action="esim"] .creditsActionCta { background: #67DDA6; color: #10251d; }
+.creditsVisuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 .accountLanguage {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr);
@@ -250,6 +378,18 @@
 }
 @media (max-width: 600px) {
   .gridMenuPanel { inset-block-start: 58px; max-height: calc(100svh - 70px); }
+}
+/* Popovers use the invoker's right edge when CSS anchor positioning is available; the inset above remains the fallback. */
+@supports (right: anchor(right)) {
+  .gridMenuPanel {
+    position-anchor: --noah-account-trigger;
+    inset-inline-end: auto;
+    inset-block-start: calc(anchor(bottom) + 12px);
+    right: anchor(right);
+  }
+  @media (max-width: 600px) {
+    .gridMenuPanel { inset-block-start: calc(anchor(bottom) + 7px); }
+  }
 }
 .gridBody { padding: 0 16px 48px; min-width: 0; }
 @media (max-width: 520px) {
