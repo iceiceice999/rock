@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noahの機器を直すAgentの最初の段: 印刷キューの復旧を本人のPCのCUPSで診断→承認して再開→読み戻しと試し印刷まで作り、Noahの詳細からSky MCP接続で繋いだ。Linuxの本物のCUPS 2.4.7で受入し記録を残した。12種の公開の道具の台帳とDJI Mini 4 Proの下調べ（`toolkits/noah-print-queue/`・`docs/services/noah-device-repair.md`、task141、[PR #220](https://github.com/iceiceice999/rock/pull/220)）。
 - Noahの札付け（task 128の残り）。task 146で動いた系列のうち、入力の要らない道具で確かめた255系列の道具の定義を握手で取り直し、札を付け、決まった規則の確かめ役（`lib/noah-label-rule-verifier.ts`）で照らして、0060の表の形の手元の台帳に保存した。札が付いたのは255系列のうち24系列（9.4%）の30道具（検査は通ったが根拠が偶然の場所にあった14個は、札付け役が取り下げた）。全部の道具に札が揃って図が出る系列は0。札のある行の写しは`data/noah-tool-labels.json`、命令は`scripts/noah-label-agent-tools.mjs`（assemble-captures・ledger・precheck・export）、200系列の目視の一覧は`scripts/noah-agent-human-audit.mjs list`。146が入力の表で動かした52系列の札付けと、本番D1・公開は未実施（[PR #223](https://github.com/iceiceice999/rock/pull/223)）。
 - 300 人の試行の成果を、経路に結んだカードと試行に入った後の成功に結び付けて数え（既定案。別のカードと試行の前の成功は数えない）、経路ごとの、また使った人を足した。運営の画面で 300 人の到達を確定・数え直しでき、確定した人と時刻が残る。定期便の本人の分と有料の差し引きは、確定した次の月の締めから（`docs/noah/trial-300.md` の 11 章、`drizzle/0068_noah_trial_reach.sql`、[PR #221](https://github.com/iceiceice999/rock/pull/221)。本番の migration は未適用）。
 - 検証済みの変更を作業単位で GitHub main に直接反映し、avoado.si の公開ソースと照合する運用に変更（`AGENTS.md`、`.cursor/rules/task-git-workflow.mdc`）。VS Code の表示名「avokado llc」も同期（main へ直接反映）。
