@@ -38,6 +38,16 @@
 
 ## 3. 合体ラボを開く（絵が無くても、できる）
 
+**先に、枝を確かめます。** 道具は、枝 `claude/noah-lineage-species`（[PR #238](https://github.com/iceiceice999/rock/pull/238)）にあります。この PR が main に入るまでは、main には、ありません。`npm run noah:lab` が「Missing script: "noah:lab"」と出たら、枝が違います。次のどちらかで、この枝の作業場所を作ってから動かします。main の作業場所は、そのままにします。
+
+```bash
+git fetch origin claude/noah-lineage-species
+git worktree add ../rock-noah-lab origin/claude/noah-lineage-species   # 別のフォルダに、この枝を取り出す
+cd ../rock-noah-lab && npm ci                                          # 入っていない道具を入れる
+```
+
+PR #238 が main に入った後は、main で、そのまま動きます。この段は、飛ばします。
+
 ```bash
 npm run noah:lab -- --open
 ```

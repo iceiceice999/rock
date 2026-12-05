@@ -10,6 +10,8 @@ Noah の Agent の姿（合成獣）を、目で見て試すための場所で�
 npm run noah:lab -- --open
 ```
 
+道具は、枝 `claude/noah-lineage-species`（PR #238）にあります。この PR が main に入るまでは、その枝で動かします（`npm run noah:lab` が「Missing script」と出たら、枝が違います）。
+
 `out/noah-fusion-lab/index.html` ができて、ブラウザで開きます。この 1 つのファイルで動きます。式も、絵も、中に入っています。外から読むのは、字の形（Google Fonts）だけです。つながらなくても動きます。`out/` は、Git に入りません。
 
 ## フォルダ
