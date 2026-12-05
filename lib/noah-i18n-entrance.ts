@@ -2,6 +2,9 @@
 export const NOAH_ENTRANCE_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   'すぐ使えるAgentを見る': ['See agents you can use now', '查看可立即使用的 Agent', '바로 쓸 수 있는 Agent 보기', 'Ver agentes listos para usar', 'عرض الوكلاء الجاهزين للاستخدام'],
   'Agentを見つける': ['Find agents', '发现 Agent', 'Agent 찾기', 'Encontrar agentes', 'اعثر على الوكلاء'],
+  '検索': ['Search', '搜索', '검색', 'Buscar', 'بحث'],
+  '1枚ずつ見る': ['View one card at a time', '逐张查看', '카드 한 장씩 보기', 'Ver una tarjeta a la vez', 'عرض بطاقة واحدة في كل مرة'],
+  '2列で見る': ['View in two columns', '双列查看', '두 열로 보기', 'Ver en dos columnas', 'عرض في عمودين'],
   '検索結果': ['Search results', '搜索结果', '검색 결과', 'Resultados de búsqueda', 'نتائج البحث'],
   '接続できる': ['Ready to connect', '可连接', '연결 가능', 'Listos para conectar', 'جاهزة للاتصال'],
   '新しく見つかった': ['Newly found', '新发现', '새로 발견', 'Recién encontrados', 'المكتشفة حديثًا'],

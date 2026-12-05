@@ -1,7 +1,7 @@
 import { sites } from '@openai/sites-vite-plugin';
 import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
-import { defineConfig, esmExternalRequirePlugin } from 'vite';
+import { defineConfig, esmExternalRequirePlugin, loadEnv } from 'vite';
 import hostingConfig from './.openai/hosting.json' with { type: 'json' };
 import { siteMigrationsDirectoryFor } from './scripts/sites-migration-lineage.mjs';
 import { createWebBundleInventoryPlugin } from './scripts/web-bundle-inventory.mjs';
@@ -9,6 +9,7 @@ import { createSkyLocalRuntimePlugin } from './scripts/sky-local-runtime.mjs';
 import { createSkyZoomLocalPlugin } from './scripts/sky-zoom-local-runtime.mjs';
 import { createSkyLinuxLocalPlugin } from './scripts/sky-linux-local-runtime.mjs';
 import { createNoahResearchIndexDevPlugin } from './scripts/stage-noah-research-index.mjs';
+import { createNoahPublicCatalogPreview } from './scripts/noah-public-catalog-preview.mjs';
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   '00000000-0000-4000-8000-000000000000';
@@ -60,7 +61,7 @@ const clientCloudflareWorkersStub = {
   },
 };
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ mode }) => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= 'false';
@@ -84,6 +85,8 @@ export default defineConfig(async () => {
       createSkyZoomLocalPlugin(),
       createWebBundleInventoryPlugin(),
       createNoahResearchIndexDevPlugin(),
+      ...(loadEnv(mode, process.cwd(), 'NOAH_PREVIEW_PUBLIC_CATALOG').NOAH_PREVIEW_PUBLIC_CATALOG === '1'
+        ? [createNoahPublicCatalogPreview()] : []),
       clientCloudflareWorkersStub,
       vinext(),
       sites(),
