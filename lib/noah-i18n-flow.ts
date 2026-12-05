@@ -57,6 +57,7 @@ export const NOAH_FLOW_MESSAGES:Record<string,readonly [string,string,string,str
   'データ': ['Data', '数据', '데이터', 'Datos', 'البيانات'],
   '画像・動画・音': ['Images, video and audio', '图像、视频与音频', '이미지·영상·소리', 'Imagen, vídeo y audio', 'الصور والفيديو والصوت'],
   '言葉・文章': ['Language and writing', '语言与写作', '언어·글쓰기', 'Lengua y escritura', 'اللغة والكتابة'],
+  'アシスタント・操作': ['Assistants and automation', '助手与自动操作', '어시스턴트·자동 조작', 'Asistentes y automatización', 'المساعدون والأتمتة'],
   'いろいろ': ['Other', '其他', '기타', 'Otros', 'أخرى'],
   'Agentストア': ['Agent Store', 'Agent 商店', 'Agent 스토어', 'Tienda de agentes', 'متجر الوكلاء'],
   'ストア': ['Store', '商店', '스토어', 'Tienda', 'المتجر'],
