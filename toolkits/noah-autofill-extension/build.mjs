@@ -20,5 +20,6 @@ for (const name of ['content', 'popup', 'options']) {
   await esbuild.build({ ...common, entryPoints: [path.join(here, `src/${name}.ts`)], outfile: path.join(out, `${name}.js`), format: 'iife' });
 }
 await cp(path.join(here, 'manifest.json'), path.join(out, 'manifest.json'));
+await cp(path.join(here, '../../public/brand/noah-icon-v2.png'), path.join(out, 'icon.png'));
 for (const file of ['popup.html', 'options.html', 'ui.css']) await cp(path.join(here, 'src', file), path.join(out, file));
 console.log(out);
