@@ -7,7 +7,8 @@ const source = (name) => readFileSync(new URL(`../components/${name}`, import.me
 void test('all public detail templates receive one canonical related-agent rail', () => {
   const template = source('noah-detail-template.tsx');
   const related = source('noah-related-public-agents.tsx');
-  assert.match(template, /related \?\? \(!privateAgent \? <NoahRelatedPublicAgents/);
+  assert.match(template, /related \?\? <NoahRelatedPublicAgents currentId=\{relatedId \?\? feedbackId \?\? \(privateAgent \? '' : id\)\}/);
+  assert.match(related, /fetch\('\/api\/noah\/pins',/);
   assert.match(related, /noahCardHref\(card\)/);
   assert.match(related, /id === currentId \|\| card\.id === currentId/);
   assert.match(related, /slice\(0, 7\)/);

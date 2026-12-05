@@ -5,7 +5,7 @@ import {
 import { getNoahModelManager } from './noah-model-manager.mjs';
 import { compareEngineeringModels } from './eve-engineering-models.mjs';
 import { eveDeviceBuild } from './eve-device-build.mjs';
-import { evePersonalPlan } from '../lib/eve-personal-build.ts';
+import { evePersonalPlan, isEveLocalBuildModel } from '../lib/eve-personal-build.ts';
 import { parseEngineeringRules } from '../lib/eve-agent-engineering.ts';
 import { NOAH_UNFILTERED_CONSENT, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
@@ -81,14 +81,15 @@ export function modelMiddleware({
         }
         if (building) {
           const plan = evePersonalPlan(v?.plan);
-          if (!plan || Object.keys(v).length !== 1)
+          if (!plan || Object.keys(v).some(key => key !== 'plan' && key !== 'buildModel') ||
+            (v.buildModel !== undefined && !isEveLocalBuildModel(v.buildModel)))
             throw new InstallError('ビルドする設計を確認してください。', 400);
           const abort = new AbortController();
           const cancel = () => abort.abort();
           response.once('close', cancel);
           try {
             const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(150000)]);
-            const build = await eveDeviceBuild(plan, manager, signal);
+            const build = await eveDeviceBuild(plan, manager, signal, undefined, v.buildModel);
             const current = await getOwner(request);
             if (!current.localHostOwner || current.ownerScope !== scope)
               throw new InstallError('本人の接続が変わりました。', 409);

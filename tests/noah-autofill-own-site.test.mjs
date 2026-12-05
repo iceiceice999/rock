@@ -16,8 +16,9 @@ const NOAH_HOST = new URL(NOAH_PUBLIC_ORIGIN).hostname;
 
 void test('拡張機能のページの側は、Noah 自身の画面（avoado.si と、その下のホスト）では動かない。ほかの https のページでは今までどおり動く', async () => {
   const manifest = JSON.parse(await readFile(new URL('../toolkits/noah-autofill-extension/manifest.json', import.meta.url), 'utf8'));
-  assert.ok(manifest.content_scripts.length > 0);
-  for (const entry of manifest.content_scripts) {
+  const autofillScripts = manifest.content_scripts.filter(entry => entry.js.includes('content.js'));
+  assert.ok(autofillScripts.length > 0);
+  for (const entry of autofillScripts) {
     assert.ok(entry.matches.includes('https://*/*'), 'still runs on the other https pages');
     // Chrome の一致の型で「*.avoado.si」は、avoado.si そのものと、その下の全部のホスト（columbia.avoado.si など）に当たる。
     assert.deepEqual(entry.exclude_matches, [`https://*.${NOAH_HOST}/*`]);
@@ -88,13 +89,12 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
   const noah = 'https://avoado.si/noah/registration?agent=fixture-agent', campus = 'https://columbia.avoado.si/noah/profile', outside = 'https://forms.example.test/signup';
 
   // ほかのページ: 今までどおり、候補を出せる。
-  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true, automatic: false, pageAutomatic: false });
+  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true, pageAutomatic: false });
   assert.equal((await ask({ type: 'noah:preview', fields }, outside)).show, true);
 
   // Noah 自身の画面: 何もしない。
   for (const url of [noah, campus]) {
-    assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false, automatic: false, pageAutomatic: false }, url);
-    assert.equal(await ask({ type: 'noah:auto-fill', fields, focused: 0 }, url), null, url);
+    assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false, pageAutomatic: false }, url);
     assert.equal(await ask({ type: 'noah:page-fill', fields }, url), null, url);
     assert.deepEqual(await ask({ type: 'noah:preview', fields }, url), { show: false }, url);
     assert.equal(await ask({ type: 'noah:inline-fill', fields, tier: 'basic' }, url), null, url);

@@ -66,8 +66,8 @@ div.undo button { min-height: 44px; padding: 0 10px; border: 0; background: tran
 @keyframes listen { 50% { transform: scale(1.1); } }
 
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 22px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); font-size: 14px; text-decoration: none; }
-.chips a:hover { background: var(--noah-theme-raised, #f2f2f6); }
+.chips :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 22px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); font-size: 14px; text-decoration: none; }
+.chips :is(a, button):hover { background: var(--noah-theme-raised, #f2f2f6); }
 
 .tray, .cast { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .tray h3, .cast h3, .helpers h3, .again h3 { margin: 4px 0 0; color: var(--noah-theme-muted, #62626a); font-size: 13px; font-weight: 700; }

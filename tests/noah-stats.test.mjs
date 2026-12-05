@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { NOAH_USE_PAIRS_SQL, noahOwnerKinds, noahStatsReport } from '../lib/noah-stats.ts';
+import { NOAH_USE_PAIRS_SQL, noahOwnerKinds, noahPublicStatsReport, noahStatsReport } from '../lib/noah-stats.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { mainPageStatus, MAIN_DISCOVERY_PATHS } from '../services/sky-web/main-page-policy.mjs';
 import { loadRouteFixture } from './route-fixture.mjs';
 
-// Agent の種類と利用の集計（審査者だけ。2026-12-04）。数え方・本人の種類・審査者だけが読める事を確かめる。
+// 公開一覧の集計と審査者向けの内訳を、それぞれの公開範囲で確かめる。
 
 const NOW = Date.UTC(2026, 11, 4, 0, 0); // 2026-12-04 09:00 日本時間
 const card = (id, topic, extra = {}) => ({ id, name: id, summary: '', provider: 'p', host: null, users: 0, oneTap: false, savedIn: [], topic, shape: 0, ...extra });
@@ -49,6 +50,49 @@ void test('the report counts categories, connectable agents, people and owner ki
   for (const owner of ['reviewer-1', 'noah-browser:abc', 'account-1', 'account-2']) assert.ok(!text.includes(owner), `${owner} が集計に出ています`);
 });
 
+void test('the public report contains only aggregate counts for the listed directory', () => {
+  const report = noahPublicStatsReport(entries, pairs, NOW);
+  assert.deepEqual(Object.keys(report), ['generatedAt', 'listed', 'topics', 'sources', 'usage']);
+  assert.deepEqual(report.listed, { total: 5, connectable: 3 });
+  assert.deepEqual(report.usage, { agentsUsed: 2, people: 3 });
+  const dev = report.topics.find(row => row.topic === 'dev');
+  assert.deepEqual(dev, { topic: 'dev', label: dev.label, listed: 1, connectable: 1, external: 0, used: 1, people: 2 });
+  assert.deepEqual(report.sources.map(row => [row.source, row.listed]), [['github', 1], ['hackernews', 1]]);
+  assert.ok(report.sources.every(row => Object.keys(row).sort().join(',') === 'label,listed,source'));
+});
+
+void test('public requests reuse the cached totals without reading usage or reviewer configuration again', async () => {
+  let directoryReads = 0, usageReads = 0, saved;
+  const server = loadRouteFixture(new URL('../lib/noah-stats-server.ts', import.meta.url), new Map([
+    ['cloudflare:workers', {}],
+    ['./fund-store', { database: () => ({ prepare: () => ({ all: async () => { usageReads++; return { results: pairs }; } }) }) }],
+    ['./noah-agent-directory-server', { noahAgentDirectory: async () => { directoryReads++; return entries; } }],
+    ['./noah-public-origin', { NOAH_PUBLIC_ORIGIN: 'https://fixture.test' }],
+    ['./noah-intake-server', {}],
+    ['./noah-intake-store', {}],
+    ['./noah-stats', { NOAH_USE_PAIRS_SQL, noahPublicStatsReport }],
+    ['./owner-intent', {}],
+  ]));
+  const storage = { open: async name => {
+    assert.equal(name, 'noah-public-stats');
+    return {
+      match: async () => saved?.clone(),
+      put: async (key, response) => {
+        assert.equal(key, 'https://fixture.test/__noah-public-stats/v1');
+        assert.equal(response.headers.get('cache-control'), 'public, max-age=300');
+        saved = response;
+      },
+    };
+  } };
+
+  const first = await server.noahPublicStatsServer(storage);
+  const second = await server.noahPublicStatsServer(storage);
+  assert.deepEqual(first.usage, { agentsUsed: 2, people: 3 });
+  assert.deepEqual(second, first);
+  assert.equal(directoryReads, 1);
+  assert.equal(usageReads, 1);
+});
+
 void test('reviewers are recognised by id or by the pinned owner scope used in production', async () => {
   const scope = await ownerScopeFor('scoped-reviewer');
   const kindOf = await noahOwnerKinds(['scoped-reviewer', 'someone', 'noah-browser:x'], '', `${scope}, not-a-scope`, ownerScopeFor);
@@ -88,11 +132,18 @@ void test('the stats API answers only reviewers and never caches', async () => {
   fail = false; unavailable = true; assert.equal((await get()).status, 503);
 });
 
-void test('the stats page sits behind the reviewer-only layout and is linked from the review screen', () => {
-  assert.ok(existsSync(new URL('../app/noah/review/stats/page.tsx', import.meta.url)));
+void test('the public page is routed separately from the protected reviewer details', () => {
+  const page = readFileSync(new URL('../app/noah/(public)/review/stats/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /noahPublicStatsServer\(\)/);
+  assert.doesNotMatch(page, /noahStatsServer\(\)/);
+  assert.ok(existsSync(new URL('../app/noah/review/stats/internal/page.tsx', import.meta.url)));
+  assert.equal(mainPageStatus('/noah/review/stats'), 200);
+  assert.equal(mainPageStatus('/noah/review/stats/internal'), 200);
+  assert.equal(mainPageStatus('/noah/review/stats/unlisted'), 404);
+  assert.ok(!MAIN_DISCOVERY_PATHS.includes('/noah/review/stats/internal'));
   const layout = readFileSync(new URL('../app/noah/review/layout.tsx', import.meta.url), 'utf8');
   assert.match(layout, /deps\.reviewers\.includes\(owner\)/);
   assert.match(layout, /notFound\(\)/);
   const review = readFileSync(new URL('../components/noah-review.tsx', import.meta.url), 'utf8');
-  assert.match(review, /href="\/noah\/review\/stats"/);
+  assert.match(review, /href="\/noah\/review\/stats\/internal"/);
 });

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import NoahSchedules from './noah-schedules';
 import NoahLoading from './noah-loading';
@@ -71,6 +71,10 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   const definition = NOAH_CLOUD_PROFILES[profile];
   const consultation = eveDraft !== undefined;
   const combinationAdvice = consultation && proposeCombination;
+  const ownAgent = Boolean(personal || consultation);
+  const sample = NOAH_CLOUD_TOKEN_SAMPLES[profile];
+  const currentSample = !ownAgent && sample?.version === definition.version ? sample : undefined;
+  const tokenGuide = currentSample ?? state?.jobs.find(job => job.state === 'returned' && job.usage)?.usage;
   const purpose = consultation ? 'eve-engineering' as const : undefined;
   const requestTarget: Record<string, string> = { projectId };
   if (personal) requestTarget.personalAgentId = personal.id;
@@ -217,6 +221,17 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       <p className={styles.note}>{personal ? t('文章の整理や計画の下書きを作ります。今回の入力と保存した設計をNoahの無料クラウドとCloudflareのモデルに送信します。外部サービスを使う工程には別途接続が必要です。') : combinationAdvice
         ? t('相談文をNoahの無料クラウドに送り、Cloudflare Workers AIの{model}で設計案を作ります。', { model: NOAH_CLOUD_MODEL.split('/').pop() ?? NOAH_CLOUD_MODEL })
         : t('インストールやモデルの設定は不要です。入力はNoahのクラウドとCloudflareのモデルに送信されます。')}</p>
+      <div className={styles.tokenGuide}>
+        <p><strong>{t('1回のトークン消費の目安')}</strong>{tokenGuide && <>
+          {' · '}{t('{n} トークン', { n: (tokenGuide.inputTokens + tokenGuide.outputTokens).toLocaleString(locale) })}
+        </>}</p>
+        <p className={styles.note}>{tokenGuide ? <>
+          {t(currentSample ? '短い依頼の利用記録' : 'このAgentの前回の利用記録')}
+          {' · '}{t('入力 {input}・出力 {output} トークン', { input: tokenGuide.inputTokens.toLocaleString(locale), output: tokenGuide.outputTokens.toLocaleString(locale) })}
+          {' '}{t('消費量は依頼の長さや処理回数によって変わります。')}
+        </> : t('このAgentの目安は、依頼の利用記録ができると表示されます。')}</p>
+        {!ownAgent && <p className={styles.note}>{t('無料クラウドのモデル呼び出しは、1件につき最大 {calls} 回です。', { calls: NOAH_FREE_CLOUD_LIMITS.modelCalls })}</p>}
+      </div>
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {offline && state && <output className={styles.offline}>{t('オフラインです。最後に確かめた状態を出しています。つながると自動で確かめ直します。')}</output>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
@@ -273,7 +288,8 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           {job.error && <p role="alert">{t(job.error)}</p>}
           {!!job.files?.length && <div className={styles.files}>{job.files.map(file => <button key={file.name} onClick={() => download(file)}>{t('{name}を保存',{name:file.name})}</button>)}</div>}
           {active(job) && <p className={styles.note}>{t('端末がオフラインでも、画面を閉じても、クラウドで続きます。進み具合と成果は、つながっている時に見られます。')}</p>}
-          {job.usage && <p className={styles.note}>{t('使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）', { calls: job.calls, neurons: job.usage.neurons.toLocaleString(), yen: noahCloudListYen(job.usage) })}</p>}
+          {job.usage && <p className={styles.note}>{t('使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）', { calls: job.calls, neurons: job.usage.neurons.toLocaleString(locale), yen: noahCloudListYen(job.usage) })}
+            {' · '}{t('入力 {input}・出力 {output} トークン', { input: job.usage.inputTokens.toLocaleString(locale), output: job.usage.outputTokens.toLocaleString(locale) })}</p>}
         </article>)}</div>}
       </>}
     </>}

@@ -257,8 +257,6 @@
 .home[data-noah-view] { scroll-margin-top: 80px; }
 
 @media (min-width: 601px) {
-  .landingCompanion { margin: 10px 0 24px; }
-  .home[data-noah-view="landing"] .desktopWish { margin-bottom: 22px; }
   .home[data-noah-view="discover"] { padding-top: 0; }
   .home[data-noah-view="discover"] .timelineTools { margin-bottom: 12px; }
   .home[data-noah-view="discover"] .timelineTabs :is(button, .painEntry) { padding-inline: 14px; }

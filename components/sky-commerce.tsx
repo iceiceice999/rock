@@ -1,5 +1,4 @@
 'use client';
-import { noahAccountLoginHref } from '@/lib/noah-navigation';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 /* oxlint-disable next/no-html-link-for-pages -- Sites sign-in is a top-level gateway route. */
 
@@ -42,7 +41,7 @@ type Purchase = {
   endpointUrl: string | null;
 };
 
-type CommerceStatus = { configured: boolean; mode: 'test' | 'live' | null; provider?: 'akira' };
+type CommerceStatus = { configured: boolean; mode: 'test' | 'live' | null; provider?: 'akira'; identity?: 'esim' };
 type PublicOffers = CommerceStatus & { offers: CommerceOffer[] };
 export type Purchases = CommerceStatus & { purchases: Purchase[] };
 type Seller = CommerceStatus & {
@@ -53,7 +52,7 @@ type Seller = CommerceStatus & {
 };
 
 class CommerceError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -66,8 +65,8 @@ async function commerceRequest<T>(path: string, body?: unknown, signal?: AbortSi
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
-  const data = await response.json() as T & { error?: string };
-  if (!response.ok) throw new CommerceError(data.error || '読み込めませんでした。もう一度お試しください。', response.status);
+  const data = await response.json() as T & { error?: string; code?: string };
+  if (!response.ok) throw new CommerceError(data.error || '読み込めませんでした。もう一度お試しください。', response.status, data.code);
   return data;
 }
 
@@ -135,11 +134,14 @@ function httpsUrl(value: string) {
 }
 
 function SignIn({ returnTo }: { returnTo: string }) {
-  return <Link className={styles.primary} href={noahAccountLoginHref(returnTo)}>Nöahアカウントでログイン <ArrowRight size={16} /></Link>;
+  return <a className={styles.primary} href={`/signin-with-chatgpt?return_to=${encodeURIComponent(returnTo)}`} target="_top">サインインして続ける <ArrowRight size={16} /></a>;
 }
 
 function ErrorNotice({ error, returnTo }: { error: Error | null; returnTo: string }) {
   if (!error) return null;
+  if (error instanceof CommerceError && error.code === 'akira_esim_required') {
+    return <div className={styles.error} role="alert"><p>{error.message}</p><Link className={styles.primary} href="/noah/esim">Nöah用eSIMを確認する <ArrowRight size={16} /></Link></div>;
+  }
   return <div className={styles.error} role="alert"><p>{error instanceof CommerceError && error.status === 401 ? '購入・販売の管理にはサインインが必要です。' : error.message}</p>{error instanceof CommerceError && error.status === 401 && <SignIn returnTo={returnTo} />}</div>;
 }
 
@@ -151,7 +153,7 @@ function TestMode({ mode }: { mode: CommerceStatus['mode'] }) {
   return mode === 'test' ? <p className={styles.notice}>テストモード · 実際のお金は動きません。</p> : null;
 }
 
-export function MarketplacePurchase({ offer, mode, provider, compatible = true, onOfferChanged }: { offer: CommerceOffer; mode: CommerceStatus['mode']; provider?: CommerceStatus['provider']; compatible?: boolean; onOfferChanged: () => Promise<void> }) {
+export function MarketplacePurchase({ offer, mode, provider, identity, compatible = true, onOfferChanged }: { offer: CommerceOffer; mode: CommerceStatus['mode']; provider?: CommerceStatus['provider']; identity?: CommerceStatus['identity']; compatible?: boolean; onOfferChanged: () => Promise<void> }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const submitting = useRef(false);
@@ -181,7 +183,7 @@ export function MarketplacePurchase({ offer, mode, provider, compatible = true, 
     <TestMode mode={mode} />
     <a href={offer.termsUrl} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件 <ExternalLink size={13} /></a>
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
-    <p className={styles.subtle}>{provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
+    <p className={styles.subtle}>{identity === 'esim' ? 'Nöah用eSIMの利用権で購入を確認し、Agentへの自動接続が成功するとテスト決済が確定します。' : provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
     {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
     <ErrorNotice error={error} returnTo={`/noah?package=${encodeURIComponent(offer.packageKey)}`} />
   </section>;

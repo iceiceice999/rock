@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as intent from '../lib/owner-intent.ts';
+import * as engineering from '../lib/noah-engineering.ts';
 
 const owner = await intent.ownerScopeFor('personal-agent-ui');
 const id = 'b535ad77-8070-4019-9ed6-ba9ba224cd03';
-const modules = { '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null } };
+const modules = { '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, '@/lib/noah-engineering': engineering, './noah-ready-detail': { default: () => null } };
 const props = { projectId: cloud.NOAH_EVE_HERMES_PROJECT, profile: 'hermes', providerFamilyId: null, personal: { id, ownerScope: owner, input: '引き継ぎメモ' } };
 
 void test('two different inputs stay under one personal Agent and their separate results remain after reopening', async () => {
@@ -83,6 +84,10 @@ void test('Eve personal Agent uses the common storefront detail and keeps the ow
   assert.equal(page.find('h1', agent.name).length, 1);
   assert.equal(page.find('a', '使う').find(node => page.text(node) === '使う').props.href, '#noah-personal-use');
   assert.equal(page.find('h2', '使い方').length, 1);
+  assert.equal(page.find('a', '動きを試す')[0].props.href, '#noah-personal-use');
+  assert.equal(page.find('a', '自分のAgentを作る')[0].props.href, '/noah/engineering?step=create#engineering-work');
+  assert.equal(page.find('a', '外部Agentをつなぐ')[0].props.href, '/noah/engineering?step=connect#engineering-work');
+  assert.equal(page.find('a', 'ストアに載せる')[0].props.href, '/noah/engineering?step=publish#engineering-work');
   assert.equal(page.find('a', '自分用Agentの一覧')[0].props.href, '/noah/engineering?personal=list');
   assert.equal(page.find('summary', 'ビルドに使ったモデル gpt-oss-20b').length, 1);
   assert.equal(page.text(page.find('pre')[0]), agent.build.instructions);

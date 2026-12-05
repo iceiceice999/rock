@@ -2,7 +2,7 @@
 import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { type FillResult, fillTab } from './engine.ts';
-import { createAgentSwitch } from './agent-switch.ts';
+import { createAgentManagement, createAgentSwitch } from './agent-switch.ts';
 import { FIELD_LABELS, getPending, getSettings, pageAutofillEnabled, resolvePending, setSettings } from './storage.ts';
 
 type Child = HTMLElement | string | null | false;
@@ -151,11 +151,13 @@ async function render(): Promise<void> {
   app.replaceChildren(
     h('h1', { class: 'connection-title' }, 'Nöah'),
     h('div', { class: 'connection-panel' },
-      toggle,
-      h('p', { class: 'connection-state', role: 'status' }, pageAutofillEnabled(settings) ? 'オン' : 'オフ'),
+      toggle.button,
+      h('p', { class: 'connection-state', role: 'status' }, settings.agentPowerScope ? '一括管理' : pageAutofillEnabled(settings) ? 'オン' : 'オフ'),
     ),
     ...(!settings.globalAutofillConsent ? [h('p', { class: 'muted global-autofill-note' }, 'ロゴをオンにすると、対応する外部サイトを開いたときに氏名・連絡先が入力されます。サイトは入力された情報を読み取れます。')] : []),
+    toggle.report,
     h('div', { class: 'connection-actions' }, siteControls, options),
+    createAgentManagement(settings, () => void render()),
     ...(pending ? [h('div', { class: 'connection-pending' }, pending)] : []),
   );
 }

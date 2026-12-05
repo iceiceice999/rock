@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { requestUser, requestGatewayUser, requestNoahAccountUser } from '@/lib/request-auth';
+import { requestUser, requestGatewayUser } from '@/lib/request-auth';
 import { rockstarAccountStore } from '@/lib/rockstar-account';
 import {
   clearJenniferSessionCookie,
@@ -20,9 +20,7 @@ function database() {
 }
 async function owner(request: Request) {
   try {
-    return new URL(request.url).searchParams.get('accountOnly') === '1'
-      ? await requestNoahAccountUser(request, database())
-      : await requestUser(request);
+    return await requestUser(request);
   } catch (error) {
     if (error instanceof Error && error.message === 'UNAUTHORIZED') return null;
     throw error;
@@ -183,10 +181,8 @@ export async function DELETE(request: Request) {
     await rockstarPasswordStore(database()).logout(request);
     let gatewaySignout = false;
     try {
-      if (new URL(request.url).searchParams.get('accountOnly') !== '1') {
-        await requestGatewayUser(request);
-        gatewaySignout = true;
-      }
+      await requestGatewayUser(request);
+      gatewaySignout = true;
     } catch {}
     const response = Response.json(
       { signedOut: true, gatewaySignout },

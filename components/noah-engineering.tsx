@@ -2,16 +2,17 @@
 /* oxlint-disable next/no-html-link-for-pages -- Stage navigation respects the editor's native unsaved-changes prompt. */
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, ChevronDown, Code2, Monitor, Plug, Play, Store } from 'lucide-react';
+import { ArrowRight, BookOpen, Monitor } from 'lucide-react';
 import { prepareEveExistingAgent, type EveExistingAgent } from '@/lib/eve-existing-agent';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahSignInHref } from '@/lib/noah-navigation';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
-import { noahEngineeringHref, noahEngineeringSteps, type NoahEngineeringStep } from '@/lib/noah-engineering';
+import { noahEngineeringHref, type NoahEngineeringStep } from '@/lib/noah-engineering';
 import NoahAgentUploadForm from './noah-agent-upload-form';
 import NoahAgentDetail from './noah-agent-detail';
 import NoahPublisher from './noah-publisher';
 import NoahEngineeringEve from './noah-engineering-eve';
+import NoahEngineeringActions, { engineeringActions as actions } from './noah-engineering-actions';
 import type { EngineeringStarter } from '@/lib/noah-engineering-eve';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { useNoahLocale } from './noah-locale';
@@ -19,13 +20,6 @@ import columns from './noah-engineering-columns.module.css';
 import styles from './noah-engineering.module.css';
 
 const NoahSales = dynamic(() => import('./sky-commerce').then(module => module.SkySeller));
-
-const actions = {
-  create: { label: '自分のAgentを作る', Icon: Code2 },
-  connect: { label: '外部Agentをつなぐ', Icon: Plug },
-  test: { label: '動きを試す', Icon: Play },
-  publish: { label: 'ストアに載せる', Icon: Store },
-} as const;
 
 type OwnerAgents =
   | { status: 'loading' | 'signedOut' | 'error' }
@@ -82,6 +76,7 @@ function RegisteredAgent({ step, agent, management }: { management: boolean; ste
       <a href={noahEngineeringHref('create', null, { management })}>{t(actions.create.label)} <ArrowRight size={16} /></a>
       <a href={noahEngineeringHref('connect', null, { management })}>{t(actions.connect.label)} <ArrowRight size={16} /></a>
     </div>}
+    {selected && !management && <NoahEngineeringActions agent={selected.id} step={step} />}
     {selected && (step === 'publish'
       ? <NoahPublisher key={selected.id} engineeringAgentId={selected.id} />
       : <>
@@ -95,7 +90,6 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
   const { t, locale } = useNoahLocale();
   const links = eveEngineeringNavigation(step, draftLocale ?? locale);
   const [existingAgent, setExistingAgent] = useState<EveExistingAgent | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
   function receiveExisting(input: string, file?: File) {
     if ((step === 'create' || step === 'connect' || new URLSearchParams(window.location.search).has('draft')) &&
       !window.confirm(t('入力中の登録フォームを閉じて、このAgentの掲載準備を始めます。保存していない入力は失われます。続けますか？'))) return;
@@ -105,12 +99,12 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
     if (existingAgent) document.getElementById('eve-existing-title')?.focus();
   }, [existingAgent]);
   return <div className={`${styles.page} ${columns.container}`}>
-    {!management && <header className={styles.heading}>
+    {!management && step && <header className={styles.heading}>
       <h1>Eve</h1>
     </header>}
-    <div className={columns.columns} data-engineering-columns>
+    <div className={columns.columns} data-engineering-columns data-single={!management ? '' : undefined}>
       <div className={columns.primary} data-engineering-primary>
-        {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
+        {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} buildHome={!step && !existingAgent} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
         {existingAgent && <section id="eve-existing-agent" aria-labelledby="eve-existing-title" className={styles.work}>
           <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
           <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>
@@ -130,25 +124,12 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           {step === 'publish' && !manageListings && <a className={styles.textLink} href={noahEngineeringHref('publish', null, { management, manage: 'listings' }) + '#engineering-work'}>{t('掲載・公開を管理')} <ArrowRight size={16} /></a>}
         </section>}
       </div>
-      <div className={`${styles.chooser} ${columns.secondary}`} data-engineering-secondary data-actions-open={actionsOpen}>
-        <button type="button" className={styles.toggle} aria-expanded={actionsOpen} aria-controls="engineering-actions" onClick={() => setActionsOpen(open => !open)}>
-          <span>{t('作業を選ぶ')}</span>{step && <small>{t(actions[step].label)}</small>}<ChevronDown size={18} aria-hidden="true" />
-        </button>
-        <div id="engineering-actions" className={styles.tools}>
-          <nav className={styles.actions} aria-label={t('Agentの作業を選ぶ')}>
-            {noahEngineeringSteps.map(key => {
-              const { label, Icon } = actions[key];
-              return <a key={key} href={noahEngineeringHref(key, agent, { management }) + '#engineering-work'} aria-current={step === key ? 'step' : undefined}>
-                <Icon className={styles.icon} size={22} strokeWidth={1.7} aria-hidden="true" />
-                <span>{t(label)}</span><ArrowRight className={styles.arrow} size={16} aria-hidden="true" />
-              </a>;
-            })}
-          </nav>
+      <div className={columns.secondary} data-engineering-secondary>
+        {management && <NoahEngineeringActions agent={agent} step={step} management />}
           <nav className={styles.resources} aria-label="Eve">
             <a href={links.catalog}><BookOpen size={17} aria-hidden="true" />{t('組み合わせ例')}</a>
             <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
           </nav>
-        </div>
       </div>
     </div>
   </div>;

@@ -1,8 +1,10 @@
-import { requestNoahAccountUser, requestUser } from './request-auth.ts';
+import { requestUser } from './request-auth.ts';
 import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
 import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
+import { esimCloudAccessStore, esimCloudRequestToken } from './esim-cloud-access.ts';
+import { parseEsimCloudPolicies } from './esim-cloud-grant.ts';
 import { SkyPaymentError } from './sky-payment-error.ts';
 import { AKIRA_SANDBOX_MODE, akiraPayments, akiraRecipient, readAkiraSandbox } from './sky-akira-payments.ts';
 import { verifyStripeSignature } from '../services/sky-billing/src/stripe-signature.ts';
@@ -443,7 +445,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       return json(await commerce.webhook(raw, request.headers.get('stripe-signature')));
     }
     const local = 'provider' in config;
-    const publicConfig = { configured: true, mode: config.mode, ...(local ? { provider: 'akira' as const } : {}) };
+    const publicConfig = { configured: true, mode: config.mode, ...(local ? { provider: 'akira' as const } : {}), ...(hosted ? { identity: 'esim' as const } : {}) };
     if (local && (new URL(request.url).origin !== config.origin ||
       (request.method === 'POST' && request.headers.get('origin') !== config.origin))) throw new Error('ORIGIN');
     if (request.method === 'GET' && action === 'offers')
@@ -452,7 +454,24 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
     // Live commerce uses the existing trusted Sites gateway; do not expose a direct untrusted Worker origin.
     if (config.mode === 'live' && (!new URL(request.url).hostname.endsWith('.chatgpt.site') ||
       !request.headers.get('x-dispatched-app')?.startsWith('site---'))) throw new Error('UNAUTHORIZED');
-    const userId = hosted ? await requestNoahAccountUser(request, db) : await requestUser(request);
+    let userId: string;
+    if (hosted) {
+      // This path writes only the fixed demo's simulated orders. Keep all
+      // ordinary commerce and the generic eSIM route/scope map independent.
+      if (!parseEsimCloudPolicies(runtime.ESIM_CLOUD_ACCESS_POLICIES_JSON).length) {
+        return json({ error: 'eSIMでのテスト購入は、本番の回線照合設定を待っています。', code: 'akira_esim_unavailable' }, 503);
+      }
+      const token = esimCloudRequestToken(request);
+      const needsEsim = () => json({
+        error: 'このブラウザーで有効なNöah用eSIMの接続を確認できません。', code: 'akira_esim_required',
+      }, 401);
+      if (!token) return needsEsim();
+      try { userId = (await esimCloudAccessStore(db, runtime).authenticateContext(token, 'noah')).owner; }
+      catch (error) {
+        if (error instanceof Error && error.message === 'UNAUTHORIZED') return needsEsim();
+        throw error;
+      }
+    } else userId = await requestUser(request);
     if (request.method === 'GET' && action === 'seller') return json({ ...publicConfig, ...await commerce.seller(userId) });
     if (request.method === 'GET' && action === 'purchases') return json({ ...publicConfig, purchases: await commerce.purchases(userId) });
     const input = await body(request);
