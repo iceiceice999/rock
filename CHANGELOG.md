@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- Sky の Akira 接続・デモ試験にある固定値2件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した。自動入力の文字判定で不要なエスケープを外し（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
+- Sky の Akira 接続・デモ・購入試験にある固定値4件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した。自動入力の文字判定で不要なエスケープを外し（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
 - Noahの上部ナビゲーションから「ホーム」を外し、ロゴからホームへ戻る（task 140、mainへ直接反映）。
 - Android版Noahに計算共有を実装。模擬eSIMで開通したPixel 10で消灯3分後にCSVの依頼を取得し、裏で計算してNoahへ返却。Androidの共有設定と依頼・成果に本番と共通のページを使用（task 172・187、mainへの直接反映）。
 - Chrome版Nöahを横長のポップアップに変更し、ロゴのオン・オフで外部サイトの登録欄への自動入力を一括管理する（task 157、mainへ直接反映）。
