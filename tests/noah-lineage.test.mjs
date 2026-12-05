@@ -36,3 +36,16 @@ void test('based-on combinations are parents and children; the same records alwa
   assert.deepEqual(noahLineage('c:child', all).parents, [{ id: 'eve-part:a', kind: 'agent' }, { id: 'c:base', kind: 'combination', version: 1 }]);
   for (const id of ['c:base', 'c:child', 'eve-part:a']) assert.deepEqual(noahLineage(id, all), noahLineage(id, [...all].reverse()), id);
 });
+
+void test('kind: a based-on combination without a record still has its children, and an id can be read as an agent', () => {
+  const child = { id: 'c:child', version: 1, parents: [{ id: 'c:gone', version: 1 }], steps: [{ agent: { ref: 'eve-part:a' } }] };
+  const user = { id: 'c:user', version: 1, steps: [{ agent: { ref: 'c:child' } }] };
+  // Without kind, an id with no record is read as an agent (unchanged).
+  assert.deepEqual(noahLineage('c:gone', [child]).node, { id: 'c:gone', kind: 'agent' });
+  assert.deepEqual(noahLineage('c:gone', [child], undefined, 'combination'), {
+    version: NOAH_LINEAGE_VERSION, node: { id: 'c:gone', kind: 'combination' }, parents: [], children: [{ id: 'c:child', kind: 'combination', version: 1 }], versions: [],
+  });
+  assert.throws(() => noahLineage('c:gone', [child], 1, 'combination'), /版/);
+  assert.deepEqual(noahLineage('c:child', [child, user], undefined, 'agent').children, [{ id: 'c:user', kind: 'combination', version: 1 }]);
+  assert.deepEqual(noahLineage('c:child', [child, user], undefined, 'combination'), noahLineage('c:child', [child, user]));
+});

@@ -11,16 +11,23 @@
  *    受け継いだ能力 ＝ 親と同じ形の工程（能力｜受け取る素材＞作る素材）。
  * 作り替え（同じ id の新しい版）は「版の流れ」として横に並べ、世代には数えない。
  *
+ * 誰が親で誰が子か、どの版があるかは、土台の noahLineage（lib/noah-lineage.ts。task 149、PR #207）が決める。
+ * 子は、組み合わせの id ごとの一番新しい版が受け継いでいる物（古い版だけが受け継いでいた組み合わせは、子に出さず、数えない）。
+ * ここは、その上に、親子の表（子の id と版・親の ref と版の hash・受け継いだ能力。設計案 1 章の「記録」）・版の流れ・孫・循環・
+ * 受け継がれた数を足す。画面の親の並びは、元にした組み合わせが先、部品は工程の順（仕事の流れのとおりに読めるように）。
+ *
  * 記録は作った時に行う（eveRecordParents。lib/eve-discover.ts の eveCombinationFromDiscovery も呼ぶ）。
  * 読む時は、書いてある記録だけを使う。同じ記録からは、いつも同じ家系図を返す。循環や、記録が無い親でも止まらない。
  * 通信・保存・LLM は使わない。支払い・権限・公開は生まない（分け前の計算は lib/eve-agent-ecosystem.ts、払うのは Wallet）。
- * 画面の言葉は「親」「子」「孫」「受け継いだ能力」。「遺伝子」「劣性」「淘汰」は使わない（設計案 1.2）。
+ * 画面の言葉は「親」「子」「孫」「受け継いだ能力」。「特徴」（能力から決める体の部品と絵）は第 2 段の言葉なので、まだ使わない。
+ * 「遺伝子」「劣性」「淘汰」は使わない（設計案 1.2）。
  */
 
 import { NOAH_BUILTIN_CAPABILITIES, NOAH_CAPABILITIES } from './noah-business.ts';
 import { defineCombination, type EveCombination, type EveStep } from './eve-combination.ts';
 import { EVE_PARENT_OVERLAP, EVE_SHARE_RATES, eveCombinationShape, eveDetectParents, eveShapeOverlap, eveShapeTokens } from './eve-agent-ecosystem.ts';
 import type { EveRun, EveRunStep } from './eve-combination-run.ts';
+import { noahLineage, type NoahLineage } from './noah-lineage.ts';
 
 /** 家系図の点を選ぶ。組み合わせは id（版を省くと一番新しい版）、部品の Agent は ref。 */
 export type EveLineageSelector = { combination: string; version?: number } | { part: string };
@@ -78,7 +85,7 @@ export type EveLineageParentView = EveLineageNodeView & {
 };
 export type EveLineageKinView = EveLineageNodeView & {
   relation: 'part' | 'combination';
-  /** 受け継いだ版（古い順）。 */
+  /** 受け継いだ版（古い順）。一番新しい版は必ず入る。 */
   versions: readonly number[];
   /** 一番新しい受け継いだ版が、受け継いだ能力。 */
   abilities: readonly EveLineageAbility[];
@@ -113,7 +120,7 @@ export type EveLineageView = {
 export type EveInheritedUse = {
   kind: 'combination' | 'part';
   key: string;
-  /** 受け継いだ子の数（組み合わせの id ごとに 1。版の違いは 1 つと数える）。 */
+  /** 受け継いだ子の数（組み合わせの id ごとに 1。版の違いは 1 つと数える。一番新しい版が受け継いでいる物だけ。noahLineage の子）。 */
   children: number;
   /** 子・孫…と、generations 世代までに受け継いだ Agent の数（id ごとに 1。自分と循環は数えない）。 */
   agents: number;
@@ -220,28 +227,44 @@ function sharedShape(child: EveCombination, parent: EveCombination): { abilities
 const fileKey = (id: string, version: number) => `${id}@${version}`;
 const tables = new WeakMap<readonly EveCombination[], EveLineageTable>();
 
+/** 土台の noahLineage を、同じファイルの一覧（表の combinations）の中で、1 つの点と版につき 1 回だけ呼ぶ。 */
+const trees = new WeakMap<readonly EveCombination[], Map<string, NoahLineage>>();
+function lineageOf(files: readonly EveCombination[], kind: 'combination' | 'part', key: string, version?: number): NoahLineage {
+  let held = trees.get(files);
+  if (!held) trees.set(files, (held = new Map()));
+  const memo = `${kind}\u0000${key}\u0000${version ?? ''}`;
+  let tree = held.get(memo);
+  if (!tree) held.set(memo, (tree = noahLineage(key, files, version, kind === 'part' ? 'agent' : 'combination')));
+  return tree;
+}
+
 /**
  * 親子の表を作る。combinations は登録した組み合わせ（全部の版）。同じ id と版が 2 つある時は、先の物を使う
  * （lib/eve-combination-catalog.ts の eveCombinationFile と同じ）。同じ配列からは、同じ表を返す（作り直さない）。
- * 行の並びは、子の登録の順 → 組み合わせの親（id の順）→ 部品の親（工程の順）。
+ * 誰が親かは土台の noahLineage が決め、ここは版の hash・受け継いだ能力・形の重なり・記録の欠けを足す。
+ * 行の並びは、子の登録の順 → 組み合わせの親（id・版の順）→ 部品の親（工程の順。同じ部品の版の hash ごとに 1 行）。
  */
 export function eveLineageTable(combinations: readonly EveCombination[]): EveLineageTable {
   const cached = tables.get(combinations);
   if (cached) return cached;
   const files = new Map<string, EveCombination>();
   for (const c of combinations) if (!files.has(fileKey(c.id, c.version))) files.set(fileKey(c.id, c.version), c);
+  const list: readonly EveCombination[] = Object.freeze([...files.values()]);
   const links: EveLineageLink[] = [];
-  for (const c of files.values()) {
+  for (const c of list) {
     const child = { id: c.id, version: c.version };
-    for (const p of [...(c.parents ?? [])].sort(byIdVersion)) {
+    const { parents } = lineageOf(list, 'combination', c.id, c.version);
+    for (const p of parents) {
+      if (p.kind !== 'combination' || p.version === undefined) continue;
       const parent = files.get(fileKey(p.id, p.version));
       const shared = parent ? sharedShape(c, parent) : null;
       links.push({ child, parent: { kind: 'combination', id: p.id, version: p.version }, abilities: shared?.abilities ?? [], shape: shared?.shape ?? null, missing: !parent });
     }
+    const refs = new Set(parents.filter((p) => p.kind === 'agent').map((p) => p.id));
     const seen = new Set<string>();
     for (const step of c.steps) {
       const agent = step.agent;
-      if (!agent || seen.has(`${agent.ref}@${agent.version}`)) continue;
+      if (!agent || !refs.has(agent.ref) || seen.has(`${agent.ref}@${agent.version}`)) continue;
       seen.add(`${agent.ref}@${agent.version}`);
       links.push({
         child, parent: { kind: 'part', ref: agent.ref, version: agent.version }, shape: null, missing: false,
@@ -258,7 +281,7 @@ export function eveLineageTable(combinations: readonly EveCombination[]): EveLin
     if (link.shape) Object.freeze(link.shape);
     Object.freeze(link);
   }
-  const table: EveLineageTable = Object.freeze({ schema: 'eve-lineage/1' as const, combinations: Object.freeze([...files.values()]), links: Object.freeze(links) });
+  const table: EveLineageTable = Object.freeze({ schema: 'eve-lineage/1' as const, combinations: list, links: Object.freeze(links) });
   tables.set(combinations, table);
   return table;
 }
@@ -309,15 +332,15 @@ function mergeAbilities(abilities: readonly EveLineageAbility[]): EveLineageAbil
   return [...groups.values()];
 }
 
-/** 点の子（組み合わせの id ごと。id の順）。受け継いだ版と、一番新しい受け継いだ版の能力。 */
-function childrenOf(index: Index, node: string, via: EveLineageNodeView | null): EveLineageKinView[] {
-  const byLine = new Map<string, EveLineageLink[]>();
-  for (const link of index.byParent.get(node) ?? []) byLine.set(link.child.id, [...(byLine.get(link.child.id) ?? []), link]);
-  return [...byLine.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, links]) => {
-    const versions = [...new Set(links.map((link) => link.child.version))].sort((a, b) => a - b);
-    const newest = versions[versions.length - 1];
-    const abilities = mergeAbilities(links.filter((link) => link.child.version === newest).flatMap((link) => link.abilities));
-    return { ...lineNode(index, id), relation: links[0].parent.kind, versions, abilities, via };
+/** 点の子（土台の noahLineage の子。id の順）。受け継いだ版の全部と、一番新しい版が受け継いだ能力。 */
+function childrenOf(table: EveLineageTable, index: Index, node: string, via: EveLineageNodeView | null): EveLineageKinView[] {
+  const relation = node.startsWith('c:') ? 'combination' as const : 'part' as const;
+  const links = index.byParent.get(node) ?? [];
+  return lineageOf(table.combinations, relation, node.slice(2)).children.map((kid) => {
+    const mine = links.filter((link) => link.child.id === kid.id);
+    const versions = [...new Set(mine.map((link) => link.child.version))].sort((a, b) => a - b);
+    const abilities = mergeAbilities(mine.filter((link) => link.child.version === kid.version).flatMap((link) => link.abilities));
+    return { ...lineNode(index, kid.id), relation, versions, abilities, via };
   });
 }
 
@@ -364,7 +387,11 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
     parents = (index.byChild.get(fileKey(c.id, c.version)) ?? []).map((link): EveLineageParentView => link.parent.kind === 'combination'
       ? { ...lineNode(index, link.parent.id, link.parent.version), relation: 'combination', version: String(link.parent.version), abilities: link.abilities, shape: link.shape, missing: link.missing }
       : { ...partNode(link.parent.ref), relation: 'part', version: link.parent.version, abilities: link.abilities, shape: null, missing: false });
-    versions = line.map((x, i) => ({ version: x.version, current: x.version === c.version, ...versionChange(line[i - 1], x) }));
+    const { versions: numbers } = lineageOf(table.combinations, 'combination', c.id, c.version);
+    versions = numbers.map((version, i) => ({
+      version, current: version === c.version,
+      ...versionChange(line.find((x) => x.version === numbers[i - 1]), line.find((x) => x.version === version)!),
+    }));
     unfilledSteps = c.steps.filter((s) => s.kind === 'auto' && !s.agent && !s.glue && !builtin(s.capability) && !c.keepForSelf.includes(s.id)).length;
   } else {
     node = `p:${selector.part}`;
@@ -373,7 +400,7 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
   const cycles = new Map<string, EveLineageNodeView>();
   const shown = new Set<string>([node]);
   const children: EveLineageKinView[] = [];
-  for (const kin of childrenOf(index, node, null)) {
+  for (const kin of childrenOf(table, index, node, null)) {
     // 自分を親に書いた組み合わせ（defineCombination を通っていない記録）は、循環として止める。
     if (shown.has(`c:${kin.key}`)) cycles.set(kin.key, plainNode(kin));
     else {
@@ -383,7 +410,7 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
   }
   const grandchildren: EveLineageKinView[] = [];
   for (const child of children) {
-    for (const kin of childrenOf(index, `c:${child.key}`, plainNode(child))) {
+    for (const kin of childrenOf(table, index, `c:${child.key}`, plainNode(child))) {
       if (shown.has(`c:${kin.key}`)) {
         // 自分に戻る線は循環。もう子として出した点は、孫に重ねて出さない。
         if (`c:${kin.key}` === node) cycles.set(kin.key, plainNode(kin));
@@ -408,6 +435,7 @@ export function eveLineageView(table: EveLineageTable, selector: EveLineageSelec
 
 /**
  * 他の Agent に受け継がれた数。子・孫…と generations 世代まで（既定は存在の分と同じ 4 世代。EVE_SHARE_RATES.maxGenerations）。
+ * 子は土台の noahLineage の子（組み合わせの id ごとの一番新しい版が受け継いでいる物）。記録の無い組み合わせも、名乗った子を数える。
  * runs を渡すと、受け継いだ Agent の回の記録のうち、受け継いだ工程が終わりまで動いた回を数える。
  *  - 部品の Agent: その部品（ref）の工程が done の回。
  *  - 組み合わせ: その組み合わせと同じ形の工程（どれかの版の札）が done の回。
@@ -431,11 +459,11 @@ export function eveInheritedUseCount(
   for (let g = 0; g < generations; g += 1) {
     const next: string[] = [];
     for (const node of frontier)
-      for (const link of index.byParent.get(node) ?? []) {
-        const child = `c:${link.child.id}`;
+      for (const kid of lineageOf(table.combinations, node.startsWith('c:') ? 'combination' : 'part', node.slice(2)).children) {
+        const child = `c:${kid.id}`;
         if (visited.has(child)) continue;
         visited.add(child);
-        descendants.add(link.child.id);
+        descendants.add(kid.id);
         next.push(child);
       }
     byGeneration.push(next.length);
@@ -462,12 +490,13 @@ export function eveInheritedUseCount(
 }
 
 /**
- * 子がいる点の全部（部品と組み合わせ）の、他の Agent に受け継がれた数。多い順（受け継いだ Agent の数 → 動いた回 → key）。
- * 4.13 の一覧は、これを作者ごとにまとめて使う。
+ * 子がいる点の全部（部品と組み合わせ。子は土台の noahLineage の子）の、他の Agent に受け継がれた数。
+ * 多い順（受け継いだ Agent の数 → 動いた回 → key）。4.13 の一覧は、これを作者ごとにまとめて使う。
  */
 export function eveInheritedUseCounts(table: EveLineageTable, opts: { generations?: number; runs?: readonly EveLineageRun[] | null } = {}): EveInheritedUse[] {
   const index = indexOf(table);
   return [...index.byParent.keys()]
     .map((node) => eveInheritedUseCount(table, node.startsWith('c:') ? { combination: node.slice(2) } : { part: node.slice(2) }, opts))
+    .filter((use) => use.children > 0)
     .sort((a, b) => b.agents - a.agents || (b.usedRuns ?? 0) - (a.usedRuns ?? 0) || a.key.localeCompare(b.key) || a.kind.localeCompare(b.kind));
 }

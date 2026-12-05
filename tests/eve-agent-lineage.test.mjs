@@ -23,6 +23,7 @@ import {
   eveCapabilityLabel, eveInheritedUseCount, eveInheritedUseCounts, eveLineageHref, eveLineageTable, eveLineageView, eveRecordParents,
 } from '../lib/eve-agent-lineage.ts';
 import { eveCatalogInheritedUse, eveCatalogInheritedUses, eveCatalogLineage, eveCatalogLineageView } from '../lib/eve-agent-lineage-catalog.ts';
+import { noahLineage } from '../lib/noah-lineage.ts';
 import { fixture, entry, page as registryPage, markListed } from './fixtures/noah/intake.mjs';
 import { mcpServer } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf } from './fixtures/noah/connect-world.mjs';
@@ -241,6 +242,32 @@ void test('inherited-use counts for the support list (4.13): other Agents that i
   assert.equal(eveInheritedUseCount(table, { part: 'noah:writer' }, { runs }).usedRuns, 1, 'only runs of its descendants where its own step finished');
   assert.equal(eveInheritedUseCount(table, { combination: 'test:child' }, { runs }).usedRuns, 1, 'the grandchild ran a step shaped like the child');
   assert.throws(() => eveInheritedUseCount(table, { part: 'noah:writer' }, { generations: 0 }), /generations/u);
+});
+
+void test('built on noahLineage (PR #207): the same parents, children and versions; a part only an old version used is no longer a child', () => {
+  const files = eveCombinationFiles();
+  const key = (relation, id) => `${relation === 'part' || relation === 'agent' ? 'agent' : 'combination'}:${id}`;
+  for (const c of files) {
+    const base = noahLineage(c.id, files, c.version);
+    const view = eveCatalogLineageView({ combination: c.id, version: c.version });
+    assert.deepEqual([...new Set(view.parents.map((p) => key(p.relation, p.key)))].sort(), base.parents.map((p) => key(p.kind, p.id)).sort(), `${c.id}@${c.version}`);
+    assert.deepEqual(view.children.map((kin) => kin.key), base.children.map((kin) => kin.id));
+    assert.deepEqual(view.versions.map((v) => v.version), base.versions);
+  }
+  for (const ref of new Set(files.flatMap((c) => c.steps.flatMap((s) => (s.agent ? [s.agent.ref] : []))))) {
+    assert.deepEqual(eveCatalogLineageView({ part: ref }).children.map((kin) => kin.key), noahLineage(ref, files).children.map((kin) => kin.id), ref);
+    assert.equal(eveCatalogInheritedUse({ part: ref }).children, noahLineage(ref, files).children.length, ref);
+  }
+  // 作り替えで部品を替えた: 古い部品の子は、もう無い（一番新しい版が使う物だけ）。表には、古い版の行が記録として残る。
+  const kid1 = combo({ id: 'test:kid', steps: [research(part('noah:old')), article(part('noah:writer'))] });
+  const kid2 = eveWithAgent(kid1, 'research', { ref: 'noah:new', version: H, tool: 'run' });
+  const table = eveLineageTable([kid1, kid2]);
+  assert.deepEqual(eveLineageView(table, { part: 'noah:old' }).children, []);
+  assert.deepEqual(eveInheritedUseCount(table, { part: 'noah:old' }), { kind: 'part', key: 'noah:old', children: 0, agents: 0, byGeneration: [0, 0, 0, 0], usedRuns: null });
+  assert.deepEqual(eveLineageView(table, { part: 'noah:new' }).children.map((kin) => [kin.key, kin.versions]), [['test:kid', [2]]]);
+  assert.deepEqual(eveLineageView(table, { part: 'noah:writer' }).children.map((kin) => [kin.key, kin.versions]), [['test:kid', [1, 2]]]);
+  assert.deepEqual(eveInheritedUseCounts(table).map((use) => use.key), ['noah:new', 'noah:writer']);
+  assert.ok(table.links.some((link) => link.parent.kind === 'part' && link.parent.ref === 'noah:old' && link.child.version === 1));
 });
 
 void test('page links and ability names', () => {
