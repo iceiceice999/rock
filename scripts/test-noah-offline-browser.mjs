@@ -2,6 +2,7 @@
  * 圏外の間の Noah のクラウドの依頼を、本物の Chrome（タッチ・390 px と 1280 px）で通す。クラウドは API の模擬で、実際の実行の証拠ではない。
  * 機内モード（Playwright の offline）で送る → 送信待ち → 回線を戻す → クラウド受付済み → 画面を閉じる → 模擬のクラウドで完了
  * → 開き直すと成果と、止まっていた間に進んだ段が出る。オフラインの間に進んだ段と、圏外で読み直した時のオフラインの頁も確かめる。
+ * Eve で作った本人用の Agent の画面（/noah/engineering?personal=…）でも、送信待ち → クラウド受付済み（personalAgentId 付き）→ 成果を開く → 別の仕事を頼む、を通す。
  * 条件: docs/services/noah-screenless.md の「タブを閉じたとき・ネットが切れたとき」。
  *
  * ローカルの Noah（本番と同じ組み立て）に対して動かす:
@@ -50,6 +51,36 @@ async function fixture(context) {
       return route.fulfill({ status: 202, json: { ownerScope: owner, job } });
     }
     return route.fulfill({ json: { ownerScope: owner, connection } });
+  });
+  return cloud;
+}
+/** 本人用の Agent（Eve で作って保存した物）の画面の模擬。読む時も送る時も personalAgentId が付いているかを数える。本人用の画面は owner-v1 の形の本人しか受けない。 */
+const personalId = 'b535ad77-8070-4019-9ed6-ba9ba224cd03', personalOwner = 'owner-v1:' + 'f'.repeat(64);
+async function personalFixture(context) {
+  const cloud = { offline: false, jobs: [], starts: [], bodies: [], reads: [], wrongOwner: 0 };
+  const connection = { id: connectionId, profile: 'hermes', state: 'connected', revision: 1, probeId: 'probe', activeJob: null, jobs: [] };
+  const cut = route => route.abort('internetdisconnected');
+  await context.route('**/api/noah/session**', route => cloud.offline ? cut(route) : route.fulfill({ json: { connected: true, created: false } }));
+  await context.route('**/api/noah/personal-agents**', route => cloud.offline ? cut(route) : route.fulfill({ json: { ownerScope: personalOwner, agent: {
+    id: personalId, name: '引き継ぎメモ', summary: '引き継ぎのメモから、担当と期限の一覧を作ります。', input: '引き継ぎのメモ', outcome: '担当と期限の一覧', acceptance: 'メモの全員と期限が入っている',
+  } } }));
+  await context.route('**/api/noah/cloud-agents**', async route => {
+    if (cloud.offline) return cut(route);
+    const request = route.request();
+    if (request.method() === 'GET') {
+      const url = new URL(request.url()), id = url.searchParams.get('jobId');
+      cloud.reads.push(url.searchParams.get('personalAgentId'));
+      return route.fulfill({ json: id ? { ownerScope: personalOwner, job: cloud.jobs.find(job => job.id === id) } : { ownerScope: personalOwner, connection, jobs: cloud.jobs } });
+    }
+    if (request.headers()['x-rock-owner-scope'] !== personalOwner) cloud.wrongOwner++;
+    const data = request.postDataJSON();
+    if (data.action === 'start') {
+      cloud.starts.push(data.jobId); cloud.bodies.push(data);
+      let job = cloud.jobs.find(entry => entry.id === data.jobId);
+      if (!job) { job = { id: data.jobId, revision: 1, state: 'queued', prompt: data.prompt, files: [], calls: 0 }; cloud.jobs.unshift(job); }
+      return route.fulfill({ status: 202, json: { ownerScope: personalOwner, job } });
+    }
+    return route.fulfill({ json: { ownerScope: personalOwner, connection } });
   });
   return cloud;
 }
@@ -169,6 +200,56 @@ try {
       report.checks.push({ width, pass: false, steps, error: String(error), errors });
       console.error(`FAIL ${width}: ${String(error)}`);
       if (!page.isClosed()) await page.screenshot({ path: `${output}/failure-${width}.png`, fullPage: true }).catch(() => {});
+    }
+    await context.close();
+  }
+
+  // 2026-12-05: Eve で作った本人用の Agent の画面（main の #199・#200）でも、送信待ち → クラウド受付済み → 成果を開く → 別の仕事を頼む、が通る。
+  for (const width of [390, 1280]) {
+    const mobile = width < 500;
+    const context = await browser.newContext({ viewport: { width, height: mobile ? 844 : 900 }, isMobile: mobile, hasTouch: true, locale: 'ja-JP', serviceWorkers: 'block' });
+    const errors = [], steps = [];
+    const page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
+    const cloud = await personalFixture(context);
+    const step = name => { steps.push(name); console.log(`  ${width}px personal: ${name}`); };
+    const shot = async name => { await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true }); };
+    try {
+      await page.goto(`${base}/noah/engineering?personal=${personalId}`, { waitUntil: 'domcontentloaded' });
+      const panel = page.getByRole('region', { name: 'クラウドで使う' });
+      await panel.getByRole('heading', { name: 'Noahで仕事を頼む' }).waitFor();
+      await panel.getByText('接続済み', { exact: true }).waitFor();
+      step('personal Agent panel');
+      await setOffline(context, cloud, true);
+      await page.getByRole('button', { name: 'Noahの画面に戻る' }).tap();
+      const box = panel.locator('#cloud-prompt-hermes');
+      await box.tap(); await box.fill('田中さん: 会場は金曜まで。森さん: 招待状は来週。');
+      await panel.getByRole('button', { name: '依頼する', exact: true }).tap();
+      await panel.getByText('送信待ち', { exact: true }).waitFor();
+      assert.equal(cloud.starts.length, 0, 'nothing was sent while offline');
+      const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), STORE);
+      assert.equal(stored.queue.length, 1); assert.equal(stored.queue[0].personalAgentId, personalId);
+      await shot('11-personal-waiting'); await layout(page, panel, 'personal waiting'); step('waiting on the device under the personal Agent');
+      await setOffline(context, cloud, false);
+      await panel.getByText('クラウド受付済み', { exact: true }).waitFor();
+      assert.deepEqual(cloud.starts, [stored.queue[0].jobId], 'sent once with the same Job ID');
+      assert.equal(cloud.bodies[0].personalAgentId, personalId);
+      assert.ok(cloud.reads.length > 0 && cloud.reads.every(value => value === personalId), 'every read asks for that Agent history');
+      await shot('12-personal-accepted'); await layout(page, panel, 'personal accepted'); step('reconnected: accepted with the personal Agent ID');
+      Object.assign(cloud.jobs[0], { state: 'returned', revision: 3, calls: 1, result: { text: '田中さん: 会場（金曜まで）\n森さん: 招待状（来週）' } });
+      await panel.getByText('結果を受け取りました', { exact: true }).waitFor();
+      await panel.locator('summary', { hasText: '成果を開く' }).tap();
+      await panel.getByText('森さん: 招待状（来週）', { exact: false }).waitFor();
+      await panel.getByRole('button', { name: '同じAgentに別の仕事を頼む' }).tap();
+      assert.ok(await box.evaluate(element => element === document.activeElement), 'the request input is focused for the next job');
+      await shot('13-personal-result'); await layout(page, panel, 'personal result'); step("main's result and next-request flow still work");
+      assert.equal(cloud.wrongOwner, 0);
+      assert.deepEqual(errors, []);
+      report.checks.push({ width, pass: true, personal: true, steps, starts: cloud.starts.length });
+      console.log(`PASS ${width} personal: offline → waiting → reconnect → accepted (personalAgentId) → result → next request`);
+    } catch (error) {
+      report.checks.push({ width, pass: false, personal: true, steps, error: String(error), errors });
+      console.error(`FAIL ${width} personal: ${String(error)}`);
+      if (!page.isClosed()) await page.screenshot({ path: `${output}/failure-personal-${width}.png`, fullPage: true }).catch(() => {});
     }
     await context.close();
   }

@@ -192,6 +192,8 @@ export function createNoahCloudOffline(partial: Partial<NoahCloudOfflineEnv> = {
     const target = `${ENDPOINT}?${new URLSearchParams({ projectId: item.projectId, ...(item.purpose ? { purpose: item.purpose } : {}), ...(item.personalAgentId ? { personalAgentId: item.personalAgentId } : {}) })}`;
     const status = await noahCloudAnswer(env.fetch, target, { cache: 'no-store', signal: timeout() });
     if (!status) { retryLater(item.jobId, false); return 'offline'; }
+    // その Agent がもう無い（本人用の Agent を消した・掲載が無くなった）: 送り直しても通らないので止める。本文は端末に残す。
+    if (status.status === 404 && status.json) { mark(item.jobId, 'rejected', typeof status.data.error === 'string' && status.data.error ? status.data.error : '送れませんでした。'); return 'rejected'; }
     // サインアウト中・一時的な失敗は、消さずに、あとで送り直す。
     if (!status.ok || !status.json) { retryLater(item.jobId, false); return 'later'; }
     // 別の本人（アカウントが変わった）の依頼は送らない。その本人が戻った時に送る。

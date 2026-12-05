@@ -330,6 +330,19 @@ void test('a personal Agent request waits under that Agent only and is sent with
   assert.throws(() => d.book.put(item({ personalAgentId: personal, purpose: 'eve-engineering' })), /送信待ちの依頼を確認できません/, 'a personal Agent request is never an Eve consultation');
 });
 
+void test('a request whose Agent is gone (the read answers 404) stops and keeps its text instead of retrying', async () => {
+  const personal = 'b535ad77-8070-4019-9ed6-ba9ba224cd03';
+  const d = device(call => (call.method === 'GET' ? { status: 404, body: { error: '自分のAgentが見つかりません。' } } : assert.fail('nothing is started for a missing Agent')));
+  d.book.put(item({ projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId: personal }));
+  assert.deepEqual(await d.book.flush(), { sent: [], confirm: [], rejected: [id(1)], offline: false });
+  const [kept] = d.book.queued('scope-a', NOAH_EVE_HERMES_PROJECT, undefined, personal);
+  assert.equal(kept.state, 'rejected'); assert.equal(kept.error, '自分のAgentが見つかりません。'); assert.equal(kept.prompt, '春の展示会の担当を整理して');
+  assert.deepEqual(d.book.summary(), { waiting: 0, continuing: 0 });
+  d.advance(120_000);
+  await d.book.flush();
+  assert.equal(d.calls.length, 1, 'not read again');
+});
+
 void test('with the real cloud API, a personal Agent request sent again after a lost answer starts once and stays under that Agent', async t => {
   const f = fixture(t), origin = 'https://noah.test', owner = 'owner-a', scope = await ownerScopeFor(owner);
   const hermes = NOAH_CLOUD_PROFILES.hermes, records = new Map(), starts = [], personalAgentId = id(80);
