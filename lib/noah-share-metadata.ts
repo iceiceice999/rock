@@ -16,7 +16,7 @@ const image = {
  * Public entry pages expose card metadata in HTML, without client execution.
  * page: その頁の題と説明（体調ノートなど）。無ければ Noah の題と説明。共有の絵は Noah の絵。
  */
-export function noahShareMetadata(path: '/' | '/noah' | '/noah/goals/health', page?: { title: string; description: string }): Metadata {
+export function noahShareMetadata(path: '/' | '/noah' | '/noah/goals/health' | '/noah/pain', page?: { title: string; description: string }): Metadata {
   const url = `${NOAH_PUBLIC_ORIGIN}${path}`;
   const { title, description } = page ?? NOAH_SHARE_TEXT;
   return {

@@ -334,6 +334,13 @@
     {
       "idx": 47,
       "version": "6",
+      "when": 4102444800039,
+      "tag": "0067_noah_compute_pool",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
       "when": 4102444800040,
       "tag": "0068_noah_trial_reach",
       "breakpoints": true

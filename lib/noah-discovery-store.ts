@@ -2,6 +2,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import {
   collectDiscoverySource,
   discoveryDigest,
+  discoveryErrorCode,
   discoveryIdentity,
   discoverySources,
   DiscoveryFailure,
@@ -162,6 +163,21 @@ export function createDiscoveryStore({
         .bind(id, ...g.args),
     ]);
   }
+  /**
+   * 手で回した時だけ使う（収集機の workflow_dispatch）。失敗の後で待っている源（backoff。最大 24 時間）を、今試せるようにする。
+   * 直した後に次の試しを待たずに確かめるため。lease 中の源と、失敗していない源と、制限（rate_limited。相手の Retry-After・reset を守る）
+   * の源には触らない。今試せるようにした源の数を返す。
+   */
+  async function retryFailed() {
+    const stamp = now();
+    const result = await db
+      .prepare(
+        "UPDATE noah_discovery_sources SET next_run_at=? WHERE error_code IS NOT NULL AND error_code!='rate_limited' AND next_run_at>? AND lease_until<=?",
+      )
+      .bind(stamp, stamp, stamp)
+      .run();
+    return result.meta.changes;
+  }
   async function sync() {
     await ensureSources();
     const outcomes: Record<string, string> = {};
@@ -215,11 +231,24 @@ export function createDiscoveryStore({
           )
           .run();
         outcomes[id] = saved.meta.changes === 1 ? 'updated' : 'lease_lost';
+        // 飛ばした 1 件（HTTP の状態で落ちた詳細・参照）は、源を止めずに、段と状態だけを実行の記録に残す。
+        if (result.skipped.length)
+          console.warn(
+            JSON.stringify({
+              event: 'noah_discovery_skipped',
+              source: id,
+              details: [...new Set(result.skipped)].slice(0, 5),
+            }),
+          );
       } catch (e) {
         const failure =
             e instanceof DiscoveryFailure
               ? e
-              : new DiscoveryFailure('unavailable'),
+              : new DiscoveryFailure(
+                  'unavailable',
+                  undefined,
+                  `store${discoveryErrorCode(e) || `:${e instanceof Error ? e.name : 'error'}`}`,
+                ),
           next = Math.max(
             failure.retryAt ?? 0,
             now() +
@@ -235,6 +264,8 @@ export function createDiscoveryStore({
           .bind(next, failure.code, id, lease)
           .run();
         outcomes[id] = failure.code;
+        // 実行の記録に、どの段で何が起きたかだけを残す（URL・本文・鍵は出さない）。12-01 からの github の unavailable は、これが無くて原因を切り分けられなかった。
+        console.warn(JSON.stringify({ event: 'noah_discovery_failure', source: id, code: failure.code, detail: failure.detail ?? null }));
       }
     }
     // Preserve every version a live 15-minute cursor might still reference.
@@ -448,5 +479,5 @@ export function createDiscoveryStore({
       })),
     };
   }
-  return { sync, list, detail, status, preferences };
+  return { sync, retryFailed, list, detail, status, preferences };
 }

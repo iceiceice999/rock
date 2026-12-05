@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   collectDiscoverySource,
   normalizeDiscovery,
+  discoveryErrorCode,
   discoveryIdentity,
 } from '../lib/noah-discovery-provider.ts';
 const github = {
@@ -183,4 +184,141 @@ void test('HF spaces keep an immutable repository identity and commit without do
   assert.ok(
     calls.every((u) => u.startsWith('https://huggingface.co/api/spaces')),
   );
+});
+// 2026-12-04: GitHub の発見は 12-01 18:36 から、毎回 unavailable で止まっていた。1 件の詳細の応答（名前の変更・移転の 3xx、法的な非表示の 451、
+// 空のリポジトリの 409）で源全体が止まり、確かめが古い順の既知の候補（known）は同じ物が毎回先頭に来るので、止まったままになる。
+const second = { ...github, id: 2, full_name: 'maker/second', name: 'Second' };
+void test('one renamed, moved or legally hidden repository is withdrawn and the others are still collected', async () => {
+  for (const status of [301, 302, 307, 308, 451]) {
+    const r = await collect(async (url) =>
+      url.includes('/search/')
+        ? Response.json({ items: [github, second], incomplete_results: false })
+        : url.endsWith('/repos/maker/agent')
+          ? new Response(null, { status, headers: status < 400 ? { location: 'https://api.github.com/repositories/1' } : {} })
+          : url.includes('/git/ref/')
+            ? Response.json({ object: { sha: 'b'.repeat(40) } })
+            : Response.json(second),
+    );
+    assert.deepEqual(r.withdrawn, [await discoveryIdentity('github', '1')], `${status}`);
+    assert.deepEqual(r.rows.map((row) => row.repository), ['maker/second'], `${status}`);
+  }
+});
+void test('a known candidate that now redirects no longer blocks every later run', async () => {
+  const calls = [];
+  const r = await collect(
+    async (url) => {
+      calls.push(url);
+      return url.includes('/search/') ? new Response(null, { status: 304 }) : new Response(null, { status: 301, headers: { location: 'https://api.github.com/repositories/5' } });
+    },
+    { etag: '"old"', known: [{ id: 'old', external_id: '5', repository: 'old/name' }] },
+  );
+  assert.deepEqual(r.withdrawn, [await discoveryIdentity('github', '5')]);
+  assert.equal(r.result.etag, '"old"');
+  assert.equal(calls.length, 2, 'the redirect is not followed');
+});
+void test('an empty repository (409 on its branch) is not a candidate, and the run continues', async () => {
+  const r = await collect(async (url) =>
+    url.includes('/search/')
+      ? Response.json({ items: [github, second], incomplete_results: false })
+      : url.includes('/repos/maker/agent/git/ref/')
+        ? new Response(null, { status: 409 })
+        : url.includes('/git/ref/')
+          ? Response.json({ object: { sha: 'b'.repeat(40) } })
+          : Response.json(url.endsWith('/repos/maker/agent') ? github : second),
+  );
+  assert.deepEqual(r.withdrawn, [await discoveryIdentity('github', '1')]);
+  assert.deepEqual(r.rows.map((row) => row.repository), ['maker/second']);
+});
+void test('a failure names only the step and the status or network, never the URL', async () => {
+  for (const [fetcher, detail] of [
+    [async () => new Response(null, { status: 502 }), 'search:502'],
+    [async () => { throw new TypeError('fetch failed https://api.github.com/secret'); }, 'search:network'],
+    [async (url) => (url.includes('/search/') ? Response.json({ items: [github] }) : new Response(null, { status: 500 })), 'detail:500'],
+    [async (url) => (url.includes('/search/') ? Response.json({ items: [github] }) : url.includes('/git/ref/') ? new Response(null, { status: 503 }) : Response.json(github)), 'ref:503'],
+  ]) {
+    await assert.rejects(collect(fetcher), (e) => e.code === 'unavailable' && e.detail === detail && !String(e.detail).includes('http'));
+  }
+  await assert.rejects(collect(async () => new Response(null, { status: 429, headers: { 'retry-after': '60' } })), (e) => e.code === 'rate_limited' && e.detail === 'search:429');
+});
+void test('one candidate failing with a server error is skipped, not withdrawn, and only a total failure stops the source', async () => {
+  // 検索の一覧の 1 件: 残りを集め、ETag は残さない（次の回にもう一度確かめる）。
+  let r = await collect(async (url) =>
+    url.includes('/search/')
+      ? Response.json({ items: [github, second], incomplete_results: false }, { headers: { etag: '"v2"' } })
+      : url.endsWith('/repos/maker/agent')
+        ? new Response(null, { status: 502 })
+        : url.includes('/git/ref/')
+          ? Response.json({ object: { sha: 'b'.repeat(40) } })
+          : Response.json(second),
+  );
+  assert.deepEqual(r.rows.map((row) => row.repository), ['maker/second']);
+  assert.deepEqual(r.withdrawn, []);
+  assert.deepEqual(r.result.skipped, ['detail:502']);
+  assert.equal(r.result.etag, null);
+  // 既知の候補の 1 件（参照の 503）: 一覧は 304 のままなので、前の ETag を残す。
+  r = await collect(
+    async (url) =>
+      url.includes('/search/')
+        ? new Response(null, { status: 304 })
+        : url.includes('/repos/old/name/git/ref/')
+          ? new Response(null, { status: 503 })
+          : url.includes('/git/ref/')
+            ? Response.json({ object: { sha: 'b'.repeat(40) } })
+            : Response.json(url.endsWith('/repos/old/name') ? { ...github, id: 5, full_name: 'old/name' } : second),
+    {
+      etag: '"old"',
+      known: [
+        { id: 'k5', external_id: '5', repository: 'old/name' },
+        { id: 'k2', external_id: '2', repository: 'maker/second' },
+      ],
+    },
+  );
+  assert.deepEqual(r.rows.map((row) => row.repository), ['maker/second']);
+  assert.deepEqual(r.result.skipped, ['ref:503']);
+  assert.equal(r.result.etag, '"old"');
+  // 全部が落ちた時は、源の失敗。
+  await assert.rejects(
+    collect(async (url) => (url.includes('/search/') ? Response.json({ items: [github, second] }) : new Response(null, { status: 500 }))),
+    (e) => e.code === 'unavailable' && e.detail === 'detail:500',
+  );
+  // 制限は、1 件の時も源の失敗のまま（飛ばさない）。
+  await assert.rejects(
+    collect(async (url) =>
+      url.includes('/search/')
+        ? Response.json({ items: [github, second] })
+        : url.endsWith('/repos/maker/agent')
+          ? new Response(null, { status: 429, headers: { 'retry-after': '60' } })
+          : Response.json(second),
+    ),
+    (e) => e.code === 'rate_limited' && e.detail === 'detail:429',
+  );
+});
+void test('network and cut-off failures keep only a fixed error code and their step, never a message', async () => {
+  const failing = (cause) => async () => {
+    throw Object.assign(new TypeError('fetch failed'), { cause });
+  };
+  for (const [fetcher, detail] of [
+    [failing(Object.assign(new Error('read ECONNRESET https://api.github.com/repos/x'), { code: 'ECONNRESET' })), 'search:network:ECONNRESET'],
+    [failing(new Error('collector_address_blocked')), 'search:network:collector_address_blocked'],
+    [failing(new Error('https://api.github.com/search?token=ghp_secret')), 'search:network'],
+    [
+      async (url) =>
+        url.includes('/search/')
+          ? Response.json({ items: [github] })
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.error(Object.assign(new TypeError('terminated'), { cause: { code: 'UND_ERR_SOCKET', message: 'other side closed' } }));
+                },
+              }),
+            ),
+      'detail:body-network:UND_ERR_SOCKET',
+    ],
+  ]) {
+    await assert.rejects(collect(fetcher), (e) => e.code === 'unavailable' && e.detail === detail);
+  }
+  assert.equal(discoveryErrorCode(Object.assign(new Error('UNIQUE constraint failed: t.c'), { code: 'ERR_SQLITE_ERROR', errcode: 2067 })), ':ERR_SQLITE_ERROR:2067');
+  assert.equal(discoveryErrorCode(new DOMException('signal timed out', 'TimeoutError')), ':TimeoutError');
+  for (const value of [new Error('boom'), new TypeError('x'), 'https://example.com', null, { code: 'ghp_lowercase_token' }, { code: 'AKIATESTTESTTEST' }, { cause: { message: 'a b c' } }])
+    assert.equal(discoveryErrorCode(value), '');
 });

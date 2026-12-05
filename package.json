@@ -10,7 +10,7 @@
     "dev": "vinext dev",
     "sky:monthly:sandbox": "node --experimental-strip-types scripts/start-sky-monthly-sandbox.mjs",
     "prebuild": "node scripts/local-web-state.mjs && node scripts/generate-private-modules.mjs && node scripts/build-noah-offline.mjs",
-    "build": "vinext build && node scripts/stage-sky-domain-router.mjs && node scripts/stage-sites-migration-lineage.mjs && node scripts/stage-public-asset-retirements.mjs && node scripts/stage-secure-assets.mjs",
+    "build": "vinext build && node scripts/stage-noah-research-index.mjs && node scripts/stage-sky-domain-router.mjs && node scripts/stage-sites-migration-lineage.mjs && node scripts/stage-public-asset-retirements.mjs && node scripts/stage-secure-assets.mjs",
     "site:prepare-package": "node scripts/prepare-sites-package-lineage.mjs",
     "start": "node scripts/start-local-web.mjs",
     "noah:check:domain": "node --experimental-strip-types scripts/check-noah-domain.mjs",
@@ -70,7 +70,7 @@
     "android:first-flash:require-pass": "node scripts/check-android-first-flash-gate.mjs --require-pass",
     "release:check": "node scripts/check-release-readiness.mjs",
     "release:web-bundle:check": "node scripts/check-web-bundle-inventory.mjs",
-    "release:web-assets:check": "node scripts/check-web-asset-closure.mjs",
+    "release:web-assets:check": "node scripts/check-web-asset-closure.mjs && node scripts/stage-noah-research-index.mjs --check",
     "web:security:check": "node scripts/check-web-security-response.mjs",
     "release:signing:check": "node scripts/check-release-signing.mjs",
     "release:sbom": "node scripts/check-release-readiness.mjs --sbom work/release/rockstaros-web.cdx.json --native-sbom work/release/rockstaros-native-rc2.cdx.json --historical-native-sbom work/release/rockstaros-native-historical-9abf78a.cdx.json",
@@ -119,7 +119,9 @@
     "web:security:record": "node scripts/record-web-security-evidence.mjs",
     "noah:mac:package": "node scripts/package-noah-mac.mjs",
     "noah:revenue:package": "node scripts/package-noah-revenue.mjs",
-    "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs"
+    "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs",
+    "noah:character:setup": "node --experimental-strip-types scripts/noah-character-video-setup.mjs",
+    "noah:character:make": "node --experimental-strip-types scripts/noah-character-video.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
