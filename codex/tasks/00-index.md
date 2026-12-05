@@ -188,7 +188,7 @@
 
 | 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 未着手 |
 
-| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち |
+| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
 
 | 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
 

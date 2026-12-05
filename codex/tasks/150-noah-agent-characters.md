@@ -336,3 +336,5 @@ total bytes 42260637120 files 21
 
 次の一手（本人が「Mac で入れて」と言った後）: 6 章の 1〜6。最初のコマンドは `npm run noah:character:setup`、次に `npm run noah:character:make -- --id project-test --name 確定申告の下書き --summary 税と会計の仕訳を作る`。
 
+2026-12-05: 作業場所の GitHub の鍵が直った後（11:36）に push し、[PR #210](https://github.com/iceiceice999/rock/pull/210) を作った。本人の答え「PR #210 をマージ」で、main（#204 の後）をこの枝に取り込み、`codex/tasks/00-index.md` の衝突を直した。main には別の task 150（`150-noah-profile-card.md`、人に見せるプロフィールカード）がある。どちらの番号を付け直すかは、本人の判断を待つ（本人は 2026-12-05 の問いに答えていない）。
+
