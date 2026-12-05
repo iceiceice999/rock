@@ -39,6 +39,9 @@ import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as characterFaces from '../../../lib/noah-character.ts';
 import * as characterLife from '../../../lib/noah-life.ts';
+// 種族の顔と、家系図の顔（docs/noah/agent-species.md）。どちらも決まった式だけなので、本物をそのまま渡す。
+import * as speciesFaces from '../../../lib/noah-species.ts';
+import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -229,6 +232,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-life') return characterLife;
+      if (id === '@/lib/noah-species') return speciesFaces;
+      if (id === '@/lib/noah-lineage-cast') return lineageCast;
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);
     };

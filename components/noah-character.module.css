@@ -12,6 +12,8 @@
 }
 .tile[data-size="mini"] { width: 44px; border-radius: 13px; }
 .tile[data-size="page"] { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+/* 種族の顔（分野の色の面）。白や明るい面でも札の形が分かるよう、点の色の細い縁を付ける。 */
+.tile[data-species] { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); }
 .tile[data-door] { background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-muted, #71717a); }
 .tile[data-resting] { background: var(--noah-theme-raised, #efeff1); color: var(--noah-theme-muted, #9a9aa3); }
 

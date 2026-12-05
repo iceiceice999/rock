@@ -3,10 +3,13 @@
  * 係の顔を描く（lib/noah-character.ts の点の絵）。Noah のマスコット「点のトラ」と同じ、1 色の点の絵。目と口は、点を抜いた穴。
  * まばたきは、穴を一瞬ふさぐ。話す動きは、口の穴を開け閉めする。性格の違いは、動きで出す（顔の絵・ハート・きらきらは足さない）。
  * 色は、今あるポップな 8 組（noahPinColors）の、ベースの面とメインの形。
+ * 種族の顔（lib/noah-species.ts。一覧の Agent と家系図）は、分野の色を自分で持つ（character.colors）。その時は、その色で描く。
  */
 import { useMemo, type CSSProperties } from 'react';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
-import { NOAH_CHARACTER_H, NOAH_CHARACTER_W, NOAH_DOOR_SPRITE, NOAH_TEMPER_VIEW, noahCharacterOf, noahTemperOf, type NoahCharacter, type NoahMotion, type NoahSprite } from '@/lib/noah-character';
+import { NOAH_CHARACTER_H, NOAH_CHARACTER_W, NOAH_DOOR_SPRITE, NOAH_TEMPER_VIEW, noahTemperOf, type NoahCharacter, type NoahMotion, type NoahSprite } from '@/lib/noah-character';
+import { noahPinTopic } from '@/lib/noah-pins';
+import { noahSpeciesCharacterOf } from '@/lib/noah-species';
 import { useNoahLocale } from './noah-locale';
 import wish from './noah-wish.module.css';
 import { noahPinColors } from '@/lib/noah-pin-diagram';
@@ -39,9 +42,11 @@ export default function NoahCharacterTile({ character, motion = 'float', resting
   /** row = 横に並べる小さな札、page = 全画面の 1 枚、mini = 行の中の印。 */
   size?: 'row' | 'page' | 'mini'; delay?: number; label?: string;
 }) {
-  const colors = noahPinColors(character.tone);
-  const style = { '--character-ground': colors.bg1, '--character-color': colors.blueM, '--character-delay': `${delay}ms` } as CSSProperties;
-  return <span className={styles.tile} data-size={size} data-resting={resting ? '' : undefined} style={style}>
+  // 種族の顔は、分野の色（character.colors）。ほかの顔は、今までどおり 8 組の色。
+  const pop = noahPinColors(character.tone);
+  const colors = character.colors ?? { ground: pop.bg1, color: pop.blueM };
+  const style = { '--character-ground': colors.ground, '--character-color': colors.color, '--character-delay': `${delay}ms` } as CSSProperties;
+  return <span className={styles.tile} data-size={size} data-species={character.colors ? '' : undefined} data-resting={resting ? '' : undefined} style={style}>
     <NoahDots sprite={character.sprite} label={label} className={`${styles.art} ${resting ? '' : styles[motion]}`}
       blink={resting ? [] : character.eyes}
       fills={resting ? [{ points: character.eyes, className: styles.closed }] : motion === 'talk' ? [{ points: character.mouth, className: styles.mouth }] : []} />
@@ -65,6 +70,7 @@ export function NoahTiger({ label }: { label?: string }) {
 /**
  * 一覧の Agent の、顔と性格。性格は、Noah が持っている事実（接続している人数・道具の数・1 回で接続できるか・動く事を確かめたか・動く場所）から決め、その事実を横に書く。
  * 作り話の性格は付けない（lib/noah-character.ts の noahTemperOf）。
+ * 顔は、分野ごとの種族の顔（lib/noah-species.ts。本人 2026-12-05「種族はエージェントごと」「ジャンルで」）。
  */
 export function NoahCardPersona({ card }: { card: NoahAgentCard }) {
   const { t } = useNoahLocale();
@@ -72,7 +78,7 @@ export function NoahCardPersona({ card }: { card: NoahAgentCard }) {
   const { temper, fact } = noahTemperOf({ users: card.users, tools: extra.tools, oneTap: card.oneTap, section: extra.section, run: card.run, external: card.external });
   const view = NOAH_TEMPER_VIEW[temper];
   return <p className={wish.persona} data-noah-persona={temper}>
-    <NoahCharacterTile character={noahCharacterOf(card.id)} motion={view.motion} size="mini" />
+    <NoahCharacterTile character={noahSpeciesCharacterOf(card.id, card.topic ?? noahPinTopic(card.name, card.summary ?? ''))} motion={view.motion} size="mini" />
     <span><strong>{t(view.label)}</strong><small>{t(fact.text, fact.count === undefined ? undefined : { count: fact.count })}</small></span>
   </p>;
 }
