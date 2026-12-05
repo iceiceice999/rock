@@ -99,8 +99,8 @@ void test('report: verified mappings for agents no longer listed are ignored; th
   assert.ok(report.eve.find((e) => e.capability === 'publish.sns').discovered.some((d) => d.name === 'Social Poster'));
   const md = businessMarkdown(report);
   assert.match(md, /## アカウントを作る順/); assert.match(md, /\[本人\]/);
-  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 0, person: 496, noPlatform: 126 });
-  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 0・本人が受ける 496。売り場を通さない物は 126 件。/);
+  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 326, noPlatform: 126 });
+  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 326。売り場を通さない物は 126 件。/);
   assert.ok(report.top.every((row) => md.includes(`| ${row.label} |`) && row.money.note));
   // 確かめた事実は、出典の URL と一緒に出る。
   for (const account of report.accounts) for (const fact of account.facts ?? []) assert.ok(md.includes(fact.source), fact.source);
@@ -273,10 +273,10 @@ void test('money: every blueprint says who receives, whether a platform sits in 
     if (b.hold || b.finance) assert.equal(b.money.payee, 'person', `${b.id}: held and finance blueprints never start under the company name`);
     assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
   }
-  assert.deepEqual(tally((b) => b.money.payee), { person: 496, 'company-seller': 70 });
+  assert.deepEqual(tally((b) => b.money.payee), { person: 326, 'company-seller': 70, 'company-referral': 170 });
   assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 150, 'seller:direct': 126 });
   // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
-  assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
+  assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['account:asp-a8', 'account:asp-moshimo', 'tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
   assert.ok(all.filter((b) => b.money.payee === 'company-seller').every((b) => b.model === 'tool' && !b.hold && !b.money.platform));
   assert.match(pick('tool:text:chrome-web-store').money.basis.source, /^https:\/\/developer\.chrome\.com\//);
   assert.match(pick('tool:text:edge-addons').money.basis.text, /secure third-party purchase API/);
@@ -328,4 +328,42 @@ void test('waits: every ASP sign-up waits for the place it will advertise on; th
     assert.ok(facts.length && facts.every((f) => f.text && f.source.startsWith('https://')), id);
   }
   assert.match(NOAH_ACCOUNTS.find((a) => a.id === 'youtube-partner').facts.map((f) => f.text).join(' '), /2027-02-01/);
+});
+
+void test('basis from the terms (task 156): A8.net and Moshimo plans become company-referral and their explanation shows the original sentence', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const ts = (await import('typescript')).default;
+  const { noahReviewerAccess } = await import('../lib/noah-reviewer.ts');
+  const business = await import('../lib/noah-business.ts');
+  const navigation = await import('../lib/noah-navigation.ts');
+  const all = business.noahBlueprints();
+  const referral = all.filter((b) => b.money.payee === 'company-referral');
+  assert.equal(referral.length, 170);
+  // Only plans whose every referral payer has a basis move; finance, holds and no-stock sales stay with the person.
+  assert.ok(referral.every((b) => !b.finance && !b.hold && b.accounts.filter((a) => a.startsWith('asp-') || ['amazon-associates', 'rakuten-affiliate', 'adsense', 'youtube-partner'].includes(a)).every((a) => ['asp-a8', 'asp-moshimo'].includes(a))));
+  assert.ok(all.filter((b) => b.finance || b.hold).every((b) => b.money.payee === 'person'));
+  for (const key of ['account:asp-a8', 'account:asp-moshimo']) {
+    assert.match(business.NOAH_COMPANY_BASIS[key].text, /^「[^」]+。」（/);
+    assert.match(business.NOAH_COMPANY_BASIS[key].source, /^https:\/\//);
+  }
+  const plan = referral.find((b) => b.money.basis === business.NOAH_COMPANY_BASIS['account:asp-a8']);
+  assert.ok(plan, 'an A8.net plan uses the A8.net sentence');
+  const jsx = (type, props) => ({ type, props });
+  const source = ts.transpileModule(readFileSync(new URL('../app/noah/review/business/page.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const capabilities = JSON.parse(readFileSync(new URL('../data/noah-business-capabilities.json', import.meta.url), 'utf8'));
+  const deps = noahReviewerAccess(async () => 'reviewer', 'reviewer', '');
+  const modules = {
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' }, 'next/headers': { headers: async () => new Headers({ cookie: 'session-fixture' }) }, 'next/link': { default: 'a' },
+    '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/lib/noah-business': business,
+    '@/lib/noah-navigation': navigation, '@/lib/noah-intake-server': { noahIntakeDependencies: () => deps },
+    '@/components/noah-service.module.css': { default: {} }, '@/components/noah-blueprint-levels.module.css': { default: {} },
+  };
+  const exports = {};
+  runInNewContext(source, { exports, Request, encodeURIComponent, require: (name) => { assert.ok(name in modules, name); return modules[name]; } });
+  const tree = await exports.default({ searchParams: Promise.resolve({ id: plan.id }) });
+  const page = typeof tree.type === 'function' ? tree.type(tree.props) : tree;
+  const nodes = (t) => (t && typeof t === 'object' ? [t, ...[t.props?.children].flat(Infinity).flatMap(nodes)] : []);
+  const text = JSON.stringify(nodes(page).map((n) => n.props?.children).flat(Infinity).filter((c) => typeof c === 'string'));
+  assert.ok(text.includes('メディアの責任において広告掲載等に関する必要な契約を締結した個人、法人、又は団体もこれに含む。'), plan.id);
+  assert.ok(text.includes('https://www.a8.net/compliance/media-userpolicy.php'), plan.id);
 });

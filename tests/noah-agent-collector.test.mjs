@@ -85,6 +85,29 @@ void test('rate limits preserve progress and retry deadlines across restarts wit
   assert.equal(calls, 1);
 });
 
+void test('a manual run retries a discovery source waiting after failures, only on its first pass', async t => {
+  const dir = directory(t), net = world(); let broken = true;
+  const fetcher = (raw, init) => broken && new URL(String(raw)).pathname === '/repos/maker/agent' ? Promise.resolve(new Response(null, { status: 500 })) : net.fetch(raw, init);
+  const searches = () => net.calls.filter(u => u.pathname === '/search/repositories' && u.searchParams.get('q')?.startsWith('topic:ai-agent fork:false')).length;
+  const first = await runCollector({ directory: dir, fetcher, now: () => NOW, budget });
+  assert.ok(first.errors.some(e => e.source === 'github' && e.code === 'unavailable'));
+  broken = false;
+  const waiting = await runCollector({ directory: dir, fetcher, now: () => NOW + 60_000, budget });
+  assert.equal(searches(), 1, '手で回さなければ、backoff の間は試さない');
+  assert.equal('discoveryRetried' in waiting.steps, false);
+  assert.ok(waiting.errors.some(e => e.source === 'github'));
+  const manual = await runCollector({ directory: dir, fetcher, now: () => NOW + 120_000, budget, retryDiscovery: true });
+  assert.equal(manual.steps.discoveryRetried, 1);
+  assert.equal(manual.steps.discovery.github, 'updated');
+  assert.equal(searches(), 2);
+  assert.ok(!manual.errors.some(e => e.source === 'github'));
+  const controller = new AbortController(), passes = [];
+  await runCollector({ directory: dir, watch: true, signal: controller.signal, fetcher, now: () => NOW + 180_000, budget, retryDiscovery: true,
+    onStatus: state => passes.push('discoveryRetried' in state.steps),
+    wait: async () => { if (passes.length >= 2) controller.abort(); } });
+  assert.deepEqual(passes, [true, false], 'watch の 2 回目からは、いつもの backoff に戻す');
+});
+
 void test('an active collector is exclusive; expired owners are fenced and cannot release a new owner', t => {
   const dir = directory(t); let clock = NOW;
   const first = openCollectorStore(dir, { now: () => clock });
