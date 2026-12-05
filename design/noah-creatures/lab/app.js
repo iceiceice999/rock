@@ -138,6 +138,8 @@
     S.selected = D.seed(kind);
     S.picks = []; S.units.clear(); S.own = 0; S.touched = false; S.tab = 'evolve';
   }
+  /** 今のセットの中身を替える（絵を 1 枚足す・絵の型を変える など）。前に書き出した注文書の箱は、古くなるので、片付ける。 */
+  function changeSet(next) { S.art.set = next; S.art.out = null; }
   /** 絵のセットを入れる。見本の机を人が変えていなければ、十二支の机に並べ直す。 */
   function applySet(set, note = []) {
     S.art = { on: true, set, note, out: null };
@@ -165,9 +167,12 @@
     return webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.88);
   }
   const emptySet = () => ({ name: '名前の無いセット', style: '', frame: 'full', base: {}, made: {} });
-  /** えらんだ絵を、動物に割り当てて、セットに入れる（名前で見分ける。見分けられない絵は、十二支の順に入れる）。 */
+  /**
+   * えらんだ絵を、動物に割り当てて、セットに入れる（名前で見分ける。見分けられない絵は、十二支の順に入れる）。
+   * 今のセットに足す（同じ動物の絵は、入れ替える）。今のセットが見本の時は、新しいセットを始める。
+   */
   async function loadBase(files) {
-    const set = S.art.set ? { ...S.art.set, base: { ...S.art.set.base } } : emptySet();
+    const set = S.art.set && !S.art.set.sample ? { ...S.art.set, base: { ...S.art.set.base } } : emptySet();
     const byName = new Map(files.map((file) => [file.name, file]));
     const assignment = L.noahArtAssign([...byName.keys()]);
     const note = [];
@@ -186,7 +191,7 @@
   function sampleSet() {
     const desk = L.noahLabDesk(), base = {};
     for (const item of L.NOAH_ART_BASE) base[item.species] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(L.noahCreatureSvg(L.noahPhenotype(desk.spawn(item.species), desk.lookup)))}`;
-    return { name: '見本（図形の絵を、12 枚の絵として使う）', style: '', frame: 'full', base, made: {} };
+    return { name: '見本（図形の絵を、12 枚の絵として使う）', style: '', frame: 'full', base, made: {}, sample: true };
   }
   /** 外から来たセット（ファイル・組み立ての時に入れた物）を確かめる。絵は、data:image/ で始まる文字列だけを通す（外の URL は読まない）。 */
   function cleanSet(raw) {
@@ -206,14 +211,27 @@
     schema: 'noah-creature-orders/1', set: S.art.set.name, style: S.art.set.style, shows: shows(),
     orders: ordersNow().map((order) => ({ ...order, prompt: promptOf(order), images: L.noahArtOrderImages(order, hasBase) })),
   }, null, 2);
-  /** ファイルとして保存する。保存できない所（埋め込みの画面など）のために、小さい物は箱にも出す。 */
-  function save(name, text, box) {
+  // Claude のアーティファクトの中では、ページが自分で始める保存は、止められる。そこが用意した保存の口（downloads）がある時は、それを使う。
+  // 手元で開いたファイルには window.claude が無いので、ふつうの保存（リンク）を使う。
+  const FRAMED = typeof window.claude?.use === 'function';
+  let saver = null;
+  if (FRAMED) Promise.resolve().then(() => window.claude.use('downloads')).then((downloads) => { saver = downloads; }, () => {});
+  /** ファイルとして保存する。保存できない所のために、小さい物（box が true）は、コピーできる箱にも出す。押した時に、そのまま呼ぶ。 */
+  async function save(name, text, box) {
+    if (box) S.art.out = { name, text };
+    if (saver) {
+      // 保存してよいかは、見ている人が決める。断った時（declined）は、何もしない。
+      try { await saver.save({ filename: name, data: text }); } catch (error) {
+        if (error?.code !== 'declined') { S.art.note = [`保存できませんでした: ${name}${box ? '。下の箱からコピーしてください。' : ''}`]; render(); }
+      }
+      return;
+    }
+    if (FRAMED) { S.art.note = [`この画面では、ファイルを保存できません: ${name}${box ? '。下の箱からコピーしてください。' : ''}`]; return; }
     try {
       const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), link = el('a', { href: url, download: name });
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch { /* 保存できない所では、下の箱からコピーする。 */ }
-    S.art.out = box ? { name, text } : null;
   }
   /** 絵をえらぶ押す所。input は、札の上に透明に重ねる（押せる。キーボードでも選べる）。 */
   function filePick(label, { multiple = false, accept = 'image/*', cls = 'secondary', onfiles }) {
@@ -317,7 +335,7 @@
         el('input', { type: 'file', accept: 'image/*', 'aria-label': `${item.kanji} ${item.name} の絵をえらぶ`, onchange: async (event) => {
           const file = event.target.files[0]; event.target.value = '';
           if (!file) return;
-          const next = set ? { ...set, base: { ...set.base } } : emptySet();
+          const next = set ? { ...set, base: { ...set.base }, sample: false } : emptySet();
           try { next.base[item.species] = await shrink(file); applySet(next, []); } catch (error) { S.art.note = [String(error.message ?? error)]; render(); }
         } }));
     };
@@ -336,7 +354,7 @@
         el('span', { class: 'note', text: '絵に出す部位（絵の型）' }),
         el('div', { class: 'seg', role: 'group', 'aria-label': '絵に出す部位' }, Object.entries(L.NOAH_ART_FRAMES).map(([id, frame]) => {
           const on = !set.shows && set.frame === id;
-          return el('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), onclick: () => { const next = { ...set, frame: id }; delete next.shows; S.art.set = next; render(); } }, frame.label);
+          return el('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), onclick: () => { const next = { ...set, frame: id }; delete next.shows; changeSet(next); render(); } }, frame.label);
         })),
         el('span', { class: 'note', text: set.shows
           ? `このセットは、絵に出す部位を自分で決めています: ${shows().map((part) => L.NOAH_SLOT_LABELS[part]).join('・')}。`
@@ -345,11 +363,11 @@
             : '全身が動物の絵に使います。12 の部位を全部、絵で替えます。服を着た人の体に、動物の頭が付いた絵の時は「頭だけが動物」を選びます。' }),
         Object.keys(set.made).length ? el('span', { class: 'note', text: 'ここを変えると、姿の鍵が変わります。前に描いた絵は、合わなくなることがあります。絵を描き始める前に決めてください。' }) : null) : null,
       set ? el('label', { class: 'art-style' }, el('span', { text: '絵の様子（画像モデルへの指示の最後に足す文。英語がおすすめ。空でもよい）' }),
-        el('textarea', { rows: 2, maxlength: 600, placeholder: '例: vintage screen-print poster, muted teal and sand colors, grainy texture', onchange: (event) => { S.art.set = { ...set, style: event.target.value.trim() }; render(); } }, set.style)) : null,
+        el('textarea', { rows: 2, maxlength: 600, placeholder: '例: vintage screen-print poster, muted teal and sand colors, grainy texture', onchange: (event) => { changeSet({ ...set, style: event.target.value.trim() }); render(); } }, set.style)) : null,
       set ? el('div', { class: 'actions' },
         el('button', { class: 'secondary', type: 'button', disabled: !orders.length, onclick: () => { save('noah-creature-orders.json', exportOrders(), true); render(); } }, `絵の注文書を書き出す（${orders.length} 件）`),
         filePick('描いた絵をまとめて読み込む', { multiple: true, onfiles: loadMade }),
-        el('button', { class: 'secondary', type: 'button', onclick: () => save('noah-creature-set.json', exportSet(), false) }, 'セットを 1 つのファイルに書き出す')) : null,
+        el('button', { class: 'secondary', type: 'button', onclick: () => { save('noah-creature-set.json', exportSet(), false); render(); } }, 'セットを 1 つのファイルに書き出す')) : null,
       el('div', { class: 'actions' },
         filePick('セットのファイルを読み込む', { accept: 'application/json,.json', onfiles: async ([file]) => { try { applySet(cleanSet(JSON.parse(await file.text())), ['セットのファイルを読み込みました。']); } catch (error) { S.art.note = [String(error.message ?? error)]; render(); } } })),
       S.art.out ? el('label', { class: 'art-style' }, el('span', { text: `${S.art.out.name}（保存できなかった時は、ここからコピーしてください）` }), el('textarea', { rows: 6, readonly: true }, S.art.out.text)) : null);
@@ -576,7 +594,7 @@
     }
     const order = L.noahArtOrder(genome, lookup, shows());
     const key = picture.key;
-    const loadOne = filePick(picture.kind === 'made' ? 'この個体の絵を入れ替える' : 'この個体の絵を読み込む', { cls: 'primary', onfiles: async ([file]) => { try { const src = await shrink(file); S.art.set = { ...set, made: { ...set.made, [key]: src } }; } catch (error) { S.art.note = [String(error.message ?? error)]; } render(); } });
+    const loadOne = filePick(picture.kind === 'made' ? 'この個体の絵を入れ替える' : 'この個体の絵を読み込む', { cls: 'primary', onfiles: async ([file]) => { try { const src = await shrink(file); changeSet({ ...set, made: { ...set.made, [key]: src } }); } catch (error) { S.art.note = [String(error.message ?? error)]; } render(); } });
     const head = [
       el('h3', { text: 'この個体の絵' }),
       picture.kind === 'made'
@@ -613,7 +631,7 @@
         el('div', { class: 'actions' },
           el('button', { class: 'secondary', type: 'button', onclick: async (event) => { try { await navigator.clipboard.writeText(text); event.target.textContent = 'コピーしました'; } catch { area.focus(); area.select(); event.target.textContent = '選びました。コピーしてください'; } } }, '指示をコピーする'),
           loadOne,
-          picture.kind === 'made' ? el('button', { class: 'ghost', type: 'button', onclick: () => { const made = { ...set.made }; delete made[key]; S.art.set = { ...set, made }; render(); } }, '絵を外す') : null,
+          picture.kind === 'made' ? el('button', { class: 'ghost', type: 'button', onclick: () => { const made = { ...set.made }; delete made[key]; changeSet({ ...set, made }); render(); } }, '絵を外す') : null,
           open)),
     ];
   }
