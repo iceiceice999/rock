@@ -1,4 +1,5 @@
 'use client';
+import { noahAccountLoginHref } from '@/lib/noah-navigation';
 import { noahManagementHref } from '@/lib/noah-management-routes';
 /* oxlint-disable next/no-html-link-for-pages -- Sites sign-in is a top-level gateway route. */
 
@@ -134,7 +135,7 @@ function httpsUrl(value: string) {
 }
 
 function SignIn({ returnTo }: { returnTo: string }) {
-  return <a className={styles.primary} href={`/signin-with-chatgpt?return_to=${encodeURIComponent(returnTo)}`} target="_top">サインインして続ける <ArrowRight size={16} /></a>;
+  return <Link className={styles.primary} href={noahAccountLoginHref(returnTo)}>Nöahアカウントでログイン <ArrowRight size={16} /></Link>;
 }
 
 function ErrorNotice({ error, returnTo }: { error: Error | null; returnTo: string }) {
@@ -162,7 +163,7 @@ export function MarketplacePurchase({ offer, mode, provider, compatible = true, 
     try {
       const result = await commerceRequest<{ url?: string; orderId: string; owned?: boolean; authorized?: boolean }>('checkout', { packageKey: offer.packageKey, offerRevision: offer.revision });
       if (result.owned || (provider === 'akira' && result.authorized)) {
-        window.location.assign(`/sky/purchases?order=${encodeURIComponent(result.orderId)}`);
+        window.location.assign(`/noah/purchases?order=${encodeURIComponent(result.orderId)}`);
         return;
       }
       const url = stripeUrl(result.url, 'checkout');
@@ -182,7 +183,7 @@ export function MarketplacePurchase({ offer, mode, provider, compatible = true, 
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
     <p className={styles.subtle}>{provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
     {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
-    <ErrorNotice error={error} returnTo="/sky/marketplace" />
+    <ErrorNotice error={error} returnTo={`/noah?package=${encodeURIComponent(offer.packageKey)}`} />
   </section>;
 }
 
@@ -292,7 +293,7 @@ export function SkyPurchases({ embedded = false }: { embedded?: boolean } = {}) 
   }, [orderId, canceled, refresh]);
   return <CommercePage embedded={embedded} title="購入履歴" description={data?.provider === 'akira' ? 'アキラ決済のテスト注文とAgentへの接続状況を確認できます。' : 'アキラ決済の注文ごとの支払いと領収書を確認できます。eSIMの設定を再開するには、購入した回線の「状態を確認」を押してください。'}>
     {canceled && <output className={styles.notice}>決済を途中で閉じました。支払いが必要な場合は、購入履歴から再開できます。</output>}
-    <ErrorNotice error={error || actionError} returnTo={embedded ? noahManagementHref('cloud', 'purchases') : '/noah/purchases'} />
+    <ErrorNotice error={error || actionError} returnTo={embedded ? noahManagementHref('cloud', 'purchases') : orderId ? `/noah/purchases?order=${encodeURIComponent(orderId)}` : '/noah/purchases'} />
     {loading && !data && <output className={styles.loading}>購入履歴を読み込んでいます…</output>}
     {data && <><TestMode mode={data.mode} />{!data.configured && <NotConfigured />}{data.purchases.length > 0 ? <div className={styles.orderList}>{data.purchases.map((order) => <OrderCard key={order.id} order={order} showEsim={data.provider !== 'akira'} busy={busyOrder !== null} onRefresh={() => void reconcile(order.id)} />)}</div> : data.configured && <section className={styles.empty}><ShoppingBag size={28} /><h2>購入したツールはまだありません</h2><p>気になるツールを選び、料金と利用条件を確認できます。</p><Link className={styles.primary} href="/noah/marketplace">マーケットを見る <ArrowRight size={16} /></Link></section>}</>}
     {error && !(error instanceof CommerceError && error.status === 401) && <button className={styles.secondary} disabled={loading} onClick={() => void refresh()} type="button">もう一度読み込む</button>}
@@ -389,7 +390,7 @@ export function OfferEditor({ item, offer, ready, onSave }: { item: Seller['pack
     </section>}
     <button className={styles.primary} type="submit" disabled={saving || reviewing || conflict || !validPrice || !ready || !item.installable}>{saving ? '保存中…' : reviewed ? '確認した最新版を基に再保存' : '販売条件を保存'} <ArrowRight size={16} /></button>
     {saved && <output className={styles.success}><Check size={16} />販売条件を保存しました。</output>}
-    <ErrorNotice error={error} returnTo="/sky/sell" />
+    <ErrorNotice error={error} returnTo="/noah/sell" />
   </form>;
 }
 
@@ -446,7 +447,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
   return <CommercePage embedded={embedded} title="ツールを販売する" description="アキラ決済の受取先を登録して販売価格を設定します。">
-    <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/sky/sell"} />
+    <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/noah/sell"} />
     {loading && !data && <output className={styles.loading}>販売設定を読み込んでいます…</output>}
     {data && <><TestMode mode={data.mode} />{!data.configured ? <NotConfigured /> : <>
       <section className={styles.panel} aria-labelledby="seller-account"><div className={styles.panelHeading}><div><h2 id="seller-account">売上の受取先</h2><p>{data.seller?.ready ? '登録済みです。ツールの販売を始められます。' : sandbox ? 'このアカウントにテスト用の受取先を登録します。' : data.seller?.connected ? 'Stripeで登録を完了すると、売上を受け取れます。' : 'Stripeで本人情報と銀行口座を一度だけ登録します。'}</p></div>{data.seller?.ready && <span className={styles.status} data-status="paid"><Check size={13} /> 登録済み</span>}</div>
@@ -461,7 +462,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     </>}
     {error && !(error instanceof CommerceError && error.status === 401) && <button className={styles.secondary} disabled={loading} onClick={() => void refresh()} type="button">もう一度読み込む</button>}
     <Dialog open={Boolean(refundOrder)} onOpenChange={(open) => { if (!open && !pending) setRefundOrder(null); }}>
-      {refundOrder && <DialogContent className={styles.refundDialog}><DialogTitle>{refundOrder.status === 'refund_pending' ? '返金手続きを再確認' : '購入者へ返金する'}</DialogTitle><DialogDescription>{refundOrder.name} · 注文 {refundOrder.id.slice(0, 8)} の{refundOrder.refundedMinor > 0 ? '未返金額' : '購入代金'} {commerceAmount(refundRemainingMinor, refundOrder.currency)} を返金します。{refundOrder.status === 'refund_pending' ? '開始済みの返金を確認し、未完了なら同じ手続きを再開します。' : '返金すると、この注文の利用権も終了します。'}</DialogDescription><ErrorNotice error={actionError} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/sky/sell"} /><div className={styles.actions}><button className={styles.secondary} type="button" disabled={pending} onClick={() => setRefundOrder(null)}>戻る</button><button className={styles.danger} type="button" disabled={pending} onClick={() => void refund()}>{pending ? '返金手続き中…' : refundOrder.status === 'refund_pending' ? '返金状況を確認して続ける' : `${commerceAmount(refundRemainingMinor, refundOrder.currency)}を返金する`}</button></div></DialogContent>}
+      {refundOrder && <DialogContent className={styles.refundDialog}><DialogTitle>{refundOrder.status === 'refund_pending' ? '返金手続きを再確認' : '購入者へ返金する'}</DialogTitle><DialogDescription>{refundOrder.name} · 注文 {refundOrder.id.slice(0, 8)} の{refundOrder.refundedMinor > 0 ? '未返金額' : '購入代金'} {commerceAmount(refundRemainingMinor, refundOrder.currency)} を返金します。{refundOrder.status === 'refund_pending' ? '開始済みの返金を確認し、未完了なら同じ手続きを再開します。' : '返金すると、この注文の利用権も終了します。'}</DialogDescription><ErrorNotice error={actionError} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/noah/sell"} /><div className={styles.actions}><button className={styles.secondary} type="button" disabled={pending} onClick={() => setRefundOrder(null)}>戻る</button><button className={styles.danger} type="button" disabled={pending} onClick={() => void refund()}>{pending ? '返金手続き中…' : refundOrder.status === 'refund_pending' ? '返金状況を確認して続ける' : `${commerceAmount(refundRemainingMinor, refundOrder.currency)}を返金する`}</button></div></DialogContent>}
     </Dialog>
   </CommercePage>;
 }

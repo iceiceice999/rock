@@ -24,20 +24,20 @@ const dismissed = new WeakSet<HTMLElement>();
 
 /* ---------- Agent の状態（ON・候補を出すか） ---------- */
 
-let state = { active: false, inline: false, automatic: false };
+let state = { active: false, inline: false, automatic: false, pageAutomatic: false };
 let stateAt = 0;
 async function refreshState(): Promise<void> {
   stateAt = Date.now();
   try {
     const reply = (await chrome.runtime.sendMessage({ type: 'noah:state' })) as typeof state | null;
-    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, automatic: !!reply.automatic };
+    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, automatic: !!reply.automatic, pageAutomatic: !!reply.pageAutomatic };
   } catch {
-    state = { active: false, inline: false, automatic: false };
+    state = { active: false, inline: false, automatic: false, pageAutomatic: false };
   }
 }
-void refreshState();
+void refreshState().then(startPageAutofill);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void refreshState();
+  if (!document.hidden) void refreshState().then(startPageAutofill);
 });
 
 /* ---------- 欄を読む ---------- */
@@ -98,7 +98,7 @@ async function offerFor(element: HTMLElement): Promise<void> {
   const field = snapshot.fields[index];
   const focused = classes[index];
   if (focused.kind !== 'fill' || !field.visible || field.value) return;
-  if (state.automatic && autofillTier(focused.key) === 'basic') return;
+  if ((state.automatic || state.pageAutomatic) && autofillTier(focused.key) === 'basic') return;
   const offer = (await chrome.runtime.sendMessage({ type: 'noah:preview', fields: withoutSecrets(snapshot, classes) }).catch(() => null)) as
     | { show: boolean; host?: string; basic?: number; waiting?: AutofillKey[] }
     | null;
@@ -116,6 +116,46 @@ async function offerFor(element: HTMLElement): Promise<void> {
     },
     dismiss: () => dismissed.add(root),
   });
+}
+
+const pageForms = new WeakSet<HTMLFormElement>();
+const pageRequests = new WeakSet<HTMLFormElement>();
+let pageObserver: MutationObserver | undefined;
+let pageTimer = 0;
+
+function startPageAutofill(): void {
+  if (!state.pageAutomatic) {
+    pageObserver?.disconnect();
+    pageObserver = undefined;
+    return;
+  }
+  if (!pageObserver) {
+    pageObserver = new MutationObserver(() => {
+      window.clearTimeout(pageTimer);
+      pageTimer = window.setTimeout(() => void fillPage(), 180);
+    });
+    pageObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  void fillPage();
+}
+
+async function fillPage(): Promise<void> {
+  if (!state.pageAutomatic || document.hidden) return;
+  // Pick a single actual form with a declared name, email, or telephone field.
+  // That keeps page load autofill away from search boxes and unrelated forms.
+  const form = Array.from(document.forms).find(candidate =>
+    Array.from(candidate.elements).some(element => element instanceof HTMLInputElement &&
+      /(?:^|\s)(?:name|given-name|family-name|email|tel)$/.test(element.autocomplete) && autofillVisible(element)));
+  if (!form || pageForms.has(form) || pageRequests.has(form)) return;
+  const snapshot = readAutofillForm(form);
+  pageRequests.add(form);
+  try {
+    const fills = await chrome.runtime.sendMessage({ type: 'noah:page-fill', fields: withoutSecrets(snapshot) }).catch(() => null);
+    if (document.hidden || !form.isConnected || !Array.isArray(fills)) return;
+    if (writeAutofillValues(snapshot, fills).length) pageForms.add(form);
+  } finally {
+    pageRequests.delete(form);
+  }
 }
 
 let tabKeyFrom: EventTarget | null = null;
