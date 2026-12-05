@@ -1,12 +1,25 @@
 import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { noahReleaseCoverUrl } from './noah-cover.ts';
 import { noahMarketplaceHref } from './noah-marketplace-view.ts';
+import { noahAssignedPinVideos } from './noah-assigned-pin-videos.ts';
+import { noahCharacterVideos } from './noah-character-videos.ts';
+import type { NoahPinVideo } from './noah-pin-video.ts';
 import type { StoredSkyToolPackage } from './sky-tool-package-store.ts';
 
 export type ProfileAgent = {
   id: string; name: string; summary: string; href: string;
-  cover?: { type: string; url: string }; published?: boolean;
+  cover?: { type: string; url: string }; published?: boolean; characterId?: string;
 };
+
+export function profileAgentCharacterId(agent: Pick<ProfileAgent, 'id' | 'characterId'>) {
+  return agent.characterId ?? /^dev\.noah-[a-f0-9]{16}\.agent-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(agent.id)?.[1] ?? agent.id;
+}
+
+export function profileAgentCharacterVideo(agent: Pick<ProfileAgent, 'id' | 'characterId' | 'cover'>, library: ReadonlyMap<string, NoahPinVideo> = noahCharacterVideos) {
+  if (agent.cover) return undefined;
+  const characterId = profileAgentCharacterId(agent);
+  return noahAssignedPinVideos.get(agent.id) ?? noahAssignedPinVideos.get(characterId) ?? library.get(agent.id) ?? library.get(characterId);
+}
 
 export function profilePublishedAgents(packages: readonly StoredSkyToolPackage[]): ProfileAgent[] {
   const seen = new Set<string>();

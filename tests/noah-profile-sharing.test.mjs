@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNoahProfileSharing } from '../lib/noah-profile-sharing.ts';
 import { createNoahProfileSharingApi } from '../lib/noah-profile-sharing-api.ts';
-import { profilePublishedAgents } from '../lib/noah-profile-agent-view.ts';
+import { profileAgentCharacterId, profileAgentCharacterVideo, profilePublishedAgents } from '../lib/noah-profile-agent-view.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 
 function bucketFixture() {
@@ -61,4 +61,18 @@ void test('profile cards show distinct published agent packages and point to the
     { ...agent, installable: false, manifest: { ...agent.manifest, id: 'private-agent' } },
     { ...agent, manifest: { id: 'tool-only', name: 'Tool' } }]);
   assert.deepEqual(result.map(({ id, href }) => ({ id, href })), [{ id: 'test-agent', href: '/noah?package=agent%402' }]);
+});
+
+void test('profile characters keep the same identity across uploads, publication and Eve', () => {
+  const id = 'ffee0033-4321-4000-8000-123456789012';
+  const published = { id: 'dev.noah-abcdef1234567890.agent-' + id };
+  const eve = { id: 'eve-' + id, characterId: id };
+  const video = { url: '/noah/characters/example.mp4', gif: '/noah/characters/example.gif' };
+  const library = new Map([[id, video]]);
+  assert.equal(profileAgentCharacterId(published), id);
+  assert.equal(profileAgentCharacterId(eve), id);
+  assert.equal(profileAgentCharacterVideo(published, library), video);
+  assert.equal(profileAgentCharacterVideo(eve, library), video);
+  assert.equal(profileAgentCharacterVideo({ ...published, cover: {type:'image/webp', url:'/cover.webp'} }, library), undefined);
+  assert.equal(profileAgentCharacterVideo(published, new Map()), undefined);
 });
