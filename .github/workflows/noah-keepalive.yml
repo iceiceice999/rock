@@ -1,12 +1,14 @@
 name: Noah availability keep-alive
 # 「利用可能」は、本番で仕事が成功してから 24 時間だけ付く。誰も使わない日も表示が実際と合うよう、
-# 仕事の入口を確かめた Agent（data/noah-reviewed-endpoints.json）を、1 日 1 回、決まった公開の入力で頼む。
+# 仕事の入口を確かめた Agent（data/noah-reviewed-endpoints.json）を、1 日 2 回、決まった公開の入力で頼む。
+# 1 日 1 回だと、24 時間の窓が次の回の直前に切れ、GitHub の予定の遅れ（数分〜1 時間ほど）の分だけ毎日表示が消える。
+# 12 時間ごとにすると、1 回が遅れても落ちても、残りの 1 回で窓がつながる。
 # 鍵は使わない。ブラウザだけの本人を 1 人作り、知らない人と同じ API を通す（scripts/noah-prod-keepalive.mjs）。
 on:
   workflow_dispatch:
   schedule:
-    # 毎日 21:12 UTC（日本の 06:12）。schedule は、このファイルが main に入ってから動く。
-    - cron: '12 21 * * *'
+    # 毎日 09:12 と 21:12 UTC（日本の 18:12 と 06:12）。schedule は、このファイルが main に入ってから動く。
+    - cron: '12 9,21 * * *'
 permissions:
   contents: read
 concurrency:

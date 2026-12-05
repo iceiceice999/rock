@@ -2,6 +2,8 @@
 
 [ココナラ型の継続収益とeSIM専用クラウドの実装設計](esim-recurring-work-implementation.md)は、無料試行の本人案件・運営案件から月締め、実回線の導入までを扱う。
 
+[みんなの計算の設計書](compute-pool-design.md)は、計算枠・おすそわけ・みんなのタンク・2台一致の検収と、eSIMの追加から余りを送るまでの動線をまとめる。調べた事と選ばなかった案は[調査と作り直しの報告](compute-pool-research-20261204.md)。
+
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
 
 11月28日版のPDFは[事業設計書](../assets/avokado-business-plan-20261128.pdf)・[フロントエンド仕様書](../assets/noah-business-frontend-spec-20261128.pdf)・[バックエンド仕様書](../assets/noah-business-backend-spec-20261128.pdf)・[ER図](../assets/noah-business-er-20261128.pdf)。eSIMの支払方法と定期便の比較は事業設計書20〜21ページ、対応するデータの関係はER図6〜7ページに掲載した。
@@ -99,5 +101,6 @@
 
 - [127: 786系列の接続と稼働表示](spec-127-live-agent-families.md)・[初回本番受入](acceptance-127-live-agent-families.md)
 - [146: 全エージェントの検査の結果（2026-12-04）](acceptance-146-agents-20261204.md)。道具の一覧 403 件を動かした結果、Hugging Face の 155 件の今の状態、「利用可能」の表示を保つ仕組み、残っている事
+- [154: 外で広く使われているエージェント 100 個の調べ（2026-12-04）](agent-usability-study-20261204.md)。困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個。公式の直し案 1 つ
 - [次世代設計の研究と発明案（見本帳と切替検収）](next-design-research-20261128.md)（2026-11-28。研究の報告で、中身は提案。実装仕様書ではない）
 - [Noahの監査と引き継ぎ](audit-20261204.md)（2026-12-04。本番を見た監査の全文、直した物、残り、確かめ方。PR #175）
