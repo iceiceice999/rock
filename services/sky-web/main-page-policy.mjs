@@ -40,7 +40,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/registration', '/noah/registration/browser', '/noah/publisher',
   '/noah/publish', '/noah/register', '/noah/developers',
   '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/shared-compute/embed', '/noah/free-cloud', '/noah/linux', '/noah/esim',
-  '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell', '/noah/account/login',
+  '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
@@ -68,7 +68,7 @@ export const MAIN_DISCOVERY_PATHS = [
 export const RETIRED_MAIN_EXACT_PATHS = [
   '/privacy', '/rockstaros/guide', '/settings/system',
   '/legal', '/connect/service', '/connect/done',
-  '/connect', '/account', '/noah/account',
+  '/connect', '/account', '/noah/account', '/noah/account/login',
   '/noah/guides/cowagent-mac', '/noah/goals/health', '/noah/coconala/agent',
   '/noah/my', '/os/eve/remix', '/os/eve',
 ];

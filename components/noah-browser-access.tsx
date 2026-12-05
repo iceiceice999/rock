@@ -21,7 +21,7 @@ function subscribeToConnection(update: () => void) {
 
 export default function NoahBrowserAccess({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const account = (pathname === '/noah/account' || pathname === '/noah/account/login');
+  const account = pathname === '/noah/account';
   const publicDetail = pathname === '/noah/discover/agent' || pathname === '/noah/ready/agent';
   const { t } = useNoahLocale();
   const [ready, setReady] = useState(false);
