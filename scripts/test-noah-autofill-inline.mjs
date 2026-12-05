@@ -170,6 +170,7 @@ try {
     const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, travelUrl);
     assert.ok(tabId);
     const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`, 390);
+    await popup.locator('#site-controls summary').click();
     await popup.locator('#auto-fill-site').check();
     await popup.locator('#auto-fill-site:enabled').waitFor();
     assert.deepEqual((await stored()).local.settings.autoFillOrigins, [origin]);
@@ -214,6 +215,7 @@ try {
     const extensionHost = new URL((await worker()).url()).host;
     const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, registration);
     const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`);
+    await popup.locator('#site-controls summary').click();
     await popup.locator('#page-auto-fill-site').check();
     await popup.locator('#page-auto-fill-site:enabled').waitFor();
     assert.deepEqual((await stored()).local.settings.pageAutoFillOrigins, [origin]);
