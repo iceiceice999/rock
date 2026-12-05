@@ -197,7 +197,6 @@
 }
 .publicPrimaryNav a:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
 .publicPrimaryNav a[aria-current="page"] { color: var(--noah-theme-text); }
-.gridMenuPanel .mobilePublicMenuLink { display: none; }
 .gridMenuPanel {
   inset: auto;
   inset-block-start: 66px;
@@ -315,7 +314,6 @@
 @media (max-width: 900px) {
   .publicPrimaryNav { display: none; }
   .gridTopbar[data-public-navigation] .gridBrand { margin-inline-end: auto; }
-  .gridMenuPanel .mobilePublicMenuLink { display: flex; }
   .gridTopbar[data-public-navigation] { padding-inline: 12px; }
 }
 @media(max-width:355px) { .gridBrand strong { display:none; } }
@@ -455,7 +453,7 @@
     cursor: pointer;
   }
   .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand { padding: 0; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 23px; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar .gridBrand strong { font-size: 27px; }
 }
 
 .gridSearchSlot { flex: 1 1 220px; min-width: 0; max-width: 340px; }
@@ -496,20 +494,7 @@
 }
 .gridSearch input::placeholder { color: var(--noah-theme-muted); }
 .gridSearch input:focus-visible { outline: none; }
-.gridTopbar[data-noah-view="landing"] .publicPrimaryNav a:not(:first-child) { display: none; }
-.gridTopbar[data-noah-view="landing"] .gridMenuPanel .mobilePublicMenuLink { display: flex; }
-
 @media (min-width: 601px) {
-  .gridTopbar[data-noah-view="landing"] {
-    max-width: 1136px;
-    min-height: 72px;
-    padding-inline: 8px;
-  }
-  .shell > .gridTopbar[data-noah-view="landing"] + .gridBody {
-    width: calc(100% - 32px);
-    max-width: 1136px;
-    padding: 16px 0 64px;
-  }
   .gridTopbar[data-noah-view="discover"] {
     min-height: 74px;
     padding-inline: clamp(16px, 2vw, 28px);
@@ -523,18 +508,14 @@
 }
 
 @media (max-width: 600px) {
-  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view] {
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="discover"] {
     min-height: calc(60px + var(--home-safe-top));
     padding-inline: 8px;
   }
-  .gridTopbar[data-noah-view] .gridSearchSlot { flex-basis: 140px; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="landing"] + .gridBody {
-    padding-inline: 12px;
-  }
-  .mobileHomeNav > a:first-child:not([aria-current]) {
-    color: var(--noah-theme-text);
-    background: var(--noah-theme-raised);
-  }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="discover"] .gridBrand strong { font-size: 23px; }
+  .gridTopbar[data-noah-view="discover"] .gridSearchSlot { flex-basis: 140px; }
+  .gridTopbar[data-noah-view="landing"] .publicPrimaryNav { display: flex; }
+  .gridTopbar[data-noah-view="landing"] .publicPrimaryNav a:not(:first-child) { display: none; }
 }
 
 @media (601px <= width <= 900px) {

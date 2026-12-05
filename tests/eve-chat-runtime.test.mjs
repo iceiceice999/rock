@@ -76,5 +76,8 @@ void test('stateless chat uses shared quota and deduplicates requests without pe
   assert.equal((await build(2, 'plan')).status, 409);
   releaseBuild();
   assert.deepEqual(await (await planning).json(), { id: id(2), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.' });
-  assert.deepEqual(buildModels, [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL]);
+  assert.equal((await build(3, 'extract', { buildModel: 'qwen3:4b' })).status, 400);
+  const manual = await build(4, 'extract', { buildModel: NOAH_CLOUD_REASONING_MODEL });
+  assert.deepEqual(await manual.json(), { id: id(4), model: NOAH_CLOUD_REASONING_MODEL, instructions: 'Use the supplied input.' });
+  assert.deepEqual(buildModels, [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_REASONING_MODEL]);
 });

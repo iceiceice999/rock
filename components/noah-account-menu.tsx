@@ -16,9 +16,10 @@ import styles from './noah-service-shell.module.css';
 
 const noahIcon = '/brand/noah-icon-v2.png';
 
-export function NoahAccountMenu({ profileHref, pathname, children }: {
+export function NoahAccountMenu({ profileHref, pathname, profileCurrent, children }: {
   profileHref: string;
   pathname: string;
+  profileCurrent?: boolean;
   children: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
@@ -77,7 +78,7 @@ export function NoahAccountMenu({ profileHref, pathname, children }: {
     </button>
     <div ref={panel} id={menuId} popover="auto" className={styles.gridMenuPanel}
       aria-label={t('アカウントメニュー')}>
-      <Link href={profileHref} prefetch={false} className={styles.accountIdentity}>
+      <Link href={profileHref} prefetch={false} className={styles.accountIdentity} aria-current={profileCurrent ? 'page' : undefined}>
         <AccountPhoto src={image} companion={isCompanion} />
         <span>
           {profile?.displayName && <strong dir="auto">{profile.displayName}</strong>}

@@ -4,12 +4,12 @@ import { InstallError } from './noah-source-fetch.mjs';
 
 const building = new WeakSet();
 
-export async function eveDeviceBuild(plan, manager, signal, infer = localModel) {
+export async function eveDeviceBuild(plan, manager, signal, infer = localModel, preferredModel) {
   if (building.has(manager)) throw new InstallError('このMacで別のAgentをビルド中です。', 409);
   building.add(manager);
   try {
     const inventory = await manager.list();
-    const model = eveDeviceBuildModels(plan).find(id =>
+    const model = eveDeviceBuildModels(plan, preferredModel).find(id =>
       inventory.some(row => row.id === id && row.prepared && row.state === 'ready'));
     if (!model) return null;
     const handle = await manager.acquire(model, signal);

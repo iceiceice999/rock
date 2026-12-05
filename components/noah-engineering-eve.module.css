@@ -67,3 +67,42 @@
 .attachment:has(input:focus-visible) { outline: 2px solid var(--noah-theme-link, #a44208); outline-offset: 3px; }
 
 .personalLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #a44208); text-decoration: underline; text-underline-offset: 3px; }
+
+.buildHead { padding-top: clamp(22px, 7vh, 80px); margin-bottom: clamp(16px, 3vh, 28px); }
+.buildHead h1 { margin: 4px 0 0; font-size: clamp(30px, 5vw, 56px); font-weight: 800; line-height: 1.16; }
+.buildHead p { font-size: clamp(14px, 1.5vw, 18px); }
+.buildComposer { width: min(100%, 920px); margin-inline: auto; gap: 12px; }
+.buildComposer textarea {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 8lh;
+  resize: none;
+  field-sizing: content;
+  padding: 10px 0;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.45;
+}
+.buildComposer textarea:focus-visible { outline: none; }
+.buildComposer textarea::placeholder { color: var(--noah-theme-muted, #726e70); }
+.buildComposer button { min-height: 44px; }
+.buildIntake { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.conversationField { min-width: 0; }
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.buildUtilities { margin: 18px auto 0; max-width: 920px; }
+.buildUtilities .eve { display: none; }
+.buildComposer button:is([data-eve-voice], [type="submit"]) { width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; }
+.buildComposer button[data-eve-voice] { background: var(--noah-theme-raised, #f2f2f6); }
+.buildComposer button[data-eve-voice][aria-pressed="true"] { background: var(--noah-theme-text, #202024); color: var(--noah-theme-panel, #fff); }
+.buildComposer button[type="submit"] { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
+.buildExamples button { border-radius: 999px; overflow-wrap: anywhere; }
+.buildUtilities { text-align: center; }
+.buildUtilities .toolbar { justify-content: center; }
+.buildModel { display: grid; gap: 5px; justify-items: start; margin: 16px 0; }
+.buildModel select { min-width: min(100%, 16rem); max-width: 100%; }
+.buildModel small { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }

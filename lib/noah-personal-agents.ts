@@ -5,7 +5,7 @@ import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-brows
 import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
-import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, readEveDeviceBuild, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
+import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
 
 type SavedPersonalPlan = PersonalPlan & {
@@ -69,20 +69,25 @@ export function createNoahPersonalAgentsApi(deps: {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
-      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
+      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
       const plan = evePersonalPlan(body.plan);
       if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
-      const deviceBuild = readEveDeviceBuild(body.deviceBuild, plan);
-      if (body.deviceBuild !== undefined && !deviceBuild) throw new NoahAgentError('このMacから届いたビルド結果を確認できません。');
+      const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;
+      const localModel = isEveLocalBuildModel(body.buildModel) ? body.buildModel : undefined;
+      if (body.buildModel !== undefined && !cloudModel && !localModel) throw new NoahAgentError('ビルド用LLMを選び直してください。');
+      const deviceBuild = readEveDeviceBuild(body.deviceBuild, localModel);
+      if (body.deviceBuild !== undefined && (!deviceBuild || cloudModel)) throw new NoahAgentError('このMacから届いたビルド結果を確認できません。');
       let record = await store.get(owner, body.id);
       if (!record) {
+        if (localModel && !deviceBuild) throw new NoahAgentError('指定した端末モデルでビルドできませんでした。', 409);
         await deps.authorizeBuild(owner);
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        const build = deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan);
+        const build = deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
         record = await store.create(owner, store.record(body.id, { ...plan, build }, plan.name), 32);
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
-      const { model: _model, build: _build, ...savedPlan } = record.noahAutomation.value;
+      const { model: _runtimeModel, build: savedBuild, ...savedPlan } = record.noahAutomation.value;
+      if ((cloudModel || localModel) && savedBuild?.model !== body.buildModel) throw new NoahAgentError('保存済みのビルドと指定したモデルが一致しません。', 409);
       if (JSON.stringify(savedPlan) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       return json({ ownerScope, agent: present(record) });
     } catch (error) {
@@ -94,8 +99,8 @@ export function createNoahPersonalAgentsApi(deps: {
   };
 }
 
-async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<Response>, owner: string, id: string, plan: PersonalPlan): Promise<{ model: NoahPersonalModel; instructions: string }> {
-  const response = await runtime({ action: 'eve-build', owner: await noahCloudDigest(owner), id, plan });
+async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<Response>, owner: string, id: string, plan: PersonalPlan, preferredModel?: EveCloudBuildModel): Promise<{ model: NoahPersonalModel; instructions: string }> {
+  const response = await runtime({ action: 'eve-build', owner: await noahCloudDigest(owner), id, plan, ...(preferredModel ? { buildModel: preferredModel } : {}) });
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 409) throw new NoahAgentError('このAgentはビルド中です。少し待ってからもう一度開いてください。', 409);
@@ -104,7 +109,7 @@ async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<
   }
   const result = await response.json() as { id?: unknown; model?: unknown; instructions?: unknown } | null;
   const instructions = eveBuildInstructions(result?.instructions);
-  const model = evePersonalBuildModel(plan);
+  const model = evePersonalBuildModel(plan, preferredModel);
   if (!instructions || result?.model !== model || result.id !== id) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
   return { model, instructions };
 }

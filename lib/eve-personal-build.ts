@@ -4,6 +4,18 @@ import { noahModel } from './noah-model-catalog.mjs';
 
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
+export const eveCloudBuildModels = [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL] as const;
+export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b'] as const;
+export type EveCloudBuildModel = typeof eveCloudBuildModels[number];
+export type EveLocalBuildModel = typeof eveLocalBuildModels[number];
+export type EveBuildModel = EveCloudBuildModel | EveLocalBuildModel;
+export function isEveCloudBuildModel(value: unknown): value is EveCloudBuildModel {
+  return eveCloudBuildModels.some(model => model === value);
+}
+export function isEveLocalBuildModel(value: unknown): value is EveLocalBuildModel {
+  return eveLocalBuildModels.some(model => model === value);
+}
+
 export type EveDeviceBuild = { source: 'device'; model: string; digest: string; instructions: string };
 
 export function evePersonalPlan(value: unknown): PersonalPlan | null {
@@ -15,7 +27,8 @@ export function evePersonalPlan(value: unknown): PersonalPlan | null {
   return plan ? { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })) } : null;
 }
 
-export function evePersonalBuildModel(plan: PersonalPlan) {
+export function evePersonalBuildModel(plan: PersonalPlan, preferredModel?: EveCloudBuildModel) {
+  if (preferredModel) return preferredModel;
   const workload = eveChatWorkload(plan);
   return workload === 'synthesize' || workload === 'plan' ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
 }
@@ -32,18 +45,29 @@ export function eveBuildMessages(plan: PersonalPlan) {
   ];
 }
 
-export function eveDeviceBuildModels(plan: PersonalPlan) {
+export function eveDeviceBuildModels(plan: PersonalPlan, preferredModel?: EveLocalBuildModel) {
+  if (preferredModel) return [preferredModel];
   return evePersonalBuildModel(plan) === NOAH_CLOUD_REASONING_MODEL
-    ? ['qwen3:4b', 'qwen2.5:1.5b']
-    : ['qwen2.5:1.5b', 'qwen3:4b'];
+    ? [eveLocalBuildModels[1], eveLocalBuildModels[0]]
+    : eveLocalBuildModels;
 }
 
-export function readEveDeviceBuild(value: unknown, plan: PersonalPlan): EveDeviceBuild | null {
+export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuildModel): EveDeviceBuild | null {
   const result = value as Partial<EveDeviceBuild> | null;
-  if (result?.source !== 'device' || typeof result.model !== 'string' || typeof result.digest !== 'string' ||
-      !eveDeviceBuildModels(plan).includes(result.model) || noahModel(result.model)?.digest !== result.digest) return null;
+  if (result?.source !== 'device' || !isEveLocalBuildModel(result.model) || typeof result.digest !== 'string' ||
+      (preferredModel && result.model !== preferredModel) || noahModel(result.model)?.digest !== result.digest) return null;
   const instructions = eveBuildInstructions(result.instructions);
   return instructions ? { source: 'device', model: result.model, digest: result.digest, instructions } : null;
+}
+
+/** A distinct choice creates a new build of the same design; retrying one choice keeps its ID. */
+export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel) {
+  if (!preferredModel) return designId;
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([designId, preferredModel]))));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes.slice(0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
 export function evePersonalReviewPlan(value: unknown): EveChatPlan | null {

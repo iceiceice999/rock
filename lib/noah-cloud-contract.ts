@@ -38,6 +38,16 @@ export const NOAH_CLOUD_PROFILES = {
   },
 } as const;
 export type NoahCloudProfile = keyof typeof NOAH_CLOUD_PROFILES;
+// Observed on 2026-12-05 with short requests and gpt-oss-20b. See the cloud service record.
+export const NOAH_CLOUD_TOKEN_SAMPLES: Partial<Record<NoahCloudProfile, Readonly<{
+  version: string; inputTokens: number; outputTokens: number;
+}>>> = {
+  time: { version: '2026.11.18', inputTokens: 1576, outputTokens: 313 },
+  thinking: { version: '2.2.0', inputTokens: 1418, outputTokens: 773 },
+  memory: { version: '2.2.1', inputTokens: 4042, outputTokens: 364 },
+  filesystem: { version: '2.4.0', inputTokens: 1968, outputTokens: 182 },
+  hermes: { version: '0.19.0', inputTokens: 8985, outputTokens: 203 },
+};
 export const NOAH_FREE_CLOUD_PROFILES: readonly NoahCloudProfile[] = ['memory', 'thinking', 'filesystem', 'time', 'boss', 'hermes'];
 export function noahCloudSupported(mode?: string): readonly NoahCloudProfile[] {
   return mode === 'free' ? NOAH_FREE_CLOUD_PROFILES : Object.keys(NOAH_CLOUD_PROFILES) as NoahCloudProfile[];

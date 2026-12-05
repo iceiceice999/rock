@@ -7,12 +7,12 @@ void test('header Agent search keeps its filters and the wish field opens a sepa
   for (const source of [undefined,'noah','github','']) {
     const pushed=[];
     const ui=screen({
-      search: source === undefined ? '' : `?collectionSource=${source}`,
+      search: source ? `?collectionSource=${source}` : '?view=discover',
       modules: {'next/navigation': {usePathname: () => '/noah', useRouter: () => ({push: href => pushed.push(href)})}, '@/lib/noah-surface': surface},
       hostElement: (tag, props) => tag === 'input' && props.name === 'q' ? { value: 'BeevR' } : null,
     });
     const shell=ui.mount('components/noah-shell.tsx',{mode:'public',children:null});
-    assert.equal(shell.find('header')[0].props['data-noah-view'], source ? 'discover' : 'landing');
+    assert.equal(shell.find('header')[0].props['data-noah-view'], 'discover');
     await shell.submit(shell.find('form').find(node => node.props.action === '/noah'));
     const discovery = new URL(ui.visits.at(-1), 'https://avoado.si');
     assert.equal(discovery.pathname, '/noah');

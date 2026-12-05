@@ -2,6 +2,13 @@
 
 - Noah の Agent のキャラクターを、合体を重ねて進化する合成獣にするための式と検査を足した（本人の指示 2026-12-05 19:05。画面には、まだつないでいない）。記録（働く単位・親の hash・眠っている単位。合体しても何も消えず、血の割合の合計はいつも 1）`lib/noah-genome.ts`、姿（十二支の 12 の科・107 種。体を 12 の部位に分け、血の割合で配る。12 までの親は全部が姿に出る。3 代目は 2 代目と同じにならない）`lib/noah-creature-dex.ts`・`lib/noah-creature.ts`・`lib/noah-creature-svg.ts`、成長と評価（確かめた実績だけで、レベル・能力値・理論値・飾り。珍しさ。不動産の収益還元法と同じ形の、試算の評価額）`lib/noah-agent-worth.ts`、今ある系統の記録からの作り方 `lib/noah-genome-lineage.ts`。検査は `tests/noah-genome.test.mjs`・`tests/noah-creature.test.mjs`・`tests/noah-agent-worth.test.mjs`・`tests/noah-genome-lineage.test.mjs`（36 件）。設計と、参考にした物・本人が決める事 12 個は `docs/noah/agent-genome.md`。弁護士と税理士への質問を 4 つ足した（`docs/noah/legal-questions.md` の Q30〜Q33）。次の作業は task 190（画面）・191（台帳）・192（成長）・193（評価額。公開は専門家の答えの後）。本番への公開は、していない（[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
 - Noah の Agent に、分野ごとの種族（11）の顔を付けた。家系図（Agent の詳細と組み合わせの詳細の下）に、親・この Agent・子・孫の顔と「種族・何代目」、体と頭をどの親から受け継いだか、同じ混ざり方の数、更新の数を出す。一覧のカードの小さな顔も種族の顔にした（Noah の小さな Agent と Eve の顔は変えていない）。`lib/noah-species.ts`・`lib/noah-lineage-cast.ts`・`components/noah-agent-lineage.tsx`・`tests/noah-species.test.mjs`、設計は `docs/noah/agent-species.md`。手元の本番用ビルドを 390px・1280px で開き、日本語・英語・アラビア語・ホワイトモードで、はみ出し 0・44px より小さい押す所 0・画面の誤り 0 を確かめた。本番（avoado.si）への公開と本番での確かめは、していない（task 149 の第 2 段、[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
+- Eveのビルド入口をトラと音声・文章入力の画面に変更し、4つの作者向け操作をAgent作成後に移動。ビルド用LLMに自動選択と手動指定を追加（task 130、mainへ直接反映）。
+
+- Noahのロゴで開くホームをガイドと特集のある公開ストアの構成に戻し、「探す」の縦長カード一覧を維持（task 175、mainへ直接反映）。
+
+- NoahのクラウドAgentで、依頼前にAgent別のトークン消費の目安、依頼後に入力と出力の計上値を表示（task 125、mainへ直接反映）。
+- 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態。#243 まで）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 126・160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
+- Noahの公開ページは、ホーム・プロフィールを含めてアカウントメニューの項目と順序を揃える（task 140、mainへ直接反映）。
 - Sky の Akira 接続・デモ・購入試験にある固定値4件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した。共通 Agent 詳細の関連欄とアイコンに合わせて既存試験を更新した（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。
 - ChromeのNöahロゴの一括管理が、ブラウザに保存された本人のセッションでも使えるようにする（task 157、mainへ直接反映）。
 - 接続済み・取り込み済み・配布版を含むNoahのAgent詳細を、公開・Eve作成のAgentと共通の構成に統一（task 130、mainへ直接反映）。
@@ -119,7 +126,7 @@
 - Noahの分類の誤りを直した。成人のADHDの自己チェックのAgentが「成人向け創作・会話」の札・18歳の区切り・「エロ系」の検索に入っていた（Codexのチャット47）。年齢の意味（成人のADHD・成人式・成人病・성인 ADHD・adultos mayores）と版の番号（Node 18+）を外し、大人を対象にした医療・健康・発達の話を性的な中身と分けて決める1つの決まりを`lib/noah-adult.ts`に置き、収集機・区切り・検索・R2に残る古い札の読み直し（`parseCollectionSnapshot`。#196の日本語の1行も残す）で使う。12-05の本番の3,894件で、札8→5件・区切り39→36件・「エロ系」の検索18→15件（変わるのは3件だけ）（[PR #227](https://github.com/iceiceice999/rock/pull/227)）。
 - Noahの自動の投稿の収集が11-27〜12-04に毎回「受理0・却下0」だった理由を、Actionsの記録（#87〜#181）と公開のAPIで特定した（クラウドの収集機はX・Reddit・Blueskyを読んでおらず、Macの読み取りはXのログインの画面とRedditの自動の読み取りの拒否で1件も渡せていなかった）。指示書160の問い9の既定案bで、Blueskyの公開の検索をクラウドの収集機で読み（`--bluesky`）、XとRedditは自動では読まない。出所ごとの毎日の記録（件数と落とした理由）を実行の要約に出し、新しく載った物が0件の日が2日続いたら失敗にする（`scripts/noah-collector-feeds.mjs`・`scripts/noah-collector-daily.mjs`・`tests/noah-collector-posts.test.mjs`、task 125、[PR #222](https://github.com/iceiceice999/rock/pull/222)）。
 
-- Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（PR 番号は作成後に記入）。
+- Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（[PR #218](https://github.com/iceiceice999/rock/pull/218)）。
 - Noah 意図マッチ（Ask 入口）の参照実装と統合方針を足した。本人が Noah に預けた言葉から負（topic）を読み、棚のエージェントを理由つきで出す決定論のマッチャ（`lib/noah-intent-match.ts`）と、学習を棚に入れず個人化フィードに限る方針（`docs/noah/intent-match.md`）。棚（`lib/noah-shelf.ts`）のランキングには触れていない。（[PR #217](https://github.com/iceiceice999/rock/pull/217)）
 - みんなの計算: ブラウザーで参加した端末を次の参加でも使い、やめても登録と実績が残るようにした（「提供を停止」で終える）。本文が読めない応答は失敗として扱う。task 一覧で2つあった task 156 の行を、新しい状態の1行にまとめた（`components/noah-compute-pool.tsx`・`lib/noah-compute-pool-browser.ts`・`codex/tasks/00-index.md`、[PR #219](https://github.com/iceiceice999/rock/pull/219)）。
 - Noah の願いの入口の task を、157（どこでも自動入力）と番号がぶつかったため 171 に変えた（`codex/tasks/171-noah-wish-home.md`、PR #192）

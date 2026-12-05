@@ -48,7 +48,9 @@ void test('Eve chooses among prepared Ollama models, verifies the pinned handle 
   const plan = { ...buildPlan, workload: 'plan' };
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
   assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'released']);
+  assert.equal(await eveDeviceBuild(plan, manager, signal, infer, 'qwen3:4b'), null);
   models = models.map(row => ({ ...row, prepared: true }));
+  assert.equal((await eveDeviceBuild(plan, manager, signal, infer, 'qwen2.5:1.5b')).model, 'qwen2.5:1.5b');
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen3:4b');
   assert.equal((await eveDeviceBuild({ ...plan, workload: 'extract' }, manager, signal, infer)).model, 'qwen2.5:1.5b');
   models = models.filter(row => row.unfiltered || row.derivedFrom);
