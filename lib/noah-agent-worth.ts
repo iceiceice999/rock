@@ -198,9 +198,10 @@ export type NoahTheory = { sure: number; minutes: number; costYen: number; owner
  * 理論値。部品の実績から出る上限。
  * たしかさ: 全部の工程が通って初めて合格なので、部品のたしかさの掛け算より上には行けない。
  * 時間・費用・手間: 順に動かすので、部品の合計より下には行けない。
+ * 実績のある部品が 1 つも無い時は、出さない（null）。実績の無い部品は、一番良い場合として数える（上限であることは変わらない）。
  */
 export function noahTheory(steps: readonly NoahStepRecord[]): NoahTheory | null {
-  if (!steps.length) return null;
+  if (!steps.some((step) => step.sure !== undefined || step.minutes !== undefined || step.costYen !== undefined || step.ownerMinutes !== undefined)) return null;
   return {
     sure: steps.reduce((product, step) => product * clamp(step.sure ?? 1, 0, 1), 1),
     minutes: steps.reduce((sum, step) => sum + Math.max(0, step.minutes ?? 0), 0),

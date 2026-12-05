@@ -399,7 +399,7 @@ function drawWorn(gear: NoahGear, look: Look, frame: Frame): string {
   let out = '';
   const medalAt = look.plan === 'upright' ? [cx - 1, cy - ry * 0.42] : [hx + r * 0.1, hy + r * 1.02];
   if (gear.scarf) {
-    const color = ['', '#2bb3f0', '#e5372d', '#8a5cd6'][gear.scarf];
+    const color = ['', '#2bb3f0', '#e5372d', '#1e63d6'][gear.scarf];
     out += shape(`M${f(hx - r * 0.8)} ${f(hy + r * 0.66)}Q${f(hx)} ${f(hy + r * 1.22)} ${f(hx + r * 0.8)} ${f(hy + r * 0.66)}L${f(hx + r * 0.72)} ${f(hy + r * 0.96)}Q${f(hx)} ${f(hy + r * 1.5)} ${f(hx - r * 0.72)} ${f(hy + r * 0.96)}Z`, color)
       + shape(`M${f(hx + r * 0.36)} ${f(hy + r * 1.04)}l5.5 8.5l-5.5 -1.2l-3 3.2z`, color);
   }

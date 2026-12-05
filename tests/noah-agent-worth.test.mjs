@@ -101,6 +101,7 @@ void test('能力値は 6 つ。理論値は、部品の実績から出る上限
   near(by.lasting.score, 36.24, 0.01);
   assert.equal(by.outcome.value, 30_000);
   assert.equal(noahTheory([]), null);
+  assert.equal(noahTheory([{}, {}]), null, '実績のある部品が 1 つも無い時は、理論値を出さない');
   // 記録が無い個体は、全部 0 点で、値は「無し」。
   for (const stat of noahStats(NOAH_RECORD_EMPTY)) { assert.equal(stat.value, null); assert.equal(stat.score, 0); assert.equal(stat.theory, null); }
 });
