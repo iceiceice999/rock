@@ -1,6 +1,7 @@
 ## 2026-12-05
 
 - Noah の棚: Eve の組み方（task 126 の 3.1）を決まった手順にした。仕事の型 9 つの枠に、本番の一覧（494 系列）の道具を、語の一致・成果が返った人数・押すだけ・札のつながりの順で当て、下書き 9 枚（2 工程以上 4 枚）を `data/noah-shelf-eve-packages.json` に置いた。最初のカード 17 枚のうち本番にある Agent は 2 枚だけと分かった（`lib/noah-shelf-assembly.ts`、[spec-110 の 19 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
+- NoahのタイムラインのPC表示も、表紙の高さが異なるカードを詰めた一覧に調整。1280pxで5列（task 140、mainへ直接反映）。
 - Noahのスマホ版ホームを縦長カードの2列にし、ホーム・検索・保存を下部に配置。1枚表示は一覧の表示設定から開ける（task 129、mainへ直接反映）。
 - Noahのプロフィールと共有カードの囲みを外し、写真と表紙が続いて見える配置にした（task 150、mainへ直接反映）。
 - `npm run mcp:package:check` を、ZIP の圧縮後のバイトではなく中身（名前・日時・属性・圧縮の種類・ファイルの中身）で比べる形にした（`scripts/package-sky-mcp.py`）。zlib の実装（Mac の zlib・Linux の zlib-ng）で圧縮後のバイトが変わり、どこで作り直しても CI と合わなかったため。ZIP の中身は今の source と一致

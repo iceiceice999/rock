@@ -114,7 +114,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
         ? [base, '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     for (const href of destinations) assert.equal(urls.filter(url=>url===href).length,1,`${pathname} → ${href}`);
-    const mobileHome = mode === 'public' && pathname === '/noah';
+    const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     assert.equal(shell.find('nav').length, mobileHome ? 2 : 1, pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
