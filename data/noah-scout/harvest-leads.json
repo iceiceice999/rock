@@ -2,13 +2,13 @@
   "schema": "noah-scout-leads/1",
   "leads": [
     {
-      "project": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
+      "project": "https://www.npmjs.com/package/@modelcontextprotocol/server-sequential-thinking",
       "foundAt": "2026-12-05T08:51:41Z",
       "readBy": "Harvest Gate · Codex（npm 2.2.0の公開provenance、上流v2.5.0のソースと利用条件を照合）",
       "understanding": {
         "name": "MCP Sequential Thinking",
         "maker": "Model Context Protocol",
-        "summary": "複雑な課題の考えを順番に記録し、以前の考えの修正や別案への分岐を扱うMCPサーバー。 利用条件: MIT（配布元README）・上流のLICENSE参照。静的検査済み。動作は未確認。",
+        "summary": "複雑な課題の考えを順番に記録し、以前の考えの修正や別案への分岐を扱うMCPサーバー。 利用条件: Apache-2.0 / MIT（上流LICENSE）。Harvest Gateで静的検査済み。",
         "page": "https://github.com/modelcontextprotocol/servers/tree/v2.5.0/src/sequentialthinking"
       }
     }

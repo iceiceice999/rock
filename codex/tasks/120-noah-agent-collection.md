@@ -126,3 +126,5 @@ PR: [iceiceice999/rock #7](https://github.com/iceiceice999/rock/pull/7)。Chrome
 ## Harvest Gateの審査済み紹介（2026-12-05）
 
 公開ウェブ、コミュニティ、公開Tor v3 の出どころを持つ手元の配布物を静的検査する。配布元と権利の根拠を確認し、同じ内容と説明に対する運営の承認がある紹介だけを `data/noah-scout/harvest-leads.json` に出せる。収集機が既存の「Noahが読んだ」欄へ合流させる。手順は [Harvest取り込み](../../scripts/noah-harvest/INTAKE.md)。
+
+MCP Sequential Thinkingは公式npmパッケージのURLで照合する。GitHubの共有リポジトリと区別し、上流v2.5.0のソースを出典に残す。Noahは既存の許可済みプロファイルで公式2.2.0を実行する。公開データの回帰検査は `tests/noah-project.test.mjs`。

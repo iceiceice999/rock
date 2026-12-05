@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createNoahProjectApi, noahProjectDetail, withNoahCloudAvailability } from '../lib/noah-project-api.ts';
 import { selectNoahDirectory } from '../lib/noah-agent-directory.ts';
+import { noahCloudEntry } from '../lib/noah-cloud-api.ts';
+import { scoutFileItems } from '../scripts/noah-collector-social.mjs';
 import { NOAH_FREE_CLOUD_PROFILES, NOAH_CLOUD_PROFILES } from '../lib/noah-cloud-contract.ts';
 import { noahCardHref } from '../lib/noah-project-view.ts';
 const id=`project-${'a'.repeat(64)}`;
@@ -19,6 +22,23 @@ void test('deployed official CLI profiles appear in connectable search without i
   assert.equal(memory.card.run,'phone');assert.deepEqual(memory.families,[]);
   assert.equal(memory.card.feedbackId,rows[0].card.feedbackId);assert.equal(noahCardHref(memory.card),noahCardHref(rows[0].card));
   assert.deepEqual(rows,before,'availability must not mutate the source cards or their saved identities');
+});
+void test('the Harvest Sequential Thinking card connects to the pinned official cloud profile',()=>{
+  const data=JSON.parse(readFileSync(new URL('../data/noah-scout/harvest-leads.json',import.meta.url),'utf8'));
+  const lead=data.leads.find(item=>item.understanding.name==='MCP Sequential Thinking');
+  assert.ok(lead);
+  const {items,rejected}=scoutFileItems({schema:data.schema,leads:[lead]},Date.parse(lead.foundAt)+1000);
+  assert.deepEqual(rejected,{});
+  assert.equal(items.length,1);
+  const item=items[0];
+  assert.equal(item.sourceUrl,'https://github.com/modelcontextprotocol/servers/tree/v2.5.0/src/sequentialthinking');
+  const base=entry(item.url);
+  const row={...base,card:{...base.card,name:item.name,summary:item.summary,sources:[item]}};
+  assert.equal(noahProjectDetail(row,false).connection.kind,'setup');
+  const visible=withNoahCloudAvailability([row],true,NOAH_FREE_CLOUD_PROFILES)[0];
+  assert.equal(visible.card.run,'phone');
+  assert.deepEqual(noahProjectDetail(visible,true).connection,{kind:'cloud',profile:'thinking',providerFamilyId:null});
+  assert.equal(noahCloudEntry(visible),'thinking');
 });
 void test('disabled, unsupported and lookalike CLI entries stay out of connectable search',()=>{
   const rows=[entry('https://hub.docker.com/r/mcp/memory'),entry('https://github.com/NousResearch/hermes-agent'),entry('https://hub.docker.com/r/other/memory'),entry('https://github.com/modelcontextprotocol/servers')];
