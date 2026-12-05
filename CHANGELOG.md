@@ -1,4 +1,5 @@
 ## 2026-12-05
+- 模擬eSIMの開通から、同じ利用者がNoahにサインインして参加端末2台の検収済み成果を受け取る試験を追加（task 11、mainへ直接反映）。
 - Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
 
 - Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
