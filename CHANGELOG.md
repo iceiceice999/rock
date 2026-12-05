@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- NoahのクラウドAgentで、依頼前にAgent別のトークン消費の目安、依頼後に入力と出力の計上値を表示（task 125、mainへ直接反映）。
 - 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態。#243 まで）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 126・160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
 - Noahの公開ページは、ホーム・プロフィールを含めてアカウントメニューの項目と順序を揃える（task 140、mainへ直接反映）。
 - Sky の Akira 接続・デモ・購入試験にある固定値4件を、`tests/sky-commerce.test.mjs` のパスと値が完全に一致する場合だけ SPIDER の例外に加えた。出所の記録と回帰試験を追加し、`spider.yml` が読むルールを検証対象のコミットに固定した。共通 Agent 詳細の関連欄とアイコンに合わせて既存試験を更新した（[PR #243](https://github.com/iceiceice999/rock/pull/243)）。

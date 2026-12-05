@@ -16,3 +16,7 @@
 .offline,.advanced{display:block;margin:12px 0;padding:10px 14px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:12px;background:var(--noah-theme-raised, #fff1e2);font-size:14px;line-height:1.7}
 .stage{margin:4px 0 0;font-size:13px;color:var(--noah-theme-muted, #706979);font-variant-numeric:tabular-nums}
 .history article[data-noah-cloud-queued]{border-top-style:dashed}
+
+.tokenGuide{margin:16px 0;padding:12px 14px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:12px}
+.tokenGuide p{margin:0}
+.tokenGuide p+p{margin-top:4px}
