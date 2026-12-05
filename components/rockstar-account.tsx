@@ -8,7 +8,7 @@ import { noahHaptic } from '@/lib/noah-haptics';
 import { noahAccountLoginHref, noahReturnPath } from '@/lib/noah-navigation';
 /* oxlint-disable next/no-html-link-for-pages -- Legacy identity recovery uses top-level navigation. */
 /* oxlint-disable next/no-img-element -- Existing static company mark. */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createPasskey, getPasskeyAssertion } from '@/lib/passkey-browser';
 import { resetAccountHandoffs } from '@/lib/account-handoff';
@@ -65,7 +65,7 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [complete, setComplete] = useState(false);
-  async function refresh() {
+  const refresh = useCallback(async () => {
     const response = await fetch(accessEndpoint, { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) throw new Error('AUTH_UNAVAILABLE');
     const value = await response.json() as Access;
@@ -73,11 +73,11 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
     setAccess(value);
     if (value.signedIn) setMode('add');
     if (value.passwordLogin) setHandle(value.passwordLogin.handle);
-  }
+  }, [accessEndpoint]);
   useEffect(() => {
     const timer = window.setTimeout(() => { void refresh().catch(() => setError('接続を確認できません。ページを更新してください。')); }, 0);
     return () => window.clearTimeout(timer);
-  }, [accessEndpoint]);
+  }, [refresh]);
   const signedIn = access?.signedIn === true;
   const showChoices = choosing && !signedIn;
   const configured = Boolean(access?.passwordLogin);
