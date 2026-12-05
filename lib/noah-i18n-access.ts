@@ -1,5 +1,10 @@
 export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   'プロフィールを編集': ['Edit profile', '编辑个人资料', '프로필 편집', 'Editar perfil', 'تعديل الملف الشخصي'],
+  '作成したAgent': ['Created agents', '已创建的 Agent', '만든 Agent', 'Agentes creados', 'الوكلاء الذين أنشأتهم'],
+  '作成したAgentがここに並びます。': ['Agents you create will appear here.', '你创建的 Agent 会显示在这里。', '만든 Agent가 여기에 표시됩니다.', 'Los agentes que crees aparecerán aquí.', 'ستظهر هنا الوكلاء الذين تنشئهم.'],
+  '作成したAgentを読み込めませんでした。': ['Your agents could not be loaded.', '无法加载你创建的 Agent。', '만든 Agent를 불러오지 못했습니다.', 'No se pudieron cargar tus agentes.', 'تعذّر تحميل الوكلاء الذين أنشأتهم.'],
+  '自分だけに表示': ['Only visible to you', '仅自己可见', '나에게만 표시', 'Solo visible para ti', 'مرئي لك فقط'],
+  '掲載中': ['Published', '已发布', '게시 중', 'Publicado', 'منشور'],
   'プロフィール画像': ['Profile image', '头像', '프로필 이미지', 'Imagen de perfil', 'صورة الملف الشخصي'],
   '画像を削除': ['Remove image', '移除图片', '이미지 삭제', 'Quitar imagen', 'إزالة الصورة'],
   '10 MB以下のJPEG・PNG・WebPを選んでください。': ['Choose a JPEG, PNG, or WebP image up to 10 MB.', '请选择不超过 10 MB 的 JPEG、PNG 或 WebP 图片。', '10 MB 이하의 JPEG, PNG 또는 WebP 이미지를 선택하세요.', 'Elige una imagen JPEG, PNG o WebP de hasta 10 MB.', 'اختر صورة JPEG أو PNG أو WebP بحجم لا يتجاوز 10 ميغابايت.'],

@@ -19,6 +19,7 @@ import NoahLoading from './noah-loading';
 import NoahContractLinks from './noah-contract-links';
 import NoahCompanionProfile from './noah-companion-profile';
 import NoahProfileAppearance from './noah-profile-appearance';
+import NoahProfileAgents from './noah-profile-agents';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
 export default function NoahProfile({ fromCompanion = false }: { fromCompanion?: boolean } = {}){
@@ -84,6 +85,7 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
     {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
+    {state.profile && <NoahProfileAgents key={state.profile.ownerScope} ownerScope={state.profile.ownerScope} />}
   </main>;
 }
 
