@@ -140,7 +140,8 @@ void test('スマホで参加する: 答えはスマホで。計算は、みん�
   assert.match(page.text(), /みんなの計算に登録した端末: 2 台/);
   assert.match(page.text(), /「このブラウザーで参加する」/);
   assert.match(page.text(), /iPhoneも同じです/);
-  assert.match(page.text(), /持ち主の違う端末の結果が一致した物だけ/);
+  assert.match(page.text(), /みんなの計算の検収で採用された結果だけを数えます/);
+  assert.match(page.text(), /1台しか返さなかった時は、クラウドの参照計算と同じ結果が採用されます/);
   assert.ok(page.find('a').some((node) => node.props.href === '/noah/shared-compute'));
   assert.ok(page.find('a').some((node) => node.props.href === '/noah/manage/share?view=join'));
   const english = mount({ get: openView({ devices: 0 }) }, { screenView: 'phone', locale: 'en' });

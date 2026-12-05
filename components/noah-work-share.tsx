@@ -169,7 +169,7 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
             <legend>{t('参加する前に読んでください')}</legend>
             <ul>
               <li>{t('依頼者が「参加者に見せてよい」と答えた資料だけを見ます。個人情報や秘密を含む仕事は回しません。')}</li>
-              <li>{t('答えと端末の計算の結果は、仕事ごとに記録します。計算は、みんなの計算の検収（持ち主の違う端末の結果の一致）に通った物だけを数えます。')}</li>
+              <li>{t('答えと端末の計算の結果は、仕事ごとに記録します。計算は、みんなの計算の検収に通った物だけを数えます（持ち主の違う端末の結果が一致した物か、クラウドの参照計算と同じだった物）。')}</li>
               <li>{t('配給（お金や品物）への反映は、配り方の決め事が決まるまで行いません。今は、貢献の記録だけです。')}</li>
             </ul>
             <label className={styles.check}><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t('読んで同意しました')}</label>
@@ -219,7 +219,7 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
         <h2>{t('端末の計算は、みんなの計算に登録した端末が引き受けます')}</h2>
         <p>{t('スマホとパソコンは、みんなの計算の画面で「このブラウザーで参加する」を押すと、その画面を開いて見えている間だけ計算します（充電中で、Wi-Fiなどにつながっている時）。iPhoneも同じです。')}</p>
         <p>{t('MacとLinuxは、参加プログラムを使うと、画面を閉じても動きます。Androidのアプリの新しい手順は、まだです（今はブラウザーで参加します）。')}</p>
-        <p>{t('計算は、持ち主の違う端末の結果が一致した物だけを数えます。端末の電気代と通信は、参加する人の負担です。')}</p>
+        <p>{t('計算は、みんなの計算の検収で採用された結果だけを数えます。持ち主の違う端末の結果が一致すると、採用されます。結果が食い違った時や、1台しか返さなかった時は、クラウドの参照計算と同じ結果が採用されます。端末の電気代と通信は、参加する人の負担です。')}</p>
         <p className={styles.count}>{t('みんなの計算に登録した端末: {count} 台', { count: state.devices ?? 0 })}</p>
         <div className={unified.actions}><Link className={unified.primary} href="/noah/shared-compute">{t('みんなの計算の画面で端末を登録する')}</Link></div>
       </section>
