@@ -1,4 +1,6 @@
 export const NOAH_ENGINEERING_EVE_MESSAGES = {
+  'コンテストに参加しませんか？': ['Would you like to enter a contest?', '想参加比赛吗？', '콘테스트에 참여해 보시겠어요?', '¿Te gustaría participar en un concurso?', 'هل تودّ المشاركة في مسابقة؟'],
+  'コンテストを見る': ['View contests', '查看比赛', '콘테스트 보기', 'Ver concursos', 'عرض المسابقات'],
   '作業を選ぶ': ['Choose an action', '选择操作', '작업 선택', 'Elegir una acción', 'اختر إجراءً'],
   '組み合わせ例': ['Example combinations', '组合示例', '조합 예시', 'Ejemplos de combinaciones', 'أمثلة على التركيبات'],
   '最初に渡すもの': ['Starting input', '最初的输入', '처음에 전달할 자료', 'Material inicial', 'المدخلات الأولى'],

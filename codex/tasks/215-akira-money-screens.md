@@ -1,6 +1,6 @@
-# 195 — アキラ決済: 「お金」の画面・買う前の確かめ・運営の画面
+# 215 — アキラ決済: 「お金」の画面・買う前の確かめ・運営の画面
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 192](192-akira-instant-purchase.md)・[193](193-akira-stripe-collection.md)・[194](194-akira-payout.md)。決済会社のテスト環境は要りません（画面は、入口の答えを出すだけです）。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 212](212-akira-instant-purchase.md)・[213](213-akira-stripe-collection.md)・[214](214-akira-payout.md)。決済会社のテスト環境は要りません（画面は、入口の答えを出すだけです）。
 
 ## 目的
 
@@ -41,7 +41,7 @@
    - `me.unpaidMinor`: まだ入金になっていない額（`unpaid()` の答え）。
    - `me.usageThisMonthMinor`: 今の月の、使った分の合計（`usageOf()` の答え。月の上限と比べる数）。
    - `me.payoutMinMinor`: その利用者が決めた最低額（無ければ `null`）。
-   - `me.payoutAgreed`・`me.payoutQuote`: [task 194](194-akira-payout.md) の手順 4 が返す物（払い出しの実費への同意があるか。今の残高を払い出した時の、額・実費・届く額）。
+   - `me.payoutAgreed`・`me.payoutQuote`: [task 214](214-akira-payout.md) の手順 4 が返す物（払い出しの実費への同意があるか。今の残高を払い出した時の、額・実費・届く額）。
    - `payoutOpen`: 払い出しが開いているか。
 2. 管理の中に「お金」を足す。
    1. `lib/noah-management-routes.ts`: 型 `NoahOwnerManagementView` の最後に `| 'money'` を足す。`noahOwnerManagementView` の最初の行を `if (view === 'profile' || view === 'revenue' || view === 'money') return view;` にする。**`noahOwnerManagementItems` には足さない**（足すと、閉の時もタブが出て、今と見え方が変わるため）。
@@ -63,7 +63,7 @@
    | 8 | 売上（自分が作者の時だけ） | `?sales=<月>` の行（Agent の名前・売れた額・Noah の分・決済の実費・受け取る額）。買った人の名前は出さない | 月を選ぶ |
 
    - 状態の言葉は、表にして 1 か所に置く。明細: `open`「支払い待ち」・`collecting`「確認中」・`paid`「支払い済み」・`past_due`「支払いが必要」・`void`「取り消し」。払い出し: `pending`「振込待ち」・`requested`「送金中」・`paid`「振込済み」・`failed`「やり直し待ち」・`held`「保留」・`unknown`「確認中」。
-   - 同意の文（支払い方法の登録）は、次の 5 つを必ず含める。数は、`limits` から入れる。文の正式な形は、本人が決める（[task 198](198-akira-go-live.md) の紙）。この作業票では、この 5 つを短い文で書き、文の版は `limits.payerTerms` を使う。
+   - 同意の文（支払い方法の登録）は、次の 5 つを必ず含める。数は、`limits` から入れる。文の正式な形は、本人が決める（[task 218](218-akira-go-live.md) の紙）。この作業票では、この 5 つを短い文で書き、文の版は `limits.payerTerms` を使う。
      1. 何に使うか: 「Noah の利用料を、後払いで請求します。」
      2. いつ請求するか: 「まだ払っていない額が 1,000 円に届いた時と、月の終わりに、登録したカードへ請求します。」（1,000 は `limits.thresholdMinor`）
      3. 月の上限: 「この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。」
@@ -79,7 +79,7 @@
    - `me.restricted` が真の時は、一番上に「支払いが確認できるまで、新しい有料の利用を止めています。データと、支払いと、問い合わせは使えます。」と、3 の箱への移動を出す。
    - 入口が `{ open: false }` の時は、「準備中です。」だけを出す（額も、押す所も出さない）。
    - 額は、今ある `commerceAmount` と同じ見え方（円の整数。小数なし）。
-4. 分け前レシートの見え方を、3 か所でそろえる（購入履歴・明細の中・売上）。[task 192](192-akira-instant-purchase.md) で作った見え方を、1 つの部品（`components/noah-akira-money.tsx` の `AkiraReceipt`）にして、3 か所から使う。
+4. 分け前レシートの見え方を、3 か所でそろえる（購入履歴・明細の中・売上）。[task 212](212-akira-instant-purchase.md) で作った見え方を、1 つの部品（`components/noah-akira-money.tsx` の `AkiraReceipt`）にして、3 か所から使う。
 5. 買う前の箱（`components/sky-commerce.tsx` の 181〜189 行）に、最後の確かめを足す。**入口が `open: true` の時だけ**、今の値段の下に、次の 5 行を出す。閉の時は、今のまま。
 
    | 行 | 出す物 |
@@ -87,7 +87,7 @@
    | 売り手 | `merchant`。realm が `test` で `merchant` が無い時は「テスト取引」 |
    | 払う額 | 今の値段（買う人が払う総額）。「税込」の字は、足さない（質問表の Q42 の答えの後に決める） |
    | 払う時 | 「Agent へつながった時に確定します。つながらない時は、取り消します。」 |
-   | 払い方 | realm が `test` の時は「テスト取引（お金は動きません）」。残高とカードの内訳は、[task 199](199-akira-instant-stripe.md) で足す |
+   | 払い方 | realm が `test` の時は「テスト取引（お金は動きません）」。残高とカードの内訳は、[task 219](219-akira-instant-stripe.md) で足す |
    | 返金 | 今ある `offer.refundPolicy` |
 
    realm が `live` で、`merchant` が無い時は、買うボタンを出さずに「準備中です。」を出す（[設計書の 9 章](../../docs/noah/akira-payment-design.md#9-設定と数字) の `NOAH_AKIRA_MERCHANT`）。この道は、試験でだけ通す。

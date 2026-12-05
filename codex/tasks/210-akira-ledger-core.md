@@ -1,4 +1,4 @@
-# 190 — アキラ決済: 帳簿の中核（通信も保存もしない計算）
+# 210 — アキラ決済: 帳簿の中核（通信も保存もしない計算）
 
 進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。どこでも進められます。最初の作業票です。
 
@@ -110,7 +110,7 @@
 
 ## やらない事
 
-- 保存（D1）と入口（次の [task 191](191-akira-ledger-store.md)）。
+- 保存（D1）と入口（次の [task 211](211-akira-ledger-store.md)）。
 - 見本の file と、決めた値の file を書き換える事（指示書の R6・G3）。
-- 売り買いの率を変える事（[task 200](200-akira-rate-switch.md)。本人の一言の後だけ）。
-- 不審請求・名義の動きを作る関数（[task 193](193-akira-stripe-collection.md)・[task 197](197-akira-title-trade.md) で足す）。
+- 売り買いの率を変える事（[task 220](220-akira-rate-switch.md)。本人の一言の後だけ）。
+- 不審請求・名義の動きを作る関数（[task 213](213-akira-stripe-collection.md)・[task 217](217-akira-title-trade.md) で足す）。

@@ -100,7 +100,10 @@ void test('the public sitemap exposes hubs and verified fixed guides, not retire
 void test('the shared shell keeps canonical navigation, search, account language and mobile saved access', () => {
   const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
   assert.match(shell, /<Link href="\/noah\/learn"/);
-  for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) assert.ok(shell.includes(`href: '${href}'`), href);
+  for (const href of ['/noah/community', '/noah/blog']) assert.ok(shell.includes(`href: '${href}'`), href);
+  assert.doesNotMatch(shell, /href: '\/noah\/contests'/);
+  const eve = readFileSync(new URL('../components/noah-engineering.tsx', import.meta.url), 'utf8');
+  assert.match(eve, /<Link[^>]+href="\/noah\/contests">/);
   assert.match(shell, /<NoahGlobalSearch\s*\/>/);
   assert.match(shell, /requestNoahGlobalSearch\(\)/);
   assert.doesNotMatch(shell, /type="search"/);

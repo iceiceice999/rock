@@ -24,7 +24,7 @@ Community、Blog、Contests、ガイド各ページの本文は別担当の所�
 4. ロゴで「困りごとから選ぶ」とAgent一覧がある `/noah` を開く。各画面の共通ヘッダーは「Nöah」「学ぶ」に揃え、「学ぶ」でガイドと特集を開く。1280pxで縦長カードを6列に並べる。390pxで探す／検索／保存済みの下部ボタンを60px四方、間隔8pxにする。右上とスマホ下部の検索は同じ欄を開く。
 5. 既存の言語、ダーク／ライト設定、プロフィール画像、利用枠リング、ARIES、短縮URL、ローカル専用画面と他ホストの境界を維持する。
 6. `node --test tests/noah-public-editorial-routes.test.mjs tests/main-page-policy.test.mjs tests/noah-route-unification.test.mjs tests/noah-menu-served.test.mjs` が成功する。
-7. `node scripts/noah-store-flow-check.mjs <preview-origin>` でホームのAgent一覧、学ぶ、本人メニューからCommunity選択→詳細→作者／MD→戻る、Blog、Contests、4ガイドを読み取り専用で確認できる。
+7. `node scripts/noah-store-flow-check.mjs <preview-origin>` でホームのAgent一覧、学ぶ、本人メニューからCommunity選択→詳細→作者／MD→戻る、Blog、Eveの末尾からContests一覧・企画詳細、4ガイドを読み取り専用で確認できる。
 
 ## 現在の記録
 

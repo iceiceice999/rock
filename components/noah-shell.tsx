@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, Trophy } from 'lucide-react';
+import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
@@ -85,7 +85,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
-    { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
   ];
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [

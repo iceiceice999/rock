@@ -1,7 +1,7 @@
 -- Noah: アキラ決済の帳簿（下書き。2026-12-05）。設計: docs/noah/akira-payment-design.md の 5 章。
 -- Akira payment ledger draft: people, charge lines, statements, collections, entries/moves, payouts, titles, trades.
 -- これは移行（migration）ではない。drizzle/ と drizzle-main/ に置かない。置くと、次の公開で本番の D1 に当たる（AGENTS.md §8）。
--- 試験は、この file をメモリの SQLite に流して使う（tests/fixtures/noah/akira.mjs）。本番へ当てる手順は codex/tasks/198-akira-go-live.md。
+-- 試験は、この file をメモリの SQLite に流して使う（tests/fixtures/noah/akira.mjs）。本番へ当てる手順は codex/tasks/218-akira-go-live.md。
 -- お金の単位は円の整数（amount_minor = 円）。通貨は jpy だけ。realm は test（お金が動かない）と live（本物）。混ぜない。
 
 -- 1. 人の設定。カードの番号・口座の番号は持たない。持つのは、決済会社が出した番号（cus_…・pm_…）だけ。
@@ -276,7 +276,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_payouts_provider ON noah_akira_payo
 CREATE INDEX IF NOT EXISTS noah_akira_payouts_state ON noah_akira_payouts(realm, month, state);
 --> statement-breakpoint
 
--- ここから下は第 6 段（名義の売り買い。codex/tasks/197）。それまでは、表はあるが、行は入らない。
+-- ここから下は第 6 段（名義の売り買い。codex/tasks/217）。それまでは、表はあるが、行は入らない。
 -- 8. 名義。その Agent の「作者の分」を受け取る人の記録。足すだけ。今の名義は、effective_at が今以前で一番新しい行。
 CREATE TABLE IF NOT EXISTS noah_akira_titles (
   id TEXT PRIMARY KEY,

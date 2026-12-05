@@ -87,7 +87,6 @@ void test('public account menu omits home and separate discovery or timeline des
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
     ['コミュニティ','/noah/community'],
     ['ブログ','/noah/blog'],
-    ['コンテスト','/noah/contests'],
     ['Eve','/noah/engineering?eveStart=new'],
     // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
     ['仕事・配給','/noah/manage/share'],
@@ -156,7 +155,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
     const grouped = mode === 'public' && base === '/noah';
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
-    const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
+    const editorial = ['/noah/community', '/noah/blog'];
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'

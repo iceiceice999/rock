@@ -1,6 +1,6 @@
-# 197 — アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）
+# 217 — アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)・[193](193-akira-stripe-collection.md)・[195](195-akira-money-screens.md)。弁護士の答え（質問表の Q35）の前でも、realm `'test'` で作れます。**既定は閉（`titleOpen` が偽）。** 手数料（代金の 3%・買い手・最低 5,000 円）と、銀行振込を出す額（50,000 円から）は、本人が 2026-12-06 に決めました（[決定の記録の 3.9・3.10](../../docs/noah/akira-payment-decisions-20261206.md#39-問-10-名義の仲介の手数料は-3買い手が払う最低-5000-円)）。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 211](211-akira-ledger-store.md)・[213](213-akira-stripe-collection.md)・[215](215-akira-money-screens.md)。弁護士の答え（質問表の Q35）の前でも、realm `'test'` で作れます。**既定は閉（`titleOpen` が偽）。** 手数料（代金の 3%・買い手・最低 5,000 円）と、銀行振込を出す額（50,000 円から）は、本人が 2026-12-06 に決めました（[決定の記録の 3.9・3.10](../../docs/noah/akira-payment-decisions-20261206.md#39-問-10-名義の仲介の手数料は-3買い手が払う最低-5000-円)）。
 
 ## 目的
 
@@ -14,10 +14,10 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
 ## 今の状態（2026-12-05 に確かめた）
 
 - 表の下書きは、もうあります（`docs/contracts/noah-akira-v1.sql` の `noah_akira_titles`・`noah_akira_trades`）。名義の記録は、足すだけ（変える・消すは、DB が断る）。1 つの Agent に、進行中の売り買いは 1 つ。
-- 請求の行には `title_trade_id` の列があり、入金の動きを作る関数（`akiraPaidMoves`）は、この列がある行の作者の分を、`hold:title:<売り買いの番号>` へ書きます（[task 190](190-akira-ledger-core.md)）。
+- 請求の行には `title_trade_id` の列があり、入金の動きを作る関数（`akiraPaidMoves`）は、この列がある行の作者の分を、`hold:title:<売り買いの番号>` へ書きます（[task 210](210-akira-ledger-core.md)）。
 - 作者の分の行き先は、今は、行を足す側が渡す `creatorOwnerId` です（買い切りなら、注文の売り手）。名義の記録は、まだ読んでいません。
 - 仲介の手数料の式（`akiraBrokerFee`）と、見本 B1〜B3 は、もうあります。
-- 決済会社の銀行振込（`customer_balance`）は、[task 193](193-akira-stripe-collection.md) で「この作業票で足す」と決めてあります。
+- 決済会社の銀行振込（`customer_balance`）は、[task 213](213-akira-stripe-collection.md) で「この作業票で足す」と決めてあります。
 - Agent の管理の持ち主（公開・編集の権限）を、人から人へ移す仕組みは、今はありません。**この作業票でも作りません**（下の「やらない事」）。
 
 ## 先に読むファイル（この順）
@@ -25,7 +25,7 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
 1. [設計書](../../docs/noah/akira-payment-design.md) の 4.7・5.1（`hold:title`）・5.3（`title_done`・`title_cancel` の行）・5.5（名義の売り買いの移り方）・6.5・7 章の R22・R23・8 章（銀行振込の行と、「知っておく決まり」の銀行振込）・9 章（`titleOpen`・`brokerFeeBps`・`brokerFeeMinMinor`・`bankFromMinor`）。
 2. [下書き「お金の 3 つの働き」](../../docs/noah/drafts/money-three-vessels-20261205.md) の 4 章。
 3. `docs/contracts/noah-akira-v1.sql` の 8 と 9（名義の記録・名義の売り買い）。
-4. [task 190](190-akira-ledger-core.md) の `akiraPaidMoves`・`akiraRefundMoves`・`akiraBrokerFee`、[task 191](191-akira-ledger-store.md) の `addLine`・`settleCollection`・`payByBalance`、[task 193](193-akira-stripe-collection.md) の「今すぐ払う」と、読み直した結果の表。
+4. [task 210](210-akira-ledger-core.md) の `akiraPaidMoves`・`akiraRefundMoves`・`akiraBrokerFee`、[task 211](211-akira-ledger-store.md) の `addLine`・`settleCollection`・`payByBalance`、[task 213](213-akira-stripe-collection.md) の「今すぐ払う」と、読み直した結果の表。
 5. Stripe の資料（固定している版）: 「銀行振込（日本）」「Checkout で銀行振込を使う」「PaymentIntent の取り消し」。
 
 ## 触ってよい所・触らない所
@@ -78,7 +78,7 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
    - 最初に同意した人が、買い手になる（`offered` の行だけを更新する書き方。2 人が同時に押しても、買い手は 1 人）。
 8. 手数料の請求と、終わりを作る。
    1. `title.balance.received` の時、手数料が 1 円以上なら、行を足す（`addLine({ ownerId: 買い手, kind: 'broker_fee', amountMinor: fee_minor, reference: 'broker:' + 売り買いの番号, label: '名義の仲介の手数料', instant: true, detail: { tradeId } })`）。その行だけの明細（きっかけは `instant`）を作る。相殺は、本人が止めていなければ使う。番号を `fee_line_id` に保存する。
-   2. 買い手は、「お金」の画面の「今すぐ払う」で払う（[task 193](193-akira-stripe-collection.md) の道）。
+   2. 買い手は、「お金」の画面の「今すぐ払う」で払う（[task 213](213-akira-stripe-collection.md) の道）。
    3. `settleCollection`（成功）と `payByBalance` の最後で、その明細に `broker_fee` の行があれば、`tradeFinish(detail.tradeId)` を呼ぶ。
    4. `tradeFinish(tradeId)`: 状態が `balance_received` で、手数料の行が `paid`（または手数料が 0 円）の時だけ、次を書く。
       1. 名義の記録を足す（`cause = 'trade'`、持ち主は買い手、`trade_id`）。
@@ -91,10 +91,10 @@ Agent の「名義」（その Agent の作者の分を受け取る人）を、�
 11. 銀行振込を足す（手数料が高い時のため）。
     1. 「今すぐ払う」（`pay`）の答えに、払い方の一覧を足す。集金の額が `rules.bankFromMinor` 以上で、`bankFromMinor` が設定にある時だけ、`['card', 'bank']`。それ以外は `['card']`。
     2. `pay` に `method: 'bank'` が来た時: `startCollection(明細, { rail: 'stripe_bank', presence: 'on_session' })` → `akiraStripe().payCheckout` に、決済手段 `customer_balance`（`payment_method_types[0]=customer_balance`・`payment_method_options[customer_balance][funding_type]=bank_transfer`・`payment_method_options[customer_balance][bank_transfer][type]=jp_bank_transfer`）を付ける。形は、固定している版の資料で確かめる（指示書の R4）。
-    3. 銀行振込は、入金が後から届く。読み直した結果の表（task 193 の手順 3）に、道が `stripe_bank` の時の行を足す: `requires_action`・`processing` は、**失敗にしない**。集金は `requested` のまま、待つ。`succeeded` は、カードと同じ。
+    3. 銀行振込は、入金が後から届く。読み直した結果の表（task 213 の手順 3）に、道が `stripe_bank` の時の行を足す: `requires_action`・`processing` は、**失敗にしない**。集金は `requested` のまま、待つ。`succeeded` は、カードと同じ。
     4. 待っている集金を、本人が取り消せるようにする。利用者の POST `pay.cancel`（入力は明細の番号）: 道が `stripe_bank` で `requested` の集金だけ。決済会社の PaymentIntent を取り消し（冪等キー `akira-cancel:<明細>:<回>`）、読み直して `canceled` を確かめてから、`settleCollection(canceled)`。
-    5. 通知 `checkout.session.async_payment_succeeded`・`checkout.session.async_payment_failed` を、task 193 の通知の入口で受ける（番号で読み直して決める。同じ決まり）。
-    6. 多く払った・少なく払った時の扱いは、決済会社の「顧客の残高」に残る（[設計書の 8 章](../../docs/noah/akira-payment-design.md#8-決済会社とのつなぎstripe)）。Noah の帳簿には、入金になった額だけを書く。運営の紙（[task 198](198-akira-go-live.md)）に、月に 1 回、顧客の残高を見る事を書く。
+    5. 通知 `checkout.session.async_payment_succeeded`・`checkout.session.async_payment_failed` を、task 213 の通知の入口で受ける（番号で読み直して決める。同じ決まり）。
+    6. 多く払った・少なく払った時の扱いは、決済会社の「顧客の残高」に残る（[設計書の 8 章](../../docs/noah/akira-payment-design.md#8-決済会社とのつなぎstripe)）。Noah の帳簿には、入金になった額だけを書く。運営の紙（[task 218](218-akira-go-live.md)）に、月に 1 回、顧客の残高を見る事を書く。
 12. 入口に足す。
     - 利用者 GET `?trade=<番号>`: 売り手と買い手、そして、まだ買い手がいない `offered` の売り買いは、番号を知っている人のうち、本人が確かめられた人（入口の `requestUser` が本人を返す人）が読める。返す物は、Agent の名前、値段、手付、手数料、状態、重要な事の紙、次に押せる操作。**相手の本人の ID は返さない。**
     - 利用者 GET（引数なし）の答えに、`trades`（自分が売り手か買い手の、新しい 20 件）と、`titles`（自分が名義の持ち主の Agent）を足す。

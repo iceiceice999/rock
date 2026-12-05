@@ -47,6 +47,29 @@ void test('portfolio tools are restricted to the existing catalog and persist on
   assert.deepEqual((await removed.json()).portfolioTools, []);
 });
 
+void test('profile links save in order, reject unsafe or stale writes, and can be removed', async () => {
+  const f = fixture();
+  const first = { label: 'SNS', url: 'https://social.example/' };
+  const second = { label: 'Website', url: 'https://website.example/work' };
+  const save = async (revision, links) => f.api.collection(await f.request({ action: 'appearance', displayName: 'Alice', revision, links }));
+  assert.equal((await save(0, [first, second])).status, 200);
+  for (const url of ['javascript:alert(1)', '//example.test/', 'https://x:secret@example.test/']) {
+    assert.equal((await save(1, [{ label: 'Example', url }])).status, 400);
+  }
+  assert.equal((await save(1, Array(13).fill(first))).status, 400);
+  assert.equal((await save(0, [])).status, 409);
+  assert.deepEqual((await f.store.load('alice')).profile.links, [first, second]);
+  assert.equal((await f.store.load('bob')).profile.links, undefined);
+  assert.doesNotMatch([...f.objects.values()].map(item => item.text).join(''), /social\.example/);
+  const edited = { ...first, label: 'Social accounts' };
+  assert.deepEqual((await (await save(1, [second, edited])).json()).links, [second, edited]);
+  assert.deepEqual((await (await save(2, [edited])).json()).links, [edited]);
+  const appearance = await f.api.collection(new Request('https://noah.test/api/noah/profile?view=appearance', { headers: { 'X-Test-User': 'alice' } }));
+  assert.equal((await appearance.json()).links, undefined);
+  assert.equal((await f.api.collection(await f.request({ action: 'clear', revision: 3 }))).status, 200);
+  assert.equal((await f.store.load('alice')).profile.links, undefined);
+});
+
 void test('copied ciphertext, tampering and missing keys cannot expose data or bypass denials',async()=>{
   const f=fixture();await f.store.change('alice',0,p=>({...p,reuseEnabled:true,fields:{name:'Private Alice'}}));const [path,value]=[...f.objects][0];
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bob'));const hex=Buffer.from(hash).toString('hex');f.objects.set(`noah-private/v1/${hex}/profile`,value);await assert.rejects(()=>f.store.load('bob'));

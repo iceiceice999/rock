@@ -1,6 +1,6 @@
-# 193 — アキラ決済: 決済会社の集金（支払い方法の登録・後払い・今すぐ払う・通知・未払い）
+# 213 — アキラ決済: 決済会社の集金（支払い方法の登録・後払い・今すぐ払う・通知・未払い）
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)。決済会社のテスト環境（`sk_test_` の鍵）が無い時は、偽の相手で最後まで作り、「テスト環境待ち」と書きます（指示書の R9）。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 211](211-akira-ledger-store.md)。決済会社のテスト環境（`sk_test_` の鍵）が無い時は、偽の相手で最後まで作り、「テスト環境待ち」と書きます（指示書の R9）。
 
 ## 目的
 
@@ -13,7 +13,7 @@
 - 通信の部品は `shared/stripe.mjs`（`stripeRequest`・`verifyStripeSignature`）。`stripeRequest` は、失敗の時に、決済会社の答えの本文を返しません（`STRIPE_HTTP_ERROR` と HTTP の番号だけ）。だから、失敗の理由は、番号で読み直して知ります。
 - 買い切りの Stripe の道は `lib/sky-stripe.ts`。API の版は `SKY_STRIPE_API_VERSION`。行き先の URL を確かめる `validateStripeRedirect` の考え方（決済会社の画面の URL は、決まった host だけを通す）を、同じにします。
 - 設定は、今ある `SKY_PAYMENTS_MODE`・`SKY_STRIPE_SECRET_KEY`・`SKY_PAYMENT_ORIGIN` を使います。通知の署名の鍵だけ、新しい `NOAH_AKIRA_STRIPE_WEBHOOK_SECRET` です。
-- 本番では、通知の入口に、決済会社が名前なしで届ける必要があります（今ある注意: [sky-network-economy.md](../../docs/sky-network-economy.md) の「Stripe署名Webhookの匿名到達も配備先で確認する」）。この確かめは、本人の紙（[task 198](198-akira-go-live.md)）に入れます。
+- 本番では、通知の入口に、決済会社が名前なしで届ける必要があります（今ある注意: [sky-network-economy.md](../../docs/sky-network-economy.md) の「Stripe署名Webhookの匿名到達も配備先で確認する」）。この確かめは、本人の紙（[task 218](218-akira-go-live.md)）に入れます。
 
 ## 先に読むファイル（この順）
 
@@ -23,7 +23,7 @@
 4. `lib/sky-commerce.ts` の `sync()` と `webhook()`（戻りの URL を信じず、読み直して決める書き方）。
 5. `lib/sky-linux-billing.ts` の 1〜120 行（`stripeRequest` の使い方と、答えの確かめ方）。
 6. Stripe の資料（固定している版）: 「支払い方法を保存して後で請求する」「Checkout の setup モード」「PaymentIntent の作成と確定」「Refund」「不審請求の通知」。**形が設計書の 8 章と違う時は、資料に合わせ、違いを報告に書く**（指示書の R4）。
-7. [task 191](191-akira-ledger-store.md) で作った store と入口。
+7. [task 211](211-akira-ledger-store.md) で作った store と入口。
 
 ## 触ってよい所・触らない所
 
@@ -81,7 +81,7 @@
    3. 通知の中身を信じずに、番号で読み直す。同じ通知が 2 回来ても、結果が変わらないようにする。守り方は、集金と取引の一意の決まり（同じ明細の成功は 1 つ。同じ reference の取引は 1 つ）。通知の番号を保存する表は、足さない。
    4. 通知の種類ごと: `checkout.session.*` と `payment_intent.*` は、`metadata[akira_statement]` から明細を読み、手順 3 の表で決める。`metadata` に `akira_statement` が無い通知は、何もしない（ほかの道の通知のため）。`charge.refunded` は、手順 8。`charge.dispute.*` は、手順 9。
    5. 答えは、いつも `{ received: true }`（署名の失敗を除く）。
-7. 明細を作った後に、すぐ集金を始める道を足す。`addLine` がしきい値の明細を返した時と、`closeMonth` が明細を作った時は、集金を始めない（[task 191](191-akira-ledger-store.md) のまま）。集金は `collect.due` が始める。理由: 行を足す道（利用の最中）で、決済会社の通信を待たせないため。
+7. 明細を作った後に、すぐ集金を始める道を足す。`addLine` がしきい値の明細を返した時と、`closeMonth` が明細を作った時は、集金を始めない（[task 211](211-akira-ledger-store.md) のまま）。集金は `collect.due` が始める。理由: 行を足す道（利用の最中）で、決済会社の通信を待たせないため。
 8. 返金を作る。運営の POST `refund`（審査者だけ。入力は行の番号と理由）:
    1. 行が `paid` である事。入金の取引の `plan` から、その行の分け方と、カードで払った分（`cardPartMinor`）を読む。
    2. カードで払った分が 1 以上なら、決済会社の `refund`（額は `cardPartMinor`）。答えを読み直し、成功を確かめる。結果が分からない時は、何も書かずに 409「返金の結果を確かめています。」。
@@ -93,7 +93,7 @@
    4. 預かっている間、その作者の払い出しが、預かった分だけ減る事（残高が減っているので、自然にそうなる）を、テストで確かめる。
 10. テストを作る。決済会社は、テストの中の偽の `fetch`（番号ごとに、決めた答えを返す）にする。見る事:
     - **登録。** `method.start` が、同意の印と版が無いと 409。`capMinor` が無い・30,001 以上だと 400。保存した月の上限が、次の GET で返る。`readSetup` が `complete` の時だけ保存する。`customer` が違う答えでは保存しない。保存した物に、カードの番号が無い。
-    - **後払いの成功。** 見本 P4 の明細（1,493 円。実費 54）で、`collectStatement` の後、残高が [task 191](191-akira-ledger-store.md) の一周と同じ。`psp:stripe` が −1,439。
+    - **後払いの成功。** 見本 P4 の明細（1,493 円。実費 54）で、`collectStatement` の後、残高が [task 211](211-akira-ledger-store.md) の一周と同じ。`psp:stripe` が −1,439。
     - **確定の前に番号を保存。** `confirmOffSession` を時間切れにしても、集金に `provider_ref` があり、状態は `unknown`。`collect.due` で読み直すと、入金になる。請求は 1 回だけ（偽の相手が、`createPayment` を 1 回しか受けていない）。
     - **カードが通らない。** `requires_payment_method` の答えで、明細が `past_due`、行は `billed`、残高は変わらない。`pay` で払うと、入金になる。
     - **やり直しと期限。** 決めた値（`retryDays` は `[3, 7]`、`graceDays` は 14。設定を渡さなくても、この値で動く）で、最初の失敗の 3 日後・7 日後に 1 回ずつやり直す。8 日後にもう一度 `collect.due` を呼んでも、3 回目は無い。明細を作ってから 14 日（`due_at`）を過ぎると `restricted_at` が付く。入金で消える。止められている間、新しい行が `payment_required` で足せない。
@@ -110,15 +110,15 @@
 
 ## 受け入れ条件
 
-- 手順 10 のテストが全部通る。task 190〜192 のテストと、今ある買い切りのテスト 3 本が、変わらず通る。
+- 手順 10 のテストが全部通る。task 210〜212 のテストと、今ある買い切りのテスト 3 本が、変わらず通る。
 - 決済会社へ送る所の全部に、冪等キーがある。請求・返金を、同じ出来事で 2 回送る道が無い。
 - カードの番号・有効期限・名前・メールを、Noah の DB とログに持っていない。
 - `shared/stripe.mjs` と `lib/sky-stripe.ts` を変えていない。`npm run -s shared:check` が通る。
 
 ## やらない事
 
-- 払い出し（[task 194](194-akira-payout.md)）。買い切りを決済会社で集金する事（[task 199](199-akira-instant-stripe.md)）。
+- 払い出し（[task 214](214-akira-payout.md)）。買い切りを決済会社で集金する事（[task 219](219-akira-instant-stripe.md)）。
 - Stripe の Billing・Invoicing・Off-Session Payments API（preview）・PayPay を使う事。
-- 銀行振込（`customer_balance`）。名義の仲介の手数料で要るので、[task 197](197-akira-title-trade.md) で足す。
+- 銀行振込（`customer_balance`）。名義の仲介の手数料で要るので、[task 217](217-akira-title-trade.md) で足す。
 - 定期の呼び出しを足す事。足したい時は、報告の「本人に聞く事」に書く。
 - 一部だけの返金。

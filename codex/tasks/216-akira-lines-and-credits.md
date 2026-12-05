@@ -1,6 +1,6 @@
-# 196 — アキラ決済: 月額と従量の行を受け取る口。定期便の現金と作った人の分の取り込み
+# 216 — アキラ決済: 月額と従量の行を受け取る口。定期便の現金と作った人の分の取り込み
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)・[194](194-akira-payout.md)。決済会社のテスト環境は要りません。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 211](211-akira-ledger-store.md)・[214](214-akira-payout.md)。決済会社のテスト環境は要りません。
 
 ## 目的
 
@@ -25,7 +25,7 @@
 3. `lib/noah-teikibin-store.ts` の `paidPlan`・`markPaid`・`requireLine`・`lineView`・`userView`、同じ file の最初の型（`TeikibinDependencies`）。
 4. `lib/noah-teikibin-api.ts` の、`paid` の操作と、利用者の答えを作る所。
 5. `components/noah-teikibin.tsx` の `PAYOUT_LABELS`・`statusLabels`（44〜55 行の辺り）。
-6. [task 191](191-akira-ledger-store.md) で作った `addLine`・`post`・`audit`。
+6. [task 211](211-akira-ledger-store.md) で作った `addLine`・`post`・`audit`。
 
 ## 触ってよい所・触らない所
 
@@ -91,7 +91,7 @@
    2. `entryId` は、定期便の入金と費用の記録の番号。その記録が、`kind = 'creator_share'` で、取り消されていない事を確かめる。額は、その記録の額を使う（入力で額を受けない）。
    3. 帳簿に `post({ kind: 'credit', reference: 'creator-share:' + entryId, moves: [credit company → person:<ownerId> : 額], note })`。`note` は 10 字以上。
    4. 同じ `entryId` は、1 回だけ（reference の一意の決まり）。
-   5. 運営の画面（[task 195](195-akira-money-screens.md)）の「払い出し」の箱の下に、「定期便の現金を取り込む」（月を選ぶ）と「作った人の分を入れる」（受け取る人・記録の番号・理由）を足す。下書き → 実行の 2 段。
+   5. 運営の画面（[task 215](215-akira-money-screens.md)）の「払い出し」の箱の下に、「定期便の現金を取り込む」（月を選ぶ）と「作った人の分を入れる」（受け取る人・記録の番号・理由）を足す。下書き → 実行の 2 段。
 9. 入口に足す（[設計書の 10 章](../../docs/noah/akira-payment-design.md#10-入口api)）。運営 POST `plan.accrue`・`usage.add`・`credit.teikibin`・`credit`。全部、審査者だけ。
 10. 設定 `creditOpen` は、もう決めた値の file にあります（偽）。この作業票では、値を変えません。試験の中でだけ、上書きで真にします。
 11. 監査に `J17` を足す（定期便の行が `akira:` の番号で払い済みなのに、帳簿に `credit` の取引が無い数。合格の値は 0。定期便の表が無い時は `null`）。

@@ -1,12 +1,12 @@
 # アキラ決済: 本人の決定（2026-12-06）と、Codex がする事
 
-作成: 2026-12-06（Claude Fable 5.2）。読む人: Codex・本人（ノエル）・Kaiya。照合した main: `6b51b52`（2026-12-06）。
+作成: 2026-12-06（Claude Fable 5.2）。読む人: Codex・本人（ノエル）・Kaiya。照合した main: `76da888`（2026-12-06）。
 
-この文書は、[アキラ決済の設計書](akira-payment-design.md) の 16 章の 14 の問いに、本人が出した答えを、Codex が作れる形に直した物です。答えごとに、決まった事・設定の名前と値・コードで作る所・画面に出す文・試験で見る事・やらない事を書きます。進め方は [Codex への指示書](akira-payment-codex-playbook-20261205.md)、作業は `codex/tasks/190`〜`200` です。
+この文書は、[アキラ決済の設計書](akira-payment-design.md) の 16 章の 14 の問いに、本人が出した答えを、Codex が作れる形に直した物です。答えごとに、決まった事・設定の名前と値・コードで作る所・画面に出す文・試験で見る事・やらない事を書きます。進め方は [Codex への指示書](akira-payment-codex-playbook-20261205.md)、作業は `codex/tasks/210`〜`220` です（2026-12-05 の報告では 190〜199 と書いた物。main が 190〜192 を先に使ったので、番号を 20 ずつ後ろへ動かしました）。
 
 この文書で「本人」は、ノエルの事です。Noah を使う人は、「利用者」「払う人」「受け取る人」「作者」と書きます。
 
-**本物のお金は、まだ 1 円も動きません。** 決めたのは、数字と向きです。開けるのは別の事で、本人が、[task 198](../../codex/tasks/198-akira-go-live.md) の紙の順番で行います。法律と税の答えでもありません。Claude は弁護士でも税理士でもありません。
+**本物のお金は、まだ 1 円も動きません。** 決めたのは、数字と向きです。開けるのは別の事で、本人が、[task 218](../../codex/tasks/218-akira-go-live.md) の紙の順番で行います。法律と税の答えでもありません。Claude は弁護士でも税理士でもありません。
 
 ## 0. 元の言葉と、読み方
 
@@ -21,26 +21,26 @@
 
 | 問 | 決める事 | 答え | 状態 | 設定の名前と値 | 作る作業票 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 売り買いの率を「0%＋決済の実費は作者」に切り替える | 向きは前からの決定のとおり。**切り替える時を、確かめ中**（4.1） | 待ち | `takeBps` は今の 1000 のまま。`pspBearer` は `company` のまま | 200（本人の一言の後だけ） |
-| 2 | 買い切りを、月の明細にまとめるか | まとめない。その場で払う | 決定 | 無し（行の `instant`） | 191・192・199 |
-| 3 | 払い出しの実費を誰が持つか。最低額 | 受け取る人が、外の実費だけを持つ。Noah の手数料は 0 円。最低額は 3,000 円 | 決定 | `payoutBearer: 'payee'`・`payoutMinMinor: 3000`・`payoutStripeMonthlyMinor: 200`・`payoutStripePerPayoutMinor: 250`・`payoutStripeBps: 25`・`payoutBankFeeMinor: 0`・`payoutTerms` | 194・195 |
-| 4 | 相殺を、最初からオンにするか | オン。利用者が設定でオフにできる | 決定 | `offsetDefault: true` | 191・195 |
-| 5 | 後払いの月の上限 | 最初に見せる値は 3,000 円。選べる一番上は 30,000 円。利用者が保存するまで、その人の上限は 0 円 | 決定 | `capDefaultMinor: 3000`・`capMaxMinor: 30000` | 191・193・195 |
-| 6 | 支払いの期限と、やり直しの日 | 期限は 14 日。やり直しは、最初の失敗の 3 日後と 7 日後 | 決定 | `graceDays: 14`・`retryDays: [3, 7]` | 191・193 |
-| 7 | お金を受ける名義 | 今のまま（当面ノエル個人）。日本の Stripe のアカウントで受ける | 決定 | `NOAH_AKIRA_MERCHANT`（名前そのものは、本人が本番の前に入れる） | 198 |
-| 8 | 払い出しの道 | 受取先を登録した人は、Stripe の送金。ほかの人は、運営の銀行振込 | 決定 | 無し（`manual_payout` の印） | 194 |
-| 9 | 定期便の現金と「作った人の分」を、受け取り残高に入れるか | 入れる。物（箱）は入れない | 決定（開けるのは本人） | `creditOpen` は `false` のまま。本番の前の紙の 4 段目で、本人が `true` にする | 196 |
-| 10 | 名義の仲介の手数料 | 代金の 3%。買い手が払う。最低 5,000 円 | 決定（開けるのは本人） | `brokerFeeBps: 300`・`brokerFeeMinMinor: 5000`。`titleOpen` は `false` のまま | 197 |
-| 11 | 銀行振込を出す額 | 50,000 円から | 決定 | `bankFromMinor: 50000` | 197 |
+| 1 | 売り買いの率を「0%＋決済の実費は作者」に切り替える | 向きは前からの決定のとおり。**切り替える時を、確かめ中**（4.1） | 待ち | `takeBps` は今の 1000 のまま。`pspBearer` は `company` のまま | 220（本人の一言の後だけ） |
+| 2 | 買い切りを、月の明細にまとめるか | まとめない。その場で払う | 決定 | 無し（行の `instant`） | 211・212・219 |
+| 3 | 払い出しの実費を誰が持つか。最低額 | 受け取る人が、外の実費だけを持つ。Noah の手数料は 0 円。最低額は 3,000 円 | 決定 | `payoutBearer: 'payee'`・`payoutMinMinor: 3000`・`payoutStripeMonthlyMinor: 200`・`payoutStripePerPayoutMinor: 250`・`payoutStripeBps: 25`・`payoutBankFeeMinor: 0`・`payoutTerms` | 214・215 |
+| 4 | 相殺を、最初からオンにするか | オン。利用者が設定でオフにできる | 決定 | `offsetDefault: true` | 211・215 |
+| 5 | 後払いの月の上限 | 最初に見せる値は 3,000 円。選べる一番上は 30,000 円。利用者が保存するまで、その人の上限は 0 円 | 決定 | `capDefaultMinor: 3000`・`capMaxMinor: 30000` | 211・213・215 |
+| 6 | 支払いの期限と、やり直しの日 | 期限は 14 日。やり直しは、最初の失敗の 3 日後と 7 日後 | 決定 | `graceDays: 14`・`retryDays: [3, 7]` | 211・213 |
+| 7 | お金を受ける名義 | 今のまま（当面ノエル個人）。日本の Stripe のアカウントで受ける | 決定 | `NOAH_AKIRA_MERCHANT`（名前そのものは、本人が本番の前に入れる） | 218 |
+| 8 | 払い出しの道 | 受取先を登録した人は、Stripe の送金。ほかの人は、運営の銀行振込 | 決定 | 無し（`manual_payout` の印） | 214 |
+| 9 | 定期便の現金と「作った人の分」を、受け取り残高に入れるか | 入れる。物（箱）は入れない | 決定（開けるのは本人） | `creditOpen` は `false` のまま。本番の前の紙の 4 段目で、本人が `true` にする | 216 |
+| 10 | 名義の仲介の手数料 | 代金の 3%。買い手が払う。最低 5,000 円 | 決定（開けるのは本人） | `brokerFeeBps: 300`・`brokerFeeMinMinor: 5000`。`titleOpen` は `false` のまま | 217 |
+| 11 | 銀行振込を出す額 | 50,000 円から | 決定 | `bankFromMinor: 50000` | 217 |
 | 12 | 海外の利用者と作者 | 今は国内だけ | 決定 | 無し | 全部 |
-| 13 | eSIM の月額を、いつからこの明細に載せるか | 本人が、始める月を決める | 待ち（4.2） | — | 196 は、行を受け取る口まで |
+| 13 | eSIM の月額を、いつからこの明細に載せるか | 本人が、始める月を決める | 待ち（4.2） | — | 216 は、行を受け取る口まで |
 | 14 | 下書き「お金の 3 つの働き」を、決定として記録してよいか | 本人の「はい」を待つ | 待ち（4.3） | — | — |
 
 ## 2. Codex が最初に知る 4 つの事
 
 1. **決めた数字の置き場所は 1 つです。** [docs/contracts/noah-akira-v1.rules.json](../contracts/noah-akira-v1.rules.json) の `rules` が正本です。コードは、`lib/noah-akira-config.ts` の `AKIRA_DECIDED` に、同じ値を書きます。試験（`tests/noah-akira.test.mjs`）が、2 つが同じ事を比べます。ほかの file に、率・額・日数を書きません（6 章）。
 2. **「決めた」と「開ける」は、別の事です。** `NOAH_AKIRA`・`NOAH_AKIRA_LIVE`・`payoutOpen`・`creditOpen`・`titleOpen` は、閉のままです。`instantRail` は `akira_test` のままです。開けるのは本人です。Codex は、これらを開ける値を、既定にも、本番の設定にも入れません。
-3. **売り買いの率は、変えません。** `lib/sky-marketplace-policy.ts` に触りません。[task 200](../../codex/tasks/200-akira-rate-switch.md) は、07 に本人の言葉の行ができるまで、始めません（4.1）。
+3. **売り買いの率は、変えません。** `lib/sky-marketplace-policy.ts` に触りません。[task 220](../../codex/tasks/220-akira-rate-switch.md) は、07 に本人の言葉の行ができるまで、始めません（4.1）。
 4. **払い出しで、Noah は手数料を取りません。** 受け取る人が持つのは、外の実費だけです。分担は実費を超えず、払い出しの前に、額を見せて同意をもらいます（3.2）。これは、確定している決まり（[product-baseline](../product-baseline.md) の RQ15）です。
 
 ## 3. 決まった事（問いごと）
@@ -50,8 +50,8 @@
 - **決まった事**: Agent・Tool の買い切りは、その場で払います。月の明細には入れません。受け取り残高がある人は、先に残高から払います（問 4）。
 - **設定**: ありません。買い切りの行は、`instant` が真です。
 - **コードで作る所**:
-  - [task 191](../../codex/tasks/191-akira-ledger-store.md) の `addLine`（`instant: true` の行は、6.6 の表を通らない）と、`closeMonth`（`instant` の行を、月の明細に拾わない）。
-  - [task 192](../../codex/tasks/192-akira-instant-purchase.md)・[task 199](../../codex/tasks/199-akira-instant-stripe.md)（その行だけの明細を、その場で作る）。
+  - [task 211](../../codex/tasks/211-akira-ledger-store.md) の `addLine`（`instant: true` の行は、6.6 の表を通らない）と、`closeMonth`（`instant` の行を、月の明細に拾わない）。
+  - [task 212](../../codex/tasks/212-akira-instant-purchase.md)・[task 219](../../codex/tasks/219-akira-instant-stripe.md)（その行だけの明細を、その場で作る）。
 - **試験で見る事**: 買い切りの行がある月を締めても、その行が月の明細に入らない。買い切りの行は、月の上限に数えない。
 - **やらない事**: 「後でまとめて払う」の押す所。買い切りの分割。
 
@@ -87,7 +87,7 @@
   | 30,000 円 | 525 円 | 29,475 円 |
   | 100,000 円 | 700 円 | 99,300 円 |
 
-- **コードで作る所**（[task 194](../../codex/tasks/194-akira-payout.md)・[task 195](../../codex/tasks/195-akira-money-screens.md)）:
+- **コードで作る所**（[task 214](../../codex/tasks/214-akira-payout.md)・[task 215](../../codex/tasks/215-akira-money-screens.md)）:
   - 表の下書きに、列が足してあります。人の設定に `payout_terms`・`payout_agreed_at`（同意）。払い出しに `consent_terms`（その時の同意の版）と `actual_fee_minor`（銀行振込の実額）。分担が 1 円以上で `consent_terms` が無い払い出しは、DB が断ります。
   - 利用者の POST `payout.agree`（同意を保存する）。運営の POST `payout.fee`（決済会社が請求した実額を書き、分担の方が多かった時に、差を戻す）。
   - 監査の J18（分担が実費より多いまま、戻していない数。合格の値は 0）。
@@ -106,7 +106,7 @@
 
 - **決まった事**: 受け取り残高がある人の支払いは、先に残高から払います。利用者は、設定でオフにできます。
 - **設定**: `offsetDefault: true`。人の設定の行がまだ無い人は、オンとして扱います（表の下書きの `offset_opt` の既定も 1）。
-- **コードで作る所**: [task 191](../../codex/tasks/191-akira-ledger-store.md) の `person()`・`saveSettings`・`formStatement`。[task 195](../../codex/tasks/195-akira-money-screens.md) の設定の箱。
+- **コードで作る所**: [task 211](../../codex/tasks/211-akira-ledger-store.md) の `person()`・`saveSettings`・`formStatement`。[task 215](../../codex/tasks/215-akira-money-screens.md) の設定の箱。
 - **画面に出す文**: 「受け取り残高を、自分の支払いに先に使う」（スイッチ）。「オフにすると、支払いは全部、登録したカードへ請求します。」
 - **試験で見る事**: 行の無い人の相殺がオン。オフにした人の明細は、相殺の額が 0。使えるのは、入金を確かめた残高だけ。負の残高は使わない。
 - **待つ事**: 規約で既定にしてよいかは、[質問表](legal-questions.md) の Q40。答えが出るまで、本物のお金では開けません。
@@ -126,9 +126,9 @@
   4. 上限を 0 円に戻すと、後払いをやめられます（確定している出口「上限 0」）。
 - **設定**: `capDefaultMinor: 3000`・`capMaxMinor: 30000`。
 - **コードで作る所**:
-  - [task 191](../../codex/tasks/191-akira-ledger-store.md) の `person()`: 行の無い人の上限は 0（`capDefaultMinor` ではない）。
-  - [task 193](../../codex/tasks/193-akira-stripe-collection.md) の `method.start`: 入力に `capMinor` が要る。0〜`capMaxMinor` の整数。同意と一緒に保存する。
-  - [task 195](../../codex/tasks/195-akira-money-screens.md): 登録の画面に、上限を入れる欄（最初の値は `limits.capDefaultMinor`）。
+  - [task 211](../../codex/tasks/211-akira-ledger-store.md) の `person()`: 行の無い人の上限は 0（`capDefaultMinor` ではない）。
+  - [task 213](../../codex/tasks/213-akira-stripe-collection.md) の `method.start`: 入力に `capMinor` が要る。0〜`capMaxMinor` の整数。同意と一緒に保存する。
+  - [task 215](../../codex/tasks/215-akira-money-screens.md): 登録の画面に、上限を入れる欄（最初の値は `limits.capDefaultMinor`）。
 - **画面に出す文**: 「月の上限（0〜30,000 円）」。「この月に使った分の合計が、上限を超える時は、有料の実行を始めません。」「0 円にすると、後払いを使いません。」
 - **試験で見る事**: 行の無い人に、使った分の行を足すと `cap_required`。`method.start` に `capMinor` が無いと 400。30,001 は 400。保存した上限が、次の読み込みで返る。
 
@@ -141,7 +141,7 @@
   4. カードが通らなかっただけでは、止めません（[設計書の R11](akira-payment-design.md#7-規則)）。
 - **日付の例**: 12 月 1 日に明細ができ、その日の集金が失敗した時。やり直しは 12 月 4 日と 12 月 8 日。期限は 12 月 15 日。12 月 15 日を過ぎても入金が無ければ、新しい有料の利用を止めます。
 - **設定**: `graceDays: 14`・`retryDays: [3, 7]`。
-- **コードで作る所**: [task 191](../../codex/tasks/191-akira-ledger-store.md) の `formStatement`（`due_at` は、明細を作った時刻に `graceDays` × 24 時間を足した値）。[task 193](../../codex/tasks/193-akira-stripe-collection.md) の `collect.due`。
+- **コードで作る所**: [task 211](../../codex/tasks/211-akira-ledger-store.md) の `formStatement`（`due_at` は、明細を作った時刻に `graceDays` × 24 時間を足した値）。[task 213](../../codex/tasks/213-akira-stripe-collection.md) の `collect.due`。
 - **試験で見る事**: `due_at` が、作った時刻＋14 日。3 日後と 7 日後に、1 回ずつやり直す。8 日後にもう一度 `collect.due` を呼んでも、3 回目は無い。14 日を過ぎると止まり、入金で戻る。
 - **やらない事**: 延滞の料金。自動で動かす仕組み（定期の呼び出し）は、本番の後の別の作業票です。それまでは、運営が画面から「期限の分を進める」を押します。
 
@@ -149,7 +149,7 @@
 
 - **決まった事**: 当面は、ノエル個人の名義で受けます（前からの決め。質問表の Q21）。日本の作者へ送金するので、日本の Stripe のアカウントを使います（[設計書の 8 章](akira-payment-design.md#8-決済会社とのつなぎstripe)）。
 - **設定**: `NOAH_AKIRA_MERCHANT`。買う前の確かめと、明細に出す、売り手の名前です。**名前そのもの（どう表示するか）は、本人が本番の前に入れます。** Codex は、名前を決めません。試験では「テスト取引」と出します。
-- **コードで作る所**: [task 198](../../codex/tasks/198-akira-go-live.md) の紙の 3 章と 5 章に、この決定を写す。
+- **コードで作る所**: [task 218](../../codex/tasks/218-akira-go-live.md) の紙の 3 章と 5 章に、この決定を写す。
 - **待つ事**: 売り手の形（Q38）、受ける名義と国（Q45）、特定商取引法の表示（Q43）の答え。
 
 ### 3.7 問 8: 払い出しの道
@@ -159,15 +159,15 @@
   2. ほかの人には、運営が銀行振込で払います。運営が、その人を「銀行振込の人」にした時だけです（`payout.manual`）。
   3. どちらでもない人の払い出しは、繰り越します（`destination_required`）。残高は消えません。
 - **設定**: ありません。
-- **コードで作る所**: [task 194](../../codex/tasks/194-akira-payout.md) の `payoutRail`。
+- **コードで作る所**: [task 214](../../codex/tasks/214-akira-payout.md) の `payoutRail`。
 - **やらない事**: 口座の番号を、Noah の DB・画面・ログに持つ事（[設計書の R19](akira-payment-design.md#7-規則)）。振込先は、定期便と同じやり方で、運営が別に持ちます。
 
 ### 3.8 問 9: 定期便の現金と「作った人の分」を、受け取り残高に入れる
 
 - **決まった事**: 定期便の「現金で渡す額」と「作った人の分」（20%）を、受け取り残高に入れます。こうすると、作業料で月額や買い物を払えます。物（箱）は入れません。
 - **設定**: `creditOpen`。**決めた値の file では `false` のままです。** 入れると決めましたが、開けるのは、本番の前の紙の 4 段目で、本人が行います。受け取り残高に長く残るお金が増えるので、質問表の Q39 の答えが先に要るためです。
-- **コードで作る所**: [task 196](../../codex/tasks/196-akira-lines-and-credits.md) の手順 6〜8。作る事は、決まりました（指示書の表で「やった方がいい事」から「やるべき事」に移しました）。
-- **試験で見る事**: task 196 の手順 12 のとおり。`creditOpen` が偽の時、取り込みが 409 で、定期便の振込の流れが今と同じ。
+- **コードで作る所**: [task 216](../../codex/tasks/216-akira-lines-and-credits.md) の手順 6〜8。作る事は、決まりました（指示書の表で「やった方がいい事」から「やるべき事」に移しました）。
+- **試験で見る事**: task 216 の手順 12 のとおり。`creditOpen` が偽の時、取り込みが 409 で、定期便の振込の流れが今と同じ。
 
 ### 3.9 問 10: 名義の仲介の手数料は 3%。買い手が払う。最低 5,000 円
 
@@ -181,14 +181,14 @@
   | 3,000,000 円 | 90,000 円 | 90,000 円（見本 B1） |
 
 - **設定**: `brokerFeeBps: 300`・`brokerFeeMinMinor: 5000`。`titleOpen` は `false` のままです。開けるのは、質問表の Q35 の答えと、本人の「はい」の後です。
-- **コードで作る所**: [task 197](../../codex/tasks/197-akira-title-trade.md)。手数料は、申し出の時に固定します。
+- **コードで作る所**: [task 217](../../codex/tasks/217-akira-title-trade.md)。手数料は、申し出の時に固定します。
 - **画面に出す文**: 「仲介の手数料（買い手が払います）: 代金の 3%。最低 5,000 円。」
 
 ### 3.10 問 11: 銀行振込を出すのは、50,000 円から
 
 - **決まった事**: 「今すぐ払う」の額が 50,000 円以上の時だけ、カードのほかに、銀行振込を選べます。49,999 円までは、カードだけです。
 - **設定**: `bankFromMinor: 50000`。
-- **コードで作る所**: [task 197](../../codex/tasks/197-akira-title-trade.md) の手順 11。
+- **コードで作る所**: [task 217](../../codex/tasks/217-akira-title-trade.md) の手順 11。
 - **理由**: カードは 3.6%、銀行振込は 1.5% です（[Stripe の料金](https://stripe.com/jp/pricing)。2026-12-05 確認）。額が大きいほど、差が大きくなります。90,000 円なら、3,240 円と 1,350 円です。
 
 ### 3.11 問 12: 今は国内だけ
@@ -221,16 +221,16 @@ Claude の表の案は「変える」でした。しかし、表を出した時�
   - アキラ決済の買い切りだけ（帳簿を通る道）。
   - 今ある Stripe の買い切り（作者の受取先へすぐ分ける道）と、専用 Linux の Agent 料も。
 - **それまでの動き**: 率は 10% のまま。決済の実費は、Noah の手数料から持つ（今の画面の文「決済処理の費用はNoahの手数料から負担します。」のとおり）。`takeBps` は `SKY_MARKETPLACE_COMMISSION_BPS`（1000）を読み、`pspBearer` は `company` です。
-- **Codex が、今、作ってよい物**: 率と、実費を持つ側を、行ごとに固定して計算する仕組み（task 190〜192 に、もう入っています。見本 P2・P4・P5 が「0%＋実費は作者」の計算です）。これは、設定が変われば切り替わる作りです。率そのものは、変えません。
-- **Codex が、今、やってはいけない事**: `lib/sky-marketplace-policy.ts`・`data/product-baseline.json`・`docs/product-baseline.md`・率の画面の文・率の試験の期待値を変える事。[task 200](../../codex/tasks/200-akira-rate-switch.md) を始める事。
-- **決まった後**: 07 に、本人の言葉つきの行を足します。(ア) なら、task 200 を進めます。(イ) なら、task 200 は、条件を満たした時まで置きます。
+- **Codex が、今、作ってよい物**: 率と、実費を持つ側を、行ごとに固定して計算する仕組み（task 210〜212 に、もう入っています。見本 P2・P4・P5 が「0%＋実費は作者」の計算です）。これは、設定が変われば切り替わる作りです。率そのものは、変えません。
+- **Codex が、今、やってはいけない事**: `lib/sky-marketplace-policy.ts`・`data/product-baseline.json`・`docs/product-baseline.md`・率の画面の文・率の試験の期待値を変える事。[task 220](../../codex/tasks/220-akira-rate-switch.md) を始める事。
+- **決まった後**: 07 に、本人の言葉つきの行を足します。(ア) なら、task 220 を進めます。(イ) なら、task 220 は、条件を満たした時まで置きます。
 
 参考（Claude の見方。決めるのは本人）: 今は、売り買いがほとんどありません。10% で入る額は、ほぼ 0 円です。早く 0% にすると、作者を集めやすくなります。失うのは、売り買いが増えた後の 10% です。0% でも、決済の実費（3.6%）は作者が持つので、会社の持ち出しは増えません。
 
 ### 4.2 問 13: eSIM の月額を、いつからこの明細に載せるか
 
 - 表の案は「本人が、始める月を決める」でした。月は、まだ決まっていません。月額の実課金の開始も、まだ決まっていません（[spec-124 の 13 章](spec-124-teikibin-ledger.md)）。
-- **それまでの動き**: [task 196](../../codex/tasks/196-akira-lines-and-credits.md) は、月額の行を受け取る口（`accruePlan`）と、2 回取らない守りを作る所までです。月額の申し込みの画面と、月の始めに行を作る呼び出しは、作りません。
+- **それまでの動き**: [task 216](../../codex/tasks/216-akira-lines-and-credits.md) は、月額の行を受け取る口（`accruePlan`）と、2 回取らない守りを作る所までです。月額の申し込みの画面と、月の始めに行を作る呼び出しは、作りません。
 - **決まった後**: eSIM の側の作業票を、別に書きます。
 
 ### 4.3 問 14: 下書き「お金の 3 つの働き」を、決定として記録してよいか
@@ -260,7 +260,7 @@ Claude の表の案は「変える」でした。しかし、表を出した時�
 | 「RockのATM利用/払出手数料は0で、別名目や換算差で同じ費用を徴収しない。外部ATM/決済/送金実費は存在・負担者・金額・事前同意を別表示」 | product-baseline の RQ15 | Noah の払い出しの手数料は 0。外の実費だけ。実費を超えない。表示と、事前の同意（3.2） |
 | 「実行成功や手入力を検証売上にせず、Providerの認証済み記録へ照合する。」 | RQ06 | 入金は、決済会社の記録を読み直して決める（R1・R14）。月に 1 回の突き合わせ（J12） |
 | 「実売上・custody・報酬は個別受入前に有効化しない。」 | RQ21 | 既定は閉。本物のお金は、`NOAH_AKIRA_LIVE=approved` と、本番の前の紙の後 |
-| 「現行funded Walletのpaid dispatch gateを文書だけで解除しない。」 | product-baseline「透明な料金と実行保留」 | 有料の実行を始める側には、触らない。task 196 は、確かめの口（`mayUse`）を作るだけで、つながない |
+| 「現行funded Walletのpaid dispatch gateを文書だけで解除しない。」 | product-baseline「透明な料金と実行保留」 | 有料の実行を始める側には、触らない。task 216 は、確かめの口（`mayUse`）を作るだけで、つながない |
 | 実資金・本番の鍵・本番の D1 への移行は、本人の明示の許可が要る | AGENTS.md §6 | 全部の作業票が、realm `test` だけ。移行に足さない |
 
 前の版の設計書（2026-12-05）で、決まりと合っていなかった所が 2 つありました。この版で直しました。
@@ -293,19 +293,19 @@ flowchart LR
 
 | 決定 | 作業票 | 手順 |
 | --- | --- | --- |
-| 決めた値を読む作り | [190](../../codex/tasks/190-akira-ledger-core.md) | 手順 1・手順 6 の「設定の確かめ」 |
-| 問 2（買い切りはまとめない） | [191](../../codex/tasks/191-akira-ledger-store.md)・[192](../../codex/tasks/192-akira-instant-purchase.md)・[199](../../codex/tasks/199-akira-instant-stripe.md) | 191 の `addLine`・`closeMonth` |
-| 問 3（払い出しの実費・最低額） | [194](../../codex/tasks/194-akira-payout.md)・[195](../../codex/tasks/195-akira-money-screens.md) | 194 の手順 2〜8。195 の払い出しの箱 |
-| 問 4（相殺はオン） | [191](../../codex/tasks/191-akira-ledger-store.md)・[195](../../codex/tasks/195-akira-money-screens.md) | 191 の `person()`。195 の設定の箱 |
-| 問 5（月の上限） | [191](../../codex/tasks/191-akira-ledger-store.md)・[193](../../codex/tasks/193-akira-stripe-collection.md)・[195](../../codex/tasks/195-akira-money-screens.md) | 191 の `person()`。193 の `method.start`。195 の登録の欄 |
-| 問 6（期限とやり直し） | [191](../../codex/tasks/191-akira-ledger-store.md)・[193](../../codex/tasks/193-akira-stripe-collection.md) | 191 の `formStatement`（`due_at`）。193 の手順 5 |
-| 問 7（名義） | [198](../../codex/tasks/198-akira-go-live.md) | 紙の 3 章・5 章 |
-| 問 8（払い出しの道） | [194](../../codex/tasks/194-akira-payout.md) | 手順 1 |
-| 問 9（定期便の取り込み） | [196](../../codex/tasks/196-akira-lines-and-credits.md) | 手順 6〜8 |
-| 問 10（仲介の手数料） | [197](../../codex/tasks/197-akira-title-trade.md) | 手順 6・8 |
-| 問 11（銀行振込は 50,000 円から） | [197](../../codex/tasks/197-akira-title-trade.md) | 手順 11 |
+| 決めた値を読む作り | [210](../../codex/tasks/210-akira-ledger-core.md) | 手順 1・手順 6 の「設定の確かめ」 |
+| 問 2（買い切りはまとめない） | [211](../../codex/tasks/211-akira-ledger-store.md)・[212](../../codex/tasks/212-akira-instant-purchase.md)・[219](../../codex/tasks/219-akira-instant-stripe.md) | 211 の `addLine`・`closeMonth` |
+| 問 3（払い出しの実費・最低額） | [214](../../codex/tasks/214-akira-payout.md)・[215](../../codex/tasks/215-akira-money-screens.md) | 214 の手順 2〜8。215 の払い出しの箱 |
+| 問 4（相殺はオン） | [211](../../codex/tasks/211-akira-ledger-store.md)・[215](../../codex/tasks/215-akira-money-screens.md) | 211 の `person()`。215 の設定の箱 |
+| 問 5（月の上限） | [211](../../codex/tasks/211-akira-ledger-store.md)・[213](../../codex/tasks/213-akira-stripe-collection.md)・[215](../../codex/tasks/215-akira-money-screens.md) | 211 の `person()`。213 の `method.start`。215 の登録の欄 |
+| 問 6（期限とやり直し） | [211](../../codex/tasks/211-akira-ledger-store.md)・[213](../../codex/tasks/213-akira-stripe-collection.md) | 211 の `formStatement`（`due_at`）。213 の手順 5 |
+| 問 7（名義） | [218](../../codex/tasks/218-akira-go-live.md) | 紙の 3 章・5 章 |
+| 問 8（払い出しの道） | [214](../../codex/tasks/214-akira-payout.md) | 手順 1 |
+| 問 9（定期便の取り込み） | [216](../../codex/tasks/216-akira-lines-and-credits.md) | 手順 6〜8 |
+| 問 10（仲介の手数料） | [217](../../codex/tasks/217-akira-title-trade.md) | 手順 6・8 |
+| 問 11（銀行振込は 50,000 円から） | [217](../../codex/tasks/217-akira-title-trade.md) | 手順 11 |
 | 問 12（国内だけ） | 全部 | 新しく作る物は無い |
-| 問 1（率の切り替え） | [200](../../codex/tasks/200-akira-rate-switch.md) | **本人の一言の後だけ** |
+| 問 1（率の切り替え） | [220](../../codex/tasks/220-akira-rate-switch.md) | **本人の一言の後だけ** |
 
 ## 8. 前の版（2026-12-05）から変わった所
 
@@ -323,8 +323,8 @@ flowchart LR
 | 監査 | J1〜J17 | J1〜J18（J18: 分担が実費より多いまま、戻していない数） |
 | 規則 | R1〜R32 | R1〜R34（R33: 払い出しの手数料は 0・実費だけ・同意。R34: 月の上限は、利用者が保存した値だけ） |
 | 質問表の番号 | Q30〜Q43 | Q33〜Q46（main が、計算共有の質問に Q30〜Q32 を先に使ったため） |
-| 作業票 | 190〜199 | 190〜200（200: 率の切り替え。本人の一言の後だけ） |
-| 定期便の取り込み（196） | やった方がいい事 | やるべき事（本人が「入れる」と決めた） |
+| 作業票 | 190〜199 | 210〜220。番号を 20 ずつ後ろへ動かした（main が、みんなの計算の作業票に 190〜192 を先に使ったため。中身の順は同じ）。220 は、率の切り替え（本人の一言の後だけ） |
+| 定期便の取り込み（216） | やった方がいい事 | やるべき事（本人が「入れる」と決めた） |
 
 ## 出どころ
 

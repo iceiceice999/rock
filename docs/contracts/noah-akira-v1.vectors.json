@@ -1,6 +1,6 @@
 {
   "schema": "noah-akira-vectors/1",
-  "note": "設計書 docs/noah/akira-payment-design.md の 6 章の式の見本（18 章の検算）。fn は lib/noah-akira.ts の関数の名前。呼び方は codex/tasks/190-akira-ledger-core.md の表。決済の実費は見本（3.6% の四捨五入）。見本の中の率と額は、式を確かめるための入力。本人が決めた値は docs/contracts/noah-akira-v1.rules.json。",
+  "note": "設計書 docs/noah/akira-payment-design.md の 6 章の式の見本（18 章の検算）。fn は lib/noah-akira.ts の関数の名前。呼び方は codex/tasks/210-akira-ledger-core.md の表。決済の実費は見本（3.6% の四捨五入）。見本の中の率と額は、式を確かめるための入力。本人が決めた値は docs/contracts/noah-akira-v1.rules.json。",
   "vectors": [
     {
       "id": "A1",

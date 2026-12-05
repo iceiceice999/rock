@@ -1,6 +1,6 @@
 # アキラ決済 設計書（お金の入口・帳簿・出口）
 
-作成: 2026-12-05（Claude Fable 5.2）。2026-12-06 に、本人の決定を入れて直しました（[決定の記録](akira-payment-decisions-20261206.md)）。読む人: 本人（ノエル）・Kaiya・Codex。照合した main: `6b51b52`（2026-12-06）。お金の道と、管理の画面の作りは、書き始めた時の `064e3f0` から変わっていません。
+作成: 2026-12-05（Claude Fable 5.2）。2026-12-06 に、本人の決定を入れて直しました（[決定の記録](akira-payment-decisions-20261206.md)）。読む人: 本人（ノエル）・Kaiya・Codex。照合した main: `76da888`（2026-12-06）。お金の道と、管理の画面の作りは、書き始めた時の `064e3f0` から変わっていません。
 実装の進め方は [Codex への指示書](akira-payment-codex-playbook-20261205.md)、本人が決めた事は [決定の記録](akira-payment-decisions-20261206.md)、決めた値は [contracts/noah-akira-v1.rules.json](../contracts/noah-akira-v1.rules.json)、Jev が判定する合格条件の 1 枚は [services/noah-akira-payment.md](../services/noah-akira-payment.md)、表の下書きは [contracts/noah-akira-v1.sql](../contracts/noah-akira-v1.sql)、計算の見本は [contracts/noah-akira-v1.vectors.json](../contracts/noah-akira-v1.vectors.json)。
 
 **これは設計です。本物のお金は、まだ 1 円も動きません。** 数字は、本人が 2026-12-06 に決めた値です（9 章）。まだ決まっていない事は、16 章にあります。数字を変えられるのは本人だけです（AGENTS.md §3）。法律と税の答えでもありません。Claude は弁護士でも税理士でもありません。確かめる事は [質問表](legal-questions.md) の 7 章に足しました。
@@ -132,7 +132,7 @@ flowchart LR
 | 7 | 小さな道具の月額（Stripe の支払いリンク） | `lib/noah-tool-license.ts` | 円・米ドル | 準備 | 変えない |
 | 8 | CSV の 50 円の試験 | `lib/csv-trial-payment.ts` | 円 | 試験 | 変えない |
 
-2 番が動く場所は、今は 2 つだけです。手元の開発の場所（`lib/sky-akira-payments.ts` の `readAkiraSandbox`。テストの設定で、origin が localhost の時）と、決まった 1 つの Agent だけの公開のデモ（`lib/sky-commerce.ts` の `handleSkyCommerce` の `hosted`）。この設計の作業票は、この条件を変えません。本番の場所で買い切りを開ける事は、本人の許可の後の、別の作業票です（[task 198](../../codex/tasks/198-akira-go-live.md) の紙）。
+2 番が動く場所は、今は 2 つだけです。手元の開発の場所（`lib/sky-akira-payments.ts` の `readAkiraSandbox`。テストの設定で、origin が localhost の時）と、決まった 1 つの Agent だけの公開のデモ（`lib/sky-commerce.ts` の `handleSkyCommerce` の `hosted`）。この設計の作業票は、この条件を変えません。本番の場所で買い切りを開ける事は、本人の許可の後の、別の作業票です（[task 218](../../codex/tasks/218-akira-go-live.md) の紙）。
 
 ## 3. 言葉
 
@@ -175,13 +175,13 @@ flowchart LR
 5. 確定したら、帳簿に動きを書く。作者の分は、作者の受け取り残高に入る。
 6. 買った人と作者に、分け前レシートを出す。
 
-3 の「残高から先に払い、残りをカードで集金する」が動くのは、設定 `instantRail` が `stripe_card` の時です（[task 199](../../codex/tasks/199-akira-instant-stripe.md)）。既定（`akira_test`）では、今のテスト台帳のまま、確定した結果を帳簿に書きます（[task 192](../../codex/tasks/192-akira-instant-purchase.md)）。どちらの時も、帳簿に入金を書き終わってから、注文を確定にします。
+3 の「残高から先に払い、残りをカードで集金する」が動くのは、設定 `instantRail` が `stripe_card` の時です（[task 219](../../codex/tasks/219-akira-instant-stripe.md)）。既定（`akira_test`）では、今のテスト台帳のまま、確定した結果を帳簿に書きます（[task 212](../../codex/tasks/212-akira-instant-purchase.md)）。どちらの時も、帳簿に入金を書き終わってから、注文を確定にします。
 
 ### 4.2 使った分と月額（後払い）
 
 1. 使う前に 1 回だけ、支払い方法（カード）を登録する。カードの番号は決済会社が持つ。Noah が持つのは、決済会社が出した番号だけ。
 2. 利用者が、月の上限を、自分で決めて保存する。支払い方法を登録する画面で入れます。最初に入っている値は 3,000 円、選べる一番上は 30,000 円です（2026-12-06 の決定）。保存するまで、その人の上限は 0 円で、後払いの「使った分」は使えません。0 円に戻すと、後払いをやめられます。上限は、その月に使った分（従量）の合計の上限です。月額と買い切りは、数えません。上限を超える分は使えません。有料の実行を始める側が、始める前に確かめます。それでも超えた分は、請求しません（会社が持ちます。本人が決めた上限は、約束だからです）。
-3. 使うたびに、請求の行が足される（月額は月に 1 行。従量は 1 日分をまとめて 1 行）。行を作るのは、その物を持つサービスです（月額は eSIM、従量はクラウドと Agent の実行）。アキラ決済は、行を受け取る口を持ちます（[task 196](../../codex/tasks/196-akira-lines-and-credits.md)）。
+3. 使うたびに、請求の行が足される（月額は月に 1 行。従量は 1 日分をまとめて 1 行）。行を作るのは、その物を持つサービスです（月額は eSIM、従量はクラウドと Agent の実行）。アキラ決済は、行を受け取る口を持ちます（[task 216](../../codex/tasks/216-akira-lines-and-credits.md)）。
 4. 明細を作るきっかけは 2 つ。まだ明細にしていない行の合計が、しきい値（1,000 円。2026-10-10 の決定）に届いた時。月が終わった時。しきい値は、明細を作るきっかけです。使ってよい額を決めるのは、月の上限です。
 5. 明細ができたら、受け取り残高から先に払い、残りを登録したカードへ請求する。
 6. 入金を確かめたら、帳簿に動きを書く。
@@ -230,7 +230,7 @@ flowchart LR
 - 売る物は「名義」。その Agent の作者の分を受け取る人の名前と、コードの権利。
 - 代金は、買い手が売り手へ、銀行振込で直接払う。**Noah は代金を預からない。**
 - Noah は、2 人の申し出と確かめを記録し、名義を書き換える。受け取るのは、仲介の手数料だけ（代金の 3%。買い手が払う。最低 5,000 円。2026-12-06 の決定）。
-- この設計で書き換えるのは、「作者の分を受け取る人」の記録です。Agent の管理の持ち主（公開・編集の権限）を移す所は、今ある公開の仕組みを読んでから、別の作業票にします（[task 197](../../codex/tasks/197-akira-title-trade.md) の「やらない事」）。
+- この設計で書き換えるのは、「作者の分を受け取る人」の記録です。Agent の管理の持ち主（公開・編集の権限）を移す所は、今ある公開の仕組みを読んでから、別の作業票にします（[task 217](../../codex/tasks/217-akira-title-trade.md) の「やらない事」）。
 - 売り手が最初のお金を受け取ったと確かめた後は、片方だけでは取りやめられません。もめた時は、どちらかが止めて、運営が決めます。Noah は代金を預かっていないので、代金を返す事はできません。
 - 手付を受け取ってから終わるまでの間（仮の名義）は、その Agent の作者の分を、預かり口に入れる。終わったら買い手へ、取りやめたら売り手へ渡す。
 - 300 万円の名義なら、手数料は 90,000 円（見本 B1）。この 90,000 円をカードで受けると実費は 3,240 円、銀行振込なら 1,350 円。50,000 円以上の時は、銀行振込も選べる（2026-12-06 の決定。9 章）。
@@ -246,7 +246,7 @@ flowchart LR
 
 こうすると、作業料や作った人の分で、月額や買い物を払えます（相殺）。振込は、4.4 の払い出しに 1 本化されます。物（定期便の箱）は、この帳簿に入れません。
 
-月額を二重に取らない決まり: 定期便は、月 M の締めで差し引いた人（`paid_plan = 1`）を、月 M+1 に有料にします。だから、月 N の月額の行を作る前に、月 N−1 の定期便の締めを見ます。差し引いてあれば、月額の行を作りません。有料の同意がある人で、月 N−1 がまだ締めていない時は、締めを待ちます（7 章の R30。[task 196](../../codex/tasks/196-akira-lines-and-credits.md) の手順 3）。
+月額を二重に取らない決まり: 定期便は、月 M の締めで差し引いた人（`paid_plan = 1`）を、月 M+1 に有料にします。だから、月 N の月額の行を作る前に、月 N−1 の定期便の締めを見ます。差し引いてあれば、月額の行を作りません。有料の同意がある人で、月 N−1 がまだ締めていない時は、締めを待ちます（7 章の R30。[task 216](../../codex/tasks/216-akira-lines-and-credits.md) の手順 3）。
 
 ## 5. 帳簿
 
@@ -350,7 +350,7 @@ DDL は [contracts/noah-akira-v1.sql](../contracts/noah-akira-v1.sql) が正本�
 | `noah_akira_titles` | 名義の記録 | 足すだけ（第 6 段） |
 | `noah_akira_trades` | 名義の売り買い | 1 つの Agent に、進行中は 1 つ（第 6 段） |
 
-この file は、移行（`drizzle/`・`drizzle-main/`）に入れません。入れると、次の公開で本番の D1 に当たるからです（AGENTS.md §8）。本番へ当てるのは、本人の許可の後です（[task 198](../../codex/tasks/198-akira-go-live.md)）。
+この file は、移行（`drizzle/`・`drizzle-main/`）に入れません。入れると、次の公開で本番の D1 に当たるからです（AGENTS.md §8）。本番へ当てるのは、本人の許可の後です（[task 218](../../codex/tasks/218-akira-go-live.md)）。
 
 ### 5.5 状態の移り方
 
@@ -578,7 +578,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 「まとめて集金して、後で作者へ送る」形（separate charges and transfers）は、日本で使える。決済の実費・返金・不審請求は、会社の残高から引かれる（[Stripe の資料](https://docs.stripe.com/connect/separate-charges-and-transfers)）。
 - **日本のアカウントからは、日本の受取先にしか送金できない。** 国をまたぐ送金は、米国・カナダ・英国・欧州・スイスの間だけ（同じ資料）。Global Payouts も、日本からは使えない（[Stripe の資料](https://docs.stripe.com/global-payouts)）。だから、海外の作者への払い出しは、今は作らない。
 - 銀行振込は、買う人ごとに振込先の番号が出る。多く払った・少なく払った分は、決済会社の「顧客の残高」に残り、75 日を過ぎると決済会社が返金を試みる（[Stripe の資料](https://docs.stripe.com/payments/bank-transfers?locale=ja-JP)）。返金には 1 件 250 円＋税がかかる。
-- 送金に `source_transaction` を付けない時、会社の Stripe の残高が足りないと失敗する。会社の残高を自動で銀行へ出す設定が、足りなくする事がある。本番の前に、本人が設定を決める（[task 198](../../codex/tasks/198-akira-go-live.md)）。
+- 送金に `source_transaction` を付けない時、会社の Stripe の残高が足りないと失敗する。会社の残高を自動で銀行へ出す設定が、足りなくする事がある。本番の前に、本人が設定を決める（[task 218](../../codex/tasks/218-akira-go-live.md)）。
 
 ## 9. 設定と数字
 
@@ -587,7 +587,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 設定 `NOAH_AKIRA_RULES`（JSON）が無い時は、決めた値で動きます。
 - ある時は、決めた値の上に、書いてある鍵だけを重ねます。使うのは、試験と、本人が後から開ける・変える時です。
 - JSON が壊れている・知らない鍵がある・範囲の外の値がある時は、全部を安全な側（閉じる・0・使えない）にします。
-- **「決めた」と「開ける」は別です。** `payoutOpen`・`creditOpen`・`titleOpen` は `false`、`instantRail` は `akira_test` のままです。開けるのは本人で、[task 198](../../codex/tasks/198-akira-go-live.md) の紙の順番で行います。
+- **「決めた」と「開ける」は別です。** `payoutOpen`・`creditOpen`・`titleOpen` は `false`、`instantRail` は `akira_test` のままです。開けるのは本人で、[task 218](../../codex/tasks/218-akira-go-live.md) の紙の順番で行います。
 - 値を変えられるのは本人だけです。変える時は、[07](../structure/07-decisions-from-minutes.md) に行を足してから、`rules.json` とコードを同じ PR で直します。
 
 | 名前 | 意味 | 決めた値 | 決まり方 |
@@ -614,7 +614,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 | `bankFromMinor` | この額から、「今すぐ払う」に銀行振込を出す | 50,000 円 | 2026-12-06 の決定（問 11） |
 | `testFeeBps` | 試験用の決済会社の、見本の実費の率 | 360（3.6%） | Stripe の料金。本物のお金では使わない |
 | `payerTerms` | 支払い方法の保存の、同意の文の版 | `akira-payer-1` | — |
-| `instantRail` | その場の買い物の集金の道 | `akira_test`（作り物の決済会社。お金は動かない） | 2026-12-05 の決定「まずテスト台帳で」。`stripe_card` にするのは、[task 199](../../codex/tasks/199-akira-instant-stripe.md) と、本番の前の紙の後 |
+| `instantRail` | その場の買い物の集金の道 | `akira_test`（作り物の決済会社。お金は動かない） | 2026-12-05 の決定「まずテスト台帳で」。`stripe_card` にするのは、[task 219](../../codex/tasks/219-akira-instant-stripe.md) と、本番の前の紙の後 |
 | `creditOpen` | 定期便の現金と作った人の分の取り込みを、開けるか | `false` | 「入れる」と決めた（問 9）。開けるのは、本番の前の紙の 4 段目 |
 | `titleOpen` | 名義の売り買いを開けるか | `false` | 質問表の Q35 の答えと、本人の「はい」の後 |
 
@@ -625,7 +625,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 | `NOAH_AKIRA` | `on` で開く。無い時は閉 |
 | `NOAH_AKIRA_LIVE` | `approved` で、本物のお金（`live`）を開く。入れるのは本人だけ |
 | `NOAH_AKIRA_MERCHANT` | 明細と確認の画面に出す、売り手の名前。無い時は、本物のお金（`live`）の有料の物を出さない。`test` では、売り手の行に「テスト取引」と出す |
-| `NOAH_AKIRA_ALLOW` | 少しずつ開ける時の、試す人の一覧（本人の印をカンマで区切る。50 人まで）。ある時は、一覧の人にだけ開く。無い時は、開いていれば全員（[task 198](../../codex/tasks/198-akira-go-live.md)） |
+| `NOAH_AKIRA_ALLOW` | 少しずつ開ける時の、試す人の一覧（本人の印をカンマで区切る。50 人まで）。ある時は、一覧の人にだけ開く。無い時は、開いていれば全員（[task 218](../../codex/tasks/218-akira-go-live.md)） |
 | `NOAH_AKIRA_STRIPE_WEBHOOK_SECRET` | 新しい通知の入口の、署名の鍵 |
 | `SKY_PAYMENTS_MODE`・`SKY_STRIPE_SECRET_KEY`・`SKY_PAYMENT_ORIGIN` | 今ある物をそのまま使う |
 
@@ -716,19 +716,19 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 
 | 段 | 中身 | 作業票 | 本物のお金 |
 | --- | --- | --- | --- |
-| 1 | 帳簿の中核（通信も保存もしない計算） | [190](../../codex/tasks/190-akira-ledger-core.md) | 動かない |
-| 2 | 帳簿の保存・入口・監査。試験用の決済会社で一周 | [191](../../codex/tasks/191-akira-ledger-store.md) | 動かない |
-| 3 | その場の買い物（今のアキラ決済のテスト台帳）を帳簿につなぐ。分け前レシート | [192](../../codex/tasks/192-akira-instant-purchase.md) | 動かない |
-| 4 | 決済会社の集金（Stripe のテスト環境）。支払い方法の登録・後払い・今すぐ払う・未払い | [193](../../codex/tasks/193-akira-stripe-collection.md) | 動かない |
-| 4 | 払い出し（預かり・月 1 回・最低額・受取先への送金・運営の振込の記録） | [194](../../codex/tasks/194-akira-payout.md) | 動かない |
-| 4 | 「お金」の画面、買う前の確かめ、運営の画面 | [195](../../codex/tasks/195-akira-money-screens.md) | 動かない |
-| 4 | 買い切りで、残高を先に使い（相殺）、残りをカードで集金する（Stripe のテスト環境） | [199](../../codex/tasks/199-akira-instant-stripe.md) | 動かない |
-| 5 | 月額と従量の行を受け取る口、定期便の現金と作った人の分の取り込み | [196](../../codex/tasks/196-akira-lines-and-credits.md) | 動かない |
-| 6 | 名義の売り買い | [197](../../codex/tasks/197-akira-title-trade.md) | 動かない |
-| 7 | 本番の前の受入（人の手が要る事の紙、準備の確かめ、少しずつ開ける仕組み） | [198](../../codex/tasks/198-akira-go-live.md) | 本人の許可の後 |
-| 別 | 売り買いの率を「0%＋決済の実費は作者」に切り替える | [200](../../codex/tasks/200-akira-rate-switch.md) | **本人の一言の後だけ**（16 章の問 1） |
+| 1 | 帳簿の中核（通信も保存もしない計算） | [210](../../codex/tasks/210-akira-ledger-core.md) | 動かない |
+| 2 | 帳簿の保存・入口・監査。試験用の決済会社で一周 | [211](../../codex/tasks/211-akira-ledger-store.md) | 動かない |
+| 3 | その場の買い物（今のアキラ決済のテスト台帳）を帳簿につなぐ。分け前レシート | [212](../../codex/tasks/212-akira-instant-purchase.md) | 動かない |
+| 4 | 決済会社の集金（Stripe のテスト環境）。支払い方法の登録・後払い・今すぐ払う・未払い | [213](../../codex/tasks/213-akira-stripe-collection.md) | 動かない |
+| 4 | 払い出し（預かり・月 1 回・最低額・受取先への送金・運営の振込の記録） | [214](../../codex/tasks/214-akira-payout.md) | 動かない |
+| 4 | 「お金」の画面、買う前の確かめ、運営の画面 | [215](../../codex/tasks/215-akira-money-screens.md) | 動かない |
+| 4 | 買い切りで、残高を先に使い（相殺）、残りをカードで集金する（Stripe のテスト環境） | [219](../../codex/tasks/219-akira-instant-stripe.md) | 動かない |
+| 5 | 月額と従量の行を受け取る口、定期便の現金と作った人の分の取り込み | [216](../../codex/tasks/216-akira-lines-and-credits.md) | 動かない |
+| 6 | 名義の売り買い | [217](../../codex/tasks/217-akira-title-trade.md) | 動かない |
+| 7 | 本番の前の受入（人の手が要る事の紙、準備の確かめ、少しずつ開ける仕組み） | [218](../../codex/tasks/218-akira-go-live.md) | 本人の許可の後 |
+| 別 | 売り買いの率を「0%＋決済の実費は作者」に切り替える | [220](../../codex/tasks/220-akira-rate-switch.md) | **本人の一言の後だけ**（16 章の問 1） |
 
-作業票の番号は、書いた順です。作る順は、この表の上からです（199 は、195 の次）。200 は、順番の外です。07 に本人の言葉の行ができるまで、始めません。
+作業票の番号は、書いた順です。作る順は、この表の上からです（219 は、215 の次）。番号は、2026-12-06 に、190〜200 から 210〜220 へ動かしました（main が 190〜192 を先に使ったため）。220 は、順番の外です。07 に本人の言葉の行ができるまで、始めません。
 
 ## 15. 作らない物
 
@@ -749,7 +749,7 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 
 | 問 | 決める事 | 答え | 状態 | 効く所 |
 | --- | --- | --- | --- | --- |
-| 1 | 売り買いの率を「0%＋決済の実費は作者」に切り替えるか | 向きは、前からの決定のとおり（目標は 0%。0% でも、決済の実費は実額）。**切り替える時を、確かめ中。** 2026-10-10 の決定は「従量の粗利が固定費を 3 か月続けて上回った時」。Claude の問いが、この条件を書いていなかったため、もう一度聞く | 待ち | `takeBps`・`pspBearer`。[task 200](../../codex/tasks/200-akira-rate-switch.md) |
+| 1 | 売り買いの率を「0%＋決済の実費は作者」に切り替えるか | 向きは、前からの決定のとおり（目標は 0%。0% でも、決済の実費は実額）。**切り替える時を、確かめ中。** 2026-10-10 の決定は「従量の粗利が固定費を 3 か月続けて上回った時」。Claude の問いが、この条件を書いていなかったため、もう一度聞く | 待ち | `takeBps`・`pspBearer`。[task 220](../../codex/tasks/220-akira-rate-switch.md) |
 | 2 | 買い切りも、月の明細にまとめられるようにするか | しない。買い切りは、その場で払う（残高があれば先に使う） | 決定 | 4.1 |
 | 3 | 払い出しの実費を、誰が持つか | 受け取る人が、外の実費だけを持つ。Noah の手数料は 0 円。最低額は 3,000 円 | 決定 | `payoutBearer`・`payoutMinMinor`・R33 |
 | 4 | 相殺を、最初からオンにするか | オン。利用者が設定でオフにできる | 決定 | `offsetDefault` |

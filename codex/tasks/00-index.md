@@ -171,7 +171,7 @@
 
 | 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-05）。親・子・版をたどる関数（`lib/noah-lineage.ts`、PR #207）。元にした組み合わせの記録（作った時と、rentracks への書き足し）と、組み合わせと Agent の詳細の下の家系図（`components/noah-agent-lineage.tsx`。指示書 160 の 4.12。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。冬眠の印は未着手 |
 
-| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 公開カードの土台は PR #206。✅ 本人用の作品一覧と公開カタログのローカル表示（`0a0de1d2f6`）。✅ ポートフォリオと公開リンク（`cee6bc92e6`）。✅ ヒーローと案内の囲みを外し、390pxと1280pxで確認（mainへ直接反映）。✅ 本人用プロフィールにクラウド4タブを統合（mainへ直接反映）。✅ 公開Toolの作品追加と自作Agentの表紙表示（mainへ直接反映）。作者紹介文の編集とAgent詳細から作者へのリンクは未実装。 ✅ 作成したAgentの入口をプロフィールへ集約（[bbb6444](https://github.com/iceiceice999/rock/commit/bbb6444175afada02b228955e142f281c91748ed)）。 ✅ プロフィール写真を共通ヘッダーに表示。初期表示は本人の相棒（[0d51f8f2](https://github.com/iceiceice999/rock/commit/0d51f8f246a40d10fb7954b01c6f4fb4182dee40)）。 ✅ 本人用プロフィールで所有者のAgent管理を表示（[56d8c57](https://github.com/iceiceice999/rock/commit/56d8c57c6ad2bfa8221d489473f37608ffb9c17b)）。 ✅ 本人用・公開プロフィールの検索欄を撤去（[c3a206c](https://github.com/iceiceice999/rock/commit/c3a206c67d0fbca12f779f8d9cd7534d231ad02d)）。 ✅ 利用状況・クラウドの画面を統合（`15efe9820f`）。 ✅ クラウド管理のタブ未指定URLを「残りの枠」へ転送（`7f31c89f6c`、公開版340）。 ✅ ポートフォリオの構成を参照画像に合わせ、390pxと1280pxの表示を確認（main へ直接反映）。 ✅ 作品一覧より下を横罫線と縦罫線で区切り、最下段の探索まで再構成（main へ直接反映）。 |
+| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 公開カードの土台は PR #206。✅ 本人用の作品一覧と公開カタログのローカル表示（`0a0de1d2f6`）。✅ ポートフォリオと公開リンク（`cee6bc92e6`）。✅ ヒーローと案内の囲みを外し、390pxと1280pxで確認（mainへ直接反映）。✅ 本人用プロフィールにクラウド4タブを統合（mainへ直接反映）。✅ 公開Toolの作品追加と自作Agentの表紙表示（mainへ直接反映）。作者紹介文の編集とAgent詳細から作者へのリンクは未実装。 ✅ 作成したAgentの入口をプロフィールへ集約（[bbb6444](https://github.com/iceiceice999/rock/commit/bbb6444175afada02b228955e142f281c91748ed)）。 ✅ プロフィール写真を共通ヘッダーに表示。初期表示は本人の相棒（[0d51f8f2](https://github.com/iceiceice999/rock/commit/0d51f8f246a40d10fb7954b01c6f4fb4182dee40)）。 ✅ 本人用プロフィールで所有者のAgent管理を表示（[56d8c57](https://github.com/iceiceice999/rock/commit/56d8c57c6ad2bfa8221d489473f37608ffb9c17b)）。 ✅ 本人用・公開プロフィールの検索欄を撤去（[c3a206c](https://github.com/iceiceice999/rock/commit/c3a206c67d0fbca12f779f8d9cd7534d231ad02d)）。 ✅ 利用状況・クラウドの画面を統合（`15efe9820f`）。 ✅ クラウド管理のタブ未指定URLを「残りの枠」へ転送（`7f31c89f6c`、公開版340）。 ✅ ポートフォリオの構成を参照画像に合わせ、390pxと1280pxの表示を確認（main へ直接反映）。 ✅ 作品一覧より下を横罫線と縦罫線で区切り、最下段の探索まで再構成（main へ直接反映）。 ✅ SNS・外部サイトのリンク編集と公開プロフィールへの表示（main へ直接反映）。 |
 
 | 170 | [170-noah-agent-characters.md](170-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) ✅ 静止画表紙のDepth Anything V2 Smallによる往復GIF生成を新規登録に接続。Chessで初回7.82秒（mainへ直接反映）。 |
 
@@ -191,7 +191,7 @@
 
 | 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | Mac の参加アプリ。メニューバーのスイッチ、電源につないで 3 分さわらなければ共有、電源につないでいる間は蓋を閉じても眠らせない（管理者の権限の小さい助手）。自社のサイトで配る形 | 未着手 |
 
-| 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 |
+| 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 ✅ コンテストの案内を本人メニューからEveの末尾へ移動（mainへ直接反映）。 |
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 未着手 |
 
@@ -213,24 +213,30 @@
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
 
-| 190 | [190-akira-ledger-core.md](190-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 28 個と同じ答え。本人が決めた値（`docs/contracts/noah-akira-v1.rules.json`）をコードの 1 か所に写す | 未着手 |
+| 190 | [190-compute-sharing-device-token.md](190-compute-sharing-device-token.md) | 共有を、端末のトークンだけで続ける（端末の状態を読む口・埋め込みページ・読む回数）。パソコンは、スマホで許して登録する | 未着手 |
 
-| 191 | [191-akira-ledger-store.md](191-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | 未着手 |
+| 191 | [191-compute-sharing-check-tool.md](191-compute-sharing-check-tool.md) | みんなの計算のブラウザーの確かめ（50 項目）を、リポジトリの道具にする（Codex が自分で検証するため） | 未着手 |
 
-| 192 | [192-akira-instant-purchase.md](192-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | 未着手 |
+| 192 | [192-compute-pool-android-fixes.md](192-compute-pool-android-fixes.md) | Android の参加アプリの直し（計算する画面を自分で開き直す・電池の設定を守る・再起動の後・JDK だけの試験） | 未着手 |
 
-| 193 | [193-akira-stripe-collection.md](193-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | 未着手 |
+| 210 | [210-akira-ledger-core.md](210-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 28 個と同じ答え。本人が決めた値（`docs/contracts/noah-akira-v1.rules.json`）をコードの 1 か所に写す | 未着手 |
 
-| 194 | [194-akira-payout.md](194-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 未着手 |
+| 211 | [211-akira-ledger-store.md](211-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | 未着手 |
 
-| 195 | [195-akira-money-screens.md](195-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | 未着手 |
+| 212 | [212-akira-instant-purchase.md](212-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | 未着手 |
 
-| 196 | [196-akira-lines-and-credits.md](196-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
+| 213 | [213-akira-stripe-collection.md](213-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | 未着手 |
 
-| 197 | [197-akira-title-trade.md](197-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 未着手 |
+| 214 | [214-akira-payout.md](214-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 未着手 |
 
-| 198 | [198-akira-go-live.md](198-akira-go-live.md) | アキラ決済: 本番の前の受入（本人へ渡す紙・本番の準備の確かめ・決めた人だけに開く仕組み）。本物のお金と本番の D1 は、本人の許可の後 | 未着手 |
+| 215 | [215-akira-money-screens.md](215-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | 未着手 |
 
-| 199 | [199-akira-instant-stripe.md](199-akira-instant-stripe.md) | アキラ決済: 買い切りで、受け取り残高を先に使い（相殺）、残りをカードで仮売上 → 接続 → 確定か取消（Stripe のテスト環境） | 未着手 |
+| 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
 
-| 200 | [200-akira-rate-switch.md](200-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。**07 に、本人の言葉の行ができるまで始めない**（2026-10-10 の条件を取り下げるかを、本人に確かめている） | 待ち（本人の一言） |
+| 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 未着手 |
+
+| 218 | [218-akira-go-live.md](218-akira-go-live.md) | アキラ決済: 本番の前の受入（本人へ渡す紙・本番の準備の確かめ・決めた人だけに開く仕組み）。本物のお金と本番の D1 は、本人の許可の後 | 未着手 |
+
+| 219 | [219-akira-instant-stripe.md](219-akira-instant-stripe.md) | アキラ決済: 買い切りで、受け取り残高を先に使い（相殺）、残りをカードで仮売上 → 接続 → 確定か取消（Stripe のテスト環境） | 未着手 |
+
+| 220 | [220-akira-rate-switch.md](220-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。**07 に、本人の言葉の行ができるまで始めない**（2026-10-10 の条件を取り下げるかを、本人に確かめている） | 待ち（本人の一言） |

@@ -1,6 +1,6 @@
-# 192 — アキラ決済: その場の買い物（今のテスト台帳）を帳簿につなぐ。分け前レシート
+# 212 — アキラ決済: その場の買い物（今のテスト台帳）を帳簿につなぐ。分け前レシート
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)。決済会社のテスト環境は要りません。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 211](211-akira-ledger-store.md)。決済会社のテスト環境は要りません。
 
 ## 目的
 
@@ -22,7 +22,7 @@
 4. `lib/sky-commerce-store.ts` の `recordAkira`・`order`・`orders`。
 5. `tests/sky-commerce.test.mjs` の、アキラ決済の試験（`akira` で探す）。
 6. `components/sky-commerce.tsx` の `SkyPurchases`（261 行の辺り）と `SkySeller`（399 行の辺り）。
-7. [task 191](191-akira-ledger-store.md) で作った `lib/noah-akira-store.ts`。
+7. [task 211](211-akira-ledger-store.md) で作った `lib/noah-akira-store.ts`。
 
 ## 触ってよい所・触らない所
 
@@ -35,7 +35,7 @@
    - `purchasePaid({ orderId, buyer, seller, amountMinor, commissionMinor, label, agentRef, month })`
      1. 行を足す（`addLine`。`kind: 'purchase'`、`reference: 'order:' + orderId`、`instant: true`、`creatorOwnerId: seller`）。
      2. **確かめる。** 行の `take_bps` で計算した会社の分（`floor(amountMinor × take_bps ÷ 10000)`）が、注文の `commissionMinor` と同じか。違う時は、行を `void` にして、`{ ok: false, reason: 'commission_mismatch' }` を返す（書かない）。
-     3. その行だけの明細を作る（`formStatement({ cause: 'instant', lineIds: [行] })`）。**この作業票では、相殺を使わない**（相殺の額は 0。集金の額は、行の額）。相殺は [task 199](199-akira-instant-stripe.md) で入れる。
+     3. その行だけの明細を作る（`formStatement({ cause: 'instant', lineIds: [行] })`）。**この作業票では、相殺を使わない**（相殺の額は 0。集金の額は、行の額）。相殺は [task 219](219-akira-instant-stripe.md) で入れる。
      4. `simulateCollection(明細, { outcome: 'succeeded' })` を呼ぶ（試験用の決済会社。実費は見本）。
      5. 同じ `orderId` でもう一度呼ばれたら、何も足さずに、今の結果を返す。途中で止まった物は、続きを書く。
    - `purchaseRefunded({ orderId, actor })`
@@ -85,6 +85,6 @@
 
 ## やらない事
 
-- 相殺で買う事、決済会社のテスト環境での買い切り（[task 199](199-akira-instant-stripe.md)）。
+- 相殺で買う事、決済会社のテスト環境での買い切り（[task 219](219-akira-instant-stripe.md)）。
 - 一部だけの返金。
-- 売り買いの率を変える事（今の 10% のまま。設定で変えられる形は、もう [task 190](190-akira-ledger-core.md) で入っている）。
+- 売り買いの率を変える事（今の 10% のまま。設定で変えられる形は、もう [task 210](210-akira-ledger-core.md) で入っている）。

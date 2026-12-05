@@ -1,6 +1,6 @@
-# 191 — アキラ決済: 帳簿の保存・入口・監査（試験用の決済会社で一周）
+# 211 — アキラ決済: 帳簿の保存・入口・監査（試験用の決済会社で一周）
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 190](190-akira-ledger-core.md)。決済会社のテスト環境は要りません。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 210](210-akira-ledger-core.md)。決済会社のテスト環境は要りません。
 
 ## 目的
 
@@ -84,14 +84,14 @@
 
 ## 受け入れ条件
 
-- 手順 7 のテストが全部通る。task 190 のテストと、今ある買い切りのテスト 3 本が、変わらず通る。
+- 手順 7 のテストが全部通る。task 210 のテストと、今ある買い切りのテスト 3 本が、変わらず通る。
 - `git diff origin/main -- drizzle drizzle-main db` が空。
 - `NOAH_AKIRA` が無い時、新しい入口は、何も書かず、`{ open: false }` か 404 だけを返す。
 - `lib/noah-akira-store.ts` の中に、率・額・日数の数字が無い（全部 `rules` から読む。1 頁の数と、1 回の人数は、file の先頭の `AKIRA_LIMITS` に置く）。
 
 ## やらない事
 
-- 本物の決済会社への通信（[task 193](193-akira-stripe-collection.md)）。
-- 払い出し（[task 194](194-akira-payout.md)）。画面（[task 195](195-akira-money-screens.md)）。
+- 本物の決済会社への通信（[task 213](213-akira-stripe-collection.md)）。
+- 払い出し（[task 214](214-akira-payout.md)）。画面（[task 215](215-akira-money-screens.md)）。
 - 定期の呼び出し（cron）を足す事。月の締めと、しきい値の後の集金は、この作業票では、運営の操作で動かす。
-- `db/schema.ts` に表を足す事（本番の表を足す時に、[task 198](198-akira-go-live.md) で行う）。
+- `db/schema.ts` に表を足す事（本番の表を足す時に、[task 218](218-akira-go-live.md) で行う）。

@@ -1,6 +1,6 @@
-# 194 — アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・実費の表示と同意・送金・運営の振込の記録）
+# 214 — アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・実費の表示と同意・送金・運営の振込の記録）
 
-進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 191](191-akira-ledger-store.md)。[task 193](193-akira-stripe-collection.md) の `lib/noah-akira-stripe.ts` があれば、そこへ足します。無ければ、この作業票で同じ file を作ります。決済会社のテスト環境が無い時は、偽の相手で最後まで作ります（指示書の R9）。
+進め方は [Codex への指示書](../../docs/noah/akira-payment-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。先に [task 211](211-akira-ledger-store.md)。[task 213](213-akira-stripe-collection.md) の `lib/noah-akira-stripe.ts` があれば、そこへ足します。無ければ、この作業票で同じ file を作ります。決済会社のテスト環境が無い時は、偽の相手で最後まで作ります（指示書の R9）。
 
 ## 目的
 
@@ -59,7 +59,7 @@
 
    `bearer` は `rules.payoutBearer`（決めた値は `'payee'`）。
 3. 同意を作る。利用者の POST `payout.agree`。入力は `{ agreed: true, terms }`。`terms` が `rules.payoutTerms` と違う時は 409「同意の文が新しくなりました。画面を更新して、もう一度確かめてください。」。合えば、人の設定に `payout_terms` と `payout_agreed_at`（今の時刻）を保存する。取り消しは `payout.disagree`（2 つの列を空にする。もう作った払い出しは、変えない）。
-4. 見積りではなく、今の実数を返す `payoutQuote(ownerId)` を作る（読むだけ）。払い方が決まっている人（手順 1 で道がある人）について、今の残高を払い出した時の `{ rail, amountMinor, costShareMinor, netMinor, minMinor }` を返す。道が無い人は `null`。利用者 GET（引数なし）の `me.payoutQuote` と `me.payoutAgreed`（同意の版が、今の `rules.payoutTerms` と同じか）に入れる。画面は、この数を出して、同意をもらう（[task 195](195-akira-money-screens.md)）。
+4. 見積りではなく、今の実数を返す `payoutQuote(ownerId)` を作る（読むだけ）。払い方が決まっている人（手順 1 で道がある人）について、今の残高を払い出した時の `{ rail, amountMinor, costShareMinor, netMinor, minMinor }` を返す。道が無い人は `null`。利用者 GET（引数なし）の `me.payoutQuote` と `me.payoutAgreed`（同意の版が、今の `rules.payoutTerms` と同じか）に入れる。画面は、この数を出して、同意をもらう（[task 215](215-akira-money-screens.md)）。
 5. 下書き `payoutPreview(month)` を作る（読むだけ）。
    1. `month` は、終わった月だけ（今の月と先の月は 409「月が終わってから締めてください。」）。
    2. 残高が正の人を、口の名前の順に読む（1 頁 200 人）。
@@ -109,7 +109,7 @@
     - 利用者 GET（引数なし）の答えに `payouts`（自分の払い出しの、新しい 12 件。状態・額・分担・戻した額・届く額）と、`me.payoutQuote`・`me.payoutAgreed` を足す。利用者 POST `settings` の `payoutMinMinor`（`rules.payoutMinMinor` 以上。低い値は 400）を通す。利用者 POST `payout.agree`・`payout.disagree`。
     - 運営 GET `?payouts=<月>`（頁に分ける）・`?export=<月>`（道が `bank_manual` の、`pending` の行の CSV。列は、本人の印の先頭 12 文字・定期便の受け取り番号（あれば）・届く額）。
     - 運営 POST `payout.preview`・`payout.run`・`payout.send`・`payout.check`・`payout.paid`・`payout.fail`・`payout.retry`・`payout.hold`・`payout.unhold`・`payout.manual`・`payout.fee`。
-12. 突き合わせを作る（J12）。運営 POST `reconcile`（入力は月）は、その月に成功した集金・返金・払い出しを、`provider_ref` で決済会社から読み直し、額・実費・状態を帳簿と比べる。1 回に 200 件まで。返す物は `{ checked, mismatched: [{ kind, ref, field }] }`。読むだけで、何も書かない。[task 193](193-akira-stripe-collection.md) が終わっていない時は、払い出しだけを比べる。
+12. 突き合わせを作る（J12）。運営 POST `reconcile`（入力は月）は、その月に成功した集金・返金・払い出しを、`provider_ref` で決済会社から読み直し、額・実費・状態を帳簿と比べる。1 回に 200 件まで。返す物は `{ checked, mismatched: [{ kind, ref, field }] }`。読むだけで、何も書かない。[task 213](213-akira-stripe-collection.md) が終わっていない時は、払い出しだけを比べる。
 13. 監査に `J18` を足す。数える物は 2 つの合計。合格の値は 0。
     - 銀行振込: `actual_fee_minor` がある払い出しで、「分担 − 実額 − 戻した額」が 1 以上の数。
     - Stripe の送金: `connect-fee:<月>` の取引がある月で、「その月の分担の合計 − 実額 − 戻した額の合計」が 1 以上の月の数。
