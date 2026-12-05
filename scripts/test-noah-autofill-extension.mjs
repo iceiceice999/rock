@@ -125,9 +125,9 @@ try {
     const sizing = await popup.locator('.connection-panel').evaluate(panel => {
       const switchButton = panel.querySelector('button');
       const { width, height } = switchButton.getBoundingClientRect();
-      return { width, height, overflow: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(panel).backgroundImage };
+      return { width, height, popupWidth: panel.getBoundingClientRect().width, overflow: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(panel).backgroundImage };
     });
-    assert.deepEqual([sizing.width, sizing.height, sizing.overflow], [116, 116, false]);
+    assert.deepEqual([sizing.width, sizing.height, sizing.popupWidth, sizing.overflow], [116, 116, 360, false]);
     assert.match(sizing.background, /connection-background\.jpg/);
     await popup.locator('body').screenshot({ path: path.join(output, `popup-connection-${width}.png`) });
   }
@@ -219,6 +219,7 @@ try {
   watch(second);
   await second.goto('https://forms.example.test/signup');
   await second.locator('[name=building]').pressSequentially('テストビル101');
+  await second.locator('[name=email]').press('ControlOrMeta+A');
   await second.locator('[name=email]').pressSequentially('new@example.test');
   await second.locator('[name=pw]').pressSequentially('not-a-real-secret');
   await second.locator('button[type=submit]').click();

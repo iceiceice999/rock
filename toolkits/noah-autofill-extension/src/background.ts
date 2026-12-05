@@ -7,14 +7,14 @@
  *   送らずに離れたフォームの値は、全部を確かめ待ちに置く（本人が送ると決めた値ではないため）。
  */
 import { classifyAutofillForm, type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
-import { autofillNoahOwnOrigin, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
+import { autofillNoahOwnOrigin, autofillOriginSecure, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
 import { type MessageSender, chrome } from './chrome.ts';
 import { planForm } from './engine.ts';
-import { addPending, getSettings, getVault, putValue } from './storage.ts';
+import { isPageRegistration } from './page-registration.ts';
+import { addPending, getSettings, getVault, pageAutofillEnabled, putValue } from './storage.ts';
 
 type Request =
   | { type: 'noah:state' }
-  | { type: 'noah:auto-fill'; fields: AutofillFieldSignals[]; focused: number }
   | { type: 'noah:page-fill'; fields: AutofillFieldSignals[] }
   | { type: 'noah:preview'; fields: AutofillFieldSignals[] }
   | { type: 'noah:inline-fill'; fields: AutofillFieldSignals[]; tier: 'basic' | 'sensitive' }
@@ -34,9 +34,6 @@ function parse(message: unknown): Request | null {
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'noah:state') return { type: 'noah:state' };
   if (!validFields(m.fields)) return null;
-  if (m.type === 'noah:auto-fill' && typeof m.focused === 'number' && Number.isInteger(m.focused) && m.focused >= 0 && m.focused < m.fields.length) {
-    return { type: 'noah:auto-fill', fields: m.fields, focused: m.focused };
-  }
   if (m.type === 'noah:page-fill') return { type: 'noah:page-fill', fields: m.fields };
   if (m.type === 'noah:preview') return { type: 'noah:preview', fields: m.fields };
   if (m.type === 'noah:inline-fill' && (m.tier === 'basic' || m.tier === 'sensitive')) return { type: 'noah:inline-fill', fields: m.fields, tier: m.tier };
@@ -62,29 +59,20 @@ async function handle(request: Request, origin: string): Promise<unknown> {
   const settings = await getSettings();
   // Noah 自身の画面では、候補を出さない・入れない・覚えない（manifest の exclude_matches で、ページの側もそもそも動かない）。
   const active = settings.consented && settings.enabled && !autofillNoahOwnOrigin(origin);
-  const automatic = active && (settings.autoFillOrigins?.includes(origin) ?? false);
-  const pageAutomatic = active && (settings.pageAutoFillOrigins?.includes(origin) ?? false);
+  const pageAutomatic = !autofillNoahOwnOrigin(origin) && autofillOriginSecure(origin) && pageAutofillEnabled(settings);
   switch (request.type) {
     case 'noah:state':
-      return { active, inline: active && settings.inlineSuggest, automatic, pageAutomatic };
+      return { active, inline: active && settings.inlineSuggest, pageAutomatic };
     case 'noah:page-fill': {
-      if (!pageAutomatic) return null;
+      if (!pageAutomatic || !isPageRegistration(request.fields)) return null;
       const classes = classifyAutofillForm(request.fields);
       const plan = await planForm(origin, request.fields, 'basic');
       const current = await getSettings();
-      if (!plan || !current.consented || !current.enabled || current.companionScope !== settings.companionScope || !current.pageAutoFillOrigins?.includes(origin)) return null;
+      if (!plan || !pageAutofillEnabled(current) || current.companionScope !== settings.companionScope) return null;
       return plan.fills.filter(fill => {
         const field = classes[fill.index];
         return field?.kind === 'fill' && PAGE_FIELDS.has(field.key);
       });
-    }
-    case 'noah:auto-fill': {
-      if (!automatic) return null;
-      const plan = await planForm(origin, request.fields, 'basic');
-      if (!plan?.fills.some(fill => fill.index === request.focused)) return null;
-      const current = await getSettings();
-      if (!current.consented || !current.enabled || current.companionScope !== settings.companionScope || !current.autoFillOrigins?.includes(origin)) return null;
-      return plan.fills;
     }
     case 'noah:preview': {
       if (!active || !settings.inlineSuggest) return { show: false };

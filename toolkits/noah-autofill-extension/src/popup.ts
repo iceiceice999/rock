@@ -1,10 +1,9 @@
 /** ポップアップ: ON/OFF、このページに入れる、重要な項目の確かめ、覚える物の確かめ。 */
-import { autofillNoahOwnOrigin, autofillOriginSecure, type AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
+import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
-import manifest from '../manifest.json';
 import { type FillResult, fillTab } from './engine.ts';
 import { createAgentSwitch } from './agent-switch.ts';
-import { FIELD_LABELS, getPending, getSettings, resolvePending, setSettings } from './storage.ts';
+import { FIELD_LABELS, getPending, getSettings, pageAutofillEnabled, resolvePending, setSettings } from './storage.ts';
 
 type Child = HTMLElement | string | null | false;
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Record<string, string>> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -61,12 +60,12 @@ async function run(tier: 'basic' | 'sensitive'): Promise<void> {
 
 function consentView(): HTMLElement[] {
   const start = h('button', { class: 'primary', id: 'consent' }, '同意して使い始める');
-  start.addEventListener('click', () => void setSettings({ consented: true, enabled: true }).then(render));
+  start.addEventListener('click', () => void setSettings({ consented: true, enabled: true, globalAutofillConsent: true }).then(render));
   return [
     h('h1', {}, 'Noah 自動入力（試作）'),
-    h('p', {}, '登録情報を、開いているページの入力欄へ 1 回の操作で入れます。'),
+    h('p', {}, '対応する外部サイトの登録欄に、氏名や連絡先を入れます。'),
     h('ul', {},
-      h('li', {}, 'サイトごとに、ページを開くだけで入力するか、登録欄を選んでから入力するかを設定できます。'),
+      h('li', {}, 'ロゴがオンの間は、外部サイトを開くと、そのサイトが読める登録欄へ氏名や連絡先が自動で入ります。'),
       h('li', {}, 'あなたが自分で打って送ったフォームから、氏名・住所・電話などを覚えます。送らずに離れたフォームの値は、覚える前に必ず確かめます。'),
       h('li', {}, 'パスワード・カード番号・認証コード・個人番号は、覚えません。入れません。'),
       h('li', {}, '普通の項目は、このブラウザの中に保存します。口座とパスポートは、ブラウザを閉じると消えます（試作の間）。'),
@@ -125,37 +124,13 @@ async function render(): Promise<void> {
   if (!settings.consented) return void app.replaceChildren(...consentView());
   const tab = await targetTab();
   let host = '';
-  let origin = '';
   try {
     const url = new URL(tab?.url ?? '');
     host = url.host;
-    origin = url.origin;
   } catch {
     host = '';
   }
   const toggle = createAgentSwitch(settings, () => { result = null; void render(); });
-  const siteMode = (key: 'autoFillOrigins' | 'pageAutoFillOrigins', id: string) => {
-    const input = h('input', { type: 'checkbox', id });
-    input.checked = !!settings[key]?.includes(origin);
-    input.addEventListener('change', async () => {
-      input.disabled = true;
-      try {
-        const current = await getSettings();
-        const origins = new Set(current[key] ?? []);
-        if (input.checked) origins.add(origin);
-        else origins.delete(origin);
-        await setSettings({ [key]: [...origins] });
-      } catch {
-        input.checked = !input.checked;
-      } finally {
-        input.disabled = false;
-      }
-    });
-    return input;
-  };
-  const autoFill = siteMode('autoFillOrigins', 'auto-fill-site');
-  const pageAutoFill = siteMode('pageAutoFillOrigins', 'page-auto-fill-site');
-  const supportsAuto = chrome.runtime.getManifest().version === manifest.version && origin && autofillOriginSecure(origin) && !autofillNoahOwnOrigin(origin);
   const fill = h('button', { class: 'primary', id: 'fill' }, busy ? '入れています' : 'このページに入れる');
   fill.disabled = !settings.enabled || busy;
   fill.addEventListener('click', () => void run('basic'));
@@ -166,12 +141,8 @@ async function render(): Promise<void> {
   const pending = await pendingView();
   const wasOpen = app.querySelector<HTMLDetailsElement>('#site-controls')?.open ?? false;
   const siteControls = h('details', { class: 'site-controls', id: 'site-controls' },
-    h('summary', {}, 'サイト設定'),
+    h('summary', {}, '手動入力'),
     h('p', { class: 'muted', id: 'site' }, host ? `このページ: ${host}` : 'ページを開いてから押してください。'),
-    ...(supportsAuto ? [
-      h('label', { class: 'check' }, pageAutoFill, '開くだけで氏名・連絡先を自動入力'),
-      h('label', { class: 'check' }, autoFill, '登録欄を選んだときにも自動入力'),
-    ] : []),
     fill,
     live,
   );
@@ -181,8 +152,9 @@ async function render(): Promise<void> {
     h('h1', { class: 'connection-title' }, 'Nöah'),
     h('div', { class: 'connection-panel' },
       toggle,
-      h('p', { class: 'connection-state', role: 'status' }, settings.enabled ? 'オン' : 'オフ'),
+      h('p', { class: 'connection-state', role: 'status' }, pageAutofillEnabled(settings) ? 'オン' : 'オフ'),
     ),
+    ...(!settings.globalAutofillConsent ? [h('p', { class: 'muted global-autofill-note' }, 'ロゴをオンにすると、対応する外部サイトを開いたときに氏名・連絡先が入力されます。サイトは入力された情報を読み取れます。')] : []),
     h('div', { class: 'connection-actions' }, siteControls, options),
     ...(pending ? [h('div', { class: 'connection-pending' }, pending)] : []),
   );

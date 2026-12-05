@@ -17,10 +17,12 @@ export type ExtensionSettings = {
   learnBasic: boolean;
   /** 入れられる欄を押した時に、欄の下に Noah の候補を出す。 */
   inlineSuggest: boolean;
-  autoFillOrigins?: string[];
-  pageAutoFillOrigins?: string[];
+  globalAutofillConsent?: boolean;
   companionScope?: string;
 };
+export const pageAutofillEnabled = (settings: ExtensionSettings): boolean =>
+  settings.consented && settings.enabled && settings.globalAutofillConsent === true;
+
 export type PendingItem = { key: AutofillKey; value: string; current?: string; host: string; at: number };
 
 const DEFAULT_SETTINGS: ExtensionSettings = { consented: false, enabled: false, learnBasic: true, inlineSuggest: true };

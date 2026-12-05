@@ -7,7 +7,7 @@ import manifest from '../manifest.json';
 import { readAppleMyCard } from './apple-contacts.ts';
 import { describeAgent } from './agent-export.ts';
 import { connectCompanion } from './companion.ts';
-import { clearEverything, getSettings, getVault, putBasicValues, putValue, setSettings, type ExtensionSettings } from './storage.ts';
+import { clearEverything, getSettings, getVault, pageAutofillEnabled, putBasicValues, putValue, setSettings, type ExtensionSettings } from './storage.ts';
 
 const app = document.getElementById('app') as HTMLElement;
 const HINTS: Partial<Record<AutofillKey, string>> = {
@@ -167,6 +167,7 @@ async function render(message = ''): Promise<void> {
   agentSwitch.hidden = !settings.consented;
   app.replaceChildren(
     el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch),
+    ...(!settings.globalAutofillConsent && settings.consented ? [el('p', { class: 'muted' }, 'ロゴをオンにすると、対応する外部サイトを開くと氏名・連絡先が入力され、サイトから読み取れるようになります。')] : []),
     ...(needsUpdate ? [
       el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
       reloadExtension,
@@ -205,7 +206,7 @@ async function render(message = ''): Promise<void> {
       clear,
     ]),
     el('h2', {}, '入れ方'),
-    el('label', { class: 'check' }, inline, '手動で入力するサイトでは、欄の下にNöahの候補を出す'),
+    el('label', { class: 'check' }, inline, '手動で入れるときは、欄の下にNöahの候補を出す'),
     el('h2', {}, 'Agent設定'),
     el('p', { class: 'muted' }, '自動入力の設定をJSONで保存できます。登録情報は含まれません。'),
     exportAgent,
@@ -218,7 +219,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const settings = changes.settings.newValue as ExtensionSettings | undefined;
   if (button) {
     button.hidden = !settings?.consented;
-    showAgentState(button, Boolean(settings?.enabled));
+    showAgentState(button, Boolean(settings && pageAutofillEnabled(settings)));
   }
 });
 
