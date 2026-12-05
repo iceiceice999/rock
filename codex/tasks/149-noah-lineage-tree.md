@@ -83,5 +83,5 @@
 - 今ある親子の表（`eve-lineage/1`）から、記録を作れる（`lib/noah-genome-lineage.ts`）。登録済みの組み合わせ 4 つと部品 12 個（版ごと）は、全部、検査に通った。
 - 上の「画面の言葉」の決まり（「遺伝子」「劣性」「淘汰」を出さない）は、そのまま守る。式と設計書の中では「遺伝子の記録」と書くが、画面には「記録」「血すじ」「眠っている単位」と出す。
 
-**残り（次の人へ）:** 画面につなぐ事は [task 190](190-noah-creature-screens.md)、台帳は [191](191-noah-genome-ledger.md)、成長の画面は [192](192-noah-agent-growth.md)、評価額と売買は [193](193-noah-agent-valuation.md)。上の「3 の冬眠の印」は、まだ残っている。
+**残り（次の人へ）:** 画面につなぐ事は [task 193](193-noah-creature-screens.md)、台帳は [191](194-noah-genome-ledger.md)、成長の画面は [192](195-noah-agent-growth.md)、評価額と売買は [193](196-noah-agent-valuation.md)。上の「3 の冬眠の印」は、まだ残っている。
 

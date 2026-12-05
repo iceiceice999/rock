@@ -1,4 +1,7 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
@@ -70,9 +73,9 @@ function NoahPublishedContent({ query = '', order = 'recommended', settings = fa
   return <section aria-label={settings ? 'おすすめ・フォローの設定' : '公開されたAgentのタイムライン'}>
     {settings && <div className={styles.notice}><h2>おすすめ・フォロー</h2><p>選んだ興味とフォローした提供元を使って公開Agentを並べます。依頼文や実行結果は推薦に使いません。</p>
       {page?.ownerScope ? <><label><input type="checkbox" checked={has('personalize','enabled')} disabled={busy} onChange={e => { void preference('personalize','enabled',e.target.checked); }} />自分の設定をおすすめ順に反映する</label>
-        <form onSubmit={e => { e.preventDefault(); void preference('interest',interest,true); }}><label>興味のある用途・タグを1つ入力<input value={interest} maxLength={80} onChange={e => setInterest(e.target.value)} placeholder="例：開発" /></label><button disabled={busy || !interest.trim()}>興味を追加</button></form>
-        {page.preferences.filter(p => p.kind !== 'personalize').map(p => <p key={`${p.kind}:${p.subject}`}>{({follow:'提供元をフォロー',hide:'非表示',interest:'興味'})[p.kind as 'follow'|'hide'|'interest']}：{p.subject} <button disabled={busy} onClick={() => { void preference(p.kind,p.subject,false); }}>解除</button></p>)}
-      </> : page && <Link href="/signin-with-chatgpt?return_to=%2Fnoah%2Fsettings">サインインして設定する</Link>}</div>}
+        <form onSubmit={e => { e.preventDefault(); void preference('interest',interest,true); }}><label>興味のある用途・タグを1つ入力<input value={interest} maxLength={80} onChange={e => setInterest(e.target.value)} placeholder="例：開発" /></label><button disabled={busy || !interest.trim()}><NoahText text={"興味を追加"} /></button></form>
+        {page.preferences.filter(p => p.kind !== 'personalize').map(p => <p key={`${p.kind}:${p.subject}`}>{({follow:'提供元をフォロー',hide:'非表示',interest:'興味'})[p.kind as 'follow'|'hide'|'interest']}：{p.subject} <button disabled={busy} onClick={() => { void preference(p.kind,p.subject,false); }}><NoahText text={"解除"} /></button></p>)}
+      </> : page && <Link href={noahEsimAccessHref('/noah/settings')}><NoahText text={"eSIMの利用案内"} /></Link>}</div>}
     {!settings && <div className={styles.feedLabel}><span>公開・更新されたAgentとTool</span><Link href="/noah/settings">おすすめ設定</Link></div>}
     {fresh && <div className={styles.notice}><button onClick={() => setAttempt(n => n + 1)}>新着・更新を読み込む</button></div>}
     {error && <div className={styles.notice} role="alert"><p>{error}</p><button onClick={() => setAttempt(n => n + 1)}>先頭から読み直す</button></div>}
@@ -85,7 +88,7 @@ function NoahPublishedContent({ query = '', order = 'recommended', settings = fa
       const actions = <div className={styles.postActions}>{page.ownerScope && <>
         <button disabled={busy} onClick={() => { void preference('follow',entry.authorId,!has('follow',entry.authorId)); }}>{has('follow',entry.authorId) ? 'フォロー解除' : '提供元をフォロー'}</button>
         <button disabled={busy} onClick={() => { void preference('hide',entry.toolId,true); }}>非表示</button>
-      </>}<Link href={href} className={styles.detailsLink}>詳細・利用条件 <ArrowRight size={15} /></Link></div>;
+      </>}<Link href={href} className={styles.detailsLink}><NoahText text={"詳細・利用条件"} /> <ArrowRight size={15} /></Link></div>;
       if (entry.isAgent) return <NoahAgentPin key={entry.packageKey} id={entry.toolId} name={entry.name}
         cover={entry.cover && { type:entry.cover.type, url:noahReleaseCoverUrl(entry.packageKey,entry.digest) }} href={href} summary={entry.summary} meta={<>{byline}{terms}</>} actions={actions} />;
       return <li key={entry.packageKey} className={styles.feedTool}><article className={styles.post}>

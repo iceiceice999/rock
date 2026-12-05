@@ -1,6 +1,7 @@
+import { NoahText } from '@/components/noah-locale';
 import Link from 'next/link';
 import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
-import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind } from '@/lib/noah-stats';
+import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind, type NoahPublicStatsReport } from '@/lib/noah-stats';
 import pins from './noah-pins.module.css';
 import service from './noah-service.module.css';
 import styles from './noah-stats.module.css';
@@ -14,8 +15,9 @@ const REASONS: Record<string, string> = {
 };
 const jst = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
 
-export default function NoahStatsReport({ report }: { report: NoahStatsServerReport }) {
-  const { listed, usage } = report, most = Math.max(1, ...report.topics.map(row => row.listed));
+function NoahStatsOverview({ report }: { report: NoahPublicStatsReport }) {
+  const { listed, usage } = report;
+  const most = Math.max(1, ...report.topics.map(row => row.listed));
   const external = listed.total - listed.connectable;
   return (
     <>
@@ -57,6 +59,38 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
           </table>
         </div>
       </section>
+    </>
+  );
+}
+
+function NoahStatsSources({ report }: { report: NoahPublicStatsReport }) {
+  return (
+    <section className={styles.section} aria-labelledby="stats-sources">
+      <h2 id="stats-sources">見つけた場所ごと</h2>
+      <p>1 件が複数の場所で見つかる事があるので、合計は一覧の数より多くなります。</p>
+      <div className={styles.scroll}>
+        <table className={styles.table}>
+          <caption>見つけた場所ごとの件数</caption>
+          <thead><tr><th scope="col"><NoahText text={"場所"} /></th><th scope="col"><NoahText text={"件数"} /></th></tr></thead>
+          <tbody>{report.sources.map(row => <tr key={row.source}><th scope="row">{row.label}</th><td>{n(row.listed)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function NoahPublicStats({ report }: { report: NoahPublicStatsReport }) {
+  return <>
+    <NoahStatsOverview report={report} />
+    <NoahStatsSources report={report} />
+  </>;
+}
+
+export default function NoahStatsReport({ report }: { report: NoahStatsServerReport }) {
+  const { usage } = report;
+  return (
+    <>
+      <NoahStatsOverview report={report} />
 
       <section className={styles.section} aria-labelledby="stats-people">
         <h2 id="stats-people">使った人の種類</h2>
@@ -67,7 +101,7 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
         <div className={styles.scroll}>
           <table className={styles.table}>
             <caption>使った人の種類ごとの人数</caption>
-            <thead><tr><th scope="col">種類</th><th scope="col">人数</th></tr></thead>
+            <thead><tr><th scope="col"><NoahText text={"種類"} /></th><th scope="col">人数</th></tr></thead>
             <tbody>{KINDS.map(kind => <tr key={kind}><th scope="row">{NOAH_OWNER_KIND_LABELS[kind]}</th><td>{n(usage.kinds[kind])}</td></tr>)}</tbody>
           </table>
         </div>
@@ -106,17 +140,7 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
         </section>
       )}
 
-      <section className={styles.section} aria-labelledby="stats-sources">
-        <h2 id="stats-sources">見つけた場所ごと</h2>
-        <p>1 件が複数の場所で見つかる事があるので、合計は一覧の数より多くなります。</p>
-        <div className={styles.scroll}>
-          <table className={styles.table}>
-            <caption>見つけた場所ごとの件数</caption>
-            <thead><tr><th scope="col">場所</th><th scope="col">件数</th></tr></thead>
-            <tbody>{report.sources.map(row => <tr key={row.source}><th scope="row">{row.label}</th><td>{n(row.listed)}</td></tr>)}</tbody>
-          </table>
-        </div>
-      </section>
+      <NoahStatsSources report={report} />
 
       {report.intake && (
         <section className={styles.section} aria-labelledby="stats-intake">

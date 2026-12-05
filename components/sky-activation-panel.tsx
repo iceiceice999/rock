@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useNoahLocale } from './noah-locale';
 import { Check, Copy, KeyRound, LoaderCircle, ShieldCheck } from 'lucide-react';
 
 type PackageItem = {
@@ -11,6 +12,7 @@ type PackageItem = {
 };
 
 export default function SkyActivationPanel() {
+  const { t } = useNoahLocale();
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [packageKey, setPackageKey] = useState('');
   const [label, setLabel] = useState('Telegram用');
@@ -74,7 +76,7 @@ export default function SkyActivationPanel() {
       <div className="sky-activation-heading">
         <div className="sky-activation-icon" aria-hidden="true"><KeyRound size={18} /></div>
         <div>
-          <h2 id="sky-activation-title">TelegramでNoah Toolを使う</h2>
+          <h2 id="sky-activation-title">{t('TelegramでNoah Toolを使う')}</h2>
           <p>発行コードを <code>/sky CODE</code> と送ると、このBotで有効化できます。</p>
         </div>
       </div>

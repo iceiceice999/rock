@@ -174,6 +174,8 @@ npx wrangler dev --config dist/server/wrangler.json --compatibility-date 2026-08
 
 ## 8. 作業の順番
 
+**2026-12-06 から、順番は [続きの設計書](compute-pool-next-20261206.md) の 3 章が正本です。** 下の表は、2026-12-05 の時点の順番です（186・187 は終わりました）。検証の型（Codex が自分でする）は、同じ文書の 4 章です。
+
 上から 1 つずつ進めます。「先に要る物」が終わっていない作業票は、始めません。
 
 | 順 | 作業票 | 中身 | 先に要る物 | 実機 |
@@ -309,7 +311,9 @@ Codex は、下の事をしません。代わりに、手順を書いた紙（`d
 - **移行は 2 系統。** `drizzle/` と `drizzle-main/`。journal も 2 つ。今は 0067 の後に 0068・0070・0071 があります（0069 は欠番）。足すと、テスト（`tests/database-status.test.mjs`・`tests/migration-union.test.mjs`）と `data/database-status.json` も直す事になります。だから、足しません（G5）。
 - **表の制約。** 口の出どころは `base`・`starter`・`earned`・`gift`・`tank`・`refund`・`escrow`・`pool` だけ。操作の種類は `grant`・`mint`・`spend`・`earn`・`fee`・`refund`・`gift`・`redeem`・`gift_return`・`tank_in`・`tank_out`・`expire` だけ。端末の種類は `node`・`browser`・`android` だけ。**iPhone・Mac・Windows のアプリ（アプリの中のブラウザーで埋め込みページを開く）は `browser`。Android のアプリは `android`。Mac のターミナルの参加プログラムは `node`。** 新しい種類を足すと、移行が要ります。
 - **同意の版を変えると、今の端末は全部、登録し直しになる。** `authenticateDevice` は、端末の `consent_version` が今の版（`POOL_HOST_CONSENT`）と同じ時だけ通します。本番に端末が無い今は、変えてかまいません（task 186）。
-- **登録（`enroll`）は、サインインした画面からしかできない。** `Origin` のヘッダーと、本人の印のヘッダーを見ています。端末の操作（`claim`・`heartbeat`・`release`・`complete`）は、端末の ID とトークンだけで通ります。だから、アプリは、登録をアプリの中のブラウザーでして、その後の計算を自分でします。
+- **本人の確認は、Noah 用 eSIM の利用権（2026-12-05 夜の決定）。** ログインと新規登録の画面は、無くなりました。依頼と参加の登録は、発行済みの利用権を持つ人だけができます（`lib/esim-cloud-access.ts`）。同意は「同意して参加する」を押した時に成り立ちます（task 186）。アプリの作業票の「サインイン」は「Noah 用 eSIM の接続の確認」と読み替えます。
+- **埋め込みページは、自分で戻る。** `error`・`closed`・`rest`・`signedOut` の間、60 秒ごとに状態を読み直し、読めたら `idle` を返します。殻は、`idle` を受けて、条件がそろっていれば `start` を送り直します（[iPhone の設計書 3 章](compute-pool-iphone-app-20261205.md)）。
+- **登録（`enroll`）は、本人を確かめた画面からしかできない。** `Origin` のヘッダーと、本人の印のヘッダーを見ています。端末の操作（`claim`・`heartbeat`・`release`・`complete`）は、端末の ID とトークンだけで通ります。だから、アプリは、登録をアプリの中のブラウザーでして、その後の計算を自分でします。
 - **見本ロットの発行の上限と、会社の発行の上限は、別に数える。** 今の上限は、直近 24 時間の `mint` の合計を見ています。会社の発行も `mint` を使うと、同じ合計に入ります。分け方は task 180 の手順に書いてあります。
 - **プログラムのハッシュ。** `public/noah-shared-compute/pool-programs.mjs` を変えたら、`node scripts/build-noah-compute-pool.mjs` でハッシュを作り直します。`--check` が食い違いを止めます。
 - **main は、複数の担当が同時に push する。** `CHANGELOG.md`・`07`・`00-index.md` は、よくぶつかります。両側を残します（R5）。作業票の番号も、先に取られる事があります（R6）。

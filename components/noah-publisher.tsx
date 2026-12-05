@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { parseSkyToolPackage } from '@/lib/sky-tool-package';
@@ -93,9 +95,9 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
   }
   const Container = engineeringAgentId || embedded ? 'section' : 'main';
   return <Container className={engineeringAgentId || embedded ? styles.formPage : `${styles.page} ${styles.formPage}`}>
-    {!engineeringAgentId && !embedded && <><nav className={styles.nav}><Link href="/noah/explore">見つける</Link><Link href="/noah/saved?tab=agents">自分のAgent</Link><Link href="/noah/sell">販売管理</Link><Link href="/noah/usage?scope=publisher">利用状況</Link><Link href="/noah/developers">継続改善を依頼</Link></nav>
+    {!engineeringAgentId && !embedded && <><nav className={styles.nav}><Link href="/noah/explore"><NoahText text={"見つける"} /></Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link><Link href="/noah/sell">販売管理</Link><Link href="/noah/usage?scope=publisher"><NoahText text={"利用状況"} /></Link><Link href="/noah/developers">継続改善を依頼</Link></nav>
     <header className={styles.hero}><div><span className={styles.eyebrow}>PUBLISH YOUR AGENT</span><h1>Agentを公開する</h1><p>使い方・料金・接続方法を登録して審査へ提出します。本人用のコードは自動公開されません。</p></div></header></>}
-    {error&&<p role="alert" className={styles.error}>{error} {!blocked&&<button onClick={()=>void load()}>読み直す</button>}</p>}
+    {error&&<p role="alert" className={styles.error}>{error} {!blocked&&<button onClick={()=>void load()}><NoahText text={"読み直す"} /></button>}</p>}
     {notice&&<output className={styles.notice}>{notice}</output>}
     {(!engineeringAgentId || selectedUpload) && <section aria-label="公開仕様の登録"><h2>1. 公開仕様を用意する</h2>
       <p>審査を通過すると、Noahのホームに掲載されます。</p>
@@ -115,7 +117,7 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
         <button className={styles.primary} disabled={!code||!coverValid||!Object.values(checks).every(Boolean)||Boolean(selectedUpload?.source&&!distributeSource)} onClick={save}>{busy?'処理中…':'公開仕様を保存する'}</button>
       </fieldset>
     </section>}
-    <section aria-label="自分の公開仕様"><h2>2. 審査提出・公開状態</h2>{loading&&<p>読み込み中…</p>}{!loading&&!rows.length&&!error&&<p>登録した公開仕様はありません。</p>}
+    <section aria-label="自分の公開仕様"><h2>2. 審査提出・公開状態</h2>{loading&&<p><NoahText text={"読み込み中…"} /></p>}{!loading&&!rows.length&&!error&&<p>登録した公開仕様はありません。</p>}
       {groupNoahAgentPackages(rows).map(group => {
         const cards = group.items.map(p => {
           const status = labels[p.status] + (p.status === 'verified' && !p.installable ? ' · 審査期限などの条件を再確認中' : '');
@@ -130,7 +132,7 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
               {p.status !== 'revoked' && (confirmWithdraw === p.packageKey ? <>
                 <span>この版の公開・審査を撤回します。</span>
                 <button disabled={mutationDisabled} onClick={() => void mutate('PATCH', { action: 'withdraw', packageKey: p.packageKey, manifestSha256: p.manifestSha256, status: p.status })}>撤回を確定</button>
-                <button disabled={busy} onClick={() => setConfirmWithdraw('')}>戻る</button>
+                <button disabled={busy} onClick={() => setConfirmWithdraw('')}><NoahText text={"戻る"} /></button>
               </> : <button disabled={busy} onClick={() => setConfirmWithdraw(p.packageKey)}>この版を撤回</button>)}
             </div>
             <p>登録・提出は実行試験の合格を意味しません。実行先・利用条件・審査が揃った版を市場へ掲載します。</p>

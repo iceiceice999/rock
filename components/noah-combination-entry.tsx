@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import Link from 'next/link';
 import type { ServiceCombination } from '@/lib/noah-combinations';
@@ -15,7 +17,7 @@ export default function RevenueAgentDetail({ item, returnHref }: { item: Service
     overviewTitle="利用条件と、始める前の準備を確認する。"
     actionNote={item.note}
     facts={[item.state === 'ready' ? '準備票を作成できます' : '対応条件を確認', '取引や入金の操作は提供元で行う']}
-    intro={<Link className={styles.back} href={returnHref}>ホームへ戻る</Link>}
+    intro={<Link className={styles.back} href={returnHref}><NoahText text={"ホームへ戻る"} /></Link>}
     example="持っている口座や利用目的に合わせて、始める前に確認すべき条件を整理したい。"
     uses={[{ name: '準備票を作る', description: '目的・口座の有無などを選ぶと、確認すべき準備を整理できます。' }]}
     steps={item.preparation}

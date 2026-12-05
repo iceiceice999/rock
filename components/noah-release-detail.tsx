@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import NoahDetailPending from './noah-detail-pending';
@@ -45,7 +47,7 @@ export default function NoahReleaseDetail({ digest }: { digest: string }) {
   if (!error) return <NoahDetailPending href={`/noah/releases/${encodeURIComponent(digest)}`} />;
 
   return <main className={styles.page}>
-    <nav className={styles.nav}><Link href="/noah/saved?tab=agents">自分のAgent</Link><Link href="/noah">ホーム</Link><Link href="/noah/purchases">購入履歴</Link></nav>
-    <section className={styles.notice}><h1>配布版の利用条件を確認してください</h1><p role="alert">{error}</p><button onClick={()=>setAttempt(n=>n+1)}>再確認</button><p>購入・審査・配布の有効性を確認してから接続します。購入履歴から支払い状況を確認できます。</p></section>
+    <nav className={styles.nav}><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link><Link href="/noah"><NoahText text={"ホーム"} /></Link><Link href="/noah/purchases">購入履歴</Link></nav>
+    <section className={styles.notice}><h1>配布版の利用条件を確認してください</h1><p role="alert">{error}</p><button onClick={()=>setAttempt(n=>n+1)}><NoahText text={"再確認"} /></button><p>購入・審査・配布の有効性を確認してから接続します。購入履歴から支払い状況を確認できます。</p></section>
   </main>;
 }

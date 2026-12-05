@@ -1,6 +1,51 @@
-## 2026-12-05
+## 2026-12-06
+- NoahのeSIM試算、登録ガイド、計算資源共有などで6言語の翻訳が反映されない文言を追加修正（task 123、mainへ直接反映）。
+- Noahのメニューのクラウド残量をneuronカードに集約し、仕事・配給を計算資源共有へ移動。対象画面と共通UIの言語切り替えを修正（task 123・140・160、mainへ直接反映）。
+- Noahの共通アカウントメニューからコンテストを外し、Eveの末尾に公開コンテスト一覧への案内を移した（task 175、mainへ直接反映）。
+- みんなの計算の続きの設計書を足した（Codex へ）。本人の確認が Noah 用 eSIM の利用権に変わった事で出た穴を埋める設計: 共有は端末のトークンだけで続ける（端末の状態を読む口）、パソコンは「パソコンが鍵を作り、スマホが許す」形で登録する、本番の台帳を審査者の口から読む。Codex が自分で検証する型（落ちた試験の分け方、実測の記録の取り直し）も書いた。作業票 190〜192 を足し、188・185・174・183 を直した（docs/noah/compute-pool-next-20261206.md、codex/tasks/。コードは変えていない。mainへ直接反映）。
 
-- Noah の Agent のキャラクターを、合体を重ねて進化する合成獣にするための式と検査を足した（本人の指示 2026-12-05 19:05。画面には、まだつないでいない）。記録（働く単位・親の hash・眠っている単位。合体しても何も消えず、血の割合の合計はいつも 1）`lib/noah-genome.ts`、姿（十二支の 12 の科・107 種。体を 12 の部位に分け、血の割合で配る。12 までの親は全部が姿に出る。3 代目は 2 代目と同じにならない）`lib/noah-creature-dex.ts`・`lib/noah-creature.ts`・`lib/noah-creature-svg.ts`、成長と評価（確かめた実績だけで、レベル・能力値・理論値・飾り。珍しさ。不動産の収益還元法と同じ形の、試算の評価額）`lib/noah-agent-worth.ts`、今ある系統の記録からの作り方 `lib/noah-genome-lineage.ts`。検査は `tests/noah-genome.test.mjs`・`tests/noah-creature.test.mjs`・`tests/noah-agent-worth.test.mjs`・`tests/noah-genome-lineage.test.mjs`（36 件）。設計と、参考にした物・本人が決める事 12 個は `docs/noah/agent-genome.md`。弁護士と税理士への質問を 4 つ足した（`docs/noah/legal-questions.md` の Q30〜Q33）。次の作業は task 190（画面）・191（台帳）・192（成長）・193（評価額。公開は専門家の答えの後）。本番への公開は、していない（[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
+- Noah のプロフィール編集で外部リンクを追加・編集・削除・並べ替えできるようにし、公開プロフィールに保存順で表示（task 150、main へ直接反映）。
+
+- LTX Motion Studioの表紙を720pにし、動画の下に用途の図解を置いてから詳細、口コミ、掲載情報へ続く構成にした（task 129・137、mainへ直接反映）。
+
+- みんなの計算の Codex の成果（task 186 の規約・task 187 の埋め込みページ）を Fable が検証し、main へ直接反映。検証で 3 点を直した: 埋め込みページが自分で戻る（状態の読み込みが 1 回失敗しても共有を止めない。error・closed・rest・signedOut の間は 60 秒ごとに読み直して idle を返す）、規約のページの条の番号、参加の画面の規約へのリンクの形。main だけで落ちていた試験 4 件の期待を、ログインの入口を eSIM の案内に変えた決定に合わせた。task 185 の引き継ぎを取り込んだ（本番の台帳は未確認）。検証は 2026-12-05 の夜から 12-06 の未明。記録は docs/noah/compute-pool-verification-20261205.md（lib/noah-compute-pool-embed.ts、app/noah/terms/、components/noah-compute-pool.tsx、tests/）。
+
+## 2026-12-05
+- みんなの計算の参加操作を「同意して参加する」にし、直前に規約を表示する。規約版 v2、FAQ、弁護士への質問を最新 main に統合（task 186、[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-main-integration)）。
+- みんなの計算の埋め込みを既存の Android 連携と統合し、共有ルールの境界、停止時の割当返却、端末登録の再利用を検証（task 187、[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。
+- NoahのPCホームと検索結果に、Agentカードの最小列幅200px・下余白24pxを復元。1280pxで5列に戻す（task 140、mainへ直接反映）。
+- 抜けていた公開プロフィールの記録を復元。作成したAgentの一覧と共有URL（`/noah/u/<id>`）を追加し、ローカル開発で本番の公開カタログを表示できるようにした変更（`cee6bc92e`、task 150、mainへ直接反映）。
+
+- NoahのAgent詳細から自動推薦の関連Agent一覧を外し、表紙動画を操作バーなしの無音自動ループに変更（task 129、mainへ直接反映）。
+
+- Noahのホームと「探す」から「このモーター使う？」の街角アンケートを撤去（task 140、mainへ直接反映）。
+
+- Noahの検索候補の表紙をカード内に収め、検索欄に重ならないように修正（task 175、mainへ直接反映）。
+
+- Noahの新規Agent登録で静止画の表紙をDepth Anything V2 Smallで320×180・5秒の往復GIFにする。Chessで初回7.82秒を計測（task 170、mainへ直接反映）。
+
+- Noahの右上メニューをアバターに右揃えし、neuronカードからeSIM加入案内と「みんなの計算」へつないだ（task 140、mainへ直接反映）。
+
+- Eveの見出しを「what do u want？」に変更し、「開発中のAgent」に設計案と登録下書きの再開を集約。Eveヘッダーの共通検索を撤去（task 130、mainへ直接反映）。
+
+- Eveの見出しを「what do u want？」に変更し、「開発中のAgent」に設計案と登録下書きの再開を集約（task 130、mainへ直接反映）。
+
+- Noahの共通ヘッダーを「Nöah」「学ぶ」に統一し、ホームの街角アンケートの表示と投票受付を終了（task 140・175、mainへ直接反映）。
+
+- Noah の本人用プロフィールで作品一覧の下を Agent 管理、利用状況、公開プロフィールまたは端末・接続、最下段の探索リンクに分け、罫線でつないだ（task 150、main へ直接反映）。
+
+- Noahの右上メニューから、トラと入力欄がある新しいEve設計相談を開く（task 130、mainへ直接反映）。
+
+- NoahのロゴでAgent一覧を開き、特集を「学ぶ」へ移し、履歴・候補付きの検索を右上に統一（main へ直接反映）。
+
+- Noah の本人用・共有プロフィールに、生成りの大見出しと人物画像を重ねたヒーロー、黒とボルドーの作品グリッド、罫線で続く管理リンクを反映（task 150、main へ直接反映）。
+
+- Noahの利用者向けログイン・新規登録の導線をeSIM案内へ変更し、計算共有は既存の発行済みNoah用eSIM利用権で本人を確認するようにした。
+- Noahのアカウントメニューで利用状況の入口を1つにまとめ、クラウド管理の「残りの枠」へ直接開く（task 94）。
+
+- Noah の掲載数・利用人数を `/noah/review/stats` で公開し、PC ホームのパッケージ列の位置を記録（main へ直接反映）。
+
+- Noah の Agent のキャラクターを、合体を重ねて進化する合成獣にするための式と検査を足した（本人の指示 2026-12-05 19:05。画面には、まだつないでいない）。記録（働く単位・親の hash・眠っている単位。合体しても何も消えず、血の割合の合計はいつも 1）`lib/noah-genome.ts`、姿（十二支の 12 の科・107 種。体を 12 の部位に分け、血の割合で配る。12 までの親は全部が姿に出る。3 代目は 2 代目と同じにならない）`lib/noah-creature-dex.ts`・`lib/noah-creature.ts`・`lib/noah-creature-svg.ts`、成長と評価（確かめた実績だけで、レベル・能力値・理論値・飾り。珍しさ。不動産の収益還元法と同じ形の、試算の評価額）`lib/noah-agent-worth.ts`、今ある系統の記録からの作り方 `lib/noah-genome-lineage.ts`。検査は `tests/noah-genome.test.mjs`・`tests/noah-creature.test.mjs`・`tests/noah-agent-worth.test.mjs`・`tests/noah-genome-lineage.test.mjs`（36 件）。設計と、参考にした物・本人が決める事 12 個は `docs/noah/agent-genome.md`。弁護士と税理士への質問を 4 つ足した（`docs/noah/legal-questions.md` の Q33〜Q36）。次の作業は task 193（画面）・191（台帳）・192（成長）・193（評価額。公開は専門家の答えの後）。本番への公開は、していない（[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
 - Noah の Agent に、分野ごとの種族（11）の顔を付けた。家系図（Agent の詳細と組み合わせの詳細の下）に、親・この Agent・子・孫の顔と「種族・何代目」、体と頭をどの親から受け継いだか、同じ混ざり方の数、更新の数を出す。一覧のカードの小さな顔も種族の顔にした（Noah の小さな Agent と Eve の顔は変えていない）。`lib/noah-species.ts`・`lib/noah-lineage-cast.ts`・`components/noah-agent-lineage.tsx`・`tests/noah-species.test.mjs`、設計は `docs/noah/agent-species.md`。手元の本番用ビルドを 390px・1280px で開き、日本語・英語・アラビア語・ホワイトモードで、はみ出し 0・44px より小さい押す所 0・画面の誤り 0 を確かめた。本番（avoado.si）への公開と本番での確かめは、していない（task 149 の第 2 段、[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
 - Eveのビルド入口をトラと音声・文章入力の画面に変更し、4つの作者向け操作をAgent作成後に移動。ビルド用LLMに自動選択と手動指定を追加（task 130、mainへ直接反映）。
 

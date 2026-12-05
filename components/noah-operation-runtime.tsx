@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useRef, useState } from 'react';
 import type { WorkJob } from '@/lib/workflow';
 import type { NoahOperationBinding } from '@/lib/noah-operations';
@@ -48,7 +50,7 @@ export default function NoahOperationRuntime({ job, scope, connected, disabled, 
     {editable && <button disabled={disabled || pending || !connected || !scope || uncertain} onClick={() => void act(false)}>実行環境の変更を確認</button>}
     {intent && <div>
       {changes.length ? <><p>次回から使う実行環境の変更です。過去の仕事・成果・累計回数・運用条件は残ります。保存後も停止を維持します。</p>
-        <table><thead><tr><th>変更する項目</th><th>保存済み</th><th>接続中の候補</th></tr></thead><tbody>{changes.map(k => <tr key={k}><th>{labels[k]}</th><td style={{ overflowWrap: 'anywhere' }}>{display(intent.preview.current[k])}</td><td style={{ overflowWrap: 'anywhere' }}>{display(intent.preview.candidate[k])}</td></tr>)}</tbody></table>
+        <table><thead><tr><th>変更する項目</th><th><NoahText text={"保存済み"} /></th><th>接続中の候補</th></tr></thead><tbody>{changes.map(k => <tr key={k}><th>{labels[k]}</th><td style={{ overflowWrap: 'anywhere' }}>{display(intent.preview.current[k])}</td><td style={{ overflowWrap: 'anywhere' }}>{display(intent.preview.candidate[k])}</td></tr>)}</tbody></table>
         {intent.preview.revision !== job.revision && !uncertain && <p role="alert">運用が更新されました。変更内容を再確認してください。</p>}
         <label><input type="checkbox" checked={confirmed} disabled={pending || uncertain} onChange={e => setConfirmed(e.target.checked)} />変更内容を確認し、この実行環境を使う</label>
         <button disabled={disabled || pending || !confirmed || (!uncertain && (!editable || !connected || intent.preview.revision !== job.revision))} onClick={() => void act(true)}>{uncertain ? '同じ操作の保存結果を確認' : '実行環境を保存（停止を維持）'}</button>

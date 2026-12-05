@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, X } from 'lucide-react';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardOrigin } from '@/lib/noah-pins';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { noahReadyDetailHref, type NoahReadyConnection } from '@/lib/noah-ready-view';
 import { NoahAgentPinFace } from './noah-agent-pin';
 import { NoahCardPersona } from './noah-character';
@@ -65,7 +65,7 @@ export default function NoahSwipeCard({ card, href, ownerScope, onNext, fill = f
     </div>
     {review && !connected && <div className={styles.requirements} aria-live="polite">
       {direct && !ownerScope
-        ? <Link href={noahSignInHref(noahReadyDetailHref(card.id))}>{t('サインインして接続')}</Link>
+        ? <Link href={noahEsimAccessHref(noahReadyDetailHref(card.id))}>{t('eSIMの利用案内')}</Link>
         : <><p>{t('このAgentの接続・利用条件を確認してください。')}</p><Link href={href}>{t('詳細を開く')}</Link></>}
     </div>}
   </article>;

@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * 願いの入口（docs/services/noah-wish.md）。Noah のホームの 1 枚目。
  *
@@ -187,7 +189,7 @@ export function NoahWishHero({ compact = false, children }: {
   return <div className={styles.hero} data-compact={compact ? '' : undefined} data-noah-wish-hero="">
     <div className={styles.heroHead}>
       <NoahTiger />
-      <h2 id="noah-wish-title">なにが ほしい？</h2>
+      <h2 id="noah-wish-title"><NoahText text={"なにが ほしい？"} /></h2>
       <p>話すか、書くだけ。Noah の係が名乗り出ます。</p>
     </div>
     <WishForm inputId="noah-wish-input" onSubmit={go} />
@@ -249,7 +251,7 @@ function HelperCard({ helper, index, text, onEve }: { helper: NoahHelper; index:
   if (helper.kind === 'deck') {
     return <li style={style}><Link href="/noah#noah-collection" className={styles.helper}>
       <NoahCharacterTile character={noahCharacterOf('deck')} motion="wave" delay={index * 320} />
-      <strong>Agent をながめる</strong><small>1 枚ずつ、めくって見ます。</small>
+      <strong><NoahText text={"Agent をながめる"} /></strong><small>1 枚ずつ、めくって見ます。</small>
     </Link></li>;
   }
   return null;
@@ -410,8 +412,8 @@ export function NoahHelperPage({ id, onSkip }: { id: NoahInstantId; onSkip: () =
       <p>{member.does}</p>
       <Link className={styles.example} href={noahWishHref(member.example, id)}>たとえば「{member.example}」</Link>
       <div className={styles.pageActions}>
-        <button type="button" onClick={onSkip}><X size={18} aria-hidden="true" />見送る</button>
-        <Link href={href} data-primary="">頼む<ArrowRight size={18} aria-hidden="true" /></Link>
+        <button type="button" onClick={onSkip}><X size={18} aria-hidden="true" /><NoahText text={"見送る"} /></button>
+        <Link href={href} data-primary=""><NoahText text={"頼む"} /><ArrowRight size={18} aria-hidden="true" /></Link>
       </div>
     </div>
   </article>;

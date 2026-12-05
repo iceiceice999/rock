@@ -2,7 +2,7 @@
 
 Noah の Agent の姿（合成獣）を、目で見て試すための場所です。本番の画面ではありません。式は、本番と同じ `lib/` の式をそのまま使います。
 
-設計の正本は [`docs/noah/agent-genome.md`](../../docs/noah/agent-genome.md) です。絵を入れる時の手順は [`codex/tasks/194-noah-creature-art-sets.md`](../../codex/tasks/194-noah-creature-art-sets.md) です。
+設計の正本は [`docs/noah/agent-genome.md`](../../docs/noah/agent-genome.md) です。絵を入れる時の手順は [`codex/tasks/197-noah-creature-art-sets.md`](../../codex/tasks/197-noah-creature-art-sets.md) です。
 
 ## 開き方
 

@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import { useEffect, useState } from 'react';
 import { NOAH_PIN_REVIEW_API, NOAH_PIN_REVIEW_REASONS, NOAH_PIN_REVIEW_SIZE, noahPinReviewCounts, type NoahPinReviewBatch, type NoahPinReviewReason } from '@/lib/noah-pin-review-model';
@@ -68,7 +70,7 @@ export default function NoahPinReview({ ownerScope }: { ownerScope: string }) {
       {Object.entries(NOAH_PIN_REVIEW_REASONS).map(([key, label]) => <span key={key}>{label} {counts.reasons[key as NoahPinReviewReason]} 件</span>)}
     </div>}
     <div className={styles.actions}>
-      <button type="button" onClick={() => submit()} disabled={pending}>読み直す</button>
+      <button type="button" onClick={() => submit()} disabled={pending}><NoahText text={"読み直す"} /></button>
       {(!batch || counts?.reviewed === NOAH_PIN_REVIEW_SIZE) && <button type="button" disabled={pending}
         onClick={() => submit({ action: 'sample', ...(batch ? { batchId: batch.id } : {}) })}>{batch ? '新しい 200 件を抽出する' : '無作為に 200 件を抽出する'}</button>}
     </div>

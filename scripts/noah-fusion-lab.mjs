@@ -21,7 +21,7 @@
  *   orders.md     同じ物を、人が読む形にした物。
  *   check/        --check の時の、画面の写真。
  *
- * この道具は、画像モデルを呼ばない。絵を描くと、お金がかかる。どの道具で、何枚まで描くかは、本人が決める（codex/tasks/194-noah-creature-art-sets.md）。
+ * この道具は、画像モデルを呼ばない。絵を描くと、お金がかかる。どの道具で、何枚まで描くかは、本人が決める（codex/tasks/197-noah-creature-art-sets.md）。
  */
 import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

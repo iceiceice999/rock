@@ -1,4 +1,4 @@
-# 190 Noah — 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細）
+# 193 Noah — 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細）
 
 作成: 2026-12-05（Claude Fable 5.2）。本人の指示（2026-12-05 18:20 と 19:05）の、画面の部分です。式と検査は、もうあります（[PR #238](https://github.com/iceiceice999/rock/pull/238)）。この task は、それを画面につなぎます。
 
@@ -23,7 +23,7 @@
 | `lib/noah-creature.ts` | 姿（12 の部位が、どの先祖の、どの種か） | `noahPhenotype`・`noahPhenotypeParts`・`noahEvolutionLine`・`noahAncestry` |
 | `lib/noah-creature-svg.ts` | 絵（SVG の文字列） | `noahCreatureSvg(phenotype, { gear, background, resting, label })` |
 | `lib/noah-genome-lineage.ts` | 今ある親子の表から、記録を作る | `noahGenomesFromLineage(table, { births })`・`noahAgentGenome(id, birth)`・`noahAgentLine(id)` |
-| `lib/noah-agent-worth.ts` | 成長・珍しさ・評価額（この task では使わない。[task 192](192-noah-agent-growth.md)・[task 193](193-noah-agent-valuation.md)） | — |
+| `lib/noah-agent-worth.ts` | 成長・珍しさ・評価額（この task では使わない。[task 195](195-noah-agent-growth.md)・[task 196](196-noah-agent-valuation.md)） | — |
 
 検査は 4 ファイル・36 件です。`node --experimental-strip-types --test tests/noah-genome.test.mjs tests/noah-creature.test.mjs tests/noah-agent-worth.test.mjs tests/noah-genome-lineage.test.mjs`
 
@@ -81,7 +81,7 @@
 import { NOAH_DEX_FIRST } from './noah-creature-dex.ts';
 import type { NoahBirth } from './noah-genome-lineage.ts';
 
-/** 一覧の Agent の生まれ。台帳（task 191）ができるまでの決め方。台帳ができたら、台帳の行を先に使う。 */
+/** 一覧の Agent の生まれ。台帳（task 194）ができるまでの決め方。台帳ができたら、台帳の行を先に使う。 */
 export function noahAgentBirth(agent: { id: string; topic: string }, ledger?: NoahBirth | null): NoahBirth {
   return ledger ?? { born: NOAH_DEX_FIRST, topic: agent.topic, seed: '', maker: `agent:${agent.id}` };
 }
@@ -89,7 +89,7 @@ export function noahAgentBirth(agent: { id: string; topic: string }, ledger?: No
 
 - カードも、家系図も、Agent の詳細も、**必ずこの関数を通します。** 別の所で `noahPinTopic` を呼んで分野を決め直しません（今の `lib/noah-intake-server.ts` の `lineageCast` は、名前と説明から分野を決め直しています。カードは `card.topic` です。2 つが違うと、同じ Agent が違う絵になります）。
 - 分野は、カードが持っている `card.topic` を使います。Agent の詳細では、カードと同じ分野を返す所（`store.detail` の返事か、同じ決め方の関数）を読んで、同じ値を使います。同じ値が取れない時は、止まって本人に聞きます（6 章）。
-- [task 191](191-noah-genome-ledger.md)（台帳）が入るまで、図鑑に種を足しません。分野の言葉も、この task の 3.1 の後は変えません。どちらも、前からいる個体の絵が変わるためです。
+- [task 194](194-noah-genome-ledger.md)（台帳）が入るまで、図鑑に種を足しません。分野の言葉も、この task の 3.1 の後は変えません。どちらも、前からいる個体の絵が変わるためです。
 
 ### 3.3 絵の部品を作る
 
@@ -156,7 +156,7 @@ export function noahAgentBirth(agent: { id: string; topic: string }, ledger?: No
 - `lib/noah-species.ts` の `noahCapabilityTopic` は、`lib/noah-genome-lineage.ts` が使っています。先に、`lib/noah-agent-birth.ts` へ移します（中身は変えません）。
 - その後で、点の絵の種族を消します: `lib/noah-species.ts`・`lib/noah-lineage-cast.ts`・`lib/noah-character.ts` に足した種族用の頭と体・`components/noah-character.tsx` の `character.colors`・`components/noah-character.module.css` に足した 2 行・`lib/noah-i18n-lineage.ts` の種族の言葉。`git diff origin/main...HEAD -- <ファイル>` で、この枝が足した行を確かめてから消します。
 - `tests/noah-species.test.mjs`（10 件）は、点の絵の種族の検査です。同じ事を確かめる検査を、合成獣の版として `tests/noah-creature-cast.test.mjs` に書いてから、古い方を消します。**どの検査を、どの検査に替えたかを、PR 本文に表で書きます。** 確かめる事を減らしません（3.8 の表）。
-- [`docs/noah/agent-species.md`](../../docs/noah/agent-species.md) の先頭に「画面は、合成獣に置き換えた（task 190）」と 1 行足します。本文は、記録として残します。
+- [`docs/noah/agent-species.md`](../../docs/noah/agent-species.md) の先頭に「画面は、合成獣に置き換えた（task 193）」と 1 行足します。本文は、記録として残します。
 
 ### 3.8 検査（`tests/noah-creature-cast.test.mjs`）
 
@@ -181,12 +181,12 @@ export function noahAgentBirth(agent: { id: string; topic: string }, ledger?: No
 - Agent の詳細と、組み合わせの詳細に、進化の道すじ（矢印つき）・部位の表・血すじ・記録が出る。
 - 手元の本番用ビルドで、次の頁を 390 px と 1280 px で開き、横のはみ出し 0・44 px より小さい押す所 0・画面の誤り 0: 願いのホーム、「1枚ずつ見る」、Agent の詳細（家系図あり・なし）、組み合わせの詳細 3 つと古い版 1 つ。日本語・英語・アラビア語（右から左）・ホワイトモード・動きを減らす設定。写真を PR に付けます。
 - `npm run verify` が通る。この環境で元から落ちている検査は、名前と理由を PR 本文に書きます（消しません）。
-- `CHANGELOG.md` の先頭・`codex/tasks/00-index.md` の 190 の行・`README.md` の家系図の段落（151 行目あたり）を、同じ commit で直す。
+- `CHANGELOG.md` の先頭・`codex/tasks/00-index.md` の 193 の行・`README.md` の家系図の段落（151 行目あたり）を、同じ commit で直す。
 
 ## 5. やらない事
 
-- 本番（avoado.si）への公開。台帳（[task 191](191-noah-genome-ledger.md)）が入る前に出すと、後で絵が変わる個体が出ます。**公開は、191 の後です。**
-- 飾り・レベル・能力値（[task 192](192-noah-agent-growth.md)）。珍しさの順位と「初めて」の印（191 の、今いる個体の表が要ります）。評価額と売買（[task 193](193-noah-agent-valuation.md)）。この task の絵は、飾りなしで出します。
+- 本番（avoado.si）への公開。台帳（[task 194](194-noah-genome-ledger.md)）が入る前に出すと、後で絵が変わる個体が出ます。**公開は、194 の後です。**
+- 飾り・レベル・能力値（[task 195](195-noah-agent-growth.md)）。珍しさの順位と「初めて」の印（194 の、今いる個体の表が要ります）。評価額と売買（[task 196](196-noah-agent-valuation.md)）。この task の絵は、飾りなしで出します。
 - 図鑑に種を足す事。式の数（割合・節目・上乗せ）を変える事（AGENTS.md §3。変えるのは本人）。
 - 絵を画像モデルで作る事（お金がかかります。本人が決めてから）。
 - 他社のキャラクターの絵・名前・名前の付け方をまねる事。

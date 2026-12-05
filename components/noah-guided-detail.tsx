@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import NoahDetailTemplate from './noah-detail-template';
@@ -64,7 +66,7 @@ export default function NoahGuidedDetail({
     action={workspace ? <button type="button" className={styles.primary} aria-expanded={open} aria-controls={workspace.id} onClick={openWorkspace}>{workspace.label}</button> : detail.action}
     facts={facts.length > 0 && <ul aria-label="利用条件">{facts.map(fact => <li key={fact}>{fact}</li>)}</ul>}
     intro={<>{intro}{example && <section className={overview.starter} aria-label="依頼例">
-      <h2>依頼例</h2>
+      <h2><NoahText text={"依頼例"} /></h2>
       <p>{example}</p>
       {workspace && <button type="button" className={overview.starterAction} onClick={openWorkspace}>{workspace.label}</button>}
     </section>}</>}
@@ -73,15 +75,15 @@ export default function NoahGuidedDetail({
     </div>}
     explain={<>
       {uses?.length ? <section className={plain.section} aria-label="こんな事を頼めます">
-        <h2>こんな事を頼めます</h2>
+        <h2><NoahText text={"こんな事を頼めます"} /></h2>
         <div className={plain.uses}>{uses.map(use => <article className={plain.use} key={use.name}><h3>{use.name}</h3><p>{use.description}</p></article>)}</div>
       </section> : null}
       {steps?.length ? <section className={plain.section} aria-label="使い方">
-        <h2>使い方</h2>
+        <h2><NoahText text={"使い方"} /></h2>
         <ol className={plain.steps}>{steps.map((step, index) => <li key={index}><strong><span className={plain.flowLabel}>{['入力', '操作', '出力'][index] ?? `手順 ${index + 1}`}</span>{step}</strong></li>)}</ol>
       </section> : null}
       {safety?.length ? <section className={plain.section} aria-label="安全のために">
-        <h2>安全のために</h2>
+        <h2><NoahText text={"安全のために"} /></h2>
         <ul className={plain.safety}>{safety.map((note, index) => <li key={index}>{note}</li>)}</ul>
       </section> : null}
     </>}

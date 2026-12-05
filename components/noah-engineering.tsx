@@ -1,11 +1,12 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Stage navigation respects the editor's native unsaved-changes prompt. */
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Monitor } from 'lucide-react';
 import { prepareEveExistingAgent, type EveExistingAgent } from '@/lib/eve-existing-agent';
 import type { NoahUpload } from '@/lib/noah-agent-store';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { eveEngineeringNavigation } from '@/lib/eve-engineering-navigation';
 import { noahEngineeringHref, type NoahEngineeringStep } from '@/lib/noah-engineering';
 import NoahAgentUploadForm from './noah-agent-upload-form';
@@ -56,7 +57,7 @@ function RegisteredAgent({ step, agent, management }: { management: boolean; ste
     return () => controller.abort();
   }, [agent, attempt]);
 
-  if (result.status === 'signedOut') return <a className={styles.textLink} href={noahSignInHref(returnTo)}>{t('サインインして続ける')} <ArrowRight size={16} /></a>;
+  if (result.status === 'signedOut') return <a className={styles.textLink} href={noahEsimAccessHref(returnTo)}>{t('eSIMの利用案内')} <ArrowRight size={16} /></a>;
   if (result.status === 'error') return <div className={styles.status} role="alert">
     {t('自分のAgentを読み込めませんでした。')} <button type="button" onClick={() => { setResult({ status: 'loading' }); setAttempt(value => value + 1); }}>{t('読み直す')}</button>
   </div>;
@@ -132,5 +133,9 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           </nav>
       </div>
     </div>
+    {!management && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">
+      <h2 id="eve-contest-title">{t('コンテストに参加しませんか？')}</h2>
+      <Link className={styles.textLink} href="/noah/contests">{t('コンテストを見る')}</Link>
+    </section>}
   </div>;
 }

@@ -1,3 +1,11 @@
+import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
+import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
+import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
+import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
+import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
+import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
+import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
+import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_COMPANION_REGISTRATION_MESSAGES } from './noah-companion-registration.ts';
@@ -49,6 +57,14 @@ export const NOAH_MESSAGES: Record<
   string,
   readonly [string, string?, string?, string?, string?]
 > = {
+  ...NOAH_SCHEDULE_MESSAGES,
+  ...NOAH_PUBLIC_LABEL_MESSAGES,
+  ...NOAH_COMPUTE_SHARE_MESSAGES,
+  ...NOAH_POOL_MESSAGES,
+  ...NOAH_NEURON_MENU_MESSAGES,
+  ...NOAH_ESIM_MESSAGES,
+  ...NOAH_AUTHOR_FORMS_MESSAGES,
+  ...NOAH_REWARD_PREVIEW_MESSAGES,
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,

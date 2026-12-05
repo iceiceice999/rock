@@ -1,5 +1,5 @@
 /**
- * Noah の Agent の種類と利用の集計（審査者だけが見る。2026-12-04）。
+ * Noah の Agent の種類と利用の公開集計と、審査担当者向けの内訳。
  * 本人の問い「バックエンドでどの種類のエージェントが何個あってそれが何人に使われててみたいな情報ないの？」への答え。
  *
  * 公開の一覧（/api/noah/discover）と同じ一覧と、依頼の表（noah_asks・noah_connections）から、1 回で数える。
@@ -40,13 +40,21 @@ export type NoahStatsReport = {
   };
 };
 
+export type NoahPublicStatsReport = {
+  generatedAt: number;
+  listed: Pick<NoahStatsReport['listed'], 'total' | 'connectable'>;
+  topics: Omit<NoahStatsTopicRow, 'kinds'>[];
+  sources: NoahStatsReport['sources'];
+  usage: Pick<NoahStatsReport['usage'], 'agentsUsed' | 'people'>;
+};
+
 const zero = (): Kinds => ({ reviewer: 0, account: 0, browser: 0 });
 /** Noah からつなげる物（公開の一覧の「接続できる」と同じ決まり。lib/noah-agent-directory.ts の selectNoahDirectory）。 */
 export const noahConnectable = (entry: DirectoryEntry) => entry.families.length > 0 || !!entry.firstParty || !!entry.cloudProfile;
 const jstDay = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(0, 10);
 
 export function noahStatsReport({ entries, pairs, kindOf, now, days = 30, top = 10 }: {
-  entries: readonly DirectoryEntry[]; pairs: readonly NoahUsePair[]; kindOf: (owner: string) => NoahOwnerKind; now: number; days?: number; top?: number;
+  entries: readonly DirectoryEntry[]; pairs: readonly NoahUsePair[]; kindOf?: (owner: string) => NoahOwnerKind; now: number; days?: number; top?: number;
 }): NoahStatsReport {
   const topics = new Map<NoahPinTopic, NoahStatsTopicRow & { owners: Set<string> }>();
   for (const id of Object.keys(NOAH_PIN_TOPIC_LABELS) as NoahPinTopic[]) {
@@ -81,7 +89,11 @@ export function noahStatsReport({ entries, pairs, kindOf, now, days = 30, top = 
     agentOwners.get(entry)!.add(pair.owner);
     (topics.get(entry.card.topic) ?? topics.get('other')!).owners.add(pair.owner);
   }
-  const kindsOf = (owners: Iterable<string>) => { const kinds = zero(); for (const owner of owners) kinds[kindOf(owner)]++; return kinds; };
+  const kindsOf = (owners: Iterable<string>) => {
+    const kinds = zero();
+    if (kindOf) for (const owner of owners) kinds[kindOf(owner)]++;
+    return kinds;
+  };
   const agentsByPeople = { one: 0, twoToFour: 0, fiveOrMore: 0 };
   for (const [entry, owners] of agentOwners) {
     (topics.get(entry.card.topic) ?? topics.get('other')!).used++;
@@ -102,6 +114,18 @@ export function noahStatsReport({ entries, pairs, kindOf, now, days = 30, top = 
       top: topRows,
       unlisted: { agents: unlistedFamilies.size, pairs: unlistedPairs },
     },
+  };
+}
+
+/** Public totals are limited to agents in the current public directory. */
+export function noahPublicStatsReport(entries: readonly DirectoryEntry[], pairs: readonly NoahUsePair[], now: number): NoahPublicStatsReport {
+  const { generatedAt, listed, topics, sources, usage } = noahStatsReport({ entries, pairs, now, days: 0, top: 0 });
+  return {
+    generatedAt,
+    listed: { total: listed.total, connectable: listed.connectable },
+    topics: topics.map(({ topic, label, listed, connectable, external, used, people }) => ({ topic, label, listed, connectable, external, used, people })),
+    sources: sources.map(({ source, label, listed }) => ({ source, label, listed })),
+    usage: { agentsUsed: usage.agentsUsed, people: usage.people },
   };
 }
 

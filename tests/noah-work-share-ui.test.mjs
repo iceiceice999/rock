@@ -1,5 +1,4 @@
-// 「仕事・配給」の入口（右上の「…」メニューの組と、その画面。指示書 160 の 4.10）。
-// 入口は「…」メニューの中だけ（常設の下タブ・左のアイコン列は作らない。2026-11-26 の本人の訂正）。6 言語の辞書にある事。
+// 計算資源共有から開く仕事・配給の3項目と、旧URLの互換性。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,7 +14,7 @@ import { screen } from './fixtures/noah/screen.mjs';
 const owner = 'owner-v1:' + 'a'.repeat(64);
 const modules = { '@/lib/noah-work-share-view': view };
 
-void test('「…」メニューに「仕事・配給」の組があり、3 つの入口と公開の場所と 6 言語の辞書がそろう', () => {
+void test('旧URLを維持し、仕事・配給の3項目を6言語で表示できる', () => {
   const group = noahManagementGroups.find((item) => item.id === 'share');
   assert.ok(group);
   assert.equal(group.label, '仕事・配給');
@@ -31,7 +30,7 @@ void test('「…」メニューに「仕事・配給」の組があり、3 つ�
   assert.doesNotMatch(shown, /仕事を頼む/);
 });
 
-void test('画面の文は、全部 6 言語の辞書にある（運営の道具は日本語だけ）', () => {
+void test('参加者画面の固定文は6言語の辞書にある', () => {
   const file = 'components/noah-work-share.tsx';
   const source = ts.createSourceFile(file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const literals = [];
@@ -80,9 +79,10 @@ const openView = (change = {}) => ({
 void test('サインインしていない時・閉の時は、参加の操作を出さない', async () => {
   const signedOut = mount({ get: { open: true, signedIn: false } });
   await signedOut.page.tick(1);
-  const link = signedOut.page.find('a').find((node) => signedOut.page.text(node) === 'サインイン');
+  // 2026-12-05: the sign-in entrance was replaced by the Noah eSIM entitlement (docs/structure/07).
+  const link = signedOut.page.find('a').find((node) => signedOut.page.text(node) === 'eSIMの利用案内');
   assert.ok(link);
-  assert.match(link.props.href, /manage%2Fshare%3Fview%3Djoin|manage\/share\?view=join/);
+  assert.match(link.props.href, /shared-compute%3Fview%3Djoin|shared-compute\?view=join/);
   assert.equal(signedOut.page.find('form').length, 0);
   const closed = mount({ get: { open: false, signedIn: true, ownerScope: owner } });
   await closed.page.tick(1);
@@ -138,15 +138,17 @@ void test('スマホで参加する: 答えはスマホで。計算は、みん�
   const { page } = mount({ get: openView({ devices: 2 }) }, { screenView: 'phone' });
   await page.tick(1);
   assert.match(page.text(), /みんなの計算に登録した端末: 2 台/);
-  assert.match(page.text(), /「このブラウザーで参加する」/);
+  assert.match(page.text(), /「同意して参加する」/);
   assert.match(page.text(), /iPhoneも同じです/);
   assert.match(page.text(), /みんなの計算の検収で採用された結果だけを数えます/);
   assert.match(page.text(), /1台しか返さなかった時は、クラウドの参照計算と同じ結果が採用されます/);
-  assert.ok(page.find('a').some((node) => node.props.href === '/noah/shared-compute'));
-  assert.ok(page.find('a').some((node) => node.props.href === '/noah/manage/share?view=join'));
+  assert.ok(page.find('a').some((node) => node.props.href === '/noah/shared-compute#pool-join'));
+  assert.ok(page.find('a').some((node) => node.props.href === '/noah/shared-compute?view=join#work-share-content'));
   const english = mount({ get: openView({ devices: 0 }) }, { screenView: 'phone', locale: 'en' });
   await english.page.tick(1);
   assert.match(english.page.text(), /Device computation is done by devices registered in Community Compute/);
+  assert.match(english.page.text(), /“Agree and join”/);
+  assert.doesNotMatch(english.page.text(), /[ぁ-んァ-ヿ]/u);
 });
 
 void test('仕事と配給の記録: 自分の貢献を種類ごとに出し、額は出さない。運営には運営の道具を出す', async () => {

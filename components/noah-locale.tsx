@@ -89,6 +89,11 @@ export function useNoahLocale() {
   );
   return { ...context, t };
 }
+export function NoahText({ text }: { text: string }) {
+  const { t } = useNoahLocale();
+  return t(text);
+}
+
 export function NoahLanguageSelect({ className }: { className?: string }) {
   const { t, choice, setChoice } = useNoahLocale();
   return (

@@ -1,0 +1,126 @@
+.guide {
+  margin: 10px 0 24px;
+}
+
+.cards {
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(16px, 2.2vw, 25px);
+  border-radius: 18px;
+  background: #e6efea;
+  color: #102f2d;
+}
+
+.card + .card {
+  background: #f6ead6;
+  color: #3e281b;
+}
+
+.card h3 {
+  margin: 0 0 6px;
+  font-size: clamp(17px, 2vw, 22px);
+  line-height: 1.35;
+}
+
+.card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.transition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.transition > span {
+  align-self: start;
+  margin-top: clamp(16px, 5vw, 35px);
+  font-size: 19px;
+}
+
+.transition > div > span,
+.camera p {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.water,
+.frames span {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.water {
+  background: radial-gradient(ellipse at 30% 8%, #c0e5df, #6faaa7 50%, #3d747a 100%);
+}
+
+.boat {
+  position: absolute;
+  inset: 29% 28% 24% 24%;
+  background: linear-gradient(140deg, #f8f4e9 0 49%, #cedad6 50% 68%, #f8f4e9 69%);
+  clip-path: polygon(0 60%, 24% 72%, 45% 5%, 69% 69%, 100% 52%, 76% 95%, 22% 96%);
+}
+
+.wake {
+  position: absolute;
+  inset: 35% 7% 10%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(ellipse, transparent 0 12%, #e2efeb 14% 16%, transparent 18% 23%);
+  transform: rotate(-12deg);
+}
+
+.wake + .boat {
+  transform: translate(20%, -6%) rotate(9deg);
+}
+
+.camera {
+  margin-top: 16px;
+}
+
+.frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #4c3429;
+}
+
+.frames span {
+  background: linear-gradient(#d6b795 0 61%, #a96749 62%);
+}
+
+.frames span::before {
+  position: absolute;
+  inset: 0;
+  background: #6e4639;
+  clip-path: polygon(0 100%, 0 74%, 20% 61%, 38% 29%, 58% 60%, 74% 42%, 100% 77%, 100% 100%);
+  content: '';
+}
+
+.frames span:nth-child(2)::before {
+  transform: scale(1.27);
+}
+
+.frames span:nth-child(3)::before {
+  transform: scale(1.55);
+}
+
+@media (min-width: 700px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

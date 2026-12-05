@@ -97,7 +97,7 @@ const accountMenu = (ui) => ui.mount('components/noah-account-menu.tsx#NoahAccou
   profileHref: '/aries', pathname: '/noah', children: null,
 });
 
-void test('one account menu displays the tightest allowance and links to its details and profile', async () => {
+void test('the neuron bar replaces the duplicate cloud row and shows the daily balance', async () => {
   const ui = withSurface({ allowances: ready([cloud(600), agents(5)]) }, {
     fetch: ({ url }) => {
       assert.equal(url, '/api/noah/profile?view=appearance');
@@ -111,9 +111,13 @@ void test('one account menu displays the tightest allowance and links to its det
   assert.equal(trigger.props.popoverTarget, popover.props.id);
   assert.equal(trigger.props.title, '今日のクラウド · 残り 75%');
   assert.equal(menu.find('select')[0].props['aria-label'], '言語');
-  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances']);
+  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/esim', '/noah/shared-compute#pool-title']);
   assert.match(menu.text(), /Noah User/);
-  assert.match(menu.text(), /に戻ります/);
+  const dots = menu.find('li').filter(item => item.props['data-neuron-dot'] === true);
+  assert.equal(dots.length, 33);
+  assert.equal(dots.filter(item => item.props['data-state'] === 'expiring').length, 25);
+  assert.match(menu.text(), /1,800 \/ 2,400 neuron/);
+  assert.doesNotMatch(menu.text(), /今日のクラウド · 残り/);
   assert.ok(menu.find('img').every(img => img.props.src === '/brand/companions/sora.png'));
   const [fill] = menu.find('circle').filter(node => node.props.pathLength === '100');
   assert.equal(fill.props.strokeDasharray, '75 100');
@@ -125,9 +129,9 @@ void test('a blocked ring reports when requests return and the account menu rema
   assert.match(blocked.find('button')[0].props.title, /新しい依頼は .+ から/);
   for (const allowances of [{ status: 'loading' }, { status: 'signin' }, { status: 'error' }, ready([]), null, undefined]) {
     const menu = accountMenu(withSurface({ allowances }));
-    assert.equal(menu.find('svg').length, 0);
+    assert.equal(menu.find('svg').filter(node => node.props['data-tone']).length, 0);
     assert.equal(menu.find('button').length, 1);
-    assert.equal(menu.find('a').length, 2);
+    assert.equal(menu.find('a').length, 4);
   }
   assert.equal(accountMenu(withSurface(null)).find('button').length, 1);
 });
@@ -155,8 +159,9 @@ void test('the remaining-allowance section shows one card per allowance with wha
 
 void test('the section explains sign-in, errors, empty and partial states without inventing numbers', async () => {
   const signin = withSurface({ allowances: { status: 'signin' } }).mount('components/noah-allowance-overview.tsx');
-  assert.match(signin.text(), /サインインすると、残りの枠を確認できます。/);
-  assert.ok(signin.find('a').some((link) => link.props.href.startsWith('/signin-with-chatgpt?') && decodeURIComponent(link.props.href).includes('/noah/manage/cloud?view=usage#noah-allowances')));
+  // 2026-12-05: the sign-in entrance was replaced by the Noah eSIM entitlement (docs/structure/07).
+  assert.match(signin.text(), /利用できるeSIMで接続すると、残りの枠を確認できます。/);
+  assert.ok(signin.find('a').some((link) => link.props.href.startsWith('/noah/esim?') && decodeURIComponent(link.props.href).includes('/noah/manage/cloud?view=usage#noah-allowances')));
   let retried = 0;
   const failed = withSurface({ allowances: { status: 'error' }, reloadAllowances: () => { retried++; } }).mount('components/noah-allowance-overview.tsx');
   assert.ok(failed.find('div').some((node) => node.props.role === 'alert'));
@@ -184,7 +189,7 @@ void test('outside the shell the section reads the allowances itself, once, whil
   const signin = withSurface(null, { document: { visibilityState: 'visible', hidden: false }, fetch: async () => ({ status: 401, body: { error: 'x' } }) });
   const page2 = signin.mount('components/noah-allowance-overview.tsx');
   await page2.flush();
-  assert.match(page2.text(), /サインインすると/);
+  assert.match(page2.text(), /eSIMで接続すると/);
 });
 
 void test('a saved profile photo takes precedence over the companion in the account menu', async () => {

@@ -1,5 +1,5 @@
 'use client';
-import { noahSignInHref } from '@/lib/noah-navigation';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -9,7 +9,7 @@ import { noahCardHref, noahProjectHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import styles from './noah-pins.module.css';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
@@ -128,7 +128,7 @@ export function NoahSaveSheet({ pin, signedIn, ownerScope, onClose, onChange }: 
   return <dialog ref={dialog} className={styles.sheet} onClose={onClose} aria-labelledby="noah-save-title">
     <header><h2 id="noah-save-title">{NOAH_PIN_TEXT.saveTo}</h2><button type="button" onClick={() => dialog.current?.close()} aria-label="閉じる"><X size={20} /></button></header>
     <p className={styles.sheetPin}>{pin.name}</p>
-    {!signedIn ? <p><a href={noahSignInHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}>{NOAH_PIN_TEXT.signIn}</a></p> : <>
+    {!signedIn ? <p><a href={noahEsimAccessHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}><NoahText text={"eSIMの利用案内"} /></a></p> : <>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {boards === null && !error && <p><output>{NOAH_PIN_TEXT.more}</output></p>}
       {boards && boards.length > 0 && <ul className={styles.boardList}>{boards.map((board) => <li key={board.id}>

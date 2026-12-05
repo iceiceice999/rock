@@ -36,7 +36,7 @@ export const owners = (names) => Promise.all(names.map(ownerScopeFor));
 
 // ---- a pool with its HTTP API, real profile store and delegation stop ----
 import { createComputePoolApi } from '../../../lib/noah-compute-pool-api.ts';
-import { createComputePoolStore } from '../../../lib/noah-compute-pool-store.ts';
+import { createComputePoolStore, POOL_HOST_CONSENT } from '../../../lib/noah-compute-pool-store.ts';
 import { sharedDelegationStop } from '../../../lib/noah-shared-delegation.ts';
 import { createNoahProfileStore } from '../../../lib/noah-profile-store.ts';
 import { requestUser } from '../../../lib/request-auth.ts';
@@ -44,7 +44,7 @@ import { OWNER_SCOPE_HEADER } from '../../../lib/owner-intent.ts';
 import { poolWorkload } from '../../../lib/noah-compute-pool-workloads.ts';
 
 export const POOL_PATH = 'https://noah.test/api/noah/shared-compute/pool';
-export const hostConsent = { consentVersion: 'pool-participant-v1', acceptThirdParty: true };
+export const hostConsent = { consentVersion: POOL_HOST_CONSENT, acceptThirdParty: true };
 export const jobConsent = { consentVersion: 'pool-requester-v1', acceptThirdParty: true };
 export const ALL_WORKLOADS = ['eve-agent-chain-v1', 'public-text-signature-v1'];
 

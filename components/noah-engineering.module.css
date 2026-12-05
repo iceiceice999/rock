@@ -33,6 +33,23 @@
 .resources { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 4px 4px 16px; }
 .resources a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--noah-theme-link, #83401a); font-size: .94rem; text-decoration: underline; text-underline-offset: 4px; }
 .resources svg { flex: none; }
+.contestInvitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  border-block-start: 1px solid var(--line);
+  margin-block-start: clamp(20px, 4vw, 40px);
+  padding-block-start: 16px;
+}
+.contestInvitation h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.contestInvitation a { text-decoration: underline; text-underline-offset: 4px; }
 .postBuild { margin-block: 20px; color: var(--noah-theme-text, #28231f); }
 .postBuild p { font-size: .9rem; color: var(--noah-theme-muted, #78675a); }
 @container eve-layout (max-width: 671.99px) {

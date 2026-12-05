@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /* oxlint-disable next/no-html-link-for-pages -- API downloads and external apps require document navigation. */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -92,9 +94,9 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
   if (!engineering && !m && !error) return <NoahDetailPending href={`/noah/agents/${encodeURIComponent(id)}`} />;
   const content = <div id={m && !engineering ? 'noah-imported-use' : undefined} tabIndex={m && !engineering ? -1 : undefined}
     className={m || engineering ? styles.formPage : `${styles.page} ${styles.formPage}`}>
-    {!engineering && <nav className={styles.nav}><Link href="/noah/explore">← Agent一覧</Link><Link href="/noah/saved?tab=agents">自分のAgent</Link></nav>}
-    {error && <div role="alert" className={styles.error}>{error} {!m && <button onClick={() => setAttempt(n => n + 1)}>再試行</button>}</div>}
-    {!m && !error && <output>読み込んでいます…</output>}
+    {!engineering && <nav className={styles.nav}><Link href="/noah/explore">← Agent一覧</Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link></nav>}
+    {error && <div role="alert" className={styles.error}>{error} {!m && <button onClick={() => setAttempt(n => n + 1)}><NoahText text={"再試行"} /></button>}</div>}
+    {!m && !error && <output><NoahText text={"読み込んでいます…"} /></output>}
     {m && <>
       <div className={styles.facts}><div><small>接続方式</small><strong>{builtin ? '背景実行・本人Codex接続' : m.runtime ? 'ターミナル用テンプレート' : testConnection ? 'テストAgent接続' : adapterLabels[m.adapter]}</strong></div><div><small>作者 / 版</small><strong>{m.author} / {m.version}</strong></div><div><small>実行する場所</small><strong>{builtin || m.runtime ? 'このMacの隔離環境' : testConnection ? 'クラウド / このMac' : m.adapter === 'source' ? '未設定' : m.adapter === 'local_app' ? '隔離環境の対応待ち' : '接続先のサービス'}</strong></div></div>
       {testConnection && upload?.uploadState === 'ready' && <NoahLocalConnectionPanel key={id + scope} id={id} ownerScope={scope} />}
@@ -141,7 +143,7 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
         <details><summary>定義・照合情報</summary><code className={styles.digest}>SHA-256: {upload.manifestSha256}</code><pre>{JSON.stringify(m, null, 2)}</pre></details>
         <p><Link href="/noah/publisher">Noahへの掲載を申請する →</Link></p>
         <p className={styles.muted}>掲載申請は別途入力・審査が必要です。本人用ファイルは自動公開されません。</p>
-        {!confirmDelete ? <button onClick={() => setConfirmDelete(true)}>自分の一覧から削除</button> : <div className={styles.actions}><span>この登録を削除します。外部Agent本体は停止しません。</span><button disabled={pending} onClick={() => void remove()}>削除する</button><button onClick={() => setConfirmDelete(false)}>戻る</button></div>}
+        {!confirmDelete ? <button onClick={() => setConfirmDelete(true)}>自分の一覧から削除</button> : <div className={styles.actions}><span>この登録を削除します。外部Agent本体は停止しません。</span><button disabled={pending} onClick={() => void remove()}>削除する</button><button onClick={() => setConfirmDelete(false)}><NoahText text={"戻る"} /></button></div>}
       </section>}
       {!engineering && upload?.uploadState === 'ready' && scope && <NoahInviteManager key={`${id}/${scope}`} agentId={id} scope={scope} hasSource={Boolean(upload.source)} hasRuntime={Boolean(upload.manifest.runtime)} />}
     </>}

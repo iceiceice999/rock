@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { NOAH_PROFILE_FIELDS, PROFILE_AVATAR_MAX_LENGTH, type NoahProfileView } from '@/lib/noah-profile-contract';
+import { NOAH_PROFILE_LINK_LABEL_LIMIT, NOAH_PROFILE_LINK_LIMIT, NOAH_PROFILE_LINK_URL_LIMIT, parseNoahProfileLinks, type NoahProfileLink } from '@/lib/noah-profile-links';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { noahPortfolioPortrait } from './noah-profile-portfolio';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
@@ -48,6 +50,23 @@ export default function NoahProfileAppearance({
   const customPhoto = avatar === undefined ? profile.avatar : avatar;
   const preview = customPhoto ?? noahPortfolioPortrait;
   const imageInput = useRef<HTMLInputElement>(null);
+  const [links, setLinks] = useState(() => (profile.links ?? []).map((link, id) => ({ ...link, id })));
+  const nextLinkId = useRef(links.length);
+  const [linksError, setLinksError] = useState(false);
+
+  function editLink(id: number, field: keyof NoahProfileLink, value: string) {
+    setLinks(current => current.map(link => link.id === id ? { ...link, [field]: value } : link));
+    setLinksError(false);
+  }
+
+  function moveLink(index: number, offset: number) {
+    setLinks(current => {
+      const next = [...current];
+      const [link] = next.splice(index, 1);
+      next.splice(index + offset, 0, link);
+      return next;
+    });
+  }
 
   useEffect(() => {
     const input = imageInput.current;
@@ -66,7 +85,9 @@ export default function NoahProfileAppearance({
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || preparing || imageError) return;
-    const saved = await save({ action: 'appearance', displayName, ...(avatar === undefined ? {} : { avatar }) });
+    const parsedLinks = parseNoahProfileLinks(links.map(({ label, url }) => ({ label, url })));
+    if (!parsedLinks) { setLinksError(true); return; }
+    const saved = await save({ action: 'appearance', displayName, links: parsedLinks, ...(avatar === undefined ? {} : { avatar }) });
     if (saved) close();
   }
 
@@ -84,7 +105,33 @@ export default function NoahProfileAppearance({
       }} /></label>
     {(customPhoto || imageError) && <button type="button" disabled={busy || preparing} onClick={() => { setAvatar(null); setImageError(false); }}>{t('画像を削除')}</button>}
     {imageError && <p role="alert">{t('10 MB以下のJPEG・PNG・WebPを選んでください。')}</p>}
-    {error && <p role="alert">{error}</p>}
+    <fieldset className={styles.profileLinkEditor} disabled={busy} aria-describedby="profile-links-help">
+      <legend>{t('リンク')}</legend>
+      <p id="profile-links-help">{t('プロフィールを公開している間は、保存したリンクが公開ページに表示されます。')}</p>
+      {links.length > 0 && <ol className={styles.profileLinkFields}>
+        {links.map((link, index) => <li key={link.id}>
+          <label>{t('リンク名')}<input value={link.label} maxLength={NOAH_PROFILE_LINK_LABEL_LIMIT}
+            onChange={event => editLink(link.id, 'label', event.target.value)} required /></label>
+          <label>URL<input type="url" dir="ltr" value={link.url} maxLength={NOAH_PROFILE_LINK_URL_LIMIT}
+            placeholder="https://" onChange={event => editLink(link.id, 'url', event.target.value)} required /></label>
+          <div className={styles.profileLinkActions}>
+            <button type="button" aria-label={t('リンクを上へ移動')} disabled={index === 0} onClick={() => moveLink(index, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('リンクを下へ移動')} disabled={index === links.length - 1} onClick={() => moveLink(index, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('リンクを削除')} onClick={() => {
+              setLinks(current => current.filter(item => item.id !== link.id));
+              setLinksError(false);
+            }}><Trash2 size={16} aria-hidden="true" /></button>
+          </div>
+        </li>)}
+      </ol>}
+      {linksError && <p role="alert">{t('リンクの名前とURLを確認してください。')}</p>}
+      <button type="button" className={styles.appearanceToggle} disabled={links.length >= NOAH_PROFILE_LINK_LIMIT}
+        onClick={() => {
+          const id = nextLinkId.current++;
+          setLinks(current => [...current, { id, label: '', url: '' }]);
+        }}><Plus size={16} aria-hidden="true" />{t('リンクを追加')}</button>
+    </fieldset>
+    {error && <p role="alert">{t(error)}</p>}
     <div className={styles.actions}>
       <button type="submit" className={styles.primary} disabled={busy || preparing || imageError}>{t('保存')}</button>
       <button type="button" onClick={close} disabled={busy || preparing}>{t('キャンセル')}</button>

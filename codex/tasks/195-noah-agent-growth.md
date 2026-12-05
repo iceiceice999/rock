@@ -1,8 +1,8 @@
-# 192 Noah — 成長を画面に出す（実績 → レベル・能力値・飾り）
+# 195 Noah — 成長を画面に出す（実績 → レベル・能力値・飾り）
 
 作成: 2026-12-05（Claude Fable 5.2）。本人の指示（2026-12-05 19:05）の「装飾品はある程度使われて成果が出たもの（ココナラとかの稼ぐ系だったらお金、株ボットだったらペーパートレーディングの成果、ダイエット系だったらみんなの平均評価と数の掛け算…）で図ることはできない？」の、画面の部分です。
 
-設計の正本は [`docs/noah/agent-genome.md`](../../docs/noah/agent-genome.md) の 5 章と 6 章です。式は `lib/noah-agent-worth.ts`、検査は `tests/noah-agent-worth.test.mjs`（8 件）です。[task 190](190-noah-creature-screens.md)（画面）と [task 191](191-noah-genome-ledger.md)（台帳）の後に進めます。
+設計の正本は [`docs/noah/agent-genome.md`](../../docs/noah/agent-genome.md) の 5 章と 6 章です。式は `lib/noah-agent-worth.ts`、検査は `tests/noah-agent-worth.test.mjs`（8 件）です。[task 193](193-noah-creature-screens.md)（画面）と [task 194](194-noah-genome-ledger.md)（台帳）の後に進めます。
 
 ## 0. この task で出す物・出さない物
 
@@ -11,7 +11,7 @@
 | レベル（合格した回数の 3 乗根） | 出す |
 | 能力値 6 つ（成果・たしかさ・はやさ・やすさ・てまいらず・つづく力）と、理論値 | 出す。記録が無い能力値は「まだ記録がありません」と出す |
 | 飾り（持ち物・メダル・はちまき・えりまき・後光・わく）と、その理由の文 | 出す |
-| 試算の評価額 | **出さない**（[task 193](193-noah-agent-valuation.md)。専門家の答えの後） |
+| 試算の評価額 | **出さない**（[task 196](196-noah-agent-valuation.md)。専門家の答えの後） |
 
 ## 1. 今の Noah にある実績の記録（2026-12-05 に、コードを読んで確かめた事）
 
@@ -74,18 +74,18 @@ export function noahRecordFromRuns(input: {
 - 王冠: `noah_agent_crowns` の `enabled=1` の `owner_id`。
 - 純収入: `eveAgentRevenue`（`lib/eve-fund-revenue.ts`）を、日本時間の 1 か月ごと（`eveJstMonthRange`）に呼びます。**数え方を、新しく作りません。** 最初の仕事より前の月は並べません。照合待ち（`pending`）の仕事がある月は、確定するまで並べません（0 円にしません）。個体の全部の版を足します。
 - アカウントの ID は、数えるためだけに使います。返事にも記録にも出しません。
-- まとめた結果は、1 日に 1 回の数え直し（今ある棚の `rollupIfDue` と同じ形）で作って持ち、画面は、持っている結果を読みます。画面を開くたびに数え直しません。持つ場所は、[task 191](191-noah-genome-ledger.md) の 3.8 と同じ決め方にします。
+- まとめた結果は、1 日に 1 回の数え直し（今ある棚の `rollupIfDue` と同じ形）で作って持ち、画面は、持っている結果を読みます。画面を開くたびに数え直しません。持つ場所は、[task 194](194-noah-genome-ledger.md) の 3.8 と同じ決め方にします。
 
 ### 3.3 順位と、親の実績
 
 - 順位の相手（`peers`）: 同じ分野（台帳の分野）・同じ成果の種類の、ほかの個体の「今の力」（`noahOutcome(record).now`）。3.2 の数え直しの中で、分野と種類ごとに並べます。
 - 親の実績（`parents`）: 血の割合（`noahBlood`）・親のメダルの段・親の月の見込み。後光と理論値に使います。親は、記録の `parents` と `active` の持ち主からたどります（式は `lib/noah-genome.ts`）。
 - 理論値（`steps`）: 組み合わせの工程ごとに、その部品の個体の、たしかさ（合格 ÷ 動いた回）を渡します。時間・費用・手間は、記録が無いので渡しません（`undefined`）。実績のある部品が 1 つも無い時、式は理論値を出しません。
-- 珍しさの順位（`rarityTop`）: task 191 の 3.8 の表から。個体が 20 体より少ない間は、渡しません。
+- 珍しさの順位（`rarityTop`）: task 194 の 3.8 の表から。個体が 20 体より少ない間は、渡しません。
 
 ### 3.4 画面
 
-- 絵: `noahCreatureSvg(phenotype, { gear })`。飾りは `noahWorth(record, context).gear`。カード・家系図・Agent の詳細の全部で、同じ飾りにします（task 190 と同じく、決める所は 1 か所）。
+- 絵: `noahCreatureSvg(phenotype, { gear })`。飾りは `noahWorth(record, context).gear`。カード・家系図・Agent の詳細の全部で、同じ飾りにします（task 193 と同じく、決める所は 1 か所）。
 - Agent の詳細に「成長」の段を足します（家系図の上か下。`design/references/README.md` を見て決めます）。
   - レベルと、次のレベルまでの回数（例: 「レベル 3。あと 37 回で 4」）。
   - 能力値 6 つ。点数（0〜100）の棒と、元の値（例: 「たしかさ 96 %（50 回のうち 48 回）」）。理論値がある物は、棒の上に印を付け、「部品の実績から出る上限は 72 %」と書きます。記録が無い物は、棒を出さずに「まだ記録がありません」。
@@ -123,7 +123,7 @@ export function noahRecordFromRuns(input: {
 
 ## 6. やらない事
 
-- 評価額・値段・売買（[task 193](193-noah-agent-valuation.md)）。
+- 評価額・値段・売買（[task 196](196-noah-agent-valuation.md)）。
 - 実績の無い個体に、見本の数を入れて飾りを出す事（証拠の無い実績を、画面に出しません）。
 - 式の数を変える事。入金の数え方を、新しく作る事。
 - 外の星・ダウンロード数・「いいね」を、飾りに使う事（`components/noah-agent-source-ratings.tsx` の決まり「Source counts … are never converted into Noah crowns」と同じ考え方です）。

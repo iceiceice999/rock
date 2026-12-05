@@ -1,14 +1,13 @@
 'use client';
 /**
- * 「仕事・配給」の画面（右上の「…」メニュー → 仕事・配給。docs/services/noah-work-share.md）。
+ * 「仕事・配給」の画面（アカウントメニュー → 計算資源共有。docs/services/noah-work-share.md）。
  * 仕事に参加する・スマホで参加する・仕事と配給の記録を、同じ管理画面のタブで切り替える（2026-12-03 の本人の指示）。
  * 額は出さない（単価は、配り方の決め事が決まってから）。運営（審査者）には、記録のタブに運営の道具を出す。
  */
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { noahSignInHref } from '@/lib/noah-navigation';
-import { noahManagementHref } from '@/lib/noah-management-routes';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { WORK_KINDS, WORK_KIND_LABELS, WORK_LIMITS, type WorkKind, type WorkShareView } from '@/lib/noah-work-share-view';
 import { useNoahLocale } from './noah-locale';
 import NoahWorkShareOperator, { type WorkShareOperatorView } from './noah-work-share-operator';
@@ -64,7 +63,8 @@ function groupLedger(lines: readonly LedgerLine[]) {
 }
 
 export default function NoahWorkShare({ view }: { view: WorkShareView }) {
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
+  const number = new Intl.NumberFormat(locale);
   const [state, setState] = useState<View | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,7 +80,7 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
     } catch {
       if (!signal?.aborted) setFailed(true);
     }
-  }, []);
+  }, [setState]);
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => void load(controller.signal), 0);
@@ -138,8 +138,8 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
   }
   if (!state.signedIn) {
     return <section className={styles.view}>
-      <p>{t('サインインすると、仕事に参加して、自分の貢献の記録を見られます。')}</p>
-      <div className={unified.actions}><Link className={unified.primary} href={noahSignInHref(noahManagementHref('share', view))}>{t('サインイン')}</Link></div>
+      <p>{t('Noah用eSIMで接続すると、仕事に参加して、自分の貢献の記録を見られます。')}</p>
+      <div className={unified.actions}><Link className={unified.primary} href={noahEsimAccessHref(`/noah/shared-compute?view=${view}#work-share-content`)}>{t('eSIMの利用案内')}</Link></div>
     </section>;
   }
   if (!state.open) {
@@ -213,15 +213,15 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
       <section className={styles.card}>
         <h2>{t('確認は、スマホで答えられます')}</h2>
         <p>{t('この画面は、スマホのブラウザでそのまま使えます。届いた確認に、1件30秒ほどで答えます。')}</p>
-        <div className={unified.actions}><Link className={unified.secondary} href={noahManagementHref('share', 'join')}>{t('届いた確認を見る')}</Link></div>
+        <div className={unified.actions}><Link className={unified.secondary} href="/noah/shared-compute?view=join#work-share-content">{t('届いた確認を見る')}</Link></div>
       </section>
       <section className={styles.card}>
         <h2>{t('端末の計算は、みんなの計算に登録した端末が引き受けます')}</h2>
-        <p>{t('スマホとパソコンは、みんなの計算の画面で「このブラウザーで参加する」を押すと、その画面を開いて見えている間だけ計算します（充電中で、Wi-Fiなどにつながっている時）。iPhoneも同じです。')}</p>
+        <p>{t('スマホとパソコンは、みんなの計算の画面で「{join}」を押すと、その画面を開いて見えている間だけ計算します（充電中で、Wi-Fiなどにつながっている時）。iPhoneも同じです。', { join: t('同意して参加する') })}</p>
         <p>{t('MacとLinuxは、参加プログラムを使うと、画面を閉じても動きます。Androidのアプリの新しい手順は、まだです（今はブラウザーで参加します）。')}</p>
         <p>{t('計算は、みんなの計算の検収で採用された結果だけを数えます。持ち主の違う端末の結果が一致すると、採用されます。結果が食い違った時や、1台しか返さなかった時は、クラウドの参照計算と同じ結果が採用されます。端末の電気代と通信は、参加する人の負担です。')}</p>
-        <p className={styles.count}>{t('みんなの計算に登録した端末: {count} 台', { count: state.devices ?? 0 })}</p>
-        <div className={unified.actions}><Link className={unified.primary} href="/noah/shared-compute">{t('みんなの計算の画面で端末を登録する')}</Link></div>
+        <p className={styles.count}>{t('みんなの計算に登録した端末: {count} 台', { count: number.format(state.devices ?? 0) })}</p>
+        <div className={unified.actions}><Link className={unified.primary} href="/noah/shared-compute#pool-join">{t('みんなの計算の画面で端末を登録する')}</Link></div>
       </section>
     </>}
 

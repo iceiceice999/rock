@@ -34,6 +34,9 @@
 
 本人の言葉（2026-12-05 16:46）「結局仕事は会社が取ってきて…基本余ってる計算資源はない状態にしたい」「バッググラウンドでできるようにして欲しいどの端末も」に応える設計。設計書は[端末を空かせない設計書](../noah/compute-pool-always-on-20261205.md)。まだ実装していない。実装の時に、下の条件を上の「Jevの合格条件」へ移す。
 
+- 参加側の同意は[計算共有の規約](../noah/terms-compute-sharing.md)（版 `pool-participant-v2`）に含め、案内は「同意して参加する」の直前に表示する。依頼側は入力を送る前に別途同意する。
+- 参加アプリは `/noah/shared-compute/embed` の `window.noahPoolEmbed` で参加を始め、止め、状態を読む。共有中のロット数は Android の通知と電源管理にも渡す。
+- [共有の決まりの数](../../public/noah-shared-compute/sharing-rules.json)に、電池・通知・アプリの最低版の候補を置く。ページの版判定は、同じファイルを検証して使う。
 - 足す物: 会社の仕事の待ち行列（task 180）、利用状況の「みんなの計算」の枠（task 181）、LLMのロット（task 182）、裏で動く参加アプリ（task 172・173・174・183）、自分の仕事を端末の中で動かす事（task 184）。
 - Jevの合格条件（第2段）:
   - 会社の仕事が、利用者の仕事を待たせた件数0（端末は、利用者のロットが無い時だけ会社のロットを受ける）。
@@ -48,6 +51,10 @@
   - LLMのロットの答えを、Jevの検査を通さずに次の工程へ渡した件数0。
 - 2026-12-05 17:38 に足した物: 本番の開始の点検（task 185）、規約（task 186）、埋め込みページと共有の決まりの数（task 187）、運営の見張り（task 188）、一般に開く前の守り（task 189）。進め方は [Codex への指示書](../noah/compute-pool-codex-playbook-20261205.md)、iPhone のアプリの形は [iPhone の参加アプリの設計書](../noah/compute-pool-iphone-app-20261205.md)。
 - 設定（全部が既定で閉）: `NOAH_COMPUTE_POOL_COMPANY`、`NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY`、`NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX`、`NOAH_COMPUTE_POOL_LLM`。
+
+## 本人確認
+
+依頼・参加登録では、発行済みのNoah用eSIMクラウド利用権を検査する。登録済み端末の割当・返却は、その端末に発行したトークンを検査する。計算受付を試験だけに開く場合は、利用権の所有者に対応する試験用 `ownerScope` を列挙する。Macの模擬eSIMは本番で有効な利用権を発行しない。
 
 ## 設定
 

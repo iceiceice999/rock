@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import {
-  motorPollVoter, readMotorPoll, readReleaseDownloads, recordReleaseDownload, saveMotorPollVote,
-} from '../lib/noah-public-activity.ts';
+import { readReleaseDownloads, recordReleaseDownload } from '../lib/noah-public-activity.ts';
 
 async function activityBucket(t) {
   const worker = new Miniflare(convertV4MiniflareOptions({
@@ -14,24 +12,6 @@ async function activityBucket(t) {
   t.after(() => worker.dispose());
   return worker.getR2Bucket('BUCKET');
 }
-
-await test('one account keeps one ballot after repeat voting, concurrent writes and changes', async t => {
-  const bucket = await activityBucket(t);
-  const [a, b, c] = await Promise.all(['alice', 'bob', 'carol'].map(motorPollVoter));
-  const [first, second] = [a, b].map(voter => '00' + voter.slice(2));
-  await Promise.all([
-    saveMotorPollVote(bucket, first, 'use'), saveMotorPollVote(bucket, second, 'depends'),
-    saveMotorPollVote(bucket, c, 'skip'),
-  ]);
-  await saveMotorPollVote(bucket, first, 'use');
-  assert.deepEqual(await readMotorPoll(bucket, first), {
-    counts: { use: 1, depends: 1, skip: 1 }, choice: 'use', signedIn: true,
-  });
-  await saveMotorPollVote(bucket, first, 'skip');
-  assert.deepEqual(await readMotorPoll(bucket), {
-    counts: { use: 0, depends: 1, skip: 2 }, choice: null, signedIn: false,
-  });
-});
 
 await test('downloads keep exact release identity, count parallel requests and roll over in Japan time', async t => {
   const bucket = await activityBucket(t);

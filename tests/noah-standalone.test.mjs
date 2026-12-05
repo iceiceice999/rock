@@ -13,15 +13,15 @@ import { screen } from './fixtures/noah/screen.mjs';
 void test('Noah return paths stay within the service, preserve an agent handoff and refuse login loops', () => {
   const detail = '/noah/ready/agent?id=family-1#work';
   const engineering = '/noah/engineering?step=test&agent=a2c933c4-6b40-4340-9268-0903f1bd0417';
-  assert.equal(new URL(navigation.noahAccountHref(engineering), 'https://avoado.si').searchParams.get('returnTo'), engineering);
+  assert.equal(new URL(navigation.noahEsimAccessHref(engineering), 'https://avoado.si').searchParams.get('returnTo'), engineering);
   assert.equal(navigation.noahReturnPath(detail), detail);
-  assert.equal(new URL(navigation.noahAccountHref(detail), 'https://avoado.si').searchParams.get('returnTo'), detail);
-  const signIn = new URL(navigation.noahSignInHref(detail), 'https://avoado.si');
-  assert.equal(signIn.pathname, '/signin-with-chatgpt');
-  assert.equal(signIn.searchParams.get('return_to'), detail);
+  assert.equal(new URL(navigation.noahEsimAccessHref(detail), 'https://avoado.si').searchParams.get('returnTo'), detail);
+  const signIn = new URL(navigation.noahEsimAccessHref(detail), 'https://avoado.si');
+  assert.equal(signIn.pathname, '/noah/esim');
+  assert.equal(signIn.searchParams.get('returnTo'), detail);
   for (const invalid of [undefined, '', '//evil.test/noah', '/os', '/noahish', '/noah/../../os', '/noah/account?returnTo=/noah', '/noah/account/other', '/noah\\evil', '/noah\n']) {
     assert.equal(navigation.noahReturnPath(invalid), '/noah', String(invalid));
-    assert.equal(navigation.noahSignInHref(invalid), '/signin-with-chatgpt?return_to=%2Fnoah', String(invalid));
+    assert.equal(navigation.noahEsimAccessHref(invalid), '/noah/esim?returnTo=%2Fnoah', String(invalid));
   }
 });
 
@@ -46,61 +46,10 @@ const accountModules = (query) => ({
   '@/lib/eve-noah-navigation': accountNavigation, '@/lib/noah-navigation': navigation,
   '@/lib/passkey-browser': {}, '@/lib/account-handoff': { resetAccountHandoffs() {} },
 });
-void test('Noah account page starts passkey signup on its first press and returns to the selected Agent', async () => {
-  const returnTo = '/noah/ready/agent?id=Tipline&tool=search&from=pkg:tipline#work';
-  const publicKey = { challenge: 'registration-challenge' };
-  const credential = { id: 'new-credential' };
-  const ui = screen({
-    passkeys: true,
-    modules: {
-      ...accountModules({ returnTo }),
-      '@/lib/passkey-browser': { createPasskey: async (options) => { assert.deepEqual(options, publicKey); return credential; } },
-    },
-    fetch: async ({ body }) => {
-      if (!body) return { body: { signedIn: false } };
-      if (body.action === 'options') return { body: { challengeId: 'challenge-id', publicKey } };
-      return { body: { signedIn: true, recoveryCode: 'test-recovery' } };
-    },
-  });
-  const page = ui.mount('components/noah-access.tsx');
-  await page.tick(0);
-  assert.deepEqual(page.find('button').slice(0, 2).map(node => page.text(node)), ['パスキーで新しく始める', 'ログイン']);
-  assert.doesNotMatch(page.text(), /eSIM|以前のログインを使う|保存済みの成果を引き継ぐ/);
-  assert.deepEqual(ui.visits, []);
-
-  await page.click('パスキーで新しく始める');
-  assert.deepEqual(ui.calls.filter(call => call.method === 'POST').map(call => call.body), [
-    { action: 'options', mode: 'signup' },
-    { action: 'verify', challengeId: 'challenge-id', credential },
-  ]);
-  assert.equal(page.find('textarea')[0].props.value, 'test-recovery');
-  await page.click('復旧コードを保存したので戻る');
-  assert.deepEqual(ui.visits, [returnTo]);
-});
-
-void test('Noah existing login names each method and completes back at the original Agent', async () => {
-  const returnTo = '/noah/ready/agent?id=Tipline';
-  const ui = screen({
-    passkeys: true,
-    modules: {
-      ...accountModules({ returnTo }),
-      '@/lib/passkey-browser': { getPasskeyAssertion: async () => ({ id: 'existing-credential' }) },
-    },
-    fetch: async ({ body }) => {
-      if (!body) return { body: { signedIn: false } };
-      if (body.action === 'options') return { body: { challengeId: 'challenge-id', publicKey: {} } };
-      return { body: { signedIn: true } };
-    },
-  });
-  const page = ui.mount('components/noah-access.tsx');
-  await page.tick(0);
-  await page.click('ログイン');
-  assert.equal(page.find('summary', 'ほかのログイン方法').length, 1);
-  const link = new URL(page.find('a', 'ChatGPTでログイン')[0].props.href, 'https://avoado.si');
-  assert.equal(link.searchParams.get('return_to'), returnTo);
-  await page.submit(page.find('form')[0]);
-  assert.equal(ui.calls.find(call => call.body?.action === 'options').body.mode, 'login');
-  assert.deepEqual(ui.visits, [returnTo]);
+void test('the former Noah account page only opens the eSIM guide', () => {
+  const source = readFileSync(new URL('../app/noah/account/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /redirect\(noahEsimAccessHref/);
+  assert.doesNotMatch(source, /RockstarAccount|NoahAccess|\/api\/os\/access/);
 });
 
 void test('Noah account uses the shared identity service without OS navigation, and logout returns to Noah', async () => {
@@ -135,8 +84,8 @@ void test('standalone work distinguishes signed out, empty and failed reads, wit
   await signedOut.flush();
   assert.match(signedOut.text(), /接続を確認すると/);
   const signIn = new URL(signedOut.find('a', '接続を確認して続ける')[0].props.href, 'https://avoado.si');
-  assert.equal(signIn.pathname, '/signin-with-chatgpt');
-  assert.equal(signIn.searchParams.get('return_to'), '/noah/saved?tab=results');
+  assert.equal(signIn.pathname, '/noah/esim');
+  assert.equal(signIn.searchParams.get('returnTo'), '/noah/saved?tab=results');
   assert.doesNotMatch(signedOut.text(), /成果はまだ/);
 });
 

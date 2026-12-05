@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useNoahLocale } from './noah-locale';
 import type { NoahDraftStorage } from '@/lib/noah-draft-storage';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 const size = (bytes:number) => bytes<1024 ? `${bytes} B` : bytes<1048576 ? `${(bytes/1024).toFixed(1)} KiB` : `${(bytes/1048576).toFixed(1)} MiB`;
 export default function NoahDraftStoragePanel({scope,refresh,disabled,onRestored}:{scope:string;refresh:number;disabled:boolean;onRestored:(id:string)=>void}) {
+  const { t } = useNoahLocale();
   const [reload,setReload]=useState(0);
   const [storage,setStorage]=useState<NoahDraftStorage|null>(null),[error,setError]=useState(''),[pending,setPending]=useState(false),[message,setMessage]=useState('');
   const guard=useRef({busy:false,generation:0});
@@ -37,14 +39,14 @@ export default function NoahDraftStoragePanel({scope,refresh,disabled,onRestored
     } catch(e){if(guard.current.generation===generation)setError(e instanceof Error?e.message:'保存管理を完了できません。');}
     finally{guard.current.busy=false;if(guard.current.generation===generation)setPending(false);}
   }
-  return <section aria-label="下書きの保存管理"><details><summary>下書きの保存量{storage?` ${size(storage.allocatedBytes)} / ${size(storage.limitBytes)}`:'を確認'}</summary>
-    {!storage&&<button type="button" disabled={disabled||pending} onClick={()=>setReload(n=>n+1)}>保存量を読み直す</button>}
+  return <section aria-label={t('下書きの保存量を確認')}><details><summary>{storage?t('下書きの保存量 {used} / {limit}', { used: size(storage.allocatedBytes), limit: size(storage.limitBytes) }):t('下書きの保存量を確認')}</summary>
+    {!storage&&<button type="button" disabled={disabled||pending} onClick={()=>setReload(n=>n+1)}>{t('保存量を読み直す')}</button>}
     {storage&&<>
       <p>入力 {size(storage.inputBytes)}・添付 {size(storage.objectBytes)}。保存中の予約 {size(storage.reservedBytes)}、未参照の回収待ち {size(storage.pendingBytes)}を含みます。下書き {storage.activeDrafts}/{storage.limitDrafts}件、管理対象ファイル {storage.objects}/{storage.limitObjects}件。</p>
       <p>登録Agentの原本・成果・モデルは対象外です。整理した下書きは7日間復元でき、その後は本文を整理します。参照のなくなった添付は24時間後から回収します。</p>
       <p>{storage.lastScanAt?`保存領域の前回確認：${new Date(storage.lastScanAt).toLocaleString('ja-JP')}`:'旧ファイルの確認はまだ完了していません。表示は管理対象として記録済みの量です。'}{storage.scanPending&&storage.lastScanAt?'（続きの確認があります）':''}</p>
       <button type="button" disabled={disabled||pending} onClick={()=>void act('maintain')}>保存量を再確認・不要ファイルを回収</button>
       {!!storage.trash.length&&<><h3>整理した下書きを復元</h3>{storage.trash.map(d=><p key={d.id}>{d.name} · {new Date(d.restoreUntil).toLocaleString('ja-JP')}まで <button type="button" disabled={disabled||pending} onClick={()=>void act('restore',d)}>この下書きを復元</button>{d.registeredUploadId&&<> · <Link href={`/noah/agents/${d.registeredUploadId}`}>登録したAgent</Link></>}</p>)}{storage.nextTrash&&<button type="button" disabled={disabled||pending} onClick={()=>void act('more')}>整理した下書きの続きを表示</button>}</>}
-    </>}{error&&<p role="alert">{error}</p>}{message&&<output>{message}</output>}
+    </>}{error&&<p role="alert">{t(error)}</p>}{message&&<output>{message}</output>}
   </details></section>;
 }

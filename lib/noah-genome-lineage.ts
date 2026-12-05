@@ -15,7 +15,7 @@
  *   部品の版を替えた工程は、新しい単位になり、古い単位は眠って残る（替えた事が、記録に残る）。
  * - 分野: 組み合わせは、一番古い版の題から（カードと同じ noahPinTopic）。部品は、一番多く使われた能力から。更新しても変えない。
  * - 種（たね）は、台帳ができるまで空。
- * - 生まれ（生まれた日・分野・種（たね）・作った人）を外から渡せる（options.births）。台帳（codex/tasks/191）と、一覧のカードが使う。
+ * - 生まれ（生まれた日・分野・種（たね）・作った人）を外から渡せる（options.births）。台帳（codex/tasks/194）と、一覧のカードが使う。
  *   一覧の Agent は、組み合わせの部品として使われる時も、同じ名前（p:一覧の id）なので、カードの顔と家系図の顔が同じ姿になる。
  */
 import type { EveCombination, EveStep } from './eve-combination.ts';
@@ -39,7 +39,7 @@ export type NoahLineageGenomes = {
 export const noahPartGenomeRef = (ref: string, version: string) => `p:${ref}@${version}`;
 export const noahCombinationGenomeRef = (id: string, version: number) => `${id}@${version}`;
 
-/** 個体の生まれ。生まれた日・生まれた時の分野・種（たね）・作った人。1 回決めたら、変えない（台帳が持つ。codex/tasks/191）。 */
+/** 個体の生まれ。生まれた日・生まれた時の分野・種（たね）・作った人。1 回決めたら、変えない（台帳が持つ。codex/tasks/194）。 */
 export type NoahBirth = { born: string; topic: string; seed?: string; maker?: string };
 /** 一覧の Agent の、個体の名前（版を除く）。組み合わせの工程が部品として使う時の名前と同じ（部品の ref ＝ 一覧の id）。 */
 export const noahAgentLine = (id: string) => `p:${id}`;

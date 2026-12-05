@@ -1,5 +1,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Full-page navigation also abandons local drafts explicitly. */
 'use client';
+import { NoahText } from '@/components/noah-locale';
+import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEveAgent, prepareEveAgentPending, readEveAgentPending, reconcileEveAgentCreation, type EveAgentPending } from '@/lib/eve-agent-creation';
 import type { SkyLibraryAgent } from '@/lib/sky-agent-library';
@@ -91,12 +93,12 @@ export default function NoahWorkspace() {
   return <main className={styles.page}>
     <header className={styles.header}><a href="/chat">Eveへ戻る</a><span>NOAH / AGENT STUDIO</span></header>
     <section className={styles.hero}><p>共通知能はEve。役割を組み合わせる。</p><h1>あなたのAgentを作る</h1><p>役割を保存し、Eveにつなぎ、使った量を確認します。</p></section>
-    {error&&<p className={styles.error} role="alert">{error} <a href="/signin-with-chatgpt?return_to=%2Fnoah">サインイン</a></p>}
+    {error&&<p className={styles.error} role="alert">{error} <a href={noahEsimAccessHref()}><NoahText text={"eSIMの利用案内"} /></a></p>}
     {notice&&<output>{notice}</output>}
     <section className={styles.connection} aria-label="Eveの接続状態"><div><h2>Eveの接続</h2><p>{data?.connection.message??'接続状態を確認中…'}</p><strong>{cloud?'OSの既存クラウド':real?'実モデル接続（手元）':ready?'ローカル試験のみ':'クラウド未接続'}</strong></div>
-      <div><p>モデル：{data?.connection.model??'未定'}</p><button disabled={!ready||busy} onClick={()=>void action(async()=>{await request('/api/noah/eve',{method:'POST',headers:{'Content-Type':'application/json','X-Rock-Owner-Scope':owner.current!},body:JSON.stringify({action:'check'})});if(mounted.current)setNotice('設定したモデルIDを接続先で確認しました。推論は開始していません。');})}>接続を確認</button></div></section>
+      <div><p>モデル：{data?.connection.model??'未定'}</p><button disabled={!ready||busy} onClick={()=>void action(async()=>{await request('/api/noah/eve',{method:'POST',headers:{'Content-Type':'application/json','X-Rock-Owner-Scope':owner.current!},body:JSON.stringify({action:'check'})});if(mounted.current)setNotice('設定したモデルIDを接続先で確認しました。推論は開始していません。');})}><NoahText text={"接続を確認"} /></button></div></section>
     <div className={styles.columns}><section className={styles.card}><h2>1. Agentを作る</h2><form onSubmit={e=>{e.preventDefault();void action(save);}}><fieldset disabled={!data||busy||!!pendingAgent}>
-      <label>名前<input required maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <label><NoahText text={"名前"} /><input required maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
       <label>役割・使ってよい知識<textarea required rows={6} maxLength={1200} value={role} onChange={e=>setRole(e.target.value)}/></label>
       <p>記憶はこの依頼の入力だけ。Tool実行は含みません。役割と依頼をEveへ渡します。</p><button type="submit">Eveを使うAgentを保存</button></fieldset></form>
       {pendingAgent&&<button disabled={busy} onClick={()=>void action(reconcileAgent)}>保存結果を照合</button>}
@@ -110,7 +112,7 @@ export default function NoahWorkspace() {
       {pendingRun&&<p>実行ID {pendingRun.id}<br/>結果が不明な間は再送しません。<button disabled={busy} onClick={()=>void action(()=>load(pendingRun.agentId,pendingRun.id))}>実行結果を確認</button></p>}
     </section></div>
     <section className={styles.card} aria-label="Eveの使用量"><h2>3. 使用量と結果</h2><p>選択したAgentの全保存記録の合計です。履歴は最新50件を表示します。</p>
-      <div className={styles.metrics}><div><span>クラウド実行</span><strong>{data?.totals?.cloudRuns??0} 回</strong><small>{cloud?'既存の無料Cloud':'クラウド未接続'}</small></div><div><span>試験の実測入力</span><strong>{data?.totals?.inputTokens??'—'}</strong><small>tokens</small></div><div><span>試験の実測出力</span><strong>{data?.totals?.outputTokens??'—'}</strong><small>tokens</small></div><div><span>料金</span><strong>{data?.totals?.chargeMinor===0?'US$0.00':'未確定'}</strong><small>{data?.totals?.chargeMinor===0?'観測済みの無料推論分':'請求額は未確認'}</small></div></div>
+      <div className={styles.metrics}><div><span>クラウド実行</span><strong>{data?.totals?.cloudRuns??0} 回</strong><small>{cloud?'既存の無料Cloud':'クラウド未接続'}</small></div><div><span>試験の実測入力</span><strong>{data?.totals?.inputTokens??'—'}</strong><small>tokens</small></div><div><span>試験の実測出力</span><strong>{data?.totals?.outputTokens??'—'}</strong><small>tokens</small></div><div><span><NoahText text={"料金"} /></span><strong>{data?.totals?.chargeMinor===0?'US$0.00':'未確定'}</strong><small>{data?.totals?.chargeMinor===0?'観測済みの無料推論分':'請求額は未確認'}</small></div></div>
       {data?.totals&&<p>試験 {data.totals.runs} 件（手元の実モデル {data.totals.localModelRuns??0} 件） / 使用量確認済み {data.totals.measuredRuns} 件 / 未確認 {data.totals.unconfirmedRuns} 件。未確認分の使用量を0として計算しません。</p>}
       {data?.records?.map(r=><article className={styles.record} key={r.id}><h3>{r.run.agentName} · {r.run.state==='observed'?'応答・使用量を観測':r.run.state==='sending'?'送信済み・結果確認中':'結果・使用量が未確認'}</h3><p>{r.run.executionKind==='os-cloud'?'OSの既存クラウド':r.run.executionKind==='local-model'?'実モデル（手元）':'合成応答の接続試験'} · 版 {r.run.agentRevision} · {r.run.reportedModel??r.run.model} · {r.status==='cancelled'?'停止済み':'内容は未検収'}</p><p>{r.run.usage?`入力 ${r.run.usage.inputTokens} / 出力 ${r.run.usage.outputTokens} / 合計 ${r.run.usage.totalTokens} tokens · ${r.run.usage.elapsedMs} ms`:'使用量は未確認です。'}</p>{r.run.result&&<pre>{r.run.result}</pre>}{r.run.error&&<p>{r.run.error}</p>}<small>実行ID {r.id}</small></article>)}
     </section>

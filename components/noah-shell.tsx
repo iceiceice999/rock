@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, Trophy } from 'lucide-react';
-import { NOAH_DISCOVER_HREF, noahHomeView } from '@/lib/noah-page-routes';
+import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
@@ -18,21 +18,19 @@ import { NoahSurfaceContext } from './noah-surface-context';
 import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
-import { noahCloudManagementItems, noahManagementGroups } from './noah-management-groups';
-import { NOAH_OWNER_PROFILE_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
 import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
-import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch, noahLiveSearchWord } from './noah-live-search';
+import { announceNoahSearch } from './noah-live-search';
+import NoahEveDevelopment from './noah-eve-development';
+import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
   const pathname = noahShortPageDestination(browserPath)?.split('?')[0] ?? browserPath;
   const searchParams = useSearchParams();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const searchDelay = useRef<number>(undefined);
   const selectedView = searchParams.get('view');
-  useEffect(() => () => window.clearTimeout(searchDelay.current), [pathname, selectedView]);
   const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview } | null>(null);
   const destination = opening ? new URL(opening.href, 'https://avoado.si') : null;
   const navigating = destination && (pathname !== destination.pathname || searchParams.get('id') !== destination.searchParams.get('id'));
@@ -47,7 +45,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
   }, [appearance]);
-  const { t, locale } = useNoahLocale();
+  const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
@@ -77,18 +75,15 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     || (pathname === '/noah/manage/cloud' && searchParams.get('view') === 'profile');
   const publicStore = effectiveMode === 'public';
   const view = publicStore && gridHome && !preview ? noahHomeView(searchParams) : undefined;
-  const searchWord = searchParams.get('q') ?? searchParams.get('collectionQuery') ?? '';
-  const publicEditorialPage = ['/noah/community', '/noah/blog', '/noah/contests', '/noah/guides']
+  const publicEditorialPage = ['/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', '/noah/guides']
     .some(root => pathname === root || pathname.startsWith(`${root}/`));
-  const brandName = publicStore ? 'Nöah' : 'Noah';
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
-  const showPublicNavigation = groupedMenu && !profilePage;
-  const publicNavigation = [
-    { href: NOAH_DISCOVER_HREF, label: '探す', Icon: Compass, current: view === 'discover' },
+  const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
+  const showGlobalSearch = groupedMenu && !profilePage && !showEveDevelopment;
+  const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
-    { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
   ];
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
@@ -102,24 +97,17 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
-    profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}>
-        {groupedMenu && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
+    profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
+    usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
+        {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
           </Link>)}
-        {groupedMenu && <Link href="/noah/engineering" prefetch={false}
+        {groupedMenu && <a href="/noah/engineering?eveStart=new"
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
-        </Link>}
-        {groupedMenu ? noahManagementGroups.filter(group => group.id !== 'connections').map(({ id, label, Icon }) => {
-          const path = noahManagementHref(id);
-          const href = id === 'cloud' ? NOAH_USAGE_HREF : path;
-          const current = pathname === path && (id !== 'cloud' || !selectedView ||
-            noahCloudManagementItems.some(([item]) => item === selectedView));
-          return <Link key={id} href={href} prefetch={false} aria-current={current ? 'page' : undefined}>
-            <Icon size={19} aria-hidden="true" />{t(label)}
-          </Link>;
-        }) : <>
+        </a>}
+        {!groupedMenu && <>
           <NoahRevenuePackMenuItem />
           {legacyMenuItems.map(({ href, label, Icon }) => (
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
@@ -130,59 +118,29 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
     event.preventDefault();
-    window.clearTimeout(searchDelay.current);
-    if (searchInput.current) searchInput.current.value = '';
     announceNoahSearch('');
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }
-  function queueSearch(value: string, composing: boolean) {
-    window.clearTimeout(searchDelay.current);
-    if (view !== 'discover' || composing) return;
-    const word = noahLiveSearchWord(value);
-    if (word !== null) searchDelay.current = window.setTimeout(() => announceNoahSearch(word), NOAH_LIVE_SEARCH_DELAY);
   }
 
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
-        <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
-          {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
+      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
+        <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>
+        {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+          <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}
-        {view === 'discover' && <search className={styles.gridSearchSlot}><form action={base} className={styles.gridSearch} onSubmit={event => {
-          event.preventDefault();
-          window.clearTimeout(searchDelay.current);
-          const next = new URLSearchParams({ view: 'discover' });
-          const word = searchInput.current?.value.trim();
-          if (word) next.set('q', word);
-          const current = new URLSearchParams(window.location.search);
-          for (const key of ['collectionSource', 'collectionTopic']) {
-            const value = current.get(key);
-            if (value) next.set(key, value);
-          }
-          window.location.assign(`${base}?${next}#noah-collection`);
-        }}>
-          <input type="hidden" name="view" value="discover" />
-          <button type="submit" aria-label={t('検索')}><Search size={18} aria-hidden="true" /></button>
-          <input key={searchWord} ref={searchInput} name="q" type="search" aria-label={t('Agentを探す')}
-            placeholder={t('Agentを探す')} defaultValue={searchWord} maxLength={200}
-            onInput={event => queueSearch(event.currentTarget.value, (event.nativeEvent as InputEvent).isComposing)}
-            onCompositionEnd={event => queueSearch(event.currentTarget.value, false)} />
-        </form></search>}
+        {showGlobalSearch && <NoahGlobalSearch />}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
-        {view === 'discover' ? <>
-          <Link href={NOAH_DISCOVER_HREF} aria-current="page"><Compass size={21} aria-hidden="true"/><span>{t('探す')}</span></Link>
-          <button type="button" onClick={() => searchInput.current?.focus()}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
-        </> : <>
-          <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>
-          {locale === 'ja' && <a href={`${base}#noah-wish-input`}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></a>}
-        </>}
+        {view === 'discover'
+          ? <Link href={base} onClick={goHome} aria-current="page"><Compass size={21} aria-hidden="true"/><span>{t('探す')}</span></Link>
+          : <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>}
+        <button type="button" onClick={() => requestNoahGlobalSearch()}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
         <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存済み')}</span></Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />

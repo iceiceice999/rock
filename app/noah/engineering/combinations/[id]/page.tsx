@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import Link from 'next/link';
 import EveStartRevenueWork from '@/components/eve-start-revenue-work';
 import type { Metadata } from 'next';
@@ -62,7 +63,7 @@ export default async function EveCombinationPage(p: Props) {
       <article className={`${styles.page} ${columns.container}`} lang="ja" dir="ltr">
         <nav className={styles.trail} aria-label="現在の場所">
           <Link href={links.consultation}>Agent Engineering</Link>
-          <span aria-hidden="true">/</span><Link href={links.catalog}>組み合わせ例</Link>
+          <span aria-hidden="true">/</span><Link href={links.catalog}><NoahText text={"組み合わせ例"} /></Link>
         </nav>
         <header className={styles.hero}>
           <h1>{c.title}</h1>
@@ -81,7 +82,7 @@ export default async function EveCombinationPage(p: Props) {
           </dl>
           <EveStartRevenueWork combinationId={c.id} version={c.version} />
           <nav className={styles.jumps} aria-label="組み合わせの詳細">
-            {latest ? <a href="#eve-run">最新の回</a> : null}<a href="#eve-flow">組み合わせの図</a><a href="#eve-owner">本人の番</a><a href="#eve-score">成績表</a><a href="#eve-author">作者の取り分</a>{lineage ? <a href="#noah-lineage">家系図</a> : null}
+            {latest ? <a href="#eve-run">最新の回</a> : null}<a href="#eve-flow">組み合わせの図</a><a href="#eve-owner">本人の番</a><a href="#eve-score">成績表</a><a href="#eve-author">作者の取り分</a>{lineage ? <a href="#noah-lineage"><NoahText text={"家系図"} /></a> : null}
           </nav>
         </header>
 
@@ -109,7 +110,7 @@ export default async function EveCombinationPage(p: Props) {
                       {s.after.length ? ` · 待つ: ${s.after.map((a) => order.get(a) ?? a).join('・')}` : ' · 最初から始められる'}
                     </p>
                     {flow && <dl className={styles.handoff}>
-                      <div><dt>入力</dt><dd>{flow.inputs.map(material => {
+                      <div><dt><NoahText text={"入力"} /></dt><dd>{flow.inputs.map(material => {
                         const sources = (flow.dataFrom ?? []).filter(edge => edge.material === material);
                         const steps = sources.map(edge => order.get(edge.from)).filter(n => n !== undefined);
                         return <div key={material}>{material}{steps.length > 0 && <small>（工程 {steps.join('・')} から）</small>}</div>;
@@ -180,11 +181,11 @@ export default async function EveCombinationPage(p: Props) {
                   <caption>紹介案件の計算例（成果地点は申込承認）</caption>
                   <thead><tr><th scope="col">模擬記録</th><th scope="col">申込承認時</th><th scope="col">後日の入金時</th></tr></thead>
                   <tbody>
-                    <tr><th scope="row">成果地点</th>
+                    <tr><th scope="row"><NoahText text={"成果地点"} /></th>
                       <td>{shareExample.atApproval.conversionReached ? '到達' : '未到達'}</td>
                       <td>{shareExample.atDeposit.conversionReached ? '到達済み' : '未到達'}</td></tr>
                     <tr><th scope="row">承認額</th><td>{yen(shareExample.atApproval.approvedYen)}</td><td>{yen(shareExample.atDeposit.approvedYen)}</td></tr>
-                    <tr><th scope="row">入金額</th>
+                    <tr><th scope="row"><NoahText text={"入金額"} /></th>
                       <td>{shareExample.atApproval.paidYen === null ? '記録なし' : yen(shareExample.atApproval.paidYen)}</td>
                       <td>{shareExample.atDeposit.paidYen === null ? '記録なし' : yen(shareExample.atDeposit.paidYen)}</td></tr>
                     <tr><th scope="row">費用</th><td>{yen(shareExample.atApproval.costYen)}</td><td>{yen(shareExample.atDeposit.costYen)}</td></tr>

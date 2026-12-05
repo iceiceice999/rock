@@ -1,6 +1,6 @@
 # 188 — みんなの計算の、運営の見張りと止め方の手順書
 
-進め方は [Codex への指示書](../../docs/noah/compute-pool-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。どこでも進められます（実機は不要）。[task 180](180-company-work-to-devices.md) の後に進めます（会社の発行の数を一緒に出すため）。
+進め方は [Codex への指示書](../../docs/noah/compute-pool-codex-playbook-20261205.md) の 9 章。止まる条件は 6 章。どこでも進められます（実機は不要）。**2026-12-06 に変えた事:** [task 180](180-company-work-to-devices.md) を待たずに始めます。会社の発行の数（`mint24h` の会社の分）は `null` にして、180 の後に足します。本番の台帳を読む 3 行（下の表の最後）を足しました。理由は [続きの設計書](../../docs/noah/compute-pool-next-20261206.md) の 2.7（[task 185](185-compute-pool-go-live.md) が、台帳を読めずに止まっているため）。
 
 ## 目的
 
@@ -44,6 +44,11 @@
    | `quarantined` | 今、休みの端末の数 | `hosts.quarantined_until` |
    | `mint24h` | 直近 24 時間の発行。見本ロットの分と、会社の口の分を分ける。それぞれの上限も出す | `noah_compute_point_ops`（`kind='mint'`、`owner_scope`） |
    | `mode` | 受付の状態（`on`・`drain`・閉） | 設定 |
+   | `migrations.applied` | 台帳の新しい 5 行（`hash`・`created_at`） | `SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 5` |
+   | `migrations.pending` | まだ当たっていない移行の名前 | `drizzle-main/meta/_journal.json` を読み込み、`when` が、台帳の一番新しい `created_at` より大きい物の `tag` |
+   | `tables` | みんなの計算の表と索引の数 | `SELECT type, count(*) FROM sqlite_master WHERE name LIKE 'noah_compute_p%' GROUP BY type` |
+
+   台帳の表が無い・読めない時は、`migrations` を `{ error: '<理由>' }` にする（数を作らない）。受付が閉じていても、この 3 つは返す。みんなの計算の表が無い時は、ほかの鍵を `null` にして、`tables` と `migrations` だけを返す。
 
 2. 口 `GET /api/noah/shared-compute/pool/ops` を作る。**審査者だけ**に返す。審査者でない人・サインインしていない人には 404（「見つかりません。」）。応答は `Cache-Control: private, no-store`。
 3. 片付けの定期の呼び出しがあるかを確かめる（Worker の `scheduled`、cron の設定）。あれば、その場所を手順書に書く。無ければ、報告の「本人に聞く事」に「定期の片付けを足すか」を書く。**この作業票では、定期の呼び出しを足さない**（公開の設定が変わるため）。
@@ -52,6 +57,7 @@
    - 30 人 40 台の模擬の後、`audit` のずれが 0。`devicesActive`・`waitingLots`・`jobs24h` が、模擬の数と一致する。
    - 台帳を 1 行わざと壊した DB（テストの中だけ）で、`audit` がずれを返す。
    - 読むだけである事（呼ぶ前と後で、全部の表の行数が同じ）。
+   - 台帳に 3 行ある試験の DB で、`migrations.applied` がその 3 行、`migrations.pending` が、それより新しい `when` の名前だけになる。台帳の表が無い DB で、`migrations.error` が返り、ほかは落ちない。
 5. 手順書 `docs/noah/compute-pool-runbook.md` を作る。中身は次の 6 つ。1 手順に 1 つの動作で書く。設定を変える操作は「本人がする」と書く。
    1. 毎日見る所（この口の読み方と、気にする値。設計 11.2 の表の値）。
    2. 新しい受付だけ止める（`NOAH_COMPUTE_POOL=drain`。設計 11.3）。

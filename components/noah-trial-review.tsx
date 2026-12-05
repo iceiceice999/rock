@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 /**
  * 運営の画面（/noah/review）の「試行」の節: 今の段、段ごとの 4 つの数と割合、足りない条件、経路ごとの数と、また使った人（5 人以上）、カードごとの報告の合計（5 人以上）。
  * 経路の札を足す（カードを結べる）・閉じる。札を足しても、切り替え（NOAH_TRIAL_OPEN）が閉の間は、リンクから入口はできない。
@@ -86,7 +88,7 @@ export default function NoahTrialReview({ ownerScope }: { ownerScope: string }) 
       <h3>経路の札</h3>
       {state.channels.length === 0 && <p>札は、まだありません。</p>}
       {state.channels.map((row) => <p key={row.via}>{row.via}（{row.label}・段 {row.wave}{row.packageId ? `・カード ${titleOf(row.packageId)}` : ''}）{row.closedAt === null
-        ? <> <button type="button" disabled={pending} onClick={() => { void send({ action: 'close', via: row.via }); }}>閉じる</button></>
+        ? <> <button type="button" disabled={pending} onClick={() => { void send({ action: 'close', via: row.via }); }}><NoahText text={"閉じる"} /></button></>
         : ' ・閉じました'}</p>)}
       <form onSubmit={(event) => { event.preventDefault(); void send({ action: 'channel', via: via.trim(), label: label.trim(), wave: Number(wave), ...(card ? { packageId: card } : {}) }).then((ok) => { if (ok) { setVia(''); setLabel(''); setCard(''); } }); }}>
         <label>札（リンクの ?via= に付ける。英小文字・数字・ハイフン）<input value={via} maxLength={40} onChange={(event) => setVia(event.target.value)} /></label>
