@@ -10,6 +10,7 @@ import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { eveChatContext, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { useNoahLocale } from './noah-locale';
 import EveParticipantRun from './eve-participant-run';
 import styles from './noah-engineering-eve.module.css';
@@ -37,6 +38,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
+    // 願いの入口（components/noah-wish-home.tsx）から渡された言葉。新しい会話の下書きにする。入れた後で消す。
+    let wish: string | null = null;
+    try { wish = window.sessionStorage.getItem(NOAH_WISH_EVE_KEY)?.slice(0, 500) || null; } catch { /* 渡せない時は、ここで書いてもらう。 */ }
     (async () => {
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
       const status = await response.json() as { ownerScope: string; available: boolean };
@@ -52,11 +56,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const recent = saved[0] ? await store.current.get(status.ownerScope, saved[0].id) : null;
       if (controller.signal.aborted) return;
       // An explicit starter opens a separate conversation, or resumes its own local edits.
-      const resume = recent && !editedWhileOpening.current && (!starter || recent.starter === starter) ? recent : null;
+      const resume = !wish && recent && !editedWhileOpening.current && (!starter || recent.starter === starter) ? recent : null;
       const initial = found ?? (wanted ? { ...newEveChat(status.ownerScope), id: wanted } : null) ?? resume ?? { ...newEveChat(status.ownerScope), starter };
       current.current = initial; setChat(initial); setChats(saved);
       revisions.current.set(initial.id, initial.revision);
       if (!editedWhileOpening.current && (found || resume)) setDraft(initial.draft);
+      if (wish && !found && !editedWhileOpening.current) {
+        setDraft(wish);
+        try { window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
+      }
       noahReplaceUrl(eveChatHref(window.location.href, initial.id));
       setReady(status.available === true);
       if (!status.available) setError('Eveのクラウドは準備中です。');

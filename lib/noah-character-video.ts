@@ -1,5 +1,5 @@
 /**
- * Noah の Agent のキャラクターの動画（本人の指示 2026-12-04。task 150）。
+ * Noah の Agent のキャラクターの動画（本人の指示 2026-12-04。task 170）。
  *
  * 本人の言葉: 「いいやつだけ取ってきて厳選した上で動画を生成する…それも一緒に生成してほしい」「Mac1 台でもギリギリ生成できないぐらいの重さだから、
  * もっと軽いやつ探してきて、なんか蒸留された、なんかすごい軽いモデル」。
@@ -37,7 +37,7 @@ const file = (sha256: string, bytes: number, path: string): NoahCharacterVideoFi
 
 /**
  * 候補の表。最初は 1 つ（FastMetal-1.3B-QAD。Wan2.1 の 1.3B を 3 ステップに蒸留して 8bit にした、Apple Silicon 専用の版）。
- * 選ばなかった候補と理由は codex/tasks/150-noah-agent-characters.md の 3 章。足す時は、全部のファイルの sha256 とバイトを書く。
+ * 選ばなかった候補と理由は codex/tasks/170-noah-agent-characters.md の 3 章。足す時は、全部のファイルの sha256 とバイトを書く。
  */
 export const NOAH_CHARACTER_VIDEO_MODELS: readonly NoahCharacterVideoModel[] = [{
   id: 'fastmetal-1.3b-qad', name: 'FastMetal 1.3B（Wan2.1 を 3 ステップに蒸留・8bit）',
