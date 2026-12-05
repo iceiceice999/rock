@@ -26,6 +26,15 @@ function cloudActivityHref(params: NoahPageParams) {
   return noahManagementHref('cloud') + legacyManagementQuery(params, 'usage') + '#active-work';
 }
 
+export function legacyConnectionsHref(params: NoahPageParams) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) query.append(key, item);
+  }
+  return noahManagementHref('connections') + (query.size ? '?' + query : '');
+}
+
 export function legacyWorkManagementHref(params: NoahPageParams) {
   return params.view === 'saved' || params.view === 'revenue'
     ? noahOwnerManagementHref(params.view, params)
@@ -53,7 +62,8 @@ export function noahManagementHref(
     if (value) query.set(key, value);
   }
   if (view) query.set('view', view);
-  return `/noah/manage/${group}${query.size ? '?' + query : ''}`;
+  const path = group === 'connections' ? '/noah/preferences' : `/noah/manage/${group}`;
+  return path + (query.size ? '?' + query : '');
 }
 
 export function noahOwnerManagementHref(view: NoahOwnerManagementView, params: NoahPageParams = {}) {

@@ -8,6 +8,15 @@ export const noahCloudManagementItems = [
   ['status', '専用クラウドの接続状況を確認'],
 ] as const;
 
+export const noahConnectionItems = [
+  ['devices', '端末・実行先'],
+  ['network', '接続の管理'],
+  ['pair', '端末の追加・解除'],
+  ['mac', 'Mac Runnerの接続承認'],
+  ['registration', '外部サービスの登録確認'],
+  ['profile-data', '登録情報と任せる範囲'],
+] as const;
+
 export const noahManagementGroups = [
   {
     id: 'cloud', label: '利用状況・クラウド', Icon: BarChart3,
@@ -18,14 +27,7 @@ export const noahManagementGroups = [
   },
   {
     id: 'connections', label: '端末・接続', Icon: Cable,
-    items: [
-      ['devices', '端末・実行先'],
-      ['network', '接続の管理'],
-      ['pair', '端末の追加・解除'],
-      ['mac', 'Mac Runnerの接続承認'],
-      ['registration', '外部サービスの登録確認'],
-      ['profile-data', '登録情報と任せる範囲'],
-    ],
+    items: noahConnectionItems,
   },
 ] as const;
 

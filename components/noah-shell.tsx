@@ -88,7 +88,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </Link>}
-        {groupedMenu ? noahManagementGroups.map(({ id, label, Icon }) => {
+        {groupedMenu ? noahManagementGroups.filter(group => group.id !== 'connections').map(({ id, label, Icon }) => {
           const path = noahManagementHref(id);
           const href = id === 'cloud' ? NOAH_USAGE_HREF : path;
           return <Link key={id} href={href} prefetch={false} aria-current={pathname === path ? 'page' : undefined}>

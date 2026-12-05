@@ -125,8 +125,9 @@ void test('management categories render their selected content with navigation o
   ];
   for (const [groupId, view, items] of groups) {
     const page = ui.mount('components/noah-management-page.tsx', { groupId, view, children: 'Selected panel' });
-    assert.deepEqual(page.find('a').map(link => link.props.href), items.map(item => `/noah/manage/${groupId}?view=${item}`));
-    assert.deepEqual(page.find('a').filter(link => link.props['aria-current'] === 'page').map(link => link.props.href), [`/noah/manage/${groupId}?view=${view}`]);
+    const base = groupId === 'connections' ? '/noah/preferences' : '/noah/manage/cloud';
+    assert.deepEqual(page.find('a').map(link => link.props.href), items.map(item => `${base}?view=${item}`));
+    assert.deepEqual(page.find('a').filter(link => link.props['aria-current'] === 'page').map(link => link.props.href), [`${base}?view=${view}`]);
     assert.match(page.text(), /Selected panel/);
   }
 });
