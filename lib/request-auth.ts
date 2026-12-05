@@ -195,6 +195,15 @@ async function requestExistingUser(
   throw new Error('UNAUTHORIZED');
 }
 
+/** Native Nöah account sessions for flows that do not use the hosting gateway identity. */
+export async function requestNoahAccountUser(request: Request, db: Pick<D1Database, 'prepare' | 'batch'>): Promise<string> {
+  sameOrigin(request);
+  const passwords = await import('./rockstar-password.ts');
+  if (passwords.hasRockstarPasswordCookie(request)) return passwords.rockstarPasswordStore(db).authenticate(request);
+  const passkeys = await import('./jennifer-passkey.ts');
+  return passkeys.jenniferPasskeyStore(db).authenticateSession(request);
+}
+
 export async function requestUser(request: Request, options: RequestUserOptions = {}): Promise<string> {
   try { return await requestExistingUser(request, options); }
   catch (error) {
