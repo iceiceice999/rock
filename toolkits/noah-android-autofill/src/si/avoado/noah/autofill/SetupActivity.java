@@ -2,84 +2,175 @@ package si.avoado.noah.autofill;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Insets;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import android.graphics.Insets;
-import android.view.WindowInsets;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.TextView;
 
 public final class SetupActivity extends Activity {
     private CompanionConnection connection;
-    private Button power;
+    private ImageButton power;
     private TextView status;
-    private WebView web;
+    private FrameLayout root;
+    private FrameLayout management;
+    private LinearLayout onboarding;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         connection = new CompanionConnection(this);
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(0xfffdfcfa);
+        root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars());
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return windowInsets;
         });
-        status = new TextView(this);
-        layout.addView(status);
-        power = new Button(this);
-        power.setOnClickListener(button -> toggle());
-        layout.addView(power);
-        Button enable = new Button(this);
-        enable.setText("Androidの自動入力設定を開く");
-        enable.setOnClickListener(button -> startActivity(new Intent(
-            Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:" + getPackageName()))));
-        layout.addView(enable);
-        web = new WebView(this);
-        web.setImportantForAutofill(WebView.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setDomStorageEnabled(true);
-        web.getSettings().setAllowFileAccess(false);
-        web.getSettings().setAllowContentAccess(false);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return request.isForMainFrame() && !atNoah(request.getUrl());
-            }
-        });
-        layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(layout);
+        makeManagement();
+        setContentView(root);
+        int lightBars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(lightBars, lightBars);
         render();
-        web.loadUrl(CompanionConnection.ORIGIN + "/noah");
     }
 
-    private static boolean atNoah(Uri uri) {
-        return "https".equals(uri.getScheme()) && "avoado.si".equals(uri.getHost())
-            && (uri.getPort() == -1 || uri.getPort() == 443);
+    private void makeManagement() {
+        management = new FrameLayout(this);
+        root.addView(management, new FrameLayout.LayoutParams(-1, -1));
+        power = new ImageButton(this);
+        power.setImageResource(R.drawable.noah_logo);
+        power.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        power.setPadding(dp(21), dp(21), dp(21), dp(21));
+        power.setContentDescription("相棒との接続");
+        power.setOnClickListener(button -> toggle());
+        power.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(connection.connected());
+            }
+        });
+        management.addView(power, new FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER));
+        status = new TextView(this);
+        status.setGravity(Gravity.CENTER);
+        status.setTextColor(0xff4b3b31);
+        status.setTextSize(15);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams statusPosition = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        statusPosition.setMargins(dp(20), 0, dp(20), 0);
+        status.setTranslationY(dp(82));
+        management.addView(status, statusPosition);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setGravity(Gravity.CENTER_HORIZONTAL);
+        Button profile = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        profile.setText("相棒の登録情報を開く");
+        profile.setOnClickListener(button -> showProfile());
+        actions.addView(profile, new LinearLayout.LayoutParams(-1, -2));
+        Button enable = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        enable.setText("Androidの自動入力設定");
+        enable.setAllCaps(false);
+        enable.setOnClickListener(button -> startActivity(new Intent(
+            Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:" + getPackageName()))));
+        actions.addView(enable, new LinearLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams actionsPosition = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        actionsPosition.setMargins(dp(20), 0, dp(20), dp(12));
+        management.addView(actions, actionsPosition);
+    }
+
+    private void showProfile() {
+        if (onboarding == null) {
+            onboarding = new LinearLayout(this);
+            onboarding.setOrientation(LinearLayout.VERTICAL);
+            Button back = new Button(this, null, android.R.attr.borderlessButtonStyle);
+            back.setText("接続画面に戻る");
+            back.setOnClickListener(button -> {
+                onboarding.setVisibility(View.GONE);
+                management.setVisibility(View.VISIBLE);
+            });
+            onboarding.addView(back);
+            WebView web = makeWebView();
+            onboarding.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+            root.addView(onboarding, new FrameLayout.LayoutParams(-1, -1));
+            web.loadUrl(CompanionConnection.ORIGIN + "/noah");
+        }
+        management.setVisibility(View.GONE);
+        onboarding.setVisibility(View.VISIBLE);
+    }
+
+    private WebView makeWebView() {
+        WebView view = new WebView(this);
+        view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true);
+        view.getSettings().setAllowFileAccess(false);
+        view.getSettings().setAllowContentAccess(false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
+        view.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView web, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                boolean atNoah = "https".equals(uri.getScheme()) && "avoado.si".equals(uri.getHost())
+                    && (uri.getPort() == -1 || uri.getPort() == 443);
+                return request.isForMainFrame() && !atNoah;
+            }
+        });
+        return view;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void render() {
-        power.setText(connection.connected() ? "相棒との接続を解除" : "相棒と接続");
-        status.setText(connection.connected() ? "接続中" : "下のNoahで相棒を迎え、登録情報を保存して接続してください。");
+        boolean connected = connection.connected();
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(connected ? 0xfffff3e8 : 0xfff5f1ed);
+        if (connected) circle.setStroke(dp(4), 0xffa14206);
+        else circle.setStroke(dp(3), 0xff8c8177, dp(8), dp(6));
+        power.setBackground(new RippleDrawable(ColorStateList.valueOf(0x25923c05), circle, null));
+        power.setStateDescription(connected ? "接続中" : "未接続");
+        status.setText(connected ? "接続中" : "未接続");
         power.setEnabled(true);
     }
 
     private void toggle() {
         if (connection.connected()) {
-            try { connection.disconnect(); render(); }
-            catch (IllegalStateException error) { status.setText("接続を解除できませんでした。"); }
+            try {
+                connection.disconnect();
+                render();
+            } catch (IllegalStateException error) {
+                status.setText("接続を解除できませんでした。");
+            }
             return;
         }
-        String page = web.getUrl();
-        if (page == null || !atNoah(Uri.parse(page))) return;
         String cookie = CookieManager.getInstance().getCookie(CompanionConnection.PROFILE);
+        if (cookie == null || cookie.isEmpty()) {
+            showProfile();
+            return;
+        }
         power.setEnabled(false);
+        status.setText("接続中…");
         new Thread(() -> {
             try {
                 connection.connect(cookie);
@@ -87,7 +178,7 @@ public final class SetupActivity extends Activity {
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     render();
-                    status.setText("接続できませんでした。相棒に登録情報を保存し、再利用をオンにしてください。");
+                    status.setText("相棒に登録情報を保存し、再利用をオンにしてください。");
                 });
             }
         }).start();

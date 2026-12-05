@@ -9,7 +9,7 @@ tools="$ANDROID_HOME/build-tools/35.0.0"
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/classes" "$tmp/dex" "$tmp/resources"
+mkdir -p "$tmp/classes" "$tmp/dex" "$tmp/resources" "$tmp/generated"
 
 manifest="$here/AndroidManifest.xml"
 sources=("$here"/src/si/avoado/noah/autofill/*.java)
@@ -20,8 +20,12 @@ case "${2:-}" in
     sources=("$here"/test/src/si/avoado/noah/autofill/test/*.java)
     ;;
   "")
-    "$tools/aapt2" compile --dir "$here/res" -o "$tmp/resources/resources.zip"
-    link_args+=("$tmp/resources/resources.zip")
+    cp -R "$here/res" "$tmp/res"
+    mkdir -p "$tmp/res/drawable-nodpi"
+    cp "$here/../../public/brand/noah-icon-v2.png" "$tmp/res/drawable-nodpi/noah_logo.png"
+    "$tools/aapt2" compile --dir "$tmp/res" -o "$tmp/resources/resources.zip"
+    link_args+=(--java "$tmp/generated" "$tmp/resources/resources.zip")
+    sources+=("$tmp/generated/si/avoado/noah/autofill/R.java")
     ;;
   *) echo "Unknown build target" >&2; exit 2 ;;
 esac
