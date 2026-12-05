@@ -6,6 +6,8 @@
 
 Chromeの390px・1280pxで旧リンク `/aries#profile-registration` を開き、2項目の非表示とプロフィール編集を確認。移動先では合成APIで連絡先の自動入力・保存・次の登録での再利用を確認した。登録画面のブラウザ試験も両幅で成功し、関連86試験が成功。確認コマンドは `node scripts/test-noah-profile-autofill-browser.mjs` と `node --experimental-strip-types --test tests/noah-unified-ui.test.mjs tests/noah-profile.test.mjs tests/noah-profile-signed-in-only.test.mjs tests/noah-registration-ui.test.mjs tests/noah-home-unification.test.mjs tests/noah-first-job-ui.test.mjs`。
 
+`PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` は終了コード0。主要試験6347件成功、6件スキップ。最終差分の型検査とlintも成功。本番配信の確認は未実施。
+
 本人指示（2026-11-26）: Agentを探すとホームは同じ役割なので統合。`/noah#timeline` も同じホームへまとめる。
 
 - `/noah` でAgent検索・カテゴリ・提供元の絞り込みを行う。検索中は結果を先に表示し、解除後は選択カテゴリを保持してホームへ戻る。
