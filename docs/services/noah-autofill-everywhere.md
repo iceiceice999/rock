@@ -42,7 +42,16 @@
 - 個人番号: 番号法 20 条は、決められた事務のほかで、他人の個人番号を集める・保管する事を禁じている（[個人情報保護委員会のガイドライン](https://www.ppc.go.jp/legal/policy/my_number_guideline_jigyosha/)）。同委員会の Q&A は、番号の入力を促すサービスを違反のおそれがあるとしている（[Q9-5](https://www.ppc.go.jp/files/pdf/guidelineqa_250401.pdf)）。運営が読める形で預かる事はできない。確認が済むまで「保存しない」の段に置く。
 - パスポート番号と口座番号は個人情報。今の登録情報は運営の鍵（`NOAH_PROFILE_KEYS`）で暗号化しているので、運営が復号できる。重要な段は、本人の鍵で暗号化する方式（[task 104](../../codex/tasks/104-owner-key-encryption.md) の案 K）へ載せてから保存を始める。
 
-## 今ある物と、まだ無い物（2026-12-04）
+## 相棒とChromeをつなぐ（2026-12-05）
+
+1. 相棒のガチャ後の画面で、氏名・メール・電話番号・住所のうち使う項目を保存する。Safariでは「連絡先を自動入力」を使える。
+2. PCで `node toolkits/noah-autofill-extension/build.mjs` を実行し、Chromeの拡張機能管理から `toolkits/noah-autofill-extension/dist` を読み込む。
+3. 同じChromeでNoahの本人の保存先を開く。拡張機能の設定で「Noahの相棒とつなぐ」を押し、自動入力をONにする。
+4. 外部サイトの空欄で「Noah で入れる」を選ぶ。相棒が項目を判定し、対応する空欄をまとめて埋める。本人が内容を確認して送信する。
+
+Chrome拡張は相棒とつないだ本人の保存先を照合し、候補の表示と入力のたびに既存の同意・再利用・停止の状態を確かめる。取得するのは氏名・メール・電話番号・住所。拡張に登録情報を複製せず、連携中に外部サイトで打った値は保存しない。テストは合成のNoah応答と外部サイトで行った。iOSのAutoFill拡張とAndroidの自動入力サービスは未実装。
+
+## 2026-12-04 時点の記録
 
 - ある: 項目の判定・入れる計画・覚える計画（純関数）と、ブラウザの画面を読む・書く部品（`lib/noah-autofill-*.ts`）。分かれた欄（電話 3 つ・郵便番号 2 つ・年月日・姓名）は、ラベルの変わり目と「前の欄と同じ行か」で組に分け、組ごとに全部入れるか入れないかを決める。単体試験 14 件と、本物の Chrome での確認（`scripts/test-noah-autofill-browser.mjs`、390px・1280px）。値は全部、作り物。
 - 試作がある: PC の Chrome の拡張機能（`toolkits/noah-autofill-extension/`。Noah とは通信しない。重要な項目はメモリだけに置く）。入れられる空の欄を押すと、欄の下に「Noah で入れる」が出る（閉じた shadow root・本物のクリックだけ・透明化や覆いの細工があると入れない・重要な項目は送り先を見せて少し待ってから押す確かめ）。送らずに離れたフォームの値は、全部を確かめ待ちにする。試験は `scripts/test-noah-autofill-extension.mjs`（6 場面）と `scripts/test-noah-autofill-inline.mjs`（8 場面）。調べた事と続きの手順は[引き継ぎの報告書](../noah/autofill-everywhere-handover.md)。

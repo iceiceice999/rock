@@ -185,7 +185,7 @@ void test('one companion belongs to each owner across concurrent draws, reads an
   assert.deepEqual((await (await post({})).json()).companion, first.companion);
 });
 
-void test('the drawn companion asks only for an optional display name and reuses the saved name on return', async () => {
+void test('the drawn companion accepts a nickname on its own and only asks for missing details on return', async () => {
   const { screen } = await import('./fixtures/noah/screen.mjs');
   const f = fixture();
   const companion = await f.store.companion('alice', true);
@@ -201,11 +201,11 @@ void test('the drawn companion asks only for an optional display name and reuses
   };
   let page = await visit();
   assert.ok(page.find('img').some(node => node.props.src === `/brand/companions/${companion.characterId}.png`));
-  assert.deepEqual(page.find('input').map(node => node.props.name), ['displayName']);
-  await page.change(page.find('input')[0], 'Mint');
+  assert.deepEqual(page.find('input').map(node => node.props.name), ['displayName', 'name', 'email', 'phone']);
+  assert.equal(page.find('textarea')[0].props.autoComplete, 'street-address');
   assert.equal(page.find('a').find(link => page.text(link) === '今はスキップ')?.props.href, '/noah');
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
-  await page.submit(page.find('form')[0]);
+  await page.submit(page.find('form')[0], { displayName: 'Mint' });
   const posts = ui.calls.filter(call => call.method === 'POST');
   assert.equal(posts.length, 1);
   assert.deepEqual(posts[0].body, {action:'displayName',value:'Mint',consentVersion:PROFILE_CONSENT_VERSION,revision:1});
@@ -219,7 +219,7 @@ void test('the drawn companion asks only for an optional display name and reuses
   page = await visit();
   assert.match(page.text(), /Mintさん、おかえり/);
   assert.ok(page.find('span').some(node => node.props['data-companion-mood'] === 'ready'));
-  assert.equal(page.find('input').length, 0);
+  assert.deepEqual(page.find('input').map(node => node.props.name), ['name', 'email', 'phone']);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
 });
 
@@ -238,4 +238,33 @@ void test('saving a nickname keeps earlier details, stopped reuse and the select
   assert.deepEqual(saved.companion,companion);
   assert.equal((await f.api.collection(await f.request(makeRequest(3)))).status,409);
   assert.deepEqual((await f.store.load('bob')).profile.fields,{});
+});
+
+void test('the extension receives only reusable contact fields for its connected companion owner', async () => {
+  const f = fixture();
+  const aliceScope = await ownerScopeFor('alice');
+  const url = 'https://noah.test/api/noah/profile?view=companion-autofill';
+  const read = (user, ownerScope) => f.api.collection(new Request(url, { headers: {
+    ...(user && { 'X-Test-User': user }),
+    ...(ownerScope && { 'X-Rock-Owner-Scope': ownerScope }),
+  } }));
+  const fields = { name: 'Synthetic Alice', email: 'alice@example.test', phone: '09012345678', address: 'Test address' };
+  const profile = { ...fields, displayName: 'Mint', bankNumber: '0000123' };
+  const makeReusable = async user => {
+    await f.store.companion(user, true);
+    return f.store.change(user, 1, p => f.store.consent({ ...p, fields: profile }, PROFILE_CONSENT_VERSION, true, Object.keys(profile), []));
+  };
+  assert.equal((await read()).status, 401);
+  assert.equal((await read('alice', aliceScope)).status, 403);
+  const saved = await makeReusable('alice');
+  await makeReusable('bob');
+  assert.deepEqual(await (await read('alice')).json(), { ownerScope: aliceScope });
+  const contact = await read('alice', aliceScope);
+  assert.equal(contact.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await contact.json(), { ownerScope: aliceScope, fields });
+  assert.equal((await read('bob', aliceScope)).status, 409);
+  const paused = await f.store.change('alice', saved.revision, p => ({ ...p, paused: true }));
+  assert.equal((await read('alice', aliceScope)).status, 403);
+  await f.store.change('alice', paused.revision, p => ({ ...p, paused: false, reuseEnabled: false }));
+  assert.equal((await read('alice', aliceScope)).status, 403);
 });

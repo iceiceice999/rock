@@ -65,7 +65,7 @@ async function handle(request: Request, origin: string): Promise<unknown> {
       return planForm(origin, request.fields, request.tier);
     }
     case 'noah:learn': {
-      if (!active) return { ok: true };
+      if (!active || settings.companionScope) return { ok: true };
       const learnBasic = settings.learnBasic && request.trigger !== 'leave';
       const plan = planAutofillLearning({ origin, fields: request.fields, touched: request.touched }, await getVault(), { enabled: true, learnBasic });
       for (const item of plan.save) await putValue(item.key, item.value);

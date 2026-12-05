@@ -97,7 +97,7 @@ export default function NoahCompanionTutorial() {
     </Link>
   </aside>;
 
-  return <section className={styles.tutorial} aria-labelledby="noah-companion-title">
+  return <section className={styles.tutorial} data-intro={!companion || undefined} aria-labelledby="noah-companion-title">
     <div className={styles.stage} aria-hidden="true">
       {companion ? <NoahCompanionPortrait characterId={companion.characterId} size={100} mood="celebrate"/> : <span className={styles.capsule}/>}
     </div>
