@@ -189,6 +189,16 @@
 
 | 173 | [173-compute-pool-iphone.md](173-compute-pool-iphone.md) | みんなの計算に iPhone のアプリで参加し、コントロールセンターでオン・オフする | 未着手 |
 
-| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする | 未着手 |
+| 174 | [174-compute-pool-mac.md](174-compute-pool-mac.md) | みんなの計算に Mac のアプリで参加し、メニューバーとコントロールセンターでオン・オフする。電源につないでいる間は、蓋を閉じても動かす | 未着手 |
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 |
+
+| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（待ち行列・順番・締め切り・会社の計算枠・分配の寄与） | 未着手 |
+
+| 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 未着手 |
+
+| 182 | [182-device-llm-lot.md](182-device-llm-lot.md) | 端末で動く LLM のロットを測り、試作する（一致・検算・速さと電力） | 未着手 |
+
+| 183 | [183-compute-pool-windows.md](183-compute-pool-windows.md) | みんなの計算に Windows の参加アプリで参加する（蓋を閉じても動く） | 未着手 |
+
+| 184 | [184-own-work-on-device.md](184-own-work-on-device.md) | 自分の仕事を、端末の中のモデルで動かす（Noah の端末モデル） | 未着手 |
