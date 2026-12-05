@@ -229,6 +229,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const availableJobs=current?.page?.firstJobs?.filter((job):job is NoahFirstJob & {href:string}=>job.href!==null);
   const tools = <div className={styles.timelineTools}>
       <div className={styles.timelineTabs} aria-label={t('Agentを絞り込む')}>
+        <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
         {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{t(label)}</button>)}
         {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>{chooseSource('');chooseTopic(id);}}>{t(label)}</button>)}
       </div>
