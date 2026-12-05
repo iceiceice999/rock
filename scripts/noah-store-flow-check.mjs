@@ -50,7 +50,7 @@ await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await open('/noah');
   await page.locator('#noah-collection[data-noah-view="discover"]').waitFor();
   await page.getByRole('link', { name: /^困りごとから選ぶ/ }).waitFor();
-  await page.locator('#street-poll').waitFor();
+  if (await page.locator('#street-poll').count()) throw new Error('the retired poll is still rendered');
   if (await page.locator('[data-noah-storefront], [data-noah-wish-hero]').count()) throw new Error('canonical discovery exposes the old storefront or wish hero');
   const learn = page.locator('header a[href="/noah/learn"]');
   await learn.waitFor({ state: 'visible' });
