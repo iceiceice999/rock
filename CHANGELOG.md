@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noah の Agent に、分野ごとの種族（11）の顔を付けた。家系図（Agent の詳細と組み合わせの詳細の下）に、親・この Agent・子・孫の顔と「種族・何代目」、体と頭をどの親から受け継いだか、同じ混ざり方の数、更新の数を出す。一覧のカードの小さな顔も種族の顔にした（Noah の小さな Agent と Eve の顔は変えていない）。`lib/noah-species.ts`・`lib/noah-lineage-cast.ts`・`components/noah-agent-lineage.tsx`・`tests/noah-species.test.mjs`、設計は `docs/noah/agent-species.md`。手元の本番用ビルドを 390px・1280px で開き、日本語・英語・アラビア語・ホワイトモードで、はみ出し 0・44px より小さい押す所 0・画面の誤り 0 を確かめた。本番（avoado.si）への公開と本番での確かめは、していない（task 149 の第 2 段、main へ直接反映）。
 - Noah公開ストアのHome／Community／Blog／Contests／4ガイドを結ぶ共通ヘッダー、公開URL境界、404／410回帰、読み取り専用の操作一周検査を追加（task 175、mainへ直接反映）。公開検証は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)に記録。
 - Sky決済APIで操作名とHTTPメソッドを先に確認し、未知の操作は404、未対応のメソッドは405を返す（mainへ直接反映）。ライセンス受取と実決済の接続設定はtask 151に記録。
 - デスクトップChromeの拡張機能メニューに追加できるNöahの名前と会社ロゴをChrome版に設定（task 157、mainへ直接反映）。
