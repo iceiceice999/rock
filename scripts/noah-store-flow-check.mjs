@@ -16,6 +16,7 @@ const outDir = args.find(value => value.startsWith('--out='))?.slice(6);
 if (outDir) mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
+page.setDefaultTimeout(15_000);
 const results = [];
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(String(error).slice(0, 240)));
@@ -38,15 +39,22 @@ async function step(name, run) {
     const details = await run();
     const errors = pageErrors.slice(errorsAtStart);
     if (errors.length) throw new Error(`browser errors: ${errors.join(' | ')}`);
-    if (outDir) await page.screenshot({ path: join(outDir, `${String(results.length + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), fullPage: true });
+    if (outDir) await page.screenshot({ path: join(outDir, `${String(results.length + 1).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`), animations: 'disabled', timeout: 45_000 });
     results.push({ name, status: 'PASS', path: new URL(page.url()).pathname, ...details });
   } catch (error) {
     results.push({ name, status: 'FAIL', path: new URL(page.url()).pathname, error: String(error).slice(0, 650), visibleHeadings: await page.locator('h1,h2').allTextContents().catch(() => []) });
   }
 }
 
-await step('home-community-detail-author-md-back', async () => {
+await step('logo-home-discovery-community-detail-author-md-back', async () => {
   await open('/noah');
+  await page.locator('[data-noah-wish-hero]').waitFor();
+  await page.getByRole('searchbox', { name: 'Agentを探す' }).waitFor();
+  const discovery = page.getByRole('link', { name: '探す', exact: true });
+  await discovery.click();
+  await page.waitForURL(url => url.searchParams.get('view') === 'discover');
+  await page.getByRole('link', { name: /^困りごとから選ぶ/ }).waitFor();
+  if (await page.locator('[data-noah-wish-hero]').count()) throw new Error('discovery exposes the logo home hero');
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
     if (await page.locator(`header a[href="${href}"]`).count() < 1) throw new Error(`header is missing ${href}`);
   }
@@ -59,23 +67,24 @@ await step('home-community-detail-author-md-back', async () => {
     return { overflow: element.scrollWidth > element.clientWidth, rowSpread: Math.max(...centers) - Math.min(...centers) };
   });
   if (desktopHeader.overflow || desktopHeader.rowSpread > 3) throw new Error('1280px header is not a single non-overflowing row');
-  const section = page.locator('section[aria-labelledby="noah-community-heading"]');
-  const choices = section.getByRole('button', { pressed: false });
-  await choices.first().waitFor({ state: 'visible', timeout: 30_000 });
-  const detail = section.getByRole('link', { name: /の使い方を見る$/ });
-  const originalHref = await detail.getAttribute('href');
-  await choices.first().click();
-  const selectedHref = await detail.getAttribute('href');
-  if (new URL(page.url()).pathname !== '/noah' || !selectedHref || selectedHref === originalHref) {
-    throw new Error('Selecting a second Community project must update the detail destination in place');
-  }
+  await page.locator('header > nav a[href="/noah/community"]').click();
+  await page.waitForURL(url => url.pathname === '/noah/community');
+  const section = page.getByRole('region', { name: '注目の公開Agent' });
+  const active = section.locator('[data-position="active"] a');
+  const originalHref = await active.getAttribute('href');
+  await section.getByRole('button', { name: '次のAgent' }).click();
+  const selectedHref = await active.getAttribute('href');
+  if (!selectedHref || selectedHref === originalHref) throw new Error('Community did not change the selected project');
   // The curated CowAgent project has a photographed tutorial and published Markdown.
-  await section.getByRole('button', { name: /CowAgent/i }).click();
+  const detail = page.getByRole('link', { name: /CowAgent.*の使い方を見る/ }).first();
+  for (let attempt = 0; attempt < 8 && !await detail.count(); attempt++) {
+    await section.getByRole('button', { name: '次のAgent' }).click();
+  }
   const detailHref = await detail.getAttribute('href');
   if (!detailHref) throw new Error('selected Community project has no canonical detail link');
   await detail.click();
   await settle();
-  if (new URL(page.url()).pathname === '/noah') throw new Error('Community detail did not open');
+  if (new URL(page.url()).pathname === '/noah/community') throw new Error('Community detail did not open');
   if (await page.locator('video, [data-noah-tutorial-fallback]').count() < 1) throw new Error('detail has neither tutorial video nor text fallback');
   const author = page.locator('a[href^="/noah/u/"]').first();
   const authorHref = await author.count() ? await author.getAttribute('href') : null;
@@ -92,13 +101,15 @@ await step('home-community-detail-author-md-back', async () => {
   if (await page.locator('[data-noah-md-diagram], [data-noah-md-text], section:has-text("AgentのMD図")').count() < 1) throw new Error('detail has no MD diagram or text alternative');
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await settle();
-  if (new URL(page.url()).pathname !== '/noah') throw new Error('Back did not restore Home');
+  if (new URL(page.url()).pathname !== '/noah/community') throw new Error('Back did not restore Community');
+  await page.getByRole('link', { name: 'Nöah', exact: true }).click();
+  await page.locator('[data-noah-wish-hero]').waitFor();
   return { alternativeDetailHref: selectedHref, detailHref, authorHref };
 });
 
 await step('blog-list-and-article', async () => {
   await open('/noah/blog');
-  const article = page.locator('main a[href^="/noah/blog/"]:not([href="/noah/blog/creatorstories"]), #noah-content a[href^="/noah/blog/"]:not([href="/noah/blog/creatorstories"])').first();
+  const article = page.getByRole('link', { name: /記事を読む|Read now/i }).first();
   const href = await article.getAttribute('href');
   if (!href || href === '/noah/blog/creatorstories') throw new Error('Blog has no published article link');
   await article.click(); await settle();
@@ -135,13 +146,16 @@ await step('mobile-shell-navigation', async () => {
   await open('/noah');
   const primary = page.locator('header > nav').filter({ has: page.locator('a[href="/noah/community"]') });
   if (await primary.isVisible()) throw new Error('desktop primary navigation is visible at 390px');
-  const bottom = page.locator('nav').filter({ has: page.locator('a[href*="view=saved"]') }).first();
+  const bottom = page.locator('nav:visible').filter({ has: page.locator('a[href*="view=saved"]:visible') }).first();
   await bottom.waitFor({ state: 'visible' });
-  if (await bottom.locator('a[href="/noah"]').count() < 1 || await bottom.locator('button').count() < 1) {
-    throw new Error('mobile Home/search/saved navigation is incomplete');
+  if (await bottom.locator('a[href="/noah?view=discover"]').count() !== 1 || await bottom.getByRole('button', { name: '検索' }).count() !== 1) {
+    throw new Error('mobile discovery, search or saved navigation is incomplete');
   }
-  await page.locator('header button[popovertarget]:has(img)').click();
-  const account = page.locator('[popover]:visible').filter({ has: page.locator('select') }).first();
+  await bottom.getByRole('button', { name: '検索' }).click();
+  const focused = await page.getByRole('searchbox', { name: 'Agentを探す' }).evaluate(input => input === document.activeElement);
+  if (!focused) throw new Error('mobile search did not focus the Agent search field');
+  await page.getByRole('button', { name: /^(メニュー|menu)$/i }).click();
+  const account = page.locator('[popover]:popover-open').filter({ has: page.locator('a[href="/noah/community"]') }).first();
   await account.waitFor({ state: 'visible' });
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
     if (await account.locator(`a[href="${href}"]`).count() < 1) throw new Error(`mobile account menu is missing ${href}`);

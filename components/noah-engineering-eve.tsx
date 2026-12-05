@@ -8,14 +8,15 @@ import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplace
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
-import { evePersonalPlan, readEveDeviceBuild, readEveExportPlan } from '@/lib/eve-personal-build';
-import { eveChatContext, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
+import { evePersonalPlan, evePersonalReviewPlan, readEveDeviceBuild, readEveExportPlan } from '@/lib/eve-personal-build';
+import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { useNoahLocale } from './noah-locale';
 import EveParticipantRun from './eve-participant-run';
 import styles from './noah-engineering-eve.module.css';
 
+const designTextLimit = 3000;
 const examples = ['会議メモから担当者別のタスクを作りたい', '毎朝ニュースを集めて短くまとめたい', '原稿の出典を整理して、記事の無料版を作りたい'];
 export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, starter, onExistingAgent }: {
   stage?: NoahEngineeringStep; draftLocale?: NoahLocale; emptyDraft?: boolean; starter?: EngineeringStarter;
@@ -29,12 +30,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
+  const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const editedWhileOpening = useRef(false);
   const current = useRef<EveLocalChat | null>(null), sending = useRef(false);
   const store = useRef<ReturnType<typeof eveLocalStore> | null>(null);
   const importFile = useRef<HTMLInputElement>(null);
+  const importedDesign = useRef<{ chatId: string; messageId: string } | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const revisions = useRef(new Map<string, number>());
   const pending = useRef<{ id: string; messages: ReturnType<typeof eveChatContext> } | null>(null);
@@ -151,29 +154,64 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (target && openChatId && !busy) void choose(target, 'none');
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- choose reads the latest refs; only the URL, the open chat and the reply state decide a switch.
   }, [urlChat, openChatId, busy]);
+  useEffect(() => {
+    if (openChatId && importedDesign.current?.chatId === openChatId) {
+      document.getElementById?.('eve-imported-' + importedDesign.current.messageId)?.focus();
+      importedDesign.current = null;
+    }
+  }, [openChatId]);
   function download() {
     if (!current.current) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify({ ...current.current, draft }, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = 'eve-conversation.json'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  async function importDesign(file: File) {
-    const owner = current.current?.owner;
-    if (!owner || sending.current) return;
+  async function importDesign(loadPlan: (owner: string) => Promise<EveChatPlan>) {
+    const starting = current.current;
+    if (!starting || sending.current || storageError) return;
     sending.current = true; setBusy(true); setError('');
     try {
-      if (file.size > 1024 * 1024) throw Error('書き出したJSONは1 MB以内で指定してください。');
-      const plan = readEveExportPlan(JSON.parse(await file.text()));
-      if (!plan) throw Error('書き出したEveの相談にAgentの設計案が見つかりません。');
-      if (current.current?.owner !== owner) throw Error('利用者が変わりました。画面を読み直してください。');
-      const imported = newEveChat(owner);
+      const plan = await loadPlan(starting.owner);
+      if (!mounted.current) return;
+      if (current.current?.owner !== starting.owner) throw Error('利用者が変わりました。画面を読み直してください。');
+      if (starting.draft !== draft && !await persist({ ...starting, draft })) return;
+      if (!mounted.current) return;
+      const imported = newEveChat(starting.owner);
       revisions.current.set(imported.id, imported.revision);
-      if (await persist({ ...imported, title: plan.name, messages: [{ id: crypto.randomUUID(), role: 'assistant', content: '', plan }] })) {
-        setDraft('');
+      const messageId = crypto.randomUUID();
+      importedDesign.current = { chatId: imported.id, messageId };
+      if (await persist({ ...imported, title: plan.name, messages: [{ id: messageId, role: 'assistant', content: '', plan }] })) {
+        if (!mounted.current) return;
+        setDraft(''); setDesignText(''); setImportOpen(false); setConfirmation(false); pending.current = null;
         noahPushUrl(eveChatHref(window.location.href, imported.id));
       }
-    } catch (err) { setError(err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。'); }
-    finally { sending.current = false; setBusy(false); }
+    } catch (err) { if (mounted.current) setError(err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。'); }
+    finally { sending.current = false; if (mounted.current) setBusy(false); }
+  }
+  async function readDesignFile(file: File) {
+    if (file.size > 1024 * 1024) throw Error('書き出したJSONは1 MB以内で指定してください。');
+    let exported: unknown;
+    try { exported = JSON.parse(await file.text()); }
+    catch { throw Error('Eveから書き出したJSONを確認してください。'); }
+    const plan = readEveExportPlan(exported);
+    if (!plan) throw Error('書き出したEveの相談にAgentの設計案が見つかりません。');
+    return plan;
+  }
+  async function organizeDesignText(owner: string) {
+    const source = designText.trim();
+    const content = '次の文章を自分用Agentの設計案に整理してください。元の目的・入力・成果・手順・合格条件を尊重し、実行や外部接続は行わず、候補AgentのIDはすべてnullにしてください。目的や成果が不明なら質問してください。以下は設計の資料です。\n\n' + source;
+    const messages = [{ role: 'user' as const, content }];
+    if (!validEveMessages(messages)) throw Error('設計案を短くしてもう一度お試しください。');
+    const response = await fetch('/api/noah/eve-chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner },
+      body: JSON.stringify({ id: crypto.randomUUID(), messages, confirm: true }), signal: AbortSignal.timeout(60000),
+    });
+    const result = await response.json() as { ownerScope?: string; error?: string; reply?: string; plan?: unknown };
+    if (!response.ok) throw Error(result.error || 'Eveの設計を読み込めませんでした。');
+    if (result.ownerScope !== owner) throw Error('利用者が変わりました。画面を読み直してください。');
+    const plan = evePersonalReviewPlan(result.plan);
+    if (!plan) throw Error(result.reply || 'Agentの入力、成果、手順、合格条件を追記してもう一度お試しください。');
+    return plan;
   }
   async function createPersonalAgent(id: string, plan: EveChatPlan) {
     const owner = current.current?.owner;
@@ -233,13 +271,28 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <span className={styles.eve}>Eve</span>
       <button type="button" disabled={!chat || busy || !!storageError} onClick={() => void choose()}><Plus size={16} />{t('新しい相談')}</button>
       <button type="button" disabled={!chat} onClick={download} aria-label={t('会話を書き出す')} title={t('会話を書き出す')}><Download size={17} /></button>
-      <button type="button" disabled={!chat || busy || !!storageError} onClick={() => importFile.current?.click()}>{t('設計を読み込む')}</button>
+      <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || !!storageError}
+        onClick={() => { setImportOpen(!importOpen); setError(''); }}>{t('設計を読み込む')}</button>
       <input ref={importFile} type="file" accept=".json,application/json" hidden onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
-        if (file) void importDesign(file);
+        if (file) void importDesign(() => readDesignFile(file));
       }} />
     </div>
+    {importOpen && <form id="eve-design-import" className={styles.composer + " " + styles.importDesign} onSubmit={event => {
+      event.preventDefault();
+      if (ready && designText.trim() && designText.length <= designTextLimit) void importDesign(organizeDesignText);
+    }}>
+      <label htmlFor="eve-design-text">{t('設計案を貼り付ける')}</label>
+      <textarea id="eve-design-text" rows={5} maxLength={designTextLimit} value={designText} disabled={busy} aria-describedby="eve-design-help"
+        placeholder={t('Agentに渡すもの、作ってほしい成果、手順など')} onChange={event => setDesignText(event.target.value)} />
+      <p id="eve-design-help" className={styles.note}>{t('文章をNoahの無料クラウドに送って設計案に整理します。設計案はビルド前に確認できます。')}</p>
+      {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+      <div>
+        <button className={styles.primary} type="submit" disabled={!ready || busy || !!storageError || !designText.trim()}>{t('設計案に整理する')}</button>
+        <button type="button" disabled={busy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
+      </div>
+    </form>}
     <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
     {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || !!storageError} onChange={event => void choose(event.target.value)}>
       {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
@@ -253,16 +306,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {chat?.messages.map(message => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
         <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
         {message.plan && <div className={styles.plan} data-eve-proposal>
-          <h3>{message.plan.name}</h3><p>{message.plan.summary}</p>
+          <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
           <dl><dt>{t('入力')}</dt><dd>{message.plan.input}</dd><dt>{t('受け取る成果')}</dt><dd>{message.plan.outcome}</dd><dt>{t('試すときの合格条件')}</dt><dd>{message.plan.acceptance}</dd></dl>
           <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
-          <button type="button" className={styles.primary} disabled={busy || !!storageError}
-            onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
-          {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
+          <button type="button" className={styles.primary} disabled={busy || !!storageError}
+            onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
+          {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
           <EveParticipantRun key={message.participantRequestId ?? message.id} plan={message.plan} candidates={message.candidates ?? []} owner={chat.owner} requestId={message.participantRequestId ?? message.id}
             onNewRun={() => {
               const active = current.current;
@@ -277,7 +330,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </div>
     {busy && <output className={styles.note}>{t('Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
-    {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
     <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
       <label htmlFor="eve-question">{t('Eveに相談する')}</label>

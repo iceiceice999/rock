@@ -4,6 +4,7 @@ import { createHash, createHmac } from 'node:crypto';
 
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { verifySkyPurchaseAccess } from '../lib/sky-purchase-connection.ts';
 import { handleSkyCommerce } from '../lib/sky-commerce.ts';
 import { createSkyToolPackageDraft } from '../lib/sky-tool-package.ts';
 import { skyToolPackageStore } from '../lib/sky-tool-package-store.ts';
@@ -70,14 +71,16 @@ function stripeFixture() {
     };
     const creation = calls.find((call) => call.path === '/v1/checkout/sessions' &&
       call.parameters.get('client_reference_id') === session.client_reference_id);
+    const deferred = creation.parameters.get('payment_intent_data[capture_method]') === 'manual';
     const intent = {
-      id: intentId, amount: session.amount_total, amount_received: session.amount_total,
-      currency: session.currency, status: 'succeeded', livemode: false,
+      id: intentId, amount: session.amount_total, amount_received: deferred ? 0 : session.amount_total, amount_capturable: deferred ? session.amount_total : 0,
+      capture_method: deferred ? 'manual' : 'automatic',
+      currency: session.currency, status: deferred ? 'requires_capture' : 'succeeded', livemode: false,
       application_fee_amount: Number(creation.parameters.get('payment_intent_data[application_fee_amount]')),
       transfer_data: { destination: creation.parameters.get('payment_intent_data[transfer_data][destination]') },
-      metadata: { order_id: session.client_reference_id }, latest_charge: charge,
+      metadata: { order_id: session.client_reference_id, ...(deferred ? { akira_connect: 'required' } : {}) }, latest_charge: charge,
     };
-    Object.assign(session, { payment_intent: intentId, payment_status: 'paid', status: 'complete', url: null });
+    Object.assign(session, { payment_intent: intentId, payment_status: deferred ? 'unpaid' : 'paid', status: 'complete', url: null });
     charges.set(charge.id, charge);
     intents.set(intentId, intent);
     return { session, intent, charge };
@@ -93,7 +96,9 @@ function stripeFixture() {
     calls.push(call);
     let result;
     const key = headers.get('idempotency-key');
-    if (init.method === 'POST' && url.pathname === '/v1/accounts') {
+    if (init.method === 'GET' && url.pathname === '/v1/account') {
+      result = { country: 'US' };
+    } else if (init.method === 'POST' && url.pathname === '/v2/core/accounts') {
       if (!idempotent.has(key)) {
         const account = { id: `acct_${accounts.size + 1}`, charges_enabled: true,
           payouts_enabled: true, details_submitted: true, capabilities: { transfers: 'active' } };
@@ -115,7 +120,7 @@ function stripeFixture() {
           amount_total: Number(parameters.get('line_items[0][price_data][unit_amount]')),
           currency: parameters.get('line_items[0][price_data][currency]'),
           client_reference_id: parameters.get('client_reference_id'),
-          metadata: { order_id: parameters.get('metadata[order_id]') }, payment_intent: null };
+          metadata: { order_id: parameters.get('metadata[order_id]'), akira_connect: parameters.get('metadata[akira_connect]') }, payment_intent: null };
         sessions.set(id, session);
         idempotent.set(key, session);
       }
@@ -128,6 +133,19 @@ function stripeFixture() {
       result = intents.get(url.pathname.split('/').at(-1));
     } else if (init.method === 'GET' && /^\/v1\/charges\/ch_[A-Za-z0-9_]+$/.test(url.pathname)) {
       result = charges.get(url.pathname.split('/').at(-1));
+    } else if (init.method === 'POST' && /^\/v1\/payment_intents\/pi_[A-Za-z0-9_]+\/(capture|cancel)$/.test(url.pathname)) {
+      const [, , , intentId, operation] = url.pathname.split('/');
+      const intent = intents.get(intentId);
+      assert.ok(intent);
+      if (operation === 'capture') {
+        assert.equal(Number(parameters.get('amount_to_capture')), intent.amount);
+        assert.match(key, /^akira-capture:/);
+        Object.assign(intent, { status: 'succeeded', amount_received: intent.amount, amount_capturable: 0 });
+      } else {
+        assert.match(key, /^akira-cancel:/);
+        Object.assign(intent, { status: 'canceled', amount_capturable: 0 });
+      }
+      result = intent;
     } else if (init.method === 'POST' && url.pathname === '/v1/refunds') {
       assert.equal(parameters.get('reverse_transfer'), 'true');
       assert.equal(parameters.get('refund_application_fee'), 'true');
@@ -172,6 +190,7 @@ async function setup(t) {
   const draft = createSkyToolPackageDraft({ sourceKind: 'github', sourceUrl: 'https://github.com/example/paid-tool',
     developerName: 'Test Seller', developerId: 'test-seller', name: 'Reviewed MCP Tool', license: 'MIT' });
   draft.pricing.model = 'external_contract';
+  draft.adapter.connectionType = 'mcp_streamable_http';
   draft.adapter.endpointUrl = 'https://tool.example/mcp';
   const saved = await skyToolPackageStore(db).create('seller', draft);
   db.prepare("UPDATE sky_tool_packages SET status = 'verified', published_at = ? WHERE package_key = ?")
@@ -194,13 +213,13 @@ async function setup(t) {
       },
       ...(method !== 'GET' ? { body: JSON.stringify(input) } : {}),
     });
-    const response = await handleSkyCommerce(request, action, db, options.runtime ?? runtime, stripe.fetcher);
+    const response = await handleSkyCommerce(request, action, db, options.runtime ?? runtime, stripe.fetcher, options.agentFetcher);
     return { status: response.status, data: await response.json(), headers: response.headers };
   }
   const offerInput = { expectedRevision: 0, packageKey: saved.packageKey, amountMinor: 10_000, currency: 'jpy', active: true,
     termsUrl: 'https://seller.example/terms', refundPolicy: '購入後7日以内は提供者へ返金を依頼できます。' };
   async function sell() {
-    const onboard = await call('seller', { action: 'onboard' }, { user: 'seller' });
+    const onboard = await call('seller', { action: 'onboard', email: 'seller@example.com' }, { user: 'seller' });
     assert.equal(onboard.status, 200, JSON.stringify(onboard.data));
     const offer = await call('offers', offerInput, { user: 'seller' });
     assert.equal(offer.status, 200, JSON.stringify(offer.data));
@@ -218,7 +237,7 @@ async function setup(t) {
       .update(`${timestamp}.${raw}`).digest('hex')}`;
     const response = await handleSkyCommerce(new Request(`${origin}/api/sky/commerce/webhook`, {
       method: 'POST', headers: { 'stripe-signature': signature }, body: raw,
-    }), 'webhook', db, runtime, stripe.fetcher);
+    }), 'webhook', db, options.runtime ?? runtime, stripe.fetcher, options.agentFetcher);
     return { status: response.status, data: await response.json() };
   }
   function order(id) { return db.prepare('SELECT * FROM sky_commerce_orders WHERE id = ?').bind(id).first(); }
@@ -507,7 +526,7 @@ void test('seller account creation does not retry an unresolved reservation afte
   const f = await setup(t);
   f.db.prepare('INSERT INTO sky_commerce_sellers (id,user_id,mode,account_id,created_at) VALUES (?,?,?,?,?)')
     .bind('seller-reservation', 'seller', 'test', null, Date.now() - 21 * 60 * 60 * 1000).run();
-  const response = await f.call('seller', { action: 'onboard' }, { user: 'seller' });
+  const response = await f.call('seller', { action: 'onboard', email: 'seller@example.com' }, { user: 'seller' });
   assert.equal(response.status, 409, JSON.stringify(response.data));
   assert.equal(f.stripe.calls.length, 0);
 });
@@ -624,8 +643,8 @@ void test('unknown actions and unsupported methods are rejected before configura
 void test('authentication, same-origin and live gateway checks reject untrusted requests', async (t) => {
   const f = await setup(t);
   assert.equal((await f.call('seller', {}, { method: 'GET', user: null })).status, 401);
-  assert.equal((await f.call('seller', { action: 'onboard' }, { user: null })).status, 401);
-  assert.equal((await f.call('seller', { action: 'onboard' }, { headers: { origin: 'https://attacker.example' } })).status, 403);
+  assert.equal((await f.call('seller', { action: 'onboard', email: 'seller@example.com' }, { user: null })).status, 401);
+  assert.equal((await f.call('seller', { action: 'onboard', email: 'seller@example.com' }, { headers: { origin: 'https://attacker.example' } })).status, 403);
   assert.equal((await f.call('seller', {}, { method: 'GET', requestOrigin: 'https://attacker.example' })).status, 403);
   const live = { ...runtime, SKY_PAYMENTS_MODE: 'live', SKY_STRIPE_SECRET_KEY: ['sk', 'live', 'CommerceFixtureOnly'].join('_') };
   assert.equal((await f.call('seller', {}, { method: 'GET', runtime: live })).status, 401);
@@ -634,7 +653,7 @@ void test('authentication, same-origin and live gateway checks reject untrusted 
 
 void test('offer CAS: concurrent creates and updates have one winner and preserve its values', async (t) => {
   const f = await setup(t);
-  await f.call('seller', { action: 'onboard' }, { user: 'seller' });
+  await f.call('seller', { action: 'onboard', email: 'seller@example.com' }, { user: 'seller' });
   const create = await Promise.all([3100, 4200].map((amountMinor) => f.call('offers', { ...f.offerInput, amountMinor }, { user: 'seller' })));
   assert.deepEqual(create.map((r) => r.status).sort((a, b) => a - b), [200, 409]);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_offers').first().n, 1);
@@ -679,7 +698,7 @@ void test('offer CAS: missing/invalid/stale revisions and foreign owners never m
 
 void test('offer CAS: missing update target cannot create; SQL owner and mode scopes hold', async (t) => {
   const f = await setup(t);
-  await f.call('seller', { action: 'onboard' }, { user: 'seller' });
+  await f.call('seller', { action: 'onboard', email: 'seller@example.com' }, { user: 'seller' });
   assert.equal((await f.call('offers', { ...f.offerInput, expectedRevision: 1 }, { user: 'seller' })).status, 409);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_offers').first().n, 0);
   const row = await f.sell();
@@ -746,4 +765,189 @@ void test('offer CAS: price boundaries, checkout snapshots and review expiry rem
   t.mock.method(Date, 'now', () => f.reviewExpiresAt + 1);
   assert.equal((await f.call('offers', { ...f.offerInput, expectedRevision: 4 }, { user: 'seller' })).status, 409);
   assert.equal(f.db.prepare('SELECT revision FROM sky_commerce_offers').first().revision, 4);
+});
+
+void test('an Akira Agent is connected before a 300 yen sandbox order is captured, and only the buyer can use it', async t => {
+  const f = await setup(t);
+  await f.sell();
+  const updated = await f.call('offers', { ...f.offerInput, expectedRevision: 1, amountMinor: 300 }, { user: 'seller' });
+  assert.equal(updated.status, 200);
+  const endpoint = 'https://tool.example/mcp';
+  const secret = 'akira-fixture-key-with-at-least-32-characters';
+  const settings = { ...runtime, SKY_AKIRA_AGENT_ENDPOINT: endpoint, SKY_AKIRA_AGENT_SECRET: secret };
+  const events = [];
+  const agentFetcher = async (url, init) => {
+    assert.equal(String(url), endpoint);
+    const request = JSON.parse(init.body);
+    const phase = f.order(orderId).status === 'paid' ? 'use' : 'probe';
+    const access = await verifySkyPurchaseAccess(new Headers(init.headers).get('x-noah-managed-agent'), secret, {
+      endpoint, packageKey: f.saved.packageKey, digest: f.saved.manifestSha256, mode: 'test', phase,
+    });
+    assert.equal(access?.order, orderId);
+    events.push([request.method, phase]);
+    if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    const result = request.method === 'initialize' ? { protocolVersion: request.params.protocolVersion, serverInfo: { name: 'Akira test' } }
+      : request.method === 'tools/list' ? { tools: [{ name: 'normalize_text', annotations: { readOnlyHint: true } }] }
+        : { content: [{ type: 'text', text: request.params.arguments.text.trim() }] };
+    return Response.json({ jsonrpc: '2.0', id: request.id, result });
+  };
+  const options = { runtime: settings, agentFetcher };
+  const checkout = await f.checkout({}, options);
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  const orderId = checkout.data.orderId;
+  assert.equal(f.order(orderId).amount_minor, 300);
+  assert.equal((await f.call('reconcile', { orderId }, options)).data.purchase.access, false);
+  const denied = await f.call('agent', { orderId, tool: 'normalize_text', args: { text: 'x' } }, options);
+  assert.equal(denied.status, 403);
+  const { intent, session } = f.stripe.pay(f.order(orderId).session_id);
+  assert.equal(intent.status, 'requires_capture');
+  assert.equal(events.length, 0);
+  const callback = await f.webhook('checkout.session.completed', { id: session.id }, options);
+  assert.equal(callback.status, 200, JSON.stringify(callback.data));
+  assert.deepEqual(events.map(entry => entry[0]), ['initialize', 'notifications/initialized', 'tools/list']);
+  assert.equal(intent.status, 'succeeded');
+  assert.equal(intent.amount_received, 300);
+  assert.equal(f.order(orderId).status, 'paid');
+  const purchases = await f.call('purchases', {}, { ...options, method: 'GET' });
+  assert.equal(purchases.data.purchases[0].connected, true);
+  const duplicate = await f.webhook('checkout.session.completed', { id: session.id }, options);
+  assert.equal(duplicate.status, 200);
+  assert.equal(f.stripe.calls.filter(call => call.path.endsWith('/capture')).length, 1);
+  const use = { orderId, tool: 'normalize_text', args: { text: ' test  ' } };
+  assert.equal((await f.call('agent', use, { ...options, user: 'other' })).status, 404);
+  assert.equal((await f.call('agent', use, options)).data.result.content[0].text, 'test');
+  assert.equal((await f.call('refund', { orderId }, { ...options, user: 'seller' })).status, 200);
+  assert.equal((await f.call('agent', use, options)).status, 403);
+});
+
+void test('an unavailable Akira Agent cancels authorization without capture or buyer access', async t => {
+  const f = await setup(t);
+  await f.sell();
+  const options = {
+    runtime: { ...runtime, SKY_AKIRA_AGENT_ENDPOINT: 'https://tool.example/mcp', SKY_AKIRA_AGENT_SECRET: 'akira-fixture-key-with-at-least-32-characters' },
+    agentFetcher: async () => new Response(null, { status: 503 }),
+  };
+  const checkout = await f.checkout({}, options);
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  const orderId = checkout.data.orderId;
+  const { session, intent } = f.stripe.pay(f.order(orderId).session_id);
+  const result = await f.webhook('checkout.session.completed', { id: session.id }, options);
+  assert.equal(result.status, 200, JSON.stringify(result.data));
+  assert.equal(intent.status, 'canceled');
+  assert.equal(f.order(orderId).status, 'failed');
+  assert.equal(f.stripe.calls.filter(call => call.path.endsWith('/capture')).length, 0);
+  assert.equal((await f.call('purchases', {}, { ...options, method: 'GET' })).data.purchases[0].access, false);
+});
+
+void test('native Akira sandbox registers the recipient, captures only after MCP, and isolates its orders', async t => {
+  const f = await setup(t);
+  const requestOrigin = 'http://localhost:3107';
+  const endpoint = 'https://tool.example/mcp';
+  const secret = 'akira-fixture-key-with-at-least-32-characters';
+  const runtime = {
+    SKY_PAYMENTS_PROVIDER: 'akira', SKY_PAYMENTS_MODE: 'test', SKY_PAYMENT_ORIGIN: requestOrigin,
+    SKY_AKIRA_AGENT_ENDPOINT: endpoint, SKY_AKIRA_AGENT_SECRET: secret,
+  };
+  let orderId;
+  let failConnection = false;
+  const agentFetcher = async (url, init) => {
+    assert.equal(String(url), endpoint);
+    if (failConnection) return new Response(null, { status: 503 });
+    const order = f.order(orderId);
+    const phase = order.status === 'paid' ? 'use' : 'probe';
+    const access = await verifySkyPurchaseAccess(new Headers(init.headers).get('x-noah-managed-agent'), secret, {
+      endpoint, packageKey: f.saved.packageKey, digest: f.saved.manifestSha256, mode: 'akira_test', phase,
+    });
+    assert.equal(access?.order, orderId);
+    const request = JSON.parse(init.body);
+    if (phase === 'probe') {
+      assert.equal(order.status, 'pending');
+      assert.equal(order.payment_intent_id, `akira-payment:${orderId}`);
+    }
+    if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    const result = request.method === 'initialize' ? { protocolVersion: request.params.protocolVersion, serverInfo: { name: 'Akira' } }
+      : request.method === 'tools/list' ? { tools: [{ name: 'normalize_text', annotations: { readOnlyHint: true } }] }
+        : { content: [{ type: 'text', text: request.params.arguments.text.trim() }] };
+    return Response.json({ jsonrpc: '2.0', id: request.id, result });
+  };
+  const options = { runtime, requestOrigin, headers: { origin: requestOrigin }, agentFetcher };
+  const call = (action, input, overrides) => f.call(action, input, { ...options, ...overrides });
+  assert.equal((await call('seller', { action: 'onboard' }, { runtime: { ...runtime, SKY_PAYMENTS_MODE: 'live' } })).status, 503);
+  assert.equal((await call('seller', { action: 'onboard' }, { headers: { origin: 'https://invalid.example' } })).status, 403);
+  for (let n = 0; n < 2; n++) {
+    assert.deepEqual((await call('seller', { action: 'onboard' }, { user: 'seller' })).data, { registered: true });
+  }
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM sky_commerce_sellers').first().n, 1);
+  const sale = await call('offers', { ...f.offerInput, amountMinor: 300 }, { user: 'seller' });
+  assert.equal(sale.status, 200, JSON.stringify(sale.data));
+  const request = { packageKey: f.saved.packageKey, offerRevision: sale.data.offer.revision, amountMinor: 1 };
+  const checkout = await call('checkout', request);
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  assert.equal(checkout.data.authorized, true);
+  orderId = checkout.data.orderId;
+  assert.equal(f.order(orderId).amount_minor, 300);
+  assert.equal(f.order(orderId).commission_minor, 30);
+  const use = { orderId, tool: 'normalize_text', args: { text: ' test ' } };
+  assert.equal((await call('agent', use)).status, 403);
+  assert.equal((await call('reconcile', { orderId }, { user: 'other' })).status, 404);
+  assert.equal((await f.call('reconcile', { orderId })).status, 404, 'Stripe test cannot see native orders');
+  for (const result of await Promise.all([call('reconcile', { orderId }), call('reconcile', { orderId })])) {
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.purchase.connected, true);
+  }
+  const events = () => f.db.prepare('SELECT id FROM sky_commerce_events WHERE order_id = ? ORDER BY rowid').bind(orderId).all().results.map(row => row.id);
+  assert.deepEqual(events(), [`akira-payment:${orderId}:authorized`, `akira-connect:${orderId}`, `akira-payment:${orderId}:captured`]);
+  assert.equal((await call('agent', use)).data.result.content[0].text, 'test');
+  assert.equal((await call('refund', { orderId }, { user: 'seller' })).data.purchase.refundedMinor, 300);
+  assert.equal((await call('agent', use)).status, 403);
+  failConnection = true;
+  orderId = (await call('checkout', request)).data.orderId;
+  const failed = await call('reconcile', { orderId });
+  assert.equal(failed.data.purchase.status, 'failed');
+  assert.equal(failed.data.purchase.access, false);
+  assert.deepEqual(events(), [`akira-payment:${orderId}:authorized`, `akira-connect:${orderId}`, `akira-payment:${orderId}:canceled`]);
+  orderId = (await call('checkout', request)).data.orderId;
+  f.db.prepare('UPDATE sky_commerce_orders SET created_at = ? WHERE id = ?').bind(Date.now() - 31 * 60 * 1000, orderId).run();
+  assert.equal((await call('reconcile', { orderId })).data.purchase.status, 'expired');
+  assert.deepEqual(events(), [`akira-payment:${orderId}:authorized`, `akira-payment:${orderId}:expired`]);
+  assert.deepEqual(f.stripe.calls, []);
+});
+
+void test('hosted Akira demo seeds one approved 300 yen offer and connects its bundled MCP Agent', async t => {
+  const f = await setup(t);
+  const { AKIRA_DEMO_ORIGIN, AKIRA_DEMO_ENDPOINT, seedAkiraDemo, akiraDemoMcp } = await import('../lib/sky-akira-demo.ts');
+  const { skyCommerce } = await import('../lib/sky-commerce.ts');
+  const { skyPurchaseConnection } = await import('../lib/sky-purchase-connection.ts');
+  const packageKey = await seedAkiraDemo(f.db);
+  assert.equal(await seedAkiraDemo(f.db), packageKey);
+  const secret = '1234567890abcdef'.repeat(4);
+  const connection = skyPurchaseConnection({ SKY_AKIRA_AGENT_ENDPOINT: AKIRA_DEMO_ENDPOINT, SKY_AKIRA_AGENT_SECRET: secret },
+    (url, init) => akiraDemoMcp(new Request(url, init), secret));
+  const demo = skyCommerce(f.db, { mode: 'test', provider: 'akira', origin: AKIRA_DEMO_ORIGIN, packageKey }, f.stripe.fetcher, undefined, connection);
+  const [offer] = await demo.offers();
+  assert.equal(offer.amountMinor, 300);
+  const checkout = await demo.checkout('buyer', { packageKey, offerRevision: offer.revision });
+  assert.equal(checkout.authorized, true);
+  assert.equal(f.order(checkout.orderId).status, 'pending');
+  const purchase = await demo.reconcile('buyer', checkout.orderId);
+  assert.equal(purchase.connected, true);
+  assert.equal(purchase.status, 'paid');
+  assert.equal((await demo.agent('buyer', checkout.orderId, 'normalize_text', { text: ' x   y ' })).content[0].text, 'x y');
+  assert.equal(f.stripe.calls.length, 0);
+});
+
+void test('public Akira demo fails closed while eSIM verification is unconfigured', async t => {
+  const f = await setup(t);
+  const { AKIRA_DEMO_ORIGIN, seedAkiraDemo } = await import('../lib/sky-akira-demo.ts');
+  const { mainPageStatus } = await import('../services/sky-web/main-page-policy.mjs');
+  assert.equal(mainPageStatus('/noah/account/login'), 410);
+  const packageKey = await seedAkiraDemo(f.db);
+  const runtime = { SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: 'fedcba9876543210'.repeat(4) };
+  const response = await handleSkyCommerce(new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/checkout', {
+    method: 'POST', headers: { origin: AKIRA_DEMO_ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ packageKey, offerRevision: 1 }),
+  }), 'checkout', f.db, runtime, f.stripe.fetcher);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'akira_esim_unavailable');
+  assert.deepEqual(f.stripe.calls, []);
 });

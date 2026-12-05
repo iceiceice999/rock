@@ -33,6 +33,8 @@
 .composer textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; min-height: 96px; max-height: 360px; color: inherit; background: transparent; border: 0; padding: 8px 0; line-height: 1.7; }
 .consultation .primary { background: #a44208; color: white; border-color: #a44208; }
 .composer > button { justify-self: end; }
+.importDesign { margin-block: 12px; }
+.importDesign p { margin: 0; }
 .note, .privacy { font-size: .85rem; line-height: 1.65; color: var(--noah-theme-muted, #6b625a); }
 .privacy { margin-top: 16px; }
 .privacy summary { cursor: pointer; min-height: 44px; padding-block: 10px; }

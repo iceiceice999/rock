@@ -46,10 +46,14 @@ export function readEveDeviceBuild(value: unknown, plan: PersonalPlan): EveDevic
   return instructions ? { source: 'device', model: result.model, digest: result.digest, instructions } : null;
 }
 
+export function evePersonalReviewPlan(value: unknown): EveChatPlan | null {
+  const plan = evePersonalPlan(value);
+  return plan ? { ...plan, steps: plan.steps.map(step => ({ ...step, agentId: null })) } : null;
+}
+
 export function readEveExportPlan(value: unknown): EveChatPlan | null {
   const messages = (value as { messages?: unknown } | null)?.messages;
   if (!Array.isArray(messages) || messages.length > 100) return null;
   const message = messages.findLast(item => item?.role === 'assistant' && item.plan != null);
-  const plan = evePersonalPlan(message?.plan);
-  return plan ? { ...plan, steps: plan.steps.map(step => ({ ...step, agentId: null })) } : null;
+  return evePersonalReviewPlan(message?.plan);
 }

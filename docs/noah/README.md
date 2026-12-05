@@ -10,6 +10,12 @@
 
 [端末を空かせない設計書（2026-12-05）](compute-pool-always-on-20261205.md)は、みんなの計算の第2段。会社の仕事を参加端末へ流す道、どの端末も裏で動かす方法（iPhone以外は蓋を閉じても動かす）、計算共有のスイッチと同意、利用状況の「みんなの計算」の枠、端末の中のモデル、足りない物、Opus への作業の順をまとめる。
 
+[iPhone の参加アプリの設計書（2026-12-05）](compute-pool-iphone-app-20261205.md)は、iPhone でみんなの計算に参加するアプリの形。コントロールセンターのスイッチ、3分さわらなければ電池でも共有、充電中のおさそいの通知、ロックした後の時間の測定。iPhone でできない事（アプリが自分で前に出る事）も書いてある。
+
+[Codex への指示書（2026-12-05）](compute-pool-codex-playbook-20261205.md)は、みんなの計算の残りの作業を Codex が進めるための文書。本人が決めた事の表、必ず守る決まり、迷った時の決め方、止まる条件、作業の順番、報告の型、足りない物の一覧。
+
+[計算共有の規約（下書き）](terms-compute-sharing.md)は、登録の時の規約に含める文の正本。弁護士の確認の前。
+
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
 
 11月28日版のPDFは[事業設計書](../assets/avokado-business-plan-20261128.pdf)・[フロントエンド仕様書](../assets/noah-business-frontend-spec-20261128.pdf)・[バックエンド仕様書](../assets/noah-business-backend-spec-20261128.pdf)・[ER図](../assets/noah-business-er-20261128.pdf)。eSIMの支払方法と定期便の比較は事業設計書20〜21ページ、対応するデータの関係はER図6〜7ページに掲載した。

@@ -30,11 +30,12 @@
 .markdown button { min-height:44px; }
 .markdown output { margin-inline-start:12px; color:var(--noah-theme-success,#9cdbb1); }
 .related { display:grid; grid-template-columns:123px minmax(0,1fr); align-items:center; gap:12px; min-height:76px; color:inherit; }
-.related > span:first-child { display:block; aspect-ratio:16/9; overflow:hidden; border-radius:10px; }
+.related > span:first-child { position:relative; display:block; aspect-ratio:16/9; overflow:hidden; border-radius:10px; }
 .related > span:first-child > span { width:100%; height:100%; border-radius:0; }
 .related strong,.related small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .related small { margin-top:4px; color:#9b9da2; }
 .relatedEmpty { color:#a1a3a8; font-size:14px; line-height:1.6; }
+:global([data-noah-fullscreen-detail][data-theme="light"]) :is(.related small,.relatedEmpty) { color:var(--noah-theme-muted,#68686f); }
 @media(max-width:700px) {
   .actions { justify-content:stretch; }
   .actions a { flex:1; }

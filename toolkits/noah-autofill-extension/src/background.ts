@@ -6,18 +6,25 @@
  *   普通の項目の新しい値は保存し、重要な項目と保存済みと違う値は、確かめ待ちに置く（ポップアップで本人が決める）。
  *   送らずに離れたフォームの値は、全部を確かめ待ちに置く（本人が送ると決めた値ではないため）。
  */
-import type { AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
-import { autofillNoahOwnOrigin, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
+import { classifyAutofillForm, type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
+import { autofillNoahOwnOrigin, autofillOriginSecure, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
 import { type MessageSender, chrome } from './chrome.ts';
 import { planForm } from './engine.ts';
-import { addPending, getSettings, getVault, putValue } from './storage.ts';
+import { isPageRegistration } from './page-registration.ts';
+import { addPending, getSettings, getVault, pageAutofillEnabled, putValue } from './storage.ts';
 
 type Request =
   | { type: 'noah:state' }
+  | { type: 'noah:page-fill'; fields: AutofillFieldSignals[] }
   | { type: 'noah:preview'; fields: AutofillFieldSignals[] }
   | { type: 'noah:inline-fill'; fields: AutofillFieldSignals[]; tier: 'basic' | 'sensitive' }
   | { type: 'noah:learn'; fields: AutofillFieldSignals[]; touched: number[]; trigger?: 'submit' | 'leave' };
 
+const PAGE_FIELDS = new Set([
+  'fullName', 'familyName', 'givenName', 'fullNameRoman', 'familyNameRoman', 'givenNameRoman',
+  'fullNameKana', 'familyNameKana', 'givenNameKana', 'email', 'phone',
+  'postalCode', 'prefecture', 'city', 'addressLine1', 'addressLine2', 'address',
+]);
 const TAGS = new Set(['input', 'select', 'textarea']);
 const validFields = (fields: unknown): fields is AutofillFieldSignals[] =>
   Array.isArray(fields) && fields.length <= 200 && fields.every(f => !!f && typeof f === 'object' && TAGS.has((f as { tag?: string }).tag ?? ''));
@@ -27,6 +34,7 @@ function parse(message: unknown): Request | null {
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'noah:state') return { type: 'noah:state' };
   if (!validFields(m.fields)) return null;
+  if (m.type === 'noah:page-fill') return { type: 'noah:page-fill', fields: m.fields };
   if (m.type === 'noah:preview') return { type: 'noah:preview', fields: m.fields };
   if (m.type === 'noah:inline-fill' && (m.tier === 'basic' || m.tier === 'sensitive')) return { type: 'noah:inline-fill', fields: m.fields, tier: m.tier };
   if (m.type === 'noah:learn' && Array.isArray(m.touched) && m.touched.every(n => Number.isInteger(n))) {
@@ -51,9 +59,21 @@ async function handle(request: Request, origin: string): Promise<unknown> {
   const settings = await getSettings();
   // Noah 自身の画面では、候補を出さない・入れない・覚えない（manifest の exclude_matches で、ページの側もそもそも動かない）。
   const active = settings.consented && settings.enabled && !autofillNoahOwnOrigin(origin);
+  const pageAutomatic = !autofillNoahOwnOrigin(origin) && autofillOriginSecure(origin) && pageAutofillEnabled(settings);
   switch (request.type) {
     case 'noah:state':
-      return { active, inline: active && settings.inlineSuggest };
+      return { active, inline: active && settings.inlineSuggest, pageAutomatic };
+    case 'noah:page-fill': {
+      if (!pageAutomatic || !isPageRegistration(request.fields)) return null;
+      const classes = classifyAutofillForm(request.fields);
+      const plan = await planForm(origin, request.fields, 'basic');
+      const current = await getSettings();
+      if (!plan || !pageAutofillEnabled(current) || current.companionScope !== settings.companionScope) return null;
+      return plan.fills.filter(fill => {
+        const field = classes[fill.index];
+        return field?.kind === 'fill' && PAGE_FIELDS.has(field.key);
+      });
+    }
     case 'noah:preview': {
       if (!active || !settings.inlineSuggest) return { show: false };
       const plan = await planForm(origin, request.fields, 'basic');

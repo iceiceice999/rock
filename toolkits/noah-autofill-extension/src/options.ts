@@ -1,7 +1,13 @@
 /** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
 import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
+import { parseContactCard } from './contact-card.ts';
+import { createAgentManagement, createAgentSwitch, showAgentState } from './agent-switch.ts';
+import { chrome } from './chrome.ts';
+import manifest from '../manifest.json';
+import { readAppleMyCard } from './apple-contacts.ts';
+import { describeAgent } from './agent-export.ts';
 import { connectCompanion } from './companion.ts';
-import { clearEverything, getSettings, getVault, putValue, setSettings } from './storage.ts';
+import { clearEverything, getSettings, getVault, pageAutofillEnabled, putBasicValues, putValue, setSettings, type ExtensionSettings } from './storage.ts';
 
 const app = document.getElementById('app') as HTMLElement;
 const HINTS: Partial<Record<AutofillKey, string>> = {
@@ -67,6 +73,77 @@ async function render(message = ''): Promise<void> {
     else await render('保存しました。');
   })());
 
+  const appleStatus = el('p', { role: 'status' });
+  const needsUpdate = chrome.runtime.getManifest().version !== manifest.version;
+  const reloadExtension = el('button', { type: 'button' }, 'Nöahの更新を適用');
+  reloadExtension.addEventListener('click', () => chrome.runtime.reload());
+  const readContacts = el('button', { type: 'button' }, '自分のカードを読み込んで保存');
+  readContacts.addEventListener('click', () => void (async () => {
+    readContacts.disabled = true;
+    appleStatus.textContent = 'Appleの連絡先を読み込んでいます…';
+    try {
+      const values = await readAppleMyCard();
+      await putBasicValues(values);
+      for (const [key, value] of Object.entries(values) as [AutofillKey, string][]) {
+        vault[key] = value;
+        const input = inputs.get(key);
+        if (input) {
+          input.value = value;
+          input.removeAttribute('aria-invalid');
+          errors.get(key)!.textContent = '';
+        }
+      }
+      appleStatus.textContent = `自分のカードから ${Object.keys(values).length} 項目を保存しました。`;
+    } catch (error) {
+      appleStatus.textContent = error instanceof Error ? error.message : 'Appleの連絡先を読み込めませんでした。';
+    } finally {
+      readContacts.disabled = false;
+    }
+  })());
+
+  const filePicker = el('input', { type: 'file', accept: '.vcf,text/vcard,text/x-vcard', hidden: '' });
+  const pickCard = el('button', { type: 'button' }, '自分のカード（.vcf）を選ぶ');
+  const importStatus = el('p', { role: 'status' });
+  const saveCard = el('button', { type: 'button', hidden: '' }, '確認した内容を保存');
+  saveCard.addEventListener('click', () => save.click());
+  pickCard.addEventListener('click', () => filePicker.click());
+  filePicker.addEventListener('change', () => void (async () => {
+    const file = filePicker.files?.[0];
+    filePicker.value = '';
+    if (!file) return;
+    pickCard.disabled = true;
+    try {
+      const card = file.size <= 5 * 1024 * 1024 ? parseContactCard(await file.text()) : undefined;
+      if (!card) {
+        importStatus.textContent = '1人分の連絡先を書き出した .vcf ファイルを選んでください。';
+        return;
+      }
+      for (const [key, value] of Object.entries(card)) {
+        const input = inputs.get(key as AutofillKey);
+        if (input) {
+          input.value = value;
+          input.removeAttribute('aria-invalid');
+          errors.get(key as AutofillKey)!.textContent = '';
+        }
+      }
+      saveCard.hidden = false;
+      importStatus.textContent = '連絡先を下の欄に反映しました。内容を確認して保存すると、自動入力に使えます。';
+    } catch {
+      importStatus.textContent = 'ファイルを読み取れませんでした。もう一度選んでください。';
+    } finally {
+      pickCard.disabled = false;
+    }
+  })());
+
+  const exportAgent = el('button', { type: 'button' }, 'Agent設定を書き出す（JSON）');
+  exportAgent.addEventListener('click', () => void (async () => {
+    const description = describeAgent(await getSettings());
+    const blob = new Blob([JSON.stringify(description, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    el('a', { href: url, download: 'noah-agent.json' }).click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  })());
+
   const learn = el('input', { type: 'checkbox', id: 'learnBasic' });
   learn.checked = settings.learnBasic;
   learn.addEventListener('change', () => void setSettings({ learnBasic: learn.checked }));
@@ -86,8 +163,17 @@ async function render(message = ''): Promise<void> {
     await render('全部消しました。');
   })());
 
+  const agentSwitch = createAgentSwitch(settings);
+  agentSwitch.button.hidden = !settings.consented;
   app.replaceChildren(
-    el('h1', {}, 'Noah 自動入力の登録情報（試作）'),
+    el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch.button),
+    agentSwitch.report,
+    ...(settings.consented ? [createAgentManagement(settings, () => void render())] : []),
+    ...(!settings.globalAutofillConsent && settings.consented ? [el('p', { class: 'muted' }, 'ロゴをオンにすると、対応する外部サイトを開くと氏名・連絡先が入力され、サイトから読み取れるようになります。')] : []),
+    ...(needsUpdate ? [
+      el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
+      reloadExtension,
+    ] : []),
     el('h2', {}, '相棒の登録情報を使う'),
     el('p', { class: 'muted' }, '相棒が覚えた氏名・住所・電話番号・メールを、外部サイトの欄に入れられます。サイトで「Noah で入れる」を押して内容を確認し、送信してください。'),
     el('p', {}, el('a', { href: 'https://avoado.si/aries?from=companion', target: '_blank', rel: 'noopener noreferrer' }, 'Noahで相棒を開く')),
@@ -96,6 +182,20 @@ async function render(message = ''): Promise<void> {
     ...(settings.companionScope ? [
       el('p', { class: 'muted' }, '連携中は相棒の登録情報を使います。このブラウザに保存した項目を使うには、連携を解除してください。'),
     ] : [
+      el('section', { class: 'card', 'aria-labelledby': 'apple-card-title' },
+        el('h2', { id: 'apple-card-title', class: 'flush' }, 'Appleの連絡先から取り込む'),
+        el('p', { class: 'muted' }, 'Macの「連絡先」にある自分のカードの氏名・連絡先・住所を、このChromeの登録情報に反映します。初回はアクセスの許可が必要です。'),
+        ...(needsUpdate ? [] : [readContacts]),
+        appleStatus,
+        el('details', {},
+          el('summary', {}, '連絡先ファイルを使う'),
+          el('p', { class: 'muted' }, '「連絡先」で自分のカードを選び、「ファイル」→「書き出す」→「vCardを書き出す」で .vcf を保存してください。'),
+          pickCard,
+          filePicker,
+          importStatus,
+          saveCard,
+        ),
+      ),
       el('h2', {}, '普通の項目（このブラウザの中に保存）'),
       ...group('basic'),
       el('h2', {}, '重要な項目（ブラウザを閉じると消えます）'),
@@ -108,8 +208,21 @@ async function render(message = ''): Promise<void> {
       clear,
     ]),
     el('h2', {}, '入れ方'),
-    el('label', { class: 'check' }, inline, '入れられる欄を押した時に、欄の下に Noah の候補を出す（押した時だけ入れます）'),
+    el('label', { class: 'check' }, inline, '手動で入れるときは、欄の下にNöahの候補を出す'),
+    el('h2', {}, 'Agent設定'),
+    el('p', { class: 'muted' }, '自動入力の設定をJSONで保存できます。登録情報は含まれません。'),
+    exportAgent,
   );
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.settings) return;
+  const button = document.querySelector<HTMLButtonElement>('#toggle');
+  const settings = changes.settings.newValue as ExtensionSettings | undefined;
+  if (button) {
+    button.hidden = !settings?.consented;
+    if (!settings?.agentPowerScope) showAgentState(button, Boolean(settings && pageAutofillEnabled(settings)));
+  }
+});
 
 void render();

@@ -34,12 +34,12 @@ export const NOAH_PUBLIC_ARTICLE_PATHS = [
 export const MAIN_PAGE_PATHS = [
   '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
   '/noah/profile', '/noah/preferences', '/noah/help', '/noah/usage',
-  '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections',
+  '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', '/noah/manage/share',
   '/noah/engineering', '/noah/engineering/combinations', '/noah/combinations',
   '/noah/agents/new', '/noah/agents/verified', '/noah/discover/agent', '/noah/ready/agent',
   '/noah/registration', '/noah/registration/browser', '/noah/publisher',
   '/noah/publish', '/noah/register', '/noah/developers',
-  '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/free-cloud', '/noah/linux', '/noah/esim',
+  '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/shared-compute/embed', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain',
@@ -68,7 +68,7 @@ export const MAIN_DISCOVERY_PATHS = [
 export const RETIRED_MAIN_EXACT_PATHS = [
   '/privacy', '/rockstaros/guide', '/settings/system',
   '/legal', '/connect/service', '/connect/done',
-  '/connect', '/account', '/noah/account',
+  '/connect', '/account', '/noah/account', '/noah/account/login',
   '/noah/guides/cowagent-mac', '/noah/goals/health', '/noah/coconala/agent',
   '/noah/my', '/os/eve/remix', '/os/eve',
 ];

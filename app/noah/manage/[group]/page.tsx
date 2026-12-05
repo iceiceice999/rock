@@ -24,6 +24,7 @@ import EsimCatalogPage from '@/app/sky/esim/page';
 import NoahCloudConnectionStatus from '@/components/noah-cloud-connection-status';
 import NoahProfile from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
+import NoahWorkShare from '@/components/noah-work-share';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,6 +75,9 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
     case 'settings': return <FreeCloudSettings />;
     case 'esim': return <EsimCatalogPage />;
     case 'status': return <NoahCloudConnectionStatus />;
+    case 'join':
+    case 'phone':
+    case 'ledger': return <NoahWorkShare key={view} view={view} />;
   }
 }
 

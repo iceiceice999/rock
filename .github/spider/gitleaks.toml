@@ -1394,3 +1394,38 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:docs/design\-validation/noah/noah\-connect\.test\.mjs)\z''']
 regexes = ['''\AA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6\z''']
+
+[[rules.allowlists]]
+description = "synthetic-handoff-fixture d16fcf4b85a3"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:scripts/test\-noah\-ios\-safari\-browser\.mjs)\z''']
+regexes = ['''\Aaf1\.synthetic\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 9db5b4969e54"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\Aakira\-fixture\-key\-with\-at\-least\-32\-characters\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 8e9916c5340c"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\A1234567890abcdef\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 3465f6e6975b"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\Afedcba9876543210\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 14eb538326ff"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\AIndependent_Noah_Fixture_042\z''']

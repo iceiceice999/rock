@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "idleSeconds": 180,
+  "phone": {
+    "onBattery": { "enabled": true, "startPercent": 50, "stopPercent": 40, "maxSessionMinutes": 30, "workers": 1 },
+    "onPower": { "maxSessionMinutes": 0, "workers": 2 },
+    "stopInLowPowerMode": true,
+    "resumeAfterCoolMinutes": 5
+  },
+  "computer": {
+    "onBattery": { "enabled": false },
+    "onPower": { "keepAwakeWithLidClosed": true, "workersFraction": 0.5 },
+    "helperHeartbeatSeconds": 30
+  },
+  "network": { "unmeteredOnly": true },
+  "invite": {
+    "maxPerDayWhenOn": 1,
+    "minDaysBetweenWhenOff": 7,
+    "delaySecondsAfterLeaving": 60,
+    "skipIfSharedMinutesToday": 10,
+    "pauseAfterIgnored": 3,
+    "pauseDays": 7
+  },
+  "apps": { "ios": { "min": "0.1.0" }, "android": { "min": "0.1.0" }, "mac": { "min": "0.1.0" }, "windows": { "min": "0.1.0" } }
+}

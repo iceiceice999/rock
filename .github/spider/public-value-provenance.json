@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 194,
+  "distinctValues": 199,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -20,7 +20,8 @@
     "public-fixture-digest": 1,
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
-    "synthetic-handoff-fixture": 1
+    "synthetic-handoff-fixture": 2,
+    "synthetic-agent-secret-fixture": 4
   },
   "values": [
     {
@@ -2739,6 +2740,61 @@
         "line": 2
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "d16fcf4b85a33e3f795f9c8e5b431f1b1a25245b231415a50abf1fba4ff84d75",
+      "classification": "synthetic-handoff-fixture",
+      "evidence": "Synthetic companion connection token returned by the Playwright route stub and asserted after the native bridge connect call in the iPhone Safari autofill browser test. It is never issued by Noah or any service and is not a credential.",
+      "source": {
+        "commit": "ea1a4be73b39c7483da0ba4e064f3b46433b432a",
+        "path": "scripts/test-noah-ios-safari-browser.mjs",
+        "line": 48
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Synthetic shared secret for the Akira Agent connection in Sky commerce tests. The test supplies the value as SKY_AKIRA_AGENT_SECRET to an injected fetcher for https://tool.example/mcp.",
+      "source": {
+        "commit": "1d1b0b9ba3a9b58a23dcd8cc52e6891de3c0e784",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 776
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Deterministic string repeated four times in the in-memory Akira demo test. The test injects akiraDemoMcp as the connection transport and asserts that the Stripe test fetcher receives no calls.",
+      "source": {
+        "commit": "6d8d73c1f20d4044ff7e29590d33af0b88d4a720",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 923
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "3465f6e6975baa864ca957f0914ecda9bf7eb601ac31ac20a5dc3d329279a843",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Fixed demo test seed repeated four times for the local Akira hosted-test configuration. The checkout test uses the fixture database and Stripe fetch stub.",
+      "source": {
+        "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 951
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "14eb538326ff253e9bbd6420c846dca5b0ef48c2b08a17f880d3ac8f77edfc49",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Fixed password for the synthetic Nöah account created through the password store backed by the isolated test database. It is used only in the local Akira checkout test.",
+      "source": {
+        "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 959
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2807,6 +2863,46 @@
       "addedDistinctValues": 19,
       "basis": "44 metadata findings represent19 exact nonsecret values:12 named Git source digests recomputed,5 historical receipt input hashes classified by explicit source-file fields (original bytes unavailable; no measurement acceptance claimed),1 verified Git commit and1 pure parser UUID fixture. Exact path AND literal only; changed values and unrelated paths remain detectable. Original scan snapshot counts remain historical.",
       "policySha256": "c8f8b332408b179fa4396d52b5915a4bc78e524f8942bba34f392370981a255e"
+    },
+    {
+      "head": "8923d677cbbf56dbf9b864c146e05898d1b5c732",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "scripts/test-noah-ios-safari-browser.mjs"
+      ],
+      "basis": "One synthetic browser-test token (af1.synthetic) at lines 48 and 91 of the iPhone Safari autofill test, added in ea1a4be7. Exact path AND literal value only; a changed value, another path or a new credential remains detectable. Historical occurrence counts and reviewedHead unchanged.",
+      "policySha256": "6a4206de49c4c1d1747e10070ed95cfeeabce5189a6f2ef8b45d176954b9f6b6"
+    },
+    {
+      "head": "64783dce03d0a0f0b04efe72132fbbe8ba368caf",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "One synthetic Akira Agent shared secret in the Sky commerce tests, added in 1d1b0b9b and c8bdb3c1. The reviewed exception requires an exact path AND literal value; changed values, other paths, and new credentials remain detectable. Historical occurrence counts and reviewedHead are unchanged.",
+      "policySha256": "4cededc6a0f3103a7362b272ea18592ebd358a85fcb49d3182fe9ce7e080f5ed"
+    },
+    {
+      "head": "7c1bbfbbbe0c07a3a22864d9bcdeb3982117c3fb",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "One deterministic Akira demo test label introduced in 6d8d73c1f. Gitleaks extracts the literal before the repeat call. The exact path AND literal condition leaves other paths, changed values, and history scanning covered.",
+      "policySha256": "0daf4e5278398973f20c1c037d89e28c12c3d951539385540c8d4199f48483b3"
+    },
+    {
+      "head": "33e2ea33db105800342e3a10bcc7aec2a8c83beb",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 2,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "Two fixed Nöah Akira checkout test inputs from 94fc697ea. Gitleaks extracts the demo seed before the repeat call and the synthetic local account password. Both require an exact path AND literal match; changed values, other paths, and history scanning remain covered.",
+      "policySha256": "dcc68b6d458cd8e7fd25308085aae078b1d54020ef8cb6878ee42688670c8630"
     }
   ],
   "integratedReview": {

@@ -12,6 +12,7 @@ import { type AutofillFormSnapshot, autofillRootOf, autofillVisible, readAutofil
 import { chrome } from './chrome.ts';
 import type { FormPlan } from './engine.ts';
 import { InlineChip } from './inline.ts';
+import { isPageRegistration } from './page-registration.ts';
 
 const CONTROLS = 'input, select, textarea';
 let lastFocus: HTMLElement | null = null;
@@ -24,20 +25,20 @@ const dismissed = new WeakSet<HTMLElement>();
 
 /* ---------- Agent の状態（ON・候補を出すか） ---------- */
 
-let state = { active: false, inline: false };
+let state = { active: false, inline: false, pageAutomatic: false };
 let stateAt = 0;
 async function refreshState(): Promise<void> {
   stateAt = Date.now();
   try {
     const reply = (await chrome.runtime.sendMessage({ type: 'noah:state' })) as typeof state | null;
-    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline };
+    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, pageAutomatic: !!reply.pageAutomatic };
   } catch {
-    state = { active: false, inline: false };
+    state = { active: false, inline: false, pageAutomatic: false };
   }
 }
-void refreshState();
+void refreshState().then(startPageAutofill);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void refreshState();
+  if (!document.hidden) void refreshState().then(startPageAutofill);
 });
 
 /* ---------- 欄を読む ---------- */
@@ -96,7 +97,8 @@ async function offerFor(element: HTMLElement): Promise<void> {
   if (index < 0) return;
   const classes = classifyAutofillForm(snapshot.fields);
   const field = snapshot.fields[index];
-  if (classes[index].kind !== 'fill' || !field.visible || field.value) return;
+  const focused = classes[index];
+  if (focused.kind !== 'fill' || !field.visible || field.value) return;
   const offer = (await chrome.runtime.sendMessage({ type: 'noah:preview', fields: withoutSecrets(snapshot, classes) }).catch(() => null)) as
     | { show: boolean; host?: string; basic?: number; waiting?: AutofillKey[] }
     | null;
@@ -114,6 +116,47 @@ async function offerFor(element: HTMLElement): Promise<void> {
     },
     dismiss: () => dismissed.add(root),
   });
+}
+
+const pageForms = new WeakSet<HTMLFormElement>();
+const pageRequests = new WeakSet<HTMLFormElement>();
+let pageObserver: MutationObserver | undefined;
+let pageTimer = 0;
+
+function startPageAutofill(): void {
+  if (!state.pageAutomatic) {
+    pageObserver?.disconnect();
+    pageObserver = undefined;
+    return;
+  }
+  if (!pageObserver) {
+    pageObserver = new MutationObserver(() => {
+      window.clearTimeout(pageTimer);
+      pageTimer = window.setTimeout(() => void fillPage(), 180);
+    });
+    pageObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  void fillPage();
+}
+
+async function fillPage(): Promise<void> {
+  if (!state.pageAutomatic || document.hidden) return;
+  // Only one visible registration form per pass, never an email-only or sign-in form.
+  const match = Array.from(document.forms).flatMap(form => {
+    if (pageForms.has(form) || pageRequests.has(form)) return [];
+    const snapshot = readAutofillForm(form);
+    return isPageRegistration(snapshot.fields) ? [{ form, snapshot }] : [];
+  });
+  if (match.length !== 1) return;
+  const { form, snapshot } = match[0];
+  pageRequests.add(form);
+  try {
+    const fills = await chrome.runtime.sendMessage({ type: 'noah:page-fill', fields: withoutSecrets(snapshot) }).catch(() => null);
+    if (document.hidden || !form.isConnected || !Array.isArray(fills)) return;
+    if (writeAutofillValues(snapshot, fills).length) pageForms.add(form);
+  } finally {
+    pageRequests.delete(form);
+  }
 }
 
 document.addEventListener('focusin', event => {

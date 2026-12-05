@@ -9,6 +9,7 @@ import { AUTOFILL_FIELDS, type AutofillKey, type AutofillVault, autofillKey, aut
 import { chrome } from './chrome.ts';
 
 export type ExtensionSettings = {
+  agentPowerScope?: string;
   /** 最初の説明を読んで、使い始める事に同意した。 */
   consented: boolean;
   /** Agent の ON / OFF。 */
@@ -17,8 +18,12 @@ export type ExtensionSettings = {
   learnBasic: boolean;
   /** 入れられる欄を押した時に、欄の下に Noah の候補を出す。 */
   inlineSuggest: boolean;
+  globalAutofillConsent?: boolean;
   companionScope?: string;
 };
+export const pageAutofillEnabled = (settings: ExtensionSettings): boolean =>
+  settings.consented && settings.enabled && settings.globalAutofillConsent === true;
+
 export type PendingItem = { key: AutofillKey; value: string; current?: string; host: string; at: number };
 
 const DEFAULT_SETTINGS: ExtensionSettings = { consented: false, enabled: false, learnBasic: true, inlineSuggest: true };
@@ -63,6 +68,15 @@ export async function putValue(key: AutofillKey, raw: string): Promise<boolean> 
   const sameTier = Object.fromEntries(Object.entries(vault).filter(([k]) => autofillKey(k) && area(k) === store));
   await store.set({ vault: sameTier });
   return true;
+}
+
+/** Apply a set of validated ordinary values in one Chrome storage write. */
+export async function putBasicValues(values: AutofillVault): Promise<void> {
+  const store = chrome.storage.local;
+  const vault = clean((await store.get('vault')).vault);
+  const basic = Object.fromEntries(Object.entries(vault).filter(([key]) => autofillKey(key) && autofillTier(key) === 'basic'));
+  const updates = Object.fromEntries(Object.entries(values).filter(([key]) => autofillKey(key) && autofillTier(key) === 'basic'));
+  await store.set({ vault: { ...basic, ...updates } });
 }
 
 export async function getPending(): Promise<PendingItem[]> {

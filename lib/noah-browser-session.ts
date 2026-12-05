@@ -24,7 +24,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'DELETE'].includes(method) && new RegExp(`^/api/noah/agents/${uploadId}$`, 'i').test(path)) return true;
   if (method === 'GET' && new RegExp(`^/api/noah/(?:drafts/${uploadId}/source|agents/${uploadId}/(?:source|cover))$`, 'i').test(path)) return true;
   if (['GET', 'POST'].includes(method) && [
-    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
+    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/agent-power', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser', '/api/noah/identity-fill',
     '/api/noah/data', '/api/noah/feedback', '/api/noah/boards',
     '/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment',
@@ -33,6 +33,8 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'POST'].includes(method) && /^\/api\/noah\/(connect|ask)\/[A-Za-z0-9._:-]{1,160}$/.test(path)) return true;
   if (['GET', 'POST', 'DELETE'].includes(method) && /^\/api\/noah\/contests\/[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/.test(path)) return true;
   if (method === 'GET' && /^\/api\/noah\/connect\/[A-Za-z0-9._:-]{1,160}\/tools$/.test(path)) return true;
+  // パッケージの実行（task 126 の 3.3）: 始める・読む・進める。工程ごとの頼みは、上の /api/noah/ask と同じ本人で回る。
+  if (['GET', 'POST'].includes(method) && new RegExp(`^/api/noah/package-runs(/${uploadId})?$`, 'i').test(path)) return true;
   if (method === 'POST' && path === '/api/noah/profile/documents') return true;
   return method === 'GET' && /^\/api\/noah\/profile\/documents\/[A-Za-z0-9._:-]{1,160}$/.test(path);
 }

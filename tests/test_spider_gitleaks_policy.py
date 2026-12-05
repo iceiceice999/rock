@@ -136,6 +136,45 @@ class PolicyStructureTests(unittest.TestCase):
             self.assertEqual(record["classification"], classification)
             self.assertEqual(record["source"]["path"], path)
 
+    def test_ios_safari_autofill_synthetic_token_is_one_exact_path_and_literal(self):
+        expected_path = "scripts/test-noah-ios-safari-browser.mjs"
+        entries = [(value, paths) for value, paths in reviewed_public_entries()
+                   if expected_path in paths]
+        self.assertEqual(len(entries), 1)
+        value, paths = entries[0]
+        self.assertEqual(paths, [expected_path])
+        self.assertEqual(hashlib.sha256(value.encode()).hexdigest(),
+                         "d16fcf4b85a3" + hashlib.sha256(value.encode()).hexdigest()[12:])
+        self.assertEqual(value, "af1.synthetic")
+        records = json.loads((POLICY.parent / "public-value-provenance.json").read_text())["values"]
+        record = next(r for r in records if r["candidateSha256"] == hashlib.sha256(value.encode()).hexdigest())
+        self.assertEqual(record["classification"], "synthetic-handoff-fixture")
+        self.assertEqual(record["source"]["path"], expected_path)
+
+    def test_akira_agent_fixture_exceptions_are_exact_literals_at_one_path(self):
+        expected_path = "tests/sky-commerce.test.mjs"
+        expected_sources = {
+            "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b": 776,
+            "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed": 923,
+            "3465f6e6975baa864ca957f0914ecda9bf7eb601ac31ac20a5dc3d329279a843": 951,
+            "14eb538326ff253e9bbd6420c846dca5b0ef48c2b08a17f880d3ac8f77edfc49": 959,
+        }
+        entries = [(value, paths) for value, paths in reviewed_public_entries()
+                   if expected_path in paths]
+        self.assertEqual(len(entries), len(expected_sources))
+        records = json.loads((POLICY.parent / "public-value-provenance.json").read_text())["values"]
+        records_by_digest = {record["candidateSha256"]: record for record in records}
+        actual_digests = set()
+        for value, paths in entries:
+            self.assertEqual(paths, [expected_path])
+            digest = hashlib.sha256(value.encode()).hexdigest()
+            actual_digests.add(digest)
+            record = records_by_digest[digest]
+            self.assertEqual(record["classification"], "synthetic-agent-secret-fixture")
+            self.assertEqual(record["source"]["path"], expected_path)
+            self.assertEqual(record["source"]["line"], expected_sources[digest])
+        self.assertEqual(actual_digests, set(expected_sources))
+
     def test_reviewed_public_fixture_bytes_have_not_changed(self):
         self.assertEqual(hashlib.sha256((ROOT / PEM_PATH).read_bytes()).hexdigest(),
                          "c4932a9b6b97423b249a53e58d706f820185467464699038ed7ca5b29815ba03")

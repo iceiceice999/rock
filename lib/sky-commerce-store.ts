@@ -1,7 +1,7 @@
 import type { SkyToolPackage } from './sky-tool-package.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
-export type CommerceMode = 'test' | 'live';
+export type CommerceMode = 'test' | 'live' | 'akira_test';
 export type CommerceStatus = 'pending' | 'paid' | 'expired' | 'failed' | 'refund_pending' | 'partially_refunded' | 'refunded' | 'disputed';
 export type CommercePackage = { packageKey: string; userId: string; manifestSha256: string; manifest: string; installable: number };
 export type CommerceSeller = { id: string; userId: string; mode: CommerceMode; accountId: string | null; createdAt: number };
@@ -118,6 +118,39 @@ export function skyCommerceStore(db: Database) {
     async refundRequestedAt(orderId: string) {
       return db.prepare('SELECT created_at AS createdAt FROM sky_commerce_events WHERE id = ?')
         .bind(`refund-request:${orderId}`).first<{ createdAt: number }>();
+    },
+    async connectionDecision(orderId: string) {
+      const row = await db.prepare('SELECT status FROM sky_commerce_events WHERE id = ? AND order_id = ?')
+        .bind(`akira-connect:${orderId}`, orderId).first<{ status: 'pending' | 'failed' }>();
+      return row?.status === 'pending' ? 'connected' : row?.status === 'failed' ? 'declined' : null;
+    },
+    async decideConnection(orderId: string, connected: boolean) {
+      // One decision owns both the capture and cancellation paths across retries.
+      await db.prepare('INSERT OR IGNORE INTO sky_commerce_events (id,order_id,status,created_at) VALUES (?,?,?,?)')
+        .bind(`akira-connect:${orderId}`, orderId, connected ? 'pending' : 'failed', Date.now()).run();
+      return this.connectionDecision(orderId);
+    },
+    async recordAkira(orderId: string, paymentId: string, transition: 'authorized' | 'captured' | 'canceled' | 'expired' | 'refunded') {
+      const status = { authorized: 'pending', captured: 'paid', canceled: 'failed', expired: 'expired', refunded: 'refunded' }[transition];
+      const previous = transition === 'refunded' ? 'paid' : 'pending';
+      const decision = transition === 'captured' ? 'pending' : transition === 'canceled' ? 'failed' : null;
+      const connectionGuard = decision ? `AND EXISTS (SELECT 1 FROM sky_commerce_events e
+        WHERE e.order_id = sky_commerce_orders.id AND e.id = 'akira-connect:' || sky_commerce_orders.id AND e.status = '${decision}')` : '';
+      const guard = `id = ? AND mode = 'akira_test' AND status = ? AND
+        ${transition === 'authorized' ? 'payment_intent_id IS NULL' : 'payment_intent_id = ?'} ${connectionGuard}`;
+      const identity = transition === 'authorized' ? [orderId, previous] : [orderId, previous, paymentId];
+      const event = `${paymentId}:${transition}`;
+      const release = transition === 'canceled' || transition === 'expired' || transition === 'refunded';
+      const timestamp = Date.now();
+      await db.batch([
+        db.prepare(`INSERT OR IGNORE INTO sky_commerce_events (id,order_id,status,created_at)
+          SELECT ?,id,?,? FROM sky_commerce_orders WHERE ${guard}`).bind(event, status, timestamp, ...identity),
+        db.prepare(`UPDATE sky_commerce_orders SET status=?, payment_intent_id=?, updated_at=?,
+          refunded_minor=${transition === 'refunded' ? 'amount_minor' : 'refunded_minor'},
+          active_key=${release ? 'NULL' : 'active_key'} WHERE ${guard}`)
+          .bind(status, paymentId, timestamp, ...identity),
+      ]);
+      return (await this.order(orderId))!;
     },
     async record(order: CommerceOrder, status: CommerceStatus, eventId: string, paymentIntentId: string | null, receiptUrl: string | null, refundedMinor = order.refundedMinor) {
       // The order is also the entitlement: only paid + a still-reviewed package grants access.

@@ -11,6 +11,7 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_PROBLEM_FILTERS, NOAH_STORE_GUIDES, noahStoreFilterHref, type NoahProblemFilter } from '@/lib/noah-storefront';
+import { useNoahLocale } from './noah-locale';
 import { NoahPinMotion } from './noah-art-motion';
 import NoahHomeCommunity from './noah-store-community-home';
 import { NoahHomeBlog, NoahHomeContests } from './noah-store-editorial-home';
@@ -31,6 +32,7 @@ function CardPicture({ card, tone = 0 }: { card: NoahAgentCard; tone?: number })
 }
 
 function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: Record<string, string> }) {
+  const { locale, t } = useNoahLocale();
   const rail = useRef<HTMLDivElement>(null);
   const videos = useRef(new Map<string, HTMLVideoElement>());
   const [playing, setPlaying] = useState<string | null>(null);
@@ -45,69 +47,75 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
   const guides = [
     ...NOAH_STORE_GUIDES,
     { id: 'ready-agent', title: '接続できるAgentを試す', summary: '今の環境で試せるAgentを選ぶ。',
-      href: noahStoreFilterHref({ id: 'ready', title: 'Ready to connect', summary: '', source: 'noah' }, new URLSearchParams(params)), video: null, captions: null },
+      href: noahStoreFilterHref({ id: 'ready', title: '接続できる', summary: '', source: 'noah' }, new URLSearchParams(params)), video: null, captions: null },
   ];
-  return <section className={styles.hero} aria-label="Noahの使い方">
+  return <section className={styles.hero} aria-label={t('Noahの使い方')}>
     <div className={styles.railControls}>
-      <button type="button" aria-label="前のガイド" onClick={() => move(-1)}><ArrowLeft size={20}/></button>
-      <button type="button" aria-label="次のガイド" onClick={() => move(1)}><ArrowRight size={20}/></button>
+      <button type="button" aria-label={t('前のガイド')} onClick={() => move(-1)}><ArrowLeft size={20}/></button>
+      <button type="button" aria-label={t('次のガイド')} onClick={() => move(1)}><ArrowRight size={20}/></button>
     </div>
     <div className={styles.guideRail} ref={rail}>
-      {guides.map((guide, index) => <article className={styles.guideCard} key={guide.id}>
-        <div className={styles.guideMedia}>
-          {guide.video ? <video ref={node => { if (node) videos.current.set(guide.id, node); else videos.current.delete(guide.id); }}
-            poster={guide.video.replace(/\.mp4$/, '-cover.jpg')} muted playsInline loop preload={index === 0 ? 'metadata' : 'none'} aria-label={`${guide.title}の説明動画`}
-            onEnded={() => setPlaying(null)} onPause={() => setPlaying(value => value === guide.id ? null : value)}>
-            <source src={guide.video} type="video/mp4"/>
-            {guide.captions && <track kind="captions" src={guide.captions} srcLang="ja" label="日本語" default/>}
-          </video> : guide.id === 'claude-mcp' ? <Image unoptimized className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
-          {guide.video && <button className={styles.play} type="button" onClick={() => toggle(guide.id)}
-            aria-label={`${guide.title}の動画を${playing === guide.id ? '一時停止' : '再生'}`}>
-            {playing === guide.id ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}
-          </button>}
-        </div>
-        <h2>{guide.title}</h2>
-        <p className={styles.guideSummary} id={`guide-summary-${guide.id}`}>{guide.summary}</p>
-        <Link className={styles.guideCoverLink} href={guide.href} aria-label={`${guide.title}を開く`} aria-describedby={`guide-summary-${guide.id}`}/>
-      </article>)}
+      {guides.map((guide, index) => {
+        const title = t(guide.title);
+        return <article className={styles.guideCard} key={guide.id}>
+          <div className={styles.guideMedia}>
+            {guide.video ? <video ref={node => { if (node) videos.current.set(guide.id, node); else videos.current.delete(guide.id); }}
+              poster={guide.video.replace(/\.mp4$/, '-cover.jpg')} muted playsInline loop preload={index === 0 ? 'metadata' : 'none'} aria-label={t('{title}の説明動画', { title })}
+              onEnded={() => setPlaying(null)} onPause={() => setPlaying(value => value === guide.id ? null : value)}>
+              <source src={guide.video} type="video/mp4"/>
+              {guide.captions && <track kind="captions" src={guide.captions} srcLang="ja" label={t('日本語字幕')} default={locale === 'ja'}/>}
+            </video> : guide.id === 'claude-mcp' ? <Image unoptimized className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
+            {guide.video && <button className={styles.play} type="button" onClick={() => toggle(guide.id)}
+              aria-label={t(playing === guide.id ? '{title}の動画を一時停止' : '{title}の動画を再生', { title })}>
+              {playing === guide.id ? <Pause size={18} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}
+            </button>}
+          </div>
+          <h2>{title}</h2>
+          <p className={styles.guideSummary} id={`guide-summary-${guide.id}`}>{t(guide.summary)}</p>
+          <Link className={styles.guideCoverLink} href={guide.href} aria-label={t('{title}を開く', { title })} aria-describedby={`guide-summary-${guide.id}`}/>
+        </article>;
+      })}
     </div>
   </section>;
 }
 
 function Pricing() {
+  const { t } = useNoahLocale();
   return <section className={styles.pricing} aria-labelledby="noah-esim-offer">
-    <p className={styles.status}>提供準備中</p>
-    <h2 id="noah-esim-offer"><span>継続利用のeSIM</span><strong>月800円 <small>（予定）</small></strong></h2>
-    <p>初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。</p>
+    <p className={styles.status}>{t('提供準備中')}</p>
+    <h2 id="noah-esim-offer"><span>{t('継続利用のeSIM')}</span><strong>{t('月800円')} <small>{t('（予定）')}</small></strong></h2>
+    <p>{t('初回体験は無料。標準5件のAgent接続枠を検討中です。外部サービスの利用料は別途です。')}</p>
     <div className={styles.pricingActions}>
-      <Link href="/noah/esim#conditions">料金・接続条件を見る</Link>
-      <Link href="/noah/guides/how-to-use-noah">初回の使い方</Link>
+      <Link href="/noah/esim#conditions">{t('料金・接続条件を見る')}</Link>
+      <Link href="/noah/guides/how-to-use-noah">{t('初回の使い方')}</Link>
     </div>
   </section>;
 }
 
 function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onChoose: (filter: NoahProblemFilter) => void }) {
+  const { t } = useNoahLocale();
   function select(event: MouseEvent<HTMLAnchorElement>, filter: NoahProblemFilter) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onChoose(filter);
   }
   return <section className={styles.problems} aria-labelledby="noah-problem-title">
-    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">Start from a problem</Link></h2></header>
+    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2></header>
     <div className={styles.problemGrid}>{NOAH_PROBLEM_FILTERS.map((filter, index) => {
       const Icon = problemIcons[index];
       return <Link key={filter.id} href={noahStoreFilterHref(filter, new URLSearchParams(params))}
         onClick={event => select(event, filter)}>
-        <Icon size={22} strokeWidth={1.8} aria-hidden="true"/><strong>{filter.title}</strong><span>{filter.summary}</span>
+        <Icon size={22} strokeWidth={1.8} aria-hidden="true"/><strong>{t(filter.title)}</strong><span>{t(filter.summary)}</span>
       </Link>;
     })}</div>
   </section>;
 }
 
-function AgentShelf({ title, cards, portrait, params }: { title: string; cards: readonly NoahAgentCard[]; portrait?: boolean; params: Record<string, string> }) {
+function AgentShelf({ id, title, cards, portrait, params }: { id: string; title: string; cards: readonly NoahAgentCard[]; portrait?: boolean; params: Record<string, string> }) {
+  const { t } = useNoahLocale();
   if (!cards.length) return null;
-  return <section className={styles.agentShelf} data-portrait={portrait || undefined} aria-labelledby={`noah-${title.toLowerCase().replaceAll(' ', '-')}`}>
-    <header className={styles.sectionHead}><h2 id={`noah-${title.toLowerCase().replaceAll(' ', '-')}`}>{title}</h2><Link href="/noah#noah-collection">すべて見る</Link></header>
+  return <section className={styles.agentShelf} data-portrait={portrait || undefined} aria-labelledby={`noah-${id}`}>
+    <header className={styles.sectionHead}><h2 id={`noah-${id}`}>{t(title)}</h2><Link href="/noah#noah-collection">{t('すべて見る')}</Link></header>
     <div className={styles.agentRow}>{cards.map((card, index) => <article key={card.feedbackId ?? card.id}>
       <Link href={cardHref(card, params)}>
         <span className={styles.agentMedia}><CardPicture card={card} tone={index}/></span>
@@ -131,8 +139,8 @@ export default function NoahStorefront({ cards, params, onChoose }: {
     <GuideRail firstCard={unique[0]} params={params}/>
     <Pricing/>
     <ProblemGrid params={params} onChoose={onChoose}/>
-    <AgentShelf title="TRENDING" cards={trending} portrait params={params}/>
-    <AgentShelf title="RECOMMENDED FOR YOU" cards={recommended} params={params}/>
+    <AgentShelf id="trending" title="人気のAgent" cards={trending} portrait params={params}/>
+    <AgentShelf id="recommended-for-you" title="あなたへのおすすめ" cards={recommended} params={params}/>
     <NoahHomeCommunity cards={unique}/>
     <NoahHomeBlog/>
     <NoahHomeContests/>

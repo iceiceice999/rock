@@ -727,3 +727,47 @@ void test('issuance response never couples a replaced cookie to newer key metada
   assert.equal((await response.json()).error, 'CLOUD_ACCESS_CONFLICT');
   assert.equal(await f.store.authenticate(replacement.token, 'zema'), f.owner);
 });
+
+void test('Akira public test uses only a current Noah eSIM grant for purchase and connection', async t => {
+  const f = await fixture(t);
+  const { AKIRA_DEMO_ORIGIN, seedAkiraDemo } = await import('../lib/sky-akira-demo.ts');
+  const { handleSkyCommerce } = await import('../lib/sky-commerce.ts');
+  const packageKey = await seedAkiraDemo(f.db);
+  const oldKey = await f.store.issue(f.owner, f.order(), null);
+  const [policy] = JSON.parse(f.config.ESIM_CLOUD_ACCESS_POLICIES_JSON);
+  f.config.ESIM_CLOUD_ACCESS_POLICIES_JSON = JSON.stringify([{ ...policy, scopes: [...policy.scopes, 'noah'] }]);
+  const esimOrder = f.order();
+  const active = await f.store.issue(f.owner, esimOrder, null);
+  const runtime = { ...f.config, SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: '6b'.repeat(32) };
+  const call = (action, input = {}, token, method = 'POST', origin = AKIRA_DEMO_ORIGIN) => handleSkyCommerce(
+    new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/' + action, {
+      method, headers: { origin, 'content-type': 'application/json',
+        'oai-authenticated-user-id': 'ignored-gateway-account', ...(token ? { cookie: 'rock_esim_access=' + token } : {}) },
+      ...(method === 'GET' ? {} : { body: JSON.stringify(input) }),
+    }), action, f.db, runtime, async () => { throw Error('External payment transport must not be used'); },
+  );
+  const input = { packageKey, offerRevision: 1, amountMinor: 1 };
+  for (const credential of [undefined, oldKey.token, active.token.slice(0, -1)]) {
+    const denied = await call('checkout', input, credential);
+    assert.equal(denied.status, 401);
+    assert.equal((await denied.json()).code, 'akira_esim_required');
+  }
+  assert.equal((await call('checkout', input, active.token, 'POST', 'https://wrong.example')).status, 403);
+  assert.equal((await call('seller', {}, active.token, 'GET')).status, 404);
+  assert.equal((await call('refund', {}, active.token)).status, 404);
+  const checkout = await call('checkout', input, active.token);
+  assert.equal(checkout.status, 200, await checkout.clone().text());
+  const { orderId } = await checkout.json();
+  const order = () => f.sqlite.prepare('SELECT status, amount_minor, buyer_user_id, mode FROM sky_commerce_orders WHERE id=?').get(orderId);
+  assert.deepEqual({ ...order() }, { status: 'pending', amount_minor: 300, buyer_user_id: f.owner, mode: 'akira_test' });
+  const reconciled = await call('reconcile', { orderId }, active.token);
+  assert.equal(reconciled.status, 200, await reconciled.clone().text());
+  assert.equal((await reconciled.json()).purchase.connected, true);
+  assert.equal(order().status, 'paid');
+  const uses = { orderId, tool: 'normalize_text', args: { text: '  x   y  ' } };
+  assert.equal((await (await call('agent', uses, active.token)).json()).result.content[0].text, 'x y');
+  await f.store.revoke(f.owner, esimOrder, active.id);
+  assert.equal((await call('purchases', {}, active.token, 'GET')).status, 401);
+  assert.equal((await call('agent', uses, active.token)).status, 401);
+  assert.equal(order().status, 'paid');
+});

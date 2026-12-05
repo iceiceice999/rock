@@ -10,15 +10,25 @@ type StorageArea = {
 /** ブラウザが付ける送り主。url と frameId はブラウザが決めるので、ページは偽れない。 */
 export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
 type ChromeApi = {
-  storage: { local: StorageArea; session: StorageArea };
+  storage: {
+    local: StorageArea;
+    session: StorageArea;
+    onChanged: { addListener(listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void };
+  };
+  permissions: { request(details: { permissions: string[] }): Promise<boolean> };
   runtime: {
     id: string;
     onMessage: { addListener(listener: (message: unknown, sender: MessageSender, sendResponse: (response: unknown) => void) => boolean | void): void };
     sendMessage(message: unknown): Promise<unknown>;
+    sendNativeMessage(application: string, message: unknown): Promise<unknown>;
     openOptionsPage(): Promise<void>;
+    getManifest(): { version: string; optional_permissions?: string[] };
+    reload(): void;
   };
   tabs: {
-    query(query: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    query(query: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<{ id?: number; url?: string }[]>;
+    create(details: { url: string; active: boolean }): Promise<{ id?: number }>;
+    remove(tabId: number): Promise<void>;
     get(tabId: number): Promise<{ id?: number; url?: string }>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
   };

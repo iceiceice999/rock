@@ -7,13 +7,13 @@ export type NoahStoreGuideId = 'eve-workshop' | 'claude-mcp' | 'agent-gif' | 'ho
 
 export const NOAH_STORE_GUIDES = [
   {
-    id: 'eve-workshop', title: 'Eve Workshop',
+    id: 'eve-workshop', title: 'EveでAgentを作る',
     summary: '作りたい仕事を伝えて、Agentの設計を始める。',
     href: '/noah/guides/eve-workshop', video: `${NOAH_STORE_GUIDE_ROOT}/eve-workshop.mp4`,
     captions: `${NOAH_STORE_GUIDE_ROOT}/eve-workshop.vtt`,
   },
   {
-    id: 'claude-mcp', title: 'Noah MCP for Claude',
+    id: 'claude-mcp', title: 'ClaudeからNoah MCPを使う',
     summary: 'ClaudeからNoahを使うための接続手順。',
     href: '/noah/guides/claude-mcp', video: null, captions: null,
   },
@@ -24,7 +24,7 @@ export const NOAH_STORE_GUIDES = [
     captions: `${NOAH_STORE_GUIDE_ROOT}/agent-gif.vtt`,
   },
   {
-    id: 'how-to-use-noah', title: 'How to use Noah',
+    id: 'how-to-use-noah', title: 'Noahの使い方',
     summary: 'Agentを探すところから、最初の結果を見るまで。',
     href: '/noah/guides/how-to-use-noah', video: `${NOAH_STORE_GUIDE_ROOT}/how-to-use-noah.mp4`,
     captions: `${NOAH_STORE_GUIDE_ROOT}/how-to-use-noah.vtt`,
@@ -33,20 +33,20 @@ export const NOAH_STORE_GUIDES = [
 
 export type NoahProblemFilter = { id: string; title: string; summary: string; source?: 'noah' | 'discovered'; topic?: NoahPinTopic };
 export const NOAH_PROBLEM_FILTERS = [
-  { id: 'all', title: 'All', summary: '公開されているAgentをすべて見る。' },
-  { id: 'ready', title: 'Ready to connect', summary: 'Noahから接続を確認できるAgent。', source: 'noah' },
-  { id: 'new', title: 'Newly found', summary: '新しく見つかった公開Agent。', source: 'discovered' },
-  { id: 'money', title: 'Money and taxes', summary: 'お金、会計、税の仕事。', topic: 'money' },
-  { id: 'dev', title: 'Development', summary: 'コード、テスト、運用の仕事。', topic: 'dev' },
-  { id: 'research', title: 'Research', summary: '資料を集め、根拠を確かめる。', topic: 'research' },
-  { id: 'work', title: 'Tasks', summary: '日々の仕事と次の行動を整える。', topic: 'work' },
-  { id: 'learn', title: 'Learning', summary: '学ぶ、教える、練習する。', topic: 'learn' },
-  { id: 'life', title: 'Everyday life', summary: '暮らしの計画と手続きを助ける。', topic: 'life' },
-  { id: 'data', title: 'Data', summary: '表や記録を整理して読み取る。', topic: 'data' },
-  { id: 'media', title: 'Images, video and audio', summary: '画像、動画、音声を扱う。', topic: 'media' },
-  { id: 'words', title: 'Language and writing', summary: '文章、翻訳、言葉を整える。', topic: 'words' },
-  { id: 'assist', title: 'Assistants and automation', summary: '繰り返す操作や連携を任せる。', topic: 'assist' },
-  { id: 'other', title: 'Other', summary: 'ほかの分野から探す。', topic: 'other' },
+  { id: 'all', title: 'すべて', summary: '公開されているAgentをすべて見る。' },
+  { id: 'ready', title: '接続できる', summary: 'Noahから接続を確認できるAgent。', source: 'noah' },
+  { id: 'new', title: '新着', summary: '新しく見つかった公開Agent。', source: 'discovered' },
+  { id: 'money', title: 'お金・税', summary: 'お金、会計、税の仕事。', topic: 'money' },
+  { id: 'dev', title: '開発', summary: 'コード、テスト、運用の仕事。', topic: 'dev' },
+  { id: 'research', title: '調べもの', summary: '資料を集め、根拠を確かめる。', topic: 'research' },
+  { id: 'work', title: '仕事', summary: '日々の仕事と次の行動を整える。', topic: 'work' },
+  { id: 'learn', title: '学び', summary: '学ぶ、教える、練習する。', topic: 'learn' },
+  { id: 'life', title: '暮らし', summary: '暮らしの計画と手続きを助ける。', topic: 'life' },
+  { id: 'data', title: 'データ', summary: '表や記録を整理して読み取る。', topic: 'data' },
+  { id: 'media', title: '画像・動画・音', summary: '画像、動画、音声を扱う。', topic: 'media' },
+  { id: 'words', title: '言葉・文章', summary: '文章、翻訳、言葉を整える。', topic: 'words' },
+  { id: 'assist', title: 'アシスタント・操作', summary: '繰り返す操作や連携を任せる。', topic: 'assist' },
+  { id: 'other', title: 'いろいろ', summary: 'ほかの分野から探す。', topic: 'other' },
 ] as const satisfies readonly NoahProblemFilter[];
 
 export function noahStoreFilterHref(filter: NoahProblemFilter, search: string | URLSearchParams = '') {

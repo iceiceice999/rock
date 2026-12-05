@@ -41,14 +41,14 @@ export default function NoahDetailPlain({ steps, host, provider, signedIn, conne
       {translated && <p className={styles.source}>{t('説明は自動翻訳です。提供者が書いた元の文は、下の「操作の流れと道具」にあります。')}</p>}
       {uses.length > SHOWN && <a className={styles.more} href="#noah-detail-more">{t('ほかに {count} 個（下の「操作の流れと道具」）', { count: uses.length - SHOWN })}</a>}
     </section>}
-    {!connected && <section className={styles.section} aria-labelledby={`${id}-how`}>
+    <section className={styles.section} aria-labelledby={`${id}-how`}>
       <h2 id={`${id}-how`}>{t('使い方')}</h2>
       <ol className={styles.steps}>
-        <li><strong><span className={styles.flowLabel}>{t('入力')}</span>{t('「接続」を押す')}</strong><span>{t(signedIn ? 'すぐにつながります。' : '初めての時は、パスキーで登録します。')}</span></li>
+        <li><strong><span className={styles.flowLabel}>{t('入力')}</span>{t(connected ? '接続済み' : '「接続」を押す')}</strong>{!connected && <span>{t(signedIn ? 'すぐにつながります。' : '初めての時は、パスキーで登録します。')}</span>}</li>
         <li><strong><span className={styles.flowLabel}>{t('操作')}</span>{t('やる事を選んで、要る情報を入れる')}</strong><span>{t('入れた内容だけが、この Agent へ送られます。')}</span></li>
         <li><strong><span className={styles.flowLabel}>{t('出力')}</span>{t('結果がこの画面に出る')}</strong><span>{t('結果は「仕事」に残り、保存もできます。')}</span></li>
       </ol>
-    </section>}
+    </section>
     <section className={styles.section} aria-labelledby={`${id}-safe`}>
       <h2 id={`${id}-safe`}>{t('安全のために')}</h2>
       <ul className={styles.safety}>

@@ -10,7 +10,9 @@ import { adapterLabels } from './noah-agent-catalog';
 import { permissionLabels } from './noah-agent-upload-form';
 import styles from './noah-agent-catalog.module.css';
 import { NOAH_COVER_TYPES, noahPrivateCoverUrl } from '@/lib/noah-cover';
-import NoahDetailTemplate from './noah-detail-template';
+import NoahGuidedDetail from './noah-guided-detail';
+import NoahDetailPending from './noah-detail-pending';
+import detailStyles from './noah-project-detail.module.css';
 import NoahLocalConnectionPanel from './noah-local-connection';
 import NoahLaunch from './noah-launch';
 import NoahEngineeringMcpTrial from './noah-engineering-mcp-trial';
@@ -87,7 +89,9 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
       setUpload(data.agent); setRetrySource(null); setRetryCover(null); setMessage('ファイルの保存が完了しました。');
     } catch (e) { setError((e as Error).message); } finally { setPending(false); }
   }
-  const content = <div className={engineering ? styles.formPage : `${styles.page} ${styles.formPage}`}>
+  if (!engineering && !m && !error) return <NoahDetailPending href={`/noah/agents/${encodeURIComponent(id)}`} />;
+  const content = <div id={m && !engineering ? 'noah-imported-use' : undefined} tabIndex={m && !engineering ? -1 : undefined}
+    className={m || engineering ? styles.formPage : `${styles.page} ${styles.formPage}`}>
     {!engineering && <nav className={styles.nav}><Link href="/noah/explore">← Agent一覧</Link><Link href="/noah/saved?tab=agents">自分のAgent</Link></nav>}
     {error && <div role="alert" className={styles.error}>{error} {!m && <button onClick={() => setAttempt(n => n + 1)}>再試行</button>}</div>}
     {!m && !error && <output>読み込んでいます…</output>}
@@ -142,8 +146,16 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
       {!engineering && upload?.uploadState === 'ready' && scope && <NoahInviteManager key={`${id}/${scope}`} agentId={id} scope={scope} hasSource={Boolean(upload.source)} hasRuntime={Boolean(upload.manifest.runtime)} />}
     </>}
   </div>;
-  return !engineering && m ? <NoahDetailTemplate id={id} mediaId={trainingPlugin ? NOAH_TRAINING_PROJECT : id}
+  if (engineering || !m) return content;
+  const action = upload?.uploadState === 'pending' ? '保存状況を見る' : m.adapter === 'source' && !m.runtime ? '登録内容を見る' : '使う';
+  return <NoahGuidedDetail id={id} mediaId={trainingPlugin ? NOAH_TRAINING_PROJECT : id}
     name={m.name} provider={m.author} summary={m.summary} privateAgent
     cover={m.cover && upload?.uploadState === 'ready' ? { type: m.cover.type, url: noahPrivateCoverUrl(id) } : undefined}
-    meta={<span>{m.priceNote}</span>}>{content}</NoahDetailTemplate> : content;
+    action={<a className={detailStyles.primary} href="#noah-imported-use">{action}</a>}
+    facts={[adapterLabels[m.adapter]]}
+    meta={<span>{m.priceNote}</span>}
+    steps={m.adapter === 'source' ? ['保存したコードと利用条件を確認する', '実行環境と必要な設定を確認する', '設定後に対応環境で実行する']
+      : ['利用条件と接続先を確認する', '対応する接続先を選ぶ', '実行先で成果を確認する']}
+    detailsLabel="登録内容と接続"
+  >{content}</NoahGuidedDetail>;
 }

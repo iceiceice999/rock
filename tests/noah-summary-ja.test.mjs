@@ -109,7 +109,7 @@ void test('カードの絵は元の英語の説明で選び、絵の中の字は
   assert.equal(drawn.at(-1).summary, summary, '日本語が無い時は、今までどおり');
 
   const heroes = [];
-  const page = screen({ modules: { './noah-art-motion': { NoahPinMotion: (props) => { heroes.push(props); return null; } } }, fetch: async () => ({ body: {} }) });
+  const page = screen({ modules: { './noah-art-motion': { useArtEntrance: () => ({ current: null }), NoahPinMotion: (props) => { heroes.push(props); return null; } } }, fetch: async () => ({ body: {} }) });
   page.mount('components/noah-detail-template.tsx', { id, name: 'Ankra', summary: ja, artSummary: summary });
   assert.equal(heroes.at(-1).summary, summary, '詳細の頭の絵も、英語の説明で選ぶ');
   assert.equal(heroes.at(-1).caption, ja);
@@ -119,7 +119,7 @@ void test('カードの絵は元の英語の説明で選び、絵の中の字は
 
 void test('詳細の頭の説明が訳の時は、「自動翻訳 · 原文」を開くと提供者が書いた元の説明が読める（spec-74）', async () => {
   const [id, entry] = entries.find(([, e]) => e.ja.includes('レストラン'));
-  const ui = screen({ modules: { './noah-art-motion': { NoahPinMotion: () => null } }, fetch: async () => ({ body: {} }) });
+  const ui = screen({ modules: { './noah-art-motion': { useArtEntrance: () => ({ current: null }), NoahPinMotion: () => null } }, fetch: async () => ({ body: {} }) });
   const page = ui.mount('components/noah-detail-template.tsx', { id, name: 'Discond', summary: entry.ja, original: entry.summary });
   const source = page.find('details').find((node) => JSON.stringify(node.props.children ?? '').includes('原文'));
   assert.ok(source, '訳の時だけ、元の説明を開ける');

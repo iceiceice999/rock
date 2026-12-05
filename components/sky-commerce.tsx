@@ -36,10 +36,12 @@ type Purchase = {
   termsUrl: string;
   refundPolicy: string;
   access: boolean;
+  connected?: boolean;
+  connectionFailed?: boolean;
   endpointUrl: string | null;
 };
 
-type CommerceStatus = { configured: boolean; mode: 'test' | 'live' | null };
+type CommerceStatus = { configured: boolean; mode: 'test' | 'live' | null; provider?: 'akira'; identity?: 'esim' };
 type PublicOffers = CommerceStatus & { offers: CommerceOffer[] };
 export type Purchases = CommerceStatus & { purchases: Purchase[] };
 type Seller = CommerceStatus & {
@@ -50,7 +52,7 @@ type Seller = CommerceStatus & {
 };
 
 class CommerceError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -63,8 +65,8 @@ async function commerceRequest<T>(path: string, body?: unknown, signal?: AbortSi
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   });
-  const data = await response.json() as T & { error?: string };
-  if (!response.ok) throw new CommerceError(data.error || '読み込めませんでした。もう一度お試しください。', response.status);
+  const data = await response.json() as T & { error?: string; code?: string };
+  if (!response.ok) throw new CommerceError(data.error || '読み込めませんでした。もう一度お試しください。', response.status, data.code);
   return data;
 }
 
@@ -115,7 +117,7 @@ function stripeUrl(value: string | null | undefined, kind: 'checkout' | 'onboard
   try {
     const url = new URL(value);
     const allowed = kind === 'checkout' ? ['checkout.stripe.com'] : kind === 'onboarding'
-      ? ['connect.stripe.com'] : ['pay.stripe.com', 'invoice.stripe.com', 'receipts.stripe.com'];
+      ? ['connect.stripe.com', 'accounts.stripe.com'] : ['pay.stripe.com', 'invoice.stripe.com', 'receipts.stripe.com'];
     return url.protocol === 'https:' && !url.port && !url.username && !url.password && allowed.includes(url.hostname) ? url.href : null;
   } catch {
     return null;
@@ -137,6 +139,9 @@ function SignIn({ returnTo }: { returnTo: string }) {
 
 function ErrorNotice({ error, returnTo }: { error: Error | null; returnTo: string }) {
   if (!error) return null;
+  if (error instanceof CommerceError && error.code === 'akira_esim_required') {
+    return <div className={styles.error} role="alert"><p>{error.message}</p><Link className={styles.primary} href="/noah/esim">Nöah用eSIMを確認する <ArrowRight size={16} /></Link></div>;
+  }
   return <div className={styles.error} role="alert"><p>{error instanceof CommerceError && error.status === 401 ? '購入・販売の管理にはサインインが必要です。' : error.message}</p>{error instanceof CommerceError && error.status === 401 && <SignIn returnTo={returnTo} />}</div>;
 }
 
@@ -148,7 +153,7 @@ function TestMode({ mode }: { mode: CommerceStatus['mode'] }) {
   return mode === 'test' ? <p className={styles.notice}>テストモード · 実際のお金は動きません。</p> : null;
 }
 
-export function MarketplacePurchase({ offer, mode, compatible = true, onOfferChanged }: { offer: CommerceOffer; mode: CommerceStatus['mode']; compatible?: boolean; onOfferChanged: () => Promise<void> }) {
+export function MarketplacePurchase({ offer, mode, provider, identity, compatible = true, onOfferChanged }: { offer: CommerceOffer; mode: CommerceStatus['mode']; provider?: CommerceStatus['provider']; identity?: CommerceStatus['identity']; compatible?: boolean; onOfferChanged: () => Promise<void> }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const submitting = useRef(false);
@@ -158,9 +163,9 @@ export function MarketplacePurchase({ offer, mode, compatible = true, onOfferCha
     setPending(true);
     setError(null);
     try {
-      const result = await commerceRequest<{ url?: string; orderId: string; owned?: boolean }>('checkout', { packageKey: offer.packageKey, offerRevision: offer.revision });
-      if (result.owned) {
-        window.location.assign(`/sky/purchases?order=${encodeURIComponent(result.orderId)}`);
+      const result = await commerceRequest<{ url?: string; orderId: string; owned?: boolean; authorized?: boolean }>('checkout', { packageKey: offer.packageKey, offerRevision: offer.revision });
+      if (result.owned || (provider === 'akira' && result.authorized)) {
+        window.location.assign(`/noah/purchases?order=${encodeURIComponent(result.orderId)}`);
         return;
       }
       const url = stripeUrl(result.url, 'checkout');
@@ -173,14 +178,14 @@ export function MarketplacePurchase({ offer, mode, compatible = true, onOfferCha
       setPending(false);
     }
   }
-  return <section className={styles.purchaseBox} aria-label="購入条件">
+  return <section className={styles.purchaseBox} aria-label="アキラ決済の購入条件">
     <div className={styles.price}><strong>{commerceAmount(offer.amountMinor, offer.currency)}</strong><span>買い切り</span></div>
     <TestMode mode={mode} />
     <a href={offer.termsUrl} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件 <ExternalLink size={13} /></a>
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
-    <p className={styles.subtle}>次のStripe画面で金額を確認して支払います。購入後は購入履歴から接続情報を確認できます。</p>
-    {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済ページを準備中…' : '購入して使う'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
-    <ErrorNotice error={error} returnTo="/sky/marketplace" />
+    <p className={styles.subtle}>{identity === 'esim' ? 'Nöah用eSIMの利用権で購入を確認し、Agentへの自動接続が成功するとテスト決済が確定します。' : provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
+    {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
+    <ErrorNotice error={error} returnTo={`/noah?package=${encodeURIComponent(offer.packageKey)}`} />
   </section>;
 }
 
@@ -199,7 +204,7 @@ function CommercePage({ title, description, children, embedded = false }: { titl
 }
 
 function NotConfigured() {
-  return <section className={styles.empty}><CreditCard size={28} /><h2>決済サービスの接続待ち</h2><p>Noahの決済設定が完了すると、購入・販売が使えるようになります。</p><Link href="/noah/marketplace" className={styles.secondary}>ツールを探す <ArrowRight size={16} /></Link></section>;
+  return <section className={styles.empty}><CreditCard size={28} /><h2>アキラ決済の接続待ち</h2><p>設定が完了すると、購入・販売が使えるようになります。</p><Link href="/noah/marketplace" className={styles.secondary}>ツールを探す <ArrowRight size={16} /></Link></section>;
 }
 
 const statusLabels: Record<string, string> = {
@@ -207,8 +212,8 @@ const statusLabels: Record<string, string> = {
   expired: '決済の期限切れ', failed: '支払い未完了', refund_pending: '返金手続き中',
 };
 
-function OrderCard({ order, seller = false, busy = false, onRefresh, onRefund }: {
-  order: Purchase; seller?: boolean; busy?: boolean; onRefresh?: () => void; onRefund?: () => void;
+function OrderCard({ order, seller = false, showEsim = true, busy = false, onRefresh, onRefund }: {
+  order: Purchase; seller?: boolean; showEsim?: boolean; busy?: boolean; onRefresh?: () => void; onRefund?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -236,9 +241,11 @@ function OrderCard({ order, seller = false, busy = false, onRefresh, onRefund }:
       {seller && ['paid', 'partially_refunded', 'refund_pending'].includes(order.status) && onRefund && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefund}>{order.status === 'refund_pending' ? '返金手続きを再確認' : order.status === 'partially_refunded' ? '残額を返金する' : '返金する'}</button>}
     </div>
     {copyError && <p className={styles.error} role="alert">コピーできませんでした。接続先：<span className={styles.endpoint}>{order.endpointUrl}</span></p>}
+    {!seller && order.connected && <p className={styles.success}>Agentに自動接続し、決済を確定しました。</p>}
+    {!seller && order.connectionFailed && <p className={styles.notice}>Agentに接続できなかったため、仮売上を取り消しました。</p>}
     {!seller && order.status === 'paid' && !order.access && <p className={styles.notice}>購入済みですが、現在このツールの提供状況を確認しています。</p>}
     {!seller && order.access && <p className={styles.subtle}>{order.endpointUrl ? '購入済みです。対応環境と提供元の案内を確認して、siとの接続設定へ進んでください。' : '購入済みです。導入方法は提供元の利用条件・案内をご確認ください。'}</p>}
-    {!seller && order.status === 'paid' && <EsimPurchaseSetup orderId={order.id} />}
+    {!seller && showEsim && order.status === 'paid' && <EsimPurchaseSetup orderId={order.id} />}
     {!seller && <details className={styles.purchaseConditions}>
       <summary>購入時の販売・返金条件</summary>
       {terms && <a href={terms} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件を開く <ExternalLink size={13} /></a>}
@@ -286,11 +293,11 @@ export function SkyPurchases({ embedded = false }: { embedded?: boolean } = {}) 
         .finally(() => { busy.current = false; });
     }
   }, [orderId, canceled, refresh]);
-  return <CommercePage embedded={embedded} title="購入履歴" description="注文ごとの支払いと領収書を確認できます。eSIMの設定を再開するには、購入した回線の「状態を確認」を押してください。">
+  return <CommercePage embedded={embedded} title="購入履歴" description={data?.provider === 'akira' ? 'アキラ決済のテスト注文とAgentへの接続状況を確認できます。' : 'アキラ決済の注文ごとの支払いと領収書を確認できます。eSIMの設定を再開するには、購入した回線の「状態を確認」を押してください。'}>
     {canceled && <output className={styles.notice}>決済を途中で閉じました。支払いが必要な場合は、購入履歴から再開できます。</output>}
-    <ErrorNotice error={error || actionError} returnTo={embedded ? noahManagementHref('cloud', 'purchases') : '/noah/purchases'} />
+    <ErrorNotice error={error || actionError} returnTo={embedded ? noahManagementHref('cloud', 'purchases') : orderId ? `/noah/purchases?order=${encodeURIComponent(orderId)}` : '/noah/purchases'} />
     {loading && !data && <output className={styles.loading}>購入履歴を読み込んでいます…</output>}
-    {data && <><TestMode mode={data.mode} />{!data.configured && <NotConfigured />}{data.purchases.length > 0 ? <div className={styles.orderList}>{data.purchases.map((order) => <OrderCard key={order.id} order={order} busy={busyOrder !== null} onRefresh={() => void reconcile(order.id)} />)}</div> : data.configured && <section className={styles.empty}><ShoppingBag size={28} /><h2>購入したツールはまだありません</h2><p>気になるツールを選び、料金と利用条件を確認できます。</p><Link className={styles.primary} href="/noah/marketplace">マーケットを見る <ArrowRight size={16} /></Link></section>}</>}
+    {data && <><TestMode mode={data.mode} />{!data.configured && <NotConfigured />}{data.purchases.length > 0 ? <div className={styles.orderList}>{data.purchases.map((order) => <OrderCard key={order.id} order={order} showEsim={data.provider !== 'akira'} busy={busyOrder !== null} onRefresh={() => void reconcile(order.id)} />)}</div> : data.configured && <section className={styles.empty}><ShoppingBag size={28} /><h2>購入したツールはまだありません</h2><p>気になるツールを選び、料金と利用条件を確認できます。</p><Link className={styles.primary} href="/noah/marketplace">マーケットを見る <ArrowRight size={16} /></Link></section>}</>}
     {error && !(error instanceof CommerceError && error.status === 401) && <button className={styles.secondary} disabled={loading} onClick={() => void refresh()} type="button">もう一度読み込む</button>}
   </CommercePage>;
 }
@@ -385,7 +392,7 @@ export function OfferEditor({ item, offer, ready, onSave }: { item: Seller['pack
     </section>}
     <button className={styles.primary} type="submit" disabled={saving || reviewing || conflict || !validPrice || !ready || !item.installable}>{saving ? '保存中…' : reviewed ? '確認した最新版を基に再保存' : '販売条件を保存'} <ArrowRight size={16} /></button>
     {saved && <output className={styles.success}><Check size={16} />販売条件を保存しました。</output>}
-    <ErrorNotice error={error} returnTo="/sky/sell" />
+    <ErrorNotice error={error} returnTo="/noah/sell" />
   </form>;
 }
 
@@ -394,8 +401,10 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
   const [actionError, setActionError] = useState<Error | null>(null);
   const [pending, setPending] = useState(false);
   const [selectedKey, setSelectedKey] = useState('');
+  const [sellerEmail, setSellerEmail] = useState('');
   const [refundOrder, setRefundOrder] = useState<Purchase | null>(null);
   const busy = useRef(false);
+  const sandbox = data?.provider === 'akira';
   const salePackages = data?.packages.filter((item) => item.installable && item.pricingModel === 'external_contract') || [];
   const selected = salePackages.find((item) => item.packageKey === selectedKey) || salePackages[0];
   const selectedOffer = data?.offers.find((item) => item.packageKey === selected?.packageKey);
@@ -406,7 +415,14 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     setPending(true);
     setActionError(null);
     try {
-      const result = await commerceRequest<{ url: string }>('seller', { action: 'onboard' });
+      const result = await commerceRequest<{ url?: string; registered?: boolean }>('seller', sandbox
+        ? { action: 'onboard' } : { action: 'onboard', email: sellerEmail });
+      if (sandbox && result.registered) {
+        await refresh();
+        busy.current = false;
+        setPending(false);
+        return;
+      }
       const url = stripeUrl(result.url, 'onboarding');
       if (!url) throw new Error('受取先の登録画面を開けませんでした。再度お試しください。');
       window.location.assign(url);
@@ -432,12 +448,13 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
       setPending(false);
     }
   }
-  return <CommercePage embedded={embedded} title="ツールを販売する" description="受取先を登録して、販売価格を設定。売上の90%を受け取れます。">
-    <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/sky/sell"} />
+  return <CommercePage embedded={embedded} title="ツールを販売する" description="アキラ決済の受取先を登録して販売価格を設定します。">
+    <ErrorNotice error={error || (!refundOrder ? actionError : null)} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/noah/sell"} />
     {loading && !data && <output className={styles.loading}>販売設定を読み込んでいます…</output>}
     {data && <><TestMode mode={data.mode} />{!data.configured ? <NotConfigured /> : <>
-      <section className={styles.panel} aria-labelledby="seller-account"><div className={styles.panelHeading}><div><h2 id="seller-account">売上の受取先</h2><p>{data.seller?.ready ? '登録済みです。ツールの販売を始められます。' : data.seller?.connected ? 'Stripeで登録を完了すると、売上を受け取れます。' : 'Stripeで本人情報と銀行口座を一度だけ登録します。'}</p></div>{data.seller?.ready && <span className={styles.status} data-status="paid"><Check size={13} /> 登録済み</span>}</div>
-        <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending} onClick={() => void onboard()}>{pending ? '準備中…' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
+      <section className={styles.panel} aria-labelledby="seller-account"><div className={styles.panelHeading}><div><h2 id="seller-account">売上の受取先</h2><p>{data.seller?.ready ? '登録済みです。ツールの販売を始められます。' : sandbox ? 'このアカウントにテスト用の受取先を登録します。' : data.seller?.connected ? 'Stripeで登録を完了すると、売上を受け取れます。' : 'Stripeで本人情報と銀行口座を一度だけ登録します。'}</p></div>{data.seller?.ready && <span className={styles.status} data-status="paid"><Check size={13} /> 登録済み</span>}</div>
+        {!sandbox && !data.seller?.connected && <label className={styles.selectLabel}>Stripeに登録するメール<input type="email" autoComplete="email" maxLength={254} value={sellerEmail} onChange={event => setSellerEmail(event.target.value)} /></label>}
+        <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending || (!sandbox && !data.seller?.connected && !sellerEmail.trim())} onClick={() => void onboard()}>{pending ? '準備中…' : sandbox ? 'テスト用受取先を登録' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
       </section>
       <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>手数料 10%</span></div>
         {selected ? <><label className={styles.selectLabel}>ツールを選択<select value={selected.packageKey} onChange={(event) => setSelectedKey(event.target.value)}>{salePackages.map((item) => <option key={item.packageKey} value={item.packageKey}>{item.name}</option>)}</select></label>{selectedOffer && selectedOffer.currency.toLowerCase() !== 'jpy' ? <p className={styles.notice}>この商品の価格は{commerceAmount(selectedOffer.amountMinor, selectedOffer.currency)}です。この画面での価格設定は現在、日本円の販売に対応しています。</p> : <OfferEditor key={selected.packageKey} item={selected} offer={selectedOffer} ready={data.seller?.ready === true} onSave={refresh} />}</> : <div className={styles.noTools}><p>買い切り条件で登録した、審査済みのツールがここに表示されます。定額・従量プランは現在準備中です。</p><Link href="/noah/register" className={styles.secondary}>ツールを登録 <ArrowRight size={16} /></Link></div>}
@@ -447,7 +464,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     </>}
     {error && !(error instanceof CommerceError && error.status === 401) && <button className={styles.secondary} disabled={loading} onClick={() => void refresh()} type="button">もう一度読み込む</button>}
     <Dialog open={Boolean(refundOrder)} onOpenChange={(open) => { if (!open && !pending) setRefundOrder(null); }}>
-      {refundOrder && <DialogContent className={styles.refundDialog}><DialogTitle>{refundOrder.status === 'refund_pending' ? '返金手続きを再確認' : '購入者へ返金する'}</DialogTitle><DialogDescription>{refundOrder.name} · 注文 {refundOrder.id.slice(0, 8)} の{refundOrder.refundedMinor > 0 ? '未返金額' : '購入代金'} {commerceAmount(refundRemainingMinor, refundOrder.currency)} を返金します。{refundOrder.status === 'refund_pending' ? '開始済みの返金を確認し、未完了なら同じ手続きを再開します。' : '返金すると、この注文の利用権も終了します。'}</DialogDescription><ErrorNotice error={actionError} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/sky/sell"} /><div className={styles.actions}><button className={styles.secondary} type="button" disabled={pending} onClick={() => setRefundOrder(null)}>戻る</button><button className={styles.danger} type="button" disabled={pending} onClick={() => void refund()}>{pending ? '返金手続き中…' : refundOrder.status === 'refund_pending' ? '返金状況を確認して続ける' : `${commerceAmount(refundRemainingMinor, refundOrder.currency)}を返金する`}</button></div></DialogContent>}
+      {refundOrder && <DialogContent className={styles.refundDialog}><DialogTitle>{refundOrder.status === 'refund_pending' ? '返金手続きを再確認' : '購入者へ返金する'}</DialogTitle><DialogDescription>{refundOrder.name} · 注文 {refundOrder.id.slice(0, 8)} の{refundOrder.refundedMinor > 0 ? '未返金額' : '購入代金'} {commerceAmount(refundRemainingMinor, refundOrder.currency)} を返金します。{refundOrder.status === 'refund_pending' ? '開始済みの返金を確認し、未完了なら同じ手続きを再開します。' : '返金すると、この注文の利用権も終了します。'}</DialogDescription><ErrorNotice error={actionError} returnTo={embedded ? "/noah/engineering?step=publish&manage=sales" : "/noah/sell"} /><div className={styles.actions}><button className={styles.secondary} type="button" disabled={pending} onClick={() => setRefundOrder(null)}>戻る</button><button className={styles.danger} type="button" disabled={pending} onClick={() => void refund()}>{pending ? '返金手続き中…' : refundOrder.status === 'refund_pending' ? '返金状況を確認して続ける' : `${commerceAmount(refundRemainingMinor, refundOrder.currency)}を返金する`}</button></div></DialogContent>}
     </Dialog>
   </CommercePage>;
 }

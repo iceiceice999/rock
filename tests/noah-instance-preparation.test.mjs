@@ -94,12 +94,12 @@ void test('version UI retries a known conflict with the latest revision, but pre
     };
     const compile=name=>{
       const exports={};const code=ts.transpileModule(readFileSync(new URL('../components/'+name+'.tsx',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;
-      runInNewContext(code,{exports,Error,crypto,fetch:fetcher,require(id){
+      runInNewContext(code,{exports,Error,crypto,fetch:fetcher,window:{location:{hostname:'localhost'}},require(id){
         if(id==='react')return react;if(id==='react/jsx-runtime')return{jsx,jsxs:jsx};if(id==='next/link')return{default:'a'};
         if(id==='@/lib/owner-intent')return{OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};
         if(id==='@/lib/noah-visible-polling')return{startNoahVisiblePolling:polling.start};if(id==='./noah-instances')return shared;
         if(id==='./noah-agent-pin')return{NoahAgentPin:'li',NoahAgentPinGrid:'ul'};
-        if(id==='./workspace-shell'||id==='./noah-managed-installation')return{default:'section'};if(id.endsWith('.css'))return{default:{}};
+        if(id==='./workspace-shell'||id==='./noah-managed-installation'||id==='./noah-guided-detail'||id==='./noah-detail-pending')return{default:'section'};if(id.endsWith('.css'))return{default:{}};
         throw new Error('Unexpected import '+id);
       }});return exports;
     };

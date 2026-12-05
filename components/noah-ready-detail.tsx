@@ -8,10 +8,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentVisual from './noah-agent-visual';
-import NoahAppIcon from './noah-app-icon';
 import NoahDetailTemplate from './noah-detail-template';
 import { PhoneCall, ArrowUpRight, PhoneOutgoing } from 'lucide-react';
-import { noahPinTopic } from '@/lib/noah-pins';
 import { noahDetailGuide } from '@/lib/noah-detail-guide';
 import { noahDetailStarter } from '@/lib/noah-detail-starter';
 import pageStyles from './noah-detail-overview.module.css';
@@ -180,8 +178,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     facts={<ul aria-label={t('つなぎ方')}>{facts.map((text) => <li key={text}>{t(text)}</li>)}</ul>}
     explain={<NoahDetailPlain steps={detail.explanation?.steps} host={detail.host} provider={detail.provider} signedIn={signedIn} connected={connected} uses={!guide} />}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
-    icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span>
-      : <NoahAppIcon name={detail.name} topic={noahPinTopic(detail.name, detail.summary)} className={pageStyles.appMark} />}
+    icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
     meta={<>{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{t('依頼する')}</a>}

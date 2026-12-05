@@ -59,6 +59,9 @@ try {
     watch(popup);
     await popup.setViewportSize({ width: 360, height: 640 });
     await popup.goto(`chrome-extension://${id}/popup.html?tabId=${tabId}`);
+    const controls = popup.locator('#site-controls summary');
+    await popup.locator('#consent, #toggle').waitFor();
+    if (await controls.count()) await controls.click();
     return popup;
   };
 
@@ -66,7 +69,32 @@ try {
   const options = await context.newPage();
   watch(options);
   await options.goto(`chrome-extension://${id}/options.html`);
-  for (const [key, value] of Object.entries(person)) await options.locator(`[name=${key}]`).fill(value);
+  const card = [
+    'BEGIN:VCARD', 'VERSION:3.0', 'FN:試験 花子', 'N:試験;花子;;;',
+    'item1.EMAIL;TYPE=WORK:other@example.test', 'EMAIL;TYPE=INTERNET,PREF:hanako@example.test',
+    'TEL;TYPE=CELL:090-0000-1234', 'ADR;TYPE=HOME:;;試験町1-2-3;千代田区;東京;100-0001;Japan',
+    'NOTE:do not import notes', 'END:VCARD',
+  ].join('\r\n');
+  const chooseCard = buffer => options.locator('input[type=file]').setInputFiles({
+    name: 'my-card.vcf', mimeType: 'text/vcard', buffer: Buffer.from(buffer),
+  });
+  await options.setViewportSize({ width: 390, height: 850 });
+  await options.getByText('連絡先ファイルを使う', { exact: true }).click();
+  await chooseCard(card);
+  await options.getByText('連絡先を下の欄に反映しました。', { exact: false }).waitFor();
+  assert.equal(await options.locator('[name=fullName]').inputValue(), '試験 花子');
+  assert.equal(await options.locator('[name=email]').inputValue(), 'hanako@example.test');
+  assert.equal(await options.locator('[name=postalCode]').inputValue(), '1000001');
+  assert.equal((await stored()).local.vault, undefined);
+  assert.equal(await options.evaluate(() => document.documentElement.scrollWidth), 390);
+  await options.screenshot({ path: path.join(output, 'options-import-390.png') });
+  await chooseCard(card + '\r\n' + card);
+  await options.getByText('1人分の連絡先', { exact: false }).waitFor();
+  await options.locator('[name=fullName]').fill('');
+  await options.setViewportSize({ width: 1280, height: 900 });
+  for (const [key, value] of Object.entries(person)) {
+    if (key !== 'email') await options.locator(`[name=${key}]`).fill(value);
+  }
   await options.locator('[name=bankNumber]').fill('abc');
   await options.locator('#save').click();
   await options.getByText('1 個の項目を保存できませんでした').waitFor();
@@ -92,6 +120,18 @@ try {
   assert.equal((await values(signup)).sei, '');
   await popup.screenshot({ path: path.join(output, 'popup-consent.png') });
   await popup.locator('#consent').click();
+  for (const width of [390, 1280]) {
+    await popup.setViewportSize({ width, height: 740 });
+    const sizing = await popup.locator('.connection-panel').evaluate(panel => {
+      const switchButton = panel.querySelector('button');
+      const { width, height } = switchButton.getBoundingClientRect();
+      return { width, height, popupWidth: panel.getBoundingClientRect().width, overflow: document.documentElement.scrollWidth > innerWidth, background: getComputedStyle(panel).backgroundImage };
+    });
+    assert.deepEqual([sizing.width, sizing.height, sizing.popupWidth, sizing.overflow], [116, 116, 360, false]);
+    assert.match(sizing.background, /connection-background\.jpg/);
+    await popup.locator('body').screenshot({ path: path.join(output, `popup-connection-${width}.png`) });
+  }
+  await popup.locator('#site-controls summary').click();
   await popup.locator('#fill').click();
   await popup.locator('#result').waitFor();
   assert.match(await popup.locator('#result').innerText(), /17 個の欄に入れました/);
@@ -105,7 +145,47 @@ try {
   assert.equal(await signup.evaluate(() => window.appState.email), 'hanako@example.test');
   await popup.screenshot({ path: path.join(output, 'popup-filled.png') });
   await popup.close();
-  report.signup = '17 fields filled, 5 hidden traps and the password untouched';
+  report.signup = '17 fields filled including the email imported from a vCard, 5 hidden traps and the password untouched';
+  const agentSwitch = options.getByRole('switch', { name: 'Nöah 登録Agent' });
+  await options.locator('#toggle[aria-checked=true]').waitFor();
+  await agentSwitch.click();
+  await options.locator('#toggle[aria-checked=false]').waitFor();
+  assert.equal((await stored()).local.settings.enabled, false);
+  await agentSwitch.click();
+  await options.locator('#toggle[aria-checked=true]').waitFor();
+  assert.equal((await stored()).local.settings.enabled, true);
+  report.agentSwitch = 'settings logo switched the existing registration Agent off and back on';
+  const [download] = await Promise.all([
+    options.waitForEvent('download'),
+    options.getByRole('button', { name: 'Agent設定を書き出す（JSON）' }).click(),
+  ]);
+  assert.equal(download.suggestedFilename(), 'noah-agent.json');
+  assert.deepEqual(JSON.parse(await readFile(await download.path(), 'utf8')), {
+    schemaVersion: 1, name: 'Nöah', kind: 'chrome-autofill',
+    settings: { enabled: true, learnBasic: true, inlineSuggest: true, companionConnected: false },
+  });
+  report.agentExport = 'JSON download contained only the feature switches and connection status';
+
+  await options.evaluate(() => {
+    chrome.permissions.request = async ({ permissions }) => permissions.includes('nativeMessaging');
+    chrome.runtime.sendNativeMessage = async (host, request) => {
+      if (host !== 'si.avoado.noah.contacts' || request.type !== 'read-my-card') throw new Error('unexpected host request');
+      return { status: 'ok', values: { fullName: '連絡 試験', email: 'apple-card@example.test', passportNumber: 'ignored' } };
+    };
+  });
+  await options.getByRole('button', { name: '自分のカードを読み込んで保存' }).click();
+  await options.getByText('自分のカードから 2 項目を保存しました。').waitFor();
+  assert.equal(await options.locator('[name=email]').inputValue(), 'apple-card@example.test');
+  state = await stored();
+  assert.equal(state.local.vault.email, 'apple-card@example.test');
+  assert.equal(state.local.vault.phone, '090-0000-1234');
+  assert.equal(state.session.vault.passportNumber, 'TS0000001');
+  await (await worker()).evaluate(async () => {
+    const { vault } = await chrome.storage.local.get('vault');
+    delete vault.fullName;
+    await chrome.storage.local.set({ vault: { ...vault, email: 'hanako@example.test' } });
+  });
+  report.appleContacts = 'one click applied a synthesized native reply, preserving fields absent from My Card and all sensitive fields';
 
   // 3. 渡航フォーム: 普通の項目だけ先に入る。パスポートは、送り先を見せて、本人が押してから入る。
   const travel = await context.newPage();
@@ -139,6 +219,7 @@ try {
   watch(second);
   await second.goto('https://forms.example.test/signup');
   await second.locator('[name=building]').pressSequentially('テストビル101');
+  await second.locator('[name=email]').press('ControlOrMeta+A');
   await second.locator('[name=email]').pressSequentially('new@example.test');
   await second.locator('[name=pw]').pressSequentially('not-a-real-secret');
   await second.locator('button[type=submit]').click();
@@ -184,6 +265,49 @@ try {
   assert.equal(state.local.vault, undefined);
   assert.equal(state.session.vault, undefined);
   report.clear = 'both stores emptied';
+
+  // 7. ロゴの一括切り替え。ChromeのページとNöahの同一オリジン経由の書き込みを実際に通す。
+  const ownerScope = 'owner-v1:' + 'a'.repeat(64);
+  let power = { ownerScope, paused: false, revision: 1 };
+  let writes = 0;
+  await context.route('https://avoado.si/noah/preferences?view=network', route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Nöah 接続の管理</title>' }));
+  const powerRoute = async route => {
+    const request = route.request();
+    const headers = await request.allHeaders();
+    if (headers['x-rock-owner-scope'] && headers['x-rock-owner-scope'] !== ownerScope) {
+      return route.fulfill({ status: 409, json: { error: 'owner changed' } });
+    }
+    if (request.method() === 'POST') {
+      const { paused, revision } = request.postDataJSON();
+      assert.equal(headers.origin, 'https://avoado.si');
+      assert.equal(headers['x-rock-owner-scope'], ownerScope);
+      assert.equal(revision, power.revision);
+      power = { ...power, paused, revision: revision + 1 };
+      writes++;
+    }
+    await route.fulfill({ json: power });
+  };
+  const powerURL = 'https://avoado.si/api/noah/profile/agent-power';
+  await context.route(powerURL, powerRoute);
+  popup = await openPopup(await tabIdOf('https://forms.example.test/signup'));
+  await popup.route(powerURL, route => route.fulfill({ status: 401 }));
+  await popup.getByRole('button', { name: '接続したAgentも管理' }).click();
+  await popup.getByText('接続したAgentのみオン').waitFor();
+  assert.equal(writes, 0);
+  const master = popup.getByRole('switch', { name: 'NöahのAgentを一括切り替え' });
+  await master.click();
+  await popup.getByText('接続したAgentはオフ').waitFor();
+  assert.equal(await master.getAttribute('aria-checked'), 'false');
+  assert.equal(power.paused, true);
+  assert.equal((await stored()).local.settings.enabled, false);
+  await master.click();
+  await popup.getByText('接続したAgentはオン').waitFor();
+  assert.equal(await master.getAttribute('aria-checked'), 'true');
+  assert.equal(power.paused, false);
+  assert.equal((await stored()).local.settings.enabled, true);
+  assert.equal(writes, 2);
+  report.master = 'one logo stops/resumes registration and connected agents through the same-origin Nöah bridge';
 
   assert.deepEqual(errors, []);
   await writeFile(path.join(output, 'extension-report.json'), JSON.stringify(report, null, 2));

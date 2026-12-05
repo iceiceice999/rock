@@ -1,3 +1,4 @@
+import { AKIRA_DEMO_PACKAGE, akiraDemoSecret } from './sky-akira-demo';
 import { skyToolPackageStore } from './sky-tool-package-store';
 import { mergeNoahMarketplaceDirectory } from './noah-marketplace-directory';
 import { env } from 'cloudflare:workers';
@@ -28,7 +29,7 @@ export async function noahAgentDirectory(target?: { id?: string; family?: string
   ]);
   const cloudEnabled = listed && Boolean(config.NOAH_CLOUD_URL && config.NOAH_CLOUD_KEY);
   const entries = [...withNoahCloudAvailability(mergeNoahVerifiedDirectory(collected, verified), cloudEnabled, noahCloudSupported(config.NOAH_CLOUD_MODE)), ...revenue];
-  const result = scoped ? entries : await mergeNoahMarketplaceDirectory(entries, marketplace);
+  const result = scoped ? entries : await mergeNoahMarketplaceDirectory(entries, marketplace.filter(item => item.packageKey !== AKIRA_DEMO_PACKAGE || akiraDemoSecret(config)));
   return result.map(entry => {
     // 本人が配った動画が先。無いカードにだけ、Noah が作ったキャラクターの動画を付ける（task 170）。
     const card = withNoahCharacterVideo(withNoahAssignedPinVideo(entry.card));

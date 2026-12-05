@@ -19,10 +19,12 @@ import { NOAH_COLLECTION_RUN_LABELS } from '@/lib/noah-collection';
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, entries, entriesAfter = 0, mobileHome = false }: {
+export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, entries, entriesAfter = 0, mobileHome = false, insert }: {
   entries?: ReactNode;
   mobileHome?: boolean;
   entriesAfter?: number;
+  /** 格子の決まった所（after 枚目のカードの後。entries より前の所だけ）に入れる、key の付いた 1 つ（task 126 のパッケージの列）。 */
+  insert?: { after: number; node: ReactNode };
   jobs?: (NoahFirstJob & { href: string })[];
   items: NoahPinView[]; signedIn: boolean; ownerScope: string | null;
   onChange?: (id: string, savedIn: string[]) => void; onHide?: (id: string) => void;
@@ -63,7 +65,9 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
         </>} />;
   });
   return <>
-    <NoahAgentPinGrid mobileHome={mobileHome}>{cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
+    <NoahAgentPinGrid mobileHome={mobileHome}>{insert && insert.after <= entriesAfter
+      ? [...cards.slice(0, insert.after), insert.node, ...cards.slice(insert.after, entriesAfter)]
+      : cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
     {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
   </>;
 }

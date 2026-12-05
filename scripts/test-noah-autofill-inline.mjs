@@ -60,6 +60,21 @@ try {
       assert.equal(header, companionScope);
       return route.fulfill({ json: { ownerScope: companionScope, fields: { name: '相棒 太郎', email: 'companion@example.test' } } });
     }
+    if (['/english-register', '/identity-check'].includes(url.pathname) && url.hostname.endsWith('.example.test')) {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html>
+        <html lang="en"><meta charset="utf-8"><title>Registration test</title>
+        <form action="#submitted">
+          <label>Name <input name="full" autocomplete="name"></label>
+          <label>Telephone <input name="telephone" autocomplete="tel"></label>
+          ${url.pathname === '/identity-check' ? '<label>Passport Number <input name="passport"></label>' : ''}
+          <label>Password <input type="password" name="password"></label>
+          <input name="invisible" autocomplete="email" hidden>
+          <button type="submit">Submit</button>
+        </form></html>` });
+    }
+    if (url.pathname === '/newsletter' && url.hostname.endsWith('.example.test')) {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<form><label>Email <input name="email" autocomplete="email"></label></form>' });
+    }
     const file = fixtures[url.pathname];
     if (!file || !url.hostname.endsWith('.example.test')) return route.abort();
     await route.fulfill({ contentType: 'text/html; charset=utf-8', body: await readFile(path.join(root, 'tests/fixtures/noah-autofill', file)) });
@@ -148,6 +163,50 @@ try {
     await page.close();
   }
   report.offer = 'chip on focus, unreadable and unclickable from the page, 18 fields after a real click (390px and 1280px)';
+
+  // A legacy ON setting does not silently activate the wider page load mode.
+  // Once the logo is switched on, there is no site-by-site setup.
+  {
+    const firstUrl = 'https://forms.example.test/english-register';
+    const otherUrl = 'https://other.example.test/english-register';
+    await store({
+      settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true, pageAutoFillOrigins: ['https://forms.example.test'] },
+      vault: { fullName: 'Taro Sources', familyName: 'Sources', givenName: 'Taro', phone: '090-0000-1234', email: 'sample@example.test' },
+    }, { vault: sensitive });
+    const old = await open(firstUrl);
+    assert.equal((await values(old)).full, '');
+    const extensionHost = new URL((await worker()).url()).host;
+    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, firstUrl);
+    const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`);
+    await popup.locator('#toggle[aria-checked=false]').click();
+    await popup.locator('#toggle[aria-checked=true]').waitFor();
+    await popup.close();
+    await old.close();
+
+    for (const url of [firstUrl, otherUrl]) {
+      const page = await open(url);
+      await page.waitForFunction(() => document.querySelector('[name=full]').value === 'Taro Sources');
+      assert.deepEqual(await values(page), { full: 'Taro Sources', telephone: '09000001234', password: '', invisible: '' });
+      assert.equal(await page.evaluate(() => document.activeElement === document.body && !location.hash), true);
+      await page.close();
+    }
+
+    const identity = await open('https://other.example.test/identity-check');
+    assert.deepEqual(await values(identity), { full: '', telephone: '', passport: '', password: '', invisible: '' });
+    await identity.close();
+    const newsletter = await open('https://other.example.test/newsletter');
+    assert.equal((await values(newsletter)).email, '');
+    await newsletter.close();
+    await (await worker()).evaluate(async () => {
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...settings, enabled: false } });
+    });
+    const off = await open(firstUrl);
+    assert.equal((await values(off)).full, '');
+    await off.close();
+    await store({ settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true }, vault: basic }, { vault: sensitive });
+    report.pageAutomatic = 'a single logo toggle filled approved kinds of fields across two sites, excluding newsletters and sensitive fields';
+  }
 
   // 相棒連携は手動で有効にし、候補を表示した後に再利用を停止しても値を渡さない。
   {

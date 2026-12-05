@@ -202,6 +202,12 @@ function dateValue(iso: string | undefined, c: AutofillFill, field: AutofillFiel
   return { skip: 'format-unknown' };
 }
 
+function literalLatinName(value: string | undefined): string | undefined {
+  const text = value?.normalize('NFKC').trim();
+  if (text && /\p{Script=Latin}/u.test(text) && /^[\p{Script=Latin}\p{M} .'’-]+$/u.test(text)) return text;
+  return undefined;
+}
+
 function nameValue(c: AutofillFill, vault: AutofillVault, hints: Hints): Made {
   // 姓と名の間は半角の空白。全角の指定か、全角の空白が入った見本がある時だけ全角にする。
   const sep = hints.width === 'full' || /\S　\S/.test(hints.placeholder) ? '　' : ' ';
@@ -215,17 +221,22 @@ function nameValue(c: AutofillFill, vault: AutofillVault, hints: Hints): Made {
     if (hints.kana === 'half') return fullKanaToHalf(value);
     return value;
   };
-  // 日本語でないフォームの氏名は、パスポートと同じローマ字で入れる。ローマ字が無ければ入れない。
+  // An explicitly saved spelling takes precedence. A name already written
+  // in Latin script can be used directly.
   const roman = !hints.japanese;
+  const familyRoman = vault.familyNameRoman ?? literalLatinName(vault.familyName);
+  const givenRoman = vault.givenNameRoman ?? literalLatinName(vault.givenName);
+  const fullRoman = pair(vault.familyNameRoman, vault.givenNameRoman, vault.fullNameRoman, 'given-first')
+    ?? literalLatinName(vault.fullName)
+    ?? pair(familyRoman, givenRoman, undefined, 'given-first');
   switch (c.key) {
     case 'familyName':
-      return roman ? (vault.familyNameRoman ? { value: vault.familyNameRoman } : { skip: 'needs-roman' }) : made(vault.familyName);
+      return roman ? (familyRoman ? { value: familyRoman } : { skip: 'needs-roman' }) : made(vault.familyName);
     case 'givenName':
-      return roman ? (vault.givenNameRoman ? { value: vault.givenNameRoman } : { skip: 'needs-roman' }) : made(vault.givenName);
+      return roman ? (givenRoman ? { value: givenRoman } : { skip: 'needs-roman' }) : made(vault.givenName);
     case 'fullName': {
       if (!roman) return made(pair(vault.familyName, vault.givenName, vault.fullName));
-      const value = pair(vault.familyNameRoman, vault.givenNameRoman, vault.fullNameRoman, 'given-first');
-      return value ? { value } : { skip: 'needs-roman' };
+      return fullRoman ? { value: fullRoman } : { skip: 'needs-roman' };
     }
     case 'familyNameKana':
       return made(kana(vault.familyNameKana));

@@ -13,6 +13,7 @@ export const NOAH_PAGES = [
   ['tools/:toolId', 'tools/:toolId', 'Toolの詳細'], ['code/:id', 'code/:id', '共有コード'],
 ];
 export const NOAH_LOCAL_LABS = ['add/linux','add/zoom/device','add/zoom/interpret','add/zoom/lab','apps/planner/lab'];
+export const NOAH_DISCOVER_HREF = '/noah?view=discover';
 export const NOAH_PROFILE_PATH = '/aries';
 export const NOAH_SHORT_PAGES = [
   [NOAH_PROFILE_PATH, '/noah/profile'],
@@ -36,9 +37,9 @@ export function noahShortPageDestination(pathname) {
 export const NOAH_REDIRECTS = [
   ['/noah/profile', NOAH_PROFILE_PATH],
   ['/cancer', '/noah/engineering?step=connect#engineering-work'],
-  ['/noah/explore', '/noah'],
+  ['/noah/explore', NOAH_DISCOVER_HREF],
   ['/noah/coconala', '/noah'],
-  ['/noah/public/explore', '/noah'],
+  ['/noah/public/explore', NOAH_DISCOVER_HREF],
   ...['/sky', '/os/sky'].flatMap(prefix => [
     [prefix, '/noah'], [prefix + '/agents', '/noah/saved?tab=roles'],
     [prefix + '/outputs', '/noah/saved?tab=files'],

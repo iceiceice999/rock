@@ -1,4 +1,6 @@
 /** Canonical page destinations. Query strings are allowlisted, never return URLs. */
+export { NOAH_DISCOVER_HREF } from '../services/sky-web/noah-page-routes.mjs';
+
 export type NoahPageParams = Record<string, string | string[] | undefined>;
 
 export const NOAH_EXTERNAL_TOOL_IDS = ['coconala', 'mr-citations', 'mr-free-article'] as const;
@@ -14,13 +16,21 @@ export function noahExternalToolId(id: string) {
   const toolId = id.startsWith(toolPrefix) ? id.slice(toolPrefix.length) : '';
   return externalToolIds.has(toolId) ? toolId : null;
 }
+/** 以前の検索やカテゴリのURLも、同じ一覧へ戻す。 */
+export function noahHomeView(params: Pick<URLSearchParams, 'get'>) {
+  const tab = params.get('tab');
+  if (tab === 'tools') return undefined;
+  const filter = ['q', 'collectionQuery', 'collectionSource', 'collectionTopic'].some(key => params.get(key)?.trim());
+  return params.get('view') === 'discover' || filter || tab === 'catalog' || tab === 'ready' ? 'discover' : 'landing';
+}
+
 export const NOAH_EXPLORE_TABS = ['ready', 'catalog', 'tools'] as const;
 export const NOAH_SAVED_TABS = ['boards', 'agents', 'roles', 'results', 'files'] as const;
 export function noahPageTab<T extends string>(value: unknown, tabs: readonly T[], fallback: T): T {
   return typeof value === 'string' && tabs.includes(value as T) ? value as T : fallback;
 }
 export function noahPageHref(page: 'explore' | 'saved', params: NoahPageParams = {}, tab?: string) {
-  const query = new URLSearchParams();
+  const query = new URLSearchParams(page === 'explore' ? { view: 'discover' } : undefined);
   const keys = page === 'explore' ? ['q', 'via', 'collectionSource', 'collectionTopic', 'collectionQuery'] : ['board', 'job'];
   if (tab) query.set('tab', noahPageTab(tab, page === 'explore' ? NOAH_EXPLORE_TABS : NOAH_SAVED_TABS, page === 'explore' ? 'ready' : 'boards'));
   for (const key of keys) {
