@@ -1,6 +1,6 @@
 import { noahCloudRecordedToolCalls, noahRemoteUsageReceipt } from './noah-work-usage-receipt.ts';
 import type { NoahAskItem } from './noah-ask-view.ts';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE } from './noah-cloud-contract.ts';
 import { NOAH_REMOTE_TEMPLATE } from './noah-remote-work.ts';
 import { normalizeWorkJob, type WorkJob } from './workflow.ts';
 
@@ -12,7 +12,7 @@ export async function listNoahManagedWork(db: Pick<D1Database, 'prepare'>, owner
   const rows = await db.prepare(`SELECT payload FROM work_jobs
     WHERE user_id = ? AND json_extract(payload, '$.templateId') = ?
     AND json_type(payload, '$.noahRemote.cloud') = 'object'
-    ${connection !== null ? "AND json_extract(payload, '$.noahRemote.connectionId') = ?" : agent !== null ? "AND json_extract(payload, '$.noahRemote.cloud.projectId') = ?" : ''}
+    ${connection !== null ? "AND json_extract(payload, '$.noahRemote.connectionId') = ?" : agent !== null ? "AND COALESCE(json_extract(payload, '$.noahRemote.cloud.personalAgentId'),json_extract(payload, '$.noahRemote.cloud.projectId')) = ?" : ''}
     ORDER BY updated_at DESC, id DESC LIMIT 50`)
     .bind(owner, NOAH_REMOTE_TEMPLATE, ...(connection !== null ? [connection] : agent !== null ? [agent] : []))
     .all<{ payload: string }>();
@@ -22,11 +22,13 @@ export async function listNoahManagedWork(db: Pick<D1Database, 'prepare'>, owner
 /** Reads only already-saved Work; opening a result never starts or resumes execution. */
 export function noahManagedWorkView(job: WorkJob, includeResult = false): NoahAskItem {
   const remote = job.noahRemote!;
+  const cloud = remote.cloud!;
+  const tool = cloud.runtimePurpose === NOAH_EVE_ADVICE_PURPOSE ? 'Eve' : cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE ? job.title : NOAH_CLOUD_PROFILES[cloud.profile]?.name ?? 'Agent';
   const finished = !['queued', 'running'].includes(remote.state);
   return {
     id: job.id, workId: job.id, connectionId: remote.connectionId,
-    agentId: remote.cloud!.projectId, mode: 'cloud',
-    tool: remote.cloud!.runtimePurpose === NOAH_EVE_ADVICE_PURPOSE ? 'Eve' : NOAH_CLOUD_PROFILES[remote.cloud!.profile]?.name ?? 'Agent', host: remote.host ?? 'Noahクラウド',
+    agentId: cloud.personalAgentId ?? cloud.projectId, mode: 'cloud',
+    tool, host: remote.host ?? 'Noahクラウド',
     state: remote.state === 'returned' ? 'succeeded' : remote.state === 'cancelled' ? 'stopped' : remote.state,
     revision: job.revision, stopRequested: false,
     createdAt: Date.parse(job.createdAt), updatedAt: Date.parse(job.updatedAt),

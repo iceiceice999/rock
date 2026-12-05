@@ -87,8 +87,12 @@ export function noahCloudProfile(repository: string): NoahCloudProfile | null {
 export const noahCloudId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
 export type NoahCloudFile = { name: string; base64: string; bytes: number; sha256: string };
 export const NOAH_EVE_ADVICE_PURPOSE = 'eve-combination-advice' as const;
+export const NOAH_PERSONAL_TEXT_PURPOSE = 'personal-text' as const;
+export async function noahPersonalCloudProject(id: string) {
+  return 'project-' + await noahCloudDigest('noah-personal-v1:' + id);
+}
 export type NoahCloudResult = { text: string; files: NoahCloudFile[]; exitCode: number; calls: number; operationCount?: 0 };
-export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; purpose?: typeof NOAH_EVE_ADVICE_PURPOSE; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; activeMs?: number; result?: NoahCloudResult; error?: string; calls: number; usage?: NoahCloudUsage };
+export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; purpose?: typeof NOAH_EVE_ADVICE_PURPOSE | typeof NOAH_PERSONAL_TEXT_PURPOSE; model?: typeof NOAH_CLOUD_MODEL; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; activeMs?: number; result?: NoahCloudResult; error?: string; calls: number; usage?: NoahCloudUsage };
 /** 1 件で使ったモデルの量（無料のクラウドで数える。有料の Containers 版はまだ数えない）。 */
 export type NoahCloudUsage = { inputTokens: number; outputTokens: number; neurons: number };
 /** 実行器から届いた usage を確かめる（おかしければ null。結果そのものは捨てない）。 */
