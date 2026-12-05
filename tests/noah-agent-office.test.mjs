@@ -43,3 +43,19 @@ void test('the office uses only work from the current owner and changes the desk
   assert.doesNotMatch(page.text(), /作業中 1件|作業中 0件/);
   assert.match(page.text(), /仕事の状態を取得できませんでした/);
 });
+
+void test('added Agents share a round table and additional Agents start the next table', async () => {
+  const agents = Array.from({ length: 7 }, (_, index) => ({ id: 'project-' + String(index).repeat(64), name: 'Agent ' + (index + 1) }));
+  const ui = screen({
+    localStorage: { getItem: () => JSON.stringify(agents) },
+    modules: { './noah-companion-portrait': { default: () => null } },
+    fetch: async () => ({ body: { ownerScope: 'owner', asks: [] } }),
+  });
+  const page = ui.mount(unit, { ownerScope: 'owner' });
+  await page.flush();
+  const tables = page.find('ul').filter(node => Object.hasOwn(node.props, 'data-noah-round-table'));
+  const seats = tables.map(table => page.nodes(table).filter(node => node.type === 'li'));
+  assert.deepEqual(seats.map(group => group.length), [6, 1]);
+  assert.equal(new Set(seats[0].map(seat => JSON.stringify(seat.props.style))).size, 6);
+  assert.equal(page.find('li').filter(seat => seat.props['data-office-status'] === 'idle').length, agents.length);
+});

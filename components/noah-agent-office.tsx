@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Monitor, Wifi } from 'lucide-react';
 import type { NoahAskItem } from '@/lib/noah-ask-view';
@@ -98,14 +98,17 @@ export default function NoahAgentOffice({ ownerScope }: { ownerScope: string | n
   const open = useOpenSpaceScreens(agents.length > 0);
   const record = useOfficeWorks(ownerScope, agents.length > 0);
   const works = noahOfficeWorks(record?.works ?? []);
-  const desks = agents.map(agent => {
+  const seats = agents.map(agent => {
     const work = works.get(agent.id);
     const working = work?.state === 'running' && work.finishedAt === undefined && !work.stopRequested;
     const external = open.has(agent.id);
     return { agent, work, working, external };
   });
-  const workingCount = desks.filter(desk => desk.working).length;
-  const externalCount = desks.filter(desk => desk.external).length;
+  const seatsPerTable = 6;
+  const tables = Array.from({ length: Math.ceil(seats.length / seatsPerTable) }, (_, index) =>
+    seats.slice(index * seatsPerTable, (index + 1) * seatsPerTable));
+  const workingCount = seats.filter(seat => seat.working).length;
+  const externalCount = seats.filter(seat => seat.external).length;
   return <section className={styles.office} ref={office} id="noah-agent-office" aria-labelledby="noah-agent-office-title">
     <header className={styles.header}>
       <div>
@@ -118,32 +121,45 @@ export default function NoahAgentOffice({ ownerScope }: { ownerScope: string | n
       </div>}
     </header>
     {agents.length > 0 ? <>
-      <ul className={styles.room}>
-        {desks.map(({ agent, work, working, external }) => {
-          const waiting = work?.finishedAt === undefined && work?.state === 'queued';
-          const stage = working ? 'working' : waiting ? 'queued' : external ? 'external' : work?.state === 'succeeded' && !work.delivery ? 'done' : 'idle';
-          const status = working ? '作業中' : stage === 'external' ? '提供元の画面を表示中' :
-            work ? noahWorkState(work) : record?.works ? '待機中' : record ? '仕事の状態を取得できませんでした。' : '状態を確認中';
-          return <li key={agent.id} className={styles.station} data-office-status={stage}>
-            <Link className={styles.stationMain} href={noahProjectHref(agent.id)}>
-              <span className={styles.scene} aria-hidden="true">
-                <span className={styles.window} />
-                <span className={styles.character}>
-                  <NoahCompanionPortrait characterId={agentCharacterId(agent.id)} size={70}
-                    mood={working ? 'working' : stage === 'done' ? 'ready' : 'idle'} />
-                </span>
-                <span className={styles.desk}><Monitor size={26} strokeWidth={1.6} /></span>
-              </span>
-              <strong>{agent.name}</strong>
-            </Link>
-            <output className={styles.state}>{t(status)}</output>
-            {external && stage !== 'external' && <span className={styles.external}><Wifi size={14} aria-hidden="true" />{t('提供元の画面を表示中')}</span>}
-            {work && <Link className={styles.textLink} href={noahWorkHref(work.id)}>
-              {t('仕事の詳細')}<ArrowUpRight aria-hidden="true" size={14} />
-            </Link>}
-          </li>;
-        })}
-      </ul>
+      <div className={styles.room}>
+        {tables.map(table => <div className={styles.tableGroup} key={table[0].agent.id}>
+          <ul className={styles.table} aria-label={t('円卓')} data-noah-round-table="">
+            {table.map(({ agent, work, working, external }, index) => {
+              const waiting = work?.finishedAt === undefined && work?.state === 'queued';
+              const stage = working ? 'working' : waiting ? 'queued' : external ? 'external' : work?.state === 'succeeded' && !work.delivery ? 'done' : 'idle';
+              const status = working ? '作業中' : stage === 'external' ? '提供元の画面を表示中' :
+                work ? noahWorkState(work) : record?.works ? '待機中' : record ? '仕事の状態を取得できませんでした。' : '状態を確認中';
+              const start = table.length === 1 ? Math.PI / 2 : table.length === 2 ? Math.PI : -Math.PI / 2;
+              const angle = start + (2 * Math.PI * index) / table.length;
+              const position = {
+                '--seat-x': `${50 + 34 * Math.cos(angle)}%`,
+                '--seat-y': `${50 + 31 * Math.sin(angle)}%`,
+              } as CSSProperties;
+              return <li key={agent.id} className={styles.station} data-office-status={stage} style={position}>
+                <Link className={styles.stationMain} href={noahProjectHref(agent.id)}>
+                  <span className={styles.character} aria-hidden="true">
+                    <NoahCompanionPortrait characterId={agentCharacterId(agent.id)} size={58}
+                      mood={working ? 'working' : stage === 'done' ? 'ready' : 'idle'} />
+                    <Monitor className={styles.monitor} size={19} strokeWidth={1.6} />
+                  </span>
+                  <strong>{agent.name}</strong>
+                </Link>
+                <output className={styles.state}>
+                  {external && stage !== 'external' && <><Wifi size={13} aria-hidden="true" /><span className={styles.srOnly}>{t('提供元の画面を表示中')} </span></>}
+                  {t(status)}
+                </output>
+              </li>;
+            })}
+          </ul>
+          {table.some(seat => seat.work) && <ul className={styles.workLinks}>
+            {table.map(({ agent, work }) => work && <li key={agent.id}>
+              <Link className={styles.textLink} href={noahWorkHref(work.id)}>
+                <span>{agent.name}</span>{t('仕事の詳細')}<ArrowUpRight aria-hidden="true" size={14} />
+              </Link>
+            </li>)}
+          </ul>}
+        </div>)}
+      </div>
       {record && !record.works && <p className={styles.error} role="alert">{t('仕事の状態を取得できませんでした。')}</p>}
       <Link className={styles.textLink} href={noahMyHref('saved', 'boards') + '#noah-added-agents'}>{t('追加したAgentを管理')}<ArrowUpRight aria-hidden="true" size={14} /></Link>
     </> : <div className={styles.empty}>

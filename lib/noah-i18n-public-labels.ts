@@ -1,4 +1,5 @@
 export const NOAH_PUBLIC_LABEL_MESSAGES = {
+  "円卓": ["Round table", "圆桌", "원형 테이블", "Mesa redonda", "طاولة مستديرة"],
   "Agentの仕事場": ["Agent workspace", "Agent 工作区", "Agent 작업 공간", "Espacio de trabajo de agentes", "مساحة عمل الوكلاء"],
   "プロフィールの仕事場を見る": ["Open your Agent workspace", "打开个人资料里的 Agent 工作区", "프로필의 Agent 작업 공간 열기", "Abrir el espacio de trabajo del perfil", "افتح مساحة عمل الوكلاء في ملفك"],
   "作業中 {count}件": ["{count} running", "{count} 项运行中", "{count}건 실행 중", "{count} en curso", "{count} قيد التشغيل"],
