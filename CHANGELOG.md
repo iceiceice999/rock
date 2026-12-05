@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noah の仕入れを「表の検索に出てこない埋もれた合法供給」まで広げる、ソースの静的な安全・品質ゲートの参照実装を `scripts/noah-harvest/` に追加した。候補のコードを実行せずに走査して accept/review/reject に分け、通った物だけ系統付きでカタログに載せる。設計書は `docs/services/noah-harvest-gate.md`、検証は `npm run noah:harvest:check`（[PR #209](https://github.com/iceiceice999/rock/pull/209)）。
 - 自分用Agentが文章整理や計画の下書きを頼まれたとき、Noahが文章用の実行先を選び、本人の依頼にモデルの成果を保存する仕様を追加（[PR #200](https://github.com/iceiceice999/rock/pull/200)）。
 
 - スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
