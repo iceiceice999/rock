@@ -132,13 +132,13 @@ export type NoahToolLicenseReply = { status: number; body: { valid: boolean; unt
 
 /** 道具から届いた { product, key } を確かめる。署名の違う鍵は、Stripe に聞かずに断る。 */
 export async function noahToolVerifyLicense(args: { product: unknown; key: unknown; env: NoahToolSalesEnv; fetchImpl?: typeof fetch; now?: number }): Promise<NoahToolLicenseReply> {
+  if (typeof args.product !== 'string' || !PRODUCT_ID.test(args.product) || typeof args.key !== 'string' || args.key.length > 128) return { status: 400, body: { valid: false, reason: 'format' } };
   const { env } = args;
   const now = args.now ?? Date.now();
   const secret = text(env.SMALL_TOOLS_LICENSE_SECRET, 300);
   const secretKey = text(env.SMALL_TOOLS_STRIPE_KEY, 300);
   const allowed = prices(env);
   if (secret.length < 32 || !secretKey || !allowed.length) return { status: 503, body: { valid: false, reason: 'not-connected' } };
-  if (typeof args.product !== 'string' || !PRODUCT_ID.test(args.product) || typeof args.key !== 'string' || args.key.length > 128) return { status: 400, body: { valid: false, reason: 'format' } };
   const subscriptionId = await noahToolParseKey(args.key, secret);
   if (!subscriptionId) return { status: 200, body: { valid: false, reason: 'invalid' } };
   try {
@@ -156,13 +156,13 @@ export type NoahToolClaimReply = { status: number; body: { key?: string; until?:
 
 /** 支払いが済んだ画面から、鍵を受け取る。session は、Stripe が支払った本人だけに渡す ID。 */
 export async function noahToolClaimLicense(args: { sessionId: unknown; env: NoahToolSalesEnv; fetchImpl?: typeof fetch; now?: number }): Promise<NoahToolClaimReply> {
+  if (typeof args.sessionId !== 'string' || !SESSION_ID.test(args.sessionId)) return { status: 400, body: { reason: 'format' } };
   const { env } = args;
   const now = args.now ?? Date.now();
   const secret = text(env.SMALL_TOOLS_LICENSE_SECRET, 300);
   const secretKey = text(env.SMALL_TOOLS_STRIPE_KEY, 300);
   const allowed = prices(env);
   if (secret.length < 32 || !secretKey || !allowed.length) return { status: 503, body: { reason: 'not-connected' } };
-  if (typeof args.sessionId !== 'string' || !SESSION_ID.test(args.sessionId)) return { status: 400, body: { reason: 'format' } };
   const call = (path: string) => stripeRequest({ path, method: 'GET', secretKey, apiVersion: NOAH_TOOL_STRIPE_API_VERSION, fetchImpl: args.fetchImpl });
   try {
     const session = await call(`/v1/checkout/sessions/${args.sessionId}`);
