@@ -1,6 +1,6 @@
 ## 2026-12-05
 
-- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した（ToolKit の置き場所は main の 02f5d0cf4 が書いたので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、bb9736536 の後に main だけで落ちていた試験 2 つ（Ollama のモデルの「接続設定」の行き先、モデルの画面の content-type の確かめ）の期待と模擬の応答を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が書いたので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
 - Sky決済APIで操作名とHTTPメソッドを先に確認し、未知の操作は404、未対応のメソッドは405を返す（mainへ直接反映）。ライセンス受取と実決済の接続設定はtask 151に記録。
 - デスクトップChromeの拡張機能メニューに追加できるNöahの名前と会社ロゴをChrome版に設定（task 157、mainへ直接反映）。
 - Noahのライセンス取得・確認APIで入力を接続設定より先に検証し、入力不足や形式不正にはHTTP 400を返す（task 151、mainへ直接反映）。
