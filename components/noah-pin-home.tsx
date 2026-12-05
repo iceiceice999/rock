@@ -275,8 +275,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
   {!controlsInPopover && companion && !storeHome && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
+    {storeHome && <NoahStorefront cards={items} params={Object.fromEntries(params)} onChoose={chooseStoreFilter}/>}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
-    {storeHome && current?.page && <NoahStorefront cards={items} params={Object.fromEntries(params)} onChoose={chooseStoreFilter}/>}
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
     {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}

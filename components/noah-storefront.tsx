@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowLeft, ArrowRight, Bot, Braces, CircleDollarSign, CircleHelp, Database, GraduationCap,
@@ -55,11 +56,11 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
       {guides.map((guide, index) => <article className={styles.guideCard} key={guide.id}>
         <div className={styles.guideMedia}>
           {guide.video ? <video ref={node => { if (node) videos.current.set(guide.id, node); else videos.current.delete(guide.id); }}
-            poster={guide.video.replace(/\.mp4$/, '.jpg')} muted playsInline loop preload={index === 0 ? 'metadata' : 'none'} aria-label={`${guide.title}の説明動画`}
+            poster={guide.video.replace(/\.mp4$/, '-cover.jpg')} muted playsInline loop preload={index === 0 ? 'metadata' : 'none'} aria-label={`${guide.title}の説明動画`}
             onEnded={() => setPlaying(null)} onPause={() => setPlaying(value => value === guide.id ? null : value)}>
             <source src={guide.video} type="video/mp4"/>
             {guide.captions && <track kind="captions" src={guide.captions} srcLang="ja" label="日本語" default/>}
-          </video> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
+          </video> : guide.id === 'claude-mcp' ? <Image className={styles.guidePoster} src="/noah/store-guides/claude-mcp-cover.jpg" fill sizes="(max-width: 600px) 84vw, 512px" alt=""/> : guide.id === 'ready-agent' && firstCard ? <CardPicture card={firstCard}/> : <span className={styles.guideFallback}><PlugZap aria-hidden="true"/></span>}
           <Link className={styles.guideCoverLink} href={guide.href} aria-label={`${guide.title}を開く`}/>
           {guide.video && <button className={styles.play} type="button" onClick={() => toggle(guide.id)}
             aria-label={`${guide.title}の動画を${playing === guide.id ? '一時停止' : '再生'}`}>

@@ -68,6 +68,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const gridHome = isTimeline;
+  const profilePage = pathname === '/aries' || pathname === `${base}/profile`
+    || pathname.startsWith('/noah/u/')
+    || (pathname === '/noah/manage/cloud' && searchParams.get('view') === 'profile');
   const publicStore = effectiveMode === 'public';
   const publicEditorialPage = ['/noah/community', '/noah/blog', '/noah/contests', '/noah/guides']
     .some(root => pathname === root || pathname.startsWith(`${root}/`));

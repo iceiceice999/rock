@@ -50,6 +50,15 @@ await step('home-community-detail-author-md-back', async () => {
   for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
     if (await page.locator(`header a[href="${href}"]`).count() < 1) throw new Error(`header is missing ${href}`);
   }
+  const desktopHeader = await page.locator('header').evaluate(element => {
+    const items = [...element.children].filter(child => getComputedStyle(child).display !== 'none');
+    const centers = items.map(item => {
+      const box = item.getBoundingClientRect();
+      return box.top + box.height / 2;
+    });
+    return { overflow: element.scrollWidth > element.clientWidth, rowSpread: Math.max(...centers) - Math.min(...centers) };
+  });
+  if (desktopHeader.overflow || desktopHeader.rowSpread > 3) throw new Error('1280px header is not a single non-overflowing row');
   const section = page.locator('[data-noah-community-projects], section:has-text("EXPLORE COMMUNITY PROJECTS"), section:has-text("Explore Community Projects")').first();
   await section.waitFor({ state: 'visible', timeout: 10_000 });
   const choices = section.locator('[data-noah-community-choice], button[aria-pressed]');
@@ -119,6 +128,27 @@ for (const path of [
     return {};
   });
 }
+
+await step('mobile-shell-navigation', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open('/noah');
+  const primary = page.locator('header > nav').filter({ has: page.locator('a[href="/noah/community"]') });
+  if (await primary.isVisible()) throw new Error('desktop primary navigation is visible at 390px');
+  const bottom = page.locator('nav').filter({ has: page.locator('a[href*="view=saved"]') }).first();
+  await bottom.waitFor({ state: 'visible' });
+  if (await bottom.locator('a[href="/noah"]').count() < 1 || await bottom.locator('button').count() < 1) {
+    throw new Error('mobile Home/search/saved navigation is incomplete');
+  }
+  await page.locator('header button[popovertarget]:has(img)').click();
+  const account = page.locator('[popover]:visible').filter({ has: page.locator('select') }).first();
+  await account.waitFor({ state: 'visible' });
+  for (const href of ['/noah/community', '/noah/blog', '/noah/contests']) {
+    if (await account.locator(`a[href="${href}"]`).count() < 1) throw new Error(`mobile account menu is missing ${href}`);
+  }
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  if (overflow) throw new Error('390px page overflows horizontally');
+  return {};
+});
 
 await browser.close();
 const report = { status: results.every(result => result.status === 'PASS') ? 'PASS' : 'FAIL', origin, checkedAt: new Date().toISOString(), results };
