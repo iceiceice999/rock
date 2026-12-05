@@ -60,6 +60,18 @@ try {
       assert.equal(header, companionScope);
       return route.fulfill({ json: { ownerScope: companionScope, fields: { name: '相棒 太郎', email: 'companion@example.test' } } });
     }
+    if (url.pathname === '/english-register' && url.hostname.endsWith('.example.test')) {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html>
+        <html lang="en"><meta charset="utf-8"><title>Registration test</title>
+        <form action="#submitted">
+          <label>Name <input name="full" autocomplete="name"></label>
+          <label>Telephone <input name="telephone" autocomplete="tel"></label>
+          <label>Passport Number <input name="passport"></label>
+          <label>Password <input type="password" name="password"></label>
+          <input name="invisible" autocomplete="email" hidden>
+          <button type="submit">Submit</button>
+        </form></html>` });
+    }
     const file = fixtures[url.pathname];
     if (!file || !url.hostname.endsWith('.example.test')) return route.abort();
     await route.fulfill({ contentType: 'text/html; charset=utf-8', body: await readFile(path.join(root, 'tests/fixtures/noah-autofill', file)) });
@@ -187,6 +199,39 @@ try {
       await chrome.storage.local.set({ settings: { ...settings, autoFillOrigins: [] } });
     });
     report.automatic = 'site opt-in, real click and Tab filled basic data, an unapproved origin and sensitive fields stayed empty';
+  }
+
+  // The previously imported basic Apple name is already spelled in Latin
+  // script. Open the approved English page without clicking or focusing a control.
+  {
+    const origin = 'https://forms.example.test';
+    const registration = origin + '/english-register';
+    await store({
+      settings: { consented: true, enabled: true, inlineSuggest: true },
+      vault: { fullName: 'Taro Sources', familyName: 'Sources', givenName: 'Taro', phone: '090-0000-1234', email: 'sample@example.test' },
+    }, { vault: sensitive });
+    const previous = await open(registration);
+    const extensionHost = new URL((await worker()).url()).host;
+    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, registration);
+    const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`);
+    await popup.locator('#page-auto-fill-site').check();
+    await popup.locator('#page-auto-fill-site:enabled').waitFor();
+    assert.deepEqual((await stored()).local.settings.pageAutoFillOrigins, [origin]);
+    assert.equal((await values(previous)).full, '');
+    await popup.close();
+    await previous.close();
+
+    const approved = await open(registration);
+    await approved.waitForFunction(() => document.querySelector('[name=full]').value === 'Taro Sources');
+    assert.deepEqual(await values(approved), { full: 'Taro Sources', telephone: '09000001234', passport: '', password: '', invisible: '' });
+    assert.equal(await approved.evaluate(() => document.activeElement === document.body && !location.hash), true);
+    await approved.close();
+
+    const other = await open('https://other.example.test/english-register');
+    assert.equal((await values(other)).full, '');
+    await other.close();
+    await store({ settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true }, vault: basic }, { vault: sensitive });
+    report.pageAutomatic = 'opening an approved page filled the Latin name and phone with no focus or click';
   }
 
   // 相棒連携は手動で有効にし、候補を表示した後に再利用を停止しても値を渡さない。
