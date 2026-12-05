@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { catalog, noahTimelineToolIds } from '@/lib/catalog';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PIN_TOPIC_LABELS, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
@@ -26,11 +25,6 @@ import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
 import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
-const timelineTools = noahTimelineToolIds.flatMap(id => {
-  const tool = catalog.find(item => item.id === id && item.status === 'ready');
-  return tool ? [tool] : [];
-});
-
 const mobileQuery = '(max-width: 600px)';
 const isMobile = () => typeof window.matchMedia === 'function' && window.matchMedia(mobileQuery).matches;
 function watchMobile(notify: () => void) {
@@ -170,8 +164,6 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   }) : [];
   const timelineEntries = featured && !mobile && (!prioritizeVideos || current)
     ? [
-        ...timelineTools.map(tool => <NoahAgentPin key={tool.id} id={tool.id} name={tool.name}
-          summary={tool.description} href={`/noah/tools/${tool.id}`} />),
         <NoahRevenuePackCard key="noah-revenue-pack" href={packHref} />,
         ...revenueCards.map(({ item, href }) => <NoahAgentPin key={item.id} id={item.id} name={item.title} summary={item.summary}
           href={href} meta={t(item.state === 'ready' ? '準備票を作る · 広告を含む場合があります' : '利用条件を確認する')} />),
@@ -182,16 +174,13 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const items = adultAllowed ? loadedItems : loadedItems.filter(item => !noahAdultCard(item));
   const hiddenAdult = loadedItems.length - items.length;
   const mobileFeatured = featured && mobile ? [
-    ...timelineTools.map(tool => featuredCard(tool.id, tool.name, tool.description, `/noah/tools/${tool.id}`)),
     featuredCard('noah-revenue-pack', '収益業務パック', '商品設計、納品サンプル、提案書を3つの担当で作る', packHref),
     ...revenueCards.map(({ item, href }) => ({
       ...featuredCard(item.id, item.title, item.summary, href),
       notice: item.state === 'ready' ? 'noah-ad' as const : undefined,
     })),
   ] : [];
-  const featuredIds = new Set(mobileFeatured.map(item => item.id));
-  const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)
-    && !(item.marketplace?.kind === 'tool' && featuredIds.has(item.marketplace.key))) : [];
+  const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)) : [];
   // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → Noah 自身の道具 → ほか。
   const video = (item: NoahPinView) => prioritizeVideos && Boolean(item.homeVideo);
   const ordered = mobile && current?.page ? [

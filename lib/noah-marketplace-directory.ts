@@ -1,4 +1,5 @@
 import { catalog } from './catalog.ts';
+import { noahExternalToolHref } from './noah-page-routes.ts';
 import { skyAiMarketplaceEntries } from './sky-ai-marketplace.ts';
 import { noahCardIdentity, noahProjectUrl, type DirectoryEntry } from './noah-agent-directory.ts';
 import { noahPinShape, noahPinTopic } from './noah-pins.ts';
@@ -13,8 +14,15 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
       users: 0, oneTap: false, savedIn: [], external: true, topic: noahPinTopic(name, summary), shape: noahPinShape(id) },
   });
   for (const tool of catalog) {
-    const entry = base(`market:tool:${tool.id}`, tool.name, tool.description, 'Noah');
-    entry.card.marketplace = { kind: 'tool', key: tool.id, label: tool.status === 'ready' ? '利用条件を確認' : '導入候補' };
+    const href = noahExternalToolHref(tool.id);
+    const entry = base(`market:tool:${tool.id}`, tool.name, tool.description, href ? 'Mr.' : 'Noah');
+    if (href) {
+      entry.card.href = href;
+      entry.card.host = new URL(tool.source).hostname;
+      entry.collectionSources = ['github'];
+    } else {
+      entry.card.marketplace = { kind: 'tool', key: tool.id, label: tool.status === 'ready' ? '利用条件を確認' : '導入候補' };
+    }
     entries.set(entry.card.id, entry);
   }
   for (const model of skyAiMarketplaceEntries) {

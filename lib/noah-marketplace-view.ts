@@ -1,5 +1,5 @@
 import type { NoahAgentCard } from './noah-agent-cards.ts';
-import type { NoahPageParams } from './noah-page-routes.ts';
+import { noahExternalToolHref, type NoahPageParams } from './noah-page-routes.ts';
 export function noahMarketplaceHref(params: NoahPageParams = {}) {
   const query = new URLSearchParams();
   for (const key of ['package', 'model', 'q', 'collectionQuery', 'collectionSource', 'collectionTopic']) {
@@ -9,6 +9,6 @@ export function noahMarketplaceHref(params: NoahPageParams = {}) {
   return `/noah${query.size ? `?${query}` : ''}`;
 }
 export function noahMarketplaceCardHref(market: NonNullable<NoahAgentCard['marketplace']>, params: NoahPageParams = {}) {
-  return market.kind === 'tool' ? `/noah/tools/${encodeURIComponent(market.key)}`
+  return market.kind === 'tool' ? noahExternalToolHref(market.key) ?? `/noah/tools/${encodeURIComponent(market.key)}`
     : noahMarketplaceHref({ ...params, package: undefined, model: undefined, [market.kind]: market.key });
 }
