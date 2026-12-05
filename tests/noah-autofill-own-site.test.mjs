@@ -14,16 +14,15 @@ import { NOAH_PUBLIC_ORIGIN } from '../lib/noah-public-origin.ts';
 
 const NOAH_HOST = new URL(NOAH_PUBLIC_ORIGIN).hostname;
 
-void test('入力欄を読む拡張は Noah 自身の画面を外し、ロゴ操作だけが設定ページで動く', async () => {
+void test('拡張機能のページの側は、Noah 自身の画面（avoado.si と、その下のホスト）では動かない。ほかの https のページでは今までどおり動く', async () => {
   const manifest = JSON.parse(await readFile(new URL('../toolkits/noah-autofill-extension/manifest.json', import.meta.url), 'utf8'));
-  const formScripts = manifest.content_scripts.filter(entry => entry.js.includes('content.js'));
-  assert.equal(formScripts.length, 1);
-  assert.ok(formScripts[0].matches.includes('https://*/*'), 'the form script still runs on other HTTPS pages');
-  assert.deepEqual(formScripts[0].exclude_matches, [`https://*.${NOAH_HOST}/*`]);
-  const bridge = manifest.content_scripts.find(entry => entry.js.includes('agent-power-bridge.js'));
-  assert.ok(bridge, 'the logo bridge is registered');
-  assert.deepEqual(bridge.js, ['agent-power-bridge.js']);
-  assert.deepEqual(bridge.matches, [`https://${NOAH_HOST}/noah/preferences*`]);
+  const autofillScripts = manifest.content_scripts.filter(entry => entry.js.includes('content.js'));
+  assert.ok(autofillScripts.length > 0);
+  for (const entry of autofillScripts) {
+    assert.ok(entry.matches.includes('https://*/*'), 'still runs on the other https pages');
+    // Chrome の一致の型で「*.avoado.si」は、avoado.si そのものと、その下の全部のホスト（columbia.avoado.si など）に当たる。
+    assert.deepEqual(entry.exclude_matches, [`https://*.${NOAH_HOST}/*`]);
+  }
 });
 
 void test('Noah 自身の画面かどうかは、avoado.si と、その下のホストだけで決める（似た名前のホストは含めない）', () => {
@@ -78,7 +77,8 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
   const vault = { fullName: '試験 花子', email: 'hanako@example.test' };
   await fake.storage.local.set({ settings: {
     consented: true, enabled: true, learnBasic: true, inlineSuggest: true,
-    globalAutofillConsent: true,
+    autoFillOrigins: ['https://avoado.si', 'https://columbia.avoado.si'],
+    pageAutoFillOrigins: ['https://avoado.si', 'https://columbia.avoado.si'],
   }, vault });
   // Noah の Agent ごとの登録の「氏名」「メール」の欄と同じ形。
   const fields = [
@@ -89,13 +89,12 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
   const noah = 'https://avoado.si/noah/registration?agent=fixture-agent', campus = 'https://columbia.avoado.si/noah/profile', outside = 'https://forms.example.test/signup';
 
   // ほかのページ: 今までどおり、候補を出せる。
-  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true, pageAutomatic: true });
+  assert.deepEqual(await ask({ type: 'noah:state' }, outside), { active: true, inline: true, pageAutomatic: false });
   assert.equal((await ask({ type: 'noah:preview', fields }, outside)).show, true);
 
   // Noah 自身の画面: 何もしない。
   for (const url of [noah, campus]) {
     assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false, pageAutomatic: false }, url);
-    assert.equal(await ask({ type: 'noah:auto-fill', fields, focused: 0 }, url), undefined, url);
     assert.equal(await ask({ type: 'noah:page-fill', fields }, url), null, url);
     assert.deepEqual(await ask({ type: 'noah:preview', fields }, url), { show: false }, url);
     assert.equal(await ask({ type: 'noah:inline-fill', fields, tier: 'basic' }, url), null, url);

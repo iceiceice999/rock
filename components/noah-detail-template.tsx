@@ -13,6 +13,9 @@ import type { NoahPinVideo } from '@/lib/noah-pin-video';
 import type { NoahPin } from '@/lib/noah-pin-scene';
 import styles from './noah-project-detail.module.css';
 import NoahRelatedPublicAgents from './noah-related-public-agents';
+import NoahAppIcon from './noah-app-icon';
+import { noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
+import overview from './noah-detail-overview.module.css';
 
 function DetailFeedback({ id }: { id: string }) {
   const { t } = useNoahLocale();
@@ -42,14 +45,14 @@ function DetailFeedback({ id }: { id: string }) {
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, related, relatedId, documentation,
+  breadcrumb, media, related, relatedId, documentation, topic,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
   /** summary が訳の時の、提供者が書いた元の説明。「自動翻訳 · 原文」を開くと読める（spec-74: 提供者の文を、いつでも読めるように）。 */
   original?: string; action?: ReactNode; children?: ReactNode;
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; pin?: NoahPin; assignedVideo?: NoahPinVideo; mediaId?: string;
-  category?: string; privateAgent?: boolean; previewOnly?: boolean;
+  category?: string; privateAgent?: boolean; previewOnly?: boolean; topic?: NoahPinTopic;
   icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
   breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; relatedId?: string; documentation?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
@@ -61,7 +64,9 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
-  const relatedContent = related ?? (!privateAgent ? <NoahRelatedPublicAgents currentId={relatedId ?? feedbackId ?? id} /> : null);
+  // Private Agent names, plans and version data stay in the main column. The
+  // related rail reads the same public catalog without sending the private ID.
+  const relatedContent = related ?? <NoahRelatedPublicAgents currentId={relatedId ?? feedbackId ?? (privateAgent ? '' : id)} />;
   // 成人向け・顔の差し替えの Agent は、「18 歳以上です」と答えた人にだけ見せる。自分の Agent は対象外。
   const adultAllowed = useNoahAdultAllowed();
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
@@ -80,7 +85,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
     </section>
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
+      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={topic ?? noahPinTopic(name, artSummary ?? summary ?? '')} className={overview.appMark} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
         <div className={styles.templateAction}>{action || <button className={styles.primary} onClick={() => {
           if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
         }}>{t('利用条件を見る')}</button>}</div>

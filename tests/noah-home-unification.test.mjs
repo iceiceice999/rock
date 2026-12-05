@@ -46,7 +46,10 @@ void test('old discovery URLs keep queries, repeated filters, category and ancho
     assert.equal(response.status, 308);
     const target = new URL(response.headers.get('location'));
     assert.equal(target.pathname, '/noah');
-    assert.equal(target.search, new URL('https://' + host + '/noah/explore' + suffix).search);
+    assert.equal(target.searchParams.get('view'), 'discover');
+    const original = new URL('https://' + host + '/noah/explore' + suffix);
+    original.searchParams.set('view', 'discover');
+    assert.equal(target.search, original.search);
     assert.equal(target.hash, '#noah-collection');
     assert.equal((await app.fetch(new Request(target))).status, 200);
   }
@@ -100,6 +103,11 @@ void test('the common header shows Agent search on logo home and discovery only'
     ['/noah', '', 'landing'],
     ['/noah', '?view=discover', 'discover'],
     ['/noah', '?q=資料', 'discover'],
+    ['/noah', '?collectionSource=noah', 'discover'],
+    ['/noah', '?collectionTopic=work', 'discover'],
+    ['/noah', '?tab=catalog', 'discover'],
+    ['/noah', '?tab=ready', 'discover'],
+    ['/noah', '?tab=tools&view=discover', undefined],
     ['/noah/public', '', undefined],
     ['/noah/manage/connections', '', undefined],
     ['/noah/discover/agent', '', undefined],

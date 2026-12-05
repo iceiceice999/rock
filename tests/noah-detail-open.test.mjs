@@ -39,6 +39,6 @@ void test('雛形は、どの Agent の詳細でも同じく開いて始まる�
   for (const file of readdirSync(new URL('../components/', import.meta.url)).filter((name) => /^noah-.*\.tsx$/.test(name))) {
     const source = readFileSync(new URL(`../components/${file}`, import.meta.url), 'utf8');
     if (!source.includes('NoahDetailTemplate')) continue;
-    assert.doesNotMatch(source, /<NoahDetailTemplate[^>]*\bexpanded=/s, file);
+    assert.doesNotMatch(source, /<NoahDetailTemplate[^>]*\s+expanded\s*=/s, file);
   }
 });

@@ -1,16 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import NoahAppIcon from './noah-app-icon';
 import NoahDetailTemplate from './noah-detail-template';
 import overview from './noah-detail-overview.module.css';
 import plain from './noah-detail-plain.module.css';
 import styles from './noah-project-detail.module.css';
-import type { NoahPinTopic } from '@/lib/noah-pins';
 
 type Workspace = { id: string; label: string; content: ReactNode; fragmentKey?: string };
 type Props = Omit<ComponentProps<typeof NoahDetailTemplate>, 'requestForm' | 'facts' | 'explain'> & {
-  topic?: NoahPinTopic;
   facts: readonly string[];
   example?: string;
   uses?: readonly { name: string; description: string }[];
@@ -20,7 +17,7 @@ type Props = Omit<ComponentProps<typeof NoahDetailTemplate>, 'requestForm' | 'fa
 };
 
 export default function NoahGuidedDetail({
-  topic, facts, example, intro, uses, steps, safety, workspace, children, ...detail
+  facts, example, intro, uses, steps, safety, workspace, children, ...detail
 }: Props) {
   const [open, setOpen] = useState(false);
   const section = useRef<HTMLDivElement>(null);
@@ -64,7 +61,6 @@ export default function NoahGuidedDetail({
   }
 
   return <NoahDetailTemplate {...detail}
-    icon={detail.icon ?? <NoahAppIcon name={detail.name} topic={topic} className={overview.appMark} />}
     action={workspace ? <button type="button" className={styles.primary} aria-expanded={open} aria-controls={workspace.id} onClick={openWorkspace}>{workspace.label}</button> : detail.action}
     facts={facts.length > 0 && <ul aria-label="利用条件">{facts.map(fact => <li key={fact}>{fact}</li>)}</ul>}
     intro={<>{intro}{example && <section className={overview.starter} aria-label="依頼例">
