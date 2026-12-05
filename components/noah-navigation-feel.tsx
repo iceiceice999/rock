@@ -8,6 +8,7 @@ import {
   noahCanGoBack, noahIsEditing, noahNeedsOwnBackSwipe, noahShortcutFor, noahShouldAnimateEnter,
 } from '@/lib/noah-back-navigation';
 import { useNoahLocale } from './noah-locale';
+import { requestNoahGlobalSearch } from './noah-global-search';
 import styles from './noah-navigation-feel.module.css';
 
 type Props = {
@@ -49,7 +50,7 @@ function focusSearch() {
   const visible = inputs.find(input => input.getClientRects().length > 0);
   if (visible) { visible.focus(); visible.select(); return; }
   const panel = document.querySelector<HTMLElement>('header search[popover]');
-  if (!panel) return;
+  if (!panel) { requestNoahGlobalSearch(); return; }
   try { panel.showPopover(); } catch { /* Already open or unsupported. */ }
   requestAnimationFrame(() => panel.querySelector<HTMLInputElement>('input[name="q"]')?.focus());
 }

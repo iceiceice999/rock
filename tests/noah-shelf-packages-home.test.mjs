@@ -285,12 +285,18 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   const none = await view(true, [agent(1), agent(2), agent(3)], { mobileHome: true });
   assert.ok(!none.text.includes('PACKAGE ROW') && !none.text.includes('PACKAGE PAGE'), none.text.slice(0, 160));
 
-  // PC: 一覧の上（格子の中には入れない）。main の店の表（NoahStorefront。検索も絞り込みもしていないホーム）がある時は、
-  // 相棒の案内の代わりに店の表が先に出て、パッケージの列はその次・一覧の上に入る（店の表は、この試験の台では何も描かない）。
+  // 旧ホームの PC 表示も、列は一覧の上（格子の中には入れない）。
   const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)), { mobileHome: true });
   assert.ok(at(pc.text, 'PACKAGE ROW') >= 0 && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 1'), pc.text.slice(0, 160));
   assert.equal(slot(pc.home).length, 0);
   assert.ok(!pc.text.includes('PACKAGE PAGE'));
+
+  // 正規の Discover ホーム: PC は街角アンケートの後、最初の Agent の直前。スマホでは列を重ねない。
+  const discoverPc = await view(false, [agent(1), agent(2)], { mobileHome: true, view: 'discover' });
+  assert.ok(at(discoverPc.text, 'PACKAGE ROW') >= 0 && at(discoverPc.text, 'PACKAGE ROW') < at(discoverPc.text, 'Agent 1'), discoverPc.text.slice(0, 160));
+  assert.equal(slot(discoverPc.home).length, 0);
+  const discoverPhone = await view(true, [agent(1), agent(2)], { mobileHome: true, view: 'discover' });
+  assert.ok(!discoverPhone.text.includes('PACKAGE ROW') && !discoverPhone.text.includes('PACKAGE PAGE'), discoverPhone.text.slice(0, 160));
 
   // 1 枚ずつの並び: 願いの入口 → パッケージ → 単発の Agent。一覧の上にも格子にも置かない。並びの中で絞った時は出さない。
   const deck = await view(true, [agent(1)]);
@@ -299,7 +305,7 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   assert.ok(!deck.text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
   await deck.home.click('仕事');
   assert.ok(!deck.home.text().includes('PACKAGE PAGE'), '並びの中で絞った時は出さない');
-  for (const { ui } of [five, four, none, pc, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
+  for (const { ui } of [five, four, none, pc, discoverPc, discoverPhone, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
 });
 
 void test('ホームの列（スマホの並びの 1 枚）: 真ん中に置く印を付け、読めない・載る物が無い時は、並びから外すよう知らせる', async () => {

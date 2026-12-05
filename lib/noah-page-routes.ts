@@ -20,8 +20,9 @@ export function noahExternalToolId(id: string) {
 export function noahHomeView(params: Pick<URLSearchParams, 'get'>) {
   const tab = params.get('tab');
   if (tab === 'tools') return undefined;
-  const filter = ['q', 'collectionQuery', 'collectionSource', 'collectionTopic'].some(key => params.get(key)?.trim());
-  return params.get('view') === 'discover' || filter || tab === 'catalog' || tab === 'ready' ? 'discover' : 'landing';
+  // The public home is the discover collection. `?view=discover` remains a
+  // compatible shared URL, while an unadorned `/noah` is now canonical.
+  return 'discover';
 }
 
 export const NOAH_EXPLORE_TABS = ['ready', 'catalog', 'tools'] as const;

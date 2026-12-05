@@ -329,7 +329,8 @@ export function screen(options = {}) {
       /** その欄の値を変える（input・textarea・select）。 */
       async change(node, value) {
         if (!node?.props.onChange) throw Error('値を変えられる要素がありません');
-        node.props.onChange({ target: { value } });
+        const field = { value };
+        node.props.onChange({ target: field, currentTarget: field });
         render();
         await flush();
       },

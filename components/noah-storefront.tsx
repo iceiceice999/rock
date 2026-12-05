@@ -92,10 +92,10 @@ function Pricing() {
   </section>;
 }
 
-function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onChoose: (filter: NoahProblemFilter) => void }) {
+function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onChoose?: (filter: NoahProblemFilter) => void }) {
   const { t } = useNoahLocale();
   function select(event: MouseEvent<HTMLAnchorElement>, filter: NoahProblemFilter) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!onChoose || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onChoose(filter);
   }
@@ -129,7 +129,7 @@ function AgentShelf({ id, title, cards, portrait, params }: { id: string; title:
 export default function NoahStorefront({ cards, params, onChoose }: {
   cards: readonly NoahAgentCard[];
   params: Record<string, string>;
-  onChoose: (filter: NoahProblemFilter) => void;
+  onChoose?: (filter: NoahProblemFilter) => void;
 }) {
   const identities = new Set<string>();
   const unique = cards.filter(card => { const id = card.feedbackId ?? card.id; if (identities.has(id)) return false; identities.add(id); return true; });

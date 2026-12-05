@@ -3,22 +3,24 @@ import assert from 'node:assert/strict';
 import * as surface from '../lib/noah-surface.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
-void test('header Agent search keeps its filters and the wish field opens a separate result', async () => {
+void test('header search opens one catalog-wide search and legacy wish links still work', async () => {
   for (const source of [undefined,'noah','github','']) {
     const pushed=[];
     const ui=screen({
       search: source ? `?collectionSource=${source}` : '?view=discover',
       modules: {'next/navigation': {usePathname: () => '/noah', useRouter: () => ({push: href => pushed.push(href)})}, '@/lib/noah-surface': surface},
-      hostElement: (tag, props) => tag === 'input' && props.name === 'q' ? { value: 'BeevR' } : null,
     });
     const shell=ui.mount('components/noah-shell.tsx',{mode:'public',children:null});
     assert.equal(shell.find('header')[0].props['data-noah-view'], 'discover');
-    await shell.submit(shell.find('form').find(node => node.props.action === '/noah'));
+    await shell.press(shell.find('button').find(node => node.props['aria-label'] === '検索'));
+    const search = shell.find('input').find(node => node.props.name === 'q');
+    await shell.change(search, 'BeevR');
+    await shell.submit(shell.find('form').find(node => shell.nodes(node).some(child => child.props.name === 'q')));
     const discovery = new URL(ui.visits.at(-1), 'https://avoado.si');
     assert.equal(discovery.pathname, '/noah');
     assert.equal(discovery.searchParams.get('view'), 'discover');
     assert.equal(discovery.searchParams.get('q'), 'BeevR');
-    assert.equal(discovery.searchParams.get('collectionSource'), source || null);
+    assert.equal(discovery.searchParams.get('collectionSource'), null);
     const hero=ui.mount('components/noah-wish-home.tsx#NoahWishHero',{});
     const [input]=hero.find('input').filter(node=>node.props.id==='noah-wish-input');
     await hero.change(input,'BeevR');
