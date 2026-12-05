@@ -936,48 +936,18 @@ void test('hosted Akira demo seeds one approved 300 yen offer and connects its b
   assert.equal(f.stripe.calls.length, 0);
 });
 
-void test('avoado.si Akira checkout works with a standalone Nöah account and ignores gateway identity', async t => {
+void test('public Akira demo fails closed while eSIM verification is unconfigured', async t => {
   const f = await setup(t);
   const { AKIRA_DEMO_ORIGIN, seedAkiraDemo } = await import('../lib/sky-akira-demo.ts');
-  const { rockstarPasswordStore } = await import('../lib/rockstar-password.ts');
-  const { noahAccountLoginHref } = await import('../lib/noah-navigation.ts');
-  const packageKey = await seedAkiraDemo(f.db);
-  const detail = '/noah?package=' + encodeURIComponent(packageKey);
-  const signIn = new URL(noahAccountLoginHref(detail), AKIRA_DEMO_ORIGIN);
-  assert.equal(signIn.pathname, '/noah/account/login');
   const { mainPageStatus } = await import('../services/sky-web/main-page-policy.mjs');
-  assert.equal(mainPageStatus(signIn.pathname), 200);
-  assert.equal(mainPageStatus('/noah/account'), 410);
-  assert.equal(signIn.searchParams.get('accountOnly'), '1');
-  assert.equal(signIn.searchParams.get('returnTo'), detail);
-  const origin = AKIRA_DEMO_ORIGIN;
-  const options = { SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: 'fedcba9876543210'.repeat(4) };
-  const request = (path, input, headers) => new Request(origin + path, {
-    method: 'POST', headers: { origin, 'content-type': 'application/json', ...headers }, body: JSON.stringify(input),
-  });
-  const call = (action, input, headers = {}) => handleSkyCommerce(request('/api/sky/commerce/' + action, input, headers), action, f.db, options, f.stripe.fetcher);
-  const input = { packageKey, offerRevision: 1 };
-  assert.equal((await call('checkout', input, { 'oai-authenticated-user-id': 'gateway-only', 'x-dispatched-app': 'site---fixture' })).status, 401);
-  async function account(handle) {
-    const password = 'Independent_Noah_Fixture_042';
-    const credentials = { action: 'password', mode: 'signup', handle, password };
-    const passwords = rockstarPasswordStore(f.db);
-    const endpoint = '/api/os/access?accountOnly=1';
-    await passwords.enroll(request(endpoint, credentials), credentials, null);
-    const login = { ...credentials, mode: 'login' };
-    return (await passwords.login(request(endpoint, login), login, null)).cookie.split(';')[0];
-  }
-  const cookie = await account('akira_native_fixture');
-  const checkout = await call('checkout', input, { cookie });
-  assert.equal(checkout.status, 200);
-  const { orderId } = await checkout.json();
-  const crossAccount = await call('reconcile', { orderId }, { cookie: await account('akira_other_fixture') });
-  assert.equal(crossAccount.status, 404);
-  assert.equal(f.order(orderId).status, 'pending');
-  const purchase = await call('reconcile', { orderId }, { cookie });
-  assert.equal(purchase.status, 200);
-  assert.equal((await purchase.json()).purchase.connected, true);
-  assert.equal(f.order(orderId).status, 'paid');
-  assert.equal(f.order(orderId).amount_minor, 300);
-  assert.equal(f.stripe.calls.length, 0);
+  assert.equal(mainPageStatus('/noah/account/login'), 410);
+  const packageKey = await seedAkiraDemo(f.db);
+  const runtime = { SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: 'fedcba9876543210'.repeat(4) };
+  const response = await handleSkyCommerce(new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/checkout', {
+    method: 'POST', headers: { origin: AKIRA_DEMO_ORIGIN, 'content-type': 'application/json' },
+    body: JSON.stringify({ packageKey, offerRevision: 1 }),
+  }), 'checkout', f.db, runtime, f.stripe.fetcher);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'akira_esim_unavailable');
+  assert.deepEqual(f.stripe.calls, []);
 });

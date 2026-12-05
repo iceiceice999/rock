@@ -5,10 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { accountReturnNavigation } from '@/lib/eve-noah-navigation';
 import NoahLoading from './noah-loading';
 import { noahHaptic } from '@/lib/noah-haptics';
-import { noahAccountLoginHref, noahReturnPath } from '@/lib/noah-navigation';
+import { noahReturnPath } from '@/lib/noah-navigation';
 /* oxlint-disable next/no-html-link-for-pages -- Legacy identity recovery uses top-level navigation. */
 /* oxlint-disable next/no-img-element -- Existing static company mark. */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createPasskey, getPasskeyAssertion } from '@/lib/passkey-browser';
 import { resetAccountHandoffs } from '@/lib/account-handoff';
@@ -17,8 +17,8 @@ import styles from './rockstar-account.module.css';
 type Mode = 'signup' | 'add' | 'recover' | 'login';
 type Kind = 'password' | 'passkey';
 type Access = { signedIn: boolean; method?: string; recoveryConfigured?: boolean; passwordLogin?: { handle: string } | null; credentials?: { id: string; label: string; createdAt: number }[] };
-async function post<T = Record<string, unknown>>(input: unknown, endpoint: string): Promise<T> {
-  const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+async function post<T = Record<string, unknown>>(input: unknown): Promise<T> {
+  const response = await fetch('/api/os/access', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
   const result = await response.json() as T & { error?: string };
   if (!response.ok) throw new Error(result.error || 'AUTH_UNAVAILABLE');
   return result;
@@ -40,20 +40,18 @@ function message(value: unknown) {
   };
   return messages[code] || (code.includes('CHALLENGE') ? '確認が期限切れか、使用済みです。最初からやり直してください。' : '認証を完了できませんでした。入力と通信状態を確認してお試しください。');
 }
-export default function RockstarAccount({ service = 'os', nativeOnly = false }: { service?: 'os' | 'noah'; nativeOnly?: boolean } = {}) {
+export default function RockstarAccount({ service = 'os' }: { service?: 'os' | 'noah' } = {}) {
   const {t}=useNoahLocale();
 
   const params = useSearchParams();
   const query = params.toString();
   const noah = service === 'noah';
-  const accountOnly = noah && (nativeOnly || params.get('accountOnly') === '1');
-  const accessEndpoint = accountOnly ? '/api/os/access?accountOnly=1' : '/api/os/access';
   const returnNavigation = noah ? { href: noahReturnPath(params.get('returnTo') ?? '/noah/profile'), label: 'Noahへ戻る' } : accountReturnNavigation(query);
-  const accountPath = accountOnly ? noahAccountLoginHref(returnNavigation.href) : noah ? `/noah/account?${new URLSearchParams({ returnTo: returnNavigation.href })}` : '/account';
+  const accountPath = noah ? `/noah/account?${new URLSearchParams({ returnTo: returnNavigation.href })}` : '/account';
   const [access, setAccess] = useState<Access | null>(null);
   const [mode, setMode] = useState<Mode>(noah || params.get('mode') === 'login' ? 'login' : 'signup');
   const [kind, setKind] = useState<Kind>('password');
-  const [choosing, setChoosing] = useState(noah && !nativeOnly && params.get('mode') !== 'login');
+  const [choosing, setChoosing] = useState(noah && params.get('mode') !== 'login');
   const [handle, setHandle] = useState('');
   const [secret, setSecret] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -65,19 +63,19 @@ export default function RockstarAccount({ service = 'os', nativeOnly = false }: 
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [complete, setComplete] = useState(false);
-  const refresh = useCallback(async () => {
-    const response = await fetch(accessEndpoint, { cache: 'no-store', credentials: 'same-origin' });
+  async function refresh() {
+    const response = await fetch('/api/os/access', { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) throw new Error('AUTH_UNAVAILABLE');
     const value = await response.json() as Access;
     setSupported(typeof window.PublicKeyCredential !== 'undefined' && window.isSecureContext);
     setAccess(value);
     if (value.signedIn) setMode('add');
     if (value.passwordLogin) setHandle(value.passwordLogin.handle);
-  }, [accessEndpoint]);
+  }
   useEffect(() => {
     const timer = window.setTimeout(() => { void refresh().catch(() => setError('接続を確認できません。ページを更新してください。')); }, 0);
     return () => window.clearTimeout(timer);
-  }, [refresh]);
+  }, []);
   const signedIn = access?.signedIn === true;
   const showChoices = choosing && !signedIn;
   const configured = Boolean(access?.passwordLogin);
@@ -89,11 +87,11 @@ export default function RockstarAccount({ service = 'os', nativeOnly = false }: 
     try {
       let result: { recoveryCode?: string | null };
       if (authKind === 'password') {
-        result = await post({ action: 'password', mode: authMode, handle, password: secret, ...(authMode === 'recover' ? { recoveryCode: recoveryInput.trim(), confirmRevoke } : {}) }, accessEndpoint);
+        result = await post({ action: 'password', mode: authMode, handle, password: secret, ...(authMode === 'recover' ? { recoveryCode: recoveryInput.trim(), confirmRevoke } : {}) });
       } else {
-        const options = await post<{ challengeId: string; publicKey: Record<string, unknown> }>({ action: 'options', mode: authMode, ...(authMode === 'recover' ? { recoveryCode: recoveryInput.trim(), confirmRevoke } : {}) }, accessEndpoint);
+        const options = await post<{ challengeId: string; publicKey: Record<string, unknown> }>({ action: 'options', mode: authMode, ...(authMode === 'recover' ? { recoveryCode: recoveryInput.trim(), confirmRevoke } : {}) });
         const credential = authMode === 'login' ? await getPasskeyAssertion(options.publicKey) : await createPasskey(options.publicKey);
-        result = await post({ action: 'verify', challengeId: options.challengeId, credential }, accessEndpoint);
+        result = await post({ action: 'verify', challengeId: options.challengeId, credential });
       }
       if (authMode === 'recover') resetAccountHandoffs(window.sessionStorage);
       if (noah) noahHaptic('success');
@@ -109,11 +107,11 @@ export default function RockstarAccount({ service = 'os', nativeOnly = false }: 
   async function logout() {
     setBusy(true); setError('');
     try {
-      const response = await fetch(accessEndpoint, { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch('/api/os/access', { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) throw new Error('AUTH_UNAVAILABLE');
       const result = await response.json() as { gatewaySignout?: boolean };
       resetAccountHandoffs(window.sessionStorage);
-      window.location.assign(!accountOnly && result.gatewaySignout ? `/signout-with-chatgpt?return_to=${encodeURIComponent(accountPath)}` : accountPath);
+      window.location.assign(result.gatewaySignout ? `/signout-with-chatgpt?return_to=${encodeURIComponent(accountPath)}` : accountPath);
     } catch (value) { setError(message(value)); setBusy(false); }
   }
   function change(nextMode: Mode, nextKind = kind) { setMode(nextMode); setKind(nextKind); setError(''); setComplete(false); setSecret(''); setConfirmation(''); }
@@ -124,7 +122,7 @@ export default function RockstarAccount({ service = 'os', nativeOnly = false }: 
   function returnToNoah() { window.location.replace(returnNavigation.href); }
   async function revoke(id: string) {
     setBusy(true); setError('');
-    try { await post({ action: 'revokeCredential', id }, accessEndpoint); await refresh(); }
+    try { await post({ action: 'revokeCredential', id }); await refresh(); }
     catch (value) { setError(message(value)); }
     finally { setBusy(false); }
   }
@@ -168,7 +166,7 @@ export default function RockstarAccount({ service = 'os', nativeOnly = false }: 
       </div>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
       {signedIn && !recoveryCode && <details className={styles.credentials}><summary>{noah ? t("ログイン方法の管理") : t("アカウントと端末の管理")}</summary><p>{t("パスキー：")}{access?.credentials?.length ?? 0}{t("個")}</p><ul>{access?.credentials?.map(c => <li key={c.id}><span>{c.label}<small>{new Date(c.createdAt).toLocaleDateString('ja-JP')} {t("登録")}</small></span><button disabled={busy || (access.credentials?.length ?? 0) < 2} onClick={() => void revoke(c.id)}>{t("解除")}</button></li>)}</ul><button disabled={busy} onClick={() => change('login', 'passkey')}>{t("パスキーで本人確認")}</button>{!noah && <p><Link href="/connect">{t("接続済みの端末を管理")}</Link></p>}</details>}
-      {!accountOnly && !signedIn && !recoveryCode && !showChoices && <details className={styles.credentials}><summary>{t(noah ? "ほかのログイン方法" : "以前のアカウントを使っていた方")}</summary><p>{t("既存アカウントでログイン後、同じデータへログイン方法を追加できます。")}</p><a href={`/signin-with-chatgpt?return_to=${encodeURIComponent(noah ? returnNavigation.href : accountPath)}`} target="_top">{t(noah ? "ChatGPTでログイン" : "以前のデータを引き継ぐ")}</a></details>}
+      {!signedIn && !recoveryCode && !showChoices && <details className={styles.credentials}><summary>{t(noah ? "ほかのログイン方法" : "以前のアカウントを使っていた方")}</summary><p>{t("既存アカウントでログイン後、同じデータへログイン方法を追加できます。")}</p><a href={`/signin-with-chatgpt?return_to=${encodeURIComponent(noah ? returnNavigation.href : accountPath)}`} target="_top">{t(noah ? "ChatGPTでログイン" : "以前のデータを引き継ぐ")}</a></details>}
     </section><p className={styles.footer}>{noah ? 'Noah · by avokado' : 'Noah・Eve · by avokado'}</p>
   </main>;
 }
