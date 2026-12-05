@@ -285,7 +285,7 @@ const GATES: Record<NoahGateId, { title: string; need: string; todo: string }> =
   G3: { title: '守り', need: '`npm run verify` が通る（CI）。守りの試験が tests/ で動いている。本番の Worker から、内部向けのアドレスを指す名前へ届かない事を 1 回確かめた。',
     todo: '本番の Worker から内部向けの名前（例 localhost・10.0.0.1）へ届かない事を 1 回確かめて gates.G3 に記入する（spec-86 の 10.3）。' },
   G4: { title: '巡回', need: '72 時間、人が触らずに動いた。合図の成功が 99% 以上（閉じていた回・失敗・記録の無い分は成功に数えない）。同じ接続先への握手が 1 時間に 1 回を越えた記録が 0。',
-    todo: '巡回を開けて 72 時間後に、Cloudflare の Workers Logs から noah-patrol-wake の記録を書き出して --wake-log で渡し、その間に配備・切り替え・鍵の変更をしていない事を untouched に、合否を gates.G4 に記入する。' },
+    todo: '巡回を開けて 72 時間後に、Cloudflare の Workers Logs から noah-patrol-wake の記録を書き出して --wake-log で渡し、その間に配備・切り替え・鍵の変更・取り込みをしていない事を untouched に、合否を gates.G4 に記入する。' },
   G5: { title: '窓口', need: '`/noah/help#bot` に、名乗り・何を読むか・取り下げと報告の宛先がある。取り下げの操作で、一覧・検索・詳細から消え、握手が止まる事を本番で 1 回確かめた。',
     todo: '審査者の画面で 1 件を取り下げ、一覧・検索・詳細・直リンク・公開の API・つないでいる人の依頼から消える事を確かめ、受付番号・理由・担当・返答・再掲載の承認を withdrawals に、合否を gates.G5 に記入する。' },
   G6: { title: '止め方', need: '切り替えを閉じると、一覧が審査者だけになり、新しい依頼が受け付けられない事を、本番で 1 回確かめた。',

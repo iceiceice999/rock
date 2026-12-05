@@ -77,7 +77,7 @@ npm run noah:launch:record -- --state=state.json --wake-log=wake.jsonl --entries
 G4 のほかの 2 つは、合図の記録だけでは決まらない。
 
 - **同じ接続先への握手が 1 時間に 1 回を越えた記録が 0。** 審査者の数の `launch.hostsProbedTwice`（`lib/noah-launch-status.ts`。読んだ時の直近 59 分だけを数える）を、72 時間の窓の中で読んだ物で決める。1 回でも 0 でなければ通らない。窓の中で 1 回も読んでいなければ「未」。窓の全部を覆うには、毎時読んで `--state` に渡す。
-- **人が触らずに動いた。** 窓の間に、配備・切り替え・鍵の変更をしていない事を、Sites の版の履歴と Worker の配備の履歴で確かめ、`untouched` に記入する。
+- **人が触らずに動いた。** 窓の間に、配備・切り替え・鍵の変更をしていない事を、Sites の版の履歴と Worker の配備の履歴で確かめ、`untouched` に記入する。運営の取り込み（[spec-97](spec-97-launch-ops.md) の 12 章。手元の巡回の結果を本番へ入れる操作）も、触った事に入る。取り込みも `noah_intake_checks.checked_at` を書く（`lib/noah-intake-import.ts`）ので、上の「同じ接続先への握手」の数にも入る（2026-12-05 に確かめた。この列に時刻を書くのは、巡回の握手と、この取り込みだけ）。
 
 **書き出し方（ノエルの番）。** 巡回を開けて 72 時間たったら、Cloudflare の画面で Worker `noah-patrol-wake` の Logs（`observability` は開けてある）から、その期間の `noah-wake` の行を JSON で書き出す。動いている間に `npx wrangler tail --config services/noah-patrol-wake/wrangler.jsonc --format json > wake.jsonl` で取ってもよい。残る日数には限りがあるので、72 時間が終わったら、その日のうちに書き出す。読める形は 3 つ（JSON の行・JSON の並び・JSON の 1 つの値の入れ子）。
 
@@ -118,17 +118,17 @@ G2 は、審査者の数（`GET /api/noah/intake?state=1`）の 3 つの数だ�
 
 当たった所を読む文（読むだけ）: `SELECT type, name FROM sqlite_master WHERE name LIKE 'noah_%' ORDER BY type, name`、`SELECT name FROM pragma_table_info('<表>')`。
 
-**migration ごとの種類**（`drizzle-main` の 0040〜0066。2026-12-04 に文を数えた）:
+**migration ごとの種類**（`drizzle-main` の 0040〜0067。0040〜0066 は 2026-12-04、0067 は 2026-12-05 に文を数えた。新しい migration を足した時は、この表にも足す）:
 
 | 種類 | migration | 途中で止まった時 |
 | --- | --- | --- |
-| `CREATE … IF NOT EXISTS` だけ | 0043〜0057、0060、0062〜0066（ローンチの 4 本 0044・0047・0048・0049 を含む） | B（配り直すだけ） |
+| `CREATE … IF NOT EXISTS` だけ | 0043〜0057、0060、0062〜0067（ローンチの 4 本 0044・0047・0048・0049 を含む。0067 はみんなの計算の 8 表と 13 索引） | B（配り直すだけ） |
 | 列を足す | 0040（4 列）、0061（5 列。5 列目の CHECK が `pin_json` を見るので、外すのは逆の順） | C |
 | `IF NOT EXISTS` の無い `CREATE` | 0040〜0042、0058（表と trigger）、0059 | C |
 
 **確かめた記録。** `tests/noah-migration-recovery.test.mjs`（3 本。手元の D1（Miniflare）と本物の drizzle の migrator）:
 
-- 出発点の印より後の 36 本（0031〜0066）に、2 文目で落ちる migration を混ぜて配ると、36 本の全部が戻り、台帳は出発点のまま、今ある行（仕事・帳簿）は残る。落ちる物を外して配り直すと、全部が 1 回で当たる（A）。
+- 出発点の印より後の全部（試験は journal から読む。2026-12-05 の main では 37 本、0031〜0067）に、2 文目で落ちる migration を混ぜて配ると、その全部が戻り、台帳は出発点のまま、今ある行（仕事・帳簿）は残る。落ちる物を外して配り直すと、全部が 1 回で当たる（A）。
 - 0044 の 16 文のうち 9 文目までを台帳に書かずに当てた DB に、配り直すと、きれいに当てた DB と同じ形になる（B）。
 - 0061 の 5 列のうち 2 列を台帳に書かずに足した DB に、配り直すと `duplicate column name: pin_json` で断られ、台帳は 0060 のまま、取り込んだ候補の行は残る。2 列が空な事を確かめ、逆の順に外して配り直すと、きれいに当てた DB と同じ形になる（C）。
 
@@ -176,3 +176,9 @@ G2 は、審査者の数（`GET /api/noah/intake?state=1`）の 3 つの数だ�
 - 巡回は、本番で一度も開けていない（`NOAH_PATROL_ENABLED` は閉、巡回の Worker は未配備）。G4 は、D5〜D7 の後に巡回を開けて、72 時間たってから数える。D1 の書き込みの上限（無料なら 1 日 10 万行）を確かめるまで、開けない。
 - G1 について: 12-04 02:00〜03:00 の監査（[audit-20261204.md](audit-20261204.md) の F の 1 と C-3）では、本番の詳細の「接続」が行き止まりで、一周が通らなかった。直しは PR #175 で main に入った（12-04 05:14）。本番への反映は、この記録を作った時点では確かめていない。
 - G3 の全体の verify: このブランチは、GitHub への push の権限が無い間に作ったので、CI は未（push の権限が戻った後に CI で）。手元で回した試験は PR の本文に書いた。
+
+2026-12-05 の追記（main `12699589` を取り込んだ時）:
+
+- migration の最後は `0067_noah_compute_pool`（PR #208。みんなの計算。`CREATE … IF NOT EXISTS` だけ）。記録は journal から読むので、「リポジトリの最後」は 0067（48 本）と出る。5 章の試験は、0067 まで当てて通った。
+- PR #211 は、毎日の確かめ（`scripts/noah-prod-keepalive.mjs`。休んでいる相手を 75 秒 × 2 回まで待ってから 1 回だけ頼む）と、task 146 の確かめ直しの記録だけを変えた。巡回・合図・切り替え・G1〜G7 の数え方は変えていない。毎日の確かめが書く「利用可能」は `noah_agent_availability` の表で、G4 の「同じ接続先への握手」が読む `noah_intake_checks.checked_at` は書かない。毎日の確かめの成否は、G4 の合図の成功にも数えない（別の仕事。3 章の 1 行だけを数える）。
+- G3 の全体の verify は、この枝を push して PR にした後の CI で見る（記録の `--fetch-ci`）。
