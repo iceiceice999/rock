@@ -5,6 +5,40 @@
 番号: 147〜152 は開いている PR が使おうとしている（3 章の終わり）。160 も使われていたら、空いている次の番号に変える。
 行番号: この文書の行番号は 12-04 04:26 の main の物です。main は速く動くので、行番号ではなく中身で探してください。
 
+## PR とマージ（2026-12-05 に更新）
+
+12-05 12:00 に git push が通るようになり、15 の節の枝を最新の main に合わせて push し、PR にしました。12:19〜13:00 はノエルの別の会話が、13:17 からはノエルの指示（「担当の枝の PR は、検査（verify・SPIDER・CodeQL）が全部通ったら自分で main にマージして」）で Claude が、マージしました。Claude のマージは、検査が全部通った head に、マージの直前に最新の main を取り込み（main から来た変更と追記型の文書のぶつかりだけ）、その形で入れています。
+
+| 節 | PR | 状態 |
+| --- | --- | --- |
+| 指示書（この文書） | [#218](https://github.com/iceiceice999/rock/pull/218) | マージ済み（別の会話） |
+| 4.1 Spider の Hugging Face の照合 | [#225](https://github.com/iceiceice999/rock/pull/225) | マージ済み（別の会話） |
+| 4.2 定期便 | [#230](https://github.com/iceiceice999/rock/pull/230) | マージ済み（Claude） |
+| 4.3 300 人の試行 | [#221](https://github.com/iceiceice999/rock/pull/221) | マージ済み（別の会話） |
+| 4.4 オフラインの送信待ち | [#231](https://github.com/iceiceice999/rock/pull/231) | マージ済み（Claude） |
+| 4.5 パッケージを先頭に（3.1 Eve の組み方） | [#236](https://github.com/iceiceice999/rock/pull/236) | マージ済み（Claude） |
+| 4.5 パッケージを先頭に（3.2 ホームの列） | [#239](https://github.com/iceiceice999/rock/pull/239) | {{S239}} |
+| 4.5 パッケージを先頭に（3.3 動かす） | [#240](https://github.com/iceiceice999/rock/pull/240) | {{S240}} |
+| 4.5 パッケージを先頭に（3.4 公開の準備） | [#241](https://github.com/iceiceice999/rock/pull/241) | {{S241}} |
+| 4.8 説明の札 | [#223](https://github.com/iceiceice999/rock/pull/223) | マージ済み（別の会話） |
+| 4.9 機器を直す Agent の最初の段 | [#220](https://github.com/iceiceice999/rock/pull/220) | マージ済み（別の会話） |
+| 4.10 仕事を取ってくる Agent と貢献の台帳 | [#234](https://github.com/iceiceice999/rock/pull/234) | マージ済み（Claude） |
+| 4.11 ファンドの見込みと PAPER の予測 | [#229](https://github.com/iceiceice999/rock/pull/229) | マージ済み（Claude） |
+| 4.12 家系図 | [#228](https://github.com/iceiceice999/rock/pull/228) | マージ済み（別の会話） |
+| 4.13 支援と計算量あたりの稼ぎ | [#233](https://github.com/iceiceice999/rock/pull/233) | マージ済み（Claude） |
+| 4.14「Apple で続ける」「Google で続ける」 | [#232](https://github.com/iceiceice999/rock/pull/232) | マージ済み（Claude） |
+| 4.16 の 1 番 収集が 0 件だった理由 | [#222](https://github.com/iceiceice999/rock/pull/222) | マージ済み（別の会話） |
+| 5 章 分類の誤り（成人の ADHD） | [#227](https://github.com/iceiceice999/rock/pull/227) | マージ済み（別の会話） |
+| 5 章 公開の判定の記録と巡回の数え方 | [#226](https://github.com/iceiceice999/rock/pull/226) | マージ済み（別の会話） |
+| main の検査の直し（動画のカードの名前） | [#235](https://github.com/iceiceice999/rock/pull/235) | マージ済み（Claude） |
+| main の検査の直し（SPIDER の作り物の鍵・main だけで落ちた試験 2 つ） | [#237](https://github.com/iceiceice999/rock/pull/237) | マージ済み（Claude） |
+
+- migration の順: main の 0067・0068 の後に、0070（#229、idx 49）・0071（#230、idx 50）・0069（#234、idx 51、when 4102444800044）の順で journal に入れました。名前の順と journal の順は違いますが、`scripts/check-web-schema.mjs` は SQL と journal の集合・idx が続く事・when が増える事だけを見ます。
+- Web の安全の記録: main で `components/noah-shell.tsx` や `services/sky-web/main-page-policy.mjs` などの入力が変わるたびに、D-2 の手順（`docs/noah/audit-20261204.md`）で記録し直しが要りました。`npm run web:security:record` は使っていません。
+- main だけで落ちる試験: 12-05 は、main の変更（`0d51f8f2`・`56d8c57c6`・`bb9736536`・`ffa76f865`・`7f838813b` など）の後に、main だけで落ちる試験が何度も出ました。main の verify は、Web の安全の記録が古いと `release:check` で先に止まり、`npm test` まで進まないので、main では見えにくい形でした。ノエルの答え（12-05 17:2x）により、これからは、main の変更の意図に合わせて Claude が試験を直し、PR 本文に何をなぜ直したかを書きます（試験を消す時だけ聞く）。
+- Sky MCP の ZIP: `f8212510` で、確かめを圧縮後のバイトでなく中身で比べる形になりました（zlib-ng と標準の zlib で圧縮後のバイトが違うため）。
+- 渡していない節は前と同じです（4.6・4.7・4.15・4.16 の 2 番から後）。
+
 ## 実行の状況（2026-12-04 10:30 JST に更新）
 
 ノエルの依頼（2026-12-04 04:42）「今noahに実装できるものは全部それぞれ違う新しいチャットでopus最大で実装させて」を受けて、15 の節を、別々の Claude（Opus 5.5）の担当に 1 つずつ渡した。15 の担当は全部、手元の枝に commit し、手元の確かめを終えた。ただし、このセッションからは GitHub へ push できなかった（04:58〜09:44 は 403「Claude doesn't have GitHub access to iceiceice999/rock for your organization」、09:46 からは 503「credential service temporarily unavailable」）。そのため、どの枝もまだ PR になっていない。push の代わりの方法（API で枝を作るなど）は使っていない。各枝の PR の本文は、担当が作業用のマシンの `/home/claude/out/pr-bodies/` に書いた。同じ節を重ねて始めないでください。
