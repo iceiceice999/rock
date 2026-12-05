@@ -51,9 +51,6 @@
 
 .panel { min-width: 0; }
 
-.profileCloud { margin-block: clamp(34px, 6vw, 64px) 30px; scroll-margin-top: 88px; }
-.profileCloud .heading h2 { margin: 0; font-size: clamp(19px, 3vw, 25px); }
-
 .usage {
   margin: 0 auto 16px;
   max-width: 1050px;

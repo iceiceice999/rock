@@ -1,6 +1,6 @@
 'use client';
 import { noahSignInHref } from '@/lib/noah-navigation';
-import { NOAH_PROFILE_DATA_HREF, noahManagementHref } from '@/lib/noah-management-routes';
+import { NOAH_PROFILE_DATA_HREF, NOAH_USAGE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -22,7 +22,7 @@ import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
-export default function NoahProfile({ fromCompanion = false, cloud, ownerNavigation }: { fromCompanion?: boolean; cloud?: ReactNode; ownerNavigation?: ReactNode } = {}){
+export default function NoahProfile({ fromCompanion = false, ownerNavigation }: { fromCompanion?: boolean; ownerNavigation?: ReactNode } = {}){
   const { t } = useNoahLocale();
   const surface = useNoahSurface();
   const state = useNoahProfile();
@@ -58,7 +58,11 @@ export default function NoahProfile({ fromCompanion = false, cloud, ownerNavigat
     </div>}
     {state.profile && <AuthoredAgents key={state.profile.ownerScope}
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned} />}
-    {cloud}
+    <div className={styles.actions} id="profile-cloud">
+      <Link className={styles.profileAgentAction} href={NOAH_USAGE_HREF} prefetch={false}>
+        {t('利用状況・クラウド')}<ArrowUpRight size={16} aria-hidden="true" />
+      </Link>
+    </div>
     {ownerNavigation}
     {state.profile?.available && !state.profile.browserOwned && <NoahProfileShare key={`share:${state.profile.ownerScope}`}
       ownerScope={state.profile.ownerScope} profileRevision={state.profile.revision} />}
