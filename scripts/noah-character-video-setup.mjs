@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Agent のキャラクターの動画モデルを、本人の Mac に入れる道具（task 150）。
+ * Agent のキャラクターの動画モデルを、本人の Mac に入れる道具（task 170）。
  * 本人の指示（2026-12-04）「動画をいつでも作れる状態にしといてほしい」「もっと軽いやつ…蒸留された…すごい軽いモデル」。
  *
  * 入れる物（全部 work/runtime-state/noah-character-video/ の下。.gitignore 済み）:

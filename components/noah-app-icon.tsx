@@ -1,6 +1,6 @@
 'use client';
 import {
-  AudioLines, Blocks, BookOpen, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
+  AudioLines, Blocks, BookOpen, Bot, Boxes, BriefcaseBusiness, ChartNoAxesCombined,
   Clock3, Compass, Database, FilePenLine, Folder, GalleryVerticalEnd, GraduationCap,
   Landmark, Layers3, Leaf, Network, Presentation, ScanSearch, Terminal,
   type LucideIcon,
@@ -22,6 +22,7 @@ const topics: Record<NoahPinTopic, Mark> = {
   data: [Database, 'violet'],
   media: [AudioLines, 'rose'],
   words: [FilePenLine, 'coral'],
+  assist: [Bot, 'amber'],
   other: [Blocks, 'violet'],
 };
 const catalog: ReadonlyMap<string, Mark> = new Map<string, Mark>([
