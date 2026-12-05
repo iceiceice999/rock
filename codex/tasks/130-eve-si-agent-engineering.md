@@ -55,6 +55,10 @@ Noahのメニューの「Eve」がAgent Engineeringの作者画面。相談か�
 
 Eveの設計に用途を付け、自分用Agentの作成時に抽出・分類はGPT-OSS 20B、統合・計画はGPT-OSS 120Bを選ぶ。選定したモデルはAgent詳細・無料クラウドの実行・利用記録で確認できる。既に保存したAgentは20Bで再実行できる。[実装](https://github.com/iceiceice999/rock/commit/c3e55a4017)
 
-関連132試験で、設計の保存からモデルを固定した実行、異なるモデルの返答の拒否、120Bの利用量と記録を検証した。ローカルのChromeで390pxと1280pxのモデル表示を確認した（API応答は模擬）。`npm run verify` はWebセキュリティ実測の既存の証拠照合で停止した。
+関連137試験で、設計の保存からモデルを固定した実行、異なるモデルの返答の拒否、120Bの利用量と記録を検証した。ローカルのChromeで390pxと1280pxのモデル表示を確認した（API応答は模擬）。公開候補の `npm run build` とWebの公開条件チェックは通過。OpenSSL 3を使った `npm run verify` は、Skyのプロジェクト別ガイドに `noah-ios-autofill` がないため停止した。
 
-公開には無料クラウドWorkerへの反映、最新mainとSites保存版のtree照合、公開後の `noah:prod:check` が残る。mainには別件の未適用D1 migration 0071が含まれる。Sitesの公開で自動適用されるため、公開には本人の適用許可が必要。
+本人が定期便の本番D1 migration 0071を許可した後、Sites 329を公開した。GitHub main `8923d677cbbf56dbf9b864c146e05898d1b5c732` とSitesソース `e55bcdc1dacb27a473c2d340b70bff3efb2ae9fb` のtreeは `b24d8b1dcd97aa0f236263d65cc0e578bd254308` で一致。公開時の配備IDは `appgdep_6b13a962e7d08191b7972868b8caf056`。
+
+公開後、Cloudflareの実モデルで応答形式を確認し、無料クラウドWorkerにJSON Schemaと用途省略時の判定を追加した。Worker版 `b6b40961-4ad8-44b3-a85c-9e40d65df663`、[実装](https://github.com/iceiceice999/rock/commit/05633b3597)。補正後の関連61試験が通り、架空の抽出・計画の本番相談はどちらもHTTP 200で各用途を返した。本番の本人データを使ったAgentの作成・実行は未確認。
+
+`npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/avokdo-eve-prod-check` を実行。62経路を390px・1280pxと本人セッションの有無で測り、はみ出し・44px未満の操作・画面エラー・404はすべて0。端末比較、受入16項目、接続の一周は通過し、受入の接続・ボード・登録情報は片付けた。API確認は別機能の `/api/tools/license/claim` が503のため全体では未合格。共有の相談URLに限った画面確認は4条件すべて通過。
