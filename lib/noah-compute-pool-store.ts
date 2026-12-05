@@ -2,6 +2,7 @@ import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import {
   POOL_SYSTEM,
   jstDayKey,
+  jstMonthEnd,
   jstMonthStart,
   poolAdmits,
   type PoolConfig,
@@ -56,6 +57,7 @@ type ReturnedRun = {
 };
 
 const DAY = 86_400_000;
+const CANARY_RETENTION_MS = 7 * DAY;
 type CompanyDeadlineClass = 'now' | 'morning' | 'day';
 type CompanyJobRequest = {
   requestId: string;
@@ -1243,7 +1245,7 @@ export function createComputePoolStore(
     // Finished known-answer lots are test records, not anybody's work: drop them after a week.
     const stale = `SELECT id FROM noah_compute_pool_jobs WHERE cohort=? AND canary=1 AND status<>'open' AND finished_at<=?
       ORDER BY finished_at,id LIMIT 200`;
-    const before = now - 7 * DAY;
+    const before = now - CANARY_RETENTION_MS;
     await db.batch([
       q(`DELETE FROM noah_compute_pool_runs WHERE job_id IN (${stale})`, cohort, before),
       q(`DELETE FROM noah_compute_pool_lots WHERE job_id IN (${stale})`, cohort, before),
@@ -1272,6 +1274,59 @@ export function createComputePoolStore(
     ).first<{ waitingLots: number; companyWaitingLots: number; verifiedLastHour: number; companyMintedLastDay: number }>();
     if (!rows) throw new Error('The pool measurements are unavailable.');
     return { ...rows, backlogDepth: rows.verifiedLastHour > 0 ? rows.waitingLots / rows.verifiedLastHour : null };
+  }
+
+  async function summary(owner: string, now: number) {
+    admit(owner);
+    const monthStart = jstMonthStart(now);
+    const monthEnd = jstMonthEnd(now);
+    // An older canary can be gone even though the device's lifetime count remains.
+    const canaryHistoryMayBeMissing = now - CANARY_RETENTION_MS >= monthStart;
+    const [points, earned, passed, devices] = await Promise.all([
+      ledger.balance(owner, now),
+      q(
+        `SELECT COALESCE(SUM(CASE WHEN created_at>=? THEN amount END),0) AS earnedThisMonth,
+                COALESCE(SUM(CASE WHEN created_at<? THEN amount END),0) AS earnedLastMonth
+          FROM noah_compute_point_ops
+          WHERE cohort=? AND owner_scope=? AND kind IN ('earn','mint')
+            AND created_at>=? AND created_at<?`,
+        monthStart, monthStart, cohort, owner, jstMonthStart(now, -1), monthEnd,
+      ).first<{ earnedThisMonth: number; earnedLastMonth: number }>(),
+      q(
+        `SELECT CASE WHEN ? AND
+          (SELECT COALESCE(sum(h.canary_total),0) FROM noah_compute_pool_hosts h
+            WHERE h.cohort=? AND h.owner_scope=?) >
+          (SELECT count(*) FROM noah_compute_pool_runs cr
+            JOIN noah_compute_pool_jobs cj ON cj.id=cr.job_id
+            WHERE cr.owner_scope=? AND cr.status='accepted' AND cj.cohort=? AND cj.canary=1)
+          THEN NULL ELSE count(*) END AS passedThisMonth
+          FROM noah_compute_pool_runs r
+          JOIN noah_compute_pool_lots l ON l.job_id=r.job_id AND l.seq=r.seq
+          JOIN noah_compute_pool_jobs j ON j.id=l.job_id
+          WHERE r.owner_scope=? AND r.status='accepted' AND j.cohort=?
+            AND l.status='verified' AND l.verified_at>=? AND l.verified_at<?`,
+        Number(canaryHistoryMayBeMissing), cohort, owner, owner, cohort,
+        owner, cohort, monthStart, monthEnd,
+      ).first<{ passedThisMonth: number | null }>(),
+      q(
+        `SELECT count(*) AS registered,
+                count(CASE WHEN h.last_claim_at>? THEN 1 END) AS active
+          FROM noah_compute_pool_hosts h
+          JOIN noah_compute_devices d ON d.id=h.device_id
+          WHERE h.cohort=? AND h.owner_scope=? AND d.owner_scope=h.owner_scope
+            AND d.mode='pool' AND d.stripe_account=h.cohort AND d.revoked_at IS NULL
+            AND d.consent_version=?`,
+        now - 5 * 60_000, cohort, owner, POOL_HOST_CONSENT,
+      ).first<{ registered: number; active: number }>(),
+    ]);
+    if (!earned || !passed || !devices) throw new Error('The pool summary is unavailable.');
+    return {
+      balance: points.total,
+      expiringThisMonth: points.expiringThisMonth,
+      ...earned,
+      ...passed,
+      devices,
+    };
   }
 
   async function status(owner: string, now: number, requestId?: string) {
@@ -1442,6 +1497,7 @@ export function createComputePoolStore(
     complete,
     judge,
     sweep,
+    summary,
     status,
   };
 }

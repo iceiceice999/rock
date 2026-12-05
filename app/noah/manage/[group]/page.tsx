@@ -17,6 +17,7 @@ import NoahFirstEarning from '@/components/noah-first-earning';
 import { SkyPurchases } from '@/components/sky-commerce';
 import NoahProfileUsage from '@/components/noah-profile-usage';
 import NoahAllowanceOverview from '@/components/noah-allowance-overview';
+import NoahPoolSummary from '@/components/noah-pool-summary';
 import NoahUsageDashboard from '@/components/noah-usage-dashboard';
 import SkyLinuxService from '@/components/sky-linux-service';
 import FreeCloudSettings from '@/app/sky/free-cloud/page';
@@ -65,6 +66,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
       const agent = value('agent') ?? '';
       return <>
         <NoahAllowanceOverview />
+        <NoahPoolSummary />
         <NoahWorkPage embedded management />
         <NoahProfileUsage />
         <NoahUsageDashboard key={`${scope}/${agent}`} initialScope={scope} agent={agent} management>

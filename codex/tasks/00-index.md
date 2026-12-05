@@ -195,7 +195,7 @@
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 🔶 会社口・公開入力の受付・利用者優先の配布を実装し、検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/180-wip)） |
 
-| 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 未着手 |
+| 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 🔶 本人の計算枠・月別の実数・端末数を実装し検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/181-wip)） |
 
 | 182 | [182-device-llm-lot.md](182-device-llm-lot.md) | 端末で動く LLM のロットを測り、試作する（一致・検算・速さと電力） | 未着手 |
 
