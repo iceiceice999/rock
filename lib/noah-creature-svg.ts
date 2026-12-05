@@ -136,6 +136,7 @@ function lookOf(phenotype: NoahPhenotype): Look {
 // ---------------------------------------------------------------------------
 
 const f = (x: number) => String(Math.round(x * 10) / 10);
+/** 外の線。ell と shape の extra に、ここにある属性（stroke・stroke-width など）を重ねて書かない。同じ属性を 2 回書くと、SVG を 1 枚の絵として開けない（検査が確かめる）。 */
 const OUT = `stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
 const ell = (cx: number, cy: number, rx: number, ry: number, fill: string, extra = '') => `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(Math.max(0.1, rx))}" ry="${f(Math.max(0.1, ry))}" fill="${fill}" ${OUT}${extra ? ` ${extra}` : ''}/>`;
 const blob = (cx: number, cy: number, rx: number, ry: number, fill: string, extra = '') => `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(Math.max(0.1, rx))}" ry="${f(Math.max(0.1, ry))}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`;
@@ -361,7 +362,7 @@ function drawFace(look: Look, frame: Frame, clip: string): string {
   const light = noahMixColor(look.headC, look.belly, 0.75);
   if (look.muzzle === 'flat') out += blob(hx, hy + r * 0.14, r * 0.72, r * 0.62, light) + blob(hx - 1.6, hy + r * 0.3, 1, 1.3, INK) + blob(hx + 1.6, hy + r * 0.3, 1, 1.3, INK) + line(`M${f(hx - 3.4)} ${f(hy + r * 0.5)}q3.4 2.6 6.8 0`);
   if (look.muzzle === 'snout') out += blob(hx, hy + r * 0.42, r * 0.44, r * 0.32, light) + `<path d="M${f(hx - 2.4)} ${f(hy + r * 0.26)}h4.8l-2.4 2.6z" fill="${INK}" ${OUT}/>` + line(`M${f(hx)} ${f(hy + r * 0.42)}v2.2m-3 0.6q3 2.4 6 0`);
-  if (look.muzzle === 'cow') out += ell(hx, hy + r * 0.44, r * 0.52, r * 0.3, noahMixColor(look.headAccent, WHITE, 0.25), 'stroke-width="1.6"') + blob(hx - r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + blob(hx + r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + line(`M${f(hx - 2.6)} ${f(hy + r * 0.6)}q2.6 1.6 5.2 0`, 1.3);
+  if (look.muzzle === 'cow') out += ell(hx, hy + r * 0.44, r * 0.52, r * 0.3, noahMixColor(look.headAccent, WHITE, 0.25)) + blob(hx - r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + blob(hx + r * 0.2, hy + r * 0.42, 1.4, 1.9, INK) + line(`M${f(hx - 2.6)} ${f(hy + r * 0.6)}q2.6 1.6 5.2 0`, 1.3);
   if (look.muzzle === 'long') out += ell(hx - r * 0.04, hy + r * 0.56, r * 0.5, r * 0.46, light) + blob(hx - r * 0.22, hy + r * 0.58, 1.5, 2, INK) + blob(hx + r * 0.16, hy + r * 0.58, 1.5, 2, INK);
   if (look.muzzle === 'pig') out += ell(hx, hy + r * 0.34, r * 0.36, r * 0.27, look.headAccent) + blob(hx - r * 0.13, hy + r * 0.34, 1.5, 2.2, INK) + blob(hx + r * 0.13, hy + r * 0.34, 1.5, 2.2, INK);
   if (look.muzzle === 'beak') out += shape(`M${f(hx - r * 0.24)} ${f(hy + r * 0.14)}L${f(hx + r * 0.24)} ${f(hy + r * 0.14)}L${f(hx)} ${f(hy + r * 0.6)}Z`, look.headAccent) + line(`M${f(hx - r * 0.2)} ${f(hy + r * 0.26)}h${f(r * 0.4)}`, 1.2);
@@ -378,8 +379,8 @@ function drawFace(look: Look, frame: Frame, clip: string): string {
     const x = hx + side * ex;
     if (look.eyes === 'dot') out += blob(x, ey, r * 0.1, r * 0.11, INK);
     if (look.eyes === 'round') out += blob(x, ey, r * 0.15, r * 0.17, INK) + blob(x - r * 0.05, ey - r * 0.06, r * 0.05, r * 0.05, WHITE);
-    if (look.eyes === 'big') out += ell(x, ey, r * 0.27, r * 0.27, WHITE, 'stroke-width="1.6"') + blob(x + side * -r * 0.03, ey + r * 0.02, r * 0.14, r * 0.15, INK) + blob(x - r * 0.06, ey - r * 0.06, r * 0.05, r * 0.05, WHITE);
-    if (look.eyes === 'slit') out += ell(x, ey, r * 0.18, r * 0.15, '#f4e36a', 'stroke-width="1.5"') + blob(x, ey, r * 0.045, r * 0.13, INK);
+    if (look.eyes === 'big') out += ell(x, ey, r * 0.27, r * 0.27, WHITE) + blob(x + side * -r * 0.03, ey + r * 0.02, r * 0.14, r * 0.15, INK) + blob(x - r * 0.06, ey - r * 0.06, r * 0.05, r * 0.05, WHITE);
+    if (look.eyes === 'slit') out += ell(x, ey, r * 0.18, r * 0.15, '#f4e36a') + blob(x, ey, r * 0.045, r * 0.13, INK);
   }
   return out;
 }
@@ -417,16 +418,16 @@ function drawWorn(gear: NoahGear, look: Look, frame: Frame, clip: string): strin
   }
   if (gear.medal) {
     const color = ['', '#c57a3d', '#c9ced6', '#f6c400'][gear.medal];
-    out += line(`M${f(medalAt[0] - 4)} ${f(medalAt[1] - 5)}L${f(medalAt[0])} ${f(medalAt[1] + 1)}L${f(medalAt[0] + 4)} ${f(medalAt[1] - 5)}`, 2.2, '#e5372d') + ell(medalAt[0], medalAt[1] + 3.5, 4.2, 4.2, color, 'stroke-width="1.8"');
+    out += line(`M${f(medalAt[0] - 4)} ${f(medalAt[1] - 5)}L${f(medalAt[0])} ${f(medalAt[1] + 1)}L${f(medalAt[0] + 4)} ${f(medalAt[1] - 5)}`, 2.2, '#e5372d') + ell(medalAt[0], medalAt[1] + 3.5, 4.2, 4.2, color);
   }
   if (gear.rank) {
     // はちまき。おでこに巻く（目より上）。2 段目からは、頭の右に結び目。3 段目は、金色で、真ん中に星。
     const color = ['', WHITE, '#e5372d', '#f6c400'][gear.rank];
     const y = hy - hry * 0.66, thick = Math.max(3, r * 0.19), kx = hx + hrx * 0.86, ky = y + 1.8;
     const band = `M${f(hx - hrx - 2)} ${f(y + 2.4)}Q${f(hx)} ${f(y - 3.2)} ${f(hx + hrx + 2)} ${f(y + 2.4)}`;
-    if (gear.rank >= 2) out += shape(`M${f(kx)} ${f(ky - 1.2)}l8.6 3.2l-1.7 3.1l-7.5 -2.5z`, color, 'stroke-width="1.6"') + shape(`M${f(kx - 0.8)} ${f(ky)}l4.4 8.4l-3.1 1l-3.5 -7.6z`, color, 'stroke-width="1.6"');
+    if (gear.rank >= 2) out += shape(`M${f(kx)} ${f(ky - 1.2)}l8.6 3.2l-1.7 3.1l-7.5 -2.5z`, color) + shape(`M${f(kx - 0.8)} ${f(ky)}l4.4 8.4l-3.1 1l-3.5 -7.6z`, color);
     out += `<g clip-path="url(#${clip})">${line(band, thick + 2.8)}${line(band, thick, color)}</g>`;
-    if (gear.rank >= 2) out += ell(kx, ky, 2.4, 2.4, color, 'stroke-width="1.6"');
+    if (gear.rank >= 2) out += ell(kx, ky, 2.4, 2.4, color);
     if (gear.rank === 3) out += `<path d="M${f(hx)} ${f(y - 3.6)}l1.1 2.2l2.4 .4l-1.8 1.7l.5 2.4l-2.2 -1.2l-2.2 1.2l.5 -2.4l-1.8 -1.7l2.4 -.4z" fill="#e5372d" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`;
   }
   return out;

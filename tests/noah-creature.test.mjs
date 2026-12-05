@@ -400,6 +400,34 @@ void test('絵: 同じ姿なら同じ SVG。数の欠けが無く、飾りは別
   assert.ok(noahCreatureGrowth(2) > noahCreatureGrowth(1) && noahCreatureGrowth(10) > noahCreatureGrowth(5) && noahCreatureGrowth(1000) <= 1);
 });
 
+void test('絵は、1 枚の SVG として開ける（1 つの札に、同じ属性を 2 回書かない）', () => {
+  // 同じ属性が 2 回あると、ブラウザは、ページの中に書いた SVG としては読む（1 回目だけを使う）。
+  // しかし、1 枚の絵（<img> や、絵のファイル）としては開けない。絵のセットの見本と、絵の書き出しで困る。
+  const book = noahGenomeBook();
+  const twice = (svg) => (svg.match(/<[a-zA-Z][^>]*>/gu) ?? []).filter((tag) => {
+    const names = [...tag.matchAll(/\s([a-zA-Z_:][-a-zA-Z0-9_:.]*)=/gu)].map((found) => found[1]);
+    return new Set(names).size !== names.length;
+  });
+  assert.deepEqual(twice('<svg><path d="M0 0" stroke-width="2.2" fill="red" stroke-width="1.6"/></svg>'), ['<path d="M0 0" stroke-width="2.2" fill="red" stroke-width="1.6"/>']);
+  const full = { rank: 3, medal: 3, scarf: 3, item: true, aura: 3, frame: 3 };
+  const roots = NOAH_SPECIES_LIST.map((kind) => rootOf(book, kind.id, {}));
+  for (const genome of roots) {
+    const phenotype = noahPhenotype(genome, book.lookup);
+    for (const svg of [noahCreatureSvg(phenotype), noahCreatureSvg(phenotype, { gear: full, label: `${phenotype.name}。1 代目` }), noahCreatureSvg(phenotype, { gear: { rank: 2, medal: 1 }, resting: true, background: false })]) assert.deepEqual(twice(svg), [], genome.ref);
+  }
+  // 色あいと印の全部と、でたらめな合体 100 回。
+  for (const tone of NOAH_TONES) for (const mark of NOAH_MARKS) assert.deepEqual(twice(noahCreatureSvg(noahPhenotype(rootOf(book, 'ushi', { tone: tone.id, mark: mark.id }, 'x'), book.lookup), { gear: full })), [], `${tone.id}/${mark.id}`);
+  const next = random(11);
+  const pool = [...roots];
+  for (let round = 0; round < 100; round += 1) {
+    const a = pool[Math.floor(next() * pool.length)], b = pool[Math.floor(next() * pool.length)];
+    if (a.ref === b.ref) continue;
+    const child = fuse(book, [[a, 1 + Math.floor(next() * 3)], [b, 1 + Math.floor(next() * 3)]]);
+    pool.push(child);
+    assert.deepEqual(twice(noahCreatureSvg(noahPhenotype(child, book.lookup), { gear: full })), [], child.ref);
+  }
+});
+
 void test('血すじの内訳: 何が何割かを、分数のまま出す。組み合わせただけの人は、血には入らず、組み合わせた人として残る', () => {
   const book = noahGenomeBook();
   const cow = rootOf(book, 'ushi'), bird = rootOf(book, 'inko'), fox = rootOf(book, 'kitsune');
