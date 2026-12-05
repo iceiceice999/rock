@@ -121,9 +121,9 @@ export function makeBrowserPoolApi(endpoint: string, deviceId: string, deviceTok
       body: JSON.stringify({ ...data, action, deviceId, deviceToken }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
     });
-    const reply = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!response.ok) {
-      const error = new Error(typeof reply.error === 'string' ? reply.error : '参加受付が停止しました。') as Error & { status?: number };
+    const reply = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!response.ok || !reply) {
+      const error = new Error(typeof reply?.error === 'string' ? reply.error : '参加受付が停止しました。') as Error & { status?: number };
       error.status = response.status;
       throw error;
     }
