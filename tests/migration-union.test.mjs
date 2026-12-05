@@ -265,7 +265,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0058_cloud_operations.sql', '0059_noah_agent_availability.sql', '0060_noah_first_earning.sql', '0061_noah_intake_pins.sql',
     '0062_noah_shared_compute.sql', '0063_noah_compute_subscriptions.sql', '0064_noah_eve_participant.sql',
     '0065_noah_compute_review_book.sql', '0066_noah_reward_scenarios.sql',
-    '0067_noah_compute_pool.sql',
+    '0067_noah_compute_pool.sql', '0068_noah_trial_reach.sql',
     '0069_noah_work_share.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');

@@ -19,6 +19,12 @@
 .reuseExplanation{margin-top:24px;font-size:1rem;line-height:1.8}
 .reuseExplanation summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
 .reuseExplanation p{margin:12px 0}
+.autofillHint {
+  margin: 0 0 16px;
+  color: var(--noah-theme-muted, #77717e);
+  font-size: 14px;
+  line-height: 1.6;
+}
 
 .homeLink {
   display: grid;
