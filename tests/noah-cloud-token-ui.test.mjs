@@ -21,8 +21,9 @@ void test('the built-in Agent shows the recorded example before anything is subm
   const ui = view();
   const thinking = ui.mount(component, { projectId, profile: 'thinking', providerFamilyId: null });
   await thinking.tick(0);
-  assert.match(thinking.text(), /1回のトークン消費の目安 · 2,191 トークン/);
-  assert.match(thinking.text(), /短い依頼の利用記録 · 入力 1,418・出力 773 トークン/);
+  assert.match(thinking.text(), /モデル消費 0 トークン/);
+  assert.match(thinking.text(), /考えや作業を1行ずつ書く/);
+  assert.doesNotMatch(thinking.text(), /Cloudflareのモデルに送信|2,191 トークン/);
   const memory = ui.mount(component, { projectId, profile: 'memory', providerFamilyId: null });
   await memory.tick(0);
   assert.match(memory.text(), /4,406 トークン/);
