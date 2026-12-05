@@ -24,7 +24,7 @@
   color: var(--tiger-fg);
 }
 
-.brand { font-size: 22px; letter-spacing: .02em; }
+.brand { font-size: 22px; letter-spacing: .02em; text-align: center; }
 
 .stage {
   position: relative;

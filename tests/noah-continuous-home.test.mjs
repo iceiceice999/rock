@@ -92,3 +92,49 @@ void test('compact tabs retain all as default and category changes reset the sou
   assert.equal(new URL(t.ui.calls.at(-1).url,'https://noah.test').searchParams.get('source'),'');
   assert.equal(t.home.find('button','おすすめ順').length,0,'sort is kept in the compact settings menu');
 });
+
+void test('recommended search uses interests and consented public usage across search filters', async t => {
+  const w = await world(t, Object.fromEntries([1, 2, 3, 4].map(i => [hostOf(i), mcpServer({ tools: [tool('lookup')] })])));
+  const entries = await readNoahDirectory({ db: w.f.db, listed: true, now: w.f.time });
+  const labels = [['Translate popular','基準'], ['Translate interest','言語'], ['Translate history','文章'], ['Write outside search','文章']];
+  for (const [index, entry] of entries.entries()) {
+    const [name, tag] = labels[index];
+    Object.assign(entry.card, { name, provider: name, topic: 'other', summary: '', summaryJa: '' });
+    entry.recommendationTags = [tag];
+    entry.createdAt = 100 - index;
+  }
+  const [popular, interest, history, outside] = entries.map(entry => entry.card.id);
+  const now = w.f.time();
+  w.f.sql.prepare('INSERT INTO noah_pin_stats(family_id,votes,hot,anchor_at,updated_at) VALUES(?,1,100,?,?)').run(popular, now, now);
+  w.f.sql.prepare("INSERT INTO noah_pin_rollups(id,day,started_at) VALUES('succeeded',?,?)").run(new Date(now).toISOString().slice(0, 10), now);
+  const subject = w.f.sql.prepare('INSERT INTO noah_feed_preferences(owner_id,kind,subject,created_at) VALUES(?,?,?,?)');
+  subject.run('viewer', 'interest', '言語', now);
+  subject.run('viewer', 'personalize', 'enabled', now);
+  const addWork = (id, owner, startedAt, state, cloud) => {
+    const iso = new Date(startedAt).toISOString();
+    w.f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,updated_at) VALUES(?,?,?,?)')
+      .run(id, owner, JSON.stringify({ createdAt: iso, noahRemote: { familyKey: outside, completedAt: now - 1, state, cloud } }), iso);
+  };
+  const read = async (owner, order = 'hot') => {
+    const handler = createNoahDirectoryApi({ ...w.as(owner).deps, directory: async () => entries });
+    const response = await handler(new Request('https://noah.test/api/noah/discover?q=translate&order=' + order));
+    assert.equal(response.status, 200);
+    return (await response.json()).items.map(item => item.id);
+  };
+  const baseline = await read('other');
+  assert.equal(baseline[0], popular);
+  addWork('before-consent', 'viewer', now - 10, 'returned');
+  assert.deepEqual(await read('viewer'), [interest, popular, history]);
+  w.f.sql.prepare('INSERT INTO noah_recommendation_settings(owner_id,revision,history_enabled,history_since,runtime,updated_at) VALUES(?,1,1,?,?,?)')
+    .run('viewer', now - 5, 'any', now);
+  w.f.sql.prepare("DELETE FROM noah_feed_preferences WHERE kind='interest'").run();
+  addWork('other-owner', 'other', now - 3, 'returned');
+  addWork('failed', 'viewer', now - 3, 'failed');
+  addWork('private', 'viewer', now - 3, 'returned', { personalAgentId: 'private-agent' });
+  assert.deepEqual(await read('viewer'), baseline);
+  addWork('after-consent', 'viewer', now - 3, 'returned');
+  assert.equal((await read('viewer'))[0], history);
+  assert.deepEqual(await read('viewer', 'new'), await read('other', 'new'));
+  w.f.sql.prepare('UPDATE noah_recommendation_settings SET history_since=? WHERE owner_id=?').run(now, 'viewer');
+  assert.deepEqual(await read('viewer'), baseline);
+});

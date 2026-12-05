@@ -1,6 +1,7 @@
 import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
+import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
 import * as operationLabels from '../../../lib/noah-operation-labels.ts';
@@ -92,7 +93,7 @@ export function screen(options = {}) {
 
   const context = createContext({
     FormData: class {constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}},
-    console, queueMicrotask, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
+    console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}` },
@@ -115,11 +116,14 @@ export function screen(options = {}) {
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
   context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
   if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
+  const windowEvents = new EventTarget();
   context.window = {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
     location: { assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
-    addEventListener() {}, removeEventListener() {},
+    addEventListener: windowEvents.addEventListener.bind(windowEvents),
+    removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
+    dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
@@ -141,6 +145,7 @@ export function screen(options = {}) {
       if (id === 'react') return hooks;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment };
       if (id === 'next/link') return { default: 'a' };
+      if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
@@ -150,7 +155,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-collection') return collection;
       if (id === 'next/navigation') return { useRouter: () => ({ replace: href => visits.push(href) }), usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? '') };
       if(id.startsWith('./')&&options.modules?.[`@/components/${id.slice(2)}`])return options.modules[`@/components/${id.slice(2)}`];
-      if(id==='./noah-locale')return {useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null};
+      if(id==='./noah-locale')return {useNoahLocale:()=>({t:(text,values)=>noahTranslate(options.locale??'ja',text,values),locale:options.locale??'ja'}),NoahLanguageSetting:()=>null,NoahLocaleProvider:({children})=>children,NoahLanguageSelect:()=>jsx('select',{'aria-label':noahTranslate(options.locale??'ja','言語')})};
       if(id==='@/lib/noah-operation-labels')return operationLabels;
       if(id==='@/lib/currency-format')return currencyFormat;
       if(id==='@/lib/noah-agent-explanation')return explanation;
@@ -189,10 +194,12 @@ export function screen(options = {}) {
       // 詳細の頁へのリンクを作るだけの式（集めたAgentのカードの「Noahで開く」。task 121）。
       if (id === '@/lib/noah-ready-view') return readyView;
       if (id === '@/lib/noah-navigation') return navigation;
+      if (id === '@/lib/noah-public-activity') return load('lib/noah-public-activity.ts');
       if (id === '@/lib/noah-management-routes') return load('lib/noah-management-routes.ts');
       if (id === '@/lib/noah-detail-guide') return load('lib/noah-detail-guide.ts');
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
+      if (id === '@/lib/eve-personal-build') return evePersonalBuild;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');

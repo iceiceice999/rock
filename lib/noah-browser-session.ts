@@ -10,9 +10,10 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   const path = new URL(request.url).pathname, method = request.method;
   if (method === 'GET' && [
     '/api/noah/intake', '/api/noah/pins', '/api/noah/discover', '/api/noah/shelf', '/api/noah/usage', '/api/noah/usage/allowances',
-    '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
-    '/api/noah/agents', '/api/noah/public-catalog', '/api/noah/feed',
+    '/noah/manage/cloud', '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
+    '/api/noah/agents', '/api/noah/public-catalog',
   ].includes(path)) return true;
+  if (['GET', 'PUT'].includes(method) && ['/api/noah/feed', '/api/noah/recommendations'].includes(path)) return true;
   // Private source intake shares this browser's owner; review/publish/runner APIs remain excluded. Mac grants and user commands have their own explicit routes.
   if (method === 'GET' && path === '/api/noah/drafts') return true;
   if (method === 'POST' && ['/api/noah/import', '/api/noah/agents', '/api/noah/revenue/work'].includes(path)) return true;
@@ -21,7 +22,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'PUT', 'DELETE'].includes(method) && new RegExp(`^/api/noah/drafts/${uploadId}$`, 'i').test(path)) return true;
   if (method === 'POST' && new RegExp(`^/api/noah/drafts/${uploadId}/restore$`, 'i').test(path)) return true;
   if (['GET', 'DELETE'].includes(method) && new RegExp(`^/api/noah/agents/${uploadId}$`, 'i').test(path)) return true;
-  if (method === 'GET' && new RegExp(`^/api/noah/(drafts|agents)/${uploadId}/source$`, 'i').test(path)) return true;
+  if (method === 'GET' && new RegExp(`^/api/noah/(?:drafts/${uploadId}/source|agents/${uploadId}/(?:source|cover))$`, 'i').test(path)) return true;
   if (['GET', 'POST'].includes(method) && [
     '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser', '/api/noah/identity-fill',

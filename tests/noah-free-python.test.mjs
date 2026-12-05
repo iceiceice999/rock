@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildFree, officialPackaging } from '../services/noah-cloud-agents/build-free.mjs';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_CLOUD_MODEL, noahCloudModelInput } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_CLOUD_REASONING_MODEL, noahCloudModelInput } from '../lib/noah-cloud-contract.ts';
 
 const bundle = await buildFree({write:false,entryPoints:undefined,stdin:{contents:"export {NoahFreeCloudJob} from './free-worker.mjs'; export {validatePythonResult,pythonJob} from './free-python.mjs';",resolveDir:new URL('../services/noah-cloud-agents/',import.meta.url).pathname},plugins:[officialPackaging,{name:'rpc-unit-host',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'rpc',namespace:'test'}));b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env}}; export class RpcTarget {}'}));}}]});
 const {NoahFreeCloudJob,validatePythonResult,pythonJob}=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
@@ -106,7 +106,7 @@ void test('personal text delivers the actual bounded model reply and pinned mode
   const w = world({ profile: 'hermes', purpose: NOAH_PERSONAL_TEXT_PURPOSE,
     execute: async () => assert.fail('personal text must not start Python/Hermes tools'),
     model: async (model, input) => {
-      assert.equal(model, NOAH_CLOUD_MODEL);
+      assert.equal(model, NOAH_CLOUD_REASONING_MODEL);
       assert.equal(input.tools, undefined);
       assert.equal(input.tool_choice, undefined);
       assert.equal(input.response_format, undefined);
@@ -116,7 +116,7 @@ void test('personal text delivers the actual bounded model reply and pinned mode
       return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: text } }], usage: { prompt_tokens: 48, completion_tokens: 60 } };
     },
   });
-  Object.assign(w.data.get('job'), { prompt, model: NOAH_CLOUD_MODEL, receipt: 'r'.repeat(40) });
+  Object.assign(w.data.get('job'), { prompt, model: NOAH_CLOUD_REASONING_MODEL, receipt: 'r'.repeat(40) });
   await w.job.execute();
   await w.job.execute();
   await w.job.deliver();
@@ -125,11 +125,11 @@ void test('personal text delivers the actual bounded model reply and pinned mode
   const { ticket, job } = deliveries[0];
   assert.equal(ticket, 'r'.repeat(40));
   assert.equal(job.state, 'returned');
-  assert.equal(job.model, NOAH_CLOUD_MODEL);
+  assert.equal(job.model, NOAH_CLOUD_REASONING_MODEL);
   assert.equal(job.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
   assert.equal(job.prompt, undefined);
   assert.deepEqual(job.result, { text, exitCode: 0, calls: 1, files: [], operationCount: 0 });
-  assert.deepEqual(job.usage, { inputTokens: 48, outputTokens: 60, neurons: 3 });
+  assert.deepEqual(job.usage, { inputTokens: 48, outputTokens: 60, neurons: 6 });
 });
 void test('personal text never promotes an empty, truncated or tool reply to a deliverable', async () => {
   for (const [finish_reason, message] of [

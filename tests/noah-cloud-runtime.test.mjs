@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_MODEL, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, noahCloudModelInput, noahCloudResult, noahCloudProfile } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, noahCloudModelInput, noahCloudResult, noahCloudProfile } from '../lib/noah-cloud-contract.ts';
 
 const bundle = await build({ entryPoints: ['services/noah-cloud-agents/worker.mjs'], bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'durable-object-test-host', setup(b) {
   b.onResolve({ filter: /^cloudflare:workers$/ }, () => ({ path: 'durable', namespace: 'test' }));
@@ -73,7 +73,7 @@ void test('private model purposes bind Eve and personal text to their own free p
   assert.equal((await rpc({ ...payload, action: 'job', purpose: undefined, owner: 'c'.repeat(64) })).status, 404);
   assert.equal(admissions, 1);
 
-  const personal = { ...payload, purpose: NOAH_PERSONAL_TEXT_PURPOSE, project: personalProject, model: NOAH_CLOUD_MODEL, personalAgentId: id(3), jobId: id(5) };
+  const personal = { ...payload, purpose: NOAH_PERSONAL_TEXT_PURPOSE, project: personalProject, model: NOAH_CLOUD_REASONING_MODEL, personalAgentId: id(3), jobId: id(5) };
   for (const patch of [
     { project: NOAH_EVE_HERMES_PROJECT }, { project }, { personalAgentId: id(4) }, { personalAgentId: undefined },
     { model: 'guest-model' }, { model: undefined }, { action: 'connect' }, { mode: 'probe' }, { profile: 'boss' },
@@ -84,7 +84,8 @@ void test('private model purposes bind Eve and personal text to their own free p
   assert.equal(accepted.status, 202);
   const queued = await accepted.json();
   assert.equal(queued.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
-  assert.equal(queued.model, NOAH_CLOUD_MODEL);
+  assert.equal(queued.model, NOAH_CLOUD_REASONING_MODEL);
+  assert.equal((await rpc({ ...personal, model: NOAH_CLOUD_MODEL })).status, 409);
   assert.deepEqual(await (await rpc(personal)).json(), queued);
   assert.equal((await rpc({ ...personal, purpose: undefined })).status, 409);
   assert.equal((await rpc({ ...personal, project: otherProject, personalAgentId: id(4) })).status, 409);

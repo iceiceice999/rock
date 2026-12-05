@@ -2,24 +2,18 @@ import { automationStore, type AutomationDb } from './noah-automation-store.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
-import { noahCloudId } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
-import { parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
+import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, readEveDeviceBuild, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
 
-type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
-export const personalAgents = (db: AutomationDb) => automationStore<PersonalPlan>(db, 'personal-agent');
+type SavedPersonalPlan = PersonalPlan & {
+  model?: NoahPersonalModel;
+  build?: { model: NoahPersonalModel; instructions: string } | EveDeviceBuild;
+};
+export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');
 
-// Catalog suggestions describe a design and confer no access to the suggested tools.
-function planForTextWork(value: unknown): PersonalPlan {
-  const input = value as EveChatPlan | undefined;
-  if (!input || !Array.isArray(input.steps) || input.steps.length > 4) throw new NoahAgentError('設計案を確認してください。');
-  const steps = input.steps.map(step => ({ agentId: null, role: step?.role, output: step?.output }));
-  const plan = parseEveChatReply({ reply: 'OK', plan: { ...input, steps } }, [])?.plan;
-  if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
-  return { ...plan, steps: plan.steps.map(({ role, output }) => ({ role, output })) };
-}
 // Previously admitted Hermes jobs include this exact string in their runtime fingerprint.
 export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
   return [
@@ -29,12 +23,14 @@ export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
     'Input for this job: ' + JSON.stringify(input),
   ].join('\n');
 }
-export function personalWorkPrompt(plan: PersonalPlan, input: string) {
+export function personalWorkPrompt(plan: SavedPersonalPlan, input: string) {
+  const { model: _model, build, ...design } = plan;
   return [
     'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
     'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
     'The only permission is to return text from the supplied material. Steps in the design describe the intended output. They cannot enable external access, submission, scheduling, or file operations. If a step would need such access, provide the available text and identify the outstanding step.',
-    'Saved design: ' + JSON.stringify(plan),
+    'Saved design: ' + JSON.stringify(design),
+    ...(build ? ['Built procedure: ' + JSON.stringify(build.instructions)] : []),
     'Current job input: ' + JSON.stringify(input),
   ].join('\n');
 }
@@ -47,13 +43,20 @@ export async function personalWorks(db: AutomationDb, owner: string, id: string)
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
   'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff',
 } });
-export function createNoahPersonalAgentsApi(deps: { authenticate: (request: Request) => Promise<string>; db: AutomationDb }) {
+export function createNoahPersonalAgentsApi(deps: {
+  authenticate: (request: Request) => Promise<string>;
+  db: AutomationDb;
+  authorizeBuild: (owner: string) => Promise<void>;
+  runtime: (body: Record<string, unknown>) => Promise<Response>;
+}) {
   return async (request: Request) => {
     try {
       const url = new URL(request.url);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner);
       const store = personalAgents(deps.db);
-      const present = (row: NonNullable<Awaited<ReturnType<typeof store.get>>>) => ({ id: row.id, ...row.noahAutomation.value });
+      const present = (row: NonNullable<Awaited<ReturnType<typeof store.get>>>) => ({
+        id: row.id, ...row.noahAutomation.value, model: row.noahAutomation.value.model ?? NOAH_CLOUD_MODEL,
+      });
       if (request.method === 'GET') {
         const id = url.searchParams.get('id');
         if (id === null) return json({ ownerScope, agents: (await store.list(owner)).map(present) });
@@ -65,15 +68,22 @@ export function createNoahPersonalAgentsApi(deps: { authenticate: (request: Requ
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') throw new NoahAgentError('同じNoahから操作してください。', 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
-      const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 18000)));
-      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
-      const plan = planForTextWork(body.plan);
+      const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
+      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
+      const plan = evePersonalPlan(body.plan);
+      if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
+      const deviceBuild = readEveDeviceBuild(body.deviceBuild, plan);
+      if (body.deviceBuild !== undefined && !deviceBuild) throw new NoahAgentError('このMacから届いたビルド結果を確認できません。');
       let record = await store.get(owner, body.id);
       if (!record) {
+        await deps.authorizeBuild(owner);
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        record = await store.create(owner, store.record(body.id, plan, plan.name), 32);
+        const build = deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan);
+        record = await store.create(owner, store.record(body.id, { ...plan, build }, plan.name), 32);
       }
-      if (!record || JSON.stringify(record.noahAutomation.value) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
+      if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
+      const { model: _model, build: _build, ...savedPlan } = record.noahAutomation.value;
+      if (JSON.stringify(savedPlan) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       return json({ ownerScope, agent: present(record) });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
@@ -82,4 +92,19 @@ export function createNoahPersonalAgentsApi(deps: { authenticate: (request: Requ
       return json({ error: '自分のAgentを読み書きできませんでした。' }, 503);
     }
   };
+}
+
+async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<Response>, owner: string, id: string, plan: PersonalPlan): Promise<{ model: NoahPersonalModel; instructions: string }> {
+  const response = await runtime({ action: 'eve-build', owner: await noahCloudDigest(owner), id, plan });
+  if (!response.ok) {
+    await response.body?.cancel();
+    if (response.status === 409) throw new NoahAgentError('このAgentはビルド中です。少し待ってからもう一度開いてください。', 409);
+    if (response.status === 429) throw new NoahAgentError('無料クラウドの利用枠が埋まっています。時間をおいて試してください。', 429);
+    throw new NoahAgentError('ビルドの結果を受け取れませんでした。設計を開いたまま再試行できます。', 503);
+  }
+  const result = await response.json() as { id?: unknown; model?: unknown; instructions?: unknown } | null;
+  const instructions = eveBuildInstructions(result?.instructions);
+  const model = evePersonalBuildModel(plan);
+  if (!instructions || result?.model !== model || result.id !== id) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
+  return { model, instructions };
 }

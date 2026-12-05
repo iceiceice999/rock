@@ -4,6 +4,7 @@ import * as noahSurface from '../lib/noah-surface.ts';
 import * as cloudContract from '../lib/noah-cloud-contract.ts';
 import * as botNotice from '../lib/noah-bot-notice.ts';
 import { createNoahProjectApi } from '../lib/noah-project-api.ts';
+import { mergeNoahMarketplaceDirectory } from '../lib/noah-marketplace-directory.ts';
 import { noahFirstJobs } from '../lib/noah-first-jobs.ts';
 import * as theaterFilms from '../lib/noah-theater-films.ts';
 import * as trainingPlugin from '../lib/noah-training-plugin.ts';
@@ -17,6 +18,10 @@ function feedScreen(options) {
   const ui = screen({...options,
     fetch: async request => {
       if (request.url === '/api/noah/combinations') return { body: [] };
+      if (request.url === '/api/noah/polls/motor') {
+        assert.equal(request.method, 'GET', 'opening the catalog must never vote');
+        return { body: { counts: { use: 0, depends: 0, skip: 0 }, choice: null, signedIn: false } };
+      }
       if (request.url === '/api/noah/profile/companion') {
         assert.equal(request.method, 'GET', 'opening the catalog must never draw a companion');
         return { body: { ownerScope: 'test-owner', available: true, companion: { id: 'fixture-instance', characterId: 'mugi' } } };
@@ -58,7 +63,7 @@ void test('the public home has one collection and available task links inside th
   assert.equal(grids.length,1);
   assert.equal(home.find('h1','Agentを見つける').length,1);
   assert.doesNotMatch(home.text(),/Today|注目のAgent|何をしたいですか|フォロー中/);
-  assert.equal(home.find('section').length,1);
+  assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
   const card=home.find('li').find(node=>node.props['data-agent-pin-id']==='family-memory');
   for(const job of choices.slice(1)) {
     const link=home.find('a',job.title)[0];
@@ -70,26 +75,39 @@ void test('the public home has one collection and available task links inside th
   }
   assert.equal(home.find('summary', '利用状況').length, 0);
   assert.equal(home.find('a', '相棒のムギに会う').length, 1);
-  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), ['/api/noah/combinations', '/api/noah/discover', '/api/noah/profile/companion']);
+  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), ['/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor', '/api/noah/profile/companion']);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('a malformed poll response shows a retry action instead of crashing the home', async () => {
+  const ui = screen({ fetch: async () => ({ body: {} }) });
+  const poll = ui.mount('components/noah-motor-poll.tsx');
+  await poll.flush();
+  assert.match(poll.text(), /投票結果を読み込めませんでした/);
+  assert.equal(poll.find('button', '再読み込み').length, 1);
 });
 
 void test('catalog cards appear once with or without an available featured job', async () => {
   const realModules = { ...modules }; delete realModules['./noah-pin-grid'];
-  const items=['a','b','c','d','e','f'].map(key=>({id:'project-'+key.repeat(64),name:'Agent '+key,topic:'dev',external:true,savedIn:[]}));
+  const agentIds = ['coconala', 'mr-citations', 'mr-free-article'].map(id => 'market:tool:' + id);
+  const externalAgents = (await mergeNoahMarketplaceDirectory([], []))
+    .map(entry => entry.card).filter(card => agentIds.includes(card.id));
+  const items = [
+    ...['a','b','c','d','e','f'].map(key=>({id:'project-'+key.repeat(64),name:'Agent '+key,topic:'dev',external:true,savedIn:[]})),
+    ...externalAgents,
+  ];
   for(const jobs of [[choices.find(job=>job.id==='memory')],[]]) {
     const ui=feedScreen({modules:realModules,fetch:async()=>({body:{...pageReply(jobs),items,total:items.length}})});
     const home=ui.mount('components/noah-home.tsx',{mode:'public'});await home.flush();
     const cards = home.find('li').filter(node => node.props['data-agent-pin-id']);
-    const toolIds = ['coconala', 'mr-citations', 'mr-free-article'];
     assert.deepEqual(cards.map(node => node.props['data-agent-pin-id']),
-      [...toolIds, 'noah-revenue-pack', ...items.map(item => item.id)]);
-    for (const toolId of toolIds) {
-      const card = cards.find(node => node.props['data-agent-pin-id'] === toolId);
-      assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/tools/${toolId}`));
+      ['noah-revenue-pack', ...items.map(item => item.id)]);
+    for (const id of agentIds) {
+      const card = cards.find(node => node.props['data-agent-pin-id'] === id);
+      assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/polls/motor', '/api/noah/profile/companion'].includes(call.url))));
   }
 });
 
@@ -141,7 +159,8 @@ void test('all unavailable and a failed lookup both preserve exploration and sav
     assert.ok(catalog);
     assert.equal(catalog.url.includes('firstJobs'), state !== 'local');
     assert.equal(ui.calls.some(call => call.url === '/api/noah/profile/companion'), state !== 'local');
-    assert.equal(home.find('section').length,1);
+    assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
+    assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), state !== 'local');
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }
     else if (state === 'local') assert.match(home.text(), /この条件のAgentはまだありません/);
@@ -476,7 +495,8 @@ void test('appearance selected in preferences reaches home, account and Agent de
       assert.ok(shell.text().includes('Agent content'));
     }
   }
-  assert.equal(ui.calls.length, 0);
+  assert.ok(ui.calls.every(({ method, url }) => method === 'GET'
+    && ['/api/noah/profile?view=appearance', '/api/noah/usage/allowances'].includes(url)));
 });
 
 void test('ready detail resolves family feedback through the real project API before loading ratings',async()=>{

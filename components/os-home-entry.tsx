@@ -3,10 +3,16 @@
 import { useEffect, useState } from 'react';
 import { osEntryRedirect } from '@/lib/os-entry';
 import NoahShell from './noah-shell';
+import { NoahLocaleProvider, useNoahLocale } from './noah-locale';
 import NoahHome from './noah-home';
 
 /** Fragment navigation is resolved in the browser; never drop an existing handoff. */
 export default function OsHomeEntry() {
+  return <NoahLocaleProvider><HomeEntry /></NoahLocaleProvider>;
+}
+
+function HomeEntry() {
+  const { t } = useNoahLocale();
   const [showHome, setShowHome] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -16,5 +22,5 @@ export default function OsHomeEntry() {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  return showHome ? <NoahShell mode="public"><NoahHome mode="public" /></NoahShell> : <main aria-busy="true">Noahを開いています…</main>;
+  return showHome ? <NoahShell mode="public"><NoahHome mode="public" /></NoahShell> : <main aria-busy="true">{t('Noahを開いています…')}</main>;
 }

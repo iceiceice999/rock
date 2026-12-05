@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { noahHaptic } from '@/lib/noah-haptics';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { PROFILE_CONSENT_VERSION, type NoahProfileView } from '@/lib/noah-profile-contract';
+import { NOAH_PROFILE_APPEARANCE_CHANGED, PROFILE_CONSENT_VERSION, type NoahProfileView } from '@/lib/noah-profile-contract';
 export function useNoahProfile(expectedOwner?:string|null){
   const [profile,setProfile]=useState<NoahProfileView|null>(null),[error,setError]=useState(''),[guest,setGuest]=useState(false),[busy,setBusy]=useState(false);
   const epoch=useRef(0),lock=useRef(false),filePicker=useRef(false);
@@ -28,7 +28,10 @@ export function useNoahProfile(expectedOwner?:string|null){
       if(current!==epoch.current)return null;
       if(!response.ok){if(response.status===401||response.status===409)setProfile(null);throw Error(data.error??'保存できませんでした。');}
       if(data.ownerScope!==profile.ownerScope){setProfile(null);throw Error('アカウントが変わりました。');}
-      setProfile(data);noahHaptic('success');return data;
+      setProfile(data);
+      if (!upload && ['appearance', 'displayName', 'clear'].includes(String(body.action)))
+        window.dispatchEvent(new Event(NOAH_PROFILE_APPEARANCE_CHANGED));
+      noahHaptic('success');return data;
     }catch(e){if(current===epoch.current)setError(e instanceof Error?e.message:'接続を確認してください。');return null;}
     finally{lock.current=false;if(current===epoch.current)setBusy(false);}
   }

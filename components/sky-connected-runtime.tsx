@@ -7,8 +7,10 @@ import WorkspaceShell from './workspace-shell';
 import SkyDeviceAgentConnections from './sky-device-agent-connections';
 import styles from './sky-device-agent-connections.module.css';
 import unified from './noah-unified.module.css';
+import { useNoahLocale } from './noah-locale';
 import { noahSignInHref } from '@/lib/noah-navigation';
 export default function SkyConnectedRuntime({ initialAgent, embedded = false }: { initialAgent?: string; embedded?: boolean }) {
+  const { t } = useNoahLocale();
   const [owner, setOwner] = useState(''),
     [status, setStatus] = useState<
       'loading' | 'signed_out' | 'unavailable' | 'ready'
@@ -48,30 +50,30 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
   const content = (
     <>
       <section className={unified.page}>
-        <header className={unified.heading}><h1>端末・実行先</h1></header>
+        <header className={unified.heading}><h1>{t('端末・実行先')}</h1></header>
         <p>
-          同じアカウントの端末から、Eveで使う担当を選びます。基盤モデルと送信先を確認してから依頼できます。
+          {t('同じアカウントの端末から、Eveで使う担当を選びます。基盤モデルと送信先を確認してから依頼できます。')}
         </p>
         <nav
-          aria-label="接続した能力の操作"
+          aria-label={t('接続した能力の操作')}
           className={styles.deviceActions}
         >
-          <Link href="/connect/device">端末の追加・解除</Link>
-          <Link href="#mac">自分のMacでAgentを動かす</Link>
-          <Link href="/noah/tools/noah-print-queue-recovery">止まった印刷を直す</Link>
-          <Link href="/leo">自分のAgentを見る</Link>
+          <Link href="/connect/device">{t('端末の追加・解除')}</Link>
+          <Link href="#mac">{t('自分のMacでAgentを動かす')}</Link>
+          <Link href="/noah/tools/noah-print-queue-recovery">{t('止まった印刷を直す')}</Link>
+          <Link href="/leo">{t('自分のAgentを見る')}</Link>
         </nav>
-        {status === 'loading' && <p>接続した能力を確認しています…</p>}
+        {status === 'loading' && <p>{t('接続した能力を確認しています…')}</p>}
         {status === 'signed_out' && (
           <p>
             <Link href={noahSignInHref(initialAgent ? `/noah/devices?agent=${encodeURIComponent(initialAgent)}` : '/noah/devices')}>
-              サインインして自分の担当を見る
+              {t('サインインして自分の担当を見る')}
             </Link>
           </p>
         )}
         {status === 'unavailable' && (
           <p>
-            接続を確認できませんでした。通信を確認して再読み込みしてください。
+            {t('接続を確認できませんでした。通信を確認して再読み込みしてください。')}
           </p>
         )}
         {status === 'ready' && (
