@@ -30,7 +30,7 @@ export async function noahAgentDirectory(target?: { id?: string; family?: string
   const entries = [...withNoahCloudAvailability(mergeNoahVerifiedDirectory(collected, verified), cloudEnabled, noahCloudSupported(config.NOAH_CLOUD_MODE)), ...revenue];
   const result = scoped ? entries : await mergeNoahMarketplaceDirectory(entries, marketplace);
   return result.map(entry => {
-    // 本人が配った動画が先。無いカードにだけ、Noah が作ったキャラクターの動画を付ける（task 150）。
+    // 本人が配った動画が先。無いカードにだけ、Noah が作ったキャラクターの動画を付ける（task 170）。
     const card = withNoahCharacterVideo(withNoahAssignedPinVideo(entry.card));
     return card === entry.card ? entry : { ...entry, card };
   });

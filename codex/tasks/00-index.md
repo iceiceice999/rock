@@ -173,14 +173,16 @@
 
 | 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 一部（2026-12-04）。カードの入れ物の決まりと色の式（`lib/noah-profile-card.ts`）まで。保存・画面・390/1280 の確かめは未着手。PR #206 |
 
-| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
+| 170 | [170-noah-agent-characters.md](170-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
 
 | 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
 
 | 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
 
-| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | 未着手。印の形と最初の 3 つの根拠は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
 | 157 | [157-noah-autofill-everywhere.md](157-noah-autofill-everywhere.md) | どこでも自動入力（登録Agentの端末側）: 欄の判定・入れる計画・覚える計画・ブラウザの画面の読み書き。端末に入れる部品は本人の回答の後 | 🔶 第 1 段（中核）と PC の Chrome の拡張機能の試作（欄の下の候補）を作った（Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)）。単体試験 14 件と本物の Chrome（3 本）で確認。iPhone・Android の部品・Noah との接続・重要な項目の保存先は未実装 |
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
+| 160 | [160-codex-chat-backlog.md](160-codex-chat-backlog.md) | Codex のチャット（2026-11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書（進める順番・開いている PR との関係・節ごとの合格条件・ノエルに聞く事 17 個） | 🔶 指示書（Claude、2026-12-04）。4.1〜4.5・4.8〜4.14・4.16 の 1 番・5 章の 2 つの、15 の節を別々の Claude（Opus 5.5）の担当が実装し、手元の枝に commit した。push の権限が戻るまで PR は未作成（枝と最後の commit は指示書の「実行の状況」）。 |
 
 | 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
+
+| 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |

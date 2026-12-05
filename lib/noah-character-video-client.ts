@@ -1,5 +1,5 @@
 /**
- * 本人の Mac の Noah で、Agent の表紙にキャラクターの動画を作る（task 150。scripts/noah-character-video-middleware.mjs を呼ぶ）。
+ * 本人の Mac の Noah で、Agent の表紙にキャラクターの動画を作る（task 170。scripts/noah-character-video-middleware.mjs を呼ぶ）。
  * 画面が localhost の時だけ試す。動画モデルが入っていない・入口が無い時は null（呼ぶ側は今までの絵の動画を作る）。
  * 動画モデルが入っていて、作るのに失敗した時は、理由を投げる（画面に出す）。
  */

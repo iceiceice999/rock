@@ -1,0 +1,55 @@
+/* 係の顔（components/noah-character.tsx）。点の絵なので、動きは段で刻む（steps）。動きを減らす設定の時は、止める。 */
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 72px;
+  aspect-ratio: 1;
+  border-radius: 20px;
+  background: var(--character-ground, var(--noah-theme-raised, #f2f2f6));
+  color: var(--character-color, var(--os-accent, #a14206));
+  overflow: hidden;
+}
+.tile[data-size="mini"] { width: 44px; border-radius: 13px; }
+.tile[data-size="page"] { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.tile[data-door] { background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-muted, #71717a); }
+.tile[data-resting] { background: var(--noah-theme-raised, #efeff1); color: var(--noah-theme-muted, #9a9aa3); }
+
+.art { width: 76%; height: auto; overflow: visible; animation-delay: var(--character-delay, 0ms); }
+.tile[data-size="page"] .art { width: min(62%, 46svh); }
+
+.blink { animation: blink 5s steps(1, end) infinite; animation-delay: var(--character-delay, 0ms); opacity: 0; }
+.closed { opacity: 1; }
+.mouth { animation: talk 5s steps(1, end) infinite; animation-delay: var(--character-delay, 0ms); opacity: 0; }
+
+/* 性格の動き。どれも 5 秒で 1 回り（本人の指示「5 秒 gif で、それぞれ性格が違う」）。 */
+.hop { animation: hop 5s steps(1, end) infinite; }
+.nod { animation: nod 5s steps(1, end) infinite; }
+.sway { animation: sway 5s steps(1, end) infinite; }
+.wave { animation: wave 5s steps(1, end) infinite; }
+.peek { animation: peek 5s steps(1, end) infinite; }
+.float { animation: float 5s steps(1, end) infinite; }
+.talk { animation: nod 5s steps(1, end) infinite; }
+
+@keyframes blink { 0%, 44%, 48%, 90%, 94%, 100% { opacity: 0; } 45%, 47%, 91%, 93% { opacity: 1; } }
+@keyframes talk { 0%, 100% { opacity: 0; } 10%, 20%, 30%, 60%, 70% { opacity: 1; } 15%, 25%, 35%, 65%, 75% { opacity: 0; } }
+/* せっかち: 続けて 2 回、小さく跳ぶ。 */
+@keyframes hop { 0%, 100% { transform: none; } 6% { transform: translateY(-9%); } 12% { transform: none; } 18% { transform: translateY(-9%); } 24% { transform: none; } 60% { transform: translateY(-9%); } 66% { transform: none; } }
+/* きっちり: 1 回ずつ、うなずく。 */
+@keyframes nod { 0%, 100% { transform: none; } 20% { transform: translateY(4.5%); } 28% { transform: none; } 70% { transform: translateY(4.5%); } 78% { transform: none; } }
+/* きよう・おおらか: 左右に体を振る。 */
+@keyframes sway { 0%, 100% { transform: none; } 15% { transform: translateX(-6%); } 35% { transform: translateX(6%); } 55% { transform: translateX(-6%); } 75% { transform: translateX(6%); } 90% { transform: none; } }
+/* にんきもの: 大きく跳んで、着地でつぶれる。 */
+@keyframes wave { 0%, 100% { transform: none; } 10% { transform: translateY(-14%); } 20% { transform: scale(1.08, .9) translateY(5%); } 28% { transform: none; } 55% { transform: translateY(-14%); } 65% { transform: scale(1.08, .9) translateY(5%); } 73% { transform: none; } }
+/* しんじん: 横から、そっとのぞく。 */
+@keyframes peek { 0%, 100% { transform: translateX(-34%); } 20%, 70% { transform: translateX(-12%); } 30%, 60% { transform: none; } }
+/* のんびり・おうち好き: ゆっくり浮き沈みする。 */
+@keyframes float { 0%, 100% { transform: none; } 25% { transform: translateY(-4.5%); } 50% { transform: none; } 75% { transform: translateY(4.5%); } }
+
+.tiger { display: inline-grid; color: #f7931e; }
+.tigerArt { width: 132px; height: auto; overflow: visible; animation: ride 2.4s steps(1, end) infinite; }
+@keyframes ride { 0%, 100% { transform: none; } 50% { transform: translateY(2.5%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .art, .blink, .mouth, .tigerArt { animation: none; }
+}
