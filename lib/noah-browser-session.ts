@@ -21,7 +21,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'PUT', 'DELETE'].includes(method) && new RegExp(`^/api/noah/drafts/${uploadId}$`, 'i').test(path)) return true;
   if (method === 'POST' && new RegExp(`^/api/noah/drafts/${uploadId}/restore$`, 'i').test(path)) return true;
   if (['GET', 'DELETE'].includes(method) && new RegExp(`^/api/noah/agents/${uploadId}$`, 'i').test(path)) return true;
-  if (method === 'GET' && new RegExp(`^/api/noah/(drafts|agents)/${uploadId}/source$`, 'i').test(path)) return true;
+  if (method === 'GET' && new RegExp(`^/api/noah/(?:drafts/${uploadId}/source|agents/${uploadId}/(?:source|cover))$`, 'i').test(path)) return true;
   if (['GET', 'POST'].includes(method) && [
     '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser', '/api/noah/identity-fill',
