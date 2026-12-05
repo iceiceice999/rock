@@ -53,8 +53,8 @@ Chrome拡張は相棒とつないだ本人の保存先を照合し、候補の�
 
 ## 相棒をiPhoneで使う（2026-12-05）
 
-- Noah 自動入力アプリにSafari Web ExtensionとiOS AutoFill Credential Provider Extensionを同梱する。iOS 18以降。Safariで相棒の画面を開き、「相棒とこのiPhoneをつなぐ」を選ぶ。
-- Safariの外部HTTPSサイトは、ページメニューの「Noahで入れる」で、現在のフォームの対応する空欄を入力する。アプリは入力欄の「自動入力」からNoahを選び、1項目ずつ挿入する。
+- アプリ「Nöah」にSafari Web ExtensionとiOS AutoFill Credential Provider Extensionを同梱する。iOS 18以降。Safariで相棒の画面を開き、機能拡張の「Nöah」を選んで中央のロゴを押す。iOSの自動入力設定でも「Nöah」を選ぶ。
+- Safariの外部HTTPSサイトは、ページメニューの「Noahで入れる」で、現在のフォームの対応する空欄を入力する。アプリは入力欄の「自動入力」からNöahを選び、1項目ずつ挿入する。
 - Safariの本人セッションから発行した7日間有効の連携情報をiOSの保護された共有領域に保存する。端末に連絡先の控えを置かず、入力の都度Noahから氏名・住所・メール・電話番号を取得する。連携解除、期限切れ、再利用の停止で入力を止める。
 - [Xcodeでのビルドと設定](../../toolkits/noah-ios-autofill/README.md)。
 

@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    CURRENT_PROJECT_VERSION: 1
-    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 2
+    MARKETING_VERSION: 0.2.0
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   NoahAutoFill:
@@ -23,7 +23,7 @@ targets:
     info:
       path: .generated/App-Info.plist
       properties:
-        CFBundleDisplayName: Noah 自動入力
+        CFBundleDisplayName: Nöah
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -65,7 +65,7 @@ targets:
     info:
       path: .generated/Safari-Info.plist
       properties:
-        CFBundleDisplayName: Noah 自動入力
+        CFBundleDisplayName: Nöah
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.web-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
@@ -86,7 +86,7 @@ targets:
     info:
       path: .generated/AutoFill-Info.plist
       properties:
-        CFBundleDisplayName: Noah 自動入力
+        CFBundleDisplayName: Nöah
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialViewController
