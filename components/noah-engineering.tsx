@@ -14,10 +14,9 @@ import NoahPublisher from './noah-publisher';
 import NoahEngineeringEve from './noah-engineering-eve';
 import type { EngineeringStarter } from '@/lib/noah-engineering-eve';
 import type { NoahLocale } from '@/lib/noah-i18n';
-import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
+import { useNoahLocale } from './noah-locale';
 import columns from './noah-engineering-columns.module.css';
 import styles from './noah-engineering.module.css';
-import managementStyles from './noah-management.module.css';
 
 const NoahSales = dynamic(() => import('./sky-commerce').then(module => module.SkySeller));
 
@@ -108,7 +107,6 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
   return <div className={`${styles.page} ${columns.container}`}>
     {!management && <header className={styles.heading}>
       <h1>Eve</h1>
-      <NoahLanguageSelect className={managementStyles.language} />
     </header>}
     <div className={columns.columns} data-engineering-columns>
       <div className={columns.primary} data-engineering-primary>

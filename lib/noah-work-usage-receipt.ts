@@ -1,4 +1,4 @@
-import { NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudDigest, noahCloudId, noahCloudListYen, noahCloudUsageOf } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_LIMITS, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudListYen, noahCloudUsageOf } from './noah-cloud-contract.ts';
 import type { NoahRemoteExecution } from './noah-remote-work.ts';
 
 export type NoahWorkUsageReceipt = {
@@ -100,7 +100,7 @@ export async function noahCloudRecordedToolCalls(remote: NoahRemoteExecution): P
       && remote.toolCalls === 0 && cloud.files?.length === 0 ? 0 : null;
   }
   if (cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE) {
-    return noahCloudId(cloud.personalAgentId) && cloud.runtimeModel === NOAH_CLOUD_MODEL
+    return noahCloudId(cloud.personalAgentId) && isNoahPersonalModel(cloud.runtimeModel)
       && remote.modelCalls === 1 && cloud.reportedModelCalls === 1 && remote.toolCalls === 0
       && cloud.files?.length === 0 && remote.result?.attachments === 0
       && typeof remote.result.text === 'string' && remote.result.text.trim() ? 0 : null;

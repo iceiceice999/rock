@@ -16,6 +16,8 @@
 }
 .card {
   display: grid;
+  /* 列の幅を箱の幅までにする（広い表は箱の中で横に動かし、説明と合計は箱の幅で折り返す。スマホ幅で文が切れないように）。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 18px 20px;
   border-radius: 16px;
@@ -54,6 +56,15 @@
   display: grid;
   gap: 4px;
   font-size: 0.85rem;
+}
+/* 入力の並びの列は 180px まで縮む。入力欄の生まれつきの幅（約 20 文字）で、隣の列や箱の外へはみ出さないように、列の幅に合わせる。 */
+.grid label {
+  min-width: 0;
+}
+.grid input,
+.grid select {
+  width: 100%;
+  min-width: 0;
 }
 .inline {
   display: flex;
@@ -136,4 +147,17 @@ button:disabled {
 .preview {
   display: grid;
   gap: 10px;
+}
+/* 入力の並びの中で、行の幅いっぱいに置く説明（訂正の形の説明）。 */
+.wide {
+  grid-column: 1 / -1;
+}
+/* 表の中の、訂正の結び付き（元の記録・直しの行）。長い文は折り返す。 */
+.sub {
+  display: block;
+  min-width: 16em;
+  margin-top: 4px;
+  white-space: normal;
+  font-size: 0.8rem;
+  color: var(--os-muted, #71717a);
 }

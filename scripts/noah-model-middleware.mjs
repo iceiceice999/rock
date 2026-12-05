@@ -4,6 +4,8 @@ import {
 } from '../lib/sky-private-loopback.mjs';
 import { getNoahModelManager } from './noah-model-manager.mjs';
 import { compareEngineeringModels } from './eve-engineering-models.mjs';
+import { eveDeviceBuild } from './eve-device-build.mjs';
+import { evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { parseEngineeringRules } from '../lib/eve-agent-engineering.ts';
 import { NOAH_UNFILTERED_CONSENT, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
@@ -17,7 +19,8 @@ export function modelMiddleware({
   return async (request, response, next) => {
     const path = request.url?.split('?')[0];
     const comparing = path === '/__noah/models/compare-agent';
-    if (!comparing && path !== '/__noah/models') return next();
+    const building = path === '/__noah/models/build-agent';
+    if (!comparing && !building && path !== '/__noah/models') return next();
     const send = (status, data) => {
       response.writeHead(status, {
         'Content-Type': 'application/json',
@@ -28,7 +31,7 @@ export function modelMiddleware({
     };
     try {
       const mutate = request.method === 'POST';
-      if (!['GET', 'POST'].includes(request.method) || (comparing && !mutate))
+      if (!['GET', 'POST'].includes(request.method) || ((comparing || building) && !mutate))
         throw new InstallError('対応しない操作です。', 405);
       if (
         !isLocalRuntimeHost(request, port) ||
@@ -51,7 +54,7 @@ export function modelMiddleware({
         let size = 0;
         for await (const c of request) {
           size += c.length;
-          if (size > (comparing ? 32768 : 1024)) throw new InstallError('入力が大きすぎます。', 413);
+          if (size > (comparing || building ? 32768 : 1024)) throw new InstallError('入力が大きすぎます。', 413);
           chunks.push(c);
         }
         let v;
@@ -73,6 +76,23 @@ export function modelMiddleware({
             const current = await getOwner(request);
             if (!current.localHostOwner || current.ownerScope !== scope) throw new InstallError('本人の接続が変わりました。', 409);
             send(200, { selection, ownerScope: scope });
+          } finally { response.off('close', cancel); }
+          return;
+        }
+        if (building) {
+          const plan = evePersonalPlan(v?.plan);
+          if (!plan || Object.keys(v).length !== 1)
+            throw new InstallError('ビルドする設計を確認してください。', 400);
+          const abort = new AbortController();
+          const cancel = () => abort.abort();
+          response.once('close', cancel);
+          try {
+            const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(150000)]);
+            const build = await eveDeviceBuild(plan, manager, signal);
+            const current = await getOwner(request);
+            if (!current.localHostOwner || current.ownerScope !== scope)
+              throw new InstallError('本人の接続が変わりました。', 409);
+            send(200, { build, ownerScope: scope });
           } finally { response.off('close', cancel); }
           return;
         }

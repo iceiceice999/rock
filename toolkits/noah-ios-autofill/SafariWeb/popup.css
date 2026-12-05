@@ -8,3 +8,43 @@ button { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px; b
 button:not([hidden]) + button:not([hidden]) { margin-top: 7px; }
 #primary { color: #fff; background: #a14206; font-weight: 600; }
 #primary:disabled { opacity: .65; }
+
+[hidden] { display: none !important; }
+main.power-sheet {
+  display: grid;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
+  background: #211b19 url("connection-background.jpg") center / cover no-repeat;
+}
+.power-sheet #status {
+  grid-row: 3;
+  align-self: start;
+  max-width: 28em;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #211b19;
+  color: #fff;
+  text-align: center;
+}
+#power {
+  grid-row: 2;
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  padding: 0;
+  border: 3px dashed #8c8177;
+  border-radius: 50%;
+  background: light-dark(#f5f1ed, #292522);
+  box-shadow: 0 4px 12px #21140724;
+}
+#power[aria-checked="true"] {
+  border: 4px solid light-dark(#a14206, #ffa063);
+  background: light-dark(#fff3e8, #3a2518);
+  box-shadow: 0 0 0 6px light-dark(#a1420620, #ffa06333);
+}
+#power:focus-visible { outline: 2px solid #fff; outline-offset: 10px; }
+#power:disabled { cursor: wait; opacity: .65; }

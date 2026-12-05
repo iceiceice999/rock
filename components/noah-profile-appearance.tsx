@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { NOAH_PROFILE_FIELDS, PROFILE_AVATAR_MAX_LENGTH, type NoahProfileView } from '@/lib/noah-profile-contract';
+import { noahPortfolioPortrait } from './noah-profile-portfolio';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
@@ -44,7 +45,8 @@ export default function NoahProfileAppearance({
   const [avatar, setAvatar] = useState<string | null | undefined>();
   const [preparing, setPreparing] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const preview = avatar === undefined ? profile.avatar : avatar;
+  const customPhoto = avatar === undefined ? profile.avatar : avatar;
+  const preview = customPhoto ?? noahPortfolioPortrait;
   const imageInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -71,10 +73,8 @@ export default function NoahProfileAppearance({
   return <form className={styles.appearanceForm} id="profile-appearance" onSubmit={event => void submit(event)}>
     <label>{t('表示名')}<input name="displayName" autoComplete="off" maxLength={NOAH_PROFILE_FIELDS.displayName.max}
       value={displayName} onChange={event => setDisplayName(event.target.value)} disabled={busy} /></label>
-    {preview && (
-      /* oxlint-disable-next-line next/no-img-element -- Owner-only bounded JPEG from the editor or profile. */
-      <img className={styles.avatarPreview} src={preview} alt="" />
-    )}
+    {/* oxlint-disable-next-line next/no-img-element -- Owner-only JPEG or the default portfolio portrait. */}
+    <img className={styles.avatarPreview} src={preview} alt="" />
     <label>{t('プロフィール画像')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || preparing}
       ref={imageInput} onClick={beginFileSelection} onChange={event => {
         endFileSelection();
@@ -82,7 +82,7 @@ export default function NoahProfileAppearance({
         event.currentTarget.value = '';
         if (file) void chooseImage(file);
       }} /></label>
-    {preview && <button type="button" disabled={busy || preparing} onClick={() => { setAvatar(null); setImageError(false); }}>{t('画像を削除')}</button>}
+    {(customPhoto || imageError) && <button type="button" disabled={busy || preparing} onClick={() => { setAvatar(null); setImageError(false); }}>{t('画像を削除')}</button>}
     {imageError && <p role="alert">{t('10 MB以下のJPEG・PNG・WebPを選んでください。')}</p>}
     {error && <p role="alert">{error}</p>}
     <div className={styles.actions}>

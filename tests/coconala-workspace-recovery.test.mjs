@@ -1,3 +1,4 @@
+import * as noahPageRoutes from '../lib/noah-page-routes.ts';
 import { guardHistoryNavigation } from '../lib/history-navigation-guard.ts';
 import * as pendingOwnerIntent from '../lib/pending-owner-intent.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
@@ -78,7 +79,7 @@ function harness() {
     document: { addEventListener(name, fn) { documentListeners.set(name, fn); }, removeEventListener(name) { documentListeners.delete(name); } },
     require(name) { if (name === '@/lib/history-navigation-guard') return { guardHistoryNavigation }; assert.equal(name, 'react'); return react; },
   });
-  const modules = { '@/lib/pending-owner-intent': pendingOwnerIntent, '@/lib/owner-intent': ownerIntent,
+  const modules = { '@/lib/noah-page-routes': noahPageRoutes, '@/lib/pending-owner-intent': pendingOwnerIntent, '@/lib/owner-intent': ownerIntent,
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': 'a',
     '@/components/use-pending-save-navigation': navigation,
     '@/lib/operations-client': { operationRequest: request, OperationRequestError: RequestError },
