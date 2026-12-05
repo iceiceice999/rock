@@ -1,20 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import {
-  browserConditions,
-  browserEligible,
-  loadBrowserPrograms,
-  makeBrowserPoolApi,
-  releaseBrowserPrograms,
-  runBrowserLot,
-} from '@/lib/noah-compute-pool-browser';
-import { workLoop } from '@/public/noah-shared-compute/pool-loop.mjs';
+import Link from 'next/link';
+import { useNoahLocale } from './noah-locale';
+import { browserConditions, browserEligible } from '@/lib/noah-compute-pool-browser';
+import { callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
 import common from './noah-unified.module.css';
 import base from './noah-shared-compute.module.css';
 import styles from './noah-compute-pool.module.css';
 
-const endpoint = '/api/noah/shared-compute/pool';
 const CSV_AGENT = 'market:tool:rockstar-csv-cleanup';
 const sourceNames: Record<string, string> = {
   base: '月の基本枠', starter: 'はじめの枠', earned: '提供でためた枠', gift: 'もらった枠', tank: 'タンクから出した枠', refund: '戻ってきた枠',
@@ -43,39 +36,6 @@ type Board = {
   pool: { devices: number; people: number; waitingLots: number; verifiedLastHour: number };
 };
 type Session = { deviceId: string; line: string };
-type SavedDevice = { id: string; token: string };
-
-// A browser that took part before keeps its device, and with it its record of correct work.
-const DEVICE_KEY = 'noah.pool.browser-device.v1';
-function savedDevice(owner: string): SavedDevice | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? 'null') as (SavedDevice & { owner: string }) | null;
-    return value && value.owner === owner && typeof value.id === 'string' && typeof value.token === 'string' ? { id: value.id, token: value.token } : null;
-  } catch {
-    return null;
-  }
-}
-function saveDevice(owner: string, device: SavedDevice | null) {
-  try {
-    if (device) localStorage.setItem(DEVICE_KEY, JSON.stringify({ owner, ...device }));
-    else localStorage.removeItem(DEVICE_KEY);
-  } catch {
-    // Storage is unavailable (private mode): this browser registers again next time.
-  }
-}
-
-async function call<T>(owner: string | null, body: object | null, signal?: AbortSignal, query = ''): Promise<T> {
-  const response = await fetch(endpoint + query, {
-    method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
-    ...(body ? { headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner ?? '' }, body: JSON.stringify(body) } : {}),
-  });
-  // A reply whose body could not be read (for example, cut off by a page change) is a failure,
-  // never an empty success.
-  const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!response.ok || !data) throw new Error(typeof data?.error === 'string' ? data.error : '操作を完了できませんでした。もう一度お試しください。');
-  return data as T;
-}
 function Check({ value, change, disabled, children }: { value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return <label className={base.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
@@ -108,6 +68,7 @@ function useAndroidSharing() {
 }
 
 export default function NoahComputePool() {
+  const { t } = useNoahLocale();
   const android = useAndroidSharing();
   const [board, setBoard] = useState<Board | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -115,7 +76,7 @@ export default function NoahComputePool() {
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [giftAmount, setGiftAmount] = useState('100'), [redeem, setRedeem] = useState(''), [tankAmount, setTankAmount] = useState('50');
   const [issued, setIssued] = useState<{ code: string; amount: number; until: number } | null>(null);
-  const [hostOk, setHostOk] = useState(false), [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
+  const [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [nodeKey, setNodeKey] = useState<{ id: string; token: string } | null>(null);
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
@@ -180,29 +141,18 @@ export default function NoahComputePool() {
     const controller = new AbortController();
     stopper.current = controller;
     setError(''); setNotice('');
-    let programs: Awaited<ReturnType<typeof loadBrowserPrograms>> = {};
     try {
-      let device = savedDevice(owner);
-      if (device && !board!.devices.some(entry => entry.id === device!.id && entry.active)) device = null;
-      if (!device) {
-        const id = crypto.randomUUID();
-        const { deviceToken } = await call<{ deviceToken: string }>(owner, { action: 'enroll', deviceId: id, kind: 'browser', consentVersion: board!.hostConsentVersion, acceptThirdParty: true });
-        device = { id, token: deviceToken };
-        saveDevice(owner, device);
-      }
-      setSession({ deviceId: device.id, line: 'プログラムを確かめています…' });
-      programs = await loadBrowserPrograms(controller.signal);
-      const totals = await workLoop({
-        api: makeBrowserPoolApi(endpoint, device.id, device.token), programs, signal: controller.signal, parallel: 2, compute: runBrowserLot,
-        isEligible: async () => browserEligible(await browserConditions(), { power: onPower, network: onWifi }),
-        log: (line: string) => setSession(current => current && { ...current, line }),
+      const totals = await runPoolBrowser({
+        board: board!, kind: 'browser', workers: 2, signal: controller.signal,
+        eligible: async () => browserEligible(await browserConditions(), { power: onPower, network: onWifi }),
+        onDevice: deviceId => setSession({ deviceId, line: 'プログラムを確かめています…' }),
+        log: line => setSession(current => current && { ...current, line }),
       });
       setNotice(`参加を終えました。ロット ${totals.lots} 件のうち ${totals.accepted} 件が合格しました。`);
     } catch (failure) {
       if (controller.signal.aborted) setNotice('参加をやめました。登録は残るので、次に参加する時も同じ記録で続けられます。');
       else setError(failure instanceof Error ? failure.message : '参加を続けられませんでした。');
     } finally {
-      releaseBrowserPrograms(programs);
       // The registration stays, so the next start continues the same record.
       // 「提供を停止」 in the device list ends it.
       stopper.current = null;
@@ -218,6 +168,10 @@ export default function NoahComputePool() {
   }
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
+
+  const joinTerms = <p className={base.note}>
+    {t('参加すると、')}<Link className={styles.termsLink} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
+  </p>;
 
   return <section className={styles.pool} aria-labelledby="pool-title">
     <h2 id="pool-title" tabIndex={-1}>みんなの計算</h2>
@@ -280,28 +234,32 @@ export default function NoahComputePool() {
       {android.state && <div className={base.setup}>
         <p>共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。</p>
         <output>{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</output>
+        {!android.state.enabled && joinTerms}
         <div className={styles.row}>
           <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
             onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
-            {android.state.enabled ? 'この端末の共有を止める' : 'この端末の共有を始める'}
+            {android.state.enabled ? 'この端末の共有を止める' : t('同意して参加する')}
           </button>
           <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>電池の最適化設定</button>
         </div>
       </div>}
       {!android.state && <>
-      <Check value={hostOk} change={setHostOk} disabled={!!session}>他の人の仕事を、この端末の電力と通信で計算することに同意します。いつでも止められます。</Check>
       <Check value={onPower} change={setOnPower} disabled={!!session}>充電器・電源につないでいます。</Check>
       <Check value={onWifi} change={setOnWifi} disabled={!!session}>Wi-Fiなど、使い放題の回線です。</Check>
       {session
         ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
             <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
-        : <button type="button" className={common.primary} disabled={busy || !board.accepting || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
+        : <>
+            {joinTerms}
+            <button type="button" className={common.primary} disabled={busy || !board.accepting || !onPower || !onWifi} onClick={() => void joinHere()}>{t('同意して参加する')}</button>
+          </>}
       </>}
       <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
         <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
-        <button type="button" className={common.secondary} disabled={busy || !board.accepting || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
+        {joinTerms}
+        <button type="button" className={common.secondary} disabled={busy || !board.accepting} onClick={() => { const id = crypto.randomUUID(); void act(
           { action: 'enroll', deviceId: id, kind: 'node', consentVersion: board.hostConsentVersion, acceptThirdParty: true },
-          data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>端末IDとトークンを作る</button>
+          data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>{t('同意して参加する')}</button>
         {nodeKey && <div className={base.setup}>
           <p>ターミナルで次を実行し、聞かれたらトークンを貼り付けます。トークンはこの画面にだけ表示します。</p>
           <pre className={styles.command}><code>{`mkdir -p noah-pool && cd noah-pool
@@ -315,7 +273,7 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
         <strong>{device.kind === 'browser' ? 'ブラウザー' : device.kind === 'node' ? 'Mac・Linux' : 'Android'}{device.id === savedDevice(owner)?.id ? '（このブラウザー）' : ''}　{device.active ? '登録中' : '停止済み'}</strong>
         <span>合格 {n(device.validTotal)} 件{device.invalidTotal ? `・不一致 ${n(device.invalidTotal)} 件` : ''}{device.trusted ? '・実績あり' : device.proven ? '' : '・テスト中'}{device.quarantinedUntil ? `・${day.format(device.quarantinedUntil)} まで休み` : ''}</span>
         {device.active && device.id !== session?.deviceId && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'revoke', deviceId: device.id }, () => {
-          if (device.id === savedDevice(owner)?.id) saveDevice(owner, null);
+          if (device.id === savedDevice(owner)?.id) clearPoolBrowserDevice();
           return '端末の提供を停止しました。';
         })}>提供を停止</button>}
       </li>)}</ul>}

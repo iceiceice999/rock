@@ -80,7 +80,8 @@ const openView = (change = {}) => ({
 void test('サインインしていない時・閉の時は、参加の操作を出さない', async () => {
   const signedOut = mount({ get: { open: true, signedIn: false } });
   await signedOut.page.tick(1);
-  const link = signedOut.page.find('a').find((node) => signedOut.page.text(node) === 'サインイン');
+  // 2026-12-05: the sign-in entrance was replaced by the Noah eSIM entitlement (docs/structure/07).
+  const link = signedOut.page.find('a').find((node) => signedOut.page.text(node) === 'eSIMの利用案内');
   assert.ok(link);
   assert.match(link.props.href, /manage%2Fshare%3Fview%3Djoin|manage\/share\?view=join/);
   assert.equal(signedOut.page.find('form').length, 0);
