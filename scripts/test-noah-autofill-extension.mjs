@@ -1,0 +1,193 @@
+/**
+ * Noah 自動入力の拡張機能（試作）を、本物の Chrome に入れて確かめる。
+ * 画面は tests/fixtures/noah-autofill の試験用フォーム（作り物）。外へは通信しない。値は全部、作り物。
+ *
+ *   NOAH_PLAYWRIGHT_PACKAGE=<playwright-core の絶対パス> NOAH_CHROME_PATH=<Chrome for Testing か Chromium> \
+ *   NOAH_TEST_OUTPUT=<Git の外の出力先> node scripts/test-noah-autofill-extension.mjs
+ *
+ * 拡張機能を起動時に読み込める Chrome（Chrome for Testing・Chromium）が要る。
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.NOAH_PLAYWRIGHT_PACKAGE || '../toolkits/noah-coconala/node_modules/playwright-core');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const output = process.env.NOAH_TEST_OUTPUT;
+if (!output) throw Error('NOAH_TEST_OUTPUT is required');
+await mkdir(output, { recursive: true });
+const extension = path.join(output, 'extension');
+const profile = path.join(output, 'chrome-profile');
+await rm(profile, { recursive: true, force: true });
+execFileSync(process.execPath, [path.join(root, 'toolkits/noah-autofill-extension/build.mjs'), extension], { stdio: 'pipe' });
+
+const fixtures = { '/signup': 'signup-ja.html', '/travel': 'travel-en.html' };
+/** 作り物の本人。実在の人・番号ではない。建物名はわざと入れない（後で覚えさせる）。 */
+const person = {
+  familyName: '試験', givenName: '花子', familyNameKana: 'しけん', givenNameKana: 'はなこ', familyNameRoman: 'shiken', givenNameRoman: 'hanako',
+  email: 'hanako@example.test', phone: '090-0000-1234', postalCode: '100-0001', prefecture: '東京', city: '千代田区', addressLine1: '試験町1-2-3',
+  birthDate: '1990/4/5', passportNumber: 'ts0000001', passportIssueDate: '2020-06-07', passportExpiryDate: '2030-06-07', passportCountry: '日本', nationality: 'Japan',
+};
+
+const context = await chromium.launchPersistentContext(profile, {
+  executablePath: process.env.NOAH_CHROME_PATH || '/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+  headless: true, viewport: { width: 1280, height: 900 }, locale: 'ja-JP',
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+});
+const report = {};
+try {
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.protocol === 'chrome-extension:') return route.continue();
+    const file = fixtures[url.pathname];
+    if (!file || !url.hostname.endsWith('.example.test')) return route.abort();
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: await readFile(path.join(root, 'tests/fixtures/noah-autofill', file)) });
+  });
+  const worker = async () => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
+  const id = new URL((await worker()).url()).host;
+  const stored = async () => (await worker()).evaluate(async () => ({ local: await chrome.storage.local.get(null), session: await chrome.storage.session.get(null) }));
+  const tabIdOf = async url => (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, url);
+  const values = page => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('input, select')).map(e => [e.name, e.type === 'checkbox' ? e.checked : e.value])));
+  const errors = [];
+  const watch = page => page.on('pageerror', e => errors.push(e.message));
+  const openPopup = async tabId => {
+    const popup = await context.newPage();
+    watch(popup);
+    await popup.setViewportSize({ width: 360, height: 640 });
+    await popup.goto(`chrome-extension://${id}/popup.html?tabId=${tabId}`);
+    return popup;
+  };
+
+  // 1. 登録情報の画面: 書いた値が形をそろえて保存され、形が合わない値は保存されない。
+  const options = await context.newPage();
+  watch(options);
+  await options.goto(`chrome-extension://${id}/options.html`);
+  for (const [key, value] of Object.entries(person)) await options.locator(`[name=${key}]`).fill(value);
+  await options.locator('[name=bankNumber]').fill('abc');
+  await options.locator('#save').click();
+  await options.getByText('1 個の項目を保存できませんでした').waitFor();
+  assert.equal(await options.locator('[name=bankNumber]').getAttribute('aria-invalid'), 'true');
+  let state = await stored();
+  assert.deepEqual(state.local.vault, {
+    familyName: '試験', givenName: '花子', familyNameKana: 'シケン', givenNameKana: 'ハナコ', familyNameRoman: 'SHIKEN', givenNameRoman: 'HANAKO',
+    email: 'hanako@example.test', phone: '090-0000-1234', postalCode: '1000001', prefecture: '東京都', city: '千代田区', addressLine1: '試験町1-2-3', birthDate: '1990-04-05',
+  });
+  assert.deepEqual(state.session.vault, { passportNumber: 'TS0000001', passportIssueDate: '2020-06-07', passportExpiryDate: '2030-06-07', passportCountry: 'JP', nationality: 'JP' });
+  assert.doesNotMatch(JSON.stringify(state.local), /TS0000001/, 'passport items must not be written to disk storage');
+  await options.screenshot({ path: path.join(output, 'options-1280.png'), fullPage: true });
+  report.options = 'saved 13 basic + 5 sensitive, rejected 1 malformed';
+
+  // 2. 同意の前は、何も入れない。同意して押すと、会員登録の画面に入る。
+  const signup = await context.newPage();
+  watch(signup);
+  await signup.goto('https://forms.example.test/signup');
+  const signupTab = await tabIdOf('https://forms.example.test/signup');
+  assert.ok(signupTab, 'the extension must see the tab');
+  let popup = await openPopup(signupTab);
+  await popup.locator('#consent').waitFor();
+  assert.equal((await values(signup)).sei, '');
+  await popup.screenshot({ path: path.join(output, 'popup-consent.png') });
+  await popup.locator('#consent').click();
+  await popup.locator('#fill').click();
+  await popup.locator('#result').waitFor();
+  assert.match(await popup.locator('#result').innerText(), /17 個の欄に入れました/);
+  assert.match(await popup.locator('#site').innerText(), /forms\.example\.test/);
+  let got = await values(signup);
+  assert.deepEqual(got, {
+    sei: '試験', mei: '花子', sei_kana: 'シケン', mei_kana: 'ハナコ', zip1: '100', zip2: '0001', pref: '13', city: '千代田区', banchi: '試験町1-2-3', building: '',
+    tel1: '090', tel2: '0000', tel3: '1234', email: 'hanako@example.test', email2: 'hanako@example.test', by: '1990', bm: '4', bd: '5', pw: '', mail_magazine: false,
+    trap_display_none: '', trap_opacity: '', trap_offscreen: '', trap_tiny: '', trap_aria_hidden: '',
+  });
+  assert.equal(await signup.evaluate(() => window.appState.email), 'hanako@example.test');
+  await popup.screenshot({ path: path.join(output, 'popup-filled.png') });
+  await popup.close();
+  report.signup = '17 fields filled, 5 hidden traps and the password untouched';
+
+  // 3. 渡航フォーム: 普通の項目だけ先に入る。パスポートは、送り先を見せて、本人が押してから入る。
+  const travel = await context.newPage();
+  watch(travel);
+  await travel.goto('https://forms.example.test/travel');
+  popup = await openPopup(await tabIdOf('https://forms.example.test/travel'));
+  await popup.locator('#fill').click();
+  await popup.locator('#waiting').waitFor();
+  got = await values(travel);
+  assert.deepEqual([got.family, got.given, got.dob_year, got.mail, got.pp_no, got.citizen], ['SHIKEN', 'HANAKO', '1990', 'hanako@example.test', '', '']);
+  const waiting = await popup.locator('#waiting').innerText();
+  assert.match(waiting, /送り先: forms\.example\.test/);
+  assert.match(waiting, /パスポート番号/);
+  assert.doesNotMatch(await popup.locator('body').innerText(), /TS0000001/, 'the popup must not show the value before the person confirms');
+  await popup.screenshot({ path: path.join(output, 'popup-confirm.png') });
+  await popup.locator('#confirm').click();
+  await popup.locator('#waiting').waitFor({ state: 'detached' });
+  got = await values(travel);
+  assert.deepEqual(
+    [got.pp_no, got.pp_issuing, got.iss_day, got.iss_month, got.iss_year, got.exp_day, got.exp_month, got.exp_year, got.citizen],
+    ['TS0000001', 'JPN', '7', '06', '2020', '7', '06', '2030', 'JPN'],
+  );
+  assert.deepEqual([got.birth_city, got.p1_family, got.addr1, got.cc, got.cc_exp, got.cc_name], ['', '', '', '', '', '']);
+  assert.match(await popup.locator('#result').innerText(), /15 個の欄に入れました/);
+  await popup.close();
+  await travel.close();
+  report.travel = '6 basic fields first, 9 passport fields only after the confirmation';
+
+  // 4. 覚える: 本人が打って送ったフォームから。新しい項目（建物名）は保存、保存済みと違う値（メール）は確かめ待ち。
+  const second = await context.newPage();
+  watch(second);
+  await second.goto('https://forms.example.test/signup');
+  await second.locator('[name=building]').pressSequentially('テストビル101');
+  await second.locator('[name=email]').pressSequentially('new@example.test');
+  await second.locator('[name=pw]').pressSequentially('not-a-real-secret');
+  await second.locator('button[type=submit]').click();
+  await second.waitForTimeout(500);
+  state = await stored();
+  assert.equal(state.local.vault.addressLine2, 'テストビル101');
+  assert.equal(state.local.vault.email, 'hanako@example.test', 'a changed value must wait for the person');
+  assert.deepEqual(state.local.pending.map(p => [p.key, p.value, p.current, p.host]), [['email', 'new@example.test', 'hanako@example.test', 'forms.example.test']]);
+  assert.doesNotMatch(JSON.stringify(state), /not-a-real-secret/, 'passwords must never reach the extension storage');
+  popup = await openPopup(await tabIdOf('https://forms.example.test/signup'));
+  await popup.locator('#pending').waitFor();
+  assert.match(await popup.locator('#pending').innerText(), /new@example\.test[\s\S]*今の登録: hanako@example\.test/);
+  await popup.screenshot({ path: path.join(output, 'popup-pending.png') });
+  await popup.locator('[data-accept=email]').click();
+  await popup.locator('#pending').waitFor({ state: 'detached' });
+  state = await stored();
+  assert.equal(state.local.vault.email, 'new@example.test');
+  assert.deepEqual(state.local.pending, []);
+  report.learn = 'new building saved, changed e-mail asked then accepted, password never stored';
+
+  // 5. OFF: 入れない・覚えない。
+  await popup.locator('#toggle').click();
+  await popup.locator('#toggle[aria-checked=false]').waitFor();
+  assert.equal(await popup.locator('#fill').isDisabled(), true);
+  await popup.close();
+  const third = await context.newPage();
+  watch(third);
+  await third.goto('https://forms.example.test/signup');
+  await third.locator('[name=city]').pressSequentially('みほん市');
+  await third.locator('button[type=submit]').click();
+  await third.waitForTimeout(500);
+  state = await stored();
+  assert.equal(state.local.vault.city, '千代田区');
+  assert.deepEqual(state.local.pending, []);
+  report.off = 'nothing filled, nothing learned';
+
+  // 6. 全部消す: 2 回押して消える。
+  await options.reload();
+  await options.locator('#clear').click();
+  await options.locator('#clear').click();
+  await options.getByText('全部消しました。').waitFor();
+  state = await stored();
+  assert.equal(state.local.vault, undefined);
+  assert.equal(state.session.vault, undefined);
+  report.clear = 'both stores emptied';
+
+  assert.deepEqual(errors, []);
+  await writeFile(path.join(output, 'extension-report.json'), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify({ ok: true, report }));
+} finally {
+  await context.close();
+}
