@@ -14,9 +14,10 @@ import NoahPublisher from './noah-publisher';
 import NoahEngineeringEve from './noah-engineering-eve';
 import type { EngineeringStarter } from '@/lib/noah-engineering-eve';
 import type { NoahLocale } from '@/lib/noah-i18n';
-import { useNoahLocale } from './noah-locale';
+import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
 import columns from './noah-engineering-columns.module.css';
 import styles from './noah-engineering.module.css';
+import managementStyles from './noah-management.module.css';
 
 const NoahSales = dynamic(() => import('./sky-commerce').then(module => module.SkySeller));
 
@@ -105,12 +106,13 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
     if (existingAgent) document.getElementById('eve-existing-title')?.focus();
   }, [existingAgent]);
   return <div className={`${styles.page} ${columns.container}`}>
-    <header className={styles.heading}>
-      <h1>{t('Agentエンジニアリング')}</h1>
-    </header>
+    {!management && <header className={styles.heading}>
+      <h1>Eve</h1>
+      <NoahLanguageSelect className={managementStyles.language} />
+    </header>}
     <div className={columns.columns} data-engineering-columns>
       <div className={columns.primary} data-engineering-primary>
-        <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />
+        {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
         {existingAgent && <section id="eve-existing-agent" aria-labelledby="eve-existing-title" className={styles.work}>
           <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
           <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>

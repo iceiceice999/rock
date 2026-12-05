@@ -1,0 +1,104 @@
+name: NoahAutoFill
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  NoahAutoFill:
+    type: application
+    platform: iOS
+    sources:
+      - Native/App
+      - Native/Shared
+    dependencies:
+      - target: NoahSafari
+        embed: true
+      - target: NoahTextAutoFill
+        embed: true
+    info:
+      path: .generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Noah 自動入力
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: .generated/App.entitlements
+      properties:
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+        com.apple.security.application-groups: [group.si.avoado.noah.autofill]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill
+  NoahSafari:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Native/Safari
+      - Native/Shared
+      - path: .generated/SafariWeb/form.js
+        buildPhase: resources
+      - path: .generated/SafariWeb/pair.js
+        buildPhase: resources
+      - path: .generated/SafariWeb/popup.js
+        buildPhase: resources
+      - path: .generated/SafariWeb/manifest.json
+        buildPhase: resources
+      - path: .generated/SafariWeb/icon.png
+        buildPhase: resources
+      - path: .generated/SafariWeb/popup.html
+        buildPhase: resources
+      - path: .generated/SafariWeb/popup.css
+        buildPhase: resources
+    info:
+      path: .generated/Safari-Info.plist
+      properties:
+        CFBundleDisplayName: Noah 自動入力
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    entitlements:
+      path: .generated/Safari.entitlements
+      properties:
+        com.apple.security.application-groups: [group.si.avoado.noah.autofill]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill.safari
+        APPLICATION_EXTENSION_API_ONLY: YES
+  NoahTextAutoFill:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Native/AutoFill
+      - Native/Shared
+    info:
+      path: .generated/AutoFill-Info.plist
+      properties:
+        CFBundleDisplayName: Noah 自動入力
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesTextToInsert: true
+    entitlements:
+      path: .generated/AutoFill.entitlements
+      properties:
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+        com.apple.security.application-groups: [group.si.avoado.noah.autofill]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill.text
+        APPLICATION_EXTENSION_API_ONLY: YES

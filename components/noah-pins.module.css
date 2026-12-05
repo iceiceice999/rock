@@ -225,3 +225,25 @@
   .home[data-noah-mobile-home] .timelineTabs :is(button, .painEntry) { padding-inline: 11px; font-size: 13px; }
   .home[data-noah-mobile-home] .desktopGrid { display: block; }
 }
+
+@media (max-width: 600px) {
+  .desktopCompanion, .feedControls:not(:popover-open) { display: none; }
+  .feedControls:popover-open {
+    display: block;
+    position: fixed;
+    inset: max(64px, env(safe-area-inset-top)) 8px auto;
+    width: auto;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 8px;
+    border: 1px solid var(--noah-theme-line);
+    border-radius: 16px;
+    background: var(--noah-theme-panel);
+    color: var(--noah-theme-text);
+  }
+  .feedControls .timelineTools:has(.timelineOptions[open]) { padding-bottom: 12px; flex-wrap: wrap; }
+  .feedControls .timelineOptions[open] { flex: 0 0 100%; }
+  .feedControls .timelineOptions[open] > summary { margin-inline-start: auto; }
+  .feedControls .timelineMenu { position: static; width: 100%; box-shadow: none; }
+  .home[data-noah-mobile-home]:has(.feedControls) { padding-top: 0; }
+}

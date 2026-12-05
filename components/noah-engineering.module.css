@@ -9,7 +9,7 @@
   padding: clamp(14px, 3vw, 34px) clamp(16px, 4vw, 48px) 64px;
   color: var(--ink);
 }
-.heading { margin: 0 0 clamp(20px, 3vw, 30px); }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 clamp(20px, 3vw, 30px); }
 .heading h1 { font-size: clamp(1.7rem, 4vw, 2.95rem); font-weight: 750; line-height: 1.18; letter-spacing: -.045em; margin: 6px 0 0; overflow-wrap: anywhere; }
 .back, .textLink, .empty a, .next { display: inline-flex; min-height: 44px; align-items: center; gap: .45rem; text-decoration: none; }
 .back { color: var(--noah-theme-link, var(--accent)); font-size: .92rem; font-weight: 640; }

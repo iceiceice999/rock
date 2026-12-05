@@ -9,6 +9,8 @@ import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import WorkspaceShell from './workspace-shell';
 import { NoahInstallationsList } from './noah-managed-installation';
 import { NoahInstancesList } from './noah-instances';
+import { useNoahLocale } from './noah-locale';
+import NoahProfileAgents from './noah-profile-agents';
 import { adapterLabels } from './noah-agent-catalog';
 import styles from './noah-agent-catalog.module.css';
 import myStyles from './noah-my.module.css';
@@ -16,6 +18,7 @@ type Library = { ownerScope: string; uploads: NoahUpload[]; roles: SkyLibraryAge
 
 export default function NoahLibrary({ embedded = false, createHref = '/noah/agents/new' }: { embedded?: boolean; createHref?: string } = {}) {
   const Container=embedded?'section':'main';
+  const { t } = useNoahLocale();
   const [data, setData] = useState<Library | null>(null);
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [attempt, setAttempt] = useState(0), [query, setQuery] = useState('');
   useEffect(() => {
@@ -33,7 +36,13 @@ export default function NoahLibrary({ embedded = false, createHref = '/noah/agen
   const matches = data?.uploads.filter(a => `${a.manifest.name} ${a.manifest.summary}`.toLowerCase().includes(query.trim().toLowerCase())) || [];
   const content = <Container className={styles.page} aria-label={embedded ? "自分のAgent" : undefined}>
     {!embedded && <nav className={styles.nav}><Link href="/noah/explore">見つける</Link><Link href="/noah/activity">仕事・成果</Link><Link href="/noah/usage">利用状況</Link><Link href="/noah">ホーム</Link><Link href="/noah/purchases">購入履歴</Link><Link href="/noah/publisher">公開する</Link></nav>}
-    {embedded ? <div className={myStyles.libraryActions}><Link href={createHref}>Agentを追加</Link></div> : <header className={styles.hero}><div><span className={styles.eyebrow}>YOUR AGENTS</span><h1>自分のAgent</h1><p>接続したAgentに仕事を頼む。自作Agentの内容や接続先を管理する。</p></div><Link className={styles.primary} href={createHref}>Agentを追加</Link></header>}
+    {embedded ? <>
+      <div className={myStyles.libraryActions}>
+        <Link href="/noah/engineering">{t('自分のAgentを作る')}</Link>
+        <Link href={createHref}>{t('Agentを追加')}</Link>
+      </div>
+      <NoahProfileAgents />
+    </> : <header className={styles.hero}><div><span className={styles.eyebrow}>YOUR AGENTS</span><h1>自分のAgent</h1><p>接続したAgentに仕事を頼む。自作Agentの内容や接続先を管理する。</p></div><Link className={styles.primary} href={createHref}>Agentを追加</Link></header>}
     <NoahInstancesList />
     <NoahInstallationsList />
     {!!data?.releases?.length && <section className={styles.notice}>
@@ -45,7 +54,7 @@ export default function NoahLibrary({ embedded = false, createHref = '/noah/agen
       <label className={styles.search}>検索<input aria-label="登録したAgentを検索" value={query} onChange={e => setQuery(e.target.value)} placeholder="名前・任せたい仕事" /></label>
       {loading && <output>登録を読み込み中…</output>}
       {error && <p className={styles.error} role="alert">{error} <button onClick={() => { setLoading(true); setAttempt(n => n + 1); }}>再試行</button></p>}
-      {!loading && !error && !matches.length && <div className={styles.empty}><p>{query ? '条件に合う登録はありません。' : '自作Agentはまだ登録していません。コード・ZIP・公開リポジトリから追加できます。'}</p>{!query && <Link className={styles.emptyAction} href="/noah/agents/new">Agentを追加</Link>}</div>}
+      {!loading && !error && !matches.length && <div className={styles.empty}><p>{query ? '条件に合う登録はありません。' : '自作Agentはまだ登録していません。コード・ZIP・公開リポジトリから追加できます。'}</p>{!query && <Link className={styles.emptyAction} href={createHref}>{t('Agentを追加')}</Link>}</div>}
       <NoahAgentPinGrid>{matches.map(agent => <NoahAgentPin key={agent.id} id={agent.id} name={agent.manifest.name}
         cover={agent.manifest.cover && { type:agent.manifest.cover.type, url:noahPrivateCoverUrl(agent.id) }} href={`/noah/agents/${agent.id}`} summary={agent.manifest.summary}
         meta={<>自分だけに表示 · v{agent.manifest.version} · {agent.uploadState !== 'ready' ? 'ファイルの保存待ち' : adapterLabels[agent.manifest.adapter]} · 詳細・接続・削除</>} />)}</NoahAgentPinGrid>
