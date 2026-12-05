@@ -1,4 +1,5 @@
 /** Public Gradio transport. Only official HF identities and their fixed hf.space origin are used. */
+import { huggingFaceScanHttpStatus, huggingFaceScanMessage, inspectHuggingFaceRevision } from '../toolkits/spider-guard/huggingface-scan.mjs';
 import { noahSha256, NoahAgentError } from './noah-agent-upload.ts';
 import type { NoahToolForm } from './noah-form.ts';
 import {
@@ -139,7 +140,10 @@ async function providerIdentity(
     !['RUNNING', 'SLEEPING'].includes(String(info.runtime.stage))
   )
     return error('提供元の実行環境は停止中、または準備中です。', 503);
-  return { host: u.origin, sourceRevision: typeof info.sha === 'string' ? info.sha : undefined };
+  const paths: string[] = Array.isArray(info.siblings)
+    ? info.siblings.map((file) => (object(file) && typeof file.rfilename === 'string' ? file.rfilename : ''))
+    : [];
+  return { host: u.origin, sourceRevision: typeof info.sha === 'string' ? info.sha : undefined, id: info.id, paths };
 }
 export async function providerOrigin(repository: string, fetcher: typeof fetch, signal: AbortSignal): Promise<string> {
   return (await providerIdentity(repository, fetcher, signal)).host;
@@ -242,7 +246,11 @@ export async function prepareProvider(
   fetcher: typeof fetch = fetch,
 ) {
   const signal = AbortSignal.timeout(12000),
-    { host, sourceRevision } = await providerIdentity(repository, fetcher, signal);
+    { host, sourceRevision, id, paths } = await providerIdentity(repository, fetcher, signal);
+  // Spider: every file of the Space's fixed commit must pass the Hub scan before Noah contacts the Space.
+  // This covers the Hub repository files only, not the build or runtime dependencies of the live Space.
+  const scan = await inspectHuggingFaceRevision({ kind: 'spaces', repository: id, commit: sourceRevision ?? '', paths, fetcher, signal });
+  if (scan.status !== 'passed') return error(huggingFaceScanMessage(scan.status), huggingFaceScanHttpStatus(scan.status));
   const config = await readJson(`${host}/config`, fetcher, signal);
   if (
     !object(config) ||
