@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font-family: -apple-system, system-ui, sans-serif; }
+body { margin: 0; min-width: min(280px, 100vw); }
+main { width: min(320px, 100vw); box-sizing: border-box; padding: 18px; }
+h1 { margin: 0; font-size: 21px; }
+p { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+p:empty { display: none; }
+button { box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px; border-radius: 11px; border: 0; font: inherit; cursor: pointer; }
+button:not([hidden]) + button:not([hidden]) { margin-top: 7px; }
+#primary { color: #fff; background: #a14206; font-weight: 600; }
+#primary:disabled { opacity: .65; }

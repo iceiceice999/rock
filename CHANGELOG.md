@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- iPhoneに相棒の登録情報をつなぎ、Safariの他サイトではフォーム入力、他のアプリではiOSの自動入力から一項目ずつ入力できる拡張を追加（task 157、mainへ直接反映）。
 - main の検査を通るように戻した。04a80edb（スマホのホームの縦長のカードの格子）が足した、動画のカードのスマホの格子だけで見える名前を `<strong>` から `<span>` にした（見た目は CSS で同じ。名前の strong は 1 つという `tests/noah-loading-performance.test.mjs` の確かめが main でも落ちていた）（[PR #235](https://github.com/iceiceice999/rock/pull/235)）。
 - Noahのスマホ版ホームはヘッダー直下から画像を表示。絞り込みと相棒ガチャを上部の操作にまとめ、最初の4枚の縦長動画に全幅の動画カードを続ける（task 129、mainへ直接反映）。
 - NoahのAriesを利用状況・クラウドへ転送し、Agentの一覧と作成・追加はAgent管理にまとめた（task 140、mainへ直接反映）。
