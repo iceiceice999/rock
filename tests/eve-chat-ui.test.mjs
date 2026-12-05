@@ -7,9 +7,9 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, starter } = {}) {
+function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, starter, locale } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
@@ -90,4 +90,15 @@ void test('a saved Eve proposal creates one private Agent with a recoverable ID 
   assert.equal(ui.visits.at(-1), '/noah/engineering?personal=' + first.body.id);
   await page.click('この設計で自分用Agentを作る');
   assert.equal(ui.calls.at(-1).body.id, first.body.id);
+});
+
+void test('the English Eve composer localizes controls, placeholder and examples', async () => {
+  const { page } = setup({ locale: 'en' });
+  await page.flush();
+  assert.match(page.text(), /What kind of agent would you like to build/);
+  assert.equal(page.find('textarea')[0].props.placeholder, 'Describe what you want to do or change');
+  assert.equal(page.find('button', 'New conversation').length, 1);
+  const example = 'Turn meeting notes into tasks grouped by assignee';
+  await page.click(example);
+  assert.equal(page.find('textarea')[0].props.value, example);
 });

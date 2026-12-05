@@ -40,10 +40,10 @@ export function resolveNoahLocale(languages: readonly string[]): NoahLocale {
   }
   return 'en';
 }
-// Japanese source followed by English, Chinese, Korean, Spanish and Arabic.
+// Japanese source followed by English and, where available, Chinese, Korean, Spanish and Arabic.
 export const NOAH_MESSAGES: Record<
   string,
-  readonly [string, string, string, string, string]
+  readonly [string, string?, string?, string?, string?]
 > = {
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
