@@ -1,7 +1,7 @@
 /** 登録情報の画面: 見る・直す・消す、覚え方の設定。 */
 import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '../../../lib/noah-autofill-fields.ts';
 import { parseContactCard } from './contact-card.ts';
-import { createAgentSwitch, showAgentState } from './agent-switch.ts';
+import { createAgentManagement, createAgentSwitch, showAgentState } from './agent-switch.ts';
 import { chrome } from './chrome.ts';
 import manifest from '../manifest.json';
 import { readAppleMyCard } from './apple-contacts.ts';
@@ -164,9 +164,11 @@ async function render(message = ''): Promise<void> {
   })());
 
   const agentSwitch = createAgentSwitch(settings);
-  agentSwitch.hidden = !settings.consented;
+  agentSwitch.button.hidden = !settings.consented;
   app.replaceChildren(
-    el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch),
+    el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch.button),
+    agentSwitch.report,
+    ...(settings.consented ? [createAgentManagement(settings, () => void render())] : []),
     ...(!settings.globalAutofillConsent && settings.consented ? [el('p', { class: 'muted' }, 'ロゴをオンにすると、対応する外部サイトを開くと氏名・連絡先が入力され、サイトから読み取れるようになります。')] : []),
     ...(needsUpdate ? [
       el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
@@ -219,7 +221,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const settings = changes.settings.newValue as ExtensionSettings | undefined;
   if (button) {
     button.hidden = !settings?.consented;
-    showAgentState(button, Boolean(settings && pageAutofillEnabled(settings)));
+    if (!settings?.agentPowerScope) showAgentState(button, Boolean(settings && pageAutofillEnabled(settings)));
   }
 });
 

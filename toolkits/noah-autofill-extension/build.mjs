@@ -16,7 +16,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 const common = { bundle: true, target: 'es2022', logLevel: 'warning', legalComments: 'none' };
 await esbuild.build({ ...common, entryPoints: [path.join(here, 'src/background.ts')], outfile: path.join(out, 'background.js'), format: 'esm' });
-for (const name of ['content', 'popup', 'options']) {
+for (const name of ['content', 'popup', 'options', 'agent-power-bridge']) {
   await esbuild.build({ ...common, entryPoints: [path.join(here, `src/${name}.ts`)], outfile: path.join(out, `${name}.js`), format: 'iife' });
 }
 await cp(path.join(here, 'manifest.json'), path.join(out, 'manifest.json'));

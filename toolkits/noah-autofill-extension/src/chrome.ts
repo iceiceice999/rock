@@ -26,7 +26,9 @@ type ChromeApi = {
     reload(): void;
   };
   tabs: {
-    query(query: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
+    query(query: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<{ id?: number; url?: string }[]>;
+    create(details: { url: string; active: boolean }): Promise<{ id?: number }>;
+    remove(tabId: number): Promise<void>;
     get(tabId: number): Promise<{ id?: number; url?: string }>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
   };
