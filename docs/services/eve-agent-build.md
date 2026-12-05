@@ -93,6 +93,17 @@
 - 範囲: パターンとファイル構造の検査。一般的なアンチウイルス、未知の実行器の脆弱性、学習データ汚染・モデル内部の振る舞いのバックドア、全モデルの安全認証は提供しない。HFソース取得は従来どおりコードだけで、除外された重みを検査済みとしない。Ollamaの既存固定カタログとdigest制約は維持。
 - 一次資料（2026-11-29確認）: [Hugging Face Pickle検査](https://huggingface.co/docs/hub/en/security-pickle)、[ReversingLabsのnullifAI報告](https://www.reversinglabs.com/press-releases/reversinglabs-identifies-novel-ml-malware-hosted-on-leading-hugging-face-ai-model-platform)、[GGUF仕様](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md)。
 
+## Hugging Faceの配布元の検査結果との照合（2026-12-04）
+
+- 本人の言葉: 「spiderでhuggingface経由のエージェントにマルウェアないか検閲するようなシステム追加して」（Codexチャット、2026-11-28 23:43）。続けて「push」（11-29 21:46）。
+- Spiderは、Hugging FaceのAgentを使う前に版（commit）を固定し、その版の全部のファイルを、Hubが公開している検査結果と照合する。読むのは、Hubのtree API（`expand=true`）が返す各ファイルの`securityFileStatus`の`status`と、`avScan`・`pickleImportScan`などの検査ごとの`status`。ファイルの中身は取らず、鍵も送らない。
+- 照合する所: コード取込（ZIP）はファイルを1つも取る前。このMacへの取り寄せは、gitが何かを取る前と、取った後のファイルの一覧で照合する。保存した本体を使い直す時も照合し直す。公開Gradioへの依頼は、Spaceへ何かを送る前と、依頼を送る直前。
+- 止める時: 危険・要注意（`unsafe`・`suspicious`・`caution`）の判定、未確認（検査待ち・結果なし・Hubに届かない・Hubの一覧と取ったファイルの一覧の不一致）、検査の上限の超過（2 GB以上のファイルはHubの検査の対象外、一覧は600件まで）のどれか。止めた理由を画面に出し、取り込み・取り寄せ・依頼を行わない。要注意（Pickleの注意の判定など）を止める側に数えるのは、本人の確認が入らない仕組みのための既定案。
+- 通った時は、受取証（`passed`・`hub-repository-files`・commit・ファイルの数）をZIPの`noah-import.json`とMacの受取票に残す。
+- 合格条件: 危険・要注意のファイルを含む版での取り込み・取り寄せ・依頼が0。未確認と上限の超過でも0。Macではgitの取得より前に止まり、何も保存しない。Spaceへの通信より前に照合する。安全な版は通る。試験は保存した本物のHubの応答（`tests/fixtures/spider/huggingface-hub-samples.json`）で回し、試験の中でHubへつながない。
+- 範囲: 確かめられるのは、Hub上の配布ファイルまで。公開GradioのSpaceが実際に動かしている版や、実行時に読み込む依存は確かめられない。Hubの検査も、未知のマルウェアやモデル内部の振る舞いのバックドアまでは保証しない。
+- 一次資料（2026-12-04確認）: [Hugging Faceのマルウェア検査](https://huggingface.co/docs/hub/en/security-malware)、[huggingface_hubのRepoFile](https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/hf_api.py)、[huggingface.jsのlistFiles](https://github.com/huggingface/huggingface.js/blob/main/packages/hub/src/lib/list-files.ts)。
+
 ## Eveへ既存Agentを渡す（2026-12-02）
 
 - Eveの相談入力欄に既存AgentのURL・コードを貼るか、ファイルを添え、「このAgentを整えて掲載する」で既存の登録処理へ渡す。新規ビルドと同じ原本保存・Spider検査・対応するリファクタを使う。

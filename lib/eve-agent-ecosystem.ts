@@ -331,8 +331,8 @@ export function eveShapeTokens(steps: readonly EveShapeStep[]): string[] {
     .filter((step) => typeof step.capability === 'string' && step.capability.trim())
     .map((step) => `${step.capability!.trim()}|${[...(step.inputs ?? [])].sort().join('+')}>${[...(step.outputs ?? [])].sort().join('+')}`);
 }
-/** 組み合わせファイルの工程から、形の指紋を作る。数えるのは自動の工程だけ。 */
-export function eveCombinationShape(combination: { steps: readonly { kind: string; capability?: string; flow?: { inputs: readonly string[]; outputs: readonly string[] } }[] }): string[] {
+/** 組み合わせファイルの工程から、形の指紋を作る。数えるのは自動の工程だけ。出力が書いていない工程（NoahStepFlow の outputs は省ける）も受ける。 */
+export function eveCombinationShape(combination: { steps: readonly { kind: string; capability?: string; flow?: { inputs?: readonly string[]; outputs?: readonly string[] } }[] }): string[] {
   return eveShapeTokens(combination.steps.filter((step) => step.kind === 'auto').map((step) => ({ capability: step.capability, inputs: step.flow?.inputs, outputs: step.flow?.outputs })));
 }
 
