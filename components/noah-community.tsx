@@ -23,7 +23,7 @@ import {
   noahCommunityCard,
   noahCommunityCardHref,
 } from '@/lib/noah-community';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import styles from './noah-community.module.css';
 
 export type NoahCommunityView =
@@ -112,6 +112,7 @@ function ProjectVisual({ card, hero = false }: { card: NoahAgentCard; hero?: boo
 }
 
 function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
+  const { t } = useNoahLocale();
   const featured = cards.slice(0, 5);
   const [active, setActive] = useState(0);
   const touchStart = useRef<number | null>(null);
@@ -151,7 +152,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
               <Link
                 href={noahCommunityCardHref(card)!}
                 tabIndex={isActive ? 0 : -1}
-                aria-label={`${card.name}の使い方を見る`}
+                aria-label={t('{title}の使い方を見る', { title: card.name })}
                 onKeyDown={(event) => {
                   if (!isActive) return;
                   if (event.key === 'ArrowLeft') {
@@ -206,7 +207,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
         className={styles.showcasePrevious}
         onClick={() => select(activeIndex - 1)}
         disabled={count < 2}
-        aria-label="前のAgent"
+        aria-label={t('前のAgent')}
       >
         ←
       </button>
@@ -215,7 +216,7 @@ function CommunityShowcase({ cards }: { cards: readonly NoahAgentCard[] }) {
         className={styles.showcaseNext}
         onClick={() => select(activeIndex + 1)}
         disabled={count < 2}
-        aria-label="次のAgent"
+        aria-label={t('次のAgent')}
       >
         →
       </button>
@@ -373,7 +374,7 @@ function Rooms({
   if (!social.value?.profile)
     return (
       <div className={styles.permission}>
-        <h2>ルームは参加状態に合わせて表示されます</h2>
+        <h2><NoahText text={"ルームは参加状態に合わせて表示されます"} /></h2>
         <p>
           サインインすると、参加中の実在するルームと閲覧権限を確認できます。匿名の状態で参加者用投稿は表示しません。
         </p>
@@ -464,7 +465,7 @@ function RoomDetail({
           <p>{room.rules || '公開されたルールはありません。'}</p>
         </aside>
         <section aria-labelledby="room-posts">
-          <h2 id="room-posts">投稿</h2>
+          <h2 id="room-posts"><NoahText text={"投稿"} /></h2>
           {posts.length ? (
             posts.map((post) => (
               <SocialPost key={post.id} post={post} cards={cards} />
@@ -668,7 +669,7 @@ export default function NoahCommunity({
               </header>
               <form className={styles.filters}>
                 <label>
-                  Agentを探す
+                  {t('Agentを探す')}
                   <input
                     type="search"
                     name="q"
@@ -677,13 +678,13 @@ export default function NoahCommunity({
                   />
                 </label>
                 <label>
-                  並び順
+                  {t('並び順')}
                   <select name="order" defaultValue={order}>
-                    <option value="recommended">おすすめ</option>
-                    <option value="latest">公開一覧順</option>
+                    <option value="recommended"><NoahText text={"おすすめ"} /></option>
+                    <option value="latest"><NoahText text={"公開一覧順"} /></option>
                   </select>
                 </label>
-                <button>表示する</button>
+                <button><NoahText text={"表示する"} /></button>
               </form>
               {catalog.status === 'loading' ? (
                 <p className={styles.status}>{t('公開Agentを読み込んでいます…')}</p>

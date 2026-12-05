@@ -86,6 +86,10 @@ export default async function Page({ params, searchParams }: Props) {
   if (group === 'connections') permanentRedirect(legacyConnectionsHref(query));
   if (group === 'work') permanentRedirect(legacyWorkManagementHref(query));
   if (group === 'store') permanentRedirect(legacyStoreManagementHref(query));
+  if (group === 'share') {
+    const shareView = query.view === 'phone' || query.view === 'ledger' ? query.view : 'join';
+    permanentRedirect(`/noah/shared-compute?view=${shareView}#work-share-content`);
+  }
   const category = noahManagementGroups.find(item => item.id === group);
   if (!category) notFound();
   const ownerView = category.id === 'cloud' ? noahOwnerManagementView(query.view) : undefined;

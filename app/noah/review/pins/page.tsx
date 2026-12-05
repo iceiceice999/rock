@@ -1,3 +1,4 @@
+import { NoahText } from '@/components/noah-locale';
 import { noahStaffSignInHref } from '@/lib/noah-navigation';
 import { headers } from 'next/headers';
 import NoahPinReview from '@/components/noah-pin-review';
@@ -19,6 +20,6 @@ export default async function Page() {
     <h1>図解ピンの審査</h1>
     {scope
       ? <NoahPinReview ownerScope={scope} />
-      : <p>審査担当のアカウントで開いてください。 <a href={noahStaffSignInHref('/noah/review/pins')}>ログイン</a></p>}
+      : <p>審査担当のアカウントで開いてください。 <a href={noahStaffSignInHref('/noah/review/pins')}><NoahText text={"ログイン"} /></a></p>}
   </main>;
 }

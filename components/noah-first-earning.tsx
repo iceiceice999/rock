@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { noahManagementHref } from '@/lib/noah-management-routes';
 
 import Link from 'next/link';
@@ -101,7 +103,7 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
     {!embedded && <Link className={styles.back} href="/noah">Noahに戻る</Link>}
     <header className={styles.heading}><Heading>初回の売上</Heading></header>
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {signedOut && <Link className={styles.primary} href={noahEsimAccessHref(embedded ? noahManagementHref('cloud', 'sales') : '/noah/first-earning')}>eSIMの利用案内</Link>}
+    {signedOut && <Link className={styles.primary} href={noahEsimAccessHref(embedded ? noahManagementHref('cloud', 'sales') : '/noah/first-earning')}><NoahText text={"eSIMの利用案内"} /></Link>}
     {loading && <output>進捗を確認中…</output>}
     {state && <div className={styles.groups}>
       {state.reviewer && <section className={styles.task}>
@@ -134,7 +136,7 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
         {progress.stage === 'preparing' && <p>準備には30分まで使えます。契約の確認後に、制作・修正用の枠が開きます。</p>}
         {!reviewing && <>
           <div className={styles.actions}>
-            <Link className={styles.secondary} href={embedded ? noahManagementHref('cloud', 'saved', { tab: 'files' }) : '/noah/saved?tab=files'}>成果を開く</Link>
+            <Link className={styles.secondary} href={embedded ? noahManagementHref('cloud', 'saved', { tab: 'files' }) : '/noah/saved?tab=files'}><NoahText text={"成果を開く"} /></Link>
             <a className={styles.secondary} href="https://coconala.com/mypage" target="_blank" rel="noreferrer">ココナラの取引を開く</a>
             <button className={styles.secondary} disabled={loading} onClick={() => refresh()}>進捗を再確認</button>
           </div>

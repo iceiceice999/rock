@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ImagePlus, Images, Minus, Sparkles } from 'lucide-react';
 import { NOAH_COVER_LIMIT, NOAH_COVER_TYPES } from '@/lib/noah-cover';
@@ -110,7 +112,7 @@ export default function NoahCoverPicker({ name, summary, id, value, onChange, ex
     {value.kind === 'generate' && <div className={css.generate}>
       {!name.trim() || !summary.trim() ? <p>Agentの名前と説明を先に入力してください。</p> : busy ? <output aria-live="polite">Agentの表紙動画を作成中…</output> :
         <button type="button" onClick={() => void generate()}>{file ? '動画を作り直す' : '動画を作る'}</button>}
-      <button type="button" onClick={() => choose({ kind: 'later' })}>やめる</button>
+      <button type="button" onClick={() => choose({ kind: 'later' })}><NoahText text={"やめる"} /></button>
     </div>}
     {media && <figure ref={preview} className={css.preview}>
       {media.type.startsWith('video/') ? <video aria-label="Agentの表紙動画のプレビュー" src={media.src} controls muted playsInline preload="metadata" /> :

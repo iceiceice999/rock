@@ -18,7 +18,6 @@ import { NoahSurfaceContext } from './noah-surface-context';
 import { useNoahAppearance } from './noah-appearance';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
-import { noahManagementGroups } from './noah-management-groups';
 import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
@@ -108,12 +107,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </a>}
-        {groupedMenu ? noahManagementGroups.filter(group => group.id === 'share').map(({ id, label, Icon }) => {
-          const href = noahManagementHref(id);
-          return <Link key={id} href={href} prefetch={false} aria-current={pathname === href ? 'page' : undefined}>
-            <Icon size={19} aria-hidden="true" />{t(label)}
-          </Link>;
-        }) : <>
+        {!groupedMenu && <>
           <NoahRevenuePackMenuItem />
           {legacyMenuItems.map(({ href, label, Icon }) => (
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>

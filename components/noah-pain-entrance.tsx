@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
@@ -117,7 +119,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
 
   return <main className={styles.page}>
     <Link className={styles.back} href="/noah">Noahに戻る</Link>
-    <header className={styles.heading}><h1>困りごとから選ぶ</h1></header>
+    <header className={styles.heading}><h1><NoahText text={"困りごとから選ぶ"} /></h1></header>
     <p className={own.lead}>困っている事を、話すか書いてください（1 分ほど、{EVE_PAIN_MAX_CHARS.toLocaleString('ja-JP')} 文字まで）。合う道具と、自分でやるより得かどうかを出します。道を出すのはこの端末の中の計算で、頼むのは、道具の画面であなたが押した時だけです。</p>
     <div className={styles.groups}>
       <section className={styles.task} aria-labelledby="pain-input">

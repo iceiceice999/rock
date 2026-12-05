@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 import Link from 'next/link';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import { NoahAgentPin } from './noah-agent-pin';
@@ -36,7 +38,7 @@ export function NoahRevenuePackMenuItem({ onClick, href = '/noah?pack=revenue', 
   }, []);
   if (!connected) return null;
   const props = { href, onClick, ref: activeRef, 'aria-current': current ? 'page' as const : undefined };
-  const label = <><BriefcaseBusiness size={19} aria-hidden="true"/><span>収益業務パック</span></>;
+  const label = <><BriefcaseBusiness size={19} aria-hidden="true"/><span><NoahText text={"収益業務パック"} /></span></>;
   return editingAgent ? <a {...props}>{label}</a> : <Link {...props} prefetch={false}>{label}</Link>;
 }
 const packTitle = '収益業務パック';
@@ -55,7 +57,7 @@ export function NoahRevenuePackDetail({ returnHref }: { returnHref: string }) {
     overviewTitle="商品案から、納品サンプルと提案書まで作る。"
     actionNote="依頼欄を開きます。初回は本人用の接続リンクが必要です。"
     facts={['本人用クラウド', '無料枠で実行', '3担当']}
-    intro={<Link className={detailStyles.back} href={returnHref}>ホームへ戻る</Link>}
+    intro={<Link className={detailStyles.back} href={returnHref}><NoahText text={"ホームへ戻る"} /></Link>}
     example="架空の店舗向けに、サービスの案と納品見本、提案書の下書きを作りたい。"
     uses={[
       { name: '商品設計', description: '依頼をもとに商品やサービスの案を整理します。' },
@@ -93,7 +95,7 @@ export default function NoahRevenuePack(){
           <label style={{display:'flex',alignItems:'flex-start',gap:10,fontWeight:400}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} disabled={!!locked} required style={{width:20,height:20,flexShrink:0}}/>依頼と前段の下書きを匿名無料クラウドへ送り、本人用クラウドに保存します。秘密や顧客の個人情報は含めません。</label>
           <button className={styles.primary} disabled={busy||state.active||!consent} type="submit">{pending?'同じ依頼の受付を確認':'3担当を実行する'}</button>
         </form>
-        <div className={styles.files} style={{marginTop:16}}><button disabled={busy||!state.active} onClick={()=>{void api('stop',{}).then(async()=>{setMessage('次の処理を停止しました。送信済みの処理は取り消されません。');await refresh();}).catch(e=>setMessage(e.message));}}>次の処理を停止</button><button onClick={()=>{void refresh();}}>状態を更新</button></div>
+        <div className={styles.files} style={{marginTop:16}}><button disabled={busy||!state.active} onClick={()=>{void api('stop',{}).then(async()=>{setMessage('次の処理を停止しました。送信済みの処理は取り消されません。');await refresh();}).catch(e=>setMessage(e.message));}}>次の処理を停止</button><button onClick={()=>{void refresh();}}><NoahText text={"状態を更新"} /></button></div>
         {state.error&&<p className={styles.error}>{state.error}</p>}
         <div className={styles.history}><h2>進捗と成果</h2>{state.active&&<p>3担当のうち {state.operation?.stage??0} 担当の応答を保存済みです。</p>}{state.stopped&&<p>停止済みです。新しい依頼はこの画面から開始できます。</p>}
           {!state.jobs.length?<p>ここに進捗と成果が表示されます。</p>:state.jobs.map(job=><article key={job.id}><h3>{job.title}</h3><p className={styles.note}>{labels[job.state]||job.state}{job.chargeMinor===0?' · 生成使用額 0':''}</p>{job.text&&<details><summary>成果を見る</summary><pre>{job.text}</pre></details>}{job.error&&<p>{job.error}</p>}</article>)}

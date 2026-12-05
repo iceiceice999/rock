@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import { useMemo, useState } from 'react';
 import { connectDevice, deviceToken } from '@/lib/device';
@@ -367,7 +369,7 @@ export default function NoahPrintQueueRecovery() {
               </dd>
             </div>
             <div>
-              <dt>受付</dt>
+              <dt><NoahText text={"受付"} /></dt>
               <dd>{diagnosis.accepting === false ? '閉じている' : diagnosis.accepting ? '開いている' : '読めない'}</dd>
             </div>
             <div>
@@ -471,7 +473,7 @@ export default function NoahPrintQueueRecovery() {
           <p>承認の有効期限は 5 分です。</p>
           <div className={overview.confirmationActions}>
             <button type="button" onClick={() => setPending(null)} disabled={busy}>
-              やめる
+              <NoahText text={"やめる"} />
             </button>
             <button type="button" className={styles.primary} onClick={() => void approve()} disabled={busy}>
               承認して実行

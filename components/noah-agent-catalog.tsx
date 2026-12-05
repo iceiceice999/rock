@@ -1,4 +1,6 @@
 'use client';
+import { NoahText } from '@/components/noah-locale';
+
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -59,7 +61,7 @@ function AgentPost({ item,reason }: { item: FeedItem; reason?:string }) {
           <div><Link href={href}>詳細を見る</Link>{m.sourceUrl && <a href={m.sourceUrl} target="_blank" rel="noopener noreferrer">ソースを見る <ArrowUpRight size={14} /></a>}</div>
         </details>
       </div>
-      {item.own && <span className={styles.private}><LockKeyhole size={11} />自分だけに表示</span>}
+      {item.own && <span className={styles.private}><LockKeyhole size={11} /><NoahText text={"自分だけに表示"} /></span>}
       <h2 id={`agent-${item.id}`} className={styles.postTitle}><Link href={href}>{m.name}</Link></h2>
       <p className={styles.postText}>{m.summary}</p>
       {reason && <p className={styles.researchNote}>{reason}</p>}
@@ -156,13 +158,13 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
         <div className={styles.leftInner}>
           <Link href="/noah/explore" className={styles.brand} aria-label="Noah ホーム"><Image src={webBrandIcon} width={42} height={42} alt="" unoptimized className={styles.brandMark} /><span className={styles.brandWord}>Noah</span></Link>
           <nav className={styles.navigation} aria-label="Noahのメニュー">
-            <button type="button" className={styles.activeNav} onClick={resetFeed} aria-label="ホーム"><House size={25} strokeWidth={2.2} /><span>ホーム</span></button>
-            <button type="button" onClick={focusSearch} aria-label="検索"><Search size={26} strokeWidth={1.7} /><span>検索</span></button>
-            <Link href="/noah/saved?tab=agents" aria-label="自分のAgent"><Bot size={26} strokeWidth={1.7} /><span>自分のAgent</span></Link>
+            <button type="button" className={styles.activeNav} onClick={resetFeed} aria-label="ホーム"><House size={25} strokeWidth={2.2} /><span><NoahText text={"ホーム"} /></span></button>
+            <button type="button" onClick={focusSearch} aria-label="検索"><Search size={26} strokeWidth={1.7} /><span><NoahText text={"検索"} /></span></button>
+            <Link href="/noah/saved?tab=agents" aria-label="自分のAgent"><Bot size={26} strokeWidth={1.7} /><span><NoahText text={"自分のAgent"} /></span></Link>
             <Link href="/noah" aria-label="マーケット"><Store size={25} strokeWidth={1.7} /><span>マーケット</span></Link>
-            <Link href="/noah/work" aria-label="仕事"><ListChecks size={25} strokeWidth={1.7} /><span>仕事</span></Link>
+            <Link href="/noah/work" aria-label="仕事"><ListChecks size={25} strokeWidth={1.7} /><span><NoahText text={"仕事"} /></span></Link>
           </nav>
-          <Link href="/noah/agents/new" className={styles.addButton} aria-label="Agentを追加"><Plus size={22} /><span>Agentを追加</span></Link>
+          <Link href="/noah/agents/new" className={styles.addButton} aria-label="Agentを追加"><Plus size={22} /><span><NoahText text={"Agentを追加"} /></span></Link>
           <Link href="/noah/saved?tab=agents" className={styles.account} aria-label="自分のAgentを管理"><span className={styles.accountAvatar}><Bot size={21} /></span><span><strong>自分のNoah</strong><small>Agentを管理する</small></span><MoreHorizontal size={20} /></Link>
         </div>
       </aside>
@@ -187,10 +189,10 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
           {results.map(item => <AgentPost key={item.id} item={item} />)}
           {catalog?.entries.map(entry => <ResearchPost key={entry.id} entry={entry} />)}
           {catalogLoading && <output className={styles.loading}><span />世界のAgentを読み込んでいます</output>}
-          {catalogError && <div className={styles.notice} role="alert"><strong>調査カタログを読み込めませんでした</strong><p>{catalogError}</p><button type="button" onClick={() => catalog?.nextCursor ? void loadMore() : setCatalogAttempt(n => n + 1)}>もう一度読み込む</button></div>}
+          {catalogError && <div className={styles.notice} role="alert"><strong>調査カタログを読み込めませんでした</strong><p>{catalogError}</p><button type="button" onClick={() => catalog?.nextCursor ? void loadMore() : setCatalogAttempt(n => n + 1)}><NoahText text={"もう一度読み込む"} /></button></div>}
           {loading && <output className={styles.loading}><span />登録したAgentを読み込んでいます</output>}
-          {error && <div className={styles.notice} role="alert"><strong>自分のAgentを読み込めませんでした</strong><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setAttempt(n => n + 1); }}>もう一度読み込む</button></div>}
-          {tab !== 'following' && !loading && !catalogLoading && !error && !catalogError && !total && <div className={styles.empty}><Search size={29} strokeWidth={1.4} /><h2>{query || filter !== 'all' ? '条件に合うAgentがありません' : '最初のAgentを追加しよう'}</h2><p>{query || filter !== 'all' ? '名前やできる仕事で検索してみてください。' : '自分で作ったAgentも、外部のAgentも。'}</p>{query || filter !== 'all' ? <button type="button" onClick={() => { setQuery(''); setFilter('all'); }}>検索条件をクリア</button> : <Link href="/noah/agents/new">Agentを追加 <ArrowUpRight size={15} /></Link>}</div>}
+          {error && <div className={styles.notice} role="alert"><strong>自分のAgentを読み込めませんでした</strong><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setAttempt(n => n + 1); }}><NoahText text={"もう一度読み込む"} /></button></div>}
+          {tab !== 'following' && !loading && !catalogLoading && !error && !catalogError && !total && <div className={styles.empty}><Search size={29} strokeWidth={1.4} /><h2>{query || filter !== 'all' ? '条件に合うAgentがありません' : '最初のAgentを追加しよう'}</h2><p>{query || filter !== 'all' ? '名前やできる仕事で検索してみてください。' : '自分で作ったAgentも、外部のAgentも。'}</p>{query || filter !== 'all' ? <button type="button" onClick={() => { setQuery(''); setFilter('all'); }}><NoahText text={"検索条件をクリア"} /></button> : <Link href="/noah/agents/new"><NoahText text={"Agentを追加"} /> <ArrowUpRight size={15} /></Link>}</div>}
         </section>
         {catalog?.nextCursor && <div ref={sentinel} className={styles.feedEnd}><button type="button" disabled={moreLoading} onClick={() => void loadMore()}>{moreLoading ? '読み込んでいます…' : '続きを読み込む'}</button></div>}
         {!loading && !catalogLoading && total > 0 && !catalog?.nextCursor && <div className={styles.feedEnd}><span /><p>ここまでのAgentを表示しました</p><Link href="/noah/discover">ほかのToolも探す <ArrowRight size={14} /></Link></div>}
@@ -200,9 +202,9 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
       <aside className={styles.rightRail} aria-label="Agentの発見と管理">
         <div className={styles.rightInner}>
           <div className={styles.sideSearch}><Search size={18} /><input aria-label="サイドバーからAgentを検索" placeholder="Agentを検索" value={query} onChange={e => setQuery(e.target.value)} /></div>
-          <section className={styles.sidePanel}><h2>気になるAgentから。</h2><p>できることを見て、<br />自分に合ったAgentを見つけよう。</p><Link href="/noah/agents/anicca" className={styles.suggestion}><span className={`${styles.avatar} ${styles.aniccaAvatar}`}>a</span><span><strong>Anicca</strong><small>このMac · Life Manager</small></span><span className={styles.smallButton}>見る</span></Link><Link href="/noah/discover" className={styles.moreLink}>もっと探す <ArrowRight size={14} /></Link></section>
-          <section className={styles.sidePanel}><span className={styles.sideEyebrow}>YOUR SPACE</span><h2>自分のAgent</h2><p>追加したAgentの設定や接続を、<br />ひとつの場所で。</p><Link className={styles.libraryLink} href="/noah/saved?tab=agents"><Bot size={20} /><span>ライブラリを開く</span><ChevronRight size={17} /></Link></section>
-          <div className={styles.sideFooter}><Link href="/sky/help"><CircleHelp size={13} />使い方</Link><Link href="/noah">マーケット</Link><span>Noah · avokado</span></div>
+          <section className={styles.sidePanel}><h2>気になるAgentから。</h2><p>できることを見て、<br />自分に合ったAgentを見つけよう。</p><Link href="/noah/agents/anicca" className={styles.suggestion}><span className={`${styles.avatar} ${styles.aniccaAvatar}`}>a</span><span><strong>Anicca</strong><small>このMac · Life Manager</small></span><span className={styles.smallButton}><NoahText text={"見る"} /></span></Link><Link href="/noah/discover" className={styles.moreLink}>もっと探す <ArrowRight size={14} /></Link></section>
+          <section className={styles.sidePanel}><span className={styles.sideEyebrow}>YOUR SPACE</span><h2><NoahText text={"自分のAgent"} /></h2><p>追加したAgentの設定や接続を、<br />ひとつの場所で。</p><Link className={styles.libraryLink} href="/noah/saved?tab=agents"><Bot size={20} /><span>ライブラリを開く</span><ChevronRight size={17} /></Link></section>
+          <div className={styles.sideFooter}><Link href="/sky/help"><CircleHelp size={13} /><NoahText text={"使い方"} /></Link><Link href="/noah">マーケット</Link><span>Noah · avokado</span></div>
         </div>
       </aside>
     </div>

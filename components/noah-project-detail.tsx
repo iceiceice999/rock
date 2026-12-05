@@ -11,7 +11,7 @@ import NoahReadyDetail from './noah-ready-detail';
 import NoahLoading from './noah-loading';
 import NoahCloudAgent from './noah-cloud-agent';
 import NoahProviderRunner from './noah-provider-runner';
-import { useNoahLocale } from './noah-locale';
+import { NoahText, useNoahLocale } from './noah-locale';
 import styles from './noah-project-detail.module.css';
 import { NOAH_PIN_TOPIC_LABELS } from '@/lib/noah-pins';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
@@ -28,7 +28,7 @@ function ProjectSources({ sources }: { sources: NoahAgentSource[] }) {
   return <section id="ratings" className={styles.provenance} aria-labelledby="project-sources-heading">
     <h2 id="project-sources-heading">{t('掲載元と確認日')}</h2>
     <ul>{sources.map(source => <li key={source.sourceUrl}>
-      <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">{NOAH_COLLECTION_LABELS[source.source]} <span aria-hidden="true">↗</span></a>
+      <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">{t(NOAH_COLLECTION_LABELS[source.source])} <span aria-hidden="true">↗</span></a>
       <time dateTime={new Date(source.observedAt).toISOString()}>{new Intl.DateTimeFormat(locale, {dateStyle:'medium'}).format(source.observedAt)}</time>
     </li>)}</ul>
     <NoahAgentSourceRatings sources={sources} />
@@ -97,7 +97,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   if (detail?.connection.kind === 'ready') {
     return <NoahReadyDetail id={detail.connection.familyId} preview={detail.card} feedbackId={detail.card.feedbackId ?? id} internalOnly sourceNotes={sourceNotes} trailer={trailer} mediaId={id} assignedVideo={detail.card.pinVideo?.gif ? detail.card.pinVideo : undefined} />;
   }
-  if (!detail) return !error ? <NoahDetailPending href={`/noah/discover/agent?${new URLSearchParams({ id })}`} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{error}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}>読み直す</button></div></main>;
+  if (!detail) return !error ? <NoahDetailPending href={`/noah/discover/agent?${new URLSearchParams({ id })}`} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{error}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"読み直す"} /></button></div></main>;
   const training = id === noahTrainingFilm.projectId;
   // 見つかった物（GitHub など）の説明の日本語の 1 行（`data/noah-project-summary-ja.json`。ホームのカードと同じ物）。spec-74: 提供者が書いた元の説明は「自動翻訳 · 原文」で読める。
   // 絵の場面は、カードと同じく元の説明で選び、絵の中の字だけを日本語にする（一覧と詳細で同じ絵）。
@@ -144,10 +144,10 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
       {!ltxMotionStudio && sourceNotes}
       {!!detail.card.sources?.length && <p><Link className={styles.back} href={eveNoahProjectHref(id)}>Eveで使い方を組み立てる</Link></p>}
       {training || detail.connection.kind === 'cloud' ? null : detail.connection.kind === 'space' ? <><details><summary>提供元の画面を開く</summary><section className={styles.connection} aria-label="Noah内で使う">
-        <h2>Noahで使う</h2><p>この画面でAgentの利用画面を開きます。入力は提供者のHugging Face Spaceに送られます。</p>
+        <h2><NoahText text={"Noahで使う"} /></h2><p>この画面でAgentの利用画面を開きます。入力は提供者のHugging Face Spaceに送られます。</p>
         <button className={styles.primary} hidden={Boolean(url)} disabled={opening} onClick={() => void openSpace()}>{opening ? '接続先を確認しています…' : '利用画面を開く'}</button>
         {error && <p><Link className={styles.back} href={`/noah/agents/new?${new URLSearchParams({ sourceUrl: `https://huggingface.co/spaces/${detail.connection.repository}`, name: detail.card.name })}`}>Noahで取込・設定する</Link></p>}
-        {url && <><div className={styles.frameHeader}><span>利用画面 · {new URL(url).hostname}</span><button disabled={opening} onClick={() => void openSpace()}>再読み込み</button><button onClick={() => { setUrl(''); setFrameLoaded(false); setSlow(false); }}>閉じる</button></div>
+        {url && <><div className={styles.frameHeader}><span>利用画面 · {new URL(url).hostname}</span><button disabled={opening} onClick={() => void openSpace()}><NoahText text={"再読み込み"} /></button><button onClick={() => { setUrl(''); setFrameLoaded(false); setSlow(false); }}><NoahText text={"閉じる"} /></button></div>
           {!frameLoaded && <NoahLoading compact label="利用画面を読み込んでいます…" />}
           {slow && <output>起動に時間がかかっています。表示できない場合は「再読み込み」を押してください。</output>}
           <iframe className={styles.frame} title={`${detail.card.name}の利用画面`} src={url} sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" referrerPolicy="no-referrer" onLoad={() => { setFrameLoaded(true); setSlow(false); }} />
