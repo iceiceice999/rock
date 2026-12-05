@@ -1,4 +1,4 @@
-import { companionNameReuseEnabled, emptyNoahProfile, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
+import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -53,7 +53,25 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
     }),
     collection:(request:Request)=>respond(async()=>{
       const user=await owner(request,request.method==='POST');
-      if(request.method==='GET')return view(user,deps.store.available?(await deps.store.load(user)).profile:emptyNoahProfile());
+      if (request.method === 'GET') {
+        const profile = deps.store.available ? (await deps.store.load(user)).profile : emptyNoahProfile();
+        if (new URL(request.url).searchParams.get('view') !== 'companion-autofill') return view(user, profile);
+        const ownerScope = await ownerScopeFor(user);
+        if (!profile.companion || !profile.reuseEnabled || profile.paused || !hasCurrentProfileConsent(profile)) {
+          throw new NoahAgentError('相棒の登録情報を再利用できません。', 403);
+        }
+        const expected = request.headers.get(OWNER_SCOPE_HEADER);
+        if (!expected) {
+          if (!NOAH_COMPANION_CONTACT_FIELDS.some(field => profile.fields[field])) {
+            throw new NoahAgentError('相棒に登録情報を保存してください。', 409);
+          }
+          return json({ ownerScope });
+        }
+        if (expected !== ownerScope) throw new NoahAgentError('アカウントが変わりました。', 409);
+        const fields = Object.fromEntries(NOAH_COMPANION_CONTACT_FIELDS.flatMap(field =>
+          profile.fields[field] ? [[field, profile.fields[field]]] : []));
+        return json({ ownerScope, fields });
+      }
       if(request.method!=='POST')return json({error:'対応しない操作です。'},405);
       if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new NoahAgentError('入力の形式を確認してください。',415);
       const input=JSON.parse(new TextDecoder().decode(await profileBody(request,30000))) as Record<string,unknown>;

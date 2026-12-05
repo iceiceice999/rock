@@ -2,10 +2,14 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Grid3X3, UserRound } from 'lucide-react';
+import { Grid3X3 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ProfileAgent } from '@/lib/noah-profile-agent-view';
-import { NoahAgentPin } from './noah-agent-pin';
+import { profileAgentCharacterId, profileAgentCharacterVideo, type ProfileAgent } from '@/lib/noah-profile-agent-view';
+import { noahCharacterOf } from '@/lib/noah-character';
+import NoahCharacterTile from './noah-character';
+import { noahPinTopic } from '@/lib/noah-pins';
+import { NoahPinMotion } from './noah-art-motion';
+import pins from './noah-pins.module.css';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
@@ -13,29 +17,42 @@ export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', share
   displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
-  return <header className={styles.profileHeader} data-shared={shared ? '' : undefined}>
+  return <header className={styles.profileHeader} data-noah-portfolio-hero>
     <Link className={styles.homeLink} href={homeHref} aria-label={t('ホーム')}>
-      <Image src="/brand/noah-icon-v2.png" width={30} height={30} alt="" unoptimized />
+      <Image src="/brand/noah-icon-v2.png" width={28} height={28} alt="" unoptimized />
     </Link>
-    <h1 className={styles.profileTitle} dir="auto">{shared && displayName ? displayName : t('プロフィール')}</h1>
+    <h1 className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></h1>
     <div className={styles.avatar} data-portrait={avatar ? '' : undefined} aria-hidden="true">
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */
         <img src={avatar} alt="" />
-      ) : displayName ? Array.from(displayName)[0] : <UserRound size={42} strokeWidth={1.2} />}
+      ) : <Image src="/brand/noah-portfolio-silhouette.webp" width={768} height={768} alt="" unoptimized />}
     </div>
-    {(children || (!shared && displayName)) && <div className={styles.profileIdentity}>
-      {!shared && displayName && <p dir="auto">{displayName}</p>}
-      {children}
-    </div>}
+    {displayName && <p className={styles.profileName} dir="auto">{displayName}</p>}
+    {children && !shared && <div className={styles.profileIdentity}>{children}</div>}
   </header>;
 }
 
 export function NoahProfileAgentGrid({ agents, shared = false }: { agents: ProfileAgent[]; shared?: boolean }) {
   const { t } = useNoahLocale();
   return <ul className={styles.profileAgentGrid}>
-    {agents.map(({ published, ...agent }) => <NoahAgentPin key={agent.id} {...agent} shape={1} plain prefetch={false}
-      meta={shared ? undefined : t(published ? '掲載中' : '自分だけに表示')} />)}
+    {agents.map(agent => {
+      const { id, name, summary, href, cover, published } = agent;
+      const characterId = profileAgentCharacterId(agent);
+      const character = noahCharacterOf(characterId);
+      const sprite = <NoahCharacterTile character={character} size="page" />;
+      const video = profileAgentCharacterVideo(agent);
+      return <li key={id} data-agent-pin-id={id}>
+        <Link href={href} prefetch={false} className={styles.portfolioProject} aria-label={name}>
+          <h3 dir="auto">{name}</h3>
+          <span className={`${styles.projectCover} ${pins.panel} ${pins.tone}`} data-topic={noahPinTopic(name, summary)} data-character-art={cover ? 'cover' : video ? 'video' : 'sprite'} aria-hidden="true">
+            {cover || video ? <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video} fallback={sprite} /> : sprite}
+            {cover && <span className={styles.projectSprite}><NoahCharacterTile character={character} size="mini" /></span>}
+          </span>
+          {!shared && <span className={styles.projectStatus}>{t(published ? '掲載中' : '自分だけに表示')}</span>}
+        </Link>
+      </li>;
+    })}
   </ul>;
 }
 

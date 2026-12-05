@@ -39,7 +39,7 @@ async function loadAgents(ownerScope: string, browserOwned: boolean, signal: Abo
         href: `/noah/agents/${encodeURIComponent(id)}`,
         cover: manifest.cover && { type: manifest.cover.type, url: noahPrivateCoverUrl(id) },
       })),
-    ...personal.map(agent => ({ ...agent, id: `eve-${agent.id}`, href: `/noah/engineering?${new URLSearchParams({ personal: agent.id })}` })),
+    ...personal.map(agent => ({ ...agent, id: `eve-${agent.id}`, characterId: agent.id, href: `/noah/engineering?${new URLSearchParams({ personal: agent.id })}` })),
   ];
 }
 

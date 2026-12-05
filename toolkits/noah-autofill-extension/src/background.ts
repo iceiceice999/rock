@@ -7,7 +7,7 @@
  *   送らずに離れたフォームの値は、全部を確かめ待ちに置く（本人が送ると決めた値ではないため）。
  */
 import type { AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
-import { planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
+import { autofillNoahOwnOrigin, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
 import { type MessageSender, chrome } from './chrome.ts';
 import { planForm } from './engine.ts';
 import { addPending, getSettings, getVault, putValue } from './storage.ts';
@@ -49,7 +49,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 async function handle(request: Request, origin: string): Promise<unknown> {
   const settings = await getSettings();
-  const active = settings.consented && settings.enabled;
+  // Noah 自身の画面では、候補を出さない・入れない・覚えない（manifest の exclude_matches で、ページの側もそもそも動かない）。
+  const active = settings.consented && settings.enabled && !autofillNoahOwnOrigin(origin);
   switch (request.type) {
     case 'noah:state':
       return { active, inline: active && settings.inlineSuggest };
@@ -64,7 +65,7 @@ async function handle(request: Request, origin: string): Promise<unknown> {
       return planForm(origin, request.fields, request.tier);
     }
     case 'noah:learn': {
-      if (!active) return { ok: true };
+      if (!active || settings.companionScope) return { ok: true };
       const learnBasic = settings.learnBasic && request.trigger !== 'leave';
       const plan = planAutofillLearning({ origin, fields: request.fields, touched: request.touched }, await getVault(), { enabled: true, learnBasic });
       for (const item of plan.save) await putValue(item.key, item.value);

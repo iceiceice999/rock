@@ -44,7 +44,7 @@ export default function NoahHome({ mode = 'local', tools }: { mode?: NoahSurface
   }
   return <>
     {mode === 'public' && !query && !source && !tools && <NoahCompanionTutorial/>}
-    <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} showFirstJobs={mode === 'public' && !query}/>
+    <NoahPinHome key={source} searchQuery={query} initialSource={source} onClearQuery={clearQuery} mobileHome={mode === 'public' && !tools} showFirstJobs={mode === 'public' && !query}/>
     {tools}
   </>;
 }
