@@ -44,3 +44,48 @@ void test('owner mismatch refuses to show a personal job or submit another input
   assert.match(page.text(), /利用者が変わりました/);
   assert.equal(page.find('form').length, 0);
 });
+
+void test('Eve personal Agent uses the common storefront detail and keeps the owner-bound workspace', async () => {
+  const agent = {
+    id,
+    name: '会議メモ担当表',
+    summary: '会議メモから担当表を作る',
+    input: '引き継ぎメモ',
+    outcome: '作業、担当者、期限の表',
+    acceptance: '期限のない行は要確認にする',
+    build: { model: '@cf/openai/gpt-oss-20b', instructions: '1. 作業を拾う。\n2. 表を返す。' },
+  };
+  const ui = screen({
+    modules: {
+      ...modules,
+      './noah-app-icon': { default: () => null },
+      './noah-art-motion': { NoahPinMotion: ({ name }) => name },
+      './noah-appearance': { useNoahAppearance: () => 'dark' },
+      './noah-adult': { NoahAdultGate: () => null, useNoahAdultAllowed: () => false },
+      './noah-agent-feedback': { default: () => null },
+      './noah-character-line': { default: () => null },
+      './noah-detail-pending': { default: () => null },
+      './noah-related-public-agents': { default: () => '関連Agentの一覧' },
+    },
+    fetch({ method, url }) {
+      assert.equal(method, 'GET');
+      if (url.startsWith('/api/noah/personal-agents')) {
+        assert.equal(new URL(url, 'https://noah.test').searchParams.get('id'), id);
+        return { body: { ownerScope: owner, agent } };
+      }
+      assert.equal(new URL(url, 'https://noah.test').searchParams.get('personalAgentId'), id);
+      return { body: { ownerScope: owner, connection: { id: 'connected', state: 'connected' }, jobs: [] } };
+    },
+  });
+  const page = ui.mount('components/noah-personal-agents.tsx', { id });
+  await page.flush();
+  assert.ok(page.find('main')[0].props['data-noah-fullscreen-detail'] !== undefined);
+  assert.equal(page.find('h1', agent.name).length, 1);
+  assert.equal(page.find('a', '使う').find(node => page.text(node) === '使う').props.href, '#noah-personal-use');
+  assert.equal(page.find('h2', '使い方').length, 1);
+  assert.equal(page.find('summary', 'ビルドに使ったモデル gpt-oss-20b').length, 1);
+  assert.equal(page.text(page.find('pre')[0]), agent.build.instructions);
+  await page.tick(0);
+  assert.equal(page.find('textarea')[0].props.placeholder, agent.input);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});

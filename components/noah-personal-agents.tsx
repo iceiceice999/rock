@@ -6,8 +6,11 @@ import type { EveDeviceBuild } from '@/lib/eve-personal-build';
 import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
+import NoahDetailPending from './noah-detail-pending';
+import NoahGuidedDetail from './noah-guided-detail';
+import NoahRelatedPublicAgents from './noah-related-public-agents';
 import styles from './noah-engineering.module.css';
-import eve from './noah-engineering-eve.module.css';
+import detail from './noah-project-detail.module.css';
 
 type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild };
 type View = { ownerScope: string; agents: Agent[] };
@@ -31,27 +34,38 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
     });
     return () => controller.abort();
   }, [id, attempt]);
-  const agent = id !== null ? view?.agents[0] : undefined;
+  const agent = view?.agents[0];
+  if (id !== null && !error) {
+    if (!view || agent?.id !== id) return <NoahDetailPending href={'/noah/engineering?personal=' + encodeURIComponent(id)} />;
+    return <NoahGuidedDetail
+      id={agent.id} name={agent.name} summary={agent.summary} privateAgent
+      breadcrumb={<Link href="/noah/engineering?personal=list">{t('自分用Agentの一覧')}</Link>}
+      facts={[t('本人用')]}
+      action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
+      steps={[agent.input, t('依頼内容を確認する'), agent.outcome]}
+      detailsLabel={t('このAgentに任せること')}
+      related={<NoahRelatedPublicAgents currentId={NOAH_EVE_HERMES_PROJECT} />}
+      documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>
+        <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
+          personal={{ id: agent.id, input: agent.input, ownerScope: view.ownerScope }} />
+      </div>}
+    >
+      <dl className={detail.personalCriteria}><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
+      {agent.build && <details className={detail.summarySource}>
+        <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
+        {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
+        <pre className={detail.buildInstructions}>{agent.build.instructions}</pre>
+      </details>}
+    </NoahGuidedDetail>;
+  }
   return <div className={styles.page}>
     <header className={styles.heading}>
       <Link className={styles.back} href={id === null ? '/noah/engineering' : '/noah/engineering?personal=list'}>{t(id === null ? 'Eveに相談する' : '自分用Agentの一覧')}</Link>
-      <h1>{agent?.name || t('自分用Agent')}</h1>
+      <h1>{t('自分用Agent')}</h1>
     </header>
     {error ? <div className={styles.status} role="alert">{t(error)} <button type="button" onClick={() => { setError(''); setAttempt(n => n + 1); }}>{t('読み直す')}</button></div>
       : !view ? <output>{t('読み込み中…')}</output>
-        : agent ? <>
-          <p>{agent.summary}</p>
-          <details className={eve.privacy}><summary>{t('このAgentに任せること')}</summary>
-            <dl><dt>{t('入力')}</dt><dd>{agent.input}</dd><dt>{t('受け取る成果')}</dt><dd>{agent.outcome}</dd><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
-          </details>
-          {agent.build && <details className={eve.privacy}>
-            <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
-            {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
-            <p>{agent.build.instructions}</p>
-          </details>}
-          <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
-            personal={{ id: agent.id, input: agent.input, ownerScope: view.ownerScope }} />
-        </> : view.agents.length ? <ul className={styles.personalList}>{view.agents.map(item => <li key={item.id}>
+        : view.agents.length ? <ul className={styles.personalList}>{view.agents.map(item => <li key={item.id}>
           <Link href={'/noah/engineering?personal=' + encodeURIComponent(item.id)}>{item.name}</Link>
           <p>{item.summary}</p>
         </li>)}</ul> : <p>{t('まだ自分用Agentがありません。Eveに困りごとを伝えて作れます。')}</p>}
