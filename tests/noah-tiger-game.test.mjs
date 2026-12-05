@@ -45,15 +45,64 @@ void test('トラは 24 × 10 点で、目・鼻・縞 4 本は点を抜いた�
   assert.match(ride[7], /^..b{21}/, '板は 2 点目から');
 });
 
-void test('今使う難しさは中くらいで、旧版の難しさや記録キーも残っている', () => {
-  assert.equal(NOAH_TIGER_ACTIVE, NOAH_TIGER_MEDIUM);
-  assert.ok(NOAH_TIGER_MEDIUM.startSpeed > NOAH_TIGER_NORMAL.startSpeed);
-  assert.ok(NOAH_TIGER_MEDIUM.startSpeed < NOAH_TIGER_HARD.startSpeed);
-  assert.equal(NOAH_TIGER_HARD.autoStart, true);
+void test('現行版の速度と障害物の間隔は中くらい版と難しい版の中間', () => {
+  for (const key of ['startSpeed', 'maxSpeed', 'acceleration']) {
+    assert.equal(NOAH_TIGER_ACTIVE[key], (NOAH_TIGER_MEDIUM[key] + NOAH_TIGER_HARD[key]) / 2);
+  }
+  for (const roll of [0, 0.99]) {
+    const active = createNoahTigerGame();
+    const medium = createNoahTigerGame(NOAH_TIGER_MEDIUM);
+    for (const game of [active, medium]) {
+      startNoahTigerGame(game);
+      stepNoahTigerGame(game, 1, { random: () => roll });
+    }
+    assert.ok(active.untilNextStreetObstacle > HARD_GAP_FRAMES.min);
+    assert.ok(active.untilNextStreetObstacle < medium.untilNextStreetObstacle);
+  }
+  assert.equal(NOAH_TIGER_ACTIVE.autoStart, true);
   assert.equal(NOAH_TIGER_NORMAL.autoStart, false);
   assert.equal(NOAH_TIGER_NORMAL.startSpeed, 5.2);
-  assert.notEqual(NOAH_TIGER_HARD.hiScoreKey, NOAH_TIGER_NORMAL.hiScoreKey);
-  assert.notEqual(NOAH_TIGER_MEDIUM.hiScoreKey, NOAH_TIGER_HARD.hiScoreKey);
+  assert.equal(new Set([NOAH_TIGER_ACTIVE, NOAH_TIGER_MEDIUM, NOAH_TIGER_HARD, NOAH_TIGER_NORMAL]
+    .map(preset => preset.hiScoreKey)).size, 4);
+});
+
+void test('現行版は障害物の上にコインを配置し、接触で一度だけ数える', () => {
+  const game = createNoahTigerGame();
+  startNoahTigerGame(game);
+  const random = () => 0.5;
+  stepNoahTigerGame(game, 1, { random });
+  assert.equal(game.coins.length, 1);
+  assert.ok(game.coins[0].y < game.obstacles[0].y);
+  while (game.obstacles[0].x > 126 && game.phase === 'run') stepNoahTigerGame(game, 1, { random });
+  pressNoahTigerJump(game);
+  for (let i = 0; i < 34; i++) {
+    if (i === 9) releaseNoahTigerJump(game);
+    stepNoahTigerGame(game, 1, { random });
+  }
+  assert.equal(game.phase, 'run');
+  assert.equal(game.collectedCoins, 1);
+  assert.ok(game.coins.every(coin => coin.x > 126));
+  startNoahTigerGame(game);
+  assert.equal(game.collectedCoins, 0);
+});
+
+void test('ハトと地上物の接触を区別し、3 組目にハトが来る', () => {
+  const game = createNoahTigerGame();
+  const random = () => 0.5;
+  startNoahTigerGame(game);
+  for (let i = 0; i < 3; i++) {
+    game.untilNextStreetObstacle = 0;
+    stepNoahTigerGame(game, 1, { random });
+  }
+  const bird = game.obstacles.find(obstacle => obstacle.kind === 'pigeon');
+  assert.ok(bird);
+  bird.x = TIGER_X + 30;
+  assert.equal(stepNoahTigerGame(game, 1, { random }).collision, 'pigeon');
+  assert.equal(stepNoahTigerGame(game, 1, { random }).collision, undefined);
+  startNoahTigerGame(game);
+  stepNoahTigerGame(game, 1, { random });
+  game.obstacles[0].x = TIGER_X + 30;
+  assert.equal(stepNoahTigerGame(game, 1, { random }).collision, 'thing');
 });
 
 void test('中くらいの障害物ごとに星を抽選し、1/404未満の値が出た時だけ星が先に来る', () => {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {noahPageHref,noahPageTab,NOAH_EXPLORE_TABS} from '../lib/noah-page-routes.ts';
 import {noahPageRedirect,noahRedirectURL} from '../services/sky-web/noah-page-routes.mjs';
+import {mainPageStatus} from '../services/sky-web/main-page-policy.mjs';
 import * as agentLibrary from '../lib/sky-agent-library.ts';
 import * as providers from '../lib/llm-providers.ts';
 import * as myRoutes from '../lib/noah-my-routes.ts';
@@ -118,10 +119,13 @@ void test('old links keep the theater and personal readers without duplicating t
 });
 void test('retired Noah pages are gone while shared implementations and data APIs remain',()=>{
  const file=p=>new URL('../'+p,import.meta.url);
- for(const path of ['mac','mac/agents','mac/activity','local-tools','social','community','campus','campus/[campusId]','campus/[campusId]/hub','work/[id]']){
+ for(const path of ['mac','mac/agents','mac/activity','local-tools','social','campus','campus/[campusId]','campus/[campusId]/hub','work/[id]']){
   assert.equal(existsSync(file('app/noah/'+path+'/page.tsx')),false,path);
   assert.equal(noahPageRedirect('/noah/'+path),null,path);
  }
+ assert.equal(existsSync(file('app/noah/community/page.tsx')),true,'the new public Community hub is a real page');
+ assert.equal(noahPageRedirect('/noah/community'),null,'the canonical Community URL must not redirect');
+ assert.equal(mainPageStatus('/noah/community'),200,'the public document boundary serves Community');
  for(const path of ['app/sky/campus/page.tsx','app/campus/page.tsx','app/api/noah/boards/route.ts','app/api/noah/data/route.ts','app/api/noah/library/route.ts'])assert.ok(existsSync(file(path)),path);
  for(const path of ['components/noah-shell.tsx','components/noah-public-catalog.tsx','components/noah-public-detail.tsx','components/noah-navigation.tsx'])assert.doesNotMatch(readFileSync(file(path),'utf8'),/\/social#compose|\/mac\?|COWAGENT_GUIDE_PATH/);
 });

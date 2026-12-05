@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal } from 'lucide-react';
+import { Bot, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, Trophy } from 'lucide-react';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
@@ -67,10 +67,22 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const gridHome = isTimeline;
+  const profilePage = pathname === '/aries' || pathname === `${base}/profile`
+    || pathname.startsWith('/noah/u/')
+    || (pathname === '/noah/manage/cloud' && searchParams.get('view') === 'profile');
   const publicStore = effectiveMode === 'public';
+  const publicEditorialPage = ['/noah/community', '/noah/blog', '/noah/contests', '/noah/guides']
+    .some(root => pathname === root || pathname.startsWith(`${root}/`));
   const brandName = publicStore ? 'Nöah' : 'Noah';
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
+  const showPublicNavigation = publicStore && !preview && !profilePage;
+  const publicNavigation = [
+    { href: base, label: 'Home', Icon: Home, current: gridHome },
+    { href: '/noah/community', label: 'Community', Icon: Users, current: pathname.startsWith('/noah/community') },
+    { href: '/noah/blog', label: 'Blog', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
+    { href: '/noah/contests', label: 'Contests', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
+  ];
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
     { href: '/noah/engineering', label: 'Agentエンジニアリング', Icon: SquareTerminal },
@@ -84,11 +96,15 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}>
         <Link href={base}><Home size={19} aria-hidden="true" />{t('ホーム')}</Link>
+        {showPublicNavigation && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
+          <Link key={href} href={href} className={styles.mobilePublicMenuLink} aria-current={current ? 'page' : undefined}>
+            <Icon size={19} aria-hidden="true" />{label}
+          </Link>)}
         {groupedMenu && <Link href="/noah/engineering" prefetch={false}
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
         </Link>}
-        {groupedMenu ? noahManagementGroups.map(({ id, label, Icon }) => {
+        {groupedMenu ? noahManagementGroups.filter(group => group.id !== 'connections').map(({ id, label, Icon }) => {
           const path = noahManagementHref(id);
           const href = id === 'cloud' ? NOAH_USAGE_HREF : path;
           return <Link key={id} href={href} prefetch={false} aria-current={pathname === path ? 'page' : undefined}>
@@ -111,13 +127,16 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
+      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation={showPublicNavigation || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
+        {showPublicNavigation && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+          {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{label}</Link>)}
+        </nav>}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}
       </header>
-      <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
+      <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
         <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>
         {locale === 'ja' && <a href={`${base}#noah-wish-input`}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></a>}

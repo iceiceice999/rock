@@ -4,7 +4,7 @@ import { requestUser } from '@/lib/request-auth';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
-import { legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView, noahUsageHref } from '@/lib/noah-management-routes';
+import { legacyConnectionsHref, legacyProfileCloudHref, legacyStoreManagementHref, legacyWorkManagementHref, noahOwnerManagementHref, noahOwnerManagementView, noahUsageHref } from '@/lib/noah-management-routes';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 import { noahCloudManagementItems, noahManagementGroups, type NoahManagementView } from '@/components/noah-management-groups';
 import NoahManagementPage, { NoahManagementSignIn, NoahProfileOwnerNavigation } from '@/components/noah-management-page';
@@ -22,11 +22,7 @@ import SkyLinuxService from '@/components/sky-linux-service';
 import FreeCloudSettings from '@/app/sky/free-cloud/page';
 import EsimCatalogPage from '@/app/sky/esim/page';
 import NoahCloudConnectionStatus from '@/components/noah-cloud-connection-status';
-import SkyConnectedRuntime from '@/components/sky-connected-runtime';
-import SkyNetwork from '@/components/sky-network';
-import { RockstarDeviceAuthorization } from '@/components/rockstar-device-authorization';
-import NoahRegistrationBrowser from '@/components/noah-registration-browser';
-import NoahProfile, { NoahProfileRegistrationSettings } from '@/components/noah-profile';
+import NoahProfile from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
 import NoahWorkShare from '@/components/noah-work-share';
 
@@ -79,15 +75,6 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
     case 'settings': return <FreeCloudSettings />;
     case 'esim': return <EsimCatalogPage />;
     case 'status': return <NoahCloudConnectionStatus />;
-    case 'devices': return <SkyConnectedRuntime embedded initialAgent={value('agent')} />;
-    case 'network': return <SkyNetwork />;
-    case 'pair':
-    case 'mac': {
-      const code = Array.isArray(query.user_code) ? query.user_code[0] : query.user_code;
-      return <RockstarDeviceAuthorization key={view} initialCode={code} noah={view === 'mac'} />;
-    }
-    case 'registration': return <NoahRegistrationBrowser job={value('job') ?? ''} provider={value('provider') ?? ''} />;
-    case 'profile-data': return <NoahProfileRegistrationSettings />;
     case 'join':
     case 'phone':
     case 'ledger': return <NoahWorkShare key={view} view={view} />;
@@ -96,6 +83,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
 
 export default async function Page({ params, searchParams }: Props) {
   const [{ group }, query] = await Promise.all([params, searchParams]);
+  if (group === 'connections') permanentRedirect(legacyConnectionsHref(query));
   if (group === 'work') permanentRedirect(legacyWorkManagementHref(query));
   if (group === 'store') permanentRedirect(legacyStoreManagementHref(query));
   const category = noahManagementGroups.find(item => item.id === group);

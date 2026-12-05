@@ -7,6 +7,7 @@ import { NoahOfflineBar, NoahTigerOffline } from './noah-tiger-game';
 import { noahCloudOffline } from './noah-cloud-offline';
 import styles from './noah-unified.module.css';
 import { usePathname } from 'next/navigation';
+import { useTigerRewardSync } from './noah-tiger-reward';
 import { NoahBrowserReady } from './noah-browser-ready';
 
 function subscribeToConnection(update: () => void) {
@@ -33,6 +34,8 @@ export default function NoahBrowserAccess({ children }: { children: ReactNode })
     () => navigator.onLine === false,
     () => false,
   );
+
+  useTigerRewardSync(!offline);
 
   useEffect(() => {
     void navigator.serviceWorker?.register('/noah-sw.js', { scope: '/noah', updateViaCache: 'none' }).catch(() => {});

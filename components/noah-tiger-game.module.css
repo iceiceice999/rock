@@ -1,5 +1,5 @@
 /* 点のトラのスケボーゲーム。見本 design/references/components/noah-tiger-loading.html と同じ見た目。
-   色の付いた物はトラだけ。ほかは静かな灰色。文字は点の書体（DotGothic16、使う文字だけを切り出した版）。 */
+   トラ・拾える物・衝突の表示に色を使う。文字は点の書体（DotGothic16、使う文字だけを切り出した版）。 */
 @font-face {
   font-family: 'Noah DotGothic16';
   src: url('/fonts/noah-dotgothic16-subset.woff2') format('woff2');
@@ -14,6 +14,8 @@
   --tiger-thing: #8e8998;
   --tiger-cloud: #e9e6ee;
   --tiger-magic: #7342a8;
+  --tiger-coin: #986215;
+  --tiger-coin-shine: #e8a82c;
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
@@ -118,3 +120,26 @@
   overflow-wrap: anywhere;
 }
 .offlineBar output { flex: 1 1 220px; }
+
+.coins {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  color: var(--tiger-coin);
+  font-size: 13px;
+}
+
+.practice { color: var(--tiger-muted); }
+
+.coins + .wizard { top: 24px; }
+
+.pigeonCrash {
+  position: absolute;
+  inset: 26% 0 auto;
+  padding: 4px;
+  pointer-events: none;
+  text-align: center;
+  font: italic 900 clamp(16px, 5vw, 38px)/1.1 system-ui, sans-serif;
+  color: #b7190e;
+  text-shadow: 0 0 2px #fff1d9, 0 0 10px #ff4b2e66;
+}
