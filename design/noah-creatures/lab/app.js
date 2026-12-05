@@ -365,9 +365,9 @@
       set ? el('label', { class: 'art-style' }, el('span', { text: '絵の様子（画像モデルへの指示の最後に足す文。英語がおすすめ。空でもよい）' }),
         el('textarea', { rows: 2, maxlength: 600, placeholder: '例: vintage screen-print poster, muted teal and sand colors, grainy texture', onchange: (event) => { changeSet({ ...set, style: event.target.value.trim() }); render(); } }, set.style)) : null,
       set ? el('div', { class: 'actions' },
-        el('button', { class: 'secondary', type: 'button', disabled: !orders.length, onclick: () => { save('noah-creature-orders.json', exportOrders(), true); render(); } }, `絵の注文書を書き出す（${orders.length} 件）`),
+        el('button', { class: 'secondary', type: 'button', disabled: !orders.length, onclick: () => { void save('noah-creature-orders.json', exportOrders(), true); render(); } }, `絵の注文書を書き出す（${orders.length} 件）`),
         filePick('描いた絵をまとめて読み込む', { multiple: true, onfiles: loadMade }),
-        el('button', { class: 'secondary', type: 'button', onclick: () => { save('noah-creature-set.json', exportSet(), false); render(); } }, 'セットを 1 つのファイルに書き出す')) : null,
+        el('button', { class: 'secondary', type: 'button', onclick: () => { void save('noah-creature-set.json', exportSet(), false); render(); } }, 'セットを 1 つのファイルに書き出す')) : null,
       el('div', { class: 'actions' },
         filePick('セットのファイルを読み込む', { accept: 'application/json,.json', onfiles: async ([file]) => { try { applySet(cleanSet(JSON.parse(await file.text())), ['セットのファイルを読み込みました。']); } catch (error) { S.art.note = [String(error.message ?? error)]; render(); } } })),
       S.art.out ? el('label', { class: 'art-style' }, el('span', { text: `${S.art.out.name}（保存できなかった時は、ここからコピーしてください）` }), el('textarea', { rows: 6, readonly: true }, S.art.out.text)) : null);
