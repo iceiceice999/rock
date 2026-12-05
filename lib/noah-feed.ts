@@ -4,16 +4,16 @@ import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { SkyToolPackage } from './sky-tool-package.ts';
 import { isNoahAgentPackage } from './noah-agent-package-view.ts';
-import { noahRecommendationContext, noahRecommendationSettings } from './noah-recommendations.ts';
+import { noahFeedPreferences, noahRecommendationContext, noahRecommendationSettings, type NoahFeedPreference } from './noah-recommendations.ts';
 
-export type NoahFeedPreference = { kind: 'follow' | 'hide' | 'interest' | 'personalize'; subject: string };
+export type { NoahFeedPreference } from './noah-recommendations.ts';
 export type NoahFeedEntry = { cover?: NoahCover; guideMarkdown?: string; isAgent: boolean; packageKey: string; toolId: string; version: string; digest: string; name: string; summary: string; authorId: string; author: string; categories: string[]; priceNote: string; publishedAt: number; reason: string };
 export type NoahFeedPage = { entries: NoahFeedEntry[]; nextCursor: string | null; preferences: NoahFeedPreference[]; ownerScope: string | null; snapshot: number };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 type FeedRow = { package_key: string; tool_id: string; manifest_sha256: string; manifest: string; published_at: number; score: number; followed: number; interest: number; history: number; compatible: number };
 export function createNoahFeedApi(deps: { db: Pick<D1Database, 'prepare'>; authenticate: (r: Request) => Promise<string>; clock?: () => number; publicTags?: (id:string)=>string[] }) {
   const now = deps.clock || Date.now;
-  const preferences = async (owner: string | null) => owner ? (await deps.db.prepare('SELECT kind,subject FROM noah_feed_preferences WHERE owner_id=? ORDER BY kind,subject LIMIT 256').bind(owner).all<NoahFeedPreference>()).results : [];
+  const preferences = (owner: string | null) => noahFeedPreferences(deps.db, owner);
   async function handle(request: Request, mutate: boolean, work: (owner: string | null) => Promise<Response>) {
     try {
       let owner: string | null;

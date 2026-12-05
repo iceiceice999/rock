@@ -2,6 +2,7 @@ import { catalog } from './catalog.ts';
 import { skyAiMarketplaceEntries } from './sky-ai-marketplace.ts';
 import { noahCardIdentity, noahProjectUrl, type DirectoryEntry } from './noah-agent-directory.ts';
 import { noahPinShape, noahPinTopic } from './noah-pins.ts';
+import { releaseAgentId } from './noah-release-contract.mjs';
 import { noahReleaseCoverUrl } from './noah-cover.ts';
 import type { StoredSkyToolPackage } from './sky-tool-package-store.ts';
 
@@ -40,6 +41,9 @@ export async function mergeNoahMarketplaceDirectory(existing: DirectoryEntry[], 
     const prior = projectId ? entries.get(projectId) : undefined;
     const entry = prior ? { ...prior, card: { ...prior.card } } : base(`market:package:${manifest.id}`, manifest.name, manifest.summary, manifest.developer.displayName);
     // Keep the source identity and saves, but render the same approved version as the detail.
+    entry.recommendationTags = [...(prior?.recommendationTags ?? []), ...manifest.fund.categories, ...(manifest.fund.tags ?? [])];
+    const executionId = releaseAgentId(row.manifestSha256);
+    if (executionId) entry.executionIds = [executionId];
     entry.card.name = manifest.name;
     entry.card.summary = manifest.summary;
     entry.card.provider = manifest.developer.displayName;
