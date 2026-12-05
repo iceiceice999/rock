@@ -44,9 +44,9 @@ export default function NoahDetailPlain({ steps, host, provider, signedIn, conne
     {!connected && <section className={styles.section} aria-labelledby={`${id}-how`}>
       <h2 id={`${id}-how`}>{t('使い方')}</h2>
       <ol className={styles.steps}>
-        <li><strong>{t('「接続」を押す')}</strong><span>{t(signedIn ? 'すぐにつながります。' : '初めての時は、パスキーで登録します。')}</span></li>
-        <li><strong>{t('やる事を選んで、要る情報を入れる')}</strong><span>{t('入れた内容だけが、この Agent へ送られます。')}</span></li>
-        <li><strong>{t('結果がこの画面に出る')}</strong><span>{t('結果は「仕事」に残り、保存もできます。')}</span></li>
+        <li><strong><span className={styles.flowLabel}>{t('入力')}</span>{t('「接続」を押す')}</strong><span>{t(signedIn ? 'すぐにつながります。' : '初めての時は、パスキーで登録します。')}</span></li>
+        <li><strong><span className={styles.flowLabel}>{t('操作')}</span>{t('やる事を選んで、要る情報を入れる')}</strong><span>{t('入れた内容だけが、この Agent へ送られます。')}</span></li>
+        <li><strong><span className={styles.flowLabel}>{t('出力')}</span>{t('結果がこの画面に出る')}</strong><span>{t('結果は「仕事」に残り、保存もできます。')}</span></li>
       </ol>
     </section>}
     <section className={styles.section} aria-labelledby={`${id}-safe`}>

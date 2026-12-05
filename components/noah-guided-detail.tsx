@@ -82,7 +82,7 @@ export default function NoahGuidedDetail({
       </section> : null}
       {steps?.length ? <section className={plain.section} aria-label="使い方">
         <h2>使い方</h2>
-        <ol className={plain.steps}>{steps.map((step, index) => <li key={index}><strong>{step}</strong></li>)}</ol>
+        <ol className={plain.steps}>{steps.map((step, index) => <li key={index}><strong><span className={plain.flowLabel}>{['入力', '操作', '出力'][index] ?? `手順 ${index + 1}`}</span>{step}</strong></li>)}</ol>
       </section> : null}
       {safety?.length ? <section className={plain.section} aria-label="安全のために">
         <h2>安全のために</h2>

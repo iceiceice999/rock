@@ -24,7 +24,7 @@ void test('model screen: unfiltered mark, notice, and consent before preparing',
         consented ||= request.body.consent === catalog.NOAH_UNFILTERED_CONSENT;
         return { status: 202, body: { ownerScope: scope, accepted: true } };
       }
-      return { body: { ownerScope: scope, models: [row(catalog.NOAH_MODELS[0]), row(unfiltered)] } };
+      return { headers: { 'content-type': 'application/json' }, body: { ownerScope: scope, models: [row(catalog.NOAH_MODELS[0]), row(unfiltered)] } };
     },
   });
   const view = ui.mount('components/noah-models.tsx');

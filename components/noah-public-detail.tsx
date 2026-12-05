@@ -5,8 +5,11 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahDetailTemplate from './noah-detail-template';
+import NoahCommunityAgentDetail from './noah-community-agent-detail';
+import { COWAGENT_ID } from '@/lib/noah-community';
 import { researchKindLabels, type ResearchDetail, type ResearchSummary } from '@/lib/noah-research-types';
 import styles from './noah-agent-catalog.module.css';
+import NoahDetailFallback from './noah-detail-fallback';
 
 export default function NoahPublicDetail({ id }: { id: string; basePath?: string }) {
   const {t}=useNoahLocale();
@@ -33,6 +36,7 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
   }, [id, key]);
   const agent = entry?.kind === 'agent' || entry?.kind === 'candidate';
   const runnable = agent && entry?.connection !== 'not_tested';
+  if (entry?.id === COWAGENT_ID) return <NoahCommunityAgentDetail entry={entry} />;
   const content = <div><div className={`${styles.page} ${styles.formPage} ${styles.catalogDetail}`}>
     {error && <div role="alert" className={styles.error}>{t(error)} <button onClick={() => setAttempt(n => n + 1)}>{t("再試行")}</button></div>}
     {!entry && !error && <NoahLoading/>}
@@ -50,5 +54,7 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
     </>}
   </div></div>;
   return entry ? <NoahDetailTemplate id={id} name={entry.name} provider={entry.author} summary={entry.summary}
-    category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}>{content}</NoahDetailTemplate> : content;
+    category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}
+    explain={<NoahDetailFallback operation={entry.summary} runnable={runnable} agent={agent} />}
+    detailsLabel={t('詳しい情報')}>{content}</NoahDetailTemplate> : content;
 }

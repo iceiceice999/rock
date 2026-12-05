@@ -55,7 +55,9 @@ const pageReply = firstJobs => ({ items: [], total: 0, nextCursor: null, ownerSc
 const detail = (ui, firstJob) => ui.mount('components/noah-project-detail.tsx', { id: project, firstJob });
 
 void test('the public home has one collection and available task links inside their matching card', async () => {
-  const realModules = { ...modules }; delete realModules['./noah-pin-grid'];
+  const realModules = { ...modules,
+    './noah-storefront': { default: ({cards}) => ({type:'section',props:{'data-noah-storefront':true,'data-card-count':cards.length,children:'STORE HOME'}}) },
+  }; delete realModules['./noah-pin-grid'];
   const items = [{id:'family-memory',feedbackId:project,name:'Memory',topic:'data',external:false,savedIn:[],shape:1}];
   const ui = feedScreen({modules:realModules, fetch:async()=>({body:{...pageReply(choices.slice(1)),items,total:1}})});
   const home = ui.mount('components/noah-home.tsx',{mode:'public'}); await home.flush();
@@ -74,8 +76,11 @@ void test('the public home has one collection and available task links inside th
     assert.equal(home.find('a', label).length, 0, label);
   }
   assert.equal(home.find('summary', '利用状況').length, 0);
-  assert.equal(home.find('a', '相棒のムギに会う').length, 1);
-  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), ['/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor', '/api/noah/profile/companion']);
+  const storefront = home.find('section').filter(node => node.props['data-noah-storefront']);
+  assert.equal(storefront.length, 1);
+  assert.equal(storefront[0].props['data-card-count'], items.length);
+  assert.equal(home.find('a', '相棒のムギに会う').length, 0, 'the store Home replaces the retired companion promo');
+  assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), ['/api/noah/combinations', '/api/noah/discover', '/api/noah/polls/motor']);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
@@ -151,15 +156,18 @@ void test('only available matching tasks are passed to the shared grid without a
 
 void test('all unavailable and a failed lookup both preserve exploration and saved results; the local home does not request choices', async () => {
   for (const state of ['unavailable', 'error', 'local']) {
-    const visibleModules = { ...modules }; delete visibleModules['./noah-pin-grid'];
+    const visibleModules = { ...modules,
+      './noah-storefront': { default: () => ({type:'section',props:{'data-noah-storefront':true,children:'STORE HOME'}}) },
+    }; delete visibleModules['./noah-pin-grid'];
     const ui = feedScreen({ modules: visibleModules, fetch: async () => state === 'error' ? { status: 503, body: { error: 'offline' } } : { body: pageReply(choices.map(job => ({ ...job, href: null }))) } });
     const home = ui.mount('components/noah-home.tsx', { mode: state === 'local' ? 'local' : 'public' });
     await home.flush();
     const catalog = ui.calls.find(call => call.url.startsWith('/api/noah/discover?'));
     assert.ok(catalog);
     assert.equal(catalog.url.includes('firstJobs'), state !== 'local');
-    assert.equal(ui.calls.some(call => call.url === '/api/noah/profile/companion'), state !== 'local');
+    assert.equal(ui.calls.some(call => call.url === '/api/noah/profile/companion'), false);
     assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
+    assert.equal(home.find('section').filter(node => node.props['data-noah-storefront']).length, state === 'local' ? 0 : 1);
     assert.equal(ui.calls.some(call => call.url === '/api/noah/polls/motor'), state !== 'local');
     assert.equal(home.find('h1','Agentを見つける').length,1);
     if(state==='error') { assert.match(home.text(),/offline/); assert.equal(home.find('button','再試行').length,1); }

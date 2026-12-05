@@ -146,7 +146,7 @@ void test('the remaining-allowance section shows one card per allowance with wha
     assert.ok(text.includes(expected), expected);
   }
   const hrefs = page.find('a').map((link) => link.props.href);
-  assert.ok(hrefs.includes('/noah/manage/connections?view=network'));
+  assert.ok(hrefs.includes('/noah/preferences?view=network'));
   assert.ok(hrefs.includes('/noah/linux#monthly-statement'));
   await page.click('残りを読み直す');
   assert.equal(reloaded, 1);
