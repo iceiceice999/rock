@@ -9,7 +9,7 @@ const unauthorized = (): never => { throw Error('UNAUTHORIZED'); };
 export function noahBrowserRequestAllowed(request: Request): boolean {
   const path = new URL(request.url).pathname, method = request.method;
   if (method === 'GET' && [
-    '/api/noah/intake', '/api/noah/pins', '/api/noah/discover', '/api/noah/shelf', '/api/noah/usage',
+    '/api/noah/intake', '/api/noah/pins', '/api/noah/discover', '/api/noah/shelf', '/api/noah/usage', '/api/noah/usage/allowances',
     '/api/noah/connect-plan', '/api/noah/library', '/api/noah/invites',
     '/api/noah/agents', '/api/noah/public-catalog', '/api/noah/feed',
   ].includes(path)) return true;
@@ -23,7 +23,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   if (['GET', 'DELETE'].includes(method) && new RegExp(`^/api/noah/agents/${uploadId}$`, 'i').test(path)) return true;
   if (method === 'GET' && new RegExp(`^/api/noah/(drafts|agents)/${uploadId}/source$`, 'i').test(path)) return true;
   if (['GET', 'POST'].includes(method) && [
-    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat',
+    '/api/noah/devices', '/api/noah/launch', '/api/noah/session', '/api/noah/connect', '/api/noah/ask', '/api/noah/provider', '/api/noah/profile', '/api/noah/profile/companion', '/api/noah/cloud-agents', '/api/noah/eve-chat', '/api/noah/personal-agents',
     '/api/noah/registration', '/api/noah/registration/browser',
     '/api/noah/data', '/api/noah/feedback', '/api/noah/boards',
     '/api/noah/schedules', '/api/noah/push', '/api/noah/oauth', '/api/noah/environment',

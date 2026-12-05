@@ -12,9 +12,11 @@ import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
+import { NOAH_WISH_MESSAGES } from './noah-i18n-wish.ts';
 import { NOAH_NAVIGATION_MESSAGES } from './noah-i18n-navigation.ts';
 import { NOAH_ENTRANCE_MESSAGES } from './noah-i18n-entrance.ts';
 import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
+import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
@@ -56,9 +58,11 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
+  ...NOAH_WISH_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
+  ...NOAH_USAGE_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
   'プロフィール': ['Profile', '个人资料', '프로필', 'Perfil', 'الملف الشخصي'],
@@ -78,6 +82,7 @@ export const NOAH_MESSAGES: Record<
   '{agent}を見送りました': ['Skipped {agent}', '已跳过 {agent}', '{agent} 건너뜀', 'Se omitió {agent}', 'تم تخطي {agent}'],
   '元に戻す': ['Undo', '撤销', '되돌리기', 'Deshacer', 'تراجع'],
   '← 見送る / 接続 →': ['← Skip / Connect →', '← 跳过 / 连接 →', '← 건너뛰기 / 연결 →', '← Saltar / Conectar →', '← تخطي / اتصال →'],
+  '困りごとから選ぶ': ['Start from a problem', '从困扰开始选', '고민에서 고르기', 'Empezar por un problema', 'ابدأ من مشكلة'],
   'サインインして接続': ['Sign in to connect', '登录后连接', '로그인하여 연결', 'Iniciar sesión para conectar', 'سجّل الدخول للاتصال'],
   'このAgentの接続・利用条件を確認してください。': ['Review the connection and usage requirements for this Agent.', '请查看此 Agent 的连接和使用条件。', '이 Agent의 연결 및 사용 조건을 확인하세요.', 'Revisa los requisitos de conexión y uso de este Agent.', 'راجع شروط الاتصال واستخدام هذا الوكيل.'],
   '次へ': ['Next', '下一张', '다음', 'Siguiente', 'التالي'],

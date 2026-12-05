@@ -56,3 +56,32 @@
 .requirements a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .actions > [data-noah-inline-connect] { margin: 0; padding: 0; border: 0; }
 .actions > [data-noah-inline-connect] > button { width: 100%; min-height: 46px; }
+
+/* 全画面の並びの 1 枚（本人の指示 2026-12-04「全画面でスワイプできる形」）。絵は幅いっぱい、押す所はいつも下。空いた高さは、係の顔の舞台に使う。 */
+.card[data-noah-swipe-fill] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+}
+.card[data-noah-swipe-fill] > a { flex-shrink: 0; }
+.card[data-noah-swipe-fill] > a > span:first-child { max-height: min(56svh, 540px); }
+.card[data-noah-swipe-fill] > a > strong { font-size: 24px; }
+.blurb { display: -webkit-box; flex-shrink: 0; overflow: hidden; margin: 4px 3px 0; color: var(--noah-theme-muted, #62626a); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.stage { display: grid; flex: 1 1 64px; min-height: 64px; margin-top: 8px; container-type: size; }
+.stage > p { align-self: center; margin: 0; }
+@container (min-height: 150px) {
+  .stage > p { position: relative; display: grid; align-self: stretch; height: 100%; }
+  .stage > p > span:first-child { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 20px; }
+  .stage > p > span:first-child svg { width: auto; height: min(52%, 190px); }
+  .stage > p > span:last-child { position: absolute; inset: auto auto 10px 10px; max-width: calc(100% - 20px); padding: 6px 12px; border-radius: 12px; background: var(--noah-theme-panel, #fff); }
+}
+.card[data-noah-swipe-fill] .provider { flex-shrink: 0; margin-block: 8px 10px; }
+.card[data-noah-swipe-fill] .actions { flex-shrink: 0; }

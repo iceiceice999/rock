@@ -1,6 +1,6 @@
 import registry from '../data/noah-agent-registry.json' with { type: 'json' };
 import { noahCardIdentity, noahProjectUrl, type DirectoryEntry } from './noah-agent-directory.ts';
-import { noahPinShape, noahPinTopic } from './noah-pins.ts';
+import { noahCuratedTopic, noahPinShape } from './noah-pins.ts';
 import type { NoahAgentSource } from './noah-agent-cards.ts';
 
 /** Research establishes identity only; the existing provider runtime still validates the execution target. */
@@ -17,7 +17,8 @@ export async function noahVerifiedDirectory(): Promise<DirectoryEntry[]> {
     return { families: [], observedAt: Date.parse(registry.asOf), card: {
       id, feedbackId: id, name: product.name, provider: product.publisher, summary: product.summary,
       host: new URL(product.url).hostname, users: 0, oneTap: false, savedIn: [], href: product.url,
-      external: true, sources, topic: noahPinTopic(product.name, product.summary), shape: noahPinShape(id),
+      // この台帳の summary は確かめた事のメモなので、人が付けた分野（category）を使う（lib/noah-pins.ts の noahCuratedTopic）。
+      external: true, sources, topic: noahCuratedTopic(product.name, product.summary, product.category), shape: noahPinShape(id),
     } };
   }));
 }

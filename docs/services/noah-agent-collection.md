@@ -47,6 +47,7 @@ GitHub ActionsのLinux runnerで5分ごとに期限を確認し、同じ収集�
 - GitHubの[定期実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)は混雑時に遅延する。公開repoで60日活動がないと自動無効化されるため、[状態確認と再有効化](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)を運用に含める。Macを起動して再開する設計には戻さない。
 - 2026-12-01 本番の掲載元を `iceiceice999/rock` の `main` に切り替えた。旧 `k999ln/rock` のworkflowを停止し、進行中の実行が0件になってから正本の `NOAH_COLLECTION_ACTIVE=true` を設定。正本が旧runのcheckpointを復元し、10出所のスナップショットを更新した。初回は一括取り込みの検証エラーが残った。[初回実行](https://github.com/iceiceice999/rock/actions/runs/46469016201)・[修正と掲載確認](https://github.com/iceiceice999/rock/pull/156)
 - 切り戻す場合は正本側の変数を無効にし、進行中の収集が終了してから旧workflowを有効にする。チェックポイントは共通のR2で引き継ぐ。
+- 手で回した実行（Actionsの「Run workflow」＝`workflow_dispatch`）だけは、失敗の後でbackoff（最大24時間）を待っている発見の源（GitHub・Hugging Face）を今試す（2026-12-04。制限（rate_limited）の源は相手のRetry-After/resetを守って待つ）。直した後に、次の試しを待たずに確かめるため。定期・pushの実行と、手元の常駐（watch）の2回目からは、いつもどおり待つ。その実行の結果のJSONと要約に、今試した源の数（`discoveryRetried`）と、源ごとの発見の結果（`discovery`）が出る。
 
 公開トップ `/noah` に出所を偏らせない収集カードを直接表示する。詳細な検索と一覧は `/noah/agents`。画面が表示中は60秒ごととフォーカス復帰時に再取得し、外部評価も更新する。
 
@@ -66,8 +67,8 @@ GitHub ActionsのLinux runnerで5分ごとに期限を確認し、同じ収集�
   | awesome 一覧 | punkpeye・wong2・jaw9c の README（ETag で変わった時だけ） | 6 時間 | 初めて見た時（初回に読んだ行は 30 日前） | 鍵が要る（一覧が OAuth 等と書く物） |
   | Smithery | `api.smithery.ai/servers` を 1 回 20 頁ずつ回る。無料の鍵 `SMITHERY_API_KEY` が有る時だけ | 6 時間 | 作られた日 | 鍵が要る／Macで動く |
 
-- 読まない所: Glama（鍵と、表示する全画面への Glama の表示とリンクの義務）、PulseMCP（新 API は申請制）、Bluesky の未認証の検索（403）。X の公式 API は従量課金なので、運営の鍵が無い間は読まない。
-- X・Reddit・Bluesky（本人「Codexにやらせて」）: 運営の Codex が、検索で見つかる公開ページを人の速さで読み、リンクと数だけを `leads.json` に書く。`NOAH_COLLECTION_KEY=… node --experimental-strip-types scripts/noah-collector-social.mjs --file leads.json --dir work/noah-social --publish https://avoado.si`（`--dry-run` で形だけ確かめる）。投稿の本文・利用者名は受け取らない（X・Bluesky は @handle、Reddit は板 r/… だけ）。期限は X 1 日・Reddit と Bluesky 3 日。ログインしたままの自動読み取りは X・Reddit の規約で禁止されているので、しない。鍵の無いクラウドの収集機は X の紹介を出さない（Codex の掲載を空で上書きしない）。
+- 読まない所: Glama（鍵と、表示する全画面への Glama の表示とリンクの義務）、PulseMCP（新 API は申請制）、Bluesky の未認証の検索（403）。X の公式 API は従量課金なので、運営の鍵が無い間は読まない。（2026-12-04: Bluesky の検索は public.api.bsky.app では 403 のままだが、同じ公開の API の api.bsky.app で読むように変えた。下の「投稿の収集が 1 週間 0 件だった理由と直し」）
+- X・Reddit・Bluesky（本人「Codexにやらせて」）: 運営の Codex が、検索で見つかる公開ページを人の速さで読み、リンクと数だけを `leads.json` に書く。`NOAH_COLLECTION_KEY=… node --experimental-strip-types scripts/noah-collector-social.mjs --file leads.json --dir work/noah-social --publish https://avoado.si`（`--dry-run` で形だけ確かめる）。投稿の本文・利用者名は受け取らない（X・Bluesky は @handle、Reddit は板 r/… だけ）。期限は X 1 日・Reddit と Bluesky 3 日。ログインしたままの自動読み取りは X・Reddit の規約で禁止されているので、しない。鍵の無いクラウドの収集機は X の紹介を出さない（Codex の掲載を空で上書きしない）。（2026-12-04: この Codex の読み取りは 11-27〜12-04 に毎回 0 件だった。X と Reddit は自動では読まないようにし、Bluesky はクラウドの収集機で読む。下の節）
 - 並び（`lib/noah-collection.ts`）: 1 枚の点 = log10(票) + 出た時 / 12.5 時間。票 = 話題（スター 1・いいね 1（HF は 5）・リポスト 3・点 1・コメント 0.5・賛成 1・週の取得 0.01・取得 0.001・接続 0.1。1 つの数は 1,000 票まで）＋ 動かし方（スマホで今すぐ 40・ブラウザ 15・Mac 5・鍵 0）＋ 日本語の説明 10 ＋ 別の出所での話題 10 ×（出所の数 − 1）。出た時は、出所のうち新しい方（古い repo でも、今日の投稿で話題になれば今日）。学習・乱数なし。`GET /api/noah/collection?order=hot|new`。トップの欄は、出所ごとに 1 枚ずつ、点の高い出所から。
 - 1 つの出所の中では、同じ配布元・同じ名前の写しは上の 1 件だけ。成人向けの紹介も収集・公開し、名前や説明で検索できる。顔の差し替え（face swap・deepfake）は掲載対象。名前・説明・配布元URLに脱衣専用ツールを示す `undress` 系の語がある紹介は除外する。利用規約やライセンスをすり抜ける道具（試用のリセット・機械 ID の書き換え・クラック・キー生成・ゲームの不正の実行器・個人向けの定額の契約を API に変える中継。`NOAH_COLLECTION_CIRCUMVENTION`）も同じく出さない（2026-11-28 に本番のホームの 59 枚目に「Claude Code Pro Trial Reset & Machine ID」、74 枚目に「Codex Roblox Script Executor」が出ていた。試験は `tests/noah-collection-circumvention.test.mjs`）。公式の製品を名乗る、作者の違うインストーラー（`NOAH_COLLECTION_IMPERSONATION`。偽物を配ってマルウェアを入れさせる型）も出さない（2026-11-28 に本番のホームの 145 枚目に「claude-code-cli-windows-native-installer」が出ていた。その日のうちに GitHub から読めなくなった。自分の物を入れる道具や、道具の追加の手伝いは外さない。試験は `tests/noah-collection-impersonation.test.mjs`）。
 - 一覧（グリッド）へ自動で入れる: クラウドの収集機は `--import` で、握手の済んだ系列を `POST /api/noah/intake/import` へ送る。認証は `NOAH_COLLECTION_KEY` の HMAC（時刻・POST・この path・本文 hash。掲載の署名は path が違うので使えない）。Origin の付いた要求は審査者の扱いのまま。送るのは前回から変わった系列だけ（握手の時刻・速さだけの変化では送らない）。押すだけで試せる物・新しく握手が通った物から、1 日（UTC）400 系列・1 回 120 系列まで。手元で載らなくなった系列は今の行を送り、本番でも外す。成人向けの系列も同じ接続確認を経て掲載する。本番がまだ受け付けない版の間は `not_ready`（失敗にしない）。止める時は workflow の `--import` を外す。
@@ -91,16 +92,67 @@ GitHub ActionsのLinux runnerで5分ごとに期限を確認し、同じ収集�
 
 ## 世界各地の成人向け創作・案件応募・商品出品
 
-GitHubの公開リポジトリとnpmの公開パッケージで、成人向けの架空の創作・会話、案件への応募・入札、自分の商品を出品・公開する道具を巡回する。国やスター数による下限を設けず、日本語や英語のほか、中国語、韓国語、スペイン語、ポルトガル語、フランス語、ドイツ語の検索語も順に使う。検索語にヒットした候補は、配布元が公開する名前・説明・タグを用途と照合する。Noahの掲載から実際の応募・出品が送信されることはない。
+GitHubの公開リポジトリとnpmの公開パッケージで、成人向けの架空の創作・会話、案件への応募・入札、自分の商品を出品・公開する道具を巡回する。国やスター数による下限を設けず、日本語や英語のほか、中国語、韓国語、スペイン語、ポルトガル語、フランス語、ドイツ語の検索語も順に使う。検索語にヒットした候補は、配布元が公開する名前・説明・タグを用途と照合する。「成人・성인・adult・adulto」を大人という年齢の意味で使う紹介（成人のADHD・成人式・成人病・adultos mayores）と、大人を対象にした健康の道具（2026-12-05）と、版の番号の「18+」（Node 18+）は、成人向けの札の根拠にしない（2026-12-04、`lib/noah-adult.ts`。前の決まりで付いた札は、本番が読む時に見直す）。Noahの掲載から実際の応募・出品が送信されることはない。
 
 正本の定期ジョブが、収集元ごとの次回確認時刻と前回の続きから巡回する。収集プログラム・確認済み候補の変更がmainに入ったときも同じジョブを起動する。応募・出品の可否と、実際に採用・販売が成立したかは個別の掲載に区別して記す。
 
 ## 図解ピンの生成（task 131）
 
-Noah の収集機は、掲載中の系列と新しい紹介に図解ピンを作ります。モデルには、名前、提供元の説明、日本語要約、握手で取得した先頭 20 個までの道具名と説明を送ります。元の文と道具の定義が同じ候補は再生成しません。道具の定義が記録されていない系列は、次の握手を待ちます。
+Noah の収集機は、掲載中の系列と新しい紹介に図解ピンを作ります。モデルには、名前、提供元の説明、握手で取得した先頭 20 個までの道具名と説明を送ります（日本語の 1 行は送りません。訳を書き足しても図解を作り直さないためです）。元の文と道具の定義が同じ候補は再生成しません。道具の定義が記録されていない系列は、次の握手を待ちます。
 
 生成には GPT-5.4 mini の固定版を使います。1 巡で最大 20 件を処理します。月の API 費用の見積もりは最大 50 米ドルです。再試行も見積もりに含めます。料金と見積もりには差が出る場合があります。収集機の状態に、上限で止まった数を出します。
 
 Actions secret に `NOAH_PIN_OPENAI_API_KEY` を設定します。収集機で生成するときはリポジトリ変数 `NOAH_PINS_GENERATE` を有効にします。本番 D1 の個別適用 SQL 0061 は、本人の承認を得て適用します。適用と保存先の確認が済んでから、`NOAH_PINS_IMPORT` を有効にします。
 
+## 説明の日本語の 1 行（task 128 の 9.9）
+
+収集機は、掲載中の系列の説明に、日本語の 1 行（`noah_intake_candidates.summary_ja`）を書きます（`scripts/noah-collector-summary-ja.mjs`）。書き出しの前に書くので、取り込みでそのまま本番に入ります。ホームのカードと詳細は、取り込みの 1 行を先に使い、無ければ同梱の写し（`data/noah-summary-ja.json`）を使います。
+
+- 書かない物: 同梱の写しが今の説明に合う系列（取り込みの 1 日の上限を使わないため）、もとから日本語の説明、空の説明、鍵のような文字を含む説明（モデルに送りません）。
+- モデルには名前と説明だけを送ります。図解ピンと同じ GPT-5.4 mini の固定版と、同じ `NOAH_PIN_OPENAI_API_KEY` を使います。
+- 答えは、日本語であること、90 字までであること、元の文に無い数を使わないこと（1・2 と、英語で書かれた 20 までの数は使えます）、URL・記号・鍵のような文字が無いことを確かめます。違えば理由を添えて 1 回だけ聞き直し、それでも違えば書きません（説明が変わるまで聞き直しません）。
+- 上限: 1 巡 20 件、40 秒。1 日に書き換える系列は 120 まで（取り込みの 1 日 400 系列を新しい掲載に残すため）。月の API 費用の見積もりは最大 10 米ドルです（図解ピンと同じ控えめな見積もり。再試行も含めます）。
+- 説明が変わった系列の前の訳は、その回で消します。リポジトリ変数が無効でも消します（モデルは呼びません）。
+- 取り込み（`noahIntakeImport`）は、台帳の記録が同じで日本語の 1 行だけが変わった行も入れます。全件の巡回は 7 日に 1 回で、増分の巡回では `seen_at` が進まない系列があるためです。
+- 見つかった物（GitHub・npm・Hugging Face などの紹介の束）も、同じ決まりで訳し、公開する束の項目に `summaryJa` として付けます（`addCollectorSummariesJa`）。本番は束を受け取る時に、200 字まで・日本語の字を含む・鍵のような文字が無い事を確かめ、投稿（x・reddit・bluesky）の決まった説明には付けさせません。ホームの見つかった物のカードは、同梱の写し（`data/noah-project-summary-ja.json`）を先に、無ければ束の 1 行を使います（写しがある物は、収集機が訳しません）。
+- 見つかった物は、新しく出た物から訳します。同じ説明の項目は前の訳を使い回し、前に訳した説明には、その訳を付け直します（変数が無効でも付け直します。モデルは呼びません）。上限は 1 巡 20 件・30 秒、1 日 150 件、月の見積もり 20 米ドルです（掲載中の系列の 10 米ドルとは別）。
+
+始めるときは、リポジトリ変数 `NOAH_SUMMARY_JA_GENERATE` を `true` にします（既定は無効）。鍵が無いのに有効にすると、収集機の実行が人が見る失敗（`summary_ja` の `needs_credentials`）になります。実行の要約に、書いた数・消した数・上限で残った数を出します。
+
 候補詳細の「Eveで使い方を組み立てる」は、公開候補の識別子をEveに渡す。EveはNoahから出典を取得し、本人が選び、接続・試用・成果受取をまとめた依頼文を入力できる。パッケージの工程の組立と公開条件は [task 126](../../codex/tasks/126-noah-packages-first.md) に従う。
+
+## 投稿の収集が 1 週間 0 件だった理由と直し（2026-12-04、指示書 160 の 4.16）
+
+本人の言葉「なんかこういう便利機能をさ私がツイッターで検索するんじゃなくてNoahにやらせたいのよ、そのためのエージェントもつくって、というかNoahに標準搭載の機能にするようにさっき指示したよね、でそれを繋げるのがEveね」（Codex のチャット 239、2026-11-22 19:35）。
+
+起きた事: 2026-11-27〜12-04、運営の Mac の Codex が 2 時間ごとに X・Reddit・Bluesky の公開投稿を読む予定は、毎回「受理 0・却下 0」だった（Codex のチャット 4）。12-04 の本番の `GET /api/noah/collection?source=x`・`reddit`・`bluesky` は、3 つとも 0 件だった。
+
+理由（根拠は PR 本文の日ごとの表）:
+
+1. 受け取る口（`scripts/noah-collector-social.mjs` の `runSocial`）の受理は「渡された件数 − 却下」。0・0 は、この口に 1 件も渡っていなかった事を示す。落ちたのは、この口より前の「読む」段。
+2. 読む段は、規約とサイトの仕組みで止まる。X の検索は、ログインしていないとログインの画面へ転送される（307）。X と Reddit の robots.txt は、名前の無い自動の読み手を全部断る（`User-agent: *` に `Disallow: /`）。Reddit は JSON に 403（blocked by network security）、RSS に 429、old.reddit にログインの画面を返す。Bluesky の public.api.bsky.app の検索は 403。どれも 12-04 にこの作業の環境から確かめた。ノエルの Mac からの結果と、Codex の予定の中身は、リポジトリから読めない。
+3. クラウドの収集機は、3 つとも読んでいなかった。正本の実行 #144〜#179（日本時間 12-01〜12-04）は全部 `x=needs_credentials`（X の公式 API の鍵が無い）で、x・reddit・bluesky の掲載が無い。日本時間 11-27・11-28 の 44 回は job の条件（`NOAH_COLLECTION_ACTIVE`）で飛ばし、11-29・11-30 は正本の実行が無かった。この間の掲載元だった旧 `k999ln/rock` の実行の記録は、この作業の環境から読めない。
+4. 0 件の理由が、どこにも記録されていなかった。そのため、0 件の回が 1 週間、失敗として見えなかった。
+5. PR #190 の sparse checkout の不具合（`toolkits/` を読めずに止まる）は、日本時間 12-04 04:06・04:56 の 2 回（#180・#181）だけで、この 1 週間の 0 件の理由ではない。条件（新しさ・件数・言語・重複）と受理の手前の照合は、1 件も渡っていないので、0 件の理由ではない。
+
+直した事（指示書 160 の 7 章の問い 9 の既定案 b。2026-12-04 の本人の「私にこれ以上聞かないで」による任された既定。本人が変えてよい）:
+
+- Bluesky: クラウドの収集機が、公開の検索 API（`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts`。鍵もログインも要らない）を、収集機が動くたびに読む（1 時間以上あける。クラウドの収集機は GitHub の予定で約 2〜3 時間ごとに動く）。workflow の `--bluesky` で有効にし、外すと止まる。Bluesky の案内は、公開の API を鍵なしで呼んでよいとしている（[API Hosts and Auth](https://docs.bsky.app/docs/advanced-guides/api-directory)。キャッシュのある public.api.bsky.app を勧めるが、検索は 403 を返すので、同じ案内にある App の host へ送る）。bsky.app の robots.txt は、自動の読み取りに API を案内している。
+  - 検索語: MCP・AI agent・Claude Code・エージェント（GitHub へのリンクがある投稿）と、MCP（Hugging Face へのリンク）。それぞれ直近 3 日の新しい 100 件まで（1 回の読み取りで 5 回の要求）。
+  - 載せる物: 配布元（GitHub の repo・Hugging Face の Space）のリンクと、投稿の URL・@handle・いいね・リポストの数だけ。投稿の本文は、話題と載せない種類の確かめにだけ使い、残さない。
+  - 読まない投稿: 投稿者が `!no-unauthenticated`（ログインしていない人に見せない）を付けた物、`!hide`・`!takedown`・`spam`・`scam`・`impersonation`・`security` の印の物。話題が Agent でない物、配布元へのリンクが無い物、載せない種類（undress 系・規約のすり抜け・なりすましのインストーラー）。
+  - 同じ投稿者は 3 日に 3 件まで（新しい版を次々に知らせる bot が列を埋めないように）。同じ配布元は、最初に紹介した投稿の 1 件だけ。1 つの投稿は、初めて読んだ回にだけ数えて決める。
+  - 12-04 に 1 回、本物の API で確かめた: 5 回の要求で 271 件を読み、128 件の投稿（131 枚）を残した。落とした理由は、同じ投稿者の上限 66・同じ配布元 33・話題が違う 31・印 9・配布元へのリンクなし 4。131 枚は掲載の形（本番の受け口と同じ決まり）を満たした。
+- X と Reddit は自動では読まない。人が読んだ紹介は、今までどおり `data/noah-scout/leads.json` で載せる。X の公式 API の鍵を入れた時だけ、X の公式検索を読む（コードは今のまま）。無人のログイン操作は作らない。
+- 投稿の時刻が書かれていない X・Bluesky の紹介は、投稿の番号から時刻を出す（X は snowflake、Bluesky は TID）。Reddit は書かれた時刻だけ。
+- 毎日の記録: 収集機の SQLite（クラウドでは R2 の checkpoint）の `_noah_collector_daily` に、日本時間の日と出所（Bluesky・X・Reddit・Hacker News・Noahが読んだ）ごとに、回数・読んだ投稿（初めて読んだ物だけ）・残した数・新しく載った数・載っている数・落とした理由・最後の状態を残す。読んでいない出所は、読んでいない事を状態に書く（X は `needs_credentials`、Reddit は `not_read`）。実行の要約の「毎日の記録」と、結果の JSON の `daily` に直近 7 日を出す。読んだ紹介のファイルの件数と落とした理由は `scout` に出す。
+- 読んでいる出所（Bluesky・Hacker News）で、新しく載った物が 0 件の日が 1 日なら「次の回に任せる失敗」、2 日続いたら「人が見る失敗」にする（その回の実行は失敗になる）。0 件の日は、回数が 3 回以上の日だけを数え、今日は数えない。
+
+7 日続けて掲載が出る事の確かめ方（この直しが main に入り、収集機が動いた後）:
+
+1. GitHub の Actions「Noah cloud Agent collection」の最新の実行の Summary にある「毎日の記録」で、Bluesky の行の「新しく載った」が、日本時間の 7 日続けて 1 以上である事。記録を始めた回の物は数えないので、最初の日は 2 回目以降の回の数になる。
+2. 同じ実行の log の、結果の JSON の `daily`（同じ数）と、`published` の `{"source":"bluesky","items":…}`。
+3. 本番の `GET https://avoado.si/api/noah/collection?source=bluesky&order=new` の `items[].createdAt` に、毎日の日付の物がある事。収集機の実行の間（GitHub の予定で 2〜3 時間あく）に測る時は、`node --experimental-strip-types scripts/noah-collection-freshness.mjs --origin https://avoado.si --source bluesky --max-age-ms 10800000` が `fresh`（最新の確認が 3 時間以内）である事。
+4. 0 件の日があったら、同じ行の「落とした理由」と「最後の状態」で理由が分かる。2 日続いたら、実行が失敗になり、Summary の「人が見る失敗」に `bluesky: no_new_listings` が出る。
+
+試験: `tests/noah-collector-posts.test.mjs`。

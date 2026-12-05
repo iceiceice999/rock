@@ -42,6 +42,7 @@
 .tone[data-topic="data"] { --pin-bg:#e0f0f1; --pin-ink:#134b52; }
 .tone[data-topic="media"] { --pin-bg:#f3e6f7; --pin-ink:#5e1f73; }
 .tone[data-topic="words"] { --pin-bg:#f6f0dc; --pin-ink:#5a4a12; }
+.tone[data-topic="assist"] { --pin-bg:#fde8d7; --pin-ink:#7a3110; } /* 対比 7.78:1 */
 
 /* 保存先を選ぶ画面。 */
 .sheet { margin:auto; width:min(420px, calc(100vw - 24px)); max-height:min(640px, calc(100svh - 40px)); padding:18px 20px 20px; border:0; border-radius:20px; box-shadow:0 20px 60px #19141f33; color:var(--noah-theme-text, #202024); }
@@ -164,6 +165,10 @@
 .timelineTabs::-webkit-scrollbar { display:none; }
 .timelineTabs button { position:relative; flex-shrink:0; min-height:48px; padding:10px 18px; border:0; border-radius:0; background:transparent; color:var(--noah-theme-muted, #76717f); font-size:14px; font-weight:650; white-space:nowrap; cursor:pointer; }
 .timelineTabs button[aria-pressed=true] { color:var(--noah-theme-text, #202026); }
+/* 困りごとから選ぶ（task 153）への入口。絞り込みのボタンと同じ高さ・字で、棚とは別の頁へ移る事が分かるよう、字の色だけ濃くし、右に → を付ける。 */
+.timelineTabs .painEntry { display:inline-flex; align-items:center; flex-shrink:0; min-height:48px; padding:10px 18px; color:var(--noah-theme-text, #202026); font-size:14px; font-weight:650; white-space:nowrap; text-decoration:none; }
+.timelineTabs .painEntry::after { content:"→"; margin-left:6px; }
+.timelineTabs .painEntry:focus-visible { outline:2px solid var(--noah-theme-text, #202026); outline-offset:-3px; }
 .timelineTabs button[aria-pressed=true]::after { content:""; position:absolute; bottom:0; left:14px; right:14px; height:3px; border-radius:3px; background:currentColor; }
 .timelineTabs button:focus-visible,.timelineOptions summary:focus-visible { outline:2px solid var(--noah-theme-text, #202026); outline-offset:-3px; }
 .timelineOptions { flex-shrink:0; }

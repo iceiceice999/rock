@@ -27,3 +27,15 @@
 ## やらないこと
 
 ホスト探索、ネットワーク探索、任意コマンド、遠隔操作、端末リセット、flash、ドローン制御、実機の修理・成功判定、外部サービスへの送信。
+
+## 2026-12-04 最初の段（指示書 160 の 4.9。[PR #220](https://github.com/iceiceice999/rock/pull/220)）
+
+- 1 つ目の Agent「印刷キューの復旧」を `toolkits/noah-print-queue/` に作った。本人の PC の CUPS で、診断（状態・止まった理由・残っている仕事）→ 本人の承認でキューと受付の再開 → 読み戻しと試し印刷、を行う。仕事を消すのは確認の文の後だけ。
+- Noah の詳細 `/noah/tools/noah-print-queue-recovery` から、Sky MCP 接続の一回券で繋ぐ。Mac の Runner は隔離したコンテナで動かすため CUPS に届かず、使っていない（理由と経路の比較は [noah-device-repair.md](../../docs/services/noah-device-repair.md)）。
+- 受入: Linux（Ubuntu 24.04.5・CUPS 2.4.7）の本物の CUPS で通した（[記録](../../docs/noah/device-repair-records/2026-12-04-print-queue-recovery-linux.json)）。印刷機は 2 つ目の CUPS で作った役。紙の印刷機・Mac は未。再現は `scripts/noah-print-queue-acceptance.mjs`。
+- 公開の道具の台帳（12 の種類・66 件）は [device-repair-tools.md](../../docs/noah/device-repair-tools.md)。DJI Mini 4 Pro は公式の資料で調べただけ（[下調べ](../../docs/noah/device-repair-dji-mini-4-pro.md)）。
+
+### 数の境界（2026-12-04）
+
+- 完成品の定義（既定案）を満たした独立の Agent: 1 / 396（印刷キューの復旧。条件は上の受入）。
+- 上の 2026-11-27 の模擬の説明器（12 ラベル）は、完成の数に入れない。PR #107 の `scripts/noah-cups-queue.mjs` も入れない（TCP で繋ぐため、普通の利用者では `cups-authentication-canceled` で直せない事を 12-04 に確かめた）。

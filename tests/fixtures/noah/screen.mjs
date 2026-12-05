@@ -28,6 +28,14 @@ import * as explanation from '../../../lib/noah-agent-explanation.ts';
 import * as shelfContract from '../../../lib/noah-shelf.ts';
 import * as stepGraph from '../../../lib/noah-steps.ts';
 import * as noahPageRoutes from '../../../services/sky-web/noah-page-routes.mjs';
+// 願いの入口（docs/services/noah-wish.md）。通信も保存もしない、決まった式だけの lib なので、本物をそのまま渡す。
+import * as wishReading from '../../../lib/noah-wish.ts';
+import * as wishCast from '../../../lib/noah-wish-cast.ts';
+import * as wishInstant from '../../../lib/noah-wish-instant.ts';
+import * as wishStore from '../../../lib/noah-wish-store.ts';
+import * as wishVoice from '../../../lib/noah-wish-voice.ts';
+import * as characterFaces from '../../../lib/noah-character.ts';
+import * as characterLife from '../../../lib/noah-life.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -194,6 +202,13 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/lib/noah-agent-share') return agentShare;
+      if (id === '@/lib/noah-wish') return wishReading;
+      if (id === '@/lib/noah-wish-cast') return wishCast;
+      if (id === '@/lib/noah-wish-instant') return wishInstant;
+      if (id === '@/lib/noah-wish-store') return wishStore;
+      if (id === '@/lib/noah-wish-voice') return wishVoice;
+      if (id === '@/lib/noah-character') return characterFaces;
+      if (id === '@/lib/noah-life') return characterLife;
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);
     };
@@ -298,9 +313,9 @@ export function screen(options = {}) {
         await flush();
       },
       /** その form を送る（Enter や、submit のボタンを押した時と同じ）。 */
-      async submit(node) {
+      async submit(node, values = {}) {
         if (!node?.props.onSubmit) throw Error('送れる form がありません');
-        node.props.onSubmit({ preventDefault() {} });
+        node.props.onSubmit({ preventDefault() {}, currentTarget: { values } });
         render();
         await flush();
       },

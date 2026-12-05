@@ -1,0 +1,147 @@
+import Link from 'next/link';
+import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
+import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind } from '@/lib/noah-stats';
+import pins from './noah-pins.module.css';
+import service from './noah-service.module.css';
+import styles from './noah-stats.module.css';
+
+// Agent の種類と利用の集計（審査者だけ。lib/noah-stats.ts）。人の ID は出さない。数だけ。
+const n = (value: number) => value.toLocaleString('ja-JP');
+const KINDS: NoahOwnerKind[] = ['reviewer', 'account', 'browser'];
+const REASONS: Record<string, string> = {
+  later_mouth: '手元で動かす配布（スマホから動かす口が無い）', needs_key: '鍵が要る', needs_permission: 'サインイン（OAuth）が要る',
+  not_checked: 'まだ握手していない', bulk: '量産の系列', not_responding: '応答なし', needs_payment: '支払いが要る', withdrawn: '取り下げ',
+};
+const jst = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+
+export default function NoahStatsReport({ report }: { report: NoahStatsServerReport }) {
+  const { listed, usage } = report, most = Math.max(1, ...report.topics.map(row => row.listed));
+  const external = listed.total - listed.connectable;
+  return (
+    <>
+      <p className={styles.meta}>集計 {jst(report.generatedAt)}（日本時間）· 公開の一覧と同じ物を数えています</p>
+      <p className={styles.lead}>
+        一覧に出ている {n(listed.total)} 件のうち、Noah からつなげる物は {n(listed.connectable)} 件、外のサイトへ飛ぶ物は {n(external)} 件です。
+        1 人以上が使って成果が返った物は {n(usage.agentsUsed)} 件で、使った人は {n(usage.people)} 人です。
+      </p>
+      <ul className={styles.kpis} aria-label="要点の数">
+        <li className={styles.kpi}><p>一覧に出ている</p><strong>{n(listed.total)}</strong></li>
+        <li className={styles.kpi}><p>Noah からつなげる</p><strong>{n(listed.connectable)}</strong></li>
+        <li className={styles.kpi}><p>1 人以上が使った</p><strong>{n(usage.agentsUsed)}</strong></li>
+        <li className={styles.kpi}><p>使った人</p><strong>{n(usage.people)}</strong></li>
+      </ul>
+
+      <section className={styles.section} aria-labelledby="stats-topics">
+        <h2 id="stats-topics">分野ごと</h2>
+        <p>分野は名前と説明の語で決めています（人が分野を付けた Agent は、その分野）。「いろいろ」は、語で分野が決まらなかった物です。</p>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <caption>分野ごとの、出ている数・つなげる数・使われた数・使った人数</caption>
+            <thead><tr><th scope="col">分野</th><th scope="col">出ている</th><th scope="col"><span className={service.srOnly}>割合</span></th><th scope="col">つなげる</th><th scope="col">外へ飛ぶ</th><th scope="col">使われた</th><th scope="col">使った人</th></tr></thead>
+            <tbody>
+              {report.topics.map(row => (
+                <tr key={row.topic}>
+                  <th scope="row"><span className={`${styles.name} ${pins.tone}`} data-topic={row.topic}><span className={styles.swatch} aria-hidden="true" />{row.label}</span></th>
+                  <td>{n(row.listed)}</td>
+                  <td className={styles.bar}>
+                    <span className={service.srOnly}>{listed.total ? Math.round((100 * row.listed) / listed.total) : 0}%</span>
+                    <div className={styles.track} aria-hidden="true"><div className={styles.fill} style={{ width: `${(100 * row.listed) / most}%` }} /></div>
+                  </td>
+                  <td>{n(row.connectable)}</td>
+                  <td>{n(row.external)}</td>
+                  <td>{n(row.used)}</td>
+                  <td>{n(row.people)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="stats-people">
+        <h2 id="stats-people">使った人の種類</h2>
+        <p>
+          審査者は運営のアカウントです。ブラウザだけの人は、サインインせずに Cookie で使った人です。
+          全部の Agent を動かす検査（task 146）は、ブラウザだけの人を作って動かすので、ここに入ります。
+        </p>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <caption>使った人の種類ごとの人数</caption>
+            <thead><tr><th scope="col">種類</th><th scope="col">人数</th></tr></thead>
+            <tbody>{KINDS.map(kind => <tr key={kind}><th scope="row">{NOAH_OWNER_KIND_LABELS[kind]}</th><td>{n(usage.kinds[kind])}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className={styles.note}>
+          1 件を使った人の数: 1 人 {n(usage.agentsByPeople.one)} 件 · 2〜4 人 {n(usage.agentsByPeople.twoToFour)} 件 · 5 人以上 {n(usage.agentsByPeople.fiveOrMore)} 件。
+          {usage.unlisted.pairs > 0 && ` 一覧に出ていない系列（取り下げなど）でも ${n(usage.unlisted.agents)} 件・${n(usage.unlisted.pairs)} 組の成果が返っています。`}
+        </p>
+      </section>
+
+      <section className={styles.section} aria-labelledby="stats-days">
+        <h2 id="stats-days">初めて成果が返った日（直近 30 日）</h2>
+        <p>Agent と人の組が、初めて成果を受け取った日ごとの数です。検査をした日に急に増えていないかを見ます。</p>
+        {usage.firstSuccessByDay.length ? (
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <caption>初めて成果が返った日ごとの組の数</caption>
+              <thead><tr><th scope="col">日付</th><th scope="col">組</th></tr></thead>
+              <tbody>{usage.firstSuccessByDay.map(row => <tr key={row.day}><th scope="row">{row.day}</th><td>{n(row.pairs)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        ) : <p className={styles.note}>直近 30 日に、初めて成果が返った組はありません。</p>}
+      </section>
+
+      {usage.top.length > 0 && (
+        <section className={styles.section} aria-labelledby="stats-top">
+          <h2 id="stats-top">使った人が多い Agent</h2>
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <caption>使った人が多い Agent の上位</caption>
+              <thead><tr><th scope="col">Agent</th><th scope="col">分野</th><th scope="col">使った人</th>{KINDS.map(kind => <th key={kind} scope="col">{NOAH_OWNER_KIND_LABELS[kind]}</th>)}</tr></thead>
+              <tbody>{usage.top.map(row => (
+                <tr key={row.name}><th scope="row">{row.name}</th><td>{row.label}</td><td>{n(row.people)}</td>{KINDS.map(kind => <td key={kind}>{n(row.kinds[kind])}</td>)}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className={styles.section} aria-labelledby="stats-sources">
+        <h2 id="stats-sources">見つけた場所ごと</h2>
+        <p>1 件が複数の場所で見つかる事があるので、合計は一覧の数より多くなります。</p>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <caption>見つけた場所ごとの件数</caption>
+            <thead><tr><th scope="col">場所</th><th scope="col">件数</th></tr></thead>
+            <tbody>{report.sources.map(row => <tr key={row.source}><th scope="row">{row.label}</th><td>{n(row.listed)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </section>
+
+      {report.intake && (
+        <section className={styles.section} aria-labelledby="stats-intake">
+          <h2 id="stats-intake">本番の取り込みの台帳</h2>
+          <p>
+            本番に取り込んだ系列のうち、一覧に載っている物は {n(report.intake.listed)} 件です（人が動かして成果が出た {n(report.intake.confirmed.ran)} 件、
+            握手まで確かめた {n(report.intake.confirmed.handshake)} 件）。クラウドの収集機の台帳と、Mac の巡回の台帳（握手済み 17,046 系列）は、本番とは別の場所にあります。
+          </p>
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <caption>取り込みの出どころごとの数</caption>
+              <thead><tr><th scope="col">出どころ</th><th scope="col">見つけた</th><th scope="col">取り下げ</th><th scope="col">最後に成功</th><th scope="col">止まった理由</th></tr></thead>
+              <tbody>{report.intake.sources.map(source => (
+                <tr key={source.id}><th scope="row">{source.id}</th><td>{n(source.observed)}</td><td>{n(source.withdrawn)}</td><td>{source.lastSuccessAt ? jst(source.lastSuccessAt) : '—'}</td><td>{source.errorCode ?? '—'}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {Object.keys(report.intake.reasons).length > 0 && (
+            <p className={styles.note}>
+              一覧に出ない理由: {Object.entries(report.intake.reasons).sort((a, b) => b[1] - a[1]).map(([reason, count]) => `${REASONS[reason] ?? reason} ${n(count)}`).join(' · ')}
+            </p>
+          )}
+        </section>
+      )}
+      <Link className={styles.back} href="/noah/review">運営の画面へ戻る</Link>
+    </>
+  );
+}

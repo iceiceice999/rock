@@ -1,4 +1,5 @@
 import { remoteMcpUrl } from './mcp-inspection.ts';
+import { NOAH_CREATIVE_LABEL, noahCreativeLabelOutdated } from './noah-adult.ts';
 import { sha256Hex, looksLikeNoahSecret } from './noah-connect-requirements.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 import { parseNoahPinForStorage } from './noah-pin-storage.ts';
@@ -11,9 +12,26 @@ import { parseNoahPinForStorage } from './noah-pin-storage.ts';
 export const NOAH_COLLECTION_SOURCES = ['mcp-registry', 'github', 'huggingface', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt', 'noah-read', 'x', 'reddit', 'bluesky'] as const;
 export type NoahCollectionSource = typeof NOAH_COLLECTION_SOURCES[number];
 export const NOAH_USE_CASE_LABELS = {
-  creative: '成人向け創作・会話', bids: '案件応募・受注', listings: '商品出品・販売',
+  creative: NOAH_CREATIVE_LABEL, bids: '案件応募・受注', listings: '商品出品・販売',
 } as const;
 export type NoahCollectionUseCase = keyof typeof NOAH_USE_CASE_LABELS;
+/** 収集機が説明の頭に付ける札（例: 【成人向け創作・会話】）。scripts/noah-collector-publish.mjs が付け、parseCollectionSnapshot が読む。 */
+export function noahUseCaseSummary(summary: string, useCases: readonly NoahCollectionUseCase[]) {
+  return useCases.length ? `【${useCases.map(category => NOAH_USE_CASE_LABELS[category]).join('・')}】${summary}` : summary;
+}
+/**
+ * 前の決まりで付いた「成人向け創作・会話」の札を、今の決まり（lib/noah-adult.ts）で見直す（2026-12-04）。R2 に残る古いスナップショットにも効かせる。
+ * 札の根拠の語が、どれも年齢・版の意味（성인 ADHD・adultos mayores・Node 18+）か、大人を対象にした医療・健康・発達の話の中の「成人」だった時だけ、
+ * 札と説明の頭の【】を外す。説明に根拠の語が無い札（npm の keywords の nsfw など）は残す。
+ */
+function currentUseCases(name: string, summary: string, useCases: NoahCollectionUseCase[] | undefined) {
+  if (!useCases?.includes('creative')) return { summary, useCases };
+  const prefix = noahUseCaseSummary('', useCases), labeled = summary.startsWith(prefix);
+  const original = labeled ? summary.slice(prefix.length) : summary;
+  if (!noahCreativeLabelOutdated(`${name} ${original}`)) return { summary, useCases };
+  const kept = useCases.filter(category => category !== 'creative');
+  return { summary: labeled ? noahUseCaseSummary(original, kept) : summary, useCases: kept.length ? kept : undefined };
+}
 export const NOAH_COLLECTION_LABELS: Record<NoahCollectionSource, string> = {
   'mcp-registry': 'MCP Registry', github: 'GitHub', huggingface: 'Hugging Face', hackernews: 'Hacker News', npm: 'npm', docker: 'Docker',
   smithery: 'Smithery', awesome: 'awesome一覧', producthunt: 'Product Hunt', 'noah-read': 'Noahが読んだ', x: 'X', reddit: 'Reddit', bluesky: 'Bluesky',
@@ -75,6 +93,8 @@ export type NoahCollectionItem = {
   /** run が phone の時の、Noah の系列（詳細の頁へつなぐ）。 */
   familyId?: string;
   pin?: NoahPin;
+  /** 収集機が書いた、説明の日本語の 1 行（scripts/noah-collector-summary-ja.mjs）。説明（summary）と同じ時に書いた物だけが来る。投稿（x・reddit・bluesky）には無い。 */
+  summaryJa?: string;
   // Collection cards are discoveries, never an execution entitlement.
 };
 export type NoahCollectionSnapshot = { schema: 'noah-collection/1'; source: NoahCollectionSource; collectedAt: number; items: NoahCollectionItem[] };
@@ -149,6 +169,8 @@ export function parseCollectionSnapshot(value: unknown, now: number): NoahCollec
       }
       if (categories.size) extra.useCases = [...categories];
     }
+    const current = currentUseCases(name, summary, extra.useCases);
+    if (current.useCases) extra.useCases = current.useCases; else delete extra.useCases;
     if (raw.createdAt !== undefined) { extra.createdAt = time(raw.createdAt); if (extra.createdAt > at + 120_000) return fail(); }
     if (raw.run !== undefined) { if (!NOAH_COLLECTION_RUNS.includes(raw.run as NoahCollectionRun)) return fail(); extra.run = raw.run as NoahCollectionRun; }
     if (raw.familyId !== undefined) {
@@ -156,7 +178,14 @@ export function parseCollectionSnapshot(value: unknown, now: number): NoahCollec
       extra.familyId = raw.familyId;
     }
     const pin = parseNoahPinForStorage(raw.pin);
-    return { id, source, name, summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}) };
+    // 説明の日本語の 1 行: 200 字まで・日本語の字を含む・鍵のような文字が無い。投稿の決まった説明には付けない。
+    let summaryJa: string | undefined;
+    if (raw.summaryJa !== undefined) {
+      summaryJa = clean(raw.summaryJa, 200);
+      if (NOAH_COLLECTION_SOCIAL.includes(source as never) || !summaryJa.trim() || !/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(summaryJa)) return fail();
+    }
+    // summary は、古い「成人向け創作・会話」の札を見直した後の物（currentUseCases）。日本語の 1 行は、そのまま残す。
+    return { id, source, name, summary: current.summary, author, url, sourceUrl, observedAt, expiresAt, ...(Object.keys(metrics).length ? { metrics } : {}), ...extra, ...(pin ? { pin } : {}), ...(summaryJa ? { summaryJa } : {}) };
   });
   return { schema: 'noah-collection/1', source, collectedAt: at, items };
 }

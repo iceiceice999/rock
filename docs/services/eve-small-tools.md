@@ -1,6 +1,6 @@
 # 小さな道具を作って売る（考える役と作る役）
 
-2026-12-03 作成。本人指示（同日）にもとづく。実装: [`lib/noah-small-tools.ts`](../../lib/noah-small-tools.ts)（考える役）・[`lib/noah-small-tools-catalog.ts`](../../lib/noah-small-tools-catalog.ts)（道具の一覧）・[`lib/eve-part-extension.ts`](../../lib/eve-part-extension.ts)（作る役）・[`toolkits/small-tools/`](../../toolkits/small-tools/)（道具の中身）・[`scripts/noah-small-tools.mjs`](../../scripts/noah-small-tools.mjs)（選ぶ・作る・確かめる）・[`lib/noah-business.ts`](../../lib/noah-business.ts)（稼ぎ方の設計図の型「tool」）。試験: [`tests/noah-small-tools.test.mjs`](../../tests/noah-small-tools.test.mjs)。
+2026-12-03 作成。本人指示（同日）にもとづく。実装: [`lib/noah-small-tools.ts`](../../lib/noah-small-tools.ts)（考える役）・[`lib/noah-small-tools-catalog.ts`](../../lib/noah-small-tools-catalog.ts)（道具の一覧）・[`lib/eve-part-extension.ts`](../../lib/eve-part-extension.ts)（作る役）・[`toolkits/small-tools/`](../../toolkits/small-tools/)（道具の中身）・[`scripts/noah-small-tools.mjs`](../../scripts/noah-small-tools.mjs)（選ぶ・作る・確かめる）・[`lib/noah-business.ts`](../../lib/noah-business.ts)（稼ぎ方の設計図の型「tool」）。会社のサイトに並べる所（9 章）: [`lib/noah-tool-site.ts`](../../lib/noah-tool-site.ts)（ページ）・[`lib/noah-tool-license.ts`](../../lib/noah-tool-license.ts)（売る設定と鍵）。試験: [`tests/noah-small-tools.test.mjs`](../../tests/noah-small-tools.test.mjs)・[`tests/noah-tool-site.test.mjs`](../../tests/noah-tool-site.test.mjs)・[`tests/noah-tool-license.test.mjs`](../../tests/noah-tool-license.test.mjs)。
 
 ここで「小さな道具」は、1 つの仕事だけをする道具のこと。ブラウザの拡張機能と、ページを開けばそのまま使える Web の道具の 2 つの形がある。
 
@@ -53,8 +53,8 @@
 
 1. **真似るのは売り方の型だけ。** 「1 つの仕事だけの道具・無料の回数のあとに少額・検索から来る」を使う。保存の道具そのものは作らない。
 2. **道具は別々の仕事だけ。言葉の違いは入口のページで受ける。** 「1000 種類」は、道具を 1000 本にせず、別々の仕事の道具（今 204 個の案）と、検索の言葉ごとの入口のページで作る。入口のページは、その言葉の仕事がそのページの中で終わる物だけを作る（例: 「全角 半角 変換」のページは、開くとその変換が選ばれていて、実際の変換の例が書いてある）。
-3. **権限は最小。** 今の 6 本は、保存（storage）と、アイコンを押した時だけ開いているページを読む権限（activeTab・scripting）しか使わない。すべてのサイトを読む権限は付けない。
-4. **文字を外へ送らない。** 今の 6 本は、端末の中だけで動く。有料版を有効にする時だけ、購入した鍵を確かめ先へ送る。
+3. **権限は最小。** 今の 10 本は、保存（storage）と、アイコンを押した時だけ開いているページを読む権限（activeTab・scripting）しか使わない。すべてのサイトを読む権限は付けない。
+4. **文字を外へ送らない。** 今の 10 本は、端末の中だけで動く。有料版を有効にする時だけ、購入した鍵を確かめ先へ送る。
 5. **無料の線は、端末の中で数える。** 入れ直すと 0 に戻る。少額の道具なので、ここは追わない。
 6. **値段・無料の回数・決済の登録・審査への提出は本人。** 作る役は、決済の行き先・確かめ先・値段・販売者の表示が無いと、売る版を出さない。
 
@@ -73,17 +73,17 @@
 | ログイン・課金・試用の壁を外す道具 | Noah の今の決まり（`NOAH_COLLECTION_CIRCUMVENTION`）と同じ |
 | 他人のサービスの中での自動操作（自動いいね・自動購入など） | サービスの規約。推し活の決まり（`NOAH_OSHI_EXCLUDED`）と同じ考え方 |
 
-## 4. 今ある物（2026-12-03）
+## 4. 今ある物（2026-12-04）
 
 | 物 | 数 | 中身 |
 | --- | ---: | --- |
 | 道具の案 | 204 | 分類 30。端末の中だけで動く 190、サーバーや AI が要る 14 |
-| 今作れる道具 | 6 | 文字数カウント、文字のまとめて変換、リンクを写す、表を CSV に、ページの見出しチェック、再生の速さ |
-| 入口のページ | 44 | 6 本の日本語と英語（12）＋「文字のまとめて変換」の変換 16 種の日本語と英語（32） |
+| 今作れる道具 | 10 | 文字数カウント、文字のまとめて変換、リンクを写す、表を CSV に、ページの見出しチェック、再生の速さ。2026-12-04 に足した 4 本: JWT の中身を読む、正規表現を試す、時刻の数字を日時にする、UUID を作る（考える役が次に選んでいた 4 本。どれも端末の中だけで動き、Web のページでそのまま使える） |
+| 入口のページ | 52 | 10 本の日本語と英語（20）＋「文字のまとめて変換」の変換 16 種の日本語と英語（32） |
 | 稼ぎ方の設計図 | 566 | 前からの 470 ＋ 型「tool」96（分類 × 配る場所。今作れる配る場所は 70、後回し 26） |
 | 配る場所 | 9 | 今作れる: Chrome・Edge・Web。後回し: Firefox・VS Code・Figma・Google Workspace・WordPress・Shopify |
 
-確かめた結果（`check`、実際の Chromium、2026-12-03）: 6 本、51 項目、不合格 0。確かめた事は、拡張機能が入って画面が開く・道具ごとの仕事（文字数 11・CSV の中身・Markdown のリンク・全角から半角・見出しの段の飛び・動画が 1.5 倍になる）・無料の回数を使い切ると動かない・違う鍵では有料にならない・正しい鍵で有料になる・開き直しても有料のまま・入口のページの中で道具が動く・言葉ごとの入口が例と同じ結果を出す。
+確かめた結果（`check`、実際の Chromium、2026-12-04）: 10 本、82 項目、不合格 0（3 回続けて同じ結果）。確かめた事は、拡張機能が入って画面が開く・道具ごとの仕事（文字数 11・CSV の中身・Markdown のリンク・全角から半角・見出しの段の飛び・動画が 1.5 倍になる・JWT の中身と期限・正規表現の当たる所とかっこの中身・1700000000 秒が 2023-11-14T22:13:20Z になる・UUID が 3 個でき全部違う）・無料の回数を使い切ると動かない・違う鍵では有料にならない・正しい鍵で有料になる・開き直しても有料のまま・入口のページの中で道具が動く・言葉ごとの入口が例と同じ結果を出す。
 
 確かめていない事: ツールバーのアイコンを実際に押す操作（自動にできないので、開発版だけにある「手元の試験のページを読む権限」で同じ処理を確かめた）。Firefox。本物の決済。ストアの審査。売上は 0 円（まだ何も公開していない）。
 
@@ -103,9 +103,11 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
   --seller='販売者の名前' --contact=https://… --legal=https://… --store-url=https://…
 ```
 
-鍵の確かめ先（`--verify`）は、`{ "product": 道具の名前, "key": 鍵 }` を受け取り、`{ "valid": true か false, "until": 期限（ミリ秒） }` を返す。決済の会社は決めていない（7 章の問 3）。
+鍵の確かめ先（`--verify`）は、`{ "product": 道具の名前, "key": 鍵 }` を受け取り、`{ "valid": true か false, "until": 期限（ミリ秒） }` を返す。確かめ先は 9 章で作った（`/api/tools/license`）。拡張機能の売る版は、`--checkout=https://<サイト>/tools/buy --verify=https://<サイト>/api/tools/license --legal=https://<サイト>/tools/legal` で作る。
 
 ## 7. 決めていない事（本人への問い）
+
+2026-12-04 追記: 本人が判断を Claude に任せたので、11 問とも決めた。決めた事と理由は [任された判断の記録の 2 章](../noah/decisions-delegated-20261204.md)。下の表は、決める前の形のまま残す。
 
 | 問 | 事 | 既定案 |
 | --- | --- | --- |
@@ -130,7 +132,7 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
 | 番 | 売り方 | 中身 | 今の作りで足りるか | 確かめていない事・本人がやる事 |
 | --- | --- | --- | --- | --- |
 | 1 | ストアの検索から | 配る場所の検索で見つけてもらう | 足りる（今の形） | 審査への提出は本人 |
-| 2 | 自分のサイトの入口のページから | 検索の言葉ごとのページで、その場で使ってもらう | 足りる（今の形。44 ページ） | ドメインは本人（問 6） |
+| 2 | 自分のサイトの入口のページから | 検索の言葉ごとのページで、その場で使ってもらう | 足りる（今の形。52 ページ。9 章で会社のサイトの `/tools` に並べた） | 公開は main へのマージの後（Kaiya） |
 | 3 | 全部入りの鍵 | 1 つの鍵で、出した全部の道具が有料になる。道具が増えるほど得になるので、続けてもらいやすい | 足りる（確かめ先が、どの道具でもその鍵を有料と返す） | 値段は本人。説明の料金の行に、全部入りの事を足す |
 | 4 | 買い切り | 月額でなく 1 回で払う。毎月の請求を嫌う人向け | 足りる（確かめ先が、期限なしで有料と返す） | 値段は本人（問 1） |
 | 5 | 学校・研究室・会社向けの鍵 | 1 つの鍵を、決まった人数で使う。請求書で払う | 道具は足りる。人数を数えるのは確かめ先 | 請求書と契約は本人。人数の数え方は未設計 |
@@ -145,3 +147,63 @@ node --experimental-strip-types scripts/noah-small-tools.mjs build --out=<Git �
 | 14 | ほかの配る場所へ広げる | Firefox・VS Code・Figma・Google Workspace・WordPress・Shopify | 設計図は今ある（型「tool」の後回し 26 本）。作る役は未対応 | 配る場所ごとの決まりと審査は未確認 |
 
 3・4・5 は、決済の会社を決める時（問 3）に一緒に決められる。7 と 8 は、道具を 1 本でも公開して数字が出てから使うと、中身が本物になる。
+
+## 9. 会社のサイトに並べて、設定を入れれば売れる形（2026-12-04）
+
+本人の言葉（2026-12-04）は「このチャットで話したこと全部考えて実装までして」「あなたがこの会社のCEOとして考えて全部実行しちゃって」。判断を任されたので、7 章の問 1・3・6 と 8 章の 3 を次のとおり決めて、作った（記録は [`07-decisions-from-minutes.md`](../structure/07-decisions-from-minutes.md) の 2026-12-04）。本人が変える時は、設定の値を変えるだけで済む形にしてある。
+
+### 9.1 決めた事
+
+1. **置き場所は、会社のサイトの `/tools`。** 新しいドメインを買わない。売り場（ストア）を通さない入口になる。
+2. **決済は Stripe を直接使う。** 仲立ちの会社（ExtensionPay など）は使わない。手数料が少なく、今ある Stripe のつなぎ方（[`shared/stripe.mjs`](../../shared/stripe.mjs)）をそのまま使える。
+3. **鍵は 1 つで、全部の道具が有料になる（8 章の 3）。** 道具が増えるほど得になる。道具ごとに払わせない。
+4. **値段・買う行き先・販売者の表示は、コードに書かない。** 実行環境の変数で入れる。全部そろうまでは売らない。その間、Web の道具は回数の上限なしで無料で動く。
+5. **鍵の台帳を持たない。** 鍵は「Stripe の定期課金の ID ＋ サーバーだけが知る秘密で付けた署名」。確かめる時に Stripe へ「今も払っているか」を聞く。解約すれば、次の確かめで有料が止まる。DB の表を足さないので、本番 D1 への migration が要らない。
+
+### 9.2 ページと API
+
+| 場所 | 中身 |
+| --- | --- |
+| `/tools`・`/tools/en` | 道具の一覧（日本語・英語） |
+| `/tools/<道具>`・`/tools/<道具>/en` | 道具の入口。Web で動く道具は、その場で使える |
+| `/tools/text-tools/t/<変換>` など | 検索の言葉ごとの入口（開くと、その変換が選ばれている） |
+| `/tools/legal`・`/tools/en/legal` | 販売者の表示（特定商取引法にもとづく表示）。設定から読む |
+| `/tools/buy` | 買うボタンの行き先。売っている時だけ、Stripe の支払いリンクへ進む。検索に出さない |
+| `/tools/thanks?session_id=…` | 支払いの後のページ。鍵を見せて、このブラウザに入れる。検索に出さない |
+| `/tools/sitemap.xml` | 検索に出すページの一覧 |
+| `GET /api/tools/config` | 売っているか。売っている時は、値段・買う行き先・確かめ先・販売者の表示 |
+| `POST /api/tools/license` | 鍵の確かめ。`{ product, key }` → `{ valid, until }`。拡張機能からも呼べる |
+| `GET /api/tools/license/claim?session_id=…` | 支払いが済んだ事を Stripe に聞き、鍵を返す |
+
+ページは、作る役（`eveBuildSmallTool`）が拡張機能と同じ部品から組む。Workers はファイルを読めないので、部品の写し（[`lib/noah-small-tools-sources.generated.ts`](../../lib/noah-small-tools-sources.generated.ts)）を持つ。部品を直した時は `node --experimental-strip-types scripts/noah-small-tools.mjs sources --write` で写しを作り直す。古いままだと試験が落ちる。
+
+公開ページの決まり（[`services/sky-web/main-page-policy.mjs`](../../services/sky-web/main-page-policy.mjs)）に `/tools` を 1 行足した。この決まりは安全の証拠の入力なので、証拠（`data/web-security-response-current.json`）も本番用ビルドで取り直した。
+
+### 9.3 売り始めるのに要る設定（入れるのは本人か Kaiya）
+
+| 変数 | 中身 | 例・決まり |
+| --- | --- | --- |
+| `SMALL_TOOLS_CHECKOUT_URL` | Stripe の支払いリンク | `https://` で始まる。支払いの後の行き先を `https://<サイト>/tools/thanks?session_id={CHECKOUT_SESSION_ID}` にする |
+| `SMALL_TOOLS_PRICE_JA`・`SMALL_TOOLS_PRICE_EN` | 画面に出す値段の文字 | 候補: 「月 300 円（税込）」「US$2 per month」。数字は候補で、決めるのは本人（AGENTS.md §3） |
+| `SMALL_TOOLS_STRIPE_KEY` | Stripe の制限つきの鍵 | 許すのは、定期課金（Subscriptions）と支払い（Checkout Sessions）の読み取りだけ |
+| `SMALL_TOOLS_STRIPE_PRICES` | 有料として認める価格の ID | コンマ区切り。月 800 円の会員の価格 ID も並べれば、会員は道具も有料になる |
+| `SMALL_TOOLS_LICENSE_SECRET` | 鍵に署名する秘密 | 32 文字以上のでたらめな文字。変えると、前の鍵は全部使えなくなる |
+| `SMALL_TOOLS_SELLER_NAME` | 販売者の名前 | 今までの決めは、名義が固まるまでノエル個人 |
+| `SMALL_TOOLS_SELLER_CONTACT_URL` | 問い合わせ先 | `https://` か `mailto:` |
+| `SMALL_TOOLS_SELLER_NOTICE` | 特定商取引法にもとづく表示の本文 | 住所・電話の出し方は本人が決める |
+
+1 つでも欠けると、`/api/tools/config` は `{ "selling": false }` だけを返す。どれが欠けているかは、外へ出さない。本物の Stripe の鍵を入れる事と、支払いリンクを作る事は、本人の明示の許可が要る操作（AGENTS.md §6）なので、Claude はやっていない。
+
+### 9.4 確かめた結果（2026-12-04）
+
+本番用ビルド（`npm run build`）を手元の Workers（wrangler、`127.0.0.1:8787`）で動かし、実際の Chromium でつないだ（`node --experimental-strip-types scripts/noah-small-tools.mjs site-check --base=http://127.0.0.1:8787`）。27 項目、不合格 0。
+
+確かめた事: 売っていない時は、回数の上限なしで動き、買うボタンが出ない。12-04 に足した 4 本（JWT・正規表現・時刻・UUID）が、ページの中で動く。売っている時は、無料の回数（1 日 5 回）を使い切ると動かない。回数は道具ごとに数える。違う鍵では有料にならない。正しい鍵で有料になり、ほかの道具も有料になる。支払いの後のページが鍵を見せて、このブラウザに入れる。販売者の表示が設定のとおりに出る。買うページが支払いリンクへ進む。ページのエラー 0。スマホの幅（390 px）で横にはみ出さない。`/tools/` は `/tools` へ移る。無い場所は 404。
+
+確かめの直し（2026-12-04）: 道具の 1 回分の仕事は非同期で、回数の表示は少し後に変わる。確かめが、押した直後に画面を読んで 1 項目を落とす事があった（道具の誤りではない）。道具の枠が、仕事を終えるたびに `#app` の `data-settled` を 1 つ増やすようにし、確かめはそれを待ってから読む。
+
+確かめていない事: 本物の Stripe（「売っている時」の応答は、ブラウザの側で差し替えて確かめた。Stripe へ聞く所は、試験の中の偽の Stripe で確かめた）。本番のサイトへの公開（main へのマージと公開は Kaiya）。検索に出るか。売上は 0 円。
+
+### 9.5 Noah の中での位置づけ
+
+ここは「会社が売主」の形になる（[会社で受けて配る形の設計案](../noah/drafts/company-receives-then-shares-20261204.md)の A）。客は会社のサイトで、会社の決済に払う。売り場の手数料がかからず、売り場の審査で止まらない。作った人への分け方は、Noah の今の決まり（Wallet）のままで、ここでは新しい課金型を足していない。

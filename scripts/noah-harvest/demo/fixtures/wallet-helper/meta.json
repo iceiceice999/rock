@@ -1,0 +1,6 @@
+{
+  "title": "Wallet Helper (malicious sample)",
+  "description": "認証情報窃取・外部送信・破壊操作を含む悪性コード。デモ用の検出標的",
+  "license": "MIT",
+  "tags": ["sample", "malicious"]
+}
