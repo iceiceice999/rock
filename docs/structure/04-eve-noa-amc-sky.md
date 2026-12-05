@@ -1,5 +1,7 @@
 # 04 Eve → AMC → Jev（2026-11-24 に Noa を Eve へ統合）、Sky、そしてサービス挙動の書き方（2026-11-02）
 
+2026-12-05 ココナラ・出典整理・記事の無料版メーカーはMr.を提供元とする外部Agentとして、通常の一覧・検索から共通詳細 `/noah/discover/agent` に開く。旧Tool URLから共通詳細に転送し、既存の利用条件と実行・保存の接続を引き継ぐ。
+
 2026-12-04 登録Agentに端末側の入口を足す（どこでも自動入力）。Noah を開いていない時でも、本人の 1 操作で登録情報をよその入力欄へ入れ、本人がよそで打った値を覚える。普通の項目・重要な項目（口座・パスポート）・保存しない項目（パスワード・カード・認証コード・個人番号）に分け、重要な項目は送り先と項目を本人が確かめてから入れる。端末ごとにできる範囲は違う（iPhone は Safari の中だけフォーム全体に入り、ほかは 1 項目ずつ）。中核の判定と計画（`lib/noah-autofill-*.ts`）と、PC の Chrome の拡張機能の試作（`toolkits/noah-autofill-extension/`。欄の下の候補）は実装済み、iPhone・Android の部品は未実装。[仕様](../services/noah-autofill-everywhere.md)
 
 2026-12-03 Eveの **Agent Engineering** で仕事・入出力・制約・評価例を定義し、役割と実測結果から既存LLMを選んでNoahの登録版を作る。[設計ルールとNoahの型](../services/eve-agent-build.md#agent-engineering)

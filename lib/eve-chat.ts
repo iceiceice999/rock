@@ -1,3 +1,4 @@
+import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 /** Stateless consultation protocol; messages are persisted only by the browser. */
 export type EveChatMessage = { role: 'user' | 'assistant'; content: string };
 export type EveChatCandidate = { id: string; name: string; summary: string };
@@ -37,7 +38,7 @@ export function eveChatModelMessages(messages: EveChatMessage[], candidates: Eve
 }
 export function eveCandidateHref(id: string) {
   const prefix = 'market:tool:';
-  return id.startsWith(prefix) ? '/noah/tools/' + encodeURIComponent(id.slice(prefix.length)) : '/noah/discover/agent?id=' + encodeURIComponent(id);
+  return id.startsWith(prefix) && !noahExternalToolId(id) ? '/noah/tools/' + encodeURIComponent(id.slice(prefix.length)) : noahProjectHref(id);
 }
 /** This explicit export contains the design only, never conversation messages. */
 export function evePlanDraft(plan: EveChatPlan, candidates: EveChatCandidate[], id: string) {
