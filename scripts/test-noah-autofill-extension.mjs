@@ -266,6 +266,49 @@ try {
   assert.equal(state.session.vault, undefined);
   report.clear = 'both stores emptied';
 
+  // 7. ロゴの一括切り替え。ChromeのページとNöahの同一オリジン経由の書き込みを実際に通す。
+  const ownerScope = 'owner-v1:' + 'a'.repeat(64);
+  let power = { ownerScope, paused: false, revision: 1 };
+  let writes = 0;
+  await context.route('https://avoado.si/noah/preferences?view=network', route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Nöah 接続の管理</title>' }));
+  const powerRoute = async route => {
+    const request = route.request();
+    const headers = await request.allHeaders();
+    if (headers['x-rock-owner-scope'] && headers['x-rock-owner-scope'] !== ownerScope) {
+      return route.fulfill({ status: 409, json: { error: 'owner changed' } });
+    }
+    if (request.method() === 'POST') {
+      const { paused, revision } = request.postDataJSON();
+      assert.equal(headers.origin, 'https://avoado.si');
+      assert.equal(headers['x-rock-owner-scope'], ownerScope);
+      assert.equal(revision, power.revision);
+      power = { ...power, paused, revision: revision + 1 };
+      writes++;
+    }
+    await route.fulfill({ json: power });
+  };
+  const powerURL = 'https://avoado.si/api/noah/profile/agent-power';
+  await context.route(powerURL, powerRoute);
+  popup = await openPopup(await tabIdOf('https://forms.example.test/signup'));
+  await popup.route(powerURL, powerRoute);
+  await popup.getByRole('button', { name: '接続したAgentも管理' }).click();
+  await popup.getByText('接続したAgentのみオン').waitFor();
+  assert.equal(writes, 0);
+  const master = popup.getByRole('switch', { name: 'NöahのAgentを一括切り替え' });
+  await master.click();
+  await popup.getByText('接続したAgentはオフ').waitFor();
+  assert.equal(await master.getAttribute('aria-checked'), 'false');
+  assert.equal(power.paused, true);
+  assert.equal((await stored()).local.settings.enabled, false);
+  await master.click();
+  await popup.getByText('接続したAgentはオン').waitFor();
+  assert.equal(await master.getAttribute('aria-checked'), 'true');
+  assert.equal(power.paused, false);
+  assert.equal((await stored()).local.settings.enabled, true);
+  assert.equal(writes, 2);
+  report.master = 'one logo stops/resumes registration and connected agents through the same-origin Nöah bridge';
+
   assert.deepEqual(errors, []);
   await writeFile(path.join(output, 'extension-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ ok: true, report }));

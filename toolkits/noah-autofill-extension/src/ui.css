@@ -111,3 +111,6 @@ main.connection-popup { padding: 0; }
 .connection-pending { padding: 0 12px 12px; }
 
 .global-autofill-note { margin: 0; padding: 8px 12px 0; }
+
+.connection-popup .agent-power-status { margin: 10px 12px 0; }
+.connection-popup #connected-agents { display: block; width: calc(100% - 24px); margin: 0 12px 12px; }

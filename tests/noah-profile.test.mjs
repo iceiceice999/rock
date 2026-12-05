@@ -350,3 +350,28 @@ void test('the header appearance view returns only owner display data and the co
   assert.deepEqual(await bob.json(), {});
   assert.equal((await api.collection(new Request(url))).status, 401);
 });
+
+void test('the browser power control pauses every existing delegation for its owner', async () => {
+  const f = fixture();
+  await f.store.change('alice', 0, profile => ({ ...profile, fields: { email: 'alice@example.test' },
+    grants: [{ ...grant, mode: 'deny' }] }));
+  const scope = await ownerScopeFor('alice');
+  const read = await f.api.agentPower(await f.request(undefined));
+  assert.deepEqual(await read.json(), { ownerScope: scope, paused: false, revision: 1 });
+
+  const pause = { paused: true, revision: 1 };
+  assert.equal((await f.api.agentPower(await f.request(pause, 'alice', { Origin: 'chrome-extension://other' }))).status, 403);
+  assert.equal((await f.api.agentPower(await f.request(pause, 'bob', { 'X-Rock-Owner-Scope': scope }))).status, 409);
+  assert.equal((await f.api.agentPower(await f.request({ ...pause, grants: [] }))).status, 400);
+  assert.deepEqual(await (await f.api.agentPower(await f.request(pause))).json(),
+    { ownerScope: scope, paused: true, revision: 2 });
+  assert.equal((await f.api.agentPower(await f.request({ paused: false, revision: 1 }))).status, 409);
+  for (const target of ['connected-agent-one', 'connected-agent-two']) {
+    await assert.rejects(f.store.authorize('alice', target, 'run', grant.digest, true), /すべての委任を停止/);
+    await f.store.authorize('bob', target, 'run', grant.digest, true);
+  }
+  const resume = await f.api.agentPower(await f.request({ paused: false, revision: 2 }));
+  assert.deepEqual(await resume.json(), { ownerScope: scope, paused: false, revision: 3 });
+  await f.store.authorize('alice', 'connected-agent-two', 'run', grant.digest, true);
+  await assert.rejects(f.store.authorize('alice', grant.target, grant.action, grant.digest, true), /任せない/);
+});

@@ -62,6 +62,28 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
   }
   const view=async(user:string,profile:Awaited<ReturnType<NoahProfileStore['load']>>['profile'])=>json({...profile,ownerScope:await ownerScopeFor(user),available:deps.store.available,browserOwned:user.startsWith('noah-browser:')});
   return {
+    agentPower: (request: Request) => respond(async () => {
+      const write = request.method === 'POST';
+      if (!write && request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
+      const user = await owner(request, write);
+      const ownerScope = await ownerScopeFor(user);
+      const expected = request.headers.get(OWNER_SCOPE_HEADER);
+      if (expected !== null && expected !== ownerScope) throw new NoahAgentError('アカウントが変わりました。', 409);
+      let { profile } = await deps.store.load(user);
+      if (write) {
+        if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
+          return json({ error: '入力の形式を確認してください。' }, 415);
+        const input = JSON.parse(new TextDecoder().decode(await profileBody(request, 512))) as Record<string, unknown> | null;
+        if (!input || typeof input.paused !== 'boolean' || !Number.isSafeInteger(input.revision)
+          || Object.keys(input).length !== 2) throw new NoahAgentError('操作を確認してください。');
+        if (profile.revision !== input.revision) throw new NoahAgentError('保存情報が更新されました。', 409);
+        if (profile.paused !== input.paused) {
+          const paused = input.paused;
+          profile = await deps.store.change(user, profile.revision, current => ({ ...current, paused }));
+        }
+      }
+      return json({ ownerScope, paused: profile.paused, revision: profile.revision });
+    }),
     companion: (request: Request) => respond(async () => {
       if (!['GET', 'POST'].includes(request.method)) return json({error: '対応しない操作です。'}, 405);
       const draw = request.method === 'POST';

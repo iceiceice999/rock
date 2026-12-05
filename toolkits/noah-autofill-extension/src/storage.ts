@@ -9,6 +9,7 @@ import { AUTOFILL_FIELDS, type AutofillKey, type AutofillVault, autofillKey, aut
 import { chrome } from './chrome.ts';
 
 export type ExtensionSettings = {
+  agentPowerScope?: string;
   /** 最初の説明を読んで、使い始める事に同意した。 */
   consented: boolean;
   /** Agent の ON / OFF。 */
