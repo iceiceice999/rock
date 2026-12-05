@@ -4,15 +4,17 @@
 
 ## 本番台帳を読む
 
-1. [avoado.si](https://avoado.si) の Sites プロジェクトに接続された本番 D1 の、読み取り権限がある SQL コンソールを開く。Sites のデータ一覧では `__drizzle_migrations` を参照できなかった。
-2. 次の読み取り文を SQL 欄に貼り付けて実行する。
+2026-12-05 の確認対象は GitHub の `main` `1d1b0b9ba` と Sites の公開第 346 版。Sites のコネクターと設定画面で本番 `DB` のテーブル一覧を確認した。`eve_fund_forecasts` は表示され、`__drizzle_migrations` と SQL 入力欄は表示されなかった。Cloudflare の画面はサインインが必要で、Mac の Wrangler からも本番 D1 への読み取り認証を確立できなかった。
+
+1. [avoado.si](https://avoado.si) に接続された本番 D1 を特定し、読み取り権限を持つ SQL コンソールまたは認証済み CLI を使う。
+2. 次の読み取り文を実行する。
 
    ```sql
    SELECT hash, created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 3;
    ```
 
-3. 結果の `hash` と `created_at` の列をそのままチャットに貼る。先頭が最新行。SQL コンソールが無い場合やエラーが出た場合は、表示された理由を控える。鍵・トークン・アカウント ID は貼らない。
-4. Codex が最新の `drizzle-main/meta/_journal.json` と照合する。`created_at` より後の移行を列挙し、0067 以外が同時に当たる場合は、その移行を 1 本ずつ確認してから再開する。
+3. 結果の `hash` と `created_at` を作業記録に控える。先頭が最新行。SQL コンソールが無い場合やエラーが出た場合は、表示された理由を控える。鍵・トークン・アカウント ID は記録しない。
+4. 最新の `drizzle-main/meta/_journal.json` と照合する。`created_at` より後の移行を列挙し、0067 以外が同時に当たる場合は、その移行を 1 本ずつ確認してから再開する。確認時点の journal は 0067、0068、0070、0071、0069 の順。0069 は仕事の分担と貢献の記録を追加する。`eve_fund_forecasts` の表示から分かるのは表の存在までで、移行の適用済み一覧は台帳で確かめる。
 
 ## 本番開始を再開する
 
