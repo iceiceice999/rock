@@ -1,5 +1,7 @@
 # Noah 実装仕様書（作業単位ごと）
 
+**2026-12-04 から、ホームの入口は「願い」。** [願いの入口の設計書](wish-design-20261204.md)に、結局何を作るか・逆説の構造・3 つの輪・本番で足りなかった物・他社の仕組み・本人が決める事をまとめた。動きと合格条件は[サービス文書](../services/noah-wish.md)。
+
 [ココナラ型の継続収益とeSIM専用クラウドの実装設計](esim-recurring-work-implementation.md)は、無料試行の本人案件・運営案件から月締め、実回線の導入までを扱う。
 
 [みんなの計算の設計書](compute-pool-design.md)は、計算枠・おすそわけ・みんなのタンク・2台一致の検収と、eSIMの追加から余りを送るまでの動線をまとめる。調べた事と選ばなかった案は[調査と作り直しの報告](compute-pool-research-20261204.md)。
@@ -52,6 +54,7 @@
 | 2 | 出した直後 | 114 | [300 人に出す](trial-300.md)・[300 人の試行の利益の試算](trial-300-profit.md)（Sheets の写し） | `noah-shelf-v1.ts`（`NOAH_TRIAL` ほか）、`noah-shelf-v1.sql`（`noah_trial_*`） | 同上 |
 | 3 | 出した後の確かめ | 129 | [使い勝手と抜け道の確かめ（2026-11-22）](ux-audit-2026-11-22.md)（全体の流れの図・機能ごとの表・抜け道） | `lib/noah-search-terms.ts`、`scripts/noah-public-walk.mjs`、`scripts/noah-public-probe.mjs` | `noah-search-terms.test.mjs`、`noah-library-public-sections.test.mjs`、`noah-usage-operator-tab.test.mjs`、`noah-revenue-catalog-cache.test.mjs` |
 | 3 | 出した後の使い勝手 | — | [戻る操作と、Webアプリとしての使い勝手](spec-128-back-and-feel.md)（有名なWebアプリ7つとAppleの指針から決めた優先順。Eveの会話のURL・iPhoneのホーム画面版の戻るスワイプ） | `lib/noah-back-navigation.ts` | `noah-back-navigation.test.mjs` |
+| 3 | 出した後の使い勝手 | — | [残りの枠の円と、利用状況の画面](spec-129-usage-ring.md)（Claude・Codex・Higgsfieldの使用状況画面を参考に、右上の円から利用状況の管理画面の「残りの枠」へ。数は止める所と同じ式） | `lib/noah-allowance.ts`、`components/noah-allowance-view.ts` | `noah-allowance.test.mjs`、`noah-usage-ring-ui.test.mjs` |
 
 段 2 以降の残り（83・92・94 など）の仕様書は、ローンチの後に同じ形で足す。それまでは詳細設計書の章が入口。
 

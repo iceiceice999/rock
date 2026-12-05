@@ -1,5 +1,7 @@
 # Noah — 大量の取り込み（口・名寄せ・接続試験・見回り）
 
+> 埋もれた合法供給（gated Hugging Face・限定公開 GitHub・配布 zip）を、接続試験ではなくソースの静的走査で見分ける安全・品質ゲートは [noah-harvest-gate.md](noah-harvest-gate.md)（実装 `scripts/noah-harvest/`）。既存の口が拾わない供給に対する別軸の「見分ける・確かめる」。
+
 - 本人が言う一言: 「まず自社 agent よりも agent を大量に扱うところから始めよう」（11-20）「ここにあるものまず全て noah の agent として入れて」（11-15）
 - Goal（Eveが作る）: 目的＝外にある Agent を、1 件ずつ手で作らずに、つながると確かめた状態で並べる / 入力＝公開の台帳（MCP、Hugging Face、ACP）、今の調査台帳 / 期待成果＝系列ごとのカード、接続要件、接続試験の記録、見本 / 予算上限＝巡回の回数と月の上限（運営） / 要る権限＝公開情報の読取。鍵の要る接続先と、読み取りだけと宣言されていない道具は呼ばない
 - Noaがつなぐもの: `data/noah-research-index.json`（今の調査台帳。残す。Web の Worker には入れず、組み立ての時に静的なファイル `/_site-assets/<sha256>/noah-research-index.json` として置き、Worker が ASSETS から 1 回読む。置き場の道は `data/noah-research-index-asset.json`。索引を作り直したら `node scripts/stage-noah-research-index.mjs --write`）、今の発見（[noah-agent-discovery.md](noah-agent-discovery.md)。`lib/noah-discovery-provider.ts`、`lib/noah-discovery-store.ts`）、`lib/mcp-inspection.ts`、`lib/mcp-client.ts`、`lib/a2a-client.ts`、接続要件 `noah-connect/1`、接続計画、専用の端末（[noah-own-device.md](noah-own-device.md)）、Spider、Work
