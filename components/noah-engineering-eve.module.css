@@ -51,7 +51,17 @@
 .dispatchConsent { display: flex; align-items: baseline; gap: 8px; }
 
 .composer > div { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
-.composer label:has(input[type="file"]) { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
-.composer input[type="file"] { width: 100%; min-width: 0; max-width: 100%; font: inherit; }
+.attachment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--noah-theme-line, #e1d8ce);
+  border-radius: 12px;
+}
+.attachment input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.attachment:has(input:disabled) { opacity: .5; }
+.attachment:has(input:focus-visible) { outline: 2px solid var(--noah-theme-link, #a44208); outline-offset: 3px; }
 
 .personalLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #a44208); text-decoration: underline; text-underline-offset: 3px; }
