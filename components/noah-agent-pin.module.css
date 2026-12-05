@@ -99,3 +99,54 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
 @media (prefers-reduced-motion: reduce) {
   .face[data-noah-swipe] > span:first-child > :global([data-noah-motion="pin"]) { translate: none; }
 }
+
+.mobileVideoName { display: none; }
+
+@media (max-width: 600px) {
+  .grid[data-mobile-home-grid] {
+    --column-gap: 5px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid[data-mobile-home-grid] .card { display: flex; flex-direction: column; padding-bottom: 8px; }
+  .grid[data-mobile-home-grid] .face > span:first-child { border-radius: 16px; padding: 0; }
+  .grid[data-mobile-home-grid] .face[data-shape='0'] > span:first-child { aspect-ratio: 2 / 3; }
+  .grid[data-mobile-home-grid] .face[data-shape='1'] > span:first-child { aspect-ratio: 4 / 5; }
+  .grid[data-mobile-home-grid] .face[data-shape='2'] > span:first-child { aspect-ratio: 9 / 16; }
+  .grid[data-mobile-home-grid] > li:nth-child(-n+2) .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 9 / 16; }
+  .grid[data-mobile-home-grid] :is(.name, .wideCoverName, .mobileVideoName) {
+    display: block;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 7px;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 44px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .grid[data-mobile-home-grid] .card:has(.actions > details) :is(.name, .wideCoverName, .mobileVideoName) {
+    padding-inline-end: 46px;
+  }
+  .grid[data-mobile-home-grid] :is(.summary, .videoTitle) { display: none; }
+  .grid[data-mobile-home-grid] .meta { order: 1; margin: -3px 7px 4px; font-size: 11px; padding-inline-end: 0; }
+  .grid[data-mobile-home-grid] .actions { padding-inline-end: 0; }
+  .grid[data-mobile-home-grid] .card[data-menu] .actions > button { display: none; }
+  .grid[data-mobile-home-grid] .card[data-menu] .actions > details {
+    display: block;
+    position: relative;
+    width: 44px;
+    margin: -44px 0 0 auto;
+    inset: auto;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .grid[data-mobile-home-grid] .card[data-menu] .actions > details > summary {
+    background: transparent;
+    color: var(--noah-theme-text, #202024);
+  }
+  .grid[data-mobile-home-grid] .card[data-menu] .actions > details > div {
+    inset: auto 0 calc(100% + 3px) auto;
+  }
+  .grid[data-mobile-home-grid] .card[data-menu] .actions > details [data-touch] { display: block; }
+}

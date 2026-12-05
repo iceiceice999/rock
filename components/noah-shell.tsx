@@ -113,6 +113,14 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     if (word === null) return;
     liveSearchTimer.current = window.setTimeout(() => announceNoahSearch(word), NOAH_LIVE_SEARCH_DELAY);
   }
+  function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
+    event.preventDefault();
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[type="search"][name="q"]')) input.value = '';
+    window.clearTimeout(liveSearchTimer.current);
+    announceNoahSearch('');
+    window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   const searchForm = <form action={base} className={styles.gridSearch} onSubmit={event=>{
           event.preventDefault();
           const params=new URLSearchParams(window.location.search),data=new FormData(event.currentTarget);
@@ -129,12 +137,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
-        <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={event => {
-          // もう一覧の先頭の画面にいる時は、読み直さずに先頭へ戻す（iOSのタブを押した時と同じ。spec-128）。
-          if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
-          event.preventDefault();
-          window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-        }}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
+        <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
         <search className={styles.gridSearchSlot}>{searchForm}</search>
         {publicStore && <>
           <button type="button" className={styles.mobileStoreSearch} aria-label={t('Agentを探す')} popoverTarget={storeSearchId}><Search size={21}/></button>
@@ -145,6 +148,11 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         <NoahProfileLink href={profileHref}/>
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
+      {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
+        <Link href={base} onClick={goHome}><Home size={20} aria-hidden="true"/>{t('ホーム')}</Link>
+        <button type="button" popoverTarget={storeSearchId}><Search size={20} aria-hidden="true"/>{t('検索')}</button>
+        <Link href={noahManagementHref('store', 'saved', { tab: 'boards' })}><Bookmark size={20} aria-hidden="true"/>{t('保存')}</Link>
+      </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>
   </NoahSurfaceContext.Provider></NoahDetailNavigation.Provider>;
