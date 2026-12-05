@@ -149,7 +149,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
     assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
     if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
-      ['ホーム', '/noah'], ['コミュニティ', '/noah/community'], ['ブログ', '/noah/blog'], ['コンテスト', '/noah/contests'],
+      ['コミュニティ', '/noah/community'], ['ブログ', '/noah/blog'], ['コンテスト', '/noah/contests'],
     ]);
     assert.equal(shell.find('nav').length, 1 + Number(publicPrimaryExpected) + Number(mobileHome), pathname);
     if (mobileHome) {

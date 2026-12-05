@@ -46,7 +46,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
-  const allowances = useNoahAllowances(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
+  const allowances = useNoahAllowances(effectiveMode === 'public' && !preview && pathname !== '/noah/account' && pathname !== '/noah/account/login');
   const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
   const content = useRef<HTMLDivElement>(null);
@@ -64,7 +64,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     window.addEventListener('hashchange', update); window.addEventListener('popstate', update);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', update); window.removeEventListener('popstate', update); };
   }, [pathname, effectiveMode, base]);
-  if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
+  if ((pathname === '/noah/account' || pathname === '/noah/account/login')) return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const gridHome = isTimeline;
   const profilePage = pathname === '/aries' || pathname === `${base}/profile`
@@ -78,7 +78,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const groupedMenu = publicStore && !preview;
   const showPublicNavigation = publicStore && !preview && !profilePage;
   const publicNavigation = [
-    { href: base, label: 'ホーム', Icon: Home, current: gridHome },
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
     { href: '/noah/contests', label: 'コンテスト', Icon: Trophy, current: pathname.startsWith('/noah/contests') },
@@ -95,7 +94,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}>
-        {showPublicNavigation && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
+        {showPublicNavigation && publicNavigation.map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} className={styles.mobilePublicMenuLink} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{label}
           </Link>)}

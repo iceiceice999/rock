@@ -74,7 +74,11 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
     if (waits !== true) resolve(undefined);
   });
   const vault = { fullName: '試験 花子', email: 'hanako@example.test' };
-  await fake.storage.local.set({ settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true }, vault });
+  await fake.storage.local.set({ settings: {
+    consented: true, enabled: true, learnBasic: true, inlineSuggest: true,
+    autoFillOrigins: ['https://avoado.si', 'https://columbia.avoado.si'],
+    pageAutoFillOrigins: ['https://avoado.si', 'https://columbia.avoado.si'],
+  }, vault });
   // Noah の Agent ごとの登録の「氏名」「メール」の欄と同じ形。
   const fields = [
     { tag: 'input', type: 'text', autocomplete: 'name', name: 'fullName', id: 'noah-registration-fullName', label: '氏名', lang: 'ja', visible: true, value: '' },
@@ -90,6 +94,8 @@ void test('裏で動く部分: Noah 自身の画面から来た頼みには、�
   // Noah 自身の画面: 何もしない。
   for (const url of [noah, campus]) {
     assert.deepEqual(await ask({ type: 'noah:state' }, url), { active: false, inline: false, automatic: false, pageAutomatic: false }, url);
+    assert.equal(await ask({ type: 'noah:auto-fill', fields, focused: 0 }, url), null, url);
+    assert.equal(await ask({ type: 'noah:page-fill', fields }, url), null, url);
     assert.deepEqual(await ask({ type: 'noah:preview', fields }, url), { show: false }, url);
     assert.equal(await ask({ type: 'noah:inline-fill', fields, tier: 'basic' }, url), null, url);
     assert.deepEqual(await ask({ type: 'noah:learn', fields: typed, touched: [0, 1], trigger: 'submit' }, url), { ok: true }, url);

@@ -48,14 +48,13 @@ input[aria-invalid="true"] { border-color: #c62828; }
 .agent-switch[hidden] { display: none; }
 
 /* The connection control shares the photo, geometry and state colors of the Safari sheet. */
-body.popup { width: min(360px, 100vw); }
 main.connection-popup { padding: 0; }
 .connection-title { padding: 11px 18px; text-align: center; }
 .connection-panel {
   display: grid;
   grid-template-rows: 1fr auto 1fr;
   justify-items: center;
-  min-height: 228px;
+  min-height: 196px;
   background: #211b19 url("connection-background.jpg") center / cover no-repeat;
 }
 .connection-panel .agent-switch {
@@ -81,7 +80,7 @@ main.connection-popup { padding: 0; }
 .connection-state {
   grid-row: 3;
   align-self: start;
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   padding: 4px 12px;
   border-radius: 8px;
   color: #fff;
@@ -89,7 +88,7 @@ main.connection-popup { padding: 0; }
 }
 .connection-actions {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 8px;
   padding: 12px;
@@ -102,9 +101,13 @@ main.connection-popup { padding: 0; }
   color: var(--action);
   background: var(--panel);
   cursor: pointer;
+  white-space: nowrap;
 }
 .connection-actions summary:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 .connection-actions:has(details[open]) { grid-template-columns: 1fr; }
 .connection-actions details[open] #site { margin-inline: 2px; }
-.connection-actions #options { width: fit-content; }
+.connection-actions #options { width: 100%; }
+.connection-actions:has(details[open]) #options { width: fit-content; }
 .connection-pending { padding: 0 12px 12px; }
+
+.global-autofill-note { margin: 0; padding: 8px 12px 0; }

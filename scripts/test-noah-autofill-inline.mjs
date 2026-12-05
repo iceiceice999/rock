@@ -60,17 +60,20 @@ try {
       assert.equal(header, companionScope);
       return route.fulfill({ json: { ownerScope: companionScope, fields: { name: '相棒 太郎', email: 'companion@example.test' } } });
     }
-    if (url.pathname === '/english-register' && url.hostname.endsWith('.example.test')) {
+    if (['/english-register', '/identity-check'].includes(url.pathname) && url.hostname.endsWith('.example.test')) {
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html>
         <html lang="en"><meta charset="utf-8"><title>Registration test</title>
         <form action="#submitted">
           <label>Name <input name="full" autocomplete="name"></label>
           <label>Telephone <input name="telephone" autocomplete="tel"></label>
-          <label>Passport Number <input name="passport"></label>
+          ${url.pathname === '/identity-check' ? '<label>Passport Number <input name="passport"></label>' : ''}
           <label>Password <input type="password" name="password"></label>
           <input name="invisible" autocomplete="email" hidden>
           <button type="submit">Submit</button>
         </form></html>` });
+    }
+    if (url.pathname === '/newsletter' && url.hostname.endsWith('.example.test')) {
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<form><label>Email <input name="email" autocomplete="email"></label></form>' });
     }
     const file = fixtures[url.pathname];
     if (!file || !url.hostname.endsWith('.example.test')) return route.abort();
@@ -161,79 +164,48 @@ try {
   }
   report.offer = 'chip on focus, unreadable and unclickable from the page, 18 fields after a real click (390px and 1280px)';
 
-  // Only an actual interaction on the approved origin can fill ordinary fields.
+  // A legacy ON setting does not silently activate the wider page load mode.
+  // Once the logo is switched on, there is no site-by-site setup.
   {
-    const origin = 'https://forms.example.test';
-    const travelUrl = origin + '/travel';
-    const page = await open(travelUrl);
-    const extensionHost = new URL((await worker()).url()).host;
-    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, travelUrl);
-    assert.ok(tabId);
-    const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`, 390);
-    await popup.locator('#site-controls summary').click();
-    await popup.locator('#auto-fill-site').check();
-    await popup.locator('#auto-fill-site:enabled').waitFor();
-    assert.deepEqual((await stored()).local.settings.autoFillOrigins, [origin]);
-    await popup.close();
-    await page.bringToFront();
-    await page.locator('[name=family]').evaluate(e => { e.focus(); e.click(); });
-    assert.equal((await values(page)).family, '');
-    await page.locator('[name=family]').click();
-    await page.waitForFunction(() => document.querySelector('[name=family]').value === 'SHIKEN');
-    assert.equal((await values(page)).pp_no, '');
-    assert.equal(await chipState(page), null);
-    await page.close();
-
-    const other = await open('https://other.example.test/signup');
-    await other.locator('[name=sei]').click();
-    await waitChip(other, 'offer');
-    assert.equal((await values(other)).sei, '');
-    await other.close();
-
-    const signup = await open(origin + '/signup', 390);
-    await signup.keyboard.press('Tab');
-    await signup.waitForFunction(() => document.querySelector('[name=sei]').value === '試験');
-    assert.equal((await values(signup)).pw, '');
-    await signup.close();
-    await (await worker()).evaluate(async () => {
-      const { settings } = await chrome.storage.local.get('settings');
-      await chrome.storage.local.set({ settings: { ...settings, autoFillOrigins: [] } });
-    });
-    report.automatic = 'site opt-in, real click and Tab filled basic data, an unapproved origin and sensitive fields stayed empty';
-  }
-
-  // The previously imported basic Apple name is already spelled in Latin
-  // script. Open the approved English page without clicking or focusing a control.
-  {
-    const origin = 'https://forms.example.test';
-    const registration = origin + '/english-register';
+    const firstUrl = 'https://forms.example.test/english-register';
+    const otherUrl = 'https://other.example.test/english-register';
     await store({
-      settings: { consented: true, enabled: true, inlineSuggest: true },
+      settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true, pageAutoFillOrigins: ['https://forms.example.test'] },
       vault: { fullName: 'Taro Sources', familyName: 'Sources', givenName: 'Taro', phone: '090-0000-1234', email: 'sample@example.test' },
     }, { vault: sensitive });
-    const previous = await open(registration);
+    const old = await open(firstUrl);
+    assert.equal((await values(old)).full, '');
     const extensionHost = new URL((await worker()).url()).host;
-    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, registration);
+    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, firstUrl);
     const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`);
-    await popup.locator('#site-controls summary').click();
-    await popup.locator('#page-auto-fill-site').check();
-    await popup.locator('#page-auto-fill-site:enabled').waitFor();
-    assert.deepEqual((await stored()).local.settings.pageAutoFillOrigins, [origin]);
-    assert.equal((await values(previous)).full, '');
+    await popup.locator('#toggle[aria-checked=false]').click();
+    await popup.locator('#toggle[aria-checked=true]').waitFor();
     await popup.close();
-    await previous.close();
+    await old.close();
 
-    const approved = await open(registration);
-    await approved.waitForFunction(() => document.querySelector('[name=full]').value === 'Taro Sources');
-    assert.deepEqual(await values(approved), { full: 'Taro Sources', telephone: '09000001234', passport: '', password: '', invisible: '' });
-    assert.equal(await approved.evaluate(() => document.activeElement === document.body && !location.hash), true);
-    await approved.close();
+    for (const url of [firstUrl, otherUrl]) {
+      const page = await open(url);
+      await page.waitForFunction(() => document.querySelector('[name=full]').value === 'Taro Sources');
+      assert.deepEqual(await values(page), { full: 'Taro Sources', telephone: '09000001234', password: '', invisible: '' });
+      assert.equal(await page.evaluate(() => document.activeElement === document.body && !location.hash), true);
+      await page.close();
+    }
 
-    const other = await open('https://other.example.test/english-register');
-    assert.equal((await values(other)).full, '');
-    await other.close();
+    const identity = await open('https://other.example.test/identity-check');
+    assert.deepEqual(await values(identity), { full: '', telephone: '', passport: '', password: '', invisible: '' });
+    await identity.close();
+    const newsletter = await open('https://other.example.test/newsletter');
+    assert.equal((await values(newsletter)).email, '');
+    await newsletter.close();
+    await (await worker()).evaluate(async () => {
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...settings, enabled: false } });
+    });
+    const off = await open(firstUrl);
+    assert.equal((await values(off)).full, '');
+    await off.close();
     await store({ settings: { consented: true, enabled: true, learnBasic: true, inlineSuggest: true }, vault: basic }, { vault: sensitive });
-    report.pageAutomatic = 'opening an approved page filled the Latin name and phone with no focus or click';
+    report.pageAutomatic = 'a single logo toggle filled approved kinds of fields across two sites, excluding newsletters and sensitive fields';
   }
 
   // 相棒連携は手動で有効にし、候補を表示した後に再利用を停止しても値を渡さない。

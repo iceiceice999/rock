@@ -944,7 +944,10 @@ void test('avoado.si Akira checkout works with a standalone Nöah account and ig
   const packageKey = await seedAkiraDemo(f.db);
   const detail = '/noah?package=' + encodeURIComponent(packageKey);
   const signIn = new URL(noahAccountLoginHref(detail), AKIRA_DEMO_ORIGIN);
-  assert.equal(signIn.pathname, '/noah/account');
+  assert.equal(signIn.pathname, '/noah/account/login');
+  const { mainPageStatus } = await import('../services/sky-web/main-page-policy.mjs');
+  assert.equal(mainPageStatus(signIn.pathname), 200);
+  assert.equal(mainPageStatus('/noah/account'), 410);
   assert.equal(signIn.searchParams.get('accountOnly'), '1');
   assert.equal(signIn.searchParams.get('returnTo'), detail);
   const origin = AKIRA_DEMO_ORIGIN;

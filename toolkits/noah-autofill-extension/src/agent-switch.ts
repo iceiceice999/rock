@@ -1,4 +1,4 @@
-import { getSettings, setSettings, type ExtensionSettings } from './storage.ts';
+import { getSettings, pageAutofillEnabled, setSettings, type ExtensionSettings } from './storage.ts';
 
 export function showAgentState(button: HTMLButtonElement, enabled: boolean): void {
   button.setAttribute('aria-checked', String(enabled));
@@ -17,14 +17,14 @@ export function createAgentSwitch(settings: ExtensionSettings, changed?: () => v
   logo.alt = '';
   button.appendChild(logo);
   button.appendChild(document.createElement('span'));
-  showAgentState(button, settings.enabled);
+  showAgentState(button, pageAutofillEnabled(settings));
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
       const current = await getSettings();
       if (!current.consented) return;
-      const next = await setSettings({ enabled: !current.enabled });
-      showAgentState(button, next.enabled);
+      const next = await setSettings({ enabled: !pageAutofillEnabled(current), globalAutofillConsent: true });
+      showAgentState(button, pageAutofillEnabled(next));
       changed?.();
     } finally {
       button.disabled = false;
