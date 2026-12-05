@@ -7,6 +7,7 @@ import type { AutofillKey, AutofillTier } from '../../../lib/noah-autofill-field
 import { type AutofillSkip, autofillOriginSecure, planAutofill } from '../../../lib/noah-autofill-plan.ts';
 import { chrome } from './chrome.ts';
 import { getSettings, getVault } from './storage.ts';
+import { getCompanionVault } from './companion.ts';
 
 export type FillResult =
   | { ok: false; reason: 'off' | 'unsupported' | 'no-form' }
@@ -39,7 +40,10 @@ const TELL: AutofillSkip[] = ['no-data', 'needs-roman', 'no-option', 'format-unk
 export async function planForm(origin: string, fields: readonly AutofillFieldSignals[], tier: AutofillTier): Promise<FormPlan | null> {
   const settings = await getSettings();
   if (!settings.consented || !settings.enabled || !autofillOriginSecure(origin)) return null;
-  const plan = planAutofill({ origin, fields }, await getVault(), { enabled: true, learnBasic: settings.learnBasic });
+  const vault = settings.companionScope ? await getCompanionVault(settings.companionScope) : await getVault();
+  const current = await getSettings();
+  if (!current.consented || !current.enabled || current.companionScope !== settings.companionScope) return null;
+  const plan = planAutofill({ origin, fields }, vault, { enabled: true, learnBasic: settings.learnBasic });
   return {
     host: new URL(origin).host,
     fills: plan.fills.filter(fill => fill.tier === tier).map(({ index, value }) => ({ index, value })),

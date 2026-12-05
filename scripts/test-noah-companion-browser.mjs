@@ -10,6 +10,24 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { noahCharacter } from '../lib/noah-companion.ts';
 import { registrationCompanionLine } from '../lib/noah-companion-registration.ts';
 
+const contact = { name: 'Synthetic Person', email: 'synthetic@example.test', phone: '14155550123', address: '123 Example Street' };
+async function autofillContact(page) {
+  const selector = '#noah-companion-name';
+  await page.locator(selector).focus();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Autofill.enable');
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  const { node } = await cdp.send('DOM.describeNode', { nodeId });
+  await cdp.send('Autofill.trigger', { fieldId: node.backendNodeId, address: { fields: [
+    { name: 'NAME_FULL', value: contact.name }, { name: 'EMAIL_ADDRESS', value: contact.email },
+    { name: 'PHONE_HOME_WHOLE_NUMBER', value: contact.phone }, { name: 'ADDRESS_HOME_STREET_ADDRESS', value: contact.address },
+    { name: 'ADDRESS_HOME_COUNTRY', value: 'US' },
+  ] } });
+  await cdp.detach();
+  await page.waitForFunction(name => document.querySelector('#noah-companion-name')?.value === name, contact.name);
+}
+
 const registrationProvider = {
   id: 'fixture', name: 'サンプル', agentIds: ['fixture-agent'], revision: 1,
   providerOrigin: 'https://provider.example.test', executorOrigin: 'https://provider.example.test',
@@ -174,6 +192,15 @@ try {
 
     await profileLink.first().click();
     await input.fill('テスト用の表示名');
+    await autofillContact(page);
+    for (const [field, value] of Object.entries(contact)) {
+      const actual = await page.locator('#noah-companion-' + field).inputValue();
+      assert.equal(field === 'phone' ? actual.replace(/\D/g, '') : actual, value);
+    }
+    assert.equal(writes.length, 1);
+    assert.equal(starts.length, 0);
+    const contactsSaved = { ...contact, address: contact.address + '\nSuite 5', phone: await page.locator('#noah-companion-phone').inputValue() };
+    await page.locator('#noah-companion-address').evaluate(field => { field.value += '\nSuite 5'; });
     await page.getByRole('button', { name: '同意して保存', exact: true }).click();
     try {
       await assertPortrait(page, 'working');
@@ -181,11 +208,11 @@ try {
     } finally { releaseSave(); }
     await page.getByRole('link', { name: /とホームへ/ }).waitFor();
     await assertPortrait(page, 'celebrate');
-    assert.ok((await page.locator('main').last().innerText()).includes(noahCharacter(companion.characterId).saved));
+    await page.getByRole('status').filter({ hasText: '登録情報を保存しました。' }).waitFor();
     await capture('saved');
-    assert.deepEqual((await store.load(owner)).profile.fields, { displayName: 'テスト用の表示名' });
+    assert.deepEqual((await store.load(owner)).profile.fields, { displayName: 'テスト用の表示名', ...contactsSaved });
     assert.equal(writes.length, 2);
-    assert.equal(writes[1].body.action, 'displayName');
+    assert.equal(writes[1].body.action, 'fields');
     assert.ok(writes[1].body.consentVersion);
     assert.deepEqual((await store.load(owner)).profile.companion, companion);
     await page.reload();
@@ -213,7 +240,7 @@ try {
     await capture('registration');
     await sheet.getByRole('button', { name: 'Agentに戻る' }).click();
     provider.fields.push(
-      { key: 'contact', label: '連絡用メール', type: 'email', profileField: 'email', required: true, maxLength: 80 },
+      { key: 'contact', label: '屋号', type: 'text', profileField: 'businessName', required: true, maxLength: 80 },
       { key: 'intro', label: '紹介文', type: 'text', required: false, maxLength: 100 },
     );
     await page.getByRole('button', { name: '必要な情報を確認して使う' }).click();
@@ -221,7 +248,7 @@ try {
     await assertDialogue(registerMessage, 'missing', 1, 1);
     assert.ok(await sheet.getByRole('button', { name: '同意して登録・続ける' }).isDisabled());
     await capture('registration-missing');
-    await sheet.getByLabel('連絡用メール').fill('demo@example.test');
+    await sheet.getByLabel('屋号').fill('テスト商店');
     await assertPortrait(sheet, 'ready');
     await assertDialogue(registerMessage, 'ready', 1);
     assert.equal(starts.length, 0);
@@ -233,7 +260,7 @@ try {
     await capture('registration-working');
     assert.equal(starts.length, 1);
     assert.deepEqual(starts[0].profile.fields, ['nickname']);
-    assert.deepEqual(starts[0].values, { contact: 'demo@example.test' });
+    assert.deepEqual(starts[0].values, { contact: 'テスト商店' });
     assert.equal(starts[0].consent, true);
     completeJob();
     await progress.getByRole('button', { name: '登録の状況を確認' }).click();
@@ -242,10 +269,10 @@ try {
     await capture('registration-completed');
     assert.equal(starts.length, 1);
     assert.equal(writes.length, 2);
-    assert.deepEqual((await store.load(owner)).profile.fields, { displayName: 'テスト用の表示名' });
+    assert.deepEqual((await store.load(owner)).profile.fields, { displayName: 'テスト用の表示名', ...contactsSaved });
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    reports.push({ width, reducedMotion, characterId: companion.characterId, draws: 1, profileSaves: 1,
+    reports.push({ width, reducedMotion, characterId: companion.characterId, draws: 1, profileSaves: 1, nativeAutofills: 1,
       savedFieldsReused: 1, missingRequiredBeforeInput: 1, missingRequiredAfterInput: 0,
       syntheticRegistrations: starts.length, pageErrors: errors.length });
     await context.close();
