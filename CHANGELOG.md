@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- task 146 の受入の記録で、PR #211 の取り込みで重なった行を 1 つずつにまとめた。毎日の確かめを main の上で手で 1 回動かし、休んでいる Space を待つ手順が効く事（AG0574）と、提供元が混み合っている時（HTTP 429）に動いている Agent が「利用できない」になる事を記録した（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #224](https://github.com/iceiceice999/rock/pull/224)）。
 - task の番号の重なりを直した。Agent のキャラクターを 150 → 170 に変え（150 はプロフィールカード）、`codex/tasks/00-index.md` で 2 行あった 156 の古い行を消した（`codex/tasks/170-noah-agent-characters.md`、PR #215）
 - Noah の仕入れを「表の検索に出てこない埋もれた合法供給」まで広げる、ソースの静的な安全・品質ゲートの参照実装を `scripts/noah-harvest/` に追加した。候補のコードを実行せずに走査して accept/review/reject に分け、通った物だけ系統付きでカタログに載せる。設計書は `docs/services/noah-harvest-gate.md`、検証は `npm run noah:harvest:check`（[PR #209](https://github.com/iceiceice999/rock/pull/209)）。
 - 困りごとから選ぶ入口（task 153、`/noah/pain`）を入れた。話した文から部品のカードを選んで「自分でやると 1 回◯分 → この道だと◯分」を出し、合う物が弱い時は近い物と「どれも違う」を出して Eve の相談へつなぐ。負の台帳は R2 に保存し、D1 の表は足していない。部品のカードは、入力の要る道具 51 件を本番で動かして 242 枚（困りごと 140 枚）にした。棚の GitHub の 534 件は公開の状態だけを読んだ（見つからない 2 件。動かす検査はまだ）。外で広く使われているエージェント 100 個の調べ（task 154）では、困りごとを書いた物は 4 個、Noah の棚の部品で作り直せた物は 10 個中 0 個だった（[文書](docs/noah/agent-usability-study-20261204.md)。枝 `claude/noah-ceo-20261204` の 13 コミットを、本人の指示で PR を通さず main へ直接 push した（2026-12-05）。公開の前）。
