@@ -142,7 +142,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {showPublicNavigation && !evePage && <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {publicNavigation.map(({ href, label, current }) => <Link key={href} href={href} aria-current={current ? 'page' : undefined}>{t(label)}</Link>)}
         </nav>}
-        {showPublicNavigation && <NoahGlobalSearch />}
+        {showPublicNavigation && !evePage && <NoahGlobalSearch />}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {menu}

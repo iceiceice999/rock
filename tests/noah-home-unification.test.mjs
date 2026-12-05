@@ -180,6 +180,8 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
     assert.equal(shell.find('summary', '開発中のAgent').length, grouped && resolvedPath === '/noah/engineering' ? 1 : 0, pathname);
+    const headerSearch = shell.nodes(shell.find('header')[0]).filter(node => node.type === 'button' && node.props['aria-label'] === '検索');
+    assert.equal(headerSearch.length, publicPrimaryExpected ? 1 : 0, pathname);
     assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
     if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
       ['学ぶ', '/noah/learn'],
