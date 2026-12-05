@@ -3,7 +3,7 @@
  * - 普通の項目は、このブラウザの中（chrome.storage.local）に置く。
  * - 重要な項目（口座・パスポート）は、メモリだけ（chrome.storage.session）に置く。ブラウザを閉じると消える。
  *   本人の鍵で暗号化する保存先（task 104）ができるまで、ディスクに書かない。
- * - Noah のサーバーとは、まだ通信しない。
+ * - Noah に接続する場合は、保存先の識別子だけを残す。
  */
 import { AUTOFILL_FIELDS, type AutofillKey, type AutofillVault, autofillKey, autofillTier, normalizeAutofillValue } from '../../../lib/noah-autofill-fields.ts';
 import { chrome } from './chrome.ts';
@@ -17,6 +17,7 @@ export type ExtensionSettings = {
   learnBasic: boolean;
   /** 入れられる欄を押した時に、欄の下に Noah の候補を出す。 */
   inlineSuggest: boolean;
+  companionScope?: string;
 };
 export type PendingItem = { key: AutofillKey; value: string; current?: string; host: string; at: number };
 

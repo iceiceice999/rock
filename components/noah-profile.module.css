@@ -289,6 +289,14 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
 .companionGreeting p { color: var(--noah-theme-muted, #716a7d); margin: 0; }
 .companionPanel > p { line-height: 1.75; margin: 1.5rem 0; }
 .companionPanel .inputs { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.companionPanel .inputs :is(input, textarea) { box-sizing: border-box; min-height: 44px; }
+.companionContact { border: 0; margin: 1.25rem 0 0; min-inline-size: 0; padding: 0; }
+.companionContact legend { font-weight: 650; padding: 0; }
+.companionContact p { margin-block: .5rem; line-height: 1.6; }
+.companionAddress { grid-column: 1 / -1; }
+@media (min-width: 601px) {
+  .companionContact .inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .companionPanel .consent { margin: 1rem 0; }
 .companionPanel .primary { background: var(--noah-action, #a14206); }
 .companionActions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
