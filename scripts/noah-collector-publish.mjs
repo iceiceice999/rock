@@ -1,4 +1,5 @@
-import { NOAH_COLLECTION_LIMITS, NOAH_COLLECTION_PATH, collectionSignature, collectionUrl, noahCollectionBlocked, noahCollectionHot, parseCollectionSnapshot } from '../lib/noah-collection.ts';
+import { NOAH_COLLECTION_LIMITS, NOAH_COLLECTION_PATH, collectionSignature, collectionUrl, noahCollectionBlocked, noahCollectionHot, noahUseCaseSummary, parseCollectionSnapshot } from '../lib/noah-collection.ts';
+import { noahCreativeLabelOutdated } from '../lib/noah-adult.ts';
 import { looksLikeNoahSecret } from '../lib/noah-connect-requirements.ts';
 import { xAgentProject } from './noah-collector-x.mjs';
 import { NOAH_USE_CASES, listingUseCase } from './noah-collector-use-cases.mjs';
@@ -66,7 +67,8 @@ export function collectionSnapshots({ exported, discoveries, x, now, leads = [],
     for (const item of candidates) {
       if (item.expiresAt <= now) continue;
       const category = listingUseCase(item.id);
-      if (category) {
+      // 前の決まりで集めた紹介（手元の表に 7 日まで残る）でも、根拠が年齢・版の意味だけなら、成人向けの札を付けない（lib/noah-adult.ts）。
+      if (category && !(category === 'creative' && noahCreativeLabelOutdated(`${item.name} ${item.summary}`))) {
         const categories = categoriesByUrl.get(item.url) ?? new Set();
         categories.add(category);
         categoriesByUrl.set(item.url, categories);
@@ -103,8 +105,7 @@ export function collectionSnapshots({ exported, discoveries, x, now, leads = [],
     const items = eligible.filter(item => selected.has(item)).map(item => {
       const categories = [...(categoriesByUrl.get(item.url) ?? [])];
       for (const category of categories) onUseCaseSelected?.(source, category, item.sourceUrl);
-      const labels = categories.map(category => NOAH_USE_CASES[category].label);
-      return labels.length ? { ...item, useCases: categories, summary: text('【' + labels.join('・') + '】' + item.summary, 500) } : item;
+      return categories.length ? { ...item, useCases: categories, summary: text(noahUseCaseSummary(item.summary, categories), 500) } : item;
     });
     return { schema: 'noah-collection/1', source, collectedAt: now, items };
   });

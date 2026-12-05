@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noahの分類の誤りを直した。成人のADHDの自己チェックのAgentが「成人向け創作・会話」の札・18歳の区切り・「エロ系」の検索に入っていた（Codexのチャット47）。年齢の意味（成人のADHD・成人式・成人病・성인 ADHD・adultos mayores）と版の番号（Node 18+）を外し、大人を対象にした医療・健康・発達の話を性的な中身と分けて決める1つの決まりを`lib/noah-adult.ts`に置き、収集機・区切り・検索・R2に残る古い札の読み直し（`parseCollectionSnapshot`。#196の日本語の1行も残す）で使う。12-05の本番の3,894件で、札8→5件・区切り39→36件・「エロ系」の検索18→15件（変わるのは3件だけ）（[PR #227](https://github.com/iceiceice999/rock/pull/227)）。
 - Noahの自動の投稿の収集が11-27〜12-04に毎回「受理0・却下0」だった理由を、Actionsの記録（#87〜#181）と公開のAPIで特定した（クラウドの収集機はX・Reddit・Blueskyを読んでおらず、Macの読み取りはXのログインの画面とRedditの自動の読み取りの拒否で1件も渡せていなかった）。指示書160の問い9の既定案bで、Blueskyの公開の検索をクラウドの収集機で読み（`--bluesky`）、XとRedditは自動では読まない。出所ごとの毎日の記録（件数と落とした理由）を実行の要約に出し、新しく載った物が0件の日が2日続いたら失敗にする（`scripts/noah-collector-feeds.mjs`・`scripts/noah-collector-daily.mjs`・`tests/noah-collector-posts.test.mjs`、task 125、[PR #222](https://github.com/iceiceice999/rock/pull/222)）。
 
 - Codex のチャット（11-21〜12-04 の 265 件）で頼まれ、まだ main にも本番にも無い機能を全部入れるための指示書を `codex/tasks/160-codex-chat-backlog.md` に置いた（PR 番号は作成後に記入）。
