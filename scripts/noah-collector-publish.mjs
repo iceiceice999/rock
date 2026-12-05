@@ -8,12 +8,14 @@ const text = (value, max) => Array.from(String(value ?? '')).map(char => char.ch
 /**
  * 出所ごとの紹介のスナップショット。各出所の中で「新しく使いやすい順」（lib/noah-collection.ts の noahCollectionHot）に並べ、同じ配布 URL は 1 件にして、500 件まで。
  * leads: 足した出所（scripts/noah-collector-feeds.mjs）。sent: 本番の一覧へ入れ終えた系列（スマホで今すぐ・詳細へのリンクは、入れ終えた物だけ）。
- * X は、公式 API の鍵が有る時だけ出す（鍵の無い収集機が、運営の Codex が送った X の紹介を、空で上書きしないため）。Reddit・Bluesky は、ここでは出さない。
+ * X は、公式 API の鍵が有る時だけ出す（鍵の無い収集機が、運営の Codex が送った X の紹介を、空で上書きしないため）。
+ * Bluesky は、収集機が公開の検索を読む時（blueskyConfigured。--bluesky）だけ出す（2026-12-04 から、Bluesky の列はクラウドの収集機が持つ）。Reddit は、ここでは出さない。
  */
-export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', scout = [], onUseCaseSelected }) {
+export function collectionSnapshots({ exported, discoveries, x, now, leads = [], sent = new Set(), xConfigured = x?.status !== 'needs_credentials', blueskyConfigured = false, scout = [], onUseCaseSelected }) {
   // scout: 読んだ紹介のファイル（data/noah-scout/leads.json）の紹介。ファイルに有る出所だけを送る（無い出所は、前の掲載を空で上書きしない）。
-  const scoutSources = [...new Set(scout.map(item => item.source))].filter(source => !(source === 'x' && xConfigured));
-  const sources = ['github', 'huggingface', 'mcp-registry', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt', ...(xConfigured ? ['x'] : []), ...scoutSources];
+  const scoutSources = [...new Set(scout.map(item => item.source))];
+  const sources = [...new Set(['github', 'huggingface', 'mcp-registry', 'hackernews', 'npm', 'docker', 'smithery', 'awesome', 'producthunt',
+    ...(xConfigured ? ['x'] : []), ...(blueskyConfigured ? ['bluesky'] : []), ...scoutSources])];
   const pending = new Map(sources.map(source => [source, []]));
   const add = item => {
     const list = pending.get(item.source);

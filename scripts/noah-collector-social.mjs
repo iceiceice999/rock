@@ -6,6 +6,10 @@
 // 日本語で書いた理解（understanding）を、もう 1 つの出所「Noahが読んだ」（noah-read）として載せる。理解は運営の文で、投稿の本文の写しではない。
 // 1 枚のカードの説明には、この理解が先に出る（lib/noah-collection.ts の noahCollectionCards）。
 // 期限は X が 1 日、Reddit・Bluesky が 3 日（lib/noah-collection.ts）。掲載は出所ごとの置き換えなので、手元の状態ファイルに期限内の紹介を残し、毎回まとめて送る。
+// 2026-12-04（指示書 160 の問い 9 の既定案 b）: 運営の Mac の Codex が 2 時間ごとに X・Reddit・Bluesky を読む予定は、11-27〜12-04 に毎回「受理 0・却下 0」だった。
+// 受理 = 渡された件数 − 却下 なので、0・0 は、この口に 1 件も渡っていなかった事を示す（読む段で 0 件）。X の検索はログインの画面へ転送され、Reddit は自動の読み取りを断り、
+// どちらも robots.txt が全部の自動の読み取りを断る。そのため X と Reddit は自動では読まない。Bluesky はクラウドの収集機が公開の検索 API で読む（scripts/noah-collector-feeds.mjs）。
+// この口は、人が読んだ紹介を受け取る口として残す（クラウドの収集機と同じ出所を上書きし合うので、--publish より data/noah-scout/leads.json を使う）。
 //
 // 使い方（運営の Mac。鍵は権限 600 の設定ファイルから環境変数で渡す。チャットやGitには書かない）:
 //   NOAH_COLLECTION_KEY=... node --experimental-strip-types scripts/noah-collector-social.mjs --file leads.json --dir work/noah-social --publish https://avoado.si
@@ -30,6 +34,23 @@ const POST = {
   reddit: /^https:\/\/(?:www\.|old\.)?reddit\.com\/r\/([A-Za-z0-9_]{2,21})\/comments\/([a-z0-9]{1,12})(?:\/([A-Za-z0-9_-]{0,120}))?\/?(?:[?#].*)?$/u,
   bluesky: /^https:\/\/bsky\.app\/profile\/([A-Za-z0-9.:-]{3,253})\/post\/([a-z0-9]{10,16})(?:[?#].*)?$/u,
 };
+const SNOWFLAKE_EPOCH = 1_288_834_974_657n, TID_CHARS = '234567abcdefghijklmnopqrstuvwxyz';
+/**
+ * 投稿の番号から、投稿の時刻を出す（検索の結果や画面に時刻が出ていなくても、時刻で落とさないように。2026-12-04）。
+ * X の番号は snowflake（上の桁が 2010-11-04 からのミリ秒）、Bluesky の番号は TID（上の 53 bit が 1970 からのマイクロ秒）。Reddit の番号は時刻を持たないので null。
+ */
+export function postTimeFromId(source, id) {
+  if (source === 'x' && /^\d{17,20}$/u.test(id)) {
+    const at = Number((BigInt(id) >> 22n) + SNOWFLAKE_EPOCH);
+    return Number.isSafeInteger(at) ? at : null;
+  }
+  if (source === 'bluesky' && /^[2-7a-j][2-7a-z]{12}$/u.test(id)) {
+    let value = 0n;
+    for (const char of id) value = value * 32n + BigInt(TID_CHARS.indexOf(char));
+    return Number((value >> 10n) / 1000n);
+  }
+  return null;
+}
 /** Codex が書いた 1 件を、紹介の形にする。形の違う物は、理由の符号を返す（本文や URL はログに出さない）。 */
 export function socialLead(raw, now) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'shape' };
@@ -39,7 +60,8 @@ export function socialLead(raw, now) {
   if (!match) return { error: 'post' };
   const project = typeof raw.project === 'string' ? projectUrl(raw.project) : null;
   if (!project || /^https:\/\/(?:x|twitter|www\.reddit|reddit|bsky)\./u.test(project)) return { error: 'project' };
-  const postedAt = Date.parse(raw.postedAt ?? '');
+  // 投稿の時刻が書かれていない時は、X と Bluesky は投稿の番号から出す（Reddit は書かれた時刻だけ）。
+  const postedAt = raw.postedAt === undefined || raw.postedAt === null ? postTimeFromId(source, match[2]) ?? NaN : Date.parse(raw.postedAt);
   if (!Number.isFinite(postedAt) || postedAt > now + 120_000) return { error: 'posted_at' };
   if (postedAt + collectionMaxAge(source) <= now) return { error: 'too_old' };
   const author = source === 'reddit' ? `r/${match[1]}` : source === 'x' ? `@${match[1]}` : `@${match[1]}`;
