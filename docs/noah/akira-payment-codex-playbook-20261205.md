@@ -153,6 +153,16 @@ Noah の中のお金の動きを、全部、自社の帳簿（`noah_akira_*`）�
 
 **場所。** リポジトリ `iceiceice999/rock` の `origin/main` が正本です（AGENTS §8）。task 210〜217 と 219 は、どこでも進められます。task 218 は、紙と、確かめの道具を作る所までです。
 
+**PR #244 が main に入るまでの読み替え**（2026-12-06 03:40 に足しました）。この指示書・設計書・作業票は、PR #244 の枝 `claude/akira-payment-design-20261205` にあります。2026-12-06 03:40 の時点で、main には、まだありません。**PR #244 を main に入れるのは、本人です。Codex は入れません。** 入るまでは、次の 4 つを読み替えます。
+
+0. 見分け方。毎回、最初に `git fetch origin main claude/akira-payment-design-20261205` をします。次に `git cat-file -e origin/main:docs/noah/akira-payment-codex-playbook-20261205.md` を動かします。エラーの文が出なければ、もう main に入っています。その時は、読み替えをしないで、この指示書のとおりに進めます。`fatal: path` で始まるエラーの文が出たら、まだ入っていません。下の 1〜4 を使います。
+1. 始める所（9 章の手順 1）。作業の枝を、main からではなく、PR #244 の枝から切ります。`git switch -c codex/<作業票の番号>-<短い名前> origin/claude/akira-payment-design-20261205`（例: `codex/210-akira-ledger-core`）。2 枚目からの作業票は、前の作業票の枝から切ります。
+2. 比べる相手。作業票とこの指示書の中の `git diff origin/main …` と `git diff --stat origin/main` は、全部、`origin/main` を `origin/claude/akira-payment-design-20261205` に読み替えます（例: `git diff origin/claude/akira-payment-design-20261205 -- drizzle drizzle-main` が空か）。理由: main と比べると、PR #244 の文書 25 個が「差分」に出て、自分の変更と見分けられなくなります。
+3. push する先（9 章の手順 11）。main へは push しません。`git rebase origin/main` もしません。`git push origin HEAD:refs/heads/codex/<作業票の番号>-<短い名前>` で、作業の枝に push します。PR #244 の枝（`claude/akira-payment-design-20261205`）にも push しません。
+4. 止まる所。push したら、main 向けの PR を、Draft で出します。PR 本文の 1 行目に「PR #244 が main に入った後に入れる」と書きます。10 章の型で報告して、止まります。PR を main に入れるのは、本人です。
+
+PR #244 が main に入った後は、読み替えをやめます。Draft の PR は、`git fetch origin main` → `git rebase origin/main`（R7）→ 検査をもう一度、の順で、main に合わせます。
+
 **よく使うコマンド**（そのまま使う）:
 
 ```bash
@@ -222,6 +232,15 @@ npm run verify
 10. コミットする。区切りごとに小さく分ける。
 11. `git fetch origin main` → 進んでいたら `git rebase origin/main`（R7）→ 検査をもう一度 → `git push origin HEAD:refs/heads/main`。
 12. 10 章の型で報告する。一時ファイルを消す。
+
+**始める前から落ちている試験の扱い**（2026-12-06 03:40 に足しました）。main では、ほかの作業の途中で、アキラ決済と関係のない試験が落ちている事があります。2026-12-06 02:56 の main（`8aaf59ab3`）では、試験 6,629 個のうち 34 個（12 file）が落ちています。原因は、画面の多言語化の途中で、試験の側がまだ直されていない事です。`npm run verify` は、途中の 1 つが落ちるとそこで止まるので、試験の所で止まります。この時は、次の順にします。
+
+1. 何も変える前に、`npm test 2>&1 | tail -120` を 1 回動かします。終わりの集計（`tests`・`pass`・`fail` の数）と、`✖ failing tests:` の下の一覧（file と行）を、Git の外の file に書き留めます。
+2. その一覧の試験は、この作業では直しません。ほかの作業が直しています。直したくなっても、触りません（作業票の「触ってよい所」の外です）。
+3. 自分の変更の後に、同じ命令をもう一度動かします。落ちる試験の一覧が、1 の一覧から増えていない事を確かめます。増えていたら、自分の変更が原因です。直します。
+4. `npm run verify` が試験の所で止まる時は、7 章の「型・書き方・文書の検査」の命令を、1 つずつ全部動かします。`npm run verify` の代わりに、これで確かめます。
+5. 報告と PR 本文に、1 と 3 の数、増えていない事、4 で動かした命令と結果を書きます。
+6. 7 章の「今ある買い切りのテスト」と、アキラ決済のテスト（`tests/noah-akira*.test.mjs`）は、全部通る事が要ります。「今ある買い切りのテスト」が、始める前から落ちていた時は、止まります（6 章の 4）。
 
 画面を変えた時は、7 と 8 の間に、390 px と 1280 px で画面を開いて確かめます（G13）。公開ソースを変えた時は、AGENTS §8 の公開と本番の確かめまで行います。アキラ決済は、設定が無い時は閉なので、公開しても利用者には何も出ません。それを、本番の確かめで見ます。
 
