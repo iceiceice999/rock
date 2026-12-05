@@ -57,7 +57,7 @@ export async function authorizedNoahRelease(deps: NoahReleaseDependencies, owner
   return { pkg, manifest, artifact };
 }
 
-export function createNoahReleaseApi(deps: NoahReleaseDependencies & { authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get'> }) {
+export function createNoahReleaseApi(deps: NoahReleaseDependencies & { authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get'>; recordDownload?: (manifest: string) => void }) {
   const failure = (e: unknown) => {
     const status = e instanceof NoahAgentError ? e.status : e instanceof Error && e.message === 'UNAUTHORIZED' ? 401 : 503;
     return Response.json({ error: e instanceof NoahAgentError ? e.message : status === 401 ? 'サインインしてください。' : '配布ファイルの利用権を確認できません。' }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -85,7 +85,8 @@ export function createNoahReleaseApi(deps: NoahReleaseDependencies & { authentic
         if (!object) throw new NoahAgentError('配布ファイルを取得できません。', 503);
         const bytes = await verifiedArtifactBytes(object, artifact);
         // A refund/revocation while storage was loading must not grant a new download.
-        await authorized();
+        const confirmed = await authorized();
+        if (confirmed.pkg.installable && request.method === 'GET') deps.recordDownload?.(expected);
         return new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store, private',
           'Content-Disposition': `attachment; filename="agent-source"; filename*=UTF-8''${encodeURIComponent(artifact.name)}`,
           'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-SHA256': artifact.sha256, 'X-Noah-Package-Manifest': expected } });

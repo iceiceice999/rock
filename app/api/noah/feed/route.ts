@@ -7,4 +7,4 @@ const api = async (request: Request) => {
   return createNoahFeedApi({ db: database(), authenticate: requestUser,publicTags:id=>catalog?.get(id)?.entry.tags??[] });
 };
 export const GET = async (request: Request) => (await api(request)).get(request);
-export const PUT = async (request: Request) => (await api(request)).set(request);
+export const PUT = (request: Request) => createNoahFeedApi({ db: database(), authenticate: requestUser }).set(request);

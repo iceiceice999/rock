@@ -93,30 +93,43 @@ void test('summaries say what is left, why nothing can start, and when it comes 
 const ready = (allowances, extra = {}) => ({ status: 'ready', allowances, checkedAt: now, partial: false, ...extra });
 const withSurface = (surface, options = {}) => screen({ ...options, modules: { ...options.modules, '@/components/noah-surface-context': { useNoahSurface: () => surface } } });
 
-void test('the header ring links to the usage management screen and describes the tightest allowance', () => {
-  const ui = withSurface({ allowances: ready([cloud(600), agents(5)]) });
-  const ring = ui.mount('components/noah-usage-ring.tsx#NoahUsageRing');
-  const [link] = ring.find('a');
-  assert.equal(link.props.href, '/noah/manage/cloud?view=usage#noah-allowances');
-  assert.equal(link.props['aria-label'], '利用状況: 今日のクラウド · 残り 75%');
-  assert.equal(link.props['data-tone'], 'ok');
-  assert.equal(link.props['data-allowance'], 'cloud-day');
-  assert.match(ring.text(), /今日のクラウド · 残り 75%/);
-  assert.match(ring.text(), /に戻ります/);
-  const [fill] = ring.find('circle').filter((node) => node.props.pathLength === '100');
-  assert.equal(fill.props.strokeDasharray, '75 100');
-  assert.equal(ui.calls.length, 0);
+const accountMenu = (ui) => ui.mount('components/noah-account-menu.tsx#NoahAccountMenu', {
+  profileHref: '/aries', pathname: '/noah', children: null,
 });
 
-void test('a blocked ring says when new requests return, and an empty or unread state draws nothing', () => {
-  const blocked = withSurface({ allowances: ready([cloud(1300)]) }).mount('components/noah-usage-ring.tsx#NoahUsageRing');
-  const [link] = blocked.find('a');
-  assert.equal(link.props['data-tone'], 'out');
-  assert.match(link.props['aria-label'], /新しい依頼は .+ から/);
+void test('one account menu displays the tightest allowance and links to its details and profile', async () => {
+  const ui = withSurface({ allowances: ready([cloud(600), agents(5)]) }, {
+    fetch: ({ url }) => {
+      assert.equal(url, '/api/noah/profile?view=appearance');
+      return { body: { displayName: 'Noah User', characterId: 'sora' } };
+    },
+  });
+  const menu = accountMenu(ui);
+  await menu.flush();
+  const [trigger] = menu.find('button');
+  const [popover] = menu.find('div').filter(node => node.props.popover === 'auto');
+  assert.equal(trigger.props.popoverTarget, popover.props.id);
+  assert.equal(trigger.props.title, '今日のクラウド · 残り 75%');
+  assert.equal(menu.find('select')[0].props['aria-label'], '言語');
+  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances']);
+  assert.match(menu.text(), /Noah User/);
+  assert.match(menu.text(), /に戻ります/);
+  assert.ok(menu.find('img').every(img => img.props.src === '/brand/companions/sora.png'));
+  const [fill] = menu.find('circle').filter(node => node.props.pathLength === '100');
+  assert.equal(fill.props.strokeDasharray, '75 100');
+});
+
+void test('a blocked ring reports when requests return and the account menu remains available without allowance data', () => {
+  const blocked = accountMenu(withSurface({ allowances: ready([cloud(1300)]) }));
+  assert.equal(blocked.find('svg')[0].props['data-tone'], 'out');
+  assert.match(blocked.find('button')[0].props.title, /新しい依頼は .+ から/);
   for (const allowances of [{ status: 'loading' }, { status: 'signin' }, { status: 'error' }, ready([]), null, undefined]) {
-    assert.equal(withSurface({ allowances }).mount('components/noah-usage-ring.tsx#NoahUsageRing').find('a').length, 0);
+    const menu = accountMenu(withSurface({ allowances }));
+    assert.equal(menu.find('svg').length, 0);
+    assert.equal(menu.find('button').length, 1);
+    assert.equal(menu.find('a').length, 2);
   }
-  assert.equal(withSurface(null).mount('components/noah-usage-ring.tsx#NoahUsageRing').find('a').length, 0);
+  assert.equal(accountMenu(withSurface(null)).find('button').length, 1);
 });
 
 void test('the remaining-allowance section shows one card per allowance with what to do next', async () => {
@@ -174,11 +187,14 @@ void test('outside the shell the section reads the allowances itself, once, whil
   assert.match(page2.text(), /サインインすると/);
 });
 
-void test('the profile button is a plain link again; the ring lives beside it', () => {
-  const ui = screen({});
-  const link = ui.mount('components/noah-profile-link.tsx#NoahProfileLink', { href: '/noah/profile' });
-  const [anchor] = link.find('a');
-  assert.equal(anchor.props.href, '/noah/profile');
-  assert.equal(anchor.props['aria-label'], 'プロフィール');
-  assert.equal(link.find('svg').length, 0);
+void test('a saved profile photo takes precedence over the companion in the account menu', async () => {
+  const photo = 'data:image/jpeg;base64,fixture';
+  const menu = accountMenu(withSurface(null, {
+    locale: 'en',
+    fetch: () => ({ body: { avatar: photo, characterId: 'mugi' } }),
+  }));
+  await menu.flush();
+  assert.ok(menu.find('img').every(img => img.props.src === photo));
+  assert.equal(menu.find('select')[0].props['aria-label'], 'Language');
+  assert.match(menu.text(), /Profile/);
 });

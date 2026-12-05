@@ -1,24 +1,18 @@
-import { BarChart3, Bot, Cable, Handshake } from 'lucide-react';
+import { BarChart3, Cable, Handshake } from 'lucide-react';
+import type { NoahOwnerManagementView } from '../lib/noah-management-routes.ts';
+
+export const noahCloudManagementItems = [
+  ['usage', '利用状況とクラウド明細'],
+  ['settings', 'クラウドの設定'],
+  ['esim', 'eSIM専用クラウド（準備中）'],
+  ['status', '専用クラウドの接続状況を確認'],
+] as const;
 
 export const noahManagementGroups = [
   {
-    id: 'store', label: 'Agent管理', Icon: Bot,
-    items: [
-      ['agents', '自分のAgent'],
-      ['saved', '保存したもの'],
-      ['publish', 'ストアに載せる'],
-      ['outbox', '送信履歴'],
-      ['sales', '初回の売上'],
-      ['purchases', '購入履歴'],
-    ],
-  },
-  {
     id: 'cloud', label: '利用状況・クラウド', Icon: BarChart3,
     items: [
-      ['usage', '利用状況とクラウド明細'],
-      ['settings', 'クラウドの設定'],
-      ['esim', 'eSIM専用クラウド（準備中）'],
-      ['status', '専用クラウドの接続状況を確認'],
+      ...noahCloudManagementItems,
       ['profile', 'プロフィール'],
     ],
   },
@@ -45,4 +39,4 @@ export const noahManagementGroups = [
 ] as const;
 
 export type NoahManagementGroup = typeof noahManagementGroups[number];
-export type NoahManagementView = NoahManagementGroup['items'][number][0] | 'revenue';
+export type NoahManagementView = NoahManagementGroup['items'][number][0] | NoahOwnerManagementView;

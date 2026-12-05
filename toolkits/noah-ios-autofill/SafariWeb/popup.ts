@@ -3,6 +3,7 @@ import { vaultFromProfileFields } from '../../../lib/noah-autofill-fields.ts';
 import { autofillNoahOwnOrigin, planAutofill } from '../../../lib/noah-autofill-plan.ts';
 import { companionPage, noahOrigin, webExtension } from './web-extension.ts';
 
+const power = document.querySelector<HTMLButtonElement>('#power')!;
 const button = document.querySelector<HTMLButtonElement>('#primary')!;
 const disconnect = document.querySelector<HTMLButtonElement>('#disconnect')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -14,14 +15,21 @@ const url = tab?.url ? new URL(tab.url) : null;
 const atNoah = url?.origin === noahOrigin;
 const external = url?.protocol === 'https:' && !autofillNoahOwnOrigin(url.origin);
 let connected = false;
+if (atNoah) {
+  document.querySelector('main')!.classList.add('power-sheet');
+  document.querySelector<HTMLElement>('#title')!.hidden = guide.hidden = button.hidden = true;
+  power.hidden = false;
+}
 const native = (type: string, payload: object = {}) =>
   webExtension.runtime.sendNativeMessage('si.avoado.noah.autofill', { type, ...payload }) as Promise<NativeReply>;
 
 function render() {
   if (atNoah) {
-    guide.textContent = 'Safariと他のアプリで、相棒が保存した氏名・メール・電話番号・住所を使います。';
-    button.textContent = connected ? 'このiPhoneをつなぎ直す' : '相棒とこのiPhoneをつなぐ';
-  } else if (connected && external) {
+    power.setAttribute('aria-checked', String(connected));
+    power.disabled = false;
+    return;
+  }
+  if (connected && external) {
     guide.textContent = `${url?.hostname} の登録フォームに、相棒の登録情報を入力します。`;
     button.textContent = 'Noahで入れる';
   } else {
@@ -42,7 +50,6 @@ async function pair(tabId: number) {
   const saved = await native('connect', { token: issued.token, expiresAt: issued.expiresAt });
   if (!saved?.ok) throw Error('connection');
   connected = true;
-  status.textContent = '相棒とつながりました。';
 }
 
 async function fill(tabId: number, origin: string) {
@@ -69,8 +76,7 @@ button.addEventListener('click', async () => {
   button.disabled = disconnect.disabled = true;
   status.textContent = '';
   try {
-    if (atNoah && tab?.id !== undefined) await pair(tab.id);
-    else if (connected && external && tab?.id !== undefined && url) await fill(tab.id, url.origin);
+    if (connected && external && tab?.id !== undefined && url) await fill(tab.id, url.origin);
     else await webExtension.tabs.create({ url: companionPage });
   } catch {
     status.textContent = '操作を完了できませんでした。Safariでこのサイトへのアクセスを確認してください。';
@@ -80,11 +86,33 @@ button.addEventListener('click', async () => {
   }
 });
 
+async function disconnectDevice() {
+  if (!(await native('disconnect'))?.ok) throw Error('disconnect');
+  connected = false;
+}
+
+power.addEventListener('click', async () => {
+  const turningOff = connected;
+  power.disabled = true;
+  power.setAttribute('aria-busy', 'true');
+  status.textContent = '';
+  try {
+    if (turningOff) await disconnectDevice();
+    else if (tab?.id !== undefined) await pair(tab.id);
+    else throw Error('tab');
+  } catch {
+    status.textContent = turningOff ? '連携を解除できませんでした。もう一度お試しください。'
+      : '相棒とつながりませんでした。SafariでNoahへのアクセスを確認してください。';
+  } finally {
+    power.removeAttribute('aria-busy');
+    render();
+  }
+});
+
 disconnect.addEventListener('click', async () => {
   button.disabled = disconnect.disabled = true;
   try {
-    if (!(await native('disconnect'))?.ok) throw Error('disconnect');
-    connected = false;
+    await disconnectDevice();
     status.textContent = 'このiPhoneの連携を解除しました。';
   } catch {
     status.textContent = '連携を解除できませんでした。もう一度お試しください。';

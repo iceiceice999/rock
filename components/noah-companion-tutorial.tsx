@@ -1,5 +1,6 @@
 'use client';
 
+import { NOAH_PROFILE_APPEARANCE_CHANGED } from '@/lib/noah-profile-contract';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
@@ -73,6 +74,7 @@ export default function NoahCompanionTutorial() {
       if (!result.companion || result.ownerScope !== owner.ownerScope) throw Error('owner');
       if (state.generation === epoch) {
         setOwner(result);
+        window.dispatchEvent(new Event(NOAH_PROFILE_APPEARANCE_CHANGED));
         setRevealed(true);
       }
     } catch {

@@ -93,7 +93,7 @@ export default function NoahWorkspaceInbox({ management = false }: { management?
           <li key={w.id} className={styles.task} data-attention>
             <Link
               href={
-                (management ? noahManagementHref('store', 'saved', { tab: 'results', workspace: w.id })
+                (management ? noahManagementHref('cloud', 'saved', { tab: 'results', workspace: w.id })
                   : '/noah/saved?tab=results&workspace=' + encodeURIComponent(w.id)) + '#noah-workspace'
               }
             >

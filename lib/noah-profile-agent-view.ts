@@ -1,3 +1,5 @@
+import { catalog } from './catalog.ts';
+import { NOAH_EXTERNAL_TOOL_IDS, noahExternalToolHref } from './noah-page-routes.ts';
 import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { noahReleaseCoverUrl } from './noah-cover.ts';
 import { noahMarketplaceHref } from './noah-marketplace-view.ts';
@@ -8,8 +10,14 @@ import type { StoredSkyToolPackage } from './sky-tool-package-store.ts';
 
 export type ProfileAgent = {
   id: string; name: string; summary: string; href: string;
-  cover?: { type: string; url: string }; published?: boolean; characterId?: string;
+  cover?: { type: string; url: string }; published?: boolean; characterId?: string; catalogTool?: boolean;
 };
+
+export const profilePortfolioTools = NOAH_EXTERNAL_TOOL_IDS.flatMap(id => {
+  const tool = catalog.find(entry => entry.id === id);
+  const href = noahExternalToolHref(id);
+  return tool && href ? [{ id, name: tool.name, summary: tool.description, href, catalogTool: true }] : [];
+});
 
 export function profileAgentCharacterId(agent: Pick<ProfileAgent, 'id' | 'characterId'>) {
   return agent.characterId ?? /^dev\.noah-[a-f0-9]{16}\.agent-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(agent.id)?.[1] ?? agent.id;

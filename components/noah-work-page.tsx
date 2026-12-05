@@ -50,7 +50,7 @@ export default function NoahWorkPage({
         <details className={styles.meta}>
           <summary>{t('以前に保存した成果')}</summary>
           {legacyResults ?? (
-            <Link href={management ? noahManagementHref('store', 'saved', { tab: 'results' }) : '/noah/saved?tab=results'}>
+            <Link href={management ? noahManagementHref('cloud', 'saved', { tab: 'results' }) : '/noah/saved?tab=results'}>
               {t('保存した成果を開く')}
             </Link>
           )}

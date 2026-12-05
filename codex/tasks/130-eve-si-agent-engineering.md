@@ -50,3 +50,25 @@ Noahのメニューの「Eve」がAgent Engineeringの作者画面。相談か�
 再現試験は `node --experimental-strip-types --test tests/eve-agent-engineering.test.mjs tests/noah-terminal.test.mjs tests/noah-model-manager.test.mjs tests/noah-upload-account-ui.test.mjs tests/noah-upload-runs-on.test.mjs`。
 
 [PR #168](https://github.com/iceiceice999/rock/pull/168) のローカル検証は、関連45試験成功。全体は `npm run verify` のリポジトリ試験5,870成功・5スキップ。検証用Workerの作業データをdist外へ退避し、ビルドから残りの全工程を再開して通過した。
+
+## 2026-12-05 相談から作る自分用Agentのモデル選定
+
+Eveの設計に用途を付け、自分用Agentの作成時に抽出・分類はGPT-OSS 20B、統合・計画はGPT-OSS 120Bを選ぶ。選定したモデルはAgent詳細・無料クラウドの実行・利用記録で確認できる。既に保存したAgentは20Bで再実行できる。[実装](https://github.com/iceiceice999/rock/commit/c3e55a4017)
+
+関連137試験で、設計の保存からモデルを固定した実行、異なるモデルの返答の拒否、120Bの利用量と記録を検証した。ローカルのChromeで390pxと1280pxのモデル表示を確認した（API応答は模擬）。公開候補の `npm run build` とWebの公開条件チェックは通過。OpenSSL 3を使った `npm run verify` は、Skyのプロジェクト別ガイドに `noah-ios-autofill` がないため停止した。
+
+本人が定期便の本番D1 migration 0071を許可した後、Sites 329を公開した。GitHub main `8923d677cbbf56dbf9b864c146e05898d1b5c732` とSitesソース `e55bcdc1dacb27a473c2d340b70bff3efb2ae9fb` のtreeは `b24d8b1dcd97aa0f236263d65cc0e578bd254308` で一致。公開時の配備IDは `appgdep_6b13a962e7d08191b7972868b8caf056`。
+
+公開後、Cloudflareの実モデルで応答形式を確認し、無料クラウドWorkerにJSON Schemaと用途省略時の判定を追加した。Worker版 `b6b40961-4ad8-44b3-a85c-9e40d65df663`、[実装](https://github.com/iceiceice999/rock/commit/05633b3597)。補正後の関連61試験が通り、架空の抽出・計画の本番相談はどちらもHTTP 200で各用途を返した。本番の本人データを使ったAgentの作成・実行は未確認。
+
+`npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/avokdo-eve-prod-check` を実行。62経路を390px・1280pxと本人セッションの有無で測り、はみ出し・44px未満の操作・画面エラー・404はすべて0。端末比較、受入16項目、接続の一周は通過し、受入の接続・ボード・登録情報は片付けた。API確認は別機能の `/api/tools/license/claim` が503のため全体では未合格。共有の相談URLに限った画面確認は4条件すべて通過。
+
+## 2026-12-05 EveがAgentをビルドする作業のLLM
+
+本人の訂正を反映。「この設計で自分用Agentを作る」と、Eveは抽出・分類の設計にGPT-OSS 20B、統合・計画の設計にGPT-OSS 120Bを使い、成果を作る手順をビルドする。使用モデルと手順をAgentに保存し、後の依頼でその手順を使う。新規Agentの実行モデルは従来のGPT-OSS 20B。既存Agentの設定と実行中の仕事は保存済みのモデルを使う。[実装](https://github.com/iceiceice999/rock/commit/34be8c03e0)
+
+関連63試験、型検査、製品lint、本番用ビルドを通過。架空の抽出・計画の設計を実Cloudflareモデルでビルドし、選定された20B・120Bの両方で手順生成を確認した。作成ボタンが通るAPIでは、ビルドから保存、再送時の再利用、後の依頼への手順引継ぎ、不一致の結果を保存しないことを試験した。本人のデータを使う本番のAgent作成は未実施。`npm run verify` は公開条件のWebセキュリティ実測と入力ハッシュの照合で停止した。
+
+Sites 332のソースは `e2219035bf90643f2a0e78a7689100a563a16816`、対応するGitHub mainは `4ed24877277decab4276e8f697790e7a25e17f2f`、両方のtreeは `b9529901f844d0e9d96c9a6c9f5035aa542180d9`。Sites配備 `appgdep_6b13afaae7b081918f1666e998dad6ce`、無料クラウドWorker版 `24e28dbe-4ac2-4d42-b3ad-f06d00dd3da3`。本番EveをChromeで開き、模擬Agentデータを使って本番配信の詳細画面でビルドモデルと手順を390px・1280pxで開けることを確認した。
+
+公開後に `npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-eve-builder-prod` を実行。62経路を390px・1280pxと本人セッションの有無で測定し、はみ出し・44px未満の操作・画面エラー・404はすべて0。端末比較も通過。API確認は別機能の `/api/tools/license/claim` が匿名・ブラウザーの両方で503のため全体では未合格。

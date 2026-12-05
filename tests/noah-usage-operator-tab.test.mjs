@@ -25,6 +25,7 @@ function mount(report) {
       if (id === 'react') return react;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
       if (id === '@/lib/noah-management-routes') return { noahManagementHref };
+      if (id === './noah-locale') return { useNoahLocale: () => ({ t: text => text, locale: 'ja' }) };
       if (id === 'next/link') return { default: 'a' };
       if (id === './workspace-shell') return { default: ({ children }) => children };
       if (id.endsWith('.module.css')) return { default: {} };

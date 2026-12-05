@@ -33,6 +33,16 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
 .meta { margin: 4px 3px 0; overflow-wrap: anywhere; color: var(--noah-pin-meta, #62626a); font-size: 13px; line-height: 1.4; }
 .actions { min-width: 0; overflow-wrap: anywhere; }
 @media(max-width:560px) { .grid { --column-gap: 8px; } }
+[data-search-results] .grid { --column-gap: 16px; --column-min: 200px; }
+[data-search-results] .grid > li > .card { padding-bottom: 24px; }
+[data-search-results] .grid .face[data-shape="2"]:not([data-noah-wide-cover]) > span:first-child:not(:has(> [data-noah-pin-diagram], > [data-noah-pin-video])) {
+  aspect-ratio: 2 / 3;
+}
+@media (max-width: 600px) {
+  [data-search-results] .grid { --column-gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-search-results] .grid > li > .card { padding-bottom: 16px; }
+}
+
 /*
  * ホームの並びのカード（data-menu。題名だけのカードも含む）。本人の決定（2026-11-25「乗せた時だけ出す」）:
  * PC は、保存（button）と「その他」（details）を、マウスを乗せた時かキーで選んだ時だけ絵の上に出す。

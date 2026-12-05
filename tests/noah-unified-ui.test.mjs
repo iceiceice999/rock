@@ -6,6 +6,7 @@ import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate, resolveNoahLocale } from '.
 import { noahWorkGroups, noahWorkStages, noahWorkState } from '../lib/noah-work-view.ts';
 import * as askView from '../lib/noah-ask-view.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import { legacyProfileCloudHref, NOAH_USAGE_HREF } from '../lib/noah-management-routes.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 void test('locale negotiation uses supported device languages and falls back to English',()=>{
@@ -88,7 +89,7 @@ void test('management usage reads personal history on demand and displays separa
   assert.equal(panel.find('meter').length, 0);
 });
 
-void test('profile keeps appearance editing and omits registration and settings', () => {
+void test('profile puts authored agents before cloud and keeps appearance editing available', () => {
   const ui = screen({ modules: {
     './use-noah-profile': { useNoahProfile: () => ({ profile: {
       ownerScope: 'fixture', available: true, fields: { displayName: 'Noah User', name: 'Private Legal Name' },
@@ -105,7 +106,9 @@ void test('profile keeps appearance editing and omits registration and settings'
   assert.ok(page.find('button', 'プロフィールを編集').length);
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
-  assert.doesNotMatch(page.text(), /作成したAgent|無料クラウド枠/);
+  assert.match(page.text(), /作成したAgent[\s\S]*利用状況・クラウド/);
+  assert.deepEqual(page.find('a', '利用状況・クラウド').map(link => link.props.href), [NOAH_USAGE_HREF]);
+  assert.equal(page.find('section').filter(node => node.props['data-management-view']).length, 0);
   assert.ok(page.find('button', 'プロフィールを共有').length);
   assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);
   assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
@@ -117,7 +120,6 @@ void test('management categories render their selected content with navigation o
   const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
   /** @type {[string, string, string[]][]} */
   const groups = [
-    ['store', 'saved', ['agents', 'saved', 'publish', 'outbox', 'sales', 'purchases']],
     ['cloud', 'status', ['usage', 'settings', 'esim', 'status', 'profile']],
     ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
   ];
@@ -126,6 +128,32 @@ void test('management categories render their selected content with navigation o
     assert.deepEqual(page.find('a').map(link => link.props.href), items.map(item => `/noah/manage/${groupId}?view=${item}`));
     assert.deepEqual(page.find('a').filter(link => link.props['aria-current'] === 'page').map(link => link.props.href), [`/noah/manage/${groupId}?view=${view}`]);
     assert.match(page.text(), /Selected panel/);
+  }
+});
+
+void test('old profile cloud tabs open their corresponding management page and keep filters', () => {
+  assert.equal(legacyProfileCloudHref('usage', { view: 'profile', cloud: 'usage' }), NOAH_USAGE_HREF);
+  for (const view of ['settings', 'esim', 'status']) {
+    assert.equal(legacyProfileCloudHref(view, { view: 'profile', cloud: view, lang: 'en' }),
+      `/noah/manage/cloud?view=${view}&lang=en#noah-management-title`);
+  }
+  assert.equal(legacyProfileCloudHref('usage', { view: 'profile', cloud: 'usage', scope: 'publisher', agent: 'a/b' }),
+    '/noah/manage/cloud?view=usage&scope=publisher&agent=a%2Fb#noah-allowances');
+});
+
+void test('only the owner management panel offers agent management links on the cloud path', () => {
+  for (const showOwnerNav of [false, true]) {
+    const ui = screen({ modules: { './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null } } });
+    const page = ui.mount('components/noah-management-page.tsx', {
+      groupId: 'cloud', view: 'profile', showOwnerNav, children: null,
+    });
+    const menu = page.find('nav').find(node => node.props['aria-label'] === 'Agent管理');
+    assert.equal(Boolean(menu), showOwnerNav);
+    if (menu) {
+      const links = page.nodes(menu).filter(node => node.type === 'a');
+      assert.deepEqual(links.map(node => node.props.href), ['agents', 'saved', 'publish', 'outbox', 'sales', 'purchases']
+        .map(view => '/noah/manage/cloud?view=' + view));
+    }
   }
 });
 

@@ -4,15 +4,56 @@ import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { Readable } from 'node:stream';
+import { EventEmitter } from 'node:events';
 import { createNoahModelManager } from '../scripts/noah-model-manager.mjs';
 import { modelMiddleware } from '../scripts/noah-model-middleware.mjs';
 import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
 import { localModel } from '../scripts/noah-isolated-runtime.mjs';
+import { eveDeviceBuild } from '../scripts/eve-device-build.mjs';
+import { readEveExportPlan } from '../lib/eve-personal-build.ts';
 import { deriveModelTemplate } from '../scripts/noah-model-template.mjs';
 import { NOAH_UNFILTERED_CONSENT, noahAliasTail } from '../lib/noah-model-catalog.mjs';
 
 const scope = 'owner-v1:' + 'a'.repeat(64),
   m = NOAH_MODELS[0];
+const buildPlan = { name: '会議の係', summary: '担当と期限', input: '会議メモ', outcome: '担当の表',
+  acceptance: '期限が原文と一致する', steps: [{ role: '読む', output: '作業一覧' }] };
+
+void test('Eve imports the last exported design without bringing the source owner or catalog grants across', () => {
+  const draft = { owner: 'foreign-owner', messages: [{ role: 'assistant', plan: {
+    ...buildPlan, steps: [{ ...buildPlan.steps[0], agentId: 'project-unverified' }],
+  } }, { role: 'assistant', plan: null }, { role: 'user', plan: { ...buildPlan, name: 'ignore' } }] };
+  assert.deepEqual(readEveExportPlan(draft), { ...buildPlan, steps: [{ ...buildPlan.steps[0], agentId: null }] });
+  assert.equal(readEveExportPlan({ messages: [{ role: 'assistant', plan: { name: 'partial' } }] }), null);
+});
+
+void test('Eve chooses among prepared Ollama models, verifies the pinned handle and releases it', async () => {
+  let models = NOAH_MODELS.map(row => ({ ...row, prepared: row.id !== 'qwen3:4b', state: 'ready' }));
+  const leases = [];
+  const manager = {
+    list: async () => models,
+    acquire: async id => {
+      const model = NOAH_MODELS.find(row => row.id === id);
+      leases.push(id);
+      return { model: 'owned/' + id, digest: model.digest, validate: async () => leases.push('validated'), release: () => leases.push('released') };
+    },
+  };
+  const infer = async (body, signal, fetcher, id, limit, handle) => {
+    assert.equal(body.tools, undefined);
+    assert.equal(handle.model, 'owned/' + id);
+    assert.equal(JSON.parse(body.messages[1].content).acceptance, buildPlan.acceptance);
+    return { choices: [{ finish_reason: 'stop', message: { content: '原文で期限を確認する。' } }] };
+  };
+  const signal = new AbortController().signal;
+  const plan = { ...buildPlan, workload: 'plan' };
+  assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
+  assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'released']);
+  models = models.map(row => ({ ...row, prepared: true }));
+  assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen3:4b');
+  assert.equal((await eveDeviceBuild({ ...plan, workload: 'extract' }, manager, signal, infer)).model, 'qwen2.5:1.5b');
+  models = models.filter(row => row.unfiltered || row.derivedFrom);
+  assert.equal(await eveDeviceBuild(plan, manager, signal, infer), null);
+});
 const derived = NOAH_MODELS.find(m => m.derivedFrom);
 const sourceTemplate = await readFile(new URL('./fixtures/noah-qwen25-template.txt', import.meta.url), 'utf8');
 // task 147: the unfiltered model is created from a pinned source with a fixed template.
@@ -370,9 +411,10 @@ void test('model middleware denies foreign origin, remote host, stale owner and 
   async function invoke(
     headers = {},
     value = { action: 'remove', model: m.id, digest: m.digest, accepted: true },
+    requestPath = '/__noah/models',
   ) {
     const request = Readable.from([Buffer.from(JSON.stringify(value))]);
-    request.url = '/__noah/models';
+    request.url = requestPath;
     request.method = 'POST';
     request.socket = { remoteAddress: '127.0.0.1' };
     request.headers = {
@@ -385,14 +427,14 @@ void test('model middleware denies foreign origin, remote host, stale owner and 
     let status, data;
     await handler(
       request,
-      {
+      Object.assign(new EventEmitter(), {
         writeHead: (n) => {
           status = n;
         },
         end: (v) => {
           data = JSON.parse(v);
         },
-      },
+      }),
       () => assert.fail('route missed'),
     );
     return { status, data };
@@ -417,6 +459,10 @@ void test('model middleware denies foreign origin, remote host, stale owner and 
     400,
   );
   assert.equal((await invoke()).status, 200);
+  const path = '/__noah/models/build-agent';
+  assert.equal((await invoke({ origin: 'https://elsewhere.example' }, { plan: buildPlan }, path)).status, 403);
+  assert.equal((await invoke({}, { plan: buildPlan, model: m.id }, path)).status, 400);
+  assert.deepEqual(await invoke({}, { plan: buildPlan }, path), { status: 200, data: { ownerScope: scope, build: null } });
 });
 
 const unfiltered = NOAH_MODELS.find((model) => model.unfiltered);

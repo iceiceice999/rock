@@ -27,6 +27,19 @@ function setup({ saved = [], failedSave = false, failedReply = false, confirm = 
   } });
   return { ui, storage, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, starter }) };
 }
+void test('reading an exported design permits review before a build is sent', async () => {
+  const { ui, page, storage } = setup();
+  await page.flush();
+  const json = JSON.stringify({ owner: 'another-browser', messages: [{ role: 'assistant', plan }] });
+  const fileInput = page.find('input').find(node => node.props.accept === '.json,application/json');
+  fileInput.props.onChange({ currentTarget: { files: [{ size: json.length, text: async () => json }], value: '' } });
+  await page.flush();
+  assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+  assert.equal([...storage.values()].at(-1)?.owner, scope);
+  assert.ok(ui.calls.every(request => request.method === 'GET'));
+  await page.click('この設計で自分用Agentを作る');
+  assert.equal(ui.calls.at(-1).url, '/api/noah/personal-agents');
+});
 void test('club agenda link opens an editable conversation, keeps earlier work, and resumes local edits', async () => {
   const earlier = { ...local.newEveChat(scope), draft: 'A different unfinished question' };
   const starter = 'club-agenda';
