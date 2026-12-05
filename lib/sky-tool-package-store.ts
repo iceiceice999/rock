@@ -177,7 +177,7 @@ export function skyToolPackageStore(db: Database) {
       return row ? stored(row) : null;
     },
 
-    async listRegistry({ packageKey, forTimeline = false }: { packageKey?: string; forTimeline?: boolean } = {}): Promise<StoredSkyToolPackage[]> {
+    async listRegistry({ packageKey, forTimeline = false, owner }: { packageKey?: string; forTimeline?: boolean; owner?: string } = {}): Promise<StoredSkyToolPackage[]> {
       const now = Date.now();
       const rows = await db
         .prepare(
@@ -194,9 +194,10 @@ export function skyToolPackageStore(db: Database) {
                  AND (r.expires_at IS NULL OR r.expires_at > ?)
              )
              ${packageKey ? 'AND package_key = ?' : ''}
+             ${owner ? 'AND user_id = ?' : ''}
            ORDER BY published_at DESC ${forTimeline ? '' : 'LIMIT 200'}`,
         )
-        .bind(...(packageKey ? [now, packageKey] : [now]))
+        .bind(now, ...(packageKey ? [packageKey] : []), ...(owner ? [owner] : []))
         .all<{
           packageKey: string;
           manifest: string;

@@ -1,6 +1,10 @@
 ## 2026-12-05
 
 - Noah: 仕事を取ってくる Agent（公開の募集 → 条件 → 提案の下書きで止める。応募・送信はしない）と、受けた仕事を人と端末に分けて回し、1 件ごとの貢献（検証を通った計算・人の工程・紹介・判断）を台帳に残す一周。端末の計算はみんなの計算（#208）の依頼として回し、受けて分けるのは会社で受けてよい根拠（task 156）がある売り場だけ。右上の「…」に「仕事・配給」（仕事に参加する・スマホで参加する・仕事と配給の記録）。配給への反映はしない。`lib/noah-work-share*.ts`・`drizzle/0069_noah_work_share.sql`・`docs/services/noah-work-share.md`（指示書 160 の 4.10、PR 番号は作成後に記入）。
+- NoahのタイムラインのPC表示も、表紙の高さが異なるカードを詰めた一覧に調整。1280pxで5列（task 140、mainへ直接反映）。
+- Noahのスマホ版ホームを縦長カードの2列にし、ホーム・検索・保存を下部に配置。1枚表示は一覧の表示設定から開ける（task 129、mainへ直接反映）。
+- Noahのプロフィールと共有カードの囲みを外し、写真と表紙が続いて見える配置にした（task 150、mainへ直接反映）。
+- `npm run mcp:package:check` を、ZIP の圧縮後のバイトではなく中身（名前・日時・属性・圧縮の種類・ファイルの中身）で比べる形にした（`scripts/package-sky-mcp.py`）。zlib の実装（Mac の zlib・Linux の zlib-ng）で圧縮後のバイトが変わり、どこで作り直しても CI と合わなかったため。ZIP の中身は今の source と一致
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
 - Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
