@@ -103,7 +103,9 @@ void test('profile keeps appearance editing and omits registration and settings'
   assert.ok(page.find('button', 'プロフィールを編集').length);
   assert.equal(page.find('form').length, 0);
   assert.ok(page.find('nav').every(node => node.props['aria-labelledby'] !== 'profile-management'));
-  assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|Agent管理|利用状況・クラウド|端末・接続|過去7日の利用状況/);
+  assert.match(page.text(), /作成したAgent/);
+  assert.ok(page.find('button', 'プロフィールを共有').length);
+  assert.doesNotMatch(page.text(), /プロフィールの管理メニュー|仕事・成果|Agent・ストア|端末・接続|過去7日の利用状況/);
   assert.doesNotMatch(page.text(), /登録情報|操作の設定/);
   assert.ok(page.find('a').every(node => !['/virgo', '#profile-registration'].includes(node.props.href)));
 });
