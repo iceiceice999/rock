@@ -1,3 +1,6 @@
-import { noahResearchCatalog } from '@/lib/noah-research-catalog';
+import { noahResearchCatalog, noahResearchCatalogUnavailable } from '@/lib/noah-research-catalog';
 import { createNoahPublicCatalogApi } from '@/lib/noah-public-catalog-api';
-export const GET = (request: Request) => createNoahPublicCatalogApi(noahResearchCatalog)(request);
+export async function GET(request: Request) {
+  const catalog = await noahResearchCatalog(request).catch(() => null);
+  return catalog ? createNoahPublicCatalogApi(catalog)(request) : noahResearchCatalogUnavailable();
+}
