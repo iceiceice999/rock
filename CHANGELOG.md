@@ -1,5 +1,5 @@
 ## 2026-12-05
-- 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 160 の行を、今の状態に直した（PR 番号は作成後に記入）。
+- 指示書 160（`codex/tasks/160-codex-chat-backlog.md`）に「PR とマージ」の表（15 の節と main の検査の直しの PR・状態）を足し、指示書の CHANGELOG の行の PR 番号（#218）と `codex/tasks/00-index.md` の 160 の行を、今の状態に直した（[PR #242](https://github.com/iceiceice999/rock/pull/242)）。
 - みんなの計算の残りを Codex に渡す文書を足した。iPhone の参加アプリの設計書（コントロールセンターのスイッチ、アプリが前にある間は 3 分さわらなければ電池でも共有、充電中のおさそいの通知、測定を先に）、Codex への指示書（決定の表・止まる条件・順番・報告の型・足りない物の一覧）、計算共有の規約の下書き。本人の 2026-12-05 17:38 の答え（計算枠だけ・同意は規約に含める・0067 の許可・Mac は自社のサイト・Android は APK と Play・iPhone は測定を先に）を 07 と 2 つの設計書に記録。作業票 185〜189 を足し、172・173・174・180〜184 を手順つきに書き直した（docs/noah/compute-pool-iphone-app-20261205.md、docs/noah/compute-pool-codex-playbook-20261205.md、docs/noah/terms-compute-sharing.md、codex/tasks/。コードは変えていない。mainへ直接反映）。
 - Pixel 10のVanadiumで模擬eSIMの専用入口を確認し、端末のCSV計算がMac側と一致して成果と計算枠に反映されることを検証（task 11、mainへ直接反映）。
 
