@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- みんなの計算: ブラウザーで参加した端末を次の参加でも使い、やめても登録と実績が残るようにした（「提供を停止」で終える）。本文が読めない応答は失敗として扱う。task 一覧で2つあった task 156 の行を、新しい状態の1行にまとめた（`components/noah-compute-pool.tsx`・`lib/noah-compute-pool-browser.ts`・`codex/tasks/00-index.md`、[PR #219](https://github.com/iceiceice999/rock/pull/219)）。
 - Noah の願いの入口の task を、157（どこでも自動入力）と番号がぶつかったため 171 に変えた（`codex/tasks/171-noah-wish-home.md`、PR #192）
 - Noahのホームに願いの入口（なにがほしい？）、その場で答える小さなAgent 12個、スマホの全画面の並び、係の顔と性格を追加。設計書とサービス文書を追加（task171、[PR #192](https://github.com/iceiceice999/rock/pull/192)）。
 - task の番号の重なりを直した。Agent のキャラクターを 150 → 170 に変え（150 はプロフィールカード）、`codex/tasks/00-index.md` で 2 行あった 156 の古い行を消した（`codex/tasks/170-noah-agent-characters.md`、PR #215）
