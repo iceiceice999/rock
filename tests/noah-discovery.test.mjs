@@ -442,3 +442,73 @@ void test('discovered candidates use consented public history tags without treat
   const bob=await f.store.list('bob',new URLSearchParams());
   assert.ok(bob.entries.every(e=>!e.reason.includes('利用した')));
 });
+void test('a redirected known candidate is withdrawn instead of stopping the source, and a failure logs only its step and status', async (t) => {
+  const f = fixture(t);
+  f.upstream.ids = [];
+  const key = await f.seed(7, f.time.value - DISCOVERY_FRESH * 10);
+  f.hooks.fetch = async (url) =>
+    url.startsWith('https://huggingface.co/')
+      ? Response.json([])
+      : url.includes('/search/')
+        ? Response.json({ items: [] })
+        : new Response(null, { status: 301, headers: { location: 'https://api.github.com/repositories/7' } });
+  await f.store.sync();
+  const source = f.sql.prepare("SELECT error_code,failure_count FROM noah_discovery_sources WHERE id='github'").get();
+  assert.deepEqual({ ...source }, { error_code: null, failure_count: 0 }, '名前が変わった 1 件で、源全体を止めない');
+  assert.notEqual(f.sql.prepare('SELECT state FROM noah_discovery_candidates WHERE id=?').get(key).state, 'active');
+  const warnings = t.mock.method(console, 'warn', () => {});
+  f.time.value += DISCOVERY_INTERVAL * 2;
+  f.hooks.fetch = async (url) => (url.startsWith('https://huggingface.co/') ? Response.json([]) : new Response(null, { status: 502 }));
+  await f.store.sync();
+  const logged = warnings.mock.calls.map((call) => JSON.parse(call.arguments[0]));
+  assert.deepEqual(logged, [{ event: 'noah_discovery_failure', source: 'github', code: 'unavailable', detail: 'search:502' }]);
+});
+void test('a known candidate failing with a server error is skipped: the source stays healthy, the candidate keeps its version, and the skip is logged', async (t) => {
+  const f = fixture(t);
+  f.upstream.ids = [8];
+  const old = f.time.value - DISCOVERY_FRESH * 10,
+    key = await f.seed(7, old);
+  f.hooks.fetch = async (url) =>
+    url.startsWith('https://huggingface.co/')
+      ? Response.json([])
+      : url.endsWith('/repos/maker/agent7')
+        ? new Response(null, { status: 502 })
+        : url.includes('/search/')
+          ? Response.json({ items: [8].map(repo) })
+          : url.includes('/git/ref/')
+            ? Response.json({ object: { sha: 'a'.repeat(40) } })
+            : Response.json(repo(8));
+  const warnings = t.mock.method(console, 'warn', () => {});
+  assert.equal((await f.store.sync()).github, 'updated');
+  const source = f.sql.prepare("SELECT error_code,failure_count,etag FROM noah_discovery_sources WHERE id='github'").get();
+  assert.deepEqual({ ...source }, { error_code: null, failure_count: 0, etag: null });
+  const kept = f.sql.prepare('SELECT state,revision,checked_at FROM noah_discovery_candidates WHERE id=?').get(key);
+  assert.deepEqual({ ...kept }, { state: 'active', revision: 1, checked_at: old }, '取り下げず、前の版のまま次の回にもう一度確かめる');
+  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM noah_discovery_candidates WHERE repository='maker/agent8' AND state='active'").get().n, 1);
+  const logged = warnings.mock.calls.map((call) => JSON.parse(call.arguments[0]));
+  assert.deepEqual(logged, [{ event: 'noah_discovery_skipped', source: 'github', details: ['detail:502'] }]);
+});
+void test('a manual retry makes only failed, unleased sources due now, and the next sync tries them', async (t) => {
+  const f = fixture(t);
+  f.hooks.fetch = async (url) => (url.startsWith('https://huggingface.co/') ? Response.json([]) : new Response(null, { status: 502 }));
+  await f.store.sync();
+  const failed = f.sql.prepare("SELECT error_code,failure_count,next_run_at FROM noah_discovery_sources WHERE id='github'").get();
+  assert.equal(failed.error_code, 'unavailable');
+  assert.ok(failed.next_run_at > f.time.value);
+  f.hooks.fetch = null;
+  const calls = f.calls.length;
+  assert.equal((await f.store.sync()).github, 'not_due', '手で回さなければ、いつもの backoff を待つ');
+  assert.equal(f.calls.length, calls);
+  // 健康な源（huggingface）と、lease 中の源と、制限（相手の Retry-After を守る）の源には触らない。
+  f.sql.prepare("UPDATE noah_discovery_sources SET lease_until=? WHERE id='github'").run(f.time.value + DISCOVERY_LEASE);
+  assert.equal(await f.store.retryFailed(), 0);
+  f.sql.prepare("UPDATE noah_discovery_sources SET lease_until=0,error_code='rate_limited' WHERE id='github'").run();
+  assert.equal(await f.store.retryFailed(), 0);
+  f.sql.prepare("UPDATE noah_discovery_sources SET error_code='unavailable' WHERE id='github'").run();
+  const healthy = f.sql.prepare("SELECT next_run_at FROM noah_discovery_sources WHERE id='huggingface'").get().next_run_at;
+  assert.equal(await f.store.retryFailed(), 1);
+  assert.equal(f.sql.prepare("SELECT next_run_at FROM noah_discovery_sources WHERE id='huggingface'").get().next_run_at, healthy);
+  assert.equal((await f.store.sync()).github, 'updated');
+  const row = f.sql.prepare("SELECT error_code,failure_count FROM noah_discovery_sources WHERE id='github'").get();
+  assert.deepEqual({ ...row }, { error_code: null, failure_count: 0 });
+});
