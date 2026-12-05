@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import NoahComputeSharingFaq from '@/app/noah/terms/compute-sharing/faq';
+import type { ReactNode } from 'react';
 import WorkspaceShell from './workspace-shell';
 import { useNoahLocale } from './noah-locale';
 import { useSkyServiceStatus } from '@/lib/use-sky-service-status';
@@ -11,8 +10,7 @@ import { NOAH_ASK_LIMITS } from '@/lib/noah-limits';
 import styles from './sky-service-help.module.css';
 
 /** Noah の使い方（/noah/help）。今の Noah の流れ（見つける → 接続 → 頼む → 受け取る）を先に書く。以前からあるツールの説明は、畳んで残す。 */
-export default function SkyServiceHelp() {
-  const pathname = usePathname();
+export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
   const service = useSkyServiceStatus();
   const { t } = useNoahLocale();
   // 外の道具・Agent を提供している方への説明（Noah の巡回と、利用者からの接続）。窓口の宛先が決まるまで、節は出さない（docs/noah/spec-97-launch-ops.md の 5 章）。
@@ -75,7 +73,7 @@ export default function SkyServiceHelp() {
           <ul><li>オンラインで利用します。オフライン実行や接続切れ中の停止完了は保証しません。</li><li>導入候補は、本体を実行できるツール数に含みません。LLMの一覧も接続先の候補です。</li><li>Instagram等の外部投稿・広告・請求には実サービスの接続と個別確認が必要です。ブラウザ簡易版の保存を外部操作の完了にしません。</li><li>実行結果の保存に失敗した場合は、結果を手元へ保存してから履歴を確認してください。結果不明の外部操作は重ねて実行しないでください。</li><li>CSVは1ファイル10MBまで。文章保存は20件まで。外部siには利用上限があります。</li></ul>
         </details>
       </section>
-      {pathname === '/noah/help' && <NoahComputeSharingFaq />}
+      {children}
       <section aria-labelledby="noah-help-mac"><h2 id="noah-help-mac">自分のMacでAgentを動かす</h2><p>Apple Silicon Macを実行先に選ぶ人は、専用のLinux環境を使えます。</p><Link href="/noah/devices#mac">Mac用Noahと導入手順を見る</Link></section>
       <section id="providers" aria-labelledby="noah-help-providers"><h2 id="noah-help-providers">{t('Agentを提供する')}</h2><p>{t('掲載には、作者・版・配布元・ライセンス・権限・料金・扱うデータを書きます。申請しただけで、公開される事はありません。')}</p><p><Link href="/noah/register">{t('掲載申請')}</Link> · <Link href="/noah/publish">SDK・Studio</Link> · <Link href="/noah/sell">{t('販売設定')}</Link></p><p lang="ja">基本登録・接続は0円。Tool売上のNoah手数料は10%。外部決済・API・モデル・cloudの費用は別です。決済の接続待ちでは購入・販売できません。</p></section>
       <section id="bot" className={styles.notice} aria-labelledby="noah-help-bot" hidden={!bot.shown}>
