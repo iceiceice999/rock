@@ -62,7 +62,7 @@ async function entryId(contestId: string, owner: string, packageKey: string, ver
 function cleanText(value: unknown, min: number, max: number, label: string) {
   if (typeof value !== 'string') throw new NoahAgentError(`${label}を確認してください。`);
   const text = value.trim();
-  if (text.length < min || text.length > max || [...text].some(character => character.charCodeAt(0) < 32 && character !== '\n'))
+  if (text.length < min || text.length > max || Array.from(text).some(character => character.charCodeAt(0) < 32 && character !== '\n'))
     throw new NoahAgentError(`${label}を${min}〜${max}文字で入力してください。`);
   return text;
 }

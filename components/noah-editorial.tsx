@@ -131,6 +131,12 @@ export function NoahBlogArticle({ article }: { article: NoahArticle }) {
 
 type ContestLive = { entries: NoahPublicContestEntry[]; results: NoahPublicContestEntry[]; stats: { entries: number; authors: number; winners: number; measuredAt: string }; own: NoahContestEntry[] | null; ownerScope: string | null; eligibleAgents: NoahContestEligibleAgent[] | null };
 
+async function loadContestLive(slug: string, signal?: AbortSignal): Promise<ContestLive> {
+  const response = await fetch(`/api/noah/contests/${slug}`, { cache: 'no-store', signal });
+  if (!response.ok) throw new Error('load');
+  return response.json();
+}
+
 function ContestEntryForm({ contest }: { contest: NoahContest }) {
   const { locale } = useNoahLocale();
   const [live, setLive] = useState<ContestLive | null>(null), [selected, setSelected] = useState(''), [duration, setDuration] = useState('6');
@@ -138,12 +144,20 @@ function ContestEntryForm({ contest }: { contest: NoahContest }) {
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const selectedAgent = useMemo(() => live?.eligibleAgents?.find(agent => agent.packageKey === selected) ?? null, [live, selected]);
   async function reload() {
-    const response = await fetch(`/api/noah/contests/${contest.slug}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error('load');
-    const next = await response.json() as ContestLive; setLive(next); setSelected(current => current || next.eligibleAgents?.[0]?.packageKey || '');
+    setLive(await loadContestLive(contest.slug));
   }
-  useEffect(() => { void reload().catch(() => setMessage(locale === 'ja' ? '応募できるAgentを読み込めませんでした。' : 'Could not load eligible Agents.')); }, [contest.slug, locale]);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadContestLive(contest.slug, controller.signal).then(next => {
+      if (controller.signal.aborted) return;
+      setLive(next);
+      setSelected(current => current || next.eligibleAgents?.[0]?.packageKey || '');
+    }).catch(() => {
+      if (!controller.signal.aborted) setMessage(locale === 'ja' ? '応募できるAgentを読み込めませんでした。' : 'Could not load eligible Agents.');
+    });
+    return () => controller.abort();
+  }, [contest.slug, locale]);
+  async function submit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!live?.ownerScope || !selectedAgent || !confirmed) return;
     setBusy(true); setMessage('');
@@ -180,7 +194,7 @@ function ContestEntryForm({ contest }: { contest: NoahContest }) {
       <label className={styles.checkLine}><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.currentTarget.checked)} required disabled={busy}/><span>{locale === 'ja' ? `規約 ${contest.rulesVersion}、動画の掲載権、対象Agent版を確認しました。` : `I confirmed rules ${contest.rulesVersion}, media rights, and the Agent version.`}</span></label>
       <button type="submit" disabled={busy || !selectedAgent || !confirmed}>{busy ? (locale === 'ja' ? '保存中…' : 'Saving…') : (locale === 'ja' ? '応募する' : 'Submit entry')}</button>
     </form> : <div className={styles.truthfulEmpty}><strong>{locale === 'ja' ? '応募できる公開版がありません。' : 'No eligible public version.'}</strong>{locale === 'ja' ? '本人所有・審査済み・公開中で、動画表紙のあるAgent版だけを選べます。' : 'Only an owned, verified, published Agent version with a video cover is eligible.'}</div>}
-    {message && <p role="status">{message}</p>}
+    {message && <output>{message}</output>}
     {live.own?.length ? <div className={styles.ownEntries}><h4>{locale === 'ja' ? '自分の応募' : 'Your entries'}</h4>{live.own.map(entry => <div key={entry.id}><span><strong>{entry.agentName}</strong> · v{entry.agentVersion} · {entry.state}</span>{!['withdrawn', 'winner', 'rejected'].includes(entry.state) && <button type="button" onClick={() => withdraw(entry)} disabled={busy}>{locale === 'ja' ? '取り下げ' : 'Withdraw'}</button>}</div>)}</div> : null}
   </div>;
 }
@@ -196,7 +210,7 @@ function ContestLivePanel({ contest, view }: { contest: NoahContest; view: 'subm
     return () => controller.abort();
   }, [contest.slug]);
   if (error) return <div className={styles.truthfulEmpty}><strong>{locale === 'ja' ? '記録を読み込めませんでした。' : 'Could not load records.'}</strong>{locale === 'ja' ? '公開済みの内容を残したまま、ページを読み直してください。' : 'Reload the page; no existing records have been changed.'}</div>;
-  if (!data) return <p role="status">{locale === 'ja' ? '記録を読み込んでいます…' : 'Loading records…'}</p>;
+  if (!data) return <output>{locale === 'ja' ? '記録を読み込んでいます…' : 'Loading records…'}</output>;
   const rows = view === 'winners' ? data.results : data.entries;
   return <>
     {rows.length ? <div className={styles.liveList}>{rows.map(entry => <article className={styles.submissionCard} key={entry.id}>

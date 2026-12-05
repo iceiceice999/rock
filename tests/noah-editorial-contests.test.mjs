@@ -32,8 +32,8 @@ function fixture(t) {
 }
 
 function input(f, overrides = {}) { return { packageKey: f.packageKey, agentVersion: '1.0.0', manifestSha256: f.manifestSha256, demoDurationSeconds: 6, description: '入力、操作、確認できる出力を一つの短い動画で示します。', rulesVersion: 'fixture-v1', idempotencyKey: crypto.randomUUID(), ...overrides }; }
-async function request(body, owner = 'alice', headers = {}, method = 'POST') {
-  return new Request('https://noah.example/api/noah/contests/fixture-five-second-demo', { method, headers: { origin: 'https://noah.example', 'content-type': 'application/json', 'test-owner': owner, 'x-rock-owner-scope': await ownerScopeFor(owner), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+async function request(body, owner = 'alice', headers = {}) {
+  return new Request('https://noah.example/api/noah/contests/fixture-five-second-demo', { method: 'POST', headers: { origin: 'https://noah.example', 'content-type': 'application/json', 'test-owner': owner, 'x-rock-owner-scope': await ownerScopeFor(owner), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
 }
 
 void test('public editorial data publishes substantive records but keeps unverified creator stories and contest claims empty', () => {

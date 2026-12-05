@@ -51,17 +51,17 @@
 .agentShelf[data-portrait] .agentRow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .agentRow article { min-width: 0; }
 .agentRow a { display: block; color: inherit; text-decoration: none; }
-.agentMedia { display: block; aspect-ratio: 16/9; overflow: hidden; border: 1px solid #242424; border-radius: 15px; background: #141414; }
+.agentMedia { position: relative; display: block; aspect-ratio: 16/9; overflow: hidden; border: 1px solid #242424; border-radius: 15px; background: #141414; }
 .agentShelf[data-portrait] .agentMedia { aspect-ratio: 9/16; }
 .agentMedia > :global(*) { width: 100%; height: 100%; }
 .agentRow strong, .agentRow small { display: block; overflow: hidden; text-overflow: ellipsis; }
 .agentRow strong { margin-top: 10px; font-size: 16px; white-space: nowrap; }
 .agentRow small { color: #929292; font-size: 13px; white-space: nowrap; }
 @media (max-width: 600px) {
-  .storefront { padding-top: 4px; padding-bottom: 42px; }
+  .storefront { width: auto; margin-inline: 12px; padding-top: 4px; padding-bottom: 42px; }
   .hero { margin-bottom: 36px; }
   .railControls { display: none; }
-  .guideRail { gap: 12px; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .guideRail { gap: 12px; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
   .guideCard { flex-basis: 312px; }
   .guideCard h2 { font-size: 16px; }
   .pricing { min-height: 216px; margin-bottom: 46px; padding: 26px 16px; border-radius: 18px; }

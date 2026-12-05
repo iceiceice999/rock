@@ -190,6 +190,7 @@
 .gridSearch:focus-within { border-color: #a94b0a; background: var(--noah-theme-panel, #fff); }
 .gridSearch svg { flex-shrink: 0; color: var(--noah-theme-muted, #71717a); }
 .gridSearch input {
+  min-height: 44px;
   width: 100%;
   min-width: 0;
   padding: 8px 0;

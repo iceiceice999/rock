@@ -100,7 +100,7 @@ export function noahArticleMinutes(article: NoahArticle, locale: 'ja' | 'en' = '
   const content = [article.title[locale], article.summary[locale], ...article.sections.flatMap(section => [
     section.title[locale], ...section.paragraphs.map(value => value[locale]), ...(section.steps ?? []).map(value => value[locale]), section.prompt?.[locale] ?? '',
   ])].join(' ');
-  const units = locale === 'ja' ? [...content.replace(/\s/gu, '')].length : content.trim().split(/\s+/u).length;
+  const units = locale === 'ja' ? Array.from(new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(content.replace(/\s/gu, ''))).length : content.trim().split(/\s+/u).length;
   return Math.max(2, Math.ceil(units / (locale === 'ja' ? 450 : 220)));
 }
 
