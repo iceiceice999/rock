@@ -64,7 +64,8 @@ export function NoahExplanationSection({ explanation, summary, summaryJa, connec
 /**
  * 棚のカードの説明。
  * - familyId がある時: 棚のカードから開いた Agent の詳細の中に、そのカードの図を出す（図が返った時だけ）。
- * - familyId が無い時: パッケージの中の画面（/noah/ready/agent?id=pkg:…。components/noah-package-page.tsx。task 126 の 3.2）。
+ * - familyId が無い時: パッケージの中の画面（/noah/ready/agent?id=pkg:…）。中身は components/noah-package-page.tsx（task 126 の 3.2）、
+ *   「このパッケージを始める」と進み具合を足した物が components/noah-package-screen.tsx（3.3）。
  *   頁（app/noah/ready/agent/page.tsx）は、試行の経路の札（main の #221）と、開いた事の数えと一緒に、これを出す。
  */
 export function NoahPackageExplanation({ id, familyId, tool }: { id: string; familyId?: string; tool?: string | null }) {
@@ -80,7 +81,7 @@ function NoahPackageRoute({ id }: { id: string }) {
   const [loaded, setLoaded] = useState<{ Screen: ComponentType<{ id: string }> } | 'failed' | null>(null);
   useEffect(() => {
     let live = true;
-    import('./noah-package-page').then((imported) => { if (live) setLoaded({ Screen: imported.default }); }, () => { if (live) setLoaded('failed'); });
+    import('./noah-package-screen').then((imported) => { if (live) setLoaded({ Screen: imported.default }); }, () => { if (live) setLoaded('failed'); });
     return () => { live = false; };
   }, []);
   if (loaded === 'failed') return <main className={styles.page}><p role="alert">{t('読み込めませんでした。再読込してください。')}</p></main>;

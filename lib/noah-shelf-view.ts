@@ -59,6 +59,8 @@ export type NoahShelfCardStep = {
   consumes: NoahMaterial[];
   produces: NoahMaterial;
   press: 'start' | 'confirm' | 'person' | null;
+  /** 次の候補（カードに書いてある時だけ。task 126 の 3.3）。同じ Agent を 2 回試してだめな時に、この順で替える。 */
+  alternates?: { id: string; name: string }[];
 };
 
 /** ホームの最初の列と、パッケージの中の画面の文（task 126 の 3.2）。 */
@@ -83,6 +85,40 @@ export const NOAH_PACKAGE_TEXT = {
   rowLabel: '棚のパッケージ',
   previous: '前へ',
   next: '次へ',
+} as const;
+
+/** パッケージを動かす所の文（task 126 の 3.3。components/noah-package-run.tsx）。 */
+export const NOAH_PACKAGE_RUN_TEXT = {
+  title: 'このパッケージを始める',
+  lead: '最初の Agent へ送る物を入れて「頼む」を押すと、役割の順に、最後の工程まで続けて頼みます。前の工程の成果は、上に書いた形で次の Agent へ送ります。',
+  draft: '下書きです（運営だけに見えています）。1 回動かして最後の成果まで返ったら、運営の画面で「確かめた」を押せます。',
+  needs: 'まず、この Agent につないでください。つないだら、この画面へ戻ると始められます。',
+  connect: 'つなぐ',
+  loading: '読み込んでいます…',
+  unavailable: '今は、ここから始められません。少し待ってから、読み直してください。',
+  reload: '読み直す',
+  stalled: '進み具合を読めませんでした。少し待ってから、読み直してください。',
+  progress: '進み具合',
+  run: { running: '動いています', waiting: 'あなたの番です', succeeded: '最後の成果まで返りました', failed: '途中で止まりました', stopped: '止めました' },
+  step: { pending: 'まだです', running: '動いています', waiting: 'あなたの番です', succeeded: '済みました', failed: 'できませんでした' },
+  sent: '送った物',
+  open: '成果を開く',
+  final: '最後の成果を開く',
+  attempts: (count: number) => `${count} 回頼みました`,
+  switched: (name: string) => `次の候補の ${name} に替えました`,
+  willSend: '送る物',
+  confirm: '確かめて進める',
+  confirmLead: 'この道具は、読み取りだけと宣言していません。送る物を確かめてから押してください。',
+  input: '送る物を入れてください',
+  retry: 'もう一度頼む',
+  next: '次の候補に替える',
+  done: '済んだ',
+  stop: '止める',
+  again: 'もう一度始める',
+  usage: (calls: number) => `相手の道具を呼んだ回数 ${calls} 回・費用 0 円`,
+  leave: 'この画面を閉じても、今の工程は最後まで進みます。次の工程は、この画面を開いた時に続きます。',
+  yourTurn: '（あなたの番）',
+  alternates: '次の候補（2 回だめな時に替える）',
 } as const;
 
 /** パッケージの中の画面（/noah/ready/agent が、ID が pkg: の時に開く）。pos は、棚で出した位置（開いた事を数える）。 */

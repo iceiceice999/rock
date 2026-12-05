@@ -65,7 +65,8 @@ export function createNoahShelfApi(deps: ShelfApiDependencies) {
         if (id !== null) {
           // パッケージの中（task 126 の 3.2）: 棚が見える人には、役割ごとの Agent と順番・人が押す所・各 Agent へ送る物を返す（運営の言葉と、カードの工程だけ）。
           // 札から作る図（explanation）は、今まで通り、審査者か、切り替え NOAH_EXPLAIN_PUBLIC が開いている時だけ（task 128 の点検の前は出さない）。
-          const view = await store.packageView(idOf(id));
+          // 審査者には、運営が確かめる前の下書きも返す（パッケージの中で 1 回動かして、確かめるため。task 126 の 3.3）。
+          const view = reviewer ? (await store.runnable(idOf(id), true)) ?? (await store.packageView(idOf(id))) : await store.packageView(idOf(id));
           const target = view?.pkg.steps.find((step) => step.ref.kind === 'family')?.ref;
           if (!view || target?.kind !== 'family') return json({ error: 'カードが見つかりません。' }, 404);
           const { pkg, steps } = view;
@@ -76,7 +77,7 @@ export function createNoahShelfApi(deps: ShelfApiDependencies) {
           } : explanation;
           return json({
             id, title: pkg.title, summary: pkg.promise, give: pkg.give, get: pkg.get, shelf: pkg.shelf, steps, familyId: target.familyId, tool: target.tool,
-            ...(display ? { explanation: display } : {}),
+            ...(pkg.status === 'draft' ? { draft: true } : {}), ...(display ? { explanation: display } : {}),
           });
         }
         const listed = await store.list({ owner, byEvidence: options.byEvidence, seen: deps.shelfFlags.seen });
