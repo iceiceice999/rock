@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, noahCloudDigest } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudDigest } from '../lib/noah-cloud-contract.ts';
 import { noahManagedWorkDetail } from '../lib/noah-managed-work.ts';
 
 const op = { name: 'read_graph', ok: true, inputSha256: '1'.repeat(64), resultSha256: '2'.repeat(64) };
@@ -76,4 +76,23 @@ void test('only received Eve designs establish zero tools and model use in the c
   assert.equal(earlier.tool, NOAH_CLOUD_PROFILES.hermes.name);
   assert.equal(earlier.usageReceipt.agentVersion, NOAH_CLOUD_PROFILES.hermes.version);
   assert.equal(earlier.usageReceipt.model, undefined);
+});
+
+void test('a personal text receipt identifies the authored Agent and reports zero tools only for received text', async () => {
+  const work = await workWithManifest('hermes');
+  work.title = '校正担当';
+  const r = work.noahRemote;
+  r.cloud = { ...r.cloud, files: [], reportedModelCalls: 1, personalAgentId: crypto.randomUUID(), runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL };
+  r.modelCalls = 1;
+  r.toolCalls = 0;
+  r.result = { text: '校正した本文', attachments: 0, truncated: false };
+  const saved = await noahManagedWorkDetail(work);
+  assert.equal(saved.tool, work.title);
+  assert.equal(saved.usageReceipt.model, NOAH_CLOUD_MODEL);
+  assert.equal(saved.usageReceipt.agentVersion, null);
+  assert.equal(saved.usageReceipt.metrics.toolCalls, 0);
+  for (const change of [{ result: undefined }, { toolCalls: 1 }, { state: 'failed' }, { modelCalls: 0 },
+    { cloud: { ...r.cloud, personalAgentId: undefined } }, { cloud: { ...r.cloud, files: [{}] } }]) {
+    assert.equal((await noahManagedWorkDetail({ ...work, noahRemote: { ...r, ...change } })).usageReceipt.metrics.toolCalls, null);
+  }
 });
