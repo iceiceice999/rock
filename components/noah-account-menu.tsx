@@ -59,7 +59,15 @@ export function NoahAccountMenu({ profileHref, pathname, children }: {
   const when = state?.status === 'ready' ? { now: state.checkedAt } : undefined;
   const summary = primary && when ? noahAllowanceSummary(primary, t, locale, when) : null;
   const reset = primary && when ? noahAllowanceReset(primary, t, locale, when) : null;
-  const close = () => panel.current?.hidePopover();
+  useEffect(() => {
+    const menu = panel.current;
+    if (!menu) return;
+    const closeOnLink = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href]')) menu.hidePopover();
+    };
+    menu.addEventListener('click', closeOnLink);
+    return () => menu.removeEventListener('click', closeOnLink);
+  }, []);
 
   return <>
     <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
@@ -69,7 +77,7 @@ export function NoahAccountMenu({ profileHref, pathname, children }: {
     </button>
     <div ref={panel} id={menuId} popover="auto" className={styles.gridMenuPanel}
       aria-label={t('アカウントメニュー')}>
-      <Link href={profileHref} prefetch={false} className={styles.accountIdentity} onClick={close}>
+      <Link href={profileHref} prefetch={false} className={styles.accountIdentity}>
         <AccountPhoto src={image} companion={isCompanion} />
         <span>
           {profile?.displayName && <strong dir="auto">{profile.displayName}</strong>}
@@ -77,16 +85,14 @@ export function NoahAccountMenu({ profileHref, pathname, children }: {
         </span>
         <ChevronRight size={17} aria-hidden="true" />
       </Link>
-      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.accountUsage} onClick={close}>
+      <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.accountUsage}>
         <span>
           <strong>{summary ?? t('利用状況')}</strong>
           {reset && <small>{reset}</small>}
         </span>
         <ChevronRight size={17} aria-hidden="true" />
       </Link>
-      <nav aria-label={t('メインメニュー')} onClick={event => {
-        if (event.target instanceof Element && event.target.closest('a[href]')) close();
-      }}>{children}</nav>
+      <nav aria-label={t('メインメニュー')}>{children}</nav>
       <label className={styles.accountLanguage}>
         <Languages size={19} aria-hidden="true" />
         <span>{t('言語')}</span>
