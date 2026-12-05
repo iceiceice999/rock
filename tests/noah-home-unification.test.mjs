@@ -94,15 +94,18 @@ void test('public menu has one home entry and no separate discovery or timeline 
   assert.ok(shell.find('input').every(node=>node.props.defaultValue==='資料'));
 });
 
-void test('owner and public profiles omit header search on all viewport sizes', () => {
+void test('header search is available only on Noah home', () => {
   for (const [pathname, search, searchExpected] of [
     ['/aries', '', false],
     ['/noah/manage/cloud', '?view=profile', false],
     ['/noah/u/fixture-profile', '', false],
     ['/noah/public/profile', '', false],
-    ['/noah/manage/cloud', '?view=usage', true],
-    ['/noah/manage/cloud', '', true],
+    ['/noah/manage/cloud', '?view=usage', false],
+    ['/noah/manage/cloud', '', false],
+    ['/noah/manage/connections', '', false],
+    ['/noah/discover/agent', '?id=fixture', false],
     ['/noah', '', true],
+    ['/noah/public', '', true],
   ]) {
     const ui = screen({ search, modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface } });
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });

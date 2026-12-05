@@ -22,14 +22,28 @@ void test('one directory includes the full old catalog and models; only reviewed
   const oldest=item(), newest=item('Memo Agent',200), revoked={...item('Revoked'),status:'revoked'}, expired={...item('Expired'),installable:false};
   const rows = await mergeNoahMarketplaceDirectory([], [oldest,revoked,newest,expired]);
   assert.equal(rows.length,catalog.length+skyAiMarketplaceEntries.length+1);
-  assert.equal(rows.filter(row=>row.card.marketplace.kind==='package').length,1);
+  assert.equal(rows.filter(row=>row.card.marketplace?.kind==='package').length,1);
   const found=selectNoahDirectory(rows,'','Memo Agent');
   assert.equal(found.length,1);assert.equal(found[0].card.marketplace.key,newest.packageKey);
   assert.equal(noahCardHref(found[0].card),'/noah?package=memo-agent%40200');
   const selected = new URL(noahCardHref(found[0].card,{q:'Memo',collectionTopic:'work'}),'https://avoado.si');
   assert.equal(selected.searchParams.get('q'),'Memo');assert.equal(selected.searchParams.get('collectionTopic'),'work');
   assert.ok(rows.every(row=>row.families.length===0 && row.card.oneTap===false));
-  assert.ok(rows.filter(row=>row.card.marketplace.kind==='tool').every(row=>noahCardHref(row.card).startsWith('/noah/tools/')));
+  assert.ok(rows.filter(row=>row.card.marketplace?.kind==='tool').every(row=>noahCardHref(row.card).startsWith('/noah/tools/')));
+});
+void test('the three Mr. tools enter the ordinary external Agent search once per tool', async () => {
+  const rows = await mergeNoahMarketplaceDirectory([], []);
+  for (const id of ['coconala', 'mr-citations', 'mr-free-article']) {
+    const tool = catalog.find(tool => tool.id === id);
+    const cards = selectNoahDirectory(rows, 'github', tool.name)
+      .filter(row => row.card.id === `market:tool:${id}`).map(row => row.card);
+    assert.equal(cards.length, 1, id);
+    const [card] = cards;
+    assert.equal(card.external, true);
+    assert.equal(card.provider, 'Mr.');
+    assert.equal(card.marketplace, undefined);
+    assert.equal(noahCardHref(card), `/noah/discover/agent?id=market%3Atool%3A${id}`);
+  }
 });
 void test('exact single distribution merges purchase into one existing card without losing saves or identity', async () => {
   const id=await noahCardIdentity(source,''), original={families:['family'],observedAt:50,card:{id:'family',feedbackId:id,name:'Memo',provider:'Collector',summary:'existing',summaryJa:'古い説明',pin:{title:'古い題'},pinVideo:{url:'/old.mp4'},savedIn:['board'],topic:'work',shape:0}};
@@ -44,7 +58,7 @@ void test('exact single distribution merges purchase into one existing card with
   assert.equal(row.card.pin, undefined);
   assert.equal(row.card.pinVideo, undefined);
   assert.equal(row.card.summaryJa, undefined);
-  assert.equal(rows.filter(row=>row.card.marketplace.kind==='package').length,1);
+  assert.equal(rows.filter(row=>row.card.marketplace?.kind==='package').length,1);
   assert.equal(original.card.marketplace,undefined,'input is not mutated');
   const shared=await mergeNoahMarketplaceDirectory([original],[item(),item('Other Agent')]);
   assert.equal(shared.filter(row=>row.card.marketplace?.kind==='package').length,2,'shared repository cannot collapse distinct tools');

@@ -68,9 +68,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const gridHome = isTimeline;
-  const profilePage = pathname === '/aries' || pathname === `${base}/profile`
-    || pathname.startsWith('/noah/u/')
-    || (pathname === '/noah/manage/cloud' && searchParams.get('view') === 'profile');
   const publicStore = effectiveMode === 'public';
   const brandName = publicStore ? 'Nöah' : 'Noah';
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
@@ -105,7 +102,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         </>}
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
-  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。ほかの画面では、今までどおり Enter で探す。
+  // ホームでは、打っている途中の語で一覧をその場で絞る（日本語の変換の途中は待つ）。
   function liveSearch(value: string, composing: boolean) {
     if (!gridHome || composing || typeof window.setTimeout !== 'function') return;
     window.clearTimeout(liveSearchTimer.current);
@@ -136,10 +133,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
     <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined}>
+      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-detail-header={!gridHome || undefined}>
         <Link href={base} className={styles.gridBrand} aria-label={brandName} onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>{brandName}</strong></Link>
-        {!profilePage && <search className={styles.gridSearchSlot}>{searchForm}</search>}
-        {publicStore && !profilePage && <>
+        {gridHome && <search className={styles.gridSearchSlot}>{searchForm}</search>}
+        {publicStore && gridHome && <>
           <button type="button" className={styles.mobileStoreSearch} aria-label={t('Agentを探す')} popoverTarget={storeSearchId}><Search size={21}/></button>
           <search popover="auto" id={storeSearchId} className={styles.storeSearchPanel}>{searchForm}</search>
         </>}

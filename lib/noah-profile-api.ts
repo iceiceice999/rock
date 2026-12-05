@@ -1,4 +1,4 @@
-import { noahTimelineToolIds } from './catalog.ts';
+import { NOAH_EXTERNAL_TOOL_IDS } from './noah-page-routes.ts';
 import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_MAX_DOCUMENT, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -109,7 +109,7 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
       if(input.action==='deleteDocument')profile=await deps.store.removeDocument(user,revision,String(input.id));
       else profile=await deps.store.change(user,revision,p=>{
         if (input.action === 'portfolioTool') {
-          const id = noahTimelineToolIds.find(tool => tool === input.id);
+          const id = NOAH_EXTERNAL_TOOL_IDS.find(tool => tool === input.id);
           if (!id || typeof input.included !== 'boolean') throw new NoahAgentError('操作を確認してください。');
           const tools = (p.portfolioTools ?? []).filter(tool => tool !== id);
           return { ...p, portfolioTools: input.included ? [...tools, id] : tools };
