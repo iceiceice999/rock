@@ -51,22 +51,30 @@ export function noahCloudSupported(mode?: string): readonly NoahCloudProfile[] {
  * 1 人の 1 日は ownerDailyNeurons まで（ふつうの依頼で 7〜10 件）。件数の上限は、安全のための 2 つ目の柵として残す。
  */
 export const NOAH_FREE_CLOUD_LIMITS = Object.freeze({ dailyJobs: 60, ownerDailyJobs: 12, modelCalls: 4, outputTokens: 1024, modelInputBytes: 32768, dailyNeurons: 8000, ownerDailyNeurons: 2400, jobNeurons: 1200 });
-/** gpt-oss-20b の neuron（100 万トークンあたり）。https://developers.cloudflare.com/workers-ai/platform/pricing/ （2026-11-24 に確かめた） */
+export const NOAH_CLOUD_MODEL = '@cf/openai/gpt-oss-20b';
+export const NOAH_CLOUD_REASONING_MODEL = '@cf/openai/gpt-oss-120b';
+export type NoahPersonalModel = typeof NOAH_CLOUD_MODEL | typeof NOAH_CLOUD_REASONING_MODEL;
+export function isNoahPersonalModel(model: unknown): model is NoahPersonalModel {
+  return model === NOAH_CLOUD_MODEL || model === NOAH_CLOUD_REASONING_MODEL;
+}
+/** モデル別の neuron（100 万トークンあたり）。https://developers.cloudflare.com/workers-ai/platform/pricing/ */
 export const NOAH_CLOUD_NEURONS = Object.freeze({ inputPerMillion: 18182, outputPerMillion: 27273, usdPerThousand: 0.011 });
+const reasoningNeurons = { inputPerMillion: 31818, outputPerMillion: 68182 };
 /** 使ったトークンの neuron（切り上げ）。 */
-export function noahCloudNeurons(inputTokens: number, outputTokens: number): number {
+export function noahCloudNeurons(inputTokens: number, outputTokens: number, model: NoahPersonalModel = NOAH_CLOUD_MODEL): number {
   const input = Number.isFinite(inputTokens) && inputTokens > 0 ? inputTokens : 0, output = Number.isFinite(outputTokens) && outputTokens > 0 ? outputTokens : 0;
-  return Math.ceil((input * NOAH_CLOUD_NEURONS.inputPerMillion + output * NOAH_CLOUD_NEURONS.outputPerMillion) / 1e6);
+  const rate = model === NOAH_CLOUD_REASONING_MODEL ? reasoningNeurons : NOAH_CLOUD_NEURONS;
+  return Math.ceil((input * rate.inputPerMillion + output * rate.outputPerMillion) / 1e6);
 }
 /** モデルを呼ぶ前の、その 1 回の最大の neuron（トークンは 1 バイト以上なので、入力のバイト数を上限にする）。 */
-export const noahCloudCallNeuronsCap = (inputBytes: number, maxOutputTokens: number) => noahCloudNeurons(inputBytes, maxOutputTokens);
+export const noahCloudCallNeuronsCap = (inputBytes: number, maxOutputTokens: number, model?: NoahPersonalModel) => noahCloudNeurons(inputBytes, maxOutputTokens, model);
 /** モデルの応答の usage から、使ったトークンを読む。無い・おかしい時は、呼ぶ前の上限で数える（少なく数えない）。 */
-export function noahCloudReplyUsage(reply: unknown, inputBytes: number, maxOutputTokens: number): { inputTokens: number; outputTokens: number; neurons: number } {
+export function noahCloudReplyUsage(reply: unknown, inputBytes: number, maxOutputTokens: number, model?: NoahPersonalModel): { inputTokens: number; outputTokens: number; neurons: number } {
   const usage = (reply as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } } | null)?.usage;
   const ok = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
   const inputTokens = ok(usage?.prompt_tokens) ? usage.prompt_tokens : inputBytes;
   const outputTokens = ok(usage?.completion_tokens) ? usage.completion_tokens : maxOutputTokens;
-  return { inputTokens, outputTokens, neurons: noahCloudNeurons(inputTokens, outputTokens) };
+  return { inputTokens, outputTokens, neurons: noahCloudNeurons(inputTokens, outputTokens, model) };
 }
 /** 1 日の neuron の上限（環境変数で下げるだけ。上げる事はできない）。 */
 export function noahCloudDailyNeurons(configured: unknown): number {
@@ -76,7 +84,6 @@ export function noahCloudDailyNeurons(configured: unknown): number {
 /** 無料の割当が戻る時刻（次の UTC 0 時）を、日本時間の「何時」で言う。 */
 export const NOAH_CLOUD_RESET_TEXT = '日本時間の朝 9 時';
 export const NOAH_CLOUD_LIMITS = Object.freeze({ seconds: 240, modelCalls: 8, promptBytes: 12000, outputBytes: 131072, modelInputBytes: 131072, outputTokens: 2048, files: 12, fileBytes: 32768, totalFileBytes: 65536, dailyJobs: 50, ownerDailyJobs: 10, concurrent: 2 });
-export const NOAH_CLOUD_MODEL = '@cf/openai/gpt-oss-20b';
 export function noahCloudProfile(repository: string): NoahCloudProfile | null {
   const normalized = repository.replace(/\.git\/?$/, '').replace(/\/$/, '').toLowerCase();
   return (Object.keys(NOAH_CLOUD_PROFILES) as NoahCloudProfile[]).find(key => {
@@ -92,7 +99,7 @@ export async function noahPersonalCloudProject(id: string) {
   return 'project-' + await noahCloudDigest('noah-personal-v1:' + id);
 }
 export type NoahCloudResult = { text: string; files: NoahCloudFile[]; exitCode: number; calls: number; operationCount?: 0 };
-export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; purpose?: typeof NOAH_EVE_ADVICE_PURPOSE | typeof NOAH_PERSONAL_TEXT_PURPOSE; model?: typeof NOAH_CLOUD_MODEL; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; activeMs?: number; result?: NoahCloudResult; error?: string; calls: number; usage?: NoahCloudUsage };
+export type NoahCloudJob = { id: string; profile: NoahCloudProfile; version: string; distribution: string; purpose?: typeof NOAH_EVE_ADVICE_PURPOSE | typeof NOAH_PERSONAL_TEXT_PURPOSE; model?: NoahPersonalModel; mode: 'probe' | 'run'; state: 'queued' | 'running' | 'returned' | 'failed' | 'cancelled' | 'unknown'; createdAt: number; deadlineAt: number; completedAt?: number; activeMs?: number; result?: NoahCloudResult; error?: string; calls: number; usage?: NoahCloudUsage };
 /** 1 件で使ったモデルの量（無料のクラウドで数える。有料の Containers 版はまだ数えない）。 */
 export type NoahCloudUsage = { inputTokens: number; outputTokens: number; neurons: number };
 /** 実行器から届いた usage を確かめる（おかしければ null。結果そのものは捨てない）。 */

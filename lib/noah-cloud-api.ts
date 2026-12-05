@@ -1,7 +1,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
-import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile } from './noah-cloud-contract.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { createNoahRemoteWork, finishNoahRemoteWork, startNoahRemoteWork, noahCloudWorkView as view } from './noah-remote-work.ts';
 import { legacyPersonalHermesPrompt, personalAgents, personalWorkPrompt, personalWorks } from './noah-personal-agents.ts';
@@ -48,7 +48,7 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
     const cloud = work.noahRemote.cloud;
     if (remote.purpose !== cloud.runtimePurpose) throw new NoahAgentError('依頼の実行方式が一致しません。', 502);
-    if (cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && (!cloud.personalAgentId || cloud.runtimeModel !== NOAH_CLOUD_MODEL || remote.model !== cloud.runtimeModel)) throw new NoahAgentError('依頼の実行モデルが一致しません。', 502);
+    if (cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && (!cloud.personalAgentId || !isNoahPersonalModel(cloud.runtimeModel) || remote.model !== cloud.runtimeModel)) throw new NoahAgentError('依頼の実行モデルが一致しません。', 502);
   if (Number.isSafeInteger(remote.activeMs) && ['returned', 'failed', 'cancelled'].includes(remote.state)) {
     // Worker receipts are server-authenticated. Failure to settle must not
     // prevent a seller from reading their result; the callback retries.
@@ -208,7 +208,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
-          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}) } };
+          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}) } };
           work = await jobs.create(owner, created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
         }

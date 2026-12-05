@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="si.avoado.noah.autofill.test" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35"/>
+    <application android:allowBackup="false" android:label="Noah 入力試験"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".RegistrationActivity" android:exported="true"/>
+    </application>
+</manifest>

@@ -17,6 +17,8 @@ import { NOAH_WISH_MESSAGES } from './noah-i18n-wish.ts';
 import { NOAH_NAVIGATION_MESSAGES } from './noah-i18n-navigation.ts';
 import { NOAH_ENTRANCE_MESSAGES } from './noah-i18n-entrance.ts';
 import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
+import { NOAH_USAGE_DASHBOARD_MESSAGES } from './noah-i18n-usage-dashboard.ts';
+import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
@@ -65,6 +67,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
   ...NOAH_USAGE_MESSAGES,
+  ...NOAH_MANAGEMENT_MESSAGES,
+  ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
   'プロフィール': ['Profile', '个人资料', '프로필', 'Perfil', 'الملف الشخصي'],

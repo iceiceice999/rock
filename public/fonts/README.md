@@ -5,3 +5,5 @@ The supplied TTF is instantiated at weight 400 from NotoSansJP[wght].ttf using f
 DotGothic16 is distributed under the SIL Open Font License; see OFL-DotGothic16.txt.
 Source: https://github.com/google/fonts/tree/main/ofl/dotgothic16
 noah-dotgothic16-subset.woff2 keeps only the glyphs the Noah loading game uses (kana, ASCII, Latin-1, the kanji in its messages), cut with fontTools pyftsubset. It is used by components/noah-tiger-game.module.css.
+
+- `noah-mobile-labels.ttf` is the Japanese mobile navigation character subset of the same Noto Sans JP font. `OFL-NotoSansJP.txt` applies.

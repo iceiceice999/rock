@@ -8,8 +8,8 @@
  */
 import { NOAH_PLAN_CARDS, type NoahPlan } from './noah-shelf.ts';
 
-/** 本人が有料なら true。 */
-export type NoahPlanSource = (owner: string) => Promise<boolean>;
+/** 本人が有料なら true、無料なら false。今は読めない（台帳が開いていない）なら null で、読み方が無い時と同じに扱う（料金ごとの数を使わない）。 */
+export type NoahPlanSource = (owner: string) => Promise<boolean | null>;
 /** 料金ごとの数を使うか（切り替え）と、本人の料金の読み方。 */
 export type NoahPlanLimits = { open: boolean; source: NoahPlanSource | null };
 
@@ -19,8 +19,10 @@ export const NOAH_PLAN_SOURCE: NoahPlanSource | null = null;
 /** 料金ごとの数を使うのは、切り替えが開いていて、読み方がある時だけ。 */
 export const noahPlanActive = (limits: NoahPlanLimits | undefined): limits is { open: true; source: NoahPlanSource } => !!limits && limits.open && limits.source !== null;
 
-export async function noahPlanOf(source: NoahPlanSource, owner: string): Promise<NoahPlan> {
-  return (await source(owner)) ? 'paid' : 'free';
+/** 本人の料金。読み方が今は読めない時は null（呼ぶ側は、料金ごとの数を使わない）。 */
+export async function noahPlanOf(source: NoahPlanSource, owner: string): Promise<NoahPlan | null> {
+  const paid = await source(owner);
+  return paid === null ? null : paid ? 'paid' : 'free';
 }
 
 /** 「つながっているもの」の見出しに添える文。 */

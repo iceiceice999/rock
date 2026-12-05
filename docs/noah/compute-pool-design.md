@@ -319,6 +319,52 @@ iPhoneは、アプリが画面の裏で計算し続ける方法をOSが認めて
 - 画面の「提供を停止」で、どの端末もいつでも止められます。
 - 「登録情報と任せる範囲」で参加型計算を止めると、全部の端末と開いている依頼が止まります。
 
+### 7.6 アプリと、オン・オフの切り替え（2026-12-05）
+
+本人の言葉「コントロールセンターで計算共有オンオフできるようにして欲しい」（2026-12-05）に合わせ、参加をアプリにして、OSの切り替えの場所からオン・オフできるようにします。ブラウザーの参加は、画面を開いている間しか動きません。アプリにすると、AndroidとMacは画面を閉じても動けます。iPhoneは、アプリが画面に出ている間だけです。
+
+| 端末 | オン・オフの場所 | オンの時に動く範囲 | 止まる時 | 作業 |
+| --- | --- | --- | --- | --- |
+| iPhone | コントロールセンター・ロック画面・アクションボタン（iOS 18 以降のコントロール） | アプリが画面に出ている間。充電中は、画面を暗くしてアプリを開いたまま置ける | 充電器を外した、熱い、他のアプリへ移った、画面がロックされた | [task 173](../../codex/tasks/173-compute-pool-iphone.md) |
+| Android | クイック設定のタイル | 画面を消しても、他のアプリを使っていても動く（通知を出す前面サービス）。`dataSync` の種類は24時間で合計6時間まで | 充電器を外した、従量制の回線、熱い、時間の上限、決めた時間帯の外 | [task 172](../../codex/tasks/172-compute-pool-android.md) |
+| Mac | メニューバーとコントロールセンター（他社のコントロールは macOS 26 以降） | ページを閉じても動く。本人が選んだ時だけ、ログイン時に起動する。計算している間だけアイドルスリープを防ぐ | 蓋を閉じた、電池で動いている、熱い、決めた時間帯の外 | [task 174](../../codex/tasks/174-compute-pool-mac.md) |
+| RockstarOS | OSのクイック設定 | OSに入れた参加の仕組みが、条件の中で動く | 同じ | hardware profile に上限を書いてから |
+| ブラウザー | 切り替えは無い（画面の「このブラウザーで参加する」） | 画面を開いて、見えている間 | 今と同じ | 実装済み |
+
+オンとオフの意味は、どの端末でも同じにします。
+
+- オフ: この端末は参加しません。登録と「続けて正しい」の記録は残します。登録を終える時は、端末の一覧の「提供を停止」を使います。
+- オン: 条件（充電中・使い放題の回線・熱くない・決めた時間帯）がそろった時に参加します。iPhoneは、これに「アプリが画面に出ている」が加わります。そのため、オンにするとアプリを開いて参加の画面を出します。オフは、アプリを開かずに止めます。
+- オンにする時は、端末のロック解除を求めます。オフは、ロック中でもできます。他の人が勝手に計算を始められないようにし、止める事はいつでもできるようにするためです。Appleのコントロールは「require device authentication before a control performs its action」ができます。
+
+iPhoneの補足です。iOS 26 の `BGContinuedProcessingTask` は「A task that starts in the foreground and can continue running in the background as needed」で、進み具合をライブアクティビティに出し、本人がそこで止められます。ただし、OSは資源が足りない時に止めます。Appleの技術者も「The system is very aggressive about killing background jobs」と書いています。審査基準 2.4.2 の「may not run unrelated background processes」に当たるおそれもあります。そのため、task 173 では「アプリを離れた後も少しの間続ける」使い方を試作だけにし、審査で確かめるまで約束しません。
+
+Androidの補足です。Android 12 以降は、裏から前面サービスを始める事を制限しています。例外には「The user performs an action on a UI element related to your app. For example, they might interact with a bubble, notification, widget, or activity.」と「The user turns off battery optimizations for your app.」があります。クイック設定のタイルは、この例に名前がありません。そのため task 172 では、タイルから始められない時は、アプリの画面を開いてから始めます。
+
+端末の種類（`kind`）は、今の3つ（`node`・`browser`・`android`）を使います。iPhoneのアプリは画面の中のWebViewで参加するので `browser`、Macのアプリは計算の仕組みに合わせて `node` か `browser` です。`ios`・`mac` を足すには、表のCHECK（移行0067の `noah_compute_pool_hosts`）を変える新しい移行が要るので、今はしません。
+
+### 7.7 寝ている間の参加と、時差のシェア（案。13章の10〜15で本人が決める）
+
+本人の言葉（2026-12-05）「みんながパソコンあけっぱにしなくても計算しげんにする」「携帯も眠ってる間のタイムゾーンが違う端末同士のシェアリングエコノミーみたいにしたい」への案です。
+
+- 同意: 登録の時に、別の1画面で「寝ている間に、この端末を みんなの計算 に貸しますか？」と聞き、本人が選びます。いつ動くか、電気代の目安、もらえる計算枠、しない事、止め方を書きます。規約の中だけに書いて自動で入れる形はとりません。Coinhive事件の最高裁（2022-01-20）は、閲覧者の端末で計算させるプログラムについて「反意図性は認められる」とし、影響が「閲覧者がその変化に気付くほどのものではなかった」事などから不正性を否定しました。一晩中動くアプリは影響が大きいので、同意そのものをはっきりさせます。Appleの審査基準 2.4.5(iii) も、Macのアプリがログイン時に動く事に同意を求めています。
+- 条件: 充電中・使い放題の回線・使っていない・熱くない・決めた時間帯（初めの案は現地の1:00〜6:00）。
+- パソコン: 蓋を開けて電源につないでいる間だけ動き、計算中だけアイドルスリープを防ぎます。蓋を閉じたら止まります。Amphetamine の closed-display mode のように、蓋を閉じても眠らない形はとりません。審査基準 2.4.2 は「Apps should not rapidly drain battery, generate excessive heat」と書いています。
+- 時差: 端末は、条件がそろった時だけ仕事を取りに来ます。そのため、各端末の「現地の夜」を条件に足せば、仕事は今が夜の地域の端末へ流れます。サーバーが時差で振り分ける必要はありません。足す物は、端末ごとの時間帯の設定、依頼の「すぐ」と「朝まで」、終わる見込みの表示、2台一致の相手を別の国にもできる事です。国をまたぐので、7.4の「公開してよい入力だけ」を必ず守ります。
+- 海外の参加者がいない間は、全員の夜が同じ時間に来ます。そのため、日本の中の「朝まで」の仕事から始めます。
+
+### 7.8 寝ている間の参加を広げる案（2026-12-05、案。13章の16〜21で本人が決める）
+
+本人の言葉（2026-12-05）「改めて天才的なアイデア考えてほしい」への案です。7.7 の上に足します。どれも未決定で、作っていません。
+
+1. **朝まで便。** 寝る前に頼んだ仕事を、みんなが寝ている間にみんなの端末が計算し、朝に届けます。依頼する人が寝る時間と、端末が空く時間は同じです。そのため、海外の参加者がいなくても、日本の中だけで成り立ちます。時差のシェアが要るのは、昼の「すぐ」の仕事だけです。締め切りが朝なので、遅い端末や途中で止まる端末でも、2台一致とやり直しの時間が取れます。
+2. **iPhoneの「おやすみ時計」。** iPhoneは、アプリが画面に出ている間しか計算できません（7.6）。そこで、参加のアプリを、枕元の暗い時計と目覚ましにします。夜に充電器へ置く間、時計が画面に出ているので、その間に計算できます。朝の目覚ましで「昨夜の参加時間と、増えた計算枠」を知らせます。ショートカットのオートメーションには「Time of Day」「Sleep」「Charger」のきっかけがあり、Appleは「Some personal automations can run without asking you for confirmation when they're triggered.」と書いています。本人が1回設定すれば、充電器につないだ時にアプリを開く所まで自動にできる見込みです。ロック中にアプリを開けるかは、実機で確かめます。熱と審査基準 2.4.2 の条件は 7.6 と同じです。
+3. **引き出しのスマホ。** 使っていない古いスマホを、充電器につないだままの専用の参加端末にします。他に使わない端末なので、iPhoneでも「アプリを出したまま」で一日中参加できます。ただし、満充電のまま熱を持たせると電池が傷みます。充電の上限（80%など）を設定できる機種だけにし、温度で止め、続けて動く時間に上限を付けます。電池がふくらんだ端末は使わないよう、画面で伝えます。
+4. **同意を「プランの選択」と「毎月の明細」にする。** 登録の時に、「貸さない」と「寝ている間に貸す（計算枠が増える）」の2つから本人が選びます。規約の中の1行ではなく、得になる選択として見せます。その後は毎月、参加した時間・電気代の目安・増えた計算枠の明細を送り、同じ画面で止められるようにします。1回の同意を、毎月の「知っていて続けている」に変えるためです（7.7 の Coinhive 事件の判断への備え）。
+5. **時差を「生活の時間の差」まで広げる。** 夜の1:00〜6:00に固定せず、端末ごとの「持ち主が使っていない時間」を条件にします。会社員の家のパソコンは昼に空き、会社のパソコンは夜に空きます。国の中にも時差があります。海外へ広げる時は、日本の昼が夜になる地域（アメリカ大陸）から始め、遠い地域の参加者を「夜の相棒」として組にします。朝の知らせに「昨夜は○○地方の人の仕事を手伝いました」と、地域だけを出します。24時間かけて地球の夜を一周する、いちばん安い「地球一周便」も作れます。
+6. **Macは「起こし続ける」より「自分で起きる」。** 入れる時に1回だけ管理者の許可をもらい、夜の時間に Mac が自分で起きて、終わったら眠る形です（`pmset repeat wakeorpoweron`。「Scheduling of events can only be done by a privileged user」）。蓋を開けて電源につないだ Mac だけが対象です。macOS 26 で予定の起動が動かないという報告があるので、実機で確かめてから決めます。
+7. **眠らない端末。** mii の Hub や RockstarOS の据え置きの端末は、もともと電源につないだままです。参加の仕組みを OS に入れ、上限は hardware profile に書きます。
+
 ## 8. 数字の候補と設定
 
 ここの数字は、全部が候補です。開始の値は本人が決めます。コードの既定は `lib/noah-compute-pool-config.ts` の `POOL_DEFAULTS` にあります。
@@ -443,13 +489,15 @@ iPhoneは、アプリが画面の裏で計算し続ける方法をOSが認めて
 | # | 事 | 次の手 |
 | --- | --- | --- |
 | 1 | iPhone・Android・Macの実機での受入 | 11.1の段0。本人の端末で行う |
-| 2 | Androidアプリの新しい手順への対応（充電中・Wi-Fiの時間帯に参加） | [task 172](../../codex/tasks/172-compute-pool-android.md) |
+| 2 | Androidアプリの新しい手順への対応（充電中・Wi-Fiの時間帯に参加、クイック設定のタイルでオン・オフ） | [task 172](../../codex/tasks/172-compute-pool-android.md) |
 | 3 | 専用eSIMの回線照合を通した本人の受付 | 専用入口（`/api/noah/cloud-work`）の受入と一緒に |
 | 4 | 1回線1人（または本人確認）での参加者の数え方 | 一般に開く前（9章のS4） |
 | 5 | 端末でLLMを動かす仕事 | 機械ごとに浮動小数点の結果が少し違うので、2台一致がそのまま使えない。検収の方法を別に設計する |
 | 6 | 端末の証明（セキュリティチップの鍵の証明） | 改ざんの無い事は示せるが、計算の正しさは示せない。後の段階で足す |
 | 7 | お金・景品・税の専門家の確認 | 段3の前 |
 | 8 | 本番のD1への移行の適用 | 本人の明示の許可が要る（AGENTS.md §6） |
+| 9 | iPhoneのアプリ（コントロールセンターでオン・オフ、画面に出ている間の参加） | [task 173](../../codex/tasks/173-compute-pool-iphone.md) |
+| 10 | Macのアプリ（メニューバーとコントロールセンターでオン・オフ、ログイン時の起動、蓋を閉じたら止まる） | [task 174](../../codex/tasks/174-compute-pool-mac.md) |
 
 ## 13. 本人に決めてもらう事
 
@@ -462,6 +510,18 @@ iPhoneは、アプリが画面の裏で計算し続ける方法をOSが認めて
 7. 参加端末に渡す入力は「公開してよい物」だけ、でよいか（端末の持ち主は中身を読める）。
 8. 試行の人数（2人→30人→100人→300人）と、本人IDの一覧での絞り込みの使い方。
 9. 一般に開く時期と、法務（資金決済法・景品表示法・税）の確認の進め方。
+10. 寝ている間の参加の同意を、登録の時の別の1画面で本人が選ぶ形（初めは「貸さない」）にするか（7.7）。
+11. 寝ている間の参加の初めの条件（現地の1:00〜6:00、充電中・Wi-Fi・使っていない・熱くない）。
+12. 蓋を閉じたパソコンでは計算しないか（7.7）。
+13. アプリを作る順番（Mac・Android・RockstarOS・iPhone）と、Windowsのアプリが要るか。
+14. 依頼を「すぐ」と「朝まで」に分け、計算枠の値段を変えるか（7.7）。
+15. 海外の参加者を、いつから入れるか（7.7）。
+16. 「朝まで便」（寝る前に頼み、朝に届く）を、みんなの計算の最初の売り物にするか（7.8 の 1）。
+17. iPhoneの「おやすみ時計」を作るか（7.8 の 2）。
+18. 使っていない古いスマホを専用の参加端末にする使い方を、電池の条件つきで認めるか（7.8 の 3）。
+19. 同意を、登録の時のプランの選択と、毎月の明細にするか（7.8 の 4）。
+20. 参加の時間帯を、固定の夜ではなく、持ち主ごとの「使っていない時間」にするか。海外は日本の昼が夜になる地域から始めるか（7.8 の 5）。
+21. Macが夜に自分で起きる形（入れる時に管理者の許可を1回）を試すか（7.8 の 6）。
 
 ## 出典（2026-12-04 確認）
 
@@ -475,3 +535,17 @@ iPhoneは、アプリが画面の裏で計算し続ける方法をOSが認めて
 - [WebGPU is now supported in major browsers（web.dev、2025-11-25）](https://web.dev/blog/webgpu-supported-major-browsers)
 - [Background GPU access in iOS 26 for iPhones（Apple Developer Forums）](https://developer.apple.com/forums/thread/802789)
 - [Foreground service timeouts（Android Developers）](https://developer.android.com/develop/background-work/services/fgs/timeout?hl=ja)
+
+2026-12-05 に確認した物（7.6・7.7）:
+
+- [Creating controls to perform actions across the system（Apple Developer）](https://developer.apple.com/documentation/widgetkit/creating-controls-to-perform-actions-across-the-system)
+- [BGContinuedProcessingTask（Apple Developer）](https://developer.apple.com/documentation/backgroundtasks/bgcontinuedprocessingtask)
+- [How is BGContinuedProcessingTask intended to be used?（Apple Developer Forums）](https://developer.apple.com/forums/thread/796944)
+- [App Review Guidelines（Apple）](https://developer.apple.com/app-store/review/guidelines/)
+- [macOS Tahoe のコントロールセンターと他社のコントロール（iDownloadBlog、2025-06-11）](https://www.idownloadblog.com/2025/06/11/apple-macos-tahoe-control-center-customizable-controls-third-party-mac-iphone-apps/)
+- [Restrictions on starting a foreground service from the background（Android Developers）](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
+- [Coinhive事件 最高裁判決（弁護士ドットコム）](https://www.bengo4.com/c_18/n_14033/)
+- [Amphetamine Closed-Display Mode（Iffy）](https://iffy.freshdesk.com/support/solutions/articles/48001077199-amphetamine-closed-display-mode)
+- [Add automations to Shortcuts（Apple サポート）](https://support.apple.com/guide/shortcuts/apdfbdbd7123/)
+- [pmset（Wikipedia）](https://en.wikipedia.org/wiki/Pmset)
+- [Why charging your gadgets over 80% is such a bad idea（iFixit）](https://www.ifixit.com/News/90983/why-charging-your-gadgets-over-80-is-such-a-bad-idea)

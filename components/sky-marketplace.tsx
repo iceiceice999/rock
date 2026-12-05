@@ -43,6 +43,7 @@ import {
 } from '@/lib/sky-ai-marketplace';
 import { noahReleaseCoverUrl } from '@/lib/noah-cover';
 import styles from '@/components/sky-marketplace.module.css';
+import NoahReleaseDownloads from './noah-release-downloads';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
@@ -255,7 +256,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         actionNote="料金・利用条件と、この端末で使えるかを確認できます。"
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
-        intro={back}
+        intro={<>{back}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
         uses={[{ name: '成果の合格条件', description: manifest.verification.successCondition }]}
         steps={['料金と実行環境を確認する', '利用権や購入条件を確認する', '対応する接続先で使う']}
         safety={['実行前に、このPackageが使用する権限と実行先を確認してください。']}
@@ -274,8 +275,8 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       name={selectedAi.name}
       topic="dev"
       summary={selectedAi.detail}
-      action={<Link className={detailStyles.primary} href="/noah/network">接続設定</Link>}
-      actionNote="Noahの接続設定から、対応する実行先と認証方法を確認できます。"
+      action={<Link className={detailStyles.primary} href={selectedAi.id === 'ollama' ? '/noah/models' : '/noah/network'}>接続設定</Link>}
+      actionNote={selectedAi.id === 'ollama' ? 'このMacのNoahで対応モデルを準備すると、EveのAgentビルドに使えます。' : 'Noahの接続設定から、対応する実行先と認証方法を確認できます。'}
       facts={[selectedAi.defaultModel, selectedAi.connectionLabel]}
       intro={back}
       steps={['標準モデルと実行場所を確認する', '接続設定で必要な認証を確認する', '依頼ごとに使うToolと権限を選ぶ']}
@@ -571,7 +572,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
               <div><dt>認証</dt><dd>{selectedAi.credentialEnv ? 'Noahの接続設定で管理' : '追加の外部鍵なし'}</dd></div>
             </dl>
             <p className={styles.modalNote}>LLMは勝手に外部操作しません。Noah BrokerがToolの権限・確認・結果検証を通してからMCPを呼び出します。</p>
-            <Link className={styles.modalAction} href="/noah/network">接続設定を開く <ArrowRight size={17} /></Link>
+            <Link className={styles.modalAction} href={selectedAi.id === 'ollama' ? '/noah/models' : '/noah/network'}>接続設定を開く <ArrowRight size={17} /></Link>
           </DialogContent>
         )}
       </Dialog>

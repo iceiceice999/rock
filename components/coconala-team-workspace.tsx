@@ -1,4 +1,5 @@
 'use client';
+import { noahProjectHref } from '@/lib/noah-page-routes';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import Link from 'next/link';
@@ -114,7 +115,7 @@ const fields: Field[] = [
 ];
 
 export default function CoconalaTeamWorkspace({ workspace = false, noah = false }: { workspace?: boolean; noah?: boolean }) {
-  const returnTo = noah ? '/noah/tools/coconala' : workspace ? '/zema/tools/coconala' : '/sky/tools/coconala';
+  const returnTo = noah ? noahProjectHref('market:tool:coconala') : workspace ? '/zema/tools/coconala' : '/sky/tools/coconala';
   const [view, setView] = useState<'management' | 'check'>('management');
   const [infoOpen, setInfoOpen] = useState(false);
   const [noahWorkspaceOpen, setNoahWorkspaceOpen] = useState(false);
@@ -528,6 +529,7 @@ export default function CoconalaTeamWorkspace({ workspace = false, noah = false 
   if (noah && coconalaTool) return <NoahDetailTemplate
     id={coconalaTool.id}
     name={coconalaTool.name}
+    provider="Mr."
     icon={<NoahAppIcon name={coconalaTool.name} topic="work" className={overviewStyles.appMark} />}
     category={coconalaTool.category}
     summary={coconalaTool.description}

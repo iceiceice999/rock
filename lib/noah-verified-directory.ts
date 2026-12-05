@@ -14,7 +14,7 @@ export async function noahVerifiedDirectory(): Promise<DirectoryEntry[]> {
       const source = host === 'github.com' ? 'github' : host === 'huggingface.co' ? 'huggingface' : null;
       return source ? [{ source, sourceUrl, author: product.publisher, observedAt: Date.parse(registry.asOf) }] : [];
     });
-    return { families: [], observedAt: Date.parse(registry.asOf), card: {
+    return { families: [], recommendationTags: [product.category], observedAt: Date.parse(registry.asOf), card: {
       id, feedbackId: id, name: product.name, provider: product.publisher, summary: product.summary,
       host: new URL(product.url).hostname, users: 0, oneTap: false, savedIn: [], href: product.url,
       // この台帳の summary は確かめた事のメモなので、人が付けた分野（category）を使う（lib/noah-pins.ts の noahCuratedTopic）。
@@ -30,7 +30,7 @@ export function mergeNoahVerifiedDirectory(existing: DirectoryEntry[], verified:
     if (!prior) entries.set(id, row);
     else {
       const sources = new Map([...(prior.card.sources ?? []), ...(row.card.sources ?? [])].map(source => [source.sourceUrl, source]));
-      entries.set(id, { ...prior, card: { ...prior.card, sources: [...sources.values()] } });
+      entries.set(id, { ...prior, recommendationTags: [...(prior.recommendationTags ?? []), ...(row.recommendationTags ?? [])], card: { ...prior.card, sources: [...sources.values()] } });
     }
   }
   return [...entries.values()];

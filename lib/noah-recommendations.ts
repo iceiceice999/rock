@@ -5,26 +5,42 @@ import { noahShelfForget } from './noah-shelf-store.ts';
 import { noahRuntimePreferences, normalizeRecommendationTag, type NoahRecommendationContext, type NoahRecommendationSettings } from './noah-recommendation-policy.ts';
 
 type Database = Pick<D1Database, 'prepare'>;
+export type NoahFeedPreference = { kind: 'follow' | 'hide' | 'interest' | 'personalize'; subject: string };
+export async function noahFeedPreferences(db: Database, owner: string | null): Promise<NoahFeedPreference[]> {
+  return owner ? (await db.prepare('SELECT kind,subject FROM noah_feed_preferences WHERE owner_id=? ORDER BY kind,subject LIMIT 256')
+    .bind(owner).all<NoahFeedPreference>()).results : [];
+}
 type Row = { revision: number; history_enabled: number; history_since: number; runtime: NoahRecommendationSettings['runtime'] };
 export async function noahRecommendationSettings(db: Database, owner: string | null): Promise<NoahRecommendationSettings> {
   const row = owner ? (await db.prepare('SELECT revision,history_enabled,history_since,runtime FROM noah_recommendation_settings WHERE owner_id=?').bind(owner).all<Row>()).results[0] : null;
   return row ? { revision: row.revision, historyEnabled: row.history_enabled === 1, historySince: row.history_since, runtime: row.runtime } : { revision: 0, historyEnabled: false, historySince: 0, runtime: 'any' };
 }
-export async function noahRecommendationContext(db: Database, owner: string | null, asOf: number, settings: NoahRecommendationSettings, preferences: Array<{kind:string;subject:string}>, publicTags: (id:string)=>string[] = ()=>[]): Promise<NoahRecommendationContext> {
+export async function noahRecommendationContext(db: Database, owner: string | null, asOf: number, settings: NoahRecommendationSettings, preferences: Array<{kind:string;subject:string}>, publicTags: (id:string)=>readonly string[] = ()=>[], includeRemote = false): Promise<NoahRecommendationContext> {
   const enabled = preferences.some(p => p.kind === 'personalize' && p.subject === 'enabled');
   const tags = new Set<string>();
   if (owner && enabled && settings.historyEnabled) {
     // Select metadata only. No prompt, result text, file contents or other users.
     // Successful runs starting after consent/erase, completed before this page's
     // snapshot, prevent late completions from resurrecting erased history.
-    const rows = (await db.prepare(`SELECT json_extract(payload,'$.noahExecution.agentId') AS agent_id
+    const since = Math.max(settings.historySince, asOf - 30 * 86400000);
+    const remote = includeRemote ? `UNION ALL SELECT id, json_extract(payload,'$.noahRemote.familyKey'),
+        json_extract(payload,'$.noahRemote.completedAt') FROM work_jobs
+        WHERE user_id=? AND json_extract(payload,'$.noahRemote.state')='returned'
+        AND json_extract(payload,'$.noahRemote.cloud.personalAgentId') IS NULL
+        AND json_extract(payload,'$.noahRemote.cloud.purpose') IS NULL
+        AND json_extract(payload,'$.createdAt')>?
+        AND json_extract(payload,'$.noahRemote.completedAt')<=?` : '';
+    const rows = (await db.prepare(`SELECT id, json_extract(payload,'$.noahExecution.agentId') AS agent_id,
+      json_extract(payload,'$.noahExecution.completedAt') AS completed_at
       FROM work_jobs WHERE user_id=? AND json_extract(payload,'$.noahExecution.state')='returned'
       AND json_extract(payload,'$.noahExecution.result.exitCode')=0
       AND json_extract(payload,'$.noahExecution.startedAt')>?
       AND json_extract(payload,'$.noahExecution.completedAt')<=?
-      ORDER BY json_extract(payload,'$.noahExecution.completedAt') DESC,id DESC LIMIT 500`)
-      .bind(owner, Math.max(settings.historySince, asOf - 30 * 86400000), asOf).all<{agent_id:string}>()).results;
+      ${remote}
+      ORDER BY completed_at DESC,id DESC LIMIT 500`)
+      .bind(owner, since, asOf, ...(includeRemote ? [owner, new Date(since).toISOString(), asOf] : [])).all<{agent_id:string | null}>()).results;
     for (const row of rows) {
+      if (!row.agent_id) continue;
       for (const tag of publicTags(row.agent_id)) if (tags.size < 64) tags.add(normalizeRecommendationTag(tag));
     }
   }
@@ -56,7 +72,7 @@ export function createNoahRecommendationsApi({ db, authenticate, clock = Date.no
         // 棚の見た記録も、同じ時に消す（「非表示」だけは残す。docs/noah/spec-110-shelf.md の 6 章）。
         if (input.clearHistory || !input.historyEnabled) await noahShelfForget(db, owner);
       }
-      return json({settings:await noahRecommendationSettings(db,owner),ownerScope:scope});
+      return json({ settings: await noahRecommendationSettings(db, owner), preferences: await noahFeedPreferences(db, owner), ownerScope: scope });
     } catch(e) {
       if(e instanceof NoahAgentError) return json({error:e.message},e.status);
       if(e instanceof Error && e.message==='UNAUTHORIZED') return json({error:'サインインが必要です。'},401);

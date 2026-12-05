@@ -203,14 +203,16 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // つなぐ前の上限。新しく行を作る時だけ数える。越えていれば、行を作らない。相手へ送らない。
     const at = now();
     const counts = await intakeStatement(db, NOAH_LISTING_SQL.connect_gate, { owner, minute_ago: at - 60_000, day_ago: at - 86_400_000 }).first<{ live: number; last_minute: number; last_day: number }>();
-    // 料金ごとの数（切り替えが開いていて、料金の読み方がある時だけ）: 数えるのはカード。同じカードの中の 2 本目は、数を増やさない。
+    // 料金ごとの数（切り替えが開いていて、料金の読み方があり、今読める時だけ）: 数えるのはカード。同じカードの中の 2 本目は、数を増やさない。
+    // 読み方が今は読めない（null。定期便の台帳の表がまだ無い時など）なら、読み方が無い時と同じに扱う。
     const limits = deps.planLimits;
-    const packageId = noahPlanActive(limits) && input.packageId && (await prepare(NOAH_CARD_OF_FAMILY, input.packageId, subject.familyId).first()) ? input.packageId : null;
+    const userPlan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
+    const packageId = userPlan && input.packageId && (await prepare(NOAH_CARD_OF_FAMILY, input.packageId, subject.familyId).first()) ? input.packageId : null;
     let gate = noahConnectGate({ live: counts?.live ?? 0, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0 }, flags.askLimits);
-    if (noahPlanActive(limits)) {
+    if (userPlan) {
       const cards = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
       const same = packageId ? !!(await prepare(NOAH_SAME_PACKAGE, owner, packageId).first()) : false;
-      gate = noahPlanConnectGate(await noahPlanOf(limits.source, owner), { liveCards: cards, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0 }, same ? 'same_package' : 'new_card');
+      gate = noahPlanConnectGate(userPlan, { liveCards: cards, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0 }, same ? 'same_package' : 'new_card');
     }
     if (!gate.ok) return failed(gate.status, gate.message);
     if (!(await browserQuota.take(owner, 'connections'))) return failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
@@ -252,8 +254,9 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     const rows = (await prepare(MINE, owner, NOAH_CONNECT_LIMITS.listed).all<Row>()).results;
     // 料金ごとの数を使っている時は、つないでいるカードの数と、上限を添える（「6 個のうち 4 個」）。
     const limits = deps.planLimits;
-    if (!noahPlanActive(limits)) return reply(200, { connections: rows.map(view) });
-    const plan = await noahPlanOf(limits.source, owner), live = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
+    const plan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
+    if (!plan) return reply(200, { connections: rows.map(view) });
+    const live = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
     return reply(200, { connections: rows.map(view), cards: { live, limit: NOAH_PLAN_CARDS[plan], plan } });
   }
 

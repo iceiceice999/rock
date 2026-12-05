@@ -10,6 +10,7 @@ import { ownerScopeFor } from '../lib/owner-intent.ts';
 
 function fixture(t) {
   const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+  sql.exec(readFileSync(new URL('../drizzle/0036_noah_feed_preferences.sql',import.meta.url),'utf8'));
   sql.exec(readFileSync(new URL('../drizzle/0042_noah_recommendations.sql',import.meta.url),'utf8'));
   sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT)');
   let time=1800000000000;const queries=[];

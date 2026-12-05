@@ -63,7 +63,8 @@ void test('Noah restores the public game offline without storing session, RSC or
 
 void test('the production asset layer serves the self-contained Noah game and its worker', async (fixture) => {
   const html = await buildNoahOffline();
-  assert.match(html, /id="noah-offline"/);
+  assert.match(html, /<title>Nöah<\/title>/);
+  assert.match(html, /id="noah-offline"><p>Nöah · オフラインです<\/p>/);
   assert.match(html, /data:font\/woff2;base64,/);
   assert.match(html, /<script>/);
   assert.doesNotMatch(html, /<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=|url\(["']?\/fonts\//);

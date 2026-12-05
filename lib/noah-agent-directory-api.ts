@@ -1,5 +1,5 @@
 import { noahAssignedPinVideos } from './noah-assigned-pin-videos.ts';
-import { rankNoahDirectory } from './noah-directory-ranking.ts';
+import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { NOAH_COLLECTION_SOURCES } from './noah-collection.ts';
 import { selectNoahDirectory, type DirectoryEntry } from './noah-agent-directory.ts';
@@ -26,7 +26,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const matching=topic?visible.filter(entry=>entry.card.topic===topic):visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const selected=selectNoahDirectory(matching,source,q,order);
-      const ranked = order === 'hot' ? await rankNoahDirectory(selected, deps.db, owner ? await store.personal(owner) : []) : selected;
+      const scores = owner && order === 'hot' && selected.length
+        ? await noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), visible, selected)
+        : undefined;
+      const ranked = order === 'hot'
+        ? await rankNoahDirectory(selected, deps.db, owner ? await store.personal(owner) : [], scores)
+        : selected;
       const showHomeVideos = params.get('homeVideos') === '1' && order === 'hot' && !source && !topic && !q;
       const homeVideos = new Set<string>();
       if (showHomeVideos) for (const { card } of ranked) {

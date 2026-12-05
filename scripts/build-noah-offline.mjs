@@ -25,9 +25,9 @@ export async function buildNoahOffline() {
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Noah</title>
-<style>body{margin:0;font-family:system-ui,sans-serif}${inlineCss}</style>
-<div id="noah-offline">Noah · オフライン</div>
+<title>Nöah</title>
+<style>body{margin:0;font-family:system-ui,sans-serif}#noah-offline>p{display:grid;place-items:center;min-height:100dvh;margin:0}${inlineCss}</style>
+<div id="noah-offline"><p>Nöah · オフラインです</p></div>
 <script>${js.replace(/<\/script/giu, '<\\/script')}</script>
 </html>
 `;
