@@ -11,6 +11,7 @@
  * - 取り出した名前とメールは、封をした Cookie（5 分）に置き、同じ本人の画面が 1 回だけ読んで消す。
  * - 鍵（環境変数のクライアント ID と NOAH_PROFILE_KEYS）が無い提供元は、一覧に出さない（画面にボタンが出ない）。
  */
+import { NOAH_PROFILE_DATA_HREF } from './noah-management-routes.ts';
 import type { ProfileKeys } from './noah-profile-store.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 
@@ -91,12 +92,14 @@ export function configuredIdentityProviders(env: { NOAH_IDENTITY_APPLE_CLIENT_ID
 
 /** 戻り先は、登録情報と Agent ごとの登録の画面だけ。ほかは登録情報へ戻す（開いた転送にしない）。 */
 export function identityFillReturnPath(value: unknown): string {
-  const fallback = '/noah/profile';
+  // 登録情報の画面は、2026-12-05 にプロフィール（/noah/profile）から「端末・接続」の保存済み情報へ移った（task 140）。
+  const fallback = NOAH_PROFILE_DATA_HREF;
   if (typeof value !== 'string' || !value.startsWith('/') || value.length > 400 || /[\\\r\n]/.test(value)) return fallback;
   let url: URL;
   try { url = new URL(value, 'https://avoado.si'); } catch { return fallback; }
   if (url.origin !== 'https://avoado.si' || url.hash) return fallback;
-  if (url.pathname === '/noah/profile' && !url.search) return '/noah/profile';
+  // 前の場所（/noah/profile）から始まった流れも、今の登録情報の画面へ戻す（結果は、そこで読む）。
+  if (`${url.pathname}${url.search}` === NOAH_PROFILE_DATA_HREF || (url.pathname === '/noah/profile' && !url.search)) return NOAH_PROFILE_DATA_HREF;
   if (url.pathname !== '/noah/registration') return fallback;
   const keys = [...url.searchParams.keys()];
   if (!keys.length) return '/noah/registration';
@@ -423,7 +426,7 @@ export function createNoahIdentityFill(deps: {
     async callback(request: Request, providerId: string): Promise<Response> {
       const cookies = [clearedFlowCookie()];
       const origin = new URL(request.url).origin;
-      let returnTo = '/noah/profile', ownerScope: string | undefined, chosen: IdentityProvider | null = null;
+      let returnTo = NOAH_PROFILE_DATA_HREF, ownerScope: string | undefined, chosen: IdentityProvider | null = null;
       const finish = async (result: IdentityFillResult) => {
         if (keys) {
           const stored: StoredResult = { v: 1, e: now() + RESULT_SECONDS * 1000, r: result, ...(ownerScope ? { o: ownerScope } : {}) };

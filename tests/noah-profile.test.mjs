@@ -111,7 +111,7 @@ void test('profile screen persists through the API, records consent and keeps fi
   if(r.url.startsWith('/api/noah/registration'))return {body:{providers:[]}};
   throw Error('Unexpected request');
  }});
- const page=ui.mount('components/noah-profile.tsx');await page.flush();
+ const page=ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings');await page.flush();
  assert.doesNotMatch(page.text(),/再利用は停止中|再利用を再開/);
  const name=page.find('label').find(n=>page.text(n)==='氏名');
  assert.equal(page.nodes(name).find(n=>n.type==='input').props.autoComplete,'name');

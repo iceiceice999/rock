@@ -126,7 +126,7 @@ HMAC付きのサーバー間通信、登録前の本人別暗号化CAS、入力�
 ## 2026-12-04 「Appleで続ける」「Google で続ける」で名前とメールを入れる（登録の 1 ボタン自動入力）
 
 - ノエルの言葉: 「noahも登録する際にわざわざ入力しなくても自動で記入されてる仕様にしたいんだけど、インスタでできる？インスタ以外でもそれができるならなんでもいい」（Codex チャット 218、11-26 17:43）、「登録するときに自動入力させたいんだけど方法ある？iphoneのコンタクト情報みたいなので」（チャット 212、11-26 19:34）。指示書 160 の 4.14 の既定案で作った（本人の確認待ち）。
-- 置き場所: 登録情報（`/noah/profile` の「登録情報と任せる範囲」）と、Agent ごとの登録（`/noah/registration` と登録シート）。Agent ごとの登録では、保存した情報で埋まらない「氏名」「メール」の欄がある時だけ出す（表示名だけを聞く Agentboard には出さない）。部品は `components/noah-identity-fill.tsx`、サーバーは `lib/noah-identity-fill.ts`、道は `/api/noah/identity-fill`（一覧・開始・結果の読み取り）と `/api/noah/identity-fill/callback/{apple|google}`（戻り）。
+- 置き場所: 登録情報（「登録情報と任せる範囲」。2026-12-05 に、プロフィール `/noah/profile` から「端末・接続」の保存済み情報 `/noah/manage/connections?view=profile-data` へ移った〔task 140〕。Apple・Google からの戻り先もそこ。前の場所から始まった流れも、そこへ戻す）と、Agent ごとの登録（`/noah/registration` と登録シート）。Agent ごとの登録では、保存した情報で埋まらない「氏名」「メール」の欄がある時だけ出す（表示名だけを聞く Agentboard には出さない）。部品は `components/noah-identity-fill.tsx`、サーバーは `lib/noah-identity-fill.ts`、道は `/api/noah/identity-fill`（一覧・開始・結果の読み取り）と `/api/noah/identity-fill/callback/{apple|google}`（戻り）。
 - 入れる物は名前とメールだけ。住所は今までどおりブラウザの自動入力で入れ、要る時だけ聞く。入った値は入力欄に入るだけで、保存・送信は本人が今までの「同意して保存」「同意して登録・続ける」を押した時。自動入力は任意で、手入力だけでも最後まで登録できる。
 - ログインには使わない。アカウントの守りはパスキーのまま。メールが同じでも、別のアカウントや保存先をまとめない。
 - 守り: state と nonce は、`NOAH_PROFILE_KEYS` から HKDF で作った鍵で封をした Cookie（10 分、`SameSite=None`、戻りの道だけに送る）に置く。戻りは Apple・Google の画面からの form_post なので、本人のセッションは見ず、この Cookie で確かめる。ID トークンは署名（公開鍵の一覧、RS256 だけ、2048 bit 以上）・発行者・宛先（azp も）・期限・発行の時刻（この 10 分の中）・nonce を確かめる。結果（名前とメール）は封をした Cookie（5 分、`SameSite=Lax`）に置き、流れを始めた同じ本人の画面が 1 回だけ読んで消す。

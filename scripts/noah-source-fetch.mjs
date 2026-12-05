@@ -5,6 +5,7 @@ import { createWriteStream, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import path from 'node:path';
+import { huggingFaceRevisionCommit, huggingFaceScanHttpStatus, huggingFaceScanMessage, inspectHuggingFaceRevision } from '../toolkits/spider-guard/huggingface-scan.mjs';
 import { recipeFor } from './noah-execution-recipes.mjs';
 
 export const ANICCA_PIN = '28e7f3f333474f18b5da51acfe18b063cf727ad0';
@@ -131,16 +132,36 @@ async function acquireArtifact({ plan, directory, signal, progress }) {
   } finally { await rm(staging, { recursive: true, force: true }); }
 }
 
-export async function acquireSource({ plan, directory, signal, progress = async () => {} }) {
+async function treeFiles(bare, commit, options) {
+  const tree = await runGit(['--git-dir', bare, 'ls-tree', '-rz', '--name-only', commit], { ...options, maxOutput: 4 * 1024 * 1024 });
+  return tree.split('\0').filter(Boolean);
+}
+
+export async function acquireSource({ plan, directory, signal, progress = async () => {}, fetcher = fetch }) {
   if (plan.type === 'artifact') return acquireArtifact({ plan, directory, signal, progress });
   if (plan.type !== 'git' || !/^https:\/\/(github\.com\/[a-z0-9-]+|huggingface\.co\/spaces\/[a-z0-9_-]+)\/[a-z0-9_.-]+\.git$/i.test(plan.url)) throw new InstallError('配布元が確認できません。');
+  // Spider: a Hugging Face Space is used only at a fixed commit whose files all pass the Hub scan.
+  const space = /^https:\/\/huggingface\.co\/spaces\/(.+)\.git$/i.exec(plan.url)?.[1];
+  const screen = async (commit, paths, scanSignal) => {
+    await progress('fetching', 'Spider が Hugging Face の固定版の全部のファイルについて、検査結果を確かめています。');
+    const scan = await inspectHuggingFaceRevision({ kind: 'spaces', repository: space, commit, paths, fetcher, signal: scanSignal });
+    if (scan.status !== 'passed') throw new InstallError(huggingFaceScanMessage(scan.status), huggingFaceScanHttpStatus(scan.status));
+    return scan;
+  };
   const final = path.join(directory, 'source'), receiptFile = path.join(final, 'receipt.json');
   try {
     const old = JSON.parse(await readFile(receiptFile, 'utf8'));
     if (!matchesSourceReceipt(plan, old) || !/^[a-f0-9]{40}$/.test(old.commit) || await hashFile(path.join(final, 'source.tar')) !== old.sha256) throw new InstallError('保存した本体の内容が一致しません。削除して取り寄せ直してください。');
-    await runGit(['--git-dir', path.join(final, 'repo.git'), 'fsck', '--no-reflogs'], { signal });
-    return old;
+    const bare = path.join(final, 'repo.git');
+    await runGit(['--git-dir', bare, 'fsck', '--no-reflogs'], { signal });
+    if (!space) return old;
+    // Reuse reads the Hub's current result again for the saved commit and its complete file list.
+    return { ...old, malwareScan: await screen(old.commit, await treeFiles(bare, old.commit, { signal }), signal) };
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  // The Space's commit is pinned and checked before any Git object is fetched.
+  const expected = plan.pin || (space ? await huggingFaceRevisionCommit({ kind: 'spaces', repository: space, fetcher, signal }) : undefined);
+  if (space && !expected) throw new InstallError(huggingFaceScanMessage('unverified'), huggingFaceScanHttpStatus('unverified'));
+  if (space) await screen(expected, undefined, signal);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const staging = path.join(directory, `.fetch-${randomUUID()}`), bare = path.join(staging, 'repo.git');
   await mkdir(staging, { mode: 0o700 });
@@ -160,10 +181,11 @@ export async function acquireSource({ plan, directory, signal, progress = async 
     await runGit(['--git-dir', bare, 'fetch', '--depth=1', '--no-tags', '--no-recurse-submodules', plan.url, plan.pin || 'HEAD'], options);
     if (await directoryBytes(bare) > LIMIT) throw new InstallError('本体が256MiBの上限を超えています。');
     const commit = (await runGit(['--git-dir', bare, 'rev-parse', 'FETCH_HEAD^{commit}'], options)).trim();
-    if (!/^[a-f0-9]{40}$/.test(commit) || (plan.pin && commit !== plan.pin)) throw new InstallError('配布版が一致しません。');
+    if (!/^[a-f0-9]{40}$/.test(commit) || (expected && commit !== expected)) throw new InstallError('配布版が一致しません。');
     await runGit(['--git-dir', bare, 'fsck', '--no-reflogs'], options);
-    const tree = await runGit(['--git-dir', bare, 'ls-tree', '-r', '--name-only', commit], { ...options, maxOutput: 4 * 1024 * 1024 });
-    const files = tree.split('\n');
+    const files = await treeFiles(bare, commit, options);
+    // The fetched tree must be exactly the file list that the Hub scanned for this commit.
+    const malwareScan = space ? await screen(commit, files, combined) : undefined;
     const detected = ['Dockerfile', 'docker-compose.yml', 'compose.yaml', 'pyproject.toml', 'requirements.txt', 'package.json', 'SKILL.md', 'README.md'].filter(f => files.includes(f));
     const archive = path.join(staging, 'source.tar');
     const child = spawn('git', gitArgs(['--git-dir', bare, 'archive', '--format=tar', commit]), { env: gitEnvironment(), stdio: ['ignore', 'pipe', 'ignore'], signal: combined });
@@ -175,7 +197,7 @@ export async function acquireSource({ plan, directory, signal, progress = async 
     } }), createWriteStream(archive, { flags: 'wx', mode: 0o600 }), { signal: combined });
     try { await Promise.all([exited, transfer]); } catch (e) { child.kill('SIGKILL'); await Promise.allSettled([exited, transfer]); throw e; }
     combined.throwIfAborted();
-    const receipt = { url: plan.url, commit, sha256: hash.digest('hex'), bytes: size, detected, receivedAt: new Date().toISOString() };
+    const receipt = { url: plan.url, commit, sha256: hash.digest('hex'), bytes: size, detected, ...(malwareScan && { malwareScan }), receivedAt: new Date().toISOString() };
     await writeFile(path.join(staging, 'receipt.json'), JSON.stringify(receipt), { mode: 0o600 });
     await rename(staging, final);
     return receipt;

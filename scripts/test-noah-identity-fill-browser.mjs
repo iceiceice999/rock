@@ -14,6 +14,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { APPLE_IDENTITY, GOOGLE_IDENTITY, IDENTITY_FLOW_COOKIE, IDENTITY_RESULT_COOKIE, createNoahIdentityFill } from '../lib/noah-identity-fill.ts';
 import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
 import { createNoahProfileStore } from '../lib/noah-profile-store.ts';
+import { NOAH_PROFILE_DATA_HREF } from '../lib/noah-management-routes.ts';
 
 const { chromium } = createRequire(import.meta.url)(process.env.NOAH_PLAYWRIGHT_PACKAGE || '../toolkits/noah-coconala/node_modules/playwright-core');
 const base = new URL(process.env.NOAH_TEST_URL || 'http://localhost:5199').origin;
@@ -139,9 +140,12 @@ async function measure(page, name, width) {
   report.push({ name, width, ...result });
   return result;
 }
+/** 登録情報の画面（2026-12-05 にプロフィールから「端末・接続」の保存済み情報へ移った。task 140）を開き、その区画を見せる。 */
+const PROFILE_PAGE = NOAH_PROFILE_DATA_HREF;
+const PROFILE_RETURN = /\/noah\/manage\/connections\?view=profile-data&noah-identity=1$/;
 async function openRegistration(page) {
-  await page.locator('#profile-registration > summary').click();
-  await page.locator('#profile-registration').evaluate((details) => details.scrollIntoView({ block: 'start' }));
+  await page.locator('#profile-registration').waitFor();
+  await page.locator('#profile-registration').evaluate((section) => section.scrollIntoView({ block: 'start' }));
 }
 const people = {
   google: { name: 'Synthetic Google Person', email: 'google.person@example.test' },
@@ -157,15 +161,15 @@ try {
       await wire(context, { identity: identityWithKeys, people, log });
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`${base}/noah/profile`);
+      await page.goto(`${base}${PROFILE_PAGE}`);
       await openRegistration(page);
       await page.getByRole('button', { name: 'Google で続ける' }).waitFor();
       const shown = await measure(page, 'profile-buttons-dark', width);
       assert.deepEqual(shown.buttons.map((button) => button.text), ['Appleで続ける', 'Google で続ける']);
       assert.deepEqual(shown.buttons.map((button) => button.background), ['rgb(255, 255, 255)', 'rgb(19, 19, 20)'], '暗い地: Apple は白、Google は暗い色');
       await page.getByRole('button', { name: 'Google で続ける' }).click();
-      // 戻り先の /noah/profile は、短い URL の /aries へ転送される（印のクエリは残る）。
-      await page.waitForURL(/\/(?:noah\/profile|aries)\?noah-identity=1$/, { waitUntil: 'commit' });
+      // 戻り先は、登録情報の画面（端末・接続の保存済み情報）。印のクエリが付く。
+      await page.waitForURL(PROFILE_RETURN, { waitUntil: 'commit' });
       await page.locator('#noah-profile-name').waitFor({ state: 'visible' });
       await page.waitForFunction(() => document.querySelector('#noah-profile-name')?.value === 'Synthetic Google Person');
       assert.equal(await page.locator('#noah-profile-email').inputValue(), 'google.person@example.test');
@@ -196,13 +200,13 @@ try {
       await wire(context, { identity: identityWithKeys, people, log });
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`${base}/noah/profile`);
+      await page.goto(`${base}${PROFILE_PAGE}`);
       await openRegistration(page);
       await page.getByRole('button', { name: 'Appleで続ける' }).waitFor();
       const shown = await measure(page, 'profile-buttons-light', width);
       assert.deepEqual(shown.buttons.map((button) => button.background), ['rgb(0, 0, 0)', 'rgb(255, 255, 255)'], '明るい地: Apple は黒、Google は白');
       await page.getByRole('button', { name: 'Appleで続ける' }).click();
-      await page.waitForURL(/\/(?:noah\/profile|aries)\?noah-identity=1$/, { waitUntil: 'commit' });
+      await page.waitForURL(PROFILE_RETURN, { waitUntil: 'commit' });
       await page.waitForFunction(() => document.querySelector('#noah-profile-email')?.value === 'x7browser@privaterelay.appleid.com');
       assert.equal(await page.locator('#noah-profile-name').inputValue(), '模擬 花子');
       await page.getByText('「メールを非公開」の中継の住所です').waitFor();
@@ -246,7 +250,7 @@ try {
       await wire(context, { identity: identityWithoutKeys, log });
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`${base}/noah/profile`);
+      await page.goto(`${base}${PROFILE_PAGE}`);
       await openRegistration(page);
       await page.locator('#noah-profile-name').waitFor({ state: 'attached' });
       await page.waitForTimeout(500);
@@ -264,7 +268,7 @@ try {
     await context.addInitScript((value) => { try { localStorage.setItem('noah-language-v1', value); } catch { /* 試験の外 */ } }, language);
     await wire(context, { identity: identityWithKeys, people, log });
     const page = await context.newPage();
-    await page.goto(`${base}/noah/profile`);
+    await page.goto(`${base}${PROFILE_PAGE}`);
     await openRegistration(page);
     await page.locator('section button img[src="/brand/sign-in/google-g.svg"]').waitFor();
     const shown = await measure(page, `profile-buttons-${language}`, 390);

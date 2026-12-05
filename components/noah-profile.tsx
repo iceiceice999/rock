@@ -1,10 +1,11 @@
 'use client';
 import { noahSignInHref } from '@/lib/noah-navigation';
+import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, UserRound, ChevronDown, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Fingerprint, Pause, Play, Plus, Trash2, UserRound, Pencil } from 'lucide-react';
 import { NOAH_PROFILE_FIELDS, NOAH_PROFILE_SIGNED_IN_GROUPS, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_CONSENT_VERSION, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_DETAILS, type NoahProfileView, type ProfileField, type DelegationMode } from '@/lib/noah-profile-contract';
 import { useNoahProfile } from './use-noah-profile';
 import styles from './noah-profile.module.css';
@@ -32,7 +33,6 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
 
   const state = useNoahProfile();
   const displayName = state.profile?.fields.displayName?.trim();
-  const registration = useRef<HTMLDetailsElement>(null);
   const [editingAppearance, setEditingAppearance] = useState(false);
   if (fromCompanion) {
     if (state.profile?.companion) return <NoahCompanionProfile key={state.profile.ownerScope} profile={state.profile} companion={state.profile.companion} busy={state.busy} save={state.save} error={state.error}/>;
@@ -62,10 +62,6 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
         {state.profile?.available && <button type="button" className={styles.appearanceToggle} aria-expanded={editingAppearance} aria-controls="profile-appearance" onClick={() => setEditingAppearance(open => !open)}>
           <Pencil size={15} aria-hidden="true" />{t('プロフィールを編集')}
         </button>}
-        <Link className={styles.settingsLink} href="/virgo">{t('操作の設定')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-        <a className={styles.settingsLink} href="#profile-registration" onClick={() => {
-          if (registration.current) registration.current.open = true;
-        }}>{t('登録情報')}<ChevronDown size={16} aria-hidden="true" /></a>
       </div>
     </header>
     {usageMeter && resetTime && <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.usageSummary}>
@@ -73,7 +69,7 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
       <p>{t('次のリセット')} <time dateTime={new Date(usageMeter.resetsAt).toISOString()}>{resetTime}</time></p>
     </Link>}
     {state.profile?.browserOwned && <aside className={entrance.guest} data-noah-guest>
-      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。受取口座と本人確認も保存できます。')}</p></div>
+      <div><strong>{t('このブラウザだけで使っています')}</strong><p>{t('サインインすると、別の端末でも続きから使えます。')}</p></div>
       <a href={noahSignInHref('/noah/profile')}>{t('サインイン')}</a>
     </aside>}
     {editingAppearance && state.profile?.available && <NoahProfileAppearance
@@ -86,11 +82,17 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
       endFileSelection={state.endFileSelection}
       close={() => setEditingAppearance(false)}
     />}
-    {editingAppearance && !state.profile && state.error && <div role="alert" className={styles.error}>
+    {!state.profile && state.error && <div role="alert" className={styles.error}>
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
-    <details ref={registration} className={styles.registration} id="profile-registration">
-      <summary><span>{t('登録情報と任せる範囲')}</span><ChevronDown size={20} aria-hidden="true" /></summary>
+  </main>;
+}
+
+export function NoahProfileRegistrationSettings() {
+  const { t } = useNoahLocale();
+  const state = useNoahProfile();
+  return <section className={styles.registration} id="profile-registration" aria-labelledby="profile-registration-title">
+      <h2 className={styles.registrationTitle} id="profile-registration-title">{t('登録情報と任せる範囲')}</h2>
       <div className={styles.registrationContent}>
         <section className={styles.information} aria-label={t('保存・送信・料金')}>
           <p>{t('全部を埋める必要はありません。Agentを使う途中で、必要な情報だけ追加できます。')}</p>
@@ -101,22 +103,21 @@ export default function NoahProfile({ fromCompanion = false }: { fromCompanion?:
           </dl>
           <Link href="/noah/explore">{t('Agentを探す')}<ArrowUpRight size={16}/></Link>
         </section>
-        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahSignInHref('/noah/profile')}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection} cancelFileSelection={state.cancelFileSelection} openRegistration={()=>{const details=registration.current;if(details){details.open=true;details.scrollIntoView?.({block:'start'});}}}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
+        {state.guest?<div className={styles.empty}><Fingerprint size={32}/><h2>{t("次のAgentでも、入力は少なく。")}</h2><p>{t("保存すると、必要な項目だけ使い回せます。")}</p><a className={styles.primary} href={noahSignInHref(NOAH_PROFILE_DATA_HREF)}>{t("接続を確認して続ける")}<ArrowUpRight size={17}/></a></div>:state.profile?<ProfileEditor key={state.profile.ownerScope} profile={state.profile} busy={state.busy} save={state.save} beginFileSelection={state.beginFileSelection} endFileSelection={state.endFileSelection} cancelFileSelection={state.cancelFileSelection}/>:!state.error?<NoahLoading label={t("保存情報を読み込んでいます…")}/>:null}
         {state.error&&<div role="alert" className={styles.error}>{state.error}<button type="button" onClick={()=>void state.reload()}>{t("読み直す")}</button></div>}
         <NoahContractLinks/>
         {state.profile?.browserOwned&&<details className={styles.receipts}><summary>{t('このブラウザへの保存について')}</summary><p>{t('登録情報と成果は、このブラウザで再び開けます。共有端末では同じ保存先を開けるため、個人の端末を使ってください。')}</p><p>{t('ブラウザのデータを消した場合、別の端末を使う場合、180日以上利用しない場合は、保存先を引き継げません。')}</p></details>}
       </div>
-    </details>
-  </main>;
+  </section>;
 }
-function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,cancelFileSelection,openRegistration}:{beginFileSelection:()=>void;endFileSelection:()=>void;cancelFileSelection:()=>void;profile:NoahProfileView;busy:boolean;save:(body:Record<string,unknown>|File)=>Promise<NoahProfileView|null>;openRegistration?:()=>void}){
+function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,cancelFileSelection}:{beginFileSelection:()=>void;endFileSelection:()=>void;cancelFileSelection:()=>void;profile:NoahProfileView;busy:boolean;save:(body:Record<string,unknown>|File)=>Promise<NoahProfileView|null>}){
   const {t,locale}=useNoahLocale();
 
   const [notice,setNotice]=useState('');
   // Apple・Google から入った名前とメールは、入力欄に入れるだけ。保存は「同意して保存」を押した時（入力欄の今の値を FormData で読む）。
   // 入力欄は state を持たないので、入った欄だけ key を変えて、その値で入れ直す。
   const [identity,setIdentity]=useState<{values:NoahIdentityFillValues;version:number}>({values:{},version:0});
-  const fillIdentity=(values:NoahIdentityFillValues)=>{setIdentity(previous=>({values:{...previous.values,...(values.name?{name:values.name}:{}),...(values.email?{email:values.email}:{})},version:previous.version+1}));setNotice('');openRegistration?.();};
+  const fillIdentity=(values:NoahIdentityFillValues)=>{setIdentity(previous=>({values:{...previous.values,...(values.name?{name:values.name}:{}),...(values.email?{email:values.email}:{})},version:previous.version+1}));setNotice('');};
   const fileInput=useRef<HTMLInputElement>(null);
   useEffect(()=>{const input=fileInput.current;input?.addEventListener('cancel',cancelFileSelection);return()=>input?.removeEventListener('cancel',cancelFileSelection);},[cancelFileSelection]);
   const groups=[...new Set(Object.values(NOAH_PROFILE_FIELDS).map(f=>f.group))];
@@ -135,7 +136,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
       <summary>{t('eSIM・Agent登録での情報の再利用について')}</summary>
       {PROFILE_CONSENT_DETAILS.map(section=><p key={section.title}><strong>{t(section.title)}</strong><br/>{t(section.text)}</p>)}
     </details>
-    {profile.available&&<NoahIdentityFill ownerScope={profile.ownerScope} returnTo="/noah/profile" onFill={fillIdentity} disabled={busy}/>}
+    {profile.available&&<NoahIdentityFill ownerScope={profile.ownerScope} returnTo={NOAH_PROFILE_DATA_HREF} onFill={fillIdentity} disabled={busy}/>}
     <form autoComplete="on" onInput={() => setNotice('')} onSubmit={async event => {
       event.preventDefault();
       setNotice('');
@@ -155,7 +156,7 @@ function ProfileEditor({profile,busy,save,beginFileSelection,endFileSelection,ca
         const count=entries.filter(([key])=>profile.fields[key]).length+(group==='本人確認'?profile.documents.length:0);
         // ブラウザだけの本人は、お金の受取口座と本人確認を新しく置けない（サーバーも断る）。置いた物は読んで消せる。
         const locked=Boolean(profile.browserOwned)&&NOAH_PROFILE_SIGNED_IN_GROUPS.includes(group);
-        if(locked&&!count)return <details key={group} className={styles.group}><summary><span>{t(group)}</span><small>{t('サインインした本人だけ')}</small><Plus size={18}/></summary><p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p><p><a className={styles.settingsLink} href={noahSignInHref('/noah/profile')}>{t('サインインして追加する')}</a></p></details>;
+        if(locked&&!count)return <details key={group} className={styles.group}><summary><span>{t(group)}</span><small>{t('サインインした本人だけ')}</small><Plus size={18}/></summary><p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p><p><a className={styles.settingsLink} href={noahSignInHref(NOAH_PROFILE_DATA_HREF)}>{t('サインインして追加する')}</a></p></details>;
         return <details key={group} className={styles.group} open={group === '基本情報'}><summary><span>{t(group)}</span><small>{count?t('{count}項目を保存済み',{count}):t("必要なときに追加")}</small><Plus size={18}/></summary>
           {group === '基本情報' && <p className={styles.autofillHint} id="noah-profile-autofill-hint">{t('入力欄を選び、Safariの「連絡先を自動入力」やChromeの候補から氏名・住所・電話番号・メールを入れられます。内容を確認してから保存してください。')}</p>}
           {locked&&<p className={styles.muted}>{t(NOAH_PROFILE_SIGNED_IN_ONLY)}</p>}
@@ -212,5 +213,5 @@ function PolicyControl({state,target,name,action,digest,onMode,effective,selecte
   const {t}=useNoahLocale();
 
   useEffect(()=>onMode(effective),[effective,onMode]);
-  return <div className={styles.policy}><div><strong>{t("この操作を任せる範囲")}</strong><Link href="/noah/profile">{t("すべての設定")}<ArrowUpRight size={14}/></Link></div><div className={styles.segment}>{Object.entries(delegationLabels).map(([mode,label])=><button type="button" key={mode} aria-pressed={selected===mode} disabled={state.busy||!state.profile?.available} onClick={()=>void state.save({action:'grant',grant:{target,name,action,label:action,digest,mode}})}>{t(label)}</button>)}</div>{effective==='paused'&&<p>{t("すべての委任を停止中です。")}</p>}{state.error&&<p role="alert">{state.error}<button type="button" onClick={()=>void state.reload()}>{t("再確認")}</button></p>}<small>{t("支払い・初回の書き込みに必要な確認は省略しません。")}</small></div>;
+  return <div className={styles.policy}><div><strong>{t("この操作を任せる範囲")}</strong><Link href={NOAH_PROFILE_DATA_HREF + "#permissions"}>{t("すべての設定")}<ArrowUpRight size={14}/></Link></div><div className={styles.segment}>{Object.entries(delegationLabels).map(([mode,label])=><button type="button" key={mode} aria-pressed={selected===mode} disabled={state.busy||!state.profile?.available} onClick={()=>void state.save({action:'grant',grant:{target,name,action,label:action,digest,mode}})}>{t(label)}</button>)}</div>{effective==='paused'&&<p>{t("すべての委任を停止中です。")}</p>}{state.error&&<p role="alert">{state.error}<button type="button" onClick={()=>void state.reload()}>{t("再確認")}</button></p>}<small>{t("支払い・初回の書き込みに必要な確認は省略しません。")}</small></div>;
 }

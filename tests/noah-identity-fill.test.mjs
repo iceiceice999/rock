@@ -18,7 +18,11 @@ import { registrationCompanionLine } from '../lib/noah-companion-registration.ts
 import { noahSignInHref } from '../lib/noah-navigation.ts';
 import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
+import { NOAH_PROFILE_DATA_HREF } from '../lib/noah-management-routes.ts';
 import { screen } from './fixtures/noah/screen.mjs';
+
+/** 登録情報の画面（2026-12-05 にプロフィールから「端末・接続」の保存済み情報へ移った。task 140）。 */
+const PROFILE = NOAH_PROFILE_DATA_HREF;
 
 const ORIGIN = 'https://noah.test';
 const ISSUER = 'https://issuer.test';
@@ -69,7 +73,7 @@ async function post(api, body, { user = 'alice', origin = ORIGIN, scopeUser = us
 }
 const pair = (setCookie) => setCookie.split(';')[0];
 async function start(api, provider = 'google', options = {}) {
-  const response = await post(api, { action: 'start', provider, returnTo: options.returnTo ?? '/noah/profile' }, options);
+  const response = await post(api, { action: 'start', provider, returnTo: options.returnTo ?? PROFILE }, options);
   assert.equal(response.status, 200);
   const { authorizationUrl } = await response.json();
   const url = new URL(authorizationUrl), [setCookie] = response.headers.getSetCookie();
@@ -131,7 +135,7 @@ void test('模擬の発行者（Google）: 名前とメールが入り、トー�
   const token = await sign(googleClaims(flow.nonce));
   const back = await returnFrom(f.api, 'google', { state: flow.state, id_token: token, iss: `${ISSUER}/google` }, flow.flow);
   assert.equal(back.response.status, 303);
-  assert.equal(back.location, '/noah/profile?noah-identity=1');
+  assert.equal(back.location, `${PROFILE}&noah-identity=1`);
   assert.equal(back.response.headers.get('cache-control'), 'private, no-store');
   assert.ok(back.cookies.some((cookie) => cookie.startsWith(`${IDENTITY_FLOW_COOKIE}=;`) && cookie.includes('Max-Age=0')), '流れの Cookie を消す');
   assert.ok(back.result);
@@ -167,7 +171,7 @@ void test('偽の署名・違う宛先・期限切れのトークン・state の
     const form = await fields(flow);
     const back = await returnFrom(f.api, 'google', form, flow.flow);
     assert.equal(back.response.status, 303, label);
-    assert.equal(back.location, '/noah/profile?noah-identity=1', label);
+    assert.equal(back.location, `${PROFILE}&noah-identity=1`, label);
     const result = await read(f.api, back.result);
     assert.deepEqual(result.body.result, { status: 'failed', provider: 'google' }, label);
     if (code) await assert.rejects(() => verifyIdentityToken(form.id_token, { provider: mockProviders()[0], nonce: flow.nonce, now: NOW, fetcher: async () => Response.json({ keys: [issuerKey.jwk] }), jwksCache: new Map() }), { code }, label);
@@ -245,18 +249,23 @@ void test('結果は流れを始めた本人だけが読める。外からの操
 });
 
 void test('戻り先は、登録情報と Agent ごとの登録の画面だけ（開いた転送にしない）', () => {
+  assert.equal(PROFILE, '/noah/manage/connections?view=profile-data');
   for (const [input, expected] of [
-    ['/noah/profile', '/noah/profile'],
+    [PROFILE, PROFILE],
+    // 前の場所（/noah/profile）から始まった流れも、今の登録情報の画面へ戻す。
+    ['/noah/profile', PROFILE],
     ['/noah/registration', '/noah/registration'],
     ['/noah/registration?agent=agent-1', '/noah/registration?agent=agent-1'],
-    ['https://evil.test/noah/profile', '/noah/profile'],
-    ['//evil.test/noah/profile', '/noah/profile'],
-    ['/\\evil.test', '/noah/profile'],
-    ['/noah/profile?next=https://evil.test', '/noah/profile'],
-    ['/noah/registration?agent=a&next=/x', '/noah/profile'],
-    ['/noah/explore', '/noah/profile'],
-    ['/noah/profile#top', '/noah/profile'],
-    [undefined, '/noah/profile'],
+    ['https://evil.test/noah/profile', PROFILE],
+    ['//evil.test/noah/profile', PROFILE],
+    ['/\\evil.test', PROFILE],
+    ['/noah/profile?next=https://evil.test', PROFILE],
+    [`${PROFILE}&next=https://evil.test`, PROFILE],
+    ['/noah/manage/connections?view=devices', PROFILE],
+    ['/noah/registration?agent=a&next=/x', PROFILE],
+    ['/noah/explore', PROFILE],
+    ['/noah/profile#top', PROFILE],
+    [undefined, PROFILE],
   ]) assert.equal(identityFillReturnPath(input), expected, String(input));
 });
 
@@ -330,7 +339,7 @@ const ownerIntentModule = await import('../lib/owner-intent.ts');
 void test('登録情報: 鍵が無い時はボタンが出ず、手入力だけで保存まで通る', async () => {
   const profile = profileFixture(), identity = fixture({ providers: [] }), jar = cookieJar();
   const ui = screen({ modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: server({ profile, identity, jar }) });
-  const page = ui.mount('components/noah-profile.tsx'); await page.flush();
+  const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
   assert.doesNotMatch(page.text(), /Appleで続ける|Google で続ける|AppleかGoogle/);
   assert.equal(page.find('button').filter((node) => /Apple|Google/.test(page.text(node))).length, 0);
   // 入力欄は値を持たない（task 136。保存の時に、入力欄の今の値を FormData で読む）。手で打った値を、送る時の値として渡す。
@@ -346,14 +355,14 @@ void test('登録情報: 鍵が無い時はボタンが出ず、手入力だけ�
 void test('登録情報: 「Google で続ける」から模擬の発行者を通って、氏名とメールが入り、確かめてから保存できる', async () => {
   const profile = profileFixture(), identity = fixture(), jar = cookieJar();
   const ui = screen({ modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: server({ profile, identity, jar }) });
-  const page = ui.mount('components/noah-profile.tsx'); await page.flush();
+  const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
   assert.match(page.text(), /名前とメールは、AppleかGoogleから入れられます。/);
   assert.match(page.text(), /ログインには使いません。/);
   const labels = page.find('button').map((node) => page.text(node)).filter((label) => label.endsWith('で続ける'));
   assert.deepEqual(labels, ['Appleで続ける', 'Google で続ける'], '2 つのボタン（Apple が先）');
   await page.click('Google で続ける');
   const startCall = ui.calls.find((call) => call.body?.action === 'start');
-  assert.deepEqual(startCall.body, { action: 'start', provider: 'google', returnTo: '/noah/profile' });
+  assert.deepEqual(startCall.body, { action: 'start', provider: 'google', returnTo: PROFILE });
   assert.equal(startCall.headers['X-Rock-Owner-Scope'], await ownerScopeFor('alice'));
   assert.equal(ui.visits.length, 1);
   assert.deepEqual(jar.names(), [IDENTITY_FLOW_COOKIE]);
@@ -365,12 +374,12 @@ void test('登録情報: 「Google で続ける」から模擬の発行者を通
     body: new URLSearchParams({ state: visited.searchParams.get('state'), id_token: await sign(googleClaims(visited.searchParams.get('nonce'), { name: 'Google Person', email: 'google.person@example.test' })) }).toString(),
   }), 'google');
   jar.take(callback);
-  assert.equal(callback.headers.get('location'), '/noah/profile?noah-identity=1');
+  assert.equal(callback.headers.get('location'), `${PROFILE}&noah-identity=1`);
   assert.deepEqual(jar.names(), [IDENTITY_RESULT_COOKIE]);
 
   // 戻った画面（印つき）: 結果を 1 回だけ読み、入力欄に入れる。保存はまだしない。
-  const back = screen({ search: '?noah-identity=1', modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: server({ profile, identity, jar }) });
-  const returned = back.mount('components/noah-profile.tsx'); await returned.flush();
+  const back = screen({ search: '?view=profile-data&noah-identity=1', modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: server({ profile, identity, jar }) });
+  const returned = back.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await returned.flush();
   assert.equal(back.calls.filter((call) => call.body?.action === 'read').length, 1);
   // 入った値は、入力欄の最初の値になる（ブラウザでは、そのまま入力欄の今の値として、保存の時に読まれる）。
   assert.equal(input(returned, 'name').props.defaultValue, 'Google Person');
@@ -395,11 +404,11 @@ void test('登録情報: Apple の中継の住所はそのまま入れて説明�
     [{ status: 'failed', provider: 'google' }, /Googleから受け取れませんでした。もう一度押すか、手で入力してください。/, ['', '']],
   ]) {
     const profile = profileFixture();
-    const ui = screen({ search: '?noah-identity=1', modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: async (r) => {
+    const ui = screen({ search: '?view=profile-data&noah-identity=1', modules: { '@/lib/owner-intent': ownerIntentModule }, fetch: async (r) => {
       if (r.url === '/api/noah/identity-fill') return { body: r.method === 'GET' ? { providers: ['apple', 'google'] } : { result } };
       return server({ profile, identity: fixture(), jar: cookieJar() })(r);
     } });
-    const page = ui.mount('components/noah-profile.tsx'); await page.flush();
+    const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
     assert.match(page.text(), expectText, result.status);
     assert.deepEqual([input(page, 'name').props.defaultValue, input(page, 'email').props.defaultValue], filled, result.status);
   }
@@ -429,6 +438,7 @@ function registration({ fields, identityFill }) {
       if (id === './use-noah-profile') return { useNoahProfile: () => ({ profile, guest: false, error: '', busy: false, reload: async () => {}, save: async () => profile }) };
       if (id === '@/lib/noah-profile-contract') return profileContract;
       if (id === '@/lib/noah-navigation') return { noahSignInHref };
+      if (id === '@/lib/noah-management-routes') return { NOAH_PROFILE_DATA_HREF };
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
       if (id === '@/lib/noah-haptics') return { noahHaptic: () => false };
       if (id === './noah-loading') return { default: 'noah-loading' };
