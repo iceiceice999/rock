@@ -107,10 +107,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
           </Link>)}
-        {groupedMenu && <Link href="/noah/engineering" prefetch={false}
+        {groupedMenu && <a href="/noah/engineering?eveStart=new"
           aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
           <SquareTerminal size={19} aria-hidden="true" />Eve
-        </Link>}
+        </a>}
         {groupedMenu ? noahManagementGroups.filter(group => group.id === 'share').map(({ id, label, Icon }) => {
           const href = noahManagementHref(id);
           return <Link key={id} href={href} prefetch={false} aria-current={pathname === href ? 'page' : undefined}>

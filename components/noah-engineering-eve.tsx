@@ -101,9 +101,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
+    const freshEntry = new URLSearchParams(window.location.search).get('eveStart') === 'new';
     // 願いの入口（components/noah-wish-home.tsx）から渡された言葉。新しい会話の下書きにする。入れた後で消す。
     let wish: string | null = null;
-    try { wish = window.sessionStorage.getItem(NOAH_WISH_EVE_KEY)?.slice(0, 500) || null; } catch { /* 渡せない時は、ここで書いてもらう。 */ }
+    try { wish = freshEntry ? null : window.sessionStorage.getItem(NOAH_WISH_EVE_KEY)?.slice(0, 500) || null; } catch { /* 渡せない時は、ここで書いてもらう。 */ }
     (async () => {
       const response = await fetch('/api/noah/eve-chat', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
       const status = await response.json() as { ownerScope: string; available: boolean };
@@ -114,9 +115,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       try { saved = await store.current.list(status.ownerScope); }
       catch { setStorageError('このブラウザーでは会話を保存できません。保存を許可してから画面を読み直してください。'); }
       if (controller.signal.aborted) return;
+      // The account menu is an entrance to a new design consultation. It uses a
+      // one-shot query so a normal /noah/engineering visit can still resume the
+      // newest local conversation, and an explicit eveChat can still reopen it.
       const wanted = eveChatFromSearch(window.location.search);
       const found = wanted ? await store.current.get(status.ownerScope, wanted) : null;
-      const recent = saved[0] ? await store.current.get(status.ownerScope, saved[0].id) : null;
+      const recent = !freshEntry && saved[0] ? await store.current.get(status.ownerScope, saved[0].id) : null;
       if (controller.signal.aborted) return;
       // An explicit starter opens a separate conversation, or resumes its own local edits.
       const resume = !wish && recent && !editedWhileOpening.current && (!starter || recent.starter === starter) ? recent : null;
@@ -128,7 +132,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         setDraft(wish);
         try { window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
       }
-      noahReplaceUrl(eveChatHref(window.location.href, initial.id));
+      const canonical = new URL(window.location.href);
+      canonical.searchParams.delete('eveStart');
+      noahReplaceUrl(eveChatHref(canonical.href, initial.id));
       setReady(status.available === true);
       if (!status.available) setError('Eveのクラウドは準備中です。');
     })().catch(() => { if (!controller.signal.aborted) setError('Eveに接続できません。接続を確認して画面を読み直してください。'); });
