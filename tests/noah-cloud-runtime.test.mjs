@@ -15,7 +15,14 @@ function context(data = new Map()) {
   const tasks = [];
   let serial = Promise.resolve();
   return { data, tasks, alarmAt: null, storage: {
-    async get(key) { return structuredClone(data.get(key)); }, async put(key, value) { data.set(key, structuredClone(value)); },
+    async get(key) {
+      if (Array.isArray(key)) return new Map(key.filter(k => data.has(k)).map(k => [k, structuredClone(data.get(k))]));
+      return structuredClone(data.get(key));
+    },
+    async put(key, value) {
+      if (typeof key === 'string') data.set(key, structuredClone(value));
+      else for (const [name, entry] of Object.entries(key)) data.set(name, structuredClone(entry));
+    },
     async setAlarm(at) { data.set('alarmAt', at); }, async deleteAll() { data.clear(); },
   }, blockConcurrencyWhile(fn) { const result = serial.then(fn); serial = result.catch(() => {}); return result; }, waitUntil(p) { tasks.push(p); } };
 }

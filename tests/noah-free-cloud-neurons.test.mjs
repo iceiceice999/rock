@@ -5,6 +5,7 @@ import { buildFree } from '../services/noah-cloud-agents/build-free.mjs';
 import {
   NOAH_CLOUD_PROFILES, NOAH_FREE_CLOUD_LIMITS, noahCloudNeurons, noahCloudReplyUsage, noahCloudDailyNeurons, noahCloudUsageOf, noahCloudListYen,
 } from '../lib/noah-cloud-contract.ts';
+import { replayTigerCoins } from '../lib/noah-tiger-reward.ts';
 import { createNoahCloudApi, createNoahCloudResultApi } from '../lib/noah-cloud-api.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
@@ -100,6 +101,36 @@ await test('1 件ごとに、使ったトークンと neuron を記録して、�
   assert.deepEqual(job.usage, { inputTokens: 6000, outputTokens: 400, neurons: 122 });
   assert.deepEqual(await quota(ownerA), { used: 122, limit });
   assert.deepEqual(await quota(ownerB), { used: 0, limit });
+});
+
+await test('虎ゲームの報酬は本人だけの利用枠と実行の取り置きに反映し、再送しても二重に付与しない', async t => {
+  // Two jobs use 1,216 neurons, so the 24-neuron bonus unlocks a third reservation.
+  const w = await world(t, () => ({ prompt_tokens: 16700, completion_tokens: 0 }));
+  const { ticket } = await (await w.rpc(ownerA, { action: 'tiger-ticket', device: '1'.repeat(32) })).json();
+  const claim = { ticket, run: 0, frames: 90, inputs: [] };
+  for (let run = 0; run < 3 && !replayTigerCoins(claim); run++) {
+    claim.run = run;
+    for (let start = 38; start <= 55 && !replayTigerCoins(claim); start++) {
+      for (let hold = 4; hold <= 20 && !replayTigerCoins(claim); hold++) claim.inputs = [[start, 1], [start + hold, 0]];
+    }
+  }
+  assert.equal(replayTigerCoins(claim), 1);
+  const a = await w.rpc(ownerA, { action: 'tiger-claim', claim });
+  assert.equal(a.status, 200);
+  assert.equal((await a.json()).granted, 24);
+  assert.equal((await (await w.rpc(ownerA, { action: 'tiger-claim', claim })).json()).granted, 0);
+  assert.equal((await w.rpc(ownerB, { action: 'tiger-claim', claim })).status, 403);
+  assert.deepEqual(await (await w.rpc(ownerA, { action: 'owner-usage' })).json(), { used: 0, limit: 2424 });
+  assert.deepEqual(await (await w.rpc(ownerB, { action: 'owner-usage' })).json(), { used: 0, limit: 2400 });
+  await w.connect(ownerA, 1);
+  assert.equal((await w.start(ownerA, 1, 2)).status, 202);
+  await w.wait(() => w.received.length === 1);
+  assert.deepEqual(w.received[0].job.usage, { inputTokens: 33400, outputTokens: 0, neurons: 608 });
+  assert.equal((await w.start(ownerA, 1, 3)).status, 202);
+  await w.wait(() => w.received.length === 2);
+  assert.equal((await w.start(ownerA, 1, 4)).status, 202);
+  await w.wait(() => w.received.length === 3);
+  assert.deepEqual(await (await w.rpc(ownerA, { action: 'owner-usage' })).json(), { used: 1824, limit: 2424 });
 });
 
 await test('全体の 1 日の neuron を使い切る時は、新しい依頼を、戻る時刻つきで断る', async t => {

@@ -105,7 +105,7 @@ export const MAGIC_STAR: Sprite = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
 export const WIZARD_HAT: Sprite = ['....#....', '...##....', '...###...', '..####...', '..#####..', '#########'];
 
 export type NoahTigerPreset = {
-  id: 'normal' | 'medium' | 'hard';
+  id: 'normal' | 'medium' | 'advanced' | 'hard';
   startSpeed: number;
   maxSpeed: number;
   acceleration: number;
@@ -113,6 +113,7 @@ export type NoahTigerPreset = {
   autoStart: boolean;
   /** ぶつかる範囲を少し小さくして、やさしくするか */
   forgivingHits: boolean;
+  hitInset?: number;
   hiScoreKey: string;
 };
 
@@ -146,7 +147,18 @@ export const NOAH_TIGER_MEDIUM: NoahTigerPreset = {
   hiScoreKey: 'noah-tiger-hi-medium',
 };
 
-export const NOAH_TIGER_ACTIVE = NOAH_TIGER_MEDIUM;
+export const NOAH_TIGER_ACTIVE: NoahTigerPreset = {
+  id: 'advanced',
+  startSpeed: 7.65,
+  maxSpeed: 12.5,
+  acceleration: 0.0019,
+  autoStart: true,
+  forgivingHits: true,
+  hitInset: DOT / 2,
+  hiScoreKey: 'noah-tiger-hi-advanced',
+};
+
+export const COIN = ['.###.', '#..+#', '#.++#', '#...#', '.###.'] as const;
 
 /** 難しい版の壁の穴。高さ 44 px。下端は地面（0 = 跳ぶと死ぬ）か 18〜60 px。 */
 export const HARD_HOLE_HEIGHT = 44;
@@ -178,6 +190,9 @@ export type NoahTigerGame = {
   untilNextWall: number;
   untilNextStreetObstacle: number;
   magicStars: { x: number; y: number }[];
+  coins: { x: number; y: number }[];
+  collectedCoins: number;
+  streetGroups: number;
   wizardFrames: number;
 };
 
@@ -212,6 +227,9 @@ export function resetNoahTigerGame(game: NoahTigerGame): void {
   game.untilNextWall = 0;
   game.untilNextStreetObstacle = 0;
   game.magicStars = [];
+  game.coins = [];
+  game.collectedCoins = 0;
+  game.streetGroups = 0;
   game.wizardFrames = 0;
 }
 
@@ -274,12 +292,8 @@ export function tigerBoxes(y: number): [number, number, number, number][] {
 }
 
 export function hitsObstacle(game: NoahTigerGame, obstacle: NoahTigerObstacle): boolean {
-  const inset = game.preset.forgivingHits;
-  const ox = inset ? obstacle.x + DOT : obstacle.x;
-  const oy = inset ? obstacle.y + DOT : obstacle.y;
-  const ow = inset ? obstacle.w - 2 * DOT : obstacle.w;
-  const oh = inset ? obstacle.h - DOT : obstacle.h;
-  return overlapsTiger(game, ox, oy, ow, oh);
+  const inset = game.preset.hitInset ?? (game.preset.forgivingHits ? DOT : 0);
+  return overlapsTiger(game, obstacle.x + inset, obstacle.y + inset, obstacle.w - 2 * inset, obstacle.h - inset);
 }
 
 function overlapsTiger(game: NoahTigerGame, ox: number, oy: number, ow: number, oh: number): boolean {
@@ -299,12 +313,24 @@ function moveMagicStars(game: NoahTigerGame, dt: number): void {
   });
 }
 
+function moveCoins(game: NoahTigerGame, dt: number): void {
+  const size = COIN.length * DOT;
+  game.coins = game.coins.filter(coin => {
+    coin.x -= game.speed * dt;
+    if (overlapsTiger(game, coin.x, coin.y, size, size)) {
+      game.collectedCoins++;
+      return false;
+    }
+    return coin.x + size > 0;
+  });
+}
+
 /** 1 フレーム進める（dt は 60 fps を 1 とした長さ）。ぶつかったら crashed。 */
 export function stepNoahTigerGame(
   game: NoahTigerGame,
   dt: number,
   { random = Math.random, reduceMotion = false }: { random?: Random; reduceMotion?: boolean } = {},
-): { crashed: boolean; milestone: boolean } {
+): { crashed: boolean; milestone: boolean; collision?: NoahTigerObstacle['kind'] } {
   game.frame += dt;
   if (game.phase === 'idle') {
     if (!reduceMotion && game.frame > game.blinkAt + 8) game.blinkAt = game.frame + 140 + random() * 160;
@@ -329,9 +355,9 @@ export function stepNoahTigerGame(
   for (const o of game.obstacles) o.x -= game.speed * dt;
   game.obstacles = game.obstacles.filter((o) => o.x + o.w > -10);
   if (preset.id === 'hard') spawnHard(game, dt, random);
-  else if (preset.id === 'medium') {
+  else if (preset.id === 'medium' || preset.id === 'advanced') {
     moveMagicStars(game, dt);
-    spawnMedium(game, dt, random);
+    spawnStreet(game, dt, random);
   } else spawnNormal(game, random);
   for (const c of game.clouds) {
     c.x -= game.speed * 0.18 * dt;
@@ -353,11 +379,13 @@ export function stepNoahTigerGame(
   }
   game.dust = game.dust.filter((p) => p.life > 0);
   if (grounded && game.frame > game.pushAt + 14) game.pushAt = game.frame + 70 + random() * 70;
-  if (game.wizardFrames === 0 && game.obstacles.some((o) => hitsObstacle(game, o))) {
+  const collision = game.wizardFrames === 0 ? game.obstacles.find(o => hitsObstacle(game, o))?.kind : undefined;
+  if (collision) {
     game.phase = 'over';
     game.holding = false;
-    return { crashed: true, milestone };
+    return { crashed: true, milestone, collision };
   }
+  moveCoins(game, dt);
   return { crashed: false, milestone };
 }
 
@@ -396,19 +424,26 @@ function spawnNormal(game: NoahTigerGame, random: Random): void {
   addStreetObstacles(game, random);
 }
 
-function spawnMedium(game: NoahTigerGame, dt: number, random: Random): void {
+function spawnStreet(game: NoahTigerGame, dt: number, random: Random): void {
   game.untilNextStreetObstacle -= dt;
   if (game.untilNextStreetObstacle > 0) return;
   // 障害物の組ごとに1回だけ抽選する。星は次の障害物の手前の平地に置く。
   if (random() < MAGIC_CHANCE) game.magicStars.push({ x: STAGE_W - 86, y: GROUND - 19 });
-  game.untilNextStreetObstacle += 50 + random() * 14;
-  addStreetObstacles(game, random);
+  const advanced = game.preset.id === 'advanced';
+  const firstBird = advanced && ++game.streetGroups === 3;
+  game.untilNextStreetObstacle += advanced ? 40 + random() * 12 : 50 + random() * 14;
+  const obstacleIndex = game.obstacles.length;
+  addStreetObstacles(game, random, firstBird, advanced ? 80 : 250);
+  const obstacle = game.obstacles[obstacleIndex];
+  if (advanced && obstacle?.kind === 'thing') {
+    game.coins.push({ x: obstacle.x + 4, y: obstacle.y - 24 });
+  }
 }
 
-function addStreetObstacles(game: NoahTigerGame, random: Random): void {
-  if (game.score > 250 && random() < 0.28) {
+function addStreetObstacles(game: NoahTigerGame, random: Random, firstBird = false, birdScore = 250): void {
+  if (firstBird || (game.score > birdScore && random() < 0.28)) {
     // ハト：高いのは下をくぐれる。低いのはオーリーでよける
-    const high = random() < 0.45;
+    const high = !firstBird && random() < 0.45;
     game.obstacles.push({ kind: 'pigeon', x: STAGE_W + 10, y: high ? GROUND - 60 : GROUND - 36, w: 8 * DOT, h: 5 * DOT });
     return;
   }
