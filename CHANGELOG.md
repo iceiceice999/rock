@@ -1,6 +1,8 @@
 ## 2026-12-05
 
 - main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した（ToolKit の置き場所は main の 02f5d0cf4 が書いたので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- Noahのクラウド管理の初期URLとメニューを「残りの枠」の同じURLへ統一（task 150、mainへ直接反映）。
+- NoahホームのOllamaカードから本番のモデル管理画面を開けるようにした（task 130、mainへ直接反映）。
 - NoahホームのOllamaで準備した対応モデルをEveのビルド候補に加え、書き出した相談JSONから設計案を開けるようにした（task 130、mainへ直接反映）。
 - みんなの計算: 寝ている間の参加を広げる案7つ（朝まで便・iPhoneのおやすみ時計・引き出しのスマホ・同意をプランと明細に・生活の時間の差・Macが自分で起きる・眠らない端末）を、設計の 7.8 と 13章の16〜21 に案として足した（`docs/noah/compute-pool-design.md`、main への直接反映）。
 - Noahの全画面ロードで花形ロゴを中央に揃え、オフライン画面の中央に「Nöah · オフラインです」を表示（task 100、mainへ直接反映）。Chromeの390px・1280pxで確認し、読み込み・オフライン関連10試験が成功。
