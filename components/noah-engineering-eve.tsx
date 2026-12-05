@@ -25,7 +25,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const urlChat = eveChatFromSearch(useSearchParams().toString());
   const [chat, setChat] = useState<EveLocalChat | null>(null);
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
-  const [draft, setDraft] = useState(starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
+  const [editedDraft, setDraft] = useState<string | null>(null);
+  const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const editedWhileOpening = useRef(false);
@@ -189,7 +190,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
     {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || !!storageError} onChange={event => void choose(event.target.value)}>
       {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
-      {chats.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+      {chats.map(item => <option key={item.id} value={item.id}>{item.title === '新しい相談' ? t(item.title) : item.title}</option>)}
     </select></label>}
     {!chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
@@ -226,11 +227,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
     <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
       <label htmlFor="eve-question">{t('Eveに相談する')}</label>
-      <textarea id="eve-question" rows={3} maxLength={3000} value={draft} disabled={busy} placeholder={t('やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && !busy && !storageError) void persist({ ...current.current, draft }); }} />
-      <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('送信')}</button>
+      <textarea id="eve-question" rows={3} maxLength={3000} value={draft} disabled={busy} placeholder={t('やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && editedDraft !== null && !busy && !storageError) void persist({ ...current.current, draft }); }} />
+      <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>
       {onExistingAgent && <div>
         <button type="button" disabled={busy || !draft.trim()} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
-        <label>{t('ファイルを選ぶ')}<input type="file" disabled={busy} onChange={event => {
+        <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
           const file = event.currentTarget.files?.[0];
           if (file) openExisting(file);
           event.currentTarget.value = '';

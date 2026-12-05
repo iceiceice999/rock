@@ -36,7 +36,7 @@ function TodayHeading() {
     <div className={styles.titleRow}>
       <h1>{t('Today')}</h1>
       <Link className={styles.engineering} href="/noah/engineering">
-        <SquareTerminal size={18} aria-hidden="true" />{t('Agent Engineering')}
+        <SquareTerminal size={18} aria-hidden="true" />{t('Agentエンジニアリング')}
       </Link>
     </div>
   </header>;
