@@ -137,3 +137,13 @@ void test('claim: a completed subscription checkout returns a key that verifies;
   assert.deepEqual(await noahToolClaimLicense({ sessionId: 'cs_test_Session0001', env: {}, now: NOW }), { status: 503, body: { reason: 'not-connected' } });
   assert.deepEqual(await noahToolClaimLicense({ sessionId: 'cs_test_Session0001', env: ENV, now: NOW, fetchImpl: stripe({ [session]: { http: 500 } }).fetchImpl }), { status: 503, body: { reason: 'server' } });
 });
+
+void test('missing or malformed license inputs return 400 even when sales are not configured', async () => {
+  const { calls, fetchImpl } = stripe({});
+  const env = {};
+  for (const sessionId of [null, 'bad-session']) {
+    assert.deepEqual(await noahToolClaimLicense({ sessionId, env, fetchImpl }), { status: 400, body: { reason: 'format' } });
+  }
+  assert.deepEqual(await noahToolVerifyLicense({ product: 'text-count', key: undefined, env, fetchImpl }), { status: 400, body: { valid: false, reason: 'format' } });
+  assert.equal(calls.length, 0);
+});

@@ -45,7 +45,7 @@
 ## 相棒とChromeをつなぐ（2026-12-05）
 
 1. 相棒のガチャ後の画面で、氏名・メール・電話番号・住所のうち使う項目を保存する。Safariでは「連絡先を自動入力」を使える。
-2. PCで `node toolkits/noah-autofill-extension/build.mjs` を実行し、Chromeの拡張機能管理から `toolkits/noah-autofill-extension/dist` を読み込む。
+2. PCで `node toolkits/noah-autofill-extension/build.mjs` を実行する。Chromeの拡張機能管理でデベロッパー モードをオンにし、「パッケージ化されていない拡張機能を読み込む」で `toolkits/noah-autofill-extension/dist` を選ぶ。拡張機能メニューに会社ロゴと「Nöah」が表示され、ピンで固定できる。
 3. 同じChromeでNoahの本人の保存先を開く。拡張機能の設定で「Noahの相棒とつなぐ」を押し、自動入力をONにする。
 4. 外部サイトの空欄で「Noah で入れる」を選ぶ。相棒が項目を判定し、対応する空欄をまとめて埋める。本人が内容を確認して送信する。
 
