@@ -285,9 +285,10 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   const none = await view(true, [agent(1), agent(2), agent(3)], { mobileHome: true });
   assert.ok(!none.text.includes('PACKAGE ROW') && !none.text.includes('PACKAGE PAGE'), none.text.slice(0, 160));
 
-  // PC: 一覧の上（相棒の案内の次。格子の中には入れない）。
-  const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)), { mobileHome: true, companion: { type: 'aside', props: { children: 'COMPANION' }, key: null } });
-  assert.ok(at(pc.text, 'COMPANION') >= 0 && at(pc.text, 'COMPANION') < at(pc.text, 'PACKAGE ROW') && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 1'), pc.text.slice(0, 160));
+  // PC: 一覧の上（格子の中には入れない）。main の店の表（NoahStorefront。検索も絞り込みもしていないホーム）がある時は、
+  // 相棒の案内の代わりに店の表が先に出て、パッケージの列はその次・一覧の上に入る（店の表は、この試験の台では何も描かない）。
+  const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)), { mobileHome: true });
+  assert.ok(at(pc.text, 'PACKAGE ROW') >= 0 && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 1'), pc.text.slice(0, 160));
   assert.equal(slot(pc.home).length, 0);
   assert.ok(!pc.text.includes('PACKAGE PAGE'));
 
