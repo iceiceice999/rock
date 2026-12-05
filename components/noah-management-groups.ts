@@ -20,10 +20,7 @@ export const noahConnectionItems = [
 export const noahManagementGroups = [
   {
     id: 'cloud', label: '利用状況・クラウド', Icon: BarChart3,
-    items: [
-      ...noahCloudManagementItems,
-      ['profile', 'プロフィール'],
-    ],
+    items: noahCloudManagementItems,
   },
   {
     id: 'connections', label: '端末・接続', Icon: Cable,

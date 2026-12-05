@@ -95,7 +95,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}>
-        <Link href={base}><Home size={19} aria-hidden="true" />{t('ホーム')}</Link>
         {showPublicNavigation && publicNavigation.slice(1).map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} className={styles.mobilePublicMenuLink} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{label}
