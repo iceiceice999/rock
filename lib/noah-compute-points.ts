@@ -326,6 +326,14 @@ export function createPointsLedger(db: Database, config: PoolConfig) {
   }
 
   // ---- issuance ----
+  function mintWithinDailyCap(amount: number, now: number, company: boolean): Cond {
+    return {
+      sql: `(SELECT COALESCE(SUM(amount),0) FROM noah_compute_point_ops
+        WHERE cohort=? AND kind='mint' AND owner_scope${company ? '=' : '<>'}? AND created_at>=?)+?<=?`,
+      bind: [cohort, POOL_SYSTEM.company, now - 86_400_000, amount, company ? config.companyMintDaily : config.mintDailyCap],
+    };
+  }
+
   async function grant(input: {
     owner: string;
     amount: number;
@@ -834,6 +842,7 @@ export function createPointsLedger(db: Database, config: PoolConfig) {
     earnedLot,
     treasuryLot,
     findOp,
+    mintWithinDailyCap,
     // account operations
     balance,
     history,

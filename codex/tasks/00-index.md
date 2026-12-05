@@ -193,7 +193,7 @@
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 |
 
-| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 未着手 |
+| 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 🔶 会社口・公開入力の受付・利用者優先の配布を実装し、検証中（[作業枝](https://github.com/iceiceice999/rock/tree/codex/180-wip)） |
 
 | 181 | [181-compute-pool-usage-frame.md](181-compute-pool-usage-frame.md) | 利用状況・クラウドに「みんなの計算」の枠を出す | 未着手 |
 

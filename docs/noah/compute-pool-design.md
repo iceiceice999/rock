@@ -403,8 +403,11 @@ iPhoneは、今もアプリが画面に出ている間だけです。OSが変わ
 | `NOAH_COMPUTE_POOL_OWNER_SCOPES` | 試行の参加者だけを入れる時の、本人IDの一覧（カンマ区切り、最大2,000人） | 未設定＝全員 |
 | `NOAH_COMPUTE_POOL_STARTER_POINTS` | はじめの枠の量 | 0 |
 | `NOAH_COMPUTE_POOL_MONTHLY_POINTS` | 月の基本枠の量 | 0 |
+| `NOAH_COMPUTE_POOL_COMPANY` | `on` で、会社の仕事の受付と配布を開く | 未設定＝閉 |
+| `NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY` | 会社の口へ1日に発行できる計算枠 | 0 |
+| `NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX` | 待っている会社のロットの上限 | 0 |
 
-形の正しくない設定は、全部「閉」として扱います。
+形の正しくない通常の設定は、今までどおり全体を「閉」として扱います。会社の3つの設定が形違いの時は、会社だけ「閉」とし、通常の計算共有は開けます。`NOAH_COMPUTE_POOL=drain` の時は、会社の設定が `on` でも会社の受付と配布は開きません。
 
 ### 8.2 計算枠
 
