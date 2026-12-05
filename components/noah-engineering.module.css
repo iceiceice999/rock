@@ -33,13 +33,9 @@
 .resources { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 4px 4px 16px; }
 .resources a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--noah-theme-link, #83401a); font-size: .94rem; text-decoration: underline; text-underline-offset: 4px; }
 .resources svg { flex: none; }
-.toggle { display: none; }
+.postBuild { margin-block: 20px; color: var(--noah-theme-text, #28231f); }
+.postBuild p { font-size: .9rem; color: var(--noah-theme-muted, #78675a); }
 @container eve-layout (max-width: 671.99px) {
-  .toggle { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--noah-theme-panel, #fff); font: inherit; font-weight: 650; text-align: start; cursor: pointer; }
-  .toggle svg { margin-inline-start: auto; flex: none; }
-  .toggle small { font-size: .875rem; font-weight: 500; color: var(--noah-theme-link, var(--accent)); }
-  .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-  .chooser[data-actions-open="false"] .tools { display: none; }
   .actions a { padding: 12px; }
   .actions a:nth-child(3) { border-inline-start: 0; }
   .actions a:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
@@ -56,3 +52,8 @@
 .personalList li { padding: 10px 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
 .personalList a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; color: var(--noah-theme-link, var(--accent)); text-decoration: underline; text-underline-offset: 3px; }
 .personalList p { margin: 0 0 8px; }
+
+.postBuild .actions { grid-template-columns: minmax(0, 1fr); }
+.postBuild .actions a { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; color: inherit; }
+.postBuild .actions a + a { border-inline-start: 0; border-block-start: 1px solid var(--noah-theme-line, #e5ded7); }
+.postBuild .actions .icon { grid-column: auto; }

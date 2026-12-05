@@ -8,6 +8,7 @@ import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
 import NoahDetailPending from './noah-detail-pending';
 import NoahGuidedDetail from './noah-guided-detail';
+import NoahEngineeringActions from './noah-engineering-actions';
 import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
@@ -40,6 +41,10 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
       facts={[t('本人用')]}
       action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
+      intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
+        <NoahEngineeringActions personal />
+        <p>{t('ストア掲載には、別途配布用のAgentを登録して審査に提出します。')}</p>
+      </section>}
       steps={[agent.input, t('依頼内容を確認する'), agent.outcome]}
       detailsLabel={t('このAgentに任せること')}
       documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>

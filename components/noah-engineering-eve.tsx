@@ -2,24 +2,61 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowUp, Plus, Download } from 'lucide-react';
+import { ArrowRight, ArrowUp, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
-import { evePersonalPlan, evePersonalReviewPlan, readEveDeviceBuild, readEveExportPlan } from '@/lib/eve-personal-build';
+import { eveCloudBuildModels, eveDeviceBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalBuildModel, evePersonalPlan, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { startNoahWishVoice } from '@/lib/noah-wish-voice';
+import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { useNoahLocale } from './noah-locale';
 import EveParticipantRun from './eve-participant-run';
+import { NoahTiger } from './noah-character';
+import wish from './noah-wish.module.css';
 import styles from './noah-engineering-eve.module.css';
 
 const designTextLimit = 3000;
+const buildModelNames: Record<EveBuildModel, string> = {
+  '@cf/openai/gpt-oss-20b': 'GPT-OSS 20B',
+  '@cf/openai/gpt-oss-120b': 'GPT-OSS 120B',
+  'qwen2.5:1.5b': 'Qwen 2.5 1.5B',
+  'qwen3:4b': 'Qwen 3 4B',
+};
+const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+
+function BuildModelPicker({ id, plan, selected, localModels, disabled, onChange }: {
+  id: string; plan: EveChatPlan; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; disabled: boolean;
+  onChange: (model?: EveBuildModel) => void;
+}) {
+  const { t } = useNoahLocale();
+  const design = evePersonalPlan(plan);
+  const automatic = design && (eveDeviceBuildModels(design).find(model => localModels.includes(model)) ?? evePersonalBuildModel(design));
+  return <label className={styles.buildModel} htmlFor={`eve-build-model-${id}`}>
+    <span>{t('ビルド用LLM')}</span>
+    <select id={`eve-build-model-${id}`} value={selected ?? ''} disabled={disabled} onChange={event => {
+      const value = event.target.value;
+      onChange(isEveCloudBuildModel(value) || isEveLocalBuildModel(value) ? value : undefined);
+    }}>
+      <option value="">{t('自動選択（おすすめ）')}{automatic ? ` · ${buildModelNames[automatic]}` : ''}</option>
+      <optgroup label={t('クラウド')}>
+        {eveCloudBuildModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
+      </optgroup>
+      {localModels.length > 0 && <optgroup label={t('このMac')}>
+        {localModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
+      </optgroup>}
+    </select>
+    <small>{t('Agentの手順を生成するモデルです。自動選択では設計の用途に合わせて選びます。')}</small>
+  </label>;
+}
+
 const examples = ['会議メモから担当者別のタスクを作りたい', '毎朝ニュースを集めて短くまとめたい', '原稿の出典を整理して、記事の無料版を作りたい'];
-export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, starter, onExistingAgent }: {
-  stage?: NoahEngineeringStep; draftLocale?: NoahLocale; emptyDraft?: boolean; starter?: EngineeringStarter;
+export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, buildHome = false, starter, onExistingAgent }: {
+  stage?: NoahEngineeringStep; draftLocale?: NoahLocale; emptyDraft?: boolean; buildHome?: boolean; starter?: EngineeringStarter;
   onExistingAgent?: (input: string, file?: File) => void;
 }) {
   const { locale, t } = useNoahLocale();
@@ -31,6 +68,25 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
+  const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening'>('idle');
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const stopVoice = useRef<(() => void) | null>(null);
+  const voiceGeneration = useRef(0);
+  const question = useRef<HTMLTextAreaElement>(null);
+  const [buildModels, setBuildModels] = useState<Record<string, EveBuildModel | undefined>>({});
+  const [localModels, setLocalModels] = useState<EveLocalBuildModel[]>([]);
+  const ownerScope = chat?.owner;
+  useEffect(() => {
+    if (!ownerScope || !isDeviceHost()) return;
+    const controller = new AbortController();
+    void fetch('/__noah/models', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) }).then(async response => {
+      if (!response.ok) return;
+      const data = await response.json() as { ownerScope?: string; models?: { id: string; prepared: boolean; state: string }[] };
+      if (controller.signal.aborted || data.ownerScope !== ownerScope || !Array.isArray(data.models)) return;
+      setLocalModels(eveLocalBuildModels.filter(id => data.models?.some(model => model.id === id && model.prepared && model.state === 'ready')));
+    }).catch(() => { /* Cloud options remain available when the local model manager is unavailable. */ });
+    return () => controller.abort();
+  }, [ownerScope]);
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const editedWhileOpening = useRef(false);
@@ -213,14 +269,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!plan) throw Error(result.reply || 'Agentの入力、成果、手順、合格条件を追記してもう一度お試しください。');
     return plan;
   }
-  async function createPersonalAgent(id: string, plan: EveChatPlan) {
+  async function createPersonalAgent(designId: string, plan: EveChatPlan) {
     const owner = current.current?.owner;
     if (!owner || sending.current) return;
-    sending.current = true; setBusy(true); setBuildingId(id); setError('');
+    sending.current = true; setBusy(true); setBuildingId(designId); setError('');
     try {
       const headers = { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner };
+      const buildModel = buildModels[designId];
+      const id = await evePersonalBuildId(designId, buildModel);
+      const localModel = isEveLocalBuildModel(buildModel) ? buildModel : undefined;
+      const local = isDeviceHost();
+      if (localModel && !local) throw Error('指定した端末モデルを使うには、このMacのNoahを開いてください。');
       let deviceBuild;
-      if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+      if (local && !isEveCloudBuildModel(buildModel)) {
         const saved = await fetch('/api/noah/personal-agents?' + new URLSearchParams({ id }), {
           cache: 'no-store', signal: AbortSignal.timeout(15000),
         });
@@ -232,21 +293,21 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         }
         if (saved.status !== 404) throw Error('保存先を確認できません。もう一度お試しください。');
         const local = await fetch('/__noah/models/build-agent', {
-          method: 'POST', headers, body: JSON.stringify({ plan }), signal: AbortSignal.timeout(155000),
+          method: 'POST', headers, body: JSON.stringify({ plan, buildModel: localModel }), signal: AbortSignal.timeout(155000),
         });
         if (local.status !== 404) {
           const data = await local.json() as { ownerScope?: string; build?: unknown; error?: string };
           if (!local.ok || data.ownerScope !== owner) throw Error(data.error || 'このMacのモデルとの接続を確認できません。');
           if (data.build !== null) {
-            const normalized = evePersonalPlan(plan);
-            deviceBuild = normalized && readEveDeviceBuild(data.build, normalized);
+            deviceBuild = readEveDeviceBuild(data.build, localModel);
             if (!deviceBuild) throw Error('このMacのビルド結果を確認できませんでした。');
           }
         }
       }
+      if (localModel && !deviceBuild) throw Error('指定した端末モデルでビルドできませんでした。');
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
-        body: JSON.stringify({ id, plan, confirm: true, deviceBuild }), signal: AbortSignal.timeout(65000),
+        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel }), signal: AbortSignal.timeout(65000),
       });
       const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
       if (!response.ok) throw Error(result.error || '自分用Agentを保存できませんでした。');
@@ -266,8 +327,37 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     } catch (err) { setError(err instanceof Error ? err.message : '下書きを保存できませんでした。'); }
     finally { sending.current = false; setBusy(false); }
   }
-  return <section id="eve-compose" className={styles.consultation} aria-label="Eve">
-    <div className={styles.toolbar}>
+  useEffect(() => () => { voiceGeneration.current++; stopVoice.current?.(); }, []);
+  const buildLanding = buildHome && !chat?.messages.length;
+  async function toggleVoice() {
+    if (voiceState === 'listening') { stopVoice.current?.(); return; }
+    setVoiceNotice('');
+    setVoiceState('starting');
+    const generation = ++voiceGeneration.current;
+    const speech = window as unknown as { SpeechRecognition?: LocalSpeechConstructor; webkitSpeechRecognition?: LocalSpeechConstructor };
+    try {
+      let ended = false;
+      const stop = await startNoahWishVoice(speech.SpeechRecognition ?? speech.webkitSpeechRecognition, {
+        heard: (value) => { if (generation === voiceGeneration.current) editDraft(value.slice(0, 3000)); },
+        ended: (message) => {
+          ended = true;
+          if (generation !== voiceGeneration.current) return;
+          stopVoice.current = null;
+          setVoiceState('idle');
+          if (message) setVoiceNotice(message);
+          question.current?.focus();
+        },
+      });
+      if (generation !== voiceGeneration.current) stop();
+      else if (!ended) { stopVoice.current = stop; setVoiceState('listening'); }
+    } catch (error) {
+      if (generation !== voiceGeneration.current) return;
+      setVoiceState('idle');
+      setVoiceNotice(error instanceof Error ? error.message : '');
+      question.current?.focus();
+    }
+  }
+  const toolbar = <div className={styles.toolbar}>
       <span className={styles.eve}>Eve</span>
       <button type="button" disabled={!chat || busy || !!storageError} onClick={() => void choose()}><Plus size={16} />{t('新しい相談')}</button>
       <button type="button" disabled={!chat} onClick={download} aria-label={t('会話を書き出す')} title={t('会話を書き出す')}><Download size={17} /></button>
@@ -278,7 +368,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         event.currentTarget.value = '';
         if (file) void importDesign(() => readDesignFile(file));
       }} />
-    </div>
+    </div>;
+  const agentLinks = <>
+    <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
+    {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || !!storageError} onChange={event => void choose(event.target.value)}>
+      {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
+      {chats.map(item => <option key={item.id} value={item.id}>{item.title === '新しい相談' ? t(item.title) : item.title}</option>)}
+    </select></label>}
+  </>;
+  return <section id="eve-compose" className={styles.consultation} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
+    {(!buildLanding || importOpen) && toolbar}
     {importOpen && <form id="eve-design-import" className={styles.composer + " " + styles.importDesign} onSubmit={event => {
       event.preventDefault();
       if (ready && designText.trim() && designText.length <= designTextLimit) void importDesign(organizeDesignText);
@@ -293,12 +392,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <button type="button" disabled={busy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
       </div>
     </form>}
-    <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
-    {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || !!storageError} onChange={event => void choose(event.target.value)}>
-      {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
-      {chats.map(item => <option key={item.id} value={item.id}>{item.title === '新しい相談' ? t(item.title) : item.title}</option>)}
-    </select></label>}
-    {!chat?.messages.length && <div className={styles.intro}>
+    {(!buildLanding || importOpen) && agentLinks}
+    {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
+      <NoahTiger />
+      <h1>{t('なにが ほしい？')}</h1>
+      <p>{t('話すか、書くだけ。EveがAgentの設計を手伝います。')}</p>
+    </div>}
+    {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
       <p>{t('いつも手間がかかることを一つ教えてください。何を渡し、何を受け取りたいかを一緒に決めます。')}</p>
     </div>}
@@ -313,6 +413,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
+          <BuildModelPicker id={message.id} plan={message.plan} selected={buildModels[message.id]} localModels={localModels}
+            disabled={busy || !!storageError} onChange={model => setBuildModels(current => ({ ...current, [message.id]: model }))} />
           <button type="button" className={styles.primary} disabled={busy || !!storageError}
             onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
           {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
@@ -332,11 +434,28 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
-    <form className={styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
-      <label htmlFor="eve-question">{t('Eveに相談する')}</label>
-      <textarea id="eve-question" rows={3} maxLength={3000} value={draft} disabled={busy} placeholder={t('やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && editedDraft !== null && !busy && !storageError) void persist({ ...current.current, draft }); }} />
-      <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>
-      {onExistingAgent && <div>
+    <form className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
+      <label className={buildLanding ? styles.srOnly : undefined} htmlFor="eve-question">{t('Eveに相談する')}</label>
+      <div className={buildLanding ? wish.field : styles.conversationField}>
+        <textarea ref={question} id="eve-question" rows={buildLanding ? 1 : 3} maxLength={3000} value={draft} disabled={busy || (buildLanding && voiceState !== 'idle')}
+          onKeyDown={event => {
+            if (!buildLanding || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }} placeholder={t('やりたいこと、変えたいところを書いてください')} onChange={event => editDraft(event.target.value)} onBlur={() => { if (current.current && editedDraft !== null && !busy && !storageError) void persist({ ...current.current, draft }); }} />
+        {buildLanding && <>
+          <button type="button" className={wish.mic} data-eve-voice disabled={busy || voiceState === 'starting'} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : '声で言う')}>
+            {voiceState === 'listening' ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
+          </button>
+          <button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button>
+        </>}
+      </div>
+      {buildLanding && voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
+      {!buildLanding && <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>}
+      {buildLanding && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
+        {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}
+      </ul>}
+      {onExistingAgent && <div className={buildLanding ? styles.buildIntake : undefined}>
         <button type="button" disabled={busy || !draft.trim()} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
         <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
           const file = event.currentTarget.files?.[0];
@@ -345,7 +464,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         }}/></label>
       </div>}
     </form>}
-    {!chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
+    {buildLanding && !importOpen && <div className={styles.buildUtilities}>{toolbar}{agentLinks}</div>}
+    {!buildLanding && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>

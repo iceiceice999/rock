@@ -13,7 +13,7 @@ function browse(stage, selected, fetch, management = false) {
   const ui = screen({ fetch, modules: {
     '@/lib/eve-existing-agent': existing,
     '@/lib/eve-engineering-navigation': eveNavigation, '@/lib/noah-engineering': engineering, '@/lib/noah-navigation': navigation,
-    './noah-engineering-eve': { default: ({stage}) => 'Eve-' + stage },
+    './noah-engineering-eve': { default: ({stage, buildHome}) => buildHome ? 'Eve build home' : 'Eve-' + stage },
     './noah-agent-upload-form': { default: ({ engineeringMode }) => 'upload-' + engineeringMode },
     './noah-agent-detail': { default: ({ id, remote, engineering }) => remote && engineering ? 'trial-' + id : 'wrong' },
     './noah-publisher': { default: ({ engineeringAgentId }) => 'publish-' + engineeringAgentId },
@@ -21,22 +21,15 @@ function browse(stage, selected, fetch, management = false) {
   return { ui, page: ui.mount('components/noah-engineering.tsx', { step: stage, agent: selected, management }) };
 }
 
-void test('the single entrance presents four actions and Eve without loading or running any private agent', async () => {
+void test('the build home has Eve and resources before an Agent is created', async () => {
   assert.deepEqual(engineering.noahEngineeringSelection({step: ['test'], agent: 'untrusted'}), {step:null,agent:null});
   const { ui, page } = browse(null, null, () => { throw Error('landing must not request owner data'); });
-  assert.deepEqual(page.find('a').filter(a => a.props.href.includes('?step=')).map(a => a.props.href),
-    engineering.noahEngineeringSteps.map(s => engineering.noahEngineeringHref(s) + '#engineering-work'));
-  const toggle = page.find('button', '作業を選ぶ')[0];
-  assert.equal(toggle.props['aria-expanded'], false);
-  assert.ok(page.find('div').some(node => node.props.id === toggle.props['aria-controls']));
+  assert.equal(page.find('nav').some(node => node.props['aria-label'] === 'Agentの作業を選ぶ'), false);
+  assert.equal(page.find('a').some(node => node.props.href.includes('?step=')), false);
   const links = eveNavigation.eveEngineeringNavigation('create', 'ja');
   assert.equal(page.find('a', '組み合わせ例')[0].props.href, links.catalog);
   assert.equal(page.find('a', '自分の端末でEveに相談する')[0].props.href, links.device);
-  await page.click('作業を選ぶ');
-  assert.equal(page.find('button', '作業を選ぶ')[0].props['aria-expanded'], true);
-  await page.click('作業を選ぶ');
-  assert.equal(page.find('button', '作業を選ぶ')[0].props['aria-expanded'], false);
-  assert.match(page.text(), /Eve-create/);
+  assert.match(page.text(), /Eve build home/);
   for (const step of ['create','connect']) {
     const { page: selected } = browse(step, null, () => { throw Error('unexpected'); });
     assert.ok(selected.text().includes('upload-' + step));
@@ -55,6 +48,7 @@ void test('trying and listing retain precisely the owned version, also when it i
     await page.flush();
     assert.ok(page.text().includes((step === 'test' ? 'trial-' : 'publish-') + id));
     assert.equal(page.find('select')[0].props.value, id);
+    assert.ok(page.find('nav').some(node => node.props['aria-label'] === 'Agentの作業を選ぶ'));
     if (step === 'test') assert.equal(page.find('a', 'このAgentをストアに載せる')[0].props.href, engineering.noahEngineeringHref('publish', id) + '#engineering-work');
     assert.equal(ui.calls.length, 2);
   }
@@ -65,6 +59,7 @@ void test('unavailable and changed-owner selections cannot open the runner or a 
     const { page, ui } = browse('publish', id, ({url}) => url.endsWith('/agents') ? {body:{agents:[],ownerScope:scope}} : detail);
     await page.flush();
     assert.doesNotMatch(page.text(), /publish-df212|trial-df212/);
+    assert.equal(page.find('nav').some(node => node.props['aria-label'] === 'Agentの作業を選ぶ'), false);
     assert.ok(ui.calls.every(call => call.method === 'GET'));
     assert.match(page.text(), /読み込めません|開けません/);
   }

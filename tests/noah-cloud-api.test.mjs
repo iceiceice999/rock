@@ -345,7 +345,7 @@ void test('a saved personal plan binds separate new inputs and persisted results
     authorizeBuild: async () => {},
     runtime: async input => {
       builds.push(input);
-      const model = input.plan.workload === 'extract' || input.id === id(89) ? NOAH_CLOUD_MODEL : NOAH_CLOUD_REASONING_MODEL;
+      const model = input.buildModel ?? (input.plan.workload === 'extract' || input.id === id(89) ? NOAH_CLOUD_MODEL : NOAH_CLOUD_REASONING_MODEL);
       return Response.json({ id: input.id, model, instructions: '日付がない仕事には「要確認」を付ける。' });
     },
   });
@@ -387,6 +387,14 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal(localSaved.status, 200);
   assert.deepEqual((await localSaved.json()).agent.build, localBuild);
   assert.equal(builds.length, beforeLocalBuild, 'local build results must not send the design for cloud inference');
+  assert.equal((await save({ id: id(91), buildModel: 'qwen3:4b' })).status, 409);
+  assert.equal((await save({ id: id(91), buildModel: 'unreviewed-model' })).status, 400);
+  assert.equal((await save({ id: id(91), buildModel: 'qwen2.5:1.5b', deviceBuild: localBuild })).status, 400);
+  const manual = await save({ id: id(91), buildModel: NOAH_CLOUD_MODEL });
+  assert.equal(manual.status, 200);
+  assert.equal((await manual.json()).agent.build.model, NOAH_CLOUD_MODEL);
+  assert.equal(builds.at(-1).buildModel, NOAH_CLOUD_MODEL);
+  assert.equal((await save({ id: id(91), buildModel: NOAH_CLOUD_REASONING_MODEL })).status, 409);
   for (const forbidden of [{ purpose: NOAH_PERSONAL_TEXT_PURPOSE }, { purpose: 'eve-engineering', personalAgentId }, { model: NOAH_CLOUD_MODEL, personalAgentId }, { runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, personalAgentId }]) {
     assert.equal((await w.request({ action: 'start', jobId: id(81), connectionId: id(6), prompt: '想定外の送信', ...forbidden })).status, 400);
   }

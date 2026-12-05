@@ -1,7 +1,7 @@
 import { isEveParticipantAgent } from '../../lib/noah-eve-participant.ts';
 import { validEveMessages, eveChatModelMessages, parseEveChatReply, eveChatBytes, eveChatWorkload, eveChatWorkloads } from '../../lib/eve-chat.ts';
 import { NOAH_CLOUD_MODEL, noahCloudId, noahCloudCallNeuronsCap, NOAH_FREE_CLOUD_LIMITS } from '../../lib/noah-cloud-contract.ts';
-import { EVE_BUILD_INSTRUCTIONS_LIMIT, eveBuildInstructions, eveBuildMessages, evePersonalBuildModel, evePersonalPlan } from '../../lib/eve-personal-build.ts';
+import { EVE_BUILD_INSTRUCTIONS_LIMIT, eveBuildInstructions, eveBuildMessages, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel } from '../../lib/eve-personal-build.ts';
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 function eveChatResponseFormat(candidates) {
@@ -24,8 +24,9 @@ export async function eveChat(body, env, ctx) {
   if (env.NOAH_CLOUD_MODE !== 'free' || !env.AI || !/^[a-f0-9]{64}$/.test(body.owner ?? '') || !noahCloudId(body.id)) return json({ error: 'invalid_chat' }, 400);
   if (body.action === 'eve-build') {
     const plan = evePersonalPlan(body.plan);
-    if (!plan || Object.keys(body).some(key => !['action', 'owner', 'id', 'plan'].includes(key))) return json({ error: 'invalid_build' }, 400);
-    const model = evePersonalBuildModel(plan);
+    if (!plan || Object.keys(body).some(key => !['action', 'owner', 'id', 'plan', 'buildModel'].includes(key))) return json({ error: 'invalid_build' }, 400);
+    if (body.buildModel !== undefined && !isEveCloudBuildModel(body.buildModel)) return json({ error: 'invalid_build_model' }, 400);
+    const model = evePersonalBuildModel(plan, body.buildModel);
     const [system, user] = eveBuildMessages(plan);
     const input = {
       messages: [

@@ -7,7 +7,7 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale } = {}) {
+function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -25,7 +25,7 @@ function setup({ saved = [], failedSave = false, failedReply = false, confirm = 
     if (confirm && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
     return { body: { ownerScope: scope, reply: replyPlan ? '案を作りました。' : '何を成果として受け取りたいですか？', plan: replyPlan, candidates: [] } };
   } });
-  return { ui, storage, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, starter }) };
+  return { ui, storage, page: ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, starter, buildHome }) };
 }
 void test('reading an exported design permits review before a build is sent', async () => {
   const { ui, page, storage } = setup();
@@ -153,4 +153,27 @@ void test('the English Eve composer localizes controls, placeholder and examples
   const example = 'Turn meeting notes into tasks grouped by assignee';
   await page.click(example);
   assert.equal(page.find('textarea')[0].props.value, example);
+});
+
+void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
+  const { ui, page, storage } = setup({ buildHome: true });
+  await page.flush();
+  assert.equal(page.find('h1', 'なにが ほしい？').length, 1);
+  assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
+  const example = '会議メモから担当者別のタスクを作りたい';
+  await page.click(example);
+  assert.equal(page.find('textarea')[0].props.value, example);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  assert.equal(page.find('h1', 'なにが ほしい？').length, 0);
+  const picker = page.find('select').find(node => node.props.id?.startsWith('eve-build-model-'));
+  assert.equal(picker.props.value, '');
+  await page.change(picker, '@cf/openai/gpt-oss-120b');
+  await page.click('この設計で自分用Agentを作る');
+  const build = ui.calls.find(call => call.url === '/api/noah/personal-agents');
+  assert.equal(build.body.buildModel, '@cf/openai/gpt-oss-120b');
+  assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
+
+  assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
 });
