@@ -145,6 +145,22 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const link = document.createElement('a'); link.href = url; link.download = 'eve-conversation.json'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  async function createPersonalAgent(id: string, plan: EveChatPlan) {
+    const owner = current.current?.owner;
+    if (!owner || sending.current) return;
+    sending.current = true; setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/noah/personal-agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner },
+        body: JSON.stringify({ id, plan, confirm: true }), signal: AbortSignal.timeout(25000),
+      });
+      const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
+      if (!response.ok) throw Error(result.error || '自分用Agentを保存できませんでした。');
+      if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
+      window.location.assign('/noah/engineering?personal=' + encodeURIComponent(id));
+    } catch (err) { setError(err instanceof Error ? err.message : '自分用Agentを保存できませんでした。'); }
+    finally { sending.current = false; setBusy(false); }
+  }
   async function savePlan(plan: EveChatPlan, candidates: EveChatCandidate[]) {
     if (!current.current || sending.current) return;
     sending.current = true; setBusy(true); setError('');
@@ -162,13 +178,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <button type="button" disabled={!chat || busy || !!storageError} onClick={() => void choose()}><Plus size={16} />{t('新しい相談')}</button>
       <button type="button" disabled={!chat} onClick={download} aria-label={t('会話を書き出す')} title={t('会話を書き出す')}><Download size={17} /></button>
     </div>
+    <a className={styles.personalLink} href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a>
     {!!chats.length && <label className={styles.history}>{t('この端末の会話')}<select value={chat?.id ?? ''} disabled={busy || !!storageError} onChange={event => void choose(event.target.value)}>
       {!chats.some(item => item.id === chat?.id) && <option value={chat?.id ?? ''}>{t('新しい相談')}</option>}
       {chats.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
     </select></label>}
     {!chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
-      <p>{t('やりたいことから、一緒に考えましょう。使えるAgentを探し、組み合わせと新しく作る部分を整理します。')}</p>
+      <p>{t('いつも手間がかかることを一つ教えてください。何を渡し、何を受け取りたいかを一緒に決めます。')}</p>
     </div>}
     <div className={styles.messages} aria-label={t('Eveとの会話')}>
       {chat?.messages.map(message => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
@@ -176,6 +193,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3>{message.plan.name}</h3><p>{message.plan.summary}</p>
           <dl><dt>{t('入力')}</dt><dd>{message.plan.input}</dd><dt>{t('受け取る成果')}</dt><dd>{message.plan.outcome}</dd><dt>{t('試すときの合格条件')}</dt><dd>{message.plan.acceptance}</dd></dl>
+          <p className={styles.note}>{t('自分用Agentは、この設計を使って文章の整理や計画の下書きを作ります。実行先はNoahの無料クラウドです。外部サービスを使う工程には別途接続が必要です。')}</p>
+          <button type="button" className={styles.primary} disabled={busy || !!storageError}
+            onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
           <ol>{message.plan.steps.map((step, i) => <li key={i}><strong>{step.role}</strong><p>{step.output}</p>
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
