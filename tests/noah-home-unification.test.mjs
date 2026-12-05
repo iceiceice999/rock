@@ -97,7 +97,21 @@ void test('public menu has one home entry and no separate discovery or timeline 
 
 void test('all Noah pages keep the common menu, with quick navigation on the mobile public home', () => {
   for (const mode of ['public', 'local']) for (const pathname of ['/noah', '/noah/my', '/noah/activity', '/noah/saved', '/noah/profile', '/noah/preferences', '/noah/engineering', '/noah/manage/work', '/noah/manage/cloud', '/noah/discover/agent', '/noah/public/my', ...NOAH_SHORT_PAGES.map(([short])=>short)]) {
-    const ui = screen({modules:{'next/navigation':{usePathname:()=>pathname},'@/lib/noah-surface':surface}});
+    let closed = 0;
+    let onMenuClick;
+    class MenuTarget {
+      constructor(link) { this.link = link; }
+      closest(selector) { return selector === 'a[href]' ? this.link : null; }
+    }
+    const ui = screen({
+      modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface },
+      Element: MenuTarget,
+      hostElement: (tag, props) => tag === 'div' && props.popover === 'auto' ? {
+        addEventListener(type, callback) { if (type === 'click') onMenuClick = callback; },
+        removeEventListener() {},
+        hidePopover() { closed++; },
+      } : null,
+    });
     const shell = ui.mount('components/noah-shell.tsx',{mode,children:'PAGE CONTENT'});
     assert.equal(shell.find('aside').length, 0, pathname);
     assert.equal(shell.find('header').length, 1, pathname);
@@ -129,9 +143,11 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const brandName = mode === 'public' || base === '/noah/public' ? 'Nöah' : 'Noah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
     assert.equal(shell.find('a').filter(node=>node.props.href===base && node.props['aria-label']===brandName).length,1,pathname);
-    let closed=0;panel.props.ref.current={hidePopover(){closed++;}};
-    for (const link of menuLinks) link.props.onClick();
-    assert.equal(closed,menuLinks.length);
+    assert.equal(typeof onMenuClick, 'function', pathname);
+    onMenuClick({ target: new MenuTarget(null) });
+    assert.equal(closed, 0, pathname);
+    for (const link of menuLinks) onMenuClick({ target: new MenuTarget(link) });
+    assert.equal(closed, menuLinks.length, pathname);
     assert.match(shell.text(),/PAGE CONTENT/);
   }
 });
