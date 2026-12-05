@@ -1,5 +1,7 @@
 ## 2026-12-05
 
+- Noah の Agent 一つ一つに、分野の色が付いたキャラクター（人・ロボット・動物・物）を Agent の id から自動で決める式と、その 6 秒のループ動画と GIF を本人の Mac で軽い蒸留モデル（FastMetal-1.3B-QAD）で作る道具・Mac に入れる道具・Agent を作る時のつなぎを足した。設計書は `docs/services/noah-agent-character.md`。本物のモデルでの生成はまだ 0 本で、Mac への導入は本人の許可待ち（task 150、[PR #210](https://github.com/iceiceice999/rock/pull/210)）。
+
 - 自分用Agentが文章整理や計画の下書きを頼まれたとき、Noahが文章用の実行先を選び、本人の依頼にモデルの成果を保存する仕様を追加（[PR #200](https://github.com/iceiceice999/rock/pull/200)）。
 
 - スマホのEveで設計案を本人用のAgentとして保存し、Noahの無料クラウドで初回の成果受領と同じ版への再依頼を扱う画面・APIを追加（task130）（[PR #199](https://github.com/iceiceice999/rock/pull/199)）。
