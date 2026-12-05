@@ -1,6 +1,10 @@
 ## 2026-12-05
 
-- main の検査を通るように戻した。04a80edb（スマホのホームの縦長のカードの格子）が足した、動画のカードのスマホの格子だけで見える名前を `<strong>` から `<span>` にした（見た目は CSS で同じ。名前の strong は 1 つという `tests/noah-loading-performance.test.mjs` の確かめが main でも落ちていた）。`components/noah-shell.tsx` が変わった後の Web の安全の記録も、D-2 の手順で記録し直した（release-readiness の 15 件が main でも落ちていた）（[PR #235](https://github.com/iceiceice999/rock/pull/235)）。
+- main の検査を通るように戻した。04a80edb（スマホのホームの縦長のカードの格子）が足した、動画のカードのスマホの格子だけで見える名前を `<strong>` から `<span>` にした（見た目は CSS で同じ。名前の strong は 1 つという `tests/noah-loading-performance.test.mjs` の確かめが main でも落ちていた）（[PR #235](https://github.com/iceiceice999/rock/pull/235)）。
+- NoahのAriesを利用状況・クラウドへ転送し、Agentの一覧と作成・追加はAgent管理にまとめた（task 140、mainへ直接反映）。
+- Noahの「自分のAgent」を管理ストアから外し、旧リンクをプロフィールへ転送。実行中のAgentは「利用状況・クラウド」の既定画面に統合。Eveの相談を独立メニューに移し、旧URLの会話IDを引き継ぐ（task 130・140・150、mainへ直接反映）。
+- Noahのプロフィール作品欄は設定済みの表紙かキャラクターGIFを使い、素材のないAgentは名前と説明を表示する（task 150、mainへ直接反映）。
+- Noahのプロフィールで、ヒーローの四角い背景、各段の罫線、サインイン案内の外枠を外した（task 150、mainへ直接反映）。
 - エージェントエンジニアへの支援と計算量からの取り分の、記録の段（指示書 160 の 4.13）: どの仕事で、どの Agent の版を、どれだけ使ったかを、新しい表を作らずに同じ仕事の記録から読み、Agent ごとの「計算量あたりの稼ぎ」（照合済みの純収益 ÷ 計算量。単位ごとに別。0 で割らない）を出した。作者ごとの支援の候補（保守と改善・他の Agent に受け継がれた数・計算量あたりの稼ぎ）を、運営の画面 `/noah/review/support`（審査者だけ）に既定の並べ方で出した。支援金・額・選ぶ操作は作っていない（`lib/eve-agent-usage.ts`・`lib/eve-support-candidates.ts`。4.11 と 4.12 の枝の上。[PR #233](https://github.com/iceiceice999/rock/pull/233)）。
 - Noahのプロフィール作品欄にAgentのキャラクター素材とドット絵を表示し、avoado.siの更新を公開まで進める運用を明記した（task 150・170、mainへ直接反映）。
 - Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、[PR #229](https://github.com/iceiceice999/rock/pull/229)）。

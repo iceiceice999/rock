@@ -83,6 +83,9 @@
   gap: 16px;
   margin-bottom: 20px;
 }
+.page[id="active-work"] { scroll-margin-top: 88px; }
+.heading h2 { margin: 0; font-size: 1.25rem; }
+
 .heading h1 {
   font-size: 25px;
   margin: 0;

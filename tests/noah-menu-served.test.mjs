@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 import { noahManagementGroups } from '../components/noah-management-groups.ts';
-import { legacyWorkManagementHref, noahManagementHref } from '../lib/noah-management-routes.ts';
+import { legacyStoreManagementHref, legacyWorkManagementHref, noahManagementHref } from '../lib/noah-management-routes.ts';
 
 const shell = readFileSync(new URL('../components/noah-shell.tsx', import.meta.url), 'utf8');
 
@@ -42,14 +42,27 @@ void test('every management menu destination reaches the app on the public hosts
   }
 });
 
-void test('old work links open their original view in Agent management with its filters', () => {
+void test('old work links keep their filters and send activity to cloud management', () => {
   /** @type {[import('../lib/noah-page-routes.ts').NoahPageParams, string][]} */
   const cases = [
-    [{}, '?view=activity'],
-    [{view: 'invalid'}, '?view=activity'],
-    [{view: 'revenue'}, '?view=revenue'],
-    [{view: 'saved', tab: 'boards', board: 'a&b', tag: ['1','2']}, '?view=saved&tab=boards&board=a%26b&tag=1&tag=2'],
+    [{}, '/noah/manage/cloud#active-work'],
+    [{view: 'activity', agent: 'a&b'}, '/noah/manage/cloud?agent=a%26b#active-work'],
+    [{view: 'invalid'}, '/noah/manage/cloud#active-work'],
+    [{view: 'revenue'}, '/noah/manage/store?view=revenue'],
+    [{view: 'saved', tab: 'boards', board: 'a&b', tag: ['1','2']}, '/noah/manage/store?view=saved&tab=boards&board=a%26b&tag=1&tag=2'],
   ];
-  for (const [input, expected] of cases) assert.equal(legacyWorkManagementHref(input), '/noah/manage/store' + expected);
+  for (const [input, expected] of cases) assert.equal(legacyWorkManagementHref(input), expected);
   assert.equal(mainPageStatus('/noah/manage/work'), 200);
+});
+
+void test('authored agents stay in store management and retired views still route to activity and Eve', () => {
+  const ids = noahManagementGroups.find(group => group.id === 'store').items.map(([id]) => id);
+  assert.equal(ids[0], 'agents');
+  for (const view of ['activity', 'engineering']) assert.ok(!ids.includes(view));
+  assert.equal(legacyStoreManagementHref({ view: 'agents' }), null);
+  assert.equal(legacyStoreManagementHref({ view: 'activity' }), '/noah/manage/cloud#active-work');
+  const eveChat = '43896007-c469-4938-b054-5d7a94e48744';
+  assert.equal(legacyStoreManagementHref({ view: 'engineering', eveChat, lang: 'en' }),
+    '/noah/engineering?eveChat=' + eveChat + '&lang=en');
+  assert.equal(legacyStoreManagementHref({ view: 'publish' }), null);
 });

@@ -90,6 +90,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     <div ref={gridMenu} id={gridMenuId} popover="auto" className={styles.gridMenuPanel}>
       <nav aria-label={t('メインメニュー')}>
         <Link href={base} onClick={closeMenu}><Home size={19} aria-hidden="true" />{t('ホーム')}</Link>
+        {groupedMenu && <Link href="/noah/engineering" onClick={closeMenu} prefetch={false}
+          aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
+          <SquareTerminal size={19} aria-hidden="true" />Eve
+        </Link>}
         {groupedMenu ? noahManagementGroups.map(({ id, label, Icon }) => {
           const href = noahManagementHref(id);
           return <Link key={id} href={href} prefetch={false} onClick={closeMenu} aria-current={pathname === href ? 'page' : undefined}>

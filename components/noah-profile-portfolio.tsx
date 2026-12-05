@@ -4,24 +4,21 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Grid3X3 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { profileAgentCharacterId, profileAgentCharacterVideo, type ProfileAgent } from '@/lib/noah-profile-agent-view';
-import { noahCharacterOf } from '@/lib/noah-character';
-import NoahCharacterTile from './noah-character';
-import { noahPinTopic } from '@/lib/noah-pins';
+import { profileAgentCharacterVideo, type ProfileAgent } from '@/lib/noah-profile-agent-view';
 import { NoahPinMotion } from './noah-art-motion';
-import pins from './noah-pins.module.css';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
-export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', shared = false, children }: {
-  displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; children?: ReactNode;
+export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', shared = false, embedded = false, children }: {
+  displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; embedded?: boolean; children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
+  const Heading = embedded ? 'h2' : 'h1';
   return <header className={styles.profileHeader} data-noah-portfolio-hero>
     <Link className={styles.homeLink} href={homeHref} aria-label={t('ホーム')}>
       <Image src="/brand/noah-icon-v2.png" width={28} height={28} alt="" unoptimized />
     </Link>
-    <h1 className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></h1>
+    <Heading className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></Heading>
     <div className={styles.avatar} data-portrait={avatar ? '' : undefined} aria-hidden="true">
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */
@@ -38,17 +35,16 @@ export function NoahProfileAgentGrid({ agents, shared = false }: { agents: Profi
   return <ul className={styles.profileAgentGrid}>
     {agents.map(agent => {
       const { id, name, summary, href, cover, published } = agent;
-      const characterId = profileAgentCharacterId(agent);
-      const character = noahCharacterOf(characterId);
-      const sprite = <NoahCharacterTile character={character} size="page" />;
       const video = profileAgentCharacterVideo(agent);
+      const description = summary && <span className={styles.projectSummary} dir="auto">{summary}</span>;
       return <li key={id} data-agent-pin-id={id}>
-        <Link href={href} prefetch={false} className={styles.portfolioProject} aria-label={name}>
+        <Link href={href} prefetch={false} className={styles.portfolioProject}>
           <h3 dir="auto">{name}</h3>
-          <span className={`${styles.projectCover} ${pins.panel} ${pins.tone}`} data-topic={noahPinTopic(name, summary)} data-character-art={cover ? 'cover' : video ? 'video' : 'sprite'} aria-hidden="true">
-            {cover || video ? <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video} fallback={sprite} /> : sprite}
-            {cover && <span className={styles.projectSprite}><NoahCharacterTile character={character} size="mini" /></span>}
-          </span>
+          {cover || video ? (
+            <span className={styles.projectCover} data-character-art={cover ? 'cover' : 'video'}>
+              <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video} fallback={description || <></>} />
+            </span>
+          ) : description}
           {!shared && <span className={styles.projectStatus}>{t(published ? '掲載中' : '自分だけに表示')}</span>}
         </Link>
       </li>;
