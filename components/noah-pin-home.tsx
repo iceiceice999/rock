@@ -15,6 +15,7 @@ import { ArrowDown } from 'lucide-react';
 import RevenueAgentDetail from './noah-combination-entry';
 import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
+import NoahMotorPoll from './noah-motor-poll';
 import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
 import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
@@ -281,6 +282,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !frontPage && tools}
     {!mobile && clear}
     {!mobile && !frontPage && adult}
+    {frontPage && !source && !topic && <NoahMotorPoll />}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
     {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}

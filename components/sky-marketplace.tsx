@@ -43,6 +43,7 @@ import {
 } from '@/lib/sky-ai-marketplace';
 import { noahReleaseCoverUrl } from '@/lib/noah-cover';
 import styles from '@/components/sky-marketplace.module.css';
+import NoahReleaseDownloads from './noah-release-downloads';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
@@ -255,7 +256,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         actionNote="料金・利用条件と、この端末で使えるかを確認できます。"
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
-        intro={back}
+        intro={<>{back}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
         uses={[{ name: '成果の合格条件', description: manifest.verification.successCondition }]}
         steps={['料金と実行環境を確認する', '利用権や購入条件を確認する', '対応する接続先で使う']}
         safety={['実行前に、このPackageが使用する権限と実行先を確認してください。']}
