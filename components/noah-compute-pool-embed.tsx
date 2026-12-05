@@ -58,6 +58,6 @@ export default function NoahComputePoolEmbed({ app, version }: { app?: string; v
   }, [app, version]);
 
   return <main className={styles.page}>
-    <p role="status">{state?.message ?? t('参加の状態を確認しています…')}</p>
+    <output>{state?.message ?? t('参加の状態を確認しています…')}</output>
   </main>;
 }
