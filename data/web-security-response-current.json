@@ -1,11 +1,12 @@
 {
   "schema": "rockstaros-web-security-response-evidence/1",
-  "observedAt": "2026-12-05T11:56:32Z",
+  "observedAt": "2026-12-05T11:57:31Z",
   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
   "server": {
     "runtime": "wrangler-local",
-    "origin": "http://127.0.0.1:8891",
-    "productionBuild": true
+    "origin": "http://127.0.0.1:4387",
+    "productionBuild": true,
+    "compatibilityDate": "2026-08-18"
   },
   "inputs": {
     "services/sky-web/asset-responses.mjs": "11d30415d77473d5224d9e6ce161c072a05b8e75b5db2fff5dce98c30bebdae9",
@@ -39,7 +40,7 @@
   "result": {
     "schema": "rockstaros-web-security-response-check/1",
     "status": "PASS",
-    "baseOrigin": "http://127.0.0.1:8891",
+    "baseOrigin": "http://127.0.0.1:4387",
     "universalHeaders": 8,
     "routes": [
       "/",
@@ -50,7 +51,7 @@
       "/rock-icon-192.png",
       "/rock-icon-512.png",
       "/rock-icon-maskable.svg",
-      "/_next/static/chunks/index-B-sK5cds.js"
+      "/_next/static/chunks/index-C3T_zx4-.js"
     ],
     "evePwa": {
       "manifest": "/connect/eve.webmanifest",
