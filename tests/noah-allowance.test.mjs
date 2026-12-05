@@ -206,3 +206,14 @@ void test('the route is a thin entry to the allowances API', async () => {
   const response = await route.GET(request);
   assert.deepEqual(await response.json(), { allowances: [{ kind: 'agents', used: 1, limit: 6, canStart: true, resetsAt: null }], checkedAt: now, partial: false });
 });
+
+void test('when the plan reader cannot read yet, agent slots use today\'s connect limit, exactly like the connect gate', async () => {
+  // 定期便の台帳の表がまだ無い時など、有料の読み方は null（今は読めない）を返す。接続の受付（lib/noah-connect.ts）は、その時は料金ごとの数を使わない。
+  // 残りの枠も同じく、今の上限（NOAH_ASK_LIMITS の connectLive）で数え、カードの数は読まず、料金の印も付けない。
+  const unread = server({ NOAH_INTAKE_PUBLIC: 'true', NOAH_ASK_FORM: 'true', NOAH_PLAN_LIMITS: 'true', NOAH_ASK_LIMITS: JSON.stringify({ connectLive: 20 }) }, { paid: null });
+  assert.deepEqual(plain(await unread.deps.agentSlots('owner-a')), { live: 4, limit: 20 });
+  assert.equal(unread.statements.some(([sql]) => sql.includes('live_cards')), false);
+  // 読めるようになれば、料金ごとの数に戻る（無料 6）。
+  const readable = server({ NOAH_INTAKE_PUBLIC: 'true', NOAH_ASK_FORM: 'true', NOAH_PLAN_LIMITS: 'true', NOAH_ASK_LIMITS: JSON.stringify({ connectLive: 20 }) }, { paid: false });
+  assert.deepEqual(plain(await readable.deps.agentSlots('owner-a')), { live: 3, limit: shelf.NOAH_PLAN_CARDS.free, plan: 'free' });
+});

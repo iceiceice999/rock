@@ -42,8 +42,12 @@ export function noahAllowanceDependencies(): NoahAllowanceDependencies {
       if (!noahAllowed(flags, 'ask', access.reviewers.includes(owner))) return null;
       if (noahPlanActive(planLimits)) {
         const plan = await noahPlanOf(planLimits.source, owner);
-        const cards = await db.prepare(NOAH_LIVE_CARDS).bind(owner).first<{ live_cards: number }>();
-        return { live: cards?.live_cards ?? 0, limit: NOAH_PLAN_CARDS[plan], plan };
+        // 料金の読み方が今は読めない（null。定期便の台帳の表がまだ無い時など）なら、接続の受付と同じく、
+        // 料金ごとの数を使わない（下の、今の上限で数える）。
+        if (plan) {
+          const cards = await db.prepare(NOAH_LIVE_CARDS).bind(owner).first<{ live_cards: number }>();
+          return { live: cards?.live_cards ?? 0, limit: NOAH_PLAN_CARDS[plan], plan };
+        }
       }
       const now = Date.now();
       const counts = await intakeStatement(db, NOAH_LISTING_SQL.connect_gate, { owner, minute_ago: now - 60_000, day_ago: now - 86_400_000 })

@@ -27,6 +27,7 @@ import * as surface from '../lib/noah-surface.ts';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf, uuid, OPEN, ORIGIN } from './fixtures/noah/connect-world.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
+import { TEIKIBIN_MIGRATIONS } from './fixtures/noah/teikibin.mjs';
 
 const REVIEWER = 'reviewer-a';
 const TRIAL_OPEN = { ...OPEN, NOAH_SHELF_PUBLIC: 'true', NOAH_TRIAL_OPEN: 'true' };
@@ -109,9 +110,14 @@ async function reached(w, via, prefix, n) {
   return out;
 }
 
-/** 定期便の台帳の入口（lib/noah-teikibin-server.ts と同じく、試行の開始の月を渡す）。表は本番と同じ migration（0055）を、同じ DB に流す。 */
+/**
+ * 定期便の台帳の入口（lib/noah-teikibin-server.ts と同じく、試行の開始の月を渡す）。表は本番と同じ migration（0055 と 0071）を、同じ DB に流す。
+ * 台帳は、要る表が全部ある時だけ開く（spec-124 の R15）ので、0071（有料の同意・訂正）も流す。
+ */
 function ledger(w) {
-  w.f.sql.exec(readFileSync(new URL('../drizzle/0055_noah_teikibin.sql', import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', ''));
+  for (const name of TEIKIBIN_MIGRATIONS) {
+    w.f.sql.exec(readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', ''));
+  }
   const handler = createNoahTeikibinApi({
     db: w.f.db, now: w.f.time, reviewers: [REVIEWER], flags: { open: true, key: KEY, warnings: [] },
     authenticate: async (request) => { const user = request.headers.get('x-test-user'); if (!user) throw Error('UNAUTHORIZED'); return user; },
