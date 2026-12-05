@@ -1,4 +1,5 @@
 ## 2026-12-06
+- Noah の合成獣を、絵のセット（十二支の 12 枚のイラスト）で出せるようにした（本人の指示 2026-12-06 00:07「この牛みたいにしたい」「12枚の写真を添付するたびに新たに全部それに従って更新されるようなファイルにしてほしい」。本番の画面には、まだつないでいない）。合体ラボ（Agent の合体を試すページ）をリポジトリに入れた（`design/noah-creatures/lab`。`npm run noah:lab -- --open`。1 つの HTML で動く）。ページの中で絵を 12 枚選ぶか、`--set <名前> --from <フォルダ>` で取り込むと、全部の個体がその絵で出る。合体した姿は、式では絵にできないので、画像モデルへの「絵の注文書」（渡す絵の並びと、指示の文）を式が作る（`lib/noah-creature-art.ts`。`out/noah-fusion-lab/orders.json`・`orders.md`）。描いた絵は、姿の鍵（`look-…`）の名前で置くと、その個体の絵になる。描くまでは、設計図を出す。この道具は、画像モデルを呼ばない（描く道具と枚数は、本人が決めてから）。絵の型は、全身が動物の絵と、頭だけが動物の絵（体は、服を着た人）の 2 つ。図形の絵（`lib/noah-creature-svg.ts`）は、1 つの札に同じ属性を 2 回書いていた所を直した（ページの中の見た目は変わらない。1 枚の絵として開けるようになった）。本人が絵を添付した時の Codex の手順を `codex/tasks/197-noah-creature-art-sets.md` に書いた。main が指示書の 190〜192 と質問の Q30〜Q32 を先に使っていたので、この枝の指示書を 193〜197 に、質問を Q33〜Q36 に付け直した。検査は `tests/noah-creature-art.test.mjs`（13）・`tests/noah-fusion-lab.test.mjs`（7）・`tests/noah-creature.test.mjs` に 1 つ。画面は、`npm run noah:lab -- --check` で、390px と 1280px を確かめた。[PR #238](https://github.com/iceiceice999/rock/pull/238)。
 
 - NoahのSequential Thinkingを公式ツールの直接実行に切り替え、モデル消費を0トークンにした（task 125、mainへ直接反映）。
 - NoahのHugging Face Agent詳細で提供元クラウドと結果の表示先を明示し、利用画面を直接開けるようにした。ブラウザに追加したAgentは「保存したもの」のボード画面から再訪できる（task 137、mainへ直接反映）。
@@ -48,6 +49,8 @@
 
 - Noah の掲載数・利用人数を `/noah/review/stats` で公開し、PC ホームのパッケージ列の位置を記録（main へ直接反映）。
 
+- Noah の Agent のキャラクターを、合体を重ねて進化する合成獣にするための式と検査を足した（本人の指示 2026-12-05 19:05。画面には、まだつないでいない）。記録（働く単位・親の hash・眠っている単位。合体しても何も消えず、血の割合の合計はいつも 1）`lib/noah-genome.ts`、姿（十二支の 12 の科・107 種。体を 12 の部位に分け、血の割合で配る。12 までの親は全部が姿に出る。3 代目は 2 代目と同じにならない）`lib/noah-creature-dex.ts`・`lib/noah-creature.ts`・`lib/noah-creature-svg.ts`、成長と評価（確かめた実績だけで、レベル・能力値・理論値・飾り。珍しさ。不動産の収益還元法と同じ形の、試算の評価額）`lib/noah-agent-worth.ts`、今ある系統の記録からの作り方 `lib/noah-genome-lineage.ts`。検査は `tests/noah-genome.test.mjs`・`tests/noah-creature.test.mjs`・`tests/noah-agent-worth.test.mjs`・`tests/noah-genome-lineage.test.mjs`（36 件）。設計と、参考にした物・本人が決める事 12 個は `docs/noah/agent-genome.md`。弁護士と税理士への質問を 4 つ足した（`docs/noah/legal-questions.md` の Q33〜Q36）。次の作業は task 193（画面）・191（台帳）・192（成長）・193（評価額。公開は専門家の答えの後）。本番への公開は、していない（[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
+- Noah の Agent に、分野ごとの種族（11）の顔を付けた。家系図（Agent の詳細と組み合わせの詳細の下）に、親・この Agent・子・孫の顔と「種族・何代目」、体と頭をどの親から受け継いだか、同じ混ざり方の数、更新の数を出す。一覧のカードの小さな顔も種族の顔にした（Noah の小さな Agent と Eve の顔は変えていない）。`lib/noah-species.ts`・`lib/noah-lineage-cast.ts`・`components/noah-agent-lineage.tsx`・`tests/noah-species.test.mjs`、設計は `docs/noah/agent-species.md`。手元の本番用ビルドを 390px・1280px で開き、日本語・英語・アラビア語・ホワイトモードで、はみ出し 0・44px より小さい押す所 0・画面の誤り 0 を確かめた。本番（avoado.si）への公開と本番での確かめは、していない（task 149 の第 2 段、[PR #238](https://github.com/iceiceice999/rock/pull/238)）。
 - Eveのビルド入口をトラと音声・文章入力の画面に変更し、4つの作者向け操作をAgent作成後に移動。ビルド用LLMに自動選択と手動指定を追加（task 130、mainへ直接反映）。
 
 - Noahのロゴで開くホームをガイドと特集のある公開ストアの構成に戻し、「探す」の縦長カード一覧を維持（task 175、mainへ直接反映）。

@@ -16,7 +16,8 @@ import { parseNoahShelfFlags } from './noah-shelf';
 import { createNoahShelfStore } from './noah-shelf-store';
 import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
-import { eveCatalogLineageView } from './eve-agent-lineage-catalog';
+import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
+import { noahPinTopic } from './noah-pins';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -34,6 +35,9 @@ export function noahIntakeDependencies() {
     }),
     // Agent の家系図（指示書 160 の 4.12）。一覧の Agent は、組み合わせの工程の部品（ref ＝ 一覧の id）として子を持つ。
     lineage: (id: string) => eveCatalogLineageView({ part: id }),
+    // 家系図に出す、種族の顔（本人 2026-12-05）。この Agent の分野は、一覧のカードと同じ決め方（名前と説明から）。
+    lineageCast: (view: Parameters<typeof eveCatalogLineageCast>[0], agent: { id: string; name: string; summary: string }) =>
+      eveCatalogLineageCast(view, { [`p:${agent.id}`]: noahPinTopic(agent.name, agent.summary) }),
     // 収集機（GitHub の定期実行）が、握手の済んだ系列を一覧へ入れる時の鍵（紹介の掲載と同じ。lib/noah-intake-import.ts）。
     collectorKey: config.NOAH_COLLECTION_KEY,
     origin: noahPublicOrigin(config.NOAH_ORIGIN),
