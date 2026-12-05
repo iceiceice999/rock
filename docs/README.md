@@ -131,6 +131,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Jev UltrafastをRockstarOSへ入れるための詳細設計](jev-ultrafast-integration-design.md)（設計）
 - [avocadoOS — LLM・評価モデル設計](llm-evaluation-architecture.md)（設計）
 - [Local Action AssistantのRockstarOS導入](local-ai-os-integration-20260915.md)（設計）
+- [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
