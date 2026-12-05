@@ -283,3 +283,17 @@ void test('free CLI neuron limits persist across restart and reject without rese
   assert.equal(ctx.data.get('budget').day, '2026-11-24');
   assert.equal(ctx.data.get('budget').jobs, 1);
 });
+
+
+void test('tiger replay admission is capped per owner and bypasses spent monthly quota', async t => {
+  t.mock.method(Date, 'now', () => Date.UTC(2026, 11, 5, 3));
+  const ctx = context(), env = { NOAH_CLOUD_MODE: 'free' };
+  const budget = new NoahCloudBudget(ctx, env);
+  const admit = who => budget.fetch(request({ action: 'tiger-preflight', owner: who }));
+  for (let claim = 0; claim < 48; claim++) assert.equal((await admit(owner)).status, 204);
+  assert.equal((await admit(owner)).status, 429);
+  assert.equal((await admit('f'.repeat(64))).status, 204);
+  const awarded = await budget.fetch(request({ action: 'tiger-claim', owner, run: '2026-12-05:valid-proof', coins: 31 }));
+  assert.equal((await awarded.json()).granted, 744);
+  assert.deepEqual(await (await admit(owner)).json(), { granted: 0, earned: 744, cap: 744 });
+});

@@ -1,6 +1,6 @@
-import { TIGER_DEVICE } from '../../lib/noah-tiger-reward.ts';
+import { replayTigerCoins, TIGER_DEVICE, tigerMonthLimit } from '../../lib/noah-tiger-reward.ts';
 import { eveChat } from './eve-chat.mjs';
-import { checkTigerClaim, grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState } from './tiger-reward.mjs';
+import { grantTigerReward, issueTigerTicket, spendTigerReward, tigerDailyLimit, tigerRewardState, verifyTigerClaim } from './tiger-reward.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { NOAH_CLOUD_PROFILES as profiles, NOAH_CLOUD_LIMITS as limits, NOAH_EVE_HERMES_PROJECT, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, noahPersonalCloudProject, NOAH_FREE_CLOUD_LIMITS, NOAH_CLOUD_RESET_TEXT, noahCloudDailyNeurons, noahCloudSupported, NOAH_CLOUD_MODEL, isNoahPersonalModel, noahCloudId, noahCloudDigest, noahCloudModelInput, noahCloudResult } from '../../lib/noah-cloud-contract.ts';
 
@@ -46,9 +46,11 @@ export default {
         }
         const budget = env.BUDGET.getByName('global');
         if (body.action === 'owner-usage') return rpc(budget, { action: body.action, owner: body.owner });
-        const checked = await checkTigerClaim(body.owner, key, body.claim, Date.now());
+        const checked = await verifyTigerClaim(body.owner, key, body.claim, Date.now());
         if ('error' in checked) return json({ error: checked.error }, checked.status);
-        return rpc(budget, { action: body.action, owner: body.owner, ...checked });
+        const preflight = await rpc(budget, { action: 'tiger-preflight', owner: body.owner });
+        if (preflight.status !== 204) return preflight;
+        return rpc(budget, { action: body.action, owner: body.owner, ...checked, coins: replayTigerCoins(body.claim) });
       }
       if (!body || !/^[a-f0-9]{64}$/.test(body.owner) || !/^project-[a-f0-9]{64}$/.test(body.project) || !Object.hasOwn(profiles, body.profile) || !['status', 'connect', 'disconnect', 'start', 'job', 'stop'].includes(body.action)) return json({ error: 'invalid_request' }, 400);
       if (body.trial !== undefined && (body.action !== 'start' || !validTrial(body.trial))) return json({ error: 'invalid_trial' }, 400);
@@ -69,6 +71,19 @@ export class NoahCloudBudget extends DurableObject {
       const free = this.env.NOAH_CLOUD_MODE === 'free';
       const quota = free ? NOAH_FREE_CLOUD_LIMITS : limits;
       const rewardKey = free && /^[a-f0-9]{64}$/.test(input.owner ?? '') ? `tiger-reward:${input.owner}` : null;
+      if (input.action === 'tiger-preflight' && rewardKey) {
+        const meterKey = `tiger-rate:${input.owner}`;
+        const saved = await this.ctx.storage.get([rewardKey, meterKey]);
+        const reward = tigerRewardState(saved.get(rewardKey), day);
+        const cap = tigerMonthLimit(now, quota.ownerDailyNeurons);
+        if (reward.earned >= cap) return json({ granted: 0, earned: reward.earned, cap });
+        const minute = Math.floor(now / 60_000);
+        const old = saved.get(meterKey);
+        const count = old?.minute === minute ? old.count : 0;
+        if (count >= 48) return json({ error: 'game_claim_rate_limited' }, 429);
+        await this.ctx.storage.put(meterKey, { minute, count: count + 1 });
+        return new Response(null, { status: 204 });
+      }
       const saved = rewardKey
         ? await this.ctx.storage.get(['budget', rewardKey])
         : new Map([['budget', await this.ctx.storage.get('budget')]]);
@@ -77,6 +92,7 @@ export class NoahCloudBudget extends DurableObject {
       const reward = rawReward ? tigerRewardState(rawReward, day) : null;
       const ownerLimit = tigerDailyLimit(NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons, reward);
       if (input.action === 'tiger-claim' && rewardKey) {
+        if (input.run.slice(0, 7) !== day.slice(0, 7)) return json({ error: 'game_ticket_expired' }, 410);
         const month = tigerRewardState(rawReward, day);
         const { granted, cap } = grantTigerReward(month, input.run, input.coins, now, quota.ownerDailyNeurons);
         if (granted) await this.ctx.storage.put(rewardKey, month);
