@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 // 手元で計算した取り込みの結果を、本番へ入れる（scripts/noah-local-patrol.mjs → 運営の画面 → POST /api/noah/intake/import）。
 // 「手元」の DB で台帳を読み、合成の接続先へ握手し、書き出した物を、別の空の DB（「本番」）へ入れる。入れた後の「本番」で、一覧・詳細・接続・依頼が動く事を確かめる。
 import test from 'node:test';
@@ -179,10 +180,11 @@ void test('the operator screen sends the file in parts and reports what went in'
   };
   const slots = [], effects = [], exports = {};
   let cursor = 0, tree;
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
   runInNewContext(code, { exports, AbortController, URLSearchParams, Error, Date, JSON, Response, fetch: fetcher,
     require(id) {
       if (id === '@/lib/noah-intake-import-parts') return { splitNoahIntakeImport };
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };
       if (id === 'react') return {

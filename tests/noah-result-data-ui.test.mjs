@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,11 +11,12 @@ const detail = () => ({ id: 'job', revision: 4, result: { agentId: 'Test Agent',
 const page = () => ({ ownerScope: scope, operatorAllowed: false, items: [{ id: 'job', agentId: 'Test Agent', completedAt: '2026-11-20T00:00:00Z' }], nextCursor: null });
 function harness(fetcher) {
   const slots = [], effects = [], exports = {}, calls = [], downloads = [], events = new Map(); let cursor = 0, tree;
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
   const document = { hidden: false, addEventListener: (name, fn) => events.set(name, fn), removeEventListener: name => events.delete(name), createElement: () => ({ click() { downloads.push(this.download); } }) };
   runInNewContext(code, { exports, URLSearchParams, Error, Date, crypto, Blob, Uint8Array, atob, document, setTimeout: fn => fn(), URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
     fetch: async (url, options) => { calls.push({ url, options }); return fetcher(url, options); },
     require(id) {
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === 'react') return {
         useState(value) { const i = cursor++; slots[i] ??= { value }; return [slots[i].value, v => { slots[i].value = typeof v === 'function' ? v(slots[i].value) : v; }]; },

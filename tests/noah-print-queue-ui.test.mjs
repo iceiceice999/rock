@@ -1,3 +1,4 @@
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,7 +10,7 @@ const compile = (file) =>
   ts.transpileModule(readFileSync(new URL(`../components/${file}`, import.meta.url), 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-const jsx = (type, props) => ({ type, props });
+const jsx = (type, props) => type === japaneseNoahLocale.NoahText ? type(props) : ({ type, props });
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   return tree && typeof tree === 'object' ? [tree, ...nodes(tree.props?.children)] : [];
@@ -37,6 +38,7 @@ function load(file, extra = {}) {
       throw new Error('rendering must not send requests');
     },
     require(name) {
+      if (name === '@/components/noah-locale' || name === './noah-locale') return japaneseNoahLocale;
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
       if (name === 'react') return { useState: (value) => [typeof value === 'function' ? value() : value, () => {}], useMemo: (make) => make() };
       if (name === '@/lib/device') return { connectDevice: stub('connectDevice'), deviceToken: () => '' };
