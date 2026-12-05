@@ -11,39 +11,137 @@
  *   乱数で歩く代わりに、1 往復（Agent → ボード → Agent）で行き着く見込みを、決まった値で数える。
  * 仕様: docs/noah/spec-115-pin-grid.md。
  */
+import { noahAdultCard } from './noah-adult.ts';
 
 // ---------------------------------------------------------------------------
 // 分野（カードの色と、続けて同じ分野を並べない決まりに使う）。決まった語の一致だけで決める（学習しない）。
 // ---------------------------------------------------------------------------
 
-/** 分野。上から順に見て、最初に語が当たった物。どれにも当たらなければ other。足す時は、ここへ 1 行足す。 */
+/**
+ * 分野。当たった語の点がいちばん多い分野（同じなら上の分野）。どれにも当たらなければ other。足す時は、ここへ 1 行足す。
+ * words は目的を表す語（1 点）、weak は目的に関係なく多くの説明に出る語（0.5 点）。
+ * 例: api・cli・data・web は多くの Agent の説明に出る。natural language の language、designed の design、
+ * state of the art の art、in your browser の browser も、目的を表さない。
+ * 2026-12-04: 本番の一覧の 41%（3,829 件中 1,585 件）が other だったので、語を足し、weak を分け、assist（アシスタント・操作）を一番下に足した。
+ * 人が分野を付けた Agent（data/noah-agent-registry.json の category）は noahCuratedTopic で決める。
+ * 6 文字より短い英字の語は、後ろも語の切れ目でだけ当たる（下の WORD_PATTERNS）。複数形は別の語として書く（stocks・images など）。
+ */
 export const NOAH_PIN_TOPICS = [
-  { id: 'money', label: 'お金・税', words: ['税', '会計', '経理', '仕訳', '請求', 'インボイス', '給与', '年金', 'invoice', 'tax', 'accounting', 'payroll', 'finance', 'stock', 'crypto', 'bank', 'price', 'pricing', 'budget', 'payment'] },
-  { id: 'dev', label: '開発', words: ['github', 'git', 'code', 'coding', 'developer', 'api', 'sdk', 'deploy', 'database', 'sql', 'kubernetes', 'docker', 'devops', 'debug', 'npm', 'python', 'typescript', 'manpage', 'cli', 'log'] },
-  { id: 'research', label: '調べもの', words: ['search', 'research', 'web', 'news', 'paper', 'arxiv', 'scholar', 'wiki', 'law', 'legal', '法令', '調べ', '検索', 'statistics', 'patent', 'docs', 'documentation'] },
-  { id: 'work', label: '仕事', words: ['job', 'jobs', 'hiring', 'recruit', '求人', 'crm', 'sales', 'marketing', 'seo', 'email', 'calendar', 'meeting', 'project', 'task', 'invoice', 'contract', 'ad copy', '広告', 'business', 'company'] },
-  { id: 'learn', label: '学び', words: ['learn', 'lesson', 'course', 'quiz', 'study', 'school', 'teacher', 'student', 'tutor', 'dictionary', 'vocabulary', 'pronunciation', 'pronounce', 'language', 'math', 'mathemat', 'pinyin', 'speaking', 'exam', 'kids', '英語', '中国語', '学習', '勉強'] },
-  { id: 'life', label: '暮らし', words: ['travel', 'hotel', 'weather', 'recipe', 'food', 'restaurant', 'map', 'transit', 'train', 'locker', 'toilet', 'shopping', 'home', 'family', 'childcare', '保育', '紅葉', '旅', '料理', 'event'] },
-  { id: 'data', label: 'データ', words: ['data', 'dataset', 'csv', 'analytics', 'chart', 'metrics', 'sensor', 'iot', 'blockchain', 'onchain', 'geo', 'census', 'open data', 'registry', 'catalog'] },
-  { id: 'media', label: '画像・動画・音', words: ['image', 'photo', 'video', 'audio', 'music', 'design', 'figma', 'color', 'font', 'icon', 'youtube', 'podcast', 'art', '画像', '動画', '音楽'] },
-  { id: 'words', label: '言葉・文章', words: ['text', 'writing', 'translate', 'translation', 'summar', 'markdown', 'pdf', 'document', 'prompt', 'grammar', 'copy', '文章', '翻訳', '要約'] },
+  { id: 'money', label: 'お金・税', words: ['税', '会計', '経理', '仕訳', '請求', 'インボイス', '給与', '年金', 'invoice', 'tax', 'accounting', 'payroll', 'finance', 'crypto', 'bank', 'budget',
+    'finops', 'fintech', 'trading', 'invest', 'wallet', 'wallets', 'defi', 'expense', 'billing', 'insurance', 'loan', 'loans', 'mortgage', 'options trading', 'credit card', 'revenue', 'bookkeep', 'forex', 'equity',
+    'stocks', 'taxes', 'banks', 'banking', 'financial',
+    '投資', '株価', '為替', '経費', '保険', '確定申告', '家計', '金融', '決済', '見積', '财务', '报价'],
+  // stock は在庫（in stock）にも、payment は従量課金の説明（pay per call）にも出る。
+  weak: ['stock', 'price', 'pricing', 'prices', 'payment'] },
+  // server は MCP の説明のほとんどに出る（「MCP server」）ので入れない。入れると、天気の MCP なども開発になる。
+  { id: 'dev', label: '開発', words: ['git', 'coding', 'developer', 'deploy', 'database', 'sql', 'kubernetes', 'devops', 'debug', 'manpage',
+    'development', 'software', 'programming', 'programmer', 'devtools', 'repo', 'repository', 'repositories', 'repos', 'terminal', 'shell', 'linux', 'aws', 'gcp', 'azure', 'infrastructure', 'testing', 'security', 'vulnerab', 'pentest',
+    'monitoring', 'observability', 'frontend', 'backend', 'ide', 'vscode', 'next.js', 'dns', 'ssl', 'firewall', 'malware', 'exploit', 'mlops', 'code review', 'pull request',
+    'evaluation', 'evals', 'benchmark', 'qa testing', 'llm gateway', 'ai gateway', 'api gateway', 'postgres', 'kafka', 'redis', 'mongodb', 'mysql', 'cms', 'wordpress', 'bash', 'powershell', 'zsh', 'url shortener', 'link shortener', 'short link',
+    'コード', '開発', 'プログラ', 'エンジニア', 'セキュリティ', '开发', '代码'],
+  // 配る場所・作った言語・つなぎ方（GitHub・npm・Python・API・CLI など）は、何をする Agent かを表さない。
+  weak: ['github', 'code', 'api', 'apis', 'sdk', 'sdks', 'npm', 'python', 'typescript', 'javascript', 'golang', 'rust', 'cli', 'log', 'logs', 'docker', 'sandbox', 'hosting', 'vm', 'vms', 'gpu', 'gpus'] },
+  { id: 'research', label: '調べもの', words: ['web search', 'search engine', 'serp', 'google search', 'deep research', 'research', 'news', 'paper', 'papers', 'arxiv', 'scholar', 'wiki', 'wikis', 'wikipedia', 'law', 'laws', 'legal', '法令', '調べ', '検索', 'statistics', 'patent',
+    'encyclopedia', 'science', 'scientific', 'academic', 'citation', 'fact-check', 'regulation', 'government', 'court', 'pubmed', 'clinical', 'biomed', 'chemistry', 'physics', 'biology', 'genom', 'bioinformatic',
+    '法務', '弁護士', '研究', '論文', '調査', '情報収集', '法律', '判例', '法規', '学术', '检索'],
+  // search は「search, read and send」のように道具の動きとして多くの説明に出る。
+  weak: ['search', 'web', 'docs', 'documentation', 'knowledge', 'lookup', 'look up'] },
+  { id: 'work', label: '仕事', words: ['hiring', 'recruit', '求人', 'crm', 'sales', 'marketing', 'seo', 'email', 'emails', 'calendar', 'meeting', 'invoice', 'invoices', 'contract', 'contracts', 'ad copy', '広告',
+    'productivity', 'helpdesk', 'ticket', 'proposal', 'rfp', 'leads', 'lead generation', 'outreach', 'resume', 'interview', 'slack', 'notion', 'presentation', 'ppt', 'pptx', 'slides', 'schedul', 'erp', 'procurement',
+    'b2b', 'ecommerce', 'e-commerce', 'shopify', 'seller', 'freelanc', 'onboarding', 'compliance', 'call center', 'phone call', 'phone calls', 'front desk', 'receptionist', 'job search', 'job board', 'job boards', 'remote jobs', 'job postings', 'job listings', 'google drive', 'dropbox', 'onedrive', 'merchant', 'merchants',
+    'カレンダー', '営業', '採用', '顧客', '業務', '提案', '会議', '議事録', 'スケジュール', 'ビジネス', '面接', '招聘', '办公'],
+  // jobs は処理の仕事（background jobs）にも、project・task はコードの作業にも出る。予定は「〜の予定です」にも出る。
+  weak: ['job', 'jobs', 'project', 'task', 'tasks', 'business', 'company', 'customer', 'office', '予定', '受付'] },
+  { id: 'learn', label: '学び', words: ['learn', 'lesson', 'lessons', 'course', 'courses', 'quiz', 'quizzes', 'school', 'teacher', 'student', 'students', 'tutor', 'dictionary', 'vocabulary', 'pronunciation', 'pronounce',
+    'math', 'mathemat', 'pinyin', 'speaking', 'exam', 'exams', 'kids', '英語', '中国語', '学習', '勉強',
+    // english・japanese などの言語名だけでは学びと決めない（「日本の保育施設のデータ」「タイ語と英語の音声認識」が学びになった）。
+    'education', 'tutorial', 'flashcard', 'homework', 'teaching', 'curriculum', 'university', 'classroom', 'kanji', 'grammar quiz', 'language learning',
+    '教育', '学び', '先生', '授業', '受験', '教材', '学习'],
+  // language は natural language（自然言語で頼める）にも、study は case study にも出る。
+  weak: ['language', 'study'] },
+  { id: 'life', label: '暮らし', words: ['travel', 'hotel', 'hotels', 'weather', 'recipe', 'recipes', 'food', 'foods', 'restaurant', 'transit', 'locker', 'toilet', 'shopping', 'family', 'childcare', '保育', '紅葉', '旅', '料理',
+    'healthcare', 'health care', 'health record', 'medical', 'doctor', 'fitness', 'workout', 'diet', 'nutrition', 'sleep', 'mental health', 'wellness', 'pet', 'pets', 'real estate', 'rental', 'housing', 'apartment',
+    'grocery', 'groceries', 'cooking', 'rent', 'rents', 'railway', 'rail', 'subway', 'metro', 'meal', 'meals', 'wine', 'beer', 'flight', 'flights', 'trip', 'trips', 'tourism', 'telehealth', 'patient', 'cancer', 'game', 'games', 'gaming', 'sports', 'anime', 'movie', 'movies',
+    'dating', 'fashion', 'car', 'cars', 'vehicle', '쇼핑', 'ショッピング',
+    '健康', '医療', '病院', '介護', '育児', '子育て', '買い物', '旅行', 'ペット', '不動産', '天気', '推し', 'アニメ', 'ゲーム', 'グルメ'],
+  // map は concept map、home は Home Assistant や home page、event は event-driven、health は health check にも出る。
+  // train は train a model（モデルの学習）の方が多いので入れない（電車は transit・railway・metro などで拾う）。
+  weak: ['map', 'maps', 'home', 'homes', 'event', 'events', 'health'] },
+  { id: 'data', label: 'データ', words: ['dataset', 'datasets', 'csv', 'analytics', 'chart', 'charts', 'sensor', 'sensors', 'iot', 'blockchain', 'onchain', 'census', 'open data',
+    'spreadsheet', 'excel', 'bigquery', 'warehouse', 'etl', 'visualiz', 'dashboard', 'neo4j', 'graph database', 'time series', 'scraping', 'scraper', 'business intelligence', 'bi dashboard',
+    '統計', '集計', 'グラフ', '数据'],
+  weak: ['data', 'registry', 'catalog', 'metrics', 'geo', 'analysis', 'analyze', 'analyse', 'vector', 'embedding', 'データ', '分析'] },
+  { id: 'media', label: '画像・動画・音', words: ['image', 'images', 'photo', 'photos', 'video', 'videos', 'audio', 'music', 'figma', 'youtube', 'podcast', '画像', '動画', '音楽',
+    'voice', 'voices', 'speech', 'tts', 'avatar', 'animation', 'camera', 'film', 'films', '3d', 'diffusion', 'comfyui', 'svg', 'logo', 'logos', 'thumbnail', 'meme', 'memes', 'sticker', 'song', 'songs', 'singing',
+    'talking head', 'illustrat', 'drawing', 'tiktok', 'instagram', 'sdxl', 'stable diffusion', 'poster', 'posters', 'text-to-image', 'image generation', 'face swap', 'faceswap', 'upscal',
+    '写真', '音声', '映像', 'イラスト', 'デザイン', '声', '图像', '视频', '语音'],
+  // design は designed（作られた）、art は state of the art にも出る。
+  weak: ['design', 'color', 'colors', 'font', 'fonts', 'icon', 'icons', 'art', 'arts'] },
+  { id: 'words', label: '言葉・文章', words: ['writing', 'translate', 'translation', 'summar', 'markdown', 'pdf', 'grammar', '文章', '翻訳', '要約',
+    'writer', 'blog', 'article', 'essay', 'novel', 'transcri', 'ocr', 'proofread', 'paraphras', 'docx', 'note-taking', 'newsletter', 'chatbot', 'chat demo', 'content generation', 'content creation',
+    '文書', '記事', 'ブログ', '小説', '文字起こし', '写作', '翻译'],
+  // prompt は prompt injection、copy は copy files、story は user story にも出る。
+  weak: ['text', 'document', 'prompt', 'copy', 'story', 'stories', 'notes'] },
+  // desktop は「Claude Desktop で使える」と書く MCP が多いので、desktop automation などの言い回しだけ入れる。
+  { id: 'assist', label: 'アシスタント・操作', words: ['assistant', 'computer use', 'computer-use', 'desktop automation', 'desktop agent', 'browser automation', 'browser agent', 'browser use', 'browser control',
+    'web automation', 'rpa', 'orchestrat', 'multi-agent', 'secretary', 'n8n', 'zapier', 'agent platform', 'agent framework', 'agent runtime', 'personal agent', 'general agent', 'general-purpose', 'do anything',
+    'on your behalf', 'app control', 'phone control', 'team of agents', 'ai team', 'ai workforce', 'digital worker', 'ai employee', 'workflow automation', 'task automation',
+    'アシスタント', '秘書', '自動化', '自動操作', '代行', '助手', '自动'],
+  // browser は「ブラウザで動く」、automat は automated tests にも出る。
+  // copilot は「Claude Code・Cursor・Copilot で使える」のように、使える道具の名前としても出る。
+  weak: ['copilot', 'automat', 'browser', 'gui', 'autonomous', 'workflow', '操作'] },
 ] as const;
 export type NoahPinTopic = (typeof NOAH_PIN_TOPICS)[number]['id'] | 'other';
 export const NOAH_PIN_TOPIC_LABELS: Record<NoahPinTopic, string> = { ...Object.fromEntries(NOAH_PIN_TOPICS.map((topic) => [topic.id, topic.label])), other: 'いろいろ' } as Record<NoahPinTopic, string>;
 
 /** 英字の語の当たり方: 前は語の切れ目。6 文字以上の語は語幹として後ろを問わず、短い語は後ろも切れ目（api が rapid に、log が catalog に当たらないように）。 */
-const WORD_PATTERNS = new Map(NOAH_PIN_TOPICS.map((topic) => [topic.id, topic.words.map((word) => (/^[\x20-\x7e]+$/u.test(word)
+const pattern = (word: string) => (/^[\x20-\x7e]+$/u.test(word)
   ? new RegExp(`(?<![a-z0-9])${word.trim().replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}${word.trim().length >= 6 ? '' : '(?![a-z0-9])'}`, 'u')
-  : word))]));
-/** 名前と説明から分野を決める。英字は小文字にして、当たった語の数がいちばん多い分野（同じなら上の分野）。どれにも当たらなければ other。 */
+  : word);
+const WORD_PATTERNS = new Map(NOAH_PIN_TOPICS.map((topic) => [topic.id, { words: topic.words.map(pattern), weak: topic.weak.map(pattern) }]));
+/**
+ * 分野を決める時に外す、出どころの名前。Hacker News から来た物の説明は「Hacker Newsで紹介されたAgentです。…」で、
+ * news の語だけで調べものになっていた（2026-12-04 に 232 件中 181 件）。
+ */
+const SOURCE_NAMES = /hacker\s*news/gu;
+const hitCount = (patterns: readonly (string | RegExp)[], text: string) => patterns.filter((word) => (typeof word === 'string' ? text.includes(word) : word.test(text))).length;
+/** 名前と説明から分野を決める。英字は小文字にして、当たった語の点（words は 1 点、weak は 0.5 点）がいちばん多い分野（同じなら上の分野）。どれにも当たらなければ other。 */
 export function noahPinTopic(name: string, summary: string): NoahPinTopic {
-  const text = ` ${name} ${summary} `.toLowerCase();
+  // 成人向け・無検閲・顔の差し替えの物（18 歳以上と答えた人にだけ見せる物。決め方は lib/noah-adult.ts の一つだけ）は、
+  // 学び・暮らしなどの普段の分野に出さない。「中国語の成人向け対話小説」が学びになっていた（2026-12-04）。
+  if (noahAdultCard({ name, summary })) return 'other';
+  const text = ` ${name} ${summary} `.toLowerCase().replace(SOURCE_NAMES, ' ');
   let best: NoahPinTopic = 'other', most = 0;
   for (const topic of NOAH_PIN_TOPICS) {
-    const hits = (WORD_PATTERNS.get(topic.id) ?? []).filter((word) => (typeof word === 'string' ? text.includes(word) : word.test(text))).length;
-    if (hits > most) { best = topic.id; most = hits; }
+    const patterns = WORD_PATTERNS.get(topic.id)!;
+    const score = hitCount(patterns.words, text) + hitCount(patterns.weak, text) / 2;
+    if (score > most) { best = topic.id; most = score; }
   }
   return best;
+}
+
+/**
+ * 人が付けた分野（data/noah-agent-registry.json の category。20 種類）から、Noah の分野へ。
+ * この台帳の説明（summary）は確かめた事のメモなので、語で分けると多くが other になる（2026-12-04 に 786 件中 616 件）。
+ * 知らない分野の名前は null を返す（呼ぶ側は語で分ける）。ゲーム・シミュレーションは当てる分野が無いので、語で分ける。
+ */
+const CATEGORY_TOPICS: Readonly<Record<string, NoahPinTopic>> = {
+  '汎用・個人業務': 'assist', 'ブラウザ・Web操作': 'assist', 'PC操作': 'assist', 'スマホ操作': 'assist',
+  '開発・コード': 'dev', 'IT運用': 'dev', '検証・テスト': 'dev', 'セキュリティ': 'dev',
+  '調査・一般': 'research', '調査・科学': 'research', '法律・専門業務': 'research', '医療・研究': 'research',
+  '調査・金融': 'money', 'データ分析': 'data', '創作・文書': 'words', '顧客対応': 'work', '営業・採用': 'work', '教育': 'learn', '健康管理': 'life',
+};
+export function noahTopicFromCategory(category: string | null | undefined): NoahPinTopic | null {
+  return category ? CATEGORY_TOPICS[category.trim()] ?? null : null;
+}
+/**
+ * 人が分野を付けた Agent の分野。名前の語で分野が決まればそれを先にする（「汎用・個人業務」の旅程の Agent は、暮らしの方が探しやすい）。
+ * 名前で決まらなければ人が付けた分野、それも無ければ名前と説明の語で決める。
+ */
+export function noahCuratedTopic(name: string, summary: string, category: string | null | undefined): NoahPinTopic {
+  const byName = noahPinTopic(name, '');
+  if (byName !== 'other') return byName;
+  return noahTopicFromCategory(category) ?? noahPinTopic(name, summary);
 }
 
 /** 文字の並びから、決まった 32 bit の数（FNV-1a）。カードの高さと、色の濃さを決めるだけに使う（並びには使わない）。 */
