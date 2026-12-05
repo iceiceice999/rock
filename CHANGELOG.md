@@ -1,5 +1,6 @@
 ## 2026-12-06
 
+- アキラ決済の設計に、本人の決定（2026-12-06 00:12）を入れた。決定の記録（`docs/noah/akira-payment-decisions-20261206.md`）、決めた値の正本（`docs/contracts/noah-akira-v1.rules.json`）、作業票 200（率の切り替え。本人の一言の後だけ）を追加。設計書・指示書・作業票 190〜199 を直した（払い出しは、Noah の手数料 0 円・外の実費だけ・事前の同意。月の上限は、利用者が保存するまで 0 円。明細の期限の数え方）。質問表の番号を Q33〜Q46 に直した（main が Q30〜Q32 を先に使ったため）。コードの変更なし。本物のお金は動かない（PR #244）。
 - LTX Motion Studioの表紙を720pにし、動画の下に用途の図解を置いてから詳細、口コミ、掲載情報へ続く構成にした（task 129・137、mainへ直接反映）。
 
 - みんなの計算の Codex の成果（task 186 の規約・task 187 の埋め込みページ）を Fable が検証し、main へ直接反映。検証で 3 点を直した: 埋め込みページが自分で戻る（状態の読み込みが 1 回失敗しても共有を止めない。error・closed・rest・signedOut の間は 60 秒ごとに読み直して idle を返す）、規約のページの条の番号、参加の画面の規約へのリンクの形。main だけで落ちていた試験 4 件の期待を、ログインの入口を eSIM の案内に変えた決定に合わせた。task 185 の引き継ぎを取り込んだ（本番の台帳は未確認）。検証は 2026-12-05 の夜から 12-06 の未明。記録は docs/noah/compute-pool-verification-20261205.md（lib/noah-compute-pool-embed.ts、app/noah/terms/、components/noah-compute-pool.tsx、tests/）。
