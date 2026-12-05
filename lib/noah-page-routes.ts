@@ -1,5 +1,18 @@
 /** Canonical page destinations. Query strings are allowlisted, never return URLs. */
 export type NoahPageParams = Record<string, string | string[] | undefined>;
+
+const externalToolIds = new Set(['coconala', 'mr-citations', 'mr-free-article']);
+const toolPrefix = 'market:tool:';
+export const noahProjectHref = (id: string) => `/noah/discover/agent?${new URLSearchParams({ id })}`;
+
+export function noahExternalToolHref(toolId: string) {
+  return externalToolIds.has(toolId) ? noahProjectHref(toolPrefix + toolId) : null;
+}
+
+export function noahExternalToolId(id: string) {
+  const toolId = id.startsWith(toolPrefix) ? id.slice(toolPrefix.length) : '';
+  return externalToolIds.has(toolId) ? toolId : null;
+}
 export const NOAH_EXPLORE_TABS = ['ready', 'catalog', 'tools'] as const;
 export const NOAH_SAVED_TABS = ['boards', 'agents', 'roles', 'results', 'files'] as const;
 export function noahPageTab<T extends string>(value: unknown, tabs: readonly T[], fallback: T): T {
