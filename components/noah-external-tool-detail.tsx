@@ -23,11 +23,15 @@ export default function NoahExternalToolDetail({ toolId, language }: { toolId: s
     facts={['eSIMの接続が必要', 'ブラウザ内で処理', '無料']}
     example={citations ? '下書きに散らばった出典リンクを整理して、末尾の出典一覧にまとめたい。' : '完全版の原稿から、要点と出典を残した無料の紹介記事を作りたい。'}
     uses={[{ name: citations ? '本文と出典を整える' : '無料版の記事を作る', description: tool.description }]}
+    usageCases={[citations
+      ? { title: '本文と出典を整える', input: '出典リンクを含むMarkdown', output: '出典を一覧にまとめたMarkdown' }
+      : { title: '無料版の記事を作る', input: '原稿・無料にする範囲・完全版へのリンク', output: '要点と出典を残した紹介記事' }]}
     steps={tool.steps}
+    listingInfo={<>
+      <p><a href={tool.source} target="_blank" rel="noopener noreferrer">実装の出典</a></p>
+      <p><a href={tool.licenseUrl}>ライセンス（{tool.license}）</a></p>
+    </>}
     safety={[tool.note, '入力した原稿はこのブラウザで処理します。実行履歴と処理量などのメタデータを保存します。']}
     workspace={{ id: 'noah-tool-input', label: '使う', content: <MrToolRunner tool={tool.runner} language={language} /> }}
-  >
-    <a href={tool.source} target="_blank" rel="noopener noreferrer">実装の出典</a>
-    <p><a href={tool.licenseUrl}>ライセンス（{tool.license}）</a></p>
-  </NoahGuidedDetail>;
+  />;
 }

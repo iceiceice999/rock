@@ -624,7 +624,7 @@ void test('LTX Motion Studio keeps its HD cover above the guide, with listing in
   assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
   assert.equal(video.props.controls, undefined);
   assert.equal(video.props.loop, true);
-  const names = ['LTX Motion Studio', '実行する場所', '写真を選ぶ', 'こんな用途に使えます', '画像を動かします。', '口コミ・評価', '掲載元と確認日'];
+  const names = ['LTX Motion Studio', 'こんな用途に使えます', '画像を動かします。', '実行する場所', '写真を選ぶ', '口コミ・評価', '掲載元と確認日'];
   const text = page.text();
   const positions = names.map(name => text.indexOf(name));
   assert.equal(positions[0] >= 0, true);

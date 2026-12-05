@@ -1,4 +1,4 @@
-import styles from './noah-ltx-motion-guide.module.css';
+import styles from './noah-usage-guide.module.css';
 
 export default function NoahLtxMotionGuide({ japanese }: { japanese: boolean }) {
   return <section className={styles.guide} aria-labelledby="noah-motion-guide-heading">

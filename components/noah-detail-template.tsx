@@ -13,6 +13,7 @@ import type { NoahPinVideo } from '@/lib/noah-pin-video';
 import type { NoahPin } from '@/lib/noah-pin-scene';
 import styles from './noah-project-detail.module.css';
 import NoahAppIcon from './noah-app-icon';
+import NoahUsageGuide, { type NoahUsageCase } from './noah-usage-guide';
 import { noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
 import overview from './noah-detail-overview.module.css';
 
@@ -44,7 +45,7 @@ function DetailFeedback({ id }: { id: string }) {
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, related, documentation, topic, guide, listingInfo,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -53,7 +54,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   meta?: ReactNode; feedbackId?: string; cover?: NoahCoverView; pin?: NoahPin; assignedVideo?: NoahPinVideo; mediaId?: string;
   category?: string; privateAgent?: boolean; previewOnly?: boolean; topic?: NoahPinTopic;
   icon?: ReactNode; overviewTitle?: string; intro?: ReactNode; requestForm?: ReactNode; detailsLabel?: string;
-  breadcrumb?: ReactNode; media?: ReactNode; related?: ReactNode; documentation?: ReactNode; guide?: ReactNode; listingInfo?: ReactNode;
+  breadcrumb?: ReactNode; media?: ReactNode; documentation?: ReactNode; guide?: ReactNode; usageCases?: readonly NoahUsageCase[]; listingInfo?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
   actionNote?: ReactNode;
   /** 料金・道具の数・利用の数などの札。操作のすぐ下に出す（大手のストアの並び。2026-11-28）。 */
@@ -66,11 +67,10 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 成人向け・顔の差し替えの Agent は、「18 歳以上です」と答えた人にだけ見せる。自分の Agent は対象外。
   const adultAllowed = useNoahAdultAllowed();
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
+  const detailTopic = topic ?? noahPinTopic(name, artSummary ?? summary ?? '');
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
-    <div className={related ? styles.detailColumns : undefined}>
-      <div className={related ? styles.detailMain : undefined}>
     <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
       data-noah-media-detail={media ? '' : undefined}>
       {media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
@@ -81,14 +81,14 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
           diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
     </section>
     <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={topic ?? noahPinTopic(name, artSummary ?? summary ?? '')} className={overview.appMark} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
+      <header className={styles.identityRow}><div className={styles.templateIdentity}>{icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}<div><h1>{name}</h1>{pin && <p className={styles.noahDescription}>{t('Noah の説明')}</p>}{provider && <p>{t('提供:')} {privateAgent ? provider : <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a>}</p>}{meta && <div className={styles.templateMeta}>{meta}</div>}</div></div>
         <div className={styles.templateAction}>{action || <button className={styles.primary} onClick={() => {
           if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
         }}>{t('利用条件を見る')}</button>}</div>
       </header>
       {actionNote && <p className={styles.actionNote}>{actionNote}</p>}
       {facts && <div className={styles.templateFacts}>{facts}</div>}
-      {guide}
+      {guide ?? (!previewOnly && <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} />)}
       <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
         {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
         {category && <p className={styles.category}>{category}</p>}
@@ -108,9 +108,6 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       {feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} />
         : privateAgent ? <section className={styles.privateFeedback}><h2>{t('口コミ・評価')}</h2><p>{t('自分のAgent')}</p></section> : null}
       {listingInfo}
-    </div>
-      </div>
-      {related && <aside className={styles.relatedRail} aria-label={t('関連Agent')}>{related}</aside>}
     </div>
   </main>;
 }

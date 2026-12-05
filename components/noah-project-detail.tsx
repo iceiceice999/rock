@@ -19,7 +19,6 @@ import NoahDetailPending from './noah-detail-pending';
 import NoahRegistrationStatus from './noah-registration-status';
 import NoahLtxMotionGuide from './noah-ltx-motion-guide';
 import { NoahProjectShortcut } from './noah-project-shortcuts';
-import plain from './noah-detail-plain.module.css';
 
 const ltxMotionStudioId = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
 const ltxDetailCover = '/noah/assigned-clips/409cf89fdc3caba593cc7aa499156b860';
@@ -89,6 +88,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     </div>;
     return detail && job ? <NoahGuidedDetail id={id} mediaId={`${id}:job:${firstJob}`} name={t(job.title)} provider={detail.card.provider}
       topic={detail.card.topic} summary={t(job.output)} facts={[t('Noahで利用')]}
+      usageCases={[{ title: t(job.title), input: t(job.input), output: t(job.output) }]}
       steps={[t(job.input), t('依頼内容を確認する'), t('結果を確認する')]}
       feedbackId={id}>{content}</NoahGuidedDetail> : content;
   }
@@ -141,7 +141,8 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   </section>;
   return <NoahGuidedDetail id={id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
     assignedVideo={assignedVideo}
-    guide={space || ltxMotionStudio ? <>{embeddedSpace}{ltxMotionStudio && <NoahLtxMotionGuide japanese={japanese} />}</> : undefined}
+    guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
+    inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}
     intro={!training && detail.connection.kind === 'setup' ? <NoahRegistrationStatus key={id} id={id} /> : undefined}
     feedbackId={id} category={detail.card.topic ? `${t('カテゴリ')} · ${t(NOAH_PIN_TOPIC_LABELS[detail.card.topic])}` : undefined}
@@ -150,14 +151,8 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     facts={[detail.connection.kind === 'cloud' ? 'Noahクラウド' : detail.connection.kind === 'space' ? t('Hugging Faceで実行') : '提供元の接続条件を確認']}
     actionNote={training || space ? undefined : '利用方法と、どこに接続するかをこのページで確認できます。'}
     steps={training || space ? undefined : ['提供元と利用条件を確認する', '対応する利用方法を選ぶ', '入力や接続先を確かめて使う']}
-    safety={!ltxMotionStudio && outsideInput ? [outsideInput] : undefined}
-    listingInfo={ltxMotionStudio ? <>
-      {outsideInput && <section className={plain.section}>
-        <h2>{t('安全のために')}</h2>
-        <p>{outsideInput}</p>
-      </section>}
-      {sourceNotes}
-    </> : undefined}
+    safety={outsideInput ? [outsideInput] : undefined}
+    listingInfo={sourceNotes}
     action={training ? <NoahTrainingPlugin /> : space ? <button className={styles.primary} type="button" aria-controls="noah-space-run" onClick={() => {
       const section = document.getElementById('noah-space-run');
       section?.focus({ preventScroll: true });
@@ -173,7 +168,6 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
             </details> : <NoahProviderRunner key={id} projectId={id}/>}
         </div>
       </>}
-      {!ltxMotionStudio && sourceNotes}
       {!!detail.card.sources?.length && <p><Link className={styles.back} href={eveNoahProjectHref(id)}>Eveで使い方を組み立てる</Link></p>}
       {training || detail.connection.kind !== 'setup' ? null : <details className={styles.connection}><summary>自分で実行設定を追加する</summary>
         <p>通常は「使う」から提供元の接続先を確認できます。自分で接続を追加する場合だけ、取込・設定を開いてください。</p>

@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentVisual from './noah-agent-visual';
 import NoahDetailTemplate from './noah-detail-template';
+import { noahPlainNeeds, noahPlainToolName } from '@/lib/noah-detail-plain';
 import { PhoneCall, ArrowUpRight, PhoneOutgoing } from 'lucide-react';
 import { noahDetailGuide } from '@/lib/noah-detail-guide';
 import { noahDetailStarter } from '@/lib/noah-detail-starter';
@@ -28,7 +29,7 @@ import NoahWorkList from './noah-work-list';
 import NoahConnectButton from './noah-connect-button';
 import NoahTrialReport from './noah-trial-report';
 import NoahPinExtras from './noah-pin-extras';
-import NoahDetailPlain from './noah-detail-plain';
+import NoahDetailPlain, { NoahDetailSafety } from './noah-detail-plain';
 import { noahDetailActionNote } from '@/lib/noah-detail-plain';
 import { NoahExplanationSection, NoahPackageExplanation } from './noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
@@ -165,15 +166,23 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       : detail.listed && !live && <button type="submit" form={connectForm} value="example" className={pageStyles.starterAction}>{t('この例を使う')}</button>}
   </section>;
 
+  const usageCases = guide?.examples ?? detail.explanation?.steps.filter(step => step.id.startsWith('tool:')).flatMap(step => {
+    const input = noahPlainNeeds(step.flow?.inputs).join(' · ');
+    const output = step.flow?.outputs?.join(' · ');
+    const description = (locale === 'ja' ? step.noteJa : undefined) ?? step.note;
+    return input || output || description ? [{ title: noahPlainToolName(step.label), input, output, description }] : [];
+  });
+
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
+    usageCases={usageCases}
     pin={detail.pin}
     summary={lead || t('（説明はありません）')} artSummary={detail.summary || undefined} overviewTitle={pitch}
     original={translated && lead === translated ? detail.summary : undefined}
     feedbackId={detail.listed ? feedbackId ?? detail.id : undefined}
     actionNote={detail.listed ? t(noahDetailActionNote({ signedIn, connected, typed: detail.connect.typed, need: detail.connect.need ?? null })) : undefined}
     facts={<ul aria-label={t('つなぎ方')}>{facts.map((text) => <li key={text}>{t(text)}</li>)}</ul>}
-    explain={<NoahDetailPlain steps={detail.explanation?.steps} host={detail.host} provider={detail.provider} signedIn={signedIn} connected={connected} uses={!guide} />}
+    explain={<NoahDetailPlain steps={detail.explanation?.steps} signedIn={signedIn} connected={connected} uses={!guide} />}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
     meta={<>{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
@@ -182,6 +191,12 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }} />
     </>}
     intro={starterExample}
+    listingInfo={<>
+      <NoahDetailSafety host={detail.host} provider={detail.provider} />
+      {sourceNotes}
+      <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
+      {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
+    </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
       <NoahAsk agentId={detail.id} agentName={detail.name} key={live.id} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : null} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />
     </div>}>
@@ -228,7 +243,6 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.website && <p className={styles.quiet}>{internalOnly ? <span>提供元: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
       {detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />}
     </details>
-    {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
     {/* 棚のカードから来た時: 試行の本人の報告と、5 人以上の報告の合計（切り替えが閉の間は、何も出ない）。頼んだ後に、入れられるかを読み直す。 */}
     {from && <NoahTrialReport key={`trial:${from}:${asked}`} packageId={from} />}
 
@@ -243,7 +257,6 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
 
     {/* 家系図（本人 2026-12-03「エージェントのページの下の方に書いて」）。親・この Agent・子・孫と、受け継いだ能力。 */}
     {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} />}
-    {sourceNotes}
-    <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
+
   </NoahDetailTemplate>;
 }
