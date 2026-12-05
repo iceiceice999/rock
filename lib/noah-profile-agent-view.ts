@@ -1,4 +1,5 @@
-import { catalog, noahTimelineToolIds } from './catalog.ts';
+import { catalog } from './catalog.ts';
+import { NOAH_EXTERNAL_TOOL_IDS, noahExternalToolHref } from './noah-page-routes.ts';
 import { isNoahAgentPackage } from './noah-agent-package-view.ts';
 import { noahReleaseCoverUrl } from './noah-cover.ts';
 import { noahMarketplaceHref } from './noah-marketplace-view.ts';
@@ -12,9 +13,10 @@ export type ProfileAgent = {
   cover?: { type: string; url: string }; published?: boolean; characterId?: string; catalogTool?: boolean;
 };
 
-export const profilePortfolioTools = noahTimelineToolIds.flatMap(id => {
+export const profilePortfolioTools = NOAH_EXTERNAL_TOOL_IDS.flatMap(id => {
   const tool = catalog.find(entry => entry.id === id);
-  return tool ? [{ id, name: tool.name, summary: tool.description, href: `/noah/tools/${id}`, catalogTool: true }] : [];
+  const href = noahExternalToolHref(id);
+  return tool && href ? [{ id, name: tool.name, summary: tool.description, href, catalogTool: true }] : [];
 });
 
 export function profileAgentCharacterId(agent: Pick<ProfileAgent, 'id' | 'characterId'>) {

@@ -1,7 +1,8 @@
 /** Canonical page destinations. Query strings are allowlisted, never return URLs. */
 export type NoahPageParams = Record<string, string | string[] | undefined>;
 
-const externalToolIds = new Set(['coconala', 'mr-citations', 'mr-free-article']);
+export const NOAH_EXTERNAL_TOOL_IDS = ['coconala', 'mr-citations', 'mr-free-article'] as const;
+const externalToolIds = new Set<string>(NOAH_EXTERNAL_TOOL_IDS);
 const toolPrefix = 'market:tool:';
 export const noahProjectHref = (id: string) => `/noah/discover/agent?${new URLSearchParams({ id })}`;
 
