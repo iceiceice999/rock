@@ -35,7 +35,7 @@ export default function NoahManagementPage({ groupId, view, children }: {
       if (document.title === localizedTitle) document.title = previousTitle;
     };
   }, [title]);
-  const editingAgent = view === 'engineering' || view === 'publish';
+  const editingAgent = view === 'publish';
   return <section className={styles.page} aria-labelledby="noah-management-title">
     <header className={styles.heading}>
       <Icon size={26} aria-hidden="true" />

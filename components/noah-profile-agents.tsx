@@ -1,11 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Grid3X3 } from 'lucide-react';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahPrivateCoverUrl } from '@/lib/noah-cover';
-import { noahManagementHref } from '@/lib/noah-management-routes';
 import { profilePublishedAgents, type ProfileAgent } from '@/lib/noah-profile-agent-view';
 import { noahPublicationAgentId } from '@/lib/noah-publication-form';
 import type { StoredSkyToolPackage } from '@/lib/sky-tool-package-store';
@@ -62,7 +60,6 @@ export default function NoahProfileAgents({ ownerScope, browserOwned = false }: 
   return <section className={styles.profileAgents} aria-labelledby="profile-agents-title">
     <div className={styles.profileAgentsHeader}>
       <h2 id="profile-agents-title"><Grid3X3 size={19} aria-hidden="true" />{t('作成したAgent')}</h2>
-      <Link href={noahManagementHref('store', 'agents')} className={styles.profileAgentAction}>{t('Agent管理')}</Link>
     </div>
     {error ? <div className={styles.error} role="alert">
       {t('作成したAgentを読み込めませんでした。')}

@@ -4,9 +4,6 @@ export const noahManagementGroups = [
   {
     id: 'store', label: 'Agent管理', Icon: Bot,
     items: [
-      ['agents', '自分のAgent'],
-      ['engineering', 'Agentエンジニアリング'],
-      ['activity', '実行中のAgent'],
       ['saved', '保存したもの'],
       ['publish', 'ストアに載せる'],
       ['outbox', '送信履歴'],

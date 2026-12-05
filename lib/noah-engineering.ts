@@ -17,7 +17,7 @@ export function noahEngineeringHref(step: NoahEngineeringStep, agent?: string | 
   manage,
 }: { management?: boolean; manage?: 'sales' | 'listings' } = {}) {
   const agentId = step === 'test' || step === 'publish' ? agent : null;
-  if (management) return noahManagementHref('store', step === 'publish' ? 'publish' : 'engineering', { step, agent: agentId, manage });
+  if (management && step === 'publish') return noahManagementHref('store', 'publish', { step, agent: agentId, manage });
   const query = new URLSearchParams({ step });
   if (agentId) query.set('agent', agentId);
   if (manage) query.set('manage', manage);
