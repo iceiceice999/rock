@@ -1,20 +1,11 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import {
-  browserConditions,
-  browserEligible,
-  loadBrowserPrograms,
-  makeBrowserPoolApi,
-  releaseBrowserPrograms,
-  runBrowserLot,
-} from '@/lib/noah-compute-pool-browser';
-import { workLoop } from '@/public/noah-shared-compute/pool-loop.mjs';
+import { browserConditions, browserEligible } from '@/lib/noah-compute-pool-browser';
+import { callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
 import common from './noah-unified.module.css';
 import base from './noah-shared-compute.module.css';
 import styles from './noah-compute-pool.module.css';
 
-const endpoint = '/api/noah/shared-compute/pool';
 const CSV_AGENT = 'market:tool:rockstar-csv-cleanup';
 const sourceNames: Record<string, string> = {
   base: '月の基本枠', starter: 'はじめの枠', earned: '提供でためた枠', gift: 'もらった枠', tank: 'タンクから出した枠', refund: '戻ってきた枠',
@@ -43,39 +34,6 @@ type Board = {
   pool: { devices: number; people: number; waitingLots: number; verifiedLastHour: number };
 };
 type Session = { deviceId: string; line: string };
-type SavedDevice = { id: string; token: string };
-
-// A browser that took part before keeps its device, and with it its record of correct work.
-const DEVICE_KEY = 'noah.pool.browser-device.v1';
-function savedDevice(owner: string): SavedDevice | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? 'null') as (SavedDevice & { owner: string }) | null;
-    return value && value.owner === owner && typeof value.id === 'string' && typeof value.token === 'string' ? { id: value.id, token: value.token } : null;
-  } catch {
-    return null;
-  }
-}
-function saveDevice(owner: string, device: SavedDevice | null) {
-  try {
-    if (device) localStorage.setItem(DEVICE_KEY, JSON.stringify({ owner, ...device }));
-    else localStorage.removeItem(DEVICE_KEY);
-  } catch {
-    // Storage is unavailable (private mode): this browser registers again next time.
-  }
-}
-
-async function call<T>(owner: string | null, body: object | null, signal?: AbortSignal, query = ''): Promise<T> {
-  const response = await fetch(endpoint + query, {
-    method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store',
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
-    ...(body ? { headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner ?? '' }, body: JSON.stringify(body) } : {}),
-  });
-  // A reply whose body could not be read (for example, cut off by a page change) is a failure,
-  // never an empty success.
-  const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!response.ok || !data) throw new Error(typeof data?.error === 'string' ? data.error : '操作を完了できませんでした。もう一度お試しください。');
-  return data as T;
-}
 function Check({ value, change, disabled, children }: { value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return <label className={base.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
@@ -163,29 +121,18 @@ export default function NoahComputePool() {
     const controller = new AbortController();
     stopper.current = controller;
     setError(''); setNotice('');
-    let programs: Awaited<ReturnType<typeof loadBrowserPrograms>> = {};
     try {
-      let device = savedDevice(owner);
-      if (device && !board!.devices.some(entry => entry.id === device!.id && entry.active)) device = null;
-      if (!device) {
-        const id = crypto.randomUUID();
-        const { deviceToken } = await call<{ deviceToken: string }>(owner, { action: 'enroll', deviceId: id, kind: 'browser', consentVersion: board!.hostConsentVersion, acceptThirdParty: true });
-        device = { id, token: deviceToken };
-        saveDevice(owner, device);
-      }
-      setSession({ deviceId: device.id, line: 'プログラムを確かめています…' });
-      programs = await loadBrowserPrograms(controller.signal);
-      const totals = await workLoop({
-        api: makeBrowserPoolApi(endpoint, device.id, device.token), programs, signal: controller.signal, parallel: 2, compute: runBrowserLot,
-        isEligible: async () => browserEligible(await browserConditions(), { power: onPower, network: onWifi }),
-        log: (line: string) => setSession(current => current && { ...current, line }),
+      const totals = await runPoolBrowser({
+        board: board!, kind: 'browser', workers: 2, signal: controller.signal,
+        eligible: async () => browserEligible(await browserConditions(), { power: onPower, network: onWifi }),
+        onDevice: deviceId => setSession({ deviceId, line: 'プログラムを確かめています…' }),
+        log: line => setSession(current => current && { ...current, line }),
       });
       setNotice(`参加を終えました。ロット ${totals.lots} 件のうち ${totals.accepted} 件が合格しました。`);
     } catch (failure) {
       if (controller.signal.aborted) setNotice('参加をやめました。登録は残るので、次に参加する時も同じ記録で続けられます。');
       else setError(failure instanceof Error ? failure.message : '参加を続けられませんでした。');
     } finally {
-      releaseBrowserPrograms(programs);
       // The registration stays, so the next start continues the same record.
       // 「提供を停止」 in the device list ends it.
       stopper.current = null;
@@ -298,7 +245,7 @@ node pool-runner.mjs --device ${nodeKey.id}`}</code></pre>
         <strong>{device.kind === 'browser' ? 'ブラウザー' : device.kind === 'node' ? 'Mac・Linux' : 'Android'}{device.id === savedDevice(owner)?.id ? '（このブラウザー）' : ''}　{device.active ? '登録中' : '停止済み'}</strong>
         <span>合格 {n(device.validTotal)} 件{device.invalidTotal ? `・不一致 ${n(device.invalidTotal)} 件` : ''}{device.trusted ? '・実績あり' : device.proven ? '' : '・テスト中'}{device.quarantinedUntil ? `・${day.format(device.quarantinedUntil)} まで休み` : ''}</span>
         {device.active && device.id !== session?.deviceId && <button type="button" className={common.secondary} disabled={busy} onClick={() => void act({ action: 'revoke', deviceId: device.id }, () => {
-          if (device.id === savedDevice(owner)?.id) saveDevice(owner, null);
+          if (device.id === savedDevice(owner)?.id) clearPoolBrowserDevice();
           return '端末の提供を停止しました。';
         })}>提供を停止</button>}
       </li>)}</ul>}

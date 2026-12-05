@@ -207,7 +207,7 @@
 
 | 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 未着手 |
 
-| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | Androidの接続を検証済み、共通ルールの境界試験は残件 |
+| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 🔶 Android 連携と共通ルールの境界・停止をローカルで検証済み（[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。最新 main の別機能の lint 修正と公開前 D1 の照合待ち |
 
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 

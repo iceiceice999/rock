@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- みんなの計算の埋め込みを既存の Android 連携と統合し、共有ルールの境界、停止時の割当返却、端末登録の再利用を検証（task 187、[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。
 - Noahは左上ロゴから旧ホームを開き、「探す」からカテゴリ・街角アンケート・縦長のAgent一覧を開く。上部のAgent検索を復元（task 175、mainへ直接反映）。
 
 - Noahの上部ナビゲーションから「ホーム」を外し、ロゴからホームへ戻る（task 140、mainへ直接反映）。
