@@ -212,3 +212,23 @@
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 
 | 189 | [189-compute-pool-open-guard.md](189-compute-pool-open-guard.md) | 一般に開く前の守り（会社の仕事から 1 人が 1 日にもらえる上限、端末の証明の設計） | 未着手 |
+
+| 190 | [190-akira-ledger-core.md](190-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 26 個と同じ答え | 未着手 |
+
+| 191 | [191-akira-ledger-store.md](191-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | 未着手 |
+
+| 192 | [192-akira-instant-purchase.md](192-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | 未着手 |
+
+| 193 | [193-akira-stripe-collection.md](193-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | 未着手 |
+
+| 194 | [194-akira-payout.md](194-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額・受取先への送金・運営の振込の記録・突き合わせ） | 未着手 |
+
+| 195 | [195-akira-money-screens.md](195-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | 未着手 |
+
+| 196 | [196-akira-lines-and-credits.md](196-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
+
+| 197 | [197-akira-title-trade.md](197-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 未着手 |
+
+| 198 | [198-akira-go-live.md](198-akira-go-live.md) | アキラ決済: 本番の前の受入（本人へ渡す紙・本番の準備の確かめ・決めた人だけに開く仕組み）。本物のお金と本番の D1 は、本人の許可の後 | 未着手 |
+
+| 199 | [199-akira-instant-stripe.md](199-akira-instant-stripe.md) | アキラ決済: 買い切りで、受け取り残高を先に使い（相殺）、残りをカードで仮売上 → 接続 → 確定か取消（Stripe のテスト環境） | 未着手 |
