@@ -207,7 +207,7 @@
 
 | 186 | [186-compute-sharing-terms.md](186-compute-sharing-terms.md) | 規約に計算共有を入れる（規約のページ・登録の 1 行・参加の時の同意のチェックを外す・よくある質問・弁護士への質問） | 未着手 |
 
-| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 保留。既存の計算テスト 44 件合格。公開ルーターで埋め込み URL は 404 になる。作業票の編集範囲に公開経路と、埋め込みページから通常の画面の殻を外す処理を含める判断待ち。 |
+| 187 | [187-compute-sharing-embed-and-rules.md](187-compute-sharing-embed-and-rules.md) | 参加アプリ用の埋め込みページ（始める・止める・状態）と、共有の決まりの数のファイル（3 分・電池の下限・通知の回数・最低の版） | 🔶 共有の決まりと埋め込みページを実装（[作業枝](https://github.com/iceiceice999/rock/tree/codex/187-wip)）。本番公開は 185 の D1 台帳照合待ち。 |
 
 | 188 | [188-compute-pool-watch.md](188-compute-pool-watch.md) | みんなの計算の、運営の見張り（毎日見る数・台帳の監査を読む口）と、止め方の手順書 | 未着手 |
 
