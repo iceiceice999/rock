@@ -88,7 +88,7 @@ void test('public account menu omits home and separate discovery or timeline des
     ['コミュニティ','/noah/community'],
     ['ブログ','/noah/blog'],
     ['コンテスト','/noah/contests'],
-    ['Eve','/noah/engineering'],
+    ['Eve','/noah/engineering?eveStart=new'],
     // 2026-12-04 指示書 160 の 4.10: 「…」メニューに「仕事・配給」の組を足す（入口はこのメニューの中だけ）。
     ['仕事・配給','/noah/manage/share'],
     ['操作の設定','/noah/preferences'],
@@ -161,7 +161,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering', '/noah/manage/share', `${base}/preferences`]
+        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/manage/share', `${base}/preferences`]
         : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
