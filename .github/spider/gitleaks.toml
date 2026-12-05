@@ -1401,3 +1401,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:scripts/test\-noah\-ios\-safari\-browser\.mjs)\z''']
 regexes = ['''\Aaf1\.synthetic\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 9db5b4969e54"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\Aakira\-fixture\-key\-with\-at\-least\-32\-characters\z''']

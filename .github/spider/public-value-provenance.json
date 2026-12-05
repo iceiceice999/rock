@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 195,
+  "distinctValues": 196,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -20,7 +20,8 @@
     "public-fixture-digest": 1,
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
-    "synthetic-handoff-fixture": 2
+    "synthetic-handoff-fixture": 2,
+    "synthetic-agent-secret-fixture": 1
   },
   "values": [
     {
@@ -2750,6 +2751,17 @@
         "line": 48
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Synthetic shared secret for the Akira Agent connection in Sky commerce tests. The test supplies the value as SKY_AKIRA_AGENT_SECRET to an injected fetcher for https://tool.example/mcp.",
+      "source": {
+        "commit": "1d1b0b9ba3a9b58a23dcd8cc52e6891de3c0e784",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 776
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2828,6 +2840,16 @@
       ],
       "basis": "One synthetic browser-test token (af1.synthetic) at lines 48 and 91 of the iPhone Safari autofill test, added in ea1a4be7. Exact path AND literal value only; a changed value, another path or a new credential remains detectable. Historical occurrence counts and reviewedHead unchanged.",
       "policySha256": "6a4206de49c4c1d1747e10070ed95cfeeabce5189a6f2ef8b45d176954b9f6b6"
+    },
+    {
+      "head": "64783dce03d0a0f0b04efe72132fbbe8ba368caf",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 1,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "One synthetic Akira Agent shared secret in the Sky commerce tests, added in 1d1b0b9b and c8bdb3c1. The reviewed exception requires an exact path AND literal value; changed values, other paths, and new credentials remain detectable. Historical occurrence counts and reviewedHead are unchanged.",
+      "policySha256": "4cededc6a0f3103a7362b272ea18592ebd358a85fcb49d3182fe9ce7e080f5ed"
     }
   ],
   "integratedReview": {

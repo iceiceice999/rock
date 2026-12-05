@@ -151,6 +151,21 @@ class PolicyStructureTests(unittest.TestCase):
         self.assertEqual(record["classification"], "synthetic-handoff-fixture")
         self.assertEqual(record["source"]["path"], expected_path)
 
+    def test_akira_agent_fixture_secret_is_one_exact_path_and_literal(self):
+        expected_path = "tests/sky-commerce.test.mjs"
+        entries = [(value, paths) for value, paths in reviewed_public_entries()
+                   if expected_path in paths]
+        self.assertEqual(len(entries), 1)
+        value, paths = entries[0]
+        self.assertEqual(paths, [expected_path])
+        self.assertEqual(value, "akira-fixture-key-with-at-least-32-characters")
+        value_digest = hashlib.sha256(value.encode()).hexdigest()
+        self.assertEqual(value_digest, "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b")
+        records = json.loads((POLICY.parent / "public-value-provenance.json").read_text())["values"]
+        record = next(r for r in records if r["candidateSha256"] == value_digest)
+        self.assertEqual(record["classification"], "synthetic-agent-secret-fixture")
+        self.assertEqual(record["source"]["path"], expected_path)
+
     def test_reviewed_public_fixture_bytes_have_not_changed(self):
         self.assertEqual(hashlib.sha256((ROOT / PEM_PATH).read_bytes()).hexdigest(),
                          "c4932a9b6b97423b249a53e58d706f820185467464699038ed7ca5b29815ba03")
