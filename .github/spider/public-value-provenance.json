@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 197,
+  "distinctValues": 199,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -21,7 +21,7 @@
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
     "synthetic-handoff-fixture": 2,
-    "synthetic-agent-secret-fixture": 2
+    "synthetic-agent-secret-fixture": 4
   },
   "values": [
     {
@@ -2773,6 +2773,28 @@
         "line": 923
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "3465f6e6975baa864ca957f0914ecda9bf7eb601ac31ac20a5dc3d329279a843",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Fixed demo test seed repeated four times for the local Akira hosted-test configuration. The checkout test uses the fixture database and Stripe fetch stub.",
+      "source": {
+        "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 951
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "14eb538326ff253e9bbd6420c846dca5b0ef48c2b08a17f880d3ac8f77edfc49",
+      "classification": "synthetic-agent-secret-fixture",
+      "evidence": "Fixed password for the synthetic Nöah account created through the password store backed by the isolated test database. It is used only in the local Akira checkout test.",
+      "source": {
+        "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
+        "path": "tests/sky-commerce.test.mjs",
+        "line": 959
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2871,6 +2893,16 @@
       ],
       "basis": "One deterministic Akira demo test label introduced in 6d8d73c1f. Gitleaks extracts the literal before the repeat call. The exact path AND literal condition leaves other paths, changed values, and history scanning covered.",
       "policySha256": "0daf4e5278398973f20c1c037d89e28c12c3d951539385540c8d4199f48483b3"
+    },
+    {
+      "head": "33e2ea33db105800342e3a10bcc7aec2a8c83beb",
+      "recordedOn": "2026-12-05",
+      "addedDistinctValues": 2,
+      "exactPaths": [
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "Two fixed Nöah Akira checkout test inputs from 94fc697ea. Gitleaks extracts the demo seed before the repeat call and the synthetic local account password. Both require an exact path AND literal match; changed values, other paths, and history scanning remain covered.",
+      "policySha256": "dcc68b6d458cd8e7fd25308085aae078b1d54020ef8cb6878ee42688670c8630"
     }
   ],
   "integratedReview": {

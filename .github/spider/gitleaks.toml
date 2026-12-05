@@ -1415,3 +1415,17 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
 regexes = ['''\A1234567890abcdef\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 3465f6e6975b"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\Afedcba9876543210\z''']
+
+[[rules.allowlists]]
+description = "synthetic-agent-secret-fixture 14eb538326ff"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+regexes = ['''\AIndependent_Noah_Fixture_042\z''']

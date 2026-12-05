@@ -151,11 +151,13 @@ class PolicyStructureTests(unittest.TestCase):
         self.assertEqual(record["classification"], "synthetic-handoff-fixture")
         self.assertEqual(record["source"]["path"], expected_path)
 
-    def test_akira_agent_fixture_exceptions_are_two_exact_literals_at_one_path(self):
+    def test_akira_agent_fixture_exceptions_are_exact_literals_at_one_path(self):
         expected_path = "tests/sky-commerce.test.mjs"
         expected_sources = {
             "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b": 776,
             "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed": 923,
+            "3465f6e6975baa864ca957f0914ecda9bf7eb601ac31ac20a5dc3d329279a843": 951,
+            "14eb538326ff253e9bbd6420c846dca5b0ef48c2b08a17f880d3ac8f77edfc49": 959,
         }
         entries = [(value, paths) for value, paths in reviewed_public_entries()
                    if expected_path in paths]
