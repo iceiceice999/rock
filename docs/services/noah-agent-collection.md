@@ -47,6 +47,7 @@ GitHub ActionsのLinux runnerで5分ごとに期限を確認し、同じ収集�
 - GitHubの[定期実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)は混雑時に遅延する。公開repoで60日活動がないと自動無効化されるため、[状態確認と再有効化](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)を運用に含める。Macを起動して再開する設計には戻さない。
 - 2026-12-01 本番の掲載元を `iceiceice999/rock` の `main` に切り替えた。旧 `k999ln/rock` のworkflowを停止し、進行中の実行が0件になってから正本の `NOAH_COLLECTION_ACTIVE=true` を設定。正本が旧runのcheckpointを復元し、10出所のスナップショットを更新した。初回は一括取り込みの検証エラーが残った。[初回実行](https://github.com/iceiceice999/rock/actions/runs/46469016201)・[修正と掲載確認](https://github.com/iceiceice999/rock/pull/156)
 - 切り戻す場合は正本側の変数を無効にし、進行中の収集が終了してから旧workflowを有効にする。チェックポイントは共通のR2で引き継ぐ。
+- 手で回した実行（Actionsの「Run workflow」＝`workflow_dispatch`）だけは、失敗の後でbackoff（最大24時間）を待っている発見の源（GitHub・Hugging Face）を今試す（2026-12-04。制限（rate_limited）の源は相手のRetry-After/resetを守って待つ）。直した後に、次の試しを待たずに確かめるため。定期・pushの実行と、手元の常駐（watch）の2回目からは、いつもどおり待つ。その実行の結果のJSONと要約に、今試した源の数（`discoveryRetried`）と、源ごとの発見の結果（`discovery`）が出る。
 
 公開トップ `/noah` に出所を偏らせない収集カードを直接表示する。詳細な検索と一覧は `/noah/agents`。画面が表示中は60秒ごととフォーカス復帰時に再取得し、外部評価も更新する。
 

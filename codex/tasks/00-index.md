@@ -180,5 +180,20 @@
 | 153 | [153-noah-pain-first-entrance.md](153-noah-pain-first-entrance.md) | 困りごとから選ぶ入口、話から道を出す口、部品のカードへの記入、負の台帳の保存 | 未着手 |
 | 154 | [154-agent-usability-study.md](154-agent-usability-study.md) | 外で広く使われているエージェント 100 個を出典付きで集め、構成する要素を数える | 未着手 |
 | 155 | [155-eve-voice-device-check.md](155-eve-voice-device-check.md) | Eve の声の会話（端末内、割り込み）を、実機のマイクとスピーカーで確かめる | 未着手 |
-| 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | 🔶 指示書だけ（Claude、2026-12-04、[PR #171](https://github.com/iceiceice999/rock/pull/171)）。実装は未着手 |
-| 156 | [156-compute-pool-android.md](156-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
+| 147 | [147-local-uncensored-llm.md](147-local-uncensored-llm.md) | 携帯と PC で動く小さい無検閲 LLM を入れる。候補の版・大きさ・SHA-256 を固定し、PC の Noah の一覧と Pixel の設定ファイルへ入れる手順（Opus 向けの指示書） | ✅ 2026-12-04 一部。PC の Noah に入れた（名前で選んだ時だけ・同意の後）。Pixel の Linux は合格の候補なし、OS は下書き。Mac・Pixel の実機は未完了。PR #204 |
+
+| 148 | [148-company-order-intake.md](148-company-order-intake.md) | 会社のサイトに、仕事を受ける入口（会社受注の受付）を作る。第 1 段は、受付・運営の画面・利用者の「届いています」まで。お金は動かさない | 未着手。決めは [docs/noah/decisions-delegated-20261204.md](../../docs/noah/decisions-delegated-20261204.md) |
+
+| 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-04）。親・子・版をたどる関数（`lib/noah-lineage.ts`）まで。画面・冬眠の印は未着手。PR #207 |
+
+| 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 一部（2026-12-04）。カードの入れ物の決まりと色の式（`lib/noah-profile-card.ts`）まで。保存・画面・390/1280 の確かめは未着手。PR #206 |
+
+| 150 | [150-noah-agent-characters.md](150-noah-agent-characters.md) | Agent ごとのキャラクター（色・かたち）と GIF の自動生成、Mac で動く軽い動画モデルの導入 | 🔶 途中（Claude、2026-12-04）。属性の式・動画モデルの表と選び方・GIF を作る道具・Mac に入れる道具・表紙とカードへのつなぎを実装・試験。本物のモデルでの生成と Mac への導入は本人の許可待ち。[PR #210](https://github.com/iceiceice999/rock/pull/210) |
+
+| 151 | [151-small-tools-release.md](151-small-tools-release.md) | 小さな道具を売り始める準備（人: Stripe・販売者の表示・ストアの登録。Codex: 本番の確かめ・売る版・画面の写真・需要の数・Eve の登録簿・次の中身） | 未着手。作った物は [PR #202](https://github.com/iceiceice999/rock/pull/202) |
+
+| 152 | [152-legal-question-sheet.md](152-legal-question-sheet.md) | 弁護士と税理士への質問を 1 枚にまとめる（名義・会社が売主の形・支援・金融の紹介・特定商取引法） | ✅ 質問 14 個を [docs/noah/legal-questions.md](../../docs/noah/legal-questions.md) に作った（Claude、2026-12-04。ブランチ `claude/noah-legal-questions-20261204`。PR はまだ無い）。聞くのは本人 |
+
+| 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
+
+| 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |

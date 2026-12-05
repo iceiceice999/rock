@@ -1,4 +1,4 @@
-# 156 — みんなの計算に、Androidアプリで参加する
+# 172 — みんなの計算に、Androidアプリで参加する
 
 2026-12-04 に入れた[みんなの計算](../../docs/noah/compute-pool-design.md)の新しい手順（ロットの配布・2台一致の検収・見本ロット・計算枠）に、既存のAndroidアプリ（`toolkits/noah-shared-android/`）を対応させる。
 決定: [07](../../docs/structure/07-decisions-from-minutes.md) の 2026-12-04「みんなの計算」。仕様は [docs/services/noah-compute-pool.md](../../docs/services/noah-compute-pool.md)。
