@@ -19,9 +19,11 @@
 
 [本番開始前に確かめること](compute-pool-go-live-handoff-20261205.md)は、作業票 185 の本番台帳の読み方、再開条件、受付の止め方をまとめる。
 
-[アキラ決済の設計書（2026-12-05）](akira-payment-design.md)は、Noah のお金の入口・帳簿・出口の設計。円で買うコインを作らない理由、今ある 8 本のお金の道、場面ごとのお金の流れ（買い切り・後払い・相殺・払い出し・返金・不審請求・名義の売り買い）、帳簿の口と動き、整数の式、規則 R1〜R32、決済会社とのつなぎ、設定と数字の候補、Jev の合格条件 J1〜J17、本人に決めてもらう 14 問をまとめる。表の下書きは[contracts/noah-akira-v1.sql](../contracts/noah-akira-v1.sql)（移行には入れていない）、計算の見本は[contracts/noah-akira-v1.vectors.json](../contracts/noah-akira-v1.vectors.json)、1 枚の仕様は[services/noah-akira-payment.md](../services/noah-akira-payment.md)。元になった下書きは[お金の 3 つの働きを、3 つの入れ物に分ける](drafts/money-three-vessels-20261205.md)（決定ではない）。本物のお金は動かない。
+[アキラ決済の設計書（2026-12-05）](akira-payment-design.md)は、Noah のお金の入口・帳簿・出口の設計。円で買うコインを作らない理由、今ある 8 本のお金の道、場面ごとのお金の流れ（買い切り・後払い・相殺・払い出し・返金・不審請求・名義の売り買い）、帳簿の口と動き、整数の式、規則 R1〜R34、決済会社とのつなぎ、設定と数字、Jev の合格条件 J1〜J18、本人が決めた事とまだ待っている事をまとめる。2026-12-06 に、本人の決定を入れて直した。表の下書きは[contracts/noah-akira-v1.sql](../contracts/noah-akira-v1.sql)（移行には入れていない）、計算の見本は[contracts/noah-akira-v1.vectors.json](../contracts/noah-akira-v1.vectors.json)、1 枚の仕様は[services/noah-akira-payment.md](../services/noah-akira-payment.md)。元になった下書きは[お金の 3 つの働きを、3 つの入れ物に分ける](drafts/money-three-vessels-20261205.md)（決定ではない）。本物のお金は動かない。
 
-[Codex への指示書 — アキラ決済（2026-12-05）](akira-payment-codex-playbook-20261205.md)は、アキラ決済を Codex が作るための文書。本人が決めた事の表、必ず守る決まり G1〜G15、迷った時の決め方、止まる条件、作業の順番（task 190〜199）、1 枚の作業票の進め方、報告の型、自分を点検する問い、人の手が要る事をまとめる。
+[Codex への指示書 — アキラ決済（2026-12-05）](akira-payment-codex-playbook-20261205.md)は、アキラ決済を Codex が作るための文書。本人が決めた事の表、必ず守る決まり G1〜G17、迷った時の決め方、止まる条件、作業の順番（task 190〜200）、1 枚の作業票の進め方、報告の型、自分を点検する問い、人の手が要る事をまとめる。
+
+[アキラ決済: 本人の決定と、Codex がする事（2026-12-06）](akira-payment-decisions-20261206.md)は、設計書の 14 の問いへの本人の答え（2026-12-06 00:12）を、Codex が作れる形に直した文書。決まった 11 の事（買い切り・払い出しの実費と最低額・相殺・月の上限・期限とやり直し・名義・払い出しの道・定期便の取り込み・仲介の手数料・銀行振込・国内だけ）ごとに、設定の名前と値、作る所、画面に出す文、試験で見る事を書く。まだ待っている 3 つ（率を切り替える時・eSIM の月額を載せる月・下書きの記録）と、確定している決まり（product-baseline）との照らし合わせも入れた。決めた値の正本は[contracts/noah-akira-v1.rules.json](../contracts/noah-akira-v1.rules.json)。
 
 
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
