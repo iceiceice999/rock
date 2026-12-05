@@ -18,7 +18,7 @@ export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', share
       <Image src="/brand/noah-icon-v2.png" width={30} height={30} alt="" unoptimized />
     </Link>
     <h1 className={styles.profileTitle} dir="auto">{shared && displayName ? displayName : t('プロフィール')}</h1>
-    <div className={styles.avatar} aria-hidden="true">
+    <div className={styles.avatar} data-portrait={avatar ? '' : undefined} aria-hidden="true">
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */
         <img src={avatar} alt="" />
