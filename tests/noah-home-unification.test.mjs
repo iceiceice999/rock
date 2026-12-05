@@ -5,7 +5,7 @@ import * as surface from '../lib/noah-surface.ts';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 import { MAIN_DISCOVERY_PATHS } from '../services/sky-web/main-page-policy.mjs';
 import { noahReturnPath } from '../lib/noah-navigation.ts';
-import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
+import { NOAH_SHORT_PAGES, noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 
 void test('short URLs reach the Noah app with the original URL and stay out of the public sitemap', async () => {
   const seen = [];
@@ -83,6 +83,9 @@ void test('public menu has one home entry and no separate discovery or timeline 
   assert.ok(links.every(node=>!node.props.href.includes('/explore') && !node.props.href.includes('#timeline')));
   assert.deepEqual(links.map(node=>[shell.text(node),node.props.href]), [
     ['ホーム','/noah'],
+    ['Community','/noah/community'],
+    ['Blog','/noah/blog'],
+    ['Contests','/noah/contests'],
     ['Eve','/noah/engineering'],
     ['利用状況・クラウド','/noah/manage/cloud?view=usage#noah-allowances'],
     ['端末・接続','/noah/manage/connections'],
@@ -128,10 +131,13 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const panel = shell.find('div').find(node=>node.props.id===trigger.props.popoverTarget && node.props.popover==='auto');
     assert.ok(panel && shell.nodes(shell.find('header')[0]).includes(panel), pathname);
     const base = pathname.startsWith('/noah/public') ? '/noah/public' : '/noah';
+    const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
+    const publicPrimaryExpected = mode === 'public' && base === '/noah' && resolvedPath !== '/noah/profile';
+    const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
       ? [base, '/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [base, '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/connections', `${base}/preferences`]
+        ? [base, ...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/connections', `${base}/preferences`]
         : [base, `${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
@@ -139,7 +145,12 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);
     }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
-    assert.equal(shell.find('nav').length, mobileHome ? 2 : 1, pathname);
+    const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
+    assert.equal(primary.length, publicPrimaryExpected ? 1 : 0, pathname);
+    if (publicPrimaryExpected) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
+      ['Home', '/noah'], ['Community', '/noah/community'], ['Blog', '/noah/blog'], ['Contests', '/noah/contests'],
+    ]);
+    assert.equal(shell.find('nav').length, 1 + Number(publicPrimaryExpected) + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');

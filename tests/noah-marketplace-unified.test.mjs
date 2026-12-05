@@ -120,7 +120,8 @@ void test('every listed model uses the full detail, preserves its connection lin
     await page.flush();
     assert.equal(page.find('main').length, 1, model.id);
     assert.equal(page.find('dialog').length, 0, model.id);
-    assert.equal(page.find('a', '接続設定')[0].props.href, '/noah/network');
+    assert.equal(page.find('a', '接続設定')[0].props.href, model.id === 'ollama' ? '/noah/models' : '/noah/network');
+    if (model.id === 'ollama') assert.match(page.text(), /このMacのNoahで対応モデルを準備/);
     assert.ok(ui.calls.every(call => call.method === 'GET'));
   }
 });

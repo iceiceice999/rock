@@ -103,7 +103,10 @@ export function screen(options = {}) {
       inflight++;
       try {
         const reply = await options.fetch(request);
-        return { status: reply.status ?? 200, ok: (reply.status ?? 200) < 400, json: async () => structuredClone(reply.body ?? {}), body: { cancel: async () => undefined } };
+        const headers = new Map(Object.entries(reply.headers ?? {}).map(([name, value]) => [name.toLowerCase(), String(value)]));
+        return { status: reply.status ?? 200, ok: (reply.status ?? 200) < 400,
+          headers: { get: name => headers.get(String(name).toLowerCase()) ?? null },
+          json: async () => structuredClone(reply.body ?? {}), body: { cancel: async () => undefined } };
       } finally { inflight--; }
     },
     setTimeout: (fn, ms = 0) => { timers.set(++timerId, { at: clock + ms, fn }); return timerId; },
