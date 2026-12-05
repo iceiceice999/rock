@@ -103,12 +103,12 @@ export type NoahAccount = {
 const A = (id: string, label: string, kind: NoahAccount['kind'], needs: NoahAccountNeed[], extra: Partial<NoahAccount> = {}): NoahAccount => ({ id, label, kind, needs, ...extra });
 export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('asp-a8', 'A8.net', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-a8'] }),
-  A('asp-moshimo', 'もしもアフィリエイト', 'asp', ['email', 'address', 'bank', 'site']),
-  A('asp-afb', 'afb', 'asp', ['email', 'address', 'bank', 'site']),
+  A('asp-moshimo', 'もしもアフィリエイト', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-moshimo'] }),
+  A('asp-afb', 'afb', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-afb'] }),
   A('asp-accesstrade', 'アクセストレード', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-accesstrade'] }),
-  A('asp-valuecommerce', 'バリューコマース', 'asp', ['email', 'address', 'bank', 'site']),
+  A('asp-valuecommerce', 'バリューコマース', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-valuecommerce'] }),
   A('amazon-associates', 'Amazonアソシエイト', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['amazon-associates'] }),
-  A('rakuten-affiliate', '楽天アフィリエイト', 'asp', ['email', 'address']),
+  A('rakuten-affiliate', '楽天アフィリエイト', 'asp', ['email', 'address'], { facts: NOAH_ACCOUNT_FACTS['rakuten-affiliate'] }),
   A('x', 'X', 'channel', ['email', 'phone']),
   A('tiktok', 'TikTok', 'channel', ['email', 'phone'], { publishByTap: true, facts: NOAH_ACCOUNT_FACTS['tiktok'] }),
   A('instagram', 'Instagram（プロアカウント）', 'channel', ['email', 'phone']),
@@ -118,15 +118,15 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('line-official', 'LINE公式アカウント', 'channel', ['email', 'phone']),
   A('note', 'note', 'marketplace', ['email', 'bank']),
   A('brain', 'Brain', 'marketplace', ['email', 'bank']),
-  A('gumroad', 'Gumroad', 'marketplace', ['email', 'bank', 'tax']),
+  A('gumroad', 'Gumroad', 'marketplace', ['email', 'bank', 'tax'], { facts: NOAH_ACCOUNT_FACTS['gumroad'] }),
   A('booth', 'BOOTH', 'marketplace', ['email', 'bank']),
   A('coconala', 'ココナラ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
   A('lancers', 'ランサーズ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
-  A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank']),
+  A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['crowdworks'] }),
   A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax']),
-  A('pixta', 'PIXTA', 'marketplace', ['email', 'identity', 'bank']),
+  A('pixta', 'PIXTA', 'marketplace', ['email', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['pixta'] }),
   A('adobe-stock', 'Adobe Stock（コントリビューター）', 'marketplace', ['email', 'identity', 'bank', 'tax']),
-  A('line-creators', 'LINE Creators Market', 'marketplace', ['email', 'bank']),
+  A('line-creators', 'LINE Creators Market', 'marketplace', ['email', 'bank'], { facts: NOAH_ACCOUNT_FACTS['line-creators'] }),
   A('udemy', 'Udemy（講師）', 'marketplace', ['email', 'identity', 'bank', 'tax']),
   A('amazon-kdp', 'Amazon KDP', 'marketplace', ['email', 'identity', 'bank', 'tax']),
   A('suzuri', 'SUZURI', 'marketplace', ['email', 'bank']),
@@ -356,6 +356,9 @@ export const NOAH_COMPANY_BASIS: Readonly<Record<string, NoahMoneyBasis>> = {
   'tool:own-site': { text: '会社のサイト（/tools）で、会社の決済に払う。売り場を通さない。販売者の表示は、会社の設定から出す。', source: 'docs/services/eve-small-tools.md' },
   'tool:chrome-web-store': NOAH_ACCOUNT_FACTS['chrome-web-store'][1],
   'tool:edge-addons': NOAH_ACCOUNT_FACTS['edge-addons'][0],
+  // 3 つ（法人の名義・外の人に頼める・会社名義の口座）が規約の文で読めた物だけ（task 156。2026-12-04 に確かめた）。
+  'account:asp-a8': { text: '「また、メディアが募集又はメディアの責任において広告掲載等に関する必要な契約を締結した個人、法人、又は団体もこれに含む。」（A8.net メディア会員利用規約。2026-12-01 改訂。法人の登録と、アカウントと同じ名義の口座も同じ規約にある）', source: 'https://www.a8.net/compliance/media-userpolicy.php' },
+  'account:asp-moshimo': { text: '「当社及び利用者は、自らの責任において利用契約に基づく業務の全部又は一部を第三者に委託することができる。」（もしもアフィリエイト メディア利用規約 第 8 条。2026-05-18 改定。法人の利用者と、自己名義の口座の決まりも同じ規約にある）', source: 'https://af.moshimo.com/af/www/terms/shop' },
 };
 
 /** 設計図 1 本の、お金の受け取り方を決める（同じ入力なら、いつも同じ答え）。basisTable は、試験と、根拠を足した時の確かめ用。 */
