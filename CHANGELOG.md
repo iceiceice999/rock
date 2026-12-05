@@ -1,6 +1,8 @@
 ## 2026-12-05
 
 - 定期便の台帳（task124、ローンチ設計監査の12・15・21・22番）: 切り替え・32文字以上の鍵・要るD1の表がそろうまで一般に開かず、有料の読み方も同じ判定にした。有料の同意に金額・適用する月・文面の版・同意と撤回の時刻を残し、改定後の値段を古い同意から引かない。支払いの一覧と月の記録を頁に分けて最後まで取れるようにし（件数と総額つき）、違う中身の締めの送り直しを断り、締めた月の訂正を元の記録と結んで後の月に入れる（migration 0071は本番未適用。[PR #230](https://github.com/iceiceice999/rock/pull/230)）。
+- NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
+- Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
 - Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
 - Spiderが、Hugging FaceのAgentを使う前に版（commit）を固定し、その版の全部のファイルをHubの検査結果（`securityFileStatus`）と照合するようにした。コードの取り込み（ZIP）・Macへの取り寄せと再利用・公開Gradioへの依頼の前に照合し、危険・要注意の判定、未確認、検査の上限の超過のどれかで止める。公開Gradioで確かめられるのはHub上の配布ファイルまで（`toolkits/spider-guard/huggingface-scan.mjs`、[Agentビルド](docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04)。[PR #225](https://github.com/iceiceice999/rock/pull/225)）。
 - Noahのプロフィール（`/aries`）から「登録情報」と「操作の設定」を外し、保存済み情報と委任の管理を「端末・接続」へ移した（task 140、mainへ直接反映）。
