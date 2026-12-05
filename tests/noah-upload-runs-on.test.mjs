@@ -5,6 +5,7 @@ import test from 'node:test';
 import ts from 'typescript';
 import * as navigation from '../lib/noah-navigation.ts';
 import { noahUploadPath } from '../lib/noah-surface.ts';
+import * as cover from '../lib/noah-cover.ts';
 
 const code = ts.transpileModule(readFileSync(new URL('../components/noah-agent-upload-form.tsx', import.meta.url), 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
@@ -35,6 +36,7 @@ function harness(fetcher, search = '?launch=1') {
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
       if (id === '@/lib/noah-navigation') return navigation;
       if (['@/lib/noah-terminal-template', '@/lib/noah-upload-processing-client'].includes(id)) return {};
+      if (id === '@/lib/noah-cover') return cover;
       if (id === './noah-cover-picker') return { default: 'cover-picker', coverReady: ({ kind }) => kind === 'later' };
       if (id === './noah-draft-storage') return { default: 'draft-storage' };
       if (id === './eve-engineering-builder') return { default: 'engineering-builder' };
