@@ -19,6 +19,7 @@ import NoahDetailPending from './noah-detail-pending';
 import NoahRegistrationStatus from './noah-registration-status';
 import NoahLtxMotionGuide from './noah-ltx-motion-guide';
 import { NoahProjectShortcut } from './noah-project-shortcuts';
+import { announceNoahSpaceScreen } from '@/lib/noah-agent-office';
 import plain from './noah-detail-plain.module.css';
 
 const ltxMotionStudioId = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
@@ -57,6 +58,9 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     const timer = setTimeout(() => setSlow(true), 15000);
     return () => clearTimeout(timer);
   }, [url, frameLoaded]);
+  useEffect(() => {
+    if (url && frameLoaded) return announceNoahSpaceScreen(id);
+  }, [id, url, frameLoaded]);
   async function openSpace() {
     if (opening) return;
     setOpening(true); setSpaceError(''); setUrl(''); setSlow(false); setFrameLoaded(false);
