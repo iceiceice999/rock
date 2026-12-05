@@ -34,6 +34,7 @@ import {
   phoneParts,
   toFullWidthAscii,
 } from './noah-autofill-fields.ts';
+import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin.ts';
 
 export type AutofillSettings = {
   /** Agent が ON で、契約が有効な時だけ true。 */
@@ -71,6 +72,22 @@ export function autofillOriginSecure(origin: string): boolean {
     const url = new URL(origin);
     if (url.protocol === 'https:') return true;
     return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Noah 自身の画面（avoado.si と、その下のホスト）か。どこでも自動入力は Noah の外の入力欄のための物なので、
+ * Noah の画面では入れない・覚えない。Noah の画面の欄は、保存した情報の再利用・「Appleで続ける」「Google で続ける」・
+ * ブラウザの自動入力で埋める（同じ欄に 2 つの自動入力を重ねない。2026-12-05）。
+ * 拡張機能の manifest の exclude_matches（https://*.avoado.si/*）と同じ範囲。
+ */
+export function autofillNoahOwnOrigin(origin: string): boolean {
+  const own = new URL(NOAH_PUBLIC_ORIGIN).hostname;
+  try {
+    const host = new URL(origin).hostname.toLowerCase().replace(/\.$/u, '');
+    return host === own || host.endsWith(`.${own}`);
   } catch {
     return false;
   }
