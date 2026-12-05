@@ -121,7 +121,14 @@ void test('the common header shows Agent search on logo home and discovery only'
 });
 
 void test('all Noah pages keep the common menu, with quick navigation on the mobile public home', () => {
-  for (const mode of ['public', 'local']) for (const pathname of ['/noah', '/noah/my', '/noah/activity', '/noah/saved', '/noah/profile', '/noah/preferences', '/noah/engineering', '/noah/manage/work', '/noah/manage/cloud', '/noah/discover/agent', '/noah/public/my', ...NOAH_SHORT_PAGES.map(([short])=>short)]) {
+  const paths = ['/noah', '/noah/my', '/noah/activity', '/noah/saved', '/noah/profile', '/noah/preferences',
+    '/noah/engineering', '/noah/manage/work', '/noah/manage/cloud', '/noah/manage/share', '/noah/discover/agent',
+    '/noah/community', '/noah/blog', '/noah/contests', '/noah/guides', '/noah/u/example', '/noah/public/my',
+    ...NOAH_SHORT_PAGES.map(([short]) => short)];
+  const routes = [...paths.map(path => [path, '']),
+    ['/noah', '?view=discover'], ['/noah/manage/cloud', '?view=profile'],
+    ['/noah/manage/cloud', '?view=usage'], ['/noah/manage/cloud', '?view=saved']];
+  for (const mode of ['public', 'local']) for (const [pathname, search] of routes) {
     let closed = 0;
     let onMenuClick;
     class MenuTarget {
@@ -130,6 +137,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const ui = screen({
       modules: { 'next/navigation': { usePathname: () => pathname }, '@/lib/noah-surface': surface },
+      search,
       Element: MenuTarget,
       hostElement: (tag, props) => tag === 'div' && props.popover === 'auto' ? {
         addEventListener(type, callback) { if (type === 'click') onMenuClick = callback; },
@@ -147,16 +155,25 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     assert.ok(panel && shell.nodes(shell.find('header')[0]).includes(panel), pathname);
     const base = pathname.startsWith('/noah/public') ? '/noah/public' : '/noah';
     const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
-    const publicPrimaryExpected = mode === 'public' && base === '/noah' && resolvedPath !== '/noah/profile';
+    const grouped = mode === 'public' && base === '/noah';
+    const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
+    const publicPrimaryExpected = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/');
     const editorial = ['/noah/community', '/noah/blog', '/noah/contests'];
     const destinations = base === '/noah/public'
       ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
       : mode === 'public'
-        ? [...(publicPrimaryExpected ? editorial : []), '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', `${base}/preferences`]
+        ? [...editorial, '/noah/engineering', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/manage/share', `${base}/preferences`]
         : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
     assert.equal(navLinks.filter(link => link.props.href === base).length, 0, pathname);
+    if (grouped) {
+      assert.deepEqual(navLinks.map(link => link.props.href), destinations, pathname + search);
+      const profileLink = menuLinks.find(link => link.props.href === '/noah/manage/cloud?view=profile');
+      const cloudLink = navLinks.find(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
+      assert.equal(profileLink?.props['aria-current'], ownerProfile ? 'page' : undefined, pathname + search);
+      assert.equal(cloudLink?.props['aria-current'], resolvedPath === '/noah/manage/cloud' && ['', '?view=usage'].includes(search) ? 'page' : undefined, pathname + search);
+    }
     for (const href of destinations) {
       assert.equal(navLinks.filter(link => link.props.href === href).length, 1, `${pathname} → ${href}`);
     }
