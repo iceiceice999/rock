@@ -1,10 +1,10 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Leaving Agent engineering must trigger its unsaved-changes prompt. */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView } from './noah-management-groups';
 import { noahManagementHref } from '@/lib/noah-management-routes';
-import { useNoahLocale } from './noah-locale';
+import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import styles from './noah-management.module.css';
 
@@ -26,11 +26,21 @@ export default function NoahManagementPage({ groupId, view, children }: {
   const { t } = useNoahLocale();
   const group = noahManagementGroups.find(candidate => candidate.id === groupId)!;
   const { Icon, label, items } = group;
+  const title = t(label);
+  useEffect(() => {
+    const previousTitle = document.title;
+    const localizedTitle = `${title} — Noah`;
+    document.title = localizedTitle;
+    return () => {
+      if (document.title === localizedTitle) document.title = previousTitle;
+    };
+  }, [title]);
   const editingAgent = view === 'engineering' || view === 'publish';
   return <section className={styles.page} aria-labelledby="noah-management-title">
     <header className={styles.heading}>
       <Icon size={26} aria-hidden="true" />
-      <h1 id="noah-management-title">{t(label)}</h1>
+      <h1 id="noah-management-title">{title}</h1>
+      {groupId === 'store' && <NoahLanguageSelect className={styles.language} />}
     </header>
     <nav className={styles.tabs} data-agent-tabs={groupId === 'store' || undefined} aria-label={t('管理項目')}>
       {items.map(([key, title]) => {
