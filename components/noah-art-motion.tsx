@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { resolveNoahAgentArt } from '@/lib/noah-agent-art';
 import type { NoahPinScene } from '@/lib/noah-pin-scene';
 import type { NoahPinVideo } from '@/lib/noah-pin-video';
@@ -145,7 +145,7 @@ export type NoahPinDiagramView = { scene: NoahPinScene; tone: number };
 // 前の物が無いか読めない時に、次の物を出す（本人の決定 2026-11-25「作者の表紙→図解→場面」に、動画を図解の前に足した）。
 // 場面の絵は、元の説明（summary）で選び、絵の中に書く字は caption（日本語の 1 行など）があればそれにする。
 // 一覧のカードと詳細の頭で、同じ Agent が同じ絵になる（どちらも元の説明で選ぶ）。
-export function NoahPinMotion({ id, name, summary, caption, cover, diagram, video }: { id: string; name: string; summary?: string; caption?: string; cover?: NoahCoverView; diagram?: NoahPinDiagramView; video?: NoahPinVideo }) {
+export function NoahPinMotion({ id, name, summary, caption, cover, diagram, video, fallback }: { id: string; name: string; summary?: string; caption?: string; cover?: NoahCoverView; diagram?: NoahPinDiagramView; video?: NoahPinVideo; fallback?: ReactNode }) {
   const ref = useArtEntrance();
   const [failed, setFailed] = useState<string[]>([]);
   const fail = (url: string) => setFailed((old) => (old.includes(url) ? old : [...old, url]));
@@ -160,6 +160,6 @@ export function NoahPinMotion({ id, name, summary, caption, cover, diagram, vide
       loop?.gif ? <PinLoopGif key={loop.gif} gif={loop.gif} webp={loop.webp} poster={loop.poster} onError={() => fail(loop.url)} /> :
       loop ? <PinLoopVideo key={loop.url} video={loop} onError={() => fail(loop.url)} /> :
       drawn ? <NoahPinSceneArt scene={drawn.scene} tone={drawn.tone} /> :
-      <NoahAgentScene art={resolveNoahAgentArt(id,name,summary)} name={name} summary={caption || summary} />}
+      (fallback ?? <NoahAgentScene art={resolveNoahAgentArt(id,name,summary)} name={name} summary={caption || summary} />)}
   </span>;
 }

@@ -4,7 +4,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Grid3X3 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ProfileAgent } from '@/lib/noah-profile-agent-view';
+import { profileAgentCharacterId, profileAgentCharacterVideo, type ProfileAgent } from '@/lib/noah-profile-agent-view';
+import { noahCharacterOf } from '@/lib/noah-character';
+import NoahCharacterTile from './noah-character';
 import { noahPinTopic } from '@/lib/noah-pins';
 import { NoahPinMotion } from './noah-art-motion';
 import pins from './noah-pins.module.css';
@@ -34,15 +36,23 @@ export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', share
 export function NoahProfileAgentGrid({ agents, shared = false }: { agents: ProfileAgent[]; shared?: boolean }) {
   const { t } = useNoahLocale();
   return <ul className={styles.profileAgentGrid}>
-    {agents.map(({ id, name, summary, href, cover, published }) => <li key={id} data-agent-pin-id={id}>
-      <Link href={href} prefetch={false} className={styles.portfolioProject} aria-label={name}>
-        <h3 dir="auto">{name}</h3>
-        <span className={`${styles.projectCover} ${pins.panel} ${pins.tone}`} data-topic={noahPinTopic(name, summary)} aria-hidden="true">
-          <NoahPinMotion id={id} name={name} summary={summary} cover={cover} />
-        </span>
-        {!shared && <span className={styles.projectStatus}>{t(published ? '掲載中' : '自分だけに表示')}</span>}
-      </Link>
-    </li>)}
+    {agents.map(agent => {
+      const { id, name, summary, href, cover, published } = agent;
+      const characterId = profileAgentCharacterId(agent);
+      const character = noahCharacterOf(characterId);
+      const sprite = <NoahCharacterTile character={character} size="page" />;
+      const video = profileAgentCharacterVideo(agent);
+      return <li key={id} data-agent-pin-id={id}>
+        <Link href={href} prefetch={false} className={styles.portfolioProject} aria-label={name}>
+          <h3 dir="auto">{name}</h3>
+          <span className={`${styles.projectCover} ${pins.panel} ${pins.tone}`} data-topic={noahPinTopic(name, summary)} data-character-art={cover ? 'cover' : video ? 'video' : 'sprite'} aria-hidden="true">
+            {cover || video ? <NoahPinMotion id={id} name={name} summary={summary} cover={cover} video={video} fallback={sprite} /> : sprite}
+            {cover && <span className={styles.projectSprite}><NoahCharacterTile character={character} size="mini" /></span>}
+          </span>
+          {!shared && <span className={styles.projectStatus}>{t(published ? '掲載中' : '自分だけに表示')}</span>}
+        </Link>
+      </li>;
+    })}
   </ul>;
 }
 

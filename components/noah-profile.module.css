@@ -171,7 +171,8 @@
   text-decoration: none;
 }
 .portfolioProject h3 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
-.portfolioProject .projectCover { aspect-ratio: 3 / 2; border-radius: 0; }
+.portfolioProject .projectCover { aspect-ratio: 3 / 2; border-radius: 0; padding: 0; }
+.projectSprite { position: absolute; inset-inline-end: 8px; inset-block-end: 8px; z-index: 1; }
 .portfolioProject:hover .projectCover { filter: brightness(1.08); }
 .projectStatus { color: var(--noah-theme-muted, #77717e); font-size: 13px; }
 .profileLinks {
