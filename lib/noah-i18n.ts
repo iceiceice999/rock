@@ -12,6 +12,7 @@ import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
+import { NOAH_WISH_MESSAGES } from './noah-i18n-wish.ts';
 import { NOAH_NAVIGATION_MESSAGES } from './noah-i18n-navigation.ts';
 import { NOAH_ENTRANCE_MESSAGES } from './noah-i18n-entrance.ts';
 import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
@@ -56,6 +57,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
+  ...NOAH_WISH_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,

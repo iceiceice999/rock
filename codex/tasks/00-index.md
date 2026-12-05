@@ -182,3 +182,5 @@
 | 156 | [156-company-money-basis.md](156-company-money-basis.md) | 紹介の会社・売り場の規約から「会社で受けてよい根拠の文」を集め、稼ぎ方の設計図の印（`NOAH_COMPANY_BASIS`）に足す | ✅ 2026-12-04 一部。A8.net ともしもの 2 社を根拠に足した（会社は紹介料だけ 0 → 170）。残りの売り場 10 社と YouTube はまだ読めていない。PR #205 |
 
 | 172 | [172-compute-pool-android.md](172-compute-pool-android.md) | みんなの計算の新しい手順（ロット・2台一致・見本・計算枠）に Android アプリを対応させる | 未着手 |
+
+| 171 | [171-noah-wish-home.md](171-noah-wish-home.md) | Noah の願いの入口（なにがほしい？）・その場で答える小さな Agent・スマホの全画面の並び・係の顔と性格 | ✅ [PR #192](https://github.com/iceiceice999/rock/pull/192)（本番での一周は公開の後。本人が決める事は設計書の 9 章） |

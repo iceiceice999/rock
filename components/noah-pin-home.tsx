@@ -10,6 +10,7 @@ import { NoahAgentPin } from './noah-agent-pin';
 import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
+import { ArrowDown } from 'lucide-react';
 import RevenueAgentDetail from './noah-combination-entry';
 import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
@@ -19,7 +20,12 @@ import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
 import { noahAdultCard } from '@/lib/noah-adult';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
+import type { NoahInstantId } from '@/lib/noah-wish-instant';
+import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
+import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
 import styles from './noah-pins.module.css';
+import wish from './noah-wish.module.css';
 const timelineTools = noahTimelineToolIds.flatMap(id => {
   const tool = catalog.find(item => item.id === id && item.status === 'ready');
   return tool ? [tool] : [];
@@ -40,12 +46,21 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[]};
 export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean}) {
   const params=useSearchParams();
-  const {t}=useNoahLocale();
+  const {t,locale}=useNoahLocale();
+  const now = useNoahNow();
   // スマホでも、探した結果は一覧で見せる（1 枚ずつだと、結果を見比べられない）。1 枚ずつ見せるのは、ホームの並びだけ。
   const phone = useSyncExternalStore(watchMobile, isMobile, () => false), mobile = phone && !searchQuery;
   const [passed, setPassed] = useState<{ id: string; name: string; skipped: boolean }[]>([]);
   const passedIds = new Set(passed.map(item => item.id));
   const lastPassed = passed.at(-1);
+  // 「見送りました・元に戻す」の知らせは、6 秒で消す（全画面の並びの絵を、隠したままにしない）。
+  const [undoHidden, setUndoHidden] = useState(0);
+  useEffect(() => {
+    if (!passed.length) return;
+    const count = passed.length;
+    const timer = setTimeout(() => setUndoHidden(count), 6000);
+    return () => clearTimeout(timer);
+  }, [passed.length]);
   const [revenueAgents, setRevenueAgents] = useState<ServiceCombination[] | null>(null);
   const [source,setSource]=useState(params.get('collectionSource')??initialSource),[attempt,setAttempt]=useState(0);
   const [topic,setTopic]=useState(params.get('collectionTopic')??'');
@@ -169,12 +184,38 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const featuredIds = new Set(mobileFeatured.map(item => item.id));
   const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)
     && !(item.marketplace?.kind === 'tool' && featuredIds.has(item.marketplace.key))) : [];
-  const active = (prioritizeVideos ? remaining.find(item => item.homeVideo) : undefined) ?? remaining.find(noahHasInlineConnection)
-    ?? mobileFeatured.find(item => (!prioritizeVideos || current) && !passedIds.has(item.id)) ?? remaining[0];
-  const activeHref = active ? noahCardHref(active, Object.fromEntries(params)) ?? noahReadyDetailHref(active.id) : null;
-  // A short swipe deck reaches the pagination marker only after the current batch is exhausted.
-  const canLoadMore = Boolean(current?.page && !current.more && !current.error && (!mobile || !active));
+  // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → Noah 自身の道具 → ほか。
+  const video = (item: NoahPinView) => prioritizeVideos && Boolean(item.homeVideo);
+  const ordered = mobile && current?.page ? [
+    ...remaining.filter(video),
+    ...remaining.filter(item => !video(item) && noahHasInlineConnection(item)),
+    ...mobileFeatured.filter(item => !passedIds.has(item.id)),
+    ...remaining.filter(item => !video(item) && !noahHasInlineConnection(item)),
+  ] : [];
+  // 願いの入口（なにがほしい？）と、Noah の小さな Agent は、ホームで、日本語の時に出す（最初の相手は日本・日本語。2026-11-21）。
+  // 検索中は、入口を出さない（探した結果だけを、2 列の一覧で見せる）。
+  const wishHome = showFirstJobs && locale === 'ja' && !searchQuery;
+  const helperIds = wishHome && mobile && now ? noahCastOrder(now).filter(id => !passedIds.has(`noah-wish:${id}`)) : [];
+  const pass = (id: string, name: string, skipped: boolean) => setPassed(previous => previous.some(item => item.id === id) ? previous : [...previous, { id, name, skipped }]);
+  const helperPage = (id: NoahInstantId): NoahDeckPage => ({ key: `noah-wish:${id}`, label: NOAH_WISH_CAST[id].name,
+    render: () => <NoahHelperPage id={id} onSkip={() => pass(`noah-wish:${id}`, NOAH_WISH_CAST[id].name, true)} /> });
+  const deckPages: NoahDeckPage[] = [];
+  let nextHelper = 0;
+  ordered.forEach((card, index) => {
+    const name = card.pinVideo ? card.name : card.pin?.title ?? card.name;
+    const href = noahCardHref(card, Object.fromEntries(params)) ?? noahReadyDetailHref(card.id);
+    deckPages.push({ key: `${current?.page?.ownerScope ?? ''}:${card.id}`, label: name, render: () => <div className={wish.cardPage}>
+      <NoahSwipeCard fill card={card} href={href} ownerScope={current?.page?.ownerScope ?? null} onNext={skipped => pass(card.id, name, skipped)} />
+    </div> });
+    // 2 枚ごとに、Noah の小さな Agent を 1 枚入れる。
+    if (index % 2 === 1 && nextHelper < helperIds.length) deckPages.push(helperPage(helperIds[nextHelper++]));
+  });
+  // 一覧を読んでいる間・一覧が短い時も、小さな Agent は見られる。
+  if (nextHelper === 0) for (const id of helperIds.slice(0, ordered.length ? 1 : 3)) deckPages.push(helperPage(id));
+  // スマホは、今の束を見終わった時に、続きを読む（残りが 3 枚より少なくなった時にも、並びが先に読む。components/noah-deck.tsx）。
+  const canLoadMore = Boolean(current?.page && !current.more && !current.error && (!mobile || ordered.length === 0));
   const end = useNoahAutoPage(canLoadMore, current?.page?.nextCursor, more);
+  if (wishHome && (params.get('wish') !== null || params.get('helper'))) return <NoahWishView wish={(params.get('wish') ?? '').slice(0, 400)} helper={params.get('helper')} />;
   if (showFirstJobs && params.get('pack') === 'revenue') return <NoahRevenuePackDetail returnHref={timelineHref} />;
   if (showFirstJobs && selectedRevenueAgent) {
     const item = revenueAgents?.find(agent => agent.id === selectedRevenueAgent);
@@ -186,10 +227,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </section>;
   }
   const availableJobs=current?.page?.firstJobs?.filter((job):job is NoahFirstJob & {href:string}=>job.href!==null);
-  return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
-  <section id="noah-collection" className={styles.home} aria-label={t('Agent一覧')}>
-    <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
-    <div className={styles.timelineTools}>
+  const tools = <div className={styles.timelineTools}>
       <div className={styles.timelineTabs} aria-label={t('Agentを絞り込む')}>
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
         {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>{chooseSource(value);chooseTopic('');}}>{t(label)}</button>)}
@@ -203,23 +241,36 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
           {current?.page && <span>{current.page.total.toLocaleString('ja-JP')}件</span>}
         </div>
       </details>
-    </div>
-    {(searchQuery && onClearQuery) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>}
-    {hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />}
-    {!current && <NoahLoading label="読み込んでいます…" variant="cards"/>}
-    {current?.error && <div role="alert" className={styles.status}>{current.error}<button type="button" className={styles.recovery} onClick={()=>current.page&&!current.restart?void more():setAttempt(n=>n+1)}>{current.restart?'一覧を読み直す':'再試行'}</button></div>}
+    </div>;
+  const clear = (searchQuery && onClearQuery) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>;
+  const failed = current?.error && <div role="alert" className={styles.status}>{current.error}<button type="button" className={styles.recovery} onClick={()=>current.page&&!current.restart?void more():setAttempt(n=>n+1)}>{current.restart?'一覧を読み直す':'再試行'}</button></div>;
+  const feedEnd = current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && ordered.length === 0 && !current.error) ? '読み込み中…' : mobile ? t('ここまで見ました。続きを読み込んでいます…') : ''}</output>;
+  const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
+  return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
+  <section id="noah-collection" className={styles.home} aria-label={t('Agent一覧')}>
+    <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
+    {!mobile && wishHome && <NoahWishHero compact />}
+    {!mobile && tools}
+    {!mobile && clear}
+    {!mobile && adult}
+    {!mobile && !current && <NoahLoading label="読み込んでいます…" variant="cards"/>}
+    {!mobile && failed}
     {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}
-    {mobile && active && activeHref && <>
-      <p className={styles.swipeHint}>{t('← 見送る / 接続 →')}</p>
-      <NoahSwipeCard key={`${current?.page?.ownerScope ?? ''}:${active.id}`} card={active} href={activeHref} ownerScope={current?.page?.ownerScope ?? null}
-        onNext={skipped => setPassed(previous => previous.some(item => item.id === active.id)
-          ? previous : [...previous, { id: active.id, name: active.pinVideo ? active.name : active.pin?.title ?? active.name, skipped }])} />
-    </>}
-    {mobile && current?.page && !active && !current.page.nextCursor && <p className={styles.status}>{t('表示できるAgentはここまでです。')}</p>}
-    {mobile && lastPassed && <div className={styles.swipeUndo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
+    {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
+      top={wishHome
+        ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{adult}</div></NoahWishHero>
+        : <>{tools}{clear}{adult}</>}
+      pages={deckPages}
+      end={<>
+        {!current && <NoahLoading label="読み込んでいます…" variant="cards"/>}
+        {failed}
+        {current?.page && ordered.length === 0 && !current.page.nextCursor && <p className={styles.status}>{t('表示できるAgentはここまでです。')}</p>}
+        {feedEnd}
+      </>} />}
+    {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
     {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={phone && searchQuery ? '' : undefined}><NoahPinGrid entries={timelineEntries} entriesAfter={prioritizeVideos ? items.filter(item => item.homeVideo).length : 0} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
-    {current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && !active && !current.error) ? '読み込み中…' : ''}</output>}
+    {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
   </section></>;
 }
