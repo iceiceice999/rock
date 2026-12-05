@@ -2,6 +2,7 @@
 
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を標準の zlib で作り直した。#225 と `d3bf3ce8` の ZIP は zlib-ng（Claude の作業用のマシンの Python）で作られていて、CI（標準の zlib）の `mcp:package:check` と SPIDER の repair regressions が main でも落ちていた。中身は同じで、圧縮した後のバイトだけが違う。zlib-ng のマシンでは `LD_PRELOAD=/lib/x86_64-linux-gnu/libz.so.1.3 npm run mcp:package` で作る（[PR #231](https://github.com/iceiceice999/rock/pull/231)）。
 - Noahのクラウドの依頼を、圏外で押すと「送信待ち」として端末の中に残し、つながっている時にNoahを開くと同じ依頼IDで送るようにした。受け付けた後は「クラウド受付済み」と「端末がオフラインでも、画面を閉じても、クラウドで続きます」、段（全3段のうち何段目）、つながり直した時・開き直した時に止まっていた間に進んだ段を出す。オフラインの点のトラの画面に送信待ちとクラウドで続く依頼の数と「Noahの画面に戻る」を足した（`components/noah-cloud-offline.ts`・`docs/services/noah-screenless.md`、指示書160の4.4、[PR #231](https://github.com/iceiceice999/rock/pull/231)）。
+- Noahのプロフィールをポートフォリオ構成にし、作成したAgentのグリッドと公開リンク（`/noah/u/<id>`）を追加した。`/noah` のローカル開発で本番の公開カタログを表示できる（task 150、mainへ直接反映）。
 - NoahのAgent管理に言語メニューを追加。ヘッダー、タブ、Eveの相談画面を日本語・英語で切り替えられ、選択をブラウザーに保持する（task 130、mainへ直接反映）。
 - Sky MCP の配布 ZIP（`public/toolkits/sky-mcp-connector.zip`）を作り直した。今日のマージで中身の元が変わり、`npm run mcp:package:check` が main で落ちていた（verify と SPIDER / repair regressions）
 - Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
