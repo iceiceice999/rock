@@ -18,8 +18,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+from pathlib import Path
 from typing import Iterable
 
 from .models import AgentCandidate, GateResult, Verdict
@@ -183,7 +185,28 @@ def main(argv=None) -> int:
     sp_i.add_argument("--single", action="store_true",
                       help="zip全体を1エージェントとして展開する")
 
+    sp_r = sub.add_parser("review-drops", help="出典付きの配布物を静的検査し、承認済みの紹介だけを準備する")
+    sp_r.add_argument("--manifest", required=True, help="運営が作成した候補記録")
+    sp_r.add_argument("--path", required=True, help="候補のフォルダを置く親フォルダ")
+    sp_r.add_argument("--approvals", help="審査済みの版を固定した承認記録")
+    sp_r.add_argument("--scout-out", help="審査済み紹介の新規JSONファイル")
+
     args = p.parse_args(argv)
+
+    if args.cmd == "review-drops":
+        from .reviewed import review_drops
+        if args.scout_out and not args.approvals:
+            p.error("--scout-out requires --approvals")
+        try:
+            report, scout = review_drops(args.manifest, args.path, args.approvals)
+            if args.scout_out:
+                with Path(args.scout_out).open("x", encoding="utf-8") as output:
+                    json.dump(scout, output, ensure_ascii=False, indent=2)
+                    output.write("\n")
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        except (ValueError, OSError) as error:
+            p.error(str(error))
+        return 0
 
     if args.cmd == "intake":
         from .intake import unpack_bundle
