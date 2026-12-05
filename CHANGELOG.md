@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- Noah 意図マッチ（Ask 入口）の参照実装と統合方針を足した。本人が Noah に預けた言葉から負（topic）を読み、棚のエージェントを理由つきで出す決定論のマッチャ（`lib/noah-intent-match.ts`）と、学習を棚に入れず個人化フィードに限る方針（`docs/noah/intent-match.md`）。棚（`lib/noah-shelf.ts`）のランキングには触れていない。（[PR #217](https://github.com/iceiceice999/rock/pull/217)）
 - みんなの計算: ブラウザーで参加した端末を次の参加でも使い、やめても登録と実績が残るようにした（「提供を停止」で終える）。本文が読めない応答は失敗として扱う。task 一覧で2つあった task 156 の行を、新しい状態の1行にまとめた（`components/noah-compute-pool.tsx`・`lib/noah-compute-pool-browser.ts`・`codex/tasks/00-index.md`、[PR #219](https://github.com/iceiceice999/rock/pull/219)）。
 - Noah の願いの入口の task を、157（どこでも自動入力）と番号がぶつかったため 171 に変えた（`codex/tasks/171-noah-wish-home.md`、PR #192）
 - Noahのホームに願いの入口（なにがほしい？）、その場で答える小さなAgent 12個、スマホの全画面の並び、係の顔と性格を追加。設計書とサービス文書を追加（task171、[PR #192](https://github.com/iceiceice999/rock/pull/192)）。
