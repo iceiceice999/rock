@@ -106,6 +106,14 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 
 ふつう版と難しい版の見本を保持し、製品の既定は中くらいに変更した。障害物は50〜64フレーム間隔で出る。障害物ごとに1/404でその手前に紫色の星が現れ、拾うと8秒間、トラに魔法使いの帽子と無敵の残り時間を表示する。オンライン待機とオフライン時は同じゲームを使う。オフライン時は接続状態と再読み込みを表示する。
 
+### 使用状況の円と画面（Claude・Codex・Higgsfield）
+
+- **画像** なし（他の会社の画面なので、リポジトリには入れない。本人の添付は Claude のデスクトップの円と「Weekly · 88% left」の説明）。
+- **取り入れる事** 細い線の円で残りを示し、線の長さを残りにする。真ん中に小さな点を置き、読み込み中の回転と区別する。マウスを重ねると「期間 · 残り」の濃い吹き出しを出し、押すと使用状況の画面へ行く（Claude）。別の画面を開かなくても残りが見えるよう、円は常にヘッダーに置く（Codex の利用者の要望）。使用状況の画面は、枠ごとに残りと戻る時刻を先に出し、1回ごとの記録の表は下に置く。枠は種類で分ける（Higgsfield のプランの分と買い足した分）。
+- **使う所** `components/noah-usage-ring.tsx`（右上の円）と `components/noah-allowance-overview.tsx`（利用状況の画面の「残りの枠」）。設計は `docs/noah/spec-129-usage-ring.md`。
+- **確かめる点** 390 px と 1280 px で、円が 44 px の押す所に収まり、メニューとプロフィールの間に並ぶ。暗い表示と明るい表示で、線・点・吹き出しが読める。新しい仕事を始められない時は、色と文の両方で分かる。カードの大きい円が、ヘッダーの小さい円と同じ型で、横にはみ出さない。
+- **出典** 本人の指示（2026-12-04 04:20）「higgsfieldあるいはcodexとかclaudeの使用状況画面をもっとスマートな形（添付画像みたいな円で残りがわかるみたいな、で押したら管理画面に行くみたいな）その設計改良したい」と添付画像。[Claude ヘルプ「What is a limit reset?」](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset)、[OpenAI コミュニティ「Add a clear Codex usage meter for 5-hour and weekly limits」](https://community.openai.com/t/add-a-clear-codex-usage-meter-for-5-hour-and-weekly-limits/1401502)、[Higgsfield ヘルプ「How credits work」](https://higgsfield.ai/creator-hub/help-center/credits/how-credits-work)。
+
 ## 追記用の型
 
 ```markdown

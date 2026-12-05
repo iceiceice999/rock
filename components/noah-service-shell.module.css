@@ -142,20 +142,76 @@
 .gridMenuButton { cursor: pointer; }
 .gridMenuButton svg { flex-shrink: 0; }
 .gridAccount { position: relative; }
-.accountUsageRing {
-  position: absolute;
-  inset-block: 0;
-  inset-inline: 0;
+/*
+ * 残りの枠の円（docs/noah/spec-129-usage-ring.md）。線の長さが残り。押すと利用状況の管理画面へ行く。
+ * 色の段: ok は Noah の色、low は残り 2 割以下、out は新しい仕事を始められない時。色だけに頼らず、説明と読み上げにも同じ事を書く。
+ */
+.usageRing {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
-  margin: auto;
-  pointer-events: none;
-  fill: none;
-  stroke-width: 2.5;
-  stroke-linecap: round;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  color: inherit;
+  text-decoration: none;
 }
-.accountUsageTrack { stroke: var(--noah-theme-line, #e8e5ee); }
-.accountUsageFill { stroke: var(--noah-theme-link, var(--noah-action)); }
+/* app/globals.css の a:hover{opacity:.8} を打ち消す（中の説明まで薄くなるため）。 */
+.usageRing:hover { background: var(--noah-theme-panel, #fff8f1); opacity: 1; }
+.usageRing:focus-visible { outline: 2px solid var(--noah-theme-link, var(--noah-action)); outline-offset: 2px; }
+.usageDial {
+  --noah-usage-color: var(--noah-theme-link, var(--noah-action));
+  display: block;
+  width: 30px;
+  height: 30px;
+  fill: none;
+  overflow: visible;
+}
+.usageDial[data-tone='low'] { --noah-usage-color: var(--noah-theme-warning, #9a5b00); }
+.usageDial[data-tone='out'] { --noah-usage-color: var(--noah-theme-danger, #b42318); }
+.usageDialTrack { stroke: var(--noah-theme-line, #e8e5ee); stroke-width: 3; }
+.usageDialFill { stroke: var(--noah-usage-color); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 600ms ease; }
+.usageDialDot { fill: var(--noah-usage-color); }
+.usageDialFigure { fill: currentColor; font-size: 8.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+/* 説明は、マウスを重ねた時とキーで選んだ時だけ（指で押した時は、そのまま管理画面へ行く）。 */
+.usageRingTip {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 50;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #1f1d24;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+  box-shadow: 0 8px 24px #14121833;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
+  pointer-events: none;
+}
+.usageRingTip strong { font-weight: 650; }
+.usageRingTip span { color: #d4d4d8; font-size: 12px; }
+@media (hover: hover) {
+  .usageRing:hover .usageRingTip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+}
+.usageRing:focus-visible .usageRingTip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.shell[data-theme="dark"] .usageRingTip { background: #f4f4f5; color: #18181b; box-shadow: 0 8px 24px #00000080; }
+.shell[data-theme="dark"] .usageRingTip span { color: #3f3f46; }
+@media (prefers-reduced-motion: reduce) {
+  .usageDialFill, .usageRingTip { transition: none; }
+}
 .gridSearchSlot { flex: 1; min-width: 0; }
 .gridSearch {
   display: flex;
@@ -313,7 +369,8 @@
   -webkit-mask-image: linear-gradient(#000 0 64%, transparent);
   mask-image: linear-gradient(#000 0 64%, transparent);
 }
-.shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .gridMenuButton, .gridAccount):hover { background: #ffffff24; }
+.shell:has([data-noah-fullscreen-detail]) > .gridTopbar :is(.gridBrand, .gridMenuButton, .gridAccount, .usageRing):hover { background: #ffffff24; }
+.shell:has([data-noah-fullscreen-detail]) > .gridTopbar .usageDialTrack { stroke: #ffffff59; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot .gridSearch { background: #171719a6; color: #fff; }
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot input::placeholder,
 .shell:has([data-noah-fullscreen-detail]) > .gridTopbar .gridSearchSlot svg { color: #e4e4e7; }

@@ -1,11 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { NoahAllowancesView } from '@/lib/noah-allowance';
+import { readNoahAllowances } from './noah-allowance-view';
 
+/** プロフィールの「今日の無料クラウド枠の残り」の形（残りの枠の「今日のクラウド」から作る）。 */
 export type NoahUsageMeter = { used: number; limit: number; resetsAt: number };
 
-export function useNoahUsageMeter(enabled: boolean) {
-  const [meter, setMeter] = useState<NoahUsageMeter | null>(null);
+/** 残りの枠の読み込みの状態。ready の時だけ数がある。 */
+export type NoahAllowancesState =
+  | { status: 'loading' }
+  | ({ status: 'ready' } & NoahAllowancesView)
+  | { status: 'signin' }
+  | { status: 'error' };
+
+/** 画面が見えている間は 1 分ごとに、画面に戻った時はすぐに読み直す（docs/noah/spec-129-usage-ring.md）。 */
+const REFRESH_MS = 60_000;
+
+/**
+ * `/api/noah/usage/allowances` を読む。一度読めた後の通信の失敗では、前の数を残す（円を急に消さない）。
+ * 見えていない画面（裏のタブ・`document.visibilityState` の無い所）では読まない。
+ */
+export function useNoahAllowances(enabled: boolean): { state: NoahAllowancesState | null; reload: () => void } {
+  const [state, setState] = useState<NoahAllowancesState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let active: AbortController | undefined;
@@ -14,21 +32,22 @@ export function useNoahUsageMeter(enabled: boolean) {
       window.clearTimeout(timer);
       active?.abort();
       if (document.visibilityState !== 'visible') return;
-      timer = window.setTimeout(refresh, 30000);
+      timer = window.setTimeout(refresh, REFRESH_MS);
       const request = new AbortController();
       active = request;
-      fetch('/api/noah/usage?view=profile-meter', { signal: request.signal, cache: 'no-store' })
-        .then(async response => {
-          if (!response.ok) return null;
-          const { meter } = await response.json() as { meter: Omit<NoahUsageMeter, 'resetsAt'> | null };
-          if (!meter) return null;
-          const serverTime = Date.parse(response.headers.get('Date') ?? '');
-          const dayMs = 86_400_000;
-          const now = Number.isFinite(serverTime) ? serverTime : Date.now();
-          return { ...meter, resetsAt: (Math.floor(now / dayMs) + 1) * dayMs };
+      fetch('/api/noah/usage/allowances', { signal: request.signal, cache: 'no-store' })
+        .then(async (response): Promise<NoahAllowancesState> => {
+          if (response.status === 401) return { status: 'signin' };
+          if (!response.ok) return { status: 'error' };
+          const view = readNoahAllowances(await response.json());
+          return view ? { status: 'ready', ...view } : { status: 'error' };
         })
-        .then(value => { if (!request.signal.aborted) setMeter(value); })
-        .catch(() => { if (!request.signal.aborted) setMeter(null); });
+        .then(next => {
+          if (!request.signal.aborted) setState(old => (next.status === 'error' && old.status === 'ready' ? old : next));
+        })
+        .catch(() => {
+          if (!request.signal.aborted) setState(old => (old.status === 'ready' ? old : { status: 'error' }));
+        });
     };
     refresh();
     document.addEventListener('visibilitychange', refresh);
@@ -37,15 +56,7 @@ export function useNoahUsageMeter(enabled: boolean) {
       document.removeEventListener('visibilitychange', refresh);
       window.clearTimeout(timer);
     };
-  }, [enabled]);
-
-  return enabled ? meter : null;
-}
-
-export function noahUsedFraction(meter: NoahUsageMeter) {
-  return Math.min(1, meter.used / meter.limit);
-}
-
-export function noahRemainingPercent(meter: NoahUsageMeter, locale: string) {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(1 - noahUsedFraction(meter));
+  }, [enabled, attempt]);
+  const reload = useCallback(() => setAttempt(count => count + 1), []);
+  return { state: enabled ? state : null, reload };
 }
