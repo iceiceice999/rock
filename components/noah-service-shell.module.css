@@ -375,6 +375,7 @@
 /* The store header shares the page surface, with no horizontal divider. */
 .gridTopbar[data-store-header] { background: var(--os-bg, #fff); border-bottom: 0; backdrop-filter: none; }
 .shell:has([data-noah-profile]) > .gridTopbar { background: var(--os-bg, #fff); border-bottom: 0; }
+.gridTopbar[data-profile-header] .gridBrand { margin-inline-end: auto; }
 .shell:has(> .gridTopbar[data-store-header]) .gridBody { padding-top: 8px; }
 /* 以前からある画面を Noah の中に出す時（暗い表示）: 外枠の地と、一番下の案内の帯を、Noah の地の色に合わせる。
    前は、白い帯と、少し色の違う黒の帯が、画面の端に残っていた。 */
