@@ -1,5 +1,6 @@
 ## 2026-12-05
 
+- みんなの計算の参加操作を「同意して参加する」にし、直前に規約を表示する。規約版 v2、FAQ、弁護士への質問を最新 main に統合（task 186、[作業枝](https://github.com/iceiceice999/rock/tree/codex/186-main-integration)）。
 - みんなの計算の埋め込みを既存の Android 連携と統合し、共有ルールの境界、停止時の割当返却、端末登録の再利用を検証（task 187、[統合の作業枝](https://github.com/iceiceice999/rock/tree/codex/187-main-integration)）。
 - Noah の掲載数・利用人数を `/noah/review/stats` で公開し、PC ホームのパッケージ列の位置を記録（main へ直接反映）。
 

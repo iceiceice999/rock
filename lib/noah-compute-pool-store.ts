@@ -27,7 +27,7 @@ import {
 // device as the main computation: with no correct device result, a lot fails and the
 // requester gets the points back.
 
-export const POOL_HOST_CONSENT = 'pool-participant-v1';
+export const POOL_HOST_CONSENT = 'pool-participant-v2';
 export const POOL_JOB_CONSENT = 'pool-requester-v1';
 export const POOL_DEVICE_KINDS = ['node', 'browser', 'android'] as const;
 export type PoolDeviceKind = (typeof POOL_DEVICE_KINDS)[number];
@@ -131,12 +131,15 @@ export function createComputePoolStore(
     const token = crypto.randomUUID(),
       tokenHash = await hash(token);
     const [, enrolled] = await db.batch([
-      // Free the slots of pool devices that have not asked for work for a long time.
+      // Free slots held by old consent versions and devices inactive past the idle limit.
       q(
         `UPDATE noah_compute_devices SET revoked_at=? WHERE owner_scope=? AND mode='pool' AND revoked_at IS NULL
-        AND enrolled_at<? AND id<>? AND id IN (SELECT device_id FROM noah_compute_pool_hosts WHERE last_claim_at<?)`,
+        AND ((stripe_account=? AND consent_version<>?) OR
+          (enrolled_at<? AND id<>? AND id IN (SELECT device_id FROM noah_compute_pool_hosts WHERE last_claim_at<?)))`,
         now,
         owner,
+        cohort,
+        POOL_HOST_CONSENT,
         now - config.idleDeviceMs,
         deviceId,
         now - config.idleDeviceMs,
@@ -1160,7 +1163,8 @@ export function createComputePoolStore(
         ledger.gifts(owner),
         ledger.history(owner, 20),
         q(
-          `SELECT d.id,d.enrolled_at AS enrolledAt,d.revoked_at AS revokedAt,h.kind,h.valid_streak AS validStreak,
+          `SELECT d.id,d.enrolled_at AS enrolledAt,d.revoked_at AS revokedAt,d.consent_version AS consentVersion,
+            h.kind,h.valid_streak AS validStreak,
             h.valid_total AS validTotal,h.invalid_total AS invalidTotal,h.canary_total AS canaryTotal,
             h.quarantined_until AS quarantinedUntil,h.last_claim_at AS lastClaimAt
           FROM noah_compute_devices d JOIN noah_compute_pool_hosts h ON h.device_id=d.id
@@ -1171,6 +1175,7 @@ export function createComputePoolStore(
           id: string;
           enrolledAt: number;
           revokedAt: number | null;
+          consentVersion: string;
           kind: PoolDeviceKind;
           validStreak: number;
           validTotal: number;
@@ -1210,16 +1215,18 @@ export function createComputePoolStore(
         q(
           `SELECT
             (SELECT count(*) FROM noah_compute_pool_hosts h JOIN noah_compute_devices d ON d.id=h.device_id
-              WHERE h.cohort=? AND d.revoked_at IS NULL AND h.last_claim_at>?) AS devices,
+              WHERE h.cohort=? AND d.revoked_at IS NULL AND d.consent_version=? AND h.last_claim_at>?) AS devices,
             (SELECT count(DISTINCT h.owner_scope) FROM noah_compute_pool_hosts h JOIN noah_compute_devices d ON d.id=h.device_id
-              WHERE h.cohort=? AND d.revoked_at IS NULL AND h.last_claim_at>?) AS people,
+              WHERE h.cohort=? AND d.revoked_at IS NULL AND d.consent_version=? AND h.last_claim_at>?) AS people,
             (SELECT count(*) FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id
               WHERE j.cohort=? AND j.canary=0 AND j.status='open' AND l.status='open') AS waitingLots,
             (SELECT count(*) FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id
               WHERE j.cohort=? AND j.canary=0 AND l.status='verified' AND l.verified_at>?) AS verifiedLastHour`,
           cohort,
+          POOL_HOST_CONSENT,
           now - 5 * 60_000,
           cohort,
+          POOL_HOST_CONSENT,
           now - 5 * 60_000,
           cohort,
           cohort,
@@ -1266,7 +1273,7 @@ export function createComputePoolStore(
         id: d.id,
         kind: d.kind,
         enrolledAt: d.enrolledAt,
-        active: d.revokedAt === null,
+        active: d.revokedAt === null && d.consentVersion === POOL_HOST_CONSENT,
         proven: d.canaryTotal >= config.newHostCanaries,
         trusted: trusted(d.validStreak),
         validTotal: d.validTotal,

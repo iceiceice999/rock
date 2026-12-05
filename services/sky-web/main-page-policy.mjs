@@ -35,7 +35,7 @@ export const NOAH_PUBLIC_STATS_PATH = '/noah/review/stats';
 
 export const MAIN_PAGE_PATHS = [
   '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
-  '/noah/profile', '/noah/preferences', '/noah/help', '/noah/usage',
+  '/noah/profile', '/noah/preferences', '/noah/help', '/noah/terms', '/noah/terms/compute-sharing', '/noah/usage',
   '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', '/noah/manage/share',
   '/noah/engineering', '/noah/engineering/combinations', '/noah/combinations',
   '/noah/agents/new', '/noah/agents/verified', '/noah/discover/agent', '/noah/ready/agent',

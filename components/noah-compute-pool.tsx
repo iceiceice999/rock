@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useNoahLocale } from './noah-locale';
 import { browserConditions, browserEligible } from '@/lib/noah-compute-pool-browser';
 import { callBrowserPool as call, clearPoolBrowserDevice, readPoolBrowserDevice as savedDevice, runPoolBrowser } from '@/lib/noah-compute-pool-embed';
 import common from './noah-unified.module.css';
@@ -66,6 +68,7 @@ function useAndroidSharing() {
 }
 
 export default function NoahComputePool() {
+  const { t } = useNoahLocale();
   const android = useAndroidSharing();
   const [board, setBoard] = useState<Board | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -73,7 +76,7 @@ export default function NoahComputePool() {
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [giftAmount, setGiftAmount] = useState('100'), [redeem, setRedeem] = useState(''), [tankAmount, setTankAmount] = useState('50');
   const [issued, setIssued] = useState<{ code: string; amount: number; until: number } | null>(null);
-  const [hostOk, setHostOk] = useState(false), [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
+  const [onPower, setOnPower] = useState(false), [onWifi, setOnWifi] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [nodeKey, setNodeKey] = useState<{ id: string; token: string } | null>(null);
   const [csv, setCsv] = useState(''), [jobOk, setJobOk] = useState(false);
@@ -149,6 +152,10 @@ export default function NoahComputePool() {
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
 
+  const joinTerms = <p className={base.note}>
+    {t('参加すると、')}<Link className={common.secondary} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
+  </p>;
+
   return <section className={styles.pool} aria-labelledby="pool-title">
     <h2 id="pool-title">みんなの計算</h2>
     <p>使っていない端末の計算を持ち寄って、Agentの仕事に使う仕組みです。使わなかった計算枠は、人に送れます。</p>
@@ -210,28 +217,32 @@ export default function NoahComputePool() {
       {android.state && <div className={base.setup}>
         <p>共有をオンにして画面を消すと、条件がそろった時に3分後から仕事を受け取ります。</p>
         <output>{android.state.status}　合格 {n(android.state.passed)} 件・今月 {n(android.state.earned)} 枠</output>
+        {!android.state.enabled && joinTerms}
         <div className={styles.row}>
           <button type="button" className={common.primary} disabled={!android.state.enabled && !board.accepting}
             onClick={() => android.bridge.current?.setEnabled(!android.state!.enabled)}>
-            {android.state.enabled ? 'この端末の共有を止める' : 'この端末の共有を始める'}
+            {android.state.enabled ? 'この端末の共有を止める' : t('同意して参加する')}
           </button>
           <button type="button" className={common.secondary} onClick={() => android.bridge.current?.batterySettings()}>電池の最適化設定</button>
         </div>
       </div>}
       {!android.state && <>
-      <Check value={hostOk} change={setHostOk} disabled={!!session}>他の人の仕事を、この端末の電力と通信で計算することに同意します。いつでも止められます。</Check>
       <Check value={onPower} change={setOnPower} disabled={!!session}>充電器・電源につないでいます。</Check>
       <Check value={onWifi} change={setOnWifi} disabled={!!session}>Wi-Fiなど、使い放題の回線です。</Check>
       {session
         ? <div className={base.setup} aria-live="polite"><p><strong>このブラウザーで参加中です。</strong>画面を閉じる・隠すと止まります。</p><p>{session.line}</p>
             <button type="button" className={common.secondary} onClick={() => stopper.current?.abort()}>参加をやめる</button></div>
-        : <button type="button" className={common.primary} disabled={busy || !board.accepting || !hostOk || !onPower || !onWifi} onClick={() => void joinHere()}>このブラウザーで参加する</button>}
+        : <>
+            {joinTerms}
+            <button type="button" className={common.primary} disabled={busy || !board.accepting || !onPower || !onWifi} onClick={() => void joinHere()}>{t('同意して参加する')}</button>
+          </>}
       </>}
       <details className={styles.detail}><summary>Mac・Linuxで、画面を閉じても参加する</summary>
         <p>Node.js 22以降が必要です。端末ごとに、下のボタンで端末IDとトークンを作ります。</p>
-        <button type="button" className={common.secondary} disabled={busy || !board.accepting || !hostOk} onClick={() => { const id = crypto.randomUUID(); void act(
+        {joinTerms}
+        <button type="button" className={common.secondary} disabled={busy || !board.accepting} onClick={() => { const id = crypto.randomUUID(); void act(
           { action: 'enroll', deviceId: id, kind: 'node', consentVersion: board.hostConsentVersion, acceptThirdParty: true },
-          data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>端末IDとトークンを作る</button>
+          data => { setNodeKey({ id, token: data.deviceToken as string }); }); }}>{t('同意して参加する')}</button>
         {nodeKey && <div className={base.setup}>
           <p>ターミナルで次を実行し、聞かれたらトークンを貼り付けます。トークンはこの画面にだけ表示します。</p>
           <pre className={styles.command}><code>{`mkdir -p noah-pool && cd noah-pool
