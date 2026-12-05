@@ -40,6 +40,7 @@ export const NOAH_CHARACTER_COLORS: Readonly<Record<NoahPinTopic, NoahCharacterC
   data: { id: 'green', ja: '緑', en: 'bright green', hex: '#2FA84F' },
   media: { id: 'pink', ja: 'ピンク', en: 'pink', hex: '#F27BA5' },
   words: { id: 'white', ja: '白', en: 'white', hex: '#FFFFFF' },
+  assist: { id: 'sky-blue', ja: '空色', en: 'sky blue', hex: '#2BB3F0' },
   other: { id: 'gray', ja: 'グレー', en: 'light gray', hex: '#9AA3AE' },
 };
 
@@ -54,6 +55,7 @@ const OUTFITS: Readonly<Record<NoahPinTopic, NoahCharacterTrait>> = {
   data: { id: 'waistcoat', ja: 'ベスト', en: 'waistcoat' },
   media: { id: 'smock', ja: 'スモック', en: 'painter smock' },
   words: { id: 'sweater', ja: 'セーター', en: 'turtleneck sweater' },
+  assist: { id: 'tailcoat', ja: '燕尾服', en: 'butler tailcoat' },
   other: { id: 'jacket', ja: '上着', en: 'jacket' },
 };
 
@@ -137,6 +139,14 @@ export const NOAH_CHARACTER_MOTIFS: Readonly<Record<NoahPinTopic, readonly NoahC
     motif('speech-bubble', 'object', 'ふきだし', 'speech bubble with a face, arms and legs'),
     motif('typewriter', 'object', 'タイプライター', 'typewriter with a face, arms and legs'),
   ],
+  assist: [
+    motif('butler', 'human', '執事', 'friendly butler'),
+    motif('pointer-robot', 'robot', '操作ロボット', 'small robot with a pointing hand cursor on its antenna'),
+    motif('retriever', 'animal', 'レトリバー', 'golden retriever'),
+    motif('monkey', 'animal', 'サル', 'capuchin monkey'),
+    motif('smartphone', 'object', 'スマホ', 'smartphone with a face, arms and legs'),
+    motif('remote-control', 'object', 'リモコン', 'remote control with a face, arms and legs'),
+  ],
   other: [
     motif('helper', 'human', '案内係', 'friendly helper'),
     motif('boxy-robot', 'robot', 'ロボット', 'classic boxy robot with an antenna'),
@@ -169,6 +179,8 @@ export const NOAH_CHARACTER_PROPS: Readonly<Record<NoahPinTopic, readonly NoahCh
     trait('clapperboard', 'カチンコを持っている', 'holding a film clapperboard'), trait('headphones', 'ヘッドホンを着けている', 'wearing headphones')],
   words: [trait('quill', '羽ペンを持っている', 'holding a quill pen'), trait('letter', '手紙を持っている', 'holding an envelope'),
     trait('notebook', 'ノートを持っている', 'holding a notebook'), trait('dictionary', '辞書を抱えている', 'carrying a dictionary')],
+  assist: [trait('smartphone', 'スマホを持っている', 'holding a smartphone'), trait('remote', 'リモコンを持っている', 'holding a remote control'),
+    trait('checklist', 'やることの紙を持っている', 'holding a to-do checklist'), trait('tablet', 'タブレットを抱えている', 'carrying a tablet')],
   other: [trait('flag', '小旗を振っている', 'waving a small flag'), trait('lantern', 'ランタンを持っている', 'holding a lantern'),
     trait('backpack', 'リュックを背負っている', 'wearing a small backpack'), trait('key', '大きな鍵を持っている', 'holding a big key')],
 };
@@ -310,7 +322,7 @@ const STYLE = '3D animated film style, friendly mascot, simple rounded shapes, b
 /** 背景（分野の色の薄い無地）。白とグレーのキャラクターは、背景に溶けないように、灰色と白の無地にする。 */
 const BACKDROP: Readonly<Record<string, string>> = {
   yellow: 'plain pastel yellow', orange: 'plain pastel orange', blue: 'plain pastel blue', turquoise: 'plain pastel turquoise', lime: 'plain pastel lime green',
-  red: 'plain pastel red', green: 'plain pastel green', pink: 'plain pastel pink', white: 'plain light gray', gray: 'plain white',
+  red: 'plain pastel red', green: 'plain pastel green', pink: 'plain pastel pink', 'sky-blue': 'plain pastel sky blue', white: 'plain light gray', gray: 'plain white',
 };
 const article = (phrase: string) => (/^[aeiou]/iu.test(phrase) ? 'an' : 'a');
 
