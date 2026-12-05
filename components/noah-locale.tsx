@@ -89,8 +89,28 @@ export function useNoahLocale() {
   );
   return { ...context, t };
 }
-export function NoahLanguageSetting() {
+export function NoahLanguageSelect({ className }: { className?: string }) {
   const { t, choice, setChoice } = useNoahLocale();
+  return (
+    <select
+      aria-label={t('言語')}
+      className={className}
+      style={{ minHeight: 44 }}
+      value={choice}
+      onChange={(event) => setChoice(event.currentTarget.value)}
+    >
+      <option value="auto">{t('端末の言語')}</option>
+      {NOAH_LOCALES.map((code) => (
+        <option key={code} value={code} lang={code}>
+          {NOAH_LANGUAGE_NAMES[code]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function NoahLanguageSetting() {
+  const { t } = useNoahLocale();
   return (
     <label
       style={{
@@ -102,19 +122,7 @@ export function NoahLanguageSetting() {
       }}
     >
       <strong>{t('言語')}</strong>
-      <select
-        aria-label={t('言語')}
-        style={{ minHeight: 44 }}
-        value={choice}
-        onChange={(e) => setChoice(e.target.value)}
-      >
-        <option value="auto">{t('端末の言語')}</option>
-        {NOAH_LOCALES.map((code) => (
-          <option key={code} value={code} lang={code}>
-            {NOAH_LANGUAGE_NAMES[code]}
-          </option>
-        ))}
-      </select>
+      <NoahLanguageSelect />
     </label>
   );
 }

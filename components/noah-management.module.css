@@ -8,12 +8,24 @@
 .heading {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-block-end: 18px;
 }
 
 .heading svg { flex: none; }
 .heading h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); }
+
+.language {
+  margin-inline-start: auto;
+  padding-inline: 10px;
+  border: 1px solid var(--noah-theme-line, #e7e4eb);
+  border-radius: 10px;
+  background: var(--noah-theme-panel, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
 
 .tabs {
   display: flex;
