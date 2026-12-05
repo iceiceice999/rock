@@ -8,6 +8,15 @@ import { includedSkyPackage } from './sky-package-entitlement.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Runtime = Record<string, unknown>;
+const commerceMethods = new Map<string, readonly string[]>([
+  ['offers', ['GET', 'POST']],
+  ['seller', ['GET', 'POST']],
+  ['purchases', ['GET']],
+  ['checkout', ['POST']],
+  ['reconcile', ['POST']],
+  ['refund', ['POST']],
+  ['webhook', ['POST']],
+]);
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const string = (value: unknown, max = 256) => {
   if (typeof value !== 'string' || !value.trim() || value.length > max)
@@ -281,11 +290,18 @@ export function skyCommerce(
 }
 
 export async function handleSkyCommerce(request: Request, action: string, db: Database, runtime: Runtime, fetcher: typeof fetch = fetch) {
+  const methods = commerceMethods.get(action);
+  if (!methods) return json({ error: '操作が見つかりません。' }, 404);
+  if (!methods.includes(request.method))
+    return Response.json({ error: 'この操作には対応していません。' }, {
+      status: 405,
+      headers: { 'Cache-Control': 'no-store', Allow: methods.join(', ') },
+    });
   try {
     let config: SkyStripeConfig;
     try { config = readSkyStripeConfig(runtime); }
     catch (error) {
-      if (request.method === 'GET' && ['offers','seller','purchases'].includes(action))
+      if (request.method === 'GET')
         return json({ configured: false, mode: null, offers: [], packages: [], seller: null, sales: [], purchases: [] });
       throw error;
     }
@@ -311,7 +327,6 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
     const userId = await requestUser(request);
     if (request.method === 'GET' && action === 'seller') return json({ configured: true, mode: config.mode, ...await commerce.seller(userId) });
     if (request.method === 'GET' && action === 'purchases') return json({ configured: true, mode: config.mode, purchases: await commerce.purchases(userId) });
-    if (request.method !== 'POST') return json({ error: 'この操作には対応していません。' }, 405);
     const input = await body(request);
     if (action === 'seller' && input.action === 'onboard') return json(await commerce.onboard(userId));
     if (action === 'offers') return json({ offer: await commerce.saveOffer(userId, input) });
