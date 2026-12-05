@@ -66,7 +66,6 @@ void test('Eve personal Agent uses the common storefront detail and keeps the ow
       './noah-agent-feedback': { default: () => null },
       './noah-character-line': { default: () => null },
       './noah-detail-pending': { default: () => null },
-      './noah-related-public-agents': { default: () => '関連Agentの一覧' },
     },
     fetch({ method, url }) {
       assert.equal(method, 'GET');
