@@ -3,7 +3,9 @@ import {
   isLocalRuntimeRequest,
 } from '../lib/sky-private-loopback.mjs';
 import { getNoahModelManager } from './noah-model-manager.mjs';
-import { noahModel } from '../lib/noah-model-catalog.mjs';
+import { compareEngineeringModels } from './eve-engineering-models.mjs';
+import { parseEngineeringRules } from '../lib/eve-agent-engineering.ts';
+import { NOAH_UNFILTERED_CONSENT, noahModel } from '../lib/noah-model-catalog.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
 export function modelMiddleware({
   root,
@@ -13,7 +15,9 @@ export function modelMiddleware({
   getManager = getNoahModelManager,
 }) {
   return async (request, response, next) => {
-    if (request.url?.split('?')[0] !== '/__noah/models') return next();
+    const path = request.url?.split('?')[0];
+    const comparing = path === '/__noah/models/compare-agent';
+    if (!comparing && path !== '/__noah/models') return next();
     const send = (status, data) => {
       response.writeHead(status, {
         'Content-Type': 'application/json',
@@ -24,7 +28,7 @@ export function modelMiddleware({
     };
     try {
       const mutate = request.method === 'POST';
-      if (!['GET', 'POST'].includes(request.method))
+      if (!['GET', 'POST'].includes(request.method) || (comparing && !mutate))
         throw new InstallError('対応しない操作です。', 405);
       if (
         !isLocalRuntimeHost(request, port) ||
@@ -47,7 +51,7 @@ export function modelMiddleware({
         let size = 0;
         for await (const c of request) {
           size += c.length;
-          if (size > 1024) throw new InstallError('入力が大きすぎます。', 413);
+          if (size > (comparing ? 32768 : 1024)) throw new InstallError('入力が大きすぎます。', 413);
           chunks.push(c);
         }
         let v;
@@ -56,15 +60,33 @@ export function modelMiddleware({
         } catch {
           throw new InstallError('入力を確認してください。', 400);
         }
+        if (comparing) {
+          let rules;
+          try { rules = parseEngineeringRules(v); }
+          catch (error) { throw new InstallError(error.message, 400); }
+          const abort = new AbortController();
+          const cancel = () => abort.abort();
+          response.once('close', cancel);
+          try {
+            const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(240000)]);
+            const selection = await compareEngineeringModels(rules, manager, signal);
+            const current = await getOwner(request);
+            if (!current.localHostOwner || current.ownerScope !== scope) throw new InstallError('本人の接続が変わりました。', 409);
+            send(200, { selection, ownerScope: scope });
+          } finally { response.off('close', cancel); }
+          return;
+        }
+        // Preparing an unfiltered model also carries the owner's consent to its notice.
+        const unfiltered = v?.action === 'prepare' && noahModel(v?.model)?.unfiltered === true;
+        const keys = ['action', 'model', 'digest', 'accepted', ...(unfiltered ? ['consent'] : [])];
         if (
           !v ||
           Array.isArray(v) ||
-          Object.keys(v).length !== 4 ||
-          Object.keys(v).some(
-            (k) => !['action', 'model', 'digest', 'accepted'].includes(k),
-          ) ||
+          Object.keys(v).length !== keys.length ||
+          Object.keys(v).some((k) => !keys.includes(k)) ||
           !['prepare', 'remove'].includes(v.action) ||
           v.accepted !== true ||
+          (unfiltered && v.consent !== NOAH_UNFILTERED_CONSENT) ||
           noahModel(v.model)?.digest !== v.digest
         )
           throw new InstallError(
@@ -75,6 +97,7 @@ export function modelMiddleware({
         if (current.ownerScope !== scope || !current.localHostOwner)
           throw new InstallError('本人の接続が変わりました。', 409);
         if (v.action === 'prepare') {
+          if (unfiltered) await manager.consent(v.model, v.consent);
           void manager.prepare(v.model).catch(() => {});
           send(202, { ownerScope: scope, accepted: true });
           return;

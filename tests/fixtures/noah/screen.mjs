@@ -111,7 +111,7 @@ export function screen(options = {}) {
     cancelAnimationFrame: (id) => { timers.delete(id); },
   });
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
-  context.document = { hidden:false, addEventListener(){}, removeEventListener(){}, ...options.document };
+  context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
   if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
   context.window = {
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
@@ -160,9 +160,13 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-result-media')return resultMedia;
       if(id==='@/components/noah-work-page')return load('components/noah-work-page.tsx');
       if(id==='@/lib/noah-profile-contract')return profileContract;
+      if(id==='@/lib/noah-companion-registration')return load('lib/noah-companion-registration.ts');
+      if(id==='@/lib/noah-companion')return load('lib/noah-companion.ts');
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;
       if (id === '@/lib/noah-haptics') return load('lib/noah-haptics.ts');
+      // 上限の数だけの lib（使い方の頁が、頼める回数を書くのに使う）。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/noah-limits') return load('lib/noah-limits.ts');
       if (id === '@/lib/noah-connection-sound' || id === './noah-connection-sound') return load('lib/noah-connection-sound.ts');
       if (id === '@/lib/noah-tap-sound') return load('lib/noah-tap-sound.ts');
       // 通信も保存もしない、決まった式だけの lib（ピンタレスト風の一覧の分野・形。task 115）は、本物をそのまま渡す。
@@ -191,7 +195,12 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-game') return load('lib/noah-tiger-game.ts');
+      // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
+      if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');
 
+      // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
+      if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;

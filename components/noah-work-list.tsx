@@ -1,4 +1,5 @@
 'use client';
+import { noahManagementHref } from '@/lib/noah-management-routes';
 import { noahSignInHref } from '@/lib/noah-navigation';
 import {noahOperationLabel} from '@/lib/noah-operation-labels';
 /**
@@ -15,6 +16,8 @@ import {noahOperationLabel} from '@/lib/noah-operation-labels';
  */
 import { useEffect, useRef, useState } from 'react';
 import NoahLoading from './noah-loading';
+import NoahCompanionPortrait, { type NoahCompanionMood } from './noah-companion-portrait';
+import { agentCharacterId, noahCharacter } from '@/lib/noah-companion';
 import Link from 'next/link';
 import {
   NOAH_ASK_TEXT,
@@ -39,6 +42,13 @@ const FAST_MS = 1000,
   SLOW_MS = 3000,
   SLOW_AFTER_MS = 30_000;
 
+function WorkPortrait({ ask, agentId, size = 36 }: { ask: NoahAskItem; agentId: string; size?: number }) {
+  let mood: NoahCompanionMood = 'idle';
+  if (ask.state === 'running' && !ask.stopRequested) mood = 'working';
+  if (ask.state === 'succeeded' && !ask.delivery) mood = 'celebrate';
+  return <NoahCompanionPortrait characterId={agentCharacterId(agentId)} mood={mood} size={size}/>;
+}
+
 export default function NoahWorkList({
   agentId,
   ownerScope,
@@ -46,6 +56,7 @@ export default function NoahWorkList({
   only,
   heading,
   showEmpty = false,
+  management = false,
 }: {
   /**
    * 系列の ID。その Agent への依頼を、切った接続の分も含めて出す（切っても、受け取った成果は、ここに残る）。
@@ -62,6 +73,7 @@ export default function NoahWorkList({
   heading?: string;
   /** Standalone pages show loading, sign-in, failure and empty states instead of a blank page. */
   showEmpty?: boolean;
+  management?: boolean;
 }) {
   const { t, locale } = useNoahLocale();
   const [asks, setAsks] = useState<NoahAskItem[]>([]),
@@ -236,6 +248,8 @@ export default function NoahWorkList({
       : asks;
   if (shown.length === 0) {
     if (!showEmpty) return null;
+    const activityHref = management ? noahManagementHref('store', 'activity') : '/noah/activity';
+    const resultsHref = management ? noahManagementHref('store', 'saved', { tab: 'results' }) : '/noah/saved?tab=results';
     const retry = () => {
       setListState('loading');
       setAttempt((n) => n + 1);
@@ -249,7 +263,7 @@ export default function NoahWorkList({
             <p>{t('接続を確認すると、あなたの仕事と成果が開きます。')}</p>
             <a
               className={styles.primary}
-              href={noahSignInHref(only === 'succeeded' ? '/noah/saved?tab=results' : '/noah/activity')}
+              href={noahSignInHref(only === 'succeeded' ? resultsHref : activityHref)}
             >
               {t('接続を確認して続ける')}
             </a>
@@ -273,7 +287,7 @@ export default function NoahWorkList({
             </p>
             <Link
               className={styles.primary}
-              href={only === 'succeeded' ? '/noah/activity' : '/noah/explore'}
+              href={only === 'succeeded' ? activityHref : '/noah/explore'}
             >
               {only === 'succeeded' ? t('実行中を見る') : t('Agentを探す')}
             </Link>
@@ -298,20 +312,24 @@ export default function NoahWorkList({
           {shown.map((ask) => {
             const view = noahAskRowView(ask, now),
               result = results[ask.id];
+            const assigned = ask.agentId ?? agentId;
             return (
               <li key={ask.id} id={`noah-work-${ask.id}`} tabIndex={-1}>
                 <div className={styles.workHead}>
-                  <p className={styles.workState}>
-                    {ask.finishedAt === undefined ? (
-                      <output>
-                        {locale === 'ja' ? view.text : t(noahWorkState(ask))}
-                      </output>
-                    ) : locale === 'ja' && ask.mode !== 'revenue' ? (
-                      view.text
-                    ) : (
-                      t(noahWorkState(ask))
-                    )}
-                  </p>
+                  <div className={styles.workStatus}>
+                    {assigned && <WorkPortrait ask={ask} agentId={assigned}/>}
+                    <p className={styles.workState}>
+                      {ask.finishedAt === undefined ? (
+                        <output>
+                          {locale === 'ja' ? view.text : t(noahWorkState(ask))}
+                        </output>
+                      ) : locale === 'ja' && ask.mode !== 'revenue' ? (
+                        view.text
+                      ) : (
+                        t(noahWorkState(ask))
+                      )}
+                    </p>
+                  </div>
                   {view.stoppable && (
                     <button
                       type="button"
@@ -368,7 +386,7 @@ export default function NoahWorkList({
                 )}
                 <h2>{ask.mode === 'revenue' ? ask.tool : new Date(ask.createdAt).toLocaleDateString(locale)}</h2>
                 <small>
-                  <FileText size={13} /> {ask.mode === 'revenue' ? t(noahWorkState(ask)) : ask.host}
+                  {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId} size={24}/> : <FileText size={13} />} {ask.mode === 'revenue' ? t(noahWorkState(ask)) : ask.host}
                 </small>
               </Link>
             </li>
@@ -396,10 +414,10 @@ export default function NoahWorkList({
               >
                 <Link href={noahWorkHref(ask.id)}>
                   <div className={ui.taskHead}>
-                    <FileText size={25} />
+                    {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}
                     <div>
                       <strong>{t(noahOperationLabel(ask.tool))}</strong>
-                      <small>{ask.host}</small>
+                      <small>{ask.agentId && <>{t(noahCharacter(agentCharacterId(ask.agentId)).name)} · </>}{ask.host}</small>
                     </div>
                     <ChevronRight size={18} />
                   </div>

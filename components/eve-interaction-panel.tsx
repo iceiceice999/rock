@@ -2,24 +2,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEveInteractionSession, type EveWorkReference, type EveWorkPort, type EveInteractionState } from '@/lib/rockstar-eve-interaction';
 import { startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
+import { createEveVoice, eveLocalSynth } from '@/lib/eve-voice';
 
 export default function EveInteractionPanel({ work, connected, pendingKey, executionNotice, preparesAgent = true, onPhase, previewRole, textFirst = false, savedWork = [], loadSavedWork }: { textFirst?: boolean; loadSavedWork?: (cursor:string)=>Promise<{references:EveWorkReference[];cursor:string|null}>; savedWork?: EveWorkReference[]; work: EveWorkPort; connected: boolean; pendingKey?: string; executionNotice: string; preparesAgent?: boolean; onPhase?: (phase: EveInteractionState['phase']) => void; previewRole?: (input: string) => {name: string; instructions: string} | null }) {
   const [state, setState] = useState<EveInteractionState>({ phase: 'disabled', request: '', message: '声の待ち受けは停止中です。', result: '', jobId: '' });
   const [olderWork,setOlderWork]=useState<EveWorkReference[]>([]),[historyCursor,setHistoryCursor]=useState<string|null|undefined>(undefined),[loadingHistory,setLoadingHistory]=useState(false);
   const historyBusy=useRef(false);
-  const [microphone, setMicrophone] = useState(false), [error, setError] = useState(''), [typed, setTyped] = useState('');
+  const [microphone, setMicrophone] = useState(false), [error, setError] = useState(''), [typed, setTyped] = useState(''), [spoken, setSpoken] = useState<boolean | null>(null);
   const hear=(text:string)=>controller.current?.hearFinal(text);
-  const controller = useRef<ReturnType<typeof createEveInteractionSession> | null>(null), speech = useRef<AbortController | null>(null), mounted = useRef(false);
+  const controller = useRef<ReturnType<typeof createEveInteractionSession> | null>(null), speech = useRef<AbortController | null>(null), mounted = useRef(false), voice = useRef<ReturnType<typeof createEveVoice> | null>(null);
   useEffect(() => {
     let active = true;
     mounted.current = true;
     let storage: Storage;
     try { storage = window.sessionStorage; }
     catch { queueMicrotask(() => { if (active) setError('この画面で依頼番号を保存できません。ブラウザーの保存設定を確認してください。音声と仕事は始めていません。'); }); return () => { active = false; mounted.current = false; }; }
-    const session = createEveInteractionSession({ work, pendingKey, storage, changed: next => { if (active && mounted.current) { setState(next); onPhase?.(next.phase); } } });
+    const session = createEveInteractionSession({ work, pendingKey, storage, changed: next => { if (active && mounted.current) { setState(next); onPhase?.(next.phase); voice.current?.announce(next); } } });
     controller.current = session;
     queueMicrotask(() => { if (active) { setState(session.state); setError(''); setTyped(''); setMicrophone(false); } });
-    const leave = () => { speech.current?.abort(); speech.current = null; setMicrophone(false); void session.stop(true); };
+    const leave = () => { speech.current?.abort(); speech.current = null; voice.current?.stop(); voice.current = null; setMicrophone(false); void session.stop(true); };
     const hidden = () => { if (document.visibilityState !== 'visible') leave(); };
     const timer = setInterval(() => { if (document.visibilityState === 'visible') void session.refresh(); }, 1500);
     document.addEventListener('visibilitychange', hidden); window.addEventListener('pagehide', leave);
@@ -39,8 +40,13 @@ export default function EveInteractionPanel({ work, connected, pendingKey, execu
     speech.current?.abort(); const signal = new AbortController(); speech.current = signal; setError('');
     const session = controller.current;
     try {
-      const browser = window as unknown as { SpeechRecognition?: LocalSpeechConstructor };
-      await startMiniLocalSpeech(browser.SpeechRecognition, signal.signal, text => session?.hearFinal(text), message => { if (mounted.current) { setError(message); setMicrophone(false); } void session?.stop(true); });
+      const browser = window as unknown as { SpeechRecognition?: LocalSpeechConstructor; speechSynthesis?: Parameters<typeof eveLocalSynth>[0]; SpeechSynthesisUtterance?: Parameters<typeof eveLocalSynth>[1] };
+      // Eve の声は、端末内の日本語の声だけ。無ければ黙って文字だけを出す（外の読み上げには切り替えない）。
+      const synth = eveLocalSynth(browser.speechSynthesis, browser.SpeechSynthesisUtterance);
+      const turns = createEveVoice({ synth });
+      voice.current?.stop(); voice.current = turns; setSpoken(synth !== null);
+      // 確定した聞き取りのうち、Eve 自身の声（こだま）は捨てる。途中の聞き取りは、Eve が話している間の割り込みにだけ使う。
+      await startMiniLocalSpeech(browser.SpeechRecognition, signal.signal, text => { const kept = turns.final(text); if (kept !== null) session?.hearFinal(kept); }, message => { turns.stop(); if (mounted.current) { setError(message); setMicrophone(false); } void session?.stop(true); }, text => { turns.partial(text); });
       if (signal.signal.aborted || !mounted.current) return;
       session?.arm(); setMicrophone(true);
     } catch (reason) { if (!signal.signal.aborted && mounted.current) { setError(reason instanceof Error ? reason.message : '音声入力を始められません。'); setMicrophone(false); } }
@@ -53,8 +59,9 @@ export default function EveInteractionPanel({ work, connected, pendingKey, execu
     <p>この端末の画面を開いている間だけ使う、本人用の2分間の音声試験です。最初にマイクを許可してください。待機中も呼びかけを聞きます。完全な電源OFFとは別です。</p>
     <p>「Hey Eve」→依頼を話す→聞き取った内容を確認→{preparesAgent ? '担当を作って実行' : '選んだ担当で実行'}。「Thanks Eve」で、この会話の仕事を止めて待機へ戻ります。</p>
     <p>現在は文章の下書きに対応します。音声は端末内で処理できる場合だけ使い、録音や言語データの自動取得はしません。</p>
+    <p>Eveは、端末内の声で短く返します。Eveが話している途中でも、話しかけると止まります。声は実行の承認になりません。実行の前は、今までどおり確認を押します。{spoken === false && ' この端末には端末内の日本語の読み上げが無いため、声では返さず、文字だけを出します。'}</p>
     <button type="button" disabled={!connected || microphone} onClick={() => void start()}>声の待ち受けを始める</button>
-    <button type="button" onClick={() => { speech.current?.abort(); speech.current = null; setMicrophone(false); void controller.current?.stop(true); }}>マイクと、この会話の仕事を止める</button>
+    <button type="button" onClick={() => { speech.current?.abort(); speech.current = null; voice.current?.stop(); voice.current = null; setMicrophone(false); void controller.current?.stop(true); }}>マイクと、この会話の仕事を止める</button>
     </details>
     <output>{microphone ? 'マイク使用中 · ' : 'マイク停止中 · '}{state.message}</output>
     {loadSavedWork&&<div><button type="button" disabled={loadingHistory||historyCursor===null} onClick={()=>void loadHistory()}>以前の端末実行を50件ずつ読む</button>{historyCursor!==undefined&&<button type="button" disabled={loadingHistory} onClick={()=>void loadHistory(true)}>端末実行履歴の最初から読む</button>}<p>この一覧は読込時点の記録です。選ぶと同じ仕事を読み直します。表示は1ページずつで、再実行はしません。</p>{historyCursor===null&&<p>この会話の端末実行履歴を最後まで読みました。</p>}</div>}

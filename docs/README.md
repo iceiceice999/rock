@@ -1,8 +1,14 @@
 # docs/ — 現行設計の読み方
 
-> **2026-11-02**: 設計の正本は [structure/](structure/00-overview.md)（00 全体像 / 01 mii / 02 RockstarOS / 03 eSIM / 04 Eve·Noa·AMC·Sky / 05 事業 / 06 名前 / 07 決定表 / 08 PDF指摘 / 09 リポ地図）。以下の既存文書と矛盾したら structure/ が勝つ。mii の設計書 V1 は [mii/design/](mii/design/00-README.md)。eSIM は「通信＋si利用権bundle」から「RockstarOS の鍵付き回線（GBを売らない）」へ再定義（structure/03）。Jennifer は AMC へ統合、Smith は Noa、avocadoMini は mii（structure/06）。
+> **2026-11-02**: 設計の正本は [structure/](structure/00-overview.md)（00 全体像 / 01 mii / 02 RockstarOS / 03 eSIM / 04 Eve・Noah（共通知能とAgent構成） / 05 事業 / 06 名前 / 07 決定表 / 08 PDF指摘 / 09 リポ地図）。以下の既存文書と矛盾したら structure/ が勝つ。mii の設計書 V1 は [mii/design/](mii/design/00-README.md)。eSIM は「通信＋si利用権bundle」から「RockstarOS の鍵付き回線（GBを売らない）」へ再定義（structure/03）。Jennifer は AMC へ統合、Smith / Noa は Noah、avocadoMini は mii（structure/06）。
 
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
+
+## システムと機能の統合設計書
+
+[2026年12月3日版の統合設計書（PDF、34ページ）](assets/avokado-system-design-20261203.pdf)。2〜4ページにシステム間の受け渡しと動作例、5〜18ページに8ジャンル・32機能の担当、確認済みの動作、残件、次の確認をまとめた。19ページ以降から横断機能、Skyの登録Tool、ジャンル別の原典を引ける。
+
+設計の基準は [12月3日に照合したmain](https://github.com/iceiceice999/rock/tree/450c312314f853fd52b1ffb30149f19d94169bfa)、動作記録は12月2日まで。以降の変更は[決定録](structure/07-decisions-from-minutes.md)と[変更履歴](../CHANGELOG.md)で確認できる。
 
 ## 共有Word 3冊
 
@@ -20,9 +26,11 @@ Word本文が参照する全件CSVと検証集計JSONは、共有作業フォル
 
 ## サービスの中心
 
-通信＋si利用権bundleを商品入口とし、無料avokadoアカウントで本人・仕事を管理する。Jenniferに目的を伝え、SkyでAgent/Toolを選び、裏側のZema/AMCで仕事・承認・停止・成果・費用を管理する。RockstarOS/Brokerが本人・権限・保存・復旧を強制し、modelの応答を実行許可にしない。
+通信＋si利用権bundleを商品入口とし、無料avokadoアカウントで本人・仕事を管理する。Eveに目的を伝えてAgentをビルドし、Noahで完成した版を選んだ端末に追加し、AMC/Workで仕事・承認・停止・成果・費用を管理する。現行設計にSkyという独立構成はない。RockstarOS/Brokerが本人・権限・保存・復旧を強制し、modelの応答を実行許可にしない。
 
-MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独立したNVIDIA高性能si PC。rocketstarは独立工学programで、一般Agentの実行経路と飛行管制を分ける。各機器の完成をSkyの利用条件にしない。
+MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独立したNVIDIA高性能si PC。rocketstarは独立工学programで、一般Agentの実行経路と飛行管制を分ける。各機器の完成をEveの利用条件にしない。
+
+以下の旧サービス設計は実装詳細・履歴の参照。最新の役割は [Eve・Noah設計](structure/04-eve-noa-amc-sky.md)、機械可読版は [役割契約](../data/eve-noah-design.json) を優先する。
 
 ## 入口＋7章の8冊
 
@@ -123,6 +131,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Jev UltrafastをRockstarOSへ入れるための詳細設計](jev-ultrafast-integration-design.md)（設計）
 - [avocadoOS — LLM・評価モデル設計](llm-evaluation-architecture.md)（設計）
 - [Local Action AssistantのRockstarOS導入](local-ai-os-integration-20260915.md)（設計）
+- [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
@@ -212,5 +221,8 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Noah を 300 人に出す](noah/trial-300.md)（30 → 100 → 300 の段と次へ進む条件、出し方の決まり、稼げる額の式と測り方、守る決まり、先に要る物）。
 - [Eve（eve.si）— エージェントエンジニアリング](services/eve-si.md)（本人の決定 11-24。エージェントをつないで入金が起きる流れを、手で書く・自動の探索・Eve に話す、のどれでも同じファイルにし、検査・試運転・入金での採点・悪い工程だけの作り直しを通す。作る順と合格条件）。
   - [eve.si 設計書の写し](services/eve-si-design.md)（2026-11-24。定義・他社の同じ言葉との違い・理念・全体像・組み合わせファイル・見つけ方・採点と作り直し・お金の流れ・守る決まり・画面・既存のコードとの対応・作る順・本人への 36 問）。
+- [小さな道具を作って売る（考える役と作る役）](services/eve-small-tools.md)（本人指示 12-03。1 つの仕事だけをする拡張機能・Web の道具。道具の案 204、今作れる 6 本、作らない物、点の付け方、確かめた結果、決めていない事）。
+
+  - [エージェントエンジニアリングのルール設計](services/agent-engineering-rules.md)（2026-12-04。スキームは選択器の出力である事・棚の 100 件を読んだ結果・負の台帳・生む決まり・差し替えで測る分け前・機械どうしの決まり 10 個・決めた事 31 個と実装の状態）
 - [Noah — 接続・実行・取り込み・市場の設計（詳細）](noah-agent-market-design.md)。書式は [services/noah-one-click-connect.md](services/noah-one-click-connect.md)、[services/noah-own-device.md](services/noah-own-device.md)、[services/noah-screenless.md](services/noah-screenless.md)、[services/noah-agent-intake.md](services/noah-agent-intake.md)、[services/eve-agent-build.md](services/eve-agent-build.md)、[services/noah-mobile-variant.md](services/noah-mobile-variant.md)、[services/noah-agent-purchase.md](services/noah-agent-purchase.md)。task は codex/tasks 74〜97（73 は main の別の task）。
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。

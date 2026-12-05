@@ -5,25 +5,14 @@ import type { DraftBucket } from './noah-draft-storage.ts';
 import { noahAgentStore } from './noah-agent-store.ts';
 import { NOAH_CODE_LIMIT, NOAH_MANIFEST_LIMIT, NOAH_SOURCE_LIMIT, NoahAgentError, noahSha256, noahUploadId, parseNoahAgentManifest } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { refactorNoahSource } from './noah-upload-refactor.ts';
+import { refactorNoahRegistration } from './noah-registration-refactor.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE, noahBrowserOwner } from './noah-browser-quota.ts';
 import { importNoahSource } from './noah-source-import.ts';
 import type { ProcessingReference, ProcessingResolver } from './noah-processing-receipt.ts';
+import { boundedNoahBody } from './noah-bounded-body.ts';
 
-export async function boundedNoahBody(request: Request, limit: number) {
-  const reader = request.body?.getReader();
-  if (!reader) throw new NoahAgentError('送信内容がありません。');
-  const chunks: Uint8Array[] = []; let size = 0;
-  while (true) {
-    const part = await reader.read(); if (part.done) break;
-    size += part.value.byteLength;
-    if (size > limit) { await reader.cancel(); throw new NoahAgentError('アップロードの上限を超えています。定義は32KiB、ファイルは10MiB、貼り付けコードは64KiBまでです。', 413); }
-    chunks.push(part.value);
-  }
-  const bytes = new Uint8Array(size); let offset = 0;
-  for (const part of chunks) { bytes.set(part, offset); offset += part.byteLength; }
-  return bytes;
-}
+// 本体は lib/noah-bounded-body.ts（クラウドの収集機も読むので軽いファイルに置く）。今までの読み込み先のまま使えるよう、ここからも渡す。
+export { boundedNoahBody };
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 export function createNoahAgentApi(deps: {
   authenticate: (request: Request) => Promise<string>;
@@ -172,7 +161,8 @@ export function createNoahAgentApi(deps: {
       if (agent.uploadState === 'pending' && source && sourceBytes) {
         // Reserve before R2 so failed uploads remain owned, bounded and retryable.
         await deps.bucket!.put(source.key, sourceBytes, { httpMetadata: { contentType: 'application/octet-stream' }, customMetadata: { sha256: source.sha256 } });
-        const processed = processingReference ? await deps.resolveProcessing!(request, processingReference, { id, name: source.name, sha256: source.sha256, user }) : await refactorNoahSource(source.name, sourceBytes);
+        const processed = await refactorNoahRegistration(source.name, sourceBytes, processingReference
+          ? () => deps.resolveProcessing!(request, processingReference, { id, name: source!.name, sha256: source!.sha256, user }) : undefined);
         const digest = await noahSha256(processed.bytes);
         const result = { ...source, key: source.key.slice(0, source.key.lastIndexOf('/') + 1) + digest, bytes: processed.bytes.byteLength, sha256: digest };
         if (digest !== source.sha256) await deps.bucket!.put(result.key, processed.bytes, { httpMetadata: { contentType: 'application/octet-stream' }, customMetadata: { sha256: digest } });

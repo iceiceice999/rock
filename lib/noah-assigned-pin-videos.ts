@@ -47,6 +47,7 @@ export const noahAssignedPinVideos: ReadonlyMap<string, NoahPinVideo> = new Map(
     url: `${mediaRoot}/${asset}.mp4`,
     poster: `${mediaRoot}/${asset}.jpg`,
     gif: `${mediaRoot}/${asset}.gif`,
+    webp: `${mediaRoot}/${asset}.webp`,
     width: 576,
     height: 324,
     seconds: 6,

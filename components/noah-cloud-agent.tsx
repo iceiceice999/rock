@@ -47,7 +47,7 @@ function CombinationReply({ proposal }: { proposal: EveProposal }) {
     </li>)}</ol>
   </section>;
 }
-export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false }: { projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean }) {
+export default function NoahCloudAgent({ projectId, profile, providerFamilyId, eveDraft, proposeCombination = false, onExistingAgent, personal }: { personal?: { id: string; input: string; ownerScope: string }; projectId: string; profile: NoahCloudProfile; providerFamilyId: string | null; eveDraft?: string; proposeCombination?: boolean; onExistingAgent?: (input: string, file?: File) => void }) {
   const { t, locale } = useNoahLocale();
   const [state, setState] = useState<State | null>(null), [error, setError] = useState(''), [readError, setReadError] = useState('');
   const [materialsPending,setMaterialsPending]=useState(false);
@@ -55,10 +55,13 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   const [confirmation, setConfirmation] = useState<'connect' | 'start' | null>(null);
   const submission = useRef<{ id: string; prompt: string; connectionId: string; proposalLanguage?: string } | null>(null);
   const current = useRef(0);
+  const personalOwner = personal?.ownerScope;
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const definition = NOAH_CLOUD_PROFILES[profile];
   const consultation = eveDraft !== undefined;
   const combinationAdvice = consultation && proposeCombination;
   const requestTarget: Record<string, string> = { projectId };
+  if (personal) requestTarget.personalAgentId = personal.id;
   if (consultation) requestTarget.purpose = 'eve-engineering';
   const endpoint = `/api/noah/cloud-agents?${new URLSearchParams(requestTarget)}`;
   const refresh = useCallback(async (signal?: AbortSignal) => {
@@ -67,6 +70,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       const response = await fetch(endpoint, { cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000) });
       const data = await response.json() as State & { error?: string };
       if (!response.ok) throw Error(data.error || '接続を確認できません。');
+      if (personalOwner && personalOwner !== data.ownerScope) throw Error('利用者が変わりました。画面を読み直してください。');
       const running = data.jobs.filter(active).slice(0, 2);
       for (const job of running) {
         const res = await fetch(`${endpoint}&jobId=${encodeURIComponent(job.id)}`, { cache: 'no-store', signal: AbortSignal.timeout(25000) });
@@ -76,7 +80,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
       }
       if (!signal?.aborted && current.current === generation) { setState(data); setReadError(''); }
     } catch (e) { if (!signal?.aborted && current.current === generation) { setState(null); setReadError(e instanceof Error ? e.message : '接続を確認できません。'); } }
-  }, [endpoint]);
+  }, [endpoint, personalOwner]);
   useEffect(() => { const controller = new AbortController(); const timer = setTimeout(() => { void refresh(controller.signal); }, 0); return () => { clearTimeout(timer); controller.abort(); }; }, [refresh]);
   const progressing = state?.connection?.state === 'preparing' || state?.jobs.some(active);
   useEffect(() => { if (!progressing || pending) return; const timer = setInterval(() => { void refresh(); }, 2000); return () => clearInterval(timer); }, [progressing, pending, refresh]);
@@ -108,45 +112,58 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
     } catch (e) { setError(e instanceof Error ? e.message : '操作できませんでした。'); }
     finally { setPending(false); }
   }
+  function prepareExisting(file?: File) {
+    try { onExistingAgent?.(prompt, file); setError(''); setConfirmation(null); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Agentの入力を確認してください。'); }
+  }
   return <section className={styles.panel} aria-label={t('クラウドで使う')}>
     {providerFamilyId && <div className={styles.places} aria-label={t('実行先')}><button aria-pressed={place === 'cloud'} onClick={() => setPlace('cloud')}>{t('Noahのクラウド')}</button><button aria-pressed={place === 'provider'} onClick={() => setPlace('provider')}>{t('提供元に直接接続')}</button></div>}
     {place === 'provider' && providerFamilyId ? <NoahReadyDetail id={providerFamilyId} internalOnly /> : <>
       <div className={styles.heading}>
-        <h2>{t(consultation ? 'Eveに相談する' : 'Noahのクラウドで使う')}</h2>
-        <span>{combinationAdvice ? t('Noahの無料クラウド') : <>{consultation && 'Hermes · '}v{definition.version}</>}</span>
+        <h2>{t(personal ? 'Noahで仕事を頼む' : consultation ? 'Eveに相談する' : 'Noahのクラウドで使う')}</h2>
+        <span>{personal ? t('本人用') : combinationAdvice ? t('Noahの無料クラウド') : <>{consultation && 'Hermes · '}v{definition.version}</>}</span>
       </div>
-      <p>{t(combinationAdvice ? 'やりたいことを教えてください。EveがAgentの担当と、次のAgentに何を渡すかを提案します。' : consultation ? '作りたいAgentについて教えてください。EveはNoahの無料クラウドでHermesを使い、設計案をこの画面に返します。' : definition.description)}</p>
-      <p className={styles.note}>{combinationAdvice
+      {!personal && <p>{t(combinationAdvice ? 'やりたいことを教えてください。EveがAgentの担当と、次のAgentに何を渡すかを提案します。' : consultation ? '作りたいAgentについて教えてください。EveはNoahの無料クラウドでHermesを使い、設計案をこの画面に返します。' : definition.description)}</p>}
+      <p className={styles.note}>{personal ? t('文章の整理や計画の下書きを作ります。今回の入力と保存した設計をNoahの無料クラウドとCloudflareのモデルに送信します。外部サービスを使う工程には別途接続が必要です。') : combinationAdvice
         ? t('相談文をNoahの無料クラウドに送り、Cloudflare Workers AIの{model}で設計案を作ります。', { model: NOAH_CLOUD_MODEL.split('/').pop() ?? NOAH_CLOUD_MODEL })
         : t('インストールやモデルの設定は不要です。入力はNoahのクラウドとCloudflareのモデルに送信されます。')}</p>
       {readError && <div role="alert"><p>{t(readError)}</p><button onClick={() => void refresh()}>{t('再確認')}</button></div>}
       {error && <p role="alert" className={styles.error}>{t(error)}</p>}
       {confirmation && <div><p>{t('表示中の入力と送信先を確認して、この操作を実行します。')}</p><button disabled={pending || !state || (confirmation === 'start' && materialsPending)} onClick={() => void act(confirmation, undefined, true)}>{t(confirmation === 'connect' ? '確認して接続' : '確認して依頼')}</button><button disabled={pending} onClick={() => setConfirmation(null)}>{t('戻る')}</button></div>}
       {!state && !readError && <NoahLoading compact label={t('クラウドの接続を確認中')} />}
-      {consultation && <><label htmlFor="eve-engineering-question">{t('相談したいこと')}</label>
-        <textarea id="eve-engineering-question" value={prompt} placeholder={proposeCombination ? t('例：会議メモから要点をまとめ、担当者ごとのタスクを作りたい') : undefined} maxLength={12000} rows={5} disabled={pending} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} /></>}
+      {consultation && <><label htmlFor="eve-engineering-question">{t(onExistingAgent ? '相談したいこと・既存AgentのURLやコード' : '相談したいこと')}</label>
+        <textarea id="eve-engineering-question" value={prompt} placeholder={onExistingAgent ? t('作りたいAgentの相談、または既存AgentのURL・コードを貼り付ける') : proposeCombination ? t('例：会議メモから要点をまとめ、担当者ごとのタスクを作りたい') : undefined} maxLength={onExistingAgent ? 65536 : 12000} rows={5} disabled={pending} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} /></>}
+      {consultation && onExistingAgent && <div className={styles.files}>
+        <button type="button" disabled={pending || !prompt.trim() || prompt === eveDraft} onClick={() => prepareExisting()}>{t('このAgentを整えて掲載する')}</button>
+        <label className={styles.attachment}>{t('Agentのファイルを添付')}<input type="file" disabled={pending} onChange={event => {
+          const file = event.target.files?.[0]; if (file) prepareExisting(file); event.target.value = '';
+        }} /></label>
+        <p className={styles.note}>{t('原本を保存し、対応するコードをリファクタしてから掲載内容を確認します。URLだけの場合は接続情報を準備します。')}</p>
+      </div>}
       {state && <>
-        {state.firstEarning && <p className={styles.note}>
+        {!personal && state.firstEarning && <p className={styles.note}>
           <Link href="/noah/first-earning">初回の売上・納品・振込確認</Link>
           {' · '}AI実行の残り {Math.floor(state.firstEarning.availableMs / 60_000)}分 {Math.floor(state.firstEarning.availableMs / 1000) % 60}秒
         </p>}
         {state.connection?.state === 'preparing' ? <div className={styles.preparing}><NoahLoading variant="connection" label={t('実行環境を準備しています')} /><p>{t('実行環境を準備しています')}</p><button disabled={pending} onClick={() => void act('disconnect')}>{t('準備を止める')}</button></div> : state.connection?.state === 'connected' ? <>
           <div className={styles.connected}><span>{t('接続済み')}</span><button disabled={pending} onClick={() => void act('disconnect')}>{t('切断')}</button></div>
-          {!consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} blocked={pending} onBusy={setMaterialsPending} request={prompt} onPrepared={value => { setPrompt(value); setConfirmation(null); submission.current = null; }} />}
+          {!personal && !consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} blocked={pending} onBusy={setMaterialsPending} request={prompt} onPrepared={value => { setPrompt(value); setConfirmation(null); submission.current = null; }} />}
           <form onSubmit={event => { event.preventDefault(); void act('start'); }}>
-            {!consultation && <><label htmlFor={`cloud-prompt-${profile}`}>{profile === 'boss' ? '面接を準備したい求人票' : profile === 'memory' ? t('整理したいメモ') : '何をしてほしいですか'}</label>
-            <textarea id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : profile === 'thinking' ? '例: 小さなサービスを公開するまでの作業順を整理して' : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
+            {!consultation && <><label htmlFor={`cloud-prompt-${profile}`}>{personal ? t('この仕事の入力') : profile === 'boss' ? '面接を準備したい求人票' : profile === 'memory' ? t('整理したいメモ') : '何をしてほしいですか'}</label>
+            <textarea ref={promptRef} id={`cloud-prompt-${profile}`} value={prompt} maxLength={12000} onChange={event => { setPrompt(event.target.value); setConfirmation(null); }} placeholder={personal ? personal.input : profile === 'boss' ? '求人票の仕事内容・応募条件を貼り付ける' : profile === 'time' ? '例: 東京の現在時刻とロンドンとの時差を教えて' : profile === 'hermes' ? '例: 小さなサービスを公開する3工程の計画を作り、重要な条件をメモして' : profile === 'thinking' ? '例: 小さなサービスを公開するまでの作業順を整理して' : profile === 'memory' ? t('例：春の展示会は田中さんが会場、森さんが招待状を担当。人と担当の関係をまとめて。') : '例: 1200と800の合計を計算し、total.txtに保存して'} rows={5} disabled={pending || materialsPending} />
             </>}
             <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || state.firstEarning?.availableMs === 0}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
 
           </form>
-          {!consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
+          {!personal && !consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
         </> : <><button className={styles.primary} disabled={pending} onClick={() => void act('connect')}>{t(pending ? '接続中…' : '接続して使う')}</button>{state.connection?.error && <p role="alert">{t(state.connection.error)}</p>}</>}
-        {!!state.jobs.length && <div className={styles.history} aria-live={consultation ? 'polite' : undefined}><h3>{t(consultation ? '相談と返答' : '依頼と結果')}</h3>{state.jobs.map(job => <article key={job.id}>
+        {!!state.jobs.length && <div className={styles.history} aria-live={personal || consultation ? 'polite' : undefined}><h3>{t(personal ? '届いた成果と依頼履歴' : consultation ? '相談と返答' : '依頼と結果')}</h3>{state.jobs.map(job => <article key={job.id} data-job-id={job.id}>
           <div className={styles.jobHeading}><strong>{t(label[job.state] || job.state)}</strong>{active(job) && <button disabled={pending} onClick={() => void act('stop', job.id)}>{t('停止')}</button>}</div>
           <p className={styles.prompt}>{job.prompt}</p>
-          {job.result && <>{consultation && <strong>{t(job.runtimePurpose === 'eve-combination-advice' ? 'Eveの返答（設計相談用モデル）' : 'Eveの返答（Hermesで実行）')}</strong>}{consultation && job.proposal ? <CombinationReply proposal={job.proposal} /> : <pre>{job.result.text}</pre>}<p className={styles.note}>{t('Agentから受け取った内容です。利用前に確認してください。')}</p></>}
-          {job.state === 'returned' && !consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} source={{id:job.id,revision:job.revision,files:job.files}} />}
+          {job.result && <>{consultation && <strong>{t(job.runtimePurpose === 'eve-combination-advice' ? 'Eveの返答（設計相談用モデル）' : 'Eveの返答（Hermesで実行）')}</strong>}{consultation && job.proposal ? <CombinationReply proposal={job.proposal} /> : personal ? <details className={styles.result}><summary>{t('成果を開く')}</summary><pre>{job.result.text}</pre></details> : <pre>{job.result.text}</pre>}<p className={styles.note}>{t('Agentから受け取った内容です。利用前に確認してください。')}</p></>}
+          {personal && job.state === 'returned' && state.connection?.state === 'connected' && <button
+            type="button" disabled={pending} onClick={() => promptRef.current?.focus()}>{t('同じAgentに別の仕事を頼む')}</button>}
+          {job.state === 'returned' && !personal && !consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} source={{id:job.id,revision:job.revision,files:job.files}} />}
           {job.error && <p role="alert">{t(job.error)}</p>}
           {!!job.files?.length && <div className={styles.files}>{job.files.map(file => <button key={file.name} onClick={() => download(file)}>{t('{name}を保存',{name:file.name})}</button>)}</div>}
           {active(job) && <p className={styles.note}>{t('画面を閉じてもクラウドで処理が続きます。')}</p>}

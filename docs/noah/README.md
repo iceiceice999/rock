@@ -2,6 +2,8 @@
 
 **2026-12-04 から、ホームの入口は「願い」。** [願いの入口の設計書](wish-design-20261204.md)に、結局何を作るか・逆説の構造・3 つの輪・本番で足りなかった物・他社の仕組み・本人が決める事をまとめた。動きと合格条件は[サービス文書](../services/noah-wish.md)。
 
+[ココナラ型の継続収益とeSIM専用クラウドの実装設計](esim-recurring-work-implementation.md)は、無料試行の本人案件・運営案件から月締め、実回線の導入までを扱う。
+
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。
 
 11月28日版のPDFは[事業設計書](../assets/avokado-business-plan-20261128.pdf)・[フロントエンド仕様書](../assets/noah-business-frontend-spec-20261128.pdf)・[バックエンド仕様書](../assets/noah-business-backend-spec-20261128.pdf)・[ER図](../assets/noah-business-er-20261128.pdf)。eSIMの支払方法と定期便の比較は事業設計書20〜21ページ、対応するデータの関係はER図6〜7ページに掲載した。
@@ -13,6 +15,12 @@
 [eSIM月800円と生活必需品の定期便を比べる一枚図](../assets/noah-esim-agent-income-300.pdf)と[Agentの平均利益から必要な仕事量を逆算する設計](shared-compute-business.md#agentの平均利益から受注目標を決める)を収録。
 
 [プラグインを追加してから解除するまでの一枚図](../assets/noah-agent-plugin-routes.pdf)で、4つの実行先の送信内容・成果と停止範囲を比較できる。[図の説明と具体例](shared-compute-business.md#プラグインを追加してから解除するまで)
+
+[引き継ぎの報告書（2026-12-04）](handover-20261204.md)には、小さな道具・お金の受け取り方の印・独自 LLM・法律の調べで分かった事、確かめた数、落ちている検査と直し方、残りの仕事をまとめた。続きをする人は、最初にこれを読む。
+
+[任された判断の記録（2026-12-04）](decisions-delegated-20261204.md)には、小さな道具・家系図・支援・プロフィールカード・会社で受けてから配る形・小さい無検閲 LLM の問い 75 個をどう決めたか、作った物、task にした物、待つ物をまとめた。
+
+[弁護士と税理士への質問（2026-12-04）](legal-questions.md)には、定期便・会社で受けてから配る形・エージェントエンジニアへの支援・金融の紹介と転売・小さな道具の月額販売について、本人が専門家に聞く 14 の質問を、分かっている事実と出どころつきでまとめた。法律の答えではない。
 
 [Agentのモデル選択とジャンル別データ設計](agent-models-and-data.md)では、現在の実行モデルと、7種類の仕事で材料をどんな成果に変えるかを確認できる。
 
@@ -43,6 +51,7 @@
 | 2 | ローンチの後（切り替えは閉） | 124 | [定期便の台帳（入金・締め・払い出し）](spec-124-teikibin-ledger.md) | `lib/noah-teikibin.ts`、`lib/noah-teikibin-store.ts`、`drizzle/0055_noah_teikibin.sql` | `noah-teikibin.test.mjs` |
 | 2 | 出した直後 | 114 | [300 人に出す](trial-300.md)・[300 人の試行の利益の試算](trial-300-profit.md)（Sheets の写し） | `noah-shelf-v1.ts`（`NOAH_TRIAL` ほか）、`noah-shelf-v1.sql`（`noah_trial_*`） | 同上 |
 | 3 | 出した後の確かめ | 129 | [使い勝手と抜け道の確かめ（2026-11-22）](ux-audit-2026-11-22.md)（全体の流れの図・機能ごとの表・抜け道） | `lib/noah-search-terms.ts`、`scripts/noah-public-walk.mjs`、`scripts/noah-public-probe.mjs` | `noah-search-terms.test.mjs`、`noah-library-public-sections.test.mjs`、`noah-usage-operator-tab.test.mjs`、`noah-revenue-catalog-cache.test.mjs` |
+| 3 | 出した後の使い勝手 | — | [戻る操作と、Webアプリとしての使い勝手](spec-128-back-and-feel.md)（有名なWebアプリ7つとAppleの指針から決めた優先順。Eveの会話のURL・iPhoneのホーム画面版の戻るスワイプ） | `lib/noah-back-navigation.ts` | `noah-back-navigation.test.mjs` |
 
 段 2 以降の残り（83・92・94 など）の仕様書は、ローンチの後に同じ形で足す。それまでは詳細設計書の章が入口。
 
@@ -90,4 +99,6 @@
 接続／頼む／止める／切る／受け取る／直してもらう／あなたの番。置き場所は「相手のサーバー」「あなたの端末」「スマホの中」「雲の端末」。技術の言葉（MCP、OAuth、token、runner、lease、container、hash）は画面に出さない。失敗の文は「何が起きたか。次に何をすればいいか。」の 2 文。
 
 - [127: 786系列の接続と稼働表示](spec-127-live-agent-families.md)・[初回本番受入](acceptance-127-live-agent-families.md)
+- [146: 全エージェントの検査の結果（2026-12-04）](acceptance-146-agents-20261204.md)。道具の一覧 403 件を動かした結果、Hugging Face の 155 件の今の状態、「利用可能」の表示を保つ仕組み、残っている事
 - [次世代設計の研究と発明案（見本帳と切替検収）](next-design-research-20261128.md)（2026-11-28。研究の報告で、中身は提案。実装仕様書ではない）
+- [Noahの監査と引き継ぎ](audit-20261204.md)（2026-12-04。本番を見た監査の全文、直した物、残り、確かめ方。PR #175）
