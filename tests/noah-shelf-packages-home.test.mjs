@@ -209,7 +209,9 @@ void test('パッケージの中の画面: 役割ごとの Agent と順番・各
 
 void test('ホーム: 棚が誰にでも開いている時だけ、単発の一覧の上に列を出す。探している・絞っている・本人用の画面では出さない', () => {
   const modules = (open) => ({
-    './noah-pin-home': { default: () => ({ type: 'main', props: { children: 'PIN HOME' }, key: null }) },
+    // 列は NoahPinHome へ渡し、置き場所は NoahPinHome が決める（2026-12-05 の main 04a80edb の取り込みから。下の 2 つの試験）。
+    // ここでは、渡すかどうかだけを見る（渡された一覧の上の列を、一覧の前に描く台）。
+    './noah-pin-home': { default: (props) => ({ type: 'main', props: { children: [props.packages ?? null, 'PIN HOME'] }, key: null }) },
     './noah-companion-tutorial': { default: () => null },
     './noah-shelf-open': { useNoahShelfOpen: () => open },
     // 列は、読み込みを後にする部品（next/dynamic）。ここでは、置かれた場所だけを見る。
@@ -223,39 +225,65 @@ void test('ホーム: 棚が誰にでも開いている時だけ、単発の一�
   assert.equal(home(true, { mode: 'local' }), 'PIN HOME', '本人用の画面では出さない');
 });
 
-// 2026-12-05 main の取り込み: スマホのホームは 1 画面に 1 枚の並び（components/noah-deck.tsx。画面に固定）で、1 枚目は願いの入口（task 171）。
-// 一覧の上に置いた列は、並びの下に隠れるので、スマホでは並びの 2 枚目にする（単発の Agent より上）。PC は今まで通り。
-void test('ホーム（スマホ）: 列は一覧の上に置かず、並びへ渡す。PC は今まで通り、単発の一覧の上', () => {
+// 2026-12-05 main の取り込み（1 回目）: スマホのホームは 1 画面に 1 枚の並び（components/noah-deck.tsx。画面に固定）で、1 枚目は願いの入口（task 171）。
+// 一覧の上に置いた列は、並びの下に隠れるので、スマホでは並びの 2 枚目にした（単発の Agent より上）。
+// 2026-12-05 main の取り込み（2 回目。04a80edb、本人の「スマホのホームを縦長のカードの 2 列の格子に戻す」）: スマホのホームの既定は 2 列の格子になり、
+// 1 枚ずつの並びは「1枚ずつ見る」（または「なにが ほしい？」）を選んだ時だけになった。今どちらで見せているかを知っているのは NoahPinHome だけなので、
+// NoahHome は、一覧の上に置く列と、並びの 1 枚にする列の両方を渡し、置き場所は NoahPinHome が決める（スマホでも PC でも、渡す物は同じ）。
+void test('ホーム: 列は NoahPinHome へ渡す（一覧の上に置く列と、1 枚ずつの並びの 1 枚の両方）。公開のホームの格子の印（mobileHome）もそのまま', () => {
+  const seen = [];
   const modules = {
-    './noah-pin-home': { default: (props) => ({ type: 'main', props: { children: ['PIN HOME', props.packages ?? null] }, key: null }) },
+    './noah-pin-home': { default: (props) => { seen.push(props); return { type: 'main', props: { children: [props.packages ?? null, 'PIN HOME', props.packagesPage ?? null] }, key: null }; } },
     './noah-companion-tutorial': { default: () => null },
     './noah-shelf-open': { useNoahShelfOpen: () => true },
     'next/dynamic': { default: () => (props) => ({ type: 'section', props: { children: props?.deck ? 'PACKAGE ROW (DECK)' : 'PACKAGE ROW' }, key: null }) },
   };
   const home = (phone, options = {}) => screen({ modules, matchMedia: () => ({ matches: phone }), ...options }).mount('components/noah-home.tsx', { mode: 'public' }).text();
-  assert.equal(home(false), 'PACKAGE ROWPIN HOME', 'PC: 単発の一覧の上');
-  assert.equal(home(true), 'PIN HOMEPACKAGE ROW (DECK)', 'スマホ: 上には置かず、並びの 1 枚として渡す');
-  assert.equal(home(true, { search: '?q=保育園' }), 'PIN HOME', '探している間は、どちらにも出さない');
+  for (const phone of [false, true]) assert.equal(home(phone), 'PACKAGE ROWPIN HOMEPACKAGE ROW (DECK)', phone ? 'スマホ' : 'PC');
+  assert.ok(seen.length > 0 && seen.every((props) => props.mobileHome === true), '公開のホームは、本人の格子の印を付けたまま');
+  assert.equal(home(true, { search: '?q=保育園' }), 'PIN HOME', '探している間は、どちらも渡さない');
 });
 
-void test('ホームの並び（スマホ）: 列は、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びの中で絞ると外す', async () => {
+// 置き場所（NoahPinHome）。2 列の格子（スマホの公開のホームの既定。本人の 2026-12-05 の形）と PC では、一覧の上（「パッケージを上、単発は下」）。
+// 1 枚ずつの並びでは、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びは画面に固定なので、その時は一覧の上には置かない。
+// 並びは、公開のホームで「1枚ずつ見る」を選んだ時と同じ並べ方を、ここでは格子の印（mobileHome）を付けずに開いて見る
+// （「1枚ずつ見る」は window.scrollTo を呼ぶが、試験の台の window には無い。押した後の画面は、ブラウザーの写真で確かめる）。
+void test('ホームの列の置き場所: スマホの 2 列の格子と PC は一覧の上、1 枚ずつの並びは願いの入口の次の 1 枚。並びの中で絞ると外す', async () => {
   const agent = { id: 'first', name: 'First Agent', topic: 'work', shape: 0, summary: 'Agent purpose', host: null, external: true, provider: 'Example', savedIn: [] };
-  const ui = screen({
-    matchMedia: () => ({ matches: true }),
-    IntersectionObserver: class { observe() {} disconnect() {} },
-    fetch: async ({ url }) => (url === '/api/noah/combinations' ? { body: [] }
-      : url === '/api/noah/profile/companion' ? { body: { ownerScope: null, available: false, companion: null } }
-        : { body: { items: [agent], total: 1, nextCursor: null, ownerScope: null } }),
-  });
+  const fetch = async ({ url }) => (url === '/api/noah/combinations' ? { body: [] }
+    : url === '/api/noah/profile/companion' ? { body: { ownerScope: null, available: false, companion: null } }
+      : { body: { items: [agent], total: 1, nextCursor: null, ownerScope: null } });
   const packages = { type: 'section', props: { 'data-noah-package-row': '', children: 'PACKAGE ROW' }, key: null };
-  const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, packages });
-  await home.flush();
-  const text = home.text();
-  const wish = text.indexOf('なにが ほしい？'), row = text.indexOf('PACKAGE ROW'), first = text.indexOf('First Agent');
+  const packagesPage = { type: 'section', props: { 'data-noah-package-row': '', children: 'PACKAGE PAGE' }, key: null };
+  const view = async (phone, props = {}) => {
+    const ui = screen({ matchMedia: () => ({ matches: phone }), IntersectionObserver: class { observe() {} disconnect() {} }, fetch });
+    const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, packages, packagesPage, ...props });
+    await home.flush();
+    return { ui, home };
+  };
+  const above = (text) => text.indexOf('PACKAGE ROW') >= 0 && text.indexOf('PACKAGE ROW') < text.indexOf('First Agent');
+
+  // スマホの公開のホーム（既定は 2 列の格子）: 一覧の上。格子の印も、1 枚ずつの並びへ移る入口（「なにが ほしい？」）もそのまま。並びの 1 枚は出さない。
+  const grid = await view(true, { mobileHome: true });
+  assert.ok(above(grid.home.text()), `格子の上: ${grid.home.text().slice(0, 120)}`);
+  assert.ok(!grid.home.text().includes('PACKAGE PAGE'));
+  assert.ok(grid.home.find('section').some((node) => node.props['data-noah-mobile-home'] === ''), '本人の 2 列の格子のまま');
+  assert.equal(grid.home.find('button', 'なにが ほしい？').length, 1, '1 枚ずつの並びへ移る入口もそのまま');
+
+  // PC: 一覧の上（今まで通り）。
+  const pc = await view(false, { mobileHome: true });
+  assert.ok(above(pc.home.text()));
+  assert.ok(!pc.home.text().includes('PACKAGE PAGE'));
+
+  // 1 枚ずつの並び: 願いの入口 → パッケージ → 単発の Agent。一覧の上には置かない。並びの中で絞った時は出さない。
+  const deck = await view(true);
+  const text = deck.home.text();
+  const wish = text.indexOf('なにが ほしい？'), row = text.indexOf('PACKAGE PAGE'), first = text.indexOf('First Agent');
   assert.ok(wish >= 0 && row > wish && first > row, `願いの入口 → パッケージ → 単発の Agent の順: ${JSON.stringify([wish, row, first])}`);
-  await home.click('仕事');
-  assert.ok(!home.text().includes('PACKAGE ROW'), '並びの中で絞った時は出さない');
-  assert.ok(ui.calls.every((call) => call.method === 'GET'));
+  assert.ok(!text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
+  await deck.home.click('仕事');
+  assert.ok(!deck.home.text().includes('PACKAGE PAGE'), '並びの中で絞った時は出さない');
+  for (const { ui } of [grid, pc, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
 });
 
 void test('ホームの列（スマホの並びの 1 枚）: 真ん中に置く印を付け、読めない・載る物が無い時は、並びから外すよう知らせる', async () => {

@@ -28,8 +28,14 @@ with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(info, path.read_bytes())
 
 payload = buffer.getvalue()
+def entries(data):
+    # 圧縮後のバイトは zlib の実装（Mac の zlib・Linux の zlib-ng など）で変わるので、
+    # 名前・日時・属性・圧縮の種類・中身で比べる。
+    with zipfile.ZipFile(BytesIO(data)) as archive:
+        return [(i.filename, i.date_time, i.external_attr, i.compress_type, archive.read(i)) for i in archive.infolist()]
+
 if '--check' in sys.argv:
-    if not output.exists() or output.read_bytes() != payload:
+    if not output.exists() or entries(output.read_bytes()) != entries(payload):
         raise SystemExit('Sky MCP Connector ZIPがsourceと一致しません。npm run mcp:packageを実行してください。')
     print(f'{output}: sourceと一致')
 else:
