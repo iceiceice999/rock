@@ -106,6 +106,8 @@ npm run amc:cycle -- demo
 
 ## Noahで、仕事に合うAgentを探す
 
+Sequential Thinkingは入力した項目を公式ツールで順番に記録し、モデル消費0トークンで使えます。
+
 Noahのクラウドで使うAgentは、依頼前に短い依頼のトークン消費例を確認できます。依頼後は、計上された入力・出力トークンを結果と一緒に表示します。[Agentごとの計測](docs/services/noah-cloud-agents.md#agentごとのトークン目安2026-12-05)
 
 Android版の「計算共有」をオンにすると、画面を消して3分後に参加条件を確認してNoahの仕事を受け取ります。依頼と検収済みの成果は、Webと共通の「参加型計算」で確認できます。[Androidの実装と試験](docs/noah/compute-pool-android-results.md)

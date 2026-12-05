@@ -1,4 +1,4 @@
-import { NOAH_CLOUD_LIMITS, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudListYen, noahCloudUsageOf } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_LIMITS, NOAH_EVE_ADVICE_PURPOSE, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_THINKING_DIRECT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudListYen, noahCloudUsageOf } from './noah-cloud-contract.ts';
 import type { NoahRemoteExecution } from './noah-remote-work.ts';
 
 export type NoahWorkUsageReceipt = {
@@ -114,7 +114,11 @@ export async function noahCloudRecordedToolCalls(remote: NoahRemoteExecution): P
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     if (bytes.length !== file.bytes || await noahCloudDigest(text) !== file.sha256) return null;
     const record = JSON.parse(text);
-    const runtime = ['time', 'boss', 'hermes'].includes(cloud.profile) ? 'official-python-workers' : 'official-mcp-workers';
+    const direct = cloud.runtimePurpose === NOAH_THINKING_DIRECT_PURPOSE;
+    const runtime = direct ? 'official-sequential-thinking-direct'
+      : ['time', 'boss', 'hermes'].includes(cloud.profile) ? 'official-python-workers' : 'official-mcp-workers';
+    if (direct && (cloud.profile !== 'thinking' || remote.modelCalls !== 0 || cloud.reportedModelCalls !== 0
+      || cloud.usage?.inputTokens !== 0 || cloud.usage?.outputTokens !== 0 || cloud.usage?.neurons !== 0)) return null;
     if (!record || record.profile !== cloud.profile || record.version !== cloud.version
       || !digest.test(remote.digest) || record.distribution !== remote.digest || record.runtime !== runtime) return null;
     const operations: unknown = record.operations;
@@ -122,6 +126,7 @@ export async function noahCloudRecordedToolCalls(remote: NoahRemoteExecution): P
       || !operations.every(op => op && typeof op.name === 'string' && op.name.length > 0 && op.name.length <= 128
         && typeof op.ok === 'boolean' && typeof op.inputSha256 === 'string' && digest.test(op.inputSha256)
         && typeof op.resultSha256 === 'string' && digest.test(op.resultSha256)) || !operations.some(op => op.ok)) return null;
+    if (direct && (remote.toolCalls !== operations.length || operations.some(op => op.name !== 'sequentialthinking' || !op.ok))) return null;
     return operations.length;
   } catch {
     return null;
