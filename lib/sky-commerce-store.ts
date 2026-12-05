@@ -119,6 +119,17 @@ export function skyCommerceStore(db: Database) {
       return db.prepare('SELECT created_at AS createdAt FROM sky_commerce_events WHERE id = ?')
         .bind(`refund-request:${orderId}`).first<{ createdAt: number }>();
     },
+    async connectionDecision(orderId: string) {
+      const row = await db.prepare('SELECT status FROM sky_commerce_events WHERE id = ? AND order_id = ?')
+        .bind(`akira-connect:${orderId}`, orderId).first<{ status: 'pending' | 'failed' }>();
+      return row?.status === 'pending' ? 'connected' : row?.status === 'failed' ? 'declined' : null;
+    },
+    async decideConnection(orderId: string, connected: boolean) {
+      // One decision owns both the capture and cancellation paths across retries.
+      await db.prepare('INSERT OR IGNORE INTO sky_commerce_events (id,order_id,status,created_at) VALUES (?,?,?,?)')
+        .bind(`akira-connect:${orderId}`, orderId, connected ? 'pending' : 'failed', Date.now()).run();
+      return this.connectionDecision(orderId);
+    },
     async record(order: CommerceOrder, status: CommerceStatus, eventId: string, paymentIntentId: string | null, receiptUrl: string | null, refundedMinor = order.refundedMinor) {
       // The order is also the entitlement: only paid + a still-reviewed package grants access.
       // Success is monotonic; late success cannot undo a refund or a dispute.

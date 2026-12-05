@@ -45,6 +45,8 @@ export interface StripePaymentIntent {
   id: string;
   amount?: number;
   amount_received?: number;
+  amount_capturable?: number;
+  capture_method?: string;
   currency?: string;
   status?: string;
   livemode?: boolean;
@@ -88,9 +90,11 @@ export type SkyStripeOrder = {
   currency: string;
   commissionMinor: number;
   accountId: string;
+  connectBeforeCapture?: boolean;
 };
 
 export const SKY_STRIPE_API_VERSION = '2026-08-26.dahlia';
+const CONNECT_API_VERSION = '2026-11-18.endive';
 const STRIPE_API_ORIGIN = 'https://api.stripe.com';
 const REQUEST_TIMEOUT_MS = 15_000;
 const CONFIG_ERROR = '決済の接続設定が完了していません。';
@@ -190,25 +194,26 @@ export function skyStripe(
   async function request<T extends object>(
     path: string,
     method: 'GET' | 'POST',
-    parameters: Record<string, string> = {},
+    parameters: Record<string, unknown> = {},
     idempotencyKey?: string,
   ): Promise<T> {
-    const fields = new URLSearchParams(parameters);
     const url = new URL(path, STRIPE_API_ORIGIN);
+    const v2 = url.pathname.startsWith('/v2/');
+    const fields = new URLSearchParams(Object.entries(parameters).map(([key, value]) => [key, String(value)]));
     if (method === 'GET') url.search = fields.toString();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${validated.secretKey}`,
-      'Stripe-Version': SKY_STRIPE_API_VERSION,
+      'Stripe-Version': v2 ? CONNECT_API_VERSION : SKY_STRIPE_API_VERSION,
     };
     if (idempotencyKey !== undefined)
       headers['Idempotency-Key'] = validateIdempotencyKey(idempotencyKey);
     if (method === 'POST')
-      headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      headers['Content-Type'] = v2 ? 'application/json' : 'application/x-www-form-urlencoded';
     try {
       const response = await fetcher(url.href, {
         method,
         headers,
-        body: method === 'POST' ? fields.toString() : undefined,
+        body: method === 'POST' ? (v2 ? JSON.stringify(parameters) : fields.toString()) : undefined,
         // Workers implements manual/follow only. Non-2xx responses below remain rejected.
         // Never follow a redirect carrying the payment credential.
         redirect: 'manual',
@@ -266,15 +271,25 @@ export function skyStripe(
   }
 
   return {
-    async createAccount(idempotencyKey: string): Promise<StripeAccount> {
+    async createAccount(idempotencyKey: string, contactEmail: string): Promise<StripeAccount> {
+      const platform = await request<{ country?: string }>('/v1/account', 'GET');
+      if (!platform.country || !/^[A-Z]{2}$/.test(platform.country)) throw new SkyPaymentError(CONFIG_ERROR, 503);
       return validateResultId(
         await request<StripeAccount>(
-          '/v1/accounts',
+          '/v2/core/accounts',
           'POST',
           {
-            'controller[fees][payer]': 'application',
-            'controller[losses][payments]': 'application',
-            'controller[stripe_dashboard][type]': 'express',
+            contact_email: contactEmail,
+            dashboard: 'express',
+            identity: { country: platform.country.toLowerCase() },
+            defaults: { responsibilities: {
+              fees_collector: validated.mode === 'test' ? 'stripe' : 'application',
+              losses_collector: validated.mode === 'test' ? 'stripe' : 'application',
+            } },
+            configuration: {
+              merchant: { capabilities: { card_payments: { requested: true } } },
+              recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+            },
           },
           validateIdempotencyKey(idempotencyKey),
         ),
@@ -337,7 +352,13 @@ export function skyStripe(
           'POST',
           {
             mode: 'payment',
-            'payment_method_types[0]': 'card',
+            integration_identifier: 'akira-market-fwynupqr',
+            ...(order.connectBeforeCapture ? {
+              'payment_intent_data[capture_method]': 'manual',
+              'payment_intent_data[metadata][akira_connect]': 'required',
+              'metadata[akira_connect]': 'required',
+              'adaptive_pricing[enabled]': 'false',
+            } : {}),
             'line_items[0][quantity]': '1',
             'line_items[0][price_data][currency]': order.currency,
             'line_items[0][price_data][unit_amount]': String(order.amountMinor),
@@ -364,6 +385,18 @@ export function skyStripe(
       );
       result.url = validateStripeRedirect(result.url, 'checkout.stripe.com');
       return result;
+    },
+    async capturePaymentIntent(id: string, orderId: string, amount: number) {
+      return validateResultId(await request<StripePaymentIntent>(
+        `/v1/payment_intents/${stripeId(id, 'pi')}/capture`, 'POST',
+        { amount_to_capture: String(amount) }, `akira-capture:${orderId}`,
+      ), 'pi');
+    },
+    async cancelPaymentIntent(id: string, orderId: string) {
+      return validateResultId(await request<StripePaymentIntent>(
+        `/v1/payment_intents/${stripeId(id, 'pi')}/cancel`, 'POST',
+        {}, `akira-cancel:${orderId}`,
+      ), 'pi');
     },
     async createCsvTrialCheckout(
       jobId: string,

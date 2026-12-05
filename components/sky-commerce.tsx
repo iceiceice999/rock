@@ -36,6 +36,8 @@ type Purchase = {
   termsUrl: string;
   refundPolicy: string;
   access: boolean;
+  connected?: boolean;
+  connectionFailed?: boolean;
   endpointUrl: string | null;
 };
 
@@ -115,7 +117,7 @@ function stripeUrl(value: string | null | undefined, kind: 'checkout' | 'onboard
   try {
     const url = new URL(value);
     const allowed = kind === 'checkout' ? ['checkout.stripe.com'] : kind === 'onboarding'
-      ? ['connect.stripe.com'] : ['pay.stripe.com', 'invoice.stripe.com', 'receipts.stripe.com'];
+      ? ['connect.stripe.com', 'accounts.stripe.com'] : ['pay.stripe.com', 'invoice.stripe.com', 'receipts.stripe.com'];
     return url.protocol === 'https:' && !url.port && !url.username && !url.password && allowed.includes(url.hostname) ? url.href : null;
   } catch {
     return null;
@@ -236,6 +238,8 @@ function OrderCard({ order, seller = false, busy = false, onRefresh, onRefund }:
       {seller && ['paid', 'partially_refunded', 'refund_pending'].includes(order.status) && onRefund && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefund}>{order.status === 'refund_pending' ? '返金手続きを再確認' : order.status === 'partially_refunded' ? '残額を返金する' : '返金する'}</button>}
     </div>
     {copyError && <p className={styles.error} role="alert">コピーできませんでした。接続先：<span className={styles.endpoint}>{order.endpointUrl}</span></p>}
+    {!seller && order.connected && <p className={styles.success}>Agentに自動接続し、決済を確定しました。</p>}
+    {!seller && order.connectionFailed && <p className={styles.notice}>Agentに接続できなかったため、仮売上を取り消しました。</p>}
     {!seller && order.status === 'paid' && !order.access && <p className={styles.notice}>購入済みですが、現在このツールの提供状況を確認しています。</p>}
     {!seller && order.access && <p className={styles.subtle}>{order.endpointUrl ? '購入済みです。対応環境と提供元の案内を確認して、siとの接続設定へ進んでください。' : '購入済みです。導入方法は提供元の利用条件・案内をご確認ください。'}</p>}
     {!seller && order.status === 'paid' && <EsimPurchaseSetup orderId={order.id} />}
@@ -394,6 +398,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
   const [actionError, setActionError] = useState<Error | null>(null);
   const [pending, setPending] = useState(false);
   const [selectedKey, setSelectedKey] = useState('');
+  const [sellerEmail, setSellerEmail] = useState('');
   const [refundOrder, setRefundOrder] = useState<Purchase | null>(null);
   const busy = useRef(false);
   const salePackages = data?.packages.filter((item) => item.installable && item.pricingModel === 'external_contract') || [];
@@ -406,7 +411,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     setPending(true);
     setActionError(null);
     try {
-      const result = await commerceRequest<{ url: string }>('seller', { action: 'onboard' });
+      const result = await commerceRequest<{ url: string }>('seller', { action: 'onboard', email: sellerEmail });
       const url = stripeUrl(result.url, 'onboarding');
       if (!url) throw new Error('受取先の登録画面を開けませんでした。再度お試しください。');
       window.location.assign(url);
@@ -437,7 +442,8 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
     {loading && !data && <output className={styles.loading}>販売設定を読み込んでいます…</output>}
     {data && <><TestMode mode={data.mode} />{!data.configured ? <NotConfigured /> : <>
       <section className={styles.panel} aria-labelledby="seller-account"><div className={styles.panelHeading}><div><h2 id="seller-account">売上の受取先</h2><p>{data.seller?.ready ? '登録済みです。ツールの販売を始められます。' : data.seller?.connected ? 'Stripeで登録を完了すると、売上を受け取れます。' : 'Stripeで本人情報と銀行口座を一度だけ登録します。'}</p></div>{data.seller?.ready && <span className={styles.status} data-status="paid"><Check size={13} /> 登録済み</span>}</div>
-        <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending} onClick={() => void onboard()}>{pending ? '準備中…' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
+        {!data.seller?.connected && <label className={styles.selectLabel}>Stripeに登録するメール<input type="email" autoComplete="email" maxLength={254} value={sellerEmail} onChange={event => setSellerEmail(event.target.value)} /></label>}
+        <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending || (!data.seller?.connected && !sellerEmail.trim())} onClick={() => void onboard()}>{pending ? '準備中…' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
       </section>
       <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>手数料 10%</span></div>
         {selected ? <><label className={styles.selectLabel}>ツールを選択<select value={selected.packageKey} onChange={(event) => setSelectedKey(event.target.value)}>{salePackages.map((item) => <option key={item.packageKey} value={item.packageKey}>{item.name}</option>)}</select></label>{selectedOffer && selectedOffer.currency.toLowerCase() !== 'jpy' ? <p className={styles.notice}>この商品の価格は{commerceAmount(selectedOffer.amountMinor, selectedOffer.currency)}です。この画面での価格設定は現在、日本円の販売に対応しています。</p> : <OfferEditor key={selected.packageKey} item={selected} offer={selectedOffer} ready={data.seller?.ready === true} onSave={refresh} />}</> : <div className={styles.noTools}><p>買い切り条件で登録した、審査済みのツールがここに表示されます。定額・従量プランは現在準備中です。</p><Link href="/noah/register" className={styles.secondary}>ツールを登録 <ArrowRight size={16} /></Link></div>}

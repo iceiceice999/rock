@@ -35,3 +35,10 @@ Stripe の sandbox で、分配付き（destination charge）の後確定が通�
 - **Stripeの実サンドボックス。** テストモードを確認してConnectをテスト環境で有効化した後、現行の受取先作成 `POST /v1/accounts` がこのサンドボックスで拒否され、StripeはAccounts v2を案内した。このため実Stripe Checkoutでの300円の支払い、実Webhook、実分配は未受入。
 - **残り。** Accounts v2での受取先登録と準備状況の確認、実サンドボックスのホスト型CheckoutとWebhook、購入者の利用権を接続先へ渡す経路。task 78の仮売上→接続確認→確定も今回の試験範囲外。
 - **検証の再開。** `node --experimental-strip-types --test tests/sky-commerce.test.mjs tests/noah-marketplace-unified.test.mjs`。ブラウザの証拠は作業時のGit外ディレクトリ `work/akira` に保存。テスト出品と注文はローカルの一時DBを使った。
+
+### 接続後確定の実装と検証
+
+- Accounts v2の受取先作成、審査済みMCP版への署名済み利用権、仮売上→MCP接続→確定・取消を実装した。
+- Chromeの390px・1280pxで、ローカルNoahホームの文字整形Agent、300円、購入履歴の「Agentに自動接続し、決済を確定しました」を確認。模擬決済で、接続の3リクエスト中は注文が未確定で、接続が成功した後に300円が確定。実際に動かしたローカルMCP Agentが文字整形を返した。テストでは接続失敗時の取消と、他人・未購入・返金済みの実行拒否も確認した。
+- 実Stripeサンドボックスでv2受取先の作成とStripe登録画面の表示を確認。テスト受取先の登録が未完了で分配権限が有効にならず、300円の実Checkout作成は `insufficient_capabilities_for_transfer`。実決済・実分配は登録完了後に受入する。
+- 検証コマンドは `node --experimental-strip-types --test tests/sky-stripe.test.mjs tests/sky-commerce.test.mjs tests/noah-marketplace-unified.test.mjs` と `npm run typecheck`、`npm run lint:product`、`npm run billing:check`、`npm run sky:check`。
