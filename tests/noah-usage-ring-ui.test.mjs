@@ -155,8 +155,9 @@ void test('the remaining-allowance section shows one card per allowance with wha
 
 void test('the section explains sign-in, errors, empty and partial states without inventing numbers', async () => {
   const signin = withSurface({ allowances: { status: 'signin' } }).mount('components/noah-allowance-overview.tsx');
-  assert.match(signin.text(), /サインインすると、残りの枠を確認できます。/);
-  assert.ok(signin.find('a').some((link) => link.props.href.startsWith('/signin-with-chatgpt?') && decodeURIComponent(link.props.href).includes('/noah/manage/cloud?view=usage#noah-allowances')));
+  // 2026-12-05: the sign-in entrance was replaced by the Noah eSIM entitlement (docs/structure/07).
+  assert.match(signin.text(), /利用できるeSIMで接続すると、残りの枠を確認できます。/);
+  assert.ok(signin.find('a').some((link) => link.props.href.startsWith('/noah/esim?') && decodeURIComponent(link.props.href).includes('/noah/manage/cloud?view=usage#noah-allowances')));
   let retried = 0;
   const failed = withSurface({ allowances: { status: 'error' }, reloadAllowances: () => { retried++; } }).mount('components/noah-allowance-overview.tsx');
   assert.ok(failed.find('div').some((node) => node.props.role === 'alert'));
@@ -184,7 +185,7 @@ void test('outside the shell the section reads the allowances itself, once, whil
   const signin = withSurface(null, { document: { visibilityState: 'visible', hidden: false }, fetch: async () => ({ status: 401, body: { error: 'x' } }) });
   const page2 = signin.mount('components/noah-allowance-overview.tsx');
   await page2.flush();
-  assert.match(page2.text(), /サインインすると/);
+  assert.match(page2.text(), /eSIMで接続すると/);
 });
 
 void test('a saved profile photo takes precedence over the companion in the account menu', async () => {

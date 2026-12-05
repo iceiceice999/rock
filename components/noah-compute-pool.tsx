@@ -153,7 +153,7 @@ export default function NoahComputePool() {
   const canTake = board.points.total < board.tank.needBelow && board.tank.stock >= board.tank.min && board.tank.withdrawnThisMonth < board.tank.monthlyCap;
 
   const joinTerms = <p className={base.note}>
-    {t('参加すると、')}<Link className={common.secondary} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
+    {t('参加すると、')}<Link className={styles.termsLink} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{t('に沿って、この端末の計算を貸します。いつでも止められます。')}
   </p>;
 
   return <section className={styles.pool} aria-labelledby="pool-title">

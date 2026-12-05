@@ -10,6 +10,15 @@ const rules = parseSharingRules(rulesDocument);
 
 const endpoint = '/api/noah/shared-compute/pool';
 const accountTimeoutMs = 20_000;
+// A device left alone overnight must come back by itself. After a phase that can clear
+// without the person (a network failure, a closed pool, a rest, a lost connection), the
+// board is read again at this interval, so the app shell sees `idle` and can start again.
+const recoveryIntervalMs = 60_000;
+const recoveryLimitMs = 3_600_000;
+// A status read can fail while the device keeps working. The session ends only after this
+// many reads in a row have failed; the work loop reports its own failures separately.
+const readFailureLimit = 3;
+const recoverable: readonly Phase[] = ['error', 'closed', 'rest', 'signedOut'];
 type Kind = 'browser' | 'android';
 type Device = { id: string; token: string };
 type Host = { id: string; active: boolean; kind: string; validTotal: number; quarantinedUntil: number | null };
@@ -155,8 +164,8 @@ export async function runPoolBrowser({
 export function createPoolEmbed(
   publish: (state: EmbedState) => void,
   search = location.search,
-  { online = () => navigator.onLine, storage, runtime }: {
-    online?: () => boolean; storage?: StorageAccess; runtime?: Runtime;
+  { online = () => navigator.onLine, storage, runtime, recoveryMs = recoveryIntervalMs }: {
+    online?: () => boolean; storage?: StorageAccess; runtime?: Runtime; recoveryMs?: number;
   } = {},
 ) {
   const lifetime = new AbortController();
@@ -180,6 +189,21 @@ export function createPoolEmbed(
     const changed = (Object.keys(next) as (keyof EmbedState)[]).some(key => next[key] !== state[key]);
     state = next;
     if (!lifetime.signal.aborted && (changed || force)) publish({ ...state });
+    scheduleRecovery();
+  }
+
+  let readFailures = 0;
+  let recovery: ReturnType<typeof setTimeout> | null = null;
+  function scheduleRecovery() {
+    if (recovery || lifetime.signal.aborted || !versionAllowed || !recoverable.includes(state.phase)) return;
+    const rest = state.phase === 'rest' ? state.restUntil - Date.now() + 1_000 : 0;
+    const timer = setTimeout(() => {
+      recovery = null;
+      void refresh().then(scheduleRecovery);
+    }, Math.min(Math.max(rest, recoveryMs), recoveryLimitMs));
+    // Node keeps a process alive for a pending timer; a page does not have `unref`.
+    (timer as { unref?: () => void }).unref?.();
+    recovery = timer;
   }
 
   let pendingRead: Promise<void> | null = null;
@@ -189,6 +213,7 @@ export function createPoolEmbed(
       lifetime.signal.throwIfAborted();
       const reply = await callBrowserPool<BoardReply>(null, null, lifetime.signal);
       lifetime.signal.throwIfAborted();
+      readFailures = 0;
       if (!reply.open || !reply.accepting) {
         board = null;
         activeId = undefined;
@@ -232,6 +257,8 @@ export function createPoolEmbed(
         activeId = undefined;
         session?.controller.abort();
         update('signedOut', { passedTotal: 0, passedToday: 0, earnedThisMonth: 0, balance: 0, restUntil: 0, activeLots: 0 });
+      } else if (session && !session.controller.signal.aborted && board && ++readFailures < readFailureLimit) {
+        // Keep the working session and the last board: one failed read is not a reason to stop.
       } else {
         board = null;
         session?.controller.abort();
@@ -328,6 +355,11 @@ export function createPoolEmbed(
 
   return {
     version: 1 as const, start, stop, state: () => ({ ...state }),
-    refresh, dispose: () => lifetime.abort(),
+    refresh,
+    dispose: () => {
+      lifetime.abort();
+      if (recovery) clearTimeout(recovery);
+      recovery = null;
+    },
   };
 }

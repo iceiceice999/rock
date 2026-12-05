@@ -12,6 +12,8 @@
 .detail { min-width: 0; width: 100%; }
 .detail summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--noah-theme-link); }
 .detail > p { margin: 8px 0; line-height: 1.6; }
+/* A link inside a sentence: it reads as text and keeps a 44px tap height. */
+.termsLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link); text-decoration: underline; text-underline-offset: 3px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 .code { display: inline-block; padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--noah-theme-line); font: 600 1.05rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; user-select: all; overflow-wrap: anywhere; }
 .command { margin: 0; padding: 12px; border-radius: 10px; border: 1px solid var(--noah-theme-line); overflow-x: auto; font: .85rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
