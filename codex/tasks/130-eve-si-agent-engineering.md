@@ -72,3 +72,13 @@ Eveの設計に用途を付け、自分用Agentの作成時に抽出・分類は
 Sites 332のソースは `e2219035bf90643f2a0e78a7689100a563a16816`、対応するGitHub mainは `4ed24877277decab4276e8f697790e7a25e17f2f`、両方のtreeは `b9529901f844d0e9d96c9a6c9f5035aa542180d9`。Sites配備 `appgdep_6b13afaae7b081918f1666e998dad6ce`、無料クラウドWorker版 `24e28dbe-4ac2-4d42-b3ad-f06d00dd3da3`。本番EveをChromeで開き、模擬Agentデータを使って本番配信の詳細画面でビルドモデルと手順を390px・1280pxで開けることを確認した。
 
 公開後に `npm run noah:prod:check -- https://avoado.si --out=/private/tmp/avokdo-eve-builder-prod` を実行。62経路を390px・1280pxと本人セッションの有無で測定し、はみ出し・44px未満の操作・画面エラー・404はすべて0。端末比較も通過。API確認は別機能の `/api/tools/license/claim` が匿名・ブラウザーの両方で503のため全体では未合格。
+
+## 2026-12-05 ホームのモデル接続と相談の再開
+
+[実装](https://github.com/iceiceice999/rock/commit/bb97365362)と[公開経路の修正](https://github.com/iceiceice999/rock/commit/967575f051)をmainに直接反映した。このMacで開いたNoahのホームでOllamaの「接続設定」からQwenを準備すると、Eveは用途に応じてビルド用の候補に加える。公開Webでは無料クラウドがAgentの手順を生成する。Eveの「設計を読み込む」から書き出しJSONの設計案を確認してビルドできる。
+
+Sites 340のソースは `a418437a3ec761779137032ff6728a09879cc539`、公開時のGitHub mainは `3b6b6e6d35f7a13567347a0e727eecb8addb086d`。両方のtreeは `8d5ff03d696dcfb8b1065f6c47dbb1be26b45814`、配備IDは `appgdep_6b13c129f2708191b7dcbcf04e04bbca`。Chromeで公開ホームのOllamaカードから設定に進み、Eveで設計の読み込みを開けることを確認した。390px・1280pxのブラウザー試験では、試験用の設計と応答を使い、読み込みからビルド結果の表示まで確認した。
+
+関連134試験・型検査・製品lint・本番用ビルドが通過した。MacのOllamaで架空の会議メモ抽出の設計からQwen 2.5 1.5Bで手順を実生成した。共有された本番URLでは元相談の履歴が表示されず、届いた添付はテキスト化されたAndroidソースZIPだった。本人の設計を使った本番のビルドは未実施。
+
+`npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/avokdo-eve-home-models-prod-final` で64経路を390px・1280pxとブラウザーセッションの有無で測定した。404、はみ出し、44px未満の操作、画面エラーはすべて0。端末比較、受入16項目、接続の一周は通過した。実行時点のAPI確認で `/api/tools/license/claim` が匿名とブラウザーの両方で503を返したため、全体の判定は未合格だった。

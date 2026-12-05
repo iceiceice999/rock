@@ -1394,3 +1394,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:docs/design\-validation/noah/noah\-connect\.test\.mjs)\z''']
 regexes = ['''\AA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6\z''']
+
+[[rules.allowlists]]
+description = "synthetic-handoff-fixture d16fcf4b85a3"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:scripts/test\-noah\-ios\-safari\-browser\.mjs)\z''']
+regexes = ['''\Aaf1\.synthetic\z''']

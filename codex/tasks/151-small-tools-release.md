@@ -36,3 +36,9 @@
 - 保存の道具（動画・音声・有料の物）。同じ中身の名前違い。中身の無い入口のページの大量生産（仕様書の 3 章）。
 - サーバーや AI が要る道具（決めた事の記録の 2 章の問 8）。
 - 値段を決める事（AGENTS.md §3。候補は月 300 円・US$2）。
+
+## 2026-12-05 本番503の切り分け
+
+- 入力のないライセンス受取は400（修正 `9e9099f363`）。本番のSites環境設定には `SMALL_TOOLS_STRIPE_KEY`、`SMALL_TOOLS_STRIPE_PRICES`、`SMALL_TOOLS_LICENSE_SECRET` が未登録。正しいセッションのライセンス発行には3項目が必要。
+- Sky決済の未知の操作は404、未対応のメソッドは405。発売前の表示は `configured: false` を維持する。実決済には未登録の `SKY_STRIPE_WEBHOOK_SECRET` が必要。
+- ローカル検証は `node --experimental-strip-types --test tests/noah-tool-license.test.mjs tests/sky-commerce.test.mjs`、`npm run sky:check`、`npm run billing:check`。模擬Stripeで検証し、実決済・返金の検証は未実施。

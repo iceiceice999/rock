@@ -1,6 +1,13 @@
 ## 2026-12-05
 
 - Noah: 仕事を取ってくる Agent（公開の募集 → 条件 → 提案の下書きで止める。応募・送信はしない）と、受けた仕事を人と端末に分けて回し、1 件ごとの貢献（検証を通った計算・人の工程・紹介・判断）を台帳に残す一周。端末の計算はみんなの計算（#208）の依頼として回し、受けて分けるのは会社で受けてよい根拠（task 156）がある売り場だけ。右上の「…」に「仕事・配給」（仕事に参加する・スマホで参加する・仕事と配給の記録）。配給への反映はしない。`lib/noah-work-share*.ts`・`drizzle/0069_noah_work_share.sql`・`docs/services/noah-work-share.md`（指示書 160 の 4.10、[PR #234](https://github.com/iceiceice999/rock/pull/234)）。
+- main の SPIDER / secrets を通るように戻した。ea1a4be7（iPhone の Safari とアプリの自動入力）の試験の台本 `scripts/test-noah-ios-safari-browser.mjs` にある作り物のつなぎの鍵 `af1.synthetic` を、その道と値の完全一致だけ許す決まりを `.github/spider/gitleaks.toml` と出所の記録に足し、`spider.yml` の決まりの ref をその commit に留め直した。あわせて、bb9736536 の後に main だけで落ちていた試験 2 つ（Ollama のモデルの「接続設定」の行き先、モデルの画面の content-type の確かめ）の期待と模擬の応答を、今の作りに合わせた（ToolKit の置き場所は main の 02f5d0cf4 が書いたので、この PR からは外した）（[PR #237](https://github.com/iceiceice999/rock/pull/237)）。
+- Sky決済APIで操作名とHTTPメソッドを先に確認し、未知の操作は404、未対応のメソッドは405を返す（mainへ直接反映）。ライセンス受取と実決済の接続設定はtask 151に記録。
+- デスクトップChromeの拡張機能メニューに追加できるNöahの名前と会社ロゴをChrome版に設定（task 157、mainへ直接反映）。
+- Noahのライセンス取得・確認APIで入力を接続設定より先に検証し、入力不足や形式不正にはHTTP 400を返す（task 151、mainへ直接反映）。
+- Noahホームの検索を「なにが ほしい？」に一本化し、ヘッダーの検索欄を削除（task 140、mainへ直接反映）。
+- Noahのクラウド管理の初期URLとメニューを「残りの枠」の同じURLへ統一（task 150、mainへ直接反映）。
+- NoahホームのOllamaカードから本番のモデル管理画面を開けるようにした（task 130、mainへ直接反映）。
 - NoahホームのOllamaで準備した対応モデルをEveのビルド候補に加え、書き出した相談JSONから設計案を開けるようにした（task 130、mainへ直接反映）。
 - みんなの計算: 寝ている間の参加を広げる案7つ（朝まで便・iPhoneのおやすみ時計・引き出しのスマホ・同意をプランと明細に・生活の時間の差・Macが自分で起きる・眠らない端末）を、設計の 7.8 と 13章の16〜21 に案として足した（`docs/noah/compute-pool-design.md`、main への直接反映）。
 - Noahの全画面ロードで花形ロゴを中央に揃え、オフライン画面の中央に「Nöah · オフラインです」を表示（task 100、mainへ直接反映）。Chromeの390px・1280pxで確認し、読み込み・オフライン関連10試験が成功。

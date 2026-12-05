@@ -9,6 +9,8 @@ void test('model screen: unfiltered mark, notice, and consent before preparing',
   const scope = 'owner-v1:' + 'a'.repeat(64);
   let consented = false;
   const posts = [];
+  // bb9736536 から、モデルの画面は応答が JSON か（content-type）を確かめる。このMacの Noah の API と同じく JSON の印を付ける。
+  const json = { 'content-type': 'application/json' };
   const row = (m) => ({ ...m, prepared: false, sourceAvailable: false, state: 'absent', message: '', connections: 0, references: [],
     consented: m.unfiltered ? consented : true });
   const ui = screen({
@@ -22,9 +24,9 @@ void test('model screen: unfiltered mark, notice, and consent before preparing',
       if (request.method === 'POST') {
         posts.push(request.body);
         consented ||= request.body.consent === catalog.NOAH_UNFILTERED_CONSENT;
-        return { status: 202, body: { ownerScope: scope, accepted: true } };
+        return { status: 202, headers: json, body: { ownerScope: scope, accepted: true } };
       }
-      return { body: { ownerScope: scope, models: [row(catalog.NOAH_MODELS[0]), row(unfiltered)] } };
+      return { headers: json, body: { ownerScope: scope, models: [row(catalog.NOAH_MODELS[0]), row(unfiltered)] } };
     },
   });
   const view = ui.mount('components/noah-models.tsx');
