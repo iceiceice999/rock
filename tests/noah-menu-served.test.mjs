@@ -55,10 +55,11 @@ void test('old work links keep their filters and send activity to cloud manageme
   assert.equal(mainPageStatus('/noah/manage/work'), 200);
 });
 
-void test('removed store views redirect to the profile, cloud activity or the same Eve chat', () => {
+void test('authored agents stay in store management and retired views still route to activity and Eve', () => {
   const ids = noahManagementGroups.find(group => group.id === 'store').items.map(([id]) => id);
-  for (const view of ['agents', 'activity', 'engineering']) assert.ok(!ids.includes(view));
-  assert.equal(legacyStoreManagementHref({ view: 'agents' }), '/aries#profile-agents-title');
+  assert.equal(ids[0], 'agents');
+  for (const view of ['activity', 'engineering']) assert.ok(!ids.includes(view));
+  assert.equal(legacyStoreManagementHref({ view: 'agents' }), null);
   assert.equal(legacyStoreManagementHref({ view: 'activity' }), '/noah/manage/cloud#active-work');
   const eveChat = '43896007-c469-4938-b054-5d7a94e48744';
   assert.equal(legacyStoreManagementHref({ view: 'engineering', eveChat, lang: 'en' }),

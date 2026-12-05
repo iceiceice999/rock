@@ -4,6 +4,7 @@ export const noahManagementGroups = [
   {
     id: 'store', label: 'Agent管理', Icon: Bot,
     items: [
+      ['agents', '自分のAgent'],
       ['saved', '保存したもの'],
       ['publish', 'ストアに載せる'],
       ['outbox', '送信履歴'],
@@ -18,6 +19,7 @@ export const noahManagementGroups = [
       ['settings', 'クラウドの設定'],
       ['esim', 'eSIM専用クラウド（準備中）'],
       ['status', '専用クラウドの接続状況を確認'],
+      ['profile', 'プロフィール'],
     ],
   },
   {

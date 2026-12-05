@@ -9,15 +9,16 @@ import { NoahPinMotion } from './noah-art-motion';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
-export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', shared = false, children }: {
-  displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; children?: ReactNode;
+export function NoahProfileHero({ displayName, avatar, homeHref = '/noah', shared = false, embedded = false, children }: {
+  displayName?: string; avatar?: string; homeHref?: string; shared?: boolean; embedded?: boolean; children?: ReactNode;
 }) {
   const { t } = useNoahLocale();
+  const Heading = embedded ? 'h2' : 'h1';
   return <header className={styles.profileHeader} data-noah-portfolio-hero>
     <Link className={styles.homeLink} href={homeHref} aria-label={t('ホーム')}>
       <Image src="/brand/noah-icon-v2.png" width={28} height={28} alt="" unoptimized />
     </Link>
-    <h1 className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></h1>
+    <Heading className={styles.profileTitle}><span className={styles.visuallyHidden}>{t('プロフィール')}</span><span aria-hidden="true">PORTFOLIO</span></Heading>
     <div className={styles.avatar} data-portrait={avatar ? '' : undefined} aria-hidden="true">
       {avatar ? (
         /* oxlint-disable-next-line next/no-img-element -- Saved profile photos are bounded JPEG data URLs. */

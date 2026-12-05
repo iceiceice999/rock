@@ -7,6 +7,7 @@ import { noahManagementGroups, type NoahManagementView } from '@/components/noah
 import NoahManagementPage from '@/components/noah-management-page';
 import NoahWorkPage from '@/components/noah-work-page';
 import NoahSaved from '@/components/noah-saved';
+import NoahLibrary from '@/components/noah-library';
 import NoahEngineering from '@/components/noah-engineering';
 import NoahOutbox from '@/components/noah-outbox';
 import NoahFirstEarning from '@/components/noah-first-earning';
@@ -22,7 +23,7 @@ import SkyConnectedRuntime from '@/components/sky-connected-runtime';
 import SkyNetwork from '@/components/sky-network';
 import { RockstarDeviceAuthorization } from '@/components/rockstar-device-authorization';
 import NoahRegistrationBrowser from '@/components/noah-registration-browser';
-import { NoahProfileRegistrationSettings } from '@/components/noah-profile';
+import NoahProfile, { NoahProfileRegistrationSettings } from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
 
 type Props = {
@@ -39,6 +40,7 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>) {
 function managementPanel(view: NoahManagementView, query: NoahPageParams) {
   const value = (key: string) => typeof query[key] === 'string' ? query[key] : undefined;
   switch (view) {
+    case 'agents': return <NoahLibrary embedded />;
     case 'saved': return <NoahSaved params={query} management />;
     case 'revenue': return <NoahRevenuePack />;
     case 'publish': {
@@ -67,6 +69,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
         </NoahUsageDashboard>
       </>;
     }
+    case 'profile': return <NoahProfile />;
     case 'settings': return <FreeCloudSettings />;
     case 'esim': return <EsimCatalogPage />;
     case 'status': return <NoahCloudConnectionStatus />;

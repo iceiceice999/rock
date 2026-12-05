@@ -22,7 +22,6 @@ export function legacyWorkManagementHref(params: NoahPageParams) {
 }
 
 export function legacyStoreManagementHref(params: NoahPageParams) {
-  if (params.view === 'agents') return '/aries#profile-agents-title';
   if (params.view === 'activity') return cloudActivityHref(params);
   if (params.view === 'engineering') return '/noah/engineering' + legacyManagementQuery(params);
   return null;

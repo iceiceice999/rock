@@ -8,6 +8,7 @@ import { profilePublishedAgents, type ProfileAgent } from '@/lib/noah-profile-ag
 import { noahPublicationAgentId } from '@/lib/noah-publication-form';
 import type { StoredSkyToolPackage } from '@/lib/sky-tool-package-store';
 import { NoahProfileAgentGrid } from './noah-profile-portfolio';
+import { useNoahProfile } from './use-noah-profile';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
 
@@ -41,7 +42,12 @@ async function loadAgents(ownerScope: string, browserOwned: boolean, signal: Abo
   ];
 }
 
-export default function NoahProfileAgents({ ownerScope, browserOwned = false }: { ownerScope: string; browserOwned?: boolean }) {
+export default function NoahProfileAgents() {
+  const { profile } = useNoahProfile();
+  return profile ? <AuthoredAgents key={profile.ownerScope} ownerScope={profile.ownerScope} browserOwned={profile.browserOwned} /> : null;
+}
+
+function AuthoredAgents({ ownerScope, browserOwned = false }: { ownerScope: string; browserOwned?: boolean }) {
   const { t } = useNoahLocale();
   const [agents, setAgents] = useState<ProfileAgent[] | null>(null);
   const [error, setError] = useState(false);
