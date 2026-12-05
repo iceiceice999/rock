@@ -1,4 +1,5 @@
 ## 2026-12-05
+- Noah Communityの先頭をスワイプできる公開Agentのカルーセルにし、Agent画像の重なりとブログ目次のタップ領域を修正（task 175、mainへ直接反映）。
 
 - Noah のパッケージを動かす（task 126 の 3.3）: パッケージの中の「頼む」1 回で、Noah の頼む流れを役割の順に回し、前の工程の成果（最初の URL・同じ名前の ID・文）を次の入力にする。確かめが要る道具・つないでいない Agent・取り出せない入力では止まって知らせ、同じ Agent を 2 回まで試してから、カードに書いた次の候補へ替える。途中で止まっても工程ごとの成果は残る（`lib/noah-package-run.ts`・`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、[spec-110 の 21 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
 - Noah のホームの最初の列（task 126 の 3.2）: 棚に載ったパッケージを 1 列で並べ（PC は単発の一覧の上、スマホは本人の表紙の格子の最初のまとまりの後）、カードに中の Agent のアイコンを役割の順で出した。パッケージを押すと、役割ごとの Agent と順番・あなたが押す所・各 Agent へ送る物が見える。棚が誰にでも開いている時だけ出し、閉じている間はホームが棚を読まない（`components/noah-package-row.tsx`・`components/noah-package-page.tsx`、[spec-110 の 20 章](docs/noah/spec-110-shelf.md)、PR 番号は作成後に記入）。
