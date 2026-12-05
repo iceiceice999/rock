@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Noah 自動入力（試作）",
+  "short_name": "Noah 自動入力",
+  "version": "0.1.0",
+  "description": "登録情報を、いろいろなサイトの入力欄へ 1 回の操作で入れます。開発中の試作です。",
+  "action": { "default_title": "Noah 自動入力", "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    { "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "permissions": ["storage"],
+  "host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+}
