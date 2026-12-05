@@ -40,20 +40,20 @@ function message(value: unknown) {
   };
   return messages[code] || (code.includes('CHALLENGE') ? '確認が期限切れか、使用済みです。最初からやり直してください。' : '認証を完了できませんでした。入力と通信状態を確認してお試しください。');
 }
-export default function RockstarAccount({ service = 'os' }: { service?: 'os' | 'noah' } = {}) {
+export default function RockstarAccount({ service = 'os', nativeOnly = false }: { service?: 'os' | 'noah'; nativeOnly?: boolean } = {}) {
   const {t}=useNoahLocale();
 
   const params = useSearchParams();
   const query = params.toString();
   const noah = service === 'noah';
-  const accountOnly = noah && params.get('accountOnly') === '1';
+  const accountOnly = noah && (nativeOnly || params.get('accountOnly') === '1');
   const accessEndpoint = accountOnly ? '/api/os/access?accountOnly=1' : '/api/os/access';
   const returnNavigation = noah ? { href: noahReturnPath(params.get('returnTo') ?? '/noah/profile'), label: 'Noahへ戻る' } : accountReturnNavigation(query);
   const accountPath = accountOnly ? noahAccountLoginHref(returnNavigation.href) : noah ? `/noah/account?${new URLSearchParams({ returnTo: returnNavigation.href })}` : '/account';
   const [access, setAccess] = useState<Access | null>(null);
   const [mode, setMode] = useState<Mode>(noah || params.get('mode') === 'login' ? 'login' : 'signup');
   const [kind, setKind] = useState<Kind>('password');
-  const [choosing, setChoosing] = useState(noah && params.get('mode') !== 'login');
+  const [choosing, setChoosing] = useState(noah && !nativeOnly && params.get('mode') !== 'login');
   const [handle, setHandle] = useState('');
   const [secret, setSecret] = useState('');
   const [confirmation, setConfirmation] = useState('');

@@ -23,5 +23,5 @@ export function noahAccountHref(returnTo = '/noah'): string {
 
 export function noahAccountLoginHref(returnTo: string): string {
   const params = new URLSearchParams({ mode: 'login', accountOnly: '1', returnTo: noahReturnPath(returnTo) });
-  return `/noah/account?${params}`;
+  return `/noah/account/login?${params}`;
 }
