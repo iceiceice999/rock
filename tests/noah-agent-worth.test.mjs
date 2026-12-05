@@ -120,6 +120,12 @@ void test('能力値は 6 つ。理論値は、部品の実績から出る上限
   assert.equal(noahTheory([{}, {}]), null, '実績のある部品が 1 つも無い時は、理論値を出さない');
   // 記録が無い個体は、全部 0 点で、値は「無し」。
   for (const stat of noahStats(NOAH_RECORD_EMPTY)) { assert.equal(stat.value, null); assert.equal(stat.score, 0); assert.equal(stat.theory, null); }
+  // 時間・費用・手間の記録が無い（null）時は、合格した回があっても、値も点数も出さない（0 分・0 円として満点にしない）。
+  const unmeasured = Object.fromEntries(noahStats(record({ runs: 10, accepted: 10 })).map((stat) => [stat.id, stat]));
+  for (const id of ['fast', 'cheap', 'hands']) { assert.equal(unmeasured[id].value, null, id); assert.equal(unmeasured[id].score, 0, id); }
+  near(unmeasured.sure.score, 100 * (10 / (10 + 1.28 * 1.28)), 1e-9, 'たしかさは出る');
+  // 0 と書いた時は、「0 円だった」の意味（満点）。
+  assert.equal(Object.fromEntries(noahStats(record({ runs: 10, accepted: 10, costYen: 0 })).map((stat) => [stat.id, stat])).cheap.score, 100);
 });
 
 void test('飾りは、確かめられた実績だけで決まる。なぜその飾りかを、文で返す', () => {
@@ -259,12 +265,18 @@ void test('試算の評価額: 月の見込み × 12 × 年数。根拠の文と
   // (i) 買い手が 1 人だけ → 年数は半分。
   const oneBuyer = noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 1 });
   near(oneBuyer.years, 1.15, 1e-9);
+  // (k) 買い手の内訳の記録が無い（null）→ 買い手が 1 人の場合として数える。年数 2.3 × 0.5 = 1.15 → 100,000 × 12 × 1.15 = 1,380,000 → 1,400,000。
+  const unknownBuyer = noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: null });
+  near(unknownBuyer.years, 1.15, 1e-9);
+  assert.equal(unknownBuyer.midYen, 1_400_000);
+  assert.ok(unknownBuyer.notes.some((note) => note.includes('一番大きい買い手 記録なし（1 人として数える）')));
+  assert.ok(steady.notes.some((note) => note.includes('一番大きい買い手 0 %')));
   // 年数は、いつも 1.1〜2.6 の間。
-  for (const sample of [steady, born, young, mixed, swing, falling, long, oneBuyer]) assert.ok(sample.years >= NOAH_WORTH_RULES.value.minYears - 1e-9 && sample.years <= NOAH_WORTH_RULES.value.maxYears + 1e-9 && sample.lowYen <= sample.midYen && sample.midYen <= sample.highYen);
+  for (const sample of [steady, born, young, mixed, swing, falling, long, oneBuyer, unknownBuyer]) assert.ok(sample.years >= NOAH_WORTH_RULES.value.minYears - 1e-9 && sample.years <= NOAH_WORTH_RULES.value.maxYears + 1e-9 && sample.lowYen <= sample.midYen && sample.midYen <= sample.highYen);
 });
 
 void test('まとめ: 記録に誤りがあれば、何も数えない。同じ記録からは、同じ答え', () => {
-  const good = record({ runs: 30, accepted: 27, minutes: 270, costYen: 2700, ownerMinutes: 54, users: 12, returning: 9, monthlyNetYen: Array(12).fill(100_000) });
+  const good = record({ runs: 30, accepted: 27, minutes: 270, costYen: 2700, ownerMinutes: 54, users: 12, returning: 9, monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 0 });
   const context = { steps: [{ sure: 0.95, minutes: 4, costYen: 40 }, { sure: 0.98, minutes: 3, costYen: 30, ownerMinutes: 1 }], parents: [{ share: 0.5, medal: 2, expectedMonthlyYen: 80_000 }, { share: 0.5, medal: 1, expectedMonthlyYen: 20_000 }], rarityTop: 0.03 };
   const worth = noahWorth(good, context);
   assert.deepEqual(worth.problems, []);
@@ -286,5 +298,7 @@ void test('まとめ: 記録に誤りがあれば、何も数えない。同じ�
   assert.equal(noahRecordProblems(record({ users: 1, returning: 2 })).length, 1);
   assert.equal(noahRecordProblems(record({ ratingCount: 2, ratingSum: 11 })).length, 1);
   assert.equal(noahRecordProblems(record({ topBuyerShare: 1.5 })).length, 1);
+  assert.equal(noahRecordProblems(record({ minutes: -1 })).length, 1);
+  assert.deepEqual(noahRecordProblems(record({ minutes: null, costYen: null, ownerMinutes: null, topBuyerShare: null })), []);
   assert.equal(noahRecordProblems(record({ paperDailyReturns: [-1] })).length, 1);
 });

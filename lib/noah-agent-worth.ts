@@ -74,8 +74,8 @@ export type NoahRecord = {
   kind: NoahOutcomeKind;
   /** 動いた回数と、そのうち Jev が合格にした回数。 */
   runs: number; accepted: number;
-  /** 合格した回の合計: かかった時間（分）、費用（円）、本人の手間（分）。 */
-  minutes: number; costYen: number; ownerMinutes: number;
+  /** 合格した回の合計: かかった時間（分）、費用（円）、本人の手間（分）。記録が無い物は null（0 と書かない。0 は「0 分・0 円だった」の意味になる）。 */
+  minutes: number | null; costYen: number | null; ownerMinutes: number | null;
   /** 使った人の数と、30 日のうちにまた使った人の数。 */
   users: number; returning: number;
   /** 使った人のうち、王冠（1 人 1 票の評価。lib/noah-feedback.ts）を付けている人の数。使っていない人の王冠は、数えない。 */
@@ -86,11 +86,11 @@ export type NoahRecord = {
   ratingSum: number; ratingCount: number;
   /** 検証売買の、日ごとの成績（割合。0.01 = 1 %。古い順）。 */
   paperDailyReturns: readonly number[];
-  /** 一番大きい買い手 1 人が占める、入金の割合（0〜1）。 */
-  topBuyerShare: number;
+  /** 一番大きい買い手 1 人が占める、入金の割合（0〜1）。買い手の内訳の記録が無い時は null（評価額は、買い手が 1 人の場合として数える）。 */
+  topBuyerShare: number | null;
 };
 /** 何も記録が無い個体。 */
-export const NOAH_RECORD_EMPTY: NoahRecord = Object.freeze({ kind: 'net', runs: 0, accepted: 0, minutes: 0, costYen: 0, ownerMinutes: 0, users: 0, returning: 0, endorsed: 0, monthlyNetYen: Object.freeze([]), ratingSum: 0, ratingCount: 0, paperDailyReturns: Object.freeze([]), topBuyerShare: 0 });
+export const NOAH_RECORD_EMPTY: NoahRecord = Object.freeze({ kind: 'net', runs: 0, accepted: 0, minutes: null, costYen: null, ownerMinutes: null, users: 0, returning: 0, endorsed: 0, monthlyNetYen: Object.freeze([]), ratingSum: 0, ratingCount: 0, paperDailyReturns: Object.freeze([]), topBuyerShare: null });
 
 /** 記録の誤り（無ければ空）。誤りのある記録は、数えない。 */
 export function noahRecordProblems(record: NoahRecord): string[] {
@@ -98,13 +98,13 @@ export function noahRecordProblems(record: NoahRecord): string[] {
   const count = (value: number) => Number.isSafeInteger(value) && value >= 0;
   if (!(record.kind in NOAH_OUTCOME_LABELS)) problems.push('成果の種類が違います。');
   if (!count(record.runs) || !count(record.accepted) || record.accepted > record.runs) problems.push('合格した回数は、動いた回数より多くできません。');
-  if (![record.minutes, record.costYen, record.ownerMinutes].every((value) => Number.isFinite(value) && value >= 0)) problems.push('時間・費用・手間は、0 以上の数です。');
+  if (![record.minutes, record.costYen, record.ownerMinutes].every((value) => value === null || (Number.isFinite(value) && value >= 0))) problems.push('時間・費用・手間は、0 以上の数です（記録が無い時は null）。');
   if (!count(record.users) || !count(record.returning) || record.returning > record.users) problems.push('また使った人の数は、使った人の数より多くできません。');
   if (!count(record.endorsed) || record.endorsed > record.users) problems.push('王冠を付けた人の数は、使った人の数より多くできません。');
   if (record.monthlyNetYen.length > 240 || !record.monthlyNetYen.every((value) => Number.isFinite(value))) problems.push('月ごとの純収入は、240 か月までの数です。');
   if (!count(record.ratingCount) || !Number.isFinite(record.ratingSum) || record.ratingSum < record.ratingCount || record.ratingSum > record.ratingCount * 5) problems.push('評価の合計は、件数 × 1 〜 件数 × 5 の間です。');
   if (record.paperDailyReturns.length > 5000 || !record.paperDailyReturns.every((value) => Number.isFinite(value) && value > -1)) problems.push('検証売買の成績は、5000 日までの、-100 % より大きい数です。');
-  if (!(record.topBuyerShare >= 0 && record.topBuyerShare <= 1)) problems.push('買い手の偏りは、0〜1 です。');
+  if (record.topBuyerShare !== null && !(record.topBuyerShare >= 0 && record.topBuyerShare <= 1)) problems.push('買い手の偏りは、0〜1 です（記録が無い時は null）。');
   return problems;
 }
 
@@ -236,7 +236,8 @@ export type NoahStat = {
 /** 能力値（6 つ）。steps は、工程ごとの部品の実績（理論値を出す時だけ要る）。 */
 export function noahStats(record: NoahRecord, steps: readonly NoahStepRecord[] = [], rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahStat[] {
   const outcome = noahOutcome(record, rules), theory = noahTheory(steps);
-  const per = (total: number) => (record.accepted > 0 ? total / record.accepted : null);
+  // 記録が無い物（null）は、値も点数も出さない（0 分・0 円として、満点にしない）。
+  const per = (total: number | null) => (total !== null && record.accepted > 0 ? total / record.accepted : null);
   const inverse = (value: number | null, half: number) => (value === null ? 0 : 100 / (1 + value / half));
   const minutes = per(record.minutes), cost = per(record.costYen), hands = per(record.ownerMinutes);
   return [
@@ -383,7 +384,9 @@ export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuy
 
   // 年数（利回りの逆数）。
   const swing = own > 0 && recent.length >= 3 ? Math.min(1, swingYen / own) : 0;
-  const oneBuyer = clamp(record.topBuyerShare, 0, 1);
+  // 買い手の内訳の記録が無い時は、買い手が 1 人の場合として数える（分からない危なさを、無い事にしない）。
+  const buyerKnown = record.topBuyerShare !== null;
+  const oneBuyer = buyerKnown ? clamp(record.topBuyerShare ?? 1, 0, 1) : 1;
   const before = months >= 6 ? mean(record.monthlyNetYen.slice(-6, -3)) : 0, after = months >= 6 ? mean(record.monthlyNetYen.slice(-3)) : 0;
   const decline = before > 0 && after < before ? Math.min(1, (before - after) / before) : 0;
   const steady = months >= rule.steady.months && swing <= rule.steady.swing && oneBuyer <= rule.steady.oneBuyer && decline === 0 ? rule.steady.years : 0;
@@ -398,7 +401,7 @@ export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuy
     months > 0 ? `自分の実績: 直近 ${recent.length} か月の、確かめられた入金 − 費用の平均は、月 ${yen(own)}（記録は ${months} か月）。` : '自分の実績: まだ無い。',
     ...(fromParents > 0 && trust < 1 ? [`親の実績からの見込み: 月 ${yen(fromParents)}（血の割合で平均）。その ${Math.round(rule.inherit * 100)} % だけを数える。`] : []),
     `自分の実績を信じる重さ: ${Math.round(trust * 100)} %（記録が ${rule.fullMonths} か月たまると 100 %）。合わせた見込みは、月 ${yen(expected)}。`,
-    `年数: ${Math.round(years * 100) / 100} 年（基本 ${rule.years} 年。月ごとのゆれ ${Math.round(swing * 100)} %・一番大きい買い手 ${Math.round(oneBuyer * 100)} %・直近の下がり ${Math.round(decline * 100)} %${steady ? '・長く安定した記録の上乗せあり' : ''}）。利回りにすると、年 ${Math.round(100 / years)} %。`,
+    `年数: ${Math.round(years * 100) / 100} 年（基本 ${rule.years} 年。月ごとのゆれ ${Math.round(swing * 100)} %・一番大きい買い手 ${buyerKnown ? `${Math.round(oneBuyer * 100)} %` : '記録なし（1 人として数える）'}・直近の下がり ${Math.round(decline * 100)} %${steady ? '・長く安定した記録の上乗せあり' : ''}）。利回りにすると、年 ${Math.round(100 / years)} %。`,
     `試算の評価額 = 月の見込み × 12 × 年数 = ${yen(round2(mid))}（幅 ${yen(round2(low))} 〜 ${yen(round2(high))}）。実際の値段は、売る人と買う人が決める。`,
   ];
   return { ok: true, reason: null, basis, months, ownMonthlyYen: own, pedigreeMonthlyYen: fromParents, expectedMonthlyYen: expected, trust, years, yieldRate: 1 / years, lowYen: round2(low), midYen: round2(mid), highYen: round2(high), notes };
