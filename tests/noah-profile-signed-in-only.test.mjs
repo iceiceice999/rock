@@ -83,7 +83,7 @@ async function profileScreen(f) {
     if (r.url.startsWith('/api/noah/registration')) return { body: { providers: [] } };
     throw Error('Unexpected request');
   } });
-  const page = ui.mount('components/noah-profile.tsx'); await page.flush();
+  const page = ui.mount('components/noah-profile.tsx#NoahProfileRegistrationSettings'); await page.flush();
   return page;
 }
 

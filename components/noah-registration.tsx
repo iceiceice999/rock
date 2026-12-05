@@ -1,5 +1,6 @@
 'use client';
 import { noahSignInHref } from '@/lib/noah-navigation';
+import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import { useEffect, useRef, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
@@ -151,7 +152,7 @@ export default function NoahRegistration({ agentId,onReturn }: { agentId: string
     const autofill = profileField(field.profileField) ? NOAH_PROFILE_FIELDS[field.profileField].autocomplete : field.type === 'email' ? 'email' : field.type === 'password' ? 'new-password' : 'off';
     return <div className={styles.fieldRow} key={field.key}><label>
       <span>{t(field.label)}{field.required ? <span className={styles.required}>{t('必須')}</span> : null}</span>
-      {field.type === 'file' ? <Link href="/noah/profile">{t('書類を追加')} →</Link> : <input
+      {field.type === 'file' ? <Link href={NOAH_PROFILE_DATA_HREF}>{t('書類を追加')} →</Link> : <input
         type={field.type === 'text' && field.profileField === 'phone' ? 'tel' : field.type} name={field.key} id={`noah-registration-${field.key}`} required={field.required} maxLength={field.maxLength}
         value={values[field.key] ?? ''} disabled={busy} autoCapitalize={field.type === 'email' ? 'none' : undefined}
         autoComplete={autofill}
@@ -202,7 +203,7 @@ export default function NoahRegistration({ agentId,onReturn }: { agentId: string
         {canSave && <div className={styles.reuseBanner}>
           <div><strong>{t('次のAgentでも、この情報を使う')}</strong><p>{t(saveNext ? '新しい入力をNoahに暗号化して保存します。' : '新しい入力は、今回の送信だけに使います。')}</p></div>
           <button type="button" role="switch" aria-checked={saveNext} aria-label={t('新しい入力を保存して再利用')} className={styles.saveSwitch} disabled={busy} onClick={()=>setSaveNext(v=>!v)}><span aria-hidden="true"/>{t(saveNext ? '保存する' : '今回だけ')}</button>
-          {saveNext && <p className={styles.saveFields}>{saveable.some(f=>values[f.key]?.trim()) && <>{saveable.filter(f=>values[f.key]?.trim()).map(f=>t(f.label)).join(' · ')}<br/></>}{t('保存情報の編集・再利用の停止は「登録情報」から。')}</p>}
+          {saveNext && <p className={styles.saveFields}>{saveable.some(f=>values[f.key]?.trim()) && <>{saveable.filter(f=>values[f.key]?.trim()).map(f=>t(f.label)).join(' · ')}<br/></>}<Link href={NOAH_PROFILE_DATA_HREF}>{t('保存情報の編集・再利用の停止は「登録情報」から。')}</Link></p>}
         </div>}
         {provider.fields.some(f=>f.type==='password') && <p className={styles.hint}>{t('パスワードは登録先へ送り、Noahには保存しません。')}</p>}
         {canSave && saveNext && <details className={styles.terms}>

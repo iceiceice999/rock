@@ -42,3 +42,13 @@ The code-rule families flag places to review, not proven vulnerabilities:
 Agent registration also uses `model-inspector.mjs` to inspect file names, format signatures and Hugging Face configuration without deserializing models. Executable signatures, unsafe serialization, remote-code configuration and unsupported model/archive formats stop refactoring and publication copying. Model weights require the dedicated loading path; excluded files in source-only imports are not scanned. The Linux GGUF path checks bounded structure after download, on cache reuse and before inference; see [runner scope](../sky-linux-local/README.md#モデルの読み込み前検査2026-11-29). Neither scanner is an antivirus guarantee or a detector of learned backdoors/data poisoning.
 
 Aliases, interpolation, dynamic construction, incomplete syntax and external dependencies can be missed. Comments/strings are masked for code rules, while secret/PII checks still inspect them. A clean report does not establish safety, intercept a running program or activate OS-wide protection. The separate native `security.inspectCode` endpoint and existing Platform guard retain their own authentication and execution boundaries; see [scope, usage and validation](../../docs/spider-guard.md).
+
+## Hugging Face の配布元の検査結果との照合（2026-12-04）
+
+Noah が Hugging Face のリポジトリを使う前に、`huggingface-scan.mjs` が版（commit）を固定し、その版の全部のファイルについて、Hub が公開している検査結果を読みます。読むのは Hub の tree API（`expand=true`）が返す各ファイルの `securityFileStatus` で、全体の `status` と、`avScan`・`pickleImportScan` などの検査ごとの `status` を見ます。ファイルの中身は取らず、鍵を送らず、リポジトリのコードも動かしません。
+
+- 照合は 3 か所で行います。コードを ZIP にする取り込み（`lib/noah-source-import.ts`）は、ファイルを 1 つも取る前に照合します。Mac への取り寄せ（`scripts/noah-source-fetch.mjs`）は、git が何かを取る前と、取った後のファイルの一覧で照合し、保存した本体を使い直す時にも照合し直します。公開 Gradio への依頼（`lib/noah-gradio.ts`）は、Space へ何かを送る前に照合し、依頼を送る直前にもう一度照合します。
+- 止まる時は 3 種類です。`blocked` は、どれかのファイルが `unsafe`・`suspicious`・`caution` と判定された時です。`unverified` は、検査がまだの時、結果が無い時、Hub に届かない時、Hub の一覧と取ったファイルの一覧が違う時です。`too_large` は、2 GB 以上のファイル（Hub の検査の対象外）がある時と、一覧が 600 件（50 件 × 12 ページ）を超える時です。
+- 通った時は、受取証（`passed`・`hub-repository-files`・commit・ファイルの数）を、ZIP の `noah-import.json` と Mac の受取票に残します。
+- 確かめられるのは、Hub 上の配布ファイルまでです。公開 Gradio の Space は、Hub のファイルと違う版で動いていたり、動く時に外の依存を読み込んだりします。動いている Space の中身や、実行時に読む物は確かめられません。Hub の検査も、未知のマルウェアやモデルの中の振る舞いのバックドアまでは見つけられません。
+- 試験は `node --experimental-strip-types --test tests/spider-huggingface-scan.test.mjs` で回します。2026-12-04 に保存した本物の Hub の応答（`tests/fixtures/spider/huggingface-hub-samples.json`）を使い、Hub へはつなぎません。決まりと合格条件は [Agentビルド](../../docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04) にあります。

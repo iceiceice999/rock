@@ -1,6 +1,9 @@
 ## 2026-12-05
 
 - Eve のファンドのお金を動かさない段（PAPER）: Agent ごとの見込み（確定した人月の平均）と実績、お金を賭けない予測の記録と答え合わせ、止めても動かない帳簿の値を、運営の画面 `/noah/review/fund` に出した。Receipt から Agent ごとの実収益を出す関数を `lib/eve-fund-revenue.ts` の 1 か所にまとめ、予測の表は `drizzle/0070`（本番の D1 は許可の後）（指示書 4.11・task 130、PR 番号は作成後に記入）。
+- Agent の家系図（指示書 160 の 4.12、task 149 の続き）: 組み合わせを「子」、工程の部品の Agent と元にした組み合わせを「親」とし、受け継いだ能力（得意な事と道具）・版の流れ・子と孫を、組み合わせファイルの記録だけから辿る式と、組み合わせの詳細と Agent の詳細の下の家系図（6 言語）を足した。誰が親で誰が子かは PR #207 の `lib/noah-lineage.ts`（`noahLineage`）が決め、式はその上に乗せた。Eve が見つけた道から組み合わせを作る時に親を記録し、レントラックス（版 1・2）に元にした最初の組み合わせを書いた。4.13 の担当が使う「他の Agent に受け継がれた数」の関数も足した（`lib/eve-agent-lineage.ts`・`components/noah-agent-lineage.tsx`。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。
+- Spiderが、Hugging FaceのAgentを使う前に版（commit）を固定し、その版の全部のファイルをHubの検査結果（`securityFileStatus`）と照合するようにした。コードの取り込み（ZIP）・Macへの取り寄せと再利用・公開Gradioへの依頼の前に照合し、危険・要注意の判定、未確認、検査の上限の超過のどれかで止める。公開Gradioで確かめられるのはHub上の配布ファイルまで（`toolkits/spider-guard/huggingface-scan.mjs`、[Agentビルド](docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04)。[PR #225](https://github.com/iceiceice999/rock/pull/225)）。
+- Noahのプロフィール（`/aries`）から「登録情報」と「操作の設定」を外し、保存済み情報と委任の管理を「端末・接続」へ移した（task 140、mainへ直接反映）。
 - Noahの公開の判定（G1〜G7）を1枚の記録にまとめる道具を追加（`npm run noah:launch:record`、`docs/noah/launch-record.md`）。巡回の合図は200の`{"disabled":true}`を「閉じていた」として成功に数えず、72時間の連続と99%を合図の記録から数える。G2の集計の固定、G6の切替と同時の依頼・再送・滞留、外のAgentの掲載の拒否、migrationが途中で失敗した時の戻し方の試験も追加。本番の配備・切り替え・migrationは未実施（指示書160の5章、[PR #226](https://github.com/iceiceice999/rock/pull/226)）。
 - task 146 の受入の記録で、PR #211 の取り込みで重なった行を 1 つずつにまとめた。毎日の確かめを main の上で手で 1 回動かし、休んでいる Space を待つ手順が効く事（AG0574）と、提供元が混み合っている時（HTTP 429）に動いている Agent が「利用できない」になる事を記録した（[記録](docs/noah/acceptance-146-agents-20261204.md)、[PR #224](https://github.com/iceiceice999/rock/pull/224)）。
 - Noahの `/aries` でSafari・Chromeの連絡先自動入力を案内し、氏名・住所・電話番号・メールの入力値を確認後に保存できるようにした（`components/noah-profile.tsx`、task 136、mainへ直接反映）。

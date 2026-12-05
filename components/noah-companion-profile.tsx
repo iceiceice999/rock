@@ -35,7 +35,6 @@ export default function NoahCompanionProfile({ profile, companion, busy, error, 
       {savedName ? <>
         <p>{t(mayReuse ? character.saved : '登録情報の再利用は停止中')}</p>
         <Link className={styles.primary} href="/noah">{t('{name}とホームへ',{ name })}<ArrowRight size={17}/></Link>
-        <Link className={styles.history} href="/aries">{t('登録情報')}</Link>
       </> : <>
         <p>{t('ニックネームでもいいよ。次に登録先で表示名を聞かれたとき、入力を手伝えるよ。')}</p>
         <form onSubmit={async event => {

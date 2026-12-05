@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 const { chromium } = createRequire(import.meta.url)(process.env.NOAH_PLAYWRIGHT_PACKAGE || 'playwright-core');
 const base = process.env.NOAH_TEST_URL || 'http://localhost:5197';
 const output = process.env.NOAH_TEST_OUTPUT;
@@ -15,7 +16,9 @@ try {
     const page = await context.newPage(), errors = [], sends = [], saves = [];
     page.on('pageerror', e => errors.push(e.message));
     let profile = { revision: 1, ownerScope: 'fixture-only', available: true, browserOwned: true,
-      fields: { email: 'sample@example.com' }, reuseEnabled: true, consents: [], documents: [], grants: [], paused: false };
+      fields: { email: 'sample@example.com' }, reuseEnabled: true,
+      consents: [{ version: PROFILE_CONSENT_VERSION, at: Date.now(), action: 'save', fields: ['email'], documents: [] }],
+      documents: [], grants: [], paused: false };
     const provider = { id: 'example', name: 'サンプルAgent', agentIds: ['fixture-agent'], revision: 1,
       providerOrigin: 'https://provider.example.com', executorOrigin: 'https://registration.example.com', executorName: '登録担当',
       termsUrl: 'https://provider.example.com/terms', termsVersion: 'v1',
@@ -28,7 +31,11 @@ try {
       let body = {};
       if (url.pathname === '/api/noah/session') body = { connected: true };
       else if (url.pathname === '/api/noah/profile') {
-        if (post) { const input = route.request().postDataJSON(); saves.push(input); profile = { ...profile, fields: input.fields, revision: profile.revision + 1, reuseEnabled: input.reuse }; }
+        if (post) {
+          const input = route.request().postDataJSON();
+          saves.push(input);
+          profile = { ...profile, fields: input.fields, revision: profile.revision + 1, reuseEnabled: input.reuse };
+        }
         body = profile;
       } else if (url.pathname === '/api/noah/registration') {
         if (post) { const input = route.request().postDataJSON(); sends.push(input); body = { job: { id: input.id, providerName: provider.name, providerOrigin: provider.providerOrigin, state: 'completed', expiresAt: Date.now() + 86400000, returnTo: '/noah/ready/agent?id=fixture-agent' } }; }
@@ -43,6 +50,7 @@ try {
     });
     await page.goto(`${base}/noah/registration?agent=fixture-agent`);
     await page.getByRole('heading', { name: 'このAgentに、必要な分だけ。' }).waitFor();
+    await page.getByRole('region', { name: '保存した情報' }).waitFor();
     assert.equal(await page.getByRole('textbox', { name: 'メール', exact: true }).count(), 0);
     assert.equal(await page.getByLabel('紹介文', { exact: true }).isVisible(), false);
     await page.getByLabel('氏名').fill('テスト 利用者');
@@ -85,7 +93,7 @@ try {
     await page.getByRole('button', { name: '同意して登録・続ける' }).click();
     await page.getByRole('link', { name: 'Agentへ戻って続ける' }).waitFor();
     assert.equal(saves.length, 1); assert.equal(sends.length, 3);
-    await page.goto(`${base}/noah/profile`);
+    await page.goto(`${base}/noah/manage/connections?view=profile-data`);
     await page.getByRole('region', { name: '保存・送信・料金' }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(() => window.scrollTo(0, 0));

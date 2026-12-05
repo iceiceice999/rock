@@ -15,8 +15,10 @@ import {
   prepareProvider,
 } from '../lib/noah-gradio.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { hubTree } from './fixtures/spider/huggingface-hub.mjs';
 const projectId = 'project-' + 'a'.repeat(64),
   origin = 'https://example-demo.hf.space';
+const sha = 'b'.repeat(40);
 const info = () => ({
   named_endpoints: {
     '/predict': {
@@ -67,7 +69,11 @@ function setup(t, overrides = {}) {
         sdk: 'gradio',
         host: origin,
         runtime: { stage: 'RUNNING' },
+        sha,
+        siblings: [{ rfilename: 'app.py' }],
       });
+    if (url.startsWith(`https://huggingface.co/api/spaces/example/demo/tree/${sha}?`))
+      return Response.json(hubTree(['app.py'], state.scans));
     if (url === origin + '/config') return Response.json({ version: '6.15.1' });
     if (url === origin + '/gradio_api/info') return Response.json(state.info);
     if (url === origin + '/gradio_api/call/predict') {
@@ -562,4 +568,50 @@ void test('Gradio dispatch headers bind the signed receipts to the saved inferen
   assert.equal((await other.item(request(), input.id)).status, 404);
   assert.deepEqual(w.state.posts, [{ data: ['Hello'] }]);
   assert.equal(w.state.reads, 1);
+});
+void test('Spider reads the Hub scan of the fixed Space commit before any request reaches the Space', async () => {
+  const space = { id: 'example/demo', private: false, sdk: 'gradio', host: origin, sha, siblings: [{ rfilename: 'app.py' }], runtime: { stage: 'RUNNING' } };
+  const hub = (answer, metadata = space) => {
+    const requests = [];
+    const fetcher = async url => {
+      requests.push(url);
+      if (url === 'https://huggingface.co/api/spaces/example/demo') return Response.json(metadata);
+      if (url.startsWith(`https://huggingface.co/api/spaces/example/demo/tree/${sha}?`)) return answer();
+      if (url === origin + '/config') return Response.json({ version: '6.15.1' });
+      if (url === origin + '/gradio_api/info') return Response.json(info());
+      throw Error('Unexpected URL ' + url);
+    };
+    return { fetcher, requests };
+  };
+  const clean = hub(() => Response.json(hubTree(['app.py'])));
+  assert.equal((await prepareProvider('example/demo', clean.fetcher)).sourceRevision, sha);
+  assert.deepEqual(clean.requests.map(url => url.split('?')[0]), [
+    'https://huggingface.co/api/spaces/example/demo',
+    `https://huggingface.co/api/spaces/example/demo/tree/${sha}`,
+    origin + '/config',
+    origin + '/gradio_api/info',
+  ]);
+  for (const [name, answer, status, metadata] of [
+    ['flagged', () => Response.json(hubTree(['app.py'], { 'app.py': 'unsafe' })), 422],
+    ['caution', () => Response.json(hubTree(['app.py'], { 'app.py': 'caution' })), 422],
+    ['beyond the scanner size limit', () => Response.json(hubTree(['app.py'], {}, { 'app.py': 2_000_000_000 })), 422],
+    ['not scanned yet', () => Response.json(hubTree(['app.py'], { 'app.py': 'queued' })), 503],
+    ['listing differs from the Space', () => Response.json(hubTree(['app.py', 'extra.py'])), 503],
+    ['Hub unavailable', () => new Response(null, { status: 503 }), 503],
+    ['no fixed commit', () => Response.json(hubTree(['app.py'])), 503, { ...space, sha: undefined }],
+  ]) {
+    const { fetcher, requests } = hub(answer, metadata);
+    await assert.rejects(prepareProvider('example/demo', fetcher), error => error.status === status && /Spider が使用を止めました/.test(error.message), name);
+    assert.ok(requests.every(url => new URL(url).origin !== origin), name);
+  }
+});
+void test('a finding that appears after acceptance stops the Gradio POST', async (t) => {
+  const w = setup(t),
+    accepted = await w.runtime.accept('owner-a', false, await w.input());
+  w.state.scans = { 'app.py': 'unsafe' };
+  await accepted.run();
+  const { noahRemote } = await w.runtime.get('owner-a', accepted.job.id);
+  assert.equal(noahRemote.state, 'failed');
+  assert.match(noahRemote.error, /危険または要注意/);
+  assert.equal(w.state.posts.length, 0);
 });
