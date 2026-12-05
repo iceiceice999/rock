@@ -149,6 +149,46 @@ try {
   }
   report.offer = 'chip on focus, unreadable and unclickable from the page, 18 fields after a real click (390px and 1280px)';
 
+  // Only an actual interaction on the approved origin can fill ordinary fields.
+  {
+    const origin = 'https://forms.example.test';
+    const travelUrl = origin + '/travel';
+    const page = await open(travelUrl);
+    const extensionHost = new URL((await worker()).url()).host;
+    const tabId = await (await worker()).evaluate(async url => (await chrome.tabs.query({ url }))[0]?.id, travelUrl);
+    assert.ok(tabId);
+    const popup = await open(`chrome-extension://${extensionHost}/popup.html?tabId=${tabId}`, 390);
+    await popup.locator('#auto-fill-site').check();
+    await popup.locator('#auto-fill-site:enabled').waitFor();
+    assert.deepEqual((await stored()).local.settings.autoFillOrigins, [origin]);
+    await popup.close();
+    await page.bringToFront();
+    await page.locator('[name=family]').evaluate(e => { e.focus(); e.click(); });
+    assert.equal((await values(page)).family, '');
+    await page.locator('[name=family]').click();
+    await page.waitForFunction(() => document.querySelector('[name=family]').value === 'SHIKEN');
+    assert.equal((await values(page)).pp_no, '');
+    assert.equal(await chipState(page), null);
+    await page.close();
+
+    const other = await open('https://other.example.test/signup');
+    await other.locator('[name=sei]').click();
+    await waitChip(other, 'offer');
+    assert.equal((await values(other)).sei, '');
+    await other.close();
+
+    const signup = await open(origin + '/signup', 390);
+    await signup.keyboard.press('Tab');
+    await signup.waitForFunction(() => document.querySelector('[name=sei]').value === '試験');
+    assert.equal((await values(signup)).pw, '');
+    await signup.close();
+    await (await worker()).evaluate(async () => {
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...settings, autoFillOrigins: [] } });
+    });
+    report.automatic = 'site opt-in, real click and Tab filled basic data, an unapproved origin and sensitive fields stayed empty';
+  }
+
   // 相棒連携は手動で有効にし、候補を表示した後に再利用を停止しても値を渡さない。
   {
     connected = true;

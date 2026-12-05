@@ -3,6 +3,7 @@ import { AUTOFILL_FIELDS, type AutofillKey, autofillTier, countryNames } from '.
 import { parseContactCard } from './contact-card.ts';
 import { createAgentSwitch, showAgentState } from './agent-switch.ts';
 import { chrome } from './chrome.ts';
+import manifest from '../manifest.json';
 import { readAppleMyCard } from './apple-contacts.ts';
 import { describeAgent } from './agent-export.ts';
 import { connectCompanion } from './companion.ts';
@@ -73,7 +74,7 @@ async function render(message = ''): Promise<void> {
   })());
 
   const appleStatus = el('p', { role: 'status' });
-  const needsUpdate = !chrome.runtime.getManifest().optional_permissions?.includes('nativeMessaging');
+  const needsUpdate = chrome.runtime.getManifest().version !== manifest.version;
   const reloadExtension = el('button', { type: 'button' }, 'Nöahの更新を適用');
   reloadExtension.addEventListener('click', () => chrome.runtime.reload());
   const readContacts = el('button', { type: 'button' }, '自分のカードを読み込んで保存');
@@ -166,6 +167,10 @@ async function render(message = ''): Promise<void> {
   agentSwitch.hidden = !settings.consented;
   app.replaceChildren(
     el('div', { class: 'bar' }, el('h1', {}, 'Nöahの登録情報'), agentSwitch),
+    ...(needsUpdate ? [
+      el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
+      reloadExtension,
+    ] : []),
     el('h2', {}, '相棒の登録情報を使う'),
     el('p', { class: 'muted' }, '相棒が覚えた氏名・住所・電話番号・メールを、外部サイトの欄に入れられます。サイトで「Noah で入れる」を押して内容を確認し、送信してください。'),
     el('p', {}, el('a', { href: 'https://avoado.si/aries?from=companion', target: '_blank', rel: 'noopener noreferrer' }, 'Noahで相棒を開く')),
@@ -177,10 +182,7 @@ async function render(message = ''): Promise<void> {
       el('section', { class: 'card', 'aria-labelledby': 'apple-card-title' },
         el('h2', { id: 'apple-card-title', class: 'flush' }, 'Appleの連絡先から取り込む'),
         el('p', { class: 'muted' }, 'Macの「連絡先」にある自分のカードの氏名・連絡先・住所を、このChromeの登録情報に反映します。初回はアクセスの許可が必要です。'),
-        ...(needsUpdate ? [
-          el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
-          reloadExtension,
-        ] : [readContacts]),
+        ...(needsUpdate ? [] : [readContacts]),
         appleStatus,
         el('details', {},
           el('summary', {}, '連絡先ファイルを使う'),
@@ -203,7 +205,7 @@ async function render(message = ''): Promise<void> {
       clear,
     ]),
     el('h2', {}, '入れ方'),
-    el('label', { class: 'check' }, inline, '入れられる欄を押した時に、欄の下に Noah の候補を出す（押した時だけ入れます）'),
+    el('label', { class: 'check' }, inline, '手動で入力するサイトでは、欄の下にNöahの候補を出す'),
     el('h2', {}, 'Agent設定'),
     el('p', { class: 'muted' }, '自動入力の設定をJSONで保存できます。登録情報は含まれません。'),
     exportAgent,

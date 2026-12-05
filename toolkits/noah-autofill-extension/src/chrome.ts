@@ -22,7 +22,7 @@ type ChromeApi = {
     sendMessage(message: unknown): Promise<unknown>;
     sendNativeMessage(application: string, message: unknown): Promise<unknown>;
     openOptionsPage(): Promise<void>;
-    getManifest(): { optional_permissions?: string[] };
+    getManifest(): { version: string; optional_permissions?: string[] };
     reload(): void;
   };
   tabs: {

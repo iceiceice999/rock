@@ -14,6 +14,7 @@ import { addPending, getSettings, getVault, putValue } from './storage.ts';
 
 type Request =
   | { type: 'noah:state' }
+  | { type: 'noah:auto-fill'; fields: AutofillFieldSignals[]; focused: number }
   | { type: 'noah:preview'; fields: AutofillFieldSignals[] }
   | { type: 'noah:inline-fill'; fields: AutofillFieldSignals[]; tier: 'basic' | 'sensitive' }
   | { type: 'noah:learn'; fields: AutofillFieldSignals[]; touched: number[]; trigger?: 'submit' | 'leave' };
@@ -27,6 +28,9 @@ function parse(message: unknown): Request | null {
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'noah:state') return { type: 'noah:state' };
   if (!validFields(m.fields)) return null;
+  if (m.type === 'noah:auto-fill' && typeof m.focused === 'number' && Number.isInteger(m.focused) && m.focused >= 0 && m.focused < m.fields.length) {
+    return { type: 'noah:auto-fill', fields: m.fields, focused: m.focused };
+  }
   if (m.type === 'noah:preview') return { type: 'noah:preview', fields: m.fields };
   if (m.type === 'noah:inline-fill' && (m.tier === 'basic' || m.tier === 'sensitive')) return { type: 'noah:inline-fill', fields: m.fields, tier: m.tier };
   if (m.type === 'noah:learn' && Array.isArray(m.touched) && m.touched.every(n => Number.isInteger(n))) {
@@ -51,9 +55,18 @@ async function handle(request: Request, origin: string): Promise<unknown> {
   const settings = await getSettings();
   // Noah 自身の画面では、候補を出さない・入れない・覚えない（manifest の exclude_matches で、ページの側もそもそも動かない）。
   const active = settings.consented && settings.enabled && !autofillNoahOwnOrigin(origin);
+  const automatic = active && (settings.autoFillOrigins?.includes(origin) ?? false);
   switch (request.type) {
     case 'noah:state':
-      return { active, inline: active && settings.inlineSuggest };
+      return { active, inline: active && settings.inlineSuggest, automatic };
+    case 'noah:auto-fill': {
+      if (!automatic) return null;
+      const plan = await planForm(origin, request.fields, 'basic');
+      if (!plan?.fills.some(fill => fill.index === request.focused)) return null;
+      const current = await getSettings();
+      if (!current.consented || !current.enabled || current.companionScope !== settings.companionScope || !current.autoFillOrigins?.includes(origin)) return null;
+      return plan.fills;
+    }
     case 'noah:preview': {
       if (!active || !settings.inlineSuggest) return { show: false };
       const plan = await planForm(origin, request.fields, 'basic');

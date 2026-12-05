@@ -7,7 +7,7 @@
  * 登録情報は持たない。「保存しない欄」（パスワード・カード番号など）の値は、ここから外へ出さない。
  */
 import { type AutofillClass, type AutofillFieldSignals, classifyAutofillForm } from '../../../lib/noah-autofill-classify.ts';
-import type { AutofillKey } from '../../../lib/noah-autofill-fields.ts';
+import { autofillTier, type AutofillKey } from '../../../lib/noah-autofill-fields.ts';
 import { type AutofillFormSnapshot, autofillRootOf, autofillVisible, readAutofillForm, trackAutofillTouches, writeAutofillValues } from '../../../lib/noah-autofill-dom.ts';
 import { chrome } from './chrome.ts';
 import type { FormPlan } from './engine.ts';
@@ -24,15 +24,15 @@ const dismissed = new WeakSet<HTMLElement>();
 
 /* ---------- Agent の状態（ON・候補を出すか） ---------- */
 
-let state = { active: false, inline: false };
+let state = { active: false, inline: false, automatic: false };
 let stateAt = 0;
 async function refreshState(): Promise<void> {
   stateAt = Date.now();
   try {
     const reply = (await chrome.runtime.sendMessage({ type: 'noah:state' })) as typeof state | null;
-    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline };
+    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, automatic: !!reply.automatic };
   } catch {
-    state = { active: false, inline: false };
+    state = { active: false, inline: false, automatic: false };
   }
 }
 void refreshState();
@@ -96,7 +96,9 @@ async function offerFor(element: HTMLElement): Promise<void> {
   if (index < 0) return;
   const classes = classifyAutofillForm(snapshot.fields);
   const field = snapshot.fields[index];
-  if (classes[index].kind !== 'fill' || !field.visible || field.value) return;
+  const focused = classes[index];
+  if (focused.kind !== 'fill' || !field.visible || field.value) return;
+  if (state.automatic && autofillTier(focused.key) === 'basic') return;
   const offer = (await chrome.runtime.sendMessage({ type: 'noah:preview', fields: withoutSecrets(snapshot, classes) }).catch(() => null)) as
     | { show: boolean; host?: string; basic?: number; waiting?: AutofillKey[] }
     | null;
@@ -116,11 +118,43 @@ async function offerFor(element: HTMLElement): Promise<void> {
   });
 }
 
+let tabKeyFrom: EventTarget | null = null;
+let tabKeyAt = 0;
+let autoRequest = 0;
+
+async function fillOnEntry(element: HTMLInputElement): Promise<void> {
+  const request = ++autoRequest;
+  if (document.activeElement !== element || element.value) return;
+  if (!state.automatic || Date.now() - stateAt > 1500) await refreshState();
+  if (request !== autoRequest || !state.automatic || document.activeElement !== element || element.value) return;
+  const snapshot = readAutofillForm(autofillRootOf(element));
+  const focused = snapshot.elements.indexOf(element);
+  if (focused < 0) return;
+  const classes = classifyAutofillForm(snapshot.fields);
+  const field = classes[focused];
+  if (field.kind !== 'fill' || autofillTier(field.key) !== 'basic') return;
+  const fills = await chrome.runtime.sendMessage({
+    type: 'noah:auto-fill', focused, fields: withoutSecrets(snapshot, classes),
+  }).catch(() => null);
+  if (request !== autoRequest || document.hidden || document.activeElement !== element || element.value || !Array.isArray(fills)) return;
+  chip.hide();
+  writeAutofillValues(snapshot, fills);
+}
+
+// Script-driven focus alone does not indicate that the user chose a field.
+document.addEventListener('click', event => {
+  if (event.isTrusted && event.target instanceof HTMLInputElement) void fillOnEntry(event.target);
+}, true);
+
 document.addEventListener('focusin', event => {
   const target = event.target;
   if (!(target instanceof HTMLElement) || !target.matches(CONTROLS)) return;
   lastFocus = target;
-  if (event.isTrusted) void offerFor(target);
+  if (!event.isTrusted) return;
+  const fromTabKey = tabKeyFrom !== null && tabKeyFrom !== target && performance.now() - tabKeyAt < 300;
+  tabKeyFrom = null;
+  if (fromTabKey && target instanceof HTMLInputElement) void fillOnEntry(target);
+  void offerFor(target);
 }, true);
 // 欄から離れたら消す。候補の中へ移った時は消さない。
 document.addEventListener('focusout', event => {
@@ -132,6 +166,10 @@ document.addEventListener('focusout', event => {
 }, true);
 document.addEventListener('keydown', event => {
   const target = event.target;
+  if (event.isTrusted && event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    tabKeyFrom = target;
+    tabKeyAt = performance.now();
+  }
   if (!event.isTrusted || !(target instanceof HTMLElement) || !chip.shownFor(target)) return;
   if (event.key === 'Escape') chip.hide();
   else if (event.key === 'ArrowDown' && !event.altKey && !target.matches('select')) {
