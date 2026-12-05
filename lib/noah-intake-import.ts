@@ -176,14 +176,18 @@ export async function noahIntakeImport(db: IntakeDb, value: unknown, now: number
   const statements: D1PreparedStatement[] = [prepare("INSERT OR IGNORE INTO noah_intake_sources(id) VALUES('mcp-registry')")];
   for (const row of part.candidates) {
     const values = CANDIDATE_COLUMNS.map((c) => row[c]);
+    // 後ろの OR: 説明の日本語の 1 行（summary_ja）だけが変わった時（収集機が訳を書いた・古い訳を消した）。台帳の記録が同じで、
+    // 見た時刻が古くなければ入れる（増分の巡回では seen_at が進まない系列もあるため）。
     statements.push(prepare(`INSERT INTO noah_intake_candidates(${columns(CANDIDATE_COLUMNS)}) VALUES(${marks(CANDIDATE_COLUMNS.length)})
       ON CONFLICT(id) DO UPDATE SET family_id=excluded.family_id, group_key=excluded.group_key, name=excluded.name, summary=excluded.summary, summary_ja=excluded.summary_ja,
         repository=excluded.repository, host=excluded.host, record_sha256=excluded.record_sha256, record_json=excluded.record_json, state=excluded.state, reason=excluded.reason,
         running=excluded.running, likes=excluded.likes, source_updated_at=excluded.source_updated_at, changed_at=excluded.changed_at, seen_at=excluded.seen_at,
         revision=noah_intake_candidates.revision+1
-      WHERE excluded.seen_at > noah_intake_candidates.seen_at AND (excluded.record_sha256 IS NOT noah_intake_candidates.record_sha256 OR excluded.family_id IS NOT noah_intake_candidates.family_id
+      WHERE (excluded.seen_at > noah_intake_candidates.seen_at AND (excluded.record_sha256 IS NOT noah_intake_candidates.record_sha256 OR excluded.family_id IS NOT noah_intake_candidates.family_id
         OR excluded.group_key IS NOT noah_intake_candidates.group_key OR excluded.summary_ja IS NOT noah_intake_candidates.summary_ja OR excluded.state IS NOT noah_intake_candidates.state
-        OR excluded.reason IS NOT noah_intake_candidates.reason OR excluded.running IS NOT noah_intake_candidates.running)`, ...values));
+        OR excluded.reason IS NOT noah_intake_candidates.reason OR excluded.running IS NOT noah_intake_candidates.running))
+        OR (excluded.seen_at >= noah_intake_candidates.seen_at AND excluded.record_sha256 IS noah_intake_candidates.record_sha256
+          AND excluded.summary_ja IS NOT noah_intake_candidates.summary_ja)`, ...values));
   }
   for (const row of part.checks) {
     // 手元の L2 は入れない。
