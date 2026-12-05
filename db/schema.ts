@@ -2861,6 +2861,45 @@ export const noahRewardScenarios = sqliteTable('noah_reward_scenarios', {
   check('noah_reward_scenarios_revision', sql`${t.revision} > 0`),
 ]);
 
+// Eve のファンドの、お金を賭けない予測（PAPER。指示書 4.11）。DDL は drizzle/0070_eve_fund_forecasts.sql。
+// 賭け金・景品・換金・持分は無い。記録した後は直せず、答え合わせの欄だけを 1 回書く（trigger）。人の ID は持たず owner scope だけ。
+export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
+  id: text('id').primaryKey().notNull(),
+  agentId: text('agent_id').notNull(),
+  agentVersion: integer('agent_version').notNull(),
+  rule: text('rule').notNull(),
+  basis: text('basis').notNull(),
+  forecaster: text('forecaster').notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  p10Yen: integer('p10_yen').notNull(),
+  p50Yen: integer('p50_yen').notNull(),
+  p90Yen: integer('p90_yen').notNull(),
+  windowStart: integer('window_start').notNull(),
+  windowEnd: integer('window_end').notNull(),
+  judgeAt: integer('judge_at').notNull(),
+  note: text('note').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  state: text('state').notNull().default('open'),
+  actualYen: integer('actual_yen'),
+  hit: integer('hit'),
+  errorYen: integer('error_yen'),
+  pinballYen: integer('pinball_yen'),
+  countedWorks: integer('counted_works'),
+  pendingWorks: integer('pending_works'),
+  resolvedAt: integer('resolved_at'),
+}, t => [
+  uniqueIndex('eve_fund_forecasts_open').on(t.agentId, t.agentVersion, t.forecaster).where(sql`${t.state} = 'open'`),
+  index('eve_fund_forecasts_due').on(t.state, t.judgeAt),
+  check('eve_fund_forecasts_id', sql`length(${t.id}) = 36`),
+  check('eve_fund_forecasts_agent', sql`length(${t.agentId}) BETWEEN 1 AND 160 AND ${t.agentVersion} >= 1`),
+  check('eve_fund_forecasts_rule', sql`${t.rule} IN ('eve-fund-revenue/1')`),
+  check('eve_fund_forecasts_basis', sql`${t.basis} IN ('expectation', 'person')`),
+  check('eve_fund_forecasts_quantiles', sql`${t.p10Yen} <= ${t.p50Yen} AND ${t.p50Yen} <= ${t.p90Yen}`),
+  check('eve_fund_forecasts_window', sql`${t.windowStart} > ${t.createdAt} AND ${t.windowEnd} > ${t.windowStart} AND ${t.judgeAt} >= ${t.windowEnd}`),
+  check('eve_fund_forecasts_state', sql`${t.state} IN ('open', 'resolved')`),
+  check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
+]);
+
 // 定期便の台帳（受け取る人・入金と費用・寄与・月の締め・人ごとの結果）。DDL は drizzle/0055_noah_teikibin.sql（task 124。docs/noah/spec-124-teikibin-ledger.md の 4 章）。
 // 生の口座番号・回線番号は持たない（identity_key は HMAC）。お金は送らない（振込は運営が行い、結果だけを書く）。
 export const noahTeikibinPeople = sqliteTable('noah_teikibin_people', {
@@ -2998,6 +3037,41 @@ export const noahTeikibinLines = sqliteTable('noah_teikibin_lines', {
   check('noah_teikibin_lines_goods_none', sql`(${t.goodsState} = 'none') = (${t.goodsMinor} = 0)`),
   check('noah_teikibin_lines_paid_ref', sql`(${t.payoutState} = 'paid') = (${t.payoutRef} IS NOT NULL)`),
   check('noah_teikibin_lines_goods_ref', sql`(${t.goodsState} = 'assigned') = (${t.goodsRef} IS NOT NULL)`),
+]);
+// 定期便の有料の同意（同意した金額・適用する月・文面の版・同意と撤回の時刻）と、締めた月の記録の訂正（元の明細・元の月・理由・承認した人・反映する月）。
+// DDL は drizzle/0071_noah_teikibin_consents.sql（docs/noah/spec-124-teikibin-ledger.md の 4.6・4.7 章）。撤回と訂正は、行を足すか時刻を入れるだけで、前の行は残す。
+export const noahTeikibinPlanConsents = sqliteTable('noah_teikibin_plan_consents', {
+  id: text('id').primaryKey(),
+  personId: text('person_id').notNull().references(() => noahTeikibinPeople.id),
+  priceMinor: integer('price_minor'),
+  fromMonth: text('from_month').notNull(),
+  termsVersion: text('terms_version').notNull(),
+  consentedAt: integer('consented_at').notNull(),
+  withdrawnAt: integer('withdrawn_at'),
+}, t => [
+  uniqueIndex('noah_teikibin_plan_consents_active').on(t.personId).where(sql`${t.withdrawnAt} IS NULL`),
+  index('noah_teikibin_plan_consents_person').on(t.personId, t.consentedAt),
+  check('noah_teikibin_plan_consents_price', sql`${t.priceMinor} IS NULL OR ${t.priceMinor} BETWEEN 1 AND 1000000`),
+  check('noah_teikibin_plan_consents_month_length', sql`length(${t.fromMonth}) = 7`),
+  check('noah_teikibin_plan_consents_terms', sql`length(${t.termsVersion}) BETWEEN 1 AND 40`),
+  check('noah_teikibin_plan_consents_withdrawn', sql`${t.withdrawnAt} IS NULL OR ${t.withdrawnAt} >= ${t.consentedAt}`),
+]);
+export const noahTeikibinCorrections = sqliteTable('noah_teikibin_corrections', {
+  entryId: text('entry_id').primaryKey().references(() => noahTeikibinEntries.id),
+  originalEntryId: text('original_entry_id').notNull().references(() => noahTeikibinEntries.id),
+  originalMonth: text('original_month').notNull(),
+  appliedMonth: text('applied_month').notNull(),
+  reason: text('reason').notNull(),
+  approvedBy: text('approved_by').notNull(),
+  approvedAt: integer('approved_at').notNull(),
+}, t => [
+  index('noah_teikibin_corrections_original').on(t.originalMonth, t.originalEntryId),
+  index('noah_teikibin_corrections_applied').on(t.appliedMonth),
+  check('noah_teikibin_corrections_original_length', sql`length(${t.originalMonth}) = 7`),
+  check('noah_teikibin_corrections_applied_length', sql`length(${t.appliedMonth}) = 7`),
+  check('noah_teikibin_corrections_reason', sql`length(${t.reason}) BETWEEN 1 AND 200`),
+  check('noah_teikibin_corrections_later', sql`${t.appliedMonth} > ${t.originalMonth}`),
+  check('noah_teikibin_corrections_distinct', sql`${t.entryId} <> ${t.originalEntryId}`),
 ]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.

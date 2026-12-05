@@ -1,9 +1,11 @@
 /**
  * 定期便の台帳の入口（task 124）。GET・POST /api/noah/teikibin。仕様: docs/noah/spec-124-teikibin-ledger.md の 8 章。
  *
- * - 利用者: 自分の定期便を読む（締めた月の実数だけ。R14）。申し込む（join）・有料を本人の分から払うかを選ぶ（plan）。
- *   切り替え NOAH_TEIKIBIN が閉の間は、額を返さず、申し込みも受けない（R15）。審査者は閉でも使える。
- * - 運営（審査者だけ）: 入金と費用・寄与の記録、受け取る人を確かめる・止める、月の締め、払い出しと定期便の記録。
+ * - 利用者: 自分の定期便を読む（締めた月の実数だけ。R14）。申し込む（join）・有料を本人の分から払うかを選ぶ（plan。同意した値段と文面の版を送る）。
+ *   台帳が開いていない間（切り替え NOAH_TEIKIBIN が true でない・鍵が無い・要る D1 の表が無い）は、額を返さず、申し込みも有料も受けない（R15）。
+ *   審査者は閉でも使える。
+ * - 運営（審査者だけ）: 入金と費用・寄与の記録、締めた月の訂正、受け取る人を確かめる・止める、月の締め、払い出しと定期便の記録。
+ *   一覧（人ごとの結果・入金と費用・寄与）は、頁に分けて、続きの印（after）で最後まで取れる。
  * - 書き込みの検査は、ほかの Noah の入口と同じ（同じ Origin・本人の印・JSON・本文の大きさ。R16）。
  * - お金は送らない。振込は運営が台帳の外で行い、ここには結果だけを書く。
  */
@@ -17,9 +19,11 @@ import {
   TEIKIBIN_LIMITS,
   TEIKIBIN_METHODS,
   TEIKIBIN_SOURCES,
+  teikibinAgreedPrice,
   teikibinAmount,
   teikibinBps,
   teikibinCode,
+  teikibinCursor,
   teikibinIdentityKey,
   teikibinMonth,
   teikibinNote,
@@ -28,6 +32,7 @@ import {
   teikibinRate,
   teikibinReason,
   teikibinReference,
+  teikibinTermsVersion,
   teikibinUnits,
   type NoahTeikibinFlags,
 } from './noah-teikibin.ts';
@@ -82,10 +87,12 @@ const numberParam = (raw: string | null): number | null => {
 export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
   const store = createNoahTeikibinStore(deps);
   const now = () => deps.now();
+  /** 台帳が開いているか: 切り替えが true で鍵が有効（deps.flags.open）、かつ要る D1 の表がある。切り替えが閉なら、表は読まない。 */
+  const ledgerOpen = async () => deps.flags.open && (await store.tablesReady());
 
   async function read(url: URL, owner: string | null, reviewer: boolean, ownerScope: string | null) {
     const query = url.searchParams;
-    const operator = ['state', 'month', 'preview', 'people', 'payouts', 'export'].some((key) => query.has(key));
+    const operator = ['state', 'month', 'preview', 'people', 'payouts', 'export', 'entries', 'contributions'].some((key) => query.has(key));
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (query.has('export')) {
@@ -105,42 +112,66 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         });
         return json({ ...(await store.preview(month, params)), ownerScope });
       }
+      // 頁の続き: ?entries=YYYY-MM&after=… ・ ?contributions=YYYY-MM&after=…（after は前の頁の next）。
+      if (query.has('entries')) {
+        const month = teikibinMonth(query.get('entries'), now());
+        return json({ month, ...(await store.entriesPage(month, teikibinCursor(query.get('after')))), ownerScope });
+      }
+      if (query.has('contributions')) {
+        const month = teikibinMonth(query.get('contributions'), now());
+        return json({ month, ...(await store.contributionsPage(month, teikibinCursor(query.get('after')))), ownerScope });
+      }
       if (query.has('month')) return json({ ...(await store.monthDetail(teikibinMonth(query.get('month'), now()))), ownerScope });
       if (query.has('payouts')) {
+        // ?payouts=YYYY-MM&after=受け取り番号（前の頁の next）。totals は、その月の全部の行の件数と総額。
         const month = teikibinMonth(query.get('payouts'), now());
-        return json({ month, lines: await store.payouts(month), ownerScope });
+        const after = query.get('after') ?? '';
+        return json({ month, ...(await store.payouts(month, after === '' ? '' : teikibinCode(after))), ownerScope });
       }
       if (query.has('people')) {
         const after = query.get('after') ?? '';
         return json({ ...(await store.people(after === '' ? '' : teikibinCode(after))), ownerScope });
       }
       const target = numberParam(query.get('target')) ?? 0;
+      const missingTables = await store.missingTables();
       return json({
         ...(await store.overview(Math.min(target, 100_000_000))),
-        open: deps.flags.open,
+        open: deps.flags.open && missingTables.length === 0,
         keyReady: deps.flags.key !== null,
-        warnings: deps.flags.warnings,
+        missingTables,
+        warnings: [
+          ...deps.flags.warnings,
+          ...(missingTables.length
+            ? [`要る D1 の表がありません（${missingTables.join('、')}）。migration を当てるまで、利用者には閉じたままにします。`]
+            : []),
+        ],
         ownerScope,
       });
     }
-    if (!owner) return json({ open: deps.flags.open, signedIn: false });
-    if (!deps.flags.open && !reviewer) return json({ open: false, signedIn: true, ownerScope });
-    return json({ open: true, reviewerPreview: !deps.flags.open, signedIn: true, ...(await store.userView(owner)), ownerScope });
+    const open = await ledgerOpen();
+    if (!owner) return json({ open, signedIn: false });
+    if (!open && !reviewer) return json({ open: false, signedIn: true, ownerScope });
+    return json({ open: true, reviewerPreview: !open, signedIn: true, ...(await store.userView(owner)), ownerScope });
   }
 
   async function write(input: Record<string, unknown>, owner: string, reviewer: boolean) {
     const action = input.action;
     if (action === 'join' || action === 'plan') {
-      if (!deps.flags.open && !reviewer) return json({ error: NOT_FOUND }, 404);
+      const open = await ledgerOpen();
+      if (!open && !reviewer) return json({ error: NOT_FOUND }, 404);
       if (action === 'join') {
         exactly(input, []);
         await store.join(owner);
       } else {
-        exactly(input, ['optIn']);
+        // 画面は、同意の時に見せた値段（priceMinor）と文面の版（termsVersion）を送る。どちらも、今の物と違えば断る。
+        exactly(input, ['optIn'], ['priceMinor', 'termsVersion']);
         if (typeof input.optIn !== 'boolean') throw new NoahAgentError('有料を選ぶかどうかを確認してください。');
-        await store.setPlan(owner, input.optIn);
+        await store.setPlan(owner, input.optIn, {
+          ...(input.priceMinor === undefined ? {} : { priceMinor: teikibinAgreedPrice(input.priceMinor) }),
+          ...(input.termsVersion === undefined ? {} : { termsVersion: teikibinTermsVersion(input.termsVersion) }),
+        });
       }
-      return json({ open: true, reviewerPreview: !deps.flags.open, signedIn: true, ...(await store.userView(owner)) });
+      return json({ open: true, reviewerPreview: !open, signedIn: true, ...(await store.userView(owner)) });
     }
     if (!reviewer) return json({ error: NOT_FOUND }, 404);
     switch (action) {
@@ -160,6 +191,22 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       case 'void-entry':
         exactly(input, ['id', 'reason']);
         return json({ entry: await store.voidEntry(owner, id(input.id), teikibinReason(input.reason)) });
+      case 'correction': {
+        // 締めた月の記録の訂正（R19）。month は反映する月。承認した人は、この操作をした審査者。
+        exactly(input, ['originalId', 'month', 'kind', 'amount', 'source', 'reference', 'reason'], ['note']);
+        return json({
+          entry: await store.addCorrection(owner, {
+            originalId: id(input.originalId),
+            month: teikibinMonth(input.month, now()),
+            kind: teikibinOneOf(input.kind, TEIKIBIN_ENTRY_KINDS, '記録の種類を確認してください。'),
+            amount: teikibinAmount(input.amount),
+            source: teikibinOneOf(input.source, TEIKIBIN_SOURCES, '出どころを確認してください。'),
+            reference: teikibinReference(input.reference),
+            note: teikibinNote(input.note),
+            reason: teikibinReason(input.reason),
+          }),
+        });
+      }
       case 'contribution':
         exactly(input, ['month', 'code', 'kind', 'units', 'rate', 'reference']);
         return json({

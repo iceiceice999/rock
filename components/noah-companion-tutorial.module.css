@@ -65,3 +65,35 @@
   .copy { padding: 0 0 10px; }
   .capsule { width: 62px; height: 68px; }
 }
+
+@media (max-width: 600px) {
+  .tutorial[data-intro] {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 4px 7px;
+    padding: 4px 8px;
+    border: 1px solid var(--noah-theme-line);
+    border-radius: 14px;
+    background: var(--noah-theme-raised);
+  }
+  .tutorial[data-intro] .copy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+    padding: 0;
+  }
+  .tutorial[data-intro] .stage, .tutorial[data-intro] .copy p { display: none; }
+  .tutorial[data-intro] .copy h2 { font-size: 13px; }
+  .tutorial[data-intro] .primary {
+    margin: 0;
+    padding: 6px 9px;
+    max-width: min(48vw, 190px);
+    font-size: 13px;
+  }
+  .returning {
+    margin-block: 4px;
+    padding-inline: 12px;
+  }
+  .returning a { padding-block: 3px; }
+}

@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 284,
+    "tableCount": 287,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 207,
+    "tableCount": 210,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -58,6 +58,7 @@
       "eve_device_commands",
       "eve_device_jobs",
       "eve_device_presence",
+      "eve_fund_forecasts",
       "eve_memory_terms",
       "eve_messages",
       "eve_runtime_presence",
@@ -136,10 +137,12 @@
       "noah_shelf_daily",
       "noah_shelf_seen",
       "noah_teikibin_contributions",
+      "noah_teikibin_corrections",
       "noah_teikibin_entries",
       "noah_teikibin_lines",
       "noah_teikibin_months",
       "noah_teikibin_people",
+      "noah_teikibin_plan_consents",
       "noah_trial_channel_packages",
       "noah_trial_channels",
       "noah_trial_entries",
@@ -234,8 +237,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 50,
-    "latestMigration": "0069_noah_work_share.sql",
+    "migrationCount": 52,
+    "latestMigration": "0071_noah_teikibin_consents.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -261,6 +264,7 @@
           "eve_device_commands",
           "eve_device_jobs",
           "eve_device_presence",
+          "eve_fund_forecasts",
           "eve_memory_terms",
           "eve_messages",
           "eve_runtime_presence",
@@ -286,7 +290,7 @@
           "tool_runs",
           "work_jobs"
         ],
-        "tableCount": 33
+        "tableCount": 34
       },
       {
         "id": "sky",
@@ -360,10 +364,12 @@
           "noah_shelf_daily",
           "noah_shelf_seen",
           "noah_teikibin_contributions",
+          "noah_teikibin_corrections",
           "noah_teikibin_entries",
           "noah_teikibin_lines",
           "noah_teikibin_months",
           "noah_teikibin_people",
+          "noah_teikibin_plan_consents",
           "noah_trial_channel_packages",
           "noah_trial_channels",
           "noah_trial_entries",
@@ -430,7 +436,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 137
+        "tableCount": 139
       },
       {
         "id": "marketplace",
@@ -541,6 +547,7 @@
         "eve_device_commands",
         "eve_device_jobs",
         "eve_device_presence",
+        "eve_fund_forecasts",
         "eve_memory_terms",
         "eve_messages",
         "eve_runtime_presence",
@@ -619,10 +626,12 @@
         "noah_shelf_daily",
         "noah_shelf_seen",
         "noah_teikibin_contributions",
+        "noah_teikibin_corrections",
         "noah_teikibin_entries",
         "noah_teikibin_lines",
         "noah_teikibin_months",
         "noah_teikibin_people",
+        "noah_teikibin_plan_consents",
         "noah_trial_channel_packages",
         "noah_trial_channels",
         "noah_trial_entries",
@@ -711,8 +720,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0069_noah_work_share.sql",
-      "tableCount": 207,
+      "expectedAppliedThrough": "0071_noah_teikibin_consents.sql",
+      "tableCount": 210,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
