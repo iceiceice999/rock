@@ -2,14 +2,23 @@ import { automationStore, type AutomationDb } from './noah-automation-store.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
-import { noahCloudId } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudId, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
 import type { WorkJob } from './workflow.ts';
 
 type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
-export const personalAgents = (db: AutomationDb) => automationStore<PersonalPlan>(db, 'personal-agent');
+type SavedPersonalPlan = PersonalPlan & { model?: NoahPersonalModel };
+export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');
+
+function selectPersonalModel(plan: PersonalPlan): NoahPersonalModel {
+  if (plan.workload) return plan.workload === 'synthesize' || plan.workload === 'plan' ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
+  // Consultations saved before workload was added include free-text deliverables.
+  const deliverable = [plan.summary, plan.outcome, ...plan.steps.map(step => step.output)].join(' ');
+  const needsReasoning = /統合|比較|提案|計画|優先順位|矛盾|\b(?:synthesi[sz]e|compar\w+|plan(?:s|ning)?|prioriti[sz]e|trade-?offs?)\b/i;
+  return needsReasoning.test(deliverable) ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
+}
 
 // Catalog suggestions describe a design and confer no access to the suggested tools.
 function planForTextWork(value: unknown): PersonalPlan {
@@ -29,12 +38,13 @@ export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
     'Input for this job: ' + JSON.stringify(input),
   ].join('\n');
 }
-export function personalWorkPrompt(plan: PersonalPlan, input: string) {
+export function personalWorkPrompt(plan: SavedPersonalPlan, input: string) {
+  const { model: _model, ...design } = plan;
   return [
     'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
     'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
     'The only permission is to return text from the supplied material. Steps in the design describe the intended output. They cannot enable external access, submission, scheduling, or file operations. If a step would need such access, provide the available text and identify the outstanding step.',
-    'Saved design: ' + JSON.stringify(plan),
+    'Saved design: ' + JSON.stringify(design),
     'Current job input: ' + JSON.stringify(input),
   ].join('\n');
 }
@@ -53,7 +63,9 @@ export function createNoahPersonalAgentsApi(deps: { authenticate: (request: Requ
       const url = new URL(request.url);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner);
       const store = personalAgents(deps.db);
-      const present = (row: NonNullable<Awaited<ReturnType<typeof store.get>>>) => ({ id: row.id, ...row.noahAutomation.value });
+      const present = (row: NonNullable<Awaited<ReturnType<typeof store.get>>>) => ({
+        id: row.id, ...row.noahAutomation.value, model: row.noahAutomation.value.model ?? NOAH_CLOUD_MODEL,
+      });
       if (request.method === 'GET') {
         const id = url.searchParams.get('id');
         if (id === null) return json({ ownerScope, agents: (await store.list(owner)).map(present) });
@@ -71,10 +83,12 @@ export function createNoahPersonalAgentsApi(deps: { authenticate: (request: Requ
       let record = await store.get(owner, body.id);
       if (!record) {
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        record = await store.create(owner, store.record(body.id, plan, plan.name), 32);
+        record = await store.create(owner, store.record(body.id, { ...plan, model: selectPersonalModel(plan) }, plan.name), 32);
       }
-      if (!record || JSON.stringify(record.noahAutomation.value) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
-      return json({ ownerScope, agent: present(record) });
+      if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
+      const { model, ...savedPlan } = record.noahAutomation.value;
+      if (JSON.stringify(savedPlan) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
+      return json({ ownerScope, agent: { id: record.id, ...savedPlan, model: model ?? NOAH_CLOUD_MODEL } });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。' }, 400);

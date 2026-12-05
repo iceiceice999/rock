@@ -10,7 +10,7 @@ import { noahWorkAgentHref } from '../lib/noah-work-view.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
-import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -339,8 +339,8 @@ void test('a saved personal plan binds separate new inputs and persisted results
   let owner = 'owner-a';
   const personalApi = createNoahPersonalAgentsApi({ db: w.f.db, authenticate: async () => owner });
   const base = origin + '/api/noah/personal-agents', personalAgentId = id(80);
-  const plan = { name: '引き継ぎメモ', summary: '担当と期限を抽出', input: 'メモ', outcome: '作業一覧',
-    acceptance: '担当と期限が原文と一致', steps: [{ role: '拾う', output: '一覧', agentId: null }] };
+  const plan = { name: '引き継ぎ計画', summary: '担当と期限から優先順位を決める', input: 'メモ', outcome: '作業一覧',
+    acceptance: '担当と期限が原文と一致', workload: 'plan', steps: [{ role: '整理する', output: '一覧', agentId: null }] };
   const save = async (fields = {}, headers = {}) => personalApi(new Request(base, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor(owner), ...headers },
     body: JSON.stringify({ id: personalAgentId, plan, confirm: true, ...fields }),
@@ -358,6 +358,7 @@ void test('a saved personal plan binds separate new inputs and persisted results
   const saved = await (await save()).json();
   assert.equal(saved.agent.id, personalAgentId);
   assert.equal(saved.agent.outcome, '作業一覧');
+  assert.equal(saved.agent.model, NOAH_CLOUD_REASONING_MODEL);
   assert.deepEqual(await (await save()).json(), saved);
   assert.equal((await save({ plan: { ...plan, name:'changed' } })).status, 409);
   assert.equal((await (await personalApi(new Request(base))).json()).agents.length, 1);
@@ -373,13 +374,13 @@ void test('a saved personal plan binds separate new inputs and persisted results
     const dispatched = w.starts.at(-1);
     assert.equal(dispatched.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
     assert.equal(dispatched.personalAgentId, personalAgentId);
-    assert.equal(dispatched.model, NOAH_CLOUD_MODEL);
+    assert.equal(dispatched.model, NOAH_CLOUD_REASONING_MODEL);
     assert.ok(dispatched.prompt.includes(plan.acceptance));
     assert.ok(dispatched.prompt.includes(phrase));
     assert.doesNotMatch(dispatched.prompt, /job-local todo or memory tool/);
     assert.notEqual(dispatched.project, project, 'every personal Agent has its own connection');
     const delivery = { ...w.records.get(job), state: 'returned', calls: 1, result:{ text: phrase, exitCode:0, files:[], calls:1, operationCount:0 } };
-    for (const mismatch of [{ purpose: undefined }, { purpose: 'eve-combination-advice' }, { model: undefined }, { model: 'unreviewed-model' }]) {
+    for (const mismatch of [{ purpose: undefined }, { purpose: 'eve-combination-advice' }, { model: undefined }, { model: 'unreviewed-model' }, { model: NOAH_CLOUD_MODEL }]) {
       assert.notEqual((await w.deliver({ ...delivery, ...mismatch })).status, 200);
     }
     w.records.set(job, delivery);
@@ -412,10 +413,10 @@ void test('a saved personal plan binds separate new inputs and persisted results
   const commonDetail = await (await common.item(new Request(origin + '/api/noah/ask/' + id(81)), id(81))).json();
   assert.equal(commonDetail.tool, plan.name);
   assert.equal(noahWorkAgentHref(commonDetail.mode, commonDetail.agentId), '/noah/engineering?personal=' + personalAgentId);
-  assert.equal(commonDetail.usageReceipt.model, NOAH_CLOUD_MODEL);
+  assert.equal(commonDetail.usageReceipt.model, NOAH_CLOUD_REASONING_MODEL);
   assert.equal(commonDetail.usageReceipt.agentVersion, null);
   assert.equal(commonDetail.usageReceipt.metrics.toolCalls, 0);
-  await save({ id:id(83) });
+  assert.equal((await (await save({ id:id(83), plan: { ...plan, workload: 'extract', model: 'arbitrary' } })).json()).agent.model, NOAH_CLOUD_MODEL);
   assert.equal((await poll(id(81),id(83))).status, 404);
   assert.equal((await start(id(81),'青空ポスター',id(83))).status, 409);
   assert.equal((await w.api(new Request(origin + '/api/noah/cloud-agents?' + new URLSearchParams({ projectId:project,jobId:id(81) })))).status,404);
