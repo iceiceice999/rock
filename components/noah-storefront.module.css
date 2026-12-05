@@ -8,7 +8,7 @@
   color-scheme: dark;
 }
 .storefront :is(a, button):focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
-.hero { position: relative; margin-bottom: 48px; }
+.hero { position: relative; margin-bottom: 66px; }
 .guideRail { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-inline: contain; }
 .guideRail::-webkit-scrollbar { display: none; }
 .guideCard { position: relative; flex: 0 0 min(512px, 72vw); min-width: 0; scroll-snap-align: start; }
@@ -58,7 +58,7 @@
 .agentRow strong { margin-top: 10px; font-size: 16px; white-space: nowrap; }
 .agentRow small { color: #929292; font-size: 13px; white-space: nowrap; }
 @media (max-width: 600px) {
-  .storefront { width: auto; margin-inline: 12px; padding-top: 4px; padding-bottom: 42px; }
+  .storefront { width: auto; margin-inline: 12px; padding-top: 12px; padding-bottom: 42px; }
   .hero { margin-bottom: 60px; }
   .railControls { display: none; }
   .guideRail { gap: 12px; margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
