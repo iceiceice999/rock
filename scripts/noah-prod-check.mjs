@@ -58,10 +58,14 @@ export function noahPagePaths() {
     for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (entry.name === 'page.tsx') found.push('/' + relative('app', dir).split('\\').join('/'));
+      else if (entry.name === 'page.tsx') {
+        const segments = relative('app', dir).split(/[/\\]/).filter((part) => !/^\([^)]+\)$/.test(part));
+        found.push('/' + segments.join('/'));
+      }
     }
   };
   walk('app/noah');
+  walk('app/(noah-embed)/noah');
   const fixed = found.filter((path) => mainPageStatus(path) !== 410 && !path.includes('[') && !/^\/noah\/review(?:\/|$)/.test(path)).sort((a, b) => a.localeCompare(b));
   return [...fixed, NOAH_DISCOVER_HREF, ...NOAH_SHORT_PAGES.map(([source]) => source), ...['coconala', 'mr-citations', 'mr-free-article'].map(noahExternalToolHref)];
 }
