@@ -4,7 +4,7 @@
  * - 書く: お金を賭けない予測（eve_fund_forecasts）の記録と、判定の日の後の答え合わせだけ。直す・消す道は無い（DB の trigger でも止める）。
  * 表がまだ無い D1（migration 0070 を本番に当てる前）では、予測は「準備中」として読み、書かない。
  */
-import { eveRevenueWorks, type EveRevenueWork } from './eve-fund-revenue.ts';
+import { eveRevenueWorks, type EveRevenueWork, type EveRevenueWorkRow } from './eve-fund-revenue.ts';
 import { presentNoahAvailability, type AvailabilityRow, type AvailabilityView } from './noah-agent-availability.ts';
 import type { NoahRevenueConfig } from './noah-revenue-operation.ts';
 import type { WorkJob } from './workflow.ts';
@@ -36,8 +36,11 @@ const missingTable = (error: unknown) => error instanceof Error && /no such tabl
 const uniqueFailure = (error: unknown) => error instanceof Error && /UNIQUE constraint failed/i.test(error.message);
 
 export function createEveFundStore({ db, now, revenueConfig }: EveFundDependencies) {
-  /** 収益の仕事を全部（上限まで）。成果の本文など大きな欄は読まない。 */
-  async function revenueWorks(): Promise<{ works: EveRevenueWork[]; overLimit: boolean }> {
+  /**
+   * 収益の仕事の行と、数える形を全部（上限まで）。成果の本文など大きな欄は読まない。
+   * rows は同じ行の { owner, job }（job には noahRemote の数の欄が残る）。利用量（指示書 4.13。lib/eve-agent-usage.ts）は、ここから読む。
+   */
+  async function revenueRecords(): Promise<{ rows: EveRevenueWorkRow[]; works: EveRevenueWork[]; overLimit: boolean }> {
     const rows = await db.prepare(`SELECT id, user_id AS owner,
         json_extract(payload,'$.templateId') AS templateId,
         json_extract(payload,'$.createdAt') AS createdAt,
@@ -48,8 +51,8 @@ export function createEveFundStore({ db, now, revenueConfig }: EveFundDependenci
         AND json_extract(payload,'$.templateId') IN ('noah-revenue-operation','noah-agent-remote')
       ORDER BY id LIMIT ?`).bind(EVE_FUND_LIMITS.works + 1)
       .all<{ id: string; owner: string; templateId: string; createdAt: string; revenue: string; remote: string | null }>();
-    if (rows.results.length > EVE_FUND_LIMITS.works) return { works: [], overLimit: true };
-    const parsed = rows.results.flatMap((row) => {
+    if (rows.results.length > EVE_FUND_LIMITS.works) return { rows: [], works: [], overLimit: true };
+    const parsed = rows.results.flatMap((row): EveRevenueWorkRow[] => {
       try {
         const job = { id: row.id, templateId: row.templateId, createdAt: row.createdAt, noahRevenue: JSON.parse(row.revenue),
           ...(row.remote ? { noahRemote: JSON.parse(row.remote) } : {}) } as unknown as WorkJob;
@@ -60,7 +63,13 @@ export function createEveFundStore({ db, now, revenueConfig }: EveFundDependenci
     });
     const works = eveRevenueWorks(parsed, revenueConfig);
     const receipts = works.reduce((total, work) => total + (Array.isArray(work.operation.receipts) ? work.operation.receipts.length : 0), 0);
-    return receipts > EVE_FUND_LIMITS.receipts ? { works: [], overLimit: true } : { works, overLimit: false };
+    return receipts > EVE_FUND_LIMITS.receipts ? { rows: [], works: [], overLimit: true } : { rows: parsed, works, overLimit: false };
+  }
+
+  /** 収益の仕事を全部（上限まで）。数え切れない時は overLimit（一部だけの数を出さない）。 */
+  async function revenueWorks(): Promise<{ works: EveRevenueWork[]; overLimit: boolean }> {
+    const { works, overLimit } = await revenueRecords();
+    return { works, overLimit };
   }
 
   /** 初回の実売上（Agent の印が無い）。表が無ければ null。 */
@@ -140,5 +149,5 @@ export function createEveFundStore({ db, now, revenueConfig }: EveFundDependenci
     return saved.meta.changes === 1;
   }
 
-  return { revenueWorks, firstEarnings, runtimes, forecasts, dueForecasts, addForecast, resolveForecast };
+  return { revenueRecords, revenueWorks, firstEarnings, runtimes, forecasts, dueForecasts, addForecast, resolveForecast };
 }
