@@ -10,10 +10,10 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 <table>
 <tr>
-<td width="25%" align="center" valign="top"><a href="#noah"><img src="docs/assets/readme/2026-12/tile-noah.webp" alt="Noahのホームに並ぶAgentの表紙" width="100%"></a><br><b>Noah</b><br>Agentを見つけて頼む<br><img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="20"></td>
-<td width="25%" align="center" valign="top"><a href="#eve"><img src="docs/assets/readme/2026-12/tile-eve.webp" alt="Eveの相談画面。ドット絵のトラと「what do u want？」の見出し" width="100%"></a><br><b>Eve</b><br>話すだけでAgentを作る<br><img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="20"></td>
-<td width="25%" align="center" valign="top"><a href="#compute"><img src="docs/assets/readme/2026-12/tile-compute.webp" alt="スマホ・PC・タブレットから、点線が1つの輪に集まる図" width="100%"></a><br><b>みんなの計算</b><br>端末の力を持ち寄る<br><img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="20"></td>
-<td width="25%" align="center" valign="top"><a href="#mii"><img src="docs/assets/readme/2026-12/tile-mii.webp" alt="円形のドックに載ったmiiの本体" width="100%"></a><br><b>mii</b><br>部屋がコンピューターに<br><img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="20"></td>
+<td width="25%" align="center" valign="top"><a href="#noah"><img src="docs/assets/readme/2026-12/tile-noah.webp" alt="Noahのホームに並ぶAgentの表紙" width="100%"></a><br><b>Noah</b><br>見つけて、頼む<br><img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="20"></td>
+<td width="25%" align="center" valign="top"><a href="#eve"><img src="docs/assets/readme/2026-12/tile-eve.webp" alt="Eveの相談画面。ドット絵のトラと「what do u want？」の見出し" width="100%"></a><br><b>Eve</b><br>話して、作る<br><img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="20"></td>
+<td width="25%" align="center" valign="top"><a href="#compute"><img src="docs/assets/readme/2026-12/tile-compute.webp" alt="スマホ・PC・タブレットから、点線が1つの輪に集まる図" width="100%"></a><br><b>みんなの計算</b><br>力を持ち寄る<br><img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="20"></td>
+<td width="25%" align="center" valign="top"><a href="#mii"><img src="docs/assets/readme/2026-12/tile-mii.webp" alt="円形のドックに載ったmiiの本体" width="100%"></a><br><b>mii</b><br>部屋で使う<br><img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="20"></td>
 </tr>
 </table>
 
@@ -135,15 +135,15 @@ flowchart LR
 
 2026年12月8日に、公開サイトとリポジトリで確かめた状態です。
 
-| 製品 | 札 | 今できること | 次に確かめること |
-| --- | --- | --- | --- |
-| Noah | 公開中 | 検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語 | 初めての人が、検索から自分の成果までたどり着けるか |
-| Eve | 公開中 | 相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請 | 組み合わせを、目的の成果まで実行して検収する |
-| みんなの計算 | 試行中 | 試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中 | 実機での受入と、一般向けの開始 |
-| RockstarOS | 試行中 | 開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある | 端末を替えた時の、仕事の再開 |
-| 稼ぎの分配・定期便 | 設計中 | 仕事ごとの収益明細の画面と、分配の計算 | 実際に入金された仕事で、金額と取り分を照合する |
-| eSIM | 設計中 | 模擬の回線で、申込から成果の受け取りまでを確認 | 事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる |
-| mii | 設計中 | R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は**保留中**。Material Inventionのシミュレーション・実験室接続は未実装 | 同じR5実機で、光学・熱・電源・停止を確かめる |
+| 製品 | 今できること | 次に確かめること |
+| --- | --- | --- |
+| **Noah**<br>公開中 | 検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語 | 初めての人が、検索から自分の成果までたどり着けるか |
+| **Eve**<br>公開中 | 相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請 | 組み合わせを、目的の成果まで実行して検収する |
+| **みんなの計算**<br>試行中 | 試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中 | 実機での受入と、一般向けの開始 |
+| **RockstarOS**<br>試行中 | 開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある | 端末を替えた時の、仕事の再開 |
+| **稼ぎの分配・定期便**<br>設計中 | 仕事ごとの収益明細の画面と、分配の計算 | 実際に入金された仕事で、金額と取り分を照合する |
+| **eSIM**<br>設計中 | 模擬の回線で、申込から成果の受け取りまでを確認 | 事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる |
+| **mii**<br>設計中 | R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は**保留中**。Material Inventionのシミュレーション・実験室接続は未実装 | 同じR5実機で、光学・熱・電源・停止を確かめる |
 
 miiの販売・予約は受け付けておらず、価格と発売日は未定です。製品ごとの確認の記録は[製品ごとの詳細](docs/products/README.md)、作業の進み具合は[進捗](project.md)にあります。
 
@@ -187,8 +187,11 @@ npm run dev
 
 [作業の一覧](codex/tasks/00-index.md) · [文書の地図](docs/README.md) · [製品の要件](docs/product-baseline.md) · [役割とフォルダの表](docs/structure/09-repo-layout.md) · [安全の方針](SECURITY.md)
 
+<details>
+<summary>進捗の文書の更新日（自動で書き換わる行）</summary>
+
 <!-- project-overview:start -->
 更新日: 2026-11-26。現在の受入範囲と次の作業は[進捗](project.md)、全タスクは[全タスクの進捗](project.md#全taskの作業進捗)を参照してください。
 <!-- project-overview:end -->
 
-コードに残る `sky`・`zema` は、互換性のための識別子です。公開しているサービスの名前は、EveとNoahです。
+</details>
