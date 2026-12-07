@@ -336,6 +336,6 @@ README の図は、mermaid ではなく画像にします。GitHub は mermaid �
 **確かめた事**
 
 - `node scripts/check-sky.mjs`、`node scripts/check-product-baseline.mjs`、`node scripts/project-status.mjs --check`、`node --experimental-strip-types --test tests/avocado-r5-docs.test.mjs`、`node --experimental-strip-types scripts/check-design-document-index.mjs`、`node scripts/check-repository-map.mjs`、`node scripts/check-repository-hygiene.mjs` は通りました。
-- `npm run verify` の全体は、この作業の環境に依存の導入（`npm ci`）が無いので動かしていません。PR の自動検査で確かめます。
+- `npm run verify` の全体は、PR の自動検査で確かめました。7 つの検査のうち 6 つ（秘密情報の検査を含む）は通りました。`verify` は、テストより前の段階は全部通り、テストは 6,629 件のうち 6,587 件が通過、34 件が失敗です。失敗は main（`8aaf59a`）と同じ 34 件で、テストの名前も一致します。原因は `components/noah-locale` を読み込めない事で、この task の変更とは関係がありません。この task で増えた失敗は 0 件です。
 - README を、GitHub の表示に合わせた手元の画面で、明るい画面・暗い画面、本文の幅 678px・948px、スマホの幅 390px で開いて見ました。切れた画像は 0 個です。
 - PR は [#246](https://github.com/iceiceice999/rock/pull/246) です。GitHub の実際の画面（PR のブランチの README）でも開いて、明るい画面・暗い画面で、画像が全部表示される事を確かめました。
