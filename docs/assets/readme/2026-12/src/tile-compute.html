@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>みんなの計算のタイル（README冒頭の4枚の元）</title>
+<!-- README冒頭の4枚のうち「みんなの計算」の元。書き出し方は docs/assets/readme/2026-12/src/README.md。 -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; }
+  .tile { width: 800px; height: 1000px; background: radial-gradient(120% 80% at 50% 62%, #1d1508 0%, #0b0b0c 55%, #080808 100%); border-radius: 44px; display: grid; place-items: center; }
+  svg { width: 800px; height: 1000px; }
+  .dev { fill: #121214; stroke: #f4f4f5; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .thin { fill: none; stroke: #f4f4f5; stroke-width: 6; stroke-linecap: round; }
+  .flow { fill: none; stroke: #ffb779; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 20; }
+</style>
+</head>
+<body>
+<div class="tile" id="figure">
+  <svg viewBox="0 0 800 1000">
+    <!-- 上の3台: スマホ・PC・タブレット -->
+    <rect class="dev" x="118" y="150" width="104" height="196" rx="22"/><line class="thin" x1="154" y1="318" x2="186" y2="318"/>
+    <rect class="dev" x="296" y="128" width="208" height="140" rx="16"/><path class="thin" d="M262 300h276"/>
+    <rect class="dev" x="574" y="150" width="124" height="176" rx="20"/><circle class="thin" cx="636" cy="300" r="4"/>
+    <!-- 持ち寄る流れ -->
+    <path class="flow" d="M170 372C170 470 300 520 352 592"/>
+    <path class="flow" d="M400 326V548"/>
+    <path class="flow" d="M636 352C636 460 500 520 448 592"/>
+    <!-- 計算枠の輪 -->
+    <circle cx="400" cy="716" r="150" fill="none" stroke="#2f2f34" stroke-width="34"/>
+    <path d="M400 566a150 150 0 1 1-142.7 103.6" fill="none" stroke="#ffb779" stroke-width="34" stroke-linecap="round"/>
+    <circle cx="400" cy="716" r="46" fill="#ffb779"/>
+  </svg>
+</div>
+</body>
+</html>

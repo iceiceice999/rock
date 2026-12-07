@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>全体のつながり（READMEの図の元）</title>
+<!--
+  READMEの「全体のつながり」の図の元。書き出し方は docs/assets/readme/2026-12/src/README.md。
+  中身の根拠は docs/structure/00-overview.md（一つの account、一つの OS）。
+  点線の枠は、まだ誰でも使える段階ではない物（設計中・試行中）。
+-->
+<style>
+  :root { --bg:#080808; --card:#171719; --line:#2c2c30; --ink:#f4f4f5; --sub:#a1a1aa; --ring:#ffb779; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  p, h1, h2, h3 { word-break: auto-phrase; }
+  html, body { background: transparent; }
+  body { font-family: "Inter", "Noto Sans JP", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .panel { width: 1600px; height: 800px; background: var(--bg); border-radius: 36px; padding: 56px 72px 44px; display: flex; flex-direction: column; }
+  .eyebrow { font-size: 22px; font-weight: 700; letter-spacing: .08em; color: var(--ring); }
+  h1 { margin-top: 14px; font-size: 54px; line-height: 1.25; font-weight: 800; letter-spacing: -.01em; }
+  .flow { margin-top: 34px; display: grid; grid-template-columns: 1fr 56px 1.12fr 56px 1fr; align-items: stretch; }
+  .col { display: flex; flex-direction: column; }
+  .cap { font-size: 20px; font-weight: 700; color: var(--sub); letter-spacing: .06em; margin-bottom: 14px; }
+  .stack { display: grid; grid-template-rows: repeat(3, 1fr); gap: 14px; flex: 1; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px 24px; display: flex; flex-direction: column; justify-content: center; min-height: 124px; }
+  .box.soon { border: 2px dashed #55555c; background: transparent; }
+  .box h3 { font-size: 29px; font-weight: 800; display: flex; align-items: center; gap: 12px; }
+  .box p { margin-top: 5px; font-size: 20px; color: var(--sub); font-weight: 500; line-height: 1.5; }
+  .tag { font-size: 15px; font-weight: 700; padding: 3px 11px; border-radius: 999px; border: 1px solid #55555c; color: var(--sub); letter-spacing: .02em; }
+  .arr { display: grid; place-items: center; color: var(--ring); font-size: 40px; font-weight: 800; padding-top: 38px; }
+  .core { flex: 1; border: 2px solid var(--ring); border-radius: 26px; padding: 26px 28px; display: flex; flex-direction: column; justify-content: center; background: #15110c; }
+  .core .k { font-size: 20px; font-weight: 700; color: var(--ring); letter-spacing: .04em; }
+  .core h2 { margin-top: 8px; font-size: 42px; font-weight: 800; }
+  .core p { margin-top: 10px; font-size: 21px; color: var(--sub); font-weight: 500; line-height: 1.6; }
+  .chips { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .chip { font-size: 22px; font-weight: 700; padding: 13px 18px; border-radius: 14px; background: #221a10; border: 1px solid #4a371f; text-align: center; }
+  .foot { margin-top: auto; padding-top: 18px; font-size: 19px; color: var(--sub); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="panel" id="figure">
+  <div class="eyebrow">全体のつながり</div>
+  <h1>1つのアカウントで、どの端末でも続きから。</h1>
+
+  <div class="flow">
+    <div class="col">
+      <div class="cap">入口</div>
+      <div class="stack">
+        <div class="box"><h3>Noah</h3><p>Agentを見つけて、頼む</p></div>
+        <div class="box"><h3>Eve</h3><p>話して、Agentを作る</p></div>
+        <div class="box soon"><h3>mii <span class="tag">設計中</span></h3><p>声・手・空間の表示</p></div>
+      </div>
+    </div>
+    <div class="arr">›</div>
+    <div class="col">
+      <div class="cap">共通の基盤</div>
+      <div class="core">
+        <div class="k">本人のアカウントに結び付く</div>
+        <h2>RockstarOS</h2>
+        <p>どの入口から頼んでも、同じ仕事と成果を開ける。</p>
+        <div class="chips">
+          <div class="chip">本人</div><div class="chip">権限</div>
+          <div class="chip">予算</div><div class="chip">成果の保存</div>
+        </div>
+      </div>
+    </div>
+    <div class="arr">›</div>
+    <div class="col">
+      <div class="cap">仕事が動く場所</div>
+      <div class="stack">
+        <div class="box"><h3>Noahのクラウド</h3><p>画面を閉じても、仕事が続く</p></div>
+        <div class="box"><h3>提供元のサービス</h3><p>Agentを作った人のサーバー</p></div>
+        <div class="box soon"><h3>みんなの計算 <span class="tag">試行中</span></h3><p>持ち寄った端末</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">点線の枠は、まだ誰でも使える段階ではない物（設計中・試行中）です。</div>
+</div>
+</body>
+</html>
