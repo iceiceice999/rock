@@ -116,19 +116,9 @@ Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続け�
 
 1つのアカウントに、権限・予算・仕事・成果が結び付きます。だから、スマホで頼んだ仕事の続きを、PCやmiiで開けます。この共通の基盤が RockstarOS です。
 
-```mermaid
-flowchart LR
-  P[本人のアカウント] --> N[Noah：見つける・頼む]
-  P --> E[Eve：話して作る]
-  M[mii：声・手・空間表示] -. 設計中 .-> E
-  N --> R[RockstarOS：本人・権限・予算・成果の保存]
-  E --> R
-  R --> C[Noahのクラウド]
-  R --> X[提供元のサービス]
-  R -. 試行中 .-> D[みんなの計算：持ち寄った端末]
-```
+<img src="docs/assets/readme/2026-12/figure-architecture.webp" alt="全体のつながりの図。入口のNoah・Eve・mii（設計中）から、共通の基盤 RockstarOS（本人・権限・予算・成果の保存）を通り、仕事が動く場所のNoahのクラウド・提供元のサービス・みんなの計算（試行中）へつながる" width="100%">
 
-[全体の設計](docs/structure/00-overview.md) · [RockstarOSの設計](docs/structure/02-rockstaros.md) · [くわしい記録](docs/products/rockstaros.md)
+*つながりの図。点線の枠は、設計中・試行中の物です。* [全体の設計](docs/structure/00-overview.md) · [RockstarOSの設計](docs/structure/02-rockstaros.md) · [くわしい記録](docs/products/rockstaros.md)
 
 <a name="status"></a>
 ## 今どこまで動くか

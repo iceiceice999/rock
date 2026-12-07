@@ -298,6 +298,8 @@ git show 8aaf59ab3117545e317607977ec62c7a6dfae861:README.md
 
 README の表の中には、札の画像を置きません。GitHub の表は、列が細くなると画像を潰すためです。表の中の札は「公開中」のように文字で書きます。
 
+README の図は、mermaid ではなく画像にします。GitHub は mermaid の図の右下に操作ボタンを重ねるので、右下の箱が隠れるためです。
+
 ## 12. 2026-12-08 の実行の記録
 
 **出来た画像（`docs/assets/readme/2026-12/`、合計 1.9MB）**
@@ -316,7 +318,7 @@ README の表の中には、札の画像を置きません。GitHub の表は、
 | `eve-ask.webp` | 1600 × 900 | 46KB | PC の Eve。入力欄に字を打った状態（送信していない） |
 | `eve-lineage.webp` | 1600 × 1535 | 95KB | 組み合わせ例の 3 つ目（親 5、版 1 → 版 2）の家系図 |
 | `esim-plan.webp` | 1600 × 338 | 24KB | `/noah/learn` の eSIM の案内のカード |
-| `figure-compute.webp`・`figure-sharing.webp` | 2000 × 1000 | 82KB・65KB | 図（`src/` の HTML） |
+| `figure-compute.webp`・`figure-sharing.webp`・`figure-architecture.webp` | 2000 × 1000 | 82KB・65KB・83KB | 図（`src/` の HTML） |
 | `logo-avokado.webp` | 288 × 288 | 23KB | `public/brand/avokado-rainbow-transparent-66dfbd0d.png` を縮めた物（冒頭のロゴ） |
 
 **最初の指示から変えた所（4・5 章に反映済み）**
@@ -324,6 +326,7 @@ README の表の中には、札の画像を置きません。GitHub の表は、
 - 最初の指示は「テストのカードと、人が写る表紙を写さない」でした。その通りに撮ると、ホームの画像が、字だけのカードが並ぶ「開発」カテゴリの一覧になり、動く表紙が 1 つも写りませんでした。ホームの最初の画面（1 と 2）は、本番のホームをそのまま写す決まりに変えて、撮り直しました。
 - 家系図は、親が 10 個の例だと高さが 1771px になりました。親が 5 個で、版の流れも写る 3 つ目の例に替えました。
 - 「今どこまで動くか」の表の札は、画像から文字に変えました（列が細くなると画像が潰れるため）。
+- 「全体のつながり」の図は、mermaid から画像（`figure-architecture.webp`）に替えました。GitHub は mermaid の図の右下に操作ボタンを重ねるので、最後の箱「みんなの計算」が隠れたためです。
 
 **記録の移動（作業 B）**
 
@@ -334,5 +337,5 @@ README の表の中には、札の画像を置きません。GitHub の表は、
 
 - `node scripts/check-sky.mjs`、`node scripts/check-product-baseline.mjs`、`node scripts/project-status.mjs --check`、`node --experimental-strip-types --test tests/avocado-r5-docs.test.mjs`、`node --experimental-strip-types scripts/check-design-document-index.mjs`、`node scripts/check-repository-map.mjs`、`node scripts/check-repository-hygiene.mjs` は通りました。
 - `npm run verify` の全体は、この作業の環境に依存の導入（`npm ci`）が無いので動かしていません。PR の自動検査で確かめます。
-- README を、GitHub の表示に合わせた手元の画面で、明るい画面・暗い画面、本文の幅 678px・948px、スマホの幅 390px で開いて見ました。切れた画像は 0 個です。全体の図（mermaid）は、Mermaid の CLI で描ける事を確かめました。
-- PR は [#246](https://github.com/iceiceice999/rock/pull/246) です。GitHub の実際の画面での見た目は、PR のブランチの README で確かめます。
+- README を、GitHub の表示に合わせた手元の画面で、明るい画面・暗い画面、本文の幅 678px・948px、スマホの幅 390px で開いて見ました。切れた画像は 0 個です。
+- PR は [#246](https://github.com/iceiceice999/rock/pull/246) です。GitHub の実際の画面（PR のブランチの README）でも開いて、明るい画面・暗い画面で、画像が全部表示される事を確かめました。

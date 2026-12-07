@@ -6,11 +6,13 @@ README の図のうち、画面の写真ではない物の元です。HTML を�
 | --- | --- | --- |
 | `figure-compute.html` | `../figure-compute.webp` | みんなの計算の仕組みの図 |
 | `figure-sharing.html` | `../figure-sharing.webp` | 稼ぎを分け合う流れの図 |
+| `figure-architecture.html` | `../figure-architecture.webp` | 全体のつながりの図 |
 | `tile-compute.html` | `../tile-compute.webp` | 冒頭の 4 枚のうち、みんなの計算 |
 
 ```sh
 python3 docs/assets/readme/2026-12/src/render.py figure-compute 1.25
 python3 docs/assets/readme/2026-12/src/render.py figure-sharing 1.25
+python3 docs/assets/readme/2026-12/src/render.py figure-architecture 1.25
 python3 docs/assets/readme/2026-12/src/render.py tile-compute 1
 ```
 
