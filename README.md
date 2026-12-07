@@ -1,4 +1,4 @@
-<p align="center"><img src="public/brand/rainbow-icon-transparent.svg" alt="avokadoのロゴ。6枚の花びらを線で描いた花" width="72"></p>
+<p align="center"><img src="docs/assets/readme/2026-12/logo-avokado.webp" alt="avokadoのロゴ。6枚の花びらを虹色の線で描いた花" width="72"></p>
 
 # avokado
 
@@ -36,9 +36,9 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 困っている事を書くか話すと、合う道具と、自分でやるより得かどうかを出します。選んだAgentの画面で、用途・料金・実行する場所を確かめてから頼みます。
 
-<img src="docs/assets/readme/2026-12/noah-phone-3up.webp" alt="スマホ幅のNoahの3画面。左からホーム、困りごとから選ぶ、Agentの詳細" width="100%">
+<img src="docs/assets/readme/2026-12/noah-phone-3up.webp" alt="スマホ幅のNoahの3画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細" width="100%">
 
-*スマホ幅の実画面。左からホーム、困りごとから選ぶ、Agentの詳細。* [困りごとから選ぶ](https://avoado.si/noah/pain) · [本体を確認したAgentの一覧](https://avoado.si/noah/agents/verified)
+*スマホ幅の実画面。左から、カテゴリで絞った一覧、困りごとから選ぶ、Agentの詳細。* [困りごとから選ぶ](https://avoado.si/noah/pain) · [本体を確認したAgentの一覧](https://avoado.si/noah/agents/verified)
 
 ### 作った人の場所と、使った量
 
@@ -64,9 +64,9 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 Eveは、複数のAgentを工程としてつなげます。組み合わせには家系図が付き、どのAgentから能力を受け継いだかを辿れます。
 
-<img src="docs/assets/readme/2026-12/eve-lineage.webp" alt="組み合わせ例の家系図。親にあたる部品のAgentが並び、その下に「このAgent」、子、孫が続く" width="100%">
+<img src="docs/assets/readme/2026-12/eve-lineage.webp" alt="組み合わせ例の家系図。親にあたる元の組み合わせと部品のAgentが並び、その下に「このAgent」と版の流れ、子、孫が続く" width="100%">
 
-*組み合わせ例の家系図。親の部品から、能力を受け継ぎます。* [組み合わせ例](https://avoado.si/noah/engineering/combinations) · [系統の決まり](docs/services/agent-engineering-rules.md#9-系統と分け前)
+*組み合わせ例の家系図。元にした組み合わせと部品から、能力を受け継ぎます。* [組み合わせ例](https://avoado.si/noah/engineering/combinations) · [系統の決まり](docs/services/agent-engineering-rules.md#9-系統と分け前)
 
 <a name="compute"></a>
 ## みんなの計算 — 使っていない端末の力を持ち寄る <img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="22">
@@ -137,13 +137,13 @@ flowchart LR
 
 | 製品 | 札 | 今できること | 次に確かめること |
 | --- | --- | --- | --- |
-| Noah | <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="18"> | 検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語 | 初めての人が、検索から自分の成果までたどり着けるか |
-| Eve | <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="18"> | 相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請 | 組み合わせを、目的の成果まで実行して検収する |
-| みんなの計算 | <img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="18"> | 試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中 | 実機での受入と、一般向けの開始 |
-| RockstarOS | <img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="18"> | 開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある | 端末を替えた時の、仕事の再開 |
-| 稼ぎの分配・定期便 | <img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="18"> | 仕事ごとの収益明細の画面と、分配の計算 | 実際に入金された仕事で、金額と取り分を照合する |
-| eSIM | <img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="18"> | 模擬の回線で、申込から成果の受け取りまでを確認 | 事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる |
-| mii | <img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="18"> | R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は**保留中**。Material Inventionのシミュレーション・実験室接続は未実装 | 同じR5実機で、光学・熱・電源・停止を確かめる |
+| Noah | 公開中 | 検索、Agentの詳細、接続、依頼、成果の保存と再表示。画面は6言語 | 初めての人が、検索から自分の成果までたどり着けるか |
+| Eve | 公開中 | 相談から設計案を作り、自分用のAgentとして保存。Noahへの掲載の申請 | 組み合わせを、目的の成果まで実行して検収する |
+| みんなの計算 | 試行中 | 試行の人が端末を登録し、計算を引き受けて計算枠を受け取る。Androidの参加アプリを試験中 | 実機での受入と、一般向けの開始 |
+| RockstarOS | 試行中 | 開発者向けの試作版。Webには、会話・仕事・成果の共通の保存がある | 端末を替えた時の、仕事の再開 |
+| 稼ぎの分配・定期便 | 設計中 | 仕事ごとの収益明細の画面と、分配の計算 | 実際に入金された仕事で、金額と取り分を照合する |
+| eSIM | 設計中 | 模擬の回線で、申込から成果の受け取りまでを確認 | 事業者の実回線を発行し、iPhone・Androidで開通から請求まで確かめる |
+| mii | 設計中 | R5を現行設計として、ソフトを試作中。R5実機試験の完了実績は0件。製造承認は**保留中**。Material Inventionのシミュレーション・実験室接続は未実装 | 同じR5実機で、光学・熱・電源・停止を確かめる |
 
 miiの販売・予約は受け付けておらず、価格と発売日は未定です。製品ごとの確認の記録は[製品ごとの詳細](docs/products/README.md)、作業の進み具合は[進捗](project.md)にあります。
 
