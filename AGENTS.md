@@ -33,7 +33,9 @@
 
 ## 5. 記録
 
-- README.md の後半（製品ごとの説明・写真・コードの場所・開発状況）は**消さない**。製品の使い方や状況が変わったら同じ commit でその節を更新する。日付付きの受領票は CHANGELOG.md へ。
+- README.md は、初めて読む人と投資家・提携先のための入口（2026-12-08 本人決定）。型は「見出し → 3 行以内の説明 → 画像 1 枚 → 1 行の説明とリンク」。**検証記録・公開版の番号・受入の残件・コードの場所は README に書かない。**
+- 製品の使い方や状況が変わったら、同じ commit で `docs/products/<製品>.md` の「新しい記録」の節の先頭に、日付付きで書く（どのファイルかは `docs/products/README.md` の表）。日付付きの受領票は CHANGELOG.md へ。
+- README を直すのは次の時だけ: 札（公開中／試行中／設計中）が変わった。README の画像の画面が大きく変わった。README の説明が事実と合わなくなった。「この 1 か月で変わったこと」を入れ替える（5 行まで。1 行足したら 1 行消す）。README は 200 行以内に保ち、`docs/products/README.md` の「README に残す語句」は消さない。
 - 完了したら `CHANGELOG.md` の**先頭**に `## YYYY-MM-DD` の下へ 1 行（何を・どこを・PR # または main への直接反映）。末尾追記や README への受領票は書かない。
 - `codex/tasks/00-index.md` の該当行に ✅ と PR # または反映コミットを記録する。
 - 次の担当が再開できるよう、未完了・検証コマンド・結果を PR 本文か作業記録に残す。証拠のない「完了」「収益」「公開」は書かない。
@@ -56,7 +58,7 @@
 
 ## 8. マージ時
 
-- 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。
+- 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。古い側が README に足した段落は、README ではなく `docs/products/<製品>.md` の「新しい記録」へ移す（§5）。
 - GitHub `iceiceice999/rock` の `origin/main` を正本とする。作業開始時と push 前に最新 main を確認し、作業のまとまりごとに対象差分を検証・コミットして `git push origin HEAD:refs/heads/main` で反映する。main が進んだら新しい変更を取り込んで再検証する。競合や拒否があれば変更を保全して報告する。force push は禁止。
 - avoado.si の動作は本番で確認する。公開済みソースに独自の変更があれば先に main に取り込む。Sites の版を有効にする前に、GitHub 最新 main と保存した Sites ソースの両方で `git rev-parse 'HEAD^{tree}'` を照合する。検証した main の SHA と公開版を記録する。
 - avoado.si の公開ソースを変える作業は、main への反映に続けて Sites へ保存・公開し、本番確認まで行う。定期実行でも、最新 main の tree が現在の公開版と異なり、公開ソースの差分がある時だけ同じ手順で配備する。未承認の本番D1 migrationを含む版は公開しない。

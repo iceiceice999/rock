@@ -106,6 +106,6 @@ SIM/eSIMは **OS導入の仕組み**（03-esim.md）。Noahの本人Mac版はMac
 
 ## 5. 現在の説明と履歴の置き場所
 
-- 現在の製品の使い方・画像・コードは[README](../../README.md)、進捗は[project](../../project.md)。
+- 製品の入口の説明と画像は[README](../../README.md)（2026-12-08 から入口だけに絞った）。製品ごとの使い方・確認の記録・コードの場所は[製品ごとの詳細](../products/README.md)、進捗は[project](../../project.md)。
 - 方針の変更理由は[07 決定](07-decisions-from-minutes.md)、過去の変更記録は[CHANGELOG](../../CHANGELOG.md)。旧説明を現在の入口へ複製しない。
 - 構成や受入の詳細は上の対応表へリンクし、同じ契約を複数文書で独立して定義しない。

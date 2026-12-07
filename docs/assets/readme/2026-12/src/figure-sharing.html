@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>稼ぎを分け合う流れ（READMEの図の元）</title>
+<!--
+  READMEの「稼ぎを分け合う」の図の元。書き出し方は docs/assets/readme/2026-12/src/README.md。
+  中身の根拠は docs/noah/eve-distribution-and-rewards.md。金額と割合は確定前なので、図には数字を書かない。
+-->
+<style>
+  :root { --bg:#080808; --card:#171719; --line:#2c2c30; --ink:#f4f4f5; --sub:#a1a1aa; --ring:#ffb779; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  p, h1, h2, h3 { word-break: auto-phrase; }
+  html, body { background: transparent; }
+  body { font-family: "Inter", "Noto Sans JP", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .panel { width: 1600px; height: 800px; background: var(--bg); border-radius: 36px; padding: 56px 72px 44px; display: flex; flex-direction: column; }
+  .eyebrow { font-size: 22px; font-weight: 700; letter-spacing: .08em; color: var(--ring); }
+  h1 { margin-top: 14px; font-size: 54px; line-height: 1.25; font-weight: 800; letter-spacing: -.01em; }
+  .flow { margin-top: 40px; min-height: 440px; display: grid; grid-template-columns: 1fr 56px 1fr 56px 1.25fr; align-items: stretch; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 30px 28px; display: flex; flex-direction: column; justify-content: center; }
+  .box .k { font-size: 20px; font-weight: 700; color: var(--ring); letter-spacing: .04em; }
+  .box h2 { margin-top: 10px; font-size: 32px; font-weight: 800; line-height: 1.35; }
+  .box p { margin-top: 12px; font-size: 21px; line-height: 1.6; color: var(--sub); font-weight: 500; }
+  .arr { display: grid; place-items: center; color: var(--ring); font-size: 40px; font-weight: 800; }
+  .outs { display: grid; grid-template-rows: repeat(3, 1fr); gap: 16px; }
+  .out { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 26px; display: grid; grid-template-columns: 64px 1fr; column-gap: 18px; align-items: center; }
+  .out svg { width: 60px; height: 60px; }
+  .out h3 { font-size: 27px; font-weight: 800; }
+  .out p { margin-top: 4px; font-size: 20px; color: var(--sub); font-weight: 500; line-height: 1.5; }
+  .out.goods { border-color: var(--ring); }
+  .foot { margin-top: auto; font-size: 19px; color: var(--sub); font-weight: 500; }
+  .stroke { fill: none; stroke: #f4f4f5; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .accent { fill: none; stroke: var(--ring); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<div class="panel" id="figure">
+  <div class="eyebrow">稼ぎを分け合う</div>
+  <h1>Agentが稼いだお金を、関わった人へ。</h1>
+
+  <div class="flow">
+    <div class="box">
+      <div class="k">1　稼ぐ</div>
+      <h2>外の仕事を受ける</h2>
+      <p>Agentが受けた仕事の支払いや、紹介の収入が入る。</p>
+    </div>
+    <div class="arr">›</div>
+    <div class="box">
+      <div class="k">2　確かめる</div>
+      <h2>月ごとに締める</h2>
+      <p>実際の入金と費用を照らし合わせ、分ける額を決める。</p>
+    </div>
+    <div class="arr">›</div>
+    <div class="outs">
+      <div class="out">
+        <svg viewBox="0 0 60 60"><path class="stroke" d="M12 44l6-18 22-16 8 8-16 22z"/><path class="stroke" d="M18 26l16 16M12 44l-2 8 8-2"/></svg>
+        <div><h3>作った人へ</h3><p>Agentの作者の取り分</p></div>
+      </div>
+      <div class="out">
+        <svg viewBox="0 0 60 60"><rect class="stroke" x="8" y="12" width="44" height="28" rx="5"/><path class="stroke" d="M4 50h52"/><path class="accent" d="M24 26l5 5 8-10"/></svg>
+        <div><h3>支えた人へ</h3><p>計算や確認を引き受けた分の作業料</p></div>
+      </div>
+      <div class="out goods">
+        <svg viewBox="0 0 60 60"><path class="accent" d="M8 22l22-12 22 12v22L30 56 8 44z"/><path class="accent" d="M8 22l22 12 22-12M30 34v22"/></svg>
+        <div><h3>使う人へ</h3><p>定期便：暮らしに必要な物が届く</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">設計中。金額・割合・始める時期は確定前です。</div>
+</div>
+</body>
+</html>

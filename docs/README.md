@@ -2,6 +2,8 @@
 
 > **2026-11-02**: 設計の正本は [structure/](structure/00-overview.md)（00 全体像 / 01 mii / 02 RockstarOS / 03 eSIM / 04 Eve・Noah（共通知能とAgent構成） / 05 事業 / 06 名前 / 07 決定表 / 08 PDF指摘 / 09 リポ地図）。以下の既存文書と矛盾したら structure/ が勝つ。mii の設計書 V1 は [mii/design/](mii/design/00-README.md)。eSIM は「通信＋si利用権bundle」から「RockstarOS の鍵付き回線（GBを売らない）」へ再定義（structure/03）。Jennifer は AMC へ統合、Smith / Noa は Noah、avocadoMini は mii（structure/06）。
 
+> **2026-12-08**: 製品ごとの使い方・確認の記録・コードの場所は [products/](products/README.md)。ルートの README は入口の説明と画像だけにした（AGENTS.md §5）。
+
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
 
 ## システムと機能の統合設計書
