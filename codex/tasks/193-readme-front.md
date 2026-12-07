@@ -335,4 +335,4 @@ README の表の中には、札の画像を置きません。GitHub の表は、
 - `node scripts/check-sky.mjs`、`node scripts/check-product-baseline.mjs`、`node scripts/project-status.mjs --check`、`node --experimental-strip-types --test tests/avocado-r5-docs.test.mjs`、`node --experimental-strip-types scripts/check-design-document-index.mjs`、`node scripts/check-repository-map.mjs`、`node scripts/check-repository-hygiene.mjs` は通りました。
 - `npm run verify` の全体は、この作業の環境に依存の導入（`npm ci`）が無いので動かしていません。PR の自動検査で確かめます。
 - README を、GitHub の表示に合わせた手元の画面で、明るい画面・暗い画面、本文の幅 678px・948px、スマホの幅 390px で開いて見ました。切れた画像は 0 個です。全体の図（mermaid）は、Mermaid の CLI で描ける事を確かめました。
-- GitHub の実際の画面での見た目は、PR のブランチの README で確かめます。
+- PR は [#246](https://github.com/iceiceice999/rock/pull/246) です。GitHub の実際の画面での見た目は、PR のブランチの README で確かめます。
