@@ -349,7 +349,7 @@ Noahの最初の受入後に接続する応用系統。利用者像はかいや�
 
 `toolkits/eve-news/` は出典packetからローカルOllamaの下書きを作る既存公開系統の補助CLI。`draft.mjs` は入力・出力schemaと実行前後のモデルdigestを検証し、不一致は失敗にする。`news-core.mjs` はWebと同じ根拠制約を共有する。モデルの文章を事実・公開承認・仕事の成功へ昇格させず、出典と未検証箇所を保持してEveへ渡す。実行には本人端末のモデル設定が必要で、今回のmain統合は新規ダウンロードや外部送信を実行しない。検証は `tests/eve-news.test.mjs` と関連 `tests/eve-news-*.test.mjs`。
 
-2026-12-09 `toolkits/eve-swarm/` は、共有の小さな土台に分野ごとの差分（LoRA）を付けた専門家を Eve が振り分け、自信が低い問いだけ大きいモデルへ回す形の研究用の試作。本番の Eve・Noah・みんなの計算にはつながず、切り替え `EVE_SWARM` は閉じたまま。差分の `card.json` の合格は Jev が決め、Eve は自分が作った差分を合格にしない。最初の測定と限界は [eve-swarm-design.md](../eve-swarm-design.md)、書式は [services/eve-swarm.md](../services/eve-swarm.md)、次は task 194。
+2026-12-09 `toolkits/eve-swarm/` は、共有の小さな土台に分野ごとの差分（LoRA）を付けた専門家を Eve が振り分け、自信が低い問いだけ大きいモデルへ回す形の研究用の試作。本番の Eve・Noah・みんなの計算にはつながず、切り替え `EVE_SWARM` は閉じたまま。差分の `card.json` の合格は Jev が決め、Eve は自分が作った差分を合格にしない。最初の測定と限界は [eve-swarm-design.md](../eve-swarm-design.md)、書式は [services/eve-swarm.md](../services/eve-swarm.md)、次は task 240。
 
 ## Noahの読み込み表示
 

@@ -1,4 +1,4 @@
-# 194 — Eve の専門家の群れ（eve-swarm）の次の段: 似た分野の振り分け・端末での 4bit・Eve へのつなぎ込み（閉じたまま）
+# 240 — Eve の専門家の群れ（eve-swarm）の次の段: 似た分野の振り分け・端末での 4bit・Eve へのつなぎ込み（閉じたまま）
 
 2026-12-09。設計と最初の測定は Claude（Opus）。この文書は Codex への指示書です。設計は [eve-swarm-design.md](../../docs/eve-swarm-design.md)、書式どおりの1枚は [services/eve-swarm.md](../../docs/services/eve-swarm.md)、道具は [toolkits/eve-swarm/](../../toolkits/eve-swarm/README.md)。
 
@@ -43,7 +43,7 @@
 - `tests/eve-swarm-llm.test.mjs`（新しく作る）。
 - `docs/eve-swarm-design.md` の 6〜8 章（表の行と段落を足す。今ある数字は消さない）。
 - `docs/services/eve-swarm.md` の「状態」の行。
-- `CHANGELOG.md` の先頭、`codex/tasks/00-index.md` の 194 の行。
+- `CHANGELOG.md` の先頭、`codex/tasks/00-index.md` の 240 の行。
 
 触ってはいけない物:
 
@@ -170,5 +170,5 @@ Eve の部品は、`EveLlm`（温度 0 で 1 回だけ呼ぶ）を通して LLM 
 ## 10. 記録
 
 - `CHANGELOG.md` の先頭の `## YYYY-MM-DD` の下に 1 行（何を・どこを・PR #）。
-- `codex/tasks/00-index.md` の 194 の行に ✅ と PR #。
+- `codex/tasks/00-index.md` の 240 の行に ✅ と PR #。
 - PR 本文: やった作業（A〜D）、各作業の数字、検証のコマンドと結果、9 章で止まった所があればその理由。**「合格」「本番で使える」とは書かない**（合格は Jev が決める）。
