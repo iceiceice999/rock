@@ -1,5 +1,5 @@
 ## 2026-12-08
-- Eveがどんな端末にもつながる設計を足した。最終形から逆にたどった6つの段（アカウントが正本・端末の自己紹介・4種類のつなぎ方・動かす場所・端末に合う版のビルド・端末の道具）と既定案を `docs/services/eve-any-device.md` に、決定を `docs/structure/07` に、OS側の約束を `docs/structure/02-rockstaros.md` に書き、2〜5段目の実装の指示書を task 194 にした。コードは変えていない（PR を作った後に番号を足す）。
+- Eveがどんな端末にもつながる設計を足した。最終形から逆にたどった6つの段（アカウントが正本・端末の自己紹介・4種類のつなぎ方・動かす場所・端末に合う版のビルド・端末の道具）と既定案を `docs/services/eve-any-device.md` に、決定を `docs/structure/07` に、OS側の約束を `docs/structure/02-rockstaros.md` に書き、2〜5段目の実装の指示書を task 194 にした。コードは変えていない（[PR #247](https://github.com/iceiceice999/rock/pull/247)）。
 - READMEを、初めて読む人と投資家・提携先のための入口に作り直した。冒頭に Noah・Eve・みんなの計算・mii を同格で並べ、各節を「見出し → 3 行以内 → 画像 → 1 行の説明とリンク」の型にし、見出しに「公開中／試行中／設計中」の札を付けた。画像は公開サイトの 12 月の実画面に替えた。READMEにあった検証記録の長い段落は `docs/products/` の製品ごとの詳細ページへ原文のまま移し、AGENTS.md §5・§8 の README の決まりを変えた（task 193、[PR #246](https://github.com/iceiceice999/rock/pull/246)）。
 
 ## 2026-12-06
