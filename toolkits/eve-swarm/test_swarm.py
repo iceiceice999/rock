@@ -6,7 +6,7 @@ import unittest
 
 from domains import _gsm_target, _mcq_prompt, extract_number
 from evaluate import same_number
-from swarm_report import cascade, summarize
+from swarm_report import cascade, interference, jev_check, summarize
 
 
 class NumberTest(unittest.TestCase):
@@ -66,6 +66,31 @@ class CascadeTest(unittest.TestCase):
         r = cascade(s, g, 1.01)
         self.assertEqual(r["per_domain"]["medical"], 0.5)
         self.assertEqual(r["escalated_share"], 1.0)
+
+    def test_escalated_share_per_domain(self):
+        s, g = self.rows()
+        r = cascade(s, g, 0.5)
+        self.assertEqual(r["escalated_share_per_domain"]["medical"], 0.5)
+
+    def test_interference_delta(self):
+        base = {"x": {"id": "x", "domain": "ja_common", "correct": True}, "y": {"id": "y", "domain": "ja_common", "correct": True}}
+        cross = {"medical": {"x": {"id": "x", "domain": "ja_common", "correct": True},
+                             "y": {"id": "y", "domain": "ja_common", "correct": False}}}
+        out = interference(base, cross)
+        self.assertEqual(out["medical"]["ja_common"]["delta"], -0.5)
+
+    def test_jev_check_flags_unmeasured_and_drop(self):
+        s, g = self.rows()
+        base = {k: dict(v, correct=False) for k, v in s.items()}  # 土台は 0%、群れは 50%
+        cas = [cascade(s, g, t) for t in [0.0, 0.5]]
+        ok = jev_check(base, s, g, cas, {"medical": {"ja_common": {"delta": 0.0}, "math": {"delta": 0.0}}})
+        self.assertTrue(ok["medical"]["specialist_meets_condition"])
+        self.assertEqual(ok["medical"]["lowest_threshold_meeting"]["threshold"], 0.0)
+        missing = jev_check(base, s, g, cas, {"medical": {"ja_common": {"delta": 0.0}}})
+        self.assertFalse(missing["medical"]["specialist_meets_condition"])
+        self.assertEqual(missing["medical"]["other_domain_unmeasured"], ["math"])
+        drop = jev_check(base, s, g, cas, {"medical": {"ja_common": {"delta": -0.05}, "math": {"delta": 0.0}}})
+        self.assertFalse(drop["medical"]["specialist_meets_condition"])
 
     def test_summarize_macro(self):
         s, _ = self.rows()

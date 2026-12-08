@@ -220,3 +220,5 @@
 | 192 | [192-compute-pool-android-fixes.md](192-compute-pool-android-fixes.md) | Android の参加アプリの直し（計算する画面を自分で開き直す・電池の設定を守る・再起動の後・JDK だけの試験） | 未着手 |
 
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
+
+| 194 | [194-eve-swarm-next.md](194-eve-swarm-next.md) | Eve の専門家の群れの次の段: 似た分野の振り分け・数学の差分の学習を長くした比較・Mac で 4bit の土台＋差分・`EVE_SWARM=1` の時だけのつなぎ込み（既定は閉じたまま） | 未着手 |
