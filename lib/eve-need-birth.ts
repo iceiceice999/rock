@@ -22,6 +22,7 @@
  */
 
 import { eveBirthCandidates, evePainLookup, type EveBirthCandidate, type EveLeftoverRecord, type EvePainRow } from './eve-agent-ecosystem.ts';
+import { eveNeedCoarseFrom, eveNeedSpec, type EveNeedCoarseFrame, type EveNeedSpec } from './eve-need-spec.ts';
 
 /** みんなの分として作るのに要る、別々の人の数（候補。変えるのは本人）。 */
 export const EVE_SHARED_BUILD_MIN_PEOPLE = 3;
@@ -46,6 +47,8 @@ export type EveNeedRequest = {
   brief: string;
   /** 人に見られたくない負か（端末が付けた印）。慎重な負は、みんなの分にしない。 */
   sensitive: boolean;
+  /** 粗い欄（種類・段階・分野・繰り返し・時間帯）。端末が付ける。無い時もある（願いの入口から来た物など）。 */
+  frame?: EveNeedCoarseFrame | null;
   /** 数えるための本人の印（noahPainPerson と同じ形の hash）。結果には出さない。 */
   person: string;
   at: number;
@@ -53,8 +56,8 @@ export type EveNeedRequest = {
 
 export type EveBuildItem =
   | { action: 'reuse'; kind: 'ledger' | 'leftover'; key: string; people: number; routeKey: string }
-  | { action: 'build-shared'; kind: 'gap' | 'ledger' | 'leftover'; key: string; people: number; signature: string[]; weight: number }
-  | { action: 'trial-personal'; kind: 'gap' | 'leftover'; key: string; person: string; brief: string; weight: number };
+  | { action: 'build-shared'; kind: 'gap' | 'ledger' | 'leftover'; key: string; people: number; signature: string[]; weight: number; frame?: EveNeedCoarseFrame | null }
+  | { action: 'trial-personal'; kind: 'gap' | 'leftover'; key: string; person: string; brief: string; weight: number; frame?: EveNeedCoarseFrame | null };
 
 export type EveBuildPlan = {
   /** 今日作る物（上限まで。みんなの分が先）。 */
@@ -72,13 +75,37 @@ const SIGNATURE_TERM = /^[^\s,\p{Cc}]{1,24}$/u;
 export function eveNeedRequest(value: unknown): Omit<EveNeedRequest, 'person' | 'at'> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new EveNeedRequestError('入力形式を確認してください。');
   const input = value as Record<string, unknown>;
-  if (Object.keys(input).sort().join(',') !== 'brief,sensitive,signature') throw new EveNeedRequestError('項目を確認してください（signature・brief・sensitive）。');
+  const keys = Object.keys(input).sort().join(',');
+  if (keys !== 'brief,sensitive,signature' && keys !== 'brief,frame,sensitive,signature') throw new EveNeedRequestError('項目を確認してください（signature・brief・sensitive と、あれば frame）。');
   const { signature, brief, sensitive } = input;
   if (!Array.isArray(signature) || signature.length < 1 || signature.length > 8 || !signature.every((term) => typeof term === 'string' && SIGNATURE_TERM.test(term)))
     throw new EveNeedRequestError('負の印を確認してください。');
   if (typeof brief !== 'string' || !brief.trim() || brief.length > EVE_NEED_BRIEF_CHARS) throw new EveNeedRequestError(`頼む 1 文は ${EVE_NEED_BRIEF_CHARS} 文字までです。`);
   if (typeof sensitive !== 'boolean') throw new EveNeedRequestError('慎重の印を確認してください。');
-  return { signature: [...new Set(signature as string[])].sort(), brief: brief.normalize('NFKC').trim(), sensitive };
+  const out: Omit<EveNeedRequest, 'person' | 'at'> = { signature: [...new Set(signature as string[])].sort(), brief: brief.normalize('NFKC').trim(), sensitive };
+  if ('frame' in input) {
+    const frame = input.frame === null ? null : eveNeedCoarseFrom(input.frame);
+    if (input.frame !== null && !frame) throw new EveNeedRequestError('粗い欄を確認してください（kind・stage・domain・period・bucket）。');
+    // 慎重な負は、分野と時間帯を受け取らない（端末も落とすが、ここでも落とす）。
+    out.frame = frame && sensitive ? { ...frame, domain: null, bucket: null } : frame;
+  }
+  return out;
+}
+
+/** 群の粗い欄（一番多い形。同数なら新しい頼みの物）。慎重な群は分野と時間帯を落とす。 */
+function groupFrame(requests: readonly EveNeedRequest[], sensitive: boolean): EveNeedCoarseFrame | null {
+  const counts = new Map<string, { frame: EveNeedCoarseFrame; count: number; at: number }>();
+  for (const request of requests) {
+    if (!request.frame) continue;
+    const key = JSON.stringify(request.frame);
+    const slot = counts.get(key) ?? { frame: request.frame, count: 0, at: 0 };
+    slot.count += 1;
+    slot.at = Math.max(slot.at, request.at);
+    counts.set(key, slot);
+  }
+  const top = [...counts.values()].sort((a, b) => b.count - a.count || b.at - a.at)[0];
+  if (!top) return null;
+  return sensitive ? { ...top.frame, domain: null, bucket: null } : top.frame;
 }
 
 const jaccard = (a: readonly string[], b: readonly string[]) => {
@@ -137,10 +164,10 @@ export function eveNeedBuildPlan(input: {
     const people = group.requests.length;
     const key = group.signature.join(',');
     if (people >= EVE_SHARED_BUILD_MIN_PEOPLE && !group.sensitive) {
-      items.push({ action: 'build-shared', kind: 'gap', key, people, signature: group.signature, weight: people });
+      items.push({ action: 'build-shared', kind: 'gap', key, people, signature: group.signature, weight: people, frame: groupFrame(group.requests, false) });
     } else {
       for (const request of group.requests)
-        items.push({ action: 'trial-personal', kind: 'gap', key, person: request.person, brief: request.brief, weight: request.at });
+        items.push({ action: 'trial-personal', kind: 'gap', key, person: request.person, brief: request.brief, weight: request.at, frame: request.frame ? (group.sensitive ? { ...request.frame, domain: null, bucket: null } : request.frame) : null });
     }
   }
 
@@ -209,3 +236,21 @@ export const EVE_NEED_BUILD_RULES = Object.freeze([
   'みんなの分は、負の印だけを材料にする。本人の言葉は、その本人の分にだけ使う。',
   '断られた物は、同じ形では 30 日出さない。',
 ] as const);
+
+/** 残った手間と台帳の空いた行の粗い欄（手間の負・続けて管理する所）。 */
+const CHORE: EveNeedCoarseFrame = Object.freeze({ kind: 'time', stage: 'keep', domain: null, period: null, bucket: null });
+
+/**
+ * 今日作る物ごとに、Eve の設計図（7 つの欄）を付ける。
+ * みんなの分は、負の印と粗い欄だけを材料にする（本人の言葉を使わない）。本人の分は、その本人が押した 1 文も使う。
+ */
+export function eveNeedPlanSpecs(plan: EveBuildPlan): { item: Extract<EveBuildItem, { action: 'build-shared' | 'trial-personal' }>; spec: EveNeedSpec }[] {
+  const out: { item: Extract<EveBuildItem, { action: 'build-shared' | 'trial-personal' }>; spec: EveNeedSpec }[] = [];
+  for (const item of plan.today) {
+    if (item.action === 'reuse') continue;
+    const coarse = item.kind === 'gap' ? item.frame ?? { ...CHORE, kind: null, stage: null } : CHORE;
+    const signature = item.action === 'build-shared' ? item.signature : item.key.split(',');
+    out.push({ item, spec: eveNeedSpec({ mode: item.action === 'build-shared' ? 'shared' : 'personal', coarse, signature, brief: item.action === 'trial-personal' ? item.brief : null }) });
+  }
+  return out;
+}

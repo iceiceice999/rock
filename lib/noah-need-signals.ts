@@ -22,6 +22,7 @@
 
 import { eveMatchPainCards, evePainCardKey, evePainCards, evePainTerms, EVE_PAIN_MIN_COVERAGE, type EvePainMatch } from './eve-pain-intake.ts';
 import type { NoahPartCard } from './noah-part-cards.ts';
+import { noahNeedIsCrisis, noahNeedIsSensitive } from './noah-need-concepts.ts';
 
 // ---------------------------------------------------------------------------
 // 1. 入口と同意
@@ -58,13 +59,8 @@ export type NoahNeedSignal = {
 
 export class NoahNeedConsentError extends Error {}
 
-/**
- * 命に関わる言葉（lib/noah-wish.ts の crisis と同じ言葉）。この言葉が入った信号は、推定に一切使わない。
- * エージェントを勧めず、願いの入口の「相談できる窓口」の案内（119・110 と公式の窓口の一覧）に任せる。端末にも残さない。
- */
-const CRISIS = /死にたい|しにたい|消えたい|きえたい|自殺|じさつ|いなくなりたい|生きるのが(?:つらい|辛い|しんどい)|生きていたくない|自傷|リスカ/u;
-/** 命に関わる言葉が入っているか。画面は、これが真なら推定に渡さず、願いの入口の窓口の案内を出す。 */
-export const noahNeedIsCrisis = (text: string) => CRISIS.test(String(text ?? '').normalize('NFKC'));
+/** 命に関わる言葉（lib/noah-wish.ts の crisis と同じ言葉）の判定。この言葉が入った信号は、推定に一切使わない（願いの入口の窓口の案内に任せる）。 */
+export { noahNeedIsCrisis, noahNeedIsSensitive } from './noah-need-concepts.ts';
 
 /** 入口ごとの重み。本人が困りごととして話した物が一番強く、書き出した検索履歴が一番弱い（ついでに調べた物も混ざるため）。 */
 export const NOAH_NEED_WEIGHT: Readonly<Record<NoahNeedSource, number>> = Object.freeze({
@@ -184,14 +180,7 @@ export function noahNeedSignalsFromHistoryExport(json: string, now: number): { s
 // 2. 負の推定
 // ---------------------------------------------------------------------------
 
-/**
- * 人に見られたくない負の言葉。当たった信号から生まれた負は「慎重」にする。
- * 慎重な負は、理由に本人の言葉を引かず、通知・ロック画面・人と共有する画面に出さない。
- */
-const SENSITIVE = /病|症|薬|痛|診|医|妊|生理|メンタル|うつ|鬱|不眠|眠れ|死|自殺|借金|ローン|返済|滞納|債務|破産|給料|年収|貯金|離婚|浮気|別れ|DV|虐待|いじめ|性|宗教|政治|障害|介護|葬|遺産|相続|逮捕|裁判|弁護士|depress|anxiety|debt|loan|divorce|pregnan|therapy|lawsuit/iu;
 
-/** 人に見られたくない言葉が入っているか（端末に残すかどうかを決める所が使う）。 */
-export const noahNeedIsSensitive = (text: string) => SENSITIVE.test(String(text ?? '').normalize('NFKC'));
 
 export type NoahNeedHit = {
   /** 部品のカードの鍵（相手の id # 道具の名前）。 */
@@ -250,7 +239,7 @@ export function noahNeedProfile(signals: readonly NoahNeedSignal[], cards: reado
     const key = signal.text.toLowerCase();
     let matches = matchCache.get(key);
     if (!matches) { matches = eveMatchPainCards({ text: signal.text }, painCards, HITS_PER_SIGNAL); matchCache.set(key, matches); }
-    const sensitive = SENSITIVE.test(signal.text);
+    const sensitive = noahNeedIsSensitive(signal.text);
     const weight = NOAH_NEED_WEIGHT[signal.source] * decay(signal, now);
     const firm = matches.filter(firmMatch);
     if (!firm.length) {
@@ -271,7 +260,7 @@ export function noahNeedProfile(signals: readonly NoahNeedSignal[], cards: reado
         .filter((term) => signal.text.toLowerCase().includes(term.toLowerCase()))
         .sort((a, b) => b.length - a.length || a.localeCompare(b))
         .filter((term, index, list) => !list.slice(0, index).some((longer) => longer.includes(term)));
-      if (!before || before.strength < strength) best.set(slot, { strength, terms: own, signal, sensitive: sensitive || SENSITIVE.test(match.card.pain ?? '') });
+      if (!before || before.strength < strength) best.set(slot, { strength, terms: own, signal, sensitive: sensitive || noahNeedIsSensitive(match.card.pain ?? '') });
     }
   }
   const entries = new Map<string, { strength: number; days: Set<number>; sources: Set<NoahNeedSource>; terms: string[]; termsStrength: number; sensitive: boolean; lastAt: number }>();
