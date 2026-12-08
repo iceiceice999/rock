@@ -35,7 +35,10 @@ def child(model_id: str, adapters_dir: str | None, new_tokens: int) -> dict:
         names = sorted(p.parent.name for p in Path(adapters_dir).glob("*/adapter"))
         for i, n in enumerate(names):
             path = Path(adapters_dir) / n / "adapter"
-            model = PeftModel.from_pretrained(model, path, adapter_name=n) if i == 0 else (model.load_adapter(path, adapter_name=n) or model)
+            if i == 0:
+                model = PeftModel.from_pretrained(model, path, adapter_name=n)
+            else:
+                model.load_adapter(path, adapter_name=n)  # 返り値はモデルではないので、代入しない
         for _ in range(5):
             for n in names:
                 t = time.perf_counter()
@@ -71,7 +74,9 @@ def main() -> None:
     results = []
     for model_id, adapters in [("Qwen/Qwen2.5-0.5B-Instruct", "-"), ("Qwen/Qwen2.5-0.5B-Instruct", args.runs or "-"), ("Qwen/Qwen2.5-1.5B-Instruct", "-")]:
         r = subprocess.run([sys.executable, __file__, "--out", args.out, "--new-tokens", str(args.new_tokens), "--child", model_id, adapters],
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True)
+        if r.returncode != 0:  # 子のエラーを隠さない
+            sys.exit(f"{model_id} adapters={adapters} で失敗しました:\n{r.stderr[-3000:]}")
         results.append(json.loads(r.stdout.strip().splitlines()[-1]))
         print(results[-1], flush=True)
     adapter_bytes = {p.parent.parent.name: sum(f.stat().st_size for f in p.parent.glob("*.safetensors")) for p in Path(args.runs or ".").glob("*/adapter/adapter_config.json")}

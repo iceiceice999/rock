@@ -12,7 +12,7 @@
 | `train_specialist.py` | 共有の土台（Qwen2.5-0.5B-Instruct）に、1分野の差分（LoRA）を学習する。`card.json` に記録を残す |
 | `router.py` | 振り分け役。LLM を使わない文字の分類器 |
 | `evaluate.py` | 1体、または群れ（振り分け → 差分の付け替え）で、評価用の問いを採点する。1問1行の JSON |
-| `swarm_report.py` | 結果を組み合わせ、群れ・土台・大きい1体と、段階的な引き上げを比べる |
+| `swarm_report.py` | 結果を組み合わせ、群れ・土台・大きい1体と、段階的な引き上げ、差分どうしの干渉、Jev の合格条件に当てた結果（判定の材料）を出す |
 | `bench_speed.py` | メモリー・文章を作る速さ・差分の付け替えの時間を測る |
 | `test_swarm.py` | モデルを読まずに動く単体テスト |
 
@@ -33,6 +33,7 @@ $PY router.py --out $W/router.pkl
 $PY evaluate.py --swarm $W/runs --router $W/router.pkl --out $W/eval/swarm.jsonl
 $PY evaluate.py --out $W/eval/base05.jsonl
 $PY evaluate.py --model Qwen/Qwen2.5-1.5B-Instruct --out $W/eval/general15.jsonl
+for a in math ja_common medical; do $PY evaluate.py --adapter $W/runs/$a/adapter --domains ja_common,medical --out $W/eval/cross_$a.jsonl; done
 $PY bench_speed.py --runs $W/runs --out $W/speed.json
 $PY swarm_report.py --eval-dir $W/eval --runs $W/runs --out $W/report.json
 ```
@@ -42,6 +43,6 @@ $PY swarm_report.py --eval-dir $W/eval --runs $W/runs --out $W/report.json
 ## 守っている事
 
 - 学習の出力先が空でなければ止まる（上書きしない）。損失が有限でなければ止まる。
-- 評価は途中から続けられる（同じ問いを2回数えない）。
+- 評価は途中から続けられる（同じ問いを2回数えない）。2コアの機械では全部で約3時間かかる（大きい1体の数学が一番長い）。
 - `card.json` の `accepted` は `null` のまま。合格は Jev が評価の結果で決める（Eve は自分で合格にしない）。
 - 1.5B は普通の精度（fp32）だと 7GB の機械からあふれるので、評価は全部 bf16 で揃えた。
