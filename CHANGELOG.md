@@ -1,5 +1,5 @@
 ## 2026-12-08
-- Noahが、本人が許した信号（困りごとの入口・Eveへの話・Noahの検索・本人が書き出した検索履歴）から負を端末の中で推定し、消す部品を理由付きで3つまで先に出す式と、合う物が無い負をEveが作る順を決める式を追加（`lib/noah-need-signals.ts`・`lib/eve-need-birth.ts`、試験21本。設計 `docs/services/noah-need-signals.md`、画面と接続は task 176。PR は本文参照）。
+- Noahが、本人が許した信号（困りごとの入口・Eveへの話・Noahの検索・本人が書き出した検索履歴）から負を端末の中で推定し、消す部品を理由付きで3つまで先に出す式と、合う物が無い負をEveが作る順を決める式を追加（`lib/noah-need-signals.ts`・`lib/eve-need-birth.ts`、試験21本。設計 `docs/services/noah-need-signals.md`、画面と接続は task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
 - READMEを、初めて読む人と投資家・提携先のための入口に作り直した。冒頭に Noah・Eve・みんなの計算・mii を同格で並べ、各節を「見出し → 3 行以内 → 画像 → 1 行の説明とリンク」の型にし、見出しに「公開中／試行中／設計中」の札を付けた。画像は公開サイトの 12 月の実画面に替えた。READMEにあった検証記録の長い段落は `docs/products/` の製品ごとの詳細ページへ原文のまま移し、AGENTS.md §5・§8 の README の決まりを変えた（task 193、[PR #246](https://github.com/iceiceice999/rock/pull/246)）。
 
 ## 2026-12-06
