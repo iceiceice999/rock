@@ -78,6 +78,7 @@ def main() -> None:
     ap.add_argument("--max-new", type=int, default=320)
     ap.add_argument("--threads", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--limit", type=int, default=0, help="各分野の問い数を減らす（試運転用）")
+    ap.add_argument("--domains", default=",".join(N_EVAL), help="採点する分野（カンマ区切り）")
     args = ap.parse_args()
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -112,7 +113,8 @@ def main() -> None:
                     router = pickle.load(f)
     model.eval()
 
-    n_eval = {k: (min(v, args.limit) if args.limit else v) for k, v in N_EVAL.items()}
+    wanted = set(args.domains.split(","))
+    n_eval = {k: ((min(v, args.limit) if args.limit else v) if k in wanted else 0) for k, v in N_EVAL.items()}
     items = [i for i in eval_items(n_eval) if i.id not in done]
     print(f"{len(items)} 問を採点します（済み {len(done)}）。adapters={adapters}", flush=True)
     with out.open("a", encoding="utf-8") as f:
