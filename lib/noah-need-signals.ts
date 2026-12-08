@@ -266,7 +266,11 @@ export function noahNeedProfile(signals: readonly NoahNeedSignal[], cards: reado
       const slot = `${cardKey}\u0000${signal.source}\u0000${dayOf(signal.at)}`;
       const before = best.get(slot);
       // 理由に引くのは、本人の文に実際にある語だけ（照合のために足した英語の言い換えは引かない）。
-      const own = match.terms.filter((term) => signal.text.toLowerCase().includes(term.toLowerCase()));
+      // 長い語を先にし、ほかの語の一部になっている語（「不動産」の「不動」）は外す。
+      const own = match.terms
+        .filter((term) => signal.text.toLowerCase().includes(term.toLowerCase()))
+        .sort((a, b) => b.length - a.length || a.localeCompare(b))
+        .filter((term, index, list) => !list.slice(0, index).some((longer) => longer.includes(term)));
       if (!before || before.strength < strength) best.set(slot, { strength, terms: own, signal, sensitive: sensitive || SENSITIVE.test(match.card.pain ?? '') });
     }
   }

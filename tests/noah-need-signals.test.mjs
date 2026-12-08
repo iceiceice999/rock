@@ -61,6 +61,7 @@ void test('検索 1 回では出さず、困りごととして 1 回話せば出
   assert.equal(repeated[0]?.card.name, 'Data Dubai — Dubai real estate statistics');
   assert.match(repeated[0].reason, /3日に分けて/u);
   assert.match(repeated[0].reason, /「不動産」|「相場」|「ドバイ」/u);
+  assert.doesNotMatch(repeated[0].reason, /「不動」|「動産」/u, '言葉の切れ端を引かない');
 });
 
 void test('同じ日に何十回検索しても 1 回と数える（1 晩の連続検索で埋めない）', () => {
