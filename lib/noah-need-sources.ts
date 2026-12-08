@@ -95,7 +95,9 @@ export class NoahNeedSourceError extends Error {}
 const DAY = 86_400_000;
 export const NOAH_NEED_EVENT_MAX = 2000;
 const MAX_CHARS = 300;
-const clean = (text: unknown) => String(text ?? '').normalize('NFKC').replace(/\s+/gu, ' ').trim();
+/** 文字か数の値だけを文字にする（物や配列は空にする。読み取りの元が壊れていても [object Object] を読まない）。 */
+const str = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : '');
+const clean = (text: unknown) => str(text).normalize('NFKC').replace(/\s+/gu, ' ').trim();
 const finite = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 /**
@@ -246,7 +248,7 @@ export function noahNeedFromMail(json: string, now: number): Raw[] {
     if (!row || typeof row !== 'object') continue;
     const { subject, date } = row as { subject?: unknown; date?: unknown };
     const title = clean(subject).replace(/^(re|fw|fwd)\s*:\s*/giu, '');
-    const at = typeof date === 'number' ? date : Date.parse(String(date ?? ''));
+    const at = typeof date === 'number' ? date : Date.parse(str(date));
     if (!title || !inWindow(at, now, 'mail')) continue;
     const yen = /[¥￥]\s*[\d,]+|[\d,]+\s*円/u.test(title) ? noahYen(/[¥￥]\s*[\d,]+|[\d,]+\s*円/u.exec(title)?.[0]) : null;
     out.push({ source: 'mail', text: title.slice(0, 160), at, due: noahDateInText(title, now), amountYen: yen });
@@ -256,7 +258,9 @@ export function noahNeedFromMail(json: string, now: number): Raw[] {
 
 /** 品名を、繰り返しを結ぶ印にする（容量・個数・括弧の中を落とす）。 */
 export const noahItemSeries = (name: string) =>
-  clean(name).toLowerCase().replace(/[（(\[【].*?[）)\]】]/gu, ' ').replace(/\d+(\.\d+)?\s*(ml|l|g|kg|個|本|枚|袋|箱|パック|入り?|セット|pcs|pack)/giu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 40);
+  clean(name).toLowerCase().replace(/[（(【[].*?[）)\]】]/gu, ' ').replace(/\d+(\.\d+)?\s*(ml|l|g|kg|個|本|枚|袋|箱|パック|入り?|セット|pcs|pack)/giu, ' ')
+    // 売り方の言葉（「セット」「まとめ買い」「詰め替え」など）は、同じ品物の印から外す。
+    .replace(/セット|まとめ買い|詰め替え|詰替|大容量|お徳用|お得用|送料無料|\bset\b|\bpack\b|\bbulk\b/giu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 40);
 
 function csvRows(text: string): string[][] {
   const rows: string[][] = [];
@@ -291,7 +295,7 @@ export function noahNeedFromPurchases(text: string, now: number): Raw[] {
   if (Array.isArray(value)) {
     for (const row of value) if (row && typeof row === 'object') {
       const { item, at, amountYen } = row as { item?: unknown; at?: unknown; amountYen?: unknown };
-      push(item, typeof at === 'number' ? at : Date.parse(String(at ?? '')), amountYen);
+      push(item, typeof at === 'number' ? at : Date.parse(str(at)), amountYen);
     }
     return out;
   }
@@ -315,9 +319,9 @@ export function noahNeedFromReminders(json: string, now: number): Raw[] {
     if (!row || typeof row !== 'object') continue;
     const { title, due, done, at, status, updated } = row as Record<string, unknown>;
     const name = clean(title);
-    const dueAt = typeof due === 'number' ? due : due ? Date.parse(String(due)) : NaN;
+    const dueAt = typeof due === 'number' ? due : due ? Date.parse(str(due)) : NaN;
     const finished = done === true || status === 'completed';
-    const created = typeof at === 'number' ? at : Date.parse(String(at ?? updated ?? ''));
+    const created = typeof at === 'number' ? at : Date.parse(str(at) || str(updated));
     // 済んでいないリマインダーは、今も残っている負なので「今」の出来事にする（作った日が古くても弱めない）。
     const when = !finished ? now : Number.isFinite(created) ? Math.min(created, now) : Number.isFinite(dueAt) ? Math.min(dueAt, now) : NaN;
     if (!name || !inWindow(when, now, 'reminder')) continue;
@@ -335,7 +339,7 @@ export function noahNeedFromOwnPosts(text: string, now: number): Raw[] {
     const tweet = (row && typeof row === 'object' ? (row as { tweet?: unknown }).tweet ?? row : null) as { full_text?: unknown; created_at?: unknown } | null;
     if (!tweet) continue;
     const body = clean(tweet.full_text);
-    const at = Date.parse(String(tweet.created_at ?? ''));
+    const at = Date.parse(str(tweet.created_at));
     if (!body || body.startsWith('RT @') || !inWindow(at, now, 'own-post')) continue;
     const words = body.replace(/^(@\w+\s+)+/u, '').replace(/https?:\/\/\S+/gu, '').trim();
     if (words) out.push({ source: 'own-post', text: words.slice(0, 280), at });
@@ -352,7 +356,7 @@ export function noahNeedFromScreenTime(json: string, now: number): Raw[] {
     if (!row || typeof row !== 'object') continue;
     const { category, minutesPerWeek, weekStart } = row as Record<string, unknown>;
     const minutes = finite(minutesPerWeek);
-    const at = Date.parse(String(weekStart ?? ''));
+    const at = Date.parse(str(weekStart));
     const name = clean(category);
     if (!name || minutes === null || minutes < 420 || !inWindow(at, now, 'screen-time')) continue;
     out.push({ source: 'screen-time', text: `${name} に週 ${Math.round(minutes / 60)} 時間 時間がかかる`, at, minutes });
@@ -371,7 +375,7 @@ export function noahNeedFromHealth(json: string, now: number): Raw[] {
   for (const row of value) {
     if (!row || typeof row !== 'object') continue;
     const { date, sleepMinutes, steps } = row as Record<string, unknown>;
-    const at = Date.parse(String(date ?? ''));
+    const at = Date.parse(str(date));
     if (!inWindow(at, now, 'health')) continue;
     const week = Math.floor((now - at) / (7 * DAY));
     const slot = weeks.get(week) ?? { sleep: [], steps: [] };

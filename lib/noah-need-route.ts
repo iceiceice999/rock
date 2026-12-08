@@ -9,7 +9,8 @@
  *       fit ≥ 0.875 … 確かに合う（35 問中 28 問。合わない問いは 0 問）
  *       fit ≥ 0.845 … 近いが確かでない（本人に「合ってる？」と聞く）
  *       それ未満   … 合う物が無い（Eve へ）。合う問いがここへ落ちたのは 0 問
- *     モデルが無い所では、今の言葉の重なりの照合（eveMatchPainCards）に戻す（確かな当たり＝確か、当たり＝近い）。
+ *     モデルが無い所では、今の言葉の重なりの照合（eveMatchPainCards）に戻す。言い換えがわからないので、確かな当たり（firm かつ受け止めた割合 0.5 以上）だけを
+ *     「確か」にし、「近い」は作らない（「住民税の支払い」が「支払」の 1 語だけで別の国の支払いの道具に当たるため）。
  *  2. 役割の道筋: 負の種類と段階から、要る役割（集める → 比べる → 説明する → 作る → 見張って知らせる → 申し込む）を決める。
  *     1 位のカードが受け持たない役割は、同じ分野の別のカードで埋める。「申し込む・送る」は本人がやる（読み取りだけの道具しか並べないため）。
  *     埋まらない役割は「Eve が作る」にする（lib/eve-need-spec.ts の設計図になる）。
@@ -21,7 +22,7 @@
 
 import { eveMatchPainCards, evePainCardKey, evePainCards, EVE_PAIN_MIN_COVERAGE } from './eve-pain-intake.ts';
 import {
-  NOAH_CARD_ROLES, NOAH_CARD_ROLE_LABEL, NOAH_PAIN_STAGE_LABEL, NOAH_REGION_LABEL,
+  NOAH_CARD_ROLES, NOAH_CARD_ROLE_LABEL, NOAH_PAIN_STAGE_LABEL,
   noahCardRoles, noahNeedConcepts, noahRegions, type NoahCardRole, type NoahNeedDomain, type NoahPainKind, type NoahPainStage,
 } from './noah-need-concepts.ts';
 import { noahCosine } from './noah-need-embed.ts';
@@ -91,12 +92,12 @@ export function noahEmbeddingFits(query: Float32Array, cards: ReadonlyMap<string
   }).sort((a, b) => b.fit - a.fit || a.key.localeCompare(b.key));
 }
 
-/** 言葉の重なりでの合い方（モデルが無い所）。確かな当たり（firm かつ受け止めた割合 0.5 以上）を「確か」、当たりを「近い」にする。 */
+/** 言葉の重なりでの合い方（モデルが無い所）。確かな当たり（firm かつ受け止めた割合 0.5 以上）だけを「確か」にし、ほかは「無い」。 */
 export function noahLexicalFits(text: string, profiles: readonly NoahCardProfile[]): NoahCardFit[] {
   const byCard = new Map(profiles.map((profile) => [profile.card, profile.key]));
   return eveMatchPainCards({ text }, profiles.map((profile) => profile.card), 20).map((match) => {
-    const tier: NoahFitTier = match.firm && match.coverage >= EVE_PAIN_MIN_COVERAGE ? 'sure' : match.firm ? 'maybe' : 'none';
-    const fit = tier === 'sure' ? NOAH_FIT.sure + match.coverage / 10 : tier === 'maybe' ? NOAH_FIT.maybe + match.coverage / 100 : 0;
+    const tier: NoahFitTier = match.firm && match.coverage >= EVE_PAIN_MIN_COVERAGE ? 'sure' : 'none';
+    const fit = tier === 'sure' ? NOAH_FIT.sure + match.coverage / 10 : match.coverage / 10;
     return { key: byCard.get(match.card) as string, cos: match.coverage, fit, tier };
   });
 }

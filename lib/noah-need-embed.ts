@@ -75,7 +75,7 @@ export function noahHashEmbedder(dims = 256): NoahNeedEmbedder {
   const one = (raw: string) => {
     const text = String(raw ?? '').normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
     const vector = new Float32Array(dims);
-    const chars = [...text];
+    const chars = Array.from(text);
     for (let n = 1; n <= 3; n += 1)
       for (let i = 0; i + n <= chars.length; i += 1) {
         const gram = chars.slice(i, i + n).join('');

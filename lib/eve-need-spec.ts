@@ -145,7 +145,8 @@ export function eveNeedSpec(input: EveNeedSpecInput): EveNeedSpec {
   const pain = `${pieces}${words ? `（${words}）` : ''}。${facts.length ? `${facts.join('、')}。` : ''}`;
 
   let trigger: EveNeedSpec['trigger'];
-  if (template.beforeDays !== null) trigger = { type: 'before-due', label: `期日の ${template.beforeDays} 日前`, cron: null, beforeDays: template.beforeDays };
+  // 期日で動くのは、繰り返しの無い「忘れる」負だけ（住民税など）。毎週の買い忘れのように繰り返す物は、決まった時刻で動く。
+  if (template.beforeDays !== null && !coarse.period) trigger = { type: 'before-due', label: `期日の ${template.beforeDays} 日前`, cron: null, beforeDays: template.beforeDays };
   else if (coarse.period) {
     const hour = HOUR[coarse.bucket ?? 'morning'];
     const cron = coarse.period === 'daily' ? `0 ${hour} * * *` : coarse.period === 'weekly' ? `0 ${hour} * * 0` : coarse.period === 'monthly' ? `0 ${hour} 1 * *` : `0 ${hour} 1 1 *`;
