@@ -1,3 +1,6 @@
+## 2026-12-09
+- Noahの負の読み取りの解像度を上げた: 入口を15に（予定・メールの件名・買った記録・リマインダー・Noahでの結果・画面の時間・健康と家計の要約・自分の投稿・閲覧した頁の題名を追加）、負を10の欄で読む、意味の近さに ruri-v3-30m（int8）を使いカード140枚を前計算（47問で1位の正解35/35。今の照合は29/35）、役割の道を1〜3枚で組み地域で外す、Eveの設計図を7欄で出す（`lib/noah-need-{concepts,sources,embed,frame,route,engine}.ts`・`lib/eve-need-spec.ts`、試験26本を追加。設計 `docs/noah/spec-176-need-resolution.md`、画面とつなぎは task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
+
 ## 2026-12-08
 - Noahが、本人が許した信号（困りごとの入口・Eveへの話・Noahの検索・本人が書き出した検索履歴）から負を端末の中で推定し、消す部品を理由付きで3つまで先に出す式と、合う物が無い負をEveが作る順を決める式を追加（`lib/noah-need-signals.ts`・`lib/eve-need-birth.ts`、試験21本。設計 `docs/services/noah-need-signals.md`、画面と接続は task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
 - READMEを、初めて読む人と投資家・提携先のための入口に作り直した。冒頭に Noah・Eve・みんなの計算・mii を同格で並べ、各節を「見出し → 3 行以内 → 画像 → 1 行の説明とリンク」の型にし、見出しに「公開中／試行中／設計中」の札を付けた。画像は公開サイトの 12 月の実画面に替えた。READMEにあった検証記録の長い段落は `docs/products/` の製品ごとの詳細ページへ原文のまま移し、AGENTS.md §5・§8 の README の決まりを変えた（task 193、[PR #246](https://github.com/iceiceice999/rock/pull/246)）。
