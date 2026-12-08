@@ -1,3 +1,6 @@
+## 2026-12-09
+- X でいいねした投稿を Agent が読んで作業を進める「いいね係」の設計書と Codex の作業票を足した。読み方は X Activity API の `like.create` の通知を主にし、いいねの一覧は穴埋めだけ。コードはまだ変えていない（docs/services/noah-x-likes.md、codex/tasks/194-noah-x-likes.md、mainへ直接反映）。
+
 ## 2026-12-08
 - READMEを、初めて読む人と投資家・提携先のための入口に作り直した。冒頭に Noah・Eve・みんなの計算・mii を同格で並べ、各節を「見出し → 3 行以内 → 画像 → 1 行の説明とリンク」の型にし、見出しに「公開中／試行中／設計中」の札を付けた。画像は公開サイトの 12 月の実画面に替えた。READMEにあった検証記録の長い段落は `docs/products/` の製品ごとの詳細ページへ原文のまま移し、AGENTS.md §5・§8 の README の決まりを変えた（task 193、[PR #246](https://github.com/iceiceice999/rock/pull/246)）。
 
