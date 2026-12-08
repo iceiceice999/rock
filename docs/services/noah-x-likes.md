@@ -1,6 +1,6 @@
 # Noah — X でいいねすると、Agent が中身を取り込んで作業を進める
 
-実装は [task 194](../../codex/tasks/194-noah-x-likes.md)。既存の X の本人接続は `lib/sky-x-account.ts`、Agent の取り込みは [noah-agent-intake.md](noah-agent-intake.md)、話から道を出す口は `lib/eve-pain-intake.ts`。
+実装は [task 230](../../codex/tasks/230-noah-x-likes.md)。既存の X の本人接続は `lib/sky-x-account.ts`、Agent の取り込みは [noah-agent-intake.md](noah-agent-intake.md)、話から道を出す口は `lib/eve-pain-intake.ts`。
 
 ## 1. 書式（04 §3）
 
