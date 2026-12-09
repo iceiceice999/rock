@@ -221,6 +221,8 @@
 
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
+| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | 未着手 |
+
 | 210 | [210-akira-ledger-core.md](210-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 28 個と同じ答え。本人が決めた値（`docs/contracts/noah-akira-v1.rules.json`）をコードの 1 か所に写す | ✅ 実装・検証済み ([df02750b2](https://github.com/iceiceice999/rock/commit/df02750b2bf47c585a3a0cfe5771491187bb30b8))。PR #244・#245 を main へ取り込み済み（2026-12-10） |
 
 | 211 | [211-akira-ledger-store.md](211-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | 未着手 |
