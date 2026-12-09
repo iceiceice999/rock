@@ -1,5 +1,17 @@
 // 残りの枠（右上の円と、利用状況の画面の「残りの枠」）の文言（spec-129）。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
 export const NOAH_USAGE_MESSAGES = {
+  'みんなの計算': ['Shared compute', '共享计算', '공유 컴퓨팅', 'Cómputo compartido', 'الحوسبة المشتركة'],
+  'いまは読み込めません。': ['Can’t load this now.', '现在无法加载。', '지금은 불러올 수 없습니다.', 'No se puede cargar ahora.', 'لا يمكن التحميل الآن.'],
+  '残りの計算枠': ['Compute credits left', '剩余计算额度', '남은 컴퓨팅 크레딧', 'Créditos de cómputo restantes', 'أرصدة الحوسبة المتبقية'],
+  '今月で期限が切れる計算枠: {count}': ['{count} compute credits expire this month', '本月到期的计算额度：{count}', '이번 달 만료되는 컴퓨팅 크레딧: {count}', 'Créditos de cómputo que vencen este mes: {count}', 'أرصدة الحوسبة التي تنتهي هذا الشهر: {count}'],
+  '今月ためた計算枠': ['Compute credits earned this month', '本月赚取的计算额度', '이번 달 적립한 컴퓨팅 크레딧', 'Créditos de cómputo ganados este mes', 'أرصدة الحوسبة المكتسبة هذا الشهر'],
+  '今月合格したロット': ['Lots passed this month', '本月通过的批次', '이번 달 통과한 작업 묶음', 'Lotes aprobados este mes', 'الدفعات المجتازة هذا الشهر'],
+  '先月ためた計算枠': ['Compute credits earned last month', '上月赚取的计算额度', '지난달 적립한 컴퓨팅 크레딧', 'Créditos de cómputo ganados el mes pasado', 'أرصدة الحوسبة المكتسبة الشهر الماضي'],
+  '参加している端末': ['Participating devices', '参与中的设备', '참여 중인 기기', 'Dispositivos participantes', 'الأجهزة المشاركة'],
+  '登録済み: {count}台': ['Registered: {count}', '已注册：{count} 台', '등록됨: {count}대', 'Registrados: {count}', 'المسجّل: {count}'],
+  '確認できません': ['Unavailable', '无法确认', '확인할 수 없음', 'No disponible', 'غير متاح'],
+  '使っていない時間の計算を貸すと、合格した分だけ計算枠がたまります。': ['Share unused compute time and earn credits for work that passes verification.', '分享未使用的计算时间，验证通过的工作会为你积累计算额度。', '사용하지 않는 컴퓨팅 시간을 공유하면 검증을 통과한 만큼 크레딧이 쌓입니다.', 'Comparte tiempo de cómputo que no uses y acumula créditos por el trabajo verificado.', 'شارك وقت الحوسبة غير المستخدم واجمع أرصدة عن العمل الذي يجتاز التحقق.'],
+  '参加する・端末を見る': ['Join · view devices', '参加 · 查看设备', '참여 · 기기 보기', 'Participar · ver dispositivos', 'انضم · عرض الأجهزة'],
   '利用状況': ['Usage', '用量', '사용 현황', 'Uso', 'الاستخدام'],
   '今日のクラウド': ['Cloud today', '今日云端', '오늘의 클라우드', 'Nube hoy', 'السحابة اليوم'],
   '今月の計算': ['Compute this month', '本月计算', '이번 달 계산', 'Cómputo este mes', 'الحوسبة هذا الشهر'],

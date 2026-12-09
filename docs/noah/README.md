@@ -23,6 +23,8 @@
 
 [本番開始前に確かめること](compute-pool-go-live-handoff-20261205.md)は、作業票 185 の本番台帳の読み方、再開条件、受付の止め方をまとめる。
 
+[みんなの計算の運営手順書](compute-pool-runbook.md)は、審査者専用の読み取り口、毎日の数字、台帳の監査、受付と旧版アプリの止め方をまとめる。
+
 [計算共有の規約（下書き）](terms-compute-sharing.md)は、登録の時の規約に含める文の正本。弁護士の確認の前。
 
 [Noah参加型計算の事業設計書](shared-compute-business.md)には、月額で仕事を依頼する顧客、端末を提供する人への還元、運営の採算と有料化条件をまとめた。 [フロントエンド仕様](business-frontend-spec.md)・[バックエンド仕様](business-backend-spec.md)・[データの関係を示すER図](business-er.md)。

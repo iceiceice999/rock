@@ -1,11 +1,15 @@
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import {
   POOL_SYSTEM,
+  jstDayKey,
+  jstMonthEnd,
   jstMonthStart,
   poolAdmits,
   type PoolConfig,
 } from './noah-compute-pool-config.ts';
-import { createPointsLedger } from './noah-compute-points.ts';
+import { createPointsLedger, wholePoints } from './noah-compute-points.ts';
+import type { ExecutionPlacement } from './sky-company-order.ts';
+import type { DataScope } from './sky-device-tiers.ts';
 import {
   POOL_WORKLOAD_IDS,
   canonicalJson,
@@ -53,6 +57,37 @@ type ReturnedRun = {
 };
 
 const DAY = 86_400_000;
+const CANARY_RETENTION_MS = 7 * DAY;
+type CompanyDeadlineClass = 'now' | 'morning' | 'day';
+type CompanyJobRequest = {
+  requestId: string;
+  workloadId: string;
+  lots: unknown;
+  placement: ExecutionPlacement;
+  dataScope: DataScope;
+  deadlineClass: CompanyDeadlineClass;
+  now: number;
+};
+type Condition = { sql: string; bind: Bind[] };
+
+function companyDeadline(kind: CompanyDeadlineClass, now: number, jobTtlMs: number) {
+  if (kind === 'now') return now + jobTtlMs;
+  if (kind === 'day') return now + DAY;
+  if (kind !== 'morning')
+    throw new NoahAgentError('会社の依頼の期限を確認してください。');
+  // 07:00 JST is the candidate from task 180. At exactly 07:00, use the next day.
+  const morning = Date.parse(`${jstDayKey(now)}T07:00:00+09:00`);
+  return morning > now ? morning : morning + DAY;
+}
+
+/** Ratio from observed device times. A heartbeat or a lease is not eligibility time. */
+export function poolUtilization(computingMs: number, eligibleMs: number) {
+  if (
+    !Number.isFinite(computingMs) || !Number.isFinite(eligibleMs) ||
+    eligibleMs <= 0 || computingMs < 0 || computingMs > eligibleMs
+  ) return null;
+  return computingMs / eligibleMs;
+}
 const hash = (text: string) => noahSha256(new TextEncoder().encode(text));
 const missingLease = () =>
   new NoahAgentError(
@@ -244,16 +279,7 @@ export function createComputePoolStore(
   }
 
   // ---- requesting ----
-  async function submit(
-    owner: string,
-    requestId: string,
-    workloadId: unknown,
-    rawLots: unknown,
-    revision: number,
-    now: number,
-  ) {
-    admit(owner);
-    if (!config.accepting) throw draining('新しい依頼の受付');
+  async function prepareJob(workloadId: unknown, rawLots: unknown) {
     const workload = poolWorkload(workloadId);
     if (
       !Array.isArray(rawLots) ||
@@ -269,21 +295,27 @@ export function createComputePoolStore(
       workload: workload.id,
       lots: lots.map((lot) => lot.input),
     });
-    const existing = () =>
-      q(
-        'SELECT id,input_hash AS inputHash,cost,lot_count AS lots FROM noah_compute_pool_jobs WHERE owner_scope=? AND request_id=?',
-        owner,
-        requestId,
-      ).first<{ id: string; inputHash: string; cost: number; lots: number }>();
-    const same = (job: Awaited<ReturnType<typeof existing>>) => {
-      if (!job) return null;
-      if (job.inputHash !== inputHash)
-        throw new NoahAgentError('同じ依頼番号の内容を変更できません。', 409);
-      return { jobId: job.id, cost: job.cost, lots: job.lots };
-    };
-    const prior = same(await existing());
-    if (prior) return prior;
+    return { workload, lots, cost, inputHash };
+  }
 
+  async function existingJob(owner: string, requestId: string, inputHash: string) {
+    const job = await q(
+      'SELECT id,cohort,input_hash AS inputHash,cost,lot_count AS lots FROM noah_compute_pool_jobs WHERE owner_scope=? AND request_id=?',
+      owner,
+      requestId,
+    ).first<{ id: string; cohort: string; inputHash: string; cost: number; lots: number }>();
+    if (!job) return null;
+    if (job.inputHash !== inputHash || (owner === POOL_SYSTEM.company && job.cohort !== cohort))
+      throw new NoahAgentError('同じ依頼番号の内容を変更できません。', 409);
+    return { jobId: job.id, cost: job.cost, lots: job.lots };
+  }
+
+  /** Both queues reserve the same points and create the same escrow and lots. */
+  async function writeJob({ owner, requestId, job, consentVersion, revision, now, deadline, guard }: {
+    owner: string; requestId: string; job: Awaited<ReturnType<typeof prepareJob>>;
+    consentVersion: string; revision: number; now: number; deadline: number; guard: Condition;
+  }) {
+    const { workload, inputHash, cost, lots } = job;
     const jobId = crypto.randomUUID(),
       opId = crypto.randomUUID();
     const rows = JSON.stringify(
@@ -309,20 +341,9 @@ export function createComputePoolStore(
           now,
         },
         {
-          sql: `${funds.sql} AND ${FENCE}
-            AND (SELECT count(*) FROM noah_compute_pool_jobs WHERE owner_scope=? AND created_at>?)<?
+          sql: `${funds.sql} AND ${guard.sql}
             AND NOT EXISTS(SELECT 1 FROM noah_compute_pool_jobs WHERE owner_scope=? AND request_id=?)`,
-          bind: [
-            ...funds.bind,
-            owner,
-            'run',
-            revision,
-            owner,
-            now - 60_000,
-            config.submitPerMinute,
-            owner,
-            requestId,
-          ],
+          bind: [...funds.bind, ...guard.bind, owner, requestId],
         },
       ),
       ...ledger.debitStatements(opId, owner, cost, now),
@@ -343,10 +364,10 @@ export function createComputePoolStore(
         inputHash,
         lots.length,
         cost,
-        POOL_JOB_CONSENT,
+        consentVersion,
         revision,
         now,
-        now + config.jobTtlMs,
+        deadline,
         opId,
       ),
       q(
@@ -361,9 +382,34 @@ export function createComputePoolStore(
         jobId,
       ),
     ]);
-    if (op.meta.changes === 1)
-      return { jobId, cost, lots: lots.length };
-    const raced = same(await existing());
+    return op.meta.changes === 1 ? { jobId, cost, lots: lots.length } : null;
+  }
+
+  async function submit(
+    owner: string,
+    requestId: string,
+    workloadId: unknown,
+    rawLots: unknown,
+    revision: number,
+    now: number,
+  ) {
+    admit(owner);
+    if (!config.accepting) throw draining('新しい依頼の受付');
+    const job = await prepareJob(workloadId, rawLots);
+    const { cost, inputHash } = job;
+    const prior = await existingJob(owner, requestId, inputHash);
+    if (prior) return prior;
+    const created = await writeJob({
+      owner, requestId, job, consentVersion: POOL_JOB_CONSENT, revision, now,
+      deadline: now + config.jobTtlMs,
+      guard: {
+        sql: `${FENCE}
+          AND (SELECT count(*) FROM noah_compute_pool_jobs WHERE owner_scope=? AND created_at>?)<?`,
+        bind: [owner, 'run', revision, owner, now - 60_000, config.submitPerMinute],
+      },
+    });
+    if (created) return created;
+    const raced = await existingJob(owner, requestId, inputHash);
     if (raced) return raced;
     if (
       !(await q(`SELECT 1 WHERE ${FENCE}`, owner, 'run', revision).first())
@@ -376,6 +422,59 @@ export function createComputePoolStore(
         409,
       );
     throw new NoahAgentError('短時間の受付上限に達しました。', 429);
+  }
+
+  function companyAdmit() {
+    if (!config.accepting || config.companyEnabled !== true)
+      throw draining('会社の仕事の受付');
+  }
+
+  async function mintCompany(amount: number, ref: string, now: number) {
+    companyAdmit();
+    wholePoints(amount, 1, Number.MAX_SAFE_INTEGER);
+    if (typeof ref !== 'string' || !ref.trim()) throw new NoahAgentError('会社の発行番号を確認してください。');
+    const owner = POOL_SYSTEM.company;
+    const id = crypto.randomUUID();
+    const [op] = await db.batch([
+      ledger.opStatement({ id, owner, kind: 'mint', amount, ref, now }, ledger.mintWithinDailyCap(amount, now, true)),
+      ...ledger.creditStatements(id, {
+        id: `company-mint:${id}`, owner, source: 'pool', amount, giftable: false, now,
+        expiresAt: ledger.earnedLot(owner, amount, now).expiresAt,
+      }),
+    ]);
+    if (op.meta.changes === 1) return { amount, already: false };
+    const prior = await ledger.findOp(owner, 'mint', ref);
+    if (prior?.amount === amount) return { amount, already: true };
+    if (prior) throw new NoahAgentError('同じ発行番号の内容を変更できません。', 409);
+    throw new NoahAgentError('会社の計算枠の発行上限に達しました。', 429);
+  }
+
+  const waitingLotsSql = `FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id
+    WHERE j.cohort=? AND j.canary=0 AND j.status='open' AND j.deadline>? AND l.status='open'`;
+
+  async function submitCompany({ requestId, workloadId, lots, placement, dataScope, deadlineClass, now }: CompanyJobRequest) {
+    companyAdmit();
+    if (placement?.placement !== 'grid_allowed' || dataScope !== 'public')
+      throw new NoahAgentError('会社の管理外に出せる公開入力だけを参加端末へ配れます。');
+    if (typeof requestId !== 'string' || !requestId.trim()) throw new NoahAgentError('会社の依頼番号を確認してください。');
+    const owner = POOL_SYSTEM.company;
+    const deadline = companyDeadline(deadlineClass, now, config.jobTtlMs);
+    const job = await prepareJob(workloadId, lots);
+    const prior = await existingJob(owner, requestId, job.inputHash);
+    if (prior) return { ...prior, already: true };
+    const created = await writeJob({
+      owner, requestId, job, consentVersion: 'company-v1', revision: 0, now, deadline,
+      guard: {
+        sql: `(SELECT count(*) ${waitingLotsSql} AND j.owner_scope=?)+?<=?`,
+        bind: [cohort, now, owner, job.lots.length, config.companyBacklogMax],
+      },
+    });
+    if (created) return { ...created, already: false };
+    const raced = await existingJob(owner, requestId, job.inputHash);
+    if (raced) return { ...raced, already: true };
+    if ((await ledger.balance(owner, now)).total < job.cost)
+      throw new NoahAgentError('会社の計算枠が足りません。', 409);
+    throw new NoahAgentError('会社の仕事の待ち行列の上限に達しました。', 429);
   }
 
   /** Close the books of a finished job: unverified lots fail and their points go back. */
@@ -603,6 +702,14 @@ export function createComputePoolStore(
     const limit = Math.max(1, Math.min(max, config.claimMax));
     const marks = supported.map(() => '?').join(',');
     const lot = 'r.job_id=l.job_id AND r.seq=l.seq';
+    const readyOrder = `(SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot} AND r.status='returned') DESC`;
+    const sharesCompany = config.companyEnabled === true;
+    const laneOrder = sharesCompany ? 'CASE WHEN j.owner_scope=? THEN 1 ELSE 0 END,j.deadline,' : '';
+    const laneBind = sharesCompany ? [POOL_SYSTEM.company] : [];
+    const readbackOrder = sharesCompany
+      ? `${laneOrder}${readyOrder},l.seq,l.created_at,l.job_id,r.id`
+      : 'l.seq,r.id';
+
     // A trusted device may be the only one to compute a new lot, except for random audits.
     const alone =
       trusted(device.validStreak) && random() >= config.auditRate;
@@ -628,7 +735,7 @@ export function createComputePoolStore(
         SELECT lower(hex(randomblob(16))),l.job_id,l.seq,?,?,lower(hex(randomblob(16))),?,min(?,j.deadline),'leased'
         FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id
         WHERE l.status='open' AND j.status='open' AND j.cohort=? AND j.canary=0 AND j.deadline>? AND j.owner_scope<>?
-          AND j.workload IN (${marks})
+          AND (?=1 OR j.owner_scope<>?) AND j.workload IN (${marks})
           AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE ${lot} AND r.owner_scope=?
             AND r.status IN ('leased','returned','accepted','rejected'))
           AND (SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot}
@@ -639,7 +746,7 @@ export function createComputePoolStore(
             WHERE d.id=? AND f.action='connect' AND f.min_revision>d.profile_revision)
           AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE r.device_id=? AND r.status='leased' AND r.lease_until>?)
           AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE ${lot} AND r.device_id=? AND r.status='released' AND r.finished_at>?)
-        ORDER BY (SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot} AND r.status='returned') DESC,l.seq,l.created_at,l.job_id
+        ORDER BY ${laneOrder}${readyOrder},l.seq,l.created_at,l.job_id
         LIMIT ?`,
         device.id,
         device.ownerScope,
@@ -648,6 +755,8 @@ export function createComputePoolStore(
         cohort,
         now,
         device.ownerScope,
+        Number(sharesCompany),
+        POOL_SYSTEM.company,
         ...supported,
         device.ownerScope,
         now,
@@ -659,6 +768,7 @@ export function createComputePoolStore(
         now,
         device.id,
         now - 60_000,
+        ...laneBind,
         limit,
       ),
       ...(alone
@@ -677,9 +787,13 @@ export function createComputePoolStore(
     ]);
     if (!results[3].meta.changes) {
       const waiting = await q(
-        `SELECT 1 FROM noah_compute_pool_jobs WHERE cohort=? AND status='open' AND canary=0 AND deadline>? LIMIT 1`,
+        `SELECT 1 FROM noah_compute_pool_jobs WHERE cohort=? AND status='open' AND canary=0 AND deadline>?
+          AND (?=1 OR owner_scope<>?) LIMIT 1`,
         cohort,
         now,
+        Number(sharesCompany),
+        POOL_SYSTEM.company,
+
       ).first();
       return { leases: [], retryAfterMs: waiting ? 3_000 : 15_000, now };
     }
@@ -687,9 +801,10 @@ export function createComputePoolStore(
       `SELECT r.id AS runId,r.lease_id AS leaseId,r.lease_until AS expiresAt,j.workload,j.artifact_hash AS artifactSha256,l.input_json AS input
       FROM noah_compute_pool_runs r JOIN noah_compute_pool_lots l ON l.job_id=r.job_id AND l.seq=r.seq
       JOIN noah_compute_pool_jobs j ON j.id=r.job_id
-      WHERE r.device_id=? AND r.leased_at=? AND r.status='leased' AND j.canary=0 ORDER BY l.seq,r.id`,
+      WHERE r.device_id=? AND r.leased_at=? AND r.status='leased' AND j.canary=0 ORDER BY ${readbackOrder}`,
       device.id,
       now,
+      ...laneBind,
     ).all<{
       runId: string;
       leaseId: string;
@@ -947,7 +1062,8 @@ export function createComputePoolStore(
       );
       const opId = crypto.randomUUID();
       if (lot.canary) {
-        // A passed test is paid from newly issued points, within a daily budget.
+        // A passed test is paid from the separate non-company issuance budget.
+        const cap = ledger.mintWithinDailyCap(config.canaryReward, now, false);
         if (config.canaryReward > 0)
           statements.push(
             ledger.opStatement(
@@ -961,15 +1077,8 @@ export function createComputePoolStore(
                 now,
               },
               {
-                sql: `${g.sql} AND (SELECT COALESCE(SUM(amount),0) FROM noah_compute_point_ops
-                  WHERE cohort=? AND kind='mint' AND created_at>=?)+?<=?`,
-                bind: [
-                  ...g.bind,
-                  cohort,
-                  now - DAY,
-                  config.canaryReward,
-                  config.mintDailyCap,
-                ],
+                sql: `${g.sql} AND ${cap.sql}`,
+                bind: [...g.bind, ...cap.bind],
               },
             ),
             ...ledger.creditStatements(
@@ -1152,7 +1261,7 @@ export function createComputePoolStore(
     // Finished known-answer lots are test records, not anybody's work: drop them after a week.
     const stale = `SELECT id FROM noah_compute_pool_jobs WHERE cohort=? AND canary=1 AND status<>'open' AND finished_at<=?
       ORDER BY finished_at,id LIMIT 200`;
-    const before = now - 7 * DAY;
+    const before = now - CANARY_RETENTION_MS;
     await db.batch([
       q(`DELETE FROM noah_compute_pool_runs WHERE job_id IN (${stale})`, cohort, before),
       q(`DELETE FROM noah_compute_pool_lots WHERE job_id IN (${stale})`, cohort, before),
@@ -1167,6 +1276,75 @@ export function createComputePoolStore(
   }
 
   // ---- reading ----
+  async function companyMetrics(now: number) {
+    const rows = await q(
+      `SELECT
+        (SELECT count(*) ${waitingLotsSql}) AS waitingLots,
+        (SELECT count(*) ${waitingLotsSql} AND j.owner_scope=?) AS companyWaitingLots,
+        (SELECT count(*) FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id
+          WHERE j.cohort=? AND j.canary=0 AND l.status='verified' AND l.verified_at>? AND l.verified_at<=?) AS verifiedLastHour,
+        (SELECT COALESCE(SUM(amount),0) FROM noah_compute_point_ops
+          WHERE cohort=? AND kind='mint' AND owner_scope=? AND created_at>=? AND created_at<=?) AS companyMintedLastDay`,
+      cohort, now, cohort, now, POOL_SYSTEM.company,
+      cohort, now - 60 * 60_000, now, cohort, POOL_SYSTEM.company, now - DAY, now,
+    ).first<{ waitingLots: number; companyWaitingLots: number; verifiedLastHour: number; companyMintedLastDay: number }>();
+    if (!rows) throw new Error('The pool measurements are unavailable.');
+    return { ...rows, backlogDepth: rows.verifiedLastHour > 0 ? rows.waitingLots / rows.verifiedLastHour : null };
+  }
+
+  async function summary(owner: string, now: number) {
+    admit(owner);
+    const monthStart = jstMonthStart(now);
+    const monthEnd = jstMonthEnd(now);
+    // An older canary can be gone even though the device's lifetime count remains.
+    const canaryHistoryMayBeMissing = now - CANARY_RETENTION_MS >= monthStart;
+    const [points, earned, passed, devices] = await Promise.all([
+      ledger.balance(owner, now),
+      q(
+        `SELECT COALESCE(SUM(CASE WHEN created_at>=? THEN amount END),0) AS earnedThisMonth,
+                COALESCE(SUM(CASE WHEN created_at<? THEN amount END),0) AS earnedLastMonth
+          FROM noah_compute_point_ops
+          WHERE cohort=? AND owner_scope=? AND kind IN ('earn','mint')
+            AND created_at>=? AND created_at<?`,
+        monthStart, monthStart, cohort, owner, jstMonthStart(now, -1), monthEnd,
+      ).first<{ earnedThisMonth: number; earnedLastMonth: number }>(),
+      q(
+        `SELECT CASE WHEN ? AND
+          (SELECT COALESCE(sum(h.canary_total),0) FROM noah_compute_pool_hosts h
+            WHERE h.cohort=? AND h.owner_scope=?) >
+          (SELECT count(*) FROM noah_compute_pool_runs cr
+            JOIN noah_compute_pool_jobs cj ON cj.id=cr.job_id
+            WHERE cr.owner_scope=? AND cr.status='accepted' AND cj.cohort=? AND cj.canary=1)
+          THEN NULL ELSE count(*) END AS passedThisMonth
+          FROM noah_compute_pool_runs r
+          JOIN noah_compute_pool_lots l ON l.job_id=r.job_id AND l.seq=r.seq
+          JOIN noah_compute_pool_jobs j ON j.id=l.job_id
+          WHERE r.owner_scope=? AND r.status='accepted' AND j.cohort=?
+            AND l.status='verified' AND l.verified_at>=? AND l.verified_at<?`,
+        Number(canaryHistoryMayBeMissing), cohort, owner, owner, cohort,
+        owner, cohort, monthStart, monthEnd,
+      ).first<{ passedThisMonth: number | null }>(),
+      q(
+        `SELECT count(*) AS registered,
+                count(CASE WHEN h.last_claim_at>? THEN 1 END) AS active
+          FROM noah_compute_pool_hosts h
+          JOIN noah_compute_devices d ON d.id=h.device_id
+          WHERE h.cohort=? AND h.owner_scope=? AND d.owner_scope=h.owner_scope
+            AND d.mode='pool' AND d.stripe_account=h.cohort AND d.revoked_at IS NULL
+            AND d.consent_version=?`,
+        now - 5 * 60_000, cohort, owner, POOL_HOST_CONSENT,
+      ).first<{ registered: number; active: number }>(),
+    ]);
+    if (!earned || !passed || !devices) throw new Error('The pool summary is unavailable.');
+    return {
+      balance: points.total,
+      expiringThisMonth: points.expiringThisMonth,
+      ...earned,
+      ...passed,
+      devices,
+    };
+  }
+
   async function status(owner: string, now: number, requestId?: string) {
     admit(owner);
     await ledger.returnExpiredGifts(now, owner, 5);
@@ -1325,6 +1503,9 @@ export function createComputePoolStore(
     authenticateDevice,
     deviceStatus,
     submit,
+    submitCompany,
+    mintCompany,
+    companyMetrics,
     cancel,
     settle,
     claim,
@@ -1333,6 +1514,7 @@ export function createComputePoolStore(
     complete,
     judge,
     sweep,
+    summary,
     status,
   };
 }

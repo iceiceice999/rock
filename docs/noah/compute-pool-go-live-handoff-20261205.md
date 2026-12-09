@@ -8,6 +8,10 @@
 
 ## 本番台帳を読む
 
+2026-12-06 に公開第391版を再確認した。Sitesの `DB` 一覧は50表で省略0、移行台帳と任意SQLの読み取り口はなかった。Wranglerは未認証。本番の未適用移行は未確認のため、公開・D1変更は保留した。188の審査者用の移行履歴と表・索引の読取は[作業枝の検証](https://github.com/iceiceice999/rock/actions/runs/47544802395)とローカルD1で確認した。新しい口を本番で使えることはまだ確認していない。
+
+同日の最新main `b186783bd` を取り込んだ候補 `cb339dce7` は対象125件が合格し、全体検査でmainにもある33件が失敗した。候補からだけ発生した失敗は0件。公開前には、適用される移行と配備する版の全体検査を両方確かめる。[候補のCI](https://github.com/iceiceice999/rock/actions/runs/47544887068) · [mainのCI](https://github.com/iceiceice999/rock/actions/runs/47544507265)
+
 2026-12-05 の確認対象は GitHub の `main` `1d1b0b9ba` と Sites の公開第 346 版。Sites のコネクターと設定画面で本番 `DB` のテーブル一覧を確認した。`eve_fund_forecasts` は表示され、`__drizzle_migrations` と SQL 入力欄は表示されなかった。Cloudflare の画面はサインインが必要で、Mac の Wrangler からも本番 D1 への読み取り認証を確立できなかった。
 
 1. [avoado.si](https://avoado.si) に接続された本番 D1 を特定し、読み取り権限を持つ SQL コンソールまたは認証済み CLI を使う。
