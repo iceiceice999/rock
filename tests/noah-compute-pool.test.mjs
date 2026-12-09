@@ -521,3 +521,50 @@ void test('draining: no new requests, devices or leases; open work ends and is r
   assert.deepEqual([await app.points('ann'), await app.points('bob'), await app.points('cy')], [990, 10, 0]);
   await balanced(app);
 });
+
+void test('device status reads six device fields without an account or database writes', async (t) => {
+  const app = poolApp(t, { canaryReward: 0 });
+  const device = await app.join('ann');
+  function rows() {
+    return app.f.sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .all().map(({ name }) => [name, app.f.sql.prepare('SELECT * FROM "' + name + '"').all()]);
+  }
+  const before = rows();
+  app.dice.push(0);
+  const first = await device.call('status');
+  assert.equal(first.status, 200);
+  assert.deepEqual(Object.keys(first.data).sort(), [
+    'accepting', 'invalidTotal', 'lastClaimAt', 'now', 'quarantinedUntil', 'validTotal',
+  ]);
+  assert.equal(first.data.accepting, true);
+  assert.equal(first.data.validTotal, 0);
+  assert.deepEqual(rows(), before);
+  assert.deepEqual(app.dice, [0], 'status should not enter the sweep path');
+  assert.equal((await device.call('status', { deviceToken: crypto.randomUUID() })).status, 403);
+  assert.equal((await device.call('status', { deviceId: crypto.randomUUID() })).status, 403);
+
+  const { leases: [canary] } = await device.claim(1);
+  assert.equal((await device.finish(canary)).data.state, 'accepted');
+  assert.equal((await device.call('status')).data.validTotal, 1);
+  const rest = app.f.time() + MIN;
+  app.f.sql.prepare('UPDATE noah_compute_pool_hosts SET quarantined_until=? WHERE device_id=?').run(rest, device.deviceId);
+  assert.equal((await device.call('status')).data.quarantinedUntil, rest);
+  app.f.sql.prepare('UPDATE noah_compute_devices SET consent_version=? WHERE id=?').run('older', device.deviceId);
+  assert.equal((await device.call('status')).status, 403);
+  app.f.sql.prepare('UPDATE noah_compute_devices SET consent_version=? WHERE id=?').run(hostConsent.consentVersion, device.deviceId);
+  await app.ok('ann', { action: 'revoke', deviceId: device.deviceId });
+  assert.equal((await device.call('status')).status, 403);
+});
+
+void test('device status preserves the closed response and reports draining without assigning work', async (t) => {
+  const app = poolApp(t);
+  const device = await app.join('ann');
+  app.config.accepting = false;
+  assert.equal((await device.call('status')).data.accepting, false);
+  assert.equal((await device.claim()).closing, true);
+
+  const disabled = poolApp(t, {}, { closed: true });
+  const credentials = { deviceId: device.deviceId, deviceToken: device.deviceToken };
+  assert.deepEqual(await disabled.wire({ ...credentials, action: 'status' }),
+    await disabled.wire({ ...credentials, action: 'claim', workloads: ALL_WORKLOADS }));
+});

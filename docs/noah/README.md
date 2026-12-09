@@ -17,6 +17,8 @@
 [計算共有の規約（下書き）](terms-compute-sharing.md)は、参加直前の案内から開く `/noah/terms/compute-sharing` の文の正本。弁護士の確認の前。
 [みんなの計算の続きの設計書（2026-12-06）](compute-pool-next-20261206.md)は、Codex が次に進める作業の正本。共有を端末のトークンだけで続ける設計、パソコンの登録の方法、本番の台帳の読み方、Codex が自分で検証する型、作業の順番。
 
+[作業票190の設計確認](compute-pool-190-revocation-handoff-20261206.md)は、Android の遠隔停止後の再登録の再現と、同意を確認し直す選択肢をまとめる。
+
 [みんなの計算の検証の記録（2026-12-05 夜）](compute-pool-verification-20261205.md)は、Codex が作った task 186・187 と Android のアプリを Fable が検証した記録。確かめた事、見つけて直した事、本番の開始が止まっている理由、残り。
 
 [本番開始前に確かめること](compute-pool-go-live-handoff-20261205.md)は、作業票 185 の本番台帳の読み方、再開条件、受付の止め方をまとめる。

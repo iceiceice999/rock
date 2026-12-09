@@ -16,7 +16,7 @@ import {
 
 // HTTP surface of the shared compute pool: /api/noah/shared-compute/pool
 // - a signed-in person: status, join/leave with a device, request work, gifts, tank
-// - a joined device (id + one-time token): claim, heartbeat, release, complete
+// - a joined device (id + one-time token): status, claim, heartbeat, release, complete
 // The existing "shared compute" delegation setting governs both: pausing or denying it in
 // "登録情報と任せる範囲" stops new assignments and new requests here as well.
 
@@ -176,6 +176,7 @@ export function createComputePoolApi(deps: {
 
       // ---- a joined device ----
       if (
+        action === 'status' ||
         action === 'claim' ||
         action === 'heartbeat' ||
         action === 'release' ||
@@ -186,6 +187,10 @@ export function createComputePoolApi(deps: {
           noahUploadId(input.deviceToken),
         );
         const base = ['action', 'deviceId', 'deviceToken'];
+        if (action === 'status') {
+          keys(input, base);
+          return respond(await store.deviceStatus(device, now));
+        }
         if (action === 'claim') {
           keys(input, [...base, 'max', 'workloads']);
           const max = input.max ?? 1;
