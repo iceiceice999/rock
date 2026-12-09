@@ -1,4 +1,5 @@
 ## 2026-12-09
+- Eve の専門家の群れ（eve-swarm）を研究用に試作し、測った。共有の土台（Qwen2.5-0.5B）に分野ごとの差分（LoRA）を付けた専門家を振り分け役が選ぶ形は、大きい1体（1.5B）よりメモリー約半分・速さ約2倍だったが、正答率は届かなかった（3分野の平均 42.3% 対 59.6%）。設計と測定は `docs/eve-swarm-design.md`、書式は `docs/services/eve-swarm.md`、道具は `toolkits/eve-swarm/`、次は task 240。本番にはつないでいない（[PR #249](https://github.com/iceiceice999/rock/pull/249)）。
 - X でいいねした投稿を Agent が読んで作業を進める「いいね係」の設計書と Codex の作業票を足した。読み方は X Activity API の `like.create` の通知を主にし、いいねの一覧は穴埋めだけ。コードはまだ変えていない（docs/services/noah-x-likes.md、codex/tasks/230-noah-x-likes.md、mainへ直接反映）。
 
 ## 2026-12-08

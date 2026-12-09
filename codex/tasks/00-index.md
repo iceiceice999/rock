@@ -222,3 +222,5 @@
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
+
+| 240 | [240-eve-swarm-next.md](240-eve-swarm-next.md) | Eve の専門家の群れの次の段: 似た分野の振り分け・数学の差分の学習を長くした比較・Mac で 4bit の土台＋差分・`EVE_SWARM=1` の時だけのつなぎ込み（既定は閉じたまま） | 未着手 |
