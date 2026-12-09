@@ -1,5 +1,5 @@
 ## 2026-12-10
-- agent を丸ごと作らず「役割 × 分野」の空のマスだけを作る順を決める式（負の周期表。今のカード 140 枚で 95 マス中 70 が埋まり 25 が空）と、設計図を本人の過去の負に当てて、いつ動くかを決める式（過去で試す。毎週なら 70 通りを 0 円で試す）を追加（`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`、試験 8 本。設計 `docs/noah/spec-177-pain-table-and-replay.md`、つなぎは task 177。PR は本文参照）。
+- agent を丸ごと作らず「役割 × 分野」の空のマスだけを作る順を決める式（負の周期表。今のカード 140 枚で 95 マス中 70 が埋まり 25 が空）と、設計図を本人の過去の負に当てて、いつ動くかを決める式（過去で試す。毎週なら 70 通りを 0 円で試す）を追加（`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`、試験 8 本。設計 `docs/noah/spec-177-pain-table-and-replay.md`、つなぎは task 177。[PR #250](https://github.com/iceiceice999/rock/pull/250)）。
 
 ## 2026-12-09
 - Noahの負の読み取りの解像度を上げた: 入口を15に（予定・メールの件名・買った記録・リマインダー・Noahでの結果・画面の時間・健康と家計の要約・自分の投稿・閲覧した頁の題名を追加）、負を10の欄で読む、意味の近さに ruri-v3-30m（int8）を使いカード140枚を前計算（47問で1位の正解35/35。今の照合は29/35）、役割の道を1〜3枚で組み地域で外す、Eveの設計図を7欄で出す（`lib/noah-need-{concepts,sources,embed,frame,route,engine}.ts`・`lib/eve-need-spec.ts`、試験26本を追加。設計 `docs/noah/spec-176-need-resolution.md`、画面とつなぎは task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
