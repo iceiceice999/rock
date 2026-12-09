@@ -1,0 +1,200 @@
+import { SKY_MARKETPLACE_COMMISSION_BPS } from './sky-marketplace-policy.ts';
+
+export type AkiraPspBearer = 'company' | 'creator';
+export type AkiraPayoutBearer = 'payee' | 'company';
+
+type AkiraRuleValues = {
+  takeBps: number;
+  pspBearer: AkiraPspBearer;
+  thresholdMinor: number;
+  minChargeMinor: number;
+  offsetDefault: boolean;
+  capDefaultMinor: number;
+  capMaxMinor: number;
+  graceDays: number;
+  retryDays: readonly number[];
+  payoutOpen: boolean;
+  payoutMinMinor: number;
+  payoutBearer: AkiraPayoutBearer;
+  payoutStripeMonthlyMinor: number;
+  payoutStripePerPayoutMinor: number;
+  payoutStripeBps: number;
+  payoutBankFeeMinor: number;
+  payoutTerms: string;
+  brokerFeeBps: number;
+  brokerFeeMinMinor: number;
+  bankFromMinor: number | null;
+  testFeeBps: number;
+  payerTerms: string;
+  instantRail: 'akira_test' | 'stripe_card';
+  creditOpen: boolean;
+  titleOpen: boolean;
+};
+
+export type AkiraRules = Readonly<AkiraRuleValues & { invalid: boolean }>;
+
+/** docs/contracts/noah-akira-v1.rules.json の rules と sources。 */
+export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
+  // 今の確定の値（2026-10-10。lib/sky-marketplace-policy.ts の SKY_MARKETPLACE_COMMISSION_BPS を読む）。0 へ切り替える時は、問 1 の確かめ待ち。codex/tasks/220
+  takeBps: SKY_MARKETPLACE_COMMISSION_BPS,
+  // 今の決まり（決済の実費は Noah の手数料から持つ）。問 1 の確かめ待ち
+  pspBearer: 'company',
+  // 2026-10-10 の決定（初期しきい値 1,000 円）
+  thresholdMinor: 1_000,
+  // 決済会社の決まり（円の最小の請求額は 50 円）
+  minChargeMinor: 50,
+  // 問 4（2026-12-06）。本人が設定で止められる
+  offsetDefault: true,
+  // 問 5（2026-12-06）。画面で最初に見せる値。本人が保存するまで、その人の上限は 0
+  capDefaultMinor: 3_000,
+  // 問 5（2026-12-06）
+  capMaxMinor: 30_000,
+  // 問 6（2026-12-06）
+  graceDays: 14,
+  // 問 6（2026-12-06）
+  retryDays: Object.freeze([3, 7]),
+  // 払い出しを開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける
+  payoutOpen: false,
+  // 問 3（2026-12-06）
+  payoutMinMinor: 3_000,
+  // 問 3（2026-12-06）。受け取る人が持つのは、外の実費だけ。Noah の払い出しの手数料は 0（product-baseline の RQ15）
+  payoutBearer: 'payee',
+  // Stripe Connect の公表の料金（2026-12-05 確認）。払い出しのあった月に、受取先 1 つにつき 200 円
+  payoutStripeMonthlyMinor: 200,
+  // Stripe Connect の公表の料金（2026-12-05 確認）。払い出し 1 回に 250 円
+  payoutStripePerPayoutMinor: 250,
+  // Stripe Connect の公表の料金（2026-12-05 確認）。払い出しの額の 0.25%
+  payoutStripeBps: 25,
+  // 本人の銀行の振込手数料の実額。まだ聞いていない。0 の間は、会社が持つ
+  payoutBankFeeMinor: 0,
+  // 払い出しの実費の分担への、同意の文の版
+  payoutTerms: 'akira-payout-1',
+  // 問 10（2026-12-06）。3%
+  brokerFeeBps: 300,
+  // 問 10（2026-12-06）
+  brokerFeeMinMinor: 5_000,
+  // 問 11（2026-12-06）
+  bankFromMinor: 50_000,
+  // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない
+  testFeeBps: 360,
+  // 支払い方法の保存の、同意の文の版
+  payerTerms: 'akira-payer-1',
+  // 2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後
+  instantRail: 'akira_test',
+  // 問 9（2026-12-06）で「入れる」と決めた。開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける
+  creditOpen: false,
+  // 質問表の Q35 の答えと、本人の「はい」の後
+  titleOpen: false,
+});
+
+export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
+  ...AKIRA_DECIDED,
+  capDefaultMinor: 0,
+  capMaxMinor: 0,
+  retryDays: Object.freeze([]),
+  payoutOpen: false,
+  payoutMinMinor: 99_999_999,
+  brokerFeeBps: 0,
+  brokerFeeMinMinor: 0,
+  bankFromMinor: null,
+  instantRail: 'akira_test',
+  creditOpen: false,
+  titleOpen: false,
+});
+
+export const AKIRA_MAX_AMOUNT_MINOR = AKIRA_CLOSED.payoutMinMinor;
+export const AKIRA_BPS_DENOMINATOR = 10_000;
+
+function integerIn(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+function isAmount(value: unknown) {
+  return integerIn(value, 0, AKIRA_MAX_AMOUNT_MINOR);
+}
+
+function isChargeAmount(value: unknown) {
+  return integerIn(value, AKIRA_DECIDED.minChargeMinor, AKIRA_MAX_AMOUNT_MINOR);
+}
+
+function isBps(value: unknown) {
+  return integerIn(value, 0, AKIRA_BPS_DENOMINATOR);
+}
+
+function isDays(value: unknown): value is number {
+  return integerIn(value, 1, 60);
+}
+
+function isBoolean(value: unknown) {
+  return typeof value === 'boolean';
+}
+
+function isTerms(value: unknown) {
+  if (typeof value !== 'string') return false;
+  const length = Array.from(value).length;
+  return length >= 1 && length <= 80;
+}
+
+const RULE_CHECKS = {
+  takeBps: isBps,
+  pspBearer: value => value === 'company' || value === 'creator',
+  thresholdMinor: isAmount,
+  minChargeMinor: isChargeAmount,
+  offsetDefault: isBoolean,
+  capDefaultMinor: isAmount,
+  capMaxMinor: isAmount,
+  graceDays: isDays,
+  retryDays: value => Array.isArray(value) && value.length <= 5
+    && value.every((day, i) => isDays(day) && (i === 0 || day > value[i - 1])),
+  payoutOpen: isBoolean,
+  payoutMinMinor: isAmount,
+  payoutBearer: value => value === 'payee' || value === 'company',
+  payoutStripeMonthlyMinor: isAmount,
+  payoutStripePerPayoutMinor: isAmount,
+  payoutStripeBps: isBps,
+  payoutBankFeeMinor: isAmount,
+  payoutTerms: isTerms,
+  brokerFeeBps: isBps,
+  brokerFeeMinMinor: isAmount,
+  bankFromMinor: value => value === null || isChargeAmount(value),
+  testFeeBps: isBps,
+  payerTerms: isTerms,
+  instantRail: value => value === 'akira_test' || value === 'stripe_card',
+  creditOpen: isBoolean,
+  titleOpen: isBoolean,
+} satisfies Record<keyof AkiraRuleValues, (value: unknown) => boolean>;
+
+const DECIDED_RULES: AkiraRules = Object.freeze({ ...AKIRA_DECIDED, invalid: false });
+const CLOSED_RULES: AkiraRules = Object.freeze({ ...AKIRA_CLOSED, invalid: true });
+
+export function parseAkiraRules(value: unknown): AkiraRules {
+  if (value === undefined || value === null || value === '') return DECIDED_RULES;
+  if (typeof value !== 'string') return CLOSED_RULES;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return CLOSED_RULES;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return CLOSED_RULES;
+
+  for (const [key, entry] of Object.entries(parsed)) {
+    if (!Object.hasOwn(RULE_CHECKS, key) || !RULE_CHECKS[key as keyof AkiraRuleValues](entry)) {
+      return CLOSED_RULES;
+    }
+  }
+
+  const rules = { ...AKIRA_DECIDED, ...(parsed as Partial<AkiraRuleValues>) };
+  if (rules.capDefaultMinor > rules.capMaxMinor) return CLOSED_RULES;
+  return Object.freeze({ ...rules, retryDays: Object.freeze(rules.retryDays), invalid: false });
+}
+
+export function parseAkiraFlags(env: Record<string, string | undefined>) {
+  const merchant = env.NOAH_AKIRA_MERCHANT?.trim();
+  return {
+    open: env.NOAH_AKIRA === 'on',
+    realm: env.SKY_PAYMENTS_MODE === 'live' && env.NOAH_AKIRA_LIVE === 'approved' ? 'live' : 'test',
+    merchant: merchant && isTerms(merchant) ? merchant : null,
+  } as const;
+}
