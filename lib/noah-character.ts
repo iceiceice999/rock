@@ -64,6 +64,8 @@ const BODIES = {
   square: ['..########..', '.##########.', '.##########.', '.##########.', '.##########.', '.##########.', '.##########.', '..########..'],
   drop: ['.....##.....', '....####....', '...######...', '..########..', '.##########.', '.##########.', '.##########.', '..########..'],
   ghost: ['...######...', '..########..', '.##########.', '.##########.', '.##########.', '.##########.', '.##########.', '.##########.'],
+  // 種族（lib/noah-species.ts）だけが使う体。細長い。
+  pill: ['...######...', '..########..', '..########..', '..########..', '..########..', '..########..', '..########..', '...######...'],
 } as const;
 const EARS = {
   none: ['............', '............'],
@@ -72,12 +74,33 @@ const EARS = {
   bear: ['............', '..##....##..'],
   knot: ['.....##.....', '.....##.....'],
   horn: ['.#........#.', '.##......##.'],
+  // ここから下は、種族（lib/noah-species.ts）だけが使う頭の形。乱数では選ばない。
+  // 小さい札（44px）でも見分けられるよう、置く場所と形を変えてある（3 つ並ぶ歯・真ん中の輪・幅いっぱいの板と屋根・右上がり・真ん中の山・左の 1 本・横に下がる）。
+  /** 歯車の歯（3 つ並ぶ）。 */
+  gear: ['..##.##.##..', '..##.##.##..'],
+  /** かばんの持ち手（真ん中の輪）。 */
+  handle: ['....####....', '....#..#....'],
+  /** 角帽（頭より広い板）。 */
+  cap: ['............', '.##########.'],
+  /** 家の屋根。 */
+  roof: ['....####....', '..########..'],
+  /** 棒グラフ（右上がり）。 */
+  bars: ['........##..', '....##..##..'],
+  /** 筆の穂先。 */
+  tuft: ['.....#......', '....###.....'],
+  /** 羽ペンの羽（左に 1 本）。 */
+  quill: ['.##.........', '..##........'],
+  /** たれ耳（頭の横に下がる。3・4 行目は、体の横に重なる）。 */
+  flop: ['............', '.##......##.', '.#........#.', '.#........#.'],
 } as const;
 const FEET = { two: '...##..##...', wide: '..##....##..', wave: '.#.##.##.##.' } as const;
 export type NoahBody = keyof typeof BODIES;
 export type NoahEars = keyof typeof EARS;
-const BODY_IDS = Object.keys(BODIES) as NoahBody[];
-const EAR_IDS = Object.keys(EARS) as NoahEars[];
+/** ID から乱数で選ぶ体と耳（2026-12-04 に決めた 4 つと 6 つ。部品を足しても、ここは増やさない。増やすと、今ある顔が全部変わる）。 */
+const BODY_IDS: readonly NoahBody[] = ['round', 'square', 'drop', 'ghost'];
+const EAR_IDS: readonly NoahEars[] = ['none', 'cat', 'rabbit', 'bear', 'knot', 'horn'];
+/** しずくの体（頭の先が細い）に付けられる頭の形。真ん中に立つ物だけ。 */
+const NARROW_EARS: ReadonlySet<NoahEars> = new Set(['none', 'knot', 'handle', 'tuft']);
 
 /** 顔の部品（遺伝子）。親から受け継げるのは、体と耳。 */
 export type NoahGenes = { body: NoahBody; ears: NoahEars; eyes: 0 | 1 | 2; mouth: 0 | 1 | 2; arms: 0 | 1 | 2; tone: number };
@@ -90,7 +113,7 @@ export function noahGenes(id: string, parents: readonly NoahGenes[] = []): NoahG
   // しずくの体は頭の先が細いので、耳は、付けられる形（無し・結び）だけにする。
   const ownEars = body === 'drop' ? (['none', 'knot'] as const)[pick(3, 2)] : EAR_IDS[pick(3, EAR_IDS.length)];
   const inherited = parents.at(-1)?.ears;
-  const ears = inherited && !(body === 'drop' && inherited !== 'none' && inherited !== 'knot') ? inherited : ownEars;
+  const ears = inherited && !(body === 'drop' && !NARROW_EARS.has(inherited)) ? inherited : ownEars;
   return { body, ears, eyes: pick(6, 3) as 0 | 1 | 2, mouth: pick(9, 3) as 0 | 1 | 2, arms: pick(12, 3) as 0 | 1 | 2, tone: pick(15, 8) };
 }
 
@@ -103,6 +126,8 @@ export type NoahCharacter = {
   mouth: [number, number][];
   /** 色の組（noahPinColors に渡す番号）。 */
   tone: number;
+  /** 種族の顔だけが持つ、分野の色（ground = 札の面、color = 点の色）。ある時は、tone より先に使う。 */
+  colors?: { ground: string; color: string };
 };
 
 /** 顔の部品から、点の絵を作る。 */
@@ -114,7 +139,12 @@ export function noahCharacter(genes: NoahGenes): NoahCharacter {
   const low = genes.body === 'drop';
   stamp([genes.body === 'ghost' ? FEET.wave : genes.arms === 2 ? FEET.wide : FEET.two], 10);
   // 腕は、体の横の 1 点。0 = 無し、1 = 下げる、2 = 上げる。
-  if (genes.arms) { const y = low ? 7 : genes.arms === 2 ? 4 : 6; grid[y][0] = '#'; grid[y][11] = '#'; }
+  if (genes.arms) {
+    const y = low ? 7 : genes.arms === 2 ? 4 : 6;
+    const left = grid[y].indexOf('#'), right = grid[y].lastIndexOf('#');
+    if (left > 0) grid[y][left - 1] = '#';
+    if (right >= 0 && right < NOAH_CHARACTER_W - 1) grid[y][right + 1] = '#';
+  }
   const eyeY = low ? 6 : 5;
   const eyes: [number, number][] = genes.eyes === 0 ? [[3, eyeY], [8, eyeY]] : genes.eyes === 1 ? [[4, eyeY - 1], [4, eyeY], [7, eyeY - 1], [7, eyeY]] : [[3, eyeY], [4, eyeY], [7, eyeY], [8, eyeY]];
   const mouthY = low ? 8 : 7;

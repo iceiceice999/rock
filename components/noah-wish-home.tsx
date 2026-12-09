@@ -21,6 +21,8 @@ import { NOAH_TEMPER_VIEW, NOAH_STAGE_LABELS, noahCharacterOf, noahStage, noahTe
 import { NOAH_LIFE_LABELS, noahLifeState, noahResting, noahShelfSlots } from '@/lib/noah-life';
 import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { noahPinColors } from '@/lib/noah-pin-diagram';
+import { noahPinTopic } from '@/lib/noah-pins';
+import { noahSpeciesCharacterOf } from '@/lib/noah-species';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_DOORS, noahReadWish, noahWishChips, type NoahHelper, type NoahWishReading } from '@/lib/noah-wish';
@@ -260,7 +262,7 @@ function ShelfCard({ card, index }: { card: ShelfItem; index: number }) {
   const view = NOAH_TEMPER_VIEW[temper];
   const href = noahCardHref(card) ?? noahReadyDetailHref(card.id);
   return <li style={{ '--helper-index': index } as CSSProperties}><Link href={href} className={styles.helper}>
-    <NoahCharacterTile character={noahCharacterOf(card.id)} motion={view.motion} delay={index * 320} />
+    <NoahCharacterTile character={noahSpeciesCharacterOf(card.id, card.topic ?? noahPinTopic(card.name, card.summary ?? ''))} motion={view.motion} delay={index * 320} />
     <strong>{card.pin?.title ?? card.name}</strong>
     <em title={fact.text.replace('{count}', String(fact.count ?? ''))}>{view.label}</em>
     <small>{card.summaryJa ?? card.summary}</small>

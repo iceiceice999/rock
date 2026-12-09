@@ -124,7 +124,8 @@
     "noah:revenue:package": "node scripts/package-noah-revenue.mjs",
     "noah:revenue:test": "node --experimental-strip-types --test tests/noah-revenue-*.test.mjs",
     "noah:character:setup": "node --experimental-strip-types scripts/noah-character-video-setup.mjs",
-    "noah:character:make": "node --experimental-strip-types scripts/noah-character-video.mjs"
+    "noah:character:make": "node --experimental-strip-types scripts/noah-character-video.mjs",
+    "noah:lab": "node --experimental-strip-types scripts/noah-fusion-lab.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

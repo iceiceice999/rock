@@ -34,13 +34,16 @@ import { noahDetailActionNote } from '@/lib/noah-detail-plain';
 import { NoahExplanationSection, NoahPackageExplanation } from './noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
+import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
 import NoahAgentLineage from './noah-agent-lineage';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
 type Detail = NoahReadyItem & { listed: boolean; website: string | null; connection: NoahReadyConnection | null; ownerScope: string | null; accountSignedIn?: boolean; explanation?: NoahExplanation; summaryJa?: string | null; error?: string;
   /** Agent の家系図（指示書 160 の 4.12。/api/noah/intake の詳細の返事。lib/eve-agent-lineage-catalog.ts）。 */
-  lineage?: EveLineageView };
+  lineage?: EveLineageView;
+  /** 家系図に出す、種族の顔（本人 2026-12-05。lib/noah-lineage-cast.ts）。 */
+  lineageCast?: NoahLineageCast };
 // A schematic waveform for the example, independent of calls or audio recordings.
 const WAVEFORM = [8, 14, 20, 10, 29, 44, 24, 17, 36, 56, 70, 51, 32, 59, 85, 68, 47, 29, 39, 72, 100, 78, 55, 74, 47, 28, 41, 66, 49, 33, 23, 39, 51, 30, 18, 11, 23, 16, 9, 5];
 type Loaded = { state: 'loading' } | { state: 'missing' } | { state: 'error' } | { state: 'ready'; detail: Detail };
@@ -256,7 +259,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     </section>}
 
     {/* 家系図（本人 2026-12-03「エージェントのページの下の方に書いて」）。親・この Agent・子・孫と、受け継いだ能力。 */}
-    {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} />}
+    {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} cast={detail.lineageCast} />}
 
   </NoahDetailTemplate>;
 }

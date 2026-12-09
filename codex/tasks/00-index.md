@@ -169,7 +169,7 @@
 
 | 148 | [148-company-order-intake.md](148-company-order-intake.md) | 会社のサイトに、仕事を受ける入口（会社受注の受付）を作る。第 1 段は、受付・運営の画面・利用者の「届いています」まで。お金は動かさない | 未着手。決めは [docs/noah/decisions-delegated-20261204.md](../../docs/noah/decisions-delegated-20261204.md) |
 
-| 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-05）。親・子・版をたどる関数（`lib/noah-lineage.ts`、PR #207）。元にした組み合わせの記録（作った時と、rentracks への書き足し）と、組み合わせと Agent の詳細の下の家系図（`components/noah-agent-lineage.tsx`。指示書 160 の 4.12。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。冬眠の印は未着手 |
+| 149 | [149-noah-lineage-tree.md](149-noah-lineage-tree.md) | Agent の家系図（第 1 段: 親・子・版をたどる図と、冬眠の印）。特徴の絵は第 2 段 | 一部（2026-12-05）。親・子・版をたどる関数（`lib/noah-lineage.ts`、PR #207）。元にした組み合わせの記録（作った時と、rentracks への書き足し）と、組み合わせと Agent の詳細の下の家系図（`components/noah-agent-lineage.tsx`。指示書 160 の 4.12。[PR #228](https://github.com/iceiceice999/rock/pull/228)）。第 2 段の特徴の絵（分野ごとの種族 11 の顔と、家系図の顔・何代目。[設計](../../docs/noah/agent-species.md)）は [PR #238](https://github.com/iceiceice999/rock/pull/238)（2026-12-05）。冬眠の印は未着手 |
 
 | 150 | [150-noah-profile-card.md](150-noah-profile-card.md) | 人に見せるプロフィールカード（第 1 段: 本人が書く 4 つ・色・代表の Agent）。成果の数字と登録情報は出さない | 公開カードの土台は PR #206。✅ 本人用の作品一覧と公開カタログのローカル表示（`0a0de1d2f6`）。✅ ポートフォリオと公開リンク（`cee6bc92e6`）。✅ ヒーローと案内の囲みを外し、390pxと1280pxで確認（mainへ直接反映）。✅ 本人用プロフィールにクラウド4タブを統合（mainへ直接反映）。✅ 公開Toolの作品追加と自作Agentの表紙表示（mainへ直接反映）。作者紹介文の編集とAgent詳細から作者へのリンクは未実装。 ✅ 作成したAgentの入口をプロフィールへ集約（[bbb6444](https://github.com/iceiceice999/rock/commit/bbb6444175afada02b228955e142f281c91748ed)）。 ✅ プロフィール写真を共通ヘッダーに表示。初期表示は本人の相棒（[0d51f8f2](https://github.com/iceiceice999/rock/commit/0d51f8f246a40d10fb7954b01c6f4fb4182dee40)）。 ✅ 本人用プロフィールで所有者のAgent管理を表示（[56d8c57](https://github.com/iceiceice999/rock/commit/56d8c57c6ad2bfa8221d489473f37608ffb9c17b)）。 ✅ 本人用・公開プロフィールの検索欄を撤去（[c3a206c](https://github.com/iceiceice999/rock/commit/c3a206c67d0fbca12f779f8d9cd7534d231ad02d)）。 ✅ 利用状況・クラウドの画面を統合（`15efe9820f`）。 ✅ クラウド管理のタブ未指定URLを「残りの枠」へ転送（`7f31c89f6c`、公開版340）。 ✅ ポートフォリオの構成を参照画像に合わせ、390pxと1280pxの表示を確認（main へ直接反映）。 ✅ 作品一覧より下を横罫線と縦罫線で区切り、最下段の探索まで再構成（main へ直接反映）。 ✅ SNS・外部サイトのリンク編集と公開プロフィールへの表示（main へ直接反映）。 ✅ [追加したAgentの仕事場](150-noah-profile-card.md#2026-12-06-agentの仕事場)（`298821923b`、円卓 `5db47cc398`、公開393）。 |
 
@@ -223,6 +223,16 @@
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
 | 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | 未着手 |
+
+| 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
+
+| 201 | [201-noah-genome-ledger.md](201-noah-genome-ledger.md) | 生まれの記録の台帳（生まれた日・分野・種（たね）を、直せない表に持つ。記録の控え・点検の口・今いる個体の表。本番の D1 は本人の許可の後） | 未着手 |
+
+| 202 | [202-noah-agent-growth.md](202-noah-agent-growth.md) | 成長を画面に出す（確かめた実績 → レベル・能力値・飾り。評価は今ある王冠で数える。入金の数え方は Eve のファンドと同じ関数） | 未着手 |
+
+| 203 | [203-noah-agent-valuation.md](203-noah-agent-valuation.md) | 試算の評価額と、Agent の売買（段 1: 審査者だけの画面と、式の検算。段 2: 一般の画面と売買。**専門家の答えの後**） | 未着手 |
+
+| 204 | [204-noah-creature-art-sets.md](204-noah-creature-art-sets.md) | 合成獣を、絵のセット（十二支の 12 枚の絵）で出す。合体ラボを開く（`npm run noah:lab`）。本人が絵を添付した時の手順（見る・名前を付ける・取り込む・確かめる・聞く・描く）。合体した姿の絵は、画像モデルで描く（**道具と枚数は、本人が決めてから**） | 道具・式・検査・手順書まで ✅ [PR #238](https://github.com/iceiceice999/rock/pull/238)。絵のセット（本人の 12 枚）と、合体した姿の絵は、まだ無い |
 
 | 210 | [210-akira-ledger-core.md](210-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 28 個と同じ答え。本人が決めた値（`docs/contracts/noah-akira-v1.rules.json`）をコードの 1 か所に写す | ✅ 実装・検証済み ([df02750b2](https://github.com/iceiceice999/rock/commit/df02750b2bf47c585a3a0cfe5771491187bb30b8))。PR #244・#245 を main へ取り込み済み（2026-12-10） |
 
