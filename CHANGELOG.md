@@ -1,3 +1,7 @@
+## 2026-12-09
+- Eve の専門家の群れ（eve-swarm）を研究用に試作し、測った。共有の土台（Qwen2.5-0.5B）に分野ごとの差分（LoRA）を付けた専門家を振り分け役が選ぶ形は、大きい1体（1.5B）よりメモリー約半分・速さ約2倍だったが、正答率は届かなかった（3分野の平均 42.3% 対 59.6%）。設計と測定は `docs/eve-swarm-design.md`、書式は `docs/services/eve-swarm.md`、道具は `toolkits/eve-swarm/`、次は task 240。本番にはつないでいない（[PR #249](https://github.com/iceiceice999/rock/pull/249)）。
+- X でいいねした投稿を Agent が読んで作業を進める「いいね係」の設計書と Codex の作業票を足した。読み方は X Activity API の `like.create` の通知を主にし、いいねの一覧は穴埋めだけ。コードはまだ変えていない（docs/services/noah-x-likes.md、codex/tasks/230-noah-x-likes.md、mainへ直接反映）。
+
 ## 2026-12-08
 - Eveがどんな端末にもつながる設計を足した。最終形から逆にたどった6つの段（アカウントが正本・端末の自己紹介・4種類のつなぎ方・動かす場所・端末に合う版のビルド・端末の道具）と既定案を `docs/services/eve-any-device.md` に、決定を `docs/structure/07` に、OS側の約束を `docs/structure/02-rockstaros.md` に書き、2〜5段目の実装の指示書を task 194 にした。コードは変えていない（[PR #247](https://github.com/iceiceice999/rock/pull/247)）。
 - READMEを、初めて読む人と投資家・提携先のための入口に作り直した。冒頭に Noah・Eve・みんなの計算・mii を同格で並べ、各節を「見出し → 3 行以内 → 画像 → 1 行の説明とリンク」の型にし、見出しに「公開中／試行中／設計中」の札を付けた。画像は公開サイトの 12 月の実画面に替えた。READMEにあった検証記録の長い段落は `docs/products/` の製品ごとの詳細ページへ原文のまま移し、AGENTS.md §5・§8 の README の決まりを変えた（task 193、[PR #246](https://github.com/iceiceice999/rock/pull/246)）。
