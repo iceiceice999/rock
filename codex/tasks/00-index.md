@@ -193,6 +193,7 @@
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 ✅ コンテストの案内を本人メニューからEveの末尾へ移動（mainへ直接反映）。 |
 | 176 | [176-noah-need-signals.md](176-noah-need-signals.md) | Noah が負を細かく読んで道を出し、無ければ Eve が作る。モデルの配り方・端末の保存・15 の入口の読み込み・設定とホームの画面・Eve に頼む API・毎日の作る順をつなぐ | 🔶 計算の部品と試験 47 本は済み（Claude、2026-12-08〜09。`lib/noah-need-*.ts`・`lib/eve-need-*.ts`、[PR #248](https://github.com/iceiceice999/rock/pull/248)）。画面と接続は未着手（Codex） |
+| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表（役割 × 分野の空のマスだけを Eve が作る）と、過去で試す（設計図を本人の過去の負に当てて合わせる）のつなぎ。頼みに足りない役割を足す・毎日の作る順をマスにする・端末で合わせ直す・表の画面 | 🔶 計算の部品と試験 8 本は済み（Claude、2026-12-10。`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`）。つなぎは未着手（Codex。176 と一緒に） |
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | 未着手 |
 
