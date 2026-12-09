@@ -29,6 +29,8 @@
 
 予算は Pixel 側の実装が正本。値が変わったら、この表と判定を同じ変更で直す。
 
+2026-12-08: この表の値は、端末が自分で報告する自己紹介（`rockstar-device-profile/1`）の Pixel の既定値にもなる（[Eveがどんな端末にもつながる](eve-any-device.md)の2段目、task 194 の A）。表を変える時は、既定値 `LEGACY_PIXEL_PROFILE` も同じ変更で直す。
+
 ## 保存と API
 
 - `noah_agent_variants`（新設）: id、upload_id、kind（`pixel-declarative/1`）、definition_json、definition_sha256、model_id、model_digest、processing_json、device_evidence_json、created_at、revoked_at。既存の表は変えない。

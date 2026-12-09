@@ -77,3 +77,11 @@ flowchart LR
 ### 可搬mii P3 hardware profile（P2の後継設計）
 
 [targets/mii-portable-p3](../../systems/rock-star-os/targets/mii-portable-p3/README.md)と[22章](../mii/design/22-integrated-radio.md)へMurata LTE/NTN共用・USB GNSS・3S UPSと指定chargerを選定。仕事/権限/予算/保存は共通。アプリroute・modem網維持/位置条件/serial socket/UPSがadapter境界。通常route変更でmodemを電源断する旧前提は撤回。R01〜04、実機、BSPは未受入。部品認証をhost合格へ転用しない。
+
+## 2026-12-08 — Eveがどんな端末にもつながる
+
+本人の「どんな端末にもつながるsiになって欲しいんだよね、eveは」を、最終形から逆にたどって6つの段にした（本人「この設計にして」）。中身と既定案は[Eveがどんな端末にもつながる](../services/eve-any-device.md)、2〜5段目の実装は[task 194](../../codex/tasks/194-eve-any-device.md)。OS側の約束は次の3つ。
+
+- **hardware profile を、端末が自分で報告するデータにする。** 1章の「profile に書けるのは入出力・電源・通信・演算の上限・表示層」はそのまま守り、同じ中身を `rockstar-device-profile/1` の形で、端末が登録の後に報告する。`systems/rock-star-os/targets/<profile>/README.md` は機種の設計の説明として残し、Eveが選ぶ時に読むのは報告された値。報告は選ぶ材料で、承認・課金・端末の本物さの証明にはしない。
+- **つなぎ方は4種類に限る。** ブラウザー（`browser`）、アプリ（`app`）、小さな実行器（`runner`）、中継（`relay`。計算力の無い端末を親の端末の道具としてつなぐ）。新しい機種は、どれかのつなぎ方と自己紹介の値で入り、機種ごとの実行器を書かない。
+- **3章の表の「Eve との会話の文脈・Memory：端末跨ぎの同期規約が未定」は、未定のまま残す。** 2026-11-27 の本人決定（Eveの相談の履歴は使っている端末のブラウザーにだけ保存）を変えるかは本人が決める。それまで、別の端末で相談の続きをする事は作らない。
