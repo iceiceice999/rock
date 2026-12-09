@@ -136,6 +136,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Eve の専門家の群れ（eve-swarm）— 分野ごとの小さな LLM を Eve が振り分け、自信が低い時だけ大きいモデルへ回す](eve-swarm-design.md)（設計・最初の測定、2026-12-09。書式は [services/eve-swarm.md](services/eve-swarm.md)、次は task 240）
+- [Eve の発明案 — 冷える道（三態と償還）](eve-cooling-proposal-20261210.md)（2026-12-10。提案で、決定ではない。道の 1 段ごとに気体・液体・固体の 3 つの状態を持たせ、確かめに通り続けた段を安い状態へ下げる。最初に多く払った人へ、後の人の節約から返す。既にある研究との違い、捨てる条件、最初の試し）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
 - [RockstarOS Material Invention Core — 物質の組合せから発明候補を作る共通設計](material-invention-core.md)（設計）
