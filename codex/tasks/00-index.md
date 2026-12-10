@@ -239,7 +239,7 @@
 
 | 211 | [211-akira-ledger-store.md](211-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | ✅ [PR #271](https://github.com/iceiceice999/rock/pull/271)（試験 22 件）。表は下書きのまま（引き継ぎ書の判断 7） |
 
-| 212 | [212-akira-instant-purchase.md](212-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | 未着手 |
+| 212 | [212-akira-instant-purchase.md](212-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | ✅ [PR #272](https://github.com/iceiceice999/rock/pull/272)（試験 9 件）。画面は同じ CSS の静的な組み立てで 390・1280 px を確かめた |
 
 | 213 | [213-akira-stripe-collection.md](213-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | 未着手 |
 

@@ -10,6 +10,7 @@ import { EsimPurchaseSetup } from '@/components/esim-purchase-setup';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { marketplaceCommissionMinor } from '@/lib/sky-marketplace-policy';
 import styles from '@/components/sky-commerce.module.css';
+import { useNoahLocale } from '@/components/noah-locale';
 
 export type CommerceOffer = {
   packageKey: string;
@@ -38,6 +39,8 @@ type Purchase = {
   access: boolean;
   connected?: boolean;
   connectionFailed?: boolean;
+  /** アキラ決済の分け前レシート（task 212）。帳簿に行が無い時は null。 */
+  receipt?: { key: string; amountMinor: number }[] | null;
   endpointUrl: string | null;
 };
 
@@ -240,6 +243,7 @@ function OrderCard({ order, seller = false, showEsim = true, busy = false, onRef
       {!seller && onRefresh && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={14} />{busy ? '確認中…' : '支払い状況を確認'}</button>}
       {seller && ['paid', 'partially_refunded', 'refund_pending'].includes(order.status) && onRefund && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefund}>{order.status === 'refund_pending' ? '返金手続きを再確認' : order.status === 'partially_refunded' ? '残額を返金する' : '返金する'}</button>}
     </div>
+    {order.receipt && <PurchaseReceipt receipt={order.receipt} currency={order.currency} seller={seller} />}
     {copyError && <p className={styles.error} role="alert">コピーできませんでした。接続先：<span className={styles.endpoint}>{order.endpointUrl}</span></p>}
     {!seller && order.connected && <p className={styles.success}>Agentに自動接続し、決済を確定しました。</p>}
     {!seller && order.connectionFailed && <p className={styles.notice}>Agentに接続できなかったため、仮売上を取り消しました。</p>}
@@ -252,6 +256,20 @@ function OrderCard({ order, seller = false, showEsim = true, busy = false, onRef
       <p className={styles.refundPolicy}>返金条件：{order.refundPolicy}</p>
     </details>}
   </article>;
+}
+
+/** 分け前レシート。買った人には行き先、作者には受け取る額までを出す（実数だけ。R29）。 */
+function PurchaseReceipt({ receipt, currency, seller }: { receipt: { key: string; amountMinor: number }[]; currency: string; seller: boolean }) {
+  const { t } = useNoahLocale();
+  const value = (key: string) => receipt.find((row) => row.key === key)?.amountMinor ?? 0;
+  const rows: [string, number, boolean?][] = seller
+    ? [['売れた額', value('sold')], ['Noah の分', value('company')], ['決済の実費', value('pspShare')], ['受け取る額', value('receive')]]
+    : [['払った額', value('paid')], ['作者へ', value('toCreator')], ['Noah へ', value('toCompany')],
+      ...(value('toPsp') > 0 ? [['このうち、Noah が決済会社へ払う額', value('toPsp'), true] as [string, number, boolean]] : [])];
+  return <div className={styles.feeBreakdown} aria-label={t('分け前（テスト取引の内訳）')}>
+    <div><span>{t('分け前（テスト取引の内訳）')}</span></div>
+    {rows.map(([label, amount, sub]) => <div key={label}><span>{sub ? `└ ${t(label)}` : t(label)}</span><strong>{commerceAmount(amount, currency)}</strong></div>)}
+  </div>;
 }
 
 const subscribeLocation = () => () => {};
