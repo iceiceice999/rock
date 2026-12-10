@@ -310,3 +310,73 @@
 
 - Q32. クラウドの実行は、今は 0 円です。工程 1 件の値段を付けて有料にするのは、いつからですか。eSIM の月 800 円に含めますか。計算枠から引きますか。円で別に取りますか。
 - Q33. 影の計算で、「本人が確認した」を通った物として数える形でよいですか（10.2。Fable はこれで進める判断をしました。違う時は言ってください）。
+
+## 11. 追記（2026-12-11 06:10）: 作業票 248 の報告を受けて、Fable が決めた事
+
+作業票 248 の Opus が PR #270 を出しました（ブランチ `claude/eve-learning-gate-stage2-20261211`、最後の commit `4829a47c`。merge していません。`verify` は成功と報告）。作業票 247 の PR #268 も、`verify` は成功と報告されています。4 章の表の「PR はまだ無い」は、どちらも古い情報です。
+
+### 11.1 落とし穴: 2 つの PR が、同じ番号の migration を足している（必ず読む）
+
+PR #268 と PR #270 は、別々に作ったので、**どちらも migration の番号 0072 を使っています。**
+
+| | PR #268（棚） | PR #270（学習） |
+| --- | --- | --- |
+| migration の file | `drizzle/0072_eve_model_shelf.sql` | `drizzle/0072_eve_learning_gate.sql` |
+| journal（`drizzle/meta/_journal.json` と `drizzle-main/meta/_journal.json`） | idx 52、when 4102444800045 | idx 52、when 4102444800045 |
+| 試験の数（`tests/database-status.test.mjs`） | 表 287→290、Web 210→213、移行 52→53、core 34→37 | 同じ数 |
+| `tests/migration-union.test.mjs` | 0072 を足し、when を …045 に | 同じ |
+| ほかにぶつかる file | `db/schema.ts`・`data/database-status.json`・`docs/database-status.md`・設計書 | 同じ |
+
+片方を入れると、もう片方は必ずぶつかります。**検査が両方とも緑でも、そのまま 2 つを続けて merge しないでください。**
+
+判断（この順でやる）:
+
+1. **PR #268 を先に merge する。** 理由: 棚の表の方が、ほかの作業（10.2 の新しい作業票）の土台になるため。
+2. PR #270 のブランチに main を merge で取り込み、**学習の migration を 0073 に付け替える。**
+   - file の名前: `0072_eve_learning_gate.sql` → `0073_eve_learning_gate.sql`（`drizzle/` と `drizzle-main/` の両方。`git mv`）。
+   - journal: 学習の行を idx 53、when 4102444800046、tag `0073_eve_learning_gate` にする。棚の行（idx 52、…045）は main の物を残す。
+   - `db/schema.ts`: 両方の表を残す（棚の 3 表 ＋ 学習の 3 表）。
+   - `data/database-status.json` と `docs/database-status.md`: 手で直さず、作り直す（作り直しのコマンドは `node scripts/map.mjs db` と `package.json` の `database:` の行で確かめる）。
+   - 試験の数: 表 290→293、Web 213→216、移行 53→54、core 37→40、最新の移行の名前 0073、`migration-union` の一覧に 0073 を足し、最新の when を …046 に。数は、作り直した `data/database-status.json` の値と合わせる（上の数は目安。作り直した値が違えば、作り直した値が正しい）。
+   - 文書の中の「0072」（学習の方だけ）を 0073 に直す: `codex/tasks/248-eve-learning-gate-stage2.md`・`docs/services/eve-learning-gate.md`・`docs/contracts/eve-learning-v1.sql` の注釈・設計書 3.5。`rg -n "0072" <その file>` で探す。
+   - 設計書 `docs/noah/model-shelf-design-20261211.md` は両方の PR が直している。両側の文を残す（1.8・2.2・8.2 は棚、3.5・8.1 は学習）。
+3. 確かめる: `npm run schema:check`、`npm run database:check`、`node --experimental-strip-types --test tests/database-status.test.mjs tests/migration-union.test.mjs tests/eve-learning-store.test.mjs tests/eve-learning-ui.test.mjs tests/eve-learning-gate.test.mjs tests/eve-step-shadow.test.mjs`。その後、push して `verify` を待つ。
+4. `verify` が緑なら、PR #270 を merge する。
+
+ほかのチャットが、先に別の 0072 を main に入れていた時は、同じ考え方で、後から入れる側を次の空いた番号にします。入れる前に `ls drizzle | tail -3` で、今の最後の番号を見てください。
+
+### 11.2 工程の名前を、1 つにそろえる
+
+PR #270 の同意の画面は、工程の名前を `extract`（抽出）・`classify`（分類）・`reformat`（形を整える）の 3 つで持っています。PR #268 の影の計算は、Agent の設計の `workload`（`extract`・`classify`・`synthesize`・`plan`）を工程の名前に使っています。
+
+判断: **工程の名前は、`extract`・`classify`・`reformat`・`synthesize`・`plan` の 5 つを正とする。** `extract` と `classify` は両方で同じ意味なので、そのまま合います。`reformat` は、今は影の計算の側に出てきません（設計の `workload` に無いため）。それでよいです。同意で選べるのは、専門家を作る 3 つ（`extract`・`classify`・`reformat`）だけにします。`synthesize` と `plan` は、考える工程で、専門家を作らないので、同意の対象にしません。名前の一覧を 2 か所に書かず、1 つの定数にして、両方から読む形に直すのは、次の作業票（10.2 と一緒）でやります。#270 の merge は、これを待たなくてよいです。
+
+### 11.3 「学習に入る記録が 0 件」は、正しい状態
+
+報告のとおり、今の仕事の記録からは、判定に要る欄のうち 3 つしか取れません（仕事の番号・本人・終わった時）。残り（工程、Jev の検収、手直しの回数、再依頼の回数、Spider の検査、無検閲のモデルか、消した後の本文）は、記録がありません。Opus は、取れない欄に値を入れず、全部「読めない」として通していません。**これは決めたとおりの動きです。直さないでください。**
+
+学習の候補が出るようになるには、次の 6 つが要ります（作業票 248 の 6 章にも順番がある）。上から順に作ります。1 つずつ、別の作業票にします。
+
+1. 仕事の記録に、工程と種類の印を付ける（11.2 の名前で）。
+2. Jev の検収の結果を、仕事の記録に残す。
+3. 本人の手直しの回数と、再依頼の回数を数える。自動の直しの回数（`eveTool.repairCount`）を、代わりに使わない（Opus の判断のとおり）。
+4. Spider に、氏名・連絡先・住所・鍵らしい文字列を見つけて印に置き換える検査を足す。
+5. 実行したモデルが無検閲かどうかを、記録に残す。
+6. 工程ごとの評価用の問いを作り、その hash の一覧を置く（設計書 4.2）。
+
+2 番は、10.2（影の計算で「本人が確認した」を数える）と近い所を触ります。同じ作業票にまとめてよいです。ただし、学習の条件は Jev の検収のままです（10.2 のとおり）。
+
+### 11.4 そのまま通してよい物（PR #270）
+
+- 注意の文の 9 行 → よい。要る事（何に使うか、入る記録の条件、入らない記録、取り消し、学習が終わった物からは抜けない事、期間と工程）が全部あり、返しが無い。9 行目「同意しなくても、Noah はこれまでどおり使えます」は、指示に無かったが、足してよい（同意を押しつけない文）。
+- 期間を 3 か月・6 か月・1 年の 3 つにした事 → よい。数は候補。
+- 44px より小さいボタンを直した事、本人の確認の通り道 2 か所（`lib/noah-browser-session.ts`・`lib/noah-esim-access.ts`）に `/api/noah/learning` を足した事 → よい。後者は、成果データの API と同じ守り方にするために要る変更。**読む時に、この 2 か所で、ほかの道の扱いが変わっていない事だけ確かめる。**
+- `docs/products/eve.md` の「新しい記録」に 1 行足した事 → よい（`AGENTS.md` §5）。
+
+### 11.5 手順 6（本番の D1）への追記
+
+当てる migration は 2 つになります: 棚（0072）と学習（付け替えた後の 0073）。どちらも、足すだけの物です。両方が main に入ってから、番号の順に当てます。当てた後も、設定（`EVE_STEP_PRICE_SHADOW`・`EVE_LEARNING_GATE`）は閉のままです。本物の頁（認証つき）での同意の画面の表示と、本番での確かめ（`npm run noah:prod:check`）は、`EVE_LEARNING_GATE` を開けた後に行います。開けるのはノエルです（質問 Q34）。
+
+### 11.6 8 章に足す質問
+
+- Q34. 学習の同意の画面を出してよいですか（`EVE_LEARNING_GATE` を開ける）。開けても、今は学習に入る記録は 0 件です（11.3）。同意を先に集め始めるか、記録が取れるようになってから出すか、を決めてください。Fable の考え: 記録が取れるようになってから出す方がよいです。同意してもらっても何も起きない期間が長いと、同意した人に説明しにくいためです。
