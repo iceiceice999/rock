@@ -7,6 +7,7 @@
  * 1. 例題に通った物だけを候補にする。
  * 2. 品質の幅で絞る（一番高い品質から qualityBandBps の中だけ）。
  * 3. 実費の上限で絞る（基準のモデルの、検収済み 1 件あたりの実費以下だけ）。基準が出せない時は飛ばし、掲載の段も見ない。
+ *    掲載の段を見る時だけ、上限を基準 ×（1 ＋ sponsorCostToleranceBps）の切り捨てまで広げる（2026-12-11、10%。候補）。
  * 4. 掲載の段 → 実費 → 速さ → modelRef の順に並べ、先頭を選ぶ。
  *
  * 2 段目と 3 段目は柵。引数にも設定にも、柵を切る道を作らない（設計書 2.4）。
@@ -14,7 +15,7 @@
  * 例題に通ったか・検収に通ったかは Jev の結果を受け取るだけで、ここでは決めない（AGENTS.md §7）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { EVE_STEP_PRICE_RULES, eveStepInt, eveStepRows } from './eve-step-price.ts';
+import { EVE_STEP_PRICE_RULES, eveStepInt, eveStepRows, sponsorCostCeiling } from './eve-step-price.ts';
 
 export type ShelfCandidate = {
   modelRef: string;
@@ -92,18 +93,22 @@ export function chooseShelfModel(candidates: ShelfCandidate[], options: { sponso
   const inBand = passed.filter((s) => s.quality >= top - EVE_STEP_PRICE_RULES.qualityBandBps);
 
   // 3. 実費の上限（柵）。基準 = 幅の中の他社のうち、記録が足りる物の、検収済み 1 件あたりの実費の一番小さい値。
+  //    掲載の段を見る時（sponsorOpen で、柵が立った時）だけ、上限を sponsorCostCeiling（基準 × 1.1 の切り捨て）まで広げる。
+  //    見ない時は、基準以下のまま。幅は定数で、引数からも設定からも変えられない。
   const references = inBand.filter((s) => s.candidate.ownerKind === 'provider' && s.candidate.accepted30d >= EVE_STEP_PRICE_RULES.minAccepted);
   const fenced = references.length > 0;
+  const useSponsor = options.sponsorOpen && fenced;
   let kept = inBand;
   if (fenced) {
     const reference = Math.min(...references.map((s) => s.unitCost as number));
-    // 実費が出せない物は、基準以下だと示せないので外す（掲載料で、実費の分からない物が選ばれないように）。
-    kept = inBand.filter((s) => s.unitCost !== null && s.unitCost <= reference);
+    const ceiling = useSponsor ? sponsorCostCeiling(reference) : reference;
+    // 実費が出せない物は、上限以下だと示せないので外す（掲載料で、実費の分からない物が選ばれないように）。
+    kept = inBand.filter((s) => s.unitCost !== null && s.unitCost <= ceiling);
   }
 
   // 4. 並べる。柵が立った時だけ、掲載の段を最初の鍵にする（柵が立たない時は、広告を効かせない）。
+  //    plain の先頭は、広げた分にも基準そのもの（実費 = 基準）が残るので、基準以下の中で一番安い物と同じになる。
   const plain = [...kept].sort(byCost);
-  const useSponsor = options.sponsorOpen && fenced;
   const ordered = useSponsor ? [...kept].sort((a, b) => (b.tier - a.tier) || byCost(a, b)) : plain;
   const chosen = ordered[0].candidate;
   const sponsored = useSponsor && chosen !== plain[0].candidate;
