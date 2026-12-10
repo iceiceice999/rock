@@ -93,7 +93,7 @@
 | PR | 枝 | 中身 | 状態 |
 | --- | --- | --- | --- |
 | #257 | `claude/noah-agent-market-impl`（先頭 `d8cbe27b`） | 実装の 1 本目。下の表 | 開いている。main を取り込み済み（`mergeable` は true）。CI の `verify` は、確かめた時に回っている途中だった |
-| この文書の PR | `claude/agent-market-handover-20261211` | この引き継ぎ書だけ | 開いている |
+| #269（この文書の PR） | `claude/agent-market-handover-20261211` | この引き継ぎ書だけ | 開いている |
 | #267（別のチャット） | `claude/d1-standing-permission-20261211` | `AGENTS.md` §6 の D1 の決まりを直す | 開いている。触らない |
 | #258（別のチャット） | `claude/noah-deep-bridge-20261211` | 別の機能 | 下書き。触らない |
 
