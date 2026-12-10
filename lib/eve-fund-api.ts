@@ -89,7 +89,7 @@ export type EveFundWorthView = {
 };
 
 /** 名義に入る額の元（アキラ決済の帳簿の保存。task 211）が、まだ無い。 */
-const TITLE_NOTE = 'まだ記録がありません（アキラ決済の帳簿の保存が、まだありません。0 円ではありません）。';
+const TITLE_NOTE = 'アキラ決済の帳簿の保存が、まだありません。0 円ではありません。';
 
 export type EveFundForecastView = EveFundQuantiles & {
   id: string;
