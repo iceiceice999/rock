@@ -2900,6 +2900,77 @@ export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
   check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
 ]);
 
+// Eve のモデルの棚の台帳・月ごとの工程 1 件の値段・影の計算の記録（task 247）。DDL は drizzle/0072_eve_model_shelf.sql。
+// 本文と人の ID は持たない。例題・検収の結果は Jev の結果の写しで、Eve は合格を書かない。影の記録は請求を変えない。
+export const eveModelShelf = sqliteTable('eve_model_shelf', {
+  modelRef: text('model_ref').notNull(),
+  stepRef: text('step_ref').notNull(),
+  ownerKind: text('owner_kind').notNull(),
+  examPassed: integer('exam_passed').notNull(),
+  examScoreBps: integer('exam_score_bps').notNull(),
+  examMeasuredAt: integer('exam_measured_at'),
+  examDevice: text('exam_device'),
+  accepted30d: integer('accepted_30d').notNull().default(0),
+  attempts30d: integer('attempts_30d').notNull().default(0),
+  costMilliYen30d: integer('cost_milli_yen_30d').notNull().default(0),
+  medianSeconds: integer('median_seconds').notNull().default(0),
+  onTimeBps: integer('on_time_bps'),
+  sponsorTier: integer('sponsor_tier').notNull().default(0),
+  sponsorStartsAt: integer('sponsor_starts_at'),
+  sponsorEndsAt: integer('sponsor_ends_at'),
+  trainingManifest: text('training_manifest'),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.modelRef, t.stepRef] }),
+  index('eve_model_shelf_step').on(t.stepRef, t.examPassed),
+  check('eve_model_shelf_owner', sql`${t.ownerKind} IN ('own', 'provider', 'user')`),
+  check('eve_model_shelf_sponsor', sql`${t.sponsorTier} IN (0, 30, 50, 100) AND (${t.ownerKind} <> 'own' OR ${t.sponsorTier} = 0)`),
+  check('eve_model_shelf_counts', sql`${t.accepted30d} >= 0 AND ${t.attempts30d} >= ${t.accepted30d}`),
+]);
+export const eveStepPrices = sqliteTable('eve_step_prices', {
+  stepRef: text('step_ref').notNull(),
+  bucket: text('bucket').notNull(),
+  month: text('month').notNull(),
+  referenceModelRef: text('reference_model_ref').notNull(),
+  baselineMilliYen: integer('baseline_milli_yen').notNull(),
+  accepted: integer('accepted').notNull(),
+  attempts: integer('attempts').notNull(),
+  markupBps: integer('markup_bps').notNull(),
+  priceMilliYen: integer('price_milli_yen').notNull(),
+  ownPriceMilliYen: integer('own_price_milli_yen').notNull(),
+  decidedAt: integer('decided_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.stepRef, t.bucket, t.month] }),
+  check('eve_step_prices_bucket', sql`${t.bucket} IN ('S', 'M', 'L')`),
+  check('eve_step_prices_accepted', sql`${t.accepted} >= 20 AND ${t.attempts} >= ${t.accepted}`),
+  check('eve_step_prices_unit', sql`${t.priceMilliYen} % 100 = 0 AND ${t.ownPriceMilliYen} % 100 = 0 AND ${t.ownPriceMilliYen} <= ${t.priceMilliYen}`),
+]);
+export const eveStepShadow = sqliteTable('eve_step_shadow', {
+  workId: text('work_id').primaryKey().notNull(),
+  stepRef: text('step_ref'),
+  bucket: text('bucket'),
+  runState: text('run_state').notNull(),
+  modelRef: text('model_ref'),
+  ownerKind: text('owner_kind').notNull(),
+  inputTokens: integer('input_tokens'),
+  outputTokens: integer('output_tokens'),
+  neurons: integer('neurons'),
+  costMilliYen: integer('cost_milli_yen'),
+  chargedMilliYen: integer('charged_milli_yen').notNull(),
+  markupBps: integer('markup_bps').notNull(),
+  baselineMilliYen: integer('baseline_milli_yen'),
+  stepPriceMilliYen: integer('step_price_milli_yen'),
+  reason: text('reason'),
+  accepted: integer('accepted'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  index('eve_step_shadow_samples').on(t.stepRef, t.bucket, t.ownerKind, t.createdAt),
+  index('eve_step_shadow_created').on(t.createdAt),
+  check('eve_step_shadow_work', sql`length(${t.workId}) = 36`),
+  check('eve_step_shadow_state', sql`${t.runState} IN ('returned', 'failed', 'cancelled', 'unknown')`),
+  check('eve_step_shadow_reason', sql`(${t.stepPriceMilliYen} IS NULL) = (${t.reason} IS NOT NULL)`),
+]);
+
 // 定期便の台帳（受け取る人・入金と費用・寄与・月の締め・人ごとの結果）。DDL は drizzle/0055_noah_teikibin.sql（task 124。docs/noah/spec-124-teikibin-ledger.md の 4 章）。
 // 生の口座番号・回線番号は持たない（identity_key は HMAC）。お金は送らない（振込は運営が行い、結果だけを書く）。
 export const noahTeikibinPeople = sqliteTable('noah_teikibin_people', {
