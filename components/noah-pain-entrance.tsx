@@ -1,22 +1,17 @@
 'use client';
-import { NoahText } from '@/components/noah-locale';
+import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
-import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, NOAH_PAIN_DRAFT_KEY, NOAH_PAIN_DRAFT_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
+import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import styles from './noah-unified.module.css';
 import own from './noah-pain-entrance.module.css';
-
-const EXAMPLES = [
-  '届いたSMSが詐欺かどうか分からない',
-  'スイスの取引先が本当に登記された会社か確かめたい。毎回30分かかる。月に3回くらい。',
-  'サワードウのパンを焼くたびに、粉と水の量を計算している。1回15分。',
-];
 
 /** 部品の名前を、人が読む形にする（相手の id の前置きを落とす）。 */
 const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u, '');
@@ -32,6 +27,7 @@ const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
  * 声は、端末の中で聞き取れる時だけ使う（lib/mini-local-speech.ts。外の音声認識へは送らない）。
  */
 export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
+  const { locale } = useNoahLocale();
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -42,9 +38,21 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const [copied, setCopied] = useState('');
   const speech = useRef<AbortController | null>(null);
   const resultHeading = useRef<HTMLHeadingElement | null>(null);
-  const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer) : null), [asked, answer, cards]);
+  // 日本語の人には、日本の道具と、国を問わない道具だけを出す（仕様書 250 の 3.3。スペイン語だけの道具・ほかの国の人向けの道具を外す）。
+  const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer, locale === 'ja' ? { region: 'jp', language: 'ja' } : {}) : null), [asked, answer, cards, locale]);
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
   const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
+
+  // 検索が 0 件の画面（components/noah-search-empty.tsx）から渡された言葉を、開いた時に 1 回だけ入力欄に入れ、読んだら消す。URL には載せない。
+  // 読んで消すのは、開いた時のすぐ。入力欄に入れるのは、その後（描き始めの 1 回目はサーバーと同じ空の欄にするため）。
+  useEffect(() => {
+    let draft = '';
+    try {
+      draft = (window.sessionStorage.getItem(NOAH_PAIN_DRAFT_KEY) ?? '').slice(0, NOAH_PAIN_DRAFT_MAX_CHARS).trim();
+      window.sessionStorage.removeItem(NOAH_PAIN_DRAFT_KEY);
+    } catch { /* 渡せない時は、ここで書いてもらう。 */ }
+    if (draft) queueMicrotask(() => setText((current) => current || draft));
+  }, []);
 
   /** 選んだ物で道が変わった時は、押したボタンが消えるので、読む所（「道」の見出し）へ移る。 */
   function choose(key: string | null) {
@@ -118,7 +126,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   }
 
   return <main className={styles.page}>
-    <Link className={styles.back} href="/noah">Noahに戻る</Link>
+    <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
     <header className={styles.heading}><h1><NoahText text={"困りごとから選ぶ"} /></h1></header>
     <p className={own.lead}>困っている事を、話すか書いてください（1 分ほど、{EVE_PAIN_MAX_CHARS.toLocaleString('ja-JP')} 文字まで）。合う道具と、自分でやるより得かどうかを出します。道を出すのはこの端末の中の計算で、頼むのは、道具の画面であなたが押した時だけです。</p>
     <div className={styles.groups}>
@@ -128,7 +136,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
           <label className={own.field}>
             <span className={own.hint}>誰が・いつ・何に困るか。自分でやると 1 回何分か、月に何回か、自分でやりたい事があれば、それも。</span>
             <textarea value={text} maxLength={EVE_PAIN_MAX_CHARS} rows={4} onChange={(event) => setText(event.target.value)}
-              placeholder="例：届いたSMSが詐欺かどうか分からない" />
+              placeholder="例：ネットでシャツを買う時、サイズが合うか分からない" />
           </label>
           <div className={own.count} aria-live="polite">{text.length} / {EVE_PAIN_MAX_CHARS}</div>
           <div className={styles.actions}>
@@ -143,7 +151,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
           <p className={own.small}>声は、この端末の中で聞き取れる時だけ使います。録音や、外の音声認識への送信はしません。</p>
         </form>
         <div className={own.examples} aria-label="例">
-          {EXAMPLES.map((example) => <button key={example} type="button" className={own.example} onClick={() => { setText(example); submit(example); }}>{example}</button>)}
+          {NOAH_PAIN_EXAMPLES.map((example) => <button key={example} type="button" className={own.example} onClick={() => { setText(example); submit(example); }}>{example}</button>)}
         </div>
       </section>
 
@@ -167,8 +175,8 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
         {plan.chosen && <article className={own.route}>
           <p className={own.pain}>{plan.chosen.pain}</p>
           <dl className={own.facts}>
-            <div><dt>使う道具</dt><dd>{serverLabel(plan.chosen)}（{plan.chosen.tool}）</dd></div>
-            {plan.inputs.length > 0 && <div><dt>入れる物</dt><dd>{plan.inputs.join('・')}</dd></div>}
+            <div><dt>使う道具</dt><dd>{serverLabel(plan.chosen)}（<span title={plan.chosen.tool}>{noahPlainToolLabel(plan.chosen.tool)}</span>）</dd></div>
+            {plan.inputs.length > 0 && <div><dt>入れる物</dt><dd>{plan.inputs.map((name, index) => <span key={name} title={name}>{index > 0 && '・'}{noahPlainInputLabel(name, 'ja')}</span>)}</dd></div>}
             <div><dt>確かめられる点</dt><dd>{plan.chosen.evidence ?? '書かれていません。成果を見て、本人が確かめてください。'}</dd></div>
             <div><dt>本番で動いた日</dt><dd>{plan.chosen.ranAt}</dd></div>
           </dl>
