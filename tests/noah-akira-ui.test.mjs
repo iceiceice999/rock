@@ -1,0 +1,109 @@
+// アキラ決済の画面（task 215 の手順 7・8）。画面の file を文字として読む確かめと、試験の台で部品を動かす確かめ。
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import test from 'node:test';
+
+import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
+import { noahOwnerManagementItems, noahOwnerManagementView } from '../lib/noah-management-routes.ts';
+import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as ownerIntent from '../lib/owner-intent.ts';
+
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const money = read('components/noah-akira-money.tsx');
+const operator = read('components/noah-akira-operator.tsx');
+const commerce = read('components/sky-commerce.tsx');
+
+function walk(path) {
+  const url = new URL(`../${path}`, import.meta.url);
+  if (!existsSync(url)) return [];
+  if (!statSync(url).isDirectory()) return [path];
+  return readdirSync(url).filter((name) => !['node_modules', 'build', '.gradle'].includes(name)).flatMap((name) => walk(`${path}/${name}`));
+}
+
+void test('J14: participant apps and the embedded page carry no money words or links', () => {
+  const toolkits = existsSync(new URL('../toolkits', import.meta.url)) ? readdirSync(new URL('../toolkits', import.meta.url)).filter((name) => name === 'noah-shared-android' || name.startsWith('noah-compute-')) : [];
+  const files = ['components/noah-compute-pool-embed.tsx', ...toolkits.flatMap((name) => walk(`toolkits/${name}`))];
+  for (const file of files) {
+    let text;
+    try { text = read(file); } catch { continue; }
+    for (const word of ['/api/noah/akira', 'view=money', '/noah/review/akira', '/api/sky/commerce', 'アキラ決済', '今すぐ払う']) {
+      assert.equal(text.includes(word), false, `${file} に ${word}`);
+    }
+  }
+});
+
+void test('the money tab appears only when the money service is open, and the owner menu keeps its six items', () => {
+  assert.match(money, /if \(status\?\.open !== true\) return null;/u);
+  assert.equal(noahOwnerManagementItems.length, 6);
+  assert.equal(noahOwnerManagementView('money'), 'money');
+  assert.equal(mainPageStatus('/noah/review/akira'), 200);
+  assert.equal(mainPageStatus('/noah/manage/cloud'), 200);
+});
+
+void test('screens show no forecasts or forbidden phrases, operators never use confirm or alert', () => {
+  for (const text of [money, commerce]) {
+    for (const word of ['見込み', '予想', '平均', '目標', '解約しにくい', '無制限']) assert.equal(text.includes(word), false, word);
+  }
+  assert.equal(/window\.confirm|alert\(/u.test(operator), false);
+});
+
+void test('every user-facing Japanese text on the money screen goes through t(), with no fixed numbers', () => {
+  // t( の外に、日本語の文字列を直接書いていない（表の値は、描く時に t( を通す）。
+  const outside = money
+    .replace(/\/\*\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    .replace(/t\(\s*'[^']*'/gu, '').replace(/t\(label\)|t\(STATEMENT_STATES\[[^\]]+\]\)|t\(PAYOUT_STATES\[[^\]]+\][^)]*\)/gu, '');
+  const tables = [...money.matchAll(/'([^'\n]*[ぁ-んァ-ン一-龥][^'\n]*)'/gu)].map((m) => m[1]);
+  for (const text of tables) assert.ok(NOAH_MESSAGES[text], `訳が無い: ${text}`);
+  assert.equal(/>[^<{]*[ぁ-んァ-ン一-龥][^<{]*</u.test(outside), false, 'JSX に日本語を直接書いていない');
+  for (const [text] of money.matchAll(/t\(\s*'([^']*)'/gu)) {
+    for (const number of ['3,000', '30,000', '1,000 円', '200 円', '250 円', '0.25', '14 日']) assert.equal(text.includes(number), false, `${text} に ${number}`);
+  }
+  assert.match(money, /払い出しで、Noah が取る手数料は 0 円です。/u);
+  assert.equal(/払い出しの手数料/u.test(money), false);
+  assert.match(money, /disabled=\{busy \|\| !agreed \|\| !capValid\}/u);
+});
+
+const LIMITS = {
+  capDefaultMinor: 3000, capMaxMinor: 30000, thresholdMinor: 1000, minChargeMinor: 50, graceDays: 14, payoutMinMinor: 3000,
+  payerTerms: 'akira-payer-1', payoutTerms: 'akira-payout-1', payoutStripeMonthlyMinor: 200, payoutStripePerPayoutMinor: 250,
+  payoutStripeBps: 25, payoutBankFeeMinor: 0, brokerFeeBps: 300, brokerFeeMinMinor: 5000,
+};
+const OPEN = {
+  open: true, realm: 'test', merchant: null, payoutOpen: false, limits: LIMITS, ownerScope: 'scope-a',
+  me: { balanceMinor: 1200, offset: true, capMinor: 0, usageThisMonthMinor: 0, unpaidMinor: 0, method: null, restricted: false, payoutMinMinor: null, payoutAgreed: false, payoutQuote: null },
+  openLines: [], statements: [{ id: '00000000-0000-4000-8000-000000000001', cause: 'threshold', month: null, lineCount: 1, totalMinor: 1200, offsetMinor: 0, collectMinor: 1200, state: 'past_due', dueAt: Date.UTC(2026, 11, 19), createdAt: Date.UTC(2026, 11, 5) }],
+  payouts: [],
+};
+const modules = { '@/lib/owner-intent': ownerIntent, 'next/link': { default: (props) => props.children }, 'lucide-react': { Wallet: () => null } };
+
+void test('closed: the page says it is being prepared and shows no amounts or buttons', async () => {
+  const ui = screen({ modules, fetch: async () => ({ body: { open: false } }) });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /準備中です。/u);
+  assert.doesNotMatch(page.text(), /[￥¥]|今すぐ払う|登録する/u);
+});
+
+void test('open: balance, the due statement, the consent terms with numbers from limits, and register waits for consent', async () => {
+  const ui = screen({ modules, fetch: async (request) => (request.method === 'POST' ? { body: { url: null, ...OPEN } } : { body: OPEN }) });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  const text = page.text();
+  assert.match(text, /受け取り残高[￥¥]1,200/u);
+  assert.match(text, /テスト取引（お金は動きません）/u);
+  assert.match(text, /まだ払っていない額が [￥¥]1,000 に届いた時/u);
+  assert.match(text, /明細ができてから 14 日を過ぎると/u);
+  assert.match(text, /払い出しのあった月に [￥¥]200、払い出し 1 回に [￥¥]250、送る額の 0\.25% です。/u);
+  assert.match(text, /払い出しは、まだ始まっていません。/u);
+  await page.click('今すぐ払う');
+  await page.flush();
+  const pay = ui.calls.find((call) => call.method === 'POST');
+  assert.deepEqual(pay.body, { action: 'pay', statement: OPEN.statements[0].id });
+  assert.equal(pay.headers[ownerIntent.OWNER_SCOPE_HEADER], 'scope-a');
+  const english = screen({ modules, locale: 'en', fetch: async () => ({ body: OPEN }) });
+  const en = english.mount('components/noah-akira-money.tsx', {});
+  await en.flush();
+  assert.match(en.text(), /Balance to receive/u);
+  assert.match(en.text(), /Noah charges a 0 yen fee for payouts\./u);
+});

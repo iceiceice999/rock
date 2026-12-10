@@ -1,0 +1,19 @@
+/* 運営の画面「アキラ決済の帳簿」（task 215）。日本語だけ。定期便の運営の画面と同じ、簡素な箱。押す所は 44px 以上。 */
+.page { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; color: var(--os-text, #202024); }
+.page h1 { margin: 0; font-size: 1.4rem; }
+.box, .draft { display: grid; gap: 10px; padding: 18px; border-radius: 16px; border: 1px solid var(--os-line, #e8e5ee); background: var(--os-surface, #fff); min-width: 0; }
+.box h2, .draft h2 { margin: 0; font-size: 1.05rem; }
+.draft { border-color: #e0a400; background: #fffbea; }
+.notice { display: block; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--os-raised, #f7f5fa); overflow-wrap: anywhere; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; display: block; overflow-x: auto; }
+.table th, .table td { padding: 6px 8px; border-bottom: 1px solid var(--os-line, #e8e5ee); text-align: left; }
+.field { display: grid; gap: 4px; }
+.field input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--os-line, #d4d4d8); font: inherit; color: inherit; background: transparent; min-width: 0; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--os-line, #e8e5ee); overflow-wrap: anywhere; }
+.list > li > strong { margin-left: auto; white-space: nowrap; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.secondary, .danger { min-height: 44px; padding: 0 16px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
+.secondary { border: 1px solid var(--os-line, #d4d4d8); background: transparent; color: inherit; }
+.danger { border: 0; background: #b42318; color: #fff; }
+.secondary:disabled, .danger:disabled { opacity: 0.5; cursor: not-allowed; }

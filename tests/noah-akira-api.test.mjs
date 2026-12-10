@@ -60,7 +60,10 @@ void test('a user saves settings and sees balance, cap and open lines', async (t
   const view = await f.call('user-1', 'GET');
   assert.equal(view.body.open, true);
   assert.equal(view.body.realm, 'test');
-  assert.deepEqual(view.body.me, { balanceMinor: 0, offset: false, capMinor: 3_000, usageThisMonthMinor: 0, unpaidMinor: 0, method: null, restricted: false });
+  const { balanceMinor, offset, capMinor, usageThisMonthMinor, unpaidMinor, method, restricted } = view.body.me;
+  assert.deepEqual({ balanceMinor, offset, capMinor, usageThisMonthMinor, unpaidMinor, method, restricted }, { balanceMinor: 0, offset: false, capMinor: 3_000, usageThisMonthMinor: 0, unpaidMinor: 0, method: null, restricted: false });
+  assert.equal(view.body.me.payoutAgreed, false);
+  assert.equal(view.body.limits.capDefaultMinor, 3_000);
   assert.deepEqual(view.body.openLines, []);
 });
 

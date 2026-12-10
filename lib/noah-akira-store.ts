@@ -716,6 +716,19 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     return person(ownerId);
   }
 
+  /** 払い出しの実費の分担への同意（R33）。文の版が今の物と同じ時だけ。 */
+  async function agreePayout(ownerId: string, terms: unknown) {
+    if (terms !== rules.payoutTerms) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
+    await ensurePerson(ownerId);
+    await run('UPDATE noah_akira_people SET payout_terms=?, payout_agreed_at=?, updated_at=? WHERE realm=? AND owner_id=?', rules.payoutTerms, now(), now(), realm, ownerId);
+    return person(ownerId);
+  }
+
+  async function disagreePayout(ownerId: string) {
+    await run('UPDATE noah_akira_people SET payout_terms=NULL, payout_agreed_at=NULL, updated_at=? WHERE realm=? AND owner_id=?', now(), realm, ownerId);
+    return person(ownerId);
+  }
+
   async function restrict(ownerId: string, reason: 'past_due' | 'dispute_lost') {
     await ensurePerson(ownerId);
     await run(
@@ -1154,7 +1167,12 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         balanceMinor: await balance(akiraAccounts.person(ownerId)), offset: me.offset, capMinor: me.capMinor,
         usageThisMonthMinor: await usageOf(ownerId, akiraMonthOf(now())), unpaidMinor: await unpaid(ownerId),
         method: me.methodLabel ? { label: me.methodLabel } : null, restricted: me.restricted,
+        payoutMinMinor: me.payoutMinMinor,
+        payoutAgreed: me.payoutTerms === rules.payoutTerms && me.payoutAgreedAt !== null,
+        // 今の残高で払い出した時の額・実費・届く額は、払い出し（task 214）で入れる。それまでは null。
+        payoutQuote: null as null | { amountMinor: number; costMinor: number; netMinor: number; rail: string },
       },
+      payouts: [] as unknown[],
       openLines: openLines.map(line => akiraLineView(line)),
       statements: statements.map(akiraStatementView),
     };
@@ -1165,7 +1183,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
     purchasePaid, purchaseRefunded, purchaseReceipt,
-    setPayer, setMethod, clearMethod, restrict, setCollectionRefs, markPastDue, runningCollection, dueWork,
+    setPayer, setMethod, clearMethod, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, runningCollection, dueWork,
     refundLine, refundPlan, disputeOpened, disputeClosed,
     listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,
     userStatement, sales, userView,

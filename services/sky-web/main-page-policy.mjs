@@ -49,7 +49,7 @@ export const MAIN_PAGE_PATHS = [
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
-  '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
+  '/noah/review/teikibin', '/noah/review/akira', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
   '/os/eve/combinations', '/account/import/pro',
   '/settings',
   '/signin-with-chatgpt',
