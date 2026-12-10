@@ -1,0 +1,1280 @@
+{
+  "schema": "rock-repo-areas/1",
+  "updatedAt": "2026-12-11",
+  "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
+  "maxUnmappedPercent": 3,
+  "skip": [
+    {
+      "id": "history",
+      "name": "歴史・証拠・写し（読まない。調べる時だけ --no-ignore）",
+      "search": false,
+      "paths": [
+        "archive/**",
+        "docs/evidence/**",
+        "docs/merge-loss-audit-20261007/**",
+        "docs/merge-loss-audit-20261007.md",
+        "workspaces/**",
+        "toolkits/mr/**",
+        "vendor/mr/**",
+        "drizzle-legacy/**",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "saved-originals",
+      "name": "保存した設計の原本（書き換えない。検索に当てない。読む時は README の表からパスを指定）",
+      "search": false,
+      "paths": [
+        "docs/rocketstar-design/outputs/**"
+      ]
+    },
+    {
+      "id": "big-data",
+      "name": "1 行が巨大なデータと生成物（検索に当たると結果が数 MB になる。jq などで要る所だけ取り出す）",
+      "search": false,
+      "paths": [
+        "data/noah-research-index.json",
+        "data/noah-tool-catalog.json",
+        "data/noah-agent-registry.json",
+        "data/noah-agent-connection-assessment.json",
+        "public/noah-research/**",
+        "**/package-lock.json",
+        "drizzle/meta/*_snapshot.json",
+        "drizzle-main/meta/*_snapshot.json",
+        "data/noah-part-card-vectors.json",
+        "data/eve-runs/a8-20261125.json",
+        "data/eve-verifications/2026-11-25-parts.json",
+        "docs/research/rockstar-patent-research.html",
+        "public/brand/noah-icon-transparent.svg",
+        "public/brand/rainbow-favicon.svg",
+        "public/company-mark-192.svg",
+        "public/loop-icon.svg",
+        "public/rock-icon-maskable.svg",
+        "scripts/ci-d4/inputs/acceptance-manifest-public-test.json",
+        "services/sky-web/sky-schema-bootstrap.json",
+        "systems/rock-star-os/os/game_exchange/fixtures/connection-v1-prefixed-account-vectors.json"
+      ]
+    },
+    {
+      "id": "out-of-scope",
+      "name": "本人の許可なしに触らない物（AGENTS.md §6: Pro・Princeton）",
+      "search": true,
+      "paths": [
+        "app/princeton/**",
+        "codex/tasks/145-princeton-noah-eve.md",
+        "lib/pro-account-import*",
+        "components/pro-account-import.tsx",
+        "docs/avokado-pro-pc-design.md",
+        "data/avokado-pro-pc.json",
+        "data/avocado-pro-sales-readiness.json",
+        "tests/pro-*"
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "rules",
+      "name": "作業規則と、この地図",
+      "summary": "Codex と Claude が毎回読む規則、検索から外す一覧、地図の定義と道具。",
+      "design": ["AGENTS.md", "CLAUDE.md", "docs/structure/09-repo-layout.md"],
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".ignore",
+        "docs/structure/09-repo-layout.md",
+        "data/repo-areas.json",
+        "scripts/map.mjs",
+        "tests/repo-map.test.mjs",
+        "docs/prompt-playbook.md",
+        "docs/claude-code-settings-memo.md"
+      ],
+      "verify": ["npm run map:check"]
+    },
+    {
+      "id": "esim",
+      "name": "eSIM（RockstarOS の鍵付き回線）",
+      "summary": "eSIM の発行・導入の証明・端末の利用権・回線の照合。GB は売らない（03-esim.md）。",
+      "design": ["docs/structure/03-esim.md", "docs/service-design/08-mini-connectivity-and-billing.md", "docs/products/esim.md"],
+      "paths": [
+        "docs/structure/03-esim.md",
+        "docs/service-design/08-mini-connectivity-and-billing.md",
+        "docs/products/esim.md",
+        "docs/esim/**",
+        "lib/esim-*",
+        "lib/esimgo-*",
+        "lib/sim-proof*",
+        "app/api/esim/**",
+        "app/connect/**",
+        "components/esim-*",
+        "toolkits/esim-bootstrap/**",
+        "tests/esim-*",
+        "tests/esimgo-*",
+        "tests/sim-*",
+        "codex/tasks/*esim*"
+      ],
+      "verify": ["node --experimental-strip-types --test tests/esim-*.test.mjs"]
+    },
+    {
+      "id": "mii",
+      "name": "mii（旧 avocadoMini）のハードと空間入力",
+      "summary": "Spatial Core（4 Tower + Hub）と表示層。構造・配線・通信・火災警報・研修の比較試験。",
+      "design": ["docs/structure/01-mii.md", "docs/avocado-mini-r5/README.md", "docs/products/mii.md"],
+      "paths": [
+        "docs/structure/01-mii.md",
+        "docs/products/mii.md",
+        "docs/mii/**",
+        "docs/avocado-mini-*/**",
+        "docs/*avocado-mini*",
+        "docs/mini-game-client.md",
+        "systems/rock-star-os/targets/**",
+        "lib/mii-*",
+        "lib/mini-*",
+        "components/mii-*",
+        "app/avocado-mini/**",
+        "contracts/avocado-mini-spatial-interaction.json",
+        "data/mii-*",
+        "data/avocado-mini-*",
+        "data/mini-pro-*",
+        "scripts/*mii*",
+        "scripts/*avocado*",
+        "tests/mii-*",
+        "tests/avocado-*",
+        "tests/mini-*",
+        "toolkits/mini-game-client/**",
+        "codex/tasks/*mii*",
+        "tests/test_mii_*"
+      ],
+      "verify": ["npm run avocado:r5:check"],
+      "notes": ["新しいハードは systems/rock-star-os/targets/<profile>/README.md に、入出力・電源・通信・演算上限・表示層だけを書く。仕事の意味・権限・課金は書かない（AGENTS.md §3）。"]
+    },
+    {
+      "id": "jev",
+      "name": "Jev（合格を判定する。権限は持たない）",
+      "summary": "評価と検収。端末内の判定器、評価の API、LLM の評価の設計。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/jev-ecosystem-integration-design.md", "docs/llm-evaluation-architecture.md"],
+      "paths": [
+        "docs/jev-*.md",
+        "docs/llm-evaluation-architecture.md",
+        "lib/jev-*",
+        "components/jev-*",
+        "android/jev-provider/**",
+        "android/jev-preview/**",
+        "app/api/jev-evaluation/**",
+        "tests/jev-*"
+      ],
+      "verify": ["node --experimental-strip-types --test tests/jev-*.test.mjs"]
+    },
+    {
+      "id": "spider",
+      "name": "Spider（読むだけの見張り）",
+      "summary": "コードと依頼の安全の検査。読むだけで、直さない。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/spider-guard.md"],
+      "paths": [
+        "docs/spider-guard.md",
+        "lib/spider-*",
+        "components/spider-*",
+        "toolkits/spider-guard/**",
+        ".github/workflows/spider*.yml",
+        ".github/spider/**",
+        "scripts/spider-*",
+        "tests/spider-*",
+        "tests/test_spider_*"
+      ],
+      "verify": ["node --experimental-strip-types --test tests/spider-*.test.mjs"]
+    },
+    {
+      "id": "amc",
+      "name": "AMC（仕事の指揮。旧 Jennifer を含む）",
+      "summary": "Goal の分解、担当への割り当て、実行と報告。Mission Control の台帳。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/mission-control.md", "docs/amc-goal-orchestrator.md", "docs/jennifer-coordination.md"],
+      "paths": [
+        "docs/mission-control.md",
+        "docs/amc-*.md",
+        "docs/jennifer-coordination.md",
+        "lib/amc-*",
+        "lib/jennifer-*",
+        "components/amc-*",
+        "components/jennifer-*",
+        "app/amc/**",
+        "app/api/amc/**",
+        "app/api/jennifer/**",
+        "data/amc/**",
+        "data/mission-control.json",
+        "data/jennifer-*",
+        "scripts/amc-*",
+        "scripts/templates/amc-*",
+        "scripts/*mission-control*",
+        "toolkits/amc-agent/**",
+        "tests/amc-*",
+        "tests/jennifer-*",
+        "codex/tasks/*amc*",
+        "codex/tasks/*jennifer*",
+        "tests/mission-control*"
+      ],
+      "verify": ["npm run mission:check"],
+      "notes": ["data/mission-control.json と data/amc/mission-control.json は各 650KB。全部読まず、jq か rg で要る担当だけ取り出す。"]
+    },
+    {
+      "id": "wallet",
+      "name": "Wallet・課金・精算",
+      "summary": "残高、入出金、精算、Stripe、料金の計算。Broker と Wallet のゲートは飛ばさない。",
+      "design": ["docs/structure/05-business.md", "docs/sky-billing.md", "docs/wallet-commerce-design.md"],
+      "paths": [
+        "docs/sky-billing.md",
+        "docs/wallet-*.md",
+        "docs/*wallet*",
+        "docs/value-spend-runtime.md",
+        "lib/wallet*",
+        "lib/rock-wallet*",
+        "lib/settlement.ts",
+        "lib/billing-token.ts",
+        "lib/earning-*",
+        "lib/financial-provider.ts",
+        "lib/currency-format.ts",
+        "lib/subscription-advisor.ts",
+        "lib/remote-ai-*",
+        "components/*wallet*",
+        "components/cost-calculator.tsx",
+        "components/subscription-ledger-runner.tsx",
+        "services/sky-billing/**",
+        "shared/**",
+        "app/wallet/**",
+        "app/income/**",
+        "app/api/wallet/**",
+        "app/api/earnings/**",
+        "app/api/billing/**",
+        "app/api/revenue/**",
+        "tests/wallet-*",
+        "tests/billing-*",
+        "tests/remote-*",
+        "tests/earning-*",
+        "tests/billing*",
+        "tests/currency-*",
+        "tests/financial-*",
+        "tests/rock-wallet*",
+        "tests/settlement*",
+        "tests/shared-stripe*",
+        "tests/subscription-*",
+        "docs/rock-*wallet*",
+        "docs/external-wallet-*",
+        "docs/b03-*",
+        "docs/sky-csv-trial-payment.md"
+      ],
+      "verify": ["npm run billing:check"],
+      "also": ["ウォレット", "決済", "支払い", "Stripe"]
+    },
+    {
+      "id": "broker",
+      "name": "Broker・権限・A2A・MCP",
+      "summary": "Agent どうしの委任、権限の確認、見積もりと同意、MCP の接続。",
+      "design": ["docs/agent-control-plane.md", "docs/a2a-pricing-extension.md", "docs/sky-a2a-bridge.md"],
+      "paths": [
+        "docs/agent-control-plane.md",
+        "docs/a2a-*.md",
+        "lib/a2a-*",
+        "lib/agent-control-plane.ts",
+        "lib/mcp-*",
+        "components/mcp-*",
+        "app/api/agent-control-plane/**",
+        "tests/a2a-*",
+        "tests/mcp-*",
+        "tests/agent-control-plane*",
+        "tests/mcp*"
+      ],
+      "verify": ["npm run sky:a2a:workflow:test"]
+    },
+    {
+      "id": "work",
+      "name": "Work・Job・Receipt（旧 Zema の仕事の状態）",
+      "summary": "仕事の受付から成果・受領票まで。状態の遷移と、本人ごとの保存。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/sky-work-loop.md"],
+      "paths": [
+        "lib/work-*",
+        "lib/workflow.ts",
+        "lib/receipt-signature.ts",
+        "components/work-*",
+        "components/workbench*",
+        "components/workspace-*",
+        "components/agent-tool-job-runner.tsx",
+        "app/work/**",
+        "app/api/work-jobs/**",
+        "app/api/jobs/**",
+        "app/api/runs/**",
+        "scripts/workspaces.mjs",
+        "scripts/check-work-api.mjs",
+        "data/workspaces.json",
+        "tests/work-*",
+        "tests/workbench-*",
+        "tests/workflow*",
+        "tests/agent-tool-job-runner*",
+        "tests/workspaces*",
+        "tests/workspace-flow-*",
+        "tests/lazy-runner-*",
+        "tests/client-execution*"
+      ],
+      "verify": ["npm run work:check"]
+    },
+    {
+      "id": "game",
+      "name": "Game・creator SDK",
+      "summary": "ゲームの接続の契約、作者向けの SDK、取り込みと砂場。",
+      "design": ["docs/game-api-contract-draft.md", "docs/gx00-owner-isolation-adr.md"],
+      "paths": [
+        "docs/gx0*-*.md",
+        "docs/game-api-contract-draft.md",
+        "lib/game-*",
+        "sites/avocado-mini/creator-kit/**",
+        "tests/game-*"
+      ],
+      "verify": ["npm run test:avocado-mini-site"]
+    },
+    {
+      "id": "eve",
+      "name": "Eve（相談して Agent を組み立てる si）",
+      "summary": "相談、LLM の選び方、Agent の組み立て（旧 Noa・旧 Smith）、工程と検収、小さな道具。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/eve.md", "docs/services/eve-si.md"],
+      "paths": [
+        "docs/products/eve.md",
+        "docs/services/eve-*.md",
+        "docs/services/agent-engineering-rules.md",
+        "docs/services/local-uncensored-model.md",
+        "docs/eve-*.md",
+        "docs/avokado-llm-pretraining.md",
+        "lib/eve-*",
+        "lib/zema-*",
+        "lib/use-eve-*",
+        "lib/llm-providers.ts",
+        "lib/ollama-model-inventory.ts",
+        "components/eve-*",
+        "components/zema-*",
+        "components/chat-*",
+        "app/chat/**",
+        "app/zema/**",
+        "app/studio/**",
+        "app/api/eve/**",
+        "app/api/llm/**",
+        "data/eve-*",
+        "data/eve-*/**",
+        "data/llm-capabilities.json",
+        "scripts/eve-*",
+        "scripts/check-llm-architecture.mjs",
+        "toolkits/eve-*/**",
+        "toolkits/avokado-llm/**",
+        "toolkits/small-tools/**",
+        "examples/eve-agent-engineering/**",
+        "tests/eve-*",
+        "tests/zema-*",
+        "tests/llm-*",
+        "codex/tasks/*-eve-*",
+        "codex/progress/130-eve-si/**",
+        "docs/chat-*.md",
+        "docs/ai-memory-architecture.md",
+        "docs/sky-assistant-and-memory.md"
+      ],
+      "verify": ["node --experimental-strip-types --test tests/eve-*.test.mjs"],
+      "notes": ["Eve → AMC → Jev の内部構造は潰さない。Eve は自分が作った組み合わせを合格にしない（AGENTS.md §7）。"],
+      "topics": [
+        {
+          "id": "chat",
+          "name": "相談（チャット・履歴・計画・必要と痛みの聞き取り）",
+          "words": [
+            "chat", "history", "planner", "plan", "need", "pain", "demand", "consultation", "purpose", "voice", "support", "discover", "zema",
+            "studio"
+          ]
+        },
+        {
+          "id": "build",
+          "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
+          "words": [
+            "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
+            "adapt", "si"
+          ],
+          "design": [
+            "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
+            "docs/services/agent-engineering-rules.md"
+          ],
+          "also": ["エージェント", "ビルド", "部品"]
+        },
+        {
+          "id": "llm",
+          "name": "LLM のつなぎ・見積もり・無料クラウド",
+          "words": ["llm", "text", "estimate", "cloud", "free", "ollama"]
+        },
+        {
+          "id": "model",
+          "name": "Eve のモデル作り（学習・適応・群れ・評価の道具）",
+          "words": ["model", "avokado", "swarm"],
+          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md"]
+        },
+        {
+          "id": "small-tools",
+          "name": "小さな道具",
+          "words": ["small"],
+          "design": ["docs/services/eve-small-tools.md"]
+        },
+        {
+          "id": "news",
+          "name": "Eve ニュースと学習データ",
+          "words": ["news"]
+        },
+        {
+          "id": "runtime",
+          "name": "実行と引き渡し（runtime・ソース・Noah への引き渡し・端末・検証の記録）",
+          "words": [
+            "runtime", "source", "noah", "tool", "run", "runs", "device", "any", "sync", "start", "work", "progress", "verify",
+            "verifications", "evidence", "fund", "participant", "local", "existing", "pending"
+          ],
+          "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md"]
+        }
+      ],
+      "also": ["エージェント", "イブ"]
+    },
+    {
+      "id": "noah",
+      "name": "Noah（Agent のストア・接続・仕事・お金）",
+      "summary": "Agent を探す・つなぐ・頼む・成果を受け取る・支払う。みんなの計算、定期便、棚、本人の Mac の接続を含む。",
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/noah.md", "docs/noah/README.md", "docs/noah-design.md", "docs/noah-detailed-design.md"],
+      "paths": [
+        "docs/products/noah*.md",
+        "docs/products/compute.md",
+        "docs/products/mac.md",
+        "docs/noah/**",
+        "docs/noah-*.md",
+        "docs/services/noah-*.md",
+        "docs/contracts/noah-*",
+        "docs/design-validation/noah/**",
+        "lib/noah-*",
+        "components/noah-*",
+        "components/use-noah-*",
+        "app/noah/**",
+        "app/(noah-embed)/**",
+        "app/api/noah/**",
+        "data/noah-*",
+        "data/noah-*/**",
+        "public/noah/**",
+        "public/noah-*/**",
+        "design/noah-creatures/**",
+        "services/noah-*/**",
+        "toolkits/noah-*/**",
+        "scripts/noah-*",
+        "scripts/noah-*/**",
+        "tests/noah-*",
+        "tests/fixtures/noah/**",
+        "codex/tasks/*noah*"
+      ],
+      "verify": ["npm run verify"],
+      "notes": [
+        "localhost の通信は noah-local-api、取得容量の照合は noah-source-bytes、公開 Web の Runner は noah-mac-runner。",
+        "作業単位ごとの仕様書は docs/noah/spec-NN-*.md。読む順は task 1 枚 → その仕様書 1 本 → 仕様書が指す型と試験。", "公開後の本番確認は npm run noah:prod:check（AGENTS.md §8）。"
+      ],
+      "strip": ["agent", "agents", "use"],
+      "topics": [
+        {
+          "id": "home",
+          "name": "ホームと入口（願い・探す・おすすめ・ストアの表・ガイド）",
+          "words": [
+            "wish", "need", "ask", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
+            "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
+            "entrance", "guides", "guide", "blog", "learn", "help"
+          ],
+          "design": ["docs/noah/wish-design-20261204.md", "docs/services/noah-wish.md", "docs/noah/store-public-shell-20261205.md"],
+          "also": ["ホーム", "検索"]
+        },
+        {
+          "id": "detail",
+          "name": "Agent の詳細とプロフィール（説明・ラベル・評価・共有）",
+          "words": [
+            "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "worth", "valuation", "growth", "usability",
+            "requirements", "availability", "office", "share"
+          ],
+          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md"]
+        },
+        {
+          "id": "character",
+          "name": "キャラクター・合成獣・家系図・表紙",
+          "words": [
+            "character", "characters", "creature", "creatures", "genome", "species", "lineage", "fusion", "companion", "theater", "scene",
+            "art", "cover", "depth", "icon", "visual", "appearance", "anicca"
+          ],
+          "design": ["docs/noah/agent-genome.md", "docs/noah/agent-species.md", "docs/services/noah-agent-character.md", "design/noah-creatures/README.md"],
+          "notes": ["絵のセット（design/noah-creatures/sets）は、本人が決めるまで Git に入れない。合体ラボの確かめは npm run noah:lab -- --check。"],
+          "also": ["十二支", "進化"]
+        },
+        {
+          "id": "library",
+          "name": "持っている Agent（ライブラリ・マイ Agent・個人 Agent）",
+          "words": ["library", "my", "personal", "instances", "instance", "ready", "save", "saved"]
+        },
+        {
+          "id": "shelf",
+          "name": "棚・パッケージ・ピン・カード",
+          "words": ["shelf", "package", "packages", "pin", "pins", "card", "cards", "part", "deck", "print", "cups"],
+          "design": ["docs/noah/spec-110-shelf.md", "docs/noah/spec-115-pin-grid.md", "docs/services/noah-shelf.md"]
+        },
+        {
+          "id": "intake",
+          "name": "取り込み・収集・名寄せ・見回り・台帳（カタログ）",
+          "words": [
+            "intake", "harvest", "collector", "collection", "collect", "research", "scout", "sweep", "probe", "patrol", "catalog", "registry",
+            "census", "regroup", "listing", "mass", "reviewed"
+          ],
+          "design": [
+            "docs/noah/spec-85-intake.md", "docs/noah/spec-88-mass-probe.md", "docs/services/noah-agent-intake.md",
+            "docs/services/noah-agent-collection.md"
+          ],
+          "also": ["掲載", "名寄せ"]
+        },
+        {
+          "id": "connect",
+          "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
+          "words": ["connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp", "gradio"],
+          "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]
+        },
+        {
+          "id": "tool",
+          "name": "道具を持つ担当と、小さな道具",
+          "words": ["tool", "tools", "small"],
+          "design": ["docs/noah/spec-87-tool-agent.md"]
+        },
+        {
+          "id": "autofill",
+          "name": "自動入力と登録の代行（ブラウザ・iOS・Android）",
+          "words": ["autofill", "registration", "register", "registered", "browser", "identity", "ios", "signin"],
+          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md"],
+          "also": ["オートフィル"]
+        },
+        {
+          "id": "publish",
+          "name": "Agent を登録して公開する（アップロード・版・配布・ソース・開発者）",
+          "words": [
+            "upload", "publisher", "publication", "publish", "published", "author", "developer", "developers", "release", "releases", "vscode",
+            "github", "delivery", "distribution", "code", "project", "source"
+          ],
+          "design": ["docs/services/noah-agent-upload.md", "docs/services/noah-agent-delivery.md"]
+        },
+        {
+          "id": "cloud",
+          "name": "クラウドで動かす（クラウド Agent・実行環境・管理デスクトップ・モデル）",
+          "words": [
+            "cloud", "hosted", "managed", "runtime", "execution", "executions", "environment", "desktop", "isolated", "free", "dsh", "qwenpaw",
+            "cow", "cowagent", "model", "models"
+          ],
+          "design": ["docs/services/noah-cloud-agents.md", "docs/services/noah-managed-desktop.md", "docs/services/noah-provider-runtime.md"]
+        },
+        {
+          "id": "repair",
+          "name": "機器を直す Agent",
+          "words": ["device-repair", "repair"],
+          "design": ["docs/services/noah-device-repair.md"]
+        },
+        {
+          "id": "device",
+          "name": "本人の端末で動かす（Mac・Linux・ローカル接続・画面を取らない）",
+          "words": [
+            "mac", "local", "linux", "screenless", "runner", "device", "devices", "own", "phone", "mobile", "hardware", "offline",
+            "background", "menu", "standalone", "network"
+          ],
+          "design": ["docs/products/mac.md", "docs/services/noah-local-connection.md", "docs/services/noah-own-device.md", "docs/noah/spec-84-screenless.md"],
+          "also": ["Runner", "自分の Mac"]
+        },
+        {
+          "id": "compute",
+          "name": "みんなの計算（計算枠・おすそわけ・参加端末）",
+          "words": ["compute", "shared", "pool", "sharing", "workload", "grid"],
+          "design": [
+            "docs/products/compute.md", "docs/noah/compute-pool-design.md", "docs/noah/compute-pool-next-20261206.md",
+            "docs/services/noah-compute-pool.md"
+          ],
+          "also": ["計算共有", "計算枠", "おすそわけ", "タンク"]
+        },
+        {
+          "id": "usage",
+          "name": "利用状況と残りの枠",
+          "words": ["usage", "allowance", "limits"],
+          "design": ["docs/noah/spec-129-usage-ring.md", "docs/services/noah-agent-usage.md"]
+        },
+        {
+          "id": "akira",
+          "name": "お金（アキラ決済・購入・報酬・入金）",
+          "words": ["akira", "billing", "purchases", "purchase", "rewards", "reward", "tiger", "fund", "earning", "first-earning"],
+          "design": ["docs/noah/akira-payment-design.md", "docs/noah/akira-payment-decisions-20261206.md", "docs/services/noah-akira-payment.md"],
+          "also": ["決済", "支払い", "払い出し", "コイン"]
+        },
+        {
+          "id": "teikibin",
+          "name": "定期便（入金・締め・払い出し）",
+          "words": ["teikibin", "schedules", "standing", "continuous"],
+          "design": ["docs/noah/spec-124-teikibin-ledger.md"]
+        },
+        {
+          "id": "revenue",
+          "name": "収益系の Agent（収益パック・アフィリエイト・転売・ココナラ・稼ぎ方の設計図）",
+          "words": ["revenue", "affiliate", "resale", "sell", "coconala", "business", "blueprint", "select"],
+          "design": ["docs/services/noah-revenue-pack.md", "docs/noah/spec-122-business-blueprints.md", "docs/services/noah-select-resale.md"]
+        },
+        {
+          "id": "eve",
+          "name": "Eve とのつなぎ（Agent Engineering・組み合わせ）",
+          "words": ["eve", "engineering", "combinations", "combination"],
+          "design": ["docs/noah/eve-distribution-and-rewards.md"]
+        },
+        {
+          "id": "work",
+          "name": "仕事を頼む・成果を受け取る・続けて動かす",
+          "words": [
+            "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
+            "operation", "operations", "activity", "automation", "data"
+          ],
+          "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
+        },
+        {
+          "id": "community",
+          "name": "コミュニティ・SNS・コンテスト・招待・意見",
+          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support", "u", "x"]
+        },
+        {
+          "id": "launch",
+          "name": "公開と運用（ローンチ・試行・審査・統計・本番確認・規約）",
+          "words": [
+            "launch", "trial", "prod", "stats", "retention", "flags", "review", "reviewer", "management", "manage", "cohort", "acceptance",
+            "audit", "ux", "walk", "domain", "sitemap", "site", "keepalive", "mvp", "handover", "safety", "legal", "terms", "adult", "d6"
+          ],
+          "design": ["docs/noah/mvp-launch.md", "docs/noah/spec-97-launch-ops.md", "docs/noah/trial-300.md", "docs/noah/launch-record.md"]
+        },
+        {
+          "id": "esim",
+          "name": "Noah の中の eSIM",
+          "words": ["esim"],
+          "design": ["docs/noah/esim-recurring-work-implementation.md"]
+        },
+        {
+          "id": "ui",
+          "name": "画面の殻と共通の動き（言語・ナビ・戻る・読み込み・通知）",
+          "words": [
+            "i18n", "locale", "navigation", "back", "shell", "global", "page", "surface", "loading", "haptics", "swipe", "tap", "route",
+            "layout", "error", "unified", "embed", "web", "app", "account", "preferences", "push", "session", "guided", "step", "steps",
+            "interaction", "thinking", "visible", "add"
+          ],
+          "design": ["docs/noah/spec-128-back-and-feel.md"],
+          "also": ["翻訳", "文言", "多言語"]
+        }
+      ],
+      "also": ["エージェント", "ストア", "Runner"]
+    },
+    {
+      "id": "sky",
+      "name": "Sky（Tool と Agent の市場・クラウド・MCP）",
+      "summary": "Tool の市場、Sky のチャットとタイムライン、クラウドの実行、Linux サービス、MCP コネクタ、SDK。",
+      "design": ["docs/sky.md", "docs/sky-tools-complete-design.md", "docs/service-design/README.md"],
+      "paths": [
+        "docs/sky.md",
+        "docs/sky-*.md",
+        "docs/contracts/sky-*",
+        "docs/design-validation/**",
+        "lib/sky-*",
+        "lib/use-sky-*",
+        "lib/catalog.ts",
+        "lib/amc-sky-web.ts",
+        "components/sky-*",
+        "components/use-sky-*",
+        "app/sky/**",
+        "app/market/**",
+        "app/tools/**",
+        "app/api/sky/**",
+        "app/api/tools/**",
+        "app/api/tool-controls/**",
+        "app/api/market/**",
+        "services/sky-*/**",
+        "sites/sky-live/**",
+        "examples/sky/**",
+        "toolkits/sky-*/**",
+        "data/sky-*",
+        "scripts/*sky*",
+        "tests/sky-*",
+        "codex/tasks/*sky*",
+        "tests/test_sky_*"
+      ],
+      "verify": ["npm run sky:check"],
+      "topics": [
+        {
+          "id": "tool",
+          "name": "Tool の市場・登録・審査・パッケージ・SDK",
+          "words": [
+            "tool", "tools", "package", "sdk", "manifest", "catalog", "library", "add", "marketplace", "market", "publish", "publisher",
+            "register", "developer", "submission", "submissions", "candidate", "review", "discovery", "recipe", "planner", "huggingface",
+            "model"
+          ],
+          "design": ["docs/sky-tools-complete-design.md", "docs/sky-tool-sdk.md"]
+        },
+        {
+          "id": "agent",
+          "name": "Agent の実行（クラウド・無料クラウド・A2A・手元の実行・継続）",
+          "words": [
+            "agent", "agents", "a2a", "cloud", "free", "hosted", "runtime", "hub", "routing", "executor", "bridge", "compute", "continuous",
+            "local", "device", "devices", "os"
+          ],
+          "design": ["docs/sky-cloud-continuity.md", "docs/sky-compute-grid.md", "docs/sky-a2a-bridge.md"]
+        },
+        {
+          "id": "linux",
+          "name": "Sky Linux（端末の中の Linux で動かすサービス）",
+          "words": ["linux", "pixel", "portable"]
+        },
+        {
+          "id": "mcp",
+          "name": "MCP コネクタと接続",
+          "words": ["mcp", "connections", "connection", "connected"],
+          "design": ["docs/sky-mcp-architecture.md", "docs/sky-mcp-connector.md"]
+        },
+        {
+          "id": "commerce",
+          "name": "売り買いと月額（commerce・月額の試し・定期・稼ぐ）",
+          "words": [
+            "commerce", "billing", "monthly", "recurring", "payment", "stripe", "akira", "purchase", "purchases", "sell", "earn", "wallet",
+            "usage", "plan", "activation", "gig", "company"
+          ],
+          "design": ["docs/sky-commerce-design.md", "docs/sky-earn-parity.md"]
+        },
+        {
+          "id": "web",
+          "name": "画面（チャット・タイムライン・ソーシャル・X・公開 Web）",
+          "words": [
+            "web", "chat", "feed", "timeline", "social", "x", "live", "community", "page", "layout", "loading", "navigation", "surface",
+            "error", "features", "help", "visual", "zema", "code", "output", "outputs", "result", "workspace", "service", "app", "apps",
+            "client", "studio"
+          ]
+        },
+        {
+          "id": "network",
+          "name": "ネットワーク経済・Campus・NFC・Zoom などの個別の Agent",
+          "words": ["network", "campus", "nfc", "columbia", "zoom", "telegram", "citation", "fitness", "private", "owner", "owned", "phoenix"],
+          "design": ["docs/sky-network-economy.md", "docs/sky-nfc-columbia.md"]
+        },
+        {
+          "id": "launch",
+          "name": "ローンチと検査",
+          "words": ["launch", "check", "domain", "foundation", "information", "optional", "presentation", "security"],
+          "design": ["docs/sky-launch-design.md", "docs/sky-launch-operations.md"]
+        }
+      ],
+      "strip": ["use"]
+    },
+    {
+      "id": "rockstaros",
+      "name": "RockstarOS（共通の OS 層・Android・対応端末）",
+      "summary": "OS は一つ。ハードの差は hardware profile。account が正本で、端末は cache（02-rockstaros.md）。",
+      "design": ["docs/structure/02-rockstaros.md", "docs/native-os-integration.md", "systems/rock-star-os/docs/architecture.md", "docs/products/rockstaros.md"],
+      "paths": [
+        "docs/structure/02-rockstaros.md",
+        "docs/products/rockstaros.md",
+        "docs/native-*.md",
+        "docs/rockstaros-*",
+        "docs/rockstar-*.md",
+        "docs/os-prototype.md",
+        "docs/ai-native-os-*.md",
+        "docs/android-*.md",
+        "docs/device-support-architecture.md",
+        "docs/platform-core.md",
+        "docs/service-entitlements.md",
+        "docs/local-ai-os-integration-20260915.md",
+        "docs/local-llm-connection-audit-20260920.md",
+        "docs/phone-preview-20260911.md",
+        "docs/preview-*.md",
+        "docs/templates/**",
+        "systems/rock-star-os/**",
+        "android/**",
+        "os/**",
+        "lib/rockstar-*",
+        "lib/os-*",
+        "lib/device.ts",
+        "lib/android-*",
+        "components/rockstar-*",
+        "components/os-*",
+        "components/device-connection.tsx",
+        "components/preview-download.tsx",
+        "app/rockstaros/**",
+        "app/os/**",
+        "app/install/**",
+        "app/api/rockstar/**",
+        "app/api/os/**",
+        "app/api/devices/**",
+        "contracts/**",
+        "data/android-*",
+        "data/device-*",
+        "public/rockstaros/**",
+        "public-release/**",
+        "services/android-attestation-verifier/**",
+        "toolkits/android-branding/**",
+        "toolkits/rockstar-ledger/**",
+        "tests/rockstar-*",
+        "tests/os-*",
+        "tests/android-*",
+        "tests/device-*",
+        "tests/pixel-*",
+        "tests/test_pixel_*.py",
+        "codex/tasks/*android*",
+        "tests/test_*phone*",
+        "tests/test_device_*",
+        "tests/test_package_android*",
+        "tests/test_prepare_local_ai*",
+        "tests/test_stage_local_ai*",
+        "tests/test_stage_model_*",
+        "tests/test_stage_operator_*",
+        "tests/common-os-entry*",
+        "tests/rainbow-*",
+        "data/qemu-*",
+        "data/qemu-*/**",
+        "data/rockstaros-*",
+        "data/service-setup-integration.json",
+        "data/personal-number-release-audit.json"
+      ],
+      "verify": ["npm run android:architecture:check", "npm run device-support:check"]
+    },
+    {
+      "id": "db",
+      "name": "DB（schema と migration）",
+      "summary": "db/schema.ts と drizzle/（正）。本番 D1 への migration は本人の許可が要る。",
+      "design": ["docs/database-status.md", "drizzle/README.md"],
+      "paths": [
+        "db/**",
+        "drizzle/**",
+        "drizzle-main/**",
+        "drizzle.config.ts",
+        "docs/database-status.md",
+        "docs/data-storage-boundaries.md",
+        "data/database-*",
+        "data/migration-*",
+        "scripts/database-status.mjs",
+        "scripts/check-web-schema.mjs",
+        "scripts/sqlite*",
+        "tests/migration-*",
+        "tests/database-*"
+      ],
+      "verify": ["npm run database:check", "npm run schema:check"],
+      "notes": ["db/schema.ts は 3,500 行。outline で表の行範囲を見て、その表だけ読む。"]
+    },
+    {
+      "id": "rocketstar",
+      "name": "rocketstar（独立した工学 program。保存した設計資料）",
+      "summary": "ロケット本体・A-LINK・コロニー向け運用 OS の設計資料の保存。一般の Agent の実行経路とは分ける。",
+      "design": ["docs/rocketstar-design/README.md"],
+      "paths": [
+        "docs/rocketstar-design/**",
+        "sites/avocado-mini/rocket-star/**",
+        "sites/avocado-mini/src/pages/rocket-star/**",
+        "sites/avocado-mini/scripts/build-rocketstar.mjs",
+        "scripts/verify-rocketstar-archive.py"
+      ],
+      "notes": ["設計の本文は docs/rocketstar-design/outputs/ にある（原本なので書き換えない。検索には当たらない。README の表からパスで開く）。"]
+    },
+    {
+      "id": "sites",
+      "name": "公開サイト（avocado-mini の Astro など）",
+      "summary": "sites/avocado-mini（Astro）と、公開用の静的ファイル。",
+      "design": ["sites/avocado-mini/docs/experience-images-v4.md"],
+      "paths": [
+        "sites/**",
+        "tests/sites-*",
+        "tests/public-*",
+        "scripts/sites-*",
+        "data/sites-*",
+        "data/public-asset-*",
+        "data/avoado-*",
+        "tests/avoado-*"
+      ],
+      "verify": ["npm run test:avocado-mini-site"]
+    },
+    {
+      "id": "tools",
+      "name": "個別の小さなサービスと道具",
+      "summary": "CSV、Campus、ココナラ、メルカリ、ファッション、法務、特許、物質発明、ファンド、コミュニティなど、独立した小さい機能。",
+      "design": ["docs/agents-and-tools.md"],
+      "paths": [
+        "docs/agents-and-tools.md",
+        "docs/csv-*",
+        "docs/campus-layer.md",
+        "docs/fashion-*.md",
+        "docs/mercari-*.md",
+        "docs/material-invention-*.md",
+        "docs/markets-*.md",
+        "docs/market-*.md",
+        "docs/mr-integration.md",
+        "docs/pc-citations-adapter.md",
+        "docs/research/**",
+        "docs/research.md",
+        "docs/services/company-order.md",
+        "docs/services/gig-desk.md",
+        "lib/csv-*",
+        "lib/campus*",
+        "lib/coconala-*",
+        "lib/mercari-*",
+        "lib/fashion-*",
+        "lib/legal-*",
+        "lib/patent-*",
+        "lib/material-*",
+        "lib/fund*",
+        "lib/automation-fund*",
+        "lib/community-*",
+        "lib/everything-market*",
+        "lib/markets-adapter.ts",
+        "lib/research-ai.ts",
+        "lib/producthunt.ts",
+        "lib/data-collection.ts",
+        "lib/conversation-diagram.ts",
+        "lib/decision*",
+        "lib/decision/**",
+        "lib/mr-tools.ts",
+        "lib/public-news-provider.ts",
+        "lib/churn-cohort.ts",
+        "lib/local-*",
+        "lib/zoom-*",
+        "lib/delivery-runner-state.ts",
+        "lib/provider-draft.ts",
+        "components/csv-*",
+        "components/campus-*",
+        "components/coconala-*",
+        "components/mercari-*",
+        "components/fashion-*",
+        "components/legal-*",
+        "components/patent-*",
+        "components/english-*",
+        "components/material-*",
+        "components/fund-*",
+        "components/autonomous-fund-market.tsx",
+        "components/community-*",
+        "components/everything-market.tsx",
+        "components/conversation-diagram-*",
+        "components/data-collection-workspace.tsx",
+        "components/delivery-runner.tsx",
+        "components/local-guide-history-consent.tsx",
+        "components/mr-tool-runner.tsx",
+        "components/provider-draft.tsx",
+        "components/smis-*",
+        "components/tool-*",
+        "app/csv/**",
+        "app/campus/**",
+        "app/coconala-team/**",
+        "app/fund/**",
+        "app/fitness/**",
+        "app/add/**",
+        "app/t/**",
+        "app/activity/**",
+        "app/api/csv-jobs/**",
+        "app/api/campus/**",
+        "app/api/coconala-team/**",
+        "app/api/fund/**",
+        "app/api/automation-funds/**",
+        "app/api/book/**",
+        "app/api/legal-guidance/**",
+        "app/api/markets/**",
+        "app/api/material-invention/**",
+        "app/api/news/**",
+        "app/api/patent-research/**",
+        "data/csv-*",
+        "data/decision-*",
+        "data/material-*",
+        "data/ecosystem-research.json",
+        "toolkits/fashion-brand-ops/**",
+        "tests/csv-*",
+        "tests/campus-*",
+        "tests/coconala-*",
+        "tests/mercari-*",
+        "tests/fashion-*",
+        "tests/material-*",
+        "tests/decision-*",
+        "tests/smis-*",
+        "tests/mr-*",
+        "tests/community-*",
+        "tests/legal-*",
+        "tests/patent-*",
+        "tests/research-*",
+        "tests/automation-fund*",
+        "tests/campus*",
+        "tests/churn-*",
+        "tests/conversation-*",
+        "tests/data-collection*",
+        "tests/everything-*",
+        "tests/fund*",
+        "tests/local-guide-*",
+        "tests/markets-*",
+        "tests/mr_*",
+        "tests/test_mr_*",
+        "tests/producthunt*",
+        "tests/provider-draft*",
+        "tests/zoom-*",
+        "docs/everything-market-*",
+        "docs/sky-legal-*",
+        "docs/sky-patent-*",
+        "docs/sky-mr-*",
+        "docs/instagram-*",
+        "private/**"
+      ],
+      "verify": ["npm run csv:check"],
+      "topics": [
+        {
+          "id": "csv",
+          "name": "CSV の仕事（変換・試用・手数料）",
+          "words": ["csv"]
+        },
+        {
+          "id": "campus",
+          "name": "Campus",
+          "words": ["campus"]
+        },
+        {
+          "id": "coconala",
+          "name": "ココナラのチーム",
+          "words": ["coconala"]
+        },
+        {
+          "id": "mercari",
+          "name": "メルカリの収益",
+          "words": ["mercari"]
+        },
+        {
+          "id": "fashion",
+          "name": "ファッションのブランド運営",
+          "words": ["fashion"]
+        },
+        {
+          "id": "legal-patent",
+          "name": "法務と特許",
+          "words": ["legal", "patent", "citations", "english"]
+        },
+        {
+          "id": "material",
+          "name": "物質発明",
+          "words": ["material"]
+        },
+        {
+          "id": "fund",
+          "name": "ファンドと市場",
+          "words": ["fund", "funds", "markets", "market", "everything"]
+        },
+        {
+          "id": "community",
+          "name": "コミュニティ OS",
+          "words": ["community", "smis"]
+        },
+        {
+          "id": "decision",
+          "name": "判断の層（Decision）",
+          "words": ["decision"]
+        }
+      ]
+    },
+    {
+      "id": "ops",
+      "name": "運用・リリース・CI",
+      "summary": "GitHub Actions、リリースと署名、運用の画面、全体の検査の道具。",
+      "design": ["docs/release-minimum-gates.md", "docs/release-signing-operations.md", "docs/validation.md", "scripts/README.md"],
+      "paths": [
+        ".github/**",
+        "docs/release-*.md",
+        "docs/security-incident-response.md",
+        "docs/git-consolidation.md",
+        "docs/validation.md",
+        "docs/version-boundaries.md",
+        "docs/deployment-integration.md",
+        "docs/owner-*.md",
+        "docs/system-composition.md",
+        "docs/cloud-*.md",
+        "docs/compute-placement.md",
+        "lib/operations*",
+        "lib/cloud-*",
+        "lib/release-progress.ts",
+        "lib/system-backup.ts",
+        "lib/backup-crypto.ts",
+        "components/operations-*",
+        "components/system-*",
+        "components/execution-access.tsx",
+        "app/api/operations/**",
+        "app/api/health/**",
+        "app/api/internal/**",
+        "services/operator-dock/**",
+        "services/README.md",
+        "data/release-*",
+        "data/system-*",
+        "data/runtime-*",
+        "data/execution-*",
+        "scripts/**",
+        "tests/release-*",
+        "tests/operator-*",
+        "tests/system-*",
+        "tests/cloud-*",
+        "tests/project-*",
+        "tests/helpers/**",
+        "tests/undici-*",
+        "tests/operations*",
+        "tests/dependency-*",
+        "tests/*-security*",
+        "tests/discover-*",
+        "tests/development-*",
+        "tests/prompt-context*",
+        "tests/verify-*",
+        "tests/version-*",
+        "tests/workplan-*",
+        "tests/test_release_*",
+        "tests/test_prepare_*",
+        "tests/test_owner_*",
+        "tests/worker-build-*",
+        "tests/model-profile-*",
+        "tests/generated-private-*",
+        "tests/private-*",
+        "tests/external-write-*",
+        "tests/*-fixture*",
+        "tests/start-local-*",
+        "tests/local-start-*",
+        "tests/bounded-memory*",
+        "data/web-*",
+        "data/version-*",
+        "data/repository-map.json",
+        "data/archived-paths.json",
+        "data/reference-repositories.json",
+        "data/discovery-sample.json",
+        "docs/reference-repositories.md",
+        "docs/execution-approval-*.md",
+        "docs/provider-contract-*.md"
+      ],
+      "verify": ["npm run release:check"],
+      "notes": ["scripts/ の使い方の一覧は scripts/README.md。deploy・migrate（--remote）・release:sbom は外へ作用するので、許可なしに実行しない。"]
+    },
+    {
+      "id": "core",
+      "name": "共通の土台（画面の殻・共通部品・本人確認・設定）",
+      "summary": "アプリ全体の入口と見た目、共通の UI 部品、本人と端末の確認、ビルドの設定。",
+      "design": ["docs/backend-design.md", "docs/wallet-front-design.md"],
+      "paths": [
+        "app/*.tsx",
+        "app/*.ts",
+        "app/*.css",
+        "app/account/**",
+        "app/settings/**",
+        "app/api/account/**",
+        "components/ui/**",
+        "components/ai-elements/**",
+        "components/home-screen*",
+        "components/product-*",
+        "components/loop-app.tsx",
+        "components/application-runtime.tsx",
+        "components/rock-studio.tsx",
+        "components/connection-workspace.module.css",
+        "components/use-owner-memory-state.ts",
+        "components/use-pending-save-navigation.ts",
+        "hooks/**",
+        "lib/utils.ts",
+        "lib/web-*",
+        "lib/product-*",
+        "lib/home-intent.ts",
+        "lib/history-navigation-guard.ts",
+        "lib/account-handoff.ts",
+        "lib/passkey-browser.ts",
+        "lib/request-*",
+        "lib/owner-*",
+        "lib/pending-owner-intent.ts",
+        "lib/bounded-stream.ts",
+        "public/**",
+        "design/references/**",
+        "docs/backend-design.md",
+        "docs/*front*",
+        "docs/brand/**",
+        "docs/assets/**",
+        "tests/web-*",
+        "tests/home-*",
+        "tests/pwa-*",
+        "tests/product-*",
+        "tests/owner-*",
+        "tests/pending-*",
+        "tests/fixtures/**",
+        "package.json",
+        "tsconfig.json",
+        "next.config.ts",
+        "vite.config.ts",
+        "web-worker.ts",
+        "components.json",
+        "wrangler.local.jsonc",
+        "*.d.ts",
+        ".env.example",
+        ".gitignore",
+        ".gitattributes",
+        ".oxlintrc.json",
+        ".oxfmtrc.json",
+        "avokado.code-workspace",
+        "tests/account-*",
+        "tests/bounded-stream*",
+        "tests/history-*",
+        "tests/request-*",
+        "tests/main-page-*",
+        "tests/service-worker-*",
+        "tests/company-brand*",
+        "app/manifest.webmanifest/**",
+        "vendor/**",
+        "toolkits/README.md",
+        "data/company-brand*",
+        "data/product-identity.json",
+        "data/product-terminology.json"
+      ],
+      "verify": ["npm run typecheck", "npm run lint:product"],
+      "notes": [
+        "画面を作る・変える前に design/references/README.md と、対象の画面に関係する参照画像を見る（AGENTS.md §9）。参照画像は WebP で、1 枚 300KB 以内。",
+        "app/workspace.css は 14,800 行。全部読まず、rg -n でクラス名の行を探して、その前後だけ読む。"
+      ]
+    },
+    {
+      "id": "codex",
+      "name": "Codex・Cursor の担当設定と作業票",
+      "summary": "開発を進める担当 Agent の定義（.codex/agents・.cursor/agents）と、1 タスク = 1 ファイルの作業票。",
+      "design": ["codex/tasks/00-index.md", "docs/workstreams/README.md"],
+      "paths": [
+        "codex/**",
+        ".codex/**",
+        ".cursor/**",
+        ".openai/**",
+        "docs/workstreams/**",
+        "docs/prompts/**",
+        "data/development-*",
+        "data/development-*/**",
+        "data/company-*",
+        "data/revenue-role-map.json"
+      ],
+      "verify": ["npm run bot:check"],
+      "notes": [
+        "担当の定義だけ見る: node scripts/map.mjs codex agents。作業票だけ見る: node scripts/map.mjs codex tasks。",
+        ".codex/agents/*.toml の一部は data/amc/project-bots.json から作る（scripts/project-bots.mjs）。直す時は台帳を直して npm run bot:update。",
+        "codex/tasks/00-index.md は 87KB。全部読まず、rg -n \"^\\| 番号 \" で行を探して、その行だけ直す。"
+      ],
+      "also": ["エージェント", "担当", "bot", "タスク"]
+    },
+    {
+      "id": "overview",
+      "name": "全体像・決定・事業・README",
+      "summary": "製品全体の構造、本人の決定の記録、事業、名前の決まり、README と製品ごとの記録。",
+      "design": [
+        "docs/structure/00-overview.md", "docs/structure/05-business.md", "docs/structure/06-naming.md",
+        "docs/structure/07-decisions-from-minutes.md", "docs/product-baseline.md", "docs/README.md"
+      ],
+      "paths": [
+        "README.md",
+        "project.md",
+        "SECURITY.md",
+        "docs/README.md",
+        "docs/structure/**",
+        "docs/product-*.md",
+        "docs/products/**",
+        "docs/service-design/**",
+        "docs/services/**",
+        "docs/avokado-business-design/**",
+        "docs/*.md",
+        "docs/*.txt",
+        "docs/*.pdf",
+        "data/**"
+      ],
+      "verify": ["npm run baseline:check", "npm run design:check"],
+      "notes": [
+        "docs/structure/07-decisions-from-minutes.md は 311KB。全部読まない。決定を足す時は見出しのすぐ下（先頭）に 1 行足す。探す時は node scripts/map.mjs outline docs/structure/07-decisions-from-minutes.md --grep=語。",
+        "docs/product-baseline.md は 91KB。outline で RQ の節を選んで読む。", "数字（月額・BOM 目標など）は候補。変えるのは本人（AGENTS.md §3）。"
+      ],
+      "also": ["決定", "議事録", "事業", "ベースライン"]
+    }
+  ]
+}

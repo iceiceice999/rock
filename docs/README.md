@@ -101,6 +101,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [New unsigned candidate preparation](candidate-preparation.md)（設計）
 - [Chat MCP botコントロールルーム](chat-mcp-control-room-20260913.md)（設計）
 - [RockstarOS Chat 操作性改善](chat-usability-20260912.md)（設計）
+- [Claude Code の人間側の設定メモ](claude-code-settings-memo.md)（手順。2026-12-11 に CLAUDE.md から移した。Claude への指示ではない）
 - [Cloud agent runtime and orchestration provider comparison](cloud-agent-provider-comparison-20261001.md)（設計）
 - [計算の置き場所 — どこで動かし、いつサーバーを持つか](compute-placement.md)（設計。2026-11-21。従量で始め、引き金の後に黒殿の 1 ノードへ）
 - [CSV仕事 — 市場確認記録](csv-business-market-evidence-20260915.ja.md)（設計）
@@ -136,6 +137,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Eve の専門家の群れ（eve-swarm）— 分野ごとの小さな LLM を Eve が振り分け、自信が低い時だけ大きいモデルへ回す](eve-swarm-design.md)（設計・最初の測定、2026-12-09。書式は [services/eve-swarm.md](services/eve-swarm.md)、次は task 240）
+- [Eve の発明案 — 冷える道（三態と償還）](eve-cooling-proposal-20261210.md)（2026-12-10。提案で、決定ではない。道の 1 段ごとに気体・液体・固体の 3 つの状態を持たせ、確かめに通り続けた段を安い状態へ下げる。最初に多く払った人へ、後の人の節約から返す。既にある研究との違い、捨てる条件、最初の試し）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
 - [RockstarOS Material Invention Core — 物質の組合せから発明候補を作る共通設計](material-invention-core.md)（設計）
@@ -233,3 +235,5 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。
 - [埋もれた供給の静的ゲート（harvest）](services/noah-harvest-gate.md)（本人指示 12-04。既存の口が拾わない gated Hugging Face・限定公開 GitHub・配布 zip を、接続試験ではなくソースの静的走査で accept/review/reject に分け、通った物だけ系統付きで載せる。実装は `scripts/noah-harvest/`、合格判定は `npm run noah:harvest:check`）。
 - [X のいいねで動く Agent（いいね係）](services/noah-x-likes.md)（本人指示 12-09。利用者が X でいいねした投稿を、通知で受けて読み、取り込む・作業依頼・内容に合わせるの道で最後まで進める。実装は task 230）。
+- [SNS の拡張（SNS の中の出来事に、決めた反応を返す）](services/noah-sns-extension.md)（本人依頼 12-10。設計の案で、実装は無い。予約投稿・コメントへの自動の返事・DM で送った投稿からの作業を、公式の口だけで行う。できる事とできない事の表、方程式「きっかけ × 条件 × する事」、入口 2 つ、本人が決める事 7 つ）
+- [作業の 1 コマ（Agent の作業を、漫画の 1 コマで見せる）](services/noah-work-panels.md)（音声メモ 12-10、決めた事 12-11。実装は無い。場面 9 つ・キャラクターの土台 4 つ・コマの言葉は決まった言葉と数だけ。途中経過は無料、1 本だけの成果のアニメーション（100 円、候補）は後の段）
