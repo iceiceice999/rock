@@ -202,14 +202,50 @@ const REGION_RULES: readonly (readonly [RegExp, string])[] = [
   [/ポーランド|polish|poland/iu, 'pl'], [/リトアニア|lithuania/iu, 'lt'], [/インド|india/iu, 'in'], [/韓国|korea/iu, 'kr'], [/ブラジル|brazil/iu, 'br'],
   [/ベトナム|vietnam/iu, 'vn'], [/オーストラリア|ゴールドコースト|ブリスベン|australia/iu, 'au'], [/ケニア|ナイジェリア|アフリカ|kenya|nigeria|africa/iu, 'africa'],
   [/アンドラ|andorra/iu, 'ad'], [/カナダ|canada/iu, 'ca'], [/プラハ|チェコ|prague|czech/iu, 'cz'], [/EU|欧州|ヨーロッパ|europe/u, 'eu'],
+  // 2026-12-11（仕様書 250 の 3.3）。ケニアとナイジェリアは、上の africa が拾うので足さない。
+  [/スウェーデン|sweden|swedish/iu, 'se'], [/トルコ|turkey|türkiye|turkiye/iu, 'tr'], [/スペイン(?!語)|spain|españa/iu, 'es'], [/メキシコ|mexico|méxico/iu, 'mx'],
 ];
 export const NOAH_REGION_LABEL: Readonly<Record<string, string>> = Object.freeze({
   jp: '日本', ae: 'UAE', us: '米国', gb: '英国', de: 'ドイツ', it: 'イタリア', ch: 'スイス', pl: 'ポーランド', lt: 'リトアニア', in: 'インド', kr: '韓国',
   br: 'ブラジル', vn: 'ベトナム', au: 'オーストラリア', africa: 'アフリカ', ad: 'アンドラ', ca: 'カナダ', cz: 'チェコ', eu: 'EU',
+  se: 'スウェーデン', tr: 'トルコ', es: 'スペイン', mx: 'メキシコ',
 });
 
 /** 文に出てくる地域（国の印）。無ければ空。 */
 export function noahRegions(raw: string): string[] {
   const text = clean(raw);
   return REGION_RULES.filter(([pattern]) => pattern.test(text)).map(([, region]) => region);
+}
+
+// ---------------------------------------------------------------------------
+// 言葉（部品のカードには、スペイン語など 1 つの言葉だけに向けた道具がある。日本語の人へ、読めない言葉の道具を勧めないため。仕様書 250 の 3.3）
+// ---------------------------------------------------------------------------
+
+/** 言葉の名前を書いた印。カードの困りごと・名前・説明から拾う。英語の言葉の名前は、語の境目で見る（「Germany」を「German」と読まない）。 */
+const LANGUAGE_NAME_RULES: readonly (readonly [RegExp, string])[] = [
+  [/日本語|\bjapanese\b/iu, 'ja'], [/英語|\benglish\b/iu, 'en'], [/スペイン語|\bspanish\b|español|espanol/iu, 'es'],
+  [/ポルトガル語|\bportuguese\b|português|portugues/iu, 'pt'], [/中国語|\bchinese\b/iu, 'zh'], [/韓国語/u, 'ko'],
+  [/フランス語|\bfrench\b/iu, 'fr'], [/ドイツ語|\bgerman\b/iu, 'de'],
+];
+/**
+ * 道具の名前と入れる物の名前に出る、その言葉の語（決まった短い表。試験で守る）。文を _ - . 空白と camelCase で語に分けて、語ごとに引く。
+ * スペイン語とポルトガル語で同じ語（texto など）は、両方に入れる。どちらにしても、日本語と英語の人には読めない道具なので。
+ */
+const LANGUAGE_WORDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  texto: ['es', 'pt'], mensaje: ['es'], comprobar: ['es'], consulta: ['es', 'pt'], buscar: ['es', 'pt'], verificar: ['es', 'pt'],
+  mensagem: ['pt'], pesquisa: ['pt'], pesquisar: ['pt'], consultar: ['es', 'pt'],
+});
+
+/** 文を語に分ける（comprobar_mensaje → comprobar, mensaje。checkDomain → check, domain）。 */
+const nameWords = (name: string) => clean(name).replace(/([a-z])([A-Z])/gu, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * 部品のカードが向いている言葉（ja・en・es・pt・zh・ko・fr・de）。印が無ければ空（どの言葉の人にも出してよい）。
+ * raw は、カードの困りごと・名前・説明・道具の名前・入れる物の名前をつないだ文。言葉の名前（「スペイン語」「Spanish」）と、語の表（texto など）で拾う。
+ */
+export function noahCardLanguages(raw: string): string[] {
+  const text = clean(raw);
+  const found = new Set(LANGUAGE_NAME_RULES.filter(([pattern]) => pattern.test(text)).map(([, language]) => language));
+  for (const word of nameWords(text)) for (const language of LANGUAGE_WORDS[word] ?? []) found.add(language);
+  return [...found];
 }

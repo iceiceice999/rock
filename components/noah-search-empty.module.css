@@ -1,0 +1,14 @@
+/* 検索が 0 件の画面（components/noah-search-empty.tsx。仕様書 250 の 3.1）。外の形は noah-pins.module.css の .status・.recovery、強い押す所は noah-unified.module.css の .primary を使い、ここは並べ方と、小さな Agent のカードだけ。色はテーマの変数だけ。押す所は 44px 以上。390px で横にはみ出さない。 */
+.empty { display: grid; justify-items: center; gap: 16px; min-width: 0; box-sizing: border-box; max-width: 100%; }
+.title { margin: 0; color: var(--noah-theme-text, #493756); font-size: 16px; font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
+.helpers { display: grid; gap: 8px; width: 100%; max-width: 720px; min-width: 0; text-align: left; }
+.heading { margin: 0; color: var(--noah-theme-muted, #71717a); font-size: 13px; font-weight: 650; }
+.helperList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; min-width: 0; }
+.helper { box-sizing: border-box; display: grid; gap: 4px; min-height: 44px; height: 100%; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #e7e1ef); border-radius: 12px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #493756); text-decoration: none; overflow-wrap: anywhere; }
+.helper strong { font-size: 15px; }
+.helper span { font-size: 13px; line-height: 1.6; }
+.helper small { color: var(--noah-theme-muted, #71717a); font-size: 12px; line-height: 1.6; }
+.helper:hover { background: var(--noah-theme-raised, #f6f1fb); }
+.helper:focus-visible { outline: 2px solid var(--noah-theme-link, #78411c); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+.actions > a, .actions > button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 44px; margin: 0; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
