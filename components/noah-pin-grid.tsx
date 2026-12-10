@@ -14,6 +14,19 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import { NOAH_COLLECTION_RUN_LABELS } from '@/lib/noah-collection';
+import { NOAH_WISH_CAST, noahCastCharacter } from '@/lib/noah-wish-cast';
+import type { NoahInstantId } from '@/lib/noah-wish-instant';
+import { NOAH_TEMPER_VIEW } from '@/lib/noah-character';
+import NoahCharacterTile from './noah-character';
+
+/** Noah の小さな Agent のカードなら、その id（lib/noah-wish-cast-directory.ts）。 */
+export function noahInstantOf(card: Pick<NoahAgentCard, 'instant'>): NoahInstantId | null {
+  return card.instant && Object.hasOwn(NOAH_WISH_CAST, card.instant) ? card.instant as NoahInstantId : null;
+}
+/** 小さな Agent の顔（components/noah-wish-home.tsx の NoahHelperPage と同じ部品）。カードの表紙の大きさいっぱいに描く。 */
+export function NoahInstantArt({ id }: { id: NoahInstantId }) {
+  return <NoahCharacterTile character={noahCastCharacter(id)} motion={NOAH_TEMPER_VIEW[NOAH_WISH_CAST[id].temper].motion} size="page" />;
+}
 
 /** グリッドの 1 枚（GET /api/noah/pins の items の 1 件）。 */
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
@@ -43,11 +56,20 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
       // ただし、Noah の案内（広告を含む）は、その事をカードに必ず書く（noahCardOrigin）。
       // 絵は、作者の表紙 → ピンの動画 → 図解 → 場面の絵の順（NoahPinMotion）。動画と図解は見えている間繰り返す。図解の色は並びの index 枚目で回す。
       const pin = item.pin, plain = Boolean(pin || item.pinVideo), saved = item.savedIn.length > 0;
+      // Noah の小さな Agent（仕様書 251 の 1.2）: 押すと /noah?helper=<id>。表紙は顔。保存する先の系列が無いので、保存と「表示しない」は出さない。
+      const instant = noahInstantOf(item);
+      if (instant) return <NoahAgentPin key={item.id} id={item.id} name={item.name} topic={item.topic} shape={item.shape} instant
+        summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} href={item.href ?? noahCardHref(item) ?? noahReadyDetailHref(item.id)}
+        art={<NoahInstantArt id={instant} />} meta={t('登録なし・その場で答えます')} />;
+      // Noah の中では頼めない、外で見つかっただけの Agent の札（仕様書 251 の 1.5）。広告の札（notice）と同じく、下の行の最初に字で書く。
+      const introduced = item.introduced ? <span title={t('Noah の中では、まだ頼めません。配布元で使えます。')} data-noah-introduced="">{t('紹介')}</span> : null;
+      const lead = introduced && <>{introduced} · </>;
       return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape}
         summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} href={noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
         cover={item.marketplace?.cover}
         diagram={pin ? { scene: pin.scene, tone: index } : undefined} video={item.pinVideo}
-        meta={item.marketplace ? <>{noahCardOrigin(item)} · {item.marketplace.label}</> : plain ? (item.notice ? <>{noahCardOrigin(item)}</> : undefined) : <>{noahCardOrigin(item)} · {runStatus}</>}
+        videoTitleJa={locale === 'ja' ? item.pinVideoTitleJa : undefined}
+        meta={item.marketplace ? <>{lead}{noahCardOrigin(item)} · {item.marketplace.label}</> : plain ? (item.notice ? <>{lead}{noahCardOrigin(item)}</> : introduced ?? undefined) : <>{lead}{noahCardOrigin(item)} · {runStatus}</>}
         menu={!item.external}
         actions={<>
           {/* 保存と「その他」: PC はマウスを乗せた時（キーで選んだ時）だけ絵の上に。スマホは絵に何も重ねず、カードの右下の「…」から保存と「表示しない」

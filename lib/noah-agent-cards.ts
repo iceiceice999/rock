@@ -17,5 +17,11 @@ export type NoahAgentCard = {
   summaryJa?: string | null;
   /** ピンの動画（集めた動画を 5〜8 秒・縦 3:4・音なしのループにした物。codex/tasks/132）。ある時は、図解の代わりに見えている間繰り返す。 */
   pinVideo?: NoahPinVideo;
+  /** ピンの動画の上に重ねる、日本語の短い題（本人が配った動画の割り当て。lib/noah-assigned-pin-videos.ts）。日本語の表示の時だけ出す。 */
+  pinVideoTitleJa?: string;
+  /** Noah の小さな Agent（その場で答える 12 個。lib/noah-wish-cast-directory.ts）の印。値は小さな Agent の id。押すと /noah?helper=<id> を開く。 */
+  instant?: string;
+  /** Noah の中では頼めない、外で見つかっただけの Agent（仕様書 251 の 1.5）。カードに「紹介」の札を付ける。 */
+  introduced?: true;
 };
 // カードの下の行の決まり（noahCardOrigin）は lib/noah-pins.ts（画面の試験の台が本物を使う、通信しない式の置き場）。
