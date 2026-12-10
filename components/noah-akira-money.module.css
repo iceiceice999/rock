@@ -23,7 +23,7 @@
 .openedLine { display: grid; gap: 6px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .field { display: grid; gap: 6px; }
-.field input { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--os-line, #e8e5ee); font: inherit; background: var(--os-surface, #fff); color: inherit; }
+.field input, .field select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--os-line, #e8e5ee); font: inherit; background: var(--os-surface, #fff); color: inherit; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .check input { width: 22px; height: 22px; }
 .terms { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.7; color: var(--os-muted, #52525b); }

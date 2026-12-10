@@ -108,6 +108,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       return found ? json(found) : json({ error: NOT_FOUND }, 404);
     }
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
+    if (query.has('titleQuote')) {
+      if (!titleOpen()) return json({ error: NOT_FOUND }, 404);
+      const amount = (key: string) => (/^\d{1,9}$/u.test(query.get(key) ?? '') ? Number(query.get(key)) : null);
+      return json({ quote: await title.quote(owner, { agentRef: query.get('titleQuote'), priceMinor: amount('price'), depositMinor: amount('deposit') }) });
+    }
     if (query.has('trade')) {
       if (!titleOpen() && !reviewer) return json({ error: NOT_FOUND }, 404);
       return json(await title.view(query.get('trade'), owner, reviewer));
@@ -121,7 +126,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         minChargeMinor: rules.minChargeMinor, graceDays: rules.graceDays, payoutMinMinor: rules.payoutMinMinor,
         payerTerms: rules.payerTerms, payoutTerms: rules.payoutTerms, payoutStripeMonthlyMinor: rules.payoutStripeMonthlyMinor,
         payoutStripePerPayoutMinor: rules.payoutStripePerPayoutMinor, payoutStripeBps: rules.payoutStripeBps,
-        payoutBankFeeMinor: rules.payoutBankFeeMinor, brokerFeeBps: rules.brokerFeeBps, brokerFeeMinMinor: rules.brokerFeeMinMinor,
+        payoutBankFeeMinor: rules.payoutBankFeeMinor, bankFromMinor: rules.bankFromMinor, brokerFeeBps: rules.brokerFeeBps, brokerFeeMinMinor: rules.brokerFeeMinMinor,
+        brokerFeeTiers: rules.brokerFeeTiers, brokerFeePayer: rules.brokerFeePayer,
       },
       ...(await store.userView(owner)),
       titleOpen: titleOpen(),
@@ -190,8 +196,12 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       return json({ trade: await title.view(done.id, owner, reviewer) });
     }
     if (action === 'pay') {
+      exactly(input, ['statement'], ['method']);
+      return json(await needCollect().payNow(owner, recordId(input.statement), { method: input.method, ownerScope: await ownerScopeFor(owner) }));
+    }
+    if (action === 'pay.cancel') {
       exactly(input, ['statement']);
-      return json(await needCollect().payNow(owner, recordId(input.statement)));
+      return json({ result: summarize(await needCollect().cancelPay(owner, recordId(input.statement))) });
     }
     if (!reviewer) return json({ error: NOT_FOUND }, 404);
     switch (action) {

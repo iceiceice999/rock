@@ -179,19 +179,38 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       await call(`/v1/payment_intents/${idOf(input.paymentRef, 'pi_')}/confirm`, 'POST', { off_session: true }, `akira-confirm:${input.statementId}:${input.attempt}`);
     },
 
-    async payCheckout(input: { statementId: string; attempt: number; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string }) {
+    /**
+     * 今すぐ払う（Checkout）。bank が真の時は、銀行振込（顧客の残高への振込。task 217 の手順 11）。
+     * 振込は、決済会社の顧客が要る。カードの保存はしない。入金は、後から届く（通知と読み直しで決める）。
+     */
+    async payCheckout(input: { statementId: string; attempt: number; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
+      if (input.bank && !input.customer) throw new SkyPaymentError(CONFIG_ERROR, 503);
       const session = await call('/v1/checkout/sessions', 'POST', {
         mode: 'payment', ...(input.customer ? { customer: idOf(input.customer, 'cus_') } : {}), locale: 'ja',
         client_reference_id: input.statementId,
         line_items: [{ quantity: 1, price_data: { currency: 'jpy', unit_amount: input.amountMinor, product_data: { name: input.label.slice(0, 120) } } }],
+        ...(input.bank ? {
+          'payment_method_types[0]': 'customer_balance',
+          payment_method_options: { customer_balance: { funding_type: 'bank_transfer', bank_transfer: { type: 'jp_bank_transfer' } } },
+        } : {}),
         payment_intent_data: {
           metadata: { akira_statement: input.statementId, akira_realm: config.realm, akira_attempt: String(input.attempt) },
-          ...(input.save ? { setup_future_usage: 'off_session' } : {}),
+          ...(input.save && !input.bank ? { setup_future_usage: 'off_session' } : {}),
         },
         success_url: returnUrl(input.returnTo), cancel_url: returnUrl(input.returnTo),
       }, `akira-checkout:${input.statementId}:${input.attempt}`);
       checkLive(session);
       return { sessionRef: idOf(session.id, 'cs_'), url: checkoutUrl(session.url) };
+    },
+
+    /** 待っている振込を取り消す（本人の pay.cancel）。答えは、呼んだ側が readPayment で読み直して決める。 */
+    async cancelPayment(input: { paymentRef: string; statementId: string; attempt: number }) {
+      await call(`/v1/payment_intents/${idOf(input.paymentRef, 'pi_')}/cancel`, 'POST', {}, `akira-cancel:${input.statementId}:${input.attempt}`);
+    },
+
+    /** まだ払い方を選んでいない Checkout を閉じる（pay.cancel で、PaymentIntent がまだ無い時）。 */
+    async expireCheckout(input: { sessionRef: string; statementId: string; attempt: number }) {
+      await call(`/v1/checkout/sessions/${idOf(input.sessionRef, 'cs_')}/expire`, 'POST', {}, `akira-expire:${input.statementId}:${input.attempt}`);
     },
 
     async readPayment(paymentRef: string) {
