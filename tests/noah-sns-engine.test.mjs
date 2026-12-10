@@ -317,7 +317,7 @@ void test('同じ相手のほぼ同時の 2 つの出来事: 送信は 1 回（F
     const ids = { a: await store(f, comment({ id: 'a', actorId: 'same' }), '50000000-0000-4000-8000-00000000000a'), b: await store(f, comment({ id: 'b', actorId: 'same' }), '50000000-0000-4000-8000-00000000000b') };
     await Promise.all(order.map((key) => f.engine.process(ids[key])));
     assert.equal(sends(f), 1, order.join());
-    assert.deepEqual(f.events().map((e) => e.status).sort(), ['sent', 'skipped']);
+    assert.deepEqual(f.events().map((e) => e.status).sort((a, b) => a.localeCompare(b)), ['sent', 'skipped']);
     assert.equal(f.events().find((e) => e.status === 'skipped').skip_reason, 'actor');
   }
   // 1 日の上限も同じ: 上限 1 で、別の相手 3 人が同時でも 1 通。
