@@ -262,7 +262,9 @@ void test('読み取り: 工程の名前・hash・棚・目的・期間の形', 
   const many = Array.from({ length: 64 }, (_, i) => `step-${i}`);
   assert.notEqual(readLearningConsent(consent({ stepRefs: many })), null);
   assert.equal(readLearningConsent(consent({ stepRefs: [...many, 'step-64'] })), null);
-  assert.equal(readLearningConsent(consent({ stepRefs: new Array(1) })), null);
+  const holey = [];
+  holey.length = 1;
+  assert.equal(readLearningConsent(consent({ stepRefs: holey })), null);
 });
 
 void test('読み取り: 読んだ同意の工程の一覧は、元の配列と切り離される', () => {
@@ -302,12 +304,12 @@ void test('decideLearningAll: 読めない記録 2 件と同意 1 件を捨て�
 });
 
 void test('decideLearningAll: 10 万件を超える入力と、配列でない入力・おかしな今の時刻は NoahAgentError', () => {
-  const big = new Array(100_001).fill(0);
+  const big = Array.from({ length: 100_001 }, () => 0);
   assert.throws(() => decideLearningAll(big, [], NO_EXAMS, NOW), NoahAgentError);
   assert.throws(() => decideLearningAll([], big, NO_EXAMS, NOW), NoahAgentError);
   assert.throws(() => decideLearningAll('x', [], NO_EXAMS, NOW), NoahAgentError);
   assert.throws(() => decideLearningAll([], [], NO_EXAMS, -1), NoahAgentError);
-  const edge = decideLearningAll(new Array(100_000).fill(0), [], NO_EXAMS, NOW);
+  const edge = decideLearningAll(Array.from({ length: 100_000 }, () => 0), [], NO_EXAMS, NOW);
   assert.equal(edge.unreadableRecords, 100_000);
 });
 
@@ -319,7 +321,7 @@ void test('learningBatchDigest: 並びを替えても同じ値。辞書順・改
   const hashes = [sha('c'), sha('a'), sha('b')];
   const digest = await learningBatchDigest(hashes);
   assert.equal(digest, await learningBatchDigest([...hashes].reverse()));
-  assert.equal(digest, sha([...hashes].sort().join('\n')));
+  assert.equal(digest, sha([...hashes].sort((a, b) => a.localeCompare(b, 'en')).join('\n')));
   assert.match(digest, /^[0-9a-f]{64}$/);
   assert.notEqual(digest, await learningBatchDigest(hashes.slice(1)));
   assert.deepEqual(hashes, [sha('c'), sha('a'), sha('b')]); // 渡した配列を並べ替えない

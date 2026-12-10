@@ -133,8 +133,16 @@ function exactObject(value: unknown, keys: readonly string[]): Record<string, un
   }
   return value as Record<string, unknown>;
 }
+/** 制御文字（0〜31・127）を含むか。 */
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
 function fixedText(value: unknown, length: number): value is string {
-  return typeof value === 'string' && value.length === length && !/[\u0000-\u001f\u007f\s]/.test(value);
+  return typeof value === 'string' && value.length === length && !hasControl(value) && !/\s/.test(value);
 }
 function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -157,7 +165,7 @@ export function readLearningRecord(value: unknown): LearningRecord | null {
   if (typeof shelf !== 'string' || !(SHELVES as readonly string[]).includes(shelf)) return null;
   // 仕事の種類は、工程の名前と同じ形（小文字・数字・-）。形の違う種類は、除く種類と比べられないので捨てる。
   if (!stepRef(kind)) return null;
-  if (typeof evaluationVersion !== 'string' || evaluationVersion.length < 1 || evaluationVersion.length > EVE_LEARNING_LIMITS.evaluationVersion || /[\u0000-\u001f\u007f]/.test(evaluationVersion)) return null;
+  if (typeof evaluationVersion !== 'string' || evaluationVersion.length < 1 || evaluationVersion.length > EVE_LEARNING_LIMITS.evaluationVersion || hasControl(evaluationVersion)) return null;
   if (typeof acceptedByJev !== 'boolean' || typeof spiderComplete !== 'boolean' || typeof modelUnfiltered !== 'boolean') return null;
   if (!count(fixCount) || !count(reRequestCount) || !count(spiderFindings) || !count(completedAt)) return null;
   if (typeof textSha256 !== 'string' || !SHA256_HEX.test(textSha256)) return null;
@@ -253,7 +261,7 @@ export async function learningBatchDigest(textSha256s: readonly string[]): Promi
   for (const hash of textSha256s) {
     if (typeof hash !== 'string' || !SHA256_HEX.test(hash)) throw new NoahAgentError('本文の hash は、小文字の 16 進 64 文字です。');
   }
-  const sorted = [...textSha256s].sort();
+  const sorted = [...textSha256s].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i] === sorted[i - 1]) throw new NoahAgentError('束の中に、同じ本文の hash が 2 回あります。');
   }
