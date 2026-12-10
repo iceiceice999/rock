@@ -80,6 +80,10 @@ export type AkiraTradeRow = {
   facts: string | null; terms_version: string;
   state: 'offered' | 'agreed' | 'deposit_sent' | 'deposit_received' | 'fee_paid' | 'balance_sent' | 'balance_received' | 'done' | 'cancelled' | 'frozen';
   created_at: number; updated_at: number; closed_at: number | null; close_reason: string | null; frozen_from: string | null;
+  /** 売り場（task 222）から作った売り買いで、同意できる 1 人。NULL はだれでも（task 217 のまま）。 */
+  invited_owner_id?: string | null;
+  /** 引き継ぎの紙（task 222 の 2.3）。 */
+  handover?: string | null;
 };
 
 /** 仮の名義の間（task 217 の手順 5・task 221 の 3.4）。手付を受け取った後から、終わるか取りやめるまで。 */

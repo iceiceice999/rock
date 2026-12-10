@@ -1,0 +1,31 @@
+/**
+ * 名義の売り場の設定（codex/tasks/222 の最初の行）。アキラ決済の決めた値（docs/contracts/noah-akira-v1.rules.json）とは分けて持つ。
+ * 理由: 決めた値の表は、本人が決めた値を写した物で、試験がその数（27）を見ている。売り場の開け閉めは、本人の決めた値ではなく、作業票の設定のため。
+ *
+ * - 環境の値 NOAH_MARKET_RULES（JSON）で上書きする。無い時は、既定（全部、閉）。
+ * - 形が違う・知らない鍵がある時は、全部、閉にする（アキラ決済の設定の読み方と同じ考え方）。
+ * - marketOpen が真でも、アキラ決済の titleOpen が偽なら、売り場は閉じる（作業票 222 の最初の行）。その判定は入口で行う。
+ */
+export type NoahMarketRules = Readonly<{ marketOpen: boolean; invalid: boolean }>;
+
+/** 既定。2026-12-11 の作業票 222 のとおり、閉。開けるのは最後の PR（引き継ぎ書の手順 8）。 */
+export const NOAH_MARKET_DECIDED = Object.freeze({ marketOpen: false });
+
+const CLOSED: NoahMarketRules = Object.freeze({ marketOpen: false, invalid: true });
+const DECIDED: NoahMarketRules = Object.freeze({ ...NOAH_MARKET_DECIDED, invalid: false });
+
+export function parseNoahMarketRules(value: unknown): NoahMarketRules {
+  if (value === undefined || value === null || value === '') return DECIDED;
+  if (typeof value !== 'string') return CLOSED;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    return CLOSED;
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return CLOSED;
+  for (const [key, entry] of Object.entries(parsed)) {
+    if (!Object.hasOwn(NOAH_MARKET_DECIDED, key) || typeof entry !== 'boolean') return CLOSED;
+  }
+  return Object.freeze({ ...NOAH_MARKET_DECIDED, ...(parsed as Partial<typeof NOAH_MARKET_DECIDED>), invalid: false });
+}

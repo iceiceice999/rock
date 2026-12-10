@@ -35,7 +35,14 @@ function stable(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Database; now: () => number; uuid?: () => string; refund?: (lineId: string, actor: string) => Promise<unknown> }) {
+/** 売り場（task 222）が、申し出の時に足す物。紙の第 2 版の項目・同意できる 1 人・引き継ぎの紙。 */
+export type AkiraTitleOfferExtra = { sheet?: Record<string, unknown> | null; invite?: string | null; handover?: string | null };
+
+export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
+  db: D1Database; now: () => number; uuid?: () => string; refund?: (lineId: string, actor: string) => Promise<unknown>;
+  /** 売り場が開いている時だけ渡す。重要な事の紙の第 2 版の項目（task 222 の 2.3）。評価額・利回り・見込みは入れない。 */
+  sheet?: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null;
+}) {
   const { db } = deps;
   const rules = store.rules;
   const realm = store.realm;
@@ -125,7 +132,20 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     return load(trade.id);
   }
 
-  async function offer(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown }) {
+  /** 紙を作る。売り場が開いていれば、第 2 版の項目を足す。4,000 字を超える時は、月ごとの行を古い方から外す。 */
+  async function sheetFor(agentRef: string, priceMinor: number, feeMinor: number, payer: 'seller' | 'buyer') {
+    const base = await facts(agentRef, priceMinor, feeMinor, payer);
+    const extra = deps.sheet ? await deps.sheet(agentRef) : null;
+    const sheet: Record<string, unknown> & { months: unknown[] } = extra ? { ...base, facts_version: 2, ...extra } : base;
+    const monthly = extra && Array.isArray(sheet.monthsV2) ? sheet.monthsV2 as unknown[] : null;
+    while (stable(sheet).length > FACTS_MAX && (sheet.months.length || monthly?.length)) {
+      if (sheet.months.length) sheet.months.shift();
+      if (monthly?.length) monthly.shift();
+    }
+    return sheet;
+  }
+
+  async function offer(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown }, extra: AkiraTitleOfferExtra = {}) {
     if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
     const agentRef = akiraAgentRef(input.agentRef.trim());
     const priceMinor = akiraAmount(input.priceMinor);
@@ -136,16 +156,17 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     const feeMinor = akiraBrokerFeeTiered(priceMinor, rules.brokerFeeTiers, rules.brokerFeeMinMinor);
     if (feeMinor > FEE_MAX_MINOR) throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
     const payer = rules.brokerFeePayer;
-    const sheet = await facts(agentRef, priceMinor, feeMinor, payer);
-    while (stable(sheet).length > FACTS_MAX && sheet.months.length) sheet.months.shift();
+    if (extra.invite === ownerId) throw new NoahAgentError('自分の Agent は、買えません。', 409);
+    const sheet = await sheetFor(agentRef, priceMinor, feeMinor, payer);
     const text = stable(sheet);
     const id = uuid();
     const at = now();
     try {
       await run(
         `INSERT INTO noah_akira_trades (id, realm, agent_ref, seller_owner_id, buyer_owner_id, price_minor, deposit_minor, fee_minor, fee_payer,
-          facts_digest, facts, terms_version, state, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?)`,
+          facts_digest, facts, terms_version, state, created_at, updated_at, invited_owner_id, handover) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, ?, ?)`,
         id, realm, agentRef, ownerId, priceMinor, depositMinor, feeMinor, payer, await sha256(text), text, AKIRA_TITLE_TERMS, at, at,
+        extra.invite ?? null, extra.handover ?? null,
       );
     } catch {
       throw new NoahAgentError('この Agent には、進行中の売り買いがあります。', 409);
@@ -167,8 +188,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     const feeMinor = akiraBrokerFeeTiered(priceMinor, rules.brokerFeeTiers, rules.brokerFeeMinMinor);
     if (feeMinor > FEE_MAX_MINOR) throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
     const payer = rules.brokerFeePayer;
-    const sheet = await facts(agentRef, priceMinor, feeMinor, payer);
-    while (stable(sheet).length > FACTS_MAX && sheet.months.length) sheet.months.shift();
+    const sheet = await sheetFor(agentRef, priceMinor, feeMinor, payer);
     return { agentRef, priceMinor, depositMinor, feeMinor, feePayer: payer, facts: sheet, terms: AKIRA_TITLE_TERMS };
   }
 
@@ -182,6 +202,8 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
       case 'title.agree': {
         need(['buyer']);
         if (trade.state !== 'offered') throw new NoahAgentError(BAD_STATE, 409);
+        // 売り場から作った売り買いは、押した人・申し出た人だけが同意できる（task 222 の 2.4・2.5）。
+        if (trade.invited_owner_id && trade.invited_owner_id !== ownerId) throw new NoahAgentError('見つかりません。', 404);
         if (input.factsDigest !== trade.facts_digest) throw new NoahAgentError('内容が変わりました。もう一度確かめてください。', 409);
         if (input.terms !== trade.terms_version) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
         const changed = await run(
@@ -265,6 +287,8 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
   function next(trade: AkiraTradeRow, role: Actor | null): Action | null {
     const sellerPays = trade.fee_payer === 'seller';
     if (role === 'buyer') {
+      // 売り場から作った売り買いで、まだ同意していない人（招かれた人）。
+      if (trade.state === 'offered' && !trade.buyer_owner_id) return 'title.agree';
       if (trade.state === 'agreed' && trade.deposit_minor > 0) return 'title.deposit.sent';
       if (sellerPays ? trade.state === 'fee_paid' : (trade.state === 'deposit_received' || (trade.state === 'agreed' && trade.deposit_minor === 0))) return 'title.balance.sent';
     }
@@ -281,12 +305,14 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     const trade = await load(tradeId);
     const role = ownerId ? roleOf(trade, ownerId, reviewer) : null;
     if (!role && trade.state !== 'offered') throw new NoahAgentError('見つかりません。', 404);
+    if (!role && trade.invited_owner_id && trade.invited_owner_id !== ownerId) throw new NoahAgentError('見つかりません。', 404);
     if (!ownerId) throw new NoahAgentError('サインインしてください。', 401);
     const fee = trade.fee_line_id ? await one<{ state: string; statement_id: string | null }>('SELECT state, statement_id FROM noah_akira_lines WHERE id=?', trade.fee_line_id) : null;
     return {
       id: trade.id, agentRef: trade.agent_ref, priceMinor: trade.price_minor, depositMinor: trade.deposit_minor, feeMinor: trade.fee_minor,
       feePayer: trade.fee_payer, state: trade.state, frozenFrom: trade.frozen_from, role: role === 'operator' ? 'operator' : role,
       facts: trade.facts ? JSON.parse(trade.facts) as unknown : null, factsDigest: trade.facts_digest, terms: trade.terms_version,
+      handover: trade.handover ? JSON.parse(trade.handover) as unknown : null,
       feeState: fee?.state ?? null, feeStatementId: role === (trade.fee_payer === 'seller' ? 'seller' : 'buyer') ? fee?.statement_id ?? null : null,
       next: next(trade, role === 'operator' ? null : role),
       createdAt: trade.created_at,
@@ -295,7 +321,8 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
 
   async function mine(ownerId: string) {
     const trades = await all<AkiraTradeRow>(
-      'SELECT * FROM noah_akira_trades WHERE realm=? AND (seller_owner_id=? OR buyer_owner_id=?) ORDER BY created_at DESC LIMIT 20', realm, ownerId, ownerId,
+      'SELECT * FROM noah_akira_trades WHERE realm=? AND (seller_owner_id=? OR buyer_owner_id=? OR (invited_owner_id=? AND state IN (\'offered\', \'cancelled\'))) ORDER BY created_at DESC LIMIT 20',
+      realm, ownerId, ownerId, ownerId,
     );
     const titles = await all<{ agent_ref: string }>(
       `SELECT t.agent_ref FROM noah_akira_titles t WHERE t.realm=? AND t.owner_id=? AND t.effective_at = (

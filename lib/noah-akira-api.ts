@@ -16,6 +16,8 @@ import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
 import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
+import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
+import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import {
   AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
 } from './noah-akira-store.ts';
@@ -29,6 +31,10 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
   /** 決済会社（task 213）。鍵が無い・形が違う時は null（Stripe の操作は 409）。 */
   stripe?: AkiraStripe | null;
   teikibin?: AkiraTeikibinPort;
+  /** 売り場の設定（task 222。環境の値 NOAH_MARKET_RULES）。無い時は閉。 */
+  market?: NoahMarketRules;
+  /** Agent の外の記録（棚・遺伝子の記録・外の入金・会社が回すか）。無い時は、全部「満たさない」と読む。 */
+  agentFacts?: NoahAgentFactsPort | null;
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -36,7 +42,10 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 const NOT_FOUND = '見つかりません。';
 
 function failure(error: unknown) {
-  if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
+  if (error instanceof NoahAgentError) {
+    const checks = (error as { checks?: unknown }).checks;
+    return json(checks ? { error: error.message, checks } : { error: error.message }, error.status);
+  }
   if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。' }, 400);
   if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'サインインしてください。' }, 401);
   return json({ error: 'お金の記録を確認できません。少し待ってから再試行してください。' }, 503);
@@ -81,7 +90,17 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const enabled = () => deps.flags.open && !rules.invalid;
   const isOpen = async () => enabled() && (await store.ready());
   const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
-  const title = createNoahAkiraTitle(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined });
+  const marketRules = deps.market ?? parseNoahMarketRules(undefined);
+  // 売り場は、titleOpen と marketOpen の両方が真で、設定が正しく、表がある時だけ開く（task 222 の最初の行）。
+  const marketConfigured = () => rules.titleOpen && marketRules.marketOpen && !marketRules.invalid;
+  let marketSheet: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null = null;
+  const title = createNoahAkiraTitle(store, {
+    db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined,
+    sheet: marketConfigured() ? (agentRef) => (marketSheet ? marketSheet(agentRef) : Promise.resolve(null)) : null,
+  });
+  const market = createNoahTitleMarket(store, title, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null });
+  marketSheet = async (agentRef) => ((await market.ready()) ? market.sheet(agentRef) : null);
+  const marketOpen = async () => marketConfigured() && (await market.ready());
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });
   const lines = createNoahAkiraLines(store, { db: deps.db, now: () => deps.now(), teikibin: deps.teikibin ?? null });
   const titleOpen = () => rules.titleOpen;
@@ -92,7 +111,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
 
   async function read(url: URL, owner: string | null, reviewer: boolean) {
     const query = url.searchParams;
-    const operator = ['audit', 'ledger', 'statements', 'trades', 'payouts', 'export'].some(key => query.has(key));
+    const operator = ['audit', 'ledger', 'statements', 'trades', 'payouts', 'export', 'marketWatch'].some(key => query.has(key));
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (!(await store.ready())) return json({ open: false, ready: false });
@@ -103,11 +122,18 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       }
       if (query.has('ledger')) return json(await store.listMoves(query.get('ledger') ?? '', cursor(query.get('after'))));
       if (query.has('trades')) return json(await title.active(cursor(query.get('after'))));
+      if (query.has('marketWatch')) return (await market.ready()) ? json(await market.watch()) : json({ drops: [], shifts: [], overlaps: [] });
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
       return json({ month, statements: result.items.map(row => ({ ...akiraStatementView(row), ownerId: row.owner_id })), next: result.next });
     }
     const open = await isOpen();
+    // 売り場（task 222）。一覧と箱は、サインインしていない人も読める。閉の時は 404。
+    if (query.has('market') || query.has('marketBox')) {
+      if (!open || !(await marketOpen())) return json({ error: NOT_FOUND }, 404);
+      if (query.has('market')) return json(await market.market(query.get('market')));
+      return json({ ...(await market.box(query.get('marketBox'), owner)), ownerScope: owner ? await ownerScopeFor(owner) : null });
+    }
     if (!owner) return json({ open, signedIn: false });
     if (!open && !reviewer) return json({ open: false });
     if (!open && !(await store.ready())) return json({ open: false });
@@ -203,9 +229,20 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     if (typeof action === 'string' && action.startsWith('title.') && !['title.record', 'title.resolve'].includes(action) && !(reviewer && action === 'title.freeze' && !titleOpen())) {
       if (!titleOpen()) return json({ error: NOT_FOUND }, 404);
+      const marketAction = ['title.list', 'title.unlist', 'title.buy', 'title.want', 'title.want.cancel', 'title.want.accept', 'title.want.decline'].includes(action);
+      if (marketAction) return marketWrite(action, input, owner);
       if (action === 'title.offer') {
-        exactly(input, ['agentRef', 'priceMinor', 'depositMinor', 'terms']);
-        return json({ trade: await title.view((await title.offer(owner, input as { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown })).id, owner) });
+        // 売り場が開いている時は、売りに出せる条件を先に見る（task 222 の 2.2）。閉の間は、task 217 のまま、条件を見ない。
+        const withMarket = await marketOpen();
+        exactly(input, ['agentRef', 'priceMinor', 'depositMinor', 'terms'], withMarket ? ['handover'] : []);
+        if (withMarket) {
+          const check = await market.eligible(input.agentRef);
+          if (check.owner === owner && !check.ok) return json({ error: '売りに出せる条件に、まだ届いていません。', checks: check.checks }, 409);
+        }
+        const offered = await title.offer(owner, input as { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown },
+          withMarket && input.handover !== undefined ? { handover: noahHandover(input.handover) } : {});
+        if (withMarket) await market.close(offered.agent_ref, 'trade');
+        return json({ trade: await title.view(offered.id, owner) });
       }
       const allowed = ['title.agree', 'title.deposit.sent', 'title.deposit.received', 'title.balance.sent', 'title.balance.received', 'title.cancel', 'title.freeze'];
       if (!allowed.includes(action)) throw new NoahAgentError('対応しない操作です。');
@@ -345,6 +382,40 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         });
         return json({ entry: { id: entry.id, kind: entry.kind, reference: entry.reference, state: entry.state, totalMinor: entry.total_minor } });
       }
+      default:
+        throw new NoahAgentError('対応しない操作です。');
+    }
+  }
+
+  /** 売り場の操作（task 222 の 2.4・2.5）。閉の間は 404。 */
+  async function marketWrite(action: string, input: Record<string, unknown>, owner: string) {
+    if (!(await marketOpen())) return json({ error: NOT_FOUND }, 404);
+    switch (action) {
+      case 'title.list':
+        exactly(input, ['agentRef', 'mode', 'handover'], ['askMinor', 'depositMinor']);
+        return json({ box: await market.list(owner, input as Parameters<typeof market.list>[1]) });
+      case 'title.unlist':
+        exactly(input, ['agentRef']);
+        return json({ box: await market.unlist(owner, { agentRef: input.agentRef }) });
+      case 'title.buy': {
+        exactly(input, ['agentRef']);
+        const tradeId = await market.buy(owner, { agentRef: input.agentRef });
+        return json({ trade: await title.view(tradeId, owner) });
+      }
+      case 'title.want':
+        exactly(input, ['agentRef', 'priceMinor']);
+        return json({ box: await market.want(owner, { agentRef: input.agentRef, priceMinor: input.priceMinor }) });
+      case 'title.want.cancel':
+        exactly(input, ['want']);
+        return json({ box: await market.wantCancel(owner, { want: input.want }) });
+      case 'title.want.accept': {
+        exactly(input, ['want', 'depositMinor']);
+        const result = await market.wantAccept(owner, { want: input.want, depositMinor: input.depositMinor });
+        return json({ box: result.box, trade: result.tradeId ? await title.view(result.tradeId, owner) : null });
+      }
+      case 'title.want.decline':
+        exactly(input, ['want']);
+        return json({ box: (await market.wantDecline(owner, { want: input.want })).box });
       default:
         throw new NoahAgentError('対応しない操作です。');
     }

@@ -16,6 +16,7 @@
  * - cause: 'refund_sale' が、返金か、不審請求か（数を分けて数える）。
  */
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
+import { noahValuation } from './noah-agent-worth.ts';
 
 export type NoahTitleLine = {
   id: string;
@@ -133,4 +134,22 @@ export function noahTitleIncome(lines: readonly NoahTitleLine[], related: Readon
     result.topBuyerShare = Math.max(...per.values()) / total;
   }
   return result;
+}
+
+/**
+ * 評価額への、つなぎ方（task 222 の 2.1 の最後の決まり）。通信しない。
+ * 返すのは、売れる条件（中の数が 300 万円以上か）と、紙に出す「続いた月数」に要る 2 つだけ。
+ * 中の数（midYen）は、売れる条件の判定の中だけで使う。紙・一覧・一般の入口の返事には入れない（質問表の Q48 の答えの後のため）。
+ * 持ち主の手間の記録が無い時は null を渡す（0 を渡さない）。
+ */
+export function noahTitleValue(income: NoahTitleIncome, ownerMinutesPerMonth: number | null): { midYen: number | null; tenureMonths: number } {
+  if (!income.months.length) return { midYen: null, tenureMonths: 0 };
+  const excludedRelatedYen = income.months.slice(-12).reduce((total, month) => total + month.relatedYen, 0);
+  const valuation = noahValuation({
+    monthlyNetYen: income.months.map((month) => month.titleYen - month.upkeepYen),
+    topBuyerShare: income.topBuyerShare,
+    ownerMinutesPerMonth,
+    excludedRelatedYen,
+  });
+  return { midYen: valuation.ok ? valuation.midYen : null, tenureMonths: valuation.tenureMonths };
 }
