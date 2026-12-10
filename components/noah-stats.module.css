@@ -7,6 +7,7 @@
 .kpi strong { display:block; margin-top:6px; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
 .section { margin-top:34px; }
 .section h2 { margin:0 0 6px; font-size:19px; }
+.section h3 { margin:18px 0 6px; font-size:15px; }
 .section > p { margin:0 0 12px; color:var(--noah-theme-muted, #6b6b75); font-size:13px; line-height:1.6; max-width:70ch; }
 /* 表は、狭い幅では表の中だけ横に動かす（画面全体ははみ出さない）。 */
 .scroll { overflow-x:auto; border:1px solid var(--noah-theme-line, #ececef); border-radius:12px; background:var(--noah-theme-panel, #fff); }
