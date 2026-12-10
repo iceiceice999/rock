@@ -18,6 +18,10 @@
  * - 珍しさは、形質ごとの「出にくさ」を足した数（OpenRarity の情報量と同じ形）。お金の評価額とは別に出す。
  * - 評価額は、不動産の収益還元法と同じ形（純収益 ÷ 利回り）。実績の無い個体は、親の実績からの見込みを小さく数える（競走馬の血統の見方）。
  *   出すのは「試算」で、幅と根拠を必ず付ける。実際の値段は、売る人と買う人が決める。
+ * - 第 2 版（noah-worth/2。本人の指示 2026-12-10 21:13「ちゃんと資産になるような」「算定」、2026-12-11「改良してめちゃくちゃ詳細に考えて」。設計は docs/noah/agent-market.md）:
+ *   直近 3 か月の急な伸びは、その前の月の 2 倍までしか数えない。持ち主の手間は、記録がある時だけ、お金に直して引く。
+ *   今の半分以上を稼ぎ続けた月数が長いほど、年数の上限が伸びる（24 か月で 2.6 年、62 か月で 4.5 年）。売買の計算（手取り・利回り・元を取る月数）を足した。
+ *   第 1 版と同じ入力（24 か月までの記録・手間の記録なし・急な伸びなし）には、第 1 版と同じ答えを返す。
  *
  * 参考にした物: Pokémon の経験値と理論値、IMDb の重み付き評価、ウィルソンの下限（Evan Miller）、Amazon の売れ筋順位（最近の売上ほど重い）、
  * OpenRarity、不動産鑑定評価基準の収益還元法、Empire Flippers の年の倍率、BLUP（家畜の血統からの見込み）、Deflated Sharpe Ratio（試した数で割り引く考え方）。
@@ -26,7 +30,7 @@ import { noahCreatureSpecies } from './noah-creature-dex.ts';
 import type { NoahPhenotype } from './noah-creature.ts';
 import type { NoahGear } from './noah-creature-svg.ts';
 
-export const NOAH_WORTH_VERSION = 'noah-worth/1';
+export const NOAH_WORTH_VERSION = 'noah-worth/2';
 
 /** 式の中の数。全部、候補（決めるのは本人）。変える時は、docs/noah/agent-genome.md の表も直す。 */
 export const NOAH_WORTH_RULES = {
@@ -54,8 +58,15 @@ export const NOAH_WORTH_RULES = {
    * 評価額。inherit = 親の実績を子の見込みに数える割合。fullMonths = 自分の実績だけで見るようになる月数。
    * years = 基本の年数（純収益の何年ぶんか）。minYears〜maxYears = 年数の幅。swing・oneBuyer・decline = ゆれ・買い手の偏り・下がり方で、年数を減らす強さ。
    * steady = 長く安定した記録への上乗せ（月数・ゆれの上限・買い手の偏りの上限・足す年数）。spread = 幅（年数の上下・親からの見込みの上下）。
+   * spike = 急な伸びの抑え（記録が minMonths か月からあてる。直近 3 か月の平均を、その前の window か月までの平均の cap 倍までに抑える）。
+   * long = 長く続いた記録（steady の月数より後の 1 か月ごとに足す年数 perMonth、年数の一番上 maxYears、「続いた」と数える下限 floor ＝ 今の月の純収入の何割か）。
+   * laborYenPerHour = 持ち主の手間を、お金に直す時の 1 時間の値段。
    */
-  value: { inherit: 0.25, fullMonths: 12, years: 2.3, minYears: 1.1, maxYears: 2.6, swing: 0.5, oneBuyer: 0.5, decline: 0.5, steady: { months: 24, swing: 0.25, oneBuyer: 0.3, years: 0.3 }, spread: { years: 0.15, pedigree: 0.5 } },
+  value: {
+    inherit: 0.25, fullMonths: 12, years: 2.3, minYears: 1.1, maxYears: 2.6, swing: 0.5, oneBuyer: 0.5, decline: 0.5,
+    steady: { months: 24, swing: 0.25, oneBuyer: 0.3, years: 0.3 }, spread: { years: 0.15, pedigree: 0.5 },
+    spike: { minMonths: 6, window: 9, cap: 2 }, long: { perMonth: 0.05, maxYears: 4.5, floor: 0.5 }, laborYenPerHour: 1500,
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -359,8 +370,22 @@ export type NoahValuation = {
   years: number; yieldRate: number;
   /** 試算の評価額（下・中・上）。上から 2 けたに丸めた円。 */
   lowYen: number; midYen: number; highYen: number;
+  /** 今の月の純収入の半分以上を、直近から続けて稼いだ月数（長く続いた記録の上乗せに使う）。 */
+  tenureMonths: number;
+  /** 急な伸びとして数えなかった額（直近 3 か月の、1 か月あたり）。抑えていない時は 0。 */
+  spikeCutMonthlyYen: number;
+  /** 持ち主の手間を、お金に直して引いた額（1 か月あたり）。手間の記録が無い時は 0（引いていない）。 */
+  laborMonthlyYen: number;
   /** 根拠の文（画面にそのまま出せる）。 */
   notes: string[];
+};
+
+/** 評価額に足す、任意の記録。どれも、無い時は第 1 版と同じ答えになる。 */
+export type NoahValuationExtras = {
+  /** 持ち主の手間（1 か月あたりの分。直近 12 か月までの平均）。記録が無い時は null か、省く。 */
+  ownerMinutesPerMonth?: number | null;
+  /** 評価額の元から外した、関係者からの入金（直近 12 か月の合計、円）。根拠の文に出すだけ（monthlyNetYen は、もう外した後の数を渡す）。 */
+  excludedRelatedYen?: number;
 };
 
 /**
@@ -368,17 +393,36 @@ export type NoahValuation = {
  * - 純収益: 確かめられた月の純収入（直近 12 か月までの平均）。記録が短い間は、親の実績からの見込み（× inherit）と混ぜる。
  *   自分の実績を信じる重さは √（月数 ÷ 12）。12 か月で 1（保険の料率の決め方と同じ形）。
  * - 年数: 基本は 2.3 年。月ごとのゆれ・買い手の偏り・下がり方が大きいほど短い。長く安定した記録は少し長い。記録が短い間は、下限へ寄せる。
+ * - 急な伸び（第 2 版）: 記録が 6 か月からある時、直近 3 か月の平均が、その前の 9 か月までの平均の 2 倍を超えたら、2 倍までしか数えない。
+ *   売りに出す前に、入金を作って値を上げる事への守り。伸びが本物なら、3 か月たてば「その前の月」に入って、数えられる。
+ * - 持ち主の手間（第 2 版）: 記録がある時だけ、1 時間 1,500 円で引く（不動産の純収益が、管理の費用を引いた後の数である事と同じ）。
+ * - 長く続いた記録（第 2 版）: 今の月の純収入の半分以上を、直近から続けて稼いだ月数を数える。24 か月を超えた 1 か月ごとに 0.05 年を足す。一番上は 4.5 年。
  * pedigree は、親ごとの血の割合と、その親の見込み（月）。
+ * monthlyNetYen に何を渡すかは、呼ぶ側が決める。売買（名義の売り買い）では「名義に入った額 − 持ち主の費用」を渡す（docs/noah/agent-market.md の 3 章）。
  */
-export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuyerShare'>, pedigree: readonly { share: number; expectedMonthlyYen: number }[] = [], rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahValuation {
+export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuyerShare'> & NoahValuationExtras, pedigree: readonly { share: number; expectedMonthlyYen: number }[] = [], rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahValuation {
   const rule = rules.value;
-  const months = record.monthlyNetYen.length, recent = record.monthlyNetYen.slice(-12);
-  const own = mean(recent), swingYen = spreadOf(recent);
+  const months = record.monthlyNetYen.length;
+  // 急な伸びを抑える（直近 3 か月の平均を、その前の月の平均の cap 倍までに）。
+  let series: readonly number[] = record.monthlyNetYen, spikeCutMonthlyYen = 0;
+  if (months >= rule.spike.minMonths) {
+    const last = series.slice(-3), base = mean(series.slice(-3 - rule.spike.window, -3)), top = mean(last);
+    if (base > 0 && top > rule.spike.cap * base) {
+      const scale = (rule.spike.cap * base) / top;
+      series = [...series.slice(0, -3), ...last.map((value) => value * scale)];
+      spikeCutMonthlyYen = top - rule.spike.cap * base;
+    }
+  }
+  const recent = series.slice(-12);
+  // 持ち主の手間（記録がある時だけ引く。無い時は 0 円として引かず、根拠の文にも書かない。呼ぶ側が、紙に「記録なし」と出す）。
+  const minutes = record.ownerMinutesPerMonth;
+  const laborMonthlyYen = typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0 ? (minutes / 60) * rule.laborYenPerHour : 0;
+  const own = mean(recent) - laborMonthlyYen, swingYen = spreadOf(recent);
   const fromParents = Math.max(0, pedigree.reduce((sum, parent) => sum + parent.share * parent.expectedMonthlyYen, 0));
   const trust = Math.min(1, Math.sqrt(months / rule.fullMonths));
   const expected = trust * own + (1 - trust) * rule.inherit * fromParents;
   const basis: NoahValuation['basis'] = months > 0 && fromParents > 0 && trust < 1 ? 'mixed' : months > 0 ? 'record' : fromParents > 0 ? 'pedigree' : 'none';
-  const empty = { basis, months, ownMonthlyYen: own, pedigreeMonthlyYen: fromParents, expectedMonthlyYen: Math.max(0, expected), trust, years: 0, yieldRate: 0, lowYen: 0, midYen: 0, highYen: 0 };
+  const empty = { basis, months, ownMonthlyYen: own, pedigreeMonthlyYen: fromParents, expectedMonthlyYen: Math.max(0, expected), trust, years: 0, yieldRate: 0, lowYen: 0, midYen: 0, highYen: 0, tenureMonths: 0, spikeCutMonthlyYen, laborMonthlyYen };
   if (basis === 'none') return { ok: false, reason: '確かめられた入金の記録が無く、親の実績も無いので、試算できません。', ...empty, notes: [] };
   if (!(expected > 0)) return { ok: false, reason: '入金が費用を上回っていないので、試算の評価額は出しません。', ...empty, notes: [] };
 
@@ -387,10 +431,17 @@ export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuy
   // 買い手の内訳の記録が無い時は、買い手が 1 人の場合として数える（分からない危なさを、無い事にしない）。
   const buyerKnown = record.topBuyerShare !== null;
   const oneBuyer = buyerKnown ? clamp(record.topBuyerShare ?? 1, 0, 1) : 1;
-  const before = months >= 6 ? mean(record.monthlyNetYen.slice(-6, -3)) : 0, after = months >= 6 ? mean(record.monthlyNetYen.slice(-3)) : 0;
+  const before = months >= 6 ? mean(series.slice(-6, -3)) : 0, after = months >= 6 ? mean(series.slice(-3)) : 0;
   const decline = before > 0 && after < before ? Math.min(1, (before - after) / before) : 0;
-  const steady = months >= rule.steady.months && swing <= rule.steady.swing && oneBuyer <= rule.steady.oneBuyer && decline === 0 ? rule.steady.years : 0;
-  const proven = clamp(rule.years * (1 - rule.swing * swing) * (1 - rule.oneBuyer * oneBuyer) * (1 - rule.decline * decline) + steady, rule.minYears, rule.maxYears);
+  // 続いた月数: 直近から数えて、今の月の純収入（手間を引く前の平均）の floor 倍以上を稼いだ月が、何か月続いているか。
+  const level = mean(recent);
+  let tenureMonths = 0;
+  if (level > 0) for (let index = series.length - 1; index >= 0 && series[index]! >= rule.long.floor * level; index -= 1) tenureMonths += 1;
+  const steadyOn = tenureMonths >= rule.steady.months && swing <= rule.steady.swing && oneBuyer <= rule.steady.oneBuyer && decline === 0;
+  const extraMonths = steadyOn ? tenureMonths - rule.steady.months : 0;
+  const steady = steadyOn ? rule.steady.years + rule.long.perMonth * extraMonths : 0;
+  const ceiling = steadyOn ? Math.min(rule.long.maxYears, rule.maxYears + rule.long.perMonth * extraMonths) : rule.maxYears;
+  const proven = clamp(rule.years * (1 - rule.swing * swing) * (1 - rule.oneBuyer * oneBuyer) * (1 - rule.decline * decline) + steady, rule.minYears, ceiling);
   const years = rule.minYears + (proven - rule.minYears) * trust;
 
   // 幅: 月ごとのゆれから来る分と、親からの見込みの不確かさ。年数にも上下の幅を付ける。
@@ -399,12 +450,52 @@ export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuy
   const low = Math.max(0, expected - around) * 12 * years * (1 - rule.spread.years), high = (expected + around) * 12 * years * (1 + rule.spread.years);
   const notes = [
     months > 0 ? `自分の実績: 直近 ${recent.length} か月の、確かめられた入金 − 費用の平均は、月 ${yen(own)}（記録は ${months} か月）。` : '自分の実績: まだ無い。',
+    ...(spikeCutMonthlyYen > 0 ? [`急な伸び: 直近 3 か月の平均が、その前の月の平均の ${rule.spike.cap} 倍を超えたので、超えた分（月 ${yen(spikeCutMonthlyYen)}）は、まだ数えていない。3 か月続けば、数える。`] : []),
+    ...(laborMonthlyYen > 0 ? [`持ち主の手間: 月 ${Math.round(minutes ?? 0)} 分を、1 時間 ${yen(rule.laborYenPerHour)} で、月 ${yen(laborMonthlyYen)} として引いた。`] : []),
+    ...((record.excludedRelatedYen ?? 0) > 0 ? [`関係者からの入金: 直近 12 か月の ${yen(record.excludedRelatedYen ?? 0)} は、数えていない（持ち主・作った人・その関係者の支払い）。`] : []),
     ...(fromParents > 0 && trust < 1 ? [`親の実績からの見込み: 月 ${yen(fromParents)}（血の割合で平均）。その ${Math.round(rule.inherit * 100)} % だけを数える。`] : []),
     `自分の実績を信じる重さ: ${Math.round(trust * 100)} %（記録が ${rule.fullMonths} か月たまると 100 %）。合わせた見込みは、月 ${yen(expected)}。`,
-    `年数: ${Math.round(years * 100) / 100} 年（基本 ${rule.years} 年。月ごとのゆれ ${Math.round(swing * 100)} %・一番大きい買い手 ${buyerKnown ? `${Math.round(oneBuyer * 100)} %` : '記録なし（1 人として数える）'}・直近の下がり ${Math.round(decline * 100)} %${steady ? '・長く安定した記録の上乗せあり' : ''}）。利回りにすると、年 ${Math.round(100 / years)} %。`,
+    `年数: ${Math.round(years * 100) / 100} 年（基本 ${rule.years} 年。月ごとのゆれ ${Math.round(swing * 100)} %・一番大きい買い手 ${buyerKnown ? `${Math.round(oneBuyer * 100)} %` : '記録なし（1 人として数える）'}・直近の下がり ${Math.round(decline * 100)} %${steady ? `・今の半分以上を ${tenureMonths} か月続けた記録の上乗せ +${Math.round(steady * 100) / 100} 年` : ''}）。利回りにすると、年 ${Math.round(100 / years)} %。`,
     `試算の評価額 = 月の見込み × 12 × 年数 = ${yen(round2(mid))}（幅 ${yen(round2(low))} 〜 ${yen(round2(high))}）。実際の値段は、売る人と買う人が決める。`,
   ];
-  return { ok: true, reason: null, basis, months, ownMonthlyYen: own, pedigreeMonthlyYen: fromParents, expectedMonthlyYen: expected, trust, years, yieldRate: 1 / years, lowYen: round2(low), midYen: round2(mid), highYen: round2(high), notes };
+  return { ok: true, reason: null, basis, months, ownMonthlyYen: own, pedigreeMonthlyYen: fromParents, expectedMonthlyYen: expected, trust, years, yieldRate: 1 / years, lowYen: round2(low), midYen: round2(mid), highYen: round2(high), tenureMonths, spikeCutMonthlyYen, laborMonthlyYen, notes };
+}
+
+// ---------------------------------------------------------------------------
+// 売買の計算（手取り・利回り・元を取る月数）。お金は動かさない。数を出すだけ。
+// ---------------------------------------------------------------------------
+
+export type NoahDeal = {
+  /** 買い手が払う合計（値段 ＋ 買い手が払う手数料）と、売り手の手取り（値段 − 売り手が払う手数料）。 */
+  buyerPaysYen: number; sellerGetsYen: number;
+  /** 売り手の手取りは、今の月の純収入の何か月ぶんか（売らずに持てば、その月数で同じ額が入る）。月の純収入が 0 以下の時は null。 */
+  sellerMonths: number | null;
+  /** 買い手の、元を取る月数（買い手が払う合計 ÷ 月の純収入。今の入金が続いた時）。月の純収入が 0 以下の時は null。 */
+  paybackMonths: number | null;
+  /** 買い手の利回り（年）。表 = 費用を引く前の入金 ÷ 払う合計。実 = 純収入 ÷ 払う合計。月の入金が無い時は null。 */
+  grossYield: number | null; netYield: number | null;
+  /** 値段は、月の純収入の何年ぶんか。 */
+  years: number | null;
+};
+
+/**
+ * 売買の計算。値段と手数料と、月の入金から、売り手の手取りと、買い手の利回りを出す。
+ * feeYen と payer は、帳簿の決まり（アキラ決済の設定）から、呼ぶ側が渡す。この関数は、率を持たない。
+ * monthlyGrossYen は、費用を引く前の月の入金（名義に入った額）。monthlyNetYen は、費用と手間を引いた後（評価額の「月の見込み」）。
+ */
+export function noahDeal(input: { priceYen: number; feeYen: number; payer: 'seller' | 'buyer'; monthlyNetYen: number; monthlyGrossYen?: number }): NoahDeal {
+  const price = Math.max(0, input.priceYen), fee = Math.max(0, input.feeYen);
+  const buyerPaysYen = price + (input.payer === 'buyer' ? fee : 0), sellerGetsYen = Math.max(0, price - (input.payer === 'seller' ? fee : 0));
+  const net = input.monthlyNetYen, gross = input.monthlyGrossYen ?? input.monthlyNetYen;
+  const positive = net > 0 && buyerPaysYen > 0;
+  return {
+    buyerPaysYen, sellerGetsYen,
+    sellerMonths: net > 0 ? sellerGetsYen / net : null,
+    paybackMonths: positive ? buyerPaysYen / net : null,
+    grossYield: gross > 0 && buyerPaysYen > 0 ? (gross * 12) / buyerPaysYen : null,
+    netYield: positive ? (net * 12) / buyerPaysYen : null,
+    years: net > 0 ? price / (net * 12) : null,
+  };
 }
 
 // ---------------------------------------------------------------------------

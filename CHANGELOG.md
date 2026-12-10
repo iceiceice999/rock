@@ -1,4 +1,5 @@
 ## 2026-12-11
+- Agent の評価額と売買を作り直した（本人の指示「改良してめちゃくちゃ詳細に考えて」）。設計書 `docs/noah/agent-market.md` を足した: 評価額の元の数を「名義に入る額」にする、長く続いた記録は年数が 4.5 年まで伸びる、値を作る事への守り、手数料 16%・売り手が払う・手数料が先の順番、売れる条件、買った人が手入れの仕方を選ぶ、売り場、お金を賭けない予測リーグ。式は第 2 版（`lib/noah-agent-worth.ts`。第 1 版の検査 8 本は変えずに通り、第 2 版の検査 5 本を足した）。Codex の作業票 221〜224 と、弁護士への質問 Q51〜Q56 を足した。画面・お金・本番の D1 は、何も変えていない（`titleOpen` は偽のまま。[PR #255](https://github.com/iceiceice999/rock/pull/255)）。
 - 本人の一任（02:31「全部最適なことをやって」）を受けて、開いていた問いを Claude が決め、記録した（任された既定）。**実装は無い。** (1) SNS の拡張: 審査の条件を公式の文書で確かめ直し（Live が要る、コメントの知らせは Advanced Access）、外へ送る反応は「承認したルールの写しと同じ文だけ」にし、最初の一歩を [task 231](codex/tasks/231-noah-sns-first-step.md) にした。(2) 作業の 1 コマ: 音声メモ（12-10）から設計 [noah-work-panels.md](docs/services/noah-work-panels.md)・見本 3 つ・[task 232](codex/tasks/232-noah-work-panels.md) を作った。(3) 冷える道: 設計にはまだ入れず、最初の試しを [task 241](codex/tasks/241-eve-cooling-first-test.md) にした（[PR #254](https://github.com/iceiceice999/rock/pull/254)。#251・#252 の中身も入っている）。
 
 ## 2026-12-10
