@@ -1,0 +1,5 @@
+{
+ "schema": "noah-tool-plain-ja/1",
+ "source": "Claude（Opus）が 2026-12-11 に、掲載中の系列の道具の説明（data/noah-tool-summary-ja.json の summary と ja）と入力の定義（data/noah-tool-catalog.json）だけを読んで書いた、使う人に向けた名前・1 行・入れる物の言葉。決まった規則の確かめ（lib/noah-tool-plain-rules.ts）に通った物だけ。",
+ "series": {}
+}
