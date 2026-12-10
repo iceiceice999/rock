@@ -146,9 +146,11 @@ void test('a URL that names a conversation reopens it; an unsaved one reopens em
 
 void test('the shell moves without reloading, mounts the navigation feel once, and the market detail closes by going back', () => {
   const shell = source('components/noah-shell.tsx');
-  // 7f838813b から、「端末・接続」は操作の設定へ移り、メニューは管理の組からそれを除いて並べる。
-  assert.match(shell, /noahManagementGroups(?:\.filter\([^)]*\))?\.map/);
-  assert.match(shell, /<Link key=\{id\} href=\{href\} prefetch=\{false\}/);
+  // b4cfac72（2026-12-06）から、みんなの計算の入口を 1 つにまとめ、メニューは管理の組を並べない。
+  // メニューの行き先は、再読み込みしない Link のまま（まとめた並びと、古い並びの両方）。
+  assert.doesNotMatch(shell, /noahManagementGroups/);
+  assert.match(shell, /accountEditorialNavigation\.map\(/);
+  assert.match(shell, /<Link key=\{href\} href=\{href\} aria-current=/);
   assert.match(shell, /<Link key=\{href\} href=\{href\} prefetch=\{false\}/);
   assert.match(shell, /<Link href=\{base\} className=\{styles\.gridBrand\}/);
   assert.equal(shell.match(/<NoahNavigationFeel /g)?.length, 1);
@@ -212,7 +214,8 @@ void test('saving to a board shows the mark before the reply and puts it back wh
     button().props.onClick();
     sheet.render();
     assert.equal(button().props['aria-pressed'], true, 'the mark changes before the server answers');
-    assert.match(sheet.text(button()), /3 件/);
+    // 1e975e45（翻訳）から、件数は '{count}件' の文で出る（数と「件」の間に空白は無い）。
+    assert.match(sheet.text(button()), /3件/);
     assert.equal(button().props.disabled, false, 'the list does not grey out while saving');
     assert.equal(JSON.stringify(changes), JSON.stringify([['board-1']]));
     assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
@@ -220,11 +223,11 @@ void test('saving to a board shows the mark before the reply and puts it back wh
     await sheet.flush();
     if (outcome === 'ok') {
       assert.equal(button().props['aria-pressed'], true);
-      assert.match(sheet.text(button()), /3 件/);
+      assert.match(sheet.text(button()), /3件/);
       assert.doesNotMatch(sheet.text(), /保存できません/);
     } else {
       assert.equal(button().props['aria-pressed'], false, 'a failed save puts the mark back');
-      assert.match(sheet.text(button()), /2 件/);
+      assert.match(sheet.text(button()), /2件/);
       assert.match(sheet.text(), /保存できません/);
       assert.equal(JSON.stringify(changes), JSON.stringify([['board-1'], []]));
     }

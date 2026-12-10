@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import {
   candidate,
   createResaleJob,
@@ -504,6 +505,8 @@ void test('actual resale form disables manual search while paused and enables it
       'react/jsx-runtime': { jsx, jsxs: jsx },
       'next/link': { default: 'a' },
       './noah-resale.module.css': { default: new Proxy({}, { get: (_, key) => String(key) }) },
+      './noah-locale': japaneseNoahLocale,
+      '@/components/noah-locale': japaneseNoahLocale,
     };
     runInNewContext(code, { exports, require(name) { assert.ok(name in modules, name); return modules[name]; } });
     const all = nodes(exports.default());
