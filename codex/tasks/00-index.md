@@ -259,3 +259,7 @@
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
 
 | 240 | [240-eve-swarm-next.md](240-eve-swarm-next.md) | Eve の専門家の群れの次の段: 似た分野の振り分け・数学の差分の学習を長くした比較・Mac で 4bit の土台＋差分・`EVE_SWARM=1` の時だけのつなぎ込み（既定は閉じたまま） | 未着手 |
+| 241 | [241-eve-step-price-shelf.md](241-eve-step-price-shelf.md) | Eve のモデルの棚: 工程 1 件の値段の計算と、掲載の段を入れた選ぶ順（通信も保存もしない計算。設定は全部が既定で閉） | 未着手 |
+| 242 | [242-eve-learning-gate.md](242-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | 未着手 |
+| 243 | [243-noah-forecast-market.md](243-noah-forecast-market.md) | 予想の市場: 点で予想する（お金を賭けない。値付け・予想・答え合わせ・点の出入りの計算と、表の下書き） | 未着手 |
+| 244 | [244-eve-step-specialists.md](244-eve-step-specialists.md) | 最初の専門家 3 つ（抽出・分類・形を整える）: 公開のデータから問いを集め、学習し、測る。学習は、Higgsfield のつなぎ先を直してから | 未着手 |
