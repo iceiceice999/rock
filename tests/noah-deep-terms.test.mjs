@@ -124,6 +124,38 @@ void test('同じ言葉が別の所に普通の候補としてある時は、普
   assert.deepEqual(reading.terms.ja, ['少子化', '少子化対策']);
 });
 
+void test('助詞の前の 1 字は外さない。送りがなの前の 1 字だけを外す', () => {
+  assert.ok(words(read('マイナ保険証のトラブル', fake('マイ・ナ・保険・証・の・トラブル'))).includes('保険証'));
+  assert.deepEqual(read('保険証って何', fake('保険・証・って・何')).terms.ja, ['保険証']);
+  assert.deepEqual(read('東京都の合計特殊出生率', fake('東京・都・の・合計・特殊・出生率')).terms.ja, ['東京都', '合計特殊出生率']);
+  assert.deepEqual(read('最高裁が判断した', fake('最高・裁・が・判断・した')).terms.ja, ['最高裁', '判断']);
+  assert.deepEqual(read('税収上振れ', fake('税収・上・振・れ')).terms.ja, ['税収上'], '分かっている限界');
+  assert.deepEqual(read('賃金上がらない', fake('賃金・上・が・ら・ない')).terms.ja, ['賃金'], '「が」の後ろに「ら」の時は外す');
+  assert.deepEqual(read('賃金上がる', fake('賃金・上・が・る')).terms.ja, ['賃金']);
+  assert.deepEqual(read('年金減続く', fake('年金・減・続・く')).terms.ja, ['年金減'], '外すのは 1 回だけ（続けては外さない）');
+});
+
+void test('数字のすぐ後ろの、数える字を外す（偽の関数でも null でも）。漢数字の後ろでは外さない', () => {
+  const text = '給付金10万円を配る。2024年度予算、30代女性、月500円徴収、18歳選挙権、1人当たり';
+  const segmented = read(text, fake('給付・金・10・万・円・を・配る・。・2024・年度・予算・、・30・代・女性・、・月・500・円・徴収・、・18・歳・選挙・権・、・1・人当たり'));
+  assert.deepEqual(words(segmented), ['給付金', '予算', '女性', '徴収', '選挙権']);
+  const plain = words(read(text, null));
+  for (const good of ['給付金', '予算', '女性', '徴収', '選挙権']) assert.ok(plain.includes(good), good);
+  for (const bad of ['万円', '年度予算', '代女性', '円徴収', '歳選挙権', '人当']) assert.ok(!plain.includes(bad), bad);
+  assert.deepEqual(read('三権分立', null).terms.ja, ['三権分立']);
+  assert.deepEqual(read('三権分立', fake('三権・分立')).terms.ja, ['三権分立']);
+  assert.deepEqual(read('100年安心', null).terms.ja, ['安心']);
+  assert.deepEqual(read('10万円', null).candidates, [], '外した後に 2 字に足りなければ候補にしない');
+  assert.deepEqual(read('100年安心', fake('100・年・安心')).terms.ja, ['安心']);
+});
+
+void test('足した数えない言葉（政府・批判・反対、英語の is・to・according）は入らない。全部が大文字の WHO・IT・US は入る', () => {
+  assert.deepEqual(read('政府の方針に批判と反対が集まる', null).candidates, []);
+  assert.deepEqual(read('it is to according who us', null).candidates, []);
+  assert.deepEqual(read('WHO IT US AI who it us', null).terms.latin, ['WHO', 'IT', 'US', 'AI']);
+  assert.deepEqual(read('WHOのパンデミック条約', null).terms, { ja: ['パンデミック', '条約'], latin: ['WHO'] });
+});
+
 void test('部分の候補は、noahDeepPick で自動では選ばれない。added に入れた時だけ選ばれる', () => {
   const { candidates } = read('少子化対策', fake('少子化・対策'));
   assert.deepEqual(noahDeepPick(candidates).ja, ['少子化対策']);
@@ -201,6 +233,9 @@ void test('本物の Intl.Segmenter を使う（Node にある時だけ。端末
   assert.match(noahDeepRead('賃上げを求める声が広がっている', { segment }).terms.ja[0] ?? '', /^賃上/u);
   assert.deepEqual(noahDeepRead('少子化対策の財源として、消費税を上げるべきだ', { segment }).terms.ja, ['少子化対策', '財源', '消費税']);
   assert.deepEqual(noahDeepRead('少子化対策の財源として、消費税を上げるべきだ').terms.ja, ['少子化対策', '財源', '消費税'], 'segment を渡さなければ端末の関数');
+  const texts = noahDeepRead('マイナ保険証のトラブルが5年間で3割増えた。2024年度予算', { segment }).candidates.map((c) => c.text);
+  assert.ok(texts.includes('保険証') && texts.includes('予算'), texts.join(','));
+  assert.ok(!texts.includes('年間') && !texts.includes('年度予算'), texts.join(','));
 });
 
 void test('とても長い文でも、2,000 字の所までだけ読む', () => {

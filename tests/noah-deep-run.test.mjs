@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  NOAH_DEEP_BODY_MAX, NOAH_DEEP_CACHE_MAX, NOAH_DEEP_CACHE_MS, NOAH_DEEP_TIMEOUT_MS, noahDeepResultProblems, noahDeepRunner,
+  NOAH_DEEP_BODY_MAX, NOAH_DEEP_CACHE_MAX, NOAH_DEEP_CACHE_MS, NOAH_DEEP_TIMEOUT_MS, noahDeepResultProblems, noahDeepRunner, noahDeepSleep,
 } from '../lib/noah-deep-run.ts';
 import { NOAH_DEEP_CONNECTORS } from '../lib/noah-deep-connectors.ts';
 
@@ -61,11 +61,17 @@ void test('知らない場所の id・接続口の無い場所・言葉が空の
   assert.deepEqual(await runner.ask('cinii', JA('少子化')), { place: 'cinii', state: 'failed', reason: 'blocked' });
   assert.deepEqual(await runner.ask('__proto__', JA('少子化')), { place: '__proto__', state: 'failed', reason: 'blocked' });
   assert.deepEqual(await runner.ask(null, JA('少子化')), { place: '', state: 'failed', reason: 'blocked' });
-  assert.deepEqual(await runner.ask('kokkai', EN('birth')), { place: 'kokkai', state: 'failed', reason: 'blocked' }, '日本語の場所に英語だけ');
-  assert.deepEqual(await runner.ask('pubmed', JA('少子化')), { place: 'pubmed', state: 'failed', reason: 'blocked' });
+  assert.deepEqual(await runner.ask('pubmed', JA('少子化')), { place: 'pubmed', state: 'failed', reason: 'blocked' }, '英語の場所に日本語だけ');
   assert.deepEqual(await runner.ask('kokkai', null), { place: 'kokkai', state: 'failed', reason: 'blocked' });
   assert.deepEqual(await runner.ask('kokkai', { ja: 'x', latin: 3 }), { place: 'kokkai', state: 'failed', reason: 'blocked' });
   assert.equal(state.calls.length, 0);
+});
+
+void test('日本語の場所に英語の言葉だけでも、英語の言葉でたずねる（「AI」「WHO」のような略語のため）', async () => {
+  const { env, state } = fakeEnv({ answer: () => json(fixture('kokkai-empty.json')) });
+  assert.deepEqual(await noahDeepRunner(env).ask('kokkai', EN('AI')), { place: 'kokkai', state: 'empty', used: ['AI'], narrowed: false });
+  assert.equal(state.calls.length, 1);
+  assert.equal(new URL(state.calls[0].url).searchParams.get('any'), 'AI');
 });
 
 void test('fetch に渡す設定: GET・redirect error・credentials omit・referrerPolicy no-referrer・mode cors。ヘッダーは Accept だけ', async () => {
@@ -256,4 +262,20 @@ void test('noahDeepResultProblems: 正しい結果は 0 件。場所の id・url
   assert.ok(noahDeepResultProblems({ place: 'arxiv', state: 'failed', reason: 'boom' }).length);
   assert.ok(noahDeepResultProblems({ place: 'arxiv', state: 'done' }).length);
   for (const bad of [null, 'x', [], 1]) assert.deepEqual(noahDeepResultProblems(bad), ['結果の形が違います。']);
+});
+
+void test('noahDeepSleep: 何もしなければ ms の後に終わる。途中で止めると、すぐ断る。初めから止まっている signal は、すぐ断る。たずね役に渡しても 8 秒の時計が残らない', async () => {
+  const started = Date.now();
+  await noahDeepSleep(5);
+  assert.ok(Date.now() - started >= 4, '5 ミリ秒の後に終わる');
+  const controller = new AbortController();
+  const long = noahDeepSleep(60_000, controller.signal);
+  controller.abort();
+  await assert.rejects(long, Error);
+  const stopped = new AbortController();
+  stopped.abort();
+  await assert.rejects(noahDeepSleep(60_000, stopped.signal), Error);
+  // 本物の待ちで 1 回たずねて、すぐ終える。8 秒の時計が残っていれば、試験は 8 秒待ってから終わる。
+  const runner = noahDeepRunner({ fetch: async () => json(fixture('kokkai-speech.json')), now: Date.now, sleep: noahDeepSleep });
+  assert.equal((await runner.ask('kokkai', JA('少子化'))).state, 'found');
 });

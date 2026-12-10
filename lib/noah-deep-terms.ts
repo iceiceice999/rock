@@ -70,6 +70,10 @@ export const NOAH_DEEP_STOP_JA: readonly string[] = Object.freeze([
   '日本', '今日', '明日', '昨日', '今年', '去年', '来年', '最近', '年々', '本当', '自分', '人間', '世界', '問題', '場合', '必要', '可能', '以上', '以下',
   '時間', '情報', '結果', '理由', '意味', '方法', '関係', '状況', '全部', '一部', '一番', '普通', '簡単', '大事', '大変', '最高', '最悪', '絶対', '意見',
   '記事', '投稿', '動画', '画像', '写真', '拡散', '話題', '速報', '衝撃', '悲報', '朗報', '草', '笑',
+  '政府', '国民', '発表', '判明', '指摘', '懸念', '議論', '検討', '方針', '対応', '影響', '現在', '今後', '今回', '事実', '真実', '実際', '当然',
+  '結局', '無理', '未満', '以内', '以降', '以前', '程度', '前後', 'ニュース', 'ツイート', 'マジ', 'デマ',
+  // 立場の言葉。立場の言葉で探すと、片方の立場の資料だけが集まるので、話題の言葉だけで探す。
+  '賛成', '反対', '支持', '擁護', '批判',
 ]);
 
 /** 数えない英語の言葉（NOAH_DEEP_STOP_LATIN。小文字で比べる）。 */
@@ -77,6 +81,10 @@ export const NOAH_DEEP_STOP_LATIN: readonly string[] = Object.freeze([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were', 'you', 'your', 'not', 'but', 'have', 'has', 'had', 'will', 'can', 'its',
   "it's", 'they', 'them', 'their', 'what', 'when', 'where', 'which', 'who', 'how', 'why', 'about', 'into', 'than', 'then', 'there', 'here', 'just',
   'more', 'most', 'some', 'any', 'all', 'our', 'out', 'over', 'also', 'been', 'being', 'http', 'https', 'www', 'com', 'jp', 'org', 'net', 'html',
+  'is', 'to', 'of', 'in', 'on', 'at', 'by', 'as', 'an', 'or', 'if', 'it', 'be', 'do', 'no', 'so', 'we', 'he', 'she', 'his', 'her', 'him', 'my', 'me',
+  'us', 'am', 'would', 'could', 'should', 'does', 'did', 'these', 'those', 'such', 'very', 'only', 'other', 'may', 'might', 'must', 'shall', 'each',
+  'both', 'between', 'after', 'before', 'under', 'because', 'while', 'during', 'without', 'within', 'against', 'through', 'up', 'down', 'off', 'too',
+  'own', 'same', 'few', 'nor', 'yet', 'via', 'per', 'according',
 ]);
 
 /** 1 字で語になりにくく、前の語に付く字（「少子」＋「化」→「少子化」）。 */
@@ -168,7 +176,6 @@ type JaWords = { runs: HanRun[]; mixed: { text: string; at: number }[] };
 
 const HAN_ONLY = /^[\p{Script=Han}々]+$/u;
 const HAN_CHAR = /[\p{Script=Han}々]/gu;
-const HIRAGANA = /^\p{Script=Hiragana}/u;
 /** かな混じりの語か。漢字で始まり、漢字が 2 字以上、ひらがなを含み、ほかの字を含まない、3〜10 字（「賃上げ」「子育て」「見直し」）。 */
 const isMixed = (word: string) =>
   /^[\p{Script=Han}々][\p{Script=Han}々\p{Script=Hiragana}]+$/u.test(word) && /\p{Script=Hiragana}/u.test(word)
@@ -179,47 +186,76 @@ const OKURIGANA = new Set('るくいってたられめけきちりみびぎん�
 /** 「が」の後ろにこれが来る時も、送りがなの始まり（「上がる」「下がり」「広がって」）。 */
 const AFTER_GA = new Set('るりっられろ');
 
+/** 数字だけの語か（0〜9 で始まり、数字と . , だけ）。 */
+const NUMBER_WORD = /^[0-9][0-9.,]*$/u;
+/** 数字のすぐ後ろに付いて、数を数える字（「10万円」「2024年度」「30代」）。数字の後ろでは、言葉の頭から外す。 */
+const COUNTER_CHARS = new Set('万億兆千百十円年月日時分秒人件個本枚回歳才代割倍台点度間前後目位号条項名社校票週世紀期次類種級等型生');
+/** 数える字だけでできた語か。 */
+const countersOnly = (word: string) => Array.from(word).every((char) => COUNTER_CHARS.has(char));
+
+/** 送りがなの語か（ひらがな 1 字で、送りがなの始まりの字）。 */
+const okuriganaWord = (word: string | undefined) => word !== undefined && size(word) === 1 && OKURIGANA.has(word);
+
 /**
  * 5. 分ける関数が使える時: 文の全体を語に分け、漢字の語が続く所を並びにし、かな混じりの語を取る。
- * 並びの最後の語が漢字 1 字で、後ろに付く字でなく、すぐ後ろがひらがなの時は、その 1 字を外す（動詞の頭の字のため）。
+ *  - 並びの最後の語が漢字 1 字で、後ろに付く字でなく、すぐ後ろの語が送りがなの時は、その 1 字を外す（動詞の頭の字のため）。
+ *    送りがな ＝ ひらがな 1 字の送りがなの始まりの語、または「が」の後ろに「るりっられろ」の 1 字の語。
+ *    助詞（「の」「って」など）の前では外さない（「保険証の」「最高裁が判断」）。外すのは 1 回だけ。
+ *  - 並びのすぐ前の語が数字の時は、並びの頭から、数える字だけの語を外す（「2024」「年度」「予算」→「予算」）。
+ *    かな混じりの語も、すぐ前の語が数字で頭の字が数える字なら、候補にしない（「1」「人当たり」）。
  */
-function jaWordsSegmented(body: string, parts: readonly string[]): JaWords {
+function jaWordsSegmented(parts: readonly string[]): JaWords {
   const runs: HanRun[] = [];
   const mixed: { text: string; at: number }[] = [];
   let current: { text: string; at: number }[] = [];
-  const close = (end: number) => {
+  let before: string | undefined;
+  const close = (index: number) => {
     const words = current;
     current = [];
+    const next = parts[index];
     const last = words[words.length - 1];
-    if (last && size(last.text) === 1 && !SUFFIX_CHARS.has(last.text) && HIRAGANA.test(body.slice(end))) words.pop();
+    const verb = okuriganaWord(next) || (next === 'が' && size(parts[index + 1] ?? '') === 1 && AFTER_GA.has(parts[index + 1] ?? ''));
+    if (last && size(last.text) === 1 && !SUFFIX_CHARS.has(last.text) && verb) words.pop();
+    if (before !== undefined && NUMBER_WORD.test(before)) while (words.length && countersOnly(words[0].text)) words.shift();
     if (words.length) runs.push({ text: words.map((word) => word.text).join(''), at: words[0].at, words });
   };
   let at = 0;
-  for (const part of parts) {
-    if (HAN_ONLY.test(part)) current.push({ text: part, at });
-    else {
-      if (current.length) close(at);
-      if (isMixed(part)) mixed.push({ text: part, at });
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index];
+    if (HAN_ONLY.test(part)) {
+      if (!current.length) before = parts[index - 1];
+      current.push({ text: part, at });
+    } else {
+      if (current.length) close(index);
+      const afterNumber = index > 0 && NUMBER_WORD.test(parts[index - 1]) && COUNTER_CHARS.has(Array.from(part)[0]);
+      if (isMixed(part) && !afterNumber) mixed.push({ text: part, at });
     }
     at += part.length;
   }
-  if (current.length) close(at);
+  if (current.length) close(parts.length);
   return { runs, mixed };
 }
 
 /**
- * 5. 分ける関数が使えない時: 漢字が 2 字以上続く所を並びにする。並びが 3 字以上で、すぐ後ろが送りがなの始まりなら、最後の 1 字を外す
- * （「人口減少続く」→「人口減少」）。かな混じりの語と部分の候補は作らない。
+ * 5. 分ける関数が使えない時: 漢字が 2 字以上続く所を並びにする。
+ *  - 並びのすぐ前の字が数字（0〜9）なら、先に、並びの頭から数える字を 1 字ずつ外す（「2024年度予算」→「予算」）。
+ *  - その後、並びが 3 字以上で、すぐ後ろが送りがなの始まりなら、最後の 1 字を外す（「人口減少続く」→「人口減少」）。
+ *  - 外した後に 2 字に足りない並びは、候補にしない。かな混じりの語と部分の候補は作らない。
  */
 function jaWordsPlain(body: string): JaWords {
   const runs: HanRun[] = [];
   for (const match of body.matchAll(/[\p{Script=Han}々]{2,}/gu)) {
-    const chars = Array.from(match[0]);
-    const after = body.slice((match.index ?? 0) + match[0].length);
+    const start = match.index ?? 0;
+    let chars = Array.from(match[0]);
+    let at = start;
+    if (/[0-9]$/u.test(body.slice(0, start))) {
+      while (chars.length && COUNTER_CHARS.has(chars[0])) { at += chars[0].length; chars = chars.slice(1); }
+    }
+    const after = body.slice(start + match[0].length);
     const [next, second] = Array.from(after.slice(0, 2));
     const verb = next !== undefined && (OKURIGANA.has(next) || (next === 'が' && second !== undefined && AFTER_GA.has(second)));
-    const text = chars.length >= 3 && verb ? chars.slice(0, -1).join('') : match[0];
-    runs.push({ text, at: match.index ?? 0, words: null });
+    if (chars.length >= 3 && verb) chars = chars.slice(0, -1);
+    if (chars.length >= 2) runs.push({ text: chars.join(''), at, words: null });
   }
   return { runs, mixed: [] };
 }
@@ -261,8 +297,10 @@ function joinWordsWithSuffix(words: readonly { text: string; at: number }[]): { 
 
 /** 候補にしてよい日本語の語か（2〜40 字・ひらがなだけでない・数えない言葉でない）。 */
 const jaWordOk = (word: string) => size(word) >= 2 && size(word) <= NOAH_DEEP_TERM_MAX && !hiraganaOnly(word) && !STOP_JA.has(word);
-/** 候補にしてよい英語の語か（2〜40 字・数えない言葉でない）。 */
-const latinWordOk = (word: string) => size(word) >= 2 && size(word) <= NOAH_DEEP_TERM_MAX && !STOP_LATIN.has(keyOf(word));
+/** 候補にしてよい英語の語か（2〜40 字・数えない言葉でない。ただし全部が大文字の語は通す）。 */
+/** 全部が大文字の語（WHO・IT・US）。略語なので、数えない言葉に当たっても候補にする。 */
+const ACRONYM = /^[A-Z][A-Z0-9-]+$/u;
+const latinWordOk = (word: string) => size(word) >= 2 && size(word) <= NOAH_DEEP_TERM_MAX && (ACRONYM.test(word) || !STOP_LATIN.has(keyOf(word)));
 
 /** 引用符の中の英語の句（英字で始まる語を、空白 1 つずつでつないだ物）。 */
 const LATIN_PHRASE = /^[A-Za-z][A-Za-z0-9]*(?:[-+.'][A-Za-z0-9]+)*(?: [A-Za-z0-9]+(?:[-+.'][A-Za-z0-9]+)*)*$/u;
@@ -307,7 +345,7 @@ export function noahDeepRead(raw: unknown, options: { segment?: NoahDeepSegment 
   }
   // 5. 日本語の語（漢字の並びと、かな混じりの語）。分ける関数には、文の全体を渡す。
   const segments = segment && body ? segmentSafely(segment, body) : null;
-  const ja = segments ? jaWordsSegmented(body, segments) : jaWordsPlain(body);
+  const ja = segments ? jaWordsSegmented(segments) : jaWordsPlain(body);
   for (const word of ja.mixed) if (jaWordOk(word.text)) add(word.text, 'ja', word.at, false);
   for (const run of ja.runs) {
     const { whole, parts: pieces } = runCandidates(run);

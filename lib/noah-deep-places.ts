@@ -212,18 +212,32 @@ export function noahDeepPlace(id: unknown): NoahDeepPlace | null {
 const cleanList = (value: unknown): string[] =>
   (Array.isArray(value) ? value : []).filter(noahDeepTermOk).map((word) => word.normalize('NFKC').trim());
 
+/** 日本語の場所へ送る言葉の数。 */
+const JA_PLACE_WORDS = 3;
+/** 英語の場所へ送る言葉の数。 */
+const EN_PLACE_WORDS = 4;
+
 /**
  * その場所に送る言葉の配列（画面も、たずね役も使う）。
- *  - 英語の場所: 英語の言葉だけ。
- *  - 日本語の場所で direct: 日本語の言葉だけ（日本語の場所に英語だけを送らない）。
- *  - 日本語の場所で、ほかの届き方: 日本語の言葉。無ければ英語の言葉。
+ *  - 日本語の場所: 日本語の言葉に続けて英語の言葉を足し、合わせて 3 つまで（同じ言葉は、大文字小文字を比べずに 1 回）。
+ *    日本語の文の中の英字は「AI」「WHO」のように、名前や略語である事が多いため。
+ *  - 英語の場所: 英語の言葉だけ（4 つまで）。日本語の言葉は送らない。
  */
 export function noahDeepQuery(place: NoahDeepPlace, terms: NoahDeepTerms | null | undefined): string[] {
   const ja = cleanList(terms?.ja);
   const latin = cleanList(terms?.latin);
-  if (place.lang === 'en') return latin;
-  if (place.reach === 'direct') return ja;
-  return ja.length ? ja : latin;
+  const words = place?.lang === 'en' ? latin : [...ja, ...latin];
+  const max = place?.lang === 'en' ? EN_PLACE_WORDS : JA_PLACE_WORDS;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const word of words) {
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(word);
+    if (out.length >= max) break;
+  }
+  return out;
 }
 
 /**
@@ -246,6 +260,7 @@ export function noahDeepPlan(terms: NoahDeepTerms | null | undefined, options: {
     .sort((a, b) => rank(a.place.kind) - rank(b.place.kind) || a.index - b.index)
     .map(({ place }) => {
       if (place.reach === 'guide') return { place, action: 'guide' as const, doorUrl: null };
+      // direct・extension・door とも、「送る言葉があるか」で分ける。
       const hasWords = noahDeepQuery(place, terms).length > 0;
       const doorUrl = noahDeepDoorUrl(place, terms);
       let action: NoahDeepAction = 'needs-terms';

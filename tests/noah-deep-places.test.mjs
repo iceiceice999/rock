@@ -65,7 +65,7 @@ void test('noahDeepPlan: 日本語だけ・英語だけ・両方・どちらも�
   for (const extension of [true, false]) {
     assert.deepEqual(actions(BOTH, extension), { 'egov-law': 'ask', kokkai: 'ask', pubmed: 'ask', crossref: 'ask', arxiv: extension ? 'ask-extension' : 'door', ...doors('door'), ...guide });
     assert.deepEqual(actions(JA, extension), { 'egov-law': 'ask', kokkai: 'ask', pubmed: 'needs-terms', crossref: 'needs-terms', arxiv: 'needs-terms', ...doors('door'), ...guide });
-    assert.deepEqual(actions(EN, extension), { 'egov-law': 'needs-terms', kokkai: 'needs-terms', pubmed: 'ask', crossref: 'ask', arxiv: extension ? 'ask-extension' : 'door', ...doors('door'), ...guide }, '日本語の door の場所は英語で開く');
+    assert.deepEqual(actions(EN, extension), { 'egov-law': 'ask', kokkai: 'ask', pubmed: 'ask', crossref: 'ask', arxiv: extension ? 'ask-extension' : 'door', ...doors('door'), ...guide }, '英語だけの時、日本語の direct の場所は英語の言葉でたずねる');
     assert.deepEqual(actions(NONE, extension), { 'egov-law': 'needs-terms', kokkai: 'needs-terms', pubmed: 'needs-terms', crossref: 'needs-terms', arxiv: 'needs-terms', ...doors('needs-terms'), ...guide });
   }
   assert.deepEqual(actions(null, true), actions(NONE, true), '変な型は言葉が無い扱い');
@@ -96,12 +96,19 @@ void test('noahDeepDoorUrl: 日本語と空白と & を含む言葉が、正し�
   assert.equal(noahDeepDoorUrl({ ...ndl, door: 'https://x.jp/?q={q}' }, { ja: ['$&'], latin: [] }), 'https://x.jp/?q=%24%26', '置き換えの特別な字も、そのまま');
 });
 
-void test('noahDeepQuery: direct の日本語の場所は日本語だけ、英語の場所は英語だけ、ほかの日本語の場所は日本語が無ければ英語', () => {
-  assert.deepEqual(noahDeepQuery(noahDeepPlace('kokkai'), BOTH), ['少子化', '財源']);
-  assert.deepEqual(noahDeepQuery(noahDeepPlace('kokkai'), EN), []);
+void test('noahDeepQuery: 日本語の場所は、日本語の言葉に続けて英語の言葉（合わせて 3 つまで・同じ言葉は 1 回）。英語の場所は英語だけ（4 つまで）', () => {
+  const kokkai = noahDeepPlace('kokkai');
+  const pubmed = noahDeepPlace('pubmed');
+  assert.deepEqual(noahDeepQuery(kokkai, BOTH), ['少子化', '財源', 'birth rate']);
+  assert.deepEqual(noahDeepQuery(kokkai, { ja: ['規制'], latin: ['AI'] }), ['規制', 'AI'], '「AIの規制」で AI も送る');
+  assert.deepEqual(noahDeepQuery(kokkai, { ja: ['少子化', '財源', '消費税'], latin: ['AI'] }), ['少子化', '財源', '消費税'], '日本語の言葉が 3 つある時は、英語の言葉は入らない');
+  assert.deepEqual(noahDeepQuery(kokkai, { ja: [], latin: ['AI', 'WHO', 'NHK', 'GLP-1'] }), ['AI', 'WHO', 'NHK'], '英語だけの時は、英語の言葉を 3 つまで');
+  assert.deepEqual(noahDeepQuery(noahDeepPlace('cinii'), { ja: ['AI'], latin: ['ai', 'GPU'] }), ['AI', 'GPU'], '同じ言葉は、大文字小文字を比べずに 1 回');
+  assert.deepEqual(noahDeepQuery(pubmed, { ja: ['少子化'], latin: ['a1', 'b2', 'c3', 'd4', 'e5'] }), ['a1', 'b2', 'c3', 'd4'], '英語の場所は 4 つまで');
+  assert.deepEqual(noahDeepQuery(pubmed, JA), [], '英語の場所に、日本語の言葉は送らない');
   assert.deepEqual(noahDeepQuery(noahDeepPlace('crossref'), BOTH), ['birth rate', 'Japan']);
-  assert.deepEqual(noahDeepQuery(noahDeepPlace('cinii'), EN), ['fertility']);
   assert.deepEqual(noahDeepQuery(noahDeepPlace('cinii'), { ja: [' 少子化 ', 'a\nb', 'あ'.repeat(41)], latin: [] }), ['少子化'], '言葉は確かめてそろえる');
+  assert.deepEqual(noahDeepQuery(kokkai, null), []);
 });
 
 void test('noahDeepPlaceProblems: 形の違う場所を見つける', () => {

@@ -66,6 +66,18 @@ export type NoahDeepRunner = {
   wayback(pageUrl: string): Promise<{ url: string; date: string } | null>;
 };
 
+/**
+ * 画面と拡張が NoahDeepEnv の sleep に渡す待ち。signal が止められたら、時計を片付けて、すぐ断る
+ * （通信が先に終わった時に、8 秒の時計を残さないため）。
+ */
+export function noahDeepSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) { reject(new Error('待ちを止めました。')); return; }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('待ちを止めました。')); }, { once: true });
+  });
+}
+
 /** たずね役の中だけで使う失敗。理由だけを持つ（言葉や URL を持たない）。 */
 class Failure extends Error {
   reason: NoahDeepFailure;
