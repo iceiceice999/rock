@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 287,
+    "tableCount": 291,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 210,
+    "tableCount": 214,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -136,6 +136,10 @@
       "noah_runner_devices",
       "noah_shelf_daily",
       "noah_shelf_seen",
+      "noah_sns_accounts",
+      "noah_sns_events",
+      "noah_sns_model_usage",
+      "noah_sns_rules",
       "noah_teikibin_contributions",
       "noah_teikibin_corrections",
       "noah_teikibin_entries",
@@ -237,8 +241,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 52,
-    "latestMigration": "0071_noah_teikibin_consents.sql",
+    "migrationCount": 53,
+    "latestMigration": "0073_noah_sns.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -363,6 +367,10 @@
           "noah_runner_devices",
           "noah_shelf_daily",
           "noah_shelf_seen",
+          "noah_sns_accounts",
+          "noah_sns_events",
+          "noah_sns_model_usage",
+          "noah_sns_rules",
           "noah_teikibin_contributions",
           "noah_teikibin_corrections",
           "noah_teikibin_entries",
@@ -436,7 +444,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 139
+        "tableCount": 143
       },
       {
         "id": "marketplace",
@@ -625,6 +633,10 @@
         "noah_runner_devices",
         "noah_shelf_daily",
         "noah_shelf_seen",
+        "noah_sns_accounts",
+        "noah_sns_events",
+        "noah_sns_model_usage",
+        "noah_sns_rules",
         "noah_teikibin_contributions",
         "noah_teikibin_corrections",
         "noah_teikibin_entries",
@@ -720,8 +732,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0071_noah_teikibin_consents.sql",
-      "tableCount": 210,
+      "expectedAppliedThrough": "0073_noah_sns.sql",
+      "tableCount": 214,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
