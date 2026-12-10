@@ -6,7 +6,6 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraMonthOf } from './noah-akira.ts';
-import { noahDeal } from './noah-agent-worth.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
 
 /** 売り買いの同意の文の版。 */
@@ -83,7 +82,11 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     const since = await one<{ effective_at: number }>(
       'SELECT effective_at FROM noah_akira_titles WHERE realm=? AND agent_ref=? ORDER BY effective_at DESC LIMIT 1', realm, agentRef,
     );
-    const deal = noahDeal({ priceYen: priceMinor, feeYen: feeMinor, payer, monthlyNetYen: 0 });
+    // 売り手の手取りと、買い手が払う合計（noahDeal と同じ式。評価額の file を、売り買いの側から読まないため）。
+    const deal = {
+      buyerPaysYen: priceMinor + (payer === 'buyer' ? feeMinor : 0),
+      sellerGetsYen: Math.max(0, priceMinor - (payer === 'seller' ? feeMinor : 0)),
+    };
     return {
       agentRef,
       months: months.reverse().map(row => ({ month: row.month, creatorShareMinor: Number(row.share) })),
