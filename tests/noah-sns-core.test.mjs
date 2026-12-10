@@ -31,7 +31,7 @@ void test('ルールの確かめ: 正しいルールは通り、範囲の外・�
   no({ ...baseSpec(), extra: 1 }, /^spec$/);
   no(baseSpec({ name: '' }), /name/);
   no(baseSpec({ name: 'a'.repeat(41) }), /name/);
-  no(baseSpec({ name: '名前‮逆' }), /name/);
+  no(baseSpec({ name: '名前\u202e逆' }), /name/);
   no(baseSpec({ trigger: { kinds: [], posts: 'all' } }), /kinds/);
   no(baseSpec({ trigger: { kinds: ['mail'], posts: 'all' } }), /kinds/); // つなぎ役が受けられない
   no(baseSpec({ trigger: { kinds: ['comment'], posts: Array.from({ length: 21 }, (_, i) => `m${i}`) } }), /posts/);
@@ -118,7 +118,7 @@ void test('決めた文が順に回り、{name} が入る。名前の @ と URL 
   assert.ok(!evil.includes('@') && !evil.includes('evil') && !evil.includes('http'), evil);
   assert.equal(renderNoahSnsFixed(spec, 'reply', 0, event({ actorName: '' })), 'DM を送りました。');
   assert.equal(noahSnsSafeName('a'.repeat(40)).length, 30);
-  assert.equal(noahSnsSafeName('x\u0000y‮z'), 'xyz');
+  assert.equal(noahSnsSafeName('x\u0000y\u202ez'), 'xyz');
 });
 
 void test('リンクらしい物を全部見つける', () => {

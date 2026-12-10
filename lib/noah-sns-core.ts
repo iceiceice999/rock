@@ -196,8 +196,10 @@ export const NOAH_SNS_NEVER: readonly string[] = [
 // ---------------------------------------------------------------------------
 
 /** 制御文字と、向きを変える見えない文字（なりすましの文に使われる）。改行は文の欄でだけ許す。 */
-const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿]/u;
-const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤⁦-⁩﻿]/gu;
+/* eslint-disable no-control-regex -- 受け取った文・ルールの文の制御文字と、向きを変える見えない文字を断る。 */
+const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/u;
+const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
+/* eslint-enable no-control-regex */
 export const noahSnsChars = (text: string) => Array.from(text).length;
 export const noahSnsBytes = (text: string) => new TextEncoder().encode(text).byteLength;
 /** 比べる時の形: NFKC・小文字・空白なし。 */
@@ -500,7 +502,7 @@ export const ruleSnapshot = (rule: Pick<NoahSnsRule, 'provider' | 'accountId' | 
 export const ruleSnapshotSha256 = (rule: Pick<NoahSnsRule, 'provider' | 'accountId' | 'spec'>) => sha256Hex(ruleSnapshot(rule));
 
 export type NoahSnsOutgoing = { provider: NoahSnsProvider; accountId: string; targetRef: string; action: NoahSnsSendAction; text: string };
-const refuse = (status = 409): never => { throw new NoahAgentError('ルールを確かめて、もう一度動かしてください。', status); };
+function refuse(status = 409): never { throw new NoahAgentError('ルールを確かめて、もう一度動かしてください。', status); }
 /**
  * 送る直前の確かめ。全部が合う時だけ通る。合わなければ NoahAgentError（409。従量のつなぎ役は 422）。
  * 承認するのはルール（本人の 12-11 の決定）。1 通の文ではない。送る道は、必ずこの関数を通す。
