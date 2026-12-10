@@ -1,6 +1,6 @@
 # 引き継ぎ書 — Noah の改善（3 つの段）を、最後まで仕上げる
 
-2026-12-11 04:50（日本時間）に書いた。書いたのは Claude（Fable）。読むのは、この作業の会話を一度も見ていない Claude（Opus）。
+2026-12-11 04:50（日本時間）に書いた。05:20 に、段 2 の最後の担当（保存先で止めない）が終わった事と、その見直しの結果を書き足した。書いたのは Claude（Fable）。読むのは、この作業の会話を一度も見ていない Claude（Opus）。
 
 この 1 枚と、ここから指す 3 本の設計書だけで、残りを最後まで進められるように書いてある。分からない時は、推測せずに、5 章の「先に決めてある判断」を見る。そこにも無ければ、7 章の質問に足して、ノエルさんに聞く。
 
@@ -13,7 +13,7 @@
 | 段 | 中身 | 設計書 | 実装 | main |
 | --- | --- | --- | --- | --- |
 | 1「見た瞬間を直す」 | 表紙の題名、購入テスト、0 件の画面、困りごとの見本、暗い背景、呼び名、使い方、ホームの数 | [仕様書 250](spec-250-first-look.md) | 全部できて、1 本の枝にまとめてある | まだ。**残りは、検査の記録の作り直し・main の取り込み・確かめ・PR・マージ** |
-| 2「最初の成果まで」 | 小さな Agent と先頭の 30 枚、保存先で止めない、詳細を人の言葉に | [仕様書 251](spec-251-first-result.md) | 4 つの担当のうち 3 つが済み（一覧の先頭と道具の言葉は、段 2 の枝に入っている。詳細は、別の枝に push してあり、まだ取り込んでいない）。1 つ（保存先で止めない）は作っている途中 | まだ |
+| 2「最初の成果まで」 | 小さな Agent と先頭の 30 枚、保存先で止めない、詳細を人の言葉に | [仕様書 251](spec-251-first-result.md) | 4 つの担当が、全部済んだ（05:20 に書き足した）。一覧の先頭と道具の言葉は、段 2 の枝に入っている。詳細（担当 G）と、保存先で止めない（担当 F）は、それぞれ別の枝に push してあり、**段 2 の枝へ、まだ取り込んでいない** | まだ |
 | 3「探す・見つけてもらう」 | 点で並べる検索、サーバー側で描く、`/llms.txt`、軽くする | [仕様書 252](spec-252-find-and-be-found.md) | コードは未着手。検索の言葉のデータ（3,720 件分）は書いてある | まだ |
 
 - **次にする事**: 4 章の手順を、上から順に。
@@ -109,6 +109,7 @@ Claude が足して決めた事（同じ行に記録済み）:
 | `claude/noah-first-look-20261211` | 段 1 の全部と、この引き継ぎ書 | 実装とまとめは済み。PR は、まだ作っていない |
 | `claude/noah-first-result-20261211` | 段 2。段 1 の枝を取り込んだ上に、設計書 251・先頭の 30 枚・道具の言葉のデータ・担当 E（一覧の先頭）が入っている | 担当 F・G の分が、まだ入っていない |
 | `claude/noah-first-result-wp-g` | 段 2 の担当 G（詳細を人の言葉に）の変更だけ。段 2 の枝の、少し前の所から分かれている | 済み。**段 2 の枝へ、まだ取り込んでいない**（4.3 の手順 2） |
+| `claude/noah-first-result-wp-f` | 段 2 の担当 F（保存先で止めない・待つ間はカードの形）の変更だけ。コミットは `7a8439fa`。段 2 の枝の、少し前の所（`89fb36ee`）から分かれている | 済み。**段 2 の枝へ、まだ取り込んでいない**（4.3 の手順 2） |
 | `claude/noah-find-20261211` | 段 3。段 2 の枝の上に、設計書 252・作業票 252・つなぎ目の仮の部品・検索の言葉のデータが入っている | コードは未着手 |
 
 - 枝どうしの関係: 段 1 → 段 2 → 段 3 の順に、前の枝を取り込んでいる。**PR は、段 1 から順に出して、順に main へ入れる。** 前の段が main に入った後、次の枝に main を取り込むと、PR に出る差分が、その段の分だけになる。
@@ -132,17 +133,18 @@ Claude が足して決めた事（同じ行に記録済み）:
 
 | 物 | 場所 | 新しい会話で要る時 |
 | --- | --- | --- |
-| 段 2 の担当 F（保存先で止めない）の、作っている途中の変更 | `/home/claude/wt/f`（枝 `claude/noah-first-result-wp-f`） | 4.3 の「新しい会話で始める時」を見る |
+| 段 2 の担当 F が、開発サーバーで確かめた時の写真と script（変更そのものは、枝に push 済み） | `/tmp/claude-0/s/526911486087/scratchpad/stage2/f/`（`phone-skeleton.png`・`pc-skeleton.png`・`phone-retry.png`・`check.mjs`・`check-pages.mjs`・`check-retry.mjs`） | 要らない。取り込んだ後に、付録 A の script で、もう一度見る（4.3 の手順 3） |
 | 本番から読んだ見本（一覧の 1 頁目・2 頁目・「献立」の 0 件・組み合わせの一覧） | `/tmp/claude-0/s/526911486087/scratchpad/stage1/*.json` | 付録 A の `curl` で、もう一度読む |
 | 本番の一覧 4,414 件の写し | `/tmp/claude-0/s/526911486087/scratchpad/prod/noah-all.json` | 要らない（検索の言葉のデータは、枝に入っている） |
 | 変える前の main の写し（試験を比べる用） | `/home/claude/wt/main` | `git worktree add --detach <場所> origin/main` で作り直す |
 
-**同じ会話のまま、モデルを Opus に切り替えて続けるのが、いちばん失う物が少ない**（担当 F の結果が、そのまま届く）。
+コードと文書は、全部 GitHub に push してある。**同じ会話のまま Opus に切り替えても、新しい会話の Opus に渡しても、失う物は無い。** 同じ会話で続けると、上の表の見本と、試験を比べる用の写しを、作り直さずに使える。それだけの違い。
 
 ### 3.4 動いている作業・待っている物
 
-- 担当 F（Opus。保存先で止めない）が、この会話の中で動いている。終わると、報告が届く。**止めなくてよい。** 担当 G は終わった（報告の要点と、残った事は 4.3 の手順 2）。
-- 待っている物は、ほかに無い。
+- **動いている作業は、無い。待っている物も、無い。**（2026-12-11 05:20）
+- 担当 F（保存先で止めない）は終わった。Fable が報告を読み、変更をコミットして push した（枝 `claude/noah-first-result-wp-f`、`7a8439fa`）。Fable の見直しの結果と、取り込んだ後に入れる直しは、4.3 の手順 2 の 7〜10。
+- 担当 G（詳細）も終わっている（4.3 の手順 2 の 4〜6）。
 
 ## 4. 残りの作業（上から順に）
 
@@ -190,18 +192,38 @@ Claude が足して決めた事（同じ行に記録済み）:
 
 枝: `claude/noah-first-result-20261211`（作業場所は `/home/claude/wt/s2`）。設計は [仕様書 251](spec-251-first-result.md)。
 
-1. **担当 F の報告を受け取る。**（同じ会話で続けている時）報告が届いたら、報告を読み、下の「見直しの点」で差分を見る（`git -C /home/claude/wt/f diff`。大きいので、ファイルごとに `| cut -c1-240`）。直す所があれば、同じ担当に続きを頼む（届いた報告に返事を送る）か、小さければ自分で直す。よければ、`/home/claude/wt/f` で `git add -A && git commit`（作者は 1.3）。
-   - **新しい会話で始める時**: F の変更は無い。仕様書 251 の 2 章を、付録 B の型で、Opus の担当に頼み直す。作業用の写しは `git worktree add /home/claude/wt/f -b claude/noah-first-result-wp-f origin/claude/noah-first-result-20261211` で作り、`node_modules` をつなぐ。頼む文には、「前の担当 E から引き継いだ事」として、次を書く: (1) `components/noah-pin-home.tsx` の `key` は `lang` を含む（「学ぶ」の頁の時は含まない）。(2) `lib/noah-agent-directory-api.ts` の並べる順は、選ぶ → 小さな Agent を分ける → おすすめ順 → 小さな Agent を置く → 先頭の列（`ja` でホームの既定の時）→ 動画を前に（`ja` 以外の時）→ 購入テストを 1 枚目に（審査者の時）。`fingerprint` は、`lang` がある時だけ印に入る。足す「登録なしの人として数えた指紋」は、同じ式で、`owner` だけを `null` にした物。(3) 小さな Agent のカード（`card.instant`）には、保存と「表示しない」が無い。(4) 日本語のホームでは、カードに `homeVideo` の印が付かない。
+1. **担当 F の変更は、もう枝にある。頼み直さない。** F は終わり、Fable が報告を読んで、コミットして push した（`origin/claude/noah-first-result-wp-f`、`7a8439fa`。24 ファイル）。新しい会話で始める時は、`git fetch origin 'refs/heads/claude/noah-first-*:refs/remotes/origin/claude/noah-first-*'` で、この枝を手元に持ってくる。手順 2 へ進む。
+   - **万一、この枝が GitHub に無い時だけ**（`git ls-remote origin claude/noah-first-result-wp-f` が空）: 仕様書 251 の 2 章を、付録 B の型で、Opus の担当に頼み直す。作業用の写しは `git worktree add /home/claude/wt/f -b claude/noah-first-result-wp-f origin/claude/noah-first-result-20261211` で作り、`node_modules` をつなぐ。頼む文には、「前の担当 E から引き継いだ事」として、次を書く: (1) `components/noah-pin-home.tsx` の `key` は `lang` を含む（「学ぶ」の頁の時は含まない）。(2) `lib/noah-agent-directory-api.ts` の並べる順は、選ぶ → 小さな Agent を分ける → おすすめ順 → 小さな Agent を置く → 先頭の列（`ja` でホームの既定の時）→ 動画を前に（`ja` 以外の時）→ 購入テストを 1 枚目に（審査者の時）。`fingerprint` は、`lang` がある時だけ印に入る。足す「登録なしの人として数えた指紋」は、同じ式で、`owner` だけを `null` にした物。(3) 小さな Agent のカード（`card.instant`）には、保存と「表示しない」が無い。(4) 日本語のホームでは、カードに `homeVideo` の印が付かない。
 2. **段 2 の枝に、順に取り込む。** 作業場所は `/home/claude/wt/s2`（無ければ `git worktree add /home/claude/wt/s2 claude/noah-first-result-20261211`）。
    1. 段 1 の枝: `git merge claude/noah-first-look-20261211`（段 1 の後の直しと、この引き継ぎ書が入る）。
    2. 担当 G: `git merge --no-ff origin/claude/noah-first-result-wp-g`。G が変えたのは、詳細の部品（`components/noah-detail-plain.tsx`・`noah-ready-detail.tsx`・`noah-detail-template.tsx`・`noah-agent-explanation.tsx`・`noah-guided-detail.tsx`・`noah-usage-guide.tsx`・`noah-discovery-detail.tsx` と CSS 2 つ）、lib（`noah-detail-plain.ts`・`noah-steps.ts`・`noah-explanation-source.ts`・新規 3 つ・辞書）、試験（新規 3 本と、期待を直した 4 本）。E の変更とは、ファイルが重ならない。
-   3. 担当 F: `git merge --no-ff claude/noah-first-result-wp-f`（手順 1 でコミットした後）。
+   3. 担当 F: `git merge --no-ff origin/claude/noah-first-result-wp-f`。F が変えたのは、門（`components/noah-browser-access.tsx`・`lib/noah-browser-start.ts`・新しい `lib/noah-open-pages.ts`）、殻（`components/noah-shell.tsx`・`noah-account-menu.tsx`・`noah-trial-entry.tsx`）、ホーム（`components/noah-pin-home.tsx`・`noah-pin-grid.tsx`）、一覧の API（`lib/noah-agent-directory-api.ts`）、待つ間の画面（`components/noah-loading.tsx` と CSS）、本人が要る読み込みを待たせた 3 つの部品（`components/noah-companion-tutorial.tsx`・`noah-store-guide.tsx`・`noah-agent-feedback.tsx`）、`scripts/noah-prod-check.mjs`、試験（新しい 4 本と、直した 4 本）、試験の台。**Fable が、作業フォルダを変えない試し方（`git merge-tree --write-tree`）で、1 → 2 → 3 の順に取り込んでみた。3 つとも、ぶつかる所は無かった（2026-12-11 05:20。段 2 の枝が `9ea49cf1` の時）。** F と G は、同じファイルを 1 つもさわっていない。F は、担当 E と同じファイル（`noah-pin-home.tsx`・`noah-pin-grid.tsx`・`noah-agent-directory-api.ts`）をさわっているが、E の変更の上で作ってある。後で main を取り込んで、ここがぶつかった時は、F の側を土台にして、main の側の差分だけを足す。
    4. **G の後に、まとめる人が入れる直し（Fable が決めた）**:
       - `components/noah-project-detail.tsx`: Noah の中で頼めない Agent の 1 行（「Noah の中では、まだ頼めません。配布元で使えます。」）と 2 つの操作を、画面につなぐ。G は骨組み（`unavailable` という引数）まで作ったが、実際に「登録に必要な情報が不足しています」を出しているこのファイルは、G の持ち場の外だった。`NoahGuidedDetail` に、`unavailable={!training && detail.connection.kind === 'setup' ? { sourceHref: card.external ? card.href : null, eveHref: engineeringEveHref('create', locale) } : undefined}` を渡す（`engineeringEveHref` は `@/lib/noah-engineering-eve`。変数の名前は、ファイルを読んで合わせる）。試験を 1 つ足す（頼めない Agent の詳細で、名前のすぐ下にこの 1 行があり、Eve へのリンクの URL に、Agent の名前が入っていない）。画面の試験の台が `@/lib/noah-engineering-eve` を知らなければ、台に足す。
       - `components/noah-detail-fallback.tsx`: 使い方の札「入力・操作・出力」を、G が直した `components/noah-detail-plain.tsx` と同じやり方で「1・2・3」にする（同じ画面の言葉を、2 通りにしない）。その後、「入力」「操作」「出力」の鍵を、ほかで使っていなければ、辞書から消す。使っていれば、残す。
       - `components/noah-discovery-detail.tsx` は、どこからも読まれていない部品だと分かった。**消さない**（消すのは、頼まれていない）。そのまま置く。
    5. G の報告で、Fable が「このままでよい」と決めた、設計書と違う所: 外側の「操作の流れと道具」は開いたまま（中に、仕事の一覧・「切る」・共有がある）で、その中の「この Agent でできる事」だけを「開発者向けの定義」としてたたむ。Eve へのリンクの言葉は、今の画面の言葉。「この例で試す」は、入れる欄が 1 つで、値が文字の見本だけに出す（55 件のうち 47 件）。「返った物」の語は、表の `expect`（正規表現）が、ただの語の並びの時だけ出す。
    6. 変える前から落ちていて、**直さない**試験: `tests/noah-back-navigation.test.mjs` の 2 つ、`tests/noah-ready-ui.test.mjs` の 2 つ（「保存」と「切る」の順）、`tests/noah-detail-plain.test.mjs` の 1 つ（「安全のために」の順）。`tests/eve-chat-ui.test.mjs` は、時々落ちる（1 つだけで 3 回流して、通る回があれば、時々落ちる物として PR の本文に書く）。main で数え直した時に、これらが main で通るようになっていたら（PR #261 などで直った）、こちらの枝でも通るように、原因を調べて直す。
+   7. **F の報告で、Fable が「このままでよい」と決めた、設計書と違う所（4 つ）**:
+      - 続きの頁が 409（一覧が更新された）で、本人が変わっていた時は、前の本人の印が無くても、自動で最初から読み直す。409 は、API が「登録なしの並びと同じなら続ける」をもう試して、並びが違うと分かった後だから、読み直すのが正しい。
+      - 「表示しない」を押して、保存先を待った後も本人の印が無い時（登録なしのまま）は、今のとおり、空の印で送る。
+      - Noah の門（`components/noah-browser-access.tsx`）の外で使われる所（`useNoahBrowserReady()` の既定値が `true` の所）では、保存先を待たない。門が無いと、待ちを解く人がいないため。
+      - トラのごほうびの読み込み（`tiger-reward?device=`）を、保存先ができてからにした（設計書に無い直し）。本人が無い時に呼ぶと 204 が返り、端末の札を消してしまうため。正しい直し。
+   8. **F の後に、まとめる人が入れる直し（Fable が決めた。3 つ）**:
+      - **スマホで初めて開いた人の、画面のずれを無くす。** 今は、一覧が来ると、格子の先頭に「はじめての方へ」のカードが 2 列分で入り、本物のカードが、灰色の枠より約 360px 下にずれる。直し方: `components/noah-pin-home.tsx` で、使い方のカードを出す条件（今は `lead` を作る式の中の `showFirstJobs && !searchQuery && !source && !topic && howto.show`）を、1 つの変数にする。スマホの並び（`NoahDeck` の `end` の中）で、一覧を待っている間（`!current`）、この条件が真なら、灰色の枠（`<NoahLoading … variant="cards"/>`）の**前に**、同じ使い方のカードを、灰色の枠（`components/noah-loading.tsx`）と同じ格子の `<ul>`（class は `components/noah-agent-pin.module.css` の `grid`。属性は `data-agent-pin-grid="list"` と `data-mobile-home-grid=""`）で包んで出す。中身は、今の `lead` と同じ `<li data-noah-howto="">` のままにする。そうすると、同じ CSS の決まり（`.grid[data-mobile-home-grid] > li[data-noah-howto] { grid-column: 1 / -1; }`）が効いて、一覧が来た後と同じ高さになる。`noah-pin-home.tsx` は、今この CSS を読み込んでいないので、import を 1 行足す。PC では入れない（PC の使い方のカードは、格子の 1 ますで、上下にずれない）。
+        - 終わったと確かめる方法: 付録 A の script を、スマホ幅（390px）・cookie なし（初めての人）で流し、「灰色の枠の 1 枚目の上端」と、一覧が来た後の「本物のカードの 1 枚目の上端」の差が 8px 以下。使い方のカードを閉じた人（cookie `noah_howto` がある）では、待つ間にも出ない。
+        - **2 回試しても 8px 以下にならない時、または、変更が 40 行を超える時**は、元に戻して、PR の本文の「残った事」に「スマホで初めて開いた人だけ、一覧が来た時に 1 回、約 360px ずれる」と書く。段 2 を止めない。
+      - **押した時の操作 2 つを、保存先ができてから送る。** (1) 困りごと（`/noah/pain`）の「消えた・消えなかった」の記録: `components/noah-pain-entrance.tsx` の `record`。(2) 詳細の頁の「接続の準備」: `components/noah-provider-runner.tsx` の `prepare`。どちらも、部品の先頭で `const browserReady = useNoahBrowserReady();`（`./noah-browser-ready`）を読み、関数の `try {` のすぐ内側の 1 行目に `if (!browserReady) await noahBrowserStarted();`（`@/lib/noah-browser-start`）を足す。**`if (!browserReady)` を必ず付ける。** 門の外では、待ちを解く人がいないので、付けないと 15 秒待って失敗する。同じ書き方の実例は、`components/noah-pin-home.tsx` の `scopeRequest` の行。15 秒たっても保存先ができない時は、今ある `catch` が、今ある失敗の文を出す（新しい文は足さない）。試験を 1 つずつ足す（保存先がまだの時に押すと、保存先ができるまで `fetch` が呼ばれず、できた後に 1 回呼ばれる）。試験の台が、この 2 つの部品に `@/lib/noah-browser-start` を渡していなければ、台に足す。
+        - **1 つの部品で、変更が 15 行を超える時**（試験を除く）は、その部品は直さず、PR の本文の「残った事」に書く。どちらも、画面で何かを選んだ後に押す物で、ふつうは保存先のほうが先にできる。
+      - **直さない物**: スマホの 1 枚ずつの並びのカード（`components/noah-swipe-card.tsx` の `NoahSwipeCard`）の `key` に、本人の印が入っている。印が後から入る時に、今見ている 1 枚が、1 回だけ作り直される。見た目は変わらないので、そのまま置く。
+   9. **F が「変える前から落ちている」と報告した 8 つの試験の扱い**:
+      - `tests/noah-back-navigation.test.mjs` の 2 つ、`tests/noah-ready-ui.test.mjs` の 2 つ: 手順 6 のとおり。直さない。
+      - `tests/noah-first-job-ui.test.mjs` の 3 つ、`tests/noah-shelf-packages-home.test.mjs` の 1 つ: **F の枝は、段 1 のまとめの直し（コミット `a2f8d7df`。この 2 本の試験の期待に「ホームの数を数える通信」を足した）を含んでいない。段 2 の枝は、含んでいる。** 取り込んだ後の段 2 の枝では、通るはず。取り込んだ後に、この 2 本だけを流す（`node --experimental-strip-types --test --test-concurrency=2 tests/noah-first-job-ui.test.mjs tests/noah-shelf-packages-home.test.mjs`）。
+        - 通った場合: 何もしない。
+        - 落ちて、理由が「`/api/noah/discover?scope=1` という、数に入っていない通信が出た」の場合: 試験の期待を直さない。F の実装の誤りとして直す。この通信は、「頁を読み始めた時に、保存先がまだ無かった」時だけ出す決まり（仕様書 251 の 2.4）。この試験の画面は、最初から保存先がある。
+        - 落ちて、理由が「日本語のホームで、動画が先頭に来ない」の場合: 担当 E が決めたとおりの動き（日本語のホームは、動画を前に出さず、先頭の 30 枚を出す）。試験の期待を、この動きに合わせて直し、PR の本文に書く。
+        - それ以外の理由の場合: 原因を調べて、コードの側を直す。
+   10. F が手元で見た見本の一覧（本番から読んだ `page0.json`）に「文字整形Agent（購入テスト）」が入っていた件: **誤りではない。** この見本は、段 1 を入れる前の本番から読んだ物。段 1 で、サーバー側が、審査者にだけ出すように直してある（`lib/noah-agent-directory-api.ts`）。本番に出た後に、登録なしで `https://avoado.si/api/noah/discover?source=&order=hot&cursor=0&lang=ja` を読み、「購入テスト」が無い事を確かめる（4.5 の手順 2）。
    - 終わったと確かめる方法: 仕様書 251 の 1.6・2.8・3.7 の試験が通る。`NODE_OPTIONS=--max-old-space-size=3584 npm run typecheck` がエラー 0。
 3. 段 1 が main に入った後で、4.2 の 1〜8 と同じ事を、この枝でする。違う所:
    - 手順 2（検査の記録）: F が `components/noah-shell.tsx` をさわるので、作り直しが要る。
@@ -226,7 +248,7 @@ Claude が足して決めた事（同じ行に記録済み）:
 ### 4.5 全部が main に入った後
 
 1. **本番に出たかを見る**（読むだけ）。`curl -s https://avoado.si/noah | grep -c 'background:#080808'` が 1 以上なら、段 1 が出ている。出ていなければ、まだ公開されていない。公開は、しない（6 章）。ノエルさんに「main には入った。本番には、まだ出ていない」と伝える。
-2. **本番に出た後**: `npm run noah:prod:check -- https://avoado.si --out=/tmp/<場所>`（読むだけの検査。Git の外へ出す）。結果を、記録に書く。接続から成果までの一周は、5 章の「本番の一周」。
+2. **本番に出た後**: `npm run noah:prod:check -- https://avoado.si --out=/tmp/<場所>`（読むだけの検査。Git の外へ出す）。結果を、記録に書く。段 2 が出た後は、結果の `firstCard`（`/noah` を、登録なしのスマホ幅で 3 回開いて、最初のカードが見えるまでの秒数と、2.5 秒を超えたかの印）も、記録に書く。2.5 秒を超えていても、検査は落ちない。超えていた時は、その秒数をそのまま書き、「段 3 の『軽くする』で見直す」と添える。あわせて、登録なしで `curl -s 'https://avoado.si/api/noah/discover?source=&order=hot&cursor=0&lang=ja' | grep -c '購入テスト'` が 0 である事を見る（段 1 の直し）。接続から成果までの一周は、5 章の「本番の一周」。
 3. **片付ける。** 作業用の写し（`git worktree remove`）、手元の一時ファイル。取り込み済みの `claude/noah-first-*-wp-*` の枝は、手元の物だけ消す（GitHub に push していない）。
 4. **最後の報告**（1.3 の形）。7 章の質問を、もう一度並べる。
 
@@ -234,7 +256,7 @@ Claude が足して決めた事（同じ行に記録済み）:
 
 **どの担当でも**: 持ち場の外のファイルを変えていないか（`git status --short`）。`drizzle/`・`drizzle-main/` などに migration を足していないか。`docs/evidence/`・`archive/` をさわっていないか。試験を消していないか。今ある試験の期待を直した所が、決めた事に合っているか。新しい言葉が、5 言語の辞書に入っているか。
 
-**担当 F（保存先で止めない）**。いちばん気を付ける。Noah の全部の頁を包む門の動きが変わる。
+**担当 F（保存先で止めない）**。**Fable が報告を読んで、見直しを済ませた**（結果は 4.3 の手順 2 の 7〜10）。F の報告には、下の点の全部の答えがあった: 待たずに描く頁は `lib/noah-open-pages.ts` の式だけで決めている。読み込みの調べの表に、全部の頁がある。`?scope=1` は一覧を読まない。開発サーバーで、390px と 1280px の両方で、hydration の誤りは 0。保存先の返事を 3 秒おくらせても、カードは 2.3 秒（スマホ）・1.8 秒（PC）で出た。`/noah/manage/cloud`・`/noah/saved`・`/noah?package=x`・`/noah?tab=tools` は、今のとおり待つ。取り込んだ後に、まとめる人は、下の点を、4.3 の手順 3 の画面の確かめで、もう 1 回だけ見る（Noah の全部の頁を包む門の動きが変わるので、いちばん気を付ける所）。
 
 - 門が、待たずに描く頁を、`lib/noah-open-pages.ts` の式だけで決めているか。`/noah/manage/…`・`/noah/saved`・`/noah/profile`・`/noah/engineering`・`/noah/account` が、今のとおりか。
 - 報告の「読み込みの調べ」の表に、ホーム・学ぶ・困りごと・使い方・ガイド・Blog・規約・詳細 2 つの、全部の頁があるか。「すぐ呼んでよい」に分けた物が、本当に、本人が無くても 200 を返すか（入口のコードを 1 つ読んで確かめる）。
