@@ -243,7 +243,7 @@
 
 | 213 | [213-akira-stripe-collection.md](213-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | ✅ [PR #273](https://github.com/iceiceice999/rock/pull/273)（試験 11 件。偽の決済会社）。Stripe のテスト環境での一周は未（鍵が無い。docs/noah/akira-stripe-test-sheet.md） |
 
-| 214 | [214-akira-payout.md](214-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 未着手 |
+| 214 | [214-akira-payout.md](214-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 作った（枝 `claude/akira-214-payout`。PR は本文に番号）。偽の決済会社で試験。Stripe のテスト環境での一周と、画面を 390 px・1280 px で開く確かめは、まだ |
 
 | 215 | [215-akira-money-screens.md](215-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | ✅ [PR #274](https://github.com/iceiceice999/rock/pull/274)（試験 6 件）。運営の払い出し・突き合わせの箱は 214 で足す。本番の公開は未 |
 
