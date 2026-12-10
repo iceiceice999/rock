@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 const code = ts.transpileModule(
   readFileSync(
     new URL('../components/noah-developer-maintenance.tsx', import.meta.url),
@@ -38,6 +39,8 @@ function render(initialAgent) {
         return new Proxy({}, { get: (_, key) => String(key) });
       if (name.endsWith('.module.css'))
         return { default: new Proxy({}, { get: (_, key) => String(key) }) };
+      if (name === './noah-locale' || name === '@/components/noah-locale')
+        return japaneseNoahLocale;
       throw Error(name);
     },
   });

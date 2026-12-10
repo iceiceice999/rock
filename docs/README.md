@@ -101,6 +101,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [New unsigned candidate preparation](candidate-preparation.md)（設計）
 - [Chat MCP botコントロールルーム](chat-mcp-control-room-20260913.md)（設計）
 - [RockstarOS Chat 操作性改善](chat-usability-20260912.md)（設計）
+- [Claude Code の人間側の設定メモ](claude-code-settings-memo.md)（手順。2026-12-11 に CLAUDE.md から移した。Claude への指示ではない）
 - [Cloud agent runtime and orchestration provider comparison](cloud-agent-provider-comparison-20261001.md)（設計）
 - [計算の置き場所 — どこで動かし、いつサーバーを持つか](compute-placement.md)（設計。2026-11-21。従量で始め、引き金の後に黒殿の 1 ノードへ）
 - [CSV仕事 — 市場確認記録](csv-business-market-evidence-20260915.ja.md)（設計）
@@ -234,7 +235,8 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。
 - [埋もれた供給の静的ゲート（harvest）](services/noah-harvest-gate.md)（本人指示 12-04。既存の口が拾わない gated Hugging Face・限定公開 GitHub・配布 zip を、接続試験ではなくソースの静的走査で accept/review/reject に分け、通った物だけ系統付きで載せる。実装は `scripts/noah-harvest/`、合格判定は `npm run noah:harvest:check`）。
 - [X のいいねで動く Agent（いいね係）](services/noah-x-likes.md)（本人指示 12-09。利用者が X でいいねした投稿を、通知で受けて読み、取り込む・作業依頼・内容に合わせるの道で最後まで進める。実装は task 230）。
-- [SNS の拡張（SNS の中の出来事に、決めた反応を返す）](services/noah-sns-extension.md)（本人依頼 12-10。設計の案で、実装は無い。予約投稿・コメントへの自動の返事・DM で送った投稿からの作業を、公式の口だけで行う。できる事とできない事の表、方程式「きっかけ × 条件 × する事」、入口 2 つ、本人が決める事 7 つ）
+- [SNS の拡張（自分の SNS の中の出来事に、決めた反応を自動で返す）](services/noah-sns-extension.md)（本人依頼 12-10、本人の決定 12-11 03:30。実装は作業票 231・234・235・236。利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで全自動で返す。対象はインスタ・Threads・X・YouTube・TikTok・LINE・メール・Slack。公式の口だけを使う。スマホの共有から受け取り箱へ送る）
+- [リンクのページ（SNS のプロフィールに貼る 1 枚）](services/noah-link-page.md)（本人依頼 12-11。実装は作業票 233。`avoado.si/u/<名前>` に、その人の Agent とリンクが並ぶ。スマホ向けの 1 列。開いた数と押された数を、人を特定しない形で数える）
 - [作業の 1 コマ（Agent の作業を、漫画の 1 コマで見せる）](services/noah-work-panels.md)（音声メモ 12-10、決めた事 12-11。実装は無い。場面 9 つ・キャラクターの土台 4 つ・コマの言葉は決まった言葉と数だけ。途中経過は無料、1 本だけの成果のアニメーション（100 円、候補）は後の段）
 - [奥の入口（検索に出ない正規の場所から、元の資料を探す）](services/noah-deep-bridge.md)（本人依頼 12-08〜12-11。気になった文から、国会の議事録・法令・論文の元の資料を、本人の端末が直接たずねて並べる。場所の一覧 16、届き方 4 つ、判定しない・言葉を残さない・お金を置かない。決まりは [noah/spec-260-deep-bridge.md](noah/spec-260-deep-bridge.md)、考えた道筋は [noah/deep-bridge-mechanisms-20261211.md](noah/deep-bridge-mechanisms-20261211.md)、実装は task 260）
 - [今日の分（保存した動画を、今日やる分に組んで、続けて再生する）](services/noah-clip-menu.md)（音声メモ 12-10。設計だけで、実装は無い。動画は保存せず、公式の再生の枠で、決めた所だけを流す。実装は task 262）

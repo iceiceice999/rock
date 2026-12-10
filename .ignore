@@ -1,10 +1,39 @@
-# ripgrep / fd / Codex の既定検索から外す（git には残る。復元可能）
-# 歴史・証拠・スナップショット。読むときは --no-ignore を付ける。
+# ripgrep / fd / Codex / Claude の既定の検索から外す（git には残る）。
+# このファイルは data/repo-areas.json の skip（search: false）から作る。
+# 直す時は定義を直して `npm run map:sync`。読む時はパスを指定するか --no-ignore を付ける。
+
+# 歴史・証拠・写し（読まない。調べる時だけ --no-ignore）
 archive/
 docs/evidence/
 docs/merge-loss-audit-20261007/
+docs/merge-loss-audit-20261007.md
 workspaces/
 toolkits/mr/
 vendor/mr/
 drizzle-legacy/
 CHANGELOG.md
+
+# 保存した設計の原本（書き換えない。検索に当てない。読む時は README の表からパスを指定）
+docs/rocketstar-design/outputs/
+
+# 1 行が巨大なデータと生成物（検索に当たると結果が数 MB になる。jq などで要る所だけ取り出す）
+data/noah-research-index.json
+data/noah-tool-catalog.json
+data/noah-agent-registry.json
+data/noah-agent-connection-assessment.json
+public/noah-research/
+**/package-lock.json
+drizzle/meta/*_snapshot.json
+drizzle-main/meta/*_snapshot.json
+data/noah-part-card-vectors.json
+data/eve-runs/a8-20261125.json
+data/eve-verifications/2026-11-25-parts.json
+docs/research/rockstar-patent-research.html
+public/brand/noah-icon-transparent.svg
+public/brand/rainbow-favicon.svg
+public/company-mark-192.svg
+public/loop-icon.svg
+public/rock-icon-maskable.svg
+scripts/ci-d4/inputs/acceptance-manifest-public-test.json
+services/sky-web/sky-schema-bootstrap.json
+systems/rock-star-os/os/game_exchange/fixtures/connection-v1-prefixed-account-vectors.json

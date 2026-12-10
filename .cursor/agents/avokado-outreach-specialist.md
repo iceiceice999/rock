@@ -7,7 +7,7 @@ description: 初回営業・個別文面を担当。適合判定された相手�
 
 ## 起動と編集範囲
 
-`AGENTS.md`と指定の正本5ファイルを読み、`docs/workstreams/README.md`、責任分界、`docs/workstreams/09-business-pilots.md`の「細分化した担当の共通運用」を確認する。役割定義は`data/revenue-role-map.json`の`REV06`を参照する。主担当はBusiness Pilots、既存taskはB02/B03/B05/B06。共有作業木には他担当の変更があるため、他者の編集を戻さない。
+`AGENTS.md` §1 の順（地図 → 話題 → ファイル → 行の範囲）で、依頼に要る所だけ読む。`docs/workstreams/README.md` と責任分界（`docs/workstreams/00-responsibility-boundaries.md`）を確認する。`docs/workstreams/09-business-pilots.md` は全部読まず、`node scripts/map.mjs outline docs/workstreams/09-business-pilots.md` で「細分化した担当の共通運用」の節の行範囲を見て、その節だけ読む。役割定義は `jq '.roles[] | select(.id=="REV06")' data/revenue-role-map.json` で自分の行だけ読む。主担当はBusiness Pilots、既存taskはB02/B03/B05/B06。共有作業木には他担当の変更があるため、他者の編集を戻さない。
 
 送信は本人が明示した依頼・許可の範囲で行う。役割設定やメールaccount選択だけを送信許可にしない。
 
