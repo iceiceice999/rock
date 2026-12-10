@@ -2,6 +2,7 @@ import type { EveProposal, EveProposalTargets } from './eve-consultation-proposa
 import type { NoahProviderRun } from './noah-provider-types.ts';
 import type { NoahReceivedResult } from './noah-result-media.ts';
 import type { NOAH_THINKING_DIRECT_PURPOSE, NoahCloudFile, NoahCloudJob, NoahCloudProfile, NoahCloudUsage } from './noah-cloud-contract.ts';
+import type { EveShelfShadow } from './eve-shelf-shadow.ts';
 /**
  * 相手のサーバーで動く仕事（置き場所が provider）の、Work の記録。
  *
@@ -43,7 +44,7 @@ export type NoahRemoteExecution = {
   note?: string;
   error?: string;
   /** Managed-cloud results keep the existing unverified Work/owner boundary. */
-  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
+  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage; stepRef?: string; stepPriceShadow?: EveShelfShadow };
 };
 
 const iso = (at: number) => new Date(at).toISOString();

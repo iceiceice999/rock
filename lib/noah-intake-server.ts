@@ -18,13 +18,14 @@ import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
 import { noahPinTopic } from './noah-pins';
+import { eveShelfServer } from './eve-shelf-server';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
   const dependencies = { db: database(), revenueConfig: noahRevenueConfig(config), ...access, providerDirectory: noahAgentDirectory,
     availability: createNoahAvailabilityStore(database()),
     cloudApi: createNoahCloudApi({ authenticate: requestUser, db: database(), directory: noahAgentDirectory,
-      authorize: noahProfileStore().authorize, receiptKey: config.NOAH_CLOUD_KEY,
+      authorize: noahProfileStore().authorize, receiptKey: config.NOAH_CLOUD_KEY, shelfShadow: eveShelfServer().shelfShadow,
       runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY }) }),
     flags: parseNoahFlags(config), wakeKey: config.NOAH_PATROL_WAKE_KEY,
     explainPublic: config.NOAH_EXPLAIN_PUBLIC === 'true',

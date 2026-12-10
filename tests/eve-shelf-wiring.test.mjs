@@ -50,7 +50,7 @@ function world(t, { shelf, shelfShadow } = {}) {
   const poll = (jobId, agent = id(80)) => api(new Request(origin + '/api/noah/cloud-agents?' + new URLSearchParams({ projectId: project, jobId, ...(agent ? { personalAgentId: agent } : {}) })));
   const deliver = (job) => resultApi(new Request(origin + '/api/noah/cloud-agents/result', { method: 'POST', headers: { Authorization: `Bearer ${secret}` }, body: JSON.stringify({ ticket: receipt, job }) }));
   const workText = (jobId) => f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(jobId).payload;
-  const returned = (jobId, usage = { inputTokens: 1500, outputTokens: 100, neurons: 1000 }) => ({ ...records.get(jobId), state: 'returned', calls: 1, activeMs: 4000, usage, result: { text: '段取りの文', exitCode: 0, files: [], calls: 1, operationCount: 0 } });
+  const returned = (jobId, usage = { inputTokens: 1500, outputTokens: 100, neurons: 1000 }) => ({ ...records.get(jobId), state: 'returned', calls: 1, usage, result: { text: '段取りの文', exitCode: 0, files: [], calls: 1, operationCount: 0 } });
   return { f, records, starts, builds, save, read, savedValue, request, start, poll, deliver, workText, returned, advance: f.advance };
 }
 
@@ -113,4 +113,106 @@ void test('W5: an Agent with a shelf record accepts the same request again, and 
   const dispatched = w.starts.at(-1);
   assert.equal(dispatched.model, NOAH_CLOUD_REASONING_MODEL);
   assert.equal(dispatched.prompt, prompt);
+});
+
+const SHADOW = { schema: 'eve-shelf-shadow/1', month: '2026-12', stepRef: 'plan', modelRef: NOAH_CLOUD_MODEL, costMilliYen: 1727, quote: { schema: 'eve-step-price-shadow/1', bucket: 'S', charged: 2246, stepPrice: null, reason: 'too-few-samples' } };
+function shadowDeps({ open = () => true, quote } = {}) {
+  const calls = [];
+  return { calls, shelfShadow: { open, quote: quote ?? (async (input) => { calls.push(input); return SHADOW; }) } };
+}
+/** 自分用 Agent を作り、依頼を 2 件出し、1 件は画面の読み直しで、もう 1 件は実行器からの知らせで終わらせる。各時点の記録の文字列を返す。 */
+async function personalRun(w) {
+  assert.equal((await w.save()).status, 200);
+  const texts = [];
+  assert.equal((await w.start(id(81), '今回の入力')).status, 202);
+  texts.push(w.workText(id(81)));
+  w.records.set(id(81), w.returned(id(81)));
+  const polled = await w.poll(id(81));
+  assert.equal(polled.status, 200);
+  texts.push(w.workText(id(81)));
+  assert.equal((await w.start(id(82), '次の入力')).status, 202);
+  texts.push(w.workText(id(82)));
+  w.records.set(id(82), w.returned(id(82)));
+  assert.equal((await w.deliver(w.returned(id(82)))).status, 200);
+  texts.push(w.workText(id(82)));
+  return { texts, polledBody: await polled.text() };
+}
+
+void test('W6: without shelfShadow, or with open() false, created and received work records are byte-for-byte the same', async (t) => {
+  const plain = await personalRun(world(t));
+  const closed = shadowDeps({ open: () => false });
+  const off = await personalRun(world(t, { shelfShadow: closed.shelfShadow }));
+  assert.deepEqual(off.texts, plain.texts);
+  assert.equal(off.polledBody, plain.polledBody);
+  assert.equal(closed.calls.length, 0);
+  for (const text of plain.texts) {
+    assert.ok(!text.includes('stepRef'));
+    assert.ok(!text.includes('stepPriceShadow'));
+  }
+});
+
+void test('W7: with open() true, the work gets the Agent step and, when it ends, the shadow quote; the customer view shows neither', async (t) => {
+  const deps = shadowDeps();
+  const w = world(t, { shelfShadow: deps.shelfShadow });
+  assert.equal((await w.save()).status, 200);
+  const started = await w.start(id(81), '今回の入力');
+  assert.equal(started.status, 202);
+  assert.equal(JSON.parse(w.workText(id(81))).noahRemote.cloud.stepRef, 'plan');
+  assert.equal(deps.calls.length, 0, 'no quote before the work ends');
+  w.records.set(id(81), w.returned(id(81)));
+  const polled = await w.poll(id(81));
+  const body = await polled.text();
+  const stored = JSON.parse(w.workText(id(81)));
+  assert.equal(stored.noahRemote.state, 'returned');
+  assert.deepEqual(stored.noahRemote.cloud.stepPriceShadow, SHADOW);
+  assert.deepEqual(deps.calls, [{ stepRef: 'plan', modelRef: NOAH_CLOUD_MODEL, usage: { inputTokens: 1500, outputTokens: 100, neurons: 1000 }, atMs: w.f.time() }]);
+  for (const text of [body, await started.text()]) {
+    assert.ok(!text.includes('stepRef'));
+    assert.ok(!text.includes('stepPriceShadow'));
+  }
+  const detail = await (await w.read()).text();
+  assert.ok(!detail.includes('stepPriceShadow'));
+});
+
+void test('W8: a quote that throws or returns null, or an open() that throws, never stops the work', async (t) => {
+  for (const quote of [async () => { throw new Error('quote failed'); }, async () => null, () => { throw new Error('sync'); }]) {
+    const w = world(t, { shelfShadow: shadowDeps({ quote }).shelfShadow });
+    assert.equal((await w.save()).status, 200);
+    assert.equal((await w.start(id(81), '今回の入力')).status, 202);
+    w.records.set(id(81), w.returned(id(81)));
+    assert.equal((await w.poll(id(81))).status, 200);
+    const stored = JSON.parse(w.workText(id(81)));
+    assert.equal(stored.noahRemote.state, 'returned');
+    assert.equal(stored.noahRemote.cloud.stepRef, 'plan');
+    assert.equal(stored.noahRemote.cloud.stepPriceShadow, undefined);
+  }
+  const broken = world(t, { shelfShadow: shadowDeps({ open: () => { throw new Error('open failed'); } }).shelfShadow });
+  assert.equal((await broken.save()).status, 200);
+  assert.equal((await broken.start(id(81), '今回の入力')).status, 202);
+  assert.equal(JSON.parse(broken.workText(id(81))).noahRemote.cloud.stepRef, undefined);
+});
+
+void test('W9: ordinary cloud agents never get a step, even with open() true', async (t) => {
+  const deps = shadowDeps();
+  const w = world(t, { shelfShadow: deps.shelfShadow });
+  assert.equal((await w.start(id(85), 'hello', null)).status, 202);
+  const created = JSON.parse(w.workText(id(85)));
+  assert.equal(created.noahRemote.cloud.personalAgentId, undefined);
+  assert.equal(created.noahRemote.cloud.stepRef, undefined);
+  w.records.set(id(85), { ...w.records.get(id(85)), state: 'returned', calls: 1, usage: { inputTokens: 10, outputTokens: 10, neurons: 5 }, result: { text: 'result', files: [], exitCode: 0, calls: 1 } });
+  assert.equal((await w.poll(id(85), null)).status, 200);
+  assert.equal(JSON.parse(w.workText(id(85))).noahRemote.cloud.stepPriceShadow, undefined);
+  assert.equal(deps.calls.length, 0);
+});
+
+void test('W10: results delivered by the runner callback also get the shadow quote', async (t) => {
+  const deps = shadowDeps();
+  const w = world(t, { shelfShadow: deps.shelfShadow });
+  assert.equal((await w.save()).status, 200);
+  assert.equal((await w.start(id(86), '今回の入力')).status, 202);
+  const delivered = await w.deliver(w.returned(id(86)));
+  assert.equal(delivered.status, 200);
+  assert.deepEqual(JSON.parse(w.workText(id(86))).noahRemote.cloud.stepPriceShadow, SHADOW);
+  assert.equal(deps.calls.length, 1);
+  assert.equal(deps.calls[0].stepRef, 'plan');
 });
