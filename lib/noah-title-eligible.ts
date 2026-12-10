@@ -27,8 +27,11 @@ export type NoahTitleEligibleInput = {
   frozenTrades: number;
   /** 試算の評価額（中の数）。出せない時は null。 */
   valueMidYen: number | null;
-  /** 売り手が、本人の確認を済ませている（買い手の確認は、同意の時に見る）。 */
-  sellerVerified: boolean;
+  /**
+   * 売り手が、本人の確認を済ませている（買い手の確認は、同意の時に見る）。
+   * null は「本人の確認の仕組みが無く、読めない」。その時は、この条件をあてない（作業票 222 の 2.1 と同じ扱い。2026-12-11 の引き継ぎ書の手順 4）。
+   */
+  sellerVerified: boolean | null;
   /** 会社が回す Agent（定期便の元）。 */
   companyRun: boolean;
 };
@@ -53,7 +56,10 @@ export function noahTitleEligible(input: NoahTitleEligibleInput, rules: { months
       text: disputes > 0 ? '確かめ中の請求があります。' : frozen > 0 ? '止められた売り買いがあります。' : '確かめ中の請求と、止められた売り買いはありません。',
     },
     { key: 'value', ok: valueOk, text: valueOk ? '試算の評価額は、届いています。' : '試算の評価額が、まだ届いていません。' },
-    { key: 'people', ok: input.sellerVerified === true, text: input.sellerVerified === true ? '本人の確認が済んでいます。' : '本人の確認を、済ませてください。' },
+    {
+      key: 'people', ok: input.sellerVerified !== false,
+      text: input.sellerVerified === true ? '本人の確認が済んでいます。' : input.sellerVerified === null ? '本人の確認の仕組みは、まだありません。今は、この条件を見ていません。' : '本人の確認を、済ませてください。',
+    },
     { key: 'company', ok: input.companyRun !== true, text: input.companyRun === true ? '会社が運営する Agent は、売りに出せません。' : '会社が運営する Agent ではありません。' },
   ];
   return { ok: checks.every((check) => check.ok), checks };

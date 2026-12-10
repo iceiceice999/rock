@@ -37,3 +37,8 @@
 .receiptRow dt, .receiptRow dd { margin: 0; }
 .receiptRow dd { white-space: nowrap; font-weight: 600; }
 .receiptRow[data-sub='true'] dt { padding-left: 1em; color: var(--os-muted, #71717a); }
+/* 名義の売り場（task 222）。棒は 12 本。スマホ幅でもはみ出さない。 */
+.field textarea { min-height: 88px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--os-line, #e8e5ee); font: inherit; background: var(--os-surface, #fff); color: inherit; resize: vertical; max-width: 100%; box-sizing: border-box; }
+.bars { margin: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 4px; height: 72px; padding: 6px 0; }
+.bars > span { display: block; border-radius: 4px 4px 0 0; background: var(--noah-theme-accent, #2f6b4f); opacity: 0.85; }
+.sortSet { border: 0; margin: 0; padding: 0; min-width: 0; }

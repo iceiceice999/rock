@@ -1,7 +1,7 @@
 'use client';
 /**
  * 運営の画面「アキラ決済の帳簿」（審査者だけ。task 215。設計: docs/noah/akira-payment-design.md の 10 章・12 章）。日本語だけ。
- * 上から: 監査 → 月の締め → 集金 → 返金 → 払い出し・突き合わせ（task 214） → 名義の売り買い（task 217 の手順 13） → 帳簿 → 直し。
+ * 上から: 監査 → 月の締め → 集金 → 返金 → 払い出し・突き合わせ（task 214） → 名義の売り買い（task 217 の手順 13） → 売り場の見張り（task 222） → 帳簿 → 直し。
  * 危ない操作（締め・取り消し・返金・直し）は「下書きを見る → 実行」の 2 段。ブラウザの確認の小窓は使わない。送った後は、入力を消す。
  * 審査者でない人には、入口が 404 を返すので「見つかりません。」だけを出す。
  */
@@ -15,6 +15,11 @@ type Move = { cursor: string; kind: string; from_account: string; to_account: st
 type PayoutRow = { id: string; ownerRef: string; rail: string; state: string; attempt: number; amountMinor: number; costShareMinor: number; netMinor: number; actualFeeMinor: number | null };
 type PreviewRow = { ownerRef: string; action: string; amountMinor: number; costShareMinor: number; netMinor: number; rail: string | null; reason: string | null };
 type TradeRow = { id: string; agentRef: string; priceMinor: number; feeMinor: number; feePayer: string; state: string; frozenFrom: string | null };
+type MarketWatch = {
+  drops: { tradeId: string; agentRef: string; sheetMonthlyMinor: number; afterMonthlyMinor: number; afterMonths: number }[];
+  shifts: { agentRef: string; before: number; atListing: number }[];
+  overlaps: { tradeId: string; soldRef: string; laterRef: string; overlap: number }[];
+};
 type Draft = { title: string; body: Record<string, unknown>; lines: string[] };
 
 const AUDIT_NAMES: Record<string, string> = {
@@ -52,6 +57,7 @@ export default function NoahAkiraOperator() {
   const [reconciled, setReconciled] = useState<{ checked: number; mismatched: { kind: string; ref: string; field: string }[] } | null>(null);
   const [share, setShare] = useState({ owner: '', entry: '', note: '' });
   const [trades, setTrades] = useState<{ items: TradeRow[]; next: string | null } | null>(null);
+  const [watch, setWatch] = useState<MarketWatch | null>(null);
   const [tradeReason, setTradeReason] = useState('');
   const [refundFee, setRefundFee] = useState(true);
   const [record, setRecord] = useState({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
@@ -129,6 +135,13 @@ export default function NoahAkiraOperator() {
     const reply = (await response.json()) as Record<string, unknown>;
     if (!response.ok) { setNotice(typeof reply.error === 'string' ? reply.error : '失敗しました。'); return null; }
     return reply;
+  }
+
+  /** 売り場の見張り（task 222 の 2.8・2.9）。 */
+  async function readWatch() {
+    const response = await fetch('/api/noah/akira?marketWatch=1', { cache: 'no-store' });
+    if (!response.ok) { setNotice('読み込めませんでした。'); return; }
+    setWatch((await response.json()) as MarketWatch);
   }
 
   async function readTrades(after?: string) {
@@ -328,6 +341,26 @@ export default function NoahAkiraOperator() {
         </label>
         <button type="button" className={styles.secondary} disabled={busy || !record.agentRef.trim() || !record.ownerId.trim() || Array.from(record.note.trim()).length < 10}
           onClick={() => setDraft({ title: '名義の記録を足す', body: { action: 'title.record', agentRef: record.agentRef.trim(), ownerId: record.ownerId.trim(), cause: record.cause, note: record.note }, lines: [`Agent ${record.agentRef.trim()} の名義を、${record.ownerId.trim()} にします。前の記録は消しません。`, `理由: ${record.note}`] })}>名義の記録を足す</button>
+      </section>
+
+      <section className={styles.box}>
+        <h2>売り場の見張り</h2>
+        <p>読むだけです。自動では止めません。売った後に入金が大きく下がった売り買い、売りに出す前に買い手の偏りが大きく変わった売り出し、売った人が後から載せた、よく似た Agent を出します。</p>
+        <button type="button" className={styles.secondary} onClick={() => void readWatch()}>見張りを読む</button>
+        {watch && <>
+          <h3>売った後に、名義に入る額が下がった（紙の 3 割より下）</h3>
+          {watch.drops.length === 0 ? <p>ありません。</p> : <ul className={styles.list}>{watch.drops.map((row) => <li key={row.tradeId}>
+            <span>{row.tradeId.slice(0, 8)} · {row.agentRef}</span><span>紙の月あたり {yen(row.sheetMonthlyMinor)}</span><strong>売った後の月あたり {yen(row.afterMonthlyMinor)}（{row.afterMonths} か月）</strong>
+          </li>)}</ul>}
+          <h3>売りに出す前の 90 日に、一番大きい買い手の割合が 0.3 以上変わった</h3>
+          {watch.shifts.length === 0 ? <p>ありません。</p> : <ul className={styles.list}>{watch.shifts.map((row) => <li key={row.agentRef}>
+            <span>{row.agentRef}</span><strong>{row.before} → {row.atListing}</strong>
+          </li>)}</ul>}
+          <h3>売った人が、売ってから 12 か月の間に載せた、働く単位が半分以上重なる Agent</h3>
+          {watch.overlaps.length === 0 ? <p>ありません。</p> : <ul className={styles.list}>{watch.overlaps.map((row) => <li key={`${row.tradeId}-${row.laterRef}`}>
+            <span>{row.soldRef} → {row.laterRef}</span><strong>重なり {row.overlap}</strong>
+          </li>)}</ul>}
+        </>}
       </section>
 
       <section className={styles.box}>

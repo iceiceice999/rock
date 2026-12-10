@@ -7,6 +7,8 @@ import { createNoahAkiraStore } from './noah-akira-store';
 import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe';
 import type { AkiraRealm } from './noah-akira';
 import { parseNoahTeikibinFlags } from './noah-teikibin';
+import { parseNoahMarketRules } from './noah-market-config';
+import { noahAgentFactsFromDb } from './noah-title-market-facts';
 import { createNoahTeikibinStore } from './noah-teikibin-store';
 
 /** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
@@ -40,6 +42,9 @@ export function noahAkiraDependencies() {
     flags,
     stripe: stripeFor(config, flags.realm),
     teikibin: teikibinPort(config),
+    // 売り場（task 222）。NOAH_MARKET_RULES が無い時は閉。
+    market: parseNoahMarketRules(config.NOAH_MARKET_RULES),
+    agentFacts: noahAgentFactsFromDb(database()),
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }

@@ -1,11 +1,13 @@
 // アキラ決済（task 211）の試験の台。表の下書き docs/contracts/noah-akira-v1.sql を、メモリの SQLite に流し、D1 の形（prepare・bind・first・all・run・batch）で包む。
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる。
 // options.tables = false で、表の無い DB を作る（閉の試験）。options.rules・options.realm・options.flags で設定を変える。
+// 売り場（task 222）は options.market（NOAH_MARKET_RULES の JSON）と options.agentFacts（Agent の外の記録の偽物）。
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createNoahAkiraApi } from '../../../lib/noah-akira-api.ts';
 import { createNoahAkiraStore } from '../../../lib/noah-akira-store.ts';
 import { parseAkiraRules } from '../../../lib/noah-akira-config.ts';
+import { parseNoahMarketRules } from '../../../lib/noah-market-config.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../../../lib/owner-intent.ts';
 
 /** 2026-12-05 12:00（日本時間）。今の月は 2026-12。締められるのは 2026-11 まで。 */
@@ -73,6 +75,8 @@ export function akiraFixture(t, options = {}) {
     reviewers: [REVIEWER],
     flags,
     stripe: options.stripe ?? null,
+    market: parseNoahMarketRules(options.market),
+    agentFacts: options.agentFacts ?? null,
   });
   async function call(who, method, query = '', body, headers = {}) {
     const base = { origin: 'https://noah.test', 'content-type': 'application/json' };
