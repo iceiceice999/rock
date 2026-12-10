@@ -249,7 +249,7 @@
 
 | 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
 
-| 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 未着手 |
+| 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 中核のみ [PR #275](https://github.com/iceiceice999/rock/pull/275)（221 を当てた形）。銀行振込（手順 11）と画面（手順 13）は未 |
 
 | 218 | [218-akira-go-live.md](218-akira-go-live.md) | アキラ決済: 本番の前の受入（本人へ渡す紙・本番の準備の確かめ・決めた人だけに開く仕組み）。本物のお金と本番の D1 は、本人の許可の後 | 未着手 |
 
@@ -257,7 +257,7 @@
 
 | 220 | [220-akira-rate-switch.md](220-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。**07 に、本人の言葉の行ができるまで始めない**（2026-10-10 の条件を取り下げるかを、本人に確かめている） | 待ち（本人の一言） |
 
-| 221 | [221-akira-title-trade-v2.md](221-akira-title-trade-v2.md) | アキラ決済: 名義の売り買いを「16%・売り手が払う・手数料が先」に直す（task 217 に当てる差分。率は段の表で持つ。新しい状態 `fee_paid`。前の見本 B1〜B3 は変えず、B4〜B7 を足す）。設計は [Agent の市場の設計書](../../docs/noah/agent-market.md) の 4 章 | 一部（3.1 の式と 3.3 の表の下書きは [PR #257](https://github.com/iceiceice999/rock/pull/257)。3.2 の決めた値は、今ある試験の期待を変える事になるので本人の判断待ち。3.4・3.5 は task 211・213・215・217 の後）。`titleOpen` は偽のまま |
+| 221 | [221-akira-title-trade-v2.md](221-akira-title-trade-v2.md) | アキラ決済: 名義の売り買いを「16%・売り手が払う・手数料が先」に直す（task 217 に当てる差分。率は段の表で持つ。新しい状態 `fee_paid`。前の見本 B1〜B3 は変えず、B4〜B7 を足す）。設計は [Agent の市場の設計書](../../docs/noah/agent-market.md) の 4 章 | 3.1〜3.5 の中核 [PR #275](https://github.com/iceiceice999/rock/pull/275)。3.4 の 8（画面の文）は未 |
 
 | 222 | [222-noah-title-market.md](222-noah-title-market.md) | 名義の売り場（売りに出せる条件の判定・関係者の入金を外した月ごとの数・重要な事の紙の第 2 版・売り物の一覧・Agent の詳細の「買いたい」・買い手からの申し出）。新しい設定 `marketOpen`（既定は偽） | 一部（通信しない関数 `noahTitleIncome`・`noahTitleEligible`・`noahUnitOverlap` と、その検査は [PR #257](https://github.com/iceiceice999/rock/pull/257)。帳簿を読む関数・2.3〜2.8 は task 217 と帳簿の保存 task 211 の後） |
 
