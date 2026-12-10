@@ -401,6 +401,12 @@
           "words": ["llm", "text", "estimate", "cloud", "free", "ollama"]
         },
         {
+          "id": "shelf",
+          "name": "モデルの棚（工程 1 件の値段・選ぶ順・棚の台帳・例題・影の計算・学習の入口）",
+          "words": ["shelf", "model-shelf", "step-price", "learning-gate"],
+          "design": ["docs/noah/model-shelf-design-20261211.md", "docs/noah/model-shelf-wiring-20261211.md", "docs/services/eve-model-shelf.md"]
+        },
+        {
           "id": "model",
           "name": "Eve のモデル作り（学習・適応・群れ・評価の道具）",
           "words": ["model", "avokado", "swarm", "cooling"],
