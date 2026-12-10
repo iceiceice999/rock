@@ -233,3 +233,4 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。
 - [埋もれた供給の静的ゲート（harvest）](services/noah-harvest-gate.md)（本人指示 12-04。既存の口が拾わない gated Hugging Face・限定公開 GitHub・配布 zip を、接続試験ではなくソースの静的走査で accept/review/reject に分け、通った物だけ系統付きで載せる。実装は `scripts/noah-harvest/`、合格判定は `npm run noah:harvest:check`）。
 - [X のいいねで動く Agent（いいね係）](services/noah-x-likes.md)（本人指示 12-09。利用者が X でいいねした投稿を、通知で受けて読み、取り込む・作業依頼・内容に合わせるの道で最後まで進める。実装は task 230）。
+- [SNS の拡張（SNS の中の出来事に、決めた反応を返す）](services/noah-sns-extension.md)（本人依頼 12-10。設計の案で、実装は無い。予約投稿・コメントへの自動の返事・DM で送った投稿からの作業を、公式の口だけで行う。できる事とできない事の表、方程式「きっかけ × 条件 × する事」、入口 2 つ、本人が決める事 7 つ）
