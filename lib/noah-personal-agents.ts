@@ -7,10 +7,13 @@ import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
+import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 
 type SavedPersonalPlan = PersonalPlan & {
   model?: NoahPersonalModel;
   build?: { model: NoahPersonalModel; instructions: string } | EveDeviceBuild;
+  /** Eve が棚から「つなげる LLM」を選んだ時の理由の記録（task 247）。モデルへ渡す文には入れない。 */
+  shelf?: EveShelfChoiceRecord;
 };
 export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');
 
@@ -24,7 +27,8 @@ export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
   ].join('\n');
 }
 export function personalWorkPrompt(plan: SavedPersonalPlan, input: string) {
-  const { model: _model, build, ...design } = plan;
+  // 選んだ理由の記録（shelf）は、モデルへ渡す文に入れない。
+  const { model: _model, build, shelf: _shelf, ...design } = plan;
   return [
     'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
     'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
@@ -48,6 +52,8 @@ export function createNoahPersonalAgentsApi(deps: {
   db: AutomationDb;
   authorizeBuild: (owner: string) => Promise<void>;
   runtime: (body: Record<string, unknown>) => Promise<Response>;
+  /** つなげる LLM を棚から選ぶ（lib/eve-shelf-server.ts）。無い時・null の時・投げた時は、今の動きのまま。 */
+  shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
 }) {
   return async (request: Request) => {
     try {
@@ -83,10 +89,13 @@ export function createNoahPersonalAgentsApi(deps: {
         await deps.authorizeBuild(owner);
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
         const build = deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
-        record = await store.create(owner, store.record(body.id, { ...plan, build }, plan.name), 32);
+        // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
+        const shelf = deps.shelf;
+        const pick = shelf ? await Promise.resolve().then(() => shelf(plan, body.buildModel !== undefined)).catch(() => null) : null;
+        record = await store.create(owner, store.record(body.id, { ...plan, build, ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
-      const { model: _runtimeModel, build: savedBuild, ...savedPlan } = record.noahAutomation.value;
+      const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, ...savedPlan } = record.noahAutomation.value;
       if ((cloudModel || localModel) && savedBuild?.model !== body.buildModel) throw new NoahAgentError('保存済みのビルドと指定したモデルが一致しません。', 409);
       if (JSON.stringify(savedPlan) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       return json({ ownerScope, agent: present(record) });

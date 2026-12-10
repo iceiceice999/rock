@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_EVE_HERMES_PROJECT, type NoahPersonalModel } from '@/lib/noah-cloud-contract';
 import type { EveDeviceBuild } from '@/lib/eve-personal-build';
+import { eveShelfReasonText, readEveShelfChoice, type EveShelfChoiceRecord } from '@/lib/eve-shelf-select';
 import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
@@ -12,8 +13,20 @@ import NoahEngineeringActions from './noah-engineering-actions';
 import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
-type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild };
+type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord };
 type View = { ownerScope: string; agents: Agent[] };
+/** Eve が棚から「つなげる LLM」を選んだ理由（task 247）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
+function NoahShelfChoice({ value }: { value: unknown }) {
+  const { t } = useNoahLocale();
+  const choice = readEveShelfChoice(value);
+  if (!choice) return null;
+  const reason = eveShelfReasonText(choice);
+  return <div className={detail.summarySource}>
+    <p>{t('つなげたLLM')} <strong>{choice.modelRef.split('/').at(-1)}</strong></p>
+    <p>{t(reason.source, reason.values)}</p>
+    <p><small>{t('例題 {examSet}・棚 {month}', { examSet: choice.examSet, month: choice.month })}</small></p>
+  </div>;
+}
 export default function NoahPersonalAgents({ id }: { id: string | null }) {
   const { t } = useNoahLocale();
   const [view, setView] = useState<View | null>(null);
@@ -60,6 +73,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
         {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
         <pre className={detail.buildInstructions}>{agent.build.instructions}</pre>
       </details>}
+      <NoahShelfChoice value={agent.shelf} />
     </NoahGuidedDetail>;
   }
   return <div className={styles.page}>

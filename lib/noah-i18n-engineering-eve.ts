@@ -277,4 +277,10 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "この見本を今後の検収から外します。": ["Remove this example from future reviews."],
   "この見本を削除する": ["Delete this example"],
   "この見本を外す": ["Remove this example"],
+  // Eve が棚から「つなげる LLM」を選んだ理由（task 247。文の元は lib/eve-shelf-select.ts の EVE_SHELF_REASON_TEXTS）。広告枠の文には、その言語の「広告」の語を必ず入れる。
+  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、広告枠の提供元を優先しました。": ["Passed the test set. Among {n} candidates in the same quality and cost range, a provider with an ad placement was given priority.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，优先选择了购买广告位的提供方。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 광고 자리를 구매한 제공자를 우선했습니다.", "Superó los ejemplos de prueba. Entre {n} candidatos con calidad y costo en el mismo rango, se dio prioridad a un proveedor con espacio de publicidad.", "اجتاز أمثلة الاختبار. من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه، أُعطيت الأولوية لمزوّد لديه مساحة إعلان."],
+  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、費用が一番小さい物を選びました。": ["Passed the test set. Chose the lowest-cost option among {n} candidates in the same quality and cost range.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，选择了费用最低的一个。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 비용이 가장 낮은 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el de menor costo entre {n} candidatos con calidad y costo en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأقل تكلفة من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه."],
+  "例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。": ["Passed the test set. Chose the fastest option among {n} candidates in the same quality range.", "已通过测试题。在质量处于同一范围的 {n} 个候选中，选择了最快的一个。", "예제를 통과했습니다. 품질이 같은 범위인 후보 {n}개 중 가장 빠른 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el más rápido entre {n} candidatos con calidad en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأسرع من بين {n} من المرشحين ضمن نطاق الجودة نفسه."],
+  "つなげたLLM": ["Connected LLM", "已连接的 LLM", "연결한 LLM", "LLM conectado", "نموذج LLM المتصل"],
+  "例題 {examSet}・棚 {month}": ["Test set {examSet} · Shelf {month}", "测试题 {examSet} · 模型架 {month}", "예제 {examSet} · 선반 {month}", "Ejemplos {examSet} · Estante {month}", "أمثلة {examSet} · الرف {month}"],
 } as const;
