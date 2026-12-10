@@ -19,10 +19,11 @@
 
 import { execFileSync } from 'node:child_process';
 import {
-  existsSync,
+  closeSync,
+  fstatSync,
+  openSync,
   readFileSync,
   readdirSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -240,14 +241,16 @@ export function trackedFiles(base = root) {
     // Git の無い所（配布物の展開先など）では、フォルダを歩いて集める。
     const found = [];
     const walk = (dir) => {
-      for (const name of readdirSync(resolve(base, dir))) {
+      for (const entry of readdirSync(resolve(base, dir), {
+        withFileTypes: true,
+      })) {
         if (
           dir === '' &&
-          ['.git', 'node_modules', 'work', 'dist'].includes(name)
+          ['.git', 'node_modules', 'work', 'dist'].includes(entry.name)
         )
           continue;
-        const path = dir ? `${dir}/${name}` : name;
-        if (statSync(resolve(base, path)).isDirectory()) walk(path);
+        const path = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(path);
         else found.push(path);
       }
     };
@@ -266,14 +269,33 @@ const formatSize = (bytes) =>
     ? `${(bytes / 1024 / 1024).toFixed(1)}MB`
     : `${Math.max(1, Math.round(bytes / 1024))}KB`;
 
+// ファイルを 1 回だけ開き、大きさと中身を同じ物から読む。
+// 「あるか確かめる → 後で読む」の 2 段にすると、その間に別の物へ替わる隙ができるため。
+// 無い時・ファイルでない時は null を返す。
+function withOpenFile(absolute, read) {
+  let descriptor;
+  try {
+    descriptor = openSync(absolute, 'r');
+  } catch {
+    return null;
+  }
+  try {
+    const stats = fstatSync(descriptor);
+    return stats.isFile() ? read(descriptor, stats.size) : null;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+const sizeOf = (absolute) => withOpenFile(absolute, (_, size) => size) ?? 0;
+
 function readText(path, base = root) {
-  const absolute = resolve(base, path);
-  if (!existsSync(absolute)) return null;
-  const size = statSync(absolute).size;
-  if (isAsset(path) || size > 4 * 1024 * 1024) return { size, text: null };
-  const buffer = readFileSync(absolute);
-  if (buffer.subarray(0, 8000).includes(0)) return { size, text: null };
-  return { size, text: buffer.toString('utf8') };
+  return withOpenFile(resolve(base, path), (descriptor, size) => {
+    if (isAsset(path) || size > 4 * 1024 * 1024) return { size, text: null };
+    const buffer = readFileSync(descriptor);
+    if (buffer.subarray(0, 8000).includes(0)) return { size, text: null };
+    return { size, text: buffer.toString('utf8') };
+  });
 }
 
 const EXPORT_PATTERN =
@@ -573,8 +595,7 @@ export function renderArea(
     out.push(`${all.length} 件（${layerCounts(all)}）`);
     out.push('', '設計の正本（大きい物は outline で節を選ぶ）');
     for (const path of area.design) {
-      const absolute = resolve(base, path);
-      const size = existsSync(absolute) ? statSync(absolute).size : 0;
+      const size = sizeOf(resolve(base, path));
       out.push(
         `  ${path}  ${formatSize(size)}${size >= BIG_DOC_BYTES ? '・大' : ''}`,
       );
@@ -858,7 +879,13 @@ export function syncDocuments(definition, base = root, write = true) {
   }
   const ignorePath = resolve(base, '.ignore');
   const ignore = renderIgnore(definition);
-  if (!existsSync(ignorePath) || readFileSync(ignorePath, 'utf8') !== ignore) {
+  let currentIgnore = null;
+  try {
+    currentIgnore = readFileSync(ignorePath, 'utf8');
+  } catch {
+    // .ignore が無い時は、新しく作る。
+  }
+  if (currentIgnore !== ignore) {
     stale.push('.ignore: 検索から外す一覧が定義と違います');
     if (write) writeFileSync(ignorePath, ignore);
   }
@@ -965,12 +992,14 @@ export function checkDefinition(definition, files, base = root) {
       )
     )
       continue;
-    const absolute = resolve(base, path);
-    if (!existsSync(absolute) || statSync(absolute).size < LONG_LINE_CHARS)
-      continue;
-    const longest = readFileSync(absolute, 'utf8')
-      .split('\n')
-      .reduce((max, line) => Math.max(max, line.length), 0);
+    const longest =
+      withOpenFile(resolve(base, path), (descriptor, size) =>
+        size < LONG_LINE_CHARS
+          ? 0
+          : readFileSync(descriptor, 'utf8')
+              .split('\n')
+              .reduce((max, line) => Math.max(max, line.length), 0),
+      ) ?? 0;
     if (longest >= LONG_LINE_CHARS)
       problems.push(
         `${path}: 1 行が ${longest.toLocaleString('en-US')} 文字あります。検索に当たると結果が巨大になるので、${definitionPath} の skip「big-data」の paths に足して npm run map:sync を実行してください`,
