@@ -113,6 +113,30 @@ function termList(value: unknown): string[] | null {
   return value.every(noahDeepTermOk) ? Array.from(value) : null;
 }
 
+/**
+ * 拡張の裏側が受ける言葉（{ ja, latin }）を、知らせの ask と同じ決まり（配列・8 個まで・各 1〜40 字）で確かめる。
+ * 通れば、決まった欄だけを持つ新しい物を返す。だめなら null。
+ */
+export function noahBridgeTerms(value: unknown): { ja: string[]; latin: string[] } | null {
+  if (!isObject(value)) return null;
+  const ja = termList(value.ja);
+  const latin = termList(value.latin);
+  return ja && latin ? { ja, latin } : null;
+}
+
+/**
+ * 頁の path から、渡しの種類を決める。`/noah/deep` か、その下（`/noah/deep/…`）なら deep、`/noah/pain` も同じ。
+ * ほか（`/noah/deeper` のような似た path を含む）は null。拡張の橋と裏側が、送り主の頁を確かめるのに使う。
+ */
+export function noahHandoffKindOfPath(pathname: unknown): NoahHandoffKind | null {
+  if (typeof pathname !== 'string') return null;
+  for (const kind of NOAH_HANDOFF_KINDS) {
+    const path = noahHandoffPath(kind);
+    if (pathname === path || pathname.startsWith(`${path}/`)) return kind;
+  }
+  return null;
+}
+
 /** 知らせの形を確かめ、5 つの形のどれかなら、決まった欄だけを持つ新しい物を返す。それ以外は null。 */
 export function noahBridgeMessage(value: unknown): NoahBridgeMessage | null {
   if (!isObject(value) || value.noah !== NOAH_BRIDGE_TAG) return null;

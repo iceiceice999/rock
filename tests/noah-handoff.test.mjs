@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NOAH_BRIDGE_TAG, NOAH_HANDOFF_KEY, NOAH_HANDOFF_KINDS, NOAH_HANDOFF_MAX, NOAH_HANDOFF_TTL_MS, noahBridgeMessage, noahHandoffPack, noahHandoffParse,
-  noahHandoffPath, noahHandoffPut, noahHandoffTake, noahPainNote,
+  noahHandoffPath, noahHandoffPut, noahHandoffTake, noahPainNote, noahBridgeTerms, noahHandoffKindOfPath,
 } from '../lib/noah-handoff.ts';
 
 const NOW = Date.parse('2026-12-11T03:00:00Z');
@@ -127,4 +127,22 @@ void test('「これ不便」の文: 題は 80 字、一言は 200 字まで。�
   assert.equal(noahPainNote('題', 'bad host/<x>', '遅い'), '題で: 遅い', '読めない host は出さない');
   assert.equal(noahPainNote(null, null, '遅い'), '遅い');
   assert.ok(noahPainNote('題', 'a.jp', '遅い').length <= NOAH_HANDOFF_MAX.pain);
+});
+
+void test('拡張の裏側の言葉: noahBridgeTerms は、知らせの ask と同じ決まりで確かめ、決まった欄だけを返す', () => {
+  assert.deepEqual(noahBridgeTerms({ ja: ['少子化'], latin: ['birth rate'], url: 'https://evil.example/' }), { ja: ['少子化'], latin: ['birth rate'] });
+  assert.deepEqual(noahBridgeTerms({ ja: [], latin: [] }), { ja: [], latin: [] });
+  for (const value of [null, [], 'x', { ja: 'x', latin: [] }, { ja: [], latin: null }, { ja: [], latin: Array(9).fill('x') }, { ja: [], latin: ['x'.repeat(41)] }, { ja: [''], latin: [] }, { ja: [], latin: ['https://evil.example/'] }]) {
+    assert.equal(noahBridgeTerms(value), null, JSON.stringify(value));
+  }
+});
+
+void test('頁の path から渡しの種類: /noah/deep と /noah/pain と、その下だけ。似た path は断る', () => {
+  assert.equal(noahHandoffKindOfPath('/noah/deep'), 'deep');
+  assert.equal(noahHandoffKindOfPath('/noah/deep/'), 'deep');
+  assert.equal(noahHandoffKindOfPath('/noah/pain'), 'pain');
+  assert.equal(noahHandoffKindOfPath('/noah/pain/x'), 'pain');
+  for (const value of ['/noah/deeper', '/noah/painful', '/noah', '/', '/noah/preferences', 'noah/deep', '', null, 1]) {
+    assert.equal(noahHandoffKindOfPath(value), null, String(value));
+  }
 });
