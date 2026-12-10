@@ -326,6 +326,8 @@ Mac 側がする事（手順 9 で、名前と順番を埋める）:
 3. 公開する（`AGENTS.md` §8 の手順）。公開した後に `npm run noah:prod:check -- https://avoado.si --out=<Git の外の dir>`。
 4. 本番の環境の値を入れるのは、**本人**: `NOAH_AKIRA`（`on` で、お金の機能が開く）・`NOAH_AKIRA_MERCHANT`（明細に出す売り手の名前）・`NOAH_AKIRA_ALLOW`（少しずつ開ける時の、試す人の一覧）・`NOAH_AKIRA_STRIPE_WEBHOOK_SECRET`・`SKY_STRIPE_SECRET_KEY`・`SKY_PAYMENTS_MODE`・`NOAH_AKIRA_LIVE`（`approved` で、本物のお金）・`NOAH_FORECAST_LEAGUE`・`NOAH_FORECAST_ALLOW`。値の意味は `docs/noah/akira-payment-design.md` の 9 章。
 5. Stripe のテスト環境で、集金と銀行振込の一周を回す（作業票 213・217 の、偽の相手で確かめた所）。
+6. 運営の画面 `/noah/review/akira` を公開の一覧に足す: `services/sky-web/main-page-policy.mjs` の `'/noah/review/teikibin'` の隣に `'/noah/review/akira'` を 1 つ足し、本番と同じ組み立てを手元の wrangler で動かして `npm run web:security:record` で `data/web-security-response-current.json` を取り直す（この記録は、一覧の file の要約を持っているので、足すだけだと CI の `release-readiness` が落ちる。PR #274 で外した理由）。
+7. Stripe のテスト環境の一周の手順は `docs/noah/akira-stripe-test-sheet.md`（task 213）。
 
 ## 11. やってはいけない事と、落とし穴
 
