@@ -8,7 +8,7 @@ import { NOAH_COLLECTION_LABELS, NOAH_COLLECTION_SOURCES } from '@/lib/noah-coll
 import { isNoahWidePinVideo } from '@/lib/noah-pin-video';
 import { NoahAgentPin } from './noah-agent-pin';
 import NoahRecommendations from './noah-recommendations';
-import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
+import NoahPinGrid, {noahInstantOf, type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
@@ -84,7 +84,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
   // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
   const howto = useNoahHowtoCard();
-  const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
+  // 一覧の API に、今の言葉をいつも渡す（仕様書 251 の 1.1。日本語の時だけ、Noah の小さな Agent が一覧に入り、ホームの先頭の列で並ぶ）。続きの頁も、この key から同じ lang で読む。
+  // 「学ぶ」の頁（learn。一覧の上から何枚かを「人気」に出す）は、ホームの先頭の列で並べ替えないよう、言葉を渡さない（今と同じ並び）。
+  const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(learn?{}:{lang:locale}),...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   function chooseSource(value:string){
     setSource(value);setTopic('');
@@ -214,11 +216,15 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → ほか。
   // 収益業務パックと収益の Agent（mobileFeatured）は、この並びの 30 枚目の後に入れる（PC の格子と同じ決まり。仕様書 250 の 2.2）。
   // 30 枚目は、見送った物も数えた並びで決める（見送るたびに後ろへ逃げないように）。見送った物は、入れた後で外す。
+  // 一覧に Noah の小さな Agent が入っている時（日本語。仕様書 251 の 1.2）は、それを動画の次に置く（日本語のホームの先頭の列は、小さな Agent から始まる）。
   const video = (item: NoahPinView) => prioritizeVideos && Boolean(item.homeVideo);
+  const instant = (item: NoahPinView) => noahInstantOf(item) !== null;
+  const listHasInstants = items.some(instant);
   const sequence = mobile && current?.page ? [
     ...items.filter(video),
-    ...items.filter(item => !video(item) && noahHasInlineConnection(item)),
-    ...items.filter(item => !video(item) && !noahHasInlineConnection(item)),
+    ...items.filter(item => !video(item) && instant(item)),
+    ...items.filter(item => !video(item) && !instant(item) && noahHasInlineConnection(item)),
+    ...items.filter(item => !video(item) && !instant(item) && !noahHasInlineConnection(item)),
   ] : [];
   const featuredAt = featuredReady ? Math.min(FEATURED_AFTER, sequence.length) : null;
   const ordered = (featuredAt === null ? sequence : [...sequence.slice(0, featuredAt), ...mobileFeatured, ...sequence.slice(featuredAt)])
@@ -226,13 +232,17 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 願いの入口（なにがほしい？）と、Noah の小さな Agent は、ホームで、日本語の時に出す（最初の相手は日本・日本語。2026-11-21）。
   // 検索中は、入口を出さない（探した結果だけを、2 列の一覧で見せる）。
   const wishHome = view !== 'discover' && showFirstJobs && locale === 'ja' && !searchQuery;
-  const helperIds = wishHome && mobile && now ? noahCastOrder(now).filter(id => !passedIds.has(`noah-wish:${id}`)) : [];
+  // 一覧に小さな Agent が入っている時は、並びの中の 1 枚として出すので、2 枚ごとに足す処理はしない（同じ物を 2 回出さない）。
+  const helperIds = wishHome && mobile && now && !listHasInstants ? noahCastOrder(now).filter(id => !passedIds.has(`noah-wish:${id}`)) : [];
   const pass = (id: string, name: string, skipped: boolean) => setPassed(previous => previous.some(item => item.id === id) ? previous : [...previous, { id, name, skipped }]);
   const helperPage = (id: NoahInstantId): NoahDeckPage => ({ key: `noah-wish:${id}`, label: NOAH_WISH_CAST[id].name,
     render: () => <NoahHelperPage id={id} onSkip={() => pass(`noah-wish:${id}`, NOAH_WISH_CAST[id].name, true)} /> });
   const deckPages: NoahDeckPage[] = [];
   let nextHelper = 0;
   ordered.forEach((card, index) => {
+    // 小さな Agent のカードは、NoahSwipeCard ではなく、小さな Agent の頁にする。
+    const helper = noahInstantOf(card);
+    if (helper) { deckPages.push(helperPage(helper)); return; }
     const name = card.pinVideo ? card.name : card.pin?.title ?? card.name;
     const href = noahCardHref(card, Object.fromEntries(params)) ?? noahReadyDetailHref(card.id);
     deckPages.push({ key: `${current?.page?.ownerScope ?? ''}:${card.id}`, label: name, render: () => <div className={wish.cardPage}>
@@ -299,8 +309,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 最初の 4 枚が横長の動画（縦長にそろえて出す）で、5 枚目も横長の動画（2 列分で出す）なら 5 枚目の後、5 枚目がそうでなければ 4 枚目の後
   // （noah-agent-pin.module.css の、スマホの格子の nth-child の決まりと同じ数え方）。そろう所が無い時は、格子には入れない（PC と並びはそのまま）。
   const wideCover = (item: NoahPinView) => !item.marketplace?.cover && Boolean(item.pinVideo && isNoahWidePinVideo(item.pinVideo));
+  // 日本語のホームの先頭は、小さな Agent の列（同じ形の絵にそろえてある。noah-agent-pin.module.css）。2 枚ずつ並ぶので、先頭から続く小さな Agent の偶数枚の後なら、2 列の高さがそろう。
+  const firstOther = items.findIndex(item => !instant(item)), leadingInstants = firstOther === -1 ? items.length : firstOther;
   const packagesAfter = controlsInPopover && packages && current?.page
-    ? items.length >= 5 && items.slice(0, 5).every(wideCover) ? 5 : items.length >= 4 && items.slice(0, 4).every(wideCover) ? 4 : null
+    ? leadingInstants >= 2 ? leadingInstants - leadingInstants % 2
+      : items.length >= 5 && items.slice(0, 5).every(wideCover) ? 5 : items.length >= 4 && items.slice(0, 4).every(wideCover) ? 4 : null
     : null;
   const packagesSlot = packagesAfter === null ? undefined : { after: packagesAfter,
     node: <li key="noah-packages" data-noah-package-slot="" style={{ gridColumn: '1 / -1' }}><div style={{ display: 'flow-root' }}>{packages}</div></li> };

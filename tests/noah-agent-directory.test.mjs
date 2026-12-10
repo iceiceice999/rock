@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readNoahDirectory, noahCardIdentity, noahFamilyUrl, noahProjectUrl, selectNoahDirectory } from '../lib/noah-agent-directory.ts';
-import { noahAssignedPinVideos } from '../lib/noah-assigned-pin-videos.ts';
+import { noahAssignedPinVideoLabels, noahAssignedPinVideos } from '../lib/noah-assigned-pin-videos.ts';
 import { createNoahDirectoryApi } from '../lib/noah-agent-directory-api.ts';
 import { createNoahFeedbackApi } from '../lib/noah-feedback.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
@@ -109,8 +109,9 @@ void test('default home leads with the assigned video cards on a single paginate
   const entries = await readNoahDirectory({ db: db([]), bucket: bucket({
     github: Array.from({ length: 25 }, (_, i) => collected('github', 'https://github.com/a/tool-' + i, { id: 'github-' + i })),
   }), now: () => NOW, listed: true });
-  const [projectId, pinVideo] = noahAssignedPinVideos.entries().next().value;
-  entries.at(-1).card = { ...entries.at(-1).card, feedbackId: projectId, pinVideo };
+  // 仕様書 251 の 1.3・1.4: 前に出すのは、すぐ試せる（oneTap）カードで、割り当ての表に home: false と書いていない動画だけ。
+  const [projectId, pinVideo] = [...noahAssignedPinVideos].find(([id]) => noahAssignedPinVideoLabels.get(id)?.home);
+  entries.at(-1).card = { ...entries.at(-1).card, feedbackId: projectId, pinVideo, oneTap: true };
   entries[0].card.pinVideo = { ...pinVideo, url: '/different.mp4' };
   const api = createNoahDirectoryApi({ db: w.f.db, authenticate: async () => { throw Error('UNAUTHORIZED'); }, directory: async () => entries });
   const get = async query => {
