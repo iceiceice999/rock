@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS noah_sns_events (
   occurred_at INTEGER NOT NULL,
   received_at INTEGER NOT NULL,
   processed_at INTEGER,
+  -- 処理を取った時刻。知らせの直後と時刻の合図が同じ出来事を同時に処理しない（取れた 1 つだけが送る）。
+  claimed_at INTEGER,
   rule_id TEXT CHECK (rule_id IS NULL OR length(rule_id) = 36),
   status TEXT NOT NULL CHECK (status IN ('received', 'no_account', 'no_rule', 'skipped', 'sent', 'inbox', 'notified', 'failed')),
   skip_reason TEXT CHECK (skip_reason IS NULL OR length(skip_reason) BETWEEN 1 AND 40),

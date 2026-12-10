@@ -3610,6 +3610,7 @@ export const noahSnsEvents = sqliteTable('noah_sns_events', {
   occurredAt: integer('occurred_at').notNull(),
   receivedAt: integer('received_at').notNull(),
   processedAt: integer('processed_at'),
+  claimedAt: integer('claimed_at'),
   ruleId: text('rule_id'),
   status: text('status').notNull(),
   skipReason: text('skip_reason'),
