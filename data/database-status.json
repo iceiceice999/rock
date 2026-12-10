@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 287,
+    "tableCount": 290,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 210,
+    "tableCount": 213,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -59,6 +59,9 @@
       "eve_device_jobs",
       "eve_device_presence",
       "eve_fund_forecasts",
+      "eve_learning_batches",
+      "eve_learning_consents",
+      "eve_learning_decisions",
       "eve_memory_terms",
       "eve_messages",
       "eve_runtime_presence",
@@ -237,8 +240,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 52,
-    "latestMigration": "0071_noah_teikibin_consents.sql",
+    "migrationCount": 53,
+    "latestMigration": "0072_eve_learning_gate.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -265,6 +268,9 @@
           "eve_device_jobs",
           "eve_device_presence",
           "eve_fund_forecasts",
+          "eve_learning_batches",
+          "eve_learning_consents",
+          "eve_learning_decisions",
           "eve_memory_terms",
           "eve_messages",
           "eve_runtime_presence",
@@ -290,7 +296,7 @@
           "tool_runs",
           "work_jobs"
         ],
-        "tableCount": 34
+        "tableCount": 37
       },
       {
         "id": "sky",
@@ -548,6 +554,9 @@
         "eve_device_jobs",
         "eve_device_presence",
         "eve_fund_forecasts",
+        "eve_learning_batches",
+        "eve_learning_consents",
+        "eve_learning_decisions",
         "eve_memory_terms",
         "eve_messages",
         "eve_runtime_presence",
@@ -720,8 +729,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0071_noah_teikibin_consents.sql",
-      "tableCount": 210,
+      "expectedAppliedThrough": "0072_eve_learning_gate.sql",
+      "tableCount": 213,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
