@@ -1,5 +1,5 @@
 ## 2026-12-11
-- 本人の一任（02:31「全部最適なことをやって」）を受けて、開いていた問いを Claude が決め、記録した（任された既定）。**実装は無い。** (1) SNS の拡張: 審査の条件を公式の文書で確かめ直し（Live が要る、コメントの知らせは Advanced Access）、外へ送る反応は「承認したルールの写しと同じ文だけ」にし、最初の一歩を [task 231](codex/tasks/231-noah-sns-first-step.md) にした。(2) 作業の 1 コマ: 音声メモ（12-10）から設計 [noah-work-panels.md](docs/services/noah-work-panels.md)・見本 3 つ・[task 232](codex/tasks/232-noah-work-panels.md) を作った。(3) 冷える道: 設計にはまだ入れず、最初の試しを [task 241](codex/tasks/241-eve-cooling-first-test.md) にした（PR 番号は PR 本文）。
+- 本人の一任（02:31「全部最適なことをやって」）を受けて、開いていた問いを Claude が決め、記録した（任された既定）。**実装は無い。** (1) SNS の拡張: 審査の条件を公式の文書で確かめ直し（Live が要る、コメントの知らせは Advanced Access）、外へ送る反応は「承認したルールの写しと同じ文だけ」にし、最初の一歩を [task 231](codex/tasks/231-noah-sns-first-step.md) にした。(2) 作業の 1 コマ: 音声メモ（12-10）から設計 [noah-work-panels.md](docs/services/noah-work-panels.md)・見本 3 つ・[task 232](codex/tasks/232-noah-work-panels.md) を作った。(3) 冷える道: 設計にはまだ入れず、最初の試しを [task 241](codex/tasks/241-eve-cooling-first-test.md) にした（[PR #254](https://github.com/iceiceice999/rock/pull/254)。#251・#252 の中身も入っている）。
 
 ## 2026-12-10
 - Noah の「SNS の拡張」の設計の案を書いた（実装は無い。Meta への申請もしていない）。インスタの予約投稿・コメントへの自動の返事・DM で送った投稿からの作業を、公式の口だけで行う形。公式の文書で、できる事とできない事を確かめた（プロアカウントだけ、DM は 7 日以内に 1 通、保存の一覧は読めない、他人のアカウントには Meta の審査）。方程式は「きっかけ × 条件 × する事」（[設計](docs/services/noah-sns-extension.md)、[PR #252](https://github.com/iceiceice999/rock/pull/252)）。
