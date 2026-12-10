@@ -263,7 +263,7 @@
 
 | 223 | [223-noah-title-control-and-care.md](223-noah-title-control-and-care.md) | 名義と一緒に運用の権限を渡す。買った人が「自分で手入れ」か「Eve に任せる」を選ぶ。**段 1 は、今の仕組みを読んで設計を文書で返すだけ**（コードは変えない） | ✅ 段 1 は [PR #257](https://github.com/iceiceice999/rock/pull/257)。段 2 は [PR #281](https://github.com/iceiceice999/rock/pull/281)（引き継ぎ書の判断 1〜3 で作った。`careOpen` は偽のまま。本人の確認は、まだ） |
 
-| 224 | [224-noah-forecast-league.md](224-noah-forecast-league.md) | 予測リーグ（お金を賭けない。次の月の「名義に入る額」を当てる。採点は今ある `eveFundScore`。段 1 は通信しない関数と検査。段 2 は新しい表と画面。本番の D1 は本人の許可の後） | 段 1 ✅ [PR #262](https://github.com/iceiceice999/rock/pull/262)（通信しない関数と検査。試験 17 件）。段 2（表・入口・画面）は未着手 |
+| 224 | [224-noah-forecast-league.md](224-noah-forecast-league.md) | 予測リーグ（お金を賭けない。次の月の「名義に入る額」を当てる。採点は今ある `eveFundScore`。段 1 は通信しない関数と検査。段 2 は新しい表と画面。本番の D1 は本人の許可の後） | 段 1 ✅ [PR #262](https://github.com/iceiceice999/rock/pull/262)（通信しない関数と検査。試験 17 件）。段 2 ✅ [PR #282](https://github.com/iceiceice999/rock/pull/282)（表の下書き・入口・画面・審査者の見込み。`NOAH_FORECAST_LEAGUE` は無い＝閉のまま。称号の名前と 3 段のしきいは候補。390 px・1280 px の確かめは、まだ） |
 
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
 | 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の本体と、インスタのつなぎ役（2026-12-11 に書き直した）: 利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで、全自動で返す。決めた文（1〜5 個）とモデルが書く文。送る前に、ルールの承認の確かめと、機械の守り（リンク・@・秘密・長さ・言葉）を必ず通す。画面 `/noah/sns`（つなぐ・型から作る・試す・動かす・止める・記録）。偽の応答で作り、本物の送信はしない。task 230 には頼らない | 未着手 |
