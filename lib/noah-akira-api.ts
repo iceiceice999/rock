@@ -12,6 +12,7 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
+import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import {
   AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
@@ -73,6 +74,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const enabled = () => deps.flags.open && !rules.invalid;
   const isOpen = async () => enabled() && (await store.ready());
   const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
+  const title = createNoahAkiraTitle(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined });
+  const titleOpen = () => rules.titleOpen;
   const needCollect = () => {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
     return collect;
@@ -80,12 +83,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
 
   async function read(url: URL, owner: string | null, reviewer: boolean) {
     const query = url.searchParams;
-    const operator = ['audit', 'ledger', 'statements'].some(key => query.has(key));
+    const operator = ['audit', 'ledger', 'statements', 'trades'].some(key => query.has(key));
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (!(await store.ready())) return json({ open: false, ready: false });
       if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: await store.audit(), ownerScope: await ownerScopeFor(owner as string) });
       if (query.has('ledger')) return json(await store.listMoves(query.get('ledger') ?? '', cursor(query.get('after'))));
+      if (query.has('trades')) return json(await title.active(cursor(query.get('after'))));
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
       return json({ month, statements: result.items.map(row => ({ ...akiraStatementView(row), ownerId: row.owner_id })), next: result.next });
@@ -104,6 +108,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       return found ? json(found) : json({ error: NOT_FOUND }, 404);
     }
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
+    if (query.has('trade')) {
+      if (!titleOpen() && !reviewer) return json({ error: NOT_FOUND }, 404);
+      return json(await title.view(query.get('trade'), owner, reviewer));
+    }
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
       payoutOpen: rules.payoutOpen,
@@ -116,6 +124,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         payoutBankFeeMinor: rules.payoutBankFeeMinor, brokerFeeBps: rules.brokerFeeBps, brokerFeeMinMinor: rules.brokerFeeMinMinor,
       },
       ...(await store.userView(owner)),
+      titleOpen: titleOpen(),
+      ...(titleOpen() ? await title.mine(owner) : {}),
       ownerScope: await ownerScopeFor(owner),
     });
   }
@@ -166,6 +176,19 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       await store.disagreePayout(owner);
       return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
     }
+    if (typeof action === 'string' && action.startsWith('title.') && !['title.record', 'title.resolve'].includes(action) && !(reviewer && action === 'title.freeze' && !titleOpen())) {
+      if (!titleOpen()) return json({ error: NOT_FOUND }, 404);
+      if (action === 'title.offer') {
+        exactly(input, ['agentRef', 'priceMinor', 'depositMinor', 'terms']);
+        return json({ trade: await title.view((await title.offer(owner, input as { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown })).id, owner) });
+      }
+      const allowed = ['title.agree', 'title.deposit.sent', 'title.deposit.received', 'title.balance.sent', 'title.balance.received', 'title.cancel', 'title.freeze'];
+      if (!allowed.includes(action)) throw new NoahAgentError('対応しない操作です。');
+      if (action === 'title.agree') exactly(input, ['trade', 'factsDigest', 'terms']);
+      else exactly(input, ['trade']);
+      const done = await title.act(owner, action as Parameters<typeof title.act>[1], input as { trade: unknown; factsDigest?: unknown; terms?: unknown }, reviewer);
+      return json({ trade: await title.view(done.id, owner, reviewer) });
+    }
     if (action === 'pay') {
       exactly(input, ['statement']);
       return json(await needCollect().payNow(owner, recordId(input.statement)));
@@ -204,6 +227,21 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
           statement: result.statement ? akiraStatementView(result.statement) : null,
           collection: result.collection ? { id: result.collection.id, state: result.collection.state, amountMinor: result.collection.amount_minor, feeMinor: result.collection.fee_minor } : null,
         });
+      }
+      case 'title.record': {
+        exactly(input, ['agentRef', 'ownerId', 'cause', 'note']);
+        const holder = await title.record({ agentRef: input.agentRef as string, ownerId: input.ownerId as string, cause: input.cause as 'operator' | 'claim', note: input.note as string, actor: owner });
+        return json({ agentRef: input.agentRef, owner: holder });
+      }
+      case 'title.freeze': {
+        exactly(input, ['trade']);
+        const frozen = await title.act(owner, 'title.freeze', { trade: input.trade }, true);
+        return json({ trade: { id: frozen.id, state: frozen.state } });
+      }
+      case 'title.resolve': {
+        exactly(input, ['trade', 'to', 'reason'], ['refundFee']);
+        const resolved = await title.resolve(owner, input as { trade: unknown; to: unknown; refundFee?: unknown; reason: unknown });
+        return json({ trade: { id: resolved.id, state: resolved.state } });
       }
       case 'collect.due':
         exactly(input, []);

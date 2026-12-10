@@ -7,7 +7,7 @@ import { SKY_MARKETPLACE_COMMISSION_BPS } from '../lib/sky-marketplace-policy.ts
 import {
   AKIRA_REALMS, AKIRA_LINE_KINDS, AKIRA_ENTRY_KINDS, AKIRA_MOVE_KINDS, AKIRA_STATEMENT_CAUSES, AKIRA_RAILS,
   akiraAccounts, akiraAmount, akiraMonth, akiraReference, akiraLabel, akiraMonthOf, akiraMonthStart,
-  akiraAllocate, akiraPlanStatement, akiraSplit, akiraPayoutPlan, akiraBrokerFee, akiraCanCharge, akiraTestFee,
+  akiraAllocate, akiraPlanStatement, akiraSplit, akiraPayoutPlan, akiraBrokerFee, akiraBrokerFeeTiered, akiraCanCharge, akiraTestFee,
   akiraHoldMoves, akiraPaidMoves, akiraVoidMoves, akiraRefundMoves,
   akiraPayoutHoldMoves, akiraPayoutPaidMoves, akiraPayoutFailedMoves, akiraReceipt,
 } from '../lib/noah-akira.ts';
@@ -18,9 +18,9 @@ function contract(file) {
   return readFileSync(new URL(`../docs/contracts/noah-akira-v1.${file}`, import.meta.url), 'utf8');
 }
 
-void test('decided rules match all 25 contract values and the marketplace policy', () => {
+void test('decided rules match all 27 contract values and the marketplace policy', () => {
   const { rules } = JSON.parse(contract('rules.json'));
-  assert.equal(Object.keys(rules).length, 25);
+  assert.equal(Object.keys(rules).length, 27);
   assert.deepEqual(AKIRA_DECIDED, rules);
   assert.equal(AKIRA_DECIDED.takeBps, SKY_MARKETPLACE_COMMISSION_BPS);
 });
@@ -35,7 +35,7 @@ void test('missing rules and flags preserve closed feature defaults', () => {
   assert.equal(rules.graceDays, 14);
   assert.deepEqual(rules.retryDays, [3, 7]);
   assert.equal(rules.payoutMinMinor, 3_000);
-  assert.equal(rules.brokerFeeBps, 300);
+  assert.equal(rules.brokerFeeBps, 1600);
   assert.equal(rules.bankFromMinor, 50_000);
   assert.equal(rules.payoutOpen, false);
   assert.equal(rules.creditOpen, false);
@@ -133,13 +133,15 @@ void test('JST month boundary agrees with Teikibin, including the turn of the ye
 });
 
 const { vectors } = JSON.parse(contract('vectors.json'));
-assert.equal(vectors.length, 28);
+assert.equal(vectors.length, 32);
 const vectorFunctions = {
   akiraAllocate: input => akiraAllocate(input.total, input.weights),
   akiraPlanStatement,
   akiraSplit,
   akiraPayoutPlan,
   akiraBrokerFee: input => akiraBrokerFee(input.priceMinor, input.bps, input.minMinor),
+  akiraBrokerFeeTiered: input => akiraBrokerFeeTiered(input.priceMinor, input.tiers, input.minMinor),
+  akiraTestFee: input => akiraTestFee(input.collectMinor, input.bps),
 };
 for (const { id, title, fn, input, expect } of vectors) {
   void test(`vector ${id} ${title}`, () => {

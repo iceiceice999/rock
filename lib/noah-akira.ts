@@ -423,19 +423,21 @@ export function akiraPaidMoves({ realm, payer, rail, statementId, lines, split }
   });
 }
 
-export function akiraRefundMoves({ realm, payer, rail, line, row }: {
+export function akiraRefundMoves({ realm, payer, rail, line, row, creatorAccount: source }: {
   realm: AkiraRealm;
   payer: string;
   rail: AkiraCollectionRail;
   line: Pick<AkiraMoveLine, 'id' | 'creatorOwnerId'>;
   row: AkiraSplitRow;
+  /** 作者の分を戻す元の口（入金の時の行き先。預かり口など。task 217 の手順 10）。無ければ、作者の口。 */
+  creatorAccount?: string;
 }) {
   checkSplitRow(row, line.id);
   const payerAccount = akiraAccounts.person(payer);
   return buildMoves(realm, add => {
     const creatorRefundMinor = row.creatorNetMinor + row.feeShareMinor;
     if (creatorRefundMinor !== 0) {
-      add('refund_sale', creatorAccount(line.creatorOwnerId), payerAccount, creatorRefundMinor, line.id);
+      add('refund_sale', source ?? creatorAccount(line.creatorOwnerId), payerAccount, creatorRefundMinor, line.id);
     }
     add('refund_take', akiraAccounts.company, payerAccount, row.takeMinor, line.id);
     add('refund_out', payerAccount, akiraAccounts.psp(rail), row.cardPartMinor, line.id);
