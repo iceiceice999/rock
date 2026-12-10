@@ -31,7 +31,10 @@ void test('registered media stays owned by the detail template and non-video pub
 void test('ready and discover text alternatives label input, operation and output without replacing their actions', () => {
   const ready = source('noah-detail-plain.tsx');
   const guided = source('noah-guided-detail.tsx');
-  for (const label of ['入力', '操作', '出力']) assert.match(ready, new RegExp(`t\\('${label}'\\)`));
-  assert.match(guided, /\[t\('手順の入力'\), t\('手順の操作'\), t\('手順の出力'\)\]\[index\]/);
+  // 仕様書 251 の 3.5（2026-12-11）: 3 段の札は「入力・操作・出力」から番号（1・2・3）に。読み上げは <ol> の番号と重なるので、札は読ませない。
+  for (const text of [ready, guided]) {
+    assert.match(text, /className=\{`\$\{(?:styles|plain)\.flowLabel\} \$\{(?:styles|plain)\.stepNumber\}`\} aria-hidden="true">\{index \+ 1\}<\/span>/);
+    for (const label of ['入力', '操作', '出力']) assert.doesNotMatch(text, new RegExp(`t\\('(?:手順の)?${label}'\\)`));
+  }
   assert.match(guided, /action=\{workspace \? <button/);
 });

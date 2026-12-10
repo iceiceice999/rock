@@ -23,6 +23,11 @@ function Flow({ input, output }: { input?: string; output?: string }) {
   </dl>;
 }
 
+/** 出す用途の例（名前があり、説明か入力か出力がある物を 2 つまで）。詳細の骨組みが、この節を出すかを決める時にも使う。 */
+export function noahUsageExamples(cases: readonly NoahUsageCase[] = []): NoahUsageCase[] {
+  return cases.filter(example => example.title.trim() && (example.description?.trim() || example.input?.trim() || example.output?.trim())).slice(0, 2);
+}
+
 /** Use the Agent's documented examples, published pin, or listing description. */
 export default function NoahUsageGuide({ name, topic, cases = [], pin, summary }: {
   name: string;
@@ -33,7 +38,7 @@ export default function NoahUsageGuide({ name, topic, cases = [], pin, summary }
 }) {
   const id = useId();
   const { t, locale } = useNoahLocale();
-  const examples = cases.filter(example => example.title.trim() && (example.description?.trim() || example.input?.trim() || example.output?.trim())).slice(0, 2);
+  const examples = noahUsageExamples(cases);
   const art = <NoahAppIcon name={name} topic={topic} className={styles.icon} />;
   return <section className={styles.guide} aria-labelledby={id}>
     <h2 id={id}>{locale === 'ja' ? 'こんな用途に使えます' : t('こんな事を頼めます')}</h2>

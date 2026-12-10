@@ -9,7 +9,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentVisual from './noah-agent-visual';
 import NoahDetailTemplate from './noah-detail-template';
-import { noahPlainNeeds, noahPlainToolName } from '@/lib/noah-detail-plain';
 import { PhoneCall, ArrowUpRight, PhoneOutgoing } from 'lucide-react';
 import { noahDetailGuide } from '@/lib/noah-detail-guide';
 import { noahDetailStarter } from '@/lib/noah-detail-starter';
@@ -29,9 +28,11 @@ import NoahWorkList from './noah-work-list';
 import NoahConnectButton from './noah-connect-button';
 import NoahTrialReport from './noah-trial-report';
 import NoahPinExtras from './noah-pin-extras';
-import NoahDetailPlain, { NoahDetailSafety } from './noah-detail-plain';
-import { noahDetailActionNote } from '@/lib/noah-detail-plain';
-import { NoahExplanationSection, NoahPackageExplanation } from './noah-agent-explanation';
+import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-detail-plain';
+import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
+import { noahTrainingFilm } from '@/lib/noah-theater-films';
+import { NoahExplanationIo, NoahExplanationSection, NoahPackageExplanation, noahExplanationHasIo } from './noah-agent-explanation';
+import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
@@ -63,6 +64,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const request = useRef<HTMLDivElement>(null);
   const askIntent = useRef<{ id: string; example: boolean } | null>(null);
   const [exampleConnection, setExampleConnection] = useState<string | null>(null);
+  // 「この例で試す」（仕様書 251 の 3.2）で選んだ道具と、入れる値。押しただけでは送らない。n は押した回数（同じ道具の見本を押し直した時も、入力欄を入れ直す）。
+  const [tried, setTried] = useState<(NoahPlainTry & { connection: string; n: number }) | null>(null);
   const epoch = useRef(0);
   // 形の違う ID は、問い合わせずに「見つかりません」。
   const valid = id.length >= 3 && id.length <= 400;
@@ -169,12 +172,22 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       : detail.listed && !live && <button type="submit" form={connectForm} value="example" className={pageStyles.starterAction}>{t('この例を使う')}</button>}
   </section>;
 
-  const usageCases = guide?.examples ?? detail.explanation?.steps.filter(step => step.id.startsWith('tool:')).flatMap(step => {
-    const input = noahPlainNeeds(step.flow?.inputs).join(' · ');
-    const output = step.flow?.outputs?.join(' · ');
-    const description = (locale === 'ja' ? step.noteJa : undefined) ?? step.note;
-    return input || output || description ? [{ title: noahPlainToolName(step.label), input, output, description }] : [];
-  });
+  // 道具の一覧は「こんな事を頼めます」に 1 回だけ出す（仕様書 251 の 3.3）。「こんな用途に使えます」には、用途の例を別に持つ Agent（guide）の例だけを渡す。
+  const usageCases = guide?.examples;
+  // 上に人の言葉の一覧がある時は、工程の図と道具の定義（開発者向けの定義）を、最初は閉じておく。一覧が無い Agent では、今のとおり開いておく。
+  const plainShown = !guide && noahPlainUses(detail.explanation?.steps).length > 0;
+  // 大きな表紙を出さない詳細（文字の場面になる Agent）では、「渡す物 → 返る物」の箱を、名前と主操作のすぐ下へ動かす（3.4）。
+  const coverShown = noahDetailCoverShown({ film: (mediaId ?? detail.id) === noahTrainingFilm.projectId, assignedVideo: !!assignedVideo, pin: !!detail.pin });
+  const ioMoved = !coverShown && !!detail.explanation && noahExplanationHasIo(noahExplanationWithConnection(detail.explanation, connected));
+  // 道具を選び、入力欄に同じ値を入れる（送らない）。つながっていない時は、画面が「接続すると、この例で試せます。」と出す。
+  const tryExample = (example: NoahPlainTry) => {
+    if (!connectedId) return;
+    setExampleConnection(null);
+    setTried((old) => ({ ...example, connection: connectedId, n: (old?.n ?? 0) + 1 }));
+    focusRequest();
+  };
+  const triedStarter = tried && live && tried.connection === live.id && detail.host
+    ? { host: detail.host, headline: '', summary: '', input: tried.input, tool: tried.tool, field: tried.field } : null;
 
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
@@ -185,7 +198,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     feedbackId={detail.listed ? feedbackId ?? detail.id : undefined}
     actionNote={detail.listed ? t(noahDetailActionNote({ signedIn, connected, typed: detail.connect.typed, need: detail.connect.need ?? null })) : undefined}
     facts={<ul aria-label={t('つなぎ方')}>{facts.map((text) => <li key={text}>{t(text)}</li>)}</ul>}
-    explain={<NoahDetailPlain steps={detail.explanation?.steps} signedIn={signedIn} connected={connected} uses={!guide} />}
+    explain={<NoahDetailPlain steps={detail.explanation?.steps} signedIn={signedIn} connected={connected} uses={!guide} onTry={detail.host ? tryExample : undefined} />}
+    exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
     meta={<>{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
@@ -201,7 +215,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
-      <NoahAsk agentId={detail.id} agentName={detail.name} key={live.id} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : null} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />
+      <NoahAsk agentId={detail.id} agentName={detail.name} key={`${live.id}:${triedStarter ? tried?.n : 0}`} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : triedStarter} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />
     </div>}>
     <article className={pageStyles.overview}>
       {preview && <figure className={pageStyles.memo} aria-label={t('通話メモの見本')}>
@@ -231,7 +245,10 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
           {guide.sources.length > 0 && <div className={pageStyles.links}>{guide.sources.map(source => <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer nofollow">{source.label}<ArrowUpRight size={15} aria-hidden="true" /></a>)}</div>}
         </section>
       </>}
-      {detail.explanation && <NoahExplanationSection explanation={detail.explanation} summary="" connected={connected} />}
+      {detail.explanation && <details className={pageStyles.definitions} id={NOAH_DETAIL_DEFINITIONS_ID} open={!plainShown || undefined}>
+        <summary>{t('開発者向けの定義')}</summary>
+        <NoahExplanationSection explanation={detail.explanation} summary="" connected={connected} io={!ioMoved} />
+      </details>}
       {from && <NoahPackageExplanation key={from} id={from} familyId={detail.id} tool={tool} />}
       {live?.state!=='connected' && <NoahRegistrationSheet agentId={detail.id}/>}
     </article>
