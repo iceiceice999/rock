@@ -185,3 +185,5 @@ Meta の開発者の画面でのアプリ作り・会社の確認・審査の申
 コミットは `git log --oneline origin/main..HEAD` で見られる（作者は noellesugar99、手順ごと）。この文書のコミットの後に、ブランチ `claude/noah-sns-core-20261211` を `origin` へ push した（PR は作っていない。merge もしていない。main へは push していない）。push の結果は、この節の下の行に書き足す。
 
 この時点で `origin/main` は、この枝を切った後に 27 コミット進んでいた。`git merge-tree` で、取り込んでもぶつかる所は無い事を確かめた（取り込みはしていない）。
+
+push の結果（2026-12-11）: `git -c push.negotiate=true push -u origin claude/noah-sns-core-20261211` が通った（`5248278f..ef30fcb6`。リモートの枝は前に `5248278f` まであり、そこからの早送り）。`git status -sb` は `## claude/noah-sns-core-20261211...origin/claude/noah-sns-core-20261211`（差 0）。この行を足したコミットも、同じ枝に push した。
