@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noahReviewerAccess } from '../lib/noah-reviewer.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 
 void test('all review pages require authenticated reviewer access before returning children', async () => {
   const { readFileSync } = await import('node:fs');
@@ -61,7 +62,7 @@ void test('the intake administration page exposes controls only to its authentic
   const source=ts.transpileModule(readFileSync(new URL('../app/noah/review/intake/page.tsx',import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   for(const owner of ['approved-owner','other-owner',null]) {
     const deps=noahReviewerAccess(async request=>{assert.equal(request.headers.get('cookie'),'session-fixture');if(!owner)throw Error('UNAUTHORIZED');return owner;},'',await ownerScopeFor('approved-owner'));
-    const modules={'react/jsx-runtime':{jsx,jsxs:jsx},'next/headers':{headers:async()=>new Headers({cookie:'session-fixture'})},'next/link':{default:'a'},'@/components/noah-intake-review':{default:'intake-controls'},'@/lib/noah-intake-server':{noahIntakeDependencies:()=>deps},'@/lib/owner-intent':{ownerScopeFor},'@/components/noah-service.module.css':{default:{}}};
+    const modules={'react/jsx-runtime':{jsx,jsxs:jsx},'next/headers':{headers:async()=>new Headers({cookie:'session-fixture'})},'next/link':{default:'a'},'@/components/noah-intake-review':{default:'intake-controls'},'@/lib/noah-intake-server':{noahIntakeDependencies:()=>deps},'@/lib/owner-intent':{ownerScopeFor},'@/components/noah-service.module.css':{default:{}},'@/components/noah-locale':japaneseNoahLocale};
     modules['@/lib/noah-navigation']=navigation;
     const exports={};runInNewContext(source,{exports,Request,require:name=>{assert.ok(name in modules,name);return modules[name];}});
     const tree=await exports.default(); const control=tree.props.children.find(node=>node?.type==='intake-controls');
