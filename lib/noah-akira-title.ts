@@ -153,6 +153,25 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     return load(id);
   }
 
+  /**
+   * 売りに出す前の見積もり（画面の「確かめる」。task 217 の手順 13）。何も保存しない。
+   * 手数料・払う人・重要な事の紙を、申し出（offer）と同じ計算で返す。画面は、ここで返した額だけを出す（R29）。
+   */
+  async function quote(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown }) {
+    if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
+    const agentRef = akiraAgentRef(input.agentRef.trim());
+    const priceMinor = akiraAmount(input.priceMinor);
+    const depositMinor = input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor);
+    if (depositMinor > priceMinor) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
+    if ((await store.titleOwner(agentRef)) !== ownerId) throw new NoahAgentError('この Agent の名義の持ち主ではありません。', 403);
+    const feeMinor = akiraBrokerFeeTiered(priceMinor, rules.brokerFeeTiers, rules.brokerFeeMinMinor);
+    if (feeMinor > FEE_MAX_MINOR) throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
+    const payer = rules.brokerFeePayer;
+    const sheet = await facts(agentRef, priceMinor, feeMinor, payer);
+    while (stable(sheet).length > FACTS_MAX && sheet.months.length) sheet.months.shift();
+    return { agentRef, priceMinor, depositMinor, feeMinor, feePayer: payer, facts: sheet, terms: AKIRA_TITLE_TERMS };
+  }
+
   async function act(ownerId: string, action: Action, input: { trade: unknown; factsDigest?: unknown; terms?: unknown }, reviewer = false) {
     let trade = await load(input.trade);
     const role = action === 'title.agree' ? (trade.seller_owner_id === ownerId ? 'seller' : 'buyer') : roleOf(trade, ownerId, reviewer && action === 'title.freeze');
@@ -302,7 +321,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: { db: D1Databa
     };
   }
 
-  return { offer, act, resolve, view, mine, active, record: store.titleRecord, owner: store.titleOwner };
+  return { offer, quote, act, resolve, view, mine, active, record: store.titleRecord, owner: store.titleOwner };
 }
 
 export type NoahAkiraTitle = ReturnType<typeof createNoahAkiraTitle>;

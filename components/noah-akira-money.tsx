@@ -10,20 +10,22 @@ import Link from 'next/link';
 import { Wallet } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import NoahAkiraTitle, { type AkiraTitleLimits, type AkiraTradeItem } from './noah-akira-title';
 import styles from './noah-akira-money.module.css';
 
 type ReceiptRow = { key: string; amountMinor: number };
 type Statement = {
   id: string; cause: 'instant' | 'threshold' | 'month'; month: string | null; lineCount: number; totalMinor: number;
   offsetMinor: number; collectMinor: number; state: 'open' | 'collecting' | 'paid' | 'past_due' | 'void'; dueAt: number; createdAt: number;
+  waiting?: 'bank' | 'card' | null;
 };
 type Line = { id: string; label: string; amountMinor: number; createdAt: number; receipt?: ReceiptRow[] | null };
 type Payout = { id?: string; month: string; amountMinor: number; costShareMinor: number; returnedMinor?: number; netMinor: number; state: string };
 type Limits = {
   capDefaultMinor: number; capMaxMinor: number; thresholdMinor: number; minChargeMinor: number; graceDays: number; payoutMinMinor: number;
   payerTerms: string; payoutTerms: string; payoutStripeMonthlyMinor: number; payoutStripePerPayoutMinor: number; payoutStripeBps: number;
-  payoutBankFeeMinor: number;
-};
+  payoutBankFeeMinor: number; bankFromMinor?: number | null;
+} & AkiraTitleLimits;
 export type AkiraView = {
   open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; limits?: Limits; ownerScope?: string;
   me?: {
@@ -32,6 +34,7 @@ export type AkiraView = {
     payoutQuote: { amountMinor: number; costMinor: number; netMinor: number; rail: string } | null;
   };
   openLines?: Line[]; statements?: Statement[]; payouts?: Payout[]; error?: string;
+  titleOpen?: boolean; trades?: AkiraTradeItem[]; titles?: string[];
 };
 
 const STATEMENT_STATES: Record<Statement['state'], string> = {
@@ -112,6 +115,7 @@ export default function NoahAkiraMoney() {
   const [opened, setOpened] = useState<{ id: string; lines: Line[] } | null>(null);
   const [salesMonth, setSalesMonth] = useState('');
   const [sales, setSales] = useState<{ month: string; lines: (Line & { receipt: ReceiptRow[] })[] } | null>(null);
+  const [tradeId, setTradeId] = useState<string | null>(null);
 
   useEffect(() => {
     let stopped = false;
@@ -126,6 +130,7 @@ export default function NoahAkiraMoney() {
         if (!response.ok) throw Error(String(response.status));
         const body = (await response.json()) as AkiraView;
         if (stopped) return;
+        setTradeId(params.get('trade'));
         setView(body);
         if (body.limits) setCapInput(String(body.limits.capDefaultMinor));
         if (body.me) setSettingsCap(String(body.me.capMinor));
@@ -152,6 +157,15 @@ export default function NoahAkiraMoney() {
       }
       if (next.url) {
         window.location.assign(next.url);
+        return next;
+      }
+      if (!next.me && body.action === 'pay.cancel') {
+        // 取り消しの答えは明細だけなので、画面の数を読み直す。
+        const fresh = await fetch('/api/noah/akira', { cache: 'no-store' });
+        if (fresh.ok) {
+          const reread = (await fresh.json()) as AkiraView;
+          setView((current) => ({ ...current, ...reread, ownerScope: scope }));
+        }
         return next;
       }
       if (next.me) setView((current) => ({ ...current, ...next, ownerScope: scope, limits: current?.limits }));
@@ -192,6 +206,8 @@ export default function NoahAkiraMoney() {
   const { me, limits } = view;
   const statements = view.statements ?? [];
   const due = statements.filter((s) => (s.state === 'open' || s.state === 'past_due') && s.collectMinor >= limits.minChargeMinor);
+  const waitingBank = statements.filter((s) => s.state === 'collecting' && s.waiting === 'bank');
+  const bankFrom = typeof limits.bankFromMinor === 'number' ? limits.bankFromMinor : null;
   const capNumber = Number(capInput);
   const capValid = capInput !== '' && /^\d+$/u.test(capInput) && capNumber <= limits.capMaxMinor;
   const minimum = me.payoutMinMinor ?? limits.payoutMinMinor;
@@ -205,6 +221,10 @@ export default function NoahAkiraMoney() {
           <p>{t('支払いが確認できるまで、新しい有料の利用を止めています。データと、支払いと、問い合わせは使えます。')}</p>
           <a href="#akira-due" className={styles.secondary}>{t('支払いが要る明細へ')}</a>
         </section>
+      )}
+
+      {view.titleOpen && tradeId && view.ownerScope && (
+        <NoahAkiraTitle limits={limits} ownerScope={view.ownerScope} trades={view.trades ?? []} titles={view.titles ?? []} tradeId={tradeId} />
       )}
 
       <section className={styles.hero}>
@@ -230,7 +250,19 @@ export default function NoahAkiraMoney() {
           <article key={s.id} className={styles.statement}>
             <h3>{statementName(s)}</h3>
             <p>{t('合計 {total}・残高から {offset}・カードで {card}・期限 {due}', { total: yen(s.totalMinor), offset: yen(s.offsetMinor), card: yen(s.collectMinor), due: dayName(s.dueAt) })}</p>
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => void send({ action: 'pay', statement: s.id })}>{t('今すぐ払う')}</button>
+            <div className={styles.row}>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => void send({ action: 'pay', statement: s.id })}>{t('今すぐ払う')}</button>
+              {bankFrom !== null && s.collectMinor >= bankFrom && (
+                <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'pay', statement: s.id, method: 'bank' })}>{t('銀行振込で払う')}</button>
+              )}
+            </div>
+          </article>
+        ))}
+        {waitingBank.map((s) => (
+          <article key={s.id} className={styles.statement}>
+            <h3>{statementName(s)}</h3>
+            <p>{t('振込を待っています。')}</p>
+            <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'pay.cancel', statement: s.id })}>{t('振込をやめる')}</button>
           </article>
         ))}
       </section>
@@ -261,6 +293,10 @@ export default function NoahAkiraMoney() {
           </ul>
         )}
       </section>
+
+      {view.titleOpen && !tradeId && view.ownerScope && (
+        <NoahAkiraTitle limits={limits} ownerScope={view.ownerScope} trades={view.trades ?? []} titles={view.titles ?? []} tradeId={null} />
+      )}
 
       <section className={styles.box}>
         <h2>{t('支払い方法と月の上限')}</h2>

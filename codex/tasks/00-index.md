@@ -249,7 +249,7 @@
 
 | 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
 
-| 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 中核のみ [PR #275](https://github.com/iceiceice999/rock/pull/275)（221 を当てた形）。銀行振込（手順 11）と画面（手順 13）は未 |
+| 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 中核 [PR #275](https://github.com/iceiceice999/rock/pull/275)（221 を当てた形）。銀行振込（手順 11）と画面（手順 13）は [PR #276](https://github.com/iceiceice999/rock/pull/276)。画面を 390 px・1280 px で開く確かめは、まだ |
 
 | 218 | [218-akira-go-live.md](218-akira-go-live.md) | アキラ決済: 本番の前の受入（本人へ渡す紙・本番の準備の確かめ・決めた人だけに開く仕組み）。本物のお金と本番の D1 は、本人の許可の後 | 未着手 |
 

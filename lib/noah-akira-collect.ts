@@ -63,6 +63,11 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
       console.error('[noah-akira] payment_mismatch');
       return store.settleCollection(collection.id, { outcome: 'unknown', providerRef: payment.id });
     }
+    // 銀行振込は、入金が後から届く。振込を待つ間（requires_action・processing）は、失敗にしない（task 217 の手順 11 の 3）。
+    if (collection.rail === 'stripe_bank' && (payment.status === 'requires_action' || payment.status === 'processing')) {
+      if (payment.id !== collection.provider_ref) await store.setCollectionRefs(collection.id, { providerRef: payment.id });
+      return { collection: (await store.collectionById(collection.id)) ?? collection, statement, duplicate: true };
+    }
     if (payment.status === 'succeeded') {
       if (payment.feeMinor === null) return store.settleCollection(collection.id, { outcome: 'unknown', providerRef: payment.id });
       return store.settleCollection(collection.id, { outcome: 'succeeded', feeMinor: payment.feeMinor, providerRef: payment.id, amountMinor: payment.amountMinor });
@@ -139,7 +144,14 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     return decide(saved, await readSafely(paymentRef));
   }
 
-  async function payNow(ownerId: string, statementId: string) {
+  /** 払い方の一覧。集金の額が bankFromMinor 以上の時だけ、銀行振込も出す（task 217 の手順 11 の 1）。 */
+  function payMethods(collectMinor: number): ('card' | 'bank')[] {
+    return rules.bankFromMinor !== null && collectMinor >= rules.bankFromMinor ? ['card', 'bank'] : ['card'];
+  }
+
+  async function payNow(ownerId: string, statementId: string, options: { method?: unknown; ownerScope?: string } = {}) {
+    const method = options.method ?? 'card';
+    if (method !== 'card' && method !== 'bank') throw new NoahAgentError('払い方を確かめてください。');
     let statement = await store.statementById(statementId);
     if (!statement || statement.owner_id !== ownerId) throw new NoahAgentError('見つかりません。', 404);
     const running = await store.runningCollection(statement.id);
@@ -149,23 +161,68 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
       if (!statement) throw new NoahAgentError('見つかりません。', 404);
       if (await store.runningCollection(statement.id)) throw new NoahAgentError('前の支払いの確認が終わってから、もう一度お試しください。', 409);
     }
-    if (statement.state === 'paid') return { paid: true, url: null };
+    const methods = payMethods(statement.collect_minor);
+    if (statement.state === 'paid') return { paid: true, url: null, methods };
     if (!['open', 'past_due'].includes(statement.state) || statement.collect_minor < rules.minChargeMinor) {
       throw new NoahAgentError('この明細は、今は払えません。', 409);
     }
-    const me = await store.person(ownerId);
-    const collection = await store.startCollection(statement.id, { rail: 'stripe_card', presence: 'on_session' });
+    if (!methods.includes(method)) throw new NoahAgentError('この明細は、銀行振込では払えません。', 409);
+    const bank = method === 'bank';
+    let me = await store.person(ownerId);
+    if (bank && !me.payerRef) {
+      // 振込は、決済会社の顧客に結び付く。登録の時と同じ印（ownerScope）で、顧客を 1 つだけ作る。
+      if (!options.ownerScope) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
+      await store.setPayer(ownerId, await stripe.ensureCustomer(options.ownerScope));
+      me = await store.person(ownerId);
+    }
+    const collection = await store.startCollection(statement.id, { rail: bank ? 'stripe_bank' : 'stripe_card', presence: 'on_session' });
     try {
       const session = await stripe.payCheckout({
         statementId: statement.id, attempt: collection.attempt, amountMinor: statement.collect_minor, customer: me.payerRef,
-        label: 'Noah のご利用', save: !me.methodRef && !!me.payerRef, returnTo: `${MONEY_PAGE}&statement=${statement.id}`,
+        label: 'Noah のご利用', save: !bank && !me.methodRef && !!me.payerRef, returnTo: `${MONEY_PAGE}&statement=${statement.id}`, bank,
       });
       await store.setCollectionRefs(collection.id, { sessionRef: session.sessionRef });
-      return { paid: false, url: session.url };
+      return { paid: false, url: session.url, methods };
     } catch (error) {
       await store.settleCollection(collection.id, { outcome: 'canceled', failure: 'other' });
       throw error;
     }
+  }
+
+  /**
+   * 待っている銀行振込を、本人が取り消す（POST pay.cancel。task 217 の手順 11 の 4）。
+   * 道が stripe_bank で requested の集金だけ。決済会社で取り消し、読み直して canceled を確かめてから閉じる。
+   */
+  async function cancelPay(ownerId: string, statementId: string) {
+    const statement = await store.statementById(statementId);
+    if (!statement || statement.owner_id !== ownerId) throw new NoahAgentError('見つかりません。', 404);
+    let running = await store.runningCollection(statement.id);
+    if (!running || running.rail !== 'stripe_bank' || running.state !== 'requested') {
+      throw new NoahAgentError('取り消せる振込はありません。', 409);
+    }
+    const unsure = () => new NoahAgentError('振込の状態を確かめています。時間をおいて、もう一度お試しください。', 409);
+    if (!running.provider_ref && running.session_ref) {
+      // まだ払い方を選んでいない時は、Checkout を閉じる。もう選んでいれば、PaymentIntent の番号を読む。
+      const checkout = await stripe.readCheckout(running.session_ref).catch(() => null);
+      if (!checkout) throw unsure();
+      if (checkout.paymentRef) {
+        running = (await store.setCollectionRefs(running.id, { providerRef: checkout.paymentRef })) ?? running;
+      } else {
+        if (checkout.status === 'open') await stripe.expireCheckout({ sessionRef: running.session_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
+        const after = await stripe.readCheckout(running.session_ref).catch(() => null);
+        if (after?.status !== 'expired') throw unsure();
+        return store.settleCollection(running.id, { outcome: 'canceled', failure: 'canceled_by_payer' });
+      }
+    }
+    if (!running.provider_ref) throw unsure();
+    await stripe.cancelPayment({ paymentRef: running.provider_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
+    const payment = await readSafely(running.provider_ref);
+    if (payment?.status === 'canceled' && payment.statementId === statement.id) {
+      return store.settleCollection(running.id, { outcome: 'canceled', failure: 'canceled_by_payer', providerRef: payment.id });
+    }
+    // 取り消しの前に入金が届いていた時などは、いつもの読み直しで決める。
+    if (payment?.status === 'succeeded') return decide(running, payment);
+    throw unsure();
   }
 
   /** 戻った後の GET ?statement= で、進行中の集金を読み直す。 */
@@ -283,7 +340,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // charge.refunded: 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。通知では書かない。
   }
 
-  return { startMethod, finishMethod, collectStatement, payNow, refreshStatement, collectDue, refund, reread, handleEvent };
+  return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, refreshStatement, collectDue, refund, reread, handleEvent };
 }
 
 export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;

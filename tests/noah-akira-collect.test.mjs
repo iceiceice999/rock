@@ -26,9 +26,15 @@ function fakeStripe() {
     if (path === '/v1/customers') { state.customers++; return Response.json({ id: 'cus_1', livemode: false }); }
     if (path === '/v1/checkout/sessions' && method === 'POST') {
       const id = `cs_${body.get('mode')}_${++state.seq}`;
-      const session = { id, mode: body.get('mode'), status: 'open', client_reference_id: body.get('client_reference_id'), url: `https://checkout.stripe.com/c/pay/${id}`, livemode: false,
+      const session = { id, mode: body.get('mode'), status: 'open', methods: body.get('payment_method_types[0]'), bankType: body.get('payment_method_options[customer_balance][bank_transfer][type]'), customer: body.get('customer'), client_reference_id: body.get('client_reference_id'), url: `https://checkout.stripe.com/c/pay/${id}`, livemode: false,
         amount: Number(body.get('line_items[0][price_data][unit_amount]')), metadata: metadata('payment_intent_data[metadata]['), payment_intent: null };
       state.sessions.set(id, session);
+      return Response.json(session);
+    }
+    const expire = path.match(/^\/v1\/checkout\/sessions\/(cs_\w+)\/expire$/u);
+    if (expire) {
+      const session = state.sessions.get(expire[1]);
+      if (session.status === 'open') session.status = 'expired';
       return Response.json(session);
     }
     if (path.startsWith('/v1/checkout/sessions/')) {
@@ -61,6 +67,12 @@ function fakeStripe() {
       state.refunds.push(Number(body.get('amount')));
       return Response.json({ id: `re_${state.refunds.length}`, amount: Number(body.get('amount')), currency: 'jpy', status: 'succeeded' });
     }
+    const cancel = path.match(/^\/v1\/payment_intents\/(pi_\w+)\/cancel$/u);
+    if (cancel) {
+      const intent = state.intents.get(cancel[1]);
+      if (intent.status !== 'succeeded') intent.status = 'canceled';
+      return Response.json(view(intent));
+    }
     const dispute = path.match(/^\/v1\/disputes\/(dp_\w+)$/u);
     if (dispute) return Response.json({ ...state.disputes.get(dispute[1]), livemode: false });
     return new Response(null, { status: 404 });
@@ -73,7 +85,16 @@ function fakeStripe() {
     session.status = 'complete';
     session.payment_intent = id;
   }
-  return { state, fetcher, completeCheckout };
+  /** 銀行振込を選んで、振込を待っている事にする（PaymentIntent は requires_action）。 */
+  function chooseBank(sessionId) {
+    const session = state.sessions.get(sessionId);
+    const id = `pi_${++state.seq}`;
+    state.intents.set(id, { id, status: 'requires_action', amount: session.amount, amount_received: 0, fee: null, metadata: session.metadata });
+    session.status = 'complete';
+    session.payment_intent = id;
+    return state.intents.get(id);
+  }
+  return { state, fetcher, completeCheckout, chooseBank };
 }
 
 function setup(t, options = {}) {
@@ -347,4 +368,67 @@ void test('a live key cannot be used for the test realm and no secret reaches th
   const text = JSON.stringify(logged) + JSON.stringify(f.sql.prepare('SELECT * FROM noah_akira_collections').all());
   assert.equal(text.includes(KEY), false);
   assert.equal(text.includes('declined (card'), false, '決済会社の文を保存しない');
+});
+
+void test('bank transfer: offered from 50,000 yen, waits without failing, pays later, and can be cancelled (task 217 step 11)', async (t) => {
+  const { f, fake, collect } = setup(t);
+  // 手数料の行と、その場の明細（task 221 の 3.4 の 1 と同じ作り方）。
+  const instant = async (amountMinor, reference) => {
+    const added = await f.store.addLine({ ownerId: 'seller', kind: 'broker_fee', amountMinor, reference, label: '名義の仲介の手数料', month: MONTH, instant: true });
+    assert.equal(added.ok, true);
+    return f.store.formStatement({ ownerId: 'seller', cause: 'instant', lineIds: [added.line.id] });
+  };
+  const fee = await instant(90_000, 'broker:bank-1');
+  const small = await instant(49_999, 'broker:bank-2');
+  assert.equal(fee.statement.collect_minor, 90_000);
+  assert.equal(small.statement.collect_minor, 49_999);
+  assert.equal((await f.call('seller', 'GET', '')).body.limits.bankFromMinor, 50_000);
+
+  const card = await f.post('seller', { action: 'pay', statement: small.statement.id });
+  assert.deepEqual(card.body.methods, ['card']);
+  assert.equal((await f.post('seller', { action: 'pay', statement: small.statement.id, method: 'bank' })).status, 409);
+  assert.equal((await f.post('seller', { action: 'pay', statement: fee.statement.id, method: 'cash' })).status, 400);
+
+  const bank = await f.post('seller', { action: 'pay', statement: fee.statement.id, method: 'bank' });
+  assert.equal(bank.status, 200);
+  assert.deepEqual(bank.body.methods, ['card', 'bank']);
+  const session = [...fake.state.sessions.values()].pop();
+  assert.equal(session.methods, 'customer_balance');
+  assert.equal(session.bankType, 'jp_bank_transfer');
+  assert.equal(session.customer, 'cus_1', '振込は、決済会社の顧客に結び付ける');
+  const intent = fake.chooseBank(session.id);
+  const waiting = await f.call('seller', 'GET', `?statement=${fee.statement.id}`);
+  assert.equal(waiting.body.statement.state, 'collecting', '振込を待つ間は、失敗にしない');
+  assert.equal(f.sql.prepare("SELECT state FROM noah_akira_collections WHERE rail='stripe_bank'").get().state, 'requested');
+  const listed = (await f.call('seller', 'GET', '')).body.statements.find(s => s.id === fee.statement.id);
+  assert.equal(listed.waiting, 'bank');
+  assert.equal((await f.post('seller', { action: 'pay', statement: fee.statement.id })).status, 409, '振込を待つ間は、別の払い方を始めない');
+
+  // 振込が届いた（非同期の通知 → 番号で読み直す）。
+  intent.status = 'succeeded';
+  intent.amount_received = intent.amount;
+  intent.fee = 1_350;
+  const hook = createNoahAkiraWebhook({ collect: () => collect, secret: WHSEC });
+  const answer = await hook(signed({ id: 'evt_bank_1', type: 'checkout.session.async_payment_succeeded', livemode: false, data: { object: { id: session.id, client_reference_id: fee.statement.id } } }));
+  assert.equal(answer.status, 200);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(fee.statement.id).state, 'paid');
+  assert.equal(f.balances()['psp:stripe'], -88_650);
+
+  // 待っている振込を、本人が取り消す。
+  const other = await instant(60_000, 'broker:bank-3');
+  assert.equal((await f.post('seller', { action: 'pay.cancel', statement: other.statement.id })).status, 409, '待っている振込が無い');
+  await f.post('seller', { action: 'pay', statement: other.statement.id, method: 'bank' });
+  fake.chooseBank([...fake.state.sessions.values()].pop().id);
+  assert.equal((await f.post('someone', { action: 'pay.cancel', statement: other.statement.id })).status, 404);
+  const cancelled = await f.post('seller', { action: 'pay.cancel', statement: other.statement.id });
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+  assert.equal(cancelled.body.result.collection.state, 'canceled');
+  assert.equal(cancelled.body.result.statement.state, 'past_due');
+
+  // 払い方を選ぶ前の取り消しは、Checkout を閉じる。
+  await f.post('seller', { action: 'pay', statement: other.statement.id, method: 'bank' });
+  const closed = await f.post('seller', { action: 'pay.cancel', statement: other.statement.id });
+  assert.equal(closed.status, 200, JSON.stringify(closed.body));
+  assert.equal(closed.body.result.collection.state, 'canceled');
+  assert.equal([...fake.state.sessions.values()].pop().status, 'expired');
 });

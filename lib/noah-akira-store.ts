@@ -1343,7 +1343,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       },
       payouts: [] as unknown[],
       openLines: openLines.map(line => akiraLineView(line)),
-      statements: statements.map(akiraStatementView),
+      statements: await Promise.all(statements.map(async (row) => {
+        // 確認中の明細が、銀行振込を待っているかどうか（画面に「振込を待っています」と取り消しを出すため）。
+        const running = row.state === 'collecting' ? await runningCollection(row.id) : null;
+        return { ...akiraStatementView(row), waiting: running ? (running.rail === 'stripe_bank' ? 'bank' as const : 'card' as const) : null };
+      })),
     };
   }
 

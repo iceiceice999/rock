@@ -1,7 +1,7 @@
 'use client';
 /**
  * 運営の画面「アキラ決済の帳簿」（審査者だけ。task 215。設計: docs/noah/akira-payment-design.md の 10 章・12 章）。日本語だけ。
- * 上から: 監査 → 月の締め → 集金 → 返金 → 帳簿 → 直し。払い出しと突き合わせの箱は、払い出し（task 214）と一緒に足す。
+ * 上から: 監査 → 月の締め → 集金 → 返金 → 名義の売り買い（task 217 の手順 13） → 帳簿 → 直し。払い出しと突き合わせの箱は、払い出し（task 214）と一緒に足す。
  * 危ない操作（締め・取り消し・返金・直し）は「下書きを見る → 実行」の 2 段。ブラウザの確認の小窓は使わない。送った後は、入力を消す。
  * 審査者でない人には、入口が 404 を返すので「見つかりません。」だけを出す。
  */
@@ -12,6 +12,7 @@ import styles from './noah-akira-operator.module.css';
 type Audit = Record<string, number | null>;
 type StatementRow = { id: string; ownerId: string; cause: string; month: string | null; totalMinor: number; offsetMinor: number; collectMinor: number; state: string; dueAt: number };
 type Move = { cursor: string; kind: string; from_account: string; to_account: string; amount_minor: number; entry_kind: string; reference: string; state: string };
+type TradeRow = { id: string; agentRef: string; priceMinor: number; feeMinor: number; feePayer: string; state: string; frozenFrom: string | null };
 type Draft = { title: string; body: Record<string, unknown>; lines: string[] };
 
 const AUDIT_NAMES: Record<string, string> = {
@@ -40,6 +41,10 @@ export default function NoahAkiraOperator() {
   const [account, setAccount] = useState('company');
   const [moves, setMoves] = useState<{ items: Move[]; next: string | null; balanceMinor: number } | null>(null);
   const [adjust, setAdjust] = useState({ from: 'company', to: '', amount: '', reference: '', note: '' });
+  const [trades, setTrades] = useState<{ items: TradeRow[]; next: string | null } | null>(null);
+  const [tradeReason, setTradeReason] = useState('');
+  const [refundFee, setRefundFee] = useState(true);
+  const [record, setRecord] = useState({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
 
   const readAudit = useCallback(async () => {
     const response = await fetch('/api/noah/akira?audit=1', { cache: 'no-store' });
@@ -90,12 +95,21 @@ export default function NoahAkiraOperator() {
         setDraft(null);
         setRefundLine(''); setRefundReason(''); setVoidReason('');
         setAdjust({ from: 'company', to: '', amount: '', reference: '', note: '' });
+        setTradeReason(''); setRefundFee(true); setRecord({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
+        if (trades) await readTrades();
         await readAudit();
         await readStatements(month);
       }
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readTrades(after?: string) {
+    const response = await fetch(`/api/noah/akira?trades=1${after ? `&after=${encodeURIComponent(after)}` : ''}`, { cache: 'no-store' });
+    if (!response.ok) { setNotice('読み込めませんでした。'); return; }
+    const body = (await response.json()) as { trades: TradeRow[]; next: string | null };
+    setTrades(after && trades ? { items: [...trades.items, ...body.trades], next: body.next } : { items: body.trades, next: body.next });
   }
 
   async function readLedger(after?: string) {
@@ -166,6 +180,53 @@ export default function NoahAkiraOperator() {
         <label className={styles.field}><span>理由（10 字以上）</span><input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label>
         <button type="button" className={styles.secondary} disabled={busy || !refundLine || Array.from(refundReason.trim()).length < 10}
           onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, `理由: ${refundReason}`] })}>返金する</button>
+      </section>
+
+      <section className={styles.box}>
+        <h2>名義の売り買い</h2>
+        <p>代金は、2 人の間で銀行振込で払います。Noah は代金を預かりません。ここで動かすのは、止める・決める・名義の記録だけです。</p>
+        <button type="button" className={styles.secondary} onClick={() => void readTrades()}>進行中の売り買いを読む</button>
+        <label className={styles.field}><span>決める理由（10 字以上）</span><input value={tradeReason} onChange={(event) => setTradeReason(event.target.value)} /></label>
+        <label className={styles.row}><input type="checkbox" checked={refundFee} onChange={(event) => setRefundFee(event.target.checked)} /><span>取りやめる時に、払った手数料を返す</span></label>
+        {trades && (trades.items.length === 0 ? <p>進行中の売り買いはありません。</p> : (
+          <ul className={styles.list}>
+            {trades.items.map((trade) => (
+              <li key={trade.id}>
+                <span>{trade.id.slice(0, 8)} · {trade.agentRef}</span>
+                <span>{trade.state}{trade.frozenFrom ? `（止める前: ${trade.frozenFrom}）` : ''}</span>
+                <span>手数料 {yen(trade.feeMinor)}（{trade.feePayer === 'seller' ? '売り手' : '買い手'}）</span>
+                <strong>{yen(trade.priceMinor)}</strong>
+                {trade.state === 'frozen' ? (
+                  <div className={styles.row}>
+                    <button type="button" className={styles.secondary} disabled={busy || Array.from(tradeReason.trim()).length < 10}
+                      onClick={() => setDraft({ title: '売り買いを元に戻す', body: { action: 'title.resolve', trade: trade.id, to: 'restore', reason: tradeReason }, lines: [`売り買い ${trade.id} を、止める前の状態（${trade.frozenFrom ?? '—'}）に戻します。`, `理由: ${tradeReason}`] })}>元に戻す</button>
+                    <button type="button" className={styles.secondary} disabled={busy || Array.from(tradeReason.trim()).length < 10}
+                      onClick={() => setDraft({ title: '売り買いを取りやめる', body: { action: 'title.resolve', trade: trade.id, to: 'cancelled', refundFee, reason: tradeReason }, lines: [`売り買い ${trade.id} を取りやめます。仮の名義の間の作者の分は、売り手へ戻します。`, refundFee ? `払った手数料 ${yen(trade.feeMinor)} を、全額返します（決済の実費は会社が持ちます）。` : '払った手数料は、返しません。', `理由: ${tradeReason}`] })}>取りやめる</button>
+                  </div>
+                ) : ['agreed', 'deposit_sent', 'deposit_received', 'fee_paid', 'balance_sent', 'balance_received'].includes(trade.state) && (
+                  <button type="button" className={styles.secondary} disabled={busy}
+                    onClick={() => setDraft({ title: '売り買いを止める', body: { action: 'title.freeze', trade: trade.id }, lines: [`売り買い ${trade.id} を止めます。2 人は、次の操作を押せなくなります。`] })}>止める</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ))}
+        {trades?.next && <button type="button" className={styles.secondary} onClick={() => void readTrades(trades.next ?? undefined)}>続きを読む</button>}
+        <h3>名義の記録を足す</h3>
+        {(['agentRef', 'ownerId', 'note'] as const).map((key) => (
+          <label key={key} className={styles.field}>
+            <span>{{ agentRef: 'Agent の番号（版を含まない）', ownerId: '新しい持ち主の本人の番号', note: '理由（10 字以上）' }[key]}</span>
+            <input value={record[key]} onChange={(event) => setRecord({ ...record, [key]: event.target.value })} />
+          </label>
+        ))}
+        <label className={styles.field}><span>理由の種類</span>
+          <select value={record.cause} onChange={(event) => setRecord({ ...record, cause: event.target.value })}>
+            <option value="operator">運営の判断</option>
+            <option value="claim">本人からの申し出</option>
+          </select>
+        </label>
+        <button type="button" className={styles.secondary} disabled={busy || !record.agentRef.trim() || !record.ownerId.trim() || Array.from(record.note.trim()).length < 10}
+          onClick={() => setDraft({ title: '名義の記録を足す', body: { action: 'title.record', agentRef: record.agentRef.trim(), ownerId: record.ownerId.trim(), cause: record.cause, note: record.note }, lines: [`Agent ${record.agentRef.trim()} の名義を、${record.ownerId.trim()} にします。前の記録は消しません。`, `理由: ${record.note}`] })}>名義の記録を足す</button>
       </section>
 
       <section className={styles.box}>
