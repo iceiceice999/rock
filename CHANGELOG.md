@@ -1,4 +1,5 @@
 ## 2026-12-11
+- Agent の市場とアキラ決済の土台の、引き継ぎ書を足した（`docs/noah/agent-market-handover-20261211.md`。Fable → Opus。名義の単位は公開した包みの `tool_id`、などの判断 10 個と、残りの手順 0〜9）。コードは変えていない。
 - 名義と一緒に運用の権限を渡すための、今の仕組みの読み取りと設計の案を書いた（task 223 の段 1。`docs/noah/title-control-design.md`。9 つの問いに、読んだ file と行つきで答えた）。コードは変えていない。Agent の持ち主が 4 種類の名前（載せた元・公開した包み・組み合わせ・遺伝子の記録）ごとに別々なので、名義の単位を本人に決めてもらう所で止めた。PR #257
 - 名義の売り場の、通信しない関数だけを作った（task 222 の 2.1・2.2・2.9）: `lib/noah-title-income.ts`（`noahTitleIncome`。行の形 `NoahTitleLine` は、帳簿の `sale`・`refund_sale` と持ち主の手入れの請求から決めた）と `lib/noah-title-eligible.ts`（`noahTitleEligible`・`NOAH_TITLE_RULES`・`noahUnitOverlap`）。帳簿を読む関数・紙の第 2 版・表・入口・画面は、task 217 と帳簿の保存が無いので作っていない。PR #257
 - 試算の評価額の段 1（task 203 の 3.1〜3.4・3.6）を作った: `lib/noah-agent-valuation.ts`（`noahMonthlyNet`・親からの見込み `noahPedigreeValuation`・検算 `noahValuationBacktest`。第 1 版の決まり `NOAH_WORTH_RULES_V1` でも検算できる）と、審査者だけの画面 `/noah/review/fund` の Agent ごとの行に、評価額を 2 つの元の数（Agent 全体の純収益から・名義に入る額から）で足した。名義に入る額は、アキラ決済の帳簿の保存が無いので「まだ記録がありません」と出す。式の型だけを広げた（`NoahWorthRules`。値と検査は変えていない）。3.5（予測の記録の migration）はやっていない。PR #257
