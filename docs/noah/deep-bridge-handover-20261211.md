@@ -121,7 +121,10 @@
 
 1. **`release:check` で止まった。原因と直しは、分かっている。** 公開する頁の一覧（`services/sky-web/main-page-policy.mjs`）は、「画面の応答の実測の記録」（`data/web-security-response-current.json`）の入力の 1 つである（一覧は `scripts/web-security-evidence.mjs` の `WEB_SECURITY_INPUTS`）。一覧に頁を足すと、記録の hash が古くなる。[handover-20261204.md](handover-20261204.md) の 4.2 の手順で取り直すと、通る。**「今日の分」で `/noah/clips` を足す時も、同じ事が起きる**（手順は 6 章の B-6）。
 2. **`sky:a2a:workflow:test` で止まる。この作業場の事情で、このブランチの変更とは関係が無い。** 作業場は、外への通信に中継（`HTTPS_PROXY`）を使う。wrangler が「Proxy environment variables detected」という注意書きを出し、検査（`scripts/check-sky-a2a-workflow.mjs`）が、それを JSON として読もうとして落ちる。中継の設定を外す事は、作業場の決まりで、してはいけない。この手順は飛ばして、残りを 1 つずつ回す（6 章の A-3）。
-3. その前の 18 手順（`private:check` 〜 `sky:launch:check`）は、通った。飛ばした手順の後の 8 手順（`sky:a2a:workflow:positive`・`sky:agent-runtime:check`・`android:architecture:check`・`device-support:check`・`android:first-flash:check`・`shared:check`・`typecheck`・`lint:product`）も、通った。**全部の試験（`npm test`）と、その後の手順は、この文書を書いた時点で、結果を確かめていない。**
+3. その前の 18 手順（`private:check` 〜 `sky:launch:check`）は、通った。飛ばした手順の後の 8 手順（`sky:a2a:workflow:positive`・`sky:agent-runtime:check`・`android:architecture:check`・`device-support:check`・`android:first-flash:check`・`shared:check`・`typecheck`・`lint:product`）も、通った。
+4. **全部の試験（`npm test`）は、6,982 本のうち 6,942 本が通り、35 本が落ち、5 本が飛ばされた。落ちた試験は、このブランチが原因ではない。** 落ちた試験の名前は 34 個で、全部、この作業を始める前（main が `2ed23a5d` の時）の記録にある（その時は 69 本が落ちていた。main で 33 本が直った）。新しく落ちた試験は、0 本である。この機能の試験（名前に `noah-deep`・`noah-handoff`・`noah-autofill`・`main-page-policy`・`release-readiness` が入る物）は、1 本も落ちていない。落ちている 34 個の名前は、付録 B に書いた（MCP・バックアップ・SQLite の記録など、この作業場の事情で落ちる物である）。
+5. **その後の手順のうち、落ちたのは 3 つで、どれも、このブランチが触っていない場所である。** `fashion:package:check`（「Fashion Brand Ops Connector ZIPがsourceと一致しません」と出る）、`test:noah-coconala`（3 本のうち 1 本が落ちる）、`test:avocado-mini-site`（`astro: not found`。その場所の依存が、作業場に入っていない）。通った手順は、`mcp:package:check`・`sdk:package:check`・`billing:check`・`operator-dock:check`・`test:fashion-brand-ops`・`test:public-preview`・`build`・`release:web-bundle:check`・`release:web-assets:check`・`test:api`・`mission:check`・`work:check`・`bot:check`・`noah:harvest:check` である。
+6. **上の 4 と 5 は、この文書などの文書を足す途中〜前に回した結果である。** その後に変えたのは、文書だけである（`docs/noah/`・`codex/tasks/261`・`262`）。コードは変えていない。文書を読む試験が、足した後の文書で通るかは、まだ確かめていない（6 章の A-3）。
 
 ## 4. 試してだめだった事と、その理由
 
@@ -149,7 +152,7 @@
 | main との関係 | main の `a37e1ce3`（PR #259〜#265 まで）を、取り込み済み。その後に main が進んでいたら、A-2 で取り込む |
 | コミット（古い順） | `2db77521` 分析・設計・決まり・作業票 → `930f46dc`・`1320bae4` 決まりの直し → `fc0c4357` 式と試験 → `b3e6da1d` 言葉の取り方の直し → `0eabfe65`・`dd511ff9` 作りかけの保存 → `ac5a6da0` 拡張 → `6f9562c9` 決まりの書き足し → `ffce093c` 作りかけの保存（画面の最後の形は、ここに入っている）→ `1e579507` main の取り込み → `5ef7a3c2` 地図 → `69eabf53` 完了の記録 → `3571e8c1` 実測の記録の取り直し → この文書のコミット |
 | 「途中の保存」という名前のコミット（3 つ） | 作業場が作り直されても作業が消えないように、作りかけを保存した物。歴史は書き換えない（AGENTS.md §6）。そのままにする |
-| 動いている作業 | この会話の作業場でだけ、検証の残りの手順を 1 つずつ回す台本が動いている。結果は `/tmp/claude-0/s/350314226262/scratchpad/rest/summary.txt`（手順ごとに 1 行）と、同じ所の `<手順の名前>.log`。その台本が回っている間に、この文書などの文書を足した（コードは変えていない）。文書を読む試験の結果は、その前後で変わりうる。**新しい会話からは、結果が見えない。その時も、迷った時も、A-3 を最初から回す** |
+| 動いている作業 | 無い（検証の残りの手順を回す台本は、終わった。結果は 3.4 に書いた）。手順ごとの記録は `/tmp/claude-0/s/350314226262/scratchpad/rest/summary.txt`（手順ごとに 1 行）と、同じ所の `<手順の名前>.log`。その台本が回っている間に、この文書などの文書を足した（コードは変えていない）。文書を読む試験の結果は、その前後で変わりうる。**新しい会話からは、結果が見えない。その時も、迷った時も、A-3 を最初から回す** |
 | 待っている物 | ノエルの答え（8 章）。特に、PR #258 をマージしてよいか |
 | 一時のファイル | この会話の作業場の `/tmp/claude-0/s/350314226262/scratchpad/` に、確かめの写真・記録・手元の本番用サーバーの状態がある。リポジトリの中には、一時のファイルは無い。`dist/` は `npm run build` の出力で、Git は見ない |
 
@@ -179,7 +182,7 @@ git merge-base --is-ancestor origin/main HEAD && echo "取り込み済み" || gi
 
 ぶつかった時の直し方は、7 章の「main を取り込んで、ぶつかった時」。終わったと言える条件: `git status` に `UU` の行が無い。取り込んだ時は、コミットして push する。
 
-**A-3. 検証を回す。** 重い物は、1 つずつ回す（メモリーは 8 GB）。
+**A-3. 検証を回す。** 重い物は、1 つずつ回す（メモリーは 8 GB）。この会話の作業場では、下の全部を 1 回回し終えている（結果は 3.4）。その後に足したのは、文書だけである。だから、**続きの人は、(1)〜(3) と、(4) の全部の試験を 1 回回して、落ちた試験の名前が付録 B から増えていない事を確かめれば足りる**（(5) は、main を取り込み直した時と、新しい作業場の時だけ回す）。
 
 ```sh
 # (1) この機能の試験。落ちた数が 0 である事
@@ -386,8 +389,8 @@ Noah に「奥の入口」（`/noah/deep`）を足しました。気になった
 | 開発用サーバーで、本物の窓口へ（390 px・1280 px） | 国会会議録 5 件・法令 2 件（3 つの言葉では 0 件 →「少子化対策」だけでたずね直した事が画面に出る）・PubMed 5 件。はみ出し 0。44 px より小さい押す所 0 |
 | 本番用に組み立てた物（`npm run build` → 手元の本番用サーバー）で `/noah/deep` | 200。国会会議録 5 件・法令 2 件。外への通信は、その 2 か所への 3 回だけ。URL と保存先に言葉なし。渡しは 1 回だけ読めて、消える |
 | 画面の応答の実測の記録（公開する頁の一覧に `/noah/deep` を足したので、取り直した） | PASS。`node scripts/check-release-readiness.mjs` は通過 |
-| `npm test`（全部の試験） | <<数。落ちた試験と、main と比べた結果>> |
-| `npm run verify` | `sky:a2a:workflow:test` で止まる（作業場の通信の設定が出す注意書きを、検査が JSON として読もうとするため。このブランチの変更と関係が無い）。残りの手順を 1 つずつ回した結果: <<手順ごとの結果>> |
+| `npm test`（全部の試験） | 6,982 本のうち 6,942 本が通過、35 本が落ち、5 本が飛ばし。落ちた試験の名前 34 個は、全部、作業を始める前（main が `2ed23a5d` の時。69 本）から落ちていた物で、新しく落ちた試験は 0 本。この機能の試験は、1 本も落ちていない <<文書を足した後に回し直した結果で、数を直す>> |
+| `npm run verify` | `sky:a2a:workflow:test` で止まる（作業場の通信の設定が出す注意書きを、検査が JSON として読もうとするため。このブランチの変更と関係が無い）。その前の 18 手順は通過。残りの 26 手順を 1 つずつ回した結果: 22 手順が通過（`typecheck`・`lint:product`・`build`・`release:web-bundle:check`・`release:web-assets:check`・`test:api`・`test:public-preview` など）。落ちたのは `test`（上の行）と、このブランチが触っていない 3 つ（`fashion:package:check`: ZIP が source と一致しない / `test:noah-coconala`: 3 本のうち 1 本 / `test:avocado-mini-site`: `astro: not found`） |
 
 本物の窓口へたずねた回数は、少なく抑えました（開発中の 3 回の「奥を見る」と、本番用の組み立てでの 1 回。ほかは偽の応答）。身元の情報は付けていません。
 
@@ -414,4 +417,45 @@ Noah に「奥の入口」（`/noah/deep`）を足しました。気になった
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
 <<この会話の決まりの行（会話の URL）>>
+```
+
+## 付録 B. 今、落ちている試験の名前（34 個。2026-12-11 の、この作業場での結果）
+
+全部、この作業を始める前から落ちていた。`npm test` を回し直した時に、ここに無い名前が落ちていたら、その試験を調べる（7 章の「`npm test` で落ちた試験がある」）。
+
+```text
+MCP flow citation sample returns the complete formatted document
+MCP lifecycle lists four tools and runs all four through stdio
+Mini unifont actually resolves the patched 8.x package
+Noah operation packs ship existing runtimes and preserve their boundaries after extraction
+PC citations runs the real fixed CLI with bounded failure and cleanup
+Root history registers exact aliases and existing filename migrator skips CREATE replay
+apply requires private owned parents, trusted ancestry and a single-link source; successful backup is durable snapshot bytes
+backup disappearance just before COMMIT is caught by the SQLite commit authorizer and rolls back
+backup replacement after fd creation or writing cannot redirect bytes into a sentinel
+backup-parent replacement cannot publish or commit a fake backup
+concurrent writer lock refuses alias mutation without partial rows
+exclusive no-follow backup creation rejects a symlink installed at the open syscall
+failed reauthorization invalidates the previous Passport and approval before dispatch
+fresh database never records an unapplied alias
+independent history delta validation rolls back a silent injected metadata rewrite
+installation validates hashes, handles spaced paths, and needs no repository or SSD
+journal/path changes and forged audit fail closed; symlink backup is never followed
+legacy MCP preserves the real bundled lifecycle and four local processors
+local backup must be separate and never overwritten; remote flags cannot be inferred
+main history is an unchanged no-op and does not fabricate Root history
+mid-transaction SQLite failure rolls back history/audit and restores exact logical state
+offline source refuses recovery sidecars and WAL headers before SQLite can recover or create files
+old main actual Workbench lacks the draft consumer, not accepted as a complete helper-only bridge
+planning rejects every unreviewed SQL/journal addition before any source execution or file effect
+receipt/pending/stop/revocation/deletion data and Drizzle high watermark survive restart; old-client invalid kind and stale CAS refuse
+repeated reconciliation preserves original aliases, timestamps and append-only audit
+replay validates missing schema, immutable guards, provenance and audit-history completeness without repairs
+short writes and tampered descriptor readback never qualify as a verified backup
+source path replacement at descriptor acquisition or writer-lock acquisition refuses before domain mutation
+stale state and missing explicit digest fail before writing or replacing a backup
+tool execution requires an exact, single-use approval and blocks direct bypass
+unknown metadata insert triggers cannot delete tombstones, rewrite stop payloads, ignore or rewrite history
+unknown source bytes and partial schema never gain canonical history
+write authorizer rejects domain writes and independent postconditions roll back even an injected policy failure
 ```
