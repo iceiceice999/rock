@@ -31,7 +31,14 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
     const json = (data: unknown, status=200) => Response.json(data, {status, headers:{'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'}});
     try {
       if (request.method !== 'GET') return json({error:'method_not_allowed'},405);
-      const params=new URL(request.url).searchParams, source=params.get('source')??'', q=params.get('q')??'', cursor=params.get('cursor')??'0';
+      const params=new URL(request.url).searchParams;
+      // 本人の印だけを返す（docs/noah/spec-251-first-result.md の 2.4 の (2)）。保存先ができる前に登録なしで読んだ一覧に、保存と「表示しない」に要る ownerScope を後から入れるため。一覧は読まない。
+      if (params.get('scope') === '1') {
+        let viewer: string|null=null;
+        try {viewer=await deps.authenticate(request);} catch(error) {if (!(error instanceof Error && error.message==='UNAUTHORIZED')) throw error;}
+        return json({ownerScope:viewer?await ownerScopeFor(viewer):null});
+      }
+      const source=params.get('source')??'', q=params.get('q')??'', cursor=params.get('cursor')??'0';
       const order=params.get('order')??'hot', topic=params.get('topic')??'', lang=params.get('lang')??'';
       if(topic && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
       // 言葉（仕様書 251 の 1.1）。無い時は「言葉の指定なし」で、今と同じ動き。
@@ -80,9 +87,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const all = homeRequest ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       // 言葉を変えた時も続きの頁をずらさない（仕様書 251 の 1.1）。言葉の指定が無い時は、今と同じ印（配る途中の続きの頁を切らない）。
-      const fingerprint=await sha256Hex(JSON.stringify([owner,source,q,topic,order,showHomeVideos,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
+      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,showHomeVideos,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
+      const fingerprint=await fingerprintOf(owner);
       const [position,previous]=cursor.split('.');
-      if(previous && previous!==fingerprint)return json({error:'一覧が更新されました。読み直してください。',restart:true,ownerScope:owner?await ownerScopeFor(owner):null},409);
+      // 保存先ができる前に、登録なしで読んだ 1 頁目の印で、保存先ができた本人が続きを読む時（2.4 の (1)）: 今の本人の一覧と同じ並びを、
+      // 登録なしの人として数えた印と同じなら、続ける（並びが同じなので、見ていないカードを飛ばさない）。並びが違えば、今のとおり 409。
+      if(previous && previous!==fingerprint && !(owner && previous===await fingerprintOf(null)))return json({error:'一覧が更新されました。読み直してください。',restart:true,ownerScope:owner?await ownerScopeFor(owner):null},409);
       const offset=Number(position), page=all.slice(offset,offset+20);
       const pins=await store.pins(page.flatMap(e=>e.families.slice(0,1)),owner), byId=new Map(pins.map(p=>[p.id,p]));
       const items = page.map(entry => {
