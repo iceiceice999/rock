@@ -23,7 +23,10 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       try {owner=await deps.authenticate(request);} catch(error) {if (!(error instanceof Error && error.message==='UNAUTHORIZED')) throw error;}
       const reviewer = !!owner && (deps.reviewers ?? []).includes(owner);
       const hidden = new Set(owner ? (await deps.db.prepare('SELECT family_id FROM noah_pin_hidden WHERE owner_id=?').bind(owner).all<{family_id:string}>()).results.map(r=>r.family_id) : []);
-      const visible=(await deps.directory(reviewer ? { reviewer: true, showGeneratedPins: true } : undefined)).filter(e=>!e.families.some(id=>hidden.has(id)));
+      const isAkiraDemo = ({ card }: DirectoryEntry) => card.marketplace?.key === AKIRA_DEMO_PACKAGE;
+      // 購入テストのカードは審査者にだけ出す（仕様書 250 の 2.1）。一覧・検索・分野・firstJobs の全部から外す。`/noah?package=` で直接開く道は別の所にあり、ここでは閉じない。
+      const visible=(await deps.directory(reviewer ? { reviewer: true, showGeneratedPins: true } : undefined))
+        .filter(e=>!e.families.some(id=>hidden.has(id)) && (reviewer || !isAkiraDemo(e)));
       const matching=topic?visible.filter(entry=>entry.card.topic===topic):visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const selected=selectNoahDirectory(matching,source,q,order);
@@ -40,7 +43,6 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         if (card.pinVideo && !card.marketplace?.cover && noahAssignedPinVideos.get(id)?.url === card.pinVideo.url) homeVideos.add(id);
       }
       const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
-      const isAkiraDemo = ({ card }: DirectoryEntry) => card.marketplace?.key === AKIRA_DEMO_PACKAGE;
       const home = homeVideos.size ? [...ranked.filter(isHomeVideo), ...ranked.filter(entry => !isHomeVideo(entry))] : ranked;
       const all = showHomeVideos ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
