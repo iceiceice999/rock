@@ -1,0 +1,521 @@
+// リンクのページ（/u/<名前>。task 233・docs/services/noah-link-page.md）の試験。
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import ts from 'typescript';
+import * as linkPage from '../lib/noah-link-page.ts';
+import {
+  NOAH_LINK_HANDLE_RESERVED, NOAH_LINK_HANDLE_HOLD_MS, isLikelyBot, noahLinkPageItems, noahLinkPageSettings,
+  noahLinkService, noahLinkVia, noahLinkViaValue, parseNoahLinkHandle,
+} from '../lib/noah-link-page.ts';
+import { noahLinkPageCountable, noahLinkPageMetadata, noahLinkPageView, noahLinkStatsSummary } from '../lib/noah-link-page-view.ts';
+import { createNoahLinkPageHitApi, NOAH_LINK_HITS_PER_MINUTE, readNoahLinkStatsRows, withinMinuteLimit } from '../lib/noah-link-page-stats.ts';
+import { createNoahProfileSharing } from '../lib/noah-profile-sharing.ts';
+import { createNoahProfileSharingApi } from '../lib/noah-profile-sharing-api.ts';
+import { sha256Hex } from '../lib/noah-connect-requirements.ts';
+import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
+import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
+import { NOAH_LINK_PAGE_MESSAGES } from '../lib/noah-i18n-link-page.ts';
+import { screen } from './fixtures/noah/screen.mjs';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** 偽の R2（今の共有の試験 tests/noah-profile-sharing.test.mjs と同じ型。条件つきの保存を、その場で 1 つずつ決める）。 */
+function bucketFixture() {
+  const records = new Map();
+  return {
+    records,
+    get: async key => records.get(key) ?? null,
+    put: async (key, value, { onlyIf } = {}) => {
+      const previous = records.get(key);
+      if ((onlyIf?.etagDoesNotMatch && previous) || (onlyIf?.etagMatches && previous?.etag !== onlyIf.etagMatches)) return null;
+      const object = { etag: crypto.randomUUID(), text: async () => value, json: async () => JSON.parse(value) };
+      records.set(key, object);
+      return object;
+    },
+    delete: async key => records.delete(key),
+  };
+}
+
+/** 手元の SQLite を、D1 と同じ呼び方（prepare → bind → first・run・all）で使う。 */
+function d1(sqlite) {
+  return {
+    prepare(sql) {
+      const make = (args = []) => ({
+        bind: (...values) => make(values),
+        first: async () => sqlite.prepare(sql).get(...args) ?? null,
+        run: async () => sqlite.prepare(sql).run(...args),
+        all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
+      });
+      return make();
+    },
+  };
+}
+
+function statsDatabase({ table = true } = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(`CREATE TABLE sky_remote_ai_rate_limits (user_id text NOT NULL, route text NOT NULL, window_started_at integer NOT NULL, request_count integer NOT NULL);
+    CREATE UNIQUE INDEX idx_remote_ai_rate_limits_user_route ON sky_remote_ai_rate_limits (user_id, route);`);
+  if (table) for (const statement of readFileSync(new URL('../drizzle/0072_noah_link_page_stats.sql', import.meta.url), 'utf8').split('--> statement-breakpoint'))
+    if (statement.trim()) sqlite.exec(statement);
+  return sqlite;
+}
+
+const agentPackage = (id, extra = {}) => ({
+  packageKey: `${id}@1`, manifestSha256: 'a'.repeat(64), installable: true, publishedAt: 10,
+  manifest: { id, name: `Agent ${id}`, summary: `説明 ${id}`, fund: { tags: ['Agent'] } }, ...extra,
+});
+
+// ---- 名前 ----
+
+void test('名前は小文字にそろえ、短い・長い・数字で始まる・使えない字・使えない名前を、それぞれの理由で断る', () => {
+  assert.equal(parseNoahLinkHandle('  NoElle_99 '), 'noelle_99');
+  assert.deepEqual(parseNoahLinkHandle('ab'), { error: 'short' });
+  assert.deepEqual(parseNoahLinkHandle('a'.repeat(31)), { error: 'long' });
+  assert.equal(parseNoahLinkHandle('a'.repeat(30)), 'a'.repeat(30));
+  assert.deepEqual(parseNoahLinkHandle('9noelle'), { error: 'first' });
+  assert.deepEqual(parseNoahLinkHandle('_noelle'), { error: 'first' });
+  assert.deepEqual(parseNoahLinkHandle('noe-lle'), { error: 'chars' });
+  assert.deepEqual(parseNoahLinkHandle('noëlle'), { error: 'chars' });
+  assert.deepEqual(parseNoahLinkHandle('Admin'), { error: 'reserved' });
+  assert.deepEqual(parseNoahLinkHandle(42), { error: 'chars' });
+  for (const name of ['noah', 'eve', 'avoado', 'avokado', 'admin', 'official', 'support', 'help', 'api', 'www', 'login', 'settings', 'terms', 'privacy'])
+    assert.deepEqual(parseNoahLinkHandle(name), { error: 'reserved' }, name);
+});
+
+void test('app/ の直下のフォルダーの名前は、名前の形に合う物が全部「使えない名前」に入っている', () => {
+  const folders = readdirSync(new URL('../app/', import.meta.url), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+  const shaped = folders.map(name => name.replaceAll('-', '_')).filter(name => /^[a-z][a-z0-9_]{2,29}$/.test(name));
+  assert.ok(shaped.length >= 20, `${shaped.length} 個`);
+  for (const name of shaped) assert.ok(NOAH_LINK_HANDLE_RESERVED.has(name), name);
+});
+
+// ---- 名前を取る（偽の R2） ----
+
+void test('2 人が同じ名前を同時に取ろうとすると、1 人だけが取れる。同じ名前の持ち主が 2 人になる数は 0', async () => {
+  const bucket = bucketFixture();
+  const sharing = createNoahProfileSharing(bucket);
+  const owners = Array.from({ length: 6 }, (_, index) => `owner-${index}`);
+  for (const owner of owners) await sharing.update(owner, 0, { displayName: owner });
+  const attempts = await Promise.allSettled(owners.map(owner => sharing.claimHandle(owner, 1, 'noelle')));
+  assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+  assert.ok(attempts.filter(result => result.status === 'rejected').every(result => result.reason.status === 409));
+  const holders = [];
+  for (const owner of owners) if ((await sharing.status(owner)).handle === 'noelle') holders.push(owner);
+  assert.equal(holders.length, 1);
+  assert.equal((await sharing.readPublicByHandle('NOELLE')).owner, holders[0]);
+  // 使えない名前は、口を通さずに呼んでも取れない。
+  await assert.rejects(sharing.claimHandle(owners[1], 1, 'admin'), { status: 400 });
+});
+
+void test('名前を変えた後、前の名前は 30 日の間だれも取れず（元の持ち主も）、住所は null。31 日目に取れる', async () => {
+  let now = Date.UTC(2026, 11, 11);
+  const sharing = createNoahProfileSharing(bucketFixture(), () => now);
+  await sharing.update('owner-a', 0, { displayName: 'A' });
+  await sharing.update('owner-b', 0, { displayName: 'B' });
+  await sharing.claimHandle('owner-a', 1, 'noelle');
+  assert.equal((await sharing.readPublicByHandle('noelle')).owner, 'owner-a');
+  await sharing.claimHandle('owner-a', 2, 'noelle_new');
+  assert.equal(await sharing.readPublicByHandle('noelle'), null);
+  assert.equal((await sharing.readPublicByHandle('noelle_new')).owner, 'owner-a');
+  now += 29 * DAY;
+  assert.equal(await sharing.handleTaken('owner-b', 'noelle'), 'taken');
+  await assert.rejects(sharing.claimHandle('owner-b', 1, 'noelle'), { status: 409 });
+  await assert.rejects(sharing.claimHandle('owner-a', 3, 'noelle'), { status: 409 });
+  now += 2 * DAY;
+  assert.equal(await sharing.handleTaken('owner-b', 'noelle'), null);
+  await sharing.claimHandle('owner-b', 1, 'noelle');
+  assert.equal((await sharing.readPublicByHandle('noelle')).owner, 'owner-b');
+  assert.equal(NOAH_LINK_HANDLE_HOLD_MS, 30 * DAY);
+});
+
+void test('共有を止めると名前の住所は null（ページを消した後に開けた数 0）。もう一度始めると同じ名前で開ける', async () => {
+  const sharing = createNoahProfileSharing(bucketFixture());
+  await sharing.update('owner-a', 0, { displayName: 'A' });
+  await sharing.claimHandle('owner-a', 1, 'noelle');
+  await sharing.updatePage('owner-a', 2, { bio: 'ひとこと', order: 'links-first', pinned: [], indexable: true });
+  await sharing.update('owner-a', 3, null);
+  assert.equal(await sharing.readPublicByHandle('noelle'), null);
+  // 止めている間も、名前は持ち主の物（ほかの人は取れない）。
+  await sharing.update('owner-b', 0, { displayName: 'B' });
+  await assert.rejects(sharing.claimHandle('owner-b', 1, 'noelle'), { status: 409 });
+  await sharing.update('owner-a', 4, { displayName: 'A' });
+  const reopened = await sharing.readPublicByHandle('noelle');
+  assert.equal(reopened.owner, 'owner-a');
+  assert.deepEqual(reopened.page, { bio: 'ひとこと', order: 'links-first', pinned: [], indexable: true });
+  // 今の UUID の住所も、そのまま開ける。
+  const { href } = await sharing.status('owner-a');
+  assert.equal((await sharing.readPublic(href.split('/').at(-1))).owner, 'owner-a');
+});
+
+void test('共有を始めていない人は、名前もページの設定も保存できない', async () => {
+  const sharing = createNoahProfileSharing(bucketFixture());
+  await assert.rejects(sharing.claimHandle('owner-a', 0, 'noelle'), { status: 409 });
+  await assert.rejects(sharing.updatePage('owner-a', 0, { bio: '', order: 'agents-first', pinned: [], indexable: false }), { status: 409 });
+  assert.deepEqual(await sharing.status('owner-a'), { revision: 0, href: null });
+});
+
+// ---- 設定 ----
+
+void test('設定: ひとことは 80 字まで・制御文字なし。足した Agent は 12 個まで・重複なし。形が違えば null', () => {
+  const base = { bio: '', order: 'agents-first', pinned: [], indexable: false };
+  assert.deepEqual(noahLinkPageSettings({ ...base, bio: ' あ'.repeat(40) }), { ...base, bio: 'あ' + ' あ'.repeat(39) });
+  assert.equal(noahLinkPageSettings({ ...base, bio: 'あ'.repeat(81) }), null);
+  assert.ok(noahLinkPageSettings({ ...base, bio: '😀'.repeat(80) }));
+  assert.equal(noahLinkPageSettings({ ...base, bio: '一行目\n二行目' }), null);
+  assert.equal(noahLinkPageSettings({ ...base, bio: 'a\u0000b' }), null);
+  assert.equal(noahLinkPageSettings({ ...base, bio: '‮abc' }), null);
+  assert.ok(noahLinkPageSettings({ ...base, pinned: Array.from({ length: 12 }, (_, n) => `p${n}@1`) }));
+  assert.equal(noahLinkPageSettings({ ...base, pinned: Array.from({ length: 13 }, (_, n) => `p${n}@1`) }), null);
+  assert.equal(noahLinkPageSettings({ ...base, pinned: ['p@1', 'p@1'] }), null);
+  assert.equal(noahLinkPageSettings({ ...base, order: 'random' }), null);
+  assert.equal(noahLinkPageSettings({ ...base, indexable: 'yes' }), null);
+  assert.equal(noahLinkPageSettings({ ...base, email: 'x@example.test' }), null);
+  assert.equal(noahLinkPageSettings(null), null);
+});
+
+// ---- 一覧 ----
+
+void test('一覧: 自分の物が先、足した物が後。同じ id は 1 回。掲載が止まった物は出ない。Agent は 12 個で切る', () => {
+  const own = [agentPackage('own-1'), agentPackage('own-2'), agentPackage('own-stopped', { publishedAt: null }), agentPackage('own-private', { installable: false })];
+  const pinnedPackages = [agentPackage('other-1'), agentPackage('own-1', { packageKey: 'own-1@2' }), agentPackage('other-stopped', { publishedAt: null })];
+  const view = noahLinkPageView({
+    card: { displayName: 'のえる' }, handle: 'noelle',
+    page: { bio: '', order: 'agents-first', pinned: ['other-stopped@1', 'own-1@2', 'other-1@1'], indexable: false },
+    ownPackages: own, pinnedPackages, links: [],
+  });
+  assert.deepEqual(view.agents.map(agent => agent.id), ['own-1', 'own-2', 'other-1']);
+  assert.ok(view.agents.every(agent => !('published' in agent)));
+
+  const many = Array.from({ length: 10 }, (_, n) => agentPackage(`own-${n}`));
+  const others = Array.from({ length: 5 }, (_, n) => agentPackage(`other-${n}`));
+  const full = noahLinkPageView({ card: { displayName: 'A' }, handle: 'noelle', page: { bio: '', order: 'agents-first', pinned: others.map(item => item.packageKey), indexable: false }, ownPackages: many, pinnedPackages: others, links: [] });
+  assert.equal(full.agents.length, 12);
+  assert.deepEqual(full.agents.slice(-2).map(agent => agent.id), ['other-0', 'other-1']);
+
+  const links = [{ label: 'A', url: 'https://a.example/' }, { label: 'B', url: 'https://b.example/' }];
+  const items = noahLinkPageItems({ own: full.agents.slice(0, 2), pinned: [], links, order: 'links-first' });
+  assert.deepEqual(items.map(item => item.key), ['link:0', 'link:1', 'agent:own-0', 'agent:own-1']);
+});
+
+void test('リンクは今の決まり（http・https だけ、12 個まで）を通った物だけが出る。http・https 以外が出た数 0', () => {
+  const card = { displayName: 'A' };
+  const bad = noahLinkPageView({ card, handle: 'noelle', page: null, ownPackages: [], pinnedPackages: [], links: [{ label: 'x', url: 'javascript:alert(1)' }] });
+  assert.deepEqual(bad.links, []);
+  const good = noahLinkPageView({ card, handle: 'noelle', page: null, ownPackages: [], pinnedPackages: [], links: [{ label: 'Shop', url: 'https://shop.example/' }] });
+  assert.deepEqual(good.links, [{ label: 'Shop', url: 'https://shop.example/' }]);
+  const tooMany = Array.from({ length: 13 }, (_, n) => ({ label: `L${n}`, url: `https://example.com/${n}` }));
+  assert.deepEqual(noahLinkPageView({ card, handle: 'noelle', page: null, ownPackages: [], pinnedPackages: [], links: tooMany }).links, []);
+  assert.equal(good.order, 'agents-first');
+  assert.equal(good.indexable, false);
+});
+
+// ---- リンクの行き先の会社 ----
+
+void test('noahLinkService: 8 つの会社と other。www.・m. を取って比べ、似た名前の別のホストは other', () => {
+  const cases = {
+    'https://instagram.com/a': 'instagram', 'https://www.instagram.com/a': 'instagram', 'https://m.instagram.com/a': 'instagram',
+    'https://x.com/a': 'x', 'https://twitter.com/a': 'x', 'https://mobile.twitter.com/a': 'x',
+    'https://www.youtube.com/@a': 'youtube', 'https://youtu.be/abc': 'youtube', 'https://m.youtube.com/watch?v=1': 'youtube',
+    'https://www.tiktok.com/@a': 'tiktok', 'https://vt.tiktok.com/x': 'tiktok',
+    'https://www.threads.net/@a': 'threads', 'https://threads.com/@a': 'threads',
+    'https://line.me/R/ti/p/x': 'line', 'https://lin.ee/abc': 'line',
+    'https://note.com/a': 'note',
+    'https://a.base.shop/': 'shop', 'https://a.thebase.in/': 'shop', 'https://a.stores.jp/': 'shop', 'https://a.booth.pm/': 'shop', 'https://a.myshopify.com/': 'shop',
+    'https://instagram.com.example.org/': 'other', 'https://notinstagram.com/': 'other', 'https://x.company.example/': 'other',
+    'https://example.com/': 'other', 'not a url': 'other', 'ftp://instagram.com/': 'other',
+  };
+  for (const [url, expected] of Object.entries(cases)) assert.equal(noahLinkService(url), expected, url);
+});
+
+// ---- via ----
+
+void test('noahLinkVia: Noah の中の住所だけに付き、もうある via は置き換わる。外の住所・//evil.example は変わらない', () => {
+  assert.equal(noahLinkVia('/noah?package=agent%402', 'noelle'), '/noah?package=agent%402&via=u_noelle');
+  assert.equal(noahLinkVia('/noah?package=a&via=trial-1#detail', 'noelle'), '/noah?package=a&via=u_noelle#detail');
+  assert.equal(noahLinkVia('/noah/tools/x', 'noelle'), '/noah/tools/x?via=u_noelle');
+  for (const href of ['https://example.com/a', '//evil.example/a', '/\\evil.example', 'javascript:alert(1)', 'mailto:a@example.com'])
+    assert.equal(noahLinkVia(href, 'noelle'), href);
+  // /noah の ?via= は試行の札（components/noah-trial-entry.tsx の形）にも使われている。名前から作る値は、札の形に決して合わない。
+  const trialShape = /^[a-z0-9][a-z0-9-]{0,39}$/u;
+  for (const handle of ['noelle', 'abc', 'trial1', 'a'.repeat(30)]) assert.doesNotMatch(noahLinkViaValue(handle), trialShape);
+});
+
+void test('isLikelyBot: 機械の印を含む・空なら true（大文字と小文字を区別しない）', () => {
+  for (const agent of ['', '   ', null, undefined, 'Googlebot/2.1', 'facebookexternalhit/1.1', 'Slackbot-LinkExpanding', 'Twitterbot/1.0', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'line-poker/1.0', 'SomeCrawler', 'Spider-Man', 'WhatsApp link PREVIEW'])
+    assert.equal(isLikelyBot(agent), true, String(agent));
+  assert.equal(isLikelyBot('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148 Instagram 300.0'), false);
+});
+
+// ---- 数える口 ----
+
+function hitFixture({ table = true } = {}) {
+  const sqlite = statsDatabase({ table });
+  const db = d1(sqlite);
+  const countable = new Set(['view', 'agent:own-1', 'link:0']);
+  let now = Date.UTC(2026, 11, 11, 3);
+  const api = createNoahLinkPageHitApi({ db: () => db, readPage: async handle => handle === 'noelle' ? { ownerHash: 'f'.repeat(64), countable } : null, now: () => now });
+  const hit = (body, headers = {}) => api(new Request('https://avoado.si/api/noah/link-page/hit', {
+    method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body),
+    headers: { 'User-Agent': 'Mozilla/5.0 (iPhone) Instagram', 'Content-Type': 'text/plain', 'X-Forwarded-For': '203.0.113.9', Cookie: 'session=secret', Referer: 'https://instagram.com/', ...headers },
+  }));
+  const rows = () => sqlite.prepare('SELECT * FROM noah_link_page_stats ORDER BY item').all().map(row => ({ ...row }));
+  return { sqlite, db, hit, rows, setNow: value => { now = value; } };
+}
+
+void test('数える口: 機械の User-Agent・頁に無い物・ほかのサイトからは増えない。返すのはいつも 204 だけ', async () => {
+  const { hit, rows } = hitFixture();
+  for (const response of await Promise.all([
+    hit({ handle: 'noelle', item: 'view' }),
+    hit({ handle: 'Noelle', item: 'view' }),
+    hit({ handle: 'noelle', item: 'agent:own-1' }),
+    hit({ handle: 'noelle', item: 'view' }, { 'User-Agent': 'facebookexternalhit/1.1' }),
+    hit({ handle: 'noelle', item: 'view' }, { 'User-Agent': '' }),
+    hit({ handle: 'noelle', item: 'agent:not-on-page' }),
+    hit({ handle: 'noelle', item: 'link:11' }),
+    hit({ handle: 'noelle', item: 'drop table' }),
+    hit({ handle: 'someone', item: 'view' }),
+    hit({ handle: 'noelle', item: 'view' }, { 'Sec-Fetch-Site': 'cross-site' }),
+    hit('not json'),
+    hit({ handle: 'noelle', item: 'view', extra: 'x'.repeat(600) }),
+  ])) {
+    assert.equal(response.status, 204);
+    assert.equal(await response.text(), '');
+  }
+  assert.deepEqual(rows().map(({ item, count }) => [item, count]), [['agent:own-1', 1], ['view', 2]]);
+});
+
+void test('数える口: 保存した行には owner_hash・day・item・count 以外の欄が無い（IP・Cookie・User-Agent・Referer を残さない）。日は日本時間', async () => {
+  const { hit, rows, sqlite, setNow } = hitFixture();
+  setNow(Date.UTC(2026, 11, 10, 15, 30));
+  await hit({ handle: 'noelle', item: 'link:0' });
+  const [row] = rows();
+  assert.deepEqual(Object.keys(row).sort(), ['count', 'day', 'item', 'owner_hash']);
+  assert.equal(row.day, '2026-12-11');
+  const everything = JSON.stringify(sqlite.prepare('SELECT * FROM noah_link_page_stats').all()) + JSON.stringify(sqlite.prepare('SELECT * FROM sky_remote_ai_rate_limits').all());
+  for (const secret of ['203.0.113.9', 'session=secret', 'Instagram', 'instagram.com', 'Mozilla']) assert.ok(!everything.includes(secret), secret);
+  const columns = sqlite.prepare('PRAGMA table_info(noah_link_page_stats)').all().map(column => column.name).sort();
+  assert.deepEqual(columns, ['count', 'day', 'item', 'owner_hash']);
+});
+
+void test('数える口: 表がまだ無い時は 204 で、例外を外に出さない。数を読む所は null（画面は「準備中」）', async () => {
+  const { hit, db } = hitFixture({ table: false });
+  const response = await hit({ handle: 'noelle', item: 'view' });
+  assert.equal(response.status, 204);
+  assert.equal(await readNoahLinkStatsRows(db, 'f'.repeat(64)), null);
+  // 読み込みで表以外の誤りが起きても、口は 204 のまま。
+  const broken = createNoahLinkPageHitApi({ db: () => { throw new Error('D1 unavailable'); }, readPage: async () => ({ ownerHash: 'f'.repeat(64), countable: new Set(['view']) }) });
+  assert.equal((await broken(new Request('https://avoado.si/x', { method: 'POST', body: '{"handle":"noelle","item":"view"}', headers: { 'User-Agent': 'Mozilla/5.0' } }))).status, 204);
+});
+
+void test('数える口: 1 つの住所につき、1 分に 600 回を超えた分は数えない。次の 1 分はまた数える', async () => {
+  const { hit, rows, setNow } = hitFixture();
+  const start = Date.UTC(2026, 11, 11, 3, 0, 0);
+  setNow(start);
+  for (let n = 0; n < NOAH_LINK_HITS_PER_MINUTE + 25; n++) await hit({ handle: 'noelle', item: 'view' });
+  assert.equal(rows()[0].count, NOAH_LINK_HITS_PER_MINUTE);
+  setNow(start + 60_000);
+  await hit({ handle: 'noelle', item: 'view' });
+  assert.equal(rows()[0].count, NOAH_LINK_HITS_PER_MINUTE + 1);
+});
+
+void test('回数の制限の表が無い・読めない時は、制限で止めない（頁と名前の確かめを止めない）', async () => {
+  assert.equal(await withinMinuteLimit(d1(new DatabaseSync(':memory:')), 'owner', 'noah-link:handle', 1), true);
+});
+
+void test('数のまとめ: 今日・7 日・30 日（日本時間）。今の頁に無い物は出さない', () => {
+  const view = { agents: [{ id: 'own-1', name: 'Agent 1', summary: '', href: '/noah' }], links: [{ label: 'Shop', url: 'https://shop.example/' }], order: 'agents-first' };
+  const now = Date.UTC(2026, 11, 11, 3);
+  const rows = [
+    { day: '2026-12-11', item: 'view', count: 3 }, { day: '2026-12-11', item: 'agent:own-1', count: 2 },
+    { day: '2026-12-05', item: 'view', count: 5 }, { day: '2026-12-04', item: 'view', count: 7 },
+    { day: '2026-11-12', item: 'link:0', count: 4 }, { day: '2026-11-11', item: 'link:0', count: 100 },
+    { day: '2026-12-11', item: 'agent:gone', count: 9 },
+  ];
+  const stats = noahLinkStatsSummary(rows, view, now);
+  assert.deepEqual([stats.today.views, stats.week.views, stats.month.views], [3, 8, 15]);
+  assert.deepEqual(stats.month.items, [{ key: 'agent:own-1', label: 'Agent 1', count: 2 }, { key: 'link:0', label: 'Shop', count: 4 }]);
+  assert.deepEqual([...noahLinkPageCountable(view)].sort(), ['agent:own-1', 'link:0', 'view']);
+});
+
+// ---- 口（名前の空き・名前・設定・載せる） ----
+
+async function apiFixture({ published = ['other-1@1'], allow = () => true } = {}) {
+  const sharing = createNoahProfileSharing(bucketFixture());
+  const origin = 'https://avoado.si';
+  const owner = 'owner-a';
+  const ownerScope = await ownerScopeFor(owner);
+  let checks = 0;
+  const api = createNoahProfileSharingApi({
+    authenticate: async () => owner, sharing,
+    loadProfile: async () => ({ revision: 1, fields: { displayName: 'のえる', email: 'private@example.test', name: '本名の見本' }, avatar: 'data:image/jpeg;base64,AAAA' }),
+    allowHandleCheck: async () => { checks++; return allow(checks); },
+    findPublishedAgent: async key => published.includes(key) ? { packageKey: key, name: `名前 ${key}` } : null,
+  });
+  const get = query => api(new Request(`${origin}/api/noah/profile/share${query}`));
+  const post = async body => api(new Request(`${origin}/api/noah/profile/share`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope }, body: JSON.stringify(body),
+  }));
+  return { sharing, get, post, owner };
+}
+
+void test('口: 名前の空きは 1 人 1 分に 30 回まで（数えられない時は 429）。理由を返す', async () => {
+  const { get, post } = await apiFixture({ allow: count => count <= 30 });
+  assert.deepEqual(await (await get('?handle=ab')).json().then(({ available, reason }) => ({ available, reason })), { available: false, reason: 'short' });
+  assert.equal((await (await get('?handle=admin')).json()).reason, 'reserved');
+  assert.equal((await (await get('?handle=Noelle')).json()).available, true);
+  await post({ action: 'publish', revision: 0, profileRevision: 1 });
+  await post({ action: 'handle', revision: 1, handle: 'noelle' });
+  assert.equal((await (await get('?handle=noelle')).json()).available, true, '自分の今の名前は「使える」');
+  for (let n = 0; n < 26; n++) await get('?handle=someone');
+  assert.equal((await get('?handle=someone')).status, 429);
+});
+
+void test('口: 名前・設定・載せる。載せられるのは掲載中の Agent だけで 12 個まで。設定の保存は足した Agent を残す', async () => {
+  const published = Array.from({ length: 13 }, (_, n) => `other-${n}@1`);
+  const { post, get } = await apiFixture({ published });
+  assert.equal((await post({ action: 'handle', revision: 0, handle: 'noelle' })).status, 409, '共有の前は名前を取れない');
+  let status = await (await post({ action: 'publish', revision: 0, profileRevision: 1 })).json();
+  status = await (await post({ action: 'handle', revision: status.revision, handle: 'Noelle' })).json();
+  assert.equal(status.handle, 'noelle');
+  assert.equal((await post({ action: 'handle', revision: status.revision, handle: 'admin' })).status, 400);
+  assert.equal((await post({ action: 'pin', revision: status.revision, packageKey: 'stopped@1', included: true })).status, 409);
+  for (const key of published.slice(0, 12)) status = await (await post({ action: 'pin', revision: status.revision, packageKey: key, included: true })).json();
+  assert.equal(status.page.pinned.length, 12);
+  assert.equal(status.pinnedAgents.length, 12);
+  const over = await post({ action: 'pin', revision: status.revision, packageKey: published[12], included: true });
+  assert.equal(over.status, 409);
+  assert.equal((await over.json()).error, '載せられるAgentは12個までです。');
+  status = await (await post({ action: 'page', revision: status.revision, page: { bio: 'こんにちは', order: 'links-first', indexable: true } })).json();
+  assert.deepEqual({ ...status.page, pinned: status.page.pinned.length }, { bio: 'こんにちは', order: 'links-first', pinned: 12, indexable: true });
+  assert.equal((await post({ action: 'page', revision: status.revision, page: { bio: 'あ'.repeat(81) } })).status, 400);
+  assert.equal((await post({ action: 'page', revision: status.revision, page: { pinned: [] } })).status, 400, '画面の設定の保存では、足した Agent を変えられない');
+  assert.equal((await post({ action: 'page', revision: status.revision - 1, page: { bio: '' } })).status, 409, '古い revision は 409');
+  status = await (await post({ action: 'pin', revision: status.revision, packageKey: published[0], included: false })).json();
+  assert.equal(status.page.pinned.length, 11);
+  const read = await (await get('')).json();
+  assert.equal(read.pinnedAgents.length, 11);
+  assert.equal(read.handle, 'noelle');
+});
+
+// ---- 頁 ----
+
+void test('頁: 非公開の Agent・下書き・メールアドレスが、頁に出た数 0', async () => {
+  const { post, sharing } = await apiFixture();
+  let status = await (await post({ action: 'publish', revision: 0, profileRevision: 1 })).json();
+  status = await (await post({ action: 'handle', revision: status.revision, handle: 'noelle' })).json();
+  await post({ action: 'page', revision: status.revision, page: { bio: '見せるひとこと', order: 'agents-first', indexable: false } });
+  const shared = await sharing.readPublicByHandle('noelle');
+  const ownPackages = [
+    agentPackage('public-agent'),
+    agentPackage('secret-private', { installable: false, manifest: { id: 'secret-private', name: 'SECRET_PRIVATE_AGENT', summary: 'SECRET_PRIVATE_SUMMARY', fund: { tags: ['Agent'] } } }),
+    agentPackage('secret-draft', { publishedAt: null, manifest: { id: 'secret-draft', name: 'SECRET_DRAFT_AGENT', summary: 'SECRET_DRAFT_SUMMARY', fund: { tags: ['Agent'] } } }),
+  ];
+  const view = noahLinkPageView({ card: shared.card, handle: shared.handle, page: shared.page, ownPackages, pinnedPackages: [], links: [{ label: 'Shop', url: 'https://shop.example/' }] });
+  const ui = screen({ modules: { '@/lib/noah-link-page': linkPage, '@/components/noah-art-motion': { NoahPinMotion: () => null } }, fetch: async () => ({ status: 204 }) });
+  const page = ui.mount('components/noah-link-page.tsx#NoahLinkPage', view);
+  await page.flush();
+  const html = JSON.stringify(page.nodes()) + page.text();
+  for (const secret of ['SECRET_PRIVATE', 'SECRET_DRAFT', 'private@example.test', '本名の見本']) assert.ok(!html.includes(secret), secret);
+  assert.match(page.text(), /のえる/);
+  assert.match(page.text(), /見せるひとこと/);
+  assert.match(page.text(), /Agent public-agent/);
+  const anchors = page.find('a');
+  // Agent の行は、今の詳細の頁へ。住所に via（どのページから来たか）が付く。
+  assert.deepEqual(anchors.filter(node => node.props['data-link-page-item']?.startsWith('agent:')).map(node => node.props.href), ['/noah?package=public-agent%401&via=u_noelle']);
+  const external = anchors.find(node => node.props.href === 'https://shop.example/');
+  assert.equal(external.props.rel, 'ugc nofollow noreferrer');
+  // 開いた時に 1 回だけ数える（送るのは handle と item だけ）。
+  const hits = ui.calls.filter(call => String(call.url).includes('/api/noah/link-page/hit'));
+  assert.equal(hits.length, 1);
+  assert.deepEqual(hits[0].body, { handle: 'noelle', item: 'view' });
+  assert.equal(hits[0].method, 'POST');
+});
+
+void test('頁: indexable が false の時は noindex。題は「<名前> — Noah」、説明はひとこと', () => {
+  const closed = noahLinkPageMetadata({ displayName: 'のえる', handle: 'noelle', bio: 'ひとこと', indexable: false });
+  assert.deepEqual(closed.robots, { index: false, follow: false });
+  assert.equal(closed.title, 'のえる — Noah');
+  assert.equal(closed.description, 'ひとこと');
+  assert.equal(closed.alternates.canonical, '/u/noelle');
+  assert.equal(noahLinkPageMetadata({ displayName: ' ', handle: 'noelle', bio: '', indexable: true }).title, 'noelle — Noah');
+  assert.equal(noahLinkPageMetadata({ displayName: 'A', handle: 'noelle', bio: '', indexable: true }).robots.index, true);
+  const source = readFileSync(new URL('../app/u/[handle]/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /noahLinkPageMetadata\(page\)/);
+  assert.match(source, /notFound\(\)/);
+});
+
+void test('頁: Agent が 0 個でリンクも 0 個の時は「まだ何も載っていません」。下の帯は /noah へ', async () => {
+  const ui = screen({ modules: { '@/lib/noah-link-page': linkPage, '@/components/noah-art-motion': { NoahPinMotion: () => null } } });
+  const page = ui.mount('components/noah-link-page.tsx#NoahLinkPage', { displayName: '', handle: 'empty_page', bio: '', order: 'agents-first', indexable: false, agents: [], links: [] });
+  await page.flush();
+  assert.match(page.text(), /まだ何も載っていません。/);
+  assert.match(page.text(), /empty_page/);
+  assert.ok(page.find('a').some(node => node.props.href === '/noah' && /Noahで自分のページを作る/.test(page.text(node))));
+});
+
+// ---- 詳細の頁の「自分のページに載せる」 ----
+
+void test('詳細の「自分のページに載せる」: 開いただけでは通信しない。サインイン前・共有の前・載せた後の文を出す', async () => {
+  const run = async responses => {
+    const ui = screen({
+      modules: { '@/lib/noah-link-page': linkPage },
+      fetch: async () => responses.shift(),
+    });
+    const view = ui.mount('components/noah-link-page-editor.tsx#NoahLinkPagePin', { packageKey: 'other-1@1', settingsHref: '/noah/manage/cloud?view=profile#profile-sharing-title' });
+    await view.flush();
+    assert.equal(ui.calls.length, 0, '開いただけでは通信しない');
+    await view.click('自分のページに載せる');
+    return { text: view.text(), view, ui };
+  };
+  assert.match((await run([{ status: 401, body: { error: 'x' } }])).text, /サインインしてください/);
+  const setup = await run([{ status: 200, body: { revision: 0, href: null, ownerScope: 'owner-v1:x' } }]);
+  assert.match(setup.text, /先にプロフィールを共有してください。/);
+  assert.ok(setup.view.find('a').some(node => node.props.href.includes('profile-sharing-title')));
+  const added = await run([
+    { status: 200, body: { revision: 3, href: '/noah/u/x', handle: 'noelle', ownerScope: 'owner-v1:x', page: { bio: '', order: 'agents-first', pinned: [], indexable: false } } },
+    { status: 200, body: { revision: 4, href: '/noah/u/x', handle: 'noelle', ownerScope: 'owner-v1:x', page: { bio: '', order: 'agents-first', pinned: ['other-1@1'], indexable: false } } },
+  ]);
+  assert.match(added.text, /自分のページに載せました。/);
+  assert.ok(added.view.find('a').some(node => node.props.href === '/u/noelle'));
+  const sent = added.ui.calls.find(call => call.method === 'POST');
+  assert.deepEqual(sent.body, { action: 'pin', revision: 3, packageKey: 'other-1@1', included: true });
+});
+
+// ---- 6 言語 ----
+
+void test('頁・編集・詳細のボタンの固定の文は、6 言語の辞書にある', () => {
+  const literals = new Set();
+  for (const file of ['components/noah-link-page.tsx', 'components/noah-link-page-editor.tsx']) {
+    const source = ts.createSourceFile(file, readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    (function visit(node) {
+      if (ts.isCallExpression(node) && node.expression.getText(source) === 't' && node.arguments[0]) {
+        const argument = node.arguments[0];
+        const parts = ts.isConditionalExpression(argument) ? [argument.whenTrue, argument.whenFalse] : [argument];
+        for (const part of parts) if (ts.isStringLiteral(part)) literals.add(part.text);
+      }
+      // 表の値（名前の確かめの結果・期間・順番・保存の後の文）。
+      if (ts.isVariableDeclaration(node) && ['CHECK_TEXT', 'PERIODS'].includes(node.name.getText(source)))
+        (function collect(inner) { if (ts.isStringLiteral(inner) && /[ぁ-んァ-ン一-龥]/.test(inner.text)) literals.add(inner.text); ts.forEachChild(inner, collect); })(node);
+      ts.forEachChild(node, visit);
+    })(source);
+  }
+  for (const text of ['Agentが先', 'リンクが先', '名前を決めました', '保存しました', '外しました', 'お店']) literals.add(text);
+  assert.ok(literals.size >= 50, `${literals.size} 個`);
+  for (const text of literals) {
+    assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+    // この作業で足した文は、どの言語でも日本語のまま残らない（「Agent」など前からある語は、言語によって同じ綴り）。
+    if (Object.hasOwn(NOAH_LINK_PAGE_MESSAGES, text))
+      for (const locale of NOAH_LOCALES.filter(code => code !== 'ja')) assert.notEqual(noahTranslate(locale, text), text, `${locale}: ${text}`);
+  }
+});
+
+void test('口が返す誤りの文も、6 言語の辞書にある', () => {
+  for (const text of ['この名前は使われています。', '使えない名前です。', 'ページの設定を確認してください。', '掲載中のAgentだけを載せられます。', '載せられるAgentは12個までです。', '確かめる回数が多すぎます。少し待ってください。', '先にプロフィールを共有してください。', '共有設定が変わりました。読み直してください。'])
+    assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+});
+
+void test('持ち主のハッシュは、共有の記録と数える表で同じ形（SHA-256 の 64 字）', async () => {
+  assert.match(await sha256Hex('owner-a'), /^[a-f0-9]{64}$/);
+});

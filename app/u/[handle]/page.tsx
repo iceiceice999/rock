@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { NoahLinkPage } from '@/components/noah-link-page';
 import { readNoahLinkPage } from '@/lib/noah-profile-sharing-server';
+import { noahLinkPageMetadata } from '@/lib/noah-link-page-view';
 
 // リンクのページ（SNS のプロフィールに貼る 1 枚）。設計: docs/services/noah-link-page.md。ログインなしで開く。
 export const dynamic = 'force-dynamic';
@@ -18,16 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await read(params);
   const page = found?.page;
   if (!page) return { title: 'Noah', robots: { index: false, follow: false } };
-  const title = `${page.displayName.trim() || page.handle} — Noah`;
-  const description = page.bio || undefined;
-  return {
-    title, description,
-    alternates: { canonical: `/u/${page.handle}` },
-    openGraph: { title, description, type: 'profile', url: `/u/${page.handle}`, siteName: 'Noah' },
-    twitter: { card: 'summary', title, description },
-    // 初めは検索に出さない。本人が「検索に出す」をオンにした時だけ出す。
-    robots: page.indexable ? { index: true, follow: false } : { index: false, follow: false },
-  };
+  return noahLinkPageMetadata(page);
 }
 
 export default async function Page({ params }: Props) {
