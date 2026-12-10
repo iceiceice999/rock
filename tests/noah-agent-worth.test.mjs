@@ -399,3 +399,23 @@ void test('売買の計算: 売り手の手取り・買い手の利回り・元�
   const none = noahDeal({ priceYen: 3_000_000, feeYen: 480_000, payer: 'seller', monthlyNetYen: 0 });
   assert.deepEqual([none.sellerMonths, none.paybackMonths, none.grossYield, none.netYield, none.years], [null, null, null, null, null]);
 });
+
+void test('第 1 版の決まりを渡すと、第 1 版と同じ答えになる（検算で、2 つの版を比べるため）', () => {
+  const V1 = { ...NOAH_WORTH_RULES, value: { ...NOAH_WORTH_RULES.value, spike: { minMonths: Infinity, window: 9, cap: 2 }, long: { perMonth: 0, maxYears: NOAH_WORTH_RULES.value.maxYears, floor: -Infinity } } };
+  // 36 か月、毎月 10 万円: 第 1 版は 2.6 年（上限）。第 2 版は 3.2 年。
+  const flat = { monthlyNetYen: Array(36).fill(100_000), topBuyerShare: 0 };
+  near(noahValuation(flat, [], V1).years, 2.6, 1e-9);
+  near(noahValuation(flat).years, 3.2, 1e-9);
+  // 急な伸び: 第 1 版は抑えない（月の平均 150,000 円）。
+  const spike = { monthlyNetYen: [...Array(9).fill(100_000), ...Array(3).fill(300_000)], topBuyerShare: 0 };
+  assert.equal(noahValuation(spike, [], V1).ownMonthlyYen, 150_000);
+  assert.equal(noahValuation(spike, [], V1).spikeCutMonthlyYen, 0);
+  // 30 か月のうち、8 か月前の 1 か月だけ 45,000 円（今の水準の半分より下）。第 1 版は、記録の月数だけを見るので、上乗せ 0.3 年が付く。
+  // 直近 12 か月: 平均 95,416.67、ゆれ 15,877.13 → 16.64 % → 2.3 ×（1 − 0.0832）+ 0.3 = 2.4086 年。第 2 版は、続いた月数が 7 か月なので、上乗せなし（2.1086 年）。
+  const dip = { monthlyNetYen: [...Array(22).fill(100_000), 45_000, ...Array(7).fill(100_000)], topBuyerShare: 0 };
+  near(noahValuation(dip, [], V1).years, 2.4086, 0.0005);
+  assert.equal(noahValuation(dip).tenureMonths, 7);
+  near(noahValuation(dip).years, 2.1086, 0.0005);
+  // 第 1 版の例（12 か月・24 か月）は、どちらの決まりでも同じ。
+  for (const months of [12, 24]) assert.equal(noahValuation({ monthlyNetYen: Array(months).fill(100_000), topBuyerShare: 0 }, [], V1).midYen, noahValuation({ monthlyNetYen: Array(months).fill(100_000), topBuyerShare: 0 }).midYen);
+});
