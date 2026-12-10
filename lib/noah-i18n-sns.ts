@@ -1,6 +1,8 @@
 // SNS の自動の返事（task 231）の文言。日本語の元の文 → [英語, 中国語（簡体）, 韓国語, スペイン語, アラビア語]。
 // lib/noah-i18n.ts の NOAH_MESSAGES の先頭に入れる（同じ文が他の辞書にあれば、そちらの訳が勝つ）。
 export const NOAH_SNS_MESSAGES = {
+  '送っている': ['Sending', '发送中', '보내는 중', 'Enviando', 'جارٍ الإرسال'],
+  '途中で止まった': ['Stopped midway', '中途停止', '도중에 멈춤', 'Se detuvo a mitad', 'توقف في المنتصف'],
   '自分で止めました。': ['You paused it.', '你已暂停。', '직접 멈췄습니다.', 'La pausaste tú.', 'أوقفتها بنفسك.'],
   'アカウントを外したので止まりました。': ['Stopped because the account was disconnected.', '因账号已断开而停止。', '계정 연결을 해제해서 멈췄습니다.', 'Se detuvo porque se desconectó la cuenta.', 'توقفت لأن الحساب فُصل.'],
   '期限が過ぎました。': ['It has expired.', '已过期。', '기한이 지났습니다.', 'Ha vencido.', 'انتهت مدتها.'],

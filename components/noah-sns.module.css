@@ -158,6 +158,7 @@
 .page :is(input, select, textarea):focus-visible { outline: 2px solid var(--sns-link); outline-offset: 1px; border-color: transparent; }
 .nameRow input { font-size: 18px !important; font-weight: 700; }
 .formula { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--sns-raised); font-size: 15px; line-height: 2.4; }
+.joint { white-space: nowrap; }
 .chip { display: inline-flex; align-items: center; min-height: 44px; margin: 2px 4px; padding: 0 12px; border: 1px solid var(--sns-line); border-radius: 22px; background: var(--sns-panel); color: var(--sns-ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; vertical-align: middle; cursor: pointer; }
 .chip::before { content: '〔'; color: var(--sns-muted); font-weight: 400; }
 .chip::after { content: '〕'; color: var(--sns-muted); font-weight: 400; }

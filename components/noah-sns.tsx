@@ -33,8 +33,8 @@ const ICONS: Record<NoahSnsProvider, typeof Camera> = { instagram: Camera, threa
 const KIND_LABEL: Record<NoahSnsEventKind, string> = { comment: 'コメント', reply: '返信', mention: '@ で呼ばれた', dm: 'DM', mail: 'メール', message: 'メッセージ' };
 const ACTION_LABEL: Record<NoahSnsAction, string> = { reply: 'コメントに返す', dm: 'DM を送る', 'reply+dm': 'コメントに返して、DM を送る', inbox: '受け取り箱に入れる', notify: '自分に知らせる' };
 const STATE_LABEL: Record<RuleView['state'], string> = { draft: '下書き', approved: '動いている', paused: '止めている', stopped: '止めた', expired: '期限切れ' };
-const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
-const SKIP_LABEL: Record<string, string> = { self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった' };
+const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', sending: '送っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
+const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった' };
 const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は準備中です。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は準備中です。' };
 
 /** 作業票の 6 つの型。押すと、欄が埋まった下書きが開く。 */
@@ -425,8 +425,8 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
         {fieldProblem('name')}
       </div>
       <p className={styles.formula} aria-label={t('ルールの文')}>
-        {chip('trigger', t(view.label))}{t('で')}{chip('trigger', parts.kinds || t('きっかけを選ぶ'))}{t('が来て')}
-        {chip('condition', parts.words ?? t('どんな言葉でも'))}{parts.words ? t('が入っていたら') : ''}{parts.hours ? <>{t('、')}{chip('condition', parts.hours)}{t('の間なら')}</> : null}{t('、')}
+        {chip('trigger', t(view.label))}<span className={styles.joint}>{t('で')}</span>{chip('trigger', parts.kinds || t('きっかけを選ぶ'))}<span className={styles.joint}>{t('が来て')}</span>
+        {chip('condition', parts.words ?? t('どんな言葉でも'))}{parts.words ? <span className={styles.joint}>{t('が入っていたら')}</span> : null}{parts.hours ? <><span className={styles.joint}>{t('、')}</span>{chip('condition', parts.hours)}<span className={styles.joint}>{t('の間なら')}</span></> : null}<span className={styles.joint}>{t('、')}</span>
         {chip('action', parts.action)}
       </p>
       {group('trigger', 'きっかけ', <>
