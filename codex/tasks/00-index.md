@@ -231,7 +231,7 @@
 
 | 202 | [202-noah-agent-growth.md](202-noah-agent-growth.md) | 成長を画面に出す（確かめた実績 → レベル・能力値・飾り。評価は今ある王冠で数える。入金の数え方は Eve のファンドと同じ関数） | 未着手 |
 
-| 203 | [203-noah-agent-valuation.md](203-noah-agent-valuation.md) | 試算の評価額と、Agent の売買（段 1: 審査者だけの画面と、式の検算。段 2: 一般の画面と売買。**専門家の答えの後**） | 未着手 |
+| 203 | [203-noah-agent-valuation.md](203-noah-agent-valuation.md) | 試算の評価額と、Agent の売買（段 1: 審査者だけの画面と、式の検算。段 2: 一般の画面と売買。**専門家の答えの後**） | 未着手。式は第 2 版になった（2026-12-11。[Agent の市場の設計書](../../docs/noah/agent-market.md) の 3 章。段 1 に「名義に入る額」の行を足した） |
 
 | 204 | [204-noah-creature-art-sets.md](204-noah-creature-art-sets.md) | 合成獣を、絵のセット（十二支の 12 枚の絵）で出す。合体ラボを開く（`npm run noah:lab`）。本人が絵を添付した時の手順（見る・名前を付ける・取り込む・確かめる・聞く・描く）。合体した姿の絵は、画像モデルで描く（**道具と枚数は、本人が決めてから**） | 道具・式・検査・手順書まで ✅ [PR #238](https://github.com/iceiceice999/rock/pull/238)。絵のセット（本人の 12 枚）と、合体した姿の絵は、まだ無い |
 
@@ -256,6 +256,14 @@
 | 219 | [219-akira-instant-stripe.md](219-akira-instant-stripe.md) | アキラ決済: 買い切りで、受け取り残高を先に使い（相殺）、残りをカードで仮売上 → 接続 → 確定か取消（Stripe のテスト環境） | 未着手 |
 
 | 220 | [220-akira-rate-switch.md](220-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。**07 に、本人の言葉の行ができるまで始めない**（2026-10-10 の条件を取り下げるかを、本人に確かめている） | 待ち（本人の一言） |
+
+| 221 | [221-akira-title-trade-v2.md](221-akira-title-trade-v2.md) | アキラ決済: 名義の売り買いを「16%・売り手が払う・手数料が先」に直す（task 217 に当てる差分。率は段の表で持つ。新しい状態 `fee_paid`。前の見本 B1〜B3 は変えず、B4〜B7 を足す）。設計は [Agent の市場の設計書](../../docs/noah/agent-market.md) の 4 章 | 未着手。`titleOpen` は偽のまま |
+
+| 222 | [222-noah-title-market.md](222-noah-title-market.md) | 名義の売り場（売りに出せる条件の判定・関係者の入金を外した月ごとの数・重要な事の紙の第 2 版・売り物の一覧・Agent の詳細の「買いたい」・買い手からの申し出）。新しい設定 `marketOpen`（既定は偽） | 未着手。task 217・221・203 の段 1 の後 |
+
+| 223 | [223-noah-title-control-and-care.md](223-noah-title-control-and-care.md) | 名義と一緒に運用の権限を渡す。買った人が「自分で手入れ」か「Eve に任せる」を選ぶ。**段 1 は、今の仕組みを読んで設計を文書で返すだけ**（コードは変えない） | 未着手。段 2 は、本人が段 1 の文書を見てから |
+
+| 224 | [224-noah-forecast-league.md](224-noah-forecast-league.md) | 予測リーグ（お金を賭けない。次の月の「名義に入る額」を当てる。採点は今ある `eveFundScore`。段 1 は通信しない関数と検査。段 2 は新しい表と画面。本番の D1 は本人の許可の後） | 未着手 |
 
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
 | 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の最初の一歩（インスタ）: コメントの言葉への返事（コメント＋DM 1 通）と、DM で送った投稿からの作業。外へ送るのは、本人が承認したルールの写しと同じ文だけ。偽の応答で作り、本物の送信はしない。task 230 が先 | 未着手 |
