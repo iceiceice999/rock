@@ -339,6 +339,7 @@
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
+        "docs/contracts/eve-*",
         "docs/avokado-llm-pretraining.md",
         "lib/eve-*",
         "lib/zema-*",
@@ -403,8 +404,8 @@
         {
           "id": "model",
           "name": "Eve のモデル（学習・適応・群れ・モデルの棚・評価の道具）",
-          "words": ["model", "avokado", "swarm", "cooling", "shelf", "step", "learning"],
-          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md"]
+          "words": ["model", "avokado", "swarm", "cooling", "learning", "shelf", "step"],
+          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md", "docs/services/eve-learning-gate.md"]
         },
         {
           "id": "small-tools",

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 
 const code=ts.transpileModule(readFileSync(new URL('../components/noah-draft-storage.tsx',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;
 const draft={id:'draft-a',name:'Draft',revision:4,restoreUntil:Date.now()+86400000,registeredUploadId:'upload-a'};
@@ -13,7 +14,7 @@ function harness(fetcher){
   const props={scope:'owner-a',refresh:0,disabled:false,onRestored(id){restored.push(id);}};
   const react={useState(initial){const i=cursor++;slots[i]??={value:initial};return [slots[i].value,v=>{slots[i].value=typeof v==='function'?v(slots[i].value):v;}];},useRef(initial){const i=cursor++;return slots[i]??={current:initial};},useEffect(fn,deps){const i=cursor++,old=slots[i];if(!old||deps.some((v,n)=>!Object.is(v,old.deps[n]))){slots[i]={deps};effects.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
   const jsx=(type,props)=>({type,props});
-  runInNewContext(code,{exports,Error,AbortController,AbortSignal,fetch:fetcher,require(id){if(id==='react')return react;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='next/link')return {default:'a'};if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};throw Error(id);}});
+  runInNewContext(code,{exports,Error,AbortController,AbortSignal,fetch:fetcher,require(id){if(id==='react')return react;if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};if(id==='next/link')return {default:'a'};if(id==='@/lib/owner-intent')return {OWNER_SCOPE_HEADER:'X-Rock-Owner-Scope'};if(id==='./noah-locale'||id==='@/components/noah-locale')return japaneseNoahLocale;throw Error(id);}});
   function render(){cursor=0;tree=exports.default(props);effects.splice(0).forEach(f=>f());}
   function walk(n){return Array.isArray(n)?n.flatMap(walk):n&&typeof n==='object'?[n,...walk(n.props?.children)]:[];}
   const nodes=()=>walk(tree),flush=async()=>{for(let i=0;i<3;i++){await new Promise(setImmediate);render();}};

@@ -1,6 +1,7 @@
 // Agent の詳細の、見ただけでやる事がわかる部分（lib/noah-detail-plain.ts・components/noah-detail-plain.tsx）。
 // 本人 2026-11-28「ちゃんとした大手のサイトみたいに見ただけで特に説明なくともやることがわかるような UIUX にして」。
-// 上から: 名前と「接続」→ 押すと何が起きるか → 札 → 詳細 → こんな事を頼めます → 使い方 → 安全のために → 操作の流れと道具 → Agentの詳細。
+// 上から: 名前と「接続」→ 押すと何が起きるか → 札 → こんな用途に使えます → 詳細 → こんな事を頼めます → 使い方 → 操作の流れと道具 → Agentの詳細 → 安全のために。
+// （614a4eda・本人指示 2026-12-06 で、用途の図を上に足し、「安全のために」を掲載情報の側へ移した。docs/structure/04 の「共通Agent詳細」の順。）
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noahDetailActionNote, noahPlainNeeds, noahPlainNeedsLine, noahPlainToolName, noahPlainUses } from '../lib/noah-detail-plain.ts';
@@ -40,13 +41,18 @@ void test('「接続」を押すと何が起きるかの 1 行', () => {
   assert.equal(note(), '押すと、すぐにつながります。');
 });
 
-void test('画面: 道具のある Agent は、接続 → 押した後の事 → 札 → こんな事を頼めます → 使い方 → 安全 → 操作の流れと道具 の順', async () => {
+void test('画面: 道具のある Agent は、接続 → 押した後の事 → 札 → 用途の図 → こんな事を頼めます → 使い方 → 操作の流れと道具 → Agentの詳細 → 安全 の順', async () => {
   const body = text(await renderNoahExplanationFixture('chain'));
   const at = (needle) => { const index = body.indexOf(needle); assert.ok(index >= 0, needle); return index; };
   // 道具の並びは工程の段の順（clean → check と、並行の summarize）。ここでは「こんな事を頼めます」と「使い方」の間にある事だけを見る。
-  for (const tool of ['check csv', 'clean csv', 'summarize notes']) assert.ok(at(tool) > at('こんな事を頼めます') && at(tool) < at('使い方'), tool);
-  const order = ['接続', '押すと、すぐにつながります。', '詳細', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', '安全のために',
-    '入力は agent.example.test へ送られます。Noah が送るのは、あなたが入力した内容だけです。', 'Noah が作った物ではありません（提供: UI fixture）。', 'つないだ後も、いつでもやめられます。', 'この Agent でできる事', 'Agentの詳細'];
+  // 614a4eda から、上の「こんな用途に使えます」にも道具の名前が出る。「こんな事を頼めます」より後ろで最初に出る位置を見る。
+  const asked = at('こんな事を頼めます');
+  for (const tool of ['check csv', 'clean csv', 'summarize notes']) {
+    const index = body.indexOf(tool, asked);
+    assert.ok(index > asked && index < at('使い方'), tool);
+  }
+  const order = ['接続', '押すと、すぐにつながります。', 'こんな用途に使えます', '詳細', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', 'この Agent でできる事', 'Agentの詳細', '安全のために',
+    '入力は agent.example.test へ送られます。Noah が送るのは、あなたが入力した内容だけです。', 'Noah が作った物ではありません（提供: UI fixture）。', 'つないだ後も、いつでもやめられます。'];
   // 前の物より後ろで、順に見つかる事（同じ文が先に出ていても、その後ろから探す）。
   order.reduce((previous, needle) => { const index = body.indexOf(needle, previous + 1); assert.ok(index > previous, `${needle} の位置`); return index; }, -1);
   assert.doesNotMatch(body, /「切る」/, '接続の前に「切る」の文は出さない');
