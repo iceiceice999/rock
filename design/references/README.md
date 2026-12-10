@@ -129,6 +129,14 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 - **確かめる点** 390 px と 1280 px で、円が 44 px の押す所に収まり、メニューとプロフィールの間に並ぶ。暗い表示と明るい表示で、線・点・吹き出しが読める。新しい仕事を始められない時は、色と文の両方で分かる。カードの大きい円が、ヘッダーの小さい円と同じ型で、横にはみ出さない。
 - **出典** 本人の指示（2026-12-04 04:20）「higgsfieldあるいはcodexとかclaudeの使用状況画面をもっとスマートな形（添付画像みたいな円で残りがわかるみたいな、で押したら管理画面に行くみたいな）その設計改良したい」と添付画像。[Claude ヘルプ「What is a limit reset?」](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset)、[OpenAI コミュニティ「Add a clear Codex usage meter for 5-hour and weekly limits」](https://community.openai.com/t/add-a-clear-codex-usage-meter-for-5-hour-and-weekly-limits/1401502)、[Higgsfield ヘルプ「How credits work」](https://higgsfield.ai/creator-hub/help-center/credits/how-credits-work)。
 
+### 作業の 1 コマ（漫画のコマ。2026-12-11）
+
+- **見本** `components/noah-work-panel-progress.html`（途中。スマホの幅）、`components/noah-work-panel-episode.html`（終わった後の 1 話）、`components/noah-work-panel-characters.html`（キャラクターの土台 4 つ）
+- **取り入れる事** 黒い線（太さ 4）、白い面、分野の色を 1 色、点の網、吹き出し、擬音、左上の札。1 コマに、キャラクター 1 体と、吹き出し 1 つ。終わった後は、全部のコマを 1 ページに並べ、最後のコマだけ集中線と小さな動き。
+- **使う所** 組み合わせの仕事の進み具合（`components/noah-package-run.tsx`）。設計は `docs/services/noah-work-panels.md`、作業票は task 232。
+- **確かめる点** 390 px で今のコマが 1 つ大きく見え、文字の進み具合が下に残っている。1280 px で 2 列に並ぶ。コマの中に、本人の入力・成果の中身が無い。動きを減らす設定で動かない。
+- **出典** 本人の音声メモ（2026-12-10 21:07）「その作業自体はもっと漫画チックに」「一つの絵で分かるような」。見本は Claude が作った（手本の絵は、まだ本人から受け取っていない）。
+
 ## 追記用の型
 
 ```markdown

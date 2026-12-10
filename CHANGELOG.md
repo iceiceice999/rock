@@ -1,3 +1,10 @@
+## 2026-12-11
+- 本人の一任（02:31「全部最適なことをやって」）を受けて、開いていた問いを Claude が決め、記録した（任された既定）。**実装は無い。** (1) SNS の拡張: 審査の条件を公式の文書で確かめ直し（Live が要る、コメントの知らせは Advanced Access）、外へ送る反応は「承認したルールの写しと同じ文だけ」にし、最初の一歩を [task 231](codex/tasks/231-noah-sns-first-step.md) にした。(2) 作業の 1 コマ: 音声メモ（12-10）から設計 [noah-work-panels.md](docs/services/noah-work-panels.md)・見本 3 つ・[task 232](codex/tasks/232-noah-work-panels.md) を作った。(3) 冷える道: 設計にはまだ入れず、最初の試しを [task 241](codex/tasks/241-eve-cooling-first-test.md) にした（[PR #254](https://github.com/iceiceice999/rock/pull/254)。#251・#252 の中身も入っている）。
+
+## 2026-12-10
+- Noah の「SNS の拡張」の設計の案を書いた（実装は無い。Meta への申請もしていない）。インスタの予約投稿・コメントへの自動の返事・DM で送った投稿からの作業を、公式の口だけで行う形。公式の文書で、できる事とできない事を確かめた（プロアカウントだけ、DM は 7 日以内に 1 通、保存の一覧は読めない、他人のアカウントには Meta の審査）。方程式は「きっかけ × 条件 × する事」（[設計](docs/services/noah-sns-extension.md)、[PR #252](https://github.com/iceiceice999/rock/pull/252)）。
+- Eve のエージェントエンジニアリングの発明案「冷える道（三態と償還）」を、提案として足した（決定ではない。実装も測定もしていない）。道の 1 段ごとに気体（クラウドの大きいモデル）・液体（端末の小さいモデルと段の差分）・固体（LLM なしの決まった処理）の状態を持たせ、Jev の確かめに通り続けた段を下げ、落ちたら戻す。最初に多く払った人へ、後の人の節約から計算枠で返す。既にある研究（Microsoft の 2026-07 の報告ほか）との違い、捨てる条件 4 つ、規約を読む部品での最初の試しを書いた（[提案](docs/eve-cooling-proposal-20261210.md)、[PR #251](https://github.com/iceiceice999/rock/pull/251)）。
+
 ## 2026-12-09
 - Noahの負の読み取りの解像度を上げた: 入口を15に（予定・メールの件名・買った記録・リマインダー・Noahでの結果・画面の時間・健康と家計の要約・自分の投稿・閲覧した頁の題名を追加）、負を10の欄で読む、意味の近さに ruri-v3-30m（int8）を使いカード140枚を前計算（47問で1位の正解35/35。今の照合は29/35）、役割の道を1〜3枚で組み地域で外す、Eveの設計図を7欄で出す（`lib/noah-need-{concepts,sources,embed,frame,route,engine}.ts`・`lib/eve-need-spec.ts`、試験26本を追加。設計 `docs/noah/spec-176-need-resolution.md`、画面とつなぎは task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
 - Eve の専門家の群れ（eve-swarm）を研究用に試作し、測った。共有の土台（Qwen2.5-0.5B）に分野ごとの差分（LoRA）を付けた専門家を振り分け役が選ぶ形は、大きい1体（1.5B）よりメモリー約半分・速さ約2倍だったが、正答率は届かなかった（3分野の平均 42.3% 対 59.6%）。設計と測定は `docs/eve-swarm-design.md`、書式は `docs/services/eve-swarm.md`、道具は `toolkits/eve-swarm/`、次は task 240。本番にはつないでいない（[PR #249](https://github.com/iceiceice999/rock/pull/249)）。
