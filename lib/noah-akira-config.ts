@@ -22,6 +22,8 @@ type AkiraRuleValues = {
   payoutBankFeeMinor: number;
   payoutTerms: string;
   brokerFeeBps: number;
+  brokerFeeTiers: readonly AkiraBrokerTier[];
+  brokerFeePayer: 'seller' | 'buyer';
   brokerFeeMinMinor: number;
   bankFromMinor: number | null;
   testFeeBps: number;
@@ -69,8 +71,12 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   payoutBankFeeMinor: 0,
   // 払い出しの実費の分担への、同意の文の版
   payoutTerms: 'akira-payout-1',
-  // 問 10（2026-12-06）。3%
-  brokerFeeBps: 300,
+  // 問 10（2026-12-06）は 3%。2026-12-11 に 16% に置き換わった（本人 2026-12-08「いや16%」。07 の 2026-12-11 02:30 の行。task 221 の 3.2）
+  brokerFeeBps: 1600,
+  // 段の表（task 221 の 3.1）。今は段が 1 つ。段を足すのは本人
+  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 1600 })]),
+  // 手数料を払う人（本人 2026-12-09「売り手」。task 221 の 3.2）
+  brokerFeePayer: 'seller',
   // 問 10（2026-12-06）
   brokerFeeMinMinor: 5_000,
   // 問 11（2026-12-06）
@@ -95,6 +101,7 @@ export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
   payoutOpen: false,
   payoutMinMinor: 99_999_999,
   brokerFeeBps: 0,
+  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 0 })]),
   brokerFeeMinMinor: 0,
   bankFromMinor: null,
   instantRail: 'akira_test',
@@ -184,6 +191,8 @@ const RULE_CHECKS = {
   payoutBankFeeMinor: isAmount,
   payoutTerms: isTerms,
   brokerFeeBps: isBps,
+  brokerFeeTiers: isAkiraBrokerTiers,
+  brokerFeePayer: value => value === 'seller' || value === 'buyer',
   brokerFeeMinMinor: isAmount,
   bankFromMinor: value => value === null || isChargeAmount(value),
   testFeeBps: isBps,
@@ -214,9 +223,17 @@ export function parseAkiraRules(value: unknown): AkiraRules {
     }
   }
 
-  const rules = { ...AKIRA_DECIDED, ...(parsed as Partial<AkiraRuleValues>) };
+  const override = parsed as Partial<AkiraRuleValues>;
+  const rules = { ...AKIRA_DECIDED, ...override };
+  // 段の表を渡さず、率だけを渡した時は、その率の 1 段として読む（task 221 の 3.2。前の動きを残す）。
+  if (override.brokerFeeBps !== undefined && override.brokerFeeTiers === undefined) {
+    rules.brokerFeeTiers = Object.freeze([Object.freeze({ upToMinor: null, bps: override.brokerFeeBps })]);
+  }
   if (rules.capDefaultMinor > rules.capMaxMinor) return CLOSED_RULES;
-  return Object.freeze({ ...rules, retryDays: Object.freeze(rules.retryDays), invalid: false });
+  return Object.freeze({
+    ...rules, retryDays: Object.freeze(rules.retryDays),
+    brokerFeeTiers: Object.freeze(rules.brokerFeeTiers.map(tier => Object.freeze({ ...tier }))), invalid: false,
+  });
 }
 
 export function parseAkiraFlags(env: Record<string, string | undefined>) {

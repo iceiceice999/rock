@@ -730,7 +730,7 @@
     },
     {
       "id": "B1",
-      "title": "売値 3000000 円",
+      "title": "売値 3000000 円（2026-12-06 の率）",
       "fn": "akiraBrokerFee",
       "input": {
         "priceMinor": 3000000,
@@ -741,7 +741,7 @@
     },
     {
       "id": "B2",
-      "title": "売値 100000 円",
+      "title": "売値 100000 円（2026-12-06 の率）",
       "fn": "akiraBrokerFee",
       "input": {
         "priceMinor": 100000,
@@ -752,7 +752,7 @@
     },
     {
       "id": "B3",
-      "title": "売値 166667 円",
+      "title": "売値 166667 円（2026-12-06 の率）",
       "fn": "akiraBrokerFee",
       "input": {
         "priceMinor": 166667,
@@ -760,6 +760,58 @@
         "minMinor": 5000
       },
       "expect": 5000
+    },
+    {
+      "id": "B4",
+      "title": "売値 3000000 円・手付 600000 円・売り手が払う（2026-12-11 の率）",
+      "fn": "akiraBrokerFeeTiered",
+      "input": {
+        "priceMinor": 3000000,
+        "tiers": [
+          {
+            "upToMinor": null,
+            "bps": 1600
+          }
+        ],
+        "minMinor": 5000
+      },
+      "expect": 480000
+    },
+    {
+      "id": "B5",
+      "title": "売値 30000 円（最低額）",
+      "fn": "akiraBrokerFeeTiered",
+      "input": {
+        "priceMinor": 30000,
+        "tiers": [
+          {
+            "upToMinor": null,
+            "bps": 1600
+          }
+        ],
+        "minMinor": 5000
+      },
+      "expect": 5000
+    },
+    {
+      "id": "B6",
+      "title": "手数料 480000 円を銀行振込で受ける（1.5%）の実費",
+      "fn": "akiraTestFee",
+      "input": {
+        "collectMinor": 480000,
+        "bps": 150
+      },
+      "expect": 7200
+    },
+    {
+      "id": "B7",
+      "title": "手数料 480000 円をカードで受ける（3.6%）の実費",
+      "fn": "akiraTestFee",
+      "input": {
+        "collectMinor": 480000,
+        "bps": 360
+      },
+      "expect": 17280
     }
   ]
 }
