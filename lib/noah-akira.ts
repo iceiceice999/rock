@@ -442,6 +442,54 @@ export function akiraRefundMoves({ realm, payer, rail, line, row }: {
   });
 }
 
+type AkiraDisputeInput = {
+  realm: AkiraRealm;
+  payer: string;
+  rail: AkiraCollectionRail;
+  statementId: string;
+  lines: readonly AkiraMoveLine[];
+  split: AkiraSplit;
+};
+
+function disputeCreator(line: AkiraMoveLine) {
+  return line.titleTradeId ? akiraAccounts.holdTitle(line.titleTradeId) : creatorAccount(line.creatorOwnerId);
+}
+
+/** 不審請求が来た（5.3）。作者の分と会社の分を預かり、決済会社が引いた額と手数料を書く。 */
+export function akiraDisputeOpenMoves({ realm, rail, statementId, lines, split, feeMinor }: AkiraDisputeInput & { feeMinor: number }) {
+  checkPaidSplit(lines, split);
+  const hold = akiraAccounts.holdDispute(statementId);
+  const psp = akiraAccounts.psp(rail);
+  return buildMoves(realm, add => {
+    lines.forEach((line, i) => {
+      const row = split.rows[i];
+      if (line.creatorOwnerId) add('dispute_hold', disputeCreator(line), hold, row.creatorNetMinor + row.feeShareMinor, line.id);
+      add('dispute_hold', akiraAccounts.company, hold, row.takeMinor, line.id);
+    });
+    add('dispute_out', hold, psp, split.collectMinor);
+    add('dispute_fee', akiraAccounts.company, psp, integer(feeMinor));
+  });
+}
+
+/** 不審請求に勝った。決済会社から戻り、預かりを元の口へ戻す。 */
+export function akiraDisputeWonMoves({ realm, rail, statementId, lines, split }: AkiraDisputeInput) {
+  checkPaidSplit(lines, split);
+  const hold = akiraAccounts.holdDispute(statementId);
+  return buildMoves(realm, add => {
+    add('dispute_release', akiraAccounts.psp(rail), hold, split.collectMinor);
+    lines.forEach((line, i) => {
+      const row = split.rows[i];
+      if (line.creatorOwnerId) add('dispute_release', hold, disputeCreator(line), row.creatorNetMinor + row.feeShareMinor, line.id);
+      add('dispute_release', hold, akiraAccounts.company, row.takeMinor, line.id);
+    });
+  });
+}
+
+/** 不審請求に負けた。残高で払った分（相殺）を、払った人へ戻す。 */
+export function akiraDisputeLostMoves({ realm, payer, statementId, split }: AkiraDisputeInput) {
+  return buildMoves(realm, add => add('dispute_release', akiraAccounts.holdDispute(statementId), akiraAccounts.person(payer), split.offsetMinor));
+}
+
 type AkiraPayoutHold = {
   realm: AkiraRealm;
   payee: string;

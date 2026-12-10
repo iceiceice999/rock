@@ -11,6 +11,8 @@ import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
+import { createNoahAkiraCollect } from './noah-akira-collect.ts';
+import type { AkiraStripe } from './noah-akira-stripe.ts';
 import {
   AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
 } from './noah-akira-store.ts';
@@ -21,6 +23,8 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
   authenticate: (request: Request) => Promise<string>;
   reviewers: string[];
   flags: AkiraFlags;
+  /** 決済会社（task 213）。鍵が無い・形が違う時は null（Stripe の操作は 409）。 */
+  stripe?: AkiraStripe | null;
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -53,11 +57,26 @@ function cursor(value: string | null) {
   return value;
 }
 
+function summarize(result: unknown) {
+  if (!result || typeof result !== 'object') return null;
+  const value = result as { needs?: string; statement?: { id: string; state: string } | null; collection?: { id: string; state: string } | null };
+  if (value.needs) return { needs: value.needs };
+  return {
+    statement: value.statement ? { id: value.statement.id, state: value.statement.state } : null,
+    collection: value.collection ? { id: value.collection.id, state: value.collection.state } : null,
+  };
+}
+
 export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const rules: AkiraRules = deps.rules;
   const store = createNoahAkiraStore({ ...deps, realm: deps.flags.realm });
   const enabled = () => deps.flags.open && !rules.invalid;
   const isOpen = async () => enabled() && (await store.ready());
+  const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
+  const needCollect = () => {
+    if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
+    return collect;
+  };
 
   async function read(url: URL, owner: string | null, reviewer: boolean) {
     const query = url.searchParams;
@@ -75,7 +94,12 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (!owner) return json({ open, signedIn: false });
     if (!open && !reviewer) return json({ open: false });
     if (!open && !(await store.ready())) return json({ open: false });
+    if (query.has('akira_setup') && collect) {
+      const sessionId = query.get('akira_setup') ?? '';
+      if (/^cs_[A-Za-z0-9_]{1,250}$/u.test(sessionId)) await collect.finishMethod(owner, sessionId).catch(() => false);
+    }
     if (query.has('statement')) {
+      if (collect) await collect.refreshStatement(recordId(query.get('statement'))).catch(() => null);
       const found = await store.userStatement(owner, recordId(query.get('statement')));
       return found ? json(found) : json({ error: NOT_FOUND }, 404);
     }
@@ -113,6 +137,19 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       });
       return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
     }
+    if (action === 'method.start') {
+      exactly(input, ['agreed', 'terms', 'capMinor']);
+      return json(await needCollect().startMethod(owner, { agreed: input.agreed, terms: input.terms, capMinor: input.capMinor, ownerScope: await ownerScopeFor(owner) }));
+    }
+    if (action === 'method.remove') {
+      exactly(input, []);
+      await store.clearMethod(owner);
+      return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
+    }
+    if (action === 'pay') {
+      exactly(input, ['statement']);
+      return json(await needCollect().payNow(owner, recordId(input.statement)));
+    }
     if (!reviewer) return json({ error: NOT_FOUND }, 404);
     switch (action) {
       case 'line.add': {
@@ -128,6 +165,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         return json(await store.closeMonth(akiraMonth(input.month), { actor: owner }));
       case 'collect': {
         exactly(input, ['statement', 'rail'], ['outcome']);
+        if (input.rail === 'stripe_card') {
+          exactly(input, ['statement', 'rail']);
+          return json({ result: summarize(await needCollect().collectStatement(recordId(input.statement))) });
+        }
         if (input.rail !== 'akira_test') throw new NoahAgentError('この集金の道は、まだ使えません。', 409);
         const outcome = input.outcome ?? 'succeeded';
         if (outcome !== 'succeeded' && outcome !== 'failed' && outcome !== 'canceled') throw new NoahAgentError('結果を確かめてください。');
@@ -143,6 +184,15 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
           statement: result.statement ? akiraStatementView(result.statement) : null,
           collection: result.collection ? { id: result.collection.id, state: result.collection.state, amountMinor: result.collection.amount_minor, feeMinor: result.collection.fee_minor } : null,
         });
+      }
+      case 'collect.due':
+        exactly(input, []);
+        return json(await needCollect().collectDue());
+      case 'refund': {
+        exactly(input, ['line', 'reason']);
+        if (typeof input.reason !== 'string' || !input.reason.trim()) throw new NoahAgentError('理由を書いてください。');
+        const result = await needCollect().refund(recordId(input.line), owner);
+        return json({ line: akiraLineView(result.line, 'operator'), duplicate: result.duplicate });
       }
       case 'statement.void': {
         exactly(input, ['statement', 'reason']);

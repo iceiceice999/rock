@@ -72,6 +72,7 @@ export function akiraFixture(t, options = {}) {
     },
     reviewers: [REVIEWER],
     flags,
+    stripe: options.stripe ?? null,
   });
   async function call(who, method, query = '', body, headers = {}) {
     const base = { origin: 'https://noah.test', 'content-type': 'application/json' };
