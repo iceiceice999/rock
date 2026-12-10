@@ -4,6 +4,8 @@
 
 作業票: [231（仕組みの本体とインスタ）](../../codex/tasks/231-noah-sns-first-step.md)・[234（スマホの共有から Noah へ送る）](../../codex/tasks/234-noah-share-in.md)・[235（Slack・LINE・メール）](../../codex/tasks/235-noah-sns-adapters-open.md)・[236（X・Threads・YouTube・TikTok）](../../codex/tasks/236-noah-sns-adapters-review.md)。リンクのページは別の設計 [noah-link-page.md](noah-link-page.md)。
 
+実装の進み具合と、残りの手順は、[引き継ぎ書（2026-12-11）](../noah/sns-and-link-page-handover-20261211.md) にある。
+
 ## 0. 本人が決めた事（2026-12-11 03:30）
 
 | 事 | 本人の言葉 | 設計での扱い |
