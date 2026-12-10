@@ -1,7 +1,9 @@
-/** ポップアップ: ON/OFF、このページに入れる、重要な項目の確かめ、覚える物の確かめ。 */
-import type { AutofillSkip } from '../../../lib/noah-autofill-plan.ts';
+/** ポップアップ: ON/OFF、このページに入れる、重要な項目の確かめ、覚える物の確かめ、このページから Nöah へ（奥を見る・これ不便）。 */
+import { type AutofillSkip, autofillNoahOwnOrigin } from '../../../lib/noah-autofill-plan.ts';
+import { noahPainNote } from '../../../lib/noah-handoff.ts';
 import { chrome } from './chrome.ts';
 import { type FillResult, fillTab } from './engine.ts';
+import { openNoahHandoff } from './handoff.ts';
 import { createAgentManagement, createAgentSwitch } from './agent-switch.ts';
 import { FIELD_LABELS, getPending, getSettings, pageAutofillEnabled, resolvePending, setSettings } from './storage.ts';
 
@@ -30,7 +32,7 @@ let result: FillResult | null = null;
 let confirmed = 0;
 let busy = false;
 
-async function targetTab(): Promise<{ id?: number; url?: string } | undefined> {
+async function targetTab(): Promise<{ id?: number; url?: string; title?: string } | undefined> {
   // 試験の時だけ、対象のタブを URL で指定できる（ポップアップを普通のタブとして開くため）。
   const forced = Number(new URLSearchParams(location.search).get('tabId'));
   if (forced) return chrome.tabs.get(forced);
@@ -119,6 +121,63 @@ async function pendingView(): Promise<HTMLElement | null> {
   return box;
 }
 
+/* ---------- このページから Nöah へ（task 260。spec-260 の 7 章） ---------- */
+
+/** 「これ不便」の一言の上限（字）。 */
+const PAIN_NOTE_MAX = 200;
+/** 書きかけの一言（画面を描き直しても消えないように、ポップアップを開いている間だけ持つ。保存しない）。 */
+let painNote = '';
+let handing = false;
+
+/** 「奥を見る」: 開いている頁で選んだ文、無ければ頁の題。聞けない頁（拡張が入らない頁）では、タブの題。 */
+async function lookDeep(tab: { id?: number; title?: string }): Promise<void> {
+  if (handing || !tab.id) return;
+  handing = true;
+  try {
+    const context = (await chrome.tabs.sendMessage(tab.id, { type: 'noah:page-context' }).catch(() => null)) as { title?: unknown; selection?: unknown } | null;
+    const selection = typeof context?.selection === 'string' ? context.selection.trim() : '';
+    const title = typeof context?.title === 'string' && context.title.trim() ? context.title : tab.title ?? '';
+    await openNoahHandoff('deep', selection || title);
+  } finally {
+    handing = false;
+  }
+}
+
+/** 「これ不便」: 頁の題（タブの題）と host と、本人が書いた一言を、/noah/pain へ渡す。 */
+async function sendPain(tab: { title?: string }, host: string): Promise<void> {
+  const text = noahPainNote(tab.title ?? '', host, painNote);
+  if (handing || !text) return;
+  handing = true;
+  try {
+    if (await openNoahHandoff('pain', text)) painNote = '';
+  } finally {
+    handing = false;
+  }
+}
+
+/** 枠「このページから Nöah へ」。https: の頁だけ。Nöah の頁では出さない。 */
+function handoffView(tab: { id?: number; url?: string; title?: string } | undefined): HTMLElement | null {
+  let url: URL;
+  try { url = new URL(tab?.url ?? ''); } catch { return null; }
+  if (!tab?.id || url.protocol !== 'https:' || autofillNoahOwnOrigin(url.origin)) return null;
+  const deep = h('button', { class: 'primary', id: 'noah-deep' }, '奥を見る');
+  deep.addEventListener('click', () => void lookDeep(tab));
+  const note = h('textarea', { id: 'noah-pain-note', maxlength: String(PAIN_NOTE_MAX), rows: '2', placeholder: '例: 予約の画面が毎回ログアウトする' });
+  note.value = painNote;
+  const send = h('button', { id: 'noah-pain-send' }, '送る');
+  const sync = () => { send.disabled = !painNote.trim(); };
+  sync();
+  note.addEventListener('input', () => { painNote = note.value.slice(0, PAIN_NOTE_MAX); sync(); });
+  send.addEventListener('click', () => void sendPain(tab, url.host));
+  return h('div', { class: 'card handoff', id: 'noah-handoff' },
+    h('h2', { class: 'flush' }, 'このページから Nöah へ'),
+    h('p', { class: 'muted' }, '選んだ文と、あなたが書いた一言だけを送ります。ページの中身は読みません。'),
+    deep,
+    h('label', { class: 'field' }, 'これ不便（200 字まで）', note),
+    send,
+  );
+}
+
 async function render(): Promise<void> {
   const settings = await getSettings();
   if (!settings.consented) return void app.replaceChildren(...consentView());
@@ -139,6 +198,7 @@ async function render(): Promise<void> {
   const live = h('div', { 'aria-live': 'polite' });
   add(live, resultView(), waitingView());
   const pending = await pendingView();
+  const handoff = handoffView(tab);
   const wasOpen = app.querySelector<HTMLDetailsElement>('#site-controls')?.open ?? false;
   const siteControls = h('details', { class: 'site-controls', id: 'site-controls' },
     h('summary', {}, '手動入力'),
@@ -157,6 +217,7 @@ async function render(): Promise<void> {
     ...(!settings.globalAutofillConsent ? [h('p', { class: 'muted global-autofill-note' }, 'ロゴをオンにすると、対応する外部サイトを開いたときに氏名・連絡先が入力されます。サイトは入力された情報を読み取れます。')] : []),
     toggle.report,
     h('div', { class: 'connection-actions' }, siteControls, options),
+    ...(handoff ? [h('div', { class: 'connection-handoff' }, handoff)] : []),
     createAgentManagement(settings, () => void render()),
     ...(pending ? [h('div', { class: 'connection-pending' }, pending)] : []),
   );
