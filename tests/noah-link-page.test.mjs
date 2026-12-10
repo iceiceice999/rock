@@ -130,6 +130,21 @@ void test('名前を変えた後、前の名前は 30 日の間だれも取れ�
   assert.equal(NOAH_LINK_HANDLE_HOLD_MS, 30 * DAY);
 });
 
+void test('名前を変える途中で落ち、前の名前の記録が releasedAt: null のまま残っても、前の住所は開かない', async () => {
+  const bucket = bucketFixture();
+  const sharing = createNoahProfileSharing(bucket);
+  await sharing.update('owner-a', 0, { displayName: 'A' });
+  await sharing.claimHandle('owner-a', 1, 'noelle');
+  const oldKey = 'noah-private/profile-handle/v1/noelle';
+  const leftover = await bucket.records.get(oldKey).text();
+  await sharing.claimHandle('owner-a', 2, 'noelle_new');
+  // 最後の書き込み（前の名前へ releasedAt を入れる）が無かった時と同じ状態に戻す。
+  await bucket.put(oldKey, leftover);
+  assert.equal(JSON.parse(leftover).releasedAt, null);
+  assert.equal(await sharing.readPublicByHandle('noelle'), null);
+  assert.equal((await sharing.readPublicByHandle('noelle_new')).owner, 'owner-a');
+});
+
 void test('共有を止めると名前の住所は null（ページを消した後に開けた数 0）。もう一度始めると同じ名前で開ける', async () => {
   const sharing = createNoahProfileSharing(bucketFixture());
   await sharing.update('owner-a', 0, { displayName: 'A' });

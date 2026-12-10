@@ -32,8 +32,8 @@ import {
 import SkyToolCard from '@/components/sky-tool-card';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import { groupNoahAgentPackages, isNoahAgentPackage } from '@/lib/noah-agent-package-view';
-import { NoahLinkPagePin } from './noah-link-page-editor';
 import { noahManagementHref } from '@/lib/noah-management-routes';
+import dynamic from 'next/dynamic';
 import SkyToolOverview from '@/components/sky-tool-overview';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import WorkspaceShell from '@/components/workspace-shell';
@@ -51,6 +51,9 @@ import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
 import { CommerceNavigation, MarketplacePurchase, commerceAmount, usePublicCommerceOffers } from '@/components/sky-commerce';
 import { includedRockstarServicePackageKeys } from '@/lib/rockstar-service-package-access';
+
+// 「自分のページに載せる」（task 233）。Agent の詳細を開いた時だけ読む。
+const NoahLinkPagePin = dynamic(() => import('./noah-link-page-editor').then(module => module.NoahLinkPagePin), { ssr: false });
 
 type RegistryItem = {
   packageKey: string;

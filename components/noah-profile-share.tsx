@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
-import NoahLinkPageEditor, { type NoahLinkShareState } from './noah-link-page-editor';
+import dynamic from 'next/dynamic';
+import type { NoahLinkShareState } from './noah-link-page-editor';
 import styles from './noah-profile.module.css';
 
 const endpoint = '/api/noah/profile/share';
+// リンクのページの編集は、共有を始めた人が共有の設定を開いた時だけ読む（task 233）。
+const NoahLinkPageEditor = dynamic(() => import('./noah-link-page-editor'), { ssr: false });
 
 export default function NoahProfileShare({ ownerScope, profileRevision }: { ownerScope: string; profileRevision: number }) {
   const { t } = useNoahLocale();
