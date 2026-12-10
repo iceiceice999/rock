@@ -367,7 +367,9 @@ export function outlineOf(path, text, { depth = 3 } = {}) {
   } else if (extension === 'json') {
     try {
       const value = JSON.parse(text);
-      if (value && typeof value === 'object' && !Array.isArray(value))
+      if (Array.isArray(value))
+        return { lines: lines.length, entries: [], array: value.length };
+      if (value && typeof value === 'object')
         return {
           lines: lines.length,
           entries: [],
@@ -396,12 +398,13 @@ export function outlineOf(path, text, { depth = 3 } = {}) {
     });
   }
   // 節の終わり = 同じ深さ以上の次の見出しの前の行。
+  const lastLine = lines.length - (text.endsWith('\n') ? 1 : 0);
   const lineBytes = lines.map((line) => Buffer.byteLength(line) + 1);
   entries.forEach((entry, index) => {
     const next = entries
       .slice(index + 1)
       .find((candidate) => candidate.level <= entry.level);
-    entry.end = next ? next.line - 1 : lines.length;
+    entry.end = next ? next.line - 1 : lastLine;
     entry.bytes = lineBytes
       .slice(entry.line - 1, entry.end)
       .reduce((sum, value) => sum + value, 0);
@@ -630,9 +633,10 @@ export function renderOutline(path, options, base = root) {
   const read = readText(path, base);
   if (!read) return `見つからない: ${path}`;
   if (read.text === null)
-    return `${path} は文字のファイルではない（${formatSize(read.size)}）。`;
+    return `${path} は、大きすぎる（4MB 超）か、文字のファイルではない（${formatSize(read.size)}）。JSON なら jq で要る所だけ取り出す。`;
   const lines = read.text.split('\n');
-  const out = [`# ${path}  ${lines.length}行・${formatSize(read.size)}`];
+  const lineCount = lines.length - (read.text.endsWith('\n') ? 1 : 0);
+  const out = [`# ${path}  ${lineCount}行・${formatSize(read.size)}`];
   if (options.grep) {
     const needle = options.grep.toLowerCase();
     const hits = [];
@@ -647,6 +651,12 @@ export function renderOutline(path, options, base = root) {
     return out.join('\n');
   }
   const outline = outlineOf(path, read.text, { depth: options.depth });
+  if (outline.array !== undefined) {
+    out.push(
+      `一番上は配列（${outline.array} 件）。全部読まず、jq '.[0]' で 1 件の形を見て、jq で要る物だけ取り出す。`,
+    );
+    return out.join('\n');
+  }
   if (outline.keys) {
     out.push('一番上のキー（大きい JSON は jq で要る所だけ取り出す）');
     for (const { key, kind, size } of outline.keys)
