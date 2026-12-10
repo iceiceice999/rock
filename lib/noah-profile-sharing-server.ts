@@ -6,10 +6,19 @@ import { createNoahProfileSharingApi } from './noah-profile-sharing-api';
 import { skyToolPackageStore } from './sky-tool-package-store';
 import { profilePublishedAgents } from './noah-profile-agent-view';
 import { parseNoahProfileLinks } from './noah-profile-links';
+import { sha256Hex } from './noah-connect-requirements';
+import { noahLinkPageCountable, noahLinkPageView, noahLinkStatsSummary } from './noah-link-page-view';
+import { NOAH_LINK_HANDLE_CHECKS_PER_MINUTE, createNoahLinkPageHitApi, readNoahLinkStatsRows, withinMinuteLimit } from './noah-link-page-stats';
 
 function sharing() {
   const { BUCKET } = env as unknown as { BUCKET?: R2Bucket };
   return BUCKET ? createNoahProfileSharing(BUCKET) : null;
+}
+
+/** 掲載中の Agent を packageKey で引く。掲載が止まった物・Agent でない物は null。 */
+async function findPublishedAgent(packageKey: string) {
+  const [agent] = profilePublishedAgents(await skyToolPackageStore(database()).listRegistry({ packageKey }));
+  return agent ? { packageKey, name: agent.name } : null;
 }
 
 export async function noahProfileShareRequest(request: Request) {
@@ -17,6 +26,14 @@ export async function noahProfileShareRequest(request: Request) {
   if (!store) return Response.json({ error: 'プロフィールの共有は準備中です。' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   return createNoahProfileSharingApi({
     authenticate: requestUser, sharing: store, loadProfile: async owner => (await noahProfileStore().load(owner)).profile,
+    allowHandleCheck: owner => withinMinuteLimit(database(), owner, 'noah-link:handle', NOAH_LINK_HANDLE_CHECKS_PER_MINUTE),
+    findPublishedAgent,
+    readStats: async (owner, handle) => {
+      const rows = await readNoahLinkStatsRows(database(), await sha256Hex(owner));
+      if (!rows) return null;
+      const page = handle ? await readNoahLinkPage(handle).catch(() => null) : null;
+      return noahLinkStatsSummary(rows, page, Date.now());
+    },
   })(request);
 }
 
@@ -30,3 +47,31 @@ export async function readNoahPublicProfile(slug: string) {
   ]);
   return { ...shared.card, agents: profilePublishedAgents(packages), links: parseNoahProfileLinks(saved?.profile.links) ?? [] };
 }
+
+/** リンクのページ（`/u/<名前>`）に出す物。名前が無い・手放された・共有を止めた時は null。数える表には触らない。 */
+export async function readNoahLinkPage(handle: string) {
+  return (await loadNoahLinkPage(handle))?.view ?? null;
+}
+
+async function loadNoahLinkPage(handle: string) {
+  const shared = await sharing()?.readPublicByHandle(handle);
+  if (!shared) return null;
+  const store = skyToolPackageStore(database());
+  const profiles = noahProfileStore();
+  const pinned = shared.page?.pinned ?? [];
+  const [ownPackages, pinnedPackages, saved] = await Promise.all([
+    store.listRegistry({ owner: shared.owner, forTimeline: true }),
+    Promise.all(pinned.map(packageKey => store.listRegistry({ packageKey }))).then(lists => lists.flat()),
+    profiles.available ? profiles.load(shared.owner) : null,
+  ]);
+  return { owner: shared.owner, view: noahLinkPageView({ card: shared.card, handle: shared.handle, page: shared.page, ownPackages, pinnedPackages, links: saved?.profile.links }) };
+}
+
+/** POST /api/noah/link-page/hit。 */
+export const noahLinkPageHitRequest = createNoahLinkPageHitApi({
+  db: database,
+  readPage: async handle => {
+    const page = await loadNoahLinkPage(handle);
+    return page ? { ownerHash: await sha256Hex(page.owner), countable: noahLinkPageCountable(page.view) } : null;
+  },
+});
