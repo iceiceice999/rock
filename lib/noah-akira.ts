@@ -1,8 +1,8 @@
 /** アキラ決済の帳簿の計算。保存・通信を行わない。 */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import {
-  AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR,
-  type AkiraPayoutBearer, type AkiraPspBearer,
+  AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
+  type AkiraBrokerTier, type AkiraPayoutBearer, type AkiraPspBearer,
 } from './noah-akira-config.ts';
 
 export const AKIRA_REALMS = ['test', 'live'] as const;
@@ -226,6 +226,25 @@ export function akiraPayoutPlan({ balanceNowMinor, balanceAtCutoffMinor, minMino
 
 export function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number): number {
   return Math.max(integer(minMinor), floorBps(priceMinor, bps));
+}
+
+/**
+ * 名義の仲介の手数料（段つき。task 221 の 3.1）。段ごとに、その段に入る代金の分にだけ、その段の率を掛ける。
+ * 各段で切り捨てて足す。最低額より少ない時は、最低額。段の表が正しくない時は RangeError（設定の誤り）。
+ * 段が 1 つの表（[{ upToMinor: null, bps }]）は、akiraBrokerFee と同じ答えになる。
+ */
+export function akiraBrokerFeeTiered(priceMinor: number, tiers: readonly AkiraBrokerTier[], minMinor: number): number {
+  integer(priceMinor);
+  if (!isAkiraBrokerTiers(tiers)) throw new RangeError('Invalid Akira broker fee tiers');
+  let fee = 0;
+  let lower = 0;
+  for (const { upToMinor, bps } of tiers) {
+    const upper = upToMinor === null ? priceMinor : Math.min(priceMinor, upToMinor);
+    if (upper > lower) fee = integer(fee + floorBps(upper - lower, bps));
+    if (upToMinor === null || priceMinor <= upToMinor) break;
+    lower = upToMinor;
+  }
+  return Math.max(integer(minMinor), fee);
 }
 
 export function akiraCanCharge(input: {

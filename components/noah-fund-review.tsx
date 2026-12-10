@@ -7,7 +7,8 @@ import { NoahText } from '@/components/noah-locale';
  * お金を集める・配る操作、賭け金・入金・出金・参加の操作は無い。数はすべて、提供元が署名した入金の記録から出す。
  */
 import { useEffect, useState } from 'react';
-import type { EveFundAgentView, EveFundForecastView, EveFundOverview, EveFundRuntime } from '@/lib/eve-fund-api';
+import type { EveFundAgentView, EveFundForecastView, EveFundOverview, EveFundRuntime, EveFundWorthView } from '@/lib/eve-fund-api';
+import type { NoahValuation } from '@/lib/noah-agent-worth';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-fund-review.module.css';
 
@@ -50,8 +51,63 @@ function statusText(forecast: EveFundForecastView) {
   }
 }
 
+/** 試算の評価額の欄（審査者だけ。task 203 の 3.4・3.6）。出せない時は理由を出し、0 円とは書かない。 */
+function worthValue(valuation: NoahValuation | null, note: string | null) {
+  if (!valuation) return { value: 'まだ記録がありません', sub: note ?? '' };
+  if (!valuation.ok) return { value: 'まだ出せません', sub: valuation.reason ?? '' };
+  return {
+    value: yen(valuation.midYen),
+    sub: `幅 ${yen(valuation.lowYen)}〜${yen(valuation.highYen)}・月の見込み ${yen(Math.round(valuation.expectedMonthlyYen))} × 12 × 年数 ${Math.round(valuation.years * 100) / 100}。`,
+  };
+}
+const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 1000) / 10} %`);
+const maybeYen = (value: number | null) => (value === null ? '—' : yen(value));
+
+function WorthDetails({ worth }: { worth: EveFundWorthView }) {
+  const w = worth.whole;
+  const rows = [['第 2 版（今の式）', worth.backtest.v2], ['第 1 版の決まり', worth.backtest.v1], ['前の月と同じ額', worth.backtest.naive]] as const;
+  return (
+    <details className={styles.more}>
+      <summary>試算の評価額の根拠と検算</summary>
+      <div className={styles.moreBody}>
+        <p className={styles.help}>
+          {`締まった月 ${worth.months.length} か月（全部の版を合わせた数）`}
+          {worth.pendingMonths.length > 0 && `・照合待ちで並べていない月 ${worth.pendingMonths.join('・')}`}
+          。続いた月数 {w.tenureMonths} か月・急な伸びとして数えなかった額 月 {yen(Math.round(w.spikeCutMonthlyYen))}・
+          {worth.laborRecorded ? `持ち主の手間として引いた額 月 ${yen(Math.round(w.laborMonthlyYen))}` : '手間の記録なし（引いていません）'}。
+        </p>
+        {w.notes.map((text) => <p key={text} className={styles.sub}>{text}</p>)}
+        {worth.pedigree.length > 0 && (
+          <p className={styles.sub}>親からの見込み: {worth.pedigree.map((parent) => `${parent.line}（血 ${percent(parent.share)}・月 ${yen(Math.round(parent.expectedMonthlyYen))}）`).join('・')}</p>
+        )}
+        <p className={styles.sub}>検算: その月より前の月だけで見込みを出し、その月の実績と比べました（4 か月目から）。</p>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead><tr><th scope="col">見込み</th><th scope="col">月</th><th scope="col">当たった<wbr />割合</th><th scope="col">誤差の<wbr />平均</th><th scope="col">ピンボール<wbr />損失の平均</th></tr></thead>
+            <tbody>
+              {rows.map(([label, row]) => (
+                <tr key={label}>
+                  <td>{label}</td>
+                  <td>{row.months}</td>
+                  <td>{percent(row.hitRate)}</td>
+                  <td>{maybeYen(row.meanAbsErrorYen)}</td>
+                  <td>{maybeYen(row.meanPinballYen)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {worth.rarity
+          ? <p className={styles.sub}>{`珍しさ（お金の数には足しません）: ${Math.round(worth.rarity.bits * 100) / 100} ビット${worth.rarity.first ? '・この動物の組み合わせは初めて' : ''}。内訳 ${worth.rarity.parts.map((part) => `${part.label} ${part.value}（${Math.round(part.bits * 100) / 100}）`).join('・')}`}</p>
+          : <p className={styles.sub}>珍しさ: 遺伝子の記録が無いので、出していません。</p>}
+      </div>
+    </details>
+  );
+}
+
 function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boolean; send: Send }) {
-  const { expectation: e, valuation: v, recent, baseline } = agent;
+  const { expectation: e, valuation: v, recent, baseline, worth } = agent;
+  const fromWhole = worthValue(worth.whole, null), fromTitle = worthValue(worth.title, worth.titleNote);
   const last = agent.months[0];
   async function record(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -65,6 +121,7 @@ function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boole
   }
   return (
     <article className={styles.card} aria-labelledby={`agent-${agent.agentId}-${agent.version}`}>
+      {worth.backtest.v2Worse && <p className={styles.warn}>検算で、第 2 版の式の方が、第 1 版の決まりより外れています（ピンボール損失の平均 {maybeYen(worth.backtest.v2.meanPinballYen)}・第 1 版 {maybeYen(worth.backtest.v1.meanPinballYen)}）。足した決まりを外すかは、本人が決めます。</p>}
       <header className={styles.cardHead}>
         <div>
           <h3 id={`agent-${agent.agentId}-${agent.version}`}>{agent.title}</h3>
@@ -108,7 +165,18 @@ function AgentCard({ agent, busy, send }: { agent: EveFundAgentView; busy: boole
             。接続の状態は使いません。持分・残高・払い戻せる額ではありません。
           </dd>
         </div>
+        <div className={styles.fact}>
+          <dt>試算の評価額（Agent 全体の純収益から）</dt>
+          <dd className={styles.value}>{fromWhole.value}</dd>
+          <dd className={styles.sub}>{fromWhole.sub} 確かめた入金 − 費用 − 作者の分を、全部の版で合わせた数です。</dd>
+        </div>
+        <div className={styles.fact}>
+          <dt>試算の評価額（名義に入る額から）</dt>
+          <dd className={styles.value}>{fromTitle.value}</dd>
+          <dd className={styles.sub}>{fromTitle.sub} 売買に使うのは、こちらの数です。</dd>
+        </div>
       </dl>
+      <WorthDetails worth={worth} />
       {agent.months.length > 0 && (
         <details className={styles.more}>
           <summary>月ごとの見込みと実績（1 人あたり）</summary>
@@ -233,7 +301,8 @@ export default function NoahFundReview() {
         {overview && (
           <dl className={styles.rules}>
             <div><dt>入金の記録の受け口</dt><dd>{overview.receiving === 'connected' ? 'つながっています。' : '未接続です。実績は出ず、0 円とも言いません。'}</dd></div>
-            <div><dt>帳簿の値の決め方</dt><dd>確定した純収益の累計 ＋ 準備金（PAPER では {yen(overview.rules.reserveYen)}）。Agent が動いているかは使いません。</dd></div>
+            <div><dt>帳簿の値の決め方</dt><dd>確定した純収益の累計 ＋ 準備金（PAPER では {yen(overview.rules.reserveYen)}）。Agent が動いているかは使いません。帳簿の値 ＝ 今までに確かめた額。</dd></div>
+            <div><dt>試算の評価額の決め方</dt><dd>試算の評価額 ＝ これからの見込み × 年数（式は第 2 版）。目安で、値段ではありません。審査者だけが見ます。実際の値段は、売る人と買う人が決めます。</dd></div>
             <div><dt>予測の期間と判定</dt><dd>次の日本時間 0 時から {overview.rules.forecastDays} 日。判定はその {overview.rules.settleDays} 日後から。</dd></div>
           </dl>
         )}
