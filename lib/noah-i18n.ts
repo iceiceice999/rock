@@ -46,6 +46,8 @@ import { NOAH_HOME_SIGNALS_MESSAGES } from './noah-i18n-home-signals.ts';
 import { NOAH_HOME_FRONT_MESSAGES } from './noah-i18n-home-front.ts';
 import { NOAH_OPEN_FIRST_MESSAGES } from './noah-i18n-open-first.ts';
 import { NOAH_DETAIL_PLAIN_MESSAGES } from './noah-i18n-detail-plain.ts';
+import { NOAH_SEARCH_NEAR_MESSAGES } from './noah-i18n-search-near.ts';
+import { NOAH_SERVER_FIRST_MESSAGES } from './noah-i18n-server-first.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
 export type NoahLocale = (typeof NOAH_LOCALES)[number];
@@ -111,6 +113,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_HOME_FRONT_MESSAGES,
   ...NOAH_OPEN_FIRST_MESSAGES,
   ...NOAH_DETAIL_PLAIN_MESSAGES,
+  ...NOAH_SEARCH_NEAR_MESSAGES,
+  ...NOAH_SERVER_FIRST_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
