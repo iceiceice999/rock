@@ -237,7 +237,7 @@
 
 | 210 | [210-akira-ledger-core.md](210-akira-ledger-core.md) | アキラ決済: 帳簿の中核（分け方・明細の相殺・入金の分け方・払い出しの額の式。通信も保存もしない）と、設定の読み方。計算の見本 28 個と同じ答え。本人が決めた値（`docs/contracts/noah-akira-v1.rules.json`）をコードの 1 か所に写す | ✅ 実装・検証済み ([df02750b2](https://github.com/iceiceice999/rock/commit/df02750b2bf47c585a3a0cfe5771491187bb30b8))。PR #244・#245 を main へ取り込み済み（2026-12-10） |
 
-| 211 | [211-akira-ledger-store.md](211-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | 未着手 |
+| 211 | [211-akira-ledger-store.md](211-akira-ledger-store.md) | アキラ決済: 帳簿の保存・入口（`/api/noah/akira`）・監査。試験用の決済会社で、行 → 明細 → 集金 → 動き → 残高を一周 | ✅ [PR #271](https://github.com/iceiceice999/rock/pull/271)（試験 22 件）。表は下書きのまま（引き継ぎ書の判断 7） |
 
 | 212 | [212-akira-instant-purchase.md](212-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | 未着手 |
 
