@@ -245,7 +245,7 @@
 
 | 214 | [214-akira-payout.md](214-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 未着手 |
 
-| 215 | [215-akira-money-screens.md](215-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | 未着手 |
+| 215 | [215-akira-money-screens.md](215-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | ✅ [PR #274](https://github.com/iceiceice999/rock/pull/274)（試験 6 件）。運営の払い出し・突き合わせの箱は 214 で足す。本番の公開は未 |
 
 | 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
 
