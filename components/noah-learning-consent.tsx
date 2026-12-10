@@ -14,7 +14,9 @@ import type { EveLearningResponse } from '@/lib/eve-learning-contract';
 import styles from './noah-result-data.module.css';
 
 const API = '/api/noah/learning';
+// 押す所は 44 px 以上（本番の確かめ: AGENTS.md §8）。値は言語の選択（components/noah-locale.tsx）と同じ。
 const row = { display: 'flex', alignItems: 'center', minHeight: 44 } as const;
+const tap = { minHeight: 44 } as const;
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export default function NoahLearningConsent() {
@@ -101,7 +103,7 @@ export default function NoahLearningConsent() {
   return <section className={styles.detail} aria-labelledby="eve-learning-title">
     <h2 id="eve-learning-title">{t('専門家の学習に使ってよい')}</h2>
     {error && <p role="alert">{t(error)}</p>}
-    {!data && !pending && <p><button onClick={() => { void perform(load); }}>{t('読み直す')}</button></p>}
+    {!data && !pending && <p><button style={tap} onClick={() => { void perform(load); }}>{t('読み直す')}</button></p>}
     {data && <>
       <ul>{data.notice.lines.map(line => <li key={line}>{t(line)}</li>)}</ul>
       {!ready ? <p>{t('準備中です。まだ同意を保存できません。')}</p> : <>
@@ -115,11 +117,11 @@ export default function NoahLearningConsent() {
           <label style={row}><input type="checkbox" checked={thirdParty} onChange={event => { setThirdParty(event.target.checked); setAgree(false); }} />{t(data.notice.thirdPartyLabel)}</label>
           <label style={row}><input type="checkbox" checked={agree} disabled={!canAgree} onChange={event => setAgree(event.target.checked)} />{t(data.notice.agreeLabel)}</label>
         </fieldset>
-        <p><button disabled={pending || !canAgree || !agree} onClick={() => { void perform(consent); }}>{t('専門家の学習に使う事に同意する')}</button></p>
+        <p><button style={tap} disabled={pending || !canAgree || !agree} onClick={() => { void perform(consent); }}>{t('専門家の学習に使う事に同意する')}</button></p>
         <h3>{t('自分の同意')}</h3>
         {data.consents.length === 0 ? <p>{t('まだ同意はありません。')}</p> : <ul className={styles.list}>{data.consents.map(item => <li key={item.id}>
           <span>{item.stepRefs.map(ref => t(stepLabel(ref))).join('・')} · {day(item.startsAt)} 〜 {day(item.endsAt)} · {t(item.state === 'active' ? '有効' : item.state === 'revoked' ? '取り消し済み' : '期間の外')}</span>
-          {item.state === 'active' && <button disabled={pending} onClick={() => { void perform(() => revoke(item.id)); }}>{t('この同意を取り消す')}</button>}
+          {item.state === 'active' && <button style={tap} disabled={pending} onClick={() => { void perform(() => revoke(item.id)); }}>{t('この同意を取り消す')}</button>}
         </li>)}</ul>}
         <h3>{t('自分の記録の結果')}</h3>
         {data.records.length === 0 ? <p>{t('判定した記録はまだありません。今の仕事の記録には、判定に要る欄（手直しの回数や、氏名・連絡先などを消す検査の結果など）がまだ無いため、今は学習に入る記録はありません。')}</p>
