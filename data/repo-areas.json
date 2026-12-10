@@ -629,8 +629,8 @@
         },
         {
           "id": "community",
-          "name": "コミュニティ・コンテスト・招待・意見",
-          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "feedback", "support", "u", "x"]
+          "name": "コミュニティ・SNS・コンテスト・招待・意見",
+          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support", "u", "x"]
         },
         {
           "id": "launch",
