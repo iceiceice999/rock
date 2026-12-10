@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { noahPagePaths } from '../scripts/noah-prod-check.mjs';
+import { noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
+import { measureNoahPage } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
 const script = fileURLToPath(new URL('../scripts/noah-prod-check.mjs', import.meta.url));
@@ -40,4 +41,39 @@ void test('書き込む確かめ（受入・一周）は、--write を付けた�
   const unknown = spawnSync(process.execPath, [script, 'deploy', 'https://example.invalid'], { encoding: 'utf8', timeout: 30_000 });
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /知らない命令/);
+});
+
+// spec-250 の 4.5: 戻るリンクの言葉・旧名・最初から暗い背景を、画面の誤りとして数える。
+void test('言葉の誤り: 使わない戻るリンクと旧名を数え、今の言葉は数えない', () => {
+  assert.deepEqual(noahScreenWording({ back: ['ホームへ戻る', 'Noahへ戻る', '戻る', 'ライブラリへ戻る'], text: 'ホームへ戻る 使い方 transmission dismissed' }), []);
+  assert.deepEqual(noahScreenWording({ back: ['Noahに戻る', 'マーケットへ戻る', '← タイムラインへ戻る'] }),
+    ['戻るリンク「Noahに戻る」', '戻るリンク「マーケットへ戻る」', '戻るリンク「← タイムラインへ戻る」']);
+  const names = noahScreenWording({ text: 'ADD SKY TO YOUR TOOL\nこのPCのsmis一覧へ' });
+  assert.equal(names.length, 2);
+  assert.match(names[0], /^旧名「.*smis一覧/);
+  assert.match(names[1], /ADD SKY/);
+  assert.equal(noahScreenWording({ text: 'Smis Cloud' }).length, 1, '大文字と小文字を区別しない');
+  assert.equal(noahScreenWording({ text: 'add  sky' }).length, 1);
+  assert.deepEqual(noahScreenWording(), []);
+});
+
+void test('最初から暗い: /noah の最初の HTML に background:#080808 の <style> がある時だけ通す', () => {
+  assert.equal(noahFirstPaintDark('<html><body><style>html,body{background:#080808;color-scheme:dark}</style><main></main></body></html>'), true);
+  assert.equal(noahFirstPaintDark('<style>html, body { background: #080808 }</style>'), true, '空白があってもよい');
+  assert.equal(noahFirstPaintDark('<body style="background:#080808"><p>background:#080808</p></body>'), false, '<style> の外は数えない');
+  assert.equal(noahFirstPaintDark(''), false);
+  // 本当の layout が出す <style> の中身でも通る。
+  const layout = readFileSync(new URL('../app/noah/layout.tsx', import.meta.url), 'utf8');
+  const css = layout.match(/const NOAH_FIRST_PAINT_STYLE = '([^']+)'/)[1];
+  assert.equal(noahFirstPaintDark(`<style>${css}</style>`), true);
+});
+
+void test('画面を測る関数は、「…戻る」のリンクと見える文字を集め、合否の決まりに渡す（ブラウザの中で動く物は、外の物を使わない）', () => {
+  const body = measureNoahPage.toString();
+  assert.match(body, /back: \[\.\.\.new Set\(back\)\]/);
+  assert.match(body, /text: document\.body\?\.innerText/);
+  const check = readFileSync(script, 'utf8');
+  assert.match(check, /const wording = noahScreenWording\(found\);/);
+  assert.match(check, /if \(path === '\/noah'\) firstPaint = noahFirstPaintDark\(/);
+  assert.match(check, /!run\.wording\.length;/);
 });

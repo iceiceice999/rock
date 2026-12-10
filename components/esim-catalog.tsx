@@ -60,7 +60,7 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
 }) {
   const { t, locale } = useNoahLocale();
   const pathname = usePathname();
-  const heading = t('RockstarOS利用用 SIM / eSIM');
+  const heading = t('続けて使うための eSIM');
   useEffect(() => {
     if (pathname !== '/noah/esim') return;
     const previousTitle = document.title;
@@ -100,7 +100,7 @@ export default function EsimCatalog({ initialCatalog, initialError, returnTo }: 
 
   return <main className={styles.shell}>
     <div className={styles.page}>
-      <Link href={returnTo ?? "/noah"} className={styles.back}><ArrowLeft size={15} /> {returnTo ? t("戻る") : t('Noahへ戻る')}</Link>
+      <Link href={returnTo ?? "/noah"} className={styles.back}><ArrowLeft size={15} /> {returnTo ? t("戻る") : t('ホームへ戻る')}</Link>
       <header className={styles.header}>
         <div><span className={styles.eyebrow}>{t('RockstarOSの利用案内')}</span><h1>{heading}</h1>
           <p>{t('対応端末にRockstarOSの回線を追加し、NoahでAgentに仕事を頼むための利用案内です。')}</p>

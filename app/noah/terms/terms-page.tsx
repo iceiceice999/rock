@@ -10,7 +10,7 @@ const revision = '2026-12-05';
 export function TermsIndexPage() {
   const { t } = useNoahLocale();
   return <main className={styles.page}>
-    <Link className={styles.back} href="/noah">{t('Noahへ戻る')}</Link>
+    <Link className={styles.back} href="/noah">{t('ホームへ戻る')}</Link>
     <header className={styles.hero}>
       <h1>{t('Noahの規約')}</h1>
     </header>

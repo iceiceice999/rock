@@ -22,7 +22,7 @@
 //     pages・devices と、API の probe（scripts/noah-public-probe.mjs）。--write の時は accept と loop も。
 //
 // 結果は JSON を標準出力へ。--out=<dir> で、結果の JSON と画面の写真を dir に書く（Git に入れない）。
-// 合格: はみ出し 0・小さい押す所 0・画面の誤り 0、受入と一周の行が全部通る。落ちた時は終わりの値が 1。
+// 合格: はみ出し 0・小さい押す所 0・画面の誤り 0（言葉の誤り＝使わない戻るリンク・旧名・/noah の最初の HTML に暗い背景が無い、を含む）、受入と一周の行が全部通る。落ちた時は終わりの値が 1。
 // 決まり: 書き込みは --write の時だけ。秘密の値・Cookie・本人の情報は出力しない。外の会社への登録や送信はしない。
 // 本当のサインイン（ChatGPT）の画面は、この道具では作れない。本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
 import { createRequire } from 'node:module';
@@ -73,6 +73,33 @@ export function noahPagePaths() {
   return [...fixed, NOAH_DISCOVER_HREF, ...NOAH_SHORT_PAGES.map(([source]) => source), ...['coconala', 'mr-citations', 'mr-free-article'].map(noahExternalToolHref)];
 }
 
+/** 使わない戻るリンクの言葉（spec-250 の決めた事 6。Noah の中は「ホームへ戻る」、外から Noah へは「Noahへ戻る」）。 */
+export const NOAH_RETIRED_BACK_LABELS = ['Noahに戻る', 'マーケットへ戻る', 'タイムラインへ戻る'];
+/** 画面に出してはいけない旧名（docs/structure/06-naming.md）。英字の語の一部（transmission など）は数えない。 */
+const NOAH_RETIRED_NAMES = [/(?<![a-z])smis(?![a-z])/i, /add\s+sky/i];
+
+/**
+ * 画面の言葉の誤り（spec-250 の 4.5 の 1 と 2）。measureNoahPage が集めた back（「…戻る」で終わるリンクとボタンの文）と text（見える文字）から決める。
+ * 返すのは、誤りの短い説明の一覧（無ければ空）。
+ */
+export function noahScreenWording({ back = [], text = '' } = {}) {
+  const found = [];
+  for (const label of back) {
+    const retired = NOAH_RETIRED_BACK_LABELS.find((word) => label.endsWith(word));
+    if (retired) found.push(`戻るリンク「${label}」`);
+  }
+  for (const pattern of NOAH_RETIRED_NAMES) {
+    const match = pattern.exec(text);
+    if (match) found.push(`旧名「${text.slice(Math.max(0, match.index - 8), match.index + match[0].length + 8).replace(/\s+/g, ' ').trim()}」`);
+  }
+  return found;
+}
+
+/** 最初の応答の HTML に、暗い背景の <style> があるか（spec-250 の 4.5 の 3。app/noah/layout.tsx が出す物）。 */
+export function noahFirstPaintDark(html) {
+  return [...String(html).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].some(([, css]) => /background:#080808/.test(css.replace(/\s+/g, '')));
+}
+
 function playwright() {
   try { return createRequire(import.meta.url)('playwright'); }
   catch { console.error('Playwright が見つかりません。npx playwright を使える環境で動かしてください。'); process.exit(2); }
@@ -112,9 +139,12 @@ async function pages() {
             const failed = [], errors = [];
             page.on('response', (response) => { if (response.url().startsWith(origin + '/api/') && response.status() >= 400) failed.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`); });
             page.on('pageerror', (error) => errors.push(String(error).slice(0, 200)));
-            let status = null;
+            let status = null, firstPaint;
             try {
-              status = (await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45_000 }))?.status() ?? null;
+              const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+              status = response?.status() ?? null;
+              // /noah は、最初の応答の HTML の時点で暗い背景になっている事（JavaScript が動く前）。
+              if (path === '/noah') firstPaint = noahFirstPaintDark(await response?.text().catch(() => '') ?? '');
               await settle(page);
               if (path === NOAH_PUBLIC_STATS_PATH) {
                 await page.getByRole('table', { name: '分野ごとの、出ている数・つなげる数・使われた数・使った人数' })
@@ -124,7 +154,9 @@ async function pages() {
               const landed = found.path;
               const same = seen.get(landed);
               if (!same) seen.set(landed, path);
-              run.pages.push({ path, status, landed, ...(same ? { sameAs: same } : { overflow: found.overflow, small: found.small }), failedApi: [...new Set(failed)], errors });
+              const wording = noahScreenWording(found);
+              if (firstPaint === false) wording.push('最初の HTML に暗い背景（background:#080808）が無い');
+              run.pages.push({ path, status, landed, ...(same ? { sameAs: same } : { overflow: found.overflow, small: found.small, wording }), failedApi: [...new Set(failed)], errors });
               if (outDir && !same) await page.screenshot({ path: join(outDir, `page-${width}-${who}${path.replace(/[^a-z0-9]+/gi, '_')}.png`) }).catch(() => undefined);
             } catch (error) {
               run.pages.push({ path, status, errors: [...errors, String(error).slice(0, 200)] });
@@ -139,7 +171,9 @@ async function pages() {
         run.small = run.pages.filter((page) => page.small?.length).map((page) => `${page.path}: ${page.small.join(' | ')}`);
         run.errors = run.pages.filter((page) => page.errors?.length).map((page) => `${page.path}: ${page.errors.join(' | ')}`);
         run.notFound = run.pages.filter((page) => page.status === 404).map((page) => page.path);
-        run.ok = !run.overflow.length && !run.small.length && !run.errors.length && !run.notFound.length;
+        // 画面の言葉の誤り（使わない戻るリンク・旧名・最初の HTML の背景）。spec-250 の 4.5。
+        run.wording = run.pages.filter((page) => page.wording?.length).map((page) => `${page.path}: ${page.wording.join(' | ')}`);
+        run.ok = !run.overflow.length && !run.small.length && !run.errors.length && !run.notFound.length && !run.wording.length;
         runs.push(run);
         await context.close();
       }

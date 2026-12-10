@@ -830,13 +830,6 @@ export const NOAH_MESSAGES: Record<
     'Usar agente',
     'استخدام الوكيل',
   ],
-  タイムラインへ戻る: [
-    'Back to timeline',
-    '返回动态',
-    '타임라인으로',
-    'Volver al inicio',
-    'العودة للمنشورات',
-  ],
   登録して使う: [
     'Register to use',
     '注册后使用',
