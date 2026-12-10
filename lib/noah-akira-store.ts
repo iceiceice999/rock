@@ -7,7 +7,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
-  akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraSplit, akiraTestFee, akiraVoidMoves,
+  akiraAgentRef, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
 } from './noah-akira.ts';
 
@@ -86,7 +86,8 @@ export type AkiraLineInput = {
 };
 
 const DIFFERENT = '同じ番号の記録が、違う内容であります。';
-const ACTIVE_STATEMENT = "state IN ('open', 'collecting', 'past_due')";
+// 後払いの明細の「1 人に進行中は 1 つ」（R8）。その場の買い物の明細（instant）は、後払いの未払いで止めないので数えない。
+const ACTIVE_STATEMENT = "state IN ('open', 'collecting', 'past_due') AND cause <> 'instant'";
 const NOT_INSTANT = "COALESCE(json_extract(detail, '$.instant'), 0) = 0";
 const USAGE_KINDS = new Set<AkiraLineKind>(['cloud_usage', 'agent_usage']);
 const CREATOR_KINDS = new Set<AkiraLineKind>(['purchase', 'agent_usage']);
@@ -347,7 +348,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
-      agentRef: optionalText(input.agentRef, 3, 300, 'Agent の番号'), titleTradeId, detail, instant: input.instant === true,
+      agentRef: akiraAgentRef(optionalText(input.agentRef, 3, 300, 'Agent の番号')), titleTradeId, detail, instant: input.instant === true,
       takeBps: creatorOwnerId === null ? 10_000 : rules.takeBps,
       pspBearer: creatorOwnerId === null ? 'company' as const : rules.pspBearer,
     };
@@ -411,14 +412,17 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   const statementLines = (statementId: string) =>
     all<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE statement_id=? AND realm=? ORDER BY created_at, id', statementId, realm);
 
-  type FormInput = { ownerId: string; cause: 'instant' | 'threshold' | 'month'; month?: string; lineIds?: string[] };
+  /** offset が false の時は、相殺を使わない（その場の買い物。task 212 の手順 1 の 3。相殺は task 219）。 */
+  type FormInput = { ownerId: string; cause: 'instant' | 'threshold' | 'month'; month?: string; lineIds?: string[]; offset?: boolean };
   type FormResult = { statement?: AkiraStatementRow; existing?: boolean; carried?: boolean; empty?: boolean };
 
   async function formStatement(input: FormInput, retried = false): Promise<FormResult> {
     const ownerId = ownerText(input.ownerId, '払う人');
     const month = input.cause === 'month' ? akiraMonth(input.month) : null;
-    const active = await activeStatement(ownerId);
-    if (active) return { statement: active, existing: true };
+    if (input.cause !== 'instant') {
+      const active = await activeStatement(ownerId);
+      if (active) return { statement: active, existing: true };
+    }
 
     const filters = ['realm=?', 'owner_id=?', "state='open'"];
     const args: unknown[] = [realm, ownerId];
@@ -437,7 +441,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const me = await person(ownerId);
     const payerAccount = akiraAccounts.person(ownerId);
     const plan = akiraPlanStatement({
-      totalMinor, balanceMinor: await balance(payerAccount), offsetAllowed: me.offset, minChargeMinor: rules.minChargeMinor,
+      totalMinor, balanceMinor: await balance(payerAccount), offsetAllowed: me.offset && input.offset !== false, minChargeMinor: rules.minChargeMinor,
     });
     if (plan.action === 'carry') return { carried: true };
 
@@ -478,7 +482,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     try {
       await db.batch(statements);
     } catch (error) {
-      const raced = await activeStatement(ownerId);
+      const raced = input.cause === 'instant' ? null : await activeStatement(ownerId);
       if (raced) return { statement: raced, existing: true };
       if (!retried && error instanceof Error && /AKIRA_ENTRY_IMMUTABLE/u.test(error.message)) return formStatement(input, true);
       if (error instanceof Error && /AKIRA_ENTRY_IMMUTABLE/u.test(error.message)) {
@@ -649,7 +653,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (month >= akiraMonthOf(now())) throw new NoahAgentError('月が終わってから締めてください。', 409);
     const owners = await all<{ owner_id: string }>(
       `SELECT DISTINCT l.owner_id FROM noah_akira_lines l WHERE l.realm=? AND l.state='open' AND l.month<=? AND ${NOT_INSTANT.replace('detail', 'l.detail')}
-        AND NOT EXISTS (SELECT 1 FROM noah_akira_statements s WHERE s.realm=l.realm AND s.owner_id=l.owner_id AND s.${ACTIVE_STATEMENT})
+        AND NOT EXISTS (SELECT 1 FROM noah_akira_statements s WHERE s.realm=l.realm AND s.owner_id=l.owner_id AND s.state IN ('open', 'collecting', 'past_due') AND s.cause <> 'instant')
         AND NOT EXISTS (SELECT 1 FROM noah_akira_statements s WHERE s.realm=l.realm AND s.owner_id=l.owner_id AND s.cause='month' AND s.month=? AND s.state<>'void')
         ORDER BY l.owner_id LIMIT ?`,
       realm, month, month, AKIRA_LIMITS.closePeople + 1,
@@ -676,6 +680,122 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     }
     const moves: AkiraMove[] = [{ seq: 1, kind: 'adjust', from, to, amountMinor, lineId: null }];
     return post({ kind: 'adjust', reference: akiraReference(input.reference), moves, totalMinor: amountMinor, note, actor: input.actor });
+  }
+
+  // ---------------------------------------------------------------------------
+  // その場の買い物（task 212）。注文の結果を、決まった後に書くだけ。
+  // ---------------------------------------------------------------------------
+
+  type PurchaseInput = {
+    orderId: string; buyer: string; seller: string; amountMinor: number; commissionMinor: number;
+    label: string; agentRef: string | null; month: string;
+  };
+
+  /** 進行中の試験の集金があれば、その続きから。無ければ始める。 */
+  async function collectTest(statement: AkiraStatementRow) {
+    const running = await one<AkiraCollectionRow>(
+      "SELECT * FROM noah_akira_collections WHERE statement_id=? AND state IN ('requested', 'authorized', 'unknown', 'succeeded') ORDER BY attempt DESC LIMIT 1",
+      statement.id,
+    );
+    if (running) {
+      return settleCollection(running.id, {
+        outcome: 'succeeded', providerRef: `akira_test:${running.id}`, feeMinor: running.fee_minor ?? akiraTestFee(running.amount_minor, rules.testFeeBps),
+      });
+    }
+    return simulateCollection(statement.id, { outcome: 'succeeded' });
+  }
+
+  async function purchasePaid(input: PurchaseInput) {
+    if (input.buyer === input.seller) return { ok: false as const, reason: 'self_purchase' };
+    const reference = `order:${input.orderId}`;
+    const added = await addLine({
+      ownerId: input.buyer, kind: 'purchase', amountMinor: input.amountMinor, reference, label: input.label,
+      month: input.month, creatorOwnerId: input.seller, agentRef: input.agentRef, instant: true,
+    });
+    if (!added.ok) return { ok: false as const, reason: added.reason };
+    let line = added.line;
+    if (line.state === 'void') return { ok: false as const, reason: 'commission_mismatch' };
+    const takeMinor = Math.floor(line.amount_minor * line.take_bps / 10_000);
+    if (takeMinor !== input.commissionMinor) {
+      await run("UPDATE noah_akira_lines SET state='void', closed_at=?, close_reason='commission_mismatch' WHERE id=? AND state='open'", now(), line.id);
+      return { ok: false as const, reason: 'commission_mismatch' };
+    }
+    if (line.state === 'paid' || line.state === 'refunded') return { ok: true as const, line, duplicate: true };
+    let statement = line.statement_id ? await statementById(line.statement_id) : null;
+    if (!statement) {
+      const formed = await formStatement({ ownerId: input.buyer, cause: 'instant', lineIds: [line.id], offset: false });
+      if (!formed.statement) return { ok: false as const, reason: formed.carried ? 'below_minimum' : 'no_statement' };
+      statement = formed.statement;
+    }
+    if (statement.state !== 'paid') await collectTest(statement);
+    line = (await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=?', line.id)) ?? line;
+    return { ok: line.state === 'paid', line, duplicate: false, ...(line.state === 'paid' ? {} : { reason: 'not_paid' }) };
+  }
+
+  /** 入金の取引に書いた行の分け方を、取引の動きと照らして返す（計算した値が、書いた動きと違えば止める）。 */
+  async function paidRow(line: AkiraLineRow) {
+    const statement = line.statement_id ? await statementById(line.statement_id) : null;
+    if (!statement) return null;
+    const lines = await statementLines(statement.id);
+    const split = await statementSplit(statement, lines);
+    const row = split?.rows.find(item => item.id === line.id);
+    if (!row) return null;
+    const written = await all<{ kind: string; amount_minor: number }>(
+      `SELECT m.kind, m.amount_minor FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id=m.entry_id
+        WHERE e.realm=? AND e.kind='statement_paid' AND e.reference=? AND e.state='posted' AND m.line_id=?`,
+      realm, `statement:${statement.id}`, line.id,
+    );
+    const sum = (kinds: string[]) => written.filter(move => kinds.includes(move.kind)).reduce((total, move) => total + move.amount_minor, 0);
+    if (sum(['sale']) !== row.creatorNetMinor || sum(['psp_share']) !== row.feeShareMinor
+      || sum(['market_take', 'plan', 'cloud_usage', 'broker_fee']) !== row.takeMinor) {
+      throw new Error('Akira paid moves do not match the line split');
+    }
+    const collection = await one<{ rail: 'akira_test' | 'stripe_card' | 'stripe_bank' }>(
+      "SELECT rail FROM noah_akira_collections WHERE statement_id=? AND state='succeeded'", statement.id,
+    );
+    return { statement, row, rail: collection?.rail ?? (realm === 'test' ? 'akira_test' as const : 'stripe_card' as const) };
+  }
+
+  async function purchaseRefunded(input: { orderId: string; actor: string }) {
+    const line = await lineByReference('purchase', `order:${input.orderId}`);
+    if (!line) return { ok: false as const, reason: 'no_line' };
+    if (line.state === 'refunded') return { ok: true as const, line, duplicate: true };
+    if (line.state !== 'paid') return { ok: false as const, reason: 'not_paid' };
+    const paid = await paidRow(line);
+    if (!paid) return { ok: false as const, reason: 'no_split' };
+    const back = akiraRefundMoves({
+      realm, payer: line.owner_id, rail: paid.rail,
+      line: { id: line.id, creatorOwnerId: line.creator_owner_id }, row: paid.row,
+    });
+    await post({ kind: 'refund', reference: `line:${line.id}`, moves: back.moves, totalMinor: back.totalMinor, actor: input.actor });
+    await run("UPDATE noah_akira_lines SET state='refunded', closed_at=?, close_reason='refund' WHERE id=? AND state='paid'", now(), line.id);
+    return { ok: true as const, line: (await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=?', line.id)) ?? line, duplicate: false };
+  }
+
+  /** その注文の分け前レシート（買った人は payer、作者は creator）。行が無い・入金になっていない時は null。 */
+  async function purchaseReceipt(orderId: string, view: 'payer' | 'creator') {
+    const line = await lineByReference('purchase', `order:${orderId}`);
+    if (!line || (line.state !== 'paid' && line.state !== 'refunded')) return null;
+    const paid = await paidRow(line);
+    if (!paid) return null;
+    return akiraReceipt({
+      view, line: { id: line.id, amountMinor: line.amount_minor }, row: paid.row,
+      statement: { offsetMinor: paid.statement.offset_minor, collectMinor: paid.statement.collect_minor },
+    });
+  }
+
+  /** J16: 試験の買い切りの注文と、帳簿の行が合わない数。注文の表が無い時と、live の帳簿では null。 */
+  async function purchaseGap(): Promise<number | null> {
+    if (realm !== 'test') return null;
+    const table = await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='sky_commerce_orders'");
+    if (!table) return null;
+    return count(
+      `SELECT COUNT(*) AS n FROM sky_commerce_orders o WHERE o.mode='akira_test' AND (
+        (o.status='paid' AND NOT EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.realm=?1 AND l.kind='purchase' AND l.reference='order:' || o.id AND l.state='paid'))
+        OR (o.status='refunded' AND EXISTS (SELECT 1 FROM noah_akira_lines l WHERE l.realm=?1 AND l.kind='purchase' AND l.reference='order:' || o.id AND l.state<>'refunded'))
+      )`,
+      realm,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -772,7 +892,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       "SELECT COUNT(*) AS n FROM noah_akira_entries WHERE realm=? AND state='posting' AND created_at < ?",
       realm, now() - AKIRA_LIMITS.postingStaleMs,
     );
-    return { J1, J2, J3, J4, J5, J6, J7, J8, J9, J10, J11, J12: null, J13: null, J14: null, J15: null, J16: null, J17: null };
+    return { J1, J2, J3, J4, J5, J6, J7, J8, J9, J10, J11, J12: null, J13: null, J14: null, J15: null, J16: await purchaseGap(), J17: null };
   }
 
   // ---------------------------------------------------------------------------
@@ -909,6 +1029,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     realm, rules,
     ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
+    purchasePaid, purchaseRefunded, purchaseReceipt,
     listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,
     userStatement, sales, userView,
   };

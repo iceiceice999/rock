@@ -82,6 +82,18 @@ export function akiraLabel(value: unknown): string {
   return checkedText(value, 1, 120, '請求の名前を確かめてください。');
 }
 
+const VERSIONED_REF = /^(.+)@(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+
+/**
+ * 帳簿と名義が使う Agent の番号（引き継ぎ書の判断 1）。公開した包みの tool_id（版を含まない）。
+ * 包みの番号（tool_id@版。lib/sky-tool-package.ts の skyToolPackageKey）が来たら、版を外す。同じ Agent の版の違う行が、別の名義にならない。
+ */
+export function akiraAgentRef<T extends string | null>(value: T): T {
+  if (value === null) return value;
+  const match = VERSIONED_REF.exec(value);
+  return (match ? match[1] : value) as T;
+}
+
 export function akiraMonthOf(ms: number): string {
   const date = new Date(ms + JST_OFFSET_MS);
   const year = String(date.getUTCFullYear()).padStart(4, '0');

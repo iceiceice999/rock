@@ -103,8 +103,8 @@ CREATE TABLE IF NOT EXISTS noah_akira_statements (
   CHECK ((state = 'paid') = (paid_at IS NOT NULL))
 );
 --> statement-breakpoint
--- 1 人につき、進行中の明細は 1 つ。
-CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_active ON noah_akira_statements(realm, owner_id) WHERE state IN ('open', 'collecting', 'past_due');
+-- 1 人につき、進行中の後払いの明細は 1 つ。その場の買い物の明細（instant）は、後払いの未払いで止めないので数えない（2026-12-11。task 212）。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_active ON noah_akira_statements(realm, owner_id) WHERE state IN ('open', 'collecting', 'past_due') AND cause <> 'instant';
 --> statement-breakpoint
 -- 同じ月の「月の締め」の明細は 1 つ（取り消した物は数えない）。
 CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_month ON noah_akira_statements(realm, owner_id, month) WHERE cause = 'month' AND state <> 'void';
