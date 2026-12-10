@@ -39,6 +39,10 @@ import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
+import { NOAH_SEARCH_EMPTY_MESSAGES } from './noah-i18n-search-empty.ts';
+import { NOAH_HOWTO_MESSAGES } from './noah-i18n-howto.ts';
+import { NOAH_HOME_SIGNALS_MESSAGES } from './noah-i18n-home-signals.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
 export type NoahLocale = (typeof NOAH_LOCALES)[number];
@@ -97,6 +101,10 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
   ...NOAH_WISH_MESSAGES,
+  ...NOAH_HOME_FIRST_MESSAGES,
+  ...NOAH_SEARCH_EMPTY_MESSAGES,
+  ...NOAH_HOWTO_MESSAGES,
+  ...NOAH_HOME_SIGNALS_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
