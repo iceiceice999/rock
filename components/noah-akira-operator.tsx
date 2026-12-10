@@ -50,6 +50,7 @@ export default function NoahAkiraOperator() {
   const [manualOwner, setManualOwner] = useState('');
   const [connectFee, setConnectFee] = useState({ month: thisMonth(), actual: '', note: '' });
   const [reconciled, setReconciled] = useState<{ checked: number; mismatched: { kind: string; ref: string; field: string }[] } | null>(null);
+  const [share, setShare] = useState({ owner: '', entry: '', note: '' });
   const [trades, setTrades] = useState<{ items: TradeRow[]; next: string | null } | null>(null);
   const [tradeReason, setTradeReason] = useState('');
   const [refundFee, setRefundFee] = useState(true);
@@ -106,7 +107,7 @@ export default function NoahAkiraOperator() {
         setAdjust({ from: 'company', to: '', amount: '', reference: '', note: '' });
         setTradeReason(''); setRefundFee(true); setRecord({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
         if (trades) await readTrades();
-        setBankRecord({ ref: '', fee: '' }); setFailReason(''); setManualOwner('');
+        setBankRecord({ ref: '', fee: '' }); setFailReason(''); setManualOwner(''); setShare({ owner: '', entry: '', note: '' });
         if (payouts) await readPayouts();
         await readAudit();
         await readStatements(month);
@@ -258,6 +259,18 @@ export default function NoahAkiraOperator() {
         <label className={styles.field}><span>理由（10 字以上）</span><input value={connectFee.note} onChange={(event) => setConnectFee({ ...connectFee, note: event.target.value })} /></label>
         <button type="button" className={styles.secondary} disabled={busy || !/^\d+$/u.test(connectFee.actual) || Array.from(connectFee.note.trim()).length < 10}
           onClick={() => setDraft({ title: '送金の実費を書く', body: { action: 'payout.fee', month: connectFee.month, actualMinor: Number(connectFee.actual), note: connectFee.note }, lines: [`${connectFee.month} の送金の実費 ${yen(Number(connectFee.actual) || 0)} を書きます。`, '分担の合計が実費より多い時は、差を分担の大きさで分けて戻します。'] })}>送金の実費を書く</button>
+        <h3>受け取り残高への取り込み（定期便）</h3>
+        <p>定期便の現金と、作った人の分を、受け取り残高に入れます。設定（creditOpen）が開いている時だけ使えます。</p>
+        <button type="button" className={styles.secondary} disabled={busy}
+          onClick={() => setDraft({ title: '定期便の現金を取り込む', body: { action: 'credit.teikibin', month }, lines: [`${month} の定期便の、振込待ちの現金を、受け取り残高に入れます。`, '先に定期便の行を払い済みにしてから、帳簿に書きます。銀行振込で払った行と、保留の行は入れません。'] })}>定期便の現金を取り込む（{month}）</button>
+        {(['owner', 'entry', 'note'] as const).map((key) => (
+          <label key={key} className={styles.field}>
+            <span>{{ owner: '受け取る人の本人の番号', entry: '定期便の記録の番号（作った人の分）', note: '理由（10 字以上）' }[key]}</span>
+            <input value={share[key]} onChange={(event) => setShare({ ...share, [key]: event.target.value })} />
+          </label>
+        ))}
+        <button type="button" className={styles.secondary} disabled={busy || !share.owner.trim() || !share.entry.trim() || Array.from(share.note.trim()).length < 10}
+          onClick={() => setDraft({ title: '作った人の分を入れる', body: { action: 'credit', ownerId: share.owner.trim(), entryId: share.entry.trim(), note: share.note }, lines: [`定期便の記録 ${share.entry.trim()} の額を、${share.owner.trim()} の受け取り残高に入れます。額は記録から読みます。`, `理由: ${share.note}`] })}>作った人の分を入れる</button>
       </section>
 
       <section className={styles.box}>

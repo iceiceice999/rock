@@ -6,6 +6,16 @@ import { createNoahAkiraCollect } from './noah-akira-collect';
 import { createNoahAkiraStore } from './noah-akira-store';
 import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe';
 import type { AkiraRealm } from './noah-akira';
+import { parseNoahTeikibinFlags } from './noah-teikibin';
+import { createNoahTeikibinStore } from './noah-teikibin-store';
+
+/** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
+function teikibinPort(config: Record<string, string | undefined>) {
+  const flags = parseNoahTeikibinFlags(config);
+  if (!flags.open) return null;
+  const store = createNoahTeikibinStore({ db: database(), now: Date.now });
+  return { planDeductionFor: store.planDeductionFor, markPaid: store.markPaid };
+}
 
 /** 決済会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。 */
 function stripeFor(config: Record<string, string | undefined>, realm: AkiraRealm) {
@@ -29,6 +39,7 @@ export function noahAkiraDependencies() {
     rules: parseAkiraRules(config.NOAH_AKIRA_RULES),
     flags,
     stripe: stripeFor(config, flags.realm),
+    teikibin: teikibinPort(config),
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }

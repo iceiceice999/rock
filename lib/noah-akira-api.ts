@@ -15,6 +15,7 @@ import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
+import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import {
   AKIRA_LIMITS, akiraLineView, akiraStatementView, createNoahAkiraStore, type AkiraStoreDependencies,
 } from './noah-akira-store.ts';
@@ -27,6 +28,7 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
   flags: AkiraFlags;
   /** 決済会社（task 213）。鍵が無い・形が違う時は null（Stripe の操作は 409）。 */
   stripe?: AkiraStripe | null;
+  teikibin?: AkiraTeikibinPort;
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -81,6 +83,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
   const title = createNoahAkiraTitle(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined });
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });
+  const lines = createNoahAkiraLines(store, { db: deps.db, now: () => deps.now(), teikibin: deps.teikibin ?? null });
   const titleOpen = () => rules.titleOpen;
   const needCollect = () => {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
@@ -93,7 +96,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (!(await store.ready())) return json({ open: false, ready: false });
-      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: { ...(await store.audit()), J18: await payout.auditJ18() }, ownerScope: await ownerScopeFor(owner as string) });
+      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: { ...(await store.audit()), J17: await lines.auditJ17(), J18: await payout.auditJ18() }, ownerScope: await ownerScopeFor(owner as string) });
       if (query.has('payouts')) return json(await payout.list(query.get('payouts'), cursor(query.get('after')) ?? ''));
       if (query.has('export')) {
         return new Response(await payout.exportCsv(query.get('export')), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -269,6 +272,18 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         const resolved = await title.resolve(owner, input as { trade: unknown; to: unknown; refundFee?: unknown; reason: unknown });
         return json({ trade: { id: resolved.id, state: resolved.state } });
       }
+      case 'plan.accrue':
+        exactly(input, ['ownerId', 'planKey', 'month', 'amount', 'label', 'consent']);
+        return json(await lines.accruePlan({ ownerId: input.ownerId, planKey: input.planKey, month: input.month, amountMinor: input.amount, label: input.label, consent: input.consent as { terms?: unknown; agreedAt?: unknown } | null }));
+      case 'usage.add':
+        exactly(input, ['ownerId', 'kind', 'day', 'used', 'label'], ['agentRef', 'creatorOwnerId', 'detail']);
+        return json(await lines.accrueUsage({ ownerId: input.ownerId, kind: input.kind, day: input.day, usedMinor: input.used, label: input.label, agentRef: input.agentRef, creatorOwnerId: input.creatorOwnerId, detail: input.detail }));
+      case 'credit.teikibin':
+        exactly(input, ['month']);
+        return json(await lines.creditTeikibin(input.month, owner));
+      case 'credit':
+        exactly(input, ['ownerId', 'entryId', 'note']);
+        return json(await lines.creditCreatorShare({ ownerId: input.ownerId, entryId: input.entryId, note: input.note, actor: owner }));
       case 'payout.preview':
         exactly(input, ['month'], ['after']);
         return json(await payout.payoutPreview(input.month, typeof input.after === 'string' ? input.after : ''));

@@ -247,7 +247,7 @@
 
 | 215 | [215-akira-money-screens.md](215-akira-money-screens.md) | アキラ決済: 管理の中の「お金」の画面、買う前の最後の確かめ、運営の画面（`/noah/review/akira`） | ✅ [PR #274](https://github.com/iceiceice999/rock/pull/274)（試験 6 件）。運営の払い出し・突き合わせの箱は 214 で足す。本番の公開は未 |
 
-| 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 未着手 |
+| 216 | [216-akira-lines-and-credits.md](216-akira-lines-and-credits.md) | アキラ決済: 月額と使った分の行を受け取る口（月額を 2 回取らない守り・月の上限）。定期便の現金と作った人の分を、受け取り残高へ取り込む | 作った（枝 `claude/akira-216-lines`）。`creditOpen` は偽のまま。月額の申し込みの画面と計量は、作業票のとおり作っていない |
 
 | 217 | [217-akira-title-trade.md](217-akira-title-trade.md) | アキラ決済: 名義の売り買い（名義の記録・2 人の確かめ・仮の名義の間の預かり・仲介の手数料・銀行振込）。代金は預からない | 中核 [PR #275](https://github.com/iceiceice999/rock/pull/275)（221 を当てた形）。銀行振込（手順 11）と画面（手順 13）は [PR #276](https://github.com/iceiceice999/rock/pull/276)。画面を 390 px・1280 px で開く確かめは、まだ |
 
