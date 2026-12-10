@@ -43,6 +43,11 @@ export type AkiraStoreDependencies = {
   rules: AkiraRules;
   realm: AkiraRealm;
   uuid?: () => string;
+  /**
+   * 名義の売り買いが終わる時に、名義の記録と同じ処理の中で呼ぶ（task 223 の段 2。運用の権限を買った人へ渡す）。
+   * 失敗したら、売り買いを done にしない。もう一度呼べば、続きを書く（呼ばれる側も、2 回書かない形）。
+   */
+  onTitleDone?: ((trade: AkiraTradeRow) => Promise<unknown>) | null;
 };
 
 type PersonRow = {
@@ -974,6 +979,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         SELECT ?, ?, ?, ?, 'trade', ?, ?, 'akira', ? WHERE NOT EXISTS (SELECT 1 FROM noah_akira_titles WHERE realm=? AND trade_id=?)`,
       uuid(), realm, trade.agent_ref, trade.buyer_owner_id, trade.id, at, at, realm, trade.id,
     );
+    if (deps.onTitleDone) await deps.onTitleDone(trade);
     await releaseHold(trade, 'title_done', trade.buyer_owner_id);
     await run("UPDATE noah_akira_trades SET state='done', closed_at=?, updated_at=? WHERE id=? AND state<>'done'", at, at, trade.id);
     return (await tradeById(trade.id)) ?? trade;

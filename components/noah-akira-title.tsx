@@ -24,7 +24,13 @@ type Trade = {
   id: string; agentRef: string; priceMinor: number; depositMinor: number; feeMinor: number; feePayer: 'seller' | 'buyer'; state: TradeState;
   frozenFrom: TradeState | null; role: 'seller' | 'buyer' | 'operator' | null; facts: Facts | null; factsDigest: string; terms: string;
   feeState: string | null; feeStatementId: string | null; next: Action | null;
+  /** 引き継ぎの紙（売り場から作った売り買いだけ。task 222 の 2.3）。 */
+  handover?: { work: string; keys: string; weak: string; reason: string } | null;
 };
+const HANDOVER: ['work' | 'keys' | 'weak' | 'reason', string][] = [
+  ['work', '月に何をしていたか（手入れの中身と、かかった時間）'], ['keys', '外の鍵や設定のうち、買い手が入れ直す物'],
+  ['weak', '分かっている弱い所'], ['reason', '売る理由（書かなくてもよい）'],
+];
 type Quote = { agentRef: string; priceMinor: number; depositMinor: number; feeMinor: number; feePayer: 'seller' | 'buyer'; facts: Facts; terms: string };
 
 const STATES: Record<TradeState, string> = {
@@ -167,6 +173,14 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
         <h2>{t('名義の売り買い')}</h2>
         {notice && <p role="alert" className={styles.alert}>{notice}</p>}
         {trade.facts && factsSheet(trade.facts)}
+        {trade.handover && (
+          <dl className={styles.receipt}>
+            <p className={styles.receiptTitle}>{t('引き継ぎの紙')}</p>
+            {HANDOVER.map(([key, label]) => (
+              <div key={key} className={styles.openedLine}><dt className={styles.muted}>{t(label)}</dt><dd>{trade.handover?.[key] || t('書いていません')}</dd></div>
+            ))}
+          </dl>
+        )}
         <ul className={styles.list}>
           <li><span>{t('値段')}</span><strong>{yen(trade.priceMinor)}</strong></li>
           <li><span>{t('手付')}</span><strong>{yen(trade.depositMinor)}</strong></li>
@@ -179,6 +193,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
         </ol>
         {trade.state === 'frozen' && <p className={styles.alertBox}>{t('運営が確かめるまで、止めています。')}</p>}
         {trade.state === 'cancelled' && <p className={styles.muted}>{t(STATES.cancelled)}</p>}
+        {buyer && trade.state === 'done' && <p className={styles.alertBox}>{t('前の持ち主のつなぎ先（外の道具との接続）は、引き継いでいません。使う前に、自分のつなぎ先を入れ直してください。入れ直すまで、その工程は止まります。')}</p>}
         {buyer && sellerPays && trade.state === 'fee_paid' && <p className={styles.figure}>{t('売り手が、Noah の手数料を払いました。残金を送れます。')}</p>}
         {buyer && sellerPays && ['agreed', 'deposit_sent', 'deposit_received'].includes(trade.state) && <p className={styles.alertBox}>{t('売り手が Noah の手数料を払うまで、残金を送らないでください。')}</p>}
         {seller && sellerPays && feeDue && (

@@ -261,7 +261,7 @@
 
 | 222 | [222-noah-title-market.md](222-noah-title-market.md) | 名義の売り場（売りに出せる条件の判定・関係者の入金を外した月ごとの数・重要な事の紙の第 2 版・売り物の一覧・Agent の詳細の「買いたい」・買い手からの申し出）。新しい設定 `marketOpen`（既定は偽） | ✅ 通信しない関数は [PR #257](https://github.com/iceiceice999/rock/pull/257)。帳簿を読む関数・2.3〜2.9 は [PR #280](https://github.com/iceiceice999/rock/pull/280)（`marketOpen` は偽のまま。関係者を見分ける印と本人の確認は、仕組みが無いので使っていない。390 px・1280 px で開く確かめは、まだ） |
 
-| 223 | [223-noah-title-control-and-care.md](223-noah-title-control-and-care.md) | 名義と一緒に運用の権限を渡す。買った人が「自分で手入れ」か「Eve に任せる」を選ぶ。**段 1 は、今の仕組みを読んで設計を文書で返すだけ**（コードは変えない） | 段 1 済み。本人の確認待ち（[設計の文書](../../docs/noah/title-control-design.md)・[PR #257](https://github.com/iceiceice999/rock/pull/257)。名義の単位を本人が決める所で止めた）。段 2 は、本人が段 1 の文書を見てから |
+| 223 | [223-noah-title-control-and-care.md](223-noah-title-control-and-care.md) | 名義と一緒に運用の権限を渡す。買った人が「自分で手入れ」か「Eve に任せる」を選ぶ。**段 1 は、今の仕組みを読んで設計を文書で返すだけ**（コードは変えない） | ✅ 段 1 は [PR #257](https://github.com/iceiceice999/rock/pull/257)。段 2 は [PR #281](https://github.com/iceiceice999/rock/pull/281)（引き継ぎ書の判断 1〜3 で作った。`careOpen` は偽のまま。本人の確認は、まだ） |
 
 | 224 | [224-noah-forecast-league.md](224-noah-forecast-league.md) | 予測リーグ（お金を賭けない。次の月の「名義に入る額」を当てる。採点は今ある `eveFundScore`。段 1 は通信しない関数と検査。段 2 は新しい表と画面。本番の D1 は本人の許可の後） | 段 1 ✅ [PR #262](https://github.com/iceiceice999/rock/pull/262)（通信しない関数と検査。試験 17 件）。段 2（表・入口・画面）は未着手 |
 
