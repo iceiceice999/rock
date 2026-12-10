@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper, MessageSquareReply } from 'lucide-react';
 import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
@@ -113,6 +113,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
           ))}
         </>}
+        {/* SNS の自動の返事（task 231）。 */}
+        <Link href="/noah/sns" prefetch={false} aria-current={pathname.startsWith('/noah/sns') ? 'page' : undefined}><MessageSquareReply size={19} aria-hidden="true" />{t('SNS の自動の返事')}</Link>
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {

@@ -39,6 +39,7 @@ import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_SNS_MESSAGES } from './noah-i18n-sns.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
 export type NoahLocale = (typeof NOAH_LOCALES)[number];
@@ -65,6 +66,8 @@ export const NOAH_MESSAGES: Record<
   string,
   readonly [string, string?, string?, string?, string?]
 > = {
+  // SNS の自動の返事（task 231）。先頭に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_SNS_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
