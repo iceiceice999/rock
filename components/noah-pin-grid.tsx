@@ -19,7 +19,9 @@ import { NOAH_COLLECTION_RUN_LABELS } from '@/lib/noah-collection';
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, entries, entriesAfter = 0, mobileHome = false, insert }: {
+export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
+  /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
+  lead?: ReactNode;
   entries?: ReactNode;
   mobileHome?: boolean;
   entriesAfter?: number;
@@ -65,7 +67,7 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
         </>} />;
   });
   return <>
-    <NoahAgentPinGrid mobileHome={mobileHome}>{insert && insert.after <= entriesAfter
+    <NoahAgentPinGrid mobileHome={mobileHome}>{lead}{insert && insert.after <= entriesAfter
       ? [...cards.slice(0, insert.after), insert.node, ...cards.slice(insert.after, entriesAfter)]
       : cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
     {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
