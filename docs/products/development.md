@@ -8,6 +8,8 @@
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-11 作業の最初に、リポジトリの地図を使うようにした。`node scripts/map.mjs` で役割の一覧、`node scripts/map.mjs noah teikibin` のように役割と話題を渡すと、そのファイルだけが行数と 1 行の説明つきで出る。大きいファイルは `node scripts/map.mjs outline <file>` で行範囲を見て、その範囲だけ読む。場所が分からない時は `node scripts/map.mjs where <語>`。仕組みは [09-repo-layout.md](../structure/09-repo-layout.md)（[PR #256](https://github.com/iceiceice999/rock/pull/256)、task 09）。
+
 ## 2026-12-08 にREADMEから移した記録
 
 以下は、2026年12月8日までREADMEにあった文章です。文は変えずに、リンクの行き先だけをこのページの場所に合わせて直しています。
