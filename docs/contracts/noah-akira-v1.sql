@@ -310,6 +310,8 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   price_minor INTEGER NOT NULL CHECK (price_minor BETWEEN 1 AND 99999999999),
   deposit_minor INTEGER NOT NULL CHECK (deposit_minor BETWEEN 0 AND 99999999999),
   fee_minor INTEGER NOT NULL CHECK (fee_minor BETWEEN 0 AND 99999999),
+  -- 手数料を払う人。申し出の時に、設定の brokerFeePayer を写して固定する（R6。後から設定を変えても、進行中の売り買いは変わらない）。2026-12-11（task 221 の 3.3）。
+  fee_payer TEXT NOT NULL CHECK (fee_payer IN ('seller', 'buyer')),
   fee_line_id TEXT,
   -- 重要な事の紙（台帳の実数）の要約。申し込みの時に固定する。
   facts_digest TEXT CHECK (facts_digest IS NULL OR length(facts_digest) = 64),
@@ -317,7 +319,7 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   facts TEXT CHECK (facts IS NULL OR length(facts) <= 4000),
   terms_version TEXT NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 80),
   state TEXT NOT NULL CHECK (state IN (
-    'offered', 'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received', 'done', 'cancelled', 'frozen'
+    'offered', 'agreed', 'deposit_sent', 'deposit_received', 'fee_paid', 'balance_sent', 'balance_received', 'done', 'cancelled', 'frozen'
   )),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -325,7 +327,7 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
   -- 止める前の状態。運営が「止める前に戻す」と決めた時に、ここへ戻す。
   frozen_from TEXT CHECK (frozen_from IS NULL OR frozen_from IN (
-    'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received'
+    'agreed', 'deposit_sent', 'deposit_received', 'fee_paid', 'balance_sent', 'balance_received'
   )),
   CHECK ((state = 'frozen') = (frozen_from IS NOT NULL)),
   CHECK (buyer_owner_id IS NULL OR buyer_owner_id <> seller_owner_id),
