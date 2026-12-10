@@ -246,3 +246,24 @@ void test('モデルへの文: 受け取った文は資料のタグの中だけ�
   const body = prompt.user.split('本文: ')[1];
   assert.ok(Array.from(body.replace('\n</受け取った文>', '')).length <= NOAH_SNS_LIMITS.receivedTextMax);
 });
+
+void test('電話番号: 日付・時刻・値段は通り、電話番号の形は contact で外れる（Fable の見直し 1）', () => {
+  const ai = baseSpec({ writing: { mode: 'ai', replyTexts: [], dmTexts: [], ai: { purpose: 'p', tone: '', mustInclude: '', avoid: [], fallbackReply: '', fallbackDm: '' }, links: [], disclose: true } });
+  const reason = (text) => { const r = snsOutputGuard({ text, which: 'dm', spec: ai, event: event(), adapter }); return r.ok ? 'ok' : r.reason; };
+  for (const text of ['2026-12-11 10:00 に開きます', '12/24 18:00〜21:00', '¥1,200,000,000', '2026年12月11日18時30分から', '料金は 1,200,000,000円 です', '2026/12/11 と 2026.12.11']) assert.equal(reason(text), 'ok', text);
+  for (const text of ['090-1234-5678', '+81 90 1234 5678', '０９０１２３４５６７８', 'お電話は 03(1234)5678 まで']) assert.equal(reason(text), 'contact', text);
+  // 決めた文でも同じ（日付を入れた文を保存できる）。
+  assert.equal(validateNoahSnsRule(baseSpec({ writing: { ...baseSpec().writing, replyTexts: ['2026-12-11 10:00 に開きます'] } }), adapter).ok, true);
+});
+
+void test('モデルへの決まりに、事実を作らない決まりがある（Fable の見直し 3）', () => {
+  const spec = baseSpec({ writing: { mode: 'ai', replyTexts: [], dmTexts: [], ai: { purpose: '料金を案内', tone: '', mustInclude: '', avoid: [], fallbackReply: '', fallbackDm: '' }, links: [], disclose: true } });
+  assert.ok(noahSnsAiPrompt(spec, event(), 'dm').system.includes('目的と『必ず入れる事』に書いていない事実（値段・日時・在庫・場所・約束）を作らない。分からない事は、分からないと書き、持ち主が後で返すと伝える'));
+});
+
+void test('画面が読む core は、lib/decision/policy.ts を読まない（ブラウザで node:crypto を読まない）', async () => {
+  const { readFileSync } = await import('node:fs');
+  const core = readFileSync(new URL('../lib/noah-sns-core.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(core, /from '\.\/decision\/policy/);
+  assert.match(readFileSync(new URL('../lib/noah-sns-broker.ts', import.meta.url), 'utf8'), /effectRequiresUserApproval\('external-write'\)/);
+});

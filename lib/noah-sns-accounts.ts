@@ -54,8 +54,15 @@ export function noahSnsCipher(hex: string | undefined | null): NoahSnsCipher | n
 
 /** 同意の画面へ送る state（本人と 10 分の期限を入れた、HMAC の署名つきの値）。 */
 const STATE_TTL_MS = 10 * 60 * 1000;
+export const NOAH_SNS_STATE_INFO = 'noah-sns-state-v1';
+/** state の署名の鍵は、NOAH_SNS_TOKEN_KEY から HKDF（情報 noah-sns-state-v1）で作った別の鍵（トークンの暗号の鍵とは用途を分ける）。 */
+async function stateKey(key: string) {
+  const raw = /^[a-f0-9]{64}$/iu.test(key) ? Uint8Array.from(key.match(/../gu)!, (v) => parseInt(v, 16)) : enc.encode(key);
+  const base = await crypto.subtle.importKey('raw', buffer(raw), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode(NOAH_SNS_STATE_INFO) }, base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
+}
 async function hmac(key: string, text: string) {
-  const k = await crypto.subtle.importKey('raw', enc.encode(`noah-sns-state-v1\0${key}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const k = await stateKey(key);
   return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 const urlB64 = (text: string) => btoa(String.fromCharCode(...enc.encode(text))).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');

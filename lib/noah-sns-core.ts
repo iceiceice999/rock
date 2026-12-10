@@ -239,8 +239,24 @@ const withoutLinks = (text: string) => {
 };
 const sameLink = (a: string, b: string) => a.replace(/\/+$/u, '') === b.replace(/\/+$/u, '');
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
-/** 数字が 10 個以上続く物（間の `-`・空白・括弧・`+` は数えない）。 */
+/** 数字が 10 個以上続く物（間の `-`・空白・括弧・`+` は数えない）。日付・時刻・値段は、先に空白に置き換えてから数える。 */
 const PHONE = /(?:\d[\s\-()+.]*){10,}/u;
+const NOT_PHONE = [
+  /(?<!\d)\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?!\d)/gu,             // 2026-12-11・2026/12/11・2026.12.11
+  /(?<!\d)\d{4}年\d{1,2}月\d{1,2}日/gu,                          // 2026年12月11日
+  /(?<!\d)\d{1,2}月\d{1,2}日/gu,                                  // 12月11日
+  /(?<![\d/])\d{1,2}\/\d{1,2}(?![\d/])/gu,                        // 12/24
+  /(?<!\d)\d{1,2}:\d{2}(?!\d)/gu,                                 // 18:00
+  /(?<!\d)\d{1,2}時(?:\d{1,2}分)?/gu,                              // 18時・18時30分
+  /[¥$]\s?\d[\d,]*(?:\.\d+)?/gu,                                 // ¥1,200・$8.88（NFKC で ￥ は ¥）
+  /\d[\d,]*(?:\.\d+)?\s?円/gu,                                   // 1,200円
+];
+/** 電話番号らしい物があるか（全角は NFKC で半角にしてから）。日付・時刻・値段は電話番号と見ない。 */
+export function noahSnsHasPhone(text: string): boolean {
+  let plain = text.normalize('NFKC');
+  for (const pattern of NOT_PHONE) plain = plain.replace(pattern, ' ');
+  return PHONE.test(plain);
+}
 const MENTION = /(?<![\p{L}\p{N}._%+-])@([\p{L}\p{N}._]{1,60})/gu;
 
 /** 相手の名前を、決めた文に入れてよい形にする（`@`・URL・制御文字を取り、30 字で切る）。 */
@@ -464,7 +480,7 @@ export const GUARD_MESSAGES: Record<NoahSnsGuardReason, string> = {
   empty: '文が空です。',
   'too-long': '長さの上限を超えています。',
   link: '「入れてよいリンク」に無いリンクがあります。',
-  mention: '相手の他の人を @ で呼んでいます。',
+  mention: '返事の相手ではない人を @ で呼んでいます。相手の名前は {name} で入れてください。',
   secret: '鍵やパスワードのような文字列があります。',
   contact: 'メールアドレスや電話番号があります。',
   avoid: '「入れてはいけない事」に当たる言葉があります。',
@@ -474,7 +490,7 @@ function guardText(text: string, which: NoahSnsSendAction, links: string[], avoi
   if (!text.trim() || CONTROL.test(text)) return 'empty';
   if (which === 'reply' ? noahSnsChars(text) > caps.replyMaxChars : noahSnsBytes(text) > caps.dmMaxBytes) return 'too-long';
   const plain = withoutLinks(text);
-  if (EMAIL.test(text.normalize('NFKC')) || PHONE.test(plain)) return 'contact';
+  if (EMAIL.test(text.normalize('NFKC')) || noahSnsHasPhone(plain)) return 'contact';
   if (looksLikeNoahSecret(text) || looksLikeNoahSecret(text.normalize('NFKC'))) return 'secret';
   const found = noahSnsLinksIn(text);
   if (found.length && which === 'reply' && !caps.replyAllowsLinks) return 'link';
@@ -485,6 +501,11 @@ function guardText(text: string, which: NoahSnsSendAction, links: string[], avoi
   if (avoid.some((word) => folded.includes(noahSnsFold(word)))) return 'avoid';
   if (NOAH_SNS_NEVER.some((word) => folded.includes(noahSnsFold(word)))) return 'never';
   return null;
+}
+/** 決めた文 1 つの守りの理由（画面で、その欄のすぐ下に出す）。{name} は名前が無い時の形で見る。通れば null。 */
+export function noahSnsTextProblem(text: string, which: NoahSnsSendAction, spec: Pick<NoahSnsRuleSpec, 'writing'>, adapter: Pick<NoahSnsAdapter, 'capabilities'>): NoahSnsGuardReason | null {
+  if (!text.trim()) return 'empty';
+  return guardText(text.replace('{name}', ''), which, spec.writing.links, spec.writing.ai?.avoid ?? [], adapter.capabilities, '');
 }
 /** 出す前の守り（設計書 3 章の 3）。text は送る形（noahSnsFinalText の後）の文。 */
 export function snsOutputGuard(input: { text: string; which: NoahSnsSendAction; spec: NoahSnsRuleSpec; event: Pick<NoahSnsEvent, 'actorName'>; adapter: Pick<NoahSnsAdapter, 'capabilities'> }): { ok: true } | { ok: false; reason: NoahSnsGuardReason } {
@@ -528,6 +549,7 @@ export function noahSnsAiPrompt(spec: NoahSnsRuleSpec, event: Pick<NoahSnsEvent,
     ai?.mustInclude ? `必ず入れる事: ${ai.mustInclude}` : '',
     ai?.avoid.length ? `入れてはいけない事: ${ai.avoid.join('、')}` : '',
     `入れてよいリンク: ${spec.writing.links.length ? spec.writing.links.join(' ') : '無し（リンクを書かない）'}`,
+    '目的と『必ず入れる事』に書いていない事実（値段・日時・在庫・場所・約束）を作らない。分からない事は、分からないと書き、持ち主が後で返すと伝える。',
     'メールアドレス・電話番号・他の人の @ は書かない。お金がもうかる約束・病気が治る約束・法律の判断は書かない。',
     '前置き・説明・かぎかっこは付けず、返事の文だけを出す。',
   ].filter(Boolean).join('\n');

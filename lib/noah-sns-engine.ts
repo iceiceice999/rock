@@ -125,11 +125,16 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       if (!deps.notify) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'notify-unavailable' });
       try { await deps.notify({ ownerId: record.ownerId, kind: 'event', provider: record.provider, ruleId: rule.id, ruleName: rule.spec.name }); return finish({ status: 'notified', ruleId: rule.id }); } catch { return finish({ status: 'failed', ruleId: rule.id, errorCode: 'notify-failed' }); }
     }
-    const { start } = noahSnsTokyoDay(now);
-    const limits = noahSnsWithinLimits({ sentToday: await deps.store.sentSince(rule.id, start), lastSentToActorAt: await deps.store.lastSentToActor(rule.id, event.actorId), spec: rule.spec, now });
-    if (!limits.ok) return finish({ status: 'skipped', ruleId: rule.id, skipReason: limits.reason });
     const whichs = actionsOf(action);
     if (whichs.some((which) => !adapter.canSend(which, event!, now).ok)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'window' });
+    // 送る所の印を先に書き、その後で「自分より先の印」を数える（ほぼ同時の 2 つの出来事が、両方とも上限を通らないように）。
+    const marked = await deps.store.markSending(record.id, rule.id);
+    if (!marked) return 'not-claimed';
+    const { start } = noahSnsTokyoDay(now);
+    const sameActor = await deps.store.earlierSends({ ruleId: rule.id, id: record.id, mark: marked.mark, since: now - rule.spec.limits.perActorHours * 3_600_000, actorId: event.actorId });
+    const today = await deps.store.earlierSends({ ruleId: rule.id, id: record.id, mark: marked.mark, since: start });
+    const limits = noahSnsWithinLimits({ sentToday: today, lastSentToActorAt: sameActor > 0 ? now : null, spec: rule.spec, now });
+    if (!limits.ok) return finish({ status: 'skipped', ruleId: rule.id, skipReason: limits.reason });
     const texts: Partial<Record<NoahSnsSendAction, string>> = {};
     for (const which of whichs) {
       const made = await textFor(rule, event, which, adapter);
@@ -216,6 +221,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
         } catch { await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { errorCode: 'poll-failed' }).catch(() => false); }
       }
     }
+    // 送る所の印のまま 10 分たった行（処理の途中で止まった）は failed（stuck）にする。送り直さない（相手へ 2 通にしない）。
+    await deps.store.failStuck(now - 10 * 60_000);
     const purged = await deps.store.purgePending(now - NOAH_SNS_LIMITS.pendingTtlMs);
     return { processed, polled, purged };
   }

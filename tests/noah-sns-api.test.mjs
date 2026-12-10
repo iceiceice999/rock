@@ -192,4 +192,9 @@ void test('同意: state が本人と期限に合う時だけつなぎ、トー�
   assert.ok(!row.token_cipher.includes('long'), 'トークンは暗号');
   assert.equal((await api.callback(read('/api/noah/sns/instagram/callback?error=access_denied'), 'instagram')).headers.get('location'), '/noah/sns?error=denied');
   assert.equal((await api.connect(read('/api/noah/sns/instagram/connect', null), 'instagram')).headers.get('location'), '/noah/sns?error=signin');
+  // state の署名の鍵は、トークンの鍵そのものではない（HKDF で分けた鍵。Fable の見直し 4）。
+  const [body, signature] = state.split('.');
+  const raw = createHmac('sha256', Buffer.from(KEY, 'hex')).update(body).digest('hex');
+  const prefixed = createHmac('sha256', `noah-sns-state-v1\0${KEY}`).update(body).digest('hex');
+  assert.notEqual(signature, raw); assert.notEqual(signature, prefixed);
 });

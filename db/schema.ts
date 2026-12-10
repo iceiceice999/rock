@@ -3626,7 +3626,7 @@ export const noahSnsEvents = sqliteTable('noah_sns_events', {
   index('noah_sns_events_owner').on(t.ownerId, t.receivedAt),
   index('noah_sns_events_status').on(t.status, t.receivedAt),
   index('noah_sns_events_rule').on(t.ruleId, t.processedAt),
-  check('noah_sns_events_status_values', sql`${t.status} IN ('received', 'no_account', 'no_rule', 'skipped', 'sent', 'inbox', 'notified', 'failed')`),
+  check('noah_sns_events_status_values', sql`${t.status} IN ('received', 'no_account', 'no_rule', 'skipped', 'sending', 'sent', 'inbox', 'notified', 'failed')`),
   check('noah_sns_events_pending', sql`${t.status} = 'received' OR ${t.pendingCipher} IS NULL`),
 ]);
 export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {

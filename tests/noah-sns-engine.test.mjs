@@ -6,6 +6,12 @@ import { createNoahSnsStore } from '../lib/noah-sns-store.ts';
 import { ruleSnapshotSha256 } from '../lib/noah-sns-core.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { d1 } from './fixtures/noah/sns.mjs';
+import { noahSnsEventAad } from '../lib/noah-sns-accounts.ts';
+/** 出来事を保存だけする（処理は試験が呼ぶ）。 */
+async function store(f, event, id) {
+  await f.store.insertEvent({ id, ownerId: OWNER, provider: 'instagram', accountId: 'acct1', eventKey: event.eventKey, kind: event.kind, actorId: event.actorId, targetRef: event.targetRef, occurredAt: event.occurredAt, pendingCipher: await f.cipher.seal(OWNER, noahSnsEventAad('instagram', 'acct1', event.eventKey), event) });
+  return id;
+}
 
 const sends = (f) => f.fake.calls.send.length;
 
@@ -302,4 +308,37 @@ void test('ユーザーの D1 がサーバーの例外を返した時は、そ�
   const broken = { ...db, prepare: () => { throw new Error('D1_ERROR: network'); } };
   const store = createNoahSnsStore({ db: broken });
   await assert.rejects(store.listRules(OWNER), /network/);
+});
+
+void test('同じ相手のほぼ同時の 2 つの出来事: 送信は 1 回（Fable の見直し 2）', async (t) => {
+  for (const order of [['a', 'b'], ['b', 'a']]) {
+    const f = snsFixture(t);
+    await f.connect(); await f.rule(fixedSpec({ limits: { daily: 50, perActorHours: 24 } }));
+    const ids = { a: await store(f, comment({ id: 'a', actorId: 'same' }), '50000000-0000-4000-8000-00000000000a'), b: await store(f, comment({ id: 'b', actorId: 'same' }), '50000000-0000-4000-8000-00000000000b') };
+    await Promise.all(order.map((key) => f.engine.process(ids[key])));
+    assert.equal(sends(f), 1, order.join());
+    assert.deepEqual(f.events().map((e) => e.status).sort(), ['sent', 'skipped']);
+    assert.equal(f.events().find((e) => e.status === 'skipped').skip_reason, 'actor');
+  }
+  // 1 日の上限も同じ: 上限 1 で、別の相手 3 人が同時でも 1 通。
+  const g = snsFixture(t);
+  await g.connect(); await g.rule(fixedSpec({ limits: { daily: 1, perActorHours: 1 } }));
+  const ids = [];
+  for (const [i, id] of ['x', 'y', 'z'].entries()) ids.push(await store(g, comment({ id, actorId: `p-${id}` }), `60000000-0000-4000-8000-00000000000${i}`));
+  await Promise.all(ids.map((id) => g.engine.process(id)));
+  assert.equal(g.fake.calls.send.length, 1);
+  assert.equal(g.events().filter((e) => e.skip_reason === 'daily').length, 2);
+});
+
+void test('送る所の印のまま 10 分止まった行は、tick が failed（stuck）にする', async (t) => {
+  const f = snsFixture(t);
+  await f.connect(); const rule = await f.rule();
+  await store(f, comment({ id: 's1' }), '70000000-0000-4000-8000-000000000001');
+  const [row] = f.events();
+  f.sql.prepare("UPDATE noah_sns_events SET status = 'sending', rule_id = ?, processed_at = ?, pending_cipher = NULL WHERE id = ?").run(rule.id, f.time(), row.id);
+  f.advance(11 * 60_000);
+  f.fake.adapter.capabilities.pollEveryMs = null;
+  await f.engine.tick();
+  assert.deepEqual([f.events()[0].status, f.events()[0].error_code], ['failed', 'stuck']);
+  assert.equal(sends(f), 0, '送り直さない');
 });

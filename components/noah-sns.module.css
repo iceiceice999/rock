@@ -204,6 +204,9 @@
 .hours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .hours label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
 .grid2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; color: var(--sns-danger); font-size: 13px; font-weight: 600; line-height: 1.55; }
+.fieldError svg { flex: none; margin-top: 3px; }
+.page textarea[aria-invalid="true"] { border-color: var(--sns-danger); }
 .problem { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 10px 14px; border: 1px solid var(--sns-danger); border-radius: 14px; color: var(--sns-danger); font-size: 14px; }
 .problem > span { flex: 1 1 160px; }
 

@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS noah_sns_events (
   -- 処理を取った時刻。知らせの直後と時刻の合図が同じ出来事を同時に処理しない（取れた 1 つだけが送る）。
   claimed_at INTEGER,
   rule_id TEXT CHECK (rule_id IS NULL OR length(rule_id) = 36),
-  status TEXT NOT NULL CHECK (status IN ('received', 'no_account', 'no_rule', 'skipped', 'sent', 'inbox', 'notified', 'failed')),
+  -- sending: 送る所の印（送る前に書く）。processed_at はその印の順（ルールごとに必ず増える）。同じ人・1 日の上限は、自分より先の印の数で見る。
+  status TEXT NOT NULL CHECK (status IN ('received', 'no_account', 'no_rule', 'skipped', 'sending', 'sent', 'inbox', 'notified', 'failed')),
   skip_reason TEXT CHECK (skip_reason IS NULL OR length(skip_reason) BETWEEN 1 AND 40),
   sent_reply_text TEXT CHECK (sent_reply_text IS NULL OR length(sent_reply_text) <= 2000),
   sent_dm_text TEXT CHECK (sent_dm_text IS NULL OR length(sent_dm_text) <= 2000),

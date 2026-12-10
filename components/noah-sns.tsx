@@ -15,7 +15,7 @@ import { useNoahLocale } from './noah-locale';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import {
-  validateNoahSnsRule, renderNoahSnsFixed, noahSnsChars, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
+  validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsChars, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
   type NoahSnsAction, type NoahSnsCapabilities, type NoahSnsEventKind, type NoahSnsProvider, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from '@/lib/noah-sns-core';
 import styles from './noah-sns.module.css';
@@ -341,6 +341,10 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
   const setAi = (patch: Partial<NonNullable<NoahSnsRuleSpec['writing']['ai']>>) => setWriting({ ai: { ...(draft.writing.ai ?? { purpose: '', tone: '', mustInclude: '', avoid: [], fallbackReply: '', fallbackDm: '' }), ...patch } });
   const openTo = (group: string) => { setOpenGroup(group); requestAnimationFrame(() => document.getElementById(`${id}-${group}`)?.querySelector<HTMLElement>('summary')?.focus()); };
   const problemGroup = check.ok ? null : groupOf(check.field);
+  /** 確かめの結果が、この欄（field の先頭が prefix）を指す時、その欄のすぐ下に理由を出す。 */
+  const fieldProblem = (prefix: string) => !check.ok && (check.field === prefix || check.field.startsWith(`${prefix}.`))
+    ? <p id={`${id}-err-${prefix}`} className={styles.fieldError}><CircleAlert size={15} aria-hidden="true" />{t(check.message)}</p> : null;
+  const describedBy = (prefix: string) => (!check.ok && (check.field === prefix || check.field.startsWith(`${prefix}.`)) ? `${id}-err-${prefix}` : undefined);
 
   const save = async () => {
     if (!check.ok) { openTo(groupOf(check.field)); setAnnounce({ text: check.message, tone: 'error' }); return; }
@@ -384,9 +388,14 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       <legend>{which === 'reply' ? t('公開の返事の文（1〜5 個を順に使います）') : t('DM の文（1〜5 個を順に使います）')}</legend>
       {list.map((text, index) => {
         const used = which === 'reply' ? noahSnsChars(text) : noahSnsBytes(text);
+        const reason = text.trim() ? noahSnsTextProblem(text, which, draft, caps) : null;
+        const own = `writing.${which}Texts.${index}`;
+        const message = reason ? GUARD_MESSAGES[reason] : !check.ok && check.field === own ? check.message : null;
+        const errorId = `${id}-${which}-${index}-err`;
         return <div key={index} className={styles.textItem}>
           <label className={styles.srOnly} htmlFor={`${id}-${which}-${index}`}>{t('{n} 個目', { n: index + 1 })}</label>
-          <textarea id={`${id}-${which}-${index}`} rows={3} value={text} onFocus={() => setFocus({ which, index })} onChange={(e) => { const next = [...list]; next[index] = e.target.value; setList(next); setFocus({ which, index }); }} placeholder={t('例: {name}さん、ありがとうございます！')} />
+          <textarea id={`${id}-${which}-${index}`} rows={3} value={text} aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined} onFocus={() => setFocus({ which, index })} onChange={(e) => { const next = [...list]; next[index] = e.target.value; setList(next); setFocus({ which, index }); }} placeholder={t('例: {name}さん、ありがとうございます！')} />
+          {message && <p id={errorId} className={styles.fieldError}><CircleAlert size={15} aria-hidden="true" />{t(message)}</p>}
           <div className={styles.textMeta}>
             <span data-over={used > max || undefined}>{which === 'reply' ? t('{used} / {max} 字', { used, max }) : t('{used} / {max} バイト', { used, max })}</span>
             {list.length > 1 && <button type="button" className={styles.iconButton} aria-label={t('{n} 個目を消す', { n: index + 1 })} onClick={() => { setList(list.filter((_, i) => i !== index)); setFocus({ which, index: 0 }); }}><X size={18} aria-hidden="true" /></button>}
@@ -412,7 +421,8 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
     <div className={styles.editorMain}>
       <div className={styles.nameRow}>
         <label htmlFor={`${id}-name`}>{t('ルールの名前')}</label>
-        <input id={`${id}-name`} value={draft.name} maxLength={NOAH_SNS_LIMITS.nameMax} onChange={(e) => set('name', e.target.value)} onFocus={() => setOpenGroup('name')} />
+        <input id={`${id}-name`} value={draft.name} maxLength={NOAH_SNS_LIMITS.nameMax} aria-describedby={describedBy('name')} onChange={(e) => set('name', e.target.value)} onFocus={() => setOpenGroup('name')} />
+        {fieldProblem('name')}
       </div>
       <p className={styles.formula} aria-label={t('ルールの文')}>
         {chip('trigger', t(view.label))}{t('で')}{chip('trigger', parts.kinds || t('きっかけを選ぶ'))}{t('が来て')}
@@ -427,6 +437,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
           </select></div>
         <fieldset className={styles.fieldset}><legend>{t('何が来た時')}</legend>
           <div className={styles.checks}>{view.triggers.map((kind) => <label key={kind} className={styles.check}><input type="checkbox" checked={draft.trigger.kinds.includes(kind)} onChange={(e) => set('trigger', { ...draft.trigger, kinds: e.target.checked ? [...draft.trigger.kinds, kind] : draft.trigger.kinds.filter((k) => k !== kind) })} /><span>{t(KIND_LABEL[kind])}</span></label>)}</div>
+          {fieldProblem('trigger.kinds')}
         </fieldset>
         <fieldset className={styles.fieldset}><legend>{t('どの投稿')}</legend>
           <div className={styles.checks}>
@@ -434,10 +445,12 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
             <label className={styles.check}><input type="radio" name={`${id}-posts`} checked={draft.trigger.posts !== 'all'} onChange={() => set('trigger', { ...draft.trigger, posts: [] })} /><span>{t('決めた投稿だけ')}</span></label>
           </div>
           {draft.trigger.posts !== 'all' && <div className={styles.field}><label htmlFor={`${id}-posts-list`}>{t('投稿の ID（1 行に 1 つ）')}</label><textarea id={`${id}-posts-list`} rows={3} value={draft.trigger.posts.join('\n')} onChange={(e) => set('trigger', { ...draft.trigger, posts: e.target.value.split('\n').map((v) => v.trim()).filter(Boolean) })} /></div>}
+          {fieldProblem('trigger.posts')}
         </fieldset>
       </>)}
       {group('condition', '条件', <>
         {tags('含む言葉（空なら、何でも）', draft.condition.keywords, keyword, setKeyword, (v) => set('condition', { ...draft.condition, keywords: v }), NOAH_SNS_LIMITS.keywordsMax, '例: 料金')}
+        {fieldProblem('condition.keywords')}
         <div className={styles.checks} role="radiogroup" aria-label={t('言葉の当て方')}>
           <label className={styles.check}><input type="radio" name={`${id}-match`} checked={draft.condition.match === 'any'} onChange={() => set('condition', { ...draft.condition, match: 'any' })} /><span>{t('どれか 1 つ')}</span></label>
           <label className={styles.check}><input type="radio" name={`${id}-match`} checked={draft.condition.match === 'all'} onChange={() => set('condition', { ...draft.condition, match: 'all' })} /><span>{t('全部')}</span></label>
@@ -448,6 +461,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
             <label className={styles.check}><input type="radio" name={`${id}-from`} checked={draft.condition.from !== 'anyone'} onChange={() => set('condition', { ...draft.condition, from: [] })} /><span>{t('決めた人だけ')}</span></label>
           </div>
           {draft.condition.from !== 'anyone' && <div className={styles.field}><label htmlFor={`${id}-from-list`}>{t('名前か ID（1 行に 1 つ）')}</label><textarea id={`${id}-from-list`} rows={3} value={draft.condition.from.join('\n')} onChange={(e) => set('condition', { ...draft.condition, from: e.target.value.split('\n').map((v) => v.trim()).filter(Boolean) })} /></div>}
+          {fieldProblem('condition.from')}
         </fieldset>
         <fieldset className={styles.fieldset}><legend>{t('時間帯（日本の時刻）')}</legend>
           <label className={styles.check}><input type="checkbox" checked={!!draft.condition.hours} onChange={(e) => set('condition', { ...draft.condition, hours: e.target.checked ? { start: 18, end: 9, timeZone: 'Asia/Tokyo' } : null })} /><span>{t('時間帯を決める')}</span></label>
@@ -455,6 +469,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
             <label>{t('から')}<select value={draft.condition.hours.start} onChange={(e) => set('condition', { ...draft.condition, hours: { ...draft.condition.hours!, start: Number(e.target.value) } })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{t('{h} 時', { h })}</option>)}</select></label>
             <label>{t('まで')}<select value={draft.condition.hours.end} onChange={(e) => set('condition', { ...draft.condition, hours: { ...draft.condition.hours!, end: Number(e.target.value) } })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{t('{h} 時', { h })}</option>)}</select></label>
           </div>}
+          {fieldProblem('condition.hours')}
         </fieldset>
       </>)}
       {group('action', 'する事', <div className={styles.choices} role="radiogroup" aria-label={t('する事')}>
@@ -462,6 +477,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
           const possible = (!sends(action, 'reply') || view.actions.includes('reply')) && (!sends(action, 'dm') || view.actions.includes('dm'));
           return <label key={action} className={styles.choice} data-disabled={!possible || undefined}><input type="radio" name={`${id}-action`} disabled={!possible} checked={draft.action === action} onChange={() => { const next = fitWriting({ ...draft, action }); update(next); setFocus({ which: sends(action, 'reply') ? 'reply' : 'dm', index: 0 }); }} /><span>{t(ACTION_LABEL[action])}</span></label>;
         })}
+        {fieldProblem('action')}
         {(draft.action === 'inbox' || draft.action === 'notify') && <p className={styles.hint}>{draft.action === 'inbox' ? t('受け取り箱は準備中です。今は記録にだけ残ります。') : t('知らせは準備中です。今は記録にだけ残ります。')}</p>}
       </div>)}
       {sendsAny && group('writing', '書き方', <>
@@ -470,22 +486,25 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
           <label data-on={draft.writing.mode === 'ai' || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'ai'} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'ai' } }))} /><span>{t('モデルが書く')}</span></label>
         </div>
         {draft.writing.mode === 'fixed' ? <>{sendsReply && textList('reply')}{sendsDm && textList('dm')}</> : <>
-          <div className={styles.field}><label htmlFor={`${id}-purpose`}>{t('何のための返事か')}</label><textarea id={`${id}-purpose`} rows={2} maxLength={NOAH_SNS_LIMITS.purposeMax} value={draft.writing.ai?.purpose ?? ''} onChange={(e) => setAi({ purpose: e.target.value })} placeholder={t('例: 料金の質問に、料金の頁を案内する')} /></div>
-          <div className={styles.field}><label htmlFor={`${id}-tone`}>{t('口調')}</label><input id={`${id}-tone`} maxLength={NOAH_SNS_LIMITS.toneMax} value={draft.writing.ai?.tone ?? ''} onChange={(e) => setAi({ tone: e.target.value })} placeholder={t('例: ていねいで、短く')} /></div>
-          <div className={styles.field}><label htmlFor={`${id}-must`}>{t('必ず入れる事')}</label><textarea id={`${id}-must`} rows={2} maxLength={NOAH_SNS_LIMITS.mustIncludeMax} value={draft.writing.ai?.mustInclude ?? ''} onChange={(e) => setAi({ mustInclude: e.target.value })} /></div>
+          <div className={styles.field}><label htmlFor={`${id}-purpose`}>{t('何のための返事か')}</label><textarea id={`${id}-purpose`} rows={2} maxLength={NOAH_SNS_LIMITS.purposeMax} value={draft.writing.ai?.purpose ?? ''} aria-describedby={describedBy('writing.ai.purpose')} onChange={(e) => setAi({ purpose: e.target.value })} placeholder={t('例: 料金の質問に、料金の頁を案内する')} />{fieldProblem('writing.ai.purpose')}</div>
+          <div className={styles.field}><label htmlFor={`${id}-tone`}>{t('口調')}</label><input id={`${id}-tone`} maxLength={NOAH_SNS_LIMITS.toneMax} value={draft.writing.ai?.tone ?? ''} aria-describedby={describedBy('writing.ai.tone')} onChange={(e) => setAi({ tone: e.target.value })} placeholder={t('例: ていねいで、短く')} />{fieldProblem('writing.ai.tone')}</div>
+          <div className={styles.field}><label htmlFor={`${id}-must`}>{t('必ず入れる事')}</label><textarea id={`${id}-must`} rows={2} maxLength={NOAH_SNS_LIMITS.mustIncludeMax} value={draft.writing.ai?.mustInclude ?? ''} aria-describedby={describedBy('writing.ai.mustInclude')} onChange={(e) => setAi({ mustInclude: e.target.value })} />{fieldProblem('writing.ai.mustInclude')}</div>
           {tags('入れてはいけない事', draft.writing.ai?.avoid ?? [], avoid, setAvoid, (v) => setAi({ avoid: v }), NOAH_SNS_LIMITS.avoidMax, '例: 値引き')}
-          {sendsReply && <div className={styles.field}><label htmlFor={`${id}-fb-reply`}>{t('うまく書けない時の文（公開の返事）')}</label><textarea id={`${id}-fb-reply`} rows={2} value={draft.writing.ai?.fallbackReply ?? ''} onChange={(e) => setAi({ fallbackReply: e.target.value })} /></div>}
-          {sendsDm && <div className={styles.field}><label htmlFor={`${id}-fb-dm`}>{t('うまく書けない時の文（DM）')}</label><textarea id={`${id}-fb-dm`} rows={2} value={draft.writing.ai?.fallbackDm ?? ''} onChange={(e) => setAi({ fallbackDm: e.target.value })} /></div>}
+          {fieldProblem('writing.ai.avoid')}
+          {sendsReply && <div className={styles.field}><label htmlFor={`${id}-fb-reply`}>{t('うまく書けない時の文（公開の返事）')}</label><textarea id={`${id}-fb-reply`} rows={2} value={draft.writing.ai?.fallbackReply ?? ''} aria-describedby={describedBy('writing.ai.fallbackReply')} onChange={(e) => setAi({ fallbackReply: e.target.value })} />{fieldProblem('writing.ai.fallbackReply')}</div>}
+          {sendsDm && <div className={styles.field}><label htmlFor={`${id}-fb-dm`}>{t('うまく書けない時の文（DM）')}</label><textarea id={`${id}-fb-dm`} rows={2} value={draft.writing.ai?.fallbackDm ?? ''} aria-describedby={describedBy('writing.ai.fallbackDm')} onChange={(e) => setAi({ fallbackDm: e.target.value })} />{fieldProblem('writing.ai.fallbackDm')}</div>}
           <label className={styles.check}><input type="checkbox" checked={draft.writing.disclose} onChange={(e) => setWriting({ disclose: e.target.checked })} /><span>{t('DM の最後に「（自動の返事です）」と付ける')}</span></label>
           <p className={styles.hint}>{t('モデルの文は、送る前に守り（リンク・他の人の @・連絡先・鍵・入れてはいけない事）を通します。外れたら、うまく書けない時の文を送ります。')}</p>
         </>}
         {tags('入れてよいリンク（https だけ）', draft.writing.links, link, setLink, (v) => setWriting({ links: v }), NOAH_SNS_LIMITS.linksMax, 'https://', 'url')}
+        {fieldProblem('writing.links')}
         {!view.replyAllowsLinks && sendsReply && <p className={styles.hint}>{t('{name} の公開の返事にはリンクを入れられません。リンクは DM で送ってください。', { name: t(view.label) })}</p>}
       </>)}
       {group('limits', '上限と期限', <div className={styles.grid2}>
         <div className={styles.field}><label htmlFor={`${id}-daily`}>{t('1 日に送る上限')}</label><input id={`${id}-daily`} type="number" inputMode="numeric" min={1} max={NOAH_SNS_LIMITS.dailyMax} value={draft.limits.daily} onChange={(e) => set('limits', { ...draft.limits, daily: Math.trunc(Number(e.target.value)) })} /></div>
         <div className={styles.field}><label htmlFor={`${id}-actor`}>{t('同じ人へ、次に送るまで（時間）')}</label><input id={`${id}-actor`} type="number" inputMode="numeric" min={1} max={NOAH_SNS_LIMITS.perActorHoursMax} value={draft.limits.perActorHours} onChange={(e) => set('limits', { ...draft.limits, perActorHours: Math.trunc(Number(e.target.value)) })} /></div>
         <div className={styles.field}><label htmlFor={`${id}-expires`}>{t('動かす期間')}</label><select id={`${id}-expires`} value={draft.expiresInDays} onChange={(e) => set('expiresInDays', Number(e.target.value) as NoahSnsRuleSpec['expiresInDays'])}>{[30, 90, 180, 365].map((d) => <option key={d} value={d}>{t('{d} 日', { d })}</option>)}</select></div>
+        {fieldProblem('limits')}
       </div>)}
       {!check.ok && <p className={styles.problem} role="alert"><CircleAlert size={18} aria-hidden="true" /><span>{t(check.message)}</span><button type="button" className={styles.link} onClick={() => openTo(groupOf(check.field))}>{t('その欄へ')}</button></p>}
     </div>

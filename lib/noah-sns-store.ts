@@ -18,7 +18,7 @@ async function write<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (error) { if (missing(error)) throw new NoahSnsUnavailable(); throw error; }
 }
 
-export type NoahSnsEventStatus = 'received' | 'no_account' | 'no_rule' | 'skipped' | 'sent' | 'inbox' | 'notified' | 'failed';
+export type NoahSnsEventStatus = 'received' | 'no_account' | 'no_rule' | 'skipped' | 'sending' | 'sent' | 'inbox' | 'notified' | 'failed';
 /** 記録の 1 件。受け取った文（他の人の本文）は持たない。 */
 export type NoahSnsEventRecord = {
   id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; eventKey: string; kind: NoahSnsEventKind;
@@ -228,9 +228,35 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         return row ? { record: eventOf(row), pendingCipher: (row.pending_cipher as string | null) ?? null } : null;
       });
     },
-    /** 終える（pending_cipher を消す）。 */
-    async finishEvent(id: string, patch: { status: Exclude<NoahSnsEventStatus, 'received'>; ruleId?: string | null; skipReason?: string | null; sentReplyText?: string | null; sentDmText?: string | null; replyExternalId?: string | null; dmExternalId?: string | null; inboxRef?: string | null; errorCode?: string | null }): Promise<void> {
-      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = ?, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status = 'received'`)
+    /**
+     * 送る所の印を書く（送る前）。processed_at は、そのルールの今までの印より必ず大きい値にする（D1 は 1 文ずつ順に動くので、印の順が決まる）。
+     * 印を書いた後に earlierSends で数えるので、ほぼ同時の 2 つの出来事は、後に印を書いた方が必ず先の印を見る。
+     */
+    async markSending(id: string, ruleId: string): Promise<{ mark: number } | null> {
+      return write(async () => {
+        const now = clock();
+        const result = await db().prepare(`UPDATE noah_sns_events SET status = 'sending', rule_id = ?, pending_cipher = NULL,
+            processed_at = max(?, (SELECT coalesce(max(e.processed_at), 0) + 1 FROM noah_sns_events e WHERE e.rule_id = ? AND e.status IN ('sending', 'sent')))
+          WHERE id = ? AND status = 'received'`).bind(ruleId, now, ruleId, id).run();
+        if (!result.meta.changes) return null;
+        const row = await db().prepare('SELECT processed_at FROM noah_sns_events WHERE id = ?').bind(id).first<Row>();
+        return { mark: Number(row?.processed_at) };
+      });
+    },
+    /** 自分より先の印（sending・sent）の数。同じ人は actorId と since（間隔の始まり）、1 日の上限は since（日の始まり）で数える。 */
+    async earlierSends(input: { ruleId: string; id: string; mark: number; since: number; actorId?: string }): Promise<number> {
+      return write(async () => Number((await db().prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND id <> ? AND status IN ('sending', 'sent')
+          AND processed_at >= ? AND (processed_at < ? OR (processed_at = ? AND id < ?))${input.actorId !== undefined ? ' AND actor_id = ?' : ''}`)
+        .bind(input.ruleId, input.id, input.since, input.mark, input.mark, input.id, ...(input.actorId !== undefined ? [input.actorId] : [])).first<{ total: number }>())?.total ?? 0));
+    },
+    /** sending のまま止まった行（10 分）を failed（stuck）にする。 */
+    async failStuck(markedBefore: number): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => (await d.prepare(`UPDATE noah_sns_events SET status = 'failed', error_code = 'stuck' WHERE status = 'sending' AND processed_at <= ?`).bind(markedBefore).run()).meta.changes, 0);
+    },
+    /** 終える（pending_cipher を消す）。送る所の印を書いた行は、印の順（processed_at）を変えない。 */
+    async finishEvent(id: string, patch: { status: Exclude<NoahSnsEventStatus, 'received' | 'sending'>; ruleId?: string | null; skipReason?: string | null; sentReplyText?: string | null; sentDmText?: string | null; replyExternalId?: string | null; dmExternalId?: string | null; inboxRef?: string | null; errorCode?: string | null }): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = CASE WHEN status = 'sending' THEN processed_at ELSE ? END, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status IN ('received', 'sending')`)
         .bind(patch.status, clock(), patch.ruleId ?? null, patch.skipReason?.slice(0, 40) ?? null, patch.sentReplyText ?? null, patch.sentDmText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, patch.dmExternalId?.slice(0, 200) ?? null, patch.inboxRef?.slice(0, 200) ?? null, patch.errorCode?.slice(0, 60) ?? null, id).run());
     },
     async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
