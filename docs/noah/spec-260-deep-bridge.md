@@ -294,6 +294,9 @@
 | EDINET の API は、鍵が無いと 401 を返す | 実際の応答 | <https://disclosure2.edinet-fsa.go.jp/> |
 | 検索の頁の URL（`doorChecked: result` の 6 つ）は、言葉が入った結果の頁が返る | 実際の応答 | 1 章の表 |
 | Wayback Machine の「保存された写しがあるか」の口は、鍵なしで、ブラウザーの頁から直接呼べる | 実際の応答 | <https://archive.org/wayback/available> |
+| 国会会議録は、半角の「AI 規制」でも、全角の「ＡＩ 規制」でも、同じ 1,441 件を返す | 実際の応答 | <https://kokkai.ndl.go.jp/api.html> |
+| Crossref は、本物のブラウザーの頁から、5 章の送り方（`Accept` だけ・`credentials: 'omit'`・`redirect: 'error'`・`referrerPolicy: 'no-referrer'`）で読める（200） | 実際のブラウザー | 4.4 |
+| 本番用に組み立てた物（`npm run build` → 手元の本番用サーバー）の `/noah/deep` で、「少子化対策の財源として、消費税を上げるべきだ」から、国会会議録 5 件・法令 2 件が並ぶ。外への通信は、その 2 か所への 3 回だけ。頁の URL と `localStorage` に、言葉は無い。頁の Content-Security-Policy は、通信の相手を絞っていない | 実際のブラウザー | [引き継ぎ書](deep-bridge-handover-20261211.md) 3.3 |
 
 確かめていない事: 国立国会図書館デジタルコレクションと CiNii Research の検索の頁は、URL の形だけを確かめた（中身はブラウザーで動く頁なので、ここからは読めなかった）。EDINET の入口は、ここからは 403 が返った（機械からの読み取りを断っている。人のブラウザーで開くかは、確かめていない）。入口だけ案内する 5 つの場所は、入口の URL が開く事だけを確かめた（EDINET を除く）。拡張は、本物の Chromium に入れて、作り物の頁と偽の応答で確かめた（`scripts/test-noah-deep-extension.mjs`。10 項目）。本物の Chrome での右クリックの一周と、拡張から arXiv への本物の通信は、確かめていない（橋は `https://avoado.si` の頁でだけ動くため。公開の後に確かめる）。
 
