@@ -124,12 +124,17 @@ export function topicOf(path, area) {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+  // 先頭の「置き場所の名前」と番号を飛ばし、続く「役割の名前」を飛ばす。
+  // その後ろにある app・data などは、置き場所ではなく話題の語として読む。
   let start = 0;
   while (
     start < tokens.length &&
-    (STRUCTURE_WORDS.has(tokens[start]) ||
-      area.strip.has(tokens[start]) ||
-      /^\d+$/.test(tokens[start]))
+    (STRUCTURE_WORDS.has(tokens[start]) || /^\d+$/.test(tokens[start]))
+  )
+    start += 1;
+  while (
+    start < tokens.length &&
+    (area.strip.has(tokens[start]) || /^\d+$/.test(tokens[start]))
   )
     start += 1;
   // 左から順に見て、最初に当たった語の話題にする。2 語の組（device-repair など）を先に試す。

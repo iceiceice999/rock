@@ -1,5 +1,7 @@
 # 08 lib/sky-*.ts 104 本を lib/sky/ 配下へ
 
+> 2026-12-11: **この task は、実行する前に本人に確かめる。** 目的（Sky を直す時に全部を読まないで済むようにする）は、ファイルを動かさずに、リポジトリの地図（[PR #256](https://github.com/iceiceice999/rock/pull/256)）で達成した。`node scripts/map.mjs sky` が話題 8 つ（tool・agent・linux・mcp・commerce・web・network・launch）を出し、`node scripts/map.mjs sky <話題>` がその話題のファイルだけを行数と 1 行の説明つきで出す。`git mv` は、import と、パスを固定している検査・設計 JSON と、開いている PR・並行の枝を壊すので、Claude は移動しないと決めた（[07 決定表](../../docs/structure/07-decisions-from-minutes.md) の 2026-12-11。本人が後から変えてよい）。
+
 目的: Codex が Sky を直すときに 104 本を全部読まないで済むようにする。
 
 ## やること
