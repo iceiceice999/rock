@@ -403,8 +403,8 @@
         },
         {
           "id": "model",
-          "name": "Eve のモデル作り（学習・適応・群れ・評価の道具）",
-          "words": ["model", "avokado", "swarm", "cooling", "learning"],
+          "name": "Eve のモデル（学習・適応・群れ・モデルの棚・評価の道具）",
+          "words": ["model", "avokado", "swarm", "cooling", "learning", "shelf", "step"],
           "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md", "docs/services/eve-learning-gate.md"]
         },
         {
@@ -492,9 +492,9 @@
         },
         {
           "id": "market",
-          "name": "Agent の市場（評価額・名義の売り買い・予測リーグ）",
-          "words": ["market", "title", "forecast", "league", "worth", "valuation"],
-          "design": ["docs/noah/agent-market.md"],
+          "name": "Agent の市場（評価額・名義の売り買い・予測リーグ・モデルの棚）",
+          "words": ["model-shelf", "market", "title", "forecast", "league", "worth", "valuation"],
+          "design": ["docs/noah/agent-market.md", "docs/noah/model-shelf-design-20261211.md"],
           "also": ["評価額", "名義", "売買"]
         },
         {
@@ -641,7 +641,10 @@
         {
           "id": "community",
           "name": "コミュニティ・SNS・コンテスト・招待・意見",
-          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support", "u", "x"]
+          "words": [
+            "share-in", "community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support",
+            "u", "x", "link"
+          ]
         },
         {
           "id": "launch",
