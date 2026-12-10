@@ -11,6 +11,7 @@ import type { EveFundAgentView, EveFundForecastView, EveFundOverview, EveFundRun
 import type { NoahValuation } from '@/lib/noah-agent-worth';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import styles from './noah-fund-review.module.css';
+import NoahLeagueReview from './noah-league-review';
 
 type Overview = EveFundOverview & { judged?: number; held?: number };
 type Send = (body: Record<string, unknown>) => Promise<boolean>;
@@ -361,6 +362,7 @@ export default function NoahFundReview() {
             : <p className={styles.help}>初回の実売上の表が、この D1 にまだありません。</p>}
         </section>
       )}
+      {overview && <NoahLeagueReview />}
     </main>
   );
 }
