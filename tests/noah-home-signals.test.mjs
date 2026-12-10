@@ -143,7 +143,7 @@ void test('the API counts both of two colliding writes, refuses other sites and 
 void test('a write gives up after three collisions', async () => {
   const bucket = fakeBucket();
   let puts = 0;
-  const always = { get: bucket.get, put: async () => { puts++; return null; } };
+  const always = { get: key => bucket.get(key), put: async () => { puts++; return null; } };
   assert.equal(await recordNoahHomeSignal(always, { kind: 'home_open' }, NOW), false);
   assert.equal(puts, 3);
   assert.equal(await recordNoahHomeSignal(bucket, { kind: 'search' }, NOW), true);

@@ -109,7 +109,7 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
   }
 
   return <Container className={styles.page}>
-    {!embedded && <Link className={styles.back} href="/noah">{t('Noahへ戻る')}</Link>}
+    {!embedded && <Link className={styles.back} href="/noah">{t('ホームへ戻る')}</Link>}
     <header className={styles.heading}><Heading>{t('初回の売上')}</Heading></header>
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {signedOut && <Link className={styles.primary} href={noahEsimAccessHref(embedded ? noahManagementHref('cloud', 'sales') : '/noah/first-earning')}><NoahText text={"eSIMの利用案内"} /></Link>}

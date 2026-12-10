@@ -7,6 +7,7 @@ import { useNoahLocale } from './noah-locale';
 import { useSkyServiceStatus } from '@/lib/use-sky-service-status';
 import { noahBotNotice } from '@/lib/noah-bot-notice';
 import { NOAH_ASK_LIMITS } from '@/lib/noah-limits';
+import { NOAH_FIRST_STEPS } from './noah-howto-card';
 import styles from './sky-service-help.module.css';
 
 /** Noah の使い方（/noah/help）。今の Noah の流れ（見つける → 接続 → 頼む → 受け取る）を先に書く。以前からあるツールの説明は、畳んで残す。 */
@@ -22,14 +23,12 @@ export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
   const outside = (href: string) => (href.startsWith('https://') ? { target: '_blank', rel: 'noopener noreferrer' } : {});
   return <WorkspaceShell title={t('Noahの使い方')} tone="sky" hideTopActions contentClassName={styles.shell}>
     <article className={styles.page}>
-      <Link href="/noah/marketplace">{t('マーケットへ戻る')}</Link>
+      <Link href="/noah/marketplace">{t('ホームへ戻る')}</Link>
       <header><p>NOAH</p><h1>{t('Noahの使い方')}</h1><p>{t('Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。')}</p></header>
       <section id="start" aria-labelledby="noah-help-start"><h2 id="noah-help-start">{t('はじめての流れ')}</h2>
         <ol className={styles.steps}>
-          <li><strong>{t('見つける')}</strong>{t('ホームのカードから選びます。上の検索に、名前・提供元・やりたい事を入れても探せます。')}</li>
-          <li><strong>{t('接続する')}</strong>{t('Agentの画面で「接続」を押します。利用権の確認が必要な場合は、Noah用eSIMで接続します。')}</li>
-          <li><strong>{t('頼む')}</strong>{t('やってほしい事を言葉で書いて送ります。送る前に、送信先と任せる範囲を確かめられます。')}</li>
-          <li><strong>{t('受け取る')}</strong>{t('成果は、実行の履歴に残ります。後から見直せます。')}</li>
+          {/* ホームの使い方のカード（noah-howto-card.tsx）と、同じ 4 行。 */}
+          {NOAH_FIRST_STEPS.map(([title, text]) => <li key={title}><strong>{t(title)}</strong>{t(text)}</li>)}
         </ol>
         <p><Link href="/noah">{t('ホームでAgentを探す')}</Link> · <Link href="/noah/activity">{t('実行の履歴と成果を見る')}</Link></p>
         <Link href="/princeton" lang="en">Noah and Eve for Princeton</Link>

@@ -5,6 +5,8 @@
 // - 小さい押す所: 押せる物（ボタン・リンク・選ぶ欄・開く印・チェックボックスとラジオ）の、幅か高さが 44px より小さい物。
 //   文の中のリンク（p・li の中の、class の無い a）は、文の行の高さのままでよい。チェックボックスとラジオは、包む label の大きさで測る。
 //   見えない物（大きさ 0・隠した物・読み上げだけの 2px 以下の物）は数えない。
+// - 言葉（spec-250 の 4.5）: 見えている「…戻る」で終わるリンクとボタンの文（back）と、画面に見える文字の全部（text）を返す。
+//   誤りかどうかは、scripts/noah-prod-check.mjs の noahScreenWording が決める（ここでは集めるだけ）。
 export function measureNoahPage() {
   const overflow = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
   const hidden = (element) => {
@@ -28,5 +30,11 @@ export function measureNoahPage() {
     if (box.width <= 2 || box.height <= 2) continue;
     if (box.width < 44 || box.height < 44) small.push(`${element.tagName.toLowerCase()}「${label(target)}」${Math.round(box.width)}x${Math.round(box.height)}`);
   }
-  return { overflow, small: [...new Set(small)], title: document.title, path: location.pathname + location.search };
+  const back = [];
+  for (const element of document.querySelectorAll('a[href], button, [role="button"]')) {
+    if (hidden(element)) continue;
+    const words = (element.innerText || element.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ');
+    if (words.endsWith('戻る')) back.push(words.slice(0, 40));
+  }
+  return { overflow, small: [...new Set(small)], back: [...new Set(back)], text: document.body?.innerText ?? '', title: document.title, path: location.pathname + location.search };
 }
