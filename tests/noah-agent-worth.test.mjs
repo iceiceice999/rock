@@ -7,7 +7,7 @@ import { noahGenomeBook, noahGenomeFuse, noahGenomeRoot } from '../lib/noah-geno
 import { noahPhenotype } from '../lib/noah-creature.ts';
 import {
   NOAH_RECORD_EMPTY, NOAH_STATS, NOAH_WORTH_RULES, noahBayesRating, noahCensus, noahEarnedGear, noahLevel, noahOutcome, noahPaperScore, noahRankTop, noahRarity,
-  noahRecordProblems, noahStats, noahTheory, noahTraits, noahValuation, noahWilson, noahWorth,
+  noahDeal, noahRecordProblems, noahStats, noahTheory, noahTraits, noahValuation, noahWilson, noahWorth,
 } from '../lib/noah-agent-worth.ts';
 
 const near = (actual, expected, tolerance, note = '') => assert.ok(Math.abs(actual - expected) <= tolerance, `${note} 期待 ${expected}、実際 ${actual}`);
@@ -301,4 +301,101 @@ void test('まとめ: 記録に誤りがあれば、何も数えない。同じ�
   assert.equal(noahRecordProblems(record({ minutes: -1 })).length, 1);
   assert.deepEqual(noahRecordProblems(record({ minutes: null, costYen: null, ownerMinutes: null, topBuyerShare: null })), []);
   assert.equal(noahRecordProblems(record({ paperDailyReturns: [-1] })).length, 1);
+});
+
+// ---------------------------------------------------------------------------
+// 第 2 版（noah-worth/2。設計は docs/noah/agent-market.md の 3 章）。上の検査（第 1 版の数）は、1 行も変えていない。
+// ---------------------------------------------------------------------------
+
+void test('評価額（第 2 版）: 長く続いた記録は、年数の上限が伸びる。24 か月で 2.6 年、36 か月で 3.2 年、62 か月から 4.5 年', () => {
+  const flat = (months, share = 0) => noahValuation({ monthlyNetYen: Array(months).fill(100_000), topBuyerShare: share });
+  // 36 か月: 上乗せ 0.3 + 0.05 × 12 = 0.9 年 → 2.3 + 0.9 = 3.2 年 → 100,000 × 12 × 3.2 = 3,840,000 → 3,800,000。
+  const three = flat(36);
+  near(three.years, 3.2, 1e-9);
+  assert.equal(three.tenureMonths, 36);
+  assert.equal(three.midYen, 3_800_000);
+  assert.ok(three.notes.some((note) => note.includes('今の半分以上を 36 か月続けた記録の上乗せ +0.9 年')));
+  // 48 か月 → 3.8 年。60 か月 → 4.4 年。62 か月 → 4.5 年（一番上）。120 か月でも 4.5 年。
+  near(flat(48).years, 3.8, 1e-9);
+  near(flat(60).years, 4.4, 1e-9);
+  near(flat(62).years, 4.5, 1e-9);
+  near(flat(120).years, 4.5, 1e-9);
+  assert.equal(flat(62).midYen, 5_400_000);
+  // 買い手の偏りが 20 % あると、36 か月で 2.3 × 0.9 + 0.9 = 2.97 年。偏りが 30 % を超えると、上乗せは無い（2.3 × 0.8 = 1.84 年）。
+  near(flat(36, 0.2).years, 2.97, 1e-9);
+  near(flat(36, 0.4).years, 1.84, 1e-9);
+  // 記録は 36 か月でも、今の半分以上を稼いだのが直近 24 か月だけなら、続いた月数は 24（最初の 12 か月は月 3 万円）→ 2.6 年。
+  const grown = noahValuation({ monthlyNetYen: [...Array(12).fill(30_000), ...Array(24).fill(100_000)], topBuyerShare: 0 });
+  assert.equal(grown.tenureMonths, 24);
+  near(grown.years, 2.6, 1e-9);
+  // 続いた月数が 23 か月なら、上乗せは無い（2.3 年）。
+  const short = noahValuation({ monthlyNetYen: [...Array(13).fill(30_000), ...Array(23).fill(100_000)], topBuyerShare: 0 });
+  assert.equal(short.tenureMonths, 23);
+  near(short.years, 2.3, 1e-9);
+  // 年数は、いつも 1.1〜4.5 の間。
+  for (const sample of [three, flat(48), flat(62), flat(120), grown, short]) assert.ok(sample.years >= NOAH_WORTH_RULES.value.minYears - 1e-9 && sample.years <= NOAH_WORTH_RULES.value.long.maxYears + 1e-9);
+});
+
+void test('評価額（第 2 版）: 直近 3 か月の急な伸びは、その前の月の 2 倍までしか数えない', () => {
+  // 10 万円 × 9 か月の後に、30 万円 × 3 か月。その前の平均は 10 万円なので、直近 3 か月は 20 万円として数える。
+  // 月の平均 =（900,000 + 600,000）÷ 12 = 125,000。数えなかった分は、月 100,000 円。
+  const spike = noahValuation({ monthlyNetYen: [...Array(9).fill(100_000), ...Array(3).fill(300_000)], topBuyerShare: 0 });
+  assert.equal(spike.ownMonthlyYen, 125_000);
+  assert.equal(spike.spikeCutMonthlyYen, 100_000);
+  // ゆれ = √((9 × 25,000² + 3 × 75,000²) ÷ 11) = 45,227 → 36.18 % → 年数 2.3 ×（1 − 0.1809）= 1.884 → 125,000 × 12 × 1.884 = 2,825,900 → 2,800,000。
+  near(spike.years, 1.8839, 0.0005);
+  assert.equal(spike.midYen, 2_800_000);
+  assert.ok(spike.notes.some((note) => note.includes('急な伸び') && note.includes('¥100,000')));
+  assert.equal(spike.notes.length, 5);
+  // ちょうど 2 倍は、抑えない。
+  const double = noahValuation({ monthlyNetYen: [...Array(9).fill(100_000), ...Array(3).fill(200_000)], topBuyerShare: 0 });
+  assert.equal(double.spikeCutMonthlyYen, 0);
+  assert.equal(double.ownMonthlyYen, 125_000);
+  // 記録が 5 か月の間は、あてない（比べる月が足りない）。
+  const few = noahValuation({ monthlyNetYen: [10_000, 10_000, 90_000, 90_000, 90_000], topBuyerShare: 0 });
+  assert.equal(few.spikeCutMonthlyYen, 0);
+  // その前の月が 0 円の時は、倍を出せないので、あてない（ゆれと、信じる重さが、割り引く）。
+  const fromZero = noahValuation({ monthlyNetYen: [...Array(9).fill(0), ...Array(3).fill(100_000)], topBuyerShare: 0 });
+  assert.equal(fromZero.spikeCutMonthlyYen, 0);
+  near(fromZero.years, 1.15, 1e-9);
+});
+
+void test('評価額（第 2 版）: 持ち主の手間は、記録がある時だけ引く。関係者の入金は、根拠の文に出す', () => {
+  // 月 600 分（10 時間）× 1,500 円 = 15,000 円 → 月 85,000 円 → 85,000 × 12 × 2.3 = 2,346,000 → 2,300,000。
+  const labor = noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 0, ownerMinutesPerMonth: 600 });
+  assert.equal(labor.laborMonthlyYen, 15_000);
+  assert.equal(labor.ownMonthlyYen, 85_000);
+  assert.equal(labor.expectedMonthlyYen, 85_000);
+  assert.equal(labor.midYen, 2_300_000);
+  assert.ok(labor.notes.some((note) => note.includes('持ち主の手間') && note.includes('¥15,000')));
+  // 記録が無い（null・省く）時は、引かない。文にも出さない。
+  for (const none of [noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 0, ownerMinutesPerMonth: null }), noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 0 })]) {
+    assert.equal(none.laborMonthlyYen, 0);
+    assert.equal(none.midYen, 2_800_000);
+    assert.equal(none.notes.length, 4);
+  }
+  // 手間の方が大きい時は、評価額を出さない。
+  const tooMuch = noahValuation({ monthlyNetYen: Array(12).fill(10_000), topBuyerShare: 0, ownerMinutesPerMonth: 600 });
+  assert.equal(tooMuch.ok, false);
+  // 関係者の入金は、渡す前に外してある。外した額を、根拠の文に出す。
+  const related = noahValuation({ monthlyNetYen: Array(12).fill(100_000), topBuyerShare: 0, excludedRelatedYen: 240_000 });
+  assert.equal(related.midYen, 2_800_000);
+  assert.ok(related.notes.some((note) => note.includes('関係者からの入金') && note.includes('¥240,000')));
+});
+
+void test('売買の計算: 売り手の手取り・買い手の利回り・元を取る月数', () => {
+  // 300 万円で売る。手数料 16 % = 48 万円を、売り手が払う。月の純収入は 10 万円。
+  const seller = noahDeal({ priceYen: 3_000_000, feeYen: 480_000, payer: 'seller', monthlyNetYen: 100_000 });
+  assert.deepEqual(seller, { buyerPaysYen: 3_000_000, sellerGetsYen: 2_520_000, sellerMonths: 25.2, paybackMonths: 30, grossYield: 0.4, netYield: 0.4, years: 2.5 });
+  // 同じ売買で、手数料 3 % = 9 万円を、買い手が払う（2026-12-06 の決まり）。
+  const buyer = noahDeal({ priceYen: 3_000_000, feeYen: 90_000, payer: 'buyer', monthlyNetYen: 100_000, monthlyGrossYen: 120_000 });
+  assert.equal(buyer.buyerPaysYen, 3_090_000);
+  assert.equal(buyer.sellerGetsYen, 3_000_000);
+  assert.equal(buyer.sellerMonths, 30);
+  near(buyer.paybackMonths, 30.9, 1e-9);
+  near(buyer.grossYield, 1_440_000 / 3_090_000, 1e-12);
+  near(buyer.netYield, 1_200_000 / 3_090_000, 1e-12);
+  // 月の純収入が無い時は、月数と利回りを出さない（0 とも書かない）。
+  const none = noahDeal({ priceYen: 3_000_000, feeYen: 480_000, payer: 'seller', monthlyNetYen: 0 });
+  assert.deepEqual([none.sellerMonths, none.paybackMonths, none.grossYield, none.netYield, none.years], [null, null, null, null, null]);
 });
