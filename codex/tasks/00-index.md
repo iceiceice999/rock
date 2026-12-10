@@ -20,6 +20,7 @@
 | 06 | [06-drizzle-unify.md](06-drizzle-unify.md) | drizzle 3 ディレクトリを 1 本に | |
 | 07 | [07-codex-bots-slim.md](07-codex-bots-slim.md) | .codex/agents の bot を役割に合わせ整理 | |
 | 08 | [08-sky-lib-foldering.md](08-sky-lib-foldering.md) | lib/sky-*.ts 104 本を lib/sky/ 配下へ | |
+| 09 | [09-agent-reading-map.md](09-agent-reading-map.md) | 担当 Agent の定義（.codex/agents・.cursor/agents）の「正本5ファイルを読む」を、地図（AGENTS.md §1）の読み方に置き換える。地図そのものは [PR #256](https://github.com/iceiceice999/rock/pull/256) | |
 
 ## 10 番台: eSIM（配布できるもの）
 

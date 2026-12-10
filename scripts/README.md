@@ -12,6 +12,8 @@
 | `npm run project:update`・`npm run mission:update` | `metadata:update`の互換入口。nextActionやtask件数をDB状態へ転記し忘れることを防ぐ |
 | `npm run database:status` | DBのschemaやmigrationを変えたあと。`docs/database-status.md` を再生成する |
 | `npm test` | Nodeの単体試験（`tests/*.test.mjs`） |
+| `node scripts/map.mjs <役割> [話題]` | 作業の最初。役割 → 話題 → ファイル → 行の範囲の順に、開く所だけを小さく出す（[地図の説明](../docs/structure/09-repo-layout.md)）。`outline <file>` は行範囲、`where <語>` は場所探し |
+| `npm run map:sync` | `data/repo-areas.json` を直したあと。AGENTS.md §1 の表・`docs/structure/09-repo-layout.md` の表・`.ignore` を書き直す |
 
 ## 何を検査するか（check）
 
@@ -28,7 +30,8 @@
 | `llm:architecture:check` | LLMの役割表と実装・文書の整合 | `data/llm-capabilities.json` |
 | `system:composition:check` | 全体構成監査 | `data/system-composition-audit.json` |
 | `csv:check` | CSV仕事の契約とtask | `data/csv-business-tasks.json` |
-| `repository:check` | リポジトリ間の役割、`Mr.` 固定原本のhash、生成物がGitに入っていないか | `data/repository-map.json`・`vendor/mr/` |
+| `repository:check` | リポジトリ間の役割、`Mr.` 固定原本のhash、生成物がGitに入っていないか、リポジトリの地図の定義（`map:check`） | `data/repository-map.json`・`vendor/mr/`・`data/repo-areas.json` |
+| `map:check` | 地図の定義が今のファイルに合うか。古いパス、無い設計書、役割に入っていないファイル、検索に当たる 1 行が巨大なファイル、AGENTS.md・09・`.ignore` と定義のずれ | `data/repo-areas.json` |
 | `version:check` | 製品版・API版・schema版の境界 | `data/product-identity.json` |
 | `schema:check`・`database:check` | Webのschemaとmigration、DB状態文書 | `db/`・`drizzle/` |
 | `release:check`・`release:signing:check` | 公開最低条件の判定、署名の仕組みの公開fixture試験 | `data/release-readiness.json` |
