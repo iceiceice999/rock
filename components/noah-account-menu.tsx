@@ -9,7 +9,7 @@ import {
   type NoahHeaderProfile,
 } from '@/lib/noah-profile-contract';
 import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
-import { noahAllowanceLeft, noahAllowancePercent, noahAllowanceSummary, noahPrimaryAllowance } from './noah-allowance-view';
+import { NOAH_ALLOWANCE_TEXT, noahAllowanceLeft, noahAllowancePercent, noahAllowanceSummary, noahPrimaryAllowance } from './noah-allowance-view';
 import { useNoahSurface } from './noah-surface-context';
 import { NoahAllowanceDial, NOAH_USAGE_HREF } from './noah-usage-ring';
 import styles from './noah-service-shell.module.css';
@@ -109,7 +109,8 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
       <section className={styles.creditsCard} aria-labelledby={`${menuId}-neuron-title`}>
         <div className={styles.creditsHeading}>
           <div className={styles.creditsHeadingLeft}>
-            <strong id={`${menuId}-neuron-title`}>{t('neuron')}</strong>
+            {/* 大きく出すのは「今日の無料クラウド」と「残り N%」。元の数は下に小さく（spec-250 の 4.2）。呼び名は利用状況の画面（noah-allowance-view.ts の cloud-day の title）と同じ。 */}
+            <strong id={`${menuId}-neuron-title`}>{t(NOAH_ALLOWANCE_TEXT['cloud-day'].title)}</strong>
             <details className={styles.creditsDisclosure}>
               <summary aria-label={t('neuronの丸の色について')}>
                 <CircleHelp size={17} aria-hidden="true" />
@@ -129,8 +130,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
           </div>
           <Link href={NOAH_USAGE_HREF} prefetch={false} className={styles.creditsBalanceLink} aria-current={usageCurrent ? 'page' : undefined}>
             <span className={styles.creditsBalance}>
-              <strong>{dailyBalance}</strong>
-              {dailyPercentLabel && <small>{dailyPercentLabel}</small>}
+              {dailyPercentLabel ? <><strong>{dailyPercentLabel}</strong><small>{dailyBalance}</small></> : <strong>{dailyBalance}</strong>}
             </span>
           </Link>
         </div>

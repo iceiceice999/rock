@@ -1,0 +1,12 @@
+/* 使い方のカード（docs/noah/spec-250-first-look.md の 4.4）。格子の 1 枚分。色・角の丸み・枠は、今のカード（noah-pins.module.css の .panel と、メニューの枠）と同じ変数を使う。 */
+.card { display: grid; gap: 10px; min-width: 0; margin: 0 0 16px; padding: 14px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 16px; background: var(--noah-theme-panel, #f8f6fb); color: var(--noah-theme-text, #29262e); overflow-wrap: anywhere; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head h2 { margin: 0; font-size: 16px; font-weight: 750; line-height: 1.35; }
+.close { display: inline-grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; margin: -10px -10px -10px 0; padding: 0; border: 0; border-radius: 22px; background: transparent; color: inherit; cursor: pointer; }
+.close:hover { background: var(--noah-theme-raised, #efeff1); }
+.close:focus-visible, .more:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }
+.steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; line-height: 1.5; color: var(--noah-pin-summary, #606067); }
+.steps strong { display: block; color: var(--noah-theme-text, #29262e); font-size: 14px; }
+.number { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 11px; color: var(--noah-theme-text, #29262e); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.more { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; color: var(--noah-theme-link, #a14206); font-size: 14px; font-weight: 700; text-underline-offset: 4px; }
