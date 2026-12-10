@@ -396,3 +396,41 @@ CREATE TABLE IF NOT EXISTS noah_akira_wants (
 CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_wants_active ON noah_akira_wants(realm, agent_ref, owner_id) WHERE state = 'active';
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_akira_wants_agent ON noah_akira_wants(realm, agent_ref, state, created_at);
+--> statement-breakpoint
+
+-- ここから下は手入れの選び方（codex/tasks/223 の段 2。引き継ぎ書の判断 3）。設定 careOpen が偽の間は、'eve' の行は入らない。
+-- 12. 手入れの選び方。1 つの Agent に 1 行。既定は「自分でする」（行が無い時も 'self' と読む）。持ち主が替わったら 'self' に戻す。
+CREATE TABLE IF NOT EXISTS noah_akira_care (
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  mode TEXT NOT NULL CHECK (mode IN ('self', 'eve')),
+  -- Eve に任せた時の、月の上限（円）。超える手入れは、持ち主に聞く。
+  cap_minor INTEGER NOT NULL CHECK (cap_minor BETWEEN 0 AND 99999999),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (realm, agent_ref)
+);
+--> statement-breakpoint
+-- 13. 手入れの記録。選び方を変えた事と、Eve がした事（いつ・何を・なぜ・いくら）。足すだけ。直す・消すは断る。
+CREATE TABLE IF NOT EXISTS noah_akira_care_log (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  kind TEXT NOT NULL CHECK (kind IN ('mode', 'reset', 'charge', 'ask')),
+  mode TEXT CHECK (mode IS NULL OR mode IN ('self', 'eve')),
+  cap_minor INTEGER CHECK (cap_minor IS NULL OR cap_minor BETWEEN 0 AND 99999999),
+  amount_minor INTEGER CHECK (amount_minor IS NULL OR amount_minor BETWEEN 1 AND 99999999),
+  line_id TEXT,
+  note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+  actor TEXT NOT NULL CHECK (length(actor) BETWEEN 1 AND 256),
+  created_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_care_log_agent ON noah_akira_care_log(realm, agent_ref, created_at);
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_care_log_no_update BEFORE UPDATE ON noah_akira_care_log
+BEGIN SELECT RAISE(ABORT, 'AKIRA_CARE_LOG_IMMUTABLE'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_care_log_no_delete BEFORE DELETE ON noah_akira_care_log
+BEGIN SELECT RAISE(ABORT, 'AKIRA_CARE_LOG_IMMUTABLE'); END;

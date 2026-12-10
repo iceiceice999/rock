@@ -9,6 +9,7 @@ import type { AkiraRealm } from './noah-akira';
 import { parseNoahTeikibinFlags } from './noah-teikibin';
 import { parseNoahMarketRules } from './noah-market-config';
 import { noahAgentFactsFromDb } from './noah-title-market-facts';
+import { noahTitleDoneHook } from './noah-title-control';
 import { createNoahTeikibinStore } from './noah-teikibin-store';
 
 /** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
@@ -45,6 +46,8 @@ export function noahAkiraDependencies() {
     // 売り場（task 222）。NOAH_MARKET_RULES が無い時は閉。
     market: parseNoahMarketRules(config.NOAH_MARKET_RULES),
     agentFacts: noahAgentFactsFromDb(database()),
+    // 名義の売り買いの終わりに、運用の権限を買った人へ渡す（task 223 の段 2）。
+    titleControl: true,
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }
@@ -61,7 +64,11 @@ export function noahAkiraWebhookDependencies() {
       if (!flags.open || rules.invalid) return null;
       const stripe = stripeFor(config, flags.realm);
       if (!stripe) return null;
-      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm });
+      // 通知から売り買いが終わる時も、運用の権限を渡す（入口と同じ口。task 223 の段 2）。
+      const market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
+      const done = noahTitleDoneHook(database(), Date.now, () => rules.titleOpen && market.careOpen && !market.invalid);
+      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, onTitleDone: done.hook });
+      done.bind(store);
       return createNoahAkiraCollect(store, stripe, Date.now);
     },
   };

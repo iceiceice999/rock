@@ -11,6 +11,7 @@ import { Wallet } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahAkiraTitle, { type AkiraTitleLimits, type AkiraTradeItem } from './noah-akira-title';
+import NoahTitleCare from './noah-title-care';
 import styles from './noah-akira-money.module.css';
 
 type ReceiptRow = { key: string; amountMinor: number };
@@ -35,6 +36,8 @@ export type AkiraView = {
   };
   openLines?: Line[]; statements?: Statement[]; payouts?: Payout[]; error?: string;
   titleOpen?: boolean; trades?: AkiraTradeItem[]; titles?: string[];
+  /** 手入れを Eve に任せる選び方が開いているか（task 223 の段 2）。 */
+  careOpen?: boolean;
 };
 
 const STATEMENT_STATES: Record<Statement['state'], string> = {
@@ -297,6 +300,7 @@ export default function NoahAkiraMoney() {
       {view.titleOpen && !tradeId && view.ownerScope && (
         <NoahAkiraTitle limits={limits} ownerScope={view.ownerScope} trades={view.trades ?? []} titles={view.titles ?? []} tradeId={null} />
       )}
+      {view.titleOpen && view.careOpen && !tradeId && view.ownerScope && <NoahTitleCare titles={view.titles ?? []} ownerScope={view.ownerScope} />}
 
       <section className={styles.box}>
         <h2>{t('支払い方法と月の上限')}</h2>

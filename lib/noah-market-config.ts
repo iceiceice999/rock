@@ -6,12 +6,16 @@
  * - 形が違う・知らない鍵がある時は、全部、閉にする（アキラ決済の設定の読み方と同じ考え方）。
  * - marketOpen が真でも、アキラ決済の titleOpen が偽なら、売り場は閉じる（作業票 222 の最初の行）。その判定は入口で行う。
  */
-export type NoahMarketRules = Readonly<{ marketOpen: boolean; invalid: boolean }>;
+export type NoahMarketRules = Readonly<{ marketOpen: boolean; careOpen: boolean; invalid: boolean }>;
 
-/** 既定。2026-12-11 の作業票 222 のとおり、閉。開けるのは最後の PR（引き継ぎ書の手順 8）。 */
-export const NOAH_MARKET_DECIDED = Object.freeze({ marketOpen: false });
+/**
+ * 既定。2026-12-11 の作業票 222・223 のとおり、閉。開けるのは最後の PR（引き継ぎ書の手順 8）。
+ * - marketOpen: 名義の売り場（task 222）。
+ * - careOpen: 手入れを Eve に任せる選び方（task 223 の段 2）。偽の間は「自分でする」だけ。
+ */
+export const NOAH_MARKET_DECIDED = Object.freeze({ marketOpen: false, careOpen: false });
 
-const CLOSED: NoahMarketRules = Object.freeze({ marketOpen: false, invalid: true });
+const CLOSED: NoahMarketRules = Object.freeze({ marketOpen: false, careOpen: false, invalid: true });
 const DECIDED: NoahMarketRules = Object.freeze({ ...NOAH_MARKET_DECIDED, invalid: false });
 
 export function parseNoahMarketRules(value: unknown): NoahMarketRules {
