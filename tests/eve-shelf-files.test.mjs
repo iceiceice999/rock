@@ -1,0 +1,79 @@
+// Eve のモデルの棚の、リポジトリにある本物の file を確かめる（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 F1〜F7。
+// 設計: docs/noah/model-shelf-wiring-20261211.md の 2 章と 3 章。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { readShelfLedger, shelfDigest } from '../lib/eve-shelf-ledger.ts';
+import { readShelfExamSet } from '../lib/eve-shelf-exam.ts';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const jsonFiles = (dir) => readdirSync(new URL(dir, root)).filter((name) => name.endsWith('.json')).sort();
+const ledgers = () => jsonFiles('data/eve-model-shelf/').map((name) => ({ name, raw: JSON.parse(read(`data/eve-model-shelf/${name}`)) }));
+const sets = () => jsonFiles('data/eve-shelf-exams/').map((name) => ({ name, raw: JSON.parse(read(`data/eve-shelf-exams/${name}`)) }));
+
+void test('F1: every ledger file reads, and its name is its month', () => {
+  assert.ok(ledgers().length >= 1);
+  for (const { name, raw } of ledgers()) assert.equal(`${readShelfLedger(raw).month}.json`, name);
+});
+
+void test('F2: every exam set reads, and the four steps all have one', () => {
+  const read = sets().map(({ name, raw }) => {
+    const set = readShelfExamSet(raw);
+    assert.equal(`${set.id}.json`, name);
+    return set.stepRef;
+  });
+  for (const step of ['extract', 'classify', 'synthesize', 'plan']) assert.ok(read.includes(step), step);
+});
+
+void test('F3: every exam set system text equals the cloud runner personalTextInstructions', () => {
+  const lines = read('services/noah-cloud-agents/free-worker.mjs').split('\n');
+  const start = lines.findIndex((line) => line.trim() === 'const personalTextInstructions = [');
+  const end = lines.findIndex((line, i) => i > start && line.trim() === "].join('\\n');");
+  assert.ok(start >= 0 && end > start, 'personalTextInstructions not found in the runner');
+  const text = lines.slice(start + 1, end).map((line) => {
+    const literal = line.trim().replace(/,$/, '');
+    assert.ok(literal.startsWith("'") && literal.endsWith("'"), literal);
+    return literal.slice(1, -1).replace(/\\'/g, "'");
+  }).join('\n');
+  for (const { name, raw } of sets()) assert.equal(raw.system, text, name);
+});
+
+void test('F4: ledger exam hashes match the current exam sets', async () => {
+  const digests = new Map();
+  for (const { raw } of sets()) digests.set(raw.id, await shelfDigest(raw));
+  for (const { name, raw } of ledgers()) {
+    for (const step of raw.steps) assert.equal(step.examSetSha256, digests.get(step.examSet), `${name} ${step.stepRef}`);
+  }
+});
+
+void test('F5: 2026-12.json holds no measured numbers, no sponsors and no prices', () => {
+  const ledger = readShelfLedger(JSON.parse(read('data/eve-model-shelf/2026-12.json')));
+  assert.equal(ledger.rows.length, 8);
+  for (const row of ledger.rows) {
+    assert.equal(row.exam, null);
+    assert.deepEqual([row.accepted30d, row.attempts30d, row.costMilliYen30d, row.medianMs30d], [0, 0, 0, 0]);
+  }
+  assert.deepEqual(ledger.sponsors, []);
+  assert.deepEqual(ledger.prices, []);
+});
+
+void test('F6: lib/eve-shelf-current.ts loads every ledger file', () => {
+  const body = read('lib/eve-shelf-current.ts');
+  for (const { name } of ledgers()) {
+    assert.ok(body.includes(`'${name}'`), name);
+    assert.ok(body.includes(`../data/eve-model-shelf/${name}`), name);
+  }
+});
+
+void test('F7: exam inputs contain no mail address, URL or long number', () => {
+  for (const { name, raw } of sets()) {
+    for (const design of raw.designs) {
+      for (const item of design.items) {
+        assert.ok(!item.input.includes('@'), `${name} ${item.id} @`);
+        assert.ok(!/http/i.test(item.input), `${name} ${item.id} http`);
+        assert.ok(!/\d{10,}/.test(item.input), `${name} ${item.id} digits`);
+      }
+    }
+  }
+});
