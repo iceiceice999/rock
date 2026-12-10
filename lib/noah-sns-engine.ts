@@ -4,11 +4,12 @@
  * deps は全部入れ替えられる（試験では偽物）。送る道は、必ず authorizeNoahSnsSend を通る。
  */
 import {
-  authorizeNoahSnsSend, matchNoahSnsRule, noahSnsAiPrompt, noahSnsCleanModelText, noahSnsFinalText, noahSnsInboxTitle, noahSnsSafeName,
+  matchNoahSnsRule, noahSnsAiPrompt, noahSnsCleanModelText, noahSnsFinalText, noahSnsInboxTitle, noahSnsSafeName,
   noahSnsSelfEvent, noahSnsWithinLimits, renderNoahSnsFixed, requireNoahSnsRule, snsOutputGuard, NOAH_SNS_EVENT_KINDS, NOAH_SNS_LIMITS,
   NOAH_SNS_PROVIDERS, type NoahSnsAccount, type NoahSnsAccountWithToken, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEvent, type NoahSnsEventKind,
   type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from './noah-sns-core.ts';
+import { authorizeNoahSnsSend } from './noah-sns-broker.ts';
 import { noahSnsEventAad, noahSnsTokenAad, type NoahSnsCipher } from './noah-sns-accounts.ts';
 import { noahSnsTokyoDay, type NoahSnsStore } from './noah-sns-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';

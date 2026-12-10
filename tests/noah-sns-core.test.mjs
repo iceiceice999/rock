@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateNoahSnsRule, matchNoahSnsRule, noahSnsSelfEvent, renderNoahSnsFixed, noahSnsLinksIn, snsOutputGuard,
-  noahSnsDisclosure, noahSnsFinalText, ruleSnapshot, ruleSnapshotSha256, authorizeNoahSnsSend, noahSnsWithinLimits,
+  noahSnsDisclosure, noahSnsFinalText, ruleSnapshot, ruleSnapshotSha256, noahSnsWithinLimits,
   noahSnsAiPrompt, noahSnsSafeName, noahSnsCleanModelText, noahSnsTokyoHour, NOAH_SNS_NEVER, NOAH_SNS_LIMITS, NOAH_SNS_CONFIRMATION,
 } from '../lib/noah-sns-core.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
+import { authorizeNoahSnsSend } from '../lib/noah-sns-broker.ts';
 
 const caps = { triggers: ['comment', 'dm'], actions: ['reply', 'dm'], replyMaxChars: 300, dmMaxBytes: 1000, replyAllowsLinks: false, pricing: 'free', pollEveryMs: 300000 };
 const adapter = { provider: 'instagram', capabilities: caps };

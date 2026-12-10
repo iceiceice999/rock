@@ -54,7 +54,7 @@
 .danger { border: 1px solid var(--sns-danger); background: transparent; color: var(--sns-danger); }
 .dangerQuiet { min-width: 44px; padding: 0 12px; border: 1px solid var(--sns-line); background: transparent; color: var(--sns-danger); }
 .ghost { padding: 0 12px 0 6px; border: 0; background: transparent; color: var(--sns-text); }
-.waitButton { border: 1px dashed var(--sns-line); background: transparent; color: var(--sns-muted); }
+.waitButton { padding: 0 10px; border: 1px dashed var(--sns-line); background: transparent; color: var(--sns-muted); font-size: 13px; white-space: nowrap; }
 .go { width: 100%; min-height: 52px; font-size: 16px; }
 .primary:hover, .go:hover, .secondary:hover, .danger:hover { filter: brightness(1.06); }
 :is(.primary, .secondary, .danger, .dangerQuiet, .ghost, .go, .waitButton, .template, .chip, .iconButton, .link, .event):focus-visible { outline: 2px solid var(--sns-link); outline-offset: 2px; }
