@@ -5,7 +5,7 @@
  *   NOAH_AKIRA_LIVE=approved の時だけ作られる（lib/noah-akira-config.ts の parseAkiraFlags）。
  * - 名前・メール・本人の ID・カードの番号を送らない・返さない・保存しない（R19）。決済会社の文を返さない。
  */
-import { stripeRequest } from '../shared/stripe.mjs';
+import { stripeRequest, StripeTransportError } from '../shared/stripe.mjs';
 import { SkyPaymentError } from './sky-payment-error.ts';
 import type { AkiraRealm } from './noah-akira.ts';
 
@@ -64,13 +64,17 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
   }
   const live = config.realm === 'live';
 
-  async function call(path: string, method: 'GET' | 'POST', parameters: Json = {}, idempotencyKey?: string): Promise<Json> {
+  async function call(path: string, method: 'GET' | 'POST', parameters: Json = {}, idempotencyKey?: string, declined = false): Promise<Json> {
     try {
       return await stripeRequest({
         path, method, secretKey: config.secretKey, apiVersion: AKIRA_STRIPE_API_VERSION, parameters,
         ...(idempotencyKey ? { idempotencyKey } : {}), fetchImpl: fetcher,
       }) as Json;
-    } catch {
+    } catch (error) {
+      // 送金で、決済会社がはっきり断った時（400 番台）だけ、呼んだ側に「断られた」と伝える（task 214 の手順 7 の 5）。
+      if (declined && error instanceof StripeTransportError && typeof error.status === 'number' && error.status >= 400 && error.status < 500) {
+        throw new SkyPaymentError('決済会社が送金を断りました。', 422);
+      }
       return bad();
     }
   }
@@ -126,6 +130,16 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       disputed: charge?.disputed === true,
       chargeRef: charge ? optionalId(charge.id, 'ch_') : null,
       failure: ['requires_payment_method', 'requires_action', 'canceled'].includes(intent.status as string) ? akiraFailureCode(intent) : null,
+    };
+  }
+
+  function transferOf(transfer: Json) {
+    idOf(transfer.id, 'tr_');
+    checkLive(transfer);
+    if (transfer.currency !== 'jpy' || typeof transfer.amount !== 'number' || !Number.isSafeInteger(transfer.amount)) bad();
+    return {
+      id: transfer.id as string, amountMinor: transfer.amount, destination: optionalId(transfer.destination, 'acct_'),
+      reversed: transfer.reversed === true,
     };
   }
 
@@ -233,6 +247,34 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       idOf(refund.id, 're_');
       if (refund.amount !== input.amountMinor || refund.currency !== 'jpy') bad();
       return { refundRef: refund.id as string, status: typeof refund.status === 'string' ? refund.status : 'unknown' };
+    },
+
+    /** 受取先の準備ができているか（sky-commerce の ready と同じ 4 つの印）。 */
+    async accountReady(accountId: string) {
+      const account = await call(`/v1/accounts/${idOf(accountId, 'acct_')}`, 'GET');
+      const capabilities = object(account.capabilities);
+      return account.charges_enabled === true && account.payouts_enabled === true && account.details_submitted === true && capabilities?.transfers === 'active';
+    },
+
+    /** 払い出しの送金（task 214 の手順 7）。transfer_group と冪等キーは akira-payout:<番号>:<回>。 */
+    async transfer(input: { payoutId: string; attempt: number; amountMinor: number; destination: string }) {
+      const group = `akira-payout:${input.payoutId}:${input.attempt}`;
+      const transfer = await call('/v1/transfers', 'POST', {
+        amount: input.amountMinor, currency: 'jpy', destination: idOf(input.destination, 'acct_'), transfer_group: group,
+        metadata: { akira_payout: input.payoutId, akira_realm: config.realm },
+      }, group, true);
+      return transferOf(transfer);
+    },
+
+    /** 送金を transfer_group で探す（分からない時の読み直し。送り直さない）。 */
+    async findTransfers(input: { payoutId: string; attempt: number }) {
+      const list = await call('/v1/transfers', 'GET', { transfer_group: `akira-payout:${input.payoutId}:${input.attempt}`, limit: 2 });
+      if (!Array.isArray(list.data)) bad();
+      return (list.data as unknown[]).map(item => transferOf(object(item) ?? {}));
+    },
+
+    async readTransfer(transferRef: string) {
+      return transferOf(await call(`/v1/transfers/${idOf(transferRef, 'tr_')}`, 'GET'));
     },
 
     /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。 */

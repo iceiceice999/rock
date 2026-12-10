@@ -1,7 +1,7 @@
 'use client';
 /**
  * 運営の画面「アキラ決済の帳簿」（審査者だけ。task 215。設計: docs/noah/akira-payment-design.md の 10 章・12 章）。日本語だけ。
- * 上から: 監査 → 月の締め → 集金 → 返金 → 名義の売り買い（task 217 の手順 13） → 帳簿 → 直し。払い出しと突き合わせの箱は、払い出し（task 214）と一緒に足す。
+ * 上から: 監査 → 月の締め → 集金 → 返金 → 払い出し・突き合わせ（task 214） → 名義の売り買い（task 217 の手順 13） → 帳簿 → 直し。
  * 危ない操作（締め・取り消し・返金・直し）は「下書きを見る → 実行」の 2 段。ブラウザの確認の小窓は使わない。送った後は、入力を消す。
  * 審査者でない人には、入口が 404 を返すので「見つかりません。」だけを出す。
  */
@@ -12,6 +12,8 @@ import styles from './noah-akira-operator.module.css';
 type Audit = Record<string, number | null>;
 type StatementRow = { id: string; ownerId: string; cause: string; month: string | null; totalMinor: number; offsetMinor: number; collectMinor: number; state: string; dueAt: number };
 type Move = { cursor: string; kind: string; from_account: string; to_account: string; amount_minor: number; entry_kind: string; reference: string; state: string };
+type PayoutRow = { id: string; ownerRef: string; rail: string; state: string; attempt: number; amountMinor: number; costShareMinor: number; netMinor: number; actualFeeMinor: number | null };
+type PreviewRow = { ownerRef: string; action: string; amountMinor: number; costShareMinor: number; netMinor: number; rail: string | null; reason: string | null };
 type TradeRow = { id: string; agentRef: string; priceMinor: number; feeMinor: number; feePayer: string; state: string; frozenFrom: string | null };
 type Draft = { title: string; body: Record<string, unknown>; lines: string[] };
 
@@ -41,6 +43,13 @@ export default function NoahAkiraOperator() {
   const [account, setAccount] = useState('company');
   const [moves, setMoves] = useState<{ items: Move[]; next: string | null; balanceMinor: number } | null>(null);
   const [adjust, setAdjust] = useState({ from: 'company', to: '', amount: '', reference: '', note: '' });
+  const [payouts, setPayouts] = useState<PayoutRow[] | null>(null);
+  const [preview, setPreview] = useState<{ people: PreviewRow[]; payCount: number; carryCount: number; totalMinor: number } | null>(null);
+  const [bankRecord, setBankRecord] = useState({ ref: '', fee: '' });
+  const [failReason, setFailReason] = useState('');
+  const [manualOwner, setManualOwner] = useState('');
+  const [connectFee, setConnectFee] = useState({ month: thisMonth(), actual: '', note: '' });
+  const [reconciled, setReconciled] = useState<{ checked: number; mismatched: { kind: string; ref: string; field: string }[] } | null>(null);
   const [trades, setTrades] = useState<{ items: TradeRow[]; next: string | null } | null>(null);
   const [tradeReason, setTradeReason] = useState('');
   const [refundFee, setRefundFee] = useState(true);
@@ -97,12 +106,28 @@ export default function NoahAkiraOperator() {
         setAdjust({ from: 'company', to: '', amount: '', reference: '', note: '' });
         setTradeReason(''); setRefundFee(true); setRecord({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
         if (trades) await readTrades();
+        setBankRecord({ ref: '', fee: '' }); setFailReason(''); setManualOwner('');
+        if (payouts) await readPayouts();
         await readAudit();
         await readStatements(month);
       }
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readPayouts() {
+    if (!/^\d{4}-\d{2}$/u.test(month)) return;
+    const response = await fetch(`/api/noah/akira?payouts=${encodeURIComponent(month)}`, { cache: 'no-store' });
+    if (response.ok) setPayouts(((await response.json()) as { payouts: PayoutRow[] }).payouts);
+  }
+
+  async function ask(body: Record<string, unknown>) {
+    if (!scope) return null;
+    const response = await fetch('/api/noah/akira', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body) });
+    const reply = (await response.json()) as Record<string, unknown>;
+    if (!response.ok) { setNotice(typeof reply.error === 'string' ? reply.error : '失敗しました。'); return null; }
+    return reply;
   }
 
   async function readTrades(after?: string) {
@@ -180,6 +205,69 @@ export default function NoahAkiraOperator() {
         <label className={styles.field}><span>理由（10 字以上）</span><input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label>
         <button type="button" className={styles.secondary} disabled={busy || !refundLine || Array.from(refundReason.trim()).length < 10}
           onClick={() => setDraft({ title: '返金する', body: { action: 'refund', line: refundLine, reason: refundReason }, lines: [`行 ${refundLine} を全額返金します。カードで払った分はカードへ、残高で払った分は残高へ戻します。`, `理由: ${refundReason}`] })}>返金する</button>
+      </section>
+
+      <section className={styles.box}>
+        <h2>払い出し</h2>
+        <p>月（上の「月の締め」と同じ）: {month}。Noah の払い出しの手数料は 0 円です。分担は外の実費だけで、実費より多い分は戻します。</p>
+        <div className={styles.row}>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={async () => { const reply = await ask({ action: 'payout.preview', month }); if (reply) setPreview(reply as typeof preview); }}>下書きを見る</button>
+          <button type="button" className={styles.secondary} disabled={busy}
+            onClick={() => setDraft({ title: 'この月の払い出しを作る', body: { action: 'payout.run', month }, lines: [`${month} の終わりまでに入った残高を、払う人ごとに預かり口へ移します。`, '1 回に 200 人まで。続きがある時は、もう一度押します。']})}>払い出しを作る</button>
+          <button type="button" className={styles.secondary} onClick={() => void readPayouts()}>一覧を読む</button>
+          <a className={styles.secondary} href={`/api/noah/akira?export=${encodeURIComponent(month)}`}>銀行振込の CSV</a>
+        </div>
+        {preview && <>
+          <p>払う {preview.payCount} 人・繰り越す {preview.carryCount} 人・合計 {yen(preview.totalMinor)}</p>
+          <ul className={styles.list}>{preview.people.map((row) => <li key={row.ownerRef}><span>{row.ownerRef}</span><span>{row.action === 'pay' ? `${row.rail} で払う` : `繰り越す（${row.reason}）`}</span><span>分担 {yen(row.costShareMinor)}</span><strong>{yen(row.netMinor)}</strong></li>)}</ul>
+        </>}
+        <label className={styles.field}><span>振込の番号（銀行振込の記録）</span><input value={bankRecord.ref} onChange={(event) => setBankRecord({ ...bankRecord, ref: event.target.value })} /></label>
+        <label className={styles.field}><span>銀行に払った振込手数料の実額（円）</span><input inputMode="numeric" value={bankRecord.fee} onChange={(event) => setBankRecord({ ...bankRecord, fee: event.target.value.trim() })} /></label>
+        <label className={styles.field}><span>失敗にする理由</span><input value={failReason} onChange={(event) => setFailReason(event.target.value)} /></label>
+        {payouts && (payouts.length === 0 ? <p>この月の払い出しはありません。</p> : (
+          <ul className={styles.list}>
+            {payouts.map((row) => (
+              <li key={row.id}>
+                <span>{row.id.slice(0, 8)} · {row.ownerRef} · {row.rail}</span><span>{row.state}（{row.attempt} 回目）</span>
+                <span>分担 {yen(row.costShareMinor)}{row.actualFeeMinor !== null ? `・実額 ${yen(row.actualFeeMinor)}` : ''}</span><strong>{yen(row.netMinor)}</strong>
+                <div className={styles.row}>
+                  {row.state === 'pending' && row.rail !== 'bank_manual' && <button type="button" className={styles.secondary} disabled={busy}
+                    onClick={() => setDraft({ title: '送金する', body: { action: 'payout.send', payout: row.id }, lines: [`${row.ownerRef} の受取先へ ${yen(row.netMinor)} を送ります。`] })}>送金する</button>}
+                  {(row.state === 'unknown' || row.state === 'requested') && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run({ action: 'payout.check', payout: row.id })}>決済会社で確かめる</button>}
+                  {row.state === 'pending' && row.rail === 'bank_manual' && <button type="button" className={styles.secondary} disabled={busy || bankRecord.ref.trim().length < 3 || !/^\d+$/u.test(bankRecord.fee)}
+                    onClick={() => setDraft({ title: '振り込んだ記録を書く', body: { action: 'payout.paid', payout: row.id, ref: bankRecord.ref.trim(), feeMinor: Number(bankRecord.fee) }, lines: [`${row.ownerRef} へ ${yen(row.netMinor)} を振り込んだ記録を書きます。`, `振込の番号: ${bankRecord.ref.trim()}・手数料の実額: ${yen(Number(bankRecord.fee) || 0)}`, '分担が実額より多い時は、差を受け取る人へ戻します。'] })}>振り込んだ記録を書く</button>}
+                  {['pending', 'requested', 'unknown'].includes(row.state) && <button type="button" className={styles.secondary} disabled={busy || !failReason.trim()}
+                    onClick={() => setDraft({ title: '失敗にする', body: { action: 'payout.fail', payout: row.id, reason: failReason }, lines: [`預かった ${yen(row.amountMinor)} を、受け取る人の残高へ戻します。`, `理由: ${failReason}`] })}>失敗にする</button>}
+                  {row.state === 'failed' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run({ action: 'payout.retry', payout: row.id })}>やり直す</button>}
+                  {row.state === 'pending' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run({ action: 'payout.hold', payout: row.id })}>止める</button>}
+                  {row.state === 'held' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void run({ action: 'payout.unhold', payout: row.id })}>戻す</button>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+        <h3>銀行振込で払う人</h3>
+        <label className={styles.field}><span>本人の番号</span><input value={manualOwner} onChange={(event) => setManualOwner(event.target.value.trim())} /></label>
+        <div className={styles.row}>
+          <button type="button" className={styles.secondary} disabled={busy || !manualOwner} onClick={() => void run({ action: 'payout.manual', ownerId: manualOwner, manual: true })}>銀行振込にする</button>
+          <button type="button" className={styles.secondary} disabled={busy || !manualOwner} onClick={() => void run({ action: 'payout.manual', ownerId: manualOwner, manual: false })}>銀行振込をやめる</button>
+        </div>
+        <h3>送金の実費（決済会社の請求から写す）</h3>
+        <label className={styles.field}><span>送金した月</span><input type="month" value={connectFee.month} onChange={(event) => setConnectFee({ ...connectFee, month: event.target.value })} /></label>
+        <label className={styles.field}><span>請求の実額（円）</span><input inputMode="numeric" value={connectFee.actual} onChange={(event) => setConnectFee({ ...connectFee, actual: event.target.value.trim() })} /></label>
+        <label className={styles.field}><span>理由（10 字以上）</span><input value={connectFee.note} onChange={(event) => setConnectFee({ ...connectFee, note: event.target.value })} /></label>
+        <button type="button" className={styles.secondary} disabled={busy || !/^\d+$/u.test(connectFee.actual) || Array.from(connectFee.note.trim()).length < 10}
+          onClick={() => setDraft({ title: '送金の実費を書く', body: { action: 'payout.fee', month: connectFee.month, actualMinor: Number(connectFee.actual), note: connectFee.note }, lines: [`${connectFee.month} の送金の実費 ${yen(Number(connectFee.actual) || 0)} を書きます。`, '分担の合計が実費より多い時は、差を分担の大きさで分けて戻します。'] })}>送金の実費を書く</button>
+      </section>
+
+      <section className={styles.box}>
+        <h2>突き合わせ</h2>
+        <p>月（上の「月の締め」と同じ）の、成功した集金と送金を、決済会社の記録と比べます。読むだけで、何も書きません。</p>
+        <button type="button" className={styles.secondary} disabled={busy} onClick={async () => { const reply = await ask({ action: 'reconcile', month }); if (reply) setReconciled(reply as typeof reconciled); }}>突き合わせる</button>
+        {reconciled && <>
+          <p>比べた数 {reconciled.checked}・合わない数 {reconciled.mismatched.length}</p>
+          <ul className={styles.list}>{reconciled.mismatched.map((row) => <li key={`${row.kind}-${row.ref}-${row.field}`}><span>{row.kind}</span><span>{row.ref}</span><strong>{row.field}</strong></li>)}</ul>
+        </>}
       </section>
 
       <section className={styles.box}>
