@@ -38,7 +38,7 @@
 ### 2.3 分け方の決まり
 
 - **役割**: 定義の `areas` を上から順に当てて、最初に当たった所がそのファイルの持ち場。1 つのファイルは 1 つの役割にだけ入る。
-- **話題**: ファイルのパスを語に分け（`lib/noah-teikibin-store.ts` → `noah` `teikibin` `store`）、置き場所の名前と役割の名前を飛ばして、左から最初に当たった語の話題にする。2 語の組（`device-repair` など）は 1 語より先に見る。どの語にも当たらないファイルは `other`。
+- **話題**: ファイルのパスを語に分け（`lib/noah-teikibin-store.ts` → `noah` `teikibin` `store`）、先頭の置き場所の名前（`lib`・`app`・`docs` など）と、続く役割の名前（`noah` など）を飛ばして、左から最初に当たった語の話題にする。2 語の組（`device-repair` など）は 1 語より先に見る。どの語にも当たらないファイルは `other`。
 - **層**: 設計（`docs/` と md）・作業票（`codex/tasks/`）・画面（`app/`）・API（`app/api/`）・部品（`components/`）・中身（`lib/`）・試験・道具（`scripts/`）・データ・素材（画像など。一覧には出さない。`--assets` で出す）。
 
 ### 2.4 役割の表（`data/repo-areas.json` から作る。手で直さない）
@@ -57,7 +57,7 @@
 | `work` | Work・Job・Receipt（旧 Zema の仕事の状態） | docs/structure/04-eve-noa-amc-sky.md, docs/sky-work-loop.md | `lib/work-*`, `lib/workflow.ts`, `lib/receipt-signature.ts`, `components/work-*` ほか 18 | — | `npm run work:check` |
 | `game` | Game・creator SDK | docs/game-api-contract-draft.md, docs/gx00-owner-isolation-adr.md | `docs/gx0*-*.md`, `docs/game-api-contract-draft.md`, `lib/game-*`, `sites/avocado-mini/creator-kit/**` ほか 1 | — | `npm run test:avocado-mini-site` |
 | `eve` | Eve（相談して Agent を組み立てる si） | docs/structure/04-eve-noa-amc-sky.md, docs/products/eve.md, docs/services/eve-si.md | `docs/products/eve.md`, `docs/services/eve-*.md`, `docs/services/agent-engineering-rules.md`, `docs/services/local-uncensored-model.md` ほか 32 | chat build llm model small-tools news runtime | `node --experimental-strip-types --test tests/eve-*.test.mjs` |
-| `noah` | Noah（Agent のストア・接続・仕事・お金） | docs/structure/04-eve-noa-amc-sky.md, docs/products/noah.md, docs/noah/README.md, docs/noah-design.md, docs/noah-detailed-design.md | `docs/products/noah*.md`, `docs/products/compute.md`, `docs/products/mac.md`, `docs/noah/**` ほか 22 | home detail character library shelf intake connect tool autofill publish cloud repair device compute usage akira teikibin revenue eve work community launch esim ui | `npm run verify` |
+| `noah` | Noah（Agent のストア・接続・仕事・お金） | docs/structure/04-eve-noa-amc-sky.md, docs/products/noah.md, docs/noah/README.md, docs/noah-design.md, docs/noah-detailed-design.md | `docs/products/noah*.md`, `docs/products/compute.md`, `docs/products/mac.md`, `docs/noah/**` ほか 22 | home detail market character library shelf intake connect tool autofill publish cloud repair device compute usage akira teikibin revenue eve work community launch esim ui | `npm run verify` |
 | `sky` | Sky（Tool と Agent の市場・クラウド・MCP） | docs/sky.md, docs/sky-tools-complete-design.md, docs/service-design/README.md | `docs/sky.md`, `docs/sky-*.md`, `docs/contracts/sky-*`, `docs/design-validation/**` ほか 22 | tool agent linux mcp commerce web network launch | `npm run sky:check` |
 | `rockstaros` | RockstarOS（共通の OS 層・Android・対応端末） | docs/structure/02-rockstaros.md, docs/native-os-integration.md, systems/rock-star-os/docs/architecture.md, docs/products/rockstaros.md | `docs/structure/02-rockstaros.md`, `docs/products/rockstaros.md`, `docs/native-*.md`, `docs/rockstaros-*` ほか 58 | — | `npm run android:architecture:check`, `npm run device-support:check` |
 | `db` | DB（schema と migration） | docs/database-status.md, drizzle/README.md | `db/**`, `drizzle/**`, `drizzle-main/**`, `drizzle.config.ts` ほか 9 | — | `npm run database:check`, `npm run schema:check` |
