@@ -12,7 +12,8 @@ export const AKIRA_COLLECT_LIMITS = Object.freeze({ duePerRun: 100, webhookBytes
 
 type Payment = Awaited<ReturnType<AkiraStripe['readPayment']>>;
 
-const MONEY_PAGE = '/noah/manage?tab=money';
+// お金の画面（task 215）。管理の中の 1 枚。
+const MONEY_PAGE = '/noah/manage/cloud?view=money';
 
 export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStripe, now: () => number) {
   const rules = store.rules;

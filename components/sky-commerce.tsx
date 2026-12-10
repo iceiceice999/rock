@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { marketplaceCommissionMinor } from '@/lib/sky-marketplace-policy';
 import styles from '@/components/sky-commerce.module.css';
 import { useNoahLocale } from '@/components/noah-locale';
+import { AkiraReceipt, useAkiraStatus } from '@/components/noah-akira-money';
 
 export type CommerceOffer = {
   packageKey: string;
@@ -160,6 +161,8 @@ export function MarketplacePurchase({ offer, mode, provider, identity, compatibl
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const submitting = useRef(false);
+  const akira = useAkiraStatus();
+  const { t } = useNoahLocale();
   async function checkout() {
     if (submitting.current) return;
     submitting.current = true;
@@ -186,10 +189,26 @@ export function MarketplacePurchase({ offer, mode, provider, identity, compatibl
     <TestMode mode={mode} />
     <a href={offer.termsUrl} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件 <ExternalLink size={13} /></a>
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
+    {akira?.open === true && <AkiraFinalCheck akira={akira} amount={commerceAmount(offer.amountMinor, offer.currency)} refundPolicy={offer.refundPolicy} t={t} />}
     <p className={styles.subtle}>{identity === 'esim' ? 'Nöah用eSIMの利用権で購入を確認し、Agentへの自動接続が成功するとテスト決済が確定します。' : provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
-    {compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
+    {akira?.open === true && akira.realm === 'live' && !akira.merchant ? <p className={styles.notice}>{t('準備中です。')}</p> : compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
     <ErrorNotice error={error} returnTo={`/noah?package=${encodeURIComponent(offer.packageKey)}`} />
   </section>;
+}
+
+/** 買う前の最後の確かめ（task 215 の手順 5）。アキラ決済が開いている時だけ。数は出さず、入口と注文の実数だけ。 */
+function AkiraFinalCheck({ akira, amount, refundPolicy, t }: {
+  akira: NonNullable<ReturnType<typeof useAkiraStatus>>; amount: string; refundPolicy: string; t: (text: string) => string;
+}) {
+  const test = akira.realm !== 'live';
+  const seller = akira.merchant ?? (test ? t('テスト取引') : '');
+  return <dl className={styles.feeBreakdown} aria-label={t('買う前の確かめ')}>
+    <div><dt>{t('売り手')}</dt><dd>{seller}</dd></div>
+    <div><dt>{t('払う額')}</dt><dd>{amount}</dd></div>
+    <div><dt>{t('払う時')}</dt><dd>{t('Agent へつながった時に確定します。つながらない時は、取り消します。')}</dd></div>
+    {test && <div><dt>{t('払い方')}</dt><dd>{t('テスト取引（お金は動きません）')}</dd></div>}
+    <div><dt>{t('返金')}</dt><dd>{refundPolicy}</dd></div>
+  </dl>;
 }
 
 function CommercePage({ title, description, children, embedded = false }: { title: string; description: string; children: ReactNode; embedded?: boolean }) {
@@ -243,7 +262,7 @@ function OrderCard({ order, seller = false, showEsim = true, busy = false, onRef
       {!seller && onRefresh && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefresh}><RefreshCw size={14} />{busy ? '確認中…' : '支払い状況を確認'}</button>}
       {seller && ['paid', 'partially_refunded', 'refund_pending'].includes(order.status) && onRefund && <button className={styles.textButton} type="button" disabled={busy} onClick={onRefund}>{order.status === 'refund_pending' ? '返金手続きを再確認' : order.status === 'partially_refunded' ? '残額を返金する' : '返金する'}</button>}
     </div>
-    {order.receipt && <PurchaseReceipt receipt={order.receipt} currency={order.currency} seller={seller} />}
+    {order.receipt && <AkiraReceipt receipt={order.receipt} view={seller ? 'creator' : 'payer'} className={styles.feeBreakdown} />}
     {copyError && <p className={styles.error} role="alert">コピーできませんでした。接続先：<span className={styles.endpoint}>{order.endpointUrl}</span></p>}
     {!seller && order.connected && <p className={styles.success}>Agentに自動接続し、決済を確定しました。</p>}
     {!seller && order.connectionFailed && <p className={styles.notice}>Agentに接続できなかったため、仮売上を取り消しました。</p>}
@@ -256,20 +275,6 @@ function OrderCard({ order, seller = false, showEsim = true, busy = false, onRef
       <p className={styles.refundPolicy}>返金条件：{order.refundPolicy}</p>
     </details>}
   </article>;
-}
-
-/** 分け前レシート。買った人には行き先、作者には受け取る額までを出す（実数だけ。R29）。 */
-function PurchaseReceipt({ receipt, currency, seller }: { receipt: { key: string; amountMinor: number }[]; currency: string; seller: boolean }) {
-  const { t } = useNoahLocale();
-  const value = (key: string) => receipt.find((row) => row.key === key)?.amountMinor ?? 0;
-  const rows: [string, number, boolean?][] = seller
-    ? [['売れた額', value('sold')], ['Noah の分', value('company')], ['決済の実費', value('pspShare')], ['受け取る額', value('receive')]]
-    : [['払った額', value('paid')], ['作者へ', value('toCreator')], ['Noah へ', value('toCompany')],
-      ...(value('toPsp') > 0 ? [['このうち、Noah が決済会社へ払う額', value('toPsp'), true] as [string, number, boolean]] : [])];
-  return <div className={styles.feeBreakdown} aria-label={t('分け前（テスト取引の内訳）')}>
-    <div><span>{t('分け前（テスト取引の内訳）')}</span></div>
-    {rows.map(([label, amount, sub]) => <div key={label}><span>{sub ? `└ ${t(label)}` : t(label)}</span><strong>{commerceAmount(amount, currency)}</strong></div>)}
-  </div>;
 }
 
 const subscribeLocation = () => () => {};

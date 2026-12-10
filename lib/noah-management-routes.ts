@@ -11,7 +11,7 @@ export const noahOwnerManagementItems = [
   ['purchases', '購入履歴'],
 ] as const;
 
-export type NoahOwnerManagementView = typeof noahOwnerManagementItems[number][0] | 'profile' | 'revenue';
+export type NoahOwnerManagementView = typeof noahOwnerManagementItems[number][0] | 'profile' | 'revenue' | 'money';
 
 function legacyManagementQuery(params: NoahPageParams, view?: NoahManagementView) {
   const query = new URLSearchParams(view && { view });
@@ -48,7 +48,7 @@ export function legacyStoreManagementHref(params: NoahPageParams) {
 }
 
 export function noahOwnerManagementView(view: NoahPageParams[string]): NoahOwnerManagementView | undefined {
-  if (view === 'profile' || view === 'revenue') return view;
+  if (view === 'profile' || view === 'revenue' || view === 'money') return view;
   return noahOwnerManagementItems.find(([key]) => key === view)?.[0];
 }
 

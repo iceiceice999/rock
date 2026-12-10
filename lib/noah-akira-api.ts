@@ -84,7 +84,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (operator) {
       if (!reviewer) return json({ error: NOT_FOUND }, 404);
       if (!(await store.ready())) return json({ open: false, ready: false });
-      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: await store.audit() });
+      if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: await store.audit(), ownerScope: await ownerScopeFor(owner as string) });
       if (query.has('ledger')) return json(await store.listMoves(query.get('ledger') ?? '', cursor(query.get('after'))));
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
@@ -106,8 +106,17 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
-      limits: { capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor },
+      payoutOpen: rules.payoutOpen,
+      // 画面の文に入れる数は、全部ここから読む（画面の file に数字を書かない。task 215 の手順 1）。
+      limits: {
+        capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor,
+        minChargeMinor: rules.minChargeMinor, graceDays: rules.graceDays, payoutMinMinor: rules.payoutMinMinor,
+        payerTerms: rules.payerTerms, payoutTerms: rules.payoutTerms, payoutStripeMonthlyMinor: rules.payoutStripeMonthlyMinor,
+        payoutStripePerPayoutMinor: rules.payoutStripePerPayoutMinor, payoutStripeBps: rules.payoutStripeBps,
+        payoutBankFeeMinor: rules.payoutBankFeeMinor, brokerFeeBps: rules.brokerFeeBps, brokerFeeMinMinor: rules.brokerFeeMinMinor,
+      },
       ...(await store.userView(owner)),
+      ownerScope: await ownerScopeFor(owner),
     });
   }
 
@@ -144,6 +153,17 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (action === 'method.remove') {
       exactly(input, []);
       await store.clearMethod(owner);
+      return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
+    }
+    if (action === 'payout.agree') {
+      exactly(input, ['agreed', 'terms']);
+      if (input.agreed !== true) throw new NoahAgentError('同意の印を確かめてください。');
+      await store.agreePayout(owner, input.terms);
+      return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
+    }
+    if (action === 'payout.disagree') {
+      exactly(input, []);
+      await store.disagreePayout(owner);
       return json({ open: true, realm: store.realm, ...(await store.userView(owner)) });
     }
     if (action === 'pay') {
