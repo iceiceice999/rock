@@ -38,7 +38,7 @@ void test('the money tab appears only when the money service is open, and the ow
   assert.equal(noahOwnerManagementItems.length, 6);
   assert.equal(noahOwnerManagementView('money'), 'money');
   // 運営の画面を公開の一覧（services/sky-web/main-page-policy.mjs）に足すと、公開の安全の記録
-  // （data/web-security-response-current.json）を、本番と同じ組み立てで取り直す必要がある。これは Mac 側の手順（docs/noah/agent-market-go-live-20261211.md）。
+  // （data/web-security-response-current.json）を、本番と同じ組み立てで取り直す必要がある。これは Mac 側の手順（docs/noah/agent-market-handover-20261211.md の 10 章）。
   assert.equal(existsSync(new URL('../app/noah/review/akira/page.tsx', import.meta.url)), true);
   assert.equal(mainPageStatus('/noah/manage/cloud'), 200);
 });
