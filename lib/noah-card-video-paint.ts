@@ -284,28 +284,75 @@ function compactList(p: Page, label: string, heading: string, rows: string[]) {
     line(c, 63, y + 7, 63 + (114 - 13 * i) * k, y + 7, accent, 1.6);
   });
 }
+const wideText = /[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/u;
+/** 題名を、切ってよい所で分ける。区切りの無い日本語は、語の区切り（Intl.Segmenter）で分け、ひらがなだけの語と閉じる記号は前の語に、開く記号は次の語に付ける。 */
+function titleUnits(title: string): string[] {
+  const fragments = title.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s/._-]+/u).filter(Boolean);
+  const units: string[] = [];
+  for (const fragment of fragments.length ? fragments : [title]) {
+    if (!wideText.test(fragment) || typeof Intl === 'undefined' || !('Segmenter' in Intl)) { units.push(' ' + fragment); continue; }
+    let first = true;
+    for (const { segment } of new Intl.Segmenter('ja', { granularity: 'word' }).segment(fragment)) {
+      const last = units.length - 1;
+      const sticks = /^[\u3041-\u309f]+$/u.test(segment) || /^[）」』】、。・！？…ー]+$/u.test(segment);
+      if (!first && last >= 0 && (sticks || /[（「『【]$/u.test(units[last]))) units[last] += segment;
+      else units.push((first ? ' ' : '') + segment);
+      first = false;
+    }
+  }
+  return units;
+}
+/** 幅に収まる所まで語を足して、行に分ける（字の数ではなく、描いた時の幅で測る）。 */
+function wrapByWidth(c: Brush, units: readonly string[], font: string, maxWidth: number): string[] {
+  c.font = font;
+  const rows: string[] = [];
+  for (const unit of units) {
+    const last = rows.length - 1, joined = last >= 0 ? rows[last] + unit : unit.trimStart();
+    if (last >= 0 && c.measureText(joined).width <= maxWidth) rows[last] = joined; else rows.push(unit.trimStart());
+  }
+  return rows;
+}
 function signature(p: Page) {
   const { ctx: c, theme: [, ink, accent, muted], name, summary, seed, t } = p;
   const len = Math.max(34, Math.min(87, 36 + (seed >>> 9) % 50));
   const title = name || 'Agent';
-  const fragments = title.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s/._-]+/u).filter(Boolean);
-  const words = fragments.length > 1 ? fragments : [title];
-  const rows: string[] = [];
-  for (const word of words) {
-    const last = rows.length - 1, candidate = last >= 0 ? rows[last] + ' ' + word : '';
-    if (last >= 0 && candidate.length <= 14) rows[last] = candidate; else rows.push(word);
+  const face = seed % 2 ? serif : sans;
+  let rows: string[] = [], size = 42;
+  if (!wideText.test(title)) {
+    // 英字だけの題名は、今までと同じ折り返し（見た目を変えない）。
+    const fragments = title.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s/._-]+/u).filter(Boolean);
+    const words = fragments.length > 1 ? fragments : [title];
+    for (const word of words) {
+      const last = rows.length - 1, candidate = last >= 0 ? rows[last] + ' ' + word : '';
+      if (last >= 0 && candidate.length <= 14) rows[last] = candidate; else rows.push(word);
+    }
+    size = rows.length > 2 ? 35 : 42;
+  } else {
+    // 日本語の題名は、幅で折り返す。2 行に入らなければ字を小さくし、3 行まで使う。
+    const units = titleUnits(title);
+    for (const next of [42, 35, 28]) {
+      size = next; rows = wrapByWidth(c, units, `650 ${size}px ${face}`, 284);
+      if (rows.length <= (size === 42 ? 2 : 3)) break;
+    }
+    if (rows.length > 3) rows = [rows[0], rows[1], rows.slice(2).join('')];
   }
-  const size = rows.length > 2 ? 35 : 42;
-  const start = rows.length > 2 ? 55 : 66;
+  const step = size >= 35 ? 40 : 34;
+  // 日本語の字は英字より背が高いので、3 行の時は上の線から少し離す。
+  const start = rows.length > 2 ? (wideText.test(title) ? 62 : 55) : 66;
   box(c, 23, 19, len * (.28 + .72 * fit(t, 0, .63)), 5, accent);
   rows.slice(0, 3).forEach((s, i) => {
     const k = fit(t, i * .10, .60 + i * .1);
     c.save(); c.translate(0, 7 * (1 - k)); c.globalAlpha = .54 + .46 * k;
-    text(c, s, 20, start + i * 40, size, ink, seed % 2 ? serif : sans, 650, 284); c.restore();
+    text(c, s, 20, start + i * step, size, ink, face, 650, 284); c.restore();
   });
-  const baseline = Math.min(175, start + Math.min(3, rows.length) * 40);
+  const baseline = Math.min(wideText.test(title) ? 182 : 175, start + Math.min(3, rows.length) * step);
   rule(p, baseline);
-  if (summary) text(c, summary, 23, baseline + 25, 15, muted, sans, 450, 270);
+  if (summary) {
+    // 説明は 2 行まで（下に余白が無い時は 1 行）。
+    const lines = wideText.test(summary) ? wrapByWidth(c, Array.from(summary), `450 15px ${sans}`, 270) : [summary];
+    const shown = baseline + 45 <= 205 && lines.length > 1 ? [lines[0], lines.slice(1).join('')] : [lines.join('')];
+    shown.forEach((line, i) => text(c, line, 23, baseline + 25 + i * 20, 15, muted, sans, 450, 270));
+  }
 }
 const paint: Record<NoahAgentArtScene, (p: Page) => void> = {
   intake, manual, memory, evidence, verify, ledger: p => ledger(p), capital: p => ledger(p, true), files, clock, status, call,
