@@ -3073,6 +3073,19 @@ export const noahTeikibinCorrections = sqliteTable('noah_teikibin_corrections', 
   check('noah_teikibin_corrections_later', sql`${t.appliedMonth} > ${t.originalMonth}`),
   check('noah_teikibin_corrections_distinct', sql`${t.entryId} <> ${t.originalEntryId}`),
 ]);
+// リンクのページ（/u/<名前>）の日ごとの数（task 233。DDL は drizzle/0072_noah_link_page_stats.sql）。数だけを置き、人を特定する物は置かない。
+export const noahLinkPageStats = sqliteTable('noah_link_page_stats', {
+  ownerHash: text('owner_hash').notNull(),
+  day: text('day').notNull(),
+  item: text('item').notNull(),
+  count: integer('count').notNull().default(0),
+}, t => [
+  primaryKey({ columns: [t.ownerHash, t.day, t.item] }),
+  check('noah_link_page_stats_owner_hash', sql`length(${t.ownerHash}) = 64`),
+  check('noah_link_page_stats_day', sql`length(${t.day}) = 10`),
+  check('noah_link_page_stats_item', sql`length(${t.item}) BETWEEN 1 AND 300`),
+  check('noah_link_page_stats_count', sql`${t.count} >= 0`),
+]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.
 export const noahAgentAvailability = sqliteTable('noah_agent_availability', {
