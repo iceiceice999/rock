@@ -305,7 +305,8 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   assert.ok(!deck.text.includes('PACKAGE ROW'), '画面に固定の並びの下に隠れる、一覧の上には置かない');
   await deck.home.click('仕事');
   assert.ok(!deck.home.text().includes('PACKAGE PAGE'), '並びの中で絞った時は出さない');
-  for (const { ui } of [five, four, none, pc, discoverPc, discoverPhone, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET'));
+  // 読むだけの通信しかしない。例外は、ホームを開いた事を数える通信（POST /api/noah/home-signal。人を見分けない数だけ。docs/noah/spec-250-first-look.md の 5 章）。
+  for (const { ui } of [five, four, none, pc, discoverPc, discoverPhone, deck]) assert.ok(ui.calls.every((call) => call.method === 'GET' || call.url === '/api/noah/home-signal'));
 });
 
 void test('ホームの列（スマホの並びの 1 枚）: 真ん中に置く印を付け、読めない・載る物が無い時は、並びから外すよう知らせる', async () => {

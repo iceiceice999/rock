@@ -104,7 +104,8 @@ export function useNoahHowtoCard(): { show: boolean; dismiss: () => void } {
 export default function NoahHowtoCard({ onClose }: { onClose: () => void }) {
   const { t } = useNoahLocale();
   const titleId = useId();
-  return <article className={styles.card} aria-labelledby={titleId} data-noah-howto-card="">
+  // Agent のカードは <article> なので、使い方のカードは <section> にする（一覧の中の <article> を「Agent のカード」として数える所と混ざらないように）。
+  return <section className={styles.card} aria-labelledby={titleId} data-noah-howto-card="">
     <header className={styles.head}>
       <h2 id={titleId}>{t('はじめての方へ')}</h2>
       <button type="button" className={styles.close} aria-label={t('使い方を閉じる')} onClick={onClose}>
@@ -118,5 +119,5 @@ export default function NoahHowtoCard({ onClose }: { onClose: () => void }) {
       </li>)}
     </ol>
     <Link className={styles.more} href="/noah/help" prefetch={false}>{t('使い方を見る')}</Link>
-  </article>;
+  </section>;
 }
