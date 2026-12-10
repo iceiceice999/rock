@@ -6,6 +6,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { ArrowUpRight, AtSign, Camera, CirclePlay, Globe, MessageCircle, MessagesSquare, Music2, NotebookPen, ShoppingBag } from 'lucide-react';
 import { noahLinkPageItems, noahLinkService, noahLinkVia, type NoahLinkService } from '@/lib/noah-link-page';
 import type { NoahLinkPageView } from '@/lib/noah-link-page-view';
@@ -80,17 +81,17 @@ export function NoahLinkPage({ displayName, avatar, handle, bio, order, agents, 
     <ul className={styles.list}>{agentItems.map(({ key, agent }) => {
       const video = profileAgentCharacterVideo(agent);
       return <li key={key}>
-        <a className={styles.agent} href={noahLinkVia(agent.href, handle)} onClick={() => sendHit(handle, key)} data-link-page-item={key}>
+        <Link className={styles.agent} href={noahLinkVia(agent.href, handle)} prefetch={false} onClick={() => sendHit(handle, key)} data-link-page-item={key}>
           <span className={styles.agentArt} aria-hidden="true">
             <NoahPinMotion id={agent.id} name={agent.name} summary={agent.summary} cover={agent.cover} video={video}
-              fallback={<span className={styles.monogram} dir="auto">{[...agent.name.trim()][0] ?? '・'}</span>} />
+              fallback={<span className={styles.monogram} dir="auto">{Array.from(agent.name.trim())[0] ?? '・'}</span>} />
           </span>
           <span className={styles.agentText}>
             <strong dir="auto">{agent.name}</strong>
             {agent.summary && <span dir="auto">{agent.summary}</span>}
           </span>
           <span className={styles.use}>{t('使う')}</span>
-        </a>
+        </Link>
       </li>;
     })}</ul>
   </section>;
@@ -132,10 +133,10 @@ export function NoahLinkPage({ displayName, avatar, handle, bio, order, agents, 
       {order === 'links-first' ? <>{linkSection}{agentSection}</> : <>{agentSection}{linkSection}</>}
       {!agentItems.length && !linkItems.length && <p className={styles.empty}>{t('まだ何も載っていません。')}</p>}
       <footer className={styles.footer}>
-        <a href="/noah">
+        <Link href="/noah" prefetch={false}>
           <Image src="/brand/noah-icon-v2.png" width={20} height={20} alt="" unoptimized />
           {t('Noahで自分のページを作る')}
-        </a>
+        </Link>
       </footer>
     </div>
   </main>;

@@ -34,11 +34,16 @@ export const NOAH_LINK_HANDLE_RESERVED: ReadonlySet<string> = new Set([
 
 export type NoahLinkHandleError = 'short' | 'long' | 'chars' | 'first' | 'reserved';
 
+/** 字の数（コードポイントで数える。「80 字まで」の数え方）。 */
+export function noahLinkTextLength(text: string) {
+  return Array.from(text).length;
+}
+
 /** 名前を確かめる。前後の空白を取り、小文字にする。合えば名前を、合わなければ理由を返す。 */
 export function parseNoahLinkHandle(input: unknown): string | { error: NoahLinkHandleError } {
   if (typeof input !== 'string') return { error: 'chars' };
   const handle = input.trim().toLowerCase();
-  const length = [...handle].length;
+  const length = noahLinkTextLength(handle);
   if (length < NOAH_LINK_HANDLE_MIN) return { error: 'short' };
   if (length > NOAH_LINK_HANDLE_MAX) return { error: 'long' };
   if (!/^[a-z]/.test(handle)) return { error: 'first' };
@@ -60,7 +65,7 @@ export function noahLinkPageSettings(value: unknown): NoahLinkPageSettings | nul
   const record = value as Record<string, unknown>;
   if (Object.keys(record).some(key => !['bio', 'order', 'pinned', 'indexable'].includes(key))) return null;
   const { bio, order, pinned, indexable } = record;
-  if (typeof bio !== 'string' || [...bio].length > NOAH_LINK_BIO_LIMIT || UNSAFE_TEXT.test(bio)) return null;
+  if (typeof bio !== 'string' || noahLinkTextLength(bio) > NOAH_LINK_BIO_LIMIT || UNSAFE_TEXT.test(bio)) return null;
   if (order !== 'agents-first' && order !== 'links-first') return null;
   if (typeof indexable !== 'boolean') return null;
   if (!Array.isArray(pinned) || pinned.length > NOAH_LINK_PINNED_LIMIT) return null;

@@ -39,6 +39,11 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
     }));
   }
 
+  /** 返す状態に、足した Agent の名前と、今も掲載中かを付ける（どの保存の後でも、画面の一覧が消えないように）。 */
+  async function withPinned<T extends { page?: { pinned: string[] } }>(status: T) {
+    return status.page?.pinned.length ? { ...status, pinnedAgents: await pinnedAgents(status.page.pinned) } : status;
+  }
+
   return async (request: Request) => {
     try {
       const owner = await deps.authenticate(request);
@@ -55,8 +60,7 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
         }
         const status = await deps.sharing.status(owner);
         if (query.get('stats') === '1') return json({ stats: deps.readStats ? await deps.readStats(owner, status.handle) : null, ownerScope });
-        const pinned = status.page?.pinned.length ? { pinnedAgents: await pinnedAgents(status.page.pinned) } : {};
-        return json({ ...status, ...pinned, ownerScope });
+        return json({ ...await withPinned(status), ownerScope });
       }
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
       if (request.headers.get('origin') !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site')
@@ -69,10 +73,10 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
       if (!body || !allowed || !Number.isSafeInteger(body.revision) || Object.keys(body).some(key => !allowed.includes(key)))
         return json({ error: '共有設定を確認してください。' }, 400);
       const revision = Number(body.revision);
-      if (body.action === 'unpublish') return json({ ...await deps.sharing.update(owner, revision, null), ownerScope });
+      if (body.action === 'unpublish') return json({ ...await withPinned(await deps.sharing.update(owner, revision, null)), ownerScope });
       if (body.action === 'handle') {
         if (typeof body.handle !== 'string') return json({ error: '共有設定を確認してください。' }, 400);
-        return json({ ...await deps.sharing.claimHandle(owner, revision, body.handle), ownerScope });
+        return json({ ...await withPinned(await deps.sharing.claimHandle(owner, revision, body.handle)), ownerScope });
       }
       if (body.action === 'page') {
         // 画面が直すのは、ひとこと・順番・検索に出すか。足した Agent は「pin」で変える（ここでは今の物を残す）。
@@ -82,7 +86,7 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
         const current = (await deps.sharing.status(owner)).page ?? NOAH_LINK_PAGE_DEFAULTS;
         const page = noahLinkPageSettings({ ...current, ...edit });
         if (!page) return json({ error: 'ページの設定を確認してください。' }, 400);
-        return json({ ...await deps.sharing.updatePage(owner, revision, page), ownerScope });
+        return json({ ...await withPinned(await deps.sharing.updatePage(owner, revision, page)), ownerScope });
       }
       if (body.action === 'pin') {
         const { packageKey, included } = body;
@@ -97,13 +101,12 @@ export function createNoahProfileSharingApi(deps: Dependencies) {
           if (pinned.length >= NOAH_LINK_PINNED_LIMIT) return json({ error: '載せられるAgentは12個までです。' }, 409);
           pinned = [...pinned, packageKey];
         }
-        const saved = await deps.sharing.updatePage(owner, revision, { ...current, pinned });
-        return json({ ...saved, ...(saved.page?.pinned.length ? { pinnedAgents: await pinnedAgents(saved.page.pinned) } : {}), ownerScope });
+        return json({ ...await withPinned(await deps.sharing.updatePage(owner, revision, { ...current, pinned })), ownerScope });
       }
       const profile = await deps.loadProfile(owner);
       if (body.profileRevision !== profile.revision) return json({ error: 'プロフィールが変わりました。読み直してください。' }, 409);
       const card = { displayName: profile.fields.displayName?.trim() ?? '', avatar: profile.avatar };
-      return json({ ...await deps.sharing.update(owner, revision, card), ownerScope });
+      return json({ ...await withPinned(await deps.sharing.update(owner, revision, card)), ownerScope });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: '公開リンクの管理にはサインインが必要です。' }, 401);
