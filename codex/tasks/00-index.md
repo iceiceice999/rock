@@ -241,7 +241,7 @@
 
 | 212 | [212-akira-instant-purchase.md](212-akira-instant-purchase.md) | アキラ決済: 今ある 300 円の買い切り（テスト台帳）の確定と返金を、帳簿に書く。分け前レシート | ✅ [PR #272](https://github.com/iceiceice999/rock/pull/272)（試験 9 件）。画面は同じ CSS の静的な組み立てで 390・1280 px を確かめた |
 
-| 213 | [213-akira-stripe-collection.md](213-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | 未着手 |
+| 213 | [213-akira-stripe-collection.md](213-akira-stripe-collection.md) | アキラ決済: 決済会社（Stripe のテスト環境）の集金。支払い方法の登録・後払い・今すぐ払う・通知・未払い・返金・不審請求 | ✅ [PR #273](https://github.com/iceiceice999/rock/pull/273)（試験 11 件。偽の決済会社）。Stripe のテスト環境での一周は未（鍵が無い。docs/noah/akira-stripe-test-sheet.md） |
 
 | 214 | [214-akira-payout.md](214-akira-payout.md) | アキラ決済: 払い出し（預かり・月 1 回・最低額 3,000 円・外の実費の表示と同意・実費より多い分担を戻す・受取先への送金・運営の振込の記録・突き合わせ）。Noah の払い出しの手数料は 0 円 | 未着手 |
 
