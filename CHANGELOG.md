@@ -1,3 +1,6 @@
+## 2026-12-10
+- Eve のエージェントエンジニアリングの発明案「冷える道（三態と償還）」を、提案として足した（決定ではない。実装も測定もしていない）。道の 1 段ごとに気体（クラウドの大きいモデル）・液体（端末の小さいモデルと段の差分）・固体（LLM なしの決まった処理）の状態を持たせ、Jev の確かめに通り続けた段を下げ、落ちたら戻す。最初に多く払った人へ、後の人の節約から計算枠で返す。既にある研究（Microsoft の 2026-07 の報告ほか）との違い、捨てる条件 4 つ、規約を読む部品での最初の試しを書いた（[提案](docs/eve-cooling-proposal-20261210.md)、[PR #251](https://github.com/iceiceice999/rock/pull/251)）。
+
 ## 2026-12-09
 - Noahの負の読み取りの解像度を上げた: 入口を15に（予定・メールの件名・買った記録・リマインダー・Noahでの結果・画面の時間・健康と家計の要約・自分の投稿・閲覧した頁の題名を追加）、負を10の欄で読む、意味の近さに ruri-v3-30m（int8）を使いカード140枚を前計算（47問で1位の正解35/35。今の照合は29/35）、役割の道を1〜3枚で組み地域で外す、Eveの設計図を7欄で出す（`lib/noah-need-{concepts,sources,embed,frame,route,engine}.ts`・`lib/eve-need-spec.ts`、試験26本を追加。設計 `docs/noah/spec-176-need-resolution.md`、画面とつなぎは task 176。[PR #248](https://github.com/iceiceice999/rock/pull/248)）。
 - Eve の専門家の群れ（eve-swarm）を研究用に試作し、測った。共有の土台（Qwen2.5-0.5B）に分野ごとの差分（LoRA）を付けた専門家を振り分け役が選ぶ形は、大きい1体（1.5B）よりメモリー約半分・速さ約2倍だったが、正答率は届かなかった（3分野の平均 42.3% 対 59.6%）。設計と測定は `docs/eve-swarm-design.md`、書式は `docs/services/eve-swarm.md`、道具は `toolkits/eve-swarm/`、次は task 240。本番にはつないでいない（[PR #249](https://github.com/iceiceice999/rock/pull/249)）。
