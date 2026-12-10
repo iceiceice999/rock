@@ -7,7 +7,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
-  akiraAgentRef, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
+  akiraAgentRef, akiraDisputeLostMoves, akiraDisputeOpenMoves, akiraDisputeWonMoves, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
 } from './noah-akira.ts';
 
@@ -521,6 +521,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
         realm, statement.id, ...ids,
       )),
       stmt("UPDATE noah_akira_statements SET state='paid', paid_at=? WHERE id=? AND state<>'paid'", at, statement.id),
+      // 期限を過ぎて止めた人は、入金を確かめたら、すぐ戻す（13 章）。不審請求で止めた人は、戻さない。
+      stmt(
+        "UPDATE noah_akira_people SET restricted_at=NULL, restricted_reason=NULL, updated_at=? WHERE realm=? AND owner_id=? AND restricted_reason='past_due'",
+        at, realm, statement.owner_id,
+      ),
     ]);
     return { statement: await statementById(statement.id), split };
   }
@@ -683,6 +688,142 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   // ---------------------------------------------------------------------------
+  // 支払い方法・止める・集金の番号・返金・不審請求（task 213）
+  // ---------------------------------------------------------------------------
+
+  async function setPayer(ownerId: string, payerRef: string) {
+    await ensurePerson(ownerId);
+    await run('UPDATE noah_akira_people SET payer_ref=?, updated_at=? WHERE realm=? AND owner_id=? AND (payer_ref IS NULL OR payer_ref=?)', payerRef, now(), realm, ownerId, payerRef);
+    return person(ownerId);
+  }
+
+  /** 決済会社の記録で確かめた支払い方法だけを保存する（戻りの URL の値では保存しない）。 */
+  async function setMethod(ownerId: string, input: { payerRef: string; methodRef: string; label: string; terms: string }) {
+    const changed = await run(
+      `UPDATE noah_akira_people SET method_ref=?, method_label=?, payer_terms=?, payer_agreed_at=?, updated_at=?
+        WHERE realm=? AND owner_id=? AND payer_ref=?`,
+      input.methodRef, input.label.slice(0, 60), input.terms, now(), now(), realm, ownerId, input.payerRef,
+    );
+    return changed === 1;
+  }
+
+  async function clearMethod(ownerId: string) {
+    if (await unpaid(ownerId) > 0) throw new NoahAgentError('まだ払っていない利用があります。支払いの後に、もう一度お試しください。', 409);
+    await run(
+      'UPDATE noah_akira_people SET method_ref=NULL, method_label=NULL, payer_terms=NULL, payer_agreed_at=NULL, updated_at=? WHERE realm=? AND owner_id=?',
+      now(), realm, ownerId,
+    );
+    return person(ownerId);
+  }
+
+  async function restrict(ownerId: string, reason: 'past_due' | 'dispute_lost') {
+    await ensurePerson(ownerId);
+    await run(
+      'UPDATE noah_akira_people SET restricted_at=?, restricted_reason=?, updated_at=? WHERE realm=? AND owner_id=? AND restricted_at IS NULL',
+      now(), reason, now(), realm, ownerId,
+    );
+  }
+
+  async function setCollectionRefs(collectionId: string, refs: { providerRef?: string; sessionRef?: string }) {
+    if (refs.providerRef) await run('UPDATE noah_akira_collections SET provider_ref=? WHERE id=? AND provider_ref IS NULL', refs.providerRef, collectionId);
+    if (refs.sessionRef) await run('UPDATE noah_akira_collections SET session_ref=? WHERE id=? AND session_ref IS NULL', refs.sessionRef, collectionId);
+    return collectionById(collectionId);
+  }
+
+  async function markPastDue(statementId: string) {
+    await run("UPDATE noah_akira_statements SET state='past_due' WHERE id=? AND state='open'", statementId);
+    return statementById(statementId);
+  }
+
+  const runningCollection = (statementId: string) => one<AkiraCollectionRow>(
+    "SELECT * FROM noah_akira_collections WHERE statement_id=? AND state IN ('requested', 'authorized', 'unknown') LIMIT 1", statementId,
+  );
+
+  /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。 */
+  async function dueWork(limit: number) {
+    const unknown = await all<AkiraCollectionRow>(
+      "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
+    );
+    const open = await all<AkiraStatementRow>(
+      "SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant' ORDER BY created_at LIMIT ?",
+      realm, rules.minChargeMinor, limit,
+    );
+    const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
+      `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,
+          (SELECT COUNT(*) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.presence='off_session') AS off_session
+        FROM noah_akira_statements s WHERE s.realm=? AND s.state='past_due' ORDER BY s.created_at LIMIT ?`,
+      realm, limit,
+    );
+    return { unknown, open, pastDue };
+  }
+
+  /** 行を全額返金した取引を書き、行を refunded にする（R20。分け方は入金の時の物。paidRow で、書いた動きと照らす）。 */
+  async function refundLine(lineId: string, actor: string) {
+    const line = await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=? AND realm=?', lineId, realm);
+    if (!line) throw new NoahAgentError('見つかりません。', 404);
+    if (line.state === 'refunded') return { line, duplicate: true };
+    if (line.state !== 'paid') throw new NoahAgentError('この支払いは返金できません。', 409);
+    const paid = await paidRow(line);
+    if (!paid) throw new NoahAgentError('この支払いは返金できません。', 409);
+    const back = akiraRefundMoves({
+      realm, payer: line.owner_id, rail: paid.rail, line: { id: line.id, creatorOwnerId: line.creator_owner_id }, row: paid.row,
+    });
+    await post({ kind: 'refund', reference: `line:${line.id}`, moves: back.moves, totalMinor: back.totalMinor, actor });
+    await run("UPDATE noah_akira_lines SET state='refunded', closed_at=?, close_reason='refund' WHERE id=? AND state='paid'", now(), line.id);
+    return { line: (await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=?', line.id)) ?? line, duplicate: false };
+  }
+
+  /** 返金の前に読む、その行の分け方と、集金の番号。 */
+  async function refundPlan(lineId: string) {
+    const line = await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=? AND realm=?', lineId, realm);
+    if (!line) return null;
+    const paid = line.state === 'paid' || line.state === 'refunded' ? await paidRow(line) : null;
+    const collection = paid ? await one<AkiraCollectionRow>("SELECT * FROM noah_akira_collections WHERE statement_id=? AND state='succeeded'", paid.statement.id) : null;
+    return { line, paid, collection };
+  }
+
+  async function disputeInput(statement: AkiraStatementRow) {
+    const lines = await statementLines(statement.id);
+    const split = await statementSplit(statement, lines);
+    if (!split) throw new NoahAgentError('この明細は、まだ入金になっていません。', 409);
+    const collection = await one<AkiraCollectionRow>("SELECT * FROM noah_akira_collections WHERE statement_id=? AND state='succeeded'", statement.id);
+    return {
+      realm, payer: statement.owner_id, rail: collection?.rail ?? 'stripe_card' as const, statementId: statement.id, split, lineRows: lines,
+      lines: lines.map(line => ({ id: line.id, kind: line.kind, creatorOwnerId: line.creator_owner_id, titleTradeId: line.title_trade_id })),
+    };
+  }
+
+  async function disputeOpened(input: { statementId: string; disputeRef: string; feeMinor: number | null; actor: string }) {
+    const statement = await statementById(input.statementId);
+    if (!statement) throw new NoahAgentError('見つかりません。', 404);
+    const base = await disputeInput(statement);
+    const moves = akiraDisputeOpenMoves({ ...base, feeMinor: input.feeMinor ?? 0 });
+    return post({
+      kind: 'dispute_open', reference: `dispute:${input.disputeRef}`, moves: moves.moves, totalMinor: moves.totalMinor, actor: input.actor,
+      note: input.feeMinor === null ? 'fee_unconfirmed' : '',
+    });
+  }
+
+  async function disputeClosed(input: { statementId: string; disputeRef: string; outcome: 'won' | 'lost'; actor: string }) {
+    const statement = await statementById(input.statementId);
+    if (!statement) throw new NoahAgentError('見つかりません。', 404);
+    const opened = await one<EntryRow>("SELECT * FROM noah_akira_entries WHERE realm=? AND kind='dispute_open' AND reference=? AND state='posted'", realm, `dispute:${input.disputeRef}`);
+    if (!opened) throw new NoahAgentError('不審請求の始まりが、まだ書かれていません。', 409);
+    const base = await disputeInput(statement);
+    if (input.outcome === 'won') {
+      const moves = akiraDisputeWonMoves(base);
+      return post({ kind: 'dispute_won', reference: `dispute:${input.disputeRef}`, moves: moves.moves, totalMinor: moves.totalMinor, actor: input.actor });
+    }
+    const moves = akiraDisputeLostMoves(base);
+    const entry = moves.moves.length
+      ? await post({ kind: 'dispute_lost', reference: `dispute:${input.disputeRef}`, moves: moves.moves, totalMinor: moves.totalMinor, actor: input.actor })
+      : null;
+    await run("UPDATE noah_akira_lines SET state='refunded', closed_at=?, close_reason='dispute_lost' WHERE statement_id=? AND realm=? AND state='paid'", now(), statement.id, realm);
+    await restrict(statement.owner_id, 'dispute_lost');
+    return entry;
+  }
+
+  // ---------------------------------------------------------------------------
   // その場の買い物（task 212）。注文の結果を、決まった後に書くだけ。
   // ---------------------------------------------------------------------------
 
@@ -761,15 +902,9 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (!line) return { ok: false as const, reason: 'no_line' };
     if (line.state === 'refunded') return { ok: true as const, line, duplicate: true };
     if (line.state !== 'paid') return { ok: false as const, reason: 'not_paid' };
-    const paid = await paidRow(line);
-    if (!paid) return { ok: false as const, reason: 'no_split' };
-    const back = akiraRefundMoves({
-      realm, payer: line.owner_id, rail: paid.rail,
-      line: { id: line.id, creatorOwnerId: line.creator_owner_id }, row: paid.row,
-    });
-    await post({ kind: 'refund', reference: `line:${line.id}`, moves: back.moves, totalMinor: back.totalMinor, actor: input.actor });
-    await run("UPDATE noah_akira_lines SET state='refunded', closed_at=?, close_reason='refund' WHERE id=? AND state='paid'", now(), line.id);
-    return { ok: true as const, line: (await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=?', line.id)) ?? line, duplicate: false };
+    if (!(await paidRow(line))) return { ok: false as const, reason: 'no_split' };
+    const result = await refundLine(line.id, input.actor);
+    return { ok: true as const, line: result.line, duplicate: result.duplicate };
   }
 
   /** その注文の分け前レシート（買った人は payer、作者は creator）。行が無い・入金になっていない時は null。 */
@@ -1030,6 +1165,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     ready, person, saveSettings, balance, unpaid, usageOf, post, addLine, formStatement, payByBalance,
     startCollection, settleCollection, simulateCollection, voidStatement, closeMonth, adjust, audit,
     purchasePaid, purchaseRefunded, purchaseReceipt,
+    setPayer, setMethod, clearMethod, restrict, setCollectionRefs, markPastDue, runningCollection, dueWork,
+    refundLine, refundPlan, disputeOpened, disputeClosed,
     listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,
     userStatement, sales, userView,
   };

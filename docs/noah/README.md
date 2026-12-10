@@ -35,6 +35,8 @@
 
 [アキラ決済の設計書（2026-12-05）](akira-payment-design.md)は、Noah のお金の入口・帳簿・出口の設計。円で買うコインを作らない理由、今ある 8 本のお金の道、場面ごとのお金の流れ（買い切り・後払い・相殺・払い出し・返金・不審請求・名義の売り買い）、帳簿の口と動き、整数の式、規則 R1〜R34、決済会社とのつなぎ、設定と数字、Jev の合格条件 J1〜J18、本人が決めた事とまだ待っている事をまとめる。2026-12-06 に、本人の決定を入れて直した。表の下書きは[contracts/noah-akira-v1.sql](../contracts/noah-akira-v1.sql)（移行には入れていない）、計算の見本は[contracts/noah-akira-v1.vectors.json](../contracts/noah-akira-v1.vectors.json)、1 枚の仕様は[services/noah-akira-payment.md](../services/noah-akira-payment.md)。元になった下書きは[お金の 3 つの働きを、3 つの入れ物に分ける](drafts/money-three-vessels-20261205.md)（決定ではない）。本物のお金は動かない。
 
+[アキラ決済: Stripe のテスト環境で確かめる紙（2026-12-11）](akira-stripe-test-sheet.md)は、後払いの集金を、テスト環境で一周する手順（task 213）。鍵の値は書かない。
+
 [Codex への指示書 — アキラ決済（2026-12-05）](akira-payment-codex-playbook-20261205.md)は、アキラ決済を Codex が作るための文書。本人が決めた事の表、必ず守る決まり G1〜G17、迷った時の決め方、止まる条件、作業の順番（task 210〜220）、1 枚の作業票の進め方、報告の型、自分を点検する問い、人の手が要る事をまとめる。
 
 [作業票 210｜アキラ決済の帳簿の中核](../../codex/tasks/210-akira-ledger-core.md)の実装は[帳簿の計算](../../lib/noah-akira.ts)と[設定の読み取り](../../lib/noah-akira-config.ts)。[試験](../../tests/noah-akira.test.mjs)で決めた値25項目、計算の見本28件、固定シードの2,000通りを確認する。

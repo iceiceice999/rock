@@ -2,6 +2,19 @@ import { env } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config';
 import { noahReviewerAccess } from './noah-reviewer';
+import { createNoahAkiraCollect } from './noah-akira-collect';
+import { createNoahAkiraStore } from './noah-akira-store';
+import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe';
+import type { AkiraRealm } from './noah-akira';
+
+/** 決済会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。 */
+function stripeFor(config: Record<string, string | undefined>, realm: AkiraRealm) {
+  try {
+    return akiraStripe(readAkiraStripeConfig(config, realm));
+  } catch {
+    return null;
+  }
+}
 
 /**
  * アキラ決済の入口の依存（task 211）。環境変数を読むのは、この file だけ。
@@ -9,11 +22,31 @@ import { noahReviewerAccess } from './noah-reviewer';
  */
 export function noahAkiraDependencies() {
   const config = env as unknown as Record<string, string | undefined>;
+  const flags = parseAkiraFlags(config);
   return {
     db: database(),
     now: Date.now,
     rules: parseAkiraRules(config.NOAH_AKIRA_RULES),
-    flags: parseAkiraFlags(config),
+    flags,
+    stripe: stripeFor(config, flags.realm),
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
+  };
+}
+
+/** 通知の入口の依存（task 213）。開いていない・鍵が無い時は、署名を確かめた後に何もしない。 */
+export function noahAkiraWebhookDependencies() {
+  const config = env as unknown as Record<string, string | undefined>;
+  const flags = parseAkiraFlags(config);
+  const rules = parseAkiraRules(config.NOAH_AKIRA_RULES);
+  const secret = config.NOAH_AKIRA_STRIPE_WEBHOOK_SECRET;
+  return {
+    secret: typeof secret === 'string' && /^whsec_[A-Za-z0-9]+$/u.test(secret) ? secret : null,
+    collect: () => {
+      if (!flags.open || rules.invalid) return null;
+      const stripe = stripeFor(config, flags.realm);
+      if (!stripe) return null;
+      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm });
+      return createNoahAkiraCollect(store, stripe, Date.now);
+    },
   };
 }

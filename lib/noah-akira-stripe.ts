@@ -1,0 +1,242 @@
+/**
+ * アキラ決済と決済会社（Stripe）の通信だけ（task 213）。設計: docs/noah/akira-payment-design.md の 8 章。
+ * - 全部の書き込みに、冪等キーを付ける（R18）。答えは、番号の形・livemode・額・通貨を確かめてから返す。
+ * - 鍵は realm と同じ種類だけ（test は sk_test_/rk_test_、live は sk_live_/rk_live_）。live の realm は、
+ *   NOAH_AKIRA_LIVE=approved の時だけ作られる（lib/noah-akira-config.ts の parseAkiraFlags）。
+ * - 名前・メール・本人の ID・カードの番号を送らない・返さない・保存しない（R19）。決済会社の文を返さない。
+ */
+import { stripeRequest } from '../shared/stripe.mjs';
+import { SkyPaymentError } from './sky-payment-error.ts';
+import type { AkiraRealm } from './noah-akira.ts';
+
+export const AKIRA_STRIPE_API_VERSION = '2026-08-26.dahlia';
+const PROVIDER_ERROR = '決済サービスとの通信に失敗しました。時間をおいてもう一度お試しください。';
+const CONFIG_ERROR = '決済の接続設定が完了していません。';
+
+export type AkiraStripeConfig = { secretKey: string; realm: AkiraRealm; origin: string };
+
+type Json = Record<string, unknown>;
+
+function bad(): never {
+  throw new SkyPaymentError(PROVIDER_ERROR, 502);
+}
+
+function idOf(value: unknown, prefix: string): string {
+  const id = typeof value === 'string' ? value : value && typeof value === 'object' ? (value as Json).id : null;
+  if (typeof id !== 'string' || !id.startsWith(prefix) || id.length > 255 || !/^[A-Za-z0-9_]+$/u.test(id)) bad();
+  return id;
+}
+
+function optionalId(value: unknown, prefix: string): string | null {
+  return value === null || value === undefined ? null : idOf(value, prefix);
+}
+
+function object(value: unknown): Json | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Json : null;
+}
+
+const FAILURES = new Set(['authentication_required', 'card_declined', 'expired_card']);
+
+/** 決めた印だけを返す（決済会社の文を保存しない）。 */
+export function akiraFailureCode(intent: Json): string {
+  const error = object(intent.last_payment_error);
+  const code = typeof error?.code === 'string' ? error.code : typeof error?.decline_code === 'string' ? error.decline_code : '';
+  if (intent.status === 'requires_action') return 'authentication_required';
+  return FAILURES.has(code) ? code : 'other';
+}
+
+export function readAkiraStripeConfig(env: Record<string, unknown>, realm: AkiraRealm): AkiraStripeConfig {
+  const secretKey = env.SKY_STRIPE_SECRET_KEY;
+  const origin = env.SKY_PAYMENT_ORIGIN;
+  if (typeof secretKey !== 'string' || typeof origin !== 'string') throw new SkyPaymentError(CONFIG_ERROR, 503);
+  return { secretKey, realm, origin };
+}
+
+export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = fetch) {
+  if (!new RegExp(`^(?:sk|rk)_${config.realm}_[A-Za-z0-9]+$`, 'u').test(config.secretKey)) throw new SkyPaymentError(CONFIG_ERROR, 503);
+  let origin: string;
+  try {
+    const url = new URL(config.origin);
+    if (url.protocol !== 'https:' && !/^(?:localhost|127\.0\.0\.1)$/u.test(url.hostname)) throw new Error();
+    origin = url.origin;
+  } catch {
+    throw new SkyPaymentError(CONFIG_ERROR, 503);
+  }
+  const live = config.realm === 'live';
+
+  async function call(path: string, method: 'GET' | 'POST', parameters: Json = {}, idempotencyKey?: string): Promise<Json> {
+    try {
+      return await stripeRequest({
+        path, method, secretKey: config.secretKey, apiVersion: AKIRA_STRIPE_API_VERSION, parameters,
+        ...(idempotencyKey ? { idempotencyKey } : {}), fetchImpl: fetcher,
+      }) as Json;
+    } catch {
+      return bad();
+    }
+  }
+
+  function checkLive(value: Json) {
+    if (value.livemode !== live) bad();
+  }
+
+  function checkoutUrl(value: unknown) {
+    if (typeof value !== 'string') bad();
+    let url: URL;
+    try { url = new URL(value); } catch { return bad(); }
+    if (url.protocol !== 'https:' || url.hostname !== 'checkout.stripe.com' || url.username || url.password) bad();
+    return url.href;
+  }
+
+  function returnUrl(path: string) {
+    if (!path.startsWith('/') || path.startsWith('//')) throw new SkyPaymentError('戻り先を確かめてください。', 400);
+    return new URL(path, origin).href;
+  }
+
+  function metadataOf(value: Json) {
+    const metadata = object(value.metadata) ?? {};
+    const statementId = typeof metadata.akira_statement === 'string' ? metadata.akira_statement : null;
+    const realm = metadata.akira_realm === 'test' || metadata.akira_realm === 'live' ? metadata.akira_realm : null;
+    const attempt = typeof metadata.akira_attempt === 'string' && /^\d{1,2}$/u.test(metadata.akira_attempt) ? Number(metadata.akira_attempt) : null;
+    return { statementId, realm, attempt };
+  }
+
+  function paymentOf(intent: Json) {
+    idOf(intent.id, 'pi_');
+    checkLive(intent);
+    if (intent.currency !== 'jpy') bad();
+    const amountMinor = intent.amount;
+    if (typeof amountMinor !== 'number' || !Number.isSafeInteger(amountMinor)) bad();
+    const charge = object(intent.latest_charge);
+    const balance = object(charge?.balance_transaction);
+    const fee = balance?.fee;
+    const refunded = charge?.amount_refunded;
+    const meta = metadataOf(intent);
+    return {
+      id: intent.id as string,
+      status: typeof intent.status === 'string' ? intent.status : 'unknown',
+      amountMinor,
+      receivedMinor: typeof intent.amount_received === 'number' ? intent.amount_received : 0,
+      currency: 'jpy' as const,
+      livemode: intent.livemode as boolean,
+      statementId: meta.statementId,
+      realm: meta.realm,
+      attempt: meta.attempt,
+      feeMinor: typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0 ? fee : null,
+      refundedMinor: typeof refunded === 'number' ? refunded : 0,
+      disputed: charge?.disputed === true,
+      chargeRef: charge ? optionalId(charge.id, 'ch_') : null,
+      failure: ['requires_payment_method', 'requires_action', 'canceled'].includes(intent.status as string) ? akiraFailureCode(intent) : null,
+    };
+  }
+
+  return {
+    realm: config.realm,
+
+    async ensureCustomer(ownerScope: string) {
+      const customer = await call('/v1/customers', 'POST', { metadata: { akira_owner: ownerScope } }, `akira-customer:${config.realm}:${ownerScope}`);
+      checkLive(customer);
+      return idOf(customer.id, 'cus_');
+    },
+
+    async setupCheckout(input: { customer: string; ownerScope: string; round: number; returnTo: string }) {
+      const session = await call('/v1/checkout/sessions', 'POST', {
+        mode: 'setup', customer: idOf(input.customer, 'cus_'), currency: 'jpy', 'payment_method_types[0]': 'card', locale: 'ja',
+        metadata: { akira_purpose: 'method' },
+        success_url: returnUrl(input.returnTo), cancel_url: returnUrl(input.returnTo),
+      }, `akira-setup:${config.realm}:${input.ownerScope}:${input.round}`);
+      checkLive(session);
+      return { sessionRef: idOf(session.id, 'cs_'), url: checkoutUrl(session.url) };
+    },
+
+    async readSetup(sessionId: string) {
+      const session = await call(`/v1/checkout/sessions/${idOf(sessionId, 'cs_')}`, 'GET', { 'expand[0]': 'setup_intent.payment_method' });
+      checkLive(session);
+      const intent = object(session.setup_intent);
+      const method = object(intent?.payment_method);
+      const card = object(method?.card);
+      const complete = session.status === 'complete' && intent?.status === 'succeeded' && !!method;
+      const brand = typeof card?.brand === 'string' ? card.brand.replace(/^./u, letter => letter.toUpperCase()).slice(0, 20) : 'Card';
+      const last4 = typeof card?.last4 === 'string' && /^\d{4}$/u.test(card.last4) ? card.last4 : '';
+      return {
+        complete,
+        customer: optionalId(session.customer, 'cus_'),
+        methodRef: complete ? idOf(method!.id, 'pm_') : null,
+        label: complete ? `${brand} ${last4}`.trim() : null,
+      };
+    },
+
+    async createPayment(input: { statementId: string; attempt: number; amountMinor: number; customer: string; methodRef: string }) {
+      const intent = await call('/v1/payment_intents', 'POST', {
+        amount: input.amountMinor, currency: 'jpy', customer: idOf(input.customer, 'cus_'), payment_method: idOf(input.methodRef, 'pm_'),
+        confirm: false, metadata: { akira_statement: input.statementId, akira_realm: config.realm, akira_attempt: String(input.attempt) },
+      }, `akira-collect:${input.statementId}:${input.attempt}`);
+      const payment = paymentOf(intent);
+      if (payment.amountMinor !== input.amountMinor || payment.statementId !== input.statementId) bad();
+      return payment.id;
+    },
+
+    async confirmOffSession(input: { paymentRef: string; statementId: string; attempt: number }) {
+      await call(`/v1/payment_intents/${idOf(input.paymentRef, 'pi_')}/confirm`, 'POST', { off_session: true }, `akira-confirm:${input.statementId}:${input.attempt}`);
+    },
+
+    async payCheckout(input: { statementId: string; attempt: number; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string }) {
+      const session = await call('/v1/checkout/sessions', 'POST', {
+        mode: 'payment', ...(input.customer ? { customer: idOf(input.customer, 'cus_') } : {}), locale: 'ja',
+        client_reference_id: input.statementId,
+        line_items: [{ quantity: 1, price_data: { currency: 'jpy', unit_amount: input.amountMinor, product_data: { name: input.label.slice(0, 120) } } }],
+        payment_intent_data: {
+          metadata: { akira_statement: input.statementId, akira_realm: config.realm, akira_attempt: String(input.attempt) },
+          ...(input.save ? { setup_future_usage: 'off_session' } : {}),
+        },
+        success_url: returnUrl(input.returnTo), cancel_url: returnUrl(input.returnTo),
+      }, `akira-checkout:${input.statementId}:${input.attempt}`);
+      checkLive(session);
+      return { sessionRef: idOf(session.id, 'cs_'), url: checkoutUrl(session.url) };
+    },
+
+    async readPayment(paymentRef: string) {
+      return paymentOf(await call(`/v1/payment_intents/${idOf(paymentRef, 'pi_')}`, 'GET', { 'expand[0]': 'latest_charge.balance_transaction' }));
+    },
+
+    async readCheckout(sessionId: string) {
+      const session = await call(`/v1/checkout/sessions/${idOf(sessionId, 'cs_')}`, 'GET', { 'expand[0]': 'payment_intent' });
+      checkLive(session);
+      const intent = object(session.payment_intent);
+      return {
+        status: typeof session.status === 'string' ? session.status : 'unknown',
+        paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(session.payment_intent, 'pi_'),
+        statementId: typeof session.client_reference_id === 'string' ? session.client_reference_id : null,
+      };
+    },
+
+    async refund(input: { lineId: string; paymentRef: string; amountMinor: number }) {
+      const refund = await call('/v1/refunds', 'POST', { payment_intent: idOf(input.paymentRef, 'pi_'), amount: input.amountMinor }, `akira-refund:${input.lineId}`);
+      idOf(refund.id, 're_');
+      if (refund.amount !== input.amountMinor || refund.currency !== 'jpy') bad();
+      return { refundRef: refund.id as string, status: typeof refund.status === 'string' ? refund.status : 'unknown' };
+    },
+
+    /** 不審請求を番号で読み直す。手数料は balance_transactions の fee の合計（読めなければ null）。 */
+    async readDispute(disputeId: string) {
+      const dispute = await call(`/v1/disputes/${idOf(disputeId, 'dp_')}`, 'GET', { 'expand[0]': 'payment_intent' });
+      checkLive(dispute);
+      const transactions = Array.isArray(dispute.balance_transactions) ? dispute.balance_transactions : null;
+      let feeMinor: number | null = null;
+      if (transactions && transactions.length) {
+        const fees = transactions.map(item => object(item)?.fee);
+        if (fees.every(fee => typeof fee === 'number' && Number.isSafeInteger(fee) && fee >= 0)) feeMinor = (fees as number[]).reduce((a, b) => a + b, 0);
+      }
+      const intent = object(dispute.payment_intent);
+      return {
+        id: dispute.id as string,
+        status: typeof dispute.status === 'string' ? dispute.status : 'unknown',
+        amountMinor: typeof dispute.amount === 'number' ? dispute.amount : null,
+        paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(dispute.payment_intent, 'pi_'),
+        statementId: intent ? metadataOf(intent).statementId : null,
+        feeMinor,
+      };
+    },
+  };
+}
+
+export type AkiraStripe = ReturnType<typeof akiraStripe>;
