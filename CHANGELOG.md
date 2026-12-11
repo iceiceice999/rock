@@ -1,3 +1,6 @@
+## 2026-12-12
+- Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
+
 ## 2026-12-11
 - Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・Pain・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口とPainは実際の本人の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、Pain は本人選択後の no-match／「どれも違う」だけで案内し、候補・戻る・コピーを保つ。SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。
 - Noah の iPhone 入口 P を実装し、PR #303 を提出した（`NoahControl` の `OpenIntent` はアプリ内の押している間だけ話す入口、端末内 `evePainPlan`、Live Activity の行状態/4KB制限・更新・終了、URLと題名だけのShare Extension）。音声はファイルへ書かず、書き起こしは押している間のプロセス・メモリにだけ置き、端末内の道を作った直後に消す。許可待ちが離上後に返る古い押下を捨て、端末内認識が使えない時は同じ節の文字入力から本人が端末内計画を実行できる。共有候補は、本人が共有シートで既存の「Noah に送る」Shortcutを選んだ時だけtask 234の鍵つき受け口へ渡す（アプリは鍵・Cookieを保存せず、自動POSTせず、リンクをクエリに入れない）。既存のSafari・Text AutoFillは変えていない。XcodeGenとControl/Share/Appの署名なしSimulator build、Swift状態/共有試験は成功。実機・署名・APNs・公開は未確認・未実施（main反映前）。

@@ -3779,6 +3779,25 @@ export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
   calls: integer('calls').notNull().default(0),
 }, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
 
+// X いいね係（task 230 / S）。購読は本人の追加同意で作り、本文はジョブ処理中だけ扱う。
+export const noahXLikeSubscriptions = sqliteTable('noah_x_like_subscriptions', {
+  ownerId: text('owner_id').primaryKey().notNull(), xUserId: text('x_user_id').notNull(), subscriptionId: text('subscription_id').notNull(),
+  consentedAt: integer('consented_at').notNull(), lastEventAt: integer('last_event_at').notNull().default(0), lastBackfillAt: integer('last_backfill_at').notNull().default(0),
+  backfillDay: text('backfill_day').notNull().default(''), backfillCount: integer('backfill_count').notNull().default(0), status: text('status').notNull().default('active'),
+  errorCode: text('error_code'), revision: integer('revision').notNull().default(1),
+}, t => [index('noah_x_like_subscriptions_event').on(t.status, t.lastEventAt),
+  check('noah_x_like_subscriptions_status', sql`${t.status} IN ('active','revoked','error')`),
+  check('noah_x_like_subscriptions_backfill', sql`${t.backfillCount} BETWEEN 0 AND 3`)]);
+export const noahXLikeJobs = sqliteTable('noah_x_like_jobs', {
+  id: text('id').primaryKey().notNull(), ownerId: text('owner_id').notNull(), likeId: text('like_id').notNull(), postId: text('post_id').notNull(), postUrl: text('post_url').notNull().default(''),
+  likedAt: integer('liked_at').notNull(), readAt: integer('read_at'), understanding: text('understanding').notNull().default(''), route: text('route').notNull().default('wish'), routeReason: text('route_reason').notNull().default(''),
+  status: text('status').notNull().default('received'), resultRef: text('result_ref'), xCostMicroUsd: integer('x_cost_micro_usd').notNull().default(0), modelTokens: integer('model_tokens').notNull().default(0),
+  errorCode: text('error_code'), createdAt: integer('created_at').notNull(), updatedAt: integer('updated_at').notNull(),
+}, t => [uniqueIndex('noah_x_like_jobs_owner_post').on(t.ownerId, t.postId), index('noah_x_like_jobs_owner_created').on(t.ownerId, t.createdAt, t.id), index('noah_x_like_jobs_status').on(t.status, t.updatedAt, t.id),
+  check('noah_x_like_jobs_route', sql`${t.route} IN ('ingest','work','wish')`),
+  check('noah_x_like_jobs_status', sql`${t.status} IN ('received','read','routed','running','done','failed','skipped')`),
+  check('noah_x_like_jobs_costs', sql`${t.xCostMicroUsd} >= 0 AND ${t.modelTokens} >= 0`)]);
+
 // スマホ共有の受け取り箱（task 234）。DDL は drizzle/0077_noah_inbox.sql。
 // 写真本体は R2、ここには本人の箱の参照と、写真から読んだ資料だけを置く。ショートカットの鍵はハッシュだけ。
 export const noahInboxItems = sqliteTable('noah_inbox_items', {
