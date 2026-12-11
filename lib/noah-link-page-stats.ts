@@ -1,5 +1,5 @@
 /**
- * リンクのページの数（task 233 の手順 5）。表は drizzle/0072_noah_link_page_stats.sql の noah_link_page_stats。
+ * リンクのページの数（task 233 の手順 5）。表は drizzle/0075_noah_link_page_stats.sql の noah_link_page_stats。
  * 保存するのは owner_hash・day・item・count だけ。IP・Cookie・User-Agent・Referer は、受け取っても保存しない。
  * 表がまだ無い時（本番で移行を当てる前）は、数えずに静かに戻る。頁の表示は、この表に頼らない。
  */

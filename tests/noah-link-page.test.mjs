@@ -310,7 +310,7 @@ void test('数える口: 保存した行には owner_hash・day・item・count �
   assert.equal(row.day, '2026-12-11');
   const everything = JSON.stringify(sqlite.prepare('SELECT * FROM noah_link_page_stats').all()) + JSON.stringify(sqlite.prepare('SELECT * FROM sky_remote_ai_rate_limits').all());
   for (const secret of ['203.0.113.9', 'session=secret', 'Instagram', 'instagram.com', 'Mozilla']) assert.ok(!everything.includes(secret), secret);
-  const columns = sqlite.prepare('PRAGMA table_info(noah_link_page_stats)').all().map(column => column.name).sort();
+  const columns = sqlite.prepare('PRAGMA table_info(noah_link_page_stats)').all().map(column => String(column.name)).sort((a, b) => a.localeCompare(b));
   assert.deepEqual(columns, ['count', 'day', 'item', 'owner_hash']);
 });
 
