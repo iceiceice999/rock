@@ -84,8 +84,12 @@ export function createNoahPointMarketApi(deps: {
     const market = await sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, month).first<Market>();
     if (market) return market;
     if (at >= closes - CLOSE_BUFFER) return null;
-    const previous = await finishedPeople(agent, akiraMonthStart(current) - 30 * DAY, akiraMonthStart(current));
-    if (!previous || previous.n < MIN_PEOPLE) return null;
+    const hasMarket = await sql('SELECT 1 FROM noah_point_markets WHERE agent_ref=? LIMIT 1', agent).first();
+    const monthStart = akiraMonthStart(current);
+    const previous = hasMarket
+      ? await finishedPeople(agent, monthStart - 30 * DAY, monthStart)
+      : await finishedPeople(agent, 0, at);
+    if (!previous || previous.n < (hasMarket ? MIN_PEOPLE : 1)) return null;
     await sql(`INSERT INTO noah_point_markets(agent_ref,month,opens_at,closes_at,resolves_at) VALUES(?,?,?,?,?)
       ON CONFLICT(agent_ref,month) DO NOTHING`, agent, month, at, closes, akiraMonthStart(monthAfter(month))).run();
     return sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, month).first<Market>();

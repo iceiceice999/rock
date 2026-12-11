@@ -65,7 +65,7 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
     {expanded && <>
       <p className={styles.muted}>無料ポイントで参加できます。ポイントの購入・換金・譲渡はできません。</p>
       {view && view.availableMilli !== null && <p>使えるポイント {points.format(view.availableMilli / 1000)}</p>}
-      {view && view.markets.length === 0 && <p>このAgentの市場はまだありません。直近の実績で、仕事を完了した利用者が20人以上の掲載Agentに市場が開きます。</p>}
+      {view && view.markets.length === 0 && <p>このAgentで売買できる市場はまだありません。初回は、仕事を完了した利用者が1人以上いる掲載Agentに市場が開きます。</p>}
       {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
         <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
         <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>

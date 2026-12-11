@@ -10,7 +10,7 @@ const agent = 'agent.one';
 const base = 'https://noah.test';
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-function setup(t) {
+function setup(t, initialPeople = 20) {
   const f = akiraFixture(t);
   const migration = readFileSync(new URL('../drizzle/0081_noah_point_market.sql', import.meta.url), 'utf8');
   f.sql.exec(migration);
@@ -26,15 +26,15 @@ function setup(t) {
     CREATE TABLE work_jobs(id TEXT PRIMARY KEY, user_id TEXT);
     INSERT INTO noah_intake_families VALUES ('agent.one',1,NULL,NULL,'creator');
   `);
-  function giveEvidence(at, prefix) {
-    for (let i = 0; i < 20; i++) {
+  function giveEvidence(at, prefix, count = 20) {
+    for (let i = 0; i < count; i++) {
       const key = prefix + i;
       f.sql.prepare('INSERT INTO noah_connections VALUES (?,?,?)').run(key,key,agent);
       f.sql.prepare('INSERT INTO noah_asks VALUES (?,?,?,?,?)').run(key,key,key,'succeeded',at);
       f.sql.prepare('INSERT INTO work_jobs VALUES (?,?)').run(key,key);
     }
   }
-  giveEvidence(Date.UTC(2026,10,20),'previous');
+  giveEvidence(Date.UTC(2026,10,20),'previous',initialPeople);
   let at = Date.UTC(2026,11,12);
   function advance(next) { at = next; }
   async function call(owner, order, line = owner) {
@@ -87,4 +87,18 @@ void test('authors cannot trade, an eSIM order cannot fund two accounts, and ord
   assert.equal((await s.call('fan2',order(fresh,3,10),'line-a')).status,409);
   s.advance(fresh.closesAt);
   assert.equal((await s.call('fan1',order(fresh,4,3),'line-a')).status,409);
+});
+
+void test('an Agent needs one real completion to open its first market and twenty for another', async (t) => {
+  const s = setup(t, 0);
+  assert.deepEqual((await s.call(null)).body.markets, []);
+  s.giveEvidence(Date.UTC(2026,11,10), 'first-job', 1);
+  const first = (await s.call(null)).body.markets;
+  assert.equal(first.length, 1);
+  assert.equal(first[0].month, '2027-01');
+  assert.equal(first[0].threshold, 20);
+  s.advance(Date.UTC(2027,0,10));
+  assert.deepEqual((await s.call(null)).body.markets.map((item) => item.month), ['2027-01']);
+  s.giveEvidence(Date.UTC(2026,11,20), 'monthly-jobs', 19);
+  assert.deepEqual((await s.call(null)).body.markets.map((item) => item.month), ['2027-02', '2027-01']);
 });
