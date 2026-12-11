@@ -1,0 +1,156 @@
+import { looksLikeNoahSecret, sha256Hex } from './noah-connect-requirements.ts';
+import { NoahAgentError } from './noah-agent-upload.ts';
+
+export const NOAH_INBOX_MAX_ITEMS = 500;
+export const NOAH_INBOX_MAX_TEXT = 1_000;
+export const NOAH_INBOX_MAX_KEYS = 3;
+export const NOAH_INBOX_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+export type NoahInboxSource = 'paste' | 'share' | 'shortcut' | `sns:${string}`;
+export type NoahInboxState = 'new' | 'kept' | 'done';
+export type NoahInboxItem = {
+  id: string;
+  createdAt: number;
+  revision: number;
+  source: NoahInboxSource;
+  url: string;
+  title: string;
+  note: string;
+  host: string;
+  image: boolean;
+  imageText: string;
+  state: NoahInboxState;
+};
+
+export type NoahInboxParsedInput = Omit<NoahInboxItem, 'id' | 'createdAt' | 'revision'>;
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"'`]+/iu;
+const URL_IN_TEXT_ALL = /https?:\/\/[^\s<>"'`]+/giu;
+const SCHEME_IN_TEXT = /(?:javascript|data|file):/iu;
+const TRACKING_PARAMS = /^(?:utm_[^=]*|igsh|igshid|fbclid|gclid|si)$/iu;
+
+function clean(value: unknown, max: number): string {
+  if (typeof value !== 'string') return '';
+  return Array.from(value)
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code >= 32 || code === 9 || code === 10 || code === 13;
+    })
+    .join('')
+    .slice(0, max)
+    .trim();
+}
+
+function trimUrlPunctuation(value: string): string {
+  return value.replace(/[),.!?:;\]}]+$/u, '');
+}
+
+function normalizedUrl(value: string): { url: string; host: string } {
+  if (!value) return { url: '', host: '' };
+  if (Array.from(value).length > 2_000) throw new NoahAgentError('リンクが長すぎます。');
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new NoahAgentError('リンクの形を確認してください。');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new NoahAgentError('http または https のリンクだけ送れます。');
+  }
+  if (!parsed.hostname || parsed.username || parsed.password) {
+    throw new NoahAgentError('リンクの形を確認してください。');
+  }
+  for (const key of Array.from(parsed.searchParams.keys())) {
+    if (TRACKING_PARAMS.test(key)) parsed.searchParams.delete(key);
+  }
+  if (Array.from(parsed.href).length > 2_000) throw new NoahAgentError('リンクが長すぎます。');
+  return { url: parsed.href, host: parsed.hostname.toLowerCase().replace(/\.$/u, '') };
+}
+
+/** 通信・保存をせず、共有された値を受け取り箱へ保存できる形に整える。 */
+export function parseNoahInboxInput(input: { url?: unknown; title?: unknown; text?: unknown }): NoahInboxParsedInput {
+  const suppliedUrl = clean(input?.url, 2_001);
+  const suppliedText = clean(input?.text, 2_000);
+  if (SCHEME_IN_TEXT.test(suppliedUrl) || (!suppliedUrl && SCHEME_IN_TEXT.test(suppliedText))) {
+    throw new NoahAgentError('安全でないリンクは送れません。');
+  }
+
+  let urlText = suppliedUrl;
+  let noteText = suppliedText;
+  if (!urlText) {
+    const found = URL_IN_TEXT.exec(suppliedText);
+    if (found) {
+      urlText = trimUrlPunctuation(found[0]);
+      noteText = `${suppliedText.slice(0, found.index)} ${suppliedText.slice(found.index + found[0].length)}`.trim();
+    }
+  }
+  const { url, host } = normalizedUrl(urlText);
+  const title = clean(input?.title, 120);
+  const note = clean(noteText, 2_000).replace(/[ \t]{2,}/gu, ' ');
+  if (looksLikeNoahSecret(note)) throw new NoahAgentError('鍵やパスワードのような文字列は送れません。');
+  if (!url && !title && !note) throw new NoahAgentError('リンク・題・文のどれかを入れてください。');
+  return { source: 'paste', url, title, note, host, image: false, imageText: '', state: 'new' };
+}
+
+function cut(value: string, max: number): string {
+  return Array.from(value).slice(0, max).join('');
+}
+
+function noRawUrl(value: string): string {
+  return value.replace(URL_IN_TEXT_ALL, '[リンク]').replace(/\bwww\.[^\s<>"'`]+/giu, '[リンク]');
+}
+
+/** 選んだ物を Eve/困りごとの入口へ渡す文。元の URL は意図的に含めない。 */
+export function noahInboxText(items: readonly Pick<NoahInboxItem, 'title' | 'note' | 'imageText' | 'host'>[]): string {
+  if (items.length > 10) throw new NoahAgentError('一度に選べるのは 10 件までです。');
+  if (!items.length) return '';
+  const lines = items.map((item, index) => {
+    const title = noRawUrl(clean(item.title, 120));
+    const note = noRawUrl(clean(item.note, 2_000));
+    const imageText = noRawUrl(clean(item.imageText, 2_000));
+    const host = clean(item.host, 255);
+    return [`${index + 1}. ${title || host || '受け取った物'}`, note, imageText ? `写真から読んだ文: ${imageText}` : '', host ? `サイト: ${host}` : '']
+      .filter(Boolean)
+      .join('\n');
+  });
+  const full = lines.join('\n\n');
+  if (Array.from(full).length <= NOAH_INBOX_MAX_TEXT) return full;
+  // まず各カードを同じ比率で縮め、見出しとサイト名はできるだけ残す。
+  const budget = Math.max(1, Math.floor(NOAH_INBOX_MAX_TEXT / items.length));
+  const reduced = lines.map((line) => cut(line, budget));
+  return cut(reduced.join('\n\n'), NOAH_INBOX_MAX_TEXT);
+}
+
+/** `nsk_` と 32 字の乱数からなる、表示時に一度だけ渡す鍵。 */
+export function noahInboxKey(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  return `nsk_${Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')}`;
+}
+
+export function noahInboxKeyHash(key: string): Promise<string> {
+  return sha256Hex(key);
+}
+
+function startsWith(bytes: Uint8Array, values: number[]): boolean {
+  return values.every((value, index) => bytes[index] === value);
+}
+
+/** 種類・サイズ・マジックバイトの三つを検査する（画像の中身はここでは読まない）。 */
+export function noahInboxImageOk(input: { type?: unknown; bytes?: ArrayBuffer | ArrayBufferView | Uint8Array }): boolean {
+  const type = typeof input?.type === 'string' ? input.type.toLowerCase() : '';
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic'].includes(type)) return false;
+  const bytes = input?.bytes instanceof Uint8Array
+    ? input.bytes
+    : input?.bytes instanceof ArrayBuffer
+      ? new Uint8Array(input.bytes)
+      : input?.bytes && ArrayBuffer.isView(input.bytes)
+        ? new Uint8Array(input.bytes.buffer, input.bytes.byteOffset, input.bytes.byteLength)
+        : null;
+  if (!bytes || bytes.byteLength === 0 || bytes.byteLength > NOAH_INBOX_IMAGE_MAX_BYTES) return false;
+  if (type === 'image/jpeg') return startsWith(bytes, [0xff, 0xd8, 0xff]);
+  if (type === 'image/png') return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (type === 'image/webp') return startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes.subarray(8), [0x57, 0x45, 0x42, 0x50]);
+  return startsWith(bytes.subarray(4), [0x66, 0x74, 0x79, 0x70]) && ['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].some((brand) => new TextDecoder().decode(bytes.subarray(8, 12)) === brand);
+}

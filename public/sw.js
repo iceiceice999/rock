@@ -1,6 +1,8 @@
 const CACHE = 'rockstaros-shell-v5';
 const OFFLINE_PAGE = '/offline.html';
-const CACHE_PREFIXES = ['rockstaros-shell-', 'loop-app-'];
+const NOAH_SHARE_CACHE = 'noah-share-in-v1';
+const NOAH_SHARE_REQUEST = '/__noah-share-target-pending';
+const CACHE_PREFIXES = ['rockstaros-shell-', 'loop-app-', 'noah-share-'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add(OFFLINE_PAGE)));
 });
@@ -41,7 +43,8 @@ self.addEventListener('activate', (event) => {
             .filter(
               (key) =>
                 CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)) &&
-                key !== CACHE,
+                key !== CACHE &&
+                key !== NOAH_SHARE_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -52,6 +55,25 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+  if (
+    request.method === 'POST' &&
+    url.origin === self.location.origin &&
+    url.pathname === '/api/noah/inbox/share-target'
+  ) {
+    event.respondWith((async () => {
+      try {
+        const form = await request.formData();
+        const cache = await caches.open(NOAH_SHARE_CACHE);
+        // Cache entries are GET-addressed; Response.formData() preserves the image
+        // and text until /noah/inbox consumes and deletes this one pending share.
+        await cache.put(NOAH_SHARE_REQUEST, new Response(form, { headers: { 'X-Noah-Share-Saved-At': String(Date.now()) } }));
+        return Response.redirect(new URL('/noah/inbox?shared=1', self.location.origin), 303);
+      } catch {
+        return Response.redirect(new URL('/noah/inbox?shared=retry', self.location.origin), 303);
+      }
+    })());
+    return;
+  }
   if (
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||

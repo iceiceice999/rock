@@ -6,6 +6,15 @@ export function noahWebManifest(): MetadataRoute.Manifest {
     ...rockstarOsManifest(), name: 'Noah', short_name: 'Noah',
     description: 'NoahでAgentを見つけ、Eveと相談し、仕事の成果を受け取る。',
     start_url: '/noah',
+    share_target: {
+      action: '/api/noah/inbox/share-target',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: {
+        title: 'title', text: 'text', url: 'url',
+        files: [{ name: 'image', accept: ['image/jpeg', 'image/png', 'image/webp'] }],
+      },
+    },
     icons: [{ src: '/brand/noah-icon-v2.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
   };
 }
