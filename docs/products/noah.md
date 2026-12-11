@@ -6,6 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-11 Chrome のツールバーから Noah のサイドパネルを開き、文字や押している間だけの音声で道を探せる。「この画面を渡す」を押すと、題名・リンク・見出しを端末内で読み、処理状態を表示する。Chrome 116 以上で画面共有に対応。[導入と確認手順](../../toolkits/noah-in-place-extension/src/README.md)・[PR #304](https://github.com/iceiceice999/rock/pull/304)
 - 2026-12-11 保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を PR #302 で提案中。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage で動かす。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施（main未反映）。
 - 2026-12-11 スマホやSNSから送ったURL・文・写真を本人の受け取り箱（`/noah/inbox`）へ集める仕組みを追加。AndroidのWeb Share Target、貼り付け、SNSのinboxルール、iPhoneショートカットの受け口と手順書を用意した。鍵はハッシュだけを保存し、受け口は追加だけ（task 234・[PR #296](https://github.com/iceiceice999/rock/pull/296)。本番D1・iCloudリンク・公開は未実施）。
 - 2026-12-11 Agent の詳細で、同じ説明の文が「こんな用途に使えます」と「詳細」の2か所に出ていたのを、1か所にした。本番への公開は、まだ（いつもの公開の手順で出る）。 （task 09 続き・PR #298）

@@ -1,0 +1,35 @@
+:root{color-scheme:light;--paper:#fcf8f2;--ink:#221914;--muted:#62544a;--line:#9c8a7a;--accent:#a53e26;--active:#ffc53d;font:16px/1.5 system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0}
+main{display:grid;gap:16px;padding:16px;min-width:0}
+header,.actions,.row-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{justify-content:flex-start;border-bottom:1px solid var(--line);padding-bottom:12px}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1{font-size:1.3rem}h2,h3{font-size:1rem}
+form,.tools,#plan-output:not(:empty){display:grid;gap:8px;min-width:0}
+label{font-weight:700}
+textarea,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:white;min-width:44px;min-height:44px;padding:8px 12px}
+textarea{width:100%;resize:vertical}
+button{cursor:pointer}
+button.primary{color:white;border-color:var(--accent);background:var(--accent);font-weight:700}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#speak{touch-action:none;user-select:none}
+#speak[aria-pressed="true"]{border:2px solid var(--accent)}
+.note{color:var(--muted);font-size:.875rem}
+.note:empty,#plan-output:empty{display:none}
+.choice,.row,#readback{border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;overflow-wrap:anywhere}
+.choice{display:grid;gap:6px}
+.row{display:grid;gap:5px;border-width:2px}
+.row[data-state="before"]{border-style:dashed}
+.row[data-state="working"]{border-color:var(--active)}
+.row[data-state="entered"],.banner{background:#171411;color:white}
+.row[data-state="entered"] .note{color:#f2dcc8}
+.row[data-state="refused"]{border-color:var(--accent)}
+.row-heading strong{min-width:0}
+.banner{border-radius:6px;padding:8px 10px;animation:arrival .35s ease-out}
+progress{width:100%;height:6px;accent-color:var(--active)}
+#readback ul{padding-inline-start:22px;margin:4px 0 0}
+[hidden]{display:none!important}
+@keyframes arrival{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.banner{animation:none}}
