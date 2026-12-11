@@ -57,7 +57,7 @@ function mockStore(owner = 'owner-a') {
     async create(id, input) { const item = { ...input, id: input.id ?? crypto.randomUUID(), ownerId: id, createdAt: Date.now(), revision: 1, image: Boolean(input.imageKey) }; items.set(item.id, item); return item; },
     async update(id, key, revision, patch) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw new Error('conflict'); Object.assign(item, patch, { revision: revision + 1 }); return item; },
     async remove(id, key, revision) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw new Error('conflict'); items.delete(key); return { imageKey: item.imageKey ?? null }; },
-    async image() { return null; },
+    async image(id, key) { const item = items.get(key); return item?.ownerId === id && item.imageKey ? { key: item.imageKey, type: item.imageType || 'image/png' } : null; },
     async listKeys(id) { return [...hashes].filter((row) => row.ownerId === id); },
     async createKey(id, hash, _label = '', keyRef = crypto.randomUUID()) { hashes.add({ ownerId: id, keyHash: hash, keyRef, label: '', createdAt: Date.now(), lastUsedAt: null, revokedAt: null, rateStartedAt: null, rateCount: 0 }); },
     async revokeKey(id, keyRef) { const row = [...hashes].find((candidate) => candidate.ownerId === id && candidate.keyRef === keyRef); if (!row) return false; row.revokedAt = Date.now(); return true; },
@@ -125,6 +125,32 @@ test('a photo without a link or note is accepted for the signed-in owner', async
   assert.equal(response.status, 200);
   assert.equal((await response.json()).item.image, true);
   assert.equal(written.size, 1);
+});
+
+test('photo deletion keeps the D1 row and R2 key for a retry after a transient R2 failure', async () => {
+  const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const parsed = parseNoahInboxInput({ url: 'https://example.com/photo', title: '写真の試験' });
+  const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/photo', imageType: 'image/png' });
+  let attempts = 0;
+  const bucket = {
+    async delete(key) {
+      assert.equal(key, 'noah-private/inbox/photo');
+      attempts += 1;
+      if (attempts === 1) throw new Error('temporary R2 failure');
+    },
+  };
+  const api = createNoahInboxApi({ store, bucket, authenticate: async () => owner });
+  const remove = () => api.handle(new Request('https://avoado.si/api/noah/inbox', {
+    method: 'POST',
+    headers: { origin: 'https://avoado.si', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope },
+    body: JSON.stringify({ action: 'delete', id: item.id, revision: item.revision }),
+  }));
+
+  assert.equal((await remove()).status, 503);
+  assert.equal((await store.image(owner, item.id))?.key, 'noah-private/inbox/photo');
+  assert.equal((await remove()).status, 200);
+  assert.equal(attempts, 2);
+  assert.equal(await store.image(owner, item.id), null);
 });
 
 test('inbox migrations replay and concurrent writes stay within the owner caps', async (t) => {

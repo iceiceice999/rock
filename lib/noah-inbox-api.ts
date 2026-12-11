@@ -126,8 +126,14 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
     }
     if (typeof input.id !== 'string' || typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision)) throw new NoahAgentError('受け取った物の版を確認してください。');
     if (action === 'delete') {
-      const removed = await deps.store.remove(owner, input.id, input.revision);
-      if (removed.imageKey) await deps.bucket?.delete(removed.imageKey).catch(() => undefined);
+      // Remove the private object first. If R2 is temporarily unavailable, keep
+      // the D1 row and its key so the owner can retry the same delete request.
+      const storedImage = await deps.store.image(owner, input.id);
+      if (storedImage?.key) {
+        if (!deps.bucket) throw new NoahInboxUnavailable();
+        await deps.bucket.delete(storedImage.key);
+      }
+      await deps.store.remove(owner, input.id, input.revision);
       return json({ ok: true, ownerScope });
     }
     if (action === 'edit' || action === 'state') {
