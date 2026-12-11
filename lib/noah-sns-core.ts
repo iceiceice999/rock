@@ -46,6 +46,12 @@ export type NoahSnsEvent = {
   occurredAt: number;
   isSelf: boolean;
   isEcho: boolean;
+  /** LINE の短命な reply token。受け取り中の暗号だけに入り、記録の列には出さない。 */
+  replyToken?: string;
+  /** メールの返事にだけ使う元のヘッダー。本文と同じく pending_cipher の中だけに置く。 */
+  mailSubject?: string;
+  mailMessageId?: string;
+  mailAutoReplyAllowed?: boolean;
 };
 
 export type NoahSnsAiWriting = { purpose: string; tone: string; mustInclude: string; avoid: string[]; fallbackReply: string; fallbackDm: string };
@@ -132,6 +138,10 @@ export type NoahSnsAdapter = {
   ready(config: NoahSnsConfig): NoahSnsReady;
   verifyChallenge?(url: URL, config: NoahSnsConfig): string | null;
   verifySignature(rawBody: Uint8Array, headers: Headers, config: NoahSnsConfig, account?: NoahSnsAccountWithToken): Promise<boolean>;
+  /** アカウント別の webhook 署名を使う場合、生本文から外部アカウント ID だけを取り出す。 */
+  webhookAccountId?(rawBody: Uint8Array): string | null;
+  /** 署名確認後に返す、JSON 本文の challenge（Slack url_verification など）。 */
+  challengeBody?(body: unknown): string | null;
   /** 例外を投げない。形が違う物は捨てる。 */
   parseWebhook(body: unknown): NoahSnsEvent[];
   /** 時間の窓。 */
@@ -140,6 +150,8 @@ export type NoahSnsAdapter = {
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
   connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string;
   finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }, redirectUri: string): Promise<NoahSnsConnected>;
+  /** User-owned credentials entered through Noah (LINE and inbound mail). */
+  manualConnect?(input: unknown, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsConnected>;
   /** つないだ後の用意（知らせの有効化など）。失敗しても接続は残す。返り値は error_code（成功は null）。 */
   afterConnect?(account: NoahSnsAccountWithToken, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<string | null>;
   disconnect?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }): Promise<void>;
