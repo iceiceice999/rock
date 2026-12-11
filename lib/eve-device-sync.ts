@@ -1,11 +1,13 @@
 import { EveHistoryError, eveThreadId, type EveHistoryKeys } from './eve-history.ts';
 import { eveDeviceReplicas } from './eve-device-replicas.ts';
 import { linuxRunExport, type LinuxLocalRun } from './sky-linux-record.ts';
+import { LEGACY_PIXEL_PROFILE, parseDeviceProfile, type RockstarDeviceProfile } from './rockstar-device-profile.ts';
 
 type Database = Pick<D1Database,'prepare'|'batch'>;
 type Row = {job_id:string;thread_id:string;device_id:string;revision:number;digest:string;envelope:string;updated_at:number};
 export type EveDeviceJob = {run:LinuxLocalRun;threadId:string;deviceId:string;revision:number;digest:string;updatedAt:number;outputSha256:string|null;exportText:string|null;provenance:'linked-device-report'};
-export type EveDevicePresence = {deviceId:string;name:string;phase:string;agents:{id:string;name:string;sha256:string;modelId:string}[];models:{id:string;name:string;sha256:string}[];preparedModels:string[];updatedAt:number};
+export type EveDevicePresence = {deviceId:string;name:string;phase:string;agents:{id:string;name:string;sha256:string;modelId:string}[];models:{id:string;name:string;sha256:string}[];preparedModels:string[];profile:RockstarDeviceProfile;updatedAt:number};
+type StoredDevicePresence = Omit<EveDevicePresence, 'profile'> & {profile?: RockstarDeviceProfile; schema?: string};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const hash=/^[a-f0-9]{64}$/;
 export async function eveDigest(value:string) {return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
@@ -23,7 +25,7 @@ function validate(input:unknown) {
     typeof r.input!=='string'||!r.input.trim()||r.input.length>4000||!(r.text===null||typeof r.text==='string'&&r.text.length<=32000)||
     !(r.error===null||typeof r.error==='string'&&r.error.length<=1000)||!['none','requested','confirmed','unconfirmed'].includes(r.stop)||
     !r.usage||r.usage.mode!=='owner-local'||r.usage.cloudUsageMinor!==0||r.usage.cloudTokensUsed!==0||r.usage.agentPriceMinor!==0||
-    (r.text!==null&&!['review','completed'].includes(r.job.status))||JSON.stringify(r).length>100000)throw new EveHistoryError('対応するPixelの文章仕事だけを同期できます。');
+    (r.text!==null&&!['review','completed'].includes(r.job.status))||JSON.stringify(r).length>100000)throw new EveHistoryError('対応する端末の文章仕事だけを同期できます。');
   return {run:r,threadId:String(v.threadId),revision:Number(v.revision)};
 }
 
@@ -58,24 +60,28 @@ export function eveDeviceSyncStore(db:Database,owner:string,keys:EveHistoryKeys)
     await mergeHistory(run,threadId);return result;
   }
   async function presence(value:unknown,deviceId:string){
-    const p=value as EveDevicePresence;
-    if(!p||typeof p.name!=='string'||p.name.length>80||!['none','added','preparing','ready','stopped','failed'].includes(p.phase)||!Array.isArray(p.agents)||p.agents.length>32||!Array.isArray(p.models)||p.models.length>8||!Array.isArray(p.preparedModels)||p.preparedModels.length>8||JSON.stringify(p).length>16000)throw new EveHistoryError('端末の能力を確認してください。');
-    const agents=p.agents.map(a=>{if(!uuid.test(a.id)||typeof a.name!=='string'||a.name.length>80||!hash.test(a.sha256)||typeof a.modelId!=='string'||a.modelId.length>100)throw new EveHistoryError('担当の能力を確認してください。');return {id:a.id,name:a.name,sha256:a.sha256,modelId:a.modelId};});
-    const models=p.models.map(m=>{if(typeof m.id!=='string'||m.id.length>100||typeof m.name!=='string'||m.name.length>180||!hash.test(m.sha256))throw new EveHistoryError('AIの能力を確認してください。');return {id:m.id,name:m.name,sha256:m.sha256};});
-    const now=Date.now(),data={deviceId,name:p.name,phase:p.phase,agents,models,preparedModels:p.preparedModels.filter(id=>models.some(m=>m.id===id)),updatedAt:now};
+    const p=value as Record<string,unknown>;
+    if(!p||typeof p.name!=='string'||p.name.length>80||!['none','added','preparing','ready','stopped','failed'].includes(String(p.phase))||!Array.isArray(p.agents)||p.agents.length>32||!Array.isArray(p.models)||p.models.length>8||!Array.isArray(p.preparedModels)||p.preparedModels.length>8||JSON.stringify(p).length>16000)throw new EveHistoryError('端末の能力を確認してください。');
+    const agents=p.agents.map(a=>{const item=a as Record<string,unknown>;if(!item||!uuid.test(String(item.id))||typeof item.name!=='string'||item.name.length>80||!hash.test(String(item.sha256))||typeof item.modelId!=='string'||item.modelId.length>100)throw new EveHistoryError('担当の能力を確認してください。');return {id:String(item.id),name:item.name,sha256:String(item.sha256),modelId:item.modelId};});
+    const models=p.models.map(m=>{const item=m as Record<string,unknown>;if(!item||typeof item.id!=='string'||item.id.length>100||typeof item.name!=='string'||item.name.length>180||!hash.test(String(item.sha256)))throw new EveHistoryError('AIの能力を確認してください。');return {id:item.id,name:item.name,sha256:String(item.sha256)};});
+    const profile=p.profile===undefined?LEGACY_PIXEL_PROFILE:parseDeviceProfile(p.profile);
+    if(!profile)throw new EveHistoryError('端末の能力を確かめてください。');
+    const now=Date.now(),data={deviceId,name:p.name,phase:String(p.phase),agents,models,preparedModels:(p.preparedModels as unknown[]).filter(id=>typeof id==='string'&&models.some(m=>m.id===id)),profile,updatedAt:now};
     await db.prepare('INSERT INTO eve_device_presence(owner_id,device_id,envelope,updated_at) VALUES(?,?,?,?) ON CONFLICT(owner_id,device_id) DO UPDATE SET envelope=excluded.envelope,updated_at=excluded.updated_at').bind(owner,deviceId,await history.sealRecord(data,`presence:${deviceId}`),now).run();
   }
-  async function devices(){const rows=await db.prepare('SELECT p.device_id,p.envelope FROM eve_device_presence p JOIN rockstar_device_sessions s ON s.id=p.device_id AND s.user_id=p.owner_id WHERE p.owner_id=? AND s.revoked_at IS NULL AND s.expires_at>? ORDER BY p.updated_at DESC LIMIT 50').bind(owner,Date.now()).all<{device_id:string;envelope:string}>();return (await Promise.all(rows.results.map(r=>history.unsealRecord<EveDevicePresence & {schema?:string}>(r.envelope,`presence:${r.device_id}`)))).filter(p=>p.schema===undefined);}
+  async function devices(){const rows=await db.prepare('SELECT p.device_id,p.envelope FROM eve_device_presence p JOIN rockstar_device_sessions s ON s.id=p.device_id AND s.user_id=p.owner_id WHERE p.owner_id=? AND s.revoked_at IS NULL AND s.expires_at>? ORDER BY p.updated_at DESC LIMIT 50').bind(owner,Date.now()).all<{device_id:string;envelope:string}>();return (await Promise.all(rows.results.map(r=>history.unsealRecord<StoredDevicePresence>(r.envelope,`presence:${r.device_id}`)))).filter(p=>p.schema===undefined).map(p=>{const profile=p.profile===undefined?LEGACY_PIXEL_PROFILE:parseDeviceProfile(p.profile);if(!profile)throw new EveHistoryError('端末の能力を確かめてください。');return {...p,profile};});}
   async function enqueue(value:unknown){
     const v=value as {id:string;threadId:string;deviceId:string;agentId:string;agentSha256?:string;modelSha256?:string;input:string;confirm:string};
-    if(!v||Object.keys(v).some(k=>!['id','threadId','deviceId','agentId','agentSha256','modelSha256','input','confirm'].includes(k))||!uuid.test(v.id)||!uuid.test(v.deviceId)||!uuid.test(v.agentId)||typeof v.input!=='string'||!v.input.trim()||v.input.length>2000||v.confirm!=='run-on-pixel')throw new EveHistoryError('依頼・実行先・料金を確認してください。');
+    if(!v||Object.keys(v).some(k=>!['id','threadId','deviceId','agentId','agentSha256','modelSha256','input','confirm'].includes(k))||!uuid.test(v.id)||!uuid.test(v.deviceId)||!uuid.test(v.agentId)||typeof v.input!=='string'||!v.input.trim()||v.input.length>2000||!['run-on-pixel','run-on-device'].includes(v.confirm))throw new EveHistoryError('依頼・実行先・料金を確認してください。');
     const pinned=v.agentSha256!==undefined||v.modelSha256!==undefined;
     if(pinned&&(typeof v.agentSha256!=='string'||!hash.test(v.agentSha256)||typeof v.modelSha256!=='string'||!hash.test(v.modelSha256)))throw new EveHistoryError('担当とAIの版を確認してください。');
     eveThreadId(v.threadId);await history.assertWritable(v.threadId);const digest=await eveDigest(canonical(v));
     const old=await db.prepare('SELECT digest,state FROM eve_device_commands WHERE owner_id=? AND id=?').bind(owner,v.id).first<{digest:string;state:string}>();
     if(old){if(old.digest!==digest)throw new EveHistoryError('同じ依頼IDの内容が異なります。',409);return {id:v.id,state:old.state};}
     const p=(await devices()).find(d=>d.deviceId===v.deviceId),a=p?.agents.find(a=>a.id===v.agentId),m=p?.models.find(m=>m.id===a?.modelId);
-    if(!p||Date.now()-p.updatedAt>30000||p.phase!=='ready'||!a||!m||!p.preparedModels.includes(m.id))throw new EveHistoryError('Pixelを接続して、選んだ担当のAIを準備してください。',409);
+    if(!p||Date.now()-p.updatedAt>30000||p.phase!=='ready'||!a||!m||!p.preparedModels.includes(m.id))throw new EveHistoryError('端末を接続して、選んだ担当のAIを準備してください。',409);
+    if(p.profile.connection==='relay')throw new EveHistoryError('この端末は中継なので、仕事を直接動かせません。',409);
+    if(new TextEncoder().encode(v.input).byteLength>p.profile.budget.promptBytes)throw new EveHistoryError('端末の入力予算を超えています。',409);
     if(pinned&&(v.agentSha256!==a.sha256||v.modelSha256!==m.sha256))throw new EveHistoryError('担当かAIが更新されました。Skyで最新の内容を確認し、もう一度依頼を承認してください。',409);
     let context='';try{const t=await history.get(v.threadId);context=t.session.messages.slice(-4).map(m=>`${m.side==='me'?'本人':'Eve'}: ${m.text}`).join('\n').slice(-1200);}catch(e){if(!(e instanceof EveHistoryError)||e.status!==404)throw e;}
     const command={action:'run',requestId:v.id,threadId:v.threadId,agentId:a.id,input:v.input,context,surface:'eve',agentSha256:a.sha256,modelSha256:m.sha256,accepted:true};

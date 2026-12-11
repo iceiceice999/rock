@@ -18,7 +18,7 @@ async function handle(request:Request) {
     const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}
     const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)) as Record<string,unknown>;
     if(request.method==='POST')return json(await store.enqueue(input));
-    if(!device)return json({error:'接続を承認したPixelからだけ仕事を同期できます。'},403);
+    if(!device)return json({error:'接続を承認した端末からだけ仕事を同期できます。'},403);
     if(input.action==='presence'&&Object.keys(input).length===2){await store.presence(input.presence,device.id);return json({ok:true});}
     if(input.action==='ack'&&Object.keys(input).length===2&&typeof input.id==='string'){await store.acknowledge(device.id,input.id);return json({ok:true});}
     return json(await store.publish(input,device.id));
