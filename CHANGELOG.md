@@ -1,4 +1,5 @@
 ## 2026-12-11
+- Codex への指示書 `codex/tasks/272-codex-all-remaining-20261211.md` を書いた（本人の依頼 17:16「使わなかった設計書とか引き継ぎ書を全部完璧に実装して…全部codexにやらせてsol中で、luna maxに任せられるところは極力luna maxに」）。12-10〜12-11 の残り（PR #267・#288・#289、Noah の改善の段 2・3、作業票 09 続き・176・177・230・232・234・235・236・240・241・252・261 の一部・262・270・271、市場を開ける PR、「探して無い時に作る」）の順番、migration の番号の付け替え、本人に聞く予定だった問いの答え、本番の範囲を決めた。結果は `docs/history/20261211-codex-all-remaining-report.md` に Codex が書く。**コードは変えていない。**
 
 - 旧リポジトリに残っていた依存更新を同期。ルートの cross-spawn 7.1.2 と terser 5.51.4、Cline ランタイムの node-forge 1.4.4 を lockfile に反映（mainへ直接反映）。
 - Noahの相棒キャラクターと、データ共有・Agentの組み合わせに関する設計メモ2本を、下書きのまま main に保存（元の枝 `claude/favorite-character-agent-20261211`）。
