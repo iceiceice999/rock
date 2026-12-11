@@ -16,7 +16,7 @@
       3,
       7
     ],
-    "payoutOpen": false,
+    "payoutOpen": true,
     "payoutMinMinor": 3000,
     "payoutBearer": "payee",
     "payoutStripeMonthlyMinor": 200,
@@ -37,8 +37,8 @@
     "testFeeBps": 360,
     "payerTerms": "akira-payer-1",
     "instantRail": "akira_test",
-    "creditOpen": false,
-    "titleOpen": false
+    "creditOpen": true,
+    "titleOpen": true
   },
   "sources": {
     "takeBps": "今の確定の値（2026-10-10。lib/sky-marketplace-policy.ts の SKY_MARKETPLACE_COMMISSION_BPS を読む）。0 へ切り替える時は、問 1 の確かめ待ち。codex/tasks/220",
@@ -50,7 +50,7 @@
     "capMaxMinor": "問 5（2026-12-06）",
     "graceDays": "問 6（2026-12-06）",
     "retryDays": "問 6（2026-12-06）",
-    "payoutOpen": "払い出しを開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける",
+    "payoutOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（market/care は閉）",
     "payoutMinMinor": "問 3（2026-12-06）",
     "payoutBearer": "問 3（2026-12-06）。受け取る人が持つのは、外の実費だけ。Noah の払い出しの手数料は 0（product-baseline の RQ15）",
     "payoutStripeMonthlyMinor": "Stripe Connect の公表の料金（2026-12-05 確認）。払い出しのあった月に、受取先 1 つにつき 200 円",
@@ -66,7 +66,7 @@
     "testFeeBps": "試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない",
     "payerTerms": "支払い方法の保存の、同意の文の版",
     "instantRail": "2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後",
-    "creditOpen": "問 9（2026-12-06）で「入れる」と決めた。開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける",
-    "titleOpen": "質問表の Q35 の答えと、本人の「はい」の後"
+    "creditOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（instantRail は akira_test）",
+    "titleOpen": "2026-12-11 作業票 272 §6.1。関係者印を実装した上で、コードの既定を真にする（market/care は閉）"
   }
 }

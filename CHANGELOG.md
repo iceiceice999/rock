@@ -1,5 +1,8 @@
 ## 2026-12-11
 - Noah の検索0・近似結果の「その場で作る」判定（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）を、5つの明示的な証拠（使える部品・Jevの型例題合格・本人scope・実行枠・支払枠）で fail-closed にした。現在のmainにはこの5つを満たす候補も既存の create/run 接続アダプターも無いため、画面は候補数を出さず wait／公式の口が無い操作は unavailable。ready/connect は純粋判定の段階に留め、根拠のない backend contract や仮の押し口は追加していない。検索語をURL・接続参照・通信へ載せない。対象試験19件と対象lintは通過、PRの正規CI・独立レビュー待ち。main未反映。
+
+- Noah の Chrome 拡張を追加（作業票 270・PR #304）。押した時だけ題名・リンク・見出しを端末内で読み、サイドパネルと頁の隅に処理状態を表示。Chrome 159 で画面・権限・4 状態を確認。導入は `toolkits/noah-in-place-extension/src/README.md`。
+- Noah の市場の関係者判定に、認証済み account・用途限定 payment mark をつなぎ、帳簿行の時点の支払い印を不変に保存する足すだけの migration 0078、公開/直売の `title.agree` 再確認、端末認証値を未知として扱う回帰試験を追加。PR #305（K 候補、main 未反映・本番未公開）。
 - Noah に、保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を追加する候補を PR #302 で提出した。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage のみを使う。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施。main未反映。
 - Noah に本人専用の受け取り箱を追加（貼り付け・Android Web Share Target・SNS inbox・iPhone ショートカット受け口、0077 migration、`/noah/inbox`、写真の非公開 R2 保存）。本番 D1・iCloud 作成・公開は未実施（task 234・PR #296）。
 - Noah の Agent 詳細で用途例・掲載説明を選ぶ `lib/noah-detail-guide.ts` の計算を既存の CallMCP ガイドへ追加し、掲載説明とピンの重複を用途節の 1 回へ整理した。設計書・製品記録・試験を更新。`node --experimental-strip-types --test tests/noah-detail-guide.test.mjs tests/noah-project-detail-ja.test.mjs`（7 pass）、`tests/noah-first-job-ui.test.mjs`（25 pass）、map check、typecheck、oxlint、390/1280px のローカル確認。本番への公開はまだ。PR #298。
