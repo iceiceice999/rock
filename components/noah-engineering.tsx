@@ -130,6 +130,7 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
           <nav className={styles.resources} aria-label="Eve">
             <a href={links.catalog}><BookOpen size={17} aria-hidden="true" />{t('組み合わせ例')}</a>
             <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
+            <a href="/noah/engineering/table">負の周期表</a>
           </nav>
       </div>
     </div>
