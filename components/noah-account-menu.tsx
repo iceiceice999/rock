@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronRight, CircleHelp, Database, Languages, RadioTower } from 'lucide-react';
+import { ChevronRight, CircleHelp, Database, Languages, MessageSquareReply, RadioTower } from 'lucide-react';
 import {
   NOAH_PROFILE_APPEARANCE_CHANGED,
   noahCompanionImage,
@@ -154,6 +154,10 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
         </Link>
       </section>
       <nav aria-label={t('メインメニュー')}>{children}</nav>
+      {/* Noah の機能の入口（SNS の自動の返事。task 231）。メインメニューの並びとは分ける。 */}
+      <div>
+        <Link href="/noah/sns" prefetch={false} aria-current={pathname.startsWith('/noah/sns') ? 'page' : undefined}><MessageSquareReply size={19} aria-hidden="true" />{t('SNS の自動の返事')}</Link>
+      </div>
       <label className={styles.accountLanguage}>
         <Languages size={19} aria-hidden="true" />
         <span>{t('言語')}</span>
