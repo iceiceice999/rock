@@ -22,12 +22,17 @@ CREATE INDEX IF NOT EXISTS noah_inbox_items_owner ON noah_inbox_items(owner_id, 
 CREATE TABLE IF NOT EXISTS noah_inbox_keys (
   owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 200),
   key_hash TEXT PRIMARY KEY NOT NULL CHECK (length(key_hash) = 64),
+  key_ref TEXT NOT NULL CHECK (length(key_ref) BETWEEN 16 AND 80),
   label TEXT NOT NULL DEFAULT '' CHECK (length(label) <= 80),
   created_at INTEGER NOT NULL,
   last_used_at INTEGER,
-  revoked_at INTEGER
+  revoked_at INTEGER,
+  rate_window_started_at INTEGER,
+  rate_count INTEGER NOT NULL DEFAULT 0 CHECK (rate_count >= 0 AND rate_count <= 60)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS noah_inbox_keys_owner_hash ON noah_inbox_keys(owner_id, key_hash);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_inbox_keys_ref ON noah_inbox_keys(key_ref);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_inbox_keys_owner ON noah_inbox_keys(owner_id, created_at);

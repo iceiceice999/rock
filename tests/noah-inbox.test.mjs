@@ -28,7 +28,7 @@ test('rejects unsafe protocols, empty input and secret-like notes', () => {
 test('handoff text is bounded, omits raw URLs and rejects more than ten items', () => {
   const items = Array.from({ length: 10 }, (_, index) => ({ title: `題${index}`, note: `${'文'.repeat(200)} https://secret.example/${index}`, imageText: '写真の文', host: 'example.com' }));
   const text = noahInboxText(items);
-  assert.ok([...text].length <= 1_000);
+  assert.ok(Array.from(text).length <= 1_000);
   assert.equal(text.includes('https://'), false);
   assert.throws(() => noahInboxText([...items, items[0]]), /10 件/);
 });
@@ -56,8 +56,9 @@ function mockStore(owner = 'owner-a') {
     async remove(id, key, revision) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw new Error('conflict'); items.delete(key); return { imageKey: item.imageKey ?? null }; },
     async image() { return null; },
     async listKeys(id) { return [...hashes].filter((row) => row.ownerId === id); },
-    async createKey(id, hash) { hashes.add({ ownerId: id, keyHash: hash, label: '', createdAt: Date.now(), lastUsedAt: null, revokedAt: null }); },
-    async revokeKey(id, hash) { const row = [...hashes].find((candidate) => candidate.ownerId === id && candidate.keyHash === hash); if (!row) return false; row.revokedAt = Date.now(); return true; },
+    async createKey(id, hash, _label = '', keyRef = crypto.randomUUID()) { hashes.add({ ownerId: id, keyHash: hash, keyRef, label: '', createdAt: Date.now(), lastUsedAt: null, revokedAt: null, rateStartedAt: null, rateCount: 0 }); },
+    async revokeKey(id, keyRef) { const row = [...hashes].find((candidate) => candidate.ownerId === id && candidate.keyRef === keyRef); if (!row) return false; row.revokedAt = Date.now(); return true; },
+    async consumeKey(hash, at = Date.now()) { const row = [...hashes].find((candidate) => candidate.keyHash === hash && !candidate.revokedAt); if (!row) return null; if (row.rateStartedAt !== null && at - row.rateStartedAt < 3_600_000 && row.rateCount >= 60) return 'rate-limited'; if (row.rateStartedAt === null || at - row.rateStartedAt >= 3_600_000) { row.rateStartedAt = at; row.rateCount = 1; } else row.rateCount += 1; row.lastUsedAt = at; return { ownerId: row.ownerId, keyHash: row.keyHash }; },
     async authorizeKey(hash) { const row = [...hashes].find((candidate) => candidate.keyHash === hash && !candidate.revokedAt); return row ? { ownerId: row.ownerId, keyHash: row.keyHash } : null; },
     async receive() { return { ref: crypto.randomUUID() }; },
     owner,
@@ -80,9 +81,30 @@ test('API enforces origin and owner scope, and shortcut keys are write-only', as
   assert.equal((await api.shortcut(new Request('https://avoado.si/api/noah/inbox/shortcut', { method: 'POST', headers: { authorization: `Bearer ${key}`, origin: 'https://avoado.si', 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://example.com/2' }) }))).status, 403);
 });
 
+test('shortcut quota is durable across API instances and opaque key refs revoke', async () => {
+  const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const apiA = createNoahInboxApi({ store, authenticate: async () => owner });
+  const apiB = createNoahInboxApi({ store, authenticate: async () => owner });
+  const created = await apiA.keys(new Request('https://avoado.si/api/noah/inbox/keys', { method: 'POST', headers: { origin: 'https://avoado.si', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope }, body: JSON.stringify({ action: 'create' }) }));
+  const credential = await created.json();
+  assert.match(credential.keyRef, /^[0-9a-f-]{36}$/u);
+  const listed = await apiA.keys(new Request('https://avoado.si/api/noah/inbox/keys'));
+  const listedBody = await listed.json();
+  assert.equal(listedBody.keys[0].keyHash, undefined);
+  assert.equal(listedBody.keys[0].keyRef, credential.keyRef);
+  const make = (api) => api.shortcut(new Request('https://avoado.si/api/noah/inbox/shortcut', { method: 'POST', headers: { authorization: `Bearer ${credential.key}`, 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://example.com/quota' }) }));
+  for (let i = 0; i < 60; i += 1) assert.equal((await make(i % 2 ? apiA : apiB)).status, 200);
+  assert.equal((await make(apiB)).status, 429);
+  const revoked = await apiA.keys(new Request('https://avoado.si/api/noah/inbox/keys', { method: 'POST', headers: { origin: 'https://avoado.si', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope }, body: JSON.stringify({ action: 'revoke', keyRef: credential.keyRef }) }));
+  assert.equal(revoked.status, 200);
+  assert.equal((await make(apiA)).status, 401);
+});
+
 test('service worker only intercepts the exact share-target POST', async () => {
   const sw = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
   assert.match(sw, /request\.method === 'POST'/u);
   assert.match(sw, /url\.pathname === '\/api\/noah\/inbox\/share-target'/u);
   assert.match(sw, /NOAH_SHARE_CACHE/u);
+  assert.match(sw, /NOAH_SHARE_MAX_BYTES/u);
+  assert.match(sw, /cache\.match\(NOAH_SHARE_REQUEST\)/u);
 });

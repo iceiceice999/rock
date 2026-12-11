@@ -31,4 +31,9 @@ export const NOAH_INBOX_MESSAGES = {
   '準備中': ['Coming soon', '准备中', '준비 중', 'En preparación', 'قيد التجهيز'],
   '写真の読み取りは準備中です。': ['Image reading is coming soon.', '图片读取功能准备中。', '사진 읽기는 준비 중입니다.', 'La lectura de imágenes está en preparación.', 'قراءة الصور قيد التجهيز.'],
   'もう一度、共有から送ってください。': ['Please share it again.', '请重新从分享发送。', '공유에서 다시 보내 주세요.', 'Vuelve a enviarlo desde Compartir.', 'أرسلها مرة أخرى من المشاركة.'],
+  '先に共有した物を開いて処理してください。': ['Open the earlier shared item first.', '请先打开之前分享的内容。', '먼저 앞서 공유한 항목을 열어 주세요.', 'Abre primero el elemento compartido anterior.', 'افتح العنصر الذي شاركته أولًا.'],
+  '鍵の管理': ['Key management', '密钥管理', '키 관리', 'Gestión de claves', 'إدارة المفاتيح'],
+  'この鍵を止める': ['Stop this key', '停用此密钥', '이 키 중지', 'Detener esta clave', 'إيقاف هذا المفتاح'],
+  '鍵を止める': ['Stop key', '停用密钥', '키 중지', 'Detener clave', 'إيقاف المفتاح'],
+  '鍵を止めました': ['Key stopped.', '密钥已停用。', '키를 중지했습니다.', 'Clave detenida.', 'تم إيقاف المفتاح.'],
 } as const;

@@ -5,6 +5,7 @@ export const NOAH_INBOX_MAX_ITEMS = 500;
 export const NOAH_INBOX_MAX_TEXT = 1_000;
 export const NOAH_INBOX_MAX_KEYS = 3;
 export const NOAH_INBOX_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export const NOAH_INBOX_REQUEST_MAX_BYTES = NOAH_INBOX_IMAGE_MAX_BYTES + 256 * 1024;
 
 export type NoahInboxSource = 'paste' | 'share' | 'shortcut' | `sns:${string}`;
 export type NoahInboxState = 'new' | 'kept' | 'done';

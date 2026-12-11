@@ -36,6 +36,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ item: NoahInboxItem; timer: number } | null>(null);
   const [newKey, setNewKey] = useState('');
+  const [newKeyRef, setNewKeyRef] = useState('');
   const [busy, setBusy] = useState(false);
 
   const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null;
@@ -85,7 +86,11 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   }, [ownerScope, t]);
 
   useEffect(() => {
-    if (window.location.search.includes('shared=retry')) setNotice(t('もう一度、共有から送ってください。'));
+    const timer = window.setTimeout(() => {
+      if (window.location.search.includes('shared=retry')) setNotice(t('もう一度、共有から送ってください。'));
+      if (window.location.search.includes('shared=pending')) setNotice(t('先に共有した物を開いて処理してください。'));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [t]);
 
   function makePreview(event: { preventDefault(): void }) {
@@ -166,13 +171,24 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     setBusy(true);
     try {
       const response = await fetch('/api/noah/inbox/keys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'create', label: 'iPhone の共有' }) });
-      const body = await response.json() as { key?: string; error?: string };
+      const body = await response.json() as { key?: string; keyRef?: string; error?: string };
       if (!response.ok || !body.key) throw new Error(body.error ?? '鍵を作れませんでした。');
-      setNewKey(body.key);
+      setNewKey(body.key); setNewKeyRef(body.keyRef ?? '');
     } catch (reason) { setError(reason instanceof Error ? reason.message : '鍵を作れませんでした。'); }
     finally { setBusy(false); }
   }
   async function copyKey() { try { await navigator.clipboard.writeText(newKey); setNotice('コピーしました'); } catch { setNotice('鍵を選んでコピーしてください。'); } }
+  async function revokeNewKey() {
+    if (!ownerScope || !newKeyRef) return;
+    try {
+      const response = await fetch('/api/noah/inbox/keys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'revoke', keyRef: newKeyRef }) });
+      const body = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(body.error ?? '鍵を止められませんでした。');
+      setNewKey(''); setNewKeyRef(''); setNotice(t('鍵を止めました'));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : '鍵を止められませんでした。'); }
+  }
+
+  const keyControls = newKeyRef ? <section className={styles.instructions} aria-label={t('鍵の管理')}><div className={styles.keyBox}><span>{t('この鍵を止める')}</span><button type="button" className={styles.secondary} onClick={() => void revokeNewKey()}>{t('鍵を止める')}</button></div></section> : null;
 
   return <main className={styles.page}>
     <header className={styles.header}><div><p className={styles.eyebrow}><Inbox size={17} aria-hidden="true" />Noah</p><h1>{t('受け取り箱')}</h1><p>{t('受け取った物はここに並びます。')}</p></div><Link className={styles.homeLink} href="/noah">Noahへ戻る</Link></header>
@@ -198,6 +214,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
       {selected.length > 0 && <div className={styles.batchBar}><span>{selected.length} 件を選択</span><button type="button" className={styles.primary} onClick={() => handoff(items.filter((item) => selected.includes(item.id)))}><Send size={17} />{t('まとめて Eve に渡す')}</button></div>}
       {loading ? <div className={styles.empty}>読み込んでいます…</div> : visible.length === 0 ? <div className={styles.empty}><Inbox size={38} /><p>{items.length ? 'この状態の物はありません。' : t('受け取った物はここに並びます。')}</p><small>共有・貼り付け・SNS の 3 つの入口から送れます。</small></div> : <div className={styles.grid}>{visible.map((item) => <article className={styles.card} key={item.id} data-state={item.state}><button type="button" className={styles.cardOpen} onClick={() => { setDetailId(item.id); setEditingNote(item.note); }}><span className={styles.cardVisual}>{item.image ? <img src={`/api/noah/inbox/image/${item.id}`} alt={item.title} /> : <span aria-hidden="true">{(item.host || item.title || 'N').slice(0, 1).toUpperCase()}</span>}</span><strong>{item.title || item.host || '受け取った物'}</strong><small>{item.host || item.source}</small><span className={styles.cardNote}>{item.note || '（メモなし）'}</span><time dateTime={new Date(item.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(item.createdAt)}</time></button><div className={styles.cardActions}><label className={styles.select}><input type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? current.length < 10 ? [...current, item.id] : current : current.filter((id) => id !== item.id))} /><span>選ぶ</span></label><button type="button" onClick={() => updateState(item, item.state === 'kept' ? 'new' : 'kept')}>{item.state === 'kept' ? '戻す' : t('とっておく')}</button></div>{pendingDelete === item.id && <div className={styles.deletePrompt}><span>{t('消しますか？')}</span><button type="button" onClick={() => confirmDelete(item)}>{t('消す')}</button><button type="button" onClick={cancelDelete}>{t('取り消す')}</button></div>}</article>)}</div>}
     </section>
+    {keyControls}
     {undo && <output className={styles.undo}><span>{t('受け取り箱に入れました')}</span><button type="button" onClick={undoDelete}><RotateCcw size={16} />{t('取り消す')}</button></output>}
 
     {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('合う Agent を探す')}</button><button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div></dialog></div>}

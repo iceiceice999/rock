@@ -1,6 +1,6 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { noahInboxKey, noahInboxKeyHash, noahInboxImageOk, parseNoahInboxInput, type NoahInboxSource, type NoahInboxState } from './noah-inbox.ts';
+import { NOAH_INBOX_IMAGE_MAX_BYTES, NOAH_INBOX_REQUEST_MAX_BYTES, noahInboxKey, noahInboxKeyHash, noahInboxImageOk, parseNoahInboxInput, type NoahInboxSource, type NoahInboxState } from './noah-inbox.ts';
 import { createNoahInboxStore, NoahInboxUnavailable, type NoahInboxStore } from './noah-inbox-store.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
@@ -16,7 +16,6 @@ export type NoahInboxApiDeps = {
 
 const JSON_LIMIT = 16 * 1024;
 const headers = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
-const shortcutRate = new Map<string, { started: number; count: number }>();
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
 const text = (value: FormDataEntryValue | null) => typeof value === 'string' ? value : '';
 const sourceOf = (value: unknown, fallback: NoahInboxSource): NoahInboxSource => {
@@ -57,11 +56,22 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 
 function imageBytes(value: FormDataEntryValue | null): Promise<{ bytes: Uint8Array; type: string } | null> {
   if (typeof File === 'undefined' || !(value instanceof File) || value.size === 0) return Promise.resolve(null);
+  if (value.size > NOAH_INBOX_IMAGE_MAX_BYTES) return Promise.reject(new NoahAgentError('JPEG・PNG・WebP・HEIC の 8MB 以下の写真を選んでください。', 413));
   return value.arrayBuffer().then((arrayBuffer) => {
     const bytes = new Uint8Array(arrayBuffer), type = value.type.toLowerCase();
     if (!noahInboxImageOk({ type, bytes })) throw new NoahAgentError('JPEG・PNG・WebP・HEIC の 8MB 以下の写真を選んでください。');
     return { bytes, type };
   });
+}
+
+async function formBody(request: Request): Promise<FormData> {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > NOAH_INBOX_REQUEST_MAX_BYTES) throw new NoahAgentError('共有内容が大きすぎます。写真は8MB以下にしてください。', 413);
+  let bytes: Uint8Array;
+  try { bytes = await boundedNoahBody(request, NOAH_INBOX_REQUEST_MAX_BYTES); }
+  catch (error) { if (error instanceof NoahAgentError && error.status === 413) throw new NoahAgentError('共有内容が大きすぎます。写真は8MB以下にしてください。', 413); throw error; }
+  try { return await new Response(bytes.buffer as ArrayBuffer, { headers: { 'Content-Type': request.headers.get('content-type') ?? '' } }).formData(); }
+  catch { throw new NoahAgentError('写真つきフォームの形を確認してください。'); }
 }
 
 async function putImage(deps: NoahInboxApiDeps, owner: string, id: string, image: { bytes: Uint8Array; type: string } | null): Promise<string | null> {
@@ -104,7 +114,7 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
     const { owner, ownerScope } = await writeOwner(deps, request);
     const contentType = request.headers.get('content-type') ?? '';
     if (contentType.startsWith('multipart/form-data')) {
-      const form = await request.formData();
+      const form = await formBody(request);
       const item = await createItem(deps, owner, { url: text(form.get('url')), title: text(form.get('title')), text: text(form.get('text')), source: sourceOf(text(form.get('source')), 'share'), image: await imageBytes(form.get('image')), imageText: text(form.get('imageText')) });
       return json({ item, ownerScope });
     }
@@ -144,15 +154,14 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
     const { owner, ownerScope } = await writeOwner(deps, request);
     const input = await jsonBody(request);
     if (input.action === 'revoke') {
-      const key = typeof input.key === 'string' ? input.key : '';
-      const hash = typeof input.keyHash === 'string' ? input.keyHash : key ? await noahInboxKeyHash(key) : '';
-      if (!hash || !await deps.store.revokeKey(owner, hash)) throw new NoahAgentError('鍵が見つかりません。', 404);
+      const keyRef = typeof input.keyRef === 'string' ? input.keyRef : '';
+      if (!keyRef || !await deps.store.revokeKey(owner, keyRef)) throw new NoahAgentError('鍵が見つかりません。', 404);
       return json({ ok: true, ownerScope });
     }
     if (input.action !== 'create' && input.action !== '') throw new NoahAgentError('鍵の操作を確認してください。');
-    const key = noahInboxKey(), hash = await noahInboxKeyHash(key);
-    await deps.store.createKey(owner, hash, typeof input.label === 'string' ? input.label : '');
-    return json({ key, ownerScope });
+    const key = noahInboxKey(), hash = await noahInboxKeyHash(key), keyRef = crypto.randomUUID();
+    await deps.store.createKey(owner, hash, typeof input.label === 'string' ? input.label : '', keyRef);
+    return json({ key, keyRef, ownerScope });
   }
 
   async function shortcut(request: Request): Promise<Response> {
@@ -163,16 +172,13 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
       const authorization = request.headers.get('authorization') ?? '';
       const match = /^Bearer (nsk_[A-Za-z0-9_-]{32})$/u.exec(authorization);
       if (!match) return respond({ ok: false, error: '鍵を確認してください。' }, 401);
-      const hash = await noahInboxKeyHash(match[1]), authorized = await deps.store.authorizeKey(hash);
+      const hash = await noahInboxKeyHash(match[1]), authorized = await (deps.store.consumeKey ? deps.store.consumeKey(hash, now()) : deps.store.authorizeKey(hash));
+      if (authorized === 'rate-limited') return respond({ ok: false, error: '送信回数が上限に達しました。' }, 429);
       if (!authorized) return respond({ ok: false, error: '鍵を確認してください。' }, 401);
-      const current = shortcutRate.get(hash), at = now();
-      if (!current || at - current.started >= 3_600_000) shortcutRate.set(hash, { started: at, count: 1 });
-      else if (current.count >= 60) return respond({ ok: false, error: '送信回数が上限に達しました。' }, 429);
-      else current.count += 1;
       const contentType = request.headers.get('content-type') ?? '';
       let item;
       if (contentType.startsWith('multipart/form-data')) {
-        const form = await request.formData();
+        const form = await formBody(request);
         item = await createItem(deps, authorized.ownerId, { url: text(form.get('url')), title: text(form.get('title')), text: text(form.get('text')), source: 'shortcut', image: await imageBytes(form.get('image')), imageText: text(form.get('imageText')) });
       } else if (contentType.startsWith('application/json')) {
         const input = await jsonBody(request);

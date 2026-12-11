@@ -3804,12 +3804,16 @@ export const noahInboxItems = sqliteTable('noah_inbox_items', {
 export const noahInboxKeys = sqliteTable('noah_inbox_keys', {
   ownerId: text('owner_id').notNull(),
   keyHash: text('key_hash').primaryKey().notNull(),
+  keyRef: text('key_ref').notNull(),
   label: text('label').notNull().default(''),
   createdAt: integer('created_at').notNull(),
   lastUsedAt: integer('last_used_at'),
   revokedAt: integer('revoked_at'),
+  rateWindowStartedAt: integer('rate_window_started_at'),
+  rateCount: integer('rate_count').notNull().default(0),
 }, t => [
   uniqueIndex('noah_inbox_keys_owner_hash').on(t.ownerId, t.keyHash),
+  uniqueIndex('noah_inbox_keys_ref').on(t.keyRef),
   index('noah_inbox_keys_owner').on(t.ownerId, t.createdAt),
 ]);
 

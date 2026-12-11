@@ -35,7 +35,7 @@ function itemOf(row: Row): NoahInboxItem {
   };
 }
 function keyOf(row: Row) {
-  return { ownerId: str(row.owner_id), keyHash: str(row.key_hash), label: str(row.label), createdAt: Number(row.created_at), lastUsedAt: num(row.last_used_at), revokedAt: num(row.revoked_at) };
+  return { ownerId: str(row.owner_id), keyHash: str(row.key_hash), keyRef: str(row.key_ref), label: str(row.label), createdAt: Number(row.created_at), lastUsedAt: num(row.last_used_at), revokedAt: num(row.revoked_at) };
 }
 function conflict() { return new NoahAgentError('他の所で変わりました。読み直してから、もう一度してください。', 409); }
 
@@ -124,21 +124,21 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
         return row?.image_key ? { key: str(row.image_key), type: str(row.image_type) || 'application/octet-stream' } : null;
       }, null);
     },
-    async createKey(ownerId: string, keyHash: string, label: string): Promise<void> {
+    async createKey(ownerId: string, keyHash: string, label: string, keyRef = crypto.randomUUID()): Promise<void> {
       return write(async () => {
         const d = db(), count = await d.prepare('SELECT count(*) AS total FROM noah_inbox_keys WHERE owner_id = ? AND revoked_at IS NULL').bind(ownerId).first<{ total: number }>();
         if (Number(count?.total ?? 0) >= 3) throw new NoahAgentError('ショートカットの鍵は 3 個までです。使わない鍵を止めてください。', 409);
-        await d.prepare('INSERT INTO noah_inbox_keys (owner_id, key_hash, label, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, NULL, NULL)').bind(ownerId, keyHash, label.slice(0, 80), clock()).run();
+        await d.prepare('INSERT INTO noah_inbox_keys (owner_id, key_hash, key_ref, label, created_at, last_used_at, revoked_at, rate_window_started_at, rate_count) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0)').bind(ownerId, keyHash, keyRef, label.slice(0, 80), clock()).run();
       });
     },
     async listKeys(ownerId: string) {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare('SELECT owner_id, key_hash, label, created_at, last_used_at, revoked_at FROM noah_inbox_keys WHERE owner_id = ? ORDER BY created_at').bind(ownerId))).map(keyOf), []);
+      return read(async () => (await all(d.prepare('SELECT owner_id, key_hash, key_ref, label, created_at, last_used_at, revoked_at FROM noah_inbox_keys WHERE owner_id = ? ORDER BY created_at').bind(ownerId))).map(keyOf), []);
     },
-    async revokeKey(ownerId: string, keyHash: string): Promise<boolean> {
-      return write(async () => (await db().prepare('UPDATE noah_inbox_keys SET revoked_at = ? WHERE owner_id = ? AND key_hash = ? AND revoked_at IS NULL').bind(clock(), ownerId, keyHash).run()).meta.changes > 0);
+    async revokeKey(ownerId: string, keyRef: string): Promise<boolean> {
+      return write(async () => (await db().prepare('UPDATE noah_inbox_keys SET revoked_at = ? WHERE owner_id = ? AND key_ref = ? AND revoked_at IS NULL').bind(clock(), ownerId, keyRef).run()).meta.changes > 0);
     },
-    async authorizeKey(keyHash: string): Promise<{ ownerId: string; keyHash: string } | null> {
+    async consumeKey(keyHash: string, at = clock()): Promise<{ ownerId: string; keyHash: string } | 'rate-limited' | null> {
       return write(async () => {
         const row = await db().prepare('SELECT owner_id, key_hash FROM noah_inbox_keys WHERE key_hash = ? AND revoked_at IS NULL').bind(keyHash).first<Row>();
         if (!row) return null;
@@ -148,9 +148,20 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
         let same = a.length === b.length ? 1 : 0;
         for (let i = 0; i < Math.max(a.length, b.length); i += 1) same &= (a[i % Math.max(a.length, 1)] ?? 0) === (b[i % Math.max(b.length, 1)] ?? 0) ? 1 : 0;
         if (!same) return null;
-        await db().prepare('UPDATE noah_inbox_keys SET last_used_at = ? WHERE key_hash = ?').bind(clock(), saved).run();
+        const resetBefore = at - 3_600_000;
+        const result = await db().prepare(`UPDATE noah_inbox_keys
+          SET last_used_at = ?,
+              rate_window_started_at = CASE WHEN rate_window_started_at IS NULL OR rate_window_started_at <= ? THEN ? ELSE rate_window_started_at END,
+              rate_count = CASE WHEN rate_window_started_at IS NULL OR rate_window_started_at <= ? THEN 1 ELSE rate_count + 1 END
+          WHERE key_hash = ? AND revoked_at IS NULL
+            AND (rate_window_started_at IS NULL OR rate_window_started_at <= ? OR rate_count < 60)`).bind(at, resetBefore, at, resetBefore, saved, resetBefore).run();
+        if (!result.meta.changes) return 'rate-limited';
         return { ownerId: str(row.owner_id), keyHash: saved };
       });
+    },
+    async authorizeKey(keyHash: string): Promise<{ ownerId: string; keyHash: string } | null> {
+      const result = await api.consumeKey(keyHash);
+      return result === 'rate-limited' ? null : result;
     },
     /** SNS のエンジンが使う、本人確認済みの受け取り箱への追加だけの入口。 */
     async receive(input: { ownerId: string; source: string; title: string; note: string; links: string[] }): Promise<{ ref: string }> {
