@@ -7,6 +7,8 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { canonicalJson, looksLikeNoahSecret, sha256Hex } from './noah-connect-requirements.ts';
+import { threadsTextLength, xPostLength } from './noah-sns-text-weight.ts';
+import { noahSnsProviderText } from './noah-sns-x-policy.ts';
 
 // ---------------------------------------------------------------------------
 // 形
@@ -46,6 +48,12 @@ export type NoahSnsEvent = {
   occurredAt: number;
   isSelf: boolean;
   isEcho: boolean;
+  /** LINE の短命な reply token。受け取り中の暗号だけに入り、記録の列には出さない。 */
+  replyToken?: string;
+  /** メールの返事にだけ使う元のヘッダー。本文と同じく pending_cipher の中だけに置く。 */
+  mailSubject?: string;
+  mailMessageId?: string;
+  mailAutoReplyAllowed?: boolean;
 };
 
 export type NoahSnsAiWriting = { purpose: string; tone: string; mustInclude: string; avoid: string[]; fallbackReply: string; fallbackDm: string };
@@ -110,6 +118,7 @@ export type NoahSnsCapabilities = {
   /** inbox と notify は本体がする。 */
   actions: NoahSnsSendAction[];
   replyMaxChars: number;
+  replyWeight?: 'threads' | 'x';
   dmMaxBytes: number;
   replyAllowsLinks: boolean;
   /** metered は、Wallet の確かめ（task 236）が入るまで送らない。 */
@@ -123,6 +132,7 @@ export type NoahSnsSendResult = { ok: true; externalId: string } | { ok: false; 
 /** つなぎ役に渡すアカウント。トークンは本体が暗号を開いた物（つなぎ役の外へ出さない）。 */
 export type NoahSnsAccountWithToken = NoahSnsAccount & { token: unknown };
 export type NoahSnsConnected = { accountId: string; username: string; token: unknown; expiresAt: number | null; scopes: string[] };
+export type NoahSnsConnectContext = { accountId?: string; existingToken?: unknown; username?: string };
 /** config は環境変数の写し（つなぎ役が自分の鍵だけを読む）。 */
 export type NoahSnsConfig = Record<string, string | undefined>;
 export type NoahSnsAdapter = {
@@ -131,15 +141,24 @@ export type NoahSnsAdapter = {
   capabilities: NoahSnsCapabilities;
   ready(config: NoahSnsConfig): NoahSnsReady;
   verifyChallenge?(url: URL, config: NoahSnsConfig): string | null;
+  verifyChallengeResponse?(request: Request, config: NoahSnsConfig): Promise<Response | null>;
   verifySignature(rawBody: Uint8Array, headers: Headers, config: NoahSnsConfig, account?: NoahSnsAccountWithToken): Promise<boolean>;
+  /** アカウント別の webhook 署名を使う場合、生本文から外部アカウント ID だけを取り出す。 */
+  webhookAccountId?(rawBody: Uint8Array): string | null;
+  /** 署名確認後に返す、JSON 本文の challenge（Slack url_verification など）。 */
+  challengeBody?(body: unknown): string | null;
   /** 例外を投げない。形が違う物は捨てる。 */
-  parseWebhook(body: unknown): NoahSnsEvent[];
+  parseWebhook(body: unknown, account?: NoahSnsAccountWithToken): NoahSnsEvent[];
   /** 時間の窓。 */
   canSend(action: NoahSnsSendAction, event: NoahSnsEvent, now: number): { ok: true } | { ok: false; reason: string };
   send(input: { action: NoahSnsSendAction; account: NoahSnsAccountWithToken; event: NoahSnsEvent; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsSendResult>;
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
-  connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string;
-  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }, redirectUri: string): Promise<NoahSnsConnected>;
+  connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string | Promise<string>;
+  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string, context?: NoahSnsConnectContext): Promise<NoahSnsConnected>;
+  /** Refresh an expiring OAuth grant without adding read scopes. */
+  refreshToken?(token: unknown, config: NoahSnsConfig, fetch: NoahSnsFetch, now: number): Promise<{ token: unknown; expiresAt: number } | null>;
+  /** User-owned credentials entered through Noah (LINE and inbound mail). */
+  manualConnect?(input: unknown, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsConnected>;
   /** つないだ後の用意（知らせの有効化など）。失敗しても接続は残す。返り値は error_code（成功は null）。 */
   afterConnect?(account: NoahSnsAccountWithToken, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<string | null>;
   disconnect?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }): Promise<void>;
@@ -200,6 +219,11 @@ const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u2
 const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
 /* eslint-enable no-control-regex */
 export const noahSnsChars = (text: string) => Array.from(text).length;
+export function noahSnsReplyLength(text: string, weight?: NoahSnsCapabilities['replyWeight']): number {
+  if (weight === 'x') return xPostLength(text);
+  if (weight === 'threads') return threadsTextLength(text);
+  return noahSnsChars(text);
+}
 export const noahSnsBytes = (text: string) => new TextEncoder().encode(text).byteLength;
 /** 比べる時の形: NFKC・小文字・空白なし。 */
 export const noahSnsFold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
@@ -319,14 +343,15 @@ function writtenText(value: unknown, field: string, which: NoahSnsSendAction, sp
   if ((text.match(/\{name\}/gu) ?? []).length > 1) bad(field, '{name} は 1 回まで入れられます。');
   if (/\{(?!name\})[^}]*\}/u.test(text)) bad(field, '{name} の他の {…} は使えません。');
   const longest = text.replace('{name}', '名'.repeat(NOAH_SNS_LIMITS.nameInsertMax));
-  if (which === 'reply' ? noahSnsChars(longest) > caps.replyMaxChars : noahSnsBytes(longest) + NOAH_SNS_LIMITS.nameInsertMax > caps.dmMaxBytes) bad(field, '相手の名前を入れた時に、長さの上限を超えます。');
+  const full = caps.replyWeight === 'x' ? noahSnsProviderText('x', which, longest) : longest;
+  if (which === 'reply' ? noahSnsReplyLength(full, caps.replyWeight) > caps.replyMaxChars : noahSnsBytes(full) + NOAH_SNS_LIMITS.nameInsertMax > caps.dmMaxBytes) bad(field, '相手の名前を入れた時に、長さの上限を超えます。');
   const bare = text.replace('{name}', '');
   const problem = guardText(bare, which, spec.links, spec.avoid, caps, '');
   if (problem) bad(field, GUARD_MESSAGES[problem]);
   return text;
 }
 /** ルールを確かめ、整えた形を返す（範囲の外・余分な欄・制御文字・一覧に無いリンク・秘密らしい文字列を断る）。 */
-export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter, 'capabilities'>): NoahSnsRuleCheck {
+export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter, 'capabilities'> & { provider?: NoahSnsProvider }): NoahSnsRuleCheck {
   try {
     const caps = adapter.capabilities, L = NOAH_SNS_LIMITS;
     const root = object(spec, 'spec', ['name', 'trigger', 'condition', 'action', 'writing', 'limits', 'expiresInDays']);
@@ -341,6 +366,7 @@ export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter,
       if (!/^[\x21-\x7e]+$/u.test(ref)) bad(field, '投稿の ID を確かめてください。');
       return ref;
     }, 1);
+    if (adapter.provider === 'slack' && kinds.includes('message') && posts === 'all') bad('trigger.posts', 'Slack のメッセージは対象チャンネルを選んでください。');
     const condition = object(root.condition, 'condition', ['keywords', 'match', 'from', 'hours']);
     const keywords = list(condition.keywords, 'condition.keywords', L.keywordsMax, (item, field) => line(item, field, 1, L.keywordMax));
     if (condition.match !== 'any' && condition.match !== 'all') bad('condition.match', '「どれか」か「全部」を選んでください。');
@@ -402,7 +428,7 @@ export function validateNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter,
   }
 }
 /** 確かめて、通らなければ NoahAgentError（400）を投げる。 */
-export function requireNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter, 'capabilities'>): NoahSnsRuleSpec {
+export function requireNoahSnsRule(spec: unknown, adapter: Pick<NoahSnsAdapter, 'capabilities'> & { provider?: NoahSnsProvider }): NoahSnsRuleSpec {
   const checked = validateNoahSnsRule(spec, adapter);
   if (!checked.ok) throw Object.assign(new NoahAgentError(checked.message, 400), { field: checked.field });
   return checked.spec;
@@ -488,7 +514,7 @@ export const GUARD_MESSAGES: Record<NoahSnsGuardReason, string> = {
 };
 function guardText(text: string, which: NoahSnsSendAction, links: string[], avoid: string[], caps: NoahSnsCapabilities, actorName: string): NoahSnsGuardReason | null {
   if (!text.trim() || CONTROL.test(text)) return 'empty';
-  if (which === 'reply' ? noahSnsChars(text) > caps.replyMaxChars : noahSnsBytes(text) > caps.dmMaxBytes) return 'too-long';
+  if (which === 'reply' ? noahSnsReplyLength(text, caps.replyWeight) > caps.replyMaxChars : noahSnsBytes(text) > caps.dmMaxBytes) return 'too-long';
   const plain = withoutLinks(text);
   if (EMAIL.test(text.normalize('NFKC')) || noahSnsHasPhone(plain)) return 'contact';
   if (looksLikeNoahSecret(text) || looksLikeNoahSecret(text.normalize('NFKC'))) return 'secret';

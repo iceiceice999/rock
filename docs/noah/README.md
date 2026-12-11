@@ -16,6 +16,8 @@
 
 [引き継ぎ書: SNS の拡張とリンクのページ（2026-12-11）](sns-and-link-page-handover-20261211.md)・[作業票 231 の作業記録](sns-work-report-231-20261211.md)・[作業票 233 の作業記録](link-page-work-report-233-20261211.md)。**実装は 2 本の枝にあり、main には未反映**（[履歴](../history/20261211-sns-link-page.md)）。
 
+[SNS 接続の手順（作業票 235）](sns-setup.md) は Slack・LINE・メールの公式口、本人が行う接続準備、合成試験の範囲をまとめる。鍵・外部送信・本番 D1・DNS はこの記録の対象外。
+
 [引き継ぎ書: main に無かった設計を足す（2026-12-11）](handover-design-gaps-20261211.md)と、[負の周期表と、過去で試す（spec-177）](spec-177-pain-table-and-replay.md)。負の周期表のコードは PR #250 にあり、main には未反映（[履歴](../history/20261211-design-gaps-and-pain-table.md)）。
 
 [引き継ぎ書: Eve のモデルの棚・学習の入口・予測リーグ・計算の調達（2026-12-11）](handover-model-shelf-20261211.md)は、この話を初めて読む担当のための入口。ノエルが決めた事、終わった事、今の状態、残りの作業の番号付きの手順、先に決めてある判断、やってはいけない事、ノエルへの質問をまとめる。

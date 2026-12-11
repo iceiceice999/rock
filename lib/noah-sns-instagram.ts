@@ -12,6 +12,7 @@
  * 他の人の画像や動画の場所（payload.url）は、読まない・取りに行かない・保存しない。
  */
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult, NoahSnsShare } from './noah-sns-core.ts';
+import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
 
 export const IG_GRAPH_VERSION = 'v26.0';
 export const IG_GRAPH = `https://graph.instagram.com/${IG_GRAPH_VERSION}`;
@@ -19,7 +20,6 @@ export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage
 export const IG_REPLY_MAX_CHARS = 300;
 export const IG_DM_MAX_BYTES = 1000;
 const DAY = 86_400_000;
-const enc = new TextEncoder();
 
 export type InstagramToken = { accessToken: string };
 const tokenOf = (token: unknown) => (token && typeof token === 'object' && typeof (token as InstagramToken).accessToken === 'string' ? (token as InstagramToken).accessToken : '');
@@ -34,17 +34,6 @@ export function igTimeMs(value: unknown): number {
     return Number.isFinite(parsed) ? parsed : 0;
   }
   return 0;
-}
-function sameText(a: string, b: string) {
-  const x = enc.encode(a), y = enc.encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i += 1) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-async function hmacHex(secret: string, body: Uint8Array) {
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const copy = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer;
-  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, copy)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 const id = (value: unknown) => (typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,120}$/u.test(value) ? value : typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : '');
 const text = (value: unknown, max = 20_000) => (typeof value === 'string' ? value.slice(0, max) : '');
@@ -136,17 +125,8 @@ export const instagramAdapter: NoahSnsAdapter = {
     if (!instagramReady(config).ok) return 'Meta のアプリの鍵を、運営が入れるのを待っています。';
     return config.NOAH_IG_REVIEWED === '1' ? null : '審査の前。自分のアカウントでだけ試せます。';
   },
-  verifyChallenge(url, config) {
-    const mode = url.searchParams.get('hub.mode'), token = url.searchParams.get('hub.verify_token') ?? '', challenge = url.searchParams.get('hub.challenge') ?? '';
-    if (!config.NOAH_IG_VERIFY_TOKEN || mode !== 'subscribe' || !sameText(token, config.NOAH_IG_VERIFY_TOKEN) || !/^[A-Za-z0-9_-]{1,200}$/u.test(challenge)) return null;
-    return challenge;
-  },
-  async verifySignature(rawBody, headers, config) {
-    const secret = config.NOAH_IG_APP_SECRET, header = headers.get('x-hub-signature-256') ?? '';
-    const match = /^sha256=([a-f0-9]{64})$/u.exec(header.trim().toLowerCase());
-    if (!secret || !match) return false;
-    return sameText(await hmacHex(secret, rawBody), match[1]);
-  },
+  verifyChallenge: (url, config) => noahMetaChallenge(url, config.NOAH_IG_VERIFY_TOKEN),
+  verifySignature: (rawBody, headers, config) => verifyNoahMetaSignature(rawBody, headers, config.NOAH_IG_APP_SECRET),
   parseWebhook: parseInstagramWebhook,
   canSend(action, event, now) {
     const age = now - event.occurredAt;

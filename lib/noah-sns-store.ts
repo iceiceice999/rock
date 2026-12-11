@@ -143,8 +143,16 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       });
     },
     /** トークンの暗号を入れ替える（更新した時）。 */
-    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null) {
-      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId).run()).meta.changes > 0);
+    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null, previousCipher?: string, scopes?: string[], revision?: number) {
+      return write(async () => {
+        const sets = ['token_cipher = ?', 'token_expires_at = ?'], args: unknown[] = [tokenCipher, tokenExpiresAt];
+        if (scopes) { sets.push('scopes = ?', 'revision = revision + 1'); args.push(JSON.stringify(scopes.slice(0, 20))); }
+        const where = ["owner_id = ?", "provider = ?", "account_id = ?", "status <> 'revoked'"];
+        args.push(ownerId, provider, accountId);
+        if (previousCipher !== undefined) { where.push('token_cipher = ?'); args.push(previousCipher); }
+        if (revision !== undefined) { where.push('revision = ?'); args.push(revision); }
+        return (await db().prepare(`UPDATE noah_sns_accounts SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`).bind(...args).run()).meta.changes > 0;
+      });
     },
     /** 読みに行く物: 動いていて、送信を止めていない、コメントのきっかけの承認済みのルールがあるアカウント。 */
     async accountsToPoll(provider: string, lastPollBefore: number, limit = 10): Promise<NoahSnsAccountRow[]> {
@@ -153,6 +161,12 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
         WHERE a.provider = ? AND a.status = 'active' AND a.sending = 'on' AND (a.last_poll_at IS NULL OR a.last_poll_at <= ?)
           AND EXISTS (SELECT 1 FROM noah_sns_rules r WHERE r.owner_id = a.owner_id AND r.provider = a.provider AND r.account_id = a.account_id AND r.state = 'approved' AND r.spec_json LIKE '%"comment"%')
         ORDER BY a.last_poll_at IS NOT NULL, a.last_poll_at LIMIT ?`).bind(provider, lastPollBefore, limit))).map(accountOf), []);
+    },
+    async claimPoll(account: NoahSnsAccount, before: number, now: number): Promise<boolean> {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET last_poll_at = ?
+        WHERE owner_id = ? AND provider = ? AND account_id = ? AND revision = ? AND status = 'active' AND sending = 'on'
+          AND (last_poll_at IS NULL OR last_poll_at <= ?)`)
+        .bind(now, account.ownerId, account.provider, account.accountId, account.revision, before).run()).meta.changes > 0);
     },
     // ---------------- ルール ----------------
     async listRules(ownerId: string): Promise<NoahSnsRule[]> {
