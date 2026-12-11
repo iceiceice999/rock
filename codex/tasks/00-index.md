@@ -283,7 +283,7 @@
 | 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | 🔶 [PR #270](https://github.com/iceiceice999/rock/pull/270)（未マージ。migration 0072 を #268 の後に 0073 へ付け替える。[履歴](../../docs/history/20261211-model-shelf.md)） |
 | 249（予定） | 枝 `claude/eve-shelf-wiring-20261211` の `247-eve-shelf-wiring.md` | モデルの棚をつなぐ: 棚の台帳・例題の測定・Eve が LLM をつなげる所・月の締め（設計は [model-shelf-wiring-20261211.md](../../docs/noah/model-shelf-wiring-20261211.md)） | 🔶 実装は枝（先頭 `3cf34de0`、試験 69 本）。PR 無し。247 が重なったので、取り込む時に 249 へ付け替える（[台帳](../../docs/history/README.md) の 3.2） |
 
-| 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」: 表紙の日本語の題名を折り返す、購入テストを審査者にだけ出す、収益と FX のカードを最初の画面から外す、人数は 5 人から、0 件の画面から小さな Agent・Eve・困りごとへ、困りごとの見本と国・言葉、最初から暗い背景、呼び名、「使い方」のメニューとカード、ホームの数 2 つ（本番の D1 はさわらない） | 作業中 |
+| 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」: 表紙の日本語の題名を折り返す、購入テストを審査者にだけ出す、収益と FX のカードを最初の画面から外す、人数は 5 人から、0 件の画面から小さな Agent・Eve・困りごとへ、困りごとの見本と国・言葉、最初から暗い背景、呼び名、「使い方」のメニューとカード、ホームの数 2 つ（本番の D1 はさわらない） | ✅ PR #288 |
 | 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」（設計は [spec-251](../../docs/noah/spec-251-first-result.md)） | 🔶 実装は枝 `claude/noah-first-result-20261211`・`-wp-f`・`-wp-g`。main には未反映 |
 | 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | 設計と検索の言葉のデータだけ（枝 `claude/noah-find-20261211`）。コードは未着手 |
 
