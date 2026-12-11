@@ -334,7 +334,7 @@ GitHub main 0455499d8726118b8892c5cfbe2e49236c8b4c31を基に専用worktreeで�
 ## 次に進める順番
 
 1. 新規作業は最新`origin/main`から一つのtask branchを作り、既存task IDと完了条件へ結び付ける。
-2. 正本5ファイルのversion、task状態、nextActionを同じ変更単位で一致させる。
+2. 進み具合を持つ正本（`data/project-status.json`・`data/mission-control.json`・`data/product-baseline.json` と、そこから作る文書）のversion、task状態、nextActionを同じ変更単位で一致させる。一致しているかは `npm run project:check`・`npm run mission:check`・`npm run baseline:check` で確かめる（3 つとも `npm run verify` に入っている）。（2026-12-11: 元の文は「正本5ファイル」。どの 5 つかを書いた所が今は無いので、今の検査が見る正本の名前に書き替えた。）
 3. 対象試験から始め、最後に`npm run verify`を完走する。
 4. PRの同じsource SHAでCIを確認してmainへ統合し、merge済みbranchは自動削除する。
 5. Sites配備・本番readback・一般公開・release公開はGitHub保存とは別に記録する。

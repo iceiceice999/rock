@@ -15,6 +15,12 @@ export type NoahGlobalSearchCopy = {
   retry: string;
   noIdeas: string;
   noPopular: string;
+  chips: string;
+  helpers: string;
+  near: string;
+  noMatches: string;
+  instant: string;
+  results: string;
 };
 
 const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
@@ -33,6 +39,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: 'もう一度読む',
     noIdeas: 'おすすめできるAgentをまだ確認できません。',
     noPopular: '人気のAgentをまだ確認できません。',
+    chips: 'こんな事を頼めます',
+    helpers: 'すぐ答えられる小さな Agent',
+    near: '近い Agent',
+    noMatches: '合う Agent は、まだありません。Enter で、ほかの探し方を出します。',
+    instant: 'その場で答える',
+    results: '検索結果',
   },
   en: {
     search: 'Search',
@@ -49,6 +61,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: 'Try again',
     noIdeas: 'No agent ideas are available yet.',
     noPopular: 'Popular agents are not available yet.',
+    chips: 'Things you can ask for',
+    helpers: 'Small agents that answer now',
+    near: 'Nearby agents',
+    noMatches: 'No matching agents yet. Press Enter for more ways to look.',
+    instant: 'Answers now',
+    results: 'Search results',
   },
   'zh-CN': {
     search: '搜索',
@@ -65,6 +83,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: '重试',
     noIdeas: '暂时没有可推荐的 Agent。',
     noPopular: '暂时无法确认热门 Agent。',
+    chips: '你可以这样请求',
+    helpers: '可以立即回答的小 Agent',
+    near: '相近的 Agent',
+    noMatches: '暂时没有匹配的 Agent。按 Enter 查看其他方式。',
+    instant: '立即回答',
+    results: '搜索结果',
   },
   ko: {
     search: '검색',
@@ -81,6 +105,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: '다시 시도',
     noIdeas: '아직 추천할 수 있는 Agent가 없습니다.',
     noPopular: '아직 인기 Agent를 확인할 수 없습니다.',
+    chips: '이런 일을 부탁할 수 있어요',
+    helpers: '바로 답하는 작은 Agent',
+    near: '비슷한 Agent',
+    noMatches: '맞는 Agent가 아직 없습니다. Enter로 다른 방법을 볼 수 있습니다.',
+    instant: '바로 답변',
+    results: '검색 결과',
   },
   es: {
     search: 'Buscar',
@@ -98,6 +128,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: 'Reintentar',
     noIdeas: 'Todavía no hay agentes para recomendar.',
     noPopular: 'Todavía no se pueden confirmar agentes populares.',
+    chips: 'Puedes pedir cosas como estas',
+    helpers: 'Agentes pequeños que responden ahora',
+    near: 'Agentes parecidos',
+    noMatches: 'Aún no hay agentes coincidentes. Pulsa Enter para ver otras formas.',
+    instant: 'Responde ahora',
+    results: 'Resultados de búsqueda',
   },
   ar: {
     search: 'بحث',
@@ -114,6 +150,12 @@ const COPY: Record<NoahLocale, NoahGlobalSearchCopy> = {
     retry: 'إعادة المحاولة',
     noIdeas: 'لا توجد اقتراحات لوكلاء حتى الآن.',
     noPopular: 'لا يمكن تأكيد الوكلاء الرائجين حتى الآن.',
+    chips: 'يمكنك طلب أشياء مثل هذه',
+    helpers: 'وكلاء صغار يجيبون الآن',
+    near: 'وكلاء قريبون',
+    noMatches: 'لا توجد وكلاء مطابقة بعد. اضغط Enter لطرق أخرى.',
+    instant: 'يجيب الآن',
+    results: 'نتائج البحث',
   },
 };
 

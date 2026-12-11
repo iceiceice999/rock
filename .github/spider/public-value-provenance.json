@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 199,
+  "distinctValues": 200,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -21,7 +21,8 @@
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
     "synthetic-handoff-fixture": 2,
-    "synthetic-agent-secret-fixture": 4
+    "synthetic-agent-secret-fixture": 4,
+    "policy-test-digest": 1
   },
   "values": [
     {
@@ -2755,13 +2756,13 @@
     {
       "candidateSha256": "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b",
       "classification": "synthetic-agent-secret-fixture",
-      "evidence": "Synthetic shared secret for the Akira Agent connection in Sky commerce tests. The test supplies the value as SKY_AKIRA_AGENT_SECRET to an injected fetcher for https://tool.example/mcp.",
+      "evidence": "Synthetic shared secret for Akira Agent connection tests. Sky commerce supplies it to an injected fetcher, and Noah Akira purchase supplies the same value to its in-memory sandbox; neither is a production credential.",
       "source": {
         "commit": "1d1b0b9ba3a9b58a23dcd8cc52e6891de3c0e784",
         "path": "tests/sky-commerce.test.mjs",
         "line": 776
       },
-      "exactPathCount": 1
+      "exactPathCount": 2
     },
     {
       "candidateSha256": "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed",
@@ -2793,6 +2794,17 @@
         "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
         "path": "tests/sky-commerce.test.mjs",
         "line": 959
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "9ec2b4c9bfee2da990161f270c967e3d6a45bf7d73167097277f7cc17b71e4df",
+      "classification": "policy-test-digest",
+      "evidence": "SHA-256 identity of the independently reviewed synthetic Akira fixture, retained only in the exact-policy test to assert its second allowed path. It is a digest used by the test, not a credential; a changed digest or copied path remains detectable.",
+      "source": {
+        "commit": "12a25436f98c9a8fcb6c97e7300ffd2fb49f0349",
+        "path": "tests/test_spider_gitleaks_policy.py",
+        "line": 198
       },
       "exactPathCount": 1
     }
@@ -2903,6 +2915,19 @@
       ],
       "basis": "Two fixed Nöah Akira checkout test inputs from 94fc697ea. Gitleaks extracts the demo seed before the repeat call and the synthetic local account password. Both require an exact path AND literal match; changed values, other paths, and history scanning remain covered.",
       "policySha256": "dcc68b6d458cd8e7fd25308085aae078b1d54020ef8cb6878ee42688670c8630"
+    },
+    {
+      "head": "a52c2bf3fe45a656542b2034329fe43cce0e122c",
+      "recordedOn": "2026-12-11",
+      "addedDistinctValues": 4,
+      "exactPaths": [
+        "tests/noah-akira-collect.test.mjs",
+        "tests/noah-akira-payout.test.mjs",
+        "tests/noah-akira-purchase.test.mjs",
+        "tests/sky-commerce.test.mjs"
+      ],
+      "basis": "Five synthetic Akira payment-test inputs were independently reviewed across 25 reachable main commits: four new Stripe fixtures and the existing Akira Agent shared-secret fixture reused by Noah purchase tests. Exact path AND literal pairs only; same-path mutations, unrelated credentials, copies, and history scanning remain detectable.",
+      "policySha256": "0922f218740c1d867f9d1dfed50e11056f6010f41a1dcdf7997e317f156d2e83"
     }
   ],
   "integratedReview": {

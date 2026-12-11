@@ -8,6 +8,26 @@ import {
 const read = (text, segment = null) => noahDeepRead(text, { segment });
 const words = (reading) => reading.candidates.map((candidate) => candidate.text);
 
+void test('続けて書いたカタカナと漢字の名詞は一語にする', () => {
+  for (const segment of [null, noahDeepSegmenter()]) {
+    const result = read('マイナ保険証の利用とインボイス制度の見直し', segment);
+    for (const word of ['マイナ保険証', 'インボイス制度']) assert.ok(words(result).includes(word), word);
+    for (const word of ['マイナ', '保険証', 'インボイス', '制度']) assert.ok(!words(result).includes(word), word);
+  }
+  assert.ok(words(read('マイナ 保険証')).includes('マイナ'));
+  assert.ok(words(read('マイナ 保険証')).includes('保険証'));
+});
+
+void test('税収上振れの途中で切らず、賃金が上振れる文では賃金を維持する', () => {
+  const tax = '税収上振れを見込む';
+  const splitTax = (text) => text === tax ? ['税収', '上', '振', 'れ', 'を', '見込む'] : null;
+  for (const segment of [null, splitTax, noahDeepSegmenter()]) {
+    assert.equal(read(tax, segment).terms.ja[0], '税収上振れ');
+    assert.ok(!words(read(tax, segment)).includes('税収上'));
+  }
+  assert.equal(read('賃金が上振れると税収が増える', noahDeepSegmenter()).terms.ja[0], '賃金');
+});
+
 void test('整える: NFKC・制御文字・続く空白・2,000 字で切る。文字列でない物は空', () => {
   assert.equal(noahDeepClean('ＡＢＣ　１２３\t\n\u0007x'), 'ABC 123 x');
   assert.equal(noahDeepClean('  ｲﾝﾎﾞｲｽ  '), 'インボイス');
@@ -125,11 +145,11 @@ void test('同じ言葉が別の所に普通の候補としてある時は、普
 });
 
 void test('助詞の前の 1 字は外さない。送りがなの前の 1 字だけを外す', () => {
-  assert.ok(words(read('マイナ保険証のトラブル', fake('マイ・ナ・保険・証・の・トラブル'))).includes('保険証'));
+  assert.ok(words(read('マイナ保険証のトラブル', fake('マイ・ナ・保険・証・の・トラブル'))).includes('マイナ保険証'));
   assert.deepEqual(read('保険証って何', fake('保険・証・って・何')).terms.ja, ['保険証']);
   assert.deepEqual(read('東京都の合計特殊出生率', fake('東京・都・の・合計・特殊・出生率')).terms.ja, ['東京都', '合計特殊出生率']);
   assert.deepEqual(read('最高裁が判断した', fake('最高・裁・が・判断・した')).terms.ja, ['最高裁', '判断']);
-  assert.deepEqual(read('税収上振れ', fake('税収・上・振・れ')).terms.ja, ['税収上'], '分かっている限界');
+  assert.deepEqual(read('税収上振れ', fake('税収・上・振・れ')).terms.ja, ['税収上振れ']);
   assert.deepEqual(read('賃金上がらない', fake('賃金・上・が・ら・ない')).terms.ja, ['賃金'], '「が」の後ろに「ら」の時は外す');
   assert.deepEqual(read('賃金上がる', fake('賃金・上・が・る')).terms.ja, ['賃金']);
   assert.deepEqual(read('年金減続く', fake('年金・減・続・く')).terms.ja, ['年金減'], '外すのは 1 回だけ（続けては外さない）');
@@ -153,7 +173,7 @@ void test('足した数えない言葉（政府・批判・反対、英語の is
   assert.deepEqual(read('政府の方針に批判と反対が集まる', null).candidates, []);
   assert.deepEqual(read('it is to according who us', null).candidates, []);
   assert.deepEqual(read('WHO IT US AI who it us', null).terms.latin, ['WHO', 'IT', 'US', 'AI']);
-  assert.deepEqual(read('WHOのパンデミック条約', null).terms, { ja: ['パンデミック', '条約'], latin: ['WHO'] });
+  assert.deepEqual(read('WHOのパンデミック条約', null).terms, { ja: ['パンデミック条約'], latin: ['WHO'] });
 });
 
 void test('部分の候補は、noahDeepPick で自動では選ばれない。added に入れた時だけ選ばれる', () => {
@@ -178,8 +198,8 @@ void test('かぎかっこの中は先に来る。英語の引用符の中の、
 });
 
 void test('カタカナの続きは候補になる。半角カタカナは全角になる', () => {
-  assert.deepEqual(read('インボイス制度が始まった').terms.ja, ['インボイス', '制度']);
-  assert.deepEqual(read('ｲﾝﾎﾞｲｽ制度').terms.ja, ['インボイス', '制度']);
+  assert.deepEqual(read('インボイス制度が始まった').terms.ja, ['インボイス制度']);
+  assert.deepEqual(read('ｲﾝﾎﾞｲｽ制度').terms.ja, ['インボイス制度']);
   assert.equal(words(read('ーー と ー')).length, 0, '長音だけは入らない');
 });
 
@@ -234,7 +254,7 @@ void test('本物の Intl.Segmenter を使う（Node にある時だけ。端末
   assert.deepEqual(noahDeepRead('少子化対策の財源として、消費税を上げるべきだ', { segment }).terms.ja, ['少子化対策', '財源', '消費税']);
   assert.deepEqual(noahDeepRead('少子化対策の財源として、消費税を上げるべきだ').terms.ja, ['少子化対策', '財源', '消費税'], 'segment を渡さなければ端末の関数');
   const texts = noahDeepRead('マイナ保険証のトラブルが5年間で3割増えた。2024年度予算', { segment }).candidates.map((c) => c.text);
-  assert.ok(texts.includes('保険証') && texts.includes('予算'), texts.join(','));
+  assert.ok(texts.includes('マイナ保険証') && texts.includes('予算'), texts.join(','));
   assert.ok(!texts.includes('年間') && !texts.includes('年度予算'), texts.join(','));
 });
 

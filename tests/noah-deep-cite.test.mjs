@@ -39,6 +39,12 @@ void test('札の 1 行。日付が無ければ「日付なし」', () => {
   assert.equal(noahDeepTag(paper, pubmed, '2026-12-11'), '出どころ: PubMed（米国国立医学図書館）｜PMID:41876466｜日付なし｜取得 2026-12-11');
 });
 
+void test('場所と持ち主が同じなら、札と引用に名前を一度だけ出す', () => {
+  const place = noahDeepPlace('crossref');
+  assert.match(noahDeepTag(paper, place, '2026-12-11'), /^出どころ: Crossref｜/u);
+  assert.match(noahDeepCitation(paper, place, '2026-12-11'), /^出どころ: Crossref https:/mu);
+});
+
 void test('noahDeepDay に時刻帯を渡した時の日付', () => {
   const at = Date.parse('2026-12-10T16:30:00Z');
   assert.equal(noahDeepDay(at, 'Asia/Tokyo'), '2026-12-11');

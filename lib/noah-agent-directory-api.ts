@@ -3,7 +3,7 @@ import { noahAssignedPinVideoLabels, noahAssignedPinVideos } from './noah-assign
 import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { NOAH_COLLECTION_SOURCES } from './noah-collection.ts';
-import { selectNoahDirectory, type DirectoryEntry } from './noah-agent-directory.ts';
+import { searchNoahDirectory, type DirectoryEntry } from './noah-agent-directory.ts';
 import { createNoahBoardsStore } from './noah-boards-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import type { PinsApiDependencies } from './noah-pins-api.ts';
@@ -57,14 +57,16 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const visible=ja ? [...noahWishCastDirectory(), ...listed] : listed;
       const matching=topic?visible.filter(entry=>entry.card.topic===topic):visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
-      const chosen=selectNoahDirectory(matching,source,q,order);
+      const searching = q.trim().length > 0;
+      const selectedSearch = searchNoahDirectory(matching,source,q,order);
+      const chosen = selectedSearch.entries;
       // 小さな Agent は、おすすめの順（lib/noah-directory-ranking.ts）にかけず、並べた後で置く。
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));
       const selected=instants.length ? chosen.filter(entry=>!entry.instant) : chosen;
-      const scores = owner && order === 'hot' && selected.length
+      const scores = !searching && owner && order === 'hot' && selected.length
         ? await noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), listed, selected)
         : undefined;
-      const rankedOthers = order === 'hot'
+      const rankedOthers = searching ? selected : order === 'hot'
         ? await rankNoahDirectory(selected, deps.db, owner ? await store.personal(owner) : [], scores)
         : selected;
       const homeDefault = order === 'hot' && !source && !topic && !q;
@@ -108,7 +110,7 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         : undefined;
       const rollup=store.rollupIfDue().catch(()=>undefined);
       if(deps.waitUntil)deps.waitUntil(rollup);else await rollup;
-      return json({items,total:all.length,nextCursor:offset+20<all.length?`${offset+20}.${fingerprint}`:null,ownerScope:owner?await ownerScopeFor(owner):null,firstJobs});
+      return json({items,total:all.length,nextCursor:offset+20<all.length?`${offset+20}.${fingerprint}`:null,ownerScope:owner?await ownerScopeFor(owner):null,firstJobs,...(selectedSearch.near ? { near: true } : {})});
     } catch {return json({error:'一覧を読み込めませんでした。再試行してください。'},503);}
   };
 }
