@@ -15,6 +15,7 @@ import styles from './noah-project-detail.module.css';
 import NoahAppIcon from './noah-app-icon';
 import NoahUsageGuide, { noahUsageExamples, type NoahUsageCase } from './noah-usage-guide';
 import { noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
+import { noahGuideShowsSummary } from '@/lib/noah-detail-guide';
 import { noahDetailCoverShown } from '@/lib/noah-detail-plain';
 import overview from './noah-detail-overview.module.css';
 
@@ -80,10 +81,14 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   if (!privateAgent && !adultAllowed && noahAdultCard({ name, summary: [summary, original, artSummary].filter(Boolean).join(' ') })) return <NoahAdultGate />;
   const detailTopic = topic ?? noahPinTopic(name, artSummary ?? summary ?? '');
   const film = mediaId === noahTrainingFilm.projectId ? noahTrainingFilm : null;
+  // 「こんな用途に使えます」の節が掲載の説明をそのまま出す時は、「詳細」で同じ説明をくり返さない（2026-12-11）。原文を開く所は「詳細」に残す（spec-74）。
+  // Tool の詳細には別の「こんな事を頼めます」があるため、説明だけの用途節は Noah の中で頼めない掲載に限る。
+  const summaryInGuide = (guide === undefined || guide === null) && !previewOnly && Boolean(unavailable) && noahGuideShowsSummary({ cases: usageCases, hasPin: Boolean(pin), summary });
   // 大きな表紙は、動画・図解・作者の表紙がある時だけ（文字の場面は出さない。lib/noah-detail-plain.ts）。
   const coverShown = noahDetailCoverShown({ film: !!film, media: !!media, assignedVideo: !!assignedVideo, cover: !!cover, pin: !!pin });
   // 「こんな用途に使えます」は、用途の例か図解がある時だけ。説明を 1 枚に描くだけの時は、下の「詳細」と同じ文になるので出さない（3.3）。
-  const usage = guide ?? (!previewOnly && (noahUsageExamples(usageCases).length > 0 || pin) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
+  const usage = guide ?? (!previewOnly && (noahUsageExamples(usageCases).length > 0 || pin || summaryInGuide) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
+  const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin);
   const current = action || <button className={styles.primary} onClick={() => {
     if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }}>{t('利用条件を見る')}</button>;
@@ -114,8 +119,8 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
         {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
         {category && <p className={styles.category}>{category}</p>}
-        {pin && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
-        {summary && <p className={`${styles.summary} ${styles.templateSummary}`} title={summary}>{summary}</p>}
+        {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
+        {summary && !summaryInGuide && <p className={`${styles.summary} ${styles.templateSummary}`} title={summary}>{summary}</p>}
         {summary && original && original !== summary && <details className={styles.summarySource}>
           <summary>{t('自動翻訳')} · {t('原文')}</summary><p>{original}</p>
         </details>}
