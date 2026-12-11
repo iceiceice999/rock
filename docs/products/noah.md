@@ -6,6 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-12 task 176/177 Rの実装を開始。本人がオンにした入口だけを端末のIndexedDBへ置き、workerのモデルが使えない時は既存のlexical/hash fallbackへ戻す。ホームの道・合う物が無い時のEve頼み（本人が押した時だけ、owner scope付きR2）・日次build境界・役割×分野の周期表を追加し、個人の原文・端末ID・慎重な文を共有buildへ渡さない。既存55件＋追加9件＝64件の関連試験をローカル確認、PR提出前・main未反映・本番未公開。
 - 2026-12-11 検索で合う Agent が無い時の4種類の判定（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）を、部品・Jevの型例題・本人scope・実行枠・支払枠の5つの証拠で fail-closed にした。棚の26件はdraftで独立した型例題合格は無いため、既存画面は候補数を表示せず通常はwait、Instagram保存済み投稿のように公式の口が無い操作はunavailable。ready/connect は純粋判定と証拠形だけを先に用意し、既存の保存・開始・接続アダプターが無い間は画面へ接続していない。検索語はURL・接続一覧・通信へ載せない。対象試験19件、PRの正規CI・独立レビュー待ち（main未反映）。
 - 2026-12-11 iPhoneの入口 P を実装し、[PR #303](https://github.com/iceiceice999/rock/pull/303) を提出。Controlはアプリを開く入口だけにし、アプリ内の押している間だけのジェスチャーで端末内音声認識を使う。音声ファイルは作らず、書き起こしは押している間のプロセス・メモリだけに置いてローカル計画後に消す。許可待ちが離上後に返っても古い押下が次を壊さず、端末内認識が使えない場合は同じ節の文字入力から本人が端末内計画を実行できる。Live Activityは道具の行・状態・文・n/Nを4KB以内で更新し停止時に終了、共有はURLと題名だけをApp Groupへ置く。共有候補からは、本人が既存の「Noah に送る」Shortcutを選んだ時だけtask 234の鍵つき受け口へ渡せる（アプリは鍵・Cookieを保存せず、自動POSTせず、クエリにもリンクを入れない）。既存のSafari・Text AutoFillは変えていない。Simulator buildとSwift試験は成功、実機・署名・APNs・公開は未確認・未実施（main反映前）。
 - 2026-12-11 保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を PR #302 で提案中。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage で動かす。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施（main未反映）。
