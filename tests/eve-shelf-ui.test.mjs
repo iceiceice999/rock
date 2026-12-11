@@ -1,4 +1,4 @@
-// Eve が「つなげる LLM」を選んだ理由の表示と訳（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 U1〜U3。
+// Eve が「つなげる LLM」を選んだ理由の表示と訳（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 U1〜U3。
 // 設計: docs/noah/model-shelf-wiring-20261211.md の 4.4。
 import test from 'node:test';
 import assert from 'node:assert/strict';

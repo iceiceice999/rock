@@ -1,4 +1,4 @@
-// Eve のモデルの棚のつなぎ込み（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 W1〜W10。
+// Eve のモデルの棚のつなぎ込み（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 W1〜W10。
 // tests/noah-cloud-api.test.mjs と同じ、見せかけの D1 と実行器を使う。設定が閉じている間、今の記録が 1 バイトも変わらない事を確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';

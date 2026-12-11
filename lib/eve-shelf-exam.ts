@@ -1,5 +1,5 @@
 /**
- * Eve のモデルの棚の例題と測定（task 247。設計: docs/noah/model-shelf-wiring-20261211.md の 3 章）。
+ * Eve のモデルの棚の例題と測定（task 249。設計: docs/noah/model-shelf-wiring-20261211.md の 3 章）。
  *
  * - 例題の組（data/eve-shelf-exams/<名前>.json）: 1 つの工程に、見本の設計 2 つ × 入力 5 件 = 10 問。
  * - 本番と同じ形で問う。利用者の文は personalWorkPrompt（lib/noah-personal-agents.ts）で作る。自分で書き直さない。

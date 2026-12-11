@@ -1,5 +1,5 @@
 /**
- * Eve のモデルの棚の台帳（task 247。設計: docs/noah/model-shelf-wiring-20261211.md の 2 章）。
+ * Eve のモデルの棚の台帳（task 249。設計: docs/noah/model-shelf-wiring-20261211.md の 2 章）。
  *
  * - 棚の中身は、月ごとに 1 ファイル（data/eve-model-shelf/YYYY-MM.json）に固定する。本番の D1 の表は使わない。
  * - ここは、通信も保存もしない純関数だけ。時刻も乱数も読まない（日付は引数で受け取る）。

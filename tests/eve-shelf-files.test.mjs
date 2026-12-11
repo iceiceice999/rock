@@ -1,4 +1,4 @@
-// Eve のモデルの棚の、リポジトリにある本物の file を確かめる（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 F1〜F7。
+// Eve のモデルの棚の、リポジトリにある本物の file を確かめる（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 F1〜F7。
 // 設計: docs/noah/model-shelf-wiring-20261211.md の 2 章と 3 章。
 import test from 'node:test';
 import assert from 'node:assert/strict';

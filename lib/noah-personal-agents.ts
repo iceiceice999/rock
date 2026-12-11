@@ -12,7 +12,7 @@ import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 type SavedPersonalPlan = PersonalPlan & {
   model?: NoahPersonalModel;
   build?: { model: NoahPersonalModel; instructions: string } | EveDeviceBuild;
-  /** Eve が棚から「つなげる LLM」を選んだ時の理由の記録（task 247）。モデルへ渡す文には入れない。 */
+  /** Eve が棚から「つなげる LLM」を選んだ時の理由の記録（task 249）。モデルへ渡す文には入れない。 */
   shelf?: EveShelfChoiceRecord;
 };
 export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');

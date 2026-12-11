@@ -1,5 +1,5 @@
 /**
- * Eve が、新しく作る自分用 Agent の「つなげる LLM」（実行モデル）を、モデルの棚から選ぶ所（task 247。
+ * Eve が、新しく作る自分用 Agent の「つなげる LLM」（実行モデル）を、モデルの棚から選ぶ所（task 249。
  * 設計: docs/noah/model-shelf-wiring-20261211.md の 4 章）。ビルド用の LLM は変えない。
  *
  * - ここは純関数だけ。環境変数そのものを読むのは lib/eve-shelf-server.ts だけ。

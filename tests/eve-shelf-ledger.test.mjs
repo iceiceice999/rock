@@ -1,4 +1,4 @@
-// Eve のモデルの棚の台帳（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 L1〜L12。
+// Eve のモデルの棚の台帳（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 L1〜L12。
 // 設計: docs/noah/model-shelf-wiring-20261211.md の 2 章。
 import test from 'node:test';
 import assert from 'node:assert/strict';

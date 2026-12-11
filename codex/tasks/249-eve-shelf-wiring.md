@@ -554,7 +554,7 @@ export function closeShelfMonth(input: {
 ## 13. コミットと報告
 
 - ブランチは `claude/eve-shelf-wiring-20261211`（もう切ってある。`git status` で確かめる）。作業 A・B・C・F・D・E のそれぞれが終わるごとに、その分の試験を回してから、1 つコミットする。
-- コミットの作者は `noellesugar99 <noellesugar99@users.noreply.github.com>`（`git commit --author="noellesugar99 <noellesugar99@users.noreply.github.com>"`）。題は日本語で、`Eve: …（task 247）` の形。本文に、足した・変えた file を箇条書きで書く。本文の最後に、次の 2 行を付ける。
+- コミットの作者は `noellesugar99 <noellesugar99@users.noreply.github.com>`（`git commit --author="noellesugar99 <noellesugar99@users.noreply.github.com>"`）。題は日本語で、`Eve: …（task 249）` の形。本文に、足した・変えた file を箇条書きで書く。本文の最後に、次の 2 行を付ける。
   ```
   Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
   Claude-Session: https://claude.ai/code/session_01JzDjJ685bdKYhHAHqcu8gm

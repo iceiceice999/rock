@@ -1,4 +1,4 @@
-// Eve が「つなげる LLM」を棚から選ぶ所（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 S1〜S9。
+// Eve が「つなげる LLM」を棚から選ぶ所（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 S1〜S9。
 // 設計: docs/noah/model-shelf-wiring-20261211.md の 4 章。
 import test from 'node:test';
 import assert from 'node:assert/strict';

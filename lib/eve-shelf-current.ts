@@ -1,5 +1,5 @@
 /**
- * 今使う、Eve のモデルの棚の台帳（task 247。設計: docs/noah/model-shelf-wiring-20261211.md の 2.6）。
+ * 今使う、Eve のモデルの棚の台帳（task 249。設計: docs/noah/model-shelf-wiring-20261211.md の 2.6）。
  *
  * - 月のファイルを足した時は、下の FILES に 1 行足す（scripts/eve-shelf.mjs check が、足し忘れを見つける）。
  * - ファイルは、最初に呼ばれた時に 1 回だけ readShelfLedger に通す。落ちたファイルは投げずに外し、

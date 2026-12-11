@@ -15,7 +15,7 @@ import detail from './noah-project-detail.module.css';
 
 type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord };
 type View = { ownerScope: string; agents: Agent[] };
-/** Eve が棚から「つなげる LLM」を選んだ理由（task 247）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
+/** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
 function NoahShelfChoice({ value }: { value: unknown }) {
   const { t } = useNoahLocale();
   const choice = readEveShelfChoice(value);
