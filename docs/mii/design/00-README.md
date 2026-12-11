@@ -1,5 +1,7 @@
 # mii 設計書 — 共通OS・可搬Core・固定Tower/Hub
 
+**2026-12-12 内部設計の入口:** [29章 Tower・Hub・RockstarOS・表示層](29-internal-architecture.md)。Mac＋ESP32-S3の実測から始め、EveとNoahが同じJobを扱う経路、Towerを1台から4台に増やす順、光学と停止の受入をまとめた。
+
 用途の比較試験: [成人職業研修・断面理解と翌日再現](../training-study.md)。スマホ／通常投影／頭部追従Gen1の教材・匿名票・ローカル集計。全室表示の完成とは別の探索試験。
 
 **最新の本人指示（2026-11-08・後続）:** 卓上を採用せず、全室を新規開発する。[28章 全室空間SIの技術・構成・段階予算](28-room-scale-si-rd.md)を優先。4細柱の光線不足を計算し、展開式出射面と共通OSの研究構成を定義。全室成立・実機・見積は未確定。
@@ -87,6 +89,7 @@ Gen1 では ③④ の代わりに市販の投影エンジンを Hub に直結�
 | 18 | [18-parts-wiring.md](18-parts-wiring.md) | 開発用検証装置: Mac・BRIO・Pi 5・GS camera（mii本体ではない） |
 | 19 | [19-body-hardware.md](19-body-hardware.md) | 本体HW1: 4 Tower＋専用Hub、選定BOM、電源/端子/配線、組立と受入 |
 | 20 | [20-connectivity.md](20-connectivity.md) | 通信: 専用有線WAN、既存LTE/SIM・Wi-Fi・衛星、切断/保存/予算と携帯構成との差 |
+| 29 | [29-internal-architecture.md](29-internal-architecture.md) | 本体の内部設計、共通OSでの実行、USB実測とTower・光学の受入順 |
 
 ## 3. 用語
 

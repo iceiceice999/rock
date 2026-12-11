@@ -36,6 +36,7 @@
 | 21 | [21-mii-motion-parallax-prototype.md](21-mii-motion-parallax-prototype.md) | Gen1 試作: 1 プロジェクター＋1 壁＋頭追跡 | 成人研修比較キット・匿名fixture追加。17試験成功、実追跡・実機・参加者未受入。[PR #80](https://github.com/iceiceice999/rock/pull/80) |
 | 22 | [22-mii-hardware-profile.md](22-mii-hardware-profile.md) | targets/avocado-mini → targets/mii、4 筐体（column/puck/slot/**ceiling**）の profile 記述 | |
 | 23 | [23-mii-v2-into-design.md](23-mii-v2-into-design.md) | V2 研究と第 1 形態（v2-study 20・37〜45）を設計書 V1 に反映。**本人承認後** | |
+| 設計追補 | [miiの本体内部設計](../../docs/mii/design/29-internal-architecture.md) | Tower・Hub・表示層、共通OS、1台から4台までの実機受入 | ✅ 設計書を[mainへ直接反映](https://github.com/iceiceice999/rock/commits/main/docs/mii/design/29-internal-architecture.md)。USB実測済み、後続の実機受入は未完了。 |
 
 ## 30 番台: RockstarOS 共通層
 
