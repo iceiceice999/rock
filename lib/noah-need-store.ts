@@ -100,7 +100,7 @@ export function noahNeedStoreParse(value: unknown, now = Date.now()): NoahNeedSt
   return initial;
 }
 
-export type NoahNeedRememberResult = { state: NoahNeedStoreState; accepted: NoahNeedEvent[]; stored: NoahNeedEvent[] };
+export type NoahNeedRememberResult = { state: NoahNeedStoreState; accepted: NoahNeedEvent[]; stored: NoahNeedEvent[]; saved?: boolean };
 
 /** 純粋な保存前処理。UI の試験と、本番の IDB 書き込みの両方で使う。 */
 export function noahNeedApplyEvents(state: NoahNeedStoreState, raw: readonly NoahNeedRawEvent[], now: number): NoahNeedRememberResult {
@@ -158,32 +158,65 @@ export async function noahNeedStoreLoad(now = Date.now()): Promise<NoahNeedStore
   } catch { return noahNeedInitialStore(); }
 }
 
-export async function noahNeedStoreSave(state: NoahNeedStoreState): Promise<boolean> {
+export type NoahNeedStoreUpdateResult = { state: NoahNeedStoreState; saved: boolean };
+export type NoahNeedStoreOperation = (current: NoahNeedStoreState) => NoahNeedStoreState;
+
+/**
+ * 現在の値を readwrite transaction の中で読み、操作した値だけを保存する。
+ *
+ * 画面が最初に読んだスナップショットを丸ごと put すると、別タブの同意撤回や
+ * 全消去を古い画面が復活させる。操作は必ずこの関数へ渡し、transaction 内の
+ * current に対してだけ適用する。
+ */
+export async function noahNeedStoreUpdate(operation: NoahNeedStoreOperation, now = Date.now()): Promise<NoahNeedStoreUpdateResult> {
+  let fallback = noahNeedInitialStore();
+  const applyFallback = () => {
+    try { return noahNeedStoreParse(operation(fallback), now); }
+    catch { return fallback; }
+  };
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openDatabase();
-    if (!db) return false;
+    db = await openDatabase();
+    if (!db) return { state: applyFallback(), saved: false };
+    let next = fallback;
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(STATE_STORE, 'readwrite');
-      transaction.objectStore(STATE_STORE).put(state, STATE_KEY);
+      const objectStore = transaction.objectStore(STATE_STORE);
+      const request = objectStore.get(STATE_KEY);
+      request.onsuccess = () => {
+        try {
+          fallback = noahNeedStoreParse(request.result, now);
+          next = noahNeedStoreParse(operation(fallback), now);
+          objectStore.put(next, STATE_KEY);
+        } catch (error) {
+          try { transaction.abort(); } catch { /* 既に終了した transaction */ }
+          reject(error);
+        }
+      };
+      request.onerror = () => reject(request.error ?? new Error('IndexedDBの読み込みに失敗しました。'));
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDBへの保存に失敗しました。'));
     });
-    db.close();
-    return true;
-  } catch { return false; }
+    return { state: next, saved: true };
+  } catch { return { state: applyFallback(), saved: false }; }
+  finally { db?.close(); }
 }
 
 export async function noahNeedRemember(raw: NoahNeedRawEvent, now = Date.now()): Promise<NoahNeedRememberResult> {
-  const before = await noahNeedStoreLoad(now);
-  const result = noahNeedApplyEvents(before, [raw], now);
-  if (result.stored.length) await noahNeedStoreSave(result.state);
-  return result;
+  let result: NoahNeedRememberResult = { state: noahNeedInitialStore(), accepted: [], stored: [] };
+  const update = await noahNeedStoreUpdate((current) => {
+    result = noahNeedApplyEvents(current, [raw], now);
+    return result.state;
+  }, now);
+  return { ...result, state: update.state, saved: update.saved };
 }
 
 export async function noahNeedRememberMany(raw: readonly NoahNeedRawEvent[], now = Date.now()): Promise<NoahNeedRememberResult> {
-  const before = await noahNeedStoreLoad(now);
-  const result = noahNeedApplyEvents(before, raw, now);
-  if (result.stored.length) await noahNeedStoreSave(result.state);
-  return result;
+  let result: NoahNeedRememberResult = { state: noahNeedInitialStore(), accepted: [], stored: [] };
+  const update = await noahNeedStoreUpdate((current) => {
+    result = noahNeedApplyEvents(current, raw, now);
+    return result.state;
+  }, now);
+  return { ...result, state: update.state, saved: update.saved };
 }

@@ -8,8 +8,8 @@ import {
 } from '@/lib/noah-need-sources';
 import { NOAH_REGION_LABEL } from '@/lib/noah-need-concepts';
 import {
-  noahNeedApplyEvents, noahNeedClear, noahNeedSetConsent,
-  noahNeedSetSensitiveRetention, noahNeedStoreLoad, noahNeedStoreSave, type NoahNeedRawEvent, type NoahNeedStoreState,
+  noahNeedClear, noahNeedRememberMany, noahNeedSetConsent,
+  noahNeedSetSensitiveRetention, noahNeedStoreLoad, noahNeedStoreUpdate, type NoahNeedRawEvent, type NoahNeedStoreState,
 } from '@/lib/noah-need-store';
 import styles from './noah-pins.module.css';
 
@@ -39,15 +39,17 @@ export default function NoahNeedSettings({ onChange }: Props) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { void noahNeedStoreLoad().then(setState); }, []);
 
-  async function save(next: NoahNeedStoreState) {
-    setState(next); setBusy(true); setError('');
-    if (!await noahNeedStoreSave(next)) setError('このブラウザーに設定を保存できませんでした。');
+  async function save(operation: (current: NoahNeedStoreState) => NoahNeedStoreState) {
+    setBusy(true); setError('');
+    const result = await noahNeedStoreUpdate(operation);
+    setState(result.state);
+    if (!result.saved) setError('このブラウザーに設定を保存できませんでした。');
     setBusy(false); onChange?.();
   }
 
   async function toggle(source: NoahNeedEventSource, enabled: boolean) {
     if (!state) return;
-    await save(noahNeedSetConsent(state, source, enabled));
+    await save(current => noahNeedSetConsent(current, source, enabled));
   }
 
   async function importFile(importer: Importer, file: File | undefined) {
@@ -56,8 +58,8 @@ export default function NoahNeedSettings({ onChange }: Props) {
     try {
       const now = Date.now();
       const raw = importer.reader(await file.text(), now);
-      const result = noahNeedApplyEvents(state, raw, now);
-      if (!await noahNeedStoreSave(result.state)) throw new Error('保存できませんでした。');
+      const result = await noahNeedRememberMany(raw, now);
+      if (!result.saved) throw new Error('保存できませんでした。');
       setState(result.state); onChange?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '読み込みに失敗しました。');
@@ -82,17 +84,17 @@ export default function NoahNeedSettings({ onChange }: Props) {
         <span>{importer.label}<input type="file" accept=".json,.csv,text/plain,application/json,text/csv" disabled={busy || !active.has(importer.source)} onChange={event => void importFile(importer, event.target.files?.[0])} /></span>
       </label>)}
     </fieldset>
-    <label><input type="checkbox" checked={state.keepSensitive} disabled={busy} onChange={event => void save(noahNeedSetSensitiveRetention(state, event.target.checked))} />健康・家計など慎重な内容を端末に残す</label>
+    <label><input type="checkbox" checked={state.keepSensitive} disabled={busy} onChange={event => void save(current => noahNeedSetSensitiveRetention(current, event.target.checked))} />健康・家計など慎重な内容を端末に残す</label>
     <fieldset>
       <legend>地域（道具の候補を絞る）</legend>
       {Object.entries(NOAH_REGION_LABEL).slice(0, 12).map(([region, label]) => <label key={region}>
         <input type="checkbox" checked={state.homeRegions.includes(region)} disabled={busy} onChange={event => {
           const regions = event.target.checked ? [...new Set([...state.homeRegions, region])] : state.homeRegions.filter(item => item !== region);
-          void save({ ...state, homeRegions: regions.length ? regions : ['jp'] });
+          void save(current => ({ ...current, homeRegions: regions.length ? regions : ['jp'] }));
         }} />{label}
       </label>)}
     </fieldset>
-    <button type="button" disabled={busy} onClick={() => void save(noahNeedClear(state))}>端末に保存した負・拒否・候補を消す</button>
+    <button type="button" disabled={busy} onClick={() => void save(noahNeedClear)}>端末に保存した負・拒否・候補を消す</button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

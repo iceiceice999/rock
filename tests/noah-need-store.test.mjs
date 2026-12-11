@@ -18,6 +18,16 @@ void test('本人がオンにした入口だけを保存し、オフに戻すと
   assert.equal(disabled.events.length, 0);
 });
 
+void test('同意撤回と古い画面の追記が競合しても、現在値への操作はオフと0件を維持する', () => {
+  const enabled = noahNeedSetConsent(noahNeedInitialStore(), 'pain-entrance', true, NOW);
+  const first = noahNeedApplyEvents(enabled, [{ source: 'pain-entrance', text: '献立が決まらない', at: NOW }], NOW).state;
+  const revoked = noahNeedSetConsent(first, 'pain-entrance', false, NOW + 1);
+  // 別タブの古いスナップショットを丸ごと保存せず、transaction 内の現在値に追記する。
+  const afterStaleAppend = noahNeedApplyEvents(revoked, [{ source: 'pain-entrance', text: '古い画面の追記', at: NOW + 2 }], NOW + 2).state;
+  assert.equal(afterStaleAppend.consent['pain-entrance'], false);
+  assert.equal(afterStaleAppend.events.length, 0);
+});
+
 void test('健康と危機の文は、慎重保持を選ばない限り端末の保存へ入らない', () => {
   const enabled = noahNeedSetConsent(noahNeedInitialStore(), 'health', true, NOW);
   const result = noahNeedApplyEvents(enabled, [{ source: 'health', text: '睡眠が短い週', at: NOW }], NOW);
