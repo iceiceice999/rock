@@ -1,5 +1,5 @@
 import type { NoahPinHomePage } from '@/components/noah-pin-home';
-import { noahHomePageKey } from './noah-home-first-page-key';
+import { noahHomePageKey } from './noah-home-first-page-key.ts';
 
 export type NoahHomeFirstPageRequest = { cookie: string | null; url: string };
 export type NoahHomeFirstPageDependencies = {
@@ -26,7 +26,10 @@ async function productionApi(): Promise<(request: Request) => Promise<Response>>
 }
 
 function defaultHasCookie(cookie: string | null): boolean {
-  return (cookie ?? '').split(';').some(part => part.trim().startsWith('__Host-noah_access='));
+  // requestUser accepts several cookie-backed identities.  A shared anonymous
+  // page is safe only when the request has no cookies at all; checking one
+  // session name would let another authenticated cookie seed the shared cache.
+  return Boolean(cookie?.trim());
 }
 
 function requestFor(input: NoahHomeFirstPageRequest): Request {
