@@ -1,4 +1,6 @@
 ## 2026-12-11
+- Noah の Agent 詳細で用途例・掲載説明を選ぶ `lib/noah-detail-guide.ts` の計算を既存の CallMCP ガイドへ追加し、掲載説明とピンの重複を用途節の 1 回へ整理した。設計書・製品記録・試験を更新。`node --experimental-strip-types --test tests/noah-detail-guide.test.mjs tests/noah-project-detail-ja.test.mjs`（7 pass）、`tests/noah-first-job-ui.test.mjs`（25 pass）、map check、typecheck、oxlint、390/1280px のローカル確認。本番への公開はまだ。PR #298。
+- Noah の Agent 詳細で、用途例がある時にもピンの「渡す物→受け取る物」が詳細に残るよう直し、ピンだけの時は用途節に 1 回だけ出る回帰試験を追加した。`node --experimental-strip-types --test tests/noah-detail-guide.test.mjs tests/noah-project-detail-ja.test.mjs tests/noah-first-job-ui.test.mjs`（33 pass）、typecheck、oxlint、`git diff --check` を確認。PR #298 の追加コミット（main 未反映・本番未公開）。
 - リポジトリ整理の残りを決めて、記録した（本人の指示 04:44「全部任せるから最後までやって」）。`docs/workstreams/10-git-ci-operations.md` の「正本5ファイル」を、今の検査が見る正本の名前に書き替えた。task 08（`lib/sky-*.ts` のフォルダ分け）はやらない。task 07 の残りは現行の bot 名を保持し、AMC の 1 本化はやらない（歴史的な改名候補表は残す）。push の決まりは枝 → PR → 自動検査成功 → merge にそろえた。引き継ぎ書と設計書は `codex/tasks/09-repo-tidy-finish.md`。製品のコードは変えていない。確かめた事: `node scripts/map.mjs check` が通る。PR #293。
 - Noah の組み合わせの実行に、工程の役割と状態から作る「作業の 1 コマ」を追加した。文字の進み具合と成果への操作も表示する（task 232・作業票 272 行 N）。
 - Noah の奥の入口で出典名の重複を省き、検索語が空の時の案内を折りたたむようにした。検索語の結合と一語ずつの絞り直しも追加（作業票 261・272 行 M）。
