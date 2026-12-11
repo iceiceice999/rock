@@ -1,6 +1,6 @@
 # モデルの棚をつなぐ設計書 — 棚の台帳・例題の測定・Eve が LLM をつなげる所・影の計算（2026-12-11）
 
-作成: 2026-12-11（Claude Fable 5.2）。本人の指示は 2026-12-11 04:02「設計書作ってopusに実装させてpush merge」。元の設計は [モデルの棚の設計書](model-shelf-design-20261211.md)（以下「元の設計書」）。実装の作業票は [247-eve-shelf-wiring.md](../../codex/tasks/247-eve-shelf-wiring.md)（番号は 248 に付け替える。上の追記の 4）。
+作成: 2026-12-11（Claude Fable 5.2）。本人の指示は 2026-12-11 04:02「設計書作ってopusに実装させてpush merge」。元の設計は [モデルの棚の設計書](model-shelf-design-20261211.md)（以下「元の設計書」）。実装の作業票は [249-eve-shelf-wiring.md](../../codex/tasks/249-eve-shelf-wiring.md)（番号は 248 に付け替える予定だったが、248 は学習の入口の作業票が使ったため 249 にした）。
 
 関係: [Eve のモデルの棚（サービスの 1 枚）](../services/eve-model-shelf.md)・[Eve — Agent のビルド](../services/eve-agent-build.md)・[Eve — どんな端末にもつながる](../services/eve-any-device.md)・[Eve のモデル選択と Noah のデータ](agent-models-and-data.md)・[確定要望の一覧](../product-baseline.md)
 
@@ -11,7 +11,7 @@
 > 3. 上乗せの率と、円への直し方は、PR #268 の定数と関数を使います。棚の台帳のファイルからは外しました（2.2）。
 > 4. 作業票の番号がぶつかったので、この文書の作業票は 248 に付け替えます。
 >
-> 続きの手順は、[引き継ぎ書](handover-model-shelf-20261211.md) にあります。
+> 続きの手順は、[引き継ぎ書](handover-model-shelf-wiring-20261211.md) にあります。
 
 **この文書が決める事。** 元の設計書の式（値段・選ぶ順）は、task 245（PR #263）で main に入りました。しかし、式はまだ Eve の実際の流れにつながっていません。PR #263 の本文は、こう書いています。
 

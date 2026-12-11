@@ -2900,6 +2900,66 @@ export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
   check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
 ]);
 
+// Eve の学習の入口（task 248。設計: docs/noah/model-shelf-design-20261211.md の 3 章）。DDL は drizzle/0074_eve_learning_gate.sql。
+// 同意は、成果データの提供（noah_result_contributions）とは別の表。判定と束は本文を持たない（hash と R2 の置き場の鍵だけ）。
+export const eveLearningConsents = sqliteTable('eve_learning_consents', {
+  id: text('id').primaryKey().notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  purpose: text('purpose').notNull(),
+  stepRefsJson: text('step_refs_json').notNull(),
+  noticeVersion: text('notice_version').notNull(),
+  thirdPartyFree: integer('third_party_free').notNull(),
+  startsAt: integer('starts_at').notNull(),
+  endsAt: integer('ends_at').notNull(),
+  revokedAt: integer('revoked_at'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  index('eve_learning_consents_owner').on(t.ownerScope, t.revokedAt),
+  check('eve_learning_consents_id', sql`length(${t.id}) = 36`),
+  check('eve_learning_consents_owner_scope', sql`length(${t.ownerScope}) = 73`),
+  check('eve_learning_consents_purpose', sql`${t.purpose} = 'specialist-training'`),
+  check('eve_learning_consents_steps', sql`json_valid(${t.stepRefsJson})`),
+  check('eve_learning_consents_third_party', sql`${t.thirdPartyFree} IN (0, 1)`),
+  check('eve_learning_consents_period', sql`${t.endsAt} > ${t.startsAt}`),
+]);
+export const eveLearningDecisions = sqliteTable('eve_learning_decisions', {
+  workId: text('work_id').notNull(),
+  stepRef: text('step_ref').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  gateVersion: text('gate_version').notNull(),
+  eligible: integer('eligible').notNull(),
+  reasonsJson: text('reasons_json').notNull(),
+  consentId: text('consent_id'),
+  textSha256: text('text_sha256').notNull(),
+  objectKey: text('object_key'),
+  decidedAt: integer('decided_at').notNull(),
+  removedAt: integer('removed_at'),
+}, t => [
+  primaryKey({ columns: [t.workId, t.stepRef, t.gateVersion] }),
+  check('eve_learning_decisions_owner_scope', sql`length(${t.ownerScope}) = 73`),
+  check('eve_learning_decisions_eligible', sql`${t.eligible} IN (0, 1)`),
+  check('eve_learning_decisions_reasons', sql`json_valid(${t.reasonsJson})`),
+  check('eve_learning_decisions_text', sql`length(${t.textSha256}) = 64`),
+  check('eve_learning_decisions_consent', sql`(${t.eligible} = 1) = (${t.consentId} IS NOT NULL)`),
+  check('eve_learning_decisions_object', sql`(${t.eligible} = 1) OR (${t.objectKey} IS NULL)`),
+]);
+export const eveLearningBatches = sqliteTable('eve_learning_batches', {
+  id: text('id').primaryKey().notNull(),
+  stepRef: text('step_ref').notNull(),
+  gateVersion: text('gate_version').notNull(),
+  recordCount: integer('record_count').notNull(),
+  recordsSha256: text('records_sha256').notNull(),
+  baseRef: text('base_ref').notNull(),
+  adapterSha256: text('adapter_sha256'),
+  jevAccepted: integer('jev_accepted'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  check('eve_learning_batches_id', sql`length(${t.id}) = 36`),
+  check('eve_learning_batches_count', sql`${t.recordCount} >= 1`),
+  check('eve_learning_batches_records', sql`length(${t.recordsSha256}) = 64`),
+  check('eve_learning_batches_jev', sql`${t.jevAccepted} IS NULL OR ${t.jevAccepted} IN (0, 1)`),
+]);
+
 // Eve のモデルの棚の台帳・月ごとの工程 1 件の値段・影の計算の記録（task 247）。DDL は drizzle/0073_eve_model_shelf.sql。
 // 本文と人の ID は持たない。例題・検収の結果は Jev の結果の写しで、Eve は合格を書かない。影の記録は請求を変えない。
 export const eveModelShelf = sqliteTable('eve_model_shelf', {
@@ -3143,6 +3203,19 @@ export const noahTeikibinCorrections = sqliteTable('noah_teikibin_corrections', 
   check('noah_teikibin_corrections_reason', sql`length(${t.reason}) BETWEEN 1 AND 200`),
   check('noah_teikibin_corrections_later', sql`${t.appliedMonth} > ${t.originalMonth}`),
   check('noah_teikibin_corrections_distinct', sql`${t.entryId} <> ${t.originalEntryId}`),
+]);
+// リンクのページ（/u/<名前>）の日ごとの数（task 233。DDL は drizzle/0075_noah_link_page_stats.sql）。数だけを置き、人を特定する物は置かない。
+export const noahLinkPageStats = sqliteTable('noah_link_page_stats', {
+  ownerHash: text('owner_hash').notNull(),
+  day: text('day').notNull(),
+  item: text('item').notNull(),
+  count: integer('count').notNull().default(0),
+}, t => [
+  primaryKey({ columns: [t.ownerHash, t.day, t.item] }),
+  check('noah_link_page_stats_owner_hash', sql`length(${t.ownerHash}) = 64`),
+  check('noah_link_page_stats_day', sql`length(${t.day}) = 10`),
+  check('noah_link_page_stats_item', sql`length(${t.item}) BETWEEN 1 AND 300`),
+  check('noah_link_page_stats_count', sql`${t.count} >= 0`),
 ]);
 
 // Public operational evidence for catalog projects; never includes owner or task content.

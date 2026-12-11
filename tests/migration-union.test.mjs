@@ -268,7 +268,8 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0067_noah_compute_pool.sql', '0068_noah_trial_reach.sql',
     '0069_noah_work_share.sql',
     '0070_eve_fund_forecasts.sql', '0071_noah_teikibin_consents.sql',
-    '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql',
+    '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
+    '0075_noah_link_page_stats.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -665,8 +666,18 @@ await test('fresh and current production D1 databases converge without losing re
     for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, '[^']+'\);$/);
     assert.doesNotMatch(sql.replace(/BEFORE (?:UPDATE|DELETE) ON eve_fund_forecasts/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP)\b/i);
   }
+  // The Eve learning gate migration (0072) only adds its three tables and one index. It never writes or drops.
+  {
+    const sql = readMain('0074_eve_learning_gate.sql');
+    const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER)(?: IF NOT EXISTS)? ([a-z0-9_]+)/g)];
+    assert.deepEqual(created.map(match => match[2]), ['eve_learning_consents', 'eve_learning_consents_owner', 'eve_learning_decisions', 'eve_learning_batches']);
+    for (const match of created) {
+      assert.ok(await db.prepare('SELECT 1 FROM sqlite_master WHERE type=? AND name=?').bind(match[1].toLowerCase(), match[2]).first(), match[2]);
+    }
+    assert.doesNotMatch(sql.replace(/^--.*$/gm, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
+  }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800046);
+  ).first()).created_at), 4102444800048);
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

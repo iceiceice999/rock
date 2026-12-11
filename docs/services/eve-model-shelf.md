@@ -31,3 +31,17 @@
 
 - 4 つ目の合格条件（「広告枠の優先を使わない」を選んだ人）は、設計書 8.2 をそのまま写した。その切り替えは作らない（本人「だめ」）ので、この件数は作りの上で 0 になる。
 - 数字（割引 0.7、品質の幅 2 ポイント、掲載の段の実費の幅 10%、±20%、20 件、段 S/M/L、0.1 円の単位、影の計算の上乗せ 0）は候補。`EVE_STEP_PRICE_RULES`（影の計算の上乗せは `EVE_STEP_SHADOW_MARKUP_BPS`）にあり、変えるのは本人（AGENTS.md §3）。
+
+## 第 2 段 — 棚をつなぐ（2026-12-11、task 249）
+
+設計は [モデルの棚をつなぐ設計書](../noah/model-shelf-wiring-20261211.md)、作業票は [task 249](../../codex/tasks/249-eve-shelf-wiring.md)。この節の物として新しく足した設定は `EVE_SHELF_SELECT`（既定は閉）だけです。棚がつなぐ先は、Agent が依頼のたびに使う「つなげる LLM」（実行モデル）です。ビルド用の LLM は変えません。設定は全部が既定で閉で、閉じている間は、今の動きと今の記録が 1 バイトも変わりません。
+
+- 棚の台帳: 月ごとに 1 ファイル `data/eve-model-shelf/YYYY-MM.json`（読み取り `lib/eve-shelf-ledger.ts`、今使う物 `lib/eve-shelf-current.ts`）。本番の D1 の表は使いません。最初の `2026-12.json` は 4 工程 × 2 モデル（GPT-OSS 20B・120B）で、`exam` は全部 `null`（まだ測っていないため）。この台帳では、設定を開けても、どの工程も「例題に通ったモデルがありません」になり、今の動きのままです。
+- 例題: `data/eve-shelf-exams/`（`extract-v1`・`classify-v1`・`synthesize-v1`・`plan-v1`。読み取りと採点は `lib/eve-shelf-exam.ts`）。1 工程 10 問。本番と同じ文（実行器の決まった文と `personalWorkPrompt`）で問い、10 問の全部に通った時だけ「例題に通った」とします。
+- 道具: `node --experimental-strip-types scripts/eve-shelf.mjs <check|digest|exam|apply|close>`。`exam` は、自分の端末以外へは `--allow-remote` を付けた時だけ、`https:` でだけ送ります。鍵は環境変数の名前（`--api-key-env`）で受け取り、出力にも記録にも出しません。
+- 選ぶ所: `EVE_SHELF_SELECT`（新しい設定、既定は閉）が開いている時だけ、新しく作る自分用 Agent のつなげる LLM を棚から選び（`lib/eve-shelf-select.ts`）、選んだ理由の記録（`eve-shelf-choice/1`）を Agent に残して、Agent の詳細に出します。掲載の段で順が変わった記録には、6 つの言語の全部で「広告枠」の語を含む文を出します。本人がビルド用の LLM を名前で選んだ時は、棚を使いません。
+- 影の計算: 影の計算の記録は、task 247（PR #268）の表 `eve_step_shadow` を使います。この節では同じ物を作りません（仕事の記録に残す形は取りやめた。経過は [履歴](../history/20261211-model-shelf.md)）。
+- 月の締め: `scripts/eve-shelf.mjs close`（`lib/eve-shelf-month.ts`）が、前の月の台帳と測定の記録と、表 `eve_step_shadow` から書き出した行（`--shadow-rows <file>`。`wrangler d1 execute --json` の形も読めます）から、次の月の台帳を作ります。行の 30 日の数は、検収の結果がある件だけで数えます。
+- 正直な所: 自分用 Agent の成果には、まだ検収がありません。実行器が「返った」だけの件を、検収に通ったと数えません（検収の結果は今は全部「記録なし」）。そのため、掲載の段も工程 1 件の値段も、今は効きません。
+
+試験（第 2 段）: `node --experimental-strip-types --test tests/eve-shelf-*.test.mjs`、`node --experimental-strip-types scripts/eve-shelf.mjs check`。
