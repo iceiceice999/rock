@@ -65,3 +65,4 @@ Noah の検索で今の判定が「無い」を返した時に、組めるかを
 - 入口は既存の検索 0 件・近い結果だけ。現 main の棚 26 件は draft で、独立した Jev 型例題合格の本番候補は無いので、通常の画面は `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` のまま。検索語は URL・接続一覧・ログへ渡さない。
 - `NoahSearchMakeOffer` は、将来の既存 Agent/package の保存・開始／接続アダプターを押した後にだけ呼べる callback として受け、押す前の通信・保存・掲載・LLM 呼出しを持たない。アダプターが無い時は ready/connect を表示せず `wait` に倒す。受け取り箱・SNS・Chrome 拡張の追加入口は、それぞれの前提 PR が揃うまで接続しない。
 - 対象試験: `node --experimental-strip-types --test tests/noah-make-on-miss.test.mjs tests/noah-search-empty.test.mjs`（純粋判定 6 件、画面 15 件の計 21 件）。ready/connect の合成証拠、5 条件の欠落、unknown／dry-run／verified の除外、URL・query 参照拒否、クリック後 callback のみを確認する。全体 `npm run verify` は sparse worktree では実行できないため、PR の正規 CI で確認する。
+- PR: [#306](https://github.com/iceiceice999/rock/pull/306)、candidate head `884deaa70`。L→K→O→P→Q の順序と独立レビューが終わるまでマージしない。
