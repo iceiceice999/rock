@@ -1,5 +1,5 @@
 ## 2026-12-11
-- Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。候補の5証拠が無い間は3入口とも `wait` で fail-closed。Inbox は本人クリック後だけ既存 handoff、SNS は既存6型へのローカル一致なら下書き、Chrome は既存の押し口と4権限を保つ。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。対象試験22件とChrome 159合成受入を確認、main未反映。
+- Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口は実際の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。
 
 - Noah の Chrome 拡張を追加（作業票 270・PR #304）。押した時だけ題名・リンク・見出しを端末内で読み、サイドパネルと頁の隅に処理状態を表示。Chrome 159 で画面・権限・4 状態を確認。導入は `toolkits/noah-in-place-extension/src/README.md`。
 - Noah の市場の関係者判定に、認証済み account・用途限定 payment mark をつなぎ、帳簿行の時点の支払い印を不変に保存する足すだけの migration 0078、公開/直売の `title.agree` 再確認、端末認証値を未知として扱う回帰試験を追加。PR #305（K 候補、main 未反映・本番未公開）。

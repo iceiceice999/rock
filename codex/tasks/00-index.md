@@ -297,5 +297,5 @@
 
 | 270 | [270-noah-in-place-chrome.md](270-noah-in-place-chrome.md) | Noah を、使っているサイトの上に出す Chrome 拡張（押して話す・サイドパネルで入った道具を見せる・押した時だけそのタブを読む。12-08 に書いた物。番号は 194 から付け替えた） | ✅ [PR #304](https://github.com/iceiceice999/rock/pull/304)。Chrome 159 で合成ページと権限を確認。 |
 | 271 | [271-noah-in-place-iphone.md](271-noah-in-place-iphone.md) | Noah を、iPhone の上から呼ぶ（Controlセンターから押して話す・Live Activity で見せる・共有メニューでリンクを受ける。12-08 に書いた物。番号は 195 から付け替えた） | 未着手 |
-| 273 | [273-noah-make-on-miss.md](273-noah-make-on-miss.md) | Noah の検索で合う Agent が無い時の 4 種類の案内 | 🔶 [PR #306](https://github.com/iceiceice999/rock/pull/306)（検索・Inbox・SNS・Chrome の3入口を fail-closed で接続。ready/connect は5証拠と既存 create/run 接続が揃うまで出さない。対象試験22件、Chrome 159合成受入。main未反映） |
+| 273 | [273-noah-make-on-miss.md](273-noah-make-on-miss.md) | Noah の検索で合う Agent が無い時の 4 種類の案内 | 🔶 [PR #306](https://github.com/iceiceice999/rock/pull/306)（検索・Inbox・SNS・Chrome の3入口を実際の一言に接続。無い場所だけ wait、公式の口が無い入力は代替へ。ready/connect は5証拠と既存 create/run 接続が揃うまで出さない。対象試験・Chrome合成受入・最新main統合をPRで確認。main未反映） |
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | 指示書。K 候補 PR #305 は検査・レビュー中（`codex/noah-market-related-parties-20261211`、0078 は枝のみ） |

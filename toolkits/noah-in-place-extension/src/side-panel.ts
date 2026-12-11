@@ -20,7 +20,6 @@ let lastArrival: string | undefined;
 let recording: AbortController | undefined;
 let cards: readonly NoahPartCard[] = [];
 let asked = '';
-const EXTENSION_MAKE_ANSWER = noahMakeEntryAnswer();
 
 function show(state: PanelState) {
   const { tool, page } = state;
@@ -106,7 +105,6 @@ function drawPlan(answer: string | null = null) {
   const plan = evePainPlan(asked, cards, answer, { region: 'jp', language: 'ja' });
   const card = document.createElement('article');
   card.className = 'choice';
-  card.dataset.noahMakeAnswer = EXTENSION_MAKE_ANSWER.kind;
   const heading = document.createElement('h2');
   heading.textContent = '道';
   card.appendChild(heading);
@@ -123,11 +121,23 @@ function drawPlan(answer: string | null = null) {
   } else {
     card.appendChild(paragraph('合う道具が見つかりませんでした。Eve に相談できます。'));
   }
-  const makeAnswer = EXTENSION_MAKE_ANSWER.kind === 'wait'
-    ? `${EXTENSION_MAKE_ANSWER.reason} ${EXTENSION_MAKE_ANSWER.timeEstimate}`
-    : EXTENSION_MAKE_ANSWER.reason;
-  card.appendChild(paragraph(`その場で作る判定: ${makeAnswer}`));
-  card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+  // A question still has an existing path to choose. Only the terminal
+  // no-match state is a make-on-miss boundary.
+  if (!plan.chosen && !plan.question) {
+    const makeAnswer = noahMakeEntryAnswer(asked);
+    if (makeAnswer) {
+      card.dataset.noahMakeAnswer = makeAnswer.kind;
+      const line = makeAnswer.kind === 'wait'
+        ? `${makeAnswer.reason} ${makeAnswer.timeEstimate}`
+        : makeAnswer.kind === 'unavailable'
+          ? `${makeAnswer.reason} 別の道: ${makeAnswer.alternative}`
+          : makeAnswer.reason;
+      card.appendChild(paragraph(`その場で作る判定: ${line}`));
+      if (makeAnswer.kind !== 'unavailable') card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+    }
+  } else {
+    card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+  }
   planOutput.replaceChildren(card);
 }
 

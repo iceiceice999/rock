@@ -13,7 +13,6 @@ import styles from './noah-inbox.module.css';
 type InboxResponse = { items?: NoahInboxItem[]; item?: NoahInboxItem | null; nextCursor?: string | null; ownerScope?: string | null; available?: boolean; error?: string };
 type InboxKey = { keyRef: string; label: string; createdAt: number; lastUsedAt: number | null; revokedAt: number | null };
 const NOAH_SHARE_MAX_AGE = 60 * 60 * 1_000;
-const INBOX_MAKE_ANSWER = noahMakeEntryAnswer();
 
 function errorText(body: unknown, fallback: string) {
   return body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : fallback;
@@ -159,6 +158,11 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
 
   function handoff(batch: NoahInboxItem[]) {
     const text = noahInboxText(batch);
+    const answer = noahMakeEntryAnswer(text);
+    if (answer?.kind === 'unavailable') {
+      setError(`${t(answer.reason)} ${t(answer.alternative)}`);
+      return;
+    }
     try { sessionStorage.setItem(NOAH_PAIN_DRAFT_KEY, text); } catch { setError('この端末では一時的な渡しが使えません。'); return; }
     window.location.assign('/noah/pain');
   }
@@ -265,6 +269,6 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     {keyControls}
     {undo && <output className={styles.undo}><span>{t('受け取り箱に入れました')}</span><button type="button" onClick={undoDelete}><RotateCcw size={16} />{t('取り消す')}</button></output>}
 
-    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<p className={styles.makeNotice} data-noah-make-answer={INBOX_MAKE_ANSWER.kind}>{INBOX_MAKE_ANSWER.kind === 'wait' ? `${t(INBOX_MAKE_ANSWER.reason)} ${t(INBOX_MAKE_ANSWER.timeEstimate)}` : t(INBOX_MAKE_ANSWER.reason)}</p><div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button><button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div></dialog></div>}
+    {detail && <div className={styles.dialogBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}><dialog open className={styles.dialog} aria-labelledby="inbox-detail-title"><button className={styles.close} type="button" onClick={() => setDetailId(null)} aria-label="閉じる"><X /></button><h2 id="inbox-detail-title">{detail.title}</h2>{detail.image && <img className={styles.detailImage} src={`/api/noah/inbox/image/${detail.id}`} alt={detail.title} />}{detail.url && <a href={detail.url} target="_blank" rel="noreferrer noopener" className={styles.original}>{detail.host || detail.url}<ExternalLink size={16} /></a>}<label className={styles.wide}><span>{t('メモ')}</span><textarea value={editingNote} onChange={(event) => setEditingNote(event.target.value)} rows={6} maxLength={2_000} /></label>{detail.imageText && <div className={styles.readText}><strong>{t('写真')}</strong><p>{detail.imageText}</p></div>}{detail.image && !detail.imageText && <p className={styles.muted}>{t('写真の読み取りは準備中です。')}</p>}<div className={styles.dialogActions}><button type="button" className={styles.primary} onClick={() => void saveNote()}>{t('保存')}</button><button type="button" className={styles.secondary} onClick={() => handoff([detail])}>{t('これで何かする')}</button><button type="button" className={styles.danger} onClick={() => askDelete(detail)}><Trash2 size={16} />{t('消す')}</button></div></dialog></div>}
   </main>;
 }
