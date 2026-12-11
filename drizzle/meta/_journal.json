@@ -400,6 +400,13 @@
       "when": 4102444800049,
       "tag": "0076_noah_sns",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 4102444800050,
+      "tag": "0077_noah_inbox",
+      "breakpoints": true
     }
   ]
 }
