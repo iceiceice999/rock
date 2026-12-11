@@ -253,10 +253,11 @@ export default function NoahDeepBridge() {
         <form className={own.add} onSubmit={(event) => { event.preventDefault(); if (addWord(draft)) setDraft(''); }}>
           <label className={own.addField}>
             <span className={own.label}><NoahText text="言葉を足す" /></span>
-            <input value={draft} maxLength={40} onChange={(event) => setDraft(event.target.value)} autoComplete="off" />
+            <input value={draft} maxLength={40} onChange={(event) => setDraft(event.target.value)} autoComplete="off" aria-describedby="deep-add-hint" />
           </label>
           <button type="submit" className={styles.secondary} disabled={!noahDeepTermOk(draft)}><NoahText text="足す" /></button>
         </form>
+        <p id="deep-add-hint" className={own.small}><NoahText text="「がん」「こども」など、ひらがなだけの言葉はここで足せます。" /></p>
       </section>
 
       {run && <section className={styles.task} aria-labelledby="deep-results">
@@ -280,8 +281,8 @@ export default function NoahDeepBridge() {
         })}</ul>
       </section>}
 
-      <section className={styles.task} aria-labelledby="deep-doors">
-        <h2 id="deep-doors" className={own.h2}><NoahText text="その場所で探す" /></h2>
+      <details className={styles.task} open={hasTerms}>
+        <summary className={own.placeSummary}><h2 className={own.h2}><NoahText text="その場所で探す" /></h2></summary>
         <p className={own.small}><NoahText text="次の場所は、決まりがあって、この場で結果を出せません。言葉を入れた形で、その場所の検索の頁を開きます。" /></p>
         <ul className={`${own.places} ${own.grid}`}>{live.doors.map((row) => <li key={row.place.id} className={own.place}>
           <PlaceHead place={row.place} />
@@ -290,13 +291,13 @@ export default function NoahDeepBridge() {
           {row.place.next && <p className={own.small}>{row.place.next}</p>}
           {row.doorUrl
             ? <a className={own.outLink} href={row.doorUrl} {...OUT}><NoahText text="{name}で探す" values={{ name: row.place.name }} /></a>
-            : <p className={own.status} data-state="needs-terms">{line(noahDeepStatusLine(row.place, { state: 'needs-terms' }))}</p>}
+            : hasTerms && <p className={own.status} data-state="needs-terms">{line(noahDeepStatusLine(row.place, { state: 'needs-terms' }))}</p>}
           <p className={own.small}><NoahText text="作った人: {maker}・確かめた日 {date}" values={{ maker: row.place.maker, date: row.place.checkedAt }} /></p>
         </li>)}</ul>
-      </section>
+      </details>
 
-      <section className={styles.task} aria-labelledby="deep-guides">
-        <h2 id="deep-guides" className={own.h2}><NoahText text="入口だけ案内する場所" /></h2>
+      <details className={styles.task} open={hasTerms}>
+        <summary className={own.placeSummary}><h2 className={own.h2}><NoahText text="入口だけ案内する場所" /></h2></summary>
         <ul className={`${own.places} ${own.grid}`}>{live.guides.map((row) => {
           const key = `guide:${row.place.id}`;
           const done = copied[key];
@@ -310,7 +311,7 @@ export default function NoahDeepBridge() {
             <CopyNote copied={done} />
           </li>;
         })}</ul>
-      </section>
+      </details>
 
       {reading.urls.length > 0 && <section className={styles.task} aria-labelledby="deep-wayback">
         <h2 id="deep-wayback" className={own.h2}><NoahText text="この頁の、保存された写し" /></h2>
