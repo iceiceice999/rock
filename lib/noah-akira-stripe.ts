@@ -8,6 +8,7 @@
 import { stripeRequest, StripeTransportError } from '../shared/stripe.mjs';
 import { SkyPaymentError } from './sky-payment-error.ts';
 import type { AkiraRealm } from './noah-akira.ts';
+import { noahMarketPaymentMark } from './noah-market-related-parties.ts';
 
 export const AKIRA_STRIPE_API_VERSION = '2026-08-26.dahlia';
 const PROVIDER_ERROR = '決済サービスとの通信に失敗しました。時間をおいてもう一度お試しください。';
@@ -176,6 +177,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
         customer: optionalId(session.customer, 'cus_'),
         methodRef: complete ? idOf(method!.id, 'pm_') : null,
         label: complete ? `${brand} ${last4}`.trim() : null,
+        paymentMark: complete ? await noahMarketPaymentMark(card?.fingerprint) : null,
       };
     },
 

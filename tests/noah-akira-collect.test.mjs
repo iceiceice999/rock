@@ -41,7 +41,7 @@ function fakeStripe() {
       const session = state.sessions.get(path.split('/').pop());
       if (session.mode === 'setup') {
         return Response.json({ ...session, status: state.setup.status, customer: state.setup.customer,
-          setup_intent: { status: 'succeeded', payment_method: { id: 'pm_1', card: { brand: 'visa', last4: '4242', exp_month: 12, exp_year: 2030 } } } });
+          setup_intent: { status: 'succeeded', payment_method: { id: 'pm_1', card: { brand: 'visa', last4: '4242', fingerprint: 'fp_test_fixture', exp_month: 12, exp_year: 2030 } } } });
       }
       return Response.json({ ...session, payment_intent: session.payment_intent ? view(state.intents.get(session.payment_intent)) : null });
     }
@@ -140,6 +140,10 @@ void test('method registration needs consent, a cap, and a matching customer; no
   assert.equal(view.body.me.capMinor, 4_000);
   const row = JSON.stringify(f.sql.prepare('SELECT * FROM noah_akira_people').all());
   assert.equal(/exp_|"card"|2030,/u.test(row), false);
+  const mark = f.sql.prepare("SELECT mark FROM noah_akira_party_marks WHERE owner_id=? AND line_id='__current__' AND kind='payment'").get('user-1').mark;
+  assert.match(mark, /^[0-9a-f]{64}$/u);
+  assert.equal(row.includes('fp_test_fixture'), false);
+  assert.equal(JSON.stringify(f.sql.prepare('SELECT * FROM noah_akira_party_marks').all()).includes('fp_test_fixture'), false);
 
   await f.store.addLine({ ownerId: 'user-1', kind: 'plan', amountMinor: 800, reference: 'u1-plan', label: '月額', month: MONTH });
   assert.equal((await f.post('user-1', { action: 'method.remove' })).status, 409);

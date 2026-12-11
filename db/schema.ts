@@ -3844,6 +3844,20 @@ export const noahAkiraPeople = sqliteTable('noah_akira_people', {
   primaryKey({ columns: [t.realm, t.ownerId] }),
 ]);
 
+export const noahAkiraPartyMarks = sqliteTable('noah_akira_party_marks', {
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  lineId: text('line_id').notNull(),
+  kind: text('kind').notNull(),
+  mark: text('mark').notNull(),
+  active: integer('active').notNull().default(1),
+  observedAt: integer('observed_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.ownerId, t.lineId, t.kind, t.mark] }),
+  index('noah_akira_party_marks_owner').on(t.realm, t.ownerId, t.kind, t.active),
+  index('noah_akira_party_marks_line').on(t.realm, t.lineId, t.kind),
+]);
+
 export const noahAkiraLines = sqliteTable('noah_akira_lines', {
   id: text('id').primaryKey(),
   realm: text('realm').notNull(),
