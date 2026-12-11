@@ -94,7 +94,7 @@ class PolicyStructureTests(unittest.TestCase):
         expected_allowlist_counts = {
             "private-key": 1,
             "stripe-access-token": 4,
-            "generic-api-key": 200,
+            "generic-api-key": 201,
         }
         for rule in policy["rules"]:
             self.assertEqual(set(rule), {"id", "allowlists"})
@@ -145,6 +145,7 @@ class PolicyStructureTests(unittest.TestCase):
     def test_noah_public_values_are_bound_to_their_reviewed_paths(self):
         expected = {
             "lib/noah-haptics.ts": ("b714cc8766cd7108e0e7daf220f5a64b3894d6ceb099c917e1bbf7f261c4e801", "browser-storage-name"),
+            "lib/noah-clip-menu.ts": ("8f3eef4f7a6d37109da13a572ae155305bee6ad5a6e7037ca835fa04970f91c1", "browser-storage-name"),
             "docs/design-validation/noah/noah-connect.test.mjs": ("b112c9dc389ca44de72cc0d3a732746a423354b9fffedbc467449a8601ea3269", "synthetic-rejection-test"),
         }
         records = json.loads((POLICY.parent / "public-value-provenance.json").read_text())["values"]
