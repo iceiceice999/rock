@@ -144,7 +144,7 @@ export const NOAH_SEARCH_SYNONYMS: Readonly<Record<string, readonly string[]>> =
 };
 
 /** 語の間の残り。辞書の語を拾えた時、これだけで出来た残りは捨てる。 */
-const PARTICLES = /^(?:の|を|に|で|と|が|は|も|へ|や|から|まで|より|する|して|したい|したり|させる|できる|ため|用|向け|的|系|な|っぽい|みたいな)+$/;
+const PARTICLES = /^(?:の|を|に|で|と|が|は|も|へ|や|から|まで|より|する|して|したい|したり|させる|できる|ため|ための|用|向け|的|系|な|っぽい|みたいな|してほしい|ほしい|を探して|探して|教えて|ください|について|やり方|方法)+$/;
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const SUFFIXES = ['izations', 'ization', 'ations', 'ation', 'ators', 'ator', 'izers', 'izer', 'izes', 'ize', 'ings', 'ing', 'ions', 'ion', 'ates', 'ate', 'ers', 'er', 'ies', 'es', 'ed', 's', 'y'];
 const KEYS = Object.keys(NOAH_SEARCH_SYNONYMS).sort((a, b) => b.length - a.length);
@@ -213,21 +213,38 @@ const SENSES: Readonly<Record<string, (text: string) => string | null>> = { エ�
  * 5 文字までは語の頭（map は roadmap に当てない）。それより長い語と日本語は、文の中のどこでも当てる。
  */
 export function noahSearchMatcher(groups: string[][]): (text: string) => boolean {
-  const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const compiled = groups.filter((group) => group.length).map((group) => {
-    const tests = group.map((word) => {
-      if (!/^[a-z0-9 -]+$/.test(word) || word.length > 5) return (text: string) => text.includes(word);
-      const pattern = word.length <= 3 ? new RegExp(`(^|[^a-z0-9])${escape(word)}(s|es)?([^a-z0-9]|$)`) : new RegExp(`(^|[^a-z0-9])${escape(word)}`);
-      return (text: string) => pattern.test(text);
-    });
-    const sense = Object.hasOwn(SENSES, group[0]) ? SENSES[group[0]] : undefined;
-    if (!sense) return (text: string) => tests.some((test) => test(text));
-    // 語が 1 つも当たらない文は、前と同じく当てない。意味で読み直すのは、語が当たった文だけ（一覧の全件を毎回読み直さない）。
-    return (text: string) => {
-      if (!tests.some((test) => test(text))) return false;
-      const read = sense(text);
-      return read !== null && tests.some((test) => test(read));
-    };
-  });
+  const compiled = groups.filter((group) => group.length).map((group) => noahSearchGroupMatcher(group));
   return (text) => compiled.every((group) => group(text));
+}
+
+/**
+ * 一つの検索語の組が、文に当たるかを返す。
+ *
+ * 検索の絞り込みと点付けは同じ語の境目の規則を使う必要があるため、
+ * `noah-search-score.ts` からもこの関数を使う。短い英数字は途中一致を
+ * 許さない（LINE が `bellineai` に当たる、などの誤推薦を防ぐ）。
+ */
+export function noahSearchGroupMatcher(group: string[]): (text: string) => boolean {
+  const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tests = group.map((word) => {
+    if (!/^[a-z0-9 -]+$/.test(word) || word.length > 5) return (text: string) => text.includes(word);
+    // 4 字以下は語全体、5 字は既存互換の語頭一致にする。
+    const pattern = word.length <= 4
+      ? new RegExp(`(^|[^a-z0-9])${escape(word)}(s|es)?([^a-z0-9]|$)`)
+      : new RegExp(`(^|[^a-z0-9])${escape(word)}`);
+    return (text: string) => pattern.test(text);
+  });
+  const sense = Object.hasOwn(SENSES, group[0]) ? SENSES[group[0]] : undefined;
+  if (!sense) return (text: string) => tests.some((test) => test(text));
+  // 語が 1 つも当たらない文は、前と同じく当てない。意味で読み直すのは、語が当たった文だけ。
+  return (text: string) => {
+    if (!tests.some((test) => test(text))) return false;
+    const read = sense(text);
+    return read !== null && tests.some((test) => test(read));
+  };
+}
+
+/** 一つの組だけをそのまま判定する短い入口（点付け側が使う）。 */
+export function noahSearchGroupMatches(group: string[], text: string): boolean {
+  return noahSearchGroupMatcher(group)(text.toLowerCase());
 }

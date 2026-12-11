@@ -12,6 +12,7 @@ import { noahVerifiedDirectory, mergeNoahVerifiedDirectory } from './noah-verifi
 import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { withNoahAssignedPinVideo } from './noah-assigned-pin-videos';
 import { withNoahCharacterVideo } from './noah-character-videos';
+import { noahSearchTagsJa } from './noah-search-tags-ja';
 export async function noahAgentDirectory(target?: { id?: string; family?: string | null; reviewer?: boolean; showGeneratedPins?: boolean }) {
   const config = env as unknown as Record<string, string | undefined> & {
     BUCKET?: R2Bucket;
@@ -33,7 +34,9 @@ export async function noahAgentDirectory(target?: { id?: string; family?: string
   return result.map(entry => {
     // 本人が配った動画が先。無いカードにだけ、Noah が作ったキャラクターの動画を付ける（task 170）。
     const card = withNoahCharacterVideo(withNoahAssignedPinVideo(entry.card));
-    return card === entry.card ? entry : { ...entry, card };
+    const searchWords = noahSearchTagsJa(entry.card.feedbackId ?? entry.card.id, entry.card.summary);
+    return { ...(card === entry.card ? entry : { ...entry, card }),
+      ...(searchWords ? { searchWords: [entry.searchWords, searchWords].filter(Boolean).join(' ') } : {}) };
   });
 }
 

@@ -6,6 +6,11 @@ import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { noahAdultCard } from '@/lib/noah-adult';
+import { noahWishChips, noahReadWish } from '@/lib/noah-wish';
+import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
+import { NOAH_PIN_RANK } from '@/lib/noah-pins';
+import type { NoahInstantId } from '@/lib/noah-wish-instant';
+import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch } from './noah-live-search';
 import { useNoahAdultAllowed } from './noah-adult';
 import { useNoahLocale } from './noah-locale';
 import { NoahPinMotion } from './noah-art-motion';
@@ -27,6 +32,7 @@ type CatalogPage = { items?: CatalogCard[]; error?: string };
 type CatalogState = {
   status: 'loading' | 'ready' | 'failed';
   items: CatalogCard[];
+  near?: boolean;
 };
 
 /** Opens the one shared Noah search input. Safe to call from the mobile bottom navigation. */
@@ -122,6 +128,7 @@ export default function NoahGlobalSearch() {
   });
   const loadedCatalog = useRef(false);
   const [attempt, setAttempt] = useState(0);
+  const [now] = useState(() => new Date());
 
   function show(query?: string) {
     const focused = document.activeElement as HTMLElement | null;
@@ -207,6 +214,26 @@ export default function NoahGlobalSearch() {
     return () => abort.abort();
   }, [open, attempt]);
 
+  // Suggestions while typing use the same directory search as the full page.
+  // Keep the URL untouched until Enter, so merely opening the search cannot
+  // change a shareable route.
+  useEffect(() => {
+    if (!open || !value.trim()) return;
+    const query = value.trim().slice(0, 200);
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ q: query, source: '', order: 'hot', cursor: '0', lang: locale });
+      void fetch(`/api/noah/discover?${params}`, { cache: 'no-store', signal: abort.signal })
+        .then(async response => {
+          const page = (await response.json()) as CatalogPage & { near?: boolean };
+          if (!response.ok || !Array.isArray(page.items)) throw Error(page.error ?? 'catalog unavailable');
+          if (!abort.signal.aborted) setCatalog({ status: 'ready', items: page.items, near: page.near });
+        })
+        .catch(() => { if (!abort.signal.aborted) setCatalog({ status: 'failed', items: [] }); });
+    }, NOAH_LIVE_SEARCH_DELAY);
+    return () => { window.clearTimeout(timer); abort.abort(); };
+  }, [locale, open, value]);
+
   function submitSearch(query: string) {
     const word = query.trim().slice(0, 200);
     setHistory(rememberNoahSearch(localHistory(), word));
@@ -221,8 +248,16 @@ export default function NoahGlobalSearch() {
   const suggestions = adultAllowed
     ? catalog.items
     : catalog.items.filter((item) => !noahAdultCard(item));
-  const popular = suggestions.slice(0, 3);
-  const ideas = suggestions.slice(3, 7);
+  const popular = suggestions.filter(item => item.users >= NOAH_PIN_RANK.minPeople).slice(0, 5);
+  const helpers = value.trim() && locale === 'ja'
+    ? noahReadWish(value.trim(), now).helpers
+      .filter((helper): helper is { kind: 'instant'; id: NoahInstantId } => helper.kind === 'instant' && Object.hasOwn(NOAH_WISH_CAST, helper.id))
+      .map(helper => helper.id)
+      .filter((id, index, list) => list.indexOf(id) === index)
+      .slice(0, 2)
+    : [];
+  const chips = locale === 'ja' && !value.trim() ? noahWishChips(now).slice(0, 4) : [];
+  const hasTypedSuggestions = helpers.length > 0 || suggestions.length > 0;
   return (
     <div ref={root} className={styles.root} data-open={open || undefined}>
       {!open ? (
@@ -251,13 +286,18 @@ export default function NoahGlobalSearch() {
                 enterKeyHint="search"
                 aria-label={copy.searchAria}
                 placeholder={copy.placeholder}
-                onChange={(event) => setValue(event.currentTarget.value)}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  setValue(next);
+                  announceNoahSearch(next);
+                }}
                 onCompositionStart={() => {
                   composing.current = true;
                 }}
                 onCompositionEnd={(event) => {
                   composing.current = false;
                   setValue(event.currentTarget.value);
+                  announceNoahSearch(event.currentTarget.value);
                 }}
               />
               <button
@@ -274,36 +314,36 @@ export default function NoahGlobalSearch() {
             <h2 id={panelTitle} className={styles.srOnly}>
               {copy.search}
             </h2>
-            <div className={styles.recentBlock}>
+            {!value.trim() && history.length > 0 && <div className={styles.recentBlock}>
               <div className={styles.sectionHeading}>
                 <h3>{copy.recent}</h3>
-                {history.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearNoahSearchHistory(localHistory());
-                      setHistory([]);
-                    }}
-                  >
-                    {copy.clearRecent}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearNoahSearchHistory(localHistory());
+                    setHistory([]);
+                  }}
+                >
+                  {copy.clearRecent}
+                </button>
               </div>
-              {history.length > 0 ? (
-                <ul className={styles.recentList}>
-                  {history.map((item) => (
-                    <li key={item}>
-                      <button type="button" onClick={() => submitSearch(item)}>
-                        <Clock3 size={16} aria-hidden="true" />
-                        <span>{item}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.empty}>{copy.noRecent}</p>
-              )}
-            </div>
+              <ul className={styles.recentList}>
+                {history.slice(0, 5).map((item) => (
+                  <li key={item}>
+                    <button type="button" onClick={() => submitSearch(item)}>
+                      <Clock3 size={16} aria-hidden="true" />
+                      <span>{item}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>}
+            {!value.trim() && chips.length > 0 && <section className={styles.chipBlock}>
+              <h3>{copy.chips}</h3>
+              <ul className={styles.recentList}>
+                {chips.map((chip) => <li key={chip}><button type="button" onClick={() => submitSearch(chip)}>{chip}</button></li>)}
+              </ul>
+            </section>}
             {catalog.status === 'loading' && (
               <output className={styles.catalogStatus}>{copy.loading}</output>
             )}
@@ -321,49 +361,37 @@ export default function NoahGlobalSearch() {
                 </button>
               </div>
             )}
-            <div
-              className={styles.catalogGrid}
-              aria-busy={catalog.status === 'loading'}
-            >
-              <section>
-                <h3>{copy.ideas}</h3>
-                {ideas.length > 0 ? (
+            <div className={styles.catalogGrid} aria-busy={catalog.status === 'loading'}>
+              {value.trim() ? <>
+                {helpers.length > 0 && <section>
+                  <h3>{copy.helpers}</h3>
                   <ul className={styles.ideaList}>
-                    {ideas.map((card, index) => (
-                      <li key={card.id}>
-                        <SearchAgentLink
-                          card={card}
-                          tone={index + 3}
-                          japanese={locale === 'ja'}
-                          onSelect={() => close()}
-                        />
-                      </li>
-                    ))}
+                    {helpers.map((id) => {
+                      const cast = NOAH_WISH_CAST[id];
+                      return <li key={id}><Link href={'/noah?helper=' + id} className={styles.agentLink} onClick={() => close()}>
+                        <span className={styles.agentText}><strong>{cast.name}</strong><small>{cast.does}</small></span>
+                      </Link></li>;
+                    })}
                   </ul>
-                ) : catalog.status === 'ready' ? (
-                  <p className={styles.empty}>{copy.noIdeas}</p>
-                ) : null}
-              </section>
-              <section>
-                <h3>{copy.popular}</h3>
-                {popular.length > 0 ? (
+                </section>}
+                {suggestions.length > 0 && <section>
+                  <h3>{catalog.near ? copy.near : copy.results}</h3>
+                  <ul className={styles.ideaList}>
+                    {suggestions.slice(0, 5).map((card, index) => <li key={card.id}><SearchAgentLink card={card} tone={index} japanese={locale === 'ja'} onSelect={() => close()} /></li>)}
+                  </ul>
+                </section>}
+                {catalog.status === 'ready' && !hasTypedSuggestions && <p className={styles.empty} role="status">{copy.noMatches}</p>}
+              </> : <section>
+                {popular.length > 0 && <>
+                  <h3>{copy.popular}</h3>
                   <ol className={styles.popularList}>
-                    {popular.map((card, index) => (
-                      <li key={card.id}>
-                        <span className={styles.rank}>{index + 1}</span>
-                        <SearchAgentLink
-                          card={card}
-                          tone={index}
-                          japanese={locale === 'ja'}
-                          onSelect={() => close()}
-                        />
-                      </li>
-                    ))}
+                    {popular.map((card, index) => <li key={card.id}>
+                      <span className={styles.rank}>{index + 1}</span>
+                      <SearchAgentLink card={card} tone={index} japanese={locale === 'ja'} onSelect={() => close()} />
+                    </li>)}
                   </ol>
-                ) : catalog.status === 'ready' ? (
-                  <p className={styles.empty}>{copy.noPopular}</p>
-                ) : null}
-              </section>
+                </>}
+              </section>}
             </div>
           </section>
         </>

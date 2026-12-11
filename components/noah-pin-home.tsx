@@ -27,6 +27,7 @@ import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
 import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
 import NoahStorefront from './noah-storefront';
 import NoahSearchEmpty from './noah-search-empty';
+import NoahSearchNear from './noah-search-near';
 import NoahHowtoCard, { useNoahHowtoCard } from './noah-howto-card';
 import { NoahHomeSignals, noahSearchSettled } from './noah-home-signals';
 import { useNoahBrowserReady } from './noah-browser-ready';
@@ -50,7 +51,7 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
     oneTap: false, savedIn: [], shape: noahPinShape(id), topic: noahPinTopic(name, summary) };
 }
 
-type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[]};
+type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
 export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
   /** パッケージの列（task 126 の 3.2）。PC の正規ホームでは単発 Agent 一覧の直前に置く。 */
   packages?:ReactNode;
@@ -197,7 +198,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       // （API は、並びが同じ時だけ続きを返す。docs/noah/spec-251-first-result.md の 2.4 の (1)）。
       if(current.page.ownerScope!==null && page.ownerScope!==current.page.ownerScope){setState(undefined);setAttempt(n=>n+1);return;}
       const known=new Set(current.page.items.map(i=>i.feedbackId??i.id));
-      setState(old=>old?.key===key && old.page ? {key,page:{...page,firstJobs:old.page.firstJobs,items:[...old.page.items,...page.items.filter(i=>{const id=i.feedbackId??i.id;if(known.has(id))return false;known.add(id);return true;})]}}:old);
+      setState(old=>old?.key===key && old.page ? {key,page:{...page,near:old.page.near || page.near,firstJobs:old.page.firstJobs,items:[...old.page.items,...page.items.filter(i=>{const id=i.feedbackId??i.id;if(known.has(id))return false;known.add(id);return true;})]}}:old);
     }catch(e){if(version===generation.current)setState(old=>old?.key===key?{...old,more:false,error:e instanceof Error?e.message:'続きを読み込めませんでした。'}:old);}
     finally{if(inFlight.current===requestKey)inFlight.current=null;}
   }
@@ -373,6 +374,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   {!view && !mobile && !controlsInPopover && packages}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
+    {searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} />}
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
     {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}
       role={controlsInPopover ? 'region' : undefined} aria-label={controlsInPopover ? t('一覧の表示設定') : undefined}>
