@@ -6,6 +6,8 @@
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
 
 ## 2026-12-11
+- 18:17 の本人の答えを設計に入れた（PR #294）。決定の行を `docs/structure/07` に足した。公益の Agent の基金の設計書 `docs/services/noah-public-fund.md`、米国の紹介の設計書 `docs/services/noah-us-referral.md`、作業票 `codex/tasks/274-noah-detail-as-market.md` を書いた。**文書だけ。コード・試験・本番は変えていない。外への申込（団体・求人）は送っていない。**
+- Agent の詳細を「値段の見える売り場」にする案と、応援・投資・寄付のお金の流れの下書きを足した（本人の依頼 17:08・17:59。`docs/noah/drafts/agent-market-main-and-support-flow-20261211.md`）。NPO を挟む案を米国と日本の決まりで調べ、本人に決めてほしい問い 13 件を書いた。**下書き。コード・試験・本番は変えていない。**
 - Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・Pain・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口とPainは実際の本人の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、Pain は本人選択後の no-match／「どれも違う」だけで案内し、候補・戻る・コピーを保つ。SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。
 - Noah の iPhone 入口 P を実装し、PR #303 を提出した（`NoahControl` の `OpenIntent` はアプリ内の押している間だけ話す入口、端末内 `evePainPlan`、Live Activity の行状態/4KB制限・更新・終了、URLと題名だけのShare Extension）。音声はファイルへ書かず、書き起こしは押している間のプロセス・メモリにだけ置き、端末内の道を作った直後に消す。許可待ちが離上後に返る古い押下を捨て、端末内認識が使えない時は同じ節の文字入力から本人が端末内計画を実行できる。共有候補は、本人が共有シートで既存の「Noah に送る」Shortcutを選んだ時だけtask 234の鍵つき受け口へ渡す（アプリは鍵・Cookieを保存せず、自動POSTせず、リンクをクエリに入れない）。既存のSafari・Text AutoFillは変えていない。XcodeGenとControl/Share/Appの署名なしSimulator build、Swift状態/共有試験は成功。実機・署名・APNs・公開は未確認・未実施（main反映前）。
 
