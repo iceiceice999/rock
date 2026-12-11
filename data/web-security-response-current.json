@@ -1,6 +1,6 @@
 {
   "schema": "rockstaros-web-security-response-evidence/1",
-  "observedAt": "2026-12-11T11:03:15Z",
+  "observedAt": "2026-12-11T12:04:44Z",
   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
   "server": {
     "runtime": "wrangler-local",
@@ -50,7 +50,7 @@
       "/rock-icon-192.png",
       "/rock-icon-512.png",
       "/rock-icon-maskable.svg",
-      "/_next/static/chunks/index-7G01ehtV.js"
+      "/_next/static/chunks/index-DcDPj8JL.js"
     ],
     "evePwa": {
       "manifest": "/connect/eve.webmanifest",
