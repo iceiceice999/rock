@@ -30,7 +30,7 @@
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
 | U2 | Eve と端末の接続 | 済み | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D、focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は成功。署名付き実機受入と dispatch UI は §D.15 外なので試験対象外。本番 D1・実機・署名・dispatch は未実施 |
-| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ、K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。最終 report PR は最新 main の全体検査と独立レビュー後に作成し、Z と残りの本番受入は未完了 |
+| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · [report PR #318](https://github.com/iceiceice999/rock/pull/318) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ、K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。report PR #318 は最新 main の全体検査成功後に作成し、独立レビューと親の承認、通常 merge を待つ。Z と残りの本番受入は未完了 |
 | Z | 本番適用・公開・受入 | 一部 | [#316](https://github.com/iceiceice999/rock/pull/316) · main merge `89e97e77c9167992d090028f653b4585e9ff45c1` | PR verify `48852182996`、CodeQL/SPIDER、route unit、canonical redirect、入出力試験、公式 HTTP measurement `48851689002` は成功。最新 main の全体ゲートは V の現在更新に記録。D1、Sites 保存/公開、`noah:prod:check`、本番受入は未実施 |
 
 ## V の現在更新（2026-12-12）
