@@ -104,20 +104,26 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
         if (patch.note !== undefined) { sets.push('note = ?'); args.push(patch.note.slice(0, 2_000)); }
         if (patch.state !== undefined) { sets.push('state = ?'); args.push(patch.state); }
         if (patch.imageText !== undefined) { sets.push('image_text = ?'); args.push(patch.imageText.slice(0, 2_000)); }
-        const result = await db().prepare(`UPDATE noah_inbox_items SET ${sets.join(', ')} WHERE owner_id = ? AND id = ? AND revision = ?`).bind(...args, ownerId, id, revision).run();
+        const result = await db().prepare(`UPDATE noah_inbox_items SET ${sets.join(', ')} WHERE owner_id = ? AND id = ? AND revision = ? AND delete_pending = 0`).bind(...args, ownerId, id, revision).run();
         if (!result.meta.changes) throw conflict();
         const row = await db().prepare(`SELECT ${itemColumns} FROM noah_inbox_items WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>();
         if (!row) throw conflict();
         return itemOf(row);
       });
     },
-    async remove(ownerId: string, id: string, revision: number): Promise<{ imageKey: string | null }> {
+    async claimRemove(ownerId: string, id: string, revision: number): Promise<{ imageKey: string | null }> {
       return write(async () => {
-        const d = db(), row = await d.prepare('SELECT image_key FROM noah_inbox_items WHERE owner_id = ? AND id = ? AND revision = ?').bind(ownerId, id, revision).first<Row>();
-        if (!row) throw conflict();
-        const result = await d.prepare('DELETE FROM noah_inbox_items WHERE owner_id = ? AND id = ? AND revision = ?').bind(ownerId, id, revision).run();
-        if (!result.meta.changes) throw conflict();
+        const d = db();
+        await d.prepare('UPDATE noah_inbox_items SET delete_pending = 1, updated_at = ? WHERE owner_id = ? AND id = ? AND revision = ? AND delete_pending = 0').bind(clock(), ownerId, id, revision).run();
+        const row = await d.prepare('SELECT image_key, revision, delete_pending FROM noah_inbox_items WHERE owner_id = ? AND id = ?').bind(ownerId, id).first<Row>();
+        if (!row || Number(row.revision) !== revision || Number(row.delete_pending) !== 1) throw conflict();
         return { imageKey: (row.image_key as string | null) ?? null };
+      });
+    },
+    async finalizeRemove(ownerId: string, id: string, revision: number): Promise<void> {
+      return write(async () => {
+        const result = await db().prepare('DELETE FROM noah_inbox_items WHERE owner_id = ? AND id = ? AND revision = ? AND delete_pending = 1').bind(ownerId, id, revision).run();
+        if (!result.meta.changes) throw conflict();
       });
     },
     async image(ownerId: string, id: string): Promise<{ key: string; type: string } | null> {

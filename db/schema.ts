@@ -3796,10 +3796,12 @@ export const noahInboxItems = sqliteTable('noah_inbox_items', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
   revision: integer('revision').notNull().default(1),
+  deletePending: integer('delete_pending').notNull().default(0),
 }, t => [
   index('noah_inbox_items_owner').on(t.ownerId, t.createdAt),
   check('noah_inbox_items_source', sql`${t.source} IN ('paste', 'share', 'shortcut') OR ${t.source} LIKE 'sns:%'`),
   check('noah_inbox_items_state', sql`${t.state} IN ('new', 'kept', 'done')`),
+  check('noah_inbox_items_delete_pending', sql`${t.deletePending} IN (0, 1)`),
 ]);
 export const noahInboxKeys = sqliteTable('noah_inbox_keys', {
   ownerId: text('owner_id').notNull(),

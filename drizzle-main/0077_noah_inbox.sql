@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS noah_inbox_items (
   state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'kept', 'done')),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1)
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  delete_pending INTEGER NOT NULL DEFAULT 0 CHECK (delete_pending IN (0, 1))
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_inbox_items_owner ON noah_inbox_items(owner_id, created_at);

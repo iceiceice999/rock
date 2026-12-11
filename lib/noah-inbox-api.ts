@@ -126,14 +126,14 @@ export function createNoahInboxApi(deps: NoahInboxApiDeps) {
     }
     if (typeof input.id !== 'string' || typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision)) throw new NoahAgentError('受け取った物の版を確認してください。');
     if (action === 'delete') {
-      // Remove the private object first. If R2 is temporarily unavailable, keep
-      // the D1 row and its key so the owner can retry the same delete request.
-      const storedImage = await deps.store.image(owner, input.id);
-      if (storedImage?.key) {
+      // Claim the exact current revision in D1 first. The pending flag blocks
+      // edits and keeps the key available when R2 needs a retry.
+      const claimed = await deps.store.claimRemove(owner, input.id, input.revision);
+      if (claimed.imageKey) {
         if (!deps.bucket) throw new NoahInboxUnavailable();
-        await deps.bucket.delete(storedImage.key);
+        await deps.bucket.delete(claimed.imageKey);
       }
-      await deps.store.remove(owner, input.id, input.revision);
+      await deps.store.finalizeRemove(owner, input.id, input.revision);
       return json({ ok: true, ownerScope });
     }
     if (action === 'edit' || action === 'state') {

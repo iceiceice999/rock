@@ -10,6 +10,7 @@ import {
   noahInboxText,
   parseNoahInboxInput,
 } from '../lib/noah-inbox.ts';
+import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { createNoahInboxApi } from '../lib/noah-inbox-api.ts';
 import { createNoahInboxStore } from '../lib/noah-inbox-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
@@ -48,6 +49,7 @@ test('key and image guards are bounded', async () => {
 
 function mockStore(owner = 'owner-a') {
   const items = new Map(), hashes = new Set();
+  const conflict = () => new NoahAgentError('他の所で変わりました。', 409);
   return {
     items,
     hashes,
@@ -55,8 +57,9 @@ function mockStore(owner = 'owner-a') {
     async list(id) { return { items: [...items.values()].filter((item) => item.ownerId === id).map(({ ownerId: _ownerId, ...item }) => item), nextCursor: null }; },
     async detail(id, key) { const item = items.get(key); return item?.ownerId === id ? item : null; },
     async create(id, input) { const item = { ...input, id: input.id ?? crypto.randomUUID(), ownerId: id, createdAt: Date.now(), revision: 1, image: Boolean(input.imageKey) }; items.set(item.id, item); return item; },
-    async update(id, key, revision, patch) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw new Error('conflict'); Object.assign(item, patch, { revision: revision + 1 }); return item; },
-    async remove(id, key, revision) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw new Error('conflict'); items.delete(key); return { imageKey: item.imageKey ?? null }; },
+    async update(id, key, revision, patch) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision || item.deletePending) throw conflict(); Object.assign(item, patch, { revision: revision + 1 }); return item; },
+    async claimRemove(id, key, revision) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision) throw conflict(); item.deletePending = true; return { imageKey: item.imageKey ?? null }; },
+    async finalizeRemove(id, key, revision) { const item = items.get(key); if (!item || item.ownerId !== id || item.revision !== revision || !item.deletePending) throw conflict(); items.delete(key); },
     async image(id, key) { const item = items.get(key); return item?.ownerId === id && item.imageKey ? { key: item.imageKey, type: item.imageType || 'image/png' } : null; },
     async listKeys(id) { return [...hashes].filter((row) => row.ownerId === id); },
     async createKey(id, hash, _label = '', keyRef = crypto.randomUUID()) { hashes.add({ ownerId: id, keyHash: hash, keyRef, label: '', createdAt: Date.now(), lastUsedAt: null, revokedAt: null, rateStartedAt: null, rateCount: 0 }); },
@@ -153,6 +156,51 @@ test('photo deletion keeps the D1 row and R2 key for a retry after a transient R
   assert.equal(await store.image(owner, item.id), null);
 });
 
+test('stale photo deletion claims nothing and never calls R2', async () => {
+  const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const parsed = parseNoahInboxInput({ url: 'https://example.com/stale', title: '古い版の試験' });
+  const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/stale', imageType: 'image/png' });
+  const staleRevision = item.revision;
+  const current = await store.update(owner, item.id, staleRevision, { title: '現在の版' });
+  let attempts = 0;
+  const bucket = { async delete() { attempts += 1; } };
+  const api = createNoahInboxApi({ store, bucket, authenticate: async () => owner });
+  const response = await api.handle(new Request('https://avoado.si/api/noah/inbox', {
+    method: 'POST',
+    headers: { origin: 'https://avoado.si', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope },
+    body: JSON.stringify({ action: 'delete', id: item.id, revision: staleRevision }),
+  }));
+
+  assert.equal(response.status, 409);
+  assert.equal(attempts, 0);
+  assert.equal((await store.image(owner, item.id))?.key, 'noah-private/inbox/stale');
+  assert.equal(store.items.get(item.id).revision, current.revision);
+});
+
+test('a delete claim blocks a concurrent edit before R2 and then removes the item', async () => {
+  const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const parsed = parseNoahInboxInput({ url: 'https://example.com/race', title: '同時更新の試験' });
+  const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/race', imageType: 'image/png' });
+  let updateConflict = false;
+  const bucket = {
+    async delete(key) {
+      assert.equal(key, 'noah-private/inbox/race');
+      try { await store.update(owner, item.id, item.revision, { title: '競合する更新' }); }
+      catch { updateConflict = true; }
+    },
+  };
+  const api = createNoahInboxApi({ store, bucket, authenticate: async () => owner });
+  const response = await api.handle(new Request('https://avoado.si/api/noah/inbox', {
+    method: 'POST',
+    headers: { origin: 'https://avoado.si', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope },
+    body: JSON.stringify({ action: 'delete', id: item.id, revision: item.revision }),
+  }));
+
+  assert.equal(response.status, 200);
+  assert.equal(updateConflict, true);
+  assert.equal(await store.image(owner, item.id), null);
+});
+
 test('inbox migrations replay and concurrent writes stay within the owner caps', async (t) => {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
@@ -160,6 +208,7 @@ test('inbox migrations replay and concurrent writes stay within the owner caps',
   const main = await readFile(new URL('../drizzle-main/0077_noah_inbox.sql', import.meta.url), 'utf8');
   assert.equal(root, main);
   sql.exec(root);
+  assert.ok(sql.prepare('PRAGMA table_info(noah_inbox_items)').all().some((row) => row.name === 'delete_pending'));
   const definitions = () => sql.prepare('SELECT sql FROM sqlite_schema ORDER BY name').all();
   const first = definitions();
   sql.exec(main);
@@ -175,4 +224,15 @@ test('inbox migrations replay and concurrent writes stay within the owner caps',
   assert.equal(keys.filter(({ status }) => status === 'fulfilled').length, 3);
   assert.equal((await left.listKeys('owner-a')).length, 3);
   assert.equal(await right.count('owner-b'), 0);
+
+  const deleting = await left.create('owner-c', { ...input, imageKey: 'noah-private/inbox/cas', imageType: 'image/png' });
+  const staleRevision = deleting.revision;
+  await left.update('owner-c', deleting.id, staleRevision, { title: '更新後' });
+  await assert.rejects(left.claimRemove('owner-c', deleting.id, staleRevision), (error) => error?.status === 409);
+  const current = await left.detail('owner-c', deleting.id);
+  const claimed = await left.claimRemove('owner-c', deleting.id, current.revision);
+  assert.equal(claimed.imageKey, 'noah-private/inbox/cas');
+  await assert.rejects(left.update('owner-c', deleting.id, current.revision, { title: '削除中の更新' }), (error) => error?.status === 409);
+  await left.finalizeRemove('owner-c', deleting.id, current.revision);
+  assert.equal(await left.detail('owner-c', deleting.id), null);
 });
