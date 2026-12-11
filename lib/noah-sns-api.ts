@@ -146,6 +146,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
     try {
       const provider = providerOf(providerName), adapter = adapterFor(provider), url = new URL(request.url);
       if (request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
+      if (provider === 'tiktok' && !adapter.ready(deps.config).ok) return json({ error: 'review-pending' }, 503);
       const owner = await signedIn(deps, request);
       if (!owner) return redirect('/noah/sns?error=signin');
       if (!adapter.ready(deps.config).ok || !adapter.connectUrl || !deps.cipher || !deps.stateKey || !await deps.store.available()) return redirect('/noah/sns?error=setup-required');

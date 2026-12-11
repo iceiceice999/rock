@@ -326,4 +326,8 @@ export const NOAH_SNS_MESSAGES = {
   '「入れてはいけない事」に当たる言葉があります。': ['It contains a word from “Must not include”.', '包含“不得包含”中的词语。', '“넣으면 안 되는 것”에 해당하는 말이 있습니다.', 'Contiene una palabra de «No debe incluir».', 'يحتوي على كلمة من «يجب ألا يتضمن».'],
   'お金がもうかる約束・病気が治る約束・法律の判断の言葉があります。': ['It promises profit, a cure or a legal outcome.', '包含赚钱、治愈或法律判断方面的承诺。', '돈벌이·치료·법률 판단을 약속하는 말이 있습니다.', 'Promete ganancias, una curación o un resultado legal.', 'يتضمن وعدًا بربح أو شفاء أو حكم قانوني.'],
   '文が空です。': ['The text is empty.', '文字为空。', '문장이 비어 있습니다.', 'El texto está vacío.', 'النص فارغ.'],
+  '相手が返事を求める言葉（必須）': ['Words the recipient uses to request a reply (required)', '对方请求回复时使用的词语（必填）', '상대가 답장을 요청할 때 쓰는 말(필수)', 'Palabras con las que la persona solicita una respuesta (obligatorio)', 'الكلمات التي يطلب بها الطرف الآخر ردًا (مطلوب)'],
+  'X では、相手が返事を求める言葉を指定してください。': ['Specify the words someone uses to request a reply on X.', '请指定对方在 X 上请求回复时使用的词语。', 'X에서 상대가 답장을 요청할 때 쓸 말을 지정해 주세요.', 'Indica las palabras con las que alguien solicita una respuesta en X.', 'حدد الكلمات التي يستخدمها الطرف الآخر لطلب رد على X.'],
+  'X の DM は、相手から届いた DM にだけ返せます。': ['On X, you can only reply to an incoming DM.', '在 X 上，只能回复对方发来的私信。', 'X에서는 상대에게 받은 DM에만 답할 수 있습니다.', 'En X solo puedes contestar a un mensaje directo recibido.', 'على X يمكنك الرد فقط على رسالة خاصة واردة.'],
+  'X の AI による自動返信には、X の書面での承認が必要です。': ['AI-written automatic replies require written approval from X.', 'AI 自动回复需要 X 的书面批准。', 'AI 자동 답장은 X의 서면 승인이 필요합니다.', 'Las respuestas automáticas con IA requieren la aprobación escrita de X.', 'تتطلب الردود الآلية بالذكاء الاصطناعي موافقة مكتوبة من X.'],
 } as const;

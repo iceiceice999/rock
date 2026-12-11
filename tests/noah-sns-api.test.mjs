@@ -5,6 +5,9 @@ import { createHmac } from 'node:crypto';
 import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
 import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
 import { instagramAdapter, IG_GRAPH_VERSION } from '../lib/noah-sns-instagram.ts';
+import { threadsAdapter } from '../lib/noah-sns-threads.ts';
+import { tiktokAdapter } from '../lib/noah-sns-tiktok.ts';
+import { xAdapter } from '../lib/noah-sns-x.ts';
 import { noahSnsConnectState } from '../lib/noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NOAH_SNS_CONFIRMATION } from '../lib/noah-sns-core.ts';
@@ -12,8 +15,8 @@ import { snsFixture, fixedSpec, aiSpec, KEY, NOW, OWNER } from './fixtures/noah/
 
 const ORIGIN = 'https://avoado.si';
 const config = { NOAH_IG_APP_ID: '123', NOAH_IG_APP_SECRET: 'synthetic-app-secret', NOAH_IG_VERIFY_TOKEN: 'synthetic-verify' };
-function setup(t, { configOver = {}, migrate = true, modelAvailable } = {}) {
-  const f = snsFixture(t, { migrate });
+function setup(t, { configOver = {}, migrate = true, modelAvailable, adapter = instagramAdapter } = {}) {
+  const f = snsFixture(t, { migrate, provider: adapter.provider });
   const fetchCalls = [];
   const fetch = async (url, init = {}) => {
     fetchCalls.push({ url: String(url), init });
@@ -25,7 +28,7 @@ function setup(t, { configOver = {}, migrate = true, modelAvailable } = {}) {
     if (/subscribed_apps/u.test(url)) return Response.json({ success: true });
     return new Response('{}', { status: 404 });
   };
-  const adapters = { instagram: instagramAdapter };
+  const adapters = { [adapter.provider]: adapter };
   const engine = createNoahSnsEngine({ store: f.store, adapters, cipher: f.cipher, fetch, now: () => f.time(), log: () => {} });
   let id = 0;
   const api = createNoahSnsApi({
@@ -215,4 +218,46 @@ void test('モデルが使えない間は「モデルが書く」形を保存も
   assert.equal((await (await on.api.accounts(read('/api/noah/sns/accounts'))).json()).modelAvailable, true);
   const saved = await on.api.rules(await write('/api/noah/sns/rules', { provider: 'instagram', accountId: '', spec: aiSpec() }));
   assert.equal(saved.status, 201, 'モデルが使える時は保存できる');
+});
+
+void test('Threads can validate its webhook during setup and rejects unverified deliveries after review', async t => {
+  const cfg = { NOAH_THREADS_APP_ID: 'fixture-id', NOAH_THREADS_APP_SECRET: 'fixture-signing', NOAH_THREADS_VERIFY_TOKEN: 'fixture-verify' };
+  const path = '/api/noah/sns/threads/webhook';
+  const pending = setup(t, { adapter: threadsAdapter, configOver: cfg });
+  const check = await pending.api.webhook(read(path + '?hub.mode=subscribe&hub.verify_token=fixture-verify&hub.challenge=123'), 'threads');
+  assert.equal(check.status, 200);
+  assert.equal(await check.text(), '123');
+  const delivery = () => new Request(ORIGIN + path, { method: 'POST', body: '{}', headers: { 'x-hub-signature-256': 'sha256=invalid' } });
+  assert.equal((await pending.api.webhook(delivery(), 'threads')).status, 503);
+  const reviewed = setup(t, { adapter: threadsAdapter, configOver: { ...cfg, NOAH_THREADS_REVIEWED: '1' } });
+  assert.equal((await reviewed.api.webhook(delivery(), 'threads')).status, 401);
+  assert.equal(reviewed.f.count('noah_sns_events'), 0);
+  assert.equal(reviewed.fetchCalls.length, 0);
+});
+
+void test('TikTok returns 503 on both entries without persisting anything', async t => {
+  const { api, f, fetchCalls } = setup(t, { adapter: tiktokAdapter });
+  assert.equal((await api.connect(read('/api/noah/sns/tiktok/connect'), 'tiktok')).status, 503);
+  assert.equal((await api.webhook(new Request(ORIGIN + '/api/noah/sns/tiktok/webhook', { method: 'POST', body: '{}' }), 'tiktok')).status, 503);
+  assert.equal(f.count('noah_sns_events'), 0);
+  assert.equal(f.count('noah_sns_accounts'), 0);
+  assert.equal(fetchCalls.length, 0);
+});
+
+void test('X approval rejects a keyword-free public rule and a two-message rule', async t => {
+  const { api, f, fetchCalls } = setup(t, { adapter: xAdapter, configOver: {
+    NOAH_X_SNS_CLIENT_ID: 'fixture-client', NOAH_X_SNS_CLIENT_SECRET: 'fixture-signing',
+    NOAH_X_SNS_WEBHOOK_ID: 'fixture-webhook', NOAH_X_SNS_REVIEWED: '1',
+  } });
+  await f.connect();
+  const base = fixedSpec({ trigger: { kinds: ['reply'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null } });
+  for (const spec of [base, { ...base, action: 'reply+dm', writing: { ...base.writing, dmTexts: ['こんにちは。'] } }]) {
+    const draft = await f.rule(spec, { approve: false });
+    const response = await api.rule(await write('/api/noah/sns/rules/' + draft.id, {
+      action: 'approve', revision: draft.revision, snapshotSha256: draft.snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION,
+    }), draft.id);
+    assert.equal(response.status, 422);
+    assert.equal((await f.store.rule(OWNER, draft.id)).state, 'draft');
+  }
+  assert.equal(fetchCalls.length, 0);
 });

@@ -23,11 +23,11 @@ import {
   validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsReplyLength, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
   type NoahSnsAction, type NoahSnsCapabilities, type NoahSnsEventKind, type NoahSnsProvider, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from '@/lib/noah-sns-core';
-import { noahSnsProviderText } from '@/lib/noah-sns-x-policy';
+import { noahSnsProviderText, noahXRuleProblem } from '@/lib/noah-sns-x-policy';
 import styles from './noah-sns.module.css';
 
 type T = (source: string, values?: Record<string, string | number>) => string;
-type ProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: NoahSnsEventKind[]; actions: NoahSnsSendAction[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean };
+type ProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: NoahSnsEventKind[]; actions: NoahSnsSendAction[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean };
 type AccountView = { provider: NoahSnsProvider; accountId: string; username: string; status: 'active' | 'error' | 'revoked'; sending: 'on' | 'off'; selfTest: boolean; errorCode: string | null; revision: number };
 type RuleView = { id: string; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; state: 'draft' | 'approved' | 'paused' | 'stopped' | 'expired'; pauseReason: string | null; snapshotSha256: string; expiresAt: number | null; sentToday: number; renewable: boolean; revision: number };
 type EventView = { id: string; provider: NoahSnsProvider; kind: NoahSnsEventKind; ruleId: string | null; status: string; skipReason: string | null; sentReplyText: string | null; sentDmText: string | null; replyExternalId: string | null; dmExternalId: string | null; inboxRef: string | null; errorCode: string | null; receivedAt: number; processedAt: number | null; occurredAt: number };
@@ -388,7 +388,16 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
   const [avoid, setAvoid] = useState('');
   const id = useId();
   const caps = useMemo(() => capsOf(view), [view]);
-  const check = useMemo(() => validateNoahSnsRule(draft, caps), [draft, caps]);
+  const isX = editing.provider === 'x';
+  const modelAvailable = data.modelAvailable && (!isX || view.aiReplyAllowed === true);
+  const check = useMemo(() => {
+    const result = validateNoahSnsRule(draft, caps);
+    if (!result.ok || !isX) return result;
+    const problem = noahXRuleProblem(result.spec, { NOAH_X_SNS_AI_APPROVED: view.aiReplyAllowed ? '1' : undefined });
+    if (!problem) return result;
+    const missingKeyword = result.spec.action === 'reply' && result.spec.condition.keywords.length === 0;
+    return { ok: false as const, field: missingKeyword ? 'condition.keywords' : 'action', message: problem };
+  }, [draft, caps, isX, view.aiReplyAllowed]);
   const saved = data.rules.find((r) => r.id === editing.ruleId) ?? null;
   const dirty = !saved || JSON.stringify(saved.spec) !== JSON.stringify(check.ok ? check.spec : draft) || saved.accountId !== accountId;
   const accounts = data.accounts.filter((a) => a.provider === editing.provider && a.status !== 'revoked');
@@ -508,7 +517,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
         </fieldset>
       </>)}
       {group('condition', '条件', <>
-        {tags('含む言葉（空なら、何でも）', draft.condition.keywords, keyword, setKeyword, (v) => set('condition', { ...draft.condition, keywords: v }), NOAH_SNS_LIMITS.keywordsMax, '例: 料金')}
+        {tags(isX && draft.action === 'reply' ? '相手が返事を求める言葉（必須）' : '含む言葉（空なら、何でも）', draft.condition.keywords, keyword, setKeyword, (v) => set('condition', { ...draft.condition, keywords: v }), NOAH_SNS_LIMITS.keywordsMax, '例: 料金')}
         {fieldProblem('condition.keywords')}
         <div className={styles.checks} role="radiogroup" aria-label={t('言葉の当て方')}>
           <label className={styles.check}><input type="radio" name={`${id}-match`} checked={draft.condition.match === 'any'} onChange={() => set('condition', { ...draft.condition, match: 'any' })} /><span>{t('どれか 1 つ')}</span></label>
@@ -545,8 +554,9 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       {sendsAny && group('writing', '書き方', <>
         <div className={styles.segment} role="radiogroup" aria-label={t('書き方')}>
           <label data-on={draft.writing.mode === 'fixed' || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'fixed'} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'fixed' } }))} /><span>{t('決めた文')}</span></label>
-          <label data-on={draft.writing.mode === 'ai' || undefined} data-off={!data.modelAvailable || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'ai'} disabled={!data.modelAvailable} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'ai' } }))} /><span>{t('モデルが書く')}</span></label>
+          <label data-on={draft.writing.mode === 'ai' || undefined} data-off={!modelAvailable || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'ai'} disabled={!modelAvailable} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'ai' } }))} /><span>{t('モデルが書く')}</span></label>
         </div>
+        {isX && !view.aiReplyAllowed && <p className={styles.hint}>{t('X の AI による自動返信には、X の書面での承認が必要です。')}</p>}
         {!data.modelAvailable && <p className={styles.hint}>{draft.writing.mode === 'ai' ? t('今はモデルが使えないので、このルールは保存も動かしもできません。「決めた文」を選んでください。') : t('今はモデルが使えないので、「決めた文」だけを選べます。')}</p>}
         {draft.writing.mode === 'fixed' ? <>{sendsReply && textList('reply')}{sendsDm && textList('dm')}</> : <>
           <div className={styles.field}><label htmlFor={`${id}-purpose`}>{t('何のための返事か')}</label><textarea id={`${id}-purpose`} rows={2} maxLength={NOAH_SNS_LIMITS.purposeMax} value={draft.writing.ai?.purpose ?? ''} aria-describedby={describedBy('writing.ai.purpose')} onChange={(e) => setAi({ purpose: e.target.value })} placeholder={t('例: 料金の質問に、料金の頁を案内する')} />{fieldProblem('writing.ai.purpose')}</div>
@@ -576,8 +586,8 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       <div className={styles.phone}>
         <p className={styles.phoneHead}>{t('相手に届く形')}</p>
         <div className={styles.bubbleIn}><span className={styles.who}>@{sample.name || t('相手')}</span>{sample.text || t('（見本の文）')}<small>{t(KIND_LABEL[sample.kind])}</small></div>
-        {sendsReply && <div className={styles.bubbleOut}><span className={styles.who}>{t('公開の返事')}</span>{replyText || <em>{t('（文を入れてください）')}</em>}</div>}
-        {sendsDm && <div className={styles.bubbleOut} data-dm><span className={styles.who}>{t('DM')}</span>{dmText ? dmText.split('\n').map((line, i) => <span key={i} className={styles.line}>{line}</span>) : <em>{t('（文を入れてください）')}</em>}</div>}
+        {sendsReply && <div className={styles.bubbleOut}><span className={styles.who}>{t('公開の返事')}</span>{replyText ? noahSnsProviderText(editing.provider, 'reply', replyText) : <em>{t('（文を入れてください）')}</em>}</div>}
+        {sendsDm && <div className={styles.bubbleOut} data-dm><span className={styles.who}>{t('DM')}</span>{dmText ? noahSnsProviderText(editing.provider, 'dm', dmText).split('\n').map((line, i) => <span key={i} className={styles.line}>{line}</span>) : <em>{t('（文を入れてください）')}</em>}</div>}
         {draft.writing.mode === 'ai' && sendsAny && <p className={styles.small}>{t('モデルが書く文は、試すと見られます。ここには、うまく書けない時の文を出しています。')}</p>}
         {draft.action === 'inbox' && <div className={styles.bubbleOut} data-system><Inbox size={16} aria-hidden="true" />{t('受け取り箱に入れます')}</div>}
         {draft.action === 'notify' && <div className={styles.bubbleOut} data-system><Bell size={16} aria-hidden="true" />{t('あなたに知らせます')}</div>}

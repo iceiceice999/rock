@@ -29,7 +29,7 @@ export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: strin
   slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack のアプリを、運営が作るのを待っています。' },
 };
 
-export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean };
+export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean; aiReplyAllowed?: boolean };
 /** 画面に出す 8 つの札の状態。鍵が無いつなぎ役は setup（準備中）。つなぎ役が無い SNS は coming（準備中）。 */
 export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAdapters()): NoahSnsProviderView[] {
   return NOAH_SNS_PROVIDERS.map((provider) => {
@@ -40,6 +40,7 @@ export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAd
     return {
       provider, label: adapter.label, can: card.can, status: ready.ok ? 'ready' : 'setup', note: [card.note, ready.ok ? setupNote : null].filter(Boolean).join(' ') || null,
       waiting: ready.ok ? null : setupNote ?? card.waiting, triggers: adapter.capabilities.triggers, actions: adapter.capabilities.actions,
+      ...(provider === 'x' ? { aiReplyAllowed: config.NOAH_X_SNS_AI_APPROVED === '1' } : {}),
       replyMaxChars: adapter.capabilities.replyMaxChars, dmMaxBytes: adapter.capabilities.dmMaxBytes, replyAllowsLinks: adapter.capabilities.replyAllowsLinks,
     };
   });
