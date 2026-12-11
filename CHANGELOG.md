@@ -1,9 +1,11 @@
 ## 2026-12-12
 - Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
+- Instagram の長期トークンを期限前に更新し、期限切れの場合は Noah の SNS 一覧から同じアカウントを再接続できるようにした（PR #315）。
 - Noah の X・Threads・YouTube の公式 SNS 接続を追加し、X の停止と送信枠、YouTube の利用枠を確かめる 0079 を用意した。TikTok は対象地域と認可を待つ札を出す（作業票 236・PR #314）。
 - Noah SNS の task 235 H を専用枝 `codex/noah-sns-open-20261212` で実装中。Slack の生本文署名・challenge・event id/thread、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard と Gmail send-only を追加し、準備画面・3種の型・手順書・合成試験 10 件を保存した。実アカウント/DNS/本番 D1・Sites・外部送信は未実施。PR・独立 review・必須 CI・UI 実測待ち（task 235）。
 - Noah SNS の task 235 H を [PR #308](https://github.com/iceiceice999/rock/pull/308) に実装した。Slack の生本文署名・challenge・event id/thread、OAuth の installer/bot ID の分離と選択チャンネル制約、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard・HTML本文抽出と Gmail send-only を追加し、準備画面・手順書・合成 H アダプタ試験 71 件を保存した。対象試験、`npm run lint:product`、H 対象の型検査、390px/1280px の合成画面確認は成功。実アカウント/DNS/Gmail 同意・転送確認・本番 D1・Sites・外部送信は未実施で、転送確認メールの固定差出人は公式資料で未確認。
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
+- Noahのtask 176/177 Rを実装中（15入口の同意・端末IndexedDB/worker計算・Eveの本人限定R2頼み・日次build・ホーム/周期表の画面と試験）。同意撤回と古い画面の追記はIndexedDBのreadwrite transaction内で現在値へだけ適用し、日次CLIのstdout/実行記録は集計runだけに制限した。Eveビルド・Jevの合否・定期実行からの本番送信や合格済み部品の取り込みは未検収で接続していない。対象試験は `node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` で66件、最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中。mainへの反映・公開・実課金は未実施。
 
 ## 2026-12-11
 - Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・Pain・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口とPainは実際の本人の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、Pain は本人選択後の no-match／「どれも違う」だけで案内し、候補・戻る・コピーを保つ。SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。

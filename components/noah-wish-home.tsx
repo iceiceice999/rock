@@ -32,6 +32,10 @@ import {
   NOAH_WISH_EMPTY, NOAH_WISH_EVE_KEY, NOAH_WISH_STORE_KEY, noahWishCheck, noahWishDemand, noahWishDone, noahWishHabits, noahWishKeep, noahWishLoad, noahWishOpen, noahWishSave, noahWishUse,
   type NoahWishState,
 } from '@/lib/noah-wish-store';
+import { noahNeedRemember } from '@/lib/noah-need-store';
+import { noahNeedIsSensitive } from '@/lib/noah-need-concepts';
+import { evePainTerms } from '@/lib/eve-pain-intake';
+import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import NoahCharacterTile, { NoahDoorTile, NoahTiger } from './noah-character';
 import NoahWishResult from './noah-wish-result';
@@ -173,8 +177,20 @@ function MyCast({ state, now }: { state: NoahWishState; now: Date }) {
 function useAskEve() {
   const router = useRouter();
   return useCallback((text: string) => {
-    try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, `「${text}」を叶える Agent を作りたいです。`); } catch { /* 渡せない時は、Eve の画面で書いてもらう。 */ }
-    router.push('/noah/engineering');
+    const clean = text.trim().slice(0, 200);
+    const signature = [...evePainTerms(clean)].sort((a, b) => b.length - a.length || a.localeCompare(b)).filter((term, index, list) => !list.slice(0, index).some(longer => longer.includes(term))).slice(0, 8).sort();
+    void (async () => {
+      try {
+        const profile = await fetch('/api/noah/profile', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const scope = profile.ok ? ((await profile.json()) as { ownerScope?: string | null }).ownerScope ?? null : null;
+        if (scope && signature.length) await fetch('/api/eve/need-requests', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
+          body: JSON.stringify({ signature, brief: clean, sensitive: noahNeedIsSensitive(clean) }),
+        });
+      } catch { /* Eve画面は開く。送れない時も、入力を失わせない。 */ }
+      try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, `「${text}」を叶える Agent を作りたいです。`); } catch { /* 渡せない時は、Eve の画面で書いてもらう。 */ }
+      router.push('/noah/engineering');
+    })();
   }, [router]);
 }
 
@@ -292,6 +308,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
       const next = reading.text ? noahWishKeep(value, { ...reading, unmet }, now) : value;
       return primary?.kind === 'instant' && result && !result.ask ? noahWishUse(next, primary.id, now.getTime()) : next;
     });
+    if (reading.keep && reading.text) void noahNeedRemember({ source: 'wish', text: reading.text, at: now.getTime() });
   }, [reading, now, forced, primary, result, settled, unmet, update]);
   if (!now || !reading) return <section className={styles.wish} aria-busy="true"><h2 className={styles.said}>「{wish}」</h2></section>;
   const others = reading.helpers.filter((item) => !primary || helperId(item) !== helperId(primary)).filter((item) => item.kind !== 'shelf');

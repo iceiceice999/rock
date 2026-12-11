@@ -14,6 +14,11 @@
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult, NoahSnsShare } from './noah-sns-core.ts';
 import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
 
+import { providerJson, providerToken } from './noah-sns-provider-http.ts';
+
+const IG_REFRESH_ADVANCE_MS = 7 * 86_400_000;
+const IG_REFRESH_MAX_SECONDS = 60 * 86_400;
+
 export const IG_GRAPH_VERSION = 'v26.0';
 export const IG_GRAPH = `https://graph.instagram.com/${IG_GRAPH_VERSION}`;
 export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'] as const;
@@ -124,6 +129,20 @@ export const instagramAdapter: NoahSnsAdapter = {
   setupNote(config) {
     if (!instagramReady(config).ok) return 'Meta のアプリの鍵を、運営が入れるのを待っています。';
     return config.NOAH_IG_REVIEWED === '1' ? null : '審査の前。自分のアカウントでだけ試せます。';
+  },
+  refreshInAdvanceMs: IG_REFRESH_ADVANCE_MS,
+  async refreshToken(value, _config, fetch, now) {
+    const access = providerToken(value);
+    if (!access) return null;
+    const url = new URL('https://graph.instagram.com/refresh_access_token');
+    url.searchParams.set('grant_type', 'ig_refresh_token');
+    url.searchParams.set('access_token', access);
+    const result = await providerJson(fetch, url.href, { method: 'GET', signal: AbortSignal.timeout(8_000) });
+    const nextAccess = providerToken(result.body, 'access_token');
+    const lifetime = result.body?.expires_in;
+    if (result.status !== 200 || !nextAccess || typeof lifetime !== 'number' || !Number.isSafeInteger(lifetime) ||
+        lifetime <= IG_REFRESH_ADVANCE_MS / 1000 || lifetime > IG_REFRESH_MAX_SECONDS) return null;
+    return { token: { accessToken: nextAccess }, expiresAt: now + lifetime * 1_000 };
   },
   verifyChallenge: (url, config) => noahMetaChallenge(url, config.NOAH_IG_VERIFY_TOKEN),
   verifySignature: (rawBody, headers, config) => verifyNoahMetaSignature(rawBody, headers, config.NOAH_IG_APP_SECRET),

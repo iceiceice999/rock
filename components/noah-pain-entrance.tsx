@@ -14,6 +14,7 @@ import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import { noahNeedRemember } from '@/lib/noah-need-store';
 import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import styles from './noah-unified.module.css';
 import own from './noah-pain-entrance.module.css';
@@ -110,6 +111,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
     const trimmed = value.trim();
     if (!trimmed) return;
     setAsked(trimmed);
+    void noahNeedRemember({ source: 'pain-entrance', text: trimmed, at: Date.now() });
     setAnswer(null);
     setLedger({ kind: 'idle', text: '' });
     setCopied('');
@@ -164,6 +166,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
         body: JSON.stringify({ want: capability.produces, routeKey: evePainCardKey(plan.chosen), accepted, expectedMinor: 0 }),
       });
       const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (response.ok) void noahNeedRemember({ source: 'noah-outcome', text: asked, at: Date.now(), outcome: { cardKey: evePainCardKey(plan.chosen), result: accepted ? 'solved' : 'not-solved' } });
       setLedger(response.ok
         ? { kind: 'saved', text: accepted ? '「消えた」と記録しました。同じ困りごとの人に、この道が先に出ます。' : '「消えなかった」と記録しました。この道は、同じ困りごとの人に後で出ます。' }
         : { kind: 'error', text: body.error ?? '記録できませんでした。少し待ってから、もう一度押してください。' });

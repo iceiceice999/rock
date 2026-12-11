@@ -134,6 +134,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
+    "@huggingface/transformers": "3.8.1",
     "@shadcn/react": "0.3.0",
     "@simplewebauthn/server": "14.0.2",
     "@streamdown/cjk": "^1.0.3",
