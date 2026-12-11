@@ -1,0 +1,75 @@
+import { env } from 'cloudflare:workers';
+import { database, requestUser } from './fund-store';
+import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config';
+import { noahReviewerAccess } from './noah-reviewer';
+import { createNoahAkiraCollect } from './noah-akira-collect';
+import { createNoahAkiraStore } from './noah-akira-store';
+import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe';
+import type { AkiraRealm } from './noah-akira';
+import { parseNoahTeikibinFlags } from './noah-teikibin';
+import { parseNoahMarketRules } from './noah-market-config';
+import { noahAgentFactsFromDb } from './noah-title-market-facts';
+import { noahTitleDoneHook } from './noah-title-control';
+import { createNoahTeikibinStore } from './noah-teikibin-store';
+
+/** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
+function teikibinPort(config: Record<string, string | undefined>) {
+  const flags = parseNoahTeikibinFlags(config);
+  if (!flags.open) return null;
+  const store = createNoahTeikibinStore({ db: database(), now: Date.now });
+  return { planDeductionFor: store.planDeductionFor, markPaid: store.markPaid };
+}
+
+/** 決済会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。 */
+function stripeFor(config: Record<string, string | undefined>, realm: AkiraRealm) {
+  try {
+    return akiraStripe(readAkiraStripeConfig(config, realm));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * アキラ決済の入口の依存（task 211）。環境変数を読むのは、この file だけ。
+ * 開くのは NOAH_AKIRA=on の時だけ。live は、さらに SKY_PAYMENTS_MODE=live と NOAH_AKIRA_LIVE=approved の時だけ（R27）。
+ */
+export function noahAkiraDependencies() {
+  const config = env as unknown as Record<string, string | undefined>;
+  const flags = parseAkiraFlags(config);
+  return {
+    db: database(),
+    now: Date.now,
+    rules: parseAkiraRules(config.NOAH_AKIRA_RULES),
+    flags,
+    stripe: stripeFor(config, flags.realm),
+    teikibin: teikibinPort(config),
+    // 売り場（task 222）。NOAH_MARKET_RULES が無い時は閉。
+    market: parseNoahMarketRules(config.NOAH_MARKET_RULES),
+    agentFacts: noahAgentFactsFromDb(database()),
+    // 名義の売り買いの終わりに、運用の権限を買った人へ渡す（task 223 の段 2）。
+    titleControl: true,
+    ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
+  };
+}
+
+/** 通知の入口の依存（task 213）。開いていない・鍵が無い時は、署名を確かめた後に何もしない。 */
+export function noahAkiraWebhookDependencies() {
+  const config = env as unknown as Record<string, string | undefined>;
+  const flags = parseAkiraFlags(config);
+  const rules = parseAkiraRules(config.NOAH_AKIRA_RULES);
+  const secret = config.NOAH_AKIRA_STRIPE_WEBHOOK_SECRET;
+  return {
+    secret: typeof secret === 'string' && /^whsec_[A-Za-z0-9]+$/u.test(secret) ? secret : null,
+    collect: () => {
+      if (!flags.open || rules.invalid) return null;
+      const stripe = stripeFor(config, flags.realm);
+      if (!stripe) return null;
+      // 通知から売り買いが終わる時も、運用の権限を渡す（入口と同じ口。task 223 の段 2）。
+      const market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
+      const done = noahTitleDoneHook(database(), Date.now, () => rules.titleOpen && market.careOpen && !market.invalid);
+      const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, onTitleDone: done.hook });
+      done.bind(store);
+      return createNoahAkiraCollect(store, stripe, Date.now);
+    },
+  };
+}

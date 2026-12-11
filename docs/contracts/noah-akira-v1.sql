@@ -103,8 +103,8 @@ CREATE TABLE IF NOT EXISTS noah_akira_statements (
   CHECK ((state = 'paid') = (paid_at IS NOT NULL))
 );
 --> statement-breakpoint
--- 1 人につき、進行中の明細は 1 つ。
-CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_active ON noah_akira_statements(realm, owner_id) WHERE state IN ('open', 'collecting', 'past_due');
+-- 1 人につき、進行中の後払いの明細は 1 つ。その場の買い物の明細（instant）は、後払いの未払いで止めないので数えない（2026-12-11。task 212）。
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_active ON noah_akira_statements(realm, owner_id) WHERE state IN ('open', 'collecting', 'past_due') AND cause <> 'instant';
 --> statement-breakpoint
 -- 同じ月の「月の締め」の明細は 1 つ（取り消した物は数えない）。
 CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_statements_month ON noah_akira_statements(realm, owner_id, month) WHERE cause = 'month' AND state <> 'void';
@@ -310,6 +310,8 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   price_minor INTEGER NOT NULL CHECK (price_minor BETWEEN 1 AND 99999999999),
   deposit_minor INTEGER NOT NULL CHECK (deposit_minor BETWEEN 0 AND 99999999999),
   fee_minor INTEGER NOT NULL CHECK (fee_minor BETWEEN 0 AND 99999999),
+  -- 手数料を払う人。申し出の時に、設定の brokerFeePayer を写して固定する（R6。後から設定を変えても、進行中の売り買いは変わらない）。2026-12-11（task 221 の 3.3）。
+  fee_payer TEXT NOT NULL CHECK (fee_payer IN ('seller', 'buyer')),
   fee_line_id TEXT,
   -- 重要な事の紙（台帳の実数）の要約。申し込みの時に固定する。
   facts_digest TEXT CHECK (facts_digest IS NULL OR length(facts_digest) = 64),
@@ -317,7 +319,7 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   facts TEXT CHECK (facts IS NULL OR length(facts) <= 4000),
   terms_version TEXT NOT NULL CHECK (length(terms_version) BETWEEN 1 AND 80),
   state TEXT NOT NULL CHECK (state IN (
-    'offered', 'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received', 'done', 'cancelled', 'frozen'
+    'offered', 'agreed', 'deposit_sent', 'deposit_received', 'fee_paid', 'balance_sent', 'balance_received', 'done', 'cancelled', 'frozen'
   )),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -325,8 +327,13 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
   close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
   -- 止める前の状態。運営が「止める前に戻す」と決めた時に、ここへ戻す。
   frozen_from TEXT CHECK (frozen_from IS NULL OR frozen_from IN (
-    'agreed', 'deposit_sent', 'deposit_received', 'balance_sent', 'balance_received'
+    'agreed', 'deposit_sent', 'deposit_received', 'fee_paid', 'balance_sent', 'balance_received'
   )),
+  -- 売り場（task 222）。売り場の「買いたい」・申し出から作った売り買いは、押した人・申し出た人だけが同意できる。それ以外は NULL（だれでも同意できる。task 217 のまま）。
+  invited_owner_id TEXT CHECK (invited_owner_id IS NULL OR length(invited_owner_id) BETWEEN 1 AND 256),
+  -- 引き継ぎの紙（task 222 の 2.3。設計書の 5.3）。売り手が書く 4 つの欄の JSON。紙（facts）とは別の列。
+  handover TEXT CHECK (handover IS NULL OR length(handover) <= 2000),
+  CHECK (invited_owner_id IS NULL OR invited_owner_id <> seller_owner_id),
   CHECK ((state = 'frozen') = (frozen_from IS NOT NULL)),
   CHECK (buyer_owner_id IS NULL OR buyer_owner_id <> seller_owner_id),
   CHECK (deposit_minor <= price_minor),
@@ -338,3 +345,92 @@ CREATE TABLE IF NOT EXISTS noah_akira_trades (
 CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_trades_active ON noah_akira_trades(realm, agent_ref) WHERE state NOT IN ('done', 'cancelled');
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_akira_trades_people ON noah_akira_trades(realm, seller_owner_id, buyer_owner_id);
+--> statement-breakpoint
+
+-- ここから下は売り場（codex/tasks/222）。設定 marketOpen が偽の間は、行は入らない。
+-- 10. 売りに出した名義。1 つの Agent に、有効な行は 1 つ。言い値（ask）か、申し出を受ける（open）。代金は預からない。
+CREATE TABLE IF NOT EXISTS noah_akira_listings (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  -- 出した時の名義の持ち主。
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  mode TEXT NOT NULL CHECK (mode IN ('ask', 'open')),
+  ask_minor INTEGER CHECK (ask_minor IS NULL OR ask_minor BETWEEN 1 AND 99999999999),
+  deposit_minor INTEGER CHECK (deposit_minor IS NULL OR deposit_minor BETWEEN 0 AND 99999999999),
+  -- 引き継ぎの紙（4 つの欄の JSON）。売り買いを作る時に、売り買いの行へ写す。
+  handover TEXT CHECK (handover IS NULL OR length(handover) <= 2000),
+  state TEXT NOT NULL CHECK (state IN ('active', 'closed')),
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  close_reason TEXT CHECK (close_reason IS NULL OR length(close_reason) <= 200),
+  CHECK ((mode = 'ask') = (ask_minor IS NOT NULL)),
+  CHECK ((mode = 'ask') = (deposit_minor IS NOT NULL)),
+  CHECK (deposit_minor IS NULL OR deposit_minor <= ask_minor),
+  CHECK ((state = 'closed') = (closed_at IS NOT NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_listings_active ON noah_akira_listings(realm, agent_ref) WHERE state = 'active';
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_listings_state ON noah_akira_listings(realm, state, created_at);
+--> statement-breakpoint
+
+-- 11. 買い手からの申し出。1 人が 1 つの Agent に出せる有効な申し出は 1 つ。期限は読む時に見る（定期の呼び出しは作らない）。
+CREATE TABLE IF NOT EXISTS noah_akira_wants (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  -- 申し出た人。持ち主には返さない。
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  price_minor INTEGER NOT NULL CHECK (price_minor BETWEEN 1 AND 99999999999),
+  state TEXT NOT NULL CHECK (state IN ('active', 'cancelled', 'accepted', 'declined')),
+  trade_id TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  CHECK (expires_at > created_at),
+  CHECK ((state = 'active') = (closed_at IS NULL)),
+  CHECK ((state = 'accepted') = (trade_id IS NOT NULL))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_akira_wants_active ON noah_akira_wants(realm, agent_ref, owner_id) WHERE state = 'active';
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_wants_agent ON noah_akira_wants(realm, agent_ref, state, created_at);
+--> statement-breakpoint
+
+-- ここから下は手入れの選び方（codex/tasks/223 の段 2。引き継ぎ書の判断 3）。設定 careOpen が偽の間は、'eve' の行は入らない。
+-- 12. 手入れの選び方。1 つの Agent に 1 行。既定は「自分でする」（行が無い時も 'self' と読む）。持ち主が替わったら 'self' に戻す。
+CREATE TABLE IF NOT EXISTS noah_akira_care (
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  mode TEXT NOT NULL CHECK (mode IN ('self', 'eve')),
+  -- Eve に任せた時の、月の上限（円）。超える手入れは、持ち主に聞く。
+  cap_minor INTEGER NOT NULL CHECK (cap_minor BETWEEN 0 AND 99999999),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (realm, agent_ref)
+);
+--> statement-breakpoint
+-- 13. 手入れの記録。選び方を変えた事と、Eve がした事（いつ・何を・なぜ・いくら）。足すだけ。直す・消すは断る。
+CREATE TABLE IF NOT EXISTS noah_akira_care_log (
+  id TEXT PRIMARY KEY,
+  realm TEXT NOT NULL CHECK (realm IN ('test', 'live')),
+  agent_ref TEXT NOT NULL CHECK (length(agent_ref) BETWEEN 3 AND 300),
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 256),
+  kind TEXT NOT NULL CHECK (kind IN ('mode', 'reset', 'charge', 'ask')),
+  mode TEXT CHECK (mode IS NULL OR mode IN ('self', 'eve')),
+  cap_minor INTEGER CHECK (cap_minor IS NULL OR cap_minor BETWEEN 0 AND 99999999),
+  amount_minor INTEGER CHECK (amount_minor IS NULL OR amount_minor BETWEEN 1 AND 99999999),
+  line_id TEXT,
+  note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 200),
+  actor TEXT NOT NULL CHECK (length(actor) BETWEEN 1 AND 256),
+  created_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_akira_care_log_agent ON noah_akira_care_log(realm, agent_ref, created_at);
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_care_log_no_update BEFORE UPDATE ON noah_akira_care_log
+BEGIN SELECT RAISE(ABORT, 'AKIRA_CARE_LOG_IMMUTABLE'); END;
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_akira_care_log_no_delete BEFORE DELETE ON noah_akira_care_log
+BEGIN SELECT RAISE(ABORT, 'AKIRA_CARE_LOG_IMMUTABLE'); END;

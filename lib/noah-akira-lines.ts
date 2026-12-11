@@ -1,0 +1,227 @@
+/**
+ * アキラ決済の、月額と使った分の行を受け取る口と、定期便の現金・作った人の分の取り込み（task 216）。
+ * 設計: docs/noah/akira-payment-design.md の 4.2・4.8・6.6・R6・R11・R30・9 章（creditOpen）・12 章の J17。
+ * - 番号の形は、この file だけで決める（同じ入力で同じ番号。R3）。
+ * - 月額は、定期便の差し引きで払った人には足さない（R30）。前の月の締めの前は、待つ。
+ * - 使った分は、本人が決めた月の上限を超えた分を請求しない（超えた分は会社が持つ）。
+ * - 取り込みは、定期便の行を先に「払い済み」にしてから、帳簿に書く。途中で止まっても、次の回が続きを書く。
+ * - creditOpen の既定は偽。開けるのは本人。
+ */
+import { NoahAgentError } from './noah-agent-upload.ts';
+import { akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
+import type { NoahAkiraStore } from './noah-akira-store.ts';
+
+const REFERENCE_MAX = 200;
+const PLAN_KEY = /^[a-z0-9-]{2,24}$/u;
+const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
+const CREDIT_PER_RUN = 100;
+const JST_OFFSET_MS = 9 * 3_600_000;
+
+type UsageKind = 'cloud_usage' | 'agent_usage';
+export type AkiraPlanDeduction = 'none' | 'wait' | 'deducted' | 'not_deducted';
+
+/** 定期便の側の口（無い・閉じている時は null）。 */
+export type AkiraTeikibinPort = {
+  planDeductionFor: (owner: string, month: string) => Promise<AkiraPlanDeduction>;
+  markPaid: (actor: string, month: string, code: string, payoutRef: string) => Promise<unknown>;
+} | null;
+
+function ownerOf(value: unknown) {
+  if (typeof value !== 'string' || !value.trim() || value.length > 256) throw new NoahAgentError('本人の番号を確かめてください。', 400);
+  return value;
+}
+
+function dayOf(value: unknown) {
+  if (typeof value !== 'string' || !DAY.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00+09:00`))) throw new NoahAgentError('日を確かめてください。', 400);
+  return value;
+}
+
+/** 行の番号（手順 1）。 */
+export function akiraLineReference(input:
+  | { kind: 'plan'; planKey: string; ownerId: string; month: string }
+  | { kind: 'cloud_usage'; ownerId: string; day: string }
+  | { kind: 'agent_usage'; agentKey: string; ownerId: string; day: string }) {
+  let reference: string;
+  if (input.kind === 'plan') {
+    if (!PLAN_KEY.test(input.planKey)) throw new NoahAgentError('月額の鍵を確かめてください。', 400);
+    reference = `plan:${input.planKey}:${ownerOf(input.ownerId)}:${akiraMonth(input.month)}`;
+  } else if (input.kind === 'cloud_usage') {
+    reference = `cloud:${ownerOf(input.ownerId)}:${dayOf(input.day)}`;
+  } else {
+    if (typeof input.agentKey !== 'string' || !input.agentKey.trim()) throw new NoahAgentError('Agent の番号を確かめてください。', 400);
+    reference = `usage:${input.agentKey}:${ownerOf(input.ownerId)}:${dayOf(input.day)}`;
+  }
+  if (reference.length > REFERENCE_MAX) throw new NoahAgentError('番号が長すぎます。', 400);
+  return reference;
+}
+
+const todayOf = (ms: number) => new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 10);
+
+export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Database; now: () => number; teikibin: AkiraTeikibinPort }) {
+  const { db } = deps;
+  const rules = store.rules;
+  const realm = store.realm;
+  const now = () => deps.now();
+  const one = <T>(query: string, ...args: unknown[]) => db.prepare(query).bind(...args).first<T>();
+  const all = async <T>(query: string, ...args: unknown[]) => (await db.prepare(query).bind(...args).all<T>()).results ?? [];
+
+  async function teikibinReady() {
+    if (!deps.teikibin) return false;
+    try {
+      await one('SELECT 1 FROM noah_teikibin_lines LIMIT 1');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 月額（手順 2・3）
+  // ---------------------------------------------------------------------------
+
+  async function accruePlan(input: { ownerId: unknown; planKey: unknown; month: unknown; amountMinor: unknown; label: unknown; consent?: { terms?: unknown; agreedAt?: unknown } | null }) {
+    const ownerId = ownerOf(input.ownerId);
+    const month = akiraMonth(input.month);
+    const current = akiraMonthOf(now());
+    const [year, mon] = current.split('-').map(Number);
+    const previous = mon === 1 ? `${year - 1}-12` : `${year}-${String(mon - 1).padStart(2, '0')}`;
+    if (month > current) throw new NoahAgentError('先の月の月額は、まだ足せません。', 409);
+    if (month !== current && month !== previous) throw new NoahAgentError('今の月か、前の月だけ足せます。', 409);
+    const reference = akiraLineReference({ kind: 'plan', planKey: String(input.planKey), ownerId, month });
+    const consent = input.consent;
+    if (!consent || typeof consent.terms !== 'string' || !consent.terms || typeof consent.agreedAt !== 'number') {
+      return { ok: false as const, reason: 'consent_required' as const };
+    }
+    if (await teikibinReady()) {
+      const deduction = await deps.teikibin!.planDeductionFor(ownerId, month);
+      if (deduction === 'deducted') return { ok: false as const, reason: 'paid_by_teikibin' as const };
+      if (deduction === 'wait') return { ok: false as const, reason: 'teikibin_not_closed' as const };
+    }
+    return store.addLine({
+      ownerId, kind: 'plan', amountMinor: input.amountMinor as number, reference, label: input.label as string, month,
+      detail: { planKey: input.planKey, terms: consent.terms, agreedAt: consent.agreedAt },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 使った分（手順 4）と、使う前の確かめ（手順 5）
+  // ---------------------------------------------------------------------------
+
+  async function accrueUsage(input: { ownerId: unknown; kind: unknown; day: unknown; usedMinor: unknown; label: unknown; agentRef?: unknown; creatorOwnerId?: unknown; detail?: unknown }) {
+    const ownerId = ownerOf(input.ownerId);
+    if (input.kind !== 'cloud_usage' && input.kind !== 'agent_usage') throw new NoahAgentError('行の種類を確かめてください。', 400);
+    const kind = input.kind as UsageKind;
+    const day = dayOf(input.day);
+    if (day >= todayOf(now())) throw new NoahAgentError('その日が終わってから足してください。', 409);
+    const usedMinor = akiraAmount(input.usedMinor);
+    if (kind === 'agent_usage' && (typeof input.agentRef !== 'string' || typeof input.creatorOwnerId !== 'string')) {
+      throw new NoahAgentError('Agent と作った人を確かめてください。', 400);
+    }
+    if (kind === 'cloud_usage' && (input.agentRef !== undefined || input.creatorOwnerId !== undefined)) {
+      throw new NoahAgentError('クラウドの行には、Agent を付けません。', 400);
+    }
+    const reference = kind === 'cloud_usage'
+      ? akiraLineReference({ kind, ownerId, day })
+      : akiraLineReference({ kind, agentKey: input.agentRef as string, ownerId, day });
+    const month = day.slice(0, 7);
+    const existing = await store.lineByReference(kind, reference);
+    if (existing) {
+      return store.addLine({
+        ownerId, kind, amountMinor: existing.amount_minor, reference, label: existing.label, month,
+        ...(kind === 'agent_usage' ? { agentRef: input.agentRef as string, creatorOwnerId: input.creatorOwnerId as string } : {}),
+        detail: JSON.parse(existing.detail || '{}') as Record<string, unknown>,
+      });
+    }
+    const me = await store.person(ownerId);
+    const room = Math.max(0, me.capMinor - await store.usageOf(ownerId, month));
+    const charge = Math.min(usedMinor, room);
+    if (charge === 0) return { ok: false as const, reason: 'cap_reached' as const, overCapMinor: usedMinor };
+    const extra = input.detail && typeof input.detail === 'object' && !Array.isArray(input.detail) ? input.detail as Record<string, unknown> : {};
+    const result = await store.addLine({
+      ownerId, kind, amountMinor: charge, reference, label: input.label as string, month,
+      ...(kind === 'agent_usage' ? { agentRef: input.agentRef as string, creatorOwnerId: input.creatorOwnerId as string } : {}),
+      detail: { ...extra, usedMinor, overCapMinor: usedMinor - charge },
+    });
+    if (!result.ok) console.error('[noah-akira] usage_not_billed', { reason: result.reason });
+    return result;
+  }
+
+  /** 使う前の確かめ（読むだけ。6.6 の表）。 */
+  async function mayUse(ownerIdInput: unknown, input: { kind: unknown; amountMinor: unknown }) {
+    const ownerId = ownerOf(ownerIdInput);
+    const kind = input.kind as AkiraLineKind;
+    if (!['plan', 'cloud_usage', 'agent_usage', 'purchase'].includes(kind)) throw new NoahAgentError('行の種類を確かめてください。', 400);
+    const me = await store.person(ownerId);
+    const usage = kind === 'cloud_usage' || kind === 'agent_usage' ? await store.usageOf(ownerId, akiraMonthOf(now())) : 0;
+    return akiraCanCharge({
+      open: true, restricted: me.restricted, kind, capMinor: me.capMinor, usageThisMonthMinor: usage,
+      unpaidMinor: await store.unpaid(ownerId), amountMinor: akiraAmount(input.amountMinor), hasMethod: me.hasMethod,
+      balanceMinor: await store.balance(akiraAccounts.person(ownerId)), offsetAllowed: me.offset,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // 取り込み（手順 6・8）
+  // ---------------------------------------------------------------------------
+
+  const creditMove = (ownerId: string, amountMinor: number) => ({
+    moves: [{ seq: 1, kind: 'credit' as const, from: akiraAccounts.company, to: akiraAccounts.person(ownerId), amountMinor, lineId: null }],
+    totalMinor: amountMinor,
+  });
+
+  async function creditTeikibin(monthInput: unknown, actor: string) {
+    if (!rules.creditOpen) throw new NoahAgentError('受け取り残高への取り込みは、まだ開いていません。', 409);
+    if (!(await teikibinReady())) throw new NoahAgentError('定期便が開いていません。', 409);
+    const month = akiraMonth(monthInput);
+    if (!(await one("SELECT month FROM noah_teikibin_months WHERE month=? AND state='closed'", month))) {
+      throw new NoahAgentError('定期便で、その月を締めてから取り込んでください。', 409);
+    }
+    const rows = await all<{ code: string; owner_id: string; cash_minor: number; payout_state: string; payout_ref: string | null }>(
+      `SELECT p.code, p.owner_id, l.cash_minor, l.payout_state, l.payout_ref FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
+        WHERE l.month=? AND l.cash_minor >= 1 AND (l.payout_state='pending' OR (l.payout_state='paid' AND l.payout_ref = 'akira:' || l.month || ':' || p.code))
+        ORDER BY p.code LIMIT ?`,
+      month, CREDIT_PER_RUN * 2,
+    );
+    let credited = 0;
+    for (const row of rows) {
+      if (credited >= CREDIT_PER_RUN) break;
+      const reference = `teikibin:${month}:${row.code}`;
+      if (row.payout_state === 'paid' && await one("SELECT id FROM noah_akira_entries WHERE realm=? AND kind='credit' AND reference=? AND state='posted'", realm, reference)) continue;
+      // 先に定期便の行を払い済みにする（運営の銀行振込と重ならない）。
+      if (row.payout_state === 'pending') await deps.teikibin!.markPaid(actor, month, row.code, `akira:${month}:${row.code}`);
+      await store.post({ kind: 'credit', reference, ...creditMove(row.owner_id, row.cash_minor), note: '定期便の現金', actor });
+      credited++;
+    }
+    return { month, credited };
+  }
+
+  async function creditCreatorShare(input: { ownerId: unknown; entryId: unknown; note: unknown; actor: string }) {
+    if (!rules.creditOpen) throw new NoahAgentError('受け取り残高への取り込みは、まだ開いていません。', 409);
+    if (!(await teikibinReady())) throw new NoahAgentError('定期便が開いていません。', 409);
+    const ownerId = ownerOf(input.ownerId);
+    const note = typeof input.note === 'string' ? input.note.trim() : '';
+    if (Array.from(note).length < 10) throw new NoahAgentError('理由を 10 字以上で書いてください。', 400);
+    if (typeof input.entryId !== 'string' || !input.entryId.trim() || input.entryId.length > 120) throw new NoahAgentError('記録の番号を確かめてください。', 400);
+    const entry = await one<{ kind: string; amount_minor: number; voided_at: number | null }>('SELECT kind, amount_minor, voided_at FROM noah_teikibin_entries WHERE id=?', input.entryId);
+    if (!entry) throw new NoahAgentError('見つかりません。', 404);
+    if (entry.kind !== 'creator_share' || entry.voided_at !== null) throw new NoahAgentError('作った人の分の記録ではありません。', 409);
+    const posted = await store.post({ kind: 'credit', reference: `creator-share:${input.entryId}`, ...creditMove(ownerId, entry.amount_minor), note: note.slice(0, 200), actor: input.actor });
+    return { reference: posted.reference, amountMinor: entry.amount_minor };
+  }
+
+  /** 監査の J17。定期便の行が akira: の番号で払い済みなのに、帳簿に credit の取引が無い数。表が無い時は null。 */
+  async function auditJ17() {
+    if (!(await teikibinReady())) return null;
+    const row = await one<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
+        WHERE l.payout_state='paid' AND l.payout_ref = 'akira:' || l.month || ':' || p.code
+          AND NOT EXISTS (SELECT 1 FROM noah_akira_entries e WHERE e.realm=? AND e.kind='credit' AND e.state='posted' AND e.reference = 'teikibin:' || l.month || ':' || p.code)`,
+      realm,
+    );
+    return Number(row?.n ?? 0);
+  }
+
+  return { accruePlan, accrueUsage, mayUse, creditTeikibin, creditCreatorShare, auditJ17 };
+}
+
+export type NoahAkiraLines = ReturnType<typeof createNoahAkiraLines>;

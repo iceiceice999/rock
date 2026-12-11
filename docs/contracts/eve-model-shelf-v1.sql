@@ -6,6 +6,8 @@
 -- 計算は lib/eve-step-price.ts と lib/eve-model-shelf.ts。数字（20 件・±20%・0.1 円の単位・掲載の段）は EVE_STEP_PRICE_RULES と同じ。
 -- 本文（依頼・成果）を置く列は、どの表にも無い。
 -- 影の計算（eve-step-price-shadow/1）は表を作らず、1 件の実行の記録の JSON に stepPriceShadow の鍵で残す案（task 245 の 6 章）。
+-- 2026-12-11 追記（task 247）: 下の 2 つの表は、同じ列と制約で移行 drizzle/0072_eve_model_shelf.sql に入った（本番にはまだ当てていない）。
+-- 影の計算は JSON ではなく、同じ移行の別の表 eve_step_shadow に書く形に変えた（今ある仕事の記録の JSON を変えないため）。この file は下書きとして残す。
 
 -- ---------------------------------------------------------------------------
 -- 棚の台帳（設計書 2.6）。モデルごと・工程ごとに 1 行。chooseShelfModel の入力（ShelfCandidate）の元。

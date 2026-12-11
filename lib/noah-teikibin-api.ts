@@ -241,6 +241,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       }
       case 'paid':
         exactly(input, ['month', 'code', 'payoutRef']);
+        if (typeof input.payoutRef === 'string' && input.payoutRef.trim().startsWith('akira:')) throw new NoahAgentError('この番号は使えません。', 400);
         return json({
           line: await store.markPaid(owner, teikibinMonth(input.month, now()), teikibinCode(input.code), teikibinReference(input.payoutRef)),
         });
