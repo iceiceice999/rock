@@ -16,7 +16,7 @@
 | D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。現在の main で変更対象 151 件成功 |
 | E | Noah 改善 3 | 済み | [#301](https://github.com/iceiceice999/rock/pull/301) · `aa2732fac3a3644f8cbf1668c144cd9056010623` | 検索、構造化データ、読み込みの遅延、匿名キャッシュ分離を実装。CodeQL の指摘を受け助詞判定を固定語の走査に変更。検索時の推薦の試験を仕様 252 §1.4 に合わせ、非検索時の推薦の確認を保持。対象 58 件と最終 `verify`、CodeQL、SPIDER が成功。Chrome 390 px・1280 px で合成データの初頁・完全一致・0 件・近似、横はみ出しと 44 px 未満の操作部品 0 を確認。[B 統合後の本番ビルド](https://github.com/iceiceice999/rock/actions/runs/48778591148)で計測した 9 経路・27 入力の記録をそのまま採用 |
 | F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql`。現在の main で対象 54 件成功 |
-| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) · `7feca2e9` | 0077、共有、回数制限、鍵失効、本番入口、写真削除の版チェックと再試行を実装。受け取り箱 12 件、入口ポリシー 8 件、SNS 22 件、型・lint・schema・DB が成功。[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48770983705)を計測。390 px・1280 px の明暗表示、貼付・編集・取消、写真表示と合成 multipart API を確認。写真選択の保存操作と実機 PWA は未確認。テスト登録の lint 修正後 CI を再実行中。E 取り込み後に再計測する |
+| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) · `007a08a9` | 0077、共有、回数制限、鍵失効、本番入口、写真削除の版チェックと再試行を実装。受け取り箱 12 件、入口ポリシー 8 件、SNS 22 件、メニュー 11 件、型・lint・schema・DB、単体の `verify` が成功。390 px・1280 px の明暗表示、貼付・編集・取消、写真表示と合成 multipart API を確認。E 統合後の[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48783204122)の記録をそのまま採用。0077 の両系列を空 SQLite に 2 回適用し、6 定義が一致。最終 CI と写真選択の追加検証中。実機 PWA は未確認 |
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
@@ -56,6 +56,8 @@
 ## 本番の記録
 
 今回の本番 D1 適用、Sites 公開、`noah:prod:check` はいずれも未実施。
+
+読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、`DB` のテーブル一覧を 50 件取得した。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなかった。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
 
 ## 本人側に残る確認
 
