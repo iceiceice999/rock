@@ -3779,6 +3779,67 @@ export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
   calls: integer('calls').notNull().default(0),
 }, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
 
+export const noahSnsProviderQuota = sqliteTable('noah_sns_provider_quota', {
+  provider: text('provider').notNull(),
+  day: text('day').notNull(),
+  scope: text('scope').notNull(),
+  used: integer('used').notNull(),
+}, t => [
+  primaryKey({ columns: [t.provider, t.day, t.scope] }),
+  check('noah_sns_provider_quota_provider_values', sql`${t.provider} IN ('x', 'youtube')`),
+  check('noah_sns_provider_quota_day_length', sql`length(${t.day}) = 10`),
+  check('noah_sns_provider_quota_used_nonnegative', sql`${t.used} >= 0`),
+]);
+export const noahSnsXOptOuts = sqliteTable('noah_sns_x_opt_outs', {
+  ownerId: text('owner_id').notNull(),
+  accountId: text('account_id').notNull(),
+  actorMark: text('actor_mark').notNull(),
+  stoppedAt: integer('stopped_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.accountId, t.actorMark] }),
+  check('noah_sns_x_opt_outs_mark_length', sql`length(${t.actorMark}) = 64`),
+]);
+
+// スマホ共有の受け取り箱（task 234）。DDL は drizzle/0077_noah_inbox.sql。
+// 写真本体は R2、ここには本人の箱の参照と、写真から読んだ資料だけを置く。ショートカットの鍵はハッシュだけ。
+export const noahInboxItems = sqliteTable('noah_inbox_items', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  source: text('source').notNull(),
+  url: text('url').notNull().default(''),
+  title: text('title').notNull().default(''),
+  note: text('note').notNull().default(''),
+  host: text('host').notNull().default(''),
+  imageKey: text('image_key'),
+  imageType: text('image_type').notNull().default(''),
+  imageText: text('image_text').notNull().default(''),
+  state: text('state').notNull().default('new'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+  deletePending: integer('delete_pending').notNull().default(0),
+}, t => [
+  index('noah_inbox_items_owner').on(t.ownerId, t.createdAt),
+  check('noah_inbox_items_source', sql`${t.source} IN ('paste', 'share', 'shortcut') OR ${t.source} LIKE 'sns:%'`),
+  check('noah_inbox_items_state', sql`${t.state} IN ('new', 'kept', 'done')`),
+  check('noah_inbox_items_delete_pending', sql`${t.deletePending} IN (0, 1)`),
+]);
+export const noahInboxKeys = sqliteTable('noah_inbox_keys', {
+  ownerId: text('owner_id').notNull(),
+  keyHash: text('key_hash').primaryKey().notNull(),
+  keyRef: text('key_ref').notNull(),
+  label: text('label').notNull().default(''),
+  createdAt: integer('created_at').notNull(),
+  lastUsedAt: integer('last_used_at'),
+  revokedAt: integer('revoked_at'),
+  rateWindowStartedAt: integer('rate_window_started_at'),
+  rateCount: integer('rate_count').notNull().default(0),
+}, t => [
+  uniqueIndex('noah_inbox_keys_owner_hash').on(t.ownerId, t.keyHash),
+  uniqueIndex('noah_inbox_keys_ref').on(t.keyRef),
+  index('noah_inbox_keys_owner').on(t.ownerId, t.createdAt),
+]);
+
 // アキラ決済の帳簿・名義・名義の売り場・手入れの選び方（codex/tasks/211〜217・221〜223）と、予測リーグ（task 224 の段 2）。DDL は drizzle/0072_noah_akira_market.sql。
 // この file には列と主キーだけを書く。CHECK・UNIQUE の索引・直せない／消せない trigger は、DDL（と下書き docs/contracts/noah-akira-v1.sql・docs/contracts/noah-forecast-league-v1.sql）が正。
 // 口座の番号・カードの番号は持たない。代金は預からない。予測リーグに賭け金・景品・換金の列は無い。
@@ -3802,6 +3863,20 @@ export const noahAkiraPeople = sqliteTable('noah_akira_people', {
   updatedAt: integer('updated_at').notNull(),
 }, t => [
   primaryKey({ columns: [t.realm, t.ownerId] }),
+]);
+
+export const noahAkiraPartyMarks = sqliteTable('noah_akira_party_marks', {
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  lineId: text('line_id').notNull(),
+  kind: text('kind').notNull(),
+  mark: text('mark').notNull(),
+  active: integer('active').notNull().default(1),
+  observedAt: integer('observed_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.ownerId, t.lineId, t.kind, t.mark] }),
+  index('noah_akira_party_marks_owner').on(t.realm, t.ownerId, t.kind, t.active),
+  index('noah_akira_party_marks_line').on(t.realm, t.lineId, t.kind),
 ]);
 
 export const noahAkiraLines = sqliteTable('noah_akira_lines', {

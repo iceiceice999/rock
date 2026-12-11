@@ -6,12 +6,14 @@ import { readFileSync } from 'node:fs';
 import { evePainCards, evePainPlan, evePainScopedCards } from '../lib/eve-pain-intake.ts';
 import { noahCardLanguages, noahRegions, NOAH_REGION_LABEL } from '../lib/noah-need-concepts.ts';
 import { NOAH_PAIN_EXAMPLES } from '../lib/noah-pain-words.ts';
+import { engineeringEveHref } from '../lib/noah-engineering-eve.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as painIntake from '../lib/eve-pain-intake.ts';
 import * as engineeringEve from '../lib/noah-engineering-eve.ts';
 import * as partCards from '../lib/noah-part-cards.ts';
 import * as painWords from '../lib/noah-pain-words.ts';
 import * as localSpeech from '../lib/mini-local-speech.ts';
+import * as makeEntry from '../lib/noah-make-entry.ts';
 
 const cards = evePainCards(JSON.parse(readFileSync(new URL('../data/noah-part-cards.json', import.meta.url), 'utf8')).cards);
 const JAPAN = { region: 'jp', language: 'ja' };
@@ -108,7 +110,7 @@ void test('the three examples reach a tool a Japanese reader can use, each in a 
 
 const painModules = {
   '@/lib/eve-pain-intake': painIntake, '@/lib/noah-engineering-eve': engineeringEve, '@/lib/noah-part-cards': partCards,
-  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech,
+  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech, '@/lib/noah-make-entry': makeEntry,
 };
 
 void test('the problem page: the examples are the three, Japanese readers get the scoped route, the back link says ホームへ戻る', async () => {
@@ -126,5 +128,24 @@ void test('the problem page: the examples are the three, Japanese readers get th
   await page.submit(page.find('form')[0]);
   assert.doesNotMatch(page.text(), /AIM SHIELD|Africa Contacts/);
   assert.match(page.text(), /まだ合う道具がありません/);
+  assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer'] === 'wait').length, 1);
+  assert.equal(page.find('a').filter((node) => node.props.href === engineeringEveHref('create', 'ja')).length, 1);
+  assert.equal(ui.calls.length, 0);
+});
+
+void test('the problem page shares the official-endpoint refusal only after the person declines the existing path', async () => {
+  const ui = screen({ modules: painModules });
+  const page = ui.mount('components/noah-pain-entrance.tsx', { cards });
+  const [field] = page.nodes().filter((node) => node.type === 'textarea');
+  await page.change(field, 'Instagram の保存済み投稿を一覧にする');
+  await page.submit(page.find('form')[0]);
+  assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer']).length, 0);
+  await page.click('どれも違う');
+  assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer'] === 'unavailable').length, 1);
+  assert.match(page.text(), /受け取り箱/u);
+  assert.equal(page.find('a').filter((node) => node.props.href === engineeringEveHref('create', 'ja')).length, 0);
+  assert.equal(page.find('a').filter((node) => node.props.href === '/noah/inbox').length, 1);
+  assert.equal(page.find('button', '候補に戻る').length, 1);
+  assert.equal(page.find('button', '困りごとの文を写す').length, 1);
   assert.equal(ui.calls.length, 0);
 });

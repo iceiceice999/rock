@@ -400,6 +400,27 @@
       "when": 4102444800049,
       "tag": "0076_noah_sns",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 4102444800050,
+      "tag": "0077_noah_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 4102444800051,
+      "tag": "0078_noah_market_related_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 4102444800052,
+      "tag": "0079_noah_sns_provider_controls",
+      "breakpoints": true
     }
   ]
 }

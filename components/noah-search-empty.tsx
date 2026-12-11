@@ -5,6 +5,7 @@ import { noahReadWish } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
+import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-pins.module.css';
 import unified from './noah-unified.module.css';
@@ -23,11 +24,32 @@ const HELPER_LIMIT = 3;
  * Eve の「作る」の相談の入口（lib/noah-engineering-eve.ts の engineeringEveHref('create', locale) と同じ形。試験で同じ事を確かめる）。
  * URL には段と言語だけを載せ、入れた言葉は載せない。言葉は、願いの入口と同じ鍵（NOAH_WISH_EVE_KEY）で Eve の相談欄に渡す。
  */
-const eveCreateHref = (locale: string) => `/noah/engineering?${new URLSearchParams({ step: 'create', lang: locale }).toString()}#eve-compose`;
+export const noahSearchEveHref = (locale: string) => `/noah/engineering?${new URLSearchParams({ step: 'create', lang: locale }).toString()}#eve-compose`;
+export const noahSearchPainHref = '/noah/pain';
 
 /** ブラウザの中の保存先に 1 つ書く。書けない時は、渡さずに開くだけ（開いた先で書いてもらう）。 */
-function handOver(key: string, value: string) {
+export function noahSearchHandOver(key: string, value: string) {
   try { window.sessionStorage.setItem(key, value); } catch { /* 渡せない時は、開いた先で書いてもらう。 */ }
+}
+
+export function NoahSearchMakeOffer({ words, compact = false }: { words: string; compact?: boolean }) {
+  const { t, locale } = useNoahLocale();
+  const answer = noahMakeSearchAnswer(words);
+  if (answer?.kind === 'unavailable') return <section className={own.makeOffer} data-noah-make-offer="unavailable">
+    <h2 className={own.heading}>{t('できない')}</h2>
+    <p>{t(answer.reason)}</p>
+    <Link className={styles.recovery} href="/noah/inbox">{t(answer.alternative)}</Link>
+  </section>;
+  if (answer?.kind !== 'wait') return null;
+  return <section className={own.makeOffer} data-noah-make-offer="wait">
+    <h2 className={own.heading}>{t('作るのに少し待つ')}</h2>
+    <p>{t(answer.reason)} {t(answer.timeEstimate)}</p>
+    <p>{t('Eve の相談画面に文を渡します。クラウドへの送信は相談画面で確認できます。')}</p>
+    <Link className={compact ? styles.recovery : unified.primary} href={noahSearchEveHref(locale)} data-noah-search-eve=""
+      onClick={() => noahSearchHandOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
+      {t(compact ? 'Eve に作ってもらう' : 'この困りごとを Eve に伝えて、Agent を作る')}
+    </Link>
+  </section>;
 }
 
 /**
@@ -35,7 +57,7 @@ function handOver(key: string, value: string) {
  * query は入れた言葉（絞り込みだけで 0 件の時は空）。onClear は「検索条件をクリア」を押した時。
  * 形（名前と引数）は、呼ぶ側（components/noah-pin-home.tsx）との約束。変えない。
  *
- * 上から: 見出し → その場で答える小さな Agent（日本語の時だけ。0〜3 個）→ Eve へ渡す → 困りごとから選ぶ → クリアと、すぐ使える Agent。
+ * 上から: 見出し → その場で答える小さな Agent（日本語の時だけ。0〜3 個）→ 作れるかの案内 → 困りごとから選ぶ → クリアと、すぐ使える Agent。
  * 入れた言葉は、URL に載せない。外へ送らない。渡すのは、本人が押した時に、このタブの中の保存先（sessionStorage）だけ。
  */
 export default function NoahSearchEmpty({ query, onClear }: { query: string; onClear?: () => void }) {
@@ -68,13 +90,10 @@ export default function NoahSearchEmpty({ query, onClear }: { query: string; onC
       </ul>
     </section>}
 
+    {words && <NoahSearchMakeOffer words={words} />}
     <div className={own.actions}>
-      {words && <Link className={unified.primary} href={eveCreateHref(locale)} data-noah-search-eve=""
-        onClick={() => handOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
-        {t('この困りごとを Eve に伝えて、Agent を作る')}
-      </Link>}
-      <Link className={styles.recovery} href="/noah/pain" data-noah-search-pain=""
-        onClick={() => { if (words) handOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>
+      <Link className={styles.recovery} href={noahSearchPainHref} data-noah-search-pain=""
+        onClick={() => { if (words) noahSearchHandOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>
         {t('困りごとから選ぶ')}
       </Link>
       {onClear && <button type="button" className={styles.recovery} onClick={onClear}>{t('検索条件をクリア')}</button>}

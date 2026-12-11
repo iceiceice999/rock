@@ -1,6 +1,6 @@
 # Noah — SNS の拡張（自分の SNS の中の出来事に、決めた反応を自動で返す）
 
-2026-12-10 作成、2026-12-11 に全部書き直した。本人の依頼（12-10 21:03、音声）と、本人の決定（12-11 03:30）にもとづく設計である。**実装は、作業票 231（仕組みの本体・守り・画面・インスタのつなぎ役）が枝 `claude/noah-sns-core-20261211`（先頭 `a17cbce9`、新しい試験 53 件）にあり、main には入っていない（2026-12-11 13 時）。作業票 234・235・236 は未着手。本物の SNS へは 1 件も送っていない。外の会社への申請もしていない。数字は候補である（変えるのは本人）。** 作業の記録は [作業票 231 の作業記録](../noah/sns-work-report-231-20261211.md)、経過とやめた案は [履歴](../history/20261211-sns-link-page.md)。
+2026-12-10 作成、2026-12-11 に全部書き直した。本人の依頼（12-10 21:03、音声）と、本人の決定（12-11 03:30）にもとづく設計である。**実装は、作業票 231（仕組みの本体・守り・画面・インスタのつなぎ役）が PR #289 で main に入った（2026-12-11、migration `0076_noah_sns.sql`。本番の D1 にはまだ当てていない。モデルが使えない間は「モデルが書く」形を保存も動かしもしない）。** 作業の記録は [作業票 231 の作業記録](../noah/sns-work-report-231-20261211.md)、経過とやめた案は [履歴](../history/20261211-sns-link-page.md)。
 
 作業票: [231（仕組みの本体とインスタ）](../../codex/tasks/231-noah-sns-first-step.md)・[234（スマホの共有から Noah へ送る）](../../codex/tasks/234-noah-share-in.md)・[235（Slack・LINE・メール）](../../codex/tasks/235-noah-sns-adapters-open.md)・[236（X・Threads・YouTube・TikTok）](../../codex/tasks/236-noah-sns-adapters-review.md)。リンクのページは別の設計 [noah-link-page.md](noah-link-page.md)。
 
@@ -86,10 +86,10 @@
 | 相手 | 受けられる出来事 | 返せる事 | 使える人 | 外の会社の審査・鍵 | 確かめた日 |
 | --- | --- | --- | --- | --- | --- |
 | インスタ | コメント、DM、DM で共有された投稿 | コメントへの返事。コメントした人へ DM 1 通（7 日以内）。DM への返事（相手の最後の DM から 24 時間。1000 バイトまで） | プロアカウント（ビジネス・クリエイター。無料で切り替えられる）。個人アカウントは不可 | Meta の審査と会社の確認。知らせを受けるにはアプリが Live。コメントの知らせは Advanced Access | 12-10、12-11 |
-| Threads | 自分の投稿への返信、@ で呼ばれた | 返信を書く（上限は未確認） | Threads のアカウント | Meta の審査と Advanced Access と会社の確認が無いと、知らせが届かない | 12-11（知らせ）。返信の書き方は未確認 |
-| X | 返信（`post.reply.create`）、@（`post.mention.create`）、DM（`dm.received`・`chat.received`）、いいね（task 230） | 返信（1 つの出来事に 1 つだけ。相手が求めた時だけ）、DM（相手が求めた時だけ。止める方法を示す） | X のアカウント | 開発者の鍵（本人が作る）。従量。購読は 1,500 まで（self-serve） | 12-11（知らせの種類、自動化の決まり） |
-| YouTube | コメント（知らせは無い。読みに行く。1 回 1 単位） | コメントへの返信（1 回 50 単位） | チャンネルの持ち主 | Google の同意の画面の審査（未確認）。1 日の枠は 1 万単位なので、全部の利用者を合わせて、返信は 1 日 約 190 件まで。増やすには枠の申請 | 12-11（枠と単位） |
-| TikTok | コメント・メッセージ（承認されたパートナーだけ） | コメントへの公開の返事（パートナーだけ）。コメントした人への DM は、公式の口が無い | ビジネスアカウント | パートナーの承認が要る。地域の制限がある。日本で使えるかは未確認 | 12-11（販売会社の記事。公式の頁では未確認） |
+| Threads | 自分の投稿への返信、@ で呼ばれた | 返信用の入れ物を作ってから公開。500 字で絵文字は UTF-8 のバイト数 | Threads のアカウント | Meta の審査、Advanced Access、会社の確認 | 12-11 [Webhooks](https://developers.facebook.com/documentation/threads/webhooks)・[投稿](https://developers.facebook.com/documentation/threads/posts) |
+| X | 自分への返信・@・相手から届いた通常の DM | 同意の合図がある投稿には 280 加重文字で 1 回。DM は相手から届いた会話に返信。停止の案内あり | X のアカウント | 従量制。自動返信の承認が必要。AI による返信は書面承認後 | 12-11 [自動化規則](https://help.x.com/en/rules-and-policies/x-automation)・[文字の重み](https://github.com/twitter/twitter-text/blob/master/config/v3.json) |
+| YouTube | 自分のチャンネルの動画コメントを 15 分間隔で読む。1 回 1 単位 | 動画コメントへの返信は 1 回 50 単位 | チャンネルの持ち主。権限は `youtube.force-ssl` | Google の同意と利用枠。標準 1 万単位中、読む分 2,000・返信分 8,000、1 アカウント 10 返信/日 | 12-11 [コメント一覧](https://developers.google.com/youtube/v3/docs/commentThreads/list)・[返信](https://developers.google.com/youtube/v3/docs/comments/insert)・[利用枠](https://developers.google.com/youtube/v3/determine_quota_cost) |
+| TikTok | 公式 Organic API に所有動画コメントの入口がある | 対象の承認と日本での利用資格を確認するまで準備中 | 承認対象の事業アカウント | Comment-to-Message の対象の登録国は米国・越・尼・タイ | 12-11 [Organic API](https://business-api.tiktok.com/gateway/docs/index?doc_id=1760232109619202)・[Business Messaging](https://business-api.tiktok.com/portal/docs/send-a-message-to-a-conversation/v1.3) |
 | LINE | 公式アカウントへのメッセージ | 応答メッセージ（通数に数えない）。プッシュは通数に数える（無料の枠は月 200 通） | LINE 公式アカウントの持ち主。個人の LINE は不可 | 審査は無い。利用者が、自分のチャネルの鍵を Noah に入れる | 12-11（料金） |
 | メール | 届いたメール（本人が、Noah の受け取り用アドレスへ転送する設定をする）。送り主が本物と確かめられたメール（DMARC が合格）にだけ、自動で返す | 返信（Gmail の「送信」の権限。本人の名前で返る） | だれでも | 読む権限は使わない（「Restricted」で、毎年の安全の審査が要るため）。送信の権限は「Sensitive」で、Google の確認が要る。受け取り用のドメインの設定（MX）は本人がする | 12-11（権限の区分、受け取りの仕組み） |
 | Slack | DM、@、選んだチャンネルのメッセージ（3 秒以内に受け取りを返す。失敗は 3 回まで送り直される） | 同じ会話に返す | ワークスペースに入れられる人（管理者の許可が要る事がある） | 一覧に載せない形なら、審査なしで配れる（未確認） | 12-11（知らせの決まり） |
@@ -153,7 +153,7 @@ iPhone の Safari は、Web の共有の受け取りに対応していない（W
 - Threads: [Webhooks](https://developers.facebook.com/documentation/threads/webhooks)、[Reply Management](https://developers.facebook.com/documentation/threads/reply-management)
 - X: [Activity API](https://docs.x.com/x-api/activity/introduction.md)、[Bookmarks](https://docs.x.com/x-api/posts/bookmarks/introduction.md)、[Automation rules](https://help.x.com/en/rules-and-policies/x-automation)
 - YouTube: [枠と単位](https://developers.google.com/youtube/v3/determine_quota_cost)
-- TikTok: [InstantDM の記事](https://instantdm.com/blog/tiktok-comment-to-dm)（TikTok の自動化を売る会社の記事。公式の頁では確かめていない）
+- TikTok: [Organic API](https://business-api.tiktok.com/gateway/docs/index?doc_id=1760232109619202)・[Business Messaging](https://business-api.tiktok.com/portal/docs/send-a-message-to-a-conversation/v1.3)
 - LINE: [Messaging API の料金](https://developers.line.biz/ja/docs/messaging-api/pricing/)、[Verify webhook signature](https://developers.line.biz/en/docs/messaging-api/verify-webhook-signature/)
 - メール: [制限付きスコープの検証](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification)、[Gmail の権限の区分](https://developers.google.com/workspace/gmail/api/auth/scopes)、[Cloudflare のメールの受け口](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/)
 - Slack: [Events API](https://docs.slack.dev/apis/events-api.md)

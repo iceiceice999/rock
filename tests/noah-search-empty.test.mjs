@@ -14,6 +14,7 @@ import * as engineeringEve from '../lib/noah-engineering-eve.ts';
 import * as partCards from '../lib/noah-part-cards.ts';
 import * as painWords from '../lib/noah-pain-words.ts';
 import * as localSpeech from '../lib/mini-local-speech.ts';
+import * as makeEntry from '../lib/noah-make-entry.ts';
 
 const FILE = 'components/noah-search-empty.tsx';
 const mountEmpty = (props, options = {}) => {
@@ -44,6 +45,26 @@ void test('a word no small agent answers shows no small-agent section, but still
   assert.equal(page.find('h2', 'すぐ答えられる小さな Agent').length, 0);
   assert.ok(eveLink(page));
   assert.ok(painLink(page));
+});
+
+void test('zero and near results offer the same local decision without sending or saving words', () => {
+  for (const file of [FILE, 'components/noah-search-near.tsx']) {
+    const ui = screen();
+    const page = ui.mount(file, { query: '旅行の予定を組む' });
+    assert.match(page.text(), /作るのに少し待つ/u);
+    assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
+    assert.equal(ui.calls.length, 0);
+    assert.ok(eveLink(page));
+  }
+});
+
+void test('a provider operation with no official endpoint offers private sharing instead of Eve', () => {
+  const { ui, page } = mountEmpty({ query: 'Instagram の保存済み投稿を一覧にする' });
+  assert.match(page.text(), /できない/u);
+  assert.ok(page.find('a').some(node => node.props.href === '/noah/inbox'));
+  assert.equal(eveLink(page), undefined);
+  assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
+  assert.equal(ui.calls.length, 0);
 });
 
 void test('with no words (a filter alone gave 0), there is no small-agent section and no Eve button', () => {
@@ -130,7 +151,7 @@ void test('the empty screen styles use only theme variables for colour', () => {
 // 困りごとの画面（components/noah-pain-entrance.tsx）が、渡された言葉を 1 回だけ入力欄に入れ、読んだら消す。
 const painModules = {
   '@/lib/eve-pain-intake': painIntake, '@/lib/noah-engineering-eve': engineeringEve, '@/lib/noah-part-cards': partCards,
-  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech,
+  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech, '@/lib/noah-make-entry': makeEntry,
 };
 void test('the problem page puts the handed-over words in its field once, then forgets them', async () => {
   const ui = screen({ modules: painModules, storage: { [NOAH_PAIN_DRAFT_KEY]: '  献立を考えるのに毎日15分かかる  ' } });

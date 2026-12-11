@@ -12,3 +12,6 @@
 .helper:focus-visible { outline: 2px solid var(--noah-theme-link, #78411c); outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
 .actions > a, .actions > button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-height: 44px; margin: 0; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.makeOffer { display: grid; gap: 6px; width: 100%; max-width: 720px; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.makeOffer > p { margin: 0; }
+.makeOffer > a { display: inline-flex; align-items: center; justify-self: start; max-width: 100%; min-height: 44px; }

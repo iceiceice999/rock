@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { NoahBlogArticle } from '@/components/noah-editorial';
 import { noahArticle, noahPublishedArticles } from '@/lib/noah-editorial';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
+import { noahArticleJsonLd, noahJsonLdScript } from '@/lib/noah-structured-data';
 
 type Context = { params: Promise<{ slug: string }> };
 export function generateStaticParams() { return noahPublishedArticles().map(article => ({ slug: article.slug })); }
@@ -16,5 +17,16 @@ export async function generateMetadata({ params }: Context): Promise<Metadata> {
 export default async function Page({ params }: Context) {
   const article = noahArticle((await params).slug);
   if (!article) notFound();
-  return <NoahBlogArticle article={article}/>;
+  const jsonLd = noahArticleJsonLd({
+    headline: article.title.ja,
+    description: article.summary.ja,
+    url: `${NOAH_PUBLIC_ORIGIN}/noah/blog/${article.slug}`,
+    datePublished: article.publishedAt,
+    author: article.author.name,
+    language: 'ja',
+  });
+  return <>
+    <NoahBlogArticle article={article}/>
+    {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(jsonLd) }}/>} 
+  </>;
 }

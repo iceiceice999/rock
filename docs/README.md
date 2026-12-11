@@ -10,6 +10,8 @@
 
 ## システムと機能の統合設計書
 
+- [iPhoneショートカット「Noah に送る」](noah/ios-shortcut-noah-share.md)（task 234。端末上で作る仕様と受け口の境界）
+
 [2026年12月3日版の統合設計書（PDF、34ページ）](assets/avokado-system-design-20261203.pdf)。2〜4ページにシステム間の受け渡しと動作例、5〜18ページに8ジャンル・32機能の担当、確認済みの動作、残件、次の確認をまとめた。19ページ以降から横断機能、Skyの登録Tool、ジャンル別の原典を引ける。
 
 設計の基準は [12月3日に照合したmain](https://github.com/iceiceice999/rock/tree/450c312314f853fd52b1ffb30149f19d94169bfa)、動作記録は12月2日まで。以降の変更は[決定録](structure/07-decisions-from-minutes.md)と[変更履歴](../CHANGELOG.md)で確認できる。
@@ -237,7 +239,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。
 - [埋もれた供給の静的ゲート（harvest）](services/noah-harvest-gate.md)（本人指示 12-04。既存の口が拾わない gated Hugging Face・限定公開 GitHub・配布 zip を、接続試験ではなくソースの静的走査で accept/review/reject に分け、通った物だけ系統付きで載せる。実装は `scripts/noah-harvest/`、合格判定は `npm run noah:harvest:check`）。
 - [X のいいねで動く Agent（いいね係）](services/noah-x-likes.md)（本人指示 12-09。利用者が X でいいねした投稿を、通知で受けて読み、取り込む・作業依頼・内容に合わせるの道で最後まで進める。実装は task 230）。
-- [SNS の拡張（自分の SNS の中の出来事に、決めた反応を自動で返す）](services/noah-sns-extension.md)（本人依頼 12-10、本人の決定 12-11 03:30。実装は作業票 231・234・235・236。利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで全自動で返す。対象はインスタ・Threads・X・YouTube・TikTok・LINE・メール・Slack。公式の口だけを使う。スマホの共有から受け取り箱へ送る）
+- [SNS の拡張（自分の SNS の中の出来事に、決めた反応を自動で返す）](services/noah-sns-extension.md)（本人依頼 12-10、本人の決定 12-11 03:30。実装は作業票 231・234・235・236。利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで全自動で返す。対象はインスタ・Threads・X・YouTube・TikTok・LINE・メール・Slack。公式の口だけを使う。スマホの共有から受け取り箱へ送る。接続準備は [SNS 接続の手順](noah/sns-setup.md)）
 - [リンクのページ（SNS のプロフィールに貼る 1 枚）](services/noah-link-page.md)（本人依頼 12-11。実装は作業票 233。`avoado.si/u/<名前>` に、その人の Agent とリンクが並ぶ。スマホ向けの 1 列。開いた数と押された数を、人を特定しない形で数える）
 - [作業の 1 コマ（Agent の作業を、漫画の 1 コマで見せる）](services/noah-work-panels.md)（音声メモ 12-10、決めた事 12-11。実装は無い。場面 9 つ・キャラクターの土台 4 つ・コマの言葉は決まった言葉と数だけ。途中経過は無料、1 本だけの成果のアニメーション（100 円、候補）は後の段）
 - [使っている画面の上で、不便をその場でAgentにする](services/noah-agent-in-place.md)（本人指示 12-08。12-11 に main へ入れた。PC の Chrome と iPhone でできる事の表、入った道具の見せ方、守る事、本人に聞く事、近い設計との受け持ちの分け方。task 270・271）。

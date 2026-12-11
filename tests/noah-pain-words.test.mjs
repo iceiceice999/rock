@@ -10,6 +10,7 @@ import * as engineeringEve from '../lib/noah-engineering-eve.ts';
 import * as partCards from '../lib/noah-part-cards.ts';
 import * as painWords from '../lib/noah-pain-words.ts';
 import * as localSpeech from '../lib/mini-local-speech.ts';
+import * as makeEntry from '../lib/noah-make-entry.ts';
 
 void test('input names become plain words; unknown names only lose their underscores and hyphens', () => {
   assert.equal(noahPlainInputLabel('texto', 'ja'), '文');
@@ -40,7 +41,7 @@ void test('the route shows the plain words and keeps the original names in title
   // 英語の人（国と言葉で外さない時）には、スペイン語の道具も出る。その時も、定義の名前ではなく人の言葉で出す。
   const ui = screen({ locale: 'en', modules: {
     '@/lib/eve-pain-intake': painIntake, '@/lib/noah-engineering-eve': engineeringEve, '@/lib/noah-part-cards': partCards,
-    '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech,
+    '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech, '@/lib/noah-make-entry': makeEntry,
   } });
   const page = ui.mount('components/noah-pain-entrance.tsx', { cards });
   const [field] = page.nodes().filter((node) => node.type === 'textarea');

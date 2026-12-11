@@ -49,6 +49,8 @@ import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
+// Pain/SNS の no-match 表示が共有する純粋な入口判定を、カスタム画面台でも実物のまま渡す。
+import * as makeEntry from '../../../lib/noah-make-entry.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -240,6 +242,7 @@ export function screen(options = {}) {
       // 保存先を待たずに描く頁の式と、保存先ができるのを待つ約束（docs/noah/spec-251-first-result.md の 2.1・2.2）。通信しないので、本物をそのまま渡す（この台ごとに、新しい状態）。
       if (id === '@/lib/noah-open-pages') return load('lib/noah-open-pages.ts');
       if (id === '@/lib/noah-browser-start') return load('lib/noah-browser-start.ts');
+      if (id === '@/lib/noah-home-first-page-key') return load('lib/noah-home-first-page-key.ts');
 
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
@@ -249,6 +252,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-cast') return wishCast;
       if (id === '@/lib/noah-wish-instant') return wishInstant;
       if (id === '@/lib/noah-wish-store') return wishStore;
+      if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
+      if (id === '@/lib/noah-make-entry') return makeEntry;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;

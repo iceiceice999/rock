@@ -6,6 +6,8 @@
 
 [履歴の台帳（2026-12-11）](../history/README.md)は、この 24 時間に一回実装した物・やめた案・考えた道筋を、流れごとにまとめた所。下の文書のうち、実装が枝にしか無い物（未マージ）は、ここに枝の名前と先頭の commit がある。
 
+[探して無い時に、その場で作る](../services/noah-make-on-miss.md)の実装は [task 273](../../codex/tasks/273-noah-make-on-miss.md)・[PR #306](https://github.com/iceiceice999/rock/pull/306)。検索の0件・近い結果だけを入口にし、部品・Jevの型例題合格・本人scope・実行枠・支払枠の5つの証拠が全て揃った候補だけを純粋判定で ready/connect とする。現在のmainには有効な候補も既存の create/run 接続アダプターも無いため、画面は候補数を出さず通常は wait、公式の口が無い操作は unavailable。検索語をURL・接続一覧・通信へ載せず、本人のクリック前は保存・掲載・外部送信・LLM呼出しをしない。対象試験19件、PRの正規CIと独立レビュー待ち（main未反映）。
+
 [Noah 改善案（2026-12-11）](improvement-proposal-20261211.md)と、段ごとの [仕様書 250（見た瞬間を直す）](spec-250-first-look.md)・[仕様書 251（最初の成果まで）](spec-251-first-result.md)・[仕様書 252（探す・見つけてもらう）](spec-252-find-and-be-found.md)・[引き継ぎ書](handoff-20261211-noah-improvement.md)。**実装は 5 本の枝にあり、main には未反映**（[履歴](../history/20261211-noah-improvement.md)）。
 
 [奥の入口の決まりの正本（spec-260）](spec-260-deep-bridge.md)・[会話の仕組みの分析](deep-bridge-mechanisms-20261211.md)・[引き継ぎ書](deep-bridge-handover-20261211.md)。**実装は PR #258 にあり、main には未反映**（[履歴](../history/20261211-deep-bridge.md)）。
@@ -13,6 +15,8 @@
 [モデルの棚をつなぐ設計書（2026-12-11）](model-shelf-wiring-20261211.md)は、モデルの棚の式を Eve の実際の流れにつなぐ段の設計。実装は task 249（PR #286）。設定は全部が既定で閉。[引き継ぎ書 — モデルの棚を Eve につなぐ作業](handover-model-shelf-wiring-20261211.md)は、この作業の経過・決めた事・残りの手順・本人に聞く事（下の別の引き継ぎ書と名前がぶつかったので名前を変えた。[履歴](../history/20261211-model-shelf.md) の 3.5）。
 
 [引き継ぎ書: SNS の拡張とリンクのページ（2026-12-11）](sns-and-link-page-handover-20261211.md)・[作業票 231 の作業記録](sns-work-report-231-20261211.md)・[作業票 233 の作業記録](link-page-work-report-233-20261211.md)。**実装は 2 本の枝にあり、main には未反映**（[履歴](../history/20261211-sns-link-page.md)）。
+
+[SNS 接続の手順（作業票 235）](sns-setup.md) は Slack・LINE・メールの公式口、本人が行う接続準備、合成試験の範囲をまとめる。鍵・外部送信・本番 D1・DNS はこの記録の対象外。
 
 [引き継ぎ書: main に無かった設計を足す（2026-12-11）](handover-design-gaps-20261211.md)と、[負の周期表と、過去で試す（spec-177）](spec-177-pain-table-and-replay.md)。負の周期表のコードは PR #250 にあり、main には未反映（[履歴](../history/20261211-design-gaps-and-pain-table.md)）。
 

@@ -118,3 +118,23 @@ const callMcp: Record<NoahLocale, Omit<NoahDetailGuide, 'name'>> = {
 export function noahDetailGuide(id: string, locale: NoahLocale = 'ja'): NoahDetailGuide | null {
   return id === 'mcp-registry:ai.callmcp/server' ? { name: 'CallMCP', ...callMcp[locale] } : null;
 }
+
+/**
+ * Agent の詳細の「こんな用途に使えます」の節が何を出すかを決める計算。画面は持たない。
+ * 例（公開例・入力と出力の定義）を、題と中身がある物から先頭 2 つまで選ぶ。
+ */
+export type NoahGuideCase = { title: string; description?: string; input?: string; output?: string };
+
+const filled = (text: string | undefined) => (text ?? '').trim() !== '';
+
+export function noahGuideExamples<T extends NoahGuideCase>(cases: readonly T[] = []): T[] {
+  return cases.filter((example) => filled(example.title) && (filled(example.description) || filled(example.input) || filled(example.output))).slice(0, 2);
+}
+
+/**
+ * 掲載の説明を「こんな用途に使えます」で出す時だけ true。
+ * true の時、「詳細」の本文では同じ説明を繰り返さない。
+ */
+export function noahGuideShowsSummary(input: { cases?: readonly NoahGuideCase[] | undefined; hasPin: boolean; summary?: string | undefined }): boolean {
+  return noahGuideExamples(input.cases).length === 0 && !input.hasPin && filled(input.summary);
+}

@@ -101,7 +101,7 @@
 ## 8. マージ時
 
 - 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。`CHANGELOG.md`・`docs/structure/07-decisions-from-minutes.md`・`codex/tasks/00-index.md` は、`.gitattributes` の `merge=union` が両側の行を自動で残す（手で衝突を直さなくてよい。取り込んだ後に、先頭の並びだけ目で確かめる）。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。古い側が README に足した段落は、README ではなく `docs/products/<製品>.md` の「新しい記録」へ移す（§5）。
-- GitHub `iceiceice999/rock` の `origin/main` を正本とする。作業開始時と push 前に最新 main を確認し、作業のまとまりごとに対象差分を検証・コミットして `git push origin HEAD:refs/heads/main` で反映する。main が進んだら新しい変更を取り込んで再検証する。競合や拒否があれば変更を保全して報告する。force push は禁止。
+- GitHub `iceiceice999/rock` の `origin/main` を正本とする。作業開始時と push 前に最新 main を確認し、作業のまとまりごとに対象差分を検証・コミットして task branch へ push し、PR を開く。自動検査が成功した PR だけを merge で main に入れてよい（入れる人は問わない）。main が進んだら新しい変更を取り込んで再検証する。競合や拒否があれば変更を保全して報告する。force push は禁止。
 - avoado.si の動作は本番で確認する。公開済みソースに独自の変更があれば先に main に取り込む。Sites の版を有効にする前に、GitHub 最新 main と保存した Sites ソースの両方で `git rev-parse 'HEAD^{tree}'` を照合する。検証した main の SHA と公開版を記録する。
 - avoado.si の公開ソースを変える作業は、main への反映に続けて Sites へ保存・公開し、本番確認まで行う。定期実行でも、最新 main の tree が現在の公開版と異なり、公開ソースの差分がある時だけ同じ手順で配備する。未承認の本番D1 migrationを含む版は公開しない。
 - 公開した後は `npm run noah:prod:check -- https://avoado.si --out=<Git の外の dir>` で本番を確かめ、結果を PR か記録に書く（Noah の全部の画面を 390px・1280px、本人の有無で測る。はみ出し・44px より小さい押す所・画面の誤りは 0。API の probe と端末の違い）。接続・依頼の流れを変えた時は `--write` も付ける（受入と一周。作った物は最後に消す）。Playwright（Chromium）が要る。無い所では、ある所で動かす。

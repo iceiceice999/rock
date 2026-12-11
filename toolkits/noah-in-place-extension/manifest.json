@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Noah — この画面で相談",
+  "version": "0.1.0",
+  "minimum_chrome_version": "114",
+  "description": "押した時だけ使っている画面を読み、端末の中で使える道具を探します。",
+  "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
+  "action": { "default_title": "Noah を開く", "default_icon": "icon.png" },
+  "icons": { "128": "icon.png" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "side-panel.html" }
+}
