@@ -11,6 +11,7 @@ import { verifyStripeSignature } from '../services/sky-billing/src/stripe-signat
 import type { SkyToolPackage } from './sky-tool-package.ts';
 import { includedSkyPackage } from './sky-package-entitlement.ts';
 import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-connection.ts';
+import { noahAkiraPurchaseHook, type NoahAkiraPurchaseHook } from './noah-akira-purchase.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Runtime = Record<string, unknown>;
@@ -64,6 +65,8 @@ export function skyCommerce(
   fetcher: typeof fetch = fetch,
   serviceOfferProfiles?: string,
   connection?: ReturnType<typeof skyPurchaseConnection>,
+  // アキラ決済の帳簿（task 212）。テスト台帳の確定と返金を書く。無ければ、今までどおり。
+  ledger?: NoahAkiraPurchaseHook | null,
 ) {
   const store = skyCommerceStore(db);
   const local = 'provider' in config;
@@ -108,6 +111,7 @@ export function skyCommerce(
       access: Boolean(manifest) && !seller, endpointUrl: !seller && manifest ? manifest.adapter.endpointUrl : null,
       connected, connectionFailed: order.status === 'failed' && connectionState === 'declined',
       releaseManifestSha256: !seller && manifest?.source.artifact?.runtime ? order.manifestSha256 : null,
+      receipt: ledger ? await ledger.receipt(order, seller ? 'creator' : 'payer') : null,
     };
   }
   function assertIntent(order: CommerceOrder, intent: StripePaymentIntent) {
@@ -159,7 +163,11 @@ export function skyCommerce(
     return stripe().capturePaymentIntent(intent.id, order.id, order.amountMinor);
   }
   async function sync(order: CommerceOrder, eventId = `check:${crypto.randomUUID()}`, providedSession?: StripeCheckoutSession) {
-    if (local) return akira.settle(order, connectOrder);
+    if (local) {
+      const settled = await akira.settle(order, connectOrder);
+      if (ledger) await ledger.paid(settled); // 確定した注文だけを書く。失敗しても、注文の結果は変えない。
+      return settled;
+    }
     if (!providedSession && !order.sessionId) return order;
     const session = providedSession ?? await stripe().retrieveCheckout(order.sessionId!);
     if (session.mode !== 'payment' || session.livemode !== (config.mode === 'live') ||
@@ -339,7 +347,11 @@ export function skyCommerce(
       let order = await store.order(orderId);
       if (!order || order.mode !== mode || order.sellerUserId !== userId)
         throw new SkyPaymentError('売上が見つかりません。', 404);
-      if (local) return purchaseView(await akira.refund(order), true);
+      if (local) {
+        const refunded = await akira.refund(order);
+        if (ledger) await ledger.refunded(refunded, userId);
+        return purchaseView(refunded, true);
+      }
       order = await sync(order);
       if (order.status === 'refunded') return purchaseView(order, true);
       if (!order.paymentIntentId || !['paid','partially_refunded','refund_pending'].includes(order.status))
@@ -438,6 +450,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
         ? runtime.ROCKSTAR_SERVICE_OFFER_PROFILES
         : undefined,
       connection,
+      await noahAkiraPurchaseHook(runtime, db),
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();

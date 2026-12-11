@@ -140,6 +140,7 @@ export function screen(options = {}) {
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
+    scrollTo: options.scrollTo,
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
   if (options.matchMedia) context.window.matchMedia = options.matchMedia;

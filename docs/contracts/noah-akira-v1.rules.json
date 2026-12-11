@@ -24,7 +24,14 @@
     "payoutStripeBps": 25,
     "payoutBankFeeMinor": 0,
     "payoutTerms": "akira-payout-1",
-    "brokerFeeBps": 300,
+    "brokerFeeBps": 1600,
+    "brokerFeeTiers": [
+      {
+        "upToMinor": null,
+        "bps": 1600
+      }
+    ],
+    "brokerFeePayer": "seller",
     "brokerFeeMinMinor": 5000,
     "bankFromMinor": 50000,
     "testFeeBps": 360,
@@ -51,7 +58,9 @@
     "payoutStripeBps": "Stripe Connect の公表の料金（2026-12-05 確認）。払い出しの額の 0.25%",
     "payoutBankFeeMinor": "本人の銀行の振込手数料の実額。まだ聞いていない。0 の間は、会社が持つ",
     "payoutTerms": "払い出しの実費の分担への、同意の文の版",
-    "brokerFeeBps": "問 10（2026-12-06）。3%",
+    "brokerFeeBps": "問 10（2026-12-06）は 3%。2026-12-11 に 16% に置き換わった（07 の 2026-12-11 02:30 の行。本人 2026-12-08「いや16%」）",
+    "brokerFeeTiers": "task 221 の 3.1。今は段が 1 つ（16%）。段を足すのは本人",
+    "brokerFeePayer": "本人 2026-12-09「売り手」（07 の 2026-12-11 02:30 の行）",
     "brokerFeeMinMinor": "問 10（2026-12-06）",
     "bankFromMinor": "問 11（2026-12-06）",
     "testFeeBps": "試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない",
