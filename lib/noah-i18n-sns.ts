@@ -332,4 +332,5 @@ export const NOAH_SNS_MESSAGES = {
   'つながったか確かめる': ['Check connection', '检查连接', '연결 확인', 'Comprobar conexión', 'تحقق من الاتصال'],
   '作成した受け取り先へ転送し、送り主の本人確認が Cloudflare の DMARC で合格した時だけ自動返信します。': ['Forward mail to the created address; automatic replies happen only when Cloudflare DMARC verifies the sender.', '将邮件转发到创建的地址；只有 Cloudflare DMARC 验证发件人时才会自动回复。', '만든 주소로 메일을 전달하고 Cloudflare DMARC가 발신자를 확인한 경우에만 자동 답장합니다.', 'Reenvía el correo a la dirección creada; solo se responde automáticamente cuando Cloudflare DMARC verifica al remitente.', 'حوّل البريد إلى العنوان المنشأ؛ لا يتم الرد تلقائيًا إلا بعد تحقق Cloudflare DMARC من المرسل.'],
   '受け取り先を作る': ['Create receiving address', '创建接收地址', '수신 주소 만들기', 'Crear dirección de recepción', 'إنشاء عنوان استقبال'],
+  'Gmail の送信をつなぐ': ['Connect Gmail sending', '连接 Gmail 发信', 'Gmail 발신 연결', 'Conectar el envío de Gmail', 'ربط إرسال Gmail'],
 } as const;

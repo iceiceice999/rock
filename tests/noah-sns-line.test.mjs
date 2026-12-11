@@ -10,14 +10,14 @@ const raw = JSON.stringify(payload);
 const account = { ownerId: 'owner', provider: 'line', accountId: 'Ubot', username: '公式', status: 'active', sending: 'on', selfTest: false, scopes: [], consentVersion: 'v1', tokenExpiresAt: null, lastPollAt: null, errorCode: null, createdAt: 0, revision: 1, token: { channelSecret: secret, channelAccessToken: access } };
 const signed = (value) => new Headers({ 'x-line-signature': createHmac('sha256', value).update(raw).digest('base64') });
 
-test('LINE destination selects the account and raw body signature is required', async () => {
+void test('LINE destination selects the account and raw body signature is required', async () => {
   assert.equal(lineWebhookAccountId(new TextEncoder().encode(raw)), 'Ubot');
   assert.equal(await lineAdapter.verifySignature(new TextEncoder().encode(raw), signed(secret), {}, account), true);
   assert.equal(await lineAdapter.verifySignature(new TextEncoder().encode(raw), signed('other-secret'), {}, account), false);
   assert.equal(await lineAdapter.verifySignature(new TextEncoder().encode(raw), new Headers(), {}, account), false);
   assert.equal(await lineAdapter.verifySignature(new TextEncoder().encode(raw), signed(secret), {}, { ...account, token: { channelSecret: 'wrong', channelAccessToken: access } }), false);
 });
-test('LINE message keeps reply token only on the sealed event and never uses push', () => {
+void test('LINE message keeps reply token only on the sealed event and never uses push', () => {
   const [event] = parseLineWebhook(payload);
   assert.deepEqual({ accountId: event.accountId, kind: event.kind, eventKey: event.eventKey, actorId: event.actorId, targetRef: event.targetRef }, { accountId: 'Ubot', kind: 'dm', eventKey: 'line:dm:line-event-1', actorId: 'Uperson', targetRef: 'Uperson' });
   assert.equal(event.replyToken, 'reply-secret');
@@ -25,7 +25,7 @@ test('LINE message keeps reply token only on the sealed event and never uses pus
   assert.equal(lineAdapter.canSend('dm', event, event.occurredAt + LINE_REPLY_WINDOW_MS + 1).ok, false);
 });
 
-test('LINE sends a one-use reply and has zero push calls', async () => {
+void test('LINE sends a one-use reply and has zero push calls', async () => {
   const calls = [];
   const fetch = async (url, init) => { calls.push({ url: String(url), init }); return new Response(null, { status: 200 }); };
   const event = parseLineWebhook(payload)[0];

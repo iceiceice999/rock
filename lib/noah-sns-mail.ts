@@ -6,16 +6,17 @@
  * short-lived event, and leaves duplicate handling to the SNS event store.
  */
 import { sha256Hex } from './noah-connect-requirements.ts';
-import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsSendResult } from './noah-sns-core.ts';
+import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsConnectContext, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult } from './noah-sns-core.ts';
 
 export const NOAH_MAIL_MAX_BYTES = 1_000_000;
 export const MAIL_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const MAIL_REPLY_MAX_CHARS = 10_000;
 export const MAIL_DM_MAX_BYTES = 10_000;
+export const MAIL_GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const enc = new TextEncoder();
 type RecordValue = Record<string, unknown>;
 
-export type MailToken = { inboundToken: string; accessToken?: string; emailAddress?: string };
+export type MailToken = { inboundToken: string; accessToken?: string; refreshToken?: string; emailAddress?: string; accessTokenExpiresAt?: number };
 export type NoahMailRecipient = { accountId: string; ownerId?: string; emailAddress?: string };
 export type NoahMailInboundDeps = {
   lookupRecipient?: (token: string) => Promise<NoahMailRecipient | null> | NoahMailRecipient | null;
@@ -148,8 +149,9 @@ export async function handleNoahInboundMail(rawBody: Uint8Array, envelope: { fro
 }
 
 const tokenOf = (value: unknown): MailToken | null => {
-  const item = record(value), inboundToken = token(item?.inboundToken), accessToken = text(item?.accessToken, 2_000);
-  return inboundToken ? { inboundToken, accessToken: accessToken || undefined, emailAddress: text(item?.emailAddress, 320) || undefined } : null;
+  const item = record(value), inboundToken = token(item?.inboundToken), accessToken = text(item?.accessToken, 2_000), refreshToken = text(item?.refreshToken, 2_000);
+  const accessTokenExpiresAt = typeof item?.accessTokenExpiresAt === 'number' && Number.isFinite(item.accessTokenExpiresAt) ? item.accessTokenExpiresAt : undefined;
+  return inboundToken ? { inboundToken, accessToken: accessToken || undefined, refreshToken: refreshToken || undefined, emailAddress: text(item?.emailAddress, 320) || undefined, accessTokenExpiresAt } : null;
 };
 const mailReady = (config: NoahSnsConfig) => config.NOAH_MAIL_INBOUND_DOMAIN && /^[a-z0-9.-]+\.[a-z]{2,}$/iu.test(config.NOAH_MAIL_INBOUND_DOMAIN) ? { ok: true as const } : { ok: false as const, reason: 'setup-required' as const };
 const safeHeader = (value: string) => value.replace(/[\r\n]+/gu, ' ').trim().slice(0, 500);
@@ -158,6 +160,17 @@ const base64Url = (value: string) => {
   for (let i = 0; i < bytes.length; i += 0x8000) chunks.push(String.fromCharCode(...bytes.slice(i, i + 0x8000)));
   return btoa(chunks.join('')).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');
 };
+const expiresAtFrom = (value: unknown, now: number) => {
+  const seconds = typeof value === 'number' && Number.isFinite(value) ? Math.max(60, Math.floor(value)) : 3_600;
+  return now + seconds * 1_000;
+};
+const scopeList = (value: unknown) => text(value, 2_000).split(/\s+/u).filter(Boolean).slice(0, 20);
+const gmailTokenResponse = async (fetcher: NoahSnsFetch, body: URLSearchParams) => {
+  const response = await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString() });
+  let data: RecordValue | null = null;
+  try { data = record(await response.json()); } catch { /* opaque failure */ }
+  return { response, data };
+};
 export async function mailInboundAccountId(inboundToken: string) { return `mail:${await sha256Hex(inboundToken)}`; }
 
 export const mailAdapter: NoahSnsAdapter = {
@@ -165,7 +178,10 @@ export const mailAdapter: NoahSnsAdapter = {
   capabilities: { triggers: ['mail'], actions: ['reply'], replyMaxChars: MAIL_REPLY_MAX_CHARS, dmMaxBytes: MAIL_DM_MAX_BYTES, replyAllowsLinks: false, pricing: 'free', pollEveryMs: null },
   ready: mailReady,
   setupNote(config) {
-    return mailReady(config).ok ? '転送先は用意できます。Gmail の送信同意が無い間は受け取り箱への保存だけです。' : '受け取り用のドメインを待っています。Gmail は読み取り権限を使わず、送信だけを本人が同意します。';
+    if (!mailReady(config).ok) return '受け取り用のドメインを待っています。Gmail は読み取り権限を使わず、送信だけを本人が同意します。';
+    return config.NOAH_GOOGLE_CLIENT_ID && config.NOAH_GOOGLE_CLIENT_SECRET
+      ? '転送先は用意できます。Gmail の送信同意が無い間は受け取り箱への保存だけです。'
+      : '転送先は用意できます。Gmail の送信同意用の鍵を待っています。鍵が無い間は受け取り箱への保存だけです。';
   },
   verifySignature: async () => false,
   parseWebhook: () => [],
@@ -189,6 +205,43 @@ export const mailAdapter: NoahSnsAdapter = {
     try { body = record(await response.json()); } catch { /* empty response */ }
     const externalId = text(body?.id, 200);
     return response.ok && externalId ? { ok: true, externalId } : { ok: false, status: response.status, code: `gmail-http-${response.status}` };
+  },
+  connectUrl(state, config, redirectUri) {
+    if (!config.NOAH_GOOGLE_CLIENT_ID || !config.NOAH_GOOGLE_CLIENT_SECRET) return '';
+    const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    url.searchParams.set('client_id', config.NOAH_GOOGLE_CLIENT_ID);
+    url.searchParams.set('redirect_uri', redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('access_type', 'offline');
+    url.searchParams.set('prompt', 'consent');
+    url.searchParams.set('scope', MAIL_GMAIL_SEND_SCOPE);
+    url.searchParams.set('state', state);
+    return url.href;
+  },
+  async finishConnect(code, config, deps, redirectUri, context?: NoahSnsConnectContext) {
+    if (!config.NOAH_GOOGLE_CLIENT_ID || !config.NOAH_GOOGLE_CLIENT_SECRET || !context?.accountId) throw new Error('gmail-setup-required');
+    const existing = tokenOf(context.existingToken);
+    if (!existing) throw new Error('mail-inbound-account-required');
+    const form = new URLSearchParams({ client_id: config.NOAH_GOOGLE_CLIENT_ID, client_secret: config.NOAH_GOOGLE_CLIENT_SECRET, code, redirect_uri: redirectUri, grant_type: 'authorization_code' });
+    const { response, data } = await gmailTokenResponse(deps.fetch, form);
+    const accessToken = text(data?.access_token, 2_000), refreshToken = text(data?.refresh_token, 2_000), scopes = scopeList(data?.scope);
+    if (!response.ok || !accessToken || !refreshToken || !scopes.includes(MAIL_GMAIL_SEND_SCOPE) || scopes.some((scope) => /gmail\.(?:readonly|modify|metadata|compose)/iu.test(scope))) throw new Error('gmail-scope');
+    const expiresAt = expiresAtFrom(data?.expires_in, Date.now());
+    return {
+      accountId: context.accountId, username: context.username || 'Gmail（送信のみ）',
+      token: { ...existing, accessToken, refreshToken, accessTokenExpiresAt: expiresAt } satisfies MailToken,
+      expiresAt, scopes: [MAIL_GMAIL_SEND_SCOPE],
+    };
+  },
+  async refreshToken(value, config, fetcher, now) {
+    const current = tokenOf(value);
+    if (!current?.refreshToken || !config.NOAH_GOOGLE_CLIENT_ID || !config.NOAH_GOOGLE_CLIENT_SECRET) return null;
+    const form = new URLSearchParams({ client_id: config.NOAH_GOOGLE_CLIENT_ID, client_secret: config.NOAH_GOOGLE_CLIENT_SECRET, refresh_token: current.refreshToken, grant_type: 'refresh_token' });
+    const { response, data } = await gmailTokenResponse(fetcher, form);
+    const accessToken = text(data?.access_token, 2_000), scopes = scopeList(data?.scope);
+    if (!response.ok || !accessToken || (scopes.length > 0 && (!scopes.includes(MAIL_GMAIL_SEND_SCOPE) || scopes.some((scope) => /gmail\.(?:readonly|modify|metadata|compose)/iu.test(scope))))) return null;
+    const expiresAt = expiresAtFrom(data?.expires_in, now);
+    return { token: { ...current, accessToken, accessTokenExpiresAt: expiresAt } satisfies MailToken, expiresAt };
   },
   async manualConnect(_input, config) {
     const domain = config.NOAH_MAIL_INBOUND_DOMAIN?.trim().toLowerCase() ?? '';

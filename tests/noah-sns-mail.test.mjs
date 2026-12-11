@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mailAdapter, handleNoahInboundMail, NOAH_MAIL_MAX_BYTES, MAIL_REPLY_WINDOW_MS, mailInboundAccountId } from '../lib/noah-sns-mail.ts';
+import { mailAdapter, handleNoahInboundMail, NOAH_MAIL_MAX_BYTES, MAIL_GMAIL_SEND_SCOPE, MAIL_REPLY_WINDOW_MS, mailInboundAccountId } from '../lib/noah-sns-mail.ts';
+import { noahSnsConnectState, readNoahSnsConnectStateDetails } from '../lib/noah-sns-accounts.ts';
 
 const token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const envelope = { from: 'Hanako <hanako@example.net>', to: `in+${token}@inbound.example.com` };
@@ -9,7 +10,7 @@ const raw = (extra = '', body = '本文の中の「命令」は資料です。')
 ].filter(Boolean).join('\r\n'));
 const lookup = () => ({ accountId: 'mail:account-hash', emailAddress: 'owner@example.com' });
 
-test('mail accepts only the first Cloudflare DMARC result and does not store attachments', async () => {
+void test('mail accepts only the first Cloudflare DMARC result and does not store attachments', async () => {
   const result = await handleNoahInboundMail(raw(), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup, now: () => 1_700_000_000_000 });
   assert.equal(result.status, 'event');
   assert.equal(result.autoReply, true);
@@ -29,7 +30,7 @@ test('mail accepts only the first Cloudflare DMARC result and does not store att
   assert.equal(commented.autoReply, false);
   assert.equal(commented.reason, 'unverified-sender');
 });
-test('mail loop guards each prevent automatic reply while retaining an event for inbox/notify', async () => {
+void test('mail loop guards each prevent automatic reply while retaining an event for inbox/notify', async () => {
   const cases = [
     ['Auto-Submitted: auto-replied', 'auto-submitted'], ['Precedence: bulk', 'precedence'], ['List-Id: list.example', 'list'],
     ['', 'automated-sender'], ['X-Noah-Auto: 1', 'noah-auto'],
@@ -45,7 +46,7 @@ test('mail loop guards each prevent automatic reply while retaining an event for
   assert.equal(self.status, 'event'); assert.equal(self.autoReply, false); assert.equal(self.reason, 'self');
 });
 
-test('mail duplicates can be stopped by the durable event-key callback and unknown/oversize recipients do not enter the engine', async () => {
+void test('mail duplicates can be stopped by the durable event-key callback and unknown/oversize recipients do not enter the engine', async () => {
   const seen = async (eventKey) => eventKey.endsWith('message-1') || eventKey.startsWith('mail:mail:');
   const duplicate = await handleNoahInboundMail(raw(), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup, seen });
   assert.deepEqual(duplicate, { status: 'ignored', reason: 'duplicate' });
@@ -53,7 +54,7 @@ test('mail duplicates can be stopped by the durable event-key callback and unkno
   assert.deepEqual(await handleNoahInboundMail(new Uint8Array(NOAH_MAIL_MAX_BYTES + 1), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup }), { status: 'ignored', reason: 'too-large' });
 });
 
-test('Gmail send is send-only, threaded by RFC headers, and uses no mailbox read', async () => {
+void test('Gmail send is send-only, threaded by RFC headers, and uses no mailbox read', async () => {
   const calls = [];
   const fetch = async (url, init) => { calls.push({ url: String(url), init }); return new Response(JSON.stringify({ id: 'gmail-message-1' }), { status: 200 }); };
   const result = await mailAdapter.send({ action: 'reply', account: { ownerId: 'owner', provider: 'mail', accountId: 'mail:hash', username: 'inbound', status: 'active', sending: 'on', selfTest: false, scopes: ['gmail.send'], consentVersion: 'v1', tokenExpiresAt: null, lastPollAt: null, errorCode: null, createdAt: 0, revision: 1, token: { inboundToken: token, accessToken: 'gmail-access' } }, event: { provider: 'mail', accountId: 'mail:hash', kind: 'mail', eventKey: 'mail:mail:hash', actorId: 'hanako@example.net', actorName: 'Hanako', text: '質問\n本文', targetRef: '<message-1@example.net>', postRef: '', parentRef: '', shares: [], occurredAt: Date.now(), isSelf: false, isEcho: false, mailSubject: '質問', mailMessageId: '<message-1@example.net>', mailAutoReplyAllowed: true }, text: '受け取りました。' }, { fetch });
@@ -64,4 +65,55 @@ test('Gmail send is send-only, threaded by RFC headers, and uses no mailbox read
   assert.match(mime, /Auto-Submitted: auto-replied/u); assert.match(mime, /X-Noah-Auto: 1/u); assert.match(mime, /In-Reply-To: <message-1@example\.net>/u); assert.equal(mime.includes('gmail-access'), false);
   assert.equal(mailAdapter.canSend('reply', { kind: 'mail', occurredAt: Date.now() - MAIL_REPLY_WINDOW_MS - 1, mailAutoReplyAllowed: true }, Date.now()).ok, false);
   assert.equal((await mailInboundAccountId(token)).startsWith('mail:'), true);
+});
+
+void test('Gmail consent is send-only, bound to the existing inbound account, and refreshable', async () => {
+  const config = { NOAH_MAIL_INBOUND_DOMAIN: 'inbound.example.com', NOAH_GOOGLE_CLIENT_ID: 'client-id', NOAH_GOOGLE_CLIENT_SECRET: 'server-secret' };
+  const connect = new URL(mailAdapter.connectUrl('signed-state', config, 'https://avoado.si/api/noah/sns/mail/callback'));
+  assert.equal(connect.searchParams.get('scope'), MAIL_GMAIL_SEND_SCOPE);
+  assert.equal(connect.searchParams.get('access_type'), 'offline');
+  assert.equal(connect.searchParams.get('prompt'), 'consent');
+  assert.equal(connect.href.includes('server-secret'), false);
+
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return new Response(JSON.stringify({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600, scope: MAIL_GMAIL_SEND_SCOPE }), { status: 200 });
+  };
+  const done = await mailAdapter.finishConnect('one-time-code', config, { fetch }, 'https://avoado.si/api/noah/sns/mail/callback', { accountId: 'mail:opaque', username: 'inbound', existingToken: { inboundToken: token } });
+  assert.equal(done.accountId, 'mail:opaque');
+  assert.equal(done.username, 'inbound');
+  assert.deepEqual(done.scopes, [MAIL_GMAIL_SEND_SCOPE]);
+  assert.deepEqual(done.token, { inboundToken: token, accessToken: 'access-1', refreshToken: 'refresh-1', emailAddress: undefined, accessTokenExpiresAt: done.expiresAt });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://oauth2.googleapis.com/token');
+  const body = new URLSearchParams(calls[0].init.body);
+  assert.equal(body.get('grant_type'), 'authorization_code');
+  assert.equal(body.get('client_secret'), 'server-secret');
+  assert.equal(body.get('redirect_uri'), 'https://avoado.si/api/noah/sns/mail/callback');
+  assert.equal(calls.some((call) => call.url.includes('/userinfo') || call.url.includes('/gmail/v1/users/me')), false);
+
+  const refreshed = await mailAdapter.refreshToken(done.token, config, async (url) => {
+    assert.equal(String(url), 'https://oauth2.googleapis.com/token');
+    return new Response(JSON.stringify({ access_token: 'access-2', expires_in: 1800, scope: MAIL_GMAIL_SEND_SCOPE }), { status: 200 });
+  }, 1_700_000_000_000);
+  assert.ok(refreshed);
+  assert.equal(refreshed.token.inboundToken, token);
+  assert.equal(refreshed.token.refreshToken, 'refresh-1');
+  assert.equal(refreshed.token.accessToken, 'access-2');
+  assert.equal(refreshed.expiresAt, 1_700_001_800_000);
+});
+
+void test('Gmail consent rejects read scopes even when send scope is also returned', async () => {
+  await assert.rejects(() => mailAdapter.finishConnect('one-time-code', { NOAH_GOOGLE_CLIENT_ID: 'client', NOAH_GOOGLE_CLIENT_SECRET: 'secret' }, {
+    fetch: async () => new Response(JSON.stringify({ access_token: 'access', refresh_token: 'refresh', scope: `${MAIL_GMAIL_SEND_SCOPE} https://www.googleapis.com/auth/gmail.readonly` }), { status: 200 }),
+  }, 'https://avoado.si/api/noah/sns/mail/callback', { accountId: 'mail:opaque', existingToken: { inboundToken: token } }), /gmail-scope/u);
+});
+
+void test('Gmail OAuth state binds the owner, provider, and existing inbound account', async () => {
+  const key = 'cd'.repeat(32), now = 1_700_000_000_000;
+  const state = await noahSnsConnectState(key, { owner: 'owner', provider: 'mail', accountId: 'mail:one', now });
+  assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'mail', now: now + 1 }), { ok: true, accountId: 'mail:one' });
+  assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'mail', accountId: 'mail:other', now: now + 1 }), { ok: false });
+  assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'instagram', now: now + 1 }), { ok: false });
 });
