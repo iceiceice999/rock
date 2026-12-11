@@ -36,6 +36,7 @@ import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
 import { noahHomePageKey } from '@/lib/noah-home-first-page-key';
 import { useNoahIdle } from './use-noah-idle';
+import NoahNeedPanel from './noah-need-panel';
 /** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
 const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
   card.instant && Object.hasOwn(NOAH_WISH_CAST, card.instant) ? card.instant as NoahInstantId : null;
@@ -352,6 +353,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         </div>
       </details>
     </div>;
+  const needPanel = showFirstJobs && !searchQuery && !source && !topic
+    ? <NoahNeedPanel ownerScope={current?.page?.ownerScope ?? null} />
+    : null;
   // 0 件の時は、NoahSearchEmpty の中に同じボタンがあるので、ここでは出さない（仕様書 250 の 2.4 の 1）。
   const emptyPage = current?.page?.items.length === 0;
   const clear = (searchQuery && onClearQuery && !emptyPage) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>;
@@ -396,6 +400,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </div>}
     {!mobile && !frontPage && tools}
     {!mobile && clear}
+    {!mobile && needPanel}
     {!mobile && !frontPage && adult}
     {view && !phone && packages && <div data-noah-packages-before-cards="">{packages}</div>}
     {/* スマホの格子では、一覧を待つ間も「使い方」のカードを、来た後と同じ格子の 1 段目に出す（来た時に 1 枚目が約 360px 下へずれないように。引き継ぎ書 4.3 の 2 の 8）。 */}
@@ -405,8 +410,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && emptyPage && <NoahSearchEmpty query={searchQuery} onClear={searchQuery && onClearQuery ? onClearQuery : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
       top={wishHome
-        ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{adult}</div></NoahWishHero>
-        : <>{tools}{clear}{adult}</>}
+        ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{needPanel}{adult}</div></NoahWishHero>
+        : <>{tools}{needPanel}{clear}{adult}</>}
       pages={deckPages}
       end={<>
         {!current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
