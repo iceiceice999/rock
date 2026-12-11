@@ -1,4 +1,5 @@
 ## 2026-12-12
+- Noah の X・Threads・YouTube の公式 SNS 接続を追加し、X の停止と送信枠、YouTube の利用枠を確かめる 0079 を用意した。TikTok は対象地域と認可を待つ札を出す（作業票 236・PR #314）。
 - Noah SNS の task 235 H を専用枝 `codex/noah-sns-open-20261212` で実装中。Slack の生本文署名・challenge・event id/thread、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard と Gmail send-only を追加し、準備画面・3種の型・手順書・合成試験 10 件を保存した。実アカウント/DNS/本番 D1・Sites・外部送信は未実施。PR・独立 review・必須 CI・UI 実測待ち（task 235）。
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
 
