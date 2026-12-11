@@ -21,7 +21,7 @@
 | 07 | [07-codex-bots-slim.md](07-codex-bots-slim.md) | .codex/agents の bot を役割に合わせ整理 | 一部（読む範囲を限る指示だけ、task 09 で実装。改名と AMC の 1 本化は未着手） |
 | 08 | [08-sky-lib-foldering.md](08-sky-lib-foldering.md) | lib/sky-*.ts 104 本を lib/sky/ 配下へ | 保留（2026-12-11: 目的は、ファイルを動かさずに地図で達成した。[PR #256](https://github.com/iceiceice999/rock/pull/256)。実行する前に本人に確かめる） |
 | 09 | [09-agent-reading-map.md](09-agent-reading-map.md) | 担当 Agent の定義（.codex/agents・.cursor/agents）の「正本5ファイルを読む」を、地図（AGENTS.md §1）の読み方に置き換える。地図そのものは [PR #256](https://github.com/iceiceice999/rock/pull/256) | ✅ [PR #259](https://github.com/iceiceice999/rock/pull/259)（93 本の定義と `scripts/project-bots.mjs` を直した） |
-| 09 続き | [09-repo-tidy-finish.md](09-repo-tidy-finish.md) | リポジトリ整理の仕上げ（Opus への引き継ぎ書と設計書）。残りの 3 つ: 文書の仕上げ、Noah の Agent の詳細で同じ説明の文が 2 回出るのを 1 回にする、時間切れの試験の扱い | 作業中（2026-12-11。枝 `claude/repo-tidy-finish-20261211`。Fable が判断を済ませ、Opus が続ける） |
+| 09 続き | [09-repo-tidy-finish.md](09-repo-tidy-finish.md) | リポジトリ整理の仕上げ（Opus への引き継ぎ書と設計書）。残りの 3 つ: 文書の仕上げ、Noah の Agent の詳細で同じ説明の文が 2 回出るのを 1 回にする、時間切れの試験の扱い | 一部 ✅ PR #293・#298（作業 3 は条件に当たらず、PR #298 は main 未反映） |
 
 ## 10 番台: eSIM（配布できるもの）
 
