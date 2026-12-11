@@ -20,12 +20,12 @@
 | --- | --- | --- | --- |
 | Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードと 0072 は main（PR #255・#257・#271〜#283）。関係者の印と既定の開閉は #305（0078）、並行承認の試験の識別子は #310 | [20261211-agent-market.md](20261211-agent-market.md) |
 | Eve のモデルの棚・工程 1 件の値段・学習の入口 | [model-shelf-design-20261211.md](../noah/model-shelf-design-20261211.md) | 計算の部品と次の段、棚の配線は main（PR #253・#262〜#264・#268・#270・#286） | [20261211-model-shelf.md](20261211-model-shelf.md) |
-| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。Slack・LINE・メールは #308、審査対象 SNS は #314、Instagram の更新は #315。いいね係 #313 は検査と統合を継続 | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
+| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。Slack・LINE・メールは #308、審査対象 SNS は #314、Instagram の更新は #315、いいね係 #313 は main merge だが一部（実 X 購読・L1 ingest・Work/model runner の受入は未接続） | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
 | Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計と 3 段の実装は main（PR #288・#290・#301） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
 | 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 奥の入口 #258、その小修正 #297、今日の分 #302 は main | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
 | 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250、Chrome #304、iPhone #303、検索と各入口の案内 #306 は main。負の画面・保存・API・日次接続 #312 は main merge `2c2961171`（source head `42b6a4708`、targeted 66/66、全必須ゲート成功）。task 177 は既存 Eve 工程の子画面として 5×19 全体を置く理由を追記 | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
 | リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。本番 D1 の決まり #267 と、整理の仕上げ #293・#298 も反映済み | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
-| 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは指定の重みを取得できる空き容量を待つ。端末をまたぐ Eve は #307 で検査と統合を継続 | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
+| 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは指定の重みを取得できる空き容量を待つ。端末をまたぐ Eve #307 は main merge だが、task 194 の実装範囲までで、署名実機と dispatch UI は §D.15 外 | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
 
 ## 3. 番号の重なり（枝を main に入れる前に、必ず読む）
 
@@ -138,7 +138,7 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 
 ### 8.4 2026-12-12 現在の実績と残り
 
-8.3 は、作業票 272 の初期反映（当時の main `f9b53125`）を記録した欄であり、現在の未反映一覧ではない。現在の main は、J #315 の `3f90a34429d5d1f35f429827dac32a1de2e7deac`、docs-only #294 の `1b4f5d38cae3c8d0f6b768175a70e40d850bb462` を経て、画面構成の説明だけを足した `a57577e3df588a7d4c65ce938efc6f8b5f352040` に進んでいる。
+8.3 は、作業票 272 の初期反映（当時の main `f9b53125`）を記録した欄であり、現在の未反映一覧ではない。現在の main は、J #315、docs-only #294、R #312 を経て、S #313 と U2 #307 の通常マージ `5a9ee639489de4521002e53c12e02375564bee81` に進んでいる。
 
 - #294 の docs-only main merge 後の実 main verify `48838336635` は node:test 7,558 件中 7,550 成功・0 失敗・8 skip。画面構成の説明追加を含む `a57577e3` の verify `48842686472`、SPIDER secrets `48842686333`、CodeQL `48842686468`、production measurement/repair `48842686456` も成功した。
 
@@ -147,4 +147,5 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 - K #305 は main `799bf9f52b37c9f373b865c645079e43eafd53a0`。0078 はローカルの空 SQLite replay のみで、本番 D1 には未適用。`credential_sha256` は物理端末の本人境界をまたぐ権威ではないため、端末の同一性は未知としている。
 - R #312 は main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` として反映済み。source head は `42b6a470861fb1c47b317c1958c4ab648c4f3787`、15 入口の明示 opt-in、IndexedDB の同一 readwrite transaction、worker の固定資産検証と lexical/hash fallback、5×19 表、owner scope 付き Eve request、日次 CLI の aggregate-only 記録を実装し、関連 targeted tests は 66/66。verify `48847154466`、CodeQL、SPIDER secrets/CodeQL/repair/web measurement、public fixtures は全て成功した。R2 の person hash と既存 verified ownerId、R2 cell-part intake、scheduler hook、`eveNeedOffer` consumer、Jev receipt への typed bridge は別契約であり、未接続のまま記録している。
 - P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
-- S #313 と U2 #307 は open。T/U は指定モデルの容量不足（約 4.1 GB / 6.2 GB）で実施しなかった。Z の匿名読み取り preflight は公開 v393 で `/noah` が 200、`/noah/inbox`・`/noah/clips`・`/noah/sns`・`/noah/engineering/table` が 404 だったが、これは公開後受入の代用ではない。本番 D1、Sites 保存・公開、`noah:prod:check`、実課金、外部申込は未実施。
+- S #313 は main merge `13852eb07e8783108cd01a51c09795073cd6b1b0`（source `6412fb734b35a7ff0b245999629fdc610d9b5348`、focused 36/36、verify `48849664812` と全 gates）だが一部。公式 X 購読、backfill の source 信頼時刻、L1 ingest、無料 Work acceptance、model runner は未接続で、X の月額・通知単価は断定しない。U2 #307 は main merge `5a9ee639489de4521002e53c12e02375564bee81`（source `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e`、focused 30、verify `48848193730` と全 gates）で task 194 の実装範囲を満たすが、署名実機・dispatch UI は §D.15 外。本番 D1・実機・署名・dispatch は未実施。T/U は指定モデルの容量不足（約 4.1 GB / 6.2 GB）で実施しなかった。Z の匿名読み取り preflight は公開 v393 で `/noah` が 200、`/noah/inbox`・`/noah/clips`・`/noah/sns`・`/noah/engineering/table` が 404 だったが、これは公開後受入の代用ではない。本番 D1、Sites 保存・公開、`noah:prod:check`、実課金、外部申込は未実施。
+- Z #316 は canonical handle の大文字・空白修正候補 `b270c47eb` が CI 中。official measurement `48851689002` の pass は候補の計測結果で、#316 の merge、Sites 公開、`noah:prod:check`、本番受入とは扱わない。

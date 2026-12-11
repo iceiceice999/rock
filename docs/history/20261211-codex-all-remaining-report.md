@@ -26,10 +26,10 @@
 | P | iPhone 上の呼び出し | 済み | [#303](https://github.com/iceiceice999/rock/pull/303) · `a991716f8fbb15d3e62a781425f43cdb0333c764`（source head `753086d25021ba574760a3ad80b7759cb97e5a1e` を通常 merge） | Control、アプリ内の押して話す操作、Live Activity、Share Extension と、本人の共有シート操作から既存の受け取り箱ショートカットへの引き継ぎを実装。離した後の非同期結果を次の押下に渡さない。Swift の状態・共有の試験、XcodeGen、署名なしのシミュレーター用アプリのビルドが成功。GitHub の全体 verify `48805080007`、CodeQL、SPIDER（secrets `48805079950`、JS/Python `48805079951`、repair/web measurement `48805079981`）は成功。K/O 統合後の差分に iOS native ファイルは無く、追加 Xcode build は空き容量の制約から行わず、前回の exact build が対象ソースを覆うことを確認。実機、署名、マイク許可画面、ロック中・解除後・他アプリ上の Control、Live Activity の実機表示、Safari 共有、音声割込み、Shortcut の subject/title 実機取得、APNs、App Store/TestFlight、外部通信は未確認・未実施 |
 | Q | 探して無い時に作る | 一部 | [#306](https://github.com/iceiceice999/rock/pull/306) · `099561858daf3646e57920e2d6ff182bf6bc6fd4` | 検索・SNS・受け取り箱からの困りごと・Chrome を端末内の判定につないだ。対象36件、390/1280 px の独立 Chrome 検査、対象44px・はみ出し0・クリック前の対象書き込みと外部通信0を確認。画面試験の読み込みと受け取り箱の仕様書リンクを修正し、最終 head `eada8843` の [verify](https://github.com/iceiceice999/rock/actions/runs/48816451459)、CodeQL、SPIDER は全て成功。Jev の独立した型例題の証跡と本人の実行契約の接続が残るため、即時利用・接続からの自動開始は保留 |
 | R | 負の読み取りとつなぎ | 済み（実装範囲） | [#312](https://github.com/iceiceice999/rock/pull/312) · main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` · source head `42b6a470861fb1c47b317c1958c4ab648c4f3787` · [#250](https://github.com/iceiceice999/rock/pull/250)（計算の部品） | 最新 main `a57577e3df588a7d4c65ce938efc6f8b5f352040` へ通常 merge。対象試験 66/66、verify `48847154466`、CodeQL、SPIDER secrets/CodeQL/repair/web measurement、public fixtures は全て成功。Eve build・Jev 合否・scheduler・R2 cell-part intake・typed receipt bridge は未接続の境界として残る |
-| S | X のいいね係 | 作業中 | [#313](https://github.com/iceiceice999/rock/pull/313) | 本人の読み取り同意、通知の署名確認と回数制限、既存下書きへの引継ぎを合成応答で試験。取り込みと Work の実行・検収は確認中 |
+| S | X のいいね係 | 一部 | [#313](https://github.com/iceiceice999/rock/pull/313) · main merge `13852eb07e8783108cd01a51c09795073cd6b1b0` · source head `6412fb734b35a7ff0b245999629fdc610d9b5348` | 公式通知の署名、`like.read` の明示再同意、重複上限、本人の既存下書きへの review-required 引継ぎを実装。0080 は両系列を空 SQLite に再適用。focused S は 36/36、Chrome 390/1280、verify `48849664812` と CodeQL/SPIDER は全て成功。ただし実 X 購読、本来の backfill 信頼時刻（source に無い）、L1 ingest、無料 Work acceptance、モデル runner は未接続。X の月額や通知単価は断定しない。仕様は [task 230](../../codex/tasks/230-noah-x-likes.md) と [noah-x-likes](../services/noah-x-likes.md) |
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
-| U2 | Eve と端末の接続 | 作業中 | [#307](https://github.com/iceiceice999/rock/pull/307) | 合成端末の自己紹介、同期、モデルの選択、置き場所判定。初回 CI の Akira 試験の誤検出は #310 で修正して main に反映 |
+| U2 | Eve と端末の接続 | 済み（実装範囲） | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D を実装。focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は全て成功。署名付き実機受入と dispatch UI は作業票194 §D.15 の範囲外、本番 D1・実機・署名・dispatch は未実施 |
 | V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305、O #304、R #312 の main 反映、L #302 の main SHA、P/Q の残る受入状態、T/U の容量保留を反映。報告はまだ main に入れておらず、S/U2/Z と残りの行は未完了 |
 | Z | 本番適用・公開・受入 | 待機 | — | 作業票 272 §9 の順で実施 |
 
@@ -40,6 +40,8 @@
 P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
 
 R2/provider の受入境界は、認証済み owner scope と person hash の request 記録までである。既存 verified `ownerId` を再特定する台帳、検証済み R2 cell-part intake、Noah scheduler hook、provider の実受入、Jev の合否・receipt への typed bridge は確認できていない。個人の本文・端末印・provider の生値をログや報告へ出さず、build・import・外部送信・合成 pass も行っていない。
+
+S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読の実受入と L1/Work/model runner の接続が残る。U2 は task 194 の実装範囲を満たすが、署名実機と dispatch UI は §D.15 外である。Z は #316 の canonical-handle 修正候補 `b270c47eb` が CI 中で、official measurement `48851689002` の pass は候補の計測結果であり、merge・本番公開・受入とは扱わない。
 
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
