@@ -1,4 +1,5 @@
 ## 2026-12-11
+- 実装の枝と PR を main に入れ終えた記録を書いた（本人の 15:53「やって」）。入れた順は #283 → #268 → #270 → #286 → #287 → #258 → #250 → #267 → #288 → #289 → #290。migration は入れた順に 0072〜0076 へ付け替えた（中身は変えていない。本番の D1 には当てていない）。履歴の台帳 `docs/history/README.md` の 8 章、作業票の一覧（231・233・247・248 を ✅、古い 260 の行を消した）、`docs/noah/agent-market.md`・`docs/noah/model-shelf-design-20261211.md`・`docs/services/noah-sns-extension.md`・`docs/services/noah-link-page.md` の「未マージ」を今の状態に直した。
 - Codex への指示書 `codex/tasks/272-codex-all-remaining-20261211.md` を書いた（本人の依頼 17:16「使わなかった設計書とか引き継ぎ書を全部完璧に実装して…全部codexにやらせてsol中で、luna maxに任せられるところは極力luna maxに」）。12-10〜12-11 の残り（PR #267・#288・#289、Noah の改善の段 2・3、作業票 09 続き・176・177・230・232・234・235・236・240・241・252・261 の一部・262・270・271、市場を開ける PR、「探して無い時に作る」）の順番、migration の番号の付け替え、本人に聞く予定だった問いの答え、本番の範囲を決めた。結果は `docs/history/20261211-codex-all-remaining-report.md` に Codex が書く。**コードは変えていない。**
 
 - 旧リポジトリに残っていた依存更新を同期。ルートの cross-spawn 7.1.2 と terser 5.51.4、Cline ランタイムの node-forge 1.4.4 を lockfile に反映（mainへ直接反映）。
