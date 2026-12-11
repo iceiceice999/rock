@@ -4,6 +4,8 @@
 
 途中保存時に再取得した `origin/main` は [`7aee373a81b2d7ca949ba451ff43250f41127518`](https://github.com/iceiceice999/rock/commit/7aee373a81b2d7ca949ba451ff43250f41127518)。この報告と作業中の実装は表のブランチ・PR に保存してある。
 
+K の PR #305 は source head [`ac9d750643c67b37f859a08b7e7b267aa1d6f02f`](https://github.com/iceiceice999/rock/commit/ac9d750643c67b37f859a08b7e7b267aa1d6f02f) を通常の merge commit で反映し、反映後に確認した `origin/main` は [`799bf9f52b37c9f373b865c645079e43eafd53a0`](https://github.com/iceiceice999/rock/commit/799bf9f52b37c9f373b865c645079e43eafd53a0)。この報告自体は main にまだ入れていない。
+
 関連する記録は [avokado プロジェクト](https://app.notion.com/p/3f8237ac1870809793bdc6eab424c87d)、[参照元と設計正本](https://app.notion.com/p/402237ac187081a99408c008cbd143e1)、[関連する Noah の本番作業](https://app.notion.com/p/41f237ac187081e098cac7b8a17e24f7)、[12 月 11 日の日報](https://app.notion.com/p/432237ac187081c197ace6db1863f626)。作業票 272 に対応する単独の Notion ページは見つからなかった。
 
 ## 各行の状態
@@ -20,7 +22,7 @@
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
-| K | Agent 市場と関係者の照合 | 一部 | [#305](https://github.com/iceiceice999/rock/pull/305) · `28f8f6a38` | 本人と決済会社の照合用の印を、市場と直接の売買の合意前に確認する。支払い方法の変更と現在の印、利用行と作成時の印は、それぞれ同一の DB 処理で更新。0078 は両系列を 2 回ずつ適用し、既存定義を保持して新しい明示定義 3 件が一致。物理端末を本人の境界をまたいで証明する記録は確認できず、端末の印は未知として扱う。全体 CI を実行中 |
+| K | Agent 市場と関係者の照合 | 済み | [#305](https://github.com/iceiceice999/rock/pull/305) · `799bf9f52b37c9f373b865c645079e43eafd53a0`（source head `ac9d750643c67b37f859a08b7e7b267aa1d6f02f` を通常 merge） | 本人と決済会社の用途限定の印を、市場と direct/invite の `title.agree` で状態変更直前に確認し、支払い方法・現在の印・利用行の作成時 snapshot を同一 DB 処理で更新。0078 は両系列を空 SQLite に 2 回ずつ適用し、既存定義を保持して新しい明示定義 3 件が一致。物理端末を本人の境界をまたいで証明する既存の権威は確認できず、`credential_sha256` は owner ごとの登録・認証値で UNIQUE でも物理端末鍵ではないため、端末の印は未知として扱う。対象試験は focused 81 pass、migration 5 pass、payout 8 pass、migration union 14 pass、database-status 2 pass。初回の全体検査で出た2件は、0072-only 契約と 0072+0078 replay の比較を分け、閉じた payout 試験に `payoutOpen:false` を明示する形で修正。GitHub の verify `48798963793`、SPIDER secrets `48798963921`、CodeQL `48798963714`、repair/web measurement `48798963682` は全て成功。|
 | L | 今日の分 | 済み | [#302](https://github.com/iceiceice999/rock/pull/302) · `7aee373a81b2d7ca949ba451ff43250f41127518` | 動画、章、順番、保存、画面とタイマーを実装。対象 14 件、型・対象 lint・地図、Chrome の 390 px・1280 px、再訪時の保存、埋込表示とタイマーを確認。G 統合後の [本番ビルド応答計測](https://github.com/iceiceice999/rock/actions/runs/48789085547) を採用。ブラウザーの保存名に対する検出を確認し、ファイルと値を限定して対処。先頭 `1c50772b` で全体検証・CodeQL・SPIDER が成功。YouTube 実配信の終了イベントと自動再生は未確認 |
 | M | 奥の入口の小修正 | 済み | [#297](https://github.com/iceiceice999/rock/pull/297) · `bf4d1e90ab5e7b83aa820e2776c90ffa53e584ac` | 申請不要の 6 件を実装。対象 92 件と Chrome の 390 px・1280 px を確認。#300 取り込み後の先頭 `eb3bdc7a` で GitHub の `verify`、CodeQL、SPIDER が成功 |
 | N | 作業の 1 コマ | 済み | [#299](https://github.com/iceiceice999/rock/pull/299) · `77f2e2f6299d7588df7d7e56ead0a875a763b59d` | 対象 34 件、型・対象 lint・地図を確認。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。#297 取り込み後の先頭 `8b11d6e0` で GitHub の `verify`、CodeQL、SPIDER が成功。マージ後に Chrome の同じ幅で、動きを減らす設定のエミュレーションで完了の動きが止まることを確認。OS の設定変更と画像添付は未実施 |
@@ -56,14 +58,17 @@
 ## 作り方の判断
 
 - P は「押している間だけ録音」を優先する。Apple の Control ボタンは `AppIntent` を実行し、指を離したことをアプリへ通知する公開 API は確認できなかった。Control から `OpenIntent` でアプリを開き、アプリ内の押下・離す操作で録音する方針。離す、画面離脱、音声割込みで停止する実装と実機受入が残る。[ControlWidgetButton](https://developer.apple.com/documentation/widgetkit/controlwidgetbutton)・[AudioRecordingIntent](https://developer.apple.com/documentation/appintents/audiorecordingintent)・[OpenIntent](https://developer.apple.com/documentation/appintents/openintent)
+- K は、同じ本人・決済会社の検証済み payment mark を純粋比較に使い、ledger 行にはその時点の印を不変に snapshot する方針にした。既存の `noah_runner_devices.credential_sha256` は owner ごとの接続認証値で、`rockstar_a2a_broker_devices` / `esim_device_gateway_keys` にも本人の境界をまたぐ物理端末の権威を確認できなかったため、「同じ端末」とは記録せず未知とした。合成 `deviceIds` の純粋比較試験は残した。
 
 ## 本番の記録
 
-今回の本番 D1 適用、Sites 公開、`noah:prod:check` はいずれも未実施。
+今回の作業票 272 §9 の本番 D1 適用、main の Sites 保存・公開、`noah:prod:check` はいずれも未実施。既存の読み取り記録として、Sites v393 の source [`52ca9b1c5bf533e5cf78f080f3e255bb7e72733a`](https://github.com/iceiceice999/rock/commit/52ca9b1c5bf533e5cf78f080f3e255bb7e72733a) は publish succeeded だが、GitHub の同 SHA 照会は 422 であり、公開元との tree 一致の証拠にはしていない。
 
-読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、`DB` のテーブル一覧を 50 件取得した。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなかった。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
+読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、DB overview のテーブル一覧を 50 件取得し omission=0 だった。ただしこの overview は SQL 定義・migration journal/台帳の網羅的な証拠ではない。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなく、認証済み Wrangler は使っていない。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
 
 `21d3728028eea5cbfbea2ed556e86e1de217e854` の 0072〜0077 は、両系列を別々の空 SQLite で番号順に各 2 回適用した。各回の既存の定義が保たれ、2 回目の定義は同一だった。追加定義数は順に 55・6・4・1・11・6。後続の migration は手順 Z の時点の main で追加確認する。
+
+K 反映後の 0072〜0078 は、`drizzle/` と `drizzle-main/` の両系列を空 SQLite にそれぞれ 2 回ずつ適用した。0078 は両系列で同じ 3 定義（専用 table と index 2 件）を追加し、2 回目も同じ結果で、既存定義を変更しない。これはローカル replay の証拠であり、本番 D1 へ適用した記録ではない。
 
 ## 本人側に残る確認
 
