@@ -29,7 +29,9 @@ const render = (locale, detailCard) => {
 
 void test('日本語の画面では、見つかった物の詳細の頭に日本語の 1 行、元の説明は「自動翻訳 · 原文」の中に 1 回だけ', () => {
   const { text, drawn, count, toggles } = render('ja', card({ summaryJa: japanese }));
-  assert.equal(count(japanese), 1, text);
+  // 614a4eda（本人指示 2026-12-06）から、具体的な入力・出力の定義が無い掲載は、上の「こんな用途に使えます」にも説明の 1 行を出す。
+  // 日本語の 1 行は、用途の図と「詳細」の 2 か所。元の説明は今までどおり「原文」の中に 1 回だけ。
+  assert.equal(count(japanese), 2, text);
   assert.equal(count(original), 1, '元の説明は「原文」の中だけ（本文に同じ文を 2 回出さない）');
   assert.equal(toggles.length, 1);
   assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [[original, japanese]], '絵の場面は元の説明で選び、絵の中の字は日本語（カードと同じ）');

@@ -1,15 +1,51 @@
-# AGENTS.md — Codex の作業規則（2026-11-02 改訂、100 行以内）
+# AGENTS.md — Codex と Claude の作業規則（2026-12-11 改訂、120 行以内）
 
 旧版（15KB）は `archive/root-snapshot-20261029/AGENTS.md`。削除せず置き換えた。細則が要るときだけ読む。
 
-## 1. 最初に読むもの（これ以外は task に書かれた範囲だけ）
+## 1. 読む順（地図 → 話題 → ファイル → 行の範囲）
 
-1. `codex/tasks/NN-*.md` — 渡された task 1 枚。
-2. `docs/structure/09-repo-layout.md` — 役割 → フォルダの表。task の対象行だけ使う。
-3. 対象の設計正本 `docs/structure/0X-*.md`（表に書いてある）。確定要望の一覧は `docs/product-baseline.md`（structure と矛盾したら structure が勝つ）。
-4. 「現段階からプロンプト作成」を頼まれたときだけ `docs/prompt-playbook.md`。
+このリポジトリは 8,000 ファイルを超える。全体を読まない。全体を検索しない。次の順で、要る所だけ開く。
 
-全体 grep をしない。ルートの `.ignore` が archive/, docs/evidence/, workspaces/ 等を rg/fd から外している。歴史を調べる必要がある task だけ `--no-ignore`。
+1. 渡された task（`codex/tasks/NN-*.md`）があれば、その 1 枚を読む。
+2. 下の表から役割を 1 つ選び、`node scripts/map.mjs <役割>` を実行する。設計の正本・話題・検証コマンドが出る。
+3. 話題がある役割は `node scripts/map.mjs <役割> <話題>`（例: `noah teikibin`）。その話題のファイルが、行数と 1 行の説明つきで出る。仕組みだけ考える時は末尾に `--docs`、コードだけは `--code`、試験だけは `--tests`。
+4. 開くファイルを決める。40KB を超える文書と 600 行を超えるコードは、先に `node scripts/map.mjs outline <file>` で見出しと関数の行範囲を見て、その範囲だけ読む。
+5. どこにあるか分からない語は `node scripts/map.mjs where <語>`（日本語の呼び名でも、ファイル名の一部でもよい）。
+
+<!-- map:areas:start -->
+| 役割 | 何が入っているか |
+| --- | --- |
+| `rules` | 作業規則と、この地図 |
+| `esim` | eSIM（RockstarOS の鍵付き回線） |
+| `mii` | mii（旧 avocadoMini）のハードと空間入力 |
+| `jev` | Jev（合格を判定する。権限は持たない） |
+| `spider` | Spider（読むだけの見張り） |
+| `amc` | AMC（仕事の指揮。旧 Jennifer を含む） |
+| `wallet` | Wallet・課金・精算 |
+| `broker` | Broker・権限・A2A・MCP |
+| `work` | Work・Job・Receipt（旧 Zema の仕事の状態） |
+| `game` | Game・creator SDK |
+| `eve` | Eve（相談して Agent を組み立てる si） |
+| `noah` | Noah（Agent のストア・接続・仕事・お金） |
+| `sky` | Sky（Tool と Agent の市場・クラウド・MCP） |
+| `rockstaros` | RockstarOS（共通の OS 層・Android・対応端末） |
+| `db` | DB（schema と migration） |
+| `rocketstar` | rocketstar（独立した工学 program。保存した設計資料） |
+| `sites` | 公開サイト（avocado-mini の Astro など） |
+| `tools` | 個別の小さなサービスと道具 |
+| `ops` | 運用・リリース・CI |
+| `core` | 共通の土台（画面の殻・共通部品・本人確認・設定） |
+| `codex` | Codex・Cursor の担当設定と作業票 |
+| `overview` | 全体像・決定・事業・README |
+<!-- map:areas:end -->
+
+読み方の決まり:
+
+- 検索は `rg` を使い、地図が示したパスに絞る（例: `rg -n "語" lib/noah-teikibin*.ts`）。`grep -R`・`git grep`・`find`・`ls lib` で全体をなめない。ルートの `.ignore` が、歴史（archive/, docs/evidence/ など）と 1 行が巨大なデータを `rg` から外している。歴史を調べる必要がある task だけ `--no-ignore`。
+- 追記する文書は、書く所だけ読む。`CHANGELOG.md` は先頭 15 行。`docs/structure/07-decisions-from-minutes.md`（311KB）は先頭 5 行を読み、見出しのすぐ下に足す。`codex/tasks/00-index.md`（87KB）は `rg -n` で該当の行を探し、その行だけ直す。
+- `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。
+- 対象の設計正本は `docs/structure/0X-*.md`（地図に出る）。確定要望の一覧は `docs/product-baseline.md`（structure と矛盾したら structure が勝つ）。「現段階からプロンプト作成」を頼まれたときだけ `docs/prompt-playbook.md`。
+- 地図の定義は `data/repo-areas.json`。置き場所や呼び名を足したら定義も直し、`npm run map:sync` と `npm run map:check`。仕組みの説明は `docs/structure/09-repo-layout.md`。
 
 ## 2. 名前
 
@@ -58,7 +94,7 @@
 
 ## 8. マージ時
 
-- 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。古い側が README に足した段落は、README ではなく `docs/products/<製品>.md` の「新しい記録」へ移す（§5）。
+- 追記型文書（CHANGELOG, docs/structure/07, 各設計書の日付節）は両側を保全。`CHANGELOG.md`・`docs/structure/07-decisions-from-minutes.md`・`codex/tasks/00-index.md` は、`.gitattributes` の `merge=union` が両側の行を自動で残す（手で衝突を直さなくてよい。取り込んだ後に、先頭の並びだけ目で確かめる）。README.md と data/*.json は新しい側を土台に古い側の差分だけ足す。片側で丸ごと解決しない。古い側が README に足した段落は、README ではなく `docs/products/<製品>.md` の「新しい記録」へ移す（§5）。
 - GitHub `iceiceice999/rock` の `origin/main` を正本とする。作業開始時と push 前に最新 main を確認し、作業のまとまりごとに対象差分を検証・コミットして `git push origin HEAD:refs/heads/main` で反映する。main が進んだら新しい変更を取り込んで再検証する。競合や拒否があれば変更を保全して報告する。force push は禁止。
 - avoado.si の動作は本番で確認する。公開済みソースに独自の変更があれば先に main に取り込む。Sites の版を有効にする前に、GitHub 最新 main と保存した Sites ソースの両方で `git rev-parse 'HEAD^{tree}'` を照合する。検証した main の SHA と公開版を記録する。
 - avoado.si の公開ソースを変える作業は、main への反映に続けて Sites へ保存・公開し、本番確認まで行う。定期実行でも、最新 main の tree が現在の公開版と異なり、公開ソースの差分がある時だけ同じ手順で配備する。未承認の本番D1 migrationを含む版は公開しない。

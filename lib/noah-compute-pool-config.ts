@@ -6,6 +6,10 @@ export type PoolConfig = {
   cohort: string;
   /** false while draining: no new requests, devices or leases; open work expires and refunds. */
   accepting: boolean;
+  /** Company work is a separate closed-by-default intake and claim lane. */
+  companyEnabled: boolean;
+  companyMintDaily: number;
+  companyBacklogMax: number;
   /** Optional allowlist of owner scopes for staged trials. null = every signed-in account. */
   owners: readonly string[] | null;
   starterPoints: number;
@@ -45,6 +49,9 @@ const DAY = 24 * 60 * 60_000;
 export const POOL_DEFAULTS: Omit<PoolConfig, 'cohort' | 'owners'> =
   Object.freeze({
     accepting: true,
+    companyEnabled: false,
+    companyMintDaily: 0,
+    companyBacklogMax: 0,
     starterPoints: 0,
     monthlyPoints: 0,
     starterDays: 60,
@@ -79,6 +86,7 @@ export const POOL_DEFAULTS: Omit<PoolConfig, 'cohort' | 'owners'> =
   });
 
 export const POOL_SYSTEM = Object.freeze({
+  company: 'pool:company',
   tank: 'pool:tank',
   escrow: 'pool:escrow',
   treasury: 'pool:treasury',
@@ -87,12 +95,12 @@ export const POOL_SYSTEM = Object.freeze({
 // Far enough that system lots never expire; inside the safe integer range.
 export const POOL_FOREVER = Date.UTC(9999, 0, 1);
 
-function points(value: unknown, max: number): number | null {
+function points(value: unknown, max?: number): number | null {
   if (value === undefined) return 0;
   if (typeof value !== 'string' || !/^(0|[1-9]\d{0,8})$/.test(value))
     return null;
   const n = Number(value);
-  return n <= max ? n : null;
+  return max === undefined || n <= max ? n : null;
 }
 
 /**
@@ -128,13 +136,23 @@ export function readPoolConfig(
   const starterPoints = points(env.NOAH_COMPUTE_POOL_STARTER_POINTS, 100_000);
   const monthlyPoints = points(env.NOAH_COMPUTE_POOL_MONTHLY_POINTS, 1_000_000);
   if (starterPoints === null || monthlyPoints === null) return null;
+  const companyMintDaily = points(env.NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY),
+    companyBacklogMax = points(env.NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX),
+    companyValuesValid =
+      companyMintDaily !== null && companyBacklogMax !== null;
   return {
     ...POOL_DEFAULTS,
     accepting: mode === 'on',
+    companyEnabled:
+      mode === 'on' &&
+      env.NOAH_COMPUTE_POOL_COMPANY === 'on' &&
+      companyValuesValid,
     cohort,
     owners,
     starterPoints,
     monthlyPoints,
+    companyMintDaily: companyMintDaily ?? 0,
+    companyBacklogMax: companyBacklogMax ?? 0,
     ...overrides,
   };
 }

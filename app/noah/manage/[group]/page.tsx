@@ -17,6 +17,7 @@ import NoahFirstEarning from '@/components/noah-first-earning';
 import { SkyPurchases } from '@/components/sky-commerce';
 import NoahProfileUsage from '@/components/noah-profile-usage';
 import NoahAllowanceOverview from '@/components/noah-allowance-overview';
+import NoahPoolSummary from '@/components/noah-pool-summary';
 import NoahUsageDashboard from '@/components/noah-usage-dashboard';
 import SkyLinuxService from '@/components/sky-linux-service';
 import FreeCloudSettings from '@/app/sky/free-cloud/page';
@@ -24,6 +25,7 @@ import EsimCatalogPage from '@/app/sky/esim/page';
 import NoahCloudConnectionStatus from '@/components/noah-cloud-connection-status';
 import NoahProfile from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
+import NoahAkiraMoney from '@/components/noah-akira-money';
 import NoahWorkShare from '@/components/noah-work-share';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +48,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
     case 'agents': return <NoahLibrary embedded />;
     case 'saved': return <NoahSaved params={query} management />;
     case 'revenue': return <NoahRevenuePack />;
+    case 'money': return <NoahAkiraMoney />;
     case 'publish': {
       const { agent } = noahEngineeringSelection(query);
       return <NoahEngineering
@@ -65,6 +68,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
       const agent = value('agent') ?? '';
       return <>
         <NoahAllowanceOverview />
+        <NoahPoolSummary />
         <NoahWorkPage embedded management />
         <NoahProfileUsage />
         <NoahUsageDashboard key={`${scope}/${agent}`} initialScope={scope} agent={agent} management>

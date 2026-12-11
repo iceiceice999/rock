@@ -2900,6 +2900,77 @@ export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
   check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
 ]);
 
+// Eve のモデルの棚の台帳・月ごとの工程 1 件の値段・影の計算の記録（task 247）。DDL は drizzle/0073_eve_model_shelf.sql。
+// 本文と人の ID は持たない。例題・検収の結果は Jev の結果の写しで、Eve は合格を書かない。影の記録は請求を変えない。
+export const eveModelShelf = sqliteTable('eve_model_shelf', {
+  modelRef: text('model_ref').notNull(),
+  stepRef: text('step_ref').notNull(),
+  ownerKind: text('owner_kind').notNull(),
+  examPassed: integer('exam_passed').notNull(),
+  examScoreBps: integer('exam_score_bps').notNull(),
+  examMeasuredAt: integer('exam_measured_at'),
+  examDevice: text('exam_device'),
+  accepted30d: integer('accepted_30d').notNull().default(0),
+  attempts30d: integer('attempts_30d').notNull().default(0),
+  costMilliYen30d: integer('cost_milli_yen_30d').notNull().default(0),
+  medianSeconds: integer('median_seconds').notNull().default(0),
+  onTimeBps: integer('on_time_bps'),
+  sponsorTier: integer('sponsor_tier').notNull().default(0),
+  sponsorStartsAt: integer('sponsor_starts_at'),
+  sponsorEndsAt: integer('sponsor_ends_at'),
+  trainingManifest: text('training_manifest'),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.modelRef, t.stepRef] }),
+  index('eve_model_shelf_step').on(t.stepRef, t.examPassed),
+  check('eve_model_shelf_owner', sql`${t.ownerKind} IN ('own', 'provider', 'user')`),
+  check('eve_model_shelf_sponsor', sql`${t.sponsorTier} IN (0, 30, 50, 100) AND (${t.ownerKind} <> 'own' OR ${t.sponsorTier} = 0)`),
+  check('eve_model_shelf_counts', sql`${t.accepted30d} >= 0 AND ${t.attempts30d} >= ${t.accepted30d}`),
+]);
+export const eveStepPrices = sqliteTable('eve_step_prices', {
+  stepRef: text('step_ref').notNull(),
+  bucket: text('bucket').notNull(),
+  month: text('month').notNull(),
+  referenceModelRef: text('reference_model_ref').notNull(),
+  baselineMilliYen: integer('baseline_milli_yen').notNull(),
+  accepted: integer('accepted').notNull(),
+  attempts: integer('attempts').notNull(),
+  markupBps: integer('markup_bps').notNull(),
+  priceMilliYen: integer('price_milli_yen').notNull(),
+  ownPriceMilliYen: integer('own_price_milli_yen').notNull(),
+  decidedAt: integer('decided_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.stepRef, t.bucket, t.month] }),
+  check('eve_step_prices_bucket', sql`${t.bucket} IN ('S', 'M', 'L')`),
+  check('eve_step_prices_accepted', sql`${t.accepted} >= 20 AND ${t.attempts} >= ${t.accepted}`),
+  check('eve_step_prices_unit', sql`${t.priceMilliYen} % 100 = 0 AND ${t.ownPriceMilliYen} % 100 = 0 AND ${t.ownPriceMilliYen} <= ${t.priceMilliYen}`),
+]);
+export const eveStepShadow = sqliteTable('eve_step_shadow', {
+  workId: text('work_id').primaryKey().notNull(),
+  stepRef: text('step_ref'),
+  bucket: text('bucket'),
+  runState: text('run_state').notNull(),
+  modelRef: text('model_ref'),
+  ownerKind: text('owner_kind').notNull(),
+  inputTokens: integer('input_tokens'),
+  outputTokens: integer('output_tokens'),
+  neurons: integer('neurons'),
+  costMilliYen: integer('cost_milli_yen'),
+  chargedMilliYen: integer('charged_milli_yen').notNull(),
+  markupBps: integer('markup_bps').notNull(),
+  baselineMilliYen: integer('baseline_milli_yen'),
+  stepPriceMilliYen: integer('step_price_milli_yen'),
+  reason: text('reason'),
+  accepted: integer('accepted'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  index('eve_step_shadow_samples').on(t.stepRef, t.bucket, t.ownerKind, t.createdAt),
+  index('eve_step_shadow_created').on(t.createdAt),
+  check('eve_step_shadow_work', sql`length(${t.workId}) = 36`),
+  check('eve_step_shadow_state', sql`${t.runState} IN ('returned', 'failed', 'cancelled', 'unknown')`),
+  check('eve_step_shadow_reason', sql`(${t.stepPriceMilliYen} IS NULL) = (${t.reason} IS NOT NULL)`),
+]);
+
 // 定期便の台帳（受け取る人・入金と費用・寄与・月の締め・人ごとの結果）。DDL は drizzle/0055_noah_teikibin.sql（task 124。docs/noah/spec-124-teikibin-ledger.md の 4 章）。
 // 生の口座番号・回線番号は持たない（identity_key は HMAC）。お金は送らない（振込は運営が行い、結果だけを書く）。
 export const noahTeikibinPeople = sqliteTable('noah_teikibin_people', {
@@ -3551,3 +3622,252 @@ export const noahWorkContributions = sqliteTable('noah_work_contributions', {
   check('noah_work_contributions_rate', sql`${t.unitRateMinor} IS NULL OR ${t.unitRateMinor} BETWEEN 0 AND 1000000`),
   check('noah_work_contributions_device', sql`(${t.kind} = 'compute') = (${t.deviceId} IS NOT NULL)`),
 ]);
+
+// アキラ決済の帳簿・名義・名義の売り場・手入れの選び方（codex/tasks/211〜217・221〜223）と、予測リーグ（task 224 の段 2）。DDL は drizzle/0072_noah_akira_market.sql。
+// この file には列と主キーだけを書く。CHECK・UNIQUE の索引・直せない／消せない trigger は、DDL（と下書き docs/contracts/noah-akira-v1.sql・docs/contracts/noah-forecast-league-v1.sql）が正。
+// 口座の番号・カードの番号は持たない。代金は預からない。予測リーグに賭け金・景品・換金の列は無い。
+export const noahAkiraPeople = sqliteTable('noah_akira_people', {
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  offsetOpt: integer('offset_opt').notNull().default(1),
+  monthlyCapMinor: integer('monthly_cap_minor').notNull().default(0),
+  payerRef: text('payer_ref'),
+  methodRef: text('method_ref'),
+  methodLabel: text('method_label'),
+  payerTerms: text('payer_terms'),
+  payerAgreedAt: integer('payer_agreed_at'),
+  payoutMinMinor: integer('payout_min_minor'),
+  manualPayout: integer('manual_payout').notNull().default(0),
+  payoutTerms: text('payout_terms'),
+  payoutAgreedAt: integer('payout_agreed_at'),
+  restrictedAt: integer('restricted_at'),
+  restrictedReason: text('restricted_reason'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.ownerId] }),
+]);
+
+export const noahAkiraLines = sqliteTable('noah_akira_lines', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  kind: text('kind').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  currency: text('currency').notNull().default('jpy'),
+  reference: text('reference').notNull(),
+  label: text('label').notNull(),
+  month: text('month').notNull(),
+  creatorOwnerId: text('creator_owner_id'),
+  agentRef: text('agent_ref'),
+  titleTradeId: text('title_trade_id'),
+  takeBps: integer('take_bps').notNull(),
+  pspBearer: text('psp_bearer').notNull(),
+  detail: text('detail').notNull().default('{}'),
+  statementId: text('statement_id'),
+  state: text('state').notNull().default('open'),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraStatements = sqliteTable('noah_akira_statements', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  cause: text('cause').notNull(),
+  month: text('month'),
+  lineCount: integer('line_count').notNull(),
+  totalMinor: integer('total_minor').notNull(),
+  offsetMinor: integer('offset_minor').notNull(),
+  collectMinor: integer('collect_minor').notNull(),
+  state: text('state').notNull(),
+  dueAt: integer('due_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  digest: text('digest').notNull(),
+  createdAt: integer('created_at').notNull(),
+  paidAt: integer('paid_at'),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraCollections = sqliteTable('noah_akira_collections', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  statementId: text('statement_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  rail: text('rail').notNull(),
+  presence: text('presence').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  state: text('state').notNull(),
+  providerRef: text('provider_ref'),
+  sessionRef: text('session_ref'),
+  feeMinor: integer('fee_minor'),
+  failure: text('failure'),
+  requestedAt: integer('requested_at').notNull(),
+  settledAt: integer('settled_at'),
+});
+
+export const noahAkiraEntries = sqliteTable('noah_akira_entries', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  kind: text('kind').notNull(),
+  reference: text('reference').notNull(),
+  moveCount: integer('move_count').notNull(),
+  totalMinor: integer('total_minor').notNull(),
+  state: text('state').notNull(),
+  plan: text('plan').notNull(),
+  note: text('note').notNull().default(''),
+  actor: text('actor').notNull(),
+  createdAt: integer('created_at').notNull(),
+  postedAt: integer('posted_at'),
+});
+
+export const noahAkiraMoves = sqliteTable('noah_akira_moves', {
+  entryId: text('entry_id').notNull(),
+  seq: integer('seq').notNull(),
+  realm: text('realm').notNull(),
+  kind: text('kind').notNull(),
+  fromAccount: text('from_account').notNull(),
+  toAccount: text('to_account').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  lineId: text('line_id'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.entryId, t.seq] }),
+]);
+
+export const noahAkiraPayouts = sqliteTable('noah_akira_payouts', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  month: text('month').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  costShareMinor: integer('cost_share_minor').notNull(),
+  netMinor: integer('net_minor').notNull(),
+  rail: text('rail').notNull(),
+  destinationRef: text('destination_ref'),
+  state: text('state').notNull(),
+  attempt: integer('attempt').notNull().default(1),
+  providerRef: text('provider_ref'),
+  paidBy: text('paid_by'),
+  note: text('note').notNull().default(''),
+  consentTerms: text('consent_terms'),
+  actualFeeMinor: integer('actual_fee_minor'),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+});
+
+export const noahAkiraTitles = sqliteTable('noah_akira_titles', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  cause: text('cause').notNull(),
+  tradeId: text('trade_id'),
+  effectiveAt: integer('effective_at').notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const noahAkiraTrades = sqliteTable('noah_akira_trades', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  sellerOwnerId: text('seller_owner_id').notNull(),
+  buyerOwnerId: text('buyer_owner_id'),
+  priceMinor: integer('price_minor').notNull(),
+  depositMinor: integer('deposit_minor').notNull(),
+  feeMinor: integer('fee_minor').notNull(),
+  feePayer: text('fee_payer').notNull(),
+  feeLineId: text('fee_line_id'),
+  factsDigest: text('facts_digest'),
+  facts: text('facts'),
+  termsVersion: text('terms_version').notNull(),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+  frozenFrom: text('frozen_from'),
+  invitedOwnerId: text('invited_owner_id'),
+  handover: text('handover'),
+});
+
+export const noahAkiraListings = sqliteTable('noah_akira_listings', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  mode: text('mode').notNull(),
+  askMinor: integer('ask_minor'),
+  depositMinor: integer('deposit_minor'),
+  handover: text('handover'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraWants = sqliteTable('noah_akira_wants', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  priceMinor: integer('price_minor').notNull(),
+  state: text('state').notNull(),
+  tradeId: text('trade_id'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  closedAt: integer('closed_at'),
+});
+
+export const noahAkiraCare = sqliteTable('noah_akira_care', {
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  mode: text('mode').notNull(),
+  capMinor: integer('cap_minor').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.agentRef] }),
+]);
+
+export const noahAkiraCareLog = sqliteTable('noah_akira_care_log', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  kind: text('kind').notNull(),
+  mode: text('mode'),
+  capMinor: integer('cap_minor'),
+  amountMinor: integer('amount_minor'),
+  lineId: text('line_id'),
+  note: text('note').notNull().default(''),
+  actor: text('actor').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const noahLeagueForecasts = sqliteTable('noah_league_forecasts', {
+  id: text('id').primaryKey().notNull(),
+  agentRef: text('agent_ref').notNull(),
+  month: text('month').notNull(),
+  forecaster: text('forecaster').notNull(),
+  choice: text('choice').notNull(),
+  p10Yen: integer('p10_yen').notNull(),
+  p50Yen: integer('p50_yen').notNull(),
+  p90Yen: integer('p90_yen').notNull(),
+  baseP10Yen: integer('base_p10_yen').notNull(),
+  baseP50Yen: integer('base_p50_yen').notNull(),
+  baseP90Yen: integer('base_p90_yen').notNull(),
+  counted: integer('counted').notNull(),
+  createdAt: integer('created_at').notNull(),
+  state: text('state').notNull().default('open'),
+  actualYen: integer('actual_yen'),
+  hit: integer('hit'),
+  errorYen: integer('error_yen'),
+  pinballYen: integer('pinball_yen'),
+  basePinballYen: integer('base_pinball_yen'),
+  resolvedAt: integer('resolved_at'),
+});
+

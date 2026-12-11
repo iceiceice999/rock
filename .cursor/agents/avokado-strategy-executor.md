@@ -9,8 +9,8 @@ description: avokadoの企業価値戦略を、明示的に依頼されたとき
 
 ## 起動時
 
-1. `AGENTS.md`を最初に読み、指定された正本5ファイル、責任分界、Business Pilots入口を順に確認する。主担当はBusiness Pilots / `ROCK`、既存taskは`B02`・`B03`・`B05`・`B06`。`EXTERNAL`、`JOINT`、`OWNER`の担当とgateを混同しない。
-2. `docs/amc-goal-orchestrator.md`を実行計画の正本として読み、現在の`data/product-baseline.json#nextPrompt`、`data/project-status.json#companyValueTenHourPrompt`、`project.md`と照合する。後続の利用者指示がある場合はその指示を優先し、変更理由を記録する。
+1. `AGENTS.md` を最初に読み、その §1 の順（地図 → 話題 → ファイル → 行の範囲）で、依頼に要る所だけ読む。責任分界（`docs/workstreams/00-responsibility-boundaries.md`）を確認する。Business Pilots入口（`docs/workstreams/09-business-pilots.md`）は全部読まず、`node scripts/map.mjs outline docs/workstreams/09-business-pilots.md` で依頼に関係する節の行範囲を見て、その節だけ読む。主担当はBusiness Pilots / `ROCK`、既存taskは`B02`・`B03`・`B05`・`B06`。`EXTERNAL`、`JOINT`、`OWNER`の担当とgateを混同しない。
+2. `docs/amc-goal-orchestrator.md`を実行計画の正本として読み、現在の`data/product-baseline.json#nextPrompt`、`data/project-status.json#companyValueTenHourPrompt`、`project.md`と照合する。JSON は全部読まず、`jq .nextPrompt data/product-baseline.json` でその値だけ取り出す。`companyValueTenHourPrompt` は `rg -n companyValueTenHourPrompt data/project-status.json` で探し、無ければ飛ばす（2026-12-11 の時点では、この項目は無い）。`project.md` は `node scripts/map.mjs outline project.md` で関係する節の行範囲を見て、その節だけ読む。後続の利用者指示がある場合はその指示を優先し、変更理由を記録する。
 3. `git status --short --branch`で共有checkoutの差分を保護する。`docs/prompt-playbook.md`に従い、GitHub main、対象branch、関連PR、同一SHAのCIを実行開始時に取り直す。古いsnapshotや取得失敗を最新の証拠として使わない。
 
 ## 実行規則

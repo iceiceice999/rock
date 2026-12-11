@@ -1,0 +1,86 @@
+# 履歴の台帳（実装した物・やめた案・考えた道筋）
+
+このフォルダは、一回実装した物や一回書いた設計を、後で案が変わっても「何を作り、なぜそう考え、なぜやめたか」が読めるように残す所である。本人の依頼（2026-12-11 13:03）「一回実装したものは履歴として見れるようにして、その後にその案がなくなっちゃったとしても、どういうふうに考えてるみたいな思考過程とともに分かるようにして、でそれぞれを Git に上げ直して」で作った。
+
+設計の正本は、これまでどおり各設計書である。このフォルダは正本を置き換えない。正本に書いてある決定を、時間の順と「考えが変わった所」で読み直した物である。新しい決定は書かない。
+
+## 1. 読み方
+
+1. 下の 2 章の表で、知りたい流れの行を探す。
+2. 「今どこにあるか」で、main に入っているか、枝にしか無いかが分かる。
+3. 「履歴」の文書に、本人の言葉・一回実装した物・やめた案と理由・残っている事が、この順で書いてある。
+
+## 2. 2026-12-10 13 時〜12-11 13 時の流れ（12-11 13 時、main `f9b53125` で数えた）
+
+この 24 時間に main へ入った commit は 128 個で、そのうち PR のマージは 27 本（#253〜#284 のうち。#251・#252 は #254 にまとめて入った）。main に入っていない枝は、Claude と Codex の物で 20 本あった。
+
+| 流れ | 設計の正本 | 今どこにあるか | 履歴 |
+| --- | --- | --- | --- |
+| Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードは main（PR #255・#257・#271〜#282）。表の migration だけ PR #283（未マージ・本人の判断待ち） | [20261211-agent-market.md](20261211-agent-market.md) |
+| Eve のモデルの棚・工程 1 件の値段・学習の入口 | [model-shelf-design-20261211.md](../noah/model-shelf-design-20261211.md) | 計算の部品は main（PR #253・#262・#263・#264）。次の段は PR #268・#270 と枝 `claude/eve-shelf-wiring-20261211`（どれも未マージ） | [20261211-model-shelf.md](20261211-model-shelf.md) |
+| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票は main（PR #260）。実装は枝 `claude/noah-link-page-20261211`・`claude/noah-sns-core-20261211`（未マージ・PR 無し） | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
+| Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計は今回 main に写した。実装は枝 5 本（未マージ・PR 無し） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
+| 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 設計は今回 main に写した。実装は PR #258（下書き・未マージ。本人の「マージして」待ち） | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
+| main に無かった設計（使っている画面の上で Agent にする・探して無い時に作る）と、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計は今回 main に入れた。負の周期表のコードは PR #250（未マージ） | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
+| リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。仕上げの引き継ぎ書は今回 main に入れた。本番 D1 の決まりの直しは PR #267（未マージ） | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
+| 設計だけの流れ（冷える道・作業の 1 コマなど）と、別の担当（かいやさん・Codex）の物 | 各設計書 | main | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
+
+## 3. 番号の重なり（枝を main に入れる前に、必ず読む）
+
+別々の会話が同じ時に作ったので、同じ番号を何度も使っている。main の最後の migration は `0071_noah_teikibin_consents.sql` である。
+
+### 3.1 migration
+
+| 番号 | 使っている所 | 表 |
+| --- | --- | --- |
+| 0072 | PR #283（枝 `claude/akira-migrations`） | `0072_noah_akira_market.sql`（14 表） |
+| 0072 | PR #268（枝 `claude/eve-model-shelf-stage2-20261211`） | `0072_eve_model_shelf.sql`（3 表） |
+| 0072 | PR #270（枝 `claude/eve-learning-gate-stage2-20261211`） | `0072_eve_learning_gate.sql`（3 表） |
+| 0072 | 枝 `claude/noah-link-page-20261211`（PR 無し） | `0072_noah_link_page_stats.sql` |
+| 0073 | 枝 `claude/noah-sns-core-20261211`（PR 無し） | `0073_noah_sns.sql` |
+
+journal の `when` も、4 本が同じ `4102444800045` を使っている。どの引き継ぎ書も「後から main に入れる側を、その時の次の空いた番号に付け替え、`when` を今ある一番大きい値より大きくする」と決めている。付け替える所は、migration のファイル（`drizzle/` と `drizzle-main/`）、2 つの `meta/_journal.json`、`db/schema.ts`、数を固定している試験（`tests/database-status.test.mjs`・`tests/migration-union.test.mjs`）、作り直す記録（`data/database-status.json`・`docs/database-status.md`。手で混ぜずに `npm run database:status` で作り直す）。
+
+### 3.2 作業票
+
+| 番号 | 使っている所 | 決まっている事 |
+| --- | --- | --- |
+| 247 | PR #268 の [247-eve-model-shelf-stage2.md](../../codex/tasks/247-eve-model-shelf-stage2.md)（今回 main に写した） | こちらが 247 のまま |
+| 247 | 枝 `claude/eve-shelf-wiring-20261211` の `247-eve-shelf-wiring.md` | 引き継ぎ書は 248 に付け替える予定だったが、248 は PR #270 が使った。引き継ぎ書の手順 9 の決まり（使われていない一番小さい番号）で、**249**（12-11 13 時に全部の枝を調べて空いていた） |
+| 248 | PR #270 の [248-eve-learning-gate-stage2.md](../../codex/tasks/248-eve-learning-gate-stage2.md)（今回 main に写した） | こちらが 248 のまま |
+
+### 3.3 ファイルの名前
+
+`docs/noah/handover-model-shelf-20261211.md` を、枝 `claude/model-shelf-handover-20261211`（今回 main に入れた）と、枝 `claude/eve-shelf-wiring-20261211`（未マージ）の両方が、違う中身で使っている。棚をつなぐ段の枝を取り込む時は、枝の方を別の名前（例: `handover-model-shelf-wiring-20261211.md`）に変えてから取り込む。
+
+## 4. 今回 main に写した設計書（中身は枝と 1 バイトも違わない）
+
+実装の枝を後で main に取り込む時に、同じ中身のファイルはぶつからない。写した後に枝の方が直されていたら、その時は枝の方を採る。
+
+| 元の枝（先頭） | 写した物 |
+| --- | --- |
+| `claude/noah-find-20261211`（`0b89c297`） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、[spec-250](../noah/spec-250-first-look.md)・[spec-251](../noah/spec-251-first-result.md)・[spec-252](../noah/spec-252-find-and-be-found.md)、[引き継ぎ書](../noah/handoff-20261211-noah-improvement.md)、作業票 250〜252 |
+| `claude/noah-deep-bridge-20261211`（`a3bb6cd1`） | [deep-bridge-handover-20261211.md](../noah/deep-bridge-handover-20261211.md)、[deep-bridge-mechanisms-20261211.md](../noah/deep-bridge-mechanisms-20261211.md)、[spec-260](../noah/spec-260-deep-bridge.md)、[noah-deep-bridge.md](../services/noah-deep-bridge.md)、[noah-clip-menu.md](../services/noah-clip-menu.md)、作業票 260〜262 |
+| `claude/eve-shelf-wiring-20261211`（`3cf34de0`） | [model-shelf-wiring-20261211.md](../noah/model-shelf-wiring-20261211.md) |
+| `claude/eve-model-shelf-stage2-20261211`（`509adabf`） | 作業票 247 |
+| `claude/eve-learning-gate-stage2-20261211`（`4829a47c`） | 作業票 248 |
+| `claude/eve-pain-table-replay-20261210`（`93b6f637`） | [spec-177](../noah/spec-177-pain-table-and-replay.md)、作業票 177 |
+| `claude/noah-sns-core-20261211`（`a17cbce9`） | [作業票 231 の作業記録](../noah/sns-work-report-231-20261211.md) と写真 6 枚 |
+| `claude/noah-link-page-20261211`（`697e00a0`） | [作業票 233 の作業記録](../noah/link-page-work-report-233-20261211.md) と写真 5 枚 |
+
+写した設計書の中のリンクは、同じ枝にしか無いコード（例: `lib/noah-deep-*.ts`）を指す事がある。その実装は、上の表の枝にある。
+
+文書だけの枝 4 本（`claude/model-shelf-handover-20261211`・`claude/design-gaps-20261211`・`claude/noah-sns-handover-20261211`・`claude/repo-tidy-finish-20261211`）は、写さずに、merge で取り込んだ。だから、その枝の commit も main の履歴に残っている。
+
+## 5. 未マージの枝は、消さない
+
+実装の本体は、まだ枝にしか無い。PR がある枝（#250・#258・#267・#268・#270・#283）は GitHub に commit が残る。PR が無い枝（`claude/eve-shelf-wiring-20261211`・`claude/noah-link-page-20261211`・`claude/noah-sns-core-20261211`・`claude/noah-first-look-20261211`・`claude/noah-first-result-20261211`・`claude/noah-first-result-wp-f`・`claude/noah-first-result-wp-g`・`claude/noah-find-20261211`）は、消すと commit を見つけにくくなる。main に入るまで、消さない。
+
+各枝の先頭に印（tag）を付けて残す事も試したが、この作業場からは GitHub へ tag を送れなかった（403）。だから、枝の名前と先頭の commit を、各履歴の文書に書いた。
+
+## 6. この台帳の作業で、しなかった事
+
+- 実装の枝・PR を main に入れていない（コードは 1 行も変えていない）。それぞれの引き継ぎ書に、入れる順と確かめ方がある。
+- 本番 D1 の決まりの直し（PR #267）を入れていない（[地図と決まりの履歴](20261211-repo-map-and-rules.md) の 3.5）。
+- ほかの会話の枝に push していない。今動いている会話の枝（`claude/favorite-character-agent-20261211`）は触っていない。
+- 本番への公開・本番 D1・本物のお金には、触っていない。

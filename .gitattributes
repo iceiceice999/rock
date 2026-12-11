@@ -14,3 +14,9 @@ docs/evidence/launch/cm/actual-final-whisper-base.srt whitespace=-blank-at-eof
 
 # Hash-bound task originals: preserve historical whitespace without rewriting.
 docs/rocketstar-design/outputs/** -whitespace
+
+# 追記型の文書は、取り込む時に両側の行を自動で残す（AGENTS.md §8「追記型文書は両側を保全」）。
+# 並行する作業の枝が全部、同じ先頭の位置に 1 行足すので、これが無いと毎回ぶつかる。
+CHANGELOG.md merge=union
+docs/structure/07-decisions-from-minutes.md merge=union
+codex/tasks/00-index.md merge=union

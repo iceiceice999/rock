@@ -4,6 +4,8 @@
 
 > **2026-12-08**: 製品ごとの使い方・確認の記録・コードの場所は [products/](products/README.md)。ルートの README は入口の説明と画像だけにした（AGENTS.md §5）。
 
+> **2026-12-11**: 一回実装した物・やめた案・考えた道筋は [history/](history/README.md)（履歴の台帳）。枝にしか無い実装と、番号の重なり（migration 0072 と作業票 247）も、ここに書いてある。
+
 更新: 2026-10-13。最初に[サービス統合設計](service-design/README.md)を読む。旧仕様と現行仕様を並べて選ばせず、一つの製品体験と各契約の責任から説明する。
 
 ## システムと機能の統合設計書
@@ -101,6 +103,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [New unsigned candidate preparation](candidate-preparation.md)（設計）
 - [Chat MCP botコントロールルーム](chat-mcp-control-room-20260913.md)（設計）
 - [RockstarOS Chat 操作性改善](chat-usability-20260912.md)（設計）
+- [Claude Code の人間側の設定メモ](claude-code-settings-memo.md)（手順。2026-12-11 に CLAUDE.md から移した。Claude への指示ではない）
 - [Cloud agent runtime and orchestration provider comparison](cloud-agent-provider-comparison-20261001.md)（設計）
 - [計算の置き場所 — どこで動かし、いつサーバーを持つか](compute-placement.md)（設計。2026-11-21。従量で始め、引き金の後に黒殿の 1 ノードへ）
 - [CSV仕事 — 市場確認記録](csv-business-market-evidence-20260915.ja.md)（設計）
@@ -136,6 +139,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [制限の少ないモデル（無検閲）を本人の PC と Pixel で使う](services/local-uncensored-model.md)（task 147。PC の Noah は名前で選んだ時だけ・同意の後。Pixel の Linux は合格の候補なし、OS は定義の下書き）
 - [Local LLM 接続監査（2026-09-20）](local-llm-connection-audit-20260920.md)（監査・記録）
 - [Eve の専門家の群れ（eve-swarm）— 分野ごとの小さな LLM を Eve が振り分け、自信が低い時だけ大きいモデルへ回す](eve-swarm-design.md)（設計・最初の測定、2026-12-09。書式は [services/eve-swarm.md](services/eve-swarm.md)、次は task 240）
+- [Eve の発明案 — 冷える道（三態と償還）](eve-cooling-proposal-20261210.md)（2026-12-10。提案で、決定ではない。道の 1 段ごとに気体・液体・固体の 3 つの状態を持たせ、確かめに通り続けた段を安い状態へ下げる。最初に多く払った人へ、後の人の節約から返す。既にある研究との違い、捨てる条件、最初の試し）
 - [Rock — ゲーム資産市場・予測市場の検討メモ](market-exploration-20260909.md)（設計）
 - [RockstarOS Markets・自動化ファンド統合](markets-fund-integration-20260913.md)（設計）
 - [RockstarOS Material Invention Core — 物質の組合せから発明候補を作る共通設計](material-invention-core.md)（設計）
@@ -233,3 +237,10 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [外にある Agent の実測（2026-11-20）](noah-agent-census-20261120.md)（上の設計の根拠。MCP の公式台帳・Hugging Face・ACP の件数と、鍵なしでつながる割合、調査した 85 件の分類）。
 - [埋もれた供給の静的ゲート（harvest）](services/noah-harvest-gate.md)（本人指示 12-04。既存の口が拾わない gated Hugging Face・限定公開 GitHub・配布 zip を、接続試験ではなくソースの静的走査で accept/review/reject に分け、通った物だけ系統付きで載せる。実装は `scripts/noah-harvest/`、合格判定は `npm run noah:harvest:check`）。
 - [X のいいねで動く Agent（いいね係）](services/noah-x-likes.md)（本人指示 12-09。利用者が X でいいねした投稿を、通知で受けて読み、取り込む・作業依頼・内容に合わせるの道で最後まで進める。実装は task 230）。
+- [SNS の拡張（自分の SNS の中の出来事に、決めた反応を自動で返す）](services/noah-sns-extension.md)（本人依頼 12-10、本人の決定 12-11 03:30。実装は作業票 231・234・235・236。利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで全自動で返す。対象はインスタ・Threads・X・YouTube・TikTok・LINE・メール・Slack。公式の口だけを使う。スマホの共有から受け取り箱へ送る）
+- [リンクのページ（SNS のプロフィールに貼る 1 枚）](services/noah-link-page.md)（本人依頼 12-11。実装は作業票 233。`avoado.si/u/<名前>` に、その人の Agent とリンクが並ぶ。スマホ向けの 1 列。開いた数と押された数を、人を特定しない形で数える）
+- [作業の 1 コマ（Agent の作業を、漫画の 1 コマで見せる）](services/noah-work-panels.md)（音声メモ 12-10、決めた事 12-11。実装は無い。場面 9 つ・キャラクターの土台 4 つ・コマの言葉は決まった言葉と数だけ。途中経過は無料、1 本だけの成果のアニメーション（100 円、候補）は後の段）
+- [使っている画面の上で、不便をその場でAgentにする](services/noah-agent-in-place.md)（本人指示 12-08。12-11 に main へ入れた。PC の Chrome と iPhone でできる事の表、入った道具の見せ方、守る事、本人に聞く事、近い設計との受け持ちの分け方。task 270・271）。
+- [探して無い時に、その場で作る](services/noah-make-on-miss.md)（本人依頼 12-10 21:03。設計の案で、実装は無い。答えは 4 つ、「すぐ使える」と出してよい条件、入口ごとの形、先に埋めておく仕組み、本人に聞く事 4 つ）。
+- [奥の入口（検索に出ない正規の場所から、元の資料を探す）](services/noah-deep-bridge.md)（本人の言葉 12-08〜12-10。決まりの正本は [noah/spec-260-deep-bridge.md](noah/spec-260-deep-bridge.md)。実装は PR #258 にあり、main には未反映）。
+- [今日の分（保存した動画を、今日やる分に組む）](services/noah-clip-menu.md)（音声メモ 12-10 の例から。設計と作業票 262 だけで、実装は無い）。

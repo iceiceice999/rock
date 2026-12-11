@@ -1,0 +1,817 @@
+{
+  "schema": "noah-akira-vectors/1",
+  "note": "設計書 docs/noah/akira-payment-design.md の 6 章の式の見本（18 章の検算）。fn は lib/noah-akira.ts の関数の名前。呼び方は codex/tasks/210-akira-ledger-core.md の表。決済の実費は見本（3.6% の四捨五入）。見本の中の率と額は、式を確かめるための入力。本人が決めた値は docs/contracts/noah-akira-v1.rules.json。",
+  "vectors": [
+    {
+      "id": "A1",
+      "title": "同じ重さの 3 つに 10 を分ける（余りは先の物から）",
+      "fn": "akiraAllocate",
+      "input": {
+        "total": 10,
+        "weights": [
+          1,
+          1,
+          1
+        ]
+      },
+      "expect": [
+        4,
+        3,
+        3
+      ]
+    },
+    {
+      "id": "A2",
+      "title": "余りは、余りの大きい順。同じなら先の物",
+      "fn": "akiraAllocate",
+      "input": {
+        "total": 54,
+        "weights": [
+          800,
+          123,
+          500,
+          70
+        ]
+      },
+      "expect": [
+        29,
+        4,
+        18,
+        3
+      ]
+    },
+    {
+      "id": "A3",
+      "title": "0 を分ける",
+      "fn": "akiraAllocate",
+      "input": {
+        "total": 0,
+        "weights": [
+          5,
+          5
+        ]
+      },
+      "expect": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "S1",
+      "title": "残高が無い。全部を集金",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 1493,
+        "balanceMinor": 0,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "collect",
+        "offsetMinor": 0,
+        "collectMinor": 1493
+      }
+    },
+    {
+      "id": "S2",
+      "title": "残高 600 を先に使う",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 1493,
+        "balanceMinor": 600,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "collect",
+        "offsetMinor": 600,
+        "collectMinor": 893
+      }
+    },
+    {
+      "id": "S3",
+      "title": "残高が足りる。集金なし",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 1000,
+        "balanceMinor": 5000,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "offset_only",
+        "offsetMinor": 1000,
+        "collectMinor": 0
+      }
+    },
+    {
+      "id": "S4",
+      "title": "残りが 50 円より小さい。残高を使う額を減らして 50 円を集金",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 100,
+        "balanceMinor": 70,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "collect",
+        "offsetMinor": 50,
+        "collectMinor": 50
+      }
+    },
+    {
+      "id": "S5",
+      "title": "合計が 50 円より小さく、残高も足りない。繰り越す",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 30,
+        "balanceMinor": 0,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "carry",
+        "offsetMinor": 0,
+        "collectMinor": 0
+      }
+    },
+    {
+      "id": "S6",
+      "title": "合計が 50 円より小さいが、残高で足りる",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 30,
+        "balanceMinor": 40,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "offset_only",
+        "offsetMinor": 30,
+        "collectMinor": 0
+      }
+    },
+    {
+      "id": "S7",
+      "title": "相殺に同意していない。残高を使わない",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 1493,
+        "balanceMinor": 600,
+        "offsetAllowed": false,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "collect",
+        "offsetMinor": 0,
+        "collectMinor": 1493
+      }
+    },
+    {
+      "id": "S8",
+      "title": "残高が負（回収待ち）。使わない",
+      "fn": "akiraPlanStatement",
+      "input": {
+        "totalMinor": 500,
+        "balanceMinor": -200,
+        "offsetAllowed": true,
+        "minChargeMinor": 50
+      },
+      "expect": {
+        "action": "collect",
+        "offsetMinor": 0,
+        "collectMinor": 500
+      }
+    },
+    {
+      "id": "P1",
+      "title": "今の決まり（10%・実費は会社）。1,000 円をカードで",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "purchase",
+            "amountMinor": 1000,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 1000,
+            "pspBearer": "company"
+          }
+        ],
+        "offsetMinor": 0,
+        "collectMinor": 1000,
+        "feeMinor": 36
+      },
+      "expect": {
+        "totalMinor": 1000,
+        "offsetMinor": 0,
+        "collectMinor": 1000,
+        "feeMinor": 36,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 1000,
+            "cardPartMinor": 1000,
+            "feePartMinor": 36,
+            "takeMinor": 100,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 900
+          }
+        ],
+        "creatorsMinor": 900,
+        "takeMinor": 100,
+        "feeShareMinor": 0,
+        "companyNetMinor": 64
+      }
+    },
+    {
+      "id": "P2",
+      "title": "0%＋実費は作者。1,000 円をカードで",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "purchase",
+            "amountMinor": 1000,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          }
+        ],
+        "offsetMinor": 0,
+        "collectMinor": 1000,
+        "feeMinor": 36
+      },
+      "expect": {
+        "totalMinor": 1000,
+        "offsetMinor": 0,
+        "collectMinor": 1000,
+        "feeMinor": 36,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 1000,
+            "cardPartMinor": 1000,
+            "feePartMinor": 36,
+            "takeMinor": 0,
+            "feeShareMinor": 36,
+            "creatorNetMinor": 964
+          }
+        ],
+        "creatorsMinor": 964,
+        "takeMinor": 0,
+        "feeShareMinor": 36,
+        "companyNetMinor": 0
+      }
+    },
+    {
+      "id": "P3",
+      "title": "今の決まり。300 円（今日の試験の Agent）",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "purchase",
+            "amountMinor": 300,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 1000,
+            "pspBearer": "company"
+          }
+        ],
+        "offsetMinor": 0,
+        "collectMinor": 300,
+        "feeMinor": 11
+      },
+      "expect": {
+        "totalMinor": 300,
+        "offsetMinor": 0,
+        "collectMinor": 300,
+        "feeMinor": 11,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 300,
+            "cardPartMinor": 300,
+            "feePartMinor": 11,
+            "takeMinor": 30,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 270
+          }
+        ],
+        "creatorsMinor": 270,
+        "takeMinor": 30,
+        "feeShareMinor": 0,
+        "companyNetMinor": 19
+      }
+    },
+    {
+      "id": "P4",
+      "title": "月の明細。月額 800・従量 123・作者 2 人（0%＋実費は作者）。全部カード",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "plan",
+            "amountMinor": 800,
+            "creatorOwnerId": null,
+            "takeBps": 10000,
+            "pspBearer": "company"
+          },
+          {
+            "id": "l2",
+            "kind": "cloud_usage",
+            "amountMinor": 123,
+            "creatorOwnerId": null,
+            "takeBps": 10000,
+            "pspBearer": "company"
+          },
+          {
+            "id": "l3",
+            "kind": "agent_usage",
+            "amountMinor": 500,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          },
+          {
+            "id": "l4",
+            "kind": "agent_usage",
+            "amountMinor": 70,
+            "creatorOwnerId": "creator-2",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          }
+        ],
+        "offsetMinor": 0,
+        "collectMinor": 1493,
+        "feeMinor": 54
+      },
+      "expect": {
+        "totalMinor": 1493,
+        "offsetMinor": 0,
+        "collectMinor": 1493,
+        "feeMinor": 54,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 800,
+            "cardPartMinor": 800,
+            "feePartMinor": 29,
+            "takeMinor": 800,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 0
+          },
+          {
+            "id": "l2",
+            "amountMinor": 123,
+            "cardPartMinor": 123,
+            "feePartMinor": 4,
+            "takeMinor": 123,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 0
+          },
+          {
+            "id": "l3",
+            "amountMinor": 500,
+            "cardPartMinor": 500,
+            "feePartMinor": 18,
+            "takeMinor": 0,
+            "feeShareMinor": 18,
+            "creatorNetMinor": 482
+          },
+          {
+            "id": "l4",
+            "amountMinor": 70,
+            "cardPartMinor": 70,
+            "feePartMinor": 3,
+            "takeMinor": 0,
+            "feeShareMinor": 3,
+            "creatorNetMinor": 67
+          }
+        ],
+        "creatorsMinor": 549,
+        "takeMinor": 923,
+        "feeShareMinor": 21,
+        "companyNetMinor": 890
+      }
+    },
+    {
+      "id": "P5",
+      "title": "同じ明細で、受け取り残高 600 円を先に使う",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "plan",
+            "amountMinor": 800,
+            "creatorOwnerId": null,
+            "takeBps": 10000,
+            "pspBearer": "company"
+          },
+          {
+            "id": "l2",
+            "kind": "cloud_usage",
+            "amountMinor": 123,
+            "creatorOwnerId": null,
+            "takeBps": 10000,
+            "pspBearer": "company"
+          },
+          {
+            "id": "l3",
+            "kind": "agent_usage",
+            "amountMinor": 500,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          },
+          {
+            "id": "l4",
+            "kind": "agent_usage",
+            "amountMinor": 70,
+            "creatorOwnerId": "creator-2",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          }
+        ],
+        "offsetMinor": 600,
+        "collectMinor": 893,
+        "feeMinor": 32
+      },
+      "expect": {
+        "totalMinor": 1493,
+        "offsetMinor": 600,
+        "collectMinor": 893,
+        "feeMinor": 32,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 800,
+            "cardPartMinor": 478,
+            "feePartMinor": 17,
+            "takeMinor": 800,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 0
+          },
+          {
+            "id": "l2",
+            "amountMinor": 123,
+            "cardPartMinor": 74,
+            "feePartMinor": 3,
+            "takeMinor": 123,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 0
+          },
+          {
+            "id": "l3",
+            "amountMinor": 500,
+            "cardPartMinor": 299,
+            "feePartMinor": 11,
+            "takeMinor": 0,
+            "feeShareMinor": 11,
+            "creatorNetMinor": 489
+          },
+          {
+            "id": "l4",
+            "amountMinor": 70,
+            "cardPartMinor": 42,
+            "feePartMinor": 1,
+            "takeMinor": 0,
+            "feeShareMinor": 1,
+            "creatorNetMinor": 69
+          }
+        ],
+        "creatorsMinor": 558,
+        "takeMinor": 923,
+        "feeShareMinor": 12,
+        "companyNetMinor": 903
+      }
+    },
+    {
+      "id": "P6",
+      "title": "全部を受け取り残高で払う（外へ出るお金 0）",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "purchase",
+            "amountMinor": 1000,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 0,
+            "pspBearer": "creator"
+          }
+        ],
+        "offsetMinor": 1000,
+        "collectMinor": 0,
+        "feeMinor": 0
+      },
+      "expect": {
+        "totalMinor": 1000,
+        "offsetMinor": 1000,
+        "collectMinor": 0,
+        "feeMinor": 0,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 1000,
+            "cardPartMinor": 0,
+            "feePartMinor": 0,
+            "takeMinor": 0,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 1000
+          }
+        ],
+        "creatorsMinor": 1000,
+        "takeMinor": 0,
+        "feeShareMinor": 0,
+        "companyNetMinor": 0
+      }
+    },
+    {
+      "id": "P7",
+      "title": "月の明細を、今の決まり（10%・実費は会社）で",
+      "fn": "akiraSplit",
+      "input": {
+        "lines": [
+          {
+            "id": "l1",
+            "kind": "plan",
+            "amountMinor": 800,
+            "creatorOwnerId": null,
+            "takeBps": 10000,
+            "pspBearer": "company"
+          },
+          {
+            "id": "l3",
+            "kind": "agent_usage",
+            "amountMinor": 500,
+            "creatorOwnerId": "creator-1",
+            "takeBps": 1000,
+            "pspBearer": "company"
+          }
+        ],
+        "offsetMinor": 0,
+        "collectMinor": 1300,
+        "feeMinor": 47
+      },
+      "expect": {
+        "totalMinor": 1300,
+        "offsetMinor": 0,
+        "collectMinor": 1300,
+        "feeMinor": 47,
+        "rows": [
+          {
+            "id": "l1",
+            "amountMinor": 800,
+            "cardPartMinor": 800,
+            "feePartMinor": 29,
+            "takeMinor": 800,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 0
+          },
+          {
+            "id": "l3",
+            "amountMinor": 500,
+            "cardPartMinor": 500,
+            "feePartMinor": 18,
+            "takeMinor": 50,
+            "feeShareMinor": 0,
+            "creatorNetMinor": 450
+          }
+        ],
+        "creatorsMinor": 450,
+        "takeMinor": 850,
+        "feeShareMinor": 0,
+        "companyNetMinor": 803
+      }
+    },
+    {
+      "id": "O1",
+      "title": "残高 12,345・締めの時点 10,000。実費は受け取る人",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 12345,
+        "balanceAtCutoffMinor": 10000,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 10000,
+        "costShareMinor": 475,
+        "netMinor": 9525,
+        "estimatedCostMinor": 475
+      }
+    },
+    {
+      "id": "O2",
+      "title": "同じで、実費は会社",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 12345,
+        "balanceAtCutoffMinor": 10000,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "company"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 10000,
+        "costShareMinor": 0,
+        "netMinor": 10000,
+        "estimatedCostMinor": 475
+      }
+    },
+    {
+      "id": "O3",
+      "title": "最低額に届かない。繰り越す",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 2999,
+        "balanceAtCutoffMinor": 2999,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "carry",
+        "amountMinor": 0,
+        "costShareMinor": 0,
+        "netMinor": 0
+      }
+    },
+    {
+      "id": "O4",
+      "title": "締めの後に相殺で使った。今の残高まで",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 4000,
+        "balanceAtCutoffMinor": 10000,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 4000,
+        "costShareMinor": 460,
+        "netMinor": 3540,
+        "estimatedCostMinor": 460
+      }
+    },
+    {
+      "id": "O5",
+      "title": "残高が負。払わない",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": -36,
+        "balanceAtCutoffMinor": 500,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "carry",
+        "amountMinor": 0,
+        "costShareMinor": 0,
+        "netMinor": 0
+      }
+    },
+    {
+      "id": "O6",
+      "title": "率の分は切り捨てる（分担は、実費を超えない）",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 3999,
+        "balanceAtCutoffMinor": 3999,
+        "minMinor": 3000,
+        "fixedCostMinor": 450,
+        "costBps": 25,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 3999,
+        "costShareMinor": 459,
+        "netMinor": 3540,
+        "estimatedCostMinor": 459
+      }
+    },
+    {
+      "id": "O7",
+      "title": "銀行振込。振込手数料の実額が、まだ設定に無い（0 円）。分担は 0",
+      "fn": "akiraPayoutPlan",
+      "input": {
+        "balanceNowMinor": 5000,
+        "balanceAtCutoffMinor": 5000,
+        "minMinor": 3000,
+        "fixedCostMinor": 0,
+        "costBps": 0,
+        "bearer": "payee"
+      },
+      "expect": {
+        "action": "pay",
+        "amountMinor": 5000,
+        "costShareMinor": 0,
+        "netMinor": 5000,
+        "estimatedCostMinor": 0
+      }
+    },
+    {
+      "id": "B1",
+      "title": "売値 3000000 円（2026-12-06 の率）",
+      "fn": "akiraBrokerFee",
+      "input": {
+        "priceMinor": 3000000,
+        "bps": 300,
+        "minMinor": 5000
+      },
+      "expect": 90000
+    },
+    {
+      "id": "B2",
+      "title": "売値 100000 円（2026-12-06 の率）",
+      "fn": "akiraBrokerFee",
+      "input": {
+        "priceMinor": 100000,
+        "bps": 300,
+        "minMinor": 5000
+      },
+      "expect": 5000
+    },
+    {
+      "id": "B3",
+      "title": "売値 166667 円（2026-12-06 の率）",
+      "fn": "akiraBrokerFee",
+      "input": {
+        "priceMinor": 166667,
+        "bps": 300,
+        "minMinor": 5000
+      },
+      "expect": 5000
+    },
+    {
+      "id": "B4",
+      "title": "売値 3000000 円・手付 600000 円・売り手が払う（2026-12-11 の率）",
+      "fn": "akiraBrokerFeeTiered",
+      "input": {
+        "priceMinor": 3000000,
+        "tiers": [
+          {
+            "upToMinor": null,
+            "bps": 1600
+          }
+        ],
+        "minMinor": 5000
+      },
+      "expect": 480000
+    },
+    {
+      "id": "B5",
+      "title": "売値 30000 円（最低額）",
+      "fn": "akiraBrokerFeeTiered",
+      "input": {
+        "priceMinor": 30000,
+        "tiers": [
+          {
+            "upToMinor": null,
+            "bps": 1600
+          }
+        ],
+        "minMinor": 5000
+      },
+      "expect": 5000
+    },
+    {
+      "id": "B6",
+      "title": "手数料 480000 円を銀行振込で受ける（1.5%）の実費",
+      "fn": "akiraTestFee",
+      "input": {
+        "collectMinor": 480000,
+        "bps": 150
+      },
+      "expect": 7200
+    },
+    {
+      "id": "B7",
+      "title": "手数料 480000 円をカードで受ける（3.6%）の実費",
+      "fn": "akiraTestFee",
+      "input": {
+        "collectMinor": 480000,
+        "bps": 360
+      },
+      "expect": 17280
+    }
+  ]
+}

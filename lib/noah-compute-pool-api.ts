@@ -1,6 +1,6 @@
 import { NoahAgentError, noahUploadId } from './noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
-import type { PoolConfig } from './noah-compute-pool-config.ts';
+import { poolAdmits, type PoolConfig } from './noah-compute-pool-config.ts';
 import {
   POOL_DEVICE_KINDS,
   POOL_HOST_CONSENT,
@@ -16,7 +16,7 @@ import {
 
 // HTTP surface of the shared compute pool: /api/noah/shared-compute/pool
 // - a signed-in person: status, join/leave with a device, request work, gifts, tank
-// - a joined device (id + one-time token): claim, heartbeat, release, complete
+// - a joined device (id + one-time token): status, claim, heartbeat, release, complete
 // The existing "shared compute" delegation setting governs both: pausing or denying it in
 // "登録情報と任せる範囲" stops new assignments and new requests here as well.
 
@@ -133,6 +133,13 @@ export function createComputePoolApi(deps: {
   return async (request: Request) => {
     try {
       const clock = deps.now ?? Date.now;
+      if (request.method === 'GET' && new URL(request.url).searchParams.get('view') === 'summary') {
+        const { config } = deps;
+        if (!store || !config?.accepting) return respond({ open: false });
+        const { owner } = await account(request);
+        if (!poolAdmits(config, owner)) return respond({ open: false });
+        return respond({ open: true, ...(await store.summary(owner, clock())) });
+      }
       if (!store)
         return respond(
           { open: false, error: 'みんなの計算は準備中です。' },
@@ -176,6 +183,7 @@ export function createComputePoolApi(deps: {
 
       // ---- a joined device ----
       if (
+        action === 'status' ||
         action === 'claim' ||
         action === 'heartbeat' ||
         action === 'release' ||
@@ -186,6 +194,10 @@ export function createComputePoolApi(deps: {
           noahUploadId(input.deviceToken),
         );
         const base = ['action', 'deviceId', 'deviceToken'];
+        if (action === 'status') {
+          keys(input, base);
+          return respond(await store.deviceStatus(device, now));
+        }
         if (action === 'claim') {
           keys(input, [...base, 'max', 'workloads']);
           const max = input.max ?? 1;

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業の 1 コマ：キャラクターの土台 4 つ（見本）</title>
+<style>
+  body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; color: #141414; background: #FFFFFF; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; font-size: 14px; line-height: 1.6; max-width: 640px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; max-width: 760px; }
+  figure { margin: 0; padding: 12px; border: 3px solid #141414; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  figcaption { font-size: 13px; font-weight: 700; text-align: center; }
+  svg.base { width: 96px; height: 112px; }
+</style>
+</head>
+<body>
+<h1>作業の 1 コマ：キャラクターの土台 4 つ</h1>
+<p>かたちの種類（人・ロボット・動物・物）ごとに 1 つ。色は <code>--c</code>（分野の色。<code>lib/noah-agent-character.ts</code> の <code>NOAH_CHARACTER_COLORS</code> の <code>hex</code>）で塗る。線は黒（#141414）、太さは 4。目・口・足は 4 つとも同じ位置に置く（コマの中で、腕と持ち物を同じ座標で足せるようにするため）。</p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- 物：取っ手のついた丸い体 -->
+    <symbol id="panel-base-object" viewBox="0 0 120 140">
+      <path d="M38 52 C30 10, 90 10, 82 52" fill="none" stroke="#141414" stroke-width="13" stroke-linecap="round"/>
+      <path d="M38 52 C30 10, 90 10, 82 52" fill="none" style="stroke: var(--c)" stroke-width="6" stroke-linecap="round"/>
+      <ellipse cx="60" cy="88" rx="44" ry="40" style="fill: var(--c)" stroke="#141414" stroke-width="4"/>
+      <path d="M28 78 C30 66, 40 58, 50 56" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+      <use href="#panel-face"/>
+    </symbol>
+    <!-- ロボット：四角い頭とアンテナ -->
+    <symbol id="panel-base-robot" viewBox="0 0 120 140">
+      <path d="M60 30 L60 14" fill="none" stroke="#141414" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="60" cy="11" r="6" style="fill: var(--c)" stroke="#141414" stroke-width="4"/>
+      <rect x="18" y="30" width="84" height="96" rx="18" style="fill: var(--c)" stroke="#141414" stroke-width="4"/>
+      <rect x="28" y="66" width="64" height="48" rx="12" fill="#FFFFFF" stroke="#141414" stroke-width="4"/>
+      <path d="M6 82 L18 82 M102 82 L114 82" fill="none" stroke="#141414" stroke-width="4" stroke-linecap="round"/>
+      <use href="#panel-face"/>
+    </symbol>
+    <!-- 動物：たれ耳と、片目のぶち（相棒と同じ動物・予約の動物に見えない形にする） -->
+    <symbol id="panel-base-animal" viewBox="0 0 120 140">
+      <path d="M26 58 C2 56, 0 106, 20 110 C34 102, 36 76, 26 58 Z" style="fill: var(--c)" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M94 58 C118 56, 120 106, 100 110 C86 102, 84 76, 94 58 Z" style="fill: var(--c)" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+      <ellipse cx="60" cy="88" rx="42" ry="40" fill="#FFFFFF" stroke="#141414" stroke-width="4"/>
+      <ellipse cx="74" cy="85" rx="14" ry="13" style="fill: var(--c)"/>
+      <ellipse cx="60" cy="97" rx="5" ry="3.5" fill="#141414"/>
+      <use href="#panel-face"/>
+    </symbol>
+    <!-- 人：丸い頭と、分野の色の服 -->
+    <symbol id="panel-base-human" viewBox="0 0 120 140">
+      <path d="M26 126 C26 92, 94 92, 94 126 Z" style="fill: var(--c)" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="60" cy="80" r="36" fill="#FFFFFF" stroke="#141414" stroke-width="4"/>
+      <path d="M25 74 C28 40, 92 40, 95 74 C80 60, 44 58, 25 74 Z" fill="#141414"/>
+    <use href="#panel-face"/>
+    </symbol>
+    <!-- 顔と足（4 つで共通） -->
+    <symbol id="panel-face" viewBox="0 0 120 140">
+      <circle cx="46" cy="86" r="6" fill="#141414"/><circle cx="74" cy="86" r="6" fill="#141414"/>
+      <circle cx="48" cy="84" r="2" fill="#FFFFFF"/><circle cx="76" cy="84" r="2" fill="#FFFFFF"/>
+      <ellipse cx="34" cy="99" rx="6" ry="4" fill="#FFB3AD"/><ellipse cx="86" cy="99" rx="6" ry="4" fill="#FFB3AD"/>
+      <path d="M52 102 Q60 110 68 102" fill="none" stroke="#141414" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 126 L44 138 M74 126 L76 138" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="row">
+  <figure style="--c:#E5372D"><svg class="base" viewBox="0 0 120 140" role="img" aria-label="物の土台。暮らしの色"><use href="#panel-base-object"/></svg><figcaption>物 × 暮らし（赤）</figcaption></figure>
+  <figure style="--c:#1E63D6"><svg class="base" viewBox="0 0 120 140" role="img" aria-label="ロボットの土台。開発の色"><use href="#panel-base-robot"/></svg><figcaption>ロボット × 開発（青）</figcaption></figure>
+  <figure style="--c:#F6C400"><svg class="base" viewBox="0 0 120 140" role="img" aria-label="動物の土台。お金の色"><use href="#panel-base-animal"/></svg><figcaption>動物 × お金（黄色）</figcaption></figure>
+  <figure style="--c:#17B3A8"><svg class="base" viewBox="0 0 120 140" role="img" aria-label="人の土台。調べ物の色"><use href="#panel-base-human"/></svg><figcaption>人 × 調べ物（青緑）</figcaption></figure>
+</div>
+</body>
+</html>
