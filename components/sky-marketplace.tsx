@@ -31,7 +31,9 @@ import {
 } from '@/lib/sky-tool-compatibility';
 import SkyToolCard from '@/components/sky-tool-card';
 import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
-import { groupNoahAgentPackages } from '@/lib/noah-agent-package-view';
+import { groupNoahAgentPackages, isNoahAgentPackage } from '@/lib/noah-agent-package-view';
+import { noahManagementHref } from '@/lib/noah-management-routes';
+import dynamic from 'next/dynamic';
 import SkyToolOverview from '@/components/sky-tool-overview';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import WorkspaceShell from '@/components/workspace-shell';
@@ -49,6 +51,9 @@ import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
 import { CommerceNavigation, MarketplacePurchase, commerceAmount, usePublicCommerceOffers } from '@/components/sky-commerce';
 import { includedRockstarServicePackageKeys } from '@/lib/rockstar-service-package-access';
+
+// 「自分のページに載せる」（task 233）。Agent の詳細を開いた時だけ読む。
+const NoahLinkPagePin = dynamic(() => import('./noah-link-page-editor').then(module => module.NoahLinkPagePin), { ssr: false });
 
 type RegistryItem = {
   packageKey: string;
@@ -256,7 +261,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         actionNote="料金・利用条件と、この端末で使えるかを確認できます。"
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
-        intro={<>{back}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
+        intro={<>{back}{isNoahAgentPackage(manifest) && <NoahLinkPagePin packageKey={packageKey} settingsHref={`${noahManagementHref('cloud', 'profile')}#profile-sharing-title`} />}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
         uses={[{ name: '成果の合格条件', description: manifest.verification.successCondition }]}
         steps={['料金と実行環境を確認する', '利用権や購入条件を確認する', '対応する接続先で使う']}
         safety={['実行前に、このPackageが使用する権限と実行先を確認してください。']}

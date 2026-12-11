@@ -3,6 +3,7 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
+import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
 import * as operationLabels from '../../../lib/noah-operation-labels.ts';
@@ -223,6 +224,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/eve-personal-build') return evePersonalBuild;
+      if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');

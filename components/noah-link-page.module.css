@@ -1,0 +1,269 @@
+/*
+ * リンクのページ（components/noah-link-page.tsx）。スマホが先。幅は最大 560 px で中央に置く。
+ * 色は、Noah の外枠（components/noah-service-shell.module.css の .shell と [data-theme="dark"]）が決めている --os- の値と同じ。新しい色は足さない。
+ * 表示モードを選んでいない人は、端末の明るさの設定に合わせる。Noah で選んだ人は、その選びに合わせる（data-theme）。
+ */
+.screen {
+  --os-bg: #fff;
+  --os-panel: #fff;
+  --os-raised: #fff8f1;
+  --os-line: #e8e5ee;
+  --os-text: #202024;
+  --os-muted: #71717a;
+  --os-accent: #a14206;
+  --os-accent-ink: #fff;
+  --link-page-radius: 16px;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: max(32px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: var(--os-bg);
+  color: var(--os-text);
+  font: 15px/1.55 var(--os-font);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  .screen:not([data-theme='light']) {
+    --os-bg: #080808;
+    --os-panel: #171719;
+    --os-raised: #242427;
+    --os-line: #3b3b41;
+    --os-text: #f4f4f5;
+    --os-muted: #b6b6c0;
+    --os-accent: #ffb779;
+    --os-accent-ink: #171719;
+    color-scheme: dark;
+  }
+}
+.screen[data-theme='dark'] {
+  --os-bg: #080808;
+  --os-panel: #171719;
+  --os-raised: #242427;
+  --os-line: #3b3b41;
+  --os-text: #f4f4f5;
+  --os-muted: #b6b6c0;
+  --os-accent: #ffb779;
+  --os-accent-ink: #171719;
+  color-scheme: dark;
+}
+.screen *,
+.screen *::before,
+.screen *::after { box-sizing: border-box; }
+
+.column {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--os-raised);
+  border: 1px solid var(--os-line);
+  flex-shrink: 0;
+}
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.identity h1 {
+  margin: 16px 0 0;
+  max-width: 100%;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+.handle {
+  margin: 2px 0 0;
+  max-width: 100%;
+  color: var(--os-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.bio {
+  margin: 12px 0 0;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.section { min-width: 0; }
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.list > li { min-width: 0; }
+
+.agent,
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--os-line);
+  border-radius: var(--link-page-radius);
+  background: var(--os-panel);
+  color: var(--os-text);
+  text-decoration: none;
+  transition: background-color var(--os-motion-duration) ease, border-color var(--os-motion-duration) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.agent:hover,
+.link:hover { background: var(--os-raised); opacity: 1; }
+.agent:active,
+.link:active { background: var(--os-raised); }
+.agent:focus-visible,
+.link:focus-visible,
+.footer a:focus-visible {
+  outline: 2px solid var(--os-focus);
+  outline-offset: 2px;
+}
+
+.agent {
+  min-height: 72px;
+  padding: 8px 12px 8px 8px;
+}
+.agentArt {
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--os-raised);
+}
+.agentText,
+.linkText {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.agentText strong,
+.linkText strong {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agentText span,
+.linkText span {
+  color: var(--os-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.use {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--os-accent);
+  color: var(--os-accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.link {
+  min-height: 56px;
+  padding: 8px 14px 8px 10px;
+}
+.monogram {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--os-accent);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.linkIcon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--os-raised);
+  color: var(--os-text);
+}
+.outward {
+  flex: 0 0 auto;
+  color: var(--os-muted);
+}
+[dir='rtl'] .outward { transform: scaleX(-1); }
+
+.empty {
+  margin: 0;
+  text-align: center;
+  color: var(--os-muted);
+  font-size: 14px;
+}
+
+/* app/globals.css の footer（上の線・白い地・横の余白）を、この頁では使わない。 */
+.footer {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  padding: 4px 0 0;
+  border: 0;
+  background: none;
+}
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--os-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.footer a:hover { color: var(--os-text); background: var(--os-raised); opacity: 1; }
+.footer img { border-radius: 5px; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (min-width: 720px) {
+  .screen { padding-top: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent,
+  .link { transition: none; }
+}

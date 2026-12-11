@@ -2,6 +2,7 @@
 -- Eve learning gate draft: consents (purpose 'specialist-training'), decisions (eligible or not, no text), batches.
 -- これは移行（migration）ではない。移行には入れていない。drizzle/ と drizzle-main/ に置かない。置くと、次の公開で本番の D1 に当たる（AGENTS.md §8）。
 -- 本番の D1 に当てるのは、本人の許可の後（AGENTS.md §6）。
+-- 2026-12-11（task 248）: 同じ定義の移行を drizzle/0072_eve_learning_gate.sql に置いた（本番には当てていない）。2 つが同じ事は tests/eve-learning-store.test.mjs が確かめる。
 -- 試験は、この file をメモリの SQLite に 2 回流して使う（tests/eve-learning-gate.test.mjs）。2 回流しても定義が変わらないよう、全部 IF NOT EXISTS。
 -- 本文は D1 に入れない。持つのは hash と、R2 の置き場の鍵だけ（設計書 3.4）。
 
