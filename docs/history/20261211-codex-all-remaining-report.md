@@ -2,6 +2,8 @@
 
 [作業票 272](../../codex/tasks/272-codex-all-remaining-20261211.md) §4 に沿った進捗。着手時に取得した `origin/main` は [`3005d43f52a940ee298def77b87aa28de94463ab`](https://github.com/iceiceice999/rock/commit/3005d43f52a940ee298def77b87aa28de94463ab)。
 
+途中保存時に再取得した `origin/main` は [`a52c2bf3fe45a656542b2034329fe43cce0e122c`](https://github.com/iceiceice999/rock/commit/a52c2bf3fe45a656542b2034329fe43cce0e122c)。この報告と作業中の実装は表のブランチ・PR に保存してある。
+
 関連する記録は [avokado プロジェクト](https://app.notion.com/p/3f8237ac1870809793bdc6eab424c87d)、[参照元と設計正本](https://app.notion.com/p/402237ac187081a99408c008cbd143e1)、[関連する Noah の本番作業](https://app.notion.com/p/41f237ac187081e098cac7b8a17e24f7)、[12 月 11 日の日報](https://app.notion.com/p/432237ac187081c197ace6db1863f626)。作業票 272 に対応する単独の Notion ページは見つからなかった。
 
 ## 各行の状態
@@ -11,19 +13,19 @@
 | A | 本番 D1 適用ルール | 済み（ほかの会話） | [#267](https://github.com/iceiceice999/rock/pull/267) · `92318fdc7` | main の履歴と `AGENTS.md` §6 を照合。PR の試験結果を確認中 |
 | B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293)・[#298](https://github.com/iceiceice999/rock/pull/298) | Luna Max が作業 1・2 を提出。対象試験 7 件・25 件、型・lint・地図、390 px・1280 px を確認。#298 は用途例とピンが両方ある時の表示の修正を依頼。両 PR は未マージ |
 | C | Noah 改善 1 | 済み（ほかの会話） | [#288](https://github.com/iceiceice999/rock/pull/288) · `565f7cc77` | main の履歴を照合。PR の試験結果を確認中 |
-| D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。手順 §3.2 に従って既存 PR を保全 |
-| E | Noah 改善 3 | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/task-272-e-20261211) | Luna Max が検索の実装を退避。作業票 252 の試験と画面の確認を継続 |
-| F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql` |
-| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) | Luna Max が作業票 234 と 0077 の候補を提出。鍵ごとの永続的な回数制限、失効操作、写真付き入力の読み込み上限と共有待ちの扱いを見直し中 |
+| D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。現在の main で変更対象 151 件成功 |
+| E | Noah 改善 3 | 一部 | [#301](https://github.com/iceiceice999/rock/pull/301) · `1df235a91` | 検索、構造化データ、読み込みの遅延を実装。対象 68 件成功。ローカル本番応答の再計測、画面確認、CI が残る |
+| F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql`。現在の main で対象 54 件成功 |
+| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) · `afe3f36b8` | 0077、受け取り箱、共有、永続的な回数制限と鍵失効を実装。受け取り箱と SNS 31 件、DB と履歴 16 件成功。CI の `release:check` で応答証拠が不一致。再計測とブラウザ受入が残る |
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
-| K | Agent 市場と関係者の照合 | 待機 | — | 作業票 272 §6.1 と市場引き継ぎの手順 8・9 |
-| L | 今日の分 | 一部 | [`0d8356363`](https://github.com/iceiceice999/rock/commit/0d835636332f4a99e65db40d12e9390e4c24fefc) | 動画リンク、章、順番表と保存の計算を push。対象 6 件成功。画面、再生、入口一覧、応答の再測定が残る |
+| K | Agent 市場と関係者の照合 | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-market-related-parties-20261211) · `8b9c74ad4` | 本人・支払手段・端末の照合の計算を保存。試験 2 件と地図の検査が成功。市場の実処理、提供元で確認済みの識別子、開閉の初期値が残る。現行の支払手段取得にはカードのフィンガープリントがない |
+| L | 今日の分 | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/task-272-l-20261211) · `0e47c2f7c` | 動画、章、順番、保存、画面とタイマーを実装。対象 14 件、型・対象 lint・地図、Chrome の 390 px・1280 px、再訪時の保存、再生とタイマーを確認。本番モードの応答再計測、全体検査、記録、PR が残る |
 | M | 奥の入口の小修正 | 一部 | [#297](https://github.com/iceiceice999/rock/pull/297) · `e5ef6b7f5` | 申請不要の 6 件を実装。対象 92 件、Chrome の 390 px・1280 px、GitHub の `verify` と CodeQL が成功。既存履歴の SPIDER 検出で未マージ |
-| N | 作業の 1 コマ | 一部 | [#299](https://github.com/iceiceice999/rock/pull/299) · `d81ab22bf` | 対象 34 件、型・対象 lint・地図を確認。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。動きを減らす設定の実機確認と PR 添付、GitHub の全体検査が残る |
-| O | Chrome 上の呼び出し | 待機 | — | 作業票 270 |
-| P | iPhone 上の呼び出し | 待機 | — | 作業票 271 |
+| N | 作業の 1 コマ | 一部 | [#299](https://github.com/iceiceice999/rock/pull/299) · `22290a695` | 対象 34 件、型・対象 lint・地図、GitHub の `verify` と CodeQL が成功。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。動きを減らす設定の実機確認と PR 添付が残る。SPIDER 検出で未マージ |
+| O | Chrome 上の呼び出し | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-in-place-chrome-20261211) · `23c678e4b` | TS の状態遷移と受付対象の自サイト判定を保存。対象 4 件と地図の検査が成功。拡張の組み込み、プライバシー、Chrome での試験が残る |
+| P | iPhone 上の呼び出し | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-in-place-iphone-20261211) · `429f6280d` | O と揃えた Swift の状態遷移と Live Activity 用の 4 KiB 制限を `swiftc` で検証。Control Widget、音声、G に接続する共有、Xcode での app ビルドと simulator の試験が残る |
 | Q | 探して無い時に作る | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-make-on-miss-20261211) · `cd930b056`・`b8e931ae1` | 作業票 273 と 4 種類の案内の計算を push。対象 4 件と地図の検査が成功。検索画面・既存の作成と実行へのつなぎ、操作前の副作用の検証が残る |
 | R | 負の読み取りとつなぎ | 待機 | [#250](https://github.com/iceiceice999/rock/pull/250) · `75dc829f7`（計算の部品） | 作業票 176 の §1–8 と 177 のつなぎを照合し、残りを実装 |
 | S | X のいいね係 | 待機 | — | 作業票 230 |
@@ -42,6 +44,13 @@
 - Mac の空きは事前確認時点で 3.1 GiB。T・U の重みのサイズは Hugging Face CLI の `--dry-run` で測った。学習やモデル変換に必要な領域は別途必要。
 - Mac の空きは作業中に 138 MiB まで減り、CSS ファイルの編集が一度失敗した。この作業で作った Vite キャッシュを片付け、空き約 1 GiB の状態で当該ファイルを更新し、表示を再検証した。
 - [#297 の SPIDER 検査](https://github.com/iceiceice999/rock/actions/runs/48753341951/job/149874388558) は 94 件を検出。メタデータにある 25 コミットはいずれも main `a52c2bf3fe45a656542b2034329fe43cce0e122c` の祖先で、3 本の Akira 試験に集中している。Luna Max が試験用の値と確認できる範囲を照合中。値自体は記録に載せない。
+
+## 再開時の順序
+
+1. 最新 main と各 PR の先頭を確認し、B・E・G・L のレビューと証拠を揃える。E と G は対象ビルドのローカル本番応答を実測して記録を更新する。
+2. SPIDER の検出と照合結果を確認し、通常の検査が通った PR から手順 §4 の依存順に反映する。#297 と #299 の GitHub `verify` と CodeQL は成功済み。
+3. G を受け入れてから H・I・J の順で接続し、表の K〜U2 を再開する。T・U は指定されたモデルを展開して実測できる環境を使う。
+4. V の履歴を更新し、全行の受入後に作業票 §9 の D1、Sites、`noah:prod:check` を実施する。
 
 ## 本番の記録
 
