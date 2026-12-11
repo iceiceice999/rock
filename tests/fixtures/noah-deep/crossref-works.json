@@ -1,0 +1,84 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "total-results": 1966763,
+    "items": [
+      {
+        "DOI": "10.1163/ej.9789004154773.i-1199.387",
+        "title": [
+          "Chapter Fifty-One. Economic factors in the declining birth rate"
+        ],
+        "author": [
+          {
+            "given": "Naohiro",
+            "family": "Yashiro",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2008,
+              1,
+              1
+            ]
+          ]
+        },
+        "container-title": [
+          "The Demographic Challenge: A Handbook about Japan"
+        ],
+        "type": "book-chapter",
+        "URL": "https://doi.org/10.1163/ej.9789004154773.i-1199.387",
+        "publisher": "BRILL"
+      },
+      {
+        "DOI": "10.1037/11440-012",
+        "title": [
+          "The declining birth rate."
+        ],
+        "author": [
+          {
+            "given": "T. Lynn",
+            "family": "Smith",
+            "sequence": "first",
+            "affiliation": [],
+            "role": [
+              {
+                "vocabulary": "crossref",
+                "role": "author"
+              }
+            ]
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              null
+            ]
+          ]
+        },
+        "container-title": [
+          "Population analysis."
+        ],
+        "type": "book-chapter",
+        "URL": "https://doi.org/10.1037/11440-012",
+        "publisher": "McGraw-Hill Book Company"
+      }
+    ],
+    "items-per-page": 2,
+    "query": {
+      "start-index": 0,
+      "search-terms": null
+    }
+  }
+}
