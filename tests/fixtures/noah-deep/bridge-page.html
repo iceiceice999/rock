@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Nöah 奥の入口（試験用の作り物）</title>
+</head>
+<body>
+<p>拡張の橋（deep-bridge.js）を確かめるための、作り物の頁です。受けた知らせを window.__got に入れるだけです。</p>
+<script>
+  // 頁の path から種類を決め、読み込みの時に ready を送る。橋が後から入った時のために、最初の extension を受けた時にも、もう 1 回送る。
+  window.__got = [];
+  const kind = location.pathname.startsWith('/noah/pain') ? 'pain' : 'deep';
+  let again = true;
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || event.origin !== location.origin) return;
+    const data = event.data;
+    if (!data || data.noah !== 'bridge/1' || data.type === 'ready' || data.type === 'ask') return;
+    window.__got.push(data);
+    if (data.type === 'extension' && again) {
+      again = false;
+      window.postMessage({ noah: 'bridge/1', type: 'ready', kind }, location.origin);
+    }
+  });
+  window.postMessage({ noah: 'bridge/1', type: 'ready', kind }, location.origin);
+</script>
+</body>
+</html>

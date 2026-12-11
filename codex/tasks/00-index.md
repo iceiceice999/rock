@@ -195,7 +195,7 @@
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 ✅ コンテストの案内を本人メニューからEveの末尾へ移動（mainへ直接反映）。 |
 | 176 | [176-noah-need-signals.md](176-noah-need-signals.md) | Noah が負を細かく読んで道を出し、無ければ Eve が作る。モデルの配り方・端末の保存・15 の入口の読み込み・設定とホームの画面・Eve に頼む API・毎日の作る順をつなぐ | 🔶 計算の部品と試験 47 本は済み（Claude、2026-12-08〜09。`lib/noah-need-*.ts`・`lib/eve-need-*.ts`、[PR #248](https://github.com/iceiceice999/rock/pull/248)）。画面と接続は未着手（Codex） |
-| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表と、過去で試す: 道に足りない「役割 × 分野」のマスだけを Eve が作る。設計図を本人の端末で過去の負に当て、困る前に届くきっかけを選ぶ（設計は [spec-177](../../docs/noah/spec-177-pain-table-and-replay.md)） | 🔶 計算の部品と試験 8 本は [PR #250](https://github.com/iceiceice999/rock/pull/250)（未マージ）。つなぎは未着手 |
+| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表（役割 × 分野の空のマスだけを Eve が作る）と、過去で試す（設計図を本人の過去の負に当てて合わせる）のつなぎ。頼みに足りない役割を足す・毎日の作る順をマスにする・端末で合わせ直す・表の画面 | ✅ 計算の部品と試験 8 本（Claude、2026-12-10。`lib/eve-need-cells.ts`・`lib/eve-need-replay.ts`、[PR #250](https://github.com/iceiceice999/rock/pull/250)）。つなぎは未着手（Codex。176 と一緒に） |
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | ✅ 検証版 `aed92ed53` の[全体検査](https://github.com/iceiceice999/rock/actions/runs/47540643299)合格。main統合・公開待ち |
 
@@ -279,6 +279,9 @@
 | 241 | [241-eve-cooling-first-test.md](241-eve-cooling-first-test.md) | 冷える道の最初の試し: 規約を読む部品で、0.5B ＋ 段の差分が、今の部品のモデル（3B）に届くかを、部品自身の確かめで測る（研究用。本番にはつながない） | 未着手 |
 | 245 | [245-eve-step-price-shelf.md](245-eve-step-price-shelf.md) | Eve のモデルの棚: 工程 1 件の値段の計算と、掲載の段を入れた選ぶ順（通信も保存もしない計算。設定は全部が既定で閉） | ✅ [PR #263](https://github.com/iceiceice999/rock/pull/263)（試験 19 件）。影の計算のつなぎ込みは、条件を満たす場所が無く未着手 |
 | 246 | [246-eve-learning-gate.md](246-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | ✅ [PR #264](https://github.com/iceiceice999/rock/pull/264)（試験 31 件）。同意の画面・保存・学習の実行は未着手 |
+| 260 | [260-noah-deep-bridge.md](260-noah-deep-bridge.md) | 奥の入口: 気になった文から、検索に出ない正規の場所（国会の議事録・法令・論文）の元の資料を、本人の端末が直接たずねて並べる。場所の一覧 16、その場で出す接続口 5、拡張の右クリック「Nöah で奥を見る」と「これ不便」。言葉は Noah のサーバーを通らない。判定しない | ✅ PR #258（式・画面・拡張・試験。本番への公開と、本物の Chrome での拡張の確かめは、まだ） |
+| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の次の段: 申請が済んだ場所（国会図書館サーチ・CiNii・J-STAGE・e-Stat）を、その場で出す。Android の共有から入る。6 つの言語。「今きいていそうな物」の道に足す。拡張の一周の確かめ。mii の声。**1 は、本人の申請の後** | 未着手 |
+| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分: 本人が貼った動画の URL を、棚に分け、今日やる分（初めは 15 分）に組み、公式の再生の枠で続けて流す。動画は保存しない。端末の中だけ | 未着手 |
 | 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | 🔶 [PR #268](https://github.com/iceiceice999/rock/pull/268)（未マージ。migration 0072。[履歴](../../docs/history/20261211-model-shelf.md)） |
 | 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | 🔶 [PR #270](https://github.com/iceiceice999/rock/pull/270)（未マージ。migration 0072 を #268 の後に 0073 へ付け替える。[履歴](../../docs/history/20261211-model-shelf.md)） |
 | 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286 |

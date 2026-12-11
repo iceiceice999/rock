@@ -1,0 +1,84 @@
+/* 奥の入口（task 260）。共通の形は noah-unified.module.css（page・back・heading・groups・task・actions・primary・secondary・error）を使い、
+   ここは欄・言葉の札・場所の枠・資料・深さの段だけ。色は var(--noah-theme-…)。押す所は 44px 以上、横にはみ出さない。 */
+.lead { margin: 0 0 8px; color: var(--noah-theme-muted, #82748f); line-height: 1.8; overflow-wrap: anywhere; }
+.small { margin: 6px 0 0; color: var(--noah-theme-muted, #82748f); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.h2 { margin: 0 0 6px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.h2:focus-visible { outline: 2px solid var(--noah-theme-info, #7628df); outline-offset: 4px; border-radius: 4px; }
+.h3 { margin: 16px 0 8px; font-size: 14px; }
+.label { font-weight: 650; }
+.form { display: grid; gap: 8px; min-width: 0; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field textarea, .addField input, .copyText { box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #493756); font: inherit; font-size: 16px; line-height: 1.7; }
+.field textarea { min-height: 112px; resize: vertical; }
+.addField input { min-height: 44px; }
+.copyText { margin-top: 6px; font-size: 13px; resize: vertical; }
+.field textarea:focus-visible, .addField input:focus-visible, .copyText:focus-visible { outline: 2px solid var(--noah-theme-info, #7628df); outline-offset: 2px; }
+
+/* 探す言葉の札 */
+.chips { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.chips li { min-width: 0; max-width: 100%; }
+.chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; min-width: 44px; padding: 8px 14px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 999px; background: transparent; color: var(--noah-theme-text, #493756); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.chip span { min-width: 0; }
+.chip[data-picked='true'] { border-color: var(--noah-theme-info, #7628df); background: var(--noah-theme-raised, #f6f1fb); font-weight: 650; }
+.chip:focus-visible { outline: 2px solid var(--noah-theme-info, #7628df); outline-offset: 2px; }
+.chipMark { color: var(--noah-theme-muted, #82748f); font-weight: 400; }
+.add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 16px; min-width: 0; }
+.addField { display: grid; gap: 6px; flex: 1 1 200px; min-width: 0; }
+
+/* 場所の枠 */
+.summary { margin: 0 0 10px; font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
+.summary:empty { display: none; }
+.places { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.place { display: grid; gap: 4px; min-width: 0; padding: 14px; border: 1px solid var(--noah-theme-line, #e4dfeb); border-radius: 12px; background: var(--noah-theme-raised, #f6f1fb); }
+.place[data-state='found'] { border-color: var(--noah-theme-info, #7628df); }
+.placeHead { display: grid; gap: 2px; min-width: 0; }
+.kind { justify-self: start; padding: 1px 8px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 999px; color: var(--noah-theme-muted, #82748f); font-size: 11px; line-height: 1.6; }
+.placeName { margin: 2px 0 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.holder { margin: 0; color: var(--noah-theme-muted, #82748f); font-size: 12px; overflow-wrap: anywhere; }
+.holds { margin: 2px 0 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.status { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--noah-theme-info, #7628df); font-size: 14px; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
+.status[data-state='failed'], .status[data-state='needs-terms'], .status[data-state='empty'] { color: var(--noah-theme-text, #493756); font-weight: 500; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: deep-pulse 1s ease-in-out infinite alternate; }
+@keyframes deep-pulse { from { opacity: 0.25; } to { opacity: 1; } }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.tag { padding: 2px 8px; border-radius: 6px; background: var(--noah-theme-panel, #fff); border: 1px solid var(--noah-theme-line, #d9d0e4); font-size: 12px; line-height: 1.6; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; min-width: 0; }
+.outLink { box-sizing: border-box; display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 14px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 10px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-link, #7628df) !important; line-height: 1.5; overflow-wrap: anywhere; justify-self: start; }
+.row .outLink { margin-top: 0; }
+.outLink:focus-visible { outline: 2px solid var(--noah-theme-info, #7628df); outline-offset: 2px; }
+.url { margin: 0; font-size: 13px; overflow-wrap: anywhere; word-break: break-all; }
+
+/* 資料 */
+.records { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; min-width: 0; }
+.record { display: grid; gap: 4px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--noah-theme-panel, #fff); border: 1px solid var(--noah-theme-line, #e4dfeb); animation: deep-arrive 0.2s ease-out; }
+@keyframes deep-arrive { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.recordTitle { display: flex !important; align-items: center; min-height: 44px; color: var(--noah-theme-link, #7628df) !important; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; text-decoration: underline !important; text-underline-offset: 3px; }
+.meta { margin: 0; font-size: 13px; color: var(--noah-theme-text, #493756); overflow-wrap: anywhere; }
+.excerpt { margin: 2px 0 0; padding-left: 10px; border-left: 2px solid var(--noah-theme-line, #d9d0e4); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.tagLine { margin: 4px 0 0; color: var(--noah-theme-muted, #82748f); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.done { display: block; margin-top: 4px; font-size: 13px; font-weight: 650; }
+.copyFail { display: grid; gap: 4px; min-width: 0; margin-top: 6px; }
+
+/* 深さの段（Noah が届く段だけ目立たせる） */
+.ladder { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.ladder li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; border-radius: 8px; color: var(--noah-theme-muted, #82748f); font-size: 13px; line-height: 1.6; }
+.ladder li[data-noah='reach'] { background: var(--noah-theme-raised, #f6f1fb); border: 1px solid var(--noah-theme-info, #7628df); color: var(--noah-theme-text, #493756); }
+.depth { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; font-size: 12px; }
+.ladder li[data-noah='reach'] .depth { background: var(--noah-theme-info, #7628df); border-color: var(--noah-theme-info, #7628df); color: var(--noah-theme-panel, #fff); }
+.ladderText { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+
+.rules { display: grid; gap: 8px; margin: 8px 0 0; }
+.rules div { display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--noah-theme-line, #ece6f2); }
+.rules dt { font-weight: 650; font-size: 13px; }
+.rules dd { margin: 0; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+
+@media (min-width: 720px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 480px) {
+  .rules div { grid-template-columns: minmax(0, 1fr); }
+  .place { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot, .record { animation: none; }
+}

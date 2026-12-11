@@ -9,6 +9,8 @@ type StorageArea = {
 };
 /** ブラウザが付ける送り主。url と frameId はブラウザが決めるので、ページは偽れない。 */
 export type MessageSender = { tab?: { id?: number }; url?: string; id?: string; frameId?: number };
+/** 右クリックの項目が押された時に、ブラウザが渡す物のうち、ここで使う所。 */
+export type ContextMenuInfo = { menuItemId: string | number; selectionText?: string };
 type ChromeApi = {
   storage: {
     local: StorageArea;
@@ -24,12 +26,20 @@ type ChromeApi = {
     openOptionsPage(): Promise<void>;
     getManifest(): { version: string; optional_permissions?: string[] };
     reload(): void;
+    /** 入れた時・更新した時。Safari や試験の作り物には無い事があるので、無くても動くように使う。 */
+    onInstalled?: { addListener(listener: () => void): void };
+    lastError?: { message?: string };
+  };
+  /** 右クリックの項目（manifest の permissions の contextMenus）。無い所（試験の作り物など）でも動くように使う。 */
+  contextMenus?: {
+    create(details: { id: string; title: string; contexts: string[] }, callback?: () => void): void;
+    onClicked: { addListener(listener: (info: ContextMenuInfo, tab?: { id?: number }) => void): void };
   };
   tabs: {
-    query(query: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<{ id?: number; url?: string }[]>;
+    query(query: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<{ id?: number; url?: string; title?: string }[]>;
     create(details: { url: string; active: boolean }): Promise<{ id?: number }>;
     remove(tabId: number): Promise<void>;
-    get(tabId: number): Promise<{ id?: number; url?: string }>;
+    get(tabId: number): Promise<{ id?: number; url?: string; title?: string }>;
     sendMessage(tabId: number, message: unknown): Promise<unknown>;
   };
   action: { setBadgeText(details: { text: string }): Promise<void>; setBadgeBackgroundColor(details: { color: string }): Promise<void> };

@@ -3,9 +3,11 @@ import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, NOAH_PAIN_DRAFT_KEY, NOAH_PAIN_DRAFT_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffPut, noahHandoffTake } from '@/lib/noah-handoff';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
@@ -42,6 +44,43 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer, locale === 'ja' ? { region: 'jp', language: 'ja' } : {}) : null), [asked, answer, cards, locale]);
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
   const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
+  const router = useRouter();
+  const readyAgain = useRef(false);
+
+  // 渡し（task 260）: 拡張の「これ不便」などから渡された文は、欄に入れるだけ（自動では道を出さない）。
+  // sessionStorage の渡しは読むと消えるので、開発の時の 2 回目の effect では何も無い。その時は欄を空に戻さない。
+  // 1 回目の時計は片付けられて読まず、2 回目（本番では 1 回目）だけが読む。
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      let storage: Storage | null = null;
+      try { storage = window.sessionStorage; } catch { storage = null; }
+      const got = noahHandoffTake(storage, 'pain', Date.now());
+      if (got) setText(got.slice(0, EVE_PAIN_MAX_CHARS));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // 拡張の橋との知らせ。同じ窓・同じ origin の、形の合う物だけを受ける。
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
+      const message = noahBridgeMessage(event.data);
+      if (message?.type === 'handoff' && message.kind === 'pain') setText(message.text.slice(0, EVE_PAIN_MAX_CHARS));
+      // 橋が頁より後に入った時は、最初の ready を聞き逃している。初めて extension を受けた時だけ、ready を 1 回送り直す。
+      else if (message?.type === 'extension' && !readyAgain.current) { readyAgain.current = true; window.postMessage({ noah: NOAH_BRIDGE_TAG, type: 'ready', kind: 'pain' }, window.location.origin); }
+    };
+    window.addEventListener('message', onMessage);
+    window.postMessage({ noah: NOAH_BRIDGE_TAG, type: 'ready', kind: 'pain' }, window.location.origin);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  /** 困りごとの文を、渡し（sessionStorage）に置いて、奥の入口へ移る（URL には文を載せない）。 */
+  function toDeep() {
+    let storage: Storage | null = null;
+    try { storage = window.sessionStorage; } catch { storage = null; }
+    noahHandoffPut(storage, 'deep', asked, Date.now());
+    router.push('/noah/deep');
+  }
 
   // 検索が 0 件の画面（components/noah-search-empty.tsx）から渡された言葉を、開いた時に 1 回だけ入力欄に入れ、読んだら消す。URL には載せない。
   // 読んで消すのは、開いた時のすぐ。入力欄に入れるのは、その後（描き始めの 1 回目はサーバーと同じ空の欄にするため）。
@@ -201,6 +240,9 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
           <h3>ほかの候補</h3>
           <ul>{others.map(({ card }) => <li key={evePainCardKey(card)}><button type="button" className={own.otherButton} onClick={() => choose(evePainCardKey(card))}>{card.pain}</button></li>)}</ul>
         </div>}
+        <div className={styles.actions}>
+          <button type="button" className={styles.secondary} onClick={toDeep}><NoahText text={"検索に出ない所から探す"} /></button>
+        </div>
       </section>}
 
       <section className={styles.task} aria-labelledby="pain-list">

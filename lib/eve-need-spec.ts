@@ -107,6 +107,9 @@ const BUILD: Readonly<Record<NoahCardRole, (domain: string) => string>> = Object
   act: () => '申し込み・送信・支払いの画面を開いて、本人が押すのを待つ',
 });
 
+/** 部品 1 つの説明（役割と分野から）。負の周期表（lib/eve-need-cells.ts）が、Eve に作る部品を渡す時に使う。 */
+export const eveNeedPartBrief = (role: NoahCardRole, domainLabel: string) => BUILD[role](domainLabel || 'この負');
+
 /** 係の名前に使う、種類の名詞。 */
 const KIND_NOUN: Readonly<Record<NoahPainKind, string>> = Object.freeze({
   time: '手間', money: '出費', forget: '抜け・もれ', unknown: 'わからない事', decide: '迷い', find: '探す手間', worry: '不安', body: '体の負担', people: '人づきあいの負担',

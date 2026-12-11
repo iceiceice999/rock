@@ -114,3 +114,11 @@ main.connection-popup { padding: 0; }
 
 .connection-popup .agent-power-status { margin: 10px 12px 0; }
 .connection-popup #connected-agents { display: block; width: calc(100% - 24px); margin: 0 12px 12px; }
+
+/* このページから Nöah へ（奥を見る・これ不便。task 260）。欄は input[type=text] と同じ形。 */
+.connection-handoff { padding: 0 12px 12px; }
+.connection-handoff .card { margin-top: 0; }
+.connection-handoff label.field { margin: 12px 0 8px; }
+textarea { font: inherit; width: 100%; min-height: 64px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
+textarea:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+#noah-pain-send { width: 100%; }
