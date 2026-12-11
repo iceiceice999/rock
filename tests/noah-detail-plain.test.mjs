@@ -45,13 +45,15 @@ void test('画面: 道具のある Agent は、接続 → 押した後の事 →
   const body = text(await renderNoahExplanationFixture('chain'));
   const at = (needle) => { const index = body.indexOf(needle); assert.ok(index >= 0, needle); return index; };
   // 道具の並びは工程の段の順（clean → check と、並行の summarize）。ここでは「こんな事を頼めます」と「使い方」の間にある事だけを見る。
-  // 614a4eda から、上の「こんな用途に使えます」にも道具の名前が出る。「こんな事を頼めます」より後ろで最初に出る位置を見る。
+  // 「こんな事を頼めます」より後ろで最初に出る位置を見る。
   const asked = at('こんな事を頼めます');
   for (const tool of ['check csv', 'clean csv', 'summarize notes']) {
     const index = body.indexOf(tool, asked);
     assert.ok(index > asked && index < at('使い方'), tool);
   }
-  const order = ['接続', '押すと、すぐにつながります。', 'こんな用途に使えます', '詳細', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', 'この Agent でできる事', 'Agentの詳細', '安全のために',
+  // 仕様書 251 の 3.3（2026-12-11、同じ一覧は 1 回だけ）: 「こんな用途に使えます」が「こんな事を頼めます」と同じ道具を並べるだけの時は出さない。
+  assert.doesNotMatch(body, /こんな用途に使えます/);
+  const order = ['接続', '押すと、すぐにつながります。', '詳細', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', 'この Agent でできる事', 'Agentの詳細', '安全のために',
     '入力は agent.example.test へ送られます。Noah が送るのは、あなたが入力した内容だけです。', 'Noah が作った物ではありません（提供: UI fixture）。', 'つないだ後も、いつでもやめられます。'];
   // 前の物より後ろで、順に見つかる事（同じ文が先に出ていても、その後ろから探す）。
   order.reduce((previous, needle) => { const index = body.indexOf(needle, previous + 1); assert.ok(index > previous, `${needle} の位置`); return index; }, -1);

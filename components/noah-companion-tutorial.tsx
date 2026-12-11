@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { noahCharacter, type NoahCompanion } from '@/lib/noah-companion';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import NoahCompanionPortrait from './noah-companion-portrait';
 import styles from './noah-companion-tutorial.module.css';
 
@@ -22,8 +23,11 @@ export default function NoahCompanionTutorial() {
   const [attempt, setAttempt] = useState(0);
   const current = useRef({ generation: 0, locked: false });
   const title = useRef<HTMLHeadingElement>(null);
+  // 相棒（本人の物）は、保存先ができてから読む。登録なしで読むと 401 になり「読み込めませんでした」を出してしまう（docs/noah/spec-251-first-result.md の 2.3）。
+  const browserReady = useNoahBrowserReady();
 
   useEffect(() => {
+    if (!browserReady) return;
     const state = current.current;
     const controller = new AbortController();
     async function read() {
@@ -52,7 +56,7 @@ export default function NoahCompanionTutorial() {
       controller.abort();
       document.removeEventListener('visibilitychange', read);
     };
-  }, [attempt]);
+  }, [attempt, browserReady]);
 
   useEffect(() => { if (revealed) title.current?.focus(); }, [revealed]);
 

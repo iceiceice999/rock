@@ -1,0 +1,121 @@
+// 仕様書 251 の 1 章の画面: 一覧に言葉を渡す・小さな Agent のカード・動画の日本語の題・「紹介」の札・スマホの 1 枚ずつの並び。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { screen } from './fixtures/noah/screen.mjs';
+import { noahWishCastDirectory } from '../lib/noah-wish-cast-directory.ts';
+import { noahAssignedPinVideoLabels, withNoahAssignedPinVideo } from '../lib/noah-assigned-pin-videos.ts';
+
+const instants = noahWishCastDirectory().map(entry => entry.card);
+const [videoId, videoLabel] = [...noahAssignedPinVideoLabels].find(([, label]) => label.titleJa);
+const video = withNoahAssignedPinVideo({ id: 'family-video', feedbackId: videoId, name: 'Dream Agent', summary: 'Dreams', provider: 'maker', host: null, users: 0,
+  oneTap: true, topic: 'life', shape: 0, savedIn: [] });
+const introduced = { id: 'project-intro', feedbackId: 'project-intro', name: 'Found Agent', summary: 'Found on GitHub', provider: 'maker', host: 'github.com', users: 0,
+  oneTap: false, topic: 'work', shape: 1, savedIn: [], external: true, introduced: true, sources: [] };
+const plainCard = { id: 'family-plain', name: 'Plain Agent', summary: 'Plain', provider: 'maker', host: 'plain.example', users: 0, oneTap: true, topic: 'work', shape: 1, savedIn: [] };
+
+function home({ items, locale = 'ja', matchMedia, props = {}, nextCursor = null }) {
+  const ui = screen({
+    locale,
+    matchMedia,
+    modules: {
+      './noah-home-signals': {
+        NoahHomeSignals: () => ({ type: 'i', props: {}, key: null }),
+        noahSearchSettled: () => {},
+      },
+    },
+    fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/profile/companion') return { body: { ownerScope: null, available: false } };
+      return { body: { items, nextCursor, total: items.length + (nextCursor ? 20 : 0), ownerScope: null } };
+    },
+  });
+  const page = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, ...props });
+  return { ui, page };
+}
+const discover = ui => ui.calls.filter(call => call.url.startsWith('/api/noah/discover?')).map(call => new URL(call.url, 'https://noah.test').searchParams);
+
+void test('一覧の API に、今の言葉をいつも渡す（続きの頁も同じ言葉）', async () => {
+  for (const locale of ['ja', 'en', 'ar']) {
+    const { ui, page } = home({ items: [plainCard], locale, nextCursor: '20.' + 'a'.repeat(64) });
+    await page.flush();
+    const calls = discover(ui);
+    assert.ok(calls.length >= 1);
+    assert.ok(calls.every(params => params.get('lang') === locale), locale);
+  }
+});
+
+void test('小さな Agent のカード: 押すと /noah?helper=<id>。表紙は顔。「登録なし・その場で答えます」。保存と「表示しない」は出さない', async () => {
+  const { page } = home({ items: [...instants.slice(0, 2), plainCard] });
+  await page.flush();
+  const pin = page.find('li').find(node => node.props['data-agent-pin-id'] === instants[0].id);
+  assert.ok(pin, 'the instant card is in the grid');
+  assert.equal(pin.props['data-noah-instant'], '');
+  const [link] = page.nodes(pin).filter(node => node.type === 'a');
+  assert.equal(link.props.href, `/noah?helper=${instants[0].instant}`);
+  assert.match(page.text(pin), /登録なし・その場で答えます/);
+  assert.equal(page.nodes(pin).filter(node => node.type === 'button' || node.type === 'details').length, 0);
+  // 表紙の絵は、小さな Agent の顔（NoahHelperPage と同じ部品）。
+  assert.equal(page.nodes(pin).filter(node => node.props?.['data-size'] === 'page').length, 1, 'the face is drawn when there is no cover');
+  // ふつうのカードには、今と同じく保存がある。
+  const plain = page.find('li').find(node => node.props['data-agent-pin-id'] === plainCard.id);
+  assert.ok(page.nodes(plain).some(node => node.type === 'details'));
+});
+
+void test('動画の日本語の題は、日本語の表示の時だけ、動画の上に重なる', async () => {
+  const ja = home({ items: [video, plainCard] });
+  await ja.page.flush();
+  const titled = ja.page.nodes().filter(node => node.props?.['data-title-ja'] !== undefined);
+  assert.equal(titled.length, 1);
+  assert.equal(ja.page.text(titled[0]), videoLabel.titleJa);
+  const en = home({ items: [video, plainCard], locale: 'en' });
+  await en.page.flush();
+  assert.equal(en.page.nodes().filter(node => node.props?.['data-title-ja'] !== undefined).length, 0);
+  assert.doesNotMatch(en.page.text(), new RegExp(videoLabel.titleJa));
+});
+
+void test('「紹介」の札は、紹介のカードだけに、説明の title 付きで出る', async () => {
+  const { page } = home({ items: [introduced, plainCard] });
+  await page.flush();
+  const marks = page.nodes().filter(node => node.props?.['data-noah-introduced'] !== undefined);
+  assert.equal(marks.length, 1);
+  assert.equal(page.text(marks[0]), '紹介のみ');
+  assert.equal(marks[0].props.title, 'Noah の中では、まだ頼めません。配布元で使えます。');
+  // ほかの言葉では、訳した札。
+  const en = home({ items: [introduced], locale: 'en' });
+  await en.page.flush();
+  const [mark] = en.page.nodes().filter(node => node.props?.['data-noah-introduced'] !== undefined);
+  assert.equal(en.page.text(mark), 'Listing only');
+  assert.equal(mark.props.title, 'You can’t use this inside Noah yet. You can use it where it is distributed.');
+});
+
+void test('スマホの 1 枚ずつの並び: 小さな Agent は小さな Agent の頁になり、同じ物が 2 回出ない', async () => {
+  const matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  // 並びは、近くの 5 枚だけを描く（components/noah-deck.tsx）。小さな Agent 1 枚とふつうの 2 枚で、全部が描かれる。
+  const { page } = home({ items: [plainCard, instants[0], { ...plainCard, id: 'family-plain-2', name: 'Plain Agent 2' }], matchMedia });
+  await page.flush();
+  const helpers = page.nodes().filter(node => node.props?.['data-noah-helper-page'] !== undefined).map(node => node.props['data-noah-helper-page']);
+  const swipes = page.nodes().filter(node => node.props?.['data-noah-swipe-card'] !== undefined).map(node => node.props['data-noah-swipe-card']);
+  assert.deepEqual(helpers, [instants[0].instant]);
+  assert.ok(!swipes.some(id => id.startsWith('noah-wish:')));
+  assert.deepEqual(swipes, ['family-plain', 'family-plain-2']);
+  // 一覧に小さな Agent が無い時は、今と同じく、2 枚ごとに小さな Agent の頁を入れる。
+  const old = home({ items: [plainCard, { ...plainCard, id: 'family-plain-2', name: 'Plain Agent 2' }], matchMedia });
+  await old.page.flush();
+  assert.ok(old.page.nodes().some(node => node.props?.['data-noah-helper-page'] !== undefined));
+});
+
+void test('スマホの格子の数え方は、「使い方」のカードを数えない。「使い方」は 2 列分。小さな Agent の絵はそろえる', () => {
+  const css = readFileSync(new URL('../components/noah-agent-pin.module.css', import.meta.url), 'utf8');
+  const mobile = css.slice(css.indexOf('.mobileVideoName { display: none; }'));
+  assert.match(mobile, /li:nth-child\(-n\+4 of :not\(\[data-noah-howto\]\)\) \.face\[data-noah-wide-cover\]/);
+  assert.match(mobile, /li:nth-child\(5 of :not\(\[data-noah-howto\]\)\):has\(\.face\[data-noah-wide-cover\]\) \{ grid-column: 1 \/ -1; \}/);
+  assert.match(mobile, /li:nth-child\(5 of :not\(\[data-noah-howto\]\)\) \.face\[data-noah-wide-cover\]/);
+  assert.doesNotMatch(css, /li:nth-child\(-n\+4\)|li:nth-child\(5\)/);
+  assert.match(mobile, /\.grid\[data-mobile-home-grid\] > li\[data-noah-howto\] \{ grid-column: 1 \/ -1; \}/);
+  assert.match(mobile, /\.grid\[data-mobile-home-grid\] > li\[data-noah-instant\] \.face > span:first-child \{ aspect-ratio: 4 \/ 5; \}/);
+  assert.match(mobile, /\.grid\[data-mobile-home-grid\] \.videoTitle\[data-title-ja\] \{ display: grid; \}/);
+  // 「使い方」の 2 列分は、スマホの格子だけ（PC の格子の決まりには無い）。
+  const desktop = css.slice(0, css.indexOf('.mobileVideoName { display: none; }'));
+  assert.doesNotMatch(desktop, /data-noah-howto/);
+});
