@@ -119,6 +119,6 @@ async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<
   const result = await response.json() as { id?: unknown; model?: unknown; instructions?: unknown } | null;
   const instructions = eveBuildInstructions(result?.instructions);
   const model = evePersonalBuildModel(plan, preferredModel);
-  if (!instructions || result?.model !== model || result.id !== id) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
+  if (!instructions || result?.model !== model || result?.id !== id) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
   return { model, instructions };
 }
