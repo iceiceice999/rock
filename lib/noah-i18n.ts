@@ -46,6 +46,9 @@ import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
 import { NOAH_SEARCH_EMPTY_MESSAGES } from './noah-i18n-search-empty.ts';
 import { NOAH_HOWTO_MESSAGES } from './noah-i18n-howto.ts';
 import { NOAH_HOME_SIGNALS_MESSAGES } from './noah-i18n-home-signals.ts';
+import { NOAH_HOME_FRONT_MESSAGES } from './noah-i18n-home-front.ts';
+import { NOAH_OPEN_FIRST_MESSAGES } from './noah-i18n-open-first.ts';
+import { NOAH_DETAIL_PLAIN_MESSAGES } from './noah-i18n-detail-plain.ts';
 import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 import { NOAH_INBOX_MESSAGES } from './noah-i18n-inbox.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
@@ -114,6 +117,9 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_SEARCH_EMPTY_MESSAGES,
   ...NOAH_HOWTO_MESSAGES,
   ...NOAH_HOME_SIGNALS_MESSAGES,
+  ...NOAH_HOME_FRONT_MESSAGES,
+  ...NOAH_OPEN_FIRST_MESSAGES,
+  ...NOAH_DETAIL_PLAIN_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,

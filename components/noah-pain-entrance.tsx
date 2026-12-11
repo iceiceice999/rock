@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, NOAH_PAIN_DRAFT_KEY, NOAH_PAIN_DRAFT_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { noahBrowserStarted } from '@/lib/noah-browser-start';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffPut, noahHandoffTake } from '@/lib/noah-handoff';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
@@ -30,6 +32,7 @@ const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
  */
 export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const { locale } = useNoahLocale();
+  const browserReady = useNoahBrowserReady();
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -147,6 +150,8 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
     if (!capability) return;
     setLedger({ kind: 'saving', text: '記録しています…' });
     try {
+      // 保存先ができてから送る（仕様書 251 の 2。門の外では待ちを解く人がいないので、門の中の時だけ待つ）。
+      if (!browserReady) await noahBrowserStarted();
       const profile = await fetch('/api/noah/profile', { headers: { Accept: 'application/json' } });
       const scope = profile.ok ? ((await profile.json()) as { ownerScope?: string | null }).ownerScope ?? null : null;
       if (!scope) { setLedger({ kind: 'error', text: '記録するには、Noah を開き直してから、もう一度押してください。' }); return; }
