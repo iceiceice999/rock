@@ -23,6 +23,21 @@ const mountEmpty = (props, options = {}) => {
 const helperLinks = (page) => page.find('a').filter((node) => node.props['data-noah-helper']);
 const eveLink = (page) => page.find('a').find((node) => node.props['data-noah-search-eve'] !== undefined);
 const painLink = (page) => page.find('a').find((node) => node.props['data-noah-search-pain'] !== undefined);
+const readyEvidence = (changes = {}) => ({
+  candidates: [{
+    id: 'pkg:verified-search',
+    evidence: {
+      parts: { usable: true },
+      jev: { kind: 'type-example', passed: true },
+      owner: { scope: 'current-owner' },
+      execution: { available: true, place: 'cloud' },
+      budget: { within: true, basis: 'free' },
+    },
+    neededConnections: [],
+    ...changes,
+  }],
+  connected: new Set(),
+});
 
 void test('a word that a small agent can answer shows that agent first, by the same reading as the wish entrance', () => {
   for (const [query, id, name] of [['献立', 'menu', 'こんだて'], ['割り勘', 'split', 'わりかん'], ['英語を勉強したい', 'cards', 'たんごカード']]) {
@@ -64,6 +79,39 @@ void test('a provider operation with no official endpoint offers private sharing
   assert.equal(eveLink(page), undefined);
   assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
   assert.equal(ui.calls.length, 0);
+});
+
+void test('ready and connect answers are actionable only after the person presses, without adding a request', async () => {
+  let readyIds = null;
+  const readyUi = screen();
+  const readyPage = readyUi.mount(`${FILE}#NoahSearchMakeOffer`, {
+    words: '合成の仕事', evidence: readyEvidence(), onReady: (ids) => { readyIds = [...ids]; },
+  });
+  assert.match(readyPage.text(), /すぐ使える/u);
+  assert.equal(readyUi.calls.length, 0);
+  await readyPage.click('この Agent を作る');
+  assert.deepEqual(readyIds, ['pkg:verified-search']);
+  assert.equal(readyUi.calls.length, 0);
+
+  let connectArgs = null;
+  const connectUi = screen();
+  const connectPage = connectUi.mount(`${FILE}#NoahSearchMakeOffer`, {
+    words: '連携が必要な仕事',
+    evidence: readyEvidence({ neededConnections: ['drive'] }),
+    onConnect: (id, connections) => { connectArgs = [id, [...connections]]; },
+  });
+  assert.match(connectPage.text(), /つないで作る/u);
+  assert.match(connectPage.text(), /drive/u);
+  assert.equal(connectUi.calls.length, 0);
+  await connectPage.click('必要な連携をつないで作る');
+  assert.deepEqual(connectArgs, ['pkg:verified-search', ['drive']]);
+  assert.equal(connectUi.calls.length, 0);
+});
+
+void test('valid evidence without the established post-click adapter stays fail-closed', () => {
+  const page = screen().mount(`${FILE}#NoahSearchMakeOffer`, { words: '候補', evidence: readyEvidence() });
+  assert.match(page.text(), /作るのに少し待つ/u);
+  assert.equal(page.find('button', 'この Agent を作る').length, 0);
 });
 
 void test('with no words (a filter alone gave 0), there is no small-agent section and no Eve button', () => {

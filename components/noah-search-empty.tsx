@@ -5,7 +5,7 @@ import { noahReadWish } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
-import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
+import { noahMakeSearchAnswer, NOAH_MAKE_SEARCH_BUILD, type NoahMakeOnMissAnswer, type NoahMakeOnMissInput } from '@/lib/noah-make-on-miss';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-pins.module.css';
 import unified from './noah-unified.module.css';
@@ -32,13 +32,48 @@ export function noahSearchHandOver(key: string, value: string) {
   try { window.sessionStorage.setItem(key, value); } catch { /* 渡せない時は、開いた先で書いてもらう。 */ }
 }
 
-export function NoahSearchMakeOffer({ words, compact = false }: { words: string; compact?: boolean }) {
+type NoahSearchMakeOfferProps = {
+  words: string;
+  compact?: boolean;
+  /** Only a server- or route-level adapter with all five proofs may supply this. */
+  evidence?: Pick<NoahMakeOnMissInput, 'candidates' | 'connected'>;
+  /** The existing Agent/package flow is deliberately injected after the person presses. */
+  onReady?: (candidateIds: readonly string[]) => void;
+  onConnect?: (candidateId: string, connections: readonly string[]) => void;
+};
+
+const waitBecauseUnavailable = (answer: NoahMakeOnMissAnswer, actionMissing: boolean): NoahMakeOnMissAnswer => {
+  if (!actionMissing) return answer;
+  return { kind: 'wait', ...NOAH_MAKE_SEARCH_BUILD };
+};
+
+export function NoahSearchMakeOffer({ words, compact = false, evidence, onReady, onConnect }: NoahSearchMakeOfferProps) {
   const { t, locale } = useNoahLocale();
-  const answer = noahMakeSearchAnswer(words);
+  const rawAnswer = noahMakeSearchAnswer(words, evidence);
+  const answer = rawAnswer && waitBecauseUnavailable(rawAnswer,
+    (rawAnswer.kind === 'ready' && !onReady) || (rawAnswer.kind === 'connect' && !onConnect));
   if (answer?.kind === 'unavailable') return <section className={own.makeOffer} data-noah-make-offer="unavailable">
     <h2 className={own.heading}>{t('できない')}</h2>
     <p>{t(answer.reason)}</p>
     <Link className={styles.recovery} href="/noah/inbox">{t(answer.alternative)}</Link>
+  </section>;
+  if (answer?.kind === 'ready') return <section className={own.makeOffer} data-noah-make-offer="ready">
+    <h2 className={own.heading}>{t('すぐ使える')}</h2>
+    <p>{t(answer.reason)}</p>
+    <p>{t('確認済みの型が {count} 件あります。', { count: answer.candidateIds.length })}</p>
+    <button type="button" className={compact ? styles.recovery : unified.primary} data-noah-search-make="ready"
+      onClick={() => onReady?.(answer.candidateIds)}>
+      {t('この Agent を作る')}
+    </button>
+  </section>;
+  if (answer?.kind === 'connect') return <section className={own.makeOffer} data-noah-make-offer="connect">
+    <h2 className={own.heading}>{t('つないで作る')}</h2>
+    <p>{t(answer.reason)}</p>
+    <p>{t('必要な連携: {connections}', { connections: answer.connections.join('、') })}</p>
+    <button type="button" className={compact ? styles.recovery : unified.primary} data-noah-search-make="connect"
+      onClick={() => onConnect?.(answer.candidateId, answer.connections)}>
+      {t('必要な連携をつないで作る')}
+    </button>
   </section>;
   if (answer?.kind !== 'wait') return null;
   return <section className={own.makeOffer} data-noah-make-offer="wait">
