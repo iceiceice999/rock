@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 287);
+  assert.equal(report.summary.tableCount, 301);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 210);
-  assert.equal(report.webSchema.migrationCount, 52);
+  assert.equal(report.webSchema.tableCount, 224);
+  assert.equal(report.webSchema.migrationCount, 53);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -82,7 +82,7 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_teikibin_plan_consents', 'noah_teikibin_corrections']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0071_noah_teikibin_consents.sql');
+  assert.equal(report.webSchema.latestMigration, '0072_noah_akira_market.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -90,7 +90,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 34],
-      ['sky', 139],
+      ['sky', 153],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],

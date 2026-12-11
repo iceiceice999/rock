@@ -38,6 +38,13 @@ async function setup(t, { tables = true } = {}) {
   t.after(() => sqlite.close());
   applySourceSandboxSchema(sqlite);
   if (tables) sqlite.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
+  else {
+    // The sandbox now applies migration 0072, which creates the Akira tables. A bare
+    // fixture removes only those tables so the hook still meets a database without them.
+    for (const { name } of sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'noah\\_akira\\_%' ESCAPE '\\'").all()) {
+      sqlite.exec(`DROP TABLE IF EXISTS "${name}"`);
+    }
+  }
   const hooks = {};
   const db = {
     sqlite,
