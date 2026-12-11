@@ -7,12 +7,12 @@ export const NOAH_ESIM_MESSAGES = {
     'Acceso al servicio ROCKSTAROS',
     'الوصول إلى خدمة ROCKSTAROS',
   ],
-  'RockstarOS利用用 SIM / eSIM': [
-    'SIM / eSIM for RockstarOS',
-    '用于 RockstarOS 的 SIM / eSIM',
-    'RockstarOS용 SIM / eSIM',
-    'SIM / eSIM para RockstarOS',
-    'شريحة SIM / eSIM لـ RockstarOS',
+  '続けて使うための eSIM': [
+    'eSIM for continued use',
+    '用于持续使用的 eSIM',
+    '계속 사용하기 위한 eSIM',
+    'eSIM para seguir usándolo',
+    'شريحة eSIM لمواصلة الاستخدام',
   ],
   '購入済みの方は、同じRockstar IDの{link}を開いてください。回線を追加した後も、そこで端末の状態と次の操作を確認できます。': [
     'If you have already purchased, open {link} for the same Rockstar ID. After adding the line, you can check the device status and next steps there.',

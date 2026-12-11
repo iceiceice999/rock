@@ -3,6 +3,8 @@ import { NoahText } from '@/components/noah-locale';
 import Link from 'next/link';
 import type { NoahStatsServerReport } from '@/lib/noah-stats-server';
 import { NOAH_OWNER_KIND_LABELS, type NoahOwnerKind, type NoahPublicStatsReport } from '@/lib/noah-stats';
+import type { NoahHomeSignalsReport } from '@/lib/noah-home-signals';
+import { NOAH_PIN_TOPIC_LABELS, type NoahPinTopic } from '@/lib/noah-pins';
 import pins from './noah-pins.module.css';
 import service from './noah-service.module.css';
 import styles from './noah-stats.module.css';
@@ -15,6 +17,45 @@ const REASONS: Record<string, string> = {
   not_checked: 'まだ握手していない', bulk: '量産の系列', not_responding: '応答なし', needs_payment: '支払いが要る', withdrawn: '取り下げ',
 };
 const jst = (at: number) => new Date(at + 9 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
+
+const percent = (value: number | null) => value === null ? '—' : `${Math.round(value * 100)}%`;
+
+/** ホームの数（直近 14 日。lib/noah-home-signals.ts）。審査者だけ。人を見分けない数と分野だけ。 */
+function NoahHomeSignalsSection({ report }: { report: NoahHomeSignalsReport }) {
+  const topics = (Object.keys(NOAH_PIN_TOPIC_LABELS) as NoahPinTopic[])
+    .map(topic => ({ topic, count: report.total.zeroTopics[topic] ?? 0 }))
+    .filter(row => row.count > 0).sort((a, b) => b.count - a.count);
+  return (
+    <section className={styles.section} aria-labelledby="stats-home-signals">
+      <h2 id="stats-home-signals"><NoahText text={'ホームの数（直近 14 日）'} /></h2>
+      <p><NoahText text={'ホームを開いた数と、カードを 1 枚でも押した数は、タブごとに 1 回だけ数えます。検索は、同じタブの同じ言葉を 1 回だけ数えます。入れた言葉は残さず、0 件だった検索の分野だけを残します。'} /></p>
+      <p className={styles.note}>
+        <NoahText text={'14 日の合計: ホームを開いた {open} · カードを押した {card}（{cardRate}） · 検索 {search} · 0 件 {zero}（{zeroRate}）'} values={{ open: n(report.total.homeOpen), card: n(report.total.homeCard), cardRate: percent(report.total.cardRate), search: n(report.total.search), zero: n(report.total.searchZero), zeroRate: percent(report.total.zeroRate) }} />
+      </p>
+      <div className={styles.scroll}>
+        <table className={styles.table}>
+          <caption><NoahText text={'日ごとの、ホームを開いた数・カードを押した数・検索の数・0 件の数'} /></caption>
+          <thead><tr><th scope="col"><NoahText text={'日付'} /></th><th scope="col"><NoahText text={'ホームを開いた'} /></th><th scope="col"><NoahText text={'カードを押した'} /></th><th scope="col"><NoahText text={'割合'} /></th><th scope="col"><NoahText text={'検索'} /></th><th scope="col"><NoahText text={'0 件'} /></th><th scope="col"><NoahText text={'割合'} /></th></tr></thead>
+          <tbody>{report.days.map(row => (
+            <tr key={row.date}><th scope="row">{row.date}</th><td>{n(row.homeOpen)}</td><td>{n(row.homeCard)}</td><td>{percent(row.cardRate)}</td><td>{n(row.search)}</td><td>{n(row.searchZero)}</td><td>{percent(row.zeroRate)}</td></tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <h3><NoahText text={'0 件だった検索の分野（14 日の合計）'} /></h3>
+      {topics.length ? (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <caption><NoahText text={'0 件だった検索の、分野ごとの件数'} /></caption>
+            <thead><tr><th scope="col"><NoahText text={'分野'} /></th><th scope="col"><NoahText text={'件数'} /></th></tr></thead>
+            <tbody>{topics.map(row => (
+              <tr key={row.topic}><th scope="row"><span className={`${styles.name} ${pins.tone}`} data-topic={row.topic}><span className={styles.swatch} aria-hidden="true" />{NOAH_PIN_TOPIC_LABELS[row.topic]}</span></th><td>{n(row.count)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : <p className={styles.note}><NoahText text={'直近 14 日に、0 件だった検索はありません。'} /></p>}
+    </section>
+  );
+}
 
 function NoahStatsOverview({ report }: { report: NoahPublicStatsReport }) {
   const { listed, usage } = report;
@@ -139,6 +180,8 @@ export default function NoahStatsReport({ report }: { report: NoahStatsServerRep
           </div>
         </section>
       )}
+
+      {report.homeSignals && <NoahHomeSignalsSection report={report.homeSignals} />}
 
       <NoahStatsSources report={report} />
 

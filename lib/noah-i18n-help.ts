@@ -193,7 +193,6 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     'Esta página explica cómo funciona Noah hoy. Comprueba el contrato y las condiciones de reembolso de cada artículo antes de comprar.',
     'تشرح هذه الصفحة كيف يعمل Noah اليوم. تحقق من شروط العقد والاسترداد لكل منتج قبل الشراء.',
   ],
-  'マーケットへ戻る': ['Back to marketplace', '返回市场', '마켓으로 돌아가기', 'Volver al marketplace', 'العودة إلى السوق'],
   'Agentの画面で「接続」を押します。利用権の確認が必要な場合は、Noah用eSIMで接続します。': [
     'Press “Connect” on the Agent screen. If access rights must be checked, connect using the Noah eSIM.',
     '在 Agent 页面点击“连接”。如果需要确认使用权，请通过 Noah eSIM 连接。',

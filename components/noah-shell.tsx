@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, Compass, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
@@ -44,6 +44,11 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   useEffect(() => {
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
+    // 最初の HTML の地の色（app/noah/layout.tsx の <style>）も、今の値に合わせる。Noah を離れたら印を外す（spec-250 の 4.1）。
+    const root = document.documentElement;
+    if (!root) return;
+    root.dataset.noahAppearance = appearance;
+    return () => { delete root.dataset.noahAppearance; };
   }, [appearance]);
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
@@ -113,6 +118,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
           ))}
         </>}
+        <Link href="/noah/help" prefetch={false} aria-current={pathname === '/noah/help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -137,11 +143,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>
-        {view === 'discover'
-          ? <Link href={base} onClick={goHome} aria-current="page"><Compass size={21} aria-hidden="true"/><span>{t('探す')}</span></Link>
-          : <Link href={base} onClick={goHome}><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>}
+        {/* 下の 3 つは「ホーム／検索／保存」（spec-250 の決めた事 4）。この帯はホームにだけ出るので、ホームはいつも今いる所。 */}
+        <Link href={base} onClick={goHome} aria-current="page"><Home size={21} aria-hidden="true"/><span>{t('ホーム')}</span></Link>
         <button type="button" onClick={() => requestNoahGlobalSearch()}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
-        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存済み')}</span></Link>
+        <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存')}</span></Link>
       </nav>}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>

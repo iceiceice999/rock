@@ -249,7 +249,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
       if (onClose && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
         event.preventDefault(); onClose();
       }
-    }}>タイムラインへ戻る</Link>;
+    }}>ホームへ戻る</Link>;
     if (initialPackageState === 'pending') return <NoahLoading label="利用条件を確認しています…" variant="page" />;
     if (activeSelection) {
       const { manifest, packageKey, manifestSha256 } = activeSelection;
@@ -305,7 +305,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
     <>
       <div className={styles.page}>
         <nav className={styles.breadcrumb} aria-label="現在位置">
-          <Link href="/noah"><ArrowLeft size={14} /> Noahに戻る</Link>
+          <Link href="/noah"><ArrowLeft size={14} /> ホームへ戻る</Link>
           <span>/</span>
           <strong>マーケット</strong>
         </nav>

@@ -88,6 +88,8 @@ void test('public account menu omits home and separate discovery or timeline des
     ['コミュニティ','/noah/community'],
     ['ブログ','/noah/blog'],
     ['Eve','/noah/engineering?eveStart=new'],
+    // 「使い方」は、操作の設定のすぐ上（spec-250 の 4.3）。
+    ['使い方','/noah/help'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
@@ -157,10 +159,10 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
     const editorial = ['/noah/community', '/noah/blog'];
     const destinations = base === '/noah/public'
-      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, `${base}/preferences`]
+      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, '/noah/help', `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering?eveStart=new', `${base}/preferences`]
-        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, `${base}/preferences`];
+        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/help', `${base}/preferences`]
+        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/help', `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
     assert.equal(usageLinks.length, 1, pathname + search);
@@ -190,7 +192,9 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
-      assert.deepEqual(actions.map(node => shell.text(node)), ['探す', '検索', '保存済み']);
+      // 下の 3 つは「ホーム／検索／保存」（spec-250 の決めた事 4。前は「探す／検索／保存済み」）。ホームの帯なので、ホームはいつも今いる所。
+      assert.deepEqual(actions.map(node => shell.text(node)), ['ホーム', '検索', '保存']);
+      assert.equal(actions[0].props['aria-current'], 'page');
       assert.equal(actions[0].props.href, '/noah');
       assert.equal(actions[2].props.href, '/noah/manage/cloud?tab=boards&view=saved');
       assert.equal(actions[1].type, 'button');

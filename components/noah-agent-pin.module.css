@@ -131,9 +131,11 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
   .grid[data-mobile-home-grid] .face[data-shape='0'] > span:first-child { aspect-ratio: 2 / 3; }
   .grid[data-mobile-home-grid] .face[data-shape='1'] > span:first-child { aspect-ratio: 4 / 5; }
   .grid[data-mobile-home-grid] .face[data-shape='2'] > span:first-child { aspect-ratio: 9 / 16; }
-  .grid[data-mobile-home-grid] > li:nth-child(-n+4) .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 9 / 16; }
-  .grid[data-mobile-home-grid] > li:nth-child(5):has(.face[data-noah-wide-cover]) { grid-column: 1 / -1; }
-  .grid[data-mobile-home-grid] > li:nth-child(5) .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 1; }
+  /* 初めての人に見せる「使い方」のカード（li[data-noah-howto]）は、2 列分の 1 段にし、下の「何枚目」の数え方には入れない。 */
+  .grid[data-mobile-home-grid] > li[data-noah-howto] { grid-column: 1 / -1; }
+  .grid[data-mobile-home-grid] > li:nth-child(-n+4 of :not([data-noah-howto])) .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 9 / 16; }
+  .grid[data-mobile-home-grid] > li:nth-child(5 of :not([data-noah-howto])):has(.face[data-noah-wide-cover]) { grid-column: 1 / -1; }
+  .grid[data-mobile-home-grid] > li:nth-child(5 of :not([data-noah-howto])) .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 1; }
   .grid[data-mobile-home-grid] :is(.name, .wideCoverName, .mobileVideoName) {
     display: block;
     min-height: 44px;

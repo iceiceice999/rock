@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { NOAH_PIN_RANK } from '@/lib/noah-pins';
 import type {
   AgentFeedbackSummary,
   AgentFeedbackPage,
@@ -107,16 +108,18 @@ export function NoahAgentSignals({
       setBusy(false);
     }
   }
+  // 人数・王冠・コメントの数は、利用が 5 人から出す（仕様書 250 の 2.3。人数は「これも使われています」と同じ NOAH_PIN_RANK.minPeople）。
+  // 少ない間と、まだ読み込んでいない間は、数を出さない（「—」も出さない）。押す所と、本人が王冠を付けているかの見た目は残す。
+  const counted = !!summary && summary.users >= NOAH_PIN_RANK.minPeople;
+  const count = (value: number) => counted ? <strong>{value.toLocaleString('ja-JP')}</strong> : null;
   return (
     <div className={`${styles.signalsWrap} ${compact ? styles.compactSignals : ''}`}>
       <div className={styles.signals}>
-        <span title={t("Noahで実行完了を確認できたアカウント数。同じアカウントは1人として集計。")}>
+        {counted && <span title={t("Noahで実行完了を確認できたアカウント数。同じアカウントは1人として集計。")}>
           <Users size={16} />
-          <strong>
-            {summary ? summary.users.toLocaleString('ja-JP') : '—'}
-          </strong>
+          {count(summary.users)}
           <span>{t("人が利用")}</span>
-        </span>
+        </span>}
         <button
           aria-label={
             summary?.crowned ? t("王冠の評価を取り消す") : t("王冠で評価する")
@@ -126,16 +129,12 @@ export function NoahAgentSignals({
           onClick={() => void crown()}
         >
           <Crown size={18} />
-          <strong>
-            {summary ? summary.crowns.toLocaleString('ja-JP') : '—'}
-          </strong>
+          {summary && count(summary.crowns)}
           <span>{t("王冠")}</span>
         </button>
-        <Link href={detailHref} aria-label={`${t("コメント")} ${summary ? summary.comments.toLocaleString('ja-JP') : "—"}`} onClick={onComments ? event=>{event.preventDefault();onComments();} : undefined}>
+        <Link href={detailHref} aria-label={counted ? `${t("コメント")} ${summary.comments.toLocaleString('ja-JP')}` : t("コメント")} onClick={onComments ? event=>{event.preventDefault();onComments();} : undefined}>
           <MessageCircle size={16} />
-          <strong>
-            {summary ? summary.comments.toLocaleString('ja-JP') : '—'}
-          </strong>
+          {summary && count(summary.comments)}
           <span>{t("コメント")}</span>
         </Link>
       </div>
