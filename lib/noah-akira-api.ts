@@ -18,6 +18,7 @@ import { createNoahAkiraPayout } from './noah-akira-payout.ts';
 import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
+import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import {
@@ -102,11 +103,15 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   // 売り場は、titleOpen と marketOpen の両方が真で、設定が正しく、表がある時だけ開く（task 222 の最初の行）。
   const marketConfigured = () => rules.titleOpen && marketRules.marketOpen && !marketRules.invalid;
   let marketSheet: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null = null;
+  const partyReader = createNoahMarketPartyReader(deps.db, deps.flags.realm);
   const title = createNoahAkiraTitle(store, {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined,
     sheet: marketConfigured() ? (agentRef) => (marketSheet ? marketSheet(agentRef) : Promise.resolve(null)) : null,
+    partyReader,
   });
-  const market = createNoahTitleMarket(store, title, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null });
+  const market = createNoahTitleMarket(store, title, {
+    db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,
+  });
   marketSheet = async (agentRef) => ((await market.ready()) ? market.sheet(agentRef) : null);
   const marketOpen = async () => marketConfigured() && (await market.ready());
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });

@@ -37,9 +37,9 @@ void test('missing rules and flags preserve closed feature defaults', () => {
   assert.equal(rules.payoutMinMinor, 3_000);
   assert.equal(rules.brokerFeeBps, 1600);
   assert.equal(rules.bankFromMinor, 50_000);
-  assert.equal(rules.payoutOpen, false);
-  assert.equal(rules.creditOpen, false);
-  assert.equal(rules.titleOpen, false);
+  assert.equal(rules.payoutOpen, true);
+  assert.equal(rules.creditOpen, true);
+  assert.equal(rules.titleOpen, true);
   assert.equal(rules.instantRail, 'akira_test');
   assert.deepEqual(parseAkiraFlags({}), { open: false, realm: 'test', merchant: null });
   assert.equal(parseAkiraFlags({ SKY_PAYMENTS_MODE: 'live' }).realm, 'test');

@@ -55,8 +55,8 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   graceDays: 14,
   // 問 6（2026-12-06）
   retryDays: Object.freeze([3, 7]),
-  // 払い出しを開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける
-  payoutOpen: false,
+  // 2026-12-11 K: 関係者印を加えた後、払い出しを開ける。market/care は別設定で閉じたまま。
+  payoutOpen: true,
   // 問 3（2026-12-06）
   payoutMinMinor: 3_000,
   // 問 3（2026-12-06）。受け取る人が持つのは、外の実費だけ。Noah の払い出しの手数料は 0（product-baseline の RQ15）
@@ -87,10 +87,10 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   payerTerms: 'akira-payer-1',
   // 2026-12-05 の決定（まずテスト台帳で）。stripe_card にするのは task 219 と、本番の前の紙の後
   instantRail: 'akira_test',
-  // 問 9（2026-12-06）で「入れる」と決めた。開けるのは、本番の前の紙（task 218）の 4 段目。本人が開ける
-  creditOpen: false,
-  // 質問表の Q35 の答えと、本人の「はい」の後
-  titleOpen: false,
+  // 2026-12-11 K: 取り込みの入口を開ける。集金の道は akira_test のまま。
+  creditOpen: true,
+  // 2026-12-11 K: 名義の売り買いを開ける。買い手本人確認は未実装のため市場は別に閉じる。
+  titleOpen: true,
 });
 
 export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({

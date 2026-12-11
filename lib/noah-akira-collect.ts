@@ -48,7 +48,10 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     if (!me.payerRef) return false;
     const setup = await stripe.readSetup(sessionId);
     if (!setup.complete || setup.customer !== me.payerRef || !setup.methodRef || !setup.label) return false;
-    return store.setMethod(ownerId, { payerRef: me.payerRef, methodRef: setup.methodRef, label: setup.label, terms: rules.payerTerms });
+    return store.setMethod(ownerId, {
+      payerRef: me.payerRef, methodRef: setup.methodRef, paymentMark: setup.paymentMark,
+      label: setup.label, terms: rules.payerTerms,
+    });
   }
 
   // ---------------------------------------------------------------------------

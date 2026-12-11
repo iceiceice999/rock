@@ -4,6 +4,7 @@
  * ここで数字として持つのは、1 頁の数・1 回の人数などの上限だけ（AKIRA_LIMITS）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -112,6 +113,7 @@ const ACTIVE_STATEMENT = "state IN ('open', 'collecting', 'past_due') AND cause 
 const NOT_INSTANT = "COALESCE(json_extract(detail, '$.instant'), 0) = 0";
 const USAGE_KINDS = new Set<AkiraLineKind>(['cloud_usage', 'agent_usage']);
 const CREATOR_KINDS = new Set<AkiraLineKind>(['purchase', 'agent_usage']);
+const OPAQUE_MARK = /^[0-9a-f]{64}$/u;
 
 const BALANCE_SQL = `SELECT COALESCE(SUM(delta), 0) FROM (
   SELECT m.amount_minor AS delta FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id = m.entry_id
@@ -409,13 +411,29 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       if (!check.ok) return { ok: false as const, reason: check.reason };
     }
     const id = uuid();
+    const lineInsert = stmt(
+      `INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref,
+        title_trade_id, take_bps, psp_bearer, detail, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+      id, realm, line.ownerId, line.kind, line.amountMinor, line.reference, line.label, line.month, line.creatorOwnerId,
+      line.agentRef, line.titleTradeId, line.takeBps, line.pspBearer, line.detail, now(),
+    );
+    // 0078 がある時は、現在の支払い印の読み取り・行・行時点の写しを 1 batch にする。
+    // 表が無い旧環境だけは、従来の行だけの書き込みへ戻す。
+    const hasPartyMarks = (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
+    const observedAt = now();
     try {
-      await run(
-        `INSERT INTO noah_akira_lines (id, realm, owner_id, kind, amount_minor, reference, label, month, creator_owner_id, agent_ref,
-          title_trade_id, take_bps, psp_bearer, detail, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
-        id, realm, line.ownerId, line.kind, line.amountMinor, line.reference, line.label, line.month, line.creatorOwnerId,
-        line.agentRef, line.titleTradeId, line.takeBps, line.pspBearer, line.detail, now(),
-      );
+      // Read the current mark in the same D1 transaction as the line write. A
+      // separate SELECT here could copy a mark that was deactivated meanwhile.
+      const snapshot = hasPartyMarks ? stmt(
+        `INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+          SELECT realm, owner_id, ?, 'payment', mark, 1, ?
+          FROM noah_akira_party_marks
+          WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment' AND active=1
+            AND length(mark)=64 AND mark=lower(mark) AND mark NOT GLOB '*[^0-9a-f]*'`,
+        id, observedAt, realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
+      ) : null;
+      if (snapshot) await db.batch([lineInsert, snapshot]);
+      else await lineInsert.run();
     } catch (error) {
       const raced = await lineByReference(line.kind, line.reference);
       if (!raced) throw error;
@@ -736,21 +754,46 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   /** 決済会社の記録で確かめた支払い方法だけを保存する（戻りの URL の値では保存しない）。 */
-  async function setMethod(ownerId: string, input: { payerRef: string; methodRef: string; label: string; terms: string }) {
-    const changed = await run(
+  async function setMethod(ownerId: string, input: { payerRef: string; methodRef: string; paymentMark?: string | null; label: string; terms: string }) {
+    const at = now();
+    const hasPartyMarks = (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
+    const update = stmt(
       `UPDATE noah_akira_people SET method_ref=?, method_label=?, payer_terms=?, payer_agreed_at=?, updated_at=?
         WHERE realm=? AND owner_id=? AND payer_ref=?`,
-      input.methodRef, input.label.slice(0, 60), input.terms, now(), now(), realm, ownerId, input.payerRef,
+      input.methodRef, input.label.slice(0, 60), input.terms, at, at, realm, ownerId, input.payerRef,
     );
-    return changed === 1;
+    if (!hasPartyMarks) return Number((await update.run()).meta?.changes ?? 0) === 1;
+    const marks = [stmt(
+      "UPDATE noah_akira_party_marks SET active=0 WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment' AND EXISTS (SELECT 1 FROM noah_akira_people WHERE realm=? AND owner_id=? AND payer_ref=?)",
+      realm, ownerId, NOAH_PARTY_CURRENT_LINE, realm, ownerId, input.payerRef,
+    )];
+    if (typeof input.paymentMark === 'string' && OPAQUE_MARK.test(input.paymentMark)) {
+      marks.push(stmt(
+        `INSERT INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+          SELECT ?, ?, ?, 'payment', ?, 1, ?
+          WHERE EXISTS (SELECT 1 FROM noah_akira_people WHERE realm=? AND owner_id=? AND payer_ref=?)
+          ON CONFLICT (realm, owner_id, line_id, kind, mark) DO UPDATE SET active=1, observed_at=excluded.observed_at`,
+        realm, ownerId, NOAH_PARTY_CURRENT_LINE, input.paymentMark, at, realm, ownerId, input.payerRef,
+      ));
+    }
+    const results = await db.batch([update, ...marks]);
+    return Number(results[0]?.meta?.changes ?? 0) === 1;
   }
 
   async function clearMethod(ownerId: string) {
     if (await unpaid(ownerId) > 0) throw new NoahAgentError('まだ払っていない利用があります。支払いの後に、もう一度お試しください。', 409);
-    await run(
+    const at = now();
+    const hasPartyMarks = (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
+    const update = stmt(
       'UPDATE noah_akira_people SET method_ref=NULL, method_label=NULL, payer_terms=NULL, payer_agreed_at=NULL, updated_at=? WHERE realm=? AND owner_id=?',
-      now(), realm, ownerId,
+      at, realm, ownerId,
     );
+    if (hasPartyMarks) {
+      await db.batch([
+        update,
+        stmt("UPDATE noah_akira_party_marks SET active=0 WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment'", realm, ownerId, NOAH_PARTY_CURRENT_LINE),
+      ]);
+    } else await update.run();
     return person(ownerId);
   }
 
