@@ -46,6 +46,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/inbox', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/deep', '/noah/clips',
+  '/noah/sns', '/noah/engineering/table',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
@@ -97,9 +98,13 @@ export function normalizedMainPath(path) {
 export function mainPageStatus(pathname) {
   const path = normalizedMainPath(pathname);
   if (!path) return 404;
+  const handlePath = /^\/u\/([^/]+)$/.exec(path);
+  const publicHandle = handlePath && /^[a-z][a-z0-9_]{2,29}$/i.test(handlePath[1].trim());
   if (retiredExact.has(path) || RETIRED_MAIN_PAGE_ROOTS.some(root => below(path, root))) return 410;
   if (exact.has(path) || dynamic.test(path) || publicRoom.test(path) || publicEditorialRecord.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path) ||
-      /^\/noah\/u\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path)) return 200;
+      /^\/noah\/u\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||
+      /^\/noah\/sns\/events\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||
+      publicHandle) return 200;
   // Device claim callbacks and existing installation/deep-link handoffs.
   if (below(path, '/connect') || path === '/install') return 200;
   // 小さな道具の入口（売り場を通さないページ）。中身は lib/noah-tool-site.ts が決める。無い場所はそこで 404 になる。
