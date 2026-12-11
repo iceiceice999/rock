@@ -37,7 +37,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   const [sent, setSent] = useState('');
   const lastRun = useRef('');
 
-  async function calculate(next: NoahNeedStoreState) {
+  async function calculate(next: NoahNeedStoreState, now: number, tzOffsetMinutes: number) {
     if (!Object.values(next.consent).some(Boolean) || next.events.length === 0) {
       setResult(null);
       return;
@@ -67,8 +67,8 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         embedder,
         profiles,
         cardVectors,
-        now: Date.now(),
-        tzOffsetMinutes: -new Date().getTimezoneOffset(),
+        now,
+        tzOffsetMinutes,
         options: { homeRegions: next.homeRegions, declined: new Set(next.declined.map(item => item.key)), hidden: new Set(next.hidden) },
         gapDeclined: next.gapDeclined,
       });
@@ -87,16 +87,18 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     void noahNeedStoreLoad().then(async next => {
       if (cancelled) return;
       setStore(next);
-      await calculate(next);
+      const now = Date.now();
+      await calculate(next, now, -new Date(now).getTimezoneOffset());
     });
     return () => { cancelled = true; };
   }, []);
 
   async function update(operation: (current: NoahNeedStoreState) => NoahNeedStoreState) {
-    const result = await noahNeedStoreUpdate(operation);
+    const now = Date.now();
+    const result = await noahNeedStoreUpdate(operation, now);
     setStore(result.state);
     if (!result.saved) setError('このブラウザーに設定を保存できませんでした。');
-    await calculate(result.state);
+    await calculate(result.state, now, -new Date(now).getTimezoneOffset());
   }
 
   async function declineRoute(route: NoahNeedEngineResult['feed'][number]) {
@@ -186,7 +188,7 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
         <button className={styles.decline} type="button" disabled={sending} onClick={() => void declineGap()}>今回はいらない</button>
         {!ownerScope && <span className={styles.note}>サインイン後に、押した時だけ送れます。</span>}
       </footer>
-      {sent && <p className={styles.sent} role="status">{sent}</p>}
+      {sent && <output className={styles.sent}>{sent}</output>}
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;

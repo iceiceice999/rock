@@ -52,10 +52,13 @@ async function main() {
   }
   const input = JSON.parse(await readFile(inputPath, 'utf8'));
   const result = eveNeedBuildRun(input);
+  // 設計図と個人の頼みはこのプロセスのメモリ内だけで使う。Git 外の実行記録と
+  // stdout は、件数と時刻だけの集計に限定する（task 176 §8 / 177 §3）。
+  const record = JSON.stringify(result.run, null, 2);
   if (outputPath) {
-    await writeFile(outputPath, JSON.stringify(result, null, 2), 'utf8');
+    await writeFile(outputPath, `${record}\n`, 'utf8');
   } else {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
+    process.stdout.write(`${record}\n`);
   }
 }
 

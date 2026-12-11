@@ -1,6 +1,6 @@
 ## 2026-12-12
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
-- Noahのtask 176/177 Rを実装中（15入口の同意・端末IndexedDB/worker計算・Eveの本人限定R2頼み・日次build・ホーム/周期表の画面と試験）。同意撤回と古い画面の追記はIndexedDBのreadwrite transaction内で現在値へだけ適用する。対象試験は `node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` で65件、最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中。mainへの反映・公開・実課金は未実施。
+- Noahのtask 176/177 Rを実装中（15入口の同意・端末IndexedDB/worker計算・Eveの本人限定R2頼み・日次build・ホーム/周期表の画面と試験）。同意撤回と古い画面の追記はIndexedDBのreadwrite transaction内で現在値へだけ適用し、日次CLIのstdout/実行記録は集計runだけに制限した。Eveビルド・Jevの合否・定期実行からの本番送信や合格済み部品の取り込みは未検収で接続していない。対象試験は `node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` で66件、最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中。mainへの反映・公開・実課金は未実施。
 
 ## 2026-12-11
 - Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・Pain・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口とPainは実際の本人の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、Pain は本人選択後の no-match／「どれも違う」だけで案内し、候補・戻る・コピーを保つ。SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。
