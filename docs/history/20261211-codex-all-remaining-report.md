@@ -2,7 +2,7 @@
 
 [作業票 272](../../codex/tasks/272-codex-all-remaining-20261211.md) §4 に沿った進捗。着手時に取得した `origin/main` は [`3005d43f52a940ee298def77b87aa28de94463ab`](https://github.com/iceiceice999/rock/commit/3005d43f52a940ee298def77b87aa28de94463ab)。
 
-途中保存時に再取得した `origin/main` は [`21d3728028eea5cbfbea2ed556e86e1de217e854`](https://github.com/iceiceice999/rock/commit/21d3728028eea5cbfbea2ed556e86e1de217e854)。この報告と作業中の実装は表のブランチ・PR に保存してある。
+途中保存時に再取得した `origin/main` は [`7aee373a81b2d7ca949ba451ff43250f41127518`](https://github.com/iceiceice999/rock/commit/7aee373a81b2d7ca949ba451ff43250f41127518)。この報告と作業中の実装は表のブランチ・PR に保存してある。
 
 関連する記録は [avokado プロジェクト](https://app.notion.com/p/3f8237ac1870809793bdc6eab424c87d)、[参照元と設計正本](https://app.notion.com/p/402237ac187081a99408c008cbd143e1)、[関連する Noah の本番作業](https://app.notion.com/p/41f237ac187081e098cac7b8a17e24f7)、[12 月 11 日の日報](https://app.notion.com/p/432237ac187081c197ace6db1863f626)。作業票 272 に対応する単独の Notion ページは見つからなかった。
 
@@ -21,12 +21,12 @@
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
 | K | Agent 市場と関係者の照合 | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-market-related-parties-20261211) · `8b9c74ad4` | 本人・支払手段・端末の照合の計算を保存。試験 2 件と地図の検査が成功。市場の実処理、提供元で確認済みの識別子、開閉の初期値が残る。現行の支払手段取得にはカードのフィンガープリントがない |
-| L | 今日の分 | 一部 | [#302](https://github.com/iceiceice999/rock/pull/302) · `1c50772b` | 動画、章、順番、保存、画面とタイマーを実装。対象 14 件、型・対象 lint・地図、Chrome の 390 px・1280 px、再訪時の保存、埋込表示とタイマーを確認。G 統合後の [本番ビルド応答計測](https://github.com/iceiceice999/rock/actions/runs/48789085547) を採用。ブラウザーの保存名に対する検出を確認し、ファイルと値を限定して対処。CodeQL、SPIDER、応答の CI は成功し、全体検証は進行中 |
+| L | 今日の分 | 済み | [#302](https://github.com/iceiceice999/rock/pull/302) · `7aee373a81b2d7ca949ba451ff43250f41127518` | 動画、章、順番、保存、画面とタイマーを実装。対象 14 件、型・対象 lint・地図、Chrome の 390 px・1280 px、再訪時の保存、埋込表示とタイマーを確認。G 統合後の [本番ビルド応答計測](https://github.com/iceiceice999/rock/actions/runs/48789085547) を採用。ブラウザーの保存名に対する検出を確認し、ファイルと値を限定して対処。先頭 `1c50772b` で全体検証・CodeQL・SPIDER が成功。YouTube 実配信の終了イベントと自動再生は未確認 |
 | M | 奥の入口の小修正 | 済み | [#297](https://github.com/iceiceice999/rock/pull/297) · `bf4d1e90ab5e7b83aa820e2776c90ffa53e584ac` | 申請不要の 6 件を実装。対象 92 件と Chrome の 390 px・1280 px を確認。#300 取り込み後の先頭 `eb3bdc7a` で GitHub の `verify`、CodeQL、SPIDER が成功 |
 | N | 作業の 1 コマ | 済み | [#299](https://github.com/iceiceice999/rock/pull/299) · `77f2e2f6299d7588df7d7e56ead0a875a763b59d` | 対象 34 件、型・対象 lint・地図を確認。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。#297 取り込み後の先頭 `8b11d6e0` で GitHub の `verify`、CodeQL、SPIDER が成功。マージ後に Chrome の同じ幅で、動きを減らす設定のエミュレーションで完了の動きが止まることを確認。OS の設定変更と画像添付は未実施 |
-| O | Chrome 上の呼び出し | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-in-place-chrome-20261211) · `874a3314c` | MV3 拡張を実装。Chrome 159 で本物のアクションとサイドパネル起動、4 状態、共有前スクリプト実行と DOM 変更 0、非対象データの混入 0、外部通信 0、320/390/400/480/1280 px の操作を確認。対象 4 件、型・lint・地図、SPIDER が成功。最初の全体検査で ToolKit のプロジェクト別ガイドへの登録漏れが見つかり、登録して[全体検査を再実行](https://github.com/iceiceice999/rock/actions/runs/48790060000)。114・115 はパネルの文字入力に対応し、画面共有は Chrome 116 以上 |
+| O | Chrome 上の呼び出し | 一部 | [#304](https://github.com/iceiceice999/rock/pull/304) · `998a42372` | MV3 拡張を実装。Chrome 159 で本物のアクションとサイドパネル起動、4 状態、共有前スクリプト実行と DOM 変更 0、非対象データの混入 0、外部通信 0、320/390/400/480/1280 px の操作を確認。対象 4 件、型・lint・地図、SPIDER が成功。最初の全体検査で ToolKit のプロジェクト別ガイドへの登録漏れが見つかり、登録後の [PR 前の全体検査](https://github.com/iceiceice999/rock/actions/runs/48790060000) は成功。GitHub の PR 検査と K の反映を待つ。114・115 はパネルの文字入力に対応し、画面共有は Chrome 116 以上 |
 | P | iPhone 上の呼び出し | 一部 | [#303](https://github.com/iceiceice999/rock/pull/303) · `b7f622c7` | Control、アプリ内の押して話す操作、Live Activity、Share Extension を実装。Swift の状態・共有の試験と unsigned の Xcode simulator 用ビルドは成功。iPhone 実機と、task 234 の既存受け口への本人操作での引き継ぎが残る |
-| Q | 探して無い時に作る | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-make-on-miss-20261211) · `266b087f9` | 作業票 273 と 4 種類の案内の計算を保存。検索 0 件・近似結果には「待つ」「できない」をつなぎ、候補の証拠がない時は即時利用を表示しない。型検査、検索と関連の試験 30 件が成功。確認済みの型・本人の接続・既存の作成と実行をつなぎ、O の反映後に各入口を合わせる |
+| Q | 探して無い時に作る | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-make-on-miss-20261211) · `266b087f9` | 作業票 273 と 4 種類の案内の計算を保存。検索 0 件・近似結果には「待つ」「できない」をつなぎ、候補の証拠がない時は即時利用を表示しない。型検査、関連試験 30 件、Chrome 390 px・1280 px の 0 件・近似・対象外・通常結果を確認。案内のはみ出し、44 px 未満の操作、クリック前の Agent の保存・掲載・作成と実行の呼出しは 0。確認済みの型・本人の接続・既存の作成と実行をつなぎ、O の反映後に各入口を合わせる |
 | R | 負の読み取りとつなぎ | 待機 | [#250](https://github.com/iceiceice999/rock/pull/250) · `75dc829f7`（計算の部品） | 作業票 176 の §1–8 と 177 のつなぎを照合し、残りを実装 |
 | S | X のいいね係 | 待機 | — | 作業票 230 |
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
