@@ -46,6 +46,7 @@ import * as characterLife from '../../../lib/noah-life.ts';
 // 種族の顔と、家系図の顔（docs/noah/agent-species.md）。どちらも決まった式だけなので、本物をそのまま渡す。
 import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
+import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -246,6 +247,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
+      if (id === '@/lib/noah-engineering-eve') return engineeringEve;
       if (id === '@/lib/noah-life') return characterLife;
       if (id === '@/lib/noah-species') return speciesFaces;
       if (id === '@/lib/noah-lineage-cast') return lineageCast;

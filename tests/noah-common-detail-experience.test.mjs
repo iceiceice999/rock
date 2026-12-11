@@ -21,7 +21,9 @@ void test('registered media stays owned by the detail template and non-video pub
   const fallback = source('noah-detail-fallback.tsx');
   assert.match(template, /assignedVideo \? <video[^>]+autoPlay loop muted playsInline/s);
   assert.match(publicDetail, /<NoahDetailFallback operation=\{entry\.summary\} runnable=\{runnable\} agent=\{agent\}/);
-  for (const label of ['入力', '操作', '出力']) assert.match(fallback, new RegExp(`'${label}'`));
+  // 仕様書 251 の 3.5（2026-12-11）と引き継ぎ書 4.3 の 2 の 4: 設計図の無い詳細の 3 段の札も、ほかの詳細と同じ番号（1・2・3）に。
+  assert.match(fallback, /className=\{`\$\{styles\.flowLabel\} \$\{styles\.stepNumber\}`\} aria-hidden="true">\{index \+ 1\}<\/span>/);
+  for (const label of ['入力', '操作', '出力']) assert.doesNotMatch(fallback, new RegExp(`\\['${label}',`));
   assert.match(fallback, /公開されている設計図はまだありません/);
   assert.match(publicDetail, /<NoahRegistrationSheet agentId=\{id\}/, 'existing registration action remains');
   assert.match(publicDetail, /利用費用：/, 'existing cost display remains');
