@@ -9,7 +9,7 @@ const pageFor = ownerScope => ({
   nextCursor: null,
 });
 
-test('every cookie-backed identity is isolated from the shared anonymous first-page cache', async () => {
+void test('every cookie-backed identity is isolated from the shared anonymous first-page cache', async () => {
   const cookies = [];
   const api = async request => {
     const cookie = request.headers.get('cookie');

@@ -9,8 +9,15 @@ import { GET as getIntake } from '@/app/api/noah/intake/route';
 import { noahPinTopic } from '@/lib/noah-pins';
 import { noahJsonLdScript, noahSoftwareJsonLd } from '@/lib/noah-structured-data';
 const PACKAGE_ID = /^pkg:[a-z0-9][a-z0-9-]{1,62}$/u;
+const hasControlCharacter = (value: string) => {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+};
 const publicDetail = cache(async (id: string): Promise<NoahReadyDetailData | null> => {
-  if (id.length < 3 || id.length > 400 || /[\u0000-\u001f\u007f]/u.test(id)) return null;
+  if (id.length < 3 || id.length > 400 || hasControlCharacter(id)) return null;
   try {
     const response = await getIntake(new Request(`https://avoado.si/api/noah/intake?${new URLSearchParams({ id })}`));
     if (!response.ok) return null;

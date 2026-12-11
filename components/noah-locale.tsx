@@ -25,7 +25,7 @@ const LocaleContext = createContext<{
 export function NoahLocaleProvider({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState('auto'),
     [locale, setLocale] = useState<NoahLocale>('ja');
-  const [table, setTable] = useState<NoahMessageTable>({});
+  const [loadedTable, setLoadedTable] = useState<{ locale: NoahLocale; table: NoahMessageTable }>({ locale: 'ja', table: {} });
   useEffect(() => {
     const read = () => {
       let saved = 'auto';
@@ -63,7 +63,6 @@ export function NoahLocaleProvider({ children }: { children: ReactNode }) {
   }, [locale]);
   useEffect(() => {
     let active = true;
-    setTable({});
     if (locale === 'ja') return () => { active = false; };
     const load = locale === 'en'
       ? import('@/lib/generated/noah-locale-en.json')
@@ -74,7 +73,7 @@ export function NoahLocaleProvider({ children }: { children: ReactNode }) {
           : locale === 'es'
             ? import('@/lib/generated/noah-locale-es.json')
             : import('@/lib/generated/noah-locale-ar.json');
-    void load.then(module => { if (active) setTable(module.default as NoahMessageTable); }).catch(() => undefined);
+    void load.then(module => { if (active) setLoadedTable({ locale, table: module.default as NoahMessageTable }); }).catch(() => undefined);
     return () => { active = false; };
   }, [locale]);
   const change = (value: string) => {
@@ -92,7 +91,7 @@ export function NoahLocaleProvider({ children }: { children: ReactNode }) {
     }
   };
   return (
-    <LocaleContext.Provider value={{ locale, choice, setChoice: change, table }}>
+    <LocaleContext.Provider value={{ locale, choice, setChoice: change, table: loadedTable.locale === locale ? loadedTable.table : {} }}>
       <div lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         {children}
       </div>

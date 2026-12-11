@@ -380,7 +380,7 @@ export default function NoahGlobalSearch() {
                     {suggestions.slice(0, 5).map((card, index) => <li key={card.id}><SearchAgentLink card={card} tone={index} japanese={locale === 'ja'} onSelect={() => close()} /></li>)}
                   </ul>
                 </section>}
-                {catalog.status === 'ready' && !hasTypedSuggestions && <p className={styles.empty} role="status">{copy.noMatches}</p>}
+                {catalog.status === 'ready' && !hasTypedSuggestions && <output className={styles.empty}>{copy.noMatches}</output>}
               </> : <section>
                 {popular.length > 0 && <>
                   <h3>{copy.popular}</h3>
