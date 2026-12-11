@@ -6,11 +6,11 @@
  * - 試算の評価額・利回り・元を取る月数・見込みを、一般の返事と紙に入れない。評価額の中の数は、売れる条件の判定の中だけで使う。
  * - Agent の外の記録（棚・遺伝子の記録・外の入金の証憑・会社が回す Agent か）は、入口の依存（agentFacts）から読む。無い時は、全部「満たさない」と読む（安全な側）。
  *
- * 関係者を見分ける印（2026-12-11 に、今の仕組みを読んだ結果。PR 本文にも表で書いた）:
- * - 同じ本人の印: 無い（本人の確認の仕組みが、まだ無い）。
- * - 同じ支払い方法の印: 無い。帳簿が持つのは、決済会社が人ごとに出す番号（cus_…・pm_…）だけで、カードの指紋は持たない。人をまたいで同じ番号にはならない。
- * - 同じ端末の印: 無い。
- * だから、関係者は「名義の持ち主・働く単位を作った人・進行中の売り買いの買い手（招かれた人を含む）」の 3 つだけで判定する。同じ人の別の払い手は、見分けていない（紙にも書く）。
+ * 関係者を見分ける印（2026-12-11、作業票 272 §6.1）:
+ * - 同じ本人の印: 認証済みの account ID（この file へは入口が渡す）。
+ * - 同じ支払い方法の印: Stripe が返した fingerprint を用途限定の SHA-256 mark にした物。生の fingerprint・cus_・pm_ は保存も返却もしない。現在の観測履歴と、帳簿行作成時の snapshot を分ける。
+ * - 同じ端末の印: サーバーが登録した `noah_runner_devices.credential_sha256`。クライアントの未検証値や session ID は使わない。
+ * 印が未保存・旧い表・未登録端末で欠ける時は「未知」として比較せず、別人だと断定しない。買い手本人確認（外部サービス）は作らない。
  * 本人の確認の有無は、読めない。作業票の決まりのとおり、その守りをあてず、unverifiedYen は 0、売り手の確認の条件は「見ていない」と出す。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -20,6 +20,7 @@ import { AKIRA_TITLE_TERMS, type NoahAkiraTitle } from './noah-akira-title.ts';
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
 import { noahTitleIncome, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
+import { noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
 
 /** 売り場が使う表（下書き docs/contracts/noah-akira-v1.sql の 10・11）。無い時は、売り場は閉じる。 */
 export const NOAH_MARKET_TABLES = ['noah_akira_listings', 'noah_akira_wants'] as const;
@@ -96,7 +97,7 @@ export function noahHandover(value: unknown): string {
 }
 
 export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTitle, deps: {
-  db: D1Database; now: () => number; uuid?: () => string; facts?: NoahAgentFactsPort | null;
+  db: D1Database; now: () => number; uuid?: () => string; facts?: NoahAgentFactsPort | null; partyReader?: NoahMarketPartyReader | null;
 }) {
   const { db } = deps;
   const realm = store.realm;
@@ -105,6 +106,27 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
   const one = <T>(query: string, ...args: unknown[]) => db.prepare(query).bind(...args).first<T>();
   const all = async <T>(query: string, ...args: unknown[]) => (await db.prepare(query).bind(...args).all<T>()).results ?? [];
   const run = async (query: string, ...args: unknown[]) => Number((await db.prepare(query).bind(...args).run()).meta?.changes ?? 0);
+  const partyReader: NoahMarketPartyReader = deps.partyReader ?? (async accountId => ({ accountId }));
+  const relatedError = '関係者のため、この売り買いは成立できません。';
+  const partyMarks = async (accountId: string) => noahMarketPartyMarks(await partyReader(accountId));
+  const isRelated = async (sellerId: string, buyerId: string) => noahMarketRelatedParties(await partyReader(sellerId), await partyReader(buyerId)).related;
+  const linePartyMarks = async (lineId: string): Promise<string[]> => {
+    try {
+      const rows = (await db.prepare('SELECT kind, mark FROM noah_akira_party_marks WHERE realm=? AND line_id=?')
+        .bind(realm, lineId).all<{ kind: 'payment' | 'device'; mark: string }>()).results ?? [];
+      return rows
+        .filter(row => (row.kind === 'payment' || row.kind === 'device') && /^[0-9a-f]{64}$/u.test(row.mark))
+        .map(row => `${row.kind}:${row.mark}`);
+    } catch {
+      // 0078 がまだ無い・古い行で印を記録していない時は unknown のままにする。
+      return [];
+    }
+  };
+  const addParty = async (set: Set<string>, accountId: string | null) => {
+    if (!accountId) return;
+    set.add(accountId);
+    for (const mark of await partyMarks(accountId)) set.add(mark);
+  };
   const agentFacts = async (agentRef: string): Promise<NoahAgentFacts> => {
     if (!deps.facts) return UNKNOWN;
     try {
@@ -157,23 +179,24 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
       const amount = Number(move.amount);
       if (amount < 1) continue;
       out.push({
-        id: `${move.id}:${move.kind}:${move.ekind}`, kind: move.kind, amountYen: amount, at: at(move.month), payer: move.payer, verified: null,
+        id: `${move.id}:${move.kind}:${move.ekind}`, kind: move.kind, amountYen: amount, at: at(move.month), payer: move.payer,
+        marks: await linePartyMarks(move.id), verified: null,
         ...(move.kind === 'refund_sale' ? { cause: move.ekind.startsWith('dispute') ? 'dispute' as const : 'refund' as const } : {}),
       });
     }
-    for (const line of pending) out.push({ id: `${line.id}:pending`, kind: 'sale', amountYen: 1, at: at(line.month), payer: line.payer, verified: null, pending: true });
-    for (const line of upkeep) out.push({ id: `${line.id}:upkeep`, kind: 'upkeep', amountYen: Number(line.amount), at: at(line.month), payer: owner, verified: null });
+    for (const line of pending) out.push({ id: `${line.id}:pending`, kind: 'sale', amountYen: 1, at: at(line.month), payer: line.payer, marks: await linePartyMarks(line.id), verified: null, pending: true });
+    for (const line of upkeep) out.push({ id: `${line.id}:upkeep`, kind: 'upkeep', amountYen: Number(line.amount), at: at(line.month), payer: owner, marks: await linePartyMarks(line.id), verified: null });
     return out;
   }
 
   /** 関係者の印（作業票 222 の 2.1 の 1〜3）。4（同じ人と見分けられる払い手）は、印が無いので、使わない。 */
   async function related(agentRef: string, owner: string | null, facts: NoahAgentFacts) {
     const set = new Set<string>();
-    if (owner) set.add(owner);
-    if (facts.maker) set.add(facts.maker);
+    await addParty(set, owner);
+    await addParty(set, facts.maker);
     const trade = await activeTrade(agentRef);
-    if (trade?.buyer_owner_id) set.add(trade.buyer_owner_id);
-    if (trade?.invited_owner_id) set.add(trade.invited_owner_id);
+    await addParty(set, trade?.buyer_owner_id ?? null);
+    await addParty(set, trade?.invited_owner_id ?? null);
     return set;
   }
 
@@ -222,7 +245,12 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
       unverifiedMinor: made.unverifiedYen,
       // 持ち主の手間の記録は、まだ無い（null は「記録なし」と出す）。
       ownerMinutesPerMonth: null,
-      relatedMarks: 'owner_maker_buyer_only',
+      relatedMarks: {
+        account: 'authenticated_account',
+        payment: 'opaque_provider_mark_history_or_unknown',
+        device: 'server_enrolled_device_mark_or_unknown',
+        rawValues: false,
+      },
     };
   }
 
@@ -285,6 +313,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     const row = await current(agentRef);
     if (!row || row.mode !== 'ask' || row.ask_minor === null || row.deposit_minor === null) throw new NoahAgentError('今は、言い値で売りに出ていません。', 409);
     if (row.owner_id === buyerId) throw new NoahAgentError('自分の Agent は、買えません。', 409);
+    if (await isRelated(row.owner_id, buyerId)) throw new NoahAgentError(relatedError, 409);
     const at = now();
     const taken = await run("UPDATE noah_akira_listings SET state='closed', closed_at=?, close_reason='trade' WHERE id=? AND state='active'", at, row.id);
     if (taken !== 1) throw new NoahAgentError('ほかの人が先に「買いたい」を押しました。', 409);
@@ -310,6 +339,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     const row = await current(agentRef);
     if (!row) throw new NoahAgentError('今は、申し出を受けていません。', 409);
     if (row.owner_id === buyerId) throw new NoahAgentError('自分の Agent には、申し出を出せません。', 409);
+    if (await isRelated(row.owner_id, buyerId)) throw new NoahAgentError(relatedError, 409);
     const at = now();
     // 期限の過ぎた自分の申し出は、ここで閉じる（定期の呼び出しは作らない）。
     await run("UPDATE noah_akira_wants SET state='cancelled', closed_at=? WHERE realm=? AND agent_ref=? AND owner_id=? AND state='active' AND expires_at<=?", at, realm, agentRef, buyerId, at);

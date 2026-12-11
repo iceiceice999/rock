@@ -4,6 +4,7 @@
  * ここで数字として持つのは、1 頁の数・1 回の人数などの上限だけ（AKIRA_LIMITS）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -112,6 +113,7 @@ const ACTIVE_STATEMENT = "state IN ('open', 'collecting', 'past_due') AND cause 
 const NOT_INSTANT = "COALESCE(json_extract(detail, '$.instant'), 0) = 0";
 const USAGE_KINDS = new Set<AkiraLineKind>(['cloud_usage', 'agent_usage']);
 const CREATOR_KINDS = new Set<AkiraLineKind>(['purchase', 'agent_usage']);
+const OPAQUE_MARK = /^[0-9a-f]{64}$/u;
 
 const BALANCE_SQL = `SELECT COALESCE(SUM(delta), 0) FROM (
   SELECT m.amount_minor AS delta FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id = m.entry_id
@@ -421,6 +423,38 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       if (!raced) throw error;
       if (!sameLine(raced, line)) throw new NoahAgentError(DIFFERENT, 409);
       return { ok: true as const, line: raced, duplicate: true, statement: null };
+    }
+    // 関係者印は行を作った時点の観測だけを保存する。古い行へ後から現在の印を足さない。
+    try {
+      const at = now();
+      const marks: { kind: 'payment' | 'device'; mark: string }[] = [];
+      try {
+        const payment = await all<{ mark: string }>(
+          "SELECT mark FROM noah_akira_party_marks WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment' AND active=1",
+          realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
+        );
+        marks.push(...payment.map(row => ({ kind: 'payment' as const, mark: row.mark })));
+      } catch {
+        // 0078 が無い時は payment mark を未知にする。
+      }
+      try {
+        const devices = await all<{ mark: string }>(
+          'SELECT credential_sha256 AS mark FROM noah_runner_devices WHERE owner_id=? AND revoked_at IS NULL',
+          line.ownerId,
+        );
+        marks.push(...devices.map(row => ({ kind: 'device' as const, mark: row.mark })));
+      } catch {
+        // 端末登録表が無い時は device mark を未知にする。
+      }
+      for (const { kind, mark } of marks) {
+        if (!OPAQUE_MARK.test(mark)) continue;
+        await run(
+          'INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+          realm, line.ownerId, id, kind, mark, at,
+        );
+      }
+    } catch {
+      // 0078 がまだ無い環境・端末表が無い環境では、印は未知のまま行だけを残す。
     }
     const row = await one<AkiraLineRow>('SELECT * FROM noah_akira_lines WHERE id=?', id);
     if (!row) throw new Error('Akira line was not written');
@@ -736,12 +770,28 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   /** 決済会社の記録で確かめた支払い方法だけを保存する（戻りの URL の値では保存しない）。 */
-  async function setMethod(ownerId: string, input: { payerRef: string; methodRef: string; label: string; terms: string }) {
+  async function setMethod(ownerId: string, input: { payerRef: string; methodRef: string; paymentMark?: string | null; label: string; terms: string }) {
+    const at = now();
     const changed = await run(
       `UPDATE noah_akira_people SET method_ref=?, method_label=?, payer_terms=?, payer_agreed_at=?, updated_at=?
         WHERE realm=? AND owner_id=? AND payer_ref=?`,
-      input.methodRef, input.label.slice(0, 60), input.terms, now(), now(), realm, ownerId, input.payerRef,
+      input.methodRef, input.label.slice(0, 60), input.terms, at, at, realm, ownerId, input.payerRef,
     );
+    if (changed === 1) {
+      try {
+        await run("UPDATE noah_akira_party_marks SET active=0 WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment'", realm, ownerId, NOAH_PARTY_CURRENT_LINE);
+        if (typeof input.paymentMark === 'string' && OPAQUE_MARK.test(input.paymentMark)) {
+          await run(
+            `INSERT INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+              VALUES (?, ?, ?, 'payment', ?, 1, ?)
+              ON CONFLICT (realm, owner_id, line_id, kind, mark) DO UPDATE SET active=1, observed_at=excluded.observed_at`,
+            realm, ownerId, NOAH_PARTY_CURRENT_LINE, input.paymentMark, at,
+          );
+        }
+      } catch {
+        // 0078 がまだ無い環境では、決済方法の登録自体は従来どおり完了させる。
+      }
+    }
     return changed === 1;
   }
 
@@ -751,6 +801,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
       'UPDATE noah_akira_people SET method_ref=NULL, method_label=NULL, payer_terms=NULL, payer_agreed_at=NULL, updated_at=? WHERE realm=? AND owner_id=?',
       now(), realm, ownerId,
     );
+    try {
+      await run("UPDATE noah_akira_party_marks SET active=0 WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment'", realm, ownerId, NOAH_PARTY_CURRENT_LINE);
+    } catch {
+      // 0078 がまだ無い環境では、支払い方法の解除を妨げない。
+    }
     return person(ownerId);
   }
 

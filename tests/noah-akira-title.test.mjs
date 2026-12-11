@@ -197,7 +197,7 @@ void test('minimum fee, and the closed switch hides every user action', async (t
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
   assert.equal((await offer(f, 30_000, 0)).feeMinor, 5_000);
-  const closed = akiraFixture(t);
+  const closed = akiraFixture(t, { rules: JSON.stringify({ titleOpen: false }) });
   await sell(closed);
   assert.equal(closed.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_titles').get().n, 0, '閉の時は、記録を足さない');
   assert.equal((await closed.post('seller', { action: 'title.offer', agentRef: AGENT, priceMinor: 30_000, depositMinor: 0, terms: AKIRA_TITLE_TERMS })).status, 404);
@@ -228,6 +228,12 @@ function paid(f, { agent = RICH, payer, creator = 'seller', month, amount }) {
   f.sql.prepare(`INSERT INTO noah_akira_moves (entry_id, seq, realm, kind, from_account, to_account, amount_minor, line_id, created_at)
     VALUES (?, 1, 'test', 'sale', 'company', ?, ?, ?, ?)`).run(entry, `person:${creator}`, amount, line, at);
   f.sql.prepare("UPDATE noah_akira_entries SET state='posted', posted_at=? WHERE id=?").run(at, entry);
+}
+
+function partyMark(f, { owner, mark, line = '__current__', kind = 'payment', active = 1 }) {
+  f.sql.prepare(`INSERT INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+    VALUES ('test', ?, ?, ?, ?, ?, 1)
+    ON CONFLICT(realm, owner_id, line_id, kind, mark) DO UPDATE SET active=excluded.active`).run(owner, line, kind, mark, active);
 }
 
 /** 2025-12〜2026-11 の 12 か月、10 人が毎月 15,000 円ずつ買った Agent（名義の持ち主は seller）。 */
@@ -315,6 +321,80 @@ void test('ask: "buy" makes one trade with the asking price and deposit, only th
   assert.equal((await f.call(null, 'GET', '?market=new')).body.listings.length, 0);
 });
 
+void test('same opaque payment mark excludes income and blocks a market buy without exposing the mark', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  for (const month of ['2025-12', ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)]) {
+    paid(f, { payer: `extra-${month}`, month, amount: 15_000 });
+  }
+  f.method('seller');
+  f.method('fan-0');
+  const mark = 'a'.repeat(64), replacement = 'd'.repeat(64);
+  partyMark(f, { owner: 'seller', mark });
+  assert.equal(await f.store.setMethod('fan-0', {
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: mark, label: 'Visa 4242', terms: 'akira-payer-1',
+  }), true);
+  const beforeChange = await f.store.addLine({
+    ownerId: 'fan-0', kind: 'purchase', amountMinor: 1_000, reference: 'snapshot-before-card-change', label: '買い切り',
+    month: '2026-11', creatorOwnerId: 'seller', agentRef: RICH, instant: true,
+  });
+  assert.equal(beforeChange.ok, true);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id=? AND mark=?").get(beforeChange.line.id, mark).n, 1);
+  // この印は、fan-0 の過去の入金が起きた時点で記録済みだった、という台帳行の写し。
+  for (const line of f.sql.prepare("SELECT id FROM noah_akira_lines WHERE owner_id='fan-0'").all()) partyMark(f, { owner: 'fan-0', mark, line: line.id });
+  // カードを替えても、current の印だけを差し替え、過去の行の印は残す。
+  assert.equal(await f.store.setMethod('fan-0', {
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: replacement, label: 'Visa 1111', terms: 'akira-payer-1',
+  }), true);
+  assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(mark).active, 0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id=? AND mark=?").get(beforeChange.line.id, mark).n, 1);
+  assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(replacement).active, 1);
+  const afterChange = await f.store.addLine({
+    ownerId: 'fan-0', kind: 'purchase', amountMinor: 1_000, reference: 'snapshot-after-card-change', label: '買い切り',
+    month: '2026-11', creatorOwnerId: 'seller', agentRef: RICH, instant: true,
+  });
+  assert.equal(afterChange.ok, true);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id=? AND mark=?").get(afterChange.line.id, replacement).n, 1);
+  assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'ask', askMinor: 4_000_000, depositMinor: 0, handover: HANDOVER })).status, 200);
+  const blocked = await f.post('fan-0', { action: 'title.buy', agentRef: RICH });
+  assert.equal(blocked.status, 409);
+  assert.equal(JSON.stringify(blocked.body).includes(mark), false);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_trades WHERE agent_ref=?").get(RICH).n, 0);
+  const won = await f.post('b1', { action: 'title.buy', agentRef: RICH });
+  assert.equal(won.status, 200, JSON.stringify(won.body));
+  const november = won.body.trade.facts.monthsV2.at(-1);
+  assert.deepEqual(november, { month: '2026-11', titleMinor: 150_000, relatedMinor: 15_000, upkeepMinor: 0 });
+  assert.equal(JSON.stringify(won.body).includes(mark), false);
+  assert.equal(JSON.stringify(won.body).includes(replacement), false);
+});
+
+void test('a mark learned after an old ledger line leaves that line unknown instead of rewriting history', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  const mark = 'e'.repeat(64);
+  // 既存の行には line mark を記録しない。後から同じ印を知っても、当時は unknown のまま。
+  partyMark(f, { owner: 'seller', mark });
+  partyMark(f, { owner: 'fan-1', mark });
+  assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'ask', askMinor: 4_000_000, depositMinor: 0, handover: HANDOVER })).status, 200);
+  const won = await f.post('b1', { action: 'title.buy', agentRef: RICH });
+  assert.equal(won.status, 200, JSON.stringify(won.body));
+  const november = won.body.trade.facts.monthsV2.at(-1);
+  assert.deepEqual(november, { month: '2026-11', titleMinor: 150_000, relatedMinor: 0, upkeepMinor: 0 });
+});
+
+void test('server-enrolled device marks block buy, while an unknown device table does not invent a match', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  f.sql.exec(`CREATE TABLE noah_runner_devices (owner_id TEXT, credential_sha256 TEXT, revoked_at INTEGER)`);
+  const deviceMark = 'b'.repeat(64);
+  f.sql.prepare('INSERT INTO noah_runner_devices(owner_id, credential_sha256, revoked_at) VALUES (?, ?, NULL), (?, ?, NULL)')
+    .run('seller', deviceMark, 'b1', deviceMark);
+  assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'ask', askMinor: 4_000_000, depositMinor: 0, handover: HANDOVER })).status, 200);
+  const blocked = await f.post('b1', { action: 'title.buy', agentRef: RICH });
+  assert.equal(blocked.status, 409);
+  assert.equal(JSON.stringify(blocked.body).includes(deviceMark), false);
+});
+
 void test('wants: one per person, not from the owner, the owner never sees who, expired ones cannot be accepted', async (t) => {
   const f = marketFixture(t);
   richHistory(f);
@@ -344,6 +424,24 @@ void test('wants: one per person, not from the owner, the owner never sees who, 
   assert.equal(mine.tradeId, accepted.body.trade.id);
   assert.equal((await agree(f, { ...accepted.body.trade }, 'b2')).status, 404);
   assert.equal((await agree(f, { ...accepted.body.trade }, 'b1')).status, 200);
+});
+
+void test('want acceptance rechecks related marks immediately before creating the trade', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'open', handover: HANDOVER })).status, 200);
+  const created = await f.post('b1', { action: 'title.want', agentRef: RICH, priceMinor: 3_700_000 });
+  assert.equal(created.status, 200);
+  const want = (await f.call('seller', 'GET', `?marketBox=${RICH}`)).body.wants[0];
+  f.method('seller');
+  f.method('b1');
+  const mark = 'c'.repeat(64);
+  partyMark(f, { owner: 'seller', mark });
+  partyMark(f, { owner: 'b1', mark });
+  const blocked = await f.post('seller', { action: 'title.want.accept', want: want.id, depositMinor: 0 });
+  assert.equal(blocked.status, 409);
+  assert.equal(f.sql.prepare("SELECT state FROM noah_akira_wants WHERE id=?").get(want.id).state, 'active');
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_trades WHERE agent_ref=?").get(RICH).n, 0);
 });
 
 void test('related payers (owner and maker) go to relatedYen, not titleYen, in the version 2 sheet', async (t) => {

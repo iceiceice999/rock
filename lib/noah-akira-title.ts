@@ -7,6 +7,8 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraMonthOf } from './noah-akira.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
+import type { NoahMarketPartyReader } from './noah-market-related-parties.ts';
+import { noahMarketRelatedParties } from './noah-market-related-parties.ts';
 
 /** 売り買いの同意の文の版。 */
 export const AKIRA_TITLE_TERMS = 'akira-title-1';
@@ -42,6 +44,8 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   db: D1Database; now: () => number; uuid?: () => string; refund?: (lineId: string, actor: string) => Promise<unknown>;
   /** 売り場が開いている時だけ渡す。重要な事の紙の第 2 版の項目（task 222 の 2.3）。評価額・利回り・見込みは入れない。 */
   sheet?: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null;
+  /** 売り場から招かれた買い手だけを、成立直前にも関係者印で再確認する。 */
+  partyReader?: NoahMarketPartyReader | null;
 }) {
   const { db } = deps;
   const rules = store.rules;
@@ -157,6 +161,10 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
     if (feeMinor > FEE_MAX_MINOR) throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
     const payer = rules.brokerFeePayer;
     if (extra.invite === ownerId) throw new NoahAgentError('自分の Agent は、買えません。', 409);
+    if (extra.invite && deps.partyReader) {
+      const related = noahMarketRelatedParties(await deps.partyReader(ownerId), await deps.partyReader(extra.invite)).related;
+      if (related) throw new NoahAgentError('関係者のため、この売り買いは成立できません。', 409);
+    }
     const sheet = await sheetFor(agentRef, priceMinor, feeMinor, payer);
     const text = stable(sheet);
     const id = uuid();
