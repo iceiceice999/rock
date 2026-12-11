@@ -7,7 +7,7 @@ import { database } from '@/lib/fund-store';
 import { skyToolPackageStore } from '@/lib/sky-tool-package-store';
 
 export const metadata: Metadata = {
-  title: 'RockstarOS利用用 SIM/eSIM — smis',
+  title: '続けて使うための eSIM — Noah',
   description: 'RockstarOSサービス利用権と接続するSIM/eSIMプランの条件・提供状況を確認する。',
 };
 

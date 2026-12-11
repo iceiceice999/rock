@@ -15,11 +15,19 @@
  */
 
 import { eveMvpVerdict, eveNextQuestion, type EveOpenField } from './eve-agent-ecosystem.ts';
+import { noahCardLanguages, noahRegions } from './noah-need-concepts.ts';
 import { noahPartCapability, type NoahPartCard } from './noah-part-cards.ts';
 import { planRecipes, validateRecipeGoal, type RecipeCapability, type RecipeGoal } from './sky-recipe-planner.ts';
 
 /** 話した文の上限（1 分ほど話した量）。越えた分は読まない。 */
 export const EVE_PAIN_MAX_CHARS = 1_000;
+/**
+ * 検索が 0 件の画面（components/noah-search-empty.tsx）から、困りごとの入力欄へ文を渡す、ブラウザの中の鍵（sessionStorage）。
+ * URL には載せない。困りごとの画面が開いた時に 1 回読み、読んだら消す。
+ */
+export const NOAH_PAIN_DRAFT_KEY = 'noah-pain-draft-v1';
+/** 渡す文の上限。 */
+export const NOAH_PAIN_DRAFT_MAX_CHARS = 400;
 /** 並べる候補の数。 */
 export const EVE_PAIN_MATCHES = 3;
 /** 2 位の点が 1 位のこの割合以上なら、どちらかを本人に聞く。 */
@@ -345,6 +353,32 @@ export type EvePainPlan = {
   declined: boolean;
 };
 
+/**
+ * 本人の国と言葉（仕様書 250 の 3.3）。渡した時だけ、合わない国・言葉の人に向けた道具を、候補から外す。渡さない時は、今までと同じ。
+ *  - region: カードの国（困りごとと名前から読む。lib/noah-need-route.ts と同じ決まり）が 1 つ以上あり、その中に region も、
+ *    困りごとの文に出てくる国も無い時に外す。国が読めないカードは残す。
+ *  - language: カードの言葉（noahCardLanguages）が 1 つ以上あり、その中に language も英語も無い時に外す。
+ * 外した物は戻さない。全部外れた時は、合う物が無い（Eve への相談）になる。
+ */
+export type EvePainScope = { region?: string; language?: string };
+
+/** 本人の国と言葉に合わないカードを外す。 */
+export function evePainScopedCards(raw: string, cards: readonly NoahPartCard[], scope: EvePainScope = {}): NoahPartCard[] {
+  if (!scope.region && !scope.language) return [...cards];
+  const allowed = new Set([...(scope.region ? [scope.region] : []), ...noahRegions(raw)]);
+  return cards.filter((card) => {
+    if (scope.region) {
+      const regions = [...new Set([...noahRegions(card.pain ?? ''), ...noahRegions(card.name)])];
+      if (regions.length && !regions.some((region) => allowed.has(region))) return false;
+    }
+    if (scope.language) {
+      const languages = noahCardLanguages(`${card.pain ?? ''} ${card.name} ${card.description} ${card.tool} ${card.consumes.join(' ')}`);
+      if (languages.length && !languages.includes(scope.language) && !languages.includes('en')) return false;
+    }
+    return true;
+  });
+}
+
 /** 「どれも違う」の選択肢の鍵。 */
 export const EVE_PAIN_NONE = 'none';
 
@@ -358,10 +392,13 @@ function painGoal(capability: RecipeCapability, repeats: number): RecipeGoal {
 /**
  * 話した文から、道を出す。answerKey は、前に出した選択肢から本人が選んだカードの鍵。
  * 聞くのは、答えで選ぶ道が変わる時だけ（eveNextQuestion）。回数・1 分の値段のように、道を変えない欄は聞かずに既定を置き、置いた事を言う。
+ * scope は本人の国と言葉（EvePainScope）。3 つ目の引数に直接渡してもよい（`evePainPlan(文, cards, { region: 'jp', language: 'ja' })`）。
  */
-export function evePainPlan(raw: string, cards: readonly NoahPartCard[], answerKey: string | null = null): EvePainPlan {
+export function evePainPlan(raw: string, cards: readonly NoahPartCard[], answer: string | null | EvePainScope = null, scope: EvePainScope = {}): EvePainPlan {
+  const answerKey = typeof answer === 'string' ? answer : null;
+  const reach = answer !== null && typeof answer === 'object' ? answer : scope;
   const speech = eveParsePainSpeech(raw);
-  const matches = speech.text ? eveMatchPainCards(speech, cards) : [];
+  const matches = speech.text ? eveMatchPainCards(speech, evePainScopedCards(speech.text, cards, reach)) : [];
   const empty: EvePainPlan = { speech, matches, question: null, chosen: null, defaulted: [], verdictLine: null, mvp: null, inputs: [], declined: false };
   if (!matches.length) return empty;
   if (answerKey === EVE_PAIN_NONE) return { ...empty, declined: true };

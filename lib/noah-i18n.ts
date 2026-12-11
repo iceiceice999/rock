@@ -42,6 +42,10 @@ import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
 import { NOAH_SNS_MESSAGES } from './noah-i18n-sns.ts';
+import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
+import { NOAH_SEARCH_EMPTY_MESSAGES } from './noah-i18n-search-empty.ts';
+import { NOAH_HOWTO_MESSAGES } from './noah-i18n-howto.ts';
+import { NOAH_HOME_SIGNALS_MESSAGES } from './noah-i18n-home-signals.ts';
 import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
@@ -104,6 +108,10 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
   ...NOAH_WISH_MESSAGES,
+  ...NOAH_HOME_FIRST_MESSAGES,
+  ...NOAH_SEARCH_EMPTY_MESSAGES,
+  ...NOAH_HOWTO_MESSAGES,
+  ...NOAH_HOME_SIGNALS_MESSAGES,
   ...NOAH_NAVIGATION_MESSAGES,
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
@@ -830,13 +838,6 @@ export const NOAH_MESSAGES: Record<
     'Agent 사용',
     'Usar agente',
     'استخدام الوكيل',
-  ],
-  タイムラインへ戻る: [
-    'Back to timeline',
-    '返回动态',
-    '타임라인으로',
-    'Volver al inicio',
-    'العودة للمنشورات',
   ],
   登録して使う: [
     'Register to use',

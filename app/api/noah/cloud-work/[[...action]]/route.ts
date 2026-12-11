@@ -27,7 +27,7 @@ function connectionFailure(request: Request, message: string, status: number) {
       'Noah専用クラウド',
       '<p>' +
         esc(message) +
-        '</p><p><a href="/connect">eSIMの導入</a> · <a href="/noah/purchases">購入履歴・eSIM設定</a> · <a href="/noah">Noahに戻る</a></p>',
+        '</p><p><a href="/connect">eSIMの導入</a> · <a href="/noah/purchases">購入履歴・eSIM設定</a> · <a href="/noah">Noahへ戻る</a></p>',
       'eSIMクラウド',
     ),
     {

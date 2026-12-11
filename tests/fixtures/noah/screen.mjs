@@ -41,10 +41,13 @@ import * as wishInstant from '../../../lib/noah-wish-instant.ts';
 import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as characterFaces from '../../../lib/noah-character.ts';
+// ホームの数（docs/noah/spec-250-first-look.md の 5 章）。通信も保存もしない、決まった式だけの lib なので、本物をそのまま渡す。
+import * as homeSignals from '../../../lib/noah-home-signals.ts';
 import * as characterLife from '../../../lib/noah-life.ts';
 // 種族の顔と、家系図の顔（docs/noah/agent-species.md）。どちらも決まった式だけなので、本物をそのまま渡す。
 import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
+import * as noahHandoff from '../../../lib/noah-handoff.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -137,6 +140,8 @@ export function screen(options = {}) {
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
+    // 頁と拡張の橋への知らせ（lib/noah-handoff.ts）。既定は何もしない。見たい試験は options.postMessage を渡す。
+    postMessage: options.postMessage ?? (() => {}),
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
     scrollTo: options.scrollTo,
@@ -242,6 +247,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
+      if (id === '@/lib/noah-home-signals') return homeSignals;
+      if (id === '@/lib/noah-handoff') return noahHandoff;
       if (id === '@/lib/noah-life') return characterLife;
       if (id === '@/lib/noah-species') return speciesFaces;
       if (id === '@/lib/noah-lineage-cast') return lineageCast;

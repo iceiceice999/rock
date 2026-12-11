@@ -68,7 +68,7 @@ export default function NoahGoalHealth() {
   const shown = (where: 'save' | 'data') => notice?.where !== where ? null
     : notice.error ? <p role="alert" className={styles.error}>{notice.text}</p> : <output className={own.saved}>{notice.text}</output>;
   return <main className={styles.page}>
-    <Link className={styles.back} href="/noah">Noahに戻る</Link>
+    <Link className={styles.back} href="/noah"><NoahText text={"ホームへ戻る"} /></Link>
     <header className={styles.heading}><h1><NoahText text={"体調ノート"} /></h1></header>
     <p className={own.lead}>目的型のAgent（無料）。毎朝の体調を3つ記録して、週ごとに振り返ります。4週間（28日分）そろったら完成です。</p>
     <div className={styles.groups}>

@@ -29,8 +29,9 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // Noah の頁は、描く前に、選んだ表示（明るい・暗い）の印を html に付ける（app/noah/layout.tsx）。その分の食い違いの警告だけを止める。
   return (
-    <html lang="ja">
+    <html lang="ja" suppressHydrationWarning>
       <body><ApplicationRuntime />{children}</body>
     </html>
   );

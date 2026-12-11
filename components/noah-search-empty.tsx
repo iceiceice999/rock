@@ -1,0 +1,84 @@
+'use client';
+import Link from 'next/link';
+import { useMemo } from 'react';
+import { noahReadWish } from '@/lib/noah-wish';
+import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
+import type { NoahInstantId } from '@/lib/noah-wish-instant';
+import { useNoahLocale } from './noah-locale';
+import styles from './noah-pins.module.css';
+import unified from './noah-unified.module.css';
+import own from './noah-search-empty.module.css';
+
+/**
+ * 困りごとの入力欄へ文を渡す鍵（lib/eve-pain-intake.ts の NOAH_PAIN_DRAFT_KEY と同じ値。試験で同じ事を確かめる）。
+ * ここで lib/eve-pain-intake.ts を読まないのは、この部品を描くホームの試験の台（tests/fixtures/noah/screen.mjs）が、その lib を持たないため。
+ */
+const PAIN_DRAFT_KEY = 'noah-pain-draft-v1';
+const PAIN_DRAFT_MAX_CHARS = 400;
+/** 小さな Agent を出す数。 */
+const HELPER_LIMIT = 3;
+
+/**
+ * Eve の「作る」の相談の入口（lib/noah-engineering-eve.ts の engineeringEveHref('create', locale) と同じ形。試験で同じ事を確かめる）。
+ * URL には段と言語だけを載せ、入れた言葉は載せない。言葉は、願いの入口と同じ鍵（NOAH_WISH_EVE_KEY）で Eve の相談欄に渡す。
+ */
+const eveCreateHref = (locale: string) => `/noah/engineering?${new URLSearchParams({ step: 'create', lang: locale }).toString()}#eve-compose`;
+
+/** ブラウザの中の保存先に 1 つ書く。書けない時は、渡さずに開くだけ（開いた先で書いてもらう）。 */
+function handOver(key: string, value: string) {
+  try { window.sessionStorage.setItem(key, value); } catch { /* 渡せない時は、開いた先で書いてもらう。 */ }
+}
+
+/**
+ * 一覧が 0 件の時の画面（docs/noah/spec-250-first-look.md の 3.1）。
+ * query は入れた言葉（絞り込みだけで 0 件の時は空）。onClear は「検索条件をクリア」を押した時。
+ * 形（名前と引数）は、呼ぶ側（components/noah-pin-home.tsx）との約束。変えない。
+ *
+ * 上から: 見出し → その場で答える小さな Agent（日本語の時だけ。0〜3 個）→ Eve へ渡す → 困りごとから選ぶ → クリアと、すぐ使える Agent。
+ * 入れた言葉は、URL に載せない。外へ送らない。渡すのは、本人が押した時に、このタブの中の保存先（sessionStorage）だけ。
+ */
+export default function NoahSearchEmpty({ query, onClear }: { query: string; onClear?: () => void }) {
+  const { t, locale } = useNoahLocale();
+  const words = query.trim();
+  // 願いの入口（/noah?wish=）と同じ読み方で、当たった小さな Agent を、当たりの強い順に 3 つまで。
+  const helpers = useMemo<NoahInstantId[]>(() => {
+    if (!words || locale !== 'ja') return [];
+    const ids: NoahInstantId[] = [];
+    for (const helper of noahReadWish(words, new Date()).helpers) if (helper.kind === 'instant' && !ids.includes(helper.id)) ids.push(helper.id);
+    return ids.slice(0, HELPER_LIMIT);
+  }, [words, locale]);
+
+  return <div className={`${styles.status} ${own.empty}`} data-noah-search-empty="">
+    <p className={own.title}>{words ? t('「{query}」に合う Agent は、まだありません。', { query: words }) : t('この条件のAgentはまだありません。')}</p>
+
+    {helpers.length > 0 && <section className={own.helpers} aria-labelledby="noah-search-empty-helpers">
+      <h2 id="noah-search-empty-helpers" className={own.heading}>{t('すぐ答えられる小さな Agent')}</h2>
+      <ul className={own.helperList}>
+        {helpers.map((id) => {
+          const cast = NOAH_WISH_CAST[id];
+          return <li key={id}>
+            <Link className={own.helper} href={`/noah?helper=${id}`} data-noah-helper={id}>
+              <strong>{cast.name}</strong>
+              <span>{cast.does}</span>
+              <small>{`例「${cast.example}」`}</small>
+            </Link>
+          </li>;
+        })}
+      </ul>
+    </section>}
+
+    <div className={own.actions}>
+      {words && <Link className={unified.primary} href={eveCreateHref(locale)} data-noah-search-eve=""
+        onClick={() => handOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
+        {t('この困りごとを Eve に伝えて、Agent を作る')}
+      </Link>}
+      <Link className={styles.recovery} href="/noah/pain" data-noah-search-pain=""
+        onClick={() => { if (words) handOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>
+        {t('困りごとから選ぶ')}
+      </Link>
+      {onClear && <button type="button" className={styles.recovery} onClick={onClear}>{t('検索条件をクリア')}</button>}
+      <Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link>
+    </div>
+  </div>;
+}

@@ -26,6 +26,9 @@ import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import NoahDeck, { noahDeckBrowse, type NoahDeckPage } from './noah-deck';
 import { NoahHelperPage, NoahWishHero, NoahWishView, useNoahNow } from './noah-wish-home';
 import NoahStorefront from './noah-storefront';
+import NoahSearchEmpty from './noah-search-empty';
+import NoahHowtoCard, { useNoahHowtoCard } from './noah-howto-card';
+import { NoahHomeSignals, noahSearchSettled } from './noah-home-signals';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
 const mobileQuery = '(max-width: 600px)';
@@ -35,6 +38,8 @@ function watchMobile(notify: () => void) {
   media.addEventListener('change', notify);
   return () => media.removeEventListener('change', notify);
 }
+/** 収益業務パックと、準備のできた収益の Agent のカードは、一覧の先頭から何枚より後ろに置くか（仕様書 250 の 2.2。最初の画面から外す）。 */
+const FEATURED_AFTER = 30;
 function featuredCard(id: string, name: string, summary: string, href: string): NoahPinView {
   return { id, name, summary, href, external: false, host: null, provider: 'Noah', users: 0,
     oneTap: false, savedIn: [], shape: noahPinShape(id), topic: noahPinTopic(name, summary) };
@@ -77,6 +82,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [order,setOrder]=useState<'hot'|'new'>('hot');
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean}>();
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
+  // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
+  const howto = useNoahHowtoCard();
   const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   function chooseSource(value:string){
@@ -124,6 +131,14 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       }).catch(() => { if (!abort.signal.aborted) setRevenueAgents([]); });
     return () => abort.abort();
   }, [showFirstJobs]);
+  // 検索の結果（最初の頁）が来た時に、検索の数を数える部品へ渡す（仕様書 250 の 2.4 の 3）。同じ key では 1 回だけ。
+  const settledKey = useRef('');
+  const searchTotal = searchQuery.trim() && current?.page ? current.page.total : null;
+  useEffect(() => {
+    if (searchTotal === null || settledKey.current === key) return;
+    settledKey.current = key;
+    noahSearchSettled(searchQuery, searchTotal);
+  }, [key, searchQuery, searchTotal]);
   async function more(){
     if(!current?.page?.nextCursor || current.more || inFlight.current)return;
     const cursor=current.page.nextCursor,version=generation.current, requestKey=`${key}:${version}:${cursor}`;
@@ -169,12 +184,17 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   packParams.set('pack', 'revenue');
   const featured = showFirstJobs && !source && !topic;
   const packHref = `/noah?${packParams}`;
-  const revenueCards = featured ? (revenueAgents ?? []).map(item => {
+  // 準備中（state === 'preparing'）の収益の Agent は、ホームの一覧に出さない。`/noah?revenueAgent=<id>` で直接開く道は、上の revenueAgents から開く（仕様書 250 の 2.2）。
+  const revenueCards = featured ? (revenueAgents ?? []).filter(item => item.state !== 'preparing').map(item => {
     const next = new URLSearchParams(revenueParams);
     next.set('revenueAgent', item.id);
     return { item, href: `/noah?${next}` };
   }) : [];
-  const timelineEntries = featured && !mobile && (!prioritizeVideos || current)
+  // 収益業務パックと、準備のできた収益の Agent は、先頭から 30 枚より後ろに置く。読み込んだカードが 30 枚より少なく続きがある間は、
+  // まだ置かない（20 枚の時に末尾に出て、続きを読んだ時に位置が動かないように）。続きが無い時（一覧が 30 枚より短い時）は、末尾に置く。
+  const loadedItems = current?.page?.items ?? [];
+  const featuredReady = Boolean(current?.page) && (loadedItems.length >= FEATURED_AFTER || !current?.page?.nextCursor);
+  const timelineEntries = featured && !mobile && featuredReady
     ? [
         <NoahRevenuePackCard key="noah-revenue-pack" href={packHref} />,
         ...revenueCards.map(({ item, href }) => <NoahAgentPin key={item.id} id={item.id} name={item.title} summary={item.summary}
@@ -182,7 +202,6 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       ] : [];
   // 成人向け・顔の差し替えの紹介は、「18 歳以上です」と答えた人にだけ見せる（lib/noah-adult.ts）。かくした数は、一覧の上に出す。
   const adultAllowed = useNoahAdultAllowed();
-  const loadedItems = current?.page?.items ?? [];
   const items = adultAllowed ? loadedItems : loadedItems.filter(item => !noahAdultCard(item));
   const hiddenAdult = loadedItems.length - items.length;
   const mobileFeatured = featured && mobile ? [
@@ -192,15 +211,18 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       notice: item.state === 'ready' ? 'noah-ad' as const : undefined,
     })),
   ] : [];
-  const remaining = mobile && current?.page ? items.filter(item => !passedIds.has(item.id)) : [];
-  // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → Noah 自身の道具 → ほか。
+  // スマホの並びの順（1 画面に 1 枚）: 動画の付いた Agent → その場で接続できる Agent → ほか。
+  // 収益業務パックと収益の Agent（mobileFeatured）は、この並びの 30 枚目の後に入れる（PC の格子と同じ決まり。仕様書 250 の 2.2）。
+  // 30 枚目は、見送った物も数えた並びで決める（見送るたびに後ろへ逃げないように）。見送った物は、入れた後で外す。
   const video = (item: NoahPinView) => prioritizeVideos && Boolean(item.homeVideo);
-  const ordered = mobile && current?.page ? [
-    ...remaining.filter(video),
-    ...remaining.filter(item => !video(item) && noahHasInlineConnection(item)),
-    ...mobileFeatured.filter(item => !passedIds.has(item.id)),
-    ...remaining.filter(item => !video(item) && !noahHasInlineConnection(item)),
+  const sequence = mobile && current?.page ? [
+    ...items.filter(video),
+    ...items.filter(item => !video(item) && noahHasInlineConnection(item)),
+    ...items.filter(item => !video(item) && !noahHasInlineConnection(item)),
   ] : [];
+  const featuredAt = featuredReady ? Math.min(FEATURED_AFTER, sequence.length) : null;
+  const ordered = (featuredAt === null ? sequence : [...sequence.slice(0, featuredAt), ...mobileFeatured, ...sequence.slice(featuredAt)])
+    .filter(item => !passedIds.has(item.id));
   // 願いの入口（なにがほしい？）と、Noah の小さな Agent は、ホームで、日本語の時に出す（最初の相手は日本・日本語。2026-11-21）。
   // 検索中は、入口を出さない（探した結果だけを、2 列の一覧で見せる）。
   const wishHome = view !== 'discover' && showFirstJobs && locale === 'ja' && !searchQuery;
@@ -266,7 +288,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         </div>
       </details>
     </div>;
-  const clear = (searchQuery && onClearQuery) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>;
+  // 0 件の時は、NoahSearchEmpty の中に同じボタンがあるので、ここでは出さない（仕様書 250 の 2.4 の 1）。
+  const emptyPage = current?.page?.items.length === 0;
+  const clear = (searchQuery && onClearQuery && !emptyPage) && <button type="button" className={styles.recovery} onClick={()=>{onClearQuery?.();}}>{t('検索条件をクリア')}</button>;
   const failed = current?.error && <div role="alert" className={styles.status}>{t(current.error)}<button type="button" className={styles.recovery} onClick={()=>current.page&&!current.restart?void more():setAttempt(n=>n+1)}>{t(current.restart ? '一覧を読み直す' : '再試行')}</button></div>;
   const feedEnd = current?.page?.nextCursor && <output ref={end} className={styles.moreRow} data-noah-feed-end aria-live="polite">{current.more || (mobile && ordered.length === 0 && !current.error) ? t('読み込み中…') : mobile ? t('ここまで見ました。続きを読み込んでいます…') : ''}</output>;
   const adult = hiddenAdult > 0 && <NoahAdultNotice count={hiddenAdult} />;
@@ -287,7 +311,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {failed}
     {current?.error && !current.page && fallback}
   </main>;
+  const lead = showFirstJobs && !searchQuery && !source && !topic && howto.show
+    ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li>
+    : undefined;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
+  {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && packages}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
@@ -305,7 +333,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {view && !phone && packages && <div data-noah-packages-before-cards="">{packages}</div>}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
-    {!mobile && current?.page?.items.length === 0 && <div className={styles.status}><p>{t('この条件のAgentはまだありません。')}</p><p>{t('別の言葉で探すか、すぐ使えるAgentを見てください。')}</p><Link className={styles.recovery} href="/noah?collectionSource=noah">{t('すぐ使えるAgentを見る')}</Link></div>}
+    {!mobile && emptyPage && <NoahSearchEmpty query={searchQuery} onClear={searchQuery && onClearQuery ? onClearQuery : undefined} />}
     {mobile && <NoahDeck focusKey={`${source}|${topic}|${order}`} shortTop={!wishHome} onNearEnd={() => { if (!current?.error) void more(); }}
       top={wishHome
         ? <NoahWishHero><div className={wish.browse}><button type="button" onClick={noahDeckBrowse}>{t('Agent をながめる')}<ArrowDown size={18} aria-hidden="true" /></button>{tools}{adult}</div></NoahWishHero>
@@ -319,7 +347,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       </>} />}
     {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
-    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} entries={timelineEntries} entriesAfter={prioritizeVideos ? items.filter(item => item.homeVideo).length : 0} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
+    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
     {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
   </section></>;

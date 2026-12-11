@@ -27,7 +27,7 @@ function BackToNoah() {
   return <button type="button" className={styles.back} onClick={() => {
     if (noahCanGoBack(window as unknown as Parameters<typeof noahCanGoBack>[0])) window.history.back();
     else window.location.assign('/noah');
-  }}><ArrowLeft size={18} aria-hidden="true"/> {t('Noahへ戻る')}</button>;
+  }}><ArrowLeft size={18} aria-hidden="true"/> {t('ホームへ戻る')}</button>;
 }
 
 function GuideVideo({ id, title }: { id: Exclude<NoahStoreGuideId, 'claude-mcp'>; title: string }) {
