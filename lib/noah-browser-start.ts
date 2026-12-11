@@ -14,3 +14,25 @@ export async function startNoahBrowser(fetcher: typeof fetch = fetch, signal?: A
   if (globalThis.navigator?.locks) await navigator.locks.request('noah-browser-start-v1', { signal }, start);
   else await start();
 }
+
+// 保存先ができたか（docs/noah/spec-251-first-result.md の 2.2）。読むだけの頁は、保存先を待たずに描くので、
+// 本人が要る操作（保存・表示しない など）は、押した後で noahBrowserStarted() を待ってから送る。
+let started = false;
+const waiting = new Set<() => void>();
+
+/** 門（components/noah-browser-access.tsx）が呼ぶ。保存先ができた時と、門が待たない頁（/noah/account）と分かった時。 */
+export function markNoahBrowserStarted(): void {
+  started = true;
+  for (const done of waiting) done();
+  waiting.clear();
+}
+
+/** 保存先ができるのを待つ。もうできていれば、すぐ終わる。15 秒たってもできない時は NOAH_ACCESS_UNAVAILABLE。再試行で成功すれば、次の呼び出しは終わる。 */
+export function noahBrowserStarted(timeoutMs = 15_000): Promise<void> {
+  if (started) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const done = () => { clearTimeout(timer); waiting.delete(done); resolve(); };
+    const timer = setTimeout(() => { waiting.delete(done); reject(Error('NOAH_ACCESS_UNAVAILABLE')); }, timeoutMs);
+    waiting.add(done);
+  });
+}

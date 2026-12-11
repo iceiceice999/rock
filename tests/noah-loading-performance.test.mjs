@@ -25,7 +25,7 @@ void test('browser boundary shows tiger only offline and returns to content onli
   let starts = 0;
   const ui = screen({ navigator, modules: {
     'next/navigation': { usePathname: () => '/noah' },
-    '@/lib/noah-browser-start': { startNoahBrowser: async () => { starts++; } },
+    '@/lib/noah-browser-start': { startNoahBrowser: async () => { starts++; }, markNoahBrowserStarted() {} },
     './noah-tiger-game': { NoahTigerOffline: () => 'offline tiger' },
   } });
   const page = ui.mount('components/noah-browser-access.tsx', { children: 'Agent list' });

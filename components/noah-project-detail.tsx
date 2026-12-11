@@ -20,6 +20,7 @@ import NoahRegistrationStatus from './noah-registration-status';
 import NoahLtxMotionGuide from './noah-ltx-motion-guide';
 import { NoahProjectShortcut } from './noah-project-shortcuts';
 import { announceNoahSpaceScreen } from '@/lib/noah-agent-office';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 
 const ltxMotionStudioId = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
 const ltxDetailCover = '/noah/assigned-clips/409cf89fdc3caba593cc7aa499156b860';
@@ -149,6 +150,8 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}
     intro={!training && detail.connection.kind === 'setup' ? <NoahRegistrationStatus key={id} id={id} /> : undefined}
+    // Noah の中で頼めない Agent は、名前のすぐ下にそう書き、配布元と Eve への道を出す（仕様書 251 の 3。Eve へのリンクに Agent の名前は入れない）。
+    unavailable={!training && detail.connection.kind === 'setup' ? { sourceHref: card.external ? card.href : null, eveHref: engineeringEveHref('create', locale) } : undefined}
     feedbackId={id} category={detail.card.topic ? `${t('カテゴリ')} · ${t(NOAH_PIN_TOPIC_LABELS[detail.card.topic])}` : undefined}
     topic={card.topic}
     detailsLabel={training ? t('使い方を読む') : undefined}
