@@ -453,7 +453,7 @@ void test('例がある時・ピンがある時・説明が空の時は、節は
 
 ## 10. 結果（Opus が書く）
 
-- 作業 1: PR #293（作業枝の最終 head `46102a370eccf64ab3516e96e6a1b8a2824706ca`、main 未反映）。task 07 の現行 bot 名保持・歴史的な改名候補表の保存、task 08 をやらない決定、正本説明と PR-only Git workflow を記録。`git diff --check`、`node scripts/map.mjs check`、`node --experimental-strip-types --test tests/repo-map.test.mjs`（11 pass）を確認した。全体 verify は親 task の baseline と同じ環境依存失敗を含むため、PR 本文に記録した。
-- 作業 2: PR #298（follow-up head `5702e8c2`、main 未反映）。既存 CallMCP ガイドを保全して `noahGuideExamples` / `noahGuideShowsSummary` を追加し、掲載説明とピンを用途節に 1 回だけ表示。用途例がある時のピン交換を詳細に残し、ピンだけの時は用途節に 1 回だけ出す回帰試験を追加した。focused の詳細テスト 33 pass、typecheck、oxlint、`git diff --check` を確認。ローカルの一時表示頁を main と枝で 390px・1280px 比較し、重複なし、崩れなし、はみ出しなし、44px 未満の押す所なしを確認した。本番への公開と本番の確認は、まだ。
+- 作業 1: PR #293（最終作業 head `9d4fa5c8536d522949353e5015594447cfa64207`、main の merge commit `7ec67fbcb44684aab35f79f9a8ec86d94ead1e39`）。task 07 の現行 bot 名保持・歴史的な改名候補表の保存、task 08 をやらない決定、正本説明と PR-only Git workflow を記録。`git diff --check`、`node scripts/map.mjs check`、`node --experimental-strip-types --test tests/repo-map.test.mjs`（11 pass）、verify、SPIDER、CodeQL を確認した。製品コードと本番は変更していない。
+- 作業 2: PR #298（follow-up code head `4bfaaffa1e082f3114ad5d0005244529d60cecbe`、最新mainを取り込んだ通常mergeを含む）。既存 CallMCP ガイドを保全して `noahGuideExamples` / `noahGuideShowsSummary` を追加し、掲載説明とピンを用途節に 1 回だけ表示。用途例がある時のピン交換を詳細に残し、ピンだけの時は用途節に 1 回だけ出す回帰試験を追加した。focused の詳細テスト 33 pass、typecheck、oxlint、`git diff --check` を確認。ローカルの一時表示頁を main と枝で 390px・1280px 比較し、重複なし、崩れなし、はみ出しなし、44px 未満の押す所なしを確認した。本番への公開と本番の確認は、まだ。このPRの通常merge前に最終CIを確認する。
 - 作業 3: 条件に当たらず、何もしなかった。親 task の full verify で `isolated browser: Eve, Smith, real Connector and local preview authority` は通過しており、時間切れの修正条件を満たさなかった。作業 09 の広いテスト列は一時 Chrome clone の増加で停止したが、対象試験を変更していない。
 - ノエルの答え: （9 章の質問への答えが来たら、日付と一緒に書く）
