@@ -11,7 +11,7 @@
 | 行 | 作業 | 状態 | PR・main のコミット | 試験・次の作業 |
 | --- | --- | --- | --- | --- |
 | A | 本番 D1 適用ルール | 済み（ほかの会話） | [#267](https://github.com/iceiceice999/rock/pull/267) · `92318fdc7` | main の履歴と `AGENTS.md` §6 を照合。PR の試験結果を確認中 |
-| B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293)・[#298](https://github.com/iceiceice999/rock/pull/298) | Luna Max が作業 1・2 を提出。対象試験 7 件・25 件、型・lint・地図、390 px・1280 px を確認。#298 は用途例とピンが両方ある時の表示の修正を依頼。両 PR は未マージ |
+| B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293)・[#298](https://github.com/iceiceice999/rock/pull/298) · `4bfaaffa1` | Luna Max が作業 1・2 を提出。先行確認は対象試験 7 件・25 件、型・lint・地図、390 px・1280 px。#298 は用途例とピンが両方ある時の表示を修正し、回帰試験を追加。両 PR は未マージ |
 | C | Noah 改善 1 | 済み（ほかの会話） | [#288](https://github.com/iceiceice999/rock/pull/288) · `565f7cc77` | main の履歴を照合。PR の試験結果を確認中 |
 | D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。現在の main で変更対象 151 件成功 |
 | E | Noah 改善 3 | 一部 | [#301](https://github.com/iceiceice999/rock/pull/301) · `1df235a91` | 検索、構造化データ、読み込みの遅延を実装。対象 68 件成功。ローカル本番応答の再計測、画面確認、CI が残る |
