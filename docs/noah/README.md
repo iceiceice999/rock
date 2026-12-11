@@ -1,5 +1,17 @@
 # Noah 実装仕様書（作業単位ごと）
 
+[履歴の台帳（2026-12-11）](../history/README.md)は、この 24 時間に一回実装した物・やめた案・考えた道筋を、流れごとにまとめた所。下の文書のうち、実装が枝にしか無い物（未マージ）は、ここに枝の名前と先頭の commit がある。
+
+[Noah 改善案（2026-12-11）](improvement-proposal-20261211.md)と、段ごとの [仕様書 250（見た瞬間を直す）](spec-250-first-look.md)・[仕様書 251（最初の成果まで）](spec-251-first-result.md)・[仕様書 252（探す・見つけてもらう）](spec-252-find-and-be-found.md)・[引き継ぎ書](handoff-20261211-noah-improvement.md)。**実装は 5 本の枝にあり、main には未反映**（[履歴](../history/20261211-noah-improvement.md)）。
+
+[奥の入口の決まりの正本（spec-260）](spec-260-deep-bridge.md)・[会話の仕組みの分析](deep-bridge-mechanisms-20261211.md)・[引き継ぎ書](deep-bridge-handover-20261211.md)。**実装は PR #258 にあり、main には未反映**（[履歴](../history/20261211-deep-bridge.md)）。
+
+[モデルの棚をつなぐ設計書（2026-12-11）](model-shelf-wiring-20261211.md)は、モデルの棚の式を Eve の実際の流れにつなぐ段の設計。**実装は枝 `claude/eve-shelf-wiring-20261211` にあり、main には未反映。** その枝の引き継ぎ書は、上の引き継ぎ書と同じ名前で中身が違うので、取り込む時に名前を変える（[履歴](../history/20261211-model-shelf.md) の 3.5）。
+
+[引き継ぎ書: SNS の拡張とリンクのページ（2026-12-11）](sns-and-link-page-handover-20261211.md)・[作業票 231 の作業記録](sns-work-report-231-20261211.md)・[作業票 233 の作業記録](link-page-work-report-233-20261211.md)。**実装は 2 本の枝にあり、main には未反映**（[履歴](../history/20261211-sns-link-page.md)）。
+
+[引き継ぎ書: main に無かった設計を足す（2026-12-11）](handover-design-gaps-20261211.md)と、[負の周期表と、過去で試す（spec-177）](spec-177-pain-table-and-replay.md)。負の周期表のコードは PR #250 にあり、main には未反映（[履歴](../history/20261211-design-gaps-and-pain-table.md)）。
+
 [引き継ぎ書: Eve のモデルの棚・学習の入口・予測リーグ・計算の調達（2026-12-11）](handover-model-shelf-20261211.md)は、この話を初めて読む担当のための入口。ノエルが決めた事、終わった事、今の状態、残りの作業の番号付きの手順、先に決めてある判断、やってはいけない事、ノエルへの質問をまとめる。
 
 [起業向けの支援枠の申込の下書き（2026-12-11）](startup-credits-applications-20261211.md)は、Cloudflare・AWS・Azure の起業向けのクレジットへ、avocado LLC として 1 回ずつ申し込むための文（英語）と、送る前に足りない会社の事実 8 つ、送った記録の表。まだ送っていない。

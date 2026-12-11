@@ -195,6 +195,7 @@
 
 | 175 | [175-noah-store-public-shell.md](175-noah-store-public-shell.md) | Noah公開ストアの共通ヘッダー、正規URL、404／410、操作一周検査 | ✅ ストア実装 [14fcf4ada](https://github.com/iceiceice999/rock/commit/14fcf4ada)。390px／1280pxでの公開確認は[当日の日報](https://www.notion.so/42c237ac1870810c9226c4c73aee06d5)を参照。 ✅ ロゴのホーム復元と「探す」のPC縦型一覧（mainへ直接反映）。 ✅ ロゴ側のみ公開ストアの構成を復元（mainへ直接反映）。 ✅ Noahの共通ヘッダーを「Nöah」「学ぶ」に統一（`8e0e8d4a4`）。 ✅ 検索候補の表紙をサムネイル内に収める（`019e7e060`）。 ✅ コンテストの案内を本人メニューからEveの末尾へ移動（mainへ直接反映）。 |
 | 176 | [176-noah-need-signals.md](176-noah-need-signals.md) | Noah が負を細かく読んで道を出し、無ければ Eve が作る。モデルの配り方・端末の保存・15 の入口の読み込み・設定とホームの画面・Eve に頼む API・毎日の作る順をつなぐ | 🔶 計算の部品と試験 47 本は済み（Claude、2026-12-08〜09。`lib/noah-need-*.ts`・`lib/eve-need-*.ts`、[PR #248](https://github.com/iceiceice999/rock/pull/248)）。画面と接続は未着手（Codex） |
+| 177 | [177-pain-table-and-replay.md](177-pain-table-and-replay.md) | 負の周期表と、過去で試す: 道に足りない「役割 × 分野」のマスだけを Eve が作る。設計図を本人の端末で過去の負に当て、困る前に届くきっかけを選ぶ（設計は [spec-177](../../docs/noah/spec-177-pain-table-and-replay.md)） | 🔶 計算の部品と試験 8 本は [PR #250](https://github.com/iceiceice999/rock/pull/250)（未マージ）。つなぎは未着手 |
 
 | 180 | [180-company-work-to-devices.md](180-company-work-to-devices.md) | 会社の仕事を、みんなの計算の参加端末へ流す（会社の口・発行の上限・利用者を先に配る順・締め切りの種類・仕事の泉）。もらえる物は計算枠だけ | ✅ 検証版 `aed92ed53` の[全体検査](https://github.com/iceiceice999/rock/actions/runs/47540643299)合格。main統合・公開待ち |
 
@@ -267,9 +268,9 @@
 | 224 | [224-noah-forecast-league.md](224-noah-forecast-league.md) | 予測リーグ（お金を賭けない。次の月の「名義に入る額」を当てる。採点は今ある `eveFundScore`。段 1 は通信しない関数と検査。段 2 は新しい表と画面。本番の D1 は本人の許可の後） | 段 1 ✅ [PR #262](https://github.com/iceiceice999/rock/pull/262)（通信しない関数と検査。試験 17 件）。段 2 ✅ [PR #282](https://github.com/iceiceice999/rock/pull/282)（表の下書き・入口・画面・審査者の見込み。`NOAH_FORECAST_LEAGUE` は無い＝閉のまま。称号の名前と 3 段のしきいは候補。390 px・1280 px の確かめは、まだ） |
 
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
-| 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の本体と、インスタのつなぎ役（2026-12-11 に書き直した）: 利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで、全自動で返す。決めた文（1〜5 個）とモデルが書く文。送る前に、ルールの承認の確かめと、機械の守り（リンク・@・秘密・長さ・言葉）を必ず通す。画面 `/noah/sns`（つなぐ・型から作る・試す・動かす・止める・記録）。偽の応答で作り、本物の送信はしない。task 230 には頼らない | 未着手 |
+| 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の本体と、インスタのつなぎ役（2026-12-11 に書き直した）: 利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで、全自動で返す。決めた文（1〜5 個）とモデルが書く文。送る前に、ルールの承認の確かめと、機械の守り（リンク・@・秘密・長さ・言葉）を必ず通す。画面 `/noah/sns`（つなぐ・型から作る・試す・動かす・止める・記録）。偽の応答で作り、本物の送信はしない。task 230 には頼らない | 🔶 手順 1〜9 の実装は枝 `claude/noah-sns-core-20261211`（先頭 `a17cbce9`、試験 53 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
 | 232 | [232-noah-work-panels.md](232-noah-work-panels.md) | 作業の 1 コマ: 組み合わせの仕事の画面に、漫画のコマを足す（場面 9 つ、キャラクターの土台 4 つ、コマの言葉は決まった言葉と数だけ）。お金・通信・保存・モデルの呼び出しは足さない | 未着手 |
-| 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | 未着手 |
+| 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | 🔶 手順 1〜8 の実装は枝 `claude/noah-link-page-20261211`（先頭 `697e00a0`、試験 28 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
 | 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | 未着手 |
 | 235 | [235-noah-sns-adapters-open.md](235-noah-sns-adapters-open.md) | SNS の拡張のつなぎ役（Slack・LINE・メール）。メールは、転送で受けて、送り主が本物（DMARC が合格）の時だけ自動で返す。LINE は応答メッセージだけ | 未着手。task 231 の後 |
 | 236 | [236-noah-sns-adapters-review.md](236-noah-sns-adapters-review.md) | SNS の拡張のつなぎ役（X・Threads・YouTube・TikTok）。X は公式の自動化の決まり（相手が求めた時だけ・1 つだけ・言葉の検索だけでは返さない）を仕組みで守る。YouTube は 1 日の枠を守る。TikTok は公式の頁を確かめてから | 未着手。task 231 の後 |
@@ -278,3 +279,17 @@
 | 241 | [241-eve-cooling-first-test.md](241-eve-cooling-first-test.md) | 冷える道の最初の試し: 規約を読む部品で、0.5B ＋ 段の差分が、今の部品のモデル（3B）に届くかを、部品自身の確かめで測る（研究用。本番にはつながない） | 未着手 |
 | 245 | [245-eve-step-price-shelf.md](245-eve-step-price-shelf.md) | Eve のモデルの棚: 工程 1 件の値段の計算と、掲載の段を入れた選ぶ順（通信も保存もしない計算。設定は全部が既定で閉） | ✅ [PR #263](https://github.com/iceiceice999/rock/pull/263)（試験 19 件）。影の計算のつなぎ込みは、条件を満たす場所が無く未着手 |
 | 246 | [246-eve-learning-gate.md](246-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | ✅ [PR #264](https://github.com/iceiceice999/rock/pull/264)（試験 31 件）。同意の画面・保存・学習の実行は未着手 |
+| 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | 🔶 [PR #268](https://github.com/iceiceice999/rock/pull/268)（未マージ。migration 0072。[履歴](../../docs/history/20261211-model-shelf.md)） |
+| 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | 🔶 [PR #270](https://github.com/iceiceice999/rock/pull/270)（未マージ。migration 0072 を #268 の後に 0073 へ付け替える。[履歴](../../docs/history/20261211-model-shelf.md)） |
+| 249（予定） | 枝 `claude/eve-shelf-wiring-20261211` の `247-eve-shelf-wiring.md` | モデルの棚をつなぐ: 棚の台帳・例題の測定・Eve が LLM をつなげる所・月の締め（設計は [model-shelf-wiring-20261211.md](../../docs/noah/model-shelf-wiring-20261211.md)） | 🔶 実装は枝（先頭 `3cf34de0`、試験 69 本）。PR 無し。247 が重なったので、取り込む時に 249 へ付け替える（[台帳](../../docs/history/README.md) の 3.2） |
+
+| 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」（設計は [spec-250](../../docs/noah/spec-250-first-look.md)） | 🔶 実装は枝 `claude/noah-first-look-20261211`（先頭 `22dae8cb`）。main には未反映（[履歴](../../docs/history/20261211-noah-improvement.md)） |
+| 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」（設計は [spec-251](../../docs/noah/spec-251-first-result.md)） | 🔶 実装は枝 `claude/noah-first-result-20261211`・`-wp-f`・`-wp-g`。main には未反映 |
+| 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | 設計と検索の言葉のデータだけ（枝 `claude/noah-find-20261211`）。コードは未着手 |
+
+| 260 | [260-noah-deep-bridge.md](260-noah-deep-bridge.md) | 奥の入口（`/noah/deep`）: 検索に出ない正規の場所から、元の資料を探す（設計は [spec-260](../../docs/noah/spec-260-deep-bridge.md)） | 🔶 実装は [PR #258](https://github.com/iceiceice999/rock/pull/258)（下書き・未マージ。本人の「マージして」待ち。[履歴](../../docs/history/20261211-deep-bridge.md)） |
+| 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の、申請の後の段 | 未着手（本人の申請の後） |
+| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分（`/noah/clips`）: 保存した動画を、今日やる分に組む | 未着手 |
+
+| 270 | [270-noah-in-place-chrome.md](270-noah-in-place-chrome.md) | Noah を、使っているサイトの上に出す Chrome 拡張（押して話す・サイドパネルで入った道具を見せる・押した時だけそのタブを読む。12-08 に書いた物。番号は 194 から付け替えた） | 未着手 |
+| 271 | [271-noah-in-place-iphone.md](271-noah-in-place-iphone.md) | Noah を、iPhone の上から呼ぶ（Controlセンターから押して話す・Live Activity で見せる・共有メニューでリンクを受ける。12-08 に書いた物。番号は 195 から付け替えた） | 未着手 |
