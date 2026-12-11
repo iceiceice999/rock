@@ -12,20 +12,20 @@
 
 ## 2. 2026-12-10 13 時〜12-11 13 時の流れ（12-11 13 時、main `f9b53125` で数えた）
 
-**この表は 12-11 13 時の時点の記録である。** その後、15:53 の本人の「やって」で、表の「未マージ」の枝と PR はほとんど main に入った。入れた順・番号の付け替え・途中で直した事は、下の 8 章にある。
+集計は 12-11 13 時の時点。表の「今どこにあるか」は 15:53 の本人の依頼と作業票 272 による反映を含む。反映の順、番号の付け替え、途中の修正は下の 8 章と [作業票 272 の実装記録](20261211-codex-all-remaining-report.md) にある。
 
 この 24 時間に main へ入った commit は 128 個で、そのうち PR のマージは 27 本（#253〜#284 のうち。#251・#252 は #254 にまとめて入った）。main に入っていない枝は、Claude と Codex の物で 20 本あった。
 
 | 流れ | 設計の正本 | 今どこにあるか | 履歴 |
 | --- | --- | --- | --- |
-| Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードは main（PR #255・#257・#271〜#282）。表の migration だけ PR #283（未マージ・本人の判断待ち） | [20261211-agent-market.md](20261211-agent-market.md) |
-| Eve のモデルの棚・工程 1 件の値段・学習の入口 | [model-shelf-design-20261211.md](../noah/model-shelf-design-20261211.md) | 計算の部品は main（PR #253・#262・#263・#264）。次の段は PR #268・#270 と枝 `claude/eve-shelf-wiring-20261211`（どれも未マージ） | [20261211-model-shelf.md](20261211-model-shelf.md) |
-| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票は main（PR #260）。実装は枝 `claude/noah-link-page-20261211`・`claude/noah-sns-core-20261211`（未マージ・PR 無し） | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
-| Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計は今回 main に写した。実装は枝 5 本（未マージ・PR 無し） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
-| 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 設計は今回 main に写した。実装は PR #258（下書き・未マージ。本人の「マージして」待ち） | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
-| main に無かった設計（使っている画面の上で Agent にする・探して無い時に作る）と、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計は今回 main に入れた。負の周期表のコードは PR #250（未マージ） | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
-| リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。仕上げの引き継ぎ書は今回 main に入れた。本番 D1 の決まりの直しは PR #267（未マージ） | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
-| 設計だけの流れ（冷える道・作業の 1 コマなど）と、別の担当（かいやさん・Codex）の物 | 各設計書 | main | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
+| Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードと 0072 の migration は main（PR #255・#257・#271〜#283）。関係者の印と開閉条件は作業票 272 行 K | [20261211-agent-market.md](20261211-agent-market.md) |
+| Eve のモデルの棚・工程 1 件の値段・学習の入口 | [model-shelf-design-20261211.md](../noah/model-shelf-design-20261211.md) | 計算の部品と次の段、棚の配線は main（PR #253・#262〜#264・#268・#270・#286） | [20261211-model-shelf.md](20261211-model-shelf.md) |
+| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。外部サービス別の接続と更新は作業票 272 行 H・I・J・S | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
+| Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計と 3 段の実装は main（PR #288・#290・#301） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
+| 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 奥の入口 #258、その小修正 #297、今日の分 #302 は main | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
+| 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250 は main。Chrome・iPhone・検索の案内・画面と配線は作業票 272 行 O・P・Q・R | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
+| リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。本番 D1 の決まり #267 と、整理の仕上げ #293・#298 も反映済み | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
+| 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは、指定の重みを取得できる空き容量で試験する | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
 
 ## 3. 番号の重なり（枝を main に入れる前に、必ず読む）
 
