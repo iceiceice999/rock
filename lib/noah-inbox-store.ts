@@ -1,6 +1,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import {
   NOAH_INBOX_MAX_ITEMS,
+  NOAH_INBOX_MAX_KEYS,
   type NoahInboxItem,
   type NoahInboxParsedInput,
   type NoahInboxSource,
@@ -82,12 +83,14 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
     },
     async create(ownerId: string, input: NoahInboxParsedInput & { source?: NoahInboxSource; imageKey?: string | null; imageType?: string; imageText?: string; id?: string; now?: number }): Promise<NoahInboxItem> {
       return write(async () => {
-        const d = db(), total = await d.prepare('SELECT count(*) AS total FROM noah_inbox_items WHERE owner_id = ?').bind(ownerId).first<{ total: number }>();
-        if (Number(total?.total ?? 0) >= NOAH_INBOX_MAX_ITEMS) throw new NoahAgentError('受け取り箱がいっぱいです。古い物を消してください。', 409);
+        const d = db();
         const now = input.now ?? clock(), id = input.id ?? crypto.randomUUID();
         const source = input.source ?? 'paste';
-        await d.prepare(`INSERT INTO noah_inbox_items (${itemColumns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .bind(id, ownerId, source, input.url, input.title || input.host || '受け取った物', input.note, input.host, input.imageKey ?? null, input.imageType ?? '', input.imageText ?? '', input.state, now, now, 1).run();
+        const inserted = await d.prepare(`INSERT INTO noah_inbox_items (${itemColumns})
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE (SELECT count(*) FROM noah_inbox_items WHERE owner_id = ?) < ?`)
+          .bind(id, ownerId, source, input.url, input.title || input.host || '受け取った物', input.note, input.host, input.imageKey ?? null, input.imageType ?? '', input.imageText ?? '', input.state, now, now, 1, ownerId, NOAH_INBOX_MAX_ITEMS).run();
+        if (!inserted.meta.changes) throw new NoahAgentError('受け取り箱がいっぱいです。古い物を消してください。', 409);
         const row = await d.prepare(`SELECT ${itemColumns} FROM noah_inbox_items WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>();
         if (!row) throw new Error('inbox insert missing');
         return itemOf(row);
@@ -126,9 +129,11 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
     },
     async createKey(ownerId: string, keyHash: string, label: string, keyRef = crypto.randomUUID()): Promise<void> {
       return write(async () => {
-        const d = db(), count = await d.prepare('SELECT count(*) AS total FROM noah_inbox_keys WHERE owner_id = ? AND revoked_at IS NULL').bind(ownerId).first<{ total: number }>();
-        if (Number(count?.total ?? 0) >= 3) throw new NoahAgentError('ショートカットの鍵は 3 個までです。使わない鍵を止めてください。', 409);
-        await d.prepare('INSERT INTO noah_inbox_keys (owner_id, key_hash, key_ref, label, created_at, last_used_at, revoked_at, rate_window_started_at, rate_count) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0)').bind(ownerId, keyHash, keyRef, label.slice(0, 80), clock()).run();
+        const inserted = await db().prepare(`INSERT INTO noah_inbox_keys (owner_id, key_hash, key_ref, label, created_at, last_used_at, revoked_at, rate_window_started_at, rate_count)
+          SELECT ?, ?, ?, ?, ?, NULL, NULL, NULL, 0
+          WHERE (SELECT count(*) FROM noah_inbox_keys WHERE owner_id = ? AND revoked_at IS NULL) < ?`)
+          .bind(ownerId, keyHash, keyRef, label.slice(0, 80), clock(), ownerId, NOAH_INBOX_MAX_KEYS).run();
+        if (!inserted.meta.changes) throw new NoahAgentError('ショートカットの鍵は 3 個までです。使わない鍵を止めてください。', 409);
       });
     },
     async listKeys(ownerId: string) {

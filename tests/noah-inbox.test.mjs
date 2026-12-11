@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import {
   NOAH_INBOX_IMAGE_MAX_BYTES,
@@ -10,7 +11,9 @@ import {
   parseNoahInboxInput,
 } from '../lib/noah-inbox.ts';
 import { createNoahInboxApi } from '../lib/noah-inbox-api.ts';
+import { createNoahInboxStore } from '../lib/noah-inbox-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { d1 } from './fixtures/noah/sns.mjs';
 
 test('parses a shared URL out of text and removes tracking parameters', () => {
   const value = parseNoahInboxInput({ title: '投稿', text: '見て https://example.com/p?a=1&utm_source=x&fbclid=y です' });
@@ -107,4 +110,43 @@ test('service worker only intercepts the exact share-target POST', async () => {
   assert.match(sw, /NOAH_SHARE_CACHE/u);
   assert.match(sw, /NOAH_SHARE_MAX_BYTES/u);
   assert.match(sw, /cache\.match\(NOAH_SHARE_REQUEST\)/u);
+});
+
+test('a photo without a link or note is accepted for the signed-in owner', async () => {
+  const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
+  const written = new Map();
+  const bucket = { async put(key, data) { written.set(key, data); } };
+  const api = createNoahInboxApi({ store, bucket, authenticate: async () => owner });
+  const form = new FormData();
+  form.set('image', new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], { type: 'image/png' }), 'photo.png');
+  const response = await api.handle(new Request('https://avoado.si/api/noah/inbox', {
+    method: 'POST', headers: { origin: 'https://avoado.si', 'X-Rock-Owner-Scope': scope }, body: form,
+  }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).item.image, true);
+  assert.equal(written.size, 1);
+});
+
+test('inbox migrations replay and concurrent writes stay within the owner caps', async (t) => {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  const root = await readFile(new URL('../drizzle/0077_noah_inbox.sql', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../drizzle-main/0077_noah_inbox.sql', import.meta.url), 'utf8');
+  assert.equal(root, main);
+  sql.exec(root);
+  const definitions = () => sql.prepare('SELECT sql FROM sqlite_schema ORDER BY name').all();
+  const first = definitions();
+  sql.exec(main);
+  assert.deepEqual(definitions(), first);
+  const { db } = d1(sql), left = createNoahInboxStore({ db }), right = createNoahInboxStore({ db });
+  const input = parseNoahInboxInput({ title: '共有の試験' });
+  for (let index = 0; index < 499; index += 1) await left.create('owner-a', input);
+  const items = await Promise.allSettled([left.create('owner-a', input), right.create('owner-a', input)]);
+  assert.deepEqual(items.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(await right.count('owner-a'), 500);
+  const hashes = await Promise.all(Array.from({ length: 4 }, () => noahInboxKeyHash(noahInboxKey())));
+  const keys = await Promise.allSettled(hashes.map((hash, index) => (index % 2 ? left : right).createKey('owner-a', hash, '')));
+  assert.equal(keys.filter(({ status }) => status === 'fulfilled').length, 3);
+  assert.equal((await left.listKeys('owner-a')).length, 3);
+  assert.equal(await right.count('owner-b'), 0);
 });

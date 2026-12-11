@@ -83,7 +83,7 @@ async function putImage(deps: NoahInboxApiDeps, owner: string, id: string, image
 }
 
 async function createItem(deps: NoahInboxApiDeps, owner: string, input: { url?: unknown; title?: unknown; text?: unknown; source: NoahInboxSource; image?: { bytes: Uint8Array; type: string } | null; imageText?: string }) {
-  const parsed = parseNoahInboxInput({ url: input.url, title: input.title, text: input.text });
+  const parsed = parseNoahInboxInput({ url: input.url, title: input.title, text: input.text, hasImage: Boolean(input.image) });
   const id = crypto.randomUUID();
   const imageKey = await putImage(deps, owner, id, input.image ?? null);
   try {

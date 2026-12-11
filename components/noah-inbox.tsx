@@ -25,6 +25,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   const [signedIn, setSignedIn] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [shareUndo, setShareUndo] = useState<NoahInboxItem | null>(null);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
@@ -92,12 +93,25 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
         const body = await result.json().catch(() => ({})) as InboxResponse;
         if (!result.ok) throw new Error(errorText(body, '共有した物を入れられませんでした。'));
         await cache.delete('/__noah-share-target-pending');
-        if (active) { setNotice(t('受け取り箱に入れました')); setItems((current) => body.item ? [body.item, ...current] : current); }
+        if (active) {
+          setNotice(t('受け取り箱に入れました'));
+          setItems((current) => body.item ? [body.item, ...current] : current);
+          setShareUndo(body.item ?? null);
+        }
         window.history.replaceState({}, '', '/noah/inbox');
       } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : t('もう一度、共有から送ってください。')); }
     })();
     return () => { active = false; };
   }, [ownerScope, t]);
+
+  useEffect(() => {
+    if (!shareUndo) return;
+    const timer = window.setTimeout(() => {
+      setShareUndo(null);
+      setNotice((notice) => notice === t('受け取り箱に入れました') ? '' : notice);
+    }, 5_000);
+    return () => window.clearTimeout(timer);
+  }, [shareUndo, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -111,7 +125,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     event.preventDefault();
     setError('');
     try {
-      const parsed = parseNoahInboxInput({ url, title, text: note });
+      const parsed = parseNoahInboxInput({ url, title, text: note, hasImage: Boolean(image?.size) });
       setPreview({ url: parsed.url, title: parsed.title || parsed.host || '受け取った物', note: parsed.note, host: parsed.host });
     } catch (reason) { setError(reason instanceof Error ? reason.message : '入力を確認してください。'); }
   }
@@ -171,9 +185,21 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     setUndo({ item, timer }); setItems((current) => current.filter((row) => row.id !== item.id)); if (detailId === item.id) setDetailId(null);
   }
   async function deleteNow(item: NoahInboxItem) {
-    if (!ownerScope) return;
+    if (!ownerScope) return false;
     const response = await fetch('/api/noah/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'delete', id: item.id, revision: item.revision }) });
     if (!response.ok) setError(errorText(await response.json().catch(() => ({})), '消せませんでした。'));
+    return response.ok;
+  }
+  async function undoShare() {
+    if (!shareUndo) return;
+    const item = shareUndo;
+    setShareUndo(null);
+    setNotice('');
+    try {
+      if (await deleteNow(item)) setItems((current) => current.filter((row) => row.id !== item.id));
+    } catch {
+      setError(t('消せませんでした。'));
+    }
   }
   function undoDelete() {
     if (!undo) return;
@@ -211,7 +237,10 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
     <header className={styles.header}><div><p className={styles.eyebrow}><Inbox size={17} aria-hidden="true" />Noah</p><h1>{t('受け取り箱')}</h1><p>{t('受け取った物はここに並びます。')}</p></div><Link className={styles.homeLink} href="/noah">Noahへ戻る</Link></header>
     {!signedIn && <div className={styles.notice} data-tone="warning">サインインすると、共有した物を本人の受け取り箱へ入れられます。</div>}
     {error && <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="閉じる"><X size={18} /></button></div>}
-    {notice && <output className={styles.notice} data-tone="ok"><Check size={18} /><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="閉じる"><X size={18} /></button></output>}
+    {notice && <div className={styles.notice} data-tone="ok"><Check size={18} /><output>{notice}</output>
+      {shareUndo && <button type="button" className={styles.secondary} onClick={() => void undoShare()}>{t('取り消す')}</button>}
+      <button type="button" onClick={() => { setNotice(''); setShareUndo(null); }} aria-label="閉じる"><X size={18} /></button>
+    </div>}
 
     <section className={styles.sendPanel} aria-labelledby="inbox-send-title">
       <div className={styles.sectionHeading}><div><h2 id="inbox-send-title">{t('貼って送る')}</h2><p>リンクや、共有から来た文を確認してから入れます。</p></div><ClipboardPaste size={24} aria-hidden="true" /></div>

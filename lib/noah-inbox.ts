@@ -69,7 +69,7 @@ function normalizedUrl(value: string): { url: string; host: string } {
 }
 
 /** 通信・保存をせず、共有された値を受け取り箱へ保存できる形に整える。 */
-export function parseNoahInboxInput(input: { url?: unknown; title?: unknown; text?: unknown }): NoahInboxParsedInput {
+export function parseNoahInboxInput(input: { url?: unknown; title?: unknown; text?: unknown; hasImage?: boolean }): NoahInboxParsedInput {
   const suppliedUrl = clean(input?.url, 2_001);
   const suppliedText = clean(input?.text, 2_000);
   if (SCHEME_IN_TEXT.test(suppliedUrl) || (!suppliedUrl && SCHEME_IN_TEXT.test(suppliedText))) {
@@ -89,8 +89,9 @@ export function parseNoahInboxInput(input: { url?: unknown; title?: unknown; tex
   const title = clean(input?.title, 120);
   const note = clean(noteText, 2_000).replace(/[ \t]{2,}/gu, ' ');
   if (looksLikeNoahSecret(note)) throw new NoahAgentError('鍵やパスワードのような文字列は送れません。');
-  if (!url && !title && !note) throw new NoahAgentError('リンク・題・文のどれかを入れてください。');
-  return { source: 'paste', url, title, note, host, image: false, imageText: '', state: 'new' };
+  const image = input.hasImage === true;
+  if (!url && !title && !note && !image) throw new NoahAgentError('リンク・題・文・写真のどれかを入れてください。');
+  return { source: 'paste', url, title, note, host, image, imageText: '', state: 'new' };
 }
 
 function cut(value: string, max: number): string {
