@@ -25,13 +25,13 @@
 | O | Chrome 上の呼び出し | 済み | [#304](https://github.com/iceiceice999/rock/pull/304) · `f5629afe1473f7053d70d1a2db6291168b6ad0f0`（source head `9af8dc03aa44bb3490937f1f649fde0de33be72b` を通常 merge） | MV3 拡張を実装。Chrome 159 の一時プロファイルで実際の拡張ボタンと Side Panel context、4 状態、共有前の scripting 実行と DOM 変更 0、指定の題名・リンク・見出しだけの取得、入力・暗証欄・画像・長文本文・URL query/fragment の混入 0、タブ移動時の拒否、Noah ホストでの通信 0 を確認。権限は `activeTab`・`scripting`・`sidePanel`・`storage` の4件のみ、320/390/400/480/1280 pxで横はみ出し・44 px未満・外部通信 0。旧 head `cd75a72db` の verify `48797415339` は O 未変更の `tests/noah-continuous-work.test.mjs:924` が `device-0` 固定を仮定して 409 と 200 の競争になった1件のみ失敗。試験の削除・変更はなく、対象だけのローカル再試験は36/36。旧 head の再実行は最終 head の自動検査で置き換えられ、verify `48802111276`、SPIDER secrets `48802111229`、CodeQL `48802111163`、repair `48802114781`、release signing `48802111474` は全て成功。ヘッドレスで Side Panel ページを直接操作できず同じページを別タブで確認したため、本人の Chrome、Chrome 114/115、Side Panel の直接操作は未確認 |
 | P | iPhone 上の呼び出し | 済み | [#303](https://github.com/iceiceice999/rock/pull/303) · `a991716f8fbb15d3e62a781425f43cdb0333c764`（source head `753086d25021ba574760a3ad80b7759cb97e5a1e` を通常 merge） | Control、アプリ内の押して話す操作、Live Activity、Share Extension と、本人の共有シート操作から既存の受け取り箱ショートカットへの引き継ぎを実装。離した後の非同期結果を次の押下に渡さない。Swift の状態・共有の試験、XcodeGen、署名なしのシミュレーター用アプリのビルドが成功。GitHub の全体 verify `48805080007`、CodeQL、SPIDER（secrets `48805079950`、JS/Python `48805079951`、repair/web measurement `48805079981`）は成功。K/O 統合後の差分に iOS native ファイルは無く、追加 Xcode build は空き容量の制約から行わず、前回の exact build が対象ソースを覆うことを確認。実機、署名、マイク許可画面、ロック中・解除後・他アプリ上の Control、Live Activity の実機表示、Safari 共有、音声割込み、Shortcut の subject/title 実機取得、APNs、App Store/TestFlight、外部通信は未確認・未実施 |
 | Q | 探して無い時に作る | 一部 | [#306](https://github.com/iceiceice999/rock/pull/306) · `099561858daf3646e57920e2d6ff182bf6bc6fd4` | 検索・SNS・受け取り箱からの困りごと・Chrome を端末内の判定につないだ。対象36件、390/1280 px の独立 Chrome 検査、対象44px・はみ出し0・クリック前の対象書き込みと外部通信0を確認。画面試験の読み込みと受け取り箱の仕様書リンクを修正し、最終 head `eada8843` の [verify](https://github.com/iceiceice999/rock/actions/runs/48816451459)、CodeQL、SPIDER は全て成功。Jev の独立した型例題の証跡と本人の実行契約の接続が残るため、即時利用・接続からの自動開始は保留 |
-| R | 負の読み取りとつなぎ | 済み（実装範囲） | [#312](https://github.com/iceiceice999/rock/pull/312) · main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` · source head `42b6a470861fb1c47b317c1958c4ab648c4f3787` · [#250](https://github.com/iceiceice999/rock/pull/250)（計算の部品） | 最新 main `a57577e3df588a7d4c65ce938efc6f8b5f352040` へ通常 merge。対象試験 66/66、verify `48847154466`、CodeQL、SPIDER secrets/CodeQL/repair/web measurement、public fixtures は全て成功。Eve build・Jev 合否・scheduler・R2 cell-part intake・typed receipt bridge は未接続の境界として残る |
+| R | 負の読み取りとつなぎ | 一部 | [#312](https://github.com/iceiceice999/rock/pull/312) · main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` · source head `42b6a470861fb1c47b317c1958c4ab648c4f3787` · [#250](https://github.com/iceiceice999/rock/pull/250)（計算の部品） | 15 入口、保存、worker、5×19 表、owner scope request を実装。対象試験 66/66、verify `48847154466`、CodeQL、SPIDER secrets/CodeQL/repair/web measurement、public fixtures は全て成功。ただし schedule→Eve build→Jev→offer、実モデル Worker 計測、R2 cell intake は未接続 |
 | S | X のいいね係 | 一部 | [#313](https://github.com/iceiceice999/rock/pull/313) · main merge `13852eb07e8783108cd01a51c09795073cd6b1b0` · source head `6412fb734b35a7ff0b245999629fdc610d9b5348` | 公式通知の署名、`like.read` の明示再同意、重複上限、本人の既存下書きへの review-required 引継ぎを実装。0080 は両系列を空 SQLite に再適用。focused S は 36/36、Chrome 390/1280、verify `48849664812` と CodeQL/SPIDER は全て成功。ただし実 X 購読、本来の backfill 信頼時刻（source に無い）、L1 ingest、無料 Work acceptance、モデル runner は未接続。X の月額や通知単価は断定しない。仕様は [task 230](../../codex/tasks/230-noah-x-likes.md) と [noah-x-likes](../services/noah-x-likes.md) |
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
-| U2 | Eve と端末の接続 | 済み（実装範囲） | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D を実装。focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は全て成功。署名付き実機受入と dispatch UI は作業票194 §D.15 の範囲外、本番 D1・実機・署名・dispatch は未実施 |
+| U2 | Eve と端末の接続 | 済み | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D、focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は成功。署名付き実機受入と dispatch UI は §D.15 外なので試験対象外。本番 D1・実機・署名・dispatch は未実施 |
 | V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。報告はまだ main に入れておらず、Z と残りの本番受入は未完了 |
-| Z | 本番適用・公開・受入 | 待機 | — | 作業票 272 §9 の順で実施 |
+| Z | 本番適用・公開・受入 | 待機 | — | §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 公開・`noah:prod:check` は未実施。公開 v393 の匿名 preflight と入口 source の確認は一部にとどまり、#316 candidate の CI 完了後に再判定 |
 
 ## V の現在更新（2026-12-12）
 
@@ -41,9 +41,11 @@ P #303 と Q #306 は PR として open ではなく main に反映済みだが�
 
 R2/provider の受入境界は、認証済み owner scope と person hash の request 記録までである。既存 verified `ownerId` を再特定する台帳、検証済み R2 cell-part intake、Noah scheduler hook、provider の実受入、Jev の合否・receipt への typed bridge は確認できていない。個人の本文・端末印・provider の生値をログや報告へ出さず、build・import・外部送信・合成 pass も行っていない。
 
-S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読の実受入と L1/Work/model runner の接続が残る。U2 は task 194 の実装範囲を満たすが、署名実機と dispatch UI は §D.15 外である。Z は #316 の canonical-handle 修正候補 `b270c47eb` が CI 中で、official measurement `48851689002` の pass は候補の計測結果であり、merge・本番公開・受入とは扱わない。
+S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読の実受入と L1/Work/model runner の接続が残る。U2 は task 194 の実装範囲を満たすが、署名実機と dispatch UI は §D.15 外である。Z は #316 の canonical-handle 修正候補 `b270c47eb` の exact verify `48852182996` が進行中で、official measurement `48851689002` の pass は候補の計測結果であり、merge・本番公開・受入とは扱わない。
 
-独立検収として actual main `5a9ee639489de4521002e53c12e02375564bee81` の source/SQLite を確認した。0072〜0080 の両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。生成 status は Web 242 表・61 migrations・最新 0080、両系列合計 319 表、production readback 0/6。本番 D1 へ適用した証拠ではない。
+Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開前検査と入口 source の確認は一部にとどまる。
+
+独立検収として actual main `5a9ee639489de4521002e53c12e02375564bee81` の source/SQLite を確認した。候補時点の 0072〜0077、0078、0079 の重複 checkpoint はこの canonical replay にまとめる。正確な順番は `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes`。両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。生成 status は Web 242 表・61 migrations・最新 0080、両系列合計 319 表、production readback 0/6。本番 D1 へ適用した証拠ではない。
 
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
@@ -80,11 +82,7 @@ S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読�
 
 読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、DB overview のテーブル一覧を 50 件取得し omission=0 だった。ただしこの overview は SQL 定義・migration journal/台帳の網羅的な証拠ではない。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなく、認証済み Wrangler は使っていない。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
 
-`21d3728028eea5cbfbea2ed556e86e1de217e854` の 0072〜0077 は、両系列を別々の空 SQLite で番号順に各 2 回適用した。各回の既存の定義が保たれ、2 回目の定義は同一だった。追加定義数は順に 55・6・4・1・11・6。後続の migration は手順 Z の時点の main で追加確認する。
-
-K 反映後の 0072〜0078 は、`drizzle/` と `drizzle-main/` の両系列を空 SQLite にそれぞれ 2 回ずつ適用した。0078 は両系列で同じ 3 定義（専用 table と index 2 件）を追加し、2 回目も同じ結果で、既存定義を変更しない。これはローカル replay の証拠であり、本番 D1 へ適用した記録ではない。
-
-I で 0079 に利用枠と X の停止印の 2 表を追加した。両系列で 0072〜0079 を順に 2 回適用し、0079 の既存定義が変わらず、追加した 2 定義が再適用前後で一致することを確認した。
+過去の個別 checkpoint（0072〜0077、0078、0079）は、当時の担当・追加定義数を示す履歴として必要な範囲だけ残し、現在の判定は上記の 0072〜0080 canonical replay を使う。
 
 ## 本人に渡す物（作業票 272 §7）
 
