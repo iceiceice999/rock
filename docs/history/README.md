@@ -18,18 +18,18 @@
 
 | 流れ | 設計の正本 | 今どこにあるか | 履歴 |
 | --- | --- | --- | --- |
-| Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードと 0072 の migration は main（PR #255・#257・#271〜#283）。関係者の印と開閉条件は作業票 272 行 K | [20261211-agent-market.md](20261211-agent-market.md) |
+| Agent の市場（エージェントM&A）とアキラ決済 | [agent-market.md](../noah/agent-market.md) | コードと 0072 は main（PR #255・#257・#271〜#283）。関係者の印と既定の開閉は #305（0078）、並行承認の試験の識別子は #310 | [20261211-agent-market.md](20261211-agent-market.md) |
 | Eve のモデルの棚・工程 1 件の値段・学習の入口 | [model-shelf-design-20261211.md](../noah/model-shelf-design-20261211.md) | 計算の部品と次の段、棚の配線は main（PR #253・#262〜#264・#268・#270・#286） | [20261211-model-shelf.md](20261211-model-shelf.md) |
-| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。外部サービス別の接続と更新は作業票 272 行 H・I・J・S | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
+| SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。Slack・LINE・メールは #308、審査対象 SNS は #314、Instagram の更新は #315。いいね係 #313 は検査と統合を継続 | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
 | Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計と 3 段の実装は main（PR #288・#290・#301） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
 | 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 奥の入口 #258、その小修正 #297、今日の分 #302 は main | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
-| 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250、Chrome #304、iPhone #303 は main。検索の案内・画面と配線は Q・R | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
+| 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250、Chrome #304、iPhone #303、検索と各入口の案内 #306 は main。負の画面と明示した頼みの配線 #312 は検査と統合を継続 | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
 | リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。本番 D1 の決まり #267 と、整理の仕上げ #293・#298 も反映済み | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
-| 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは、指定の重みを取得できる空き容量で試験する | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
+| 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは指定の重みを取得できる空き容量を待つ。端末をまたぐ Eve は #307 で検査と統合を継続 | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
 
 ## 3. 番号の重なり（枝を main に入れる前に、必ず読む）
 
-別々の会話が同じ時に作ったので、同じ番号を何度も使っている。main の最後の migration は `0071_noah_teikibin_consents.sql` である。
+別々の会話が同じ時に作ったので、同じ番号を何度も使っていた。当時の main の最後は `0071_noah_teikibin_consents.sql`。反映した番号と現在の状態は 8 章と実装記録に載せている。
 
 ### 3.1 migration
 
@@ -98,7 +98,7 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 
 ## 8. 12-11 15:53 以降に main へ入れた結果（本人の「やって」）
 
-本人は 15:53 に「やって」と答えた（実装の枝を、引き継ぎ書の順で main に入れる事・PR #258・PR #267・PR #283 の試験の直しへの答え）。Claude（Opus）が、次の順に main へ入れた。どの PR も、入れる直前に最新の main を取り込み、試験を回し直した。CI の「SPIDER / secrets」は main でも落ちている（試験用の偽の鍵 `sk_test_…FixtureOnly` を拾う）ので、それだけが落ちている時は入れた。**本番の D1 には、どの migration も当てていない。本番への公開もしていない。**
+本人は 15:53 に「やって」と答えた（実装の枝を、引き継ぎ書の順で main に入れる事・PR #258・PR #267・PR #283 の試験の直しへの答え）。Claude（Opus）が、次の順に main へ入れた。どの PR も、入れる直前に最新の main を取り込み、試験を回し直した。CI の「SPIDER / secrets」は main でも落ちている（main の祖先の合成試験の値を拾う）ので、それだけが落ちている時は入れた。**本番の D1 には、どの migration も当てていない。本番への公開もしていない。**
 
 | 順 | PR | 中身 | migration | main の commit |
 | --- | --- | --- | --- | --- |
