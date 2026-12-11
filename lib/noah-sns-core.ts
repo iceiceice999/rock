@@ -132,6 +132,7 @@ export type NoahSnsSendResult = { ok: true; externalId: string } | { ok: false; 
 /** つなぎ役に渡すアカウント。トークンは本体が暗号を開いた物（つなぎ役の外へ出さない）。 */
 export type NoahSnsAccountWithToken = NoahSnsAccount & { token: unknown };
 export type NoahSnsConnected = { accountId: string; username: string; token: unknown; expiresAt: number | null; scopes: string[] };
+export type NoahSnsConnectContext = { accountId?: string; existingToken?: unknown; username?: string };
 /** config は環境変数の写し（つなぎ役が自分の鍵だけを読む）。 */
 export type NoahSnsConfig = Record<string, string | undefined>;
 export type NoahSnsAdapter = {
@@ -153,7 +154,8 @@ export type NoahSnsAdapter = {
   send(input: { action: NoahSnsSendAction; account: NoahSnsAccountWithToken; event: NoahSnsEvent; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsSendResult>;
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
   connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string | Promise<string>;
-  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string): Promise<NoahSnsConnected>;
+  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string, context?: NoahSnsConnectContext): Promise<NoahSnsConnected>;
+  /** Refresh an expiring OAuth grant without adding read scopes. */
   refreshToken?(token: unknown, config: NoahSnsConfig, fetch: NoahSnsFetch, now: number): Promise<{ token: unknown; expiresAt: number } | null>;
   /** User-owned credentials entered through Noah (LINE and inbound mail). */
   manualConnect?(input: unknown, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsConnected>;

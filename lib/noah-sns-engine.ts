@@ -111,7 +111,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
       if (!renewed) return account.tokenExpiresAt > now ? { ...rest, token } : null;
       const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
-      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {
+      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher, undefined, account.revision)) {
         return { ...rest, token: renewed.token, tokenExpiresAt: renewed.expiresAt };
       }
       // A disconnect or a replacement grant takes precedence over the in-flight refresh.
