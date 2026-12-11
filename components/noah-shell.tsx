@@ -11,6 +11,7 @@ import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.m
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-service-shell.module.css';
 import { useNoahAllowances } from './use-noah-usage-meter';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import { noahCloudDayMeter } from './noah-allowance-view';
 import { NoahAccountMenu } from './noah-account-menu';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
@@ -54,7 +55,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
-  const allowances = useNoahAllowances(effectiveMode === 'public' && !preview && pathname !== '/noah/account');
+  // 残りの枠は本人の物なので、保存先ができてから読む（読むだけの頁は、保存先を待たずに描く。docs/noah/spec-251-first-result.md の 2.3）。
+  const browserReady = useNoahBrowserReady();
+  const allowances = useNoahAllowances(browserReady && effectiveMode === 'public' && !preview && pathname !== '/noah/account');
   const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
   const content = useRef<HTMLDivElement>(null);

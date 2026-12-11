@@ -65,7 +65,8 @@ export default function NoahGuidedDetail({
   }
 
   return <NoahDetailTemplate {...detail}
-    usageCases={detail.usageCases ?? uses?.map(use => ({ title: use.name, description: use.description }))}
+    // 「こんな事を頼めます」（uses）と同じ物を「こんな用途に使えます」に並べない（仕様書 251 の 3.3）。用途の例を別に持つ時だけ渡す。
+    usageCases={detail.usageCases}
     listingInfo={<>
       {safety?.length ? <section className={plain.section} aria-label={t('安全のために')}>
         <h2><NoahText text={"安全のために"} /></h2>
@@ -90,7 +91,8 @@ export default function NoahGuidedDetail({
       </section> : null}
       {steps?.length ? <section className={plain.section} aria-label={t('使い方')}>
         <h2><NoahText text={"使い方"} /></h2>
-        <ol className={plain.steps}>{steps.map((step, index) => <li key={index}><strong><span className={plain.flowLabel}>{[t('手順の入力'), t('手順の操作'), t('手順の出力')][index] ?? t('手順 {count}', { count: index + 1 })}</span>{step}</strong></li>)}</ol>
+        {/* 札は番号。読み上げは <ol> の番号と重なるので読ませない（仕様書 251 の 3.5）。 */}
+        <ol className={`${plain.steps} ${plain.numbered}`}>{steps.map((step, index) => <li key={index}><span className={`${plain.flowLabel} ${plain.stepNumber}`} aria-hidden="true">{index + 1}</span><strong>{step}</strong></li>)}</ol>
       </section> : null}
     </>}
     detailsLabel={detail.detailsLabel ?? t('操作の流れと道具')}

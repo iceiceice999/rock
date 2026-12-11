@@ -56,6 +56,18 @@
 .example dd,.requirements dd { margin: 0; font-size: 14px; line-height: 1.75; color: var(--noah-theme-text, #383430); overflow-wrap: anywhere; }
 .links { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
 .links a { min-height: 44px; display: inline-flex; align-items: center; gap: 2px; color: var(--noah-theme-link, #994209); font-size: 13px; font-weight: 600; }
+.exchange { margin: 0 0 12px; }
+.exchange dl { margin-bottom: 0; }
+/* 「開発者向けの定義」（工程の図と道具の定義。仕様書 251 の 3.3）。上に人の言葉の一覧がある時は、最初は閉じておく。 */
+.definitions { min-width: 0; margin-top: 18px; border-top: 1px solid var(--noah-theme-line, #ececef); scroll-margin-top: 75px; }
+.definitions > summary { display: flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #994209); font-size: 15px; font-weight: 650; cursor: pointer; }
+.definitions > section { margin-top: 0; border-top: 0; }
+/* Noah の中では頼めない Agent（3.6）。名前のすぐ下の 1 行と、主操作。 */
+.unavailable { margin: -6px 0 12px; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #ead9ca); border-radius: 12px; background: var(--noah-theme-raised, #f6ebe1); color: var(--noah-theme-text, #2c2520); font-size: 14px; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+.unavailableActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.unavailableActions > :is(a, button) { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 14px; text-decoration: none; }
+.unavailableActionsStart { justify-content: flex-start; margin-bottom: 12px; }
+.unavailableAction { border: 1px solid var(--noah-theme-line, #c9ac9b); background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 14px; font-weight: 650; }
 .overview :is(button,a,summary):focus-visible { outline: 3px solid #c05a16; outline-offset: 3px; }
 @media (min-width: 760px) {
   .memo { padding: 24px; }
@@ -63,6 +75,7 @@
   .examples,.requirements { max-width: 80ch; }
 }
 @media (max-width: 520px) {
+  .unavailableActions { justify-content: flex-start; }
   .back { margin-bottom: 6px; }
   .memo { padding: 18px 19px 20px; }
   .appMark, .phoneMark { --noah-app-icon-size: 42px; }

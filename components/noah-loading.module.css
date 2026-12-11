@@ -42,3 +42,22 @@
 @media (prefers-reduced-motion: reduce) {
   .mark::after { animation: none; background: var(--noah-theme-accent, #d45113); }
 }
+
+/* カードの形の枠（docs/noah/spec-251-first-result.md の 2.5）。1 枚は、表紙 3:4 と、下の 2 行。色は、テーマの盛り上がった面の色。 */
+.cards { display: block; width: 100%; min-width: 0; }
+.shape { display: flex; flex-direction: column; min-width: 0; padding: 0 0 16px; }
+.face, .line { display: block; background: var(--noah-theme-raised, #ececef); animation: noah-loading-shape 1.6s ease-in-out infinite alternate; }
+.face { width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; }
+.line { height: 14px; margin: 9px 3px 0; border-radius: 7px; }
+.short { width: 55%; margin-top: 6px; }
+@media (max-width: 600px) {
+  .shape { padding-bottom: 2px; }
+  .face { border-radius: 18px; }
+}
+@keyframes noah-loading-shape {
+  from { opacity: 1; }
+  to { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face, .line { animation: none; }
+}

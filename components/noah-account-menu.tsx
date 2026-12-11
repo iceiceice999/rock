@@ -12,6 +12,7 @@ import { NoahLanguageSelect, useNoahLocale } from './noah-locale';
 import { NOAH_ALLOWANCE_TEXT, noahAllowanceLeft, noahAllowancePercent, noahAllowanceSummary, noahPrimaryAllowance } from './noah-allowance-view';
 import { useNoahSurface } from './noah-surface-context';
 import { NoahAllowanceDial, NOAH_USAGE_HREF } from './noah-usage-ring';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import styles from './noah-service-shell.module.css';
 
 const noahIcon = '/brand/noah-icon-v2.png';
@@ -28,6 +29,8 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   const menuId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [profile, setProfile] = useState<NoahHeaderProfile | null>(null);
+  // 顔と名前（本人の物）は、保存先ができてから読む（docs/noah/spec-251-first-result.md の 2.3）。
+  const browserReady = useNoahBrowserReady();
   const state = useNoahSurface()?.allowances;
   const primary = state?.status === 'ready' ? noahPrimaryAllowance(state.allowances) : null;
   const dailyAllowance = state?.status === 'ready'
@@ -50,6 +53,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
     : t('neuron残高の内訳は未取得です');
 
   useEffect(() => {
+    if (!browserReady) return;
     let request: AbortController | undefined;
     function refresh() {
       request?.abort();
@@ -72,7 +76,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
       window.removeEventListener(NOAH_PROFILE_APPEARANCE_CHANGED, refresh);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [pathname]);
+  }, [pathname, browserReady]);
 
   const companion = noahCompanionImage(profile?.characterId);
   const image = profile?.avatar ?? companion ?? noahIcon;

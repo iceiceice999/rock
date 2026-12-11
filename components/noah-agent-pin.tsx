@@ -56,13 +56,17 @@ type PinFaceProps = {
   plain?: boolean;
   onSwipeDismiss?: () => void;
   onSwipeConnect?: () => void;
+  /** 表紙・動画・図解が無い時の絵（Noah の小さな Agent の顔など）。無ければ、場面の絵。 */
+  art?: ReactNode;
+  /** 動画の表紙の上に重ねる、日本語の短い題（仕様書 251 の 1.4）。日本語の表示の時だけ渡す。 */
+  videoTitleJa?: string;
 };
 type PinGesture = { id: number; startX: number; startY: number; horizontal: boolean };
 const swipeStartDistance = 12;
 const swipeCommitDistance = 48;
 const swipeDirectionRatio = 1.3;
 
-export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summary, caption, cover, diagram, video, onSelect, disabled, pressed, plain, onSwipeDismiss, onSwipeConnect }: PinFaceProps) {
+export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summary, caption, cover, diagram, video, onSelect, disabled, pressed, plain, onSwipeDismiss, onSwipeConnect, art, videoTitleJa }: PinFaceProps) {
   const openDetail = useContext(NoahDetailNavigation);
   const { t } = useNoahLocale();
   const swipeTarget = useRef<HTMLAnchorElement>(null);
@@ -140,6 +144,8 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
   const attributes = { className: `${styles.face} ${pins.tone}`, 'data-shape': shape ?? noahPinShape(id), 'data-topic': category,
     'data-noah-wide-cover': wideVideo ? '' : undefined };
   const videoTitle = !wideVideo && Boolean(video || cover?.type.startsWith('video/'));
+  // 動画の題（日本語の短い題）は、本人が配った動画を表紙にしている時だけ（作者の表紙がある時は、動画を出さない）。
+  const titleJa = !cover && video && videoTitleJa ? videoTitleJa : undefined;
   const shown = caption || summary;
   const contents = <>
     <span className={`${pins.panel} ${(videoTitle || wideVideo) ? styles.videoPanel : ''}`} style={onSwipeDismiss ? { '--swipe-offset': `${Math.max(-34, Math.min(drag / 2, 34))}px` } as CSSProperties : undefined}>
@@ -147,8 +153,11 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
         {drag < 0 ? <X size={16} /> : <ArrowRight size={16} />}
         {t(drag < 0 ? '見送る' : '接続を確認')}
       </span>}
-      <NoahPinMotion id={id} name={name} summary={summary} caption={caption} cover={cover} diagram={diagram} video={video} />
+      <NoahPinMotion id={id} name={name} summary={summary} caption={caption} cover={cover} diagram={diagram} video={video} fallback={art} />
+      {/* 横長の動画は、名前を絵の下に出すので、題だけを今の名前の重ね方で絵の上に重ねる。縦の動画は、名前の上に重ねる。 */}
+      {titleJa && !videoTitle && <span className={styles.videoTitle} data-title-ja=""><strong lang="ja">{titleJa}</strong></span>}
       {videoTitle && <span className={styles.videoTitle}>
+        {titleJa && <strong lang="ja" data-title-ja="">{titleJa}</strong>}
         <strong>{name}</strong>
         {shown && <span className={video ? pins.srOnly : undefined}>{shown}</span>}
       </span>}
@@ -182,13 +191,15 @@ export function NoahAgentPinFace({ id, name, href, prefetch, topic, shape, summa
   return <div {...attributes}>{contents}</div>;
 }
 
-export function NoahAgentPin({ meta, actions, menu = false, ...face }: PinFaceProps & { meta?: ReactNode; actions?: ReactNode;
+export function NoahAgentPin({ meta, actions, menu = false, instant = false, ...face }: PinFaceProps & { meta?: ReactNode; actions?: ReactNode;
   /** 保存と「その他」を、PC はマウスを乗せた時だけ絵の上に、スマホはカードの右下の「…」から出すカード（ホームの並び）。題名だけのカードも同じ。 */
-  menu?: boolean }) {
+  menu?: boolean;
+  /** Noah の小さな Agent のカード（スマホの格子で、絵の形をそろえる）。 */
+  instant?: boolean }) {
   const topic = face.topic ?? noahPinTopic(face.name, face.summary ?? '');
   const shape = face.shape ?? noahPinShape(face.id);
   // 保存と「その他」を、PC はマウスを乗せた時だけ絵の上に、スマホは絵に重ねず右下の「…」から出す（本人の決定 2026-11-25「乗せた時だけ出す」）。
-  return <li data-agent-pin-id={face.id} data-topic={topic} data-shape={shape}>
+  return <li data-agent-pin-id={face.id} data-topic={topic} data-shape={shape} data-noah-instant={instant ? '' : undefined}>
     <article className={styles.card} aria-label={face.name} data-plain={face.plain ? '' : undefined} data-menu={menu || face.plain ? '' : undefined}>
       <NoahAgentPinFace {...face} topic={topic} shape={shape} />
       {meta && <div className={styles.meta}>{meta}</div>}
