@@ -855,7 +855,7 @@
     {
       "id": "db",
       "name": "DB（schema と migration）",
-      "summary": "db/schema.ts と drizzle/（正）。本番 D1 への migration は本人の許可が要る。",
+      "summary": "db/schema.ts と drizzle/（正）。本番 D1 へ足すだけの migration は、AGENTS.md §6 の 4 つを満たせば許可が要らない（2026-12-11）。消す物は本人に確かめる。",
       "design": ["docs/database-status.md", "drizzle/README.md"],
       "paths": [
         "db/**",
