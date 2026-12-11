@@ -1,0 +1,44 @@
+/* 「お金」の画面（task 215）。定期便の画面と同じ、Noah の外枠の変数を使う。スマホ幅を先に作る。押す所は 44px 以上。 */
+.page { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 18px; color: var(--os-text, #202024); }
+.hero { display: grid; gap: 6px; padding: 24px 22px; border-radius: 22px; border: 1px solid var(--os-line, #e8e5ee);
+  background: linear-gradient(135deg, var(--noah-theme-panel, #fff8ec) 0%, var(--noah-theme-raised, #f1f8ee) 100%); }
+.label { color: var(--os-muted, #71717a); font-size: 0.9rem; }
+.balance { font-size: clamp(2rem, 9vw, 2.8rem); letter-spacing: 0.01em; white-space: nowrap; }
+.badge { justify-self: start; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: var(--os-raised, #f7f5fa); border: 1px solid var(--os-line, #e8e5ee); }
+.box { display: grid; gap: 12px; padding: 20px 18px; border-radius: 18px; border: 1px solid var(--os-line, #e8e5ee); background: var(--os-surface, #fff); min-width: 0; }
+.box h1, .box h2, .box h3 { margin: 0; }
+.box h2 { font-size: 1.1rem; }
+.box p { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.figure { font-size: 1.05rem; font-weight: 600; }
+.muted { color: var(--os-muted, #71717a); }
+.alert { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff1f0; color: #8a1c12; }
+.alertBox { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: #fff1f0; color: #8a1c12; border: 1px solid #f5c2bd; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--os-line, #e8e5ee); }
+.list > li > strong { margin-left: auto; white-space: nowrap; }
+.statement { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--os-raised, #f7f5fa); }
+.state { font-size: 0.85rem; padding: 2px 8px; border-radius: 999px; background: var(--os-raised, #f7f5fa); }
+.state[data-state='past_due'] { background: #fff1f0; color: #8a1c12; }
+.opened { flex-basis: 100%; display: grid; gap: 8px; padding: 10px 0 0; }
+.openedLine { display: grid; gap: 6px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.field { display: grid; gap: 6px; }
+.field input, .field select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--os-line, #e8e5ee); font: inherit; background: var(--os-surface, #fff); color: inherit; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.check input { width: 22px; height: 22px; }
+.terms { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; line-height: 1.7; color: var(--os-muted, #52525b); }
+.primary, .secondary { min-height: 44px; padding: 0 18px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.primary { border: 0; background: var(--noah-theme-accent, #2f6b4f); color: #fff; }
+.secondary { border: 1px solid var(--os-line, #d4d4d8); background: transparent; color: inherit; }
+.primary:disabled, .secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+.receipt { margin: 0; display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--os-raised, #f7f5fa); }
+.receiptTitle { margin: 0; font-size: 0.85rem; color: var(--os-muted, #71717a); }
+.receiptRow { display: flex; justify-content: space-between; gap: 12px; }
+.receiptRow dt, .receiptRow dd { margin: 0; }
+.receiptRow dd { white-space: nowrap; font-weight: 600; }
+.receiptRow[data-sub='true'] dt { padding-left: 1em; color: var(--os-muted, #71717a); }
+/* 名義の売り場（task 222）。棒は 12 本。スマホ幅でもはみ出さない。 */
+.field textarea { min-height: 88px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--os-line, #e8e5ee); font: inherit; background: var(--os-surface, #fff); color: inherit; resize: vertical; max-width: 100%; box-sizing: border-box; }
+.bars { margin: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 4px; height: 72px; padding: 6px 0; }
+.bars > span { display: block; border-radius: 4px 4px 0 0; background: var(--noah-theme-accent, #2f6b4f); opacity: 0.85; }
+.sortSet { border: 0; margin: 0; padding: 0; min-width: 0; }

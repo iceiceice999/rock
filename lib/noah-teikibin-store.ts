@@ -314,6 +314,8 @@ const userLineView = (row: LineRow) => ({
   payoutState: row.payout_state,
   goodsState: row.goods_state,
   paidAt: row.paid_at,
+  // 払い済みの行が、アキラ決済の受け取り残高へ入れた物か、銀行振込か（task 216 の手順 7。番号そのものは返さない）。
+  payoutVia: row.payout_state === 'paid' ? (row.payout_ref?.startsWith('akira:') ? 'balance' as const : 'bank' as const) : null,
 });
 
 const isUnique = (error: unknown) => /UNIQUE/iu.test(String(error instanceof Error ? error.message : error));
@@ -511,6 +513,21 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       previous,
     );
     return row?.paid_plan === 1;
+  }
+
+  /**
+   * 月額を 2 回取らない守り（task 216 の手順 3。読むだけ）。month は月額の行の月（N）。前の月（N−1）の締めを見る。
+   * none: 受け取る人でない・取り消し・撤回していない有料の同意が無い。wait: 前の月がまだ締めていない。
+   * deducted: 前の月の締めで差し引いた。not_deducted: 締めたが差し引いていない。
+   */
+  async function planDeductionFor(owner: string, month: string): Promise<'none' | 'wait' | 'deducted' | 'not_deducted'> {
+    const person = await personByOwner(owner);
+    if (!person || person.revoked_at !== null || !person.consent_id) return 'none';
+    const previous = teikibinPreviousMonth(month);
+    const closed = await one<{ month: string }>("SELECT month FROM noah_teikibin_months WHERE month=? AND state='closed'", previous);
+    if (!closed) return 'wait';
+    const line = await one<{ paid_plan: number }>('SELECT paid_plan FROM noah_teikibin_lines WHERE person_id=? AND month=?', person.id, previous);
+    return line?.paid_plan === 1 ? 'deducted' : 'not_deducted';
   }
 
   // -------------------------------------------------------------------------
@@ -1131,6 +1148,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     setPlan,
     userView,
     paidPlan,
+    planDeductionFor,
     addEntry,
     voidEntry,
     addCorrection,

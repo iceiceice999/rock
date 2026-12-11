@@ -339,6 +339,7 @@
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
+        "docs/contracts/eve-*",
         "docs/avokado-llm-pretraining.md",
         "lib/eve-*",
         "lib/zema-*",
@@ -401,16 +402,10 @@
           "words": ["llm", "text", "estimate", "cloud", "free", "ollama"]
         },
         {
-          "id": "shelf",
-          "name": "モデルの棚（工程 1 件の値段・選ぶ順・棚の台帳・例題・影の計算・学習の入口）",
-          "words": ["shelf", "model-shelf", "step-price", "learning-gate"],
-          "design": ["docs/noah/model-shelf-design-20261211.md", "docs/noah/model-shelf-wiring-20261211.md", "docs/services/eve-model-shelf.md"]
-        },
-        {
           "id": "model",
-          "name": "Eve のモデル作り（学習・適応・群れ・評価の道具）",
-          "words": ["model", "avokado", "swarm", "cooling"],
-          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md"]
+          "name": "Eve のモデル（学習・適応・群れ・モデルの棚・評価の道具）",
+          "words": ["model", "avokado", "swarm", "cooling", "learning", "shelf", "step"],
+          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md", "docs/services/eve-learning-gate.md"]
         },
         {
           "id": "small-tools",
@@ -497,9 +492,9 @@
         },
         {
           "id": "market",
-          "name": "Agent の市場（評価額・名義の売り買い・予測リーグ）",
-          "words": ["market", "title", "forecast", "league", "worth", "valuation"],
-          "design": ["docs/noah/agent-market.md"],
+          "name": "Agent の市場（評価額・名義の売り買い・予測リーグ・モデルの棚）",
+          "words": ["model-shelf", "market", "title", "forecast", "league", "worth", "valuation"],
+          "design": ["docs/noah/agent-market.md", "docs/noah/model-shelf-design-20261211.md"],
           "also": ["評価額", "名義", "売買"]
         },
         {
@@ -646,7 +641,10 @@
         {
           "id": "community",
           "name": "コミュニティ・SNS・コンテスト・招待・意見",
-          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support", "u", "x"]
+          "words": [
+            "share-in", "community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support",
+            "u", "x", "link"
+          ]
         },
         {
           "id": "launch",
@@ -1276,6 +1274,7 @@
         "SECURITY.md",
         "docs/README.md",
         "docs/structure/**",
+        "docs/history/**",
         "docs/product-*.md",
         "docs/products/**",
         "docs/service-design/**",
@@ -1291,7 +1290,7 @@
         "docs/structure/07-decisions-from-minutes.md は 311KB。全部読まない。決定を足す時は見出しのすぐ下（先頭）に 1 行足す。探す時は node scripts/map.mjs outline docs/structure/07-decisions-from-minutes.md --grep=語。",
         "docs/product-baseline.md は 91KB。outline で RQ の節を選んで読む。", "数字（月額・BOM 目標など）は候補。変えるのは本人（AGENTS.md §3）。"
       ],
-      "also": ["決定", "議事録", "事業", "ベースライン"]
+      "also": ["決定", "議事録", "事業", "ベースライン", "履歴"]
     }
   ]
 }

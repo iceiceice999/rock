@@ -44,6 +44,7 @@ export const NOAH_TEIKIBIN_MESSAGES: Record<string, readonly [string, string, st
   振込待ち: ['Transfer pending', '待转账', '송금 대기', 'Transferencia pendiente', 'التحويل قيد الانتظار'],
   保留: ['On hold', '暂缓', '보류', 'En espera', 'معلّق'],
   振込済み: ['Transferred', '已转账', '송금 완료', 'Transferido', 'تم التحويل'],
+  受け取り残高に入れました: ['Added to your balance', '已存入待领取余额', '받을 잔액에 넣었습니다', 'Añadido a tu saldo', 'أُضيف إلى رصيدك'],
   届ける準備中: ['Preparing delivery', '准备配送中', '배송 준비 중', 'Preparando el envío', 'جارٍ تجهيز التوصيل'],
   届ける物が決まりました: ['Delivery items chosen', '已确定配送物品', '배송 물품이 정해졌습니다', 'Artículos del envío elegidos', 'تم تحديد ما سيُوصَّل'],
   受け取りなし: ['Nothing to receive', '无可领取', '받을 금액 없음', 'Nada que recibir', 'لا شيء للاستلام'],

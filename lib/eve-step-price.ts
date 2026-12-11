@@ -22,6 +22,12 @@ export const EVE_STEP_PRICE_RULES = Object.freeze({
   priceUnitMilliYen: 100,
   /** 棚の品質の幅（2 ポイント）。一番高い品質から、この幅の中だけを残す。 */
   qualityBandBps: 200,
+  /**
+   * 掲載の段を見る時だけ、実費の上限を「基準の実費 ×（1 ＋ この幅）」まで広げる（10%）。
+   * 2026-12-11 04:31 に本人が「任せる」と言い、Claude が 10% に決めた。数は候補。
+   * 引数にも設定にも、この幅を変える道は作らない。利用者の値段は変わらず、差額は会社が持つ（sponsoredStepMargin）。
+   */
+  sponsorCostToleranceBps: 1000,
   /** 掲載の段（万円）。0 は掲載なし。 */
   sponsorTiers: Object.freeze([0, 30, 50, 100] as const),
   /** 入力の大きさの段。32,000 トークンを超えたら、工程 1 件の値段を使わない。 */
@@ -35,7 +41,12 @@ export const EVE_STEP_PRICE_RULES = Object.freeze({
 export type StepBucket = 'S' | 'M' | 'L';
 export type StepSample = { costMilliYen: number; accepted: boolean };
 export type StepBaseline = { baselineMilliYen: number; accepted: number; attempts: number };
-export type StepShadowReason = 'too-large' | 'too-few-samples' | 'model-named-by-user';
+/**
+ * 工程 1 件の値段を出せなかった理由。stepShadowQuote が返すのは前の 3 つ。
+ * 後の 3 つは、影の記録（lib/eve-step-shadow.ts）が stepShadowQuote を呼ぶ前に決める:
+ * no-step（工程の名前が取れない）、no-usage（使った量が取れない）、no-acceptance（検収に通ったかが、まだ取れない）。
+ */
+export type StepShadowReason = 'too-large' | 'too-few-samples' | 'model-named-by-user' | 'no-step' | 'no-usage' | 'no-acceptance';
 export type StepShadowQuote = {
   schema: 'eve-step-price-shadow/1';
   bucket: StepBucket | null;
@@ -151,6 +162,28 @@ export function stepMargin(input: { price: number; baselineMilliYen: number; own
   if (!bool(input.own, '自社か')) return price - baseline;
   const escalated = Number((big(baseline) * big(escalation)) / TEN_K);
   return ownStepPrice(price) - ownCost - escalated;
+}
+
+/**
+ * 掲載の段を見る時の、実費の上限。基準の実費 ×（1 ＋ sponsorCostToleranceBps）を切り捨てる。
+ * 掲載の段を見ない時の上限は、基準の実費そのまま（この関数は使わない）。
+ */
+export function sponsorCostCeiling(baselineMilliYen: number): number {
+  const b = big(eveStepInt(baselineMilliYen, '基準の実費'));
+  return result((b * (TEN_K + big(EVE_STEP_PRICE_RULES.sponsorCostToleranceBps))) / TEN_K, '掲載の段の実費の上限');
+}
+
+/**
+ * 掲載の段で選ばれた他社のモデルが、工程 1 件の値段で動いた時の、1 件あたり会社に残る額（負もある）。
+ * 値段 P は基準のモデルから決まり、利用者の値段は変わらない。選ばれた物の実費 C が基準 B より高い分（C − B）は、会社が持つ。
+ * margin = P − C。absorbed = max(0, C − B)。C が sponsorCostCeiling(B) を超える時は、柵の外なので NoahAgentError。
+ */
+export function sponsoredStepMargin(input: { price: number; baselineMilliYen: number; chosenCostMilliYen: number }): { margin: number; absorbed: number } {
+  if (!input || typeof input !== 'object') throw new NoahAgentError('掲載の段の残る額の入力を確かめてください。');
+  const price = eveStepInt(input.price, '値段'), baseline = eveStepInt(input.baselineMilliYen, '基準の実費');
+  const chosen = eveStepInt(input.chosenCostMilliYen, '選ばれた物の実費');
+  if (chosen > sponsorCostCeiling(baseline)) throw new NoahAgentError('選ばれた物の実費が、掲載の段の実費の上限を超えています。');
+  return { margin: price - chosen, absorbed: chosen > baseline ? chosen - baseline : 0 };
 }
 
 /**
