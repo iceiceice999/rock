@@ -36,4 +36,6 @@ export const NOAH_INBOX_MESSAGES = {
   'この鍵を止める': ['Stop this key', '停用此密钥', '이 키 중지', 'Detener esta clave', 'إيقاف هذا المفتاح'],
   '鍵を止める': ['Stop key', '停用密钥', '키 중지', 'Detener clave', 'إيقاف المفتاح'],
   '鍵を止めました': ['Key stopped.', '密钥已停用。', '키를 중지했습니다.', 'Clave detenida.', 'تم إيقاف المفتاح.'],
+  'ショートカット': ['Shortcut', '快捷指令', '단축어', 'Atajo', 'اختصار'],
+  '停止済み': ['Stopped', '已停用', '중지됨', 'Detenida', 'متوقفة'],
 } as const;

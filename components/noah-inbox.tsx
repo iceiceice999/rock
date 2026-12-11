@@ -10,6 +10,7 @@ import { noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxS
 import styles from './noah-inbox.module.css';
 
 type InboxResponse = { items?: NoahInboxItem[]; item?: NoahInboxItem | null; nextCursor?: string | null; ownerScope?: string | null; available?: boolean; error?: string };
+type InboxKey = { keyRef: string; label: string; createdAt: number; lastUsedAt: number | null; revokedAt: number | null };
 const NOAH_SHARE_MAX_AGE = 60 * 60 * 1_000;
 
 function errorText(body: unknown, fallback: string) {
@@ -37,6 +38,7 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
   const [undo, setUndo] = useState<{ item: NoahInboxItem; timer: number } | null>(null);
   const [newKey, setNewKey] = useState('');
   const [newKeyRef, setNewKeyRef] = useState('');
+  const [keys, setKeys] = useState<InboxKey[]>([]);
   const [busy, setBusy] = useState(false);
 
   const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null;
@@ -55,6 +57,18 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!ownerScope) return;
+    let active = true;
+    fetch('/api/noah/inbox/keys', { cache: 'no-store' })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({})) as { keys?: InboxKey[] };
+        if (active && response.ok) setKeys(body.keys ?? []);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [ownerScope]);
 
   // The service worker keeps one pending multipart share until this page has a signed-in owner.
   useEffect(() => {
@@ -174,21 +188,24 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
       const body = await response.json() as { key?: string; keyRef?: string; error?: string };
       if (!response.ok || !body.key) throw new Error(body.error ?? '鍵を作れませんでした。');
       setNewKey(body.key); setNewKeyRef(body.keyRef ?? '');
+      if (body.keyRef) setKeys((current) => [{ keyRef: body.keyRef!, label: 'iPhone の共有', createdAt: Date.now(), lastUsedAt: null, revokedAt: null }, ...current]);
     } catch (reason) { setError(reason instanceof Error ? reason.message : '鍵を作れませんでした。'); }
     finally { setBusy(false); }
   }
   async function copyKey() { try { await navigator.clipboard.writeText(newKey); setNotice('コピーしました'); } catch { setNotice('鍵を選んでコピーしてください。'); } }
-  async function revokeNewKey() {
-    if (!ownerScope || !newKeyRef) return;
+  async function revokeKey(keyRef: string) {
+    if (!ownerScope || !keyRef) return;
     try {
-      const response = await fetch('/api/noah/inbox/keys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'revoke', keyRef: newKeyRef }) });
+      const response = await fetch('/api/noah/inbox/keys', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': ownerScope }, body: JSON.stringify({ action: 'revoke', keyRef }) });
       const body = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? '鍵を止められませんでした。');
-      setNewKey(''); setNewKeyRef(''); setNotice(t('鍵を止めました'));
+      setKeys((current) => current.map((key) => key.keyRef === keyRef ? { ...key, revokedAt: Date.now() } : key));
+      if (newKeyRef === keyRef) { setNewKey(''); setNewKeyRef(''); }
+      setNotice(t('鍵を止めました'));
     } catch (reason) { setError(reason instanceof Error ? reason.message : '鍵を止められませんでした。'); }
   }
 
-  const keyControls = newKeyRef ? <section className={styles.instructions} aria-label={t('鍵の管理')}><div className={styles.keyBox}><span>{t('この鍵を止める')}</span><button type="button" className={styles.secondary} onClick={() => void revokeNewKey()}>{t('鍵を止める')}</button></div></section> : null;
+  const keyControls = keys.length > 0 ? <section className={styles.instructions} aria-label={t('鍵の管理')}><h2>{t('鍵の管理')}</h2><ul className={styles.keyList}>{keys.map((key) => <li key={key.keyRef}><span>{key.label || t('ショートカット')}</span><time dateTime={new Date(key.createdAt).toISOString()}>{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(key.createdAt)}</time>{key.revokedAt ? <small>{t('停止済み')}</small> : <button type="button" className={styles.secondary} onClick={() => void revokeKey(key.keyRef)}>{t('鍵を止める')}</button>}</li>)}</ul></section> : null;
 
   return <main className={styles.page}>
     <header className={styles.header}><div><p className={styles.eyebrow}><Inbox size={17} aria-hidden="true" />Noah</p><h1>{t('受け取り箱')}</h1><p>{t('受け取った物はここに並びます。')}</p></div><Link className={styles.homeLink} href="/noah">Noahへ戻る</Link></header>

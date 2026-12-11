@@ -44,6 +44,10 @@
 .keyBox code { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
 .keyBox button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 9px; background: transparent; color: inherit; cursor: pointer; }
 .keyBox small { grid-column: 1 / -1; color: var(--noah-theme-muted, #a8a0ac); font-size: 11px; }
+.keyList { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.keyList li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-top: 1px solid var(--noah-theme-line, #473f4d); }
+.keyList li time, .keyList li small { color: var(--noah-theme-muted, #a8a0ac); font-size: 11px; }
+.keyList li button { margin-inline-start: auto; }
 .shortcutLink { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--noah-theme-info, #c8a9e9); }
 .listSection { padding-bottom: 24px; }
 .listSection > .sectionHeading { align-items: center; }
