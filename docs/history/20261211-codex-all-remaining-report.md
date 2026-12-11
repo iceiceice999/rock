@@ -2,14 +2,6 @@
 
 [作業票 272](../../codex/tasks/272-codex-all-remaining-20261211.md) §4 に沿った進捗。着手時に取得した `origin/main` は [`3005d43f52a940ee298def77b87aa28de94463ab`](https://github.com/iceiceice999/rock/commit/3005d43f52a940ee298def77b87aa28de94463ab)。
 
-途中保存時に確認した `origin/main` は [`099561858daf3646e57920e2d6ff182bf6bc6fd4`](https://github.com/iceiceice999/rock/commit/099561858daf3646e57920e2d6ff182bf6bc6fd4)。各行の結果と未完了の作業は下の表に記録した。
-
-K の PR #305 は source head [`ac9d750643c67b37f859a08b7e7b267aa1d6f02f`](https://github.com/iceiceice999/rock/commit/ac9d750643c67b37f859a08b7e7b267aa1d6f02f) を通常の merge commit で反映し、反映後に確認した `origin/main` は [`799bf9f52b37c9f373b865c645079e43eafd53a0`](https://github.com/iceiceice999/rock/commit/799bf9f52b37c9f373b865c645079e43eafd53a0)。この報告自体は main にまだ入れていない。
-
-O の PR #304 は source head [`9af8dc03aa44bb3490937f1f649fde0de33be72b`](https://github.com/iceiceice999/rock/commit/9af8dc03aa44bb3490937f1f649fde0de33be72b) を通常の merge commit [`f5629afe1473f7053d70d1a2db6291168b6ad0f0`](https://github.com/iceiceice999/rock/commit/f5629afe1473f7053d70d1a2db6291168b6ad0f0) で反映した。報告枝はこの最新 main を通常 merge 済みで、報告自体は引き続き main に入れていない。
-
-P の PR #303 は source head [`753086d25021ba574760a3ad80b7759cb97e5a1e`](https://github.com/iceiceice999/rock/commit/753086d25021ba574760a3ad80b7759cb97e5a1e) を、K・O を含む main へ通常の merge commit [`a991716f8fbb15d3e62a781425f43cdb0333c764`](https://github.com/iceiceice999/rock/commit/a991716f8fbb15d3e62a781425f43cdb0333c764) で反映した。報告枝も main [`a991716f8fbb15d3e62a781425f43cdb0333c764`](https://github.com/iceiceice999/rock/commit/a991716f8fbb15d3e62a781425f43cdb0333c764) を通常 merge 済みである。
-
 関連する記録は [avokado プロジェクト](https://app.notion.com/p/3f8237ac1870809793bdc6eab424c87d)、[参照元と設計正本](https://app.notion.com/p/402237ac187081a99408c008cbd143e1)、[関連する Noah の本番作業](https://app.notion.com/p/41f237ac187081e098cac7b8a17e24f7)、[12 月 11 日の日報](https://app.notion.com/p/432237ac187081c197ace6db1863f626)、[12 月 12 日の日報](https://app.notion.com/p/433237ac18708123b54bd80e52e8c8d6)。作業票 272 に対応する単独の Notion ページは見つからなかった。
 
 ## 各行の状態
@@ -45,7 +37,7 @@ P の PR #303 は source head [`753086d25021ba574760a3ad80b7759cb97e5a1e`](https
 
 - 実装の反映は、専用ブランチ、PR、検査、マージの順。既存の共有チェックアウトは元のブランチのまま使用。
 - 着手時の最新 migration は `0075_noah_link_page_stats.sql`。#289 のマージで `0076_noah_sns.sql` が入った。次の番号は各 PR の直前に最新 main を再確認して割り当てる。
-- 上表の待機行は試験未実施。併走中のブランチと PR は、作業票 272 §3.2 の更新時刻を確認してから扱う。
+- 担当が併走していたブランチは、作業票 272 §3.2 に沿って最終更新時刻を確認してから扱った。
 - 着手時の main `3005d43f5` のローカル `npm run verify` は、型検査と lint を通過した後にテストで停止。7,332 件中 7,292 成功、34 失敗、6 スキップ。引き継ぎの一覧に無かった配布パックの子試験 2 件は、macOS の Python 3.13 以上が必要な試験で発生した。Homebrew の Python 3.14 を先に選ぶ PATH で配布パックを回し直し、6 件すべてが成功した。
 - Mac の空きは事前確認時点で 3.1 GiB。T・U の重みのサイズは Hugging Face CLI の `--dry-run` で測った。学習やモデル変換に必要な領域は別途必要。
 - Mac の空きは作業中に 138 MiB まで減り、CSS ファイルの編集が一度失敗した。この作業で作った Vite キャッシュを片付け、空き約 1 GiB の状態で当該ファイルを更新し、表示を再検証した。
@@ -63,7 +55,7 @@ P の PR #303 は source head [`753086d25021ba574760a3ad80b7759cb97e5a1e`](https
 
 ## 作り方の判断
 
-- P は「押している間だけ録音」を優先する。Apple の Control ボタンは `AppIntent` を実行し、指を離したことをアプリへ通知する公開 API は確認できなかった。Control から `OpenIntent` でアプリを開き、アプリ内の押下・離す操作で録音する方針。離す、画面離脱、音声割込みで停止する実装と実機受入が残る。[ControlWidgetButton](https://developer.apple.com/documentation/widgetkit/controlwidgetbutton)・[AudioRecordingIntent](https://developer.apple.com/documentation/appintents/audiorecordingintent)・[OpenIntent](https://developer.apple.com/documentation/appintents/openintent)
+- P は「押している間だけ録音」を優先する。Apple の Control ボタンは `AppIntent` を実行し、指を離したことをアプリへ通知する公開 API は確認できなかった。Control から `OpenIntent` でアプリを開き、アプリ内の押下・離す操作で録音する方針。離す、画面離脱、音声割込みで停止する処理を実装した。実機での受入が残る。[ControlWidgetButton](https://developer.apple.com/documentation/widgetkit/controlwidgetbutton)・[AudioRecordingIntent](https://developer.apple.com/documentation/appintents/audiorecordingintent)・[OpenIntent](https://developer.apple.com/documentation/appintents/openintent)
 - K は、同じ本人・決済会社の検証済み payment mark を純粋比較に使い、ledger 行にはその時点の印を不変に snapshot する方針にした。既存の `noah_runner_devices.credential_sha256` は owner ごとの接続認証値で、`rockstar_a2a_broker_devices` / `esim_device_gateway_keys` にも本人の境界をまたぐ物理端末の権威を確認できなかったため、「同じ端末」とは記録せず未知とした。合成 `deviceIds` の純粋比較試験は残した。
 
 ## 本番の記録
@@ -80,6 +72,8 @@ I で 0079 に利用枠と X の停止印の 2 表を追加した。両系列で
 
 ## 本人側に残る確認
 
-- 外部サービスへの申込・契約・審査と公開用のアカウント設定。対象と手順の対応は [作業票 272 §7](../../codex/tasks/272-codex-all-remaining-20261211.md#7-本人に渡す物codex-がしない事報告の文書の最後にこの形で並べる)。
+- Meta、X の開発者登録と利用料、Google の同意画面、Slack、TikTok、メール受信ドメインと DNS の申込・設定は [SNS 接続の手順](../noah/sns-setup.md)。
+- Chrome ウェブストアは [作業票 270](../../codex/tasks/270-noah-in-place-chrome.md)、Apple Developer・署名・App Store は [作業票 271](../../codex/tasks/271-noah-in-place-iphone.md)。
+- 国会図書館サーチ・CiNii・J-STAGE・e-Stat の申請は [作業票 261](../../codex/tasks/261-noah-deep-bridge-next.md)、Stripe Identity は [Agent 市場の設計](../noah/agent-market.md)。
 - Stripe の試験用の鍵、Stripe 実環境の一周、`NOAH_AKIRA`。専門家への照会は [法律・税務の質問](../noah/legal-questions.md) の Q35・Q47・Q48・Q51〜Q56。
-- 初めて使う人での受入と Instagram アプリ内の表示確認。
+- 初めての 5 人のうち 4 人が 3 分以内に成果を得るかの受入と、Instagram アプリ内の表示確認。
