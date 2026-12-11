@@ -49,6 +49,7 @@
 .keyList li time, .keyList li small { color: var(--noah-theme-muted, #a8a0ac); font-size: 11px; }
 .keyList li button { margin-inline-start: auto; }
 .shortcutLink { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--noah-theme-info, #c8a9e9); }
+.instructions .muted a { display: inline-flex; align-items: center; min-height: 44px; }
 .listSection { padding-bottom: 24px; }
 .listSection > .sectionHeading { align-items: center; }
 .filters button { min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--noah-theme-muted, #a8a0ac); font: inherit; cursor: pointer; }
@@ -70,7 +71,7 @@
 .select { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--noah-theme-muted, #a8a0ac); font-size: 12px; cursor: pointer; }
 .select input { width: 20px; height: 20px; accent-color: var(--noah-theme-info, #8253b6); }
 .deletePrompt { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 10px; border-top: 1px solid #a65c5c; color: #ffc7c7; font-size: 12px; }
-.deletePrompt button { min-height: 38px; padding: 0 8px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.deletePrompt button { min-height: 44px; padding: 0 8px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 .empty { display: grid; justify-items: center; gap: 8px; margin-top: 18px; padding: 40px 18px; border: 1px dashed var(--noah-theme-line, #473f4d); border-radius: 16px; color: var(--noah-theme-muted, #a8a0ac); text-align: center; }
 .empty p, .empty small { max-width: 42ch; margin: 0; line-height: 1.6; }
 .undo { position: fixed; z-index: 20; inset-inline: 20px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 500px; margin: auto; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #473f4d); border-radius: 13px; background: var(--noah-theme-panel, #111015); box-shadow: 0 12px 35px #0008; }
