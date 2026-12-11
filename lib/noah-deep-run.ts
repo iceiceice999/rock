@@ -11,7 +11,7 @@
  *  3. 同じ場所への通信は同時に 1 本だけ。次の通信は、前の通信が「終わった」時刻から spacingMs を空ける。違う場所は同時に進む。
  *  4. 1 回の通信は 8 秒まで。5. 中身は 512 KiB まで。
  *  7. found と empty は、同じ場所・同じ言葉で 10 分だけ、この画面の記憶に置く（30 件まで）。失敗は置かない。保存先には置かない。
- *  9. 0 件で言葉が 2 つ以上なら、1 つ目の言葉だけで 1 回だけたずね直す（全部の言葉を含む物だけが当たる場所があるため）。
+ *  9. 0 件なら、最後の言葉を 1 つずつ外してたずね直す。見つかった時か最後の 1 語まで。
  *
  * 時計（now）と待ち（sleep）と通信（fetch）は、呼ぶ側が渡す。ここは自分で時計・保存・記録を持たない。
  * ask と wayback は、例外を投げない（失敗は結果の形で返す）。
@@ -21,7 +21,7 @@ import {
   NOAH_DEEP_CONNECTORS, NOAH_DEEP_PER_PLACE, NOAH_DEEP_WAYBACK_HOSTS, NoahDeepShapeError, NoahDeepStatusError, noahDeepRecordProblems, noahDeepWaybackParse, noahDeepWaybackUrl,
   type NoahDeepConnector, type NoahDeepGet, type NoahDeepRecord,
 } from './noah-deep-connectors.ts';
-import { noahDeepPlace, noahDeepQuery } from './noah-deep-places.ts';
+import { noahDeepPlace, noahDeepQuery, noahDeepWordLimit } from './noah-deep-places.ts';
 import { noahDeepTermOk, type NoahDeepTerms } from './noah-deep-terms.ts';
 
 /** 1 回の通信の上限（ミリ秒）。 */
@@ -240,14 +240,12 @@ export function noahDeepRunner(env: NoahDeepEnv, connectors: Readonly<Record<str
     let result: NoahDeepPlaceResult;
     try {
       let used = words;
-      let narrowed = false;
       let records = keep(await connector.run(used, get));
-      if (!records.length && words.length >= 2) {
-        // 0 件で言葉が 2 つ以上: 1 つ目の言葉だけで、1 回だけたずね直す（それ以上は減らさない）。
-        used = [words[0]];
-        narrowed = true;
+      while (!records.length && used.length > 1) {
+        used = used.slice(0, -1);
         records = keep(await connector.run(used, get));
       }
+      const narrowed = used.length < words.length;
       result = records.length ? { place: id, state: 'found', records, used: [...used], narrowed } : { place: id, state: 'empty', used: [...used], narrowed };
     } catch (error) {
       return { place: id, state: 'failed', reason: reasonOf(error) };
@@ -287,11 +285,13 @@ export function noahDeepResultProblems(value: unknown, place?: string): string[]
   const id = value.place;
   if (typeof id !== 'string' || !Object.hasOwn(NOAH_DEEP_CONNECTORS, id)) problems.push('場所の id が、接続口のある場所ではありません。');
   if (place !== undefined && id !== place) problems.push('場所の id が、たずねた場所と違います。');
+  const resultPlace = typeof id === 'string' ? noahDeepPlace(id) : null;
+  const wordLimit = resultPlace ? noahDeepWordLimit(resultPlace) : 0;
   const checkUsed = () => {
     const used = value.used;
-    if (!Array.isArray(used) || used.length < 1 || used.length > 8 || !used.every(noahDeepTermOk)) problems.push('used は、1〜8 個の言葉の配列です。');
+    if (!Array.isArray(used) || used.length < 1 || used.length > wordLimit || !used.every(noahDeepTermOk)) problems.push('used は、場所の上限内の言葉の配列です。');
     if (typeof value.narrowed !== 'boolean') problems.push('narrowed は true か false です。');
-    else if (value.narrowed && Array.isArray(used) && used.length !== 1) problems.push('言葉を減らした時、used は 1 つです。');
+    else if (value.narrowed && Array.isArray(used) && used.length >= wordLimit) problems.push('言葉を減らした時、used は場所の上限より少なくなります。');
   };
   if (value.state === 'found') {
     const records = value.records;
