@@ -29,6 +29,30 @@ regexTarget = "secret"
 paths = ['''\Atests/sky-commerce\.test\.mjs\z''']
 regexes = ['''\A(?:sk_test_CommerceFixtureOnly|sk_live_CommerceFixtureOnly)\z''']
 
+# Akira payment tests use deterministic local fixtures and injected fake
+# transports; the collection rejection case intentionally uses a live-looking
+# value to prove test/live realm mismatch is rejected.
+[[rules.allowlists]]
+description = "Two exact synthetic values used by the Noah Akira collection tests"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/noah\-akira\-collect\.test\.mjs)\z''']
+regexes = ['''\Ask_test_AkiraCollectFixtureOnly\z''', '''\Ask_live_NotAllowedHere\z''']
+
+[[rules.allowlists]]
+description = "One exact synthetic value used by the Noah Akira payout tests"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/noah\-akira\-payout\.test\.mjs)\z''']
+regexes = ['''\Ask_test_AkiraPayoutFixtureOnly\z''']
+
+[[rules.allowlists]]
+description = "One exact synthetic value used by the Noah Akira purchase tests"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/noah\-akira\-purchase\.test\.mjs)\z''']
+regexes = ['''\Ask_test_LedgerSpyOnly\z''']
+
 # Individually reviewed historical public values. No path-only or digest-pattern exclusions.
 # Provenance: public-value-provenance.json. Changing a value or copying it remains detectable.
 [[rules]]
@@ -1406,7 +1430,7 @@ regexes = ['''\Aaf1\.synthetic\z''']
 description = "synthetic-agent-secret-fixture 9db5b4969e54"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
+paths = ['''\A(?:tests/sky\-commerce\.test\.mjs|tests/noah\-akira\-purchase\.test\.mjs)\z''']
 regexes = ['''\Aakira\-fixture\-key\-with\-at\-least\-32\-characters\z''']
 
 [[rules.allowlists]]
@@ -1429,3 +1453,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:tests/sky\-commerce\.test\.mjs)\z''']
 regexes = ['''\AIndependent_Noah_Fixture_042\z''']
+
+[[rules.allowlists]]
+description = "policy-test-digest 9db5b4969e54"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:tests/test_spider_gitleaks_policy\.py)\z''']
+regexes = ['''\A9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b\z''']
