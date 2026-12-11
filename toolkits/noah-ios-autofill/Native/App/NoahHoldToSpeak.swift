@@ -60,7 +60,9 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
         guard state.stop(reason) else { return }
         stopAudio()
         activity.finish(reason == .released ? "聞き終わりました" : "録音を停止しました")
-        if !transcript.isEmpty { plan = planner.plan(transcript) }
+        let finishedTranscript = transcript
+        transcript = ""
+        if !finishedTranscript.isEmpty { plan = planner.plan(finishedTranscript) }
         status = reason == .unavailable ? status : "離しました。端末内で道を整理しました"
     }
 

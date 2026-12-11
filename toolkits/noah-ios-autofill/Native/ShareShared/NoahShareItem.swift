@@ -18,6 +18,18 @@ struct NoahShareItem: Codable, Equatable, Identifiable {
     }
 }
 
+/// The native app does not have the web session or the Shortcut key. The
+/// existing, user-authorized Shortcut remains the only sender to the inbox.
+enum NoahInboxHandoff {
+    static let inboxURL = URL(string: "https://avoado.si/noah/inbox")!
+
+    /// ShareLink sends this URL only after the person chooses a destination.
+    /// The title is supplied as ShareLink's subject by the app view.
+    static func sharePayload(for item: NoahShareItem) -> URL? {
+        URL(string: item.url)
+    }
+}
+
 enum NoahShareInbox {
     static let appGroup = "group.si.avoado.noah.autofill"
     static let fileName = "noah-share-items.json"

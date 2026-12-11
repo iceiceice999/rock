@@ -60,10 +60,29 @@ private struct SetupView: View {
                     Section("共有から受けたページ") {
                         ForEach(sharedItems) { item in
                             if let url = URL(string: item.url) {
-                                Link(destination: url) {
-                                    VStack(alignment: .leading) {
-                                        Text(item.title)
-                                        Text(item.url).font(.caption).foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Link(destination: url) {
+                                        VStack(alignment: .leading) {
+                                            Text(item.title)
+                                            Text(item.url).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    if let payload = NoahInboxHandoff.sharePayload(for: item) {
+                                        ShareLink(
+                                            item: payload,
+                                            subject: Text(item.title),
+                                            message: Text("Noah の受け取り箱へ")
+                                        ) {
+                                            Label("Noah に送るショートカットで渡す", systemImage: "square.and.arrow.up")
+                                                .frame(minHeight: 44)
+                                        }
+                                        Link(destination: NoahInboxHandoff.inboxURL) {
+                                            Label("受け取り箱を開く", systemImage: "tray")
+                                                .frame(minHeight: 44)
+                                        }
+                                        Text("共有シートで既存の「Noah に送る」を選ぶと、本人の鍵つき受け口へ送れます。")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
                                 }
                             }
