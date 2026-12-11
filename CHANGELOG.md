@@ -1,4 +1,5 @@
 ## 2026-12-11
+- Noah の iPhone 入口 P を実装し、PR #303 を提出した（`NoahControl` の `OpenIntent` はアプリ内の押している間だけ話す入口、端末内 `evePainPlan`、Live Activity の行状態/4KB制限・更新・終了、URLと題名だけのShare Extension）。音声はファイルへ書かず、書き起こしは押している間のプロセス・メモリにだけ置き、端末内の道を作った直後に消す。許可待ちが離上後に返る古い押下を捨て、端末内認識が使えない時は同じ節の文字入力から本人が端末内計画を実行できる。共有候補は、本人が共有シートで既存の「Noah に送る」Shortcutを選んだ時だけtask 234の鍵つき受け口へ渡す（アプリは鍵・Cookieを保存せず、自動POSTせず、リンクをクエリに入れない）。既存のSafari・Text AutoFillは変えていない。XcodeGenとControl/Share/Appの署名なしSimulator build、Swift状態/共有試験は成功。実機・署名・APNs・公開は未確認・未実施（main反映前）。
 
 - Noah の Chrome 拡張を追加（作業票 270・PR #304）。押した時だけ題名・リンク・見出しを端末内で読み、サイドパネルと頁の隅に処理状態を表示。Chrome 159 で画面・権限・4 状態を確認。導入は `toolkits/noah-in-place-extension/src/README.md`。
 - Noah の市場の関係者判定に、認証済み account・用途限定 payment mark をつなぎ、帳簿行の時点の支払い印を不変に保存する足すだけの migration 0078、公開/直売の `title.agree` 再確認、端末認証値を未知として扱う回帰試験を追加。PR #305（K 候補、main 未反映・本番未公開）。
