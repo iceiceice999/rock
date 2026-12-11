@@ -1,5 +1,6 @@
 ## 2026-12-11
 
+- Noahのスマホ版ホームで2列表示と全画面表示の切り替えを確かめる試験と、カード配置に関する12月5日の本人決定を保存（task 140、mainへ直接反映）。
 - 法人研修の初回利用を5人で確かめる匿名観察票、ローカル集計、18件の試験を追加（task 114、mainへ直接反映）。実利用者試行は未実施。
 - Mac 側へ渡す紙 `docs/noah/agent-market-go-live-20261211.md` を書き、引き継ぎ書の 6 章の表を、手順 4〜9 の今の状態に直した（手順 4〜6 は PR #280〜#282 でマージ済み。手順 7 の migration は PR #283 で本人の判断待ち。手順 8 は未着手）。
 - 予測リーグの段 2（記録と画面）を作った（task 224 の 4 章）: 表の下書き `docs/contracts/noah-forecast-league-v1.sql`（`noah_league_forecasts`。直せない・消せない・答え合わせだけ 1 回。賭け金・景品・換金の列は無い）、入口 `/api/noah/league`（`lib/noah-forecast-league-api.ts`・`lib/noah-forecast-league-server.ts`。`NOAH_FORECAST_LEAGUE=on` と、審査者か `NOAH_FORECAST_ALLOW` の人だけ。読んだ時に締まった月を採点）、画面 `/noah/league`、審査者の画面（`/noah/review/fund`）の「みんなの見込み」と設計書の 8.5 の条件。段 1 の関数は、作業票の例と合っていた（直していない）。試験 8 本（PR #282）。
