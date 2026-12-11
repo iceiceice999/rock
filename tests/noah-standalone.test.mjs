@@ -5,6 +5,7 @@ import * as accountNavigation from '../lib/eve-noah-navigation.ts';
 import * as askView from '../lib/noah-ask-view.ts';
 import * as formLib from '../lib/noah-form.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import * as miiSensorWork from '../lib/mii-sensor-work.ts';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -105,7 +106,12 @@ void test('old in-flight results are discarded when the signed-in owner changes'
 
 void test('the primary activity route shows remote jobs without reopening retired Mac screens', async () => {
   const jsx = (type, props) => ({ type, props });
-  const modules = { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'a' }, 'next/navigation': { redirect: (url) => { throw Error(url); } }, '@/components/noah-my': { default: 'my-agent' }, '@/components/noah-service.module.css': { default: {} } };
+  const modules = {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    '@/components/noah-my': { default: 'my-agent' },
+    '@/components/mii-sensor-workspace': { MiiSensorJob: 'mii-sensor-job' },
+    '@/lib/mii-sensor-work': miiSensorWork,
+  };
   const code = ts.transpileModule(readFileSync(new URL('../app/noah/activity/page.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const unit = { exports: {} };
   runInNewContext(`(function(exports, require, module){${code}\n})`, { URLSearchParams })(unit.exports, name => { assert(name in modules, name); return modules[name]; }, unit);
@@ -114,6 +120,12 @@ void test('the primary activity route shows remote jobs without reopening retire
   const linked = await unit.exports.default({ searchParams: Promise.resolve({ agent: 'anicca' }) });
   assert.equal(linked.props.legacy, 'activity');
   assert.equal(linked.props.params.agent, 'anicca');
+  const invalid = await unit.exports.default({ searchParams: Promise.resolve({ miiJob: 'another-route' }) });
+  assert.equal(invalid.type, 'my-agent');
+  const id = '7feddb91-2133-456b-9d2f-70122569149b';
+  const miiJob = await unit.exports.default({ searchParams: Promise.resolve({ miiJob: id }) });
+  assert.equal(miiJob.type, 'mii-sensor-job');
+  assert.equal(miiJob.props.id, id);
 });
 
 void test('a known owner change hides cached results before the next network reply', async () => {
