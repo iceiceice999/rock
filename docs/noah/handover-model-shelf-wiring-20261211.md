@@ -265,7 +265,7 @@ git mv codex/tasks/247-eve-shelf-wiring.md codex/tasks/248-eve-shelf-wiring.md
 - `lib/eve-shelf-ledger.ts`・`lib/eve-shelf-exam.ts`・`lib/eve-shelf-month.ts`・`lib/eve-shelf-current.ts`・`lib/eve-shelf-select.ts`・`lib/eve-shelf-server.ts`
 - `scripts/eve-shelf.mjs`、`tests/eve-shelf-*.test.mjs`
 - `lib/noah-personal-agents.ts`・`components/noah-personal-agents.tsx`・`lib/noah-i18n-engineering-eve.ts`（この作業で足した行だけ）
-- `docs/noah/model-shelf-wiring-20261211.md`・`docs/noah/handover-model-shelf-20261211.md`・`codex/tasks/248-eve-shelf-wiring.md`・`docs/services/eve-model-shelf.md`（こちらの節だけ）
+- `docs/noah/model-shelf-wiring-20261211.md`・`docs/noah/handover-model-shelf-wiring-20261211.md`・`codex/tasks/248-eve-shelf-wiring.md`・`docs/services/eve-model-shelf.md`（こちらの節だけ）
 
 - 248 が使われていた時: main と、開いている PR（`gh api "repos/iceiceice999/rock/pulls?state=open&per_page=50" --jq '.[].number'` で番号を出し、それぞれの `files` を見る）で使われていない、一番小さい番号にします。
 - 終わったと確かめる方法: `rg -n "task 247|247-eve-shelf-wiring" lib/eve-shelf-*.ts scripts/eve-shelf.mjs tests/eve-shelf-*.test.mjs docs/noah/model-shelf-wiring-20261211.md` が、何も出さない。
@@ -294,7 +294,7 @@ npm run repository:check && npm run design:check
 - lint: 足した・変えた file だけに `npx oxlint <file…>`。指摘 0。
 - 訳の試験: `rg -l "noah-i18n" tests` で出た file を回す。落ちる数が、main と同じである事。
 - `git diff --stat origin/main...HEAD` を見て、次の一覧の外を変えていない事。
-  - 足す物: `lib/eve-shelf-{ledger,exam,month,current,select,server}.ts`、`scripts/eve-shelf.mjs`、`data/eve-model-shelf/2026-12.json`、`data/eve-shelf-exams/*.json`、`tests/eve-shelf-{ledger,exam,files,cli,month,select,ui,wiring}.test.mjs`、`docs/noah/model-shelf-wiring-20261211.md`、`docs/noah/handover-model-shelf-20261211.md`、`codex/tasks/248-eve-shelf-wiring.md`
+  - 足す物: `lib/eve-shelf-{ledger,exam,month,current,select,server}.ts`、`scripts/eve-shelf.mjs`、`data/eve-model-shelf/2026-12.json`、`data/eve-shelf-exams/*.json`、`tests/eve-shelf-{ledger,exam,files,cli,month,select,ui,wiring}.test.mjs`、`docs/noah/model-shelf-wiring-20261211.md`、`docs/noah/handover-model-shelf-wiring-20261211.md`、`codex/tasks/248-eve-shelf-wiring.md`
   - 変える物: `lib/noah-personal-agents.ts`、`app/api/noah/personal-agents/route.ts`、`components/noah-personal-agents.tsx`、`lib/noah-i18n-engineering-eve.ts`、`tests/fixtures/noah/screen.mjs`、`docs/services/eve-model-shelf.md`、手順 12 の記録の file
   - PR #268 がまだ main に無い時は、PR #268 の file も差分に出ます。それは、こちらの変更ではありません。
 - 終わったと確かめる方法: 上のコマンドが全部通る。`tests/eve-shelf-*.test.mjs` の失敗が 0。ほかの試験で落ちた物が、2.3 の「前から不安定な試験」だけである事。
@@ -306,7 +306,7 @@ PR の番号が要るので、**先に手順 13 で PR を下書きで作り**�
 
 1. `CHANGELOG.md`: 先頭 15 行を読み、`## 2026-12-11` のすぐ下に 1 行足す。
    ```
-   - モデルの棚を、Eve の流れにつないだ（task 248。本人の指示 04:02「設計書作ってopusに実装させてpush merge」。設計は Claude、実装は Opus）。**設定は全部が既定で閉で、今の動きは変わっていない。** 足した物: 棚の台帳（月ごとに 1 ファイル `data/eve-model-shelf/2026-12.json`。例題の結果・掲載の契約・値段を、PR で確かめてから入れる。task 247 の表は、その写しとして使う）、例題の組 4 つ（抽出・分類・統合・計画。各 10 問）と測る道具（`scripts/eve-shelf.mjs`。どの会社の LLM も同じ 10 問で測れる）、Eve が新しい Agent の「つなげる LLM」を棚から選ぶ所（新しい設定 `EVE_SHELF_SELECT`）と、選んだ理由の表示（広告枠で順が変わった時は、必ず「広告枠」と出る。6 言語）、月の締め（task 247 の影の計算の記録を読んで、次の月の台帳を作る）。**まだ 1 つも測っていないので、台帳の例題の結果は全部が空で、設定を開けても今のまま動く。** 自分用 Agent の成果には検収の記録がまだ無く、値段・掲載の段・学習の入口は、検収の仕組みができるまで動かない。設計書 `docs/noah/model-shelf-wiring-20261211.md`、引き継ぎ書 `docs/noah/handover-model-shelf-20261211.md`、PR #NNN。
+   - モデルの棚を、Eve の流れにつないだ（task 248。本人の指示 04:02「設計書作ってopusに実装させてpush merge」。設計は Claude、実装は Opus）。**設定は全部が既定で閉で、今の動きは変わっていない。** 足した物: 棚の台帳（月ごとに 1 ファイル `data/eve-model-shelf/2026-12.json`。例題の結果・掲載の契約・値段を、PR で確かめてから入れる。task 247 の表は、その写しとして使う）、例題の組 4 つ（抽出・分類・統合・計画。各 10 問）と測る道具（`scripts/eve-shelf.mjs`。どの会社の LLM も同じ 10 問で測れる）、Eve が新しい Agent の「つなげる LLM」を棚から選ぶ所（新しい設定 `EVE_SHELF_SELECT`）と、選んだ理由の表示（広告枠で順が変わった時は、必ず「広告枠」と出る。6 言語）、月の締め（task 247 の影の計算の記録を読んで、次の月の台帳を作る）。**まだ 1 つも測っていないので、台帳の例題の結果は全部が空で、設定を開けても今のまま動く。** 自分用 Agent の成果には検収の記録がまだ無く、値段・掲載の段・学習の入口は、検収の仕組みができるまで動かない。設計書 `docs/noah/model-shelf-wiring-20261211.md`、引き継ぎ書 `docs/noah/handover-model-shelf-wiring-20261211.md`、PR #NNN。
    ```
 2. `codex/tasks/00-index.md`: `rg -n "^\| 24[5-7] " codex/tasks/00-index.md` で行を探し、247 の行（無ければ 246 の行）の下に 1 行足す。
    ```
@@ -314,13 +314,13 @@ PR の番号が要るので、**先に手順 13 で PR を下書きで作り**�
    ```
 3. `docs/structure/07-decisions-from-minutes.md`: 先頭 5 行を読み、見出しのすぐ下に 1 行足す。
    ```
-   - 2026-12-11 本人指示（04:02）。「設計書作ってopusに実装させてpush merge」（Eve の儲け所の音声メモの会話を添えて）。同じ音声メモの設計書（[モデルの棚の設計書](../noah/model-shelf-design-20261211.md)）と作業票 245・246・224 は、別の会話で先にでき、実装が進んでいた。この指示のもとで Claude が決めた事（本人が後から変えてよい）: ① この会話は、式を Eve の実際の流れにつなぐ段を受け持つ。設計は [モデルの棚をつなぐ設計書](../noah/model-shelf-wiring-20261211.md)、実装は [task 248](../../codex/tasks/248-eve-shelf-wiring.md)（Opus）。② 棚の台帳の正本は、月ごとに 1 ファイル（値段も掲載の契約も、月の 1 日にしか変わらない決まりのため）。task 247 の表は、その写しとして使う。③ 棚がつなぐ先は、Agent が依頼のたびに使う「つなげる LLM」（今は、新しい Agent が必ず GPT-OSS 20B）。ビルド用の LLM は変えない（task 194 の持ち場）。④ 新しい設定 `EVE_SHELF_SELECT`（既定は閉）。⑤ 「例題に通った」は、10 問の全部に通った事。⑥ 掲載の契約は、入金の記録の番号が無いと効かない。⑦ 影の計算の記録は、task 247 の表を使い、同じ物を 2 つ作らない。⑧ 棚の 30 日の数は、検収の結果がある件だけで数える。実行器が「返った」だけの件を、検収に通ったと数えない。**自分用 Agent の成果には検収の記録がまだ無いので、値段・掲載の段・学習の入口は、検収の仕組みができるまで動かない**（本人に聞く事は、設計書 9.2）。本人指示（04:50）: Fable は頭脳が要る部分だけを行い、残りは引き継ぎ書（[handover-model-shelf-20261211.md](../noah/handover-model-shelf-20261211.md)）にして Opus に渡す。
+   - 2026-12-11 本人指示（04:02）。「設計書作ってopusに実装させてpush merge」（Eve の儲け所の音声メモの会話を添えて）。同じ音声メモの設計書（[モデルの棚の設計書](../noah/model-shelf-design-20261211.md)）と作業票 245・246・224 は、別の会話で先にでき、実装が進んでいた。この指示のもとで Claude が決めた事（本人が後から変えてよい）: ① この会話は、式を Eve の実際の流れにつなぐ段を受け持つ。設計は [モデルの棚をつなぐ設計書](../noah/model-shelf-wiring-20261211.md)、実装は [task 248](../../codex/tasks/248-eve-shelf-wiring.md)（Opus）。② 棚の台帳の正本は、月ごとに 1 ファイル（値段も掲載の契約も、月の 1 日にしか変わらない決まりのため）。task 247 の表は、その写しとして使う。③ 棚がつなぐ先は、Agent が依頼のたびに使う「つなげる LLM」（今は、新しい Agent が必ず GPT-OSS 20B）。ビルド用の LLM は変えない（task 194 の持ち場）。④ 新しい設定 `EVE_SHELF_SELECT`（既定は閉）。⑤ 「例題に通った」は、10 問の全部に通った事。⑥ 掲載の契約は、入金の記録の番号が無いと効かない。⑦ 影の計算の記録は、task 247 の表を使い、同じ物を 2 つ作らない。⑧ 棚の 30 日の数は、検収の結果がある件だけで数える。実行器が「返った」だけの件を、検収に通ったと数えない。**自分用 Agent の成果には検収の記録がまだ無いので、値段・掲載の段・学習の入口は、検収の仕組みができるまで動かない**（本人に聞く事は、設計書 9.2）。本人指示（04:50）: Fable は頭脳が要る部分だけを行い、残りは引き継ぎ書（[handover-model-shelf-wiring-20261211.md](../noah/handover-model-shelf-wiring-20261211.md)）にして Opus に渡す。
    ```
 4. `docs/noah/README.md`: 先頭の説明の行のすぐ下（一番上の項目の上）に、2 つの段落を足す。
    ```
    [モデルの棚をつなぐ設計書（2026-12-11）](model-shelf-wiring-20261211.md)は、モデルの棚の式を、Eve の実際の流れにつなぐ段の設計。棚の台帳（月ごとに 1 ファイル）、例題の組（工程ごとに 10 問）と測る道具、Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示、月の締め。設定は全部が既定で閉。実装は task 248。
 
-   [引き継ぎ書 — モデルの棚を Eve につなぐ作業（2026-12-11）](handover-model-shelf-20261211.md)は、上の作業の、ここまでの経過・決めた事・残りの手順・本人に聞く事・次の段の案。
+   [引き継ぎ書 — モデルの棚を Eve につなぐ作業（2026-12-11）](handover-model-shelf-wiring-20261211.md)は、上の作業の、ここまでの経過・決めた事・残りの手順・本人に聞く事・次の段の案。
    ```
 5. `docs/products/eve.md`: 「新しい記録（上が新しい）」の、説明の行のすぐ下に 1 行足す。
    ```
