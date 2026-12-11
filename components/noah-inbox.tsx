@@ -7,7 +7,6 @@ import { Check, ClipboardPaste, Copy, ExternalLink, Image as ImageIcon, Inbox, L
 import { useNoahLocale } from './noah-locale';
 import { NOAH_PAIN_DRAFT_KEY } from '@/lib/eve-pain-intake';
 import { noahInboxText, parseNoahInboxInput, type NoahInboxItem, type NoahInboxState } from '@/lib/noah-inbox';
-import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import styles from './noah-inbox.module.css';
 
 type InboxResponse = { items?: NoahInboxItem[]; item?: NoahInboxItem | null; nextCursor?: string | null; ownerScope?: string | null; available?: boolean; error?: string };
@@ -158,11 +157,6 @@ export default function NoahInbox({ shortcutUrl = '' }: { shortcutUrl?: string }
 
   function handoff(batch: NoahInboxItem[]) {
     const text = noahInboxText(batch);
-    const answer = noahMakeEntryAnswer(text);
-    if (answer?.kind === 'unavailable') {
-      setError(`${t(answer.reason)} ${t(answer.alternative)}`);
-      return;
-    }
     try { sessionStorage.setItem(NOAH_PAIN_DRAFT_KEY, text); } catch { setError('この端末では一時的な渡しが使えません。'); return; }
     window.location.assign('/noah/pain');
   }
