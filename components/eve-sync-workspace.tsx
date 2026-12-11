@@ -551,7 +551,7 @@ export default function EveSyncWorkspace({
                 maxOutputTokens: 256,
                 confirm: 'run-owner-local-text',
               }
-            : { ...common, confirm: 'run-on-pixel' },
+            : { ...common, confirm: 'run-on-device' },
         ),
       });
       if (account.current !== submittingOwner) return;
@@ -724,7 +724,7 @@ export default function EveSyncWorkspace({
   {item?.session.messages.map((m) => <article key={m.id} className={m.side === 'me' ? styles.me : styles.reply}>
     <span>{m.side === 'me' ? 'あなた' : 'Eve'}</span>
     <p>{m.text}</p>
-    {m.side !== 'me' && m.text.includes('Tool: mr-citations') && m.text.includes('端末内の固定処理') && <p className={styles.historyCorrection}>過去の表示の訂正：この固定引用処理はサイト側で実行されました。Pixel内での実行を示すものではありません。</p>}
+    {m.side !== 'me' && m.text.includes('Tool: mr-citations') && m.text.includes('端末内の固定処理') && <p className={styles.historyCorrection}>過去の表示の訂正：この固定引用処理はサイト側で実行されました。端末内での実行を示すものではありません。</p>}
   </article>)}
   {!item && <div className={styles.welcome}>{selected ? <><h3>{unavailableConversation === selected ? '会話を確認できません' : '会話を確認しています'}</h3><p>表示されない場合は、接続と会話の履歴を確認してください。</p></> : <h3>今日は何を進めますか？</h3>}</div>}
 </div>}
@@ -861,7 +861,7 @@ export default function EveSyncWorkspace({
           </div>
           {signedIn === false ? (
             <div className={styles.welcome}>
-              <h3>Pixelでも、Webでも、同じEve。</h3>
+              <h3>どの端末でも、同じEve。</h3>
               <p>
                 会話・選んだ仕事・成果をアカウントへ保存します。サインインした後、接続する端末に表示されたコードを承認してください。
               </p>
@@ -890,7 +890,7 @@ export default function EveSyncWorkspace({
                       </div>
                       <p>{j.run.input}</p>
                       <small>
-                        Pixel内Linux · {j.run.modelName ?? j.run.agent.modelId}{' '}
+                        端末内Linux · {j.run.modelName ?? j.run.agent.modelId}{' '}
                         · クラウド使用料0円
                       </small>
                       <small>
