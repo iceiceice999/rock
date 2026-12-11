@@ -49,7 +49,7 @@
 .keyList li time, .keyList li small { color: var(--noah-theme-muted, #a8a0ac); font-size: 11px; }
 .keyList li button { margin-inline-start: auto; }
 .shortcutLink { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--noah-theme-info, #c8a9e9); }
-.instructions .muted a { display: inline-flex; align-items: center; min-height: 44px; }
+.instructions .muted a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .listSection { padding-bottom: 24px; }
 .listSection > .sectionHeading { align-items: center; }
 .filters button { min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--noah-theme-muted, #a8a0ac); font: inherit; cursor: pointer; }

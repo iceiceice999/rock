@@ -37,3 +37,6 @@
 .none { box-sizing: border-box; max-width: 100%; min-height: 44px; padding: 10px 14px; border: 1px dashed var(--noah-theme-line, #d9d0e4); border-radius: 12px; background: transparent; color: var(--noah-theme-muted, #82748f); font: inherit; font-size: 14px; line-height: 1.5; text-align: left; cursor: pointer; }
 .none:focus-visible { outline: 2px solid #7628df; outline-offset: 2px; }
 .declined { display: grid; gap: 8px; min-width: 0; }
+.makeNotice { display: grid; gap: 8px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #d9d0e4); border-radius: 12px; background: var(--noah-theme-raised, #f6f1fb); color: var(--noah-theme-text, #493756); line-height: 1.7; overflow-wrap: anywhere; }
+.makeNotice[data-tone='error'] { border-color: var(--noah-theme-warning, #d7a14a); }
+.makeNotice p { margin: 0; }

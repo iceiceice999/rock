@@ -24,6 +24,7 @@ export const NOAH_INBOX_MESSAGES = {
   'とっておく': ['Keep', '保留', '보관', 'Conservar', 'احتفاظ'],
   '済んだ': ['Done', '完成', '완료', 'Hecho', 'تم'],
   '合う Agent を探す': ['Find a matching Agent', '寻找匹配的 Agent', '맞는 Agent 찾기', 'Buscar un Agent adecuado', 'العثور على Agent مناسب'],
+  'これで何かする': ['Do something with this', '用这个做点什么', '이것으로 무언가 하기', 'Hacer algo con esto', 'افعل شيئًا بهذا'],
   'まとめて Eve に渡す': ['Send to Eve together', '一起交给 Eve', '모아서 Eve에 보내기', 'Enviar juntos a Eve', 'إرسالها معًا إلى Eve'],
   '鍵を作る': ['Create a key', '创建密钥', '키 만들기', 'Crear una clave', 'إنشاء مفتاح'],
   'ショートカットの鍵は作った時だけ表示します。': ['The shortcut key is shown only once.', '快捷指令密钥只显示一次。', '단축어 키는 만들 때 한 번만 표시됩니다.', 'La clave del atajo se muestra una sola vez.', 'يظهر مفتاح الاختصار مرة واحدة فقط.'],
