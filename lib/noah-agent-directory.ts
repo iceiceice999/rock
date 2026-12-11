@@ -8,10 +8,15 @@ import { noahSearchMatcher, noahSearchTerms } from './noah-search-terms.ts';
 import { parseStoredNoahPin } from './noah-pin-storage.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 import { noahBundledSummaryJa } from './noah-summary-ja.ts';
+import type { NoahInstantId } from './noah-wish-instant.ts';
 
 type Family = { id: string; name: string; summary: string; summary_ja: string | null; external_key: string; repository: string | null; record_json: string; connect_json: string | null };
 export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-maintenance' | 'ec-production'; cloudProfile?: NoahCloudProfile; card: NoahAgentCard; families: string[]; observedAt: number; createdAt?: number; hot?: number;
-  recommendationTags?: readonly string[]; executionIds?: readonly string[]; useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[] };
+  recommendationTags?: readonly string[]; executionIds?: readonly string[]; useCases?: NoahCollectionUseCase[]; collectionSources?: NoahCollectionSource[];
+  /** Noah の小さな Agent（lib/noah-wish-cast-directory.ts）の印。 */
+  instant?: NoahInstantId;
+  /** 検索だけに使う言葉（漢字と言い換え。空白で区切る）。画面には出さない。 */
+  searchWords?: string };
 export type DirectoryDependencies = { db: IntakeDb; bucket?: Pick<R2Bucket, 'get'>; listed: boolean; showGeneratedPins?: boolean; now?: () => number };
 // Exact project URLs only: a shared host or a similar name never establishes identity.
 export function noahProjectUrl(value: unknown): string | null {
@@ -132,7 +137,8 @@ export function selectNoahDirectory(entries: DirectoryEntry[], source: string, q
   return entries.filter(entry => {
     const { card } = entry;
     if (source === 'noah') {
-      if (!entry.families.length && !entry.firstParty && !entry.cloudProfile) return false;
+      // 小さな Agent は、登録なしですぐ使えるので「接続できる」に残す（仕様書 251 の 1.2）。
+      if (!entry.families.length && !entry.firstParty && !entry.cloudProfile && !entry.instant) return false;
     } else if (source === 'discovered') {
       if (!card.sources?.length) return false;
     } else if (source && !card.sources?.some(s => s.source === source) && !entry.collectionSources?.some(s => s === source)) {
@@ -140,7 +146,7 @@ export function selectNoahDirectory(entries: DirectoryEntry[], source: string, q
     }
     if (!searching) return true;
     const labels = entry.useCases?.map(category => NOAH_USE_CASE_LABELS[category]).join(' ') ?? '';
-    return matches(`${card.name} ${card.summary} ${card.summaryJa ?? ''} ${card.provider} ${labels}`.toLowerCase());
+    return matches(`${card.name} ${card.summary} ${card.summaryJa ?? ''} ${card.provider} ${labels} ${entry.searchWords ?? ''}`.toLowerCase());
   })
     .sort((a,b) => {
       const rank = source === 'noah' ? b.observedAt-a.observedAt : order === 'new'

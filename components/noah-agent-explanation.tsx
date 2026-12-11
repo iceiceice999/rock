@@ -16,8 +16,30 @@ type PackageDetail = {
 const firstSentence = (text: string, locale: string) =>
   new Intl.Segmenter(locale, { granularity: 'sentence' }).segment(text.trim())[Symbol.iterator]().next().value?.segment.trim();
 
-export function NoahExplanationSection({ explanation, summary, summaryJa, connected = false, card = false }: {
-  explanation: NoahExplanation; summary: string; summaryJa?: string | null; connected?: boolean; card?: boolean;
+/** 「渡す物 → 返る物」の箱があるか（材料が読めて、道具の一覧だけの説明ではない時）。 */
+export function noahExplanationHasIo(explanation: NoahExplanation): boolean {
+  return explanation.showMaterials !== false && explanation.ioSummary !== false;
+}
+
+/**
+ * 「渡す物 → 返る物」の箱。この Agent でできる事の中に出す。大きな表紙を出さない詳細では、名前と主操作のすぐ下へ動かす（仕様書 251 の 3.4）。
+ * 箱が無い Agent では、何も出さない。
+ */
+export function NoahExplanationIo({ explanation, connected = false }: { explanation: NoahExplanation; connected?: boolean }) {
+  const { locale, t } = useNoahLocale();
+  const flow = noahExplanationWithConnection(explanation, connected);
+  if (!noahExplanationHasIo(flow)) return null;
+  const materialList = (items: NoahExplanation['consumes']) => items.length ? <ul>{items.map((item) => <li key={item}>{t(NOAH_MATERIALS[item])}</li>)}</ul> : t('なし');
+  return <dl className={styles.explanationIo}>
+    <div><dt>{t('渡す物')}</dt><dd>{materialList(flow.consumes)}</dd></div>
+    <span aria-hidden="true">{locale === 'ar' ? '←' : '→'}</span>
+    <div><dt>{t('返る物')}</dt><dd>{materialList(flow.produces)}</dd></div>
+  </dl>;
+}
+
+/** io: false の時は「渡す物 → 返る物」の箱を出さない（上へ動かした時）。 */
+export function NoahExplanationSection({ explanation, summary, summaryJa, connected = false, card = false, io = true }: {
+  explanation: NoahExplanation; summary: string; summaryJa?: string | null; connected?: boolean; card?: boolean; io?: boolean;
 }) {
   const { locale, t } = useNoahLocale();
   const translated = locale === 'ja' && summaryJa && summaryJa !== summary ? summaryJa : null;
@@ -32,19 +54,13 @@ export function NoahExplanationSection({ explanation, summary, summaryJa, connec
       : /^(?:connect|usage):/u.test(step.id) ? t(step.label) : step.label;
     return { ...step, label, reason: step.reason && t(step.reason), waitNote: step.waitNote && t(step.waitNote), note: step.note && (step.id.startsWith('tool:') ? step.note : t(step.note)) };
   });
-  const materialList = (items: NoahExplanation['consumes']) => items.length ? <ul>{items.map((item) => <li key={item}>{t(NOAH_MATERIALS[item])}</li>)}</ul> : t('なし');
-
   return <section className={styles.explanation} data-noah-explanation={flow.showMaterials === false ? 'steps' : flow.ioSummary === false ? 'tools' : 'materials'}>
     <h2>{t(card ? 'このカードでできる事' : 'この Agent でできる事')}</h2>
     {intro && <p className={styles.explanationSummary}>{intro}</p>}
     {translated && <details className={styles.explanationSource}>
       <summary>{t('自動翻訳')} · {t('原文')}</summary><p>{summary}</p>
     </details>}
-    {flow.showMaterials !== false && flow.ioSummary !== false && <dl className={styles.explanationIo}>
-      <div><dt>{t('渡す物')}</dt><dd>{materialList(flow.consumes)}</dd></div>
-      <span aria-hidden="true">{locale === 'ar' ? '←' : '→'}</span>
-      <div><dt>{t('返る物')}</dt><dd>{materialList(flow.produces)}</dd></div>
-    </dl>}
+    {io && <NoahExplanationIo explanation={explanation} connected={connected} />}
     {tools ? <p className={styles.explanationHint}>{t('上から順に進みます。最後の段では、依頼に合う道具を Agent が選んで使います。道具の説明は提供者が書いた文のまま、受け取る項目は道具の定義のままです。')}</p>
       : <p className={styles.explanationHint}>{t('同じ段の工程は並行して進められます。')}</p>}
     <NoahStepLevels steps={steps} flowLabel={tools ? (label) => t(label === '受け取る物' ? '受け取る項目' : label) : t}

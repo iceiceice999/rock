@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { startNoahBrowser } from '@/lib/noah-browser-start';
+import { markNoahBrowserStarted, startNoahBrowser } from '@/lib/noah-browser-start';
+import { noahOpensBeforeSession } from '@/lib/noah-open-pages';
 import { useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
 import { NoahOfflineBar, NoahTigerOffline } from './noah-tiger-game';
 import { noahCloudOffline } from './noah-cloud-offline';
 import styles from './noah-unified.module.css';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTigerRewardSync } from './noah-tiger-reward';
 import { NoahBrowserReady } from './noah-browser-ready';
 
@@ -21,8 +22,11 @@ function subscribeToConnection(update: () => void) {
 
 export default function NoahBrowserAccess({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const search = useSearchParams();
   const account = pathname === '/noah/account';
-  const publicDetail = pathname === '/noah/discover/agent' || pathname === '/noah/ready/agent';
+  // 読むだけの頁は、保存先を待たずに子を描く（docs/noah/spec-251-first-result.md の 2.1・2.2）。保存先を作る通信は、裏で同時に進める。
+  // 子の中の、本人が要る読み込みは useNoahBrowserReady() が true になってから始め、本人が要る操作は noahBrowserStarted() を待ってから送る。
+  const open = !account && noahOpensBeforeSession(pathname, new URLSearchParams(search?.toString() ?? ''));
   const { t } = useNoahLocale();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -35,7 +39,11 @@ export default function NoahBrowserAccess({ children }: { children: ReactNode })
     () => false,
   );
 
-  useTigerRewardSync(!offline);
+  // トラのごほうびの札は本人の物なので、保存先ができてから読む（登録なしで読むと、札を消してしまう。2.3 の調べ）。/noah/account は、今のとおり。
+  useTigerRewardSync(!offline && (ready || account));
+
+  // 門が待たない頁（/noah/account）では、保存先を待つ操作が終わらないままにならないよう、待ちを解く（2.2）。
+  useEffect(() => { if (account) markNoahBrowserStarted(); }, [account]);
 
   useEffect(() => {
     void navigator.serviceWorker?.register('/noah-sw.js', { scope: '/noah', updateViaCache: 'none' }).catch(() => {});
@@ -61,21 +69,22 @@ export default function NoahBrowserAccess({ children }: { children: ReactNode })
     const controller = new AbortController();
     const timeout = window.setTimeout(() => { setFailed(true); controller.abort(); }, 15_000);
     void startNoahBrowser(fetch, controller.signal).then(() => {
+      markNoahBrowserStarted();
       if (!controller.signal.aborted) setReady(true);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); }).finally(() => window.clearTimeout(timeout));
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [account, attempt, offline, ready]);
 
   if (account) return children;
-  if (ready || offline || publicDetail) {
-    const content = ready || publicDetail;
+  if (ready || offline || open) {
+    const content = ready || open;
     const playing = offline && !(returned && content);
     return <>
       {offline && !playing && <NoahOfflineBar onPlay={() => setReturned(false)} />}
       <NoahBrowserReady.Provider value={ready}>
         {content && <div style={{ display: playing ? 'none' : 'contents' }}>{children}</div>}
       </NoahBrowserReady.Provider>
-      {publicDetail && failed && <div role="alert"><p>{t('保存先を開けませんでした。もう一度お試しください。')}</p><button type="button" onClick={() => { setFailed(false); retry(n => n + 1); }}>{t('再試行')}</button></div>}
+      {open && !ready && failed && <div role="alert"><p>{t('保存先を開けませんでした。もう一度お試しください。')}</p><button type="button" onClick={() => { setFailed(false); retry(n => n + 1); }}>{t('再試行')}</button></div>}
       {playing && <NoahTigerOffline onReturn={content ? () => setReturned(true) : undefined} />}
     </>;
   }

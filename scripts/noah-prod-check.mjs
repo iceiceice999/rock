@@ -6,6 +6,9 @@
 //   node scripts/noah-prod-check.mjs pages [origin] [--widths=390,1280] [--sessions=signed-out,browser] [--paths=/noah,/aries]
 //     画面: Noah の全部の画面（app/noah の page と、星座名の URL）を、幅ごと・本人の有無ごとに開いて測る。
 //     signed-out = Cookie の無いブラウザ。browser = 先にブラウザだけの本人を作ったブラウザ。読むだけ（本人を作る事だけは起きる）。
+//   node scripts/noah-prod-check.mjs first-card [origin]
+//     最初のカードまでの時間: /noah を、登録なしの新しいブラウザで、スマホ幅で 3 回開き、格子の中の Agent へのリンクが見えるまでの秒数の中央値。
+//     2.5 秒を超えたら「遅い」（slow）として別に数え、検査全体は落とさない（docs/noah/spec-251-first-result.md の 2.7）。pages と all でも測る。
 //   node scripts/noah-prod-check.mjs devices [origin]
 //     端末の違い: Mac と Linux の PC（1280px）で、/noah のメニューの行き先を比べる。
 //   node scripts/noah-prod-check.mjs accept [origin] --write
@@ -184,6 +187,48 @@ async function pages() {
   return { ok: runs.every((run) => run.ok), pages: paths.length, runs };
 }
 
+/** 「最初のカードが見えるまで」の上限の秒数（改善案 A の確かめ方。docs/noah/spec-251-first-result.md の 2.7）。 */
+export const NOAH_FIRST_CARD_LIMIT = 2.5;
+/**
+ * 最初のカードまでの時間の判定。秒数の中央値が上限を超えたら slow。速さは測る場所で変わるので、slow でも ok は落とさない。
+ * 測れなかった回（null。カードが出なかった）がある時だけ、ok を落とす（ホームが壊れている）。
+ */
+export function noahFirstCardVerdict(seconds, limit = NOAH_FIRST_CARD_LIMIT) {
+  const measured = seconds.filter((value) => typeof value === 'number' && Number.isFinite(value)).sort((a, b) => a - b);
+  const middle = measured.length ? (measured.length % 2 ? measured[(measured.length - 1) / 2] : (measured[measured.length / 2 - 1] + measured[measured.length / 2]) / 2) : null;
+  const median = middle === null ? null : Math.round(middle * 100) / 100;
+  return { ok: measured.length === seconds.length && measured.length > 0, seconds, median, limit, slow: median !== null && median > limit };
+}
+/** 格子の中の、Agent へのリンク（読み込み中のカードの形の枠には、リンクが無い）。 */
+const FIRST_CARD = '#noah-collection [data-agent-pin-grid] a[href]';
+
+/** 最初のカードまでの時間。登録なしの新しいブラウザ（Cookie なし）で、スマホ幅で 3 回。 */
+async function firstCard() {
+  const { chromium } = playwright();
+  const browser = await chromium.launch();
+  const seconds = [], errors = [];
+  try {
+    for (let round = 0; round < 3; round++) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP', userAgent: UA_PHONE });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${origin}/noah`, { waitUntil: 'commit', timeout: 45_000 });
+        await page.locator(FIRST_CARD).first().waitFor({ state: 'visible', timeout: 30_000 });
+        // 頁を開き始めた時（navigation start）からの時間を、ブラウザの時計で測る。
+        seconds.push(Math.round(await page.evaluate(() => performance.now()) / 10) / 100);
+      } catch (error) {
+        seconds.push(null);
+        errors.push(String(error).slice(0, 200));
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  return { ...noahFirstCardVerdict(seconds), errors };
+}
+
 /** Mac と Linux の PC で、/noah のメニューの行き先を比べる（端末で変わる所が残っていないか）。 */
 async function devices() {
   const { chromium } = playwright();
@@ -327,8 +372,8 @@ async function accept() {
 async function cli() {
   const report = { origin, at: new Date().toISOString() };
   const want = (name) => command === name || command === 'all';
-  if (!['pages', 'devices', 'accept', 'loop', 'unverified', 'all'].includes(command)) {
-    console.error(`知らない命令: ${command}（pages・devices・accept・loop・unverified・all）`);
+  if (!['pages', 'first-card', 'devices', 'accept', 'loop', 'unverified', 'all'].includes(command)) {
+    console.error(`知らない命令: ${command}（pages・first-card・devices・accept・loop・unverified・all）`);
     process.exit(2);
   }
   if ((command === 'accept' || command === 'loop' || command === 'unverified') && !write) {
@@ -337,6 +382,7 @@ async function cli() {
   }
   if (outDir) mkdirSync(outDir, { recursive: true });
   if (want('pages')) report.pages = await pages();
+  if (want('pages') || command === 'first-card') report.firstCard = await firstCard();
   if (want('devices')) report.devices = await devices();
   if (command === 'all') report.probe = probe();
   if ((command === 'accept' || command === 'all') && write) report.accept = await accept();
