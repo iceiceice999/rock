@@ -204,7 +204,7 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
 
       {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
         <h2 id="pain-result" ref={resultHeading} tabIndex={-1}>道</h2>
-        {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）。</p>}
+        {!plan.matches.length && <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'まだ合う道具がありません。この操作には公式の受け口がありません。下の代わりの道を使ってください。' : <>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください{!makeAnswer && <>（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）</>}。</>}</p>}
         {makeAnswer && <div className={own.makeNotice} data-noah-make-answer={makeAnswer.kind} data-tone={makeAnswer.kind === 'unavailable' ? 'error' : 'warning'}>
           <strong>{t(makeAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong>
           <p>{t(makeAnswer.reason)} {makeAnswer.kind === 'wait' ? t(makeAnswer.timeEstimate) : makeAnswer.kind === 'unavailable' ? t(makeAnswer.alternative) : ''}</p>
@@ -212,9 +212,9 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
           {makeAnswer.kind === 'unavailable' && <Link className={styles.secondary} href="/noah/inbox">{t(makeAnswer.alternative)}</Link>}
         </div>}
         {plan.declined && <div className={own.declined}>
-          <p className={own.lead}>合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。</p>
+          <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'この操作には公式の受け口がありません。下の代わりの道を使ってください。' : '合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。'}</p>
           <div className={styles.actions}>
-            <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>
+            {makeAnswer?.kind !== 'unavailable' && <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>}
             <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
             <button type="button" className={styles.secondary} onClick={() => choose(null)}>候補に戻る</button>
           </div>

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { evePainCards, evePainPlan, evePainScopedCards } from '../lib/eve-pain-intake.ts';
 import { noahCardLanguages, noahRegions, NOAH_REGION_LABEL } from '../lib/noah-need-concepts.ts';
 import { NOAH_PAIN_EXAMPLES } from '../lib/noah-pain-words.ts';
+import { engineeringEveHref } from '../lib/noah-engineering-eve.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as painIntake from '../lib/eve-pain-intake.ts';
 import * as engineeringEve from '../lib/noah-engineering-eve.ts';
@@ -128,6 +129,7 @@ void test('the problem page: the examples are the three, Japanese readers get th
   assert.doesNotMatch(page.text(), /AIM SHIELD|Africa Contacts/);
   assert.match(page.text(), /まだ合う道具がありません/);
   assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer'] === 'wait').length, 1);
+  assert.equal(page.find('a').filter((node) => node.props.href === engineeringEveHref('create', 'ja')).length, 1);
   assert.equal(ui.calls.length, 0);
 });
 
@@ -141,6 +143,8 @@ void test('the problem page shares the official-endpoint refusal only after the 
   await page.click('どれも違う');
   assert.equal(page.nodes().filter((node) => node.props?.['data-noah-make-answer'] === 'unavailable').length, 1);
   assert.match(page.text(), /受け取り箱/u);
+  assert.equal(page.find('a').filter((node) => node.props.href === engineeringEveHref('create', 'ja')).length, 0);
+  assert.equal(page.find('a').filter((node) => node.props.href === '/noah/inbox').length, 1);
   assert.equal(page.find('button', '候補に戻る').length, 1);
   assert.equal(page.find('button', '困りごとの文を写す').length, 1);
   assert.equal(ui.calls.length, 0);
