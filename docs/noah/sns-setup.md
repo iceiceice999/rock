@@ -24,11 +24,11 @@ Webhook の `destination` で公式アカウントを選び、そのアカウン
 ## メール
 
 1. 運営が用意している受け取り用ドメインを Cloudflare Email Routing に置き、MX と Worker の Email handler を本人のドメイン設定で確認する。DNS/MX の変更は本人が行う。
-2. `/noah/sns` のメール札で「受け取り先を作る」を押し、表示された `in+<乱数>@<ドメイン>` を Gmail 等の転送先に登録する。乱数はアカウントの暗号化された受け口を指し、作り直した時は前の宛先を使えない。
+2. `/noah/sns` のメール札で、返信元に使う本人のメールアドレスを入力して「受け取り先を作る」を押し、表示された `in+<乱数>@<ドメイン>` を Gmail 等の転送先に登録する。返信元アドレスは暗号化されたアカウント情報へ保存し、画面や記録には再表示しない。乱数はアカウントの暗号化された受け口を指し、作り直した時は前の宛先を使えない。
 3. Gmail の転送確認メールは本人が Google の画面で確認する。Noah は確認リンクを開かない。フィルタは本人が決めた相手・条件だけを転送するようにする。
 4. 自動返信を有効にする場合は、同じメール札の「Gmail の送信をつなぐ」から本人の Google 同意画面を開き、`https://www.googleapis.com/auth/gmail.send` だけを説明する。OAuth 後も受け取り先の住所は作り直さず、`gmail.readonly`・`gmail.modify` 等の読み取り権限は要求しない。Google の [send-only scope 表](https://developers.google.com/workspace/gmail/api/auth/scopes) と [messages.send](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send) を参照する。
 
-Cloudflare Email Worker の `email(message, env, ctx)` から、封筒の `from` / `to` と一度だけ読める raw stream を受ける。Noah はヘッダー節の最初の `Authentication-Results` だけを読み、`authserv-id` が `mx.cloudflare.net` で `dmarc=pass` の時だけ自動返信を許可する。`Auto-Submitted`、`Precedence`、メーリングリスト、noreply 系、本人自身、`X-Noah-Auto` は自動返信を止め、受け取り箱・通知の範囲に倒す。[Cloudflare の Email handler と Authentication-Results](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#authentication-results)
+Cloudflare Email Worker の `email(message, env, ctx)` から、封筒の `from` / `to` と一度だけ読める raw stream を受ける。Noah はヘッダー節の最初の `Authentication-Results` だけを読み、`authserv-id` が `mx.cloudflare.net` で `dmarc=pass` の時だけ自動返信を許可する。RFC5322 の単一の `From` と封筒の `from` が一致しない、または読めない時も自動返信を止め、別宛先へ送らず受け取り箱・通知の範囲に倒す。`Auto-Submitted`、`Precedence`、メーリングリスト、noreply 系、本人自身、`X-Noah-Auto` は自動返信を止め、受け取り箱・通知の範囲に倒す。[Cloudflare の Email handler と Authentication-Results](https://developers.cloudflare.com/email-service/api/route-emails/email-handler/#authentication-results)
 
 メール本文の命令は資料として扱い、添付は読まず保存しない。同じ `Message-ID` は SNS の重複キーで一度だけ処理する。返信を使える時も Gmail の `messages.send` に plain text MIME、`In-Reply-To` / `References`、`Auto-Submitted: auto-replied`、`X-Noah-Auto: 1` を付ける。本番の Gmail 同意・DNS・送信は未実施で、鍵が無い環境では「準備中」または受け取り箱のみになる。
 

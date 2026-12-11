@@ -299,12 +299,13 @@ function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvide
 function ManualConnectPanel({ t, provider, busy, send, reload, setAnnounce }: { t: T; provider: NoahSnsProvider; busy: boolean; send: Send; reload: () => Promise<void>; setAnnounce: Announce }) {
   const [channelSecret, setChannelSecret] = useState('');
   const [channelAccessToken, setChannelAccessToken] = useState('');
+  const [replyAddress, setReplyAddress] = useState('');
   const isLine = provider === 'line';
   const submit = async (event: { preventDefault(): void }) => {
     event.preventDefault();
-    const result = await send<{ account: AccountView }>('/api/noah/sns/accounts', { action: 'connect', provider, input: isLine ? { channelSecret, channelAccessToken } : {} });
+    const result = await send<{ account: AccountView }>('/api/noah/sns/accounts', { action: 'connect', provider, input: isLine ? { channelSecret, channelAccessToken } : { emailAddress: replyAddress } });
     if (result?.account) {
-      setChannelSecret(''); setChannelAccessToken('');
+      setChannelSecret(''); setChannelAccessToken(''); setReplyAddress('');
       setAnnounce({ text: 'アカウントをつなぎました。', tone: 'ok' });
       await reload();
     }
@@ -321,7 +322,10 @@ function ManualConnectPanel({ t, provider, busy, send, reload, setAnnounce }: { 
       </form>
     </> : <>
       <p className={styles.small}>{t('作成した受け取り先へ転送し、送り主の本人確認が Cloudflare の DMARC で合格した時だけ自動返信します。')}</p>
-      <form onSubmit={submit}><button type="submit" className={styles.primary} disabled={busy}>{t('受け取り先を作る')}</button></form>
+      <form className={styles.manualForm} onSubmit={submit}>
+        <label className={styles.field}><span>{t('返信元のメールアドレス')}</span><input type="email" autoComplete="email" value={replyAddress} onChange={(event) => setReplyAddress(event.target.value)} required /></label>
+        <button type="submit" className={styles.primary} disabled={busy || !replyAddress}>{t('受け取り先を作る')}</button>
+      </form>
     </>}
   </section>;
 }

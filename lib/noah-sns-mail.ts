@@ -36,6 +36,16 @@ const address = (value: unknown) => {
   const source = text(value, 320).trim(), match = /<\s*([^<>\s]+@[^<>\s]+)\s*>/u.exec(source);
   return (match?.[1] ?? source).toLowerCase().slice(0, 320);
 };
+const mailAddressPattern = /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/iu;
+/** Read one RFC5322 From address without accepting a second address or a display-only value. */
+const strictMailAddress = (value: unknown) => {
+  const source = text(value, 320).trim();
+  if (!source || /[\r\n,;]/u.test(source)) return '';
+  const angle = /^(?:[^<>]*)<\s*([^<>\s]+)\s*>$/u.exec(source);
+  if ((source.includes('<') || source.includes('>')) && !angle) return '';
+  const candidate = (angle?.[1] ?? source).trim();
+  return mailAddressPattern.test(candidate) ? candidate.toLowerCase() : '';
+};
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
 /** Parse unfolded headers, preserving each value and their original order. */
@@ -135,10 +145,12 @@ export async function handleNoahInboundMail(rawBody: Uint8Array, envelope: { fro
   if (!messageId) return { status: 'ignored', reason: 'invalid-message' };
   const eventKey = `mail:mail:${await sha256Hex(messageId)}`;
   if (deps.seen && await deps.seen(eventKey)) return { status: 'ignored', reason: 'duplicate' };
-  const from = address(envelope.from);
-  if (!from.includes('@')) return { status: 'ignored', reason: 'invalid-message' };
+  const envelopeFrom = address(envelope.from), fromValues = headers.get('from') ?? [], headerFrom = fromValues.length === 1 ? strictMailAddress(fromValues[0]) : '';
+  if (!envelopeFrom.includes('@')) return { status: 'ignored', reason: 'invalid-message' };
+  const from = headerFrom || envelopeFrom;
   const subject = first(headers, 'subject').replace(/[\r\n]+/gu, ' ').trim().slice(0, 500), body = bodyText(raw, headers).slice(0, 2_000);
-  const blocked = !cloudflareDmarcPass(raw) ? 'unverified-sender' : loopReason(headers, from, account);
+  const fromMismatch = !headerFrom || headerFrom !== envelopeFrom;
+  const blocked = fromMismatch ? (headerFrom ? 'from-mismatch' : 'invalid-from') : !cloudflareDmarcPass(raw) ? 'unverified-sender' : loopReason(headers, headerFrom, account);
   const event: NoahSnsEvent = {
     provider: 'mail', accountId: account.accountId, kind: 'mail', eventKey, actorId: from,
     actorName: senderName(first(headers, 'from')), text: `${subject}${body ? `\n${body}` : ''}`.slice(0, 20_000),
@@ -243,12 +255,14 @@ export const mailAdapter: NoahSnsAdapter = {
     const expiresAt = expiresAtFrom(data?.expires_in, now);
     return { token: { ...current, accessToken, accessTokenExpiresAt: expiresAt } satisfies MailToken, expiresAt };
   },
-  async manualConnect(_input, config) {
+  async manualConnect(input, config) {
     const domain = config.NOAH_MAIL_INBOUND_DOMAIN?.trim().toLowerCase() ?? '';
     if (!mailReady(config).ok) throw new Error('mail-domain-required');
+    const emailAddress = strictMailAddress(record(input)?.emailAddress);
+    if (!emailAddress) throw new Error('mail-reply-address-required');
     const random = crypto.getRandomValues(new Uint8Array(24));
     const source = btoa(String.fromCharCode(...random)).replace(/[^A-Za-z0-9]/gu, '').slice(0, 32).padEnd(32, '0');
     const accountId = await mailInboundAccountId(source);
-    return { accountId, username: `in+${source}@${domain}`, token: { inboundToken: source } satisfies MailToken, expiresAt: null, scopes: ['inbound-forward'] };
+    return { accountId, username: `in+${source}@${domain}`, token: { inboundToken: source, emailAddress } satisfies MailToken, expiresAt: null, scopes: ['inbound-forward'] };
   },
 };
