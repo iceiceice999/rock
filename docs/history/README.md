@@ -138,7 +138,7 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 
 ### 8.4 2026-12-12 現在の実績と残り
 
-8.3 は、作業票 272 の初期反映（当時の main `f9b53125`）を記録した欄であり、現在の未反映一覧ではない。現在の main は、J #315、docs-only #294、R #312 を経て、S #313 と U2 #307 の通常マージ `5a9ee639489de4521002e53c12e02375564bee81` に進んでいる。
+8.3 は、作業票 272 の初期反映（当時の main `f9b53125`）を記録した欄であり、現在の未反映一覧ではない。現在の main は、J #315、docs-only #294、R #312、S #313、U2 #307 を経て、Z #316 の通常マージ `89e97e77c9167992d090028f653b4585e9ff45c1` に進んでいる。
 
 - #294 の docs-only main merge 後の実 main verify `48838336635` は node:test 7,558 件中 7,550 成功・0 失敗・8 skip。画面構成の説明追加を含む `a57577e3` の verify `48842686472`、SPIDER secrets `48842686333`、CodeQL `48842686468`、production measurement/repair `48842686456` も成功した。
 
@@ -149,6 +149,7 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 - P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
 - S #313 は一部。main merge `13852eb07e8783108cd01a51c09795073cd6b1b0`（source `6412fb734b35a7ff0b245999629fdc610d9b5348`、focused 36/36、verify `48849664812` と全 gates）。公式 X 購読、backfill の source 信頼時刻、L1 ingest、無料 Work acceptance、model runner は未接続で、X の月額・通知単価は断定しない。
 - U2 #307 は済み。main merge `5a9ee639489de4521002e53c12e02375564bee81`（source `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e`、focused 30、verify `48848193730` と全 gates）で task 194 A〜D の実装範囲を満たす。署名実機・dispatch UI は §D.15 外、本番 D1・実機・署名・dispatch は未実施。T/U は指定モデルの容量不足（約 4.1 GB / 6.2 GB）で実施しなかった。
-- Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開 v393 の匿名 preflight と入口 source の確認は一部で、#316 candidate `b270c47eb` の CI 完了後に再判定する。
-- Z #316 は canonical handle の大文字・空白修正候補 `b270c47eb` の exact verify `48852182996` が進行中。official measurement `48851689002` の pass は候補の計測結果で、#316 の merge、Sites 公開、`noah:prod:check`、本番受入とは扱わない。
-- actual main `5a9ee639489de4521002e53c12e02375564bee81` の source/SQLite 独立検収では、候補時点の 0072〜0077、0078、0079 の重複 checkpoint をまとめ、正確な順番を `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes` と整理した。両系列を各 2 回適用し、9 migration の blob SHA・既存定義・再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）、生成 status は Web 242 表・61 migrations・最新 0080、合計 319 表、production readback 0/6。本番 D1 適用ではない。
+- U2 後の actual main verify `48852291532` は node:test 7,593 件中 7,585 成功・0 失敗・8 skip。本体の全体検査結果として採用する。
+- Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開 v393 の匿名 preflight と入口 source の確認は一部で、#316 の merge は本番公開・受入を意味しない。
+- Z #316 は main merge `89e97e77c9167992d090028f653b4585e9ff45c1`、source `b270c47eb942e4415a610e9d8eda44c68935df53`、tree `100b513bf53339e8dd6e18ea8aba85229f69501d`。PR verify `48852182996`、CodeQL/SPIDER、route unit 8/8、canonical redirect、入出力試験、official measurement `48851689002`（9 route/8 header/27 release inputs＋11 subset、lock SHA一致）は成功した。最新 main verify `48855037392`、CodeQL `48855037543`、SPIDER secrets `48855037344`、measurement `48855037487` は確認中。D1・Sites・`noah:prod:check` は未実施。
+- actual main `89e97e77c9167992d090028f653b4585e9ff45c1`（migration tree は replay 済みの `5a9ee639489de4521002e53c12e02375564bee81` と不変）の source/SQLite 独立検収では、候補時点の重複 checkpoint をまとめ、正確な順番を `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes` と整理した。両系列を各 2 回適用し、9 migration の blob SHA・既存定義・再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）、生成 status は Web 242 表・61 migrations・最新 0080、合計 319 表、production readback 0/6。本番 D1 適用ではない。

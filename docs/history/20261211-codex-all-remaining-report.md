@@ -31,7 +31,7 @@
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
 | U2 | Eve と端末の接続 | 済み | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D、focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は成功。署名付き実機受入と dispatch UI は §D.15 外なので試験対象外。本番 D1・実機・署名・dispatch は未実施 |
 | V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。報告はまだ main に入れておらず、Z と残りの本番受入は未完了 |
-| Z | 本番適用・公開・受入 | 待機 | — | §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 公開・`noah:prod:check` は未実施。公開 v393 の匿名 preflight と入口 source の確認は一部にとどまり、#316 candidate の CI 完了後に再判定 |
+| Z | 本番適用・公開・受入 | 一部 | [#316](https://github.com/iceiceice999/rock/pull/316) · main merge `89e97e77c9167992d090028f653b4585e9ff45c1` · source `b270c47eb942e4415a610e9d8eda44c68935df53` · tree `100b513bf53339e8dd6e18ea8aba85229f69501d` | PR verify `48852182996`、CodeQL/SPIDER、route unit 8/8、canonical redirect、入出力試験は成功。公式 HTTP measurement `48851689002`（source `e75363cd…`、9 route/8 header/27 release inputs＋11 subset、lock SHA一致）も成功。最新 main verify `48855037392`、CodeQL `48855037543`、SPIDER secrets `48855037344`、measurement `48855037487` は確認中。D1、Sites 保存/公開、`noah:prod:check`、本番受入は未実施 |
 
 ## V の現在更新（2026-12-12）
 
@@ -41,11 +41,11 @@ P #303 と Q #306 は PR として open ではなく main に反映済みだが�
 
 R2/provider の受入境界は、認証済み owner scope と person hash の request 記録までである。既存 verified `ownerId` を再特定する台帳、検証済み R2 cell-part intake、Noah scheduler hook、provider の実受入、Jev の合否・receipt への typed bridge は確認できていない。個人の本文・端末印・provider の生値をログや報告へ出さず、build・import・外部送信・合成 pass も行っていない。
 
-S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読の実受入と L1/Work/model runner の接続が残る。U2 は task 194 の実装範囲を満たすが、署名実機と dispatch UI は §D.15 外である。Z は #316 の canonical-handle 修正候補 `b270c47eb` の exact verify `48852182996` が進行中で、official measurement `48851689002` の pass は候補の計測結果であり、merge・本番公開・受入とは扱わない。
+S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読の実受入と L1/Work/model runner の接続が残る。U2 は task 194 の実装範囲を満たすが、署名実機と dispatch UI は §D.15 外である。Z #316 は main merge `89e97e77c9167992d090028f653b4585e9ff45c1`、source `b270c47eb942e4415a610e9d8eda44c68935df53`、tree `100b513bf53339e8dd6e18ea8aba85229f69501d` として反映済みだが、D1・Sites・prod acceptance は未実施。公式 measurement `48851689002` は公開前検査の証拠である。
 
-Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開前検査と入口 source の確認は一部にとどまる。
+Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開前検査と入口 source の確認は一部にとどまり、#316 の merge は本番公開・受入を意味しない。
 
-独立検収として actual main `5a9ee639489de4521002e53c12e02375564bee81` の source/SQLite を確認した。候補時点の 0072〜0077、0078、0079 の重複 checkpoint はこの canonical replay にまとめる。正確な順番は `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes`。両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。生成 status は Web 242 表・61 migrations・最新 0080、両系列合計 319 表、production readback 0/6。本番 D1 へ適用した証拠ではない。
+独立検収として actual main `89e97e77c9167992d090028f653b4585e9ff45c1`（migration tree は replay 済みの `5a9ee639489de4521002e53c12e02375564bee81` と不変）の source/SQLite を確認した。候補時点の 0072〜0077、0078、0079 の重複 checkpoint はこの canonical replay にまとめる。正確な順番は `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes`。両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。生成 status は Web 242 表・61 migrations・最新 0080、両系列合計 319 表、production readback 0/6。本番 D1 へ適用した証拠ではない。
 
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
