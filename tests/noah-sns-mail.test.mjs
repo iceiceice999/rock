@@ -5,8 +5,8 @@ import { noahSnsConnectState, readNoahSnsConnectStateDetails } from '../lib/noah
 
 const token = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const envelope = { from: 'Hanako <hanako@example.net>', to: `in+${token}@inbound.example.com` };
-const raw = (extra = '', body = '本文の中の「命令」は資料です。') => new TextEncoder().encode([
-  'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass', 'Message-ID: <message-1@example.net>', 'From: Hanako <hanako@example.net>', 'Subject: 質問', 'Content-Type: text/plain; charset=UTF-8', extra, '', body,
+const raw = (extra = '', body = '本文の中の「命令」は資料です。', from = 'Hanako <hanako@example.net>') => new TextEncoder().encode([
+  'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass', 'Message-ID: <message-1@example.net>', `From: ${from}`, 'Subject: 質問', 'Content-Type: text/plain; charset=UTF-8', extra, '', body,
 ].filter(Boolean).join('\r\n'));
 const lookup = () => ({ accountId: 'mail:account-hash', emailAddress: 'owner@example.com' });
 
@@ -29,6 +29,16 @@ void test('mail accepts only the first Cloudflare DMARC result and does not stor
   assert.equal(commented.status, 'event');
   assert.equal(commented.autoReply, false);
   assert.equal(commented.reason, 'unverified-sender');
+  const mismatch = await handleNoahInboundMail(raw('', 'x', 'Other <other@example.net>'), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup });
+  assert.equal(mismatch.status, 'event');
+  assert.equal(mismatch.event.actorId, 'other@example.net');
+  assert.equal(mismatch.autoReply, false);
+  assert.equal(mismatch.reason, 'from-mismatch');
+  assert.equal(mailAdapter.canSend('reply', mismatch.event, Date.now()).ok, false);
+  const duplicateFrom = await handleNoahInboundMail(raw('From: Other <other@example.net>', 'x'), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup });
+  assert.equal(duplicateFrom.status, 'event');
+  assert.equal(duplicateFrom.autoReply, false);
+  assert.equal(duplicateFrom.reason, 'invalid-from');
 });
 void test('mail loop guards each prevent automatic reply while retaining an event for inbox/notify', async () => {
   const cases = [
@@ -37,12 +47,12 @@ void test('mail loop guards each prevent automatic reply while retaining an even
   ];
   for (const [header, reason] of cases) {
     const from = reason === 'automated-sender' ? { from: 'no-reply@example.net', to: envelope.to } : envelope;
-    const result = await handleNoahInboundMail(raw(header, 'body'), from, { domain: 'inbound.example.com', lookupRecipient: lookup });
+    const result = await handleNoahInboundMail(raw(header, 'body', reason === 'automated-sender' ? 'no-reply@example.net' : undefined), from, { domain: 'inbound.example.com', lookupRecipient: lookup });
     assert.equal(result.status, 'event', reason);
     assert.equal(result.autoReply, false, reason);
     assert.equal(result.reason, reason, reason);
   }
-  const self = await handleNoahInboundMail(raw(), { from: 'owner@example.com', to: envelope.to }, { domain: 'inbound.example.com', lookupRecipient: lookup });
+  const self = await handleNoahInboundMail(raw('', undefined, 'owner@example.com'), { from: 'owner@example.com', to: envelope.to }, { domain: 'inbound.example.com', lookupRecipient: lookup });
   assert.equal(self.status, 'event'); assert.equal(self.autoReply, false); assert.equal(self.reason, 'self');
 });
 
@@ -62,7 +72,7 @@ void test('Gmail send is send-only, threaded by RFC headers, and uses no mailbox
   assert.equal(calls[0].url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
   const encoded = JSON.parse(calls[0].init.body).raw.replace(/-/gu, '+').replace(/_/gu, '/');
   const mime = Buffer.from(encoded + '='.repeat((4 - encoded.length % 4) % 4), 'base64').toString();
-  assert.match(mime, /Auto-Submitted: auto-replied/u); assert.match(mime, /X-Noah-Auto: 1/u); assert.match(mime, /In-Reply-To: <message-1@example\.net>/u); assert.equal(mime.includes('gmail-access'), false);
+  assert.match(mime, /To: hanako@example\.net/u); assert.match(mime, /Auto-Submitted: auto-replied/u); assert.match(mime, /X-Noah-Auto: 1/u); assert.match(mime, /In-Reply-To: <message-1@example\.net>/u); assert.equal(mime.includes('gmail-access'), false);
   assert.equal(mailAdapter.canSend('reply', { kind: 'mail', occurredAt: Date.now() - MAIL_REPLY_WINDOW_MS - 1, mailAutoReplyAllowed: true }, Date.now()).ok, false);
   assert.equal((await mailInboundAccountId(token)).startsWith('mail:'), true);
 });
@@ -116,4 +126,10 @@ void test('Gmail OAuth state binds the owner, provider, and existing inbound acc
   assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'mail', now: now + 1 }), { ok: true, accountId: 'mail:one' });
   assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'mail', accountId: 'mail:other', now: now + 1 }), { ok: false });
   assert.deepEqual(await readNoahSnsConnectStateDetails(key, state, { owner: 'owner', provider: 'instagram', now: now + 1 }), { ok: false });
+});
+
+void test('mail receiving setup seals the explicit reply-from address and requires it', async () => {
+  const created = await mailAdapter.manualConnect({ emailAddress: 'Owner <owner@example.com>' }, { NOAH_MAIL_INBOUND_DOMAIN: 'inbound.example.com' }, { fetch: async () => new Response('{}', { status: 404 }) });
+  assert.equal(created.token.emailAddress, 'owner@example.com');
+  await assert.rejects(() => mailAdapter.manualConnect({}, { NOAH_MAIL_INBOUND_DOMAIN: 'inbound.example.com' }, { fetch: async () => new Response('{}', { status: 404 }) }), /mail-reply-address-required/u);
 });
