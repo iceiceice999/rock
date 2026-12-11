@@ -1,5 +1,5 @@
 // 学習の入口の第 2 段（task 248）: 移行・同意の保存と取り消し・判定の保存・API・設定。
-// 表はメモリの SQLite に、移行 drizzle/0072_eve_learning_gate.sql をそのまま流して作る。
+// 表はメモリの SQLite に、移行 drizzle/0074_eve_learning_gate.sql をそのまま流して作る。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,8 +19,8 @@ import { noahTranslate } from '../lib/noah-i18n.ts';
 let DatabaseSync = null;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { DatabaseSync = null; }
 const skip = DatabaseSync ? false : 'node:sqlite が使えない';
-const MIGRATION = readFileSync(new URL('../drizzle/0072_eve_learning_gate.sql', import.meta.url), 'utf8');
-const MAIN_MIGRATION = readFileSync(new URL('../drizzle-main/0072_eve_learning_gate.sql', import.meta.url), 'utf8');
+const MIGRATION = readFileSync(new URL('../drizzle/0074_eve_learning_gate.sql', import.meta.url), 'utf8');
+const MAIN_MIGRATION = readFileSync(new URL('../drizzle-main/0074_eve_learning_gate.sql', import.meta.url), 'utf8');
 const CONTRACT = readFileSync(new URL('../docs/contracts/eve-learning-v1.sql', import.meta.url), 'utf8');
 const NOW = Date.UTC(2026, 11, 11, 3);
 const DAY = 86_400_000;

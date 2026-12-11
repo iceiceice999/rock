@@ -268,7 +268,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0067_noah_compute_pool.sql', '0068_noah_trial_reach.sql',
     '0069_noah_work_share.sql',
     '0070_eve_fund_forecasts.sql', '0071_noah_teikibin_consents.sql',
-    '0072_eve_learning_gate.sql',
+    '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -621,6 +621,19 @@ await test('fresh and current production D1 databases converge without losing re
             AND b.environment=json_array(NEW.mode,NEW.stripe_account));
         END;`;
       assert.equal(trigger.replace(/\s+/g, ' '), expectedTrigger.replace(/\s+/g, ' '));
+    } else if (name === '0072_noah_akira_market.sql') {
+      // The Akira ledger, title and forecast-league migration only adds schema. Its triggers
+      // guard its own rows: the trigger body may only refuse a write (RAISE) and never changes data.
+      const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(?:TABLE|INDEX|TRIGGER)( IF NOT EXISTS)? [a-z0-9_]+/g)];
+      assert.equal(created.length, 55);
+      for (const match of created) assert.equal(match[1], ' IF NOT EXISTS', match[0]);
+      const bodies = [...sql.matchAll(/\bBEGIN\b([\s\S]*?)\bEND;/g)].map(match => match[1].trim());
+      assert.equal(bodies.length, 11);
+      for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, '[^']+'\);$/);
+      assert.doesNotMatch(
+        sql.replace(/^\s*--(?!>).*$/gm, '').replace(/BEFORE (?:INSERT|UPDATE|DELETE) ON [a-z0-9_]+/g, ''),
+        /\b(?:INSERT|UPDATE|DELETE|DROP)\b/i,
+      );
     } else {
       assert.doesNotMatch(sql, /\b(?:INSERT|UPDATE|DELETE|DROP)\b/i);
     }
@@ -654,7 +667,7 @@ await test('fresh and current production D1 databases converge without losing re
   }
   // The Eve learning gate migration (0072) only adds its three tables and one index. It never writes or drops.
   {
-    const sql = readMain('0072_eve_learning_gate.sql');
+    const sql = readMain('0074_eve_learning_gate.sql');
     const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(TABLE|INDEX|TRIGGER)(?: IF NOT EXISTS)? ([a-z0-9_]+)/g)];
     assert.deepEqual(created.map(match => match[2]), ['eve_learning_consents', 'eve_learning_consents_owner', 'eve_learning_decisions', 'eve_learning_batches']);
     for (const match of created) {
@@ -664,6 +677,6 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800045);
+  ).first()).created_at), 4102444800047);
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

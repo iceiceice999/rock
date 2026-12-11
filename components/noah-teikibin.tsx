@@ -23,6 +23,7 @@ type MonthLine = {
   payoutState: 'none' | 'pending' | 'held' | 'paid';
   goodsState: 'none' | 'pending' | 'assigned';
   paidAt: number | null;
+  payoutVia?: 'balance' | 'bank' | null;
 };
 /** 撤回していない有料の同意（同意した金額・差し引ける最初の締めの月・文面の版・同意した時刻）。 */
 type PlanConsent = { priceMinor: number | null; fromMonth: string | null; termsVersion: string | null; consentedAt: number | null };
@@ -47,7 +48,8 @@ const GOODS_LABELS = { pending: '届ける準備中', assigned: '届ける物が
 /** 箱の上に出す状態（現金と物の両方がある月は 2 つ）。 */
 function statusLabels(line: MonthLine): string[] {
   const labels: string[] = [];
-  if (line.payoutState !== 'none') labels.push(PAYOUT_LABELS[line.payoutState]);
+  if (line.payoutState === 'paid' && line.payoutVia === 'balance') labels.push('受け取り残高に入れました');
+  else if (line.payoutState !== 'none') labels.push(PAYOUT_LABELS[line.payoutState]);
   if (line.goodsState !== 'none') labels.push(GOODS_LABELS[line.goodsState]);
   return labels.length ? labels : ['受け取りなし'];
 }

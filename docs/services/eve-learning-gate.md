@@ -5,7 +5,7 @@
 - Noaがつなぐもの: 本人の「専門家の学習」（`specialist-training`）への同意、Jev の検収の記録、Work の手直しと再依頼の回数、Spider の検査の報告、実行したモデルの記録、例題・評価用の問いの本文の hash。
 - AMC工程: 仕事の記録 → 検収が終わる → 判定（`decideLearning`）→ 学習の候補、または学習に入れない（理由を残す）→ 月に 1 回、工程ごとに束にする → 差分の学習（Eve）→ 例題と検収（Jev）→ モデルの棚、または配らない。
 - Jev合格条件: 下の「Jevの合格条件」の表（設計書 3.7 の T1〜T18 と、8.2 の「学習の入口」の 4 行）。
-- 出力先: 判定の結果（`eve_learning_decisions`。本文は持たない）、学習の束（`eve_learning_batches`）、通った記録の消した後の本文（R2 の専用の置き場。記録ごとに 1 ファイル）。task 248 で、3 つの表を移行 `drizzle/0072_eve_learning_gate.sql` にし、同意と判定を保存できるようにした（本番の D1 には当てていない）。R2 への書き込みと束はまだ作らない。
+- 出力先: 判定の結果（`eve_learning_decisions`。本文は持たない）、学習の束（`eve_learning_batches`）、通った記録の消した後の本文（R2 の専用の置き場。記録ごとに 1 ファイル）。task 248 で、3 つの表を移行 `drizzle/0074_eve_learning_gate.sql` にし、同意と判定を保存できるようにした（本番の D1 には当てていない）。R2 への書き込みと束はまだ作らない。
 - Wallet: 新しい課金・支払い・利用権を発生させない。学習を許可した人への返し（計算枠など）は作らない（本人、2026-12-11「今はいらない」）。
 - hardware profile依存: なし。判定は通信も保存もしない純粋な関数（`lib/eve-learning-gate.ts`）。
 - 失敗時: 分からない時は通さない。欄が欠けた・型が違う・知らない鍵がある記録と同意は、読み取りで捨てて数える（`unreadableRecords`・`unreadableConsents`）。同意が取り消されたら、その人の記録を次の束に入れない。
@@ -72,7 +72,7 @@
 
 | 物 | 中身 |
 | --- | --- |
-| `drizzle/0072_eve_learning_gate.sql`（`drizzle-main/` にも同じ物）・`db/schema.ts` | 下書きと同じ 3 つの表の移行。**本番の D1 には当てていない。** 表が無い環境では、コードは「準備中」として読まず・書かない |
+| `drizzle/0074_eve_learning_gate.sql`（`drizzle-main/` にも同じ物）・`db/schema.ts` | 下書きと同じ 3 つの表の移行。**本番の D1 には当てていない。** 表が無い環境では、コードは「準備中」として読まず・書かない |
 | `lib/eve-learning-contract.ts` | 注意の文（版 `eve-learning-notice/1`）・確かめる欄の文・工程（抽出 `extract`・分類 `classify`・形を整える `reformat`）・期間（90・180・365 日）・理由の文 |
 | `lib/eve-learning-store.ts` | 同意する・取り消す（本人の範囲だけ。同じ操作の番号の再送で 2 重に作らない）。判定を 1 行で残す `saveDecisions`（本文は入れない。同じ判定の版で 2 回目は書き換えない）。本人の仕事を 1 件読んで判定する `judgeWork` |
 | `lib/eve-learning-record.ts` | 仕事の記録から `LearningRecord` を組み立てる。今の記録から取れない欄は埋めず「読めない」として、足りない欄を返す |

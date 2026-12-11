@@ -225,6 +225,8 @@ flowchart LR
 
 ### 4.7 名義の売り買い（第 6 段）
 
+- 2026-12-11: 手数料は代金の 16%・売り手が払う・買い手が残金を送る前に払う（`fee_paid`）に置き換わった（07 の 2026-12-11 02:30 の行。task 221）。下の「3%・買い手が払う」は、前の決まりの記録として残す。名義の単位は、版を含まない `tool_id`（引き継ぎ書の判断 1）。
+
 考え方は [下書きの 4 章](drafts/money-three-vessels-20261205.md) のとおりです。
 
 - 売る物は「名義」。その Agent の作者の分を受け取る人の名前と、コードの権利。
@@ -581,6 +583,8 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 送金に `source_transaction` を付けない時、会社の Stripe の残高が足りないと失敗する。会社の残高を自動で銀行へ出す設定が、足りなくする事がある。本番の前に、本人が設定を決める（[task 218](../../codex/tasks/218-akira-go-live.md)）。
 
 ## 9. 設定と数字
+
+- 2026-12-11: `brokerFeeBps` は 1600、`brokerFeeTiers` は `[{ upToMinor: null, bps: 1600 }]`、`brokerFeePayer` は `seller`（task 221 の 3.2。`docs/contracts/noah-akira-v1.rules.json`）。
 
 数字の正本は [contracts/noah-akira-v1.rules.json](../contracts/noah-akira-v1.rules.json) です。本人が 2026-12-06 に決めた値が、入っています。コードは、`lib/noah-akira-config.ts` の `AKIRA_DECIDED` に、同じ値を書きます。試験が、2 つが同じ事を比べます。数字を読む所は、この file だけです。
 

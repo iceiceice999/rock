@@ -166,6 +166,11 @@
   padding-bottom: 6px;
   min-width: 0;
 }
+/* 評価額の根拠（task 203）: 動物の組み合わせの名前のような、区切りの無い長い語で、横にはみ出さない。 */
+.moreBody > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .tableWrap {
   overflow-x: auto;
   max-width: 100%;
