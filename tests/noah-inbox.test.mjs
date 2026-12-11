@@ -16,20 +16,20 @@ import { createNoahInboxStore } from '../lib/noah-inbox-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { d1 } from './fixtures/noah/sns.mjs';
 
-test('parses a shared URL out of text and removes tracking parameters', () => {
+void test('parses a shared URL out of text and removes tracking parameters', () => {
   const value = parseNoahInboxInput({ title: '投稿', text: '見て https://example.com/p?a=1&utm_source=x&fbclid=y です' });
   assert.equal(value.url, 'https://example.com/p?a=1');
   assert.equal(value.host, 'example.com');
   assert.equal(value.note, '見て です');
 });
 
-test('rejects unsafe protocols, empty input and secret-like notes', () => {
+void test('rejects unsafe protocols, empty input and secret-like notes', () => {
   for (const url of ['javascript:alert(1)', 'data:text/plain,x', 'file:///tmp/a']) assert.throws(() => parseNoahInboxInput({ url }), /安全|http/);
   assert.throws(() => parseNoahInboxInput({}), /どれか/);
   assert.throws(() => parseNoahInboxInput({ text: 'token ghp_1234567890abcdef' }), /鍵|パスワード/);
 });
 
-test('handoff text is bounded, omits raw URLs and rejects more than ten items', () => {
+void test('handoff text is bounded, omits raw URLs and rejects more than ten items', () => {
   const items = Array.from({ length: 10 }, (_, index) => ({ title: `題${index}`, note: `${'文'.repeat(200)} https://secret.example/${index}`, imageText: '写真の文', host: 'example.com' }));
   const text = noahInboxText(items);
   assert.ok(Array.from(text).length <= 1_000);
@@ -37,7 +37,7 @@ test('handoff text is bounded, omits raw URLs and rejects more than ten items', 
   assert.throws(() => noahInboxText([...items, items[0]]), /10 件/);
 });
 
-test('key and image guards are bounded', async () => {
+void test('key and image guards are bounded', async () => {
   const key = noahInboxKey();
   assert.match(key, /^nsk_[A-Za-z0-9_-]{32}$/u);
   assert.match(await noahInboxKeyHash(key), /^[a-f0-9]{64}$/u);
@@ -71,7 +71,7 @@ function mockStore(owner = 'owner-a') {
   };
 }
 
-test('API enforces origin and owner scope, and shortcut keys are write-only', async () => {
+void test('API enforces origin and owner scope, and shortcut keys are write-only', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const api = createNoahInboxApi({ store, authenticate: async () => owner });
   const badOrigin = await api.handle(new Request('https://avoado.si/api/noah/inbox', { method: 'POST', headers: { origin: 'https://evil.example', 'content-type': 'application/json', 'X-Rock-Owner-Scope': scope }, body: JSON.stringify({ url: 'https://example.com' }) }));
@@ -87,7 +87,7 @@ test('API enforces origin and owner scope, and shortcut keys are write-only', as
   assert.equal((await api.shortcut(new Request('https://avoado.si/api/noah/inbox/shortcut', { method: 'POST', headers: { authorization: `Bearer ${key}`, origin: 'https://avoado.si', 'content-type': 'application/json' }, body: JSON.stringify({ url: 'https://example.com/2' }) }))).status, 403);
 });
 
-test('shortcut quota is durable across API instances and opaque key refs revoke', async () => {
+void test('shortcut quota is durable across API instances and opaque key refs revoke', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const apiA = createNoahInboxApi({ store, authenticate: async () => owner });
   const apiB = createNoahInboxApi({ store, authenticate: async () => owner });
@@ -106,7 +106,7 @@ test('shortcut quota is durable across API instances and opaque key refs revoke'
   assert.equal((await make(apiA)).status, 401);
 });
 
-test('service worker only intercepts the exact share-target POST', async () => {
+void test('service worker only intercepts the exact share-target POST', async () => {
   const sw = await readFile(new URL('../public/sw.js', import.meta.url), 'utf8');
   assert.match(sw, /request\.method === 'POST'/u);
   assert.match(sw, /url\.pathname === '\/api\/noah\/inbox\/share-target'/u);
@@ -115,7 +115,7 @@ test('service worker only intercepts the exact share-target POST', async () => {
   assert.match(sw, /cache\.match\(NOAH_SHARE_REQUEST\)/u);
 });
 
-test('a photo without a link or note is accepted for the signed-in owner', async () => {
+void test('a photo without a link or note is accepted for the signed-in owner', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const written = new Map();
   const bucket = { async put(key, data) { written.set(key, data); } };
@@ -130,7 +130,7 @@ test('a photo without a link or note is accepted for the signed-in owner', async
   assert.equal(written.size, 1);
 });
 
-test('photo deletion keeps the D1 row and R2 key for a retry after a transient R2 failure', async () => {
+void test('photo deletion keeps the D1 row and R2 key for a retry after a transient R2 failure', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const parsed = parseNoahInboxInput({ url: 'https://example.com/photo', title: '写真の試験' });
   const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/photo', imageType: 'image/png' });
@@ -156,7 +156,7 @@ test('photo deletion keeps the D1 row and R2 key for a retry after a transient R
   assert.equal(await store.image(owner, item.id), null);
 });
 
-test('stale photo deletion claims nothing and never calls R2', async () => {
+void test('stale photo deletion claims nothing and never calls R2', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const parsed = parseNoahInboxInput({ url: 'https://example.com/stale', title: '古い版の試験' });
   const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/stale', imageType: 'image/png' });
@@ -177,7 +177,7 @@ test('stale photo deletion claims nothing and never calls R2', async () => {
   assert.equal(store.items.get(item.id).revision, current.revision);
 });
 
-test('a delete claim blocks a concurrent edit before R2 and then removes the item', async () => {
+void test('a delete claim blocks a concurrent edit before R2 and then removes the item', async () => {
   const store = mockStore(), owner = 'owner-a', scope = await ownerScopeFor(owner);
   const parsed = parseNoahInboxInput({ url: 'https://example.com/race', title: '同時更新の試験' });
   const item = await store.create(owner, { ...parsed, source: 'paste', imageKey: 'noah-private/inbox/race', imageType: 'image/png' });
@@ -201,7 +201,7 @@ test('a delete claim blocks a concurrent edit before R2 and then removes the ite
   assert.equal(await store.image(owner, item.id), null);
 });
 
-test('inbox migrations replay and concurrent writes stay within the owner caps', async (t) => {
+void test('inbox migrations replay and concurrent writes stay within the owner caps', async (t) => {
   const sql = new DatabaseSync(':memory:');
   t.after(() => sql.close());
   const root = await readFile(new URL('../drizzle/0077_noah_inbox.sql', import.meta.url), 'utf8');
