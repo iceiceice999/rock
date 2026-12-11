@@ -271,7 +271,7 @@
 | 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の本体と、インスタのつなぎ役（2026-12-11 に書き直した）: 利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで、全自動で返す。決めた文（1〜5 個）とモデルが書く文。送る前に、ルールの承認の確かめと、機械の守り（リンク・@・秘密・長さ・言葉）を必ず通す。画面 `/noah/sns`（つなぐ・型から作る・試す・動かす・止める・記録）。偽の応答で作り、本物の送信はしない。task 230 には頼らない | 🔶 手順 1〜9 の実装は枝 `claude/noah-sns-core-20261211`（先頭 `a17cbce9`、試験 53 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
 | 232 | [232-noah-work-panels.md](232-noah-work-panels.md) | 作業の 1 コマ: 組み合わせの仕事の画面に、漫画のコマを足す（場面 9 つ、キャラクターの土台 4 つ、コマの言葉は決まった言葉と数だけ）。お金・通信・保存・モデルの呼び出しは足さない | 未着手 |
 | 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | 🔶 手順 1〜8 の実装は枝 `claude/noah-link-page-20261211`（先頭 `697e00a0`、試験 28 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
-| 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | 未着手 |
+| 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | ✅ PR #296（本番 D1・iCloud・公開は未実施） |
 | 235 | [235-noah-sns-adapters-open.md](235-noah-sns-adapters-open.md) | SNS の拡張のつなぎ役（Slack・LINE・メール）。メールは、転送で受けて、送り主が本物（DMARC が合格）の時だけ自動で返す。LINE は応答メッセージだけ | 未着手。task 231 の後 |
 | 236 | [236-noah-sns-adapters-review.md](236-noah-sns-adapters-review.md) | SNS の拡張のつなぎ役（X・Threads・YouTube・TikTok）。X は公式の自動化の決まり（相手が求めた時だけ・1 つだけ・言葉の検索だけでは返さない）を仕組みで守る。YouTube は 1 日の枠を守る。TikTok は公式の頁を確かめてから | 未着手。task 231 の後 |
 

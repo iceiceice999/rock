@@ -6,7 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-11 スマホやSNSから送ったURL・文・写真を本人の受け取り箱（`/noah/inbox`）へ集める仕組みを追加。AndroidのWeb Share Target、貼り付け、SNSのinboxルール、iPhoneショートカットの受け口と手順書を用意した。鍵はハッシュだけを保存し、受け口は追加だけ（task 234・PR pending。本番D1・iCloudリンク・公開は未実施）。
+- 2026-12-11 スマホやSNSから送ったURL・文・写真を本人の受け取り箱（`/noah/inbox`）へ集める仕組みを追加。AndroidのWeb Share Target、貼り付け、SNSのinboxルール、iPhoneショートカットの受け口と手順書を用意した。鍵はハッシュだけを保存し、受け口は追加だけ（task 234・[PR #296](https://github.com/iceiceice999/rock/pull/296)。本番D1・iCloudリンク・公開は未実施）。
 - 2026-12-11 法人研修の[5人用の匿名観察票とローカル集計](../noah/training-pilot.md)を追加。無補助完遂、本人評点、比較時間、社内共有、会議での使用を集計する。実利用者試行は未実施。
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
