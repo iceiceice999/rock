@@ -240,6 +240,7 @@ export function screen(options = {}) {
       // 保存先を待たずに描く頁の式と、保存先ができるのを待つ約束（docs/noah/spec-251-first-result.md の 2.1・2.2）。通信しないので、本物をそのまま渡す（この台ごとに、新しい状態）。
       if (id === '@/lib/noah-open-pages') return load('lib/noah-open-pages.ts');
       if (id === '@/lib/noah-browser-start') return load('lib/noah-browser-start.ts');
+      if (id === '@/lib/noah-home-first-page-key') return load('lib/noah-home-first-page-key.ts');
 
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');

@@ -55,6 +55,12 @@ export async function renderNoahExplanationFixture(sample, { locale = 'ja', noLa
       if (imported === 'next/link') return { default: 'a' };
       if (imported === 'next/image') return { default: ({ unoptimized: _unoptimized, ...props }) => React.createElement('img', props) };
       if (imported === './noah-locale') return { useNoahLocale: () => ({ locale, t: (text, values) => noahTranslate(locale, text, values) }) };
+      // The detail page now SSR-reads the public intake route. Keep this fixture
+      // on the same synthetic detail instead of loading an app route with a
+      // production `@/…` alias that Node cannot resolve in the test VM.
+      if (imported === '@/app/api/noah/intake/route') return {
+        GET: async () => new Response(JSON.stringify(detail), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      };
       if (imported === '@/lib/noah-agent-share-server') return { publicNoahShareAgent: async () => null };
       if (omitted.has(imported.split('/').at(-1))) return { default: () => null };
       if (imported === 'react' && file.endsWith('/noah-ready-detail.tsx')) return { ...React, useState(initial) {
