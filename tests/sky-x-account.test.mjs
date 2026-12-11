@@ -47,7 +47,7 @@ const tokens = {
   access_token: 'fixture-access-not-real',
   token_type: 'bearer',
   refresh_token: 'fixture-refresh-not-real',
-  scope: 'tweet.read users.read offline.access',
+  scope: 'tweet.read users.read like.read offline.access',
   expires_in: 7200,
 };
 function fixture(t) {
@@ -137,7 +137,7 @@ void test('OAuth state is private, owner/cookie/expiry bound, one-use and read-o
   assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
   assert.equal(
     u.searchParams.get('scope'),
-    'tweet.read users.read offline.access',
+    'tweet.read users.read like.read offline.access',
   );
   assert.doesNotMatch(u.search, /write|dm.read|dm.write|fixture-secret/);
   await assert.rejects(

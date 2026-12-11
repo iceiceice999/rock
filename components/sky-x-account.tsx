@@ -6,11 +6,13 @@ import { ArrowUpRight, Cable, LockKeyhole, RefreshCw } from 'lucide-react';
 import { SkyNotice } from './sky-feedback';
 import { X_ACCOUNT_CONSENT, type XAccountPost } from '@/lib/sky-x-account';
 import styles from './sky-x-account.module.css';
+import { NoahXLikesSettings } from './noah-x-likes';
 type Snapshot = {
   configured: boolean;
   setupRequired: boolean;
   missing: string[];
   connected: boolean;
+  likeReadConsented: boolean;
   account: { username: string; name: string } | null;
   status: string;
   revision: number;
@@ -170,6 +172,11 @@ export function SkyXAccountConnection() {
       ) : data.connected ? (
         <>
           <p className={styles.status}>@{data.account?.username} と連携中</p>
+          {!data.likeReadConsented && (
+            <p className={styles.note}>
+              Xのいいねを使うには、追加の読み取り許可が必要です。下のボタンから本人の同意をもう一度確認します。
+            </p>
+          )}
           <p>
             今日の取得 {data.readsUsedToday}/{data.dailyReadLimit}。
             {data.fetchedAt
@@ -186,6 +193,9 @@ export function SkyXAccountConnection() {
             </button>
             <button disabled={busy} onClick={() => void act('disconnect')}>
               Noahでの連携を停止
+            </button>
+            <button disabled={busy} onClick={() => void act('begin')}>
+              Xのいいねの読み取りを許可・更新
             </button>
             <Link href="/#timeline">ストリームを見る</Link>
           </div>
@@ -208,7 +218,7 @@ export function SkyXAccountConnection() {
               onChange={(e) => setConfirmed(e.target.checked)}
             />
             <span>
-              プロフィールとフォロー中の投稿を読み取り、自分専用のNoahへ表示することを確認しました。投稿・いいね・DM・フォローの変更は許可しません。
+              プロフィールとフォロー中の投稿に加え、自分がいいねした公開投稿を読み取り、自分専用のNoahで「いいねの仕事」に使うことを確認しました。投稿・いいね・DM・フォローの変更は許可しません。
             </span>
           </label>
           <p>
@@ -227,6 +237,7 @@ export function SkyXAccountConnection() {
       <p className={styles.boundary}>
         Xの「おすすめ」そのものを取り込む経路は未接続です。現在の接続対象はフォロー中の投稿です。
       </p>
+      <NoahXLikesSettings />
     </section>
   );
 }
