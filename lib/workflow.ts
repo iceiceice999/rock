@@ -23,6 +23,8 @@ import {
 } from './jennifer-amc-execution.ts';
 import { parseSkyAppRequest, parseSkyAppResult, type SkyAppBinding, type SkyAppResult } from './sky-app-contract.ts';
 
+import { MII_SENSOR_TEMPLATE } from './mii-sensor-work.ts';
+
 export const workflowTemplates = [
   {id:'noah-eve-text',name:'Eveで文章を作る',description:'Noahの担当でEveを使い、応答と使用量を保存します。',steps:[{id:'generate',title:'Eveの応答と使用量を確認',tool:'noah-eve-text',runner:'noah-eve'}]},
   {id:'free-cloud-text',name:'無料Cloudの文章生成',description:'無料Cloudで生成し、応答と使用量を記録して本人が確認します。',steps:[{id:'generate',title:'応答と使用量を取得',tool:'sky-free-cloud-text',runner:'free-cloud-text'}]},
@@ -105,6 +107,12 @@ export const workflowTemplates = [
         runner: 'a2a-result-check',
       },
     ],
+  },
+  {
+    id: MII_SENSOR_TEMPLATE,
+    name: 'mii のセンサー測定',
+    description: '本人が確認した測定値と依頼を保存します。',
+    steps: [],
   },
 ] as const;
 export type WorkOutcome = 'passed' | 'needs_review' | 'failed';

@@ -1,6 +1,6 @@
 # 01 mii — 建築に埋め込む RockstarOS 端末の構造（2026-11-02）
 
-**2026-12-12 内部設計の改訂:** [29章](../mii/design/29-internal-architecture.md)に、TowerのセンサーとMCU、固定Hubと可搬Core、共通RockstarOS上のEve・Noah、独立停止を含む実機の受入順を記載。MacとESP32-S3のUSBエコーは108往復を実測。Tower 1台からのJob一周、4台同期、部屋全体の表示は後続の実機試験。
+**2026-12-12 内部設計の改訂:** [29章](../mii/design/29-internal-architecture.md)に、TowerのセンサーとMCU、固定Hubと可搬Core、共通RockstarOS上のEve・Noah、独立停止を含む実機の受入順を記載。MacとESP32-S3のUSBエコーは108往復を実測。ESP32-S3の内蔵温度入力からEve・Noahの同じJob保存・再開・取消までをMac上で実測。Tower本体のセンサー統合、4台同期、部屋全体の表示は後続の実機試験。
 
 **2026-11-23 比較試験:** [成人職業研修の断面理解・翌日再現](../mii/training-study.md)をスマホ／通常投影／頭部追従Gen1で比較する。4 Tower＋1 Hub／差替え表示層、部屋全体・裸眼・工事なし・共通OSを保持。匿名fixtureと実測を分け、8人中6人は仮説。実追跡・参加者・施設回答は未検証。
 

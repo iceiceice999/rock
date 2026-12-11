@@ -1,0 +1,45 @@
+.page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.form textarea {
+  min-height: 5rem;
+  width: 100%;
+  box-sizing: border-box;
+  color: inherit;
+  background: transparent;
+  padding: 0.65rem;
+}
+
+.form button,
+.form input,
+.page a {
+  min-height: 44px;
+}
+
+.page a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.objective {
+  white-space: pre-wrap;
+}
+
+.status {
+  display: block;
+  margin-block: 1rem;
+}
