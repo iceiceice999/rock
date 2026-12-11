@@ -454,6 +454,6 @@ void test('例がある時・ピンがある時・説明が空の時は、節は
 ## 10. 結果（Opus が書く）
 
 - 作業 1: PR #293（作業枝の最終 head `46102a370eccf64ab3516e96e6a1b8a2824706ca`、main 未反映）。task 07 の現行 bot 名保持・歴史的な改名候補表の保存、task 08 をやらない決定、正本説明と PR-only Git workflow を記録。`git diff --check`、`node scripts/map.mjs check`、`node --experimental-strip-types --test tests/repo-map.test.mjs`（11 pass）を確認した。全体 verify は親 task の baseline と同じ環境依存失敗を含むため、PR 本文に記録した。
-- 作業 2: PR #298（head `82ee67d1db3092757685d42eb3d675db7bc2448e`、main 未反映）。既存 CallMCP ガイドを保全して `noahGuideExamples` / `noahGuideShowsSummary` を追加し、掲載説明とピンを用途節に 1 回だけ表示。focused の詳細テスト 7 pass、`noah-first-job-ui.test.mjs` 25 pass、typecheck、oxlint、map check を確認。ローカルの一時表示頁を main と枝で 390px・1280px 比較し、重複なし、崩れなし、はみ出しなし、44px 未満の押す所なしを確認した。本番への公開と本番の確認は、まだ。
+- 作業 2: PR #298（head `ac6bce44e`、main 未反映）。既存 CallMCP ガイドを保全して `noahGuideExamples` / `noahGuideShowsSummary` を追加し、掲載説明とピンを用途節に 1 回だけ表示。focused の詳細テスト 7 pass、`noah-first-job-ui.test.mjs` 25 pass、typecheck、oxlint、map check を確認。ローカルの一時表示頁を main と枝で 390px・1280px 比較し、重複なし、崩れなし、はみ出しなし、44px 未満の押す所なしを確認した。本番への公開と本番の確認は、まだ。
 - 作業 3: 条件に当たらず、何もしなかった。親 task の full verify で `isolated browser: Eve, Smith, real Connector and local preview authority` は通過しており、時間切れの修正条件を満たさなかった。作業 09 の広いテスト列は一時 Chrome clone の増加で停止したが、対象試験を変更していない。
 - ノエルの答え: （9 章の質問への答えが来たら、日付と一緒に書く）
