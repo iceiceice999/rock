@@ -1,5 +1,7 @@
 # 07 .codex/agents の bot を役割に合わせる
 
+> 2026-12-11: 「やること」の 2（読む範囲を限る指示）は、[task 09](09-agent-reading-map.md) で実装した。担当の定義は、`AGENTS.md` §1 の地図の順で、依頼に要る所だけ読む形になっている。残りは 1（改名）と 3（AMC の 3 本の 1 本化）。今の担当の数は 55 本（この文書の「13 bot」は 2026-11-02 の数）。
+
 現状 13 bot: amc, amc-reviewer, amc-worker, avocado-mini-bot, avokado-pro-bot, game-bot, operations-bot, rocketstar-bot, rockstaros-bot, security-bot, sky-bot, wallet-bot, zema-bot。
 
 ## やること

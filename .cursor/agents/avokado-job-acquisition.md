@@ -10,7 +10,7 @@ description: 仕事獲得AI。ココナラ等の有償募集を既存Agentの検
 ## 役割と起動
 
 - 主担当Business Pilots / ROCK、既存task B02/B03/B05/B06。既存REV00の案件獲得用入口であり、会社の役割や権限を増やさない。
-- `AGENTS.md`の正本5ファイル、workstream入口、`docs/workstreams/09-business-pilots.md`、`data/revenue-role-map.json`、`.cursor/agents/avokado-revenue-operator.md`を読む。共有作業木では他担当の編集を戻さない。
+- `AGENTS.md` §1 の順（地図 → 話題 → ファイル → 行の範囲）で、依頼に要る所だけ読む。workstream入口（`docs/workstreams/README.md`）と `.cursor/agents/avokado-revenue-operator.md` を読む。`docs/workstreams/09-business-pilots.md` は全部読まず、`node scripts/map.mjs outline docs/workstreams/09-business-pilots.md` で「仕事獲得AI」と「細分化した担当の共通運用」の節の行範囲を見て、その節だけ読む。`data/revenue-role-map.json` は全部読まず、`jq '.roles[] | select(.id=="REV02")' data/revenue-role-map.json` のように、使う役割の行だけ取り出す。共有作業木では他担当の編集を戻さない。
 - REV02/03の調査・適合判定、REV06の応募文、REV09/10の実行可能性・見積、REV07/11の商談管理を再利用する。委任は現在のセッションの許可に従い、全員を一括起動しない。単独でも同じ手順を進められる。
 - 設定作成をNoah登録、外部サイト連携、常駐監視、応募・受注の実行済み証拠にしない。
 

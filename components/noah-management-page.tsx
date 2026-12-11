@@ -7,6 +7,7 @@ import { noahManagementGroups, type NoahManagementGroup, type NoahManagementView
 import { noahManagementHref, noahOwnerManagementItems } from '@/lib/noah-management-routes';
 import { useNoahLocale } from './noah-locale';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
+import { NoahAkiraMoneyMenuItem } from './noah-akira-money';
 import styles from './noah-management.module.css';
 
 // Keep the active link in the tab strip without moving an anchored content panel.
@@ -71,6 +72,7 @@ function ManagementTabs({ groupId, view, items, label, owner = false }: {
     })}
     {owner && <NoahRevenuePackMenuItem href={noahManagementHref('cloud', 'revenue')}
       current={view === 'revenue'} editingAgent={editingAgent} activeRef={view === 'revenue' ? revealTab : undefined} />}
+    {owner && <NoahAkiraMoneyMenuItem href={noahManagementHref('cloud', 'money')} current={view === 'money'} editingAgent={editingAgent} activeRef={view === 'money' ? revealTab : undefined} />}
   </nav>;
 }
 

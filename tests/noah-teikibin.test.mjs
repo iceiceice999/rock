@@ -904,3 +904,18 @@ void test('pressing 直す on any row of a closed month brings the box back to i
   const [form] = page.find('form').filter((node) => node.props['aria-label'] === '締めた月の記録を直す');
   assert.equal(form.key, entries[1].id);
 });
+
+void test('planDeductionFor (task 216): none, wait, deducted and not_deducted', async (t) => {
+  const f = teikibinFixture(t);
+  assert.equal(await f.store.planDeductionFor('nobody', '2026-12'), 'none');
+  await f.member('alice');
+  await f.member('bob');
+  assert.equal(await f.store.planDeductionFor('bob', '2026-12'), 'none', '有料の同意が無い');
+  await f.post('alice', { action: 'plan', optIn: true });
+  assert.equal(await f.store.planDeductionFor('alice', '2026-12'), 'wait', '前の月がまだ締めていない');
+  await f.operator({ action: 'entry', month: '2026-11', kind: 'income', amount: 10_000, source: 'noah', reference: 'n-1' });
+  assert.equal((await f.close('2026-11', { dividend: 10_000, price: 3000 })).status, 200);
+  assert.equal(await f.store.planDeductionFor('alice', '2026-12'), 'deducted');
+  await f.post('bob', { action: 'plan', optIn: true });
+  assert.equal(await f.store.planDeductionFor('bob', '2026-12'), 'not_deducted');
+});

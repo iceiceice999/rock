@@ -339,6 +339,7 @@
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
+        "docs/contracts/eve-*",
         "docs/avokado-llm-pretraining.md",
         "lib/eve-*",
         "lib/zema-*",
@@ -402,9 +403,9 @@
         },
         {
           "id": "model",
-          "name": "Eve のモデル作り（学習・適応・群れ・評価の道具）",
-          "words": ["model", "avokado", "swarm"],
-          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md"]
+          "name": "Eve のモデル（学習・適応・群れ・モデルの棚・評価の道具）",
+          "words": ["model", "avokado", "swarm", "cooling", "learning", "shelf", "step"],
+          "design": ["docs/eve-swarm-design.md", "docs/services/eve-swarm.md", "docs/services/eve-learning-gate.md"]
         },
         {
           "id": "small-tools",
@@ -422,7 +423,7 @@
           "name": "実行と引き渡し（runtime・ソース・Noah への引き渡し・端末・検証の記録）",
           "words": [
             "runtime", "source", "noah", "tool", "run", "runs", "device", "any", "sync", "start", "work", "progress", "verify",
-            "verifications", "evidence", "fund", "participant", "local", "existing", "pending"
+            "verifications", "evidence", "fund", "participant", "local", "existing", "pending", "interaction", "presence", "gateway"
           ],
           "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md"]
         }
@@ -484,10 +485,17 @@
           "id": "detail",
           "name": "Agent の詳細とプロフィール（説明・ラベル・評価・共有）",
           "words": [
-            "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "worth", "valuation", "growth", "usability",
-            "requirements", "availability", "office", "share"
+            "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "growth", "usability", "requirements",
+            "availability", "office", "share"
           ],
           "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md"]
+        },
+        {
+          "id": "market",
+          "name": "Agent の市場（評価額・名義の売り買い・予測リーグ・モデルの棚）",
+          "words": ["model-shelf", "market", "title", "forecast", "league", "worth", "valuation"],
+          "design": ["docs/noah/agent-market.md", "docs/noah/model-shelf-design-20261211.md"],
+          "also": ["評価額", "名義", "売買"]
         },
         {
           "id": "character",
@@ -516,7 +524,7 @@
           "name": "取り込み・収集・名寄せ・見回り・台帳（カタログ）",
           "words": [
             "intake", "harvest", "collector", "collection", "collect", "research", "scout", "sweep", "probe", "patrol", "catalog", "registry",
-            "census", "regroup", "listing", "mass", "reviewed"
+            "census", "regroup", "listing", "mass", "reviewed", "oss", "usable", "families", "coverage", "live"
           ],
           "design": [
             "docs/noah/spec-85-intake.md", "docs/noah/spec-88-mass-probe.md", "docs/services/noah-agent-intake.md",
@@ -527,7 +535,10 @@
         {
           "id": "connect",
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
-          "words": ["connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp", "gradio"],
+          "words": [
+            "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
+            "gradio", "user"
+          ],
           "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]
         },
         {
@@ -609,7 +620,7 @@
         {
           "id": "revenue",
           "name": "収益系の Agent（収益パック・アフィリエイト・転売・ココナラ・稼ぎ方の設計図）",
-          "words": ["revenue", "affiliate", "resale", "sell", "coconala", "business", "blueprint", "select"],
+          "words": ["revenue", "affiliate", "resale", "sell", "coconala", "business", "blueprint", "select", "company"],
           "design": ["docs/services/noah-revenue-pack.md", "docs/noah/spec-122-business-blueprints.md", "docs/services/noah-select-resale.md"]
         },
         {
@@ -623,21 +634,25 @@
           "name": "仕事を頼む・成果を受け取る・続けて動かす",
           "words": [
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
-            "operation", "operations", "activity", "automation", "data"
+            "operation", "operations", "activity", "automation", "data", "processing"
           ],
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
         },
         {
           "id": "community",
           "name": "コミュニティ・SNS・コンテスト・招待・意見",
-          "words": ["community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support", "u", "x"]
+          "words": [
+            "share-in", "community", "contests", "contest", "boards", "timeline", "invites", "invite", "social", "sns", "feedback", "support",
+            "u", "x", "link"
+          ]
         },
         {
           "id": "launch",
           "name": "公開と運用（ローンチ・試行・審査・統計・本番確認・規約）",
           "words": [
             "launch", "trial", "prod", "stats", "retention", "flags", "review", "reviewer", "management", "manage", "cohort", "acceptance",
-            "audit", "ux", "walk", "domain", "sitemap", "site", "keepalive", "mvp", "handover", "safety", "legal", "terms", "adult", "d6"
+            "audit", "ux", "walk", "domain", "sitemap", "site", "keepalive", "mvp", "handover", "safety", "legal", "terms", "adult", "d6",
+            "pilot", "maintenance", "four", "migration"
           ],
           "design": ["docs/noah/mvp-launch.md", "docs/noah/spec-97-launch-ops.md", "docs/noah/trial-300.md", "docs/noah/launch-record.md"]
         },
@@ -653,7 +668,7 @@
           "words": [
             "i18n", "locale", "navigation", "back", "shell", "global", "page", "surface", "loading", "haptics", "swipe", "tap", "route",
             "layout", "error", "unified", "embed", "web", "app", "account", "preferences", "push", "session", "guided", "step", "steps",
-            "interaction", "thinking", "visible", "add"
+            "interaction", "thinking", "visible", "add", "product", "service", "hash", "public", "manifest"
           ],
           "design": ["docs/noah/spec-128-back-and-feel.md"],
           "also": ["翻訳", "文言", "多言語"]
@@ -1259,6 +1274,7 @@
         "SECURITY.md",
         "docs/README.md",
         "docs/structure/**",
+        "docs/history/**",
         "docs/product-*.md",
         "docs/products/**",
         "docs/service-design/**",
@@ -1274,7 +1290,7 @@
         "docs/structure/07-decisions-from-minutes.md は 311KB。全部読まない。決定を足す時は見出しのすぐ下（先頭）に 1 行足す。探す時は node scripts/map.mjs outline docs/structure/07-decisions-from-minutes.md --grep=語。",
         "docs/product-baseline.md は 91KB。outline で RQ の節を選んで読む。", "数字（月額・BOM 目標など）は候補。変えるのは本人（AGENTS.md §3）。"
       ],
-      "also": ["決定", "議事録", "事業", "ベースライン"]
+      "also": ["決定", "議事録", "事業", "ベースライン", "履歴"]
     }
   ]
 }

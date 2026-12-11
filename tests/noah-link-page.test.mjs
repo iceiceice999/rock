@@ -57,7 +57,7 @@ function statsDatabase({ table = true } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(`CREATE TABLE sky_remote_ai_rate_limits (user_id text NOT NULL, route text NOT NULL, window_started_at integer NOT NULL, request_count integer NOT NULL);
     CREATE UNIQUE INDEX idx_remote_ai_rate_limits_user_route ON sky_remote_ai_rate_limits (user_id, route);`);
-  if (table) for (const statement of readFileSync(new URL('../drizzle/0072_noah_link_page_stats.sql', import.meta.url), 'utf8').split('--> statement-breakpoint'))
+  if (table) for (const statement of readFileSync(new URL('../drizzle/0075_noah_link_page_stats.sql', import.meta.url), 'utf8').split('--> statement-breakpoint'))
     if (statement.trim()) sqlite.exec(statement);
   return sqlite;
 }

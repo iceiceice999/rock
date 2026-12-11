@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 const ts = createRequire(new URL('../package.json', import.meta.url))('typescript');
 const compile = (path) => ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
 const a = 'ABCDEFGH', b = 'JKLMNPQR';
@@ -40,6 +41,7 @@ function harness(initialReply, props = {}) {
     if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
     if (id === 'next/link') return () => null;
     if (id === '@/lib/operations-client') return operations;
+    if (id === '@/components/noah-locale') return japaneseNoahLocale;
     if (id.endsWith('.css')) return {};
     throw Error(id);
   } });

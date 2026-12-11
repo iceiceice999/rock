@@ -16,7 +16,8 @@ function download(value: BlobPart, name: string, type = 'application/json') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 /** `phoneResults`: スマホから、接続した Agent（相手のサーバー）へ頼んで、成果が出た仕事（頁が渡す。無い人には何も出ない。docs/noah/spec-87-tool-agent.md の 11.9）。 */
-export default function NoahResultData({ phoneResults, embedded=false }: { phoneResults?: ReactNode; embedded?:boolean } = {}) {
+/** `learning`: 「専門家の学習に使ってよい」の節（components/noah-learning-consent.tsx。頁が渡す。設定が閉の時、その節は何も出さない。task 248）。 */
+export default function NoahResultData({ phoneResults, learning, embedded=false }: { phoneResults?: ReactNode; learning?: ReactNode; embedded?:boolean } = {}) {
   const Heading=embedded?'h2':'h1';
   const [page, setPage] = useState<NoahDataResponse | null>(null), [detail, setDetail] = useState<NoahDataDetail | null>(null);
   const [view, setView] = useState('personal'), [query, setQuery] = useState(''), [search, setSearch] = useState('');
@@ -166,5 +167,6 @@ export default function NoahResultData({ phoneResults, embedded=false }: { phone
       </section>}
     </section>}
     {notice && <output>{notice}</output>}
+    {learning}
   </main>;
 }

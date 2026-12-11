@@ -33,6 +33,14 @@ import {
 } from './eve-fund.ts';
 import { createEveFundStore, EVE_FUND_LIMITS, type EveFundDependencies, type EveFundFirstEarnings, type EveFundForecastRow } from './eve-fund-store.ts';
 import { teikibinMonthOf } from './noah-teikibin.ts';
+import { eveCatalogLineage } from './eve-agent-lineage-catalog.ts';
+import {
+  NOAH_WORTH_RULES_V1, noahMonthlyNet, noahPedigreeValuation, noahValuationBacktest,
+  type NoahBacktestSummary, type NoahMonthlyNet, type NoahPedigreeEntry, type NoahValuationInput,
+} from './noah-agent-valuation.ts';
+import { NOAH_RECORD_EMPTY, noahCensus, noahEarnedGear, noahRarity, noahTraits, noahValuation, type NoahRarity, type NoahTrait, type NoahValuation } from './noah-agent-worth.ts';
+import { noahPhenotype } from './noah-creature.ts';
+import { noahGenomesFromLineage } from './noah-genome-lineage.ts';
 
 export type EveFundApiDependencies = EveFundDependencies & {
   authenticate: (request: Request) => Promise<string>;
@@ -53,7 +61,35 @@ export type EveFundAgentView = {
   recent: EveAgentRevenue & { from: number; to: number };
   valuation: EveFundValuation;
   baseline: EveFundQuantiles | null;
+  /** 試算の評価額（審査者だけ。task 203 の段 1）。この Agent の全部の版を合わせた数。 */
+  worth: EveFundWorthView;
 };
+
+/**
+ * 試算の評価額（審査者だけ。codex/tasks/203 の 3.4・3.6）。帳簿の値（今までに確かめた額）とは別の数（これからの見込み × 年数）。
+ * whole ＝「Agent 全体の純収益から」。title ＝「名義に入る額から」（売買に使う方）。アキラ決済の帳簿の保存が無い間は null（0 円ではない）。
+ */
+export type EveFundWorthView = {
+  /** 締まった月ごとの純収入（全部の版。古い順）と、照合待ちで並べていない月。 */
+  months: string[];
+  netYen: number[];
+  pendingMonths: string[];
+  whole: NoahValuation;
+  /** 親からの見込み（血の割合）。 */
+  pedigree: NoahPedigreeEntry[];
+  title: NoahValuation | null;
+  /** title が null の理由（画面にそのまま出す）。 */
+  titleNote: string | null;
+  /** 持ち主の手間の記録があるか。無い時は、手間を引いていない。 */
+  laborRecorded: boolean;
+  /** 検算。v2 ＝ 今の式（第 2 版）、v1 ＝ 第 1 版の決まり。v2Worse は、第 2 版のピンボール損失の平均が、第 1 版より大きい時に真。 */
+  backtest: { v2: NoahBacktestSummary; v1: NoahBacktestSummary; naive: NoahBacktestSummary; v2Worse: boolean | null };
+  /** 珍しさ（お金の数には足さない）。遺伝子の記録が無い時は null。 */
+  rarity: Pick<NoahRarity, 'bits' | 'first'> & { parts: Pick<NoahRarity['parts'][number], 'label' | 'value' | 'bits'>[] } | null;
+};
+
+/** 名義に入る額の元（アキラ決済の帳簿の保存。task 211）が、まだ無い。 */
+const TITLE_NOTE = 'アキラ決済の帳簿の保存が、まだありません。0 円ではありません。';
 
 export type EveFundForecastView = EveFundQuantiles & {
   id: string;
@@ -142,6 +178,67 @@ export function createEveFundApi(deps: EveFundApiDependencies) {
     return [...new Set(ids)].sort();
   }
 
+  /**
+   * 試算の評価額（審査者だけ。task 203 の 3.4・3.6）。個体（id。全部の版）ごとに 1 回だけ計算する。
+   * 月ごとの数は noahMonthlyNet（数え方は eveAgentRevenue だけ）。親からの見込みは、登録した組み合わせの家系図（遺伝子の記録）から。
+   * 買い手を見分ける記録が無いので、一番大きい買い手の割合は null（式は、買い手が 1 人として数え、根拠の文にそう書く）。
+   * 持ち主の手間の記録も無いので、ownerMinutesPerMonth は渡さない（0 分として引かない）。
+   */
+  function worthViews(works: readonly EveRevenueWork[], agentIds: readonly string[], until: number): Map<string, EveFundWorthView> {
+    const genomes = noahGenomesFromLineage(eveCatalogLineage());
+    const monthly = new Map<string, NoahMonthlyNet>();
+    const monthlyOf = (agentId: string) => {
+      let held = monthly.get(agentId);
+      if (!held) monthly.set(agentId, (held = noahMonthlyNet(works, agentId, until)));
+      return held;
+    };
+    // 部品（p:…）は、自分の入金の記録を持たない（入金は組み合わせに付く）。
+    const recordOf = (line: string): NoahValuationInput | null => {
+      if (line.startsWith('p:')) return null;
+      const net = monthlyOf(line);
+      return net.months.length ? { monthlyNetYen: net.netYen, topBuyerShare: null } : null;
+    };
+    const memo = new Map<string, NoahValuation>();
+    // 珍しさの表（今いる個体の形質）。姿を作れない記録は、数えない。
+    const traitsOf = (agentId: string): NoahTrait[] | null => {
+      const genome = genomes.combination(agentId);
+      if (!genome) return null;
+      try {
+        const net = monthlyOf(agentId);
+        return noahTraits(noahPhenotype(genome, genomes.lookup), noahEarnedGear({ ...NOAH_RECORD_EMPTY, monthlyNetYen: net.netYen }).gear);
+      } catch {
+        return null;
+      }
+    };
+    const population = new Map(eveCombinationCatalog().map((entry) => [entry.id, traitsOf(entry.id)] as const));
+    const views = new Map<string, EveFundWorthView>();
+    for (const agentId of agentIds) {
+      if (views.has(agentId)) continue;
+      const net = monthlyOf(agentId);
+      const genome = genomes.combination(agentId);
+      const own = recordOf(agentId) ?? { monthlyNetYen: [], topBuyerShare: null };
+      const { valuation: whole, pedigree } = genome
+        ? noahPedigreeValuation(genome, genomes.lookup, recordOf, undefined, memo)
+        : { valuation: noahValuation(own), pedigree: [] };
+      const v2 = noahValuationBacktest(net.netYen), v1 = noahValuationBacktest(net.netYen, NOAH_WORTH_RULES_V1);
+      const traits = population.has(agentId) ? population.get(agentId) ?? null : traitsOf(agentId);
+      const others = [...population].flatMap(([id, list]) => (id !== agentId && list ? [list] : []));
+      const rarity = traits ? noahRarity(traits, noahCensus(others)) : null;
+      views.set(agentId, {
+        months: net.months, netYen: net.netYen, pendingMonths: net.pendingMonths,
+        whole, pedigree,
+        title: null, titleNote: TITLE_NOTE,
+        laborRecorded: false,
+        backtest: {
+          v2: v2.formula, v1: v1.formula, naive: v2.naive,
+          v2Worse: v2.formula.meanPinballYen === null || v1.formula.meanPinballYen === null ? null : v2.formula.meanPinballYen > v1.formula.meanPinballYen,
+        },
+        rarity: rarity ? { bits: rarity.bits, first: rarity.first, parts: rarity.parts.map(({ label, value, bits }) => ({ label, value, bits })) } : null,
+      });
+    }
+    return views;
+  }
+
   const question = (row: EveFundForecastRow) => ({
     agentId: row.agent_id, version: row.agent_version, startAt: row.window_start, endAt: row.window_end, judgeAt: row.judge_at,
     p10Yen: row.p10_yen, p50Yen: row.p50_yen, p90Yen: row.p90_yen,
@@ -158,6 +255,7 @@ export function createEveFundApi(deps: EveFundApiDependencies) {
     const status = await store.runtimes([...projects.values()].flat());
     const until = eveJstMonthRange(teikibinMonthOf(asOf)).start;
     const recentWindow = { from: asOf + 1 - EVE_FUND_FORECAST_DAYS * EVE_DAY_MS, to: asOf + 1 };
+    const worth = overLimit ? new Map<string, EveFundWorthView>() : worthViews(works, ordered.map((key) => key.agentId), until);
     const agents = overLimit ? [] : ordered.map(({ agentId, version }): EveFundAgentView => {
       const mine = own(works, agentId, version);
       const personMonths = evePersonMonths(mine, { until });
@@ -173,6 +271,7 @@ export function createEveFundApi(deps: EveFundApiDependencies) {
         // 値段・評価は、確かめた実収益・準備金・実績だけ。接続の状態（runtime）は渡さない。
         valuation: eveFundValuation({ revenue: eveAgentRevenue(mine, { from: 0, to: asOf + 1 })[0] ?? null, reserveYen: EVE_FUND_PAPER_RESERVE_YEN }),
         baseline: eveFundBaseline(mine, asOf),
+        worth: worth.get(agentId)!,
       };
     });
     const forecasts = (rows ?? []).map((row): EveFundForecastView => {
