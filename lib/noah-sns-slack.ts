@@ -6,7 +6,7 @@
  * a user's display name is not treated as an authenticated identity.
  */
 import type {
-  NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult,
+  NoahSnsAccountWithToken, NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSnsSendResult,
 } from './noah-sns-core.ts';
 
 export const SLACK_MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -15,7 +15,7 @@ export const SLACK_DM_MAX_BYTES = 40_000;
 const enc = new TextEncoder();
 
 type RecordValue = Record<string, unknown>;
-export type SlackToken = { accessToken: string; teamId?: string; userId?: string };
+export type SlackToken = { accessToken: string; teamId?: string; botUserId?: string; installerUserId?: string; /** old sealed rows; treated as installerUserId */ userId?: string };
 
 const record = (value: unknown): RecordValue | null => value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : null;
 const text = (value: unknown, max = 20_000) => typeof value === 'string' ? value.slice(0, max) : '';
@@ -24,7 +24,17 @@ const timestampMs = (value: unknown) => typeof value === 'string' && /^\d{1,20}(
 const tokenOf = (value: unknown): SlackToken | null => {
   const token = record(value);
   const accessToken = typeof token?.accessToken === 'string' ? token.accessToken : typeof token?.access_token === 'string' ? token.access_token : '';
-  return accessToken ? { accessToken, teamId: text(token?.teamId, 40) || undefined, userId: text(token?.userId, 80) || undefined } : null;
+  return accessToken ? {
+    accessToken,
+    teamId: text(token?.teamId, 40) || undefined,
+    botUserId: text(token?.botUserId, 80) || undefined,
+    installerUserId: text(token?.installerUserId, 80) || undefined,
+    userId: text(token?.userId, 80) || undefined,
+  } : null;
+};
+const scopeList = (value: unknown) => {
+  const values = (Array.isArray(value) ? value : [value]).flatMap((item) => typeof item === 'string' ? item.split(/[\s,]+/u) : []);
+  return values.filter((scope): scope is string => typeof scope === 'string' && /^[a-z][a-z0-9:_.-]{0,120}$/iu.test(scope)).slice(0, 30);
 };
 function constantTimeHex(a: string, b: string) {
   if (!/^[a-f0-9]+$/iu.test(a) || !/^[a-f0-9]+$/iu.test(b) || a.length !== b.length) return false;
@@ -52,7 +62,7 @@ export function slackReady(config: NoahSnsConfig) {
     : { ok: false as const, reason: 'setup-required' as const };
 }
 
-function slackEvent(root: RecordValue): NoahSnsEvent | null {
+function slackEvent(root: RecordValue, account?: NoahSnsAccountWithToken): NoahSnsEvent | null {
   if (root.type !== 'event_callback') return null;
   const event = record(root.event), eventId = slackId(root.event_id, 240), teamId = slackId(root.team_id ?? event?.team_id, 80);
   if (!event || !eventId || !teamId) return null;
@@ -60,15 +70,20 @@ function slackEvent(root: RecordValue): NoahSnsEvent | null {
   if (event.bot_id || event.subtype || !event.user || !['message', 'app_mention'].includes(eventType)) return null;
   const authorizations = Array.isArray(root.authorizations) ? root.authorizations : [];
   const authorization = record(authorizations[0]);
-  const selfId = slackId(authorization?.user_id, 80);
+  const botUserId = slackId(authorization?.user_id, 80);
+  if (!botUserId) return null;
+  const token = tokenOf(account?.token), tokenTeamId = slackId(token?.teamId, 80), tokenBotUserId = slackId(token?.botUserId, 80), installerUserId = slackId(token?.installerUserId ?? token?.userId, 80);
   const actorId = slackId(event.user, 80);
-  if (!actorId || (selfId && actorId === selfId)) return null;
+  // Events identify the bot in authorizations[].user_id, while OAuth names the
+  // installing human in authed_user.id.  Reject either identity as self.
+  if (!actorId || actorId === botUserId || (installerUserId && actorId === installerUserId)) return null;
   const channel = slackId(event.channel, 80), ts = text(event.ts, 80), threadTs = text(event.thread_ts, 80) || ts;
   if (!channel || !/^\d{1,20}\.\d{1,10}$/u.test(threadTs)) return null;
   const kind = eventType === 'app_mention' ? 'mention' : event.channel_type === 'im' ? 'dm' : 'message';
-  const accountUser = selfId || 'app';
+  const accountId = `${teamId}:${botUserId}`;
+  if (account && (account.accountId !== accountId || tokenTeamId !== teamId || tokenBotUserId !== botUserId)) return null;
   return {
-    provider: 'slack', accountId: `${teamId}:${accountUser}`, kind,
+    provider: 'slack', accountId, kind,
     eventKey: `slack:${kind}:${eventId}`, actorId,
     actorName: text(event.username, 120) || text(record(event.user_profile)?.display_name, 120),
     text: text(event.text), targetRef: `${channel}:${threadTs}`, postRef: channel,
@@ -76,10 +91,10 @@ function slackEvent(root: RecordValue): NoahSnsEvent | null {
   };
 }
 
-export function parseSlackWebhook(body: unknown): NoahSnsEvent[] {
+export function parseSlackWebhook(body: unknown, account?: NoahSnsAccountWithToken): NoahSnsEvent[] {
   try {
     const root = record(body);
-    const event = root ? slackEvent(root) : null;
+    const event = root ? slackEvent(root, account) : null;
     return event ? [event] : [];
   } catch { return []; }
 }
@@ -89,8 +104,8 @@ export function slackWebhookAccountId(rawBody: Uint8Array): string | null {
     const root = record(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(rawBody)));
     if (!root || root.type !== 'event_callback') return null;
     const teamId = slackId(root.team_id, 80), authorization = record(Array.isArray(root.authorizations) ? root.authorizations[0] : null);
-    const userId = slackId(authorization?.user_id, 80);
-    return teamId && userId ? `${teamId}:${userId}` : null;
+    const botUserId = slackId(authorization?.user_id, 80);
+    return teamId && botUserId ? `${teamId}:${botUserId}` : null;
   } catch { return null; }
 }
 
@@ -151,8 +166,8 @@ export const slackAdapter: NoahSnsAdapter = {
     if (!config.NOAH_SLACK_CLIENT_ID || !config.NOAH_SLACK_CLIENT_SECRET) throw new Error('setup-required');
     const form = new URLSearchParams({ client_id: config.NOAH_SLACK_CLIENT_ID, client_secret: config.NOAH_SLACK_CLIENT_SECRET, code, redirect_uri: redirectUri });
     const { response, body } = await jsonCall(deps.fetch, 'https://slack.com/api/oauth.v2.access', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() });
-    const team = record(body?.team), authed = record(body?.authed_user), accessToken = text(body?.access_token, 500), teamId = slackId(team?.id, 80), userId = slackId(authed?.id, 80);
-    if (!response.ok || body?.ok === false || !accessToken || !teamId || !userId) throw new Error(responseError(response.status, body));
-    return { accountId: `${teamId}:${userId}`, username: text(team?.name, 120) || `Slack ${userId}`, token: { accessToken, teamId, userId } satisfies SlackToken, expiresAt: null, scopes: Array.isArray(body?.scope) ? body.scope.filter((scope): scope is string => typeof scope === 'string').slice(0, 30) : [] };
+    const team = record(body?.team), authed = record(body?.authed_user), accessToken = text(body?.access_token, 500), teamId = slackId(team?.id, 80), botUserId = slackId(body?.bot_user_id, 80), installerUserId = slackId(authed?.id, 80);
+    if (!response.ok || body?.ok === false || !accessToken || !teamId || !botUserId || !installerUserId) throw new Error(responseError(response.status, body));
+    return { accountId: `${teamId}:${botUserId}`, username: text(team?.name, 120) || `Slack ${botUserId}`, token: { accessToken, teamId, botUserId, installerUserId } satisfies SlackToken, expiresAt: null, scopes: scopeList(body?.scope) };
   },
 };

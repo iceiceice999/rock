@@ -40,6 +40,24 @@ void test('mail accepts only the first Cloudflare DMARC result and does not stor
   assert.equal(duplicateFrom.autoReply, false);
   assert.equal(duplicateFrom.reason, 'invalid-from');
 });
+
+void test('mail HTML extraction drops tags and script/style bodies, including spaced closing tags', async () => {
+  const html = [
+    'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass', 'Message-ID: <message-html@example.net>', 'From: Hanako <hanako@example.net>', 'Subject: HTML', 'Content-Type: text/html; charset=UTF-8', '',
+    '<p>visible</p><!-- comment text --><script >alert("not text")</script ><style >.secret{}</style><p title="not text">after</p>',
+  ].join('\r\n');
+  const result = await handleNoahInboundMail(new TextEncoder().encode(html), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup });
+  assert.equal(result.status, 'event');
+  assert.match(result.event.text, /visible/iu);
+  assert.match(result.event.text, /after/iu);
+  assert.equal(result.event.text.includes('alert'), false);
+  assert.equal(result.event.text.includes('.secret'), false);
+  assert.equal(result.event.text.includes('comment text'), false);
+  assert.equal(result.event.text.includes('title='), false);
+  const injected = await handleNoahInboundMail(new TextEncoder().encode(html), envelope, { domain: 'inbound.example.com', lookupRecipient: lookup, htmlToText: () => 'injected text' });
+  assert.equal(injected.status, 'event');
+  assert.match(injected.event.text, /injected text/iu);
+});
 void test('mail loop guards each prevent automatic reply while retaining an event for inbox/notify', async () => {
   const cases = [
     ['Auto-Submitted: auto-replied', 'auto-submitted'], ['Precedence: bulk', 'precedence'], ['List-Id: list.example', 'list'],

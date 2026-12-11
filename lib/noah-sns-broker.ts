@@ -6,7 +6,7 @@
 import { effectRequiresUserApproval } from './decision/policy.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import {
-  noahSnsActionSends, noahSnsSelfEvent, renderNoahSnsFixed, ruleSnapshotSha256, snsOutputGuard, NOAH_SNS_CONFIRMATION,
+  matchNoahSnsRule, noahSnsActionSends, noahSnsSelfEvent, renderNoahSnsFixed, ruleSnapshotSha256, snsOutputGuard, NOAH_SNS_CONFIRMATION,
   type NoahSnsAccount, type NoahSnsAdapter, type NoahSnsEvent, type NoahSnsProvider, type NoahSnsRule, type NoahSnsSendAction,
 } from './noah-sns-core.ts';
 import { noahSnsProviderText } from './noah-sns-x-policy.ts';
@@ -31,6 +31,7 @@ export async function authorizeNoahSnsSend(input: { rule: NoahSnsRule; account: 
   if (adapter.provider !== rule.provider) refuse();
   if (outgoing.provider !== rule.provider || outgoing.accountId !== rule.accountId || event.provider !== rule.provider || event.accountId !== rule.accountId
     || !event.targetRef || outgoing.targetRef !== event.targetRef) refuse();
+  if (!matchNoahSnsRule(rule.spec, event, now)) refuse();
   if (outgoing.action !== 'reply' && outgoing.action !== 'dm') refuse();
   if (!noahSnsActionSends(rule.spec.action, outgoing.action) || !adapter.capabilities.actions.includes(outgoing.action)) refuse();
   if (event.isEcho || (noahSnsSelfEvent(event) && !(event.isSelf && account.selfTest))) refuse();
