@@ -2,6 +2,8 @@
 
 > 2026-12-11: 「やること」の 2（読む範囲を限る指示）は、[task 09](09-agent-reading-map.md) で実装した。担当の定義は、`AGENTS.md` §1 の地図の順で、依頼に要る所だけ読む形になっている。残りは 1（改名）と 3（AMC の 3 本の 1 本化）。今の担当の数は 55 本（この文書の「13 bot」は 2026-11-02 の数）。
 
+> 2026-12-11（追記）: 残りの 1（改名）と 3（AMC の 1 本化）は、**実施しない**。改名の表は 2026-11-02 の歴史的な候補で、今の名前の正本（`docs/structure/06-naming.md`、`AGENTS.md` §2）と合わない所がある（例: 表は `zema-bot → eve-bot` だが、今は「Work/Job/Receipt（旧Zema）」）。現在の Bot 名はそのまま保ち、歴史的な候補表も残す。1 本化は、各 Agent が自分の定義しか読まないので読む量が減らず、動いている定義を壊す危険があるので、やらない。
+
 現状 13 bot: amc, amc-reviewer, amc-worker, avocado-mini-bot, avokado-pro-bot, game-bot, operations-bot, rocketstar-bot, rockstaros-bot, security-bot, sky-bot, wallet-bot, zema-bot。
 
 ## やること

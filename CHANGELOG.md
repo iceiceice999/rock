@@ -1,5 +1,6 @@
 ## 2026-12-11
 - Noah に本人専用の受け取り箱を追加（貼り付け・Android Web Share Target・SNS inbox・iPhone ショートカット受け口、0077 migration、`/noah/inbox`、写真の非公開 R2 保存）。本番 D1・iCloud 作成・公開は未実施（task 234・PR #296）。
+- リポジトリ整理の残りを決めて、記録した（本人の指示 04:44「全部任せるから最後までやって」）。`docs/workstreams/10-git-ci-operations.md` の「正本5ファイル」を、今の検査が見る正本の名前に書き替えた。task 08（`lib/sky-*.ts` のフォルダ分け）はやらない。task 07 の残りは現行の bot 名を保持し、AMC の 1 本化はやらない（歴史的な改名候補表は残す）。push の決まりは枝 → PR → 自動検査成功 → merge にそろえた。引き継ぎ書と設計書は `codex/tasks/09-repo-tidy-finish.md`。製品のコードは変えていない。確かめた事: `node scripts/map.mjs check` が通る。PR #293。
 - Noah の組み合わせの実行に、工程の役割と状態から作る「作業の 1 コマ」を追加した。文字の進み具合と成果への操作も表示する（task 232・作業票 272 行 N）。
 - Noah の奥の入口で出典名の重複を省き、検索語が空の時の案内を折りたたむようにした。検索語の結合と一語ずつの絞り直しも追加（作業票 261・272 行 M）。
 - 実装の枝と PR を main に入れ終えた記録を書いた（本人の 15:53「やって」）。入れた順は #283 → #268 → #270 → #286 → #287 → #258 → #250 → #267 → #288 → #289 → #290。migration は入れた順に 0072〜0076 へ付け替えた（中身は変えていない。本番の D1 には当てていない）。履歴の台帳 `docs/history/README.md` の 8 章、作業票の一覧（231・233・247・248 を ✅、古い 260 の行を消した）、`docs/noah/agent-market.md`・`docs/noah/model-shelf-design-20261211.md`・`docs/services/noah-sns-extension.md`・`docs/services/noah-link-page.md` の「未マージ」を今の状態に直した。
