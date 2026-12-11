@@ -2900,7 +2900,7 @@ export const eveFundForecasts = sqliteTable('eve_fund_forecasts', {
   check('eve_fund_forecasts_note', sql`length(${t.note}) <= 200`),
 ]);
 
-// Eve のモデルの棚の台帳・月ごとの工程 1 件の値段・影の計算の記録（task 247）。DDL は drizzle/0072_eve_model_shelf.sql。
+// Eve のモデルの棚の台帳・月ごとの工程 1 件の値段・影の計算の記録（task 247）。DDL は drizzle/0073_eve_model_shelf.sql。
 // 本文と人の ID は持たない。例題・検収の結果は Jev の結果の写しで、Eve は合格を書かない。影の記録は請求を変えない。
 export const eveModelShelf = sqliteTable('eve_model_shelf', {
   modelRef: text('model_ref').notNull(),
@@ -3622,3 +3622,252 @@ export const noahWorkContributions = sqliteTable('noah_work_contributions', {
   check('noah_work_contributions_rate', sql`${t.unitRateMinor} IS NULL OR ${t.unitRateMinor} BETWEEN 0 AND 1000000`),
   check('noah_work_contributions_device', sql`(${t.kind} = 'compute') = (${t.deviceId} IS NOT NULL)`),
 ]);
+
+// アキラ決済の帳簿・名義・名義の売り場・手入れの選び方（codex/tasks/211〜217・221〜223）と、予測リーグ（task 224 の段 2）。DDL は drizzle/0072_noah_akira_market.sql。
+// この file には列と主キーだけを書く。CHECK・UNIQUE の索引・直せない／消せない trigger は、DDL（と下書き docs/contracts/noah-akira-v1.sql・docs/contracts/noah-forecast-league-v1.sql）が正。
+// 口座の番号・カードの番号は持たない。代金は預からない。予測リーグに賭け金・景品・換金の列は無い。
+export const noahAkiraPeople = sqliteTable('noah_akira_people', {
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  offsetOpt: integer('offset_opt').notNull().default(1),
+  monthlyCapMinor: integer('monthly_cap_minor').notNull().default(0),
+  payerRef: text('payer_ref'),
+  methodRef: text('method_ref'),
+  methodLabel: text('method_label'),
+  payerTerms: text('payer_terms'),
+  payerAgreedAt: integer('payer_agreed_at'),
+  payoutMinMinor: integer('payout_min_minor'),
+  manualPayout: integer('manual_payout').notNull().default(0),
+  payoutTerms: text('payout_terms'),
+  payoutAgreedAt: integer('payout_agreed_at'),
+  restrictedAt: integer('restricted_at'),
+  restrictedReason: text('restricted_reason'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.ownerId] }),
+]);
+
+export const noahAkiraLines = sqliteTable('noah_akira_lines', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  kind: text('kind').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  currency: text('currency').notNull().default('jpy'),
+  reference: text('reference').notNull(),
+  label: text('label').notNull(),
+  month: text('month').notNull(),
+  creatorOwnerId: text('creator_owner_id'),
+  agentRef: text('agent_ref'),
+  titleTradeId: text('title_trade_id'),
+  takeBps: integer('take_bps').notNull(),
+  pspBearer: text('psp_bearer').notNull(),
+  detail: text('detail').notNull().default('{}'),
+  statementId: text('statement_id'),
+  state: text('state').notNull().default('open'),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraStatements = sqliteTable('noah_akira_statements', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  cause: text('cause').notNull(),
+  month: text('month'),
+  lineCount: integer('line_count').notNull(),
+  totalMinor: integer('total_minor').notNull(),
+  offsetMinor: integer('offset_minor').notNull(),
+  collectMinor: integer('collect_minor').notNull(),
+  state: text('state').notNull(),
+  dueAt: integer('due_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  digest: text('digest').notNull(),
+  createdAt: integer('created_at').notNull(),
+  paidAt: integer('paid_at'),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraCollections = sqliteTable('noah_akira_collections', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  statementId: text('statement_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  rail: text('rail').notNull(),
+  presence: text('presence').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  state: text('state').notNull(),
+  providerRef: text('provider_ref'),
+  sessionRef: text('session_ref'),
+  feeMinor: integer('fee_minor'),
+  failure: text('failure'),
+  requestedAt: integer('requested_at').notNull(),
+  settledAt: integer('settled_at'),
+});
+
+export const noahAkiraEntries = sqliteTable('noah_akira_entries', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  kind: text('kind').notNull(),
+  reference: text('reference').notNull(),
+  moveCount: integer('move_count').notNull(),
+  totalMinor: integer('total_minor').notNull(),
+  state: text('state').notNull(),
+  plan: text('plan').notNull(),
+  note: text('note').notNull().default(''),
+  actor: text('actor').notNull(),
+  createdAt: integer('created_at').notNull(),
+  postedAt: integer('posted_at'),
+});
+
+export const noahAkiraMoves = sqliteTable('noah_akira_moves', {
+  entryId: text('entry_id').notNull(),
+  seq: integer('seq').notNull(),
+  realm: text('realm').notNull(),
+  kind: text('kind').notNull(),
+  fromAccount: text('from_account').notNull(),
+  toAccount: text('to_account').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  lineId: text('line_id'),
+  createdAt: integer('created_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.entryId, t.seq] }),
+]);
+
+export const noahAkiraPayouts = sqliteTable('noah_akira_payouts', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  ownerId: text('owner_id').notNull(),
+  month: text('month').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  costShareMinor: integer('cost_share_minor').notNull(),
+  netMinor: integer('net_minor').notNull(),
+  rail: text('rail').notNull(),
+  destinationRef: text('destination_ref'),
+  state: text('state').notNull(),
+  attempt: integer('attempt').notNull().default(1),
+  providerRef: text('provider_ref'),
+  paidBy: text('paid_by'),
+  note: text('note').notNull().default(''),
+  consentTerms: text('consent_terms'),
+  actualFeeMinor: integer('actual_fee_minor'),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+});
+
+export const noahAkiraTitles = sqliteTable('noah_akira_titles', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  cause: text('cause').notNull(),
+  tradeId: text('trade_id'),
+  effectiveAt: integer('effective_at').notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const noahAkiraTrades = sqliteTable('noah_akira_trades', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  sellerOwnerId: text('seller_owner_id').notNull(),
+  buyerOwnerId: text('buyer_owner_id'),
+  priceMinor: integer('price_minor').notNull(),
+  depositMinor: integer('deposit_minor').notNull(),
+  feeMinor: integer('fee_minor').notNull(),
+  feePayer: text('fee_payer').notNull(),
+  feeLineId: text('fee_line_id'),
+  factsDigest: text('facts_digest'),
+  facts: text('facts'),
+  termsVersion: text('terms_version').notNull(),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+  frozenFrom: text('frozen_from'),
+  invitedOwnerId: text('invited_owner_id'),
+  handover: text('handover'),
+});
+
+export const noahAkiraListings = sqliteTable('noah_akira_listings', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  mode: text('mode').notNull(),
+  askMinor: integer('ask_minor'),
+  depositMinor: integer('deposit_minor'),
+  handover: text('handover'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  closedAt: integer('closed_at'),
+  closeReason: text('close_reason'),
+});
+
+export const noahAkiraWants = sqliteTable('noah_akira_wants', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  priceMinor: integer('price_minor').notNull(),
+  state: text('state').notNull(),
+  tradeId: text('trade_id'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  closedAt: integer('closed_at'),
+});
+
+export const noahAkiraCare = sqliteTable('noah_akira_care', {
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  mode: text('mode').notNull(),
+  capMinor: integer('cap_minor').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.realm, t.agentRef] }),
+]);
+
+export const noahAkiraCareLog = sqliteTable('noah_akira_care_log', {
+  id: text('id').primaryKey(),
+  realm: text('realm').notNull(),
+  agentRef: text('agent_ref').notNull(),
+  ownerId: text('owner_id').notNull(),
+  kind: text('kind').notNull(),
+  mode: text('mode'),
+  capMinor: integer('cap_minor'),
+  amountMinor: integer('amount_minor'),
+  lineId: text('line_id'),
+  note: text('note').notNull().default(''),
+  actor: text('actor').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const noahLeagueForecasts = sqliteTable('noah_league_forecasts', {
+  id: text('id').primaryKey().notNull(),
+  agentRef: text('agent_ref').notNull(),
+  month: text('month').notNull(),
+  forecaster: text('forecaster').notNull(),
+  choice: text('choice').notNull(),
+  p10Yen: integer('p10_yen').notNull(),
+  p50Yen: integer('p50_yen').notNull(),
+  p90Yen: integer('p90_yen').notNull(),
+  baseP10Yen: integer('base_p10_yen').notNull(),
+  baseP50Yen: integer('base_p50_yen').notNull(),
+  baseP90Yen: integer('base_p90_yen').notNull(),
+  counted: integer('counted').notNull(),
+  createdAt: integer('created_at').notNull(),
+  state: text('state').notNull().default('open'),
+  actualYen: integer('actual_yen'),
+  hit: integer('hit'),
+  errorYen: integer('error_yen'),
+  pinballYen: integer('pinball_yen'),
+  basePinballYen: integer('base_pinball_yen'),
+  resolvedAt: integer('resolved_at'),
+});
+

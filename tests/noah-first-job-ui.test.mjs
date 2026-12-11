@@ -35,6 +35,13 @@ function feedScreen(options) {
   return ui;
 }
 
+async function switchLayout(home, label) {
+  const [button] = home.find('button', label);
+  assert.ok(button, label);
+  button.props.onClick({ currentTarget: { closest: () => null } });
+  await home.flush();
+}
+
 const project = 'project-' + 'a'.repeat(64);
 const choices = (await noahFirstJobs([], false)).map(job => ({
   ...job, href: `/noah/discover/agent?id=${project}&firstJob=${job.id}`,
@@ -523,18 +530,23 @@ void test('a reviewed pin leads the detail with Noah attribution and a grounded 
   assert.equal(ui.calls.length,0);
 });
 
-// 2026-12-04 本人の指示「スマホ画面で、エージェントたちが全画面でスワイプできる形」で、1 枚だけを出す形から、1 画面に 1 枚の並びに変えた。
-// 並びには、今の 1 枚と、その次の 2 枚までを作っておく（めくった時に、絵を待たせない）。見送る・続きを読む・元に戻す の流れは、前と同じ。
-void test('mobile deck starts at the first Agent, advances across pages when skipped, and restores the last card', async () => {
+void test('mobile home switches between the grid and deck, advances, and restores the last card', async () => {
   const card = id => ({ id, name: id, topic: 'work', shape: 0, summary: 'Agent purpose', host: null,
     external: true, provider: 'Example', savedIn: [] });
-  const ui = feedScreen({ matchMedia: () => ({ matches: true }), fetch: async ({ url }) => {
+  const scrollPositions = [];
+  const ui = feedScreen({ matchMedia: () => ({ matches: true }), scrollTo: ({ top }) => scrollPositions.push(top), fetch: async ({ url }) => {
     const cursor = new URL(url, 'https://avoado.si').searchParams.get('cursor');
     return { body: { items: cursor === '0' ? [card('first'), card('second')] : [card('third')],
       nextCursor: cursor === '0' ? '2' : null, total: 3, ownerScope: null } };
   } });
-  const home = ui.mount('components/noah-pin-home.tsx', {});
+  const home = ui.mount('components/noah-pin-home.tsx', { mobileHome: true });
   await home.flush();
+  const grid = () => home.find('ul').find(node => node.props['data-mobile-home-grid'] === '');
+  const gridAgents = () => home.nodes(grid()).filter(node => node.type === 'li')
+    .map(node => node.props['data-agent-pin-id']).filter(Boolean);
+  assert.ok(grid());
+  assert.deepEqual(gridAgents(), ['first', 'second']);
+  await switchLayout(home, '1枚ずつ見る');
   const visible = () => home.find('article').map(article => article.props['data-noah-swipe-card']);
   assert.deepEqual(visible(), ['first', 'second']);
   assert.equal(home.find('ul').length, 0);
@@ -549,6 +561,10 @@ void test('mobile deck starts at the first Agent, advances across pages when ski
   assert.deepEqual(visible(), ['third']);
   await home.click('元に戻す');
   assert.deepEqual(visible(), ['second', 'third']);
+  await switchLayout(home, '2列で見る');
+  assert.ok(grid());
+  assert.deepEqual(gridAgents(), ['first', 'second', 'third']);
+  assert.deepEqual(scrollPositions, [0, 0]);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
@@ -560,18 +576,19 @@ void test('homepage puts an assigned video above editorial pins and inline agent
   const regular = { ...cover, id: 'regular', name: 'Regular Agent', homeVideo: undefined,
     pinVideo: undefined, host: 'agent.example', external: false };
   for (const mobile of [false, true]) {
-    const ui = feedScreen({ matchMedia: () => ({ matches: mobile }), fetch: async ({ url }) =>
+    const ui = feedScreen({ matchMedia: () => ({ matches: mobile }), scrollTo: () => {}, fetch: async ({ url }) =>
       url === '/api/noah/combinations' ? { body: [] } : { body: { ...pageReply([]), items: [cover, regular], total: 2 } } });
-    const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true });
+    const home = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, mobileHome: true });
     await home.flush();
     assert.ok(ui.calls.some(call => call.url.includes('homeVideos=1')));
     const articles = home.find('article');
     assert.equal(articles[0].props['aria-label'], 'Video first');
+    assert.ok(articles.some(article => article.props['aria-label'] === 'Regular Agent'));
     if (mobile) {
+      await switchLayout(home, '1枚ずつ見る');
+      assert.equal(home.find('article')[0].props['aria-label'], 'Video first');
       await home.click('見送る');
       assert.equal(home.find('article')[0].props['aria-label'], 'Regular Agent');
-    } else {
-      assert.ok(articles.some(article => article.props['aria-label'] === 'Regular Agent'));
     }
   }
 });

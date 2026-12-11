@@ -25,6 +25,7 @@ import EsimCatalogPage from '@/app/sky/esim/page';
 import NoahCloudConnectionStatus from '@/components/noah-cloud-connection-status';
 import NoahProfile from '@/components/noah-profile';
 import NoahRevenuePack from '@/components/noah-revenue-pack';
+import NoahAkiraMoney from '@/components/noah-akira-money';
 import NoahWorkShare from '@/components/noah-work-share';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,7 @@ function managementPanel(view: NoahManagementView, query: NoahPageParams) {
     case 'agents': return <NoahLibrary embedded />;
     case 'saved': return <NoahSaved params={query} management />;
     case 'revenue': return <NoahRevenuePack />;
+    case 'money': return <NoahAkiraMoney />;
     case 'publish': {
       const { agent } = noahEngineeringSelection(query);
       return <NoahEngineering

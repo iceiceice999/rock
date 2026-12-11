@@ -1,6 +1,6 @@
 # Eve のモデルの棚と、工程 1 件の値段（eve-model-shelf）
 
-状態（2026-12-11）　計算と、影の計算の記録まで。値段の計算 `lib/eve-step-price.ts`、選ぶ順 `lib/eve-model-shelf.ts`、設定の読み方 `lib/eve-shelf-flags.ts` は通信も保存もしない（task 245）。影の計算の記録 `lib/eve-step-shadow.ts` は、`EVE_STEP_PRICE_SHADOW` が開いていて表がある時だけ、クラウドの 1 件の実行の後に表 `eve_step_shadow` へ 1 行を足す（task 247）。今の請求・今の仕事の記録・今のモデルの選び方は変えない。設定 `EVE_STEP_PRICE`・`EVE_STEP_PRICE_SHADOW`・`EVE_SHELF_SPONSOR` は全部が既定で閉。表は移行 `drizzle/0072_eve_model_shelf.sql`（棚の台帳 `eve_model_shelf`・月ごとの値段 `eve_step_prices`・影の記録 `eve_step_shadow`）。**本番の D1 にはまだ当てていない。** 当てる前は、影の記録は「準備中」として何も読まず・書かない。設計は [モデルの棚の設計書](../noah/model-shelf-design-20261211.md) の 1 章・2 章・8 章、作業票は [task 245](../../codex/tasks/245-eve-step-price-shelf.md) と [task 247](../../codex/tasks/247-eve-model-shelf-stage2.md)。
+状態（2026-12-11）　計算と、影の計算の記録まで。値段の計算 `lib/eve-step-price.ts`、選ぶ順 `lib/eve-model-shelf.ts`、設定の読み方 `lib/eve-shelf-flags.ts` は通信も保存もしない（task 245）。影の計算の記録 `lib/eve-step-shadow.ts` は、`EVE_STEP_PRICE_SHADOW` が開いていて表がある時だけ、クラウドの 1 件の実行の後に表 `eve_step_shadow` へ 1 行を足す（task 247）。今の請求・今の仕事の記録・今のモデルの選び方は変えない。設定 `EVE_STEP_PRICE`・`EVE_STEP_PRICE_SHADOW`・`EVE_SHELF_SPONSOR` は全部が既定で閉。表は移行 `drizzle/0073_eve_model_shelf.sql`（棚の台帳 `eve_model_shelf`・月ごとの値段 `eve_step_prices`・影の記録 `eve_step_shadow`）。**本番の D1 にはまだ当てていない。** 当てる前は、影の記録は「準備中」として何も読まず・書かない。設計は [モデルの棚の設計書](../noah/model-shelf-design-20261211.md) の 1 章・2 章・8 章、作業票は [task 245](../../codex/tasks/245-eve-step-price-shelf.md) と [task 247](../../codex/tasks/247-eve-model-shelf-stage2.md)。
 
 - 本人が言う一言: 掲載料は「月 30万・50万・100万円の 3 段」で、自動の選択でも優先する（2026-12-11「うん」）。「広告枠の優先を使わない」切り替えは作らない（同 03:41「だめ」）。値段は請求を変えない影の計算から始める（同「うん」）。
 - Goal（Eveが作る）: 目的＝工程ごとに、例題に通った LLM の中から、品質の幅と実費の上限の柵の中で 1 つを選び、利用者には成果 1 件の値段を出す / 入力＝工程の名前と入力の大きさ、棚の台帳の行（例題の結果・直近 30 日の検収の件数・試行の数・実費・速さ・掲載の段）、前の月の値段、今の上乗せの率 / 期待成果＝選んだモデル・選んだ理由の 1 行（掲載の段で順が変わった時は「広告枠」の語を入れる）・工程 1 件の値段（出せない時は理由） / 予算上限＝依頼者の計算枠の残り（今のまま） / 要る権限＝今の EveLlm の呼び出しと同じ。新しい権限は無い。
@@ -25,7 +25,7 @@
 ## 試験
 
 - `node --experimental-strip-types --test tests/eve-step-price.test.mjs tests/eve-model-shelf.test.mjs tests/eve-step-shadow.test.mjs`
-- 移行: `tests/eve-step-shadow.test.mjs` が SQLite に `drizzle/0072_eve_model_shelf.sql` を 2 回流し、`sqlite_master` が変わらない事を確かめる。`npm run schema:check`・`npm run database:check`。
+- 移行: `tests/eve-step-shadow.test.mjs` が SQLite に `drizzle/0073_eve_model_shelf.sql` を 2 回流し、`sqlite_master` が変わらない事を確かめる。`npm run schema:check`・`npm run database:check`。
 
 ## 注
 

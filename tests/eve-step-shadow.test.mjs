@@ -20,7 +20,7 @@ import { createEveStepShadowApi, eveStepShadowSummary } from '../lib/eve-step-sh
 import { fixture } from './fixtures/noah/intake.mjs';
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const migration = readFileSync(new URL('../drizzle/0072_eve_model_shelf.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../drizzle/0073_eve_model_shelf.sql', import.meta.url), 'utf8');
 const version = NOAH_CLOUD_PROFILES.hermes.version, distribution = NOAH_CLOUD_PROFILES.hermes.sha256;
 const project = NOAH_EVE_HERMES_PROJECT, origin = 'https://noah.test';
 const entry = { cloudProfile: 'hermes', card: { id: project, feedbackId: project, href: 'https://github.com/NousResearch/hermes-agent', name: 'Hermes', sources: [] }, families: [] };

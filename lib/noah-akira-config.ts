@@ -22,6 +22,8 @@ type AkiraRuleValues = {
   payoutBankFeeMinor: number;
   payoutTerms: string;
   brokerFeeBps: number;
+  brokerFeeTiers: readonly AkiraBrokerTier[];
+  brokerFeePayer: 'seller' | 'buyer';
   brokerFeeMinMinor: number;
   bankFromMinor: number | null;
   testFeeBps: number;
@@ -69,8 +71,12 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   payoutBankFeeMinor: 0,
   // 払い出しの実費の分担への、同意の文の版
   payoutTerms: 'akira-payout-1',
-  // 問 10（2026-12-06）。3%
-  brokerFeeBps: 300,
+  // 問 10（2026-12-06）は 3%。2026-12-11 に 16% に置き換わった（本人 2026-12-08「いや16%」。07 の 2026-12-11 02:30 の行。task 221 の 3.2）
+  brokerFeeBps: 1600,
+  // 段の表（task 221 の 3.1）。今は段が 1 つ。段を足すのは本人
+  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 1600 })]),
+  // 手数料を払う人（本人 2026-12-09「売り手」。task 221 の 3.2）
+  brokerFeePayer: 'seller',
   // 問 10（2026-12-06）
   brokerFeeMinMinor: 5_000,
   // 問 11（2026-12-06）
@@ -95,6 +101,7 @@ export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
   payoutOpen: false,
   payoutMinMinor: 99_999_999,
   brokerFeeBps: 0,
+  brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 0 })]),
   brokerFeeMinMinor: 0,
   bankFromMinor: null,
   instantRail: 'akira_test',
@@ -104,6 +111,35 @@ export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
 
 export const AKIRA_MAX_AMOUNT_MINOR = AKIRA_CLOSED.payoutMinMinor;
 export const AKIRA_BPS_DENOMINATOR = 10_000;
+
+/**
+ * 名義の仲介の手数料の段（task 221 の 3.1。設計は docs/noah/agent-market.md の 4.5）。
+ * upToMinor は、その段が当てはまる代金の上の端（その額まで）。最後の段だけ null。bps は、その段の率（1 万分率）。
+ */
+export type AkiraBrokerTier = { upToMinor: number | null; bps: number };
+/** 段の表の数の上限（task 221 の 3.1）。 */
+export const AKIRA_BROKER_TIERS_MAX = 6;
+
+/**
+ * 段の表が正しいか。段は upToMinor の小さい順。最後の段だけ null。bps は 0〜10000。段は 1〜6 個。
+ * 正しくない表は、設定の誤り（設定の読み方の決まりに合わせ、全部を安全な側に倒す）。
+ */
+export function isAkiraBrokerTiers(value: unknown): value is readonly AkiraBrokerTier[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > AKIRA_BROKER_TIERS_MAX) return false;
+  let previous = 0;
+  return value.every((tier: unknown, index) => {
+    if (tier === null || typeof tier !== 'object' || Array.isArray(tier)) return false;
+    const keys = Object.keys(tier);
+    if (keys.length !== 2 || !keys.includes('upToMinor') || !keys.includes('bps')) return false;
+    const { upToMinor, bps } = tier as Record<string, unknown>;
+    if (!integerIn(bps, 0, AKIRA_BPS_DENOMINATOR)) return false;
+    const last = index === value.length - 1;
+    if (last) return upToMinor === null;
+    if (!integerIn(upToMinor, previous + 1, Number.MAX_SAFE_INTEGER)) return false;
+    previous = upToMinor;
+    return true;
+  });
+}
 
 function integerIn(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
@@ -155,6 +191,8 @@ const RULE_CHECKS = {
   payoutBankFeeMinor: isAmount,
   payoutTerms: isTerms,
   brokerFeeBps: isBps,
+  brokerFeeTiers: isAkiraBrokerTiers,
+  brokerFeePayer: value => value === 'seller' || value === 'buyer',
   brokerFeeMinMinor: isAmount,
   bankFromMinor: value => value === null || isChargeAmount(value),
   testFeeBps: isBps,
@@ -185,9 +223,17 @@ export function parseAkiraRules(value: unknown): AkiraRules {
     }
   }
 
-  const rules = { ...AKIRA_DECIDED, ...(parsed as Partial<AkiraRuleValues>) };
+  const override = parsed as Partial<AkiraRuleValues>;
+  const rules = { ...AKIRA_DECIDED, ...override };
+  // 段の表を渡さず、率だけを渡した時は、その率の 1 段として読む（task 221 の 3.2。前の動きを残す）。
+  if (override.brokerFeeBps !== undefined && override.brokerFeeTiers === undefined) {
+    rules.brokerFeeTiers = Object.freeze([Object.freeze({ upToMinor: null, bps: override.brokerFeeBps })]);
+  }
   if (rules.capDefaultMinor > rules.capMaxMinor) return CLOSED_RULES;
-  return Object.freeze({ ...rules, retryDays: Object.freeze(rules.retryDays), invalid: false });
+  return Object.freeze({
+    ...rules, retryDays: Object.freeze(rules.retryDays),
+    brokerFeeTiers: Object.freeze(rules.brokerFeeTiers.map(tier => Object.freeze({ ...tier }))), invalid: false,
+  });
 }
 
 export function parseAkiraFlags(env: Record<string, string | undefined>) {
