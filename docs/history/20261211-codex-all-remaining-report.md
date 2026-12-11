@@ -9,22 +9,22 @@
 | 行 | 作業 | 状態 | PR・main のコミット | 試験・次の作業 |
 | --- | --- | --- | --- | --- |
 | A | 本番 D1 適用ルール | 済み（ほかの会話） | [#267](https://github.com/iceiceice999/rock/pull/267) · `92318fdc7` | main の履歴と `AGENTS.md` §6 を照合。PR の試験結果を確認中 |
-| B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293) | 作業 1 の文書と Git 手順の PR を提出。Bot 名は作業票 272 §5 に合わせて変更しない。作業 2 の Agent 詳細は別 PR で確認 |
+| B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293)・[#298](https://github.com/iceiceice999/rock/pull/298) | Luna Max が作業 1・2 を提出。対象試験 7 件・25 件、型・lint・地図、390 px・1280 px を確認。#298 は用途例とピンが両方ある時の表示の修正を依頼。両 PR は未マージ |
 | C | Noah 改善 1 | 済み（ほかの会話） | [#288](https://github.com/iceiceice999/rock/pull/288) · `565f7cc77` | main の履歴を照合。PR の試験結果を確認中 |
 | D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。手順 §3.2 に従って既存 PR を保全 |
-| E | Noah 改善 3 | 作業中 | — | D が main に入ったため着手。作業票 252 と検索用データ、公式の説明を照合 |
+| E | Noah 改善 3 | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/task-272-e-20261211) | Luna Max が検索の実装を退避。作業票 252 の試験と画面の確認を継続 |
 | F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql` |
-| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) | 作業票 234 のチェックポイントを提出。最新 main との統合、0077 と検証を確認する |
+| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) | Luna Max が作業票 234 と 0077 の候補を提出。鍵ごとの永続的な回数制限、失効操作、写真付き入力の読み込み上限と共有待ちの扱いを見直し中 |
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
 | K | Agent 市場と関係者の照合 | 待機 | — | 作業票 272 §6.1 と市場引き継ぎの手順 8・9 |
-| L | 今日の分 | 待機 | — | 作業票 262 |
-| M | 奥の入口の小修正 | 一部 | [#297](https://github.com/iceiceice999/rock/pull/297) · `86c37aaa4` | 申請不要の 6 件を実装。最新 main 取り込み後の対象 92 件が成功。Chrome の 390 px・1280 px で開閉と操作領域を確認。ローカル全体試験は集計前に終了し、PR の自動検査を待つ |
-| N | 作業の 1 コマ | 一部 | [`d81ab22bf`](https://github.com/iceiceice999/rock/commit/d81ab22bf) | 完成・進行中のコマを実装しブランチへ push。対象 25 件成功、型・対象 lint・地図を確認。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。動きを減らす設定の実機確認と全体検査が残る |
+| L | 今日の分 | 一部 | [`0d8356363`](https://github.com/iceiceice999/rock/commit/0d835636332f4a99e65db40d12e9390e4c24fefc) | 動画リンク、章、順番表と保存の計算を push。対象 6 件成功。画面、再生、入口一覧、応答の再測定が残る |
+| M | 奥の入口の小修正 | 一部 | [#297](https://github.com/iceiceice999/rock/pull/297) · `e5ef6b7f5` | 申請不要の 6 件を実装。対象 92 件、Chrome の 390 px・1280 px、GitHub の `verify` と CodeQL が成功。既存履歴の SPIDER 検出で未マージ |
+| N | 作業の 1 コマ | 一部 | [#299](https://github.com/iceiceice999/rock/pull/299) · `d81ab22bf` | 対象 34 件、型・対象 lint・地図を確認。Chrome の 390 px・1280 px で横はみ出し・見切れ 0、完了時 1 列・2 列。動きを減らす設定の実機確認と PR 添付、GitHub の全体検査が残る |
 | O | Chrome 上の呼び出し | 待機 | — | 作業票 270 |
 | P | iPhone 上の呼び出し | 待機 | — | 作業票 271 |
-| Q | 探して無い時に作る | 一部 | [`cd930b056`](https://github.com/iceiceice999/rock/commit/cd930b056) | 作業票 273 と一覧の行を作成し、ブランチに push。地図の検査は終了コード 0。次に検索の実装と試験 |
+| Q | 探して無い時に作る | 一部 | [作業ブランチ](https://github.com/iceiceice999/rock/tree/codex/noah-make-on-miss-20261211) · `cd930b056`・`b8e931ae1` | 作業票 273 と 4 種類の案内の計算を push。対象 4 件と地図の検査が成功。検索画面・既存の作成と実行へのつなぎ、操作前の副作用の検証が残る |
 | R | 負の読み取りとつなぎ | 待機 | [#250](https://github.com/iceiceice999/rock/pull/250) · `75dc829f7`（計算の部品） | 作業票 176 の §1–8 と 177 のつなぎを照合し、残りを実装 |
 | S | X のいいね係 | 待機 | — | 作業票 230 |
 | T | Eve の専門家の群れ | 準備確認 | — | 作業票 240。正本指定の 0.5B と 1.5B はキャッシュになく、重みだけで約 4.1 GB。Mac の空き容量を確保できる環境で実測する |
@@ -41,6 +41,7 @@
 - 着手時の main `3005d43f5` のローカル `npm run verify` は、型検査と lint を通過した後にテストで停止。7,332 件中 7,292 成功、34 失敗、6 スキップ。引き継ぎの一覧に無かった配布パックの子試験 2 件は、macOS の Python 3.13 以上が必要な試験で発生した。Homebrew の Python 3.14 を先に選ぶ PATH で配布パックを回し直し、6 件すべてが成功した。
 - Mac の空きは事前確認時点で 3.1 GiB。T・U の重みのサイズは Hugging Face CLI の `--dry-run` で測った。学習やモデル変換に必要な領域は別途必要。
 - Mac の空きは作業中に 138 MiB まで減り、CSS ファイルの編集が一度失敗した。この作業で作った Vite キャッシュを片付け、空き約 1 GiB の状態で当該ファイルを更新し、表示を再検証した。
+- [#297 の SPIDER 検査](https://github.com/iceiceice999/rock/actions/runs/48753341951/job/149874388558) は 94 件を検出。メタデータにある 25 コミットはいずれも main `a52c2bf3fe45a656542b2034329fe43cce0e122c` の祖先で、3 本の Akira 試験に集中している。Luna Max が試験用の値と確認できる範囲を照合中。値自体は記録に載せない。
 
 ## 本番の記録
 
