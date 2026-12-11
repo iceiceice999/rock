@@ -3,7 +3,7 @@
 // 同じ表からは、いつも同じ記録。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eveCatalogLineage } from '../lib/eve-agent-lineage-catalog.ts';
+import { eveCatalogInheritance, eveCatalogLineage, eveCatalogLineageView } from '../lib/eve-agent-lineage-catalog.ts';
 import { eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
 import { noahBlood, noahBloodTotal, noahFractionText, noahGeneration, noahGenomeBook, noahGenomeLine, noahGenomeVerify, noahUpdates } from '../lib/noah-genome.ts';
 import { noahAgentGenome, noahAgentLine, noahCombinationGenomeRef, noahGenomesFromLineage, noahPartGenomeRef } from '../lib/noah-genome-lineage.ts';
@@ -120,4 +120,17 @@ void test('生まれを外から渡せる: 一覧の Agent は、カードの顔
   const untouched = plain.all().find((genome) => noahGenomeLine(genome.ref) === noahAgentLine('eve-part:ad-check'));
   assert.equal(genomes.lookup(untouched.ref).hash, untouched.hash);
   assert.notEqual(genomes.lookup(versions[0].ref).hash, plain.lookup(versions[0].ref).hash, '生まれを渡した個体は、記録が変わる');
+});
+
+void test('家系図の継承表示は、開いた版の部位・割合・眠っている単位を返す', () => {
+  const combination = 'affiliate:ai-tools:blog:rentracks';
+  const first = eveCatalogInheritance(eveCatalogLineageView({ combination, version: 1 }));
+  const current = eveCatalogInheritance(eveCatalogLineageView({ combination, version: 2 }));
+  assert.equal(first.evolution.at(-1).ref, `${combination}@1`);
+  assert.equal(current.evolution.at(-1).ref, `${combination}@2`);
+  assert.equal(first.dormant.length, 0);
+  assert.ok(current.dormant.length > 0);
+  assert.equal(new Set(current.parts.map(({ slot }) => slot)).size, 12);
+  assert.ok(Math.abs(current.ancestry.reduce((sum, { share }) => sum + share, 0) - 1) < 1e-12);
+  assert.doesNotThrow(() => JSON.stringify(current));
 });

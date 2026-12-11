@@ -104,8 +104,10 @@ export function createNoahLeagueApi(deps: NoahLeagueDependencies) {
   const skillOf = (row: Row) => (row.pinball_yen === null || row.base_pinball_yen === null ? null : noahLeagueSkill(row.pinball_yen, row.base_pinball_yen));
 
   /** 対象の Agent（締まった月が 3 か月以上・棚に載っている）。 */
-  async function agents() {
-    const refs = await all<{ agent_ref: string }>('SELECT DISTINCT agent_ref FROM noah_akira_titles WHERE realm=? ORDER BY agent_ref LIMIT ?', deps.realm, LIST_MAX);
+  async function agents(selectedRef?: string) {
+    const refs = selectedRef
+      ? await all<{ agent_ref: string }>('SELECT DISTINCT agent_ref FROM noah_akira_titles WHERE realm=? AND agent_ref=?', deps.realm, selectedRef)
+      : await all<{ agent_ref: string }>('SELECT DISTINCT agent_ref FROM noah_akira_titles WHERE realm=? ORDER BY agent_ref LIMIT ?', deps.realm, LIST_MAX);
     const target = nextMonth(akiraMonthOf(now()));
     const out = [];
     for (const { agent_ref: agentRef } of refs) {
@@ -122,8 +124,10 @@ export function createNoahLeagueApi(deps: NoahLeagueDependencies) {
     return out;
   }
 
-  async function mine(scope: string) {
-    const rows = await all<Row>('SELECT * FROM noah_league_forecasts WHERE forecaster=? ORDER BY created_at DESC LIMIT 100', scope);
+  async function mine(scope: string, agentRef?: string) {
+    const rows = agentRef
+      ? await all<Row>('SELECT * FROM noah_league_forecasts WHERE forecaster=? AND agent_ref=? ORDER BY created_at DESC LIMIT 100', scope, agentRef)
+      : await all<Row>('SELECT * FROM noah_league_forecasts WHERE forecaster=? ORDER BY created_at DESC LIMIT 100', scope);
     const skills = rows.filter((row) => row.state === 'resolved' && row.counted === 1).map(skillOf).filter((skill): skill is number => skill !== null);
     const rank = noahLeagueRank(skills);
     const tier = NOAH_LEAGUE_TIERS.filter((line) => rank >= line).length;
@@ -242,7 +246,10 @@ export function createNoahLeagueApi(deps: NoahLeagueDependencies) {
       if (request.method === 'GET') {
         await resolveDue();
         if (url.searchParams.has('crowd')) return reviewer ? json(await crowd()) : json({ error: NOT_FOUND }, 404);
-        return json({ notice: NOTICE, agents: await agents(), ...(await mine(await ownerScopeFor(owner))), ownerScope: await ownerScopeFor(owner) });
+        const requested = url.searchParams.get('agentRef');
+        const agentRef = requested === null ? undefined : akiraAgentRef(requested);
+        const ownerScope = await ownerScopeFor(owner);
+        return json({ notice: NOTICE, agents: await agents(agentRef), ...(await mine(ownerScope, agentRef)), ownerScope });
       }
       if (request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== await ownerScopeFor(owner)) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);

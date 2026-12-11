@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import NoahAkiraTitle from './noah-akira-title';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-akira-money.module.css';
@@ -67,10 +68,11 @@ function HandoverView({ handover }: { handover: Handover }) {
  * lazy（既定）の時は、箱の場所が画面に近づいた時に初めて入口を読む。詳細を開くたびに、お金の入口を呼ばないため。
  * 売り場が閉じている間（入口が 404）は、何も描かない（場所の印の空の要素だけ）。
  */
-export function NoahTitleBox({ agentRef, lazy = true }: { agentRef: string; lazy?: boolean }) {
+export function NoahTitleBox({ agentRef, lazy = true, inlineTrade = false }: { agentRef: string; lazy?: boolean; inlineTrade?: boolean }) {
   const { t, yen } = useYen();
   const anchor = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(!lazy);
+  const [activeTrade, setActiveTrade] = useState<string | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -127,9 +129,14 @@ export function NoahTitleBox({ agentRef, lazy = true }: { agentRef: string; lazy
     }
   }
 
+  function openTrade(id: string) {
+    if (inlineTrade) setActiveTrade(id);
+    else window.location.assign(`${MONEY}&trade=${encodeURIComponent(id)}`);
+  }
+
   async function buy() {
     const result = await send({ action: 'title.buy', agentRef });
-    if (result?.trade) window.location.assign(`${MONEY}&trade=${encodeURIComponent(result.trade.id)}`);
+    if (result?.trade) openTrade(result.trade.id);
   }
   async function list() {
     const ask = amount(price), dep = amount(deposit);
@@ -147,7 +154,7 @@ export function NoahTitleBox({ agentRef, lazy = true }: { agentRef: string; lazy
     const dep = amount(acceptDeposit);
     if (dep === null) { setNotice(t('手付を、円の数字で入れてください。')); return; }
     const result = await send({ action: 'title.want.accept', want: id, depositMinor: dep });
-    if (result?.trade) window.location.assign(`${MONEY}&trade=${encodeURIComponent(result.trade.id)}`);
+    if (result?.trade) openTrade(result.trade.id);
   }
 
   /** 数の入る条件の文は、型の文に数を入れて訳す（入口の文は日本語のため）。 */
@@ -160,9 +167,15 @@ export function NoahTitleBox({ agentRef, lazy = true }: { agentRef: string; lazy
 
   if (!box || (box.state === 'none' && !box.myWant)) return <div ref={anchor} data-noah-title-anchor="" />;
   const signedIn = !!box.ownerScope;
-  const tradeLink = (id: string) => <Link className={styles.secondary} href={`${MONEY}&trade=${encodeURIComponent(id)}`}>{t('売り買いの画面を開く')}</Link>;
+  const tradeLink = (id: string) => inlineTrade
+    ? <button type="button" className={styles.secondary} onClick={() => openTrade(id)}>{t('売り買いの画面を開く')}</button>
+    : <Link className={styles.secondary} href={`${MONEY}&trade=${encodeURIComponent(id)}`}>{t('売り買いの画面を開く')}</Link>;
   return <section className={styles.box} aria-label={t('この Agent の名義')} data-noah-title-box={box.state}>
     <h2>{t('この Agent の名義')}</h2>
+    {activeTrade && box.ownerScope && <div>
+      <button type="button" className={styles.secondary} onClick={() => setActiveTrade(null)}>{t('閉じる')}</button>
+      <NoahAkiraTitle key={activeTrade} ownerScope={box.ownerScope} tradeId={activeTrade} embedded />
+    </div>}
     {box.state === 'below' && <>
       <p>{t('売りに出せる条件に、まだ届いていません。')}</p>
       <ul className={styles.list}>{(box.checks ?? []).filter((check) => !check.ok).map((check) => <li key={check.key}>{checkText(check)}</li>)}</ul>
@@ -205,7 +218,7 @@ export function NoahTitleBox({ agentRef, lazy = true }: { agentRef: string; lazy
     {box.myWant && <div className={styles.statement}>
       <p>{t('あなたの申し出')}: {yen(box.myWant.priceMinor)} · {t({ active: '持ち主の答えを待っています', expired: '期限が過ぎました', cancelled: '取り下げました', accepted: '持ち主が受けました', declined: '持ち主が断りました' }[box.myWant.state])}</p>
       {box.myWant.state === 'active' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'title.want.cancel', want: box.myWant!.id })}>{t('取り下げる')}</button>}
-      {box.myWant.tradeId && box.state === 'trading' && tradeLink(box.myWant.tradeId)}
+      {box.myWant.tradeId && box.state === 'trading' && box.myWant.tradeId !== box.tradeId && tradeLink(box.myWant.tradeId)}
     </div>}
     {box.mine && (box.state === 'ask' || box.state === 'open') && <>
       {(box.wants ?? []).length > 0 && <>
