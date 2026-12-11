@@ -155,6 +155,12 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
           AND EXISTS (SELECT 1 FROM noah_sns_rules r WHERE r.owner_id = a.owner_id AND r.provider = a.provider AND r.account_id = a.account_id AND r.state = 'approved' AND r.spec_json LIKE '%"comment"%')
         ORDER BY a.last_poll_at IS NOT NULL, a.last_poll_at LIMIT ?`).bind(provider, lastPollBefore, limit))).map(accountOf), []);
     },
+    async claimPoll(account: NoahSnsAccount, before: number, now: number): Promise<boolean> {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET last_poll_at = ?
+        WHERE owner_id = ? AND provider = ? AND account_id = ? AND revision = ? AND status = 'active' AND sending = 'on'
+          AND (last_poll_at IS NULL OR last_poll_at <= ?)`)
+        .bind(now, account.ownerId, account.provider, account.accountId, account.revision, before).run()).meta.changes > 0);
+    },
     // ---------------- ルール ----------------
     async listRules(ownerId: string): Promise<NoahSnsRule[]> {
       const d = readDb(); if (!d) return [];

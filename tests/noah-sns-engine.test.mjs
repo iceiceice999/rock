@@ -393,3 +393,14 @@ void test('X は停止を受け取ると処理待ちの同じ相手にも送ら�
   assert.match(f.fake.calls.send[0].text, /停止/u);
   assert.ok(f.events().some(row => row.skip_reason === 'budget'));
 });
+
+void test('concurrent clocks poll the same SNS account only once per interval', async t => {
+  const f = snsFixture(t);
+  await f.connect();
+  await f.rule();
+  await Promise.all([f.engine.tick(), f.engine.tick()]);
+  assert.equal(f.fake.calls.poll, 1);
+  f.advance(300000);
+  await Promise.all([f.engine.tick(), f.engine.tick()]);
+  assert.equal(f.fake.calls.poll, 2);
+});
