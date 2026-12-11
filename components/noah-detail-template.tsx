@@ -87,8 +87,10 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 大きな表紙は、動画・図解・作者の表紙がある時だけ（文字の場面は出さない。lib/noah-detail-plain.ts）。
   const coverShown = noahDetailCoverShown({ film: !!film, media: !!media, assignedVideo: !!assignedVideo, cover: !!cover, pin: !!pin });
   // 「こんな用途に使えます」は、用途の例か図解がある時だけ。説明を 1 枚に描くだけの時は、下の「詳細」と同じ文になるので出さない（3.3）。
-  const usage = guide ?? (!previewOnly && (noahUsageExamples(usageCases).length > 0 || pin || summaryInGuide) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
-  const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin);
+  const usageExamples = noahUsageExamples(usageCases);
+  const usage = guide ?? (!previewOnly && (usageExamples.length > 0 || pin || summaryInGuide) ? <NoahUsageGuide name={name} topic={detailTopic} pin={pin} cases={usageCases} summary={summary} /> : null);
+  // NoahUsageGuide renders the published pin only when there are no examples; keep the detail exchange in the examples case.
+  const pinInGuide = !previewOnly && (guide === undefined || guide === null) && Boolean(pin) && usageExamples.length === 0;
   const current = action || <button className={styles.primary} onClick={() => {
     if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }}>{t('利用条件を見る')}</button>;

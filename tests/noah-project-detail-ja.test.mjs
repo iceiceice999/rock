@@ -47,3 +47,17 @@ void test('日本語の 1 行が無い物と、日本語以外の画面は、今
     assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [], '文字の場面の表紙は出さない（仕様書 251 の 3.4）');
   }
 });
+
+void test('pin exchange is shown once in the guide for pin-only details and stays in details when examples win', () => {
+  const pin = { title: 'Pin', give: 'pin-input-token', get: 'pin-output-token', scene: { template: 'concentric', labels: [], parts: [], variant: null } };
+  const base = { id: 'project-' + 'b'.repeat(64), name: 'Pin Agent', topic: 'research', summary: 'A summary', pin };
+  const renderTemplate = (extra = {}) => screen({ locale: 'ja' }).mount('components/noah-detail-template.tsx', { ...base, ...extra }).text();
+  const pinOnly = renderTemplate();
+  assert.equal(pinOnly.split(pin.give).length - 1, 1, 'pin-only: input appears in the usage guide once');
+  assert.equal(pinOnly.split(pin.get).length - 1, 1, 'pin-only: output appears in the usage guide once');
+  const withExamples = renderTemplate({ usageCases: [{ title: 'Example', input: 'example-input-token', output: 'example-output-token' }] });
+  assert.equal(withExamples.split(pin.give).length - 1, 1, 'examples: pin input remains in details once');
+  assert.equal(withExamples.split(pin.get).length - 1, 1, 'examples: pin output remains in details once');
+  assert.equal(withExamples.split('example-input-token').length - 1, 1, 'examples: input remains in the usage guide once');
+  assert.equal(withExamples.split('example-output-token').length - 1, 1, 'examples: output remains in the usage guide once');
+});
