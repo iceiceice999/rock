@@ -1,6 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
 
-- 2026-12-11 作業票 272 §6.1（K）。関係者の判定は、認証済み account・用途限定の payment mark・サーバー登録済み device mark のいずれかが一致した時だけ関係者とする。欠けた印は未知として比較せず、買い手の本人確認は外部契約が要るため作らない。`titleOpen`・`payoutOpen`・`creditOpen` のコード既定は真、`marketOpen`・`careOpen` は偽、`instantRail` は `akira_test` のままにする。生の fingerprint・口座・端末値は保存・返却しない。
+- 2026-12-11 作業票 272 §6.1（K）。関係者の判定は、認証済み account または用途限定の payment mark が一致した時だけ関係者とする。既存の `noah_runner_devices.credential_sha256` は owner に紐づく接続認証値で物理端末を owner 横断で証明しないため device mark には使わず、trusted physical-device authority が接続されるまで端末は未知とする。欠けた印は未知として比較せず、買い手の本人確認は外部契約が要るため作らない。`titleOpen`・`payoutOpen`・`creditOpen` のコード既定は真、`marketOpen`・`careOpen` は偽、`instantRail` は `akira_test` のままにする。生の fingerprint・口座・端末値は保存・返却しない。
 
 - 2026-12-11 作業票 272 §5・行 M。奥の入口は既存の接続先で、空入力の案内を折りたたみ、複合語を保ち、0 件の時は一語ずつ減らす。ひらがなだけの名詞は「言葉を足す」の近くに案内を置く（[仕様書 260](../noah/spec-260-deep-bridge.md)）。
 

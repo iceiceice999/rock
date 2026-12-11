@@ -8,7 +8,7 @@
 
 - G 反映後の確認済み main は `21d3728028eea5cbfbea2ed556e86e1de217e854`。K 枝はこの main を通常 merge 済みで、PR・main 反映は未完了です。
 - `titleOpen`・`payoutOpen`・`creditOpen` は既定を真にしました。`marketOpen`・`careOpen` は偽のまま、`instantRail` は `akira_test` のままです。`NOAH_AKIRA` が無い間は利用者画面に出ません。
-- 関係者印は account、Stripe fingerprint の用途限定 SHA-256 mark、サーバー登録済み `noah_runner_devices.credential_sha256` を使います。帳簿行には作成時点の印だけを不変に写し、当時に無い古い行は未知のままです。現在の買い手判定は保存済みの印の履歴を保守的に照合します。欠けた印は未知として比較せず、買い手本人確認（Stripe Identity 等）は作っていません。生の fingerprint・口座・端末値は保存・返却しません。
+- 関係者印は account と、Stripe fingerprint の用途限定 SHA-256 mark を使います。`noah_runner_devices.credential_sha256` は owner に紐づく接続認証値で物理端末を owner 横断で証明しないため、端末印は trusted physical-device authority が接続されるまで unknown とします。帳簿行には作成時点の支払い印だけを不変に写し、当時に無い古い行は未知のままです。現在の買い手判定は保存済みの印の履歴を保守的に照合します。欠けた印は未知として比較せず、買い手本人確認（Stripe Identity 等）は作っていません。生の fingerprint・口座・端末値は保存・返却しません。
 - 新しい足すだけの migration は `0078_noah_market_related_marks.sql`（`drizzle/` と `drizzle-main/`、0077 の後）。本番 D1 にはまだ適用していません。
 
 ## 0. 3 行で

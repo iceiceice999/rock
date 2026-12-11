@@ -9,7 +9,8 @@
  * 関係者を見分ける印（2026-12-11、作業票 272 §6.1）:
  * - 同じ本人の印: 認証済みの account ID（この file へは入口が渡す）。
  * - 同じ支払い方法の印: Stripe が返した fingerprint を用途限定の SHA-256 mark にした物。生の fingerprint・cus_・pm_ は保存も返却もしない。現在の観測履歴と、帳簿行作成時の snapshot を分ける。
- * - 同じ端末の印: サーバーが登録した `noah_runner_devices.credential_sha256`。クライアントの未検証値や session ID は使わない。
+ * - 同じ端末の印: 現在は unknown。`noah_runner_devices.credential_sha256` は owner に
+ *   紐づく接続認証値で、物理端末を owner 横断で証明する権威ではないため使わない。
  * 印が未保存・旧い表・未登録端末で欠ける時は「未知」として比較せず、別人だと断定しない。買い手本人確認（外部サービス）は作らない。
  * 本人の確認の有無は、読めない。作業票の決まりのとおり、その守りをあてず、unverifiedYen は 0、売り手の確認の条件は「見ていない」と出す。
  */
@@ -20,7 +21,7 @@ import { AKIRA_TITLE_TERMS, type NoahAkiraTitle } from './noah-akira-title.ts';
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
 import { noahTitleIncome, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
-import { noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
+import { isNoahPartyMarksTableMissing, noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
 
 /** 売り場が使う表（下書き docs/contracts/noah-akira-v1.sql の 10・11）。無い時は、売り場は閉じる。 */
 export const NOAH_MARKET_TABLES = ['noah_akira_listings', 'noah_akira_wants'] as const;
@@ -112,13 +113,14 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
   const isRelated = async (sellerId: string, buyerId: string) => noahMarketRelatedParties(await partyReader(sellerId), await partyReader(buyerId)).related;
   const linePartyMarks = async (lineId: string): Promise<string[]> => {
     try {
-      const rows = (await db.prepare('SELECT kind, mark FROM noah_akira_party_marks WHERE realm=? AND line_id=?')
-        .bind(realm, lineId).all<{ kind: 'payment' | 'device'; mark: string }>()).results ?? [];
+      const rows = (await db.prepare("SELECT mark FROM noah_akira_party_marks WHERE realm=? AND line_id=? AND kind='payment'")
+        .bind(realm, lineId).all<{ mark: string }>()).results ?? [];
       return rows
-        .filter(row => (row.kind === 'payment' || row.kind === 'device') && /^[0-9a-f]{64}$/u.test(row.mark))
-        .map(row => `${row.kind}:${row.mark}`);
-    } catch {
+        .filter(row => /^[0-9a-f]{64}$/u.test(row.mark))
+        .map(row => `payment:${row.mark}`);
+    } catch (error) {
       // 0078 がまだ無い・古い行で印を記録していない時は unknown のままにする。
+      if (!isNoahPartyMarksTableMissing(error)) throw error;
       return [];
     }
   };
@@ -189,7 +191,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     return out;
   }
 
-  /** 関係者の印（作業票 222 の 2.1 の 1〜3）。4（同じ人と見分けられる払い手）は、印が無いので、使わない。 */
+  /** 関係者の印（作業票 222 の 2.1 の 1〜3）。物理端末の trusted authority は未接続なので、端末印は使わない。 */
   async function related(agentRef: string, owner: string | null, facts: NoahAgentFacts) {
     const set = new Set<string>();
     await addParty(set, owner);
@@ -248,7 +250,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
       relatedMarks: {
         account: 'authenticated_account',
         payment: 'opaque_provider_mark_history_or_unknown',
-        device: 'server_enrolled_device_mark_or_unknown',
+        device: 'unknown_until_physical_device_authority',
         rawValues: false,
       },
     };

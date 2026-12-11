@@ -15,6 +15,11 @@ export type NoahMarketPartyReader = (accountId: string) => Promise<NoahMarketPar
 /** 現在の支払い方法を観測した行。過去の帳簿行は、その行の ID を使う。 */
 export const NOAH_PARTY_CURRENT_LINE = '__current__';
 
+/** 0078 未適用の旧 D1 だけを互換扱いにする。ほかの DB エラーは隠さない。 */
+export function isNoahPartyMarksTableMissing(error: unknown): boolean {
+  return error instanceof Error && /no such table:\s*noah_akira_party_marks\b/u.test(error.message);
+}
+
 const validMark = (value: string | null) => typeof value === 'string' && value.length > 0 && value.trim() === value;
 
 /**
@@ -30,28 +35,22 @@ export async function noahMarketPaymentMark(value: unknown): Promise<string | nu
 
 /**
  * 関係者の比較に使うサーバー側の印を読む。決済方法は保存された
- * domain-separated digest の履歴、端末は現在有効な登録済み credential の digest だけを読む。帳簿行の判定は、行作成時の snapshot を別に読む。
- * 旧い環境や試験台に列・表が無い間は、該当する印を未知として扱う。
+ * domain-separated digest の履歴を読む。物理端末の印は、既存の接続認証
+ * credential からは作らない（同じ端末を owner 横断で証明する権威が未接続のため未知）。
+ * 帳簿行の判定は、行作成時の snapshot を別に読む。旧い環境で 0078 が無い時だけ、支払い印を未知として扱う。
  */
 export function createNoahMarketPartyReader(db: D1Database, realm: string): NoahMarketPartyReader {
   const read = async (accountId: string): Promise<NoahMarketParty> => {
     const paymentFingerprints: string[] = [];
-    const deviceIds: string[] = [];
     try {
       const rows = (await db.prepare("SELECT mark FROM noah_akira_party_marks WHERE realm=? AND owner_id=? AND kind='payment'")
         .bind(realm, accountId).all<{ mark: string }>()).results ?? [];
       for (const row of rows) if (/^[0-9a-f]{64}$/u.test(row.mark)) paymentFingerprints.push(row.mark);
-    } catch {
+    } catch (error) {
+      if (!isNoahPartyMarksTableMissing(error)) throw error;
       // The additive migration may not have reached an older test/edge database yet.
     }
-    try {
-      const rows = (await db.prepare('SELECT credential_sha256 FROM noah_runner_devices WHERE owner_id=? AND revoked_at IS NULL')
-        .bind(accountId).all<{ credential_sha256: string }>()).results ?? [];
-      for (const row of rows) if (/^[0-9a-f]{64}$/u.test(row.credential_sha256)) deviceIds.push(row.credential_sha256);
-    } catch {
-      // Device enrollment is optional; an absent table means device mark unknown.
-    }
-    return { accountId, paymentFingerprints, deviceIds };
+    return { accountId, paymentFingerprints };
   };
   return read;
 }

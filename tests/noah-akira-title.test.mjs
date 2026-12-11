@@ -382,7 +382,30 @@ void test('a mark learned after an old ledger line leaves that line unknown inst
   assert.deepEqual(november, { month: '2026-11', titleMinor: 150_000, relatedMinor: 0, upkeepMinor: 0 });
 });
 
-void test('server-enrolled device marks block buy, while an unknown device table does not invent a match', async (t) => {
+void test('payment marks and ledger snapshots roll back with their owning write', async (t) => {
+  const f = akiraFixture(t);
+  f.method('fan-0');
+  const first = '1'.repeat(64), second = '2'.repeat(64);
+  assert.equal(await f.store.setMethod('fan-0', {
+    payerRef: 'cus_test_1', methodRef: 'pm_test_old', paymentMark: first, label: 'Visa 4242', terms: 'akira-payer-1',
+  }), true);
+  f.hooks.failBatch = (_batch, index) => index === 1;
+  await assert.rejects(() => f.store.setMethod('fan-0', {
+    payerRef: 'cus_test_1', methodRef: 'pm_test_new', paymentMark: second, label: 'Visa 1111', terms: 'akira-payer-1',
+  }), /Synthetic batch failure/u);
+  assert.equal(f.sql.prepare("SELECT method_ref FROM noah_akira_people WHERE owner_id='fan-0'").get().method_ref, 'pm_test_old');
+  assert.equal(f.sql.prepare("SELECT active FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(first).active, 1);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id='__current__' AND mark=?").get(second).n, 0);
+  f.hooks.failBatch = (_batch, index) => index === 1;
+  await assert.rejects(() => f.store.addLine({
+    ownerId: 'fan-0', kind: 'purchase', amountMinor: 1_000, reference: 'atomic-snapshot', label: '買い切り',
+    month: MONTH, creatorOwnerId: 'seller', agentRef: AGENT, instant: true,
+  }), /Synthetic batch failure/u);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_lines WHERE reference='atomic-snapshot'").get().n, 0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_party_marks WHERE owner_id='fan-0' AND line_id IN (SELECT id FROM noah_akira_lines WHERE reference='atomic-snapshot')").get().n, 0);
+});
+
+void test('runner connection credentials do not invent a physical-device match', async (t) => {
   const f = marketFixture(t);
   richHistory(f);
   f.sql.exec(`CREATE TABLE noah_runner_devices (owner_id TEXT, credential_sha256 TEXT, revoked_at INTEGER)`);
@@ -390,9 +413,38 @@ void test('server-enrolled device marks block buy, while an unknown device table
   f.sql.prepare('INSERT INTO noah_runner_devices(owner_id, credential_sha256, revoked_at) VALUES (?, ?, NULL), (?, ?, NULL)')
     .run('seller', deviceMark, 'b1', deviceMark);
   assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'ask', askMinor: 4_000_000, depositMinor: 0, handover: HANDOVER })).status, 200);
-  const blocked = await f.post('b1', { action: 'title.buy', agentRef: RICH });
+  const won = await f.post('b1', { action: 'title.buy', agentRef: RICH });
+  assert.equal(won.status, 200, JSON.stringify(won.body));
+  assert.equal(JSON.stringify(won.body).includes(deviceMark), false);
+});
+
+void test('direct title agreement rechecks current marks before state and fee-line writes', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  await sell(f);
+  const trade = await offer(f, 3_000_000, 0);
+  const mark = 'f'.repeat(64);
+  partyMark(f, { owner: 'seller', mark });
+  partyMark(f, { owner: 'buyer', mark });
+  const blocked = await agree(f, trade);
   assert.equal(blocked.status, 409);
-  assert.equal(JSON.stringify(blocked.body).includes(deviceMark), false);
+  assert.equal(state(f, trade.id), 'offered');
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_lines WHERE kind='broker_fee'").get().n, 0);
+});
+
+void test('market invite agreement rechecks marks that changed after the invite', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  assert.equal((await f.post('seller', { action: 'title.list', agentRef: RICH, mode: 'ask', askMinor: 4_000_000, depositMinor: 0, handover: HANDOVER })).status, 200);
+  const invited = await f.post('buyer', { action: 'title.buy', agentRef: RICH });
+  assert.equal(invited.status, 200, JSON.stringify(invited.body));
+  const trade = invited.body.trade;
+  const mark = '0'.repeat(64);
+  partyMark(f, { owner: 'seller', mark });
+  partyMark(f, { owner: 'buyer', mark });
+  const blocked = await agree(f, trade, 'buyer');
+  assert.equal(blocked.status, 409);
+  assert.equal(state(f, trade.id), 'offered');
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_lines WHERE kind='broker_fee'").get().n, 0);
 });
 
 void test('wants: one per person, not from the owner, the owner never sees who, expired ones cannot be accepted', async (t) => {

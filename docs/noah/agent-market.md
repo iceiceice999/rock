@@ -11,7 +11,7 @@
 | 3 章 評価額（第 2 版） | `lib/noah-agent-worth.ts`（PR #255）、`lib/noah-agent-valuation.ts` と審査者の画面（PR #257） | main |
 | 4 章 手数料 16%・売り手・手数料が先 | `akiraBrokerFeeTiered`（PR #257）、名義の売り買い（PR #275・#276） | main。段（1,000 万円を超えた分は 8% など）は入れていない。K 候補で `titleOpen` を真 |
 | 5〜6 章 売る物・運用の権限・手入れ | PR #281（`careOpen` は偽） | main |
-| 7 章 売り場 | PR #280 と K 候補（account・opaque payment・server-enrolled device の印） | `marketOpen` は偽。買い手本人確認は未実装 |
+| 7 章 売り場 | PR #280 と K 候補（account・opaque payment の印。端末は trusted physical-device authority が無く unknown） | `marketOpen` は偽。買い手本人確認は未実装 |
 | 8 章 予測リーグ | 段 1 は PR #262、段 2 は PR #282 | main（お金を賭けない） |
 | 土台（アキラ決済の帳簿・集金・払い出し・お金の画面・行） | PR #271〜#274・#277・#278 | main |
 | 表の migration `0072_noah_akira_market.sql`（14 表） | PR #283 | **main に入った。** 本番の D1 には、まだ当てていない |
@@ -520,8 +520,8 @@
 開ける順番は、本人が決めます。Claude の見方では、1 と 5 は、お金が動かないので、先に進められます。2〜4 を開けるのは、質問表の Q35・Q47・Q48・Q51・Q52 の答えの後です。
 
 - 2026-12-11: 順 4（task 223 の段 2）を作った（PR #281。`careOpen` は偽のまま）。順 5（task 224 の段 2）を作った（PR #282。`NOAH_FORECAST_LEAGUE` が無い間は閉。みんなの見込みは審査者の画面だけ。称号は、task 150 の決まり（プロフィールに順位を載せない）により、プロフィールカードには出さない）。
-- 2026-12-11: 順 3（task 222）を作った（PR #280）。`marketOpen` は偽のまま。設定は、アキラ決済の決めた値とは別の `NOAH_MARKET_RULES`（`lib/noah-market-config.ts`）。関係者を見分ける印（同じ本人・同じ支払い方法・同じ端末）は K 候補で、認証済み account、用途限定の opaque payment mark、サーバー登録済み device mark を比較する。印が欠ける時は未知として比較しない。本人の確認の仕組みは無いので、その守りはあてない（紙に `relatedMarks` として書く）。
-- 2026-12-11 K: 関係者印を純粋比較・帳簿集計・`buy`・`want`・`want.accept`・成立直前の `title.offer` に接続した。帳簿の行には作成時点で確認できた印を不変に写し、後から登録された印で古い行を関係者扱いに戻さない。行に印が無い古い記録は未知のままにする。現在の買い手判定は保存済みの印の履歴を保守的に照合する。買い手の本人確認は未実装のため `marketOpen`・`careOpen` は閉じたまま。`titleOpen`・`payoutOpen`・`creditOpen` は真、`instantRail` は `akira_test` のまま。支払い印は `0078_noah_market_related_marks.sql` の用途限定 digest のみで、生の fingerprint・口座・端末値は返さない。
+- 2026-12-11: 順 3（task 222）を作った（PR #280）。`marketOpen` は偽のまま。設定は、アキラ決済の決めた値とは別の `NOAH_MARKET_RULES`（`lib/noah-market-config.ts`）。関係者を見分ける印（同じ本人・同じ支払い方法・同じ端末）は K 候補で、認証済み account、用途限定の opaque payment mark、サーバー登録済み device mark を比較する。印が欠ける時は未知として比較しない。本人の確認の仕組みは無いので、その守りをあてない（紙に `relatedMarks` として書く）。
+- 2026-12-11 K: 関係者印を純粋比較・帳簿集計・`buy`・`want`・`want.accept`・成立直前の `title.offer`・公開/直売の `title.agree` に接続した。帳簿の行には作成時点で確認できた支払い印を不変に写し、後から登録された印で古い行を関係者扱いに戻さない。行に印が無い古い記録は未知のままにする。現在の買い手判定は保存済みの印の履歴を保守的に照合する。`noah_runner_devices.credential_sha256` は接続認証値で物理端末の owner 横断の権威ではないため端末印には使わず、trusted physical-device authority が接続されるまで unknown とする。買い手の本人確認は未実装のため `marketOpen`・`careOpen` は閉じたまま。`titleOpen`・`payoutOpen`・`creditOpen` は真、`instantRail` は `akira_test` のまま。支払い印は `0078_noah_market_related_marks.sql` の用途限定 digest のみで、生の fingerprint・口座・端末値は返さない。
 
 ## 12. 本人に決めてほしい事
 

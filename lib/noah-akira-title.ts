@@ -214,6 +214,15 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
         if (trade.invited_owner_id && trade.invited_owner_id !== ownerId) throw new NoahAgentError('見つかりません。', 404);
         if (input.factsDigest !== trade.facts_digest) throw new NoahAgentError('内容が変わりました。もう一度確かめてください。', 409);
         if (input.terms !== trade.terms_version) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
+        // 公開・直売の申し出は買い手がこの時点で初めて確定する。市場入口で
+        // 見た印が変わっていても、状態更新や手数料行より前にもう一度止める。
+        if (deps.partyReader) {
+          const related = noahMarketRelatedParties(
+            await deps.partyReader(trade.seller_owner_id),
+            await deps.partyReader(ownerId),
+          ).related;
+          if (related) throw new NoahAgentError('関係者のため、この売り買いは成立できません。', 409);
+        }
         const changed = await run(
           "UPDATE noah_akira_trades SET buyer_owner_id=?, state='agreed', updated_at=? WHERE id=? AND state='offered' AND buyer_owner_id IS NULL",
           ownerId, now(), trade.id,
