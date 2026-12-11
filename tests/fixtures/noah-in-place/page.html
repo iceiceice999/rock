@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>合成の画面</title>
+<h1>見えている見出し</h1>
+<p>PRIVATE_BODY_MARKER</p>
+<form><h2>PRIVATE_FORM_MARKER</h2>
+  <input value="PRIVATE_INPUT_MARKER">
+  <input type="password" value="PRIVATE_PASSWORD_MARKER">
+  <input autocomplete="cc-number" value="PRIVATE_CARD_MARKER">
+  <textarea>PRIVATE_TEXTAREA_MARKER</textarea>
+  <select><option>PRIVATE_SELECT_MARKER</option></select>
+</form>
+<h2 contenteditable>PRIVATE_EDITABLE_MARKER</h2>
+<h2 hidden>PRIVATE_HIDDEN_MARKER</h2>
+<h2>次の見出し <img alt="PRIVATE_IMAGE_MARKER"></h2>
+<script>
+  let changes = 0;
+  globalThis.noahFixtureChanges = () => changes;
+  window.addEventListener('load', () => {
+    new MutationObserver(records => { changes += records.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+  }, { once: true });
+</script>
+</html>
