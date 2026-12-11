@@ -1,0 +1,17 @@
+.panel,.jobs{display:grid;gap:12px;border:1px solid color-mix(in srgb,var(--line,#d7d2ca) 70%,transparent);border-radius:18px;padding:18px;background:color-mix(in srgb,var(--surface,#fff) 86%,transparent)}
+.panel header,.jobs header,.jobTop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.panel strong,.jobs h2{font-size:1rem;margin:0}
+.panel p,.jobs p{margin:3px 0 0;color:var(--muted,#6b6862);line-height:1.55}
+.note{font-size:.88rem;color:var(--muted,#6b6862)}
+.error{color:#a33;font-size:.9rem}
+.consent{display:flex;align-items:flex-start;gap:10px;line-height:1.55;min-height:44px;padding:8px 0}
+.consent input{width:20px;height:20px;flex:none;margin-top:2px}
+.action,.iconButton{min-height:44px;border:1px solid currentColor;border-radius:999px;background:transparent;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.action:disabled,.iconButton:disabled{opacity:.5;cursor:not-allowed}
+.iconButton{width:44px;padding:0}
+.panel small{color:var(--muted,#6b6862);line-height:1.5}
+.jobs ol{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.jobs li{border-top:1px solid color-mix(in srgb,var(--line,#d7d2ca) 70%,transparent);padding:12px 0;display:grid;gap:5px}
+.jobs a{display:inline-flex;align-items:center;gap:5px;min-height:44px;color:inherit}
+.jobs time,.jobs span{font-size:.78rem;color:var(--muted,#6b6862)}
+@media (min-width:700px){.panel,.jobs{padding:22px}}

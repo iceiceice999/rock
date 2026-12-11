@@ -76,7 +76,7 @@ export const aiSpec = (over = {}) => fixedSpec({
   ...over,
 });
 
-export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil } = {}) {
+export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil, provider = 'instagram', budget, xOptOut } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   if (migrate) {
     const ddl = readFileSync(new URL('../../../drizzle/0076_noah_sns.sql', import.meta.url), 'utf8');
@@ -86,23 +86,23 @@ export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbo
   const { db, writes } = d1(sql);
   const store = createNoahSnsStore({ db, now: () => clock });
   const cipher = noahSnsCipher(KEY);
-  const fake = fakeAdapter(adapterOver);
+  const fake = fakeAdapter({ provider, ...adapterOver });
   const fetchCalls = [];
   const fetch = async (url) => { fetchCalls.push(String(url)); throw new Error('no network in tests'); };
   let n = 0;
   const notices = [];
-  const engine = createNoahSnsEngine({ store, adapters: { instagram: fake.adapter }, cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {} });
+  const engine = createNoahSnsEngine({ store, adapters: { [provider]: fake.adapter }, budget, xOptOut, cipher, fetch, now: () => clock, generate, inbox, waitUntil, notify: notify ?? (async (x) => { notices.push(x); }), uuid: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, log: () => {} });
   async function connect(over = {}) {
     const owner = over.ownerId ?? OWNER;
-    const tokenCipher = await cipher.seal(owner, noahSnsTokenAad('instagram', over.accountId ?? 'acct1'), { accessToken: 'synthetic-token' });
-    return store.connectAccount({ ownerId: owner, provider: 'instagram', accountId: 'acct1', username: 'shop', tokenCipher, tokenExpiresAt: null, scopes: ['instagram_business_basic'], consentVersion: 'v1', ...over });
+    const tokenCipher = await cipher.seal(owner, noahSnsTokenAad(provider, over.accountId ?? 'acct1'), { accessToken: 'synthetic-token' });
+    return store.connectAccount({ ownerId: owner, provider, accountId: 'acct1', username: 'shop', tokenCipher, tokenExpiresAt: null, scopes: ['instagram_business_basic'], consentVersion: 'v1', ...over });
   }
   let r = 0;
   async function rule(spec = fixedSpec(), { approve = true, ownerId = OWNER, accountId = 'acct1', expiresAt } = {}) {
     const id = `10000000-0000-4000-8000-${String(++r).padStart(12, '0')}`;
-    const base = { provider: 'instagram', accountId, spec };
+    const base = { provider, accountId, spec };
     const sha = await ruleSnapshotSha256(base);
-    let created = await store.createRule({ id, ownerId, provider: 'instagram', accountId, spec, snapshotSha256: sha });
+    let created = await store.createRule({ id, ownerId, provider, accountId, spec, snapshotSha256: sha });
     clock += 1; // 作った順を分ける。
     if (approve) created = await store.setRuleState(ownerId, id, created.revision, { state: 'approved', approval: { ownerScope: await ownerScopeFor(ownerId), snapshotSha256: sha, expiresAt: expiresAt ?? clock + 180 * 86400000, confirmation: NOAH_SNS_CONFIRMATION, approvedAt: clock } });
     return created;

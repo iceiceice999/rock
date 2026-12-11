@@ -23,6 +23,7 @@ import NoahProfileShare from './noah-profile-share';
 import { AuthoredAgents } from './noah-profile-agents';
 import { noahAllowancePercent } from './noah-allowance-view';
 import NoahAgentOffice from './noah-agent-office';
+import NoahXLikesJobs from './noah-x-likes';
 export const delegationLabels:Record<DelegationMode,string>={allow:'任せる',confirm:'確認して実行',deny:'任せない'};
 
 export default function NoahProfile({ fromCompanion = false, ownerNavigation }: { fromCompanion?: boolean; ownerNavigation?: ReactNode } = {}){
@@ -63,6 +64,7 @@ export default function NoahProfile({ fromCompanion = false, ownerNavigation }: 
       {state.error}<button type="button" onClick={() => void state.reload()}>{t('読み直す')}</button>
     </div>}
     <NoahProfileLinks links={state.profile?.links} />
+    <NoahXLikesJobs />
     <NoahAgentOffice ownerScope={state.profile?.ownerScope ?? null} />
     {state.profile && <AuthoredAgents key={state.profile.ownerScope}
       ownerScope={state.profile.ownerScope} browserOwned={state.profile.browserOwned}

@@ -14,6 +14,7 @@ import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, typ
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
+import { noahNeedRemember } from '@/lib/noah-need-store';
 import { useNoahLocale } from './noah-locale';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
@@ -178,6 +179,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const starting = current.current;
     try {
       if (!confirmed) {
+        void noahNeedRemember({ source: 'eve-talk', text: draft.trim(), at: Date.now() });
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draft.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draft.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
