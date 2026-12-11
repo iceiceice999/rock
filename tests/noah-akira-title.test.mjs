@@ -149,21 +149,24 @@ void test('zero deposit: the fee line is made on agreement; frozen then cancelle
 
 void test('order, roles, one trade per agent, changed facts, one buyer, and no counterparty id', async (t) => {
   const f = akiraFixture(t, { rules: OPEN });
+  const [contenderA, contenderB] = ['market-test-owner-a', 'market-test-owner-b'];
   await sell(f);
   const trade = await offer(f, 300_000, 30_000);
   assert.equal(trade.feeMinor, 48_000);
-  assert.equal((await act(f, 'buyer', 'title.balance.sent', trade.id)).status, 404, '買い手になる前の人には、売り買いが見えない');
+  assert.equal((await act(f, contenderA, 'title.balance.sent', trade.id)).status, 404, '買い手になる前の人には、売り買いが見えない');
   assert.equal((await f.post('seller', { action: 'title.offer', agentRef: AGENT, priceMinor: 1_000, depositMinor: 0, terms: AKIRA_TITLE_TERMS })).status, 409);
-  assert.equal((await act(f, 'buyer', 'title.agree', trade.id, { factsDigest: '0'.repeat(64), terms: trade.terms })).status, 409);
-  const [first, second] = await Promise.all([agree(f, trade, 'buyer'), agree(f, trade, 'other')]);
+  assert.equal((await act(f, contenderA, 'title.agree', trade.id, { factsDigest: '0'.repeat(64), terms: trade.terms })).status, 409);
+  const [first, second] = await Promise.all([agree(f, trade, contenderA), agree(f, trade, contenderB)]);
   assert.deepEqual([first.status, second.status].sort((a, b) => a - b), [200, 409]);
-  const buyer = first.status === 200 ? 'buyer' : 'other';
+  const buyer = first.status === 200 ? contenderA : contenderB;
   assert.equal((await act(f, buyer, 'title.deposit.received', trade.id)).status, 403);
   assert.equal((await f.call('stranger', 'GET', `?trade=${trade.id}`)).status, 404);
   const seen = await f.call(buyer, 'GET', `?trade=${trade.id}`);
   assert.equal(JSON.stringify(seen.body).includes('seller'), true, '役の名前は出る');
   assert.equal(/"(seller_owner_id|buyer_owner_id|sellerOwnerId|buyerOwnerId)"/u.test(JSON.stringify(seen.body)), false);
-  assert.equal(JSON.stringify(seen.body).includes(`"${buyer === 'buyer' ? 'other' : 'buyer'}"`), false);
+  assert.equal(seen.body.role, 'buyer', '役名はアカウント ID と別の公開値');
+  const serialized = JSON.stringify(seen.body);
+  for (const accountId of [contenderA, contenderB]) assert.equal(serialized.includes(JSON.stringify(accountId)), false);
 });
 
 void test('the fee payer is fixed at the offer even if the setting changes later', async (t) => {

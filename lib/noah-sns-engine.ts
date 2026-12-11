@@ -114,7 +114,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
       if (!renewed) return expiresAt > deps.now() ? { ...rest, token } : null;
       const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
-      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {
+      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher, undefined, account.revision)) {
         return { ...rest, token: renewed.token, tokenExpiresAt: renewed.expiresAt };
       }
       // A disconnect or a replacement grant takes precedence over the in-flight refresh.
@@ -223,7 +223,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       replyExternalId: sent.reply ?? null, dmExternalId: sent.dm ?? null, errorCode: failure?.code ?? null,
     });
     if (failure) {
-      if (failure.status === 401 || failure.status === 403) await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { status: 'error', errorCode: failure.code }).catch(() => false);
+      if (failure.status === 401 || failure.status === 403) await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { status: 'error', errorCode: failure.code }, opened.revision).catch(() => false);
       const recent = await deps.store.recentOutcomes(rule.id, NOAH_SNS_LIMITS.failuresToPause);
       if (recent.length === NOAH_SNS_LIMITS.failuresToPause && recent.every((item) => item.status === 'failed' && item.errorCode === failure!.code)) {
         const paused = await deps.store.systemSetRule(rule.id, 'paused', `failed:${failure.code}`.slice(0, 80));
@@ -279,15 +279,18 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
         await Promise.all(accounts.map(account => withToken(account)));
       }
       if (!adapter.poll || !adapter.capabilities.pollEveryMs) continue;
-      for (const account of await deps.store.accountsToPoll(adapter.provider, now - adapter.capabilities.pollEveryMs)) {
+      const before = now - adapter.capabilities.pollEveryMs;
+      for (const account of await deps.store.accountsToPoll(adapter.provider, before)) {
+        if (!await deps.store.claimPoll(account, before, now).catch(() => false)) continue;
         const opened = await withToken(account);
-        await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { lastPollAt: now }).catch(() => false);
         if (!opened) continue;
+        const current = await deps.store.account(account.ownerId, account.provider, account.accountId);
+        if (!current || current.revision !== opened.revision || current.status !== 'active' || current.sending !== 'on') continue;
         try {
           const events = await adapter.poll(opened, { fetch: deps.fetch }, account.lastPollAt ?? now - NOAH_SNS_LIMITS.pendingTtlMs);
           polled += 1;
           await receive(adapter.provider, events);
-        } catch { await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { errorCode: 'poll-failed' }).catch(() => false); }
+        } catch { await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { errorCode: 'poll-failed' }, opened.revision).catch(() => false); }
       }
     }
     // 送る所の印のまま 10 分たった行（処理の途中で止まった）は failed（stuck）にする。送り直さない（相手へ 2 通にしない）。
