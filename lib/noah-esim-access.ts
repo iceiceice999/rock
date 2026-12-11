@@ -6,7 +6,7 @@ export function noahEsimRequestScope(request: Request): 'noah' | null {
     '/api/noah/shared-compute/pool',
     '/api/noah/connect', '/api/noah/ask', '/api/noah/profile',
     '/api/noah/registration', '/api/noah/registration/browser',
-    '/api/noah/data', '/api/noah/feedback',
+    '/api/noah/data', '/api/noah/learning', '/api/noah/feedback',
   ].includes(path)) return 'noah';
   if (['GET', 'POST'].includes(method) && /^\/api\/noah\/(connect|ask)\/[A-Za-z0-9._:-]{1,160}$/.test(path)) return 'noah';
   if (method === 'GET' && /^\/api\/noah\/connect\/[A-Za-z0-9._:-]{1,160}\/tools$/.test(path)) return 'noah';
