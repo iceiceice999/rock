@@ -1,4 +1,5 @@
 ## 2026-12-12
+- Noahの[相棒キャラクターの下書き](docs/noah/drafts/favorite-character-agent-20261211.md#2026-12-12-の調査結果)に、他社IPの利用方法ごとの許諾範囲と作品別の公式窓口を追記（mainへ直接反映）。
 - miiのESP32-S3内蔵温度センサーからMacへ実測を取り込み、Eveでの保存とNoahでの同一Job再開・取消をローカルD1で受入（mainへ直接反映）。
 - miiの内部設計を改訂。固定4 Tower・Hub・表示層と可搬Core、Eve・Noahの共通OS、USB実測から実機受入までを[29章](docs/mii/design/29-internal-architecture.md)に記録（mainへ直接反映）。
 - 作業票272の実装・検査と残件を履歴の台帳・報告に記録した（[PR #318](https://github.com/iceiceice999/rock/pull/318)）。
