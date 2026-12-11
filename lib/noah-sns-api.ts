@@ -98,10 +98,16 @@ function ruleView(rule: NoahSnsRule, sentToday: number, now: number) {
     createdAt: rule.createdAt, updatedAt: rule.updatedAt, revision: rule.revision,
   };
 }
-const accountView = (account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[number]) => ({
-  provider: account.provider, accountId: account.accountId, username: account.username, status: account.status, sending: account.sending, selfTest: account.selfTest,
-  errorCode: account.errorCode, tokenExpiresAt: account.tokenExpiresAt, createdAt: account.createdAt, revision: account.revision,
-});
+function accountView(account: Awaited<ReturnType<NoahSnsStore['listAccounts']>>[number], now: number) {
+  const expired = account.provider === 'instagram' && account.status === 'active' &&
+    account.tokenExpiresAt !== null && account.tokenExpiresAt <= now;
+  return {
+    provider: account.provider, accountId: account.accountId, username: account.username,
+    status: expired ? 'error' : account.status, sending: account.sending, selfTest: account.selfTest,
+    errorCode: expired ? 'token-expired' : account.errorCode, tokenExpiresAt: account.tokenExpiresAt,
+    createdAt: account.createdAt, revision: account.revision,
+  };
+}
 
 export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
@@ -204,7 +210,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         const available = !!deps.cipher && await deps.store.available();
         const modelAvailable = !!deps.modelAvailable;
         if (!owner) return json({ signedIn: false, available, modelAvailable, providers, accounts: [], ownerScope: null });
-        return json({ signedIn: true, available, modelAvailable, providers, accounts: (await deps.store.listAccounts(owner)).map(accountView), ownerScope: await ownerScopeFor(owner) });
+        return json({ signedIn: true, available, modelAvailable, providers, accounts: (await deps.store.listAccounts(owner)).map(account => accountView(account, deps.now())), ownerScope: await ownerScopeFor(owner) });
       }
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
       const { owner, ownerScope, value } = await writeInput(deps, request, 8 * 1024);
@@ -224,7 +230,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           const done = await adapter.manualConnect(value.input, deps.config, { fetch: deps.fetch });
           const tokenCipher = await deps.cipher.seal(owner, noahSnsTokenAad(provider, done.accountId), done.token);
           const account = await deps.store.connectAccount({ ownerId: owner, provider, accountId: done.accountId, username: done.username, tokenCipher, tokenExpiresAt: done.expiresAt, scopes: done.scopes, consentVersion: NOAH_SNS_CONSENT_VERSION });
-          return json({ account: accountView(account), ownerScope });
+          return json({ account: accountView(account, deps.now()), ownerScope });
         }
         case 'sending': case 'self-test': {
           exactly(value, ['action', 'provider', 'accountId', 'value', 'revision']);

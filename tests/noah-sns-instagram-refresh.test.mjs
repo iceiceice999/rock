@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
 import { noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
 import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
 import { instagramAdapter } from '../lib/noah-sns-instagram.ts';
@@ -81,4 +82,17 @@ void test('an expired Instagram grant cannot send or call the renewal endpoint',
   await engine.receive('instagram', [comment()]);
   assert.equal(f.events()[0].error_code, 'token-unavailable');
   assert.deepEqual(calls, []);
+});
+
+void test('the SNS account list offers reconnection for an expired Instagram grant', async t => {
+  const { f, engine } = prepare(t);
+  await f.connect({ tokenExpiresAt: NOW - 1 });
+  const api = createNoahSnsApi({ authenticate: async () => OWNER, store: f.store, engine,
+    adapters: { instagram: instagramAdapter }, cipher: f.cipher, stateKey: null, config,
+    fetch: async () => assert.fail('account rendering must not fetch a provider'), now: f.time });
+  const response = await api.accounts(new Request('https://example.test/api/noah/sns/accounts'));
+  const { accounts } = await response.json();
+  assert.equal(accounts[0].status, 'error');
+  assert.equal(accounts[0].errorCode, 'token-expired');
+  assert.equal((await f.store.account(OWNER, 'instagram', 'acct1')).status, 'active');
 });
