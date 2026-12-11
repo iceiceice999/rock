@@ -11,6 +11,8 @@
 
 Slack は `X-Slack-Request-Timestamp` と `X-Slack-Signature`、生本文の `v0:<timestamp>:<body>` を HMAC-SHA256 で照合し、5 分を超えた要求を断る。[公式の署名確認](https://docs.slack.dev/authentication/verifying-requests-from-slack/) と [Events API](https://docs.slack.dev/apis/events-api/) に従い、3 秒以内に ACK して処理は Worker の待機処理へ渡す。返信は `chat.postMessage` の `thread_ts` を使い、アプリの名前で同じスレッドへ返す。[公式の送信口](https://docs.slack.dev/reference/methods/chat.postMessage/)
 
+OAuth v2 の `authed_user.id`（インストールした本人）と Events API の `authorizations[].user_id` / `bot_user_id`（インストールされた bot）は別の識別子である。Noah は両方を封印して保存し、外部アカウントの識別子は `team.id:bot_user_id` とする。署名済みイベントの team と bot が保存値に一致しないもの、bot 自身またはインストール本人が発したものは受け取らない。`message` のルールは `posts` に選んだチャンネル ID の集合を必ず持ち、全チャンネル指定では作成できず、受信時と送信直前の両方で対象を再確認する。
+
 ## LINE
 
 1. [LINE Developers Console](https://developers.line.biz/console/) で、自分が所有する Messaging API のチャネルを開く。
@@ -24,7 +26,7 @@ Webhook の `destination` で公式アカウントを選び、そのアカウン
 ## メール
 
 1. 運営が用意している受け取り用ドメインを Cloudflare Email Routing に置き、MX と Worker の Email handler を本人のドメイン設定で確認する。DNS/MX の変更は本人が行う。
-2. `/noah/sns` のメール札で、返信元に使う本人のメールアドレスを入力して「受け取り先を作る」を押し、表示された `in+<乱数>@<ドメイン>` を Gmail 等の転送先に登録する。返信元アドレスは暗号化されたアカウント情報へ保存し、画面や記録には再表示しない。乱数はアカウントの暗号化された受け口を指し、作り直した時は前の宛先を使えない。
+2. `/noah/sns` のメール札で、返信元に使う本人のメールアドレスを入力して「受け取り先を作る」を押し、表示された `in+<乱数>@<ドメイン>` を Gmail 等の転送先に登録する。返信元アドレスは暗号化されたアカウント情報へ保存し、画面や記録には再表示しない。再発行する時は既存メールの「外す」を押して確認し、停止後に同じ欄で「受け取り先を作る」を押す。外したアカウントの乱数は直ちに無効になり、Gmail 側の転送先も新しい住所へ置き換える。
 3. Gmail の転送確認メールは本人が Google の画面で確認する。Noah は確認リンクを開かない。フィルタは本人が決めた相手・条件だけを転送するようにする。
 4. 自動返信を有効にする場合は、同じメール札の「Gmail の送信をつなぐ」から本人の Google 同意画面を開き、`https://www.googleapis.com/auth/gmail.send` だけを説明する。OAuth 後も受け取り先の住所は作り直さず、`gmail.readonly`・`gmail.modify` 等の読み取り権限は要求しない。Google の [send-only scope 表](https://developers.google.com/workspace/gmail/api/auth/scopes) と [messages.send](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send) を参照する。
 

@@ -199,6 +199,8 @@ void test('authorizeNoahSnsSend: 全部が合う時だけ通る', async () => {
   await rejects({ outgoing: outgoing({ text: 'hanakoさん、DM を送りました' }) }, 409, '決めた文と 1 文字違う');
   await rejects({ outgoing: outgoing({ accountId: 'acct2' }) }, 409, '別のアカウント');
   await rejects({ outgoing: outgoing({ targetRef: 'c2' }) }, 409, '別の相手');
+  const selectedPostRule = await approvedRule(baseSpec({ trigger: { kinds: ['comment'], posts: ['m1'] } }));
+  await rejects({ rule: selectedPostRule, event: event({ postRef: 'm2' }) }, 409, '選択していない投稿');
   await rejects({ rule: { ...rule, approval: { ...rule.approval, confirmation: 'noah-sns-rule/1' } } }, 409, '前の版の確かめ');
   const metered = { ...adapter, capabilities: { ...caps, pricing: 'metered' } };
   await rejects({ adapter: metered }, 422, '従量のつなぎ役');

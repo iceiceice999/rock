@@ -24,7 +24,10 @@ export type NoahMailInboundDeps = {
   domain?: string;
   now?: () => number;
   seen?: (eventKey: string) => Promise<boolean> | boolean;
+  /** Cloudflare Workers may supply HTMLRewriter; tests and Node use the safe local reader. */
+  htmlToText?: NoahMailHtmlToText;
 };
+export type NoahMailHtmlToText = (html: string) => string;
 export type NoahMailInboundResult =
   | { status: 'ignored'; reason: 'too-large' | 'unknown-recipient' | 'invalid-message' | 'duplicate' }
   | { status: 'event'; event: NoahSnsEvent; account: NoahMailRecipient; autoReply: boolean; reason?: string };
@@ -96,7 +99,54 @@ function cloudflareDmarcPass(raw: string) {
   return firstRaw.slice(separator + 1).split(';').some((clause) => /^dmarc[\t ]*=[\t ]*pass(?:[\t ]|$)/iu.test(clause.trim()));
 }
 
-function bodyText(raw: string, headers: Map<string, string[]>): string {
+function skipHtmlTag(html: string, start: number) {
+  let quote = '';
+  for (let index = start + 1; index < html.length; index += 1) {
+    const char = html[index];
+    if (quote) {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === '>') return index + 1;
+  }
+  return html.length;
+}
+
+/**
+ * Extract plain text without treating HTML as a regular-expression language.
+ * In particular, this drops script/style bodies even for `<script >` and
+ * `</script >`, and never returns tag attributes as message text.
+ */
+export const noahMailHtmlToText: NoahMailHtmlToText = (html) => {
+  const lower = html.toLowerCase(), parts: string[] = [];
+  let index = 0;
+  while (index < html.length) {
+    const open = html.indexOf('<', index);
+    if (open < 0) { parts.push(html.slice(index)); break; }
+    if (open > index) parts.push(html.slice(index, open));
+    if (html.startsWith('<!--', open)) {
+      const end = html.indexOf('-->', open + 4);
+      index = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    let cursor = open + 1;
+    while (cursor < html.length && /[\t\n\f\r ]/u.test(html[cursor])) cursor += 1;
+    const closing = html[cursor] === '/';
+    if (closing) cursor += 1;
+    const nameStart = cursor;
+    while (cursor < html.length && /[A-Za-z0-9:-]/u.test(html[cursor])) cursor += 1;
+    const name = lower.slice(nameStart, cursor);
+    if (!name) { index = skipHtmlTag(html, open); continue; }
+    if (!closing && (name === 'script' || name === 'style')) {
+      const close = lower.indexOf(`</${name}`, cursor);
+      index = close < 0 ? html.length : skipHtmlTag(html, close);
+      continue;
+    }
+    index = skipHtmlTag(html, open);
+  }
+  return parts.join(' ').replace(/&nbsp;/giu, ' ').replace(/\s+/gu, ' ').trim();
+};
+
+function bodyText(raw: string, headers: Map<string, string[]>, htmlToText = noahMailHtmlToText): string {
   const separator = raw.search(/\r?\n\r?\n/u);
   if (separator < 0) return '';
   const body = raw.slice(separator).replace(/^\r?\n\r?\n/u, '');
@@ -111,7 +161,7 @@ function bodyText(raw: string, headers: Map<string, string[]>): string {
       }
     }
   }
-  if (/text\/html/iu.test(contentType)) return body.replace(/<style[\s\S]*?<\/style>/giu, ' ').replace(/<script[\s\S]*?<\/script>/giu, ' ').replace(/<[^>]+>/gu, ' ').replace(/&nbsp;/giu, ' ').replace(/\s+/gu, ' ').trim();
+  if (/text\/html/iu.test(contentType)) return htmlToText(body);
   return body.trim();
 }
 
@@ -148,7 +198,7 @@ export async function handleNoahInboundMail(rawBody: Uint8Array, envelope: { fro
   const envelopeFrom = address(envelope.from), fromValues = headers.get('from') ?? [], headerFrom = fromValues.length === 1 ? strictMailAddress(fromValues[0]) : '';
   if (!envelopeFrom.includes('@')) return { status: 'ignored', reason: 'invalid-message' };
   const from = headerFrom || envelopeFrom;
-  const subject = first(headers, 'subject').replace(/[\r\n]+/gu, ' ').trim().slice(0, 500), body = bodyText(raw, headers).slice(0, 2_000);
+  const subject = first(headers, 'subject').replace(/[\r\n]+/gu, ' ').trim().slice(0, 500), body = bodyText(raw, headers, deps.htmlToText).slice(0, 2_000);
   const fromMismatch = !headerFrom || headerFrom !== envelopeFrom;
   const blocked = fromMismatch ? (headerFrom ? 'from-mismatch' : 'invalid-from') : !cloudflareDmarcPass(raw) ? 'unverified-sender' : loopReason(headers, headerFrom, account);
   const event: NoahSnsEvent = {

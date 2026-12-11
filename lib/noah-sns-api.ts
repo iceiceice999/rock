@@ -146,7 +146,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch { return json({ error: 'Bad Request' }, 400); }
       const challenge = adapter.challengeBody?.(body);
       if (challenge !== null && challenge !== undefined) return new Response(challenge, { status: 200, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
-      const events = adapter.parseWebhook(body);
+      const events = adapter.parseWebhook(body, signatureAccount);
       // 受けて保存するまでは、この中で済ませる（相手へ 200 を返す前に、重複を捨てて保存する）。送るのは返事の後（waitUntil）。
       const counts = await deps.engine.receive(provider, events);
       return json({ ok: true, received: counts.received });
