@@ -27,6 +27,11 @@
 - 本人の確かめと、同じ Noah からの操作かの確かめは `lib/noah-intake-api.ts` の型。
 - R2 に本人の物を置く型は `lib/noah-profile-sharing.ts`（鍵の頭は `noah-private/`）。
 
+## 2026-12-11 の追記（Fable。作業票 231・233 の実装で分かった事）
+
+- 共有の受け口の住所は `/api/noah/inbox/share-target` にした（前は `/noah/inbox/share-target`）。本番の入口（`services/sky-web/main-page-policy.mjs`）は、一覧に無い頁の道を 404 にする。`/api` の下は、一覧が要らない。
+- 頁 `/noah/inbox` は、本番の入口の一覧に足さないと、本番で 404 になる。足すのは、この作業票ではしない。引き継ぎ書（`docs/noah/sns-and-link-page-handover-20261211.md`）の 8 章の「道を足す PR」で、他の道と一緒に 1 回でする。
+
 ## 公式の頁で確かめる事
 
 - Android（Chrome）の共有の受け取り: Web アプリの定義の `share_target`。<https://developer.chrome.com/docs/capabilities/web-apis/web-share-target> ホーム画面に入れた後だけ、共有の一覧に出る。ファイルを受ける時は `method: "POST"` と `enctype: "multipart/form-data"`。
@@ -95,7 +100,7 @@ type NoahInboxItem = {
 
 ```ts
 share_target: {
-  action: '/noah/inbox/share-target',
+  action: '/api/noah/inbox/share-target',
   method: 'POST',
   enctype: 'multipart/form-data',
   params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'image', accept: ['image/jpeg', 'image/png', 'image/webp'] }] },
@@ -103,8 +108,8 @@ share_target: {
 ```
 
   型が合わない時は、今の型の広げ方に合わせる。他のアプリの定義（RockstarOS・Eve など）は変えない。
-- 共有の POST は、ブラウザーの外（OS）から来る。だから、この POST そのものでは保存しない。`public/sw.js` に、**`/noah/inbox/share-target` への POST だけ**を受ける処理を足す: 本文（`formData`）を、専用のキャッシュ（`noah-share-in-v1`）に 1 件だけ置き、`/noah/inbox?shared=1` へ 303 で送る。`/noah/inbox` の画面は、開いた時に `shared=1` を見て、置いてある物を読み、3 の口（同じ Noah からの操作の確かめつき）で入れ、置いてある物を消し、住所から `shared=1` を取る。入れた後、下に「受け取り箱に入れました」「取り消す」を 5 秒出す。
-- サービスワーカーがまだ動いていない時（入れた直後の 1 回目など）のために、`app/noah/inbox/share-target/route.ts` を置く: POST を受けたら、何も保存せずに `/noah/inbox?shared=retry` へ 303 で送る。画面は「もう一度、共有から送ってください」と出す。
+- 共有の POST は、ブラウザーの外（OS）から来る。だから、この POST そのものでは保存しない。`public/sw.js` に、**`/api/noah/inbox/share-target` への POST だけ**を受ける処理を足す: 本文（`formData`）を、専用のキャッシュ（`noah-share-in-v1`）に 1 件だけ置き、`/noah/inbox?shared=1` へ 303 で送る。`/noah/inbox` の画面は、開いた時に `shared=1` を見て、置いてある物を読み、3 の口（同じ Noah からの操作の確かめつき）で入れ、置いてある物を消し、住所から `shared=1` を取る。入れた後、下に「受け取り箱に入れました」「取り消す」を 5 秒出す。
+- サービスワーカーがまだ動いていない時（入れた直後の 1 回目など）のために、`app/api/noah/inbox/share-target/route.ts` を置く: POST を受けたら、何も保存せずに `/noah/inbox?shared=retry` へ 303 で送る。画面は「もう一度、共有から送ってください」と出す。
 - `public/sw.js` は、全部のアプリが使う。足すのは、上の 1 つの道だけ。今ある処理（`install`・`message`・`fetch` の他の道）の動きを変えない。キャッシュの名前の一覧（`CACHE_PREFIXES`）に、新しいキャッシュが古い物として消されないようにする。今ある `sw.js` の試験（地図で探す）が通る事。
 - ログインしていない時: `/noah/inbox` は、今のログインの案内を出す。置いてある物は、ログインの後に入れる（1 時間たったら消す）。
 
@@ -139,7 +144,7 @@ AGENTS.md §9 を守る。先に `design/references/README.md` を読む。今�
 - 状態: 「新しい」「とっておく」「済んだ」で絞れる。
 - 空の状態: 送り方を 3 つ、絵つきで出す。
 - 消す時は、画面の中で確かめる（`confirm()` を使わない）。消した後、5 秒「取り消す」を出す（取り消すまで、実際には消さない）。
-- Noah の中の入口: 今ある一覧に「受け取り箱」を 1 つ足す。
+- Noah の中の入口: `components/noah-account-menu.tsx` に「受け取り箱」を 1 つ足す（作業票 231 が「SNS の自動の返事」を足した所のすぐ後）。**`components/noah-shell.tsx` は変えない**（本番の入口の測った記録に、このファイルの hash が入っていて、変えると `tests/release-readiness.test.mjs` が 15 件落ちる）。
 - 6 言語の文言を `lib/noah-i18n-inbox.ts` に足す。
 
 ### 8. SNS の本体につなぐ（task 231 が main にある時だけ。無ければ、この手順をとばして作業記録に書く）
@@ -153,7 +158,7 @@ AGENTS.md §9 を守る。先に `design/references/README.md` を読む。今�
 - 写真: 種類が違う、8MB を超える、先頭のバイトが合わない物を断る。
 - 口: 他の人の物を読めない・直せない・消せない。`origin` が違うと 403。500 件を超えると断る。消すと R2 の写真も消える。
 - ショートカットの口: 鍵が無い・違う・止めた鍵で 401。`Origin` つきで 403。61 回目で 429。この鍵で一覧を読めない。入れた物が、その鍵の持ち主の箱にだけ入る。保存した物に、鍵そのものが無い（ハッシュだけ）。
-- `sw.js`: `/noah/inbox/share-target` への POST だけを受け、他の POST と、他の道の GET の動きが変わらない。
+- `sw.js`: `/api/noah/inbox/share-target` への POST だけを受け、他の POST と、他の道の GET の動きが変わらない。
 - 表が無い時、読む口が空を返し、例外が出ない。
 - 写真から読んだ文に命令があっても、何も実行しない（文として保存されるだけ）。
 
