@@ -6,7 +6,7 @@
 
 [履歴の台帳（2026-12-11）](../history/README.md)は、この 24 時間に一回実装した物・やめた案・考えた道筋を、流れごとにまとめた所。下の文書のうち、実装が枝にしか無い物（未マージ）は、ここに枝の名前と先頭の commit がある。
 
-[探して無い時に、その場で作る](../services/noah-make-on-miss.md)の実装は [task 273](../../codex/tasks/273-noah-make-on-miss.md)・[PR #306](https://github.com/iceiceice999/rock/pull/306)。検索の0件・近い結果だけを入口にし、部品・Jevの型例題合格・本人scope・実行枠・支払枠の証拠が全て揃った候補だけを ready/connect として受け付ける。現在のmainには有効な候補が無いため通常は wait、公式の口が無い操作は unavailable。検索語をURL・接続一覧・通信へ載せず、本人のクリック前は保存・掲載・外部送信・LLM呼出しをしない。対象試験21件、PRの正規CIと独立レビュー待ち（main未反映）。
+[探して無い時に、その場で作る](../services/noah-make-on-miss.md)の実装は [task 273](../../codex/tasks/273-noah-make-on-miss.md)・[PR #306](https://github.com/iceiceice999/rock/pull/306)。検索の0件・近い結果だけを入口にし、部品・Jevの型例題合格・本人scope・実行枠・支払枠の5つの証拠が全て揃った候補だけを純粋判定で ready/connect とする。現在のmainには有効な候補も既存の create/run 接続アダプターも無いため、画面は候補数を出さず通常は wait、公式の口が無い操作は unavailable。検索語をURL・接続一覧・通信へ載せず、本人のクリック前は保存・掲載・外部送信・LLM呼出しをしない。対象試験19件、PRの正規CIと独立レビュー待ち（main未反映）。
 
 [Noah 改善案（2026-12-11）](improvement-proposal-20261211.md)と、段ごとの [仕様書 250（見た瞬間を直す）](spec-250-first-look.md)・[仕様書 251（最初の成果まで）](spec-251-first-result.md)・[仕様書 252（探す・見つけてもらう）](spec-252-find-and-be-found.md)・[引き継ぎ書](handoff-20261211-noah-improvement.md)。**実装は 5 本の枝にあり、main には未反映**（[履歴](../history/20261211-noah-improvement.md)）。
 

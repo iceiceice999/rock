@@ -298,4 +298,4 @@
 | 270 | [270-noah-in-place-chrome.md](270-noah-in-place-chrome.md) | Noah を、使っているサイトの上に出す Chrome 拡張（押して話す・サイドパネルで入った道具を見せる・押した時だけそのタブを読む。12-08 に書いた物。番号は 194 から付け替えた） | 未着手 |
 | 271 | [271-noah-in-place-iphone.md](271-noah-in-place-iphone.md) | Noah を、iPhone の上から呼ぶ（Controlセンターから押して話す・Live Activity で見せる・共有メニューでリンクを受ける。12-08 に書いた物。番号は 195 から付け替えた） | 未着手 |
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | 指示書（Codex へ送る） |
-| 273 | [273-noah-make-on-miss.md](273-noah-make-on-miss.md) | Noah の検索で合う Agent が無い時の 4 種類の案内 | 🔶 [PR #306](https://github.com/iceiceice999/rock/pull/306)（ready/connect は5つの証拠が全て揃った時だけ。検索0・近似は wait、公式の口なしは unavailable。対象試験21件。main未反映） |
+| 273 | [273-noah-make-on-miss.md](273-noah-make-on-miss.md) | Noah の検索で合う Agent が無い時の 4 種類の案内 | 🔶 [PR #306](https://github.com/iceiceice999/rock/pull/306)（ready/connect は5つの証拠が全て揃った時だけの純粋判定。既存 create/run 接続が無いため画面は候補なしの wait/unavailable。対象試験19件。main未反映） |

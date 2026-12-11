@@ -30,10 +30,4 @@ export const NOAH_SEARCH_MAKE_MESSAGES = {
     'Tu texto se abre en la pantalla de consulta de Eve. Puedes revisarlo antes de enviarlo a la nube.',
     'يظهر نصك في شاشة التشاور مع Eve. يمكنك مراجعته قبل إرساله إلى السحابة.',
   ],
-  'すぐ使える': ['Ready to use', '可立即使用', '바로 사용 가능', 'Listo para usar', 'جاهز للاستخدام'],
-  'つないで作る': ['Connect to build', '连接后创建', '연결해서 만들기', 'Conecta para crear', 'اتصل للإنشاء'],
-  '確認済みの型が {count} 件あります。': ['{count} verified templates are ready.', '有 {count} 个已验证模板可用。', '검증된 유형 {count}개를 사용할 수 있습니다.', 'Hay {count} plantillas verificadas listas.', 'هناك {count} قوالب تم التحقق منها جاهزة.'],
-  '必要な連携: {connections}': ['Required connection: {connections}', '需要的连接：{connections}', '필요한 연결: {connections}', 'Conexión necesaria: {connections}', 'الاتصال المطلوب: {connections}'],
-  'この Agent を作る': ['Build this agent', '创建此Agent', '이 Agent 만들기', 'Crear este agente', 'إنشاء هذا الوكيل'],
-  '必要な連携をつないで作る': ['Connect the required service and build', '连接所需服务并创建', '필요한 서비스를 연결해 만들기', 'Conecta el servicio necesario y crea', 'صل الخدمة المطلوبة وأنشئه'],
 } as const;

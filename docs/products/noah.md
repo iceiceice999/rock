@@ -6,7 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-11 検索で合う Agent が無い時に、その場で出す4種類（すぐ使える・つなげば使える・待つ・できない）の判定を、部品・Jevの型例題・本人scope・実行枠・支払枠の証拠が全て揃った時だけ通すようにした（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)、対象試験21件）。棚の26件はdraftで独立した型例題合格は無いため、通常はwait、Instagram保存済み投稿のように公式の口が無い操作はunavailable。ready/connect は既存の保存・接続アダプターが本人のクリック後にだけ呼ばれ、検索語はURL・接続一覧・通信へ載せない。PRの正規CI・独立レビュー待ち（main未反映）。
+- 2026-12-11 検索で合う Agent が無い時の4種類の判定（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）を、部品・Jevの型例題・本人scope・実行枠・支払枠の5つの証拠で fail-closed にした。棚の26件はdraftで独立した型例題合格は無いため、既存画面は候補数を表示せず通常はwait、Instagram保存済み投稿のように公式の口が無い操作はunavailable。ready/connect は純粋判定と証拠形だけを先に用意し、既存の保存・開始・接続アダプターが無い間は画面へ接続していない。検索語はURL・接続一覧・通信へ載せない。対象試験19件、PRの正規CI・独立レビュー待ち（main未反映）。
 - 2026-12-11 保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を PR #302 で提案中。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage で動かす。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施（main未反映）。
 - 2026-12-11 スマホやSNSから送ったURL・文・写真を本人の受け取り箱（`/noah/inbox`）へ集める仕組みを追加。AndroidのWeb Share Target、貼り付け、SNSのinboxルール、iPhoneショートカットの受け口と手順書を用意した。鍵はハッシュだけを保存し、受け口は追加だけ（task 234・[PR #296](https://github.com/iceiceice999/rock/pull/296)。本番D1・iCloudリンク・公開は未実施）。
 - 2026-12-11 Agent の詳細で、同じ説明の文が「こんな用途に使えます」と「詳細」の2か所に出ていたのを、1か所にした。本番への公開は、まだ（いつもの公開の手順で出る）。 （task 09 続き・PR #298）

@@ -15,4 +15,3 @@
 .makeOffer { display: grid; gap: 6px; width: 100%; max-width: 720px; min-width: 0; text-align: left; overflow-wrap: anywhere; }
 .makeOffer > p { margin: 0; }
 .makeOffer > a { display: inline-flex; align-items: center; justify-self: start; max-width: 100%; min-height: 44px; }
-.makeOffer > button { display: inline-flex; align-items: center; justify-self: start; max-width: 100%; min-height: 44px; }
