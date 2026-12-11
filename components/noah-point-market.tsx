@@ -14,6 +14,7 @@ const time = new Intl.DateTimeFormat('ja', { timeZone: 'Asia/Tokyo', dateStyle: 
 
 export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
   const endpoint = `/api/noah/point-market?agentRef=${encodeURIComponent(agentRef)}`;
+  const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<View | null>(null);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,31 +57,35 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
   }
 
   return <details className={styles.box} onToggle={(event) => {
-    if (event.currentTarget.open && !view && !busy) void refresh();
+    const open = event.currentTarget.open;
+    setExpanded(open);
+    if (open && !view && !busy) void refresh();
   }}>
     <summary className={styles.secondary}>無料ポイントの予測市場</summary>
-    <p className={styles.muted}>無料ポイントで参加できます。ポイントの購入・換金・譲渡はできません。</p>
-    {view && view.availableMilli !== null && <p>使えるポイント {points.format(view.availableMilli / 1000)}</p>}
-    {view && view.markets.length === 0 && <p>このAgentの市場はまだありません。</p>}
-    {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
-      <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
-      <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>
-      <p>締め切り {time.format(item.closesAt)} · 答え合わせ {time.format(item.resolvesAt)}</p>
-      <p>保有数　はい {item.heldYes} ／ いいえ {item.heldNo}</p>
-      <p>{item.outcome === 'void' ? '無効・精算済み' : item.outcome ? `結果 ${item.outcome === 'yes' ? 'はい' : 'いいえ'}・精算済み` : item.open ? '受付中' : '答え合わせを待っています'}</p>
-    </section>)}
-    {((market && view?.canTrade) || retry) && <div className={styles.row}>
-      <label className={styles.field}><span>予測</span><select disabled={busy || !!retry} value={side} onChange={(e) => setSide(e.target.value === 'yes' ? 'yes' : 'no')}>
-        <option value="yes">はい</option><option value="no">いいえ</option>
-      </select></label>
-      <label className={styles.field}><span>売買</span><select disabled={busy || !!retry} value={action} onChange={(e) => setAction(e.target.value === 'sell' ? 'sell' : 'buy')}><option value="buy">購入</option><option value="sell">売却</option></select></label>
-      <label className={styles.field}><span>数量</span><input disabled={busy || !!retry} type="number" min={1} max={100} step={1} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
-      {quote !== null && <p>{quote >= 0 ? '支払い' : '受取見込み'} {points.format(Math.abs(quote) / 1000)} ポイント</p>}
-      <button type="button" className={styles.primary} disabled={busy || (!retry && (quote === null || !validQuantity || quantity < -(held ?? 0) || quote > (view?.availableMilli ?? 0)))}
-        onClick={() => void trade()}>{retry ? '同じ注文の結果を確認' : action === 'sell' ? '売る' : '買う'}</button>
-    </div>}
-    {market && view && !view.canTrade && <p className={styles.muted}>{view.ownerScope ? 'このAgentの関係者は参加できません。' : '参加には利用権を確認できるeSIM接続が必要です。'}</p>}
-    <button type="button" className={styles.secondary} disabled={busy} onClick={() => void refresh()}>更新</button>
-    {notice && <output className={styles.alert}>{notice}</output>}
+    {expanded && <>
+      <p className={styles.muted}>無料ポイントで参加できます。ポイントの購入・換金・譲渡はできません。</p>
+      {view && view.availableMilli !== null && <p>使えるポイント {points.format(view.availableMilli / 1000)}</p>}
+      {view && view.markets.length === 0 && <p>このAgentの市場はまだありません。直近の実績で、仕事を完了した利用者が20人以上の掲載Agentに市場が開きます。</p>}
+      {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
+        <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
+        <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>
+        <p>締め切り {time.format(item.closesAt)} · 答え合わせ {time.format(item.resolvesAt)}</p>
+        <p>保有数　はい {item.heldYes} ／ いいえ {item.heldNo}</p>
+        <p>{item.outcome === 'void' ? '無効・精算済み' : item.outcome ? `結果 ${item.outcome === 'yes' ? 'はい' : 'いいえ'}・精算済み` : item.open ? '受付中' : '答え合わせを待っています'}</p>
+      </section>)}
+      {((market && view?.canTrade) || retry) && <div className={styles.row}>
+        <label className={styles.field}><span>予測</span><select disabled={busy || !!retry} value={side} onChange={(e) => setSide(e.target.value === 'yes' ? 'yes' : 'no')}>
+          <option value="yes">はい</option><option value="no">いいえ</option>
+        </select></label>
+        <label className={styles.field}><span>売買</span><select disabled={busy || !!retry} value={action} onChange={(e) => setAction(e.target.value === 'sell' ? 'sell' : 'buy')}><option value="buy">購入</option><option value="sell">売却</option></select></label>
+        <label className={styles.field}><span>数量</span><input disabled={busy || !!retry} type="number" min={1} max={100} step={1} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
+        {quote !== null && <p>{quote >= 0 ? '支払い' : '受取見込み'} {points.format(Math.abs(quote) / 1000)} ポイント</p>}
+        <button type="button" className={styles.primary} disabled={busy || (!retry && (quote === null || !validQuantity || quantity < -(held ?? 0) || quote > (view?.availableMilli ?? 0)))}
+          onClick={() => void trade()}>{retry ? '同じ注文の結果を確認' : action === 'sell' ? '売る' : '買う'}</button>
+      </div>}
+      {market && view && !view.canTrade && <p className={styles.muted}>{view.ownerScope ? 'このAgentの関係者は参加できません。' : '参加には利用権を確認できるeSIM接続が必要です。'}</p>}
+      <button type="button" className={styles.secondary} disabled={busy} onClick={() => void refresh()}>更新</button>
+      {notice && <output className={styles.alert}>{notice}</output>}
+    </>}
   </details>;
 }
