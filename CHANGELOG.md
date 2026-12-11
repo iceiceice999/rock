@@ -1,4 +1,6 @@
 ## 2026-12-11
+
+- 法人研修の初回利用を5人で確かめる匿名観察票、ローカル集計、18件の試験を追加（task 114、mainへ直接反映）。実利用者試行は未実施。
 - Mac 側へ渡す紙 `docs/noah/agent-market-go-live-20261211.md` を書き、引き継ぎ書の 6 章の表を、手順 4〜9 の今の状態に直した（手順 4〜6 は PR #280〜#282 でマージ済み。手順 7 の migration は PR #283 で本人の判断待ち。手順 8 は未着手）。
 - 予測リーグの段 2（記録と画面）を作った（task 224 の 4 章）: 表の下書き `docs/contracts/noah-forecast-league-v1.sql`（`noah_league_forecasts`。直せない・消せない・答え合わせだけ 1 回。賭け金・景品・換金の列は無い）、入口 `/api/noah/league`（`lib/noah-forecast-league-api.ts`・`lib/noah-forecast-league-server.ts`。`NOAH_FORECAST_LEAGUE=on` と、審査者か `NOAH_FORECAST_ALLOW` の人だけ。読んだ時に締まった月を採点）、画面 `/noah/league`、審査者の画面（`/noah/review/fund`）の「みんなの見込み」と設計書の 8.5 の条件。段 1 の関数は、作業票の例と合っていた（直していない）。試験 8 本（PR #282）。
 - 名義と一緒に運用の権限を渡す所と、手入れの選び方を作った（task 223 の段 2。引き継ぎ書の判断 1〜3）: 売り買いの終わり（`tradeFinish`。入口と通知の両方）で、包みの持ち主を買った人へ・前の販売の条件を止める・設定を写す（つなぎ先は写さない）・手入れを「自分でする」に戻す（`lib/noah-title-control.ts`。途中で止まっても続きを書く）、載せた元の file を包みの持ち主も読める（`lib/noah-agent-store.ts`）、手入れの選び方（`lib/noah-title-care.ts`。既定は自分でする・Eve に任せるのは `careOpen` の時だけ・月の上限を超える手入れは持ち主に聞く・Jev の合格が無い入れ替えは断る・利用料は `agent_usage` の行）、表の下書き `noah_akira_care`・`noah_akira_care_log`、画面（お金の画面の「手入れの仕方」・売り買いの画面の引き継ぎの紙とつなぎ先の知らせ）。`careOpen` の既定は偽。試験 7 本（PR #281）。
