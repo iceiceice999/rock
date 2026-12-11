@@ -10,7 +10,7 @@ const digestCache = new Map<string, string>();
 // directory is also used in the synchronous search-score path, so keep this
 // small Web-Crypto-free implementation here.  It is the same SHA-256 digest
 // (UTF-8 input, lower-case hexadecimal output) and works in Workers and Node.
-const K = [
+const K: readonly number[] = [
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b,
   0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01,
   0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7,
@@ -25,7 +25,7 @@ const K = [
   0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
   0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ] as const;
-const INITIAL = [
+const INITIAL: readonly number[] = [
   0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ] as const;

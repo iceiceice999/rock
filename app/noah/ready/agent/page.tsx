@@ -1,13 +1,33 @@
+import { cache } from 'react';
 import NoahReadyDetail from '@/components/noah-ready-detail';
+import type { NoahReadyDetailData } from '@/components/noah-ready-detail';
 import NoahShelfOpened from '@/components/noah-shelf-opened';
 import NoahTrialEntry from '@/components/noah-trial-entry';
 import { NoahPackageExplanation } from '@/components/noah-agent-explanation';
-import { noahAgentShareMetadata } from '@/lib/noah-agent-share';
-import { publicNoahShareAgent } from '@/lib/noah-agent-share-server';
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  return noahAgentShareMetadata(await publicNoahShareAgent((await searchParams).id));
-}
+import { noahAgentShareMetadata, noahAgentShareUrl } from '@/lib/noah-agent-share';
+import { GET as getIntake } from '@/app/api/noah/intake/route';
+import { noahPinTopic } from '@/lib/noah-pins';
+import { noahJsonLdScript, noahSoftwareJsonLd } from '@/lib/noah-structured-data';
 const PACKAGE_ID = /^pkg:[a-z0-9][a-z0-9-]{1,62}$/u;
+const publicDetail = cache(async (id: string): Promise<NoahReadyDetailData | null> => {
+  if (id.length < 3 || id.length > 400 || /[\u0000-\u001f\u007f]/u.test(id)) return null;
+  try {
+    const response = await getIntake(new Request(`https://avoado.si/api/noah/intake?${new URLSearchParams({ id })}`));
+    if (!response.ok) return null;
+    const detail = await response.json() as NoahReadyDetailData;
+    return typeof detail.id === 'string' && detail.id === id && detail.listed === true ? detail : null;
+  } catch {
+    return null;
+  }
+});
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+  const raw = (await searchParams).id;
+  const id = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] ?? '' : '';
+  if (PACKAGE_ID.test(id)) return noahAgentShareMetadata(null);
+  const detail = await publicDetail(id);
+  return noahAgentShareMetadata(detail ? { id: detail.id, name: detail.name, summary: detail.summaryJa || detail.summary, provider: detail.provider } : null);
+}
 // 系列の ID は `/` を含むので、パスに入れずに、query の id で受ける。tool は、棚のカードから来た時に、最初に選んでおく道具（無い・使えない道具なら、選ばない）。
 // from・pos は、棚のカードの ID と位置（開いた事を数え、試行の本人の報告を、その下に出す）。via は、試行の経路の札。
 export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; tool?: string | string[]; from?: string | string[]; pos?: string | string[]; via?: string | string[] }> }) {
@@ -19,5 +39,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   // カードの説明（?id=pkg:…）も、試行の経路の札を受ける（経路にカードを結んだ時、リンクはカードの頁へ直接つなぐ。docs/noah/trial-300.md の 11 章）。
   // 中身はパッケージの中の画面（NoahPackageExplanation が出す。task 126 の 3.2）。ホームの列・棚のカードから来た時（pos 付き）は、開いた事を数える。
   if (PACKAGE_ID.test(id)) return <><NoahTrialEntry via={via} />{pos !== null && <NoahShelfOpened from={id} pos={pos} />}<NoahPackageExplanation key={id} id={id} /></>;
-  return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} /></>;
+  const initialDetail = await publicDetail(id);
+  const structured = initialDetail && noahSoftwareJsonLd({
+    name: initialDetail.name,
+    description: initialDetail.summary,
+    url: noahAgentShareUrl(initialDetail.id),
+    provider: initialDetail.provider,
+    topic: noahPinTopic(initialDetail.name, initialDetail.summary),
+    free: initialDetail.connect.price.model === 'free',
+  });
+  return <><NoahTrialEntry via={via} />{from && pos !== null && <NoahShelfOpened from={from} pos={pos} />}<NoahReadyDetail key={id} id={id} tool={tool} from={from} initialDetail={initialDetail ?? undefined} />{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(structured) }}/>}</>;
 }
