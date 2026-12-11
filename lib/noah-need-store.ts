@@ -178,9 +178,10 @@ export async function noahNeedStoreUpdate(operation: NoahNeedStoreOperation, now
   try {
     db = await openDatabase();
     if (!db) return { state: applyFallback(), saved: false };
+    const database = db;
     let next = fallback;
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STATE_STORE, 'readwrite');
+      const transaction = database.transaction(STATE_STORE, 'readwrite');
       const objectStore = transaction.objectStore(STATE_STORE);
       const request = objectStore.get(STATE_KEY);
       request.onsuccess = () => {
