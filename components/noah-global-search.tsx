@@ -9,6 +9,7 @@ import { noahAdultCard } from '@/lib/noah-adult';
 import { noahWishChips, noahReadWish } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_PIN_RANK } from '@/lib/noah-pins';
+import { noahNeedRemember } from '@/lib/noah-need-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { NOAH_LIVE_SEARCH_DELAY, announceNoahSearch } from './noah-live-search';
 import { useNoahAdultAllowed } from './noah-adult';
@@ -236,6 +237,7 @@ export default function NoahGlobalSearch() {
 
   function submitSearch(query: string) {
     const word = query.trim().slice(0, 200);
+    if (word) void noahNeedRemember({ source: 'noah-search', text: word, at: Date.now() });
     setHistory(rememberNoahSearch(localHistory(), word));
     window.location.assign(noahGlobalSearchHref(window.location.href, word));
   }

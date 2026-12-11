@@ -1,13 +1,19 @@
 ## 2026-12-12
 - 作業票272 V を更新し、R #312、S #313、U2 #307 の通常マージと検査証跡、S の一部境界、U2 の task 194 実装範囲、0072〜0080 の source/SQLite replay、P/Q の残る受入、R2/provider 未接続を報告枝へ記録した。#316 の CI と Z 最終受入は未完了で、本番 D1・Sites・`noah:prod:check` は未実施。
 - 作業票272の履歴台帳 V を報告枝で更新。A〜Q の main/PR/試験、R #312 の最新 head `42b6a4708` と 66 件の対象試験、S/U2 の未完了、T/U の容量保留、公開 v393 の読み取り差分を記録した。報告はまだ main に入れておらず、本番 D1・Sites・`noah:prod:check` は未実施。
+- Eve の端末自己紹介・承認端末同期・端末別モデル選択・配置判断を実装した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel の payload/confirm は維持し、D1 migration・実機/署名・本番課金は未実施。
+- Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
+- Noah／Eve の機能を既存ページ内に置く画面構成の方針を設計正本と実装の入口に記録（main へ直接反映）。
 - Instagram の長期トークンを期限前に更新し、期限切れの場合は Noah の SNS 一覧から同じアカウントを再接続できるようにした（PR #315）。
 - Noah の X・Threads・YouTube の公式 SNS 接続を追加し、X の停止と送信枠、YouTube の利用枠を確かめる 0079 を用意した。TikTok は対象地域と認可を待つ札を出す（作業票 236・PR #314）。
 - Noah SNS の task 235 H を専用枝 `codex/noah-sns-open-20261212` で実装中。Slack の生本文署名・challenge・event id/thread、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard と Gmail send-only を追加し、準備画面・3種の型・手順書・合成試験 10 件を保存した。実アカウント/DNS/本番 D1・Sites・外部送信は未実施。PR・独立 review・必須 CI・UI 実測待ち（task 235）。
 - Noah SNS の task 235 H を [PR #308](https://github.com/iceiceice999/rock/pull/308) に実装した。Slack の生本文署名・challenge・event id/thread、OAuth の installer/bot ID の分離と選択チャンネル制約、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard・HTML本文抽出と Gmail send-only を追加し、準備画面・手順書・合成 H アダプタ試験 71 件を保存した。対象試験、`npm run lint:product`、H 対象の型検査、390px/1280px の合成画面確認は成功。実アカウント/DNS/Gmail 同意・転送確認・本番 D1・Sites・外部送信は未実施で、転送確認メールの固定差出人は公式資料で未確認。
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
+- Noahのtask 176/177 Rを実装中（15入口の同意・端末IndexedDB/worker計算・Eveの本人限定R2頼み・日次build・ホーム/周期表の画面と試験）。同意撤回と古い画面の追記はIndexedDBのreadwrite transaction内で現在値へだけ適用し、日次CLIのstdout/実行記録は集計runだけに制限した。Eveビルド・Jevの合否・定期実行からの本番送信や合格済み部品の取り込みは未検収で接続していない。対象試験は `node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` で66件、最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中。mainへの反映・公開・実課金は未実施。
 
 ## 2026-12-11
+- 18:17 の本人の答えを設計に入れた（PR #294）。決定の行を `docs/structure/07` に足した。公益の Agent の基金の設計書 `docs/services/noah-public-fund.md`、米国の紹介の設計書 `docs/services/noah-us-referral.md`、作業票 `codex/tasks/274-noah-detail-as-market.md` を書いた。**文書だけ。コード・試験・本番は変えていない。外への申込（団体・求人）は送っていない。**
+- Agent の詳細を「値段の見える売り場」にする案と、応援・投資・寄付のお金の流れの下書きを足した（本人の依頼 17:08・17:59。`docs/noah/drafts/agent-market-main-and-support-flow-20261211.md`）。NPO を挟む案を米国と日本の決まりで調べ、本人に決めてほしい問い 13 件を書いた。**下書き。コード・試験・本番は変えていない。**
 - Noah の検索0・近似結果の「その場で作る」判定を、受け取り箱・Pain・SNS・Chrome 拡張にも接続した（task 273・[PR #306](https://github.com/iceiceice999/rock/pull/306)）。後続入口とPainは実際の本人の一言を端末内で判定し、無い場所だけ `wait`、公式の口が無い Instagram 保存済み投稿は `unavailable` と受け取り箱への代替を示す。Inbox はカードを開いただけでは案内を出さず本人クリック後だけ既存 handoff、Pain は本人選択後の no-match／「どれも違う」だけで案内し、候補・戻る・コピーを保つ。SNS は既存6型へのローカル一致なら下書き、Chrome は質問・既存の道を保ち最終的な no-match の時だけ案内する。検索語・入力文をクリック前にURL・ログ・LLM・外部送信へ載せない。PR CIで対象試験・Chrome合成受入を確認中、main未反映。
 - Noah の iPhone 入口 P を実装し、PR #303 を提出した（`NoahControl` の `OpenIntent` はアプリ内の押している間だけ話す入口、端末内 `evePainPlan`、Live Activity の行状態/4KB制限・更新・終了、URLと題名だけのShare Extension）。音声はファイルへ書かず、書き起こしは押している間のプロセス・メモリにだけ置き、端末内の道を作った直後に消す。許可待ちが離上後に返る古い押下を捨て、端末内認識が使えない時は同じ節の文字入力から本人が端末内計画を実行できる。共有候補は、本人が共有シートで既存の「Noah に送る」Shortcutを選んだ時だけtask 234の鍵つき受け口へ渡す（アプリは鍵・Cookieを保存せず、自動POSTせず、リンクをクエリに入れない）。既存のSafari・Text AutoFillは変えていない。XcodeGenとControl/Share/Appの署名なしSimulator build、Swift状態/共有試験は成功。実機・署名・APNs・公開は未確認・未実施（main反映前）。
 

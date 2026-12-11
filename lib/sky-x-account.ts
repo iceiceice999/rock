@@ -1,7 +1,9 @@
 /** Owner OAuth only. No cookie export, browser scripting, app-only token or undocumented X endpoints. */
 import { xRetryAt } from './sky-x-feed.ts';
-export const X_ACCOUNT_CONSENT = 'x-account-read-v1';
-const SCOPES = 'tweet.read users.read offline.access',
+/** v2 adds owner-only liked-post reads. Existing users must explicitly re-consent. */
+export const X_ACCOUNT_CONSENT = 'x-account-read-v2';
+export const X_ACCOUNT_SCOPES = 'tweet.read users.read like.read offline.access';
+const SCOPES = X_ACCOUNT_SCOPES,
   TTL = 15 * 60_000,
   STATE_TTL = 10 * 60_000;
 type Db = Pick<D1Database, 'prepare' | 'batch'>;
@@ -40,7 +42,7 @@ type Account = {
   request_count: number;
   error_code: string | null;
 };
-type Tokens = { access: string; refresh: string; expiresAt: number };
+type Tokens = { access: string; refresh: string; expiresAt: number; scopes?: string[] };
 export class XAccountError extends Error {
   readonly code: string;
   readonly status: number;
@@ -293,6 +295,15 @@ export function xAccountService(
   async function status() {
     const a = await row();
     let posts: XAccountPost[] = [];
+    let likeReadConsented = false;
+    if (a?.status === 'connected' && a.tokens && a.remote_id && config) {
+      try {
+        const tokens = await ready().cipher.open<Tokens>(a.tokens, `tokens:${a.remote_id}`);
+        likeReadConsented = tokens.scopes?.includes('like.read') === true;
+      } catch {
+        likeReadConsented = false;
+      }
+    }
     if (
       a?.status === 'connected' &&
       a.cache &&
@@ -309,6 +320,7 @@ export function xAccountService(
       setupRequired: !config,
       missing: settings.missing,
       connected: a?.status === 'connected' && !!a.tokens,
+      likeReadConsented,
       account: a?.remote_id
         ? { username: a.username, name: a.display_name }
         : null,
@@ -449,6 +461,7 @@ export function xAccountService(
       access: v.access_token,
       refresh: v.refresh_token,
       expiresAt: clock() + v.expires_in * 1000,
+      scopes: (v.scope as string).split(' ').filter(Boolean),
     } satisfies Tokens;
   }
   async function begin(consent: unknown) {
@@ -681,5 +694,13 @@ export function xAccountService(
       .run();
     return status();
   }
-  return { status, begin, callback, refresh, disconnect };
+  /** Server-only access for the likes worker. Never expose this from a route response. */
+  async function readAccessToken() {
+    const c = ready(), a = await row();
+    if (!a || a.status !== 'connected' || !a.tokens || !a.remote_id)
+      throw new XAccountError('reconnect-required', 401);
+    const tokens = await c.cipher.open<Tokens>(a.tokens, `tokens:${a.remote_id}`);
+    return { token: tokens.access, xUserId: a.remote_id, revision: a.revision };
+  }
+  return { status, begin, callback, refresh, disconnect, readAccessToken };
 }

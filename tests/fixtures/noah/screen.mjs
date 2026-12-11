@@ -51,8 +51,23 @@ import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
 // Pain/SNS の no-match 表示が共有する純粋な入口判定を、カスタム画面台でも実物のまま渡す。
 import * as makeEntry from '../../../lib/noah-make-entry.ts';
+// X likes settings only reads the consent constant in the screen; keep the
+// exact pure module available to the harness instead of inventing a fixture.
+import * as xLikes from '../../../lib/noah-x-likes.ts';
+// task 176/177 のホーム・設定・周期表が既存の画面試験台で使う純粋な部品。
+import * as noahNeedConcepts from '../../../lib/noah-need-concepts.ts';
+import * as noahNeedEmbed from '../../../lib/noah-need-embed.ts';
+import * as noahNeedEngine from '../../../lib/noah-need-engine.ts';
+import * as noahNeedModel from '../../../lib/noah-need-model.ts';
+import * as noahNeedRoute from '../../../lib/noah-need-route.ts';
+import * as noahNeedSources from '../../../lib/noah-need-sources.ts';
+import * as noahNeedStore from '../../../lib/noah-need-store.ts';
+import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
+import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
+const noahNeedCards = JSON.parse(readFileSync(new URL('../../../data/noah-part-cards.json', import.meta.url), 'utf8'));
+const noahNeedVectors = JSON.parse(readFileSync(new URL('../../../data/noah-part-card-vectors.json', import.meta.url), 'utf8'));
 const Fragment = Symbol('Fragment');
 const jsx = (type, props, key) => ({ type, props: props ?? {}, key: key ?? null });
 
@@ -170,6 +185,8 @@ export function screen(options = {}) {
       if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
+      if (id === '@/data/noah-part-cards.json') return { default: noahNeedCards };
+      if (id === '@/data/noah-part-card-vectors.json') return { default: noahNeedVectors };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
       if (id.endsWith('.module.css')) return { default: new Proxy({}, { get: (_, name) => String(name) }) };
       if (options.modules?.[id]) return id === 'next/navigation' ? { usePathname: () => options.pathname ?? '/noah', useSearchParams: () => new URLSearchParams(options.search ?? ''), ...options.modules[id] } : options.modules[id];
@@ -254,6 +271,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-make-entry') return makeEntry;
+      if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
@@ -262,6 +280,15 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-life') return characterLife;
       if (id === '@/lib/noah-species') return speciesFaces;
       if (id === '@/lib/noah-lineage-cast') return lineageCast;
+      if (id === '@/lib/noah-need-concepts') return noahNeedConcepts;
+      if (id === '@/lib/noah-need-embed') return noahNeedEmbed;
+      if (id === '@/lib/noah-need-engine') return noahNeedEngine;
+      if (id === '@/lib/noah-need-model') return noahNeedModel;
+      if (id === '@/lib/noah-need-route') return noahNeedRoute;
+      if (id === '@/lib/noah-need-sources') return noahNeedSources;
+      if (id === '@/lib/noah-need-store') return noahNeedStore;
+      if (id === '@/lib/eve-need-cells') return eveNeedCells;
+      if (id === '@/lib/eve-pain-intake') return evePainIntake;
       if (id.startsWith('./')) return load(`components/${id.slice(2)}.${existsSync(new URL(`components/${id.slice(2)}.tsx`, ROOT)) ? 'tsx' : 'ts'}`);
       throw Error(`画面の試験の台に、${id} がありません`);
     };

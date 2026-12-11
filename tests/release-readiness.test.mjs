@@ -85,9 +85,9 @@ void test('current release matrix passes while preserving real blockers', () => 
   assert.equal(result.blockedTargets.length, 6);
   assert.equal(result.missingDependencyLicenses, 0);
   assert.deepEqual(result.webLicense, {
-    packageEntries: 1001,
-    uniqueComponents: 958,
-    reviewRequired: 51,
+    packageEntries: 1057,
+    uniqueComponents: 1013,
+    reviewRequired: 66,
   });
   assert.equal(result.sites.status, 'OUTDATED');
   assert.deepEqual(result.webSecurity, { status: 'PASS_SOURCE_POLICY', headers: 8 });

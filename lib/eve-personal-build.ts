@@ -1,6 +1,8 @@
 import { eveChatWorkload, parseEveChatReply, type EveChatPlan } from './eve-chat.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL } from './noah-cloud-contract.ts';
 import { noahModel } from './noah-model-catalog.mjs';
+import { LEGACY_PIXEL_PROFILE } from './rockstar-device-profile.ts';
+import { orderEveBuildCandidates, selectEveBuildModel } from './eve-build-model-select.ts';
 
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
@@ -28,9 +30,10 @@ export function evePersonalPlan(value: unknown): PersonalPlan | null {
 }
 
 export function evePersonalBuildModel(plan: PersonalPlan, preferredModel?: EveCloudBuildModel) {
-  if (preferredModel) return preferredModel;
-  const workload = eveChatWorkload(plan);
-  return workload === 'synthesize' || workload === 'plan' ? NOAH_CLOUD_REASONING_MODEL : NOAH_CLOUD_MODEL;
+  return selectEveBuildModel({
+    workload: eveChatWorkload(plan), place: 'cloud', profile: LEGACY_PIXEL_PROFILE,
+    candidates: eveCloudBuildModels, preferredModel,
+  }).model as EveCloudBuildModel;
 }
 
 export function eveBuildInstructions(value: unknown): string | null {
@@ -46,10 +49,10 @@ export function eveBuildMessages(plan: PersonalPlan) {
 }
 
 export function eveDeviceBuildModels(plan: PersonalPlan, preferredModel?: EveLocalBuildModel) {
-  if (preferredModel) return [preferredModel];
-  return evePersonalBuildModel(plan) === NOAH_CLOUD_REASONING_MODEL
-    ? [eveLocalBuildModels[1], eveLocalBuildModels[0]]
-    : eveLocalBuildModels;
+  return orderEveBuildCandidates({
+    workload: eveChatWorkload(plan), place: 'device', profile: LEGACY_PIXEL_PROFILE,
+    candidates: eveLocalBuildModels.map(id => ({ id, digest: noahModel(id)?.digest })), preferredModel,
+  }) as EveLocalBuildModel[];
 }
 
 export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuildModel): EveDeviceBuild | null {
