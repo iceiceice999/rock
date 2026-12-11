@@ -6,7 +6,7 @@
 
 [奥の入口の決まりの正本（spec-260）](spec-260-deep-bridge.md)・[会話の仕組みの分析](deep-bridge-mechanisms-20261211.md)・[引き継ぎ書](deep-bridge-handover-20261211.md)。**実装は PR #258 にあり、main には未反映**（[履歴](../history/20261211-deep-bridge.md)）。
 
-[モデルの棚をつなぐ設計書（2026-12-11）](model-shelf-wiring-20261211.md)は、モデルの棚の式を Eve の実際の流れにつなぐ段の設計。**実装は枝 `claude/eve-shelf-wiring-20261211` にあり、main には未反映。** その枝の引き継ぎ書は、上の引き継ぎ書と同じ名前で中身が違うので、取り込む時に名前を変える（[履歴](../history/20261211-model-shelf.md) の 3.5）。
+[モデルの棚をつなぐ設計書（2026-12-11）](model-shelf-wiring-20261211.md)は、モデルの棚の式を Eve の実際の流れにつなぐ段の設計。実装は task 249（PR #286）。設定は全部が既定で閉。[引き継ぎ書 — モデルの棚を Eve につなぐ作業](handover-model-shelf-wiring-20261211.md)は、この作業の経過・決めた事・残りの手順・本人に聞く事（下の別の引き継ぎ書と名前がぶつかったので名前を変えた。[履歴](../history/20261211-model-shelf.md) の 3.5）。
 
 [引き継ぎ書: SNS の拡張とリンクのページ（2026-12-11）](sns-and-link-page-handover-20261211.md)・[作業票 231 の作業記録](sns-work-report-231-20261211.md)・[作業票 233 の作業記録](link-page-work-report-233-20261211.md)。**実装は 2 本の枝にあり、main には未反映**（[履歴](../history/20261211-sns-link-page.md)）。
 
