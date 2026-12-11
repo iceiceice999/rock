@@ -68,13 +68,13 @@ Codex アプリの「noah」の入力欄に、送られていない下書き（�
 
 ## 4. やる事の一覧（この順で。1 行が終わるごとに、この表の「状態」を報告の文書に書く）
 
-12-11 17:30 に Claude が GitHub で確かめた状態。PR #250・#258・#267・#268・#270・#283・#286・#287 は、ほかの会話がもう main に入れた（やらなくてよい）。
+12-11 17:30 に Claude が GitHub で確かめた状態。PR #250・#258・#267・#268・#270・#283・#286・#287・#288 は、ほかの会話がもう main に入れた（やらなくてよい）。
 
 | 順 | やる事 | 今の状態 | 読む物（手順はここにある） | 任せる先 |
 | --- | --- | --- | --- | --- |
 | A | PR #267（本番 D1 の決まりの書き直し） | **済み（ほかの会話が 12-11 17:3x にマージ）。** 新しい `AGENTS.md` §6 の「本番 D1 への migration」の節に従う | `AGENTS.md` §6 | — |
 | B | リポジトリ整理の仕上げ（作業 1〜4） | 未着手。枝 `claude/repo-tidy-finish-20261211` の文書は main に入っている | `codex/tasks/09-repo-tidy-finish.md` の 6 章・7 章 | Luna Max（作業 2 の見直しだけ Sol） |
-| C | Noah の改善 段 1（PR #288） | 開いている | `docs/noah/handoff-20261211-noah-improvement.md` の 4.1・4.2・5 章 | Luna Max |
+| C | Noah の改善 段 1（PR #288） | **済み（ほかの会話が 12-11 17 時台にマージ）** | `docs/noah/handoff-20261211-noah-improvement.md` の 4.1・4.2・5 章 | Luna Max |
 | D | Noah の改善 段 2（枝 `claude/noah-first-result-20261211`・`-wp-f`・`-wp-g`。PR 無し） | 未マージ | 同じ引き継ぎ書の 4.3、「見直しの点」 | Luna Max（取り込みの後の見直しは Sol） |
 | E | Noah の改善 段 3（作業票 252。言葉のデータは枝 `claude/noah-find-20261211`） | コード未着手 | 同じ引き継ぎ書の 4.4、`codex/tasks/252-noah-find-and-be-found.md`、`docs/noah/spec-252-find-and-be-found.md` | Luna Max |
 | F | SNS の本体（作業票 231、PR #289） | 開いている | `docs/noah/sns-and-link-page-handover-20261211.md` の 4 章（手順 2）・5 章・8.2・8.3 | Luna Max |
