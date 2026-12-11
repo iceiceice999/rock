@@ -199,7 +199,7 @@ void test('資料は 5 件まで。noahDeepRecordProblems に当たる資料は�
   assert.equal((await noahDeepRunner(fakeEnv({ answer: () => json('{}') }).env, fake).ask('kokkai', JA('少子化'))).state, 'empty', '接続口が返しても、確かめ直す');
 });
 
-void test('0 件で言葉が 2 つ以上の時は、1 つ目の言葉だけで 1 回だけたずね直す。前の通信が終わってから間隔を空ける', async () => {
+void test('0 件なら最後の言葉を一つずつ外す。前の通信が終わってから間隔を空ける', async () => {
   const { env, state } = fakeEnv({
     answer: (url) => (new URL(url).searchParams.get('keyword').includes(' ') ? json(fixture('egov-empty.json'), 404) : json(fixture('egov-keyword.json'))),
   });
@@ -208,12 +208,27 @@ void test('0 件で言葉が 2 つ以上の時は、1 つ目の言葉だけで 1
   assert.equal(result.state, 'found');
   assert.deepEqual(result.used, ['少子化対策']);
   assert.equal(result.narrowed, true);
-  assert.equal(state.calls.length, 2);
-  assert.equal(new URL(state.calls[1].url).searchParams.get('keyword'), '少子化対策');
+  assert.equal(state.calls.length, 3);
+  assert.equal(new URL(state.calls[1].url).searchParams.get('keyword'), '少子化対策 財源');
+  assert.equal(new URL(state.calls[2].url).searchParams.get('keyword'), '少子化対策');
   assert.equal(state.calls[1].start, state.calls[0].end + 1000);
+  assert.equal(state.calls[2].start, state.calls[1].end + 1000);
   const cached = await runner.ask('egov-law', JA('少子化対策', '財源', '消費税'));
-  assert.equal(state.calls.length, 2, '覚えておく物の見出しは、元の言葉');
+  assert.equal(state.calls.length, 3, '覚えておく物の見出しは、元の言葉');
   assert.deepEqual(cached, result);
+});
+
+void test('2 語で見つかった時は、1 語まで減らさず、端末の結果として受け取れる', async () => {
+  const { env, state } = fakeEnv({
+    answer: (url) => new URL(url).searchParams.get('keyword').endsWith('消費税')
+      ? json(fixture('egov-empty.json'), 404) : json(fixture('egov-keyword.json')),
+  });
+  const result = await noahDeepRunner(env).ask('egov-law', JA('少子化対策', '財源', '消費税'));
+  assert.equal(result.state, 'found');
+  assert.deepEqual(result.used, ['少子化対策', '財源']);
+  assert.equal(result.narrowed, true);
+  assert.equal(state.calls.length, 2);
+  assert.deepEqual(noahDeepResultProblems(result, 'egov-law'), []);
 });
 
 void test('言葉が 1 つの時は、たずね直さない。たずね直しも 0 件なら empty。失敗の時は、たずね直さない', async () => {
@@ -258,7 +273,8 @@ void test('noahDeepResultProblems: 正しい結果は 0 件。場所の id・url
   assert.ok(noahDeepResultProblems({ ...good, records: Array(6).fill(good.records[0]) }).length);
   assert.ok(noahDeepResultProblems({ ...good, used: [] }).length);
   assert.ok(noahDeepResultProblems({ ...good, narrowed: 'no' }).length);
-  assert.ok(noahDeepResultProblems({ ...good, used: ['a', 'b'], narrowed: true }).length);
+  assert.deepEqual(noahDeepResultProblems({ ...good, used: ['a', 'b'], narrowed: true }), []);
+  assert.ok(noahDeepResultProblems({ ...good, used: ['a', 'b', 'c', 'd'], narrowed: true }).length);
   assert.ok(noahDeepResultProblems({ place: 'arxiv', state: 'failed', reason: 'boom' }).length);
   assert.ok(noahDeepResultProblems({ place: 'arxiv', state: 'done' }).length);
   for (const bad of [null, 'x', [], 1]) assert.deepEqual(noahDeepResultProblems(bad), ['結果の形が違います。']);
