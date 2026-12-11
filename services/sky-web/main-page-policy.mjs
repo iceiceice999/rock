@@ -45,7 +45,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/shared-compute/embed', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/outbox', '/noah/my/cloud-results',
-  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/deep',
+  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/deep', '/noah/clips',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
