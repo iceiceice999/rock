@@ -211,10 +211,18 @@ jobs:
             JSON.stringify(evidence, null, 2) + '\n', { mode: 0o600 });
           console.log('Measured production web security: PASS; 8 routes; 8 universal headers; current worker bytes verified');
           NODE
+          node scripts/check-web-security-response.mjs http://127.0.0.1:8787 --record-local-production
       - name: Save measured metadata only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: spider-web-security-measurement-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/spider-web-security-measurement.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save the repository production-response record
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: task-272-production-response-${{ github.run_id }}-${{ github.run_attempt }}
+          path: data/web-security-response-current.json
           if-no-files-found: error
           retention-days: 7
