@@ -281,7 +281,7 @@
 | 246 | [246-eve-learning-gate.md](246-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | ✅ [PR #264](https://github.com/iceiceice999/rock/pull/264)（試験 31 件）。同意の画面・保存・学習の実行は未着手 |
 | 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | 🔶 [PR #268](https://github.com/iceiceice999/rock/pull/268)（未マージ。migration 0072。[履歴](../../docs/history/20261211-model-shelf.md)） |
 | 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | 🔶 [PR #270](https://github.com/iceiceice999/rock/pull/270)（未マージ。migration 0072 を #268 の後に 0073 へ付け替える。[履歴](../../docs/history/20261211-model-shelf.md)） |
-| 249（予定） | 枝 `claude/eve-shelf-wiring-20261211` の `247-eve-shelf-wiring.md` | モデルの棚をつなぐ: 棚の台帳・例題の測定・Eve が LLM をつなげる所・月の締め（設計は [model-shelf-wiring-20261211.md](../../docs/noah/model-shelf-wiring-20261211.md)） | 🔶 実装は枝（先頭 `3cf34de0`、試験 69 本）。PR 無し。247 が重なったので、取り込む時に 249 へ付け替える（[台帳](../../docs/history/README.md) の 3.2） |
+| 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286 |
 
 | 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」（設計は [spec-250](../../docs/noah/spec-250-first-look.md)） | 🔶 実装は枝 `claude/noah-first-look-20261211`（先頭 `22dae8cb`）。main には未反映（[履歴](../../docs/history/20261211-noah-improvement.md)） |
 | 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」（設計は [spec-251](../../docs/noah/spec-251-first-result.md)） | 🔶 実装は枝 `claude/noah-first-result-20261211`・`-wp-f`・`-wp-g`。main には未反映 |
