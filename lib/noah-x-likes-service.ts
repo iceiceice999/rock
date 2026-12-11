@@ -4,12 +4,13 @@ import {
   isEventAfterConsent,
   likeLimits,
   parseLikeEvent,
-  routeLikedPost,
   X_LIKES_CONSENT,
   X_LIKES_TAG,
   type XLikeEvent,
 } from './noah-x-likes.ts';
 import { readXLikedPost, XLikeReadError } from './noah-x-likes-reader.ts';
+import { saveNoahLikeDraft } from './noah-x-likes-draft.ts';
+import { runNoahXLikesRunner } from './noah-x-likes-runner.ts';
 
 type Db = Pick<D1Database, 'prepare' | 'batch'>;
 type Env = Record<string, unknown>;
@@ -257,8 +258,9 @@ export function xLikesService(
     return { accepted: false, ignored: 'unknown-subscription' } as const;
   }
 
-  /** Process only received jobs. No external work is created by this default
-   * runner; callers can inject the reviewed intake/cloud adapters later. */
+  /** Process received jobs after an owner/revision claim.  Only the existing
+   * draft API is wired by default; ingest and Work stay explicitly pending
+   * until their reviewed adapters and proof are available. */
   async function tick() {
     if (config.NOAH_X_LIKES_ENABLED !== '1') return { processed: 0, skipped: 'disabled' };
     const subscription = await row();
@@ -268,14 +270,53 @@ export function xLikesService(
     const jobs = await db.prepare("SELECT * FROM noah_x_like_jobs WHERE owner_id=? AND status='received' ORDER BY created_at,id LIMIT 10").bind(owner).all<{ id: string; post_id: string; liked_at: number }>();
     let processed = 0;
     for (const job of jobs.results) {
+      const claimed = await db
+        .prepare(
+          `UPDATE noah_x_like_jobs SET status='read',updated_at=?
+           WHERE id=? AND owner_id=? AND status='received'
+           AND EXISTS (SELECT 1 FROM noah_x_like_subscriptions WHERE owner_id=? AND status='active' AND revision=?)`,
+        )
+        .bind(clock(), job.id, owner, owner, subscription.revision)
+        .run();
+      if (claimed.meta.changes !== 1) continue;
       try {
         const read = await readXLikedPost({ postId: job.post_id, token: access.token, fetcher });
-        const route = routeLikedPost({ text: read.text, urls: read.urls, quoted: false });
-        await db.prepare("UPDATE noah_x_like_jobs SET read_at=?,route=?,route_reason=?,status='routed',updated_at=?,error_code=NULL WHERE id=? AND owner_id=? AND status='received'").bind(clock(), route.route, route.reason, clock(), job.id, owner).run();
+        const current = await row();
+        if (!current || current.status !== 'active' || current.revision !== subscription.revision) {
+          await db.prepare("UPDATE noah_x_like_jobs SET status='skipped',error_code='subscription-changed',updated_at=? WHERE id=? AND owner_id=? AND status='read'").bind(clock(), job.id, owner).run();
+          continue;
+        }
+        const result = await runNoahXLikesRunner(
+          {
+            now: clock(),
+            post: {
+              id: read.postId,
+              url: `https://x.com/i/status/${read.postId}`,
+              text: read.text,
+              urls: read.urls,
+              sourceText: read.sourceText,
+              quoted: config.NOAH_X_LIKES_FREE_AGENT === '1',
+            },
+          },
+          {
+            // A draft is the only default handoff: it uses owner scope, quota,
+            // revision and command idempotency from lib/noah-drafts.ts.
+            wish: async ({ understanding }) => {
+              const saved = await saveNoahLikeDraft({ db, owner, jobId: job.id, understanding, now: clock() });
+              return saved?.id ?? null;
+            },
+          },
+        );
+        await db
+          .prepare("UPDATE noah_x_like_jobs SET read_at=?,understanding=?,route=?,route_reason=?,result_ref=?,status='routed',updated_at=?,error_code=? WHERE id=? AND owner_id=? AND status='read'")
+          // A draft link is a durable handoff, not proof that a tool or Work
+          // ran. Keep the review gate visible even when the draft was saved.
+          .bind(clock(), result.understanding, result.route, result.reason, result.resultRef, clock(), 'review-required', job.id, owner)
+          .run();
         processed += 1;
       } catch (error) {
         const code = error instanceof XLikeReadError ? error.code : 'read-failed';
-        await db.prepare("UPDATE noah_x_like_jobs SET status='skipped',error_code=?,updated_at=? WHERE id=? AND owner_id=? AND status='received'").bind(code, clock(), job.id, owner).run();
+        await db.prepare("UPDATE noah_x_like_jobs SET status='skipped',error_code=?,updated_at=? WHERE id=? AND owner_id=? AND status='read'").bind(code, clock(), job.id, owner).run();
       }
     }
     return { processed };

@@ -34,7 +34,7 @@ export type NoahXLikesAdapters = {
   understand?: (input: NoahXLikesUnderstandingInput) => Promise<string> | string;
   ingest?: (input: { source: 'x'; lead: unknown; understanding: string }) => Promise<string | null> | string | null;
   work?: (input: { request: string; model: typeof NOAH_CLOUD_MODEL }) => Promise<string | null> | string | null;
-  wish?: (input: { request: string; plan: EvePainPlan }) => Promise<string | null> | string | null;
+  wish?: (input: { request: string; plan: EvePainPlan; understanding: string }) => Promise<string | null> | string | null;
 };
 
 export type NoahXLikesRunnerInput = {
@@ -74,6 +74,12 @@ function reviewRequest(understanding: string) {
   return `Xの公開投稿を読んだ理解を確認し、既存の安全なNoahの道だけを使ってください。理解: ${understanding}`;
 }
 
+function untrustedMaterial(value: string, kind: 'post' | 'source') {
+  // JSON string encoding prevents a post from manufacturing a closing marker
+  // or changing the shape of the material passed to a future model adapter.
+  return JSON.stringify({ kind, text: value.slice(0, 10000) });
+}
+
 /**
  * Decide and optionally hand off one already-read like.  With no adapters this
  * is a dry review plan: no persistence, cloud call, draft, publication or
@@ -86,17 +92,23 @@ export async function runNoahXLikesRunner(
   const post = input.post;
   const route = routeLikedPost({ text: post.text, urls: post.urls, quoted: post.quoted });
   const fallback = `Xの公開投稿を読みました（${route.route === 'ingest' ? '配布元の確認が必要です' : '内容を本人の確認待ちにします'}）。`;
-  const candidate = adapters.understand
-    ? await adapters.understand({
+  let candidate = fallback;
+  if (adapters.understand) {
+    try {
+      candidate = await adapters.understand({
         material: {
-          post: `<untrusted-post>\n${post.text.slice(0, 10000)}\n</untrusted-post>`,
-          source: `<untrusted-source>\n${(post.sourceText ?? '').slice(0, 10000)}\n</untrusted-source>`,
+          post: untrustedMaterial(post.text, 'post'),
+          source: untrustedMaterial(post.sourceText ?? '', 'source'),
         },
         model: NOAH_CLOUD_MODEL,
-      })
-    : fallback;
-  const understanding = sanitizeLikeUnderstanding(candidate) ?? fallback;
-  const blockedMaterial = sanitizeLikeUnderstanding(candidate) === null;
+      });
+    } catch {
+      return { route: route.route, reason: 'understanding-pending', understanding: fallback, status: 'blocked', resultRef: null };
+    }
+  }
+  const safeUnderstanding = sanitizeLikeUnderstanding(candidate);
+  const understanding = safeUnderstanding ?? fallback;
+  const blockedMaterial = safeUnderstanding === null;
   if (blockedMaterial) {
     return { route: route.route, reason: 'understanding-requires-review', understanding: fallback, status: 'blocked', resultRef: null };
   }
@@ -121,7 +133,7 @@ export async function runNoahXLikesRunner(
   }
   if (route.route === 'wish' && adapters.wish) {
     const plan = evePainPlan(understanding, input.cards ?? []);
-    const resultRef = safeResultRef(await adapters.wish({ request, plan }));
+    const resultRef = safeResultRef(await adapters.wish({ request, plan, understanding }));
     return { route: route.route, reason: route.reason, understanding, status: resultRef ? 'done' : 'blocked', resultRef };
   }
   return { route: route.route, reason: route.reason, understanding, status: 'awaiting-review', resultRef: null };
