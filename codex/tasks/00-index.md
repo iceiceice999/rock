@@ -284,7 +284,7 @@
 | 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286 |
 
 | 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」: 表紙の日本語の題名を折り返す、購入テストを審査者にだけ出す、収益と FX のカードを最初の画面から外す、人数は 5 人から、0 件の画面から小さな Agent・Eve・困りごとへ、困りごとの見本と国・言葉、最初から暗い背景、呼び名、「使い方」のメニューとカード、ホームの数 2 つ（本番の D1 はさわらない） | ✅ PR #288 |
-| 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」（設計は [spec-251](../../docs/noah/spec-251-first-result.md)） | 🔶 実装は枝 `claude/noah-first-result-20261211`・`-wp-f`・`-wp-g`。main には未反映 |
+| 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」: その場で答える小さな Agent を一覧と検索に、日本語のホームの先頭を手で選んだ列に、動画の表紙の付け替え、保存先の用意で画面を止めない、詳細を人の言葉に（道具 1,612 個の言葉）（本番の D1 はさわらない） | ✅ PR #290 |
 | 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | 設計と検索の言葉のデータだけ（枝 `claude/noah-find-20261211`）。コードは未着手 |
 
 | 260 | [260-noah-deep-bridge.md](260-noah-deep-bridge.md) | 奥の入口（`/noah/deep`）: 検索に出ない正規の場所から、元の資料を探す（設計は [spec-260](../../docs/noah/spec-260-deep-bridge.md)） | 🔶 実装は [PR #258](https://github.com/iceiceice999/rock/pull/258)（下書き・未マージ。本人の「マージして」待ち。[履歴](../../docs/history/20261211-deep-bridge.md)） |
