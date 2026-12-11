@@ -4,6 +4,7 @@ import { createNoahPersonalAgentsApi } from '@/lib/noah-personal-agents';
 import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
+import { eveShelfServer } from '@/lib/eve-shelf-server';
 
 function handle(request: Request) {
   const config = env as unknown as { NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string };
@@ -13,6 +14,7 @@ function handle(request: Request) {
     authorizeBuild: async owner => noahProfileStore().authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run',
       await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), true),
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 55000 }),
+    shelf: eveShelfServer().choose,
   })(request);
 }
 export const GET = handle;
