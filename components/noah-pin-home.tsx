@@ -34,6 +34,7 @@ import { useNoahBrowserReady } from './noah-browser-ready';
 import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
+import { noahHomePageKey } from '@/lib/noah-home-first-page-key';
 /** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
 const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
   card.instant && Object.hasOwn(NOAH_WISH_CAST, card.instant) ? card.instant as NoahInstantId : null;
@@ -51,12 +52,16 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
     oneTap: false, savedIn: [], shape: noahPinShape(id), topic: noahPinTopic(name, summary) };
 }
 
-type Page={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
-export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
+export type NoahPinHomePage={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
+type Page = NoahPinHomePage;
+export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
   /** パッケージの列（task 126 の 3.2）。PC の正規ホームでは単発 Agent 一覧の直前に置く。 */
   packages?:ReactNode;
   /** スマホで 1 枚ずつ見る時のパッケージの列。並びの、願いの入口の次の 1 枚にする（一覧の上に置くと、画面に固定の並びの下に隠れる）。 */
-  packagesPage?:ReactNode}) {
+  packagesPage?:ReactNode;
+  initialHowto?: boolean;
+  /** The server-rendered first page, when the request was the plain home. */
+  initialPage?: { key: string; page: Page }}) {
   const params=useSearchParams();
   const {t,locale}=useNoahLocale();
   const now = useNoahNow();
@@ -86,15 +91,16 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [topic,setTopic]=useState(params.get('collectionTopic')??'');
   const [showRecommendations, setShowRecommendations] = useState(false);
   const [order,setOrder]=useState<'hot'|'new'>('hot');
+  const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
+  const initialKey = noahHomePageKey({q:searchQuery,source,order,lang:locale,topic,firstJobs:showFirstJobs,homeVideos:prioritizeVideos,learn});
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean;
     /** 保存先ができる前に読み始めた頁（返った ownerScope が null でも、本人がいないとは限らない。docs/noah/spec-251-first-result.md の 2.4）。 */
-    early?:boolean}>();
-  const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
+    early?:boolean}>(() => initialPage?.key === initialKey ? { key: initialPage.key, page: initialPage.page, early: false } : undefined);
   // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
-  const howto = useNoahHowtoCard();
+  const howto = useNoahHowtoCard(initialHowto);
   // 一覧の API に、今の言葉をいつも渡す（仕様書 251 の 1.1。日本語の時だけ、Noah の小さな Agent が一覧に入り、ホームの先頭の列で並ぶ）。続きの頁も、この key から同じ lang で読む。
   // 「学ぶ」の頁（learn。一覧の上から何枚かを「人気」に出す）は、ホームの先頭の列で並べ替えないよう、言葉を渡さない（今と同じ並び）。
-  const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(learn?{}:{lang:locale}),...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
+  const key=initialKey,current=state?.key===key?state:undefined;
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
   // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
@@ -147,6 +153,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
   },[initialSource]);
   useEffect(()=>{
+    if (initialPage?.key === key && attempt === 0) return;
     const version=++generation.current,controller=new AbortController(),early=!browserReady;
     inFlight.current=null;
     void fetch(`/api/noah/discover?${key}`,{cache:'no-store',signal:controller.signal}).then(async r=>{
@@ -156,7 +163,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     }).catch(e=>{if(!controller.signal.aborted && version===generation.current)setState({key,error:e.message});});
     return ()=>controller.abort();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- 保存先ができても、一覧は読み直さない（読み始めた時に保存先があったかだけを覚える。2.4）。
-  },[key,attempt]);
+  },[key,attempt,initialPage]);
   useEffect(() => {
     if (!showFirstJobs) return;
     const abort = new AbortController();
