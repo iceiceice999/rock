@@ -1,6 +1,5 @@
 ## 2026-12-12
-- 作業票272 V を更新し、R #312、S #313、U2 #307、Z #316 の通常マージと検査証跡、S/R の一部境界、U2 の task 194 実装範囲、0072〜0080 の source/SQLite replay、P/Q の残る受入、R2/provider 未接続を報告枝へ記録した。最新 main verify `48855037392` は node:test 7,593 件中 7,585 成功・0 失敗・8 skip、CodeQL `48855037543`、SPIDER secrets `48855037344`、repair/measurement `48855037487` も成功した。Z の D1・Sites・`noah:prod:check` は未実施。最終 report PR は [#318](https://github.com/iceiceice999/rock/pull/318) として独立レビュー・親承認・通常 merge 待ち。
-- 作業票272の履歴台帳 V を報告枝で更新した初回 checkpoint。A〜Q の main/PR/試験、R #312 の当時の head `42b6a4708` と 66 件の対象試験、S/U2 の当時の未完了、T/U の容量保留、公開 v393 の読み取り差分を記録した。本番 D1・Sites・`noah:prod:check` は未実施で、現在の状態は同日付の最上段記録と最終 report PR を正本とする。
+- 作業票272の実装・検査と残件を履歴の台帳・報告に記録した（[PR #318](https://github.com/iceiceice999/rock/pull/318)）。
 - Eve の端末自己紹介・承認端末同期・端末別モデル選択・配置判断を実装した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel の payload/confirm は維持し、D1 migration・実機/署名・本番課金は未実施。
 - Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
 - Noah／Eve の機能を既存ページ内に置く画面構成の方針を設計正本と実装の入口に記録（main へ直接反映）。
