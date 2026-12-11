@@ -1,4 +1,6 @@
 ## 2026-12-11
+
+- Noah の Chrome 拡張を追加（作業票 270・PR #304）。押した時だけ題名・リンク・見出しを端末内で読み、サイドパネルと頁の隅に処理状態を表示。Chrome 159 で画面・権限・4 状態を確認。導入は `toolkits/noah-in-place-extension/src/README.md`。
 - Noah の市場の関係者判定に、認証済み account・用途限定 payment mark をつなぎ、帳簿行の時点の支払い印を不変に保存する足すだけの migration 0078、公開/直売の `title.agree` 再確認、端末認証値を未知として扱う回帰試験を追加。PR #305（K 候補、main 未反映・本番未公開）。
 - Noah に、保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を追加する候補を PR #302 で提出した。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage のみを使う。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施。main未反映。
 - Noah に本人専用の受け取り箱を追加（貼り付け・Android Web Share Target・SNS inbox・iPhone ショートカット受け口、0077 migration、`/noah/inbox`、写真の非公開 R2 保存）。本番 D1・iCloud 作成・公開は未実施（task 234・PR #296）。

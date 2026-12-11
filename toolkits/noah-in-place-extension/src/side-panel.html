@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Noah — この画面で相談</title>
+    <link rel="stylesheet" href="side-panel.css">
+    <script defer src="side-panel.js"></script>
+  </head>
+  <body>
+    <main>
+      <header><img src="icon.png" alt="" width="32" height="32"><h1>Noah</h1></header>
+      <form id="pain-form">
+        <label for="pain">どこが使いにくいですか？</label>
+        <textarea id="pain" maxlength="1000" rows="3" name="pain"></textarea>
+        <div class="actions">
+          <button type="button" id="speak">押して話す</button>
+          <button type="submit" class="primary" id="plan">道を探す</button>
+        </div>
+        <p id="voice-note" class="note" role="status"></p>
+      </form>
+      <section id="plan-output" aria-live="polite"></section>
+      <button type="button" id="share" hidden>この画面を渡す</button>
+      <p id="share-note" class="note">画面を渡すには、そのタブで Noah の拡張ボタンを押してください。</p>
+      <section class="tools" aria-labelledby="tools-title">
+        <h2 id="tools-title">道具</h2>
+        <p id="banner" class="banner" hidden>Noah が入りました</p>
+        <article class="row" id="tool-row" data-state="before" aria-live="polite">
+          <div class="row-heading"><strong id="tool-name">画面を読む</strong><span id="tool-state">◇ 入る前</span></div>
+          <p id="tool-line" class="note"></p>
+          <span id="tool-progress">確認中</span>
+          <progress id="progress" hidden></progress>
+        </article>
+        <section id="readback" hidden aria-labelledby="readback-title"><h3 id="readback-title">渡した画面</h3><p id="readback-page"></p><ul id="readback-headings"></ul></section>
+        <button type="button" id="stop" disabled>止める</button>
+      </section>
+      <p id="cards-as-of" class="note"></p>
+    </main>
+  </body>
+</html>
