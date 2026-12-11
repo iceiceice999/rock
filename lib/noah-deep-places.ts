@@ -217,6 +217,8 @@ const JA_PLACE_WORDS = 3;
 /** 英語の場所へ送る言葉の数。 */
 const EN_PLACE_WORDS = 4;
 
+export const noahDeepWordLimit = (place: NoahDeepPlace) => place.lang === 'en' ? EN_PLACE_WORDS : JA_PLACE_WORDS;
+
 /**
  * その場所に送る言葉の配列（画面も、たずね役も使う）。
  *  - 日本語の場所: 日本語の言葉に続けて英語の言葉を足し、合わせて 3 つまで（同じ言葉は、大文字小文字を比べずに 1 回）。
@@ -227,7 +229,7 @@ export function noahDeepQuery(place: NoahDeepPlace, terms: NoahDeepTerms | null 
   const ja = cleanList(terms?.ja);
   const latin = cleanList(terms?.latin);
   const words = place?.lang === 'en' ? latin : [...ja, ...latin];
-  const max = place?.lang === 'en' ? EN_PLACE_WORDS : JA_PLACE_WORDS;
+  const max = place ? noahDeepWordLimit(place) : JA_PLACE_WORDS;
   const seen = new Set<string>();
   const out: string[] = [];
   for (const word of words) {

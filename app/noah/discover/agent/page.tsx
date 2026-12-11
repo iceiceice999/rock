@@ -6,6 +6,7 @@ import { GET } from '@/app/api/noah/discover/project/route';
 import type { NoahProjectDetail as Detail } from '@/lib/noah-project-view';
 import type { Metadata } from 'next';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
+import { noahJsonLdScript, noahSoftwareJsonLd } from '@/lib/noah-structured-data';
 const projectDetail = async (id: string, firstJob?: string) => {
   const response = await GET(new Request(`https://avoado.si/api/noah/discover/project?${new URLSearchParams(firstJob ? { id, firstJob } : { id })}`));
   return response.ok ? await response.json() as Detail : undefined;
@@ -29,5 +30,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ i
   if (toolId) return <NoahExternalToolDetail key={toolId} toolId={toolId} language={[lang].flat().includes('en') ? 'en' : 'ja'} />;
   const intent = firstJob === undefined ? undefined : typeof firstJob === 'string' && firstJob.length > 0 && firstJob.length <= 40 ? firstJob : 'invalid';
   const initialDetail = await projectDetail(id, intent);
-  return <NoahProjectDetail key={JSON.stringify([id, intent])} id={id} firstJob={intent} initialDetail={initialDetail} />;
+  const structured = initialDetail && noahSoftwareJsonLd({
+    name: initialDetail.card.name,
+    description: initialDetail.card.summary,
+    url: `${NOAH_PUBLIC_ORIGIN}${noahProjectHref(id)}`,
+    provider: initialDetail.card.provider,
+    topic: initialDetail.card.topic,
+  });
+  return <><NoahProjectDetail key={JSON.stringify([id, intent])} id={id} firstJob={intent} initialDetail={initialDetail} />{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(structured) }}/>}</>;
 }

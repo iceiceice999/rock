@@ -117,7 +117,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       if (!deps.inbox) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'inbox-unavailable' });
       try {
         const note = event.shares.map((share) => `${share.type}:${share.ref}`).join(' ');
-        const { ref } = await deps.inbox.receive({ ownerId: record.ownerId, source: `sns:${record.provider}`, title: noahSnsInboxTitle(event), note, links: [] });
+        const links = event.shares.map((share) => share.ref).filter((ref) => /^https?:\/\//iu.test(ref)).slice(0, 10);
+        const { ref } = await deps.inbox.receive({ ownerId: record.ownerId, source: `sns:${record.provider}`, title: noahSnsInboxTitle(event), note, links });
         return finish({ status: 'inbox', ruleId: rule.id, inboxRef: ref });
       } catch { return finish({ status: 'failed', ruleId: rule.id, errorCode: 'inbox-failed' }); }
     }

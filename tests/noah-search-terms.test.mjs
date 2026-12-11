@@ -23,6 +23,8 @@ void test('Japanese without spaces is split on dictionary words; particles and u
   assert.ok(match('猫の画像', 'Cat image finder'));
   assert.ok(match('動画を要約したい', 'Video summarizer for YouTube'));
   assert.equal(match('画像生成', 'Image upscaler'), false, 'every dictionary word must match');
+  assert.deepEqual(noahSearchTerms('ための方法を教えて'), [[]], '助詞だけの日本語の依頼は検索語にしない');
+  assert.deepEqual(noahSearchTerms('未知語'), [['未知語']], '辞書にない普通の語は検索語として残す');
 });
 
 void test('colloquial adult, monetization and face-swap queries find relevant catalog descriptions', () => {

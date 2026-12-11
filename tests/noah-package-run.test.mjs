@@ -23,6 +23,7 @@ import * as ownerIntent from '../lib/owner-intent.ts';
 import * as profileContract from '../lib/noah-profile-contract.ts';
 import * as readyView from '../lib/noah-ready-view.ts';
 import * as shelfView from '../lib/noah-shelf-view.ts';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf, uuid, OPEN, ORIGIN } from './fixtures/noah/connect-world.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -414,7 +415,7 @@ void test('運営は、下書きのパッケージの中を開ける（動かし
 // ---------------------------------------------------------------------------
 
 const MODULES = { '@/lib/noah-profile-contract': profileContract, '@/lib/owner-intent': ownerIntent, '@/lib/noah-ready-view': readyView, '@/lib/noah-ask-view': askView,
-  '@/lib/noah-bot-notice': botNotice, '@/lib/noah-form': formLib, '@/lib/noah-shelf-view': shelfView };
+  '@/lib/noah-bot-notice': botNotice, '@/lib/noah-form': formLib, '@/lib/noah-shelf-view': shelfView, '@/lib/noah-work-panels': workPanels };
 /** 画面の fetch: パッケージの実行は、この試験の入口へ。ほかは、世界の入口（tests/fixtures/noah/connect-world.mjs の browser）へ。 */
 function browserFor(w, who, config = {}) {
   const base = w.browser({ user: who }, config);

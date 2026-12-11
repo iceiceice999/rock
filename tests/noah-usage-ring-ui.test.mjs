@@ -111,8 +111,8 @@ void test('the neuron bar replaces the duplicate cloud row and shows the daily b
   assert.equal(trigger.props.popoverTarget, popover.props.id);
   assert.equal(trigger.props.title, '今日のクラウド · 残り 75%');
   assert.equal(menu.find('select')[0].props['aria-label'], '言語');
-  // 本人のメニューの別の段に、SNS の自動の返事の入口（/noah/sns。task 231、PR #289）が 1 つ足された。
-  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/esim', '/noah/shared-compute#pool-title', '/noah/sns']);
+  // 本人のメニューの別の段に、SNS の自動の返事（/noah/sns。task 231、PR #289）と受け取り箱（/noah/inbox。task 234）の入口を足す。既存の順序は保つ。
+  assert.deepEqual(menu.find('a').map(link => link.props.href), ['/aries', '/noah/manage/cloud?view=usage#noah-allowances', '/noah/esim', '/noah/shared-compute#pool-title', '/noah/sns', '/noah/inbox']);
   assert.match(menu.text(), /Noah User/);
   const dots = menu.find('li').filter(item => item.props['data-neuron-dot'] === true);
   assert.equal(dots.length, 33);
@@ -132,7 +132,7 @@ void test('a blocked ring reports when requests return and the account menu rema
     const menu = accountMenu(withSurface({ allowances }));
     assert.equal(menu.find('svg').filter(node => node.props['data-tone']).length, 0);
     assert.equal(menu.find('button').length, 1);
-    assert.equal(menu.find('a').length, 5, 'SNS の自動の返事の入口（task 231）を含む');
+    assert.equal(menu.find('a').length, 6, 'SNS（task 231）と受け取り箱（task 234）の入口を含む');
   }
   assert.equal(accountMenu(withSurface(null)).find('button').length, 1);
 });
