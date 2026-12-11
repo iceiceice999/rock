@@ -10,6 +10,8 @@
 
 ## システムと機能の統合設計書
 
+- [iPhoneショートカット「Noah に送る」](noah/ios-shortcut-noah-share.md)（task 234。端末上で作る仕様と受け口の境界）
+
 [2026年12月3日版の統合設計書（PDF、34ページ）](assets/avokado-system-design-20261203.pdf)。2〜4ページにシステム間の受け渡しと動作例、5〜18ページに8ジャンル・32機能の担当、確認済みの動作、残件、次の確認をまとめた。19ページ以降から横断機能、Skyの登録Tool、ジャンル別の原典を引ける。
 
 設計の基準は [12月3日に照合したmain](https://github.com/iceiceice999/rock/tree/450c312314f853fd52b1ffb30149f19d94169bfa)、動作記録は12月2日まで。以降の変更は[決定録](structure/07-decisions-from-minutes.md)と[変更履歴](../CHANGELOG.md)で確認できる。

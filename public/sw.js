@@ -1,6 +1,31 @@
 const CACHE = 'rockstaros-shell-v5';
 const OFFLINE_PAGE = '/offline.html';
-const CACHE_PREFIXES = ['rockstaros-shell-', 'loop-app-'];
+const NOAH_SHARE_CACHE = 'noah-share-in-v1';
+const NOAH_SHARE_REQUEST = '/__noah-share-target-pending';
+const NOAH_SHARE_MAX_AGE = 60 * 60 * 1000;
+const NOAH_SHARE_MAX_BYTES = 8 * 1024 * 1024 + 256 * 1024;
+const CACHE_PREFIXES = ['rockstaros-shell-', 'loop-app-', 'noah-share-'];
+
+async function boundedShareBody(request) {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('missing-body');
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    size += part.value.byteLength;
+    if (size > NOAH_SHARE_MAX_BYTES) {
+      await reader.cancel();
+      throw new Error('share-too-large');
+    }
+    chunks.push(part.value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add(OFFLINE_PAGE)));
 });
@@ -41,7 +66,8 @@ self.addEventListener('activate', (event) => {
             .filter(
               (key) =>
                 CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)) &&
-                key !== CACHE,
+                key !== CACHE &&
+                key !== NOAH_SHARE_CACHE,
             )
             .map((key) => caches.delete(key)),
         ),
@@ -52,6 +78,32 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+  if (
+    request.method === 'POST' &&
+    url.origin === self.location.origin &&
+    url.pathname === '/api/noah/inbox/share-target'
+  ) {
+    event.respondWith((async () => {
+      try {
+        const cache = await caches.open(NOAH_SHARE_CACHE);
+        const existing = await cache.match(NOAH_SHARE_REQUEST);
+        if (existing) {
+          const savedAt = Number(existing.headers.get('X-Noah-Share-Saved-At') || 0);
+          if (Number.isFinite(savedAt) && Date.now() - savedAt <= NOAH_SHARE_MAX_AGE) return Response.redirect(new URL('/noah/inbox?shared=pending', self.location.origin), 303);
+          await cache.delete(NOAH_SHARE_REQUEST);
+        }
+        const bytes = await boundedShareBody(request);
+        const form = await new Response(bytes, { headers: { 'Content-Type': request.headers.get('content-type') || '' } }).formData();
+        // Cache entries are GET-addressed; Response.formData() preserves the image
+        // and text until /noah/inbox consumes and deletes this one pending share.
+        await cache.put(NOAH_SHARE_REQUEST, new Response(form, { headers: { 'X-Noah-Share-Saved-At': String(Date.now()) } }));
+        return Response.redirect(new URL('/noah/inbox?shared=1', self.location.origin), 303);
+      } catch {
+        return Response.redirect(new URL('/noah/inbox?shared=retry', self.location.origin), 303);
+      }
+    })());
+    return;
+  }
   if (
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||

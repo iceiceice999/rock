@@ -527,7 +527,8 @@ void test('a reviewed pin leads the detail with Noah attribution and a grounded 
   const page=ui.mount('components/noah-detail-template.tsx',{id:'carfinity',name:pin.title,provider:'Carfinity',summary:'Search a car marketplace.',pin});
   assert.match(page.text(),/車を探す/);
   assert.match(page.text(),/Noah の説明/);
-  assert.match(page.text(),/車の条件→車の一覧/);
+  // task 272 §5: ピンの入出力は「こんな用途に使えます」の図に 1 回だけ残し、「詳細」の重複行は出さない。
+  assert.match(page.text(),/入力車の条件出力車の一覧/);
   assert.match(page.text(),/Search a car marketplace\./);
   assert.equal(page.find('span').filter(node=>node.props['data-noah-pin-diagram']!==undefined).length,1);
   assert.equal(ui.calls.length,0);

@@ -12,7 +12,7 @@
  *  5. 日本語の語: 文の全体を語に分け、漢字の語が続く所（漢字の並び）と、かな混じりの語（「賃上げ」）を取る。
  *     並びは 2〜10 字ならそのまま、5〜10 字は並びの中の語を部分の候補にも、11 字以上は並びの中の語を候補にする。
  *     分ける関数が使えない時は、漢字の続きを並びにし、送りがなの前の 1 字を外す。
- *  6〜7. カタカナの続き（語に分けた結果は使わない）・英語の語を、候補にする。
+ *  6〜7. 続けて書いたカタカナと漢字の並びを 10 字までつなぎ、独立したカタカナと英語も候補にする。
  *  9. 数えない言葉（日本・問題・the など）と、ひらがなだけの語は候補にしない。
  *  10. 並べる: かぎかっこの中 → 普通の候補（出た回数の多い順 → 先に出た順）→ 部分の候補。12 個まで。
  *  11. 選ぶ（noahDeepPick）: 本人が足した言葉を先に、外した言葉は入れない。日本語 3 つ・英語 4 つまで。
@@ -196,6 +196,9 @@ const countersOnly = (word: string) => Array.from(word).every((char) => COUNTER_
 /** 送りがなの語か（ひらがな 1 字で、送りがなの始まりの字）。 */
 const okuriganaWord = (word: string | undefined) => word !== undefined && size(word) === 1 && OKURIGANA.has(word);
 
+/** 「税収上振れ」のような名詞の末尾を残す。「上振れる」「上振れた」の活用は対象外。 */
+const nominalUpswing = (before: string, after: string) => before.endsWith('上振') && /^れ(?![るた])/u.test(after);
+
 /**
  * 5. 分ける関数が使える時: 文の全体を語に分け、漢字の語が続く所を並びにし、かな混じりの語を取る。
  *  - 並びの最後の語が漢字 1 字で、後ろに付く字でなく、すぐ後ろの語が送りがなの時は、その 1 字を外す（動詞の頭の字のため）。
@@ -214,8 +217,10 @@ function jaWordsSegmented(parts: readonly string[]): JaWords {
     current = [];
     const next = parts[index];
     const last = words[words.length - 1];
+    const noun = next === 'れ' && nominalUpswing(words.slice(-2).map((word) => word.text).join(''), next + (parts[index + 1] ?? ''));
     const verb = okuriganaWord(next) || (next === 'が' && size(parts[index + 1] ?? '') === 1 && AFTER_GA.has(parts[index + 1] ?? ''));
-    if (last && size(last.text) === 1 && !SUFFIX_CHARS.has(last.text) && verb) words.pop();
+    if (noun && last) last.text += 'れ';
+    else if (last && size(last.text) === 1 && !SUFFIX_CHARS.has(last.text) && verb) words.pop();
     if (before !== undefined && NUMBER_WORD.test(before)) while (words.length && countersOnly(words[0].text)) words.shift();
     if (words.length) runs.push({ text: words.map((word) => word.text).join(''), at: words[0].at, words });
   };
@@ -254,7 +259,8 @@ function jaWordsPlain(body: string): JaWords {
     const after = body.slice(start + match[0].length);
     const [next, second] = Array.from(after.slice(0, 2));
     const verb = next !== undefined && (OKURIGANA.has(next) || (next === 'が' && second !== undefined && AFTER_GA.has(second)));
-    if (chars.length >= 3 && verb) chars = chars.slice(0, -1);
+    if (nominalUpswing(chars.join(''), after)) chars.push('れ');
+    else if (chars.length >= 3 && verb) chars = chars.slice(0, -1);
     if (chars.length >= 2) runs.push({ text: chars.join(''), at, words: null });
   }
   return { runs, mixed: [] };
@@ -347,14 +353,27 @@ export function noahDeepRead(raw: unknown, options: { segment?: NoahDeepSegment 
   const segments = segment && body ? segmentSafely(segment, body) : null;
   const ja = segments ? jaWordsSegmented(segments) : jaWordsPlain(body);
   for (const word of ja.mixed) if (jaWordOk(word.text)) add(word.text, 'ja', word.at, false);
+  // 続けて書いたカタカナと漢字が 10 字以内なら、一つの候補にする。
+  const runsByStart = new Map(ja.runs.map((run) => [run.at, run]));
+  const joinedRuns = new Set<number>();
+  for (const match of body.matchAll(/[\p{Script=Katakana}ー]+/gu)) {
+    const at = match.index ?? 0;
+    const prefix = match[0];
+    if (size(prefix) < 2 || !/\p{Script=Katakana}/u.test(prefix)) continue;
+    const run = runsByStart.get(at + prefix.length);
+    const compound = run ? prefix + run.text : '';
+    if (run && size(compound) <= 10 && jaWordOk(compound)) {
+      add(compound, 'ja', at, false);
+      joinedRuns.add(run.at);
+    } else if (jaWordOk(prefix)) {
+      add(prefix, 'ja', at, false);
+    }
+  }
   for (const run of ja.runs) {
+    if (joinedRuns.has(run.at)) continue;
     const { whole, parts: pieces } = runCandidates(run);
     for (const word of whole) if (jaWordOk(word.text)) add(word.text, 'ja', word.at, false);
     for (const word of pieces) if (jaWordOk(word.text)) add(word.text, 'ja', word.at, false, true);
-  }
-  // 6. カタカナの続き（長音を含めて 2 字以上。カタカナの字が 1 つは要る）。
-  for (const match of body.matchAll(/[\p{Script=Katakana}ー]{2,}/gu)) {
-    if (/\p{Script=Katakana}/u.test(match[0]) && jaWordOk(match[0])) add(match[0], 'ja', match.index ?? 0, false);
   }
   // 7. 英語の語。
   for (const match of body.matchAll(LATIN_WORD)) {
