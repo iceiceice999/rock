@@ -103,9 +103,18 @@ try {
     }));
     assert.deepEqual(measured, { width, small: 0 });
   }
-  await panel.locator('#pain').fill('文章を日本語に翻訳したい');
+  await panel.locator('#pain').fill('宇宙船の操縦をしたい');
   await panel.locator('#plan').click();
   await panel.locator('#plan-output h2').waitFor();
+  assert.equal(await panel.locator('#plan-output [data-noah-make-answer="wait"]').count(), 1);
+  assert.match(await panel.locator('#plan-output').textContent(), /その場で作る判定/u);
+  await panel.locator('#pain').fill('Instagram の保存済み投稿を一覧にする');
+  await panel.locator('#plan').click();
+  assert.equal(await panel.locator('#plan-output [data-noah-make-answer]').count(), 0);
+  await panel.locator('#plan-output button', { hasText: 'どれも違う' }).click();
+  await panel.locator('#plan-output [data-noah-make-answer="unavailable"]').waitFor();
+  assert.match(await panel.locator('#plan-output').textContent(), /受け取り箱/u);
+  assert.equal(await panel.locator('#plan-output button', { hasText: '作る' }).count(), 0);
   await page.goto(`http://localhost:${port}/other`);
   await panel.locator('#tool-row[data-state=refused]').waitFor();
   assert.match(await panel.locator('#tool-line').textContent(), /タブが変わりました/u);

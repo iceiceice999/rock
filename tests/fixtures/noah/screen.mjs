@@ -49,6 +49,8 @@ import * as speciesFaces from '../../../lib/noah-species.ts';
 import * as lineageCast from '../../../lib/noah-lineage-cast.ts';
 import * as engineeringEve from '../../../lib/noah-engineering-eve.ts';
 import * as noahHandoff from '../../../lib/noah-handoff.ts';
+// Pain/SNS の no-match 表示が共有する純粋な入口判定を、カスタム画面台でも実物のまま渡す。
+import * as makeEntry from '../../../lib/noah-make-entry.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const Fragment = Symbol('Fragment');
@@ -250,6 +252,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-cast') return wishCast;
       if (id === '@/lib/noah-wish-instant') return wishInstant;
       if (id === '@/lib/noah-wish-store') return wishStore;
+      if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
+      if (id === '@/lib/noah-make-entry') return makeEntry;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;

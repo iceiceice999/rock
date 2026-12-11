@@ -41,6 +41,11 @@
 .sectionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .sectionHead h2 { margin: 0; font-size: 19px; line-height: 1.4; }
 .sectionHead p { flex-basis: 100%; margin: 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
+.wishForm { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.wishField { display: flex; flex: 1 1 320px; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; }
+.wishField textarea { width: 100%; min-height: 76px; padding: 10px 12px; border: 1px solid var(--sns-line); border-radius: 12px; background: var(--sns-panel); color: var(--sns-text); font: inherit; font-size: 16px; line-height: 1.5; }
+.wishResult { display: grid; gap: 6px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--sns-line); border-radius: 16px; background: var(--sns-panel); }
+.wishResult p { margin: 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
 
 /* 押す所（全部 44px 以上） */
 .primary, .secondary, .danger, .dangerQuiet, .ghost, .go, .waitButton {

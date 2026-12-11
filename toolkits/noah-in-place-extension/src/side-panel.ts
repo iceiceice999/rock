@@ -1,5 +1,6 @@
 import { EVE_PAIN_MAX_CHARS, evePainPlan } from '../../../lib/eve-pain-intake.ts';
 import { engineeringEveHref } from '../../../lib/noah-engineering-eve.ts';
+import { noahMakeEntryAnswer } from '../../../lib/noah-make-entry.ts';
 import { startMiniLocalSpeech, type LocalSpeechConstructor } from '../../../lib/mini-local-speech.ts';
 import { NOAH_IN_PLACE_PHASE_LABELS, noahInPlaceProgress } from '../../../lib/noah-in-place-state.ts';
 import type { NoahPartCard } from '../../../lib/noah-part-cards.ts';
@@ -120,7 +121,23 @@ function drawPlan(answer: string | null = null) {
   } else {
     card.appendChild(paragraph('合う道具が見つかりませんでした。Eve に相談できます。'));
   }
-  card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+  // A question still has an existing path to choose. Only the terminal
+  // no-match state is a make-on-miss boundary.
+  if (!plan.chosen && !plan.question) {
+    const makeAnswer = noahMakeEntryAnswer(asked);
+    if (makeAnswer) {
+      card.dataset.noahMakeAnswer = makeAnswer.kind;
+      const line = makeAnswer.kind === 'wait'
+        ? `${makeAnswer.reason} ${makeAnswer.timeEstimate}`
+        : makeAnswer.kind === 'unavailable'
+          ? `${makeAnswer.reason} 別の道: ${makeAnswer.alternative}`
+          : makeAnswer.reason;
+      card.appendChild(paragraph(`その場で作る判定: ${line}`));
+      if (makeAnswer.kind !== 'unavailable') card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+    }
+  } else {
+    card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
+  }
   planOutput.replaceChildren(card);
 }
 
