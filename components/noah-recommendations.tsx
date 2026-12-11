@@ -6,6 +6,7 @@ import type { NoahRecommendationSettings } from '@/lib/noah-recommendation-polic
 import type { NoahFeedPreference } from '@/lib/noah-recommendations';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-pins.module.css';
+import NoahNeedSettings from './noah-need-settings';
 
 type Settings = { settings: NoahRecommendationSettings; preferences: NoahFeedPreference[]; ownerScope: string };
 type Props = { ownerScope: string; onChange: () => void };
@@ -89,6 +90,10 @@ export default function NoahRecommendations({ ownerScope, onChange }: Props) {
       <label><input type="checkbox" checked={state.settings.historyEnabled} disabled={busy} onChange={event => history(event.target.checked)} />{t('これからの利用履歴をおすすめに使う')}</label>
       <p>{t('同意後に成功した仕事のうち、直近30日のAgentの公開タグを使います。')}</p>
       {state.settings.historyEnabled && <button type="button" disabled={busy} onClick={() => history(true, true)}>{t('推薦に使う履歴を消去')}</button>}
+      <details>
+        <summary>負の入口を選ぶ</summary>
+        <NoahNeedSettings onChange={onChange} />
+      </details>
     </>}
     {error && <p role="alert">{t(error)} {!state && <button type="button" onClick={() => setAttempt(n => n + 1)}>{t('再試行')}</button>}</p>}
   </div>;

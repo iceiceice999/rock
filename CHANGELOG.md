@@ -5,6 +5,7 @@
 - Noah SNS の task 235 H を専用枝 `codex/noah-sns-open-20261212` で実装中。Slack の生本文署名・challenge・event id/thread、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard と Gmail send-only を追加し、準備画面・3種の型・手順書・合成試験 10 件を保存した。実アカウント/DNS/本番 D1・Sites・外部送信は未実施。PR・独立 review・必須 CI・UI 実測待ち（task 235）。
 - Noah SNS の task 235 H を [PR #308](https://github.com/iceiceice999/rock/pull/308) に実装した。Slack の生本文署名・challenge・event id/thread、OAuth の installer/bot ID の分離と選択チャンネル制約、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard・HTML本文抽出と Gmail send-only を追加し、準備画面・手順書・合成 H アダプタ試験 71 件を保存した。対象試験、`npm run lint:product`、H 対象の型検査、390px/1280px の合成画面確認は成功。実アカウント/DNS/Gmail 同意・転送確認・本番 D1・Sites・外部送信は未実施で、転送確認メールの固定差出人は公式資料で未確認。
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
+- Noahのtask 176/177 Rを実装中（15入口の同意・端末IndexedDB/worker計算・Eveの本人限定R2頼み・日次build・ホーム/周期表の画面と試験）。同意撤回と古い画面の追記はIndexedDBのreadwrite transaction内で現在値へだけ適用し、日次CLIのstdout/実行記録は集計runだけに制限した。Eveビルド・Jevの合否・定期実行からの本番送信や合格済み部品の取り込みは未検収で接続していない。対象試験は `node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` で66件、最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中。mainへの反映・公開・実課金は未実施。
 
 ## 2026-12-11
 - 18:17 の本人の答えを設計に入れた（PR #294）。決定の行を `docs/structure/07` に足した。公益の Agent の基金の設計書 `docs/services/noah-public-fund.md`、米国の紹介の設計書 `docs/services/noah-us-referral.md`、作業票 `codex/tasks/274-noah-detail-as-market.md` を書いた。**文書だけ。コード・試験・本番は変えていない。外への申込（団体・求人）は送っていない。**
