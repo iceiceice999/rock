@@ -7381,14 +7381,6 @@
      "line": "開示を足しても許されない、市場で全面的に禁止の写真の加工の一覧を出します。",
      "inputs": {}
     }
-   ],
-   "duskly_list_edits": [
-    {
-     "summary": "Every edit Duskly performs, with what it does and how it is classified for disclosure.",
-     "name": "できる加工の一覧を見る",
-     "line": "できる写真の加工すべてを、何をするかと開示の分類付きで出します。",
-     "inputs": {}
-    }
    ]
   },
   "mcp-registry:ai.duvera/gateway": {
@@ -15678,16 +15670,6 @@
      "name": "随筆を探す",
      "line": "話題や言葉を入れると、心の内・燃え尽き・悲しみなどについての短い随筆を出します。",
      "inputs": {}
-    }
-   ],
-   "get_piece": [
-    {
-     "summary": "Read one piece from the Wisdom library at mosaya.ai by its slug: its title, summary, opening answer, topic, byline and link.",
-     "name": "随筆を読む",
-     "line": "随筆を 1 つ選ぶと、題・要約・最初の答え・書き手・リンクを出します。",
-     "inputs": {
-      "slug": "読みたい随筆の識別名"
-     }
     }
    ]
   },
