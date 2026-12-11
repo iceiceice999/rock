@@ -95,7 +95,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const initialKey = noahHomePageKey({q:searchQuery,source,order,lang:locale,topic,firstJobs:showFirstJobs,homeVideos:prioritizeVideos,learn});
   const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean;
     /** 保存先ができる前に読み始めた頁（返った ownerScope が null でも、本人がいないとは限らない。docs/noah/spec-251-first-result.md の 2.4）。 */
-    early?:boolean}>(() => initialPage?.key === initialKey ? { key: initialPage.key, page: initialPage.page, early: false } : undefined);
+    early?:boolean} | undefined>(() => initialPage?.key === initialKey ? { key: initialPage.key, page: initialPage.page, early: false } : undefined);
   // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
   const howto = useNoahHowtoCard(initialHowto);
   // 一覧の API に、今の言葉をいつも渡す（仕様書 251 の 1.1。日本語の時だけ、Noah の小さな Agent が一覧に入り、ホームの先頭の列で並ぶ）。続きの頁も、この key から同じ lang で読む。
