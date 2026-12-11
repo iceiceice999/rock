@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: spider-regressions-${{ github.ref }}
+  group: spider-regressions-${{ github.ref }}-${{ inputs.source_sha || 'default' }}
   cancel-in-progress: true
 
 jobs:
