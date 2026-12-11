@@ -12,7 +12,7 @@ import styles from '../eve-combinations.module.css';
 import EveRunView from '@/components/eve-run-view';
 import { eveLatestRun } from '@/lib/eve-run-records';
 import NoahAgentLineage from '@/components/noah-agent-lineage';
-import { eveCatalogLineageCast, eveCatalogLineageView } from '@/lib/eve-agent-lineage-catalog';
+import { eveCatalogInheritance, eveCatalogLineageCast, eveCatalogLineageView } from '@/lib/eve-agent-lineage-catalog';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ engineering?: string; lang?: string }> };
 
@@ -198,7 +198,7 @@ export default async function EveCombinationPage(p: Props) {
             </section>
           </aside>
         </div>
-        {lineage ? <NoahAgentLineage view={lineage} cast={eveCatalogLineageCast(lineage)} /> : null}
+        {lineage ? <NoahAgentLineage view={lineage} cast={eveCatalogLineageCast(lineage)} inheritance={eveCatalogInheritance(lineage)} /> : null}
       </article>
     </div>
   );

@@ -48,8 +48,8 @@ const FREEZABLE: TradeState[] = ['agreed', 'deposit_sent', 'deposit_received', '
 const CANCELABLE: TradeState[] = ['offered', 'agreed', 'deposit_sent'];
 const MONEY = '/noah/manage/cloud?view=money';
 
-export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tradeId }: {
-  limits: AkiraTitleLimits; ownerScope: string; trades: AkiraTradeItem[]; titles: string[]; tradeId: string | null;
+export default function NoahAkiraTitle({ limits, ownerScope, trades = [], titles = [], tradeId, embedded = false }: {
+  limits?: AkiraTitleLimits; ownerScope: string; trades?: AkiraTradeItem[]; titles?: string[]; tradeId: string | null; embedded?: boolean;
 }) {
   const { t, locale } = useNoahLocale();
   const yen = (value: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(value);
@@ -117,7 +117,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
     if (next) { setTrade(next); setAgreed(false); }
   }
 
-  const tiers = limits.brokerFeeTiers ?? [];
+  const tiers = limits?.brokerFeeTiers ?? [];
   const rates = tiers.length <= 1
     ? t('代金の {rate}%', { rate: (tiers[0]?.bps ?? 0) / 100 })
     : tiers.map((tier) => (tier.upToMinor === null
@@ -135,8 +135,8 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
   const feeRule = (payer: 'seller' | 'buyer', feeMinor: number | null) => (
     <ul className={styles.terms}>
       <li>{payer === 'seller'
-        ? t('仲介の手数料（売り手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits.brokerFeeMinMinor) })
-        : t('仲介の手数料（買い手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits.brokerFeeMinMinor) })}
+        ? t('仲介の手数料（売り手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })
+        : t('仲介の手数料（買い手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })}
       {feeMinor !== null && <> {t('この売り買いでは {fee}。', { fee: yen(feeMinor) })}</>}</li>
       {payer === 'seller' && <li>{t('手数料は、買い手が残金を送る前に、払います。')}</li>}
       {payer === 'seller' && <li>{t('手付は、手数料より多い額をおすすめします。')}</li>}
@@ -224,7 +224,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
             <button type="button" className={styles.secondary} disabled={busy} onClick={() => void runAction('title.freeze')}>{t('止めて、運営に相談する')}</button>
           )}
         </div>
-        <a className={styles.secondary} href={MONEY}>{t('お金の画面へ戻る')}</a>
+        {!embedded && <a className={styles.secondary} href={MONEY}>{t('お金の画面へ戻る')}</a>}
       </section>
     );
   }
@@ -264,7 +264,7 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades, titles, tra
             <span>{t('手付（円）')}</span>
             <input inputMode="numeric" value={deposit} onChange={(event) => { setDeposit(event.target.value.trim()); setQuote(null); }} />
           </label>
-          {feeRule(limits.brokerFeePayer ?? 'seller', quote ? quote.feeMinor : null)}
+          {feeRule(limits?.brokerFeePayer ?? 'seller', quote ? quote.feeMinor : null)}
           <button type="button" className={styles.secondary} disabled={busy || !agentRef || !/^\d+$/u.test(price) || !/^\d+$/u.test(deposit)}
             onClick={() => void readQuote()}>{t('手数料と重要な事の紙を確かめる')}</button>
           {quote && (

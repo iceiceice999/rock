@@ -18,7 +18,7 @@ type View = { notice: string; agents: Agent[]; forecasts: Mine[]; rank: { score:
 const API = '/api/noah/league';
 const CHOICES: ['up' | 'flat' | 'down', string][] = [['up', '上がる'], ['flat', '同じくらい'], ['down', '下がる']];
 
-export default function NoahForecastLeague() {
+export default function NoahForecastLeague({ agentRef }: { agentRef?: string } = {}) {
   const { t, locale } = useNoahLocale();
   const yen = (value: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(value);
   const [view, setView] = useState<View | null>(null);
@@ -28,7 +28,8 @@ export default function NoahForecastLeague() {
   const [detail, setDetail] = useState<{ agentRef: string; p10: string; p50: string; p90: string } | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(API, { cache: 'no-store' })
+    const endpoint = agentRef ? `${API}?agentRef=${encodeURIComponent(agentRef)}` : API;
+    fetch(endpoint, { cache: 'no-store' })
       .then(async (response) => {
         if (!live) return;
         if (!response.ok) { setClosed(true); return; }
@@ -36,7 +37,7 @@ export default function NoahForecastLeague() {
       })
       .catch(() => { if (live) setClosed(true); });
     return () => { live = false; };
-  }, []);
+  }, [agentRef]);
   async function send(body: Record<string, unknown>) {
     if (!view) return;
     setBusy(true); setNotice('');
@@ -47,19 +48,23 @@ export default function NoahForecastLeague() {
       setView({ ...view, forecasts: result.forecasts ?? view.forecasts, rank: result.rank ?? view.rank });
       setDetail(null);
       setNotice(t('予測を記録しました。'));
+    } catch {
+      setNotice(t('うまくいきませんでした。'));
     } finally {
       setBusy(false);
     }
   }
   const done = (agentRef: string, month: string) => view?.forecasts.some((row) => row.agentRef === agentRef && row.month === month);
-  return <main className={styles.page} data-noah-forecast-league>
+  const Root = agentRef ? 'div' : 'main';
+  const forecasts = view?.forecasts.filter((row) => !agentRef || row.agentRef === agentRef) ?? [];
+  return <Root className={agentRef ? undefined : styles.page} data-noah-forecast-league>
     <header className={styles.hero}>
-      <h1>{t('予測リーグ')}</h1>
+      {!agentRef && <h1>{t('予測リーグ')}</h1>}
       <p>{t('これは、お金を賭けない予測です。当たっても、お金や物は、もらえません。')}</p>
       <p className={styles.muted}>{t('次の月に、その Agent の名義に入る額を当てて、うまさを比べます。')}</p>
     </header>
     {closed && <p className={styles.box}>{t('予測リーグは、まだ開いていません。')}</p>}
-    {view && <section className={styles.box}>
+    {view && !agentRef && <section className={styles.box}>
       <h2>{t('自分の順位の数')}</h2>
       <p className={styles.figure}>{view.rank.score} · {t('採点した予測 {count} 件', { count: view.rank.count })}</p>
       {view.rank.tier > 0 && <p>{t('予測 {tier} 段', { tier: view.rank.tier })}</p>}
@@ -92,9 +97,9 @@ export default function NoahForecastLeague() {
       </>}
     </article>)}
     {view && view.agents.length === 0 && <p className={styles.box}>{t('今、予測の対象の Agent はありません。')}</p>}
-    {view && view.forecasts.length > 0 && <section className={styles.box}>
+    {forecasts.length > 0 && <section className={styles.box}>
       <h2>{t('自分の予測')}</h2>
-      <ul className={styles.list}>{view.forecasts.map((row) => <li key={row.id}>
+      <ul className={styles.list}>{forecasts.map((row) => <li key={row.id}>
         <span>{row.agentRef} · {row.month}</span>
         <span>{yen(row.p10Yen)} 〜 {yen(row.p90Yen)}（{t('真ん中')} {yen(row.p50Yen)}）</span>
         {row.state === 'resolved' && row.actualYen !== null ? <strong>{t('答え')} {yen(row.actualYen)} · {row.hit ? t('幅の中') : t('幅の外')}</strong> : <span className={styles.muted}>{t('答え合わせを待っています')}</span>}
@@ -102,5 +107,5 @@ export default function NoahForecastLeague() {
       </li>)}</ul>
     </section>}
     {notice && <p role="alert" className={styles.alert}>{notice}</p>}
-  </main>;
+  </Root>;
 }

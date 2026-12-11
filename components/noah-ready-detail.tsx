@@ -28,6 +28,9 @@ import NoahWorkList from './noah-work-list';
 import NoahConnectButton from './noah-connect-button';
 import NoahTrialReport from './noah-trial-report';
 import { NoahTitleBox } from './noah-title-market';
+import NoahForecastLeague from './noah-forecast-league';
+import NoahPointMarket from './noah-point-market';
+import marketStyles from './noah-akira-money.module.css';
 import NoahPinExtras from './noah-pin-extras';
 import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-detail-plain';
 import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
@@ -215,7 +218,9 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {sourceNotes}
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
-      {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} />}
+      {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />}
+      {detail.listed && <NoahPointMarket key={`point-market:${detail.id}`} agentRef={detail.id} />}
+      {detail.listed && signedIn && <AgentForecast key={detail.id} agentRef={detail.id} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
       <NoahAsk agentId={detail.id} agentName={detail.name} key={`${live.id}:${triedStarter ? tried?.n : 0}`} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : triedStarter} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />
@@ -282,4 +287,13 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     {detail.lineage && <NoahAgentLineage view={detail.lineage} name={detail.name} cast={detail.lineageCast} />}
 
   </NoahDetailTemplate>;
+}
+
+function AgentForecast({ agentRef }: { agentRef: string }) {
+  const { t } = useNoahLocale();
+  const [opened, setOpened] = useState(false);
+  return <details className={marketStyles.box} onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
+    <summary className={marketStyles.secondary}>{t('予測リーグ')}</summary>
+    {opened && <NoahForecastLeague agentRef={agentRef} />}
+  </details>;
 }
