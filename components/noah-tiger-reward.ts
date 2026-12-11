@@ -5,6 +5,7 @@ import {
   TIGER_DEVICE, TIGER_REWARD_FRAMES, TIGER_REWARD_RUNS, TIGER_REWARD_TICKET, tigerTicketDate,
   type TigerClaim,
 } from '@/lib/noah-tiger-reward';
+import { useNoahIdle } from './use-noah-idle';
 
 const URL = '/api/noah/tiger-reward';
 const DEVICE_KEY = 'noah-tiger-reward-device';
@@ -81,8 +82,9 @@ async function sync() {
 }
 
 export function useTigerRewardSync(enabled: boolean) {
+  const idle = useNoahIdle();
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !idle) return;
     const refresh = () => {
       if (!navigator.onLine || document.hidden || syncing) return;
       syncing = sync().catch(() => {}).finally(() => { syncing = null; });
@@ -94,5 +96,5 @@ export function useTigerRewardSync(enabled: boolean) {
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [enabled]);
+  }, [enabled, idle]);
 }

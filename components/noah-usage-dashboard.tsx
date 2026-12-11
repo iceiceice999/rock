@@ -73,7 +73,13 @@ export default function NoahUsageDashboard({ initialScope, agent, children, mana
       </nav>
     </div>}
     {error && <div role="alert" className={styles.error}>{t(error)}<button onClick={() => { reset(); setAttempt(n => n + 1); }}>{t('再確認')}</button></div>}
-    {!report && !error && <output>{t('記録を読み込んでいます…')}</output>}
+    {!report && !error && <div className={styles.loading} aria-busy="true">
+      <output>{t('記録を読み込んでいます…')}</output>
+      <div className={styles.loadingMetrics} aria-hidden="true">
+        {[0, 1, 2, 3].map(index => <span key={index} />)}
+      </div>
+      <div className={styles.loadingTable} aria-hidden="true" />
+    </div>}
     {report && <>
       {scope === 'operator' && report.cloud && <CloudUsage cloud={report.cloud} />}
       {scope === 'operator' && report.cloudError && <p role="alert">{t(report.cloudError)}</p>}

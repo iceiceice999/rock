@@ -18,10 +18,10 @@
 | 04 | [04-naming-code-identifiers.md](04-naming-code-identifiers.md) | 識別子・ファイル名の改名 | |
 | 05 | [05-readme-agents-maintenance.md](05-readme-agents-maintenance.md) | README/AGENTS/CHANGELOG の維持規則、商標確認 | |
 | 06 | [06-drizzle-unify.md](06-drizzle-unify.md) | drizzle 3 ディレクトリを 1 本に | |
-| 07 | [07-codex-bots-slim.md](07-codex-bots-slim.md) | .codex/agents の bot を役割に合わせ整理 | 一部（読む範囲を限る指示だけ、task 09 で実装。改名と AMC の 1 本化は未着手） |
-| 08 | [08-sky-lib-foldering.md](08-sky-lib-foldering.md) | lib/sky-*.ts 104 本を lib/sky/ 配下へ | 保留（2026-12-11: 目的は、ファイルを動かさずに地図で達成した。[PR #256](https://github.com/iceiceice999/rock/pull/256)。実行する前に本人に確かめる） |
+| 07 | [07-codex-bots-slim.md](07-codex-bots-slim.md) | .codex/agents の bot を役割に合わせ整理 | 一部（読む範囲を限る指示だけ、task 09 で実装。現行の bot 名は保持し、歴史的な改名候補表は残す。AMC の 1 本化はやらない。理由は 07 の作業票の 2026-12-11 の追記） |
+| 08 | [08-sky-lib-foldering.md](08-sky-lib-foldering.md) | lib/sky-*.ts 104 本を lib/sky/ 配下へ | やらない（2026-12-11: 目的は、ファイルを動かさずに地図で達成した。[PR #256](https://github.com/iceiceice999/rock/pull/256)。本人が 04:44 に任せたので、Claude が決めた。本人が後から変えてよい） |
 | 09 | [09-agent-reading-map.md](09-agent-reading-map.md) | 担当 Agent の定義（.codex/agents・.cursor/agents）の「正本5ファイルを読む」を、地図（AGENTS.md §1）の読み方に置き換える。地図そのものは [PR #256](https://github.com/iceiceice999/rock/pull/256) | ✅ [PR #259](https://github.com/iceiceice999/rock/pull/259)（93 本の定義と `scripts/project-bots.mjs` を直した） |
-| 09 続き | [09-repo-tidy-finish.md](09-repo-tidy-finish.md) | リポジトリ整理の仕上げ（Opus への引き継ぎ書と設計書）。残りの 3 つ: 文書の仕上げ、Noah の Agent の詳細で同じ説明の文が 2 回出るのを 1 回にする、時間切れの試験の扱い | 作業中（2026-12-11。枝 `claude/repo-tidy-finish-20261211`。Fable が判断を済ませ、Opus が続ける） |
+| 09 続き | [09-repo-tidy-finish.md](09-repo-tidy-finish.md) | リポジトリ整理の仕上げ（Opus への引き継ぎ書と設計書）。残りの 3 つ: 文書の仕上げ、Noah の Agent の詳細で同じ説明の文が 2 回出るのを 1 回にする、時間切れの試験の扱い | 一部 ✅ PR #293・#298（作業 3 は条件に当たらず、#298 はこのPRの通常mergeと最終確認待ち） |
 
 ## 10 番台: eSIM（配布できるもの）
 
@@ -270,6 +270,8 @@
 | 230 | [230-noah-x-likes.md](230-noah-x-likes.md) | X でいいねすると、Agent（いいね係）が投稿とリンク先を読み、取り込む・作業依頼・内容に合わせるの 3 つの道で最後まで進める（X Activity API の `like.create` の通知が主、いいねの一覧は穴埋めだけ） | 未着手 |
 | 231 | [231-noah-sns-first-step.md](231-noah-sns-first-step.md) | SNS の拡張の本体と、インスタのつなぎ役（2026-12-11 に書き直した）: 利用者が自分の SNS をつなぎ、「きっかけ × 条件 × する事」のルールで、全自動で返す。決めた文（1〜5 個）とモデルが書く文。送る前に、ルールの承認の確かめと、機械の守り（リンク・@・秘密・長さ・言葉）を必ず通す。画面 `/noah/sns`（つなぐ・型から作る・試す・動かす・止める・記録）。偽の応答で作り、本物の送信はしない。task 230 には頼らない | ✅ [PR #289](https://github.com/iceiceice999/rock/pull/289)（migration 0076。本番の D1 には未適用。[履歴](../../docs/history/README.md) の 8 章） |
 | 232 | [232-noah-work-panels.md](232-noah-work-panels.md) | 作業の 1 コマ: 組み合わせの仕事の画面に、漫画のコマを足す（場面 9 つ、キャラクターの土台 4 つ、コマの言葉は決まった言葉と数だけ）。お金・通信・保存・モデルの呼び出しは足さない | 未着手 |
+| 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | 🔶 手順 1〜8 の実装は枝 `claude/noah-link-page-20261211`（先頭 `697e00a0`、試験 28 件）。main には未反映（PR 無し。[履歴](../../docs/history/20261211-sns-link-page.md)） |
+| 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | ✅ PR #296（本番 D1・iCloud・公開は未実施） |
 | 233 | [233-noah-link-page.md](233-noah-link-page.md) | リンクのページ: SNS のプロフィールに貼る 1 枚（`/u/<名前>`）。短い名前、スマホ向けの 1 列、Agent を先に大きく、ひとこと、開いた数と押された数。今の共有プロフィール（`/noah/u/<英数字>`）は残す。外の会社の審査は要らない | ✅ [PR #287](https://github.com/iceiceice999/rock/pull/287)（migration 0075。本番の D1 には未適用。`/u/` の道を公開の一覧に足すのは別の PR） |
 | 234 | [234-noah-share-in.md](234-noah-share-in.md) | スマホの共有から Noah へ送る: 受け取り箱（`/noah/inbox`）、貼って送る、Android の共有の受け取り、iPhone のショートカットの受け口と仕様書。受け取り箱から、合う Agent を探す・まとめて Eve に渡す | 未着手 |
 | 235 | [235-noah-sns-adapters-open.md](235-noah-sns-adapters-open.md) | SNS の拡張のつなぎ役（Slack・LINE・メール）。メールは、転送で受けて、送り主が本物（DMARC が合格）の時だけ自動で返す。LINE は応答メッセージだけ | 未着手。task 231 の後 |

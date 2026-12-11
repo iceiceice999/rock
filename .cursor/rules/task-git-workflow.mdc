@@ -9,7 +9,7 @@ alwaysApply: true
 - Before saving a task change, run the checks relevant to the changed paths.
 - Stage and inspect only task-owned paths, then create a meaningful local commit.
 - Fetch `origin/main` at task start and before each push. Verify that `origin` points to GitHub `iceiceice999/rock`.
-- Push each verified unit to `main` with `git push origin HEAD:refs/heads/main`. If main has advanced, incorporate it and rerun the relevant checks. Use a normal fast-forward push.
+- Push each verified unit to its task branch and open a pull request. Only a pull request with successful automated checks may be merged into `main`; any collaborator may merge it. If `main` has advanced, incorporate it and rerun the relevant checks. Use a normal merge, never a force push or history rewrite.
 - After updating the avoado.si web source on main, save and deploy it to the existing public Site, then verify the live domain. Apply the same rule to scheduled runs when the deployed tree differs and the new changes affect the public build. Use the tree comparison and post-publication checks in AGENTS.md.
 - After each browser-visible update, reload the affected tab in an external browser such as Chrome. If the tab is absent, open the affected preview or production URL there and confirm the change is visible.
 - If the remote, permission, network, check, commit, or push fails, do not bypass safeguards: keep any local commit, report its SHA, destination, and exact reason, and do not guess an unknown remote.

@@ -23,10 +23,11 @@ const HELPER_LIMIT = 3;
  * Eve の「作る」の相談の入口（lib/noah-engineering-eve.ts の engineeringEveHref('create', locale) と同じ形。試験で同じ事を確かめる）。
  * URL には段と言語だけを載せ、入れた言葉は載せない。言葉は、願いの入口と同じ鍵（NOAH_WISH_EVE_KEY）で Eve の相談欄に渡す。
  */
-const eveCreateHref = (locale: string) => `/noah/engineering?${new URLSearchParams({ step: 'create', lang: locale }).toString()}#eve-compose`;
+export const noahSearchEveHref = (locale: string) => `/noah/engineering?${new URLSearchParams({ step: 'create', lang: locale }).toString()}#eve-compose`;
+export const noahSearchPainHref = '/noah/pain';
 
 /** ブラウザの中の保存先に 1 つ書く。書けない時は、渡さずに開くだけ（開いた先で書いてもらう）。 */
-function handOver(key: string, value: string) {
+export function noahSearchHandOver(key: string, value: string) {
   try { window.sessionStorage.setItem(key, value); } catch { /* 渡せない時は、開いた先で書いてもらう。 */ }
 }
 
@@ -69,12 +70,12 @@ export default function NoahSearchEmpty({ query, onClear }: { query: string; onC
     </section>}
 
     <div className={own.actions}>
-      {words && <Link className={unified.primary} href={eveCreateHref(locale)} data-noah-search-eve=""
-        onClick={() => handOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
+      {words && <Link className={unified.primary} href={noahSearchEveHref(locale)} data-noah-search-eve=""
+        onClick={() => noahSearchHandOver(NOAH_WISH_EVE_KEY, t('「{query}」に合う Agent を作りたいです。', { query: words }))}>
         {t('この困りごとを Eve に伝えて、Agent を作る')}
       </Link>}
-      <Link className={styles.recovery} href="/noah/pain" data-noah-search-pain=""
-        onClick={() => { if (words) handOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>
+      <Link className={styles.recovery} href={noahSearchPainHref} data-noah-search-pain=""
+        onClick={() => { if (words) noahSearchHandOver(PAIN_DRAFT_KEY, words.slice(0, PAIN_DRAFT_MAX_CHARS)); }}>
         {t('困りごとから選ぶ')}
       </Link>
       {onClear && <button type="button" className={styles.recovery} onClick={onClear}>{t('検索条件をクリア')}</button>}

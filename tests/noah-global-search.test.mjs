@@ -91,13 +91,13 @@ void test('agent suggestion links keep repeated and selected filters until a new
   );
 });
 
-const card = (index) => ({
+const card = (index, users = 0) => ({
   id: `agent-${index}`,
   name: `Catalog Agent ${index}`,
   summary: `Catalog capability ${index}`,
   provider: 'Noah catalog',
   host: null,
-  users: 0,
+  users,
   oneTap: false,
   topic: 'other',
   shape: 0,
@@ -113,7 +113,7 @@ const componentModules = {
   },
 };
 
-void test('opening starts one hot-catalog request and reaches loaded ideas and popular results', async () => {
+void test('opening starts one hot-catalog request and shows wish chips without unproven popularity', async () => {
   const ui = screen({
     width: 1280,
     modules: componentModules,
@@ -138,9 +138,10 @@ void test('opening starts one hot-catalog request and reaches loaded ideas and p
   assert.equal(request.pathname, '/api/noah/discover');
   assert.equal(request.searchParams.get('order'), 'hot');
   assert.equal(request.searchParams.get('source'), '');
-  assert.match(overlay.text(), /あなたへのアイデア/);
-  assert.match(overlay.text(), /Noahで人気/);
-  assert.match(overlay.text(), /Catalog Agent 6/);
+  assert.match(overlay.text(), /こんな事を頼めます/);
+  assert.doesNotMatch(overlay.text(), /あなたへのアイデア/);
+  assert.doesNotMatch(overlay.text(), /Noahで人気/);
+  assert.doesNotMatch(overlay.text(), /Catalog Agent/);
 });
 
 void test('a failed catalog read keeps search usable and retries only when asked', async () => {
@@ -152,7 +153,7 @@ void test('a failed catalog read keeps search usable and retries only when asked
         ? { status: 503, body: { error: 'fixture unavailable' } }
         : {
             body: {
-              items: Array.from({ length: 4 }, (_, index) => card(index)),
+              items: Array.from({ length: 4 }, (_, index) => card(index, 5)),
             },
           },
   });
