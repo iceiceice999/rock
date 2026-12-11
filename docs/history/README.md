@@ -23,7 +23,7 @@
 | SNS の拡張・リンクのページ | [noah-sns-extension.md](../services/noah-sns-extension.md)・[noah-link-page.md](../services/noah-link-page.md) | 設計と作業票 #260、リンクのページ #287、SNS 本体 #289、受け取り箱 #296 は main。Slack・LINE・メールは #308、審査対象 SNS は #314、Instagram の更新は #315。いいね係 #313 は検査と統合を継続 | [20261211-sns-link-page.md](20261211-sns-link-page.md) |
 | Noah の改善（初めての人の目で直す 3 つの段） | [improvement-proposal-20261211.md](../noah/improvement-proposal-20261211.md)、仕様書 250〜252 | 設計と 3 段の実装は main（PR #288・#290・#301） | [20261211-noah-improvement.md](20261211-noah-improvement.md) |
 | 奥の入口・今日の分 | [noah-deep-bridge.md](../services/noah-deep-bridge.md)・[spec-260](../noah/spec-260-deep-bridge.md) | 奥の入口 #258、その小修正 #297、今日の分 #302 は main | [20261211-deep-bridge.md](20261211-deep-bridge.md) |
-| 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250、Chrome #304、iPhone #303、検索と各入口の案内 #306 は main。負の画面と明示した頼みの配線 #312 は検査と統合を継続 | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
+| 使っている画面の上で Agent にする、探して無い時に作る、負の周期表 | [noah-agent-in-place.md](../services/noah-agent-in-place.md)・[noah-make-on-miss.md](../services/noah-make-on-miss.md)・[spec-177](../noah/spec-177-pain-table-and-replay.md) | 設計と負の周期表の計算 #250、Chrome #304、iPhone #303、検索と各入口の案内 #306 は main。負の画面・保存・API・日次接続 #312 は最新 main `a57577e3` を取り込んだ head `42b6a4708` で検査中（main 未反映）。task 177 は既存 Eve 工程の子画面として 5×19 全体を置く理由を追記 | [20261211-design-gaps-and-pain-table.md](20261211-design-gaps-and-pain-table.md) |
 | リポジトリの地図・作業の決まり | [09-repo-layout.md](../structure/09-repo-layout.md) | 地図は main（PR #256・#259・#261・#266）。本番 D1 の決まり #267 と、整理の仕上げ #293・#298 も反映済み | [20261211-repo-map-and-rules.md](20261211-repo-map-and-rules.md) |
 | 冷える道・専門家の群れ・作業の 1 コマなどと、別の担当（かいやさん・Codex）の物 | 各設計書 | 設計と作業の 1 コマ #299 は main。冷える道と専門家の群れは指定の重みを取得できる空き容量を待つ。端末をまたぐ Eve は #307 で検査と統合を継続 | [20261211-design-only-and-others.md](20261211-design-only-and-others.md) |
 
@@ -129,9 +129,21 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 - PR #289: 本人のメニューに SNS の入口が 1 つ増えた事に合わせて、`tests/noah-usage-ring-ui.test.mjs` の道の数を 4 → 5 に。モデルが使えない間は「モデルが書く」形を保存も動かしもしない直し（引き継ぎ書 8.2 の 23）を足した。
 - PR #288・#290: 公開前の検査の記録（`data/web-security-response-current.json`）を、CI と同じく見本の表を入れた手元の本番の形のサーバーで測り直した（取り込むたびに 3 回）。段 2 は、取り込んだ後に入れる直し（頼めない Agent の 1 行・札の番号・スマホの初回のずれ 14.5px → 0px・保存先を待って送る 2 つ・道具の言葉の見直し）を入れた。画面の言葉や並びが仕様書 251 の決めで変わった試験 3 本の期待を直した。
 
-### 8.3 まだ main に無い物
+### 8.3（当時の記録）まだ main に無い物
 
 - Noah の改善 段 3（task 252、枝 `claude/noah-find-20261211`）。担当 J・L・M・N の実装は、まだ無い。
 - 作業票 262（今日の分）の実装、261（申請の後の段）。
 - SNS の次の段（インスタの鍵の更新、引き継ぎ書の 22）と、リンクのページの「道を足す PR」（引き継ぎ書 8.2 の 17-2〜4）。
 - 本番 D1 への 0072〜0076 の適用。PR #267 の決まり（足すだけの物は、4 つの条件を満たせば、その都度の許可が要らない）で当てられるが、この作業ではしていない。
+
+### 8.4 2026-12-12 現在の実績と残り
+
+8.3 は、作業票 272 の初期反映（当時の main `f9b53125`）を記録した欄であり、現在の未反映一覧ではない。現在の main は、J #315 の `3f90a34429d5d1f35f429827dac32a1de2e7deac`、docs-only #294 の `1b4f5d38cae3c8d0f6b768175a70e40d850bb462` を経て、画面構成の説明だけを足した `a57577e3df588a7d4c65ce938efc6f8b5f352040` に進んでいる。
+
+- #294 の docs-only main merge 後の実 main verify `48838336635` は node:test 7,558 件中 7,550 成功・0 失敗・8 skip。画面構成の説明追加を含む `a57577e3` の verify `48842686472`、SPIDER secrets `48842686333`、CodeQL `48842686468`、production measurement/repair `48842686456` も成功した。
+
+- A #267 (`92318fdc7a5d31441478e630359bd11604e75259`)、C #288 (`565f7cc77f029efc15e95a1a3025a66bff0cc941`)、D #290 (`0ea35e2ad56cb6f7345dde5e09e46494d0bb42cf`)、F #289 (`de6f86140cd76da75caea357d7f3303fa1ef4826`) は main へ反映済み。A の `verify` `48745019604` は成功・CodeQL neutral、C/D/F の `verify`（`48743998772`、`48749205681`、`48746584347`）と CodeQL は成功した。
+- E #301、G #296、L #302、M #297、N #299、O #304、P #303、Q #306 は表の記録どおり main に反映済み。Q は Jev の独立した型例題と本人の実行契約が未接続、P/O は実機や本人の Chrome の受入が未実施であり、完了へ昇格していない。I #314、J #315 も main に反映済みだが、TikTok 資格確認や外部 SNS の実アカウント操作はしていない。
+- K #305 は main `799bf9f52b37c9f373b865c645079e43eafd53a0`。0078 はローカルの空 SQLite replay のみで、本番 D1 には未適用。`credential_sha256` は物理端末の本人境界をまたぐ権威ではないため、端末の同一性は未知としている。
+- R #312 は最新 main `a57577e3df588a7d4c65ce938efc6f8b5f352040` を取り込んだ head `42b6a470861fb1c47b317c1958c4ab648c4f3787` で検査中。15 入口の明示 opt-in、IndexedDB の同一 readwrite transaction、worker の固定資産検証と lexical/hash fallback、5×19 表、owner scope 付き Eve request、日次 CLI の aggregate-only 記録を実装し、関連 targeted tests は 66/66。前 head の全体 verify `48842043261` は成功し、文書追記後の最新 verify `48847154466` と SPIDER/CodeQL はこの更新時点で実行中である。R2 の person hash と既存 verified ownerId、R2 cell-part intake、scheduler hook、`eveNeedOffer` consumer、Jev receipt への typed bridge は別契約であり、未接続のまま記録している。
+- S #313 と U2 #307 は open。T/U は指定モデルの容量不足（約 4.1 GB / 6.2 GB）で実施しなかった。Z の匿名読み取り preflight は公開 v393 で `/noah` が 200、`/noah/inbox`・`/noah/clips`・`/noah/sns`・`/noah/engineering/table` が 404 だったが、これは公開後受入の代用ではない。本番 D1、Sites 保存・公開、`noah:prod:check`、実課金、外部申込は未実施。
