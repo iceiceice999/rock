@@ -45,3 +45,30 @@ export function noahMakeOnMiss(input: NoahMakeOnMissInput): NoahMakeOnMissAnswer
   if (input.build) return { kind: 'wait', ...input.build };
   return { kind: 'unavailable', reason: 'この条件で作れる方法が見つかりませんでした。', alternative: '困りごとから選ぶ' };
 }
+
+/** A documented provider limit, checked locally before offering an Eve build. */
+export function noahMakeSearchLimit(query: string): NoahMakeOnMissInput['cannotMake'] {
+  const words = query.normalize('NFKC');
+  const instagram = /instagram|インスタ(?:グラム)?/iu.test(words);
+  const saved = /保存(?:済み|した)|ブックマーク|\bsaved\s+posts?\b/iu.test(words);
+  const read = /読[むみ]|取得|取り込|一覧|\b(?:read|list|import)\b/iu.test(words);
+  if (instagram && saved && read) return {
+    reason: 'Instagram の保存済み投稿を外から読む公式の口はありません。',
+    alternative: '投稿の共有から受け取り箱へ送る',
+  };
+  return undefined;
+}
+
+export const NOAH_MAKE_SEARCH_BUILD = {
+  reason: '今すぐ使える型を確認できません。Eve に作り方を相談できます。',
+  timeEstimate: '使い始められるのは試験に通った後です。時間は依頼内容で変わります。',
+};
+
+/** The existing search determines absence. This function only chooses the reply. */
+export function noahMakeSearchAnswer(
+  query: string,
+  evidence: Pick<NoahMakeOnMissInput, 'candidates' | 'connected'> = { candidates: [], connected: null },
+): NoahMakeOnMissAnswer | null {
+  if (!query.trim()) return null;
+  return noahMakeOnMiss({ ...evidence, cannotMake: noahMakeSearchLimit(query), build: NOAH_MAKE_SEARCH_BUILD });
+}

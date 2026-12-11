@@ -46,6 +46,26 @@ void test('a word no small agent answers shows no small-agent section, but still
   assert.ok(painLink(page));
 });
 
+void test('zero and near results offer the same local decision without sending or saving words', () => {
+  for (const file of [FILE, 'components/noah-search-near.tsx']) {
+    const ui = screen();
+    const page = ui.mount(file, { query: '旅行の予定を組む' });
+    assert.match(page.text(), /作るのに少し待つ/u);
+    assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
+    assert.equal(ui.calls.length, 0);
+    assert.ok(eveLink(page));
+  }
+});
+
+void test('a provider operation with no official endpoint offers private sharing instead of Eve', () => {
+  const { ui, page } = mountEmpty({ query: 'Instagram の保存済み投稿を一覧にする' });
+  assert.match(page.text(), /できない/u);
+  assert.ok(page.find('a').some(node => node.props.href === '/noah/inbox'));
+  assert.equal(eveLink(page), undefined);
+  assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
+  assert.equal(ui.calls.length, 0);
+});
+
 void test('with no words (a filter alone gave 0), there is no small-agent section and no Eve button', () => {
   const { page } = mountEmpty({ query: '' });
   assert.match(page.text(), /この条件のAgentはまだありません。/);

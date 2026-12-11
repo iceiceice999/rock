@@ -250,6 +250,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-cast') return wishCast;
       if (id === '@/lib/noah-wish-instant') return wishInstant;
       if (id === '@/lib/noah-wish-store') return wishStore;
+      if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
