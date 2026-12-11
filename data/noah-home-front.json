@@ -1,0 +1,181 @@
+{
+  "schema": "noah-home-front/1",
+  "decidedAt": "2026-12-11",
+  "note": "日本語で開いた人の、ホームの先頭に置く列（上から順）。本人が見て直す。1〜6 枚目は、その場で答える小さな Agent。7 枚目からは、次の 4 つを全部満たす物から Claude が選んだ下書き: 説明が日本語で読める、本番で実際に動いた（data/noah-part-cards.json にある）、1 回押すだけでつながる、国を問わないか日本で使える。並べ替える・外す・足す時は、この front の行を直すだけでよい（id は、Agent の詳細の URL の id= と同じ）。一覧に無くなった id は、飛ばして並べる。",
+  "front": [
+    {
+      "id": "noah-wish:menu",
+      "name": "こんだて",
+      "why": "献立と買い物の一覧を、その場で作る"
+    },
+    {
+      "id": "noah-wish:split",
+      "name": "わりかん",
+      "why": "割り勘を、その場で計算する"
+    },
+    {
+      "id": "noah-wish:cards",
+      "name": "たんごカード",
+      "why": "覚えたい言葉を、めくるカードにする（学び）"
+    },
+    {
+      "id": "noah-wish:list",
+      "name": "やること",
+      "why": "話した事を、やる事の一覧にする"
+    },
+    {
+      "id": "noah-wish:pack",
+      "name": "もちもの",
+      "why": "持ち物の一覧を作る"
+    },
+    {
+      "id": "noah-wish:pick",
+      "name": "きめる",
+      "why": "迷った時に 1 つ選ぶ"
+    },
+    {
+      "id": "project-3bc4721c832b40d76d2765a46202ab6c83939f73ebf66375594662482751015b",
+      "name": "Limpide tools",
+      "summaryJa": "家庭教師と生徒のための、確かめ済みの数学の問題。どの答えも、作り方から正しい事が保証されています。",
+      "why": "学び。数学の問題を作る"
+    },
+    {
+      "id": "project-79581c64bef5dc6823d701f4f9bcf39e2a731c017640e7038361011877d5425a",
+      "name": "amigurumi.ai",
+      "summaryJa": "かぎ針編みのあみぐるみの無料の編み図（3D モデル付き）と、円・球・筒の段の計算。",
+      "why": "暮らし。あみぐるみの編み図"
+    },
+    {
+      "id": "project-e9284ad5d7d05facc3d04845f8b25706e4d1c3d533a5444724cecd112e6a07ee",
+      "name": "Life Scenario",
+      "summaryJa": "親と先生のための、社会性と感情の学び（SEL）の手引き、練習の場面、何と言えばいいかの案内（6〜14 歳）。",
+      "why": "学び。親と先生のための、子どもへの声のかけ方"
+    },
+    {
+      "id": "project-d52348cdc239eee254803e607b331eedaefee7faafb62d1e517b652812a19061",
+      "name": "Loafy: Sourdough Bread Baking",
+      "summaryJa": "サワードウとピザ: 生地の計算、焼く計画、The Sourdough Framework、あなたのパン作りの日記。",
+      "why": "暮らし。パンの生地の計算"
+    },
+    {
+      "id": "project-cadc3c082d57773a869d1020d1f0c6ef35943b7493f6b3466c0a6943165d675b",
+      "name": "IDPhoto.ai Passport & Visa Photos",
+      "summaryJa": "顔写真を、決まりに合うパスポート・ビザ・身分証の写真に。300 以上の公式の規格、1 日 3 枚まで無料。",
+      "why": "暮らし。証明写真の規格"
+    },
+    {
+      "id": "project-25207de44d62c3c80544f82dce5adafff0e1b7e075bead72a0d9886d55bb4480",
+      "name": "Dream Interpreter AI",
+      "summaryJa": "夢に出てくるものの意味と、国ごとに本物の夢によく出てくるもの。",
+      "why": "暮らし。夢の意味"
+    },
+    {
+      "id": "project-66de830d1f680e1f6be2ddb0d469f97444ffaa802919021ca7cd36a2b0d9a0d8",
+      "name": "KIKARET",
+      "summaryJa": "日本の保育施設のデータを、出典付きの事実として、AI 向けに整えて出します。",
+      "why": "暮らし。日本の保育施設のデータ"
+    },
+    {
+      "id": "project-9c75aa01425e7a7b3b3a68ccaa93a207de6cf8313f29233fd4ded23f5ffe8180",
+      "name": "ai.fluxink/fci-mcp",
+      "summaryJa": "手書きを、文字・LaTeX の数式・化学式・分子の構造に変えます。",
+      "why": "学び。手書きを文字・数式にする"
+    },
+    {
+      "id": "project-a2476fd5638ad403db50a3d996d72b02c192ea125485a3409555092fe7311ad8",
+      "name": "Naelos.ai",
+      "summaryJa": "NASA JPL のデータから、紀元前 13,200 年〜西暦 17,191 年の占星術の図・トランジット・日食と月食。無料で鍵は要りません。",
+      "why": "学び。星の図・日食と月食"
+    },
+    {
+      "id": "project-d1be45d40af7c3c41fca4638ac8a8088da206649f6c137155a0eaf44e400b6bb",
+      "name": "Atmy air quality",
+      "summaryJa": "300 以上の都市の PM2.5。今・これまで・予報・ランキング。品質の評価付きの 12,000 のセンサー。",
+      "why": "暮らし。都市の空気の今"
+    },
+    {
+      "id": "project-911607f811ef9d9a23e281b6d360d693b6ab7386f94b2e6dd7638efb5db602a7",
+      "name": "Mappit",
+      "summaryJa": "世界のニュースを今の地図で: 場所の要約・話の流れ・統計・今の層・事業者。",
+      "why": "調べもの。世界のニュースを地図で"
+    },
+    {
+      "id": "project-ed0371dcc7eb2af0f9f17678081fa0d7b96a6e630eeb16e50e676c53b26fe913",
+      "name": "FamilyLore",
+      "summaryJa": "古い字で手書きされた家族の手紙を読んで訳し、何を意味していたかの注釈も付けます。",
+      "why": "言葉。古い手紙を読んで訳す"
+    },
+    {
+      "id": "project-6f994570dfa836b54fd59c2b6698f8a46a5c035b543e897bda6cd92bc126b6a7",
+      "name": "Memegician",
+      "summaryJa": "400 以上のミームの型を探し、流行を見て、ミームを作れます。サインインすると AI が 6 つ書きます。",
+      "why": "画像。ミームを作る"
+    },
+    {
+      "id": "project-4494966c940a59b0eb92ea3c71857e0e73b81d26ec98ef868d15660d73c749e2",
+      "name": "MakeViral",
+      "summaryJa": "今いちばん広まっている AI の動画の型を探し、自分の写真か言葉から同じ動画を作れます。",
+      "why": "動画。流行りの AI 動画の型"
+    },
+    {
+      "id": "project-d440defbcd6399a6d28589d5746bfcbc8d6e3cbf649b09682d4238825da2b82a",
+      "name": "OpenStays Property Passports",
+      "summaryJa": "世界の短期の貸し家を探し、持ち主から直接予約できます。無料で読み取りだけ、鍵は要りません。",
+      "why": "旅。世界の宿を探す"
+    },
+    {
+      "id": "project-608099fe3b9971411a75684e14ce11b49c58d40f772f93c73823482b95faacfb",
+      "name": "Keenable Web Search",
+      "summaryJa": "Keenable の Web の索引で、今の Web を検索し、頁を整った Markdown で取得します。",
+      "why": "調べもの。Web を検索する"
+    },
+    {
+      "id": "project-7f5fedda48f5915cbb91e6774ee1fef7abe7742faab4eaa009ba4384aecb9fe3",
+      "name": "file2markdown",
+      "summaryJa": "文書と Web の頁を整った Markdown に: PDF・DOCX・XLSX・EPUB・スキャン・URL。一度に 10 件まで。",
+      "why": "仕事。文書を Markdown にする"
+    },
+    {
+      "id": "project-a27e8162d47682366e96ead9e842efe31dbdbface0afbf39934ac21ed8451210",
+      "name": "ai.atdev/supershopping",
+      "summaryJa": "自分だけの AI ショッピング。言葉で商品を探し、比べ、おすすめを受けて、上手に買い物できます。",
+      "why": "買い物。言葉で商品を探す"
+    },
+    {
+      "id": "project-f0c779f8762369ff7e220c9ffb156e5a25227ba70aeed4b487f10c3e5b7e0094",
+      "name": "Apex AI Academy",
+      "summaryJa": "Agent と一緒に学ぶ、事実確認済みの AI の講座。人向けと Agent 向けの 2 つの見方があります。",
+      "why": "学び。AI の講座"
+    },
+    {
+      "id": "project-16b5d5d79799787643d69fb68dc0c518b7627cf17d750d578055835642439499",
+      "name": "Agenlify AI Agent Directory",
+      "summaryJa": "やりたい事から AI ツールを探せます。料金の目安・導入の手順・できない事・公式の出典付き。",
+      "why": "調べもの。やりたい事から AI の道具を探す"
+    },
+    {
+      "id": "project-a2d60a276f24fb7af373c21dd049a4a8f9d3d742f51ba42b91d8bad6ca82e02a",
+      "name": "ai.kavel/kavel-mcp",
+      "summaryJa": "Kavel の AI の写真・動画の生成の道具を探し、調整したプロンプトを受け取り、kavel.ai で合う道具を開けます。",
+      "why": "画像。写真や動画を作る道具を探す"
+    },
+    {
+      "id": "project-8929763d933a9d48b132f7aea64dfd4b1887ff0678f5d1ad0640a9b1b9d4522d",
+      "name": "e/acc",
+      "summaryJa": "Agent 向けの AI のニュース。毎日・毎週・毎月のまとめ、話題の出来事、モデルの価格。キー不要。",
+      "why": "調べもの。AI のニュース"
+    },
+    {
+      "id": "project-0b6530f87ae43c386bbdc39df906381a4812f1b9d70471fb98f154368fb0add5",
+      "name": "ai.echoteka/mastering",
+      "summaryJa": "AI の Agent 向けの音声のマスタリング。LUFS の分析、Suno の雑音の掃除、毎日 1 回の無料マスタリング。",
+      "why": "音。曲の音を整える"
+    },
+    {
+      "id": "project-33c5b6c5911546b7c67474f5ed5811902589ce09c559f5e4733667eca0135030",
+      "name": "AlpiX",
+      "summaryJa": "ピクセルの陣取り。Agent に頼んで、大きな正方形にみんなでピクセルを描きます。",
+      "why": "遊び。みんなでピクセルを描く"
+    }
+  ]
+}

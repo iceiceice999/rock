@@ -23,9 +23,10 @@ export default function NoahDetailFallback({ operation, runnable, agent }: {
   return <>
     <section className={styles.section} aria-label="使い方">
       <h2><NoahText text={"使い方"} /></h2>
-      <ol className={styles.steps}>
-        {[['入力', input], ['操作', action], ['出力', output]].map(([label, text]) => <li key={label}>
-          <strong><span className={styles.flowLabel}>{label}</span>{text}</strong>
+      {/* 札は番号（noah-detail-plain.tsx と同じ。仕様書 251 の 3.5）。読み上げは <ol> の番号と重なるので読ませない。 */}
+      <ol className={`${styles.steps} ${styles.numbered}`}>
+        {[input, action, output].map((text, index) => <li key={index}>
+          <strong><span className={`${styles.flowLabel} ${styles.stepNumber}`} aria-hidden="true">{index + 1}</span>{text}</strong>
         </li>)}
       </ol>
     </section>

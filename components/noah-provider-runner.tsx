@@ -10,6 +10,8 @@ import NoahLoading from './noah-loading';
 import NoahWorkList from './noah-work-list';
 import styles from './noah-provider-runner.module.css';
 import { useNoahLocale } from './noah-locale';
+import { useNoahBrowserReady } from './noah-browser-ready';
+import { noahBrowserStarted } from '@/lib/noah-browser-start';
 export default function NoahProviderRunner({
   projectId,
   operation,
@@ -18,6 +20,7 @@ export default function NoahProviderRunner({
   operation?: NoahFirstJob['operation'];
 }) {
   const { t } = useNoahLocale();
+  const browserReady = useNoahBrowserReady();
   const fieldPrefix = useId();
   const [plan, setPlan] = useState<ProviderPlan | null>(null),
     [scope, setScope] = useState(''),
@@ -42,6 +45,8 @@ export default function NoahProviderRunner({
     const version = epoch.current,
       sound = prepareNoahConnectionSound();
     try {
+      // 保存先ができてから送る（仕様書 251 の 2。門の外では待ちを解く人がいないので、門の中の時だけ待つ）。
+      if (!browserReady) await noahBrowserStarted();
       const r = await fetch(
           `/api/noah/provider?project=${encodeURIComponent(projectId)}`,
           { cache: 'no-store' },

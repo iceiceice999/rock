@@ -48,6 +48,7 @@ export default function NoahSwipeCard({ card, href, ownerScope, onNext, fill = f
     <NoahAgentPinFace id={card.id} name={name} topic={card.topic} href={href} summary={card.summary}
       caption={locale === 'ja' ? card.summaryJa ?? undefined : undefined}
       diagram={card.pin ? { scene: card.pin.scene, tone: 0 } : undefined} video={card.pinVideo}
+      videoTitleJa={locale === 'ja' ? card.pinVideoTitleJa : undefined}
       cover={card.marketplace?.cover} onSwipeDismiss={advance} onSwipeConnect={connect} plain={fill} />
     {/* 動画の付いたカードは、絵の中に、読み上げ用の説明が入っている。同じ文を 2 回読ませない。 */}
     {fill && blurb && <p className={styles.blurb} aria-hidden={card.pinVideo || card.marketplace?.cover?.type.startsWith('video/') ? true : undefined}>{blurb}</p>}
