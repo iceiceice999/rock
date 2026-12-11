@@ -145,13 +145,12 @@ void test('鍵や審査が揃うまで各 SNS は「準備中」', () => {
   const views = noahSnsProviderViews({});
   assert.deepEqual(views.map((v) => v.provider), [...NOAH_SNS_PROVIDERS]);
   assert.equal(views[0].status, 'setup');
-  const installed = ['instagram', 'threads', 'x', 'youtube', 'tiktok'];
   for (const view of views) {
-    assert.equal(view.status, installed.includes(view.provider) ? 'setup' : 'coming');
-    assert.ok(view.waiting);
+    assert.equal(view.status, view.provider === 'line' ? 'ready' : 'setup');
+    assert.equal(!!view.waiting, view.provider !== 'line');
   }
   assert.equal(noahSnsProviderViews(config)[0].status, 'ready');
-  assert.deepEqual(Object.keys(noahSnsAdapters()), installed);
+  assert.deepEqual(Object.keys(noahSnsAdapters()).sort(), [...NOAH_SNS_PROVIDERS].sort());
 });
 
 void test('本体とつなげた時: payload.url を取りに行く通信が 0 回。送る通信は公式の口だけ', async (t) => {

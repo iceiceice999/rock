@@ -127,9 +127,24 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
       let raw: Uint8Array;
       try { raw = await boundedNoahBody(request, NOAH_SNS_WEBHOOK_LIMIT); } catch { return json({ error: 'Too large' }, 413); }
-      if (!await adapter.verifySignature(raw, request.headers, deps.config).catch(() => false)) return json({ error: 'Unauthorized' }, 401);
+      // LINE signs with the owner's channel secret. The destination is read
+      // only to select the sealed account; the raw bytes are still what gets
+      // authenticated, before JSON is parsed or stored.
+      let signatureAccount;
+      const externalAccountId = adapter.webhookAccountId?.(raw) ?? null;
+      if (externalAccountId) {
+        const stored = await deps.store.accountByExternal(provider, externalAccountId);
+        if (!stored || !deps.cipher || !stored.tokenCipher) return json({ error: 'Unauthorized' }, 401);
+        try {
+          const token = await deps.cipher.open(stored.ownerId, noahSnsTokenAad(provider, stored.accountId), stored.tokenCipher);
+          signatureAccount = { ...stored, token };
+        } catch { return json({ error: 'Unauthorized' }, 401); }
+      }
+      if (!await adapter.verifySignature(raw, request.headers, deps.config, signatureAccount).catch(() => false)) return json({ error: 'Unauthorized' }, 401);
       let body: unknown;
       try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch { return json({ error: 'Bad Request' }, 400); }
+      const challenge = adapter.challengeBody?.(body);
+      if (challenge !== null && challenge !== undefined) return new Response(challenge, { status: 200, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
       const events = adapter.parseWebhook(body);
       // 受けて保存するまでは、この中で済ませる（相手へ 200 を返す前に、重複を捨てて保存する）。送るのは返事の後（waitUntil）。
       const counts = await deps.engine.receive(provider, events);
@@ -149,7 +164,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (provider === 'tiktok' && !adapter.ready(deps.config).ok) return json({ error: 'review-pending' }, 503);
       const owner = await signedIn(deps, request);
       if (!owner) return redirect('/noah/sns?error=signin');
-      if (!adapter.ready(deps.config).ok || !adapter.connectUrl || !deps.cipher || !deps.stateKey || !await deps.store.available()) return redirect('/noah/sns?error=setup-required');
+      if (!adapter.ready(deps.config).ok || !deps.cipher || !deps.stateKey || !await deps.store.available()) return redirect('/noah/sns?error=setup-required');
+      if (!adapter.connectUrl) return redirect(adapter.manualConnect ? `/noah/sns?setup=${provider}` : '/noah/sns?error=setup-required');
       const state = await noahSnsConnectState(deps.stateKey, { owner, provider, now: deps.now() });
       return redirect(await adapter.connectUrl(state, deps.config, `${url.origin}/api/noah/sns/${provider}/callback`));
     } catch (error) { return error instanceof NoahAgentError ? redirect('/noah/sns?error=unknown-provider') : redirect('/noah/sns?error=unavailable'); }
@@ -191,7 +207,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         return json({ signedIn: true, available, modelAvailable, providers, accounts: (await deps.store.listAccounts(owner)).map(accountView), ownerScope: await ownerScopeFor(owner) });
       }
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
-      const { owner, ownerScope, value } = await writeInput(deps, request, 2048);
+      const { owner, ownerScope, value } = await writeInput(deps, request, 8 * 1024);
       switch (value.action) {
         case 'stop-all': exactly(value, ['action']); return json({ changed: await deps.store.setSendingAll(owner, 'off'), ownerScope });
         case 'resume-all': exactly(value, ['action']); return json({ changed: await deps.store.setSendingAll(owner, 'on'), ownerScope });
@@ -200,6 +216,15 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           const provider = providerOf(value.provider), accountId = accountIdOf(value.accountId);
           if (!await deps.store.disconnect(owner, provider, accountId)) throw new NoahAgentError('アカウントが見つかりません。', 404);
           return json({ ok: true, ownerScope });
+        }
+        case 'connect': {
+          exactly(value, ['action', 'provider', 'input']);
+          const provider = providerOf(value.provider), adapter = adapterFor(provider);
+          if (!adapter.manualConnect || !deps.cipher || !await deps.store.available()) throw new NoahAgentError('この SNS は準備中です。', 503);
+          const done = await adapter.manualConnect(value.input, deps.config, { fetch: deps.fetch });
+          const tokenCipher = await deps.cipher.seal(owner, noahSnsTokenAad(provider, done.accountId), done.token);
+          const account = await deps.store.connectAccount({ ownerId: owner, provider, accountId: done.accountId, username: done.username, tokenCipher, tokenExpiresAt: done.expiresAt, scopes: done.scopes, consentVersion: NOAH_SNS_CONSENT_VERSION });
+          return json({ account: accountView(account), ownerScope });
         }
         case 'sending': case 'self-test': {
           exactly(value, ['action', 'provider', 'accountId', 'value', 'revision']);

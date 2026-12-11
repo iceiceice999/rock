@@ -108,6 +108,8 @@
 .providerName small { color: var(--sns-muted); font-size: 12.5px; line-height: 1.5; }
 .providerNote { margin: 0; color: var(--sns-ink); font-size: 12.5px; line-height: 1.5; }
 .accountBox { display: flex; flex-direction: column; gap: 8px; }
+.manualForm { display: grid; gap: 12px; margin-top: 12px; }
+.manualForm code { overflow-wrap: anywhere; color: var(--sns-ink); font-size: 12px; }
 .switchRow { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 0; font-size: 13px; line-height: 1.5; cursor: pointer; }
 .switchRow input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--sns-action); }
 

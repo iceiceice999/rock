@@ -52,6 +52,10 @@ export function cleanNoahSnsEvent(value: unknown, provider: NoahSnsProvider): No
   return {
     provider, accountId, kind: e.kind as NoahSnsEventKind, eventKey, actorId, actorName: s(e.actorName, 200) ?? '', text: typeof e.text === 'string' ? e.text.slice(0, 20_000) : '',
     targetRef, postRef: s(e.postRef, 200) ?? '', parentRef: s(e.parentRef, 200) ?? '', shares, occurredAt, isSelf: e.isSelf === true, isEcho: e.isEcho === true,
+    ...(s(e.replyToken, 2048) ? { replyToken: s(e.replyToken, 2048)! } : {}),
+    ...(s(e.mailSubject, 500) ? { mailSubject: s(e.mailSubject, 500)! } : {}),
+    ...(s(e.mailMessageId, 500) ? { mailMessageId: s(e.mailMessageId, 500)! } : {}),
+    ...(typeof e.mailAutoReplyAllowed === 'boolean' ? { mailAutoReplyAllowed: e.mailAutoReplyAllowed } : {}),
   };
 }
 

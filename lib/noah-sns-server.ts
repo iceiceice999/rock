@@ -12,6 +12,7 @@ import { createNoahSnsEngine, type NoahSnsGenerate } from './noah-sns-engine';
 import { createNoahSnsStore } from './noah-sns-store';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
+import { mailInboundAccountId } from './noah-sns-mail.ts';
 import { noahInboxReceiver } from './noah-inbox-server.ts';
 import { xSnsBudget, xSnsOptOut, youTubeSnsQuota } from './noah-sns-provider-quota.ts';
 
@@ -49,5 +50,14 @@ export function noahSnsService() {
     } },
   });
   const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
-  return { ...api, tick: engine.tick };
+  return {
+    ...api,
+    tick: engine.tick,
+    receive: engine.receive,
+    /** Cloudflare Email Routing supplies only the random recipient token. */
+    async mailAccountFor(inboundToken: string) {
+      const account = await store.accountByExternal('mail', await mailInboundAccountId(inboundToken));
+      return account ? { accountId: account.accountId, emailAddress: account.username.includes('@') ? account.username : undefined } : null;
+    },
+  };
 }
