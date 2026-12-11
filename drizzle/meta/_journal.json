@@ -365,6 +365,34 @@
       "when": 4102444800044,
       "tag": "0069_noah_work_share",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 4102444800045,
+      "tag": "0072_noah_akira_market",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 4102444800046,
+      "tag": "0073_eve_model_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 4102444800047,
+      "tag": "0074_eve_learning_gate",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 4102444800048,
+      "tag": "0075_noah_link_page_stats",
+      "breakpoints": true
     }
   ]
 }

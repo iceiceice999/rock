@@ -67,7 +67,7 @@
 | `ops` | 運用・リリース・CI | docs/release-minimum-gates.md, docs/release-signing-operations.md, docs/validation.md, scripts/README.md | `.github/**`, `docs/release-*.md`, `docs/security-incident-response.md`, `docs/git-consolidation.md` ほか 62 | — | `npm run release:check` |
 | `core` | 共通の土台（画面の殻・共通部品・本人確認・設定） | docs/backend-design.md, docs/wallet-front-design.md | `app/*.tsx`, `app/*.ts`, `app/*.css`, `app/account/**` ほか 64 | — | `npm run typecheck`, `npm run lint:product` |
 | `codex` | Codex・Cursor の担当設定と作業票 | codex/tasks/00-index.md, docs/workstreams/README.md | `codex/**`, `.codex/**`, `.cursor/**`, `.openai/**` ほか 6 | — | `npm run bot:check` |
-| `overview` | 全体像・決定・事業・README | docs/structure/00-overview.md, docs/structure/05-business.md, docs/structure/06-naming.md, docs/structure/07-decisions-from-minutes.md, docs/product-baseline.md, docs/README.md | `README.md`, `project.md`, `SECURITY.md`, `docs/README.md` ほか 10 | — | `npm run baseline:check`, `npm run design:check` |
+| `overview` | 全体像・決定・事業・README | docs/structure/00-overview.md, docs/structure/05-business.md, docs/structure/06-naming.md, docs/structure/07-decisions-from-minutes.md, docs/product-baseline.md, docs/README.md | `README.md`, `project.md`, `SECURITY.md`, `docs/README.md` ほか 11 | — | `npm run baseline:check`, `npm run design:check` |
 <!-- map:layout:end -->
 
 ## 3. 「読まなくてよい」の定義

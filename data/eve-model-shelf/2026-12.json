@@ -1,0 +1,130 @@
+{
+  "schema": "eve-shelf-ledger/1",
+  "month": "2026-12",
+  "steps": [
+    {
+      "stepRef": "extract",
+      "nameJa": "抽出",
+      "examSet": "extract-v1",
+      "examSetSha256": "233de96d7d88be960e6e4033af85ef64e29b6bf90ceb6555434709672f4d511c"
+    },
+    {
+      "stepRef": "classify",
+      "nameJa": "分類",
+      "examSet": "classify-v1",
+      "examSetSha256": "70a74e0fcb85216f8618f62def91ff9e4c428be2bb26f724672eeb3df3bea832"
+    },
+    {
+      "stepRef": "synthesize",
+      "nameJa": "統合",
+      "examSet": "synthesize-v1",
+      "examSetSha256": "f5f9f3e73fd138e0c219c9f75f8d74199badf8b2f71a67861649496a7c29df52"
+    },
+    {
+      "stepRef": "plan",
+      "nameJa": "計画",
+      "examSet": "plan-v1",
+      "examSetSha256": "aebdaa00a475bf0f454c5663c7beb0019fc90038a75bbcf74de79c957932c5a8"
+    }
+  ],
+  "rows": [
+    {
+      "stepRef": "extract",
+      "modelRef": "@cf/openai/gpt-oss-20b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "extract",
+      "modelRef": "@cf/openai/gpt-oss-120b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "classify",
+      "modelRef": "@cf/openai/gpt-oss-20b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "classify",
+      "modelRef": "@cf/openai/gpt-oss-120b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "synthesize",
+      "modelRef": "@cf/openai/gpt-oss-20b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "synthesize",
+      "modelRef": "@cf/openai/gpt-oss-120b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "plan",
+      "modelRef": "@cf/openai/gpt-oss-20b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    },
+    {
+      "stepRef": "plan",
+      "modelRef": "@cf/openai/gpt-oss-120b",
+      "place": "cloud",
+      "ownerKind": "provider",
+      "providerRef": "cloudflare-workers-ai",
+      "exam": null,
+      "accepted30d": 0,
+      "attempts30d": 0,
+      "costMilliYen30d": 0,
+      "medianMs30d": 0
+    }
+  ],
+  "sponsors": [],
+  "prices": []
+}

@@ -26,6 +26,7 @@ import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
+import { NOAH_AKIRA_MESSAGES } from './noah-i18n-akira.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
@@ -38,7 +39,9 @@ import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
+import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 /** UI strings only: user input, provider descriptions and results are never translated. */
 export const NOAH_LOCALES = ['ja', 'en', 'zh-CN', 'ko', 'es', 'ar'] as const;
 export type NoahLocale = (typeof NOAH_LOCALES)[number];
@@ -93,6 +96,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_FLOW_MESSAGES,
   ...NOAH_ACCESS_MESSAGES,
   ...NOAH_TEIKIBIN_MESSAGES,
+  ...NOAH_AKIRA_MESSAGES,
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
@@ -106,6 +110,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_LINEAGE_MESSAGES,
   ...NOAH_WORK_SHARE_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
+  ...NOAH_LINK_PAGE_MESSAGES,
+  ...NOAH_LEARNING_MESSAGES,
   '使った量: モデル {calls} 回・{neurons} neuron（無料の枠の中。有料プランの値段なら 約 {yen} 円）': ['Used: {calls} model calls, {neurons} neurons (within the free allowance; about ¥{yen} at paid-plan prices)', '用量：模型 {calls} 次、{neurons} neuron（在免费额度内；按付费方案约 {yen} 日元）', '사용량: 모델 {calls}회, {neurons} neuron(무료 한도 내. 유료 요금으로는 약 {yen}엔)', 'Uso: {calls} llamadas al modelo, {neurons} neuronas (dentro del cupo gratuito; unos {yen} ¥ con precios del plan de pago)', 'الاستخدام: {calls} من استدعاءات النموذج، {neurons} نيورون (ضمن الحصة المجانية؛ نحو {yen} ين بأسعار الخطة المدفوعة)'],
   '入力した項目を公式Sequential Thinkingで順番に記録し、一覧を返します。': ['Official Sequential Thinking records your items in order and returns a list.', '官方 Sequential Thinking 按顺序记录您的项目，并返回列表。', '공식 Sequential Thinking으로 항목을 순서대로 기록하고 목록을 반환합니다.', 'Sequential Thinking oficial registra los elementos en orden y devuelve la lista.', 'تسجّل أداة Sequential Thinking الرسمية العناصر بالترتيب وتعيد قائمة.'],
   '入力した項目はNoahのクラウド内で処理します。': ['Noah processes the items in its cloud.', '输入的项目在 Noah 的云端处理。', '입력 항목은 Noah 클라우드에서 처리됩니다.', 'Noah procesa los elementos en su nube.', 'يعالج Noah العناصر في سحابته.'],

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { chooseShelfModel } from '../lib/eve-model-shelf.ts';
 import { parseEveShelfFlags } from '../lib/eve-shelf-flags.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
+import { EVE_STEP_PRICE_RULES, sponsorCostCeiling } from '../lib/eve-step-price.ts';
 
 const model = (modelRef, values = {}) => ({
   modelRef,
@@ -46,7 +47,8 @@ void test('a model more than 200 bps below the best quality is never chosen, eve
 });
 
 void test('a model whose cost is above the reference is never chosen, even at tier 100', () => {
-  const dear = model('dear', { costMilliYen30d: 1010, sponsorTier: 100 }); // 101 > 100
+  // 2026-12-11: 掲載の段を見る時の上限は 基準 × 1.1（110）。上限を 1 だけ超える 111 にした（前は 101。101 は今は上限の中）。
+  const dear = model('dear', { costMilliYen30d: 1110, sponsorTier: 100 }); // 111 > 110
   const choice = chooseShelfModel([reference, cheap, dear], { sponsorOpen: true });
   assert.equal(choice.chosen.modelRef, 'cheap');
   assert.equal(choice.sponsored, false);
@@ -54,6 +56,36 @@ void test('a model whose cost is above the reference is never chosen, even at ti
   // 検収に通った件が無く、実費を出せない物も、柵が立つ時は残さない。
   const unknown = model('unknown', { accepted30d: 0, attempts30d: 0, costMilliYen30d: 0, sponsorTier: 100 });
   assert.equal(chooseShelfModel([reference, cheap, unknown], { sponsorOpen: true }).chosen.modelRef, 'cheap');
+});
+
+void test('sponsor tolerance: up to 1.1 times the reference only while the sponsor tier is used', () => {
+  assert.equal(EVE_STEP_PRICE_RULES.sponsorCostToleranceBps, 1000);
+  // 基準 100 の 1.1 倍ちょうど（110）の掲載 100 は、掲載の段を見る時に選ばれる。
+  const exact = model('exact', { costMilliYen30d: 1100, sponsorTier: 100 }); // 110
+  const open = chooseShelfModel([reference, cheap, exact], { sponsorOpen: true });
+  assert.equal(open.chosen.modelRef, 'exact');
+  assert.equal(open.sponsored, true);
+  assert.match(open.reasonJa, /広告枠/);
+  assert.equal(open.band, 3);
+  // 1.1 倍を 1 だけ超える物（111）は選ばれない。
+  const over = model('over', { costMilliYen30d: 1110, sponsorTier: 100 }); // 111
+  const overChoice = chooseShelfModel([reference, cheap, over], { sponsorOpen: true });
+  assert.equal(overChoice.chosen.modelRef, 'cheap');
+  assert.equal(overChoice.sponsored, false);
+  assert.equal(overChoice.band, 2);
+  // 掲載の段を見ない時は、今までどおり基準（100）を超える物は外れる。
+  const slightly = model('slightly', { costMilliYen30d: 1010, sponsorTier: 100 }); // 101
+  for (const candidate of [exact, slightly]) {
+    const closed = chooseShelfModel([reference, cheap, candidate], { sponsorOpen: false });
+    assert.equal(closed.chosen.modelRef, 'cheap');
+    assert.equal(closed.band, 2, `${candidate.modelRef} is outside the fence when the sponsor tier is not used`);
+  }
+  // 基準を 1 だけ超える物でも、柵が立たない時（他社の記録が足りない時）は掲載の段を見ない。
+  assert.equal(chooseShelfModel([cheap, exact], { sponsorOpen: true }).chosen.modelRef, 'cheap');
+  // 上限の切り捨て: 基準 105 → 115.5 → 115。
+  assert.equal(sponsorCostCeiling(105), 115);
+  assert.equal(sponsorCostCeiling(100), 110);
+  assert.equal(sponsorCostCeiling(0), 0);
 });
 
 void test('inside the fences, tier 100 wins only when the sponsor setting is open, and says 広告枠', () => {

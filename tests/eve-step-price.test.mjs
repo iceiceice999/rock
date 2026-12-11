@@ -12,6 +12,7 @@ import {
   stepPrice,
   stepPriceNextMonth,
   stepShadowQuote,
+  sponsoredStepMargin,
 } from '../lib/eve-step-price.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 
@@ -66,6 +67,22 @@ void test('ownStepPrice: 70% rounded up to the unit, never above the original', 
   assert.equal(ownStepPrice(1100), 800);
   for (const price of [0, 100, 200, 300, 1000, 12345, 999_999]) assert.ok(ownStepPrice(price) <= price, `price ${price}`);
   assert.equal(ownStepPrice(100), 100);
+});
+
+void test('sponsoredStepMargin: the price stays, the company absorbs the cost above the reference', () => {
+  const baseline = 10_000;
+  const price = stepPrice(baseline, 2000); // 12,000。利用者の値段は、選ばれた物に関わらず同じ。
+  // 基準そのものが選ばれた時は、stepMargin の基準のモデルと同じ 2,000。
+  assert.deepEqual(sponsoredStepMargin({ price, baselineMilliYen: baseline, chosenCostMilliYen: baseline }), { margin: 2000, absorbed: 0 });
+  assert.equal(stepMargin({ price, baselineMilliYen: baseline, ownCostMilliYen: 0, escalationBps: 0, own: false }), 2000);
+  // 1.1 倍ちょうど（11,000）の掲載の物が選ばれると、残る額は 1,000 に減り、差額 1,000 を会社が持つ。
+  assert.deepEqual(sponsoredStepMargin({ price, baselineMilliYen: baseline, chosenCostMilliYen: 11_000 }), { margin: 1000, absorbed: 1000 });
+  // 基準より安い物なら、会社が持つ額は 0 で、残る額は増える。
+  assert.deepEqual(sponsoredStepMargin({ price, baselineMilliYen: baseline, chosenCostMilliYen: 9000 }), { margin: 3000, absorbed: 0 });
+  // 上限（11,000）を 1 でも超えたら、柵の外。
+  assert.throws(() => sponsoredStepMargin({ price, baselineMilliYen: baseline, chosenCostMilliYen: 11_001 }), isError);
+  assert.throws(() => sponsoredStepMargin({ price: -1, baselineMilliYen: baseline, chosenCostMilliYen: 0 }), isError);
+  assert.throws(() => sponsoredStepMargin(null), isError);
 });
 
 void test('stepMargin and break-even: the design 1.2 example (m = 0.2, d = 0.7, c_own / B = 0.1, r = 30%)', () => {

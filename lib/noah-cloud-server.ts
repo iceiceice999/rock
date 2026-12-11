@@ -13,6 +13,7 @@ import {
   NOAH_CLOUD_PROFILES,
 } from './noah-cloud-contract';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
+import { eveStepShadowHook } from './eve-step-shadow-server';
 import { NoahAgentError } from './noah-agent-upload';
 import {
   createNoahSchedules,
@@ -26,12 +27,15 @@ export function noahCloudDependencies(authenticate = requestUser) {
     /^https:\/\/noah-free-cloud-agents\.[a-z0-9-]+\.workers\.dev$/.test(
       config.NOAH_CLOUD_URL ?? '',
     );
+  const db = database();
   return {
     authenticate,
     profiles: noahCloudSupported(config.NOAH_CLOUD_MODE),
     freeRuntime,
     firstEarning: config.NOAH_FIRST_EARNING === 'true',
-    db: database(),
+    db,
+    // 影の計算（task 247）。EVE_STEP_PRICE_SHADOW が閉なら undefined。
+    stepShadow: eveStepShadowHook(db),
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,
