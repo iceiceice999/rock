@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
+import { noahSnsService } from '@/lib/noah-sns-server';
 export async function POST(request: Request) {
   const config = env as unknown as { NOAH_AUTOMATION_WAKE_KEY?: string };
   if (
@@ -10,8 +11,10 @@ export async function POST(request: Request) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   const schedules = await noahScheduleService().tick();
   const notifications = await noahPushService().tick();
+  // SNS の自動の返事（task 231）。失敗しても、上の 2 つの結果は変えない。
+  const sns = await Promise.resolve().then(() => noahSnsService().tick()).catch(() => null);
   return Response.json(
-    { schedules, notifications },
+    { schedules, notifications, sns },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }
