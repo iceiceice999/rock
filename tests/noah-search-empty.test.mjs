@@ -14,6 +14,7 @@ import * as engineeringEve from '../lib/noah-engineering-eve.ts';
 import * as partCards from '../lib/noah-part-cards.ts';
 import * as painWords from '../lib/noah-pain-words.ts';
 import * as localSpeech from '../lib/mini-local-speech.ts';
+import * as makeEntry from '../lib/noah-make-entry.ts';
 
 const FILE = 'components/noah-search-empty.tsx';
 const mountEmpty = (props, options = {}) => {
@@ -150,7 +151,7 @@ void test('the empty screen styles use only theme variables for colour', () => {
 // 困りごとの画面（components/noah-pain-entrance.tsx）が、渡された言葉を 1 回だけ入力欄に入れ、読んだら消す。
 const painModules = {
   '@/lib/eve-pain-intake': painIntake, '@/lib/noah-engineering-eve': engineeringEve, '@/lib/noah-part-cards': partCards,
-  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech,
+  '@/lib/noah-pain-words': painWords, '@/lib/mini-local-speech': localSpeech, '@/lib/noah-make-entry': makeEntry,
 };
 void test('the problem page puts the handed-over words in its field once, then forgets them', async () => {
   const ui = screen({ modules: painModules, storage: { [NOAH_PAIN_DRAFT_KEY]: '  献立を考えるのに毎日15分かかる  ' } });

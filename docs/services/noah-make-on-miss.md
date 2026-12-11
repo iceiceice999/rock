@@ -120,7 +120,7 @@ SNS のルールだけは、「作る」を押しても、外へ送り始めな�
 
 ## 2026-12-11 後続3入口の実装記録
 
-- 受け取り箱はカードを開いただけでは案内を出さず、詳細の「これで何かする」または一括 handoff の明示クリック時だけ既存 `/noah/pain` handoff を使う。資料の題名・メモを用途の判定と取り違えず、no-match はそこで本人が選ぶ既存経路に任せる。カード表示・選択では通信や新しい API 呼び出しを増やさない。
+- 受け取り箱はカードを開いただけでは案内を出さず、詳細の「これで何かする」または一括 handoff の明示クリック時だけ既存 `/noah/pain` handoff を使う。資料の題名・メモを用途の判定と取り違えず、no-match はそこで本人が選ぶ既存経路に任せる。Pain は本人が送信した `asked` の `!plan.matches.length`／`plan.declined` の時だけ同じ純粋判定を出し、sessionStorage の入力受け取り・道の計算前には出さない。既存の候補・「候補に戻る」・コピーは保つ。カード表示・選択では通信や新しい API 呼び出しを増やさない。
 - SNS に一言入力を追加した。`lib/noah-sns-wish.ts` が既存6型へ決定的に寄せ、合えば既存 `RuleEditor` の下書きだけを開く。合わない時だけ `noahMakeEntryAnswer()` の `wait`、Instagram 保存済み投稿のように公式の口が無い時は `unavailable` と代替を出す。`wait` の時だけ、クリック後に既存の Eve 相談キーへ渡す静的リンクを出す。既存の account 接続・保存・試す・承認・送信開始は変更していない。
 - Chrome サイドパネルは `evePainPlan` が質問中または既存の道を選べる時はその道を保ち、最終的に合う道が無い時だけ実際の一言を判定する。既存の「頼む」「作る」押下と page share の明示境界を保持した。`activeTab`・`scripting`・`sidePanel`・`storage` 以外の権限、host permission、content script、暗黙の API POST は追加していない。
 - 対象テスト、対象ファイルの oxlint、拡張の Playwright 合成受入（Chrome 159、320/390/400/480/1280、before/working/entered/refused、Q の `wait`／`unavailable`、外部 origin 0）を確認する。全体 verify は sparse checkout の既知欠落を含むため PR CI で確認する。

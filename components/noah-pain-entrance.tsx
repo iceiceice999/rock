@@ -10,6 +10,7 @@ import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffPut, noahHandoffTake } from '@/lib/noah-handoff';
+import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { noahPartCapability, type NoahPartCard } from '@/lib/noah-part-cards';
 import { NOAH_PAIN_EXAMPLES, noahPlainInputLabel, noahPlainToolLabel } from '@/lib/noah-pain-words';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
@@ -31,7 +32,7 @@ const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
  * 声は、端末の中で聞き取れる時だけ使う（lib/mini-local-speech.ts。外の音声認識へは送らない）。
  */
 export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
-  const { locale } = useNoahLocale();
+  const { locale, t } = useNoahLocale();
   const browserReady = useNoahBrowserReady();
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
@@ -45,6 +46,8 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
   const resultHeading = useRef<HTMLHeadingElement | null>(null);
   // 日本語の人には、日本の道具と、国を問わない道具だけを出す（仕様書 250 の 3.3。スペイン語だけの道具・ほかの国の人向けの道具を外す）。
   const plan = useMemo(() => (asked ? evePainPlan(asked, cards, answer, locale === 'ja' ? { region: 'jp', language: 'ja' } : {}) : null), [asked, answer, cards, locale]);
+  // Do not inspect a handoff or calculate this before the person submits and, when needed, declines the existing path.
+  const makeAnswer = plan && (!plan.matches.length || plan.declined) ? noahMakeEntryAnswer(asked) : null;
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
   const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
   const router = useRouter();
@@ -202,6 +205,12 @@ export default function NoahPainEntrance({ cards }: { cards: NoahPartCard[] }) {
       {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
         <h2 id="pain-result" ref={resultHeading} tabIndex={-1}>道</h2>
         {!plan.matches.length && <p className={own.lead}>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）。</p>}
+        {makeAnswer && <div className={own.makeNotice} data-noah-make-answer={makeAnswer.kind} data-tone={makeAnswer.kind === 'unavailable' ? 'error' : 'warning'}>
+          <strong>{t(makeAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong>
+          <p>{t(makeAnswer.reason)} {makeAnswer.kind === 'wait' ? t(makeAnswer.timeEstimate) : makeAnswer.kind === 'unavailable' ? t(makeAnswer.alternative) : ''}</p>
+          {makeAnswer.kind === 'wait' && !plan.declined && <Link className={styles.primary} href={EVE_CREATE_HREF}>{t('Eve に作ってもらう')}</Link>}
+          {makeAnswer.kind === 'unavailable' && <Link className={styles.secondary} href="/noah/inbox">{t(makeAnswer.alternative)}</Link>}
+        </div>}
         {plan.declined && <div className={own.declined}>
           <p className={own.lead}>合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。</p>
           <div className={styles.actions}>
