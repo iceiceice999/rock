@@ -3,7 +3,7 @@ import test from 'node:test';
 import { noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
 import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
 import { instagramAdapter } from '../lib/noah-sns-instagram.ts';
-import { NOW, OWNER, snsFixture } from './fixtures/noah/sns.mjs';
+import { NOW, OWNER, comment, snsFixture } from './fixtures/noah/sns.mjs';
 
 const day = 86_400_000;
 const config = { NOAH_IG_APP_ID: 'fixture-app', NOAH_IG_APP_SECRET: 'fixture-app-secret', NOAH_IG_VERIFY_TOKEN: 'fixture-verify' };
@@ -72,4 +72,13 @@ void test('an in-flight Instagram refresh cannot overwrite a newer grant or reco
     assert.equal(current.status, replacement === 'reconnect' ? 'active' : 'revoked');
     assert.equal(current.tokenExpiresAt, replacement === 'reconnect' ? NOW + 40 * day : null);
   }
+});
+
+void test('an expired Instagram grant cannot send or call the renewal endpoint', async t => {
+  const { f, engine, calls } = prepare(t);
+  await f.connect({ tokenExpiresAt: NOW - 1 });
+  await f.rule();
+  await engine.receive('instagram', [comment()]);
+  assert.equal(f.events()[0].error_code, 'token-unavailable');
+  assert.deepEqual(calls, []);
 });
