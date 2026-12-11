@@ -12,7 +12,11 @@ import {
   MessageSquareReply, MessagesSquare, MonitorPlay, Moon, Music2, Pause, Play, Plus, Power, RotateCcw, Send, ShieldCheck, Trash2, X,
 } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
+import { noahSnsTemplateForWish, type NoahSnsWishTemplateId } from '@/lib/noah-sns-wish';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import {
   validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsChars, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
@@ -36,6 +40,7 @@ const STATE_LABEL: Record<RuleView['state'], string> = { draft: '下書き', app
 const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', sending: '送っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
 const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった' };
 const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は準備中です。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は準備中です。' };
+const SNS_MAKE_ANSWER = noahMakeEntryAnswer();
 
 /** 作業票の 6 つの型。押すと、欄が埋まった下書きが開く。 */
 const TEMPLATES: { id: string; title: string; lead: string; Icon: typeof Camera; note?: string; build: (caps: ProviderView) => NoahSnsRuleSpec }[] = [
@@ -122,6 +127,9 @@ export default function NoahSns() {
     return error ? { text: ERROR_PARAM[error] ?? ERROR_PARAM.unavailable, tone: 'error' } : connected ? { text: 'アカウントをつなぎました。', tone: 'ok' } : null;
   });
   const [busy, setBusy] = useState(false);
+  const [wish, setWish] = useState('');
+  const [wishMatch, setWishMatch] = useState<NoahSnsWishTemplateId | null>(null);
+  const [wishChecked, setWishChecked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const instagram = data.providers.find((p) => p.provider === 'instagram') ?? null;
 
@@ -147,6 +155,17 @@ export default function NoahSns() {
   const open = useCallback((next: Editing) => { setEditing(next); setAnnounce(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
   const close = useCallback(() => { setEditing(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
   const accountFor = (provider: NoahSnsProvider) => data.accounts.find((a) => a.provider === provider && a.status !== 'revoked')?.accountId ?? '';
+  const wishTemplate = wishMatch ? TEMPLATES.find((template) => template.id === wishMatch) ?? null : null;
+  const findWish = (event: { preventDefault(): void }) => {
+    event.preventDefault();
+    setWishChecked(true);
+    setWishMatch(noahSnsTemplateForWish(wish));
+  };
+  const handWishToEve = () => {
+    const text = wish.normalize('NFKC').trim().slice(0, 400);
+    if (!text) return;
+    try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, `「${text}」に合う Agent を作りたいです。`); } catch { /* 開いた先で入力できる。 */ }
+  };
 
   const live = <output className={styles.live} aria-live="polite" data-tone={announce?.tone}>{announce ? t(announce.text) : ''}</output>;
 
@@ -175,6 +194,18 @@ export default function NoahSns() {
       {!data.signedIn && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref('/noah/sns')}>{t('サインインする')}</a></div>}
       {data.signedIn && !data.available && <div className={styles.notice} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('準備中')}</strong><p>{t('保存の場所を用意しています。ルールの形を作って、試す事はできます。')}</p></div></div>}
       <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} setAnnounce={setAnnounce} />
+      <section className={styles.section} aria-labelledby="sns-wish">
+        <div className={styles.sectionHead}><h2 id="sns-wish">{t('やりたい事を一言で')}</h2><p>{t('型に当たれば、欄が埋まった下書きを開けます。型が無い時は、Eve に相談できます。')}</p></div>
+        <form className={styles.wishForm} onSubmit={findWish}>
+          <label className={styles.wishField}><span>{t('願い')}</span><textarea value={wish} onChange={(event) => { setWish(event.target.value); setWishChecked(false); setWishMatch(null); }} maxLength={400} rows={3} placeholder={t('例: 詳しくとコメントされたらリンクを送りたい')} /></label>
+          <button type="submit" className={styles.primary} disabled={!wish.trim()}>{t('型を探す')}</button>
+        </form>
+        {wishChecked && wishTemplate && <div className={styles.wishResult} data-noah-wish-match={wishTemplate.id}>
+          <strong>{t(wishTemplate.title)}</strong><p>{t(wishTemplate.lead)}</p>
+          <button type="button" className={styles.secondary} disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: wishTemplate.build(instagram), note: wishTemplate.id === 'mention' && !instagram.triggers.includes('mention') ? 'インスタでは、@ の知らせをまだ受けられません。今は、コメントが来た時に知らせます。' : wishTemplate.note ?? null, wasApproved: false })}>{t('下書きを開く')}</button>
+        </div>}
+        {wishChecked && !wishTemplate && <div className={styles.notice} data-noah-make-answer={SNS_MAKE_ANSWER.kind} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('作るのに少し待つ')}</strong><p>{t(SNS_MAKE_ANSWER.reason)} {SNS_MAKE_ANSWER.kind === 'wait' ? t(SNS_MAKE_ANSWER.timeEstimate) : ''}</p></div><a className={styles.primary} href={engineeringEveHref('create', locale)} onClick={handWishToEve}>{t('Eve に作ってもらう')}</a></div>}
+      </section>
       <section className={styles.section} aria-labelledby="sns-templates">
         <div className={styles.sectionHead}><h2 id="sns-templates">{t('型から選ぶ')}</h2><p>{t('押すと、欄が埋まった下書きが開きます。中身はあとで変えられます。')}</p></div>
         <ul className={styles.templates}>

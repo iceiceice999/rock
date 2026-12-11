@@ -106,6 +106,8 @@ try {
   await panel.locator('#pain').fill('文章を日本語に翻訳したい');
   await panel.locator('#plan').click();
   await panel.locator('#plan-output h2').waitFor();
+  assert.equal(await panel.locator('#plan-output [data-noah-make-answer="wait"]').count(), 1);
+  assert.match(await panel.locator('#plan-output').textContent(), /その場で作る判定/u);
   await page.goto(`http://localhost:${port}/other`);
   await panel.locator('#tool-row[data-state=refused]').waitFor();
   assert.match(await panel.locator('#tool-line').textContent(), /タブが変わりました/u);

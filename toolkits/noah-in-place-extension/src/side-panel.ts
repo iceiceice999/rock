@@ -1,5 +1,6 @@
 import { EVE_PAIN_MAX_CHARS, evePainPlan } from '../../../lib/eve-pain-intake.ts';
 import { engineeringEveHref } from '../../../lib/noah-engineering-eve.ts';
+import { noahMakeEntryAnswer } from '../../../lib/noah-make-entry.ts';
 import { startMiniLocalSpeech, type LocalSpeechConstructor } from '../../../lib/mini-local-speech.ts';
 import { NOAH_IN_PLACE_PHASE_LABELS, noahInPlaceProgress } from '../../../lib/noah-in-place-state.ts';
 import type { NoahPartCard } from '../../../lib/noah-part-cards.ts';
@@ -19,6 +20,7 @@ let lastArrival: string | undefined;
 let recording: AbortController | undefined;
 let cards: readonly NoahPartCard[] = [];
 let asked = '';
+const EXTENSION_MAKE_ANSWER = noahMakeEntryAnswer();
 
 function show(state: PanelState) {
   const { tool, page } = state;
@@ -104,6 +106,7 @@ function drawPlan(answer: string | null = null) {
   const plan = evePainPlan(asked, cards, answer, { region: 'jp', language: 'ja' });
   const card = document.createElement('article');
   card.className = 'choice';
+  card.dataset.noahMakeAnswer = EXTENSION_MAKE_ANSWER.kind;
   const heading = document.createElement('h2');
   heading.textContent = '道';
   card.appendChild(heading);
@@ -120,6 +123,10 @@ function drawPlan(answer: string | null = null) {
   } else {
     card.appendChild(paragraph('合う道具が見つかりませんでした。Eve に相談できます。'));
   }
+  const makeAnswer = EXTENSION_MAKE_ANSWER.kind === 'wait'
+    ? `${EXTENSION_MAKE_ANSWER.reason} ${EXTENSION_MAKE_ANSWER.timeEstimate}`
+    : EXTENSION_MAKE_ANSWER.reason;
+  card.appendChild(paragraph(`その場で作る判定: ${makeAnswer}`));
   card.appendChild(button('作る', () => openNoah(engineeringEveHref('create', 'ja'))));
   planOutput.replaceChildren(card);
 }
