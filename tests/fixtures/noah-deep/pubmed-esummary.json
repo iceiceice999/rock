@@ -1,0 +1,111 @@
+{
+  "header": {
+    "type": "esummary",
+    "version": "0.3"
+  },
+  "result": {
+    "uids": [
+      "38484753",
+      "41876466"
+    ],
+    "38484753": {
+      "uid": "38484753",
+      "pubdate": "2024 May 18",
+      "epubdate": "2024 Mar 11",
+      "source": "Lancet",
+      "authors": [
+        {
+          "name": "GBD 2021 Demographics Collaborators",
+          "authtype": "CollectiveName",
+          "clusterid": ""
+        }
+      ],
+      "lastauthor": "GBD 2021 Demographics Collaborators",
+      "title": "Global age-sex-specific mortality, life expectancy, and population estimates in 204 countries and territories and 811 subnational locations, 1950-2021, and the impact of the COVID-19 pandemic: a comprehensive demographic analysis for the Global Burden of Disease Study 2021.",
+      "volume": "403",
+      "issue": "10440",
+      "pages": "1989-2056",
+      "lang": [
+        "eng"
+      ],
+      "pubtype": [
+        "Journal Article",
+        "Research Support, Non-U.S. Gov't",
+        "Research Support, N.I.H., Extramural"
+      ],
+      "fulljournalname": "Lancet (London, England)",
+      "elocationid": "doi: 10.1016/S0140-6736(24)00476-8"
+    },
+    "41876466": {
+      "uid": "41876466",
+      "pubdate": "2026 Mar 24",
+      "epubdate": "2026 Mar 24",
+      "source": "Nat Commun",
+      "authors": [
+        {
+          "name": "Wakayama S",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Ito D",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Inoue R",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Ooga M",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Toshishige M",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Satoh Y",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Shiura H",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Kohda T",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Uchimura A",
+          "authtype": "Author",
+          "clusterid": ""
+        },
+        {
+          "name": "Wakayama T",
+          "authtype": "Author",
+          "clusterid": ""
+        }
+      ],
+      "lastauthor": "Wakayama T",
+      "title": "Limitations of serial cloning in mammals.",
+      "volume": "17",
+      "issue": "1",
+      "pages": "",
+      "lang": [
+        "eng"
+      ],
+      "pubtype": [
+        "Journal Article"
+      ],
+      "fulljournalname": "Nature communications",
+      "elocationid": "doi: 10.1038/s41467-026-69765-7"
+    }
+  }
+}

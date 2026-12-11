@@ -599,6 +599,13 @@
           "also": ["計算共有", "計算枠", "おすそわけ", "タンク"]
         },
         {
+          "id": "deep",
+          "name": "奥の入口（検索に出ない正規の場所から元の資料を探す・渡し・拡張の橋）",
+          "words": ["deep", "handoff"],
+          "design": ["docs/services/noah-deep-bridge.md", "docs/noah/spec-260-deep-bridge.md", "docs/noah/deep-bridge-mechanisms-20261211.md"],
+          "also": ["ディープウェブ", "検索に出ない", "国会会議録", "これ不便", "奥を見る"]
+        },
+        {
           "id": "usage",
           "name": "利用状況と残りの枠",
           "words": ["usage", "allowance", "limits"],
@@ -848,7 +855,7 @@
     {
       "id": "db",
       "name": "DB（schema と migration）",
-      "summary": "db/schema.ts と drizzle/（正）。本番 D1 への migration は本人の許可が要る。",
+      "summary": "db/schema.ts と drizzle/（正）。本番 D1 へ足すだけの migration は、AGENTS.md §6 の 4 つを満たせば許可が要らない（2026-12-11）。消す物は本人に確かめる。",
       "design": ["docs/database-status.md", "drizzle/README.md"],
       "paths": [
         "db/**",

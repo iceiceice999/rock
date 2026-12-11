@@ -4,6 +4,7 @@
  * 2. 入れられる欄を本人が押した時に、欄の下に Noah の候補を出す（inline.ts）。値は、本人が候補を押した後に受け取る。
  * 3. 本人が送ったフォームを知らせる（覚える候補を作るため）。
  * 4. 送らずに画面が切り替わった・離れたフォームを知らせる。この値は、裏で動く部分が全部を確かめ待ちにする。
+ * ほかに、ポップアップの「奥を見る」に、頁の題と選んだ文だけを返す（task 260）。
  * 登録情報は持たない。「保存しない欄」（パスワード・カード番号など）の値は、ここから外へ出さない。
  */
 import { type AutofillClass, type AutofillFieldSignals, classifyAutofillForm } from '../../../lib/noah-autofill-classify.ts';
@@ -63,9 +64,16 @@ function withoutSecrets(snapshot: AutofillFormSnapshot, classes: AutofillClass[]
   return snapshot.fields.map((field, index) => (classes[index].kind === 'fill' ? field : { ...field, value: '' }));
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+/** 文を、上限の字数で切る（字の途中で切らない）。 */
+const cutChars = (value: string, max: number) => (value.length <= max ? value : Array.from(value).slice(0, max).join(''));
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const request = message as { type?: string; token?: string; fills?: { index: number; value: string }[] };
-  if (request.type === 'noah:collect') {
+  if (request?.type === 'noah:page-context') {
+    // ポップアップの「奥を見る」（task 260）。読むのは頁の題と、本人が選んだ文だけ。入力欄の中身は読まない。
+    if (sender.id !== chrome.runtime.id) return;
+    sendResponse({ title: cutChars(document.title, 200), selection: cutChars(window.getSelection()?.toString() ?? '', 2000) });
+  } else if (request.type === 'noah:collect') {
     const snapshot = readAutofillForm(pickRoot());
     current = { token: crypto.randomUUID(), snapshot };
     sendResponse({ token: current.token, fields: withoutSecrets(snapshot) });

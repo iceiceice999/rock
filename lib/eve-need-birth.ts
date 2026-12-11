@@ -23,6 +23,7 @@
 
 import { eveBirthCandidates, evePainLookup, type EveBirthCandidate, type EveLeftoverRecord, type EvePainRow } from './eve-agent-ecosystem.ts';
 import { eveNeedCoarseFrom, eveNeedSpec, type EveNeedCoarseFrame, type EveNeedSpec } from './eve-need-spec.ts';
+import { NOAH_CARD_ROLES, type NoahCardRole } from './noah-need-concepts.ts';
 
 /** みんなの分として作るのに要る、別々の人の数（候補。変えるのは本人）。 */
 export const EVE_SHARED_BUILD_MIN_PEOPLE = 3;
@@ -49,6 +50,8 @@ export type EveNeedRequest = {
   sensitive: boolean;
   /** 粗い欄（種類・段階・分野・繰り返し・時間帯）。端末が付ける。無い時もある（願いの入口から来た物など）。 */
   frame?: EveNeedCoarseFrame | null;
+  /** 道に足りない役割（Eve が作る段）。端末が付ける。負の周期表（lib/eve-need-cells.ts）が数える。 */
+  missing?: NoahCardRole[];
   /** 数えるための本人の印（noahPainPerson と同じ形の hash）。結果には出さない。 */
   person: string;
   at: number;
@@ -75,8 +78,8 @@ const SIGNATURE_TERM = /^[^\s,\p{Cc}]{1,24}$/u;
 export function eveNeedRequest(value: unknown): Omit<EveNeedRequest, 'person' | 'at'> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new EveNeedRequestError('入力形式を確認してください。');
   const input = value as Record<string, unknown>;
-  const keys = Object.keys(input).sort().join(',');
-  if (keys !== 'brief,sensitive,signature' && keys !== 'brief,frame,sensitive,signature') throw new EveNeedRequestError('項目を確認してください（signature・brief・sensitive と、あれば frame）。');
+  const allowed = new Set(['brief', 'sensitive', 'signature', 'frame', 'missing']);
+  if (!['brief', 'sensitive', 'signature'].every((key) => key in input) || Object.keys(input).some((key) => !allowed.has(key))) throw new EveNeedRequestError('項目を確認してください（signature・brief・sensitive と、あれば frame・missing）。');
   const { signature, brief, sensitive } = input;
   if (!Array.isArray(signature) || signature.length < 1 || signature.length > 8 || !signature.every((term) => typeof term === 'string' && SIGNATURE_TERM.test(term)))
     throw new EveNeedRequestError('負の印を確認してください。');
@@ -88,6 +91,13 @@ export function eveNeedRequest(value: unknown): Omit<EveNeedRequest, 'person' | 
     if (input.frame !== null && !frame) throw new EveNeedRequestError('粗い欄を確認してください（kind・stage・domain・period・bucket）。');
     // 慎重な負は、分野と時間帯を受け取らない（端末も落とすが、ここでも落とす）。
     out.frame = frame && sensitive ? { ...frame, domain: null, bucket: null } : frame;
+  }
+  if ('missing' in input) {
+    // 道に足りない役割（負の周期表のマスを数えるため）。申し込む・送るは本人が押すので受け取らない。
+    const missing = input.missing;
+    if (!Array.isArray(missing) || missing.length > 5 || !missing.every((role) => typeof role === 'string' && role !== 'act' && (NOAH_CARD_ROLES as readonly string[]).includes(role)))
+      throw new EveNeedRequestError('足りない役割を確認してください。');
+    out.missing = NOAH_CARD_ROLES.filter((role) => (missing as string[]).includes(role));
   }
   return out;
 }
