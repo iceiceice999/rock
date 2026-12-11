@@ -16,7 +16,7 @@
 | D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。現在の main で変更対象 151 件成功 |
 | E | Noah 改善 3 | 済み | [#301](https://github.com/iceiceice999/rock/pull/301) · `aa2732fac3a3644f8cbf1668c144cd9056010623` | 検索、構造化データ、読み込みの遅延、匿名キャッシュ分離を実装。CodeQL の指摘を受け助詞判定を固定語の走査に変更。検索時の推薦の試験を仕様 252 §1.4 に合わせ、非検索時の推薦の確認を保持。対象 58 件と最終 `verify`、CodeQL、SPIDER が成功。Chrome 390 px・1280 px で合成データの初頁・完全一致・0 件・近似、横はみ出しと 44 px 未満の操作部品 0 を確認。[B 統合後の本番ビルド](https://github.com/iceiceice999/rock/actions/runs/48778591148)で計測した 9 経路・27 入力の記録をそのまま採用 |
 | F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql`。現在の main で対象 54 件成功 |
-| G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) · `007a08a9` | 0077、共有、回数制限、鍵失効、本番入口、写真削除の版チェックと再試行を実装。受け取り箱 12 件、入口ポリシー 8 件、SNS 22 件、メニュー 11 件、型・lint・schema・DB、単体の `verify` が成功。390 px・1280 px の明暗表示、貼付・編集・取消、写真表示と合成 multipart API を確認。E 統合後の[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48783204122)の記録をそのまま採用。0077 の両系列を空 SQLite に 2 回適用し、6 定義が一致。最終 CI と写真選択の追加検証中。実機 PWA は未確認 |
+| G | 受け取り箱 | 済み | [#296](https://github.com/iceiceice999/rock/pull/296) · `21d3728028eea5cbfbea2ed556e86e1de217e854` | 0077、共有、回数制限、鍵失効、本番入口、写真削除の版チェックと再試行を実装。受け取り箱 12 件、入口 8 件、SNS 22 件、メニュー 11 件、型・lint・schema・DB、最終 `verify`、CodeQL、SPIDER が成功。390 px・1280 px の明暗表示、貼付・編集・取消、Playwright で写真を選択して保存後に表示、合成 multipart API を確認。E 統合後の[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48783204122)の記録をそのまま採用。0077 の両系列を空 SQLite に 2 回適用し、6 定義が一致。実機 PWA は未確認 |
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
 | I | X・Threads・YouTube・TikTok | 待機 | — | 作業票 236 |
 | J | Instagram トークン更新 | 待機 | — | SNS 履歴 §4 の 2 |
@@ -52,6 +52,10 @@
 2. B の #293、#298 を仕上げて反映し、E の #301、G の #296 を順に反映する。E・G は対象ビルドを起動し、本番モードの応答を実測したファイルを用いる。G は E が入った main と組み合わせて再測定する。
 3. L・K・O・P・Q を仕上げて反映し、次に H・I・J・R・S・U2 を進める。T・U は容量が足りる環境で後日実測する。モデルの変更は行っていない。
 4. V の履歴を更新し、全行の受入後に作業票 §9 の D1、Sites、`noah:prod:check` を実施する。報告書はその結果を含めて PR で main に入れる。
+
+## 作り方の判断
+
+- P は「押している間だけ録音」を優先する。Apple の Control ボタンは `AppIntent` を実行し、指を離したことをアプリへ通知する公開 API は確認できなかった。Control から `OpenIntent` でアプリを開き、アプリ内の押下・離す操作で録音する方針。離す、画面離脱、音声割込みで停止する実装と実機受入が残る。[ControlWidgetButton](https://developer.apple.com/documentation/widgetkit/controlwidgetbutton)・[AudioRecordingIntent](https://developer.apple.com/documentation/appintents/audiorecordingintent)・[OpenIntent](https://developer.apple.com/documentation/appintents/openintent)
 
 ## 本番の記録
 
