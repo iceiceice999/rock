@@ -47,12 +47,13 @@ export const NOAH_DETAIL_PLAIN_MESSAGES: Record<string, readonly [string, string
   // 3.3 同じ一覧は 1 回だけ
   '開発者向けの定義': ['Definitions for developers', '面向开发者的定义', '개발자용 정의', 'Definiciones para desarrolladores', 'تعريفات للمطوّرين'],
   // 3.6 Noah の中で頼めない Agent
+  // 同じ文は lib/noah-i18n-home-front.ts にもある。どちらが後に読まれても同じ訳になるよう、中身をそろえる。
   'Noah の中では、まだ頼めません。配布元で使えます。': [
-    'You can’t use this inside Noah yet. You can use it where it is published.',
-    '目前还不能在 Noah 中使用。可以在发布方那里使用。',
-    'Noah 안에서는 아직 요청할 수 없습니다. 배포처에서 사용할 수 있습니다.',
-    'Todavía no se puede usar dentro de Noah. Puedes usarlo donde se publica.',
-    'لا يمكن استخدامه داخل Noah بعد. يمكنك استخدامه من مصدر النشر.',
+    'You can’t use this inside Noah yet. You can use it where it is distributed.',
+    '暂时还不能在 Noah 中使用。可以在发布方那里使用。',
+    '아직 Noah 안에서는 쓸 수 없어요. 배포처에서 쓸 수 있어요.',
+    'Todavía no se puede usar dentro de Noah. Puedes usarlo donde se distribuye.',
+    'لا يمكن استخدامه داخل Noah بعد. يمكنك استخدامه من مصدر توزيعه.',
   ],
   '配布元を開く': ['Open the source', '打开发布方页面', '배포처 열기', 'Abrir el origen', 'افتح مصدر النشر'],
   'Eve で似た物を作る': ['Make something similar with Eve', '用 Eve 做一个类似的', 'Eve로 비슷한 것 만들기', 'Crear algo parecido con Eve', 'اصنع شيئًا مشابهًا مع Eve'],

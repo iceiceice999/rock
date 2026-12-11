@@ -15,7 +15,8 @@ import * as surface from '../lib/noah-surface.ts';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
 import { world, familyId, hostOf, rpcs } from './fixtures/noah/connect-world.mjs';
 
-const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ');
+// &amp; は最後に戻す（先に戻すと「&amp;quot;」が 2 回戻る。CodeQL の指摘）。
+const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 const between = (body, from, to) => body.slice(body.indexOf(from), body.indexOf(to, body.indexOf(from)));
 const count = (body, needle) => body.split(needle).length - 1;
 
