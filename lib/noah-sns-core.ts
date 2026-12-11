@@ -155,6 +155,8 @@ export type NoahSnsAdapter = {
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
   connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string | Promise<string>;
   finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string, context?: NoahSnsConnectContext): Promise<NoahSnsConnected>;
+  /** Providers that renew still-valid grants can opt into proactive renewal. */
+  refreshInAdvanceMs?: number;
   /** Refresh an expiring OAuth grant without adding read scopes. */
   refreshToken?(token: unknown, config: NoahSnsConfig, fetch: NoahSnsFetch, now: number): Promise<{ token: unknown; expiresAt: number } | null>;
   /** User-owned credentials entered through Noah (LINE and inbound mail). */
