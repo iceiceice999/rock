@@ -110,3 +110,15 @@ void test('after the month closes, reading scores the forecasts against the base
 void test('the table has no stake, prize, payout or order columns', () => {
   assert.doesNotMatch(LEAGUE_SQL.replace(/--.*$/gmu, ''), /stake|prize|payout|bet_|order|wager|reward|賭/iu);
 });
+
+void test('Agent detail GET exposes only its target and the viewer’s matching forecast', async (t) => {
+  const s = setup(t);
+  await s.post('fan-1', { action: 'forecast', agentRef: AGENT, choice: 'up' });
+  const detail = await s.get('fan-1', `?agentRef=${AGENT}`);
+  assert.equal(detail.status, 200);
+  assert.deepEqual(detail.body.agents.map(({ agentRef }) => agentRef), [AGENT]);
+  assert.deepEqual(detail.body.forecasts.map(({ agentRef }) => agentRef), [AGENT]);
+  const unrelated = await s.get('fan-1', '?agentRef=noah.other-agent');
+  assert.deepEqual([unrelated.body.agents, unrelated.body.forecasts], [[], []]);
+  assert.equal((await s.get('stranger', `?agentRef=${AGENT}`)).status, 404);
+});

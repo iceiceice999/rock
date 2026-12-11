@@ -11,7 +11,7 @@ import * as ownerIntent from '../lib/owner-intent.ts';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const market = read('components/noah-title-market.tsx');
 const css = read('components/noah-akira-money.module.css');
-const modules = { '@/lib/owner-intent': ownerIntent, 'next/link': { default: (props) => props.children } };
+const modules = { '@/lib/owner-intent': ownerIntent, 'next/link': { default: (props) => props.children }, './noah-akira-title': { default: (props) => props.tradeId } };
 const BOX = 'components/noah-title-market.tsx#NoahTitleBox';
 const REF = 'noah.rich-agent';
 const HANDOVER = { work: '毎週見直した。', keys: '無い。', weak: '英語に弱い。', reason: '' };
@@ -131,4 +131,15 @@ void test('list: three sort orders, no operator picks, past records only', async
   assert.doesNotMatch(text, /おすすめ/u);
   await page.click('言い値の安い順');
   assert.ok(ui.calls.some((call) => call.url === '/api/noah/akira?market=price'));
+});
+
+void test('the Agent detail opens the returned trade inside its own listing', async () => {
+  const ui = boxScreen({ agentRef: REF, state: 'ask', mine: false, askMinor: 4_000_000, depositMinor: 800_000, ownerScope: 'scope-b' });
+  const page = ui.mount(BOX, { agentRef: REF, lazy: false, inlineTrade: true });
+  await page.flush();
+  await page.click('買いたい');
+  assert.match(page.text(), /trade-1/u);
+  assert.deepEqual(ui.calls.find((call) => call.method === 'POST').body, { action: 'title.buy', agentRef: REF });
+  await page.click('閉じる');
+  assert.doesNotMatch(page.text(), /trade-1/u);
 });
