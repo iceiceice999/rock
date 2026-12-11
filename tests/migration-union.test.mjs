@@ -270,6 +270,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0070_eve_fund_forecasts.sql', '0071_noah_teikibin_consents.sql',
     '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
+    '0079_noah_sns_provider_controls.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -678,6 +679,6 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800051);
+  ).first()).created_at), 4102444800052);
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

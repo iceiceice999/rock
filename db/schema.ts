@@ -3779,6 +3779,27 @@ export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
   calls: integer('calls').notNull().default(0),
 }, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
 
+export const noahSnsProviderQuota = sqliteTable('noah_sns_provider_quota', {
+  provider: text('provider').notNull(),
+  day: text('day').notNull(),
+  scope: text('scope').notNull(),
+  used: integer('used').notNull(),
+}, t => [
+  primaryKey({ columns: [t.provider, t.day, t.scope] }),
+  check('noah_sns_provider_quota_provider_values', sql`${t.provider} IN ('x', 'youtube')`),
+  check('noah_sns_provider_quota_day_length', sql`length(${t.day}) = 10`),
+  check('noah_sns_provider_quota_used_nonnegative', sql`${t.used} >= 0`),
+]);
+export const noahSnsXOptOuts = sqliteTable('noah_sns_x_opt_outs', {
+  ownerId: text('owner_id').notNull(),
+  accountId: text('account_id').notNull(),
+  actorMark: text('actor_mark').notNull(),
+  stoppedAt: integer('stopped_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.accountId, t.actorMark] }),
+  check('noah_sns_x_opt_outs_mark_length', sql`length(${t.actorMark}) = 64`),
+]);
+
 // スマホ共有の受け取り箱（task 234）。DDL は drizzle/0077_noah_inbox.sql。
 // 写真本体は R2、ここには本人の箱の参照と、写真から読んだ資料だけを置く。ショートカットの鍵はハッシュだけ。
 export const noahInboxItems = sqliteTable('noah_inbox_items', {

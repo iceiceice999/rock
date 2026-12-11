@@ -67,21 +67,29 @@ async function hmac(key: string, text: string) {
 }
 const urlB64 = (text: string) => btoa(String.fromCharCode(...enc.encode(text))).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');
 const fromUrlB64 = (text: string) => dec.decode(Uint8Array.from(atob(text.replace(/-/gu, '+').replace(/_/gu, '/')), (c) => c.charCodeAt(0)));
-export async function noahSnsConnectState(key: string, input: { owner: string; provider: string; now: number }): Promise<string> {
+export type NoahSnsConnectStateInput = { owner: string; provider: string; now: number; accountId?: string };
+export type NoahSnsConnectStateRead = { ok: true; accountId?: string } | { ok: false };
+export async function noahSnsConnectState(key: string, input: NoahSnsConnectStateInput): Promise<string> {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
-  const body = urlB64(JSON.stringify({ o: input.owner, p: input.provider, e: input.now + STATE_TTL_MS, n: nonce }));
+  const body = urlB64(JSON.stringify({ o: input.owner, p: input.provider, e: input.now + STATE_TTL_MS, n: nonce, ...(input.accountId ? { a: input.accountId } : {}) }));
   return `${body}.${await hmac(key, body)}`;
 }
-export async function readNoahSnsConnectState(key: string, state: string, input: { owner: string; provider: string; now: number }): Promise<boolean> {
+export async function readNoahSnsConnectStateDetails(key: string, state: string, input: NoahSnsConnectStateInput): Promise<NoahSnsConnectStateRead> {
   try {
     const [body, signature] = state.split('.');
-    if (!body || !signature || state.length > 1024) return false;
+    if (!body || !signature || state.length > 1024) return { ok: false };
     const expected = await hmac(key, body);
-    if (expected.length !== signature.length) return false;
+    if (expected.length !== signature.length) return { ok: false };
     let diff = 0;
     for (let i = 0; i < expected.length; i += 1) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-    if (diff !== 0) return false;
-    const value = JSON.parse(fromUrlB64(body)) as { o?: string; p?: string; e?: number };
-    return value.o === input.owner && value.p === input.provider && typeof value.e === 'number' && value.e > input.now;
-  } catch { return false; }
+    if (diff !== 0) return { ok: false };
+    const value = JSON.parse(fromUrlB64(body)) as { o?: string; p?: string; e?: number; a?: string };
+    if (value.o !== input.owner || value.p !== input.provider || typeof value.e !== 'number' || value.e <= input.now) return { ok: false };
+    if (input.accountId !== undefined && value.a !== input.accountId) return { ok: false };
+    if (value.a !== undefined && (typeof value.a !== 'string' || value.a.length > 120)) return { ok: false };
+    return { ok: true, ...(value.a ? { accountId: value.a } : {}) };
+  } catch { return { ok: false }; }
+}
+export async function readNoahSnsConnectState(key: string, state: string, input: NoahSnsConnectStateInput): Promise<boolean> {
+  return (await readNoahSnsConnectStateDetails(key, state, input)).ok;
 }
