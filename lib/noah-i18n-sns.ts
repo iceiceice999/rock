@@ -1,6 +1,16 @@
 // SNS の自動の返事（task 231）の文言。日本語の元の文 → [英語, 中国語（簡体）, 韓国語, スペイン語, アラビア語]。
 // lib/noah-i18n.ts の NOAH_MESSAGES の先頭に入れる（同じ文が他の辞書にあれば、そちらの訳が勝つ）。
 export const NOAH_SNS_MESSAGES = {
+  '「詳しく」と返信した人にリンクを返す': ['Reply with a link when someone asks for details', '向回复“详しく”的人发送链接', '“詳しく”라고 답한 사람에게 링크 보내기', 'Responder con un enlace a quien pida detalles', 'أرسل رابطًا لمن يطلب التفاصيل'],
+  '送るリンクを下書きで決めます。': ['Choose the link in the draft.', '在草稿中选择要发送的链接。', '초안에서 보낼 링크를 선택합니다.', 'Elige el enlace en el borrador.', 'اختر الرابط في المسودة.'],
+  '動画のコメントの質問に返す': ['Reply to questions in video comments', '回复视频评论中的问题', '영상 댓글의 질문에 답하기', 'Responder a preguntas en comentarios de vídeos', 'أجب عن الأسئلة في تعليقات الفيديو'],
+  '質問を含むコメントに対する返事を用意します。': ['Prepare a reply for comments that contain a question.', '为包含问题的评论准备回复。', '질문이 있는 댓글에 답장을 준비합니다.', 'Prepara una respuesta para los comentarios que incluyan una pregunta.', 'جهّز ردًا على التعليقات التي تتضمن سؤالًا.'],
+  '投稿に「指定の言葉で返信するとリンクを送ります」と書き、相手が求めた時だけ 1 回返します。': ['Tell people which word to reply with to receive the link. Reply once after they ask.', '在帖子说明回复哪个词可收到链接，仅在对方请求后回复一次。', '게시물에 링크를 받는 데 쓸 단어를 안내하고 상대가 요청한 뒤 한 번만 답합니다.', 'Indica en la publicación la palabra para recibir el enlace y responde una sola vez cuando lo pidan.', 'اذكر في المنشور الكلمة المطلوبة للحصول على الرابط، ثم أجب مرة واحدة بعد الطلب.'],
+  'YouTube の返信は 1 アカウントにつき 1 日 10 件までです。': ['YouTube replies are limited to 10 per account per day.', '每个账号每天最多回复 10 条 YouTube 评论。', 'YouTube 답글은 계정당 하루 10개까지 가능합니다.', 'Las respuestas de YouTube se limitan a 10 por cuenta al día.', 'الحد اليومي لردود YouTube هو 10 لكل حساب.'],
+  '運営の予算枠がいっぱい': ['Operator budget reached', '已达到运营预算上限', '운영 예산 한도에 도달함', 'Presupuesto de operación agotado', 'بلغت ميزانية المشغّل حدّها'],
+  'SNS の利用枠がいっぱい': ['Provider quota reached', '已达到平台用量上限', '서비스 사용량 한도에 도달함', 'Cuota de la plataforma agotada', 'بلغت حصة الخدمة حدّها'],
+  '相手が受け取りを止めた': ['Recipient opted out', '收件人已取消接收', '받는 사람이 수신을 중단함', 'El destinatario canceló la recepción', 'أوقف المستلم تلقّي الردود'],
+  'X の同意条件を満たしていない': ['X consent requirements were not met', '未满足 X 的同意条件', 'X의 동의 조건을 충족하지 못함', 'No se cumplieron las condiciones de consentimiento de X', 'لم تتحقق شروط الموافقة في X'],
   '送っている': ['Sending', '发送中', '보내는 중', 'Enviando', 'جارٍ الإرسال'],
   '途中で止まった': ['Stopped midway', '中途停止', '도중에 멈춤', 'Se detuvo a mitad', 'توقف في المنتصف'],
   '自分で止めました。': ['You paused it.', '你已暂停。', '직접 멈췄습니다.', 'La pausaste tú.', 'أوقفتها بنفسك.'],
@@ -316,6 +326,10 @@ export const NOAH_SNS_MESSAGES = {
   '「入れてはいけない事」に当たる言葉があります。': ['It contains a word from “Must not include”.', '包含“不得包含”中的词语。', '“넣으면 안 되는 것”에 해당하는 말이 있습니다.', 'Contiene una palabra de «No debe incluir».', 'يحتوي على كلمة من «يجب ألا يتضمن».'],
   'お金がもうかる約束・病気が治る約束・法律の判断の言葉があります。': ['It promises profit, a cure or a legal outcome.', '包含赚钱、治愈或法律判断方面的承诺。', '돈벌이·치료·법률 판단을 약속하는 말이 있습니다.', 'Promete ganancias, una curación o un resultado legal.', 'يتضمن وعدًا بربح أو شفاء أو حكم قانوني.'],
   '文が空です。': ['The text is empty.', '文字为空。', '문장이 비어 있습니다.', 'El texto está vacío.', 'النص فارغ.'],
+  '相手が返事を求める言葉（必須）': ['Words the recipient uses to request a reply (required)', '对方请求回复时使用的词语（必填）', '상대가 답장을 요청할 때 쓰는 말(필수)', 'Palabras con las que la persona solicita una respuesta (obligatorio)', 'الكلمات التي يطلب بها الطرف الآخر ردًا (مطلوب)'],
+  'X では、相手が返事を求める言葉を指定してください。': ['Specify the words someone uses to request a reply on X.', '请指定对方在 X 上请求回复时使用的词语。', 'X에서 상대가 답장을 요청할 때 쓸 말을 지정해 주세요.', 'Indica las palabras con las que alguien solicita una respuesta en X.', 'حدد الكلمات التي يستخدمها الطرف الآخر لطلب رد على X.'],
+  'X の DM は、相手から届いた DM にだけ返せます。': ['On X, you can only reply to an incoming DM.', '在 X 上，只能回复对方发来的私信。', 'X에서는 상대에게 받은 DM에만 답할 수 있습니다.', 'En X solo puedes contestar a un mensaje directo recibido.', 'على X يمكنك الرد فقط على رسالة خاصة واردة.'],
+  'X の AI による自動返信には、X の書面での承認が必要です。': ['AI-written automatic replies require written approval from X.', 'AI 自动回复需要 X 的书面批准。', 'AI 자동 답장은 X의 서면 승인이 필요합니다.', 'Las respuestas automáticas con IA requieren la aprobación escrita de X.', 'تتطلب الردود الآلية بالذكاء الاصطناعي موافقة مكتوبة من X.'],
   'LINE のよくある質問に返す': ['Answer common LINE questions', '回答 LINE 常见问题', 'LINE의 자주 묻는 질문에 답하기', 'Responder preguntas frecuentes de LINE', 'الرد على أسئلة LINE الشائعة'],
   '公式アカウントに届いた質問へ、応答メッセージで返します。': ['Reply to questions sent to your official account with a reply message.', '用回复消息回答发到官方账号的问题。', '공식 계정으로 온 질문에 응답 메시지로 답합니다.', 'Responde con un mensaje a las preguntas enviadas a tu cuenta oficial.', 'الرد برسالة على الأسئلة المرسلة إلى حسابك الرسمي.'],
   'メールを受け取ったら知らせる': ['Acknowledge received mail', '收到邮件后确认', '메일을 받으면 알리기', 'Confirmar el correo recibido', 'تأكيد استلام البريد'],

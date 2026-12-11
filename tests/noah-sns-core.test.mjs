@@ -202,7 +202,10 @@ void test('authorizeNoahSnsSend: 全部が合う時だけ通る', async () => {
   const selectedPostRule = await approvedRule(baseSpec({ trigger: { kinds: ['comment'], posts: ['m1'] } }));
   await rejects({ rule: selectedPostRule, event: event({ postRef: 'm2' }) }, 409, '選択していない投稿');
   await rejects({ rule: { ...rule, approval: { ...rule.approval, confirmation: 'noah-sns-rule/1' } } }, 409, '前の版の確かめ');
-  await rejects({ adapter: { ...adapter, capabilities: { ...caps, pricing: 'metered' } } }, 422, '従量のつなぎ役');
+  const metered = { ...adapter, capabilities: { ...caps, pricing: 'metered' } };
+  await rejects({ adapter: metered }, 422, '従量のつなぎ役');
+  await rejects({ adapter: metered, budget: { ok: false, reason: 'budget' } }, 422, '従量の枠がない');
+  await authorizeNoahSnsSend({ ...base, adapter: metered, budget: { ok: true } });
   await rejects({ rule: { ...rule, state: 'paused' } }, 409, '止めた');
   await rejects({ rule: { ...rule, state: 'draft' } }, 409, '承認していない');
   await rejects({ rule: { ...rule, state: 'stopped' } }, 409, '止めた（stopped）');

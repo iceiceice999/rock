@@ -14,6 +14,7 @@ import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
 import { mailInboundAccountId } from './noah-sns-mail.ts';
 import { noahInboxReceiver } from './noah-inbox-server.ts';
+import { xSnsBudget, xSnsOptOut, youTubeSnsQuota } from './noah-sns-provider-quota.ts';
 
 type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 /** Workers AI の返り値から文を取り出す（Responses の形と、response の形の両方）。 */
@@ -34,13 +35,20 @@ function db(): D1Database | null {
 
 export function noahSnsService() {
   const config = env as unknown as Record<string, string | undefined> & { AI?: AiBinding };
-  const store = createNoahSnsStore({ db: db() });
+  const database = db();
+  const store = createNoahSnsStore({ db: database });
   const cipher = noahSnsCipher(config.NOAH_SNS_TOKEN_KEY);
-  const adapters = noahSnsAdapters();
+  const adapters = noahSnsAdapters(database ? youTubeSnsQuota(database, Date.now) : undefined);
   const fetcher = (input: string, init?: RequestInit) => fetch(input, init);
   const generate = generator(config.AI);
   const inbox = noahInboxReceiver();
-  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil, inbox });
+  const reserveX = xSnsBudget(database, Date.now);
+  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil, inbox,
+    xOptOut: xSnsOptOut(database, config.NOAH_SNS_TOKEN_KEY, Date.now),
+    budget: { async check(input) {
+      return input.provider === 'x' && await reserveX(input.ownerId) ? { ok: true } : { ok: false, reason: 'budget' };
+    } },
+  });
   const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
   return {
     ...api,

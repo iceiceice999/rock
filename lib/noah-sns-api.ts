@@ -23,6 +23,7 @@ import { noahSnsConnectState, noahSnsTokenAad, readNoahSnsConnectStateDetails, t
 import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-sns-store.ts';
 import type { NoahSnsEngine } from './noah-sns-engine.ts';
 import { noahSnsProviderViews } from './noah-sns-adapters.ts';
+import { noahXRuleProblem } from './noah-sns-x-policy.ts';
 import { MAIL_GMAIL_SEND_SCOPE } from './noah-sns-mail.ts';
 
 export const NOAH_SNS_CONSENT_VERSION = 'noah-sns-consent/1';
@@ -110,8 +111,17 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   async function webhook(request: Request, providerName: string): Promise<Response> {
     try {
       const provider = providerOf(providerName), adapter = adapterFor(provider), url = new URL(request.url);
-      if (!adapter.ready(deps.config).ok) return json({ error: 'setup-required' }, 503);
+      const challengeDuringSetup = request.method === 'GET' && (
+        provider === 'x' && !!deps.config.NOAH_X_SNS_CLIENT_SECRET ||
+        provider === 'threads' && !!deps.config.NOAH_THREADS_VERIFY_TOKEN && !!deps.config.NOAH_THREADS_APP_SECRET
+      );
+      if (!challengeDuringSetup && !adapter.ready(deps.config).ok) return json({ error: 'setup-required' }, 503);
       if (request.method === 'GET') {
+        if (adapter.verifyChallengeResponse) {
+          const verified = await adapter.verifyChallengeResponse(request, deps.config);
+          return verified ? new Response(verified.body, { status: verified.status, headers: { ...headers, 'Content-Type': 'application/json' } })
+            : json({ error: 'Forbidden' }, 403);
+        }
         const challenge = adapter.verifyChallenge?.(url, deps.config) ?? null;
         return challenge === null ? json({ error: 'Forbidden' }, 403) : new Response(challenge, { status: 200, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
       }
@@ -152,6 +162,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
     try {
       const provider = providerOf(providerName), adapter = adapterFor(provider), url = new URL(request.url);
       if (request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
+      if (provider === 'tiktok' && !adapter.ready(deps.config).ok) return json({ error: 'review-pending' }, 503);
       const owner = await signedIn(deps, request);
       if (!owner) return redirect('/noah/sns?error=signin');
       if (!adapter.ready(deps.config).ok || !deps.cipher || !await deps.store.available()) return redirect('/noah/sns?error=setup-required');
@@ -164,7 +175,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (!adapter.connectUrl) return adapter.manualConnect ? redirect(`/noah/sns?setup=${provider}`) : redirect('/noah/sns?error=setup-required');
       if (!deps.stateKey) return redirect('/noah/sns?error=setup-required');
       const state = await noahSnsConnectState(deps.stateKey, { owner, provider, now: deps.now(), ...(accountId ? { accountId } : {}) });
-      const connectUrl = adapter.connectUrl(state, deps.config, `${url.origin}/api/noah/sns/${provider}/callback`);
+      const connectUrl = await adapter.connectUrl(state, deps.config, `${url.origin}/api/noah/sns/${provider}/callback`);
       return redirect(connectUrl || '/noah/sns?error=setup-required');
     } catch (error) { return error instanceof NoahAgentError ? redirect('/noah/sns?error=unknown-provider') : redirect('/noah/sns?error=unavailable'); }
   }
@@ -188,7 +199,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (existing?.tokenCipher) {
         try { existingToken = await deps.cipher.open(existing.ownerId, noahSnsTokenAad(existing.provider, existing.accountId), existing.tokenCipher); } catch { return redirect('/noah/sns?error=connect-failed'); }
       }
-      const done = await adapter.finishConnect(code.replace(/#_$/u, ''), deps.config, { fetch: deps.fetch }, redirectUri, {
+      const done = await adapter.finishConnect(code.replace(/#_$/u, ''), deps.config, { fetch: deps.fetch, state }, redirectUri, {
         ...(stateValue.accountId ? { accountId: stateValue.accountId } : {}),
         ...(existingToken !== undefined ? { existingToken } : {}),
         ...(existing?.username ? { username: existing.username } : {}),
@@ -204,7 +215,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       const account = await deps.store.connectAccount({ ownerId: owner, provider, accountId: done.accountId, username: done.username, tokenCipher, tokenExpiresAt: done.expiresAt, scopes: done.scopes, consentVersion: NOAH_SNS_CONSENT_VERSION });
       if (adapter.afterConnect) {
         const errorCode = await adapter.afterConnect({ ...account, token: done.token }, deps.config, { fetch: deps.fetch }).catch(() => 'after-connect');
-        if (errorCode) await deps.store.updateAccount(owner, provider, done.accountId, { errorCode }).catch(() => false);
+        if (errorCode) await deps.store.updateAccount(owner, provider, done.accountId, { errorCode, ...(provider === 'x' ? { status: 'error' as const } : {}) }).catch(() => false);
       }
       return redirect(`/noah/sns?connected=${provider}`);
     } catch (error) {
@@ -330,6 +341,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           if (requiresMailSendConsent(current.provider, current.spec) && !account.scopes.includes(MAIL_GMAIL_SEND_SCOPE)) throw new NoahAgentError('Gmail の送信同意を先に確かめてください。', 409);
           const adapter = adapterFor(current.provider);
           if (!adapter.ready(deps.config).ok) throw new NoahAgentError('この SNS は準備中です。', 503);
+          const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
+          if (problem) throw new NoahAgentError(problem, 422);
           requireNoahSnsRule(current.spec, adapter); // 能力の表が変わった時に、古いルールを動かさない
           next = await deps.store.setRuleState(owner, id, revision, { state: 'approved', pauseReason: null, approval: { ownerScope, snapshotSha256: sha, expiresAt: now + current.spec.expiresInDays * 86_400_000, confirmation: NOAH_SNS_CONFIRMATION, approvedAt: now } });
           break;
@@ -340,6 +353,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         case 'resume': {
           exactly(value, ['action', 'revision']);
           requireModelFor(current.spec);
+          const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
+          if (problem) throw new NoahAgentError(problem, 422);
           const sha = await ruleSnapshotSha256(current);
           if (current.state !== 'paused' || !current.approval || current.approval.expiresAt <= now || current.approval.snapshotSha256 !== sha || current.approval.ownerScope !== ownerScope) throw new NoahAgentError('もう一度中身を確かめて、動かしてください。', 409);
           next = await deps.store.setRuleState(owner, id, revision, { state: 'approved', pauseReason: null }); break;

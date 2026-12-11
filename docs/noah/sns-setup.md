@@ -37,3 +37,42 @@ Cloudflare Email Worker の `email(message, env, ctx)` から、封筒の `from`
 ## 確認範囲
 
 合成 fixture で生本文署名、古い要求、challenge、重複、本文の上限、DMARC の偽装、Authentication-Results のコメントによるすり抜け、loop guard、添付を保存しないこと、公式の reply/send URL、390px/1280px の接続カードを確かめる。本物のワークスペース・LINE公式アカウント・Gmail・DNSへは接続しない。対象試験は `tests/noah-sns-slack.test.mjs`・`tests/noah-sns-line.test.mjs`・`tests/noah-sns-mail.test.mjs` にあり、ローカル画面は `npm run dev -- --host localhost --port 4382` で起動して同じ合成データを使う。
+## Instagram・Threads・X・YouTube・TikTok の準備
+
+本人向けの手順です。登録・申請・鍵の発行・入金はアカウント管理者が行います。秘密の値はサイトの環境設定に入れます。審査用の動画にはサンプルの文章とテストアカウントを使います。
+
+### Instagram と Threads
+
+1. [Meta App Dashboard](https://developers.facebook.com/apps/) の **Create App** で Instagram API with Instagram Login と Threads API の用途を構成し、**Business Settings → Security Center** から会社の情報を確認します。
+2. **App Settings → Basic** にプライバシーとデータ削除の URL を置きます。Instagram Login・Threads の設定で、リダイレクト先をそれぞれ `https://avoado.si/api/noah/sns/instagram/callback` と `https://avoado.si/api/noah/sns/threads/callback` にします。
+3. **Webhooks** の **Callback URL** に同じ各パスの末尾を `webhook` に換えた URL を設定します。Instagram はコメントとメッセージ、Threads は replies と mentions を選び、テスト用の通知が届くことを管理画面で確認します。
+4. **App Review → Permissions and Features → Request Advanced Access** で、Instagram は OAuth 画面が求める基本・コメント管理・メッセージ管理、Threads は基本・投稿・返信の読み取りと管理・メンション管理を選びます。説明文の下書きは「接続した本人が承認したルールに従い、本人の投稿への返信、メンション、Instagram の受信 DM への応答を行います。各アカウントの停止と切断を用意しています」です。
+5. 録画は `/noah/sns` → SNS の札 → 同意する権限 → 鍵を写さず接続済み画面 → 条件付きの返信を下書き → プレビュー → ルール承認 → テストアカウントから該当条件を 1 回送る → 結果と停止・切断、の順です。Threads は返信の入れ物と公開の結果、Instagram はコメントと受信 DM を別々に示します。
+6. 環境の `NOAH_IG_APP_ID`、`NOAH_IG_APP_SECRET`、`NOAH_IG_VERIFY_TOKEN` および `NOAH_THREADS_APP_ID`、`NOAH_THREADS_APP_SECRET`、`NOAH_THREADS_VERIFY_TOKEN` を封入します。Threads は承認・配信を確認してから `NOAH_THREADS_REVIEWED=1`。Instagram の `NOAH_IG_REVIEWED=1` も承認後に設定します。
+
+[Instagram Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) · [Threads Webhooks](https://developers.facebook.com/documentation/threads/webhooks) · [Threads API](https://www.postman.com/meta/threads/documentation/dht3nzz/threads-api)
+
+### X
+
+1. [Developer Console](https://console.x.com/) の **Apps → User authentication settings** で OAuth 2.0 の Web App を構成し、Callback URL に `https://avoado.si/api/noah/sns/x/callback` を登録します。既存の X 検索接続では返信・DM の権限が不足するため、SNS 専用の明示同意で権限を取得します。
+2. **Webhooks** で `https://avoado.si/api/noah/sns/x/webhook` を登録し、CRC と配送を確認します。購読は接続本人の投稿への返信・メンション・受信 DM です。XChat の暗号化されたイベントには応答しません。切断後は該当アカウントの X Activity subscriptions もコンソールで確認します。
+3. **Billing / Usage** で利用枠と単価を確認します。配送通知にも料金がかかります。Noah 側の試用上限は UTC 日ごとに全体 500 件、本人 20 件の送信です。送信を試みる前に単位を確保します。
+4. `NOAH_X_SNS_CLIENT_ID`、`NOAH_X_SNS_CLIENT_SECRET`、`NOAH_X_SNS_WEBHOOK_ID` を設定し、用途の承認を得てから `NOAH_X_SNS_REVIEWED=1`。AI が文を書く機能は X から書面で承認を得た後に `NOAH_X_SNS_AI_APPROVED=1`。投稿本文には「◯◯と返信すると△△を送ります」と案内します。
+5. 自分のテストアカウントで、本人への返信・メンション・受信 DM、1 回の返事、停止してからの送信なしを確かめます。
+
+[X 自動化規則](https://help.x.com/en/rules-and-policies/x-automation) · [Webhooks](https://docs.x.com/x-api/webhooks/introduction) · [料金](https://docs.x.com/x-api/getting-started/pricing)
+
+### YouTube
+
+1. [Google Cloud Console](https://console.cloud.google.com/) の **APIs & Services → Library** で YouTube Data API v3 を有効にします。**Google Auth platform → Branding / Audience / Data Access** で同意画面、対象者、`https://www.googleapis.com/auth/youtube.force-ssl` を設定します。Google による実際の権限区分は審査用コンソールで確認します。
+2. **Clients → Create client → Web application → Authorized redirect URIs** に `https://avoado.si/api/noah/sns/youtube/callback`。メールと Google Cloud アプリを共用する時も、YouTube の権限は別の同意画面で取得します。
+3. 運用時は **Verification Center** から必要な検証を提出し、上限を増やす場合は **YouTube API Services Audit and Quota Extension Form** を使います。標準枠で運用する場合、Noah の限度は米国太平洋時間の日ごとに読み取り 2,000 単位、返信 8,000 単位かつ 1 チャンネル 10 件です。
+4. `NOAH_YOUTUBE_CLIENT_ID` と `NOAH_YOUTUBE_CLIENT_SECRET` を設定します。共用時は `NOAH_GOOGLE_CLIENT_ID` と `NOAH_GOOGLE_CLIENT_SECRET` が使えます。承認、正しいチャンネルの本人確認とテスト動画での試験を済ませてから `NOAH_YOUTUBE_REVIEWED=1` を設定します。
+
+[Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) · [YouTube コメント](https://developers.google.com/youtube/v3/guides/implementation/comments) · [監査と枠申請](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits)
+
+### TikTok
+
+[TikTok for Business API](https://business-api.tiktok.com/portal/docs) から **TikTok Accounts API Access Application Form** を開き、アプリ、事業アカウント、運用国、Organic API で必要な公開コメント操作を確認します。日本での適用可否と対象アカウントが書面で得られた時点で準備中の状態を再判定できます。公式の Comment-to-Message の対象登録国に、日本は含まれていません。
+
+[Organic API](https://business-api.tiktok.com/gateway/docs/index?doc_id=1760232109619202) · [Business Messaging](https://business-api.tiktok.com/portal/docs/send-a-message-to-a-conversation/v1.3)

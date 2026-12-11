@@ -9,10 +9,12 @@ import {
   NOAH_SNS_PROVIDERS, type NoahSnsAccount, type NoahSnsAccountWithToken, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEvent, type NoahSnsEventKind,
   type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from './noah-sns-core.ts';
-import { authorizeNoahSnsSend } from './noah-sns-broker.ts';
+import { authorizeNoahSnsSend, type NoahSnsBudgetDecision } from './noah-sns-broker.ts';
 import { noahSnsEventAad, noahSnsTokenAad, type NoahSnsCipher } from './noah-sns-accounts.ts';
 import { noahSnsTokyoDay, type NoahSnsStore } from './noah-sns-store.ts';
 import { ownerScopeFor } from './owner-intent.ts';
+import { noahSnsProviderText, noahXRuleProblem } from './noah-sns-x-policy.ts';
+import { xRequestsStop } from './noah-sns-x.ts';
 
 export type NoahSnsGenerate = (prompt: { system: string; user: string }) => Promise<string>;
 export type NoahSnsInbox = { receive(input: { ownerId: string; source: string; title: string; note: string; links: string[] }): Promise<{ ref: string }> };
@@ -27,6 +29,8 @@ export type NoahSnsEngineDeps = {
   generate?: NoahSnsGenerate;
   inbox?: NoahSnsInbox;
   notify?: NoahSnsNotify;
+  budget?: { check(input: { ownerId: string; provider: NoahSnsProvider; action: NoahSnsSendAction }): Promise<NoahSnsBudgetDecision> };
+  xOptOut?: (input: { ownerId: string; accountId: string; actorId: string; suppress: boolean }) => Promise<boolean>;
   waitUntil?: (work: Promise<unknown>) => void;
   uuid?: () => string;
   log?: (line: Record<string, unknown>) => void;
@@ -77,45 +81,48 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
   /** 送る文。守りに通った物だけ。モデルの文が外れたら代わりの文。代わりの文も外れたら null。 */
   async function textFor(rule: Pick<NoahSnsRule, 'ownerId' | 'spec' | 'sentCount'>, event: NoahSnsEvent, which: NoahSnsSendAction, adapter: NoahSnsAdapter): Promise<{ text: string; source: 'fixed' | 'model' | 'fallback' } | null> {
     const spec = rule.spec, guard = (text: string) => snsOutputGuard({ text, which, spec, event, adapter }).ok;
+    const outgoing = (text: string) => noahSnsProviderText(adapter.provider, which, text);
     if (spec.writing.mode === 'fixed') {
       const texts = which === 'reply' ? spec.writing.replyTexts : spec.writing.dmTexts;
-      const text = renderNoahSnsFixed(spec, which, rule.sentCount % Math.max(texts.length, 1), event);
+      const text = outgoing(renderNoahSnsFixed(spec, which, rule.sentCount % Math.max(texts.length, 1), event));
       return text && guard(text) ? { text, source: 'fixed' } : null;
     }
     const model = await generated(rule.ownerId, spec, event, which);
     if (model) {
-      const text = noahSnsFinalText(spec, which, model);
+      const text = outgoing(noahSnsFinalText(spec, which, model));
       if (guard(text)) return { text, source: 'model' };
     }
     const fallback = which === 'reply' ? spec.writing.ai?.fallbackReply : spec.writing.ai?.fallbackDm;
     if (!fallback) return null;
-    const text = noahSnsFinalText(spec, which, renderTemplate(fallback, event.actorName));
+    const text = outgoing(noahSnsFinalText(spec, which, renderTemplate(fallback, event.actorName)));
     return guard(text) ? { text, source: 'fallback' } : null;
   }
   async function withToken(account: NoahSnsAccount & { tokenCipher: string | null }): Promise<NoahSnsAccountWithToken | null> {
     if (!deps.cipher || !account.tokenCipher) return null;
-    const aad = noahSnsTokenAad(account.provider, account.accountId), tokenCipher = account.tokenCipher;
+    const { tokenCipher, ...rest } = account;
+    const aad = noahSnsTokenAad(account.provider, account.accountId);
     try {
       const token = await deps.cipher.open(account.ownerId, aad, tokenCipher);
-      const adapter = deps.adapters[account.provider], now = deps.now();
+      const adapter = deps.adapters[account.provider];
+      const now = deps.now();
       if (!adapter?.refreshToken || !deps.config || account.tokenExpiresAt === null || account.tokenExpiresAt - now > 60_000) {
-        const { tokenCipher: _, ...rest } = account;
         return { ...rest, token };
       }
       const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
-      if (!renewed) return account.tokenExpiresAt > now ? { ...account, token } : null;
+      if (!renewed) return account.tokenExpiresAt > now ? { ...rest, token } : null;
       const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
-      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {
-        const { tokenCipher: _, ...rest } = account;
+      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher, undefined, account.revision)) {
         return { ...rest, token: renewed.token, tokenExpiresAt: renewed.expiresAt };
       }
-      // A disconnect or replacement grant wins over an in-flight refresh.
+      // A disconnect or a replacement grant takes precedence over the in-flight refresh.
       const current = await deps.store.account(account.ownerId, account.provider, account.accountId);
-      if (!current?.tokenCipher || current.revision !== account.revision || current.status !== 'active' || current.sending !== 'on' || (current.tokenExpiresAt !== null && current.tokenExpiresAt <= now)) return null;
+      if (!current?.tokenCipher || current.revision !== account.revision || current.status !== 'active' || current.sending !== 'on' ||
+          (current.tokenExpiresAt !== null && current.tokenExpiresAt <= now)) return null;
       const { tokenCipher: currentCipher, ...active } = current;
-      const activeToken = await deps.cipher.open(account.ownerId, aad, currentCipher);
-      return { ...active, token: activeToken };
-    } catch { return null; }
+      return { ...active, token: await deps.cipher.open(account.ownerId, aad, currentCipher) };
+    } catch {
+      return null;
+    }
   }
 
   async function process(eventId: string): Promise<string> {
@@ -128,7 +135,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     if (!event) return finish({ status: 'skipped', skipReason: 'unreadable' });
     const adapter = deps.adapters[record.provider];
     const account = await deps.store.account(record.ownerId, record.provider, record.accountId);
-    if (!adapter || !account || account.status !== 'active' || account.sending !== 'on') return finish({ status: 'skipped', skipReason: 'account-off' });
+    if (!adapter || !account || account.status !== 'active' || account.sending !== 'on' ||
+      (deps.config && !adapter.ready(deps.config).ok)) return finish({ status: 'skipped', skipReason: 'account-off' });
     const now = deps.now();
     let rule: NoahSnsRule | null = null;
     for (const candidate of await deps.store.approvedRules(record.ownerId, record.provider, record.accountId)) {
@@ -152,6 +160,11 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       try { await deps.notify({ ownerId: record.ownerId, kind: 'event', provider: record.provider, ruleId: rule.id, ruleName: rule.spec.name }); return finish({ status: 'notified', ruleId: rule.id }); } catch { return finish({ status: 'failed', ruleId: rule.id, errorCode: 'notify-failed' }); }
     }
     const whichs = actionsOf(action);
+    if (record.provider === 'x') {
+      const suppressed = await deps.xOptOut?.({ ownerId: record.ownerId, accountId: record.accountId, actorId: event.actorId, suppress: false }).catch(() => true);
+      if (suppressed !== false) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'opt-out' });
+      if (noahXRuleProblem(rule.spec, deps.config)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'x-policy' });
+    }
     if (whichs.some((which) => !adapter.canSend(which, event!, now).ok)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'window' });
     // 送る所の印を先に書き、その後で「自分より先の印」を数える（ほぼ同時の 2 つの出来事が、両方とも上限を通らないように）。
     const marked = await deps.store.markSending(record.id, rule.id);
@@ -162,7 +175,14 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     const limits = noahSnsWithinLimits({ sentToday: today, lastSentToActorAt: sameActor > 0 ? now : null, spec: rule.spec, now });
     if (!limits.ok) return finish({ status: 'skipped', ruleId: rule.id, skipReason: limits.reason });
     const texts: Partial<Record<NoahSnsSendAction, string>> = {};
+    const budgets: Partial<Record<NoahSnsSendAction, NoahSnsBudgetDecision>> = {};
     for (const which of whichs) {
+      if (adapter.capabilities.pricing === 'metered') {
+        const budget = await deps.budget?.check({ ownerId: rule.ownerId, provider: rule.provider, action: which })
+          .catch(() => ({ ok: false as const, reason: 'budget' }));
+        if (budget?.ok !== true) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'budget' });
+        budgets[which] = budget;
+      }
       const made = await textFor(rule, event, which, adapter);
       if (!made) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'guard' });
       texts[which] = made.text;
@@ -175,11 +195,21 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     for (const which of whichs) {
       const text = texts[which]!;
       try {
-        await authorizeNoahSnsSend({ rule, account, ownerScope, now: deps.now(), event, outgoing: { provider: rule.provider, accountId: rule.accountId, targetRef: event.targetRef, action: which, text }, adapter });
+        const currentRule = await deps.store.rule(rule.ownerId, rule.id);
+        const currentAccount = await deps.store.account(account.ownerId, account.provider, account.accountId);
+        if (!currentRule || currentRule.revision !== rule.revision || !currentAccount ||
+            currentAccount.revision !== opened.revision) throw Error('authorization-changed');
+        if (record.provider === 'x' && await deps.xOptOut?.({
+          ownerId: record.ownerId, accountId: record.accountId, actorId: event.actorId, suppress: false,
+        }) !== false) throw Error('opt-out');
+        await authorizeNoahSnsSend({ rule: currentRule, account: currentAccount, ownerScope, now: deps.now(), event, outgoing: { provider: rule.provider, accountId: rule.accountId, targetRef: event.targetRef, action: which, text }, adapter, budget: budgets[which] });
       } catch { failure = { status: 409, code: 'authorize' }; break; }
       let result: Awaited<ReturnType<NoahSnsAdapter['send']>>;
       try { result = await adapter.send({ action: which, account: opened, event, text }, { fetch: deps.fetch }); } catch { result = { ok: false, status: 0, code: 'network' }; }
-      if (!result.ok) { failure = { status: result.status, code: result.code || `http-${result.status}` }; break; }
+      if (!result.ok) {
+        if (result.code === 'quota' && Object.keys(sent).length === 0) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'quota' });
+        failure = { status: result.status, code: result.code || `http-${result.status}` }; break;
+      }
       sent[which] = result.externalId;
     }
     const any = Object.keys(sent).length > 0;
@@ -190,7 +220,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       replyExternalId: sent.reply ?? null, dmExternalId: sent.dm ?? null, errorCode: failure?.code ?? null,
     });
     if (failure) {
-      if (failure.status === 401 || failure.status === 403) await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { status: 'error', errorCode: failure.code }).catch(() => false);
+      if (failure.status === 401 || failure.status === 403) await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { status: 'error', errorCode: failure.code }, opened.revision).catch(() => false);
       const recent = await deps.store.recentOutcomes(rule.id, NOAH_SNS_LIMITS.failuresToPause);
       if (recent.length === NOAH_SNS_LIMITS.failuresToPause && recent.every((item) => item.status === 'failed' && item.errorCode === failure!.code)) {
         const paused = await deps.store.systemSetRule(rule.id, 'paused', `failed:${failure.code}`.slice(0, 80));
@@ -211,6 +241,12 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const account = await deps.store.accountByExternal(provider, event.accountId);
       if (!account) { counts.ignored += 1; continue; }
       if (event.isSelf && !account.selfTest) { counts.ignored += 1; continue; }
+      if (provider === 'x' && xRequestsStop(event.text)) {
+        if (!deps.xOptOut) throw Error('x-opt-out-unavailable');
+        await deps.xOptOut({ ownerId: account.ownerId, accountId: account.accountId, actorId: event.actorId, suppress: true });
+        counts.ignored += 1;
+        continue;
+      }
       const id = uuid();
       const pending = await deps.cipher.seal(account.ownerId, noahSnsEventAad(provider, account.accountId, event.eventKey), event);
       const inserted = await deps.store.insertEvent({ id, ownerId: account.ownerId, provider, accountId: account.accountId, eventKey: event.eventKey, kind: event.kind, actorId: event.actorId, targetRef: event.targetRef, occurredAt: event.occurredAt || deps.now(), pendingCipher: pending });
@@ -235,16 +271,19 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     }
     for (const adapter of Object.values(deps.adapters)) {
       if (!adapter?.poll || !adapter.capabilities.pollEveryMs) continue;
-      if (deps.config) { const ready = adapter.ready(deps.config); if (!ready.ok && ready.reason === 'setup-required') continue; }
-      for (const account of await deps.store.accountsToPoll(adapter.provider, now - adapter.capabilities.pollEveryMs)) {
+      if (deps.config && !adapter.ready(deps.config).ok) continue;
+      const before = now - adapter.capabilities.pollEveryMs;
+      for (const account of await deps.store.accountsToPoll(adapter.provider, before)) {
+        if (!await deps.store.claimPoll(account, before, now).catch(() => false)) continue;
         const opened = await withToken(account);
-        await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { lastPollAt: now }).catch(() => false);
         if (!opened) continue;
+        const current = await deps.store.account(account.ownerId, account.provider, account.accountId);
+        if (!current || current.revision !== opened.revision || current.status !== 'active' || current.sending !== 'on') continue;
         try {
           const events = await adapter.poll(opened, { fetch: deps.fetch }, account.lastPollAt ?? now - NOAH_SNS_LIMITS.pendingTtlMs);
           polled += 1;
           await receive(adapter.provider, events);
-        } catch { await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { errorCode: 'poll-failed' }).catch(() => false); }
+        } catch { await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { errorCode: 'poll-failed' }, opened.revision).catch(() => false); }
       }
     }
     // 送る所の印のまま 10 分たった行（処理の途中で止まった）は failed（stuck）にする。送り直さない（相手へ 2 通にしない）。
@@ -262,28 +301,34 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     if (!adapter) return { ok: false as const, field: 'provider', message: 'このSNSは準備中です。' };
     let spec: NoahSnsRuleSpec;
     try { spec = requireNoahSnsRule(input.spec, adapter); } catch (error) { return { ok: false as const, field: (error as { field?: string }).field ?? 'spec', message: (error as Error).message }; }
+    if (input.provider === 'x') {
+      const problem = noahXRuleProblem(spec, deps.config);
+      if (problem) return { ok: false as const, field: 'action', message: problem };
+    }
     const now = deps.now();
     const event: NoahSnsEvent = {
       provider: input.provider, accountId: 'preview-account', kind: input.sample.kind, eventKey: `${input.provider}:${input.sample.kind}:preview`, actorId: 'preview-actor',
       actorName: noahSnsSafeName(input.sample.name), text: input.sample.text, targetRef: 'preview-target', postRef: '', parentRef: '', shares: [], occurredAt: now, isSelf: false, isEcho: false,
     };
-    const matched = matchNoahSnsRule({ ...spec, trigger: { ...spec.trigger, posts: 'all' } }, event, now);
+    const matched = matchNoahSnsRule({ ...spec, trigger: { ...spec.trigger, posts: 'all' } }, event, now)
+      && (input.provider !== 'x' || !xRequestsStop(input.sample.text));
     const outputs: { which: NoahSnsSendAction; index: number | null; text: string; source: 'fixed' | 'model' | 'fallback'; ok: boolean; reason: string | null }[] = [];
     if (matched) for (const which of actionsOf(spec.action)) {
+      const outgoing = (text: string) => noahSnsProviderText(input.provider, which, text);
       if (spec.writing.mode === 'fixed') {
         const texts = which === 'reply' ? spec.writing.replyTexts : spec.writing.dmTexts;
         texts.forEach((_, index) => {
-          const text = renderNoahSnsFixed(spec, which, index, event), guard = snsOutputGuard({ text, which, spec, event, adapter });
+          const text = outgoing(renderNoahSnsFixed(spec, which, index, event)), guard = snsOutputGuard({ text, which, spec, event, adapter });
           outputs.push({ which, index, text, source: 'fixed', ok: guard.ok, reason: guard.ok ? null : guard.reason });
         });
       } else {
         const model = await generated(input.ownerId, spec, event, which);
-        const modelText = model ? noahSnsFinalText(spec, which, model) : '';
+        const modelText = model ? outgoing(noahSnsFinalText(spec, which, model)) : '';
         const modelGuard = model ? snsOutputGuard({ text: modelText, which, spec, event, adapter }) : null;
         if (model) outputs.push({ which, index: null, text: modelText, source: 'model', ok: !!modelGuard?.ok, reason: modelGuard && !modelGuard.ok ? modelGuard.reason : null });
         if (!modelGuard?.ok) {
           const fallback = which === 'reply' ? spec.writing.ai?.fallbackReply : spec.writing.ai?.fallbackDm;
-          const text = fallback ? noahSnsFinalText(spec, which, renderTemplate(fallback, event.actorName)) : '';
+          const text = fallback ? outgoing(noahSnsFinalText(spec, which, renderTemplate(fallback, event.actorName))) : '';
           const guard = text ? snsOutputGuard({ text, which, spec, event, adapter }) : { ok: false as const, reason: 'empty' as const };
           outputs.push({ which, index: null, text, source: 'fallback', ok: guard.ok, reason: guard.ok ? null : guard.reason });
         }
