@@ -1,6 +1,6 @@
 # Noah — 今日の分（保存した動画を、今日やる分に組んで、続けて再生する）
 
-2026-12-11 作成。元は 2026-12-10 の音声メモ（2 人の会話の書き起こし。誰の発言か・決定かは未確認）。考えた道筋は [仕組みの分析](../noah/deep-bridge-mechanisms-20261211.md) の 4.10。**実装はまだ無い。数は候補である（変えるのは本人）。** 作業票は [task 262](../../codex/tasks/262-noah-clip-menu.md)。
+2026-12-11 作成。元は 2026-12-10 の音声メモ（2 人の会話の書き起こし。誰の発言か・決定かは未確認）。考えた道筋は [仕組みの分析](../noah/deep-bridge-mechanisms-20261211.md) の 4.10。実装は [PR #302](https://github.com/iceiceice999/rock/pull/302) で提案中（main 未反映）。数は候補である（変えるのは本人）。作業票は [task 262](../../codex/tasks/262-noah-clip-menu.md)。
 
 ## 0. 先に答え
 
@@ -40,3 +40,9 @@
 | 1 本から使う長さ | 使う所を決めていない動画は、頭から 3 分まで | 1 本で今日の分が埋まらないようにする |
 | 時間の数え方 | Noah の側で数える。動画の中の時間は読まない | 外のスクリプトを入れないため |
 | 作る人 | 最初の 1 つは運営が作る。作り変え（料理用など）は、Eve の相談へ | 音声メモの「先に作った人が得をする」は、[系統](../noah/agent-genome.md) の決まりで受ける |
+
+## 4. 実装で確かめた事（2026-12-11）
+
+- [PR #302](https://github.com/iceiceice999/rock/pull/302) に、`/noah/clips` の画面、端末内の `noah-clips-v1` 保存、YouTube oEmbed の題名取得、棚・章・今日の分の順番表、公式 `youtube-nocookie.com` iframe、端末側の時計、入口・共有メタデータ・地図・試験を追加した。動画・音声の保存、Noah API 呼び出し、本番 D1・公開変更は含まない。
+- `node --experimental-strip-types --test tests/noah-clip-menu.test.mjs tests/main-page-policy.test.mjs`（14 件）、`NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`、対象 `oxlint`、`npm run map:sync`、`npm run map:check`、`git diff --check` は通った。`/noah/inbox` と `/noah/clips` の両入口を最新 main との通常マージ後も保持した。
+- 指定の 390×844 / 1280×900 Playwright 受入、localhost production build/start、`/noah/clips` の 200 応答、応答実測 JSON、`release:check`、全 lint/test/verify は、既存共有依存の Vite 最適化キャッシュが空き容量不足（約 151 MiB、`ENOSPC`）で書けず、今回の checkout では未実施。正規計測の入力 source SHA は `40d288834117f70a1014550be12ad42162daff92`。実ブラウザの iframe 再生と端末 PWA は未確認として残す。

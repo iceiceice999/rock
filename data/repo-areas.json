@@ -520,6 +520,12 @@
           "design": ["docs/noah/spec-110-shelf.md", "docs/noah/spec-115-pin-grid.md", "docs/services/noah-shelf.md"]
         },
         {
+          "id": "clips",
+          "name": "今日の分（保存した動画を、今日やる分に組む）",
+          "words": ["clip", "clips"],
+          "design": ["docs/services/noah-clip-menu.md"]
+        },
+        {
           "id": "intake",
           "name": "取り込み・収集・名寄せ・見回り・台帳（カタログ）",
           "words": [

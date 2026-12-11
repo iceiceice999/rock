@@ -1,6 +1,6 @@
 {
   "schema": "rockstaros-web-security-response-evidence/1",
-  "observedAt": "2026-12-11T12:33:40Z",
+  "observedAt": "2026-12-11T13:11:00Z",
   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
   "server": {
     "runtime": "wrangler-local",
@@ -11,7 +11,7 @@
     "services/sky-web/asset-responses.mjs": "11d30415d77473d5224d9e6ce161c072a05b8e75b5db2fff5dce98c30bebdae9",
     "scripts/stage-secure-assets.mjs": "3f4c24209a138464b4eef84da1f41e427a343fd5373a180c7285ca4bbf3455bd",
     "services/sky-web/noah-page-routes.mjs": "82ced526bef728851556567fbad5e00b0e414b32ca38c165db548474b21b320c",
-    "services/sky-web/main-page-policy.mjs": "e41ef482ee320bfb04169f957a6ed880cf12bdbbb328ecc2290f87894ba3a69d",
+    "services/sky-web/main-page-policy.mjs": "37454badfafbe4aa28fbecbafed6f193e33cf6784f82b1e2ff1f370e1075e5b6",
     "services/sky-web/domain-router.mjs": "187f448d1c81365ffee0baed7a22330ce797d8138aeba83982100b49b7408ca7",
     "scripts/stage-sky-domain-router.mjs": "4b8df1f548831d9c80a97846c96144a4d1facfa4b52799f79fd3b91686c384b0",
     "data/web-security-policy.json": "919c45822d2a6c7421a4423f918545f24d406d6acb8579d597472756c66daec5",
@@ -50,7 +50,7 @@
       "/rock-icon-192.png",
       "/rock-icon-512.png",
       "/rock-icon-maskable.svg",
-      "/_next/static/chunks/index-BsOMgZOj.js"
+      "/_next/static/chunks/index-BkSLUDhB.js"
     ],
     "evePwa": {
       "manifest": "/connect/eve.webmanifest",
