@@ -44,6 +44,7 @@
 - Mac の空きは事前確認時点で 3.1 GiB。T・U の重みのサイズは Hugging Face CLI の `--dry-run` で測った。学習やモデル変換に必要な領域は別途必要。
 - Mac の空きは作業中に 138 MiB まで減り、CSS ファイルの編集が一度失敗した。この作業で作った Vite キャッシュを片付け、空き約 1 GiB の状態で当該ファイルを更新し、表示を再検証した。
 - [#297 の当初 SPIDER 検査](https://github.com/iceiceice999/rock/actions/runs/48753341951/job/149874388558) の 94 件は、3 本の Akira 試験にあった。メタデータにある 25 コミットはいずれも当時の main `a52c2bf3fe45a656542b2034329fe43cce0e122c` の祖先だった。既知の試験用検出に限定した [#300](https://github.com/iceiceice999/rock/pull/300) は通常の検査を通過して main に反映された。マージコミットは `cc88d8221adf2b90237b538c554739f27dd514fc`。
+- [E の当初 SPIDER](https://github.com/iceiceice999/rock/actions/runs/48758266428) と [G の当初 SPIDER](https://github.com/iceiceice999/rock/actions/runs/48756672834) の検出を、#297 と同じ設定のメタデータで照合した。コミット、ファイル、行、規則の 94 件が完全一致し、対象 25 コミットは現在の main にも含まれる。E・G による追加は 0 件。
 
 ## 反映の順序
 
