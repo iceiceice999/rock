@@ -1,0 +1,43 @@
+/**
+ * SNS の拡張の組み立て（task 231）。環境変数・D1・本人の確かめ・つなぎ役をつなぐ。
+ * 表・D1・鍵（NOAH_SNS_TOKEN_KEY）が無い環境でも、例外を外に出さない（画面は「準備中」と出る）。
+ * モデル: Workers AI の結び付け（AI）がある時だけ generate を入れる。無ければ、ルールの「代わりの文」で動く。
+ * 受け取り箱（task 234）と、本人への知らせは、まだ無いので入れない（その出来事は skipped と記録する）。
+ */
+import { env, waitUntil } from 'cloudflare:workers';
+import { database, requestUser } from './fund-store';
+import { NOAH_CLOUD_MODEL } from './noah-cloud-contract';
+import { createNoahSnsApi } from './noah-sns-api';
+import { createNoahSnsEngine, type NoahSnsGenerate } from './noah-sns-engine';
+import { createNoahSnsStore } from './noah-sns-store';
+import { noahSnsCipher } from './noah-sns-accounts';
+import { noahSnsAdapters } from './noah-sns-adapters';
+
+type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+/** Workers AI の返り値から文を取り出す（Responses の形と、response の形の両方）。 */
+function modelText(result: unknown): string {
+  const r = result as { output_text?: unknown; response?: unknown; output?: { content?: { text?: unknown }[] }[] } | null;
+  if (typeof r?.output_text === 'string') return r.output_text;
+  if (typeof r?.response === 'string') return r.response;
+  for (const item of Array.isArray(r?.output) ? r.output : []) for (const part of Array.isArray(item?.content) ? item.content : []) if (typeof part?.text === 'string') return part.text;
+  return '';
+}
+function generator(ai: AiBinding | undefined): NoahSnsGenerate | undefined {
+  if (!ai || typeof ai.run !== 'function') return undefined;
+  return async (prompt) => modelText(await ai.run(NOAH_CLOUD_MODEL, { instructions: prompt.system, input: prompt.user, max_output_tokens: 400 }));
+}
+function db(): D1Database | null {
+  try { return database(); } catch { return null; }
+}
+
+export function noahSnsService() {
+  const config = env as unknown as Record<string, string | undefined> & { AI?: AiBinding };
+  const store = createNoahSnsStore({ db: db() });
+  const cipher = noahSnsCipher(config.NOAH_SNS_TOKEN_KEY);
+  const adapters = noahSnsAdapters();
+  const fetcher = (input: string, init?: RequestInit) => fetch(input, init);
+  const generate = generator(config.AI);
+  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil });
+  const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
+  return { ...api, tick: engine.tick };
+}

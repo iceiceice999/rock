@@ -3696,6 +3696,89 @@ export const noahWorkContributions = sqliteTable('noah_work_contributions', {
   check('noah_work_contributions_device', sql`(${t.kind} = 'compute') = (${t.deviceId} IS NOT NULL)`),
 ]);
 
+// SNS の拡張（task 231）。DDL は drizzle/0076_noah_sns.sql（docs/services/noah-sns-extension.md）。
+// つないだアカウント（トークンは暗号）・ルール（承認したルールの写しの SHA-256）・出来事の記録・モデルの 1 日の枠。
+// 他の人のコメント・DM の本文は pending_cipher の他には持たない（処理が終わった時と 24 時間後に消す）。
+export const noahSnsAccounts = sqliteTable('noah_sns_accounts', {
+  ownerId: text('owner_id').notNull(),
+  provider: text('provider').notNull(),
+  accountId: text('account_id').notNull(),
+  username: text('username').notNull().default(''),
+  tokenCipher: text('token_cipher'),
+  tokenExpiresAt: integer('token_expires_at'),
+  scopes: text('scopes').notNull().default('[]'),
+  consentVersion: text('consent_version').notNull(),
+  status: text('status').notNull(),
+  sending: text('sending').notNull().default('on'),
+  selfTest: integer('self_test').notNull().default(0),
+  lastPollAt: integer('last_poll_at'),
+  errorCode: text('error_code'),
+  createdAt: integer('created_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.provider, t.accountId] }),
+  uniqueIndex('noah_sns_accounts_external').on(t.provider, t.accountId).where(sql`${t.status} <> 'revoked'`),
+  check('noah_sns_accounts_status', sql`${t.status} IN ('active', 'revoked', 'error')`),
+  check('noah_sns_accounts_sending', sql`${t.sending} IN ('on', 'off')`),
+  check('noah_sns_accounts_self_test', sql`${t.selfTest} IN (0, 1)`),
+]);
+export const noahSnsRules = sqliteTable('noah_sns_rules', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  provider: text('provider').notNull(),
+  accountId: text('account_id').notNull().default(''),
+  specJson: text('spec_json').notNull(),
+  state: text('state').notNull(),
+  pauseReason: text('pause_reason'),
+  snapshotSha256: text('snapshot_sha256').notNull(),
+  approvalJson: text('approval_json'),
+  sentCount: integer('sent_count').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  index('noah_sns_rules_owner').on(t.ownerId, t.createdAt),
+  index('noah_sns_rules_account').on(t.provider, t.accountId, t.state, t.createdAt),
+  check('noah_sns_rules_state', sql`${t.state} IN ('draft', 'approved', 'paused', 'stopped', 'expired')`),
+  check('noah_sns_rules_approved', sql`${t.state} <> 'approved' OR (${t.approvalJson} IS NOT NULL AND ${t.accountId} <> '')`),
+]);
+export const noahSnsEvents = sqliteTable('noah_sns_events', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  provider: text('provider').notNull(),
+  accountId: text('account_id').notNull(),
+  eventKey: text('event_key').notNull(),
+  kind: text('kind').notNull(),
+  actorId: text('actor_id').notNull(),
+  targetRef: text('target_ref').notNull(),
+  occurredAt: integer('occurred_at').notNull(),
+  receivedAt: integer('received_at').notNull(),
+  processedAt: integer('processed_at'),
+  claimedAt: integer('claimed_at'),
+  ruleId: text('rule_id'),
+  status: text('status').notNull(),
+  skipReason: text('skip_reason'),
+  sentReplyText: text('sent_reply_text'),
+  sentDmText: text('sent_dm_text'),
+  replyExternalId: text('reply_external_id'),
+  dmExternalId: text('dm_external_id'),
+  inboxRef: text('inbox_ref'),
+  errorCode: text('error_code'),
+  pendingCipher: text('pending_cipher'),
+}, t => [
+  uniqueIndex('noah_sns_events_key').on(t.provider, t.eventKey),
+  index('noah_sns_events_owner').on(t.ownerId, t.receivedAt),
+  index('noah_sns_events_status').on(t.status, t.receivedAt),
+  index('noah_sns_events_rule').on(t.ruleId, t.processedAt),
+  check('noah_sns_events_status_values', sql`${t.status} IN ('received', 'no_account', 'no_rule', 'skipped', 'sending', 'sent', 'inbox', 'notified', 'failed')`),
+  check('noah_sns_events_pending', sql`${t.status} = 'received' OR ${t.pendingCipher} IS NULL`),
+]);
+export const noahSnsModelUsage = sqliteTable('noah_sns_model_usage', {
+  day: text('day').notNull(),
+  ownerId: text('owner_id').notNull(),
+  calls: integer('calls').notNull().default(0),
+}, t => [primaryKey({ columns: [t.day, t.ownerId] })]);
+
 // アキラ決済の帳簿・名義・名義の売り場・手入れの選び方（codex/tasks/211〜217・221〜223）と、予測リーグ（task 224 の段 2）。DDL は drizzle/0072_noah_akira_market.sql。
 // この file には列と主キーだけを書く。CHECK・UNIQUE の索引・直せない／消せない trigger は、DDL（と下書き docs/contracts/noah-akira-v1.sql・docs/contracts/noah-forecast-league-v1.sql）が正。
 // 口座の番号・カードの番号は持たない。代金は預からない。予測リーグに賭け金・景品・換金の列は無い。
