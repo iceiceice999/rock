@@ -11,6 +11,7 @@ private struct SetupView: View {
     @Environment(\.scenePhase) private var phase
     @State private var connected = false
     @State private var error: String?
+    @State private var typedPain = ""
     @State private var sharedItems = NoahShareInbox.read()
     @StateObject private var speaker = NoahHoldToSpeakModel()
 
@@ -45,6 +46,15 @@ private struct SetupView: View {
                                 .onChanged { _ in speaker.begin() }
                                 .onEnded { _ in speaker.stop(reason: .released) }
                         )
+                    TextField("文字で困りごとを入力", text: $typedPain, axis: .vertical)
+                        .lineLimit(3...8)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("文字で困りごとを入力")
+                    Button("文字で整理する") {
+                        speaker.planTypedText(typedPain)
+                        typedPain = ""
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     if let question = speaker.plan?.question {
                         Text(question.text).font(.headline)
                         ForEach(Array(question.options.enumerated()), id: \.offset) { _, option in

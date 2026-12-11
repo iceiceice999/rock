@@ -67,12 +67,16 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
     }
 
     private func startCapture(generation currentGeneration: Int) async {
-        guard isHolding, state.phase == .recording, generation == currentGeneration else { return }
-        guard await requestMicrophone(), isHolding, generation == currentGeneration else {
+        guard isCaptureCurrent(currentGeneration), state.phase == .recording else { return }
+        let microphoneGranted = await requestMicrophone()
+        guard isCaptureCurrent(currentGeneration) else { return }
+        guard microphoneGranted else {
             fail("マイクの許可がないため、文字入力を使ってください")
             return
         }
-        guard await requestSpeech(), isHolding, generation == currentGeneration else {
+        let speechGranted = await requestSpeech()
+        guard isCaptureCurrent(currentGeneration) else { return }
+        guard speechGranted else {
             fail("音声認識の許可がないため、文字入力を使ってください")
             return
         }
@@ -83,8 +87,8 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try session.setCategory(.record, mode: .measurement)
+            try session.setActive(true)
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             request.requiresOnDeviceRecognition = true
@@ -92,7 +96,9 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
             recognitionTask = speechRecognizer.recognitionTask(with: request) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString
                 Task { @MainActor [weak self] in
-                    guard let self, self.state.phase == .recording else { return }
+                    guard let self,
+                          self.isCaptureCurrent(currentGeneration),
+                          self.state.phase == .recording else { return }
                     if let text, !text.isEmpty {
                         self.transcript = text
                         self.status = "聞いています…"
@@ -106,7 +112,12 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
                 input.removeTap(onBus: 0)
                 tapInstalled = false
             }
-            input.installTap(onBus: 0, bufferSize: 1_024, format: input.outputFormat(forBus: 0)) { [weak request] buffer, _ in
+            let format = input.outputFormat(forBus: 0)
+            guard format.channelCount > 0, format.sampleRate > 0 else {
+                fail("マイク入力を取得できないため、文字入力を使ってください")
+                return
+            }
+            input.installTap(onBus: 0, bufferSize: 1_024, format: format) { [weak request] buffer, _ in
                 request?.append(buffer)
             }
             tapInstalled = true
@@ -116,15 +127,30 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
                 return
             }
             try audioEngine.start()
-            guard isHolding, generation == currentGeneration else {
+            guard isCaptureCurrent(currentGeneration) else {
                 stopAudio()
                 activity.finish("録音を停止しました")
                 return
             }
             status = "押している間だけ聞いています"
         } catch {
+            guard isCaptureCurrent(currentGeneration) else { return }
             fail("録音を開始できませんでした。文字入力を使ってください")
         }
+    }
+
+    func planTypedText(_ rawText: String) {
+        guard !isHolding else {
+            status = "話し終わってから文字で整理してください"
+            return
+        }
+        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            status = "文字を入力してください"
+            return
+        }
+        plan = planner.plan(String(text.prefix(1_000)))
+        status = "文字から端末内で道を整理しました"
     }
 
     private func requestMicrophone() async -> Bool {
@@ -146,6 +172,14 @@ final class NoahHoldToSpeakModel: NSObject, ObservableObject {
     private func fail(_ message: String) {
         status = message
         stop(reason: .unavailable)
+    }
+
+    private func isCaptureCurrent(_ captureGeneration: Int) -> Bool {
+        NoahHoldToSpeakCaptureGate.isCurrent(
+            isHolding: isHolding,
+            currentGeneration: generation,
+            captureGeneration: captureGeneration
+        )
     }
 
     private func stopAudio() {

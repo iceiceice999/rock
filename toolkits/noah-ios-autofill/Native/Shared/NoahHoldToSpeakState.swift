@@ -13,6 +13,14 @@ enum NoahHoldToSpeakStopReason: String, Codable {
     case unavailable
 }
 
+/// Async permission and recognition callbacks may outlive the press that
+/// started them. Only the still-held, matching press may touch capture state.
+enum NoahHoldToSpeakCaptureGate {
+    static func isCurrent(isHolding: Bool, currentGeneration: Int, captureGeneration: Int) -> Bool {
+        isHolding && currentGeneration == captureGeneration
+    }
+}
+
 /// 押下・離上・離脱・割込みを同じ停止経路へ通すための純粋な状態。
 struct NoahHoldToSpeakState: Codable, Equatable {
     private(set) var phase: NoahHoldToSpeakPhase = .idle

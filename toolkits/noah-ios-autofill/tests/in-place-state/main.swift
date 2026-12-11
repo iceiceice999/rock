@@ -12,6 +12,9 @@ func rejects(_ action: () throws -> Void) {
 }
 
 let origin = "https://example.test"
+precondition(NoahHoldToSpeakCaptureGate.isCurrent(isHolding: true, currentGeneration: 2, captureGeneration: 2))
+precondition(!NoahHoldToSpeakCaptureGate.isCurrent(isHolding: false, currentGeneration: 2, captureGeneration: 2))
+precondition(!NoahHoldToSpeakCaptureGate.isCurrent(isHolding: true, currentGeneration: 3, captureGeneration: 2))
 var tool = NoahInPlaceTool(id: "tool-1", name: "検索", origin: origin)
 precondition(tool.progressLabel == "確認中")
 rejects { try tool.record(state: .entered, line: "", done: 0, total: nil) }
