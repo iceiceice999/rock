@@ -35,9 +35,10 @@ export default function NoahAllowanceOverview() {
   const state = shared ?? own.state;
   const reload = shared && surface?.reloadAllowances ? surface.reloadAllowances : own.reload;
   const ready = state?.status === 'ready' ? state : null;
+  const loading = !state || state.status === 'loading';
   const primary = ready ? noahPrimaryAllowance(ready.allowances) : null;
   const when = { now: ready?.checkedAt ?? 0 };
-  return <section id="noah-allowances" className={styles.allowances} aria-labelledby="noah-allowances-title">
+  return <section id="noah-allowances" className={styles.allowances} data-noah-allowances-loading={loading || undefined} aria-labelledby="noah-allowances-title">
     <header className={styles.allowancesHead}>
       <h2 id="noah-allowances-title">{t('残りの枠')}</h2>
       {ready && <time dateTime={new Date(ready.checkedAt).toISOString()}>
@@ -45,7 +46,12 @@ export default function NoahAllowanceOverview() {
       </time>}
       <button type="button" onClick={reload}><RefreshCw size={16} aria-hidden="true" />{t('残りを読み直す')}</button>
     </header>
-    {(!state || state.status === 'loading') && <output className={styles.allowancesMessage}>{t('残りの枠を読み込んでいます…')}</output>}
+    {loading && <>
+      <output className={styles.allowancesMessage}>{t('残りの枠を読み込んでいます…')}</output>
+      <ul className={`${styles.allowanceList} ${styles.allowanceSkeleton}`} aria-hidden="true">
+        {[0, 1, 2, 3].map(index => <li key={index} />)}
+      </ul>
+    </>}
     {state?.status === 'signin' && <p className={styles.allowancesMessage}>
       {t('利用できるeSIMで接続すると、残りの枠を確認できます。')} <a href={noahEsimAccessHref(NOAH_USAGE_HREF)}>{t('eSIMの利用案内')}</a>
     </p>}

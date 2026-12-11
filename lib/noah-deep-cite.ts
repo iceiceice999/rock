@@ -21,9 +21,12 @@ export function noahDeepDay(now: number | Date, timeZone?: string): string {
   return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
 }
 
-/** 1 行の札。`出どころ: 場所の名前（持ち主）｜番号｜日付、無ければ「日付なし」｜取得 取得日` */
+const sourceName = (place: NoahDeepPlace) =>
+  place.name === place.holder ? place.name : `${place.name}（${place.holder}）`;
+
+/** 1 行の札。`出どころ: 場所の名前（別名の持ち主）｜番号｜日付、無ければ「日付なし」｜取得 取得日` */
 export function noahDeepTag(record: NoahDeepRecord, place: NoahDeepPlace, day: string): string {
-  return `出どころ: ${place.name}（${place.holder}）｜${record.ref}｜${record.date ?? '日付なし'}｜取得 ${day}`;
+  return `出どころ: ${sourceName(place)}｜${record.ref}｜${record.date ?? '日付なし'}｜取得 ${day}`;
 }
 
 /**
@@ -38,7 +41,7 @@ export function noahDeepCitation(record: NoahDeepRecord, place: NoahDeepPlace, d
   if (record.excerpt) lines.push(`「${record.excerpt}」`);
   const head = [record.title, record.by, record.where, record.date].filter((item): item is string => typeof item === 'string' && item.length > 0).join('／');
   if (head) lines.push(head);
-  lines.push(`出どころ: ${place.name}（${place.holder}） ${record.url}`);
+  lines.push(`出どころ: ${sourceName(place)} ${record.url}`);
   lines.push(`番号: ${record.ref}｜取得日: ${day}`);
   return lines.join('\n');
 }

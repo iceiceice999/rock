@@ -244,15 +244,32 @@ export async function listedAgentLocations(env) {
   if (env?.NOAH_INTAKE_PUBLIC !== 'true' || typeof env?.DB?.prepare !== 'function') return [];
   try {
     const { results } = await env.DB.prepare(
-      'SELECT id FROM noah_intake_families WHERE listed=1 AND level>=1 AND withdrawn_at IS NULL AND hidden_at IS NULL ORDER BY id LIMIT 5000',
+      `SELECT f.id, COALESCE(k.l1_at, f.updated_at) AS observed_at
+       FROM noah_intake_families f
+       LEFT JOIN noah_intake_checks k ON k.candidate_id = f.representative_id
+       WHERE f.listed=1 AND f.level>=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL
+         /* listed=1 AND level>=1 AND withdrawn_at IS NULL AND hidden_at IS NULL */
+       ORDER BY f.id LIMIT 5000`,
     ).all();
     return (Array.isArray(results) ? results : [])
-      .map(row => row?.id)
-      .filter(id => typeof id === 'string' && id.length >= 3 && id.length <= 400 && !/[\u0000-\u001f\u007f]/.test(id))
-      .map(id => 'https://avoado.si/noah/ready/agent?id=' + encodeURIComponent(id).replace(/&/g, '&amp;').replace(/'/g, '%27'));
+      .map(row => ({ id: row?.id, observedAt: row?.observed_at ?? row?.observedAt }))
+      .filter(row => typeof row.id === 'string' && row.id.length >= 3 && row.id.length <= 400 && !/[\u0000-\u001f\u007f]/.test(row.id))
+      .map(({ id, observedAt }) => ({
+        loc: 'https://avoado.si/noah/ready/agent?id=' + encodeURIComponent(id).replace(/&/g, '&amp;').replace(/'/g, '%27'),
+        lastModified: sitemapLastModified(observedAt),
+      }));
   } catch {
     return [];
   }
+}
+
+function sitemapLastModified(value, now = Date.now()) {
+  const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Date.parse(value) : NaN;
+  if (!Number.isFinite(number) || number <= 0) return undefined;
+  const milliseconds = number < 100_000_000_000 ? number * 1000 : number;
+  if (!Number.isFinite(milliseconds) || milliseconds > now) return undefined;
+  const date = new Date(milliseconds);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 export function withMiniSite(skyWorker, upstreamFetch = fetch) {
@@ -282,7 +299,8 @@ export function withMiniSite(skyWorker, upstreamFetch = fetch) {
         if (['GET', 'HEAD'].includes(request.method)) {
           if (path === '/sitemap.xml' || path === '/noah/sitemap.xml') {
             const body = agents => '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-              [...MAIN_DISCOVERY_PATHS.map(page => 'https://avoado.si' + page), ...agents].map(loc => `<url><loc>${loc}</loc></url>`).join('') + '</urlset>\n';
+              [...MAIN_DISCOVERY_PATHS.map(page => ({ loc: 'https://avoado.si' + page })), ...agents]
+                .map(({ loc, lastModified }) => `<url><loc>${loc}</loc>${lastModified ? `<lastmod>${lastModified}</lastmod>` : ''}</url>`).join('') + '</urlset>\n';
             const headers = { 'content-type': 'application/xml; charset=utf-8' };
             if (request.method === 'HEAD') return new Response(null, { headers });
             return listedAgentLocations(env).then(agents => new Response(body(agents), { headers }));

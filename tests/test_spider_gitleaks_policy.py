@@ -43,26 +43,44 @@ def reviewed_stripe_values():
     return values
 
 
-def reviewed_public_entries():
+def reviewed_rule_entries(rule_id):
     policy = tomllib.loads(POLICY.read_text())
-    rule = next(r for r in policy["rules"] if r["id"] == "generic-api-key")
+    rule = next(r for r in policy["rules"] if r["id"] == rule_id)
     entries = []
-    def literal(expression):
+    def literal(expression, *, path=False):
         value = re.sub(r"\\(.)", r"\1", expression)
-        if re.escape(value) != expression:
+        escaped = re.escape(value)
+        if path:
+            valid_escapes = {escaped, escaped.replace(r"\-", "-")}
+        else:
+            valid_escapes = {escaped}
+        if expression not in valid_escapes:
             raise ValueError("Only exact escaped literals are permitted")
         return value
     for allowed in rule["allowlists"]:
-        [expression] = allowed["regexes"]
-        if not (expression.startswith(r"\A") and expression.endswith(r"\z")):
-            raise ValueError("Full value anchors required")
-        value = literal(expression[2:-2])
         [path_expression] = allowed["paths"]
-        if not (path_expression.startswith(r"\A(?:") and path_expression.endswith(r")\z")):
+        if path_expression.startswith(r"\A(?:") and path_expression.endswith(r")\z"):
+            path_body = path_expression[5:-3]
+        elif path_expression.startswith(r"\A") and path_expression.endswith(r"\z"):
+            path_body = path_expression[2:-2]
+        else:
             raise ValueError("Full path anchors required")
-        paths = [literal(p) for p in path_expression[5:-3].split("|")]
-        entries.append((value, paths))
+        paths = [literal(p, path=True) for p in path_body.split("|")]
+        for expression in allowed["regexes"]:
+            if expression.startswith(r"\A(?:") and expression.endswith(r")\z"):
+                value_expressions = expression[5:-3].split("|")
+            elif expression.startswith(r"\A") and expression.endswith(r"\z"):
+                value_expressions = [expression[2:-2]]
+            else:
+                raise ValueError("Full value anchors required")
+            for value_expression in value_expressions:
+                value = literal(value_expression)
+                entries.append((value, paths))
     return entries
+
+
+def reviewed_public_entries():
+    return reviewed_rule_entries("generic-api-key")
 
 
 class PolicyStructureTests(unittest.TestCase):
@@ -73,10 +91,14 @@ class PolicyStructureTests(unittest.TestCase):
         self.assertNotIn("allowlist", policy)
         self.assertEqual({r["id"] for r in policy["rules"]},
                          {"private-key", "stripe-access-token", "generic-api-key"})
+        expected_allowlist_counts = {
+            "private-key": 1,
+            "stripe-access-token": 4,
+            "generic-api-key": 200,
+        }
         for rule in policy["rules"]:
             self.assertEqual(set(rule), {"id", "allowlists"})
-            if rule["id"] != "generic-api-key":
-                self.assertEqual(len(rule["allowlists"]), 1)
+            self.assertEqual(len(rule["allowlists"]), expected_allowlist_counts[rule["id"]])
             for allowed in rule["allowlists"]:
                 self.assertEqual(set(allowed), {"description", "condition", "regexTarget", "paths", "regexes"})
                 self.assertEqual(allowed["condition"], "AND")
@@ -151,8 +173,9 @@ class PolicyStructureTests(unittest.TestCase):
         self.assertEqual(record["classification"], "synthetic-handoff-fixture")
         self.assertEqual(record["source"]["path"], expected_path)
 
-    def test_akira_agent_fixture_exceptions_are_exact_literals_at_one_path(self):
+    def test_akira_agent_fixture_exceptions_are_exact_literals_at_reviewed_paths(self):
         expected_path = "tests/sky-commerce.test.mjs"
+        shared_secret_paths = {expected_path, "tests/noah-akira-purchase.test.mjs"}
         expected_sources = {
             "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b": 776,
             "8e9916c5340c43fa003fe2dd54cd4e3027affbfc0d631e4cd858f64ec09fa9ed": 923,
@@ -166,14 +189,43 @@ class PolicyStructureTests(unittest.TestCase):
         records_by_digest = {record["candidateSha256"]: record for record in records}
         actual_digests = set()
         for value, paths in entries:
-            self.assertEqual(paths, [expected_path])
             digest = hashlib.sha256(value.encode()).hexdigest()
             actual_digests.add(digest)
             record = records_by_digest[digest]
             self.assertEqual(record["classification"], "synthetic-agent-secret-fixture")
             self.assertEqual(record["source"]["path"], expected_path)
             self.assertEqual(record["source"]["line"], expected_sources[digest])
+            shared_secret_digests = {
+                hashlib.sha256(value.encode()).hexdigest()
+                for value, paths in entries if set(paths) == shared_secret_paths
+            }
+            self.assertEqual(len(shared_secret_digests), 1)
+            shared_secret_digest = next(iter(shared_secret_digests))
+            expected_paths = shared_secret_paths if digest == shared_secret_digest else {expected_path}
+            self.assertEqual(set(paths), expected_paths)
+            self.assertEqual(record["exactPathCount"], len(expected_paths))
         self.assertEqual(actual_digests, set(expected_sources))
+
+    def test_noah_akira_fixture_exceptions_are_exact_literals_at_each_test_path(self):
+        expected = {
+            "tests/noah-akira-collect.test.mjs": {
+                "d4d640531a4b3c390d0a476113167ade80cbb4cbe43b418ede3786494bd7dbb0",
+                "91334b9e21a053f6de68616dc837651bfc091431b349918795b9bed9cb56d142",
+            },
+            "tests/noah-akira-payout.test.mjs": {
+                "4c35b410fcb098856dd17f1f7d527fda14615d18edd9ac61045eab99c485cc1b",
+            },
+            "tests/noah-akira-purchase.test.mjs": {
+                "89f573df3be6fdc9c3c897243b15ced2cf740ceff2b37deb133e2114f9cc92d0",
+            },
+        }
+        entries = reviewed_rule_entries("stripe-access-token")
+        for path, digests in expected.items():
+            actual = {
+                hashlib.sha256(value.encode()).hexdigest()
+                for value, paths in entries if paths == [path]
+            }
+            self.assertEqual(actual, digests)
 
     def test_reviewed_public_fixture_bytes_have_not_changed(self):
         self.assertEqual(hashlib.sha256((ROOT / PEM_PATH).read_bytes()).hexdigest(),
@@ -242,9 +294,10 @@ class RealScannerPolicyTests(unittest.TestCase):
             # A one-character edit can fall below the upstream entropy detector.
             changed = "spider-canary-" + hashlib.sha256(("replacement:" + value).encode()).hexdigest()
             copies[f"unreviewed/{index}.txt"] = "api_key = " + json.dumps(value)
-            body = mutations.get(paths[0], "")
-            expected_mutations.add((paths[0], body.count("\n") + 1))
-            mutations[paths[0]] = body + "api_key = " + json.dumps(changed) + "\n"
+            for path in paths:
+                body = mutations.get(path, "")
+                expected_mutations.add((path, body.count("\n") + 1))
+                mutations[path] = body + "api_key = " + json.dumps(changed) + "\n"
         self.assertEqual(self.scan(copies, "", return_locations=True), {(p, 1) for p in copies})
         self.assertEqual(self.scan(mutations, "", return_locations=True), expected_mutations)
 
@@ -330,6 +383,54 @@ class RealScannerPolicyTests(unittest.TestCase):
             changed = value[:-1] + ("Z" if value[-1] != "Z" else "Y")
             self.assertIn("stripe-access-token", self.scan(
                 STRIPE_PATH, "const providerCredential = " + json.dumps(changed) + ";\n"))
+
+    def test_noah_akira_stripe_fixtures_allow_only_exact_values_at_exact_paths(self):
+        expected_paths = {
+            "tests/noah-akira-collect.test.mjs": {
+                "d4d640531a4b3c390d0a476113167ade80cbb4cbe43b418ede3786494bd7dbb0",
+                "91334b9e21a053f6de68616dc837651bfc091431b349918795b9bed9cb56d142",
+            },
+            "tests/noah-akira-payout.test.mjs": {
+                "4c35b410fcb098856dd17f1f7d527fda14615d18edd9ac61045eab99c485cc1b",
+            },
+            "tests/noah-akira-purchase.test.mjs": {
+                "89f573df3be6fdc9c3c897243b15ced2cf740ceff2b37deb133e2114f9cc92d0",
+            },
+        }
+        entries = reviewed_rule_entries("stripe-access-token")
+        for path, expected_digests in expected_paths.items():
+            path_entries = [(value, paths) for value, paths in entries if paths == [path]]
+            self.assertEqual(
+                {hashlib.sha256(value.encode()).hexdigest() for value, _ in path_entries},
+                expected_digests,
+            )
+            for value, paths in path_entries:
+                with self.subTest(path=path, digest=hashlib.sha256(value.encode()).hexdigest()):
+                    source = "const providerCredential = " + json.dumps(value) + ";\n"
+                    self.assertIn("stripe-access-token", self.scan(path, source, policy=False))
+                    self.assertEqual(self.scan(path, source), set())
+                    self.assertIn("stripe-access-token", self.scan(path + ".copy", source))
+                    changed = value[:-1] + ("Z" if value[-1] != "Z" else "Y")
+                    self.assertIn("stripe-access-token", self.scan(path, "const providerCredential = " + json.dumps(changed) + ";\n"))
+                    unrelated = "sk_test_" + hashlib.sha256(("same-path:" + path).encode()).hexdigest()
+                    self.assertIn("stripe-access-token", self.scan(path, "const providerCredential = " + json.dumps(unrelated) + ";\n"))
+
+    def test_noah_akira_agent_secret_reuses_only_its_reviewed_exact_paths(self):
+        digest = "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b"
+        value, paths = next((value, paths) for value, paths in reviewed_public_entries()
+                            if hashlib.sha256(value.encode()).hexdigest() == digest)
+        expected_paths = {"tests/sky-commerce.test.mjs", "tests/noah-akira-purchase.test.mjs"}
+        self.assertEqual(set(paths), expected_paths)
+        for path in sorted(expected_paths):
+            with self.subTest(path=path):
+                source = "const providerCredential = " + json.dumps(value) + ";\n"
+                self.assertIn("generic-api-key", self.scan(path, source, policy=False))
+                self.assertEqual(self.scan(path, source), set())
+                self.assertIn("generic-api-key", self.scan(path + ".copy", source))
+                changed = "spider-canary-" + hashlib.sha256(("same-path:" + path).encode()).hexdigest()
+                self.assertIn("generic-api-key", self.scan(path, "const providerCredential = " + json.dumps(changed) + ";\n"))
+                unrelated = "spider-canary-" + hashlib.sha256(("unrelated:" + path).encode()).hexdigest()
+                self.assertIn("generic-api-key", self.scan(path, "const providerCredential = " + json.dumps(unrelated) + ";\n"))
 
     def test_new_provider_token_in_reviewed_path_and_inline_bypass_still_fail(self):
         # Deterministic synthetic canary is assembled to avoid a literal test secret.

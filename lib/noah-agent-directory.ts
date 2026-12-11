@@ -4,7 +4,8 @@ import { noahPinShape, noahPinTopic } from './noah-pins.ts';
 import type { NoahAgentCard, NoahAgentSource } from './noah-agent-cards.ts';
 import type { NoahCloudProfile } from './noah-cloud-contract.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
-import { noahSearchMatcher, noahSearchTerms } from './noah-search-terms.ts';
+import { noahSearchTerms } from './noah-search-terms.ts';
+import { noahSearchScore } from './noah-search-score.ts';
 import { parseStoredNoahPin } from './noah-pin-storage.ts';
 import type { NoahPin } from './noah-pin-scene.ts';
 import { noahBundledSummaryJa } from './noah-summary-ja.ts';
@@ -130,10 +131,7 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
   }
   return [...entries.values()];
 }
-export function selectNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: 'hot' | 'new' = 'hot') {
-  // 語ごとに当てる。日本語の語は英語の語幹にも広げる（一覧の説明は、ほとんど英語）。lib/noah-search-terms.ts
-  // 説明の日本語の 1 行（summaryJa）がある Agent は、日本語の語でもそのまま当たる。
-  const groups = noahSearchTerms(query), matches = noahSearchMatcher(groups), searching = groups.some(group => group.length);
+function sourceEntries(entries: DirectoryEntry[], source: string): DirectoryEntry[] {
   return entries.filter(entry => {
     const { card } = entry;
     if (source === 'noah') {
@@ -144,14 +142,47 @@ export function selectNoahDirectory(entries: DirectoryEntry[], source: string, q
     } else if (source && !card.sources?.some(s => s.source === source) && !entry.collectionSources?.some(s => s === source)) {
       return false;
     }
-    if (!searching) return true;
+    return true;
+  });
+}
+
+function stableDirectoryOrder(entries: DirectoryEntry[], source: string, order: 'hot' | 'new'): DirectoryEntry[] {
+  return [...entries].sort((a,b) => {
+    const rank = source === 'noah' ? b.observedAt-a.observedAt : order === 'new'
+      ? (b.createdAt ?? 0)-(a.createdAt ?? 0)
+      : (b.hot ?? -Infinity)-(a.hot ?? -Infinity);
+    return rank || a.card.id.localeCompare(b.card.id);
+  });
+}
+
+/** Search and rank the directory without applying the recommendation ranking. */
+export function searchNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: 'hot' | 'new' = 'hot'):
+  { entries: DirectoryEntry[]; near: boolean } {
+  const filtered = sourceEntries(entries, source);
+  const groups = noahSearchTerms(query).filter(group => group.length);
+  if (!groups.length) return { entries: stableDirectoryOrder(filtered, source, order), near: false };
+  const baseline = stableDirectoryOrder(filtered, source, order);
+  const baselineOrder = new Map(baseline.map((entry, index) => [entry.card.id, index]));
+  const scored = baseline.map(entry => {
     const labels = entry.useCases?.map(category => NOAH_USE_CASE_LABELS[category]).join(' ') ?? '';
-    return matches(`${card.name} ${card.summary} ${card.summaryJa ?? ''} ${card.provider} ${labels} ${entry.searchWords ?? ''}`.toLowerCase());
-  })
-    .sort((a,b) => {
-      const rank = source === 'noah' ? b.observedAt-a.observedAt : order === 'new'
-        ? (b.createdAt ?? 0)-(a.createdAt ?? 0)
-        : (b.hot ?? -Infinity)-(a.hot ?? -Infinity);
-      return rank || a.card.id.localeCompare(b.card.id);
-    });
+    const fields = {
+      name: entry.card.name,
+      tags: entry.searchWords ?? '',
+      summaryJa: entry.card.summaryJa ?? '',
+      summary: entry.card.summary,
+      other: `${entry.card.provider} ${labels}`,
+    };
+    return { entry, score: noahSearchScore(groups, fields, query), index: baselineOrder.get(entry.card.id) ?? Number.MAX_SAFE_INTEGER };
+  });
+  const complete = scored.filter(item => item.score.matched === groups.length).sort((a, b) => b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id));
+  if (complete.length) return { entries: complete.map(item => item.entry), near: false };
+  const partial = scored.filter(item => item.score.matched > 0)
+    .sort((a, b) => b.score.matched - a.score.matched || b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id))
+    .slice(0, 60);
+  return { entries: partial.map(item => item.entry), near: partial.length > 0 };
+}
+
+/** Backwards-compatible array-only selector used by existing callers/tests. */
+export function selectNoahDirectory(entries: DirectoryEntry[], source: string, query: string, order: 'hot' | 'new' = 'hot') {
+  return searchNoahDirectory(entries, source, query, order).entries;
 }

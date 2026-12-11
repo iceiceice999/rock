@@ -29,9 +29,8 @@ const render = (locale, detailCard) => {
 
 void test('日本語の画面では、見つかった物の詳細の頭に日本語の 1 行、元の説明は「自動翻訳 · 原文」の中に 1 回だけ', () => {
   const { text, drawn, count, toggles } = render('ja', card({ summaryJa: japanese }));
-  // 614a4eda（本人指示 2026-12-06）で、具体的な入力・出力の定義が無い掲載は、上の「こんな用途に使えます」にも説明の 1 行を出していた。
-  // 仕様書 251 の 3.3（2026-12-11、同じ一覧は 1 回だけ）で、用途の例か図解が無い時は、下の「詳細」と同じ文になるので、その節を出さなくなった。
-  // 日本語の 1 行は「詳細」の 1 か所。元の説明は今までどおり「原文」の中に 1 回だけ。
+  // 具体的な入力・出力の定義が無い掲載は、上の「こんな用途に使えます」に説明の 1 行を出す（614a4eda。本人指示 2026-12-06）。
+  // その時、「詳細」は同じ文をくり返さない（2026-12-11。lib/noah-detail-guide.ts）。日本語の 1 行は 1 回。元の説明は「原文」の中に 1 回。
   assert.equal(count(japanese), 1, text);
   assert.equal(count(original), 1, '元の説明は「原文」の中だけ（本文に同じ文を 2 回出さない）');
   assert.equal(toggles.length, 1);
@@ -47,4 +46,18 @@ void test('日本語の 1 行が無い物と、日本語以外の画面は、今
     assert.equal(toggles.length, 0);
     assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [], '文字の場面の表紙は出さない（仕様書 251 の 3.4）');
   }
+});
+
+void test('pin exchange is shown once in the guide for pin-only details and stays in details when examples win', () => {
+  const pin = { title: 'Pin', give: 'pin-input-token', get: 'pin-output-token', scene: { template: 'concentric', labels: [], parts: [], variant: null } };
+  const base = { id: 'project-' + 'b'.repeat(64), name: 'Pin Agent', topic: 'research', summary: 'A summary', pin };
+  const renderTemplate = (extra = {}) => screen({ locale: 'ja' }).mount('components/noah-detail-template.tsx', { ...base, ...extra }).text();
+  const pinOnly = renderTemplate();
+  assert.equal(pinOnly.split(pin.give).length - 1, 1, 'pin-only: input appears in the usage guide once');
+  assert.equal(pinOnly.split(pin.get).length - 1, 1, 'pin-only: output appears in the usage guide once');
+  const withExamples = renderTemplate({ usageCases: [{ title: 'Example', input: 'example-input-token', output: 'example-output-token' }] });
+  assert.equal(withExamples.split(pin.give).length - 1, 1, 'examples: pin input remains in details once');
+  assert.equal(withExamples.split(pin.get).length - 1, 1, 'examples: pin output remains in details once');
+  assert.equal(withExamples.split('example-input-token').length - 1, 1, 'examples: input remains in the usage guide once');
+  assert.equal(withExamples.split('example-output-token').length - 1, 1, 'examples: output remains in the usage guide once');
 });
