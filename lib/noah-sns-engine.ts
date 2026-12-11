@@ -48,6 +48,10 @@ export function cleanNoahSnsEvent(value: unknown, provider: NoahSnsProvider): No
   return {
     provider, accountId, kind: e.kind as NoahSnsEventKind, eventKey, actorId, actorName: s(e.actorName, 200) ?? '', text: typeof e.text === 'string' ? e.text.slice(0, 20_000) : '',
     targetRef, postRef: s(e.postRef, 200) ?? '', parentRef: s(e.parentRef, 200) ?? '', shares, occurredAt, isSelf: e.isSelf === true, isEcho: e.isEcho === true,
+    ...(s(e.replyToken, 2048) ? { replyToken: s(e.replyToken, 2048)! } : {}),
+    ...(s(e.mailSubject, 500) ? { mailSubject: s(e.mailSubject, 500)! } : {}),
+    ...(s(e.mailMessageId, 500) ? { mailMessageId: s(e.mailMessageId, 500)! } : {}),
+    ...(typeof e.mailAutoReplyAllowed === 'boolean' ? { mailAutoReplyAllowed: e.mailAutoReplyAllowed } : {}),
   };
 }
 
@@ -90,7 +94,28 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
   }
   async function withToken(account: NoahSnsAccount & { tokenCipher: string | null }): Promise<NoahSnsAccountWithToken | null> {
     if (!deps.cipher || !account.tokenCipher) return null;
-    try { const token = await deps.cipher.open(account.ownerId, noahSnsTokenAad(account.provider, account.accountId), account.tokenCipher); const { tokenCipher: _, ...rest } = account; return { ...rest, token }; } catch { return null; }
+    const aad = noahSnsTokenAad(account.provider, account.accountId), tokenCipher = account.tokenCipher;
+    try {
+      const token = await deps.cipher.open(account.ownerId, aad, tokenCipher);
+      const adapter = deps.adapters[account.provider], now = deps.now();
+      if (!adapter?.refreshToken || !deps.config || account.tokenExpiresAt === null || account.tokenExpiresAt - now > 60_000) {
+        const { tokenCipher: _, ...rest } = account;
+        return { ...rest, token };
+      }
+      const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
+      if (!renewed) return account.tokenExpiresAt > now ? { ...account, token } : null;
+      const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
+      if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {
+        const { tokenCipher: _, ...rest } = account;
+        return { ...rest, token: renewed.token, tokenExpiresAt: renewed.expiresAt };
+      }
+      // A disconnect or replacement grant wins over an in-flight refresh.
+      const current = await deps.store.account(account.ownerId, account.provider, account.accountId);
+      if (!current?.tokenCipher || current.revision !== account.revision || current.status !== 'active' || current.sending !== 'on' || (current.tokenExpiresAt !== null && current.tokenExpiresAt <= now)) return null;
+      const { tokenCipher: currentCipher, ...active } = current;
+      const activeToken = await deps.cipher.open(account.ownerId, aad, currentCipher);
+      return { ...active, token: activeToken };
+    } catch { return null; }
   }
 
   async function process(eventId: string): Promise<string> {

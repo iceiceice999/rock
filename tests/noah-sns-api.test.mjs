@@ -5,9 +5,10 @@ import { createHmac } from 'node:crypto';
 import { createNoahSnsApi } from '../lib/noah-sns-api.ts';
 import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
 import { instagramAdapter, IG_GRAPH_VERSION } from '../lib/noah-sns-instagram.ts';
-import { noahSnsConnectState } from '../lib/noah-sns-accounts.ts';
+import { noahSnsConnectState, noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
+import { mailAdapter } from '../lib/noah-sns-mail.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
-import { NOAH_SNS_CONFIRMATION } from '../lib/noah-sns-core.ts';
+import { NOAH_SNS_CONFIRMATION, ruleSnapshotSha256 } from '../lib/noah-sns-core.ts';
 import { snsFixture, fixedSpec, aiSpec, KEY, NOW, OWNER } from './fixtures/noah/sns.mjs';
 
 const ORIGIN = 'https://avoado.si';
@@ -198,6 +199,42 @@ void test('同意: state が本人と期限に合う時だけつなぎ、トー�
   const raw = createHmac('sha256', Buffer.from(KEY, 'hex')).update(body).digest('hex');
   const prefixed = createHmac('sha256', `noah-sns-state-v1\0${KEY}`).update(body).digest('hex');
   assert.notEqual(signature, raw); assert.notEqual(signature, prefixed);
+});
+
+void test('メール返信は Gmail の送信同意なしでは下書きの承認を通さない', async (t) => {
+  const f = snsFixture(t);
+  const accountId = 'mail:account-hash', inboundToken = 'a'.repeat(32);
+  const tokenCipher = await f.cipher.seal(OWNER, noahSnsTokenAad('mail', accountId), { inboundToken });
+  await f.store.connectAccount({ ownerId: OWNER, provider: 'mail', accountId, username: 'in+account@inbound.example.com', tokenCipher, tokenExpiresAt: null, scopes: ['inbound-forward'], consentVersion: 'v1' });
+  const fetch = async (url) => String(url) === 'https://oauth2.googleapis.com/token'
+    ? Response.json({ access_token: 'gmail-access', refresh_token: 'gmail-refresh', expires_in: 3600, scope: 'https://www.googleapis.com/auth/gmail.send' })
+    : new Response('{}', { status: 404 });
+  const engine = createNoahSnsEngine({ store: f.store, adapters: { mail: mailAdapter }, cipher: f.cipher, fetch, now: () => f.time(), log: () => {} });
+  const api = createNoahSnsApi({
+    authenticate: async (request) => request.headers.get('x-test-user') ?? (() => { throw new Error('UNAUTHORIZED'); })(),
+    store: f.store, engine, adapters: { mail: mailAdapter }, cipher: f.cipher, stateKey: KEY,
+    config: { NOAH_MAIL_INBOUND_DOMAIN: 'inbound.example.com', NOAH_GOOGLE_CLIENT_ID: 'client', NOAH_GOOGLE_CLIENT_SECRET: 'secret' },
+    fetch, now: () => f.time(), uuid: () => '40000000-0000-4000-8000-000000000001',
+  });
+  const spec = { name: 'メールの受け取り', trigger: { kinds: ['mail'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'reply', writing: { mode: 'fixed', replyTexts: ['受け取りました。'], dmTexts: [], ai: null, links: [], disclose: true }, limits: { daily: 50, perActorHours: 24 }, expiresInDays: 180 };
+  const snapshotSha256 = await ruleSnapshotSha256({ provider: 'mail', accountId, spec });
+  const rule = await f.store.createRule({ id: '40000000-0000-4000-8000-000000000001', ownerId: OWNER, provider: 'mail', accountId, spec, snapshotSha256 });
+  const response = await api.rule(await write(`/api/noah/sns/rules/${rule.id}`, { action: 'approve', revision: rule.revision, snapshotSha256, confirmation: NOAH_SNS_CONFIRMATION }), rule.id);
+  assert.equal(response.status, 409);
+  const connect = await api.connect(read(`/api/noah/sns/mail/connect?accountId=${encodeURIComponent(accountId)}`), 'mail');
+  const connectUrl = new URL(connect.headers.get('location'));
+  assert.equal(connectUrl.origin, 'https://accounts.google.com');
+  assert.equal(connectUrl.searchParams.get('scope'), 'https://www.googleapis.com/auth/gmail.send');
+  const callback = await api.callback(read(`/api/noah/sns/mail/callback?code=one-time&state=${encodeURIComponent(connectUrl.searchParams.get('state'))}`), 'mail');
+  assert.equal(callback.headers.get('location'), '/noah/sns?connected=mail');
+  const row = f.sql.prepare('SELECT * FROM noah_sns_accounts WHERE account_id = ?').get(accountId);
+  assert.equal(row.account_id, accountId);
+  assert.deepEqual(JSON.parse(row.scopes), ['inbound-forward', 'https://www.googleapis.com/auth/gmail.send']);
+  const token = await f.cipher.open(OWNER, noahSnsTokenAad('mail', accountId), row.token_cipher);
+  assert.equal(token.inboundToken, inboundToken);
+  assert.equal(token.accessToken, 'gmail-access');
+  assert.equal(token.refreshToken, 'gmail-refresh');
+  assert.equal(typeof token.accessTokenExpiresAt, 'number');
 });
 
 void test('モデルが使えない間は「モデルが書く」形を保存も動かしもしない（引き継ぎ書 8.2 の 23）', async (t) => {

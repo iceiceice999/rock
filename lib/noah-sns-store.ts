@@ -143,8 +143,16 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       });
     },
     /** トークンの暗号を入れ替える（更新した時）。 */
-    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null) {
-      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId).run()).meta.changes > 0);
+    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null, previousCipher?: string, scopes?: string[], revision?: number) {
+      return write(async () => {
+        const sets = ['token_cipher = ?', 'token_expires_at = ?', 'revision = revision + 1'], args: unknown[] = [tokenCipher, tokenExpiresAt];
+        if (scopes) { sets.push('scopes = ?'); args.push(JSON.stringify(scopes.slice(0, 20))); }
+        const where = ["owner_id = ?", "provider = ?", "account_id = ?", "status <> 'revoked'"];
+        args.push(ownerId, provider, accountId);
+        if (previousCipher !== undefined) { where.push('token_cipher = ?'); args.push(previousCipher); }
+        if (revision !== undefined) { where.push('revision = ?'); args.push(revision); }
+        return (await db().prepare(`UPDATE noah_sns_accounts SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`).bind(...args).run()).meta.changes > 0;
+      });
     },
     /** 読みに行く物: 動いていて、送信を止めていない、コメントのきっかけの承認済みのルールがあるアカウント。 */
     async accountsToPoll(provider: string, lastPollBefore: number, limit = 10): Promise<NoahSnsAccountRow[]> {

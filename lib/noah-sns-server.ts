@@ -10,8 +10,9 @@ import { NOAH_CLOUD_MODEL } from './noah-cloud-contract';
 import { createNoahSnsApi } from './noah-sns-api';
 import { createNoahSnsEngine, type NoahSnsGenerate } from './noah-sns-engine';
 import { createNoahSnsStore } from './noah-sns-store';
-import { noahSnsCipher } from './noah-sns-accounts';
+import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
+import { mailInboundAccountId } from './noah-sns-mail.ts';
 import { noahInboxReceiver } from './noah-inbox-server.ts';
 
 type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -41,5 +42,22 @@ export function noahSnsService() {
   const inbox = noahInboxReceiver();
   const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil, inbox });
   const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
-  return { ...api, tick: engine.tick };
+  return {
+    ...api,
+    tick: engine.tick,
+    receive: engine.receive,
+    /** Cloudflare Email Routing supplies only the random recipient token. */
+    async mailAccountFor(inboundToken: string) {
+      const account = await store.accountByExternal('mail', await mailInboundAccountId(inboundToken));
+      if (!account) return null;
+      let emailAddress: string | undefined;
+      if (cipher && account.tokenCipher) {
+        try {
+          const token = await cipher.open<Record<string, unknown>>(account.ownerId, noahSnsTokenAad('mail', account.accountId), account.tokenCipher);
+          if (typeof token?.emailAddress === 'string' && token.emailAddress.length <= 320) emailAddress = token.emailAddress;
+        } catch { /* malformed sealed setup stays inbox/notify-only */ }
+      }
+      return { accountId: account.accountId, ...(emailAddress ? { emailAddress } : {}) };
+    },
+  };
 }

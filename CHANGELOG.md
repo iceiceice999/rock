@@ -1,4 +1,5 @@
 ## 2026-12-12
+- Noah SNS の task 235 H を [PR #308](https://github.com/iceiceice999/rock/pull/308) に実装した。Slack の生本文署名・challenge・event id/thread、OAuth の installer/bot ID の分離と選択チャンネル制約、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard・HTML本文抽出と Gmail send-only を追加し、準備画面・手順書・合成 H アダプタ試験 71 件を保存した。対象試験、`npm run lint:product`、H 対象の型検査、390px/1280px の合成画面確認は成功。実アカウント/DNS/Gmail 同意・転送確認・本番 D1・Sites・外部送信は未実施で、転送確認メールの固定差出人は公式資料で未確認。
 - Akira の並行承認の試験で、合成アカウント ID と公開役名を分け、競合の勝者に関係なく ID が応答に含まれないことを確認した（PR #310）。
 
 ## 2026-12-11

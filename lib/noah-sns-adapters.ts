@@ -1,13 +1,17 @@
 /**
  * つなぎ役の一覧（task 231）。task 235・236 は、ここに 1 行足すだけでつなぎ役を増やす。
- * この票ではインスタだけを入れる。他の 7 つは、画面の札（名前・できる事・待っている物）だけを出す。
+ * task 235 は Slack・LINE・メールまで、鍵を持たない環境でも fail-closed
+ * の準備札を出せる形で追加する。外部送信は本体の Broker を通る。
  */
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsProvider } from './noah-sns-core.ts';
 import { NOAH_SNS_PROVIDERS } from './noah-sns-core.ts';
 import { instagramAdapter } from './noah-sns-instagram.ts';
+import { slackAdapter } from './noah-sns-slack.ts';
+import { lineAdapter } from './noah-sns-line.ts';
+import { mailAdapter } from './noah-sns-mail.ts';
 
 export function noahSnsAdapters(): Partial<Record<NoahSnsProvider, NoahSnsAdapter>> {
-  return { instagram: instagramAdapter };
+  return { instagram: instagramAdapter, slack: slackAdapter, line: lineAdapter, mail: mailAdapter };
 }
 
 /** 画面の札。label は他社の名前（ロゴの画像は置かない）。can はできる事の 1 行。waiting は「準備中」を押した時の 1〜2 行。 */
@@ -17,9 +21,9 @@ export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: strin
   x: { label: 'X', can: '自分の投稿への返信・@・DM に返す', waiting: 'X の開発者の鍵と、従量の料金の確かめを待っています。' },
   youtube: { label: 'YouTube', can: '自分の動画のコメントに返す', waiting: 'Google の同意の画面の審査と、1 日の枠の申請を待っています。' },
   tiktok: { label: 'TikTok', can: 'コメントに公開で返す（パートナーのみ）', waiting: 'TikTok のパートナーの承認を待っています。' },
-  line: { label: 'LINE', can: '公式アカウントへのメッセージに返す', waiting: 'LINE のつなぎ役を作っています（利用者の鍵で動きます）。' },
-  mail: { label: 'メール', can: '届いたメールに返す（送り主を確かめたメールだけ）', waiting: 'Google の同意の画面の確認と、受け取り用のアドレスを待っています。' },
-  slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack のアプリを、運営が作るのを待っています。' },
+  line: { label: 'LINE', can: '公式アカウントへのメッセージに返す', waiting: 'LINE Developers で公式アカウントの秘密とトークンを用意します。管理画面の応答メッセージはオフにしてください。' },
+  mail: { label: 'メール', can: '届いたメールに返す（送り主を確かめたメールだけ）', waiting: '受け取り用ドメインの設定を待っています。DMARC が Cloudflare で合格したメールだけ自動返信します。' },
+  slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack アプリの鍵・署名用の秘密・管理者の許可を用意します。返信はアプリ名で行います。' },
 };
 
 export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean };
