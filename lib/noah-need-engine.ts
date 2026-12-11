@@ -9,7 +9,9 @@
  * cardVectors が無い時は、言葉の重なりの照合で合い方を出す（モデルを読み込めない端末のため）。
  */
 
+import { eveNeedReplayFit, type EveReplay } from './eve-need-replay.ts';
 import { eveNeedCoarse, eveNeedSpec, type EveNeedCoarseFrame, type EveNeedSpec } from './eve-need-spec.ts';
+import type { NoahCardRole } from './noah-need-concepts.ts';
 import { evePainTerms } from './eve-pain-intake.ts';
 import type { NoahNeedEmbedder } from './noah-need-embed.ts';
 import { NOAH_RECURRENCE_LABEL, noahNeedFrameEligible, noahNeedFrames, type NoahNeedFrame } from './noah-need-frame.ts';
@@ -42,6 +44,10 @@ export type NoahNeedGapOffer = {
   sensitive: boolean;
   /** 本人の画面で見せる設計図の下書き（端末の中だけ。送るのは本人が押した 1 文と粗い欄と負の印だけ）。 */
   spec: EveNeedSpec;
+  /** 道に足りない役割（Eve が作る段）。頼む時に一緒に送る（負の周期表が、作る順を決めるのに数える）。 */
+  missing: NoahCardRole[];
+  /** 設計図を本人の過去に当てた結果（端末の中だけ）。spec のきっかけは、当てた後の物。 */
+  replay: EveReplay;
 };
 
 export type NoahNeedEngineResult = {
@@ -91,7 +97,9 @@ export async function noahNeedRun(input: NoahNeedEngineInput): Promise<NoahNeedE
     // 下書きの 1 文は、本人が話した・調べた言葉があればその一番新しい物。無ければ（買った記録や明細だけの流れ）、流れの 1 文。
     const spoken = own.find((event) => ['told', 'searched'].includes(NOAH_NEED_SOURCE_INFO[event.source].voice));
     const example = (spoken ? spoken.text : `${own[0].text}（${frame.recurrence.period ? `${NOAH_RECURRENCE_LABEL[frame.recurrence.period]}の事` : '最近の事'}）`).slice(0, 200);
-    gaps.push({ frameId: frame.id, signature, example, coarse, sensitive: frame.sensitive, spec: eveNeedSpec({ mode: 'personal', coarse, signature, brief: example, steps: route.steps }) });
+    // 設計図を、本人の過去に当てて合わせる（いつ動くかを、過去の負が起きた時から決める）。
+    const fitted = eveNeedReplayFit(eveNeedSpec({ mode: 'personal', coarse, signature, brief: example, steps: route.steps }), frame, events, { now, tzOffsetMinutes: input.tzOffsetMinutes });
+    gaps.push({ frameId: frame.id, signature, example, coarse, sensitive: frame.sensitive, spec: fitted.spec, missing: route.steps.filter((step) => step.build).map((step) => step.role), replay: fitted.replay });
   }
   return { frames, routes, feed, gaps };
 }
