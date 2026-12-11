@@ -30,14 +30,14 @@
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
 | U2 | Eve と端末の接続 | 済み | [#307](https://github.com/iceiceice999/rock/pull/307) · main merge `5a9ee639489de4521002e53c12e02375564bee81` · source head `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e` | 作業票194の A〜D、focused 30、verify `48848193730` と CodeQL/SPIDER/public fixtures は成功。署名付き実機受入と dispatch UI は §D.15 外なので試験対象外。本番 D1・実機・署名・dispatch は未実施 |
-| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。報告はまだ main に入れておらず、Z と残りの本番受入は未完了 |
-| Z | 本番適用・公開・受入 | 一部 | [#316](https://github.com/iceiceice999/rock/pull/316) · main merge `89e97e77c9167992d090028f653b4585e9ff45c1` · source `b270c47eb942e4415a610e9d8eda44c68935df53` · tree `100b513bf53339e8dd6e18ea8aba85229f69501d` | PR verify `48852182996`、CodeQL/SPIDER、route unit 8/8、canonical redirect、入出力試験は成功。公式 HTTP measurement `48851689002`（source `e75363cd…`、9 route/8 header/27 release inputs＋11 subset、lock SHA一致）も成功。最新 main verify `48855037392`、CodeQL `48855037543`、SPIDER secrets `48855037344`、measurement `48855037487` は確認中。D1、Sites 保存/公開、`noah:prod:check`、本番受入は未実施 |
+| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R/S/U2 更新 | 履歴の台帳 §8 へ、K #305、O #304、R #312、S #313、U2 #307 の main 反映、S/U2 の検査、0072〜0080 の source/SQLite replay、P/Q の残る受入状態、T/U の容量保留を反映。最終 report PR は最新 main の全体検査と独立レビュー後に作成し、Z と残りの本番受入は未完了 |
+| Z | 本番適用・公開・受入 | 一部 | [#316](https://github.com/iceiceice999/rock/pull/316) · main merge `89e97e77c9167992d090028f653b4585e9ff45c1` | PR verify `48852182996`、CodeQL/SPIDER、route unit、canonical redirect、入出力試験、公式 HTTP measurement `48851689002` は成功。最新 main の全体ゲートは V の現在更新に記録。D1、Sites 保存/公開、`noah:prod:check`、本番受入は未実施 |
 
 ## V の現在更新（2026-12-12）
 
 最新追記：R #312 は source head `42b6a470861fb1c47b317c1958c4ab648c4f3787` を main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` として反映済み。対象 66/66、verify `48847154466`、CodeQL、SPIDER、public fixtures は全て成功し、Eve build・Jev 合否・scheduler・R2 cell-part intake・typed receipt bridge は未接続の境界として残る。
 
-P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
+P #303 と Q #306 は main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
 
 R2/provider の受入境界は、認証済み owner scope と person hash の request 記録までである。既存 verified `ownerId` を再特定する台帳、検証済み R2 cell-part intake、Noah scheduler hook、provider の実受入、Jev の合否・receipt への typed bridge は確認できていない。個人の本文・端末印・provider の生値をログや報告へ出さず、build・import・外部送信・合成 pass も行っていない。
 
@@ -49,7 +49,7 @@ Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migrat
 
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
-初回 checkpoint では A〜Q の main/PR/試験、R の最新 main 取り込み、S/U2 の未完了、T/U の容量保留、Z の公開 v393 preflight を記録した。その時点の R は対象 66/66、前 head の verify `48842043261` 成功、文書追記後の verify `48847154466` 実行中だった。R の現在状態は上の最新追記と行表を参照し、報告枝は main にはまだ入れていない。
+初回 checkpoint では A〜Q の main/PR/試験、R の最新 main 取り込み、S/U2 の未完了、T/U の容量保留、Z の公開 v393 preflight を記録した。その時点の R は対象 66/66、前 head の verify `48842043261` 成功、文書追記後の verify `48847154466` 実行中だった。報告枝の main 反映前という当時の状態は履歴として残し、現在状態は上の最新追記と行表を参照する。
 
 ## 共通の基準
 
@@ -80,7 +80,7 @@ Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migrat
 
 作業票 272 §9 の本番 D1 適用、main の Sites 保存・公開、`noah:prod:check` は未実施。Sites の認証済みのソースの開き直しで、公開中の v393 のコミット `52ca9b1c5bf533e5cf78f080f3e255bb7e72733a` を取得した。GitHub main の祖先 [`264695ffc5baaf47990a65baaace03ab5762356f`](https://github.com/iceiceice999/rock/commit/264695ffc5baaf47990a65baaace03ab5762356f) と tree `00d4ff7f5ae8f10b31b11c111b942914bc994e7a` が一致した。公開版のソースの `drizzle-main` の最後は `0071_noah_teikibin_consents.sql`。本番 D1 の適用台帳と現在の表定義は別に確認する。
 
-読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、DB overview のテーブル一覧を 50 件取得し omission=0 だった。ただしこの overview は SQL 定義・migration journal/台帳の網羅的な証拠ではない。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなく、認証済み Wrangler は使っていない。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
+読み取りの事前確認では、Sites は `https://avoado.si` の owner で接続でき、DB overview のテーブル一覧を 50 件取得し omission=0 だった。ただしこの overview は SQL 定義・migration journal/台帳の網羅的な証拠ではない。Sites の接続で SQL 定義と移行台帳を読む手段は未確認。Mac の `wrangler whoami` に認証済みセッションはなく、認証済み Wrangler は使っていない。匿名の v393 読み取り preflight は `/noah` が 200、`/noah/inbox`・`/noah/clips`・`/noah/sns`・`/noah/engineering/table` が 404 だった（公開後の受入ではなく、読み取りだけの確認）。手順 Z では、適用前後の定義を照合できる実行経路を確認する。
 
 過去の個別 checkpoint（0072〜0077、0078、0079）は、当時の担当・追加定義数を示す履歴として必要な範囲だけ残し、現在の判定は上記の 0072〜0080 canonical replay を使う。
 

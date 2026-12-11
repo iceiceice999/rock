@@ -146,7 +146,7 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 - E #301、G #296、L #302、M #297、N #299、O #304、P #303、Q #306 は表の記録どおり main に反映済み。Q は Jev の独立した型例題と本人の実行契約が未接続、P/O は実機や本人の Chrome の受入が未実施であり、完了へ昇格していない。I #314、J #315 も main に反映済みだが、TikTok 資格確認や外部 SNS の実アカウント操作はしていない。
 - K #305 は main `799bf9f52b37c9f373b865c645079e43eafd53a0`。0078 はローカルの空 SQLite replay のみで、本番 D1 には未適用。`credential_sha256` は物理端末の本人境界をまたぐ権威ではないため、端末の同一性は未知としている。
 - R #312 は一部。main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac`、source head `42b6a470861fb1c47b317c1958c4ab648c4f3787`、targeted 66/66、verify `48847154466`、CodeQL/SPIDER/public fixtures 全成功。15 入口の opt-in、保存、worker、5×19 表、owner scope request までで、schedule→Eve build→Jev→offer、実モデル Worker 計測、R2 cell intake は未接続である。
-- P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
+- P #303 と Q #306 は main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
 - S #313 は一部。main merge `13852eb07e8783108cd01a51c09795073cd6b1b0`（source `6412fb734b35a7ff0b245999629fdc610d9b5348`、focused 36/36、verify `48849664812` と全 gates）。公式 X 購読、backfill の source 信頼時刻、L1 ingest、無料 Work acceptance、model runner は未接続で、X の月額・通知単価は断定しない。
 - U2 #307 は済み。main merge `5a9ee639489de4521002e53c12e02375564bee81`（source `9e1bcb5e15d7840e0c6cac00995ca6146ca0317e`、focused 30、verify `48848193730` と全 gates）で task 194 A〜D の実装範囲を満たす。署名実機・dispatch UI は §D.15 外、本番 D1・実機・署名・dispatch は未実施。T/U は指定モデルの容量不足（約 4.1 GB / 6.2 GB）で実施しなかった。
 - U2 後の actual main verify `48852291532` は node:test 7,593 件中 7,585 成功・0 失敗・8 skip。本体の全体検査結果として採用する。
