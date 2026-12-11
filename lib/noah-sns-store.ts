@@ -1,0 +1,316 @@
+/**
+ * SNS の拡張の保存（task 231 の手順 3）。表は drizzle/0076_noah_sns.sql。
+ * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は 503 setup-required を返す。例外を外に出さない。
+ * ルールと承認の更新は revision を比べる（違えば 409）。トークンの暗号の中身は、ここで開かない（本体が開く）。
+ */
+import { NoahAgentError } from './noah-agent-upload.ts';
+import type { NoahSnsAccount, NoahSnsApproval, NoahSnsProvider, NoahSnsRule, NoahSnsRuleSpec, NoahSnsRuleState, NoahSnsEventKind } from './noah-sns-core.ts';
+
+export class NoahSnsUnavailable extends NoahAgentError {
+  code = 'setup-required';
+  constructor() { super('SNS の自動の返事は準備中です。', 503); }
+}
+const missing = (error: unknown) => error instanceof Error && /no such table: noah_sns_/u.test(error.message);
+async function read<T>(work: () => Promise<T>, empty: T): Promise<T> {
+  try { return await work(); } catch (error) { if (missing(error)) return empty; throw error; }
+}
+async function write<T>(work: () => Promise<T>): Promise<T> {
+  try { return await work(); } catch (error) { if (missing(error)) throw new NoahSnsUnavailable(); throw error; }
+}
+
+export type NoahSnsEventStatus = 'received' | 'no_account' | 'no_rule' | 'skipped' | 'sending' | 'sent' | 'inbox' | 'notified' | 'failed';
+/** 記録の 1 件。受け取った文（他の人の本文）は持たない。 */
+export type NoahSnsEventRecord = {
+  id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; eventKey: string; kind: NoahSnsEventKind;
+  actorId: string; targetRef: string; occurredAt: number; receivedAt: number; processedAt: number | null; ruleId: string | null;
+  status: NoahSnsEventStatus; skipReason: string | null; sentReplyText: string | null; sentDmText: string | null;
+  replyExternalId: string | null; dmExternalId: string | null; inboxRef: string | null; errorCode: string | null;
+};
+export type NoahSnsAccountRow = NoahSnsAccount & { tokenCipher: string | null };
+type Row = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const num = (v: unknown) => (typeof v === 'number' ? v : v === null || v === undefined ? null : Number(v));
+const json = <T>(v: unknown, fallback: T): T => { try { return typeof v === 'string' ? JSON.parse(v) as T : fallback; } catch { return fallback; } };
+
+function accountOf(row: Row): NoahSnsAccountRow {
+  return {
+    ownerId: str(row.owner_id), provider: str(row.provider) as NoahSnsProvider, accountId: str(row.account_id), username: str(row.username),
+    status: str(row.status) as NoahSnsAccount['status'], sending: str(row.sending) === 'off' ? 'off' : 'on', selfTest: Number(row.self_test) === 1,
+    scopes: json<string[]>(row.scopes, []), consentVersion: str(row.consent_version), tokenExpiresAt: num(row.token_expires_at),
+    lastPollAt: num(row.last_poll_at), errorCode: (row.error_code as string | null) ?? null, createdAt: Number(row.created_at), revision: Number(row.revision),
+    tokenCipher: (row.token_cipher as string | null) ?? null,
+  };
+}
+function ruleOf(row: Row): NoahSnsRule {
+  return {
+    id: str(row.id), ownerId: str(row.owner_id), provider: str(row.provider) as NoahSnsProvider, accountId: str(row.account_id),
+    spec: json<NoahSnsRuleSpec>(row.spec_json, null as unknown as NoahSnsRuleSpec), state: str(row.state) as NoahSnsRuleState,
+    pauseReason: (row.pause_reason as string | null) ?? null, snapshotSha256: str(row.snapshot_sha256),
+    approval: json<NoahSnsApproval | null>(row.approval_json, null), sentCount: Number(row.sent_count), createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at), revision: Number(row.revision),
+  };
+}
+function eventOf(row: Row): NoahSnsEventRecord {
+  return {
+    id: str(row.id), ownerId: str(row.owner_id), provider: str(row.provider) as NoahSnsProvider, accountId: str(row.account_id), eventKey: str(row.event_key),
+    kind: str(row.kind) as NoahSnsEventKind, actorId: str(row.actor_id), targetRef: str(row.target_ref), occurredAt: Number(row.occurred_at),
+    receivedAt: Number(row.received_at), processedAt: num(row.processed_at), ruleId: (row.rule_id as string | null) ?? null,
+    status: str(row.status) as NoahSnsEventStatus, skipReason: (row.skip_reason as string | null) ?? null,
+    sentReplyText: (row.sent_reply_text as string | null) ?? null, sentDmText: (row.sent_dm_text as string | null) ?? null,
+    replyExternalId: (row.reply_external_id as string | null) ?? null, dmExternalId: (row.dm_external_id as string | null) ?? null,
+    inboxRef: (row.inbox_ref as string | null) ?? null, errorCode: (row.error_code as string | null) ?? null,
+  };
+}
+const EVENT_COLUMNS = 'id, owner_id, provider, account_id, event_key, kind, actor_id, target_ref, occurred_at, received_at, processed_at, rule_id, status, skip_reason, sent_reply_text, sent_dm_text, reply_external_id, dm_external_id, inbox_ref, error_code';
+const ACCOUNT_COLUMNS = 'owner_id, provider, account_id, username, token_cipher, token_expires_at, scopes, consent_version, status, sending, self_test, last_poll_at, error_code, created_at, revision';
+const RULE_COLUMNS = 'id, owner_id, provider, account_id, spec_json, state, pause_reason, snapshot_sha256, approval_json, sent_count, created_at, updated_at, revision';
+const conflict = () => new NoahAgentError('他の所で変わりました。読み直してから、もう一度してください。', 409);
+const all = async (statement: D1PreparedStatement) => ((await statement.all<Row>()).results ?? []) as Row[];
+
+/** 本体が使う保存の形（試験では偽物に替えられる）。 */
+export type NoahSnsStore = ReturnType<typeof createNoahSnsStore>;
+export function createNoahSnsStore(deps: { db: D1Database | null | undefined; now?: () => number }) {
+  const clock = deps.now ?? Date.now;
+  const db = () => { if (!deps.db) throw new NoahSnsUnavailable(); return deps.db; };
+  const readDb = () => deps.db ?? null;
+  const api = {
+    /** 表と D1 があるか（無ければ画面は「準備中」）。 */
+    async available(): Promise<boolean> {
+      const d = readDb();
+      if (!d) return false;
+      return read(async () => { await d.prepare('SELECT 1 FROM noah_sns_rules LIMIT 1').first(); await d.prepare('SELECT 1 FROM noah_sns_accounts LIMIT 1').first(); await d.prepare('SELECT 1 FROM noah_sns_events LIMIT 1').first(); return true; }, false);
+    },
+    // ---------------- アカウント ----------------
+    async listAccounts(ownerId: string): Promise<NoahSnsAccountRow[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE owner_id = ? AND status <> 'revoked' ORDER BY created_at`).bind(ownerId))).map(accountOf), []);
+    },
+    async account(ownerId: string, provider: string, accountId: string): Promise<NoahSnsAccountRow | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE owner_id = ? AND provider = ? AND account_id = ?`).bind(ownerId, provider, accountId).first<Row>(); return row ? accountOf(row) : null; }, null);
+    },
+    /** 知らせの持ち主を引く（外していない物だけ）。 */
+    async accountByExternal(provider: string, accountId: string): Promise<NoahSnsAccountRow | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE provider = ? AND account_id = ? AND status <> 'revoked'`).bind(provider, accountId).first<Row>(); return row ? accountOf(row) : null; }, null);
+    },
+    /** つなぐ（同じ本人の同じアカウントは上書き。別の本人がつないでいるアカウントは 409）。 */
+    async connectAccount(input: { ownerId: string; provider: NoahSnsProvider; accountId: string; username: string; tokenCipher: string; tokenExpiresAt: number | null; scopes: string[]; consentVersion: string }): Promise<NoahSnsAccountRow> {
+      return write(async () => {
+        const d = db(), now = clock();
+        const other = await d.prepare(`SELECT owner_id FROM noah_sns_accounts WHERE provider = ? AND account_id = ? AND status <> 'revoked' AND owner_id <> ?`).bind(input.provider, input.accountId, input.ownerId).first<Row>();
+        if (other) throw new NoahAgentError('このアカウントは、別の Noah の利用者がつないでいます。', 409);
+        await d.prepare(`INSERT INTO noah_sns_accounts (owner_id, provider, account_id, username, token_cipher, token_expires_at, scopes, consent_version, status, sending, self_test, last_poll_at, error_code, created_at, revision)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', 'on', 0, NULL, NULL, ?, 1)
+          ON CONFLICT(owner_id, provider, account_id) DO UPDATE SET username = excluded.username, token_cipher = excluded.token_cipher, token_expires_at = excluded.token_expires_at,
+            scopes = excluded.scopes, consent_version = excluded.consent_version, status = 'active', error_code = NULL, revision = noah_sns_accounts.revision + 1`)
+          .bind(input.ownerId, input.provider, input.accountId, input.username.slice(0, 120), input.tokenCipher, input.tokenExpiresAt, JSON.stringify(input.scopes.slice(0, 20)), input.consentVersion, now).run();
+        const row = await d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts WHERE owner_id = ? AND provider = ? AND account_id = ?`).bind(input.ownerId, input.provider, input.accountId).first<Row>();
+        return accountOf(row!);
+      });
+    },
+    /** 送るかどうか・自分で試す・状態・失敗の符号・最後に読みに行った時刻。revision を渡した時は比べる。 */
+    async updateAccount(ownerId: string, provider: string, accountId: string, patch: { sending?: 'on' | 'off'; selfTest?: boolean; status?: 'active' | 'error'; errorCode?: string | null; lastPollAt?: number }, revision?: number): Promise<boolean> {
+      return write(async () => {
+        const sets: string[] = [], args: unknown[] = [];
+        if (patch.sending) { sets.push('sending = ?'); args.push(patch.sending); }
+        if (patch.selfTest !== undefined) { sets.push('self_test = ?'); args.push(patch.selfTest ? 1 : 0); }
+        if (patch.status) { sets.push('status = ?'); args.push(patch.status); }
+        if (patch.errorCode !== undefined) { sets.push('error_code = ?'); args.push(patch.errorCode ? patch.errorCode.slice(0, 60) : null); }
+        if (patch.lastPollAt !== undefined) { sets.push('last_poll_at = ?'); args.push(patch.lastPollAt); }
+        if (!sets.length) return false;
+        const touchesUser = patch.sending !== undefined || patch.selfTest !== undefined;
+        if (touchesUser) sets.push('revision = revision + 1');
+        const result = await db().prepare(`UPDATE noah_sns_accounts SET ${sets.join(', ')} WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'${revision ? ' AND revision = ?' : ''}`)
+          .bind(...args, ownerId, provider, accountId, ...(revision ? [revision] : [])).run();
+        if (revision && !result.meta.changes) throw conflict();
+        return result.meta.changes > 0;
+      });
+    },
+    /** 全部を止める（本人のすべてのアカウントの送信を止める）。また動かす時は on。 */
+    async setSendingAll(ownerId: string, sending: 'on' | 'off'): Promise<number> {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET sending = ?, revision = revision + 1 WHERE owner_id = ? AND status <> 'revoked' AND sending <> ?`).bind(sending, ownerId, sending).run()).meta.changes);
+    },
+    /** 外す: トークンを消し、そのアカウントのルールを全部 stopped にする（承認も消す）。 */
+    async disconnect(ownerId: string, provider: string, accountId: string): Promise<boolean> {
+      return write(async () => {
+        const d = db(), now = clock();
+        const [account] = await d.batch([
+          d.prepare(`UPDATE noah_sns_accounts SET status = 'revoked', token_cipher = NULL, token_expires_at = NULL, sending = 'off', revision = revision + 1 WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(ownerId, provider, accountId),
+          d.prepare(`UPDATE noah_sns_rules SET state = 'stopped', approval_json = NULL, pause_reason = 'disconnected', updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND provider = ? AND account_id = ? AND state <> 'stopped'`).bind(now, ownerId, provider, accountId),
+        ]);
+        return (account?.meta?.changes ?? 0) > 0;
+      });
+    },
+    /** トークンの暗号を入れ替える（更新した時）。 */
+    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null) {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId).run()).meta.changes > 0);
+    },
+    /** 読みに行く物: 動いていて、送信を止めていない、コメントのきっかけの承認済みのルールがあるアカウント。 */
+    async accountsToPoll(provider: string, lastPollBefore: number, limit = 10): Promise<NoahSnsAccountRow[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${ACCOUNT_COLUMNS.split(', ').map((c) => `a.${c}`).join(', ')} FROM noah_sns_accounts a
+        WHERE a.provider = ? AND a.status = 'active' AND a.sending = 'on' AND (a.last_poll_at IS NULL OR a.last_poll_at <= ?)
+          AND EXISTS (SELECT 1 FROM noah_sns_rules r WHERE r.owner_id = a.owner_id AND r.provider = a.provider AND r.account_id = a.account_id AND r.state = 'approved' AND r.spec_json LIKE '%"comment"%')
+        ORDER BY a.last_poll_at IS NOT NULL, a.last_poll_at LIMIT ?`).bind(provider, lastPollBefore, limit))).map(accountOf), []);
+    },
+    // ---------------- ルール ----------------
+    async listRules(ownerId: string): Promise<NoahSnsRule[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${RULE_COLUMNS} FROM noah_sns_rules WHERE owner_id = ? ORDER BY created_at, id`).bind(ownerId))).map(ruleOf), []);
+    },
+    async rule(ownerId: string, id: string): Promise<NoahSnsRule | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const row = await d.prepare(`SELECT ${RULE_COLUMNS} FROM noah_sns_rules WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>(); return row ? ruleOf(row) : null; }, null);
+    },
+    /** そのアカウントの承認済みのルール（作った順）。 */
+    async approvedRules(ownerId: string, provider: string, accountId: string): Promise<NoahSnsRule[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${RULE_COLUMNS} FROM noah_sns_rules WHERE owner_id = ? AND provider = ? AND account_id = ? AND state = 'approved' ORDER BY created_at, id`).bind(ownerId, provider, accountId))).map(ruleOf), []);
+    },
+    async createRule(input: { id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; snapshotSha256: string }): Promise<NoahSnsRule> {
+      return write(async () => {
+        const now = clock(), d = db();
+        const count = await d.prepare('SELECT count(*) AS total FROM noah_sns_rules WHERE owner_id = ?').bind(input.ownerId).first<{ total: number }>();
+        if ((count?.total ?? 0) >= 50) throw new NoahAgentError('ルールは 50 個までです。使わないルールを消してください。', 409);
+        await d.prepare(`INSERT INTO noah_sns_rules (${RULE_COLUMNS}) VALUES (?, ?, ?, ?, ?, 'draft', NULL, ?, NULL, 0, ?, ?, 1)`)
+          .bind(input.id, input.ownerId, input.provider, input.accountId, JSON.stringify(input.spec), input.snapshotSha256, now, now).run();
+        return (await api.rule(input.ownerId, input.id))!;
+      });
+    },
+    /** 直す: 下書きに戻り、承認が消える。 */
+    async editRule(ownerId: string, id: string, revision: number, input: { provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; snapshotSha256: string }): Promise<NoahSnsRule> {
+      return write(async () => {
+        const result = await db().prepare(`UPDATE noah_sns_rules SET provider = ?, account_id = ?, spec_json = ?, snapshot_sha256 = ?, state = 'draft', approval_json = NULL, pause_reason = NULL, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ?`)
+          .bind(input.provider, input.accountId, JSON.stringify(input.spec), input.snapshotSha256, clock(), ownerId, id, revision).run();
+        if (!result.meta.changes) throw conflict();
+        return (await api.rule(ownerId, id))!;
+      });
+    },
+    /** 状態と承認を変える（approve・pause・resume・stop・renew）。 */
+    async setRuleState(ownerId: string, id: string, revision: number, patch: { state: NoahSnsRuleState; approval?: NoahSnsApproval | null; pauseReason?: string | null }): Promise<NoahSnsRule> {
+      return write(async () => {
+        const sets = ['state = ?', 'updated_at = ?', 'revision = revision + 1'], args: unknown[] = [patch.state, clock()];
+        if (patch.approval !== undefined) { sets.push('approval_json = ?'); args.push(patch.approval ? JSON.stringify(patch.approval) : null); }
+        if (patch.pauseReason !== undefined) { sets.push('pause_reason = ?'); args.push(patch.pauseReason); }
+        const result = await db().prepare(`UPDATE noah_sns_rules SET ${sets.join(', ')} WHERE owner_id = ? AND id = ? AND revision = ?`).bind(...args, ownerId, id, revision).run();
+        if (!result.meta.changes) throw conflict();
+        return (await api.rule(ownerId, id))!;
+      });
+    },
+    async deleteRule(ownerId: string, id: string, revision: number): Promise<void> {
+      return write(async () => {
+        const result = await db().prepare('DELETE FROM noah_sns_rules WHERE owner_id = ? AND id = ? AND revision = ?').bind(ownerId, id, revision).run();
+        if (!result.meta.changes) throw conflict();
+      });
+    },
+    /** 本体が止める（同じ失敗が続いた・期限が過ぎた）。本人の revision を比べず、今の状態が approved の時だけ変える。 */
+    async systemSetRule(id: string, state: 'paused' | 'expired', reason: string): Promise<boolean> {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_rules SET state = ?, pause_reason = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND state = 'approved'`).bind(state, reason.slice(0, 80), clock(), id).run()).meta.changes > 0);
+    },
+    async bumpSent(id: string): Promise<void> {
+      await write(async () => db().prepare('UPDATE noah_sns_rules SET sent_count = sent_count + 1 WHERE id = ?').bind(id).run());
+    },
+    // ---------------- 出来事 ----------------
+    /** 入れる。(provider, event_key) がもうあれば false（そこで終わる）。 */
+    async insertEvent(input: { id: string; ownerId: string; provider: NoahSnsProvider; accountId: string; eventKey: string; kind: NoahSnsEventKind; actorId: string; targetRef: string; occurredAt: number; pendingCipher: string }): Promise<boolean> {
+      return write(async () => (await db().prepare(`INSERT INTO noah_sns_events (id, owner_id, provider, account_id, event_key, kind, actor_id, target_ref, occurred_at, received_at, status, pending_cipher)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?) ON CONFLICT(provider, event_key) DO NOTHING`)
+        .bind(input.id, input.ownerId, input.provider, input.accountId, input.eventKey.slice(0, 300), input.kind, input.actorId.slice(0, 200), input.targetRef.slice(0, 300), input.occurredAt, clock(), input.pendingCipher).run()).meta.changes > 0);
+    },
+    /** 処理を取る（取れた 1 つだけが送る。5 分たっても終わらない取り方は、取り直せる）。 */
+    async claimEvent(id: string): Promise<{ record: NoahSnsEventRecord; pendingCipher: string | null } | null> {
+      return write(async () => {
+        const now = clock();
+        const result = await db().prepare(`UPDATE noah_sns_events SET claimed_at = ? WHERE id = ? AND status = 'received' AND (claimed_at IS NULL OR claimed_at <= ?)`).bind(now, id, now - 5 * 60_000).run();
+        if (!result.meta.changes) return null;
+        const row = await db().prepare(`SELECT ${EVENT_COLUMNS}, pending_cipher FROM noah_sns_events WHERE id = ?`).bind(id).first<Row>();
+        return row ? { record: eventOf(row), pendingCipher: (row.pending_cipher as string | null) ?? null } : null;
+      });
+    },
+    /**
+     * 送る所の印を書く（送る前）。processed_at は、そのルールの今までの印より必ず大きい値にする（D1 は 1 文ずつ順に動くので、印の順が決まる）。
+     * 印を書いた後に earlierSends で数えるので、ほぼ同時の 2 つの出来事は、後に印を書いた方が必ず先の印を見る。
+     */
+    async markSending(id: string, ruleId: string): Promise<{ mark: number } | null> {
+      return write(async () => {
+        const now = clock();
+        const result = await db().prepare(`UPDATE noah_sns_events SET status = 'sending', rule_id = ?, pending_cipher = NULL,
+            processed_at = max(?, (SELECT coalesce(max(e.processed_at), 0) + 1 FROM noah_sns_events e WHERE e.rule_id = ? AND e.status IN ('sending', 'sent')))
+          WHERE id = ? AND status = 'received'`).bind(ruleId, now, ruleId, id).run();
+        if (!result.meta.changes) return null;
+        const row = await db().prepare('SELECT processed_at FROM noah_sns_events WHERE id = ?').bind(id).first<Row>();
+        return { mark: Number(row?.processed_at) };
+      });
+    },
+    /** 自分より先の印（sending・sent）の数。同じ人は actorId と since（間隔の始まり）、1 日の上限は since（日の始まり）で数える。 */
+    async earlierSends(input: { ruleId: string; id: string; mark: number; since: number; actorId?: string }): Promise<number> {
+      return write(async () => Number((await db().prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND id <> ? AND status IN ('sending', 'sent')
+          AND processed_at >= ? AND (processed_at < ? OR (processed_at = ? AND id < ?))${input.actorId !== undefined ? ' AND actor_id = ?' : ''}`)
+        .bind(input.ruleId, input.id, input.since, input.mark, input.mark, input.id, ...(input.actorId !== undefined ? [input.actorId] : [])).first<{ total: number }>())?.total ?? 0));
+    },
+    /** sending のまま止まった行（10 分）を failed（stuck）にする。 */
+    async failStuck(markedBefore: number): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => (await d.prepare(`UPDATE noah_sns_events SET status = 'failed', error_code = 'stuck' WHERE status = 'sending' AND processed_at <= ?`).bind(markedBefore).run()).meta.changes, 0);
+    },
+    /** 終える（pending_cipher を消す）。送る所の印を書いた行は、印の順（processed_at）を変えない。 */
+    async finishEvent(id: string, patch: { status: Exclude<NoahSnsEventStatus, 'received' | 'sending'>; ruleId?: string | null; skipReason?: string | null; sentReplyText?: string | null; sentDmText?: string | null; replyExternalId?: string | null; dmExternalId?: string | null; inboxRef?: string | null; errorCode?: string | null }): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_sns_events SET status = ?, processed_at = CASE WHEN status = 'sending' THEN processed_at ELSE ? END, rule_id = ?, skip_reason = ?, sent_reply_text = ?, sent_dm_text = ?, reply_external_id = ?, dm_external_id = ?, inbox_ref = ?, error_code = ?, pending_cipher = NULL WHERE id = ? AND status IN ('received', 'sending')`)
+        .bind(patch.status, clock(), patch.ruleId ?? null, patch.skipReason?.slice(0, 40) ?? null, patch.sentReplyText ?? null, patch.sentDmText ?? null, patch.replyExternalId?.slice(0, 200) ?? null, patch.dmExternalId?.slice(0, 200) ?? null, patch.inboxRef?.slice(0, 200) ?? null, patch.errorCode?.slice(0, 60) ?? null, id).run());
+    },
+    async dueEvents(receivedBefore: number, limit: number): Promise<string[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT id FROM noah_sns_events WHERE status = 'received' AND received_at <= ? ORDER BY received_at LIMIT ?`).bind(receivedBefore, limit))).map((row) => str(row.id)), []);
+    },
+    /** 24 時間たった、処理の前の出来事の本文を消す（その出来事は「飛ばした（期限）」にする）。 */
+    async purgePending(receivedBefore: number): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => (await d.prepare(`UPDATE noah_sns_events SET status = 'skipped', skip_reason = 'expired', processed_at = ?, pending_cipher = NULL WHERE status = 'received' AND received_at <= ?`).bind(clock(), receivedBefore).run()).meta.changes, 0);
+    },
+    async sentSince(ruleId: string, since: number): Promise<number> {
+      const d = readDb(); if (!d) return 0;
+      return read(async () => Number((await d.prepare(`SELECT count(*) AS total FROM noah_sns_events WHERE rule_id = ? AND status = 'sent' AND processed_at >= ?`).bind(ruleId, since).first<{ total: number }>())?.total ?? 0), 0);
+    },
+    async lastSentToActor(ruleId: string, actorId: string): Promise<number | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => num((await d.prepare(`SELECT max(processed_at) AS at FROM noah_sns_events WHERE rule_id = ? AND actor_id = ? AND status = 'sent'`).bind(ruleId, actorId).first<Row>())?.at ?? null), null);
+    },
+    /** そのルールの、最後の送信の結果（送れた・失敗した）を新しい順に。 */
+    async recentOutcomes(ruleId: string, limit: number): Promise<{ status: NoahSnsEventStatus; errorCode: string | null }[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT status, error_code FROM noah_sns_events WHERE rule_id = ? AND status IN ('sent', 'failed') ORDER BY processed_at DESC, id DESC LIMIT ?`).bind(ruleId, limit))).map((row) => ({ status: str(row.status) as NoahSnsEventStatus, errorCode: (row.error_code as string | null) ?? null })), []);
+    },
+    async listEvents(ownerId: string, limit = 50, before?: number): Promise<NoahSnsEventRecord[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_sns_events WHERE owner_id = ?${before ? ' AND received_at < ?' : ''} ORDER BY received_at DESC, id DESC LIMIT ?`).bind(ownerId, ...(before ? [before] : []), Math.min(Math.max(limit, 1), 100)))).map(eventOf), []);
+    },
+    async event(ownerId: string, id: string): Promise<NoahSnsEventRecord | null> {
+      const d = readDb(); if (!d) return null;
+      return read(async () => { const row = await d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_sns_events WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>(); return row ? eventOf(row) : null; }, null);
+    },
+    /** 今日（日本の日付）送った数（ルールごと）。画面の一覧に出す。 */
+    async sentTodayByRule(ownerId: string, since: number): Promise<Record<string, number>> {
+      const d = readDb(); if (!d) return {};
+      return read(async () => Object.fromEntries((await all(d.prepare(`SELECT rule_id, count(*) AS total FROM noah_sns_events WHERE owner_id = ? AND status = 'sent' AND processed_at >= ? AND rule_id IS NOT NULL GROUP BY rule_id`).bind(ownerId, since))).map((row) => [str(row.rule_id), Number(row.total)])), {});
+    },
+    // ---------------- モデルの枠 ----------------
+    async modelCalls(day: string, ownerId: string): Promise<{ mine: number; total: number }> {
+      const d = readDb(); if (!d) return { mine: 0, total: 0 };
+      return read(async () => {
+        const row = await d.prepare(`SELECT coalesce(sum(calls), 0) AS total, coalesce(sum(CASE WHEN owner_id = ? THEN calls ELSE 0 END), 0) AS mine FROM noah_sns_model_usage WHERE day = ?`).bind(ownerId, day).first<Row>();
+        return { mine: Number(row?.mine ?? 0), total: Number(row?.total ?? 0) };
+      }, { mine: 0, total: 0 });
+    },
+    async bumpModel(day: string, ownerId: string): Promise<void> {
+      await write(async () => db().prepare(`INSERT INTO noah_sns_model_usage (day, owner_id, calls) VALUES (?, ?, 1) ON CONFLICT(day, owner_id) DO UPDATE SET calls = calls + 1`).bind(day, ownerId).run());
+    },
+  };
+  return api;
+}
+
+/** 日本の日付（YYYY-MM-DD）と、その日の始まり（ミリ秒）。 */
+export function noahSnsTokyoDay(ms: number): { day: string; start: number } {
+  const shifted = ms + 9 * 3_600_000, startShifted = shifted - (((shifted % 86_400_000) + 86_400_000) % 86_400_000);
+  return { day: new Date(startShifted).toISOString().slice(0, 10), start: startShifted - 9 * 3_600_000 };
+}

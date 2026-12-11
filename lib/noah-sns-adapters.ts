@@ -1,0 +1,39 @@
+/**
+ * つなぎ役の一覧（task 231）。task 235・236 は、ここに 1 行足すだけでつなぎ役を増やす。
+ * この票ではインスタだけを入れる。他の 7 つは、画面の札（名前・できる事・待っている物）だけを出す。
+ */
+import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsProvider } from './noah-sns-core.ts';
+import { NOAH_SNS_PROVIDERS } from './noah-sns-core.ts';
+import { instagramAdapter } from './noah-sns-instagram.ts';
+
+export function noahSnsAdapters(): Partial<Record<NoahSnsProvider, NoahSnsAdapter>> {
+  return { instagram: instagramAdapter };
+}
+
+/** 画面の札。label は他社の名前（ロゴの画像は置かない）。can はできる事の 1 行。waiting は「準備中」を押した時の 1〜2 行。 */
+export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: string; waiting: string; note?: string }> = {
+  instagram: { label: 'Instagram', can: 'コメントに返す・コメントした人に DM・DM に返す', waiting: 'Meta のアプリの鍵を、運営が入れるのを待っています。', note: 'プロアカウントが要ります（無料で切り替えられます）。' },
+  threads: { label: 'Threads', can: '自分の投稿への返信と、@ に返す', waiting: 'Meta の審査と会社の確認を待っています。' },
+  x: { label: 'X', can: '自分の投稿への返信・@・DM に返す', waiting: 'X の開発者の鍵と、従量の料金の確かめを待っています。' },
+  youtube: { label: 'YouTube', can: '自分の動画のコメントに返す', waiting: 'Google の同意の画面の審査と、1 日の枠の申請を待っています。' },
+  tiktok: { label: 'TikTok', can: 'コメントに公開で返す（パートナーのみ）', waiting: 'TikTok のパートナーの承認を待っています。' },
+  line: { label: 'LINE', can: '公式アカウントへのメッセージに返す', waiting: 'LINE のつなぎ役を作っています（利用者の鍵で動きます）。' },
+  mail: { label: 'メール', can: '届いたメールに返す（送り主を確かめたメールだけ）', waiting: 'Google の同意の画面の確認と、受け取り用のアドレスを待っています。' },
+  slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack のアプリを、運営が作るのを待っています。' },
+};
+
+export type NoahSnsProviderView = { provider: NoahSnsProvider; label: string; can: string; status: 'ready' | 'setup' | 'coming'; note: string | null; waiting: string | null; triggers: string[]; actions: string[]; replyMaxChars: number | null; dmMaxBytes: number | null; replyAllowsLinks: boolean };
+/** 画面に出す 8 つの札の状態。鍵が無いつなぎ役は setup（準備中）。つなぎ役が無い SNS は coming（準備中）。 */
+export function noahSnsProviderViews(config: NoahSnsConfig, adapters = noahSnsAdapters()): NoahSnsProviderView[] {
+  return NOAH_SNS_PROVIDERS.map((provider) => {
+    const card = NOAH_SNS_CARDS[provider], adapter = adapters[provider];
+    if (!adapter) return { provider, label: card.label, can: card.can, status: 'coming', note: card.note ?? null, waiting: card.waiting, triggers: [], actions: [], replyMaxChars: null, dmMaxBytes: null, replyAllowsLinks: false };
+    const ready = adapter.ready(config);
+    const setupNote = adapter.setupNote?.(config) ?? null;
+    return {
+      provider, label: adapter.label, can: card.can, status: ready.ok ? 'ready' : 'setup', note: [card.note, ready.ok ? setupNote : null].filter(Boolean).join(' ') || null,
+      waiting: ready.ok ? null : setupNote ?? card.waiting, triggers: adapter.capabilities.triggers, actions: adapter.capabilities.actions,
+      replyMaxChars: adapter.capabilities.replyMaxChars, dmMaxBytes: adapter.capabilities.dmMaxBytes, replyAllowsLinks: adapter.capabilities.replyAllowsLinks,
+    };
+  });
+}
