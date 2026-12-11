@@ -1,4 +1,5 @@
 ## 2026-12-11
+- 18:17 の本人の答えを設計に入れた（PR #294）。決定の行を `docs/structure/07` に足した。公益の Agent の基金の設計書 `docs/services/noah-public-fund.md`、米国の紹介の設計書 `docs/services/noah-us-referral.md`、作業票 `codex/tasks/273-noah-detail-as-market.md` を書いた。**文書だけ。コード・試験・本番は変えていない。外への申込（団体・求人）は送っていない。**
 - Agent の詳細を「値段の見える売り場」にする案と、応援・投資・寄付のお金の流れの下書きを足した（本人の依頼 17:08・17:59。`docs/noah/drafts/agent-market-main-and-support-flow-20261211.md`）。NPO を挟む案を米国と日本の決まりで調べ、本人に決めてほしい問い 13 件を書いた。**下書き。コード・試験・本番は変えていない。**
 - Codex への指示書 `codex/tasks/272-codex-all-remaining-20261211.md` を書いた（本人の依頼 17:16「使わなかった設計書とか引き継ぎ書を全部完璧に実装して…全部codexにやらせてsol中で、luna maxに任せられるところは極力luna maxに」）。12-10〜12-11 の残り（PR #267・#288・#289、Noah の改善の段 2・3、作業票 09 続き・176・177・230・232・234・235・236・240・241・252・261 の一部・262・270・271、市場を開ける PR、「探して無い時に作る」）の順番、migration の番号の付け替え、本人に聞く予定だった問いの答え、本番の範囲を決めた。結果は `docs/history/20261211-codex-all-remaining-report.md` に Codex が書く。**コードは変えていない。**
 
