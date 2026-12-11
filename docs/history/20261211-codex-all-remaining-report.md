@@ -30,16 +30,20 @@
 | T | Eve の専門家の群れ | しなかった | — | 作業票 240。Mac の空き容量が足りない。指定の 0.5B と 1.5B の重みに約 4.1 GB が必要。実測は空き容量確保後に行う |
 | U | 冷える道の最初の試し | しなかった | — | 作業票 241。Mac の空き容量が足りない。指定の 3B の重みに約 6.2 GB が必要。実測は空き容量確保後に行う |
 | U2 | Eve と端末の接続 | 作業中 | [#307](https://github.com/iceiceice999/rock/pull/307) | 合成端末の自己紹介、同期、モデルの選択、置き場所判定。初回 CI の Akira 試験の誤検出は #310 で修正して main に反映 |
-| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305 と O #304 の main 反映、L #302 の main SHA、P/Q の open 状態、T/U の容量保留を反映。報告はまだ main に入れておらず、Z と残りの行は未完了 |
+| V | 履歴の台帳 | 一部 | [report branch](https://github.com/iceiceice999/rock/tree/codex/all-remaining-report-20261211) · K/O/R 更新 | 履歴の台帳 §8 へ初期マージを記録済み。今回の報告枝で K #305、O #304、R #312 の main 反映、L #302 の main SHA、P/Q の残る受入状態、T/U の容量保留を反映。報告はまだ main に入れておらず、S/U2/Z と残りの行は未完了 |
 | Z | 本番適用・公開・受入 | 待機 | — | 作業票 272 §9 の順で実施 |
 
 ## V の現在更新（2026-12-12）
 
 最新追記：R #312 は source head `42b6a470861fb1c47b317c1958c4ab648c4f3787` を main merge `2c296117118b5e48a77cdcaf06a0aa7152794dac` として反映済み。対象 66/66、verify `48847154466`、CodeQL、SPIDER、public fixtures は全て成功し、Eve build・Jev 合否・scheduler・R2 cell-part intake・typed receipt bridge は未接続の境界として残る。
 
+P #303 と Q #306 は PR として open ではなく main に反映済みだが、P は実機・署名・Apple の受入が未確認、Q は Jev の独立した型例題と本人の実行契約が未接続であり、実運用の完了とは記録しない。
+
+R2/provider の受入境界は、認証済み owner scope と person hash の request 記録までである。既存 verified `ownerId` を再特定する台帳、検証済み R2 cell-part intake、Noah scheduler hook、provider の実受入、Jev の合否・receipt への typed bridge は確認できていない。個人の本文・端末印・provider の生値をログや報告へ出さず、build・import・外部送信・合成 pass も行っていない。
+
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
-上の行表に加え、履歴 README の §8.4 に、A〜Q の現在の main/PR/試験、R の最新 main 取り込み、S/U2 の未完了、T/U の容量保留、Z の公開 v393 preflight を記録した。R は head `42b6a470861fb1c47b317c1958c4ab648c4f3787`、対象 66/66、前 head の全体 verify `48842043261` 成功、文書追記後の verify `48847154466` 実行中であり、main にはまだ反映していない。報告枝も main にはまだ入れていない。
+初回 checkpoint では A〜Q の main/PR/試験、R の最新 main 取り込み、S/U2 の未完了、T/U の容量保留、Z の公開 v393 preflight を記録した。その時点の R は対象 66/66、前 head の verify `48842043261` 成功、文書追記後の verify `48847154466` 実行中だった。R の現在状態は上の最新追記と行表を参照し、報告枝は main にはまだ入れていない。
 
 ## 共通の基準
 
@@ -78,10 +82,10 @@ K 反映後の 0072〜0078 は、`drizzle/` と `drizzle-main/` の両系列を�
 
 I で 0079 に利用枠と X の停止印の 2 表を追加した。両系列で 0072〜0079 を順に 2 回適用し、0079 の既存定義が変わらず、追加した 2 定義が再適用前後で一致することを確認した。
 
-## 本人側に残る確認
+## 本人に渡す物（作業票 272 §7）
 
-- Meta、X の開発者登録と利用料、Google の同意画面、Slack、TikTok、メール受信ドメインと DNS の申込・設定は [SNS 接続の手順](../noah/sns-setup.md)。
-- Chrome ウェブストアは [作業票 270](../../codex/tasks/270-noah-in-place-chrome.md)、Apple Developer・署名・App Store は [作業票 271](../../codex/tasks/271-noah-in-place-iphone.md)。
+- Meta、X の開発者登録と利用料、Google の同意画面、Slack、TikTok、メール受信ドメインと DNS の申込・設定は [SNS 接続の手順](../noah/sns-setup.md)。Chrome ウェブストアは [作業票 270](../../codex/tasks/270-noah-in-place-chrome.md)、Apple Developer・署名・App Store は [作業票 271](../../codex/tasks/271-noah-in-place-iphone.md)。
 - 国会図書館サーチ・CiNii・J-STAGE・e-Stat の申請は [作業票 261](../../codex/tasks/261-noah-deep-bridge-next.md)、Stripe Identity は [Agent 市場の設計](../noah/agent-market.md)。
 - Stripe の試験用の鍵、Stripe 実環境の一周、`NOAH_AKIRA`。専門家への照会は [法律・税務の質問](../noah/legal-questions.md) の Q35・Q47・Q48・Q51〜Q56。
 - 初めての 5 人のうち 4 人が 3 分以内に成果を得るかの受入と、Instagram アプリ内の表示確認。
+- 今回は試験を削除していない。本番 D1 migration、Sites 保存・公開、`noah:prod:check`、実課金、外部送信は行っていない。未適用の migration と、範囲外なので止めた本番操作は [作業票 272](../../codex/tasks/272-codex-all-remaining-20261211.md) §7–§9 と本報告の「本番の記録」に残している。
