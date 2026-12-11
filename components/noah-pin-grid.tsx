@@ -18,6 +18,8 @@ import { NOAH_WISH_CAST, noahCastCharacter } from '@/lib/noah-wish-cast';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { NOAH_TEMPER_VIEW } from '@/lib/noah-character';
 import NoahCharacterTile from './noah-character';
+import { noahBrowserStarted } from '@/lib/noah-browser-start';
+import { useNoahBrowserReady } from './noah-browser-ready';
 
 /** Noah の小さな Agent のカードなら、その id（lib/noah-wish-cast-directory.ts）。 */
 export function noahInstantOf(card: Pick<NoahAgentCard, 'instant'>): NoahInstantId | null {
@@ -32,7 +34,7 @@ export function NoahInstantArt({ id }: { id: NoahInstantId }) {
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
+export default function NoahPinGrid({ items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert }: {
   /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
   lead?: ReactNode;
   entries?: ReactNode;
@@ -42,6 +44,8 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
   insert?: { after: number; node: ReactNode };
   jobs?: (NoahFirstJob & { href: string })[];
   items: NoahPinView[]; signedIn: boolean; ownerScope: string | null;
+  /** 保存先か本人の印（ownerScope）を、まだ待っている（docs/noah/spec-251-first-result.md の 2.4）。保存と「表示しない」は押せて、印が入ってから送る。 */
+  waitingScope?: boolean;
   onChange?: (id: string, savedIn: string[]) => void; onHide?: (id: string) => void;
 }) {
   const { t, locale } = useNoahLocale();
@@ -81,7 +85,7 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
             <summary aria-label={t('その他の操作')}><MoreHorizontal size={18} /></summary>
             <div>
               <button type="button" data-touch="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); setSaving(item); }}>{t(saved ? NOAH_PIN_TEXT.saved : NOAH_PIN_TEXT.save)}</button>
-              {signedIn && onHide && <button type="button" data-hide="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onHide(item.id); }}>{t(NOAH_PIN_TEXT.hide)}</button>}
+              {(signedIn || waitingScope) && onHide && <button type="button" data-hide="" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); onHide(item.id); }}>{t(NOAH_PIN_TEXT.hide)}</button>}
             </div>
           </details>}
           {tasks}
@@ -92,18 +96,29 @@ export default function NoahPinGrid({ items, signedIn, ownerScope, onChange, onH
     <NoahAgentPinGrid mobileHome={mobileHome}>{lead}{insert && insert.after <= entriesAfter
       ? [...cards.slice(0, insert.after), insert.node, ...cards.slice(insert.after, entriesAfter)]
       : cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
-    {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
+    {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} waiting={!signedIn && waitingScope} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
   </>;
 }
 
 /** 保存先を選ぶ画面。本人のボードの一覧（入っている物に印）と、新しいボードを作って保存。 */
-export function NoahSaveSheet({ pin, signedIn, ownerScope, onClose, onChange }: { pin: NoahPinView; signedIn: boolean; ownerScope: string | null; onClose: () => void; onChange: (savedIn: string[]) => void }) {
+export function NoahSaveSheet({ pin, signedIn, waiting = false, ownerScope, onClose, onChange }: { pin: NoahPinView; signedIn: boolean;
+  /** 保存先ができる前に押した（docs/noah/spec-251-first-result.md の 2.4）。保存先と本人の印が入るまで「読み込んでいます…」を出し、入ったらボードを読む。 */
+  waiting?: boolean; ownerScope: string | null; onClose: () => void; onChange: (savedIn: string[]) => void }) {
   const { t } = useNoahLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const [boards, setBoards] = useState<BoardView[] | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
   const [name, setName] = useState(''), [visibility, setVisibility] = useState<'private' | 'public'>('private');
   const [savedIn, setSavedIn] = useState(pin.savedIn);
   useEffect(() => { dialog.current?.showModal(); }, []);
+  // 保存先ができないまま 15 秒たった時は、待つのをやめて伝える（門の「再試行」で、もう一度作れる）。
+  const [unavailable, setUnavailable] = useState(false);
+  const browserReady = useNoahBrowserReady();
+  useEffect(() => {
+    if (!waiting || browserReady) return;
+    let stopped = false;
+    noahBrowserStarted().catch(() => { if (!stopped) setUnavailable(true); });
+    return () => { stopped = true; };
+  }, [waiting, browserReady]);
   useEffect(() => {
     if (!signedIn) return;
     let stopped = false;
@@ -153,7 +168,8 @@ export function NoahSaveSheet({ pin, signedIn, ownerScope, onClose, onChange }: 
   return <dialog ref={dialog} className={styles.sheet} onClose={onClose} aria-labelledby="noah-save-title">
     <header><h2 id="noah-save-title">{t(NOAH_PIN_TEXT.saveTo)}</h2><button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><X size={20} /></button></header>
     <p className={styles.sheetPin}>{pin.name}</p>
-    {!signedIn ? <p><a href={noahEsimAccessHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}><NoahText text={"eSIMの利用案内"} /></a></p> : <>
+    {!signedIn && waiting ? (unavailable ? <p role="alert" className={styles.error}>{t('保存先を開けませんでした。もう一度お試しください。')}</p> : <p><output>{t(NOAH_PIN_TEXT.more)}</output></p>)
+      : !signedIn ? <p><a href={noahEsimAccessHref(typeof window === 'undefined' ? '/noah' : window.location.pathname + window.location.search)}><NoahText text={"eSIMの利用案内"} /></a></p> : <>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {boards === null && !error && <p><output>{t(NOAH_PIN_TEXT.more)}</output></p>}
       {boards && boards.length > 0 && <ul className={styles.boardList}>{boards.map((board) => <li key={board.id}>

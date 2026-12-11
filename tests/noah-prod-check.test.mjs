@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
+import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
 import { measureNoahPage } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
@@ -76,4 +76,18 @@ void test('画面を測る関数は、「…戻る」のリンクと見える文
   assert.match(check, /const wording = noahScreenWording\(found\);/);
   assert.match(check, /if \(path === '\/noah'\) firstPaint = noahFirstPaintDark\(/);
   assert.match(check, /!run\.wording\.length;/);
+});
+
+// spec-251 の 2.7: 最初のカードまでの時間。3 回の中央値が 2.5 秒を超えたら「遅い」として別に数え、検査全体は落とさない。
+void test('最初のカードまでの時間: 3 回の秒数を残し、中央値が 2.5 秒を超えたら slow。遅くても ok は落とさず、カードが出なかった回がある時だけ落とす', () => {
+  assert.equal(NOAH_FIRST_CARD_LIMIT, 2.5);
+  assert.deepEqual(noahFirstCardVerdict([1.2, 3.4, 0.9]), { ok: true, seconds: [1.2, 3.4, 0.9], median: 1.2, limit: 2.5, slow: false });
+  const slow = noahFirstCardVerdict([2.6, 4, 2.4]);
+  assert.equal(slow.median, 2.6); assert.equal(slow.slow, true); assert.equal(slow.ok, true);
+  assert.equal(noahFirstCardVerdict([2.5, 2.5, 2.5]).slow, false, 'exactly the limit is not slow');
+  const missing = noahFirstCardVerdict([1.1, null, 1.3]);
+  assert.equal(missing.ok, false); assert.equal(missing.median, 1.2); assert.deepEqual(missing.seconds, [1.1, null, 1.3]);
+  assert.equal(noahFirstCardVerdict([null, null, null]).median, null);
+  const known = spawnSync(process.execPath, [script, 'first-card-typo', 'https://example.invalid'], { encoding: 'utf8', timeout: 30_000 });
+  assert.match(known.stderr, /first-card/, 'the command list names first-card');
 });

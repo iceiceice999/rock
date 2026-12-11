@@ -6,12 +6,17 @@
  */
 import { useEffect } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { useNoahBrowserReady } from './noah-browser-ready';
 
 const KEY = 'noah-trial-via';
 const SHAPE = /^[a-z0-9][a-z0-9-]{0,39}$/u;
 
 export default function NoahTrialEntry({ via }: { via: string | null }) {
+  // 本人が試行に入っているか（本人の物）を読むので、保存先ができてから読む（docs/noah/spec-251-first-result.md の 2.3）。
+  // 登録なしで読むと ownerScope が null になり、この画面では札を送らないまま終わるため。
+  const browserReady = useNoahBrowserReady();
   useEffect(() => {
+    if (!browserReady) return;
     let stopped = false;
     // 札を持っていない人は、送る物が無い。入口を読まない（切り替えが閉の間、開くたびに 404 が 1 件出るのを止める）。
     let known: string | null = via && SHAPE.test(via) ? via : null;
@@ -36,6 +41,6 @@ export default function NoahTrialEntry({ via }: { via: string | null }) {
       if (sent.status === 200) forget();
     }).catch(() => undefined);
     return () => { stopped = true; };
-  }, [via]);
+  }, [via, browserReady]);
   return null;
 }

@@ -253,7 +253,7 @@ void test('the Noah frame shows the tiger offline, can return to the loaded page
   const element = (type, props) => ({ type, props, key: null });
   const t = tab(server, { navigator, extra: {
     'next/navigation': { usePathname: () => '/noah' },
-    '@/lib/noah-browser-start': { startNoahBrowser: async () => {} },
+    '@/lib/noah-browser-start': { startNoahBrowser: async () => {}, markNoahBrowserStarted() {} },
     './noah-tiger-game': {
       NoahTigerOffline: props => element('button', { onClick: props.onReturn, disabled: !props.onReturn, children: 'tiger' }),
       NoahOfflineBar: props => element('button', { onClick: props.onPlay, children: 'offline bar' }),

@@ -8,7 +8,7 @@ import { NOAH_COLLECTION_LABELS, NOAH_COLLECTION_SOURCES } from '@/lib/noah-coll
 import { isNoahWidePinVideo } from '@/lib/noah-pin-video';
 import { NoahAgentPin } from './noah-agent-pin';
 import NoahRecommendations from './noah-recommendations';
-import NoahPinGrid, {noahInstantOf, type NoahPinView} from './noah-pin-grid';
+import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
@@ -29,8 +29,13 @@ import NoahStorefront from './noah-storefront';
 import NoahSearchEmpty from './noah-search-empty';
 import NoahHowtoCard, { useNoahHowtoCard } from './noah-howto-card';
 import { NoahHomeSignals, noahSearchSettled } from './noah-home-signals';
+import { useNoahBrowserReady } from './noah-browser-ready';
+import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
+/** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
+const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
+  card.instant && Object.hasOwn(NOAH_WISH_CAST, card.instant) ? card.instant as NoahInstantId : null;
 const mobileQuery = '(max-width: 600px)';
 const isMobile = () => typeof window.matchMedia === 'function' && window.matchMedia(mobileQuery).matches;
 function watchMobile(notify: () => void) {
@@ -80,7 +85,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const [topic,setTopic]=useState(params.get('collectionTopic')??'');
   const [showRecommendations, setShowRecommendations] = useState(false);
   const [order,setOrder]=useState<'hot'|'new'>('hot');
-  const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean}>();
+  const [state,setState]=useState<{key:string;page?:Page;error?:string;more?:boolean;restart?:boolean;
+    /** 保存先ができる前に読み始めた頁（返った ownerScope が null でも、本人がいないとは限らない。docs/noah/spec-251-first-result.md の 2.4）。 */
+    early?:boolean}>();
   const prioritizeVideos = showFirstJobs && !searchQuery && !source && !topic && order === 'hot';
   // 初めての人に、一覧の 1 枚目で「使い方」を 1 回だけ見せる（仕様書 250 の 2.4 の 2。見せるかどうかは components/noah-howto-card.tsx が決める）。
   const howto = useNoahHowtoCard();
@@ -88,6 +95,33 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 「学ぶ」の頁（learn。一覧の上から何枚かを「人気」に出す）は、ホームの先頭の列で並べ替えないよう、言葉を渡さない（今と同じ並び）。
   const key=new URLSearchParams({q:searchQuery,source,order,cursor:'0',...(learn?{}:{lang:locale}),...(topic?{topic}:{}),...(showFirstJobs?{firstJobs:'1'}:{}),...(prioritizeVideos?{homeVideos:'1'}:{})}).toString(),current=state?.key===key?state:undefined;
   const generation=useRef(0), inFlight=useRef<string|null>(null);
+  // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
+  // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
+  const browserReady=useNoahBrowserReady();
+  const scopeRequest=useRef<Promise<string|null>|null>(null), scopeAsked=useRef('');
+  const [scopeSettled,setScopeSettled]=useState('');
+  function ownerScopeNow():Promise<string|null>{
+    const requestKey=key;
+    // 門の外（ready の既定は true）では、保存先を待たない（門が無いので、待ちを解く人がいない）。
+    scopeRequest.current??=(browserReady?Promise.resolve():noahBrowserStarted()).then(async()=>{
+      const r=await fetch('/api/noah/discover?scope=1',{cache:'no-store'});
+      const body=await r.json() as {ownerScope?:string|null};
+      if(!r.ok)throw Error('scope');
+      const scope=typeof body.ownerScope==='string'?body.ownerScope:null;
+      if(scope)setState(old=>old?.page && old.page.ownerScope===null?{...old,page:{...old.page,ownerScope:scope}}:old);
+      return scope;
+    }).finally(()=>{scopeRequest.current=null;setScopeSettled(requestKey);});
+    return scopeRequest.current;
+  }
+  const pageScope=current?.page?current.page.ownerScope:undefined, early=Boolean(current?.early);
+  useEffect(()=>{
+    if(!browserReady || !early || pageScope!==null || scopeAsked.current===key)return;
+    scopeAsked.current=key;
+    void ownerScopeNow().catch(()=>undefined);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- ownerScopeNow は、今の key と browserReady だけを使う（どちらも並べてある）。
+  },[browserReady,early,pageScope,key]);
+  // 保存先か本人の印を待っている間（保存と「表示しない」は押せて、印が入ってから送る）。
+  const scopeWaiting=pageScope===null && (!browserReady || (early && scopeSettled!==key));
   function chooseSource(value:string){
     setSource(value);setTopic('');
     const url=new URL(window.location.href);
@@ -112,14 +146,15 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
   },[initialSource]);
   useEffect(()=>{
-    const version=++generation.current,controller=new AbortController();
+    const version=++generation.current,controller=new AbortController(),early=!browserReady;
     inFlight.current=null;
     void fetch(`/api/noah/discover?${key}`,{cache:'no-store',signal:controller.signal}).then(async r=>{
       const page=await r.json() as Page & {error?:string;restart?:boolean};
       if(!r.ok || !Array.isArray(page.items))throw Error(page.error??'一覧を読み込めませんでした。');
-      if(version===generation.current)setState({key,page});
+      if(version===generation.current)setState({key,page,early});
     }).catch(e=>{if(!controller.signal.aborted && version===generation.current)setState({key,error:e.message});});
     return ()=>controller.abort();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 保存先ができても、一覧は読み直さない（読み始めた時に保存先があったかだけを覚える。2.4）。
   },[key,attempt]);
   useEffect(() => {
     if (!showFirstJobs) return;
@@ -158,7 +193,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       if(!r.ok || !Array.isArray(page.items))throw Error(page.error??'続きを読み込めませんでした。');
       if(version!==generation.current)return;
       if(page.nextCursor===cursor)throw Error('続きを確認できませんでした。再試行してください。');
-      if(page.ownerScope!==current.page.ownerScope){setState(undefined);setAttempt(n=>n+1);return;}
+      // 本人が変わった時は、最初から読み直す。ただし、前の頁を登録なしで読んだ（ownerScope が null）時は、保存先ができた本人の印を受け取って続ける
+      // （API は、並びが同じ時だけ続きを返す。docs/noah/spec-251-first-result.md の 2.4 の (1)）。
+      if(current.page.ownerScope!==null && page.ownerScope!==current.page.ownerScope){setState(undefined);setAttempt(n=>n+1);return;}
       const known=new Set(current.page.items.map(i=>i.feedbackId??i.id));
       setState(old=>old?.key===key && old.page ? {key,page:{...page,firstJobs:old.page.firstJobs,items:[...old.page.items,...page.items.filter(i=>{const id=i.feedbackId??i.id;if(known.has(id))return false;known.add(id);return true;})]}}:old);
     }catch(e){if(version===generation.current)setState(old=>old?.key===key?{...old,more:false,error:e instanceof Error?e.message:'続きを読み込めませんでした。'}:old);}
@@ -167,7 +204,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   async function hide(id:string){
     if(!current?.page)return;
     const version=generation.current;
-    const r=await fetch('/api/noah/boards',{method:'POST',headers:{'Content-Type':'application/json','X-Rock-Owner-Scope':current.page.ownerScope??''},body:JSON.stringify({action:'hide',familyId:id})});
+    // 本人の印がまだ無い時（保存先ができる前に押した時を含む）は、保存先と本人の印を待ってから送る（2.4 の (2)）。
+    // それでも印が無い（登録なしのまま）時は、今のとおり空の印で送り、失敗を伝える。
+    const ownerScope=current.page.ownerScope ?? await ownerScopeNow().catch(()=>null);
+    if(version!==generation.current)return;
+    const r=await fetch('/api/noah/boards',{method:'POST',headers:{'Content-Type':'application/json','X-Rock-Owner-Scope':ownerScope??''},body:JSON.stringify({action:'hide',familyId:id})});
     if(version!==generation.current)return;
     if(r.ok)setState(old=>{
       if(old?.key!==key || !old.page)return old;
@@ -360,7 +401,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       </>} />}
     {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
-    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
+    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} waitingScope={scopeWaiting} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
     {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
   </section></>;
