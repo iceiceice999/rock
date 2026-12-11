@@ -162,7 +162,8 @@ void test('the ready detail renders the three scenarios after Connect with reaso
   assert.doesNotMatch(absent, /この Agent でできる事|工程の段/);
   assert.match(absent, /Agentの詳細/);
   const english = await renderNoahExplanationFixture('key', { locale: 'en' });
-  assert.match(english, /What this Agent can do.*What you provide.*What you get back/);
+  // 仕様書 251 の 3.4（2026-12-11）: 大きな表紙を出さない詳細では、「渡す物 → 返る物」の箱を、名前と主操作のすぐ下（この Agent でできる事より上）へ動かす。
+  assert.match(english, /What you provide.*What you get back.*What this Agent can do/);
   assert.match(english, /Enter API_KEY.*Why you’re needed/);
 });
 

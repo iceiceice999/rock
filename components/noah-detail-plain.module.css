@@ -18,6 +18,18 @@
 .safety { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .safety li { position: relative; padding-inline-start: 24px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .safety li::before { content: '✓'; position: absolute; inset-inline-start: 0; color: #2f9e5b; font-weight: 700; }
+/* 札を番号（1・2・3）にした 3 段（仕様書 251 の 3.5）。丸の中に番号の札を出し、数える丸（::before）は出さない（同じ番号を 2 回見せない）。 */
+.numbered li::before { content: none; }
+.numbered .stepNumber { grid-column: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; border-radius: 50%; background: #a14206; color: #fff; font-weight: 700; font-size: 14px; line-height: 1; letter-spacing: 0; }
+.numbered strong, .numbered span:not(.stepNumber) { grid-column: 2; }
+/* 「頼むとこう返る」（仕様書 251 の 3.2）。運営が本番で確かめた入力と、成果にあった物。 */
+.example { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--noah-theme-raised, #f6ebe1); }
+.use .example h4 { margin: 0 0 4px; font-size: 13px; line-height: 1.4; }
+.use .example p { font-size: 13px; }
+.use .example p + p { margin-top: 4px; }
+.use .example p.exampleNote { font-size: 12px; color: var(--noah-theme-muted, #71717a); }
+.exampleAction { min-height: 44px; margin-top: 8px; padding: 7px 13px; border: 1px solid var(--noah-theme-line, #c9ac9b); border-radius: 100px; background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 13px; font-weight: 650; cursor: pointer; }
+.exampleAction:hover { border-color: var(--noah-theme-link, #9e381e); }
 @media (min-width: 760px) {
   .uses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }

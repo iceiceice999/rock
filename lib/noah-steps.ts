@@ -23,6 +23,18 @@ export type NoahStepFlow = {
   repeat?: string;
 };
 
+/** 「頼むとこう返る」の見本の形（lib/noah-detail-example.ts の noahDetailExample が作る）。 */
+export type NoahStepExample = {
+  input: Readonly<Record<string, unknown>>;
+  inputText: string;
+  /** 表の expect のまま（成果に入っているはずの語の正規表現。大文字と小文字を区別しない）。 */
+  expect: string;
+  /** expect の選択肢（SPF|DMARC → ['SPF', 'DMARC']）。どの選択肢も、ただの語の時だけ。\d などの式を含む時は null（画面に出さない）。 */
+  expectWords: readonly string[] | null;
+  ranAt: string | null;
+  evidence: string | null;
+};
+
 /**
  * 待つ相手を持つ工程の共通形。
  *
@@ -45,6 +57,14 @@ export type NoahStep = {
   note?: string;
   /** note の日本語の 1 行（道具の説明の同梱の訳。lib/noah-tool-summary-ja.ts）。note は提供者の文のまま残す。 */
   noteJa?: string;
+  /** 道具の、使う人に向けた日本語の名前（lib/noah-tool-plain-ja.ts。仕様書 251 の 3.1）。label は道具の名前のまま残す。 */
+  labelJa?: string;
+  /** 道具の、使う人に向けた日本語の 1 行（「〜を入れると、〜を出します。」）。 */
+  plainJa?: string;
+  /** 入れる物の名前 → 使う人に向けた日本語の言葉。 */
+  inputsJa?: Readonly<Record<string, string>>;
+  /** 「頼むとこう返る」の見本（運営が本番で 1 回動かして確かめた入力だけ。lib/noah-detail-example.ts）。 */
+  example?: NoahStepExample;
   /** 受け渡す物に根拠がある時だけ記録する。after には設定などの前提も含められる。 */
   flow?: NoahStepFlow;
 };

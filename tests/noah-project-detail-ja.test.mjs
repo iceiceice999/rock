@@ -34,7 +34,8 @@ void test('日本語の画面では、見つかった物の詳細の頭に日本
   assert.equal(count(japanese), 2, text);
   assert.equal(count(original), 1, '元の説明は「原文」の中だけ（本文に同じ文を 2 回出さない）');
   assert.equal(toggles.length, 1);
-  assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [[original, japanese]], '絵の場面は元の説明で選び、絵の中の字は日本語（カードと同じ）');
+  // 仕様書 251 の 3.4（2026-12-11）: 動画・図解・作者の表紙が無い詳細は、文字の場面の大きな表紙を出さない（ぼかした文字の帯にしない）。
+  assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [], '文字の場面の表紙は出さない');
 });
 
 void test('日本語の 1 行が無い物と、日本語以外の画面は、今までどおり元の説明', () => {
@@ -43,6 +44,6 @@ void test('日本語の 1 行が無い物と、日本語以外の画面は、今
     assert.equal(count(japanese), 0, `${locale}: ${text}`);
     assert.ok(count(original) >= 1);
     assert.equal(toggles.length, 0);
-    assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [[original, original]]);
+    assert.deepEqual(drawn.map((art) => [art.summary, art.caption]), [], '文字の場面の表紙は出さない（仕様書 251 の 3.4）');
   }
 });

@@ -1,6 +1,8 @@
 import { noahAgentConnectionExplanation, noahAgentExplanation, noahAgentToolListExplanation } from './noah-agent-explanation.ts';
 import { noahCatalogTools } from './noah-tool-catalog.ts';
 import { noahWithToolNotesJa } from './noah-tool-summary-ja.ts';
+import { noahWithToolPlainJa } from './noah-tool-plain-ja.ts';
+import { noahWithToolExamples } from './noah-detail-example.ts';
 import { readCurrentNoahAgentLabels } from './noah-agent-labels.ts';
 import { planNoahSubject, readNoahSubject } from './noah-connect-source.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
@@ -35,7 +37,12 @@ export async function readNoahAgentExplanation(db: IntakeDb, { id, owner, review
     ? noahCatalogTools(subject.candidateId, current) : null;
   const tooled = catalogTools ? noahAgentToolListExplanation(plan.steps, catalogTools) : null;
   // 道具の説明の日本語の 1 行（同梱の訳）を足す。道具の定義の写しと同じ鍵（candidateId）で引く。
-  const listed = tooled ? noahWithToolNotesJa(tooled, subject.candidateId) : null;
-  const explanation = detailed ?? listed ?? (display?.connectionFallback ? noahAgentConnectionExplanation(plan.steps, plan.badge === 'blocked') : null);
+  const translated = tooled ? noahWithToolNotesJa(tooled, subject.candidateId) : null;
+  // 使う人に向けた道具の名前と 1 行（仕様書 251 の 3.1）。同じ鍵で引き、提供者の説明が 1 字でも違えば足さない。
+  const listed = translated ? noahWithToolPlainJa(translated, subject.candidateId) : null;
+  const shown = detailed ?? listed;
+  // 「頼むとこう返る」の見本（3.2）。運営が本番で確かめた入力の表にある道具だけ。
+  const explanation = (shown ? noahWithToolExamples(shown, [subject.candidateId, id]) : null)
+    ?? (display?.connectionFallback ? noahAgentConnectionExplanation(plan.steps, plan.badge === 'blocked') : null);
   return explanation ? { explanation, summaryJa: current.summaryJa } : null;
 }

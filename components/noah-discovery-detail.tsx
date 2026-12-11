@@ -6,6 +6,8 @@ import Link from 'next/link';
 import WorkspaceShell from './workspace-shell';
 import type { DiscoveryMetadata } from '@/lib/noah-discovery-provider';
 import styles from './noah-agent-catalog.module.css';
+import overview from './noah-detail-overview.module.css';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 type Candidate = {
   id: string;
   checkedAt: number;
@@ -72,6 +74,13 @@ export function DiscoveryDetail({ id }: { id: string }) {
               <div>
                 <p>{t('公開ソースの候補 · 接続・審査未確認')}</p>
                 <h1>{m.name}</h1>
+                {/* Noah の中では頼めない事を、名前のすぐ下に書く（仕様書 251 の 3.6）。下の「確認した内容」は、理由の説明として残す。 */}
+                <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>
+                <div className={`${overview.unavailableActions} ${overview.unavailableActionsStart}`}>
+                  {m.url && <a className={overview.unavailableAction} href={m.url} target="_blank" rel="noreferrer noopener">{t('配布元を開く')}</a>}
+                  {/* Agent の名前や説明は URL に載せない。 */}
+                  <a className={overview.unavailableAction} href={engineeringEveHref('create', locale)}>{t('Eve で似た物を作る')}</a>
+                </div>
                 <p>
                   {m.summary ||
                     t('提供元に説明がありません。公開資料で確認してください。')}
