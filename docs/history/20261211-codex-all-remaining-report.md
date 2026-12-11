@@ -11,10 +11,10 @@
 | 行 | 作業 | 状態 | PR・main のコミット | 試験・次の作業 |
 | --- | --- | --- | --- | --- |
 | A | 本番 D1 適用ルール | 済み（ほかの会話） | [#267](https://github.com/iceiceice999/rock/pull/267) · `92318fdc7` | main の履歴と `AGENTS.md` §6 を照合。GitHub の `verify` は成功。CodeQL は neutral |
-| B | リポジトリ整理 | 一部 | [#293](https://github.com/iceiceice999/rock/pull/293) · `7ec67fbcb44684aab35f79f9a8ec86d94ead1e39`、[#298](https://github.com/iceiceice999/rock/pull/298) | #293 の文書・Git 運用を全検査通過後に main へ反映。#298 では用途例とピンの表示を直し、対象 33 件、型・lint・地図、390 px・1280 px を確認。最新 main との製品記録の競合を解消し、再検査する |
+| B | リポジトリ整理 | 済み | [#293](https://github.com/iceiceice999/rock/pull/293) · `7ec67fbcb44684aab35f79f9a8ec86d94ead1e39`、[#298](https://github.com/iceiceice999/rock/pull/298) · `765be66d4d6fdeb4706706a07d7b8f8f3f40a872` | 文書と PR 運用、用途例とピンの表示を反映。#293 は地図の試験 11 件、#298 は対象 33 件、型・lint、390 px・1280 px を確認。両 PR とも `verify`、CodeQL、SPIDER が成功。条件付きの時間切れ修正は対象外だった |
 | C | Noah 改善 1 | 済み（ほかの会話） | [#288](https://github.com/iceiceice999/rock/pull/288) · `565f7cc77` | main の履歴を照合。GitHub の `verify` と CodeQL は成功 |
 | D | Noah 改善 2 | 済み（ほかの会話） | [#290](https://github.com/iceiceice999/rock/pull/290) · `0ea35e2ad` | 作業中に main に反映済み。現在の main で変更対象 151 件成功 |
-| E | Noah 改善 3 | 一部 | [#301](https://github.com/iceiceice999/rock/pull/301) · `85129590` | 検索、構造化データ、読み込みの遅延を実装。匿名キャッシュを各ログイン方式から分離し、CodeQL の指摘を受けて助詞判定を固定語の走査に変更。検索時の推薦の試験を仕様 252 §1.4 に合わせ、非検索時の推薦の確認を保持。対象 58 件と GitHub の `verify`、CodeQL、SPIDER が成功。[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48773894602)の実測後、最新 main 取り込み時に再確認する |
+| E | Noah 改善 3 | 一部 | [#301](https://github.com/iceiceice999/rock/pull/301) · `85129590` | 検索、構造化データ、読み込みの遅延を実装。匿名キャッシュを各ログイン方式から分離し、CodeQL の指摘を受けて助詞判定を固定語の走査に変更。検索時の推薦の試験を仕様 252 §1.4 に合わせ、非検索時の推薦の確認を保持。対象 58 件と GitHub の `verify`、CodeQL、SPIDER が成功。Chrome の 390 px・1280 px で合成データの初頁・完全一致・0 件・近似を確認し、横はみ出しと 44 px 未満の操作部品は 0。[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48773894602)の実測後、B 取り込み後の版で再計測する |
 | F | SNS 本体 | 済み（ほかの会話） | [#289](https://github.com/iceiceice999/rock/pull/289) · `de6f86140` | 作業中に main へ反映済み。採番は `0076_noah_sns.sql`。現在の main で対象 54 件成功 |
 | G | 受け取り箱 | 一部 | [#296](https://github.com/iceiceice999/rock/pull/296) · `7feca2e9` | 0077、共有、回数制限、鍵失効、本番入口、写真削除の版チェックと再試行を実装。受け取り箱 12 件、入口ポリシー 8 件、SNS 22 件、型・lint・schema・DB が成功。[本番ビルドの応答 9 経路](https://github.com/iceiceice999/rock/actions/runs/48770983705)を計測。390 px・1280 px の明暗表示、貼付・編集・取消、写真表示と合成 multipart API を確認。写真選択の保存操作と実機 PWA は未確認。テスト登録の lint 修正後 CI を再実行中。E 取り込み後に再計測する |
 | H | Slack・LINE・メール | 待機 | — | 作業票 235 |
