@@ -1,4 +1,4 @@
-# 273 — Agent の詳細を、値段の見える形に並べ直す（決まった事だけ）
+# 274 — Agent の詳細を、値段の見える形に並べ直す（決まった事だけ）
 
 作成: 2026-12-11（Claude Fable 5.2）。実装する人（Opus か Codex）への指示書です。**本人の決定（17:59・18:17）のうち、もう決まった事だけを作ります。** 決まっていない事（4 章）は、作りません。
 
@@ -64,7 +64,7 @@
 - `npm run verify` が通る。新しく落ちた試験が 0。
 - 期待を直した試験は、PR 本文に、どの行を・なぜ直したかが書いてある。消した試験が 0。
 - 設定が全部偽の時、Agent の詳細の HTML が、作業の前と同じ（試験で確かめる）。
-- `CHANGELOG.md` の先頭に 1 行。`codex/tasks/00-index.md` の 273 の行に ✅ と PR 番号。
+- `CHANGELOG.md` の先頭に 1 行。`codex/tasks/00-index.md` の 274 の行に ✅ と PR 番号。
 - commit の author は `noellesugar99 <noellesugar99@users.noreply.github.com>`。
 
 ## 4. 決まっていない事（本人に聞いている）
