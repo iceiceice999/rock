@@ -1,7 +1,7 @@
 ## 2026-12-12
-- Eve の端末自己紹介・承認端末同期・端末別モデル選択・配置判断を実装した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel の payload/confirm は維持し、D1 migration・実機/署名・本番課金は未実施。
-- Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
 - Noah／Eve の機能を既存ページ内に置く画面構成の方針を設計正本と実装の入口に記録（main へ直接反映）。
+- Noah の X いいね係 S を実装候補として追加。owner-only `like.create` の署名/CRC、v2の `like.read` 同意、0080 の足すだけ台帳、保護投稿・明示時刻・重複・日次上限・安全な振り分けとプロフィール表示、純粋な既存経路ハンドオフ計画を偽応答で確認した。X本番購読・Webhook・D1適用・送信・課金は未実施（task 230、PR作成前）。
+- Eve の端末自己紹介・承認端末同期・端末別モデル選択・配置判断を実装した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel の payload/confirm は維持し、D1 migration・実機/署名・本番課金は未実施。
 - Instagram の長期トークンを期限前に更新し、期限切れの場合は Noah の SNS 一覧から同じアカウントを再接続できるようにした（PR #315）。
 - Noah の X・Threads・YouTube の公式 SNS 接続を追加し、X の停止と送信枠、YouTube の利用枠を確かめる 0079 を用意した。TikTok は対象地域と認可を待つ札を出す（作業票 236・PR #314）。
 - Noah SNS の task 235 H を専用枝 `codex/noah-sns-open-20261212` で実装中。Slack の生本文署名・challenge・event id/thread、LINE の destination 別 channel secret・短命 replyToken の reply-only、メールの Cloudflare DMARC/loop guard と Gmail send-only を追加し、準備画面・3種の型・手順書・合成試験 10 件を保存した。実アカウント/DNS/本番 D1・Sites・外部送信は未実施。PR・独立 review・必須 CI・UI 実測待ち（task 235）。
