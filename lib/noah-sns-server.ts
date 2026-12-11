@@ -36,7 +36,8 @@ export function noahSnsService() {
   const cipher = noahSnsCipher(config.NOAH_SNS_TOKEN_KEY);
   const adapters = noahSnsAdapters();
   const fetcher = (input: string, init?: RequestInit) => fetch(input, init);
-  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate: generator(config.AI), waitUntil });
-  const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil });
+  const generate = generator(config.AI);
+  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, generate, waitUntil });
+  const api = createNoahSnsApi({ authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!generate });
   return { ...api, tick: engine.tick };
 }

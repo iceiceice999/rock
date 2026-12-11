@@ -8,11 +8,11 @@ import { instagramAdapter, IG_GRAPH_VERSION } from '../lib/noah-sns-instagram.ts
 import { noahSnsConnectState } from '../lib/noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NOAH_SNS_CONFIRMATION } from '../lib/noah-sns-core.ts';
-import { snsFixture, fixedSpec, KEY, NOW, OWNER } from './fixtures/noah/sns.mjs';
+import { snsFixture, fixedSpec, aiSpec, KEY, NOW, OWNER } from './fixtures/noah/sns.mjs';
 
 const ORIGIN = 'https://avoado.si';
 const config = { NOAH_IG_APP_ID: '123', NOAH_IG_APP_SECRET: 'synthetic-app-secret', NOAH_IG_VERIFY_TOKEN: 'synthetic-verify' };
-function setup(t, { configOver = {}, migrate = true } = {}) {
+function setup(t, { configOver = {}, migrate = true, modelAvailable } = {}) {
   const f = snsFixture(t, { migrate });
   const fetchCalls = [];
   const fetch = async (url, init = {}) => {
@@ -32,6 +32,7 @@ function setup(t, { configOver = {}, migrate = true } = {}) {
     authenticate: async (request) => { const who = request.headers.get('x-test-user'); if (!who) throw new Error('UNAUTHORIZED'); return who; },
     store: f.store, engine, adapters, cipher: f.cipher, stateKey: KEY, config: { ...config, ...configOver }, fetch, now: () => f.time(),
     uuid: () => `30000000-0000-4000-8000-${String(++id).padStart(12, '0')}`,
+    ...(modelAvailable === undefined ? {} : { modelAvailable }),
   });
   return { f, api, fetchCalls };
 }
@@ -197,4 +198,21 @@ void test('同意: state が本人と期限に合う時だけつなぎ、トー�
   const raw = createHmac('sha256', Buffer.from(KEY, 'hex')).update(body).digest('hex');
   const prefixed = createHmac('sha256', `noah-sns-state-v1\0${KEY}`).update(body).digest('hex');
   assert.notEqual(signature, raw); assert.notEqual(signature, prefixed);
+});
+
+void test('モデルが使えない間は「モデルが書く」形を保存も動かしもしない（引き継ぎ書 8.2 の 23）', async (t) => {
+  const off = setup(t);
+  const listed = await (await off.api.accounts(read('/api/noah/sns/accounts'))).json();
+  assert.equal(listed.modelAvailable, false, '結び付けが無い既定では、使えないと返す');
+  const refused = await off.api.rules(await write('/api/noah/sns/rules', { provider: 'instagram', accountId: '', spec: aiSpec() }));
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).field, 'writing.mode');
+  assert.equal(off.f.count('noah_sns_rules'), 0, '断った時は何も保存しない');
+  const fixed = await off.api.rules(await write('/api/noah/sns/rules', { provider: 'instagram', accountId: '', spec: fixedSpec() }));
+  assert.equal(fixed.status, 201, '決めた文の形は、今までどおり保存できる');
+
+  const on = setup(t, { modelAvailable: true });
+  assert.equal((await (await on.api.accounts(read('/api/noah/sns/accounts'))).json()).modelAvailable, true);
+  const saved = await on.api.rules(await write('/api/noah/sns/rules', { provider: 'instagram', accountId: '', spec: aiSpec() }));
+  assert.equal(saved.status, 201, 'モデルが使える時は保存できる');
 });

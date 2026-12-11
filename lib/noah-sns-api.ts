@@ -39,6 +39,8 @@ export type NoahSnsApiDeps = {
   now: () => number;
   uuid?: () => string;
   waitUntil?: (work: Promise<unknown>) => void;
+  /** モデル（Workers AI の結び付け）が使えるか。無い・偽の間は「モデルが書く」形を保存も動かしもしない。 */
+  modelAvailable?: boolean;
 };
 
 const headers = { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' };
@@ -173,8 +175,9 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         const owner = await signedIn(deps, request);
         const providers = noahSnsProviderViews(deps.config, deps.adapters);
         const available = !!deps.cipher && await deps.store.available();
-        if (!owner) return json({ signedIn: false, available, providers, accounts: [], ownerScope: null });
-        return json({ signedIn: true, available, providers, accounts: (await deps.store.listAccounts(owner)).map(accountView), ownerScope: await ownerScopeFor(owner) });
+        const modelAvailable = !!deps.modelAvailable;
+        if (!owner) return json({ signedIn: false, available, modelAvailable, providers, accounts: [], ownerScope: null });
+        return json({ signedIn: true, available, modelAvailable, providers, accounts: (await deps.store.listAccounts(owner)).map(accountView), ownerScope: await ownerScopeFor(owner) });
       }
       if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
       const { owner, ownerScope, value } = await writeInput(deps, request, 2048);
@@ -200,9 +203,15 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   }
 
   /** ルールの中身を確かめ、本人のアカウントか（空なら下書き）を見る。 */
+  /** モデルが使えない間は、「モデルが書く」形のルールを保存も動かしもしない（同じ文が毎回送られるのを防ぐ）。 */
+  function requireModelFor(spec: { writing: { mode: string } }) {
+    if (spec.writing.mode === 'ai' && !deps.modelAvailable) throw Object.assign(new NoahAgentError('今はモデルが使えません。「決めた文」を選んでください。', 409), { field: 'writing.mode' });
+  }
+
   async function checkedRule(owner: string, value: Record<string, unknown>) {
     const provider = providerOf(value.provider), adapter = adapterFor(provider), accountId = accountIdOf(value.accountId);
     const spec = requireNoahSnsRule(value.spec, adapter);
+    requireModelFor(spec);
     if (accountId) {
       const account = await deps.store.account(owner, provider, accountId);
       if (!account || account.status === 'revoked') throw new NoahAgentError('つないだアカウントを選んでください。', 409);
@@ -260,6 +269,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           if (action === 'renew' && !['approved', 'expired'].includes(current.state)) throw new NoahAgentError('動いているルールだけを続けられます。', 409);
           if (action === 'approve' && !['draft', 'expired'].includes(current.state)) throw new NoahAgentError('下書きのルールを動かしてください。', 409);
           if (!current.accountId) throw new NoahAgentError('先にアカウントをつないで、ルールに選んでください。', 409);
+          requireModelFor(current.spec);
           const account = await deps.store.account(owner, current.provider, current.accountId);
           if (!account || account.status !== 'active') throw new NoahAgentError('アカウントをつなぎ直してください。', 409);
           const adapter = adapterFor(current.provider);
@@ -273,6 +283,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           next = await deps.store.setRuleState(owner, id, revision, { state: 'paused', pauseReason: 'owner' }); break;
         case 'resume': {
           exactly(value, ['action', 'revision']);
+          requireModelFor(current.spec);
           const sha = await ruleSnapshotSha256(current);
           if (current.state !== 'paused' || !current.approval || current.approval.expiresAt <= now || current.approval.snapshotSha256 !== sha || current.approval.ownerScope !== ownerScope) throw new NoahAgentError('もう一度中身を確かめて、動かしてください。', 409);
           next = await deps.store.setRuleState(owner, id, revision, { state: 'approved', pauseReason: null }); break;

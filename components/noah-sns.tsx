@@ -25,7 +25,7 @@ type ProviderView = { provider: NoahSnsProvider; label: string; can: string; sta
 type AccountView = { provider: NoahSnsProvider; accountId: string; username: string; status: 'active' | 'error' | 'revoked'; sending: 'on' | 'off'; selfTest: boolean; errorCode: string | null; revision: number };
 type RuleView = { id: string; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; state: 'draft' | 'approved' | 'paused' | 'stopped' | 'expired'; pauseReason: string | null; snapshotSha256: string; expiresAt: number | null; sentToday: number; renewable: boolean; revision: number };
 type EventView = { id: string; provider: NoahSnsProvider; kind: NoahSnsEventKind; ruleId: string | null; status: string; skipReason: string | null; sentReplyText: string | null; sentDmText: string | null; replyExternalId: string | null; dmExternalId: string | null; inboxRef: string | null; errorCode: string | null; receivedAt: number; processedAt: number | null; occurredAt: number };
-type Data = { status: 'loading' | 'ready' | 'error'; signedIn: boolean; available: boolean; providers: ProviderView[]; accounts: AccountView[]; rules: RuleView[]; events: EventView[]; ownerScope: string | null };
+type Data = { status: 'loading' | 'ready' | 'error'; signedIn: boolean; available: boolean; modelAvailable: boolean; providers: ProviderView[]; accounts: AccountView[]; rules: RuleView[]; events: EventView[]; ownerScope: string | null };
 type Editing = { ruleId: string | null; revision: number | null; provider: NoahSnsProvider; accountId: string; spec: NoahSnsRuleSpec; note: string | null; wasApproved: boolean };
 type PreviewResult = { ok: boolean; matched?: boolean; outputs?: { which: NoahSnsSendAction; index: number | null; text: string; source: string; ok: boolean; reason: string | null }[]; message?: string; modelAvailable?: boolean };
 
@@ -84,12 +84,12 @@ const reasonText = (reason: string | null, t: T) => {
 async function readJson<TValue>(response: Response): Promise<TValue & { error?: string; code?: string; field?: string }> {
   try { return await response.json() as TValue & { error?: string }; } catch { return {} as TValue & { error?: string }; }
 }
-const EMPTY: Data = { status: 'loading', signedIn: false, available: false, providers: [], accounts: [], rules: [], events: [], ownerScope: null };
+const EMPTY: Data = { status: 'loading', signedIn: false, available: false, modelAvailable: false, providers: [], accounts: [], rules: [], events: [], ownerScope: null };
 /** 画面の全部を読む（状態は変えない。読んだ結果を返す）。 */
 async function fetchSnsData(): Promise<Data> {
   try {
     const accounts = await fetch('/api/noah/sns/accounts', { cache: 'no-store' });
-    const a = await readJson<{ signedIn: boolean; available: boolean; providers: ProviderView[]; accounts: AccountView[]; ownerScope: string | null }>(accounts);
+    const a = await readJson<{ signedIn: boolean; available: boolean; modelAvailable?: boolean; providers: ProviderView[]; accounts: AccountView[]; ownerScope: string | null }>(accounts);
     if (!accounts.ok || !Array.isArray(a.providers)) return { ...EMPTY, status: 'error' };
     let rules: RuleView[] = [], events: EventView[] = [];
     if (a.signedIn) {
@@ -98,7 +98,7 @@ async function fetchSnsData(): Promise<Data> {
       if (!r.ok || !e.ok) return { ...EMPTY, status: 'error' };
       rules = rb.rules ?? []; events = eb.events ?? [];
     }
-    return { status: 'ready', signedIn: a.signedIn, available: a.available, providers: a.providers, accounts: a.accounts ?? [], rules, events, ownerScope: a.ownerScope };
+    return { status: 'ready', signedIn: a.signedIn, available: a.available, modelAvailable: a.modelAvailable === true, providers: a.providers, accounts: a.accounts ?? [], rules, events, ownerScope: a.ownerScope };
   } catch { return { ...EMPTY, status: 'error' }; }
 }
 function useSnsData() {
@@ -483,8 +483,9 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       {sendsAny && group('writing', '書き方', <>
         <div className={styles.segment} role="radiogroup" aria-label={t('書き方')}>
           <label data-on={draft.writing.mode === 'fixed' || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'fixed'} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'fixed' } }))} /><span>{t('決めた文')}</span></label>
-          <label data-on={draft.writing.mode === 'ai' || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'ai'} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'ai' } }))} /><span>{t('モデルが書く')}</span></label>
+          <label data-on={draft.writing.mode === 'ai' || undefined} data-off={!data.modelAvailable || undefined}><input type="radio" name={`${id}-mode`} checked={draft.writing.mode === 'ai'} disabled={!data.modelAvailable} onChange={() => update(fitWriting({ ...draft, writing: { ...draft.writing, mode: 'ai' } }))} /><span>{t('モデルが書く')}</span></label>
         </div>
+        {!data.modelAvailable && <p className={styles.hint}>{draft.writing.mode === 'ai' ? t('今はモデルが使えないので、このルールは保存も動かしもできません。「決めた文」を選んでください。') : t('今はモデルが使えないので、「決めた文」だけを選べます。')}</p>}
         {draft.writing.mode === 'fixed' ? <>{sendsReply && textList('reply')}{sendsDm && textList('dm')}</> : <>
           <div className={styles.field}><label htmlFor={`${id}-purpose`}>{t('何のための返事か')}</label><textarea id={`${id}-purpose`} rows={2} maxLength={NOAH_SNS_LIMITS.purposeMax} value={draft.writing.ai?.purpose ?? ''} aria-describedby={describedBy('writing.ai.purpose')} onChange={(e) => setAi({ purpose: e.target.value })} placeholder={t('例: 料金の質問に、料金の頁を案内する')} />{fieldProblem('writing.ai.purpose')}</div>
           <div className={styles.field}><label htmlFor={`${id}-tone`}>{t('口調')}</label><input id={`${id}-tone`} maxLength={NOAH_SNS_LIMITS.toneMax} value={draft.writing.ai?.tone ?? ''} aria-describedby={describedBy('writing.ai.tone')} onChange={(e) => setAi({ tone: e.target.value })} placeholder={t('例: ていねいで、短く')} />{fieldProblem('writing.ai.tone')}</div>
