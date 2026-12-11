@@ -45,7 +45,7 @@ S #313 と U2 #307 は main に反映済み。S は一部で、公式 X 購読�
 
 Z の §9.1 は Q/R/S の一部残件で未成立。§6(3) の production migration ledger と既存定義を閲覧できず、D1・Sites 保存/公開・`noah:prod:check` は未実施。公開前検査と入口 source の確認は一部にとどまり、#316 の merge は本番公開・受入を意味しない。
 
-独立検収として actual main `89e97e77c9167992d090028f653b4585e9ff45c1`（migration tree は replay 済みの `5a9ee639489de4521002e53c12e02375564bee81` と不変）の source/SQLite を確認した。候補時点の 0072〜0077、0078、0079 の重複 checkpoint はこの canonical replay にまとめる。正確な順番は `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes`。両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。生成 status は Web 242 表・61 migrations・最新 0080、両系列合計 319 表、production readback 0/6。本番 D1 へ適用した証拠ではない。
+独立検収として actual main `89e97e77c9167992d090028f653b4585e9ff45c1`（migration tree は replay 済みの `5a9ee639489de4521002e53c12e02375564bee81` と不変）の source/SQLite を確認した。候補時点の 0072〜0077、0078、0079 の重複 checkpoint はこの canonical replay にまとめる。正確な順番は `0072_noah_akira_market` → `0073_eve_model_shelf` → `0074_eve_learning_gate` → `0075_noah_link_page_stats` → `0076_noah_sns` → `0077_noah_inbox` → `0078_noah_market_related_marks` → `0079_noah_sns_provider_controls` → `0080_noah_x_likes`。両系列を各 2 回適用し、9 migration の blob SHA、既存定義、再適用結果が完全一致した。追加定義数は `55・6・4・1・11・6・3・2・5`、両 journal は 0079 idx59 → 0080 idx60（`when` `4102444800053`）。source status は 6 境界合計 319 表（うち Web D1 242 表）、Web migrations 61、latest 0080、6 境界の production readback 0。本番 D1 へ適用した証拠ではない。
 
 以下の段落はマージ前の初回 checkpoint であり、R の現在状態は上の追記を正本とする。
 
