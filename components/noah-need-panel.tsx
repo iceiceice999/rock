@@ -6,7 +6,7 @@ import { noahCardProfiles, type NoahCardProfile } from '@/lib/noah-need-route';
 import { NOAH_CARD_ROLE_LABEL } from '@/lib/noah-need-concepts';
 import { noahHashEmbedder } from '@/lib/noah-need-embed';
 import { noahNeedWorkerEmbedder } from '@/lib/noah-need-model';
-import { noahNeedRemember, noahNeedStoreLoad, noahNeedStoreUpdate, type NoahNeedStoreState } from '@/lib/noah-need-store';
+import { noahNeedClock, noahNeedRemember, noahNeedStoreLoad, noahNeedStoreUpdate, noahNeedTimezoneOffset, type NoahNeedStoreState } from '@/lib/noah-need-store';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import cardsFile from '@/data/noah-part-cards.json';
@@ -87,32 +87,34 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     void noahNeedStoreLoad().then(async next => {
       if (cancelled) return;
       setStore(next);
-      const now = Date.now();
-      await calculate(next, now, -new Date(now).getTimezoneOffset());
+      const now = noahNeedClock();
+      await calculate(next, now, noahNeedTimezoneOffset(now));
     });
     return () => { cancelled = true; };
   }, []);
 
   async function update(operation: (current: NoahNeedStoreState) => NoahNeedStoreState) {
-    const now = Date.now();
+    const now = noahNeedClock();
     const result = await noahNeedStoreUpdate(operation, now);
     setStore(result.state);
     if (!result.saved) setError('このブラウザーに設定を保存できませんでした。');
-    await calculate(result.state, now, -new Date(now).getTimezoneOffset());
+    await calculate(result.state, now, noahNeedTimezoneOffset(now));
   }
 
   async function declineRoute(route: NoahNeedEngineResult['feed'][number]) {
     if (!store) return;
     const key = route.steps.find(step => step.key)?.key;
     if (!key) return;
-    await update(current => ({ ...current, declined: [...current.declined.filter(item => item.key !== key), { key, at: Date.now() }].slice(-500) }));
-    void noahNeedRemember({ source: 'noah-outcome', text: route.reason.slice(0, 300), at: Date.now(), outcome: { cardKey: key, result: 'declined' } });
+    const now = noahNeedClock();
+    await update(current => ({ ...current, declined: [...current.declined.filter(item => item.key !== key), { key, at: now }].slice(-500) }));
+    void noahNeedRemember({ source: 'noah-outcome', text: route.reason.slice(0, 300), at: now, outcome: { cardKey: key, result: 'declined' } }, now);
   }
 
   async function confirmRoute(route: NoahNeedEngineResult['feed'][number]) {
     const key = route.steps.find(step => step.key)?.key;
     if (!key) return;
-    void noahNeedRemember({ source: 'noah-outcome', text: route.reason.slice(0, 300), at: Date.now(), outcome: { cardKey: key, result: 'solved' } });
+    const now = noahNeedClock();
+    void noahNeedRemember({ source: 'noah-outcome', text: route.reason.slice(0, 300), at: now, outcome: { cardKey: key, result: 'solved' } }, now);
   }
 
   async function hideRoute(route: NoahNeedEngineResult['feed'][number]) {
@@ -125,7 +127,8 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   async function declineGap() {
     if (!store || !result?.gaps[0]) return;
     const gap = result.gaps[0];
-    await update(current => ({ ...current, gapDeclined: [...current.gapDeclined.filter(item => item.signature.join(',') !== gap.signature.join(',')), { signature: gap.signature, at: Date.now() }].slice(-500) }));
+    const now = noahNeedClock();
+    await update(current => ({ ...current, gapDeclined: [...current.gapDeclined.filter(item => item.signature.join(',') !== gap.signature.join(',')), { signature: gap.signature, at: now }].slice(-500) }));
   }
 
   async function sendGap() {

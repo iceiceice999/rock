@@ -18,6 +18,10 @@ export const NOAH_NEED_STORE_SCHEMA = 'noah-need-store/2' as const;
 const STATE_STORE = 'state';
 const STATE_KEY = 'current';
 
+/** UI のイベントから時刻を直接読まず、確定した clock を純粋な計算へ渡す。 */
+export function noahNeedClock(): number { return Date.now(); }
+export function noahNeedTimezoneOffset(now: number): number { return -new Date(now).getTimezoneOffset(); }
+
 export type NoahNeedDeclined = { key: string; at: number };
 export type NoahNeedGapDeclined = { signature: string[]; at: number };
 

@@ -8,7 +8,7 @@ import {
 } from '@/lib/noah-need-sources';
 import { NOAH_REGION_LABEL } from '@/lib/noah-need-concepts';
 import {
-  noahNeedClear, noahNeedRememberMany, noahNeedSetConsent,
+  noahNeedClear, noahNeedClock, noahNeedRememberMany, noahNeedSetConsent,
   noahNeedSetSensitiveRetention, noahNeedStoreLoad, noahNeedStoreUpdate, type NoahNeedRawEvent, type NoahNeedStoreState,
 } from '@/lib/noah-need-store';
 import styles from './noah-pins.module.css';
@@ -56,7 +56,7 @@ export default function NoahNeedSettings({ onChange }: Props) {
     if (!state || !file) return;
     setBusy(true); setError('');
     try {
-      const now = Date.now();
+      const now = noahNeedClock();
       const raw = importer.reader(await file.text(), now);
       const result = await noahNeedRememberMany(raw, now);
       if (!result.saved) throw new Error('保存できませんでした。');
