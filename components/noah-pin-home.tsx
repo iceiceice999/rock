@@ -35,6 +35,7 @@ import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import styles from './noah-pins.module.css';
 import wish from './noah-wish.module.css';
 import { noahHomePageKey } from '@/lib/noah-home-first-page-key';
+import { useNoahIdle } from './use-noah-idle';
 /** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
 const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
   card.instant && Object.hasOwn(NOAH_WISH_CAST, card.instant) ? card.instant as NoahInstantId : null;
@@ -101,6 +102,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 一覧の API に、今の言葉をいつも渡す（仕様書 251 の 1.1。日本語の時だけ、Noah の小さな Agent が一覧に入り、ホームの先頭の列で並ぶ）。続きの頁も、この key から同じ lang で読む。
   // 「学ぶ」の頁（learn。一覧の上から何枚かを「人気」に出す）は、ホームの先頭の列で並べ替えないよう、言葉を渡さない（今と同じ並び）。
   const key=initialKey,current=state?.key===key?state:undefined;
+  const hasFirstPage = Boolean(current?.page);
+  const idle = useNoahIdle();
   const generation=useRef(0), inFlight=useRef<string|null>(null);
   // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
   // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
@@ -165,7 +168,9 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- 保存先ができても、一覧は読み直さない（読み始めた時に保存先があったかだけを覚える。2.4）。
   },[key,attempt,initialPage]);
   useEffect(() => {
-    if (!showFirstJobs) return;
+    // The server-rendered first page already puts a card on screen. Otherwise
+    // wait for the browser to become idle before fetching below-the-fold data.
+    if (!showFirstJobs || (!idle && !hasFirstPage)) return;
     const abort = new AbortController();
     void fetch('/api/noah/combinations', { signal: abort.signal })
       .then(async response => {
@@ -175,7 +180,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         if (!abort.signal.aborted) setRevenueAgents(items);
       }).catch(() => { if (!abort.signal.aborted) setRevenueAgents([]); });
     return () => abort.abort();
-  }, [showFirstJobs]);
+  }, [showFirstJobs, idle, hasFirstPage]);
   // 検索の結果（最初の頁）が来た時に、検索の数を数える部品へ渡す（仕様書 250 の 2.4 の 3）。同じ key では 1 回だけ。
   const settledKey = useRef('');
   const searchTotal = searchQuery.trim() && current?.page ? current.page.total : null;
