@@ -144,10 +144,26 @@ export const NOAH_SEARCH_SYNONYMS: Readonly<Record<string, readonly string[]>> =
 };
 
 /** 語の間の残り。辞書の語を拾えた時、これだけで出来た残りは捨てる。 */
-const PARTICLES = /^(?:の|を|に|で|と|が|は|も|へ|や|から|まで|より|する|して|したい|したり|させる|できる|ため|ための|用|向け|的|系|な|っぽい|みたいな|してほしい|ほしい|を探して|探して|教えて|ください|について|やり方|方法)+$/;
+const PARTICLE_TOKENS = [
+  'の', 'を', 'に', 'で', 'と', 'が', 'は', 'も', 'へ', 'や', 'から', 'まで', 'より',
+  'する', 'して', 'したい', 'したり', 'させる', 'できる', 'ため', 'ための', '用', '向け',
+  '的', '系', 'な', 'っぽい', 'みたいな', 'してほしい', 'ほしい', 'を探して', '探して',
+  '教えて', 'ください', 'について', 'やり方', '方法',
+].sort((a, b) => b.length - a.length);
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const SUFFIXES = ['izations', 'ization', 'ations', 'ation', 'ators', 'ator', 'izers', 'izer', 'izes', 'ize', 'ings', 'ing', 'ions', 'ion', 'ates', 'ate', 'ers', 'er', 'ies', 'es', 'ed', 's', 'y'];
 const KEYS = Object.keys(NOAH_SEARCH_SYNONYMS).sort((a, b) => b.length - a.length);
+
+/** 助詞などだけで構成された残りかを、固定語の左からの走査で判定する。 */
+function isParticlesOnly(value: string): boolean {
+  if (!value) return false;
+  for (let index = 0; index < value.length;) {
+    const particle = PARTICLE_TOKENS.find((candidate) => value.startsWith(candidate, index));
+    if (!particle) return false;
+    index += particle.length;
+  }
+  return true;
+}
 
 /** 英語の語を、簡単な語尾を落とした語幹にする（残りが 4 文字以上の時だけ）。 */
 export function noahSearchStem(word: string): string {
@@ -191,7 +207,7 @@ export function noahSearchTerms(query: string): string[][] {
         for (const key of keys) groups.push([key, ...NOAH_SEARCH_SYNONYMS[key]]);
         continue;
       }
-      groups.push(rest.filter((part) => !PARTICLES.test(part)).length ? [token] : []);
+      groups.push(rest.some((part) => !isParticlesOnly(part)) ? [token] : []);
       continue;
     }
     const stem = noahSearchStem(token);
