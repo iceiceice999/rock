@@ -283,7 +283,7 @@
 | 246 | [246-eve-learning-gate.md](246-eve-learning-gate.md) | 学習の入口: 使うのは全員、学習に入るのは条件を全部満たした記録だけ（判定の関数・読み取り・表の下書き・試験 T1〜T18） | ✅ [PR #264](https://github.com/iceiceice999/rock/pull/264)（試験 31 件）。同意の画面・保存・学習の実行は未着手 |
 | 260 | [260-noah-deep-bridge.md](260-noah-deep-bridge.md) | 奥の入口: 気になった文から、検索に出ない正規の場所（国会の議事録・法令・論文）の元の資料を、本人の端末が直接たずねて並べる。場所の一覧 16、その場で出す接続口 5、拡張の右クリック「Nöah で奥を見る」と「これ不便」。言葉は Noah のサーバーを通らない。判定しない | ✅ PR #258（式・画面・拡張・試験。本番への公開と、本物の Chrome での拡張の確かめは、まだ） |
 | 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の次の段: 申請が済んだ場所（国会図書館サーチ・CiNii・J-STAGE・e-Stat）を、その場で出す。Android の共有から入る。6 つの言語。「今きいていそうな物」の道に足す。拡張の一周の確かめ。mii の声。**1 は、本人の申請の後** | 未着手 |
-| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分: 本人が貼った動画の URL を、棚に分け、今日やる分（初めは 15 分）に組み、公式の再生の枠で続けて流す。動画は保存しない。端末の中だけ | 未着手 |
+| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分: 本人が貼った動画の URL を、棚に分け、今日やる分（初めは 15 分）に組み、公式の再生の枠で続けて流す。動画は保存しない。端末の中だけ | 🔶 [PR #302](https://github.com/iceiceice999/rock/pull/302)（実装・対象試験・型/lint/map check済み。ブラウザ・localhost production・全verifyは容量不足で未実施。main未反映） |
 | 247 | [247-eve-model-shelf-stage2.md](247-eve-model-shelf-stage2.md) | Eve のモデルの棚の次の段: 掲載料が効く幅（基準の 1.1 倍）と、影の計算の記録（請求は 1 円も変えない） | ✅ [PR #268](https://github.com/iceiceice999/rock/pull/268)（migration 0073 に付け替えた。本番の D1 には未適用） |
 | 248 | [248-eve-learning-gate-stage2.md](248-eve-learning-gate-stage2.md) | 学習の入口の第 2 段: 同意と判定を、保存できる所まで | ✅ [PR #270](https://github.com/iceiceice999/rock/pull/270)（migration 0074 に付け替えた。本番の D1 には未適用） |
 | 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286 |
@@ -293,7 +293,7 @@
 | 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | 設計と検索の言葉のデータだけ（枝 `claude/noah-find-20261211`）。コードは未着手 |
 
 | 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の、申請の後の段 | 未着手（本人の申請の後） |
-| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分（`/noah/clips`）: 保存した動画を、今日やる分に組む | 未着手 |
+| 262 | [262-noah-clip-menu.md](262-noah-clip-menu.md) | 今日の分（`/noah/clips`）: 保存した動画を、今日やる分に組む | 🔶 [PR #302](https://github.com/iceiceice999/rock/pull/302)（実装・対象試験・型/lint/map check済み。ブラウザ・localhost production・全verifyは容量不足で未実施。main未反映） |
 
 | 270 | [270-noah-in-place-chrome.md](270-noah-in-place-chrome.md) | Noah を、使っているサイトの上に出す Chrome 拡張（押して話す・サイドパネルで入った道具を見せる・押した時だけそのタブを読む。12-08 に書いた物。番号は 194 から付け替えた） | 未着手 |
 | 271 | [271-noah-in-place-iphone.md](271-noah-in-place-iphone.md) | Noah を、iPhone の上から呼ぶ（Controlセンターから押して話す・Live Activity で見せる・共有メニューでリンクを受ける。12-08 に書いた物。番号は 195 から付け替えた） | 未着手 |
