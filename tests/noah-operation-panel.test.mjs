@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import { visiblePollingFixture } from './helpers/noah-visible-polling-fixture.mjs';
 
 const compiled = ts.transpileModule(readFileSync(new URL('../components/noah-operation-panel.tsx', import.meta.url), 'utf8'), {
@@ -33,6 +34,7 @@ function harness(fetcher, ownCodex = false) {
       if (id.endsWith('.css')) return { default: {} };
       if (id === '@/lib/noah-execution-contract.mjs') return {recipeFor:()=>null};
       if (id === 'next/link') return {default:'a'};
+      if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       throw new Error(`Unexpected module ${id}`);
     },
   });

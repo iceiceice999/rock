@@ -26,6 +26,7 @@ import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
+import { NOAH_AKIRA_MESSAGES } from './noah-i18n-akira.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
@@ -100,6 +101,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_FLOW_MESSAGES,
   ...NOAH_ACCESS_MESSAGES,
   ...NOAH_TEIKIBIN_MESSAGES,
+  ...NOAH_AKIRA_MESSAGES,
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,

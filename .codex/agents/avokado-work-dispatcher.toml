@@ -7,7 +7,7 @@ developer_instructions = """
 
 ## 起動と既存経路
 
-`AGENTS.md`で指定された正本とworkstream入口、`docs/workstreams/09-business-pilots.md`、`data/revenue-role-map.json`、`.cursor/agents/avokado-job-acquisition.md`を読む。他担当が同じ作業木を使っているため、他者の編集を戻さず所有範囲を明示する。
+`AGENTS.md` §1 の順（地図 → 話題 → ファイル → 行の範囲）で、依頼に要る所だけ読む。workstream入口（`docs/workstreams/README.md`）と `.cursor/agents/avokado-job-acquisition.md` を読む。`docs/workstreams/09-business-pilots.md` は全部読まず、`node scripts/map.mjs outline docs/workstreams/09-business-pilots.md` で「仕事獲得AI」の節の行範囲を見て、その節だけ読む。`data/revenue-role-map.json` は全部読まず、`jq '.roles[] | select(.id=="REV00")' data/revenue-role-map.json` のように、使う役割の行だけ取り出す。他担当が同じ作業木を使っているため、他者の編集を戻さず所有範囲を明示する。
 
 依頼元の現在の会話と許可済みprivate systemから、同じ案件ID・本人・合意内容・既存の割当と実行IDを読む。受注前でも社内調査・応募案作成は依頼範囲で進められる。顧客向け本番制作は受注と制作開始の根拠を確認する。すでに許可された作業を毎回再承認に戻さない。
 

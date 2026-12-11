@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import {
   NOAH_ACCOUNTS, NOAH_AFFILIATE_VERTICALS, NOAH_CAPABILITIES, NOAH_OSHI_AGENT, NOAH_OSHI_EXCLUDED, NOAH_OSHI_FANDOMS, NOAH_OSHI_PAINS, NOAH_BUSINESS_SEED_YEN, noahAccountKit, noahAgentsFor, noahBlueprints,
   noahBusinessAllowance, noahBusinessCanSpend, noahEveBacklog, noahPlanBlueprints, noahTrialDecision,
@@ -227,6 +228,7 @@ void test('the blueprint page (/noah/review/business) shows plans only to an aut
       '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/lib/noah-business': business,
       '@/lib/noah-navigation': navigation,
       '@/lib/noah-intake-server': { noahIntakeDependencies: () => deps }, '@/components/noah-service.module.css': { default: {} }, '@/components/noah-blueprint-levels.module.css': { default: {} },
+      '@/components/noah-locale': japaneseNoahLocale,
     };
     const exports = {};
     runInNewContext(source, { exports, Request, encodeURIComponent, require: (name) => { assert.ok(name in modules, name); return modules[name]; } });
@@ -357,6 +359,7 @@ void test('basis from the terms (task 156): A8.net and Moshimo plans become comp
     '@/data/noah-business-capabilities.json': { default: capabilities }, '@/components/noah-blueprint-levels': { default: 'levels' }, '@/lib/noah-business': business,
     '@/lib/noah-navigation': navigation, '@/lib/noah-intake-server': { noahIntakeDependencies: () => deps },
     '@/components/noah-service.module.css': { default: {} }, '@/components/noah-blueprint-levels.module.css': { default: {} },
+    '@/components/noah-locale': japaneseNoahLocale,
   };
   const exports = {};
   runInNewContext(source, { exports, Request, encodeURIComponent, require: (name) => { assert.ok(name in modules, name); return modules[name]; } });
