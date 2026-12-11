@@ -1,5 +1,6 @@
 ## 2026-12-12
 - miiの内部設計を改訂。固定4 Tower・Hub・表示層と可搬Core、Eve・Noahの共通OS、USB実測から実機受入までを[29章](docs/mii/design/29-internal-architecture.md)に記録（mainへ直接反映）。
+- 作業票272の実装・検査と残件を履歴の台帳・報告に記録した（[PR #318](https://github.com/iceiceice999/rock/pull/318)）。
 - NoahのAgent詳細に無料ポイントの予測市場を追加。売買・残高・月次の結果判定と精算をD1に記録する（0081・[PR #317](https://github.com/iceiceice999/rock/pull/317)）。
 - Noahの既存詳細に継承記録、名義取引とAgent別の予測リーグを組み込んだ（[PR #317](https://github.com/iceiceice999/rock/pull/317)）。
 - Eve の端末自己紹介・承認端末同期・端末別モデル選択・配置判断を実装した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel の payload/confirm は維持し、D1 migration・実機/署名・本番課金は未実施。
