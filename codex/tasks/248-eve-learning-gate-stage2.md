@@ -6,7 +6,7 @@
 
 | 物 | 完了の確かめ方 |
 | --- | --- |
-| 移行 `drizzle/0072_eve_learning_gate.sql`（`drizzle-main/` にも同じ物）と journal、`db/schema.ts` の 3 つの表 | `node scripts/check-web-schema.mjs` が通る。`tests/eve-learning-store.test.mjs` の「移行 0072」が、下書きと同じ定義・2 回流しても変わらない事を確かめる。**本番の D1 には当てない** |
+| 移行 `drizzle/0074_eve_learning_gate.sql`（`drizzle-main/` にも同じ物）と journal、`db/schema.ts` の 3 つの表 | `node scripts/check-web-schema.mjs` が通る。`tests/eve-learning-store.test.mjs` の「移行 0072」が、下書きと同じ定義・2 回流しても変わらない事を確かめる。**本番の D1 には当てない** |
 | 同意の保存と取り消し（`lib/eve-learning-store.ts`） | 同じ試験の「同意」「取り消し」「他人の同意」が通る |
 | 注意の文（版 `eve-learning-notice/1`。`lib/eve-learning-contract.ts`） | 「注意の文」の試験が、決めた事が全部入り、返しの言葉が無い事を確かめる |
 | 判定の保存（`saveDecisions`・`judgeWork`）と、仕事の記録からの組み立て（`lib/eve-learning-record.ts`） | 「判定の保存」「仕事の記録から組み立てる」の試験が通る |
@@ -42,7 +42,7 @@
 
 ## 3. 作る物
 
-1. **移行 0072。** 下書きと同じ 3 つの表。journal は idx 52、when `4102444800045`。`db/schema.ts` に `eveLearningConsents`・`eveLearningDecisions`・`eveLearningBatches`。
+1. **移行 0074（2026-12-11 に 0072 から付け替えた。0072 は PR #283、0073 は PR #268 が先に使った）。** 下書きと同じ 3 つの表。journal は idx 54、when `4102444800047`。`db/schema.ts` に `eveLearningConsents`・`eveLearningDecisions`・`eveLearningBatches`。
 2. **同意（`lib/eve-learning-store.ts`）。** 入力は `{ action: 'consent', id（UUID）, noticeVersion: 'eve-learning-notice/1', stepRefs（extract・classify・reformat の 1〜3 個、重なり無し）, days（90・180・365）, thirdPartyFree: true }` だけ。始まりは同意した時、終わりは始まり + 期間。同じ `id` の再送は、本人・工程・期間・版が同じなら今の行を返す。違えば 409（他人の `id` も 409 で、中身を見せない）。1 人 200 件まで（INSERT の文の中で数える）。取り消しは本人の行の `revoked_at` に時刻を入れるだけ（2 回目は同じ行を返す。他人の行は 404）。
 3. **注意の文（`lib/eve-learning-contract.ts` の `EVE_LEARNING_NOTICE`）。** 依頼の (a)〜(e) を全部入れる。返しは書かない。
 4. **判定の保存。** `saveDecisions(values, examHashes)`: 読めない記録は数えて保存しない。工程の評価用の問いの hash の集まりが無い記録は、C8 を確かめられないので数えて保存しない。同意は記録の本人の物だけを表から読む（取り消した物も渡す）。`INSERT OR IGNORE`（同じ判定の版で 2 回判定しても書き換えない）。`object_key` は NULL のまま。`judgeWork(owner, workId, examHashes)`: 本人の仕事を 1 件読み、`learningRecordFromWork` で組み立てる。取れない欄があれば、判定も保存もせず、足りない欄を返す。
