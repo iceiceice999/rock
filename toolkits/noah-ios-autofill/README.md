@@ -12,7 +12,9 @@ xcodegen generate --spec toolkits/noah-ios-autofill/project.yml
 open toolkits/noah-ios-autofill/NoahAutoFill.xcodeproj
 ```
 
-署名してインストールする場合は、アプリ本体と2つの拡張で同じApple Developer Teamを選びます。Apple Developer側には、各ターゲットのbundle IDと共有のApp Groupを登録します。本体とNoahTextAutoFillにはAutoFill Credential Provider capabilityが必要です。チーム設定と署名はXcodeで行います。
+署名してインストールする場合は、アプリ本体と4つの拡張（Safari・Text AutoFill・Control・共有）で同じApple Developer Teamを選びます。Apple Developer側には、各ターゲットのbundle IDと共有のApp Groupを登録します。本体とNoahTextAutoFillにはAutoFill Credential Provider capabilityが必要です。チーム設定と署名はXcodeで行います。
+
+Control・Live Activity・共有メニューを含む時は、`build-web.mjs` がSafari用ファイルと、端末内の `evePainPlan` を呼ぶ `.generated/LocalPainPlan.js` を作ってから `xcodegen generate` を実行します。署名なしのmacOS環境では、XcodeGen生成とSimulator向けビルドまでを確認し、マイク・Control・共有メニューの実機動作は本人の端末で確かめます。
 
 ## iPhoneで使う
 
@@ -20,6 +22,10 @@ open toolkits/noah-ios-autofill/NoahAutoFill.xcodeproj
 2. Safariのページメニューから「Nöah」を開き、中央のロゴを押してつなぎます。もう一度押すと、このiPhoneの連携を解除します。
 3. Safariで別のHTTPSサイトの登録欄を開き、ページメニューの「Noahで入れる」を選びます。
 4. 他のアプリで使うときは、「一般 → 自動入力とパスワード」でNöahを有効にします。対応する入力欄で「自動入力」を開き、Noahから入力する項目を選びます。
+
+Controlセンター・ロック画面・アクションボタンのControlは、押下・離上をアプリへ別々に渡せないため、Noahのアプリを開く入口だけです。アプリ内の「押している間だけ話す」を押している間だけマイクを使い、離す・画面を離れる・音声割込みで停止します。文字起こしは端末内対応の時だけ行い、録音と文字は保存しません。Live Activityは録音中に表示し、終了時に閉じます。
+
+共有メニューからはURLと題名だけを受けます。画像・動画・ファイル・ページ本文は受けず、受け取ったページはApp Groupに置き、Noahアプリを開いた時に確認します。共有拡張からアプリを直接開けない時は、拡張内の案内を閉じてNoahを本人が開きます。
 
 Safariでは入力先を表示し、フォームの対応する空欄に入力します。複数のフォームがある場合は入力対象の欄を選んでから開きます。他のアプリでは本人が選んだ一項目をiOSが現在の欄に挿入します。内容を確認して送信してください。
 

@@ -1,6 +1,6 @@
 import Foundation
 
-enum NoahInPlacePhase: String, Codable {
+enum NoahInPlacePhase: String, Codable, Hashable {
     case before
     case working
     case entered
@@ -23,7 +23,7 @@ enum NoahInPlaceStateError: Error {
 }
 
 /// Chrome の lib/noah-in-place-state.ts と同じ遷移。処理の結果を受け取った時だけ更新する。
-struct NoahInPlaceTool: Codable, Equatable, Identifiable {
+struct NoahInPlaceTool: Codable, Equatable, Hashable, Identifiable {
     let id: String
     let name: String
     let origin: String
@@ -61,8 +61,8 @@ struct NoahInPlaceTool: Codable, Equatable, Identifiable {
 }
 
 /// Live Activity へ渡す表示用の形。URL、録音、文字起こしは含めない。
-struct NoahInPlaceLiveState: Codable, Equatable {
-    struct Row: Codable, Equatable, Identifiable {
+struct NoahInPlaceLiveState: Codable, Equatable, Hashable {
+    struct Row: Codable, Equatable, Hashable, Identifiable {
         let id: String
         let name: String
         let state: NoahInPlacePhase

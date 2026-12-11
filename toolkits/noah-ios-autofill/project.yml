@@ -15,15 +15,26 @@ targets:
     sources:
       - Native/App
       - Native/Shared
+      - Native/ControlShared
+      - Native/ShareShared
+      - path: .generated/LocalPainPlan.js
+        buildPhase: resources
     dependencies:
       - target: NoahSafari
         embed: true
       - target: NoahTextAutoFill
         embed: true
+      - target: NoahControl
+        embed: true
+      - target: NoahShare
+        embed: true
     info:
       path: .generated/App-Info.plist
       properties:
         CFBundleDisplayName: Nöah
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: "押している間だけ聞きます。録音は残しません。"
+        NSSpeechRecognitionUsageDescription: "押している間だけ端末内で文字にします。外へ送信しません。"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -103,4 +114,46 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill.text
+        APPLICATION_EXTENSION_API_ONLY: YES
+  NoahControl:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Native/Control
+      - Native/ControlShared
+      - Native/Shared/NoahInPlaceState.swift
+    info:
+      path: .generated/Control-Info.plist
+      properties:
+        CFBundleDisplayName: Nöah
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill.control
+        APPLICATION_EXTENSION_API_ONLY: YES
+  NoahShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Native/Share
+      - Native/ShareShared
+    info:
+      path: .generated/Share-Info.plist
+      properties:
+        CFBundleDisplayName: Nöah
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsTextWithMaxCount: 1
+    entitlements:
+      path: .generated/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.si.avoado.noah.autofill]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah.autofill.share
         APPLICATION_EXTENSION_API_ONLY: YES
