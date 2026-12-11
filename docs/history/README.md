@@ -84,3 +84,12 @@ journal の `when` も、4 本が同じ `4102444800045` を使っている。ど
 - 本番 D1 の決まりの直し（PR #267）を入れていない（[地図と決まりの履歴](20261211-repo-map-and-rules.md) の 3.5）。
 - ほかの会話の枝に push していない。今動いている会話の枝（`claude/favorite-character-agent-20261211`）は触っていない。
 - 本番への公開・本番 D1・本物のお金には、触っていない。
+
+## 7. 2026-12-11 直近1か月の未統合差分の照合
+
+2026-11-11 から 12-11 まで。正本 `92318fdc7a5` に対して、ローカル357、正本223、旧リポジトリ117のブランチ参照を確認した。既存コミットと同じパッチや同内容のファイル、後続の変更、未マージの候補を確認した。作業ツリー140件のうち、実体のある50件の状態と、パスがなくなった90件の残存インデックスを照合した。後者にはステージ済み差分がなかった。インデックスに残らない未保存の内容は確認できない。ローカルの stash 16件も差分の対象パスを確認した。
+
+- [相棒キャラクター](../noah/drafts/favorite-character-agent-20261211.md)と[データ共有・Agentの組み合わせ](../noah/drafts/agent-network-data-and-pairing-20261211.md)の設計メモを、元の枝と同じ内容で保存した。どちらも未決定の下書き。
+- 旧リポジトリの依存更新 `b8e3a560563`、`2b43a25f07a`、`da736bd1785` を最新の lockfile に取り込んだ。npm レジストリの整合性ハッシュと照合し、対象の版を `npm ci` で解決した。
+- Noah の改善段1は照合中に [PR #288](https://github.com/iceiceice999/rock/pull/288) で main に入った。SNS 本体 [#289](https://github.com/iceiceice999/rock/pull/289)、改善段2 [#290](https://github.com/iceiceice999/rock/pull/290)、指示書 [#291](https://github.com/iceiceice999/rock/pull/291) は確認時点で検査中または失敗が残る。照合中に作られた家系図の [PR #292](https://github.com/iceiceice999/rock/pull/292) はドラフト。
+- [動画ピンの旧案 #158](https://github.com/iceiceice999/rock/pull/158) と [専用仮想画面の試作 #29](https://github.com/iceiceice999/rock/pull/29) はドラフト。旧動画ピンに対しては [PR #161](https://github.com/iceiceice999/rock/pull/161) の後続実装がある。
