@@ -12,7 +12,7 @@ const list = { items: [comment('older', '2026-12-11T22:59:59Z'), comment('kept',
   comment('self', recent, 'owner-id'), comment('community', recent, 'guest-id', '')] };
 const account = { ownerId: 'fixture-owner', accountId: 'owner-id', token: { accessToken: 'fixture-access' } };
 
-test('YouTube polls recent video comments only, with quota before the request', async () => {
+void test('YouTube polls recent video comments only, with quota before the request', async () => {
   const operations = [];
   const adapter = createYouTubeAdapter(async ({ operation }) => { operations.push(operation); return true; });
   const events = await adapter.poll(account, { async fetch(input) {
@@ -26,7 +26,7 @@ test('YouTube polls recent video comments only, with quota before the request', 
   assert.deepEqual(events.map(event => event.targetRef), ['kept']);
 });
 
-test('YouTube does not call the API after the read or send quota is declined', async () => {
+void test('YouTube does not call the API after the read or send quota is declined', async () => {
   const adapter = createYouTubeAdapter(async () => false);
   const fetch = async () => { assert.fail('a quota was required'); };
   assert.deepEqual(await adapter.poll(account, { fetch }, cutoff), []);
@@ -34,7 +34,7 @@ test('YouTube does not call the API after the read or send quota is declined', a
     { ok: false, status: 429, code: 'quota' });
 });
 
-test('YouTube uses its separate comment scope and replies to the identified parent', async () => {
+void test('YouTube uses its separate comment scope and replies to the identified parent', async () => {
   const adapter = createYouTubeAdapter(async () => true);
   const authorize = new URL(adapter.connectUrl('fixture-state', { NOAH_GOOGLE_CLIENT_ID: 'fixture-client' }, 'https://example.test/callback'));
   assert.equal(authorize.searchParams.get('scope'), YOUTUBE_COMMENT_SCOPE);
@@ -46,4 +46,24 @@ test('YouTube uses its separate comment scope and replies to the identified pare
     return Response.json({ id: 'reply-id' });
   } });
   assert.deepEqual(response, { ok: true, externalId: 'reply-id' });
+});
+
+void test('YouTube reserves read quota for each page and treats Google quota errors as skipped sends', async () => {
+  const charges = [];
+  const adapter = createYouTubeAdapter(async ({ operation }) => {
+    charges.push(operation);
+    return charges.length < 3 || operation === 'send';
+  });
+  const pages = [];
+  const events = await adapter.poll(account, { async fetch(input) {
+    const page = new URL(input).searchParams.get('pageToken');
+    pages.push(page);
+    return Response.json({ nextPageToken: page ? 'third' : 'second', items: [comment('shared', recent)] });
+  } }, cutoff);
+  assert.deepEqual(pages, [null, 'second']);
+  assert.deepEqual(events.map(event => event.targetRef), ['shared']);
+  assert.deepEqual(charges, ['read', 'read', 'read']);
+  assert.deepEqual(await adapter.send({ action: 'reply', account, event: events[0], text: 'fixture reply' }, {
+    async fetch() { return Response.json({ error: { errors: [{ reason: 'quotaExceeded' }] } }, { status: 403 }); },
+  }), { ok: false, status: 429, code: 'quota' });
 });

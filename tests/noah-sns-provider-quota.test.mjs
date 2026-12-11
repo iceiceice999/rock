@@ -21,7 +21,7 @@ function sqlite(t) {
   return { db, sql };
 }
 
-test('X budget charges both counters once and refuses the 21st owner/501st overall send', async t => {
+void test('X budget charges both counters once and refuses the 21st owner/501st overall send', async t => {
   const { db, sql } = sqlite(t);
   const now = () => Date.parse('2026-12-12T00:00:00Z');
   const reserve = xSnsBudget(db, now);
@@ -34,7 +34,7 @@ test('X budget charges both counters once and refuses the 21st owner/501st overa
   assert.equal(await xSnsBudget(null, now)('fixture'), false);
 });
 
-test('YouTube uses Pacific days and an independent read vs per-account send limit', async t => {
+void test('YouTube uses Pacific days and an independent read vs per-account send limit', async t => {
   const { db, sql } = sqlite(t);
   let time = Date.parse('2026-12-12T07:59:59Z');
   const reserve = youTubeSnsQuota(db, () => time);
@@ -51,7 +51,7 @@ test('YouTube uses Pacific days and an independent read vs per-account send limi
   assert.deepEqual(sql.prepare("SELECT day, used FROM noah_sns_provider_quota WHERE scope='read' ORDER BY day").all().map(row => [row.day, row.used]), [['2026-12-11', 2000], ['2026-12-12', 1]]);
 });
 
-test('X stores only a scoped mark for an opted-out actor and fails closed with no store', async t => {
+void test('X stores only a scoped mark for an opted-out actor and fails closed with no store', async t => {
   const { db, sql } = sqlite(t);
   const operation = xSnsOptOut(db, 'fixture-secret', () => 1000);
   const record = { ownerId: 'fixture-owner', accountId: 'fixture-account', actorId: '777' };

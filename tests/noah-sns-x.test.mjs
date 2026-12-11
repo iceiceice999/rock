@@ -8,7 +8,7 @@ const sign = (raw, secret = config.NOAH_X_SNS_CLIENT_SECRET) => `sha256=${create
 const sha = (value) => createHash('sha256').update(value).digest('base64url');
 const oauth2 = 'X-Twitter-Webhooks-Signature-OAuth2';
 
-test('X checks the signed CRC request and rejects failed OAuth2 even if legacy passes', async () => {
+void test('X checks the signed CRC request and rejects failed OAuth2 even if legacy passes', async () => {
   const crc = 'a'.repeat(48);
   const nonce = 'fixture-nonce';
   const query = `crc_token=${crc}&nonce=${nonce}`;
@@ -21,7 +21,7 @@ test('X checks the signed CRC request and rejects failed OAuth2 even if legacy p
   assert.equal(await verifyXActivitySignature(raw, new Headers({ [oauth2]: 'invalid', 'X-Twitter-Webhooks-Signature': sign(raw, config.NOAH_X_SNS_LEGACY_SIGNING_SECRET) }), config), false);
 });
 
-test('X reply and DM events require the intended recipient and exclude encrypted events', () => {
+void test('X reply and DM events require the intended recipient and exclude encrypted events', () => {
   const common = { filter: { user_id: '10' } };
   const payload = { author_id: '20', id: '30', created_at: '2026-12-12T01:00:00Z', in_reply_to_tweet_id: '40', in_reply_to_user_id: '10', text: 'fixture' };
   const dm = { type: 'message_create', id: '50', created_timestamp: '1784928224372', message_create: { sender_id: '20', target: { recipient_id: '10' }, message_data: { text: 'STOP' } } };
@@ -40,7 +40,18 @@ test('X reply and DM events require the intended recipient and exclude encrypted
   assert.equal(xAdapter.capabilities.pricing, 'metered');
 });
 
-test('X OAuth uses an S256 verifier that belongs to the signed state', async () => {
+void test('X gives a direct reply and its explicit mention the same deduplication key', () => {
+  const filter = { user_id: '10' };
+  const payload = { author_id: '20', id: '30', created_at: '2026-12-12T01:00:00Z',
+    in_reply_to_tweet_id: '40', in_reply_to_user_id: '10', text: 'fixture', entities: { mentions: [{ id: '10' }] } };
+  const [reply, mention] = parseXActivity({ data: [
+    { filter, payload, event_type: 'post.reply.create' }, { filter, payload, event_type: 'post.mention.create' },
+  ] });
+  assert.equal(reply.eventKey, mention.eventKey);
+  assert.equal(mention.kind, 'reply');
+});
+
+void test('X OAuth uses an S256 verifier that belongs to the signed state', async () => {
   const redirect = 'https://example.test/api/noah/sns/x/callback';
   const first = new URL(await xConnectUrl('fixture-state-one', config, redirect));
   const second = new URL(await xConnectUrl('fixture-state-two', config, redirect));

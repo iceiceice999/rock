@@ -57,6 +57,14 @@ export async function refreshYouTubeGrant(value: unknown, config: NoahSnsConfig,
   return { token: { accessToken, refreshToken: providerToken(response.body, 'refresh_token') || refreshToken }, expiresAt: now + expires * 1000 };
 }
 
+function isProviderQuotaError(status: number, body: Record<string, unknown> | null): boolean {
+  const failures = providerRecord(body?.error)?.errors;
+  return status === 429 || (Array.isArray(failures) && failures.some(failure => {
+    const reason = providerRecord(failure)?.reason;
+    return reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || reason === 'rateLimitExceeded';
+  }));
+}
+
 export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
   return {
     provider: 'youtube',
@@ -89,20 +97,33 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
         method: 'POST', headers: providerBearer(token),
         body: JSON.stringify({ snippet: { textOriginal: text, parentId: event.targetRef } }),
       });
+      if (!response.ok && isProviderQuotaError(response.status, response.body)) return providerSendError(429, 'quota');
       const externalId = id(response.body?.id);
       return response.ok && externalId
         ? { ok: true, externalId } : providerSendError(response.ok ? 502 : response.status, 'youtube-reply');
     },
     async poll(account, { fetch }, since) {
       const token = providerToken(account.token);
-      if (!token || !id(account.accountId) || !quota ||
-          !await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'read' })) return [];
+      if (!token || !id(account.accountId) || !quota) return [];
       const url = new URL(`${api}/commentThreads`);
       url.search = new URLSearchParams({ part: 'snippet', allThreadsRelatedToChannelId: account.accountId,
         order: 'time', textFormat: 'plainText', maxResults: '100' }).toString();
-      const response = await providerJson(fetch, url.href, { headers: providerBearer(token) });
-      if (!response.ok) throw Error('youtube-poll');
-      return parseYouTubeComments(response.body, account.accountId, since);
+      const events = new Map<string, NoahSnsEvent>();
+      const seenPages = new Set<string>();
+      for (let page = 0; page < 3; page += 1) {
+        if (!await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'read' })) break;
+        const response = await providerJson(fetch, url.href, { headers: providerBearer(token) });
+        if (!response.ok) {
+          if (isProviderQuotaError(response.status, response.body)) break;
+          throw Error('youtube-poll');
+        }
+        for (const event of parseYouTubeComments(response.body, account.accountId, since)) events.set(event.eventKey, event);
+        const next = providerText(response.body?.nextPageToken, 512);
+        if (!next || seenPages.has(next)) break;
+        seenPages.add(next);
+        url.searchParams.set('pageToken', next);
+      }
+      return [...events.values()];
     },
     connectUrl(state, config, redirectUri) {
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');

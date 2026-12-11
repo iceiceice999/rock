@@ -6,14 +6,14 @@ import { parseThreadsWebhook, threadsAdapter, threadsTextLength } from '../lib/n
 const config = { NOAH_THREADS_APP_ID: 'fixture-app', NOAH_THREADS_APP_SECRET: 'fixture-signing', NOAH_THREADS_VERIFY_TOKEN: 'fixture-verify', NOAH_THREADS_REVIEWED: '1' };
 const timestamp = '2026-12-12T01:00:00+0900';
 const webhook = {
-  target_id: '1234',
+  target_id: '9988',
   values: { field: 'replies', value: { id: '42', username: 'another_user', text: 'message', timestamp,
-    replied_to: { id: '1234' }, root_post: { id: '1234', owner_id: '77', username: 'owner' } } },
+    replied_to: { id: '2345' }, root_post: { id: '1234', owner_id: '77', username: 'owner' } } },
 };
 const event = parseThreadsWebhook(webhook)[0];
 const account = { accountId: '77', username: 'owner', token: { accessToken: 'fixture-access' } };
 
-test('Threads checks the raw-body Meta signature and maps replies by root owner', async () => {
+void test('Threads checks the raw-body Meta signature and maps replies by root owner', async () => {
   const body = new TextEncoder().encode(JSON.stringify(webhook));
   const digest = createHmac('sha256', config.NOAH_THREADS_APP_SECRET).update(body).digest('hex');
   assert.equal(await threadsAdapter.verifySignature(body, new Headers({ 'X-Hub-Signature-256': `sha256=${digest}` }), config), true);
@@ -21,21 +21,22 @@ test('Threads checks the raw-body Meta signature and maps replies by root owner'
   assert.equal(event.accountId, '77');
   assert.equal(event.kind, 'reply');
   assert.equal(event.targetRef, '42');
-  assert.deepEqual(parseThreadsWebhook({ ...webhook, target_id: '9988' }), []);
+  assert.equal(event.postRef, '1234');
+  assert.deepEqual(parseThreadsWebhook({ ...webhook, target_id: '' }), []);
 });
 
-test('Threads uses app-scoped recipient identifiers for mentions and counts emoji bytes', () => {
+void test('Threads uses app-scoped recipient identifiers for mentions and counts emoji bytes', () => {
   assert.equal(parseThreadsWebhook({ target_id: '77', values: { field: 'mentions', value: { id: '42', username: 'other', text: 'hello', timestamp } } })[0].accountId, '77');
   assert.equal(threadsTextLength('漢😀'), 5);
   assert.equal(threadsTextLength('漢'.repeat(500)), 500);
   assert.deepEqual(threadsAdapter.ready({ ...config, NOAH_THREADS_REVIEWED: undefined }), { ok: false, reason: 'review-pending' });
 });
 
-test('Threads does not repeat publishing when creation succeeds and publication fails', async () => {
+void test('Threads does not repeat publishing when creation succeeds and publication fails', async () => {
   const calls = [];
   const send = (text) => threadsAdapter.send({ action: 'reply', account, event, text }, {
     async fetch(url, init) {
-      calls.push({ url, body: JSON.parse(init.body) });
+      calls.push({ url, body: Object.fromEntries(init.body) });
       return calls.length === 1 ? Response.json({ id: '123' }) : Response.json({}, { status: 503 });
     },
   });

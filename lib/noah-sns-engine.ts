@@ -99,12 +99,12 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     const aad = noahSnsTokenAad(account.provider, account.accountId);
     try {
       const token = await deps.cipher.open(account.ownerId, aad, tokenCipher);
-      const refresh = deps.adapters[account.provider]?.refreshToken;
+      const adapter = deps.adapters[account.provider];
       const now = deps.now();
-      if (!refresh || !deps.config || account.tokenExpiresAt === null || account.tokenExpiresAt - now > 60_000) {
+      if (!adapter?.refreshToken || !deps.config || account.tokenExpiresAt === null || account.tokenExpiresAt - now > 60_000) {
         return { ...rest, token };
       }
-      const renewed = await refresh(token, deps.config, deps.fetch, now);
+      const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
       if (!renewed) return account.tokenExpiresAt > now ? { ...rest, token } : null;
       const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
       if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {

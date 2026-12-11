@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tiktokAdapter } from '../lib/noah-sns-tiktok.ts';
 
-test('TikTok stays review-pending with no writable operation or accepted webhook', async () => {
+void test('TikTok stays review-pending with no writable operation or accepted webhook', async () => {
   assert.deepEqual(tiktokAdapter.ready({}), { ok: false, reason: 'review-pending' });
   assert.deepEqual(tiktokAdapter.capabilities.triggers, []);
   assert.deepEqual(tiktokAdapter.capabilities.actions, []);

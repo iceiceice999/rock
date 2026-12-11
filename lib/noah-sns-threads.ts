@@ -23,11 +23,11 @@ export function parseThreadsWebhook(body: unknown): NoahSnsEvent[] {
   // target_id is a media ID for a reply and an app-scoped account ID for a mention.
   const accountId = reply ? id(rootPost?.owner_id) : id(root?.target_id);
   const postId = id(item.id);
-  const postRef = reply ? id(root?.target_id) : postId;
+  const postRef = reply ? id(rootPost?.id) : postId;
   const actor = providerText(item.username, 60).trim().toLowerCase();
   const occurredAt = Date.parse(providerText(item.timestamp, 50));
   if (!accountId || !postId || !postRef || !/^[a-z0-9_.]{1,60}$/u.test(actor) || !Number.isFinite(occurredAt)) return [];
-  if (reply && id(rootPost?.id) !== postRef && id(parent?.id) !== postRef) return [];
+  if (reply && !id(root?.target_id)) return [];
   const kind = reply ? 'reply' : 'mention';
   return [{
     provider: 'threads', accountId, kind, eventKey: `threads:${kind}:${postId}`,
@@ -64,15 +64,17 @@ export const threadsAdapter: NoahSnsAdapter = {
     if (action !== 'reply' || event.accountId !== account.accountId || !id(event.targetRef) ||
         event.isSelf || event.actorId === account.username.toLowerCase() ||
         !text.trim() || threadsTextLength(text) > 500) return providerSendError(422, 'unsupported');
+    const headers = new Headers(providerBearer(access));
+    headers.set('Content-Type', 'application/x-www-form-urlencoded');
     const made = await providerJson(fetch, `${graph}/me/threads`, {
-      method: 'POST', headers: providerBearer(access),
-      body: JSON.stringify({ media_type: 'TEXT', text, reply_to_id: event.targetRef }),
+      method: 'POST', headers,
+      body: new URLSearchParams({ media_type: 'TEXT', text, reply_to_id: event.targetRef }),
     });
     const container = id(made.body?.id);
     if (!made.ok || !container) return providerSendError(made.ok ? 502 : made.status, 'threads-container');
     // Once publication is attempted, return one outcome. A missing response is not grounds to retry.
     const posted = await providerJson(fetch, `${graph}/${account.accountId}/threads_publish`, {
-      method: 'POST', headers: providerBearer(access), body: JSON.stringify({ creation_id: container }),
+      method: 'POST', headers, body: new URLSearchParams({ creation_id: container }),
     });
     const externalId = id(posted.body?.id);
     return posted.ok && externalId
