@@ -54,6 +54,16 @@
 .metrics > div { padding: 20px; border: 1px solid var(--os-line); border-radius: 14px; display: grid; gap: 12px; }
 .metrics small { color: var(--os-muted); }
 .metrics strong { font-size: 25px; }
+.loading { min-height: 420px; display: grid; align-content: start; gap: 18px; }
+.loadingMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.loadingMetrics span,
+.loadingTable {
+  border: 1px solid var(--os-line);
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--os-line) 35%, var(--os-raised) 50%, var(--os-line) 65%) 20px 20px / calc(100% - 40px) 18px no-repeat;
+}
+.loadingMetrics span { min-height: 108px; }
+.loadingTable { min-height: 210px; }
 .tableWrap { overflow-x: auto; border: 1px solid var(--os-line); border-radius: 14px; }
 .tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tableWrap th, .tableWrap td { padding: 14px; text-align: left; border-bottom: 1px solid var(--os-line); min-width: 80px; }

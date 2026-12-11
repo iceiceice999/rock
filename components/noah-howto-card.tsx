@@ -88,9 +88,11 @@ function decide(): boolean {
   return decided;
 }
 
-export function useNoahHowtoCard(): { show: boolean; dismiss: () => void } {
-  // サーバーと、ブラウザで描き始め（hydration）の 1 回目は、出さない（描いた中身を合わせるため）。その後に cookie を読んで決める。
-  const show = useSyncExternalStore(subscribe, decide, () => false);
+export function useNoahHowtoCard(initial = false): { show: boolean; dismiss: () => void } {
+  // The plain home can tell the server whether the cookie exists.  Keeping the
+  // same value as the hydration snapshot prevents the help card from shifting
+  // the first row after SSR.
+  const show = useSyncExternalStore(subscribe, decide, () => initial);
   return {
     show,
     dismiss: () => {

@@ -26,6 +26,7 @@ import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
 import { announceNoahSearch } from './noah-live-search';
 import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
+import { useNoahIdle } from './use-noah-idle';
 
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
@@ -57,7 +58,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
   // 残りの枠は本人の物なので、保存先ができてから読む（読むだけの頁は、保存先を待たずに描く。docs/noah/spec-251-first-result.md の 2.3）。
   const browserReady = useNoahBrowserReady();
-  const allowances = useNoahAllowances(browserReady && effectiveMode === 'public' && !preview && pathname !== '/noah/account');
+  const idle = useNoahIdle();
+  const allowances = useNoahAllowances(browserReady && idle && effectiveMode === 'public' && !preview && pathname !== '/noah/account');
   const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
   const content = useRef<HTMLDivElement>(null);

@@ -93,7 +93,7 @@ void test('compact tabs retain all as default and category changes reset the sou
   assert.equal(t.home.find('button','おすすめ順').length,0,'sort is kept in the compact settings menu');
 });
 
-void test('recommended search uses interests and consented public usage across search filters', async t => {
+void test('search ignores personal recommendations while the empty home still uses consented history', async t => {
   const w = await world(t, Object.fromEntries([1, 2, 3, 4].map(i => [hostOf(i), mcpServer({ tools: [tool('lookup')] })])));
   const entries = await readNoahDirectory({ db: w.f.db, listed: true, now: w.f.time });
   const labels = [['Translate popular','基準'], ['Translate interest','言語'], ['Translate history','文章'], ['Write outside search','文章']];
@@ -103,7 +103,7 @@ void test('recommended search uses interests and consented public usage across s
     entry.recommendationTags = [tag];
     entry.createdAt = 100 - index;
   }
-  const [popular, interest, history, outside] = entries.map(entry => entry.card.id);
+  const [popular, interest, _history, outside] = entries.map(entry => entry.card.id);
   const now = w.f.time();
   w.f.sql.prepare('INSERT INTO noah_pin_stats(family_id,votes,hot,anchor_at,updated_at) VALUES(?,1,100,?,?)').run(popular, now, now);
   w.f.sql.prepare("INSERT INTO noah_pin_rollups(id,day,started_at) VALUES('succeeded',?,?)").run(new Date(now).toISOString().slice(0, 10), now);
@@ -115,16 +115,20 @@ void test('recommended search uses interests and consented public usage across s
     w.f.sql.prepare('INSERT INTO work_jobs(id,user_id,payload,updated_at) VALUES(?,?,?,?)')
       .run(id, owner, JSON.stringify({ createdAt: iso, noahRemote: { familyKey: outside, completedAt: now - 1, state, cloud } }), iso);
   };
-  const read = async (owner, order = 'hot') => {
+  const read = async (owner, order = 'hot', query = 'translate') => {
     const handler = createNoahDirectoryApi({ ...w.as(owner).deps, directory: async () => entries });
-    const response = await handler(new Request('https://noah.test/api/noah/discover?q=translate&order=' + order));
+    const queryPart = query ? '&q=' + encodeURIComponent(query) : '';
+    const response = await handler(new Request('https://noah.test/api/noah/discover?order=' + order + queryPart));
     assert.equal(response.status, 200);
     return (await response.json()).items.map(item => item.id);
   };
   const baseline = await read('other');
   assert.equal(baseline[0], popular);
   addWork('before-consent', 'viewer', now - 10, 'returned');
-  assert.deepEqual(await read('viewer'), [interest, popular, history]);
+  // Spec 252 §1.4: a query is ranked only by its search match; personal
+  // interests/history must not reorder or filter search results.
+  assert.deepEqual(await read('viewer'), baseline);
+  assert.equal((await read('viewer', 'hot', ''))[0], interest, 'the empty home still uses an explicit interest');
   w.f.sql.prepare('INSERT INTO noah_recommendation_settings(owner_id,revision,history_enabled,history_since,runtime,updated_at) VALUES(?,1,1,?,?,?)')
     .run('viewer', now - 5, 'any', now);
   w.f.sql.prepare("DELETE FROM noah_feed_preferences WHERE kind='interest'").run();
@@ -132,9 +136,13 @@ void test('recommended search uses interests and consented public usage across s
   addWork('failed', 'viewer', now - 3, 'failed');
   addWork('private', 'viewer', now - 3, 'returned', { personalAgentId: 'private-agent' });
   assert.deepEqual(await read('viewer'), baseline);
+  const defaultBaseline = await read('other', 'hot', '');
+  assert.deepEqual(await read('viewer', 'hot', ''), defaultBaseline, 'without consented history, the empty home keeps the baseline');
   addWork('after-consent', 'viewer', now - 3, 'returned');
-  assert.equal((await read('viewer'))[0], history);
+  assert.deepEqual(await read('viewer'), baseline, 'consented history does not reorder a search');
+  assert.equal((await read('viewer', 'hot', ''))[0], outside, 'the empty home can use consented public usage');
   assert.deepEqual(await read('viewer', 'new'), await read('other', 'new'));
   w.f.sql.prepare('UPDATE noah_recommendation_settings SET history_since=? WHERE owner_id=?').run(now, 'viewer');
   assert.deepEqual(await read('viewer'), baseline);
+  assert.deepEqual(await read('viewer', 'hot', ''), defaultBaseline);
 });

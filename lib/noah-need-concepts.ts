@@ -197,18 +197,22 @@ export function noahTopKey<K extends string>(scores: Partial<Record<K, number>>,
 // ---------------------------------------------------------------------------
 
 const REGION_RULES: readonly (readonly [RegExp, string])[] = [
-  [/日本|国内|japan|東京|大阪/iu, 'jp'], [/UAE|ドバイ|dubai|アブダビ|abu dhabi|emirates/iu, 'ae'], [/米国|アメリカ|\bU\.?S\.?A?\b|united states|\bUS\b/u, 'us'],
+  [/日本|国内|japan|東京|大阪/iu, 'jp'], [/\bUAE\b|ドバイ|dubai|アブダビ|abu dhabi|united arab emirates|emirates/iu, 'ae'], [/米国|アメリカ|\bU\.?S\.?A?\b|united states|\bUS\b/iu, 'us'],
   [/英国|イギリス|\bUK\b|united kingdom|england|ロンドン/iu, 'gb'], [/ドイツ|german|deutsch/iu, 'de'], [/イタリア|ital/iu, 'it'], [/スイス|リヒテンシュタイン|swiss|switzerland/iu, 'ch'],
-  [/ポーランド|polish|poland/iu, 'pl'], [/リトアニア|lithuania/iu, 'lt'], [/インド|india/iu, 'in'], [/韓国|korea/iu, 'kr'], [/ブラジル|brazil/iu, 'br'],
+  [/ポーランド|\bpoland\b|\bpolish\b/iu, 'pl'], [/リトアニア|lithuania/iu, 'lt'], [/インド|india/iu, 'in'], [/韓国|korea/iu, 'kr'], [/ブラジル|brazil/iu, 'br'],
   [/ベトナム|vietnam/iu, 'vn'], [/オーストラリア|ゴールドコースト|ブリスベン|australia/iu, 'au'], [/ケニア|ナイジェリア|アフリカ|kenya|nigeria|africa/iu, 'africa'],
   [/アンドラ|andorra/iu, 'ad'], [/カナダ|canada/iu, 'ca'], [/プラハ|チェコ|prague|czech/iu, 'cz'], [/EU|欧州|ヨーロッパ|europe/u, 'eu'],
   // 2026-12-11（仕様書 250 の 3.3）。ケニアとナイジェリアは、上の africa が拾うので足さない。
-  [/スウェーデン|sweden|swedish/iu, 'se'], [/トルコ|turkey|türkiye|turkiye/iu, 'tr'], [/スペイン(?!語)|spain|españa/iu, 'es'], [/メキシコ|mexico|méxico/iu, 'mx'],
+  [/スウェーデン|sweden|swedish/iu, 'se'], [/トルコ|\bturkey\b|\btürkiye\b|\bturkiye\b/iu, 'tr'], [/スペイン(?!語)|\bspain\b|españa/iu, 'es'], [/メキシコ|\bmexico\b|méxico/iu, 'mx'],
+  [/\bchina\b|中国/u, 'cn'], [/\bfrance\b|フランス/iu, 'fr'], [/\bnetherlands\b|オランダ/iu, 'nl'],
+  [/\bsingapore\b|シンガポール/iu, 'sg'], [/\bindonesia\b|インドネシア/iu, 'id'], [/\bthai(?:land)?\b|タイ/iu, 'th'],
+  [/\bphilippines?\b|フィリピン/iu, 'ph'], [/\btaiwan\b|台湾/iu, 'tw'], [/\bhong kong\b|香港/iu, 'hk'],
 ];
 export const NOAH_REGION_LABEL: Readonly<Record<string, string>> = Object.freeze({
   jp: '日本', ae: 'UAE', us: '米国', gb: '英国', de: 'ドイツ', it: 'イタリア', ch: 'スイス', pl: 'ポーランド', lt: 'リトアニア', in: 'インド', kr: '韓国',
   br: 'ブラジル', vn: 'ベトナム', au: 'オーストラリア', africa: 'アフリカ', ad: 'アンドラ', ca: 'カナダ', cz: 'チェコ', eu: 'EU',
-  se: 'スウェーデン', tr: 'トルコ', es: 'スペイン', mx: 'メキシコ',
+  se: 'スウェーデン', tr: 'トルコ', es: 'スペイン', mx: 'メキシコ', cn: '中国', fr: 'フランス', nl: 'オランダ',
+  sg: 'シンガポール', id: 'インドネシア', th: 'タイ', ph: 'フィリピン', tw: '台湾', hk: '香港',
 });
 
 /** 文に出てくる地域（国の印）。無ければ空。 */
