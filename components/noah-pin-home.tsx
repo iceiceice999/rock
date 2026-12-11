@@ -6,7 +6,7 @@ import { useNoahLocale } from './noah-locale';
 import { NOAH_PIN_TOPIC_LABELS, noahPinShape, noahPinTopic } from '@/lib/noah-pins';
 import { NOAH_COLLECTION_LABELS, NOAH_COLLECTION_SOURCES } from '@/lib/noah-collection';
 import { isNoahWidePinVideo } from '@/lib/noah-pin-video';
-import { NoahAgentPin } from './noah-agent-pin';
+import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import NoahRecommendations from './noah-recommendations';
 import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
@@ -365,9 +365,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {failed}
     {current?.error && !current.page && fallback}
   </main>;
-  const lead = showFirstJobs && !searchQuery && !source && !topic && howto.show
-    ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li>
-    : undefined;
+  const showHowto = showFirstJobs && !searchQuery && !source && !topic && howto.show;
+  const lead = showHowto ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li> : undefined;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
@@ -385,6 +384,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && clear}
     {!mobile && !frontPage && adult}
     {view && !phone && packages && <div data-noah-packages-before-cards="">{packages}</div>}
+    {/* スマホの格子では、一覧を待つ間も「使い方」のカードを、来た後と同じ格子の 1 段目に出す（来た時に 1 枚目が約 360px 下へずれないように。引き継ぎ書 4.3 の 2 の 8）。 */}
+    {!mobile && !current && phone && mobileFeed && lead && <NoahAgentPinGrid mobileHome>{lead}</NoahAgentPinGrid>}
     {!mobile && !current && <NoahLoading label={t('読み込んでいます…')} variant="cards"/>}
     {!mobile && failed}
     {!mobile && emptyPage && <NoahSearchEmpty query={searchQuery} onClear={searchQuery && onClearQuery ? onClearQuery : undefined} />}
