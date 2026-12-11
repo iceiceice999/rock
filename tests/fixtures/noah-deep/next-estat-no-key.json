@@ -1,0 +1,14 @@
+{
+  "GET_STATS_LIST": {
+    "RESULT": {
+      "STATUS": 100,
+      "ERROR_MSG": "認証に失敗しました。アプリケーションIDを確認して下さい。",
+      "DATE": "2026-12-11T03:12:07.394+09:00"
+    },
+    "PARAMETER": {
+      "SEARCH_WORD": "少子化",
+      "DATA_FORMAT": "J",
+      "LIMIT": 2
+    }
+  }
+}

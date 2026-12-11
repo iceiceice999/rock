@@ -5,11 +5,23 @@
  * - noah:learn: 本人が送ったフォーム（または送らずに離れたフォーム）から、覚える候補を作る。
  *   普通の項目の新しい値は保存し、重要な項目と保存済みと違う値は、確かめ待ちに置く（ポップアップで本人が決める）。
  *   送らずに離れたフォームの値は、全部を確かめ待ちに置く（本人が送ると決めた値ではないため）。
+ *
+ * 奥の入口（task 260。決まりの正本は docs/noah/spec-260-deep-bridge.md の 7 章）:
+ * - 右クリック「Nöah で奥を見る」: 選んだ文を一時の置き場に置き、https://avoado.si/noah/deep を開く（文は URL に載せない）。
+ * - noah:handoff-take: Nöah の /noah/deep・/noah/pain の頁に入った橋（deep-bridge.js）が、渡された文を 1 回だけ受け取る。読む前に消す。
+ * - noah:deep-ask: /noah/deep の橋が、届き方が extension の場所（arXiv）へのたずねを頼む。受け取るのは場所の id と言葉だけで、
+ *   頁から URL は受け取らない。URL は接続口の式（lib/noah-deep-connectors.ts）が作る。
  */
 import { classifyAutofillForm, type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
 import { autofillNoahOwnOrigin, autofillOriginSecure, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
+import { noahDeepPlace } from '../../../lib/noah-deep-places.ts';
+import { type NoahDeepPlaceResult, noahDeepRunner, noahDeepSleep } from '../../../lib/noah-deep-run.ts';
+import type { NoahDeepTerms } from '../../../lib/noah-deep-terms.ts';
+import { NOAH_HANDOFF_KEY, type NoahHandoffKind, noahBridgeTerms, noahHandoffKindOfPath, noahHandoffParse } from '../../../lib/noah-handoff.ts';
+import { NOAH_PUBLIC_ORIGIN } from '../../../lib/noah-public-origin.ts';
 import { type MessageSender, chrome } from './chrome.ts';
 import { planForm } from './engine.ts';
+import { openNoahHandoff } from './handoff.ts';
 import { isPageRegistration } from './page-registration.ts';
 import { addPending, getSettings, getVault, pageAutofillEnabled, putValue } from './storage.ts';
 
@@ -47,7 +59,72 @@ function parse(message: unknown): Request | null {
 const fromOurPage = (sender: MessageSender): sender is MessageSender & { url: string } =>
   sender.id === chrome.runtime.id && !!sender.tab && !!sender.url && (sender.frameId ?? 0) === 0;
 
+/* ---------- 奥の入口（右クリックと、Nöah の頁に入った橋） ---------- */
+
+const DEEP_MENU = 'noah-deep';
+
+// 右クリックの項目は、入れた時・更新した時に作る（ブラウザが覚えている）。もうある時の誤り（同じ id）は無視する。
+chrome.runtime.onInstalled?.addListener(() => {
+  chrome.contextMenus?.create({ id: DEEP_MENU, title: 'Nöah で奥を見る', contexts: ['selection'] }, () => void chrome.runtime.lastError);
+});
+chrome.contextMenus?.onClicked.addListener((info) => {
+  if (info.menuItemId === DEEP_MENU && typeof info.selectionText === 'string') void openNoahHandoff('deep', info.selectionText);
+});
+
+/** 橋からの 2 つの頼み。今ある頼み（parse）とは別の分かれ道で受ける。 */
+type BridgeRequest =
+  | { type: 'noah:handoff-take'; kind: NoahHandoffKind }
+  | { type: 'noah:deep-ask'; place: string; terms: NoahDeepTerms };
+
+function parseBridge(message: unknown): BridgeRequest | null {
+  if (!message || typeof message !== 'object') return null;
+  const m = message as { type?: unknown; kind?: unknown; place?: unknown; terms?: unknown };
+  if (m.type === 'noah:handoff-take') return m.kind === 'deep' || m.kind === 'pain' ? { type: 'noah:handoff-take', kind: m.kind } : null;
+  if (m.type === 'noah:deep-ask') {
+    if (typeof m.place !== 'string' || m.place.length > 64) return null;
+    const terms = noahBridgeTerms(m.terms);
+    return terms ? { type: 'noah:deep-ask', place: m.place, terms } : null;
+  }
+  return null;
+}
+
+/**
+ * 送り主の頁の種類。この拡張の、一番上の画面で、ブラウザが付けた URL が Nöah の /noah/deep か /noah/pain の時だけ。
+ * それ以外（ほかのサイト・似た path・枠の中）は null。
+ */
+function bridgeKindOf(sender: MessageSender): NoahHandoffKind | null {
+  if (!fromOurPage(sender)) return null;
+  let url: URL;
+  try { url = new URL(sender.url); } catch { return null; }
+  return url.origin === NOAH_PUBLIC_ORIGIN ? noahHandoffKindOfPath(url.pathname) : null;
+}
+
+/** たずね役は、裏側に 1 つだけ作る（同じ場所への間隔と、10 分の記憶を、全部のタブで分け合うため）。 */
+const deepRunner = noahDeepRunner({ fetch: (input, init) => fetch(input, init), now: () => Date.now(), sleep: noahDeepSleep });
+
+async function answerBridge(request: BridgeRequest, kind: NoahHandoffKind): Promise<string | NoahDeepPlaceResult | null> {
+  if (request.type === 'noah:handoff-take') {
+    // 頁の種類と違う渡しは、読まない（読むと消えて、合う頁が受け取れなくなるため）。
+    if (request.kind !== kind) return null;
+    const stored = await chrome.storage.session.get(NOAH_HANDOFF_KEY);
+    // 先に消してから確かめる（確かめに通らない物も、置き場に残さない）。
+    await chrome.storage.session.remove(NOAH_HANDOFF_KEY);
+    return noahHandoffParse(stored[NOAH_HANDOFF_KEY], request.kind, Date.now());
+  }
+  // たずねるのは /noah/deep の頁の橋からだけ。届き方が extension の場所だけ。
+  if (kind !== 'deep') return null;
+  if (noahDeepPlace(request.place)?.reach !== 'extension') return { place: request.place, state: 'failed', reason: 'blocked' };
+  return deepRunner.ask(request.place, request.terms);
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const bridge = parseBridge(message);
+  if (bridge) {
+    const kind = bridgeKindOf(sender);
+    if (!kind) return;
+    void answerBridge(bridge, kind).then(sendResponse, () => sendResponse(null));
+    return true;
+  }
   const request = parse(message);
   if (!request || !fromOurPage(sender)) return;
   // 送り先の名前は、ブラウザが付けた送り主の URL から取る。ページが書いた値は使わない。

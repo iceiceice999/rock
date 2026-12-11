@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed  xmlns="http://www.w3.org/2005/Atom"
+  xmlns:prism="http://prismstandard.org/namespaces/basic/2.0/"
+  xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"
+  xml:lang="ja" > 
+  <result>
+    <status>WARN_002</status>
+    <message>WARN_002</message>
+  </result>
+  <title>Articles</title>
+  <link href="https://api.jstage.jst.go.jp/searchapi/do?service=3&amp;text=%E5%B0%91%E5%AD%90%E5%8C%96&amp;count=2"/>
+  <id>https://api.jstage.jst.go.jp/searchapi/do?service=3&amp;text=%E5%B0%91%E5%AD%90%E5%8C%96&amp;count=2</id>
+  <servicecd>3</servicecd>
+  <updated>2026-12-11T03:12+09:00</updated>
+  <opensearch:totalResults>17394</opensearch:totalResults>
+  <opensearch:startIndex>1</opensearch:startIndex>
+  <opensearch:itemsPerPage>2</opensearch:itemsPerPage>
+  <entry>
+    <article_title>
+      <en/>
+      <ja><![CDATA[内閣府編『少子化社会白書　平成16年版』]]></ja>
+    </article_title>
+    <article_link>
+      <en>https://www.jstage.jst.go.jp/article/consumercoopstudies/350/0/350_73/_article</en>
+      <ja>https://www.jstage.jst.go.jp/article/consumercoopstudies/350/0/350_73/_article/-char/ja/</ja>
+    </article_link>
+    <author>
+      <en/>
+      <ja>
+        <name><![CDATA[川名 英子]]></name>
+      </ja>
+    </author>
+    <cdjournal>consumercoopstudies</cdjournal>
+    <material_title>
+      <en><![CDATA[Review of Consumer Co-operative Studies]]></en>
+      <ja><![CDATA[生活協同組合研究]]></ja>
+    </material_title>
+    <prism:issn>0911-1042</prism:issn>
+    <prism:eIssn>2758-5492</prism:eIssn>
+    <prism:volume>350</prism:volume>
+    <prism:number>0</prism:number>
+    <prism:startingPage>73</prism:startingPage>
+    <prism:endingPage>73</prism:endingPage>
+    <pubyear>2005</pubyear>
+    <prism:doi>10.57538/consumercoopstudies.350.0_73</prism:doi>
+    <systemcode>1</systemcode>
+    <systemname>J-STAGE</systemname>
+    <title><![CDATA[内閣府編『少子化社会白書　平成16年版』]]></title>
+    <link href="https://www.jstage.jst.go.jp/article/consumercoopstudies/350/0/350_73/_article/-char/ja/"/>
+    <id>https://www.jstage.jst.go.jp/article/consumercoopstudies/350/0/350_73/_article/-char/ja/</id>
+    <updated>2025-02-05T09:00+09:00</updated>
+  </entry>
+  <entry>
+    <article_title>
+      <en/>
+      <ja><![CDATA[金子勇著『都市の少子社会―世代共生をめざして―』]]></ja>
+    </article_title>
+    <article_link>
+      <en>https://www.jstage.jst.go.jp/article/hokkaidoshakai1988/17/0/17_0_57/_article</en>
+      <ja>https://www.jstage.jst.go.jp/article/hokkaidoshakai1988/17/0/17_0_57/_article/-char/ja/</ja>
+    </article_link>
+    <author>
+      <en/>
+      <ja>
+        <name><![CDATA[土倉 玲子]]></name>
+      </ja>
+    </author>
+    <cdjournal>hokkaidoshakai1988</cdjournal>
+    <material_title>
+      <en><![CDATA[Contemporary Sociological Studies]]></en>
+      <ja><![CDATA[現代社会学研究]]></ja>
+    </material_title>
+    <prism:issn>0915-1214</prism:issn>
+    <prism:eIssn>2186-6163</prism:eIssn>
+    <prism:volume>17</prism:volume>
+    <prism:number>0</prism:number>
+    <prism:startingPage>57</prism:startingPage>
+    <prism:endingPage>60</prism:endingPage>
+    <pubyear>2004</pubyear>
+    <prism:doi>10.7129/jject.17.57</prism:doi>
+    <systemcode>1</systemcode>
+    <systemname>J-STAGE</systemname>
+    <title><![CDATA[金子勇著『都市の少子社会―世代共生をめざして―』]]></title>
+    <link href="https://www.jstage.jst.go.jp/article/hokkaidoshakai1988/17/0/17_0_57/_article/-char/ja/"/>
+    <id>https://www.jstage.jst.go.jp/article/hokkaidoshakai1988/17/0/17_0_57/_article/-char/ja/</id>
+    <updated>2009-11-16T09:00+09:00</updated>
+  </entry>
+</feed>
