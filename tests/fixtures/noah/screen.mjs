@@ -264,6 +264,7 @@ export function screen(options = {}) {
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
+      if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;

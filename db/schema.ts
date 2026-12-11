@@ -4121,3 +4121,34 @@ export const noahLeagueForecasts = sqliteTable('noah_league_forecasts', {
   resolvedAt: integer('resolved_at'),
 });
 
+
+export const noahPointMarkets = sqliteTable('noah_point_markets', {
+  agentRef: text('agent_ref').notNull(),
+  month: text('month').notNull(),
+  opensAt: integer('opens_at').notNull(),
+  closesAt: integer('closes_at').notNull(),
+  resolvesAt: integer('resolves_at').notNull(),
+  outcome: text('outcome'),
+  resolvedAt: integer('resolved_at'),
+}, (t) => [primaryKey({ columns: [t.agentRef, t.month] })]);
+
+export const noahPointAccounts = sqliteTable('noah_point_accounts', {
+  ownerScope: text('owner_scope').primaryKey().notNull(),
+  lineScope: text('line_scope').notNull().unique(),
+  grantMilli: integer('grant_milli').notNull(),
+});
+
+export const noahPointOrders = sqliteTable('noah_point_orders', {
+  id: text('id').notNull(),
+  ownerScope: text('owner_scope').notNull().references(() => noahPointAccounts.ownerScope),
+  agentRef: text('agent_ref').notNull(),
+  month: text('month').notNull(),
+  side: text('side').notNull(),
+  quantity: integer('quantity').notNull(),
+  costMilli: integer('cost_milli').notNull(),
+  placedAt: integer('placed_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerScope, t.id] }),
+  foreignKey({ columns: [t.agentRef, t.month], foreignColumns: [noahPointMarkets.agentRef, noahPointMarkets.month] }),
+  index('noah_point_orders_market').on(t.agentRef, t.month, t.side),
+]);

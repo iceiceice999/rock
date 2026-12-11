@@ -6,6 +6,8 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-12 Agent詳細に無料ポイントの予測市場を追加。条件を満たした公開Agentで、本人が「はい」「いいえ」を売買し、月間の仕事実績で精算する（[PR #317](https://github.com/iceiceice999/rock/pull/317)）。
+
 - 2026-12-12 X・Threads・YouTube の接続を追加。X は相手の同意と停止・送信枠、YouTube はチャンネルごとの返信枠を確かめる。TikTok は準備中を表示する（作業票 236・PR #314）。[SNS 接続の手順](../noah/sns-setup.md)
 - 2026-12-12 task 235 の H を実装中（Slack・LINE・メール）。Slack は生本文 HMAC/5分窓/3秒 challenge・再送の event_id・同じ thread 返信、LINE は destination で選ぶ所有アカウントの HMAC と短命 replyToken のみ、メールは Cloudflare の最初の DMARC pass と loop guard、Gmail send-only MIME を追加した。公式の鍵・外部送信・DNS・本番 D1/Sites は未実施。合成試験 10 件は通過、`npm run verify`・CodeQL・SPIDER・390/1280 の独立受入・PR は残り、手順は [SNS 接続の手順](../noah/sns-setup.md)（H専用枝 `codex/noah-sns-open-20261212`）。
 - 2026-12-12 task 176/177 Rの実装を開始。本人がオンにした入口だけを端末のIndexedDBへ置き、workerのモデルが使えない時は既存のlexical/hash fallbackへ戻す。ホームの道・合う物が無い時のEve頼み（本人が押した時だけ、owner scope付きR2）・日次build境界・役割×分野の周期表を追加し、個人の原文・端末ID・慎重な文を共有buildへ渡さない。日次CLIのstdout/実行記録は集計runだけにし、Eveビルド・Jevの合否・定期実行からの本番送信や合格済み部品の取り込みは未検収のため接続していない。既存55件＋追加11件＝66件の関連試験を、`node --experimental-strip-types --test tests/noah-need-*.test.mjs tests/eve-need-*.test.mjs` でローカル確認。最新mainからの置換PR [#312](https://github.com/iceiceice999/rock/pull/312) は検査中・main未反映・本番未公開。

@@ -29,6 +29,7 @@ import NoahConnectButton from './noah-connect-button';
 import NoahTrialReport from './noah-trial-report';
 import { NoahTitleBox } from './noah-title-market';
 import NoahForecastLeague from './noah-forecast-league';
+import NoahPointMarket from './noah-point-market';
 import marketStyles from './noah-akira-money.module.css';
 import NoahPinExtras from './noah-pin-extras';
 import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-detail-plain';
@@ -218,6 +219,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />}
+      {detail.listed && <NoahPointMarket key={`point-market:${detail.id}`} agentRef={detail.id} />}
       {detail.listed && signedIn && <AgentForecast key={detail.id} agentRef={detail.id} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
