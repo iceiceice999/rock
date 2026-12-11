@@ -43,6 +43,8 @@
 
 ## 5. 表を見せる画面（`/noah/engineering/table`。Eve の画面の中）
 
+Eve の既存の工程一覧からこの 5×19 全体を子画面として開き、セルを選んだ頼みを直接再開・共有できる時は `?cell=<role>:<domain>` の子 URL に親の戻り位置を保つ。独立した新ページを増やさず、親の工程へ戻れる子画面である理由を受入に記録する。
+
 1. `eveCellTable(noahCardProfiles(cards))` を、役割 5 行 × 分野 19 列の表で出す。マスには枚数。0 のマスは点線の枠。
 2. サインインした本人には、自分の頼みが待っているマスに印を付ける（`GET /api/eve/need-requests` の本人の頼みの `missing` と `frame.domain` から）。
 3. 390 px では、分野を行、役割を列にして、横にはみ出さない（表は `overflow-x:auto` の入れ物に入れる）。押す所は 44 px 以上。
