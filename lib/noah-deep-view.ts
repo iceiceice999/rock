@@ -52,7 +52,7 @@ export function noahDeepUsedLine(value: NoahDeepPlaceState): NoahDeepLine | null
   const used = value.used.filter((word) => typeof word === 'string' && word);
   if (!used.length) return null;
   return value.narrowed
-    ? { text: '全部の言葉では見つからなかったので、「{term}」だけで探しました。', values: { term: used[0] } }
+    ? { text: '全部の言葉では見つからなかったので、「{term}」だけで探しました。', values: { term: used.join('、') } }
     : { text: '探した言葉: {terms}', values: { terms: used.join('、') } };
 }
 

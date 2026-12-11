@@ -56,9 +56,10 @@ void test('様子の文: spec 9 章の文のまま', () => {
   assert.equal(failed('blocked'), failed('shape'));
 });
 
-void test('探した言葉の文: 普段は全部の言葉、減らした時は 1 つ目の言葉。たずねていない時は無い', () => {
+void test('探した言葉の文: 減らした時も、実際に使った言葉を全て出す。たずねていない時は無い', () => {
   assert.deepEqual(noahDeepUsedLine({ place: 'kokkai', state: 'found', records: [record], used: ['少子化対策', '財源'], narrowed: false }), { text: '探した言葉: {terms}', values: { terms: '少子化対策、財源' } });
   assert.deepEqual(noahDeepUsedLine({ place: 'egov-law', state: 'found', records: [record], used: ['少子化対策'], narrowed: true }), { text: '全部の言葉では見つからなかったので、「{term}」だけで探しました。', values: { term: '少子化対策' } });
+  assert.deepEqual(noahDeepUsedLine({ place: 'egov-law', state: 'found', records: [record], used: ['少子化対策', '財源'], narrowed: true }), { text: '全部の言葉では見つからなかったので、「{term}」だけで探しました。', values: { term: '少子化対策、財源' } });
   assert.equal(noahDeepUsedLine({ state: 'asking' }), null);
   assert.equal(noahDeepUsedLine({ place: 'kokkai', state: 'failed', reason: 'status' }), null);
 });
