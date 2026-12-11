@@ -110,7 +110,10 @@ void test('カードの絵は元の英語の説明で選び、絵の中の字は
 
   const heroes = [];
   const page = screen({ modules: { './noah-art-motion': { useArtEntrance: () => ({ current: null }), NoahPinMotion: (props) => { heroes.push(props); return null; } } }, fetch: async () => ({ body: {} }) });
+  // 仕様書 251 の 3.4（2026-12-11）: 大きな表紙は、動画・図解・作者の表紙がある時だけ出す（文字の場面の表紙は出さない）。作者の表紙がある詳細で確かめる。
   page.mount('components/noah-detail-template.tsx', { id, name: 'Ankra', summary: ja, artSummary: summary });
+  assert.equal(heroes.length, 0, '文字の場面だけの詳細は、頭の絵を出さない');
+  page.mount('components/noah-detail-template.tsx', { id, name: 'Ankra', summary: ja, artSummary: summary, cover: { type: 'image/png', url: '/noah/cover.png' } });
   assert.equal(heroes.at(-1).summary, summary, '詳細の頭の絵も、英語の説明で選ぶ');
   assert.equal(heroes.at(-1).caption, ja);
   const detail = readFileSync(new URL('../components/noah-ready-detail.tsx', import.meta.url), 'utf8');

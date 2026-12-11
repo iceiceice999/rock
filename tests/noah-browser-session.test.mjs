@@ -216,14 +216,25 @@ void test('real Workers requestUser accepts only the signed Noah cookie and reta
 void test('access gate waits for persisted ownership and retries outages without a login form', async () => {
   const { screen } = await import('./fixtures/noah/screen.mjs');
   let failed = true;
-  const s = screen({ fetch: async () => failed ? { status: 503, body: { error: 'unavailable' } } : { body: { connected: true, created: false } }, modules: { '@/lib/noah-browser-start': { startNoahBrowser } } });
+  const reply = async () => failed ? { status: 503, body: { error: 'unavailable' } } : { body: { connected: true, created: false } };
+  // 本人の物を出す頁は、今のとおり、保存先ができるまで子を描かない（docs/noah/spec-251-first-result.md の 2.1）。
+  const s = screen({ pathname: '/noah/manage/cloud', fetch: reply, modules: { '@/lib/noah-browser-start': { startNoahBrowser, markNoahBrowserStarted() {} } } });
   const page = s.mount('components/noah-browser-access.tsx', { children: 'Private tasks' });
   assert.doesNotMatch(page.text(), /Private tasks/); await page.flush();
   assert.match(page.text(), /保存先を開けませんでした/); assert.equal(page.find('form').length, 0);
   failed = false; await page.click('再試行'); assert.equal(page.text(), 'Private tasks');
   assert.deepEqual(s.calls.map(c => c.method), ['POST', 'POST']);
 
-  const account = screen({ pathname: '/noah/account', modules: { '@/lib/noah-browser-start': { startNoahBrowser } } });
+  // 読むだけの頁（ホーム）は、保存先を待たずに子を描く。保存先を作れなかった時は、子の上に「再試行」を出す（2.2）。
+  failed = true;
+  const home = screen({ fetch: reply, modules: { '@/lib/noah-browser-start': { startNoahBrowser, markNoahBrowserStarted() {} } } });
+  const store = home.mount('components/noah-browser-access.tsx', { children: 'Agent list' });
+  assert.match(store.text(), /Agent list/); await store.flush();
+  assert.match(store.text(), /Agent list/); assert.match(store.text(), /保存先を開けませんでした/); assert.equal(store.find('form').length, 0);
+  failed = false; await store.click('再試行'); assert.equal(store.text(), 'Agent list');
+  assert.deepEqual(home.calls.map(c => c.method), ['POST', 'POST']);
+
+  const account = screen({ pathname: '/noah/account', modules: { '@/lib/noah-browser-start': { startNoahBrowser, markNoahBrowserStarted() {} } } });
   const entry = account.mount('components/noah-browser-access.tsx', { children: 'Account choices' });
   await entry.flush();
   assert.equal(entry.text(), 'Account choices');

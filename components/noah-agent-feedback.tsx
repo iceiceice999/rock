@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import { NOAH_PIN_RANK } from '@/lib/noah-pins';
 import type {
   AgentFeedbackSummary,
@@ -177,6 +178,8 @@ export default function NoahAgentFeedback({ id, embedded = false }: { id: string
     editor = useRef<HTMLTextAreaElement>(null),
     generation = useRef(0);
   const data = snapshot?.id === id ? snapshot.data : null;
+  // 王冠・コメントは、読んだ時の本人（ownerScope）で送るので、保存先ができてから読む（docs/noah/spec-251-first-result.md の 2.3）。
+  const browserReady = useNoahBrowserReady();
   useEffect(() => {
     const reset = () => {
       generation.current++;
@@ -199,6 +202,7 @@ export default function NoahAgentFeedback({ id, embedded = false }: { id: string
     };
   }, []);
   useEffect(() => {
+    if (!browserReady) return;
     const controller = new AbortController(),
       version = ++generation.current;
     void fetch(`/api/noah/feedback?agent=${encodeURIComponent(id)}`, {
@@ -218,7 +222,7 @@ export default function NoahAgentFeedback({ id, embedded = false }: { id: string
           setError(e.message);
       });
     return () => controller.abort();
-  }, [id, attempt]);
+  }, [id, attempt, browserReady]);
   async function post() {
     if (busy || !text.trim()) return;
     setBusy(true);

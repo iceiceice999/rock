@@ -9,6 +9,7 @@ import { noahEngineeringHref } from '@/lib/noah-engineering';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { NOAH_CLAUDE_MCP_URL, noahGuide, type NoahStoreGuideId } from '@/lib/noah-storefront';
 import { NoahText, useNoahLocale } from './noah-locale';
+import { useNoahBrowserReady } from './noah-browser-ready';
 import styles from './noah-store-guide.module.css';
 
 type GuideError =
@@ -98,7 +99,10 @@ function AgentGifMaker() {
   const [accepted, setAccepted] = useState(false);
   const active = useRef<AbortController | null>(null);
   const generatedUrl = useRef<string | null>(null);
+  // 自分の Agent（本人の物）は、保存先ができてから読む（ガイドの頁は保存先を待たずに描く。docs/noah/spec-251-first-result.md の 2.3）。
+  const browserReady = useNoahBrowserReady();
   useEffect(() => {
+    if (!browserReady) return;
     const controller = new AbortController();
     void fetch('/api/noah/agents', { cache: 'no-store', signal: controller.signal }).then(async response => {
       const body = await response.json() as { agents?: NoahUpload[]; error?: string };
@@ -113,7 +117,7 @@ function AgentGifMaker() {
       if (!controller.signal.aborted) { setAgents(ready); setSelected(value => ready.some(agent => agent.id === value) ? value : ready[0]?.id ?? ''); }
     }).catch(cause => { if (!controller.signal.aborted) { setAgents([]); setError(cause instanceof Error ? { raw: cause.message } : { source: '自分のAgentを読み込めませんでした。' }); } });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, browserReady]);
   useEffect(() => () => {
     active.current?.abort();
     if (generatedUrl.current) URL.revokeObjectURL(generatedUrl.current);

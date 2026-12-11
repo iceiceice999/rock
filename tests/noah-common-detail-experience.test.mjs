@@ -21,7 +21,9 @@ void test('registered media stays owned by the detail template and non-video pub
   const fallback = source('noah-detail-fallback.tsx');
   assert.match(template, /assignedVideo \? <video[^>]+autoPlay loop muted playsInline/s);
   assert.match(publicDetail, /<NoahDetailFallback operation=\{entry\.summary\} runnable=\{runnable\} agent=\{agent\}/);
-  for (const label of ['入力', '操作', '出力']) assert.match(fallback, new RegExp(`'${label}'`));
+  // 仕様書 251 の 3.5（2026-12-11）と引き継ぎ書 4.3 の 2 の 4: 設計図の無い詳細の 3 段の札も、ほかの詳細と同じ番号（1・2・3）に。
+  assert.match(fallback, /className=\{`\$\{styles\.flowLabel\} \$\{styles\.stepNumber\}`\} aria-hidden="true">\{index \+ 1\}<\/span>/);
+  for (const label of ['入力', '操作', '出力']) assert.doesNotMatch(fallback, new RegExp(`\\['${label}',`));
   assert.match(fallback, /公開されている設計図はまだありません/);
   assert.match(publicDetail, /<NoahRegistrationSheet agentId=\{id\}/, 'existing registration action remains');
   assert.match(publicDetail, /利用費用：/, 'existing cost display remains');
@@ -31,7 +33,10 @@ void test('registered media stays owned by the detail template and non-video pub
 void test('ready and discover text alternatives label input, operation and output without replacing their actions', () => {
   const ready = source('noah-detail-plain.tsx');
   const guided = source('noah-guided-detail.tsx');
-  for (const label of ['入力', '操作', '出力']) assert.match(ready, new RegExp(`t\\('${label}'\\)`));
-  assert.match(guided, /\[t\('手順の入力'\), t\('手順の操作'\), t\('手順の出力'\)\]\[index\]/);
+  // 仕様書 251 の 3.5（2026-12-11）: 3 段の札は「入力・操作・出力」から番号（1・2・3）に。読み上げは <ol> の番号と重なるので、札は読ませない。
+  for (const text of [ready, guided]) {
+    assert.match(text, /className=\{`\$\{(?:styles|plain)\.flowLabel\} \$\{(?:styles|plain)\.stepNumber\}`\} aria-hidden="true">\{index \+ 1\}<\/span>/);
+    for (const label of ['入力', '操作', '出力']) assert.doesNotMatch(text, new RegExp(`t\\('(?:手順の)?${label}'\\)`));
+  }
   assert.match(guided, /action=\{workspace \? <button/);
 });
