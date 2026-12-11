@@ -1,6 +1,6 @@
 import EsimCatalogPage from '@/app/sky/esim/page';
 
-export const metadata = { title: '回線 — Noah' };
+export const metadata = { title: '続けて使うための eSIM — Noah' };
 
 export default function NoahEsimPage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
   if (process.env.NODE_ENV !== 'development') return <EsimCatalogPage searchParams={searchParams} />;

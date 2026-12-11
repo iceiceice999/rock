@@ -82,10 +82,11 @@ void test('the public home has one collection and available task links inside th
   assert.equal(home.find('section').filter(node => node.props['data-noah-storefront']).length, 0);
   assert.doesNotMatch(home.text(), /なにが\s*ほしい/);
   assert.equal(home.find('a', '相棒のムギに会う').length, 0);
+  // ホームを開いた事を 1 回数える通信（POST /api/noah/home-signal。docs/noah/spec-250-first-look.md の 5 章）が加わった。
   assert.deepEqual(ui.calls.map(call => call.url.split('?')[0]).sort((a, b) => a.localeCompare(b)), [
-    '/api/noah/combinations', '/api/noah/discover',
+    '/api/noah/combinations', '/api/noah/discover', '/api/noah/home-signal',
   ]);
-  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.ok(ui.calls.every(call => call.method === 'GET' || call.url === '/api/noah/home-signal'));
 });
 
 void test('catalog cards appear once with or without an available featured job', async () => {
@@ -101,14 +102,15 @@ void test('catalog cards appear once with or without an available featured job',
     const ui=feedScreen({modules:realModules,fetch:async()=>({body:{...pageReply(jobs),items,total:items.length}})});
     const home=ui.mount('components/noah-home.tsx',{mode:'public'});await home.flush();
     const cards = home.find('li').filter(node => node.props['data-agent-pin-id']);
+    // 仕様書 250 の 2.2: 収益業務パックは先頭から 30 枚より後ろ。一覧が 30 枚より短く続きが無い時は末尾。
     assert.deepEqual(cards.map(node => node.props['data-agent-pin-id']),
-      ['noah-revenue-pack', ...items.map(item => item.id)]);
+      [...items.map(item => item.id), 'noah-revenue-pack']);
     for (const id of agentIds) {
       const card = cards.find(node => node.props['data-agent-pin-id'] === id);
       assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
-    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion'].includes(call.url))));
+    assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal'].includes(call.url))));
   }
 });
 
@@ -515,7 +517,8 @@ void test('ready detail resolves family feedback through the real project API be
   const page=ui.mount('components/noah-detail-template.tsx',{id:family,name:'Mizan',feedbackId:family});await page.flush();
   assert.equal(ui.calls[0].url,'/api/noah/discover/project?'+new URLSearchParams({family}));
   assert.equal(ui.calls.length,2);assert.ok(ui.calls.every(call=>call.method==='GET'));
-  assert.doesNotMatch(page.text(),/評価を読み込めませんでした/);assert.match(page.text(),/人が利用/);
+  // 仕様書 250 の 2.3: 利用が 5 人より少ない（users:1）間は「人が利用」を出さない。評価の欄は読み込めている（王冠とコメントは出る）。
+  assert.doesNotMatch(page.text(),/評価を読み込めませんでした/);assert.doesNotMatch(page.text(),/人が利用/);assert.match(page.text(),/王冠コメント/);
 });
 
 void test('a reviewed pin leads the detail with Noah attribution and a grounded exchange', async () => {

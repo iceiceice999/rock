@@ -135,7 +135,7 @@ void test('timeline return uses history while modified clicks retain the filtere
     returnHref: '/noah?q=memo#timeline', onClose: () => { closed++; },
   });
   await page.flush();
-  const link = page.find('a', 'タイムラインへ戻る')[0];
+  const link = page.find('a', 'ホームへ戻る')[0];
   assert.equal(link.props.href, '/noah?q=memo#timeline');
   let prevented = 0;
   link.props.onClick({ button: 0, preventDefault: () => { prevented++; } });

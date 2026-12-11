@@ -83,7 +83,7 @@ export default function SkyToolWorkspace({
           <p className={styles.eyebrow}>TOOL NOT FOUND</p>
           <h1>このツールは見つかりません</h1>
           <Link className={styles.back} href="/sky/marketplace">
-            <ArrowLeft size={16} /> マーケットへ戻る
+            <ArrowLeft size={16} /> ホームへ戻る
           </Link>
         </section>
       </WorkspaceShell>
@@ -139,7 +139,7 @@ export default function SkyToolWorkspace({
         <header className={styles.header}>
           <div className={styles.headerTop}>
             <Link className={styles.back} href={noah ? '/noah#timeline' : workspace ? '/zema/library' : '/sky/marketplace'}>
-              <ArrowLeft size={16} /> {noah ? 'ホームへ戻る' : workspace ? 'ライブラリへ戻る' : 'マーケットへ戻る'}
+              <ArrowLeft size={16} /> {workspace && !noah ? 'ライブラリへ戻る' : 'ホームへ戻る'}
             </Link>
             {!noah && <Link className={styles.skyLink} href="/sky">
               smisアプリ一覧 <ArrowUpRight size={15} />

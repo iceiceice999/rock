@@ -227,7 +227,7 @@ export default function SkyPublisherForm({
         {!embedded && (
           <Link href="/noah" className="rock-button rock-button-subtle">
             <ArrowLeft size={16} />
-            Noahへ戻る
+            ホームへ戻る
           </Link>
         )}
       </div>
