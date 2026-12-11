@@ -12,17 +12,20 @@ import {
   NOAH_LOCALE_KEY,
   NOAH_LANGUAGE_NAMES,
   resolveNoahLocale,
-  noahTranslate,
   type NoahLocale,
-} from '@/lib/noah-i18n';
+  noahTranslateWith,
+  type NoahMessageTable,
+} from '@/lib/noah-i18n-core';
 const LocaleContext = createContext<{
   locale: NoahLocale;
   choice: string;
   setChoice: (value: string) => void;
-}>({ locale: 'ja', choice: 'auto', setChoice: () => {} });
+  table: NoahMessageTable;
+}>({ locale: 'ja', choice: 'auto', setChoice: () => {}, table: {} });
 export function NoahLocaleProvider({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState('auto'),
     [locale, setLocale] = useState<NoahLocale>('ja');
+  const [loadedTable, setLoadedTable] = useState<{ locale: NoahLocale; table: NoahMessageTable }>({ locale: 'ja', table: {} });
   useEffect(() => {
     const read = () => {
       let saved = 'auto';
@@ -58,6 +61,21 @@ export function NoahLocaleProvider({ children }: { children: ReactNode }) {
       document.documentElement.dir = before.dir;
     };
   }, [locale]);
+  useEffect(() => {
+    let active = true;
+    if (locale === 'ja') return () => { active = false; };
+    const load = locale === 'en'
+      ? import('@/lib/generated/noah-locale-en.json')
+      : locale === 'zh-CN'
+        ? import('@/lib/generated/noah-locale-zh-CN.json')
+        : locale === 'ko'
+          ? import('@/lib/generated/noah-locale-ko.json')
+          : locale === 'es'
+            ? import('@/lib/generated/noah-locale-es.json')
+            : import('@/lib/generated/noah-locale-ar.json');
+    void load.then(module => { if (active) setLoadedTable({ locale, table: module.default as NoahMessageTable }); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [locale]);
   const change = (value: string) => {
     const valid = NOAH_LOCALES.includes(value as NoahLocale) ? value : 'auto';
     setChoice(valid);
@@ -73,7 +91,7 @@ export function NoahLocaleProvider({ children }: { children: ReactNode }) {
     }
   };
   return (
-    <LocaleContext.Provider value={{ locale, choice, setChoice: change }}>
+    <LocaleContext.Provider value={{ locale, choice, setChoice: change, table: loadedTable.locale === locale ? loadedTable.table : {} }}>
       <div lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         {children}
       </div>
@@ -84,8 +102,8 @@ export function useNoahLocale() {
   const context = useContext(LocaleContext);
   const t = useCallback(
     (source: string, values?: Record<string, string | number>) =>
-      noahTranslate(context.locale, source, values),
-    [context.locale],
+      noahTranslateWith(context.table, context.locale, source, values),
+    [context.locale, context.table],
   );
   return { ...context, t };
 }

@@ -16,6 +16,7 @@ import { NOAH_PACKAGE_RUN_TEXT as T, NOAH_PACKAGE_TEXT, type NoahShelfCardStep }
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import { NoahPackageAgentIcon } from './noah-package-row';
+import { NoahWorkPanels } from './noah-work-panels';
 import styles from './noah-package-row.module.css';
 
 export type NoahPackageRunDetail = { id: string; title: string; steps: NoahShelfCardStep[]; draft?: boolean };
@@ -205,6 +206,7 @@ function RunPanel({ run, detail, connections, ownerScope, problem, act, stalled,
   const done = finished(run), last = run.steps.at(-1)?.output ?? null;
   return <div className={styles.runPanel} data-noah-package-run={run.state}>
     <output className={styles.runState} data-state={run.state}>{t(T.run[run.state])}</output>
+    <NoahWorkPanels run={run} />
     <ol className={styles.steps}>{run.steps.map((step) => <RunStepItem key={step.index} step={step} run={run} detail={detail} connections={connections} ownerScope={ownerScope} act={act} />)}</ol>
     {run.state === 'failed' && run.error && <p className={styles.runError} role="alert">{run.error}</p>}
     {problem && <p className={styles.runError} role="alert">{t(problem)}</p>}

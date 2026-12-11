@@ -26,6 +26,9 @@
 .addField { display: grid; gap: 6px; flex: 1 1 200px; min-width: 0; }
 
 /* 場所の枠 */
+.placeSummary { min-height: 44px; line-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.placeSummary h2 { display: inline; line-height: 1.5; }
+.placeSummary:focus-visible { outline: 2px solid var(--noah-theme-info, #7628df); outline-offset: 2px; }
 .summary { margin: 0 0 10px; font-weight: 650; line-height: 1.7; overflow-wrap: anywhere; }
 .summary:empty { display: none; }
 .places { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
