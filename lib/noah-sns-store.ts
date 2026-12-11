@@ -143,8 +143,9 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       });
     },
     /** トークンの暗号を入れ替える（更新した時）。 */
-    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null) {
-      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'`).bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId).run()).meta.changes > 0);
+    async replaceToken(ownerId: string, provider: string, accountId: string, tokenCipher: string, tokenExpiresAt: number | null, previousCipher?: string) {
+      return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'${previousCipher !== undefined ? ' AND token_cipher = ?' : ''}`)
+        .bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId, ...(previousCipher !== undefined ? [previousCipher] : [])).run()).meta.changes > 0);
     },
     /** 読みに行く物: 動いていて、送信を止めていない、コメントのきっかけの承認済みのルールがあるアカウント。 */
     async accountsToPoll(provider: string, lastPollBefore: number, limit = 10): Promise<NoahSnsAccountRow[]> {

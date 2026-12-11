@@ -20,9 +20,10 @@ import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahMakeOnMissAnswer } from '@/lib/noah-make-on-miss';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import {
-  validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsChars, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
+  validateNoahSnsRule, renderNoahSnsFixed, noahSnsTextProblem, GUARD_MESSAGES, noahSnsReplyLength, noahSnsBytes, noahSnsDisclosure, NOAH_SNS_CONFIRMATION, NOAH_SNS_LIMITS,
   type NoahSnsAction, type NoahSnsCapabilities, type NoahSnsEventKind, type NoahSnsProvider, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from '@/lib/noah-sns-core';
+import { noahSnsProviderText } from '@/lib/noah-sns-x-policy';
 import styles from './noah-sns.module.css';
 
 type T = (source: string, values?: Record<string, string | number>) => string;
@@ -39,7 +40,7 @@ const KIND_LABEL: Record<NoahSnsEventKind, string> = { comment: 'コメント', 
 const ACTION_LABEL: Record<NoahSnsAction, string> = { reply: 'コメントに返す', dm: 'DM を送る', 'reply+dm': 'コメントに返して、DM を送る', inbox: '受け取り箱に入れる', notify: '自分に知らせる' };
 const STATE_LABEL: Record<RuleView['state'], string> = { draft: '下書き', approved: '動いている', paused: '止めている', stopped: '止めた', expired: '期限切れ' };
 const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', sending: '送っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
-const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった' };
+const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない' };
 const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は準備中です。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は準備中です。' };
 
 /** 作業票の 6 つの型。押すと、欄が埋まった下書きが開く。 */
@@ -66,8 +67,17 @@ const TEMPLATES: { id: string; title: string; lead: string; Icon: typeof Camera;
 function spec(over: Partial<NoahSnsRuleSpec>): NoahSnsRuleSpec {
   return { name: '新しいルール', trigger: { kinds: ['comment'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null }, action: 'reply', writing: { mode: 'fixed', replyTexts: [''], dmTexts: [], ai: null, links: [], disclose: true }, limits: { daily: NOAH_SNS_LIMITS.dailyDefault, perActorHours: NOAH_SNS_LIMITS.perActorHoursDefault }, expiresInDays: 180, ...over };
 }
+const REVIEW_TEMPLATES = [
+  { provider: 'x', title: '「詳しく」と返信した人にリンクを返す', lead: '送るリンクを下書きで決めます。',
+    build: () => spec({ name: '指定の言葉に返す', trigger: { kinds: ['reply'], posts: 'all' },
+      condition: { keywords: ['詳しく'], match: 'any', from: 'anyone', hours: null } }) },
+  { provider: 'youtube', title: '動画のコメントの質問に返す', lead: '質問を含むコメントに対する返事を用意します。',
+    build: () => spec({ name: 'コメントの質問に返す',
+      condition: { keywords: ['質問', '教えて', '?'], match: 'any', from: 'anyone', hours: null },
+      limits: { daily: 10, perActorHours: NOAH_SNS_LIMITS.perActorHoursDefault } }) },
+] as const;
 const sends = (action: NoahSnsAction, which: NoahSnsSendAction) => action === which || action === 'reply+dm';
-const capsOf = (view: ProviderView): Pick<{ capabilities: NoahSnsCapabilities }, 'capabilities'> => ({ capabilities: { triggers: view.triggers, actions: view.actions, replyMaxChars: view.replyMaxChars ?? 300, dmMaxBytes: view.dmMaxBytes ?? 1000, replyAllowsLinks: view.replyAllowsLinks, pricing: 'free', pollEveryMs: null } });
+const capsOf = (view: ProviderView): Pick<{ capabilities: NoahSnsCapabilities }, 'capabilities'> => ({ capabilities: { triggers: view.triggers, actions: view.actions, replyMaxChars: view.replyMaxChars ?? 300, replyWeight: view.provider === 'x' || view.provider === 'threads' ? view.provider : undefined, dmMaxBytes: view.dmMaxBytes ?? 1000, replyAllowsLinks: view.replyAllowsLinks, pricing: 'free', pollEveryMs: null } });
 /** する事を変えた時に、文の欄の形を合わせる（使わない欄は空にし、要る欄は 1 つ用意する）。 */
 function fitWriting(next: NoahSnsRuleSpec): NoahSnsRuleSpec {
   const w = next.writing, sendsAny = sends(next.action, 'reply') || sends(next.action, 'dm');
@@ -225,6 +235,12 @@ export default function NoahSns() {
               <span className={styles.templateArt} data-art={id} aria-hidden="true"><Icon size={30} strokeWidth={1.6} /></span>
               <strong>{t(title)}</strong>
               <small>{t(lead)}</small>
+            </button>
+          </li>)}
+          {REVIEW_TEMPLATES.filter(template => data.providers.some(provider => provider.provider === template.provider && provider.status !== 'coming')).map(template => <li key={template.provider}>
+            <button type="button" className={styles.template} onClick={() => open({ ruleId: null, revision: null, provider: template.provider, accountId: accountFor(template.provider), spec: template.build(), note: null, wasApproved: false })}>
+              <span className={styles.templateArt} aria-hidden="true"><MessageSquareReply size={30} strokeWidth={1.6} /></span>
+              <strong>{t(template.title)}</strong><small>{t(template.lead)}</small>
             </button>
           </li>)}
           <li><button type="button" className={styles.template} data-blank disabled={!instagram} onClick={() => instagram && open({ ruleId: null, revision: null, provider: 'instagram', accountId: accountFor('instagram'), spec: spec({}), note: null, wasApproved: false })}>
@@ -429,7 +445,8 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
     return <fieldset className={styles.fieldset}>
       <legend>{which === 'reply' ? t('公開の返事の文（1〜5 個を順に使います）') : t('DM の文（1〜5 個を順に使います）')}</legend>
       {list.map((text, index) => {
-        const used = which === 'reply' ? noahSnsChars(text) : noahSnsBytes(text);
+        const outgoing = noahSnsProviderText(editing.provider, which, text);
+        const used = which === 'reply' ? noahSnsReplyLength(outgoing, caps.capabilities.replyWeight) : noahSnsBytes(outgoing);
         const reason = text.trim() ? noahSnsTextProblem(text, which, draft, caps) : null;
         const own = `writing.${which}Texts.${index}`;
         const message = reason ? GUARD_MESSAGES[reason] : !check.ok && check.field === own ? check.message : null;
@@ -516,10 +533,13 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       </>)}
       {group('action', 'する事', <div className={styles.choices} role="radiogroup" aria-label={t('する事')}>
         {(['reply', 'dm', 'reply+dm', 'inbox', 'notify'] as NoahSnsAction[]).map((action) => {
-          const possible = (!sends(action, 'reply') || view.actions.includes('reply')) && (!sends(action, 'dm') || view.actions.includes('dm'));
+          const possible = (editing.provider !== 'x' || action !== 'reply+dm') &&
+            (!sends(action, 'reply') || view.actions.includes('reply')) && (!sends(action, 'dm') || view.actions.includes('dm'));
           return <label key={action} className={styles.choice} data-disabled={!possible || undefined}><input type="radio" name={`${id}-action`} disabled={!possible} checked={draft.action === action} onChange={() => { const next = fitWriting({ ...draft, action }); update(next); setFocus({ which: sends(action, 'reply') ? 'reply' : 'dm', index: 0 }); }} /><span>{t(ACTION_LABEL[action])}</span></label>;
         })}
         {fieldProblem('action')}
+        {editing.provider === 'x' && <p className={styles.hint}>{t('投稿に「指定の言葉で返信するとリンクを送ります」と書き、相手が求めた時だけ 1 回返します。')}</p>}
+        {editing.provider === 'youtube' && <p className={styles.hint}>{t('YouTube の返信は 1 アカウントにつき 1 日 10 件までです。')}</p>}
         {(draft.action === 'inbox' || draft.action === 'notify') && <p className={styles.hint}>{draft.action === 'inbox' ? t('受け取り箱は準備中です。今は記録にだけ残ります。') : t('知らせは準備中です。今は記録にだけ残ります。')}</p>}
       </div>)}
       {sendsAny && group('writing', '書き方', <>

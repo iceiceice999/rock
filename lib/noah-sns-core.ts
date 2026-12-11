@@ -7,6 +7,8 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { canonicalJson, looksLikeNoahSecret, sha256Hex } from './noah-connect-requirements.ts';
+import { threadsTextLength, xPostLength } from './noah-sns-text-weight.ts';
+import { noahSnsProviderText } from './noah-sns-x-policy.ts';
 
 // ---------------------------------------------------------------------------
 // 形
@@ -110,6 +112,7 @@ export type NoahSnsCapabilities = {
   /** inbox と notify は本体がする。 */
   actions: NoahSnsSendAction[];
   replyMaxChars: number;
+  replyWeight?: 'threads' | 'x';
   dmMaxBytes: number;
   replyAllowsLinks: boolean;
   /** metered は、Wallet の確かめ（task 236）が入るまで送らない。 */
@@ -131,6 +134,7 @@ export type NoahSnsAdapter = {
   capabilities: NoahSnsCapabilities;
   ready(config: NoahSnsConfig): NoahSnsReady;
   verifyChallenge?(url: URL, config: NoahSnsConfig): string | null;
+  verifyChallengeResponse?(request: Request, config: NoahSnsConfig): Promise<Response | null>;
   verifySignature(rawBody: Uint8Array, headers: Headers, config: NoahSnsConfig, account?: NoahSnsAccountWithToken): Promise<boolean>;
   /** 例外を投げない。形が違う物は捨てる。 */
   parseWebhook(body: unknown): NoahSnsEvent[];
@@ -138,8 +142,9 @@ export type NoahSnsAdapter = {
   canSend(action: NoahSnsSendAction, event: NoahSnsEvent, now: number): { ok: true } | { ok: false; reason: string };
   send(input: { action: NoahSnsSendAction; account: NoahSnsAccountWithToken; event: NoahSnsEvent; text: string }, deps: { fetch: NoahSnsFetch }): Promise<NoahSnsSendResult>;
   poll?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }, since: number): Promise<NoahSnsEvent[]>;
-  connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string;
-  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }, redirectUri: string): Promise<NoahSnsConnected>;
+  connectUrl?(state: string, config: NoahSnsConfig, redirectUri: string): string | Promise<string>;
+  finishConnect?(code: string, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch; state?: string }, redirectUri: string): Promise<NoahSnsConnected>;
+  refreshToken?(token: unknown, config: NoahSnsConfig, fetch: NoahSnsFetch, now: number): Promise<{ token: unknown; expiresAt: number } | null>;
   /** つないだ後の用意（知らせの有効化など）。失敗しても接続は残す。返り値は error_code（成功は null）。 */
   afterConnect?(account: NoahSnsAccountWithToken, config: NoahSnsConfig, deps: { fetch: NoahSnsFetch }): Promise<string | null>;
   disconnect?(account: NoahSnsAccountWithToken, deps: { fetch: NoahSnsFetch }): Promise<void>;
@@ -200,6 +205,11 @@ const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u2
 const CONTROL_ALL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu;
 /* eslint-enable no-control-regex */
 export const noahSnsChars = (text: string) => Array.from(text).length;
+export function noahSnsReplyLength(text: string, weight?: NoahSnsCapabilities['replyWeight']): number {
+  if (weight === 'x') return xPostLength(text);
+  if (weight === 'threads') return threadsTextLength(text);
+  return noahSnsChars(text);
+}
 export const noahSnsBytes = (text: string) => new TextEncoder().encode(text).byteLength;
 /** 比べる時の形: NFKC・小文字・空白なし。 */
 export const noahSnsFold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
@@ -319,7 +329,8 @@ function writtenText(value: unknown, field: string, which: NoahSnsSendAction, sp
   if ((text.match(/\{name\}/gu) ?? []).length > 1) bad(field, '{name} は 1 回まで入れられます。');
   if (/\{(?!name\})[^}]*\}/u.test(text)) bad(field, '{name} の他の {…} は使えません。');
   const longest = text.replace('{name}', '名'.repeat(NOAH_SNS_LIMITS.nameInsertMax));
-  if (which === 'reply' ? noahSnsChars(longest) > caps.replyMaxChars : noahSnsBytes(longest) + NOAH_SNS_LIMITS.nameInsertMax > caps.dmMaxBytes) bad(field, '相手の名前を入れた時に、長さの上限を超えます。');
+  const full = caps.replyWeight === 'x' ? noahSnsProviderText('x', which, longest) : longest;
+  if (which === 'reply' ? noahSnsReplyLength(full, caps.replyWeight) > caps.replyMaxChars : noahSnsBytes(full) + NOAH_SNS_LIMITS.nameInsertMax > caps.dmMaxBytes) bad(field, '相手の名前を入れた時に、長さの上限を超えます。');
   const bare = text.replace('{name}', '');
   const problem = guardText(bare, which, spec.links, spec.avoid, caps, '');
   if (problem) bad(field, GUARD_MESSAGES[problem]);
@@ -488,7 +499,7 @@ export const GUARD_MESSAGES: Record<NoahSnsGuardReason, string> = {
 };
 function guardText(text: string, which: NoahSnsSendAction, links: string[], avoid: string[], caps: NoahSnsCapabilities, actorName: string): NoahSnsGuardReason | null {
   if (!text.trim() || CONTROL.test(text)) return 'empty';
-  if (which === 'reply' ? noahSnsChars(text) > caps.replyMaxChars : noahSnsBytes(text) > caps.dmMaxBytes) return 'too-long';
+  if (which === 'reply' ? noahSnsReplyLength(text, caps.replyWeight) > caps.replyMaxChars : noahSnsBytes(text) > caps.dmMaxBytes) return 'too-long';
   const plain = withoutLinks(text);
   if (EMAIL.test(text.normalize('NFKC')) || noahSnsHasPhone(plain)) return 'contact';
   if (looksLikeNoahSecret(text) || looksLikeNoahSecret(text.normalize('NFKC'))) return 'secret';

@@ -137,7 +137,7 @@ void test('同意: URL の形と、トークンの交換（短い → 長い →
   assert.equal(await instagramAdapter.afterConnect({ ...account, token: { accessToken: 'long' } }, config, { fetch }), 'subscribe-ig-200');
 });
 
-void test('鍵が無い時は「準備中」。他の 7 つの SNS は札だけ', () => {
+void test('鍵や審査が揃うまで各 SNS は「準備中」', () => {
   assert.deepEqual(instagramAdapter.ready({}), { ok: false, reason: 'setup-required' });
   assert.deepEqual(instagramAdapter.ready(config), { ok: true });
   assert.match(instagramAdapter.setupNote(config), /審査の前/u);
@@ -145,9 +145,13 @@ void test('鍵が無い時は「準備中」。他の 7 つの SNS は札だけ'
   const views = noahSnsProviderViews({});
   assert.deepEqual(views.map((v) => v.provider), [...NOAH_SNS_PROVIDERS]);
   assert.equal(views[0].status, 'setup');
-  assert.ok(views.slice(1).every((v) => v.status === 'coming' && v.waiting));
+  const installed = ['instagram', 'threads', 'x', 'youtube', 'tiktok'];
+  for (const view of views) {
+    assert.equal(view.status, installed.includes(view.provider) ? 'setup' : 'coming');
+    assert.ok(view.waiting);
+  }
   assert.equal(noahSnsProviderViews(config)[0].status, 'ready');
-  assert.deepEqual(Object.keys(noahSnsAdapters()), ['instagram']);
+  assert.deepEqual(Object.keys(noahSnsAdapters()), installed);
 });
 
 void test('本体とつなげた時: payload.url を取りに行く通信が 0 回。送る通信は公式の口だけ', async (t) => {

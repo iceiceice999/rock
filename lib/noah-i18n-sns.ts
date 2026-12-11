@@ -1,6 +1,16 @@
 // SNS の自動の返事（task 231）の文言。日本語の元の文 → [英語, 中国語（簡体）, 韓国語, スペイン語, アラビア語]。
 // lib/noah-i18n.ts の NOAH_MESSAGES の先頭に入れる（同じ文が他の辞書にあれば、そちらの訳が勝つ）。
 export const NOAH_SNS_MESSAGES = {
+  '「詳しく」と返信した人にリンクを返す': ['Reply with a link when someone asks for details', '向回复“详しく”的人发送链接', '“詳しく”라고 답한 사람에게 링크 보내기', 'Responder con un enlace a quien pida detalles', 'أرسل رابطًا لمن يطلب التفاصيل'],
+  '送るリンクを下書きで決めます。': ['Choose the link in the draft.', '在草稿中选择要发送的链接。', '초안에서 보낼 링크를 선택합니다.', 'Elige el enlace en el borrador.', 'اختر الرابط في المسودة.'],
+  '動画のコメントの質問に返す': ['Reply to questions in video comments', '回复视频评论中的问题', '영상 댓글의 질문에 답하기', 'Responder a preguntas en comentarios de vídeos', 'أجب عن الأسئلة في تعليقات الفيديو'],
+  '質問を含むコメントに対する返事を用意します。': ['Prepare a reply for comments that contain a question.', '为包含问题的评论准备回复。', '질문이 있는 댓글에 답장을 준비합니다.', 'Prepara una respuesta para los comentarios que incluyan una pregunta.', 'جهّز ردًا على التعليقات التي تتضمن سؤالًا.'],
+  '投稿に「指定の言葉で返信するとリンクを送ります」と書き、相手が求めた時だけ 1 回返します。': ['Tell people which word to reply with to receive the link. Reply once after they ask.', '在帖子说明回复哪个词可收到链接，仅在对方请求后回复一次。', '게시물에 링크를 받는 데 쓸 단어를 안내하고 상대가 요청한 뒤 한 번만 답합니다.', 'Indica en la publicación la palabra para recibir el enlace y responde una sola vez cuando lo pidan.', 'اذكر في المنشور الكلمة المطلوبة للحصول على الرابط، ثم أجب مرة واحدة بعد الطلب.'],
+  'YouTube の返信は 1 アカウントにつき 1 日 10 件までです。': ['YouTube replies are limited to 10 per account per day.', '每个账号每天最多回复 10 条 YouTube 评论。', 'YouTube 답글은 계정당 하루 10개까지 가능합니다.', 'Las respuestas de YouTube se limitan a 10 por cuenta al día.', 'الحد اليومي لردود YouTube هو 10 لكل حساب.'],
+  '運営の予算枠がいっぱい': ['Operator budget reached', '已达到运营预算上限', '운영 예산 한도에 도달함', 'Presupuesto de operación agotado', 'بلغت ميزانية المشغّل حدّها'],
+  'SNS の利用枠がいっぱい': ['Provider quota reached', '已达到平台用量上限', '서비스 사용량 한도에 도달함', 'Cuota de la plataforma agotada', 'بلغت حصة الخدمة حدّها'],
+  '相手が受け取りを止めた': ['Recipient opted out', '收件人已取消接收', '받는 사람이 수신을 중단함', 'El destinatario canceló la recepción', 'أوقف المستلم تلقّي الردود'],
+  'X の同意条件を満たしていない': ['X consent requirements were not met', '未满足 X 的同意条件', 'X의 동의 조건을 충족하지 못함', 'No se cumplieron las condiciones de consentimiento de X', 'لم تتحقق شروط الموافقة في X'],
   '送っている': ['Sending', '发送中', '보내는 중', 'Enviando', 'جارٍ الإرسال'],
   '途中で止まった': ['Stopped midway', '中途停止', '도중에 멈춤', 'Se detuvo a mitad', 'توقف في المنتصف'],
   '自分で止めました。': ['You paused it.', '你已暂停。', '직접 멈췄습니다.', 'La pausaste tú.', 'أوقفتها بنفسك.'],

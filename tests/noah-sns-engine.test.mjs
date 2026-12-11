@@ -342,3 +342,54 @@ void test('送る所の印のまま 10 分止まった行は、tick が failed�
   assert.deepEqual([f.events()[0].status, f.events()[0].error_code], ['failed', 'stuck']);
   assert.equal(sends(f), 0, '送り直さない');
 });
+
+void test('文を書いている間に送信を切ると、送信直前の再確認で止まる', async t => {
+  const f = snsFixture(t, { generate: async () => {
+    await f.store.updateAccount(OWNER, 'instagram', 'acct1', { sending: 'off' });
+    return 'ありがとうございます。';
+  } });
+  await f.connect();
+  await f.rule(aiSpec());
+  await f.engine.receive('instagram', [dm()]);
+  assert.equal(sends(f), 0);
+});
+
+void test('X は停止を受け取ると処理待ちの同じ相手にも送らず、別の相手の枠だけを数える', async t => {
+  const stopped = new Set();
+  const charges = [];
+  const queue = [];
+  const f = snsFixture(t, {
+    provider: 'x',
+    adapterOver: { capabilities: { triggers: ['dm'], actions: ['dm'], replyMaxChars: 280, dmMaxBytes: 10000, replyAllowsLinks: true, pricing: 'metered', pollEveryMs: null } },
+    waitUntil: promise => queue.push(promise),
+    budget: { check: async ({ ownerId, provider, action }) => {
+      charges.push([ownerId, provider, action]);
+      return charges.length === 1 ? { ok: true } : { ok: false, reason: 'budget' };
+    } },
+    xOptOut: async ({ actorId, suppress }) => {
+      if (suppress) stopped.add(actorId);
+      return stopped.has(actorId);
+    },
+  });
+  await f.connect();
+  await f.rule(fixedSpec({ action: 'dm', trigger: { kinds: ['dm'], posts: 'all' }, condition: { keywords: [], match: 'any', from: 'anyone', hours: null },
+    writing: { ...fixedSpec().writing, replyTexts: [], dmTexts: ['受け取りました。'] } }));
+  const make = (mid, actorId, text = 'こんにちは') => dm({ mid, actorId, provider: 'x', eventKey: `x:dm:${mid}`, text });
+  const pending = '20000000-0000-4000-8000-000000000001';
+  const event = make('queued', 'recipient-one');
+  await f.store.insertEvent({ id: pending, ownerId: OWNER, provider: 'x', accountId: 'acct1', eventKey: event.eventKey,
+    kind: event.kind, actorId: event.actorId, targetRef: event.targetRef, occurredAt: event.occurredAt,
+    pendingCipher: await f.cipher.seal(OWNER, noahSnsEventAad('x', 'acct1', event.eventKey), event) });
+  await f.engine.receive('x', [make('stop', 'recipient-one', '停止')]);
+  await f.engine.process(pending);
+  assert.equal(f.events()[0].skip_reason, 'opt-out');
+  assert.equal(sends(f), 0);
+  await f.engine.receive('x', [make('sent', 'recipient-two')]);
+  await Promise.all(queue.splice(0));
+  await f.engine.receive('x', [make('over', 'recipient-three')]);
+  await Promise.all(queue);
+  assert.deepEqual(charges, [[OWNER, 'x', 'dm'], [OWNER, 'x', 'dm']]);
+  assert.equal(sends(f), 1);
+  assert.match(f.fake.calls.send[0].text, /停止/u);
+  assert.ok(f.events().some(row => row.skip_reason === 'budget'));
+});

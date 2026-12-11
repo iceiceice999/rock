@@ -1,13 +1,20 @@
-/**
- * つなぎ役の一覧（task 231）。task 235・236 は、ここに 1 行足すだけでつなぎ役を増やす。
- * この票ではインスタだけを入れる。他の 7 つは、画面の札（名前・できる事・待っている物）だけを出す。
- */
+/** Provider registry and the public metadata for the eight SNS cards. */
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsProvider } from './noah-sns-core.ts';
 import { NOAH_SNS_PROVIDERS } from './noah-sns-core.ts';
 import { instagramAdapter } from './noah-sns-instagram.ts';
+import { threadsAdapter } from './noah-sns-threads.ts';
+import { tiktokAdapter } from './noah-sns-tiktok.ts';
+import { xAdapter } from './noah-sns-x.ts';
+import { createYouTubeAdapter, type YouTubeQuota } from './noah-sns-youtube.ts';
 
-export function noahSnsAdapters(): Partial<Record<NoahSnsProvider, NoahSnsAdapter>> {
-  return { instagram: instagramAdapter };
+export function noahSnsAdapters(youtubeQuota?: YouTubeQuota): Partial<Record<NoahSnsProvider, NoahSnsAdapter>> {
+  return {
+    instagram: instagramAdapter,
+    threads: threadsAdapter,
+    x: xAdapter,
+    youtube: createYouTubeAdapter(youtubeQuota),
+    tiktok: tiktokAdapter,
+  };
 }
 
 /** 画面の札。label は他社の名前（ロゴの画像は置かない）。can はできる事の 1 行。waiting は「準備中」を押した時の 1〜2 行。 */
@@ -16,7 +23,7 @@ export const NOAH_SNS_CARDS: Record<NoahSnsProvider, { label: string; can: strin
   threads: { label: 'Threads', can: '自分の投稿への返信と、@ に返す', waiting: 'Meta の審査と会社の確認を待っています。' },
   x: { label: 'X', can: '自分の投稿への返信・@・DM に返す', waiting: 'X の開発者の鍵と、従量の料金の確かめを待っています。' },
   youtube: { label: 'YouTube', can: '自分の動画のコメントに返す', waiting: 'Google の同意の画面の審査と、1 日の枠の申請を待っています。' },
-  tiktok: { label: 'TikTok', can: 'コメントに公開で返す（パートナーのみ）', waiting: 'TikTok のパートナーの承認を待っています。' },
+  tiktok: { label: 'TikTok', can: '承認対象の事業アカウントでコメントに対応', waiting: 'TikTok の承認と、対象地域の確認を待っています。' },
   line: { label: 'LINE', can: '公式アカウントへのメッセージに返す', waiting: 'LINE のつなぎ役を作っています（利用者の鍵で動きます）。' },
   mail: { label: 'メール', can: '届いたメールに返す（送り主を確かめたメールだけ）', waiting: 'Google の同意の画面の確認と、受け取り用のアドレスを待っています。' },
   slack: { label: 'Slack', can: 'DM・@・選んだチャンネルに返す', waiting: 'Slack のアプリを、運営が作るのを待っています。' },

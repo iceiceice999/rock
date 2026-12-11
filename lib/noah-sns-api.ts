@@ -23,6 +23,7 @@ import { noahSnsConnectState, noahSnsTokenAad, readNoahSnsConnectState, type Noa
 import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-sns-store.ts';
 import type { NoahSnsEngine } from './noah-sns-engine.ts';
 import { noahSnsProviderViews } from './noah-sns-adapters.ts';
+import { noahXRuleProblem } from './noah-sns-x-policy.ts';
 
 export const NOAH_SNS_CONSENT_VERSION = 'noah-sns-consent/1';
 export const NOAH_SNS_WEBHOOK_LIMIT = 256 * 1024;
@@ -109,8 +110,17 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   async function webhook(request: Request, providerName: string): Promise<Response> {
     try {
       const provider = providerOf(providerName), adapter = adapterFor(provider), url = new URL(request.url);
-      if (!adapter.ready(deps.config).ok) return json({ error: 'setup-required' }, 503);
+      const challengeDuringSetup = request.method === 'GET' && (
+        provider === 'x' && !!deps.config.NOAH_X_SNS_CLIENT_SECRET ||
+        provider === 'threads' && !!deps.config.NOAH_THREADS_VERIFY_TOKEN && !!deps.config.NOAH_THREADS_APP_SECRET
+      );
+      if (!challengeDuringSetup && !adapter.ready(deps.config).ok) return json({ error: 'setup-required' }, 503);
       if (request.method === 'GET') {
+        if (adapter.verifyChallengeResponse) {
+          const verified = await adapter.verifyChallengeResponse(request, deps.config);
+          return verified ? new Response(verified.body, { status: verified.status, headers: { ...headers, 'Content-Type': 'application/json' } })
+            : json({ error: 'Forbidden' }, 403);
+        }
         const challenge = adapter.verifyChallenge?.(url, deps.config) ?? null;
         return challenge === null ? json({ error: 'Forbidden' }, 403) : new Response(challenge, { status: 200, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
       }
@@ -140,7 +150,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (!owner) return redirect('/noah/sns?error=signin');
       if (!adapter.ready(deps.config).ok || !adapter.connectUrl || !deps.cipher || !deps.stateKey || !await deps.store.available()) return redirect('/noah/sns?error=setup-required');
       const state = await noahSnsConnectState(deps.stateKey, { owner, provider, now: deps.now() });
-      return redirect(adapter.connectUrl(state, deps.config, `${url.origin}/api/noah/sns/${provider}/callback`));
+      return redirect(await adapter.connectUrl(state, deps.config, `${url.origin}/api/noah/sns/${provider}/callback`));
     } catch (error) { return error instanceof NoahAgentError ? redirect('/noah/sns?error=unknown-provider') : redirect('/noah/sns?error=unavailable'); }
   }
 
@@ -155,12 +165,12 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
       if (!deps.cipher || !deps.stateKey || !adapter.finishConnect || !adapter.ready(deps.config).ok) return redirect('/noah/sns?error=setup-required');
       if (!code || code.length > 2048 || !await readNoahSnsConnectState(deps.stateKey, state, { owner, provider, now: deps.now() })) return redirect('/noah/sns?error=state');
       const redirectUri = `${url.origin}/api/noah/sns/${provider}/callback`;
-      const done = await adapter.finishConnect(code.replace(/#_$/u, ''), deps.config, { fetch: deps.fetch }, redirectUri);
+      const done = await adapter.finishConnect(code.replace(/#_$/u, ''), deps.config, { fetch: deps.fetch, state }, redirectUri);
       const tokenCipher = await deps.cipher.seal(owner, noahSnsTokenAad(provider, done.accountId), done.token);
       const account = await deps.store.connectAccount({ ownerId: owner, provider, accountId: done.accountId, username: done.username, tokenCipher, tokenExpiresAt: done.expiresAt, scopes: done.scopes, consentVersion: NOAH_SNS_CONSENT_VERSION });
       if (adapter.afterConnect) {
         const errorCode = await adapter.afterConnect({ ...account, token: done.token }, deps.config, { fetch: deps.fetch }).catch(() => 'after-connect');
-        if (errorCode) await deps.store.updateAccount(owner, provider, done.accountId, { errorCode }).catch(() => false);
+        if (errorCode) await deps.store.updateAccount(owner, provider, done.accountId, { errorCode, ...(provider === 'x' ? { status: 'error' as const } : {}) }).catch(() => false);
       }
       return redirect(`/noah/sns?connected=${provider}`);
     } catch (error) {
@@ -274,6 +284,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
           if (!account || account.status !== 'active') throw new NoahAgentError('アカウントをつなぎ直してください。', 409);
           const adapter = adapterFor(current.provider);
           if (!adapter.ready(deps.config).ok) throw new NoahAgentError('この SNS は準備中です。', 503);
+          const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
+          if (problem) throw new NoahAgentError(problem, 422);
           requireNoahSnsRule(current.spec, adapter); // 能力の表が変わった時に、古いルールを動かさない
           next = await deps.store.setRuleState(owner, id, revision, { state: 'approved', pauseReason: null, approval: { ownerScope, snapshotSha256: sha, expiresAt: now + current.spec.expiresInDays * 86_400_000, confirmation: NOAH_SNS_CONFIRMATION, approvedAt: now } });
           break;
@@ -284,6 +296,8 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         case 'resume': {
           exactly(value, ['action', 'revision']);
           requireModelFor(current.spec);
+          const problem = current.provider === 'x' ? noahXRuleProblem(current.spec, deps.config) : null;
+          if (problem) throw new NoahAgentError(problem, 422);
           const sha = await ruleSnapshotSha256(current);
           if (current.state !== 'paused' || !current.approval || current.approval.expiresAt <= now || current.approval.snapshotSha256 !== sha || current.approval.ownerScope !== ownerScope) throw new NoahAgentError('もう一度中身を確かめて、動かしてください。', 409);
           next = await deps.store.setRuleState(owner, id, revision, { state: 'approved', pauseReason: null }); break;
