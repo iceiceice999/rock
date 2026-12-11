@@ -182,7 +182,7 @@ void test('negative balances, own minimums, closed payouts and a broken ledger w
   await payout.payoutRun(MONTH, { actor: 'op' });
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_payouts').get().n, 0);
 
-  const closed = setup(t, { rules: '{}' });
+  const closed = setup(t, { rules: JSON.stringify({ payoutOpen: false }) });
   seller(closed.f, 'x');
   await credit(closed.f, 'x', 9_000);
   await assert.rejects(closed.payout.payoutRun(MONTH, { actor: 'op' }), /まだ開いていません/u);

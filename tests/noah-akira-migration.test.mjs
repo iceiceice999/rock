@@ -8,6 +8,8 @@ import test from 'node:test';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const FILE = '0072_noah_akira_market.sql';
 const migration = read(`drizzle/${FILE}`);
+const RELATED_MARKS_FILE = '0078_noah_market_related_marks.sql';
+const relatedMarksMigration = read(`drizzle/${RELATED_MARKS_FILE}`);
 const statements = (sql) => sql.split('--> statement-breakpoint').map((part) => part.trim()).filter(Boolean);
 const run = (db, sql) => { for (const statement of statements(sql)) db.exec(statement); };
 const schema = (db) => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name").all().map((row) => ({ ...row }));
@@ -34,11 +36,20 @@ void test('only additive statements: CREATE ... IF NOT EXISTS for tables, indexe
 void test('the migration builds exactly what the drafts build (the tests use the drafts)', () => {
   const fromMigration = new DatabaseSync(':memory:');
   run(fromMigration, migration);
+  run(fromMigration, relatedMarksMigration);
   const fromDrafts = new DatabaseSync(':memory:');
   run(fromDrafts, read('docs/contracts/noah-akira-v1.sql'));
   run(fromDrafts, read('docs/contracts/noah-forecast-league-v1.sql'));
   assert.deepEqual(schema(fromMigration), schema(fromDrafts));
   fromMigration.close(); fromDrafts.close();
+});
+
+void test('the published 0072 migration remains the old market contract before later additive migrations', () => {
+  const db = new DatabaseSync(':memory:');
+  run(db, migration);
+  assert.equal(schema(db).filter((row) => row.type === 'table').length, 14);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'").get().n, 0);
+  db.close();
 });
 
 void test('both lineages carry the same file and journal entry, and every table is in db/schema.ts', () => {
