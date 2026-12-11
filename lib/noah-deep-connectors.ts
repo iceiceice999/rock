@@ -79,14 +79,19 @@ const ENTITIES: Readonly<Record<string, string>> = Object.freeze({ amp: '&', lt:
 const cut = (value: string, max: number) => (value.length <= max ? value : Array.from(value).slice(0, max).join(''));
 
 /**
- * 相手の文を、文字だけにする。文字列でなければ空。< から > までを消す。6 つの文字参照を 1 回だけ字に戻す
+ * 相手の文を、文字だけにする。文字列でなければ空。< から > までを、消える物が無くなるまで消す。6 つの文字参照を 1 回だけ字に戻す
  * （戻した後の < > は字として残る。画面は文字としてだけ出すので、タグにはならない）。
  * 制御文字と改行を空白にし、続く空白を 1 つにし、前後を取り、字で max までに切る。
  */
 export function noahDeepPlain(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
-  const plain = value
-    .replace(/<[^>]*>/gu, '')
+  // < から > までを、消える物が無くなるまで消す（1 回だけだと「<<x>script>」が「<script>」の形で残るため）。
+  let text = value;
+  for (let previous = ''; previous !== text; ) {
+    previous = text;
+    text = text.replace(/<[^>]*>/gu, '');
+  }
+  const plain = text
     .replace(/&(amp|lt|gt|quot|#39|apos);/gu, (_, name: string) => ENTITIES[name])
     .replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/gu, ' ')
