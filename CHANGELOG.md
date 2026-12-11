@@ -1,6 +1,7 @@
 ## 2026-12-11
 
-- 音声メモ（好きなキャラクターを自分の Agent にする・相棒の売り方・他社のキャラクター）を整理した下書き `docs/noah/drafts/favorite-character-agent-20261211.md` を足し、`docs/noah/README.md` に1行書いた（mainへ直接反映）。決定ではない。本人への質問17件は未回答。
+- 音声メモ（集めたデータを無料で公開する・全部が中心につながる形・Agent は 2 つずつ合わさる）を整理した下書き `docs/noah/drafts/agent-network-data-and-pairing-20261211.md` を足し、`docs/noah/README.md` に1行書いた（作業ブランチ `claude/favorite-character-agent-20261211`）。決定ではない。本人への質問15件は未回答。
+- 音声メモ（好きなキャラクターを自分の Agent にする・相棒の売り方・他社のキャラクター）を整理した下書き `docs/noah/drafts/favorite-character-agent-20261211.md` を足し、`docs/noah/README.md` に1行書いた（作業ブランチ `claude/favorite-character-agent-20261211`）。決定ではない。本人への質問17件は未回答。
 - Noahのスマホ版ホームで2列表示と全画面表示の切り替えを確かめる試験と、カード配置に関する12月5日の本人決定を保存（task 140、mainへ直接反映）。
 - 法人研修の初回利用を5人で確かめる匿名観察票、ローカル集計、18件の試験を追加（task 114、mainへ直接反映）。実利用者試行は未実施。
 - Mac 側へ渡す紙 `docs/noah/agent-market-go-live-20261211.md` を書き、引き継ぎ書の 6 章の表を、手順 4〜9 の今の状態に直した（手順 4〜6 は PR #280〜#282 でマージ済み。手順 7 の migration は PR #283 で本人の判断待ち。手順 8 は未着手）。
