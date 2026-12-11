@@ -7,7 +7,7 @@
 | 物 | 完了の確かめ方 |
 | --- | --- |
 | 掲載料が効く幅（`EVE_STEP_PRICE_RULES.sponsorCostToleranceBps`・`sponsorCostCeiling`・`sponsoredStepMargin`） | `tests/eve-model-shelf.test.mjs`・`tests/eve-step-price.test.mjs` が通る |
-| 移行 `drizzle/0072_eve_model_shelf.sql`（`drizzle-main/` にも同じ物）と `db/schema.ts` | `npm run schema:check`・`npm run database:check`・`tests/migration-union.test.mjs`・`tests/database-status.test.mjs` が通る。何も入っていない DB に 2 回流しても定義が変わらない（`tests/eve-step-shadow.test.mjs`） |
+| 移行 `drizzle/0073_eve_model_shelf.sql`（`drizzle-main/` にも同じ物）と `db/schema.ts` | `npm run schema:check`・`npm run database:check`・`tests/migration-union.test.mjs`・`tests/database-status.test.mjs` が通る。何も入っていない DB に 2 回流しても定義が変わらない（`tests/eve-step-shadow.test.mjs`） |
 | 影の計算の記録 `lib/eve-step-shadow.ts` と、クラウドの実行の後に呼ぶ口 | `tests/eve-step-shadow.test.mjs`。閉の時に保存の関数が 1 回も呼ばれない。保存が投げても、仕事の記録が 1 バイトも変わらない |
 | 審査者だけが読める口 `GET /api/noah/step-shadow`（`lib/eve-step-shadow-api.ts`） | 同じ試験。審査者でない人には 404。表が無い時は `preparing` |
 
@@ -48,7 +48,7 @@
 - `lib/eve-step-price.ts`: `sponsorCostToleranceBps: 1000` を `EVE_STEP_PRICE_RULES` に足す。`sponsorCostCeiling(B)` = `B × 11000 ÷ 10000` の切り捨て。`sponsoredStepMargin({ price, baselineMilliYen, chosenCostMilliYen })` = `{ margin: P − C, absorbed: max(0, C − B) }`。`C` が上限を超えたら `NoahAgentError`。
 - `lib/eve-model-shelf.ts`: 3 段目の上限を、`sponsorOpen && 柵が立った` 時だけ `sponsorCostCeiling(基準)` にする。`plain`（掲載の段を見ない並び）の先頭は、広げても基準以下の一番安い物と同じ（基準そのものが残るため）。
 
-## 4. 表（作業 B。移行 0072）
+## 4. 表（作業 B。移行 0073。2026-12-11 に 0072 から付け替えた。0072 は PR #283 が先に使った）
 
 | 表 | 1 行 | 主な列 |
 | --- | --- | --- |

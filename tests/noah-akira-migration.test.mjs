@@ -47,8 +47,11 @@ void test('both lineages carry the same file and journal entry, and every table 
     const entries = JSON.parse(read(`${dir}/meta/_journal.json`)).entries;
     const entry = entries.find((row) => row.tag === '0072_noah_akira_market');
     assert.ok(entry, dir);
-    assert.equal(entry.idx, entries.length - 1);
-    assert.ok(entries.every((row) => row === entry || row.when < entry.when), dir);
+    // 0072 was the newest when it was added. Later migrations may follow it, so the entry only
+    // has to sit at its own index and be newer than every entry before it.
+    assert.equal(entry.idx, entries.indexOf(entry));
+    assert.ok(entries.slice(0, entries.indexOf(entry)).every((row) => row.when < entry.when), dir);
+    assert.ok(entries.slice(entries.indexOf(entry) + 1).every((row) => row.when > entry.when), dir);
   }
   const tables = [...migration.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/gu)].map((m) => m[1]);
   const declared = read('db/schema.ts');
