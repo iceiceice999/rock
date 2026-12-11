@@ -227,7 +227,7 @@
 
 | 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | 未着手 |
 
-| 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
+| 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 一部実装。組み合わせ詳細で進化・部位・血すじ・眠っている単位を表示する差分は [PR #292](https://github.com/iceiceice999/rock/pull/292)（未マージ）。カード・Agent詳細の合成獣表示、絵素材と分野追加は残り。 |
 
 | 201 | [201-noah-genome-ledger.md](201-noah-genome-ledger.md) | 生まれの記録の台帳（生まれた日・分野・種（たね）を、直せない表に持つ。記録の控え・点検の口・今いる個体の表。本番の D1 は本人の許可の後） | 未着手 |
 
