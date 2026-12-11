@@ -20,6 +20,7 @@ import type { EveLineageAbility, EveLineageKinView, EveLineageNodeView, EveLinea
 import { noahLineageFaceKey, type NoahLineageCast, type NoahLineageFace } from '@/lib/noah-lineage-cast';
 import { NOAH_PIN_TOPIC_LABELS, type NoahPinTopic } from '@/lib/noah-pins';
 import { NOAH_SPECIES, noahSpeciesCharacter, noahSpeciesCharacterOf } from '@/lib/noah-species';
+import type { NoahInheritance } from '@/lib/eve-agent-lineage-catalog';
 import styles from './noah-agent-lineage.module.css';
 
 type Translate = (source: string, values?: Record<string, string | number>) => string;
@@ -153,6 +154,39 @@ function SpeciesGuide({ t }: { t: Translate }) {
   </details>;
 }
 
+function InheritanceDetails({ value, locale, t }: { value: NoahInheritance; locale: string; t: Translate }) {
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  return <div className={styles.inheritance}>
+    <details className={styles.guide}>
+      <summary>{t('進化の道すじ')}</summary>
+      <ol className={styles.versions}>{value.evolution.map((step) => <li key={step.ref}>
+        <strong>{step.title}</strong>
+        <small>{t('{count} 代目', { count: step.generation })}</small>
+        {step.changed.length > 0 && <small>{step.changed.map((slot) => t(slot)).join(' · ')}</small>}
+      </li>)}</ol>
+    </details>
+    <details className={styles.guide}>
+      <summary>{t('どの部位が、どの先祖から')}</summary>
+      <dl className={styles.inheritanceRows}>{value.parts.map((part) => <div key={part.slot}>
+        <dt>{t(part.label)}</dt><dd>{t(part.animal)} · {part.ancestor}</dd>
+      </div>)}</dl>
+    </details>
+    <details className={styles.guide}>
+      <summary>{t('血すじ')}</summary>
+      <dl className={styles.inheritanceRows}>{value.ancestry.map((row) => <div key={row.key}>
+        <dt>{t(row.label)}</dt><dd>{percent.format(row.share)} ({row.fraction})</dd>
+      </div>)}</dl>
+    </details>
+    <details className={styles.guide}>
+      <summary>{t('働く単位と眠っている単位')}</summary>
+      <p className={styles.meta}>{t('働いている単位: {count}', { count: value.activeCount })}</p>
+      {value.dormant.length > 0 && <ul className={styles.inheritanceUnits}>{value.dormant.map((unit) => <li key={JSON.stringify([unit.key, unit.origin, unit.from])}>
+        {unit.key} · {unit.ancestor}
+      </li>)}</ul>}
+    </details>
+  </div>;
+}
+
 function Generation({ title, count, self = false, children }: { title: string; count?: number; self?: boolean; children: ReactNode }) {
   return <li className={`${styles.generation}${self ? ` ${styles.self}` : ''}`}>
     <h3>{title}{count !== undefined && <span className={styles.count}>{count}</span>}</h3>
@@ -164,7 +198,7 @@ function Generation({ title, count, self = false, children }: { title: string; c
  * name: その頁が出している Agent の名前（Agent の詳細から渡す）。無ければ記録の題。
  * cast: 種族の顔（lib/noah-lineage-cast.ts）。無ければ、文だけの家系図。
  */
-export default function NoahAgentLineage({ view, name, cast }: { view: EveLineageView; name?: string; cast?: NoahLineageCast | null }) {
+export default function NoahAgentLineage({ view, name, cast, inheritance }: { view: EveLineageView; name?: string; cast?: NoahLineageCast | null; inheritance?: NoahInheritance | null }) {
   const { t, locale } = useNoahLocale();
   const combination = view.self.kind === 'combination';
   const faces = cast?.faces ?? {}, selfKey = noahLineageFaceKey(view.self), selfFace = faces[selfKey];
@@ -205,6 +239,7 @@ export default function NoahAgentLineage({ view, name, cast }: { view: EveLineag
       </ol>
       {view.cycles.length > 0 && <p className={styles.warn}>{t('記録が循環しているので、ここで辿るのを止めました: {names}', { names: view.cycles.map((node) => node.title).join('・') })}</p>}
     </>}
+    {inheritance && <InheritanceDetails value={inheritance} locale={locale} t={t} />}
     {selfFace && <SpeciesGuide t={t} />}
   </section>;
 }
