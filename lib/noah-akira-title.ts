@@ -44,7 +44,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   db: D1Database; now: () => number; uuid?: () => string; refund?: (lineId: string, actor: string) => Promise<unknown>;
   /** 売り場が開いている時だけ渡す。重要な事の紙の第 2 版の項目（task 222 の 2.3）。評価額・利回り・見込みは入れない。 */
   sheet?: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null;
-  /** 売り場から招かれた買い手だけを、成立直前にも関係者印で再確認する。 */
+  /** 売り場の招待と公開・直売の同意を、成立直前にも関係者印で再確認する。 */
   partyReader?: NoahMarketPartyReader | null;
 }) {
   const { db } = deps;

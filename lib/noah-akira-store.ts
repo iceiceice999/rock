@@ -420,21 +420,19 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     // 0078 がある時は、現在の支払い印の読み取り・行・行時点の写しを 1 batch にする。
     // 表が無い旧環境だけは、従来の行だけの書き込みへ戻す。
     const hasPartyMarks = (await one<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name='noah_akira_party_marks'"))?.name === 'noah_akira_party_marks';
-    const marks: string[] = [];
     const observedAt = now();
-    if (hasPartyMarks) {
-      const payment = await all<{ mark: string }>(
-        "SELECT mark FROM noah_akira_party_marks WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment' AND active=1",
-        realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
-      );
-      for (const row of payment) if (OPAQUE_MARK.test(row.mark)) marks.push(row.mark);
-    }
     try {
-      const snapshots = hasPartyMarks ? marks.map(mark => stmt(
-        'INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at) VALUES (?, ?, ?, \'payment\', ?, 1, ?)',
-        realm, line.ownerId, id, mark, observedAt,
-      )) : [];
-      if (hasPartyMarks) await db.batch([lineInsert, ...snapshots]);
+      // Read the current mark in the same D1 transaction as the line write. A
+      // separate SELECT here could copy a mark that was deactivated meanwhile.
+      const snapshot = hasPartyMarks ? stmt(
+        `INSERT OR IGNORE INTO noah_akira_party_marks (realm, owner_id, line_id, kind, mark, active, observed_at)
+          SELECT realm, owner_id, ?, 'payment', mark, 1, ?
+          FROM noah_akira_party_marks
+          WHERE realm=? AND owner_id=? AND line_id=? AND kind='payment' AND active=1
+            AND length(mark)=64 AND mark=lower(mark) AND mark NOT GLOB '*[^0-9a-f]*'`,
+        id, observedAt, realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
+      ) : null;
+      if (snapshot) await db.batch([lineInsert, snapshot]);
       else await lineInsert.run();
     } catch (error) {
       const raced = await lineByReference(line.kind, line.reference);
