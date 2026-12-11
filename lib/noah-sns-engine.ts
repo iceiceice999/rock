@@ -105,11 +105,14 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const token = await deps.cipher.open(account.ownerId, aad, tokenCipher);
       const adapter = deps.adapters[account.provider];
       const now = deps.now();
-      if (!adapter?.refreshToken || !deps.config || account.tokenExpiresAt === null || account.tokenExpiresAt - now > 60_000) {
+      const expiresAt = account.tokenExpiresAt;
+      const advance = adapter?.refreshInAdvanceMs;
+      if (advance !== undefined && expiresAt !== null && expiresAt <= now) return null;
+      if (!adapter?.refreshToken || !deps.config || expiresAt === null || expiresAt - now > (advance ?? 60_000)) {
         return { ...rest, token };
       }
       const renewed = await adapter.refreshToken(token, deps.config, deps.fetch, now);
-      if (!renewed) return account.tokenExpiresAt > now ? { ...rest, token } : null;
+      if (!renewed) return expiresAt > deps.now() ? { ...rest, token } : null;
       const sealed = await deps.cipher.seal(account.ownerId, aad, renewed.token);
       if (await deps.store.replaceToken(account.ownerId, account.provider, account.accountId, sealed, renewed.expiresAt, tokenCipher)) {
         return { ...rest, token: renewed.token, tokenExpiresAt: renewed.expiresAt };
@@ -270,8 +273,12 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       try { if (await process(id) !== 'not-claimed') processed += 1; } catch { /* 次の合図で取り直す。 */ }
     }
     for (const adapter of Object.values(deps.adapters)) {
-      if (!adapter?.poll || !adapter.capabilities.pollEveryMs) continue;
-      if (deps.config && !adapter.ready(deps.config).ok) continue;
+      if (!adapter || (deps.config && !adapter.ready(deps.config).ok)) continue;
+      if (deps.config && adapter.refreshInAdvanceMs && adapter.refreshToken) {
+        const accounts = await deps.store.accountsToRenew(adapter.provider, now, now + adapter.refreshInAdvanceMs);
+        await Promise.all(accounts.map(account => withToken(account)));
+      }
+      if (!adapter.poll || !adapter.capabilities.pollEveryMs) continue;
       for (const account of await deps.store.accountsToPoll(adapter.provider, now - adapter.capabilities.pollEveryMs)) {
         const opened = await withToken(account);
         await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { lastPollAt: now }).catch(() => false);

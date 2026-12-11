@@ -50,6 +50,8 @@ Cloudflare Email Worker の `email(message, env, ctx)` から、封筒の `from`
 
 [Instagram Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login) · [Threads Webhooks](https://developers.facebook.com/documentation/threads/webhooks) · [Threads API](https://www.postman.com/meta/threads/documentation/dht3nzz/threads-api)
 
+Instagram の長期トークンは、有効期限まで 7 日以内に入ると自動で更新します。期限切れになった時は、本人が SNS の画面から Instagram をつなぎ直します。
+
 ### X
 
 1. [Developer Console](https://console.x.com/) の **Apps → User authentication settings** で OAuth 2.0 の Web App を構成し、Callback URL に `https://avoado.si/api/noah/sns/x/callback` を登録します。既存の X 検索接続では返信・DM の権限が不足するため、SNS 専用の明示同意で権限を取得します。

@@ -147,6 +147,14 @@ export function createNoahSnsStore(deps: { db: D1Database | null | undefined; no
       return write(async () => (await db().prepare(`UPDATE noah_sns_accounts SET token_cipher = ?, token_expires_at = ? WHERE owner_id = ? AND provider = ? AND account_id = ? AND status <> 'revoked'${previousCipher !== undefined ? ' AND token_cipher = ?' : ''}`)
         .bind(tokenCipher, tokenExpiresAt, ownerId, provider, accountId, ...(previousCipher !== undefined ? [previousCipher] : [])).run()).meta.changes > 0);
     },
+    /** Long-lived grants are renewed even when there are no incoming events. */
+    async accountsToRenew(provider: NoahSnsProvider, now: number, until: number): Promise<NoahSnsAccountRow[]> {
+      const d = readDb(); if (!d) return [];
+      return read(async () => (await all(d.prepare(`SELECT ${ACCOUNT_COLUMNS} FROM noah_sns_accounts
+        WHERE provider = ? AND status = 'active' AND sending = 'on' AND token_cipher IS NOT NULL
+          AND token_expires_at > ? AND token_expires_at <= ? ORDER BY token_expires_at, account_id LIMIT 20`)
+        .bind(provider, now, until))).map(accountOf), []);
+    },
     /** 読みに行く物: 動いていて、送信を止めていない、コメントのきっかけの承認済みのルールがあるアカウント。 */
     async accountsToPoll(provider: string, lastPollBefore: number, limit = 10): Promise<NoahSnsAccountRow[]> {
       const d = readDb(); if (!d) return [];
