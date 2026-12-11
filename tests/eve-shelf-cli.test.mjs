@@ -1,4 +1,4 @@
-// Eve のモデルの棚の道具 scripts/eve-shelf.mjs（task 247）。作業票 codex/tasks/247-eve-shelf-wiring.md の 10 章 C1〜C6。
+// Eve のモデルの棚の道具 scripts/eve-shelf.mjs（task 249）。作業票 codex/tasks/249-eve-shelf-wiring.md の 10 章 C1〜C6。
 // 外へは何も送らない。exam は、この試験の中の 127.0.0.1 の見せかけの口だけに向ける。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readShelfExamRecord } from '../lib/eve-shelf-exam.ts';
 import { readShelfLedger, shelfDigest } from '../lib/eve-shelf-ledger.ts';
-import { eveShelfShadow, shelfCostMilliYen } from '../lib/eve-shelf-shadow.ts';
+import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
 import { noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -99,7 +99,8 @@ void test('C4: exam measures against a local fake endpoint, one request per item
   assert.equal(record.total, 10);
   assert.equal(record.measuredOn, '2026-12-12');
   assert.equal(record.items[0].passed, true);
-  assert.equal(record.costMilliYen, shelfCostMilliYen(10 * noahCloudNeurons(100, 20, M20), 157));
+  // 円への直し方は PR #268 の関数（引き継ぎ書の決め 3）。
+  assert.equal(record.costMilliYen, eveCloudCostMilliYen({ inputTokens: 1000, outputTokens: 200, neurons: 10 * noahCloudNeurons(100, 20, M20) }));
   assert.equal(fake.requests.length, 10);
   for (const request of fake.requests) {
     assert.equal(request.url, '/v1/chat/completions');
@@ -142,24 +143,26 @@ void test('C5: apply copies a matching record into a temporary ledger; a record 
   assert.equal(JSON.parse(readFileSync(join(root, 'data', 'eve-model-shelf', '2026-12.json'), 'utf8')).rows.every((r) => r.exam === null), true);
 });
 
-void test('C6: close writes the next month once; shadow prints the table', async (t) => {
+void test('C6: close reads rows exported from eve_step_shadow and writes the next month once', async (t) => {
   const data = tempData(t);
-  const ledger = readShelfLedger(JSON.parse(readFileSync(join(data, 'eve-model-shelf', '2026-12.json'), 'utf8')));
-  const job = (state, completedAt) => ({ id: 'w-' + completedAt, noahRemote: { state, startedAt: completedAt - 3000, completedAt, cloud: { projectId: 'p', profile: 'hermes', version: 'v', stepRef: 'extract', stepPriceShadow: eveShelfShadow({ ledger, stepRef: 'extract', modelRef: M20, usage: { inputTokens: 1500, outputTokens: 100, neurons: 500 } }) } } });
-  const jobs = join(data, 'jobs.json');
-  writeFileSync(jobs, JSON.stringify([job('returned', Date.UTC(2026, 11, 15)), job('failed', Date.UTC(2026, 11, 16)), { id: 'plain', noahRemote: { state: 'returned' } }]));
-  const closed = await run(['close', '--data-dir', data, '--from', '2026-12', '--to', '2027-01', '--jobs', jobs]);
+  const at = (day) => Date.UTC(2026, 11, day, 3);
+  const row = (accepted, day, extra = {}) => ({ work_id: `w-${day}`, step_ref: 'extract', model_ref: M20, bucket: 'S', run_state: 'returned', cost_milli_yen: 100, accepted, created_at: at(day), ...extra });
+  // wrangler d1 execute --json の形。検収の結果が無い行は数えない。工程の無い行は読めない行。
+  const exported = join(data, 'shadow.json');
+  writeFileSync(exported, JSON.stringify([{ results: [row(1, 15), row(0, 16), row(null, 17), row(1, 18, { step_ref: null })] }]));
+  const closed = await run(['close', '--data-dir', data, '--from', '2026-12', '--to', '2027-01', '--shadow-rows', exported]);
   assert.equal(closed.code, 0, closed.stderr);
+  assert.match(closed.stderr, /読めなかった行: 1 行/);
   const next = readShelfLedger(JSON.parse(readFileSync(join(data, 'eve-model-shelf', '2027-01.json'), 'utf8')));
   assert.equal(next.month, '2027-01');
-  const row = next.rows.find((r) => r.stepRef === 'extract' && r.modelRef === M20);
-  assert.deepEqual([row.attempts30d, row.accepted30d, row.medianMs30d], [2, 0, 3000]);
+  const r = next.rows.find((x) => x.stepRef === 'extract' && x.modelRef === M20);
+  assert.deepEqual([r.attempts30d, r.accepted30d, r.costMilliYen30d, r.medianMs30d], [2, 1, 200, 0]);
   assert.deepEqual(next.prices, []);
-  const again = await run(['close', '--data-dir', data, '--from', '2026-12', '--to', '2027-01', '--jobs', jobs]);
+  const again = await run(['close', '--data-dir', data, '--from', '2026-12', '--to', '2027-01', '--shadow-rows', exported]);
   assert.equal(again.code, 1);
-  const shadow = await run(['shadow', '--jobs', jobs]);
-  assert.equal(shadow.code, 0, shadow.stderr);
-  assert.match(shadow.stdout, /\| extract \| S \| @cf\/openai\/gpt-oss-20b \| 2 \| 1 \| 0 \| 2 \|/);
-  assert.ok(shadow.stdout.includes('基準の実費（B）ではありません'));
-  assert.ok(shadow.stdout.includes('無料の枠の中の実際の請求は 0 円です'));
+  // 行の配列そのままでも読める。命令 shadow は無くなった（審査者の口が同じ表を出す）。
+  const plain = join(data, 'plain.json');
+  writeFileSync(plain, JSON.stringify([row(1, 20)]));
+  assert.equal((await run(['close', '--data-dir', data, '--from', '2026-12', '--to', '2027-02', '--shadow-rows', plain])).code, 0);
+  assert.equal((await run(['shadow', '--jobs', plain])).code, 2);
 });

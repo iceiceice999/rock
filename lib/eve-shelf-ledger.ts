@@ -28,10 +28,10 @@ export type ShelfLedgerRow = {
 export type ShelfLedgerSponsor = { providerRef: string; tier: 30 | 50 | 100; startsOn: string; endsOn: string; receiptRef: string };
 export type ShelfLedgerPrice = {
   stepRef: string; bucket: StepBucket; baselineModelRef: string;
-  baselineMilliYen: number; accepted: number; attempts: number; priceMilliYen: number;
+  baselineMilliYen: number; accepted: number; attempts: number; markupBps: number; priceMilliYen: number;
 };
 export type ShelfLedger = {
-  schema: typeof EVE_SHELF_LEDGER_SCHEMA; month: string; markupBps: number; yenPerUsd: number;
+  schema: typeof EVE_SHELF_LEDGER_SCHEMA; month: string;
   steps: ShelfLedgerStep[]; rows: ShelfLedgerRow[]; sponsors: ShelfLedgerSponsor[]; prices: ShelfLedgerPrice[];
 };
 
@@ -118,11 +118,9 @@ function readExam(value: unknown, label: string): ShelfLedgerExam | null {
 
 /** 棚の台帳を読む（設計書 2.7 の検査の全部）。1 つでも落ちたら NoahAgentError。 */
 export function readShelfLedger(value: unknown): ShelfLedger {
-  const top = shelfExactObject(value, ['schema', 'month', 'markupBps', 'yenPerUsd', 'steps', 'rows', 'sponsors', 'prices'], '棚の台帳');
+  const top = shelfExactObject(value, ['schema', 'month', 'steps', 'rows', 'sponsors', 'prices'], '棚の台帳');
   if (top.schema !== EVE_SHELF_LEDGER_SCHEMA) fail(`棚の台帳の schema は ${EVE_SHELF_LEDGER_SCHEMA} にしてください。`);
   if (typeof top.month !== 'string' || !SHELF_MONTH.test(top.month)) fail('棚の台帳の month は YYYY-MM にしてください。');
-  const markupBps = intRange(top.markupBps, '上乗せの率（markupBps）', 0, 10000);
-  const yenPerUsd = intRange(top.yenPerUsd, 'ドルの円（yenPerUsd）', 1, 1000);
 
   const steps = shelfArray(top.steps, '工程（steps）', 1, 64).map((raw, i): ShelfLedgerStep => {
     const label = `工程 ${i + 1}`;
@@ -183,7 +181,8 @@ export function readShelfLedger(value: unknown): ShelfLedger {
   const priceKeys = new Set<string>();
   const prices = shelfArray(top.prices, '値段（prices）', 0, 256).map((raw, i): ShelfLedgerPrice => {
     const label = `値段 ${i + 1}`;
-    const p = shelfExactObject(raw, ['stepRef', 'bucket', 'baselineModelRef', 'baselineMilliYen', 'accepted', 'attempts', 'priceMilliYen'], label);
+    const p = shelfExactObject(raw, ['stepRef', 'bucket', 'baselineModelRef', 'baselineMilliYen', 'accepted', 'attempts', 'markupBps', 'priceMilliYen'], label);
+    const markupBps = intRange(p.markupBps, `${label}の上乗せの率（markupBps）`, 0, 10000);
     const stepRef = shelfRef(p.stepRef, `${label}の stepRef`);
     if (!stepRefs.has(stepRef)) fail(`${label}の工程「${stepRef}」が steps にありません。`);
     const bucket = oneOf(p.bucket, BUCKETS, `${label}の段（bucket）`);
@@ -197,10 +196,10 @@ export function readShelfLedger(value: unknown): ShelfLedger {
     if (accepted > attempts) fail(`${label}: 検収に通った件数が、試行の数を超えています。`);
     const baselineModelRef = shelfModelRef(p.baselineModelRef, `${label}の baselineModelRef`);
     if (!rows.some((r) => r.stepRef === stepRef && r.place === 'cloud' && r.ownerKind === 'provider' && r.modelRef === baselineModelRef)) fail(`${label}: 基準のモデルが、同じ工程のクラウドの他社の行にありません。`);
-    return { stepRef, bucket, baselineModelRef, baselineMilliYen: eveStepInt(p.baselineMilliYen, `${label}の baselineMilliYen`), accepted, attempts, priceMilliYen };
+    return { stepRef, bucket, baselineModelRef, baselineMilliYen: eveStepInt(p.baselineMilliYen, `${label}の baselineMilliYen`), accepted, attempts, markupBps, priceMilliYen };
   });
 
-  return { schema: EVE_SHELF_LEDGER_SCHEMA, month: top.month as string, markupBps, yenPerUsd, steps, rows, sponsors, prices };
+  return { schema: EVE_SHELF_LEDGER_SCHEMA, month: top.month as string, steps, rows, sponsors, prices };
 }
 
 /** 日本時間の年月日（YYYY-MM-DD）。ミリ秒に 9 時間を足して、UTC の年月日を読む。 */
@@ -233,7 +232,7 @@ export function shelfCandidates(ledger: ShelfLedger, stepRef: string, place: She
     .filter((row) => row.stepRef === stepRef && row.place === place)
     .map((row): ShelfCandidate => {
       const exam = row.exam !== null && row.exam.examSetSha256 === step.examSetSha256 ? row.exam : null;
-      const ms = row.attempts30d >= 1 ? row.medianMs30d : exam ? exam.medianMs : 0;
+      const ms = row.medianMs30d >= 1 ? row.medianMs30d : exam ? exam.medianMs : 0;
       return {
         modelRef: row.modelRef,
         ownerKind: row.ownerKind,

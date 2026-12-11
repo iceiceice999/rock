@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Eve のモデルの棚の道具（task 247。設計: docs/noah/model-shelf-wiring-20261211.md の 3.3・3.4・5.3・6 章）。
+// Eve のモデルの棚の道具（task 249。設計: docs/noah/model-shelf-wiring-20261211.md の 3.3・3.4・5.3・6 章）。
 //
 //   node --experimental-strip-types scripts/eve-shelf.mjs <命令> [引数]
 //
@@ -7,13 +7,13 @@
 //   digest --set <名前>          例題の組の hash を 1 行で出す
 //   exam --set <名前> --model <名前> --place <cloud|device> --base-url <URL> --out <file>
 //        [--api-key-env <環境変数の名前>] [--allow-remote] [--measured-on <YYYY-MM-DD>]
-//        [--input-usd-per-million <数> --output-usd-per-million <数>] [--yen-per-usd <数>]
+//        [--input-usd-per-million <数> --output-usd-per-million <数>]
 //                               例題の組を 1 つのモデルに解かせ、測定の記録を 1 つ書く（台帳は書き換えない）
 //   apply --month <YYYY-MM> --record <file> [--record <file> …]
 //                               測定の記録を、その月の台帳の行の exam へ写す
-//   close --from <YYYY-MM> --to <YYYY-MM> [--jobs <file>] [--records-dir <dir>]
-//                               前の月の台帳から、次の月の台帳を作る
-//   shadow --jobs <file>        影の計算のまとめの表を Markdown で出す
+//   close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
+//                               前の月の台帳から、次の月の台帳を作る（表 eve_step_shadow から書き出した行を読む）
+//   影の計算のまとめは、審査者の口 GET /api/noah/step-shadow（task 247・PR #268）が同じ表を出す。
 //
 //   どの命令も --data-dir <dir> で、data/ の代わりの置き場を使える（試験用）。
 //
@@ -24,11 +24,11 @@ import { parseArgs } from 'node:util';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readShelfLedger, shelfDigest, shelfDateJst, pickShelfLedger, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
 import { readShelfExamSet, readShelfExamRecord, runShelfExam, EVE_SHELF_EXAM_RULES } from '../lib/eve-shelf-exam.ts';
-import { closeShelfMonth } from '../lib/eve-shelf-month.ts';
-import { shelfCostMilliYen, shelfJobSample, summarizeShelfShadow } from '../lib/eve-shelf-shadow.ts';
-import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
+import { closeShelfMonth, shelfMonthSample } from '../lib/eve-shelf-month.ts';
+import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_YEN_PER_USD, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -39,10 +39,9 @@ const TIMEOUT_MS = 120_000;
 const USAGE = `使い方: node --experimental-strip-types scripts/eve-shelf.mjs <命令> [引数]
   check
   digest --set <名前>
-  exam --set <名前> --model <名前> --place <cloud|device> --base-url <URL> --out <file> [--api-key-env <環境変数の名前>] [--allow-remote] [--measured-on <YYYY-MM-DD>] [--input-usd-per-million <数> --output-usd-per-million <数>] [--yen-per-usd <数>]
+  exam --set <名前> --model <名前> --place <cloud|device> --base-url <URL> --out <file> [--api-key-env <環境変数の名前>] [--allow-remote] [--measured-on <YYYY-MM-DD>] [--input-usd-per-million <数> --output-usd-per-million <数>]
   apply --month <YYYY-MM> --record <file> [--record <file> …]
-  close --from <YYYY-MM> --to <YYYY-MM> [--jobs <file>] [--records-dir <dir>]
-  shadow --jobs <file>
+  close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
   （どの命令も --data-dir <dir> で data/ の代わりの置き場を使える）`;
 
 class UsageError extends Error {}
@@ -54,11 +53,10 @@ const OPTIONS = {
   exam: {
     set: { type: 'string' }, model: { type: 'string' }, place: { type: 'string' }, 'base-url': { type: 'string' }, out: { type: 'string' },
     'api-key-env': { type: 'string' }, 'allow-remote': { type: 'boolean' }, 'measured-on': { type: 'string' },
-    'input-usd-per-million': { type: 'string' }, 'output-usd-per-million': { type: 'string' }, 'yen-per-usd': { type: 'string' },
+    'input-usd-per-million': { type: 'string' }, 'output-usd-per-million': { type: 'string' },
   },
   apply: { month: { type: 'string' }, record: { type: 'string', multiple: true } },
-  close: { from: { type: 'string' }, to: { type: 'string' }, jobs: { type: 'string' }, 'records-dir': { type: 'string' } },
-  shadow: { jobs: { type: 'string' } },
+  close: { from: { type: 'string' }, to: { type: 'string' }, 'shadow-rows': { type: 'string' }, 'records-dir': { type: 'string' } },
 };
 
 const need = (values, name) => {
@@ -92,20 +90,11 @@ async function loadAllSets(d) {
   for (const file of jsonFiles(d.exams)) out.push(await loadSet(d, file.slice(0, -5)));
   return out;
 }
-function loadLedgers(d) {
-  return jsonFiles(d.ledgers).map((file) => ({ file, ledger: readShelfLedger(readJson(join(d.ledgers, file))) }));
-}
-/** 書き出した仕事の記録。JSON の配列か、1 行に 1 件の JSON。 */
-function loadJobs(path) {
-  const text = readFileSync(path, 'utf8');
-  try {
-    const value = JSON.parse(text);
-    if (Array.isArray(value)) return value;
-    if (value && Array.isArray(value.jobs)) return value.jobs;
-    return [value];
-  } catch {
-    return text.split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
-  }
+/** 表 eve_step_shadow から書き出した行。行の配列か、wrangler d1 execute --json の形（[{ "results": [行…] }]）。 */
+function loadShadowRows(path) {
+  const value = readJson(path);
+  if (!Array.isArray(value)) throw new Stop('--shadow-rows の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
+  return value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
 }
 
 async function check(d) {
@@ -144,11 +133,6 @@ function positive(value, label) {
   if (value === undefined || !Number.isFinite(n) || n < 0) throw new UsageError(`${label} は 0 以上の数にしてください。`);
   return n;
 }
-function yenPerUsdOption(value) {
-  const n = Number(value);
-  if (!Number.isSafeInteger(n) || n < 1 || n > 1000) throw new UsageError('--yen-per-usd は 1〜1000 の整数にしてください。');
-  return n;
-}
 const count = (n) => (typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : null);
 
 async function exam(d, values) {
@@ -173,8 +157,6 @@ async function exam(d, values) {
   if ((inputRate === undefined) !== (outputRate === undefined)) throw new UsageError('--input-usd-per-million と --output-usd-per-million は、両方そろえて付けてください。');
   const rates = inputRate === undefined ? null : { input: positive(inputRate, '--input-usd-per-million'), output: positive(outputRate, '--output-usd-per-million') };
   const measuredOn = values['measured-on'] !== undefined ? shelfRealDate(values['measured-on'], '--measured-on') : shelfDateJst(Date.now());
-  let yenPerUsd = values['yen-per-usd'] !== undefined ? yenPerUsdOption(values['yen-per-usd']) : null;
-  if (yenPerUsd === null) yenPerUsd = pickShelfLedger(loadLedgers(d).map((x) => x.ledger), measuredOn)?.yenPerUsd ?? null;
 
   const { set, sha256 } = await loadSet(d, name);
   const endpoint = `${url.origin}${url.pathname.replace(/\/+$/, '')}/chat/completions`;
@@ -192,15 +174,15 @@ async function exam(d, values) {
   };
   const costOf = (answers) => {
     if (answers.some((a) => a.inputTokens === null || a.outputTokens === null)) return null;
-    if (model === NOAH_CLOUD_MODEL || model === NOAH_CLOUD_REASONING_MODEL) {
-      if (yenPerUsd === null) return null;
-      const neurons = answers.reduce((sum, a) => sum + noahCloudNeurons(a.inputTokens, a.outputTokens, model), 0);
-      return shelfCostMilliYen(neurons, yenPerUsd);
-    }
-    if (!rates || yenPerUsd === null) return null;
     const input = answers.reduce((sum, a) => sum + a.inputTokens, 0), output = answers.reduce((sum, a) => sum + a.outputTokens, 0);
+    if (model === NOAH_CLOUD_MODEL || model === NOAH_CLOUD_REASONING_MODEL) {
+      // 円への直し方は PR #268 の関数（決め 3）。
+      const neurons = answers.reduce((sum, a) => sum + noahCloudNeurons(a.inputTokens, a.outputTokens, model), 0);
+      return eveCloudCostMilliYen({ inputTokens: input, outputTokens: output, neurons });
+    }
+    if (!rates) return null;
     // 100 万トークンあたりのドル × トークン ÷ 100 万 × 円 × 1,000 = 円の 1,000 分の 1。小数の誤差で 1 増えないよう、6 桁で丸めてから切り上げる。
-    return Math.ceil(Number((((input * rates.input + output * rates.output) * yenPerUsd) / 1000).toFixed(6)));
+    return Math.ceil(Number((((input * rates.input + output * rates.output) * NOAH_CLOUD_YEN_PER_USD) / 1000).toFixed(6)));
   };
   const record = await runShelfExam({ set, setSha256: sha256, modelRef: model, place, measuredOn, infer, now: () => performance.now(), costOf });
   writeJson(resolve(out), record);
@@ -252,15 +234,12 @@ async function close(d, values) {
     const raw = readJson(join(recordsDir, file));
     records.push({ record: readShelfExamRecord(raw), sha256: await shelfDigest(raw) });
   }
-  const samples = values.jobs ? loadJobs(resolve(values.jobs)).map(shelfJobSample).filter(Boolean) : [];
+  const rows = values['shadow-rows'] ? loadShadowRows(resolve(values['shadow-rows'])) : [];
+  const samples = rows.map(shelfMonthSample).filter(Boolean);
+  if (rows.length !== samples.length) console.error(`読めなかった行: ${rows.length - samples.length} 行（工程・モデル・実費の無い行と、形の合わない行）。`);
   const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples });
   writeJson(target, next);
   console.log(`${to}.json を作りました。lib/eve-shelf-current.ts の読み込みの一覧に 1 行足してください。`);
-}
-
-function shadow(values) {
-  const samples = loadJobs(resolve(need(values, 'jobs'))).map(shelfJobSample).filter(Boolean);
-  process.stdout.write(summarizeShelfShadow(samples).markdown);
 }
 
 async function main(argv) {
@@ -275,8 +254,7 @@ async function main(argv) {
   if (command === 'digest') { console.log((await loadSet(d, need(values, 'set'))).sha256); return; }
   if (command === 'exam') return exam(d, values);
   if (command === 'apply') return apply(d, values);
-  if (command === 'close') return close(d, values);
-  return shadow(values);
+  return close(d, values);
 }
 
 main(process.argv.slice(2)).then(

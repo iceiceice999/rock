@@ -11,7 +11,7 @@ const M20 = '@cf/openai/gpt-oss-20b', M120 = '@cf/openai/gpt-oss-120b';
 const exam = (examSet, values = {}) => ({ examSet, examSetSha256: SHA, recordSha256: 'c'.repeat(64), measuredOn: '2026-12-12', passed: 10, total: 10, medianMs: 2000, costMilliYen: null, ...values });
 const row = (stepRef, modelRef, values = {}) => ({ stepRef, modelRef, place: 'cloud', ownerKind: 'provider', providerRef: 'cloudflare-workers-ai', exam: null, accepted30d: 0, attempts30d: 0, costMilliYen30d: 0, medianMs30d: 0, ...values });
 const steps = ['extract', 'classify', 'synthesize', 'plan'].map((stepRef) => ({ stepRef, nameJa: stepRef, examSet: `${stepRef}-v1`, examSetSha256: SHA }));
-const ledger = (rows, values = {}) => readShelfLedger({ schema: 'eve-shelf-ledger/1', month: '2026-12', markupBps: 3000, yenPerUsd: 157, steps, rows, sponsors: [], prices: [], ...values });
+const ledger = (rows, values = {}) => readShelfLedger({ schema: 'eve-shelf-ledger/1', month: '2026-12', steps, rows, sponsors: [], prices: [], ...values });
 const plan = (values = {}) => ({ name: '計画', summary: '予定を立てる', input: 'メモ', outcome: '段取り', acceptance: '日付が合う', workload: 'plan', steps: [{ role: '並べる', output: '段取り' }], ...values });
 const only120 = ledger([row('plan', M20, { exam: exam('plan-v1', { passed: 9 }) }), row('plan', M120, { exam: exam('plan-v1') })]);
 const input = (values = {}) => ({ plan: plan(), namedByUser: false, select: true, sponsorOpen: false, ledger: only120, ledgerSha256: LEDGER_SHA, onDate: '2026-12-15', ...values });

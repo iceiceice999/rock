@@ -1,8 +1,6 @@
 {
   "schema": "eve-shelf-ledger/1",
   "month": "2026-12",
-  "markupBps": 3000,
-  "yenPerUsd": 157,
   "steps": [
     {
       "stepRef": "extract",
@@ -14,7 +12,7 @@
       "stepRef": "classify",
       "nameJa": "分類",
       "examSet": "classify-v1",
-      "examSetSha256": "ca04ffc5bdaa13cce05aef8797b4a22a2e5bdb220563d29d0f6618d3073ced01"
+      "examSetSha256": "70a74e0fcb85216f8618f62def91ff9e4c428be2bb26f724672eeb3df3bea832"
     },
     {
       "stepRef": "synthesize",

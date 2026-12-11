@@ -13,7 +13,7 @@ const M20 = '@cf/openai/gpt-oss-20b', M120 = '@cf/openai/gpt-oss-120b';
 const exam = (values = {}) => ({ examSet: 'extract-v1', examSetSha256: SHA, recordSha256: REC, measuredOn: '2026-12-12', passed: 10, total: 10, medianMs: 2100, costMilliYen: 12, ...values });
 const row = (values = {}) => ({ stepRef: 'extract', modelRef: M20, place: 'cloud', ownerKind: 'provider', providerRef: 'cloudflare-workers-ai', exam: null, accepted30d: 0, attempts30d: 0, costMilliYen30d: 0, medianMs30d: 0, ...values });
 const ledger = (values = {}) => ({
-  schema: 'eve-shelf-ledger/1', month: '2026-12', markupBps: 3000, yenPerUsd: 157,
+  schema: 'eve-shelf-ledger/1', month: '2026-12',
   steps: [{ stepRef: 'extract', nameJa: '抽出', examSet: 'extract-v1', examSetSha256: SHA }, { stepRef: 'plan', nameJa: '計画', examSet: 'plan-v1', examSetSha256: OTHER }],
   rows: [row(), row({ modelRef: M120 })],
   sponsors: [], prices: [],
@@ -27,7 +27,7 @@ void test('L1: a correct ledger reads; unknown, missing and mistyped keys fail a
   assert.equal(read.rows.length, 2);
   fails({ ...ledger(), extra: 1 }, 'top unknown');
   const { prices: _p, ...noPrices } = ledger(); fails(noPrices, 'top missing');
-  fails(ledger({ markupBps: '3000' }), 'top type');
+  fails(ledger({ sponsors: 'none' }), 'top type');
   fails(ledger({ steps: [{ ...ledger().steps[0], extra: 1 }] }), 'steps unknown');
   const { nameJa: _n, ...noName } = ledger().steps[0]; fails(ledger({ steps: [noName] }), 'steps missing');
   fails(ledger({ rows: [row({ extra: 1 })] }), 'rows unknown');
@@ -41,7 +41,7 @@ void test('L1: a correct ledger reads; unknown, missing and mistyped keys fail a
   fails(ledger({ sponsors: [{ ...sponsor, extra: 1 }] }), 'sponsors unknown');
   const { receiptRef: _r, ...noReceipt } = sponsor; fails(ledger({ sponsors: [noReceipt] }), 'sponsors missing');
   fails(ledger({ sponsors: [{ ...sponsor, tier: '30' }] }), 'sponsors type');
-  const price = { stepRef: 'extract', bucket: 'S', baselineModelRef: M20, baselineMilliYen: 1200, accepted: 25, attempts: 30, priceMilliYen: 1600 };
+  const price = { stepRef: 'extract', bucket: 'S', baselineModelRef: M20, baselineMilliYen: 1200, accepted: 25, attempts: 30, markupBps: 3000, priceMilliYen: 1600 };
   assert.equal(readShelfLedger(ledger({ prices: [price] })).prices.length, 1);
   fails(ledger({ prices: [{ ...price, extra: 1 }] }), 'prices unknown');
   const { attempts: _a, ...noAttempts } = price; fails(ledger({ prices: [noAttempts] }), 'prices missing');
@@ -79,7 +79,7 @@ void test('L4: sponsor contracts are checked; back-to-back periods pass', () => 
 });
 
 void test('L5: prices must be 0.1-yen multiples, have 20 accepted, and point at a provider cloud row of the same step', () => {
-  const p = (values = {}) => ({ stepRef: 'extract', bucket: 'S', baselineModelRef: M20, baselineMilliYen: 1200, accepted: 25, attempts: 30, priceMilliYen: 1600, ...values });
+  const p = (values = {}) => ({ stepRef: 'extract', bucket: 'S', baselineModelRef: M20, baselineMilliYen: 1200, accepted: 25, attempts: 30, markupBps: 3000, priceMilliYen: 1600, ...values });
   fails(ledger({ prices: [p({ priceMilliYen: 1650 })] }), 'unit');
   fails(ledger({ prices: [p({ accepted: 19 })] }), 'accepted 19');
   const own = row({ modelRef: 'own-expert', ownerKind: 'own', providerRef: 'avokado' });
