@@ -195,7 +195,13 @@ class PolicyStructureTests(unittest.TestCase):
             self.assertEqual(record["classification"], "synthetic-agent-secret-fixture")
             self.assertEqual(record["source"]["path"], expected_path)
             self.assertEqual(record["source"]["line"], expected_sources[digest])
-            expected_paths = shared_secret_paths if digest == "9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b" else {expected_path}
+            shared_secret_digests = {
+                hashlib.sha256(value.encode()).hexdigest()
+                for value, paths in entries if set(paths) == shared_secret_paths
+            }
+            self.assertEqual(len(shared_secret_digests), 1)
+            shared_secret_digest = next(iter(shared_secret_digests))
+            expected_paths = shared_secret_paths if digest == shared_secret_digest else {expected_path}
             self.assertEqual(set(paths), expected_paths)
             self.assertEqual(record["exactPathCount"], len(expected_paths))
         self.assertEqual(actual_digests, set(expected_sources))
