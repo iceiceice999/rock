@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 200,
+  "distinctValues": 201,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
     "public-rfc8032-seed": 1,
     "public-webauthn-authenticator-data": 1,
     "synthetic-rejection-test": 2,
-    "browser-storage-name": 3,
+    "browser-storage-name": 4,
     "public-rfc8032-key": 1,
     "idempotency-example": 2,
     "public-attestation-root": 4,
@@ -2807,6 +2807,17 @@
         "line": 198
       },
       "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "8f3eef4f7a6d37109da13a572ae155305bee6ad5a6e7037ca835fa04970f91c1",
+      "classification": "browser-storage-name",
+      "evidence": "Public localStorage namespace for Noah's clip metadata. It stores no credentials, account identifiers, or media; the exact path/value exception remains limited to this source file.",
+      "source": {
+        "commit": "0d835636332f4a99e65db40d12e9390e4c24fefc",
+        "path": "lib/noah-clip-menu.ts",
+        "line": 5
+      },
+      "exactPathCount": 1
     }
   ],
   "supplementalReviews": [
@@ -2945,6 +2956,14 @@
       ],
       "distinctValues": 2,
       "evidence": "Noah haptics preference and historical secret-rejection fixture; exact path/value pairs only. Original reviewedHead/occurrences describe the original audit batch."
+    },
+    {
+      "reviewedHead": "1769b85211b8d64be4bd1a7f9c960dd66b4dcf2e",
+      "paths": [
+        "lib/noah-clip-menu.ts"
+      ],
+      "distinctValues": 1,
+      "evidence": "Noah clip metadata localStorage namespace; exact path/value pair only. It is not a credential or customer content. Original reviewedHead/occurrences remain the historical scan snapshot."
     }
   ]
 }
