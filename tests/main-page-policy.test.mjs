@@ -23,7 +23,7 @@ void test('retired documents and aliases cannot dispatch to either application, 
 void test('current workflows, retained detail records, API writes and shared assets still dispatch', async () => {
   const seen = [];
   const app = withMiniSite({ fetch(request) { seen.push(request); return new Response('native'); } }, request => { seen.push(request); return new Response('product'); });
-  for (const path of [...MAIN_PAGE_PATHS, '/noah/sns/events/abcdef12-abcd-4abc-8abc-abcdefabcdef', '/u/abc_name', '/noah/agents/fixture', '/noah/tasks/fixture', '/noah/releases/fixture', '/noah/engineering/combinations/fixture', '/connect/status']) {
+  for (const path of [...MAIN_PAGE_PATHS, '/noah/sns/events/abcdef12-abcd-4abc-8abc-abcdefabcdef', '/u/abc_name', '/u/ABC_name', '/u/%20ABC_name%20', '/noah/agents/fixture', '/noah/tasks/fixture', '/noah/releases/fixture', '/noah/engineering/combinations/fixture', '/connect/status']) {
     const response = await app.fetch(new Request(`https://avoado.si${path}`));
     if (path === '/noah/profile') {
       assert.equal(response.status, 308);
@@ -55,7 +55,7 @@ void test('the Princeton guide dispatches to Noah on the public host and is disc
 
 void test('unknown documents are not silently proxied; other product and campus hosts keep their routing', async () => {
   const app = withMiniSite({ fetch: () => new Response('native') }, () => new Response('product'));
-  for (const path of ['/unknown-page', '/orphan.html', '/fitness-extra', '/noah/new-unreviewed-page', '/noah/agents/fixture/extra', '/noah/sns/events/not-a-uuid', '/noah/sns/events/abcdef12-abcd-4abc-8abc-abcdefabcdef/extra', '/u/Abc_name', '/u/a', '/u/abc_name/extra', '/bad%zz']) {
+  for (const path of ['/unknown-page', '/orphan.html', '/fitness-extra', '/noah/new-unreviewed-page', '/noah/agents/fixture/extra', '/noah/sns/events/not-a-uuid', '/noah/sns/events/abcdef12-abcd-4abc-8abc-abcdefabcdef/extra', '/u/ab-c', '/u/a', '/u/abc_name/extra', '/bad%zz']) {
     assert.equal((await app.fetch(new Request('https://avoado.si' + path))).status, 404, path);
   }
   for (const host of ['columbia.avoado.si', 'localhost:8787']) {
