@@ -60,6 +60,12 @@
 - 本番への公開は `AGENTS.md` §8 の手順（main → Sites に保存・公開 → `npm run noah:prod:check`）。全部の PR が main に入った後に、まとめて 1 回でよい（9 章の手順 Z）。
 - **本物のお金を動かさない。本番の Stripe の鍵を使わない。外の会社への申込・契約・申請（Meta・X の開発者・Google の同意の画面・Slack のアプリ・TikTok・Chrome ウェブストア・App Store・国会図書館などの API 申請）をしない。** これらが要る機能は、設定を閉じたまま（環境の値が無い時は画面に出ない形で）作り、準備の手順書を書いて、7 章に載せる。
 
+### 3.6 前の下書き（付録 B）について
+
+Codex アプリの「noah」の入力欄に、送られていない下書き（「iceiceice999/rock の作業を、作業票のとおりに進めてください。…1. codex/tasks/194-eve-any-device.md」で始まる文）が残っていた。元は `docs/noah/sns-and-link-page-handover-20261211.md` の付録 B（枝 `claude/noah-sns-handover-20261211`）である。**この指示書が、その下書きに代わる。** 下書きの「230・231・233〜236 はしない」「migration は 0075 から」は、もう当てはまらない（その担当は作業を終え、main は 0075 まで進んだ）。下書きにだけあった作業票 194 は、4 章の行 U2 に入れた。下書きの注意 C は、次のとおり、そのまま生きている:
+
+- `components/noah-shell.tsx` と `services/sky-web/main-page-policy.mjs` は、本番の入口を測った記録（`data/web-security-response-current.json`）に hash が入っている。どちらかを変えると、`tests/release-readiness.test.mjs` が 15 件落ちる（「input hash が不一致」）。変えた時は、記録を測り直す（`npm run build` → `npx wrangler dev --config dist/server/wrangler.json --persist-to <Git の外> --port <番号> --ip 127.0.0.1` → `node scripts/check-web-security-response.mjs http://127.0.0.1:<番号> --record-local-production`）。hash を手で書き換えない。作業票 176 は `noah-shell.tsx` の検索の所に触るので、特に気をつける。
+
 ## 4. やる事の一覧（この順で。1 行が終わるごとに、この表の「状態」を報告の文書に書く）
 
 12-11 17:30 に Claude が GitHub で確かめた状態。PR #250・#258・#267・#268・#270・#283・#286・#287 は、ほかの会話がもう main に入れた（やらなくてよい）。
@@ -87,6 +93,7 @@
 | S | X のいいね係（作業票 230） | 未着手 | `codex/tasks/230-noah-x-likes.md`、`docs/services/noah-x-likes.md` | Luna Max |
 | T | Eve の専門家の群れの次の段（作業票 240） | 未着手 | `codex/tasks/240-eve-swarm-next.md`。Mac で動かす | Luna Max（結果の読み取りは Sol） |
 | U | 冷える道の最初の試し（作業票 241） | 未着手 | `codex/tasks/241-eve-cooling-first-test.md`。Mac で動かす | Luna Max（結果の読み取りは Sol） |
+| U2 | Eve を、どんな端末にもつなげる（作業票 194） | 未着手 | `codex/tasks/194-eve-any-device.md` | Luna Max |
 | V | 履歴の台帳の更新 | — | この指示書の 8 章 | Luna Max |
 | Z | 本番 D1 の適用・本番への公開・本番の確かめ・最後の報告 | — | この指示書の 9 章 | Sol（作業は Luna Max） |
 
