@@ -6,6 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-11 保存した動画を端末内の棚から「今日の分」に組む `/noah/clips` を PR #302 で提案中。YouTube の題名だけを oEmbed で読み、動画そのものは保存せず、公式 iframe・端末側の時計・localStorage で動かす。対象試験14件・型検査・対象lint・map checkは通過。共有依存のキャッシュが `ENOSPC` になったため、ブラウザ・localhost production・全verifyは未実施（main未反映）。
 - 2026-12-11 スマホやSNSから送ったURL・文・写真を本人の受け取り箱（`/noah/inbox`）へ集める仕組みを追加。AndroidのWeb Share Target、貼り付け、SNSのinboxルール、iPhoneショートカットの受け口と手順書を用意した。鍵はハッシュだけを保存し、受け口は追加だけ（task 234・[PR #296](https://github.com/iceiceice999/rock/pull/296)。本番D1・iCloudリンク・公開は未実施）。
 - 2026-12-11 Agent の詳細で、同じ説明の文が「こんな用途に使えます」と「詳細」の2か所に出ていたのを、1か所にした。本番への公開は、まだ（いつもの公開の手順で出る）。 （task 09 続き・PR #298）
 - 2026-12-11 組み合わせの仕事で、途中の工程を 1 コマ、終了時に全工程と最後のコマを表示する。文字の進み具合と成果への操作はコマの下に残る。[作業の 1 コマ](../services/noah-work-panels.md)（task 232）。

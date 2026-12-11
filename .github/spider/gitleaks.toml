@@ -1460,3 +1460,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:tests/test_spider_gitleaks_policy\.py)\z''']
 regexes = ['''\A9db5b4969e54214c728def800880c35ccf5c78ea5efc6b61f102c1bb8bef403b\z''']
+
+[[rules.allowlists]]
+description = "browser-storage-name 8f3eef4f7a6d"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\A(?:lib/noah\-clip\-menu\.ts)\z''']
+regexes = ['''\Anoah\-clips\-v1\z''']
