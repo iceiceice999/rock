@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "c7b20bcbdd6dfbea7ada9779c545cef57c22e0d2",
   "occurrences": 2945,
-  "distinctValues": 199,
+  "distinctValues": 200,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 82,
@@ -21,7 +21,8 @@
     "public-upstream-signer-fingerprint": 1,
     "public-source-commit": 1,
     "synthetic-handoff-fixture": 2,
-    "synthetic-agent-secret-fixture": 4
+    "synthetic-agent-secret-fixture": 4,
+    "policy-test-digest": 1
   },
   "values": [
     {
@@ -2793,6 +2794,17 @@
         "commit": "94fc697eabca08ca761487d05355817ce29bd56d",
         "path": "tests/sky-commerce.test.mjs",
         "line": 959
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "9ec2b4c9bfee2da990161f270c967e3d6a45bf7d73167097277f7cc17b71e4df",
+      "classification": "policy-test-digest",
+      "evidence": "SHA-256 identity of the independently reviewed synthetic Akira fixture, retained only in the exact-policy test to assert its second allowed path. It is a digest used by the test, not a credential; a changed digest or copied path remains detectable.",
+      "source": {
+        "commit": "12a25436f98c9a8fcb6c97e7300ffd2fb49f0349",
+        "path": "tests/test_spider_gitleaks_policy.py",
+        "line": 198
       },
       "exactPathCount": 1
     }
