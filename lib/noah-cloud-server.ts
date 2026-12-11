@@ -14,7 +14,6 @@ import {
 } from './noah-cloud-contract';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
 import { NoahAgentError } from './noah-agent-upload';
-import { eveShelfServer } from './eve-shelf-server';
 import {
   createNoahSchedules,
   type ScheduleSpec,
@@ -36,7 +35,6 @@ export function noahCloudDependencies(authenticate = requestUser) {
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,
-    shelfShadow: eveShelfServer().shelfShadow,
     runtime: noahCloudRuntime({
       url: config.NOAH_CLOUD_URL,
       key: config.NOAH_CLOUD_KEY,

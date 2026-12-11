@@ -1,7 +1,7 @@
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
-import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_THINKING_DIRECT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile, type NoahCloudUsage } from './noah-cloud-contract.ts';
+import { NOAH_CLOUD_PROFILES, NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, NOAH_EVE_ADVICE_PURPOSE, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE, NOAH_THINKING_DIRECT_PURPOSE, isNoahPersonalModel, noahCloudDigest, noahCloudId, noahCloudProfile, noahCloudResult, noahCloudUsageOf, noahPersonalCloudProject, type NoahCloudJob, type NoahCloudProfile } from './noah-cloud-contract.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { createNoahRemoteWork, finishNoahRemoteWork, startNoahRemoteWork, noahCloudWorkView as view } from './noah-remote-work.ts';
 import { legacyPersonalHermesPrompt, personalAgents, personalWorkPrompt, personalWorks } from './noah-personal-agents.ts';
@@ -13,8 +13,6 @@ import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
 import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
 import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
-import { eveChatWorkload } from './eve-chat.ts';
-import type { EveShelfShadow } from './eve-shelf-shadow.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -27,8 +25,6 @@ type Dependencies = {
   profiles?: readonly NoahCloudProfile[];
   freeRuntime?: boolean;
   firstEarning?: boolean;
-  /** Eve のモデルの棚の影の計算（task 247。lib/eve-shelf-server.ts）。請求は変えず、自分用 Agent の仕事の記録に足すだけ。無い時・閉じている時は、記録を 1 バイトも変えない。 */
-  shelfShadow?: { open: () => boolean; quote: (input: { stepRef: string; modelRef: string; usage: NoahCloudUsage; atMs: number }) => Promise<EveShelfShadow | null> };
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 const active = (job: WorkJob) => ['queued', 'running'].includes(job.noahRemote?.state ?? '');
@@ -48,7 +44,7 @@ export function noahCloudRuntime(config: { url?: string; key?: string; timeoutMs
     return response;
   };
 }
-async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false, shelfShadow?: Dependencies['shelfShadow']) {
+async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false) {
     const jobs = workStore(db);
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
     const cloud = work.noahRemote.cloud;
@@ -104,18 +100,11 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
         ...(usage ? { usage } : {}), ...(reportedModelCalls !== null ? { reportedModelCalls } : {}),
       } };
     }
-    // 影の計算（task 247）。自分用 Agent の依頼が今回終わった時だけ。失敗しても、結果の保存は止めない。
-    const done = next.noahRemote?.cloud;
-    if (next !== work && !active(next) && usage && shelfShadow && done?.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && typeof done.stepRef === 'string' && typeof done.runtimeModel === 'string') {
-      const input = { stepRef: done.stepRef, modelRef: done.runtimeModel, usage, atMs: now() };
-      const stepPriceShadow = await Promise.resolve().then(() => shelfShadow.quote(input)).catch(() => null);
-      if (stepPriceShadow) next.noahRemote = { ...next.noahRemote!, cloud: { ...done, stepPriceShadow } };
-    }
     if (next !== work) await jobs.update(owner, next, work.revision);
     return (await jobs.get(owner, work.id))!;
 }
 /** Server-only completion path persists results even with every customer browser closed. */
-export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now' | 'shelfShadow'>) {
+export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now'>) {
   return async (request: Request) => {
     const secret = deps.receiptKey;
     if (request.method !== 'POST' || request.headers.has('origin') || !secret || secret.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${secret}`)) return json({ error: 'unauthorized' }, 401);
@@ -124,7 +113,7 @@ export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receip
       const ticket = await readNoahCloudReceipt(secret, body.ticket);
       const work = await workStore(deps.db).get(ticket.owner, ticket.jobId);
       if (!work || work.noahRemote?.cloud?.projectId !== ticket.project || work.noahRemote.inputSha256 !== ticket.inputHash || !['returned', 'failed', 'cancelled', 'unknown'].includes(body.job?.state)) return json({ error: 'receipt_mismatch' }, 409);
-      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true, deps.shelfShadow);
+      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true);
       return json({ saved: !active(saved) }, active(saved) ? 409 : 200);
     } catch { return json({ error: 'receipt_not_saved' }, 503); }
   };
@@ -266,13 +255,10 @@ export function createNoahCloudApi(deps: Dependencies) {
           trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
         }
         if (!work) {
-          // 影の計算の工程の名前（task 247）。設定が開いている時の、自分用 Agent の依頼だけ。open() が投げても、依頼は止めない。
-          let shelfStep: string | null = null;
-          if (personal && deps.shelfShadow) { try { if (deps.shelfShadow.open()) shelfStep = eveChatWorkload(personal.noahAutomation.value); } catch { shelfStep = null; } }
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
-          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), ...(shelfStep ? { stepRef: shelfStep } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}) } };
+          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}) } };
           work = await jobs.create(owner, created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
         }
@@ -281,7 +267,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           // This path must never send another start, even if the runtime lost its record.
           try {
             const remote = await call({ action: 'job', jobId: work.id });
-            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.shelfShadow)), ownerScope: scope });
+            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope });
           } catch (error) { if (!(error instanceof NoahAgentError) || error.status !== 404) throw error; }
           const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '受付の期限を過ぎました。二重実行を避けるため自動再送していません。' }, now());
           await jobs.update(owner, unknown, work.revision); return json({ job: view(unknown), ownerScope: scope });
@@ -300,7 +286,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           }
           throw error;
         }
-        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.shelfShadow)), ownerScope: scope }, 202);
+        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope }, 202);
       }
       if (!work || work.noahRemote?.cloud?.projectId !== project) throw new NoahAgentError('依頼が見つかりません。', 404);
       if (!active(work)) return json({ job: view(work), ownerScope: scope });
@@ -323,7 +309,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         }
         throw error;
       }
-      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.shelfShadow)), ownerScope: scope });
+      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'Noahを読み直して利用を開始してください。' }, 401);
