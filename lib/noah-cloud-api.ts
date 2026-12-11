@@ -25,6 +25,11 @@ type Dependencies = {
   profiles?: readonly NoahCloudProfile[];
   freeRuntime?: boolean;
   firstEarning?: boolean;
+  /**
+   * 影の計算の記録（lib/eve-step-shadow.ts の eveStepShadowRecorder）。EVE_STEP_PRICE_SHADOW が閉なら undefined で、何も呼ばない。
+   * 1 件の実行が終わった後に、仕事の記録とは別の表へ 1 行を足すだけ。請求と仕事の記録は変えない。
+   */
+  stepShadow?: (owner: string, work: WorkJob) => Promise<void>;
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 const active = (job: WorkJob) => ['queued', 'running'].includes(job.noahRemote?.state ?? '');
@@ -44,7 +49,7 @@ export function noahCloudRuntime(config: { url?: string; key?: string; timeoutMs
     return response;
   };
 }
-async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false) {
+async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false, stepShadow?: Dependencies['stepShadow']) {
     const jobs = workStore(db);
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
     const cloud = work.noahRemote.cloud;
@@ -101,10 +106,15 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
       } };
     }
     if (next !== work) await jobs.update(owner, next, work.revision);
-    return (await jobs.get(owner, work.id))!;
+    const saved = (await jobs.get(owner, work.id))!;
+    // 影の計算（請求は変えない）。この呼び出しで終わった時だけ 1 回。失敗しても仕事の結果は返す（口が警告に残す）。
+    if (stepShadow && active(work) && !active(saved)) {
+      await stepShadow(owner, saved).catch((error: unknown) => console.warn(JSON.stringify({ event: 'eve_step_shadow_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
+    }
+    return saved;
 }
 /** Server-only completion path persists results even with every customer browser closed. */
-export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now'>) {
+export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now' | 'stepShadow'>) {
   return async (request: Request) => {
     const secret = deps.receiptKey;
     if (request.method !== 'POST' || request.headers.has('origin') || !secret || secret.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${secret}`)) return json({ error: 'unauthorized' }, 401);
@@ -113,7 +123,7 @@ export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receip
       const ticket = await readNoahCloudReceipt(secret, body.ticket);
       const work = await workStore(deps.db).get(ticket.owner, ticket.jobId);
       if (!work || work.noahRemote?.cloud?.projectId !== ticket.project || work.noahRemote.inputSha256 !== ticket.inputHash || !['returned', 'failed', 'cancelled', 'unknown'].includes(body.job?.state)) return json({ error: 'receipt_mismatch' }, 409);
-      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true);
+      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true, deps.stepShadow);
       return json({ saved: !active(saved) }, active(saved) ? 409 : 200);
     } catch { return json({ error: 'receipt_not_saved' }, 503); }
   };
@@ -267,7 +277,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           // This path must never send another start, even if the runtime lost its record.
           try {
             const remote = await call({ action: 'job', jobId: work.id });
-            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope });
+            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope });
           } catch (error) { if (!(error instanceof NoahAgentError) || error.status !== 404) throw error; }
           const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '受付の期限を過ぎました。二重実行を避けるため自動再送していません。' }, now());
           await jobs.update(owner, unknown, work.revision); return json({ job: view(unknown), ownerScope: scope });
@@ -286,7 +296,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           }
           throw error;
         }
-        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope }, 202);
+        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope }, 202);
       }
       if (!work || work.noahRemote?.cloud?.projectId !== project) throw new NoahAgentError('依頼が見つかりません。', 404);
       if (!active(work)) return json({ job: view(work), ownerScope: scope });
@@ -309,7 +319,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         }
         throw error;
       }
-      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now)), ownerScope: scope });
+      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'Noahを読み直して利用を開始してください。' }, 401);

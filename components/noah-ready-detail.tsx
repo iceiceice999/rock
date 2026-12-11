@@ -28,6 +28,7 @@ import NoahAsk from './noah-ask';
 import NoahWorkList from './noah-work-list';
 import NoahConnectButton from './noah-connect-button';
 import NoahTrialReport from './noah-trial-report';
+import { NoahTitleBox } from './noah-title-market';
 import NoahPinExtras from './noah-pin-extras';
 import NoahDetailPlain, { NoahDetailSafety } from './noah-detail-plain';
 import { noahDetailActionNote } from '@/lib/noah-detail-plain';
@@ -199,6 +200,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {sourceNotes}
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
+      {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
       <NoahAsk agentId={detail.id} agentName={detail.name} key={live.id} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : null} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />

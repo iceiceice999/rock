@@ -1,0 +1,97 @@
+/**
+ * 影の計算の、審査者だけが読める口（task 247）。GET /api/noah/step-shadow?days=30。画面は無い。
+ * 工程・入力の段ごとに「今の請求の合計」と「工程 1 件の値段だった時の合計」を並べて返す。
+ * 値段を出せた実行だけで 2 つの合計を並べ、出せなかった実行は理由ごとの件数で返す（出せなかった分を 0 円として足さない）。
+ * 審査者でない人・サインインしていない人には、口があることも見せない（404。lib/eve-fund-api.ts と同じ）。
+ * 表が無い D1（移行 0072 の前）では state: 'preparing' を返す。書く操作は無い。
+ */
+import { createEveStepShadowStore, type EveStepShadowTotalRow } from './eve-step-shadow.ts';
+
+type Db = Pick<D1Database, 'prepare'>;
+export type EveStepShadowApiDependencies = {
+  db: Db;
+  now: () => number;
+  authenticate: (request: Request) => Promise<string>;
+  reviewers: string[];
+};
+
+export const EVE_STEP_SHADOW_DAYS = { default: 30, max: 90 } as const;
+const DAY_MS = 86_400_000;
+const NOT_FOUND = '見つかりません。';
+
+export type EveStepShadowStepView = {
+  stepRef: string;
+  bucket: string | null;
+  runs: number;
+  /** 今の請求の合計（全部の実行）。 */
+  chargedMilliYen: number;
+  /** 値段を出せた実行の数と、その実行だけの 2 つの合計。 */
+  priced: { runs: number; chargedMilliYen: number; stepPriceMilliYen: number };
+  /** 値段を出せなかった理由ごとの件数。 */
+  unpriced: Record<string, number>;
+};
+export type EveStepShadowView =
+  | { schema: 'eve-step-shadow-summary/1'; state: 'preparing'; since: number; until: number }
+  | {
+    schema: 'eve-step-shadow-summary/1'; state: 'ready'; since: number; until: number; runs: number;
+    steps: EveStepShadowStepView[];
+    /** 工程の名前が無い実行（no-step）。工程ごとの表には入れない。 */
+    noStep: { runs: number; chargedMilliYen: number };
+  };
+
+/** 表の集計の行を、工程・段ごとの形にまとめる（通信も保存もしない）。 */
+export function eveStepShadowSummary(rows: EveStepShadowTotalRow[], since: number, until: number): EveStepShadowView {
+  const steps = new Map<string, EveStepShadowStepView>();
+  const noStep = { runs: 0, chargedMilliYen: 0 };
+  let runs = 0;
+  for (const row of rows) {
+    const count = Number(row.runs), charged = Number(row.charged ?? 0);
+    runs += count;
+    if (row.stepRef === null) {
+      noStep.runs += count;
+      noStep.chargedMilliYen += charged;
+      continue;
+    }
+    const key = `${row.stepRef}\u0000${row.bucket ?? ''}`;
+    const view = steps.get(key) ?? { stepRef: row.stepRef, bucket: row.bucket, runs: 0, chargedMilliYen: 0, priced: { runs: 0, chargedMilliYen: 0, stepPriceMilliYen: 0 }, unpriced: {} };
+    view.runs += count;
+    view.chargedMilliYen += charged;
+    if (row.reason === null) {
+      view.priced.runs += count;
+      view.priced.chargedMilliYen += charged;
+      view.priced.stepPriceMilliYen += Number(row.stepPrice ?? 0);
+    } else {
+      view.unpriced[row.reason] = (view.unpriced[row.reason] ?? 0) + count;
+    }
+    steps.set(key, view);
+  }
+  const ordered = [...steps.values()].sort((a, b) => (a.stepRef < b.stepRef ? -1 : a.stepRef > b.stepRef ? 1 : (a.bucket ?? '') < (b.bucket ?? '') ? -1 : (a.bucket ?? '') > (b.bucket ?? '') ? 1 : 0));
+  return { schema: 'eve-step-shadow-summary/1', state: 'ready', since, until, runs, steps: ordered, noStep };
+}
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
+
+export function createEveStepShadowApi(deps: EveStepShadowApiDependencies) {
+  const store = createEveStepShadowStore(deps.db);
+  return async (request: Request) => {
+    try {
+      if (request.method !== 'GET') return json({ error: '対応しない操作です。' }, 405);
+      let owner: string | null = null;
+      try {
+        owner = await deps.authenticate(request);
+      } catch (error) {
+        if (!(error instanceof Error && error.message === 'UNAUTHORIZED')) throw error;
+      }
+      if (!owner || !deps.reviewers.includes(owner)) return json({ error: NOT_FOUND }, 404);
+      const raw = new URL(request.url).searchParams.get('days');
+      const days = raw === null ? EVE_STEP_SHADOW_DAYS.default : /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
+      if (!Number.isSafeInteger(days) || days < 1 || days > EVE_STEP_SHADOW_DAYS.max) return json({ error: `days は 1〜${EVE_STEP_SHADOW_DAYS.max} の整数にしてください。` }, 400);
+      const until = deps.now(), since = until - days * DAY_MS;
+      const rows = await store.totals(since);
+      if (rows === 'missing') return json({ schema: 'eve-step-shadow-summary/1', state: 'preparing', since, until } satisfies EveStepShadowView);
+      return json(eveStepShadowSummary(rows, since, until));
+    } catch {
+      return json({ error: '影の計算を読めませんでした。' }, 503);
+    }
+  };
+}

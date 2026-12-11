@@ -69,6 +69,15 @@ export const NOAH_WORTH_RULES = {
   },
 } as const;
 
+/** 数を number に広げた型（readonly のまま）。 */
+type NoahWiden<T> = T extends number ? number : T extends string ? string : T extends boolean ? boolean
+  : T extends readonly unknown[] ? { readonly [K in keyof T]: NoahWiden<T[K]> } : T extends object ? { readonly [K in keyof T]: NoahWiden<T[K]> } : T;
+/**
+ * 式の決まりの型。NOAH_WORTH_RULES と同じ形で、数を number にした物（task 203 の 3.6）。
+ * 第 1 版の決まり（lib/noah-agent-valuation.ts の NOAH_WORTH_RULES_V1）のような上書きを、型の誤りなしに渡すため。値は変えていない。
+ */
+export type NoahWorthRules = NoahWiden<typeof NOAH_WORTH_RULES>;
+
 // ---------------------------------------------------------------------------
 // 記録（確かめられた数だけ）
 // ---------------------------------------------------------------------------
@@ -191,7 +200,7 @@ export type NoahOutcome = {
   score: number;
 };
 /** 成果。分野ごとに、意味のある数で見る。 */
-export function noahOutcome(record: NoahRecord, rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahOutcome {
+export function noahOutcome(record: NoahRecord, rules: NoahWorthRules = NOAH_WORTH_RULES): NoahOutcome {
   const view = NOAH_OUTCOME_LABELS[record.kind];
   const logScore = (value: number, full: number, unit: number) => clamp((100 * Math.log10(1 + Math.max(0, value) / unit)) / Math.log10(1 + full / unit), 0, 100);
   if (record.kind === 'rating') {
@@ -245,7 +254,7 @@ export type NoahStat = {
 };
 
 /** 能力値（6 つ）。steps は、工程ごとの部品の実績（理論値を出す時だけ要る）。 */
-export function noahStats(record: NoahRecord, steps: readonly NoahStepRecord[] = [], rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahStat[] {
+export function noahStats(record: NoahRecord, steps: readonly NoahStepRecord[] = [], rules: NoahWorthRules = NOAH_WORTH_RULES): NoahStat[] {
   const outcome = noahOutcome(record, rules), theory = noahTheory(steps);
   // 記録が無い物（null）は、値も点数も出さない（0 分・0 円として、満点にしない）。
   const per = (total: number | null) => (total !== null && record.accepted > 0 ? total / record.accepted : null);
@@ -276,7 +285,7 @@ export type NoahGearContext = {
 export type NoahGearReason = { key: keyof NoahGear; label: string; level: number; text: string };
 
 /** 飾りを決める。なぜその飾りかを、文で返す（画面にそのまま出せる）。 */
-export function noahEarnedGear(record: NoahRecord, context: NoahGearContext = {}, rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): { gear: NoahGear; why: NoahGearReason[] } {
+export function noahEarnedGear(record: NoahRecord, context: NoahGearContext = {}, rules: NoahWorthRules = NOAH_WORTH_RULES): { gear: NoahGear; why: NoahGearReason[] } {
   const outcome = noahOutcome(record, rules);
   const medal = tier(outcome.total, rules.medal[record.kind]);
   const peers = context.peers ?? [];
@@ -400,7 +409,7 @@ export type NoahValuationExtras = {
  * pedigree は、親ごとの血の割合と、その親の見込み（月）。
  * monthlyNetYen に何を渡すかは、呼ぶ側が決める。売買（名義の売り買い）では「名義に入った額 − 持ち主の費用」を渡す（docs/noah/agent-market.md の 3 章）。
  */
-export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuyerShare'> & NoahValuationExtras, pedigree: readonly { share: number; expectedMonthlyYen: number }[] = [], rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahValuation {
+export function noahValuation(record: Pick<NoahRecord, 'monthlyNetYen' | 'topBuyerShare'> & NoahValuationExtras, pedigree: readonly { share: number; expectedMonthlyYen: number }[] = [], rules: NoahWorthRules = NOAH_WORTH_RULES): NoahValuation {
   const rule = rules.value;
   const months = record.monthlyNetYen.length;
   // 急な伸びを抑える（直近 3 か月の平均を、その前の月の平均の cap 倍までに）。
@@ -522,7 +531,7 @@ export type NoahWorth = {
 };
 
 /** 個体 1 つの、成長と評価をまとめて出す。 */
-export function noahWorth(record: NoahRecord, context: NoahWorthContext = {}, rules: typeof NOAH_WORTH_RULES = NOAH_WORTH_RULES): NoahWorth {
+export function noahWorth(record: NoahRecord, context: NoahWorthContext = {}, rules: NoahWorthRules = NOAH_WORTH_RULES): NoahWorth {
   const problems = noahRecordProblems(record);
   const counted = problems.length ? { ...NOAH_RECORD_EMPTY, kind: record.kind in NOAH_OUTCOME_LABELS ? record.kind : 'net' } : record;
   const { level, next } = noahLevel(counted.accepted);

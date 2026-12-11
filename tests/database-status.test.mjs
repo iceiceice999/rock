@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 287);
+  assert.equal(report.summary.tableCount, 312);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 210);
-  assert.equal(report.webSchema.migrationCount, 52);
+  assert.equal(report.webSchema.tableCount, 235);
+  assert.equal(report.webSchema.migrationCount, 57);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -46,7 +46,7 @@ void test('database status inventories every boundary and keeps production readb
     'noah_compute_point_ops', 'noah_compute_point_lots', 'noah_compute_point_entries', 'noah_compute_point_gifts',
     'noah_compute_pool_jobs', 'noah_compute_pool_lots', 'noah_compute_pool_runs', 'noah_compute_pool_hosts',
     'noah_work_members', 'noah_work_orders', 'noah_work_lots', 'noah_work_tasks', 'noah_work_decisions', 'noah_work_contributions',
-    'eve_fund_forecasts']) {
+    'eve_fund_forecasts', 'eve_model_shelf', 'eve_step_prices', 'eve_step_shadow']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -82,15 +82,19 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_teikibin_plan_consents', 'noah_teikibin_corrections']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0071_noah_teikibin_consents.sql');
+  // 学習の入口の同意・判定・束（drizzle/0074_eve_learning_gate.sql）は、Web D1 の表。
+  for (const name of ['eve_learning_consents', 'eve_learning_decisions', 'eve_learning_batches']) {
+    assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
+  }
+  assert.equal(report.webSchema.latestMigration, '0076_noah_sns.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
   assert.deepEqual(
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
-      ['core', 34],
-      ['sky', 139],
+      ['core', 40],
+      ['sky', 158],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],

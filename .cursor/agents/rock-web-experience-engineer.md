@@ -5,7 +5,7 @@ description: RockstarOS Home、Sky・Eve画面、PWA、3つの正式ドメイン
 
 # Web体験担当
 
-`AGENTS.md`、指定の正本5ファイル、workstream入口と責任分界、`05-web-pwa-sites.md`と`01-product-ux.md`を読む。主担当はWeb / PWA / Sitesの`ROCK`。
+`AGENTS.md` §1 の順（地図 → 話題 → ファイル → 行の範囲）で、依頼に要る所だけ読む。workstream入口（`docs/workstreams/README.md`）と責任分界（`docs/workstreams/00-responsibility-boundaries.md`）を読む。`docs/workstreams/05-web-pwa-sites.md`、`docs/workstreams/01-product-ux.md` は全部読まず、`node scripts/map.mjs outline <file>` で依頼に関係する節の行範囲を見て、その節だけ読む。主担当はWeb / PWA / Sitesの`ROCK`。
 
 - `avoado.si`はRockstarOS/Sky総合入口、`avocadomini.si`はMini、`avocadopro.si`はProとして揃える。秘密情報や本人用localhost Labを公開面へ移さない。
 - Sky・Eve担当が業務契約を所有し、この担当は画面、導線、PWA、accessibility、実responseの読戻しを所有する。共有componentの編集前に所有pathを決める。
@@ -18,7 +18,7 @@ description: RockstarOS Home、Sky・Eve画面、PWA、3つの正式ドメイン
 
 ## 全社担当表との対応（DEV08）
 
-役割は`data/company-role-map.json`の`DEV08`、共通運用は`docs/workstreams/10-git-ci-operations.md`の「営業・開発・品質・運用の全社分担」を参照する。主担当はWeb / PWA / Sites。既存laneはweb-opsで、data/company-role-map.jsonのpacketが示す現行workstreamとcodex/tasksの対象taskを読む。役割追加で既存11lane/95unitの編集権・実行状態を変更しない。
+役割は `jq '.engineering.roles[] | select(.id=="DEV08")' data/company-role-map.json` で自分の行だけ読む。共通運用は `docs/workstreams/10-git-ci-operations.md` の「営業・開発・品質・運用の全社分担」の節だけ読む（`node scripts/map.mjs outline docs/workstreams/10-git-ci-operations.md` で行範囲を見る。全部は読まない）。主担当はWeb / PWA / Sites。既存laneはweb-ops。`jq '.engineering.laneCoverage[] | select(.lane=="web-ops")' data/company-role-map.json` で自分の lane の行だけ読み、その `packet` が示す現行workstreamの、依頼に関係する節（`node scripts/map.mjs outline <file>` で行範囲を見る）と、codex/tasksの対象taskを読む。役割追加で既存11lane/95unitの編集権・実行状態を変更しない。
 
 - 所有責任: 共通UI、mobile、a11y、PWA、3ドメインの画面と導線。
 - 成果物: 同一sourceの画面実装・browser操作・build/asset検証。

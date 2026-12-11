@@ -375,7 +375,8 @@ void test('the detail screen: where the input goes is shown before connecting; t
   ]);
   assert.equal(server.log.filter((request) => request.rpc === 'tools/call').length, 0, '道具は呼ばない');
   // つないだ後は、主ボタンを出さない（すぐ下に道具がある）。「切る」と、今の状態（文字）が出る。使える道具の行は、押せる。「保存」（ボードへ。task 115）は残る。
-  assert.deepEqual(actions(page), ['共有', 'URLをコピー', '保存', '切る']);
+  // 614a4eda（本人指示 2026-12-06）から、「保存」は下の掲載情報の中に出るので、「切る」の後ろに並ぶ。
+  assert.deepEqual(actions(page), ['共有', 'URLをコピー', '切る', '保存']);
   assert.deepEqual(page.find('button').filter((node) => node.props.className === 'toolButton').map((node) => page.text(page.nodes(node).find((child) => child.type === 'strong'))), ['情報を検索', '統計を見る', '公開する']);
   assert.match(page.text(page.find('section').find(node => node.props['aria-label'] === 'この接続')), /^つながっています。切る切っても、受け取った成果は残ります。$/);
   // 「つなぎました」は 3 秒で消える。消えた後は、接続の欄（区切りの線）ごと出さない。
@@ -450,7 +451,7 @@ void test('the detail screen: a failure shows its reason and もう一度; press
   server.options.status = 503;
   await page.click('接続');
   assert.match(page.text(), /相手のサーバーが応答しません。時間をおいて試してください。/);
-  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['もう一度', '共有', 'URLをコピー', '保存', '切る']);
+  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['もう一度', '共有', 'URLをコピー', '切る', '保存']);
   assert.match(page.text(page.find('section').find(node => node.props['aria-label'] === 'この接続')), /^つながっていません。切る/);
   assert.doesNotMatch(page.text(), /読み取りだけ/);
   // 続けて押しても、相手へ握手を送り続けない。
@@ -463,7 +464,7 @@ void test('the detail screen: a failure shows its reason and もう一度; press
   w.f.advance(5000);
   await page.click('もう一度');
   assert.equal(w.rows()[0].state, 'connected');
-  assert.deepEqual([w.rows().length, actions(page)], [1, ['共有', 'URLをコピー', '保存', '切る']]);
+  assert.deepEqual([w.rows().length, actions(page)], [1, ['共有', 'URLをコピー', '切る', '保存']]);
   assert.match(page.text(), /何をしますか？2 個/);
 });
 

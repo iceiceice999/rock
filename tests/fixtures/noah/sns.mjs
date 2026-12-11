@@ -79,7 +79,7 @@ export const aiSpec = (over = {}) => fixedSpec({
 export function snsFixture(t, { migrate = true, generate, adapterOver = {}, inbox, notify, now, waitUntil } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   if (migrate) {
-    const ddl = readFileSync(new URL('../../../drizzle/0073_noah_sns.sql', import.meta.url), 'utf8');
+    const ddl = readFileSync(new URL('../../../drizzle/0076_noah_sns.sql', import.meta.url), 'utf8');
     sql.exec(ddl); sql.exec(ddl); // IF NOT EXISTS なので、2 回当てても壊れない。
   }
   let clock = now ?? NOW;

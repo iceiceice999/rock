@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import type { NoahProfileShareStatus } from '@/lib/noah-profile-sharing';
 import { useNoahLocale } from './noah-locale';
+import dynamic from 'next/dynamic';
+import type { NoahLinkShareState } from './noah-link-page-editor';
 import styles from './noah-profile.module.css';
 
 const endpoint = '/api/noah/profile/share';
+// リンクのページの編集は、共有を始めた人が共有の設定を開いた時だけ読む（task 233）。
+const NoahLinkPageEditor = dynamic(() => import('./noah-link-page-editor'), { ssr: false });
 
 export default function NoahProfileShare({ ownerScope, profileRevision }: { ownerScope: string; profileRevision: number }) {
   const { t } = useNoahLocale();
-  const [status, setStatus] = useState<NoahProfileShareStatus | null>(null);
+  const [status, setStatus] = useState<NoahLinkShareState | null>(null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -19,10 +22,11 @@ export default function NoahProfileShare({ ownerScope, profileRevision }: { owne
   const [attempt, setAttempt] = useState(0);
 
   const readStatus = useCallback(async (response: Response) => {
-    const data = await response.json() as NoahProfileShareStatus & { ownerScope?: string; error?: string };
+    const data = await response.json() as NoahLinkShareState & { ownerScope?: string; error?: string };
     if (!response.ok) throw Error(data.error || '共有設定を読み込めませんでした。');
     if (data.ownerScope !== ownerScope) throw Error('アカウントが変わりました。読み直してください。');
-    return { href: data.href, revision: data.revision };
+    // リンクのページ（task 233）の名前・設定・足した Agent も、同じ revision の中にあるので一緒に持つ。
+    return { href: data.href, revision: data.revision, handle: data.handle, page: data.page, pinnedAgents: data.pinnedAgents } satisfies NoahLinkShareState;
   }, [ownerScope]);
 
   useEffect(() => {
@@ -71,6 +75,7 @@ export default function NoahProfileShare({ ownerScope, profileRevision }: { owne
         {status.href && <button type="button" className={styles.profileAgentAction} disabled={busy} onClick={() => void update('unpublish')}>{t('公開を停止')}</button>}
       </div>}
       {!status && !error && <output>{t('読み込み中…')}</output>}
+      {status?.href && <NoahLinkPageEditor ownerScope={ownerScope} status={status} onChange={setStatus} />}
     </div>}
   </div>;
 }

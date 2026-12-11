@@ -68,6 +68,7 @@ const sample = compileDefinition({
         { id: 'repair', name: '機器を直す', words: ['device-repair'] },
         { id: 'device', name: '端末', words: ['device', 'mac'] },
         { id: 'compute', name: 'みんなの計算', words: ['compute', 'shared'] },
+        { id: 'ui', name: '画面の殻', words: ['app'] },
       ],
     },
     {
@@ -123,6 +124,9 @@ void test('話題は、置き場所と役割の名前を飛ばして、左から
   // 2 語の組は 1 語より先に見る。
   assert.equal(topic('docs/noah/device-repair-tools.md'), 'repair');
   assert.equal(topic('lib/noah-device-pairing.ts'), 'device');
+  // 先頭の app は置き場所の名前。役割の名前の後ろの app は話題の語。
+  assert.equal(topic('lib/noah-app-manifest.ts'), 'ui');
+  assert.equal(topic('app/api/noah/unknown/route.ts'), 'other');
   assert.equal(topic('lib/noah-unknown-thing.ts'), 'other');
 });
 

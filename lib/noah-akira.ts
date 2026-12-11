@@ -1,8 +1,8 @@
 /** アキラ決済の帳簿の計算。保存・通信を行わない。 */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import {
-  AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR,
-  type AkiraPayoutBearer, type AkiraPspBearer,
+  AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
+  type AkiraBrokerTier, type AkiraPayoutBearer, type AkiraPspBearer,
 } from './noah-akira-config.ts';
 
 export const AKIRA_REALMS = ['test', 'live'] as const;
@@ -80,6 +80,18 @@ export function akiraReference(value: unknown): string {
 
 export function akiraLabel(value: unknown): string {
   return checkedText(value, 1, 120, '請求の名前を確かめてください。');
+}
+
+const VERSIONED_REF = /^(.+)@(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
+
+/**
+ * 帳簿と名義が使う Agent の番号（引き継ぎ書の判断 1）。公開した包みの tool_id（版を含まない）。
+ * 包みの番号（tool_id@版。lib/sky-tool-package.ts の skyToolPackageKey）が来たら、版を外す。同じ Agent の版の違う行が、別の名義にならない。
+ */
+export function akiraAgentRef<T extends string | null>(value: T): T {
+  if (value === null) return value;
+  const match = VERSIONED_REF.exec(value);
+  return (match ? match[1] : value) as T;
 }
 
 export function akiraMonthOf(ms: number): string {
@@ -226,6 +238,25 @@ export function akiraPayoutPlan({ balanceNowMinor, balanceAtCutoffMinor, minMino
 
 export function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number): number {
   return Math.max(integer(minMinor), floorBps(priceMinor, bps));
+}
+
+/**
+ * 名義の仲介の手数料（段つき。task 221 の 3.1）。段ごとに、その段に入る代金の分にだけ、その段の率を掛ける。
+ * 各段で切り捨てて足す。最低額より少ない時は、最低額。段の表が正しくない時は RangeError（設定の誤り）。
+ * 段が 1 つの表（[{ upToMinor: null, bps }]）は、akiraBrokerFee と同じ答えになる。
+ */
+export function akiraBrokerFeeTiered(priceMinor: number, tiers: readonly AkiraBrokerTier[], minMinor: number): number {
+  integer(priceMinor);
+  if (!isAkiraBrokerTiers(tiers)) throw new RangeError('Invalid Akira broker fee tiers');
+  let fee = 0;
+  let lower = 0;
+  for (const { upToMinor, bps } of tiers) {
+    const upper = upToMinor === null ? priceMinor : Math.min(priceMinor, upToMinor);
+    if (upper > lower) fee = integer(fee + floorBps(upper - lower, bps));
+    if (upToMinor === null || priceMinor <= upToMinor) break;
+    lower = upToMinor;
+  }
+  return Math.max(integer(minMinor), fee);
 }
 
 export function akiraCanCharge(input: {
@@ -392,23 +423,73 @@ export function akiraPaidMoves({ realm, payer, rail, statementId, lines, split }
   });
 }
 
-export function akiraRefundMoves({ realm, payer, rail, line, row }: {
+export function akiraRefundMoves({ realm, payer, rail, line, row, creatorAccount: source }: {
   realm: AkiraRealm;
   payer: string;
   rail: AkiraCollectionRail;
   line: Pick<AkiraMoveLine, 'id' | 'creatorOwnerId'>;
   row: AkiraSplitRow;
+  /** 作者の分を戻す元の口（入金の時の行き先。預かり口など。task 217 の手順 10）。無ければ、作者の口。 */
+  creatorAccount?: string;
 }) {
   checkSplitRow(row, line.id);
   const payerAccount = akiraAccounts.person(payer);
   return buildMoves(realm, add => {
     const creatorRefundMinor = row.creatorNetMinor + row.feeShareMinor;
     if (creatorRefundMinor !== 0) {
-      add('refund_sale', creatorAccount(line.creatorOwnerId), payerAccount, creatorRefundMinor, line.id);
+      add('refund_sale', source ?? creatorAccount(line.creatorOwnerId), payerAccount, creatorRefundMinor, line.id);
     }
     add('refund_take', akiraAccounts.company, payerAccount, row.takeMinor, line.id);
     add('refund_out', payerAccount, akiraAccounts.psp(rail), row.cardPartMinor, line.id);
   });
+}
+
+type AkiraDisputeInput = {
+  realm: AkiraRealm;
+  payer: string;
+  rail: AkiraCollectionRail;
+  statementId: string;
+  lines: readonly AkiraMoveLine[];
+  split: AkiraSplit;
+};
+
+function disputeCreator(line: AkiraMoveLine) {
+  return line.titleTradeId ? akiraAccounts.holdTitle(line.titleTradeId) : creatorAccount(line.creatorOwnerId);
+}
+
+/** 不審請求が来た（5.3）。作者の分と会社の分を預かり、決済会社が引いた額と手数料を書く。 */
+export function akiraDisputeOpenMoves({ realm, rail, statementId, lines, split, feeMinor }: AkiraDisputeInput & { feeMinor: number }) {
+  checkPaidSplit(lines, split);
+  const hold = akiraAccounts.holdDispute(statementId);
+  const psp = akiraAccounts.psp(rail);
+  return buildMoves(realm, add => {
+    lines.forEach((line, i) => {
+      const row = split.rows[i];
+      if (line.creatorOwnerId) add('dispute_hold', disputeCreator(line), hold, row.creatorNetMinor + row.feeShareMinor, line.id);
+      add('dispute_hold', akiraAccounts.company, hold, row.takeMinor, line.id);
+    });
+    add('dispute_out', hold, psp, split.collectMinor);
+    add('dispute_fee', akiraAccounts.company, psp, integer(feeMinor));
+  });
+}
+
+/** 不審請求に勝った。決済会社から戻り、預かりを元の口へ戻す。 */
+export function akiraDisputeWonMoves({ realm, rail, statementId, lines, split }: AkiraDisputeInput) {
+  checkPaidSplit(lines, split);
+  const hold = akiraAccounts.holdDispute(statementId);
+  return buildMoves(realm, add => {
+    add('dispute_release', akiraAccounts.psp(rail), hold, split.collectMinor);
+    lines.forEach((line, i) => {
+      const row = split.rows[i];
+      if (line.creatorOwnerId) add('dispute_release', hold, disputeCreator(line), row.creatorNetMinor + row.feeShareMinor, line.id);
+      add('dispute_release', hold, akiraAccounts.company, row.takeMinor, line.id);
+    });
+  });
+}
+
+/** 不審請求に負けた。残高で払った分（相殺）を、払った人へ戻す。 */
+export function akiraDisputeLostMoves({ realm, payer, statementId, split }: AkiraDisputeInput) {
+  return buildMoves(realm, add => add('dispute_release', akiraAccounts.holdDispute(statementId), akiraAccounts.person(payer), split.offsetMinor));
 }
 
 type AkiraPayoutHold = {
