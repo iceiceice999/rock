@@ -30,6 +30,7 @@ import NoahTrialReport from './noah-trial-report';
 import { NoahTitleBox } from './noah-title-market';
 import NoahForecastLeague from './noah-forecast-league';
 import NoahPointMarket from './noah-point-market';
+import NoahAgentMarketChart from './noah-agent-market-chart';
 import marketStyles from './noah-akira-money.module.css';
 import NoahPinExtras from './noah-pin-extras';
 import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-detail-plain';
@@ -213,14 +214,17 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }} />
     </>}
     intro={starterExample}
+    chart={detail.listed && <NoahAgentMarketChart key={detail.id} agentRef={detail.id} />}
+    marketActions={detail.listed && <>
+      <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />
+      <NoahPointMarket key={`point-market:${detail.id}`} agentRef={detail.id} />
+      {signedIn && <AgentForecast key={detail.id} agentRef={detail.id} />}
+    </>}
     listingInfo={<>
       <NoahDetailSafety host={detail.host} provider={detail.provider} />
       {sourceNotes}
       <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
-      {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />}
-      {detail.listed && <NoahPointMarket key={`point-market:${detail.id}`} agentRef={detail.id} />}
-      {detail.listed && signedIn && <AgentForecast key={detail.id} agentRef={detail.id} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
       <NoahAsk agentId={detail.id} agentName={detail.name} key={`${live.id}:${triedStarter ? tried?.n : 0}`} connectionId={live.id} initialTool={tool} starter={exampleConnection === live.id ? starter : triedStarter} ownerScope={detail.ownerScope} onUnusable={() => refresh(live)} onAsked={() => setAsked((n) => n + 1)} />

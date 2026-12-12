@@ -1,0 +1,60 @@
+.market {
+  --market-line: var(--noah-theme-line, var(--os-line, #ddd7cb));
+  --market-surface: var(--noah-theme-panel, var(--os-surface, #fff));
+  --market-ink: var(--noah-theme-text, var(--os-text, #282322));
+  --market-muted: var(--noah-theme-muted, var(--os-muted, #635b52));
+  --market-no: var(--noah-theme-link, #84544f);
+  --market-accent: var(--noah-theme-accent, #325844);
+  display: grid;
+  gap: 14px;
+  border: 1px solid var(--market-line);
+  border-radius: 18px;
+  padding: 14px;
+  background: var(--market-surface);
+  color: var(--market-ink);
+}
+.market h2, .market h3, .market p { margin: 0; }
+.market h2 { font-size: 1.125rem; }
+.market h3 { font-size: clamp(1rem, 2vw, 1.25rem); line-height: 1.45; }
+.heading { min-height: 44px; align-content: center; font-weight: 650; cursor: pointer; }
+.layout { display: grid; gap: 12px; min-width: 0; }
+.data, .ticket { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.ticket {
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid var(--market-line);
+  background: var(--noah-theme-raised, var(--os-raised, #f8f5ed));
+}
+.ticket ol, .rules ol { margin: 0; padding-inline-start: 1.3em; }
+.rules li + li, .ticket li + li { margin-top: 5px; }
+.rules summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; }
+.muted, .chart figcaption, .ticket ol, .rules ol { font-size: .875rem; color: var(--market-muted); }
+.metadata { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--market-muted); font-size: .875rem; }
+.odds, .actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.odds span { border-inline-start: 3px solid var(--market-line); padding-inline-start: .65em; }
+.odds span:first-child { border-color: var(--market-accent); }
+.odds strong { margin-inline-start: .25em; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.choice { min-width: 0; min-height: 44px; border: 1px solid var(--market-line); border-radius: 8px; font: inherit; color: inherit; background: var(--market-surface); }
+.choice[aria-pressed=true] { border-color: currentColor; box-shadow: inset 0 -3px var(--market-accent); font-weight: 650; }
+.choice:disabled { opacity: .65; }
+.field { display: grid; gap: 3px; min-width: 0; font-size: .875rem; }
+.field input, .field select { min-width: 0; width: 100%; min-height: 44px; border: 1px solid var(--market-line); border-radius: 8px; padding: 5px 8px; font: inherit; color: inherit; background: var(--market-surface); }
+.balance { display: flex; justify-content: space-between; gap: 6px; font-variant-numeric: tabular-nums; }
+.chart { display: grid; gap: 5px; margin: 0; min-width: 0; }
+.chartTop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; }
+.range { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.range button { padding-inline: 9px; }
+.plot { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 5px; }
+.canvas { display: grid; min-height: 140px; border-block: 1px solid var(--market-line); background: linear-gradient(to bottom, transparent calc(50% - 1px), var(--market-line) 50%, transparent calc(50% + 1px)); }
+.canvas svg { width: 100%; height: 140px; cursor: crosshair; }
+.chart [data-side="yes"] { color: var(--market-accent); }
+.chart [data-side="no"] { color: var(--market-no); }
+.chart figcaption span { margin-inline-start: .4em; font-weight: 650; }
+.sample { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.cursor { stroke: var(--market-muted); stroke-dasharray: 3 3; }
+.canvas p { place-self: center; padding: 4px 8px; background: var(--market-surface); color: var(--market-muted); font-size: .875rem; }
+.axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--market-muted); font-size: .75rem; text-align: end; }
+.dates { display: flex; justify-content: space-between; gap: 5px; font-size: .75rem; color: var(--market-muted); }
+@media (min-width: 780px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 35%); gap: 18px; }
+}

@@ -461,7 +461,10 @@ void test('the ready training project keeps its connect button and renders the f
   const [connect] = page.find('button', '接続');
   assert.ok(connect);
   assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(connect));
-  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback'];
+  const [chart] = page.find('section').filter((node) => node.props['aria-label'] === 'Agentの入金実績');
+  assert.ok(chart);
+  assert.ok(page.nodes().indexOf(chart) < page.nodes().indexOf(video));
+  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/akira', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback'];
   assert.ok(ui.calls.every(call => call.method === 'GET' && readPaths.includes(call.url.split('?')[0])));
   assert.equal(ui.calls.filter(call => call.url.startsWith('/api/noah/discover/project')).length, 1);
   assert.ok(ui.calls.some(call => call.url === '/api/noah/feedback?agent=' + trainingId));

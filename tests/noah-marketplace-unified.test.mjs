@@ -93,7 +93,8 @@ function detailScreen(packages, entitlementStatus=401) {
     '@/lib/sky-citation-agent':{SKY_CITATION_AGENT_ID:'citations'},
     '@/components/ui/dialog':{Dialog:({open,children})=>open?children:null,DialogTitle:'h2',DialogDescription:'p',DialogContent:'dialog'},
     '@/components/sky-commerce':{CommerceNavigation:()=>null,MarketplacePurchase:'purchase',commerceAmount:()=> '300円',usePublicCommerceOffers:()=>({data:{configured:true,mode:'test',offers:[{packageKey:item().packageKey}]}})},
-  },fetch:async({url})=>url.startsWith('/api/sky/tool-registry')?{body:{packages}}:{status:entitlementStatus}});
+  },fetch:async({url})=>url.startsWith('/api/sky/tool-registry') ? {body:{packages}}
+    : url.startsWith('/api/noah/point-market') ? {status:404, body:{error:'not_listed'}} : {status:entitlementStatus}});
 }
 void test('home detail keeps purchase gates, excludes the second list, and never buys on open',async()=>{
   for(const status of [401,503]) {
@@ -111,6 +112,24 @@ void test('home detail keeps purchase gates, excludes the second list, and never
   const ui=detailScreen([{...item(),status:'revoked'}]),page=ui.mount('components/sky-marketplace.tsx',{initialPackageKey:item().packageKey,detailsOnly:true});await page.flush();
   assert.equal(page.find('dialog').length,0);
   assert.equal(page.find('purchase').length,0);assert.match(page.text(),/現在の公開一覧にありません/);
+});
+
+void test('the Akira test package shows its chart and market before any purchase or connection', async () => {
+  const packageKey = 'dev.noah-akira.agent@0.1.0';
+  const demo = item('文字整形Agent（購入テスト）');
+  const ui = detailScreen([{ ...demo, packageKey, manifest: { ...demo.manifest, id: 'dev.noah-akira.agent' } }]);
+  const page = ui.mount('components/sky-marketplace.tsx', { initialPackageKey: packageKey, detailsOnly: true });
+  await page.flush();
+  const sections = page.find('section');
+  const chart = sections.find((node) => node.props['aria-label'] === 'Agentの入金実績');
+  const market = sections.find((node) => node.props['aria-label'] === '無料ポイントの予測市場');
+  assert.ok(chart && market);
+  assert.ok(page.nodes().indexOf(chart) < page.nodes().indexOf(market));
+  assert.match(page.text(market), /市場の準備中.*最初の利用者が仕事を完了/su);
+  assert.equal(page.find('button', '購入を確定').length, 0);
+  assert.equal(page.find('purchase').length, 0);
+  assert.ok(ui.calls.some(({ url }) => url === '/api/noah/point-market?agentRef=dev.noah-akira.agent'));
+  assert.ok(ui.calls.every(({ method }) => method === 'GET'));
 });
 
 void test('every listed model uses the full detail, preserves its connection link, and opens no dialog', async () => {

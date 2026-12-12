@@ -1,3 +1,7 @@
+export const POINT_MARKET_FIRST_COMPLETIONS = 1;
+export const POINT_MARKET_MONTHLY_COMPLETIONS = 20;
+export const POINT_MARKET_POSITION_LIMIT = 100;
+
 const LIQUIDITY = 100;
 
 function logCost(yes: number, no: number) {

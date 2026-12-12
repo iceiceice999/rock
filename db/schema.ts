@@ -4151,4 +4151,23 @@ export const noahPointOrders = sqliteTable('noah_point_orders', {
   primaryKey({ columns: [t.ownerScope, t.id] }),
   foreignKey({ columns: [t.agentRef, t.month], foreignColumns: [noahPointMarkets.agentRef, noahPointMarkets.month] }),
   index('noah_point_orders_market').on(t.agentRef, t.month, t.side),
+  index('noah_point_orders_market_time').on(t.agentRef, t.month, t.placedAt),
+]);
+
+
+export const noahPointMarketPauses = sqliteTable('noah_point_market_pauses', {
+  agentRef: text('agent_ref').notNull(),
+  month: text('month').notNull(),
+  detectedAt: integer('detected_at').notNull(),
+  resumesAt: integer('resumes_at').notNull(),
+  orderRevision: integer('order_revision').notNull(),
+  alignedAccounts: integer('aligned_accounts').notNull(),
+  movementBps: integer('movement_bps').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.agentRef, t.month, t.detectedAt] }),
+  check('noah_point_pause_order_revision_check', sql`${t.orderRevision} >= 0`),
+  check('noah_point_pause_aligned_accounts_check', sql`${t.alignedAccounts} >= 3`),
+  check('noah_point_pause_movement_bps_check', sql`${t.movementBps} BETWEEN 0 AND 10000`),
+  check('noah_point_pause_time_check', sql`${t.resumesAt} > ${t.detectedAt}`),
+  foreignKey({ columns: [t.agentRef, t.month], foreignColumns: [noahPointMarkets.agentRef, noahPointMarkets.month] }),
 ]);

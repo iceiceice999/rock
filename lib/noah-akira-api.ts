@@ -142,6 +142,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     const open = await isOpen();
     // 売り場（task 222）。一覧と箱は、サインインしていない人も読める。閉の時は 404。
+    if (query.has('marketChart')) {
+      if (!open || !(await marketOpen())) return json({ error: NOT_FOUND }, 404);
+      const chart = await market.chart(query.get('marketChart'));
+      return chart ? json(chart) : json({ error: NOT_FOUND }, 404);
+    }
     if (query.has('market') || query.has('marketBox')) {
       if (!open || !(await marketOpen())) return json({ error: NOT_FOUND }, 404);
       if (query.has('market')) return json(await market.market(query.get('market')));
