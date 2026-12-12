@@ -53,8 +53,10 @@ void test('画面: 道具のある Agent は、接続 → 押した後の事 →
   }
   // 仕様書 251 の 3.3（2026-12-11、同じ一覧は 1 回だけ）: 「こんな用途に使えます」が「こんな事を頼めます」と同じ道具を並べるだけの時は出さない。
   assert.doesNotMatch(body, /こんな用途に使えます/);
-  const order = ['接続', '押すと、すぐにつながります。', '詳細', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', 'この Agent でできる事', 'Agentの詳細', '安全のために',
-    '入力は agent.example.test へ送られます。Noah が送るのは、あなたが入力した内容だけです。', 'Noah が作った物ではありません（提供: UI fixture）。', 'つないだ後も、いつでもやめられます。'];
+  // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。名前 → ルール・市場コンテキスト（ここに説明が入り、「詳細」の節は出さない）→ 今の節を今の順 →
+  // 一番下の「つなげる」の帯（押した後の事の 1 行と「接続」）。
+  const order = ['CSV の整理と確認', 'ルール', '市場コンテキスト', 'CSV を整えて検査し、メモは並行して要約します。', 'こんな事を頼めます', '使い方', '「接続」を押す', 'すぐにつながります。', 'この Agent でできる事', 'Agentの詳細', '安全のために',
+    '入力は agent.example.test へ送られます。Noah が送るのは、あなたが入力した内容だけです。', 'Noah が作った物ではありません（提供: UI fixture）。', 'つないだ後も、いつでもやめられます。', '押すと、すぐにつながります。', '接続'];
   // 前の物より後ろで、順に見つかる事（同じ文が先に出ていても、その後ろから探す）。
   order.reduce((previous, needle) => { const index = body.indexOf(needle, previous + 1); assert.ok(index > previous, `${needle} の位置`); return index; }, -1);
   assert.doesNotMatch(body, /「切る」/, '接続の前に「切る」の文は出さない');
@@ -71,7 +73,8 @@ void test('画面: サインインしていない人には、利用開始とパ�
 
 void test('画面: 英語でも同じ並び（訳がある）', async () => {
   const english = text(await renderNoahExplanationFixture('chain', { locale: 'en' }));
-  assert.match(english, /Pressing it connects right away\..*What you can ask for.*How to use it.*Your safety.*Not made by Noah \(provided by UI fixture\)\./);
+  // task 276: 押した後の事の 1 行は、一番下の「つなげる」の帯（英語でも同じ並び）。
+  assert.match(english, /Rules.*Market context.*What you can ask for.*How to use it.*Your safety.*Not made by Noah \(provided by UI fixture\)\..*Pressing it connects right away\./);
 });
 
 void test('カードの「要る情報」は、必須の物の名前と、任意の物の数（任意が並ぶと何が要るのか読めない）', () => {

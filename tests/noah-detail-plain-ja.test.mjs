@@ -90,7 +90,11 @@ void test('表紙: 動画も図解も作者の表紙も無い Agent は、大き
   assert.doesNotMatch(html, /class="screen"/);
   assert.equal(count(body, '渡す物'), 1, '箱は 1 回だけ（下の説明には出さない）');
   assert.ok(body.indexOf('CSV の整理と確認') < body.indexOf('渡す物'), '名前の下');
-  assert.ok(body.indexOf('押すと、すぐにつながります。') < body.indexOf('渡す物'), '主操作の 1 行の下');
+  // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。主操作と「押すと…」の 1 行は、一番下の「つなげる」の帯へ動いた。
+  // 箱は、市場の部分の下・札の上（表紙の場所）に 1 回だけ出て、帯の 1 行より上にある。
+  assert.ok(body.indexOf('トップホルダー') < body.indexOf('渡す物'), '市場の部分の下');
+  assert.ok(body.indexOf('渡す物') < body.indexOf('道具 3 個'), '札の上');
+  assert.ok(body.indexOf('渡す物') < body.lastIndexOf('押すと、すぐにつながります。'), '帯の 1 行の上');
   assert.ok(body.indexOf('渡す物') < body.indexOf('詳細'), '詳細の上');
 });
 

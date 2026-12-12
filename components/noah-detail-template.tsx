@@ -14,10 +14,12 @@ import type { NoahPin } from '@/lib/noah-pin-scene';
 import styles from './noah-project-detail.module.css';
 import NoahAppIcon from './noah-app-icon';
 import NoahUsageGuide, { noahUsageExamples, type NoahUsageCase } from './noah-usage-guide';
-import { noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
+import { NOAH_PIN_TOPIC_LABELS, noahPinTopic, type NoahPinTopic } from '@/lib/noah-pins';
+import NoahMarketDetail from './noah-market-detail';
 import { noahGuideShowsSummary } from '@/lib/noah-detail-guide';
 import { noahDetailCoverShown } from '@/lib/noah-detail-plain';
 import overview from './noah-detail-overview.module.css';
+import marketStyles from './noah-market-detail.module.css';
 
 function DetailFeedback({ id }: { id: string }) {
   const { t } = useNoahLocale();
@@ -53,7 +55,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -73,6 +75,11 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   exchange?: ReactNode;
   /** Noah の中では頼めない Agent。名前のすぐ下にそう書き、主操作を「配布元を開く」「Eve で似た物を作る」にする（3.6）。 */
   unavailable?: NoahDetailUnavailable;
+  /**
+   * 掲載中の Agent の詳細を、予測市場の詳細の並びで出す（task 276。components/noah-market-detail.tsx）。
+   * 偽の時（掲載していない Agent・自分の Agent・ほかの詳細）は、今までの並びのまま。
+   */
+  market?: boolean;
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
@@ -94,6 +101,58 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   const current = action || <button className={styles.primary} onClick={() => {
     if (more.current) { more.current.open = true; more.current.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
   }}>{t('利用条件を見る')}</button>;
+  const coverSection = coverShown && <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
+      data-noah-media-detail={media ? '' : undefined} data-noah-market-cover={market ? '' : undefined}>
+      {media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
+        aria-label={t(film.title)} poster={film.poster} src={film.video} />
+        : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
+        : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
+        : <div className={styles.screenArt}><NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
+          diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} /></div>)}
+    </section>;
+  const feedbackSection = feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} />
+    : privateAgent ? <section className={styles.privateFeedback}><h2>{t('口コミ・評価')}</h2><p>{t('自分のAgent')}</p></section> : null;
+  // 掲載中の Agent（task 276 の 5.5）: 市場の部分を上に、今の Noah の節を今の順のまま下に、「つなげる」を一番下の帯に置く。
+  // 「詳細」の説明文は「市場コンテキスト」へ動かすので、下では出さない（同じ文を 2 回出さない。2026-12-11 の決まり）。
+  if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-market-detail data-theme={theme}>
+    {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
+    <NoahMarketDetail agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
+      icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
+      meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
+      context={<>
+        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
+        {category && <p className={styles.category}>{category}</p>}
+        {overviewTitle && <h3>{overviewTitle}</h3>}
+        {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
+        {summary && !summaryInGuide && <p className={`${styles.summary} ${styles.templateSummary}`}>{summary}</p>}
+        {summary && original && original !== summary && <details className={styles.summarySource}>
+          <summary>{t('自動翻訳')} · {t('原文')}</summary><p>{original}</p>
+        </details>}
+      </>}
+      feedback={feedbackSection}
+      action={unavailable ? <div className={overview.unavailableActions}>
+        {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
+        <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
+        {current}
+      </div> : current}
+      actionNote={actionNote}>
+      <div className={`${styles.page} ${styles.compactPage} ${marketStyles.noah}`}>
+        {coverSection}
+        {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}
+        {!coverShown && exchange}
+        {facts && <div className={styles.templateFacts}>{facts}</div>}
+        {usage}
+        {intro}
+        {requestForm}
+        {explain}
+        {children && <details ref={more} className={styles.templateMore} id="noah-detail-more" open>
+          <summary>{detailsLabel ?? t('使い方を読む')}</summary><div>{children}</div>
+        </details>}
+        {documentation}
+        {listingInfo}
+      </div>
+    </NoahMarketDetail>
+  </main>;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
     {coverShown && <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
