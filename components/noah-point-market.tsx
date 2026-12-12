@@ -116,12 +116,12 @@ export function NoahPointMarketSetup() {
 
 async function readMarket(endpoint: string, signal?: AbortSignal): Promise<View> {
   const response = await fetch(endpoint, { cache: 'no-store', signal });
-  const body = await response.json();
+  const body = await response.json() as (View & { error?: string }) | null;
   if (response.status === 404 && body?.error === 'not_listed') {
     return { markets: [], ownerScope: null, availableMilli: null, canTrade: false };
   }
-  if (!response.ok || !Array.isArray(body?.markets)) throw new Error('market');
-  return body as View;
+  if (!response.ok || !body || !Array.isArray(body.markets)) throw new Error('market');
+  return body;
 }
 
 export default function NoahPointMarket({ agentRef, inline = false }: { agentRef: string; inline?: boolean }) {
