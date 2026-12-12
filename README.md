@@ -60,6 +60,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 *Eveの相談画面。入力欄の下に、相談の例が並びます。* [Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [くわしい記録](docs/products/eve.md)
 
+自分用Agentを作るとき、自動選択は用途別の例題に通った最小の対応モデルで手順を生成します。使ったモデルはAgentの詳細に表示されます。
+
 ### Agentをつなげて、1つの仕事を最後まで
 
 Eveは、複数のAgentを工程としてつなげます。組み合わせには家系図が付き、どのAgentから能力を受け継いだかを辿れます。

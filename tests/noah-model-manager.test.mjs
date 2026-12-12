@@ -29,7 +29,8 @@ void test('Eve imports the last exported design without bringing the source owne
 
 void test('Eve chooses among prepared Ollama models, verifies the pinned handle and releases it', async () => {
   let models = NOAH_MODELS.map(row => ({ ...row, prepared: row.id !== 'qwen3:4b', state: 'ready' }));
-  const leases = [];
+  const leases = [], calls = [];
+  let passSmall = true, passLarge = true;
   const manager = {
     list: async () => models,
     acquire: async id => {
@@ -38,20 +39,37 @@ void test('Eve chooses among prepared Ollama models, verifies the pinned handle 
       return { model: 'owned/' + id, digest: model.digest, validate: async () => leases.push('validated'), release: () => leases.push('released') };
     },
   };
-  const infer = async (body, signal, fetcher, id, limit, handle) => {
+  const infer = async (body, signal, fetcher, id, limit, handle, options) => {
     assert.equal(body.tools, undefined);
     assert.equal(handle.model, 'owned/' + id);
-    assert.equal(JSON.parse(body.messages[1].content).acceptance, buildPlan.acceptance);
-    return { choices: [{ finish_reason: 'stop', message: { content: '原文で期限を確認する。' } }] };
+    const input = body.messages[1].content;
+    const trial = !input.includes(buildPlan.name);
+    assert.equal(options.allowEmptyAnswer, trial);
+    calls.push([id, trial]);
+    if (!trial) assert.ok(input.includes(buildPlan.acceptance));
+    const passes = id === 'qwen2.5:1.5b' ? passSmall : passLarge;
+    const instructions = !trial ? '原文で期限を確認する。'
+      : !passes ? ''
+      : input.includes('引っ越し') ? '日付と金額をそのまま記録し、不明な日付は未定とする。' : '作業、担当、期限を記録し、不明な項目は要確認とする。';
+    return { choices: [{ finish_reason: 'stop', message: { content: instructions } }] };
   };
   const signal = new AbortController().signal;
   const plan = { ...buildPlan, workload: 'plan' };
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
-  assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'released']);
+  assert.deepEqual(leases, ['qwen2.5:1.5b', 'validated', 'validated', 'released']);
+  assert.deepEqual(calls, [['qwen2.5:1.5b', true], ['qwen2.5:1.5b', false]]);
   assert.equal(await eveDeviceBuild(plan, manager, signal, infer, 'qwen3:4b'), null);
   models = models.map(row => ({ ...row, prepared: true }));
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer, 'qwen2.5:1.5b')).model, 'qwen2.5:1.5b');
+  assert.deepEqual(calls.at(-1), ['qwen2.5:1.5b', false]);
+  assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen2.5:1.5b');
+  passSmall = false;
   assert.equal((await eveDeviceBuild(plan, manager, signal, infer)).model, 'qwen3:4b');
+  assert.deepEqual(calls.slice(-3), [['qwen2.5:1.5b', true], ['qwen3:4b', true], ['qwen3:4b', false]]);
+  passLarge = false;
+  await assert.rejects(eveDeviceBuild(plan, manager, signal, infer), { status: 422 });
+  assert.deepEqual(calls.slice(-2), [['qwen2.5:1.5b', true], ['qwen3:4b', true]]);
+  passSmall = true;
   assert.equal((await eveDeviceBuild({ ...plan, workload: 'extract' }, manager, signal, infer)).model, 'qwen2.5:1.5b');
   models = models.filter(row => row.unfiltered || row.derivedFrom);
   assert.equal(await eveDeviceBuild(plan, manager, signal, infer), null);

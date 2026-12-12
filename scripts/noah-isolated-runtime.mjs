@@ -64,7 +64,7 @@ export function containerArgs(name, image, recipe = {}) {
     '--tmpfs', '/workspace:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', '--tmpfs', '/tmp:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', '--tmpfs', '/home/agent:rw,nosuid,nodev,uid=10001,gid=10001,size=64m', image];
 }
 
-export async function localModel(body, signal, fetcher = fetch, selectedModel = MODEL, configuredOutputTokens = LIMITS.outputTokens, modelHandle) {
+export async function localModel(body, signal, fetcher = fetch, selectedModel = MODEL, configuredOutputTokens = LIMITS.outputTokens, modelHandle, { allowEmptyAnswer = false } = {}) {
   if (!noahModel(selectedModel)) throw new InstallError('対応していないローカルモデルです。');
   if (noahModel(selectedModel).derivedFrom && !modelHandle)
     throw new InstallError('Tool接続版はモデル管理で準備してから実行してください。');
@@ -102,7 +102,7 @@ export async function localModel(body, signal, fetcher = fetch, selectedModel = 
   const result = JSON.parse(Buffer.concat(chunks).toString());
   if (!result.done || !result.message || typeof result.message.content !== 'string') throw new InstallError('モデル応答の形式を確認できません。');
   const toolCalls = result.message.tool_calls?.map(t => ({ id: `call_${randomUUID().replaceAll('-', '')}`, type: 'function', function: { name: t.function.name, arguments: JSON.stringify(t.function.arguments) } }));
-  if (!result.message.content.trim() && !toolCalls?.length) throw new InstallError('モデルが応答や操作を返しませんでした。依頼を短くするか、対応モデルを見直してください。');
+  if (!allowEmptyAnswer && !result.message.content.trim() && !toolCalls?.length) throw new InstallError('モデルが応答や操作を返しませんでした。依頼を短くするか、対応モデルを見直してください。');
   return { id: `chatcmpl-${randomUUID()}`, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: selectedModel,
     choices: [{ index: 0, finish_reason: toolCalls?.length ? 'tool_calls' : result.done_reason === 'length' ? 'length' : 'stop', message: { role: 'assistant', content: result.message.content, ...(toolCalls?.length ? { tool_calls: toolCalls } : {}) } }],
     usage: { prompt_tokens: result.prompt_eval_count || 0, completion_tokens: result.eval_count || 0, total_tokens: (result.prompt_eval_count || 0) + (result.eval_count || 0) } };

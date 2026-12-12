@@ -8,7 +8,7 @@ import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplace
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
-import { eveCloudBuildModels, eveDeviceBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalBuildModel, evePersonalPlan, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
+import { eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
@@ -30,20 +30,18 @@ const buildModelNames: Record<EveBuildModel, string> = {
 };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-function BuildModelPicker({ id, plan, selected, localModels, disabled, onChange }: {
-  id: string; plan: EveChatPlan; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; disabled: boolean;
+function BuildModelPicker({ id, selected, localModels, disabled, onChange }: {
+  id: string; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; disabled: boolean;
   onChange: (model?: EveBuildModel) => void;
 }) {
   const { t } = useNoahLocale();
-  const design = evePersonalPlan(plan);
-  const automatic = design && (eveDeviceBuildModels(design).find(model => localModels.includes(model)) ?? evePersonalBuildModel(design));
   return <label className={styles.buildModel} htmlFor={`eve-build-model-${id}`}>
     <span>{t('ビルド用LLM')}</span>
     <select id={`eve-build-model-${id}`} value={selected ?? ''} disabled={disabled} onChange={event => {
       const value = event.target.value;
       onChange(isEveCloudBuildModel(value) || isEveLocalBuildModel(value) ? value : undefined);
     }}>
-      <option value="">{t('自動選択（おすすめ）')}{automatic ? ` · ${buildModelNames[automatic]}` : ''}</option>
+      <option value="">{t('自動選択（おすすめ）')}</option>
       <optgroup label={t('クラウド')}>
         {eveCloudBuildModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
       </optgroup>
@@ -51,7 +49,7 @@ function BuildModelPicker({ id, plan, selected, localModels, disabled, onChange 
         {localModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
       </optgroup>}
     </select>
-    <small>{t('Agentの手順を生成するモデルです。自動選択では設計の用途に合わせて選びます。')}</small>
+    <small>{t('自動選択では例題に通った最小のモデルでAgentの手順を作ります。')}</small>
   </label>;
 }
 
@@ -429,7 +427,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
-          <BuildModelPicker id={message.id} plan={message.plan} selected={buildModels[message.id]} localModels={localModels}
+          <BuildModelPicker id={message.id} selected={buildModels[message.id]} localModels={localModels}
             disabled={busy || !!storageError} onChange={model => setBuildModels(current => ({ ...current, [message.id]: model }))} />
           <button type="button" className={styles.primary} disabled={busy || !!storageError}
             onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
