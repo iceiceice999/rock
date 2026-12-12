@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { eveCatalogEntry, eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
 import { defineCombination } from '../lib/eve-combination.ts';
 import { eveLineageTable, eveRecordParents } from '../lib/eve-agent-lineage.ts';
@@ -7,6 +7,14 @@ import { noahCombinationGenomeRef, noahGenomesFromLineage } from '../lib/noah-ge
 
 function readCombination(path) {
   return defineCombination(JSON.parse(readFileSync(path, 'utf8')));
+}
+
+async function buildPart(rulesPath, zipPath) {
+  const { buildEngineeringAgent, parseEngineeringRules } = await import('../lib/eve-agent-engineering.ts');
+  const rules = parseEngineeringRules(JSON.parse(readFileSync(rulesPath, 'utf8')));
+  const { bytes, manifest, selection } = buildEngineeringAgent(rules);
+  writeFileSync(zipPath, bytes, { flag: 'wx' });
+  return { path: zipPath, manifest, selection, evaluated: false };
 }
 
 function buildDraft(draft, earlier) {
@@ -47,9 +55,15 @@ function buildDraft(draft, earlier) {
 }
 
 try {
-  const [draftPath, ...earlierPaths] = process.argv.slice(2);
-  if (!draftPath) throw new Error('使い方: node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...]');
-  const result = buildDraft(readCombination(draftPath), [...eveCombinationFiles(), ...earlierPaths.map(readCombination)]);
+  const [first, ...args] = process.argv.slice(2);
+  let result;
+  if (first === '--rules') {
+    if (args.length !== 2) throw new Error('使い方: node scripts/eve-agent-builder.mjs --rules <設計票.json> <出力.zip>');
+    result = await buildPart(...args);
+  } else {
+    if (!first) throw new Error('使い方: node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...]');
+    result = buildDraft(readCombination(first), [...eveCombinationFiles(), ...args.map(readCombination)]);
+  }
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
 } catch (error) {
   process.stderr.write(error.message + '\n');
