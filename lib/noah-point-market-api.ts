@@ -1,10 +1,10 @@
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
+import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
 
-const MIN_PEOPLE = 20;
-const GRANT_MILLI = 1_000_000;
+const MIN_PEOPLE = POINT_MARKET_MIN_PEOPLE;
+const GRANT_MILLI = POINT_MARKET_GRANT_MILLI;
 const CLOSE_BUFFER = 86_400_000;
 const DAY = 86_400_000;
 

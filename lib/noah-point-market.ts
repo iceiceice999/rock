@@ -1,3 +1,7 @@
+/** 市場の答えの線（その月に仕事を完了した利用者の人数）と、最初に受け取るポイント（ミリ）。入口と画面のルールの文が同じ値を使う（task 276 の 5.4）。 */
+export const POINT_MARKET_MIN_PEOPLE = 20;
+export const POINT_MARKET_GRANT_MILLI = 1_000_000;
+
 const LIQUIDITY = 100;
 
 function logCost(yes: number, no: number) {
