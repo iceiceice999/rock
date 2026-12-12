@@ -259,7 +259,8 @@ void test('the public detail chart exposes only aggregate income, three estimate
   publish.run(RICH, 'submitted', update + 1);
   const chart = await f.call(null, 'GET', `?marketChart=${RICH}`);
   assert.equal(chart.status, 200);
-  assert.deepEqual(Object.keys(chart.body).sort(), ['estimate', 'months', 'test', 'transferDates', 'versionDates']);
+  assert.deepEqual(Object.keys(chart.body).sort(), ['estimate', 'lastClosedMonth', 'months', 'test', 'transferDates', 'versionDates']);
+  assert.equal(chart.body.lastClosedMonth, '2026-11');
   assert.equal(chart.body.months.length, 12);
   assert.deepEqual(chart.body.months.at(-1), { month: '2026-11', amount: 150000 });
   assert.deepEqual(chart.body.versionDates, [update]);

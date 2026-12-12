@@ -449,6 +449,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     return {
       months: made.months.filter((row) => row.month >= from).map((row) => ({ month: row.month, amount: row.titleYen })),
       estimate,
+      lastClosedMonth: akiraMonthOf(akiraMonthStart(akiraMonthOf(at)) - 1),
       versionDates: versions.map((row) => row.at),
       transferDates: transfers.map((row) => row.at),
       test: realm === 'test',

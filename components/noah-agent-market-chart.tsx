@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import NoahMarketLens from './noah-market-lens';
 import styles from './noah-agent-market-chart.module.css';
 
 type MarketChart = {
@@ -9,6 +10,7 @@ type MarketChart = {
   versionDates: number[];
   transferDates: number[];
   test: boolean;
+  lastClosedMonth?: string;
 };
 const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
 const date = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeZone: 'Asia/Tokyo' });
@@ -82,5 +84,6 @@ export default function NoahAgentMarketChart({ agentRef }: { agentRef?: string }
     {dailyEvents.length > 0 && <ul className={styles.events} aria-label="版と名義の履歴">
       {dailyEvents.map(({ at, event }) => <li key={`${event}:${at}`}>{date.format(at)} <strong>{event}</strong></li>)}
     </ul>}
+    <NoahMarketLens months={months} lastClosedMonth={chart?.lastClosedMonth ?? months.at(-1)?.month} />
   </section>;
 }

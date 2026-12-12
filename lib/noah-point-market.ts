@@ -1,3 +1,5 @@
+export const POINT_MARKET_POSITION_LIMIT = 100;
+
 const LIQUIDITY = 100;
 
 function logCost(yes: number, no: number) {

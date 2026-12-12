@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
+import { POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
 import styles from './noah-akira-money.module.css';
 import chartStyles from './noah-agent-market-chart.module.css';
 
 type Market = { month: string; closesAt: number; resolvesAt: number; outcome: 'yes' | 'no' | 'void' | null;
   open: boolean; yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number;
-  history?: { day: string; probability: number }[] };
+  history?: { day: string; probability: number }[]; participation?: { holders: number; concentrated: boolean } };
 type View = { ownerScope: string | null; availableMilli: number | null; canTrade: boolean; markets: Market[] };
 type Side = 'yes' | 'no';
 const points = new Intl.NumberFormat('ja', { maximumFractionDigits: 3 });
@@ -42,6 +42,7 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
   const validQuantity = Number.isInteger(units) && units >= 1 && units <= 100;
   const quote = market && validQuantity ? pointMarketQuote(market.yes, market.no, side, quantity) : null;
   const held = side === 'yes' ? market?.heldYes : market?.heldNo;
+  const aboveLimit = Boolean(market && quantity > 0 && market.heldYes + market.heldNo + quantity > POINT_MARKET_POSITION_LIMIT);
 
   async function trade() {
     if (!view?.ownerScope || busy || (!retry && (!market || quote === null))) return;
@@ -71,6 +72,11 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
       {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
         <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
         <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>
+        {item.participation && <p className={styles.muted}>
+          保有者 {item.participation.holders}人
+          {item.participation.holders < 5 && ' · 参加者が少ないため参考値'}
+          {item.participation.concentrated && ' · 最大の保有者が全体の半分以上'}
+        </p>}
         {item.history && item.history.length > 0 && <figure className={chartStyles.probability}>
           <figcaption>「はい」の日別確率</figcaption>
           <ol aria-label="取引があった日ごとの確率">
@@ -93,7 +99,8 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
         <label className={styles.field}><span>売買</span><select disabled={busy || !!retry} value={action} onChange={(e) => setAction(e.target.value === 'sell' ? 'sell' : 'buy')}><option value="buy">購入</option><option value="sell">売却</option></select></label>
         <label className={styles.field}><span>数量</span><input disabled={busy || !!retry} type="number" min={1} max={100} step={1} value={units} onChange={(e) => setUnits(Number(e.target.value))} /></label>
         {quote !== null && <p>{quote >= 0 ? '支払い' : '受取見込み'} {points.format(Math.abs(quote) / 1000)} ポイント</p>}
-        <button type="button" className={styles.primary} disabled={busy || (!retry && (quote === null || !validQuantity || quantity < -(held ?? 0) || quote > (view?.availableMilli ?? 0)))}
+        {aboveLimit && !retry && <p>保有上限は「はい」「いいえ」の合計 {POINT_MARKET_POSITION_LIMIT} 口です。</p>}
+        <button type="button" className={styles.primary} disabled={busy || (!retry && (quote === null || !validQuantity || aboveLimit || quantity < -(held ?? 0) || quote > (view?.availableMilli ?? 0)))}
           onClick={() => void trade()}>{retry ? '同じ注文の結果を確認' : action === 'sell' ? '売る' : '買う'}</button>
       </div>}
       {market && view && !view.canTrade && <p className={styles.muted}>{view.ownerScope ? 'このAgentの関係者は参加できません。' : '参加には利用権を確認できるeSIM接続が必要です。'}</p>}

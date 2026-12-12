@@ -108,3 +108,24 @@ void test('an Agent needs one real completion to open its first market and twent
   s.giveEvidence(Date.UTC(2026,11,20), 'monthly-jobs', 19);
   assert.deepEqual((await s.call(null)).body.markets.map((item) => item.month), ['2027-02', '2027-01']);
 });
+
+
+void test('one verified participant cannot hold over 100 units across both outcomes, and can sell to free room', async (t) => {
+  const s = setup(t);
+  const market = async (who = null) => (await s.call(who)).body.markets[0];
+  const noOrder = (current, n, quantity) => ({
+    ...order(current, n, quantity), side: 'no',
+    costMilli: pointMarketQuote(current.yes, current.no, 'no', quantity),
+  });
+  assert.deepEqual((await market()).participation, { holders: 0, concentrated: false });
+  assert.equal((await s.call('fan1', order(await market(), 10, 70))).status, 200);
+  assert.deepEqual((await market()).participation, { holders: 1, concentrated: true });
+  assert.equal((await s.call('fan1', noOrder(await market(), 11, 31))).status, 409);
+  assert.equal((await s.call('fan1', noOrder(await market(), 12, 30))).status, 200);
+  assert.equal((await s.call('fan1', noOrder(await market(), 13, 1))).status, 409);
+  assert.equal((await s.call('fan1', order(await market(), 14, -1))).status, 200);
+  assert.equal((await s.call('fan1', noOrder(await market(), 15, 1))).status, 200);
+  assert.equal((await s.call('fan2', order(await market(), 16, 100))).status, 200);
+  assert.equal((await s.call('fan3', order(await market(), 17, 1))).status, 200);
+  assert.deepEqual((await market()).participation, { holders: 3, concentrated: false });
+});

@@ -1,7 +1,7 @@
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { pointMarketProbability, pointMarketQuote } from './noah-point-market.ts';
+import { POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from './noah-point-market.ts';
 
 const MIN_PEOPLE = 20;
 const GRANT_MILLI = 1_000_000;
@@ -68,6 +68,16 @@ export function createNoahPointMarketApi(deps: {
       : sql(`SELECT COALESCE(SUM(CASE WHEN side='yes' THEN quantity ELSE 0 END),0) AS yes,
       COALESCE(SUM(CASE WHEN side='no' THEN quantity ELSE 0 END),0) AS no, COUNT(*) AS revision
       FROM noah_point_orders WHERE agent_ref=? AND month=?`, agent, month)).first<Position>();
+  }
+
+  async function participation(agent: string, month: string) {
+    const summary = await sql(`SELECT COUNT(*) AS holders,
+      COALESCE(MAX(units),0) AS largest, COALESCE(SUM(units),0) AS total
+      FROM (SELECT SUM(quantity) AS units FROM noah_point_orders
+        WHERE agent_ref=? AND month=? GROUP BY owner_scope HAVING SUM(quantity)>0)`, agent, month)
+      .first<{ holders: number; largest: number; total: number }>();
+    const holders = summary?.holders ?? 0;
+    return { holders, concentrated: !!summary?.total && summary.largest * 2 >= summary.total };
   }
 
   async function probabilityHistory(market: Market) {
@@ -139,12 +149,12 @@ export function createNoahPointMarketApi(deps: {
         const conflict = identity ? await sql(related, ...relatedArgs(agent, identity.owner)).first() : null;
         return respond({ ownerScope: scope, canTrade: !!identity && !conflict, availableMilli: scope ? available ?? GRANT_MILLI : null,
           markets: await Promise.all(markets.map(async (market) => {
-            const [totals, held, history] = await Promise.all([
-              positions(agent, market.month), scope ? positions(agent, market.month, scope) : null, probabilityHistory(market),
+            const [totals, held, history, marketParticipation] = await Promise.all([
+              positions(agent, market.month), scope ? positions(agent, market.month, scope) : null, probabilityHistory(market), participation(agent, market.month),
             ]);
             return { month: market.month, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
               open: !market.outcome && at < market.closes_at, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
-              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE, history };
+              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE, history, participation: marketParticipation };
           })),
         });
       }
@@ -177,11 +187,14 @@ export function createNoahPointMarketApi(deps: {
           AND NOT EXISTS (${related})
           AND (SELECT COUNT(*) FROM noah_point_orders WHERE agent_ref=? AND month=?)=?
           AND (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders WHERE agent_ref=? AND month=? AND owner_scope=? AND side=?)+? >=0
+          AND (? < 0 OR (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders
+            WHERE agent_ref=? AND month=? AND owner_scope=?)+? <= ?)
           AND (${balance}) >= MAX(?,0)
           ON CONFLICT(owner_scope,id) DO NOTHING`,
           order.id,scope,agent,order.month,order.side,order.quantity,cost,fresh,scope,
           agent,order.month,fresh,agent,...relatedArgs(agent,identity.owner),agent,order.month,order.revision,
-          agent,order.month,scope,order.side,order.quantity,scope,scope,cost),
+          agent,order.month,scope,order.side,order.quantity,
+          order.quantity,agent,order.month,scope,order.quantity,POINT_MARKET_POSITION_LIMIT,scope,scope,cost),
       ]);
       if (!result[1]?.meta.changes) return respond({ error: 'order_not_recorded' }, 409);
       return respond({ recorded: true });
