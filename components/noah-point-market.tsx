@@ -2,17 +2,38 @@
 
 import { useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
+import { POINT_MARKET_FIRST_COMPLETIONS, POINT_MARKET_MONTHLY_COMPLETIONS, POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
 import styles from './noah-akira-money.module.css';
 import chartStyles from './noah-agent-market-chart.module.css';
 
 type Market = { month: string; closesAt: number; resolvesAt: number; outcome: 'yes' | 'no' | 'void' | null;
-  open: boolean; yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number;
+  open: boolean; pausedUntil?: number | null; yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number;
   history?: { day: string; probability: number }[]; participation?: { holders: number; concentrated: boolean } };
 type View = { ownerScope: string | null; availableMilli: number | null; canTrade: boolean; markets: Market[] };
 type Side = 'yes' | 'no';
 const points = new Intl.NumberFormat('ja', { maximumFractionDigits: 3 });
 const time = new Intl.DateTimeFormat('ja', { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' });
+
+function MarketRules() {
+  return <details className={styles.box}>
+    <summary className={styles.secondary}>市場が開く条件とルール</summary>
+    <ol>
+      <li>Noahで利用できる接続先を登録して公開します。初回は、このAgentで仕事を完了した利用者が{POINT_MARKET_FIRST_COMPLETIONS}人以上になると、翌月の市場を自動で開きます。</li>
+      <li>2回目以降は、市場を開く月の月初前30日間に完了した利用者が{POINT_MARKET_MONTHLY_COMPLETIONS}人以上必要です。受付は対象月の開始前までです。</li>
+      <li>対象月に仕事を完了した利用者が{POINT_MARKET_MONTHLY_COMPLETIONS}人以上かをNoahの実行記録で判定します。同じ利用者は1人として数えます。</li>
+      <li>参加には利用権を確認できるeSIM接続が必要です。Agentの関係者は注文できません。無料ポイントで売買し、1人の保有上限は両側合計{POINT_MARKET_POSITION_LIMIT}口です。</li>
+      <li>複数の参加者による同方向の注文で確率が急変する兆候を検知したときは、注文の受付を一時停止します。</li>
+    </ol>
+  </details>;
+}
+
+export function NoahPointMarketSetup() {
+  return <section className={styles.box} aria-label="無料ポイントの予測市場">
+    <h2>無料ポイントの予測市場</h2>
+    <p>市場の準備中です。Noahで使える接続先の公開と、最初の仕事の完了が必要です。</p>
+    <MarketRules />
+  </section>;
+}
 
 export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
   const endpoint = `/api/noah/point-market?agentRef=${encodeURIComponent(agentRef)}`;
@@ -53,7 +74,10 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope }, body: JSON.stringify(order) });
       if (response.status >= 500) throw new Error('market');
       setRetry(null);
-      setNotice(response.ok ? '注文を記録しました。' : '注文は成立しませんでした。価格と残高を見直してください。');
+      const result = await response.json() as { error?: string };
+      setNotice(response.ok ? '注文を記録しました。' : result.error === 'market_paused'
+        ? '市場の受付を一時停止しました。この注文は成立していません。'
+        : '注文は成立しませんでした。価格と残高を見直してください。');
       await load();
     } catch { setNotice('接続を確認できませんでした。表示を更新するか、同じ注文の結果を確認してください。'); }
     finally { setBusy(false); }
@@ -67,8 +91,9 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
     <summary className={styles.secondary}>無料ポイントの予測市場</summary>
     {expanded && <>
       <p className={styles.muted}>無料ポイントで参加できます。ポイントの購入・換金・譲渡はできません。</p>
+      <MarketRules />
       {view && view.availableMilli !== null && <p>使えるポイント {points.format(view.availableMilli / 1000)}</p>}
-      {view && view.markets.length === 0 && <p>このAgentで売買できる市場はまだありません。初回は、仕事を完了した利用者が1人以上いる掲載Agentに市場が開きます。</p>}
+      {view && view.markets.length === 0 && <p>このAgentで売買できる市場はまだありません。上の「市場が開く条件とルール」で開始条件を確認できます。</p>}
       {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
         <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
         <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>
@@ -90,7 +115,7 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
         </figure>}
         <p>締め切り {time.format(item.closesAt)} · 答え合わせ {time.format(item.resolvesAt)}</p>
         <p>保有数　はい {item.heldYes} ／ いいえ {item.heldNo}</p>
-        <p>{item.outcome === 'void' ? '無効・精算済み' : item.outcome ? `結果 ${item.outcome === 'yes' ? 'はい' : 'いいえ'}・精算済み` : item.open ? '受付中' : '答え合わせを待っています'}</p>
+        <p>{item.outcome === 'void' ? '無効・精算済み' : item.outcome ? `結果 ${item.outcome === 'yes' ? 'はい' : 'いいえ'}・精算済み` : item.pausedUntil ? `注文受付を一時停止中 · 再開予定 ${time.format(item.pausedUntil)}` : item.open ? '受付中' : '答え合わせを待っています'}</p>
       </section>)}
       {((market && view?.canTrade) || retry) && <div className={styles.row}>
         <label className={styles.field}><span>予測</span><select disabled={busy || !!retry} value={side} onChange={(e) => setSide(e.target.value === 'yes' ? 'yes' : 'no')}>
@@ -103,6 +128,9 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
         <button type="button" className={styles.primary} disabled={busy || (!retry && (quote === null || !validQuantity || aboveLimit || quantity < -(held ?? 0) || quote > (view?.availableMilli ?? 0)))}
           onClick={() => void trade()}>{retry ? '同じ注文の結果を確認' : action === 'sell' ? '売る' : '買う'}</button>
       </div>}
+      {view?.markets.some((item) => item.pausedUntil && !item.outcome) && <p className={styles.muted}>
+        再開予定時刻を過ぎたら「更新」で受付状況を確認できます。
+      </p>}
       {market && view && !view.canTrade && <p className={styles.muted}>{view.ownerScope ? 'このAgentの関係者は参加できません。' : '参加には利用権を確認できるeSIM接続が必要です。'}</p>}
       <button type="button" className={styles.secondary} disabled={busy} onClick={() => void refresh()}>更新</button>
       {notice && <output className={styles.alert}>{notice}</output>}

@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 322,
+    "tableCount": 323,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 245,
+    "tableCount": 246,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -153,6 +153,7 @@
       "noah_pin_rollups",
       "noah_pin_stats",
       "noah_point_accounts",
+      "noah_point_market_pauses",
       "noah_point_markets",
       "noah_point_orders",
       "noah_probe_hosts",
@@ -272,8 +273,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 62,
-    "latestMigration": "0081_noah_point_market.sql",
+    "migrationCount": 63,
+    "latestMigration": "0082_noah_point_market_safety.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -415,6 +416,7 @@
           "noah_pin_rollups",
           "noah_pin_stats",
           "noah_point_accounts",
+          "noah_point_market_pauses",
           "noah_point_markets",
           "noah_point_orders",
           "noah_probe_hosts",
@@ -506,7 +508,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 168
+        "tableCount": 169
       },
       {
         "id": "marketplace",
@@ -712,6 +714,7 @@
         "noah_pin_rollups",
         "noah_pin_stats",
         "noah_point_accounts",
+        "noah_point_market_pauses",
         "noah_point_markets",
         "noah_point_orders",
         "noah_probe_hosts",
@@ -825,8 +828,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0081_noah_point_market.sql",
-      "tableCount": 245,
+      "expectedAppliedThrough": "0082_noah_point_market_safety.sql",
+      "tableCount": 246,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

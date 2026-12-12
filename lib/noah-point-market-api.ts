@@ -1,9 +1,9 @@
+import { detectPointMarketBurst, POINT_MARKET_BURST_MS, POINT_MARKET_PAUSE_MS, type RecentPointFlow } from './noah-point-market-safety.ts';
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from './noah-point-market.ts';
+import { POINT_MARKET_FIRST_COMPLETIONS, POINT_MARKET_MONTHLY_COMPLETIONS, POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from './noah-point-market.ts';
 
-const MIN_PEOPLE = 20;
 const GRANT_MILLI = 1_000_000;
 const CLOSE_BUFFER = 86_400_000;
 const DAY = 86_400_000;
@@ -54,7 +54,7 @@ export function createNoahPointMarketApi(deps: {
       ORDER BY m.resolves_at LIMIT 12`, at, agent, scope).all<Market>();
     for (const row of overdue.results) {
       const observed = await finishedPeople(row.agent_ref, akiraMonthStart(row.month), row.resolves_at);
-      const outcome = observed === null ? 'void' : observed.n >= MIN_PEOPLE ? 'yes' : 'no';
+      const outcome = observed === null ? 'void' : observed.n >= POINT_MARKET_MONTHLY_COMPLETIONS ? 'yes' : 'no';
       await sql(`UPDATE noah_point_markets SET outcome=?,resolved_at=?
         WHERE agent_ref=? AND month=? AND outcome IS NULL AND resolves_at<=?`,
         outcome, at, row.agent_ref, row.month, at).run();
@@ -68,6 +68,22 @@ export function createNoahPointMarketApi(deps: {
       : sql(`SELECT COALESCE(SUM(CASE WHEN side='yes' THEN quantity ELSE 0 END),0) AS yes,
       COALESCE(SUM(CASE WHEN side='no' THEN quantity ELSE 0 END),0) AS no, COUNT(*) AS revision
       FROM noah_point_orders WHERE agent_ref=? AND month=?`, agent, month)).first<Position>();
+  }
+
+  async function pauseUntil(agent: string, month: string, at: number) {
+    const pause = await sql(`SELECT resumes_at FROM noah_point_market_pauses
+      WHERE agent_ref=? AND month=? AND detected_at<=? AND resumes_at>?
+      ORDER BY detected_at DESC LIMIT 1`, agent, month, at, at).first<{ resumes_at: number }>();
+    return pause?.resumes_at ?? null;
+  }
+
+  async function recentFlow(agent: string, month: string, at: number) {
+    return (await sql(`SELECT owner_scope scope,
+      SUM(CASE WHEN side='yes' THEN quantity ELSE 0 END) yes,
+      SUM(CASE WHEN side='no' THEN quantity ELSE 0 END) no,
+      SUM(ABS(quantity)) volume FROM noah_point_orders
+      WHERE agent_ref=? AND month=? AND placed_at>?
+      GROUP BY owner_scope`, agent, month, at - POINT_MARKET_BURST_MS).all<RecentPointFlow>()).results;
   }
 
   async function participation(agent: string, month: string) {
@@ -114,7 +130,7 @@ export function createNoahPointMarketApi(deps: {
     const previous = hasMarket
       ? await finishedPeople(agent, monthStart - 30 * DAY, monthStart)
       : await finishedPeople(agent, 0, at);
-    if (!previous || previous.n < (hasMarket ? MIN_PEOPLE : 1)) return null;
+    if (!previous || previous.n < (hasMarket ? POINT_MARKET_MONTHLY_COMPLETIONS : POINT_MARKET_FIRST_COMPLETIONS)) return null;
     await sql(`INSERT INTO noah_point_markets(agent_ref,month,opens_at,closes_at,resolves_at) VALUES(?,?,?,?,?)
       ON CONFLICT(agent_ref,month) DO NOTHING`, agent, month, at, closes, akiraMonthStart(monthAfter(month))).run();
     return sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, month).first<Market>();
@@ -149,12 +165,13 @@ export function createNoahPointMarketApi(deps: {
         const conflict = identity ? await sql(related, ...relatedArgs(agent, identity.owner)).first() : null;
         return respond({ ownerScope: scope, canTrade: !!identity && !conflict, availableMilli: scope ? available ?? GRANT_MILLI : null,
           markets: await Promise.all(markets.map(async (market) => {
-            const [totals, held, history, marketParticipation] = await Promise.all([
+            const [totals, held, history, marketParticipation, pausedUntil] = await Promise.all([
               positions(agent, market.month), scope ? positions(agent, market.month, scope) : null, probabilityHistory(market), participation(agent, market.month),
+              pauseUntil(agent, market.month, at),
             ]);
             return { month: market.month, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
-              open: !market.outcome && at < market.closes_at, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
-              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE, history, participation: marketParticipation };
+              open: !market.outcome && at < market.closes_at && pausedUntil === null, pausedUntil, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
+              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: POINT_MARKET_MONTHLY_COMPLETIONS, history, participation: marketParticipation };
           })),
         });
       }
@@ -171,32 +188,52 @@ export function createNoahPointMarketApi(deps: {
         return respond({ recorded: true });
       }
       const market = await sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, order.month).first<Market>();
+      if (!market || market.outcome || at >= market.closes_at) return respond({ error: 'quote_changed' }, 409);
+      const pausedUntil = await pauseUntil(agent, order.month, at);
+      if (pausedUntil !== null) return respond({ error: 'market_paused', pausedUntil }, 409);
+
       const totals = await positions(agent, order.month);
-      if (!market || market.outcome || at >= market.closes_at || !totals || totals.revision !== order.revision) return respond({ error: 'quote_changed' }, 409);
+      if (!totals || totals.revision !== order.revision) return respond({ error: 'quote_changed' }, 409);
       const cost = pointMarketQuote(totals.yes, totals.no, order.side, order.quantity);
       if (cost !== order.costMilli || Math.abs(cost) > Math.abs(order.quantity) * 1000) return respond({ error: 'quote_changed' }, 409);
       const line = await ownerScopeFor(`point-market-esim:${identity.order}`);
       const fresh = now();
+      const risk = detectPointMarketBurst(totals, await recentFlow(agent, order.month, fresh), {
+        scope, yes: order.side === 'yes' ? order.quantity : 0, no: order.side === 'no' ? order.quantity : 0, volume: Math.abs(order.quantity),
+      });
+      // A pause and an order use identical admission checks. The revision and pause checks run inside the write transaction.
+      const allowed = `EXISTS(SELECT 1 FROM noah_point_accounts WHERE owner_scope=?)
+        AND EXISTS(SELECT 1 FROM noah_point_markets WHERE agent_ref=? AND month=? AND outcome IS NULL AND closes_at>?)
+        AND EXISTS(SELECT 1 FROM noah_intake_families WHERE id=? AND listed=1 AND hidden_at IS NULL AND withdrawn_at IS NULL)
+        AND NOT EXISTS (${related})
+        AND (SELECT COUNT(*) FROM noah_point_orders WHERE agent_ref=? AND month=?)=?
+        AND NOT EXISTS(SELECT 1 FROM noah_point_market_pauses WHERE agent_ref=? AND month=? AND resumes_at>?)
+        AND (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders WHERE agent_ref=? AND month=? AND owner_scope=? AND side=?)+? >=0
+        AND (? < 0 OR (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders
+          WHERE agent_ref=? AND month=? AND owner_scope=?)+? <= ?)
+        AND (${balance}) >= MAX(?,0)`;
+      const bindings = [scope, agent, order.month, fresh, agent, ...relatedArgs(agent, identity.owner),
+        agent, order.month, order.revision, agent, order.month, fresh, agent, order.month, scope, order.side,
+        order.quantity, order.quantity, agent, order.month, scope, order.quantity, POINT_MARKET_POSITION_LIMIT, scope, scope, cost];
+      const resume = Math.min(fresh + POINT_MARKET_PAUSE_MS, market.closes_at);
+      const statement = risk
+        ? sql(`INSERT INTO noah_point_market_pauses
+            (agent_ref,month,detected_at,resumes_at,order_revision,aligned_accounts,movement_bps)
+            SELECT ?,?,?,?,?,?,? WHERE ${allowed}`,
+          agent, order.month, fresh, resume, order.revision, risk.alignedAccounts, risk.movementBps, ...bindings)
+        : sql(`INSERT INTO noah_point_orders(id,owner_scope,agent_ref,month,side,quantity,cost_milli,placed_at)
+            SELECT ?,?,?,?,?,?,?,? WHERE ${allowed} ON CONFLICT(owner_scope,id) DO NOTHING`,
+          order.id, scope, agent, order.month, order.side, order.quantity, cost, fresh, ...bindings);
       const result = await db.batch([
         sql('INSERT OR IGNORE INTO noah_point_accounts(owner_scope,line_scope,grant_milli) VALUES(?,?,?)', scope, line, GRANT_MILLI),
-        sql(`INSERT INTO noah_point_orders(id,owner_scope,agent_ref,month,side,quantity,cost_milli,placed_at)
-          SELECT ?,?,?,?,?,?,?,? WHERE
-          EXISTS(SELECT 1 FROM noah_point_accounts WHERE owner_scope=?)
-          AND EXISTS(SELECT 1 FROM noah_point_markets WHERE agent_ref=? AND month=? AND outcome IS NULL AND closes_at>?)
-          AND EXISTS(SELECT 1 FROM noah_intake_families WHERE id=? AND listed=1 AND hidden_at IS NULL AND withdrawn_at IS NULL)
-          AND NOT EXISTS (${related})
-          AND (SELECT COUNT(*) FROM noah_point_orders WHERE agent_ref=? AND month=?)=?
-          AND (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders WHERE agent_ref=? AND month=? AND owner_scope=? AND side=?)+? >=0
-          AND (? < 0 OR (SELECT COALESCE(SUM(quantity),0) FROM noah_point_orders
-            WHERE agent_ref=? AND month=? AND owner_scope=?)+? <= ?)
-          AND (${balance}) >= MAX(?,0)
-          ON CONFLICT(owner_scope,id) DO NOTHING`,
-          order.id,scope,agent,order.month,order.side,order.quantity,cost,fresh,scope,
-          agent,order.month,fresh,agent,...relatedArgs(agent,identity.owner),agent,order.month,order.revision,
-          agent,order.month,scope,order.side,order.quantity,
-          order.quantity,agent,order.month,scope,order.quantity,POINT_MARKET_POSITION_LIMIT,scope,scope,cost),
+        statement,
       ]);
-      if (!result[1]?.meta.changes) return respond({ error: 'order_not_recorded' }, 409);
+      if (result[1]?.meta.changes && risk) return respond({ error: 'market_paused', pausedUntil: resume }, 409);
+      if (!result[1]?.meta.changes) {
+        const concurrentPause = await pauseUntil(agent, order.month, now());
+        return concurrentPause === null ? respond({ error: 'order_not_recorded' }, 409)
+          : respond({ error: 'market_paused', pausedUntil: concurrentPause }, 409);
+      }
       return respond({ recorded: true });
     } catch (error) {
       if (error instanceof SyntaxError) return respond({ error: 'invalid_order' }, 400);

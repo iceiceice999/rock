@@ -9,6 +9,7 @@ import NoahGuidedDetail from './noah-guided-detail';
 import NoahTrainingPlugin from './noah-training-plugin';
 import NoahReadyDetail from './noah-ready-detail';
 import NoahAgentMarketChart from './noah-agent-market-chart';
+import { NoahPointMarketSetup } from './noah-point-market';
 import NoahLoading from './noah-loading';
 import NoahCloudAgent from './noah-cloud-agent';
 import NoahProviderRunner from './noah-provider-runner';
@@ -23,6 +24,7 @@ import { NoahProjectShortcut } from './noah-project-shortcuts';
 import { announceNoahSpaceScreen } from '@/lib/noah-agent-office';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 
+const atsuraeProjectId = 'project-95213343476c8c463053b79177815b62226d25ec045f5753b5e4cc46fc66864d';
 const ltxMotionStudioId = 'project-8beb5a638a6717aa333618033af20726d4457ae9b2e7e29e3e14080ab9fd8517';
 const ltxDetailCover = '/noah/assigned-clips/409cf89fdc3caba593cc7aa499156b860';
 
@@ -148,6 +150,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   return <NoahGuidedDetail id={id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
     assignedVideo={assignedVideo}
     chart={<NoahAgentMarketChart />}
+    marketActions={id === atsuraeProjectId && <NoahPointMarketSetup />}
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}

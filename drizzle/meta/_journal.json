@@ -435,6 +435,13 @@
       "when": 4102444800054,
       "tag": "0081_noah_point_market",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 4102444800055,
+      "tag": "0082_noah_point_market_safety",
+      "breakpoints": true
     }
   ]
 }

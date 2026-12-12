@@ -12,11 +12,17 @@ const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function setup(t, initialPeople = 20) {
   const f = akiraFixture(t);
-  const migration = readFileSync(new URL('../drizzle/0081_noah_point_market.sql', import.meta.url), 'utf8');
-  f.sql.exec(migration);
+  const loadMigration = (name) => readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8');
+  const marketMigration = loadMigration('0081_noah_point_market');
+  const safetyMigration = loadMigration('0082_noah_point_market_safety');
   const schema = () => f.sql.prepare("SELECT name,sql FROM sqlite_schema ORDER BY name").all();
+  f.sql.exec(marketMigration);
+  const before = schema();
+  f.sql.exec(safetyMigration);
   const first = schema();
-  f.sql.exec(migration);
+  assert.deepEqual(first.filter((row) => before.some(({ name }) => name === row.name)), before);
+  f.sql.exec(marketMigration);
+  f.sql.exec(safetyMigration);
   assert.deepEqual(schema(), first);
   f.sql.exec(`
     CREATE TABLE noah_intake_families(id TEXT PRIMARY KEY, listed INT, hidden_at INT, withdrawn_at INT, claimed_by TEXT);
@@ -128,4 +134,47 @@ void test('one verified participant cannot hold over 100 units across both outco
   assert.equal((await s.call('fan2', order(await market(), 16, 100))).status, 200);
   assert.equal((await s.call('fan3', order(await market(), 17, 1))).status, 200);
   assert.deepEqual((await market()).participation, { holders: 3, concentrated: false });
+});
+
+void test('aligned activity pauses the market before admitting the trigger order, then allows fresh orders when it resumes', async (t) => {
+  const s = setup(t);
+  const market = async (who = null) => (await s.call(who)).body.markets[0];
+  const first = order(await market(), 31, 40);
+  assert.equal((await s.call('fan1', first)).status, 200);
+  assert.equal((await s.call('fan2', order(await market(), 32, 40))).status, 200);
+  // A quote from an ineligible related user cannot freeze the market.
+  assert.equal((await s.call('creator', order(await market(), 33, 40))).body.error, 'order_not_recorded');
+  assert.equal((await market()).pausedUntil, null);
+  const trigger = order(await market(), 34, 40);
+  const halted = await s.call('fan3', trigger);
+  assert.equal(halted.status, 409);
+  assert.equal(halted.body.error, 'market_paused');
+  assert.equal(halted.body.pausedUntil, Date.UTC(2026, 11, 12, 0, 15));
+  assert.equal((await s.call('fan1', first)).status, 200, 'an accepted order can be looked up again during a pause');
+  assert.equal((await s.call('fan4', order(await market(), 35, 1))).body.error, 'market_paused');
+  const paused = await market('fan3');
+  assert.equal(paused.open, false);
+  assert.equal(paused.yes, 80);
+  assert.equal(paused.pausedUntil, halted.body.pausedUntil);
+  assert.equal(paused.heldYes, 0);
+  assert.equal(paused.revision, 2);
+  assert.equal(s.f.sql.prepare('SELECT COUNT(*) n FROM noah_point_market_pauses').get().n, 1);
+  assert.equal(s.f.sql.prepare('SELECT aligned_accounts FROM noah_point_market_pauses').get().aligned_accounts, 3);
+  assert.throws(() => s.f.sql.exec('DELETE FROM noah_point_market_pauses'), /immutable point market pause/);
+  s.advance(halted.body.pausedUntil);
+  assert.equal((await market()).open, true);
+  assert.equal((await s.call('fan3', trigger)).status, 200, 'the same unrecorded order may be resubmitted after reopening');
+});
+
+void test('scattered or opposing orders do not trigger a coordinated surge pause', async (t) => {
+  const s = setup(t);
+  const market = async () => (await s.call(null)).body.markets[0];
+  assert.equal((await s.call('fan1', order(await market(), 31, 40))).status, 200);
+  s.advance(Date.UTC(2026, 11, 12, 0, 3));
+  assert.equal((await s.call('fan2', order(await market(), 32, 40))).status, 200);
+  const current = await market();
+  const counter = { ...order(current, 33, 30), side: 'no', costMilli: pointMarketQuote(current.yes, current.no, 'no', 30) };
+  assert.equal((await s.call('fan3', counter)).status, 200);
+  assert.equal((await s.call('fan4', order(await market(), 34, 40))).status, 200);
+  assert.equal((await market()).pausedUntil, null);
 });
