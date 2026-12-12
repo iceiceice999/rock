@@ -113,12 +113,15 @@ async function buildInCloud(runtime: (body: Record<string, unknown>) => Promise<
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 409) throw new NoahAgentError('このAgentはビルド中です。少し待ってからもう一度開いてください。', 409);
+    if (response.status === 422) throw new NoahAgentError('ビルドの例題に通ったモデルがありません。ビルド用LLMを指定して再試行できます。', 422);
     if (response.status === 429) throw new NoahAgentError('無料クラウドの利用枠が埋まっています。時間をおいて試してください。', 429);
     throw new NoahAgentError('ビルドの結果を受け取れませんでした。設計を開いたまま再試行できます。', 503);
   }
-  const result = await response.json() as { id?: unknown; model?: unknown; instructions?: unknown } | null;
+  const result = await response.json() as { id?: unknown; model?: unknown; instructions?: unknown; selection?: unknown } | null;
   const instructions = eveBuildInstructions(result?.instructions);
-  const model = evePersonalBuildModel(plan, preferredModel);
-  if (!instructions || result?.model !== model || result?.id !== id) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
+  const model = result?.model;
+  const measured = !preferredModel && result?.selection === 'measured';
+  if (!instructions || !isEveCloudBuildModel(model) || result?.id !== id ||
+      (!measured && model !== evePersonalBuildModel(plan, preferredModel))) throw new NoahAgentError('ビルドの結果を確認できませんでした。', 502);
   return { model, instructions };
 }

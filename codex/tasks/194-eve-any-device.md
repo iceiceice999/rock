@@ -105,3 +105,11 @@
 - `docs/products/eve.md` の「新しい記録」の先頭に、日付付きで 1 行。
 - `codex/tasks/00-index.md` の 194 の行に ✅ と PR 番号。
 - commit の author は `noellesugar99 <noellesugar99@users.noreply.github.com>`。
+
+## 2026-12-13 通常ビルドでの実測選定
+
+クラウドとMacで、指定がないときは用途別の固定例題を小さい候補から試す。固定例題の出力項目と欠損時の表記を手順に残せた最初のモデルへ本人の設計を渡す。指定時は選んだモデルへ直接渡す。選定とAgentの成果検収は別の工程とする。
+
+- 関連試験は `node --experimental-strip-types --test tests/{eve-chat-runtime,noah-model-manager,eve-build-model-select,eve-chat-ui,noah-cloud-api,eve-shelf-wiring}.test.mjs`。通過、次候補、全候補不合格、本人指定、同時実行、利用量、保存の扱いを確認した。
+- Chromeの開発プレビューで、読み込んだ見本のモデル選択を390px・1280pxで確認。横方向のはみ出しは0、選択欄は44px。
+- Macに導入済みで照合したQwen 2.5 1.5Bで、抽出の例題と架空の会議メモ整理Agentの手順生成を一周確認した。後続のMacモデルの通過と本番クラウドの実モデルは受入待ち。

@@ -345,8 +345,10 @@ void test('a saved personal plan binds separate new inputs and persisted results
     authorizeBuild: async () => {},
     runtime: async input => {
       builds.push(input);
-      const model = input.buildModel ?? (input.plan.workload === 'extract' || input.id === id(89) ? NOAH_CLOUD_MODEL : NOAH_CLOUD_REASONING_MODEL);
-      return Response.json({ id: input.id, model, instructions: '日付がない仕事には「要確認」を付ける。' });
+      const model = input.buildModel ?? (input.plan.workload === 'extract' || [id(80), id(89)].includes(input.id) ? NOAH_CLOUD_MODEL : NOAH_CLOUD_REASONING_MODEL);
+      if (input.id === id(92)) return Response.json({ error: 'no_build_model_passed' }, { status: 422 });
+      const selection = input.id === id(80) ? 'measured' : undefined;
+      return Response.json({ id: input.id, model, instructions: '日付がない仕事には「要確認」を付ける。', selection });
     },
   });
   const base = origin + '/api/noah/personal-agents', personalAgentId = id(80);
@@ -370,7 +372,7 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal(saved.agent.id, personalAgentId);
   assert.equal(saved.agent.outcome, '作業一覧');
   assert.equal(saved.agent.model, NOAH_CLOUD_MODEL);
-  assert.deepEqual(saved.agent.build, { model: NOAH_CLOUD_REASONING_MODEL, instructions: '日付がない仕事には「要確認」を付ける。' });
+  assert.deepEqual(saved.agent.build, { model: NOAH_CLOUD_MODEL, instructions: '日付がない仕事には「要確認」を付ける。' });
   assert.deepEqual(await (await save()).json(), saved);
   assert.equal(builds.length, 1);
   assert.equal(builds[0].action, 'eve-build');
@@ -378,6 +380,8 @@ void test('a saved personal plan binds separate new inputs and persisted results
   assert.equal(builds[0].plan.steps[0].agentId, undefined);
   assert.equal((await save({ id: id(89) })).status, 502);
   assert.equal((await read(id(89))).status, 404);
+  assert.equal((await save({ id: id(92) })).status, 422);
+  assert.equal((await read(id(92))).status, 404);
   assert.equal((await save({ plan: { ...plan, name:'changed' } })).status, 409);
   assert.equal((await (await personalApi(new Request(base))).json()).agents.length, 1);
   const localBuild = { source: 'device', model: 'qwen3:4b', digest: noahModel('qwen3:4b').digest, instructions: '端末で生成した手順' };
