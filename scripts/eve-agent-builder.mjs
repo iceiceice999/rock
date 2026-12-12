@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { eveCatalogEntry, eveCombinationFiles } from '../lib/eve-combination-catalog.ts';
+import { defineCombination } from '../lib/eve-combination.ts';
+import { eveLineageTable, eveRecordParents } from '../lib/eve-agent-lineage.ts';
+import { noahGenomeVerify } from '../lib/noah-genome.ts';
+import { noahCombinationGenomeRef, noahGenomesFromLineage } from '../lib/noah-genome-lineage.ts';
+
+function readCombination(path) {
+  return defineCombination(JSON.parse(readFileSync(path, 'utf8')));
+}
+
+function buildDraft(draft, earlier) {
+  const byRef = new Map();
+  for (const item of [...earlier, draft]) {
+    const ref = noahCombinationGenomeRef(item.id, item.version);
+    if (byRef.has(ref)) throw new Error(`同じ組み合わせ・版が既にあります: ${ref}`);
+    byRef.set(ref, item);
+  }
+  const latest = earlier.reduce((version, item) =>
+    item.id === draft.id ? Math.max(version, item.version) : version, 0);
+  if (draft.version !== latest + 1) {
+    throw new Error(`下書きの版は ${latest + 1} です。更新なら現行版の JSON も渡してください。`);
+  }
+  // The lineage table only links parents it can resolve. Reject missing records before building it.
+  for (const item of byRef.values()) {
+    if (item.version > 1) {
+      const previous = noahCombinationGenomeRef(item.id, item.version - 1);
+      if (!byRef.has(previous)) throw new Error(`前の版が見つかりません: ${previous}`);
+    }
+    for (const parent of item.parents ?? []) {
+      const ref = noahCombinationGenomeRef(parent.id, parent.version);
+      if (!byRef.has(ref)) throw new Error(`親の版が見つかりません: ${ref}`);
+    }
+  }
+
+  const combination = eveRecordParents(draft, earlier);
+  const records = noahGenomesFromLineage(eveLineageTable([...earlier, combination]));
+  if (records.problems.length) throw new Error(records.problems.join('\n'));
+  const genome = records.combination(combination.id, combination.version);
+  if (!genome) throw new Error('子の遺伝子記録を作れませんでした。');
+  const problems = records.all().flatMap((record) =>
+    noahGenomeVerify(record, records.lookup).map(({ message }) => `${record.ref}: ${message}`));
+  if (problems.length) throw new Error(problems.join('\n'));
+
+  const { status, problems: combinationProblems } = eveCatalogEntry(combination);
+  return { combination, genome, structuralCheck: { status, problems: combinationProblems } };
+}
+
+try {
+  const [draftPath, ...earlierPaths] = process.argv.slice(2);
+  if (!draftPath) throw new Error('使い方: node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...]');
+  const result = buildDraft(readCombination(draftPath), [...eveCombinationFiles(), ...earlierPaths.map(readCombination)]);
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+} catch (error) {
+  process.stderr.write(error.message + '\n');
+  process.exitCode = 1;
+}
