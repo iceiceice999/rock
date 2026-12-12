@@ -226,7 +226,7 @@
 
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
-| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続（本番・実モデルの受入待ち） |
+| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続し、提供元・利用状況とモデル管理を選択メニューに表示（本番クラウドの実モデル受入待ち） |
 
 | 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
 

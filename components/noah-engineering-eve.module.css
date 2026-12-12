@@ -103,6 +103,42 @@
 .buildExamples button { border-radius: 999px; overflow-wrap: anywhere; }
 .buildUtilities { text-align: center; }
 .buildUtilities .toolbar { justify-content: center; }
-.buildModel { display: grid; gap: 5px; justify-items: start; margin: 16px 0; }
-.buildModel select { min-width: min(100%, 16rem); max-width: 100%; }
-.buildModel small { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
+.buildModel { display: grid; gap: 6px; justify-items: start; margin: 16px 0; }
+.buildModel > span { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
+.buildModel .modelTrigger { justify-content: space-between; gap: 16px; max-width: 100%; text-align: start; }
+.modelPanel {
+  width: min(22rem, calc(100vw - 24px));
+  max-height: min(35rem, calc(100dvh - 24px));
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--noah-theme-line, #e1d8ce);
+  border-radius: 14px;
+  background: var(--noah-theme-panel, #fff);
+  color: var(--noah-theme-text, #232129);
+  box-shadow: 0 10px 32px #20202424;
+}
+@supports (position-area: block-end span-inline-end) {
+  .modelPanel { inset: auto; margin: 6px 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline, --eve-model-center; }
+}
+@position-try --eve-model-center { position-area: none; inset: 0; margin: auto; }
+.modelGroup { border-block-start: 1px solid var(--noah-theme-line, #e1d8ce); margin-block-start: 5px; padding-block-start: 5px; }
+.modelProvider { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; padding: 3px 10px; font-size: .85rem; font-weight: 650; }
+.modelPanel small { font-size: .8rem; font-weight: 400; color: var(--noah-theme-muted, #6b625a); }
+.modelPanel .modelOption { width: 100%; justify-content: space-between; border: 0; border-radius: 7px; padding: 6px 10px; text-align: start; }
+.modelOption span { min-width: 0; }
+.modelOption small { display: block; }
+.modelPanel .modelOption:disabled { opacity: 1; color: var(--noah-theme-muted, #6b625a); }
+.modelPanel .modelOption:enabled:hover, .modelPanel .modelOption[aria-pressed='true'] { background: var(--noah-theme-raised, #f2f2f6); }
+.modelPanel .modelConnect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-start: 5px;
+  padding-inline: 10px;
+  border-block-start: 1px solid var(--noah-theme-line, #e1d8ce);
+  color: var(--noah-theme-link, #a44208);
+  text-decoration: none;
+}
+.modelPanel .modelConnect:hover { text-decoration: underline; }

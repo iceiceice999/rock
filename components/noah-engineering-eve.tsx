@@ -2,7 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, ArrowUp, Plus, Download, Mic, Square } from 'lucide-react';
+import { ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
@@ -30,27 +30,50 @@ const buildModelNames: Record<EveBuildModel, string> = {
 };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-function BuildModelPicker({ id, selected, localModels, disabled, onChange }: {
-  id: string; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; disabled: boolean;
+function BuildModelPicker({ id, selected, localModels, cloudReady, disabled, onChange }: {
+  id: string; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; cloudReady: boolean; disabled: boolean;
   onChange: (model?: EveBuildModel) => void;
 }) {
   const { t } = useNoahLocale();
-  return <label className={styles.buildModel} htmlFor={`eve-build-model-${id}`}>
-    <span>{t('ビルド用LLM')}</span>
-    <select id={`eve-build-model-${id}`} value={selected ?? ''} disabled={disabled} onChange={event => {
-      const value = event.target.value;
-      onChange(isEveCloudBuildModel(value) || isEveLocalBuildModel(value) ? value : undefined);
-    }}>
-      <option value="">{t('自動選択（おすすめ）')}</option>
-      <optgroup label={t('クラウド')}>
-        {eveCloudBuildModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
-      </optgroup>
-      {localModels.length > 0 && <optgroup label={t('このMac')}>
-        {localModels.map(model => <option key={model} value={model}>{buildModelNames[model]}</option>)}
-      </optgroup>}
-    </select>
-    <small>{t('自動選択では例題に通った最小のモデルでAgentの手順を作ります。')}</small>
-  </label>;
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menuId = 'eve-build-model-' + id;
+  const automatic = t('自動選択（おすすめ）');
+  function choose(model?: EveBuildModel) {
+    onChange(model);
+    panel.current?.hidePopover();
+    trigger.current?.focus();
+  }
+  function option(model: EveBuildModel | undefined, available: boolean, detail?: string) {
+    return <button key={model ?? 'automatic'} type="button" className={styles.modelOption}
+      aria-pressed={selected === model} disabled={disabled || !available} onClick={() => choose(model)}>
+      <span>{model ? buildModelNames[model] : automatic}{detail && <small>{detail}</small>}</span>
+      {selected === model && <Check size={17} aria-hidden="true" />}
+    </button>;
+  }
+  return <div className={styles.buildModel}>
+    <span id={menuId + '-label'}>{t('ビルド用LLM')}</span>
+    <button ref={trigger} type="button" id={menuId + '-trigger'} className={styles.modelTrigger}
+      aria-labelledby={menuId + '-label ' + menuId + '-choice'} popoverTarget={menuId} disabled={disabled}>
+      <span id={menuId + '-choice'}>{selected ? buildModelNames[selected] : automatic}</span>
+      <ChevronDown size={17} aria-hidden="true" />
+    </button>
+    <div ref={panel} id={menuId} popover="auto" className={styles.modelPanel}>
+      {option(undefined, true, t('例題に通った最小のモデルを使う'))}
+      <section className={styles.modelGroup} aria-labelledby={menuId + '-cloud'}>
+        <div className={styles.modelProvider} id={menuId + '-cloud'}>OpenAI <small>Cloudflare Workers AI</small></div>
+        {eveCloudBuildModels.map(model => option(model, cloudReady, cloudReady ? undefined : t('現在は利用できません')))}
+      </section>
+      <section className={styles.modelGroup} aria-labelledby={menuId + '-mac'}>
+        <div className={styles.modelProvider} id={menuId + '-mac'}>Qwen <small>{t('このMac')} · Ollama</small></div>
+        {eveLocalBuildModels.map(model => option(model, localModels.includes(model), localModels.includes(model) ? undefined : t('このMacで準備が必要')))}
+      </section>
+      <a className={styles.modelConnect} href="/noah/models" target="_blank" rel="noopener"
+        onClick={() => panel.current?.hidePopover()}>
+        <Plus size={18} aria-hidden="true" />{t('モデルをつなぐ')}
+      </a>
+    </div>
+  </div>;
 }
 
 const examples = ['会議メモから担当者別のタスクを作りたい', '毎朝ニュースを集めて短くまとめたい', '原稿の出典を整理して、記事の無料版を作りたい'];
@@ -73,19 +96,32 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const voiceGeneration = useRef(0);
   const question = useRef<HTMLTextAreaElement>(null);
   const [buildModels, setBuildModels] = useState<Record<string, EveBuildModel | undefined>>({});
-  const [localModels, setLocalModels] = useState<EveLocalBuildModel[]>([]);
+  const [localInventory, setLocalInventory] = useState<{ owner: string; models: EveLocalBuildModel[] }>();
   const ownerScope = chat?.owner;
+  const localModels = localInventory?.owner === ownerScope ? localInventory?.models ?? [] : [];
   useEffect(() => {
     if (!ownerScope || !isDeviceHost()) return;
-    const controller = new AbortController();
-    void fetch('/__noah/models', { cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]) }).then(async response => {
-      if (!response.ok) return;
-      const data = await response.json() as { ownerScope?: string; models?: { id: string; prepared: boolean; state: string }[] };
-      if (controller.signal.aborted || data.ownerScope !== ownerScope || !Array.isArray(data.models)) return;
-      setLocalModels(eveLocalBuildModels.filter(id => data.models?.some(model => model.id === id && model.prepared && model.state === 'ready')));
-    }).catch(() => { /* Cloud options remain available when the local model manager is unavailable. */ });
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    function refreshModels() {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void fetch('/__noah/models', { cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]) }).then(async response => {
+        if (!response.ok) throw Error('Model list unavailable');
+        const data = await response.json() as { ownerScope?: string; models?: { id: string; prepared: boolean; state: string }[] };
+        if (request.signal.aborted) return;
+        if (typeof data.ownerScope !== 'string' || data.ownerScope !== ownerScope || !Array.isArray(data.models)) { setLocalInventory(undefined); return; }
+        setLocalInventory({ owner: data.ownerScope, models: eveLocalBuildModels.filter(id => data.models?.some(model => model.id === id && model.prepared && model.state === 'ready')) });
+      }).catch(() => { if (!request.signal.aborted) setLocalInventory(undefined); });
+    }
+    refreshModels();
+    window.addEventListener('focus', refreshModels);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('focus', refreshModels);
+    };
   }, [ownerScope]);
+
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
   const editedWhileOpening = useRef(false);
@@ -427,7 +463,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
-          <BuildModelPicker id={message.id} selected={buildModels[message.id]} localModels={localModels}
+          <BuildModelPicker id={message.id} selected={buildModels[message.id]} localModels={localModels} cloudReady={ready}
             disabled={busy || !!storageError} onChange={model => setBuildModels(current => ({ ...current, [message.id]: model }))} />
           <button type="button" className={styles.primary} disabled={busy || !!storageError}
             onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>

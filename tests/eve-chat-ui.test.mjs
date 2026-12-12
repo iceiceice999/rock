@@ -167,9 +167,13 @@ void test('build home opens with the wish composer and examples, then returns to
   await page.submit(page.find('form')[0]);
   await page.flush();
   assert.equal(page.find('h1', 'what do u want？').length, 0);
-  const picker = page.find('select').find(node => node.props.id?.startsWith('eve-build-model-'));
-  assert.equal(picker.props.value, '');
-  await page.change(picker, '@cf/openai/gpt-oss-120b');
+  const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
+  assert.ok(picker);
+  assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], true);
+  assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
+  assert.equal(page.find('a', 'モデルをつなぐ')[0].props.href, '/noah/models');
+  await page.click('GPT-OSS 120B');
+  assert.equal(page.find('button', 'GPT-OSS 120B').find(node => 'aria-pressed' in node.props).props['aria-pressed'], true);
   await page.click('この設計で自分用Agentを作る');
   const build = ui.calls.find(call => call.url === '/api/noah/personal-agents');
   assert.equal(build.body.buildModel, '@cf/openai/gpt-oss-120b');
