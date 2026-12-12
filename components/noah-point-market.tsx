@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { POINT_MARKET_FIRST_COMPLETIONS, POINT_MARKET_MONTHLY_COMPLETIONS, POINT_MARKET_POSITION_LIMIT, pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
 import styles from './noah-akira-money.module.css';
@@ -93,39 +93,61 @@ function ProbabilityChart({ history = [], empty = '最初の取引から確率�
   </figure>;
 }
 
+function MarketSetupBody() {
+  return <div className={marketStyles.layout}>
+    <div className={marketStyles.data}>
+      <h3>対象月にこのAgentで仕事を完了する利用者が{POINT_MARKET_MONTHLY_COMPLETIONS}人以上になる？</h3>
+      <ProbabilityChart empty="市場が開くと確率が表示されます。" />
+    </div>
+    <aside className={marketStyles.ticket} aria-label="市場の準備状況">
+      <h3>市場の準備中</h3>
+      <ol><li>Noahで使える接続先を公開</li><li>最初の利用者が仕事を完了</li></ol>
+    </aside>
+  </div>;
+}
+
 export function NoahPointMarketSetup() {
   return <section className={marketStyles.market} aria-label="無料ポイントの予測市場">
     <h2>無料ポイントの予測市場</h2>
-    <div className={marketStyles.layout}>
-      <div className={marketStyles.data}>
-        <h3>対象月にこのAgentで仕事を完了する利用者が{POINT_MARKET_MONTHLY_COMPLETIONS}人以上になる？</h3>
-        <ProbabilityChart empty="市場が開くと確率が表示されます。" />
-      </div>
-      <aside className={marketStyles.ticket} aria-label="市場の準備状況">
-        <h3>市場の準備中</h3>
-        <ol><li>Noahで使える接続先を公開</li><li>最初の利用者が仕事を完了</li></ol>
-      </aside>
-    </div>
+    <MarketSetupBody />
     <MarketRules />
   </section>;
 }
 
-export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
+async function readMarket(endpoint: string, signal?: AbortSignal): Promise<View> {
+  const response = await fetch(endpoint, { cache: 'no-store', signal });
+  const body = await response.json();
+  if (response.status === 404 && body?.error === 'not_listed') {
+    return { markets: [], ownerScope: null, availableMilli: null, canTrade: false };
+  }
+  if (!response.ok || !Array.isArray(body?.markets)) throw new Error('market');
+  return body as View;
+}
+
+export default function NoahPointMarket({ agentRef, inline = false }: { agentRef: string; inline?: boolean }) {
   const endpoint = `/api/noah/point-market?agentRef=${encodeURIComponent(agentRef)}`;
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<View | null>(null);
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(inline);
   const [month, setMonth] = useState<string | null>(null);
   const [side, setSide] = useState<Side>('yes');
   const [action, setAction] = useState<'buy' | 'sell'>('buy');
   const [units, setUnits] = useState(1);
   const [retry, setRetry] = useState<{ id: string; month: string; side: Side; quantity: number; revision: number; costMilli: number } | null>(null);
 
+  useEffect(() => {
+    if (!inline) return;
+    const controller = new AbortController();
+    void readMarket(endpoint, controller.signal).then(
+      (result) => { if (!controller.signal.aborted) setView(result); },
+      () => { if (!controller.signal.aborted) setNotice('市場を読み込めませんでした。'); },
+    ).finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [endpoint, inline]);
+
   async function load() {
-    const result = await fetch(endpoint, { cache: 'no-store' });
-    if (!result.ok) throw new Error('market');
-    setView((await result.json()) as View);
+    setView(await readMarket(endpoint));
   }
 
   async function refresh() {
@@ -162,13 +184,7 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
     finally { setBusy(false); }
   }
 
-  return <details className={marketStyles.market} onToggle={(event) => {
-    const open = event.currentTarget.open;
-    setExpanded(open);
-    if (open && !view && !busy) void refresh();
-  }}>
-    <summary className={marketStyles.heading}>無料ポイントの予測市場</summary>
-    {expanded && <>
+  const content = <>
       {view && view.markets.length > 1 && <label className={marketStyles.field}>対象月
         <select disabled={busy || !!retry} value={displayed?.month ?? ''} onChange={(event) => setMonth(event.target.value)}>
           {view.markets.map(({ month }) => <option key={month} value={month}>{month}</option>)}
@@ -218,12 +234,25 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
             onClick={() => void trade()}>{retry ? '同じ注文の結果を確認' : action === 'sell' ? '売却を確定' : '購入を確定'}</button>}
           {notice && <output className={styles.alert}>{notice}</output>}
         </aside>
-      </div> : <div className={marketStyles.data}>
+      </div> : view ? <MarketSetupBody /> : <div className={marketStyles.data}>
         <output>{busy ? '市場を読み込み中…' : notice || 'このAgentで売買できる市場はまだありません。'}</output>
         <ProbabilityChart empty="市場が開くと確率が表示されます。" />
       </div>}
       <MarketRules />
       <button type="button" className={styles.secondary} disabled={busy || !!retry} onClick={() => void refresh()}>更新</button>
-    </>}
+  </>;
+
+  if (inline) return <section className={marketStyles.market} aria-label="無料ポイントの予測市場">
+    <h2>無料ポイントの予測市場</h2>
+    {content}
+  </section>;
+
+  return <details className={marketStyles.market} onToggle={(event) => {
+    const open = event.currentTarget.open;
+    setExpanded(open);
+    if (open && !view && !busy) void refresh();
+  }}>
+    <summary className={marketStyles.heading}>無料ポイントの予測市場</summary>
+    {expanded && content}
   </details>;
 }

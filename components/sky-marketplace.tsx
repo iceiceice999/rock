@@ -47,6 +47,8 @@ import { noahReleaseCoverUrl } from '@/lib/noah-cover';
 import styles from '@/components/sky-marketplace.module.css';
 import NoahReleaseDownloads from './noah-release-downloads';
 import NoahGuidedDetail from './noah-guided-detail';
+import NoahAgentMarketChart from './noah-agent-market-chart';
+import NoahPointMarket from './noah-point-market';
 import NoahLoading from './noah-loading';
 import detailStyles from './noah-project-detail.module.css';
 import { CommerceNavigation, MarketplacePurchase, commerceAmount, usePublicCommerceOffers } from '@/components/sky-commerce';
@@ -253,11 +255,15 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
     if (initialPackageState === 'pending') return <NoahLoading label="利用条件を確認しています…" variant="page" />;
     if (activeSelection) {
       const { manifest, packageKey, manifestSha256 } = activeSelection;
+      // The hosted purchase-test Agent predates the Agent tags used by published packages.
+      const hasMarketDetail = manifest.id === 'dev.noah-akira.agent' || isNoahAgentPackage(manifest);
       return <NoahGuidedDetail
         id={manifest.id}
         name={manifest.name}
         provider={manifest.developer.displayName}
         summary={manifest.summary}
+        chart={hasMarketDetail && <NoahAgentMarketChart key={manifest.id} agentRef={manifest.id} />}
+        marketActions={hasMarketDetail && <NoahPointMarket key={manifest.id} agentRef={manifest.id} inline />}
         actionNote="料金・利用条件と、この端末で使えるかを確認できます。"
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
