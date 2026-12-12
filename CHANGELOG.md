@@ -1,3 +1,6 @@
+## 2026-12-13
+- 音声メモ（mii で犯人の位置を見つける仕組み〔検討中〕・製品の裏を見せる管理者画面・遊びながら論文からデータを集める・分野ごとの予算）を整理した下書き `docs/noah/drafts/mii-police-location-and-visual-collection-20261213.md` を足し、`docs/noah/README.md` に1行書いた（PR は本文の末尾）。決定ではない。本人への質問13件は未回答。
+
 ## 2026-12-12
 - Noahの[相棒キャラクターの下書き](docs/noah/drafts/favorite-character-agent-20261211.md#2026-12-12-の調査結果)に、他社IPの利用方法ごとの許諾範囲と作品別の公式窓口を追記（mainへ直接反映）。
 - miiのESP32-S3内蔵温度センサーからMacへ実測を取り込み、Eveでの保存とNoahでの同一Job再開・取消をローカルD1で受入（mainへ直接反映）。
