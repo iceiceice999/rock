@@ -1,0 +1,45 @@
+.panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--noah-theme-line, var(--os-line, #ddd));
+  border-radius: 16px;
+  background: var(--noah-theme-panel, var(--os-surface, #fff));
+  color: var(--noah-theme-text, var(--os-text, #202024));
+}
+.header { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 4px; }
+.header h2 { margin: 0; font-size: 1.125rem; }
+.note, .estimate { margin: 0; color: var(--noah-theme-muted, var(--os-muted, #64646e)); font-size: .875rem; }
+.estimate strong { color: var(--noah-theme-text, var(--os-text, #202024)); font-variant-numeric: tabular-nums; }
+.bars { display: flex; gap: 3px; list-style: none; margin: 0; padding: 0; }
+.bars li { flex: 1 1 0; min-width: 0; text-align: center; font-size: .6875rem; white-space: nowrap; }
+.track { position: relative; height: 80px; }
+.track::before { position: absolute; inset: 50% 0 auto; height: 1px; background: var(--noah-theme-line, var(--os-line, #ddd)); content: ''; }
+.track span { position: absolute; inset: auto 12% 50%; background: var(--noah-theme-accent, #2f6b4f); border-radius: 3px 3px 0 0; }
+.track span[data-negative] { inset: 50% 12% auto; border-radius: 0 0 3px 3px; opacity: .65; }
+.values summary { min-height: 44px; align-content: center; font-size: .875rem; cursor: pointer; }
+.values dl { margin: 0; font-variant-numeric: tabular-nums; }
+.values dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.values dd { margin: 0; }
+.events { margin: 0; padding-inline-start: 1.25em; font-size: .875rem; }
+.mark { position: absolute; left: calc(50% - 3px); top: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.probability { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.probability figcaption { font-size: .875rem; }
+.probability ol { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.probability li { flex: 1 1 0; min-width: 0; }
+.probabilityTrack {
+  display: flex;
+  height: 58px;
+  align-items: end;
+  background: var(--noah-theme-line, var(--os-line, #ddd));
+  border-radius: 3px 3px 0 0;
+}
+.probabilityTrack span {
+  width: 100%;
+  border-radius: inherit;
+  background: var(--noah-theme-accent, #2f6b4f);
+}
+.probability time { display: none; font-size: .6875rem; }
+.probability li:first-child time, .probability li:last-child time { display: block; white-space: nowrap; }
+.probability li:last-child time { text-align: end; }

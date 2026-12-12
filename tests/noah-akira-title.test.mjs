@@ -247,6 +247,29 @@ function richHistory(f, agent = RICH) {
   for (const month of months) for (let i = 0; i < 10; i += 1) paid(f, { agent, payer: `fan-${i}`, month, amount: 15_000 });
 }
 
+void test('the public detail chart exposes only aggregate income, three estimates and published version dates', async (t) => {
+  const f = marketFixture(t);
+  richHistory(f);
+  const first = Date.UTC(2025, 11, 1);
+  const update = Date.UTC(2026, 10, 1);
+  f.sql.exec('CREATE TABLE sky_tool_packages (tool_id TEXT, status TEXT, published_at INTEGER)');
+  const publish = f.sql.prepare('INSERT INTO sky_tool_packages VALUES (?, ?, ?)');
+  publish.run(RICH, 'published_declared', first);
+  publish.run(RICH, 'verified', update);
+  publish.run(RICH, 'submitted', update + 1);
+  const chart = await f.call(null, 'GET', `?marketChart=${RICH}`);
+  assert.equal(chart.status, 200);
+  assert.deepEqual(Object.keys(chart.body).sort(), ['estimate', 'months', 'test', 'transferDates', 'versionDates']);
+  assert.equal(chart.body.months.length, 12);
+  assert.deepEqual(chart.body.months.at(-1), { month: '2026-11', amount: 150000 });
+  assert.deepEqual(chart.body.versionDates, [update]);
+  assert.deepEqual(chart.body.transferDates, []);
+  assert.deepEqual(Object.keys(chart.body.estimate).sort(), ['high', 'low', 'mid']);
+  assert.equal(chart.body.test, true);
+  const hidden = marketFixture(t, { facts: { ...FACTS_OK, onShelf: false } });
+  assert.equal((await hidden.call(null, 'GET', `?marketChart=${RICH}`)).status, 404);
+});
+
 const HANDOVER = { work: '毎週、答えの見本を見直した。月に 2 時間。', keys: '外の鍵は無い。', weak: '英語の質問に弱い。', reason: '' };
 
 void test('market closed: list and want are 404, the box is 404, and title.offer works without the conditions (task 217 unchanged)', async (t) => {

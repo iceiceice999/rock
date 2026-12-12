@@ -8,6 +8,7 @@ import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import NoahGuidedDetail from './noah-guided-detail';
 import NoahTrainingPlugin from './noah-training-plugin';
 import NoahReadyDetail from './noah-ready-detail';
+import NoahAgentMarketChart from './noah-agent-market-chart';
 import NoahLoading from './noah-loading';
 import NoahCloudAgent from './noah-cloud-agent';
 import NoahProviderRunner from './noah-provider-runner';
@@ -146,6 +147,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   </section>;
   return <NoahGuidedDetail id={id} name={card.pinVideo?.gif ? card.name : card.pin?.title ?? card.name} provider={card.provider} summary={translated ?? card.summary} pin={card.pin}
     assignedVideo={assignedVideo}
+    chart={<NoahAgentMarketChart />}
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}

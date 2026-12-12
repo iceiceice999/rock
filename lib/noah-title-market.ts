@@ -3,7 +3,7 @@
  *
  * - 代金は、買い手が売り手へ、銀行振込で直接払う。Noah は代金を預からない（R22）。この file は、お金を動かさない。
  * - 口座の番号を受ける入力を作らない（R19）。申し出た人の ID を、持ち主に返さない（task 217 の決まり）。
- * - 試算の評価額・利回り・元を取る月数・見込みを、一般の返事と紙に入れない。評価額の中の数は、売れる条件の判定の中だけで使う。
+ * - 公開チャートの試算では下・中・上の額と根拠だけを返す。売買の紙と一覧では試算を省く。
  * - Agent の外の記録（棚・遺伝子の記録・外の入金の証憑・会社が回す Agent か）は、入口の依存（agentFacts）から読む。無い時は、全部「満たさない」と読む（安全な側）。
  *
  * 関係者を見分ける印（2026-12-11、作業票 272 §6.1）:
@@ -20,7 +20,7 @@ import type { NoahAkiraStore } from './noah-akira-store.ts';
 import { AKIRA_TITLE_TERMS, type NoahAkiraTitle } from './noah-akira-title.ts';
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
-import { noahTitleIncome, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
+import { noahTitleIncome, noahTitleValuation, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
 import { isNoahPartyMarksTableMissing, noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
 
 /** 売り場が使う表（下書き docs/contracts/noah-akira-v1.sql の 10・11）。無い時は、売り場は閉じる。 */
@@ -202,9 +202,9 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     return set;
   }
 
-  async function income(agentRef: string, until = now()) {
+  async function income(agentRef: string, until = now(), knownFacts?: NoahAgentFacts) {
     const owner = await store.titleOwner(agentRef);
-    const facts = await agentFacts(agentRef);
+    const facts = knownFacts ?? await agentFacts(agentRef);
     const result = noahTitleIncome(await lines(agentRef, owner), await related(agentRef, owner, facts), until);
     return { owner, facts, income: result };
   }
@@ -425,6 +425,36 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     return { agentRef, state: check.ok ? 'ready' as const : 'below' as const, mine, checks: check.checks as NoahTitleCheck[], wants };
   }
 
+  async function chart(agentRefInput: unknown) {
+    const agentRef = ref(agentRefInput);
+    const facts = await agentFacts(agentRef);
+    if (!facts.onShelf) return null;
+    const at = now();
+    const [{ income: made }, versions, transfers] = await Promise.all([
+      income(agentRef, at, facts),
+      all<{ at: number }>(`SELECT published_at AS at FROM sky_tool_packages
+        WHERE tool_id=? AND status IN ('published_declared','verified') AND published_at IS NOT NULL
+        AND published_at > (SELECT MIN(published_at) FROM sky_tool_packages
+          WHERE tool_id=? AND status IN ('published_declared','verified') AND published_at IS NOT NULL)
+        ORDER BY published_at DESC LIMIT 12`, agentRef, agentRef),
+      all<{ at: number }>(`SELECT closed_at AS at FROM noah_akira_trades
+        WHERE realm=? AND agent_ref=? AND state='done' AND closed_at IS NOT NULL
+        ORDER BY closed_at DESC LIMIT 12`, realm, agentRef),
+    ]);
+    // 公開チャートに出す数字は設計書 9.2 の範囲に絞る。
+    const valuation = facts.inside ? noahTitleValuation(made, null) : null;
+    const estimate = valuation?.ok ? { low: valuation.lowYen, mid: valuation.midYen, high: valuation.highYen } : null;
+    const [year, month] = akiraMonthOf(at).split('-');
+    const from = `${Number(year) - 1}-${month}`;
+    return {
+      months: made.months.filter((row) => row.month >= from).map((row) => ({ month: row.month, amount: row.titleYen })),
+      estimate,
+      versionDates: versions.map((row) => row.at),
+      transferDates: transfers.map((row) => row.at),
+      test: realm === 'test',
+    };
+  }
+
   /** 売り物の一覧（設計書の 7.3。作業票 222 の 2.7）。並べ方は 3 つ。運営のおすすめは作らない。 */
   async function market(sort: unknown) {
     const order = sort === 'tenure' || sort === 'price' ? sort : 'new';
@@ -501,7 +531,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
     ready, income: (agentRef: string, until?: number) => income(ref(agentRef), until).then((value) => value.income as NoahTitleIncome),
     eligible: (agentRef: unknown) => eligible(ref(agentRef)), sheet, close: (agentRef: string, reason: string) => close(akiraAgentRef(agentRef), reason),
     list, unlist, buy, want, wantCancel, wantAccept: (owner: string, input: { want: unknown; depositMinor?: unknown }) => wantDecide(owner, input, true),
-    wantDecline: (owner: string, input: { want: unknown }) => wantDecide(owner, input, false), box, market, watch,
+    wantDecline: (owner: string, input: { want: unknown }) => wantDecide(owner, input, false), box, chart, market, watch,
   };
 }
 

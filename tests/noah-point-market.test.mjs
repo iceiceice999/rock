@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { akiraFixture } from './fixtures/noah/akira.mjs';
 import { createNoahPointMarketApi } from '../lib/noah-point-market-api.ts';
-import { pointMarketQuote } from '../lib/noah-point-market.ts';
+import { pointMarketProbability, pointMarketQuote } from '../lib/noah-point-market.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 
 const agent = 'agent.one';
@@ -58,6 +58,7 @@ void test('points buy and sell, stale quotes fail, retries are idempotent and se
   const start = await s.call('fan');
   assert.equal(start.status,200);
   const opening = start.body.markets[0];
+  assert.deepEqual(opening.history, []);
   const buy = order(opening,1,10);
   assert.equal((await s.call('fan',buy)).status,200);
   assert.equal((await s.call('fan',buy)).status,200);
@@ -65,10 +66,15 @@ void test('points buy and sell, stale quotes fail, retries are idempotent and se
   const held = (await s.call('fan')).body;
   assert.equal(held.markets[0].heldYes,10);
   assert.equal((await s.call('fan',order(held.markets[0],3,-11))).status,409);
+  s.advance(Date.UTC(2026,11,12,15)); // 次の日（JST）
   const sell = order(held.markets[0],4,-3);
   assert.equal((await s.call('fan',sell)).status,200);
   const before = (await s.call('fan')).body;
   assert.equal(before.markets[0].heldYes,7);
+  assert.deepEqual((await s.call(null)).body.markets[0].history, [
+    { day: '2026-12-12', probability: pointMarketProbability(10, 0) },
+    { day: '2026-12-13', probability: pointMarketProbability(7, 0) },
+  ]);
   s.giveEvidence(Date.UTC(2027,0,20),'resolution');
   s.advance(Date.UTC(2027,1,4));
   const settled = (await s.call('fan')).body;

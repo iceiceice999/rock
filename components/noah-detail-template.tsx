@@ -53,7 +53,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, chart, marketActions,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -65,6 +65,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   breadcrumb?: ReactNode; media?: ReactNode; documentation?: ReactNode; guide?: ReactNode; usageCases?: readonly NoahUsageCase[]; listingInfo?: ReactNode;
   /** 「接続」などの主な操作を押すと何が起きるかの 1 行。名前の行のすぐ下に出す（2026-11-28）。 */
   actionNote?: ReactNode;
+  chart?: ReactNode; marketActions?: ReactNode;
   /** 料金・道具の数・利用の数などの札。操作のすぐ下に出す（大手のストアの並び。2026-11-28）。 */
   facts?: ReactNode;
   /** 見ただけでやる事がわかる節（こんな事を頼めます・使い方・安全のために）。依頼の欄の下、詳しい情報の上に出す。 */
@@ -96,6 +97,10 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   }}>{t('利用条件を見る')}</button>;
   return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
+    {(chart || marketActions) && <div className={`${styles.page} ${styles.compactPage}`}>
+      {chart}
+      {marketActions}
+    </div>}
     {coverShown && <section className={styles.screen} aria-label={film ? t('予告編') : name} data-noah-assigned-detail={assignedVideo && !film ? '' : undefined}
       data-noah-media-detail={media ? '' : undefined}>
       {media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture

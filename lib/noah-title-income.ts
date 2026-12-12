@@ -144,12 +144,16 @@ export function noahTitleIncome(lines: readonly NoahTitleLine[], related: Readon
  */
 export function noahTitleValue(income: NoahTitleIncome, ownerMinutesPerMonth: number | null): { midYen: number | null; tenureMonths: number } {
   if (!income.months.length) return { midYen: null, tenureMonths: 0 };
+  const valuation = noahTitleValuation(income, ownerMinutesPerMonth);
+  return { midYen: valuation.ok ? valuation.midYen : null, tenureMonths: valuation.tenureMonths };
+}
+
+export function noahTitleValuation(income: NoahTitleIncome, ownerMinutesPerMonth: number | null) {
   const excludedRelatedYen = income.months.slice(-12).reduce((total, month) => total + month.relatedYen, 0);
-  const valuation = noahValuation({
+  return noahValuation({
     monthlyNetYen: income.months.map((month) => month.titleYen - month.upkeepYen),
     topBuyerShare: income.topBuyerShare,
     ownerMinutesPerMonth,
     excludedRelatedYen,
   });
-  return { midYen: valuation.ok ? valuation.midYen : null, tenureMonths: valuation.tenureMonths };
 }

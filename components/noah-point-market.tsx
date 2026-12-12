@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { pointMarketProbability, pointMarketQuote } from '@/lib/noah-point-market';
 import styles from './noah-akira-money.module.css';
+import chartStyles from './noah-agent-market-chart.module.css';
 
 type Market = { month: string; closesAt: number; resolvesAt: number; outcome: 'yes' | 'no' | 'void' | null;
-  open: boolean; yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number };
+  open: boolean; yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number;
+  history?: { day: string; probability: number }[] };
 type View = { ownerScope: string | null; availableMilli: number | null; canTrade: boolean; markets: Market[] };
 type Side = 'yes' | 'no';
 const points = new Intl.NumberFormat('ja', { maximumFractionDigits: 3 });
@@ -69,6 +71,17 @@ export default function NoahPointMarket({ agentRef }: { agentRef: string }) {
       {view?.markets.map((item) => <section className={styles.statement} key={item.month}>
         <h3>{item.month}にこのAgentで仕事を完了する利用者が{item.threshold}人以上になる？</h3>
         <p>はい {Math.round(100 * pointMarketProbability(item.yes, item.no))}%</p>
+        {item.history && item.history.length > 0 && <figure className={chartStyles.probability}>
+          <figcaption>「はい」の日別確率</figcaption>
+          <ol aria-label="取引があった日ごとの確率">
+            {item.history.map(({ day, probability }) => <li key={day} aria-label={`${day} ${Math.round(100 * probability)}%`}>
+              <div className={chartStyles.probabilityTrack} aria-hidden="true" title={`${day} ${Math.round(100 * probability)}%`}>
+                <span style={{ height: `${100 * probability}%` }} />
+              </div>
+              <time dateTime={day}>{Number(day.slice(8))}日</time>
+            </li>)}
+          </ol>
+        </figure>}
         <p>締め切り {time.format(item.closesAt)} · 答え合わせ {time.format(item.resolvesAt)}</p>
         <p>保有数　はい {item.heldYes} ／ いいえ {item.heldNo}</p>
         <p>{item.outcome === 'void' ? '無効・精算済み' : item.outcome ? `結果 ${item.outcome === 'yes' ? 'はい' : 'いいえ'}・精算済み` : item.open ? '受付中' : '答え合わせを待っています'}</p>

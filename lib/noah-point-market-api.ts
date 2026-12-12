@@ -1,7 +1,7 @@
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { pointMarketQuote } from './noah-point-market.ts';
+import { pointMarketProbability, pointMarketQuote } from './noah-point-market.ts';
 
 const MIN_PEOPLE = 20;
 const GRANT_MILLI = 1_000_000;
@@ -70,6 +70,21 @@ export function createNoahPointMarketApi(deps: {
       FROM noah_point_orders WHERE agent_ref=? AND month=?`, agent, month)).first<Position>();
   }
 
+  async function probabilityHistory(market: Market) {
+    const rows = (await sql(`SELECT date(placed_at / 1000, 'unixepoch', '+9 hours') AS day,
+      SUM(CASE WHEN side='yes' THEN quantity ELSE 0 END) AS yes,
+      SUM(CASE WHEN side='no' THEN quantity ELSE 0 END) AS no
+      FROM noah_point_orders WHERE agent_ref=? AND month=?
+      GROUP BY day ORDER BY day`, market.agent_ref, market.month).all<{ day: string; yes: number; no: number }>()).results;
+    let yes = 0;
+    let no = 0;
+    return rows.map((row) => {
+      yes += row.yes;
+      no += row.no;
+      return { day: row.day, probability: pointMarketProbability(yes, no) };
+    });
+  }
+
   const related = `SELECT 1 FROM noah_intake_families WHERE id=? AND claimed_by=?
     UNION ALL SELECT 1 FROM sky_tool_packages WHERE tool_id=? AND user_id=?
     UNION ALL SELECT 1 FROM noah_akira_titles AS t WHERE t.agent_ref=? AND t.owner_id=?
@@ -124,11 +139,12 @@ export function createNoahPointMarketApi(deps: {
         const conflict = identity ? await sql(related, ...relatedArgs(agent, identity.owner)).first() : null;
         return respond({ ownerScope: scope, canTrade: !!identity && !conflict, availableMilli: scope ? available ?? GRANT_MILLI : null,
           markets: await Promise.all(markets.map(async (market) => {
-            const totals = await positions(agent, market.month);
-            const held = scope ? await positions(agent, market.month, scope) : null;
+            const [totals, held, history] = await Promise.all([
+              positions(agent, market.month), scope ? positions(agent, market.month, scope) : null, probabilityHistory(market),
+            ]);
             return { month: market.month, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
               open: !market.outcome && at < market.closes_at, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
-              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE };
+              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE, history };
           })),
         });
       }
