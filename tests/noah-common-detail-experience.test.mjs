@@ -6,10 +6,14 @@ const source = (name) => readFileSync(new URL(`../components/${name}`, import.me
 
 void test('detail pages place the guide above details and listing information after reviews', () => {
   const template = source('noah-detail-template.tsx');
+  // task 276: 掲載中の Agent は、予測市場の並び（if (market) の枝。components/noah-market-detail.tsx）。
+  // 今までの並び（掲載していない Agent など）は、その枝の後ろの return の中で確かめる。
+  const classic = template.indexOf('\n  return <main', template.indexOf('if (market) return'));
+  assert.ok(classic > 0, '今までの並びの return');
   const guide = template.indexOf('<NoahUsageGuide');
-  const details = template.indexOf('<section className={styles.overview}');
-  const reviews = template.indexOf('<DetailFeedback');
-  const listing = template.indexOf('{listingInfo}');
+  const details = template.indexOf('<section className={styles.overview}', classic);
+  const reviews = template.indexOf('<DetailFeedback', classic);
+  const listing = template.indexOf('{listingInfo}', classic);
   assert.ok(guide >= 0 && guide < details && details < reviews && reviews < listing);
   assert.doesNotMatch(template, /relatedRail|<aside/);
   assert.doesNotMatch(source('noah-pin-extras.tsx'), /pins\?related/);

@@ -1,10 +1,10 @@
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { pointMarketQuote } from './noah-point-market.ts';
+import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
 
-const MIN_PEOPLE = 20;
-const GRANT_MILLI = 1_000_000;
+const MIN_PEOPLE = POINT_MARKET_MIN_PEOPLE;
+const GRANT_MILLI = POINT_MARKET_GRANT_MILLI;
 const CLOSE_BUFFER = 86_400_000;
 const DAY = 86_400_000;
 
@@ -12,6 +12,10 @@ type Identity = { owner: string; order: string };
 type Market = { agent_ref: string; month: string; opens_at: number; closes_at: number; resolves_at: number; outcome: 'yes' | 'no' | 'void' | null };
 type Position = { yes: number; no: number; revision: number };
 type Trade = { id: string; month: string; side: 'yes' | 'no'; quantity: number; revision: number; costMilli: number };
+type OrderLine = { owner_scope: string; side: 'yes' | 'no'; quantity: number; cost_milli: number; placed_at: number };
+type RelatedRow = { agentRef: string; name: string | null; yes: number; no: number };
+const ACTIVITY = 20;
+const RELATED = 3;
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' };
 function respond(body: object, status = 200) { return Response.json(body, { status, headers }); }
@@ -95,6 +99,27 @@ export function createNoahPointMarketApi(deps: {
     return sql('SELECT * FROM noah_point_markets WHERE agent_ref=? AND month=?', agent, month).first<Market>();
   }
 
+  /**
+   * 受付中の市場がある、ほかの掲載 Agent（task 276 の 5.1）。注文の多い順、同じなら agent_ref の順に 3 件まで。
+   * 名前は、詳細と同じく、系列の代表の候補の名前（lib/noah-intake-store.ts の ROW と同じ結び方）。読めない時は agentRef。
+   */
+  async function relatedMarkets(agent: string, at: number) {
+    try {
+      const rows = (await sql(`SELECT m.agent_ref AS agentRef, c.name AS name,
+          COALESCE(SUM(CASE WHEN o.side='yes' THEN o.quantity ELSE 0 END),0) AS yes,
+          COALESCE(SUM(CASE WHEN o.side='no' THEN o.quantity ELSE 0 END),0) AS no
+        FROM noah_point_markets m
+        JOIN noah_intake_families f ON f.id=m.agent_ref AND f.listed=1 AND f.hidden_at IS NULL AND f.withdrawn_at IS NULL
+        LEFT JOIN noah_intake_candidates c ON c.id=f.representative_id
+        LEFT JOIN noah_point_orders o ON o.agent_ref=m.agent_ref AND o.month=m.month
+        WHERE m.agent_ref<>? AND m.outcome IS NULL AND m.closes_at>?
+        GROUP BY m.agent_ref, m.month ORDER BY COUNT(o.id) DESC, m.agent_ref LIMIT 12`, agent, at).all<RelatedRow>()).results;
+      const seen = new Set<string>();
+      return rows.filter((row) => !seen.has(row.agentRef) && !!seen.add(row.agentRef)).slice(0, RELATED)
+        .map((row) => ({ agentRef: row.agentRef, name: row.name || row.agentRef, yes: row.yes, no: row.no }));
+    } catch { return []; }
+  }
+
   function parseTrade(value: unknown): Trade | null {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const o = value as Trade;
@@ -118,7 +143,7 @@ export function createNoahPointMarketApi(deps: {
       if (request.method === 'GET') {
         await settle(agent, at, scope);
         await openMarket(agent, at);
-        const markets = (await sql(`SELECT * FROM noah_point_markets WHERE agent_ref=? ORDER BY month DESC LIMIT 3`, agent).all<Market>()).results;
+        const markets = (await sql(`SELECT * FROM noah_point_markets WHERE agent_ref=? ORDER BY month DESC LIMIT 12`, agent).all<Market>()).results;
         const account = scope ? await sql('SELECT grant_milli FROM noah_point_accounts WHERE owner_scope=?', scope).first() : null;
         const available = scope && account ? (await sql(balance, scope, scope).first<{ available: number }>())?.available : null;
         const conflict = identity ? await sql(related, ...relatedArgs(agent, identity.owner)).first() : null;
@@ -126,10 +151,20 @@ export function createNoahPointMarketApi(deps: {
           markets: await Promise.all(markets.map(async (market) => {
             const totals = await positions(agent, market.month);
             const held = scope ? await positions(agent, market.month, scope) : null;
+            // 読むだけの項目（task 276 の 5.1）。持ち主の印と注文の ID は、返事に入れない。
+            const lines = (await sql(`SELECT owner_scope,side,quantity,cost_milli,placed_at FROM noah_point_orders
+              WHERE agent_ref=? AND month=? ORDER BY placed_at, rowid`, agent, market.month).all<OrderLine>()).results;
+            const flow = lines.map((line) => ({ side: line.side, quantity: line.quantity, placedAt: line.placed_at }));
             return { month: market.month, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
               open: !market.outcome && at < market.closes_at, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
-              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE };
+              heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE,
+              opensAt: market.opens_at, orders: lines.length,
+              volumeMilli: lines.reduce((sum, line) => sum + Math.abs(line.cost_milli), 0),
+              history: pointMarketHistory(market.opens_at, flow, Math.min(at, market.closes_at)),
+              holders: pointMarketHolders(lines.map((line) => ({ ...line, placedAt: line.placed_at, owner: line.owner_scope }))),
+              activity: lines.slice(-ACTIVITY).reverse().map((line) => ({ side: line.side, quantity: line.quantity, costMilli: line.cost_milli, placedAt: line.placed_at })) };
           })),
+          related: await relatedMarkets(agent, at),
         });
       }
       if (request.method !== 'POST') return respond({ error: 'method' }, 405);

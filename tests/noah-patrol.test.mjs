@@ -405,7 +405,8 @@ void test('the screen: a connection the cleanup cut shows its reason and 接続 
   await page.flush();
   assert.match(page.text(), /つなぐ途中で止まりました。もう一度試してください。/);
   // 「保存」（ボードへ。task 115）は、接続の状態にかかわらず出る。
-  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['接続', '共有', 'URLをコピー', '保存']);
+  // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。題名の絵のボタン 2 つ・ルールと口コミのタブが前に、帯の「取引」と「接続」が一番下に。
+  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['', '', 'ルール', '市場コンテキスト', 'さらに表示', '口コミ・評価', 'トップホルダー', 'ポジション', 'アクティビティ', '共有', 'URLをコピー', '保存', '取引', '接続']);
   // もう一度押すと、新しい操作として、つながる。
   w.f.advance(7_000);
   await page.click('接続');

@@ -33,6 +33,11 @@ const posts = (ui) => ui.calls.filter((call) => call.method === 'POST');
 const cards = (page) => page.find('article').filter((card) => page.nodes(card).some((node) => node.type === 'ul' && node.props['aria-label'] === 'つなぎ方'));
 /** 何をしますか？行（押せる）を除いた、画面のボタンの文。 */
 const actions = (page) => page.find('button').filter((node) => node.props.className !== 'toolButton').map((node) => page.text(node));
+/**
+ * task 276（本人 2026-12-13）: 掲載中の Agent の詳細は、予測市場の並び。題名の絵のボタン 2 つ（共有・リンクを写す。文字は無く aria-label だけ）、
+ * ルールと口コミのタブが今までのボタンの前に、一番下の帯の「取引」（狭い幅）が主操作の前に入る。主操作（接続など）は、一番下の帯へ動いた。
+ */
+const MARKET_TOP = ['', '', 'ルール', '市場コンテキスト', 'さらに表示', '口コミ・評価', 'トップホルダー', 'ポジション', 'アクティビティ'];
 const buttonsIn = (page, node) => page.nodes(node).filter((child) => child.type === 'button' || (child.type === 'a' && child.props.className === 'primary'));
 
 void test('the list: sections, one main button per card, badges in words, where the input goes, and where the list comes from', async (t) => {
@@ -296,7 +301,8 @@ void test('not signed in: pressing 接続 goes to sign-in, and the detail screen
   // 仕事の一覧（この Agent への、前の依頼と成果）は、つなぐ前から読む（サインイン済みの人だけ）。つないだ後に、読み直さない。
   const seen = ui.calls.slice(calls).map((call) => [call.method, call.url.split('?')[0]]);
   const pinCalls = ([, url]) => url === '/api/noah/boards' || url === '/api/noah/pins' || url === '/api/noah/discover/project';
-  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/connect-plan'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
+  // task 276: 掲載中の Agent は、予測市場の入口も読む（読むだけ）。「接続」は一番下の帯へ動いたので、計画の読み取りは、ほかの読み取りの後になる。
+  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
   assert.ok(seen.filter(pinCalls).every(([method]) => method === 'GET'));
   assert.equal(posts(ui)[0].body.id, handoff.id);
   assert.deepEqual([w.rows().length, w.rows()[0].id, w.rows()[0].state, w.rows()[0].owner_id], [1, handoff.id, 'connected', 'owner-a']);
@@ -355,7 +361,7 @@ void test('the detail screen: where the input goes is shown before connecting; t
   assert.match(text, new RegExp(`最後に確かめた日 ${new Date(NOW).getMonth() + 1}/${new Date(NOW).getDate()}`));
   // 送り先は、接続の前に出ている。
   assert.match(text, new RegExp(`送信先: ${hostOf(1).replaceAll('.', '\\.')}`));
-  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['接続', '共有', 'URLをコピー', '保存']);
+  assert.deepEqual(page.find('button').map((node) => page.text(node)), [...MARKET_TOP, '共有', 'URLをコピー', '保存', '取引', '接続']);
   assert.doesNotMatch(text, /切る/);
   // 提供者のページは、別の tab で開く。行き先の host を出す。
   assert.deepEqual(page.find('a', '提供者のページ').map((node) => [page.text(node), node.props.href, node.props.target, node.props.rel]), [['提供者のページ（mizan.example.com）', 'https://mizan.example.com/about', '_blank', 'noopener noreferrer nofollow']]);
@@ -376,7 +382,7 @@ void test('the detail screen: where the input goes is shown before connecting; t
   assert.equal(server.log.filter((request) => request.rpc === 'tools/call').length, 0, '道具は呼ばない');
   // つないだ後は、主ボタンを出さない（すぐ下に道具がある）。「切る」と、今の状態（文字）が出る。使える道具の行は、押せる。「保存」（ボードへ。task 115）は残る。
   // 614a4eda（本人指示 2026-12-06）から、「保存」は下の掲載情報の中に出るので、「切る」の後ろに並ぶ。
-  assert.deepEqual(actions(page), ['共有', 'URLをコピー', '切る', '保存']);
+  assert.deepEqual(actions(page), [...MARKET_TOP, '共有', 'URLをコピー', '切る', '保存', '取引']);
   assert.deepEqual(page.find('button').filter((node) => node.props.className === 'toolButton').map((node) => page.text(page.nodes(node).find((child) => child.type === 'strong'))), ['情報を検索', '統計を見る', '公開する']);
   assert.match(page.text(page.find('section').find(node => node.props['aria-label'] === 'この接続')), /^つながっています。切る切っても、受け取った成果は残ります。$/);
   // 「つなぎました」は 3 秒で消える。消えた後は、接続の欄（区切りの線）ごと出さない。
@@ -394,7 +400,7 @@ void test('the detail screen: where the input goes is shown before connecting; t
   // 切る。「接続」に戻る。道具の一覧は消える。記録は残る。
   await page.click('切る');
   assert.deepEqual([w.rows().length, w.rows()[0].state], [1, 'disconnected']);
-  assert.deepEqual(actions(page), ['接続', '共有', 'URLをコピー', '保存']);
+  assert.deepEqual(actions(page), [...MARKET_TOP, '共有', 'URLをコピー', '保存', '取引', '接続']);
   assert.doesNotMatch(page.text(), /読み取りだけ/);
   assert.equal([...ui.storage.keys()].filter((key) => key.startsWith('noah-tools:')).length, 0);
   // もう一度つなげる（新しい操作 ID）。
@@ -451,7 +457,7 @@ void test('the detail screen: a failure shows its reason and もう一度; press
   server.options.status = 503;
   await page.click('接続');
   assert.match(page.text(), /相手のサーバーが応答しません。時間をおいて試してください。/);
-  assert.deepEqual(page.find('button').map((node) => page.text(node)), ['もう一度', '共有', 'URLをコピー', '切る', '保存']);
+  assert.deepEqual(page.find('button').map((node) => page.text(node)), [...MARKET_TOP, '共有', 'URLをコピー', '切る', '保存', '取引', 'もう一度']);
   assert.match(page.text(page.find('section').find(node => node.props['aria-label'] === 'この接続')), /^つながっていません。切る/);
   assert.doesNotMatch(page.text(), /読み取りだけ/);
   // 続けて押しても、相手へ握手を送り続けない。
@@ -464,7 +470,7 @@ void test('the detail screen: a failure shows its reason and もう一度; press
   w.f.advance(5000);
   await page.click('もう一度');
   assert.equal(w.rows()[0].state, 'connected');
-  assert.deepEqual([w.rows().length, actions(page)], [1, ['共有', 'URLをコピー', '切る', '保存']]);
+  assert.deepEqual([w.rows().length, actions(page)], [1, [...MARKET_TOP, '共有', 'URLをコピー', '切る', '保存', '取引']]);
   assert.match(page.text(), /何をしますか？2 個/);
 });
 

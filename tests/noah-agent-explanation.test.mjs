@@ -152,7 +152,8 @@ void test('the ready detail renders the three scenarios after Connect with reaso
   for (const sample of Object.keys(NOAH_EXPLANATION_FIXTURES)) {
     const body = await renderNoahExplanationFixture(sample);
     assert.match(body, /この Agent でできる事/);
-    assert.ok(body.indexOf('>接続</button>') < body.indexOf('この Agent でできる事'));
+    // task 276（本人 2026-12-13）: 掲載中の Agent は予測市場の並び。「接続」は、一番下の「つなげる」の帯（Agentの詳細より後ろ）へ動いた。
+    assert.ok(body.indexOf('Agentの詳細') < body.lastIndexOf('>接続</button>'));
     assert.ok(body.indexOf('この Agent でできる事') < body.indexOf('Agentの詳細'));
     assert.match(body, /渡す物.*返る物/);
     assert.match(body, /<details[^>]*class="step"/);

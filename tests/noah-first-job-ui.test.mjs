@@ -368,7 +368,7 @@ const trainingId = 'project-777248dbd7e37423d0bae088fc9201cfec479dd305b7d94a544c
 const trainingCard = { name: '法人のsi導入準備', topic: 'work', sources: [] };
 const projectDetail = 'components/noah-project-detail.tsx';
 
-function assertTrainingVideo(page, fullscreen = false) {
+function assertTrainingVideo(page, fullscreen = false, market = false) {
   const videos = page.find('video');
   assert.equal(videos.length, 1);
   const [video] = videos;
@@ -384,7 +384,12 @@ function assertTrainingVideo(page, fullscreen = false) {
     assert.ok(page.nodes().some(node => node.props['data-noah-fullscreen-detail'] === true));
     const target = page.nodes().find(node => node.props.id === 'noah-project-details');
     assert.equal(target.props.tabIndex, -1);
-    assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(target));
+    // task 276（本人 2026-12-13）: 掲載中の Agent（market）は予測市場の並び。表紙の動画は、市場の部分の下、今の Noah の節の先頭（詳細の本体の中）。
+    if (market) {
+      assert.ok(page.nodes(target).includes(video));
+      const rules = page.nodes().find(node => node.props['data-noah-market-section'] === 'rules');
+      assert.ok(page.nodes().indexOf(rules) < page.nodes().indexOf(video));
+    } else assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(target));
     assert.equal(page.find('a', '詳細 ↓').length, 0);
     assert.equal(page.find('a', 'Agentを探す').length, 0);
     assert.ok(page.find('summary', '使い方を読む').length);
@@ -457,11 +462,12 @@ void test('the ready training project keeps its connect button and renders the f
   } });
   const page = ui.mount(projectDetail, { id: trainingId });
   await page.flush();
-  const video = assertTrainingVideo(page, true);
+  const video = assertTrainingVideo(page, true, true);
   const [connect] = page.find('button', '接続');
   assert.ok(connect);
   assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(connect));
-  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback'];
+  // task 276: 掲載中の Agent の詳細は、予測市場の入口も読む（GET だけ。何も書かない）。
+  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market'];
   assert.ok(ui.calls.every(call => call.method === 'GET' && readPaths.includes(call.url.split('?')[0])));
   assert.equal(ui.calls.filter(call => call.url.startsWith('/api/noah/discover/project')).length, 1);
   assert.ok(ui.calls.some(call => call.url === '/api/noah/feedback?agent=' + trainingId));
