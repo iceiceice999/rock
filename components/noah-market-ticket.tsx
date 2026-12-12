@@ -79,7 +79,7 @@ export default function NoahMarketTicket(props: NoahMarketTicketProps) {
       {view?.availableMilli !== null && view?.availableMilli !== undefined && <> {t('使えるポイント {points}', { points: marketPointsText(view.availableMilli) })}</>}</p>
     {state.kind === 'signin' && <p className={styles.note}>{t('参加には利用権を確認できるeSIM接続が必要です。')}</p>}
     {state.kind === 'related' && <p className={styles.note}>{t('このAgentの関係者は参加できません。')}</p>}
-    <button type="button" className={styles.trade} disabled={!state.enabled || busy} onClick={props.onTrade}>{busy ? t('送っています…') : t(state.label)}</button>
+    <button type="button" className={`${styles.trade} ${styles.hit}`} disabled={!state.enabled || busy} onClick={props.onTrade}>{busy ? t('送っています…') : t(state.label)}</button>
     {output}
   </div>;
 }

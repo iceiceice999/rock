@@ -102,7 +102,9 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   useEffect(() => {
     const element = sentinel.current;
     if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setStuck(!!entry && !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + 200), { rootMargin: '-80px 0px 0px 0px' });
+    // 貼り付く位置（殻の上の帯の高さ。CSS の --market-sticky-top）より上へ出たら、貼り付いた形にする。
+    const top = Math.ceil(parseFloat(getComputedStyle(element).getPropertyValue('--market-sticky-top')) || 72);
+    const observer = new IntersectionObserver(([entry]) => setStuck(!!entry && !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + 200), { rootMargin: `-${top + 1}px 0px 0px 0px` });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -181,7 +183,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
     <span className={styles.relatedChip}>{t('すべて')}</span>
     {view!.related!.map((item) => <a key={item.agentRef} className={styles.relatedItem} href={`/noah/ready/agent?${new URLSearchParams({ id: item.agentRef })}`}>
       <span className={styles.relatedIcon} aria-hidden="true">{Array.from(item.name)[0] ?? '·'}</span>
-      <span>{item.name}</span>
+      <span className={styles.relatedName}>{item.name}</span>
       <b>{marketPercent(marketProbability(item))}%</b>
     </a>)}
   </section>;
@@ -208,7 +210,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
         <header className={styles.title} data-stuck={stuck || undefined} data-noah-market-section="title">
           <span className={styles.titleIcon}>{icon}</span>
           <div className={styles.titleText}>
-            <p className={styles.category}><span>{t(topic)}</span>{provider && <><span className={styles.dot} aria-hidden="true">·</span><a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a></>}</p>
+            <p className={styles.category}><span>{t(topic)}</span>{provider && <><span className={styles.dot} aria-hidden="true">·</span><a className={styles.hit} href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a></>}</p>
             <h1>{name}</h1>
           </div>
           <div className={styles.titleTools}>
