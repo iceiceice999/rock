@@ -270,7 +270,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0070_eve_fund_forecasts.sql', '0071_noah_teikibin_consents.sql',
     '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
-    '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql',
+    '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql', '0082_noah_point_market_safety.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -623,14 +623,14 @@ await test('fresh and current production D1 databases converge without losing re
             AND b.environment=json_array(NEW.mode,NEW.stripe_account));
         END;`;
       assert.equal(trigger.replace(/\s+/g, ' '), expectedTrigger.replace(/\s+/g, ' '));
-    } else if (name === '0072_noah_akira_market.sql' || name === '0081_noah_point_market.sql') {
+    } else if (['0072_noah_akira_market.sql', '0081_noah_point_market.sql', '0082_noah_point_market_safety.sql'].includes(name)) {
       // The Akira ledger, title and forecast-league migration only adds schema. Its triggers
       // guard its own rows: the trigger body may only refuse a write (RAISE) and never changes data.
       const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(?:TABLE|INDEX|TRIGGER)( IF NOT EXISTS)? [a-z0-9_]+/g)];
-      assert.equal(created.length, name === '0081_noah_point_market.sql' ? 8 : 55);
+      assert.equal(created.length, { '0072_noah_akira_market.sql': 55, '0081_noah_point_market.sql': 8, '0082_noah_point_market_safety.sql': 4 }[name]);
       for (const match of created) assert.equal(match[1], ' IF NOT EXISTS', match[0]);
       const bodies = [...sql.matchAll(/\bBEGIN\b([\s\S]*?)\bEND;/g)].map(match => match[1].trim());
-      assert.equal(bodies.length, name === '0081_noah_point_market.sql' ? 4 : 11);
+      assert.equal(bodies.length, { '0072_noah_akira_market.sql': 11, '0081_noah_point_market.sql': 4, '0082_noah_point_market_safety.sql': 2 }[name]);
       for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, ?'[^']+'\);$/);
       assert.doesNotMatch(
         sql.replace(/^\s*--(?!>).*$/gm, '').replace(/BEFORE (?:INSERT|UPDATE|DELETE) ON [a-z0-9_]+/g, ''),

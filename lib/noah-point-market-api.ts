@@ -10,7 +10,7 @@ const DAY = 86_400_000;
 
 type Identity = { owner: string; order: string };
 type Market = { agent_ref: string; month: string; opens_at: number; closes_at: number; resolves_at: number; outcome: 'yes' | 'no' | 'void' | null };
-type Position = { yes: number; no: number; revision: number };
+type Position = { yes: number; no: number; revision: number; volumeMilli?: number };
 type Trade = { id: string; month: string; side: 'yes' | 'no'; quantity: number; revision: number; costMilli: number };
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' };
@@ -66,7 +66,8 @@ export function createNoahPointMarketApi(deps: {
       COALESCE(SUM(CASE WHEN side='no' THEN quantity ELSE 0 END),0) AS no, COUNT(*) AS revision
       FROM noah_point_orders WHERE agent_ref=? AND month=? AND owner_scope=?`, agent, month, scope)
       : sql(`SELECT COALESCE(SUM(CASE WHEN side='yes' THEN quantity ELSE 0 END),0) AS yes,
-      COALESCE(SUM(CASE WHEN side='no' THEN quantity ELSE 0 END),0) AS no, COUNT(*) AS revision
+      COALESCE(SUM(CASE WHEN side='no' THEN quantity ELSE 0 END),0) AS no, COUNT(*) AS revision,
+      COALESCE(SUM(ABS(cost_milli)),0) AS volumeMilli
       FROM noah_point_orders WHERE agent_ref=? AND month=?`, agent, month)).first<Position>();
   }
 
@@ -169,7 +170,7 @@ export function createNoahPointMarketApi(deps: {
               positions(agent, market.month), scope ? positions(agent, market.month, scope) : null, probabilityHistory(market), participation(agent, market.month),
               pauseUntil(agent, market.month, at),
             ]);
-            return { month: market.month, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
+            return { month: market.month, opensAt: market.opens_at, volumeMilli: totals?.volumeMilli ?? 0, closesAt: market.closes_at, resolvesAt: market.resolves_at, outcome: market.outcome,
               open: !market.outcome && at < market.closes_at && pausedUntil === null, pausedUntil, yes: totals?.yes ?? 0, no: totals?.no ?? 0, revision: totals?.revision ?? 0,
               heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: POINT_MARKET_MONTHLY_COMPLETIONS, history, participation: marketParticipation };
           })),

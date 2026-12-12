@@ -24,25 +24,6 @@
 .values dd { margin: 0; }
 .events { margin: 0; padding-inline-start: 1.25em; font-size: .875rem; }
 .mark { position: absolute; left: calc(50% - 3px); top: 1px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.probability { display: grid; gap: 6px; min-width: 0; margin: 0; }
-.probability figcaption { font-size: .875rem; }
-.probability ol { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.probability li { flex: 1 1 0; min-width: 0; }
-.probabilityTrack {
-  display: flex;
-  height: 58px;
-  align-items: end;
-  background: var(--noah-theme-line, var(--os-line, #ddd));
-  border-radius: 3px 3px 0 0;
-}
-.probabilityTrack span {
-  width: 100%;
-  border-radius: inherit;
-  background: var(--noah-theme-accent, #2f6b4f);
-}
-.probability time { display: none; font-size: .6875rem; }
-.probability li:first-child time, .probability li:last-child time { display: block; white-space: nowrap; }
-.probability li:last-child time { text-align: end; }
 .lens { border-top: 1px solid var(--noah-theme-line, var(--os-line, #ddd)); padding-top: 4px; }
 .lens summary { min-height: 44px; align-content: center; cursor: pointer; font-weight: 600; }
 .lensSelect, .lensInputs label { display: grid; gap: 4px; font-size: .875rem; min-width: 0; }
