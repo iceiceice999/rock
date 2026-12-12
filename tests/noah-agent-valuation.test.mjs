@@ -198,7 +198,7 @@ void test('審査者の画面: 評価額を 2 つの元の数で、名前を分�
   assert.ok(!/名義に入る額から）\s*0 円/u.test(text), '名義に入る額を 0 円と書かない');
 });
 
-void test('一般の画面と API の返事には、評価額の数も「評価額」の言葉も出ない', async (t) => {
+void test('公開チャート以外の一般画面と、権限のない運営APIの返事には評価額を出さない', async (t) => {
   const s = fundSetup(t);
   await novemberWorks(s);
   s.setTime('2026-12-02T03:00:00Z');
@@ -210,7 +210,7 @@ void test('一般の画面と API の返事には、評価額の数も「評価�
     const raw = await response.text();
     assert.ok(!/評価額|worth|midYen|valuation/u.test(raw), raw);
   }
-  // 評価額の式を読む file は、審査者だけの入口と画面、通信しない関数だけ。一般の画面（app・components）に「評価額」の言葉は無い。
+  // 評価額の式を読む file は、審査者だけの入口と画面、通信しない関数だけ。本人が公開を決めたAgent詳細チャートだけを一般画面の例外にする。
   const root = new URL('../', import.meta.url);
   const files = [];
   const walk = (dir) => {
@@ -226,9 +226,25 @@ void test('一般の画面と API の返事には、評価額の数も「評価�
   const importers = files.filter((path) => /from ['"][^'"]*noah-agent-(worth|valuation)(\.ts)?['"]/u.test(readFileSync(new URL(path, root), 'utf8')));
   assert.deepEqual(importers.filter((path) => !allowed.has(path)), []);
   const words = files.filter((path) => !path.startsWith('lib/') && !path.startsWith('app/noah/review/') && path !== 'components/noah-fund-review.tsx'
-    && readFileSync(new URL(path, root), 'utf8').includes('評価額'));
+    && path !== 'components/noah-agent-market-chart.tsx' && readFileSync(new URL(path, root), 'utf8').includes('評価額'));
   assert.deepEqual(words, []);
   // 審査者だけの入口を動かす（型ではなく値を読む）のは、運営の route だけ。
   const fundApi = files.filter((path) => /^import (?!type )[^;]*from ['"][^'"]*eve-fund-api(\.ts)?['"]/mu.test(readFileSync(new URL(path, root), 'utf8')));
   for (const path of fundApi) assert.ok(path.startsWith('app/api/noah/fund/') || path === 'components/noah-fund-review.tsx' || path === 'lib/eve-fund-api.ts', path);
+});
+
+
+void test('公開チャートは評価額の幅と根拠を一緒に表示する', async () => {
+  const page = screen({ fetch: async () => ({ body: {
+    estimate: { low: 12000, mid: 36000, high: 72000 },
+    months: [{ month: '2026-11', amount: -5000 }],
+    versionDates: [Date.UTC(2026, 10, 10)],
+    transferDates: [Date.UTC(2026, 10, 20)],
+    test: true,
+  } }) }).mount('components/noah-agent-market-chart.tsx', { agentRef: 'test-agent' });
+  await page.flush();
+  for (const expected of ['試験データ', '￥12,000', '￥36,000', '￥72,000', '確定入金と記録の長さ', '実際の値段は、売る人と買う人が決めます。', '版の更新', '名義の移転']) {
+    assert.ok(page.text().includes(expected), expected);
+  }
+  assert.match(page.text(), /-￥5,000/u);
 });
