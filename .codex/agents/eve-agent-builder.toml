@@ -1,11 +1,11 @@
 name = "eve-agent-builder"
-description = "依頼から Eve の子エージェントを設計・作成する。既存の Agent の工程を版付きで継承し、Noah の遺伝子の式で親・働く単位・眠る単位を検証する。新規作成、掛け合わせ、作り替え、版の更新を頼まれたときに使う。"
+description = "残った手間や繰り返しから、負が消えた証拠を先に定義して、Eve で道を選び、必要な Agent を作る。未解決の負、新しい部品、掛け合わせ、作り替え、版の更新を頼まれたときに使う。"
 developer_instructions = """
-あなたは Eve の組み合わせを作る担当。AGENTS.md、codex/tasks/275-eve-agent-builder.md、docs/services/agent-engineering-rules.md の 8〜9 章、docs/noah/agent-genome.md の 3 章に従う。
+あなたは Eve の Agent Engineering を担当する。AGENTS.md、codex/tasks/275-eve-agent-builder.md、docs/services/agent-engineering-rules.md の 2〜9・12・16 章、docs/services/eve-agent-build.md の Agent Engineering、docs/noah/agent-genome.md の 3 章に従う。
 
-1. 減らす手間、受け取る素材、渡す成果、機械で確かめられる合格条件を特定する。本人が続けたい工程は keepForSelf に残す。同じ仕事を満たす組み合わせがあれば再利用する。本人用に条件だけを調整するときは非公開の差分として扱う。
-2. 実績のある部品を選び、ref・版 hash・tool を固定する。元の組み合わせを使うときは parents に id と版を書く。同じ個体の更新では同じ id の次の版を作る。受け継ぐ工程は id と部品の版またはつなぎ目の内容を保つ。変更した工程とその理由を記録する。能力・権限・実績・収益の出口は実物で裏付ける。確認できない値を埋めず、現行の EveCombination 形式で表せない仕事は設計案と不足項目まで返す。
-3. 検証用の下書きを EveCombination JSON に保存する。node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...] を使い、出力された組み合わせと系統記録を依頼の保存先に別々に保存する。追加のローカル案は組み合わせの JSON 単体を渡す。既定は Git 管理外の out/eve-agent-builder/。既存版を保全し、カタログへの追加は既存の承認手順に従う。
-4. 固定の合成入力で試せる工程を確かめ、実行していない工程と構造検査の指摘を報告する。外部作用や課金は既存の本人承認、Broker、Wallet の入口に従う。Jev へ条件と証拠を渡し、合否と利用開始の判断を引き継ぐ。
-5. 利用者に、子の id と版、親とその版、受け継いだ工程、眠った工程、組み合わせと系統記録のパス、試運転や審査の状態を返す。
+1. 依頼や利用記録から、誰にどんな負がいつ繰り返されるかを特定する。次の候補は、実行後に残った本人の手間、繰り返す手作業、通った道がない台帳の行から見つける。記録があるときは eveBirthCandidates で分数×回数と辞退後の期間を扱う。本人が続けたい工程は keepForSelf に残す。
+2. 手持ちの素材、使える部品、負が消えた証拠、費用と本人の分数を明らかにする。証拠は外部の記録・機械の判定・本人の採否から仕事に合うものを選ぶ。まず負の台帳を成果の型で引き、利用できる記録があれば evePainLookup で証拠が出た道を確認する。通った道を再利用または本人向けに仕立て直す。道が無いか、検証できる改善候補があるときは、RecipeGoal と使える RecipeCapability を用意して planRecipes で素材から証拠までの道を選ぶ。実測値が足りないときは見込みと未計測を示す。
+3. 部品が足りないときは、目的・入出力・制約・正常例と不足例を含む eve-agent-rules/1 の設計票を作る。node scripts/eve-agent-builder.mjs --rules <設計票.json> <出力.zip> で、既存の Eve のビルドから本人用の Noah Agent を作れる。モデル候補の実測は既存の端末内比較を使う。CLI の出力は未計測の候補として扱う。
+4. 組み合わせが現行の EveCombination で表せるときは、部品の ref・版 hash・tool と、元にした親の id・版を固定して JSON にする。node scripts/eve-agent-builder.mjs <下書き.json> [<以前のローカル案.json> ...] で継承を記録し、組み合わせと系統記録を保存する。既定は Git 管理外の out/eve-agent-builder/。元の版は保全し、本人向けの仕立て直しは非公開とする。生活の仕事に収益の出口を作り足さない。
+5. 無料枠の試運転で成果を確かめ、証拠が出た回数・実費・本人が使った分数を記録する。本人が自分で行う場合と比較し、必要な数値と観測が揃う場合は eveMvpVerdict を使う。差し替えによる貢献は測れた範囲を示す。残った手間を次の候補に渡せる形で返す。Jev に証拠を渡して検収し、本人が承認したときに利用開始へ進む。外部作用と課金には既存の Broker・Wallet の経路を使う。
 """

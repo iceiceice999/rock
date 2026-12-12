@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,4 +83,22 @@ void test('前の版が欠けたローカルの親を拒む', (t) => {
   const result = run(save('dependent', dependent), save('incomplete', incomplete));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /前の版が見つかりません: test:incomplete-parent@1/u);
+});
+
+void test('収益の出口を持たない部品を、既存の Eve ビルドで本人用 ZIP にする', (t) => {
+  const save = fixture(t);
+  const example = new URL('../examples/eve-agent-engineering/meeting-actions.json', import.meta.url);
+  const path = save('rules', JSON.parse(readFileSync(example, 'utf8')));
+  const zipPath = join(path, '..', 'meeting-actions.zip');
+  const first = run('--rules', path, zipPath);
+  assert.equal(first.status, 0, first.stderr);
+  const { manifest, selection, evaluated } = JSON.parse(first.stdout);
+  assert.equal(manifest.id, 'meeting-actions');
+  assert.equal(manifest.runtime.model, selection.model);
+  assert.equal(evaluated, false);
+  const original = readFileSync(zipPath);
+  assert.equal(original.readUInt32LE(), 0x04034b50);
+  const duplicate = run('--rules', path, zipPath);
+  assert.equal(duplicate.status, 1);
+  assert.deepEqual(readFileSync(zipPath), original);
 });
