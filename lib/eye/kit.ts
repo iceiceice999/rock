@@ -159,7 +159,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       // サイトが自分の名前で表紙を描き終えたら、変えた名前で描き直す。
       if (record.type === 'attributes' && record.attributeName === 'data-scene-frame') { const li = target.closest(CARD); if (li) applier.repaintAgain(li); }
     }
-    if (relevant) schedule();
+    if (relevant) { schedule(); if (records.some(record => record.type === 'childList' && record.addedNodes.length)) stickySoon(); }
   });
   applyNow();
   cleanups.push(() => { watch.observer?.disconnect(); watch.observer = null; cancelAnimationFrame(watch.frame); applier.dispose(); });
@@ -170,7 +170,8 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   const shown = (e: Element) => e === doc.body || !!((e as HTMLElement).offsetWidth || (e as HTMLElement).offsetHeight);
   const partOf = (n: Element | null) => eyePartOf(n, page, t, host);
   const kindOf = (p: { type: string }) => t('kind.' + p.type);
-  const label = (p: EyePart) => kindOf(p) + ' · ' + (p.name || kindOf(p));
+  /** 枠の札。名前を変えた後は、今の名前を出す。 */
+  const label = (p: EyePart) => kindOf(p) + ' · ' + ((p.title[0]?.textContent ?? '').replace(/\s+/g, ' ').trim() || p.name || kindOf(p));
   const q = (x: string) => t('quote', { x });
   const titleText = (p: EyePart) => p.title[0] ? (p.title[0].getAttribute('data-eye-o') ?? (p.title[0].textContent ?? '').replace(/\s+/g, ' ').trim()) : '';
   const descText = (p: EyePart) => p.desc[0] ? (p.desc[0].getAttribute('data-eye-o') ?? (p.desc[0].textContent ?? '').replace(/\s+/g, ' ').trim()) : '';
@@ -515,6 +516,28 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   R.setAttribute(EYE_ROOT_ATTRIBUTE, '');
   const fitHeader = () => { const hd = doc.querySelector('header[data-public-navigation]'); R.toggleAttribute('data-eye-stick', !!hd && getComputedStyle(hd).position === 'sticky'); };
   fitHeader(); on(window, 'resize', fitHeader);
+  /* ほかの貼り付く物（詳細の題名・目次など）も、帯の分（44px）だけ下げる。頁の中の、画面に貼り付く物だけ（中で動く箱の中の物は、そのまま）。
+     重いので、最初・頁の移動・部品が増えた時に、1.5 秒に 1 回まで。出る時に元に戻す。 */
+  const STRIP = 44, stuck = new Map<HTMLElement, { value: string; priority: string; wrote: string }>();
+  const scrollsInside = (el: Element) => { for (let n = el.parentElement; n && n !== doc.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+  function shiftSticky() {
+    for (const [el, memo] of stuck) if (!el.isConnected || el.style.getPropertyValue('top') !== memo.wrote) stuck.delete(el);
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT);
+    for (let n = walker.nextNode() as HTMLElement | null; n; n = walker.nextNode() as HTMLElement | null) {
+      if (n === host) { const next = walker.nextSibling() as HTMLElement | null; if (!next) break; n = next; }
+      if (stuck.has(n) || n.matches('header[data-public-navigation]')) continue;
+      const cs = getComputedStyle(n);
+      if (cs.position !== 'sticky' || cs.top === 'auto' || scrollsInside(n)) continue;
+      const wrote = `calc(${cs.top} + ${STRIP}px)`;
+      stuck.set(n, { value: n.style.getPropertyValue('top'), priority: n.style.getPropertyPriority('top'), wrote });
+      n.style.setProperty('top', wrote, 'important');
+      if (n.style.getPropertyValue('top') !== wrote) stuck.set(n, { ...stuck.get(n)!, wrote: n.style.getPropertyValue('top') });
+    }
+  }
+  let stickyTimer = 0, stickyAt = 0;
+  const stickySoon = () => { if (stickyTimer) return; stickyTimer = window.setTimeout(() => { stickyTimer = 0; stickyAt = performance.now(); watch.observer?.disconnect(); try { shiftSticky(); } finally { watch.observer?.takeRecords(); observe(); } }, Math.max(150, 1500 - (performance.now() - stickyAt))); };
+  stickySoon();
+  cleanups.push(() => { clearTimeout(stickyTimer); for (const [el, memo] of stuck) if (el.isConnected && el.style.getPropertyValue('top') === memo.wrote) { if (memo.value) el.style.setProperty('top', memo.value, memo.priority); else el.style.removeProperty('top'); } stuck.clear(); });
   if (window.visualViewport) {
     const vv = window.visualViewport, kb = () => host.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px');
     vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); cleanups.push(() => { vv.removeEventListener('resize', kb); vv.removeEventListener('scroll', kb); });
@@ -543,7 +566,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       path = next; page = eyePageOf(next);
       if (tour.on) tourEnd();
       close(); picked = null; hovered = null; lastPress = { el: null, at: 0 };
-      applyNow(); fitHeader(); drawLog(); drawTree(); spider(); place();
+      applyNow(); fitHeader(); stickySoon(); drawLog(); drawTree(); spider(); place();
     },
     stop() {
       while (cleanups.length) { try { cleanups.pop()?.(); } catch { /* 外す時の失敗は、ほかの片付けを止めない */ } }

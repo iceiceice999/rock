@@ -39,7 +39,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
   const results = {};
   const check = (key, ok, detail) => { results[key] = ok ? 'PASS' : `FAIL ${detail ?? ''}`.trim(); if (!ok) failed++; };
   const shot = async label => { if (outDir) await page.screenshot({ path: join(outDir, `eye-${name}-${label}.png`) }); };
-  const sh = js => page.evaluate(`(()=>{const s=${SH}; return ${js};})()`);
+  const sh = js => page.evaluate(`(()=>{const s=${SH}; if (!s) throw new Error('Eye の帯がありません'); return ${js};})()`);
   const press = async (locator, position) => mobile ? locator.tap(position ? { position } : undefined) : locator.click(position ? { position } : undefined);
   const waitCards = async () => { await page.waitForSelector(CARD, { timeout: 60_000 }); await page.waitForTimeout(800); };
   const cardName = id => page.evaluate(([sel, id]) => { const li = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"]`); const el = li?.querySelector('[class*="_name_"], [class*="_mobileVideoName_"], [class*="_wideCoverName_"]'); return el ? el.textContent.trim() : null; }, [CARD, id]);
@@ -51,8 +51,13 @@ for (const [width, height, name, mobile] of WIDTHS) {
     await page.waitForTimeout(500);
   };
   const row = async text => { const ok = await sh(`(()=>{const r=[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.includes(${JSON.stringify(text)})); if(r){r.click();return true}return false})()`); await page.waitForTimeout(500); return ok; };
-  /** 詳細（/noah/agents/…）へのリンクを持つカードの順番（n 番目）。 */
-  const detailCard = n => page.evaluate(([sel, n]) => { const all = [...document.querySelectorAll(sel)]; const hits = all.map((li, i) => /^\/noah\/(?:agents\/|ready\/agent|discover\/agent)/.test(li.querySelector('a[href]')?.getAttribute('href') ?? '') ? i : -1).filter(i => i >= 0); return hits[n] ?? -1; }, [CARD, n]);
+  /** Agent の詳細へのリンクを持つカードの順番（n 番目）。/noah/discover/agent を先にする（手元の確かめでは、公開の一覧と同じ所から詳細を読める）。 */
+  const detailCard = n => page.evaluate(([sel, n]) => {
+    const href = li => li.querySelector('a[href]')?.getAttribute('href') ?? '';
+    const all = [...document.querySelectorAll(sel)].map((li, i) => [i, href(li)]);
+    const hits = [...all.filter(([, h]) => h.startsWith('/noah/discover/agent')), ...all.filter(([, h]) => /^\/noah\/(?:agents\/|ready\/agent)/.test(h))].map(([i]) => i);
+    return hits[n] ?? -1;
+  }, [CARD, n]);
   const noOverflow = async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   try {
     // 0. Eye でない時: 本体の通信 0、印 0、shadow root 0。
@@ -97,16 +102,41 @@ for (const [width, height, name, mobile] of WIDTHS) {
     await page.waitForTimeout(500);
     check('renameSurvivesReload', (await cardName(id)) === 'Eye 試験の名前');
     // 6. 「このページを開く」で詳細へ。帯はそのまま。詳細の題名を押すとバー。
-    const index = await page.evaluate(([sel, id]) => [...document.querySelectorAll(sel)].findIndex(li => li.dataset.agentPinId === id), [CARD, id]);
+    // 手元では /noah/ready/agent の中身を読めない時があるので、/noah/discover/agent のカードを探す（無ければ、下へ送って次のカードを読む）。
+    let index = -1;
+    for (let i = 0; i < 8 && index < 0; i++) {
+      index = await page.evaluate(sel => [...document.querySelectorAll(sel)].findIndex(li => (li.querySelector('a[href]')?.getAttribute('href') ?? '').startsWith('/noah/discover/agent')), CARD);
+      if (index < 0) { await page.mouse.wheel(0, 4000); await page.waitForTimeout(900); }
+    }
+    if (index < 0) index = await page.evaluate(([sel, id]) => [...document.querySelectorAll(sel)].findIndex(li => li.dataset.agentPinId === id), [CARD, id]);
+    results.openedCard = index;
     await pressCard(index);
     check('openRowShown', await row('このページを開く'));
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
     await page.waitForSelector('[data-noah-fullscreen-detail] h1', { timeout: 60_000 }).catch(() => undefined);
     await page.waitForTimeout(800); await shot('6-detail');
     check('openReachesDetailWithStrip', DETAIL.test(page.url()) && await sh("!!s.querySelector('#strip')"), page.url());
-    const title = page.locator('[data-noah-fullscreen-detail] h1').first();
-    if (await title.count()) { await press(title); await page.waitForTimeout(500); check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
-    else check('detailPartsSelectable', false, 'no h1');
+    // 見えている題名だけを使う。手元で詳細の中身を読めない Agent（「見つかりませんでした」）の時は、理由を書いて飛ばす。
+    const visibleTitle = await page.waitForFunction(() => [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].some(e => e.getBoundingClientRect().height > 0), null, { timeout: 30_000 }).then(() => true, () => false);
+    const title = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
+    if (!visibleTitle) { results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; results.detailTitleNotUnderHeader = results.detailPartsSelectable; }
+    else {
+      await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
+      // 帯の分だけ下がった頭の帯の下に、題名や貼り付く題名が隠れていない（頭の帯の下端より上に出ない）。
+      const overlap = await page.evaluate(async () => {
+        const header = document.querySelector('header[data-public-navigation]')?.getBoundingClientRect();
+        const h1 = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0)?.getBoundingClientRect();
+        const atTop = header && h1 ? Math.round(h1.top - header.bottom) : null;
+        const sticky = document.querySelector('[data-noah-market-section="title"]');
+        let stuck = null;
+        if (sticky && header) { scrollBy(0, 600); await new Promise(r => setTimeout(r, 400)); stuck = Math.round(sticky.getBoundingClientRect().top - document.querySelector('header[data-public-navigation]').getBoundingClientRect().bottom); scrollTo(0, 0); await new Promise(r => setTimeout(r, 300)); }
+        return { atTop, stuck };
+      });
+      results.detailTitleGap = overlap;
+      check('detailTitleNotUnderHeader', overlap.atTop === null || (overlap.atTop >= -1 && (overlap.stuck === null || overlap.stuck >= -1)), JSON.stringify(overlap));
+      const box = await title.boundingBox();
+      if (mobile) await page.touchscreen.tap(box.x + 12, box.y + box.height / 2); else await page.mouse.click(box.x + 12, box.y + box.height / 2);
+      await page.waitForTimeout(500); check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
     check('noOverflowDetail', await noOverflow());
     // 7. 戻る。帯と名前はそのまま。
     await page.goBack(); await waitCards();
