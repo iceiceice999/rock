@@ -303,3 +303,5 @@
 | 272 | [272-codex-all-remaining-20261211.md](272-codex-all-remaining-20261211.md) | 12-10〜12-11 の設計書と引き継ぎ書を残らず実装して main へ入れる（Codex への指示書。Sol が指揮、Luna Max が作る） | ✅ [PR #318](https://github.com/iceiceice999/rock/pull/318)。履歴台帳と本報告を記録。Q/R/S/Z は一部、T/U は容量保留 |
 | 275 | [275-eve-agent-builder.md](275-eve-agent-builder.md) | Eve の子を作る Codex エージェントを、Noah の遺伝子の式につなぐ | ✅ main への直接反映 |
 | 276 | [276-noah-detail-as-prediction-market.md](276-noah-detail-as-prediction-market.md) | 掲載中の Agent の詳細を、予測市場の詳細ページと同じ仕様にする（題名 → 月の札 → チャート → 月の行と売り買いのボタン → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 一番下に「つなげる」。右に売り買いのカード、スマホは下からの板）。設計は [spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md) | ✅ PR #323（公開と本番の確かめはまだ） |
+| 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #329](https://github.com/iceiceice999/rock/pull/329)（main へは本人の承認の後。Mac の受入は 278）|
+| 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未着手（Mac の Codex）|

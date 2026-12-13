@@ -1,6 +1,6 @@
 ## 2026-12-13
 
-- Noah の Agent「手放す物を見分ける」を足した。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の既定は本人の PC の Ollama。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入はまだ（[PR #329](https://github.com/iceiceice999/rock/pull/329)）。
+- Noah の Agent「手放す物を見分ける」を足し、版 1.1 で完成品にした。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の AI は PC の中の Ollama の Gemma 4 だけ（メモリーで自動に選ぶ。クラウドの道は消した）。結果は来た順に出て止められ、迷う物は本人が三択で決め、移す前にお別れのことばを出す。起動は「Noah 手放す物を見分ける.command」1 回。部屋の物を写真で見分けるメモも足した。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入は作業票 278（[PR #329](https://github.com/iceiceice999/rock/pull/329)、作業票 277）。
 - Noah の Agent 詳細で、確認日を端末の時刻帯で表示する処理を初回描画の後に移し、サーバーとの日付の違いで React #418 が出る問題を修正（main へ直接反映）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - avoado.si Sites の保存版 399（source `d04f7a12926847d41d5795026dc870819b8b83c0`、最新 main `ea48879b0353d352b5d89ac0827bd5443f889657`、tree `35cc16535352d67422be52daabbec092983f1ad3`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
