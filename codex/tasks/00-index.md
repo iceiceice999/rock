@@ -306,6 +306,6 @@
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 279 | [279-noah-pass.md](279-noah-pass.md) | Pass（つなげると付く番号つきの券）と、接続枠（無料 6・eSIM 無限。有料の読み方に eSIM を足す）。2026-12-13 本人指示 | 実装中（Sonnet） |
-| 280 | [280-noah-era-screens.md](280-noah-era-screens.md) | 無料の画面を「昭和のパソコン」に、eSIM の画面を「2027」にする（`?era=` で見比べ。設定は閉じたまま）。2026-12-13 本人指示 | ✅ PR #PENDING |
+| 280 | [280-noah-era-screens.md](280-noah-era-screens.md) | 無料の画面を「昭和のパソコン」に、eSIM の画面を「2027」にする（`?era=` で見比べ。設定は閉じたまま）。2026-12-13 本人指示 | ✅ PR #333 |
 | 281 | [281-noah-egg-and-puzzle.md](281-noah-egg-and-puzzle.md) | キャラクターのたまご（ガチャ）と、毎日のパズル（9 枚でそろう。表を 6 つ足す。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | Codex へ渡す |
