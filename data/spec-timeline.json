@@ -92,6 +92,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "compute",
+      "title": "収益Agentでのみんなの計算の利用",
+      "detail": "運営者は既存のサーバーの本人登録を使い、共通管理画面から操作する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。「みんなの計算」を収益Agentに使い、運営者は"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-compute-766674"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "device",
       "title": "mii試作機の登録確認履歴",
       "detail": "許可・却下・時間切れを区別してMacに記録し、過去の判断は再利用しない。",
