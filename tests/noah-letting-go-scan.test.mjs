@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import * as record from '../toolkits/noah-letting-go/record.mjs';
-import { cacheKey, fitItems, loadReport, lookOver } from '../toolkits/noah-letting-go/judge.mjs';
+import { cacheKey, countsText, fitItems, loadReport, lookOver } from '../toolkits/noah-letting-go/judge.mjs';
 import { pageImage } from '../toolkits/noah-letting-go/extract.mjs';
 import { walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
 import { createJobs } from '../toolkits/noah-letting-go/jobs.mjs';
@@ -230,4 +231,29 @@ void test('the scan tool: no fitting model -> a plain answer instead of a start;
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'Zoom.dmg').id], dir: state, now: NOW });
   assert.match(moved.batch, BATCH_PATTERN);
   assert.ok(moved.batch.includes('_'));
+});
+
+void test('look --counts shows only counts: no name, reason, evidence or question of the person\'s files (277 K-3)', async (t) => {
+  const { docs, home, state } = await fixture(t);
+  const model = fakeModel();
+  const report = await lookOver({ roots: [docs], client: { ...model.client, tag: 'fake' }, dir: state, now: NOW, platform: 'linux' });
+  const secret = report.items.flatMap((item) => [item.name, item.rel, item.reason, item.evidence, item.question]).filter((text) => typeof text === 'string' && text.length > 1);
+  assert.ok(secret.length >= report.items.length * 2, 'the sample has names and reasons to hide');
+  const assertCountsOnly = (text, exact) => {
+    for (const word of [...secret, 'tennis', 'thesis', 'Zoom', '決め手', '問い:']) assert.ok(!text.includes(word), `counts must not show "${word}"`);
+    assert.match(text, /判定の番号: [a-p]{24}（7 件。/);
+    for (const row of report.summary) assert.match(text, new RegExp(`${row.label}: ${exact ? row.count : '\\d+'}`), row.label);
+    assert.match(text, /まとまり（中を見ない物）: \d+/);
+    assert.match(text, /雲の上だけにある物: \d+/);
+  };
+  const text = countsText(report, 1.234);
+  assertCountsOnly(text, true);
+  assert.match(text, /かかった時間: 1\.2 秒/);
+  // The command itself prints the same lines and nothing else on stdout.
+  const out = await new Promise((resolve, reject) => {
+    execFile(process.execPath, ['toolkits/noah-letting-go/letting-go.mjs', 'look', docs, '--model', 'none', '--counts'], { env: { ...process.env, NOAH_LETTING_GO_HOME: join(home, '.cli-state') } }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
+  });
+  assertCountsOnly(out, false);
+  assert.match(out, /モデル: なし/);
+  assert.match(out, /かかった時間: \d+\.\d 秒/);
 });

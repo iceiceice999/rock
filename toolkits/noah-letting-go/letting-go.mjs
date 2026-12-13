@@ -5,7 +5,8 @@
  *
  *   node letting-go.mjs profile                       今のわたし を見る
  *   node letting-go.mjs profile --set card.json       今のわたし を書く
- *   node letting-go.mjs look <folder...> [--model auto|ollama:<名前>|none] [--max 5000] [--json]
+ *   node letting-go.mjs look <folder...> [--model auto|ollama:<名前>|none] [--max 5000] [--json | --counts]
+ *                                                     --counts は件数だけ（名前・理由・決め手・問いを出さない。手伝う人が使う）
  *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
@@ -15,7 +16,7 @@
 import { readFile } from 'node:fs/promises';
 import { CATEGORY_LABELS } from './record.mjs';
 import { modelProblem } from './tools/files.mjs';
-import { loadProfile, lookOver, publicItem, reportPage, saveProfile } from './judge.mjs';
+import { countsText, loadProfile, lookOver, publicItem, reportPage, saveProfile } from './judge.mjs';
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 import { benchText, loadCases, runBench } from './bench.mjs';
@@ -71,7 +72,9 @@ async function main(argv) {
     const model = option(args, '--model', DEFAULT_MODEL);
     const max = Number(option(args, '--max', '5000'));
     const json = flag(args, '--json');
+    const counts = flag(args, '--counts');
     if (!args.length) throw new Error('見るフォルダを書いてください。');
+    const started = Date.now();
     const client = await modelClient(model);
     const report = await lookOver({
       roots: args,
@@ -83,6 +86,7 @@ async function main(argv) {
     });
     process.stderr.write('\n');
     if (report.modelStopped) process.stderr.write('モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度試してください。\n');
+    if (counts) return process.stdout.write(`${countsText(report, (Date.now() - started) / 1000)}\n`);
     return json ? print(report.items.map(publicItem)) : printReport(reportPage(report, { limit: 100 }));
   }
   if (command === 'move') {
@@ -111,7 +115,7 @@ async function main(argv) {
     const [root, batch, ids] = args;
     return print(await restoreBatch({ root, batch, itemIds: ids ? ids.split(',') : undefined }));
   }
-  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>] | doctor\n');
+  process.stderr.write('使い方: profile | look <folder...> [--counts] | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>] | doctor\n');
   process.exitCode = 2;
 }
 

@@ -367,6 +367,19 @@ export function reportHead(report) {
   };
 }
 
+/**
+ * Only the counts of a report, for someone helping who must not see the person's files (277 K-3).
+ * It never holds a file name, a reason, evidence or a question.
+ */
+export function countsText(report, seconds) {
+  const head = reportHead(report);
+  const lines = [`判定の番号: ${head.reportId}（${head.total} 件。モデル: ${head.model?.spec ?? 'なし'}）`];
+  for (const row of head.summary ?? []) lines.push(`  ${row.label}: ${row.count}`);
+  lines.push(`まとまり（中を見ない物）: ${head.bundleCount}`, `雲の上だけにある物: ${head.cloudOnlyCount}`);
+  if (Number.isFinite(seconds)) lines.push(`かかった時間: ${seconds.toFixed(1)} 秒`);
+  return lines.join('\n');
+}
+
 /** One page of a saved report, in display order (277 D-3: up to 100 items, under 400,000 bytes). */
 export function reportPage(report, { offset = 0, limit = PAGE_ITEMS } = {}) {
   const start = Math.max(0, Math.trunc(Number(offset) || 0));

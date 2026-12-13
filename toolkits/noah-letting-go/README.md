@@ -77,6 +77,7 @@ node start.mjs                                       # .command と同じ（接�
 node letting-go.mjs doctor                           # この PC でできる事
 node letting-go.mjs profile --set card.json          # 今のわたし
 node letting-go.mjs look ~/Documents ~/Downloads     # 見る（動かさない。--model auto|ollama:<名前>|none）
+node letting-go.mjs look ~/Downloads --counts        # 件数だけ（名前・理由・決め手・問いを出さない。手伝う人が使う）
 node letting-go.mjs move <判定の番号> <id,id,...>    # 手放す候補へ移す
 node letting-go.mjs moves ~/Documents ~/Downloads    # 移したまとまり
 node letting-go.mjs restore ~/Documents <まとまり>   # 元に戻す

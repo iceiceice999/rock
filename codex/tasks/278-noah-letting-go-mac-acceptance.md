@@ -7,7 +7,16 @@
 - 対象は `toolkits/noah-letting-go/`（版 1.1）。設計は [277 の票](277-noah-letting-go-complete.md) と [設計の 1 枚](../../docs/services/noah-letting-go.md)。
 - Linux では、試験・画面（390 px と 1280 px）・偽の AI での一周が通っている。**Mac の物は 1 つも確かめていない。** この票は、Mac だけの所を確かめる。
 - やってはいけない事: ファイルを消す・動かす操作（この票の見分けは読むだけ）。`~/Downloads` 以外のフォルダを見る事。force push。main へ直接 push。外部サービスへの申込。AGENTS.md §6 の事。
+- **本人のファイルの中を、Codex は見ない**（277 K-3）。次の事を守る:
+  - Codex は、本人のファイルの名前・中身・見分けた結果の文（理由・決め手・問い）を読まない。記録に書くのは件数と秒数だけ。
+  - `letting-go.mjs look` は、いつも `--counts` を付けて動かす（件数だけが出る）。`--json` は使わない。
+  - 見分けの記録の置き場所（`~/.noah-letting-go`。環境変数 `NOAH_LETTING_GO_HOME` がある時はその場所。`toolkits/noah-letting-go/state.mjs` の `stateDirectory()`）を、`cat`・`ls -R`・`find` などで開かない。
+  - 結果の画面を、画面の写真や DOM の読み取りで見ない。画面で確かめるのは本人で、Codex は本人の「はい・いいえ」と件数だけを書く。
+  - 本人に、ファイルの名前を聞かない。聞くのは件数だけ。
 - 結果は、この票の最後の「記録」の節に、日付と一緒に書き足して、PR にする（枝は `codex/noah-letting-go-mac-278`。`<WORK>` の中で `git switch -c codex/noah-letting-go-mac-278` してから書き、commit・push する。`<REPO>` の本人の作業中の枝では書かない）。CHANGELOG.md の先頭にも 1 行。
+  - push: `git push -u origin codex/noah-letting-go-mac-278`
+  - PR: `gh pr create --base <BASE> --head codex/noah-letting-go-mac-278 --title "278 手放す物を見分ける: Mac での確かめの記録" --body-file <本文のファイル>`
+  - `<BASE>` は、`gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'` が `false` の時は `claude/noah-letting-go-20261213`、`true` の時は `main`。
 - **PR #329 が main に入っていなくても、(a)〜(f) は PR の枝で確かめられる。(g) の公開だけは main に入った後。**
 - 以下では、リポジトリのある場所を `<REPO>`、確かめに使う作業フォルダを `<WORK>` と書く。(a) で決まる。
 
@@ -15,9 +24,14 @@
 
 ### (a) 確かめる版を用意する（main か、PR の枝か）
 
-1. リポジトリの場所を探す。動かす: `ls -d ~/rock ~/github/rock ~/projects/rock 2>/dev/null`
-   - 期待: 1 つ以上の行が出る。最初に出た物を `<REPO>` とする（例: `~/rock`）。
-   - 何も出ない時: 本人に「rock のリポジトリはどこにありますか」と聞き、答えの場所を `<REPO>` とする。
+1. リポジトリの場所を探す。次の順に見て、最初に当たった所を `<REPO>` とする。
+   1. 今いるフォルダ。動かす: `git rev-parse --show-toplevel 2>/dev/null && git remote get-url origin 2>/dev/null`
+      - 2 行出て、2 行目（origin）に `iceiceice999/rock` が入っている時: 1 行目のフォルダが `<REPO>`。
+   2. よくある場所。動かす: `for d in ~/rock ~/github/rock ~/projects/rock ~/src/rock ~/Documents/rock ~/Desktop/rock ~/Developer/rock; do [ -d "$d/.git" ] && echo "$d $(git -C "$d" remote get-url origin 2>/dev/null)"; done`
+      - origin に `iceiceice999/rock` が入っている最初の行のフォルダが `<REPO>`。（2026-12-13 の時点で、この Mac には `~/rock`・`~/github/rock`・`~/projects/rock`・`~/src/rock` は無い。）
+   3. それでも無い時: Codex 自身のプロジェクトの一覧や、最近のスレッドから rock の場所を探し、そのフォルダで `git -C <そのフォルダ> remote get-url origin` に `iceiceice999/rock` が入っている事を確かめる。
+   4. それでも分からない時だけ、本人に「rock のリポジトリはどこにありますか」と聞き、答えの場所を `<REPO>` とする。
+   - `<REPO>` が Codex の worktree（`~/.codex` や `~/.codex-work` の下）だった時も、確かめは 4 の「別の作業フォルダ `~/rock-letting-go-278`」で行う。
 2. 動かす: `gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'`
    - `true` の時は 3 へ。`false` の時は 4 へ。どちらでも止まらない。
 3. **main に入っている時。** `<WORK>` は `<REPO>` そのもの。
@@ -63,7 +77,9 @@
    - 何も出ない時: `ls /Applications/Ollama.app` を動かす。
      - ある時: `open -a Ollama` を動かし、20 秒待って、もう一度 1 を動かす。
      - 無い時: **本人に**「判定の AI を動かす Ollama を https://ollama.com/download から入れてください」と頼み、入った後で 1 からやり直す。Codex が自分で入れない。
-2. doctor の「選ばれるモデル」の行を見る。「この PC には gemma4:<名前>（約 N GB）が合います」と出ていたら、その名前で動かす: `ollama pull gemma4:<名前>`
+2. 先に、空いている場所を確かめる。動かす: `df -g ~ | tail -1`
+   - 4 列目（空き。GB）が 20 以上なら次へ。20 より少ない時: `ollama pull` を**しない。** 「記録」に空きの数を書いて止める。
+   doctor の「選ばれるモデル」の行を見る。「この PC には gemma4:<名前>（約 N GB）が合います」と出ていたら、その名前で動かす: `ollama pull gemma4:<名前>`
    - 期待: 最後に `success` が出る。数 GB を落とすので、時間がかかる。
    - 失敗した時: 出た文を貼って止める。
 3. 動かす: `curl -s http://127.0.0.1:11434/api/show -d '{"model":"gemma4:<名前>"}' | python3 -c 'import json,sys; print(json.load(sys.stdin).get("capabilities"))'`
@@ -71,6 +87,7 @@
    - **出た配列を「記録」に貼る。** `vision` が無い時は「落ちた行」に書く。
 4. もう一度 `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、**表を全部「記録」に貼る。**
    - 期待: 「Ollama」「入っているモデル」「選ばれるモデル」「AI への短い 1 問」が「できる」。「AI への短い 1 問」の秒数も貼る。
+   - Agent は、Ollama の `/api/show` が 200 で答えたモデルだけを使う（277 K-1）。「AI への短い 1 問」が「選んだ AI（…）は、この PC の Ollama に入っていません」の時は (c)-2 の pull が済んでいない。「Ollama が、… について答えませんでした」の時は Ollama が止まっているか答えない。どちらも出た文を「落ちた行」に書く。
 
 ### (d) 評価の組で判定の AI を測る
 
@@ -83,13 +100,26 @@
 
 ### (e) ~/Downloads を 50 件だけ、読むだけで見分ける
 
-1. 動かす: `node toolkits/noah-letting-go/letting-go.mjs look ~/Downloads --max 50`
-   - これは読むだけ。ファイルは 1 つも動かない。`move` は**動かさない。**
-   - 期待: 「判定の番号」と、手放す・迷う・残す・守る・未判定の件数、1 件ずつの理由が出る。
-   - **件数の 5 行と、かかった時間（だいたいでよい）を「記録」に貼る。** 1 件ずつの名前と理由は、本人のファイルの名前なので**貼らない。**
-2. 本人に、手放すの中で「これは手放さない」と思う物があったかを聞き、その件数だけを貼る（名前は貼らない）。
+1. 動かす: `node toolkits/noah-letting-go/letting-go.mjs look ~/Downloads --max 50 --counts`
+   - これは読むだけ。ファイルは 1 つも動かない。`move` は**動かさない。** `--counts` を外さない（外すと、本人のファイルの名前と理由が出る）。
+   - 期待（数は例）:
+     ```
+     判定の番号: abcdefghijklmnopabcdefgh（50 件。モデル: ollama:gemma4:e4b）
+       手放す: 12
+       迷う: 9
+       残す: 25
+       守る: 3
+       未判定: 1
+     まとまり（中を見ない物）: 2
+     雲の上だけにある物: 0
+     かかった時間: 184.3 秒
+     ```
+   - **出た行を、全部そのまま「記録」に貼る**（名前は出ないので、全部貼ってよい）。
+   - 「本人が手放さないと思う物の件数」は、ここでは聞かない。(f) の C で、本人が画面を見ながら答える。
 
 ### (f) 画面と起動を確かめる（本人と一緒に）
+
+**C（画面でしてもらう事）は、本人が Mac の前にいる時だけ行う。** 本人に 1 回だけ「今、画面を一緒に確かめられますか」と聞く。答えが無い時は、「記録」の C を「本人待ち」と書き、D（片付け）と記録の PR へ進む。A か B の起動（6 行が出るところまで）は、本人がいなくても進めてよい。
 
 まず、どの画面で確かめるかを決める。
 
@@ -124,6 +154,7 @@ Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://l
 5. ページで「PCにつないで見分ける」を押し、出てきた「このPCを接続」を押す。
    - 期待: 一番上に「ファイルの中身は、この PC の外へ出ません。判定の AI: gemma4:…（この PC の中）」が出て、「1. 今のわたし」の見出しが出る。
    - 「PC接続の保存を確認できません」と出た時: 2 をやり直してから、ページを開き直す。
+   - 「選んだ AI（…）は、この PC の Ollama に入っていません」や「Ollama が動いていないか、答えません」と出た時（277 K-1。Ollama の `/api/show` が 200 で答えないモデルには、ファイルを送らない）: (c) の 1〜2 をやり直してから、ページを開き直す。
    - ほかの文が出た時: 出た文を貼って止める。
 6. 「C. 画面でしてもらう事」へ。
 
@@ -135,6 +166,7 @@ Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://l
 - 「判定の AI」の一覧に、名前の終わりが `cloud` の AI が出ない。
 - `~/Downloads` だけを選んで「見分ける」→ 1 分以内に最初の結果が出て、件数が増えていく。「止める」で止まる。
 - 結果の行に、PDF や写真の小さい絵が出る（Quick Look）。「Finder で見る」で、Finder がそのファイルを選んだ状態で開く。
+- 手放すの中に、本人が「これは手放さない」と思う物が何件あったか。**件数だけ**を書く（名前は聞かない。書かない）。
 - 迷うの行で「まだ決めない」を押すと、その行が「まだ決めない」の枠へ移る。**「残す」「手放す」と「移す」は押さない**（この票では動かさない）。
 - 「部屋の物を写真で見る」→「カメラで撮る」で、選ぶ画面の右クリックの「iPhone から読み込む」→「写真を撮る」が出るか（連係カメラ）。出たら、身の回りの物を 1 枚撮り、「これは〜ですね」と問いが出るか。
 
@@ -163,7 +195,7 @@ Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://l
 | `.command` の PATH（Homebrew の node）・`open -a Ollama`・`ollama pull` の流れ・接続を配布パックから起こす | `start.mjs` | (f) |
 | `open -R <file>`（Finder で選んで開く） | `decide.mjs` の `reveal` | (f) |
 | 連係カメラ（ファイルの選ぶ画面から iPhone で撮る） | `components/noah-letting-go-things.tsx` | (f) |
-| Ollama のクラウドのモデルを使わない（`/api/tags` の 1 件にある `remote_host`・`remote_model` という欄の名前は Ollama の文書から読んだ物で、実物では未確認）。確かめ方: `ollama list` に `cloud` で終わる名前がある時だけ、`curl -s http://127.0.0.1:11434/api/tags` のその 1 件に `remote_host` があるかを見て、画面の「判定の AI」の一覧にその名前が出ない事を見る。無ければ「該当なし」と書く。**確かめのためにクラウドのモデルを入れない** | `model.mjs` の `ollamaStatus`・`modelInfo` | (b)・(f) |
+| Ollama のクラウドのモデルを使わない（`/api/tags` の 1 件にある `remote_host`・`remote_model` という欄の名前は、Ollama の Go の API の文書（`ListModelResponse`・`ShowResponse`）と docs.ollama.com/api/tags で確かめた。この Mac の実物では未確認）。確かめ方: `ollama list` に `cloud` で終わる名前がある時だけ、`curl -s http://127.0.0.1:11434/api/tags` のその 1 件に `remote_host` があるかを見て、画面の「判定の AI」の一覧にその名前が出ない事を見る。無ければ「該当なし」と書く。**確かめのためにクラウドのモデルを入れない** | `model.mjs` の `ollamaStatus`・`modelInfo` | (b)・(f) |
 | 雲の上だけのファイル（iCloud・Google ドライブ）を開かない | `scan.mjs` の `isCloudOnly` | (e) で件数が出れば足りる |
 
 ## 3. 記録（ここへ日付と一緒に書き足す）
