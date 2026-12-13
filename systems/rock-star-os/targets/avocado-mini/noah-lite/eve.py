@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import time
 import uuid
+import sys
+from display import send_image
 import wave
 
 from serial import Serial, SerialException
@@ -37,13 +39,28 @@ def generate(request, previous, folder):
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
                             input=json.dumps(dict(request=request, previous=previous)),
                             text=True, capture_output=True, timeout=155, check=True)
-    name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + ".html"
+    data = json.loads(result.stdout)
+    kind, content = data["task"], data["content"]
+    print("Eve selected", kind, data["model"], flush=True)
+    extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
+    name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
+    if kind == "image":
+        print("Rendering locally with SD 1.5", flush=True)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            image = Path(tmp) / name
+            subprocess.run([sys.executable, str(Path(__file__).with_name("render.py")), str(image)],
+                           input=content, text=True, capture_output=True, check=True, timeout=150)
+            from display import raster
+            raster(image)
+            os.link(image, folder / name)
+        print("Saved", name, flush=True)
+        return folder / name
     with (folder / name).open("x") as out:
-        out.write(result.stdout)
+        out.write(content)
         out.flush()
         os.fsync(out.fileno())
     print("Saved", name, flush=True)
-    return result.stdout
+    return content if kind == "code" else previous
 
 
 def session(port, pool):
@@ -58,14 +75,20 @@ def session(port, pool):
         if task and task.done():
             try:
                 if pending:
-                    previous = task.result()
-                    port.write(b"EVE SAVED\n")
+                    result = task.result()
+                    if isinstance(result, Path):
+                        send_image(port, result)
+                    else:
+                        previous = result
+                        port.write(b"EVE SAVED\n")
                     pending = None
                 else:
                     pending = task.result()
                     port.write(("EVE ASK "+pending+"\n").encode())
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)
+                if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
+                    print(str(exc.stderr)[-350:], flush=True)
                 pending = None
                 port.write(b"EVE FAIL\n")
             task = None
@@ -90,6 +113,7 @@ def session(port, pool):
             task = pool.submit(transcribe, bytes(pcm))
             pcm = None
         elif line == b"EVE BUILD" and pending and not task:
+            print("EVE BUILD confirmed", flush=True)
             task = pool.submit(generate, pending, previous, ROOT)
 
 

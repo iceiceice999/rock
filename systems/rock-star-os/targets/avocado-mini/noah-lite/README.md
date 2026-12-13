@@ -20,14 +20,24 @@
 
 状態は専用領域（noah、0x41c000、8 KiB、交互に書く2区画）の1件に保存する。測定結果の記録は既存の計画更新を使用し、仕事を自動で検収・完了させない。USB接続先は本人管理のMacを前提とする。端末の本人認証や汎用Agent実行は含まない。
 
-## Cardputer ADV で Eve に声でコードを依頼する
+## Cardputer ADV で Eve に声で依頼する
 
 実機では通常版のアプリだけを更新する。同じ表を使い、Noahの交互保存領域を保持する。画面にはNoahの状態、測定件数、動くオレンジ色の帯を表示する。Mac ON は専用の接続プログラムから直近3.5秒以内に信号が来たことを表す。音声認識と生成はUSB接続先のMacで行う。
 
-1. MacにPython 3とpyserial、Node.js 22.18以降、whisper-cli、Ollamaと qwen2.5:1.5b を用意。多言語版 ggml-base.bin を ~/Documents/Eve-Cardputer/ に置く。試験時のSHA-256は 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe。
+1. MacにPython 3.12と下記の依存、Node.js 22.18以降、whisper-cli、Ollamaと qwen2.5:1.5b、qwen3:4b を用意。多言語版 ggml-base.bin を ~/Documents/Eve-Cardputer/ に置く。試験時のSHA-256は 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe。
 2. noah.py と同時にポートを開かない。python3 -m serial.tools.list_ports -v で対象基板のSERを確認し、このディレクトリで `python3 eve.py --serial '対象のSER'` を起動。Ctrl+Cで停止。USBを差し直すと同じSERを探す。
 3. Mac ON でEnterを5秒押し続ける。録音中の表示で離し、短く日本語で話す。もう一度Enterで終了、最長約10秒。Delで取り消す。音声は一時ファイルで処理し、文字起こし後に削除する。
-4. 画面の認識結果（48文字まで）を読み、Enterで生成またはDelで破棄。確認せず60秒経つと破棄する。生成中は待つ。保存先は ~/Documents/Eve-Cardputer/Eve-日時-識別子.html。生成物は自動実行しない。開く前に内容を確認する。
-5. 同じ接続中に次の依頼をすると直前のHTMLを参照し、新しいファイルに保存する。再接続後は新規作成。Eveの会話履歴処理とローカルモデル判定を使う、単一HTML用の試作。任意のリポジトリ編集、クラウド同期は含まない。
+4. 画面の認識結果（48文字まで）を読み、Enterで生成またはDelで破棄。確認せず60秒経つと破棄する。生成中は待つ。保存先は ~/Documents/Eve-Cardputer/。画像はPNG、コードはHTML、翻訳と回答はTXT。生成物は自動実行しない。開く前に内容を確認する。
+5. 同じ接続中にコード変更を依頼すると直前のHTMLを参照し、新しいファイルに保存する。再接続後は新規作成。コードは単一HTMLに対応。任意のリポジトリ編集、クラウド同期は含まない。
 
 試験は `python3 test.py`（5秒境界、長押しの連発防止、タイマー周回、Noahの保存・再接続）と `python3 tests/voice.py`（模擬USB、確認と取消）。長押しや実際のマイク音質、表示の向きは本体で別途確認する。
+
+
+## Macでの選択と画像表示
+
+Apple Silicon Macの専用仮想環境で実行する。最初に `python -m pip install -r requirements-cardputer.txt` と `python install_image.py` を実行する。後者は [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) の固定版を約2.6 GiB取得し、重みのSHA-256を確認する。実行時の画像生成はローカルのみ。MacでOllamaを起動し、同じ環境で上記の eve.py を実行する。
+
+- route.mjs で日本語の語句と直前のコードの有無を判定。翻訳や説明、アプリ作成の明示を画像の語句より優先する。対応する依頼は毎回Ollamaの一覧とEveのカタログでダイジェストを照合し、物理メモリの4分の1までのモデルを候補にする。無制限に任意のツールを実行しない。
+- 画像用の英訳・翻訳は小さいモデル優先。HTMLは先のカウンター変更試験を踏まえ小さいモデル優先。一般回答は推論向け優先。出力の形式不備や接続失敗時は候補を順に試す。全依頼で最適なモデルを実測したわけではない。検索・動画・音楽などの専用ツールは未接続。
+- 画像は認識結果を確認してEnterで実行する。「夕焼けの海の画像を生成して」のように被写体を伝える。512×320のPNGを検査し、240×135に中央トリミングして送る。転送は80バイトずつ受領を照合する。64,800バイトとCRC32の一致後に画面へ描き、描画完了応答を受けた時だけMacでSHOWNを記録する。EnterまたはDelで戻る。元画像はMacに残る。
+- 試験は `node --experimental-strip-types tests/route.mjs`、`python tests/voice.py`、`python test.py`、`pio run`。実機では本体マイクの受信、EVE BUILD、選択結果、PNG、SHOWNと目視を別々に確認する。

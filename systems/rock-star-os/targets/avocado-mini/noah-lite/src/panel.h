@@ -1,9 +1,11 @@
 #pragma once
 #include <M5Cardputer.h>
 #include "hold.h"
+#include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE };
+static Frame frame;
 static Mode mode = HOME;
 static Hold hold;
 static uint32_t ping, started, painted;
@@ -18,6 +20,7 @@ static constexpr uint16_t ink = 0x1083, paper = 0xffde, orange = 0xfc20, green =
 
 static bool linked() { return ping && millis() - ping < 3500; }
 static void change(Mode next, const char *text = "") {
+    if (next != TRANSFER) frame.drop();
     mode = next;
     started = millis();
     snprintf(message, sizeof(message), "%s", text);
@@ -28,6 +31,7 @@ static void label(int x, int y, const char *text, uint16_t color = ink) {
     lcd.drawString(text, x, y);
 }
 static void paint() {
+    if (mode == IMAGE) return;
     uint32_t now = millis();
     if (!dirty && now - painted < 180) return;
     static int previous = -1;
@@ -53,9 +57,9 @@ static void paint() {
             lcd.setCursor(9, 32);
             lcd.setTextWrap(true);
             lcd.print(message);
-            bottom = "Enter 生成   Del 取消";
+            bottom = "Enter 実行   Del 取消";
         } else {
-            label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? "コードを生成中" : message);
+            label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? "Eve が処理中" : mode == TRANSFER ? "画像を受信中" : message);
             bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : "Mac で処理中";
         }
         label(9, 111, bottom);
@@ -89,6 +93,35 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
+    } else if (!strcmp(cmd, "FRAME") && (mode == BUILD || mode == HOME || mode == TRANSFER)) {
+        if (lcd.width() == 240 && lcd.height() == 135 && frame.begin()) {
+            change(TRANSFER);
+            Serial.println("EVE RX 0");
+        } else {
+            change(ERROR, "画像メモリ不足");
+            Serial.println("EVE BAD");
+        }
+    } else if (!strncmp(cmd, "PIX ", 4) && mode == TRANSFER) {
+        if (frame.append(cmd+4)) {
+            started = millis();
+            Serial.printf("EVE RX %u\n", unsigned(frame.received()));
+        } else {
+            change(ERROR, "受信エラー");
+            Serial.println("EVE BAD");
+        }
+    } else if (!strncmp(cmd, "SHOW ", 5) && mode == TRANSFER) {
+        uint32_t crc = strtoul(cmd+5, nullptr, 16);
+        auto pixels = frame.verify(crc);
+        if (pixels && strlen(cmd+5) == 8) {
+            lcd.setSwapBytes(false);
+            lcd.pushImage(0, 0, 240, 135, pixels);
+            lcd.waitDisplay();
+            change(IMAGE);
+            Serial.printf("EVE SHOWN %08x\n", unsigned(crc));
+        } else {
+            change(ERROR, "画像の照合失敗");
+            Serial.println("EVE BAD");
+        }
     } else if (!strncmp(cmd, "ASK ", 4) && mode == DECODE && cmd[4] && strlen(cmd+4)<sizeof(message)) {
         change(CHECK, cmd+4);
     } else if (!strcmp(cmd, "SAVED") && mode == BUILD) change(SAVED, "Mac に保存しました");
@@ -110,7 +143,9 @@ static void tick() {
     bool press = down && !wasDown;
     wasDown = down;
     bool fire = hold.update(down, millis());
-    if (mode == HOME && fire) {
+    if (mode == IMAGE && (press || keys.del)) change(HOME);
+    else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");
+    else if (mode == HOME && fire) {
         if (!linked()) change(ERROR, "Mac に接続して下さい");
         else if (!mic.begin() || !mic.record(pcm[0], 800, 16000)) {
             mic.end();
@@ -143,7 +178,7 @@ static void tick() {
         Serial.println("EVE BUILD");
         change(BUILD);
     } else if ((mode == SAVED || mode == ERROR) && (press || millis()-started > 6500)) change(HOME);
-    else if ((mode == BUILD || mode == DECODE) && millis()-started > 180000) change(ERROR, "時間切れ");
+    else if ((mode == BUILD || mode == DECODE) && millis()-started > 270000) change(ERROR, "時間切れ");
     paint();
 }
 }

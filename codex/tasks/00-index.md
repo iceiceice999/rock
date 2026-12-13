@@ -8,6 +8,8 @@
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+✅ mii・Eveの依頼別のローカル選択、画像生成と実機の描画応答（94d1f52f070）。合成音声で試験。
+
 ✅ mii・Cardputer ADVの状態表示とEve音声入力の実装（37433c53134）。実機の音声操作は未確認。
 
 ✅ mii・Noah軽量版の再起動後の保存と[障害記録](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)（5358c42d124）。電池運転と元の仕事への同期は保留。

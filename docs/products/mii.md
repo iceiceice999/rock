@@ -8,6 +8,7 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-14 [Eveのローカル選択と画像表示](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)を追加。合成音声から夕景を生成し、実機で画像表示中の応答を確認。
 - 2026-12-14 [Cardputer ADV の表示とEve音声入力](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。Enterを5秒長押ししてMacでHTMLを生成・修正する試作。実機の表示寸法と合成音声による生成を確認。
 - 2026-12-14 [Noah軽量版の実機障害記録](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)を追加。旧版の再起動後の拒否と、専用保存領域への変更後に起きた再登録エラーを記録。2区画への交互保存で実機再起動後の待機と8値を復元。電池運転・元の仕事への同期は未確認。
 - 2026-12-13 [Noah軽量版の測定手順](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。ESP32-S3向けビルド、仮想USBの切断・再接続と同じ仕事への記録を確認。実機への書き込み・電池運転・再接続は未確認。
