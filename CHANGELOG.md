@@ -1,5 +1,5 @@
 ## 2026-12-14
-- 売り場の印（道・登録に要る段・顔の確認・自動にしてよい根拠。ココナラ・A8.net・もしも・Agentboard）と、設計図ごとの「本人が触る工程の数」を `lib/noah-business.ts`・`scripts/noah-blueprint-touch.mjs`・`/noah/review/business` に足した。2026-12-14 の数: 今 3018 → 委任の後 3018（作業票 294、PR #未定）。
+- 売り場の印（道・登録に要る段・顔の確認・自動にしてよい根拠。ココナラ・A8.net・もしも・Agentboard）と、設計図ごとの「本人が触る工程の数」を `lib/noah-business.ts`・`scripts/noah-blueprint-touch.mjs`・`/noah/review/business` に足した。2026-12-14 の数: 今 3018 → 委任の後 3018（作業票 294、PR #364）。
 - NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
 - Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。
 - mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
