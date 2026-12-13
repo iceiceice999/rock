@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+/**
+ * Command line for the Noah "letting go" agent. The same functions as the
+ * local tool, for people who use only the terminal.
+ *
+ *   node letting-go.mjs profile                       今のわたし を見る
+ *   node letting-go.mjs profile --set card.json       今のわたし を書く
+ *   node letting-go.mjs look <folder...> [--model ollama:qwen2.5:7b-instruct|none] [--allow-cloud] [--max 5000] [--json]
+ *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
+ *   node letting-go.mjs moves <folder...>
+ *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
+ */
+import { readFile } from 'node:fs/promises';
+import { CATEGORY_LABELS } from './record.mjs';
+import { loadProfile, lookOver, publicReport, saveProfile } from './judge.mjs';
+import { DEFAULT_LOCAL_MODEL, modelClient } from './model.mjs';
+import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
+
+function option(args, name, fallback = undefined) {
+  const index = args.indexOf(name);
+  if (index < 0) return fallback;
+  const value = args[index + 1];
+  args.splice(index, 2);
+  return value;
+}
+
+function flag(args, name) {
+  const index = args.indexOf(name);
+  if (index < 0) return false;
+  args.splice(index, 1);
+  return true;
+}
+
+function print(value) {
+  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+}
+
+function printReport(report) {
+  const lines = [`判定の番号: ${report.reportId}（${report.total} 件。モデル: ${report.model?.spec ?? 'なし'}）`];
+  for (const row of report.summary) lines.push(`  ${row.label}: ${row.count}`);
+  let current = '';
+  for (const item of report.items) {
+    if (item.category !== current) {
+      current = item.category;
+      lines.push('', `## ${CATEGORY_LABELS[current]}`);
+    }
+    lines.push(`- [${item.id}] ${item.rootName}/${item.rel}`, `    ${item.reason}`);
+    if (item.question) lines.push(`    問い: ${item.question}`);
+  }
+  if (report.shown < report.total) lines.push('', `（${report.total} 件のうち ${report.shown} 件を表示）`);
+  process.stdout.write(`${lines.join('\n')}\n`);
+}
+
+async function main(argv) {
+  const args = [...argv];
+  const command = args.shift();
+  if (command === 'profile') {
+    const file = option(args, '--set');
+    if (file) return print(await saveProfile(JSON.parse(await readFile(file, 'utf8'))));
+    return print(await loadProfile());
+  }
+  if (command === 'look') {
+    const model = option(args, '--model', DEFAULT_LOCAL_MODEL);
+    const max = Number(option(args, '--max', '5000'));
+    const allowCloud = flag(args, '--allow-cloud');
+    const json = flag(args, '--json');
+    if (!args.length) throw new Error('見るフォルダを書いてください。');
+    const client = modelClient(model, { allowCloud });
+    const report = await lookOver({
+      roots: args,
+      client,
+      limits: { maxFiles: max, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 },
+      onProgress: ({ done, total }) => {
+        if (done % 25 === 0 || done === total) process.stderr.write(`\r${done}/${total}`);
+      },
+    });
+    process.stderr.write('\n');
+    if (report.modelStopped) process.stderr.write('モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度試してください。\n');
+    return json ? print(publicReport(report, { limit: Infinity })) : printReport(publicReport(report, { limit: Infinity }));
+  }
+  if (command === 'move') {
+    const confirmation = option(args, '--confirm');
+    const [reportId, ids] = args;
+    return print(await moveToCandidates({ reportId, itemIds: String(ids ?? '').split(',').filter(Boolean), confirmation }));
+  }
+  if (command === 'moves') return print(await listMoves({ roots: args }));
+  if (command === 'restore') {
+    const [root, batch, ids] = args;
+    return print(await restoreBatch({ root, batch, itemIds: ids ? ids.split(',') : undefined }));
+  }
+  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch>\n');
+  process.exitCode = 2;
+}
+
+main(process.argv.slice(2)).catch((error) => {
+  process.stderr.write(`${error?.message ?? error}\n`);
+  process.exitCode = 1;
+});
