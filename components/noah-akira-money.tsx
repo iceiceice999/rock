@@ -48,8 +48,11 @@ const PAYOUT_STATES: Record<string, string> = {
   pending: '振込待ち', requested: '送金中', paid: '振込済み', failed: 'やり直し待ち', held: '保留', unknown: '確認中',
 };
 const subscribeNothing = () => () => {};
-/** 次の寄港日の満月の時刻（文字）。サーバーと初回の描画は空で、描画の後に端末の時刻で出す。 */
-const nextPortDaySnapshot = () => String(noahPortDay(Date.now()).fullMoonAt);
+/**
+ * 次の寄港日が開く時刻（文字）。サーバーと初回の描画は空で、描画の後に端末の時刻帯で日付を出す（React #418 を避ける）。
+ * 満月の時刻ではなく開く時刻を使う。開く時刻は UTC の 0 時なので、見る人の時刻帯では前の日の夜になる事がある。その日から動かせる。
+ */
+const nextPortDaySnapshot = () => String(noahPortDay(Date.now()).opensAt);
 const nextPortDayServerSnapshot = () => null;
 
 const PAYER_KEYS = [['paid', '払った額'], ['toCreator', '作者へ'], ['toCompany', 'Noah へ']] as const;
@@ -128,7 +131,7 @@ export default function NoahAkiraMoney() {
   const [salesMonth, setSalesMonth] = useState('');
   const [sales, setSales] = useState<{ month: string; lines: (Line & { receipt: ReceiptRow[] })[] } | null>(null);
   const [tradeId, setTradeId] = useState<string | null>(null);
-  const portDayMoon = useSyncExternalStore(subscribeNothing, nextPortDaySnapshot, nextPortDayServerSnapshot);
+  const portDayOpensAt = useSyncExternalStore(subscribeNothing, nextPortDaySnapshot, nextPortDayServerSnapshot);
 
   useEffect(() => {
     let stopped = false;
@@ -246,8 +249,8 @@ export default function NoahAkiraMoney() {
         {view.realm === 'test' && <span className={styles.badge}>{t('テスト取引（お金は動きません）')}</span>}
       </section>
 
-      {view.portDayOnly && portDayMoon !== null && (
-        <p className={styles.muted}>{t('次の寄港日: {date}（満月）', { date: new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' }).format(new Date(Number(portDayMoon))) })}</p>
+      {view.portDayOnly && portDayOpensAt !== null && (
+        <p className={styles.muted}>{t('次の寄港日: {date}（満月）', { date: new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' }).format(new Date(Number(portDayOpensAt))) })}</p>
       )}
 
       <section className={styles.box}>
