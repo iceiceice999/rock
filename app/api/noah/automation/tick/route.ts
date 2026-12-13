@@ -1,3 +1,4 @@
+import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { noahPushService } from '@/lib/noah-push-server';
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   const xLikes = await Promise.resolve().then(() => noahXLikesService().tick()).catch(() => null);
   // 続けて任せる Agent（task 290）。閉じている時は D1 に触らず { disabled: true }。
   const standing = await Promise.resolve().then(() => noahStandingService().tick()).catch(() => null);
+  await tickRevenue().catch(() => null);
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },

@@ -92,6 +92,34 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "earn",
+      "title": "登録情報を使った案件の探索と改善",
+      "detail": "登録情報Agentを使い、案件の発見からAgentの生成、実行、改善までを本人が止めるまで繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（C）。登録情報Agentを使い、収益につながる仕"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-08d83f"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "Noahクラウドでの案件探索の継続",
+      "detail": "Macを閉じても案件の探索・試作・改善を続けられるよう、Noahのクラウドで停止まで繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。収益案件の探索・試作・改善は、Macを閉じても止"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-d784c6"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "eve",
       "title": "タイムラインのLLMタブへ直接移動",
       "detail": "すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。",
