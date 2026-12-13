@@ -25,3 +25,19 @@ export function useNoahEra(param: string | null): NoahEra {
   const saved = useSyncExternalStore(() => () => {}, savedEra, () => null);
   return noahEra({ param, saved, ...options });
 }
+
+/**
+ * 昭和の画面では、動画を自動で再生しない（作業票 280 の 2.2）。
+ * 自分で動く動画（controls の無い、飾りの動画。autoPlay の属性・見えたら play() する部品のどちらも）は、殻（[data-era="showa"]）の中で再生が始まったら止める。
+ * 本人が押して見る動画（controls が有る）は、止めない（機能を消さない）。play は泡立たないので、捕まえる側（capture）で聞く。
+ */
+export function useNoahEraStillVideos(era: NoahEra) {
+  useEffect(() => {
+    if (era !== 'showa') return;
+    const still = (target: EventTarget | null) => target instanceof HTMLVideoElement && !target.controls && !!target.closest('[data-era="showa"]');
+    const stop = (event: Event) => { if (still(event.target)) (event.target as HTMLVideoElement).pause(); };
+    document.querySelectorAll('video').forEach((video) => { if (still(video)) video.pause(); });
+    document.addEventListener('play', stop, true);
+    return () => document.removeEventListener('play', stop, true);
+  }, [era]);
+}

@@ -39,11 +39,13 @@ function AuthorVideo({ cover, onError }: { cover: NoahCoverView; onError: () => 
     let finished = false;
     let visible = false;
     let pending = false;
+    // 昭和の画面（作業票 280）では、自動で再生しない（最初の絵だけ。PinLoopVideo と同じ）。
+    const still = () => reduced.matches || !!video.closest('[data-era="showa"]');
     const sync = () => {
       if (visible && !video.getAttribute('src')) video.src = cover.url;
-      if (!visible || document.hidden || reduced.matches || finished) {
+      if (!visible || document.hidden || still() || finished) {
         video.pause();
-        if (reduced.matches && video.readyState >= 1) video.currentTime = 0;
+        if (still() && video.readyState >= 1) video.currentTime = 0;
       } else if (!pending) {
         pending = true;
         void video.play().catch(() => {}).finally(() => { pending = false; });
