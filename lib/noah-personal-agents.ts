@@ -10,6 +10,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
+import { eveBuildHands, eveBuildTracked, type EveBuildRecorder } from './eve-build-record.ts';
 
 export type SavedPersonalPlan = PersonalPlan & {
   model?: NoahPersonalModel;
@@ -79,6 +80,8 @@ export function createNoahPersonalAgentsApi(deps: {
   runtime: (body: Record<string, unknown>) => Promise<Response>;
   /** つなげる LLM を棚から選ぶ（lib/eve-shelf-server.ts）。無い時・null の時・投げた時は、今の動きのまま。 */
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
+  /** Eve の精度の記録（lib/eve-build-record-server.ts）。EVE_BUILD_RECORD が閉の時は undefined（表を読みも書きもしない）。 */
+  buildRecord?: EveBuildRecorder;
 }) {
   return async (request: Request) => {
     try {
@@ -118,11 +121,16 @@ export function createNoahPersonalAgentsApi(deps: {
         const mcp = mcpId ? mcpBuildResult(await deps.readMcpAsk!(owner, mcpId), mcpId) : null;
         if (mcpId && !mcp) throw new NoahAgentError('MCPの結果を確認できません。', 409);
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        const build = mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
-        // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
-        const shelf = deps.shelf;
-        const pick = shelf ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
-        record = await store.create(owner, store.record(body.id, { ...plan, build, ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+        // Eve の精度の記録（作業票 295）。buildRecord が無い（EVE_BUILD_RECORD が閉）時は、build と save をそのまま呼ぶだけ。
+        record = await eveBuildTracked(deps.buildRecord, { owner, designId: body.id, hands: eveBuildHands(body.plan) },
+          async () => mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel),
+          async build => {
+            // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
+            const shelf = deps.shelf;
+            const pick = shelf ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
+            return store.create(owner, store.record(body.id, { ...plan, build, ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
+          },
+          build => ({ reason: mcp ? 'mcp' : deviceBuild ? 'device' : cloudModel ? 'named' : 'measured', model: build.model }));
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, ...savedPlan } = record.noahAutomation.value;
