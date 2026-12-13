@@ -238,6 +238,13 @@ void test('thanks above the daily cap are given over the next days, once a day',
   f.advance(DAY);
   await f.operator({ action: 'support.settle' });
   assert.equal((await f.grants(FAN)).length, 2);
+  // 渡した後も、台帳の 3 つの式が通る。お礼の口は、人に送れず、180 日で切れる。
+  const audit = await createPointsLedger(f.db, POOL).audit();
+  assert.equal(audit.balanced, true);
+  assert.equal(audit.issued, want);
+  const lots = f.sql.prepare("SELECT giftable, amount, expires_at, created_at FROM noah_compute_point_lots WHERE owner_scope=?").all(await ownerScopeFor(FAN));
+  assert.ok(lots.length > 0 && lots.every(l => l.giftable === 0 && l.expires_at - l.created_at === POOL.earnedDays * DAY));
+  assert.equal(POOL.earnedDays, 180);
 });
 
 void test('with the pool closed, charged supports wait for thanks and get them later', async (t) => {
