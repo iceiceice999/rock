@@ -6,6 +6,7 @@ import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import NoahBrowserAccess from '@/components/noah-browser-access';
 import { NoahShelfOpenProvider } from '@/components/noah-shelf-open';
 import { noahShelfOpenToPublic } from '@/lib/noah-shelf-server';
+import NoahStandingPump from '@/components/noah-standing-pump';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
 export const viewport: Viewport = { themeColor: '#080808' };
 export const metadata: Metadata = { metadataBase: new URL(NOAH_PUBLIC_ORIGIN), title: 'Noah — Agentストア', description: 'Agentを見つけ、仕事を任せ、成果を受け取る。あなたとAgentの仕事をNoahひとつで。', applicationName: 'Noah', appleWebApp: { capable: true, title: 'Noah' }, icons: { icon: { url: '/brand/noah-icon-v2.png', type: 'image/png' }, apple: '/brand/noah-icon-v2.png' } };
@@ -18,4 +19,5 @@ const NOAH_FIRST_PAINT_STYLE = 'html,body{background:#080808;color-scheme:dark}'
 const NOAH_APPEARANCE_STORAGE_KEY = 'noah-detail-theme';
 const NOAH_FIRST_PAINT_SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(NOAH_APPEARANCE_STORAGE_KEY)})==='light')document.documentElement.dataset.noahAppearance='light'}catch(e){}`;
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
-export default function Layout({children}:{children:React.ReactNode}) {return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></>;}
+// 続けて任せる Agent を開いている間だけ進める部品（作業票 290）は、殻の外のすぐ隣に置く。殻は scripts/web-security-evidence.mjs の測定の入力なので、触らない。
+export default function Layout({children}:{children:React.ReactNode}) {return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></>;}

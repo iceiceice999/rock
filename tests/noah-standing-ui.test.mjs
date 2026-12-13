@@ -2,6 +2,7 @@
 // 確かめる事: 開いていない時は何も出ない。始める前の確かめの印。enable の body の形。ask に答える。記憶を消す・「覚えてよい」。
 // pump は、印（localStorage の noah.standing.on）がある時だけ動き、on の Agent が無くなると止まる。
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as intent from '../lib/owner-intent.ts';
@@ -255,4 +256,17 @@ void test('the inbox removes the flag when no Agent is on, and the personal scre
   const all = screen({ now: NOW, localStorage, fetch: () => ({ body: view({ agents: [agent({ state: 'paused', reason: 'owner' })] }) }) });
   await all.mount('components/noah-standing-inbox.tsx').tick(0);
   assert.equal(localStorage.getItem(FLAG), null);
+});
+
+// 殻（components/noah-shell.tsx）は scripts/web-security-evidence.mjs の測定の入力なので、触らない。部品は殻の外のすぐ隣に置く。
+void test('the pump sits next to the Noah shell in the Noah layout and the avoado.si home, never inside the shell', () => {
+  const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const layout = source('app/noah/layout.tsx');
+  assert.match(layout, /import NoahStandingPump from '@\/components\/noah-standing-pump';/);
+  assert.ok(layout.includes('<NoahShell mode="public">{children}</NoahShell><NoahStandingPump />'), 'Noah の頁では、殻のすぐ後ろに置く');
+  const home = source('components/os-home-entry.tsx');
+  assert.match(home, /import NoahStandingPump from '\.\/noah-standing-pump';/);
+  assert.ok(home.includes('<NoahShell mode="public"><NoahHome mode="public" /></NoahShell><NoahStandingPump />'), 'avoado.si のホームでも、殻のすぐ後ろに置く');
+  assert.equal(source('components/noah-shell.tsx').includes('NoahStandingPump'), false, '殻には置かない');
+  assert.equal(source('app/connect/device/page.tsx').includes('NoahStandingPump'), false, '短い間だけ開く頁には置かない');
 });
