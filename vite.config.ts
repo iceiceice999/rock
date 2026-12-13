@@ -61,7 +61,7 @@ const clientCloudflareWorkersStub = {
   },
 };
 
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
   process.env.WRANGLER_WRITE_LOGS ??= 'false';
@@ -82,6 +82,7 @@ export default defineConfig(async ({ mode }) => {
       esmExternalRequirePlugin(),
       createSkyLinuxLocalPlugin(),
       createSkyLocalRuntimePlugin(),
+      ...(command === 'serve' ? [(await import('./scripts/noah-local-models-plugin.mjs')).noahLocalModels()] : []),
       createSkyZoomLocalPlugin(),
       createWebBundleInventoryPlugin(),
       createNoahResearchIndexDevPlugin(),

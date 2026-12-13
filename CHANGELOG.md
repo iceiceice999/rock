@@ -1,8 +1,10 @@
 ## 2026-12-14
 
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。
+- Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
 
 ## 2026-12-13
+- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ。「モデルを繋ぐ」でMacのモデルを準備でき、接続済みMCPの文章生成ツールを選び、確認した返答を手順に使える。Mac限定でHuihui Qwen3 4Bの版別同意・試用・手動ビルドを追加（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 
 - 毎日のパズルの期間を、UTC の暦の月から、寄港日から次の寄港日まで（29 日か 30 日）に替えた。`lib/noah-port-day.ts` に `noahPortPeriod`（期間の番号・始まり・終わり）を足し、`noahPuzzlePeriod` はそれを呼ぶだけにした。表と migration は変えない（本番にパズルの記録はまだ無い）。
 - アキラ決済の、利用者が作った Agent の使用（`agent_usage`）と買い切り（`purchase`）の会社の取り分を 10% から 0% にした（2026-12-11 の本人の決定「ゼロでいい。こっちは」。`AKIRA_DECIDED.takeBps` = 0、決済の実費は受け取る側。作業票 220 の範囲 A）。テスト台帳の注文の取り分も同じ率（`lib/sky-commerce.ts`）。Sky の Stripe の道は 10% のまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)

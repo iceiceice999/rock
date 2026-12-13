@@ -90,6 +90,20 @@
       "id": "2026-12-14-character-b8f845"
     },
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "LLMタイムラインからBuildへ戻る",
+      "detail": "モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveの「＋ モデルを繋ぐ」"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-98d53e"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",
@@ -494,6 +508,20 @@
       "status": "code",
       "evidence": "lib/noah-support-store.ts",
       "id": "2026-12-13-money-8b13c4"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "eve",
+      "title": "入力欄の「＋」からビルド用LLMを選ぶ",
+      "detail": "選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（Eveの入力欄）"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-13-eve-3f0c0e"
     },
     {
       "date": "2026-12-13",
