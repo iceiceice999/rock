@@ -15,8 +15,8 @@ export type NoahAllowance = {
   kind: NoahAllowanceKind;
   /** 使った量。単位は種類ごと（cloud-day: neuron、compute-month: CPU のミリ秒、spend-month: 米ドルのセント、agents: 個）。 */
   used: number;
-  /** 上限（1 以上の整数）。単位は used と同じ。 */
-  limit: number;
+  /** 上限（1 以上の整数）。単位は used と同じ。null は無限（agents だけ。eSIM の人は、つなげる数に上限が無い）。 */
+  limit: number | null;
   /** 今、この枠で新しい仕事（依頼・接続）を始められるか。受付と同じ式で決める。 */
   canStart: boolean;
   /** 次に戻る時刻（UTC のミリ秒）。null は、時刻では戻らない枠（つなげる Agent は、切ると空く）。 */
@@ -55,12 +55,12 @@ export function noahCloudDayAllowance(input: { used: unknown; limit: unknown }, 
   return { kind: 'cloud-day', used, limit, canStart: used + held <= limit, resetsAt: noahNextUtcDay(now), reserve: held };
 }
 
-/** つなげる Agent。数え方と上限は、接続の受付（lib/noah-connect.ts）が渡す物をそのまま使う。 */
+/** つなげる Agent。数え方と上限は、接続の受付（lib/noah-connect.ts）が渡す物をそのまま使う。limit が null なら、無限（いつも canStart）。 */
 export function noahAgentSlotsAllowance(input: { live: unknown; limit: unknown; plan?: 'free' | 'paid' }): NoahAllowance | null {
-  const used = integer(input.live), limit = integer(input.limit, 1);
-  if (used === null || limit === null) return null;
+  const used = integer(input.live), limit = input.limit === null ? null : integer(input.limit, 1);
+  if (used === null || (input.limit !== null && limit === null)) return null;
   return {
-    kind: 'agents', used, limit, canStart: used < limit, resetsAt: null,
+    kind: 'agents', used, limit, canStart: limit === null || used < limit, resetsAt: null,
     ...(input.plan === 'free' || input.plan === 'paid' ? { plan: input.plan } : {}),
   };
 }

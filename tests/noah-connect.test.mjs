@@ -74,7 +74,7 @@ void test('one press connects: the handshake runs inside the request, and nothin
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store, private');
   const { ownerScope, connectedAt, ...body } = response.body;
-  assert.deepEqual(body, { id: uuid(1), state: 'connected', revision: 3, agentId: familyId(1), name: 'Agent 1', digest: w.f.candidate(1).record_sha256, place: 'provider', placeLabel: `相手のサーバー（${hostOf(1)}）`, deviceId: null });
+  assert.deepEqual(body, { id: uuid(1), state: 'connected', revision: 3, agentId: familyId(1), name: 'Agent 1', digest: w.f.candidate(1).record_sha256, place: 'provider', placeLabel: `相手のサーバー（${hostOf(1)}）`, deviceId: null, pass: { number: 1, holders: 1 } });
   assert.match(ownerScope, /^owner-v1:[a-f0-9]{64}$/);
   assert.equal(connectedAt, w.f.time());
   // 行: 握手で得た道具の定義の hash と、同意した時の接続要件・送り先・権限。

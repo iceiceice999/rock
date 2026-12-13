@@ -589,8 +589,12 @@ export function noahAdviceRuleChecks(output: string): { id: 'cites-sources' | 'u
 // つなげる数（料金ごと。数えるのはカード）
 // ---------------------------------------------------------------------------
 
-/** 2026-11-21 の本人の決定: 無料でも基本は使えて、6 個までつなげる。課金すると、もっとつなげる。値段は未定（数だけ切り替える）。 */
-export const NOAH_PLAN_CARDS = { free: 6, paid: NOAH_ASK_LIMITS.connectLive } as const;
+/**
+ * つなげるカードの数（料金ごと）。null は、無限（数の上限を持たない）。
+ * 2026-11-21 の本人の決定: 無料でも基本は使えて、6 個までつなげる。2026-12-13（task 279）の本人の決定: 有料（eSIM の人）は無限。
+ * 無限でも、安全のための柵（NOAH_ASK_LIMITS の connectPerMinute・connectPerDay）は、そのまま効く。
+ */
+export const NOAH_PLAN_CARDS: { readonly free: number; readonly paid: number | null } = { free: 6, paid: null };
 export type NoahPlan = keyof typeof NOAH_PLAN_CARDS;
 
 /** つないでいるカードの数。同じパッケージの中の接続は、何本あっても 1 と数える。パッケージの外の接続は、1 本が 1。 */
@@ -610,7 +614,7 @@ export function noahLiveCards(connections: readonly { packageId: string | null }
  */
 export function noahPlanConnectGate(plan: NoahPlan, counts: { liveCards: number; lastMinute: number; lastDay: number }, adding: 'new_card' | 'same_package'): NoahConnectGate {
   const live = adding === 'same_package' ? Math.max(0, counts.liveCards - 1) : counts.liveCards;
-  const gate = noahConnectGate({ live, lastMinute: counts.lastMinute, lastDay: counts.lastDay }, { ...NOAH_ASK_LIMITS, connectLive: NOAH_PLAN_CARDS[plan] });
+  const gate = noahConnectGate({ live, lastMinute: counts.lastMinute, lastDay: counts.lastDay }, { ...NOAH_ASK_LIMITS, connectLive: NOAH_PLAN_CARDS[plan] ?? Number.POSITIVE_INFINITY });
   if (!gate.ok && gate.code === 'live' && plan === 'free') {
     return { ...gate, message: `無料でつなげるのは ${NOAH_PLAN_CARDS.free} 個までです。使っていないものを切ると、空きができます。` };
   }
