@@ -1,0 +1,36 @@
+.layer {
+  position: fixed;
+  z-index: 8;
+  inset: calc(76px + env(safe-area-inset-top, 0px)) 0 calc(108px + env(safe-area-inset-bottom, 0px));
+  width: 100%;
+  height: calc(100% - 184px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.sprite {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+.byakko { background-image: url('/noah/mascots/byakko-walk.png'); }
+.eve { background-image: url('/noah/mascots/eve-walk.png'); }
+
+:global(body:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus, [contenteditable="true"]:focus, [aria-modal="true"]:not([hidden]), :popover-open)) .layer {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer { display: none; }
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 12px;
+  cursor: pointer;
+}
+.toggle input {
+  flex: none;
+  margin: 0;
+}
