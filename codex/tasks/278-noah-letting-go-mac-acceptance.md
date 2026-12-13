@@ -200,4 +200,26 @@ Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://l
 
 ## 3. 記録（ここへ日付と一緒に書き足す）
 
-（まだ無い）
+### 2026-12-14（JST）
+
+- (a)-1: Mac 上で `origin` が `iceiceice999/rock` のフォルダを確認。
+- (a)-2: `.merged` は `false`。対象は PR #329 の枝 `claude/noah-letting-go-20261213`。GitHub 上の対象 SHA は `cf56974199174ee436493957a9ec9da066d5eff3`。(a)-5 の作業フォルダでの SHA 確認は未実施。
+- (a)-4-1: `~/rock-letting-go-278` は存在しなかった。
+- **落ちた行 (a)-4-2:** `git fetch` が終了コード 128 で失敗し、`git worktree add` まで進まなかった。Mac のデータボリュームの空きは直後の確認で 287,804 KiB（約 281 MiB）。エラー中の一時ファイル名は伏せた。
+
+  ```text
+  fatal: Unable to create temporary file '[伏せ字]': No space left on device
+  fatal: fetch-pack: invalid index-pack output
+  ```
+
+  手順前の票取得時にも `git fetch` が失敗した。票は GitHub API から読んだ。
+
+  ```text
+  fatal: write error: No space left on device
+  fatal: fetch-pack: invalid index-pack output
+  ```
+
+- **未実施:** (a)-5〜(a)-7、(b)〜(e)、(f) の A/B・C。作業フォルダを作れなかったため (a)-4-2 で停止。(f) の D で止めるプロセスは起動していない。Ollama のモデル確認と本人に画面を確認してもらう段階には進んでいない。
+- **本人待ち:** なし。
+- **公開:** (g) は PR #329 が main に入っていないため未実施。
+- 作業フォルダを作れなかったため、記録のコミットと枝の作成には GitHub API を使った。
