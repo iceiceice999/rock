@@ -249,8 +249,8 @@
       "area": "money",
       "title": "こどもも最初から Ark に入れる（18 歳までは年輪を記録）",
       "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-ark.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。こども）"
