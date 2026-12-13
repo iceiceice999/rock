@@ -1,7 +1,9 @@
 ## 2026-12-13
 
 - Noah の Agent「手放す物を見分ける」を足した。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の既定は本人の PC の Ollama。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入はまだ（PR は下の記録）。
+- Noah の Agent 詳細で、確認日を端末の時刻帯で表示する処理を初回描画の後に移し、サーバーとの日付の違いで React #418 が出る問題を修正（main へ直接反映）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
+- avoado.si Sites の保存版 399（source `d04f7a12926847d41d5795026dc870819b8b83c0`、最新 main `ea48879b0353d352b5d89ac0827bd5443f889657`、tree `35cc16535352d67422be52daabbec092983f1ad3`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - README の Eve の節に「エージェントエンジニアリング」の定義を足した（本人の指示）。定義（つなぎ目と、困りごとが消えた証拠までを設計する技術）、公式、3 つの層、他社の同じ言葉との違い、設計書へのリンク。目次にも 1 つ足した。README は 199 行。`docs/products/eve.md` に記録。実装は変えていない。
 - 掲載中の Agent の詳細を、予測市場の詳細ページの並びに変えた（題名 → 月の札 → チャート → 月の行 → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 下に貼り付く「つなげる」の帯。幅 1024 px 以上は右に売り買いのカード、狭い時は下からの板）。予測市場の入口に、読むだけの履歴・量・持ち高の上位・新しい注文・ほかの Agent の市場を足した。掲載していない Agent の詳細は変えていない。migration なし。公開と本番の確かめはまだ（task 276・[PR #323](https://github.com/iceiceice999/rock/pull/323)）。
 - Eve の Agent 作成役を、負の台帳・解消の証拠・道の選定から始める手順に修正し、不足する部品を既存の Eve ビルドで生成できるようにした（作業票 275、main へ直接反映）。

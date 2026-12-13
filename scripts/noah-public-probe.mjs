@@ -52,9 +52,12 @@ for (const route of routes(join(root, 'app/api')).sort()) {
     await new Promise((resolve) => setTimeout(resolve, 120));
   }
 }
-if (asJson) { console.log(JSON.stringify(results, null, 1)); process.exit(0); }
-const counts = {};
-for (const r of results) if (!r.skipped) counts[r.status] = (counts[r.status] || 0) + 1;
-console.log(`cookie issued: ${!!cookie}; status counts: ${JSON.stringify(counts)}`);
-for (const r of results.filter((r) => !r.skipped && (r.status === 200 || r.status >= 500 || r.status === -1)))
-  console.log(`${r.who.padEnd(7)} ${String(r.status).padEnd(4)} ${r.route.padEnd(52)} ${String(r.size).padStart(7)}B ${r.keys}`);
+if (asJson) {
+  console.log(JSON.stringify(results, null, 1));
+} else {
+  const counts = {};
+  for (const r of results) if (!r.skipped) counts[r.status] = (counts[r.status] || 0) + 1;
+  console.log(`cookie issued: ${!!cookie}; status counts: ${JSON.stringify(counts)}`);
+  for (const r of results.filter((r) => !r.skipped && (r.status === 200 || r.status >= 500 || r.status === -1)))
+    console.log(`${r.who.padEnd(7)} ${String(r.status).padEnd(4)} ${r.route.padEnd(52)} ${String(r.size).padStart(7)}B ${r.keys}`);
+}
