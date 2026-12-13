@@ -2,7 +2,7 @@
 // 本人確認の書類（投函口）。作業票 292。保存済み情報（/noah/manage/connections?view=profile-data）の中に置く。
 // 書類は、この端末の中で、登録を実行する役の公開鍵で封をしてから送る。入れた物は二度と表示しない。
 // 設定が閉じている時・公開鍵が無い時は、何も描かない（HTML に 1 字も足さない）。
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { checkIdentityInput, NOAH_SEAL_KINDS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -30,14 +30,14 @@ export default function NoahIdentitySeal() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(ENDPOINT, { cache: 'no-store', credentials: 'same-origin' });
-      const body = await response.json() as SealState | { available: false };
-      setState(response.ok && body.available ? body : null);
-    } catch { setState(null); }
+  useEffect(() => {
+    let live = true;
+    fetch(ENDPOINT, { cache: 'no-store', credentials: 'same-origin' })
+      .then(async response => ({ ok: response.ok, body: await response.json() as SealState | { available: false } }))
+      .then(({ ok, body }) => { if (live) setState(ok && body.available ? body : null); })
+      .catch(() => { if (live) setState(null); });
+    return () => { live = false; };
   }, []);
-  useEffect(() => { void load(); }, [load]);
   if (!state || !state.keys.length) return null;
 
   async function post(body: Record<string, unknown>) {
@@ -50,8 +50,9 @@ export default function NoahIdentitySeal() {
     setNotice('');
     const data = new FormData(form);
     const files = (await Promise.all([readFile(data.get('file1') as File | null), readFile(data.get('file2') as File | null)])).filter((file): file is Uint8Array => Boolean(file));
-    const number = String(data.get('number') ?? '').trim().toUpperCase();
-    const expiresOn = String(data.get('expiresOn') ?? '');
+    const text = (name: string) => { const value = data.get(name); return typeof value === 'string' ? value : ''; };
+    const number = text('number').trim().toUpperCase();
+    const expiresOn = text('expiresOn');
     const now = Date.now();
     const problem = checkIdentityInput({ kind, country, number, expiresOn, files }, new Date(now).toISOString().slice(0, 10));
     if (problem) { setNotice(t(problem)); return; }
@@ -98,7 +99,7 @@ export default function NoahIdentitySeal() {
       {kind === 'passport' && country === 'JP' && <p className={styles.note}>{t('2020 年 2 月 4 日以降に発行された旅券には、住所の欄がありません。住所の確認には使えない事があります。')}</p>}
       <button type="submit" className={styles.submit} disabled={busy}>{t('封をして預ける')}</button>
     </form>}
-    {notice && <p role="status" className={styles.notice}>{notice}</p>}
+    {notice && <output className={styles.notice}>{notice}</output>}
     {state.handovers.length > 0 && <details className={styles.handovers}>
       <summary>{t('渡した記録')}</summary>
       <ul>{state.handovers.map(item => <li key={item.id}>{date(item.createdAt)} · {item.destination} · {item.fields.join(', ')} · {t(STATE_LABELS[item.state] ?? item.state)}</li>)}</ul>
