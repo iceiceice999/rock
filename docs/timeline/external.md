@@ -6,4 +6,4 @@
 
 ## 2026-09
 
-◌ 2026-09-04　**GitHubとTelegramのbot統合（アイアンマン）**　— TelegramからCodexへ指示と結果を受けられるが「いまいちやった」。フロントをアイアンマンにする？　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L672)<br>
+◌ 2026-09-04　**GitHubとTelegramのbot統合（アイアンマン）**　— TelegramからCodexへ指示と結果を受けられるが「いまいちやった」。フロントをアイアンマンにする？　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L675)<br>
