@@ -86,7 +86,8 @@ export function noahArkHeadcount(children: readonly NoahArkChild[], month: strin
 /** 呼び名。前後の空白を除いて 1〜20 字（本名でなくてよい）。改行・制御文字は受けない。 */
 export function noahArkLabel(value: unknown): string {
   const text = typeof value === 'string' ? value.normalize('NFC').trim() : '';
-  const length = [...text].length;
+  // D1 の CHECK（length）と同じ、コードポイントの数で数える。
+  const length = Array.from(text).length;
   if (!length || length > NOAH_ARK_LIMITS.labelMax || /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(text)) {
     throw new NoahAgentError('呼び名は 1〜20 字で入れてください。', 400);
   }

@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import NoahArk from './noah-ark';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-teikibin.module.css';
 
@@ -167,6 +168,9 @@ export default function NoahTeikibin() {
           </>
         )}
       </section>
+
+      {/* こどもの Ark（作業票 286）。切り替え NOAH_ARK_CHILDREN が閉じている時は、何も出さない。 */}
+      <NoahArk />
 
       {person && !person.revoked && price !== null && (
         <section className={styles.plan}>
