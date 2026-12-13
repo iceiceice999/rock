@@ -1,5 +1,6 @@
 ## 2026-12-14
 - 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、[PR #372](https://github.com/iceiceice999/rock/pull/372)）。
+- 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。
 - 年表の検査を、止めるから自分で直るに変えた。点の無い決定の行は `npm run timeline:sync` が仮の点（そのほか・未確認）を足し、`check` は知らせだけ（`--strict` で失敗）。main の 2026-12-14 の 2 行に点を足した（scripts/spec-timeline.mjs、PR #363）。
 - 設計「Dove と登録エージェント」（docs/noah/dove-and-registration-20261214.md）と作業票 292〜296 を足した。決定の記録 07 に 2026-12-14 の 6 行と 2026-12-13 の 2 行（失敗と見えた仕事・Cabin）、年表に 9 点（ほかに、main に先に入った 07 の 2 行〔収益案件の繰り返し〕にも 2 点）。前の波の後始末（pass-cabin-ark に 13 章、作業票一覧の同じ行の重なりを 1 つ消す）（PR #363）。
 
@@ -8,6 +9,7 @@
 - Eyeの運転タブから公開募集の探索・試作・停止を操作。みんなの計算の運営者枠と、一般語による募集の類似度判定を接続（作業票275・291、main直接反映）。
 - miiの確認音とキー受付を同期し、USBの分割応答を復元。実機でEnter許可とB却下の保存を確認（main 直接反映）。
 - miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
+- EveのLLM選択で上部の枠と重複候補を削除。カードで接続を確認し、LLMタブのメニューで準備済みモデルを選ぶ（PR #361）。
 - Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
 - NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
 - Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。

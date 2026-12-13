@@ -1,0 +1,30 @@
+/* 任せ方（作業票 298）。新しい色・字・影は足さず、Noah の面・線・薄い字の変数と、
+   noah-standing.module.css の形（角 12〜20px・押す所 44px 以上）だけを使う。 */
+.panel{margin:24px 0;padding:20px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:20px;background:var(--noah-theme-panel, #fff);min-width:0;overflow-wrap:anywhere;line-height:1.7}
+.panel h2,.panel h3{margin:0 0 8px;font-size:19px}
+.panel h3{font-size:16px}
+.panel p{margin:8px 0}
+.note,.reason{font-size:14px;color:var(--noah-theme-muted, #706979);line-height:1.7}
+.reason{margin:4px 0 0}
+.error{color:var(--noah-theme-danger, #8b4138);background:var(--noah-theme-panel, #fff6f4);padding:12px;border-radius:12px}
+.panel button{font:inherit;min-height:44px;min-width:44px;padding:10px 16px;border:1px solid var(--noah-theme-line, #e4ddec);background:var(--noah-theme-panel, #fff6ee);color:var(--noah-theme-link, #5c381d);border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
+.panel button:disabled{opacity:.6;cursor:default}
+.panel button[aria-pressed=true]{background:var(--noah-theme-raised, #fff1e2);border-color:#b15b1b;font-weight:650}
+.panel button:focus-visible,.panel input:focus-visible{outline:3px solid #ab4a08;outline-offset:3px}
+.waiting{margin:16px 0;padding:14px 0;border-top:1px solid var(--noah-theme-line, #eee9f2);border-bottom:1px solid var(--noah-theme-line, #eee9f2)}
+.list,.rows{list-style:none;margin:0;padding:0}
+.list li{display:flex;flex-direction:column;gap:2px;padding:12px 0;min-width:0}
+.list li+li,.rows li+li{border-top:1px solid var(--noah-theme-line, #eee9f2)}
+.list span{font-size:14px;color:var(--noah-theme-muted, #706979)}
+.list .target{font-size:16px;color:var(--noah-theme-text, #242329)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 0;min-width:0}
+.label{display:flex;flex-direction:column;min-width:0}
+.label span{font-size:14px;color:var(--noah-theme-muted, #706979)}
+.levels{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.rows .reason,.cap{grid-column:1/-1}
+.cap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.cap .reason{flex:1 1 100%}
+.cap label{display:flex;flex-direction:column;gap:6px;font-weight:600;flex:1 1 200px;min-width:0}
+.cap input{min-height:44px;box-sizing:border-box;width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--noah-theme-line, #d8d1df);border-radius:12px;font:inherit;font-size:16px;color:var(--noah-theme-text, #242329);background:var(--noah-theme-panel, #fff)}
+@media(max-width:640px){.panel{padding:16px 14px}.rows li{grid-template-columns:minmax(0,1fr)}.levels{justify-content:stretch}.levels button{flex:1 1 0}}
