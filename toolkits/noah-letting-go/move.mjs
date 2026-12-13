@@ -49,9 +49,14 @@ async function freePath(path) {
   throw new Error('NO_FREE_NAME');
 }
 
+/**
+ * "2026-12-13_14-50-00". The "_" keeps the date and the time apart, so the
+ * connector's guard does not read the whole name as one card number.
+ */
+export const BATCH_PATTERN = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$/;
 function batchName(now) {
-  const stamp = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  return stamp;
+  const stamp = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+  return `${stamp.slice(0, 10)}_${stamp.slice(11).replace(/:/g, '-')}`;
 }
 
 /**
@@ -171,7 +176,7 @@ export async function listMoves({ roots, now = new Date() } = {}) {
 
 /** Moves a batch (or some of it) back to where it was. Skips any place that is now taken. */
 export async function restoreBatch({ root, batch, itemIds, fs = { lstat, mkdir, rename, writeFile } } = {}) {
-  if (typeof batch !== 'string' || !/^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}$/.test(batch)) throw new Error('BATCH_INVALID');
+  if (typeof batch !== 'string' || !BATCH_PATTERN.test(batch)) throw new Error('BATCH_INVALID');
   const candidateRoot = join(resolve(root), CANDIDATE_DIR);
   const manifestPath = join(candidateRoot, batch, 'moves.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));

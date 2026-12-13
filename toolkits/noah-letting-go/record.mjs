@@ -23,6 +23,8 @@ export const TOOL_NAMES = Object.freeze({
   profile: 'letting_go_profile',
   scan: 'letting_go_scan',
   scanStatus: 'letting_go_scan_status',
+  scanCancel: 'letting_go_scan_cancel',
+  report: 'letting_go_report',
   move: 'letting_go_move',
   restore: 'letting_go_restore',
   moves: 'letting_go_list_moves',
@@ -57,6 +59,17 @@ export function pickModel({ totalGB, installed }) {
 export function modelSizeGB(tag) {
   return MODEL_LADDER.find((step) => step.tag === tag)?.sizeGB ?? null;
 }
+
+/**
+ * Hex -> the letters a..p. The connector's guard reads every request as
+ * text and refuses a long run of digits as a phone or card number, so the
+ * ids the page sends back never hold a digit.
+ */
+export function hexToLetters(hex) {
+  return String(hex).toLowerCase().replace(/[0-9a-f]/g, (char) => String.fromCharCode(97 + Number.parseInt(char, 16)));
+}
+export const ID_PATTERN = /^[a-p]{16}$/;
+export const REPORT_ID_PATTERN = /^[a-p]{24}$/;
 
 /** The folder (inside each searched folder) that holds what the person may let go. */
 export const CANDIDATE_DIR = '_手放す候補';

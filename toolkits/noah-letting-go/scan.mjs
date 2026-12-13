@@ -26,6 +26,25 @@ const SKIP_DIRS = new Set([
 const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key'];
 const SKIP_FILES = new Set(['.DS_Store', 'Icon\r', 'desktop.ini', 'Thumbs.db', '.localized']);
 
+/**
+ * A folder that directly holds one of these is a "bundle": a project or a
+ * vault that is one thing (277 D-1). The agent never looks inside, because
+ * moving one file out of it would break it.
+ */
+const BUNDLE_MARKS = [
+  ['.git', 'git'], ['.svn', 'svn'], ['.hg', 'hg'], ['.obsidian', 'obsidian'],
+  ['package.json', 'node'], ['pyproject.toml', 'python'], ['Cargo.toml', 'rust'], ['go.mod', 'go'],
+  ['Gemfile', 'ruby'], ['Podfile', 'cocoapods'],
+];
+const BUNDLE_SUFFIXES = [['.xcodeproj', 'xcode'], ['.xcworkspace', 'xcode']];
+
+/** The kind of bundle a folder is, from the names directly inside it, or null. */
+export function bundleKind(names) {
+  for (const [mark, kind] of BUNDLE_MARKS) if (names.includes(mark)) return kind;
+  for (const [suffix, kind] of BUNDLE_SUFFIXES) if (names.some((name) => name.toLowerCase().endsWith(suffix))) return kind;
+  return null;
+}
+
 export function skipDirectory(name) {
   if (name.startsWith('.')) return true;
   if (SKIP_DIRS.has(name)) return true;
@@ -41,12 +60,15 @@ export function isCloudOnly(stats) {
 }
 
 /**
- * Lists the files under each root. Returns { files, truncated, skipped }.
+ * Lists the files under each root. Returns { files, truncated, skipped, bundles }.
  * Each file: { path, root, rel, name, size, modifiedAt, createdAt, cloudOnly }.
+ * Each bundle: { root, rel, kind } (a project or vault that was not opened).
+ * The chosen folder itself is always walked, even when it is a bundle.
  */
 export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, readdir, realpath } } = {}) {
   const files = [];
   const skipped = [];
+  const bundles = [];
   let truncated = false;
   const seenRoots = new Set();
   for (const given of roots) {
@@ -67,6 +89,11 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, 
         entries = await fs.readdir(dir, { withFileTypes: true });
       } catch {
         skipped.push({ path: dir, reason: 'unreadable-folder' });
+        continue;
+      }
+      const kind = depth > 0 ? bundleKind(entries.map((entry) => entry.name)) : null;
+      if (kind) {
+        bundles.push({ root, rel: relative(root, dir).split(sep).join('/'), kind });
         continue;
       }
       entries.sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
@@ -110,7 +137,8 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, 
     if (truncated) break;
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { files, truncated, skipped };
+  bundles.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  return { files, truncated, skipped, bundles };
 }
 
 export function sha256File(path) {

@@ -1,0 +1,151 @@
+/**
+ * Tools that read: the usual places, the 「今のわたし」 card, and a look over
+ * folders (start, read its progress piece by piece, stop, read a saved report).
+ * None of them changes a file.
+ */
+import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB } from '../record.mjs';
+import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
+import { DEFAULT_MODEL, modelClient } from '../model.mjs';
+import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
+
+/** The person-facing words when no model can be used (277 D-3, G-4). */
+export function modelProblem(error) {
+  const recommend = error?.recommend ?? null;
+  const sizeGB = error?.sizeGB ?? modelSizeGB(recommend);
+  const fit = recommend ? `この PC には ${recommend}（約 ${sizeGB} GB）が合います。` : '';
+  if (error?.code === 'OLLAMA_NOT_RUNNING')
+    return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB, message: `判定の AI を動かす Ollama が動いていません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+  if (error?.code === 'MODEL_MISSING')
+    return { status: 'model-missing', writes: 'none', recommend, sizeGB, message: `${fit}ターミナルで「ollama pull ${recommend}」を動かすか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+  return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error).slice(0, 120) };
+}
+
+export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
+  return sky
+    .tool({
+      name: TOOL_NAMES.places,
+      title: '見られる場所',
+      description: 'このコンピューターにある、書類・デスクトップ・ダウンロード・iCloud Drive・Google ドライブ・外付けドライブの場所を読みます。中身は読みません。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_folder_names'],
+      price,
+      timeoutSeconds: 10,
+      handler: async () => {
+        const places = await usualPlaces(folderOptions);
+        return { status: 'listed', writes: 'none', message: `見られる場所は ${places.length} か所です。`, places };
+      },
+    })
+    .tool({
+      name: TOOL_NAMES.profile,
+      title: '「今のわたし」を読む・書く',
+      description: '判定の土台になる「今のわたし」のカード（今している事・まだ生きている計画・終わった事など）を読みます。card を渡した時だけ書き換えます。このコンピューターの中にだけ置きます。',
+      inputSchema: { type: 'object', properties: { card: { type: 'object' } }, additionalProperties: false },
+      outputSchema,
+      sideEffects: ['local_write'],
+      permissions: ['read_write_profile'],
+      price,
+      timeoutSeconds: 10,
+      handler: async (args) => {
+        if (args.card) return { status: 'saved', writes: 'profile', message: '「今のわたし」を保存しました。', profile: await saveProfile(args.card, { dir }) };
+        return { status: 'read', writes: 'none', message: '「今のわたし」を読みました。', profile: await loadProfile({ dir }) };
+      },
+    })
+    .tool({
+      name: TOOL_NAMES.scan,
+      title: 'いらない物を見分ける',
+      description: '選んだフォルダのファイルを読み、手放す・迷う・残す・守るに分ける見分けを、裏で始めます。ファイルは動かしません。雲の上だけにあるファイルは開きません。結果は「見分けの進み具合」で、来た順に読みます。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          folders: foldersSchema,
+          model: { type: 'string', description: `判定に使う AI。既定は "${DEFAULT_MODEL}"（この PC に合う物を、この PC の中の Ollama から選ぶ）。"ollama:<名前>" で指定。"none" で決まった処理だけ` },
+          maxFiles: { type: 'integer', minimum: 1, maximum: 20000 },
+        },
+        required: ['folders'],
+        additionalProperties: false,
+      },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_files'],
+      price,
+      timeoutSeconds: 20,
+      handler: async (args) => {
+        const refused = checkFolders(args.folders, folderOptions);
+        if (refused) return refused;
+        if (jobs.running) return { status: 'already-running', writes: 'none', message: '前の見分けがまだ動いています。終わるか止めてから始めてください。', jobId: jobs.running };
+        let client;
+        try {
+          client = options.client !== undefined && (args.model ?? DEFAULT_MODEL) !== 'none' ? options.client : await modelClient(args.model ?? DEFAULT_MODEL, options.ollama ?? {});
+        } catch (error) {
+          return modelProblem(error);
+        }
+        const { jobId } = jobs.start({
+          roots: args.folders.map((path) => expandHome(path, folderOptions.home)),
+          client,
+          limits: { maxFiles: args.maxFiles ?? 5000, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 },
+          deps: options.deps,
+          now: options.now,
+          platform: folderOptions.platform,
+        });
+        return { status: 'started', writes: 'none', message: '見分け始めました。ファイルは動かしません。', jobId, model: client?.spec ?? null, vision: Boolean(client?.vision) };
+      },
+    })
+    .tool({
+      name: TOOL_NAMES.scanStatus,
+      title: '見分けの進み具合',
+      description: '始めた見分けの進み具合と、since 番目から後に分けた物（100 件まで）を読みます。next を次の since にして続きを読みます。',
+      inputSchema: { type: 'object', properties: { jobId: { type: 'string', pattern: '^job-[a-p]{24}$' }, since: { type: 'integer', minimum: 0 } }, required: ['jobId'], additionalProperties: false },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_files'],
+      price,
+      timeoutSeconds: 10,
+      handler: async (args) => {
+        const status = jobs.status(args.jobId, args.since ?? 0);
+        if (!status) return { status: 'unknown-job', writes: 'none', message: 'その見分けは見つかりません。Agent を起動し直した時は、もう一度見てください。' };
+        return { writes: 'none', ...status };
+      },
+    })
+    .tool({
+      name: TOOL_NAMES.scanCancel,
+      title: '見分けを止める',
+      description: '動いている見分けを止めます。見終えた分だけで判定を保存します。残りは入れません。ファイルは動かしません。',
+      inputSchema: { type: 'object', properties: { jobId: { type: 'string', pattern: '^job-[a-p]{24}$' } }, required: ['jobId'], additionalProperties: false },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_files'],
+      price,
+      timeoutSeconds: 55,
+      handler: async (args) => {
+        const result = await jobs.cancel(args.jobId);
+        if (!result) return { status: 'unknown-job', writes: 'none', message: 'その見分けは見つかりません。' };
+        if (result.state === 'running') return { status: 'stopping', writes: 'none', message: '止めています。今見ている 1 件が終わると止まります。' };
+        return { status: result.state, writes: 'none', message: result.message, ...(result.reportId ? { reportId: result.reportId } : {}) };
+      },
+    })
+    .tool({
+      name: TOOL_NAMES.report,
+      title: '判定を読む',
+      description: '保存した判定を、offset 番目から 100 件まで読みます（画面を開き直した時用）。',
+      inputSchema: {
+        type: 'object',
+        properties: { reportId: { type: 'string', pattern: REPORT_ID_PATTERN.source }, offset: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 100 } },
+        required: ['reportId'],
+        additionalProperties: false,
+      },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_files'],
+      price,
+      timeoutSeconds: 20,
+      handler: async (args) => {
+        try {
+          return { status: 'read', writes: 'none', report: reportPage(await loadReport(args.reportId, { dir }), { offset: args.offset ?? 0, limit: args.limit ?? 100 }) };
+        } catch {
+          return { status: 'unknown-report', writes: 'none', message: 'その判定は見つからないか、見た後に変わりました。もう一度見分けてください。' };
+        }
+      },
+    });
+}

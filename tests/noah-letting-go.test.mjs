@@ -321,16 +321,27 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   assert.deepEqual(places.places.map((p) => p.folder), ['~/Documents']);
   const started = await call(TOOL_NAMES.scan, { folders: ['~/Documents'] });
   assert.equal(started.status, 'started');
-  let judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId });
-  for (let i = 0; i < 50 && judged.status === 'running'; i++) {
+  // 277 D-3: the items come piece by piece; `next` is the next `since`.
+  const items = new Map();
+  let since = 0;
+  let judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId, since });
+  for (let i = 0; i < 100; i++) {
+    for (const item of judged.items) items.set(item.id, item);
+    since = judged.next;
+    if (judged.status !== 'running' && !judged.more) break;
     await new Promise((done) => setTimeout(done, 20));
-    judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId });
+    judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId, since });
   }
   assert.equal(judged.status, 'judged');
-  assert.equal(judged.report.items[0].category, CATEGORIES.letGo, '手放す comes first');
-  assert.ok(judged.report.items.every((item) => !('path' in item)), 'the page never gets absolute paths');
-  const pamphlet = judged.report.items.find((item) => item.name === 'tennis.docx');
-  const moved = await call(TOOL_NAMES.move, { reportId: judged.report.reportId, itemIds: [pamphlet.id] });
+  assert.match(judged.reportId, /^[a-p]{24}$/);
+  assert.equal(items.size, judged.total);
+  assert.equal(judged.counts['let-go'], [...items.values()].filter((item) => item.category === CATEGORIES.letGo).length);
+  assert.ok([...items.values()].every((item) => !('path' in item)), 'the page never gets absolute paths');
+  const pamphlet = [...items.values()].find((item) => item.name === 'tennis.docx');
+  const page = await call(TOOL_NAMES.report, { reportId: judged.reportId, offset: 0 });
+  assert.equal(page.report.items[0].category, CATEGORIES.letGo, '手放す comes first in a saved report');
+  assert.equal(page.report.total, items.size);
+  const moved = await call(TOOL_NAMES.move, { reportId: judged.reportId, itemIds: [pamphlet.id] });
   assert.equal(moved.status, 'moved');
   const listed = await call(TOOL_NAMES.moves, { folders: [docs] });
   assert.equal(listed.batches.length, 1);

@@ -47,9 +47,12 @@ function printReport(report) {
       lines.push('', `## ${CATEGORY_LABELS[current]}`);
     }
     lines.push(`- [${item.id}] ${item.rootName}/${item.rel}`, `    ${item.reason}`);
+    if (item.evidence) lines.push(`    決め手:「${item.evidence}」`);
     if (item.question) lines.push(`    問い: ${item.question}`);
   }
-  if (report.shown < report.total) lines.push('', `（${report.total} 件のうち ${report.shown} 件を表示）`);
+  if (report.bundleCount) lines.push('', `まとまり ${report.bundleCount} 個は、中を見ていません（プロジェクトや保管庫は、1 つの物として残します）。`);
+  if (report.cloudOnlyCount) lines.push(`雲の上だけにある ${report.cloudOnlyCount} 件は開いていません。`);
+  if (report.items.length < report.total) lines.push('', `（${report.total} 件のうち ${report.items.length} 件を表示。--json で全部）`);
   process.stdout.write(`${lines.join('\n')}\n`);
 }
 

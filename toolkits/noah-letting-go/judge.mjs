@@ -18,6 +18,7 @@ import {
   CATEGORIES,
   JUDGE_VERSION,
   PROFILE_SCHEMA,
+  REPORT_ID_PATTERN,
   REPORT_SCHEMA,
   allDatesPast,
   checkedEvidence,
@@ -25,6 +26,7 @@ import {
   datesIn,
   earlyScore,
   extensionOf,
+  hexToLetters,
   isReobtainableType,
   normaliseProfile,
   notTakenWordsIn,
@@ -59,14 +61,14 @@ export const PAGE_ITEMS = 100;
 export const PAGE_BYTES = 400_000;
 
 function itemId(file) {
-  return createHash('sha256').update(file.path).digest('hex').slice(0, 16);
+  return hexToLetters(createHash('sha256').update(file.path).digest('hex').slice(0, 16));
 }
 
 /** Fingerprint of what the person saw; a move is refused if a file changed since. */
 export function reportFingerprint(items) {
   const hash = createHash('sha256');
   for (const item of items) hash.update(`${item.id}\0${item.path}\0${item.size}\0${item.mtimeMs}\0${item.category}\n`);
-  return hash.digest('hex').slice(0, 24);
+  return hexToLetters(hash.digest('hex').slice(0, 24));
 }
 
 /** The fixed-rule signals of one file (no model). */
@@ -163,6 +165,7 @@ export async function lookOver({
   onProgress,
   onItem,
   shouldStop = () => false,
+  onWalk,
   remember = true,
 } = {}) {
   if (!Array.isArray(roots) || !roots.length) throw new Error('ROOTS_MISSING');
@@ -172,6 +175,7 @@ export async function lookOver({
   const tmpDir = tmpDirectory(dir);
   if (client?.vision) await ensureState(dir, 'tmp');
   const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits });
+  onWalk?.({ total: walk.files.length, bundles: (walk.bundles ?? []).slice(0, 50), bundleCount: (walk.bundles ?? []).length, cloudOnlyCount: walk.files.filter((file) => file.cloudOnly).length });
   const duplicates = await (deps.findDuplicates ?? findDuplicates)(walk.files, { limits });
   // How a kept copy is named to the person: the searched folder's name and the place inside it, never the full path.
   const shownPath = new Map(walk.files.map((file) => [file.path, `${basename(file.root)}/${file.rel}`]));
@@ -302,7 +306,7 @@ export async function saveReport(report, { dir = stateDirectory() } = {}) {
 }
 
 export async function loadReport(reportId, { dir = stateDirectory() } = {}) {
-  if (typeof reportId !== 'string' || !/^[a-f0-9]{24}$/.test(reportId)) throw new Error('REPORT_ID_INVALID');
+  if (typeof reportId !== 'string' || !REPORT_ID_PATTERN.test(reportId)) throw new Error('REPORT_ID_INVALID');
   const report = JSON.parse(await readFile(join(dir, 'reports', `${reportId}.json`), 'utf8'));
   if (report.schema !== REPORT_SCHEMA || reportFingerprint(report.items) !== reportId) throw new Error('REPORT_CHANGED');
   return report;
