@@ -66,7 +66,7 @@ function splitTop(selector) {
   }
   return [...parts, current];
 }
-void test('昭和の CSS は、全部 .shell[data-era="showa"] の下にある（2027 の画面には何も効かない）', () => {
+void test('昭和の CSS は、全部 .shell[data-era="showa"] か、React より前の印 html[data-noah-era="showa"] の下にある（2027 の画面には何も効かない）', () => {
   const css = source('components/noah-service-shell.module.css');
   const start = css.indexOf('昭和のパソコン（作業票 280');
   assert.ok(start > 0);
@@ -77,7 +77,7 @@ void test('昭和の CSS は、全部 .shell[data-era="showa"] の下にある�
   assert.ok(selectors.length > 20);
   for (const selector of selectors) {
     for (const part of splitTop(selector)) {
-      assert.match(part.trim(), /^\.shell\[data-era="showa"\]/, `節の外に出る選択子: ${part}`);
+      assert.ok(part.trim().startsWith(':is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell)'), `節の外に出る選択子: ${part}`);
     }
   }
   // 節より前に、data-era の決まりが無い。
