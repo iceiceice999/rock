@@ -252,6 +252,8 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-personal-build') return evePersonalBuild;
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');

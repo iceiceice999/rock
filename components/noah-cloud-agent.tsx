@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import NoahSchedules from './noah-schedules';
+import NoahStanding from './noah-standing';
 import NoahLoading from './noah-loading';
 import NoahWorkspacePanel from './noah-workspace-panel';
 import type { EveProposal } from '@/lib/eve-consultation-proposal';
@@ -266,6 +267,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}
           </form>
           {!personal && !consultation && <NoahSchedules projectId={projectId} prompt={prompt} blocked={pending || materialsPending} />}
+          {personal && state.connection?.id && <NoahStanding personalAgentId={personal.id} connectionId={state.connection.id} prompt={prompt} blocked={pending || materialsPending} />}
         </> : <><button className={styles.primary} disabled={pending} onClick={() => void act('connect')}>{t(pending ? '接続中…' : '接続して使う')}</button>{state.connection?.error && <p role="alert">{t(state.connection.error)}</p>}</>}
         {!!(state.jobs.length || queued.length) && <div className={styles.history} aria-live={personal || consultation ? 'polite' : undefined}><h3>{t(personal ? '届いた成果と依頼履歴' : consultation ? '相談と返答' : '依頼と結果')}</h3>{queued.map(item => <article key={item.jobId} data-noah-cloud-queued={item.state}>
           <div className={styles.jobHeading}><strong>{t(queuedLabel[item.state])}</strong></div>
