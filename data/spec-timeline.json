@@ -93,6 +93,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "earn",
+      "title": "収益案件の探索から改善までを、Noah のクラウドで止めるまで回す",
+      "detail": "Mac を閉じても止まらないよう、探索・試作・改善を Noah のクラウドで、止めるまで繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。収益案件の探索・試作・改善は、Macを閉じても止"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-1bee33"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
       "title": "登録情報Agentで、仕事の発見から改善までを繰り返す",
       "detail": "収益につながる仕事の発見、Agentの生成、実行、改善を、本人が止めるまで繰り返す。",
       "source": {

@@ -39,7 +39,7 @@ function fixture() {
     infer: async () => good,
   };
 }
-test('registration limits skills to labels and requires current consent', () => {
+void test('registration limits skills to labels and requires current consent', () => {
   for (const patch of [
     { browserOwned: true },
     { paused: true },
@@ -52,7 +52,7 @@ test('registration limits skills to labels and requires current consent', () => 
   assert.deepEqual(registration(view).skills, ['code']);
   assert(!JSON.stringify(registration(view)).includes('secret'));
 });
-test('builds a child, corrects a failed draft, verifies lineage and reuses the improved route', async () => {
+void test('builds a child, corrects a failed draft, verifies lineage and reuses the improved route', async () => {
   const opts = fixture();
   const calls = [];
   opts.infer = async (model, messages) => {
@@ -85,7 +85,7 @@ test('builds a child, corrects a failed draft, verifies lineage and reuses the i
   assert.equal(calls[2], calls[1]);
   assert.equal(opts.db.prepare('SELECT count(*) AS n FROM agents').get().n, 2);
 });
-test('stop, owner switch and revocation before save leave no output', async () => {
+void test('stop, owner switch and revocation before save leave no output', async () => {
   for (const mode of ['stop', 'switch', 'pause', 'edit']) {
     const opts = fixture();
     opts.infer = async () => {
@@ -110,7 +110,7 @@ test('stop, owner switch and revocation before save leave no output', async () =
     );
   }
 });
-test('rejects unmatched or unpriced work and keeps a failed trial out of review', async () => {
+void test('rejects unmatched or unpriced work and keeps a failed trial out of review', async () => {
   const opts = fixture();
   opts.discover = async () => [
     2,
@@ -131,7 +131,7 @@ test('rejects unmatched or unpriced work and keeps a failed trial out of review'
   assert.equal(opts.db.prepare('SELECT count(*) AS n FROM agents').get().n, 1);
 });
 
-test('a stop that wins the database lock prevents both writes', async () => {
+void test('a stop that wins the database lock prevents both writes', async () => {
   const opts = fixture();
   await assert.rejects(
     cycle({
