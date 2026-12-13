@@ -1,5 +1,6 @@
 ## 2026-12-13
 
+- ニューロンの取り置きの競り合いの穴を直した: 同じ依頼 ID を同時に（違う入力で）送った 2 つ目が、勝った仕事の取り置きを全部戻せた。作れなかった時は、保存された仕事に払い方が書いてある時は戻さず、書いていない時だけ戻す。実行器へは保存された仕事の払い方で送り、失敗・不明に書き換えられなかった時は戻さない（`lib/noah-cloud-api.ts`・`tests/noah-neuron-cloud.test.mjs`。[PR #343](https://github.com/iceiceice999/rock/pull/343)）。
 - ニューロンの有料の仕組みを足した: 数え方（実費 ÷ 0.000011 ドル、超えた分は実費 ＋ 5.5%）・eSIM の人に月 100,000（計算枠の台帳の grant/base、月に 1 回）・クラウドの仕事の取り置きと確定（spend → 預かり口 → fee・refund）・超えた分をアキラ決済の cloud_usage の行へ・かぶりのニューロンを台帳へ・メニューのニューロンのカードの 3 つの数（`lib/noah-neuron.ts`・`lib/noah-neuron-meter.ts`・`lib/noah-cloud-api.ts`・実行器の `funding: 'ledger'`）。設定 `NOAH_NEURON_PAID` は閉じたまま（作業票 283、[PR #343](https://github.com/iceiceice999/rock/pull/343)）。
 - Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
 
