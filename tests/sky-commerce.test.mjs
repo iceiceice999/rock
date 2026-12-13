@@ -289,6 +289,19 @@ void test('seller onboarding, reviewed offer, checkout and signed payment grant 
   assert.doesNotMatch(JSON.stringify(purchases.data), /sk_test_|whsec_|acct_1/);
 });
 
+void test('rate switch (task 220 step 6): the Stripe path keeps the 10% commission even with the Akira rules at 0%', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const akiraOpen = { ...runtime, NOAH_AKIRA: 'on', NOAH_AKIRA_RULES: JSON.stringify({ takeBps: 0 }) };
+  const checkout = await f.checkout({}, { runtime: akiraOpen });
+  assert.equal(checkout.status, 200, JSON.stringify(checkout.data));
+  const order = f.order(checkout.data.orderId);
+  assert.equal(order.amount_minor, 10_000);
+  assert.equal(order.commission_minor, 1_000);
+  const creation = f.stripe.calls.find((call) => call.path === '/v1/checkout/sessions');
+  assert.equal(creation.parameters.get('payment_intent_data[application_fee_amount]'), '1000');
+});
+
 void test('active SIM/eSIM offer package blocks direct Marketplace checkout on the server', async (t) => {
   const f = await setup(t);
   await f.sell();

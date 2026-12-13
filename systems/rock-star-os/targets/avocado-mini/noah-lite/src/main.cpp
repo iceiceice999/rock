@@ -1,26 +1,48 @@
 #include <Arduino.h>
-#include <Preferences.h>
+#include "store.h"
 #include <driver/temp_sensor.h>
 #include <soc/usb_serial_jtag_reg.h>
 #include "job.h"
 
-static Preferences storage;
+static Store storage;
 static Job job{};
 static OfflineClock timing;
 static bool healthy;
 static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED", "FAILED"};
 
-static void persist() {
-    healthy = storage.putBytes("job1", &job, sizeof(job)) == sizeof(job);
+static void pollSensor();
+#include "panel.h"
+
+static void pollSensor() {
+    // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
+    uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
+    if (timing.due(millis(), frame) && healthy && job.phase == WAITING) {
+        uint32_t raw = 0;
+        sample(job, temp_sensor_read_raw(&raw) == ESP_OK ? static_cast<int>(raw) : -1);
+        healthy = storage.save(job);
+    }
 }
 
 static void respond(char *line) {
+    if (panel::receive(line)) return;
     char *space = strchr(line, ' ');
     if (!healthy || !space) {
         Serial.println("NOAH ERROR");
         return;
     }
     *space = 0;
+#ifdef NOAH_USB_TEST
+    if (!strcmp(line, "DETACH") && !strcmp(space + 1, job.id) && job.phase == WAITING) {
+        REG_CLR_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+        uint32_t start = millis();
+        while (millis() - start < 15000) {
+            pollSensor();
+            delay(5);
+        }
+        REG_SET_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+        return;
+    }
+#endif
     Job next = job;
     if (!command(next, line, space + 1)) {
         Serial.println("NOAH REJECT");
@@ -28,7 +50,7 @@ static void respond(char *line) {
     }
     if (memcmp(&next, &job, sizeof(job))) {
         job = next;
-        persist();
+        healthy = storage.save(job);
     }
     if (!healthy) {
         Serial.println("NOAH ERROR");
@@ -42,21 +64,17 @@ static void respond(char *line) {
 }
 
 void setup() {
+    Serial.setRxBufferSize(4096);
     Serial.begin(115200);
-    healthy = storage.begin("noah-lite", false);
-    if (healthy && storage.isKey("job1")) {
-        healthy = storage.getBytes("job1", &job, sizeof(job)) == sizeof(job)
-            && job.id[32] == 0 && validId(job.id) && job.phase <= FAILED
-            && job.count <= 8 && (job.phase != WAITING || job.count < 8)
-            && (job.phase != DONE || job.count == 8);
-    }
+    healthy = storage.restore(job);
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
+    panel::begin();
     timing.lastFrameAt = millis();
 }
 
 void loop() {
-    static char line[48];
+    static char line[192];
     static size_t used = 0;
     while (Serial.available()) {
         int c = Serial.read();
@@ -66,18 +84,13 @@ void loop() {
                 respond(line);
             }
             used = 0;
-        } else if (c < 32 || c > 126) {
+        } else if (c < 32 || c == 127) {
             used = sizeof(line);
         } else if (used < sizeof(line)) {
             line[used++] = static_cast<char>(c);
         }
     }
-    // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
-    uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
-    if (timing.due(millis(), frame) && healthy && job.phase == WAITING) {
-        uint32_t raw = 0;
-        sample(job, temp_sensor_read_raw(&raw) == ESP_OK ? static_cast<int>(raw) : -1);
-        persist();
-    }
-    delay(5);
+    pollSensor();
+    panel::tick();
+    delay(2);
 }

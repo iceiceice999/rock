@@ -1,6 +1,22 @@
 ## 2026-12-14
+- miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
+- Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
+- NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
+- Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。
+- mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
+- mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
+- mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
+- mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
+- Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
 - 公開を止めていた `file:vendor/braces` の依存を外した。ルートの `package.json` の braces の override を npm の `3.0.3` に固定し、`package-lock.json` は braces の 3 か所だけ直した。fork（`vendor/braces/`）と回帰試験は残し、配線の試験 2 件を新しい形に合わせた（`tests/dependency-security.test.mjs`・`vendor/braces/ROCKSTAR-PATCH.md`）。本人の決定待ちで、main へ入れていない。公開もまだ（[PR #357](https://github.com/iceiceice999/rock/pull/357)）。
+- 作業票 220（範囲 A）の残りを済ませた（PR #354）: 「買い切り販売」の札をアキラ決済の時だけ「手数料 0%」、売り手の受取分を分け前レシートの受け取る額に、買った人のレシートで取り分 0 の時に「Noah へ 0 円のうち」と読める文を出さない、試験 3 つ・文書 3 つ（`components/sky-commerce.tsx`・`components/noah-akira-money.tsx`）。応援のお礼で、今日の上限に当たった人の行が先頭を占めても、後ろの人に渡るようにした（`lib/noah-support-store.ts` の `settle()`）
+
+## 2026-12-13
+
+- 共通の管理者画面 Eye を、本物の Noah の頁の上で動くようにした。入口 `/eye`（`next.config.ts`・`services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）、門 `components/eye-gate.tsx`（`app/noah/layout.tsx`）、本体 `lib/eye/`、試験 `tests/noah-eye.test.mjs`、ブラウザの受入 `npm run noah:eye:check`。変えた物はブラウザの中だけ（作業票 291、[PR #356](https://github.com/iceiceice999/rock/pull/356)。本番には未公開）。
+
+## 2026-12-13
 - 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
 - Cabin（数に限りのある席。ニューロンだけで売り買い。現金に替えない・分け前なし・1 人 1 つ・30 日は売りに出せない）を足した（作業票 285）: 表 4 つ（migration 0088）・入口 `/api/noah/cabins`・取り分 85 / 10 / 5（最初は 95 / 5。`lib/noah-cabin.ts`）・計算枠の台帳の spend → 預かり口 → earn（`lib/noah-cabin-store.ts`）・詳細の箱（`components/noah-cabin-box.tsx`）・範囲の門（1 日の回数）。設定 `NOAH_CABINS` は閉じたまま。[PR #351](https://github.com/iceiceice999/rock/pull/351)。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。

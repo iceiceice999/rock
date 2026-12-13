@@ -1,0 +1,157 @@
+"""Local Cardputer Eve bridge. Only physical confirmation generates a new draft."""
+import argparse
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import uuid
+import sys
+from display import send_image
+import approvals
+from speech import outcome, speak
+import wave
+
+from serial import Serial, SerialException
+from serial.tools.list_ports import comports
+
+ROOT = Path.home() / "Documents" / "Eve-Cardputer"
+MODEL = ROOT / "ggml-base.bin"
+
+
+def transcribe(pcm):
+    if not 16000 <= len(pcm) <= 320000:
+        raise ValueError("Audio duration")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "voice.wav"
+        with wave.open(str(path), "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", ""))
+            wav.writeframes(pcm)
+        subprocess.run(["whisper-cli", "-m", str(MODEL), "-l", "ja", "-nt", "-otxt",
+                        "-f", str(path)], capture_output=True, timeout=55, check=True)
+        text = " ".join(Path(str(path)+".txt").read_text().split())
+        if not text or len(text) > 48 or not text.isprintable():
+            raise ValueError("Repeat with a short request")
+        return text
+
+
+def generate(request, previous, folder):
+    result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
+                            input=json.dumps(dict(request=request, previous=previous)),
+                            text=True, capture_output=True, timeout=155, check=True)
+    data = json.loads(result.stdout)
+    kind, content = data["task"], data["content"]
+    print("Eve selected", kind, data["model"], flush=True)
+    extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
+    name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
+    if kind == "image":
+        print("Rendering locally with SD 1.5", flush=True)
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            image = Path(tmp) / name
+            subprocess.run([sys.executable, str(Path(__file__).with_name("render.py")), str(image)],
+                           input=content, text=True, capture_output=True, check=True, timeout=150)
+            from display import raster
+            raster(image)
+            os.link(image, folder / name)
+        print("Saved", name, flush=True)
+        return folder / name, outcome(kind, request, content)
+    with (folder / name).open("x") as out:
+        out.write(content)
+        out.flush()
+        os.fsync(out.fileno())
+    print("Saved", name, flush=True)
+    return (content if kind == "code" else previous), outcome(kind, request, content)
+
+
+def session(port, pool, server=None):
+    pcm = pending = task = None
+    previous = ""
+    last_ping = ready = 0
+    busy = False
+    while True:
+        now = time.monotonic()
+        if now - last_ping > 1:
+            port.write(b"EVE PING\n")
+            last_ping = now
+        if server and not task and pcm is None and not pending and not busy:
+            approvals.poll(server, port, now-ready < 4)
+        if task and task.done():
+            try:
+                if pending:
+                    result, spoken = task.result()
+                    if isinstance(result, Path):
+                        send_image(port, result)
+                    else:
+                        previous = result
+                        port.write(b"EVE SAVED\n")
+                    pending = None
+                    try:
+                        speak(port, spoken)
+                    except (OSError, ValueError, subprocess.SubprocessError):
+                        print("Speech unavailable, result retained", flush=True)
+                else:
+                    pending = task.result()
+                    port.write(("EVE ASK "+pending+"\n").encode())
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                print("Eve failed:", type(exc).__name__, flush=True)
+                if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
+                    print(str(exc.stderr)[-350:], flush=True)
+                pending = None
+                port.write(b"EVE FAIL\n")
+            task = None
+        line = port.read_until(b"\n", 192).strip()
+        if line.startswith(b"EVE READY "):
+            if not ready:
+                print(line.decode("ascii", "replace"), flush=True)
+            ready = now
+            busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
+            if line.split()[5:6] == [b"0"] and not task:
+                pending = None
+        elif line == b"EVE START" and now-ready < 4 and not task:
+            pcm, pending = bytearray(), None
+            print("Recording", flush=True)
+        elif line == b"EVE PCM":
+            block = port.read(1600)
+            if len(block) != 1600:
+                raise SerialException("Incomplete PCM")
+            if pcm is not None and len(pcm) < 320000:
+                pcm.extend(block)
+        elif line == b"EVE CANCEL":
+            pcm = pending = None
+        elif line == b"EVE END" and pcm is not None and not task:
+            print("Captured", len(pcm)//2, "samples", flush=True)
+            task = pool.submit(transcribe, bytes(pcm))
+            pcm = None
+        elif line == b"EVE BUILD" and pending and not task:
+            print("EVE BUILD confirmed", flush=True)
+            task = pool.submit(generate, pending, previous, ROOT)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serial", required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    if not MODEL.is_file():
+        raise SystemExit("Missing Whisper model")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        while True:
+            device = next((p.device for p in comports() if (p.vid,p.pid)==(0x303a,0x1001)
+                           and p.serial_number == args.serial), None)
+            if device:
+                try:
+                    with Serial(None, 115200, timeout=.35, write_timeout=1, exclusive=True) as port:
+                        port.dtr = port.rts = False
+                        port.port = device
+                        port.open()
+                        with approvals.listen() as server:
+                            session(port, pool, server)
+                except (OSError, SerialException):
+                    pass
+            time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

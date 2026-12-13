@@ -1,0 +1,578 @@
+/**
+ * Eye（共通の管理者画面）の本体。見本（2026-12-13 の kit/admin-kit.js）を、本物の avoado.si の頁の上で動くように移した。
+ * docs/services/noah-eye.md・作業票 291。
+ *
+ * - 描く物は全部、1 つの shadow root（#eye-host）の中。頁の CSS とまざらない。頁に足すのは lib/eye/page-css.ts の数行だけ。
+ * - 変えた事は、操作の並び（lib/eye/ops.ts）として、この端末の localStorage にだけ残す。サーバーには何も送らない。
+ * - 頁は React が描き直すので、当てる仕組み（EyeApplier）が、描き直し・次の頁のカードの読み込み・頁の移動のたびに当て直す。
+ * - 管理者のまま、押すとバーが出る。「このページを開く」か、2 回押す・Alt を押しながら押すと、同じタブでリンク先へ進む（Eye のまま）。
+ * - 訪問者にすると、頁は普通のサイトと同じに動く（Eye は押した物を横取りしない）。
+ * - 打った文字は、いつも textContent・Text の data で入れる。HTML として入れない。
+ */
+import { makeKeyholeDoor, type KeyholeDoor } from './door.ts';
+import { EYE_KIT_CSS } from './kit-css.ts';
+import { EYE_PAGE_CSS } from './page-css.ts';
+import { EYE_STRINGS } from './strings.ts';
+import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
+import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeOpOnPage, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
+import { parseEyeRequest } from './ask.ts';
+import { EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
+import { EYE_ROOT_ATTRIBUTE, type EyeAudience } from './flag.ts';
+
+export type EyeKitOptions = {
+  audience: EyeAudience;
+  door: boolean;
+  path: string;
+  navigate: (href: string) => void;
+  exit: () => void;
+  /** 名前を変えたカードの表紙を、サイトの描く仕組みで描き直す（lib/eye/start.ts）。 */
+  repaint?: (target: EyeTarget, name: string | null) => void;
+};
+export type EyeKit = { navigated(path: string): void; stop(): void };
+
+const I: Record<string, string> = {
+  key: '<svg class="key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="12" r="4.5"/><path d="M12 12h9.5M18 12v3.5M21.5 12v2.5"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 2l1.9 5.6a3 3 0 0 0 1.9 1.9L20.4 11.4l-5.6 1.9a3 3 0 0 0-1.9 1.9L11 20.8l-1.9-5.6a3 3 0 0 0-1.9-1.9L1.6 11.4l5.6-1.9a3 3 0 0 0 1.9-1.9z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>',
+  text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M12 6v13M9 19h6"/></svg>',
+  lines: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  hide: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.2A9.9 9.9 0 0 1 12 6c5.5 0 9 6 9 6a15.7 15.7 0 0 1-2.9 3.5M6.3 7.7A15.6 15.6 0 0 0 3 12s3.5 6 9 6a9.5 9.5 0 0 0 3.3-.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  front: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>',
+  end: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14M12 4v11M7 11l5 5 5-5"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  cols: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
+  go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  spider: '<svg viewBox="0 0 28 28"><path class="lg" d="M14 14 4 6M14 14 2 12M14 14 3 19M14 14 7 25" stroke="#f5f5f7" stroke-width="1.5" fill="none" stroke-linecap="round"/><path class="lg" d="M14 14 24 6M14 14 26 12M14 14 25 19M14 14 21 25" stroke="#f5f5f7" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="14" cy="15" r="6" fill="#f5f5f7"/><circle cx="14" cy="9.5" r="3.6" fill="#f5f5f7"/><circle cx="12.6" cy="9" r="1" fill="#000"/><circle cx="15.4" cy="9" r="1" fill="#000"/></svg>',
+};
+
+const SITE_NAME = 'Noah';
+const CARD = 'li[data-agent-pin-id]';
+/** 2 回押したと見なす間（ミリ秒）。 */
+const DOUBLE_PRESS_MS = 450;
+
+type Row = HTMLElement & { run?: () => void };
+type Op = { label: string; icon: string; when: (p: EyePart) => boolean; run: (p: EyePart) => void; keep?: boolean };
+
+export function startEyeKit(options: EyeKitOptions): EyeKit {
+  const doc = document, R = doc.documentElement;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const base = EYE_AUDIENCE_TEXT[options.audience], dev = base.dev, pool = EYE_AUDIENCE_TEXT;
+  let path = options.path, page = eyePageOf(path);
+  const cleanups: Array<() => void> = [];
+  const on = <K extends keyof WindowEventMap>(target: Window, type: K, fn: (event: WindowEventMap[K]) => void, opts?: AddEventListenerOptions) => {
+    target.addEventListener(type, fn as EventListener, opts); cleanups.push(() => target.removeEventListener(type, fn as EventListener, opts));
+  };
+  const onDoc = <K extends keyof DocumentEventMap>(type: K, fn: (event: DocumentEventMap[K]) => void, opts?: AddEventListenerOptions) => {
+    doc.addEventListener(type, fn as EventListener, opts); cleanups.push(() => doc.removeEventListener(type, fn as EventListener, opts));
+  };
+
+  /* ── the host: one shadow root for everything the kit draws, and the few page rules ── */
+  const host = doc.createElement('div');
+  host.id = 'eye-host';
+  doc.body.appendChild(host);
+  const root = host.attachShadow({ mode: 'open' });
+  const pageStyle = doc.createElement('style');
+  pageStyle.id = 'eye-page-css';
+  pageStyle.textContent = EYE_PAGE_CSS;
+  doc.head.appendChild(pageStyle);
+
+  /* ── words: kit words, then the page's words, then the audience's words, all in the audience's language ── */
+  let A: EyeAudienceText = base, S: Record<string, string> = {};
+  const t = (k: string, v?: Record<string, string | number>) => {
+    const s = S[k];
+    if (s == null) return k;
+    const values: Record<string, string | number> = { site: SITE_NAME, ...v };
+    return s.replace(/\{(\w+)\}/g, (m, n: string) => values[n] != null ? String(values[n]) : m);
+  };
+  function applyAudience(a: EyeAudienceText) {
+    A = a;
+    S = { ...EYE_STRINGS.en, ...EYE_PART_STRINGS.en, ...EYE_STRINGS[a.lang], ...EYE_PART_STRINGS[a.lang], note: a.note, copied: a.copied, stripTitle: a.strip.title, stripChip: a.strip.chip };
+    if (a.strip.hint) S.hint = a.strip.hint;
+    host.setAttribute('lang', a.lang);
+  }
+  applyAudience(base);
+
+  root.innerHTML = '<style>' + EYE_KIT_CSS + '</style>' +
+    (dev && options.door ? '<button class="dskip" id="dskip" type="button" data-s="doorSkip"></button>' : '') +
+    '<div class="strip" id="strip">' + I.key + '<b data-s="stripTitle"></b><span class="chip" data-s="stripChip"></span><span class="loc" data-s="localShort"></span><span class="hint" id="hint"></span>' +
+    '<button class="tb" id="bTour" type="button" data-sa="aria-label:tour"><span data-s="tour"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2M12 17h.01"/></svg></button><button class="tb" id="bChg" type="button" aria-pressed="false" data-sa="aria-label:changes"><span data-s="changes"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><i id="nChg"></i></button><button class="tb" id="bStr" type="button" aria-pressed="false" data-sa="aria-label:structure"><span data-s="structure"></span>' + I.lines.replace('<svg', '<svg width="15" height="15"') + '</button>' +
+    (dev ? '<div class="seg pv" role="group" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<button type="button" data-aud="' + k + '"></button>').join('') + '</div><select class="pvs" id="pvs" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<option value="' + k + '"></option>').join('') + '</select>' : '') +
+    '<div class="seg" role="group" data-sa="aria-label:viewAria"><button type="button" id="mAdm" aria-pressed="true" data-s="admin"></button><button type="button" id="mVis" aria-pressed="false" data-s="visitor"></button></div>' +
+    '<button class="exit" id="bExit" type="button" data-s="exit" data-sa="aria-label:exitAria"></button></div>' +
+    '<div class="box hov" id="hov"><span class="tag"></span></div><div class="box sel" id="sel"><span class="tag"></span></div>' +
+    '<div class="cmd" id="cmd" hidden role="dialog" data-sa="aria-label:cmdAria"><div class="in">' + I.spark + '<input id="ci" autocomplete="off" spellcheck="false" maxlength="600" data-sa="aria-label:inputAria"><span class="kbd">esc</span></div>' +
+    '<div class="meta"><span class="k" id="mk"></span><a id="ms" target="_blank" rel="noopener noreferrer"></a></div><div class="rows" id="rows" role="listbox"></div>' +
+    '<div class="foot"><span data-f="choose"><b class="kbd">↑↓</b> </span><span data-f="run"><b class="kbd">↵</b> </span><span class="say" id="say"></span></div></div>' +
+    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button></div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
+    '<div class="pane" id="p-chg"><ul class="chg" id="chg"></ul><p class="other" id="other" hidden></p><div class="acts"><button class="btn go" id="bCopy" type="button" data-s="copy"></button><button class="btn" id="bUndo" type="button" data-s="undoLast"></button><button class="btn" id="bReset" type="button" data-s="resetAll"></button>' + (dev ? '<button class="btn wide" id="bTicket" type="button" data-s="ticket"></button>' : '') + '</div><p class="note" id="note"></p><p class="note"><b data-s="localNote"></b></p></div>' +
+    '<div class="pane" id="p-str" hidden><div class="tree" id="tree"></div></div>' +
+    '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div></aside>' +
+    '<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo" data-s="undo"></button></div>' +
+    '<div class="spot" id="spot"></div><div class="tip" id="tip" hidden role="dialog" aria-labelledby="tH"><div class="eye" id="tEye"></div><h2 id="tH"></h2><div id="tB"></div><div class="trow"><div class="dots" id="tDots"></div><button class="tlink" id="tSkip" type="button">Skip</button><button class="tbtn ghost" id="tBack" type="button">Back</button><button class="tbtn" id="tNext" type="button">Next</button></div></div>';
+  const $ = <T = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
+  const $$ = <T = HTMLElement>(s: string) => Array.from(root.querySelectorAll(s)) as unknown as T[];
+  const el = (tag: string, c?: string, x?: string | null) => { const e = doc.createElement(tag); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  /** 子を足す（文字は Text の節として。HTML として読まない）。 */
+  const put = (parent: Node, ...kids: Array<Node | string>) => { for (const kid of kids) parent.appendChild(typeof kid === 'string' ? doc.createTextNode(kid) : kid); };
+  /* fills every fixed word from the current language (the foot keeps its words as one text node after the key) */
+  function paint() {
+    $$('[data-s]').forEach(e => { e.textContent = t(e.dataset.s ?? ''); });
+    $$('[data-f]').forEach(e => { if (e.lastChild) e.lastChild.textContent = ' ' + t(e.dataset.f ?? ''); });
+    $$('[data-sa]').forEach(e => { const [a, k] = (e.dataset.sa ?? '').split(':'); e.setAttribute(a, t(k)); });
+    $('#note').textContent = t('note');
+    if (dev) {
+      $$('[data-aud]').forEach(b => { const a = pool[b.dataset.aud as EyeAudience]; b.textContent = a.label; b.setAttribute('aria-pressed', String(a === A)); });
+      $$<HTMLOptionElement>('#pvs option').forEach(o => { o.textContent = pool[o.value as EyeAudience].label; });
+      $<HTMLSelectElement>('#pvs').value = (Object.keys(pool) as EyeAudience[]).find(k => pool[k] === A) ?? '';
+    }
+  }
+  paint();
+
+  /* ── the operations list and the applier: changes are re-applied whenever the page re-renders ── */
+  let storage: Storage | null = null;
+  try { storage = window.localStorage; } catch { storage = null; }
+  const store = new EyeOpsStore(storage);
+  const applier = new EyeApplier(store, {
+    page: () => page,
+    find: key => eyeFind(key, page, doc),
+    appearanceTargets: () => [R, ...Array.from(doc.querySelectorAll('[data-theme]'))],
+    repaint: options.repaint,
+  });
+  const watch = { observer: null as MutationObserver | null, frame: 0 };
+  function applyNow() {
+    watch.observer?.disconnect();
+    try { applier.apply(); } finally { watch.observer?.takeRecords(); observe(); }
+  }
+  function observe() {
+    if (!watch.observer) return;
+    watch.observer.observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-scene-frame', 'data-theme', 'data-agent-pin-id'] });
+    watch.observer.observe(R, { attributes: true, attributeFilter: ['data-noah-appearance'] });
+  }
+  const schedule = () => { if (!watch.frame) watch.frame = requestAnimationFrame(() => { watch.frame = 0; applyNow(); place(); }); };
+  watch.observer = new MutationObserver(records => {
+    let relevant = false;
+    for (const record of records) {
+      const target = record.target as Element;
+      if (target === host || host.contains(target)) continue;
+      relevant = true;
+      // サイトが自分の名前で表紙を描き終えたら、変えた名前で描き直す。
+      if (record.type === 'attributes' && record.attributeName === 'data-scene-frame') { const li = target.closest(CARD); if (li) applier.repaintAgain(li); }
+    }
+    if (relevant) { schedule(); if (records.some(record => record.type === 'childList' && record.addedNodes.length)) stickySoon(); }
+  });
+  applyNow();
+  cleanups.push(() => { watch.observer?.disconnect(); watch.observer = null; cancelAnimationFrame(watch.frame); applier.dispose(); });
+  on(window, 'resize', () => { doc.querySelectorAll(CARD).forEach(li => applier.repaintAgain(li)); schedule(); });
+  cleanups.push(store.subscribe(() => { applyNow(); drawLog(); drawTree(); place(); }));
+
+  /* ── parts of the real page ── */
+  const shown = (e: Element) => e === doc.body || !!((e as HTMLElement).offsetWidth || (e as HTMLElement).offsetHeight);
+  const partOf = (n: Element | null) => eyePartOf(n, page, t, host);
+  const kindOf = (p: { type: string }) => t('kind.' + p.type);
+  /** 枠の札。名前を変えた後は、今の名前を出す。 */
+  const label = (p: EyePart) => kindOf(p) + ' · ' + ((p.title[0]?.textContent ?? '').replace(/\s+/g, ' ').trim() || p.name || kindOf(p));
+  const q = (x: string) => t('quote', { x });
+  const titleText = (p: EyePart) => p.title[0] ? (p.title[0].getAttribute('data-eye-o') ?? (p.title[0].textContent ?? '').replace(/\s+/g, ' ').trim()) : '';
+  const descText = (p: EyePart) => p.desc[0] ? (p.desc[0].getAttribute('data-eye-o') ?? (p.desc[0].textContent ?? '').replace(/\s+/g, ' ').trim()) : '';
+  const gridPart = () => { const g = Array.from(doc.querySelectorAll('ul[data-agent-pin-grid]')).find(shown); return g ? partOf(g) : null; };
+  const linkOf = (p: EyePart): HTMLAnchorElement | null => {
+    if (p.type === 'page') return null;
+    const own = p.el.closest('a[href]') ?? p.el.querySelector('a[href]');
+    return own instanceof HTMLAnchorElement && !own.closest('#eye-host') ? own : null;
+  };
+
+  /* ── change list ── */
+  let mode = true, picked: EyePart | null = null, hovered: EyePart | null = null;
+  const tour = { on: false, i: 0, el: null as Element | null, act: false, page: false };
+  const opsHere = () => store.ops.filter(op => eyeOpOnPage(op, page));
+  function say(op: EyeOp): string {
+    switch (op.type) {
+      case 'rename': return t('didRename', { a: op.before ?? '', b: op.value ?? '' });
+      case 'describe': return t('didDescribe', { b: op.value ?? '' });
+      case 'hide': return t('didHide');
+      case 'move': return t(op.value === 'front' ? 'didFront' : 'didEnd');
+      case 'layout': return Number(op.value) ? t('cols.did', { n: op.value ?? '' }) : t('cols.didAuto');
+      case 'appearance': return t('ap.did.' + op.value);
+      default: return op.value ?? '';
+    }
+  }
+  const opName = (op: EyeOp) => ({ rename: 'opRename', describe: 'opDescribe', hide: 'opHide', move: op.value === 'front' ? 'opFront' : 'opEnd', layout: 'opColumns', appearance: 'opAppearance', request: '' } as const)[op.type];
+  function commit(p: EyePart, input: Omit<EyeOpInput, 'key' | 'page' | 'kind' | 'name' | 'src'> & Partial<EyeOpInput>) {
+    const op = store.add({ key: p.key, page: p.page, kind: p.type, name: p.name || kindOf(p), src: p.src, ...input });
+    toast(op.type === 'request' ? t('savedReq') : say(op), true);
+    return op;
+  }
+  function undoLast() { store.undoLast(); place(); }
+  function drawLog() {
+    const ul = $('#chg'); ul.textContent = '';
+    const here = opsHere(), elsewhere = store.ops.length - here.length;
+    if (!here.length) { const d = el('div', 'empty'); put(d, el('b', '', t('noChanges')), t('emptyHint')); put(ul, d); }
+    here.forEach(op => { const li = el('li', op.type === 'request' ? 'req' : ''); put(li, el('small', '', t('kind.' + op.kind) + ' · ' + op.name + (op.type === 'request' ? t('reqTag') : '')), say(op)); put(ul, li); });
+    const other = $('#other'); other.hidden = !elsewhere; other.textContent = elsewhere ? t('onOtherPage', { n: elsewhere }) : '';
+    const n = store.ops.length;
+    $('#nChg').textContent = n ? String(n) : '';
+    for (const id of ['#bCopy', '#bReset', '#bUndo'].concat(dev ? ['#bTicket'] : [])) ($(id) as HTMLButtonElement).disabled = !n;
+  }
+  let toastTimer = 0;
+  function toast(msg: string, canUndo: boolean) { $('#tmsg').textContent = msg; $('#tundo').hidden = !canUndo; $('#toast').setAttribute('data-on', ''); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => $('#toast').removeAttribute('data-on'), 3600); }
+  $('#tundo').onclick = () => { undoLast(); $('#toast').removeAttribute('data-on'); };
+
+  /* ── operations: the kit's five, then the page's own (appearance and columns), then open ── */
+  let editing: { p: EyePart; slot: 'title' | 'desc'; before: string; verb: 'rename' | 'describe' } | null = null;
+  function edit(p: EyePart, slot: 'title' | 'desc') {
+    const verb = slot === 'title' ? 'rename' : 'describe';
+    const before = slot === 'title' ? titleText(p) : descText(p), ci = $<HTMLInputElement>('#ci');
+    const shownNow = ((slot === 'title' ? p.title[0] : p.desc[0])?.textContent ?? before).replace(/\s+/g, ' ').trim();
+    editing = { p, slot, before, verb }; ci.value = shownNow; ci.placeholder = t(verb) + '…'; ci.select(); $('#mk').textContent = t(verb); drawRows();
+    $('#say').textContent = t('typeNew');
+  }
+  function preview(text: string | null) {
+    if (!editing || text === null) applier.setPreview(null);
+    else applier.setPreview({ type: editing.verb, key: editing.p.key, page: editing.p.page, kind: editing.p.type, name: editing.p.name, src: editing.p.src, value: text || ' ', before: editing.before });
+    applyNow();
+  }
+  function commitEdit(ok: boolean) {
+    if (!editing) return;
+    const { p, before, verb } = editing, now = $<HTMLInputElement>('#ci').value.replace(/\s+/g, ' ').trim();
+    editing = null; preview(null);
+    const current = (verb === 'rename' ? p.title[0] : p.desc[0])?.textContent?.replace(/\s+/g, ' ').trim() ?? before;
+    if (!ok || !now || now === current) return;
+    commit(p, { type: verb, value: now, before });
+  }
+  function renamed(p: EyePart, to: string) { commit(p, { type: 'rename', value: to, before: titleText(p) }); }
+  const move = (p: EyePart, front: boolean) => commit(p, { type: 'move', value: front ? 'front' : 'end' });
+  function appearance(v: 'light' | 'dark') {
+    const now = R.getAttribute('data-noah-appearance') === 'light' ? 'light' : 'dark';
+    if (now === v) { toast(t('ap.already.' + v), false); return; }
+    const pagePart = eyePagePart(page, t, doc);
+    commit(pagePart, { type: 'appearance', key: 'page', page: '*', value: v, before: now });
+  }
+  function columns(n: number) {
+    const g = gridPart(); if (!g) return;
+    const before = (g.el as HTMLElement).style.getPropertyValue('grid-template-columns');
+    commit(g, { type: 'layout', value: String(n), before: before || 'auto' });
+  }
+  const OPS: Record<string, Op> = {
+    rename: { label: 'rename', icon: 'text', when: p => p.title.length > 0, run: p => edit(p, 'title'), keep: true },
+    describe: { label: 'describe', icon: 'lines', when: p => p.desc.length > 0, run: p => edit(p, 'desc'), keep: true },
+    hide: { label: 'hide', icon: 'hide', when: p => p.type !== 'page' && p.type !== 'header', run: p => { commit(p, { type: 'hide' }); } },
+    front: { label: 'front', icon: 'front', when: p => p.movable, run: p => { move(p, true); } },
+    end: { label: 'end', icon: 'end', when: p => p.movable, run: p => { move(p, false); } },
+    light: { label: 'op.light', icon: 'sun', when: p => (p.type === 'page' || p.type === 'header') && R.getAttribute('data-noah-appearance') !== 'light', run: () => appearance('light') },
+    dark: { label: 'op.dark', icon: 'sun', when: p => (p.type === 'page' || p.type === 'header') && R.getAttribute('data-noah-appearance') === 'light', run: () => appearance('dark') },
+    c4: { label: 'op.c4', icon: 'cols', when: p => (p.type === 'page' || p.type === 'grid') && !!gridPart() && innerWidth > 700, run: () => columns(4) },
+    c5: { label: 'op.c5', icon: 'cols', when: p => (p.type === 'page' || p.type === 'grid') && !!gridPart() && innerWidth > 700, run: () => columns(5) },
+    c3: { label: 'op.c3', icon: 'cols', when: p => (p.type === 'page' || p.type === 'grid') && !!gridPart(), run: () => columns(3) },
+    c0: { label: 'op.c0', icon: 'cols', when: p => (p.type === 'page' || p.type === 'grid') && !!gridPart() && !!(gridPart()?.el as HTMLElement | undefined)?.style.getPropertyValue('grid-template-columns'), run: () => columns(0) },
+  };
+
+  /* "Leave it to AI": plain requests are understood here (lib/eye/ask.ts). Anything else is saved as a request, and nothing changes. */
+  function ask(p: EyePart, text: string) {
+    const intent = parseEyeRequest(text, A.lang);
+    if (intent.type === 'rename' && OPS.rename.when(p)) return renamed(p, intent.to);
+    if (intent.type === 'hide' && OPS.hide.when(p)) return OPS.hide.run(p);
+    if (intent.type === 'front' && OPS.front.when(p)) return OPS.front.run(p);
+    if (intent.type === 'end' && OPS.end.when(p)) return OPS.end.run(p);
+    if (intent.type === 'columns' && gridPart()) return columns(intent.n);
+    if (intent.type === 'appearance') return appearance(intent.value);
+    commit(p, { type: 'request', value: text });
+  }
+
+  /* ── follow a link in the same tab, staying in eye mode ── */
+  let bypass = false;
+  function follow(p: EyePart): boolean {
+    const a = linkOf(p); if (!a) return false;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin) { window.open(url.href, '_blank', 'noopener,noreferrer'); return true; }
+    close();
+    if (a.target && a.target !== '_self') { options.navigate(url.pathname + url.search + url.hash); return true; }
+    // サイトのリンクそのものを押す（詳細の先読みの表示など、サイトの動きのまま）。Eye の横取りは、この 1 回だけ外す。
+    bypass = true;
+    try { a.click(); } finally { bypass = false; }
+    return true;
+  }
+
+  /** 行き先の短い表示（/noah を省き、長い物は切る）。 */
+  const shortPath = (url: URL) => { const v = (url.pathname.replace(/^\/noah(?=\/|$)/, '') || '/') + url.search; return v.length > 28 ? v.slice(0, 27) + '…' : v; };
+
+  /* ── command bar ── */
+  let active = 0, rowsNow: Row[] = [];
+  function drawRows() {
+    const box = $('#rows'); box.textContent = ''; rowsNow = [];
+    if (editing) {
+      const r = el('div', 'row') as Row; r.innerHTML = I[editing.verb === 'rename' ? 'text' : 'lines'];
+      put(r, el('span', '', t('apply', { text: $<HTMLInputElement>('#ci').value.trim() || editing.before })), el('em', '', '↵'));
+      r.setAttribute('aria-selected', 'true'); r.onclick = () => { commitEdit(true); close(true); }; put(box, r); rowsNow = [r]; return;
+    }
+    const p = picked; if (!p) return;
+    const qy = $<HTMLInputElement>('#ci').value.trim().toLowerCase();
+    const add = (icon: string, text: string, hint: string, run: () => void, cls?: string) => {
+      const r = el('button', 'row' + (cls ? ' ' + cls : '')) as Row & HTMLButtonElement; r.type = 'button'; r.innerHTML = I[icon]; put(r, el('span', '', text)); if (hint) put(r, el('em', '', hint));
+      r.setAttribute('role', 'option'); r.run = run; r.onclick = e => { e.preventDefault(); run(); }; r.onmousemove = () => setActive(rowsNow.indexOf(r)); put(box, r); rowsNow.push(r);
+    };
+    for (const k in OPS) { const o = OPS[k]; if (o.when(p) && (!qy || t(o.label).toLowerCase().includes(qy))) add(o.icon, t(o.label), '', () => { o.run(p); if (!o.keep) close(true); }); }
+    const a = linkOf(p);
+    if (a) {
+      const url = new URL(a.href, location.href), same = url.origin === location.origin;
+      const text = same ? t('openHere') : t('openOut', { host: url.host });
+      if (!qy || text.toLowerCase().includes(qy)) add(same ? 'go' : 'out', text, same ? shortPath(url) : '', () => { follow(p); });
+    }
+    if (rowsNow.length) put(box, el('div', 'sep'));
+    add('spark', qy ? t('aiWith', { text: $<HTMLInputElement>('#ci').value.trim() }) : t('aiEmpty'), qy ? '↵' : '', () => {
+      const v = $<HTMLInputElement>('#ci').value.trim();
+      if (!v) { $('#ci').focus(); $('#say').textContent = t('aiNeedText'); return; }
+      ask(p, v); close(true);
+    }, 'ai');
+    setActive(qy && rowsNow.length === 1 ? 0 : Math.min(active, rowsNow.length - 1));
+  }
+  function setActive(i: number) { active = Math.max(0, i); rowsNow.forEach((r, j) => r.setAttribute('aria-selected', String(j === active))); }
+  function open(p: EyePart, x?: number, y?: number) {
+    if (editing) commitEdit(false);
+    picked = p; active = 0; const ci = $<HTMLInputElement>('#ci'); ci.value = ''; ci.placeholder = t('placeholder', { name: p.name || kindOf(p) });
+    $('#mk').textContent = kindOf(p); const ms = $<HTMLAnchorElement>('#ms'); ms.textContent = p.src + ' ↗'; ms.href = EYE_REPO + p.src.replace(/^≈ /, ''); $('#say').textContent = '';
+    drawRows(); const c = $('#cmd'); c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
+    /* keep the part you picked in view: beside a tall part, under a short one, at the pointer for the page */
+    const w = c.offsetWidth, h = c.offsetHeight, r = p.el.getBoundingClientRect(), fitX = (v: number) => Math.max(12, Math.min(v, innerWidth - w - 12)), fitY = (v: number) => Math.max(56, Math.min(v, innerHeight - h - 12));
+    let left: number, top: number;
+    if (p.type === 'page') { left = fitX((x ?? innerWidth / 2) - 28); top = fitY((y ?? 120) + 18); }
+    else if (r.height > 150 && r.width < innerWidth * .5) { left = r.right + 14 + w <= innerWidth - 12 ? r.right + 14 : r.left - 14 - w >= 12 ? r.left - 14 - w : fitX((x || r.left) - 28); top = fitY(Math.max(r.top, 56)); }
+    else { left = fitX(r.left); top = r.bottom + 10 + h <= innerHeight - 12 ? Math.max(56, r.bottom + 10) : fitY(r.top - h - 10); }
+    if (innerWidth > 700) { c.style.left = left + 'px'; c.style.top = top + 'px'; c.style.transformOrigin = (left > r.left ? '0' : '100%') + ' 20px'; ci.focus({ preventScroll: true }); }
+    else {
+      c.style.left = c.style.top = ''; const room = innerHeight - h - 56;
+      if (p.type !== 'page' && p.type !== 'bar' && getComputedStyle(p.el).position !== 'fixed' && (r.top < 56 || r.top + Math.min(r.height, room) > innerHeight - h - 8)) scrollBy({ top: r.top - 64, behavior: still ? 'auto' : 'smooth' });
+    }
+    place(); drawTree();
+  }
+  function close(keepSel?: boolean) {
+    if (editing) commitEdit(false);
+    $('#cmd').hidden = true; const was = picked;
+    if (!keepSel) picked = null;
+    else window.setTimeout(() => { if (picked === was && $('#cmd').hidden) { picked = null; place(); drawTree(); } }, 900);
+    place(); drawTree();
+  }
+  $('#ci').addEventListener('input', () => { if (editing) preview($<HTMLInputElement>('#ci').value.replace(/\s+/g, ' ').trim()); active = 0; drawRows(); place(); });
+  $('#ci').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((active + 1) % rowsNow.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((active - 1 + rowsNow.length) % rowsNow.length); }
+    else if (e.key === 'Enter') { /* Safari の日本語入力は、変換を決める Enter を keyCode 229 でだけ知らせる */ const legacy = e as unknown as { keyCode?: number }; if (!(e.isComposing || legacy.keyCode === 229)) { e.preventDefault(); rowsNow[active]?.click(); } }
+    else if (e.key === 'Escape') { e.preventDefault(); if (editing) { commitEdit(false); if (picked) open(picked); } else close(); }
+    e.stopPropagation();
+  });
+
+  /* ── outlines follow the real elements ── */
+  function outline(box: HTMLElement, p: EyePart | null) {
+    if (!p || !mode || !p.el.isConnected || !shown(p.el) || p.type === 'page') { box.style.display = 'none'; return; }
+    const r = p.el.getBoundingClientRect(), top = Math.max(r.top, 46);
+    box.style.display = 'block'; box.style.left = r.left + 'px'; box.style.top = top + 'px'; box.style.width = r.width + 'px'; box.style.height = Math.max(0, r.bottom - top) + 'px';
+    box.classList.toggle('low', top < 72); if (box.firstChild) box.firstChild.textContent = label(p);
+  }
+  function place() { outline($('#sel'), picked); outline($('#hov'), !tour.on && hovered && (!picked || hovered.el !== picked.el) ? hovered : null); if (tour.on) placeTour(true); }
+  on(window, 'scroll', () => requestAnimationFrame(place), { passive: true, capture: true });
+  on(window, 'resize', () => requestAnimationFrame(place));
+  onDoc('mousemove', e => { if (!mode || tour.on) return; const target = e.target as Element; const p = target === host ? null : partOf(target); if ((p && p.el) !== (hovered && hovered.el)) { hovered = p; place(); } }, { passive: true });
+  onDoc('mouseleave', () => { hovered = null; place(); });
+  let lastPress = { el: null as Element | null, at: 0 };
+  on(window, 'click', e => {
+    if (bypass) return;
+    const target = e.target as Element | null;
+    if (!target || target === host) return;
+    if (tour.on) {
+      e.preventDefault(); e.stopPropagation();
+      const p = partOf(target);
+      if (tour.act && p && tour.el && tour.el.contains(target)) { open(p.el === tour.el ? p : partOf(tour.el) ?? p, e.clientX, e.clientY); tourShow(tour.i + 1); }
+      return;
+    }
+    if (!mode) return; // 訪問者: サイトのまま
+    e.preventDefault(); e.stopPropagation();
+    const p = partOf(target); if (!p) return;
+    const now = performance.now(), again = lastPress.el === p.el && now - lastPress.at < DOUBLE_PRESS_MS;
+    lastPress = { el: p.el, at: now };
+    if ((e.altKey || again) && linkOf(p)) { lastPress = { el: null, at: 0 }; follow(p); return; }
+    open(p, e.clientX, e.clientY);
+  }, { capture: true });
+  // 管理者の時は、リンクの中ボタン・新しいタブで開く操作も横取りしない（Ctrl・⌘ を押しながらの押し方は、ブラウザのまま）。
+  on(window, 'keydown', e => {
+    if (e.key === 'Escape' && tour.on && $('#cmd').hidden) { tourEnd(); return; }
+    if (e.key === 'Escape' && !$('#cmd').hidden) close();
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z' && mode && store.ops.length && $('#cmd').hidden && !(e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) { e.preventDefault(); undoLast(); }
+  });
+
+  /* ── panel: changes, structure, spider ── */
+  function panel(tab: string) {
+    const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
+    $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+    ['chg', 'str', 'spi'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
+    $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
+    if (!same) { drawTree(); spider(); }
+  }
+  const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
+  $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
+  $$('[data-tab]').forEach(b => { b.onclick = () => { $('#panel').hidden = true; panel(b.dataset.tab ?? 'chg'); }; });
+  function drawTree() {
+    if ($('#panel').hidden || $('#p-str').hidden) return; const tr = $('#tree'); tr.textContent = '';
+    for (const p of eyeAllParts(page, t, doc, shown)) {
+      const b = el('button', p.el.closest('[' + EYE_HIDDEN_ATTRIBUTE + ']') ? 'gone' : '') as HTMLButtonElement; b.type = 'button'; b.style.setProperty('--d', String(p.d));
+      if (picked && picked.el === p.el) b.setAttribute('aria-current', 'true');
+      const n = el('span', 'n'); put(n, el('small', '', kindOf(p)), p.name || ''); put(b, n); if (p.d < 2 || p.lead) put(b, el('span', 'f', p.src));
+      b.onmouseenter = () => { hovered = p; place(); };
+      b.onclick = () => { if (p.type !== 'page') p.el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); window.setTimeout(() => open(p), still || p.type === 'page' ? 0 : 380); };
+      put(tr, b);
+    }
+  }
+  function spider() {
+    if ($('#panel').hidden || $('#p-spi').hidden) return; const c = $('#chk'); c.textContent = '';
+    const row = (ok: boolean, tx: string, v: string | number) => { const li = el('li', ok ? '' : 'warn'); put(li, el('b', '', ok ? '✓' : '!'), el('span', '', tx), el('em', '', String(v))); put(c, li); };
+    eyeSpider(doc, location.origin).forEach(([ok, k, v]) => row(ok, t(k), v));
+    row(true, t('spHidden'), doc.querySelectorAll('[' + EYE_HIDDEN_ATTRIBUTE + ']').length); row(true, t('spMine'), store.ops.length); row(true, t('spSpider'), 0);
+  }
+  const clip = (text: string, ok: () => void, fail: () => void) => { if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, fail); else fail(); };
+  $('#bUndo').onclick = undoLast;
+  $('#bReset').onclick = () => { store.clear(); place(); toast(t('allBack'), false); };
+  $('#bCopy').onclick = () => {
+    const tx = t('copyHead') + '\n\n' + store.ops.map(op => '- ' + t('kind.' + op.kind) + ' · ' + op.name + ': ' + say(op) + (op.type === 'request' ? t('reqMark') : '') + (op.page !== '*' ? ' (' + op.page + ')' : '')).join('\n');
+    const done = (ok: boolean) => { $('#note').textContent = ok ? t('copied') : t('copyFail'); };
+    clip(tx, () => done(true), () => done(false));
+  };
+
+  /* ── developer: the change list as a work ticket a coding agent can act on without seeing the page ── */
+  function ticket() {
+    const d = new Date(), z = (v: number) => String(v).padStart(2, '0'), when = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+    const ch = store.ops.filter(op => op.type !== 'request'), rq = store.ops.filter(op => op.type === 'request'), C = t('colon'), L: string[] = [];
+    const head = (op: EyeOp, i: number) => (i + 1) + '. ' + t('tkPart', { kind: t('kind.' + op.kind), name: op.type === 'rename' ? op.before || op.name : op.name });
+    const where = (op: EyeOp) => op.page === '*' ? '*' : location.origin + op.page;
+    L.push('# ' + t('tkTitle'), '', '- ' + t('tkMade') + C + when, '- ' + t('tkPage') + C + t('tkPageVal', { page: location.origin + page }), '- ' + t('tkRepo') + C + 'https://github.com/iceiceice999/rock (main)', '', '## ' + t('tkChanges', { n: ch.length }), '');
+    if (!ch.length) L.push(t('tkNoChanges'));
+    ch.forEach((op, i) => {
+      const what = op.type === 'rename' || op.type === 'describe' ? q(op.before ?? '') + ' → ' + q(op.value ?? '')
+        : op.type === 'hide' ? t('shown') + ' → ' + t('hidden')
+        : op.type === 'layout' ? (op.before && op.before !== 'auto' ? op.before : t('cols.auto')) + ' → ' + (Number(op.value) ? t('cols.n', { n: op.value ?? '' }) : t('cols.auto'))
+        : op.type === 'appearance' ? t('ap.' + op.before) + ' → ' + t('ap.' + op.value) : say(op);
+      L.push(head(op, i) + ' — ' + t(opName(op)), '   - ' + t('tkWhat') + C + what, '   - ' + t('tkWhere') + C + where(op), '   - ' + t('tkFile') + C + '`' + op.src + '`');
+    });
+    L.push('', '## ' + t('tkReqs', { n: rq.length }), '');
+    if (!rq.length) L.push(t('tkNoReqs'));
+    rq.forEach((op, i) => L.push(head(op, i), '   - ' + t('tkAsked') + C + q(op.value ?? ''), '   - ' + t('tkWhere') + C + where(op), '   - ' + t('tkFile') + C + '`' + op.src + '`'));
+    L.push('', '## ' + t('tkRules'), '', '- ' + t('tkRule1'), '- ' + t('tkRule2'), '- ' + t('tkRule3'), '');
+    return L.join('\n');
+  }
+  if (dev) $('#bTicket').onclick = () => { const done = (ok: boolean) => { $('#note').textContent = ok ? t('ticketDone') : t('copyFail'); }; clip(ticket(), () => done(true), () => done(false)); };
+
+  /* ── admin / visitor, exit ── */
+  function setMode(onAdmin: boolean) {
+    mode = onAdmin; R.toggleAttribute('data-eye-on', onAdmin);
+    $('#mAdm').setAttribute('aria-pressed', String(onAdmin)); $('#mVis').setAttribute('aria-pressed', String(!onAdmin));
+    $('#hint').textContent = onAdmin ? t('hint') : t('hintVisitor'); $('#bChg').hidden = $('#bStr').hidden = !onAdmin;
+    if (!onAdmin) { if (tour.on) tourEnd(); close(); closePanel(); hovered = null; }
+    $('#bTour').hidden = !onAdmin; place();
+  }
+  $('#mAdm').onclick = () => setMode(true); $('#mVis').onclick = () => setMode(false);
+  $('#bExit').onclick = () => options.exit();
+
+  /* ── the tour: a welcome card, steps that point at parts by key, a closing card. The words come from the audience. ── */
+  const steps = (): EyeTourStep[] => [{ ...A.welcome, mid: true }, ...A.steps, { ...A.closing, mid: true }];
+  const tipEl = $('#tip'), spot = $('#spot'), small = () => innerWidth <= 700;
+  function tourShow(i: number) {
+    if (!mode) setMode(true);
+    const TOUR = steps(), s = TOUR[i], last = i === TOUR.length - 1; Object.assign(tour, { on: true, i, act: !!s.act }); hovered = null; R.setAttribute('data-eye-tour', '');
+    if (!s.bar && !$('#cmd').hidden) close();
+    if (s.panel) { $('#panel').hidden = true; panel(s.panel); } else if (!$('#panel').hidden) closePanel();
+    let tg: Element | null = null;
+    if (s.bar) { if ($('#cmd').hidden && s.part) { const c = eyeTourTarget(s.part, doc, shown); const p = c ? partOf(c) : null; if (p) open(p); } tg = $('#cmd').hidden ? null : $('#cmd'); }
+    else if (s.panel) tg = $('#panel'); else if (s.part) tg = eyeTourTarget(s.part, doc, shown);
+    tour.el = tg; tour.page = !!(tg && !s.bar && !s.panel);
+    // この頁に指す部品が無い時（ホーム以外）は、真ん中の札にする。押す歩みも、押さずに進める。
+    const mid = !!s.mid || !tg; if (!tg) tour.act = false;
+    $('#tEye').textContent = s.eye; $('#tH').textContent = s.h; $('#tB').innerHTML = s.html; $('#tDots').innerHTML = TOUR.map((_, j) => '<i' + (j === i ? ' class="on"' : '') + '></i>').join('');
+    $('#tNext').textContent = s.next || t('next'); $('#tBack').textContent = t('back'); $('#tBack').hidden = i === 0; $('#tSkip').hidden = last; $('#tSkip').textContent = s.skip || t('skip');
+    tipEl.hidden = false; tipEl.classList.toggle('mid', mid); tipEl.classList.toggle('top', small() && !!(s.bar || s.panel)); spot.style.display = 'block';
+    if (tour.page && tg) { const r = tg.getBoundingClientRect(), want = small() ? 60 : 150, room = innerHeight - (small() ? 300 : 40); if (r.top < want - 20 || r.top + Math.min(r.height, 240) > room) scrollBy({ top: r.top - want, behavior: still ? 'auto' : 'smooth' }); }
+    placeTour(false); window.setTimeout(() => { if (tour.on && tour.i === i) placeTour(false); }, 380); $('#tNext').focus({ preventScroll: true });
+  }
+  function placeTour(fast: boolean) {
+    const tg = tour.el, r0 = tg?.getBoundingClientRect(); spot.classList.toggle('fast', fast); tipEl.classList.toggle('fast', fast);
+    if (!tg || !r0 || tipEl.classList.contains('mid') || !r0.width) { spot.classList.add('none'); if (tipEl.classList.contains('mid') || small()) tipEl.style.left = tipEl.style.top = ''; return; }
+    const pad = tour.page ? 6 : 4, r = { left: Math.max(4, r0.left - pad), top: Math.max(4, r0.top - pad), right: Math.min(innerWidth - 4, r0.right + pad), bottom: Math.min(innerHeight - 4, r0.bottom + pad) };
+    spot.classList.remove('none'); spot.style.left = r.left + 'px'; spot.style.top = r.top + 'px'; spot.style.width = Math.max(0, r.right - r.left) + 'px'; spot.style.height = Math.max(0, r.bottom - r.top) + 'px';
+    if (small()) { tipEl.style.left = tipEl.style.top = ''; return; }
+    const w = tipEl.offsetWidth, h = tipEl.offsetHeight, fy = (v: number) => Math.max(56, Math.min(v, innerHeight - h - 12)), fx = (v: number) => Math.max(12, Math.min(v, innerWidth - w - 12)); let x: number, y: number;
+    if (r.right + 16 + w <= innerWidth - 12) { x = r.right + 16; y = fy(r.top); }
+    else if (r.left - 16 - w >= 12) { x = r.left - 16 - w; y = fy(r.top); }
+    else if (r.bottom + 14 + h <= innerHeight - 12) { x = fx(r.left); y = r.bottom + 14; }
+    else if (r.top - 14 - h >= 56) { x = fx(r.left); y = r.top - 14 - h; }
+    else { x = innerWidth - w - 24; y = innerHeight - h - 24; }
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+  }
+  function tourEnd() { tour.on = false; tour.el = null; tipEl.hidden = true; spot.style.display = 'none'; R.removeAttribute('data-eye-tour'); if (!$('#cmd').hidden) close(); if (!$('#panel').hidden) closePanel(); place(); }
+  function tourNext() { const s = steps()[tour.i]; if (tour.i === steps().length - 1) return tourEnd(); if (s.act && tour.el) { const p = partOf(tour.el); if (p) open(p); } tourShow(tour.i + 1); }
+  $('#tNext').onclick = tourNext; $('#tBack').onclick = () => tourShow(Math.max(0, tour.i - 1)); $('#tSkip').onclick = tourEnd; $('#bTour').onclick = () => tourShow(0);
+
+  /* ── developer: see what another audience sees, in place (its language, welcome card and tour) ── */
+  function previewAudience(k: EyeAudience) { const a = pool[k]; if (!a || a === A) return; if (tour.on) tourEnd(); close(); closePanel(); applyAudience(a); paint(); setMode(true); drawLog(); tourShow(0); }
+  if (dev) { $$('[data-aud]').forEach(b => { b.onclick = () => previewAudience(b.dataset.aud as EyeAudience); }); $<HTMLSelectElement>('#pvs').onchange = () => previewAudience($<HTMLSelectElement>('#pvs').value as EyeAudience); }
+
+  /* ── sticky header under the strip, the phone keyboard ── */
+  R.setAttribute(EYE_ROOT_ATTRIBUTE, '');
+  const fitHeader = () => { const hd = doc.querySelector('header[data-public-navigation]'); R.toggleAttribute('data-eye-stick', !!hd && getComputedStyle(hd).position === 'sticky'); };
+  fitHeader(); on(window, 'resize', fitHeader);
+  /* ほかの貼り付く物（詳細の題名・目次など）も、帯の分（44px）だけ下げる。頁の中の、画面に貼り付く物だけ（中で動く箱の中の物は、そのまま）。
+     重いので、最初・頁の移動・部品が増えた時に、1.5 秒に 1 回まで。出る時に元に戻す。 */
+  const STRIP = 44, stuck = new Map<HTMLElement, { value: string; priority: string; wrote: string }>();
+  const scrollsInside = (el: Element) => { for (let n = el.parentElement; n && n !== doc.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if (o === 'auto' || o === 'scroll' || o === 'hidden') return true; } return false; };
+  function shiftSticky() {
+    for (const [el, memo] of stuck) if (!el.isConnected || el.style.getPropertyValue('top') !== memo.wrote) stuck.delete(el);
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT);
+    for (let n = walker.nextNode() as HTMLElement | null; n; n = walker.nextNode() as HTMLElement | null) {
+      if (n === host) { const next = walker.nextSibling() as HTMLElement | null; if (!next) break; n = next; }
+      if (stuck.has(n) || n.matches('header[data-public-navigation]')) continue;
+      const cs = getComputedStyle(n);
+      if (cs.position !== 'sticky' || cs.top === 'auto' || scrollsInside(n)) continue;
+      const wrote = `calc(${cs.top} + ${STRIP}px)`;
+      stuck.set(n, { value: n.style.getPropertyValue('top'), priority: n.style.getPropertyPriority('top'), wrote });
+      n.style.setProperty('top', wrote, 'important');
+      if (n.style.getPropertyValue('top') !== wrote) stuck.set(n, { ...stuck.get(n)!, wrote: n.style.getPropertyValue('top') });
+    }
+  }
+  let stickyTimer = 0, stickyAt = 0;
+  const stickySoon = () => { if (stickyTimer) return; stickyTimer = window.setTimeout(() => { stickyTimer = 0; stickyAt = performance.now(); watch.observer?.disconnect(); try { shiftSticky(); } finally { watch.observer?.takeRecords(); observe(); } }, Math.max(150, 1500 - (performance.now() - stickyAt))); };
+  stickySoon();
+  cleanups.push(() => { clearTimeout(stickyTimer); for (const [el, memo] of stuck) if (el.isConnected && el.style.getPropertyValue('top') === memo.wrote) { if (memo.value) el.style.setProperty('top', memo.value, memo.priority); else el.style.removeProperty('top'); } stuck.clear(); });
+  if (window.visualViewport) {
+    const vv = window.visualViewport, kb = () => host.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px');
+    vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); cleanups.push(() => { vv.removeEventListener('resize', kb); vv.removeEventListener('scroll', kb); });
+  }
+  setMode(true); drawLog();
+
+  /* ── the opening: a small door, a key that goes into its keyhole, and then the viewer passes through the keyhole ── */
+  let door: KeyholeDoor | null = null;
+  if (options.door) {
+    let ended = false;
+    const done = () => { if (ended) return; ended = true; removeEventListener('keydown', anyKey, true); root.querySelector('#dskip')?.remove(); tourShow(0); };
+    /* developers: any key, or the small Skip, ends the opening at once */
+    const skip = () => { if (ended) return; door?.dispose(); done(); };
+    function anyKey() { if (dev && !ended) skip(); }
+    if (dev) { addEventListener('keydown', anyKey, true); $('#dskip').onclick = e => { e.stopPropagation(); skip(); }; }
+    cleanups.push(() => { removeEventListener('keydown', anyKey, true); door?.dispose(); });
+    try { door = makeKeyholeDoor(root, { caption: A.door, autoEnterMs: 9000, still, onDone: done }); } catch { done(); }
+    /* the opening focuses itself so Enter works at once; a pointer press takes that focus away again (no ring after a mouse or touch entry) */
+    const quiet = (e: Event) => { if (ended) { root.removeEventListener('pointerdown', quiet, true); return; } const a = root.activeElement; if (a && a.contains(e.target as Node)) (a as HTMLElement).blur(); };
+    root.addEventListener('pointerdown', quiet, true);
+  }
+
+  return {
+    navigated(next: string) {
+      if (next === path) return;
+      path = next; page = eyePageOf(next);
+      if (tour.on) tourEnd();
+      close(); picked = null; hovered = null; lastPress = { el: null, at: 0 };
+      applyNow(); fitHeader(); stickySoon(); drawLog(); drawTree(); spider(); place();
+    },
+    stop() {
+      while (cleanups.length) { try { cleanups.pop()?.(); } catch { /* 外す時の失敗は、ほかの片付けを止めない */ } }
+      host.remove(); pageStyle.remove();
+      for (const name of [EYE_ROOT_ATTRIBUTE, 'data-eye-on', 'data-eye-stick', 'data-eye-tour']) R.removeAttribute(name);
+      doc.querySelectorAll('[data-eye-k]').forEach(e => e.removeAttribute('data-eye-k'));
+    },
+  };
+}

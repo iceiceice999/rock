@@ -461,7 +461,9 @@
         "scripts/noah-*/**",
         "tests/noah-*",
         "tests/fixtures/noah/**",
-        "codex/tasks/*noah*"
+        "codex/tasks/*noah*",
+        "lib/eye/**",
+        "components/eye-gate.tsx"
       ],
       "verify": ["npm run verify"],
       "notes": [
@@ -674,6 +676,13 @@
           "name": "Noah の中の eSIM",
           "words": ["esim"],
           "design": ["docs/noah/esim-recurring-work-implementation.md"]
+        },
+        {
+          "id": "eye",
+          "name": "Eye（共通の管理者画面。avoado.si/eye。押して変え、作業票にする）",
+          "words": ["eye"],
+          "design": ["docs/services/noah-eye.md"],
+          "also": ["管理者画面", "管理者ページ", "共通の管理者画面", "マスターキー"]
         },
         {
           "id": "ui",
