@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { noahCharacter } from '@/lib/noah-companion';
 import { companionNameReuseEnabled, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_FIELDS, PROFILE_CONSENT_TEXT, PROFILE_CONSENT_VERSION, type NoahProfileView } from '@/lib/noah-profile-contract';
+import NoahCharacterCloset from './noah-character-closet';
 import NoahCompanionPortrait from './noah-companion-portrait';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-profile.module.css';
@@ -99,5 +100,7 @@ export default function NoahCompanionProfile({ profile, companion, busy, error, 
         </form>
       </>}
     </section>
+    {/* キャラクターのたまごと毎日のパズル（作業票 281）。設定が閉じている時は、何も描かない。 */}
+    <NoahCharacterCloset/>
   </main>;
 }
