@@ -29,3 +29,24 @@ node scripts/eve-agent-builder.mjs draft-v2.json draft-v1.json
 対象試験は `node --test tests/eve-agent-builder.test.mjs tests/eve-agent-lineage.test.mjs tests/noah-genome*.test.mjs` の 33 件。レントラックスの版 2 を親にする新規作成、版の更新、親の欠落、重複を合成データで確認した。別の Codex セッションから役割を呼び出し、登録済みの親の参照とコマンドを返すことも確認した。
 
 2026-12-13 の修正で、既存の設計票から会議メモ用の Agent を ZIP にできること、モデルを未計測と返すこと、既存 ZIP を保全することを検証した。作成・選定規則・系統の対象試験は 51 件。
+
+## Macで公開募集を調べる
+
+2026-12-14。Node 24.10以上、Python 3、Chrome、Ollamaの固定版 qwen3:4b を使う。初回はリポジトリで npm ci と npm --prefix toolkits/noah-coconala ci を実行する。
+
+```sh
+node scripts/eve-revenue-loop.mjs start
+node scripts/eve-revenue-loop.mjs status
+node scripts/eve-revenue-loop.mjs review
+node scripts/eve-revenue-loop.mjs stop
+```
+
+専用ChromeでNoahにサインインする。本人の登録情報の再利用が有効な間だけ、スキル・実績の記述をWeb制作、開発、執筆、資料作成、デザイン、動画制作、翻訳の分類に照合する。該当なし、再利用停止、本人変更では運転を止める。設定を直したら start で再開する。最初に結びついた本人専用。サインイン待ちの間は募集を探さない。
+
+既存のココナラ公開募集の読取処理を使い、1周につき詳細を最大4件、候補を最大2件調べる。予算に数字と円の表記があり、登録スキルと一致する募集を対象にする。予算から利益は判定できない。募集先には本人の情報を渡さない。登録情報APIの応答本文は台帳に保存しない。氏名、連絡先、口座、本人確認書類はモデルに渡さない。
+
+Eveの設計票から分野ごとのZIPを作り、生成したAgentのメッセージ関数をローカルモデルに接続する。募集の課題、試作、検収条件、提案、確認事項を下書きする。見出し、本文の引用、試作の長さ、禁止表現を検査し、不足を指示に加えて一度だけ作り直す。通った修正の版と遺伝子を次の同分野の募集に引き継ぐ。失敗は要再設計として残す。この検査は形式の確認まで。本人の削減時間、費用の2割改善、Jevの最終合格、受注や入金は未判定。応募、契約、納品、決済の操作は含まない。
+
+Mac内の ~/Library/Application Support/Noah/eve-revenue に専用Chromeの状態とSQLite台帳を置く。運転中の review は本人の再照合後に直近20件を表示する。完了した募集IDは再処理しない。各周の後に15分待つ。通信やモデルの失敗時は5分後に再試行する。停止時は実行権を取り消し、保存済みの成果を残す。スリープ中は動かず、再起動後は start が必要。サーバーへの配備は不要。
+
+検証は node --test tests/eve-revenue-cycle.test.mjs tests/eve-agent-engineering.test.mjs tests/eve-agent-ecosystem.test.mjs tests/noah-genome.test.mjs（33件）、npm --prefix toolkits/noah-coconala test（3件）、npm run bot:check が通過。公開一覧31件から候補2件を取得。架空のPython募集で実モデルの試作が本人確認待ちまで進んだ。本人の登録情報を使う実案件の試験と全体の npm run verify は未実施。

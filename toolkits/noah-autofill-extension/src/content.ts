@@ -17,7 +17,7 @@ import { isPageRegistration } from './page-registration.ts';
 
 const CONTROLS = 'input, select, textarea';
 let lastFocus: HTMLElement | null = null;
-let current: { token: string; snapshot: AutofillFormSnapshot } | null = null;
+let current: { token: string; snapshot: AutofillFormSnapshot; root: HTMLElement; target: string } | null = null;
 let lastLearned = '';
 const touches = trackAutofillTouches(document);
 const chip = new InlineChip();
@@ -26,15 +26,15 @@ const dismissed = new WeakSet<HTMLElement>();
 
 /* ---------- Agent の状態（ON・候補を出すか） ---------- */
 
-let state = { active: false, inline: false, pageAutomatic: false };
+let state = { active: false, inline: false, pageAutomatic: false, device: false };
 let stateAt = 0;
 async function refreshState(): Promise<void> {
   stateAt = Date.now();
   try {
     const reply = (await chrome.runtime.sendMessage({ type: 'noah:state' })) as typeof state | null;
-    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, pageAutomatic: !!reply.pageAutomatic };
+    if (reply && typeof reply.active === 'boolean') state = { active: reply.active, inline: !!reply.inline, pageAutomatic: !!reply.pageAutomatic, device: !!reply.device };
   } catch {
-    state = { active: false, inline: false, pageAutomatic: false };
+    state = { active: false, inline: false, pageAutomatic: false, device: false };
   }
 }
 void refreshState().then(startPageAutofill);
@@ -74,11 +74,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id) return;
     sendResponse({ title: cutChars(document.title, 200), selection: cutChars(window.getSelection()?.toString() ?? '', 2000) });
   } else if (request.type === 'noah:collect') {
-    const snapshot = readAutofillForm(pickRoot());
-    current = { token: crypto.randomUUID(), snapshot };
+    const root = pickRoot();
+    const snapshot = readAutofillForm(root);
+    current = { token: crypto.randomUUID(), snapshot, root, target: destination(root) };
     sendResponse({ token: current.token, fields: withoutSecrets(snapshot) });
   } else if (request.type === 'noah:write') {
-    const written = current && current.token === request.token && Array.isArray(request.fills) ? writeAutofillValues(current.snapshot, request.fills) : [];
+    const written = current && current.token === request.token && Array.isArray(request.fills) && unchanged(current.root, current.snapshot, current.target) ? writeAutofillValues(current.snapshot, request.fills) : [];
+    current = null;
     sendResponse({ written });
   }
 });
@@ -86,10 +88,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 /* ---------- 欄の下の候補 ---------- */
 
 /** 候補を押した時に、その時の画面を読み直して、その段の値だけを受け取って入れる。 */
+function destination(root: HTMLElement): string {
+  const form = root.closest('form');
+  if (!form) return location.href;
+  try {
+    return new URL(form.action, location.href).origin === location.origin ? location.href + '\n' + form.action : '';
+  } catch { return ''; }
+}
+
+function unchanged(root: HTMLElement, snapshot: AutofillFormSnapshot, target: string): boolean {
+  if (!target || !root.isConnected || document.hidden || destination(root) !== target) return false;
+  const now = readAutofillForm(root);
+  return now.elements.every((el,i) => el === snapshot.elements[i]) &&
+    JSON.stringify(now.fields) === JSON.stringify(snapshot.fields);
+}
+
 async function fillTier(root: HTMLElement, tier: 'basic' | 'sensitive'): Promise<{ written: number; plan: FormPlan } | null> {
   const snapshot = readAutofillForm(root);
+  const target = destination(root);
   const plan = (await chrome.runtime.sendMessage({ type: 'noah:inline-fill', tier, fields: withoutSecrets(snapshot) })) as FormPlan | null;
-  if (!plan || !Array.isArray(plan.fills)) return null;
+  if (!plan || !Array.isArray(plan.fills) || !unchanged(root,snapshot,target)) return null;
   return { written: writeAutofillValues(snapshot, plan.fills).length, plan };
 }
 
@@ -153,14 +171,17 @@ async function fillPage(): Promise<void> {
   const match = Array.from(document.forms).flatMap(form => {
     if (pageForms.has(form) || pageRequests.has(form)) return [];
     const snapshot = readAutofillForm(form);
-    return isPageRegistration(snapshot.fields) ? [{ form, snapshot }] : [];
+    return isPageRegistration(snapshot.fields, state.device) ? [{ form, snapshot }] : [];
   });
   if (match.length !== 1) return;
   const { form, snapshot } = match[0];
+  const target = destination(form);
+  if (!target) return;
   pageRequests.add(form);
+  if (state.device) pageForms.add(form);
   try {
     const fills = await chrome.runtime.sendMessage({ type: 'noah:page-fill', fields: withoutSecrets(snapshot) }).catch(() => null);
-    if (document.hidden || !form.isConnected || !Array.isArray(fills)) return;
+    if (!Array.isArray(fills) || !unchanged(form,snapshot,target)) return;
     if (writeAutofillValues(snapshot, fills).length) pageForms.add(form);
   } finally {
     pageRequests.delete(form);

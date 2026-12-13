@@ -122,3 +122,6 @@ main.connection-popup { padding: 0; }
 textarea { font: inherit; width: 100%; min-height: 64px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
 textarea:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 #noah-pain-send { width: 100%; }
+#device-review .review-item {display:flex;align-items:center;gap:10px;min-height:44px;}
+#device-review summary {min-height:44px;display:list-item;line-height:44px;cursor:pointer;}
+#device-review input {width:20px;height:20px;}

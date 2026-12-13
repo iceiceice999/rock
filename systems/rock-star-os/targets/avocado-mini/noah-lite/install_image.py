@@ -18,7 +18,7 @@ CLIP_DIR = DEST.parent / "clip-vit-base-patch32"
 
 def fetch(item, *, repo, revision, folder):
     name = item["rfilename"]
-    if not (name.endswith((".fp16.safetensors", ".json", ".txt")) or (repo == CLIP_REPO and name == "pytorch_model.bin")):
+    if not (name in ("onnx/model_quantized.onnx", "voices/jf_alpha.bin") or name.endswith((".fp16.safetensors", ".json", ".txt")) or (repo == CLIP_REPO and name == "pytorch_model.bin")):
         return
     p = folder / name
     assert folder.resolve() in p.resolve().parents
