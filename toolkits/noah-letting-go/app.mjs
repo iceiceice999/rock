@@ -15,6 +15,7 @@ import { allowedFolder, expandHome, usualPlaces } from './places.mjs';
 import { addFileTools } from './tools/files.mjs';
 import { addDecideTools } from './tools/decide.mjs';
 import { addMoveTools } from './tools/move.mjs';
+import { addThingTools } from './tools/things.mjs';
 
 export { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, expandHome, usualPlaces };
 
@@ -39,6 +40,7 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
   addFileTools(sky, { dir, folderOptions, options, jobs });
   addDecideTools(sky, { dir, folderOptions, options });
   addMoveTools(sky, { dir, folderOptions });
+  addThingTools(sky, { dir, folderOptions, options });
   sky.jobs = jobs;
   return sky;
 }

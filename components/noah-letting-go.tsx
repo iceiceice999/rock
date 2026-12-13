@@ -8,6 +8,7 @@ import { CARD_FIELDS, CARD_STALE_DAYS, LettingGoCard } from './noah-letting-go-c
 import { LettingGoConnect, LettingGoConnected } from './noah-letting-go-connect';
 import { LettingGoPlaces, type ModelProblem, type Progress } from './noah-letting-go-places';
 import { LettingGoResults, type Decision } from './noah-letting-go-results';
+import { LettingGoThings } from './noah-letting-go-things';
 import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, Item, Place } from './noah-letting-go-types';
 import { createCallQueue, day, daysSince, lines, messageOf, readResult } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
@@ -422,6 +423,8 @@ export default function NoahLettingGo() {
           </ul>
         </section>
       )}
+
+      {connected && <LettingGoThings call={call} />}
     </section>
   );
 }

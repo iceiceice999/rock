@@ -32,3 +32,6 @@
   .row { grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; }
   .thumb { width: 48px; height: 48px; }
 }
+/* 部屋の物（H）: 写真を選ぶ・カメラで撮るの押す所（中の input は見せない）。 */
+.fileButton { display: inline-flex; align-items: center; cursor: pointer; }
+.fileButton input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
