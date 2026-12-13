@@ -7,9 +7,10 @@
  * a promise of the product, not a setting (codex/tasks/277 2.1).
  * The model only answers; record.mjs `classify` decides the split.
  */
-import { JUDGE_VERSION, QUESTIONS, normaliseAnswers, shortText } from './record.mjs';
+import { totalmem } from 'node:os';
+import { JUDGE_VERSION, QUESTIONS, modelSizeGB, normaliseAnswers, pickModel, shortText } from './record.mjs';
 
-export const DEFAULT_LOCAL_MODEL = 'ollama:qwen2.5:7b-instruct';
+export const DEFAULT_MODEL = 'auto';
 const OLLAMA_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
 export const SYSTEM_PROMPT = `あなたは「手放す物を見分ける」Agent の判定係です。本人のパソコンにある 1 つのファイルについて、決まった問いに答えます。
@@ -96,36 +97,127 @@ export function parseReply(text) {
   }
 }
 
+/** The Ollama address. Only a loopback address is accepted, so nothing can be sent off this PC. */
+export function ollamaBase(env = process.env) {
+  const base = new URL(env.SKY_OLLAMA_BASE_URL || 'http://127.0.0.1:11434');
+  if (!OLLAMA_HOSTS.includes(base.hostname)) throw new Error('OLLAMA_MUST_BE_LOCAL');
+  return base;
+}
+
+/** Bytes to GB, as Ollama and the ladder count them (1 GB = 1024^3 bytes). */
+export function memoryGB(bytes = totalmem()) {
+  return Math.round((bytes / 1024 ** 3) * 10) / 10;
+}
+
 /**
- * Makes the `ask(messages) -> text` function for a model spec:
- * "ollama:<name>" (this machine) or "none". Returns null for "none".
- * Any other provider (a cloud model) is refused.
+ * Is Ollama running here, and which models does it have? Never throws for a
+ * stopped Ollama: { running: false, version: null, installed: [] }.
  */
-export function modelClient(spec, { env = process.env, fetchImpl = fetch } = {}) {
-  if (!spec || spec === 'none') return null;
-  const [provider, ...rest] = String(spec).split(':');
-  const name = rest.join(':');
-  if (!name) throw new Error('MODEL_NAME_MISSING');
-  if (provider === 'ollama') {
-    const base = new URL(env.SKY_OLLAMA_BASE_URL || 'http://127.0.0.1:11434');
-    if (!OLLAMA_HOSTS.includes(base.hostname)) throw new Error('OLLAMA_MUST_BE_LOCAL');
-    return {
-      spec,
-      local: true,
-      async ask(messages) {
-        const response = await fetchImpl(new URL('/api/chat', base), {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ model: name, messages, stream: false, format: 'json', options: { temperature: 0, seed: 7 } }),
-          signal: AbortSignal.timeout(120_000),
-        });
-        if (!response.ok) throw new Error(`OLLAMA_${response.status}`);
-        const body = await response.json();
-        return body?.message?.content ?? '';
-      },
-    };
+export async function ollamaStatus({ env = process.env, fetchImpl = fetch } = {}) {
+  const base = ollamaBase(env);
+  try {
+    const response = await fetchImpl(new URL('/api/version', base), { signal: AbortSignal.timeout(2_000) });
+    if (!response.ok) return { running: false, version: null, installed: [] };
+    const version = String((await response.json())?.version ?? '');
+    let installed = [];
+    try {
+      const tags = await fetchImpl(new URL('/api/tags', base), { signal: AbortSignal.timeout(4_000) });
+      if (tags.ok) installed = ((await tags.json())?.models ?? []).map((model) => String(model?.name ?? '')).filter(Boolean);
+    } catch {
+      installed = [];
+    }
+    return { running: true, version, installed };
+  } catch {
+    return { running: false, version: null, installed: [] };
   }
-  throw new Error('UNKNOWN_MODEL_PROVIDER');
+}
+
+/** What a model can do ("completion", "vision", "thinking", ...). Unknown -> ['completion']. */
+export async function modelCapabilities(tag, { env = process.env, fetchImpl = fetch } = {}) {
+  try {
+    const response = await fetchImpl(new URL('/api/show', ollamaBase(env)), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: tag }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return ['completion'];
+    const capabilities = (await response.json())?.capabilities;
+    return Array.isArray(capabilities) && capabilities.length ? capabilities.map(String) : ['completion'];
+  } catch {
+    return ['completion'];
+  }
+}
+
+function modelError(code, extra) {
+  return Object.assign(new Error(code), { code, ...extra });
+}
+
+/**
+ * Makes the client for a model spec:
+ * - "auto" (default): the model that fits this PC (record.mjs pickModel).
+ *   Throws OLLAMA_NOT_RUNNING or MODEL_MISSING (with `recommend` and `sizeGB`).
+ * - "ollama:<tag>": that model on this machine.
+ * - "none": no model (returns null).
+ * Any other provider is refused: there is no cloud model.
+ *
+ * client.ask(messages, { schema, images }) -> the reply text.
+ */
+export async function modelClient(spec = 'auto', { env = process.env, fetchImpl = fetch, totalGB } = {}) {
+  if (spec === 'none') return null;
+  const value = String(spec || 'auto');
+  let tag;
+  if (value === 'auto') {
+    const status = await ollamaStatus({ env, fetchImpl });
+    const pick = pickModel({ totalGB: totalGB ?? memoryGB(), installed: status.installed });
+    const detail = { recommend: pick.recommend, sizeGB: modelSizeGB(pick.recommend) };
+    if (!status.running) throw modelError('OLLAMA_NOT_RUNNING', detail);
+    if (!pick.use) throw modelError('MODEL_MISSING', detail);
+    tag = pick.use;
+  } else {
+    const [provider, ...rest] = value.split(':');
+    if (provider !== 'ollama') throw new Error('UNKNOWN_MODEL_PROVIDER');
+    tag = rest.join(':');
+    if (!tag) throw new Error('MODEL_NAME_MISSING');
+  }
+  const base = ollamaBase(env);
+  const capabilities = await modelCapabilities(tag, { env, fetchImpl });
+  const vision = capabilities.includes('vision');
+  const thinking = capabilities.includes('thinking');
+  return {
+    spec: `ollama:${tag}`,
+    tag,
+    local: true,
+    vision,
+    capabilities,
+    async ask(messages, { schema, images } = {}) {
+      const sent = messages.map((message) => ({ ...message }));
+      // Pictures go only to a model that can see, on the last message from the user.
+      if (vision && Array.isArray(images) && images.length) {
+        const last = sent.map((message) => message.role).lastIndexOf('user');
+        if (last >= 0) sent[last].images = images;
+      }
+      const body = {
+        model: tag,
+        messages: sent,
+        stream: false,
+        format: schema ?? 'json',
+        keep_alive: '30m',
+        options: { temperature: 0, seed: 7, num_ctx: 8192 },
+      };
+      // Thinking made answers slower, not better (277 2.2), so it is turned off where it exists.
+      if (thinking) body.think = false;
+      const response = await fetchImpl(new URL('/api/chat', base), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (!response.ok) throw new Error(`OLLAMA_${response.status}`);
+      const reply = await response.json();
+      return reply?.message?.content ?? '';
+    },
+  };
 }
 
 /** Asks once, and once more if the reply is not valid JSON. Returns null when both fail. */

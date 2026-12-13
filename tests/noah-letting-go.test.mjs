@@ -8,7 +8,7 @@ import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { lookOver, loadReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { readExcerpt, readZipDirectory } from '../toolkits/noah-letting-go/extract.mjs';
 import { factsFromPlist, findDuplicates, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
-import { buildMessages, modelClient, parseReply } from '../toolkits/noah-letting-go/model.mjs';
+import { buildMessages, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, createLettingGoApp, expandHome, usualPlaces } from '../toolkits/noah-letting-go/app.mjs';
 import { createConnector } from '../toolkits/sky-mcp-connector/server.mjs';
@@ -83,6 +83,27 @@ function fakeModel() {
       },
     },
   };
+}
+
+/**
+ * A fake Ollama on 127.0.0.1: answers /api/version, /api/tags, /api/show and
+ * /api/chat, and records every request so the body can be checked.
+ */
+function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabilities = ['completion'], reply = () => '{}' } = {}) {
+  const requests = [];
+  const fetchImpl = async (url, init = {}) => {
+    const target = new URL(String(url));
+    const body = init.body ? JSON.parse(init.body) : null;
+    requests.push({ host: target.hostname, path: target.pathname, body });
+    if (!running) throw new TypeError('fetch failed');
+    const json = (value) => new Response(JSON.stringify(value), { status: 200 });
+    if (target.pathname === '/api/version') return json({ version: '0.13.0' });
+    if (target.pathname === '/api/tags') return json({ models: installed.map((name) => ({ name })) });
+    if (target.pathname === '/api/show') return json({ capabilities });
+    if (target.pathname === '/api/chat') return json({ message: { content: await Promise.resolve(reply(body)) } });
+    return new Response('not found', { status: 404 });
+  };
+  return { fetchImpl, requests };
 }
 
 async function fixture(t) {
@@ -311,12 +332,12 @@ void test('restoring never overwrites a file that took the original place', asyn
   assert.equal(await readFile(join(docs, 'university', 'circles', 'tennis.docx'), 'utf8'), 'a new file with the same name');
 });
 
-void test('the model: only on this machine, never a cloud model, and the prompt carries the questions', () => {
+void test('the model: only on this machine, never a cloud model, and the prompt carries the questions', async () => {
   // 277 A: there is no cloud path at all, even with a key in the environment.
-  assert.throws(() => modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /UNKNOWN_MODEL_PROVIDER/);
-  assert.throws(() => modelClient('ollama:qwen', { env: { SKY_OLLAMA_BASE_URL: 'http://example.com:11434' } }), /OLLAMA_MUST_BE_LOCAL/);
-  assert.equal(modelClient('none'), null);
-  assert.equal(modelClient('ollama:qwen2.5:7b-instruct', { env: {} }).local, true);
+  await assert.rejects(modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /UNKNOWN_MODEL_PROVIDER/);
+  await assert.rejects(modelClient('ollama:qwen', { env: { SKY_OLLAMA_BASE_URL: 'http://example.com:11434' } }), /OLLAMA_MUST_BE_LOCAL/);
+  assert.equal(await modelClient('none'), null);
+  assert.equal((await modelClient('ollama:qwen2.5:7b-instruct', { env: {}, fetchImpl: fakeOllama().fetchImpl })).local, true);
   assert.equal(parseReply('nope'), null);
   assert.deepEqual(parseReply('答え: {"q1":"no","q2":"not-taken","q3":"no","q4":"yes","q5":"no","q6":"yes","q8":"discard","reason":"r","question":""}').answers.q2, 'not-taken');
   const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['事業'] }, '2026-12-13');
@@ -430,7 +451,7 @@ void test('nothing leaves this PC: every model request goes to a loopback host, 
     hosts.push(new URL(String(url)).hostname);
     return new Response(JSON.stringify({ message: { content: '{"q1":"unknown","q2":"unknown","q3":"unknown","q4":"unknown","q5":"no","q6":"no","q8":"unknown"}' } }), { status: 200 });
   };
-  const client = modelClient('ollama:gemma4:e4b', { env: {}, fetchImpl });
+  const client = await modelClient('ollama:gemma4:e4b', { env: {}, fetchImpl });
   await lookOver({ roots: [docs], client, dir: state, now: NOW, platform: 'linux' });
   assert.ok(hosts.length > 0);
   assert.ok(hosts.every((host) => ['127.0.0.1', 'localhost', '[::1]'].includes(host)), hosts.join(','));
@@ -442,4 +463,48 @@ void test('nothing leaves this PC: every model request goes to a loopback host, 
     if (/\bfetch(Impl)?\s*\(/.test(text)) callers.push(name.split('/').pop());
   }
   assert.deepEqual(callers.filter((name) => !['model.mjs', 'start.mjs'].includes(name)), [], callers.join(','));
+});
+
+void test('choosing the model: the largest step that fits this PC, among the ones installed', () => {
+  const pick = record.pickModel;
+  const all = record.MODEL_LADDER.map((step) => step.tag);
+  assert.deepEqual(pick({ totalGB: 8, installed: [] }), { use: null, recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
+  assert.deepEqual(pick({ totalGB: 8, installed: all }), { use: 'gemma4:e4b', recommend: 'gemma4:e4b', better: null });
+  assert.deepEqual(pick({ totalGB: 8, installed: ['gemma4:e2b'] }), { use: 'gemma4:e2b', recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
+  assert.deepEqual(pick({ totalGB: 16, installed: all }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
+  assert.deepEqual(pick({ totalGB: 16, installed: ['gemma4:26b', 'gemma4:e4b'] }), { use: 'gemma4:e4b', recommend: 'gemma4:12b', better: 'gemma4:12b' }, 'a step too big for the memory is never used');
+  assert.deepEqual(pick({ totalGB: 32, installed: all }), { use: 'gemma4:26b', recommend: 'gemma4:26b', better: null });
+  assert.deepEqual(pick({ totalGB: 32, installed: ['qwen3.5:9b'] }), { use: null, recommend: 'gemma4:26b', better: 'gemma4:26b' });
+  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { use: 'gemma4:12b', recommend: 'gemma4:26b', better: 'gemma4:26b' });
+  assert.deepEqual(pick({ totalGB: 4, installed: all }), { use: 'gemma4:e2b', recommend: 'gemma4:e2b', better: null });
+  assert.equal(record.modelSizeGB('gemma4:12b'), 8);
+});
+
+void test('the Ollama client: auto picks a model, think and images only where the model has them, and a stopped Ollama does not throw', async () => {
+  const stopped = fakeOllama({ running: false });
+  assert.deepEqual(await ollamaStatus({ env: {}, fetchImpl: stopped.fetchImpl }), { running: false, version: null, installed: [] });
+  await assert.rejects(modelClient('auto', { env: {}, fetchImpl: stopped.fetchImpl, totalGB: 16 }), (error) => error.code === 'OLLAMA_NOT_RUNNING' && error.recommend === 'gemma4:12b' && error.sizeGB === 8);
+  await assert.rejects(modelClient('auto', { env: {}, fetchImpl: fakeOllama({ installed: ['llama3:8b'] }).fetchImpl, totalGB: 16 }), (error) => error.code === 'MODEL_MISSING' && error.recommend === 'gemma4:12b');
+
+  const plain = fakeOllama({ installed: ['gemma4:e2b'], capabilities: ['completion'] });
+  const textOnly = await modelClient('auto', { env: {}, fetchImpl: plain.fetchImpl, totalGB: 8 });
+  assert.equal(textOnly.spec, 'ollama:gemma4:e2b');
+  assert.equal(textOnly.vision, false);
+  await textOnly.ask([{ role: 'system', content: 's' }, { role: 'user', content: 'u' }], { schema: { type: 'object' }, images: ['AAAA'] });
+  const sent = plain.requests.find((request) => request.path === '/api/chat').body;
+  assert.equal('think' in sent, false);
+  assert.equal(sent.messages.some((message) => 'images' in message), false, 'a model that cannot see gets no picture');
+  assert.deepEqual(sent.format, { type: 'object' });
+  assert.equal(sent.stream, false);
+  assert.equal(sent.keep_alive, '30m');
+  assert.deepEqual(sent.options, { temperature: 0, seed: 7, num_ctx: 8192 });
+
+  const seeing = fakeOllama({ installed: ['gemma4:12b'], capabilities: ['completion', 'vision', 'thinking'] });
+  const vision = await modelClient('ollama:gemma4:12b', { env: {}, fetchImpl: seeing.fetchImpl });
+  assert.equal(vision.vision, true);
+  await vision.ask([{ role: 'system', content: 's' }, { role: 'user', content: 'u1' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'u2' }], { images: ['AAAA'] });
+  const body = seeing.requests.find((request) => request.path === '/api/chat').body;
+  assert.equal(body.think, false);
+  assert.deepEqual(body.messages.map((message) => message.images ?? null), [null, null, null, ['AAAA']]);
+  assert.ok(seeing.requests.every((request) => request.host === '127.0.0.1'));
 });

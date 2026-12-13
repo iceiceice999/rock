@@ -5,7 +5,7 @@
  *
  *   node letting-go.mjs profile                       今のわたし を見る
  *   node letting-go.mjs profile --set card.json       今のわたし を書く
- *   node letting-go.mjs look <folder...> [--model ollama:qwen2.5:7b-instruct|none] [--max 5000] [--json]
+ *   node letting-go.mjs look <folder...> [--model auto|ollama:<名前>|none] [--max 5000] [--json]
  *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
@@ -13,7 +13,7 @@
 import { readFile } from 'node:fs/promises';
 import { CATEGORY_LABELS } from './record.mjs';
 import { loadProfile, lookOver, publicReport, saveProfile } from './judge.mjs';
-import { DEFAULT_LOCAL_MODEL, modelClient } from './model.mjs';
+import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 
 function option(args, name, fallback) {
@@ -60,11 +60,11 @@ async function main(argv) {
     return print(await loadProfile());
   }
   if (command === 'look') {
-    const model = option(args, '--model', DEFAULT_LOCAL_MODEL);
+    const model = option(args, '--model', DEFAULT_MODEL);
     const max = Number(option(args, '--max', '5000'));
     const json = flag(args, '--json');
     if (!args.length) throw new Error('見るフォルダを書いてください。');
-    const client = modelClient(model);
+    const client = await modelClient(model);
     const report = await lookOver({
       roots: args,
       client,

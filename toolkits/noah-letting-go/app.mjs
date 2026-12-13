@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { createSkyToolApp } from '../sky-tool-sdk/src/index.mjs';
 import { AGENT_VERSION, APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES } from './record.mjs';
 import { loadProfile, lookOver, publicReport, saveProfile, stateDirectory } from './judge.mjs';
-import { DEFAULT_LOCAL_MODEL, modelClient } from './model.mjs';
+import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 
 export { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES };
@@ -185,7 +185,7 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
         type: 'object',
         properties: {
           folders,
-          model: { type: 'string', description: `判定に使うモデル。既定は ${DEFAULT_LOCAL_MODEL}（このコンピューターの中）。"none" で決まった処理だけ` },
+          model: { type: 'string', description: `判定に使うモデル。既定は "${DEFAULT_MODEL}"（この PC に合う物を、この PC の中の Ollama から選ぶ）。"ollama:<名前>" で指定。"none" で決まった処理だけ` },
           maxFiles: { type: 'integer', minimum: 1, maximum: 20000 },
         },
         required: ['folders'],
@@ -202,7 +202,7 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
         if (running) return { status: 'already-running', writes: 'none', message: '前の見分けがまだ動いています。終わってから始めてください。', jobId: running };
         let client;
         try {
-          client = options.client !== undefined ? options.client : modelClient(args.model ?? DEFAULT_LOCAL_MODEL);
+          client = options.client !== undefined ? options.client : await modelClient(args.model ?? DEFAULT_MODEL, options.ollama ?? {});
         } catch (error) {
           return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error) };
         }

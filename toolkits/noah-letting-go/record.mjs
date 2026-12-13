@@ -28,6 +28,36 @@ export const TOOL_NAMES = Object.freeze({
   moves: 'letting_go_list_moves',
 });
 
+/**
+ * Which on-device model fits this PC (codex/tasks/277 2.2). The largest step
+ * whose memory need fits is recommended; the largest installed one is used.
+ * Tags and numbers are candidates; task 278 measures them on a real Mac.
+ */
+export const MODEL_LADDER = Object.freeze([
+  Object.freeze({ tag: 'gemma4:26b', minGB: 30, sizeGB: 18 }),
+  Object.freeze({ tag: 'gemma4:12b', minGB: 15, sizeGB: 8 }),
+  Object.freeze({ tag: 'gemma4:e4b', minGB: 7, sizeGB: 6.6 }),
+  Object.freeze({ tag: 'gemma4:e2b', minGB: 0, sizeGB: 4.6 }),
+]);
+
+/**
+ * @param {{ totalGB: number, installed: string[] }} input  this PC's memory and the names Ollama has
+ * @returns {{ use: string|null, recommend: string, better: string|null }}
+ */
+export function pickModel({ totalGB, installed }) {
+  const have = new Set(Array.isArray(installed) ? installed : []);
+  const memory = Number.isFinite(totalGB) ? totalGB : 0;
+  const fits = MODEL_LADDER.filter((step) => step.minGB <= memory);
+  const use = fits.find((step) => have.has(step.tag))?.tag ?? null;
+  const recommend = (fits[0] ?? MODEL_LADDER[MODEL_LADDER.length - 1]).tag;
+  return { use, recommend, better: use !== recommend ? recommend : null };
+}
+
+/** The download size of a ladder tag in GB, or null for another model. */
+export function modelSizeGB(tag) {
+  return MODEL_LADDER.find((step) => step.tag === tag)?.sizeGB ?? null;
+}
+
 /** The folder (inside each searched folder) that holds what the person may let go. */
 export const CANDIDATE_DIR = '_手放す候補';
 /** Days after which the agent asks the person whether to empty a candidate batch. */
