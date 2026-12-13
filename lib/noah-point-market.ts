@@ -65,3 +65,17 @@ export function pointMarketHolders(orders: readonly (PointMarketLine & { owner: 
   const top = (held: Map<string, number>) => [...held.values()].filter((n) => n > 0).sort((a, b) => b - a).slice(0, limit);
   return { yes: top(totals.yes), no: top(totals.no) };
 }
+
+// Full order stream, before the chart's 400-point reduction. Do not infer inactive days.
+export function marketDaily(orders: readonly PointMarketLine[]) {
+  const days = new Map<string, { date: string; percent: number; units: number }>();
+  let yes = 0, no = 0;
+  for (const order of orders) {
+    if (order.side === 'yes') yes += order.quantity;
+    else no += order.quantity;
+    const date = new Date(order.placedAt + 9 * 3600000).toISOString().slice(0, 10);
+    days.set(date, { date, percent: 100 * pointMarketProbability(yes, no),
+      units: (days.get(date)?.units ?? 0) + Math.abs(order.quantity) });
+  }
+  return [...days.values()];
+}

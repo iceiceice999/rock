@@ -118,6 +118,62 @@
       "id": "2026-12-14-eve-98d53e"
     },
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "noah-detail",
+      "title": "Eveに自然文で指標作成と相関分析を頼む",
+      "detail": "Agent詳細から気象、為替、Wikipedia閲覧数を取得。比較対象・重み・時間差を表示する。",
+      "status": "code",
+      "evidence": "lib/eve-market-indicators.ts",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveに自然文で指標作成と相関分析を頼む"
+      },
+      "id": "2026-12-14-noah-detail-1cafab"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "noah-detail",
+      "title": "公開Agentの詳細をamigurumi.aiの市場画面に統一",
+      "detail": "掲載中・公開プロジェクト・Agentパッケージで市場の配置をそろえる。未開設時に価格は出さない。",
+      "status": "code",
+      "evidence": "components/noah-market-detail.tsx",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。公開Agentの詳細をamigurumi.aiの市場画面に統一"
+      },
+      "id": "2026-12-14-noah-detail-2b465f"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "noah-detail",
+      "title": "Eveが外部統計を選び、指数を公開・フォロー",
+      "detail": "Agent詳細で計算式を共有し、取得時に再計算する。",
+      "status": "code",
+      "evidence": "lib/eve-market-index.ts",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveが分野を問わず価値観から外部データを選び、Agent詳細で指数を公開・フォローできるようにする"
+      },
+      "id": "2026-12-14-noah-detail-a693d1"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "noah-detail",
+      "title": "価値観をEveに伝えて市場と個人指数を比較",
+      "detail": "根拠と重み、欠測を本人に示し、価格や精算を変えない。",
+      "status": "code",
+      "evidence": "lib/eve-market-values.ts",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。自分の価値観をEveに伝え、Agent詳細で個人指数と市場の評価を比較する"
+      },
+      "id": "2026-12-14-noah-detail-cabf1e"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",
@@ -550,6 +606,20 @@
         "key": "2026-12-13 本人指示「開発して」。自分用Agentの通常ビルドに、12"
       },
       "id": "2026-12-13-eve-9e6cb9"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-detail",
+      "title": "Agent詳細で個人指標と相関を表示",
+      "detail": "日別の市場データと自分の分野の数値を重ね、重みと時間差を選ぶ。",
+      "status": "code",
+      "evidence": "components/noah-market-analysis.tsx",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示。Agent詳細で自分の指標を作り相関を調べる"
+      },
+      "id": "2026-12-13-noah-detail-39289c"
     },
     {
       "date": "2026-12-13",

@@ -1,0 +1,38 @@
+.panel {
+  --series-a: #3283da;
+  --series-b: #d87a27;
+  --rule: var(--noah-theme-line, rgb(130 130 130 / 35%));
+  min-width: 0; max-width: 100%; margin: 16px 0;
+  color: var(--noah-theme-text, inherit); border-block: 1px solid var(--rule);
+  font-size: 14px; line-height: 1.55; overflow-wrap: anywhere;
+}
+.panel :is(button, input, select, textarea) {
+  box-sizing: border-box; min-height: 44px; max-width: 100%; min-width: 0;
+  font: inherit; color: inherit; background: transparent; border: 1px solid var(--rule); border-radius: 10px; padding: 8px 12px;
+}
+.panel button, .panel select { cursor: pointer; }
+.panel button:disabled { opacity: .55; cursor: default; }
+.panel button:hover { background: rgb(128 128 128 / 10%); }
+.panel .trigger, .dates { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.panel .trigger { width: 100%; border: none; padding: 12px 0; }
+.trigger span, .plot b { color: var(--series-a); }
+.plot .row span { color: var(--series-b); font-weight: 600; }
+.editor, .plot { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding: 14px 0; }
+.editor label { min-width: 0; display: grid; gap: 5px; }
+.editor textarea { width: 100%; resize: vertical; }
+.editor small, .dates { font-size: 13px; color: var(--noah-theme-muted, inherit); }
+.editor .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row label { flex: 1 1 175px; }
+.editor .weight { grid-template-columns: minmax(0,1fr) minmax(90px,2fr) 30px; align-items: center; }
+.panel input[type=range] { width: 100%; accent-color: var(--series-a); padding: 0; margin: 0; }
+.plot { border-block: 1px solid var(--rule); gap: 6px; font-variant-numeric: tabular-nums; }
+.plot strong { font-size: 18px; }
+.plot p { margin: 0; }
+.panel .run { background: #1960ad; color: white; border: 0; font-weight: 600; }
+.panel .run:hover { background: #175ca9; }
+.track { height: 12px; background: var(--rule); border-radius: 6px; overflow: hidden; margin: 0 0 10px; }
+.track i { display: block; height: 100%; background: var(--series-a); border-radius: inherit; }
+.plot .weight { grid-template-columns: minmax(0,1fr) 78px 55px; }
+
+.plot { scroll-margin-block: 110px; }
+.panel summary { cursor: pointer; min-height: 44px; padding-block: 10px; box-sizing: border-box; }

@@ -55,7 +55,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, marketPath, valueFacts,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -79,7 +79,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
    * 掲載中の Agent の詳細を、予測市場の詳細の並びで出す（task 276。components/noah-market-detail.tsx）。
    * 偽の時（掲載していない Agent・自分の Agent・ほかの詳細）は、今までの並びのまま。
    */
-  market?: boolean;
+  market?: boolean; marketPath?: string; valueFacts?: import('@/lib/eve-market-values').ValueFacts;
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
@@ -116,7 +116,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   // 「詳細」の説明文は「市場コンテキスト」へ動かすので、下では出さない（同じ文を 2 回出さない。2026-12-11 の決まり）。
   if (market) return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-market-detail data-theme={theme}>
     {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
-    <NoahMarketDetail agentRef={id} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
+    <NoahMarketDetail key={id} agentRef={id} valueFacts={valueFacts} marketPath={marketPath} name={name} topic={NOAH_PIN_TOPIC_LABELS[detailTopic]} provider={privateAgent ? undefined : provider}
       icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>
@@ -130,13 +130,13 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         </details>}
       </>}
       feedback={feedbackSection}
-      action={unavailable ? <div className={overview.unavailableActions}>
-        {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
-        <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
-        {current}
-      </div> : current}
+      action={current}
       actionNote={actionNote}>
       <div className={`${styles.page} ${styles.compactPage} ${marketStyles.noah}`}>
+      {unavailable && <div className={overview.unavailableActions}>
+        {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
+        <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
+      </div>}
         {coverSection}
         {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}
         {!coverShown && exchange}

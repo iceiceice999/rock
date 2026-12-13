@@ -37,7 +37,7 @@ const actions = (page) => page.find('button').filter((node) => node.props.classN
  * task 276（本人 2026-12-13）: 掲載中の Agent の詳細は、予測市場の並び。題名の絵のボタン 2 つ（共有・リンクを写す。文字は無く aria-label だけ）、
  * ルールと口コミのタブが今までのボタンの前に、一番下の帯の「取引」（狭い幅）が主操作の前に入る。主操作（接続など）は、一番下の帯へ動いた。
  */
-const MARKET_TOP = ['', '', 'ルール', '市場コンテキスト', 'さらに表示', '口コミ・評価', 'トップホルダー', 'ポジション', 'アクティビティ'];
+const MARKET_TOP = ['', '', '自分の指標・相関分析＋ 指標を作る', 'ルール', '市場コンテキスト', 'さらに表示', '口コミ・評価', 'トップホルダー', 'ポジション', 'アクティビティ'];
 const buttonsIn = (page, node) => page.nodes(node).filter((child) => child.type === 'button' || (child.type === 'a' && child.props.className === 'primary'));
 
 void test('the list: sections, one main button per card, badges in words, where the input goes, and where the list comes from', async (t) => {

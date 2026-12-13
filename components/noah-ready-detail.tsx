@@ -47,7 +47,7 @@ import NoahAgentLineage from './noah-agent-lineage';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
-export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: string | null; connection: NoahReadyConnection | null; ownerScope: string | null; accountSignedIn?: boolean; explanation?: NoahExplanation; summaryJa?: string | null; error?: string;
+export type NoahReadyDetailData = NoahReadyItem & { sourceUpdatedAt?: number | null; listed: boolean; website: string | null; connection: NoahReadyConnection | null; ownerScope: string | null; accountSignedIn?: boolean; explanation?: NoahExplanation; summaryJa?: string | null; error?: string;
   /** Cabin の箱を出すか（task 285。NOAH_CABINS=on の時だけ true。無い時は、箱を描かず、入口も読まない）。 */
   cabins?: boolean;
   /** Agent の家系図（指示書 160 の 4.12。/api/noah/intake の詳細の返事。lib/eve-agent-lineage-catalog.ts）。 */
@@ -210,6 +210,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   return <NoahDetailTemplate id={detail.id} mediaId={mediaId} name={assignedVideo ? cardPreview?.name ?? detail.name : detail.pin?.title ?? guide?.name ?? detail.name} provider={detail.provider || undefined}
     assignedVideo={assignedVideo}
     market={detail.listed}
+    valueFacts={{ users: detail.users, tools: detail.tools, taps: detail.connect.taps, free: detail.connect.price.model === 'free', updated: detail.sourceUpdatedAt }}
     usageCases={usageCases}
     pin={detail.pin}
     summary={lead || t('（説明はありません）')} artSummary={detail.summary || undefined} overviewTitle={pitch}

@@ -149,6 +149,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
     guide={ltxMotionStudio ? <NoahLtxMotionGuide japanese={japanese} /> : undefined}
     inlineOperation={embeddedSpace}
     artSummary={translated ? detail.card.summary : undefined} original={translated ? detail.card.summary : undefined}
+    market valueFacts={{ users: card.users, taps: card.oneTap ? 1 : undefined }} marketPath={`/noah/discover/agent?${new URLSearchParams({ id })}`}
     intro={!training && detail.connection.kind === 'setup' ? <NoahRegistrationStatus key={id} id={id} /> : undefined}
     // Noah の中で頼めない Agent は、名前のすぐ下にそう書き、配布元と Eve への道を出す（仕様書 251 の 3。Eve へのリンクに Agent の名前は入れない）。
     unavailable={!training && detail.connection.kind === 'setup' ? { sourceHref: card.external ? card.href : null, eveHref: engineeringEveHref('create', locale) } : undefined}

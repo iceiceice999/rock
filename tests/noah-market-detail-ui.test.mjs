@@ -143,3 +143,14 @@ void test('276: no screen, comment or style name carries the reference company n
   // 動きは、動きを減らす設定の時に止める。
   assert.match(read('components/noah-market-detail.module.css'), /@media \(prefers-reduced-motion: reduce\)/u);
 });
+
+void test('personal indicators use daily data from the selected market and leave its ticket untouched', async () => {
+  const daily = [1, 2, 3].map(n => ({ date: '2026-11-0' + n, percent: 40 + n, units: 10 - n }));
+  const { page } = mount(marketDetail(true), reply({ markets: [openMarket({ daily })] }));
+  await page.flush();
+  await page.click('自分の指標・相関分析＋ 指標を作る');
+  assert.match(page.text(), /相関係数 -1\.000/u);
+  await page.click('架空例で試す');
+  assert.match(page.text(), /相関係数 0\.934/u);
+  assert.equal(page.find('dialog').length, 0);
+});

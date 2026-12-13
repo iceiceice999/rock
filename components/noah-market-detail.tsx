@@ -5,6 +5,7 @@
  * 右の列（幅 1024 px 以上）: 売り買いのカード。狭い時は、行のボタンか帯の「取引」で、下から板が出る。
  * 入口（GET /api/noah/point-market）を 1 回読み、選んでいる月・向き・期間・開いている行・タブを持つ。注文の送り方は、前の部品（noah-point-market）と同じ。
  */
+import NoahMarketAnalysis from './noah-market-analysis';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Clock, Link as LinkIcon, ScrollText, Share2, ShieldCheck, Trophy, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
@@ -33,8 +34,8 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
-  agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+export default function NoahMarketDetail({ agentRef, marketPath, valueFacts, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
+  agentRef: string; marketPath?: string; valueFacts?: import('@/lib/eve-market-values').ValueFacts; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
   /** 「市場コンテキスト」の本文（キャラクターの 1 行・分野の行・Agent の説明・原文）。 */
   context: ReactNode;
   /** 「口コミ・評価」の中身（今ある口コミ・評価）。 */
@@ -43,9 +44,10 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   action: ReactNode; actionNote?: ReactNode; children?: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
+  const shareUrl = marketPath ? 'https://avoado.si' + marketPath : undefined;
   const endpoint = `/api/noah/point-market?agentRef=${encodeURIComponent(agentRef)}`;
-  const [view, setView] = useState<MarketView | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<MarketView | null>(marketPath ? NO_MARKET : null);
+  const [loading, setLoading] = useState(!marketPath);
   const [failed, setFailed] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [side, setSide] = useState<MarketSide>('yes');
@@ -84,13 +86,14 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
     try { await load(); } catch { setFailed(true); } finally { setLoading(false); }
   }
   useEffect(() => {
+    if (marketPath) return;
     let alive = true;
     void fetch(endpoint, { cache: 'no-store' }).then(readMarket)
       .then((body) => { if (alive) { setView(body); setFailed(false); } })
       .catch(() => { if (alive) setFailed(true); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [endpoint]);
+  }, [endpoint, marketPath]);
 
   // 2 列にするか（幅 1024 px 以上）。最初の描画は狭い形（サーバーの HTML と同じ）にして、ブラウザで合わせる。
   useEffect(() => {
@@ -186,7 +189,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   async function copyLink() {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard');
-      await navigator.clipboard.writeText(noahAgentShareUrl(agentRef));
+      await navigator.clipboard.writeText(shareUrl ?? noahAgentShareUrl(agentRef));
       setCopied(t('このAgentのURLをコピーしました。'));
     } catch { setSharing(true); setCopied(''); }
   }
@@ -206,6 +209,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   </section>;
 
   const rules = [
+    t('自分の価値観から指標を作れます。個人の点数は市場の確率・取引価格・精算を変えません。'),
     t('この市場は、{month} の 1 か月の間に、この Agent で仕事を完了した利用者が {threshold} 人以上になるかを当てます。', { month: market?.month ?? t('次の月'), threshold: market?.threshold ?? POINT_MARKET_MIN_PEOPLE }),
     t('数えるのは、Noah の中で、依頼が最後まで終わった利用者の人数です。同じ人は、何回頼んでも 1 人と数えます。'),
     t('売り買いは、無料のポイントで行います。最初に {grant} ポイントを受け取ります。ポイントの購入・換金・譲渡はできません。', { grant: marketPointsNumber(POINT_MARKET_GRANT_MILLI).toLocaleString(locale) }),
@@ -237,7 +241,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
         {copied && <output className={styles.status}>{copied}</output>}
-        {sharing && <div className={styles.shareBox}><NoahAgentShare id={agentRef} name={name} summary={name} /></div>}
+        {sharing && <div className={styles.shareBox}><NoahAgentShare shareUrl={shareUrl} id={agentRef} name={name} summary={name} /></div>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
           {chips.past.length > 0 && <button type="button" className={`${styles.chip} ${styles.hit}`} aria-expanded={pastOpen} onClick={() => setPastOpen((open) => !open)}>{t('過去')} ▾</button>}
@@ -266,6 +270,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
                 onClick={() => setRange(item.id)}>{item.id === 'all' && !wide ? t('最大') : t(item.label)}</button>)}
             </fieldset>
           </div>}
+          <NoahMarketAnalysis key={agentRef} agentRef={agentRef} market={market} facts={valueFacts} marketStatus={loading ? '読み込み中' : failed ? '取得失敗' : undefined} probability={!failed && market ? marketProbability(market) * 100 : null} />
         </section>
 
         {chips.current.length > 0 && <div className={styles.rows} data-noah-market-section="rows">
