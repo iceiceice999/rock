@@ -488,9 +488,9 @@
           "name": "Agent の詳細とプロフィール（説明・ラベル・評価・共有）",
           "words": [
             "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "growth", "usability", "requirements",
-            "availability", "office", "share"
+            "availability", "office", "share", "memo"
           ],
-          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md"]
+          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md", "docs/noah/memo-20261214-design.md"]
         },
         {
           "id": "market",
@@ -545,7 +545,7 @@
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
           "words": [
             "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
-            "gradio", "user"
+            "gradio", "user", "trust"
           ],
           "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]
         },
