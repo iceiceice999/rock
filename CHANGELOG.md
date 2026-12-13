@@ -1,5 +1,6 @@
 ## 2026-12-13
 
+- たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、PR #PRNUM）。
 - 相棒のページ（`/aries?from=companion`）に、毎日のパズル（3 × 3・今日のピース・残りの日数）、たまご（券・かえす・出る割合の表）、持っているキャラクターと「相棒に着せる」を出した。設定 `NOAH_CHARACTERS` が閉じている時は何も描かない（作業票 281 の 2.5、[PR #339](https://github.com/iceiceice999/rock/pull/339)）。
 - キャラクターのたまご（割合 5/25/70・天井 30）と毎日のパズル（9 枚・22 日以内）の、データ・純関数・表 6 つ（migration 0082）・入口 `/api/noah/characters`・かぶりのニューロンを足した（作業票 281、PR #335。設定 `NOAH_CHARACTERS` は閉じたまま。画面は次の PR）。
 - 白虎20絵柄と Eve 3絵柄の作画、[比較ページ](design/noah-mascot/index.html)、[作画記録](design/noah-mascot/README.md) を追加（作業票 282、[PR #338](https://github.com/iceiceice999/rock/pull/338)）。
