@@ -64,7 +64,7 @@ export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuil
 }
 
 /** A distinct choice creates a new build of the same design; retrying one choice keeps its ID. */
-export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel) {
+export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel | `mcp:${string}`) {
   if (!preferredModel) return designId;
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([designId, preferredModel]))));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

@@ -1,3 +1,5 @@
+import { mcpBuildResult, type McpBuild } from './eve-model-source.ts';
+import type { NoahAskItem } from './noah-ask-view.ts';
 import { automationStore, type AutomationDb } from './noah-automation-store.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -11,7 +13,7 @@ import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 
 type SavedPersonalPlan = PersonalPlan & {
   model?: NoahPersonalModel;
-  build?: { model: NoahPersonalModel; instructions: string } | EveDeviceBuild;
+  build?: { model: NoahPersonalModel; instructions: string } | EveDeviceBuild | McpBuild;
   /** Eve が棚から「つなげる LLM」を選んだ時の理由の記録（task 249）。モデルへ渡す文には入れない。 */
   shelf?: EveShelfChoiceRecord;
 };
@@ -50,6 +52,7 @@ const json = (value: unknown, status = 200) => Response.json(value, { status, he
 export function createNoahPersonalAgentsApi(deps: {
   authenticate: (request: Request) => Promise<string>;
   db: AutomationDb;
+  readMcpAsk?: (owner: string, id: string) => Promise<Partial<NoahAskItem>>;
   authorizeBuild: (owner: string) => Promise<void>;
   runtime: (body: Record<string, unknown>) => Promise<Response>;
   /** つなげる LLM を棚から選ぶ（lib/eve-shelf-server.ts）。無い時・null の時・投げた時は、今の動きのまま。 */
@@ -75,7 +78,7 @@ export function createNoahPersonalAgentsApi(deps: {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
-      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
+      if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
       const plan = evePersonalPlan(body.plan);
       if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
       const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;
@@ -83,19 +86,26 @@ export function createNoahPersonalAgentsApi(deps: {
       if (body.buildModel !== undefined && !cloudModel && !localModel) throw new NoahAgentError('ビルド用LLMを選び直してください。');
       const deviceBuild = readEveDeviceBuild(body.deviceBuild, localModel);
       if (body.deviceBuild !== undefined && (!deviceBuild || cloudModel)) throw new NoahAgentError('このMacから届いたビルド結果を確認できません。');
+      const mcpId = body.mcpAskId;
+      if (mcpId !== undefined && (!noahCloudId(mcpId) || body.buildModel !== undefined || deviceBuild || !deps.readMcpAsk))
+        throw new NoahAgentError('MCPの依頼を確認してください。');
       let record = await store.get(owner, body.id);
       if (!record) {
         if (localModel && !deviceBuild) throw new NoahAgentError('指定した端末モデルでビルドできませんでした。', 409);
         await deps.authorizeBuild(owner);
+        const mcp = mcpId ? mcpBuildResult(await deps.readMcpAsk!(owner, mcpId), mcpId) : null;
+        if (mcpId && !mcp) throw new NoahAgentError('MCPの結果を確認できません。', 409);
         if (!await createNoahBrowserQuota(deps.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
-        const build = deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
+        const build = mcp ?? deviceBuild ?? await buildInCloud(deps.runtime, owner, body.id, plan, cloudModel);
         // 棚の計算が失敗しても、ビルドは止めない（同期で投げても、今の動きに戻る）。
         const shelf = deps.shelf;
-        const pick = shelf ? await Promise.resolve().then(() => shelf(plan, body.buildModel !== undefined)).catch(() => null) : null;
+        const pick = shelf ? await Promise.resolve().then(() => shelf(plan, !!mcp || body.buildModel !== undefined)).catch(() => null) : null;
         record = await store.create(owner, store.record(body.id, { ...plan, build, ...(pick ? { model: pick.model, shelf: pick.record } : {}) }, plan.name), 32);
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, ...savedPlan } = record.noahAutomation.value;
+      if ((savedBuild && 'source' in savedBuild && savedBuild.source === 'mcp' ? savedBuild.askId : undefined) !== mcpId)
+        throw new NoahAgentError('保存済みの手順とMCPの依頼が一致しません。', 409);
       if ((cloudModel || localModel) && savedBuild?.model !== body.buildModel) throw new NoahAgentError('保存済みのビルドと指定したモデルが一致しません。', 409);
       if (JSON.stringify(savedPlan) !== JSON.stringify(plan)) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
       return json({ ownerScope, agent: present(record) });

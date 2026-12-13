@@ -1,7 +1,12 @@
+import * as noahbotnotice from '../../../lib/noah-bot-notice.ts';
+import * as noahreadyview from '../../../lib/noah-ready-view.ts';
+import * as noahaskview from '../../../lib/noah-ask-view.ts';
+import * as noahform from '../../../lib/noah-form.ts';
 import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
@@ -248,6 +253,11 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
+      if (id === '@/lib/noah-form') return noahform;
+      if (id === '@/lib/noah-ask-view') return noahaskview;
+      if (id === '@/lib/noah-ready-view') return noahreadyview;
+      if (id === '@/lib/noah-bot-notice') return noahbotnotice;
+      if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       if (id === '@/lib/eve-personal-build') return evePersonalBuild;
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');

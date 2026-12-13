@@ -7,11 +7,12 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
+    if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
     if (inventory && url === '/__noah/models') return inventory(method, body, headers);
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
@@ -225,4 +226,40 @@ void test('device preparation needs confirmation and a matching ready inventory 
   await page.click('Qwen 3 4B');
   assert.match(page.text(), /ビルド用LLM · Qwen 3 4B/);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
+});
+void test('selecting an MCP generation tool only reads the chosen connection and preserves the draft', async () => {
+  const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
+  const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, omitted:0, fields:[{name:'prompt',label:'prompt',help:'',kind:'text',required:true}] } };
+  let operation;
+  const { ui,page } = setup({buildHome:true, mcp:(url,body)=>{
+    if (url.endsWith('/profile')) return {body:{ownerScope:scope,grants:[],available:true}};
+    if (url.endsWith('/ask')) { operation=body.id; return {status:202,body:{ownerScope:scope}}; }
+    if (url.endsWith('/ask/'+operation)) return {body:{ownerScope:scope,id:operation,mode:'form',connectionId:'one',host:'example.test',tool:tool.name,state:'succeeded',result:{text:'確認する手順',attachments:0,truncated:false}}};
+    return {body:{ownerScope:scope,...(url.endsWith('/tools') ? {host:'example.test',tools:[tool]} : {connections:[connection,{...connection,id:'two',name:'Gemini'}]})}};
+  }});
+  await page.flush();
+  await page.change(page.find('textarea')[0], 'テストの下書き');
+  await page.click('モデルを繋ぐ');
+  await page.click('Claude');
+  await page.click('Claude bridge');
+  await page.click('generate_text');
+  assert.match(page.text(),/example.test · generate_text/);
+  assert.equal(page.find('textarea')[0].props.value,'テストの下書き');
+  assert.ok(ui.calls.every(call=>call.method==='GET'));
+  assert.deepEqual(ui.calls.filter(c=>c.url.endsWith('/tools')).map(c=>c.url), ['/api/noah/connect/one/tools']);
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  const form=page.find('form').find(node=>node.props.noValidate);
+  assert.ok(form);
+  await page.submit(form);
+  assert.equal(operation,undefined);
+  await page.click('確かめて頼む');
+  await page.flush();
+  const posted=ui.calls.find(call=>call.url==='/api/noah/ask');
+  assert.ok(posted.body.form.input.prompt.includes(plan.name));
+  assert.ok(!posted.body.form.input.prompt.includes('テストの下書き'));
+  assert.match(page.text(), /確認する手順/);
+  assert.ok(!ui.calls.some(call=>call.url==='/api/noah/personal-agents'));
+  await page.click('この手順で自分用Agentを作る');
+  assert.equal(ui.calls.at(-1).body.mcpAskId,operation);
 });

@@ -159,3 +159,10 @@
 }
 .modelPanel .modelBack { border: 0; margin: 0; }
 .modelPanel .modelConnect:hover { text-decoration: underline; }
+
+.modelPanel .modelGroup .modelSearch { box-sizing: border-box; width: 100%; min-height: 44px; border-radius: 10px; background: var(--noah-theme-raised, #f2f2f6); color: inherit; border: 1px solid var(--noah-theme-line, #ddd); padding: 8px; font: inherit; font-size: 16px; }
+.modelFilters { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 5px; }
+.modelPanel .modelFilters button { flex: auto; font-size: .82rem; padding: 4px 7px; min-height: 44px; }
+.modelFilters button[aria-pressed='true'] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
+.modelPanel, .modelTrigger, .composerModelChoice, .mcpResult { overflow-wrap: anywhere; }
+.mcpResult { white-space: pre-wrap; font: inherit; }
