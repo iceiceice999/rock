@@ -5,6 +5,10 @@
 - mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
+- 作業票 220（範囲 A）の残りを済ませた（PR #354）: 「買い切り販売」の札をアキラ決済の時だけ「手数料 0%」、売り手の受取分を分け前レシートの受け取る額に、買った人のレシートで取り分 0 の時に「Noah へ 0 円のうち」と読める文を出さない、試験 3 つ・文書 3 つ（`components/sky-commerce.tsx`・`components/noah-akira-money.tsx`）。応援のお礼で、今日の上限に当たった人の行が先頭を占めても、後ろの人に渡るようにした（`lib/noah-support-store.ts` の `settle()`）
+
+## 2026-12-13
+
 - 共通の管理者画面 Eye を、本物の Noah の頁の上で動くようにした。入口 `/eye`（`next.config.ts`・`services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）、門 `components/eye-gate.tsx`（`app/noah/layout.tsx`）、本体 `lib/eye/`、試験 `tests/noah-eye.test.mjs`、ブラウザの受入 `npm run noah:eye:check`。変えた物はブラウザの中だけ（作業票 291、[PR #356](https://github.com/iceiceice999/rock/pull/356)。本番には未公開）。
 
 ## 2026-12-13
