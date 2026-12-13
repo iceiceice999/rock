@@ -272,6 +272,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
     '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0083_noah_standing.sql',
     '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql',
+    '0091_noah_compute_express.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -680,6 +681,24 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800061);
+  ).first()).created_at), 4102444800064);
+  // 速い便（0091）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
+  {
+    const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;
+    const speed = columns.find((column) => column.name === 'speed');
+    const surcharge = columns.find((column) => column.name === 'surcharge_bps');
+    assert.equal(speed?.dflt_value, "'normal'");
+    assert.equal(speed?.notnull, 1);
+    assert.equal(surcharge?.dflt_value, '0');
+    assert.equal(surcharge?.notnull, 1);
+    const sql = readMain('0091_noah_compute_express.sql');
+    assert.deepEqual(sql.split('--> statement-breakpoint').map((part) => part.trim().split(/\s+/).slice(0, 6).join(' ')), [
+      'ALTER TABLE noah_compute_pool_jobs ADD COLUMN speed', 'ALTER TABLE noah_compute_pool_jobs ADD COLUMN surcharge_bps',
+    ]);
+    // Applying the lineage again changes nothing: the migrator records 0091 and skips it.
+    const before = (await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql;
+    await migrate(drizzle(db), { migrationsFolder: mainFolder });
+    assert.equal((await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql, before);
+  }
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

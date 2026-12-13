@@ -25,8 +25,8 @@
 
 ## Web D1
 
-- expected latest migration: 0088_noah_cabins.sql
-- migration files: 69
+- expected latest migration: 0091_noah_compute_express.sql
+- migration files: 70
 - accidental duplicate: 0
 - published convergence definitions: 25
 - Marketplace relation guards: 8

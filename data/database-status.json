@@ -293,8 +293,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 69,
-    "latestMigration": "0088_noah_cabins.sql",
+    "migrationCount": 70,
+    "latestMigration": "0091_noah_compute_express.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -888,7 +888,7 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0088_noah_cabins.sql",
+      "expectedAppliedThrough": "0091_noah_compute_express.sql",
       "tableCount": 266,
       "sourceStatus": "VERIFIED",
       "deployment": {
