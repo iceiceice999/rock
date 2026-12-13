@@ -17,6 +17,8 @@ import { NoahAccountMenu } from './noah-account-menu';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import { NoahSurfaceContext } from './noah-surface-context';
 import { useNoahAppearance } from './noah-appearance';
+import { useNoahEra, useNoahEraStillVideos } from './noah-era';
+import NoahEraBanner from './noah-era-banner';
 import { NoahDetailNavigation } from './noah-detail-navigation';
 import NoahDetailPending from './noah-detail-pending';
 import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
@@ -43,6 +45,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     return () => window.clearTimeout(timeout);
   }, [opening, navigating]);
   const appearance = useNoahAppearance();
+  const era = useNoahEra(searchParams.get('era'));
+  useNoahEraStillVideos(era);
   useEffect(() => {
     // ブラウザの上の帯の色を、画面の地の色に合わせる。
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', appearance === 'light' ? '#ffffff' : '#080808');
@@ -52,6 +56,13 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     root.dataset.noahAppearance = appearance;
     return () => { delete root.dataset.noahAppearance; };
   }, [appearance]);
+  useEffect(() => {
+    // 最初の HTML の印（app/noah/layout.tsx の script）を、今の時代に合わせる。Noah を離れたら外す。
+    const root = document.documentElement;
+    if (!root) return;
+    root.dataset.noahEra = era;
+    return () => { delete root.dataset.noahEra; };
+  }, [era]);
   const { t } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
@@ -77,7 +88,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     window.addEventListener('hashchange', update); window.addEventListener('popstate', update);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', update); window.removeEventListener('popstate', update); };
   }, [pathname, effectiveMode, base]);
-  if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
+  if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const gridHome = isTimeline;
   const profilePage = pathname === '/aries' || pathname === `${base}/profile`
@@ -134,8 +145,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   }
 
   return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
-    <div className={styles.shell} data-theme={appearance} data-noah-surface={effectiveMode} data-noah-standalone>
+    <div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
+      {era === 'showa' && <NoahEraBanner />}
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
