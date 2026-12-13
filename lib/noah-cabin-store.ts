@@ -162,7 +162,7 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
   }
 
   /** 買えなかった理由を、読み直して決める（何も変わっていない事は、batch が保証する）。 */
-  async function refusal(input: { familyKey: string; buyer: string; price: number; now: number; listing?: { cabinId: string; seller: string } }) {
+  async function refusal(input: { familyKey: string; buyer: string; price: number; now: number; listing?: { cabinId: string; seller: string } }): Promise<never> {
     const head = await series(input.familyKey);
     if (!head) throw new NoahAgentError('見つかりません。', 404);
     if (head.state !== 'open') throw new NoahAgentError('この Agent の Cabin は、閉じています。', 409);

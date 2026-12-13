@@ -7,7 +7,7 @@
  * - 値段の線は、直近の取引の値段をそのまま結ぶだけ。上がった・下がったの印や、色分けは付けない。
  * - 買う時は、本人が見た値段と依頼番号を一緒に送る（値段が変わっていたら 409 で、何も変わらない）。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-cabin-box.module.css';
 
@@ -34,7 +34,7 @@ function PriceLine({ trades, label }: { trades: Board['trades']; label: string }
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${((i / (points.length - 1)) * width).toFixed(1)},${(height - 4 - ((p.priceNeurons - min) / span) * (height - 8)).toFixed(1)}`).join(' ');
   return <figure className={styles.line}>
     <figcaption>{label}</figcaption>
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
       <path d={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   </figure>;
@@ -50,15 +50,15 @@ export default function NoahCabinBox({ familyKey }: { familyKey: string }) {
   const n = (value: number) => new Intl.NumberFormat(locale).format(value);
   const endpoint = `/api/noah/cabins?familyKey=${encodeURIComponent(familyKey)}`;
 
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) { setBoard(null); return; }
-      const body = await response.json() as Board;
-      setBoard(body && body.open === true ? body : null);
-    } catch { setBoard(null); }
-  }, [endpoint]);
-  useEffect(() => { void load(); }, [load]);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (response) => (response.ok ? await response.json() as Board : null))
+      .then((body) => { if (live) setBoard(body && body.open === true ? body : null); })
+      .catch(() => { if (live) setBoard(null); });
+    return () => { live = false; };
+  }, [endpoint, version]);
 
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError(null);
@@ -71,7 +71,7 @@ export default function NoahCabinBox({ familyKey }: { familyKey: string }) {
         setError(reply?.error && !/^[a-z_]+$/u.test(reply.error) ? reply.error : t('Cabin を読めませんでした。'));
       }
     } catch { setError(t('Cabin を読めませんでした。')); }
-    await load();
+    setVersion((v) => v + 1);
     setBusy(false);
   }
 
