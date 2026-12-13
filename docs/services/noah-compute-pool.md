@@ -126,3 +126,9 @@
 `node --experimental-strip-types --test tests/noah-compute-points.test.mjs tests/noah-compute-pool.test.mjs tests/noah-compute-pool-runner.test.mjs tests/noah-compute-pool-sim.test.mjs tests/noah-compute-pool-express.test.mjs`。最後の1本は、30人・40台（うち不正3台・不安定4台）の模擬で、計算枠の保存と不正の検出を通しで確かめる。参加プログラムの試験は、別プロセスの参加プログラム3台がHTTPで依頼を仕上げる通し試験を含む。止め方と開く順番は[設計書の11章](../noah/compute-pool-design.md#11-運用)。
 
 [API](../../app/api/noah/shared-compute/pool/route.ts)・[台帳](../../lib/noah-compute-points.ts)・[配分と検収](../../lib/noah-compute-pool-store.ts)・[参加プログラム](../../public/noah-shared-compute/pool-runner.mjs)・[表](../../drizzle/0067_noah_compute_pool.sql)
+
+## 2026-12-14 Eye の運営者枠
+
+一般設定 NOAH_COMPUTE_POOL が未設定で、NOAH_COMPUTE_OPERATOR_POOL が on の時だけ、サーバー登録済みの運営者に専用の operator 群を開く。本人のNoahサインインで登録を確認する。端末の登録には提供同意が必要。既存の一般設定、明示した停止、drain が優先する。一般枠のeSIM利用権の確認は変えない。運営者枠では付与・発行なし。残高と参加端末が足りる間は会社の待ちを1件まで受ける。
+
+公開一覧の題名と分類から、固定した語彙だけで比較用の文を作る。本人の登録スキルとの照合より前に public-text-signature-v1 で似た組を探し、重なる候補は後ろへ回す。募集ID、本文、本人の情報は端末へ送らない。既存の会社受付・計算枠の予約・端末の検収・精算を使う。結果のハッシュと検収番号を照合する。受付停止・残高不足・参加者不足時は同じ計算をクラウドで実行する。試作の文章生成は無料クラウドで行う。

@@ -54,6 +54,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+運営者は [Eye](https://avoado.si/eye) の「変更」→「運転」で収益Agentを開始・停止し、計算先と成果を確認できます。
+
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。
 
 開発版では入力欄の「＋」からビルド用のモデルを選べます。「＋ モデルを繋ぐ」でNoahのタイムラインの「すべて」の隣にある「LLM」タブを開き、利用可能なモデルやMCPを選ぶと元の相談・設計案に戻ります。「このMac・MCPの設定」でモデルを管理できます。Macで起動したNoahでは、容量を確認してQwenを準備できます。Huihui Qwen3 4B（無検閲）は注意に同意して準備すると「このMacで試す」で返答を確認できます。自動選択には入りません。接続済みのMCPに文章生成ツールがある場合は、設計案と送信先を確認して依頼し、返答を読んでAgentの手順として保存できます。
