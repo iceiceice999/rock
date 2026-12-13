@@ -13,7 +13,7 @@ function setup({ mcp, inventory, saved = [], failedSave = false, failedReply = f
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
-    if (inventory && url === '/__noah/models') return inventory(method, body, headers);
+    if (inventory && url.startsWith('/__noah/models')) return inventory(method, body, headers, url);
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
     if (url === '/api/noah/personal-agents') {
@@ -262,4 +262,43 @@ void test('selecting an MCP generation tool only reads the chosen connection and
   assert.ok(!ui.calls.some(call=>call.url==='/api/noah/personal-agents'));
   await page.click('この手順で自分用Agentを作る');
   assert.equal(ui.calls.at(-1).body.mcpAskId,operation);
+});
+
+void test('manual model requires a versioned opt-in and local trial never submits the composer', async () => {
+  const { NOAH_MODELS, NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE } = await import('../lib/noah-model-catalog.mjs');
+  const model = NOAH_MODELS.find(m => m.unfiltered);
+  let ready = false;
+  const { ui,page } = setup({buildHome:true, inventory(method,body,headers,url) {
+    if (url.endsWith('/trial')) {
+      assert.equal(body.prompt,'短い例');
+      assert.equal(body.model,model.id);
+      assert.equal(headers[intent.OWNER_SCOPE_HEADER],scope);
+      return {body:{ownerScope:scope,answer:'このMacからの返答'}};
+    }
+    if (method==='POST') {
+      assert.equal(body.consent,NOAH_UNFILTERED_CONSENT);
+      assert.equal(body.digest,model.digest);
+      ready=true;
+      return {status:202,body:{ownerScope:scope,accepted:true}};
+    }
+    return {body:{ownerScope:scope,models:[{...model,consented:ready,prepared:ready,state:ready?'ready':'absent'}]}};
+  }});
+  await page.flush();
+  await page.change(page.find('textarea')[0],'相談の下書き');
+  await page.click('モデルを繋ぐ');
+  await page.click('Huihui');
+  assert.ok(NOAH_UNFILTERED_NOTICE.every(line=>page.text().includes(line)));
+  assert.ok(page.find('button','ダウンロードして準備')[0].props.disabled);
+  assert.ok(ui.calls.every(call=>call.method==='GET'));
+  page.find('input').find(node=>node.props.type==='checkbox').props.onChange({target:{checked:true}});
+  await page.flush();
+  await page.click('ダウンロードして準備');
+  await page.flush();
+  await page.change(page.find('textarea').find(n=>n.props['aria-label']==='試す文章'),'短い例');
+  await page.click('このMacで試す');
+  assert.match(page.text(),/このMacからの返答/);
+  assert.ok(ui.calls.filter(c=>c.method==='POST').every(c=>c.url.startsWith('/__noah/models')));
+  await page.click('Huihui');
+  assert.match(page.text(),/ビルド用LLM · Huihui/);
+  assert.equal(page.find('textarea').find(n=>n.props.id==='eve-question').props.value,'相談の下書き');
 });

@@ -166,3 +166,8 @@
 .modelFilters button[aria-pressed='true'] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
 .modelPanel, .modelTrigger, .composerModelChoice, .mcpResult { overflow-wrap: anywhere; }
 .mcpResult { white-space: pre-wrap; font: inherit; }
+
+.modelPanel .modelConfirm ul { display: grid; gap: 5px; list-style: disc; margin: 0; padding-inline-start: 20px; font-size: .84rem; }
+.modelPanel .modelConfirm label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.modelPanel .modelConfirm input[type=checkbox] { appearance: auto; width: 20px; height: 20px; flex: none; }
+.modelPanel .modelConfirm textarea { width: 100%; min-height: 72px; border: 1px solid var(--noah-theme-line, #ddd); border-radius: 8px; padding: 8px; font-size: 16px; }
