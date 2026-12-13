@@ -7,6 +7,7 @@ import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB } from '../record.mjs';
 import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
 import { DEFAULT_MODEL, modelClient } from '../model.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
+import { doctorText, runDoctor } from '../doctor.mjs';
 
 /** The person-facing words when no model can be used (277 D-3, G-4). */
 export function modelProblem(error) {
@@ -22,6 +23,21 @@ export function modelProblem(error) {
 
 export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
   return sky
+    .tool({
+      name: TOOL_NAMES.doctor,
+      title: 'この PC でできる事',
+      description: 'この PC で、判定の AI（Ollama）が動くか、どのモデルが選ばれるか、文字と絵を読めるかを、小さい見本で確かめます。あなたのファイルは読みません。',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      outputSchema,
+      sideEffects: ['none'],
+      permissions: ['read_files'],
+      price,
+      timeoutSeconds: 55,
+      handler: async () => {
+        const result = await runDoctor({ dir, platform: folderOptions.platform ?? process.platform, ...(options.ollama ?? {}), ...(options.doctor ?? {}) });
+        return { status: 'checked', writes: 'none', message: doctorText(result), ...result };
+      },
+    })
     .tool({
       name: TOOL_NAMES.places,
       title: '見られる場所',

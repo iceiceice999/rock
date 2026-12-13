@@ -28,6 +28,7 @@ export const TOOL_NAMES = Object.freeze({
   decide: 'letting_go_decide',
   preview: 'letting_go_preview',
   reveal: 'letting_go_reveal',
+  doctor: 'letting_go_doctor',
   move: 'letting_go_move',
   restore: 'letting_go_restore',
   moves: 'letting_go_list_moves',

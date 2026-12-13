@@ -10,6 +10,7 @@
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
  *   node letting-go.mjs bench [--model <名前>] [--json]       評価の組（40 件）で判定の AI を測る
+ *   node letting-go.mjs doctor [--json]                      この PC でできる事を調べる
  */
 import { readFile } from 'node:fs/promises';
 import { CATEGORY_LABELS } from './record.mjs';
@@ -17,6 +18,7 @@ import { loadProfile, lookOver, publicItem, reportPage, saveProfile } from './ju
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 import { benchText, loadCases, runBench } from './bench.mjs';
+import { doctorText, runDoctor } from './doctor.mjs';
 
 function option(args, name, fallback) {
   const index = args.indexOf(name);
@@ -88,6 +90,11 @@ async function main(argv) {
     return print(await moveToCandidates({ reportId, itemIds: String(ids ?? '').split(',').filter(Boolean), confirmation }));
   }
   if (command === 'moves') return print(await listMoves({ roots: args }));
+  if (command === 'doctor') {
+    const json = flag(args, '--json');
+    const result = await runDoctor();
+    return json ? print(result) : process.stdout.write(`${doctorText(result)}\n`);
+  }
   if (command === 'bench') {
     const model = option(args, '--model');
     const json = flag(args, '--json');
@@ -103,7 +110,7 @@ async function main(argv) {
     const [root, batch, ids] = args;
     return print(await restoreBatch({ root, batch, itemIds: ids ? ids.split(',') : undefined }));
   }
-  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>]\n');
+  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>] | doctor\n');
   process.exitCode = 2;
 }
 
