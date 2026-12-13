@@ -14,7 +14,7 @@ export function LettingGoConnect({ busy, onConnect }: { busy: boolean; onConnect
     <>
       <h2>PC につなぐ</h2>
       <p>この Agent は、ファイルのある PC の中で、ファイルを読んで見分けます。ファイルのある PC のブラウザで、この画面を開いてください（スマホからは PC のファイルに届きません）。</p>
-      <ol className={plain.steps}>
+      <ol className={`${plain.steps} ${own.steps}`}>
         <li>
           <strong>配布パックを保存して、「Noah 手放す物を見分ける.command」をダブルクリックする</strong>
           <span>

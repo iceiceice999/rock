@@ -409,7 +409,7 @@ export default function NoahLettingGo() {
                   {day(batch.movedAt)} に {batch.count} 件
                 </span>
                 <span className={own.path}>
-                  {batch.root}/{CANDIDATE_DIR}/{batch.batch}
+                  {batch.root.split('/').filter(Boolean).pop() ?? batch.root}/{CANDIDATE_DIR}/{batch.batch}
                 </span>
                 {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。困らなければ、このフォルダを Finder でゴミ箱へ入れてください。消すのはあなたです。</span>}
                 <div className={shared.actions}>

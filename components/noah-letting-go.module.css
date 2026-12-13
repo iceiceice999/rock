@@ -35,3 +35,5 @@
 /* 部屋の物（H）: 写真を選ぶ・カメラで撮るの押す所（中の input は見せない）。 */
 .fileButton { display: inline-flex; align-items: center; cursor: pointer; }
 .fileButton input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* つなぐ手順の 2 枚の札。高さがそろって伸びても、説明の文は見出しのすぐ下に置く（広い幅で間が空いていた）。 */
+.steps li { align-content: start; }
