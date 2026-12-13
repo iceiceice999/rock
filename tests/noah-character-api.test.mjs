@@ -1,0 +1,258 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { createNoahCharacterApi, NOAH_COIN_NEURONS } from '../lib/noah-character-api.ts';
+
+const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
+const base = 'https://noah.test';
+const REVIEWER = 'reviewer-1';
+const AT = Date.UTC(2026, 11, 13, 3);
+
+function setup(t, options = {}) {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  sql.exec(migration);
+  const schema = () => sql.prepare('SELECT name,sql FROM sqlite_schema ORDER BY name').all();
+  const first = schema();
+  sql.exec(migration);
+  assert.deepEqual(schema(), first, 'running the migration twice changes nothing');
+  sql.exec('CREATE TABLE noah_connections(id TEXT PRIMARY KEY, owner_id TEXT, family_key TEXT)');
+  const wrap = (query, args = []) => ({
+    query,
+    bind: (...values) => wrap(query, values),
+    async first() { return sql.prepare(query).get(...args) ?? null; },
+    async all() { return { results: sql.prepare(query).all(...args) }; },
+    async run() { return { meta: { changes: Number(sql.prepare(query).run(...args).changes) } }; },
+  });
+  const db = {
+    prepare: (query) => wrap(query),
+    async batch(statements) {
+      sql.exec('BEGIN');
+      try {
+        const results = [];
+        for (const [index, statement] of statements.entries()) {
+          if (options.failAt === index) throw Error('Synthetic batch failure');
+          results.push(await statement.run());
+        }
+        sql.exec('COMMIT');
+        return results;
+      } catch (error) { sql.exec('ROLLBACK'); throw error; }
+    },
+  };
+  const state = { at: AT, rand: 0.5, randCalls: 0, grants: [], open: options.open ?? true, granted: options.granted };
+  let ids = 0;
+  const api = createNoahCharacterApi({
+    db, now: () => state.at, uuid: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
+    rand: () => { state.randCalls++; return state.rand; },
+    get open() { return state.open; },
+    authenticate: async (request) => {
+      const user = request.headers.get('x-test-user');
+      if (!user) throw Error('UNAUTHORIZED');
+      return user;
+    },
+    reviewers: [REVIEWER],
+    grantNeurons: async (owner, run, coins) => {
+      state.grants.push({ owner, run, coins });
+      return { granted: state.granted ?? coins * NOAH_COIN_NEURONS };
+    },
+  });
+  async function call(who, method, body) {
+    const headers = { origin: base, 'content-type': 'application/json' };
+    if (who) headers['x-test-user'] = who;
+    const response = await api(new Request(`${base}/api/noah/characters`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }));
+    return { status: response.status, body: await response.json() };
+  }
+  const grantTickets = (who, count) => sql.prepare('INSERT INTO noah_egg_tickets VALUES(?,?,?) ON CONFLICT(owner_id) DO UPDATE SET tickets=excluded.tickets').run(who, count, AT);
+  return { sql, state, call, grantTickets };
+}
+
+test('closed: GET says open false, POST is 404, nothing is touched', async (t) => {
+  const f = setup(t, { open: false });
+  assert.deepEqual(await f.call('u1', 'GET'), { status: 200, body: { open: false } });
+  assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 404);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_puzzle_progress').get().n, 0);
+  assert.equal(f.state.randCalls, 0);
+});
+
+test('open: GET shows the characters, odds and today\'s puzzle', async (t) => {
+  const f = setup(t);
+  assert.equal((await f.call(null, 'GET')).status, 401);
+  const { status, body } = await f.call('u1', 'GET');
+  assert.equal(status, 200);
+  assert.equal(body.open, true);
+  assert.equal(body.characters.length, 20);
+  assert.equal(body.tickets, 0);
+  assert.equal(body.odds[0].characters.length, 16);
+  assert.ok(Math.abs(body.odds[0].rarities.reduce((a, r) => a + r.rate, 0) - 1) < 1e-12);
+  assert.equal(body.puzzle.canDrawToday, true);
+  assert.equal(body.puzzle.dayIndex, 13);
+  assert.equal(body.puzzle.endsAt, Date.UTC(2027, 0, 1));
+  assert.ok(body.characters.filter((c) => c.track === 'puzzle').some((c) => c.id === body.puzzle.characterId));
+});
+
+test('puzzle: one piece a day, 409 the second time, nine pieces make the character, a held piece pays neurons', async (t) => {
+  const f = setup(t);
+  const first = await f.call('u1', 'POST', { action: 'puzzle.draw' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.duplicate, false);
+  assert.equal(first.body.pieces, 1 << first.body.piece);
+  assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 409);
+  assert.equal((await f.call('u1', 'GET')).body.puzzle.canDrawToday, false);
+  assert.equal(f.state.randCalls, 2, 'the random number is made once per POST request');
+  // 別の人は、同じ日に引ける。
+  assert.equal((await f.call('u2', 'POST', { action: 'puzzle.draw' })).status, 200);
+  // 毎日引く（rand は 0.5）。14 日目までは、かぶりも出る。15 日目からは出ない。
+  let completed = false, duplicates = 0;
+  for (let day = 14; day <= 31 && !completed; day++) {
+    f.state.at = Date.UTC(2026, 11, day, 3);
+    const draw = await f.call('u1', 'POST', { action: 'puzzle.draw' });
+    assert.equal(draw.status, 200, `day ${day}`);
+    if (draw.body.duplicate) { duplicates++; assert.ok(day <= 14); assert.equal(draw.body.granted, NOAH_COIN_NEURONS); assert.equal(draw.body.capped, false); }
+    completed = draw.body.completed;
+  }
+  assert.ok(completed);
+  const mine = (await f.call('u1', 'GET')).body;
+  const puzzle = mine.characters.find((c) => c.id === mine.puzzle.characterId);
+  assert.equal(puzzle.owned, true);
+  assert.equal(f.sql.prepare("SELECT source FROM noah_character_items WHERE owner_id='u1'").get().source, 'puzzle');
+  assert.equal(f.state.grants.length, duplicates);
+  assert.ok(f.state.grants.every((g) => g.coins === 1 && g.run.startsWith('puzzle:')));
+  f.state.at = Date.UTC(2026, 11, 31, 20);
+  assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 409, 'a character already held cannot be drawn again');
+  // 期間が変わると、新しいパズル。
+  f.state.at = Date.UTC(2027, 0, 1, 1);
+  const next = (await f.call('u1', 'GET')).body.puzzle;
+  assert.notEqual(next.characterId, mine.puzzle.characterId);
+  assert.equal(next.pieces, 0);
+  assert.equal(next.canDrawToday, true);
+});
+
+test('puzzle: a capped neuron grant is reported', async (t) => {
+  const f = setup(t, { granted: 0 });
+  f.state.rand = 0;
+  await f.call('u1', 'POST', { action: 'puzzle.draw' });
+  f.state.at += 86_400_000;
+  const second = await f.call('u1', 'POST', { action: 'puzzle.draw' });
+  assert.equal(second.body.duplicate, true);
+  assert.deepEqual([second.body.granted, second.body.capped], [0, true]);
+});
+
+test('egg: zero tickets is 409 and writes nothing', async (t) => {
+  const f = setup(t);
+  assert.equal((await f.call('u1', 'POST', { action: 'egg.draw' })).status, 409);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 0);
+});
+
+test('egg: a ticket hatches one egg, records it, keeps it, and a duplicate pays 20 coins of neurons', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 2);
+  f.state.rand = 0.05; // ★2 の 1 体目
+  const first = await f.call('u1', 'POST', { action: 'egg.draw' });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.characterId, 'byakko-02-woodblock');
+  assert.equal(first.body.duplicate, false);
+  assert.equal(first.body.tickets, 1);
+  assert.equal(first.body.nextMisses, 1);
+  assert.equal(f.state.grants.length, 0);
+  const second = await f.call('u1', 'POST', { action: 'egg.draw' });
+  assert.equal(second.body.duplicate, true);
+  assert.equal(second.body.granted, 20 * NOAH_COIN_NEURONS);
+  assert.equal(second.body.granted, 480);
+  assert.deepEqual(f.state.grants.map((g) => g.coins), [20]);
+  assert.equal((await f.call('u1', 'POST', { action: 'egg.draw' })).status, 409);
+  const draws = f.sql.prepare('SELECT paid_with,price_minor,duplicate,misses_before FROM noah_egg_draws ORDER BY created_at, misses_before').all();
+  assert.equal(draws.length, 2);
+  assert.ok(draws.every((d) => d.paid_with === 'ticket' && d.price_minor === 0));
+  assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 0);
+  assert.equal(f.sql.prepare("SELECT misses FROM noah_egg_pity WHERE owner_id='u1'").get().misses, 2);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_character_items WHERE owner_id='u1'").get().n, 1);
+});
+
+test('egg: the 30th draw without a star 3 is a star 3, and the count goes back to 0', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 100);
+  f.state.rand = 0.99;
+  let at = 0;
+  for (let i = 1; i <= 30; i++) {
+    const draw = await f.call('u1', 'POST', { action: 'egg.draw' });
+    at = i;
+    if (draw.body.rarity === 3) break;
+  }
+  assert.equal(at, 30);
+  assert.equal(f.sql.prepare("SELECT misses FROM noah_egg_pity WHERE owner_id='u1'").get().misses, 0);
+});
+
+test('egg: the egg never gives a puzzle character, whatever the number', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 400);
+  const puzzleIds = new Set((await f.call('u1', 'GET')).body.characters.filter((c) => c.track === 'puzzle').map((c) => c.id));
+  for (let i = 0; i < 400; i++) {
+    f.state.rand = i / 400;
+    const draw = await f.call('u1', 'POST', { action: 'egg.draw' });
+    assert.equal(draw.status, 200);
+    assert.ok(!puzzleIds.has(draw.body.characterId));
+  }
+  const held = f.sql.prepare("SELECT character_id FROM noah_character_items WHERE owner_id='u1'").all();
+  assert.ok(held.every((row) => !puzzleIds.has(row.character_id)));
+});
+
+test('egg: a batch that stops halfway leaves the ticket and the history unchanged', async (t) => {
+  const f = setup(t, { failAt: 2 });
+  f.grantTickets('u1', 1);
+  const draw = await f.call('u1', 'POST', { action: 'egg.draw' });
+  assert.equal(draw.status, 503);
+  assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 1);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 0);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_character_items').get().n, 0);
+  assert.equal(f.state.grants.length, 0);
+});
+
+test('egg: the draw history cannot be changed or deleted', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1);
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  assert.throws(() => f.sql.exec("UPDATE noah_egg_draws SET rarity=3"), /immutable egg draw/);
+  assert.throws(() => f.sql.exec('DELETE FROM noah_egg_draws'), /immutable egg draw/);
+  assert.throws(() => f.sql.exec("INSERT INTO noah_egg_draws VALUES('x','u','b','c',1,0,'cash',0,0,1)"), /CHECK/);
+  assert.throws(() => f.sql.exec("INSERT INTO noah_egg_tickets VALUES('neg',-1,1)"), /CHECK/);
+});
+
+test('wear: only held characters, and an Agent slot only for an Agent the person connected', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1); f.state.rand = 0.05;
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: 'byakko-02-woodblock' })).status, 403);
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  const worn = await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: 'byakko-02-woodblock' });
+  assert.deepEqual([worn.status, worn.body.worn], [200, { companion: 'byakko-02-woodblock' }]);
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'agent:fam.1', characterId: 'byakko-02-woodblock' })).status, 403);
+  f.sql.exec("INSERT INTO noah_connections VALUES ('c1','u1','fam.1'), ('c2','u2','fam.2')");
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'agent:fam.1', characterId: 'byakko-02-woodblock' })).status, 200);
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'agent:fam.2', characterId: 'byakko-02-woodblock' })).status, 403);
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'bad slot', characterId: 'byakko-02-woodblock' })).status, 400);
+  assert.equal((await f.call('u2', 'POST', { action: 'wear', slot: 'companion', characterId: 'byakko-02-woodblock' })).status, 403, 'another person does not hold it');
+  const cleared = await f.call('u1', 'POST', { action: 'wear.clear', slot: 'companion' });
+  assert.deepEqual(cleared.body.worn, { 'agent:fam.1': 'byakko-02-woodblock' });
+});
+
+test('tickets: only a reviewer can give them, and a person cannot raise their own', async (t) => {
+  const f = setup(t);
+  const ask = (who, body) => f.call(who, 'POST', { action: 'tickets.grant', ownerId: 'u1', count: 3, reason: 'test', ...body });
+  assert.equal((await ask('u1')).status, 403);
+  assert.equal((await ask('u2')).status, 403);
+  assert.equal((await ask(REVIEWER, { count: 0 })).status, 400);
+  assert.equal((await ask(REVIEWER, { count: 1001 })).status, 400);
+  assert.equal((await ask(REVIEWER, { reason: '' })).status, 400);
+  assert.deepEqual((await ask(REVIEWER)).body, { tickets: 3 });
+  assert.deepEqual((await ask(REVIEWER)).body, { tickets: 6 });
+  assert.equal((await f.call('u1', 'GET')).body.tickets, 6);
+});
+
+test('other origins and bad bodies are refused', async (t) => {
+  const f = setup(t);
+  const response = await createNoahCharacterApi({
+    db: {}, now: () => AT, rand: () => 0, open: true, reviewers: [], grantNeurons: async () => ({ granted: 0 }), authenticate: async () => 'u1',
+  })(new Request(`${base}/api/noah/characters`, { method: 'POST', headers: { origin: 'https://evil.test', 'content-type': 'application/json' }, body: '{}' }));
+  assert.equal(response.status, 403);
+  assert.equal((await f.call('u1', 'POST', { action: 'nope' })).status, 400);
+});
