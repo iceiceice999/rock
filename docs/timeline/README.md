@@ -18,15 +18,15 @@
 | お金（決済・払い出し・定期便） | 51 | 19 | 14 | 2 | 15 | 1 | 2026-12-13 | [money.md](money.md) |
 | キャラクター・遺伝子 | 30 | 20 | 2 | 3 | 1 | 4 | 2026-12-14 | [character.md](character.md) |
 | eSIM・料金・本人確認 | 29 | 3 | 19 | 0 | 7 | 0 | 2026-12-14 | [esim.md](esim.md) |
-| みんなの計算・端末の LLM | 22 | 8 | 4 | 2 | 8 | 0 | 2026-12-06 | [compute.md](compute.md) |
-| 稼ぐ仕組み | 68 | 16 | 23 | 9 | 20 | 0 | 2026-12-14 | [earn.md](earn.md) |
-| mii・RockstarOS | 67 | 1 | 8 | 5 | 53 | 0 | 2026-12-12 | [device.md](device.md) |
+| みんなの計算・端末の LLM | 23 | 9 | 4 | 2 | 8 | 0 | 2026-12-14 | [compute.md](compute.md) |
+| 稼ぐ仕組み | 69 | 17 | 23 | 9 | 20 | 0 | 2026-12-14 | [earn.md](earn.md) |
+| mii・RockstarOS | 68 | 2 | 8 | 5 | 53 | 0 | 2026-12-14 | [device.md](device.md) |
 | 安全・法律・規約 | 29 | 12 | 8 | 3 | 6 | 0 | 2026-12-14 | [safety.md](safety.md) |
 | 見た目・ブランド・入口 | 79 | 30 | 17 | 7 | 23 | 2 | 2026-12-13 | [brand.md](brand.md) |
-| 進め方・リポジトリの決まり | 110 | 10 | 31 | 9 | 60 | 0 | 2026-12-14 | [ops.md](ops.md) |
+| 進め方・リポジトリの決まり | 111 | 11 | 31 | 9 | 60 | 0 | 2026-12-14 | [ops.md](ops.md) |
 | 取り入れた外の仕組み | 53 | 16 | 15 | 4 | 18 | 0 | 2026-12-13 | [external.md](external.md) |
 | そのほか | 9 | 1 | 2 | 0 | 6 | 0 | 2026-11-29 | [other.md](other.md) |
-| 合計 | 840 | 286 | 225 | 73 | 241 | 15 | | |
+| 合計 | 842 | 288 | 225 | 73 | 241 | 15 | | |
 
 1 つの点が 2 つの分野に出る事があります。合計は、点を 1 回だけ数えた数です。
 
@@ -47,4 +47,7 @@ npm run timeline:sync
 
 コードが入ったら、`data/spec-timeline.json` の点の `status` と `evidence` を直し、`npm run timeline:sync` を実行します。
 まだコードになっていない決定は `node scripts/spec-timeline.mjs open [分野の id]` で見られます。
-`npm run timeline:check` は、決定の記録に足した新しい行に点が無いと落ちます。
+決定の記録に足した行に点を足し忘れても、`npm run timeline:sync` が、その行に仮の点を足します。
+仮の点は「そのほか」の分野に、「未確認」の状態で出ます（説明が「仮の点（自動）」で始まります）。
+仮の点を見つけた人が、行を読んで、題・分野・状態を直し、`npm run timeline:sync` を実行します。
+`npm run timeline:check` は、点が無い行を知らせるだけです。`node scripts/spec-timeline.mjs check --strict` で、足し忘れを失敗にできます。

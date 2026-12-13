@@ -171,6 +171,38 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "device",
+      "title": "mii 試作機の Noah 登録の確かめを、許可・却下・時間切れに分けて Mac に残す",
+      "detail": "登録の確かめの結果を、許可・却下・時間切れに分けて Mac に追記で残す。過去の判断を、次の許可に使い回さない。Eve の音声操作と合わせて mii の設計 30 章に書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。mii試作機のNoah登録確認は許可・却下・時間"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/history.py",
+      "id": "2026-12-14-device-89043d"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "みんなの計算を収益 Agent に使い、運営者は /eye から動かす",
+      "detail": "収益 Agent の計算に「みんなの計算」を使う。運営者は共通の管理画面 /eye から動かし、運営本人の確認には今あるサーバーの登録を使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。「みんなの計算」を収益Agentに使い、運営者は"
+      },
+      "status": "code",
+      "evidence": "lib/eve-revenue-pool.ts, lib/eye/operations.ts",
+      "also": [
+        "compute",
+        "ops"
+      ],
+      "id": "2026-12-14-earn-62c064"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "earn",
       "title": "売り場への道は 3 本（会社の口・Agent 向けの口・本人の口）",
       "detail": "本人の口は、手が本人の端末で動く時だけ。確認待ち。",
