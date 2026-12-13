@@ -27,7 +27,6 @@ import { tigerMonthLimit } from './noah-tiger-reward.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 const DAY = 86_400_000;
-const OP_EXISTS = 'EXISTS(SELECT 1 FROM noah_compute_point_ops WHERE id=?)';
 /** 「続けるには、月の上限を決めてください」から開く、今ある上限の画面（lib/noah-management-routes.ts の noahManagementHref('cloud', 'money')）。 */
 export const NOAH_NEURON_CAP_HREF = '/noah/manage/cloud?view=money';
 

@@ -8,6 +8,7 @@
  * 設計は docs/noah/usage-ring.md。
  */
 import type { LinuxWorkspace } from './sky-linux-service.ts';
+import type { NoahNeuronView } from './noah-neuron.ts';
 
 export type NoahAllowanceKind = 'cloud-day' | 'compute-month' | 'spend-month' | 'agents';
 
@@ -27,7 +28,8 @@ export type NoahAllowance = {
   plan?: 'free' | 'paid';
 };
 
-export type NoahAllowancesView = { allowances: NoahAllowance[]; checkedAt: number; partial: boolean };
+/** neurons は、設定 NOAH_NEURON_PAID が開いている時だけ付く（作業票 283）。閉じている時は、今の形のまま。 */
+export type NoahAllowancesView = { allowances: NoahAllowance[]; checkedAt: number; partial: boolean; neurons?: NoahNeuronView };
 
 export const NOAH_ALLOWANCE_KINDS: readonly NoahAllowanceKind[] = ['cloud-day', 'compute-month', 'spend-month', 'agents'];
 
@@ -106,6 +108,8 @@ export type NoahAllowanceDependencies = {
   linuxWorkspace?: (owner: string) => Promise<Pick<LinuxWorkspace, 'terms' | 'jobs' | 'serviceStartAt'> | null>;
   /** 本人の接続の数と上限（新しい接続を受け付けていない時は null）。 */
   agentSlots?: (owner: string) => Promise<{ live: unknown; limit: unknown; plan?: 'free' | 'paid' } | null>;
+  /** ニューロンのカードの数（作業票 283）。NOAH_NEURON_PAID が閉じている時は渡さない。 */
+  neurons?: (owner: string) => Promise<NoahNeuronView | null>;
 };
 
 export const NOAH_ALLOWANCE_MESSAGES = {
@@ -135,7 +139,7 @@ export function createNoahAllowancesApi(deps: NoahAllowanceDependencies) {
       if (!read) return null;
       try { return await read(owner); } catch { partial = true; return null; }
     }
-    const [cloud, linux, slots] = await Promise.all([settle(deps.cloudDay), settle(deps.linuxWorkspace), settle(deps.agentSlots)]);
+    const [cloud, linux, slots, neurons] = await Promise.all([settle(deps.cloudDay), settle(deps.linuxWorkspace), settle(deps.agentSlots), settle(deps.neurons)]);
     const allowances: NoahAllowance[] = [];
     const day = cloud ? noahCloudDayAllowance(cloud, deps.cloudReserve, now) : null;
     if (cloud && !day) partial = true;
@@ -146,7 +150,7 @@ export function createNoahAllowancesApi(deps: NoahAllowanceDependencies) {
     const agents = slots ? noahAgentSlotsAllowance(slots) : null;
     if (slots && !agents) partial = true;
     if (agents) allowances.push(agents);
-    const view: NoahAllowancesView = { allowances, checkedAt: now, partial };
+    const view: NoahAllowancesView = { allowances, checkedAt: now, partial, ...(neurons ? { neurons } : {}) };
     return Response.json(view, { headers });
   };
 }

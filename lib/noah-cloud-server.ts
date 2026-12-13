@@ -14,6 +14,7 @@ import {
 } from './noah-cloud-contract';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
 import { eveStepShadowHook } from './eve-step-shadow-server';
+import { noahNeuronMeter } from './noah-neuron-server';
 import { NoahAgentError } from './noah-agent-upload';
 import {
   createNoahSchedules,
@@ -36,6 +37,8 @@ export function noahCloudDependencies(authenticate = requestUser) {
     db,
     // 影の計算（task 247）。EVE_STEP_PRICE_SHADOW が閉なら undefined。
     stepShadow: eveStepShadowHook(db),
+    // ニューロンの有料の仕組み（作業票 283）。NOAH_NEURON_PAID が閉なら undefined で、今の動きのまま。
+    neurons: noahNeuronMeter() ?? undefined,
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,

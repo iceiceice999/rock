@@ -55,8 +55,8 @@ export function noahNeuronOverageMinor(neurons: number, yenPerUsd: number = NOAH
   const yenHundredths = BigInt(Math.round(rate * 100));
   // neurons × (MICRO_USD_PER_THOUSAND / 1e9) × (yenHundredths / 100) × ((10000 + bps) / 10000)
   const numerator = BigInt(neurons) * BigInt(MICRO_USD_PER_THOUSAND) * yenHundredths * BigInt(10_000 + NOAH_NEURON_OVERAGE_BPS);
-  const denominator = BigInt(1e9) * 100n * 10_000n;
-  return Number((numerator + denominator - 1n) / denominator);
+  const denominator = BigInt(1e9) * BigInt(100) * BigInt(10_000);
+  return Number((numerator + denominator - BigInt(1)) / denominator);
 }
 
 /** 月の基本枠の参照（UTC の月。base:YYYY-MM）。台帳の操作の番号（群・持ち主・種類・参照）で、月に 1 回だけになる。 */
@@ -78,3 +78,14 @@ export function noahNeuronSplit(used: number, reserved: number, overageMax: numb
   const overage = Math.min(n - fromLedger, Math.max(0, overageMax));
   return { fromLedger, overage, refund: reserved - fromLedger };
 }
+
+/** アカウントのメニューのニューロンのカードに出す数（/api/noah/usage/allowances の neurons。設定が閉じている時は出さない）。 */
+export type NoahNeuronView = {
+  plan: 'esim' | 'free';
+  /** eSIM の人だけ: 今月の分の残りと、月に含まれる分。 */
+  month: { left: number; included: number } | null;
+  /** たまっている分（今月の分のほか）と、一番早い期限。 */
+  stored: { total: number; earliestExpiresAt: number | null };
+  /** eSIM の人だけ: 今月の後払いと上限（円）。後払いの口が閉じている時は null。 */
+  postpay: { usedMinor: number; capMinor: number } | null;
+};

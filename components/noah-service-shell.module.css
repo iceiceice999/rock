@@ -312,6 +312,13 @@
   opacity: .72;
 }
 .creditsDot[data-state="expiring"] { background: #FFB879; opacity: 1; }
+.creditsDot[data-state="month"] { background: #67DDA6; opacity: 1; }
+/* ニューロンの 3 つの数（作業票 283。設定 NOAH_NEURON_PAID が開いている時だけ出る）。 */
+.creditsFacts { display: grid; gap: 2px; margin: 0 0 6px; font-size: .75rem; }
+.creditsFacts > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.creditsFacts dt { color: var(--noah-theme-muted, #b6b6c0); }
+.creditsFacts dd { margin: 0; min-width: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gridMenuPanel .creditsFactsLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0; text-decoration: underline; }
 .gridMenuPanel .creditsBalanceLink {
   display: grid;
   align-content: center;

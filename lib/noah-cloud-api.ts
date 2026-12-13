@@ -13,6 +13,16 @@ import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
 import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
 import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
+import { NoahNeuronStop, type NoahNeuronFunding } from './noah-neuron-meter.ts';
+
+/**
+ * ニューロンの有料の仕組み（作業票 283。lib/noah-neuron-meter.ts）。設定 NOAH_NEURON_PAID が閉じている時は渡さない（今の動きのまま）。
+ * 受け付ける時に払い方を決めて台帳で取り置き（admit）、終わった時に確定する（settle。何度呼んでも 1 回だけ効く）。
+ */
+export type NoahCloudNeurons = {
+  admit: (input: { user: string; scope: string; jobId: string; now: number; freeDay: () => Promise<{ used: number; limit: number } | null> }) => Promise<NoahNeuronFunding | null>;
+  settle: (input: { user: string; scope: string; jobId: string; funding: NoahNeuronFunding; used: number | null; now: number }) => Promise<unknown>;
+};
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -30,6 +40,7 @@ type Dependencies = {
    * 1 件の実行が終わった後に、仕事の記録とは別の表へ 1 行を足すだけ。請求と仕事の記録は変えない。
    */
   stepShadow?: (owner: string, work: WorkJob) => Promise<void>;
+  neurons?: NoahCloudNeurons;
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 const active = (job: WorkJob) => ['queued', 'running'].includes(job.noahRemote?.state ?? '');
@@ -49,7 +60,15 @@ export function noahCloudRuntime(config: { url?: string; key?: string; timeoutMs
     return response;
   };
 }
-async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false, stepShadow?: Dependencies['stepShadow']) {
+/** 台帳で払った仕事の確定（作業票 283）。使った量が無い時は、返した仕事なら取り置いた分を使った事にし（少なく数えない）、ほかは全部戻す。 */
+async function settleNeurons(neurons: NoahCloudNeurons | undefined, owner: string, work: WorkJob, remote: NoahCloudJob | null, now: number) {
+  const funding = work.noahRemote?.cloud?.neuron;
+  if (!neurons || !funding) return;
+  const usage = remote ? noahCloudUsageOf((remote as { usage?: unknown }).usage) : null;
+  const used = usage ? usage.neurons : remote?.state === 'returned' ? funding.reserved : null;
+  await neurons.settle({ user: owner, scope: await ownerScopeFor(owner), jobId: work.id, funding, used, now });
+}
+async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false, stepShadow?: Dependencies['stepShadow'], neurons?: NoahCloudNeurons) {
     const jobs = workStore(db);
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
     const cloud = work.noahRemote.cloud;
@@ -62,6 +81,12 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     const settlement = noahFirstEarningStore(db).settle(await ownerScopeFor(owner), work.id, remote.activeMs);
     if (requireSettlement) await settlement;
     else await settlement.catch(() => {});
+  }
+  if (neurons && work.noahRemote.cloud.neuron && ['returned', 'failed', 'cancelled', 'unknown'].includes(remote.state)) {
+    // 実行器の知らせは、何度でも届く。確定は 1 回だけ効くので、毎回呼ぶ（失敗した時は、知らせの送り直しで続ける）。
+    const settlement = settleNeurons(neurons, owner, work, remote, now());
+    if (requireSettlement) await settlement;
+    else await settlement.catch((error: unknown) => console.warn(JSON.stringify({ event: 'noah_neuron_settle_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
   }
     if (!active(work)) return work;
     let next = work;
@@ -114,7 +139,7 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     return saved;
 }
 /** Server-only completion path persists results even with every customer browser closed. */
-export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now' | 'stepShadow'>) {
+export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receiptKey' | 'now' | 'stepShadow' | 'neurons'>) {
   return async (request: Request) => {
     const secret = deps.receiptKey;
     if (request.method !== 'POST' || request.headers.has('origin') || !secret || secret.length < 32 || await noahCloudDigest(request.headers.get('authorization') ?? '') !== await noahCloudDigest(`Bearer ${secret}`)) return json({ error: 'unauthorized' }, 401);
@@ -123,7 +148,7 @@ export function createNoahCloudResultApi(deps: Pick<Dependencies, 'db' | 'receip
       const ticket = await readNoahCloudReceipt(secret, body.ticket);
       const work = await workStore(deps.db).get(ticket.owner, ticket.jobId);
       if (!work || work.noahRemote?.cloud?.projectId !== ticket.project || work.noahRemote.inputSha256 !== ticket.inputHash || !['returned', 'failed', 'cancelled', 'unknown'].includes(body.job?.state)) return json({ error: 'receipt_mismatch' }, 409);
-      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true, deps.stepShadow);
+      const saved = await receive(deps.db, ticket.owner, work, body.job, deps.now ?? Date.now, true, deps.stepShadow, deps.neurons);
       return json({ saved: !active(saved) }, active(saved) ? 409 : 200);
     } catch { return json({ error: 'receipt_not_saved' }, 503); }
   };
@@ -264,39 +289,59 @@ export function createNoahCloudApi(deps: Dependencies) {
           }
           trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
         }
+        // ニューロンの払い方（作業票 283）。設定が閉じている時・試行の計測の時は、今のまま。決めた払い方は仕事に覚え、送り直しでも同じにする。
+        let funding = work?.noahRemote?.cloud?.neuron ?? null;
+        if (!work && deps.neurons && !trial && deps.freeRuntime) {
+          funding = await deps.neurons.admit({
+            user: owner, scope, jobId: input.jobId, now: now(),
+            freeDay: async () => {
+              const response = await deps.runtime({ action: 'owner-usage', owner: runtimeOwner });
+              if (!response.ok) { await response.body?.cancel(); return null; }
+              const body = await response.json() as { used?: unknown; limit?: unknown };
+              return typeof body.used === 'number' && typeof body.limit === 'number' ? { used: body.used, limit: body.limit } : null;
+            },
+          });
+        }
         if (!work) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
-          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}) } };
+          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(funding ? { neuron: funding } : {}) } };
           work = await jobs.create(owner, created);
-          if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
+          if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) {
+            // 仕事を作れなかった時は、取り置いたニューロンを全部戻す。
+            if (funding && deps.neurons) await deps.neurons.settle({ user: owner, scope, jobId: input.jobId, funding, used: null, now: now() });
+            throw new NoahAgentError('依頼IDが使用されています。', 409);
+          }
         }
         if (now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
           // Read an already-admitted result before classifying an old lost response.
           // This path must never send another start, even if the runtime lost its record.
           try {
             const remote = await call({ action: 'job', jobId: work.id });
-            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope });
+            return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow, deps.neurons)), ownerScope: scope });
           } catch (error) { if (!(error instanceof NoahAgentError) || error.status !== 404) throw error; }
           const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '受付の期限を過ぎました。二重実行を避けるため自動再送していません。' }, now());
-          await jobs.update(owner, unknown, work.revision); return json({ job: view(unknown), ownerScope: scope });
+          await jobs.update(owner, unknown, work.revision);
+          await settleNeurons(deps.neurons, owner, work, null, now());
+          return json({ job: view(unknown), ownerScope: scope });
         }
         const receipt = deps.receiptKey ? await noahCloudReceipt(deps.receiptKey, { owner, project, jobId: work.id, inputHash: hash }) : undefined;
         let remote;
         const jobId = work.id;
         const runtimePurpose = work.noahRemote?.cloud?.runtimePurpose;
         const personalRun = runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE ? { model: work.noahRemote?.cloud?.runtimeModel, personalAgentId: personalId } : {};
-        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
+        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(funding ? { funding: 'ledger' } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {
             const failed = finishNoahRemoteWork(work, { state: 'failed', error: error.message }, now());
             await jobs.update(owner, failed, work.revision);
+            await settleNeurons(deps.neurons, owner, work, null, now());
           }
           throw error;
         }
-        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope }, 202);
+        return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow, deps.neurons)), ownerScope: scope }, 202);
       }
       if (!work || work.noahRemote?.cloud?.projectId !== project) throw new NoahAgentError('依頼が見つかりません。', 404);
       if (!active(work)) return json({ job: view(work), ownerScope: scope });
@@ -315,13 +360,15 @@ export function createNoahCloudApi(deps: Dependencies) {
       catch (error) {
         if (error instanceof NoahAgentError && error.status === 404 && now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
           const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '実行結果を確認できません。自動で再実行していません。' }, now());
-          await jobs.update(owner, unknown, work.revision); return json({ job: view(unknown), ownerScope: scope });
+          await jobs.update(owner, unknown, work.revision);
+          await settleNeurons(deps.neurons, owner, work, null, now());
+          return json({ job: view(unknown), ownerScope: scope });
         }
         throw error;
       }
-      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow)), ownerScope: scope });
+      return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow, deps.neurons)), ownerScope: scope });
     } catch (error) {
-      if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
+      if (error instanceof NoahAgentError) return json({ error: error.message, ...(error instanceof NoahNeuronStop && error.href ? { href: error.href } : {}) }, error.status);
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'Noahを読み直して利用を開始してください。' }, 401);
       if (error instanceof SyntaxError) return json({ error: '入力形式を確認してください。' }, 400);
       return json({ error: 'クラウドに接続できません。時間をおいて再試行してください。' }, 503);

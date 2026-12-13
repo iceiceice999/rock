@@ -3,6 +3,7 @@
  * 数は `/api/noah/usage/allowances`（lib/noah-allowance.ts）の物だけを使う。設計は docs/noah/spec-129-usage-ring.md。
  */
 import type { NoahAllowance, NoahAllowanceKind, NoahAllowancesView } from '@/lib/noah-allowance';
+import type { NoahNeuronView } from '@/lib/noah-neuron';
 
 type Translate = (source: string, values?: Record<string, string | number>) => string;
 
@@ -55,7 +56,8 @@ export function readNoahAllowances(value: unknown): NoahAllowancesView | null {
     seen.add(item.kind);
     return true;
   });
-  return { allowances, checkedAt: body.checkedAt as number, partial: body.partial === true || allowances.length !== body.allowances.length };
+  const neurons = body.neurons === undefined ? null : readNoahNeuronView(body.neurons);
+  return { allowances, checkedAt: body.checkedAt as number, partial: body.partial === true || allowances.length !== body.allowances.length, ...(neurons ? { neurons } : {}) };
 }
 
 /** 残りの割合（0〜1）。上限が無い（無限の）枠は、いつも 1。 */
@@ -197,4 +199,23 @@ export function noahAllowanceNote(allowance: NoahAllowance, t: Translate): strin
 export function noahCloudDayMeter(list: readonly NoahAllowance[]): { used: number; limit: number; resetsAt: number } | null {
   const day = list.find(item => item.kind === 'cloud-day');
   return day && day.resetsAt !== null && day.limit !== null ? { used: day.used, limit: day.limit, resetsAt: day.resetsAt } : null;
+}
+
+const whole = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/** ニューロンのカードの数（作業票 283）の形を確かめる。違う時は null（カードは今の形のまま）。 */
+export function readNoahNeuronView(value: unknown): NoahNeuronView | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const month = v.month as Record<string, unknown> | null, stored = v.stored as Record<string, unknown> | null, postpay = v.postpay as Record<string, unknown> | null;
+  if (v.plan !== 'esim' && v.plan !== 'free') return null;
+  if (month !== null && (!month || !whole(month.left) || !whole(month.included))) return null;
+  if (!stored || !whole(stored.total) || !(stored.earliestExpiresAt === null || whole(stored.earliestExpiresAt))) return null;
+  if (postpay !== null && (!postpay || !whole(postpay.usedMinor) || !whole(postpay.capMinor))) return null;
+  return {
+    plan: v.plan,
+    month: month ? { left: month.left as number, included: month.included as number } : null,
+    stored: { total: stored.total as number, earliestExpiresAt: stored.earliestExpiresAt as number | null },
+    postpay: postpay ? { usedMinor: postpay.usedMinor as number, capMinor: postpay.capMinor as number } : null,
+  };
 }
