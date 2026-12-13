@@ -4202,3 +4202,16 @@ export const noahPuzzleProgress = sqliteTable('noah_puzzle_progress', {
   lastDay: text('last_day').notNull(),
   completedAt: integer('completed_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.periodIndex] })]);
+
+// 親と子を結ぶ表（作業票 290。祖先の作者を引く）。DDL は drizzle/0083_noah_agent_parents.sql。読み書きは lib/noah-lineage-creators.ts。
+export const noahAgentParents = sqliteTable('noah_agent_parents', {
+  familyKey: text('family_key').notNull(),
+  parentFamilyKey: text('parent_family_key').notNull(),
+  weightNum: integer('weight_num').notNull(),
+  weightDen: integer('weight_den').notNull(),
+  parentOwnerId: text('parent_owner_id'),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.familyKey, t.parentFamilyKey] }),
+  index('noah_agent_parents_parent').on(t.parentFamilyKey),
+]);

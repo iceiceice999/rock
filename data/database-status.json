@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 328,
+    "tableCount": 329,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 251,
+    "tableCount": 252,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -91,6 +91,7 @@
       "noah_agent_drafts",
       "noah_agent_invite_claims",
       "noah_agent_invites",
+      "noah_agent_parents",
       "noah_agent_uploads",
       "noah_akira_care",
       "noah_akira_care_log",
@@ -278,8 +279,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 63,
-    "latestMigration": "0082_noah_characters.sql",
+    "migrationCount": 64,
+    "latestMigration": "0083_noah_agent_parents.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -359,6 +360,7 @@
           "noah_agent_drafts",
           "noah_agent_invite_claims",
           "noah_agent_invites",
+          "noah_agent_parents",
           "noah_agent_uploads",
           "noah_akira_care",
           "noah_akira_care_log",
@@ -518,7 +520,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 174
+        "tableCount": 175
       },
       {
         "id": "marketplace",
@@ -662,6 +664,7 @@
         "noah_agent_drafts",
         "noah_agent_invite_claims",
         "noah_agent_invites",
+        "noah_agent_parents",
         "noah_agent_uploads",
         "noah_akira_care",
         "noah_akira_care_log",
@@ -843,8 +846,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0082_noah_characters.sql",
-      "tableCount": 251,
+      "expectedAppliedThrough": "0083_noah_agent_parents.sql",
+      "tableCount": 252,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

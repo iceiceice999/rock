@@ -561,6 +561,33 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     }));
   }
 
+  /**
+   * 名義の手数料の行（broker_fee）に、売りに出した時に決めて書いた「遺伝子の作者の分」（detail.lineage.owners。lib/noah-akira-title.ts）を、
+   * 会社の口から作者の口へ渡す動きにする。額は行に書いた物だけを使う（入金の時に祖先を引き直さない。やり直しても同じ取引になる）。
+   * 合計は、その行の会社の取り分（手数料の全額）を超えない。形が壊れていたら止める（黙って会社に残さない）。
+   */
+  function lineageMoves(lines: readonly AkiraLineRow[], seqBefore: number) {
+    const moves: AkiraMove[] = [];
+    let totalMinor = 0;
+    for (const line of lines) {
+      if (line.kind !== 'broker_fee') continue;
+      const lineage = lineDetail(line).lineage as { owners?: unknown } | undefined;
+      const owners = lineage && typeof lineage === 'object' ? lineage.owners : undefined;
+      if (owners === undefined) continue;
+      if (!Array.isArray(owners) || owners.length === 0) throw new RangeError('Akira lineage owners are malformed');
+      let lineMinor = 0;
+      for (const entry of owners) {
+        const [ownerId, minor] = Array.isArray(entry) ? entry : [];
+        if (typeof ownerId !== 'string' || !ownerId || !Number.isSafeInteger(minor) || minor < 1) throw new RangeError('Akira lineage owners are malformed');
+        lineMinor += minor;
+        moves.push({ seq: seqBefore + moves.length + 1, kind: 'credit', from: akiraAccounts.company, to: akiraAccounts.person(ownerId), amountMinor: minor, lineId: line.id });
+      }
+      if (lineMinor > line.amount_minor) throw new RangeError('Akira lineage owners exceed the fee');
+      totalMinor += lineMinor;
+    }
+    return { moves, totalMinor };
+  }
+
   /** 入金の取引と、行・明細の paid を書く（集金でも、残高だけでも）。 */
   async function markPaid(statement: AkiraStatementRow, rail: 'akira_test' | 'stripe_card' | 'stripe_bank', feeMinor: number, after: ReturnType<typeof stmt>[]) {
     const lines = await statementLines(statement.id);
@@ -569,7 +596,12 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const moveLines = [];
     for (const line of lines) moveLines.push(await titleDestination(line));
     const paid = akiraPaidMoves({ realm, payer: statement.owner_id, rail, statementId: statement.id, lines: moveLines, split });
-    await post({ kind: 'statement_paid', reference: `statement:${statement.id}`, moves: paid.moves, totalMinor: paid.totalMinor, actor: 'akira' });
+    // 名義の手数料の、遺伝子の作者の分（task 290）。手数料が会社に入った同じ取引の中で、会社から作者の口へ渡す（半分だけ書かれる事が無い）。
+    const lineage = lineageMoves(lines, paid.moves.length);
+    await post({
+      kind: 'statement_paid', reference: `statement:${statement.id}`, moves: [...paid.moves, ...lineage.moves],
+      totalMinor: paid.totalMinor + lineage.totalMinor, actor: 'akira',
+    });
     const at = now();
     await db.batch([
       ...after,
