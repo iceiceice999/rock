@@ -14,14 +14,15 @@ import { NOAH_STANDING_LABEL } from '../lib/noah-standing-contract.ts';
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
 const REAL = ['noah-agent-upload', 'noah-cloud-api', 'noah-cloud-contract', 'noah-personal-agents', 'noah-plan', 'noah-reviewer', 'noah-sns-accounts',
   'noah-standing-api', 'noah-standing-contract', 'noah-standing-engine', 'noah-standing-store', 'owner-intent'];
-async function load({ env = {}, cloud = null, push = null, plan = null, touched = { n: 0 } } = {}) {
+async function load({ env = {}, cloud = null, push = null, plan = null, planSource = null, touched = { n: 0 } } = {}) {
   const deps = new Map();
   for (const name of REAL) deps.set(`./${name}`, await lib(name));
   deps.set('cloudflare:workers', { env });
   deps.set('./fund-store', { requestUser: async () => 'owner-a', database: () => { touched.n += 1; throw new Error('D1'); } });
   deps.set('./noah-cloud-server', { noahCloudDependencies: () => { touched.n += 1; if (!cloud) throw new Error('no cloud'); return cloud; } });
   deps.set('./noah-push-server', { noahPushService: () => push ?? { notifyOwner: async () => false } });
-  deps.set('./noah-teikibin-server', { noahTeikibinPlanSource: () => plan });
+  // 有料の読み方（lib/noah-plan-server.ts の noahPlanSource）の偽物。plan が無い時は「読めない」（null を返す読み方）にする。
+  deps.set('./noah-plan-server', { noahPlanSource: planSource ?? (() => plan ?? (async () => null)) });
   return loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), deps);
 }
 
@@ -179,6 +180,12 @@ void test('閉じても続く人: 運営（NOAH_REVIEWER_USER_IDS・NOAH_REVIEWE
   assert.equal(await check({}, async () => false, 'owner-a'), false);
   assert.equal(await check({}, async () => null, 'owner-a'), false);
   assert.equal(await check({}, async () => { throw new Error('x'); }, 'owner-a'), false);
+  // 読み方を作る所で例外が出ても偽。本番の読み方には、受け取った config をそのまま渡す。
+  assert.equal(await (await load({ planSource: () => { throw new Error('env'); } })).standingClosedRuns({})('owner-a'), false);
+  const seen = [];
+  const config = { NOAH_TEIKIBIN: 'on' };
+  assert.equal(await (await load({ planSource: (c) => { seen.push(c); return async (owner) => owner === 'owner-e'; } })).standingClosedRuns(config)('owner-e'), true);
+  assert.deepEqual(seen, [config]);
 });
 
 void test('入口・合図・ブラウザの許す path・環境変数の例（仕様書 6.5）', () => {

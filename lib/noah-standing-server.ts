@@ -12,7 +12,7 @@ import { createNoahCloudApi } from './noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from './noah-cloud-contract';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { personalAgents } from './noah-personal-agents';
-import { NOAH_PLAN_SOURCE } from './noah-plan';
+import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
@@ -20,7 +20,6 @@ import { createNoahStandingApi } from './noah-standing-api';
 import { NOAH_STANDING_CIPHER_INFO, NOAH_STANDING_LABEL } from './noah-standing-contract';
 import { createNoahStandingEngine, type StandingRuntime, type StandingStartOutcome } from './noah-standing-engine';
 import { createNoahStandingStore } from './noah-standing-store';
-import { noahTeikibinPlanSource } from './noah-teikibin-server';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 
 type CloudBase = Omit<Parameters<typeof createNoahCloudApi>[0], 'authenticate'> & { authenticate?: unknown };
@@ -94,7 +93,10 @@ export function standingCloudRuntime(base: CloudBase): StandingRuntime {
   };
 }
 
-/** 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。読めない時は偽。 */
+/**
+ * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。読めない時・例外の時は偽。
+ * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
+ */
 export function standingClosedRuns(config: Record<string, string | undefined>) {
   return async (owner: string): Promise<boolean> => {
     try {
@@ -103,8 +105,8 @@ export function standingClosedRuns(config: Record<string, string | undefined>) {
       if (access.reviewers.includes(owner)) return true;
     } catch { /* 運営かどうかが読めない時は、次の読み方へ */ }
     try {
-      const source = noahTeikibinPlanSource(config) ?? NOAH_PLAN_SOURCE;
-      return source ? (await source(owner)) === true : false;
+      const source = noahPlanSource(config);
+      return (await source(owner)) === true;
     } catch { return false; }
   };
 }
