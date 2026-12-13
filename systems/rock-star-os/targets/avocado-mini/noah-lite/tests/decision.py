@@ -19,7 +19,7 @@ class Device:
                 self.lines[1] = b"REG ALLOW old-ticket"
 
     def read_until(self, *_):
-        return self.lines.pop(0)
+        return self.lines.pop(0) + b"\n"
 
 
 left, right = socket.socketpair()
@@ -68,3 +68,24 @@ with tempfile.TemporaryDirectory(dir="/tmp") as home:
             assert [r[3] for r in rows] == steps and len({r[1] for r in rows}) == 1
     assert len(raw.splitlines()) == 23
     assert path.stat().st_mode & 0o777 == 0o600
+
+class SplitDevice(Device):
+    def write(self, data):
+        super().write(data)
+        if data.startswith(b"EVE ASKREG "):
+            token = data.split()[2]
+            key = b"ENTER" if self.reply == b"ALLOW" else b"B"
+            self.chunks = [self.lines[0] + b"\n", b"EVE READY 24 240 135 9 1\n",
+                           b"REG KEY " + token + b" " + key + b"\n",
+                           self.lines[1][:6], b"", self.lines[1][6:] + b"\n"]
+
+    def read_until(self, *_):
+        return self.chunks.pop(0)
+
+
+left, right = socket.socketpair()
+with left, right:
+    for answer, key in [(b"ALLOW", "KEY_ENTER"), (b"DENY", "KEY_B")]:
+        events = []
+        assert approvals.ask(SplitDevice(answer), left, "demo.example", "氏名", events.append) == (answer == b"ALLOW")
+        assert events == ["SENT", "READY", "USB_ACTIVE", key, answer.decode()]

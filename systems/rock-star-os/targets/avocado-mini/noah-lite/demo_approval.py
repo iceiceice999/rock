@@ -18,4 +18,8 @@ for field, key in [("口座番号", "Enter"), ("本人確認", "B")]:
         print("接続を確認してください。")
         break
     print(LABELS.get(answer.get("reason"), "結果不明"), flush=True)
+    expected = "ALLOW" if key == "Enter" else "DENY"
+    if answer.get("reason") != expected or answer.get("allow") is not (key == "Enter"):
+        print("予定の操作を確認できなかったため試験を停止します。再試験は最初から行ってください。")
+        break
     time.sleep(2)
