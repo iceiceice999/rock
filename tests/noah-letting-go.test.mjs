@@ -107,7 +107,7 @@ async function fixture(t) {
 
 const byName = (report, name) => report.items.find((item) => item.name === name);
 
-test('the split table: obligation beats the model, the model only answers, disagreement is 迷う', () => {
+void test('the split table: obligation beats the model, the model only answers, disagreement is 迷う', () => {
   const a = (values) => normaliseAnswers(values);
   assert.deepEqual(classify({ protectWords: ['確定申告'], answers: a({ q1: 'no', q2: 'not-taken', q3: 'no', q8: 'discard' }) }), { category: CATEGORIES.protect, basis: 'protect-words' });
   assert.equal(classify({ answers: a({ q5: 'yes' }) }).category, CATEGORIES.protect);
@@ -130,7 +130,7 @@ test('the split table: obligation beats the model, the model only answers, disag
   assert.deepEqual(normaliseAnswers({ q1: 'maybe', q2: 'lived', extra: 1 }).q1, 'unknown');
 });
 
-test('words: short English words stand alone, Japanese words match inside', () => {
+void test('words: short English words stand alone, Japanese words match inside', () => {
   assert.deepEqual(record.protectWordsIn('club agenda and calendar'), []);
   assert.deepEqual(record.protectWordsIn('Signed NDA.pdf'), ['nda']);
   assert.deepEqual(record.protectWordsIn('令和5年分の確定申告書'), ['確定申告']);
@@ -141,7 +141,7 @@ test('words: short English words stand alone, Japanese words match inside', () =
   assert.equal(record.allDatesPast([], '2026-12-13'), false);
 });
 
-test('reading: a real .docx is read from its zip, and Spotlight facts keep only the host', async (t) => {
+void test('reading: a real .docx is read from its zip, and Spotlight facts keep only the host', async (t) => {
   const { docs } = await fixture(t);
   const zipFile = await readZipDirectory(join(docs, 'university', 'circles', 'tennis.docx'));
   assert.ok(zipFile.entries.has('word/document.xml'));
@@ -158,7 +158,7 @@ test('reading: a real .docx is read from its zip, and Spotlight facts keep only 
   assert.deepEqual(facts, { downloadedFrom: ['club.example.ac.jp'], lastOpenedAt: '2019-04-06T01:02:03.000Z', useCount: 2 });
 });
 
-test('walking skips app bundles, hidden folders and the candidate folder; copies keep the organised one', async (t) => {
+void test('walking skips app bundles, hidden folders and the candidate folder; copies keep the organised one', async (t) => {
   const { docs } = await fixture(t);
   await mkdir(join(docs, 'Tool.app', 'Contents'), { recursive: true });
   await writeFile(join(docs, 'Tool.app', 'Contents', 'x.txt'), 'inside an app');
@@ -176,7 +176,7 @@ test('walking skips app bundles, hidden folders and the candidate folder; copies
   assert.equal((await findDuplicates(cloud)).size, 0);
 });
 
-test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守る even when the model says discard', async (t) => {
+void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守る even when the model says discard', async (t) => {
   const { docs, state } = await fixture(t);
   const model = fakeModel();
   const profile = { doingNow: ['iOS アプリ開発', 'avokado の事業'], livePlans: ['東大文学部の学士入学'], finished: ['慶應の修士（2026年3月修了）'] };
@@ -212,7 +212,7 @@ test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守�
   assert.equal((await stat(join(state, 'reports', `${report.reportId}.json`))).mode & 0o777, 0o600);
 });
 
-test('without a model only fixed rules decide, and a cloud-only file is never opened', async (t) => {
+void test('without a model only fixed rules decide, and a cloud-only file is never opened', async (t) => {
   const { docs, state } = await fixture(t);
   const opened = [];
   const report = await lookOver({
@@ -240,7 +240,7 @@ test('without a model only fixed rules decide, and a cloud-only file is never op
   assert.equal(byName(report, '2023.txt').category, CATEGORIES.protect);
 });
 
-test('a model that is not running is asked only three times', async (t) => {
+void test('a model that is not running is asked only three times', async (t) => {
   const { docs, state } = await fixture(t);
   let calls = 0;
   const down = { spec: 'ollama:down', local: true, ask: async () => { calls++; throw new Error('ECONNREFUSED'); } };
@@ -251,7 +251,7 @@ test('a model that is not running is asked only three times', async (t) => {
   assert.ok(report.items.filter((item) => item.basis === 'model-failed').length >= 3);
 });
 
-test('moving: only 手放す files move, nothing is deleted, changed files stay, and everything comes back', async (t) => {
+void test('moving: only 手放す files move, nothing is deleted, changed files stay, and everything comes back', async (t) => {
   const { docs, state } = await fixture(t);
   const report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
   const countFiles = async (dir) =>
@@ -287,7 +287,7 @@ test('moving: only 手放す files move, nothing is deleted, changed files stay,
   assert.ok((await readFile(join(docs, 'Downloads', 'fieldtrip copy.jpg'))).length > 0);
 });
 
-test('moving refuses a file changed since the report, an unknown report, and a bulk move without the phrase', async (t) => {
+void test('moving refuses a file changed since the report, an unknown report, and a bulk move without the phrase', async (t) => {
   const { docs, state } = await fixture(t);
   const report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
   const pamphlet = byName(report, 'tennis.docx');
@@ -301,7 +301,7 @@ test('moving refuses a file changed since the report, an unknown report, and a b
   assert.match(bulk.message, /move 51 files/);
 });
 
-test('restoring never overwrites a file that took the original place', async (t) => {
+void test('restoring never overwrites a file that took the original place', async (t) => {
   const { docs, state } = await fixture(t);
   const report = await lookOver({ roots: [docs], client: fakeModel().client, dir: state, now: NOW, platform: 'linux' });
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'tennis.docx').id], dir: state, now: NOW });
@@ -311,7 +311,7 @@ test('restoring never overwrites a file that took the original place', async (t)
   assert.equal(await readFile(join(docs, 'university', 'circles', 'tennis.docx'), 'utf8'), 'a new file with the same name');
 });
 
-test('the model: local by default, the cloud only with consent, and the prompt carries the questions', () => {
+void test('the model: local by default, the cloud only with consent, and the prompt carries the questions', () => {
   assert.throws(() => modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /CLOUD_MODEL_NEEDS_CONSENT/);
   assert.throws(() => modelClient('ollama:qwen', { env: { SKY_OLLAMA_BASE_URL: 'http://example.com:11434' } }), /OLLAMA_MUST_BE_LOCAL/);
   assert.equal(modelClient('none'), null);
@@ -325,7 +325,7 @@ test('the model: local by default, the cloud only with consent, and the prompt c
   assert.match(user.content, /今している事: 事業/);
 });
 
-test('folders: only inside home or an external drive, never home itself or the whole disk', () => {
+void test('folders: only inside home or an external drive, never home itself or the whole disk', () => {
   const options = { home: '/Users/noelle', platform: 'darwin' };
   assert.equal(allowedFolder('/Users/noelle/Documents', options), true);
   assert.equal(allowedFolder('/Users/noelle/Library/CloudStorage/GoogleDrive-x/My Drive', options), true);
@@ -338,7 +338,7 @@ test('folders: only inside home or an external drive, never home itself or the w
   assert.equal(allowedFolder('Documents', options), false);
 });
 
-test('the usual places: what exists, Google Drive by its "My Drive", and ~ for the home folder', async (t) => {
+void test('the usual places: what exists, Google Drive by its "My Drive", and ~ for the home folder', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'noah-letting-go-home-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   await mkdir(join(home, 'Documents'));
@@ -356,7 +356,7 @@ test('the usual places: what exists, Google Drive by its "My Drive", and ~ for t
   assert.equal(expandHome('/Volumes/X', '/Users/n'), '/Volumes/X');
 });
 
-test('Noah reaches the agent through the PC connector, and every call needs a one-time approval', async (t) => {
+void test('Noah reaches the agent through the PC connector, and every call needs a one-time approval', async (t) => {
   const { home, docs, state } = await fixture(t);
   const directory = join(home, '.connector');
   await mkdir(directory, { recursive: true });
