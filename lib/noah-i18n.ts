@@ -9,6 +9,7 @@ import { NOAH_LOCAL_DATA_MESSAGES } from './noah-i18n-local-data.ts';
 import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
 import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
 import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
+import { NOAH_ERA_MESSAGES } from './noah-i18n-era.ts';
 import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
 import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
 import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
@@ -76,6 +77,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_POOL_MESSAGES,
   ...NOAH_NEURON_MENU_MESSAGES,
   ...NOAH_ESIM_MESSAGES,
+  ...NOAH_ERA_MESSAGES,
   ...NOAH_AUTHOR_FORMS_MESSAGES,
   ...NOAH_REWARD_PREVIEW_MESSAGES,
   ...NOAH_LOCAL_DATA_MESSAGES,
