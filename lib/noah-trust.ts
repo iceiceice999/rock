@@ -168,10 +168,10 @@ export const noahTrustRef = (value: unknown, max = 120): value is string => type
  * よい時は整えた文、だめな時は null。
  */
 export function noahTrustTarget(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string' || /[\n\r\t]/.test(value)) return null;
   const text = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
-  if (!text || [...text].length > NOAH_TRUST_TARGET_CHARS) return null;
-  if (/[@\n\r\t]/.test(text) || /\d{6,}/.test(text.replace(/[\s-]/g, ''))) return null;
+  if (!text || text.length > NOAH_TRUST_TARGET_CHARS) return null;
+  if (/@/.test(text) || /\d{6,}/.test(text.replace(/[\s-]/g, ''))) return null;
   if (!/^[\p{L}\p{N} ._\-・&'()]+$/u.test(text)) return null;
   return text;
 }
