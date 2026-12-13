@@ -19,8 +19,10 @@ export const APP_ID = 'si.avoado.noah.letting-go';
 export const LOCAL_SERVER_ID = 'sdk-dd7fdc5080d261649d930913';
 export const APP_NAME = 'Noah 手放す物を見分ける';
 export const TOOL_NAMES = Object.freeze({
+  places: 'letting_go_places',
   profile: 'letting_go_profile',
   scan: 'letting_go_scan',
+  scanStatus: 'letting_go_scan_status',
   move: 'letting_go_move',
   restore: 'letting_go_restore',
   moves: 'letting_go_list_moves',

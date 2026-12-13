@@ -10,7 +10,7 @@ import { readExcerpt, readZipDirectory } from '../toolkits/noah-letting-go/extra
 import { factsFromPlist, findDuplicates, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
 import { buildMessages, modelClient, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
-import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, createLettingGoApp } from '../toolkits/noah-letting-go/app.mjs';
+import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, createLettingGoApp, expandHome, usualPlaces } from '../toolkits/noah-letting-go/app.mjs';
 import { createConnector } from '../toolkits/sky-mcp-connector/server.mjs';
 
 const { CATEGORIES, classify, normaliseAnswers } = record;
@@ -333,6 +333,24 @@ test('folders: only inside home or an external drive, never home itself or the w
   assert.equal(allowedFolder('Documents', options), false);
 });
 
+test('the usual places: what exists, Google Drive by its "My Drive", and ~ for the home folder', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'noah-letting-go-home-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  await mkdir(join(home, 'Documents'));
+  await mkdir(join(home, 'Downloads'));
+  await mkdir(join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs'), { recursive: true });
+  await mkdir(join(home, 'Library', 'CloudStorage', 'GoogleDrive-noelle@example.com', 'My Drive'), { recursive: true });
+  const places = await usualPlaces({ home, platform: 'linux' });
+  assert.deepEqual(places.map((p) => [p.label, p.kind, p.folder]), [
+    ['書類', 'home', '~/Documents'],
+    ['ダウンロード', 'home', '~/Downloads'],
+    ['iCloud Drive', 'cloud', '~/Library/Mobile Documents/com~apple~CloudDocs'],
+    ['Google ドライブ（noelle@example.com）', 'cloud', '~/Library/CloudStorage/GoogleDrive-noelle@example.com/My Drive'],
+  ]);
+  assert.equal(expandHome('~/Documents', '/Users/n'), '/Users/n/Documents');
+  assert.equal(expandHome('/Volumes/X', '/Users/n'), '/Volumes/X');
+});
+
 test('Noah reaches the agent through the PC connector, and every call needs a one-time approval', async (t) => {
   const { home, docs, state } = await fixture(t);
   const directory = join(home, '.connector');
@@ -365,6 +383,7 @@ test('Noah reaches the agent through the PC connector, and every call needs a on
   assert.ok(passport.tools.every((tool) => tool.pricing.model === 'free' && tool.approval === 'required'));
   const call = async (name, args) => {
     const prepared = await (await request(`/servers/${LOCAL_SERVER_ID}/prepare`, { name, arguments: args })).json();
+    assert.ok(prepared.approvalToken, JSON.stringify(prepared));
     const response = await request(`/servers/${LOCAL_SERVER_ID}/execute`, { name, arguments: args, approvalToken: prepared.approvalToken, confirmed: true });
     const body = await response.json();
     assert.ok(body.result, JSON.stringify(body));
@@ -378,7 +397,15 @@ test('Noah reaches the agent through the PC connector, and every call needs a on
   assert.deepEqual(saved.profile.finished, ['大学のサークル選び']);
   const refused = await call(TOOL_NAMES.scan, { folders: ['/etc'] });
   assert.equal(refused.status, 'folder-not-allowed');
-  const judged = await call(TOOL_NAMES.scan, { folders: [docs] });
+  const places = await call(TOOL_NAMES.places, {});
+  assert.deepEqual(places.places.map((p) => p.folder), ['~/Documents']);
+  const started = await call(TOOL_NAMES.scan, { folders: ['~/Documents'] });
+  assert.equal(started.status, 'started');
+  let judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId });
+  for (let i = 0; i < 50 && judged.status === 'running'; i++) {
+    await new Promise((done) => setTimeout(done, 20));
+    judged = await call(TOOL_NAMES.scanStatus, { jobId: started.jobId });
+  }
   assert.equal(judged.status, 'judged');
   assert.equal(judged.report.items[0].category, CATEGORIES.letGo, '手放す comes first');
   assert.ok(judged.report.items.every((item) => !('path' in item)), 'the page never gets absolute paths');
