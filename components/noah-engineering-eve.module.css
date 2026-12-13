@@ -171,3 +171,12 @@
 .modelPanel .modelConfirm label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .modelPanel .modelConfirm input[type=checkbox] { appearance: auto; width: 20px; height: 20px; flex: none; }
 .modelPanel .modelConfirm textarea { width: 100%; min-height: 72px; border: 1px solid var(--noah-theme-line, #ddd); border-radius: 8px; padding: 8px; font-size: 16px; }
+
+.timelineModels { margin: 16px auto; max-width: 960px; padding: 16px; border: 1px solid var(--noah-theme-line, #8886); border-radius: 20px; overflow-wrap: anywhere; }
+.timelineModels header, .timelineModels > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.timelineModels header { justify-content: space-between; font-size: 18px; }
+.timelineModels h2 { font-size: 16px; margin: 16px 0 8px; }
+.timelineModels p { font-size: 14px; margin: 8px 0 12px; }
+.timelineModels > div > div { min-width: 0; }
+.timelineModels button { min-height: 44px; max-width: 100%; border-radius: 22px; border: 1px solid var(--noah-theme-line, #8886); color: inherit; background: transparent; padding: 8px 14px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.timelineModels button:hover, .timelineModels button[aria-expanded=true] { border-color: #ee852d; background: #ee852d18; }

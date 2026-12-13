@@ -7,9 +7,9 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
@@ -175,7 +175,7 @@ void test('build home opens with the wish composer and examples, then returns to
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
-  await page.click('モデルを繋ぐ');
+  await page.click('このMac・MCPの設定');
   assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
   await page.click('モデル選択に戻る');
   assert.equal(page.find('a', 'モデルを繋ぐ').length, 0);
@@ -192,7 +192,7 @@ void test('connect inside the composer preserves the draft and selects cloud wit
   const { ui, page } = setup({ buildHome: true });
   await page.flush();
   await page.change(page.find('textarea')[0], '週報をまとめたい');
-  await page.click('モデルを繋ぐ');
+  await page.click('このMac・MCPの設定');
   assert.match(page.text(), /Mac版のNoahが必要/);
   await page.click('GPT-OSS 20B');
   assert.equal(page.find('textarea')[0].props.value, '週報をまとめたい');
@@ -214,7 +214,7 @@ void test('device preparation needs confirmation and a matching ready inventory 
     return { body: { ownerScope: scope, models: [{ ...model, state, prepared: state === 'ready' }] } };
   } });
   await page.flush();
-  await page.click('モデルを繋ぐ');
+  await page.click('このMac・MCPの設定');
   await page.click('Qwen 3 4B');
   assert.match(page.text(), /2.33 GiB/);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
@@ -239,7 +239,7 @@ void test('selecting an MCP generation tool only reads the chosen connection and
   }});
   await page.flush();
   await page.change(page.find('textarea')[0], 'テストの下書き');
-  await page.click('モデルを繋ぐ');
+  await page.click('このMac・MCPの設定');
   await page.click('Claude');
   await page.click('Claude bridge');
   await page.click('generate_text');
@@ -285,7 +285,7 @@ void test('manual model requires a versioned opt-in and local trial never submit
   }});
   await page.flush();
   await page.change(page.find('textarea')[0],'相談の下書き');
-  await page.click('モデルを繋ぐ');
+  await page.click('このMac・MCPの設定');
   await page.click('Huihui');
   assert.ok(NOAH_UNFILTERED_NOTICE.every(line=>page.text().includes(line)));
   assert.ok(page.find('button','ダウンロードして準備')[0].props.disabled);
@@ -301,4 +301,47 @@ void test('manual model requires a versioned opt-in and local trial never submit
   await page.click('Huihui');
   assert.match(page.text(),/ビルド用LLM · Huihui/);
   assert.equal(page.find('textarea').find(n=>n.props.id==='eve-question').props.value,'相談の下書き');
+});
+
+void test('timeline returns to the saved design, with only the selected model sent on explicit Build', async () => {
+  const { ui, page, storage } = setup({ buildHome: true });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '会議の担当者を決める');
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  await page.change(page.find('textarea')[0], '未送信のメモ');
+  await page.click('モデルを繋ぐ');
+  await page.flush();
+  const url = new URL(ui.visits.at(-1), 'https://noah.test');
+  assert.equal(url.pathname, '/noah');
+  assert.equal(url.searchParams.get('q'), 'LLM');
+  assert.equal(url.hash, '#timeline');
+  const token = url.searchParams.get('evePick');
+  const key = 'noah.eve.timeline-model';
+  assert.ok(token);
+  assert.ok(!ui.storage.get(key).includes('未送信'));
+  const saved = [...storage.values()];
+  assert.equal(JSON.parse(ui.storage.get(key)).design, saved[0].messages.at(-1).id);
+  const timeline = screen({ storage: Object.fromEntries(ui.storage), fetch: () => ({ body: { ownerScope: scope, connections: [] } }) });
+  const list = timeline.mount('components/noah-timeline-models.tsx', { token, items: [] });
+  await list.flush();
+  await list.click('GPT-OSS 120B');
+  const back = new URL(timeline.visits.at(-1), 'https://noah.test');
+  assert.equal(back.pathname, '/noah/engineering');
+  const restored = setup({ saved, search: back.search, session: Object.fromEntries(timeline.storage), buildHome: true });
+  await restored.page.flush();
+  assert.equal(restored.page.find('textarea')[0].props.value, '未送信のメモ');
+  assert.equal(restored.ui.storage.has(key), false);
+  assert.ok(restored.ui.calls.every(call => call.method === 'GET'));
+  await restored.page.click('この設計で自分用Agentを作る');
+  assert.equal(restored.ui.calls.find(call => call.url === '/api/noah/personal-agents').body.buildModel, '@cf/openai/gpt-oss-120b');
+});
+
+void test('timeline selection rejects another owner before inspecting MCP tools', async () => {
+  const saved = [local.newEveChat(scope)];
+  const visit = { token: 'test', owner: 'other', chat: saved[0].id, expires: Date.now()+60000, available: [], selection: { connectionId: 'one' } };
+  const { page, ui } = setup({ saved, search: '?eveChat='+visit.chat+'&eveSelection=test', session: { 'noah.eve.timeline-model': JSON.stringify(visit) } });
+  await page.flush();
+  assert.match(page.text(), /選んだモデルを確認できません/);
+  assert.ok(!ui.calls.some(call => call.url.includes('/connect')));
 });

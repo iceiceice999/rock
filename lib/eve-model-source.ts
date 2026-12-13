@@ -56,3 +56,19 @@ export function modelDirectory(fetcher: typeof fetch = fetch) {
   return load;
 }
 type DirectoryReply = { ownerScope: string; host?: string; tools?: NoahAskTool[]; connections?: ModelConnection[] };
+
+// One pending round trip per tab. No prompts, credentials or provider tool definitions.
+export type TimelineModel = { model: string } | { connectionId: string };
+export type TimelineVisit = {
+  token: string; owner: string; chat: string; design?: string; expires: number;
+  available: { id: string; label: string }[]; selection?: TimelineModel;
+};
+export const timelineVisitKey = 'noah.eve.timeline-model';
+export function timelineVisit(token: string | null, storage: Storage): TimelineVisit | undefined {
+  if (!token) return;
+  try {
+    const visit = JSON.parse(storage.getItem(timelineVisitKey) ?? 'null') as TimelineVisit | null;
+    if (visit?.token === token && visit.expires > Date.now() && Array.isArray(visit.available)
+        && /^[a-zA-Z0-9-]{8,64}$/.test(visit.chat) && visit.owner) return visit;
+  } catch { /* An expired or inaccessible visit cannot select a model. */ }
+}

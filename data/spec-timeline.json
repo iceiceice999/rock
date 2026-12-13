@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "LLMタイムラインからBuildへ戻る",
+      "detail": "モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveの「＋ モデルを繋ぐ」"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-98d53e"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",
