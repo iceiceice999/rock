@@ -2,7 +2,7 @@
   "schema": "rockstaros-web-third-party-license-audit/1",
   "evaluatedAt": "2026-10-01",
   "scope": "PACKAGE_LOCK_INVENTORY_NOT_RUNTIME_BUNDLE_OR_LEGAL_CLEARANCE",
-  "packageLockSha256": "92f0c61e42af0963be7e2824be7fdb27b5b3478bbb2e5c86d05e5e6ba9c446ac",
+  "packageLockSha256": "92924dc2cb551996904667a96462e8499900cb5aa9c29f8c74e6148a54eb5ffa",
   "packageEntries": 1057,
   "uniqueComponents": 1013,
   "missingLicenseMetadata": 0,

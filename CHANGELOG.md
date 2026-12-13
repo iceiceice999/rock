@@ -10,6 +10,7 @@
 - mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
+- 公開を止めていた `file:vendor/braces` の依存を外した。ルートの `package.json` の braces の override を npm の `3.0.3` に固定し、`package-lock.json` は braces の 3 か所だけ直した。fork（`vendor/braces/`）と回帰試験は残し、配線の試験 2 件を新しい形に合わせた（`tests/dependency-security.test.mjs`・`vendor/braces/ROCKSTAR-PATCH.md`）。本人の決定待ちで、main へ入れていない。公開もまだ（[PR #357](https://github.com/iceiceice999/rock/pull/357)）。
 - 作業票 220（範囲 A）の残りを済ませた（PR #354）: 「買い切り販売」の札をアキラ決済の時だけ「手数料 0%」、売り手の受取分を分け前レシートの受け取る額に、買った人のレシートで取り分 0 の時に「Noah へ 0 円のうち」と読める文を出さない、試験 3 つ・文書 3 つ（`components/sky-commerce.tsx`・`components/noah-akira-money.tsx`）。応援のお礼で、今日の上限に当たった人の行が先頭を占めても、後ろの人に渡るようにした（`lib/noah-support-store.ts` の `settle()`）
 
 ## 2026-12-13
