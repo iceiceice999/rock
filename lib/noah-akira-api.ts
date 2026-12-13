@@ -175,7 +175,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
-      payoutOpen: rules.payoutOpen,
+      payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
       // 画面の文に入れる数は、全部ここから読む（画面の file に数字を書かない。task 215 の手順 1）。
       limits: {
         capDefaultMinor: rules.capDefaultMinor, capMaxMinor: rules.capMaxMinor, thresholdMinor: rules.thresholdMinor,

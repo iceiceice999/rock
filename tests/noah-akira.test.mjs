@@ -9,7 +9,7 @@ import {
   akiraAccounts, akiraAmount, akiraMonth, akiraReference, akiraLabel, akiraMonthOf, akiraMonthStart,
   akiraAllocate, akiraPlanStatement, akiraSplit, akiraPayoutPlan, akiraBrokerFee, akiraBrokerFeeTiered, akiraCanCharge, akiraTestFee,
   akiraHoldMoves, akiraPaidMoves, akiraVoidMoves, akiraRefundMoves,
-  akiraPayoutHoldMoves, akiraPayoutPaidMoves, akiraPayoutFailedMoves, akiraReceipt,
+  akiraPayoutHoldMoves, akiraPayoutPaidMoves, akiraPayoutFailedMoves, akiraReceipt, akiraLineageShares,
 } from '../lib/noah-akira.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { teikibinMonthOf } from '../lib/noah-teikibin.ts';
@@ -18,9 +18,9 @@ function contract(file) {
   return readFileSync(new URL(`../docs/contracts/noah-akira-v1.${file}`, import.meta.url), 'utf8');
 }
 
-void test('decided rules match all 27 contract values and the marketplace policy', () => {
+void test('decided rules match all 30 contract values and the marketplace policy', () => {
   const { rules } = JSON.parse(contract('rules.json'));
-  assert.equal(Object.keys(rules).length, 27);
+  assert.equal(Object.keys(rules).length, 30);
   assert.deepEqual(AKIRA_DECIDED, rules);
   assert.equal(AKIRA_DECIDED.takeBps, SKY_MARKETPLACE_COMMISSION_BPS);
 });
@@ -363,4 +363,60 @@ void test('receipts show the requested numeric rows and keep participant IDs out
     { key: 'pspShare', amountMinor: 11 },
     { key: 'receive', amountMinor: 489 },
   ]);
+});
+
+// ---------------------------------------------------------------------------
+// task 278: 寄港日・実費を持つ人・16% の内訳・最低額なし
+// ---------------------------------------------------------------------------
+void test('new rules: defaults, closed values and validation', () => {
+  assert.equal(AKIRA_DECIDED.portDayOnly, true);
+  assert.equal(AKIRA_DECIDED.pspBearerZeroTake, 'creator');
+  assert.equal(AKIRA_DECIDED.brokerLineageShareBps, 5_000);
+  assert.equal(AKIRA_DECIDED.brokerFeeMinMinor, 0);
+  assert.equal(AKIRA_CLOSED.portDayOnly, true);
+  assert.equal(AKIRA_CLOSED.pspBearerZeroTake, 'company');
+  assert.equal(AKIRA_CLOSED.brokerLineageShareBps, 0);
+  assert.equal(parseAkiraRules('{"portDayOnly":false}').portDayOnly, false);
+  for (const bad of [{ portDayOnly: 'yes' }, { pspBearerZeroTake: 'payee' }, { brokerLineageShareBps: 10_001 }, { brokerLineageShareBps: -1 }]) {
+    assert.deepEqual(parseAkiraRules(JSON.stringify(bad)), { ...AKIRA_CLOSED, invalid: true }, JSON.stringify(bad));
+  }
+  assert.equal(akiraBrokerFeeTiered(1_000, AKIRA_DECIDED.brokerFeeTiers, AKIRA_DECIDED.brokerFeeMinMinor), 160);
+});
+
+void test('akiraLineageShares: the parts always add up to the fee', () => {
+  const sum = (r) => r.toOwners.reduce((total, row) => total + row.minor, 0) + r.tankMinor + r.companyMinor;
+  const none = akiraLineageShares({ feeMinor: 4_800, shareBps: 5_000, generations: [] });
+  assert.deepEqual(none, { toOwners: [], tankMinor: 2_400, companyMinor: 2_400 });
+  const one = akiraLineageShares({ feeMinor: 4_800, shareBps: 5_000, generations: [[{ ownerId: 'a', weight: 1 }]] });
+  assert.deepEqual(one, { toOwners: [{ ownerId: 'a', minor: 1_200 }], tankMinor: 1_200, companyMinor: 2_400 });
+  const five = akiraLineageShares({
+    feeMinor: 3_200, shareBps: 5_000,
+    generations: ['a', 'b', 'c', 'd', 'e'].map((ownerId) => [{ ownerId, weight: 1 }]),
+  });
+  assert.deepEqual(five.toOwners, [{ ownerId: 'a', minor: 800 }, { ownerId: 'b', minor: 400 }, { ownerId: 'c', minor: 200 }, { ownerId: 'd', minor: 100 }, { ownerId: 'e', minor: 50 }]);
+  assert.equal(five.tankMinor, 50);
+  assert.equal(five.companyMinor, 1_600);
+  // 6 代目より前は、タンクへ。
+  const six = akiraLineageShares({ feeMinor: 3_200, shareBps: 5_000, generations: Array.from({ length: 7 }, (_, i) => [{ ownerId: `g${i}`, weight: 1 }]) });
+  assert.equal(six.toOwners.length, 5);
+  // 同じ人が 2 つの代にいる時は、足し合わせる。同じ代の 2 人は、血の割合で分ける。
+  const twice = akiraLineageShares({
+    feeMinor: 3_200, shareBps: 5_000,
+    generations: [[{ ownerId: 'a', weight: 3 }, { ownerId: 'b', weight: 1 }], [{ ownerId: 'a', weight: 1 }]],
+  });
+  assert.deepEqual(twice.toOwners, [{ ownerId: 'a', minor: 600 + 400 }, { ownerId: 'b', minor: 200 }]);
+  assert.equal(twice.tankMinor, 1_600 - 1_200);
+  // 作者のいない代は、その代の分がタンクへ。端数も。
+  const gap = akiraLineageShares({ feeMinor: 1_001, shareBps: 5_000, generations: [[], [{ ownerId: 'x', weight: 1 }]] });
+  assert.deepEqual(gap, { toOwners: [{ ownerId: 'x', minor: 125 }], tankMinor: 500 - 125, companyMinor: 501 });
+  // 売り手本人が祖先でも、そのまま渡す。閉じた設定（0）では、全部が会社。
+  assert.deepEqual(akiraLineageShares({ feeMinor: 160, shareBps: 0, generations: [[{ ownerId: 'a', weight: 1 }]] }), { toOwners: [], tankMinor: 0, companyMinor: 160 });
+  for (const result of [none, one, five, six, twice, gap]) assert.ok(sum(result) > 0);
+  assert.equal(sum(none), 4_800); assert.equal(sum(one), 4_800); assert.equal(sum(five), 3_200); assert.equal(sum(six), 3_200);
+  assert.equal(sum(twice), 3_200); assert.equal(sum(gap), 1_001);
+  for (let fee = 0; fee < 400; fee += 7) {
+    const r = akiraLineageShares({ feeMinor: fee, shareBps: 5_000, generations: [[{ ownerId: 'a', weight: 0.7 }, { ownerId: 'b', weight: 0.3 }], [], [{ ownerId: 'c', weight: 1 }]] });
+    assert.equal(sum(r), fee);
+  }
+  assert.throws(() => akiraLineageShares({ feeMinor: 100, shareBps: 5_000, generations: [[{ ownerId: 'a', weight: 0 }]] }), RangeError);
 });

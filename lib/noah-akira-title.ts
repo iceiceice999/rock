@@ -5,7 +5,7 @@
  * - 口座の番号を受ける入力を作らない（R19）。相手の本人の ID を返さない。利回り・見込みを出さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraMonthOf } from './noah-akira.ts';
+import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageShares, akiraMonthOf } from './noah-akira.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
 import type { NoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { noahMarketRelatedParties } from './noah-market-related-parties.ts';
@@ -46,6 +46,12 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   sheet?: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null;
   /** 売り場の招待と公開・直売の同意を、成立直前にも関係者印で再確認する。 */
   partyReader?: NoahMarketPartyReader | null;
+  /**
+   * 売られた名義（agentRef）の、代ごとの遺伝子の作者と血の割合（[0] が 1 代前）。task 278 の 1.4。
+   * 今は、祖先の作者を名義の記録（agentRef）から引ける記録が無いので、本番の組み立て（lib/noah-akira-server.ts）は渡さない。
+   * 渡さない間、16% の内訳は「遺伝子の作者へ渡す分は全部タンク」と数えて、行の detail に記録するだけで、帳簿は動かさない。
+   */
+  lineage?: ((agentRef: string) => Promise<readonly (readonly { ownerId: string; weight: number }[])[]>) | null;
 }) {
   const { db } = deps;
   const rules = store.rules;
@@ -116,9 +122,17 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
       await store.tradeFeePaid(trade.id);
       return;
     }
+    // 16% の内訳（task 278 の 1.4）。祖先の作者につなぐ記録が無い間は、渡す分の全部をタンクと数えて、記録だけ残す（帳簿は動かさない）。
+    const shares = akiraLineageShares({
+      feeMinor: trade.fee_minor, shareBps: rules.brokerLineageShareBps, generations: deps.lineage ? await deps.lineage(trade.agent_ref) : [],
+    });
     const added = await store.addLine({
       ownerId: payer, kind: 'broker_fee', amountMinor: trade.fee_minor, reference: `broker:${trade.id}`, label: '名義の仲介の手数料',
-      month: akiraMonthOf(now()), instant: true, detail: { tradeId: trade.id },
+      month: akiraMonthOf(now()), instant: true,
+      detail: {
+        tradeId: trade.id,
+        lineage: { shareBps: rules.brokerLineageShareBps, tankMinor: shares.tankMinor, companyMinor: shares.companyMinor, ownersMinor: shares.toOwners.reduce((sum, row) => sum + row.minor, 0), booked: false },
+      },
     });
     if (!added.ok) throw new NoahAgentError('手数料の請求を作れませんでした。', 409);
     await run('UPDATE noah_akira_trades SET fee_line_id=?, updated_at=? WHERE id=? AND fee_line_id IS NULL', added.line.id, now(), trade.id);
