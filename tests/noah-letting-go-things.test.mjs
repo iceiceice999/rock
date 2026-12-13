@@ -90,3 +90,24 @@ void test('a 迷う room thing is decided by the person; a model that cannot see
   assert.equal((await things.look({ imageBase64: 'not base64!', client: model.client })).status, 'image-invalid');
   assert.equal((await things.answer({ thingId: 'thing-aaaaaaaaaaaaaaaaaaaa', answer: 'x', client: model.client })).status, 'unknown-thing');
 });
+
+void test('a room thing the person says is borrowed or kept for someone becomes 守る after the answer (277 J-2)', async (t) => {
+  const { state } = await fixture(t);
+  const model = seeing({ follow: { q1: 'no', q2: 'neither', q3: 'no', q5: 'yes', q8: 'discard' } });
+  const things = createThings({ dir: state, platform: 'linux', exec: thumbExec });
+  const looked = await things.look({ imageBase64: PHOTO, client: model.client });
+  const judged = await things.answer({ thingId: looked.thingId, answer: '友だちに借りた本です', client: model.client });
+  assert.equal(judged.status, 'protected');
+  assert.equal(judged.category, CATEGORIES.protect);
+  assert.equal(judged.reason, '持っている務めがある物（法律・契約・他の人の物）と読んだため、守ります。');
+  assert.match(model.asked[1].messages[1].content, /問い q1・q2・q3・q5・q8 に.*q5 を "yes" にします。/);
+  assert.deepEqual(model.asked[1].options.schema.required, ['q1', 'q2', 'q3', 'q5', 'q8']);
+  assert.equal((await things.decide({ thingId: looked.thingId, decision: 'let-go' })).status, 'protected');
+  assert.equal((await things.list()).things[0].category, CATEGORIES.protect, 'the note keeps it as 守る');
+});
+
+void test('the room-thing prompt really is about a photo of a thing (the replacements in SYSTEM_PROMPT did not silently miss)', () => {
+  assert.ok(!THING_PROMPT.includes('本人のパソコンにある 1 つのファイルについて'));
+  assert.ok(THING_PROMPT.includes('本人の部屋にある 1 つの物の写真について'));
+  assert.ok(THING_PROMPT.includes('画像は、部屋の物の写真です'));
+});

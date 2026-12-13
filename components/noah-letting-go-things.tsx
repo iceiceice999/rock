@@ -94,7 +94,7 @@ export function LettingGoThings({ call }: { call: Call }) {
     run(async () => {
       if (step.kind !== 'asked') return;
       const result = await call(TOOL_NAMES.thingAnswer, { thingId: step.thingId, answer });
-      if (result.status !== 'judged') throw new Error(result.message ?? '分けられませんでした。');
+      if (result.status !== 'judged' && result.status !== 'protected') throw new Error(result.message ?? '分けられませんでした。');
       setStep({ kind: 'judged', result });
       await loadList();
       setNotice('メモに残しました。');

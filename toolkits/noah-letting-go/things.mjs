@@ -47,9 +47,10 @@ const ANSWER_SCHEMA = Object.freeze({
     q1: { type: 'string', enum: ['yes', 'no', 'unknown'] },
     q2: { type: 'string', enum: ['lived', 'not-taken', 'neither', 'unknown'] },
     q3: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q5: { type: 'string', enum: ['yes', 'no', 'unknown'] },
     q8: { type: 'string', enum: ['keep', 'discard', 'unknown'] },
   },
-  required: ['q1', 'q2', 'q3', 'q8'],
+  required: ['q1', 'q2', 'q3', 'q5', 'q8'],
 });
 
 const LOOK_TEXT = `この写真の物について、次を書いてください。
@@ -152,7 +153,7 @@ export function createThings({ dir = stateDirectory(), platform = process.platfo
       { role: 'system', content: THING_PROMPT },
       {
         role: 'user',
-        content: `今のわたし:\n${profileText(card)}\n\n部屋の物:\nこれは何か: ${asked.what}\n写っていた手がかり: ${asked.seen || '（なし）'}\n本人の答え: ${said || '（答えなし）'}\n\n問い q1・q2・q3・q8 に、決まった値だけで答えてください。`,
+        content: `今のわたし:\n${profileText(card)}\n\n部屋の物:\nこれは何か: ${asked.what}\n写っていた手がかり: ${asked.seen || '（なし）'}\n本人の答え: ${said || '（答えなし）'}\n\n問い q1・q2・q3・q5・q8 に、決まった値だけで答えてください。本人の答えから、他の人の物・借りた物・預かり物と分かる時は、q5 を "yes" にします。`,
       },
     ];
     let answers = null;
@@ -164,12 +165,14 @@ export function createThings({ dir = stateDirectory(), platform = process.platfo
       }
     }
     if (!answers) return { status: 'model-failed', writes: 'none', message: '判定の AI が答えを返しませんでした。もう一度答えてください。' };
-    const full = { ...answers, q4: asked.q4, q5: 'no', q6: 'unknown', what: asked.what };
+    // The person's answer can show it is someone else's (borrowed, kept for someone): then it is 守る (277 J-2).
+    const full = { ...answers, q4: asked.q4, q5: answers.q5, q6: 'unknown', what: asked.what };
     const split = classify({ answers: full, readable: true });
     const row = { thingId, at: now().toISOString(), what: asked.what, category: split.category, basis: split.basis, reason: '', answer: said, done: null };
     row.reason = reasonFor(row);
     pending.delete(thingId);
     await keep(row, asked.thumb);
+    if (row.category === CATEGORIES.protect) return { status: 'protected', writes: 'note', thingId, what: row.what, category: row.category, reason: row.reason };
     return { status: 'judged', writes: 'note', thingId, what: row.what, category: row.category, reason: row.reason, question: row.category === CATEGORIES.unsure ? questionFor({ basis: row.basis, answers: full }) : '' };
   }
 
