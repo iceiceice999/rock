@@ -13,7 +13,7 @@ import {
 } from '../lib/noah-support.ts';
 
 const POOL_SQL = readFileSync(new URL('../drizzle/0067_noah_compute_pool.sql', import.meta.url), 'utf8');
-const SUPPORT_SQL = readFileSync(new URL('../drizzle/0083_noah_supports.sql', import.meta.url), 'utf8');
+const SUPPORT_SQL = readFileSync(new URL('../drizzle/0086_noah_supports.sql', import.meta.url), 'utf8');
 const POOL = readPoolConfig({ NOAH_COMPUTE_POOL: 'on' });
 const AGENT = 'tool-agent-1';
 const CREATOR = 'creator-1';

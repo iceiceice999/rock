@@ -13,6 +13,7 @@ import type { AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_LINE_KINDS, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
+import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
 import { createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
@@ -112,6 +113,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, refund: collect ? (lineId, actor) => collect.refund(lineId, actor) : undefined,
     sheet: marketConfigured() ? (agentRef) => (marketSheet ? marketSheet(agentRef) : Promise.resolve(null)) : null,
     partyReader,
+    // 遺伝子の作者を、親と子を結ぶ表から引く（task 290）。表がまだ無い DB では、祖先がいない（全部タンク）と読む。
+    lineage: noahLineageCreators(deps.db),
   });
   const market = createNoahTitleMarket(store, title, {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,

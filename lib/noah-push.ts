@@ -192,12 +192,18 @@ export function createNoahPush(deps: {
   return {
     devices,
     notices,
+    /** 続けて任せる Agent の知らせ（lib/noah-standing-server.ts）。中身は空の通知を鳴らすだけ。閉じている時は何もしないで false。 */
+    async notifyOwner(owner: string, source: string): Promise<boolean> {
+      if (!enabled) return false;
+      await send(owner, source);
+      return true;
+    },
     async tick() {
       if (!enabled) return { processed: 0 };
       // Scan durable terminal work records. A crash between completion and this scan does not lose an event.
       const candidates = await deps.db
         .prepare(
-          "SELECT w.user_id,w.id,CASE WHEN json_extract(w.payload,'$.noahAutomation.kind')='schedule' THEN w.id || ':' || w.revision ELSE w.id END AS source FROM work_jobs w WHERE w.updated_at>=? AND (json_extract(w.payload,'$.noahRemote.state') IN ('returned','failed','cancelled','unknown') OR (json_extract(w.payload,'$.noahAutomation.kind')='schedule' AND json_extract(w.payload,'$.noahAutomation.value.state')='attention')) AND EXISTS(SELECT 1 FROM work_jobs d WHERE d.user_id=w.user_id AND json_extract(d.payload,'$.noahAutomation.kind')='push' AND json_extract(d.payload,'$.noahAutomation.value.state')='enabled' AND strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(d.payload,'$.noahAutomation.value.since')/1000.0,'unixepoch')<=w.updated_at) AND NOT EXISTS(SELECT 1 FROM work_jobs n WHERE n.user_id=w.user_id AND json_extract(n.payload,'$.noahAutomation.kind')='notice' AND json_extract(n.payload,'$.noahAutomation.value.source')=(CASE WHEN json_extract(w.payload,'$.noahAutomation.kind')='schedule' THEN w.id || ':' || w.revision ELSE w.id END) AND json_extract(n.payload,'$.noahAutomation.value.done')=1) ORDER BY w.updated_at ASC,w.id LIMIT 30",
+          "SELECT w.user_id,w.id,CASE WHEN json_extract(w.payload,'$.noahAutomation.kind')='schedule' THEN w.id || ':' || w.revision ELSE w.id END AS source FROM work_jobs w WHERE w.updated_at>=? AND json_extract(w.payload,'$.noahRemote.cloud.standing') IS NULL AND (json_extract(w.payload,'$.noahRemote.state') IN ('returned','failed','cancelled','unknown') OR (json_extract(w.payload,'$.noahAutomation.kind')='schedule' AND json_extract(w.payload,'$.noahAutomation.value.state')='attention')) AND EXISTS(SELECT 1 FROM work_jobs d WHERE d.user_id=w.user_id AND json_extract(d.payload,'$.noahAutomation.kind')='push' AND json_extract(d.payload,'$.noahAutomation.value.state')='enabled' AND strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(d.payload,'$.noahAutomation.value.since')/1000.0,'unixepoch')<=w.updated_at) AND NOT EXISTS(SELECT 1 FROM work_jobs n WHERE n.user_id=w.user_id AND json_extract(n.payload,'$.noahAutomation.kind')='notice' AND json_extract(n.payload,'$.noahAutomation.value.source')=(CASE WHEN json_extract(w.payload,'$.noahAutomation.kind')='schedule' THEN w.id || ':' || w.revision ELSE w.id END) AND json_extract(n.payload,'$.noahAutomation.value.done')=1) ORDER BY w.updated_at ASC,w.id LIMIT 30",
         )
         .bind(new Date(now() - 7 * 86400000).toISOString())
         .all<{ user_id: string; id: string; source: string }>();
