@@ -20,7 +20,7 @@ export const SECRETS = ['山田太郎', '東京都千代田区1-1', '1234567', '
 export const PROPOSAL_TEXT = ('はじめまして。CSVの整形と検査をお受けします。制作にはAIを使い、納品前に当社の担当者が内容を確認します。' +
   '重複の削除、文字コードの統一、列の並べ替えを行い、変更内容の一覧と検査結果を添えて納品します。').repeat(2);
 export const proposal = (posting = 'coconala_100', extra = {}) => ({ source: 'coconala-requests', posting, offer: 'csv-cleanup', priceYen: 5000, dueOn: '2026-12-20', text: PROPOSAL_TEXT, ...extra });
-export const use = (hand, args) => `use: ${hand} || ${JSON.stringify(args)}`;
+export const handLine = (hand, args) => `use: ${hand} || ${JSON.stringify(args)}`;
 export const reply = (...lines) => ['今日の分です。', '@@noah', ...lines].join('\n');
 
 export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify } = {}) {

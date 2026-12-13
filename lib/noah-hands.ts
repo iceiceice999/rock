@@ -200,7 +200,7 @@ export type HandMandate = {
 export function registrationFieldLevel(profileField: string | undefined): HandLevel {
   if (!profileField) return 'none';
   if (profileField === 'identityDocument' || profileField === 'identityExpiry') return 'document';
-  if (/^bank/u.test(profileField)) return 'payout';
+  if (profileField.startsWith('bank')) return 'payout';
   return 'contact';
 }
 export function maxLevel(levels: readonly HandLevel[]): HandLevel {

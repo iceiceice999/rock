@@ -5,7 +5,7 @@
  * 委任状の段: 持つ手・どの段の本人情報まで・相手・1 日の数・月の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-standing.module.css';
@@ -30,12 +30,15 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   const [picked, setPicked] = useState<string[] | null>(null), [level, setLevel] = useState<Level>('contact');
   const [sends, setSends] = useState<number | null>(null), [signups, setSignups] = useState<number | null>(null), [months, setMonths] = useState<number | null>(null);
   const [mode, setMode] = useState<'auto' | 'confirm'>('auto'), [agreed, setAgreed] = useState(false);
-  const endpoint = '/api/noah/hands?' + new URLSearchParams({ agentId: personalAgentId });
+  // 委任状が生きているかは、読んだ時刻で見る（描く時に時計を読まない）。
+  const [readAt, setReadAt] = useState(0);
+  const endpoint = useMemo(() => '/api/noah/hands?' + new URLSearchParams({ agentId: personalAgentId }), [personalAgentId]);
 
   const read = useCallback(async () => {
     try {
       const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
-      const body = await response.json().catch(() => null);
+      const body = await response.json().catch(() => null) as { open?: unknown } | null;
+      setReadAt(Date.now());
       setView(response.ok && body?.open === true ? body as HandsView : null);
     } catch { /* 読めない時は何も出さない */ }
   }, [endpoint]);
@@ -49,17 +52,17 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope }, body: JSON.stringify(body),
       });
-      const next = await response.json().catch(() => null);
+      const next = await response.json().catch(() => null) as { error?: unknown } | null;
       if (!response.ok) { setError(typeof next?.error === 'string' ? next.error : '保存できませんでした。'); return false; }
-      setView(next as HandsView);
+      setReadAt(Date.now());
+      setView(next as unknown as HandsView);
       return true;
     } catch { setError('保存できませんでした。'); return false; } finally { setPending(false); }
   }
 
   const hands = view?.agentHands ?? [];
   if (!view || !hands.length) return null;
-  const now = Date.now();
-  const live = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.expiresAt > now);
+  const live = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.expiresAt > readAt);
   const label = (name: string) => t(view.ledger.find(h => h.name === name)?.label ?? name);
   const chosen = picked ?? hands;
   const L = view.limits;
