@@ -213,6 +213,8 @@ const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
 const dayNum = (d) => Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
 const r1 = (n) => Math.round(n * 10) / 10;
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** 12px の字で書いた時の、おおよその幅（全角 12・半角 7）。 */
+const labelWidth = (t) => [...t].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x2000 ? 7 : 12), 0);
 
 export function renderSvg(points) {
   const by = groupByArea(points);
@@ -241,7 +243,9 @@ export function renderSvg(points) {
   rows.forEach((a, i) => {
     const list = by.get(a.id);
     const cy = TOP + i * ROW + ROW / 2;
-    o.push(`<text x="${LABEL}" y="${cy + 4}" text-anchor="end" fill="#878787">${xmlEsc(a.label.length > 17 ? a.label.slice(0, 16) + "…" : a.label)}</text>`);
+    // 名前は切らない。幅 240 に入らない長い名前だけ、字の幅を縮めて入れる。
+    const fit = labelWidth(a.label) > 240 ? ' textLength="240" lengthAdjust="spacingAndGlyphs"' : "";
+    o.push(`<text x="${LABEL}" y="${cy + 4}" text-anchor="end" fill="#878787"${fit}>${xmlEsc(a.label)}</text>`);
     const ds = list.map((p) => p.date).sort(byText);
     o.push(`<line x1="${x(ds[0])}" y1="${cy}" x2="${x(ds[ds.length - 1])}" y2="${cy}" stroke="#878787" stroke-width="1"/>`);
     const byDay = new Map();
