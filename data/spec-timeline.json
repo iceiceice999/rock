@@ -262,8 +262,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 Claude の決め（売り場への道。本人の確認待ち）。"
       },
-      "status": "docs",
-      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "status": "code",
+      "evidence": "lib/noah-business.ts",
       "id": "2026-12-14-earn-67bee3"
     },
     {
