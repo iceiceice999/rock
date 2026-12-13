@@ -297,3 +297,16 @@ void test('tiger replay admission is capped per owner and bypasses spent monthly
   assert.equal((await awarded.json()).granted, 744);
   assert.deepEqual(await (await admit(owner)).json(), { granted: 0, earned: 744, cap: 744 });
 });
+
+void test('character grants (egg and puzzle duplicates) share the tiger monthly cap and never pay one run twice', async t => {
+  t.mock.method(Date, 'now', () => Date.UTC(2026, 11, 5, 3));
+  const ctx = context(), env = { NOAH_CLOUD_MODE: 'free' };
+  const budget = new NoahCloudBudget(ctx, env);
+  const grant = (run, coins) => budget.fetch(request({ action: 'character-grant', owner, run, coins })).then(response => response.json());
+  assert.equal((await grant('egg:a', 20)).granted, 480, 'one coin is 24 neurons (1% of the 2400 daily window)');
+  assert.equal((await grant('egg:a', 20)).granted, 0, 'the same draw is paid once');
+  assert.equal((await grant('puzzle:1:2026-12-05', 1)).granted, 24);
+  const capped = await grant('egg:b', 20);
+  assert.equal(capped.granted, 744 - 504, 'the December cap of the tiger game (24 x 31) still holds');
+  assert.equal((await grant('egg:c', 20)).granted, 0);
+});

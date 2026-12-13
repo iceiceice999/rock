@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <circle cx="256" cy="256" r="235" fill="#141414"/>
+  <circle cx="256" cy="256" r="218" fill="none" stroke="#fff" stroke-width="3"/>
+  <g fill="#fff" stroke="#141414" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The climbing tail sits behind the seated silhouette. -->
+    <path d="M311 294c32 47 96 47 119 5 20-37 8-67-17-80-15-8-20-21-17-39-18 15-21 42 6 58 20 12 19 40 3 54-20 18-53 12-78-25z"/>
+    <path d="M161 271c-5 42-30 65-59 68-7 24 20 51 61 42l36-7h113l37 7c41 9 68-18 61-42-29-3-54-26-59-68l-34-45H195z"/>
+    <path d="M186 318c-12 13-19 32-18 50 1 23 20 38 57 38 17 0 31-8 31-22 0 14 14 22 31 22 37 0 56-15 57-38 1-18-6-37-18-50"/>
+    <circle cx="165" cy="165" r="41"/>
+    <circle cx="347" cy="165" r="41"/>
+    <path d="M256 122c55 0 108 31 112 80l3 23c5 53-46 87-115 93-69-6-120-40-115-93l3-23c4-49 57-80 112-80z"/>
+  </g>
+  <g fill="#141414">
+    <path d="M142 192c12 0 22 5 38 20l-36-3zm-3 38c13-1 25 4 41 18l-36-1zm9 33c14-1 25 3 41 13l-29 3z"/>
+    <path d="M370 192c-12 0-22 5-38 20l36-3zm3 38c-13-1-25 4-41 18l36-1zm-9 33c-14-1-25 3-41 13l29 3z"/>
+    <path d="M114 339l32-21-12 26zm284-1-32-21 12 27zm-219 11c9-3 21 0 35 7l-36 8zm154 0c-9-3-21 0-35 7l36 8zm73-106 13 8-14 9zm-5 36 18-8-3 15zm-42 12 15 3-9 13z"/>
+    <path d="M238 244q18-8 36 0l-10 10q-8 8-16 0z"/>
+  </g>
+  <path d="M240 164h32m-36 14h40m-45 14h50" fill="none" stroke="#141414" stroke-width="7" stroke-linecap="round"/>
+  <path d="M228 268q13 16 28 1 15 15 28-1m-28-14v15" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#f47b20" stroke="#141414" stroke-width="4">
+    <path d="M185 213q21-6 42 13-24 11-42-13z"/>
+    <path d="M327 213q-21-6-42 13 24 11 42-13z"/>
+  </g>
+</svg>

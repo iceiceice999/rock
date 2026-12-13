@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 327,
+    "tableCount": 333,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 250,
+    "tableCount": 256,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -110,6 +110,8 @@
       "noah_board_follows",
       "noah_board_pins",
       "noah_boards",
+      "noah_character_items",
+      "noah_character_worn",
       "noah_compute_chain_payloads",
       "noah_compute_delegation_fences",
       "noah_compute_devices",
@@ -132,6 +134,9 @@
       "noah_discovery_versions",
       "noah_draft_objects",
       "noah_draft_storage_scans",
+      "noah_egg_draws",
+      "noah_egg_pity",
+      "noah_egg_tickets",
       "noah_feed_preferences",
       "noah_first_earning_runs",
       "noah_first_earnings",
@@ -156,6 +161,7 @@
       "noah_point_markets",
       "noah_point_orders",
       "noah_probe_hosts",
+      "noah_puzzle_progress",
       "noah_recommendation_settings",
       "noah_result_contributions",
       "noah_reward_scenarios",
@@ -277,8 +283,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 63,
-    "latestMigration": "0082_noah_standing.sql",
+    "migrationCount": 64,
+    "latestMigration": "0083_noah_standing.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -377,6 +383,8 @@
           "noah_board_follows",
           "noah_board_pins",
           "noah_boards",
+          "noah_character_items",
+          "noah_character_worn",
           "noah_compute_chain_payloads",
           "noah_compute_delegation_fences",
           "noah_compute_devices",
@@ -399,6 +407,9 @@
           "noah_discovery_versions",
           "noah_draft_objects",
           "noah_draft_storage_scans",
+          "noah_egg_draws",
+          "noah_egg_pity",
+          "noah_egg_tickets",
           "noah_feed_preferences",
           "noah_first_earning_runs",
           "noah_first_earnings",
@@ -423,6 +434,7 @@
           "noah_point_markets",
           "noah_point_orders",
           "noah_probe_hosts",
+          "noah_puzzle_progress",
           "noah_recommendation_settings",
           "noah_result_contributions",
           "noah_reward_scenarios",
@@ -516,7 +528,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 173
+        "tableCount": 179
       },
       {
         "id": "marketplace",
@@ -679,6 +691,8 @@
         "noah_board_follows",
         "noah_board_pins",
         "noah_boards",
+        "noah_character_items",
+        "noah_character_worn",
         "noah_compute_chain_payloads",
         "noah_compute_delegation_fences",
         "noah_compute_devices",
@@ -701,6 +715,9 @@
         "noah_discovery_versions",
         "noah_draft_objects",
         "noah_draft_storage_scans",
+        "noah_egg_draws",
+        "noah_egg_pity",
+        "noah_egg_tickets",
         "noah_feed_preferences",
         "noah_first_earning_runs",
         "noah_first_earnings",
@@ -725,6 +742,7 @@
         "noah_point_markets",
         "noah_point_orders",
         "noah_probe_hosts",
+        "noah_puzzle_progress",
         "noah_recommendation_settings",
         "noah_result_contributions",
         "noah_reward_scenarios",
@@ -840,8 +858,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0082_noah_standing.sql",
-      "tableCount": 250,
+      "expectedAppliedThrough": "0083_noah_standing.sql",
+      "tableCount": 256,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

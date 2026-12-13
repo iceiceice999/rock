@@ -158,7 +158,7 @@ void test('設定が閉じている時: GET は { open: false }、POST は 404�
 
 void test('開いている時: 本人の入口と合図がつながる', async (t) => {
   const w = await cloudWorld(t);
-  w.f.sql.exec(readFileSync(new URL('../drizzle/0082_noah_standing.sql', import.meta.url), 'utf8'));
+  w.f.sql.exec(readFileSync(new URL('../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8'));
   const { noahStandingService } = await load({ env: { NOAH_STANDING: 'on', NOAH_STANDING_KEY: 'ef'.repeat(32) }, cloud: w.base });
   const service = noahStandingService();
   const got = await (await service.handle(new Request('https://avoado.si/api/noah/standing'))).json();

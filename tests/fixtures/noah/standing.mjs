@@ -20,7 +20,7 @@ export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
 export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now = NOW, notify } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
-  const ddl = readFileSync(new URL('../../../drizzle/0082_noah_standing.sql', import.meta.url), 'utf8');
+  const ddl = readFileSync(new URL('../../../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8');
   sql.exec(ddl); sql.exec(ddl); // IF NOT EXISTS なので、2 回当てても壊れない。
   let clock = now;
   const { db, writes } = d1(sql);

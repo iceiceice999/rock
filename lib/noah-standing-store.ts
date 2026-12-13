@@ -1,5 +1,5 @@
 /**
- * 続けて任せる Agent の保存（作業票 290・仕様書 2 章）。表は drizzle/0082_noah_standing.sql。
+ * 続けて任せる Agent の保存（作業票 290・仕様書 2 章）。表は drizzle/0083_noah_standing.sql。
  * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は 503 setup-required を返す。例外を外に出さない。
  * 本人の文は *_cipher（暗号）のまま出し入れする。ここでは開かない（本体と入口が開く）。
  * 数は lib/noah-standing-contract.ts の NOAH_STANDING_LIMITS から渡される（ここに数を書かない）。
