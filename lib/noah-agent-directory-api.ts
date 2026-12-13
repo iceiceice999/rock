@@ -1,5 +1,5 @@
 import { AKIRA_DEMO_PACKAGE } from './sky-akira-demo.ts';
-import { noahAssignedPinVideoLabels, noahAssignedPinVideos } from './noah-assigned-pin-videos.ts';
+import { noahHasMovingCover } from './noah-pin-video.ts';
 import { noahDirectoryRecommendationScores, rankNoahDirectory } from './noah-directory-ranking.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import { NOAH_COLLECTION_SOURCES } from './noah-collection.ts';
@@ -73,23 +73,19 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       // 検索した時と、おすすめ順で絞った時は、小さな Agent を前に。出た順で絞っていない時は、後ろ（今の並びのまま）。ホームの既定は、下の先頭の列が決める。
       const ranked = !instants.length ? rankedOthers
         : q.trim() || (order === 'hot' && !homeDefault) ? [...instants, ...rankedOthers] : [...rankedOthers, ...instants];
+      // ホームの既定の一覧（画面は、ホームの既定の時、1 頁目も続きの頁も homeVideos=1 を送る。components/noah-pin-home.tsx の prioritizeVideos）。
       const homeRequest = params.get('homeVideos') === '1' && homeDefault;
-      // 「動画を前に」は、日本語の時はしない（先頭は data/noah-home-front.json が決める。カードに homeVideo の印も付けない）。
-      // 日本語以外の時と言葉の指定が無い時は、すぐ試せる（oneTap）カードで、割り当ての表に home: false と書いていない物だけ（仕様書 251 の 1.3・1.4）。
-      const showHomeVideos = homeRequest && !ja;
-      const homeVideos = new Set<string>();
-      if (showHomeVideos) for (const { card } of ranked) {
-        const id = card.feedbackId ?? card.id;
-        if (card.oneTap && card.pinVideo && !card.marketplace?.cover && noahAssignedPinVideos.get(id)?.url === card.pinVideo.url
-          && noahAssignedPinVideoLabels.get(id)?.home !== false) homeVideos.add(id);
-      }
-      const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
       const front = ja && homeDefault ? noahHomeFrontOrder(ranked, entry => entry.card.feedbackId ?? entry.card.id, entry => Boolean(entry.instant)) : ranked;
+      // 動く表紙（動画・GIF）のカードを、全部、一番上に集める（2026-12-13 の本人決定。仕様書 251 の 1.3・1.4 の「日本語ではしない」「oneTap だけ」「home: false は出さない」を置き換えた）。
+      // どの言葉でも、本人の有無を問わない。動くカードどうしと、ほかのカードどうしは、今の並び（日本語は先頭の列、ほかはおすすめの順）のまま。
+      // 前に出したカードには homeVideo の印を付ける（スマホで 1 枚ずつ見る時の並び〔components/noah-pin-home.tsx〕も、動くカードから始める）。
+      const homeVideos = new Set(homeRequest ? front.filter(({ card }) => noahHasMovingCover(card)).map(({ card }) => card.feedbackId ?? card.id) : []);
+      const isHomeVideo = ({ card }: DirectoryEntry) => homeVideos.has(card.feedbackId ?? card.id);
       const home = homeVideos.size ? [...front.filter(isHomeVideo), ...front.filter(entry => !isHomeVideo(entry))] : front;
       const all = homeRequest ? [...home.filter(isAkiraDemo), ...home.filter(entry => !isAkiraDemo(entry))] : home;
       // A changed ranking or account must never silently skip an unseen card.
       // 言葉を変えた時も続きの頁をずらさない（仕様書 251 の 1.1）。言葉の指定が無い時は、今と同じ印（配る途中の続きの頁を切らない）。
-      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,showHomeVideos,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
+      const fingerprintOf=(who:string|null)=>sha256Hex(JSON.stringify([who,source,q,topic,order,homeRequest,...(params.has('lang')?[lang]:[]),all.map(e=>e.card.feedbackId??e.card.id)]));
       const fingerprint=await fingerprintOf(owner);
       const [position,previous]=cursor.split('.');
       // 保存先ができる前に、登録なしで読んだ 1 頁目の印で、保存先ができた本人が続きを読む時（2.4 の (1)）: 今の本人の一覧と同じ並びを、
