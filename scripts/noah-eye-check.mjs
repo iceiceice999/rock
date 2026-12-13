@@ -235,7 +235,7 @@ async function compareLive() {
       const hrefs = await page.evaluate(sel => [...new Set([...document.querySelectorAll(`${sel} a[href]`)].map(a => a.getAttribute('href')).filter(h => /^\/noah\/(?:agents\/|ready\/agent|discover\/agent)/.test(h)))].slice(0, 3), CARD);
       await inject();
       const card = page.locator(CARD).nth(1); await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-      const box = await card.boundingBox(); mobile ? await page.touchscreen.tap(box.x + 30, box.y + 50) : await page.mouse.click(box.x + 30, box.y + 50); await page.waitForTimeout(600);
+      const box = await card.boundingBox(); if (mobile) await page.touchscreen.tap(box.x + 30, box.y + 50); else await page.mouse.click(box.x + 30, box.y + 50); await page.waitForTimeout(600);
       check('liveCardBar', (await page.evaluate(`${SH}.querySelector('#mk').textContent`)) === 'カード');
       results.details = [];
       for (const href of hrefs) {
@@ -245,7 +245,7 @@ async function compareLive() {
         await inject();
         const on = await measure();
         const title = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 }; });
-        if (title) { mobile ? await page.touchscreen.tap(title.x, title.y) : await page.mouse.click(title.x, title.y); await page.waitForTimeout(500); }
+        if (title) { if (mobile) await page.touchscreen.tap(title.x, title.y); else await page.mouse.click(title.x, title.y); await page.waitForTimeout(500); }
         const kind = title ? await page.evaluate(`${SH}.querySelector('#cmd').hidden ? null : ${SH}.querySelector('#mk').textContent`) : null;
         if (outDir) await page.screenshot({ path: join(outDir, `eye-live-${name}-${results.details.length}.png`) });
         results.details.push({ href: href.slice(0, 60), off, on, kind });
