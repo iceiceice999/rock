@@ -163,6 +163,28 @@ async function render(message = ''): Promise<void> {
     await render('全部消しました。');
   })());
 
+  const device = el('button', { id: 'cardputer', type: 'button', class: 'switch', role: 'switch',
+    'aria-checked': String(!!settings.cardputer) }, settings.cardputer ? '端末確認 ON' : '端末確認 OFF');
+  device.addEventListener('click', () => void (async () => {
+    const enable = !settings.cardputer;
+    if (enable && !await chrome.permissions.request({ permissions: ['nativeMessaging'] })) {
+      status.textContent = 'Macとの接続が許可されませんでした。';
+      return;
+    }
+    await setSettings({ cardputer: enable });
+    await render(enable ? '端末確認を有効にしました。対象ページを再読み込みしてください。' : '端末確認をオフにしました。');
+  })());
+  const review = new Set(settings.reviewFields ?? []);
+  const checks = (Object.keys(AUTOFILL_FIELDS) as AutofillKey[]).filter(key => autofillTier(key) === 'basic').map(key => {
+    const checkbox = el('input', { type:'checkbox', value:key });
+    checkbox.checked = review.has(key);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) review.add(key);
+      else review.delete(key);
+      void setSettings({ reviewFields: [...review] });
+    });
+    return el('label', {class:'review-item'}, checkbox, AUTOFILL_FIELDS[key].label);
+  });
   const agentSwitch = createAgentSwitch(settings);
   agentSwitch.button.hidden = !settings.consented;
   app.replaceChildren(
@@ -174,6 +196,12 @@ async function render(message = ''): Promise<void> {
       el('p', { class: 'muted' }, '更新を適用したあと、Nöahの設定を開き直してください。'),
       reloadExtension,
     ] : []),
+    el('section', {class:'card', id:'device-review'},
+      el('h2', {class:'flush'}, 'マイコンで入力を確認'),
+      el('p', {}, '銀行口座・旅券・本人確認欄は必ず確認します。送信先と項目を見て、Enterで今回だけ入力、Bで却下。45秒後は入力しません。'),
+      device,
+      el('p', {class:'muted'}, 'Macの接続プログラムと登録Agentが必要です。自動入力をオンにすると、対応するフォームで確認を始めます。入力後はサイトが値を読めます。送信や書類提出は行いません。'),
+      el('details', {}, el('summary', {}, 'ほかに確認する項目'), ...checks)),
     el('h2', {}, '相棒の登録情報を使う'),
     el('p', { class: 'muted' }, '相棒が覚えた氏名・住所・電話番号・メールを、外部サイトの欄に入れられます。サイトで「Noah で入れる」を押して内容を確認し、送信してください。'),
     el('p', {}, el('a', { href: 'https://avoado.si/aries?from=companion', target: '_blank', rel: 'noopener noreferrer' }, 'Noahで相棒を開く')),

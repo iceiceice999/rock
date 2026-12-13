@@ -10,6 +10,8 @@ import time
 import uuid
 import sys
 from display import send_image
+import approvals
+from speech import outcome, speak
 import wave
 
 from serial import Serial, SerialException
@@ -54,34 +56,41 @@ def generate(request, previous, folder):
             raster(image)
             os.link(image, folder / name)
         print("Saved", name, flush=True)
-        return folder / name
+        return folder / name, outcome(kind, request, content)
     with (folder / name).open("x") as out:
         out.write(content)
         out.flush()
         os.fsync(out.fileno())
     print("Saved", name, flush=True)
-    return content if kind == "code" else previous
+    return (content if kind == "code" else previous), outcome(kind, request, content)
 
 
-def session(port, pool):
+def session(port, pool, server=None):
     pcm = pending = task = None
     previous = ""
     last_ping = ready = 0
+    busy = False
     while True:
         now = time.monotonic()
         if now - last_ping > 1:
             port.write(b"EVE PING\n")
             last_ping = now
+        if server and not task and pcm is None and not pending and not busy:
+            approvals.poll(server, port, now-ready < 4)
         if task and task.done():
             try:
                 if pending:
-                    result = task.result()
+                    result, spoken = task.result()
                     if isinstance(result, Path):
                         send_image(port, result)
                     else:
                         previous = result
                         port.write(b"EVE SAVED\n")
                     pending = None
+                    try:
+                        speak(port, spoken)
+                    except (OSError, ValueError, subprocess.SubprocessError):
+                        print("Speech unavailable, result retained", flush=True)
                 else:
                     pending = task.result()
                     port.write(("EVE ASK "+pending+"\n").encode())
@@ -97,6 +106,9 @@ def session(port, pool):
             if not ready:
                 print(line.decode("ascii", "replace"), flush=True)
             ready = now
+            busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
+            if line.split()[5:6] == [b"0"] and not task:
+                pending = None
         elif line == b"EVE START" and now-ready < 4 and not task:
             pcm, pending = bytearray(), None
             print("Recording", flush=True)
@@ -134,7 +146,8 @@ def main():
                         port.dtr = port.rts = False
                         port.port = device
                         port.open()
-                        session(port, pool)
+                        with approvals.listen() as server:
+                            session(port, pool, server)
                 except (OSError, SerialException):
                     pass
             time.sleep(1)

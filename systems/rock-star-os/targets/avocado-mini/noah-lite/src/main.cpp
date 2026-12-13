@@ -10,6 +10,7 @@ static OfflineClock timing;
 static bool healthy;
 static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED", "FAILED"};
 
+static void pollSensor();
 #include "panel.h"
 
 static void pollSensor() {
@@ -63,6 +64,7 @@ static void respond(char *line) {
 }
 
 void setup() {
+    Serial.setRxBufferSize(4096);
     Serial.begin(115200);
     healthy = storage.restore(job);
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
