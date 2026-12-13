@@ -135,7 +135,7 @@
 <circle cx="857.6" cy="222" r="4.5" fill="none" stroke="#878787" stroke-width="1.5"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-06: 1 点</title></circle>
 <circle cx="881.2" cy="222" r="8.2" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-11: 12 点</title></circle>
 <circle cx="885.9" cy="222" r="4.5" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-12: 1 点</title></circle>
-<circle cx="890.6" cy="222" r="5.6" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-13: 3 点</title></circle>
+<circle cx="890.6" cy="222" r="5.6" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-13: 3 点</title></circle>
 <text x="250" y="254" text-anchor="end" fill="#878787">お金（決済・払い出し・定期便）</text>
 <line x1="382.4" y1="250" x2="890.6" y2="250" stroke="#878787" stroke-width="1"/>
 <circle cx="382.4" cy="250" r="4.5" fill="#B3B3B3"><title>お金（決済・払い出し・定期便） 2026-08-27: 1 点</title></circle>
