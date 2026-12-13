@@ -119,7 +119,7 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
         }}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>{t('シルバ')}</span>
       </button>
-      <Link href="/os/eve" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" aria-label={t('Eve を開く')}>
+      <Link href="/noah/engineering" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" aria-label={t('Eve を開く')}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>Eve</span>
       </Link>
     </div>

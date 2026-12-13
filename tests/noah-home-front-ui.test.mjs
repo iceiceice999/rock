@@ -129,7 +129,11 @@ void test('LLMタブから一覧を開き、すべてに戻るとLLM検索を解
   await page.flush();
   assert.equal(page.find('button','LLM')[0].props['aria-pressed'], true);
   assert.equal(page.find('button','すべて')[0].props['aria-pressed'], false);
-  assert.ok(page.text().indexOf('すべて') < page.text().indexOf('Buildに使うLLM'));
+  assert.doesNotMatch(page.text(), /Buildに使うLLM|タイムラインの候補/);
+  assert.equal(page.find('button','LLM')[0].props.popoverTarget, 'noah-llm-choices');
+  assert.equal(page.find('button', plainCard.name).length, 1);
+  await page.click(plainCard.name);
+  assert.equal(page.find('dialog').length, 1);
   assert.equal(discover(ui)[0].get('q'), 'LLM');
   await page.click('すべて');
   assert.equal(ui.visits.at(-1), '/noah?evePick=example#timeline');

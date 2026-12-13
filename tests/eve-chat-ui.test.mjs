@@ -323,7 +323,7 @@ void test('timeline returns to the saved design, with only the selected model se
   const saved = [...storage.values()];
   assert.equal(JSON.parse(ui.storage.get(key)).design, saved[0].messages.at(-1).id);
   const timeline = screen({ storage: Object.fromEntries(ui.storage), fetch: () => ({ body: { ownerScope: scope, connections: [] } }) });
-  const list = timeline.mount('components/noah-timeline-models.tsx', { token, items: [] });
+  const list = timeline.mount('components/noah-timeline-models.tsx', { token, onClose() {} });
   await list.flush();
   await list.click('GPT-OSS 120B');
   const back = new URL(timeline.visits.at(-1), 'https://noah.test');
