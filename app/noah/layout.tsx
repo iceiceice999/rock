@@ -6,6 +6,9 @@ import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
 import NoahBrowserAccess from '@/components/noah-browser-access';
 import { NoahShelfOpenProvider } from '@/components/noah-shelf-open';
 import { noahShelfOpenToPublic } from '@/lib/noah-shelf-server';
+import { NoahEraProvider } from '@/components/noah-era';
+import { noahEraFirstPaintScript } from '@/lib/noah-era';
+import { noahEraSplitOpen } from '@/lib/noah-era-server';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
 export const viewport: Viewport = { themeColor: '#080808' };
 export const metadata: Metadata = { metadataBase: new URL(NOAH_PUBLIC_ORIGIN), title: 'Noah — Agentストア', description: 'Agentを見つけ、仕事を任せ、成果を受け取る。あなたとAgentの仕事をNoahひとつで。', applicationName: 'Noah', appleWebApp: { capable: true, title: 'Noah' }, icons: { icon: { url: '/brand/noah-icon-v2.png', type: 'image/png' }, apple: '/brand/noah-icon-v2.png' } };
@@ -18,4 +21,6 @@ const NOAH_FIRST_PAINT_STYLE = 'html,body{background:#080808;color-scheme:dark}'
 const NOAH_APPEARANCE_STORAGE_KEY = 'noah-detail-theme';
 const NOAH_FIRST_PAINT_SCRIPT = `try{if(localStorage.getItem(${JSON.stringify(NOAH_APPEARANCE_STORAGE_KEY)})==='light')document.documentElement.dataset.noahAppearance='light'}catch(e){}`;
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
-export default function Layout({children}:{children:React.ReactNode}) {return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></>;}
+// 画面の時代（作業票 280）。切り替え NOAH_ERA_SPLIT が開いている時だけ、有料でない人は昭和の画面。有料かは lib/noah-plan.ts の読み方（NOAH_PLAN_SOURCE）が決まるまで読めないので、読めない間は無料として扱う（作業票 280 の 2.1）。
+const NOAH_ERA_PAID = false;
+export default function Layout({children}:{children:React.ReactNode}) {const eraSplit = noahEraSplitOpen(); return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: noahEraFirstPaintScript(eraSplit && !NOAH_ERA_PAID) }} /><NoahEraProvider splitOpen={eraSplit} paid={NOAH_ERA_PAID}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraProvider></>;}

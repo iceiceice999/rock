@@ -80,12 +80,14 @@ function PinLoopVideo({ video, onError }: { video: NoahPinVideo; onError: () => 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
     let pending = false;
+    // 昭和の画面（作業票 280）では、動画を自動で再生しない（動きを減らす設定の時と同じに、最初の絵だけ）。
+    const still = () => reduced.matches || !!element.closest('[data-era="showa"]');
     const sync = () => {
-      if (visible && !reduced.matches && !element.getAttribute('src')) element.src = video.url;
-      if (!visible || document.hidden || reduced.matches) {
+      if (visible && !still() && !element.getAttribute('src')) element.src = video.url;
+      if (!visible || document.hidden || still()) {
         element.pause();
         // Release decoded video buffers as cards leave the feed viewport.
-        if ((!visible || reduced.matches) && element.getAttribute('src')) {
+        if ((!visible || still()) && element.getAttribute('src')) {
           element.removeAttribute('src'); element.load();
         }
       } else if (!pending) {
