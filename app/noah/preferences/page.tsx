@@ -12,6 +12,7 @@ import { RockstarDeviceAuthorization } from '@/components/rockstar-device-author
 import NoahRegistrationBrowser from '@/components/noah-registration-browser';
 import { NoahProfileRegistrationSettings } from '@/components/noah-profile';
 import NoahAppearanceSetting from '@/components/noah-appearance';
+import { NoahMascotMotionSetting } from '@/components/noah-home-mascots';
 import { NoahHapticsSetting } from '@/components/noah-interaction';
 import { NoahAdultSetting } from '@/components/noah-adult';
 import { NoahLanguageSetting, useNoahLocale } from '@/components/noah-locale';
@@ -38,6 +39,7 @@ export default function NoahPreferences() {
     <NoahManagementPage groupId="connections" view={view} embedded>{panels[view]}</NoahManagementPage>
     <NoahLanguageSetting />
     <NoahAppearanceSetting />
+    <NoahMascotMotionSetting />
     <NoahHapticsSetting />
     <NoahAdultSetting />
     <NoahPushSettings />
