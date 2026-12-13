@@ -103,3 +103,12 @@ void test('297: only NOAH_MARKET_PHASE=2 opens phase 2; phase 1 lets holders sel
   assert.equal(noahMarketOrderAllowed(2, 5), true);
   assert.equal(NOAH_MARKET_PHASE_ERROR, 'market-phase');
 });
+
+void test('297: before the browser has loaded a language table, the detail facts (道具・人・相手のサーバー) are returned as they are instead of recursing forever', async () => {
+  const { noahTranslateWith } = await import('../lib/noah-i18n-core.ts');
+  for (const text of ['相手のサーバー（mcp.example）', '道具 3 個', '41 人が利用', '最後に確かめた日 12/12']) {
+    assert.equal(noahTranslateWith({}, 'en', text), text);
+    assert.equal(noahTranslateWith({}, 'ar', text), text);
+  }
+  assert.equal(noahTranslateWith({ '相手のサーバー（{host}）': 'Provider server ({host})' }, 'en', '相手のサーバー（mcp.example）'), 'Provider server (mcp.example)');
+});
