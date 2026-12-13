@@ -207,8 +207,8 @@
       "area": "brand",
       "title": "名前: Pass・Cabin・Ark・寄港日",
       "detail": "「自由にブランドイメージに沿って考えてつけちゃって」。方舟に乗る券・船室・船・港でそろえた。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-pass.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。名前）"
@@ -221,8 +221,8 @@
       "area": "brand",
       "title": "無料の画面は昭和のパソコン、eSIM の画面は 2027",
       "detail": "「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。",
-      "status": "docs",
-      "evidence": "codex/tasks/280-noah-era-screens.md",
+      "status": "code",
+      "evidence": "lib/noah-era.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。無料と eSIM）"
@@ -249,8 +249,8 @@
       "area": "character",
       "title": "キャラクターは、たまご（ガチャ）と毎日のパズルで手に入れる",
       "detail": "「九個のパズルピースに直して毎日ログインするたびにパズルピースが引かれて（ダブりは超微量のトークンに変わる）九枚揃うとそのキャラクターが使える」",
-      "status": "docs",
-      "evidence": "codex/tasks/281-noah-egg-and-puzzle.md",
+      "status": "code",
+      "evidence": "lib/noah-egg.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。キャラクターの手に入れ方）"
@@ -263,8 +263,8 @@
       "area": "character",
       "title": "Noah のトラは白虎。20 の絵柄を Codex が作る",
       "detail": "「うん白虎、デザイン考えてからcodexで作って２０案バカかっこいいやつ色々絵柄」。5 つの印を全部の絵柄で守る。",
-      "status": "docs",
-      "evidence": "codex/tasks/282-byakko-20-styles.md",
+      "status": "code",
+      "evidence": "design/noah-mascot/README.md",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。白虎と Eve）"
@@ -361,8 +361,8 @@
       "area": "money",
       "title": "寄港日: お金の出し入れは月に 1 回、満月の日だけ",
       "detail": "「月１だけ現金で入金したり出金できる日があって毎月その日にちが変わる」。小さい応援もこの日にまとめる。",
-      "status": "docs",
-      "evidence": "codex/tasks/278-money-rules-port-day.md",
+      "status": "code",
+      "evidence": "lib/noah-port-day.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。寄港日）"
@@ -389,8 +389,8 @@
       "area": "money",
       "title": "決済の実費は、取り分 0% の売上なら受け取る側が持つ",
       "detail": "「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。",
-      "status": "docs",
-      "evidence": "codex/tasks/278-money-rules-port-day.md",
+      "status": "code",
+      "evidence": "lib/noah-akira-config.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。決済の実費）"
@@ -403,8 +403,8 @@
       "area": "noah-connect",
       "title": "接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass",
       "detail": "「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。",
-      "status": "docs",
-      "evidence": "codex/tasks/279-noah-pass.md",
+      "status": "code",
+      "evidence": "lib/noah-pass.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。無料と eSIM）"
@@ -417,8 +417,8 @@
       "area": "ops",
       "title": "決定の記録は 1 行に 1 つの話題。決定 1 つを 1 つの点にする",
       "detail": "「原因解明と2度とそういうことが起こらないようにして」。年表を README の一番下に出す。質問の前に年表を読む。",
-      "status": "docs",
-      "evidence": "codex/tasks/277-spec-timeline.md",
+      "status": "code",
+      "evidence": "scripts/spec-timeline.mjs",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。記録の作り方）"
@@ -535,7 +535,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 記録の補い（会話だけに残っていて"
       },
-      "id": "2026-12-12-ops-90e28a"
+      "id": "2026-12-12-ops-90e28a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-11",
@@ -563,7 +566,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（17:08・17:59・18:17。17:59 "
       },
-      "id": "2026-12-11-money-2ffc28"
+      "id": "2026-12-11-money-2ffc28",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-11",
@@ -829,7 +835,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人の答え（03:41。[モデルの棚の設計書](../no"
       },
-      "id": "2026-12-11-ops-bfc2d0"
+      "id": "2026-12-11-ops-bfc2d0",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-11",
@@ -843,7 +852,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人の答え（03:41。[モデルの棚の設計書](../no"
       },
-      "id": "2026-12-11-ops-f1b748"
+      "id": "2026-12-11-ops-f1b748",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-11",
@@ -1235,7 +1247,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（02:31）。「全部最適なことをやって」。12-"
       },
-      "id": "2026-12-11-ops-a882b3"
+      "id": "2026-12-11-ops-a882b3",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-11",
@@ -1445,7 +1460,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 記録の補い（会話だけに残っていて"
       },
-      "id": "2026-12-08-brand-71158e"
+      "id": "2026-12-08-brand-71158e",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-08",
@@ -1473,7 +1491,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-08 本人決定（task 194、Eveがどんな端末にもつながる"
       },
-      "id": "2026-12-08-eve-e69b45"
+      "id": "2026-12-08-eve-e69b45",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-08",
@@ -1515,7 +1536,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-08 本人依頼（「端末音声や検索履歴から最もその人が欲しているも"
       },
-      "id": "2026-12-08-noah-find-622ddb"
+      "id": "2026-12-08-noah-find-622ddb",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-06",
@@ -1585,7 +1609,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-06 本人指示（00:12）。アキラ決済の 14 の問いと Cl"
       },
-      "id": "2026-12-06-money-d04b50"
+      "id": "2026-12-06-money-d04b50",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-06",
@@ -1753,7 +1780,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示（21:02）。①iPhone のアプリは、計算の"
       },
-      "id": "2026-12-05-compute-a5aeb2"
+      "id": "2026-12-05-compute-a5aeb2",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2061,7 +2091,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Noahのプロフィールにココナラを作品として載せ"
       },
-      "id": "2026-12-05-earn-27f529"
+      "id": "2026-12-05-earn-27f529",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2131,7 +2164,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。NoahのEveの相談は「Eve」から開き、Ag"
       },
-      "id": "2026-12-05-eve-0cb8f5"
+      "id": "2026-12-05-eve-0cb8f5",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2145,7 +2181,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Eveで自分用Agentを作るときは、相談で決め"
       },
-      "id": "2026-12-05-eve-1794db"
+      "id": "2026-12-05-eve-1794db",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2159,7 +2198,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Eveのビルド入口はトラ、中央の音声・文章入力、"
       },
-      "id": "2026-12-05-eve-3aa7dd"
+      "id": "2026-12-05-eve-3aa7dd",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2187,7 +2229,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。スマホでEveに困りごとを伝え、本人用のAgen"
       },
-      "id": "2026-12-05-eve-9fc564"
+      "id": "2026-12-05-eve-9fc564",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2201,7 +2246,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Noahホームから接続したLLMをEveのAge"
       },
-      "id": "2026-12-05-eve-b3abfc"
+      "id": "2026-12-05-eve-b3abfc",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2215,7 +2263,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Noah の右上メニューの「Eve」からトラと入"
       },
-      "id": "2026-12-05-eve-c800c9"
+      "id": "2026-12-05-eve-c800c9",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2299,7 +2350,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。300円Agentのテスト購入には、Stripe"
       },
-      "id": "2026-12-05-money-c7a960"
+      "id": "2026-12-05-money-c7a960",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2313,7 +2367,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。右上から「Agent管理」を外し、制作・相談は「"
       },
-      "id": "2026-12-05-noah-connect-17a0e3"
+      "id": "2026-12-05-noah-connect-17a0e3",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2677,7 +2734,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 Noahのココナラ・出典整理・記事の無料版メーカーは通常の"
       },
-      "id": "2026-12-05-noah-find-3cb98b"
+      "id": "2026-12-05-noah-find-3cb98b",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2789,7 +2849,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。NoahのタイムラインはPinterestの「p"
       },
-      "id": "2026-12-05-noah-find-95d6c6"
+      "id": "2026-12-05-noah-find-95d6c6",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2803,7 +2866,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-05 本人指示。Harvest Gateで、ダークウェブを含む出"
       },
-      "id": "2026-12-05-noah-find-b87ed4"
+      "id": "2026-12-05-noah-find-b87ed4",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-05",
@@ -2901,7 +2967,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-04 本人指示（Codexチャット 2026-11-28 23:"
       },
-      "id": "2026-12-04-safety-8866b3"
+      "id": "2026-12-04-safety-8866b3",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-04",
@@ -3027,7 +3096,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-04 03:29 本人「このチャットで話したこと全部考えて実装ま"
       },
-      "id": "2026-12-04-earn-f85f4c"
+      "id": "2026-12-04-earn-f85f4c",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-04",
@@ -3209,7 +3281,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-04 既定案（指示書160の4.14、本人の確認待ち。本人の言葉"
       },
-      "id": "2026-12-04-esim-46784c"
+      "id": "2026-12-04-esim-46784c",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-04",
@@ -3461,7 +3536,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-04 個人用Spiderは公開元のリリースと調査報告も読み、各A"
       },
-      "id": "2026-12-04-safety-ae8e59"
+      "id": "2026-12-04-safety-ae8e59",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-04",
@@ -3573,7 +3651,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-02 本人指示。個人用Spiderは公開Tor情報源と地下活動の"
       },
-      "id": "2026-12-02-safety-94080d"
+      "id": "2026-12-02-safety-94080d",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-12-01",
@@ -3727,7 +3808,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-30 本人指示。Noahのココナラ詳細はEnzo’sと同じ順で用"
       },
-      "id": "2026-11-30-noah-detail-1585c2"
+      "id": "2026-11-30-noah-detail-1585c2",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-30",
@@ -3951,7 +4035,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-29 本人指示。ココナラ・出典整理・記事の無料版メーカーをNoa"
       },
-      "id": "2026-11-29-earn-ba326a"
+      "id": "2026-11-29-earn-ba326a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-29",
@@ -3993,7 +4080,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-29 Noahタイムラインから開くココナラの詳細は、Agentと"
       },
-      "id": "2026-11-29-noah-detail-2fabb7"
+      "id": "2026-11-29-noah-detail-2fabb7",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-29",
@@ -4049,7 +4139,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-29 Noah公開時の構成: Cloudflare無料枠のcro"
       },
-      "id": "2026-11-29-ops-59e070"
+      "id": "2026-11-29-ops-59e070",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-29",
@@ -4539,7 +4632,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-27 本人確定: Eveの開発相談はクラウドで計算し、会話履歴は"
       },
-      "id": "2026-11-27-eve-39f9c0"
+      "id": "2026-11-27-eve-39f9c0",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-27",
@@ -4903,7 +4999,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-26 本人回答。ココナラ等の受注型の仕組みを利用者に提供する。無"
       },
-      "id": "2026-11-26-earn-b66a64"
+      "id": "2026-11-26-earn-b66a64",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-26",
@@ -5407,7 +5506,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-25 会話（登録と広げ方）。個人情報は「欲しい。けど、その個人情"
       },
-      "id": "2026-11-25-esim-b252bc"
+      "id": "2026-11-25-esim-b252bc",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-25",
@@ -5869,7 +5971,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-24 本人指示。AgentエンジニアリングはEveでAgentを"
       },
-      "id": "2026-11-24-eve-2bd382"
+      "id": "2026-11-24-eve-2bd382",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-24",
@@ -5897,7 +6002,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-24 実装方針。ストアのEveは設計相談をNoahの無料クラウド"
       },
-      "id": "2026-11-24-eve-413315"
+      "id": "2026-11-24-eve-413315",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-24",
@@ -5939,7 +6047,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-24 本人指示。AgentエンジニアリングはEveでAgentを"
       },
-      "id": "2026-11-24-eve-77528e"
+      "id": "2026-11-24-eve-77528e",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-24",
@@ -5953,7 +6064,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-24 本人指示。NoahストアからAgentエンジニアリングを開"
       },
-      "id": "2026-11-24-eve-85ce22"
+      "id": "2026-11-24-eve-85ce22",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-24",
@@ -6163,7 +6277,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-24 本人「クラウドのシステム作って」「100人とかいったら黒字"
       },
-      "id": "2026-11-24-token-6957eb"
+      "id": "2026-11-24-token-6957eb",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-23",
@@ -6359,7 +6476,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人指示（19:36）「なんかこういう便利機能をさ私がツイ"
       },
-      "id": "2026-11-22-noah-find-473a8b"
+      "id": "2026-11-22-noah-find-473a8b",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -6527,7 +6647,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人指示。Noahからココナラの返信・応募・正式な納品を実"
       },
-      "id": "2026-11-22-earn-5b63e1"
+      "id": "2026-11-22-earn-5b63e1",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -6611,7 +6734,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 NoahでDaisukeのココナラAgentを選び、本人M"
       },
-      "id": "2026-11-22-earn-91629a"
+      "id": "2026-11-22-earn-91629a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -6877,7 +7003,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人訂正: Browser Use Cloudは参考に留め"
       },
-      "id": "2026-11-22-noah-connect-32cac1"
+      "id": "2026-11-22-noah-connect-32cac1",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -6919,7 +7048,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人追加指示: Macが停止していてもクラウドでAgent"
       },
-      "id": "2026-11-22-noah-connect-6e125e"
+      "id": "2026-11-22-noah-connect-6e125e",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -7143,7 +7275,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22: 本人の指示「x アルゴリズム取り入れたい」「見かけはピン"
       },
-      "id": "2026-11-22-noah-find-02fd37"
+      "id": "2026-11-22-noah-find-02fd37",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -7157,7 +7292,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22: 本人指示「評価元から引っ張ってきて」により、取得済みのG"
       },
-      "id": "2026-11-22-noah-find-27d83a"
+      "id": "2026-11-22-noah-find-27d83a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -7199,7 +7337,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人指示「Noahでエージェント常に集めるシステム作って欲"
       },
-      "id": "2026-11-22-noah-find-792c8c"
+      "id": "2026-11-22-noah-find-792c8c",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -7311,7 +7452,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-22 本人指示: 「agentを集めるシステムを作成して」。追加"
       },
-      "id": "2026-11-22-noah-find-c18a02"
+      "id": "2026-11-22-noah-find-c18a02",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-22",
@@ -7941,7 +8085,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-20 本人の方向性確認: 「miiが主でミニマムから始めるのがn"
       },
-      "id": "2026-11-20-device-2d1d55"
+      "id": "2026-11-20-device-2d1d55",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-11-20",
@@ -7955,7 +8102,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-20 | 課金 | 提案（本人確認待ち）：有料の Agent は"
       },
-      "id": "2026-11-20-money-c5657a"
+      "id": "2026-11-20-money-c5657a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-20",
@@ -8445,7 +8595,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-18 | Eve-Sky-Noa | 本人指示：「完全自動化する"
       },
-      "id": "2026-11-18-earn-72a33d"
+      "id": "2026-11-18-earn-72a33d",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-18",
@@ -8487,7 +8640,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-18 | Eve-Sky-Noa | 提案（同日の本人指示で不採"
       },
-      "id": "2026-11-18-earn-d03b0a"
+      "id": "2026-11-18-earn-d03b0a",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-18",
@@ -8501,7 +8657,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-18 | Eve-Sky-Noa | 本人：Daisuke134"
       },
-      "id": "2026-11-18-earn-d6ac67"
+      "id": "2026-11-18-earn-d6ac67",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-11-18",
@@ -9173,7 +9332,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-10-26 | 開発運用 | 動画生成はHiggsfieldのKlin"
       },
-      "id": "2026-10-26-ops-c7e5ab"
+      "id": "2026-10-26-ops-c7e5ab",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-10-16",
@@ -9495,7 +9657,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-10-10 | Eve-Sky-Noa | エージェントの「コードの公"
       },
-      "id": "2026-10-10-money-a98652"
+      "id": "2026-10-10-money-a98652",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-10-10",
@@ -9537,7 +9702,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-10-10 | Eve-Sky-Noa | エージェントタイムライン："
       },
-      "id": "2026-10-10-noah-find-936302"
+      "id": "2026-10-10-noah-find-936302",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-10-10",
@@ -9957,7 +10125,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-22 | 課金 | 3万人限定で配る（3万人以上に配らない）。決"
       },
-      "id": "2026-09-22-money-6b5e4d"
+      "id": "2026-09-22-money-6b5e4d",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-22",
@@ -9971,7 +10142,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-22 | Eve-Sky-Noa | 「スカイ」：開発者が入れら"
       },
-      "id": "2026-09-22-noah-connect-fc039c"
+      "id": "2026-09-22-noah-connect-fc039c",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-22",
@@ -10223,7 +10397,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-15 | Eve-Sky-Noa | アボカド＝Telegram"
       },
-      "id": "2026-09-15-device-bd147a"
+      "id": "2026-09-15-device-bd147a",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-09-15",
@@ -10279,7 +10456,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-15 | Eve-Sky-Noa | 器：iPhoneでも使える"
       },
-      "id": "2026-09-15-noah-connect-515596"
+      "id": "2026-09-15-noah-connect-515596",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-09-15",
@@ -10671,7 +10851,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-14 | 課金 | 自動化ツールのサブスク「8.88」（8.88"
       },
-      "id": "2026-09-14-token-62fb54"
+      "id": "2026-09-14-token-62fb54",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-09-13",
@@ -10993,7 +11176,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-09 | 開発運用 | 全自動Notion。設計書をいじったら通"
       },
-      "id": "2026-09-09-ops-486db0"
+      "id": "2026-09-09-ops-486db0",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-08",
@@ -11077,7 +11263,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-08 | 課金 | Stripe・Binance・ビットコイン・"
       },
-      "id": "2026-09-08-money-b854ef"
+      "id": "2026-09-08-money-b854ef",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-08",
@@ -11147,7 +11336,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-04 | その他 | グラセフ（GTA）に入れられるツールの開発"
       },
-      "id": "2026-09-04-earn-652586"
+      "id": "2026-09-04-earn-652586",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-04",
@@ -11161,7 +11353,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-04 | Eve-Sky-Noa | アボカド（アイアンマン）："
       },
-      "id": "2026-09-04-external-ec93cc"
+      "id": "2026-09-04-external-ec93cc",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-09-04",
@@ -11189,7 +11384,11 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-04 | 開発運用 | BotのAPIリンクは同時進行で作る。秘"
       },
-      "id": "2026-09-04-ops-cac102"
+      "id": "2026-09-04-ops-cac102",
+      "also": [
+        "external",
+        "chat"
+      ]
     },
     {
       "date": "2026-09-04",
@@ -11231,7 +11430,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-03 | 課金 | 決済：Stripeのグラフでひとめでわかる管"
       },
-      "id": "2026-09-03-money-2c26e7"
+      "id": "2026-09-03-money-2c26e7",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-03",
@@ -11301,7 +11503,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-02 | Eve-Sky-Noa | 今入れる機能：ココナラとア"
       },
-      "id": "2026-09-02-earn-eb4b13"
+      "id": "2026-09-02-earn-eb4b13",
+      "also": [
+        "external"
+      ]
     },
     {
       "date": "2026-09-02",
@@ -11315,7 +11520,11 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-02 | Eve-Sky-Noa | DORA OS（ドラえもん"
       },
-      "id": "2026-09-02-noah-connect-a429d9"
+      "id": "2026-09-02-noah-connect-a429d9",
+      "also": [
+        "external",
+        "chat"
+      ]
     },
     {
       "date": "2026-09-02",
@@ -11371,7 +11580,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-09-02 | 開発運用 | 運用：週1アラームで内容確認。朝進捗確認"
       },
-      "id": "2026-09-02-ops-b9ef0f"
+      "id": "2026-09-02-ops-b9ef0f",
+      "also": [
+        "chat"
+      ]
     },
     {
       "date": "2026-09-02",

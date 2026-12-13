@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-◐ 2026-12-13 18:54　**寄港日: お金の出し入れは月に 1 回、満月の日だけ**　— 「月１だけ現金で入金したり出金できる日があって毎月その日にちが変わる」。小さい応援もこの日にまとめる。　〔設計書だけ: `codex/tasks/278-money-rules-port-day.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L33)<br>
+● 2026-12-13 18:54　**寄港日: お金の出し入れは月に 1 回、満月の日だけ**　— 「月１だけ現金で入金したり出金できる日があって毎月その日にちが変わる」。小さい応援もこの日にまとめる。　〔コードあり: `lib/noah-port-day.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L33)<br>
 │<br>
 ◐ 2026-12-13 18:54　**こどもも最初から Ark に入れる（18 歳までは年輪を記録）**　— 「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L43)<br>
 │<br>
-◐ 2026-12-13 18:54　**決済の実費は、取り分 0% の売上なら受け取る側が持つ**　— 「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。　〔設計書だけ: `codex/tasks/278-money-rules-port-day.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L35)<br>
+● 2026-12-13 18:54　**決済の実費は、取り分 0% の売上なら受け取る側が持つ**　— 「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。　〔コードあり: `lib/noah-akira-config.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L35)<br>
 │<br>
 ◐ 2026-12-11 18:17　**代金は会社が預かり月1回払い出す。Stripeは使わず、最初の国は米国**　— 日をずらして払い出す。決済の会社は未定。応援のお礼はトークン。　〔設計書だけ: `docs/noah/agent-market-go-live-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
 │<br>

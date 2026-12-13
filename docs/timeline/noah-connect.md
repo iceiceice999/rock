@@ -20,7 +20,7 @@
 │<br>
 ● 2026-12-13 20:03　**続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる**　— Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。　〔コードあり: `lib/noah-standing-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
 │<br>
-◐ 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔設計書だけ: `codex/tasks/279-noah-pass.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
+● 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
 │<br>
 ◐ 2026-12-11 04:43　**使っている画面の上で不便をその場でAgentにする設計を戻す**　— 12-08 の設計が main に無かったので戻した。作業票 270・271。　〔設計書だけ: `docs/services/noah-agent-in-place.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
 │<br>
