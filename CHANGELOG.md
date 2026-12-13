@@ -1,5 +1,7 @@
 ## 2026-12-13
 
+- NoahのAgent詳細に、個人指標の作成、日別の重ね表示、時間差を指定する相関分析を追加（515caa645b6、公開前）。
+
 - Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
 
 - たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。

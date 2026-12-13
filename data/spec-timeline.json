@@ -359,6 +359,20 @@
       "date": "2026-12-13",
       "time": null,
       "area": "noah-detail",
+      "title": "Agent詳細で個人指標と相関を表示",
+      "detail": "日別の市場データと自分の分野の数値を重ね、重みと時間差を選ぶ。",
+      "status": "code",
+      "evidence": "components/noah-market-analysis.tsx",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示。Agent詳細で自分の指標を作り相関を調べる"
+      },
+      "id": "2026-12-13-noah-detail-39289c"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-detail",
       "title": "掲載中のAgent詳細を予測市場の詳細ページの並びにする",
       "detail": "「フロントのエージェントディティールを…の仕様と全く同じにしたい」。掲載していないAgentの詳細は変えない。task 276・PR #323。",
       "status": "code",
