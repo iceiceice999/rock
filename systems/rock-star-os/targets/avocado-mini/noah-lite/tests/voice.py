@@ -6,6 +6,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import eve
 
 
+spoken = []
+eve.speak = lambda port, text: spoken.append(text)
+
+
 class Pool:
     def __init__(self):
         self.calls = []
@@ -13,7 +17,7 @@ class Pool:
     def submit(self, fn, *args):
         self.calls.append((fn, args))
         result = Future()
-        result.set_result("カウンター" if fn == eve.transcribe else "<html></html>")
+        result.set_result("カウンター" if fn == eve.transcribe else ("<html></html>", "完了"))
         return result
 
 
@@ -50,3 +54,5 @@ def exercise(last):
 
 exercise(b"EVE CANCEL")
 exercise(b"EVE BUILD")
+
+assert spoken == ["完了"]

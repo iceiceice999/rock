@@ -1,5 +1,9 @@
 ## 2026-12-14
 - 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。
+- miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
+- Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
+- NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
+- Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。
 - mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
 - mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
 - mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
