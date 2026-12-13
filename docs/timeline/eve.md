@@ -2,134 +2,136 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 61
+[年表の入口](README.md)　点 62
 
 ## 2026-12
 
-● 2026-12-14　**LLMタイムラインからBuildへ戻る**　— モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。　〔コードあり: `components/noah-timeline-models.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
+● 2026-12-14　**タイムラインのLLMタブへ直接移動**　— すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。　〔コードあり: `components/noah-pin-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
 │<br>
-◐ 2026-12-13 18:54　**Eve のキャラクター: 朱色の糸であやとりをして Agent を組む人**　— 「あとeveのキャラ考えて」。11-25 の「金と銀の間ぐらいの髪色で、女の子」を土台にした Claude の案。　〔設計書だけ: `docs/noah/byakko-and-eve-character-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L61)<br>
+● 2026-12-14　**LLMタイムラインからBuildへ戻る**　— モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。　〔コードあり: `components/noah-timeline-models.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
 │<br>
-● 2026-12-13　**入力欄の「＋」からビルド用LLMを選ぶ**　— 選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
+◐ 2026-12-13 18:54　**Eve のキャラクター: 朱色の糸であやとりをして Agent を組む人**　— 「あとeveのキャラ考えて」。11-25 の「金と銀の間ぐらいの髪色で、女の子」を土台にした Claude の案。　〔設計書だけ: `docs/noah/byakko-and-eve-character-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
 │<br>
-● 2026-12-13　**自分用Agentのビルドにビルド用LLMの例題選定をつなぐ**　— 「開発して」。自分用Agentの通常ビルドに、12月8日に決めたビルド用LLMの例題による選定をつなぐ。　〔コードあり: `lib/eve-build-example.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L69)<br>
+● 2026-12-13　**入力欄の「＋」からビルド用LLMを選ぶ**　— 選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L73)<br>
 │<br>
-◐ 2026-12-11 04:02　**棚の台帳は月ごと1ファイル。自分用Agentの値段等は検収の仕組みまで動かない**　— 棚の30日の数は検収の結果がある件だけ。task 249（Opus）。　〔設計書だけ: `docs/noah/model-shelf-wiring-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L86)<br>
+● 2026-12-13　**自分用Agentのビルドにビルド用LLMの例題選定をつなぐ**　— 「開発して」。自分用Agentの通常ビルドに、12月8日に決めたビルド用LLMの例題による選定をつなぐ。　〔コードあり: `lib/eve-build-example.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
 │<br>
-● 2026-12-11 04:02　**モデルの棚を、Agentが依頼のたびに使う「つなげるLLM」へつなぐ**　— 設定 EVE\_SHELF\_SELECT は既定で閉。「例題に通った」は10問全部。掲載の契約は入金の記録の番号が要る。ビルド用LLMは変えない。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L86)<br>
+◐ 2026-12-11 04:02　**棚の台帳は月ごと1ファイル。自分用Agentの値段等は検収の仕組みまで動かない**　— 棚の30日の数は検収の結果がある件だけ。task 249（Opus）。　〔設計書だけ: `docs/noah/model-shelf-wiring-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L88)<br>
 │<br>
-● 2026-12-11 03:41　**広告枠の優先は設定で外せない。出し方の文は変えない**　— 利用者に「優先を使わない」切替は出さない。選んだ理由の「広告枠」1行は残す。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L103)<br>
+● 2026-12-11 04:02　**モデルの棚を、Agentが依頼のたびに使う「つなげるLLM」へつなぐ**　— 設定 EVE\_SHELF\_SELECT は既定で閉。「例題に通った」は10問全部。掲載の契約は入金の記録の番号が要る。ビルド用LLMは変えない。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L88)<br>
 │<br>
-✕ 2026-12-11 03:06　**掲載料を払った提供元をEveの自動選択でも優先（初版）**　— 通り・品質と実費が同じ幅の中だけで効かせ、理由に「広告枠」と出す。　〔置き換え済み: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
+● 2026-12-11 03:41　**広告枠の優先は設定で外せない。出し方の文は変えない**　— 利用者に「優先を使わない」切替は出さない。選んだ理由の「広告枠」1行は残す。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
 │<br>
-● 2026-12-11 03:06　**専門家を最初に出す工程は抽出・分類・整形の全部**　— 学習の入口は検収に通った記録だけ。設定は全部既定で閉。　〔コードあり: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
+✕ 2026-12-11 03:06　**掲載料を払った提供元をEveの自動選択でも優先（初版）**　— 通り・品質と実費が同じ幅の中だけで効かせ、理由に「広告枠」と出す。　〔置き換え済み: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L103)<br>
 │<br>
-● 2026-12-11 03:06　**他社LLMの掲載料は月30万・50万・100万円の3段**　— モデルの棚の設計書 0.1 の答え。　〔コードあり: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
+● 2026-12-11 03:06　**専門家を最初に出す工程は抽出・分類・整形の全部**　— 学習の入口は検収に通った記録だけ。設定は全部既定で閉。　〔コードあり: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L103)<br>
 │<br>
-● 2026-12-10　**足りない「役割×分野」のマス(95)だけをEveが作る**　— 作る順は埋まると道が完成する人の多さ。設計図は端末で過去の負に当てて動く時を決める。spec-177。　〔コードあり: `lib/eve-need-replay.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1183)<br>
+● 2026-12-11 03:06　**他社LLMの掲載料は月30万・50万・100万円の3段**　— モデルの棚の設計書 0.1 の答え。　〔コードあり: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L103)<br>
 │<br>
-◐ 2026-12-10　**発明案「冷える道（三態と償還）」は提案であり決定ではない**　— 設計に入れるか、返す量、節約の分け方は本人が決める。　〔設計書だけ: `docs/eve-cooling-proposal-20261210.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1185)<br>
+● 2026-12-10　**足りない「役割×分野」のマス(95)だけをEveが作る**　— 作る順は埋まると道が完成する人の多さ。設計図は端末で過去の負に当てて動く時を決める。spec-177。　〔コードあり: `lib/eve-need-replay.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1185)<br>
 │<br>
-◐ 2026-12-09　**分野ごとの小さな専門家(LoRA)をEveが振り分ける群れを研究用に試作**　— 自信が低い問いだけ大きいモデルへ。本番にはつながず EVE\_SWARM は閉じたまま。　〔設計書だけ: `docs/eve-swarm-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1181)<br>
+◐ 2026-12-10　**発明案「冷える道（三態と償還）」は提案であり決定ではない**　— 設計に入れるか、返す量、節約の分け方は本人が決める。　〔設計書だけ: `docs/eve-cooling-proposal-20261210.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1187)<br>
 │<br>
-◌ 2026-12-08　**Eve は「agent の build.ai」。一番合う LLM をつないでビルド**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L65)<br>
+◐ 2026-12-09　**分野ごとの小さな専門家(LoRA)をEveが振り分ける群れを研究用に試作**　— 自信が低い問いだけ大きいモデルへ。本番にはつながず EVE\_SWARM は閉じたまま。　〔設計書だけ: `docs/eve-swarm-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1183)<br>
 │<br>
-○ 2026-12-08　**相談履歴をブラウザー外へ保存するかは未決**　— それまで別端末で相談を続ける機能は作らない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L111)<br>
+◌ 2026-12-08　**Eve は「agent の build.ai」。一番合う LLM をつないでビルド**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L67)<br>
 │<br>
-◐ 2026-12-08　**Eve がどんな端末にもつながる（task 194）**　— 6つの段。LLMは予算内で例題に通る一番小さいモデル。指定があれば勝つ。　〔設計書だけ: `docs/services/eve-any-device.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L111)<br>
+○ 2026-12-08　**相談履歴をブラウザー外へ保存するかは未決**　— それまで別端末で相談を続ける機能は作らない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L113)<br>
 │<br>
-○ 2026-12-05　**Eveの相談は「Eve」から開く。旧相談リンクは引き継ぐ**　— Agent管理にある旧相談リンクでは同じ相談をEveに引き継ぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L205)<br>
+◐ 2026-12-08　**Eve がどんな端末にもつながる（task 194）**　— 6つの段。LLMは予算内で例題に通る一番小さいモデル。指定があれば勝つ。　〔設計書だけ: `docs/services/eve-any-device.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L113)<br>
 │<br>
-● 2026-12-05　**Eveで自分用Agentを作るとき、成果に合わせLLMを自動選択**　— 相談で決めた成果に合わせてLLMを自動で選び、保存した選定を実行に使う。　〔コードあり: `lib/eve-build-model-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L199)<br>
+○ 2026-12-05　**Eveの相談は「Eve」から開く。旧相談リンクは引き継ぐ**　— Agent管理にある旧相談リンクでは同じ相談をEveに引き継ぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
 │<br>
-● 2026-12-05　**Eveのビルド入口をトラ・音声文章入力・相談例にする**　— 作る・つなぐ・試す・載せるは作成後の導線へ。ビルド用LLMは自動選択が初期値。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L151)<br>
+● 2026-12-05　**Eveで自分用Agentを作るとき、成果に合わせLLMを自動選択**　— 相談で決めた成果に合わせてLLMを自動で選び、保存した選定を実行に使う。　〔コードあり: `lib/eve-build-model-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L201)<br>
 │<br>
-● 2026-12-05　**Eve の「学ぶ」の位置に「開発中のAgent」を置く**　— 設計案と登録下書きを一か所で再開。最初の見出しは「what do u want？」。ヘッダーの共通検索は外す。　〔コードあり: `components/noah-eve-development.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L137)<br>
+● 2026-12-05　**Eveのビルド入口をトラ・音声文章入力・相談例にする**　— 作る・つなぐ・試す・載せるは作成後の導線へ。ビルド用LLMは自動選択が初期値。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L153)<br>
 │<br>
-○ 2026-12-05　**スマホでEveに相談し、自分用Agentを作って再依頼までつなぐ**　— 成果をNoahで受け取り、同じ版に別の入力で再依頼するまで公開フロントとバックエンドにつなぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L238)<br>
+● 2026-12-05　**Eve の「学ぶ」の位置に「開発中のAgent」を置く**　— 設計案と登録下書きを一か所で再開。最初の見出しは「what do u want？」。ヘッダーの共通検索は外す。　〔コードあり: `components/noah-eve-development.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L139)<br>
 │<br>
-◐ 2026-12-05　**Noahホームから接続したLLMをEveのビルドで使う**　— 手始めにMac内Ollama接続で準備済みの文章モデルを選定に加える。　〔設計書だけ: `docs/services/noah-agent-upload.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L180)<br>
+○ 2026-12-05　**スマホでEveに相談し、自分用Agentを作って再依頼までつなぐ**　— 成果をNoahで受け取り、同じ版に別の入力で再依頼するまで公開フロントとバックエンドにつなぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L240)<br>
 │<br>
-● 2026-12-05　**Noah右上の「Eve」から新しい設計相談を開く**　— トラと入力欄のある画面。保存済みの相談は履歴から再開できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L146)<br>
+◐ 2026-12-05　**Noahホームから接続したLLMをEveのビルドで使う**　— 手始めにMac内Ollama接続で準備済みの文章モデルを選定に加える。　〔設計書だけ: `docs/services/noah-agent-upload.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L182)<br>
 │<br>
-● 2026-12-05　**Agentの内容で自動選定するLLMはEveのビルド用**　— 作るAgentの内容に応じて自動選定するLLMは、EveがAgentをビルドする作業に使う。　〔コードあり: `lib/eve-build-model-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L190)<br>
+● 2026-12-05　**Noah右上の「Eve」から新しい設計相談を開く**　— トラと入力欄のある画面。保存済みの相談は履歴から再開できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L148)<br>
 │<br>
-● 2026-12-05　**Eveの「設計を読み込む」は文章の貼り付けにも対応**　— 設計案に整理し、入力・成果・手順・合格条件を表示。作成は別の操作。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L176)<br>
+● 2026-12-05　**Agentの内容で自動選定するLLMはEveのビルド用**　— 作るAgentの内容に応じて自動選定するLLMは、EveがAgentをビルドする作業に使う。　〔コードあり: `lib/eve-build-model-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L192)<br>
 │<br>
-● 2026-12-04 06:00　**困りごとの口は、確信が高い時だけ自分で選ぶ**　— 部品カードが言葉の半分以上を受け止め、漢字1字でない時だけ。違えば近い部品と「どれも違う」を並べて聞く。　〔コードあり: `lib/eve-pain-intake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L273)<br>
+● 2026-12-05　**Eveの「設計を読み込む」は文章の貼り付けにも対応**　— 設計案に整理し、入力・成果・手順・合格条件を表示。作成は別の操作。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L178)<br>
 │<br>
-● 2026-12-04　**エージェントエンジニアリングの決まり（8項目）**　— スキームは選択器の出力・証拠3種・MVP・新しさ・作者の分を20/70/10に分ける・Eve は次の候補を作ってよい等。　〔コードあり: `lib/eve-agent-ecosystem.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L267)<br>
+● 2026-12-04 06:00　**困りごとの口は、確信が高い時だけ自分で選ぶ**　— 部品カードが言葉の半分以上を受け止め、漢字1字でない時だけ。違えば近い部品と「どれも違う」を並べて聞く。　〔コードあり: `lib/eve-pain-intake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L275)<br>
 │<br>
-● 2026-12-03　**Agent Engineering を Eve の機能として決めた**　— Agentごとの仕事・入出力・合格条件を設計し、既存LLMから候補を選んで Noah 用の Agent を生成する。　〔コードあり: `lib/eve-agent-engineering.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L277)<br>
+● 2026-12-04　**エージェントエンジニアリングの決まり（8項目）**　— スキームは選択器の出力・証拠3種・MVP・新しさ・作者の分を20/70/10に分ける・Eve は次の候補を作ってよい等。　〔コードあり: `lib/eve-agent-ecosystem.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L269)<br>
 │<br>
-● 2026-12-02　**既存AgentのURL・コード・ファイルをEveに渡して掲載申請へ**　— 原本保存・検査・リファクタ・差分確認から申請へ。URLだけで相手のコードは変えない。　〔コードあり: `lib/noah-agent-upload.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L285)<br>
+● 2026-12-03　**Agent Engineering を Eve の機能として決めた**　— Agentごとの仕事・入出力・合格条件を設計し、既存LLMから候補を選んで Noah 用の Agent を生成する。　〔コードあり: `lib/eve-agent-engineering.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L279)<br>
+│<br>
+● 2026-12-02　**既存AgentのURL・コード・ファイルをEveに渡して掲載申請へ**　— 原本保存・検査・リファクタ・差分確認から申請へ。URLだけで相手のコードは変えない。　〔コードあり: `lib/noah-agent-upload.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L287)<br>
 
 ## 2026-11
 
-○ 2026-11-29　**Eveの公開工程で無料・有料を選び、審査後の価格・販売管理も同じ工程から**　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1164)<br>
+○ 2026-11-29　**Eveの公開工程で無料・有料を選び、審査後の価格・販売管理も同じ工程から**　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1166)<br>
 │<br>
-◐ 2026-11-28　**Eveの核は「Agent ＝ スキーム × 目標」**　— 二要素の意味と組み合わせの成立条件、設計・実行・検収の判定は eve-si.md に記す。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1133)<br>
+◐ 2026-11-28　**Eveの核は「Agent ＝ スキーム × 目標」**　— 二要素の意味と組み合わせの成立条件、設計・実行・検収の判定は eve-si.md に記す。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1135)<br>
 │<br>
-◐ 2026-11-28　**Eveで作るAgentは工程に合うモデルを自動選択し、利用者も指定可**　— Noahは収集元・目的・抽出根拠を記録。agent-models-and-data.md に記す。　〔設計書だけ: `docs/noah/agent-models-and-data.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1137)<br>
+◐ 2026-11-28　**Eveで作るAgentは工程に合うモデルを自動選択し、利用者も指定可**　— Noahは収集元・目的・抽出根拠を記録。agent-models-and-data.md に記す。　〔設計書だけ: `docs/noah/agent-models-and-data.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1139)<br>
 │<br>
-● 2026-11-27　**Eveの開発相談はクラウドで計算し履歴は端末のIndexedDBだけ**　— Work・実行器DOに新しい会話本文を蓄積しない。設計案だけをAgent下書きへ保存できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1120)<br>
+● 2026-11-27　**Eveの開発相談はクラウドで計算し履歴は端末のIndexedDBだけ**　— Work・実行器DOに新しい会話本文を蓄積しない。設計案だけをAgent下書きへ保存できる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1122)<br>
 │<br>
-◐ 2026-11-26　**eve.siの共通ツール・試験環境の負担者は考え中**　— 原資・料率は未決。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L366)<br>
+◐ 2026-11-26　**eve.siの共通ツール・試験環境の負担者は考え中**　— 原資・料率は未決。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L368)<br>
 │<br>
-● 2026-11-25 15:11　**Eveの最初の1本はA8.net×ブログ×ロリポップ**　— 部品6つはEveが作る。実行役は本人の番で止まる。台帳は公式の頁だけ。　〔コードあり: `scripts/eve-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L413)<br>
+● 2026-11-25 15:11　**Eveの最初の1本はA8.net×ブログ×ロリポップ**　— 部品6つはEveが作る。実行役は本人の番で止まる。台帳は公式の頁だけ。　〔コードあり: `scripts/eve-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L415)<br>
 │<br>
-◐ 2026-11-25　**Eveは稼ぐAgentを作る。目的から仕組みを組む**　— 例は「10kg痩せたい」。姿は金と銀の間の髪色の女の子。ナギとナミの案は未決。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L409)<br>
+◐ 2026-11-25　**Eveは稼ぐAgentを作る。目的から仕組みを組む**　— 例は「10kg痩せたい」。姿は金と銀の間の髪色の女の子。ナギとナミの案は未決。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L411)<br>
 │<br>
-● 2026-11-24 19:23　**Eveの最初の1本は運用中のレントラックス。部品はEveが作る**　— 規約を読む等はEveが部品を作り判定。工程は能力research.termsに分ける。　〔コードあり: `lib/eve-part-terms.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L414)<br>
+● 2026-11-24 19:23　**Eveの最初の1本は運用中のレントラックス。部品はEveが作る**　— 規約を読む等はEveが部品を作り判定。工程は能力research.termsに分ける。　〔コードあり: `lib/eve-part-terms.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L416)<br>
 │<br>
-● 2026-11-24 13:54　**エージェントエンジニアリングは目的型と収益型の 2 型**　— 2 つの型は本人の決定。コード識別子（smith・noa）と API は変えない。　〔コードあり: `lib/noah-i18n-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L427)<br>
+● 2026-11-24 13:54　**エージェントエンジニアリングは目的型と収益型の 2 型**　— 2 つの型は本人の決定。コード識別子（smith・noa）と API は変えない。　〔コードあり: `lib/noah-i18n-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L429)<br>
 │<br>
-◐ 2026-11-24 13:54　**見本の仕事を提供元へ 1 回ずつ送ってよい**　— 能力を確かめる見本の仕事を、候補の提供元へ 1 回ずつ送る。呼び直さない。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L427)<br>
+◐ 2026-11-24 13:54　**見本の仕事を提供元へ 1 回ずつ送ってよい**　— 能力を確かめる見本の仕事を、候補の提供元へ 1 回ずつ送る。呼び直さない。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L429)<br>
 │<br>
-◐ 2026-11-24 13:54　**つなぐ役は Noa から Eve にまとめる**　— 内部の接続の組み立ても Eve が持つ。AMC と Jev は分けたまま。Eve は自分が作った組み合わせを合格にしない。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L427)<br>
+◐ 2026-11-24 13:54　**つなぐ役は Noa から Eve にまとめる**　— 内部の接続の組み立ても Eve が持つ。AMC と Jev は分けたまま。Eve は自分が作った組み合わせを合格にしない。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L429)<br>
 │<br>
-● 2026-11-24　**どう作っても同じ組み合わせファイル eve-combination/1**　— 手書き・自動探索・Eveに話す、のどれでも同じ検査と試運転を通す。　〔コードあり: `app/api/eve/combinations/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L447)<br>
+● 2026-11-24　**どう作っても同じ組み合わせファイル eve-combination/1**　— 手書き・自動探索・Eveに話す、のどれでも同じ検査と試運転を通す。　〔コードあり: `app/api/eve/combinations/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L449)<br>
 │<br>
-◐ 2026-11-24　**エージェントエンジニアリングは Eve と人の両方がやる**　— Eve（自動）と人（Eveを道具に使う）の両方。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L446)<br>
+◐ 2026-11-24　**エージェントエンジニアリングは Eve と人の両方がやる**　— Eve（自動）と人（Eveを道具に使う）の両方。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L448)<br>
 │<br>
-✕ 2026-11-24　**内部は Noa が接続を組み立てる（のちに取消）**　— 公開の相談・接続案内をEveにまとめ、内部ではNoa・AMC・Jev。11-24 13:54 の回答で Noa の部分を取り消し。　〔置き換え済み〕　[出どころ](../structure/07-decisions-from-minutes.md#L444)<br>
+✕ 2026-11-24　**内部は Noa が接続を組み立てる（のちに取消）**　— 公開の相談・接続案内をEveにまとめ、内部ではNoa・AMC・Jev。11-24 13:54 の回答で Noa の部分を取り消し。　〔置き換え済み〕　[出どころ](../structure/07-decisions-from-minutes.md#L446)<br>
 │<br>
-◐ 2026-11-24　**エージェントエンジニアリングの定義と最初の 1 本**　— 出力を別エージェントの入力につなぎ外部の入金の記録が出る流れ。最初は「金融以外の紹介×登録済みブログ」。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L447)<br>
+◐ 2026-11-24　**エージェントエンジニアリングの定義と最初の 1 本**　— 出力を別エージェントの入力につなぎ外部の入金の記録が出る流れ。最初は「金融以外の紹介×登録済みブログ」。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L449)<br>
 │<br>
-● 2026-11-24　**ストアの Eve は設計相談を無料クラウドで受ける**　— モデルが返した担当と受け渡しを本人のWorkに保存。相談はモデル1回、Agent実行・道具使用は0件。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L438)<br>
+● 2026-11-24　**ストアの Eve は設計相談を無料クラウドで受ける**　— モデルが返した担当と受け渡しを本人のWorkに保存。相談はモデル1回、Agent実行・道具使用は0件。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L440)<br>
 │<br>
-● 2026-11-24　**作者向け入口を「Agentエンジニアリング」にまとめる**　— Eveを置き、自作・外部接続・動作確認・掲載申請を同じ作業場所から進める。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L451)<br>
+● 2026-11-24　**作者向け入口を「Agentエンジニアリング」にまとめる**　— Eveを置き、自作・外部接続・動作確認・掲載申請を同じ作業場所から進める。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L453)<br>
 │<br>
-◐ 2026-11-24　**eve.si は Eve と同じ物。名前は Eve の 1 つ**　— 外から見える名前は Eve だけ。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L447)<br>
+◐ 2026-11-24　**eve.si は Eve と同じ物。名前は Eve の 1 つ**　— 外から見える名前は Eve だけ。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L449)<br>
 │<br>
-● 2026-11-24　**ストアの入口から Agentエンジニアリング画面へ**　— 同じ作者画面で相談文を入力し、組み合わせの提案を読み、自作・外部接続・試行・掲載を選べる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L444)<br>
+● 2026-11-24　**ストアの入口から Agentエンジニアリング画面へ**　— 同じ作者画面で相談文を入力し、組み合わせの提案を読み、自作・外部接続・試行・掲載を選べる。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L446)<br>
 │<br>
-● 2026-11-24　**Noahストアから Eve に相談し返事を同じ画面で読む**　— 作りたいAgentをEveに相談し、返事を同じ画面で読める。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L449)<br>
+● 2026-11-24　**Noahストアから Eve に相談し返事を同じ画面で読む**　— 作りたいAgentをEveに相談し、返事を同じ画面で読める。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L451)<br>
 │<br>
-◐ 2026-11-24　**組み合わせは需要の台帳から逆算し見込み利益で並べる**　— 稼ぎ方の型470通りへの当てはめと型に無い発見。見込みの利益＝売れる見込み×単価−実費−手間。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L446)<br>
+◐ 2026-11-24　**組み合わせは需要の台帳から逆算し見込み利益で並べる**　— 稼ぎ方の型470通りへの当てはめと型に無い発見。見込みの利益＝売れる見込み×単価−実費−手間。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L448)<br>
 │<br>
-● 2026-11-24　**目的型は用途で、収益型は成果地点で成立**　— 成果承認と実入金を別に記録。Eveは目的または成果地点と条件・確認方法を組み合わせ案に示す。　〔コードあり: `lib/noah-i18n-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L436)<br>
+● 2026-11-24　**目的型は用途で、収益型は成果地点で成立**　— 成果承認と実入金を別に記録。Eveは目的または成果地点と条件・確認方法を組み合わせ案に示す。　〔コードあり: `lib/noah-i18n-engineering-eve.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L438)<br>
 │<br>
-◐ 2026-11-24　**つなぐ役を Noa から Eve にまとめる（回答 ⑧）**　— 「中のEve→Noa→AMC→Jevは変えない」を上書き。作った組み合わせの合格は Jev が出す。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L446)<br>
+◐ 2026-11-24　**つなぐ役を Noa から Eve にまとめる（回答 ⑧）**　— 「中のEve→Noa→AMC→Jevは変えない」を上書き。作った組み合わせの合格は Jev が出す。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L448)<br>
 │<br>
-◌ 2026-11-04　**Eve は日々の依頼、Noah は繰り返す担当Agentの作成・変更**　— miiのヨガは設計例で発売順の決定ではない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L605)<br>
+◌ 2026-11-04　**Eve は日々の依頼、Noah は繰り返す担当Agentの作成・変更**　— miiのヨガは設計例で発売順の決定ではない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L607)<br>
 │<br>
-◌ 2026-11-04　**作者は Eve にビルドを任せ、Noah から自分の端末に追加する**　— 旧「NoahがAgentを構成する」記録より優先。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L599)<br>
+◌ 2026-11-04　**作者は Eve にビルドを任せ、Noah から自分の端末に追加する**　— 旧「NoahがAgentを構成する」記録より優先。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L601)<br>
 │<br>
-◌ 2026-11-04　**Noah で探して追加し、Eve で実行。Agent の自作は Noah の操作**　— 成果編集・選択共有までを設計04の主導線に合わせる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L603)<br>
+◌ 2026-11-04　**Noah で探して追加し、Eve で実行。Agent の自作は Noah の操作**　— 成果編集・選択共有までを設計04の主導線に合わせる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L605)<br>
 │<br>
-◌ 2026-11-02　**NoahでEveを使うAgentを作り、使用量を見えるようにする**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L611)<br>
+◌ 2026-11-02　**NoahでEveを使うAgentを作り、使用量を見えるようにする**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L613)<br>
 
 ## 2026-10
 
-◌ 2026-10-10　**Instagramでbot10個が別商品を宣伝（実は全部自社）**　— 自我を持たせる（クソリプ担当、成人担当）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L814)<br>
+◌ 2026-10-10　**Instagramでbot10個が別商品を宣伝（実は全部自社）**　— 自我を持たせる（クソリプ担当、成人担当）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L816)<br>
 │<br>
-◌ 2026-10-10　**ジェニファーが最上位、下に3人**　— データ許可はジェニファー。下：プロジェクト管理・データ管理・データ探索。Grok風の仕組みを真似る。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L831)<br>
+◌ 2026-10-10　**ジェニファーが最上位、下に3人**　— データ許可はジェニファー。下：プロジェクト管理・データ管理・データ探索。Grok風の仕組みを真似る。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L833)<br>
 │<br>
-◌ 2026-10-07　**一つの作業に専用ボットを作り続けさせる（AMC）**　— AMC＝アボカドマネジメントシステム。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L800)<br>
+◌ 2026-10-07　**一つの作業に専用ボットを作り続けさせる（AMC）**　— AMC＝アボカドマネジメントシステム。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L802)<br>
 
 ## 2026-09
 
-◌ 2026-09-12　**17人分のAIエージェントを作った（1案件最大4人）**　— プロジェクトごとに分け、「全ライフマネージャー」と表現。トークンが残る限り動作。リサーチはLuna。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L727)<br>
+◌ 2026-09-12　**17人分のAIエージェントを作った（1案件最大4人）**　— プロジェクトごとに分け、「全ライフマネージャー」と表現。トークンが残る限り動作。リサーチはLuna。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L729)<br>
 │<br>
-◌ 2026-09-08　**Rockstar周りのIDと「17ことっとくBot」**　— Rockstar周りのID（✓）。「17ことっとくBot」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L709)<br>
+◌ 2026-09-08　**Rockstar周りのIDと「17ことっとくBot」**　— Rockstar周りのID（✓）。「17ことっとくBot」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L711)<br>
