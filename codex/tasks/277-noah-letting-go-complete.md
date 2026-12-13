@@ -346,13 +346,13 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 - 「手放す物のメモ」: 小さい絵・`what`・理由・「手放した」「やめた」。
 - 写真は `127.0.0.1` の接続へだけ送る。Noah のサーバーへ送らない。試験（Playwright）で、画像の入った要求の行き先が `127.0.0.1` だけである事を確かめる。
 
-### I. 入口・記録・検証・main へ
+### I. 入口・記録・検証・PR
 
 1. **Noah の中の入口。** 今は URL を知らないと開けない。`node scripts/map.mjs noah` の話題から、Noah のホームか検索に Agent を出す仕組みを調べる（手本: 自社の Agent「今日の分」`/noah/clips` がホームや検索からどう開かれるか）。同じ仕組みに 1 件足す。検索の語は「手放す・片付け・いらないファイル・パンフレット・部屋の片付け」。同じ仕組みが無い時は、新しいページや新しい部品を作らず、PR 本文に「入口は未設置。理由」と書く。棚は「教育・暮らし」。
 2. **文書。** `docs/services/noah-letting-go.md`（工程・合格条件・決めた事を版 1.1 に直す。合格条件に足す数: 外へ出た要求 0、手放すの誤り 0（評価の組）、最初の結果まで 60 秒以内（偽のモデルで 1 件 1 秒の時）、1 回の返事 400,000 バイト未満）、`toolkits/noah-letting-go/README.md`（道具の表・使い方を 1 回のダブルクリックに・読める中身の表）、`docs/structure/04-eve-noa-amc-sky.md` の 12-13 の段に 1 文、`docs/products/noah.md` の「新しい記録」の先頭に 1 行、`CHANGELOG.md` の先頭の 12-13 の行を版 1.1 の内容に直す、`data/repo-areas.json` の `letgo` に新しい置き場所を足して `npm run map:sync`・`npm run map:check`、配布パック `npm run mcp:package`・`npm run mcp:package:check`、`codex/tasks/00-index.md` に 277 の行（✅ と PR #329）。
 3. **検証。** 対象の試験、対象の `npx oxlint`（0 件）、`npx tsc --noEmit`（今回のファイルの誤り 0。生成していない private・locale のファイルの既存の誤りは数えない）、`npm run sky:check`、G の画面の一周。全体の `npm test` は 35 分かかり、main でも落ちる 35 件（`migration-aliases` 24・`mcp-connector` 3・`mcp` 2・`game-work-draft-ui`・`mr-pc-adapter`・`noah-mac-runner`・`noah-operation-packs`・`undici-dependency-security` 各 1。この環境の SQLite などの事情）がある。最後に 1 回だけ回し、新しく落ちた物が 0 である事を確かめる。メモリーは 7 GB なので、開発サーバーと全体の試験を同時に動かさない。
-4. **PR。** #329 の題と本文を版 1.1 に直す（作った物・守っている事・確かめた事と数字・まだの事・出典）。push の前に最新 main を取り込む（`git fetch --depth=50 origin main` → `git merge origin/main`）。GitHub の検査が全部成功したら、`gh api -X PUT repos/iceiceice999/rock/pulls/329/merge -f merge_method=merge` で main へ入れる（`AGENTS.md` §8。本人は 18:26 に「今すぐ使えるようにして」と言った）。**この操作が権限の仕組みに断られた時は、別の方法で入れようとせず、そこで止めて報告する。**
-5. **278 の票を書く**（`codex/tasks/278-noah-letting-go-mac-acceptance.md`。Mac の Codex へ渡す。Codex は細かい事が苦手なので、命令を 1 行ずつ、期待する出力と、違った時にする事まで書く）。中身: (a) main を取り込む、(b) `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、出力をそのまま貼る、(c) Ollama と `pickModel` が勧めるモデルを入れる、(d) `node toolkits/noah-letting-go/letting-go.mjs bench` の数字を貼る（合格の線は C）。時間があれば `--model d3:4b` 相当の測り方は「今はしない」と書く、(e) `~/Downloads` を `--max 50` で読むだけの見分けを 1 回（ファイルは動かさない）、(f) 落ちた行があれば、原因の出力を貼るだけで直さない（直すのは Claude）、(g) Sites の公開（`file:vendor/braces` の件が直っている時だけ）と `npm run noah:prod:check`。
+4. **PR。** #329 の題と本文を版 1.1 に直す（作った物・守っている事・確かめた事と数字・まだの事・出典）。push の前に最新 main を取り込む（`git fetch --depth=50 origin main` → `git merge origin/main`）。GitHub の検査が全部成功する所までを、この票の実装とする。**main へ入れる操作（merge）は、実装する人は行わない。** 本人の承認をもらってから、本人か Claude の本体が行う（2026-12-13 に、この操作は権限の仕組みに止められた。別の方法で入れようとしない）。
+5. **278 の票を書く**（`codex/tasks/278-noah-letting-go-mac-acceptance.md`。Mac の Codex へ渡す。Codex は細かい事が苦手なので、命令を 1 行ずつ、期待する出力と、違った時にする事まで書く）。中身: (a) PR #329 が main に入っている事を確かめてから main を取り込む（入っていなければ、そこで止めて本人に知らせる）、(b) `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、出力をそのまま貼る、(c) Ollama と `pickModel` が勧めるモデルを入れる、(d) `node toolkits/noah-letting-go/letting-go.mjs bench` の数字を貼る（合格の線は C）。時間があれば `--model d3:4b` 相当の測り方は「今はしない」と書く、(e) `~/Downloads` を `--max 50` で読むだけの見分けを 1 回（ファイルは動かさない）、(f) 落ちた行があれば、原因の出力を貼るだけで直さない（直すのは Claude）、(g) Sites の公開（`file:vendor/braces` の件が直っている時だけ）と `npm run noah:prod:check`。
 
 ## 4. やってはいけない事
 
@@ -372,4 +372,4 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 
 ## 6. 終わりの報告の型
 
-「わかった事・やった事・次の事」の順で、途中を見ていない人が読んでも分かる文で書く。必ず入れる物: 段（A〜I）ごとの済み・まだ、試験の件数、画面の測定の数字、main へ入ったか（SHA）、278 の票の場所、Mac で未確認の事の一覧、この票と違う作りにした所とその理由。
+「わかった事・やった事・次の事」の順で、途中を見ていない人が読んでも分かる文で書く。必ず入れる物: 段（A〜I）ごとの済み・まだ、試験の件数、画面の測定の数字、PR #329 の検査の結果と最後の commit（main へは入れていない事）、278 の票の場所、Mac で未確認の事の一覧、この票と違う作りにした所とその理由。
