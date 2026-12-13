@@ -7,7 +7,8 @@ import { orderEveBuildCandidates, selectEveBuildModel } from './eve-build-model-
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
 export const eveCloudBuildModels = [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL] as const;
-export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b'] as const;
+export const eveManualModel = 'huihui-qwen3-4b-2507-abliterated:q4km-instruct-v1';
+export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b', eveManualModel] as const;
 export type EveCloudBuildModel = typeof eveCloudBuildModels[number];
 export type EveLocalBuildModel = typeof eveLocalBuildModels[number];
 export type EveBuildModel = EveCloudBuildModel | EveLocalBuildModel;
@@ -51,20 +52,20 @@ export function eveBuildMessages(plan: PersonalPlan) {
 export function eveDeviceBuildModels(plan: PersonalPlan, preferredModel?: EveLocalBuildModel, smallestFirst = false) {
   return orderEveBuildCandidates({
     workload: eveChatWorkload(plan), place: 'device', profile: LEGACY_PIXEL_PROFILE,
-    candidates: eveLocalBuildModels.map(id => ({ id, digest: noahModel(id)?.digest })), preferredModel, smallestFirst,
+    candidates: eveLocalBuildModels.filter(id => id !== eveManualModel || preferredModel === id).map(id => ({ id, digest: noahModel(id)?.digest })), preferredModel, smallestFirst,
   }) as EveLocalBuildModel[];
 }
 
 export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuildModel): EveDeviceBuild | null {
   const result = value as Partial<EveDeviceBuild> | null;
   if (result?.source !== 'device' || !isEveLocalBuildModel(result.model) || typeof result.digest !== 'string' ||
-      (preferredModel && result.model !== preferredModel) || noahModel(result.model)?.digest !== result.digest) return null;
+      (result.model === eveManualModel && preferredModel !== result.model) || (preferredModel && result.model !== preferredModel) || noahModel(result.model)?.digest !== result.digest) return null;
   const instructions = eveBuildInstructions(result.instructions);
   return instructions ? { source: 'device', model: result.model, digest: result.digest, instructions } : null;
 }
 
 /** A distinct choice creates a new build of the same design; retrying one choice keeps its ID. */
-export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel) {
+export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel | `mcp:${string}`) {
   if (!preferredModel) return designId;
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([designId, preferredModel]))));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;

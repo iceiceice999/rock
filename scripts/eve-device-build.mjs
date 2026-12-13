@@ -1,4 +1,4 @@
-import { eveBuildInstructions, eveBuildMessages, eveDeviceBuildModels } from '../lib/eve-personal-build.ts';
+import { eveBuildInstructions, eveBuildMessages, eveDeviceBuildModels, eveManualModel } from '../lib/eve-personal-build.ts';
 import { eveBuildExample } from '../lib/eve-build-example.ts';
 import { localModel } from './noah-isolated-runtime.mjs';
 import { InstallError } from './noah-source-fetch.mjs';
@@ -11,7 +11,7 @@ export async function eveDeviceBuild(plan, manager, signal, infer = localModel, 
   try {
     const inventory = await manager.list();
     const models = eveDeviceBuildModels(plan, preferredModel, !preferredModel).filter(id =>
-      inventory.some(row => row.id === id && row.prepared && row.state === 'ready'));
+      inventory.some(row => row.id === id && row.prepared && row.state === 'ready' && (id !== eveManualModel || row.consented === true)));
     if (models.length === 0) return null;
     const example = preferredModel ? null : eveBuildExample(plan);
     for (const model of models) {

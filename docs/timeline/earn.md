@@ -6,138 +6,138 @@
 
 ## 2026-12
 
-● 2026-12-10 21:03　**Eveでインスタ予約投稿・コメント自動返信のような「方程式」を作れる設計案**　— 公式の答えが無い時はEveに送って「作る」を押せば使える流れ。決定ではない。　〔コードあり: `components/noah-sns.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1173)<br>
+● 2026-12-10 21:03　**Eveでインスタ予約投稿・コメント自動返信のような「方程式」を作れる設計案**　— 公式の答えが無い時はEveに送って「作る」を押せば使える流れ。決定ではない。　〔コードあり: `components/noah-sns.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1177)<br>
 │<br>
-● 2026-12-09　**利用者がXでいいねした投稿を「いいね係」Agentが読み自動で進める**　— 取り込む・作業依頼・内容に合わせるの3道。お金・送信・公開は除く。like.createの通知が主。　〔コードあり: `app/api/noah/x-likes/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1165)<br>
+● 2026-12-09　**利用者がXでいいねした投稿を「いいね係」Agentが読み自動で進める**　— 取り込む・作業依頼・内容に合わせるの3道。お金・送信・公開は除く。like.createの通知が主。　〔コードあり: `app/api/noah/x-likes/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1169)<br>
 │<br>
-● 2026-12-05　**プロフィールにココナラを作品として載せる**　— 自作Agentは保存先ごとに読み込んで作品として表示する。　〔コードあり: `components/noah-profile-portfolio.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L171)<br>
+● 2026-12-05　**プロフィールにココナラを作品として載せる**　— 自作Agentは保存先ごとに読み込んで作品として表示する。　〔コードあり: `components/noah-profile-portfolio.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L175)<br>
 │<br>
-◐ 2026-12-04 03:29　**稼ぎ方の設計図にお金の受け取り方の印を足した**　— 会社が売主・紹介料だけ・本人が受ける。根拠の文が無い物は会社で受けない。並びに +10・+5。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L246)<br>
+◐ 2026-12-04 03:29　**稼ぎ方の設計図にお金の受け取り方の印を足した**　— 会社が売主・紹介料だけ・本人が受ける。根拠の文が無い物は会社で受けない。並びに +10・+5。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L250)<br>
 │<br>
-● 2026-12-04 03:29　**小さな道具の入口は /tools・決済は Stripe 直接**　— 鍵1つで全部有料。値段などは環境変数で、そろうまで売らない。値段候補は月300円・US$2。　〔コードあり: `app/tools/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L248)<br>
+● 2026-12-04 03:29　**小さな道具の入口は /tools・決済は Stripe 直接**　— 鍵1つで全部有料。値段などは環境変数で、そろうまで売らない。値段候補は月300円・US$2。　〔コードあり: `app/tools/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L252)<br>
 │<br>
-● 2026-12-04 01:28　**「仕事・配給」メニューと仕事を回す仕組み**　— 右上「…」に参加・スマホ参加・記録（指示書160の4.10）。営業Agentは下書きで止める。配給の反映は後。　〔コードあり: `components/noah-management-groups.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L153)<br>
+● 2026-12-04 01:28　**「仕事・配給」メニューと仕事を回す仕組み**　— 右上「…」に参加・スマホ参加・記録（指示書160の4.10）。営業Agentは下書きで止める。配給の反映は後。　〔コードあり: `components/noah-management-groups.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L157)<br>
 │<br>
-◐ 2026-12-04　**エージェントエンジニアへの支援は、まず記録の段だけ作る**　— 利用量は同じ仕事の記録から読む。支援候補は運営画面に出す。支援金・額などは未決定。　〔設計書だけ: `docs/services/eve-noah-agent-fund.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L193)<br>
+◐ 2026-12-04　**エージェントエンジニアへの支援は、まず記録の段だけ作る**　— 利用量は同じ仕事の記録から読む。支援候補は運営画面に出す。支援金・額などは未決定。　〔設計書だけ: `docs/services/eve-noah-agent-fund.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L197)<br>
 │<br>
-● 2026-12-04　**会社で紹介料を受けてよい根拠を決めた**　— A8.net ともしもアフィリエイトを根拠に（NOAH\_COMPANY\_BASIS）。読めない会社は根拠にしない。率・金額は変えない。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L235)<br>
+● 2026-12-04　**会社で紹介料を受けてよい根拠を決めた**　— A8.net ともしもアフィリエイトを根拠に（NOAH\_COMPANY\_BASIS）。読めない会社は根拠にしない。率・金額は変えない。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L239)<br>
 │<br>
-◐ 2026-12-04　**農家の紹介と定期便の設計レビューを記録**　— 農家との交流、Noah・Eveの再利用、Agentの利益による定期便の継続を個別に検証する。　〔設計書だけ: `docs/noah/eve-distribution-and-rewards.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L229)<br>
+◐ 2026-12-04　**農家の紹介と定期便の設計レビューを記録**　— 農家との交流、Noah・Eveの再利用、Agentの利益による定期便の継続を個別に検証する。　〔設計書だけ: `docs/noah/eve-distribution-and-rewards.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L233)<br>
 │<br>
-● 2026-12-03　**小さな道具（拡張機能・Webの道具）を売る稼ぎ方**　— 考える役が選び作る役が作る。無料の回数のあと少額。保存の道具は作らない。値段などは未決。　〔コードあり: `lib/noah-tool-license.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L250)<br>
+● 2026-12-03　**小さな道具（拡張機能・Webの道具）を売る稼ぎ方**　— 考える役が選び作る役が作る。無料の回数のあと少額。保存の道具は作らない。値段などは未決。　〔コードあり: `lib/noah-tool-license.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L254)<br>
 │<br>
-○ 2026-12-01　**会員が見つけた農家をPrincetonの希望者につなぐ工程**　— ホーランドヴィレッジの会員が見つけた農家のやり取りの成果を返し、運営が定期便への採用を判断する。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L273)<br>
+○ 2026-12-01　**会員が見つけた農家をPrincetonの希望者につなぐ工程**　— ホーランドヴィレッジの会員が見つけた農家のやり取りの成果を返し、運営が定期便への採用を判断する。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L277)<br>
 │<br>
-○ 2026-12-01　**PrincetonとHolland Villageの接点をつくる**　— 会員が見つける農家や品物を起点に、双方から相談や仕事を始められるようにする。Noah・Eve・定期便の指針。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L275)<br>
+○ 2026-12-01　**PrincetonとHolland Villageの接点をつくる**　— 会員が見つける農家や品物を起点に、双方から相談や仕事を始められるようにする。Noah・Eve・定期便の指針。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L279)<br>
 
 ## 2026-11
 
-● 2026-11-29　**収益業務パックの操作をタイムライン内で開き、初回の売上はプロフィールから**　〔コードあり: `scripts/package-noah-revenue.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1147)<br>
+● 2026-11-29　**収益業務パックの操作をタイムライン内で開き、初回の売上はプロフィールから**　〔コードあり: `scripts/package-noah-revenue.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1151)<br>
 │<br>
-● 2026-11-29　**ココナラ・出典整理・記事の無料版メーカーをタイムラインに載せる**　— カードから既存Toolの詳細を開く。　〔コードあり: `components/noah-coconala.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1146)<br>
+● 2026-11-29　**ココナラ・出典整理・記事の無料版メーカーをタイムラインに載せる**　— カードから既存Toolの詳細を開く。　〔コードあり: `components/noah-coconala.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1150)<br>
 │<br>
-◐ 2026-11-26　**初回の仕事は無料クラウド累計150分まで**　— 上限後も成果・納品・振込確認は使える。着金照合の後に有料クラウドを案内。　〔設計書だけ: `docs/noah/trial-300-profit.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L345)<br>
+◐ 2026-11-26　**初回の仕事は無料クラウド累計150分まで**　— 上限後も成果・納品・振込確認は使える。着金照合の後に有料クラウドを案内。　〔設計書だけ: `docs/noah/trial-300-profit.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L349)<br>
 │<br>
-◐ 2026-11-26　**パッケージ化とボタン一つの開始（再掲）**　— 352行と同じ内容。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L404)<br>
+◐ 2026-11-26　**パッケージ化とボタン一つの開始（再掲）**　— 352行と同じ内容。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L408)<br>
 │<br>
-◐ 2026-11-26　**利用前に月の受取見込みの平均を計算して示す**　— 前提付き試算と確定実績を区別。費用・0円・赤字・本人の作業を含める。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L376)<br>
+◐ 2026-11-26　**利用前に月の受取見込みの平均を計算して示す**　— 前提付き試算と確定実績を区別。費用・0円・赤字・本人の作業を含める。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L380)<br>
 │<br>
-◐ 2026-11-26　**ココナラ等の受注型を無料枠で提供**　— 実eSIMは原資確保後。収益の帰属は案件ごと。最初は本人名義と運営名義を別案件で試す。　〔設計書だけ: `docs/noah/esim-recurring-work-implementation.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L372)<br>
+◐ 2026-11-26　**ココナラ等の受注型を無料枠で提供**　— 実eSIMは原資確保後。収益の帰属は案件ごと。最初は本人名義と運営名義を別案件で試す。　〔設計書だけ: `docs/noah/esim-recurring-work-implementation.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L376)<br>
 │<br>
-◐ 2026-11-26　**Agentをパッケージ化しボタン一つで開始**　— 月額800円eSIMに標準5件・Pro18件の接続は料金案として検討。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L404)<br>
+◐ 2026-11-26　**Agentをパッケージ化しボタン一つで開始**　— 月額800円eSIMに標準5件・Pro18件の接続は料金案として検討。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L408)<br>
 │<br>
-◐ 2026-11-25　**収益3担当の順序管理・Work保存を無料クラウドへ**　— Mac停止中も携帯で開始・成果確認・停止できる。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L386)<br>
+◐ 2026-11-25　**収益3担当の順序管理・Work保存を無料クラウドへ**　— Mac停止中も携帯で開始・成果確認・停止できる。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L390)<br>
 │<br>
-◐ 2026-11-25　**携帯から収益業務Agentを実行し、必要なら登録情報を保存**　— 匿名無料経路は登録不要。ADBでPixelへ接続。秘密の保存は登録先が決まるまで行わない。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L388)<br>
+◐ 2026-11-25　**携帯から収益業務Agentを実行し、必要なら登録情報を保存**　— 匿名無料経路は登録不要。ADBでPixelへ接続。秘密の保存は登録先が決まるまで行わない。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L392)<br>
 │<br>
-◐ 2026-11-25　**収益3担当は無料クラウドでMac非依存に実行**　— PCと携帯を同じ画面・導線に揃える。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L391)<br>
+◐ 2026-11-25　**収益3担当は無料クラウドでMac非依存に実行**　— PCと携帯を同じ画面・導線に揃える。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L395)<br>
 │<br>
-◐ 2026-11-25　**公開収益系Agentをパッケージ化し一括実行**　— 本人分はeSIMを介さない無料クラウド直接接続。一般利用者の料金は変えない。task131。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L390)<br>
+◐ 2026-11-25　**公開収益系Agentをパッケージ化し一括実行**　— 本人分はeSIMを介さない無料クラウド直接接続。一般利用者の料金は変えない。task131。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L394)<br>
 │<br>
-◐ 2026-11-24 13:36　**稼ぐ設計図の平均には 0 円や赤字も入れる**　— 470件を全部試すのは公開の数字で見積もる。目的で完成するAgentは最初は無料。OSSは自分で動くものを数える。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L426)<br>
+◐ 2026-11-24 13:36　**稼ぐ設計図の平均には 0 円や赤字も入れる**　— 470件を全部試すのは公開の数字で見積もる。目的で完成するAgentは最初は無料。OSSは自分で動くものを数える。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L430)<br>
 │<br>
-● 2026-11-24 02:20　**300人の試行は目安3か月。買い手の割合は段1で測る**　— 試行中は定期便も配らない。会社が回すAgentの売上が月約44万円を超えてから600円超。　〔コードあり: `components/noah-trial-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L447)<br>
+● 2026-11-24 02:20　**300人の試行は目安3か月。買い手の割合は段1で測る**　— 試行中は定期便も配らない。会社が回すAgentの売上が月約44万円を超えてから600円超。　〔コードあり: `components/noah-trial-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L451)<br>
 │<br>
-◐ 2026-11-22　**回すのは会社、名義は当面ノエル個人。予算は稼いだ分だけ**　— 最初1万円＋承認済み収益−使った額。Eveは足りない工程をLLMで作り、試験に通った物だけ使う。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L507)<br>
+◐ 2026-11-22　**回すのは会社、名義は当面ノエル個人。予算は稼いだ分だけ**　— 最初1万円＋承認済み収益−使った額。Eveは足りない工程をLLMで作り、試験に通った物だけ使う。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L511)<br>
 │<br>
-◐ 2026-11-22　**ココナラの返信・応募・納品を専用の画面なしChromeで実行**　— 本人のMacで別の作業を続けられる。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L492)<br>
+◐ 2026-11-22　**ココナラの返信・応募・納品を専用の画面なしChromeで実行**　— 本人のMacで別の作業を続けられる。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L496)<br>
 │<br>
-◐ 2026-11-22　**法人si導入準備をNoah掲載まで実装**　— 会員登録を前提にしない。相談本文を保存せず、公開相談と本人用運営を分離。　〔設計書だけ: `docs/services/noah-revenue-combinations.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L480)<br>
+◐ 2026-11-22　**法人si導入準備をNoah掲載まで実装**　— 会員登録を前提にしない。相談本文を保存せず、公開相談と本人用運営を分離。　〔設計書だけ: `docs/services/noah-revenue-combinations.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L484)<br>
 │<br>
-○ 2026-11-22　**公開Agent一覧と提携済み案件を継続照合する**　— 名前/分野の類似は候補止まり。動作証拠・提携・鮮度が揃った物だけ公開/実行へ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1008)<br>
+○ 2026-11-22　**公開Agent一覧と提携済み案件を継続照合する**　— 名前/分野の類似は候補止まり。動作証拠・提携・鮮度が揃った物だけ公開/実行へ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1012)<br>
 │<br>
-● 2026-11-22　**レントラックス案件の相談・運営の両AgentをNoahに**　— 公開情報と本人用の非公開台帳を分離。ASPの媒体許可・成果承認を確認前に昇格しない。　〔コードあり: `lib/eve-combination-catalog.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L481)<br>
+● 2026-11-22　**レントラックス案件の相談・運営の両AgentをNoahに**　— 公開情報と本人用の非公開台帳を分離。ASPの媒体許可・成果承認を確認前に昇格しない。　〔コードあり: `lib/eve-combination-catalog.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L485)<br>
 │<br>
-◐ 2026-11-22　**稼ぎ方の設計図433件を作り工程を auto・tap・human・review **　— アフィ登録から入金確認までの一連を自動化。確かめたエージェントだけを当てる。task122。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L506)<br>
+◐ 2026-11-22　**稼ぎ方の設計図433件を作り工程を auto・tap・human・review **　— アフィ登録から入金確認までの一連を自動化。確かめたエージェントだけを当てる。task122。　〔設計書だけ: `docs/noah/spec-122-business-blueprints.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L510)<br>
 │<br>
-◐ 2026-11-22　**推し活のAgentは公式情報の自動収集とずれの解消に絞る**　— 当落と宿/交通のずれ、公式リセール・詐欺の注意。申込・予約・取消は本人が押す。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L504)<br>
+◐ 2026-11-22　**推し活のAgentは公式情報の自動収集とずれの解消に絞る**　— 当落と宿/交通のずれ、公式リセール・詐欺の注意。申込・予約・取消は本人が押す。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L508)<br>
 │<br>
-● 2026-11-22　**DaisukeのココナラAgentで案件探索と提案の下書き**　— 下書き専用経路には外部送信を設けず、Noahから停止しても成果を保持。　〔コードあり: `app/coconala-team/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L477)<br>
+● 2026-11-22　**DaisukeのココナラAgentで案件探索と提案の下書き**　— 下書き専用経路には外部送信を設けず、Noahから停止しても成果を保持。　〔コードあり: `app/coconala-team/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L481)<br>
 │<br>
-◐ 2026-11-22　**推し活の手伝いはNoahのAgent1つ。購入代行は後回し**　— 設計図に推し活37件を足す。抽選自動申込・転売・買い占め・CAPTCHA回避は作らない。task122・11章。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L505)<br>
+◐ 2026-11-22　**推し活の手伝いはNoahのAgent1つ。購入代行は後回し**　— 設計図に推し活37件を足す。抽選自動申込・転売・買い占め・CAPTCHA回避は作らない。task122・11章。　〔設計書だけ: `docs/noah/business-blueprints-average.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L509)<br>
 │<br>
-○ 2026-11-22　**法人si導入AgentのASP取得は認証済みChromeから必要列だけ**　— 0件・未接続・取得失敗・期限切れを分ける。銀行着金に昇格しない（task101/PR #374）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1002)<br>
+○ 2026-11-22　**法人si導入AgentのASP取得は認証済みChromeから必要列だけ**　— 0件・未接続・取得失敗・期限切れを分ける。銀行着金に昇格しない（task101/PR #374）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1006)<br>
 │<br>
-◐ 2026-11-22　**法人si導入準備を実装（集客・ASP成果承認・入金照合・掲載）**　— 利用者の会員登録を前提にしない。相談本文を保存せず、ASPの承認・入金を推測しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L480)<br>
+◐ 2026-11-22　**法人si導入準備を実装（集客・ASP成果承認・入金照合・掲載）**　— 利用者の会員登録を前提にしない。相談本文を保存せず、ASPの承認・入金を推測しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L484)<br>
 │<br>
-◐ 2026-11-22　**法人si導入は一連の工程の継続実行と接続証拠を必須とする**　— 集客公開→相談→成果取得→承認追跡→入金照合→改善。手動取込画面は完了条件にしない。　〔設計書だけ: `docs/services/noah-revenue-combinations.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L478)<br>
+◐ 2026-11-22　**法人si導入は一連の工程の継続実行と接続証拠を必須とする**　— 集客公開→相談→成果取得→承認追跡→入金照合→改善。手動取込画面は完了条件にしない。　〔設計書だけ: `docs/services/noah-revenue-combinations.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L482)<br>
 │<br>
-○ 2026-11-22　**実botとASP成果案件の組み合わせを正本化**　— 対応関係・提携・媒体・成果条件・期限を独立検証。金融取引は含めない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1004)<br>
+○ 2026-11-22　**実botとASP成果案件の組み合わせを正本化**　— 対応関係・提携・媒体・成果条件・期限を独立検証。金融取引は含めない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1008)<br>
 │<br>
-○ 2026-11-22　**WordPress保守・EC制作2件で既存ブログと自社Xの導線を改善**　— 6時間の成果取得に改善運用を加える。広告費・新規契約なし。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1013)<br>
+○ 2026-11-22　**WordPress保守・EC制作2件で既存ブログと自社Xの導線を改善**　— 6時間の成果取得に改善運用を加える。広告費・新規契約なし。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1017)<br>
 │<br>
-○ 2026-11-22　**法人相談は登録済み媒体の記事を介する紹介方式**　— 正式広告タグは原文保持。相談IDを広告URLへ追加せず、成果を個別相談へ推測帰属しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1006)<br>
+○ 2026-11-22　**法人相談は登録済み媒体の記事を介する紹介方式**　— 正式広告タグは原文保持。相談IDを広告URLへ追加せず、成果を個別相談へ推測帰属しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1010)<br>
 │<br>
-○ 2026-11-22　**提携済みWordPress保守・EC制作へ公開サイト診断を接続**　— 許可された公開URLのみ診断し、登録済み媒体の原文広告へ案内。自動申込はしない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1011)<br>
+○ 2026-11-22　**提携済みWordPress保守・EC制作へ公開サイト診断を接続**　— 許可された公開URLのみ診断し、登録済み媒体の原文広告へ案内。自動申込はしない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1015)<br>
 │<br>
-○ 2026-11-21　**作者向けにコメント起点の改善・リファクタリング運用パッケージ**　— コメント分類→承認→修正→回帰試験→PR納品。価格未指定で初期は個別見積もり。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L955)<br>
+○ 2026-11-21　**作者向けにコメント起点の改善・リファクタリング運用パッケージ**　— コメント分類→承認→修正→回帰試験→PR納品。価格未指定で初期は個別見積もり。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L959)<br>
 │<br>
-● 2026-11-21　**継続改善パッケージの受付をメール(smash@avoado.si)へ変更**　— Web申込フォーム・受付履歴・運営一覧・新規保存APIを廃止し、メール作成リンクを置く。　〔コードあり: `components/noah-developer-maintenance.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L957)<br>
+● 2026-11-21　**継続改善パッケージの受付をメール(smash@avoado.si)へ変更**　— Web申込フォーム・受付履歴・運営一覧・新規保存APIを廃止し、メール作成リンクを置く。　〔コードあり: `components/noah-developer-maintenance.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L961)<br>
 │<br>
-● 2026-11-20 23:44　**収益化できそうな形で300人に出す**　— 稼げる額は約束せず300人で測る。30→100→300の段。　〔コードあり: `app/api/noah/trial/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
+● 2026-11-20 23:44　**収益化できそうな形で300人に出す**　— 稼げる額は約束せず300人で測る。30→100→300の段。　〔コードあり: `app/api/noah/trial/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L612)<br>
 │<br>
-◌ 2026-11-18　**完全自動化する。ココナラの送信は自動を初期値に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L635)<br>
+◌ 2026-11-18　**完全自動化する。ココナラの送信は自動を初期値に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L639)<br>
 │<br>
-◌ 2026-11-18　**売る型は広く。好きな事だけやり、運用は全部自動**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L636)<br>
+◌ 2026-11-18　**売る型は広く。好きな事だけやり、運用は全部自動**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L640)<br>
 │<br>
-◌ 2026-11-18　**提案：携帯が出すのは計算でなく人の確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L640)<br>
+◌ 2026-11-18　**提案：携帯が出すのは計算でなく人の確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L644)<br>
 │<br>
-◌ 2026-11-18　**提案（不採用）：ココナラは自動巡回しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L639)<br>
+◌ 2026-11-18　**提案（不採用）：ココナラは自動巡回しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L643)<br>
 │<br>
-◌ 2026-11-18　**anicca-products と同じ事をココナラで**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L638)<br>
+◌ 2026-11-18　**anicca-products と同じ事をココナラで**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L642)<br>
 │<br>
-◌ 2026-11-15　**SKYのペルソナはかいや。組合せを判断する算法が最重要**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L641)<br>
+◌ 2026-11-15　**SKYのペルソナはかいや。組合せを判断する算法が最重要**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L645)<br>
 │<br>
-◌ 2026-11-15　**SKYは仕事がある人とない人の2つに向ける**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L642)<br>
+◌ 2026-11-15　**SKYは仕事がある人とない人の2つに向ける**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L646)<br>
 
 ## 2026-10
 
-◌ 2026-10-16　**漫画プラットフォーム：声が4コマになる**　— 録音した声が4コマに。絵日記の感じで図解して覚える。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L828)<br>
+◌ 2026-10-16　**漫画プラットフォーム：声が4コマになる**　— 録音した声が4コマに。絵日記の感じで図解して覚える。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L832)<br>
 │<br>
-◌ 2026-10-10　**リゾートトラスト方式のからくりを組み込む**　— 福利厚生で不動産を持ち月1回泊まれる、使わない日は貸し出す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L806)<br>
+◌ 2026-10-10　**リゾートトラスト方式のからくりを組み込む**　— 福利厚生で不動産を持ち月1回泊まれる、使わない日は貸し出す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L810)<br>
 
 ## 2026-09
 
-◌ 2026-09-15　**ハブ候補：サブスクの台帳（経済指標データ）**　— 何に使ったかを把握する台帳。年代別の利用傾向など経済指標データが取れる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L758)<br>
+◌ 2026-09-15　**ハブ候補：サブスクの台帳（経済指標データ）**　— 何に使ったかを把握する台帳。年代別の利用傾向など経済指標データが取れる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L762)<br>
 │<br>
-◌ 2026-09-15　**まずメルカリ自動化を極めてからハブに接続**　— 稼げることを証明→ハブに接続→他ツールに広げる。各開発者が自分のツールを改善してハブに載せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L752)<br>
+◌ 2026-09-15　**まずメルカリ自動化を極めてからハブに接続**　— 稼げることを証明→ハブに接続→他ツールに広げる。各開発者が自分のツールを改善してハブに載せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L756)<br>
 │<br>
-◌ 2026-09-15　**何も持たない人でも小さく稼げる（月40万円程度）**　— 完全自動化で月40万円程度。3万人に広がれば社会に貢献できる発明。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L755)<br>
+◌ 2026-09-15　**何も持たない人でも小さく稼げる（月40万円程度）**　— 完全自動化で月40万円程度。3万人に広がれば社会に貢献できる発明。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L759)<br>
 │<br>
-◌ 2026-09-12　**陰謀論系にOSを3,000円程度で売る案**　— メルカリで5G対策のネジが売れている。メルカリMCPで説明文を自動生成し出品。ソフト単体は売れない（09-14）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L717)<br>
+◌ 2026-09-12　**陰謀論系にOSを3,000円程度で売る案**　— メルカリで5G対策のネジが売れている。メルカリMCPで説明文を自動生成し出品。ソフト単体は売れない（09-14）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L721)<br>
 │<br>
-◌ 2026-09-08　**マッチングアプリ自動返信ツール（Tinder）**　— マッチングアプリ自動返信ツール（Tinder）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L700)<br>
+◌ 2026-09-08　**マッチングアプリ自動返信ツール（Tinder）**　— マッチングアプリ自動返信ツール（Tinder）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L704)<br>
 │<br>
-◌ 2026-09-04　**GTAに入れる動画自動化ツール（YouTube）**　— 台本から自動投稿・運営までボタンひとつ（Higgsfield経由）。自動化の画面をジャックされないようにしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L693)<br>
+◌ 2026-09-04　**GTAに入れる動画自動化ツール（YouTube）**　— 台本から自動投稿・運営までボタンひとつ（Higgsfield経由）。自動化の画面をジャックされないようにしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L697)<br>
 │<br>
-◌ 2026-09-02　**今入れる機能：ココナラ・米国版・申請自動化**　— ココナラとアメリカ版ココナラ、アプリを作って運営・更新できる機能、申請自動化ツール。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L678)<br>
+◌ 2026-09-02　**今入れる機能：ココナラ・米国版・申請自動化**　— ココナラとアメリカ版ココナラ、アプリを作って運営・更新できる機能、申請自動化ツール。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L682)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**ドラえもんの売り先：教材・Telegram層・substack**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L668)<br>
+◌ 2026-08-31　**ドラえもんの売り先：教材・Telegram層・substack**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L672)<br>
 │<br>
-◌ 2026-08-31　**販促：五人紹介でクーポン、Twitterで競合と同じ投稿**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L669)<br>
+◌ 2026-08-31　**販促：五人紹介でクーポン、Twitterで競合と同じ投稿**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L673)<br>
 │<br>
-◌ 2026-08-27　**ドラえもんの価値付与：動画自動化・通知**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L665)<br>
+◌ 2026-08-27　**ドラえもんの価値付与：動画自動化・通知**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L669)<br>
 │<br>
-◌ 2026-08-27　**ドラえもんの宣伝：YouTubeでAIツール解説**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L664)<br>
+◌ 2026-08-27　**ドラえもんの宣伝：YouTubeでAIツール解説**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L668)<br>

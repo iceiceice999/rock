@@ -18,7 +18,7 @@ const plan = { name: '引き継ぎ計画', summary: '担当と期限から段取
 const choice = { schema: 'eve-shelf-choice/1', month: '2026-12', ledgerSha256: 'd'.repeat(64), stepRef: 'plan', examSet: 'plan-v1', modelRef: NOAH_CLOUD_REASONING_MODEL, sponsored: false, basis: 'speed', band: 1, considered: 1 };
 
 /** 自分用 Agent の API と、クラウドの API・結果の入口を、同じ見せかけの D1 の上に作る。 */
-function world(t, { shelf, shelfShadow } = {}) {
+function world(t, { shelf, shelfShadow, readMcpAsk } = {}) {
   const f = fixture(t);
   const records = new Map(), starts = [], builds = [];
   let receipt;
@@ -34,7 +34,7 @@ function world(t, { shelf, shelfShadow } = {}) {
   const api = createNoahCloudApi({ db: f.db, now: f.time, receiptKey: secret, freeRuntime: true, authenticate: async () => owner, directory: async () => [entry], authorize: async () => {}, runtime, ...(shelfShadow ? { shelfShadow } : {}) });
   const resultApi = createNoahCloudResultApi({ db: f.db, receiptKey: secret, now: f.time, ...(shelfShadow ? { shelfShadow } : {}) });
   const personalApi = createNoahPersonalAgentsApi({
-    db: f.db, authenticate: async () => owner, authorizeBuild: async () => {},
+    db: f.db, readMcpAsk, authenticate: async () => owner, authorizeBuild: async () => {},
     runtime: async (input) => { builds.push(input); return Response.json({ id: input.id, model: evePersonalBuildModel(input.plan, input.buildModel), instructions: '日付がない仕事には「要確認」を付ける。' }); },
     ...(shelf ? { shelf } : {}),
   });
@@ -113,4 +113,16 @@ void test('W5: an Agent with a shelf record accepts the same request again, and 
   const dispatched = w.starts.at(-1);
   assert.equal(dispatched.model, NOAH_CLOUD_REASONING_MODEL);
   assert.equal(dispatched.prompt, prompt);
+});
+void test('MCP build reads only the current owner result and never silently calls cloud', async t => {
+  const w = world(t,{ readMcpAsk:async(user,askId)=>{
+    assert.equal(user,owner);
+    return askId===id(81) ? {id:askId,mode:'form',host:'example.test',tool:'generate_text',state:'succeeded',result:{text:'確認した手順',truncated:false,attachments:0}} : {};
+  }});
+  assert.equal((await w.save({mcpAskId:id(82)})).status,409);
+  assert.equal((await w.save({mcpAskId:id(81),buildModel:NOAH_CLOUD_MODEL})).status,400);
+  assert.equal((await w.save({mcpAskId:id(81)})).status,200);
+  assert.equal((await w.savedValue()).build.instructions,'確認した手順');
+  assert.equal((await w.save({mcpAskId:id(82)})).status,409);
+  assert.equal(w.builds.length,0);
 });
