@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
 import {
-  NOAH_CHARACTERS_API, noahClosetNotice, noahOddsPercent, noahPuzzleDaysLeft, noahPuzzleHeld, noahPuzzleTiles, noahStars, readNoahCloset,
+  NOAH_CHARACTERS_API, noahClosetNotice, noahOddsPercent, noahPuzzleDaysLeft, noahPuzzleHeld, noahPuzzleTiles, noahPuzzleWhole, noahStars, readNoahCloset,
   type NoahCloset, type NoahClosetCharacter, type NoahClosetNotice,
 } from './noah-character-view';
 import styles from './noah-profile.module.css';
@@ -13,12 +13,42 @@ async function loadCloset(signal?: AbortSignal) {
   return response.ok ? readNoahCloset(await response.json()) : null;
 }
 
-/** 絵の箱。絵のファイルが無い時は、塗った箱だけが見える（背景の絵が読めなくても、何も壊れない）。 */
+/**
+ * 絵の箱。絵は <img>（名前を alt に）。絵のファイルが無い・読めない時は、絵を外して、今までの塗った箱と星だけにする。
+ */
 function Face({ character }: { character: NoahClosetCharacter }) {
-  return <span className={styles.closetFace} aria-hidden="true"
-    style={character.image ? { backgroundImage: `url(${character.image})` } : undefined}>
-    {character.track === 'egg' ? noahStars(character.rarity) : null}
+  const { t } = useNoahLocale();
+  const [failed, setFailed] = useState(false);
+  return <span className={styles.closetFace}>
+    {/* oxlint-disable-next-line next/no-img-element -- 絵は public/ の大きさを直した WebP。読めない時に外して塗った箱へ戻すため、素の img を使う。 */}
+    {character.image && !failed && <img src={character.image} alt={t(character.name)} width={48} height={48} onError={() => setFailed(true)}/>}
+    {character.track === 'egg' ? <span aria-hidden="true">{noahStars(character.rarity)}</span> : null}
   </span>;
+}
+
+/**
+ * 毎日のパズルの 3 × 3。持っているピースは、1 枚の絵を background-size: 300% で 9 つに切った 1 つ（ピースごとのファイルは作らない）。
+ * 持っていないピースは、今までの空の箱。9 枚そろったら、切れ目の無い 1 枚の絵（alt はキャラクターの名前）。
+ * 絵は隠した <img> で 1 回だけ読み、読めた時だけ切り出しを使う。読めない時は、番号つきの塗った箱のまま。
+ */
+function PuzzleBoard({ character, pieces, completed }: { character: NoahClosetCharacter; pieces: number; completed: boolean }) {
+  const { t } = useNoahLocale();
+  const [picture, setPicture] = useState<'wait' | 'ok' | 'bad'>('wait');
+  const tiles = noahPuzzleTiles(pieces);
+  const ready = Boolean(character.image) && picture === 'ok';
+  const whole = ready && noahPuzzleWhole(pieces, completed);
+  return <>
+    {/* oxlint-disable-next-line next/no-img-element -- 同じ絵を 1 回だけ読み、読めたかで切り出しを使うかを決めるため、素の img を使う。 */}
+    {character.image && picture !== 'bad' && <img className={styles.puzzleWhole} src={character.image} alt={t(character.name)} width={512} height={512}
+      hidden={!whole} onLoad={() => setPicture('ok')} onError={() => setPicture('bad')}/>}
+    {!whole && <ol className={styles.puzzleGrid}>
+      {tiles.map(tile => <li key={tile.number} data-held={tile.held || undefined} data-picture={(tile.held && ready) || undefined}
+        aria-label={t(tile.held ? 'ピース{number}' : 'ピース{number}（まだ）', { number: tile.number })}
+        style={tile.held && ready ? { backgroundImage: `url(${character.image})`, backgroundPosition: tile.position } : undefined}>
+        <span aria-hidden="true">{tile.number}</span>
+      </li>)}
+    </ol>}
+  </>;
 }
 
 /**
@@ -45,7 +75,6 @@ export default function NoahCharacterCloset() {
   const names = new Map(closet.characters.map(character => [character.id, character.name]));
   const byId = new Map(closet.characters.map(character => [character.id, character]));
   const puzzleCharacter = byId.get(closet.puzzle.characterId)!;
-  const tiles = noahPuzzleTiles(closet.puzzle.pieces);
   const odds = closet.odds[0];
   const owned = closet.characters.filter(character => character.owned);
   const worn = closet.worn.companion;
@@ -82,13 +111,7 @@ export default function NoahCharacterCloset() {
         <h3 id="noah-puzzle-title">{t('パズル：{name}', { name: t(puzzleCharacter.name) })}</h3>
         <span>{t('{count}/9枚', { count: noahPuzzleHeld(closet.puzzle.pieces) })} · {t('あと{days}日', { days: noahPuzzleDaysLeft(closet.puzzle.endsAt, now) })}</span>
       </div>
-      <ol className={styles.puzzleGrid}>
-        {tiles.map(tile => <li key={tile.number} data-held={tile.held || undefined}
-          aria-label={t(tile.held ? 'ピース{number}' : 'ピース{number}（まだ）', { number: tile.number })}
-          style={tile.held && puzzleCharacter.image ? { backgroundImage: `url(${puzzleCharacter.image})`, backgroundPosition: tile.position } : undefined}>
-          <span aria-hidden="true">{tile.number}</span>
-        </li>)}
-      </ol>
+      <PuzzleBoard key={puzzleCharacter.id} character={puzzleCharacter} pieces={closet.puzzle.pieces} completed={closet.puzzle.completed}/>
       <div className={styles.closetActions}>
         <button type="button" className={styles.primary} disabled={!closet.puzzle.canDrawToday || busy !== null} onClick={() => void act('puzzle.draw')}>
           {t(busy === 'puzzle.draw' ? '引いています…' : '今日のピース')}
