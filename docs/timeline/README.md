@@ -1,0 +1,48 @@
+# 仕様の年表（入口）
+
+<!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
+
+質問する前に、まずここで、その分野の年表を読んでください。決まっている事は聞き直しません。
+
+印の意味: ● コードあり　◐ 設計書だけ　○ まだ無い　◌ 未確認　✕ 置き換え済み。状態は、言葉の検索で付けた粗い物です。
+
+| 分野 | 点 | ● | ◐ | ○ | ◌ | ✕ | 最新 | ページ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Eve の仕様 | 59 | 26 | 17 | 4 | 10 | 2 | 2026-12-13 | [eve.md](eve.md) |
+| Noah の棚・検索・集める仕組み | 87 | 39 | 30 | 8 | 8 | 2 | 2026-12-11 | [noah-find.md](noah-find.md) |
+| Agent の詳細（ディテール） | 58 | 33 | 13 | 10 | 0 | 2 | 2026-12-13 | [noah-detail.md](noah-detail.md) |
+| つなげる・動かす・クラウド | 73 | 32 | 24 | 9 | 7 | 1 | 2026-12-13 | [noah-connect.md](noah-connect.md) |
+| チャット・音声 | 3 | 2 | 0 | 0 | 1 | 0 | 2026-12-05 | [chat.md](chat.md) |
+| トークン（ニューロン・計算枠） | 28 | 10 | 2 | 1 | 15 | 0 | 2026-12-13 | [token.md](token.md) |
+| マーケットプレイス（売り買い・評価額・予測） | 23 | 8 | 13 | 1 | 0 | 1 | 2026-12-13 | [market.md](market.md) |
+| お金（決済・払い出し・定期便） | 50 | 14 | 18 | 2 | 15 | 1 | 2026-12-13 | [money.md](money.md) |
+| キャラクター・遺伝子 | 29 | 17 | 4 | 3 | 1 | 4 | 2026-12-13 | [character.md](character.md) |
+| eSIM・料金・本人確認 | 28 | 3 | 18 | 0 | 7 | 0 | 2026-12-13 | [esim.md](esim.md) |
+| みんなの計算・端末の LLM | 22 | 8 | 4 | 2 | 8 | 0 | 2026-12-06 | [compute.md](compute.md) |
+| 稼ぐ仕組み | 64 | 14 | 21 | 9 | 20 | 0 | 2026-12-10 | [earn.md](earn.md) |
+| mii・RockstarOS | 67 | 1 | 8 | 5 | 53 | 0 | 2026-12-12 | [device.md](device.md) |
+| 安全・法律・規約 | 27 | 12 | 6 | 3 | 6 | 0 | 2026-12-11 | [safety.md](safety.md) |
+| 見た目・ブランド・入口 | 78 | 27 | 19 | 7 | 23 | 2 | 2026-12-13 | [brand.md](brand.md) |
+| 進め方・リポジトリの決まり | 107 | 8 | 30 | 9 | 60 | 0 | 2026-12-13 | [ops.md](ops.md) |
+| 取り入れた外の仕組み | 1 | 0 | 0 | 0 | 1 | 0 | 2026-09-04 | [external.md](external.md) |
+| そのほか | 9 | 1 | 2 | 0 | 6 | 0 | 2026-11-29 | [other.md](other.md) |
+| 合計 | 813 | 255 | 229 | 73 | 241 | 15 | | |
+
+全体図は [spec-timeline.svg](../assets/spec-timeline.svg)。
+
+## 点の足し方
+
+会話で仕様が決まったら、決定の記録（`docs/structure/07-decisions-from-minutes.md`）に 1 行足し、次の命令で点を足します。決定 1 つに 1 点です。
+
+```
+node scripts/spec-timeline.mjs add --date 2026-12-13 --time 18:54 --area market \
+  --title "題" --detail "説明" --status docs --evidence "docs/…" \
+  --source-file docs/structure/07-decisions-from-minutes.md --source-key "行の最初の 40 字"
+npm run timeline:sync
+```
+
+## 状態の直し方
+
+コードが入ったら、`data/spec-timeline.json` の点の `status` と `evidence` を直し、`npm run timeline:sync` を実行します。
+まだコードになっていない決定は `node scripts/spec-timeline.mjs open [分野の id]` で見られます。
+`npm run timeline:check` は、決定の記録に足した新しい行に点が無いと落ちます。
