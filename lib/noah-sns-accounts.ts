@@ -23,7 +23,11 @@ export class NoahSnsCipherError extends Error {
   constructor(code: 'setup-required' | 'key-unavailable') { super(code); this.code = code; }
 }
 
-export function noahSnsCipher(hex: string | undefined | null): NoahSnsCipher | null {
+/**
+ * info は鍵を作る時の用途の名前。省いた時は今と同じ NOAH_SNS_CIPHER_INFO（SNS の動きは変わらない）。
+ * 続けて任せる Agent は 'noah-standing-v1'（lib/noah-standing-contract.ts の NOAH_STANDING_CIPHER_INFO）で作る。
+ */
+export function noahSnsCipher(hex: string | undefined | null, info: string = NOAH_SNS_CIPHER_INFO): NoahSnsCipher | null {
   if (!hex || !/^[a-f0-9]{64}$/iu.test(hex)) return null;
   const raw = Uint8Array.from(hex.match(/../gu)!, (v) => parseInt(v, 16));
   const base = crypto.subtle.importKey('raw', buffer(raw), 'HKDF', false, ['deriveKey']);
@@ -31,7 +35,7 @@ export function noahSnsCipher(hex: string | undefined | null): NoahSnsCipher | n
   const keyFor = (owner: string) => {
     let key = keys.get(owner);
     if (!key) {
-      key = base.then((k) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(owner), info: enc.encode(NOAH_SNS_CIPHER_INFO) }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']));
+      key = base.then((k) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(owner), info: enc.encode(info) }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']));
       keys.set(owner, key);
     }
     return key;

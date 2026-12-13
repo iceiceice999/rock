@@ -2,7 +2,7 @@
  * 祖先の作者を引く（作業票 290。設計: docs/noah/pass-cabin-ark-20261213.md の 5.5・7.1、docs/noah/agent-genome.md の 3.5）。
  * 名義を丸ごと売った時の 16% のうち「遺伝子の作者の分」（lib/noah-akira.ts の akiraLineageShares）と、Cabin・応援の同じ分が使う。
  *
- * 記録は、親と子を結ぶ表 noah_agent_parents（drizzle/0083_noah_agent_parents.sql）。鍵は「名義の鍵」（アキラ決済の agent_ref と同じ。
+ * 記録は、親と子を結ぶ表 noah_agent_parents（drizzle/0085_noah_agent_parents.sql）。鍵は「名義の鍵」（アキラ決済の agent_ref と同じ。
  * 公開した包みの tool_id。登録した組み合わせは、その id）。1 行が 1 本の親子で、血の割合（分数のまま）と、親を作った人（owner。無い時は NULL）を持つ。
  *
  * 決まり:

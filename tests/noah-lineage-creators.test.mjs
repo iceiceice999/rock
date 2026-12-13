@@ -18,7 +18,7 @@ import {
   noahParentRowsFromGenomes,
 } from '../lib/noah-lineage-creators.ts';
 
-const SQL = readFileSync(new URL('../drizzle/0083_noah_agent_parents.sql', import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', '');
+const SQL = readFileSync(new URL('../drizzle/0085_noah_agent_parents.sql', import.meta.url), 'utf8').replaceAll('--> statement-breakpoint', '');
 const edge = (familyKey, parentFamilyKey, weightNum, weightDen, parentOwnerId = null, createdAt = 1) =>
   ({ familyKey, parentFamilyKey, weightNum, weightDen, parentOwnerId, createdAt });
 const round = (generations) => generations.map((members) => members.map(({ ownerId, weight }) => [ownerId, Math.round(weight * 1e6) / 1e6]));
