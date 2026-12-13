@@ -1,7 +1,7 @@
 # Noah の任せ方（種類ごとに、たずねる・知らせる・任せる）
 - 本人が言う一言: 「銀行口座には絶対通知がいるとかいう人もおるやろうし、別にいらんわ…100% そっちでやってくれ、みたいな。…こっちパソコンでオンにするかオフにするか」（2026-12-14 の音声メモ #12）。設計: `docs/noah/memo-20261214-design.md` の 6 章（中身はこの文書へ移した）。作業票 298（設計書の 12 章。最初は 293 と呼んでいた）。
 - Goal（Eveが作る）: Eve は作らない。Noah の共通の門。目的＝Agent が本人の代わりに何かをする前に、種類ごとに本人が決めた段で止める・知らせる・進める / 入力＝種類・送り先の名前・項目の種類・額 / 期待成果＝`deny`・`ask`・`tell`・`trust` のどれか 1 つと、要る時だけ行 1 つ / 予算上限＝`money_out` の 1 回の上限額 / 要る権限＝本人のサインイン。
-- Eveがつなぐもの: なし。門と委任状（`docs/noah/dove-and-registration-20261214.md` の 6.2・6.3。Dove の作業票 293）の後ろで読まれる本人の好み。今ある「接続ごとの任せる範囲」（`lib/noah-profile-store.ts` の `validateGrant`・`authorize`）を読むだけ（書かない・動きを変えない）。知らせは今ある `lib/noah-push.ts` の `notifyOwner`。
+- Eveがつなぐもの: なし。門と委任状（[Dove と登録エージェント](../noah/dove-and-registration-20261214.md) の 6.2・6.3。Dove の作業票 293）の後ろで読まれる本人の好み。今ある「接続ごとの任せる範囲」（`lib/noah-profile-store.ts` の `validateGrant`・`authorize`）を読むだけ（書かない・動きを変えない）。知らせは今ある `lib/noah-push.ts` の `notifyOwner`。
 - AMCの工程:
   1. 純関数 `lib/noah-trust.ts`: 種類の表・`noahTrustDecide`・確かめの関数（下の表と「決め方」）。
   2. 表 `drizzle/0090_noah_trust.sql`（`drizzle/` と `drizzle-main/` の両方。足すだけ）: `noah_trust_settings`（主キー owner_id・category）と `noah_trust_requests`（（owner_id, action_key）は 1 つだけ）。
