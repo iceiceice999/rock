@@ -1,5 +1,6 @@
 ## 2026-12-14
 
+- 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。
 - Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
 
