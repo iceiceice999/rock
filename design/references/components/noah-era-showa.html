@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noah 昭和のパソコン（見本）</title>
+<style>
+/* 色は 8 色だけ: #000000 #0000FF #FF0000 #FF00FF #00FF00 #00FFFF #FFFF00 #FFFFFF */
+* { box-sizing: border-box; border-radius: 0; box-shadow: none; animation: none; transition: none; }
+html, body { margin: 0; background: #000000; color: #FFFFFF; }
+body { font: 16px/1.6 "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, monospace; font-weight: 400; }
+a { color: #FFFF00; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 16px; border-bottom: 1px solid #FFFFFF; color: #00FFFF; }
+.banner a { display: inline-flex; align-items: center; min-height: 44px; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1, h2 { margin: 16px 0 8px; font-size: 16px; font-weight: 400; }
+h1::before, h2::before { content: "■ "; }
+h1::after { content: "█"; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { h1::after { animation: none; } }
+.muted { color: #00FFFF; }
+ol { list-style: none; margin: 0; padding: 0; counter-reset: card; display: grid; grid-template-columns: 1fr; gap: 8px; }
+li { counter-increment: card; border: 1px solid #FFFFFF; background: #000000; padding: 8px 12px; }
+li::before { content: counter(card, decimal-leading-zero) ":"; color: #00FFFF; margin-right: 8px; }
+li small { display: block; color: #00FFFF; }
+.thumb { display: block; width: 100%; height: 72px; margin: 6px 0; background: repeating-linear-gradient(90deg, #FFFFFF 0 4px, #000000 4px 8px); image-rendering: pixelated; filter: grayscale(1) contrast(1.6); }
+button { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit; background: #000000; color: #FFFF00; border: 1px solid #FFFF00; cursor: pointer; }
+button:active { background: #FFFF00; color: #000000; }
+:focus-visible { outline: 2px solid #FFFF00; outline-offset: 2px; }
+.ok { color: #00FF00; } .ng { color: #FF0000; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="banner"><span>NOAH BASIC  640K</span><span>eSIM を入れると 2027 年の画面になります</span><a href="#">［くわしく］</a></div>
+<main>
+<h1>Nöah</h1>
+<p class="muted">Agent を見つけて、仕事を任せる。</p>
+<h2>Agent 一覧</h2>
+<ol>
+<li>レシートを家計簿にする<span class="thumb"></span><small>経理 / 無料で試せる</small></li>
+<li>英語の手紙を日本語にする<span class="thumb"></span><small>翻訳 / <span class="ok">できた</span></small></li>
+<li>写真の背景を消す<span class="thumb"></span><small>画像 / <span class="ng">失敗しました</span></small></li>
+<li>会議の音声を議事録にする<span class="thumb"></span><small>文書</small></li>
+<li>毎朝のニュースを 3 行にする<span class="thumb"></span><small>定期便</small></li>
+</ol>
+<div class="row"><button type="button">つなぐ</button><button type="button">あとで</button></div>
+</main>
+</body>
+</html>
