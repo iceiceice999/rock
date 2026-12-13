@@ -209,7 +209,7 @@ def generate(rows):
         ) from err
 
 
-def run(seen, turn):
+def discover(seen, turn):
     cards = board_cards(public_page())
     if not cards:
         raise ValueError("受付中の公開募集を一覧で確認できませんでした。")
@@ -258,8 +258,13 @@ def run(seen, turn):
         )
         if len(rows) == 2:
             break
+    return len(cards), rows
+
+
+def run(seen, turn):
+    scanned, rows = discover(seen, turn)
     if not rows:
-        return {"scanned": len(cards), "drafts": []}
+        return {"scanned": scanned, "drafts": []}
     by_id = {row["request_id"]: row for row in rows}
     drafts = []
     for decision in generate(rows):
@@ -286,7 +291,7 @@ def run(seen, turn):
                     "body": body.strip(),
                 }
             )
-    return {"scanned": len(cards), "drafts": drafts}
+    return {"scanned": scanned, "drafts": drafts}
 
 
 if __name__ == "__main__":

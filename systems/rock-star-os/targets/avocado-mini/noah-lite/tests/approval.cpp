@@ -1,0 +1,15 @@
+#include <cassert>
+#include "../src/approval.h"
+
+int main() {
+    Approval a;
+    assert(a.update(500, true, true, false) == Approval::WAIT);
+    assert(a.update(600, true, false, false) == Approval::WAIT);
+    assert(a.update(700, true, true, false) == Approval::WAIT);
+    assert(a.update(5700, true, false, false) == Approval::WAIT);
+    assert(a.update(5900, true, true, false) == Approval::WAIT);
+    assert(a.update(6010, true, false, false) == Approval::ALLOW);
+    assert(a.update(6100, true, true, true) == Approval::DENY);
+    assert(a.update(45000, true, false, false) == Approval::EXPIRE);
+    assert(a.update(100, false, true, false) == Approval::EXPIRE);
+}
