@@ -8,6 +8,7 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-13 [Noah軽量版の測定手順](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を追加。ESP32-S3向けビルド、仮想USBの切断・再接続と同じ仕事への記録を確認。実機への書き込み・電池運転・再接続は未確認。
 - 2026-12-12 [本体の内部設計](../mii/design/29-internal-architecture.md)を改訂。MacとESP32-S3のUSBで108往復が一致。内蔵温度センサーの8件をMacで受信し、Eveの保存からNoahの同じJobの再開と計画取消まで、隔離したローカルD1で確認。
 
 ## 2026-12-08 にREADMEから移した記録
