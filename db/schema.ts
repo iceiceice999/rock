@@ -4202,3 +4202,22 @@ export const noahPuzzleProgress = sqliteTable('noah_puzzle_progress', {
   lastDay: text('last_day').notNull(),
   completedAt: integer('completed_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.periodIndex] })]);
+
+// 応援（作業票 284）。DDL は drizzle/0083_noah_supports.sql。お金の行は noah_akira_lines。
+export const noahSupports = sqliteTable('noah_supports', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  lineId: text('line_id').notNull().unique(),
+  state: text('state').notNull(),
+  thanksNeurons: integer('thanks_neurons').notNull(),
+  thanksGiven: integer('thanks_given').notNull().default(0),
+  thanksAt: integer('thanks_at'),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  index('noah_supports_family').on(t.familyKey, t.state),
+  index('noah_supports_owner').on(t.ownerId, t.createdAt),
+]);

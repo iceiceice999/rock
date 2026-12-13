@@ -467,7 +467,8 @@ void test('the ready training project keeps its connect button and renders the f
   assert.ok(connect);
   assert.ok(page.nodes().indexOf(video) < page.nodes().indexOf(connect));
   // task 276: 掲載中の Agent の詳細は、予測市場の入口も読む（GET だけ。何も書かない）。
-  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market'];
+  // 作業票 284: 掲載中の Agent の詳細は、応援の合計も読む（GET /api/noah/akira?support=。何も書かない）。
+  const readPaths = ['/api/noah/discover/project', '/api/noah/intake', '/api/noah/registration', '/api/noah/pins', '/api/noah/feedback', '/api/noah/point-market', '/api/noah/akira'];
   assert.ok(ui.calls.every(call => call.method === 'GET' && readPaths.includes(call.url.split('?')[0])));
   assert.equal(ui.calls.filter(call => call.url.startsWith('/api/noah/discover/project')).length, 1);
   assert.ok(ui.calls.some(call => call.url === '/api/noah/feedback?agent=' + trainingId));

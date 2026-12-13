@@ -329,6 +329,20 @@
     },
     {
       "date": "2026-12-13",
+      "time": "15:26",
+      "area": "money",
+      "title": "応援は額が自由。作った人へ、会社の取り分0%、寄港日にまとめて請求",
+      "detail": "「それ以上は自分の思った金額を出せる」。お礼はニューロン。応援の合計で使える範囲を広げる門は作業票285。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（15:26。応援）"
+      },
+      "status": "code",
+      "evidence": "lib/noah-support-store.ts",
+      "id": "2026-12-13-money-8b13c4"
+    },
+    {
+      "date": "2026-12-13",
       "time": null,
       "area": "eve",
       "title": "自分用Agentのビルドにビルド用LLMの例題選定をつなぐ",
