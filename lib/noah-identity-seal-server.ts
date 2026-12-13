@@ -1,5 +1,5 @@
 // 投函口の箱（作業票 292）の Sites 側のつなぎ。公開鍵はリポジトリのファイルから読む（環境変数にしない）。
-// ここには、開ける鍵（NOAH_SEAL_PRIVATE_JWKS）を読む所も、unsealIdentity を呼ぶ所も無い。
+// ここには、開ける鍵（登録を実行する Worker の秘密）を読む所も、封を開ける関数を呼ぶ所も無い。
 import { env } from 'cloudflare:workers';
 import sealKeys from '../data/noah-identity-seal-keys.json' with { type: 'json' };
 import { requestUser } from './fund-store';

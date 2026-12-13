@@ -1,21 +1,11 @@
 import puppeteer from '@cloudflare/puppeteer';
-import { SEALED_BODY_MAX, SESSION_MS, authenticate, boundedText, json, recipes, sealPrivateKeys, validEnvelope, validInput, validSealed, validValues } from './protocol.mjs';
-import { sealBase64, sealFromBase64, unsealIdentity } from '../../lib/noah-identity-seal.ts';
+import { SEALED_BODY_MAX, SESSION_MS, authenticate, boundedText, json, recipes, validEnvelope, validInput, validSealed, validValues } from './protocol.mjs';
+import { openSealed } from './seal.mjs';
+import { sealBase64 } from '../../lib/noah-identity-seal.ts';
 
 // 内部の試験用の流れ。番号の欄とファイルの欄（投函口の箱の封から入れる）も持つ。
 const fixture = { id: 'fixture', revision: 1, domains: [], fields: [{ key: 'name', selector: '#name', required: true }, { key: 'passport', selector: '#passport', required: false, seal: 'number' }, { key: 'document', selector: '#document', required: false, seal: 'file1' }], submit: '#start' };
 const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf' };
-/**
- * 封を開ける。開けられない・形が違う・知らない kid の時は null（使わない）。
- * 開けた中身は、この関数の呼び手の変数にだけ置く。Durable Object・ログ・返事には入れない。
- */
-export async function openSealed(env, sealed) {
-  try {
-    if (!validSealed(sealed)) return null;
-    const blobs = {}; for (const [name, text] of Object.entries(sealed.parts)) blobs[name] = sealFromBase64(text);
-    return await unsealIdentity(sealPrivateKeys(env.NOAH_SEAL_PRIVATE_JWKS), sealed.envelope, blobs, sealed.ownerScope);
-  } catch { return null; }
-}
 const worker = {
   async fetch(request, env) {
     if (new URL(request.url).pathname === '/health' && request.method === 'GET') return json({ service: 'noah-registration-browser', version: 1 });
