@@ -37,13 +37,13 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
     ? state.allowances.find(allowance => allowance.kind === 'cloud-day') ?? null
     : null;
   const dailyLeft = dailyAllowance ? noahAllowanceLeft(dailyAllowance) : null;
-  const dailyRemaining = dailyAllowance ? Math.max(0, dailyAllowance.limit - dailyAllowance.used) : null;
+  const dailyRemaining = dailyAllowance ? Math.max(0, (dailyAllowance.limit ?? 0) - dailyAllowance.used) : null;
   const dailyPercent = dailyLeft === null ? null : noahAllowancePercent(dailyLeft, locale);
   const number = new Intl.NumberFormat(locale);
   const dailyBalance = dailyAllowance
     ? t('{remaining} / {limit} neuron', {
       remaining: number.format(dailyRemaining ?? 0),
-      limit: number.format(dailyAllowance.limit),
+      limit: number.format(dailyAllowance.limit ?? 0),
     })
     : t('残高は未取得');
   const dailyPercentLabel = dailyPercent ? t('残り {value}', { value: dailyPercent }) : null;

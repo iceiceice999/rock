@@ -349,8 +349,8 @@ void test('助言を含む成果: 文字で決まる 2 つの検査。診断と�
   assert.deepEqual(noahAdviceRuleChecks(output).map((check) => check.id), NOAH_HEALTH_CHECKS.filter((check) => check.judge === 'rule').map((check) => check.id));
 });
 
-void test('つなげる数: 無料は 6 枚、有料は今の上限。数えるのはカード（同じパッケージの中は 1）', () => {
-  assert.deepEqual(NOAH_PLAN_CARDS, { free: 6, paid: NOAH_ASK_LIMITS.connectLive });
+void test('つなげる数: 無料は 6 枚、有料（eSIM）は無限。数えるのはカード（同じパッケージの中は 1）', () => {
+  assert.deepEqual(NOAH_PLAN_CARDS, { free: 6, paid: null }, 'null は無限');
   assert.equal(noahLiveCards([]), 0);
   assert.equal(noahLiveCards([{ packageId: null }, { packageId: null }, { packageId: 'pkg:a' }, { packageId: 'pkg:a' }, { packageId: 'pkg:a' }, { packageId: 'pkg:b' }]), 4);
   const quiet = { lastMinute: 0, lastDay: 0 };
@@ -358,8 +358,9 @@ void test('つなげる数: 無料は 6 枚、有料は今の上限。数える�
   assert.deepEqual(noahPlanConnectGate('free', { liveCards: 6, ...quiet }, 'new_card'), { ok: false, status: 409, code: 'live', message: '無料でつなげるのは 6 個までです。使っていないものを切ると、空きができます。' });
   assert.deepEqual(noahPlanConnectGate('free', { liveCards: 6, ...quiet }, 'same_package'), { ok: true }, 'もうつないであるパッケージの続きは、数が増えない');
   assert.deepEqual(noahPlanConnectGate('paid', { liveCards: 6, ...quiet }, 'new_card'), { ok: true });
-  assert.equal(noahPlanConnectGate('paid', { liveCards: NOAH_ASK_LIMITS.connectLive, ...quiet }, 'new_card').code, 'live');
-  assert.equal(noahPlanConnectGate('paid', { liveCards: NOAH_ASK_LIMITS.connectLive, ...quiet }, 'new_card').message, 'つながっているものが多すぎます。使っていないものを切ってください。');
+  // 有料は、何個でも通る（50 個目も、51 個目も、その先も）。
+  for (const liveCards of [NOAH_ASK_LIMITS.connectLive - 1, NOAH_ASK_LIMITS.connectLive, NOAH_ASK_LIMITS.connectLive + 1, 10_000]) assert.deepEqual(noahPlanConnectGate('paid', { liveCards, ...quiet }, 'new_card'), { ok: true }, String(liveCards));
+  assert.equal(noahPlanConnectGate('free', { liveCards: 7, ...quiet }, 'new_card').code, 'live', '無料は 7 個目で止まる');
   // 続けてつなぎすぎる事の上限は、料金で変えない。
   for (const plan of ['free', 'paid']) {
     assert.equal(noahPlanConnectGate(plan, { liveCards: 0, lastMinute: NOAH_ASK_LIMITS.connectPerMinute, lastDay: 0 }, 'new_card').code, 'minute');

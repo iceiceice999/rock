@@ -5,6 +5,9 @@
  * 値段と、差し引く仕組み（本人の分の台帳）ができるまで、読み方（NOAH_PLAN_SOURCE）は置かない。
  * 読み方が無い間は、切り替え NOAH_PLAN_LIMITS を開けても、料金ごとの数は使わない（全員を無料に倒さない。今の上限 50 のまま）。
  * 決まったら、ここの 1 か所に、本人の分の台帳から有料かを読む関数を置く（利用者から月額を取る型は作らない）。
+ *
+ * 2026-12-13（task 279）の本人の決定: 有料は「eSIM（月 800 円）の人」。有料かどうかは、定期便の台帳か、eSIM の利用権の、どちらかが真なら真（noahPlanSourceWithEsim）。
+ * 切り替え NOAH_PLAN_LIMITS は、今のまま閉じておく（開けるのは本人）。
  */
 import { NOAH_PLAN_CARDS, type NoahPlan } from './noah-shelf.ts';
 
@@ -19,6 +22,22 @@ export const NOAH_PLAN_SOURCE: NoahPlanSource | null = null;
 /** 料金ごとの数を使うのは、切り替えが開いていて、読み方がある時だけ。 */
 export const noahPlanActive = (limits: NoahPlanLimits | undefined): limits is { open: true; source: NoahPlanSource } => !!limits && limits.open && limits.source !== null;
 
+/**
+ * 有料の読み方に、eSIM の利用権を足す。どちらかが真なら true。
+ * - eSIM の利用権があれば、定期便の台帳が読めなくても（null・読み方なし・失敗しても）true。
+ * - eSIM の利用権が無い時は、定期便の台帳の答えをそのまま返す。定期便の台帳が読めない・無い時は null（全員を無料に倒さない。上の決まりのとおり）。
+ * - eSIM の利用権を読めなかった時（表が無い・失敗）は、利用権が無い物として扱う（定期便の答えを返す）。
+ */
+export function noahPlanSourceWithEsim(teikibin: NoahPlanSource | null, hasEsim: (owner: string) => Promise<boolean>): NoahPlanSource {
+  return async (owner) => {
+    let esim = false;
+    try { esim = await hasEsim(owner); } catch { esim = false; }
+    if (esim) return true;
+    if (!teikibin) return null;
+    return teikibin(owner);
+  };
+}
+
 /** 本人の料金。読み方が今は読めない時は null（呼ぶ側は、料金ごとの数を使わない）。 */
 export async function noahPlanOf(source: NoahPlanSource, owner: string): Promise<NoahPlan | null> {
   const paid = await source(owner);
@@ -26,7 +45,7 @@ export async function noahPlanOf(source: NoahPlanSource, owner: string): Promise
 }
 
 /** 「つながっているもの」の見出しに添える文。 */
-export const noahPlanCardsText = (live: number, plan: NoahPlan) => `${NOAH_PLAN_CARDS[plan]} 個のうち ${live} 個`;
+export const noahPlanCardsText = (live: number, plan: NoahPlan) => (NOAH_PLAN_CARDS[plan] === null ? `${live} 個（上限なし）` : `${NOAH_PLAN_CARDS[plan]} 個のうち ${live} 個`);
 
 /**
  * つないでいるカードの数（docs/contracts/noah-shelf-queries-v1.sql の live_cards。:owner を ? に置き換えただけ）。同じカードの中の接続は、1 と数える。
