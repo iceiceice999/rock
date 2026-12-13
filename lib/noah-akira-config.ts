@@ -31,6 +31,9 @@ type AkiraRuleValues = {
   instantRail: 'akira_test' | 'stripe_card';
   creditOpen: boolean;
   titleOpen: boolean;
+  portDayOnly: boolean;
+  pspBearerZeroTake: AkiraPspBearer;
+  brokerLineageShareBps: number;
 };
 
 export type AkiraRules = Readonly<AkiraRuleValues & { invalid: boolean }>;
@@ -77,8 +80,8 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   brokerFeeTiers: Object.freeze([Object.freeze({ upToMinor: null, bps: 1600 })]),
   // 手数料を払う人（本人 2026-12-09「売り手」。task 221 の 3.2）
   brokerFeePayer: 'seller',
-  // 問 10（2026-12-06）
-  brokerFeeMinMinor: 5_000,
+  // 2026-12-11 の決定「手数料の最低 5,000 円を外す」（問 10 の最低額は取り下げ）。2026-12-13 作業票 278
+  brokerFeeMinMinor: 0,
   // 問 11（2026-12-06）
   bankFromMinor: 50_000,
   // 試験用の決済会社の、見本の実費（Stripe の料金 3.6%）。本物のお金では使わない
@@ -91,6 +94,12 @@ export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
   creditOpen: true,
   // 2026-12-11 K: 名義の売り買いを開ける。買い手本人確認は未実装のため市場は別に閉じる。
   titleOpen: true,
+  // 2026-12-13（本人）: お金が実際に動くのは寄港日（満月の日と次の日）だけ。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1
+  portDayOnly: true,
+  // 2026-12-13（Claude の決め）: 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ。同 5.4
+  pspBearerZeroTake: 'creator',
+  // 2026-12-13（Claude の決め）: 名義を売った時の 16% のうち、遺伝子の作者へ渡す割合（5000 = 半分 = 8%）。同 5.5
+  brokerLineageShareBps: 5_000,
 });
 
 export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
@@ -107,6 +116,9 @@ export const AKIRA_CLOSED: Readonly<AkiraRuleValues> = Object.freeze({
   instantRail: 'akira_test',
   creditOpen: false,
   titleOpen: false,
+  portDayOnly: true,
+  pspBearerZeroTake: 'company',
+  brokerLineageShareBps: 0,
 });
 
 export const AKIRA_MAX_AMOUNT_MINOR = AKIRA_CLOSED.payoutMinMinor;
@@ -200,6 +212,9 @@ const RULE_CHECKS = {
   instantRail: value => value === 'akira_test' || value === 'stripe_card',
   creditOpen: isBoolean,
   titleOpen: isBoolean,
+  portDayOnly: isBoolean,
+  pspBearerZeroTake: value => value === 'company' || value === 'creator',
+  brokerLineageShareBps: isBps,
 } satisfies Record<keyof AkiraRuleValues, (value: unknown) => boolean>;
 
 const DECIDED_RULES: AkiraRules = Object.freeze({ ...AKIRA_DECIDED, invalid: false });

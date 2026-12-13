@@ -259,6 +259,47 @@ export function akiraBrokerFeeTiered(priceMinor: number, tiers: readonly AkiraBr
   return Math.max(integer(minMinor), fee);
 }
 
+/** 遺伝子の作者へ渡す代の数（1 代前から 5 代前まで）。 */
+export const AKIRA_LINEAGE_GENERATIONS = 5;
+const LINEAGE_WEIGHT_SCALE = 1_000_000;
+
+/**
+ * 名義を売った時の 16% の内訳（task 278 の 1.4。設計: docs/noah/pass-cabin-ark-20261213.md の 5.5）。
+ * 16% のうち shareBps の分（既定は半分）を、遺伝子の作者へ渡す元にする。1 代前に 1/2、2 代前に 1/4、と半分ずつ。
+ * 同じ代の作者は、血の割合（weight）で分ける。作者がいない代・端数・6 代目より前の分は、タンクへ。残りは会社。
+ * toOwners の合計 + tankMinor + companyMinor は、いつも feeMinor と等しい。
+ */
+export function akiraLineageShares(input: {
+  feeMinor: number;
+  shareBps: number;
+  generations: readonly (readonly { ownerId: string; weight: number }[])[];
+}): { toOwners: { ownerId: string; minor: number }[]; tankMinor: number; companyMinor: number } {
+  const feeMinor = integer(input.feeMinor);
+  const shareBps = integer(input.shareBps, 0, AKIRA_BPS_DENOMINATOR);
+  const pool = floorBps(feeMinor, shareBps);
+  const owners = new Map<string, number>();
+  let given = 0;
+  for (let g = 0; g < Math.min(input.generations.length, AKIRA_LINEAGE_GENERATIONS); g += 1) {
+    const members = input.generations[g];
+    const generationMinor = Math.floor(pool / 2 ** (g + 1));
+    if (members.length === 0 || generationMinor === 0) continue;
+    const weights = members.map(({ weight }) => {
+      if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Akira lineage weight must be positive');
+      return Math.max(1, Math.round(weight * LINEAGE_WEIGHT_SCALE));
+    });
+    const parts = akiraAllocate(generationMinor, weights);
+    members.forEach(({ ownerId }, i) => {
+      owners.set(ownerId, (owners.get(ownerId) ?? 0) + parts[i]);
+      given += parts[i];
+    });
+  }
+  return {
+    toOwners: [...owners].map(([ownerId, minor]) => ({ ownerId, minor })).filter(row => row.minor > 0),
+    tankMinor: pool - given,
+    companyMinor: feeMinor - pool,
+  };
+}
+
 export function akiraCanCharge(input: {
   open: boolean;
   restricted: boolean;
