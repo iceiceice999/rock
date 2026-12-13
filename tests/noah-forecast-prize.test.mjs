@@ -63,11 +63,11 @@ const OWNERS = ['u1', 'u2', 'u3', 'u4', 'few', 'creator', 'kid', 'loser'];
 
 function setup(t, options = {}) {
   const f = akiraFixture(t);
-  for (const name of ['0067_noah_compute_pool.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0083_noah_forecast_prizes.sql']) f.sql.exec(migration(name));
+  for (const name of ['0067_noah_compute_pool.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0087_noah_forecast_prizes.sql']) f.sql.exec(migration(name));
   // 2 回流しても、定義が変わらない。
   const schema = () => f.sql.prepare("SELECT name,sql FROM sqlite_schema ORDER BY name").all();
   const first = schema();
-  f.sql.exec(migration('0083_noah_forecast_prizes.sql'));
+  f.sql.exec(migration('0087_noah_forecast_prizes.sql'));
   assert.deepEqual(schema(), first);
   f.sql.exec(`
     CREATE TABLE noah_intake_families(id TEXT PRIMARY KEY, listed INT, hidden_at INT, withdrawn_at INT, claimed_by TEXT, representative_id TEXT);

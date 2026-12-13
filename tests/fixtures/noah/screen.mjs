@@ -251,6 +251,8 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-personal-build') return evePersonalBuild;
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
@@ -258,6 +260,9 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
       // 寄港日の計算（満月の式だけ。通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
+      // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
+      if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === './noah-cloud-contract.ts') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
       if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');

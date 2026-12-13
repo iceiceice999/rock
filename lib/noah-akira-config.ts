@@ -1,5 +1,3 @@
-import { SKY_MARKETPLACE_COMMISSION_BPS } from './sky-marketplace-policy.ts';
-
 export type AkiraPspBearer = 'company' | 'creator';
 export type AkiraPayoutBearer = 'payee' | 'company';
 
@@ -40,8 +38,9 @@ export type AkiraRules = Readonly<AkiraRuleValues & { invalid: boolean }>;
 
 /** docs/contracts/noah-akira-v1.rules.json の rules と sources。 */
 export const AKIRA_DECIDED: Readonly<AkiraRuleValues> = Object.freeze({
-  // 今の確定の値（2026-10-10。lib/sky-marketplace-policy.ts の SKY_MARKETPLACE_COMMISSION_BPS を読む）。0 へ切り替える時は、問 1 の確かめ待ち。codex/tasks/220
-  takeBps: SKY_MARKETPLACE_COMMISSION_BPS,
+  // 2026-12-11 17:59・18:17（本人「ゼロでいい。こっちは」。07 の 2026-12-11 の行。2026-12-13 18:54 の行でも同じ）: 利用者が作った Agent の使用（agent_usage）と買い切り（purchase）の会社の取り分は 0%。
+  // 作者のいる行だけに効く（作者のいない行・会社が回す Agent は 10000 のまま）。決済の実費は pspBearerZeroTake（受け取る側）。Sky の Stripe の道（lib/sky-marketplace-policy.ts の 10%）は、別の道なので変えない。
+  takeBps: 0,
   // 今の決まり（決済の実費は Noah の手数料から持つ）。問 1 の確かめ待ち
   pspBearer: 'company',
   // 2026-10-10 の決定（初期しきい値 1,000 円）

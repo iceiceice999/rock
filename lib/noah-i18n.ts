@@ -15,6 +15,7 @@ import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
 import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
 import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
+import { NOAH_STANDING_MESSAGES } from './noah-i18n-standing.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
@@ -28,6 +29,7 @@ import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
+import { NOAH_ARK_MESSAGES } from './noah-i18n-ark.ts';
 import { NOAH_AKIRA_MESSAGES } from './noah-i18n-akira.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
@@ -40,6 +42,7 @@ import { NOAH_USAGE_DASHBOARD_MESSAGES } from './noah-i18n-usage-dashboard.ts';
 import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
+import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
@@ -70,6 +73,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_INBOX_MESSAGES,
   ...NOAH_SEARCH_MAKE_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
+  ...NOAH_STANDING_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
   ...NOAH_POOL_MESSAGES,
@@ -99,6 +103,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_FLOW_MESSAGES,
   ...NOAH_ACCESS_MESSAGES,
   ...NOAH_TEIKIBIN_MESSAGES,
+  ...NOAH_ARK_MESSAGES,
   ...NOAH_AKIRA_MESSAGES,
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
@@ -116,6 +121,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_HELP_MESSAGES,
   ...NOAH_USAGE_MESSAGES,
   ...NOAH_PASS_MESSAGES,
+  ...NOAH_SUPPORT_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,

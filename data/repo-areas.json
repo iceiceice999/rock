@@ -627,7 +627,7 @@
         {
           "id": "teikibin",
           "name": "定期便（入金・締め・払い出し）",
-          "words": ["teikibin", "schedules", "standing", "continuous"],
+          "words": ["teikibin", "schedules", "continuous"],
           "design": ["docs/noah/spec-124-teikibin-ledger.md"]
         },
         {
@@ -647,7 +647,7 @@
           "name": "仕事を頼む・成果を受け取る・続けて動かす",
           "words": [
             "work", "result", "outbox", "output", "outputs", "tasks", "task", "drafts", "draft", "send", "artifact", "workspace", "workspaces",
-            "operation", "operations", "activity", "automation", "data", "processing"
+            "operation", "operations", "activity", "automation", "data", "processing", "standing"
           ],
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
         },

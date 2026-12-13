@@ -404,3 +404,21 @@ void test('concurrent clocks poll the same SNS account only once per interval', 
   await Promise.all([f.engine.tick(), f.engine.tick()]);
   assert.equal(f.fake.calls.poll, 2);
 });
+
+// 暗号の info 引数（作業票 290・仕様書 3 章）: 省いた時は前と同じ鍵。前に暗号にした物が開けられる。続けて任せる分の鍵とは混ざらない。
+void test('info を省いた暗号は前と同じ鍵で、前に暗号にした物が開ける。続けて任せる分（noah-standing-v1）とは別の鍵', async () => {
+  const { noahSnsCipher, NOAH_SNS_CIPHER_INFO } = await import('../lib/noah-sns-accounts.ts');
+  const KEY = 'ab'.repeat(32), enc = new TextEncoder();
+  // 前の作り方（info を直接 NOAH_SNS_CIPHER_INFO にした HKDF → AES-GCM）で暗号にする。
+  const base = await crypto.subtle.importKey('raw', Uint8Array.from(KEY.match(/../g), (v) => parseInt(v, 16)), 'HKDF', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode(OWNER), info: enc.encode('noah-sns-account-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${OWNER}\0instagram\0acct1`) }, key, enc.encode(JSON.stringify({ accessToken: 'old' }))));
+  const old = JSON.stringify({ v: 1, iv: Buffer.from(iv).toString('base64'), cipher: Buffer.from(sealed).toString('base64') });
+  assert.equal(NOAH_SNS_CIPHER_INFO, 'noah-sns-account-v1');
+  assert.deepEqual(await noahSnsCipher(KEY).open(OWNER, 'instagram\0acct1', old), { accessToken: 'old' });
+  assert.deepEqual(await noahSnsCipher(KEY, NOAH_SNS_CIPHER_INFO).open(OWNER, 'instagram\0acct1', old), { accessToken: 'old' });
+  const standing = noahSnsCipher(KEY, 'noah-standing-v1');
+  await assert.rejects(() => standing.open(OWNER, 'instagram\0acct1', old));
+  await assert.rejects(async () => noahSnsCipher(KEY).open(OWNER, 'x', await standing.seal(OWNER, 'x', { a: 1 })));
+});
