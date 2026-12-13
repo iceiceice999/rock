@@ -98,3 +98,52 @@ void test("検査 1: 形の違いを落とす", () => {
   d.points[2].id = d.points[3].id;
   assert.equal(validateData(d).length, 3);
 });
+
+const withAlso = () => normalizeData({ points: [
+  { ...mk("2026-12-13", "18:54", "eve", "Eve の相談欄", "docs", "docs/a.md"), also: ["chat"] },
+  mk("2026-12-11", "17:59", "chat", "音声の入力", "code", "lib/x.ts"),
+] });
+
+void test("also の点は両方の分野に出て、合計は 1 回だけ数える", () => {
+  const d = withAlso();
+  assert.deepEqual(validateData(d), []);
+  const sec = renderReadmeSection(d.points);
+  assert.ok(sec.includes("<summary><b>チャット・音声</b>　点 2・最新 2026-12-13</summary>"));
+  assert.ok(sec.includes("**Eve の相談欄**　— Eve の相談欄の説明　（主な分野: Eve の仕様）<br>"));
+  assert.ok(!sec.includes("**Eve の相談欄**　— Eve の相談欄の説明　（主な分野: Eve の仕様）<br>\n│<br>\n○")); // 主な分野の側には付かない
+  const chatPage = renderAreaPage(AREAS[4], [d.points[0], d.points[1]]);
+  assert.ok(chatPage.includes("（主な分野: Eve の仕様）"));
+  const evePage = renderAreaPage(AREAS[0], [d.points[0]]);
+  assert.ok(!evePage.includes("主な分野"));
+  const idx = renderIndex(d.points);
+  assert.ok(idx.includes("| Eve の仕様 | 1 |") && idx.includes("| チャット・音声 | 2 |"));
+  assert.ok(idx.includes("| 合計 | 2 |"));
+  assert.ok(idx.includes("1 つの点が 2 つの分野に出る事があります。合計は、点を 1 回だけ数えた数です。"));
+  const svg = renderSvg(d.points);
+  assert.equal((svg.match(/<circle cx="[^"]*" cy="[^"]*" r="[^"]*" fill="#EF9F27"><title>チャット・音声 2026-12-13/g) ?? []).length, 1);
+  const once = buildOutputs(d, "前の文\n");
+  assert.deepEqual(buildOutputs(normalizeData(d), once["README.md"]), once);
+});
+
+void test("悪い also は検査で落ちる", () => {
+  const bad = (also) => {
+    const d = withAlso();
+    d.points[0].also = also;
+    return validateData(d).length;
+  };
+  assert.equal(bad("chat"), 1); // 配列でない
+  assert.equal(bad(["nowhere"]), 1); // 表に無い
+  assert.equal(bad(["eve"]), 1); // area と同じ
+  assert.equal(bad(["chat", "chat"]), 1); // 重複
+  assert.equal(bad(["chat", "token", "money", "esim"]), 1); // 4 個
+  assert.equal(bad([]), 0);
+});
+
+void test("add --also が also を付ける", () => {
+  const input = { date: "2026-12-14", time: "10:00", area: "eve", title: "二つ目の分野", detail: "d", status: "docs", evidence: "", also: ["chat", "external"], sourceFile: src.file, sourceKey: src.key };
+  const d = addPoint(sample(), input);
+  assert.deepEqual(d.points[0].also, ["chat", "external"]);
+  assert.deepEqual(validateData(d), []);
+  const plain = addPoint(sample(), { ...input, also: [] });
+  assert.equal("also" in plain.points[0], false);
+});

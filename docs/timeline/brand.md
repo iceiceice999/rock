@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-◐ 2026-12-13 18:54　**名前: Pass・Cabin・Ark・寄港日**　— 「自由にブランドイメージに沿って考えてつけちゃって」。方舟に乗る券・船室・船・港でそろえた。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+● 2026-12-13 18:54　**名前: Pass・Cabin・Ark・寄港日**　— 「自由にブランドイメージに沿って考えてつけちゃって」。方舟に乗る券・船室・船・港でそろえた。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
 │<br>
-◐ 2026-12-13 18:54　**無料の画面は昭和のパソコン、eSIM の画面は 2027**　— 「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。　〔設計書だけ: `codex/tasks/280-noah-era-screens.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
+● 2026-12-13 18:54　**無料の画面は昭和のパソコン、eSIM の画面は 2027**　— 「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。　〔コードあり: `lib/noah-era.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
 │<br>
 ◐ 2026-12-12　**機能は使われる既存ページの中に置く（部屋に家具）**　— Noah／Eve のフロントは機能を既存ページの中に置き、詳しさはページ内の子画面で開く。基準は画面構成の正本に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
 │<br>
