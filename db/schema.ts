@@ -4361,3 +4361,22 @@ export const noahAgentParents = sqliteTable('noah_agent_parents', {
   primaryKey({ columns: [t.familyKey, t.parentFamilyKey] }),
   index('noah_agent_parents_parent').on(t.parentFamilyKey),
 ]);
+
+// 応援（作業票 284）。DDL は drizzle/0086_noah_supports.sql。お金の行は noah_akira_lines。
+export const noahSupports = sqliteTable('noah_supports', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  lineId: text('line_id').notNull().unique(),
+  state: text('state').notNull(),
+  thanksNeurons: integer('thanks_neurons').notNull(),
+  thanksGiven: integer('thanks_given').notNull().default(0),
+  thanksAt: integer('thanks_at'),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  index('noah_supports_family').on(t.familyKey, t.state),
+  index('noah_supports_owner').on(t.ownerId, t.createdAt),
+]);

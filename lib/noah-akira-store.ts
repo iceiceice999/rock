@@ -370,7 +370,10 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (input.instant) detailObject.instant = true;
     const detail = JSON.stringify(detailObject);
     if (detail.length > 2000) throw new NoahAgentError('行の中身が大きすぎます。', 400);
-    const takeBps = creatorOwnerId === null ? 10_000 : rules.takeBps;
+    // 応援の行（作業票 284。detail.support が真の買い切りの行）は、決まりの率にかかわらず、会社の取り分 0。
+    const support = input.kind === 'purchase' && detailObject.support === true;
+    if (support && creatorOwnerId === null) throw new NoahAgentError('応援の行には、作った人が要ります。', 400);
+    const takeBps = creatorOwnerId === null ? 10_000 : support ? 0 : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
@@ -382,7 +385,11 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   /** 請求の行を足す（R3・R6・R11）。足せない時は { ok: false, reason } を返し、書かない。 */
-  async function addLine(input: AkiraLineInput) {
+  /**
+   * with: 行と同じ batch に入れる文（作業票 284 の応援の記録）。行の番号と、名義で決まった作者を受け取る。
+   * batch が断られたら、行も、with の文も、どちらも書かれない（半分だけ進まない）。
+   */
+  async function addLine(input: AkiraLineInput, options: { with?: (lineId: string, line: { creatorOwnerId: string | null }) => ReturnType<typeof stmt>[] } = {}) {
     const line = normalizeLine(input);
     const existing = await lineByReference(line.kind, line.reference);
     if (!existing && line.creatorOwnerId !== null && line.agentRef !== null) {
@@ -435,7 +442,8 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
             AND length(mark)=64 AND mark=lower(mark) AND mark NOT GLOB '*[^0-9a-f]*'`,
         id, observedAt, realm, line.ownerId, NOAH_PARTY_CURRENT_LINE,
       ) : null;
-      if (snapshot) await db.batch([lineInsert, snapshot]);
+      const extra = options.with ? options.with(id, { creatorOwnerId: line.creatorOwnerId }) : [];
+      if (snapshot || extra.length) await db.batch([lineInsert, ...(snapshot ? [snapshot] : []), ...extra]);
       else await lineInsert.run();
     } catch (error) {
       const raced = await lineByReference(line.kind, line.reference);
