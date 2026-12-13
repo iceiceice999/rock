@@ -6,6 +6,9 @@
 // 使い方: node scripts/noah-eye-check.mjs [origin] [--out=<Git の外の dir>]
 // 手元: NOAH_PREVIEW_PUBLIC_CATALOG=1 npm run dev -- --port 5180（一覧は本番の公開の一覧を読むだけ）→ node scripts/noah-eye-check.mjs http://localhost:5180 --out=/tmp/eye
 // WebGL は Chromium の SwiftShader で動かす（--use-angle=swiftshader）。
+// --compare-live: 本番に出す前の確かめ。この branch の lib/eye を esbuild でまとめ、公開中の https://avoado.si の頁に、この試験のブラウザの中だけで差し込む。
+//   ホームのカードと Agent の詳細で、Eye の有る時と無い時の「頭の帯の下端と題名の間」「貼り付く題名と頭の帯の間」を比べ、詳細の題名を押すとバーが出るかを見る。
+//   読むだけ（本番には何も書かない。差し込んだ物は、この試験のブラウザの中だけ）。
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,6 +32,7 @@ const eyeRequest = url => { try { const path = new URL(url).pathname; return /\/
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const report = [];
 let failed = 0;
+if (args.includes('--compare-live')) { await compareLive(); process.exit(failed ? 1 : 0); }
 for (const [width, height, name, mobile] of WIDTHS) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, locale: 'ja-JP' });
   const page = await context.newPage();
@@ -119,10 +123,10 @@ for (const [width, height, name, mobile] of WIDTHS) {
     // 見えている題名だけを使う。手元で詳細の中身を読めない Agent（「見つかりませんでした」）の時は、理由を書いて飛ばす。
     const visibleTitle = await page.waitForFunction(() => [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].some(e => e.getBoundingClientRect().height > 0), null, { timeout: 30_000 }).then(() => true, () => false);
     const title = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
-    if (!visibleTitle) { results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; results.detailTitleNotUnderHeader = results.detailPartsSelectable; }
+    if (!visibleTitle) { results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; }
     else {
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
-      // 帯の分だけ下がった頭の帯の下に、題名や貼り付く題名が隠れていない（頭の帯の下端より上に出ない）。
+      // 頭の帯の下端と、題名・貼り付く題名の間を測る（参考）。
       const overlap = await page.evaluate(async () => {
         const header = document.querySelector('header[data-public-navigation]')?.getBoundingClientRect();
         const h1 = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0)?.getBoundingClientRect();
@@ -132,10 +136,10 @@ for (const [width, height, name, mobile] of WIDTHS) {
         if (sticky && header) { scrollBy(0, 600); await new Promise(r => setTimeout(r, 400)); stuck = Math.round(sticky.getBoundingClientRect().top - document.querySelector('header[data-public-navigation]').getBoundingClientRect().bottom); scrollTo(0, 0); await new Promise(r => setTimeout(r, 300)); }
         return { atTop, stuck };
       });
+      // 頭の帯の下端と題名の間（参考）。頁そのものの並びでも重なる事があるので、合否は本番の頁で Eye の有無を比べて決める（docs/services/noah-eye.md）。
       results.detailTitleGap = overlap;
-      check('detailTitleNotUnderHeader', overlap.atTop === null || (overlap.atTop >= -1 && (overlap.stuck === null || overlap.stuck >= -1)), JSON.stringify(overlap));
-      const box = await title.boundingBox();
-      if (mobile) await page.touchscreen.tap(box.x + 12, box.y + box.height / 2); else await page.mouse.click(box.x + 12, box.y + box.height / 2);
+      // 題名そのものを押す（手元では中身の足りない詳細の並びがあるので、画面の位置ではなく、題名の要素に押す事を送る）。
+      await title.evaluate(e => { const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + r.height / 2 })); });
       await page.waitForTimeout(500); check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
     check('noOverflowDetail', await noOverflow());
     // 7. 戻る。帯と名前はそのまま。
@@ -190,3 +194,59 @@ for (const [width, height, name, mobile] of WIDTHS) {
 await browser.close();
 console.log(JSON.stringify(report, null, 2));
 process.exit(failed ? 1 : 0);
+
+/** --compare-live（上の説明）。 */
+async function compareLive() {
+  const { build } = await import('esbuild');
+  const bundle = (await build({ entryPoints: [new URL('../lib/eye/start.ts', import.meta.url).pathname], bundle: true, format: 'iife', globalName: 'EyeBundle', target: 'es2020', write: false, logLevel: 'silent' })).outputFiles[0].text;
+  const live = 'https://avoado.si';
+  for (const [width, height, name, mobile] of WIDTHS) {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, locale: 'ja-JP' });
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(String(error).slice(0, 200)));
+    const results = { width, mode: 'compare-live' };
+    const check = (key, ok, detail) => { results[key] = ok ? 'PASS' : `FAIL ${detail ?? ''}`.trim(); if (!ok) failed++; };
+    const inject = async () => { await page.addScriptTag({ content: bundle }); await page.evaluate(() => { window.__eye = window.EyeBundle.startEye({ audience: 'avokado', door: false, path: location.pathname, navigate: href => location.assign(href), exit() {} }); }); await page.waitForTimeout(2200); };
+    const measure = () => page.evaluate(async () => {
+      const header = () => document.querySelector('header[data-public-navigation]')?.getBoundingClientRect();
+      const h1 = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0)?.getBoundingClientRect();
+      const atTop = header() && h1 ? Math.round(h1.top - header().bottom) : null;
+      const sticky = document.querySelector('[data-noah-market-section="title"]');
+      let stuck = null;
+      if (sticky && header()) { scrollBy(0, 700); await new Promise(r => setTimeout(r, 500)); stuck = Math.round(sticky.getBoundingClientRect().top - header().bottom); scrollTo(0, 0); await new Promise(r => setTimeout(r, 300)); }
+      return { atTop, stuck };
+    });
+    try {
+      await page.goto(live + '/noah', { waitUntil: 'domcontentloaded', timeout: 90_000 });
+      await page.waitForSelector(CARD, { timeout: 60_000 }); await page.waitForTimeout(1500);
+      const hrefs = await page.evaluate(sel => [...new Set([...document.querySelectorAll(`${sel} a[href]`)].map(a => a.getAttribute('href')).filter(h => /^\/noah\/(?:agents\/|ready\/agent|discover\/agent)/.test(h)))].slice(0, 3), CARD);
+      await inject();
+      const card = page.locator(CARD).nth(1); await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+      const box = await card.boundingBox(); mobile ? await page.touchscreen.tap(box.x + 30, box.y + 50) : await page.mouse.click(box.x + 30, box.y + 50); await page.waitForTimeout(600);
+      check('liveCardBar', (await page.evaluate(`${SH}.querySelector('#mk').textContent`)) === 'カード');
+      results.details = [];
+      for (const href of hrefs) {
+        await page.goto(live + href, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+        await page.waitForSelector('[data-noah-fullscreen-detail] h1', { timeout: 45_000 }).catch(() => undefined); await page.waitForTimeout(1500);
+        const off = await measure();
+        await inject();
+        const on = await measure();
+        const title = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 }; });
+        if (title) { mobile ? await page.touchscreen.tap(title.x, title.y) : await page.mouse.click(title.x, title.y); await page.waitForTimeout(500); }
+        const kind = title ? await page.evaluate(`${SH}.querySelector('#cmd').hidden ? null : ${SH}.querySelector('#mk').textContent`) : null;
+        if (outDir) await page.screenshot({ path: join(outDir, `eye-live-${name}-${results.details.length}.png`) });
+        results.details.push({ href: href.slice(0, 60), off, on, kind });
+        await page.evaluate(() => window.__eye?.stop());
+      }
+      const same = results.details.every(d => d.off.atTop === null || d.on.atTop === null || (d.on.atTop >= d.off.atTop - 1 && (d.off.stuck === null || d.on.stuck === null || d.on.stuck >= d.off.stuck - 1)));
+      check('liveDetailNotUnderHeader', results.details.length > 0 && same, JSON.stringify(results.details));
+      check('liveDetailTitleSelectable', results.details.length > 0 && results.details.every(d => d.kind === '題名'), JSON.stringify(results.details.map(d => d.kind)));
+      check('liveNoOverflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    } catch (error) { failed++; results.error = String(error).slice(0, 400); }
+    results.pageErrors = errors.slice(0, 5);
+    report.push(results);
+    await context.close();
+  }
+  await browser.close();
+  console.log(JSON.stringify(report, null, 2));
+}
