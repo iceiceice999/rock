@@ -226,7 +226,7 @@
 
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
-| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続し、提供元・利用状況とモデル管理を選択メニューに表示（本番クラウドの実モデル受入待ち） |
+| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続し、提供元・利用状況とモデル管理を選択メニューに表示（本番クラウドの実モデル受入待ち）。✅ 相談入力欄の「＋」からタイムラインでビルド用LLMを選択・接続して元の設計案に復帰・Macで準備・Huihuiの試用と手動選択・MCPで手順を生成（[PR #327](https://github.com/iceiceice999/rock/pull/327)） |
 
 | 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
 
@@ -258,7 +258,7 @@
 
 | 219 | [219-akira-instant-stripe.md](219-akira-instant-stripe.md) | アキラ決済: 買い切りで、受け取り残高を先に使い（相殺）、残りをカードで仮売上 → 接続 → 確定か取消（Stripe のテスト環境） | 未着手 |
 
-| 220 | [220-akira-rate-switch.md](220-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。**07 に、本人の言葉の行ができるまで始めない**（2026-10-10 の条件を取り下げるかを、本人に確かめている） | 待ち（本人の一言） |
+| 220 | [220-akira-rate-switch.md](220-akira-rate-switch.md) | アキラ決済: 売り買いの率を「0%＋決済の実費は作者」に切り替える。07 の 2026-12-11（17:59・18:17）の行「利用者が作った Agent の…会社の取り分は 0%」で始めた | ✅ PR #347（範囲 A。アキラ決済の道）。範囲 B（Stripe の道）は作らない |
 
 | 221 | [221-akira-title-trade-v2.md](221-akira-title-trade-v2.md) | アキラ決済: 名義の売り買いを「16%・売り手が払う・手数料が先」に直す（task 217 に当てる差分。率は段の表で持つ。新しい状態 `fee_paid`。前の見本 B1〜B3 は変えず、B4〜B7 を足す）。設計は [Agent の市場の設計書](../../docs/noah/agent-market.md) の 4 章 | 3.1〜3.5 の中核 [PR #275](https://github.com/iceiceice999/rock/pull/275)。3.4 の 8（画面の文）は未 |
 
@@ -318,7 +318,10 @@
 | 284 | [284-noah-support.md](284-noah-support.md) | 応援（額は自由・作った人へ・会社の取り分 0・寄港日にまとめて請求・お礼はニューロン）。2026-12-13 本人指示 | 278 の後 |
 | 285 | [285-noah-cabin.md](285-noah-cabin.md) | Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。分け前なし。1 人 1 つ。30 日は売れない）。2026-12-13 本人指示 | ✅ PR #351 |
 | 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | 279 の後 |
+| 284 | [284-noah-support.md](284-noah-support.md) | 応援（額は自由・作った人へ・会社の取り分 0・寄港日にまとめて請求・お礼はニューロン）。2026-12-13 本人指示 | ✅ PR #347 |
 | 285 | [285-noah-cabin.md](285-noah-cabin.md) | Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。分け前なし。1 人 1 つ。30 日は売れない）。2026-12-13 本人指示 | 283 の後 |
+| 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | 279 の後 |
+| 287 | [287-noah-forecast-prizes.md](287-noah-forecast-prizes.md) | 予測の賞（無料ポイントのまま。賞はニューロンとたまご券。1 人 16,000 円分まで・合計は eSIM の売上の 2% まで）。2026-12-13 本人指示 | ✅ [PR #349](https://github.com/iceiceice999/rock/pull/349) |
 | 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | ✅ PR #344 |
 | 287 | [287-noah-forecast-prizes.md](287-noah-forecast-prizes.md) | 予測の賞（無料ポイントのまま。賞はニューロンとたまご券。1 人 16,000 円分まで・合計は eSIM の売上の 2% まで）。2026-12-13 本人指示 | 278・281・283 の後 |
 | 289 | [289-timeline-open-sweep.md](289-timeline-open-sweep.md) | 年表の「まだ無い」「設計書だけ」の点を、新しい順に 5 つずつ、確かめて、作る（続けて回す）。2026-12-13 本人指示 | 277 の後（Codex へ渡す） |

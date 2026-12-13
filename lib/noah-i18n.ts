@@ -42,6 +42,7 @@ import { NOAH_USAGE_DASHBOARD_MESSAGES } from './noah-i18n-usage-dashboard.ts';
 import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
 import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
+import { NOAH_SUPPORT_MESSAGES } from './noah-i18n-support.ts';
 import { NOAH_CABIN_MESSAGES } from './noah-i18n-cabin.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
@@ -121,6 +122,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_HELP_MESSAGES,
   ...NOAH_USAGE_MESSAGES,
   ...NOAH_PASS_MESSAGES,
+  ...NOAH_SUPPORT_MESSAGES,
   ...NOAH_CABIN_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,

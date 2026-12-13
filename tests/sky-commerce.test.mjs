@@ -886,7 +886,8 @@ void test('native Akira sandbox registers the recipient, captures only after MCP
   assert.equal(checkout.data.authorized, true);
   orderId = checkout.data.orderId;
   assert.equal(f.order(orderId).amount_minor, 300);
-  assert.equal(f.order(orderId).commission_minor, 30);
+  // 2026-12-11 の本人の決定で、アキラ決済の道の注文の会社の取り分は 0（作業票 220 の表）。Stripe の道は 10% のまま。
+  assert.equal(f.order(orderId).commission_minor, 0);
   const use = { orderId, tool: 'normalize_text', args: { text: ' test ' } };
   assert.equal((await call('agent', use)).status, 403);
   assert.equal((await call('reconcile', { orderId }, { user: 'other' })).status, 404);

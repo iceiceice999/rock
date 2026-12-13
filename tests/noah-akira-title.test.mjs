@@ -121,21 +121,22 @@ void test('provisional title: income is held, released to the buyer, and late li
   const formed = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [held.id], offset: false });
   await f.store.simulateCollection(formed.statement.id);
   const before = f.balances();
-  assert.equal(before[`hold:title:${trade.id}`], 900);
+  // 2026-12-11 の本人の決定（買い切りの会社の取り分 0%・決済の実費 36 円は受け取る側）で、900 → 964 などに直した（作業票 220 の表と同じ考え）。
+  assert.equal(before[`hold:title:${trade.id}`], 964);
   await payFee(f, trade.id);
   await act(f, 'buyer', 'title.balance.sent', trade.id);
   await act(f, 'seller', 'title.balance.received', trade.id);
   const after = f.balances();
   assert.equal(after[`hold:title:${trade.id}`], 0);
-  assert.equal(after['person:buyer'], 900);
+  assert.equal(after['person:buyer'], 964);
   const lateStatement = await f.store.formStatement({ ownerId: 'fan', cause: 'instant', lineIds: [late.id], offset: false });
   await f.store.simulateCollection(lateStatement.statement.id);
-  assert.equal(f.balances()['person:buyer'], 1_800);
+  assert.equal(f.balances()['person:buyer'], 1_928);
   assert.equal(f.balances()[`hold:title:${trade.id}`], 0);
   const sold = await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 1_000, reference: 'after-done', label: '買い切り', month: MONTH, creatorOwnerId: 'seller', agentRef: AGENT, instant: true });
   assert.equal(sold.line.creator_owner_id, 'buyer', '名義の記録が勝つ');
   await f.store.refundLine(held.id, 'operator-1');
-  assert.equal(f.balances()['person:buyer'], 900, '終わった後の返金は、買い手の口から');
+  assert.equal(f.balances()['person:buyer'], 928, '終わった後の返金は、買い手の口から（作者の分 964 と実費の分担 36 の 1,000 円を戻す）');
   assert.equal(Object.values(f.balances()).reduce((a, b) => a + b, 0), 0);
   assert.equal((await f.store.audit()).J8, 0);
 });

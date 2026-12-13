@@ -11,6 +11,8 @@ import { parseNoahMarketRules } from './noah-market-config';
 import { noahAgentFactsFromDb } from './noah-title-market-facts';
 import { noahTitleDoneHook } from './noah-title-control';
 import { createNoahTeikibinStore } from './noah-teikibin-store';
+import { parseNoahSupportFlag } from './noah-support';
+import { readPoolConfig } from './noah-compute-pool-config';
 
 /** 定期便の口（task 216）。定期便の切り替えが開いている時だけ。表が無い時は、口の側が「無い」と扱う。 */
 function teikibinPort(config: Record<string, string | undefined>) {
@@ -48,6 +50,8 @@ export function noahAkiraDependencies() {
     agentFacts: noahAgentFactsFromDb(database()),
     // 名義の売り買いの終わりに、運用の権限を買った人へ渡す（task 223 の段 2）。
     titleControl: true,
+    // 応援（作業票 284）。NOAH_SUPPORT=on の時だけ開く。お礼のニューロンは、計算枠の台帳（みんなの計算の設定）が開いている時に渡す。
+    support: { open: parseNoahSupportFlag(config), pool: readPoolConfig(env as unknown as Record<string, unknown>) },
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
   };
 }

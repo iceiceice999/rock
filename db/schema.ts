@@ -4362,7 +4362,47 @@ export const noahAgentParents = sqliteTable('noah_agent_parents', {
   index('noah_agent_parents_parent').on(t.parentFamilyKey),
 ]);
 
-// Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。作業票 285）。DDL は drizzle/0086_noah_cabins.sql。
+// 応援（作業票 284）。DDL は drizzle/0086_noah_supports.sql。お金の行は noah_akira_lines。
+export const noahSupports = sqliteTable('noah_supports', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  lineId: text('line_id').notNull().unique(),
+  state: text('state').notNull(),
+  thanksNeurons: integer('thanks_neurons').notNull(),
+  thanksGiven: integer('thanks_given').notNull().default(0),
+  thanksAt: integer('thanks_at'),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  index('noah_supports_family').on(t.familyKey, t.state),
+  index('noah_supports_owner').on(t.ownerId, t.createdAt),
+]);
+
+// 予測の賞（作業票 287）。DDL は drizzle/0087_noah_forecast_prizes.sql。
+export const noahForecastPrizes = sqliteTable('noah_forecast_prizes', {
+  month: text('month').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  rank: integer('rank').notNull(),
+  gainMilli: integer('gain_milli').notNull(),
+  neurons: integer('neurons').notNull(),
+  eggTickets: integer('egg_tickets').notNull(),
+  valueMinor: integer('value_minor').notNull(),
+  createdAt: integer('created_at').notNull(),
+  grantedAt: integer('granted_at'),
+}, (t) => [primaryKey({ columns: [t.month, t.ownerScope] }), uniqueIndex('noah_forecast_prizes_month_rank').on(t.month, t.rank)]);
+
+export const noahEggTicketGrants = sqliteTable('noah_egg_ticket_grants', {
+  ownerId: text('owner_id').notNull(),
+  ref: text('ref').notNull(),
+  tickets: integer('tickets').notNull(),
+  nonce: text('nonce').notNull(),
+  grantedAt: integer('granted_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.ref] })]);
+
+// Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。作業票 285）。DDL は drizzle/0088_noah_cabins.sql。
 export const noahCabinSeries = sqliteTable('noah_cabin_series', {
   familyKey: text('family_key').primaryKey().notNull(),
   creatorOwnerId: text('creator_owner_id').notNull(),

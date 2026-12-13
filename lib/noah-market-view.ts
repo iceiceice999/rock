@@ -15,7 +15,11 @@ export type MarketItem = {
   holders?: { yes: number[]; no: number[] }; activity?: MarketActivity[];
 };
 export type MarketRelated = { agentRef: string; name: string; yes: number; no: number };
-export type MarketView = { ownerScope: string | null; canTrade: boolean; availableMilli: number | null; markets: MarketItem[]; related?: MarketRelated[] };
+/** 予測の賞の 1 行（作業票 287）。設定 NOAH_FORECAST_PRIZES が閉じている時、入口は返さない。 */
+export type MarketPrizeLine = { month: string; provisional: boolean; rank: number | null; first: { neurons: number; eggTickets: number } };
+/** 予測の賞の上位（GET ?prizes=YYYY-MM の top。持ち主の印は無い）。 */
+export type MarketPrizeTop = { rank: number; gainMilli: number; neurons: number; eggTickets: number };
+export type MarketView = { ownerScope: string | null; canTrade: boolean; availableMilli: number | null; markets: MarketItem[]; related?: MarketRelated[]; prizes?: MarketPrizeLine };
 
 /** 1 口は、当たると 1,000 ミリポイント（lib/noah-point-market-api.ts の balance の式）。注文は 1 回に 100 口まで（parseTrade）。 */
 export const MARKET_UNIT_MILLI = 1000;

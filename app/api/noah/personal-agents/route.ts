@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:workers';
+import { createNoahAskService } from '@/lib/noah-ask';
+import { noahIntakeDependencies } from '@/lib/noah-intake-server';
 import { database, requestUser } from '@/lib/fund-store';
 import { createNoahPersonalAgentsApi } from '@/lib/noah-personal-agents';
 import { noahCloudRuntime } from '@/lib/noah-cloud-api';
@@ -11,6 +13,7 @@ function handle(request: Request) {
   return createNoahPersonalAgentsApi({
     authenticate: requestUser,
     db: database(),
+    readMcpAsk: async (owner, id) => (await createNoahAskService(noahIntakeDependencies()).get(owner, id)).body,
     authorizeBuild: async owner => noahProfileStore().authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run',
       await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), true),
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 55000 }),

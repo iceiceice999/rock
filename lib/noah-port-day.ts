@@ -151,3 +151,25 @@ export function noahPortDayForMonth(month: string): NoahPortDay {
     fullMoonAt = noahFullMoonAfter(fullMoonAt);
   }
 }
+
+export type NoahPortPeriod = { index: number; startsAt: number; endsAt: number };
+
+/** 満月（n + 0.5）が起こる日の、UTC の 0 時。寄港日の 1 日目。 */
+function portPeriodStart(n: number) {
+  return Math.floor(fullMoonMs(n) / MS_PER_DAY) * MS_PER_DAY;
+}
+
+/**
+ * ms を含む「寄港日から次の寄港日まで」の期間。
+ * index は月の満ち欠けの通し番号 n（2000 年 1 月の新月を 0 とする。始まりの満月は k = n + 0.5）。
+ * startsAt は始まりの寄港日の 1 日目の 0 時、endsAt は次の寄港日の 1 日目の 0 時（UTC のミリ秒）。
+ * ms が startsAt ちょうどなら、その日から始まる期間に入る。
+ */
+export function noahPortPeriod(ms: number): NoahPortPeriod {
+  checkMs(ms);
+  const jd = ms / MS_PER_DAY + UNIX_EPOCH_JD;
+  let n = Math.floor((jd - 2451550.09766) / SYNODIC_MONTH_DAYS) + 2;
+  while (portPeriodStart(n) > ms) n -= 1;
+  while (portPeriodStart(n + 1) <= ms) n += 1;
+  return { index: n, startsAt: portPeriodStart(n), endsAt: portPeriodStart(n + 1) };
+}
