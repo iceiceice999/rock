@@ -585,6 +585,13 @@
           "design": ["docs/services/noah-device-repair.md"]
         },
         {
+          "id": "letgo",
+          "name": "手放す物を見分ける（今の人生にいらないファイルの見分け・候補フォルダ・元に戻す）",
+          "words": ["letting", "letting-go"],
+          "design": ["docs/services/noah-letting-go.md", "docs/noah/letting-go-philosophy.md"],
+          "also": ["手放す", "いらない", "断捨離", "片付け", "手放す候補"]
+        },
+        {
           "id": "device",
           "name": "本人の端末で動かす（Mac・Linux・ローカル接続・画面を取らない）",
           "words": [
