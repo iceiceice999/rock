@@ -7,6 +7,7 @@
  * - 率・額の数字は、この file に書かない。全部 rules から読む。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { noahIsPortDay, noahPortDay, noahPortDayForMonth } from './noah-port-day.ts';
 import {
   akiraAccounts, akiraAllocate, akiraMonth, akiraMonthOf, akiraPayoutFailedMoves, akiraPayoutHoldMoves, akiraPayoutPaidMoves,
   akiraPayoutPlan, akiraMonthStart,
@@ -153,12 +154,18 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
       people: people.map(({ ownerRef, action, amountMinor, costShareMinor, netMinor, rail, reason }) => ({ ownerRef, action, amountMinor, costShareMinor, netMinor, rail, reason })),
       payCount: paying.length, carryCount: people.length - paying.length,
       totalMinor: paying.reduce((sum, row) => sum + row.amountMinor, 0),
+      portDay: (({ opensAt, closesAt }) => ({ opensAt, closesAt }))(noahPortDayForMonth(month)),
     };
   }
 
   async function payoutRun(monthInput: unknown, input: { actor: string; after?: string }) {
     if (!rules.payoutOpen) throw new NoahAgentError('払い出しは、まだ開いていません。', 409);
     const month = closedMonth(monthInput);
+    // お金が実際に動くのは寄港日だけ（2026-12-13。設計 5.1）。下書き（payoutPreview）は、いつでも見られる。
+    if (rules.portDayOnly && !noahIsPortDay(now())) {
+      const next = noahPortDay(now());
+      throw new NoahAgentError(`払い出しは、寄港日（満月の日と次の日）にだけ実行できます。次の寄港日: ${new Date(next.opensAt).toISOString().slice(0, 10)}`, 409);
+    }
     const audit = await store.audit();
     if (audit.J1 !== 0 || audit.J2 !== 0 || audit.J3 !== 0) throw new NoahAgentError('帳簿の確かめが合いません。払い出しを止めました。', 409);
     const cutoff = nextMonthStart(month);
