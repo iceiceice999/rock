@@ -262,6 +262,7 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
         market={isNoahAgentPackage(manifest) || manifest.id === 'dev.noah-akira.agent'}
+        valueFacts={{ free: activeOffer ? activeOffer.amountMinor === 0 : manifest.pricing.model === 'external_contract' ? undefined : manifest.pricing.model === 'free' }}
         marketPath={`/noah?${new URLSearchParams({ package: packageKey })}`}
         intro={<>{back}{isNoahAgentPackage(manifest) && <NoahLinkPagePin packageKey={packageKey} settingsHref={`${noahManagementHref('cloud', 'profile')}#profile-sharing-title`} />}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
         uses={[{ name: '成果の合格条件', description: manifest.verification.successCondition }]}

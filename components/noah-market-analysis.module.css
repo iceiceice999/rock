@@ -30,3 +30,8 @@
 .plot p { margin: 0; }
 .panel .run { background: #1960ad; color: white; border: 0; font-weight: 600; }
 .panel .run:hover { background: #175ca9; }
+.track { height: 12px; background: var(--rule); border-radius: 6px; overflow: hidden; margin: 0 0 10px; }
+.track i { display: block; height: 100%; background: var(--series-a); border-radius: inherit; }
+.plot .weight { grid-template-columns: minmax(0,1fr) 78px 55px; }
+
+.plot { scroll-margin-block: 110px; }

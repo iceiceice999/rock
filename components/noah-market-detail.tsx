@@ -34,8 +34,8 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, marketPath, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
-  agentRef: string; marketPath?: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+export default function NoahMarketDetail({ agentRef, marketPath, valueFacts, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
+  agentRef: string; marketPath?: string; valueFacts?: import('@/lib/eve-market-values').ValueFacts; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
   /** 「市場コンテキスト」の本文（キャラクターの 1 行・分野の行・Agent の説明・原文）。 */
   context: ReactNode;
   /** 「口コミ・評価」の中身（今ある口コミ・評価）。 */
@@ -209,6 +209,7 @@ export default function NoahMarketDetail({ agentRef, marketPath, name, icon, top
   </section>;
 
   const rules = [
+    t('自分の価値観から指標を作れます。個人の点数は市場の確率・取引価格・精算を変えません。'),
     t('この市場は、{month} の 1 か月の間に、この Agent で仕事を完了した利用者が {threshold} 人以上になるかを当てます。', { month: market?.month ?? t('次の月'), threshold: market?.threshold ?? POINT_MARKET_MIN_PEOPLE }),
     t('数えるのは、Noah の中で、依頼が最後まで終わった利用者の人数です。同じ人は、何回頼んでも 1 人と数えます。'),
     t('売り買いは、無料のポイントで行います。最初に {grant} ポイントを受け取ります。ポイントの購入・換金・譲渡はできません。', { grant: marketPointsNumber(POINT_MARKET_GRANT_MILLI).toLocaleString(locale) }),
@@ -269,7 +270,7 @@ export default function NoahMarketDetail({ agentRef, marketPath, name, icon, top
                 onClick={() => setRange(item.id)}>{item.id === 'all' && !wide ? t('最大') : t(item.label)}</button>)}
             </fieldset>
           </div>}
-          <NoahMarketAnalysis key={agentRef} agentRef={agentRef} market={market} />
+          <NoahMarketAnalysis key={agentRef} agentRef={agentRef} market={market} facts={valueFacts} marketStatus={loading ? '読み込み中' : failed ? '取得失敗' : undefined} probability={!failed && market ? marketProbability(market) * 100 : null} />
         </section>
 
         {chips.current.length > 0 && <div className={styles.rows} data-noah-market-section="rows">

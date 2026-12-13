@@ -1,5 +1,6 @@
 'use client';
 
+import { valuePlan, valueScore, valueLabels, type ValueFacts, type Perspective } from '@/lib/eve-market-values';
 import type { EveIndicator } from '@/lib/eve-market-indicators';
 import { useState, useRef } from 'react';
 import { analyze, iso, readSeries, type Daily } from '@/lib/noah-market-analysis';
@@ -15,7 +16,7 @@ const sample = `日付,完了件数,健康食品の検索数,更新回数,出来
 2026-12-07,42,63,2,`;
 type Setup = { sources?: string[]; period?: string; name: string; text: string; weights: number[]; target: number; lag: number; example: boolean; market: boolean };
 const blank: Setup = { name: '', text: '', weights: [], target: 0, lag: 0, example: false, market: false };
-type Props = { agentRef: string; market?: { month: string; daily?: Daily[] } | null };
+type Props = { marketStatus?: string; agentRef: string; probability?: number | null; facts?: ValueFacts; market?: { orders?: number; month: string; daily?: Daily[] } | null };
 export default function NoahMarketAnalysis(props: Props) {
   const [open, setOpen] = useState<boolean | null>(null);
   return <div className={styles.panel}>
@@ -26,7 +27,7 @@ export default function NoahMarketAnalysis(props: Props) {
   </div>;
 }
 
-function Editor({ agentRef, market }: Props) {
+function Editor({ agentRef, market, facts, probability, marketStatus }: Props) {
   const key = 'noah:analysis:v1:' + agentRef;
   const [saved, setSaved] = useState<Setup[]>(() => {
     try {
@@ -36,6 +37,25 @@ function Editor({ agentRef, market }: Props) {
     } catch { return []; }
   });
   const [config, set] = useState<Setup>({ ...blank, market: !!market?.daily?.length });
+  const [lens, setLens] = useState<Perspective | null>(null);
+  const [periods, setPeriods] = useState<ValueFacts>({});
+  const lensKey = 'noah:perspectives:v1:' + agentRef;
+  const [plans, setPlans] = useState<Perspective[]>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(lensKey) ?? '[]');
+      return Array.isArray(stored) ? stored.filter(p => typeof p?.title === 'string' && Array.isArray(p.weights)
+        && p.weights.length === valueLabels.length && p.weights.every((n: number) => Number.isInteger(n) && Math.abs(n) <= 100)) : [];
+    } catch { return []; }
+  });
+  const [asOf, stamp] = useState(0);
+  function saveLens(plan: Perspective, remove = false) {
+    const other = plans.filter(p => p.title !== plan.title.trim());
+    const next = remove ? other : [{ ...plan, title: plan.title.trim() }, ...other];
+    try {
+      localStorage.setItem(lensKey, JSON.stringify(next));
+      setPlans(next); notify(remove ? '保存を削除しました。' : '評価方法をこのブラウザに保存しました。');
+    } catch { notify('保存できませんでした。ブラウザの空き容量を確認してください。'); }
+  }
   const [status, message] = useState('');
   const [prompt, ask] = useState('');
   const [pending, busy] = useState(false);
@@ -48,12 +68,28 @@ function Editor({ agentRef, market }: Props) {
     set({ ...config, ...change, ...('text' in change && !change.sources ? { sources: undefined, period: undefined } : {}) });
     message('');
   };
-  async function consult(question: string) {
+  async function consult(question: string, savedPlan?: Perspective) {
     if (active.current) active.current.abort();
     const controller = new AbortController();
     active.current = controller;
     busy(true); notify(''); ask(question);
     try {
+      const plan = savedPlan ?? valuePlan(question);
+      if (plan) {
+        stamp(Date.now());
+        setLens(plan);
+        setPeriods({});
+        if (facts?.users != null && facts.users >= 3) {
+          try {
+            const response = await fetch('/api/noah/eve-chat/value-facts?' + new URLSearchParams({ agent:agentRef }), { signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]) });
+            if (!response.ok) throw Error();
+            const data = await response.json() as ValueFacts;
+            if (!controller.signal.aborted) setPeriods({ growth:data.growth, active:data.active });
+          } catch { if (!controller.signal.aborted) notify('完了履歴を取得できませんでした。成長と安定は計算から除外しています。'); }
+        }
+        return;
+      }
+      setLens(null);
       const days = market && market.daily;
       const last = days && days.length ? days[days.length-1].date : null;
       const response = await fetch('/api/noah/eve-chat/indicators', {
@@ -97,16 +133,25 @@ function Editor({ agentRef, market }: Props) {
   const plot = result && <Plot result={result} count={count} target={labels[target]} name={(example ? '架空例 · ' : '') + (name || '自分の指標')} lag={lag} labels={labels} weights={weights} />;
   const automatic = Array.isArray(config.sources) && config.sources.every(v => typeof v === 'string') && typeof config.period === 'string';
   return <div className={styles.editor}>
-    <label><strong>Eveに相関分析を依頼</strong>
-      <textarea rows={2} value={prompt} maxLength={300} disabled={pending} placeholder="東京の気温とこのAgentの完了件数を直近90日で比べて"
+    <label><strong>Eveに価値観や比較したい指標を伝える</strong>
+      <textarea rows={2} value={prompt} maxLength={300} disabled={pending} placeholder="使いやすさを最優先、利用実績と無料かどうかも重視"
         onChange={e => ask(e.target.value)} />
     </label>
     <div className={styles.row}>
       <button type="button" className={styles.run} disabled={pending || !prompt.trim()} onClick={() => void consult(prompt)}>{pending ? '取得中…' : 'Eveで分析'}</button>
+      <button type="button" disabled={pending} onClick={() => void consult('使いやすさを最優先、利用実績と無料かどうかも重視')}>使いやすさ重視</button>
+      <button type="button" disabled={pending} onClick={() => void consult('成長と安定を3対1で評価')}>成長と安定</button>
       <button type="button" disabled={pending} onClick={() => void consult('直近60日の東京の気温とドル円を比較して')}>東京の気温 × ドル円</button>
     </div>
     <small>気温・降水量、ドル円・ユーロ円、Wikipedia「記事名」に対応。外部には地域の座標、通貨、記事名、期間のうち必要なものだけを送ります。</small>
-    {notice && <div role="alert">{notice}{text && ' 下は前の結果です。'}</div>}
+    {plans.length > 0 && <select aria-label="保存した評価方法" value="" disabled={pending} onChange={e => {
+      const plan = plans[Number(e.target.value)]; void consult(plan.title, plan);
+    }}><option disabled value="">保存した評価方法を開く</option>{plans.map((p,i) => <option key={p.title} value={i}>{p.title}</option>)}</select>}
+    {lens && <ValueComparison plan={lens} facts={{ ...facts, ...periods }} now={asOf} marketStatus={marketStatus} market={market} probability={probability}
+      busy={pending} change={setLens} save={saveLens} exists={plans.some(p => p.title === lens.title.trim())} />}
+    {notice && <output>{notice}{!lens && text && ' 下は前の結果です。'}</output>}
+    {lens && <button type="button" onClick={() => { update({}); setLens(null); }}>時系列の相関分析に戻る</button>}
+    {!lens && <>
     {automatic && <>
       <small>{config.period} · {(config.sources ?? []).join(' ／ ')}</small>
       {plot}
@@ -148,6 +193,7 @@ function Editor({ agentRef, market }: Props) {
       {existing && <button type="button" onClick={() => persist(true)}>保存を削除</button>}
       <output>{status}</output>
     </div>
+    </> }
   </div>;
 }
 
@@ -185,5 +231,38 @@ function Plot({ result: { points, r }, name, target, lag, count, labels, weights
       <small>{labels.flatMap((label,i) => weights[i] && label !== target ? [label + ' ' + p.row.values[i]] : []).join(' ／ ')}</small>
     </>}
     <small>ピアソン相関は因果関係を示しません。少数の観測や共通の上昇傾向、時間差の選び方でも値は変わります。</small>
+  </section>;
+}
+
+function ValueComparison({ plan, facts, now, probability, marketStatus, market, change, save, exists, busy }: {
+  plan: Perspective; facts: ValueFacts; now: number; marketStatus?: string; probability?: number | null; market: Props['market'];
+  change: (p:Perspective) => void; save: (p:Perspective, remove?:boolean) => void; exists:boolean; busy:boolean;
+}) {
+  const { rows, score, total } = valueScore(facts,plan.weights,now);
+  const excluded = rows.filter(row => row.w && row.score == null);
+  const weakest = rows.filter(row => row.w && row.score != null).sort((a,b) => Number(a.score)-Number(b.score))[0];
+  return <section className={styles.plot} aria-label="市場と私の評価">
+    <label>私の指数名<input maxLength={80} value={plan.title} onChange={e => change({ ...plan, title:e.target.value })} /></label>
+    <div className={styles.dates}><b>自分の基準への適合度</b><strong>{busy ? '集計中' : score == null ? '算出不可' : score.toFixed(1)+'点'}</strong></div>
+    <div className={styles.track}>{!busy && score != null && <i style={{width:score+'%'}} />}</div>
+    <div className={styles.dates}><b>{market?.month} 市場の「はい」</b><strong>{marketStatus ?? (probability == null ? '未開設' : probability.toFixed(1)+'%')}</strong></div>
+    <div className={styles.track}>{!marketStatus && probability != null && <i style={{width:probability+'%',background:'var(--series-b)'}} />}</div>
+    <small>{!marketStatus && market?.orders === 0 && '取引前の初期値です。'}個人指数は100点満点です。市場は月間の完了者数についての予測確率です。点数は価格や精算に影響しません。</small>
+    {!busy && excluded.length > 0 && <p>データ不足で除外　{excluded.map(r => r.label).join('・')}。{score == null ? '別の項目に重みを付けてください。' : '残りの重みで再計算しました。'}</p>}
+    {!busy && weakest && Number(weakest.score) < 50 && <p>評価を下げた項目　{weakest.label}（{weakest.score?.toFixed(1)}点）</p>}
+    <small>重みの比で平均します。マイナスは評価を反転、0は除外します。</small>
+    {rows.map(({label,score:part,reason,w},i) => (w !== 0 || part !== null || i < 7) && <div key={label}>
+      <label className={styles.weight}>{label}
+        <input type="number" min={-100} max={100} value={w || ''} placeholder="0" disabled={busy} onChange={e => change({ ...plan, weights:plan.weights.map((v,j) =>
+          i === j ? Math.max(-100,Math.min(100,Math.trunc(Number(e.target.value)))) : v) })} />
+        <b>{part != null && total ? Number((Math.abs(w)*100/total).toFixed(1))+'%' : '—'}</b>
+      </label>
+      <small>{reason}{part != null && w !== 0 && ' · '+part.toFixed(1)+'点'}</small>
+    </div>)}
+    <div className={styles.row}>
+      <button type="button" disabled={busy || !plan.title.trim() || !plan.weights.some(Boolean)} onClick={() => save(plan)}>{exists ? '評価方法を上書き' : '評価方法を保存'}</button>
+      {exists && <button type="button" onClick={() => save(plan,true)}>評価方法を削除</button>}
+    </div>
+    <small>指数名と重みをこのブラウザに保存し、次回は取得できた最新の値で評価します。</small>
   </section>;
 }

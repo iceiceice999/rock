@@ -132,6 +132,20 @@
       "id": "2026-12-14-noah-detail-2b465f"
     },
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "noah-detail",
+      "title": "価値観をEveに伝えて市場と個人指数を比較",
+      "detail": "根拠と重み、欠測を本人に示し、価格や精算を変えない。",
+      "status": "code",
+      "evidence": "lib/eve-market-values.ts",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。自分の価値観をEveに伝え、Agent詳細で個人指数と市場の評価を比較する"
+      },
+      "id": "2026-12-14-noah-detail-cabf1e"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",

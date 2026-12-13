@@ -1,6 +1,13 @@
 // 掲載中の Agent の詳細を、予測市場の詳細の並びで出す画面の言葉（task 276。components/noah-market-detail.tsx・noah-market-ticket.tsx・noah-market-chart.tsx）。
 // 日本語の元の文 → 英語・中国語（簡体）・韓国語・スペイン語・アラビア語。{名前} は、どの言葉でも同じ物を残す。
 export const NOAH_MARKET_DETAIL_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  '自分の価値観から指標を作れます。個人の点数は市場の確率・取引価格・精算を変えません。': [
+    'Create an index based on your priorities. Your score has no effect on market probabilities, prices or settlement.',
+    '你可以按自己的价值观创建指标。个人评分不会影响市场概率、价格或结算。',
+    '자신의 가치관에 따라 지표를 만들 수 있습니다. 개인 점수는 시장 확률, 가격, 정산에 영향을 주지 않습니다.',
+    'Crea un índice según tus prioridades. Tu puntuación no afecta a las probabilidades, los precios ni la liquidación.',
+    'يمكنك إنشاء مؤشر وفق أولوياتك. لا تؤثر درجتك الشخصية في احتمالات السوق أو الأسعار أو التسوية.',
+  ],
   '{month} に {threshold} 人以上': ['{threshold}+ people in {month}', '{month} 达到 {threshold} 人以上', '{month}에 {threshold}명 이상', '{threshold} o más personas en {month}', '{threshold} أشخاص أو أكثر في {month}'],
   '注文を記録しました。': ['Your order was recorded.', '订单已记录。', '주문을 기록했습니다.', 'Se registró tu orden.', 'تم تسجيل طلبك.'],
   '注文は成立しませんでした。価格と残高を見直してください。': ['The order did not go through. Check the price and your balance.', '订单未成交。请检查价格和余额。', '주문이 성립되지 않았습니다. 가격과 잔액을 확인하세요.', 'La orden no se completó. Revisa el precio y tu saldo.', 'لم يكتمل الطلب. راجع السعر ورصيدك.'],
