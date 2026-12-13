@@ -57,6 +57,8 @@ def attach(device, worker):
 
 def test(tmp, restart):
     binary = tmp / "runner"
+    subprocess.run(["c++", "-std=c++17", "tests/hold.cpp", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Itests", "tests/storage.cpp", "-lz", "-o", binary], check=True)
     subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "test.cpp", "-o", binary], check=True)

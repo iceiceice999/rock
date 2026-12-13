@@ -1,0 +1,290 @@
+/**
+ * Eye が Noah の頁で選べる部品（docs/services/noah-eye.md の 3 章）。
+ * - ホーム（/noah・/eye）: カード・案内カード・絞り込みのタブ・一覧の設定・並び（見本 2026-12-13 の sites/noah.js と同じ選び方）。
+ * - Agent の詳細（/noah/agents/…・/noah/ready/agent・/noah/discover/agent）: 題名・説明・表紙・主な操作・節。
+ * - どの頁でも: 頭の帯（ロゴ・学ぶ・検索・アカウント）と、下の帯。
+ * - それ以外: 見出し・リンク・ボタン・画像・カードのようなまとまり・節を、汎用の部品として選べる（行き止まりの頁を作らない）。
+ * 部品の鍵（key）は、頁の住所・種類・場所の手がかり（要素の名前・元の文字・同じ物の中の順番）から作る。
+ * カードは data-agent-pin-id を使い、どの頁でも同じ鍵になる。
+ */
+import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
+import { EYE_ORIGINAL_ATTRIBUTE, type EyeTarget } from './ops.ts';
+
+export type EyeT = (key: string, values?: Record<string, string | number>) => string;
+export type EyePartDef = {
+  type: string;
+  sel: string;
+  src: string | ((el: Element) => string);
+  name: (el: Element, t: EyeT) => string;
+  /** 構造の木での深さ。 */
+  d: number;
+  /** どの頁でも同じ部品（頭の帯など）。 */
+  shared?: boolean;
+  title?: (el: Element) => Element[];
+  desc?: (el: Element) => Element[];
+  movable?: boolean;
+  /** 大きなまとまり（並び・帯・節）。中の見出しやボタンを押した時は、中の物を選ぶ。 */
+  container?: boolean;
+};
+export type EyePart = { el: Element; type: string; src: string; d: number; key: string; page: string; movable: boolean; def: EyePartDef | null;
+  name: string; title: Element[]; desc: Element[]; lead?: boolean };
+
+export const EYE_REPO = 'https://github.com/iceiceice999/rock/blob/main/';
+/** 部品の鍵を覚えておく印（探し直す時の近道。確かめてから使う）。 */
+export const EYE_KEY_ATTRIBUTE = 'data-eye-k';
+
+const textOf = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+const first = (el: Element, sel: string) => textOf(el.querySelector(sel));
+const all = (el: Element, sel: string) => Array.from(el.querySelectorAll(sel));
+const short = (value: string, n = 48) => value.length > n ? value.slice(0, n - 1) + '…' : value;
+/** 元の文字（変えた後でも、変える前の文字）。 */
+const originalText = (el: Element) => el.getAttribute(EYE_ORIGINAL_ATTRIBUTE) ?? textOf(el);
+
+/** 住所を、操作の頁に直す。/eye と短い住所（/gemini など）は、行き先の頁。 */
+export function eyePageOf(pathname: string): string {
+  const path = (pathname || '/').split('?')[0].replace(/\/+$/, '') || '/';
+  if (path === '/eye') return '/noah';
+  return (noahShortPageDestination(path)?.split('?')[0] ?? path) || '/';
+}
+
+/** 頁の元のコード（推定）。分かっている頁は決まったファイル、ほかは `≈ ` を付けた推定。 */
+export function eyePageSource(page: string): string {
+  if (page === '/noah' || page === '/') return 'app/noah/page.tsx';
+  if (/^\/noah\/agents\/[^/]+$/.test(page)) return 'app/noah/agents/[id]/page.tsx';
+  if (page === '/noah/ready/agent') return 'app/noah/ready/agent/page.tsx';
+  if (page === '/noah/discover/agent') return 'app/noah/discover/agent/page.tsx';
+  const segments = page.split('/').filter(Boolean).map(segment => /^[0-9a-f-]{16,}$/i.test(segment) || /^\d+$/.test(segment) || segment.length > 40 ? '[id]' : segment);
+  return '≈ app/' + segments.join('/') + '/page.tsx';
+}
+
+const CARD = 'li[data-agent-pin-id]';
+const cardTitle = (el: Element) => all(el, '[class*="_name_"], [class*="_wideCoverName_"], [class*="_mobileVideoName_"], [class*="_videoTitle_"] > strong:not([data-title-ja]), [class*="_still_"]');
+const headerSrc = 'components/noah-shell.tsx';
+const detailSrc = (el: Element) => el.closest('[data-noah-market-layout]') ? 'components/noah-market-detail.tsx' : 'components/noah-detail-template.tsx';
+
+/** どの頁にもある部品（頭の帯と下の帯）。 */
+const SHARED: EyePartDef[] = [
+  { type: 'brand', sel: '[class*="_gridBrand_"]', src: headerSrc, name: el => first(el, 'strong') || 'Nöah', d: 2, shared: true, title: el => all(el, 'strong') },
+  { type: 'link', sel: '[class*="_publicPrimaryNav_"] a', src: headerSrc, name: el => textOf(el), d: 2, shared: true, title: el => [el] },
+  { type: 'button', sel: 'header[data-public-navigation] [class*="_trigger_"]', src: 'components/noah-global-search.tsx', name: (_el, t) => t('n.search'), d: 2, shared: true },
+  { type: 'button', sel: '[class*="_feedControlsButton_"]', src: headerSrc, name: (_el, t) => t('n.options'), d: 2, shared: true },
+  { type: 'button', sel: '[class*="_accountTrigger_"]', src: 'components/noah-account-menu.tsx', name: (_el, t) => t('n.account'), d: 2, shared: true },
+  { type: 'bar', container: true, sel: '[class*="_mobileHomeNav_"]', src: headerSrc, name: (_el, t) => t('n.bar'), d: 1, shared: true },
+  { type: 'header', container: true, sel: 'header[data-public-navigation]', src: headerSrc, name: (_el, t) => t('n.header'), d: 1, shared: true },
+];
+
+/** ホームの部品（見本の sites/noah.js と同じ選び方）。 */
+const HOME: EyePartDef[] = [
+  { type: 'card', sel: CARD, src: 'components/noah-agent-pin.tsx', name: el => el.querySelector('article')?.getAttribute('aria-label') || first(el, 'strong'), d: 2,
+    title: cardTitle, desc: el => all(el, '[class*="_summary_"]').slice(0, 1), movable: true },
+  { type: 'guide', sel: 'li[data-noah-howto]', src: 'components/noah-howto-card.tsx', name: (el, t) => first(el, 'h2') || t('n.howto'), d: 2, title: el => all(el, 'h2').slice(0, 1), movable: true },
+  { type: 'tab', sel: '[class*="_timelineTabs_"] > *', src: 'components/noah-pin-home.tsx', name: el => textOf(el), d: 2, title: el => [el], movable: true },
+  { type: 'menu', container: true, sel: '[class*="_timelineOptions_"]', src: 'components/noah-pin-home.tsx', name: (_el, t) => t('n.options'), d: 1 },
+  { type: 'tabs', container: true, sel: '[class*="_timelineTabs_"]', src: 'components/noah-pin-home.tsx', name: (_el, t) => t('n.tabs'), d: 1 },
+  { type: 'grid', container: true, sel: 'ul[data-agent-pin-grid]', src: 'components/noah-agent-pin.tsx', name: (_el, t) => t('n.grid'), d: 1 },
+];
+
+/** Agent の詳細の部品（components/noah-detail-template.tsx・components/noah-market-detail.tsx）。 */
+const DETAIL: EyePartDef[] = [
+  { type: 'title', sel: '[data-noah-fullscreen-detail] h1', src: detailSrc, name: el => textOf(el), d: 2, title: el => [el] },
+  { type: 'summary', sel: '[data-noah-fullscreen-detail] [class*="_templateSummary_"]', src: detailSrc, name: el => short(textOf(el), 32), d: 2, desc: el => [el] },
+  { type: 'cover', sel: '[data-noah-fullscreen-detail] section[class*="_screen_"]', src: detailSrc, name: (el, t) => el.getAttribute('aria-label') || t('n.cover'), d: 1 },
+  { type: 'button', sel: '[class*="_templateAction_"] a, [class*="_templateAction_"] button, [data-noah-market-section="connect"] a, [data-noah-market-section="connect"] button', src: detailSrc, name: el => textOf(el) || el.getAttribute('aria-label') || '', d: 2, title: el => [el] },
+  { type: 'section', container: true, sel: '[data-noah-fullscreen-detail] section, [data-noah-fullscreen-detail] details#noah-detail-more, [data-noah-market-section]', src: detailSrc,
+    name: (el, t) => first(el, 'h2, h3, summary') || el.getAttribute('aria-label') || t('kind.section'), d: 1 },
+  { type: 'detail', container: true, sel: 'main[data-noah-fullscreen-detail]', src: detailSrc, name: (_el, t) => t('n.detail'), d: 0 },
+];
+
+/** 汎用の部品（どの頁でも、上の表に無い物）。内側の物が先。 */
+const GENERIC: Array<{ type: string; sel: string; d: number }> = [
+  { type: 'image', sel: 'img, video, picture, canvas, svg[role="img"]', d: 3 },
+  { type: 'heading', sel: 'h1, h2, h3, h4', d: 2 },
+  { type: 'link', sel: 'a[href]', d: 2 },
+  { type: 'button', sel: 'button, summary, [role="button"], input[type="submit"]', d: 2 },
+  { type: 'text', sel: 'p, label, figcaption, blockquote', d: 3 },
+  { type: 'block', sel: 'article, li, [role="listitem"], figure, form', d: 2 },
+  { type: 'section', sel: 'section, details, nav, aside, header, footer, main', d: 1 },
+];
+
+export function eyePartDefs(page: string): EyePartDef[] {
+  const defs = [...SHARED];
+  if (page === '/noah') defs.unshift(...HOME);
+  // Agent の詳細は、/noah/agents/…・/noah/ready/agent・/noah/discover/agent のどれでも同じ型（components/noah-detail-template.tsx）。
+  // 選び方は詳細の印（data-noah-fullscreen-detail）の中だけに当たるので、どの頁でも表に入れておく。
+  defs.unshift(...DETAIL);
+  // カードは、ホームでなくても（検索の結果・保存・詳細の下など）同じ物として選べる。
+  if (page !== '/noah') defs.unshift(HOME[0]);
+  return defs;
+}
+
+/** 部品の鍵の手がかり: 要素の名前・元の文字（60 字まで）・同じ名前と文字の物の中の順番。 */
+function locator(el: Element): { tag: string; text: string; n: number } {
+  const tag = el.tagName.toLowerCase();
+  const text = textKey(el);
+  const doc = el.ownerDocument;
+  let n = 0;
+  for (const other of Array.from(doc.getElementsByTagName(tag))) { if (other === el) break; if (textKey(other) === text) n++; }
+  return { tag, text, n };
+}
+function textKey(el: Element): string {
+  if (el.tagName === 'IMG') return 'img:' + ((el as HTMLImageElement).alt || (el.getAttribute('src') ?? '').split('?')[0].split('/').pop() || '');
+  return originalText(el).slice(0, 60);
+}
+
+export function eyeKeyOf(el: Element, type: string, page: string, shared: boolean): string {
+  if (type === 'card') return 'card:' + (el.getAttribute('data-agent-pin-id') ?? '');
+  const { tag, text, n } = locator(el);
+  return [shared ? '*' : page, type, tag, n, text].join('|');
+}
+
+function makePart(el: Element, def: EyePartDef | null, type: string, d: number, page: string, t: EyeT, src: string): EyePart {
+  const shared = !!def?.shared || type === 'card';
+  const genericTitle = ['heading', 'link', 'button', 'text'].includes(type) ? [el] : [];
+  return {
+    el, type, d, src, def, page: shared ? '*' : page, key: eyeKeyOf(el, def ? type : 'g:' + type, page, shared), movable: !!def?.movable,
+    name: short((def ? def.name(el, t) : genericName(el, type, t)) || t('kind.' + type), 60),
+    title: def ? def.title?.(el) ?? [] : genericTitle, desc: def?.desc?.(el) ?? [],
+  };
+}
+function genericName(el: Element, type: string, t: EyeT): string {
+  if (type === 'image') return (el as HTMLImageElement).alt || el.getAttribute('aria-label') || t('kind.image');
+  if (type === 'section' || type === 'block') return first(el, 'h1, h2, h3, h4, strong, summary') || el.getAttribute('aria-label') || short(textOf(el), 30);
+  return el.getAttribute('aria-label') && !textOf(el) ? el.getAttribute('aria-label') ?? '' : short(originalText(el), 40);
+}
+function genericSource(el: Element, page: string): string {
+  if (el.closest('header[data-public-navigation], [class*="_mobileHomeNav_"]')) return headerSrc;
+  if (el.closest('[data-noah-fullscreen-detail]')) return detailSrc(el);
+  if (el.closest(CARD)) return 'components/noah-agent-pin.tsx';
+  if (page === '/noah' && el.closest('ul[data-agent-pin-grid], [class*="_timelineTools_"]')) return 'components/noah-pin-home.tsx';
+  return eyePageSource(page);
+}
+
+/**
+ * 押した所から、部品を決める。Eye 自身の部品（host）の中なら null。何にも当たらなければ頁。
+ * 1. 上へたどって、表の小さな部品（カード・タブ・題名など）があれば、それ（カードの中のリンクより、カードが先）。
+ * 2. 無ければ、上へたどって、最初に当たった汎用の部品か、表の大きなまとまり（内側が先）。
+ */
+export function eyePartOf(node: Element | null, page: string, t: EyeT, host: Element | null): EyePart | null {
+  const defs = eyePartDefs(page);
+  const top = (n: Element) => n === n.ownerDocument.body || n === n.ownerDocument.documentElement;
+  for (let n = node; n && !top(n); n = n.parentElement) {
+    if (n === host) return null;
+    for (const def of defs) if (!def.container && n.matches(def.sel)) return makePart(n, def, def.type, def.d, page, t, typeof def.src === 'string' ? def.src : def.src(n));
+  }
+  for (let n = node; n && !top(n); n = n.parentElement) {
+    for (const def of defs) if (def.container && n.matches(def.sel)) return makePart(n, def, def.type, def.d, page, t, typeof def.src === 'string' ? def.src : def.src(n));
+    for (const g of GENERIC) if (n.matches(g.sel) && visible(n)) return makePart(n, null, g.type, g.d, page, t, genericSource(n, page));
+  }
+  return eyePagePart(page, t, node?.ownerDocument ?? document);
+}
+export function eyePagePart(page: string, t: EyeT, doc: Document): EyePart {
+  return { el: doc.body, type: 'page', d: 0, src: eyePageSource(page), def: null, page, key: 'page', movable: false, name: t('n.page'), title: [], desc: [] };
+}
+function visible(el: Element): boolean {
+  const box = el as HTMLElement;
+  return box.offsetWidth > 0 || box.offsetHeight > 0 || el.getClientRects().length > 0;
+}
+
+/** 鍵から、今の頁の部品を探す（当てる仕組み・EyeApplier の find）。 */
+export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
+  if (key.startsWith('card:')) {
+    const id = key.slice(5);
+    return Array.from(doc.querySelectorAll(`${CARD}[data-agent-pin-id="${cssEscape(id)}"]`)).map(el => ({ root: el, title: cardTitle(el), desc: all(el, '[class*="_summary_"]').slice(0, 1) }));
+  }
+  const [scope, type, tag, nText, ...rest] = key.split('|');
+  if (!tag || (scope !== '*' && scope !== page)) return [];
+  const text = rest.join('|'), n = Number(nText);
+  const generic = type.startsWith('g:');
+  const def = generic ? null : eyePartDefs(page).filter(candidate => candidate.type === type);
+  if (def && !def.length) return [];
+  const fits = (el: Element) => textKey(el) === text && (!def || def.some(candidate => el.matches(candidate.sel)));
+  let found: Element | null = null;
+  for (const marked of Array.from(doc.querySelectorAll(`[${EYE_KEY_ATTRIBUTE}]`))) if (marked.getAttribute(EYE_KEY_ATTRIBUTE) === key && fits(marked)) { found = marked; break; }
+  if (!found) {
+    let seen = 0;
+    for (const el of Array.from(doc.getElementsByTagName(tag))) { if (textKey(el) !== text) continue; if (seen++ === n) { found = fits(el) ? el : null; break; } }
+    if (found) found.setAttribute(EYE_KEY_ATTRIBUTE, key);
+  }
+  if (!found) return [];
+  const matched = def?.find(candidate => found!.matches(candidate.sel));
+  const textual = generic && ['heading', 'link', 'button', 'text'].includes(type.slice(2));
+  return [{ root: found, title: matched ? matched.title?.(found) ?? [] : textual ? [found] : [], desc: matched?.desc?.(found) ?? [] }];
+}
+
+function cssEscape(value: string) {
+  return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&');
+}
+
+/** 構造の木: 頁、表の部品（読む順）、見出しと節。多すぎる時は 240 まで。 */
+export function eyeAllParts(page: string, t: EyeT, doc: Document, shown: (el: Element) => boolean): EyePart[] {
+  const out: EyePart[] = [eyePagePart(page, t, doc)];
+  const defs = eyePartDefs(page);
+  const seen = new Set<Element>();
+  const selector = [...defs.map(def => def.sel), 'h1, h2, h3, main section'].join(', ');
+  const firstCard = doc.querySelector(CARD);
+  for (const el of Array.from(doc.querySelectorAll(selector))) {
+    if (seen.has(el) || el.closest('#eye-host') || !(shown(el) || el.hasAttribute('data-eye-gone'))) continue;
+    seen.add(el);
+    const def = defs.find(candidate => el.matches(candidate.sel));
+    const part = def ? makePart(el, def, def.type, def.d, page, t, typeof def.src === 'string' ? def.src : def.src(el))
+      : makePart(el, null, /^H\d$/.test(el.tagName) ? 'heading' : 'section', /^H\d$/.test(el.tagName) ? 2 : 1, page, t, genericSource(el, page));
+    if (part.type === 'card' && el === firstCard) part.lead = true;
+    out.push(part);
+    if (out.length >= 240) break;
+  }
+  return out;
+}
+
+/** 案内が指す部品（鍵で）。無ければ代わり。 */
+const TOUR_KEYS: Record<string, { sel: string; alt?: string }> = {
+  howto: { sel: 'li[data-noah-howto]', alt: 'ul[data-agent-pin-grid]' },
+  card: { sel: CARD },
+  tabs: { sel: '[class*="_timelineTabs_"]', alt: '[class*="_feedControlsButton_"]' },
+};
+export function eyeTourTarget(key: string, doc: Document, shown: (el: Element) => boolean): Element | null {
+  const k = TOUR_KEYS[key];
+  if (!k) return null;
+  const find = (sel: string) => Array.from(doc.querySelectorAll(sel)).find(shown) ?? null;
+  return find(k.sel) ?? (k.alt ? find(k.alt) : null);
+}
+
+/** Spider の数（読むだけ）: [合格か, 言葉の鍵, 値]。 */
+export function eyeSpider(doc: Document, origin: string): Array<[boolean, string, string | number]> {
+  const q = (sel: string) => Array.from(doc.querySelectorAll(sel)).filter(el => !el.closest('#eye-host'));
+  const cards = q(CARD), covers = q(`${CARD} canvas`) as HTMLCanvasElement[], images = q('img') as HTMLImageElement[], links = q('a[href]') as HTMLAnchorElement[];
+  const loaded = images.filter(image => image.complete && image.naturalWidth > 0);
+  const safe = links.filter(link => link.href.startsWith(origin) || link.href.startsWith('https://') || link.getAttribute('href')?.startsWith('#') || link.href.startsWith('mailto:'));
+  return [
+    [true, 'sp.cards', cards.length],
+    [covers.every(canvas => canvas.dataset.painted), 'sp.covers', `${covers.filter(canvas => canvas.dataset.painted).length} / ${covers.length}`],
+    [loaded.length === images.length, 'sp.images', `${loaded.length} / ${images.length}`],
+    [safe.length === links.length, 'sp.links', `${safe.length} / ${links.length}`],
+    [true, 'sp.headings', q('h1, h2, h3').length],
+  ];
+}
+
+/** 部品の言葉（種類と名前）。 */
+export const EYE_PART_STRINGS: Record<'en' | 'ja', Record<string, string>> = {
+  en: {
+    'kind.card': 'Card', 'kind.guide': 'Guide', 'kind.tab': 'Tab', 'kind.menu': 'Menu', 'kind.brand': 'Brand', 'kind.link': 'Link', 'kind.button': 'Button', 'kind.bar': 'Tab bar',
+    'kind.tabs': 'Group', 'kind.grid': 'Grid', 'kind.header': 'Header', 'kind.page': 'Page', 'kind.title': 'Title', 'kind.summary': 'Description', 'kind.cover': 'Cover',
+    'kind.section': 'Section', 'kind.detail': 'Detail', 'kind.heading': 'Heading', 'kind.image': 'Image', 'kind.text': 'Text', 'kind.block': 'Block',
+    'n.howto': 'New to Noah?', 'n.options': 'List options', 'n.search': 'Search', 'n.account': 'Account', 'n.bar': 'Home, Search, Save', 'n.tabs': 'Filter tabs', 'n.grid': 'Agent grid',
+    'n.header': 'Header', 'n.page': 'This page', 'n.cover': 'Cover', 'n.detail': 'Agent detail',
+    'op.light': 'Switch to light appearance', 'op.dark': 'Switch to dark appearance', 'op.c4': 'Four columns', 'op.c5': 'Five columns', 'op.c3': 'Three columns', 'op.c0': 'Columns back to automatic',
+    'ap.light': 'light', 'ap.dark': 'dark', 'ap.did.light': 'Appearance set to light', 'ap.did.dark': 'Appearance set to dark', 'ap.already.light': 'Already light', 'ap.already.dark': 'Already dark',
+    'cols.did': 'Grid set to {n} columns', 'cols.didAuto': 'Grid columns back to automatic', 'cols.n': '{n} columns', 'cols.auto': 'automatic',
+    'sp.cards': 'Agent cards on the page', 'sp.covers': 'Covers drawn by the cover painter', 'sp.images': 'Images loaded', 'sp.links': 'Links that stay on this site or use https', 'sp.headings': 'Headings',
+  },
+  ja: {
+    'kind.card': 'カード', 'kind.guide': '案内カード', 'kind.tab': 'タブ', 'kind.menu': 'メニュー', 'kind.brand': 'ロゴ', 'kind.link': 'リンク', 'kind.button': 'ボタン', 'kind.bar': 'タブバー',
+    'kind.tabs': 'まとまり', 'kind.grid': '並び', 'kind.header': 'ヘッダー', 'kind.page': 'ページ', 'kind.title': '題名', 'kind.summary': '説明', 'kind.cover': '表紙',
+    'kind.section': '節', 'kind.detail': '詳細', 'kind.heading': '見出し', 'kind.image': '画像', 'kind.text': '文', 'kind.block': 'まとまり',
+    'n.howto': 'はじめての方へ', 'n.options': '一覧の設定', 'n.search': '検索', 'n.account': 'アカウント', 'n.bar': 'ホーム・検索・保存', 'n.tabs': '絞り込みのタブ', 'n.grid': 'Agent の並び',
+    'n.header': 'ヘッダー', 'n.page': 'このページ', 'n.cover': '表紙', 'n.detail': 'Agent の詳細',
+    'op.light': '明るい見た目にする', 'op.dark': '暗い見た目にする', 'op.c4': '4 列にする', 'op.c5': '5 列にする', 'op.c3': '3 列にする', 'op.c0': '列の数を自動に戻す',
+    'ap.light': '明るい', 'ap.dark': '暗い', 'ap.did.light': '見た目を明るくしました', 'ap.did.dark': '見た目を暗くしました', 'ap.already.light': 'もう明るい見た目です', 'ap.already.dark': 'もう暗い見た目です',
+    'cols.did': '並びを {n} 列にしました', 'cols.didAuto': '並びの列の数を自動に戻しました', 'cols.n': '{n} 列', 'cols.auto': '自動',
+    'sp.cards': 'ページにある Agent のカード', 'sp.covers': '表紙を描く仕組みが描いた表紙', 'sp.images': '読み込めた画像', 'sp.links': 'このサイトの中か https のリンク', 'sp.headings': '見出し',
+  },
+};

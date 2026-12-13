@@ -10,6 +10,8 @@ static OfflineClock timing;
 static bool healthy;
 static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED", "FAILED"};
 
+#include "panel.h"
+
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
     uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
@@ -21,6 +23,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (panel::receive(line)) return;
     char *space = strchr(line, ' ');
     if (!healthy || !space) {
         Serial.println("NOAH ERROR");
@@ -64,11 +67,12 @@ void setup() {
     healthy = storage.restore(job);
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
+    panel::begin();
     timing.lastFrameAt = millis();
 }
 
 void loop() {
-    static char line[48];
+    static char line[192];
     static size_t used = 0;
     while (Serial.available()) {
         int c = Serial.read();
@@ -78,12 +82,13 @@ void loop() {
                 respond(line);
             }
             used = 0;
-        } else if (c < 32 || c > 126) {
+        } else if (c < 32 || c == 127) {
             used = sizeof(line);
         } else if (used < sizeof(line)) {
             line[used++] = static_cast<char>(c);
         }
     }
     pollSensor();
-    delay(5);
+    panel::tick();
+    delay(2);
 }

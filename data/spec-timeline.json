@@ -119,6 +119,23 @@
     },
     {
       "date": "2026-12-13",
+      "time": "23:54",
+      "area": "ops",
+      "title": "共通の管理者画面 Eye を本物の頁の上で avoado.si/eye に",
+      "detail": "写しではなく本物の Noah の頁の上で動かす。入口 /eye。詳細やほかの頁へ Eye のまま進める。変えた物はこのブラウザの中だけ（段 2 の保存は別）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（23:54。共通の管理者画面を avoado.si/eye に）"
+      },
+      "status": "code",
+      "evidence": "docs/services/noah-eye.md",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-13-ops-630d77"
+    },
+    {
+      "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",
       "title": "動く表紙（動画・GIF）のカードを、ホームの一番上に全部集める",
