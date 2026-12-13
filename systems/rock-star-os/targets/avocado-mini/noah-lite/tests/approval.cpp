@@ -2,6 +2,11 @@
 #include "../src/approval.h"
 
 int main() {
+    Approval armed;
+    armed.ready = true;
+    assert(armed.update(20, true, true, false) == Approval::WAIT);
+    assert(armed.update(90, true, false, false) == Approval::ALLOW);
+    assert(armed.update(100, true, false, true) == Approval::DENY);
     Approval a;
     assert(a.update(500, true, true, false) == Approval::WAIT);
     assert(a.update(600, true, false, false) == Approval::WAIT);
