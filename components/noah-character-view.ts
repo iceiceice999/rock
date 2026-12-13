@@ -51,7 +51,11 @@ export function readNoahCloset(body: unknown): NoahCloset | null {
   };
 }
 
-/** 3 × 3 の箱。番号は 1〜9。持っているかと、絵の切り出しの位置（%）。 */
+/**
+ * 3 × 3 の箱。番号は 1〜9。持っているかと、絵の切り出しの位置（%）。
+ * 絵は background-size: 300% で 3 倍に広げる。その時の位置 p% は「箱の幅 × 2 × p / 100」だけ絵をずらすので、
+ * 列 c（0〜2）・行 r（0〜2）の切り出しは、ちょうど (50c)% (50r)%。ピース 1 が絵の左上、ピース 9 が右下。
+ */
 export function noahPuzzleTiles(pieces: number) {
   return Array.from({ length: 9 }, (_, index) => ({
     number: index + 1,
@@ -59,6 +63,9 @@ export function noahPuzzleTiles(pieces: number) {
     position: `${(index % 3) * 50}% ${Math.floor(index / 3) * 50}%`,
   }));
 }
+
+/** 9 枚そろったか（そろった時は、切れ目の無い 1 枚の絵で出す）。入口が completed を返した時も、そろった形にする。 */
+export const noahPuzzleWhole = (pieces: number, completed = false) => completed || (pieces & 0b111111111) === 0b111111111;
 
 export const noahPuzzleHeld = (pieces: number) => noahPuzzleTiles(pieces).filter(tile => tile.held).length;
 
