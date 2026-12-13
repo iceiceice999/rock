@@ -146,3 +146,18 @@ void test('one trade: buyer is told to wait for the fee, then may send the rest;
   assert.match(own.text(), /手数料 [￥¥]480,000 を、払ってください。/u);
   assert.equal(own.find('a', '今すぐ払う').length, 1);
 });
+
+void test('offer: with no minimum fee (0), the fee rule does not show a minimum, in Japanese and English', async () => {
+  const body = OPEN({ limits: { ...LIMITS, brokerFeeMinMinor: 0 } });
+  const ui = screen({ modules, fetch: async () => ({ body }) });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /仲介の手数料（売り手が払います）: 代金の 16%。/u);
+  assert.doesNotMatch(page.text(), /最低 [￥¥]0/u);
+  assert.doesNotMatch(page.text(), /仲介の手数料[^。]*。[^。]*最低/u);
+  const english = screen({ modules, locale: 'en', fetch: async () => ({ body }) });
+  const en = english.mount('components/noah-akira-money.tsx', {});
+  await en.flush();
+  assert.match(en.text(), /Brokerage fee \(paid by the seller\): /u);
+  assert.match(en.text(), /Brokerage fee \(paid by the seller\): 16% of the price\.The fee/u, "the minimum sentence is not shown");
+});
