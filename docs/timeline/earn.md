@@ -10,7 +10,7 @@
 │<br>
 ◌ 2026-12-14　**登録情報 Agent を使って収益の試作を繰り返す**　— 仕事の発見、Agent の生成、実行、改善を利用者が止めるまで繰り返す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
 │<br>
-◐ 2026-12-14　**売り場への道は 3 本（会社の口・Agent 向けの口・本人の口）**　— 本人の口は、手が本人の端末で動く時だけ。確認待ち。　〔設計書だけ: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
+● 2026-12-14　**売り場への道は 3 本（会社の口・Agent 向けの口・本人の口）**　— 本人の口は、手が本人の端末で動く時だけ。確認待ち。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
 │<br>
 ● 2026-12-14　**登録情報 Agent で、仕事の発見・Agent の生成・実行・改善を繰り返す**　— 本人が止めるまで繰り返す。作業票 275 の続き。　〔コードあり: `scripts/eve-revenue-loop.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
 │<br>
