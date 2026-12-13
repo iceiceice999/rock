@@ -38,7 +38,7 @@ export default {
     try {
       const body = await read(request);
       if (body?.action === 'chat' || body?.action === 'eve-build') return await eveChat(body, env, ctx);
-      if (['owner-usage', 'tiger-ticket', 'tiger-claim'].includes(body?.action)) {
+      if (['owner-usage', 'tiger-ticket', 'tiger-claim', 'character-grant'].includes(body?.action)) {
         if (env.NOAH_CLOUD_MODE !== 'free' || !/^[a-f0-9]{64}$/.test(body.owner ?? '')) return json({ error: 'invalid_request' }, 400);
         if (body.action === 'tiger-ticket') {
           if (typeof body.device !== 'string' || !TIGER_DEVICE.test(body.device)) return json({ error: 'invalid_request' }, 400);
@@ -46,6 +46,11 @@ export default {
         }
         const budget = env.BUDGET.getByName('global');
         if (body.action === 'owner-usage') return rpc(budget, { action: body.action, owner: body.owner });
+        // たまごとパズルの、かぶりのニューロン（作業票 281）。トラのゲームのごほうびと同じ月の上限・同じ記録を使う。
+        if (body.action === 'character-grant') {
+          if (typeof body.run !== 'string' || !/^(?:egg|puzzle):[A-Za-z0-9:-]{1,80}$/.test(body.run) || !Number.isSafeInteger(body.coins) || body.coins < 1 || body.coins > 20) return json({ error: 'invalid_request' }, 400);
+          return rpc(budget, { action: body.action, owner: body.owner, run: body.run, coins: body.coins });
+        }
         const checked = await verifyTigerClaim(body.owner, key, body.claim, Date.now());
         if ('error' in checked) return json({ error: checked.error }, checked.status);
         const preflight = await rpc(budget, { action: 'tiger-preflight', owner: body.owner });
@@ -91,6 +96,12 @@ export class NoahCloudBudget extends DurableObject {
       const rawReward = rewardKey ? saved.get(rewardKey) : null;
       const reward = rawReward ? tigerRewardState(rawReward, day) : null;
       const ownerLimit = tigerDailyLimit(NOAH_FREE_CLOUD_LIMITS.ownerDailyNeurons, reward);
+      if (input.action === 'character-grant' && rewardKey) {
+        const month = tigerRewardState(rawReward, day);
+        const { granted, cap } = grantTigerReward(month, `character:${input.run}`, input.coins, now, quota.ownerDailyNeurons);
+        if (granted) await this.ctx.storage.put(rewardKey, month);
+        return json({ granted, earned: month.earned, cap });
+      }
       if (input.action === 'tiger-claim' && rewardKey) {
         if (input.run.slice(0, 7) !== day.slice(0, 7)) return json({ error: 'game_ticket_expired' }, 410);
         const month = tigerRewardState(rawReward, day);
