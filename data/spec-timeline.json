@@ -76,6 +76,34 @@
   ],
   "points": [
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "character",
+      "title": "Noah のホームで白虎と Eve が歩く",
+      "detail": "元のドット絵を使い、利用者が散歩を止められるようにする。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Noah の実際のホームで、白虎と Eve のド"
+      },
+      "status": "code",
+      "evidence": "components/noah-home-mascots.tsx",
+      "id": "2026-12-14-character-b8f845"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "LLMタイムラインからBuildへ戻る",
+      "detail": "モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveの「＋ モデルを繋ぐ」"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-98d53e"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",
@@ -333,8 +361,8 @@
       "area": "market",
       "title": "上がる下がるは無料ポイントのまま。賞は会社が出す物",
       "detail": "「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-forecast-prize.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。上がる下がる）"
@@ -361,8 +389,8 @@
       "area": "market",
       "title": "Cabin: 証券に当たらない形（ニューロンで売り買いする席）",
       "detail": "「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-cabin-store.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。Cabin）"
@@ -480,6 +508,20 @@
       "status": "code",
       "evidence": "lib/noah-support-store.ts",
       "id": "2026-12-13-money-8b13c4"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "eve",
+      "title": "入力欄の「＋」からビルド用LLMを選ぶ",
+      "detail": "選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（Eveの入力欄）"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-13-eve-3f0c0e"
     },
     {
       "date": "2026-12-13",

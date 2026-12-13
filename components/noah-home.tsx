@@ -1,7 +1,8 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import NoahPinHome from './noah-pin-home';
+import NoahHomeMascots, { NoahMascotMotionToggle } from './noah-home-mascots';
 import { useNoahShelfOpen } from './noah-shelf-open';
 import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
@@ -17,6 +18,7 @@ const NoahPackageRow = dynamic(() => import('./noah-package-row'));
 // Search and legacy timeline anchors use the same home, without replacing it.
 export default function NoahHome({ mode = 'local', tools, section = 'home', initialPage, initialHowto }: { mode?: NoahSurfaceMode; base?: string; tools?: ReactNode; section?: 'home' | 'learn'; initialPage?: { key: string; page: NoahPinHomePage }; initialHowto?: boolean }) {
   const params = useSearchParams();
+  const pathname = usePathname();
   const router = useRouter();
   const shelfOpen = useNoahShelfOpen();
   const legacyWish = params.has('wish') || params.has('helper');
@@ -55,10 +57,16 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
     if (view === 'discover') url.searchParams.set('view', 'discover');
     window.location.assign(url.pathname + url.search + '#noah-collection');
   }
+  const mascots = pathname === '/noah' && section === 'home' && mode === 'public'
+    && !tools && !query && !source && !topic && !legacyWish
+    && !params.has('pack') && !params.has('revenueAgent');
+  const eraParam = params.get('era');
   return <>
+    {mascots && <NoahHomeMascots eraParam={eraParam} />}
     {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
         旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
     <NoahPinHome key={`${section}:${view ?? ''}:${source}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
+      mascotSetting={mascots ? <NoahMascotMotionToggle eraParam={eraParam} /> : undefined}
       packages={packages ? <NoahPackageRow/> : undefined}
       packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>
     {tools}

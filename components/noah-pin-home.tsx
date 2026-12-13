@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import NoahTimelineModels from "./noah-timeline-models";
 import { useSearchParams } from 'next/navigation';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
@@ -56,12 +57,13 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 
 export type NoahPinHomePage={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
 type Page = NoahPinHomePage;
-export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
+export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage,mascotSetting}:{fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
   /** パッケージの列（task 126 の 3.2）。PC の正規ホームでは単発 Agent 一覧の直前に置く。 */
   packages?:ReactNode;
   /** スマホで 1 枚ずつ見る時のパッケージの列。並びの、願いの入口の次の 1 枚にする（一覧の上に置くと、画面に固定の並びの下に隠れる）。 */
   packagesPage?:ReactNode;
   initialHowto?: boolean;
+  mascotSetting?: ReactNode;
   /** The server-rendered first page, when the request was the plain home. */
   initialPage?: { key: string; page: Page }}) {
   const params=useSearchParams();
@@ -349,6 +351,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
             <summary>{t('おすすめの設定')}</summary>
             {showRecommendations && <NoahRecommendations key={current.page.ownerScope} ownerScope={current.page.ownerScope} onChange={() => setAttempt(n => n + 1)} />}
           </details>}
+          {mascotSetting}
           {current?.page && <span>{t('{count}件', { count: current.page.total.toLocaleString(locale) })}</span>}
         </div>
       </details>
@@ -385,6 +388,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const showHowto = showFirstJobs && !searchQuery && !source && !topic && howto.show;
   const lead = showHowto ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li> : undefined;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
+  {searchQuery.toLowerCase() === "llm" && params.get("evePick") && <NoahTimelineModels key={params.get("evePick")} token={params.get("evePick")!} items={items} />}
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && packages}
