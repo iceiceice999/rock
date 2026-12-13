@@ -1,7 +1,7 @@
 import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
-import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
+import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, marketDaily, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
 
 const MIN_PEOPLE = POINT_MARKET_MIN_PEOPLE;
 const GRANT_MILLI = POINT_MARKET_GRANT_MILLI;
@@ -160,6 +160,7 @@ export function createNoahPointMarketApi(deps: {
               heldYes: held?.yes ?? 0, heldNo: held?.no ?? 0, threshold: MIN_PEOPLE,
               opensAt: market.opens_at, orders: lines.length,
               volumeMilli: lines.reduce((sum, line) => sum + Math.abs(line.cost_milli), 0),
+              daily: marketDaily(flow),
               history: pointMarketHistory(market.opens_at, flow, Math.min(at, market.closes_at)),
               holders: pointMarketHolders(lines.map((line) => ({ ...line, placedAt: line.placed_at, owner: line.owner_scope }))),
               activity: lines.slice(-ACTIVITY).reverse().map((line) => ({ side: line.side, quantity: line.quantity, costMilli: line.cost_milli, placedAt: line.placed_at })) };

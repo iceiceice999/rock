@@ -1,0 +1,140 @@
+'use client';
+
+import { useState } from 'react';
+import { analyze, iso, readSeries, type Daily } from '@/lib/noah-market-analysis';
+import styles from './noah-market-analysis.module.css';
+
+const sample = `日付,完了件数,健康食品の検索数,更新回数,出来事
+2026-12-01,17,30,1,
+2026-12-02,21,46,0,
+2026-12-03,28,41,1,新機能
+2026-12-04,23,58,2,
+2026-12-05,35,50,0,
+2026-12-06,31,71,1,特集記事
+2026-12-07,42,63,2,`;
+type Setup = { name: string; text: string; weights: number[]; target: number; lag: number; example: boolean; market: boolean };
+const blank: Setup = { name: '', text: '', weights: [], target: 0, lag: 0, example: false, market: false };
+type Props = { agentRef: string; market?: { month: string; daily?: Daily[] } | null };
+export default function NoahMarketAnalysis(props: Props) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  return <div className={styles.panel}>
+    <button type="button" className={styles.trigger} aria-expanded={!!open} onClick={() => setOpen(!open)}>
+      <strong>自分の指標・相関分析</strong><span>{open ? '閉じる' : '＋ 指標を作る'}</span>
+    </button>
+    <div hidden={!open}>{open !== null && <Editor {...props} />}</div>
+  </div>;
+}
+
+function Editor({ agentRef, market }: Props) {
+  const key = 'noah:analysis:v1:' + agentRef;
+  const [saved, setSaved] = useState<Setup[]>(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(key) ?? '[]');
+      return Array.isArray(data) ? data.filter(s => s && typeof s.name === 'string' && typeof s.text === 'string'
+        && Array.isArray(s.weights) && s.weights.every(Number.isFinite) && Number.isInteger(s.target) && Number.isInteger(s.lag) && Math.abs(s.lag) <= 90) : [];
+    } catch { return []; }
+  });
+  const [config, set] = useState<Setup>({ ...blank, market: !!market?.daily?.length });
+  const [status, message] = useState('');
+  const update = (change: Partial<Setup>) => { set({ ...config, ...change }); message(''); };
+  const { name, text, lag, example } = config;
+  const daily = config.market ? market?.daily : undefined;
+  let error = '', labels: string[] = [], result: ReturnType<typeof analyze> | undefined;
+  let target = 0, weights: number[] = [], count = 0;
+  try {
+    if (config.market && !daily?.length) throw Error('この月には日別の取引データがありません。');
+    const table = readSeries(text, daily);
+    labels = table.labels;
+    count = table.rows.size;
+    target = labels[config.target] ? config.target : 0;
+    weights = labels.map((_, i) => config.weights[i] ?? (i === target ? 0 : 1));
+    if (labels.length) result = analyze(table.rows, target, weights, lag);
+  } catch (e) { error = (e as Error).message; }
+
+  function persist(remove: boolean) {
+    const rest = saved.filter(s => s.name !== name.trim());
+    const next = remove ? rest : [{ ...config, name: name.trim() }, ...rest];
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      setSaved(next);
+      message(remove ? '保存した指標を削除しました。' : 'このブラウザに保存しました。');
+    } catch { message('保存領域を確認してください。変更を保存できませんでした。'); }
+  }
+  const existing = saved.some(s => s.name === name.trim());
+  return <div className={styles.editor}>
+    <div className={styles.row}>
+      <button type="button" onClick={() => update({ ...blank, example: true, name: '健康と開発', text: sample, lag: 1, weights: [0, 3, 1] })}>架空例で試す</button>
+      <button type="button" onClick={() => update(blank)}>新規作成</button>
+      {saved.length > 0 && <select aria-label="保存した指標" value="" onChange={e => update(saved[Number(e.target.value)])}>
+        <option value="" disabled>保存した指標を開く</option>{saved.map((s,i) => <option key={s.name} value={i}>{s.name}</option>)}
+      </select>}
+    </div>
+    {example && <strong>架空のデータを使用中 · このAgentの実績ではありません</strong>}
+    {(market || config.market) && !example && <label className={styles.row}>
+      <input type="checkbox" checked={config.market} onChange={e => update({ market: e.target.checked, target: 0, weights: [] })} />
+      {market?.month} 市場の「はい」確率と取引口数を使う（日本時間の取引日・当日は途中値）
+    </label>}
+    <label>指標名<input placeholder="例　健康需要指数" maxLength={48} value={name} onChange={e => update({ name: e.target.value })} /></label>
+    <label>表を貼り付ける（カンマ・タブ区切り）
+      <textarea rows={5} value={text} maxLength={100000} spellCheck={false} placeholder={'日付,利用数,検索数,出来事\n2026-12-01,20,75,記事掲載'}
+        onChange={e => update({ text: e.target.value, ...(e.target.value.split('\n')[0] !== text.split('\n')[0] ? { weights: [], target: 0 } : {}) })} />
+    </label>
+    <small>1行目は日付と列名。日付はYYYY-MM-DD、数値は最大10列。任意で最後に「出来事」列を追加できます。空欄は欠測です。</small>
+    {labels.length > 0 && <>
+      <div className={styles.row}>
+        <label>比較対象<select value={target} onChange={e => update({ target: Number(e.target.value), weights: [] })}>
+          {labels.map((v,i) => <option key={v} value={i}>{v}</option>)}</select></label>
+        <label>指標の先行日数（±90日）<select value={lag} onChange={e => update({ lag: Number(e.target.value) })}>{Array.from({ length: 181 }, (_, i) => <option key={i} value={i-90}>{i-90}日</option>)}</select></label>
+      </div>
+      <small>各列を0〜100に換算し、重みの比で平均します。負の値は上下を反転、0は除外します。</small>
+      {labels.map((v,i) => i !== target && <label className={styles.weight} key={v}>{v}
+        <input type="range" min="-10" max="10" value={weights[i]} onChange={e => update({ weights: weights.map((w,j) => j === i ? Number(e.target.value) : w) })} />
+        <b>{weights[i]}</b></label>)}
+    </>}
+    {error && <p role="alert">{error}</p>}
+    {result && <Plot result={result} count={count} target={labels[target]} name={(example ? '架空例 · ' : '') + (name || '自分の指標')} lag={lag} labels={labels} weights={weights} />}
+    <small>表と設定はこのブラウザに保存します。共有端末では他の人も閲覧できます。</small>
+    <div className={styles.row}>
+      <button type="button" disabled={!name.trim() || !result} onClick={() => persist(false)}>{existing ? '上書き保存' : '指標を保存'}</button>
+      {existing && <button type="button" onClick={() => persist(true)}>保存を削除</button>}
+      <output>{status}</output>
+    </div>
+  </div>;
+}
+
+function Plot({ result: { points, r }, name, target, lag, count, labels, weights }: {
+  result: ReturnType<typeof analyze>; name: string; target: string; lag: number; count: number; labels: string[]; weights: number[];
+}) {
+  const [cursor, select] = useState<number | null>(null);
+  const first = points[0]?.row.day, last = points.at(-1)?.row.day ?? first;
+  const x = (day: number) => 10 + 580 * (day - first) / Math.max(1, last - first);
+  const y = (v: number) => 186 - 1.7 * v;
+  const index = Math.min(cursor ?? points.length - 1, points.length - 1);
+  const p = points[index];
+  return <section className={styles.plot} aria-label="相関分析の結果">
+    <strong aria-live="polite">相関係数 {r === null ? '—' : r.toFixed(3)}　{points.length}組 / 全{count}日</strong>
+    <p>{lag === 0 ? '同日' : lag > 0 ? '指標が' + lag + '日先行' : '比較対象が' + -lag + '日先行'} · {r === null ? points.length < 3 ? '同じ条件で3組以上必要です。' : '変動がないため計算できません。' : Math.abs(r) < .1 ? '直線的な関係は弱めです。' : r > 0 ? '同じ方向に動く傾向' : r < 0 ? '逆方向に動く傾向' : '直線的な関係は見られません。'}</p>
+    {p && <>
+      <div className={styles.row}><b>━ {name}</b><span>┄ {target}</span> 各系列 0〜100</div>
+      <svg viewBox="0 0 600 202" width="100%" aria-hidden="true" onPointerMove={e => {
+        const box = e.currentTarget.getBoundingClientRect();
+        const pos = (e.clientX - box.left) * 600 / box.width;
+        select(points.reduce((best,a,i) => Math.abs(x(a.row.day)-pos) < Math.abs(x(points[best].row.day)-pos) ? i : best, 0));
+      }}>
+        {[0,50,100].map(v => <line key={v} x1="10" x2="590" y1={y(v)} y2={y(v)} stroke="currentColor" opacity=".18" />)}
+        {(['x','y'] as const).map(k => <g key={k} color={k === 'x' ? 'var(--series-a)' : 'var(--series-b)'}>
+          <path d={points.map((a,i) => (i && a.row.day === points[i-1].row.day+1 ? 'L' : 'M') + x(a.row.day) + ' ' + y(a[k])).join(' ')}
+            stroke="currentColor" strokeWidth={4} strokeDasharray={k === 'x' ? undefined : '8 5'} fill="none" />
+          {points.map(a => <circle key={a.row.day} cx={x(a.row.day)} cy={y(a[k])} r={a.row.event ? 7 : 3} fill="currentColor" />)}
+        </g>)}
+        <line x1={x(p.row.day)} x2={x(p.row.day)} y1="5" y2="198" stroke="currentColor" />
+      </svg>
+      <div className={styles.dates}>{iso(first)}<span>{iso(last)}</span></div>
+      <input type="range" aria-label="確認する日" min={0} max={points.length-1} value={index} onChange={e => select(Number(e.target.value))} />
+      <div>{iso(p.row.day)} · {name} {p.x.toFixed(1)}　{p.row.event}</div>
+      <div>{iso(p.row.day + lag)} · {target} {Number(p.value.toFixed(4))}</div>
+      <small>{labels.flatMap((label,i) => weights[i] && label !== target ? [label + ' ' + p.row.values[i]] : []).join(' ／ ')}</small>
+    </>}
+    <small>ピアソン相関は因果関係を示しません。少数の観測や共通の上昇傾向、時間差の選び方でも値は変わります。</small>
+  </section>;
+}

@@ -11,7 +11,7 @@ export type MarketActivity = { side: MarketSide; quantity: number; costMilli: nu
 export type MarketItem = {
   month: string; closesAt: number; resolvesAt: number; outcome: MarketOutcome; open: boolean;
   yes: number; no: number; revision: number; heldYes: number; heldNo: number; threshold: number;
-  opensAt?: number; orders?: number; volumeMilli?: number; history?: PointMarketPoint[];
+  opensAt?: number; orders?: number; volumeMilli?: number; history?: PointMarketPoint[]; daily?: import('./noah-market-analysis.ts').Daily[];
   holders?: { yes: number[]; no: number[] }; activity?: MarketActivity[];
 };
 export type MarketRelated = { agentRef: string; name: string; yes: number; no: number };

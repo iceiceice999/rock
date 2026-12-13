@@ -5,6 +5,7 @@
  * 右の列（幅 1024 px 以上）: 売り買いのカード。狭い時は、行のボタンか帯の「取引」で、下から板が出る。
  * 入口（GET /api/noah/point-market）を 1 回読み、選んでいる月・向き・期間・開いている行・タブを持つ。注文の送り方は、前の部品（noah-point-market）と同じ。
  */
+import NoahMarketAnalysis from './noah-market-analysis';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Clock, Link as LinkIcon, ScrollText, Share2, ShieldCheck, Trophy, X } from 'lucide-react';
 import { useNoahLocale } from './noah-locale';
@@ -249,6 +250,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
                 onClick={() => setRange(item.id)}>{item.id === 'all' && !wide ? t('最大') : t(item.label)}</button>)}
             </fieldset>
           </div>}
+          <NoahMarketAnalysis key={agentRef} agentRef={agentRef} market={market} />
         </section>
 
         {chips.current.length > 0 && <div className={styles.rows} data-noah-market-section="rows">
