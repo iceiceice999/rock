@@ -1,0 +1,53 @@
+/**
+ * Eve の精度の表と「Eve の穴を記録する」（作業票 295。components/eve-build-record-panel.tsx）の文。en / zh-CN / ko / es / ar の順。
+ * 鍵は、画面に出す日本語の文そのもの。運営だけが見る画面の文。
+ */
+export const NOAH_EVE_BUILD_RECORD_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  'Eve の精度（最近 8 週）': ['Eve accuracy (last 8 weeks)', 'Eve 的准确度（最近 8 周）', 'Eve 정확도 (최근 8주)', 'Precisión de Eve (últimas 8 semanas)', 'دقة Eve (آخر 8 أسابيع)'],
+  '会社が Noah に載せる Agent は、まず Eve で作ります。数は、設計の文や名前を残さずに数えます。': [
+    'Every Agent the company puts on Noah is built with Eve first. These numbers are counted without keeping any design text or names.',
+    '公司放到 Noah 上的 Agent，都先用 Eve 制作。这些数字在统计时不保留设计内容和姓名。',
+    '회사가 Noah에 올리는 Agent는 먼저 Eve로 만듭니다. 이 숫자는 설계 문장이나 이름을 남기지 않고 셉니다.',
+    'Todo Agent que la empresa pone en Noah se crea primero con Eve. Estas cifras se cuentan sin guardar el texto del diseño ni nombres.',
+    'كل وكيل تضعه الشركة على Noah يُصنع أولًا باستخدام Eve. تُحسب هذه الأرقام دون حفظ نص التصميم أو الأسماء.',
+  ],
+  '記録の表を準備しています。': ['The record table is being prepared.', '记录表正在准备中。', '기록 표를 준비하고 있습니다.', 'La tabla de registros se está preparando.', 'جدول السجلات قيد التحضير.'],
+  '週ごとの、一発で通った割合・最初の成果までの時間・7 日後も使われている割合・作れなかった数': [
+    'Per week: first-try build rate, time to first result, share still used after 7 days, and builds that could not be made',
+    '每周：一次通过的比例、到第一个成果的时间、7 天后仍在使用的比例、未能制作的数量',
+    '주별: 한 번에 통과한 비율, 첫 결과까지의 시간, 7일 후에도 쓰이는 비율, 만들지 못한 수',
+    'Por semana: tasa de acierto al primer intento, tiempo hasta el primer resultado, proporción aún en uso tras 7 días y lo que no se pudo crear',
+    'لكل أسبوع: نسبة النجاح من أول مرة، والوقت حتى أول نتيجة، ونسبة ما زال مستخدمًا بعد 7 أيام، وعدد ما تعذّر صنعه',
+  ],
+  '週（月曜から）': ['Week (from Monday)', '周（从周一起）', '주 (월요일부터)', 'Semana (desde el lunes)', 'الأسبوع (من الاثنين)'],
+  '一発で通った': ['Passed first try', '一次通过', '한 번에 통과', 'Al primer intento', 'نجح من أول مرة'],
+  '最初の成果まで': ['To first result', '到第一个成果', '첫 결과까지', 'Hasta el primer resultado', 'حتى أول نتيجة'],
+  '7 日後も使われている': ['Still used after 7 days', '7 天后仍在使用', '7일 후에도 사용 중', 'En uso tras 7 días', 'ما زال مستخدمًا بعد 7 أيام'],
+  '作れなかった': ['Could not be made', '未能制作', '만들지 못함', 'No se pudo crear', 'تعذّر صنعه'],
+  'まだ無い': ['None yet', '暂无', '아직 없음', 'Aún no hay', 'لا يوجد بعد'],
+  '{minutes} 分': ['{minutes} min', '{minutes} 分钟', '{minutes}분', '{minutes} min', '{minutes} دقيقة'],
+  'Eve の穴を記録する': ['Record a gap in Eve', '记录 Eve 的不足', 'Eve의 빈틈 기록하기', 'Registrar una carencia de Eve', 'تسجيل نقص في Eve'],
+  'Eve で作れなかった時は、足りなかった物を 1 行で残してから、手で作ります。メール・電話番号・URL は書けません。': [
+    'When Eve cannot make it, write one line about what was missing, then build it by hand. Email addresses, phone numbers and URLs are not accepted.',
+    '如果 Eve 无法制作，先用一行记下缺少的东西，再手动制作。不能填写邮箱、电话号码和网址。',
+    'Eve로 만들 수 없을 때는 부족했던 것을 한 줄로 남긴 뒤 직접 만듭니다. 이메일, 전화번호, URL은 쓸 수 없습니다.',
+    'Si Eve no puede crearlo, escribe una línea sobre lo que faltó y luego créalo a mano. No se aceptan correos, teléfonos ni URL.',
+    'إذا تعذّر على Eve صنعه، اكتب سطرًا واحدًا عمّا كان ناقصًا ثم اصنعه يدويًا. لا تُقبل عناوين البريد أو أرقام الهاتف أو الروابط.',
+  ],
+  '理由': ['Reason', '原因', '이유', 'Motivo', 'السبب'],
+  '足りなかった物（1 行）': ['What was missing (one line)', '缺少的东西（一行）', '부족했던 것 (한 줄)', 'Lo que faltó (una línea)', 'ما كان ناقصًا (سطر واحد)'],
+  '記録する': ['Record', '记录', '기록하기', 'Registrar', 'تسجيل'],
+  '記録しました。': ['Recorded.', '已记录。', '기록했습니다.', 'Registrado.', 'تم التسجيل.'],
+  '記録できませんでした。少し待ってから再試行してください。': ['Could not record it. Wait a moment and try again.', '无法记录。请稍后再试。', '기록하지 못했습니다. 잠시 후 다시 시도하세요.', 'No se pudo registrar. Espera un momento y vuelve a intentarlo.', 'تعذّر التسجيل. انتظر قليلًا ثم حاول مرة أخرى.'],
+  '外に手を出せない': ['Cannot act outside', '无法对外操作', '밖에 손을 쓸 수 없음', 'No puede actuar fuera', 'لا يستطيع العمل خارجيًا'],
+  '道具が無い': ['No tool for it', '没有相应工具', '도구가 없음', 'No hay herramienta', 'لا توجد أداة'],
+  '例題に通らない': ['Fails the sample task', '未通过示例题', '예제를 통과하지 못함', 'No supera el ejemplo', 'لا ينجح في المثال'],
+  '設計が上限を超える': ['Design exceeds the limit', '设计超出上限', '설계가 한도를 넘음', 'El diseño supera el límite', 'التصميم يتجاوز الحد'],
+  'そのほか': ['Other', '其他', '기타', 'Otro', 'غير ذلك'],
+  'ビルド中だった': ['Build already running', '正在构建中', '빌드 중이었음', 'Ya se estaba creando', 'كان البناء جاريًا'],
+  '例題に通るモデルが無い': ['No model passed the sample', '没有通过示例题的模型', '예제를 통과한 모델 없음', 'Ningún modelo superó el ejemplo', 'لا يوجد نموذج نجح في المثال'],
+  '利用枠が埋まっていた': ['Allowance was full', '使用额度已满', '이용 한도가 찼음', 'El cupo estaba lleno', 'كانت الحصة ممتلئة'],
+  'ビルドの結果が合わない': ['Build result did not match', '构建结果不符', '빌드 결과가 맞지 않음', 'El resultado no coincidía', 'نتيجة البناء غير مطابقة'],
+  'ビルドを受け取れない': ['Build could not be received', '无法接收构建结果', '빌드를 받을 수 없음', 'No se pudo recibir', 'تعذّر استلام البناء'],
+  '保存できない': ['Could not be saved', '无法保存', '저장할 수 없음', 'No se pudo guardar', 'تعذّر الحفظ'],
+};

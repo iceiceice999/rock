@@ -61,6 +61,7 @@
 - 数字（月額 ¥800 / $8.88、¥410,000、BOM 目標）は候補。Codex は変えない。変えるのは本人。
 - 新サービスは `docs/services/<name>.md` を `04 §3` の書式で先に書く。合格条件（Jev が判定できる数値・真偽）が書けないサービスは作らない。
 - 新ハードは `systems/rock-star-os/targets/<profile>/README.md`。profile には入出力・電源・通信・演算上限・表示層だけ。仕事の意味・権限・課金は書かない。
+- Noah に載せる Agent を作る時は、まず Eve で作る。作れなかった時は、Eve の穴を記録する（`docs/services/agent-engineering-rules.md`）。
 - docs/ 直下へ文書を足したら `docs/README.md` に 1 行。設計 JSON（data/design-document-index.json, data/repository-map.json, data/product-baseline.json）が参照するパスを動かしたら同じ PR で更新。
 
 ## 4. 検証

@@ -388,13 +388,13 @@
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si"
+            "adapt", "si", "accuracy", "gap"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
-            "docs/services/agent-engineering-rules.md"
+            "docs/services/agent-engineering-rules.md", "docs/services/eve-build-record.md"
           ],
-          "also": ["エージェント", "ビルド", "部品"]
+          "also": ["エージェント", "ビルド", "部品", "精度", "Eve の穴"]
         },
         {
           "id": "llm",
