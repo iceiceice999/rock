@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#ededed"/>
+  <!-- A stepped crest, drawn as connected straight segments with round joins. -->
+  <polyline points="305,311 342,338 390,335 422,310 434,276 422,243 398,226 380,222 380,199" fill="none" stroke="#131313" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="305,311 342,338 390,335 422,310 434,276 422,243 398,226 380,222 380,201" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m365 329 2 13m46-32 13 11m2-59 13-3" fill="none" stroke="#131313" stroke-width="9"/>
+  <g fill="#fff" stroke="#131313" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The far legs, haunch and all three foreground legs are circles or triangles. -->
+    <polygon points="199,285 195,401 150,401"/>
+    <polygon points="304,282 359,393 298,393"/>
+    <circle cx="290" cy="286" r="69"/>
+    <polygon points="161,243 288,221 276,340 193,343"/>
+    <polygon points="194,301 226,413 157,413"/>
+    <polygon points="286,296 307,414 239,414"/>
+    <circle cx="116" cy="157" r="28"/>
+    <circle cx="216" cy="151" r="26"/>
+    <circle cx="166" cy="218" r="80"/>
+  </g>
+  <g fill="#131313">
+    <polygon points="236,231 253,229 241,277"/>
+    <polygon points="262,226 278,219 267,269"/>
+    <polygon points="304,226 322,234 301,270"/>
+    <polygon points="169,355 201,359 170,371"/>
+    <polygon points="254,350 294,355 255,366"/>
+    <polygon points="85,201 127,220 88,216"/>
+    <polygon points="89,225 125,240 96,239"/>
+    <polygon points="243,194 211,219 246,212"/>
+    <polygon points="244,225 213,240 241,240"/>
+    <polygon points="154,241 180,241 167,254"/>
+  </g>
+  <g fill="none" stroke="#131313" stroke-linecap="round">
+    <path d="M150 172h31m-36 12h41m-47 12h53" stroke-width="6"/>
+    <polyline points="146,262 154,267 166,262 176,267 187,262" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <g fill="#f47b20" stroke="#131313" stroke-width="3">
+    <circle cx="132" cy="226" r="9"/>
+    <circle cx="203" cy="226" r="9"/>
+  </g>
+</svg>

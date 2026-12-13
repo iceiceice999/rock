@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>白虎と Eveの絵柄</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, "Hiragino Sans", sans-serif;
+      color: #f6f3ed;
+      background: #141414;
+      --muted: #bbb6ae;
+      --rule: #3e3a36;
+      --noah: #f47b20;
+      --eve: #f26650;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header, main { width: min(100% - 32px, 1176px); margin-inline: auto; }
+    header { padding-block: clamp(2.75rem, 8vw, 6.25rem) 1.5rem; }
+    h1, h2, p, figure { margin: 0; }
+    h1 {
+      font-family: Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: clamp(3.5rem, 10vw, 8.25rem);
+      line-height: .95;
+      letter-spacing: -.075em;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    header p { color: var(--muted); margin-top: 1.25rem; font-size: .95rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1.45rem; }
+    nav a {
+      display: inline-grid;
+      place-items: center;
+      color: inherit;
+      min-height: 44px;
+      padding-inline: .4rem;
+      border-bottom: 1px solid var(--rule);
+      text-decoration: none;
+    }
+    a:focus-visible { outline: 2px solid var(--noah); outline-offset: 3px; }
+    nav a:hover { border-color: var(--noah); }
+    main { border-top: 1px solid var(--rule); padding-bottom: 4rem; }
+    section { margin-top: clamp(1.5rem, 4vw, 3.25rem); scroll-margin-top: 1rem; }
+    .section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-bottom: 1rem; }
+    h2 { font-size: clamp(1.6rem, 4vw, 2.65rem); letter-spacing: -.045em; }
+    .section-heading p { color: var(--muted); font-size: .875rem; }
+    .gallery {
+      --columns: 2;
+      display: grid;
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      gap: 1rem clamp(.5rem, 1.7vw, 1.125rem);
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    @media (min-width: 650px) { .gallery { --columns: 3; } }
+    @media (min-width: 1050px) { .gallery { --columns: 5; } }
+    .art {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1;
+      background: #eeebe5;
+      color: inherit;
+      text-decoration: none;
+      border-radius: 3px;
+      overflow: clip;
+    }
+    .art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    a.art:hover { outline: 2px solid var(--noah); outline-offset: 2px; }
+    .pixel img { image-rendering: pixelated; }
+    figcaption {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: .55rem;
+      align-items: baseline;
+      min-height: 2.5rem;
+      padding: .5rem .1rem 0;
+      font-size: clamp(.75rem, 1.3vw, .9rem);
+      overflow-wrap: anywhere;
+    }
+    .number { color: var(--noah); font: .76rem ui-monospace, monospace; }
+    section[aria-labelledby="eve-heading"] .number { color: var(--eve); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>白虎と Eve</h1>
+    <p>Noah の白虎 20 / 20 案　·　Eve 3 / 3 案</p>
+    <nav aria-label="キャラクター">
+      <a href="#byakko-heading">白虎の絵柄</a>
+      <a href="#eve-heading">Eve の絵柄</a>
+    </nav>
+  </header>
+  <main>
+    <section aria-labelledby="byakko-heading">
+      <div class="section-heading">
+        <h2 id="byakko-heading">白虎</h2>
+        <p>方舟の船長</p>
+      </div>
+      <ol class="gallery">
+          <li><figure><a class="art pixel" href="byakko/01-pixel.png" aria-label="白虎 01 ドット絵の原寸画像"><img src="byakko/01-pixel.png" alt="白虎 01 ドット絵" width="24" height="24"></a><figcaption><span class="number">01</span><span>ドット絵</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/02-woodblock.png" aria-label="白虎 02 木版画の原寸画像"><img src="byakko/02-woodblock.png" alt="白虎 02 木版画" width="640" height="640"></a><figcaption><span class="number">02</span><span>木版画</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/03-ink-wash.png" aria-label="白虎 03 水墨画の原寸画像"><img src="byakko/03-ink-wash.png" alt="白虎 03 水墨画" width="640" height="640"></a><figcaption><span class="number">03</span><span>水墨画</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/04-kamon.png" aria-label="白虎 04 家紋の原寸画像"><img src="byakko/04-kamon.png" alt="白虎 04 家紋" width="768" height="768"></a><figcaption><span class="number">04</span><span>家紋</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/05-skate-sticker.png" aria-label="白虎 05 スケートステッカーの原寸画像"><img src="byakko/05-skate-sticker.png" alt="白虎 05 スケートステッカー" width="640" height="640"></a><figcaption><span class="number">05</span><span>スケートステッカー</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/06-sofubi.png" aria-label="白虎 06 ソフビの原寸画像"><img src="byakko/06-sofubi.png" alt="白虎 06 ソフビ" width="640" height="640"></a><figcaption><span class="number">06</span><span>ソフビ</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/07-low-poly.png" aria-label="白虎 07 低ポリゴン 3Dの原寸画像"><img src="byakko/07-low-poly.png" alt="白虎 07 低ポリゴン 3D" width="640" height="640"></a><figcaption><span class="number">07</span><span>低ポリゴン 3D</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/08-halftone-comic.png" aria-label="白虎 08 アメリカの漫画の原寸画像"><img src="byakko/08-halftone-comic.png" alt="白虎 08 アメリカの漫画" width="640" height="640"></a><figcaption><span class="number">08</span><span>アメリカの漫画</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/09-manga.png" aria-label="白虎 09 少年漫画の線画の原寸画像"><img src="byakko/09-manga.png" alt="白虎 09 少年漫画の線画" width="640" height="640"></a><figcaption><span class="number">09</span><span>少年漫画の線画</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/10-airbrush.png" aria-label="白虎 10 80年代のエアブラシの原寸画像"><img src="byakko/10-airbrush.png" alt="白虎 10 80年代のエアブラシ" width="640" height="640"></a><figcaption><span class="number">10</span><span>80年代のエアブラシ</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/11-neon.png" aria-label="白虎 11 ネオン看板の原寸画像"><img src="byakko/11-neon.png" alt="白虎 11 ネオン看板" width="640" height="640"></a><figcaption><span class="number">11</span><span>ネオン看板</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/12-geometry.png" aria-label="白虎 12 幾何学の原寸画像"><img src="byakko/12-geometry.png" alt="白虎 12 幾何学" width="768" height="768"></a><figcaption><span class="number">12</span><span>幾何学</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/13-origami.png" aria-label="白虎 13 折り紙の原寸画像"><img src="byakko/13-origami.png" alt="白虎 13 折り紙" width="640" height="640"></a><figcaption><span class="number">13</span><span>折り紙</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/14-papercut.png" aria-label="白虎 14 切り絵の原寸画像"><img src="byakko/14-papercut.png" alt="白虎 14 切り絵" width="640" height="640"></a><figcaption><span class="number">14</span><span>切り絵</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/15-sukajan.png" aria-label="白虎 15 スカジャン刺しゅうの原寸画像"><img src="byakko/15-sukajan.png" alt="白虎 15 スカジャン刺しゅう" width="640" height="640"></a><figcaption><span class="number">15</span><span>スカジャン刺しゅう</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/16-clay.png" aria-label="白虎 16 粘土こま撮りの原寸画像"><img src="byakko/16-clay.png" alt="白虎 16 粘土こま撮り" width="640" height="640"></a><figcaption><span class="number">16</span><span>粘土こま撮り</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/17-mechanical.png" aria-label="白虎 17 機械の白虎の原寸画像"><img src="byakko/17-mechanical.png" alt="白虎 17 機械の白虎" width="640" height="640"></a><figcaption><span class="number">17</span><span>機械の白虎</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/18-crayon.png" aria-label="白虎 18 クレヨンの絵本の原寸画像"><img src="byakko/18-crayon.png" alt="白虎 18 クレヨンの絵本" width="640" height="640"></a><figcaption><span class="number">18</span><span>クレヨンの絵本</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/19-art-deco.png" aria-label="白虎 19 アール・デコの原寸画像"><img src="byakko/19-art-deco.png" alt="白虎 19 アール・デコ" width="640" height="640"></a><figcaption><span class="number">19</span><span>アール・デコ</span></figcaption></figure></li>
+          <li><figure><a class="art" href="byakko/20-terminal.png" aria-label="白虎 20 昭和の文字絵の原寸画像"><img src="byakko/20-terminal.png" alt="白虎 20 昭和の文字絵" width="768" height="768"></a><figcaption><span class="number">20</span><span>昭和の文字絵</span></figcaption></figure></li>
+      </ol>
+    </section>
+    <section aria-labelledby="eve-heading">
+      <div class="section-heading">
+        <h2 id="eve-heading">Eve</h2>
+        <p>朱色の糸で Agent を組む</p>
+      </div>
+      <ol class="gallery">
+          <li><figure><a class="art" href="eve/01-line.png" aria-label="Eve 01 線画の原寸画像"><img src="eve/01-line.png" alt="Eve 01 線画" width="640" height="640"></a><figcaption><span class="number">01</span><span>線画</span></figcaption></figure></li>
+          <li><figure><a class="art pixel" href="eve/02-pixel.png" aria-label="Eve 02 ドット絵の原寸画像"><img src="eve/02-pixel.png" alt="Eve 02 ドット絵" width="32" height="32"></a><figcaption><span class="number">02</span><span>ドット絵</span></figcaption></figure></li>
+          <li><figure><a class="art" href="eve/03-flat.png" aria-label="Eve 03 平らな色のイラストの原寸画像"><img src="eve/03-flat.png" alt="Eve 03 平らな色のイラスト" width="640" height="640"></a><figcaption><span class="number">03</span><span>平らな色のイラスト</span></figcaption></figure></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>
