@@ -1,11 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { NOAH_PIN_TOPIC_LABELS, noahCardOrigin } from '@/lib/noah-pins';
+import { noahCardHref } from '@/lib/noah-project-view';
+import { noahReadyDetailHref } from '@/lib/noah-ready-view';
+import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { useNoahEra } from './noah-era';
 import { useNoahLocale } from './noah-locale';
 import { useNoahIdle } from './use-noah-idle';
 import settingStyles from './noah-interaction.module.css';
 import styles from './noah-home-mascots.module.css';
+import pinStyles from './noah-pins.module.css';
 
 const storageKey = 'noah-home-mascot-motion';
 const motionQuery = '(prefers-reduced-motion: reduce)';
@@ -51,7 +57,7 @@ export function NoahMascotMotionSetting() {
   const checked = useSyncExternalStore(subscribe, enabled, () => true);
   return <section className={settingStyles.setting}>
     <label aria-label={t('キャラクターの散歩')}>
-      <span><strong>{t('キャラクターの散歩')}</strong><small>{t('Noahのホームで白虎とEveが歩きます')}</small></span>
+      <span><strong>{t('キャラクターの散歩')}</strong><small>{t('NoahのホームでシルバとEveが歩きます')}</small></span>
       <input type="checkbox" checked={checked} onChange={event => setEnabled(event.target.checked)} />
     </label>
   </section>;
@@ -69,30 +75,77 @@ export function NoahMascotMotionToggle({ eraParam }: { eraParam: string | null }
   </label>;
 }
 
-export default function NoahHomeMascots({ eraParam }: { eraParam: string | null }) {
+type MascotProps = {
+  eraParam: string | null;
+  cards: readonly NoahAgentCard[];
+  loading: boolean;
+  error?: string;
+  loadingMore: boolean;
+  onMore?: () => Promise<void>;
+};
+
+export default function NoahHomeMascots({ eraParam, cards, loading, error, loadingMore, onMore }: MascotProps) {
+  const { locale, t } = useNoahLocale();
   const era = useNoahEra(eraParam);
   const allowed = useSyncExternalStore(subscribe, enabled, () => true);
   const reduceMotion = useSyncExternalStore(watchReduced, reduced, () => true);
   const idle = useNoahIdle();
   const layer = useRef<HTMLDivElement>(null);
-  const animate = idle && allowed && !reduceMotion && era !== 'showa';
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const visible = idle && allowed && era !== 'showa';
 
   useEffect(() => {
-    if (!animate || !layer.current) return;
+    if (!visible || !layer.current) return;
     const element = layer.current;
     let cancelled = false;
     let stop: (() => void) | undefined;
     void import('@/lib/noah-mascot-walk').then(({ startNoahMascotWalk }) => {
-      if (!cancelled) stop = startNoahMascotWalk(element);
-    }, () => { /* The walk is decorative. */ });
+      if (!cancelled) stop = startNoahMascotWalk(element, reduceMotion);
+    }, () => { /* The controls remain at their CSS positions. */ });
     return () => {
       cancelled = true;
       stop?.();
     };
-  }, [animate]);
+  }, [visible, reduceMotion]);
 
-  return animate ? <div ref={layer} className={styles.layer} data-noah-home-mascots="" aria-hidden="true">
-    <span className={`${styles.sprite} ${styles.byakko}`} data-noah-mascot="byakko" hidden />
-    <span className={`${styles.sprite} ${styles.eve}`} data-noah-mascot="eve" hidden />
-  </div> : null;
+  if (!visible) return null;
+  return <>
+    <div ref={layer} className={styles.layer} data-noah-home-mascots="">
+      <button type="button" className={`${styles.character} ${styles.byakko}`} data-noah-mascot="byakko"
+        aria-label={t('シルバとタイムラインの銘柄を見る')} aria-haspopup="dialog" onClick={() => {
+          dialog.current?.showModal();
+          setOpen(true);
+        }}>
+        <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>{t('シルバ')}</span>
+      </button>
+      <Link href="/os/eve" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" aria-label={t('Eve を開く')}>
+        <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>Eve</span>
+      </Link>
+    </div>
+    <dialog ref={dialog} className={`${pinStyles.sheet} ${styles.sheet}`} aria-labelledby="noah-silva-title" onClose={() => setOpen(false)}>
+      <header><h2 id="noah-silva-title">{t('タイムラインの銘柄')}</h2>
+        <button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><span aria-hidden="true">×</span></button>
+      </header>
+      {open && <>
+      {loading && <output>{t('読み込んでいます…')}</output>}
+      {error && <output>{t(error)}</output>}
+      {!loading && !error && cards.length === 0 && <p>{t('表示できる銘柄はまだありません。')}</p>}
+      {cards.length > 0 && <ul className={styles.list}>{cards.map(card => {
+        const title = locale === 'ja' && card.pinVideoTitleJa ? card.pinVideoTitleJa : card.pinVideo ? card.name : card.pin?.title ?? card.name;
+        const summary = (locale === 'ja' ? card.summaryJa || card.summary : card.summary).trim();
+        const href = noahCardHref(card) ?? noahReadyDetailHref(card.id);
+        const topic = NOAH_PIN_TOPIC_LABELS[card.topic];
+        return <li key={card.feedbackId ?? card.id}><Link href={href} prefetch={false}>
+          <strong>{title}</strong>
+          {summary && <span className={styles.summary}>{summary}</span>}
+          <small>{[t(noahCardOrigin(card)), topic ? t(topic) : null].filter(Boolean).join(' · ')}</small>
+        </Link></li>;
+      })}</ul>}
+      {onMore && <button className={styles.more} type="button" disabled={loadingMore} onClick={() => void onMore()}>
+        {t(loadingMore ? '読み込んでいます…' : 'もっと見る')}
+      </button>}
+      </>}
+    </dialog>
+  </>;
 }
