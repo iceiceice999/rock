@@ -308,4 +308,4 @@
 | 279 | [279-noah-pass.md](279-noah-pass.md) | Pass（つなげると付く番号つきの券）と、接続枠（無料 6・eSIM 無限。有料の読み方に eSIM を足す）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 280 | [280-noah-era-screens.md](280-noah-era-screens.md) | 無料の画面を「昭和のパソコン」に、eSIM の画面を「2027」にする（`?era=` で見比べ。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 281 | [281-noah-egg-and-puzzle.md](281-noah-egg-and-puzzle.md) | キャラクターのたまご（ガチャ）と、毎日のパズル（9 枚でそろう。表を 6 つ足す。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
-| 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | Codex へ渡す |
+| 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | ✅ 白虎20枚・Eve 3枚と比較ページ |
