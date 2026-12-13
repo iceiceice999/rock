@@ -37,13 +37,13 @@ function setEnabled(value: boolean) {
 }
 
 function reduced() {
-  return window.matchMedia(motionQuery).matches;
+  return window.matchMedia?.(motionQuery)?.matches ?? true;
 }
 
 function watchReduced(listener: () => void) {
-  const media = window.matchMedia(motionQuery);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
+  const media = window.matchMedia?.(motionQuery);
+  media?.addEventListener?.('change', listener);
+  return () => media?.removeEventListener?.('change', listener);
 }
 
 export function NoahMascotMotionSetting() {
