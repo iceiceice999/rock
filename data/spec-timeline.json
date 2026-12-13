@@ -80,7 +80,7 @@
       "time": "03:56",
       "area": "compute",
       "title": "鍵を使う工程は、人の端末へ出さない",
-      "detail": "預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 299（設計書 9.2）。",
+      "detail": "預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "鍵を使う工程は、人の端末へ出さない"
@@ -94,7 +94,7 @@
       "time": "03:56",
       "area": "compute",
       "title": "速い便: 払う人は並列で速くなる",
-      "detail": "つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH_COMPUTE_EXPRESS（設計書 9 章、作業票 295）。",
+      "detail": "つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH_COMPUTE_EXPRESS（設計書 9 章、作業票 300）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "速い便: 払う人は並列で速くなる"
@@ -107,11 +107,11 @@
       "date": "2026-12-14",
       "time": "03:56",
       "area": "device",
-      "title": "身分証の欄に、保存した書類を入れる",
-      "detail": "拡張機能が身分証のファイル欄を見分け、本人が押した時だけ保存した書類を入れる。送信はしない（設計書 10 章、作業票 297）。",
+      "title": "身分証の書類は、投函口の箱に寄せる",
+      "detail": "身分証の書類は Dove の設計書 5 章の投函口の箱（Dove の作業票 292）に寄せる。拡張機能が書類を持つ形は作らない。この設計書では作業票を作らない（設計書 10 章）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "身分証の欄に、保存した書類を入れる"
+        "key": "身分証の書類は、投函口の箱（Dove の設計書 5 章）に寄せる"
       },
       "status": "docs",
       "evidence": "docs/noah/memo-20261214-design.md",
@@ -122,7 +122,7 @@
       "time": "03:56",
       "area": "device",
       "title": "mii は押したら 1 つできる。通信の行き先は Eve と Noah だけ",
-      "detail": "箱を開けて最初の成果まで 3 分。端末の回線の行き先は Eve と Noah の受け口だけ。案（設計書 11 章、作業票 298）。",
+      "detail": "箱を開けて最初の成果まで 3 分。端末の回線の行き先は Eve と Noah の受け口だけ。案（設計書 11 章、作業票 302）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "mii は、箱を開けて押したら 1 つできる体験にし"
@@ -136,7 +136,7 @@
       "time": "03:56",
       "area": "device",
       "title": "端末だけで Agent を作り、端末で許可を出す",
-      "detail": "Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 296）。",
+      "detail": "Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 301）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "端末だけで Agent を作り、端末で許可を出す"
@@ -149,11 +149,11 @@
       "date": "2026-12-14",
       "time": "03:56",
       "area": "earn",
-      "title": "報酬さがし: 見つける → 登録 → 働く → 続ける",
-      "detail": "公式の種 3 つと、本人が組み合わせる「見方」で稼ぎ方を並べる。外への申込は、この仕組みが自分では送らない。切り替え NOAH_REWARD_SCOUT（設計書 7 章、作業票 294）。",
+      "title": "Dove の選び方: 見方の組み合わせ",
+      "detail": "Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH_REWARD_LENS（設計書 7 章、作業票 299）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "報酬さがし: 見つける → 登録 → 働く → 続ける"
+        "key": "Dove の選び方: Dove（03:52 のメモの設計書"
       },
       "status": "docs",
       "evidence": "docs/noah/memo-20261214-design.md",
@@ -164,7 +164,7 @@
       "time": "03:56",
       "area": "market",
       "title": "売り買いは第 2 段階。NOAH_MARKET_PHASE と物差し",
-      "detail": "第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 292）。",
+      "detail": "第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "売り買いは第 2 段階（メモ「もっといいエージェントできてから"
@@ -178,7 +178,7 @@
       "time": "03:56",
       "area": "noah-detail",
       "title": "掲載中の詳細は片手間に。一番上は見本 3 つから選ぶ",
-      "detail": "チャートと売り買いを主役にせず、小さくして下へ置く。一番上は新しい見本 A・B・C を作って本人が選ぶ。出す数は、つないだ人の数とコメント。作業票 276 の画面は ?view=market の市場のページとして残す（設計書 3 章、作業票 292）。",
+      "detail": "チャートと売り買いを主役にせず、小さくして下へ置く。一番上は新しい見本 A・B・C を作って本人が選ぶ。出す数は、つないだ人の数とコメント。作業票 276 の画面は ?view=market の市場のページとして残す（設計書 3 章、作業票 297）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "掲載中の Agent の詳細で、チャートと売り買いを主役にしない"
@@ -204,9 +204,26 @@
     {
       "date": "2026-12-14",
       "time": "03:56",
+      "area": "other",
+      "title": "同じ日の 2 つの音声メモは、同じ物を 2 つ作らない形にまとめる",
+      "detail": "03:52 のメモ（Dove と登録エージェント。PR #363）と、この設計書のメモを 1 つにまとめる。取りに行く Agent は Dove、選び方は見方、通知の好みは任せ方（門が読む本人の好み）。作業票は 297〜303。設計書 2 章の K6・K7（設計した人の判断。本人の確かめ待ち）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "同じ日の 2 つの音声メモ（03:52 と、この設計書のメモ）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/memo-20261214-design.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-14-other-3b1deb"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "03:56",
       "area": "safety",
       "title": "任せ方: 種類ごとに、たずねる・知らせる・任せる",
-      "detail": "8 つの種類ごとに本人が段を決める。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。切り替え NOAH_TRUST（設計書 6 章、作業票 293）。",
+      "detail": "8 つの種類ごとに本人が段を決める。既定は 11-18 の「完全自動化する」に合わせて待たずに進める段に寄せ、たずねるのは支払いと、本人が「たずねる」にした種類だけ。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。門が読む本人の好みで、委任状の代わりにはしない。切り替え NOAH_TRUST（設計書 6 章、作業票 298）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "任せ方: 種類ごとに、たずねる・知らせる・任せるを本人が決める"
@@ -228,6 +245,37 @@
       "status": "code",
       "evidence": "components/noah-home-mascots.tsx",
       "id": "2026-12-14-character-b8f845"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "収益案件の探索・試作・改善を Noah のクラウドで止まるまで繰り返す",
+      "detail": "Mac を閉じても止まらないよう、Noah のクラウドで、本人が止めるまで繰り返す（main のコミット 1c6dc31 の決定。年表の点はこの PR で補った。コードは確かめていない）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "収益案件の探索・試作・改善は、Macを閉じても止まらないよう"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-90e925"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "登録情報 Agent で仕事の発見・Agent の生成・実行・改善を繰り返す",
+      "detail": "登録情報 Agent を使い、収益につながる仕事の発見、Agent の生成、実行、改善を本人が止めるまで繰り返す（main のコミット f9d8ada の決定。年表の点はこの PR で補った。コードは確かめていない）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "登録情報Agentを使い、収益につながる仕事の発見"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-14-earn-bed963"
     },
     {
       "date": "2026-12-14",
