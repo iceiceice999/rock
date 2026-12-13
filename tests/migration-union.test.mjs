@@ -271,7 +271,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0072_noah_akira_market.sql', '0073_eve_model_shelf.sql', '0074_eve_learning_gate.sql',
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
     '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0083_noah_standing.sql',
-    '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql',
+    '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql', '0089_noah_indices.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -624,6 +624,12 @@ await test('fresh and current production D1 databases converge without losing re
             AND b.environment=json_array(NEW.mode,NEW.stripe_account));
         END;`;
       assert.equal(trigger.replace(/\s+/g, ' '), expectedTrigger.replace(/\s+/g, ' '));
+    } else if (name === '0089_noah_indices.sql') {
+      const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(?:TABLE|INDEX) IF NOT EXISTS ([a-z_]+)/g)];
+      assert.deepEqual(created.map(m=>m[1]), ['noah_indices','noah_indices_formula','noah_index_follows']);
+      const cascade = 'REFERENCES noah_indices(id) ON DELETE CASCADE';
+      assert.ok(sql.includes(cascade));
+      assert.doesNotMatch(sql.replace(cascade,''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
     } else if (name === '0072_noah_akira_market.sql' || name === '0081_noah_point_market.sql' || name === '0082_noah_characters.sql' || name === '0086_noah_supports.sql' || name === '0087_noah_forecast_prizes.sql' || name === '0088_noah_cabins.sql') {
       // The Akira ledger, title and forecast-league migration only adds schema. Its triggers
       // guard its own rows: the trigger body may only refuse a write (RAISE) and never changes data.
@@ -680,6 +686,6 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800061);
+  ).first()).created_at), 4102444800062);
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });

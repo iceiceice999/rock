@@ -61,3 +61,23 @@ void test('D1 publication requires consent & same owner, only shares formula, fo
   await run('alice',{action:'withdraw',id});
   assert.equal(db.prepare('SELECT count(*) n FROM noah_index_follows').get().n,0);
 });
+
+void test('Eve consultation binds the owner and accepts only a measurable plan from chat',async t=>{
+  const {consultCloud}=await import('../lib/eve-market-consult.ts');
+  const reply=JSON.stringify({title:'健康と使いやすさ',reason:'寿命は地域の背景',items:[['wb:JPN:SP.DYN.LE00.IN',3],['接続の手軽さ',1]]});
+  const prompt='日本で健康に長く暮らせることと、簡単な操作を大切にする';
+  const calls=t.mock.method(globalThis,'fetch',async (url,opts)=>{
+    assert.equal(url,'/api/noah/eve-chat');
+    if(!opts.method) return Response.json({available:true,ownerScope:'fixture'});
+    assert.equal(opts.headers[intent.OWNER_SCOPE_HEADER],'fixture');
+    const body=JSON.parse(opts.body);
+    assert.equal(body.confirm,false);
+    assert.ok(body.messages[0].content.includes(prompt));
+    return Response.json({reply});
+  });
+  const {plan}=await consultCloud(prompt,new AbortController().signal);
+  assert.equal(calls.mock.callCount(),2);
+  assert.equal(plan.weights[2],1);
+  assert.equal(plan.weights.at(-1),3);
+  assert.deepEqual(plan.keys,['wb:JPN:SP.DYN.LE00.IN']);
+});
