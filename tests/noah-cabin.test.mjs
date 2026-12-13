@@ -10,6 +10,8 @@ import { NOAH_CABIN_MESSAGES } from '../lib/noah-i18n-cabin.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 import { POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts';
 import { poolConfig, poolFixture } from './fixtures/noah/compute-pool.mjs';
+import { noahAgentParentsRecord, noahLineageCreators } from '../lib/noah-lineage-creators.ts';
+import { akiraLineageSplit } from '../lib/noah-akira.ts';
 
 const DAY = 86_400_000;
 const FAMILY = 'mcp-registry:test.provider/agent-1';
@@ -95,8 +97,10 @@ async function setup(t, options = {}) {
   const first = schema();
   f.sql.exec(migration);
   assert.deepEqual(schema(), first, 'running the migration twice changes nothing');
+  if (options.parents) f.sql.exec(readFileSync(new URL('../drizzle/0085_noah_agent_parents.sql', import.meta.url), 'utf8'));
   const config = poolConfig(options.config);
-  const store = createNoahCabinStore(f.db, config, { lineageCreators: options.lineage });
+  const lineage = options.realLineage ? noahLineageCreators(f.db) : options.lineage;
+  const store = createNoahCabinStore(f.db, config, { lineageCreators: lineage });
   const give = (owner, amount, days = 40) => store.ledger.grant({
     owner, amount, source: 'base', ref: crypto.randomUUID(), giftable: true, expiresAt: f.time() + days * DAY, now: f.time(),
   });
@@ -422,4 +426,82 @@ void test('the words: every Cabin line has five translations with the same {hole
   // 値段の線に、上がった・下がったの印（%・矢印・緑と赤）を付けない。
   // （作った人へ 10%・遺伝子の作者へ 5% の取り分の文は、値段の動きではないので、t('…') の文は外して見る。）
   assert.doesNotMatch(component.replace(/\bt\('[^']*'/g, ''), /%|↑|↓|▲|▼|Arrow(?:Up|Down)|Trending|\b(?:green|red)\b|#0f0|#f00/iu);
+});
+
+// ---- 祖先の作者（作業票 290 の noahLineageCreators。本物の親と子の表）----
+async function resale(s, price) {
+  await s.open(100, 1);
+  await s.give('alice', 1);
+  await s.store.buyFirst({ familyKey: FAMILY, buyer: 'alice', priceNeurons: 1, requestId: s.rid(), now: s.f.time() });
+  s.f.advance(NOAH_CABIN_HOLD_MS);
+  await s.store.list({ cabinId: `${FAMILY}#1`, seller: 'alice', priceNeurons: price, now: s.f.time() });
+  await s.give('bob', price);
+  const before = { alice: await s.total('alice'), maker: await s.total('maker'), tank: await s.total(POOL_SYSTEM.tank) };
+  const done = await s.store.buy({ cabinId: `${FAMILY}#1`, buyer: 'bob', priceNeurons: price, requestId: s.rid(), now: s.f.time() });
+  return { done, before };
+}
+
+void test('lineage from the parents table: resale 85 / 10 / 5; generation 1 and 2 halve the 5%; the authorless parent and the rest go to the tank', async (t) => {
+  const s = await setup(t, { parents: true, realLineage: true });
+  const at = s.f.time();
+  // 1 代前: P1（作者 pa）と P2（作者が分からない）が半分ずつ。2 代前: P1 の親 G（作者 ga）。
+  await noahAgentParentsRecord(s.f.db, { familyKey: FAMILY, at, parents: [
+    { familyKey: 'parent-one', weight: { num: 1, den: 2 }, ownerId: 'pa' },
+    { familyKey: 'parent-two', weight: { num: 1, den: 2 }, ownerId: null },
+  ] });
+  await noahAgentParentsRecord(s.f.db, { familyKey: 'parent-one', at, parents: [{ familyKey: 'grand', weight: { num: 1, den: 1 }, ownerId: 'ga' }] });
+  const { done, before } = await resale(s, 10_000);
+  assert.deepEqual([done.trade.creatorNeurons, done.trade.lineageNeurons], [1000, 500]);
+  assert.equal(await s.total('alice') - before.alice, 8500, 'the seller gets 85%');
+  assert.equal(await s.total('maker') - before.maker, 1000, 'the maker gets 10%');
+  // 5% = 500。1 代目の分 250 のうち、作者のいる P1 の半分 125 が pa、作者のいない P2 の 125 はタンク。2 代目の分 125 は ga。残り 125 はタンク。
+  assert.equal(await s.total('pa'), 125);
+  assert.equal(await s.total('ga'), 125);
+  assert.equal(await s.total(POOL_SYSTEM.tank) - before.tank, 250);
+  assert.equal(8500 + 1000 + 125 + 125 + 250, 10_000);
+  await s.balanced();
+});
+
+void test('lineage: with 5 authors, only the 4 largest are paid and the 5th share goes to the tank', async (t) => {
+  const s = await setup(t, { parents: true, realLineage: true });
+  const weights = [30, 25, 20, 15, 10];
+  await noahAgentParentsRecord(s.f.db, { familyKey: FAMILY, at: s.f.time(), parents: weights.map((w, i) => ({ familyKey: `p${i}`, weight: { num: w, den: 100 }, ownerId: `author-${i}` })) });
+  const { before } = await resale(s, 100_000);
+  // 5% = 5,000。1 代目の分 2,500 を 30:25:20:15:10 で分ける。5 人目（10%）の 250 と、残りの 2,500 はタンク。
+  const got = await Promise.all(weights.map((_, i) => s.total(`author-${i}`)));
+  assert.deepEqual(got, [750, 625, 500, 375, 0]);
+  assert.equal(await s.total(POOL_SYSTEM.tank) - before.tank, 5000 - (750 + 625 + 500 + 375));
+  await s.balanced();
+});
+
+void test('lineage: a database without the parents table pays the whole 5% to the tank', async (t) => {
+  const s = await setup(t, { realLineage: true });
+  const { done, before } = await resale(s, 2000);
+  assert.equal(done.trade.lineageNeurons, 100);
+  assert.equal(await s.total(POOL_SYSTEM.tank) - before.tank, 100);
+  await s.balanced();
+});
+
+void test('lineage: a reader that fails refuses the buy and changes nothing', async (t) => {
+  const s = await setup(t, { lineage: async () => { throw Error('too many parent rows'); } });
+  await s.open();
+  await s.give('alice', 5000);
+  const before = s.counts();
+  await s.fails(s.store.buyFirst({ familyKey: FAMILY, buyer: 'alice', priceNeurons: 1000, requestId: s.rid(), now: s.f.time() }), 503);
+  assert.deepEqual(s.counts(), before);
+});
+
+void test('one shared split: Cabin\'s 5% and the title\'s 16% use akiraLineageSplit, and the sums match the fee', () => {
+  const generations = [[{ ownerId: 'a', weight: 0.4 }, { ownerId: 'b', weight: 0.3 }], [], [{ ownerId: 'c', weight: 1 }]];
+  for (const fee of [0, 1, 7, 500, 12_345]) {
+    for (const [shareBps, maxOwners] of [[10_000, 4], [5_000, 20], [0, 20]]) {
+      const split = akiraLineageSplit({ feeMinor: fee, shareBps, generations, maxOwners });
+      assert.equal(split.ownersMinor + split.tankMinor + split.companyMinor, fee);
+      assert.ok(split.owners.length <= maxOwners);
+    }
+    const cabin = noahCabinSplit({ price: fee * 20 || 1, firstSale: false, sellerId: 's', creatorId: 'c0', generations });
+    const shared = akiraLineageSplit({ feeMinor: cabin.lineageNeurons, shareBps: 10_000, generations, maxOwners: 4 });
+    assert.deepEqual(cabin.lineageOwners.map((row) => [row.ownerId, row.neurons]), shared.owners.map((row) => [row.ownerId, row.minor]));
+    assert.equal(cabin.tankNeurons, shared.tankMinor);
+  }
 });

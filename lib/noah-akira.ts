@@ -300,6 +300,37 @@ export function akiraLineageShares(input: {
   };
 }
 
+/** 代の中で作者がいない分を受ける印（本物の owner の id にならない形。行には書かない）。 */
+const LINEAGE_TANK = '\u0000tank';
+
+/**
+ * 遺伝子の作者の分の分け方（名義の 16% の中の分・Cabin の 5%。task 290・285 で共通）。
+ * - 代ごとの重みの合計が 1 に足りない分（作者の owner が無い親）は、タンクの印で受ける（その分はタンク）。
+ * - akiraLineageShares で、代ごとに半分ずつ分ける。作者は多い順に maxOwners 人まで（同じ額は owner の id の順）。それより後ろの人の分はタンク。
+ * - owners の合計 + tankMinor + companyMinor は、いつも feeMinor と等しい。
+ */
+export function akiraLineageSplit(input: {
+  feeMinor: number;
+  shareBps: number;
+  generations: readonly (readonly { ownerId: string; weight: number }[])[];
+  maxOwners: number;
+}) {
+  const generations = input.generations.map((members) => {
+    const rest = 1 - members.reduce((sum, member) => sum + member.weight, 0);
+    return rest * 1_000_000 >= 0.5 ? [...members, { ownerId: LINEAGE_TANK, weight: rest }] : [...members];
+  });
+  const shares = akiraLineageShares({ feeMinor: input.feeMinor, shareBps: input.shareBps, generations });
+  const ranked = shares.toOwners.filter((row) => row.ownerId !== LINEAGE_TANK)
+    .sort((a, b) => b.minor - a.minor || (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
+  const owners = ranked.slice(0, Math.max(0, input.maxOwners));
+  const ownersMinor = owners.reduce((sum, row) => sum + row.minor, 0);
+  return {
+    owners, ownersMinor, companyMinor: shares.companyMinor,
+    tankMinor: integer(input.feeMinor) - shares.companyMinor - ownersMinor,
+    cut: ranked.length - owners.length,
+  };
+}
+
 export function akiraCanCharge(input: {
   open: boolean;
   restricted: boolean;

@@ -50,7 +50,13 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
 } = {}) {
   const ledger = createPointsLedger(db, config);
   const q = (sql: string, ...bind: Bind[]) => db.prepare(sql).bind(...bind);
-  const lineageOf = async (familyKey: string) => (deps.lineageCreators ? await deps.lineageCreators(familyKey) : []);
+  /** 祖先の作者。読めなかった時は、配り間違えないよう、買えない事にする（何も変わらない）。 */
+  const lineageOf = async (familyKey: string) => {
+    if (!deps.lineageCreators) return [];
+    try { return await deps.lineageCreators(familyKey); } catch {
+      throw new NoahAgentError('遺伝子の作者の記録を読めませんでした。時間をおいて、もう一度ためしてください。', 503);
+    }
+  };
 
   async function series(familyKey: string): Promise<NoahCabinSeriesRow | null> {
     const row = await q(

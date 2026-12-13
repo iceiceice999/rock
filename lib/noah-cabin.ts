@@ -5,10 +5,10 @@
  * - Agent の入金の分け前は付かない（この file にも、台帳にも、分け前を数える道は無い）。
  * - 取り分: 転売は、作った人 = 値段の 10% の切り捨て、遺伝子の作者 = 値段の 5% の切り捨て、売り手 = 残り。
  *   最初の売りは、作った人 = 値段 − 5% の切り捨て（作った人の 10% は自分に戻るので取らない）。合計は、いつも値段とぴったり同じ。
- * - 遺伝子の作者の 5% は、代ごとに半分ずつ（lib/noah-akira.ts の akiraLineageShares をそのまま使う。円の代わりにニューロンの整数）。
+ * - 遺伝子の作者の 5% は、代ごとに半分ずつ（lib/noah-akira.ts の akiraLineageSplit。名義の 16% の側と同じ関数。円の代わりにニューロンの整数）。
  *   作者のいない代・作者の owner が無い親の分・端数は、タンク。
  */
-import { akiraLineageShares } from './noah-akira.ts';
+import { akiraLineageSplit } from './noah-akira.ts';
 
 export const NOAH_CABIN_SUPPLY_MIN = 100;
 export const NOAH_CABIN_SUPPLY_MAX = 10_000;
@@ -51,8 +51,6 @@ export const noahCabinSupply = (value: unknown): number | null =>
   Number.isSafeInteger(value) && (value as number) >= NOAH_CABIN_SUPPLY_MIN && (value as number) <= NOAH_CABIN_SUPPLY_MAX ? value as number : null;
 
 const floorBps = (amount: number, bps: number) => Math.floor((amount * bps) / 10_000);
-/** 代の中で作者がいない分を受ける印（本物の owner の id にならない形）。 */
-const TANK = '\u0000tank';
 
 /**
  * 1 回の売り買いの取り分。payouts は受け取る人ごとにまとめた額（同じ人が売り手と作った人と遺伝子の作者を兼ねても 1 行）。
@@ -66,15 +64,9 @@ export function noahCabinSplit(input: {
   const lineage = floorBps(price, NOAH_CABIN_LINEAGE_BPS);
   const creator = input.firstSale ? price - lineage : floorBps(price, NOAH_CABIN_CREATOR_BPS);
   const seller = price - creator - lineage;
-  // 代の重みの合計が 1 に足りない分（作者の owner が無い親）は、タンクの印で受ける（lib/noah-akira-title.ts の task 290 と同じ）。
-  const generations = (input.generations ?? []).map((members) => {
-    const rest = 1 - members.reduce((sum, member) => sum + member.weight, 0);
-    return rest * 1_000_000 >= 0.5 ? [...members, { ownerId: TANK, weight: rest }] : [...members];
-  });
-  const shares = akiraLineageShares({ feeMinor: lineage, shareBps: 10_000, generations });
-  const ranked = shares.toOwners.filter((row) => row.ownerId !== TANK)
-    .sort((a, b) => b.minor - a.minor || (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0))
-    .slice(0, NOAH_CABIN_LINEAGE_OWNERS_MAX);
+  // 遺伝子の作者の分の分け方は、名義の 16% の側（lib/noah-akira-title.ts）と共通（lib/noah-akira.ts の akiraLineageSplit）。
+  const shares = akiraLineageSplit({ feeMinor: lineage, shareBps: 10_000, generations: input.generations ?? [], maxOwners: NOAH_CABIN_LINEAGE_OWNERS_MAX });
+  const ranked = shares.owners;
   const lineagePaid = ranked.reduce((sum, row) => sum + row.minor, 0);
   const payouts = new Map<string, number>();
   const add = (ownerId: string, amount: number) => { if (amount > 0) payouts.set(ownerId, (payouts.get(ownerId) ?? 0) + amount); };
