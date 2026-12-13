@@ -10,10 +10,10 @@ import { noahCloudDigest, NOAH_FREE_CLOUD_LIMITS } from './noah-cloud-contract';
 import { noahAllowed, parseNoahFlags } from './noah-flags';
 import { intakeStatement } from './noah-intake-db';
 import { NOAH_LISTING_SQL } from './noah-intake-listing';
-import { NOAH_LIVE_CARDS, NOAH_PLAN_SOURCE, noahPlanActive, noahPlanOf } from './noah-plan';
+import { NOAH_LIVE_CARDS, noahPlanActive, noahPlanOf } from './noah-plan';
+import { noahPlanSource } from './noah-plan-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { NOAH_PLAN_CARDS, parseNoahShelfFlags } from './noah-shelf';
-import { noahTeikibinPlanSource } from './noah-teikibin-server';
 import { linuxServiceStore, type LinuxServiceConfig } from './sky-linux-service-store';
 
 /** 無料のクラウドの Worker の URL（app/api/noah/usage/route.ts の profile-meter と同じ確かめ方）。 */
@@ -25,7 +25,7 @@ export function noahAllowanceDependencies(): NoahAllowanceDependencies {
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
   const flags = parseNoahFlags(config);
   // つなげる数の数え方は、接続の受付（lib/noah-intake-server.ts の planLimits → lib/noah-connect.ts）と同じ。
-  const planLimits = { open: parseNoahShelfFlags(config).planLimits, source: noahTeikibinPlanSource(config) ?? NOAH_PLAN_SOURCE };
+  const planLimits = { open: parseNoahShelfFlags(config).planLimits, source: noahPlanSource(config) };
   const freeCloud = config.NOAH_CLOUD_MODE === 'free' && FREE_CLOUD_URL.test(config.NOAH_CLOUD_URL ?? '');
   const dependencies: NoahAllowanceDependencies = {
     authenticate: access.authenticate,

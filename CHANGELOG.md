@@ -1,6 +1,13 @@
 ## 2026-12-13
 - Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 
+- Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
+- お金の決まりを 4 つ直した（作業票 278）: 寄港日（満月の日と次の日の 48 時間。`lib/noah-port-day.ts`）にだけ払い出しの実行と月の請求の集金を行う（`portDayOnly`。月の明細の期限は寄港日から数え、待つ間に未請求がしきい値に届いた人は寄港日でなくても集める）、会社の取り分が 0% の行は決済の実費を受け取る側が持つ（`pspBearerZeroTake`）、名義を売った時の 16% の遺伝子の作者への内訳の式（`akiraLineageShares`。祖先の作者の記録が名義につながるまで、帳簿は動かさず `detail.lineage` に記録のみ）、手数料の最低 5,000 円を外す。「お金」の画面に次の寄港日を 1 行。D1・設定・Stripe の呼び方は変えていない（PR #334）。
+- Pass（つなげると付く番号つきの券）を足した: 詳細の「接続」の下に「Pass No.○・枚数」の 1 行（`lib/noah-pass.ts`・`components/noah-pass-line.tsx`。接続の表だけから数え、表も列も足さない）。つなげる数は有料で無限（`NOAH_PLAN_CARDS.paid` を `null` に、残りの枠の `limit` は `null` 可）。有料の読み方に eSIM の利用権を足した（`lib/noah-plan-server.ts`。切り替え `NOAH_PLAN_LIMITS` は閉じたまま）（作業票 279、PR #337）。
+- 相棒のページ（`/aries?from=companion`）に、毎日のパズル（3 × 3・今日のピース・残りの日数）、たまご（券・かえす・出る割合の表）、持っているキャラクターと「相棒に着せる」を出した。設定 `NOAH_CHARACTERS` が閉じている時は何も描かない（作業票 281 の 2.5、[PR #339](https://github.com/iceiceice999/rock/pull/339)）。
+- キャラクターのたまご（割合 5/25/70・天井 30）と毎日のパズル（9 枚・22 日以内）の、データ・純関数・表 6 つ（migration 0082）・入口 `/api/noah/characters`・かぶりのニューロンを足した（作業票 281、PR #335。設定 `NOAH_CHARACTERS` は閉じたまま。画面は次の PR）。
+- 白虎20絵柄と Eve 3絵柄の作画、[比較ページ](design/noah-mascot/index.html)、[作画記録](design/noah-mascot/README.md) を追加（作業票 282、[PR #338](https://github.com/iceiceice999/rock/pull/338)）。
+- 2 つ目の波の作業票を足した（283 ニューロンの有料の仕組み・284 応援・285 Cabin・286 こどもの Ark と年輪・287 予測の賞・289 年表の「まだ無い」「設計書だけ」を確かめて作る）。設計書 `docs/noah/pass-cabin-ark-20261213.md` の 4 章に、貯まるニューロンの台帳は今ある計算枠の台帳である事と、使う順を足した。コード・試験・本番は変えていない（PR #336）。
 - 仕様の年表を足した（task 277）。決定の記録の 813 点を分野ごとに並べ、README の一番下・`docs/timeline/`・全体図に出す。`scripts/spec-timeline.mjs`（sync・check・open・add）と試験を足し、`repository:check` に検査を入れた（PR #332）。
 - 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #331）。
 - 「持っている人だけがつなげる」を負けない形にする案の下書きを足した（本人の依頼 15:26 の音声メモ。`docs/noah/drafts/stake-ark-esim-character-20261213.md`）。つなげるために持つ物と値上がりを待って持つ物を分け、生まれた時に持つ物を全部の Agent の束（定期便を受ける権利）にし、会社の利益を eSIM、大きく払う所をキャラクターに置く案。本人への質問 16 件。決定ではない。コード・試験・本番は変えていない（PR は本人の返事の後）。

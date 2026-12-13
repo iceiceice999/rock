@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "characters": [
+    {
+      "id": "byakko-01-pixel",
+      "name": "白虎（ドット絵）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-01-pixel.webp",
+      "track": "puzzle"
+    },
+    {
+      "id": "byakko-02-woodblock",
+      "name": "白虎（木版画）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-02-woodblock.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-03-inkwash",
+      "name": "白虎（水墨画）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-03-inkwash.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-04-crest",
+      "name": "白虎（家紋）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-04-crest.webp",
+      "track": "puzzle"
+    },
+    {
+      "id": "byakko-05-sticker",
+      "name": "白虎（街の落書きのステッカー）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-05-sticker.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-06-vinyl-toy",
+      "name": "白虎（デザイナーのおもちゃ）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-06-vinyl-toy.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-07-lowpoly",
+      "name": "白虎（低ポリゴンの3D）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-07-lowpoly.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-08-american-comic",
+      "name": "白虎（アメリカの漫画）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-08-american-comic.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-09-shonen-line",
+      "name": "白虎（少年漫画の線画）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-09-shonen-line.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-10-synth-record",
+      "name": "白虎（80年代のレコードの絵）",
+      "holder": "avokado",
+      "rarity": 3,
+      "image": "/noah/characters/byakko-10-synth-record.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-11-neon-sign",
+      "name": "白虎（ネオンの看板）",
+      "holder": "avokado",
+      "rarity": 2,
+      "image": "/noah/characters/byakko-11-neon-sign.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-12-geometric",
+      "name": "白虎（幾何学）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-12-geometric.webp",
+      "track": "puzzle"
+    },
+    {
+      "id": "byakko-13-origami",
+      "name": "白虎（折り紙）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-13-origami.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-14-paper-cut",
+      "name": "白虎（切り絵）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-14-paper-cut.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-15-embroidery",
+      "name": "白虎（刺しゅう）",
+      "holder": "avokado",
+      "rarity": 3,
+      "image": "/noah/characters/byakko-15-embroidery.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-16-clay-stop-motion",
+      "name": "白虎（粘土のこま撮り）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-16-clay-stop-motion.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-17-mecha",
+      "name": "白虎（機械の白虎）",
+      "holder": "avokado",
+      "rarity": 3,
+      "image": "/noah/characters/byakko-17-mecha.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-18-picture-book",
+      "name": "白虎（絵本）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-18-picture-book.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-19-art-deco",
+      "name": "白虎（アール・デコのポスター）",
+      "holder": "avokado",
+      "rarity": 3,
+      "image": "/noah/characters/byakko-19-art-deco.webp",
+      "track": "egg"
+    },
+    {
+      "id": "byakko-20-text",
+      "name": "白虎（文字の絵）",
+      "holder": "avokado",
+      "rarity": 1,
+      "image": "/noah/characters/byakko-20-text.webp",
+      "track": "puzzle"
+    }
+  ],
+  "banners": [
+    {
+      "id": "byakko-first",
+      "name": "白虎のたまご",
+      "characters": [
+        "byakko-02-woodblock",
+        "byakko-03-inkwash",
+        "byakko-05-sticker",
+        "byakko-06-vinyl-toy",
+        "byakko-07-lowpoly",
+        "byakko-08-american-comic",
+        "byakko-09-shonen-line",
+        "byakko-10-synth-record",
+        "byakko-11-neon-sign",
+        "byakko-13-origami",
+        "byakko-14-paper-cut",
+        "byakko-15-embroidery",
+        "byakko-16-clay-stop-motion",
+        "byakko-17-mecha",
+        "byakko-18-picture-book",
+        "byakko-19-art-deco"
+      ]
+    }
+  ],
+  "puzzles": {
+    "order": [
+      "byakko-01-pixel",
+      "byakko-04-crest",
+      "byakko-12-geometric",
+      "byakko-20-text"
+    ]
+  }
+}

@@ -533,3 +533,85 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
 .companionPanel .consent { margin: 1rem 0; }
 .companionPanel .primary { background: var(--noah-action, #a14206); }
 .companionActions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+
+/* キャラクターのたまごと毎日のパズル（作業票 281 の 2.5）。相棒の箱（.companionPanel）と同じ幅・線・面。 */
+.closet {
+  max-width: 38rem;
+  margin: 1.25rem auto;
+  padding: clamp(1.1rem, 4vw, 2.5rem);
+  border: 1px solid var(--noah-theme-line, #e7e4eb);
+  border-radius: 1.25rem;
+  background: var(--noah-theme-panel, #fff);
+  overflow-wrap: anywhere;
+}
+.closet h2 { font-size: clamp(1.25rem, 2.6vw, 1.6rem); margin: 0 0 .5rem; }
+.closetBlock { border-top: 1px solid var(--noah-theme-line, #e7e4eb); padding-block: 1.25rem; }
+.closetBlock h3 { font-size: 1.05rem; margin: 0; }
+.closetHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.closetHeading span { color: var(--noah-theme-muted, #716a7d); font-size: .875rem; }
+.puzzleGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 15rem);
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.puzzleGrid li {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px dashed var(--noah-theme-line, #ded9e5);
+  border-radius: 8px;
+  color: var(--noah-theme-muted, #77717e);
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+  font-variant-numeric: tabular-nums;
+}
+.puzzleGrid li[data-held] {
+  border-style: solid;
+  background-color: var(--noah-action, #a14206);
+  color: #fff;
+  font-weight: 650;
+}
+.closetActions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: .75rem 0; }
+.closet .primary { min-height: 44px; background: var(--noah-action, #a14206); }
+.closetNote { font-size: .8125rem; line-height: 1.7; color: var(--noah-theme-muted, #716a7d); margin: .5rem 0 0; }
+.oddsTable { width: 100%; border-collapse: collapse; font-size: .875rem; margin-top: .5rem; }
+.oddsTable :is(th, td) { padding: .5rem .25rem; border-bottom: 1px solid var(--noah-theme-line, #e7e4eb); text-align: start; font-weight: 400; }
+.oddsTable thead th { color: var(--noah-theme-muted, #716a7d); }
+.oddsTable td { font-variant-numeric: tabular-nums; }
+.oddsList { display: grid; gap: .25rem; margin: .75rem 0; padding: 0; list-style: none; }
+.oddsList li { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.oddsList li > span:last-child { flex: none; white-space: nowrap; }
+.closetList { display: grid; gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.closetList li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+.closetFace {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--noah-theme-raised, #f6f3f9) center / cover no-repeat;
+  color: var(--noah-theme-muted, #77717e);
+  font-size: .625rem;
+}
+.closetWear {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--noah-theme-line, #ded9e5);
+  border-radius: 999px;
+  background: var(--noah-theme-panel, #fff);
+  color: var(--noah-theme-text, #29242f);
+  cursor: pointer;
+}
+.closetWear[aria-pressed="true"] { color: var(--noah-theme-muted, #77717e); cursor: default; }
+.closetNotice { display: block; margin: 1rem 0 0; font-size: .875rem; }
+/* 割合の表は、.receipts（12px・small を段落にする）を使うが、星は同じ行に、字は読める大きさに。 */
+.closet .receipts { font-size: .875rem; }
+.closet .receipts :is(.oddsTable, .oddsList) small { display: inline; margin: 0 0 0 .25rem; }
+@media (max-width: 420px) {
+  .closetList li { grid-template-columns: 3rem minmax(0, 1fr); }
+  .closetList .closetWear { grid-column: 1 / -1; }
+}

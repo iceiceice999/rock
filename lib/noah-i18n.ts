@@ -9,6 +9,7 @@ import { NOAH_LOCAL_DATA_MESSAGES } from './noah-i18n-local-data.ts';
 import { NOAH_REWARD_PREVIEW_MESSAGES } from './noah-i18n-reward-preview.ts';
 import { NOAH_AUTHOR_FORMS_MESSAGES } from './noah-i18n-author-forms.ts';
 import { NOAH_ESIM_MESSAGES } from './noah-i18n-esim.ts';
+import { NOAH_ERA_MESSAGES } from './noah-i18n-era.ts';
 import { NOAH_NEURON_MENU_MESSAGES } from './noah-i18n-neuron-menu.ts';
 import { NOAH_COMPUTE_SHARE_MESSAGES } from './noah-i18n-compute-share.ts';
 import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
@@ -16,6 +17,7 @@ import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
+import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
 import { NOAH_COMPANION_REGISTRATION_MESSAGES } from './noah-companion-registration.ts';
 import { NOAH_REGISTRATION_MESSAGES } from './noah-i18n-registration.ts';
 import { NOAH_PROFILE_CONSENT_MESSAGES } from './noah-i18n-profile-consent.ts';
@@ -37,6 +39,7 @@ import { NOAH_HELP_MESSAGES } from './noah-i18n-help.ts';
 import { NOAH_USAGE_DASHBOARD_MESSAGES } from './noah-i18n-usage-dashboard.ts';
 import { NOAH_MANAGEMENT_MESSAGES } from './noah-i18n-management.ts';
 import { NOAH_USAGE_MESSAGES } from './noah-i18n-usage.ts';
+import { NOAH_PASS_MESSAGES } from './noah-i18n-pass.ts';
 import { NOAH_LINEAGE_MESSAGES } from './noah-i18n-lineage.ts';
 import { NOAH_MARKET_DETAIL_MESSAGES } from './noah-i18n-market-detail.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
@@ -72,6 +75,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_POOL_MESSAGES,
   ...NOAH_NEURON_MENU_MESSAGES,
   ...NOAH_ESIM_MESSAGES,
+  ...NOAH_ERA_MESSAGES,
   ...NOAH_AUTHOR_FORMS_MESSAGES,
   ...NOAH_REWARD_PREVIEW_MESSAGES,
   ...NOAH_LOCAL_DATA_MESSAGES,
@@ -85,6 +89,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_OFFLINE_MESSAGES,
   ...NOAH_REGISTRATION_MESSAGES,
   ...NOAH_COMPANION_MESSAGES,
+  ...NOAH_CHARACTER_MESSAGES,
   ...NOAH_COMPANION_REGISTRATION_MESSAGES,
   ...NOAH_PROFILE_CONSENT_MESSAGES,
   ...NOAH_SOCIAL_MESSAGES,
@@ -110,6 +115,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_ENTRANCE_MESSAGES,
   ...NOAH_HELP_MESSAGES,
   ...NOAH_USAGE_MESSAGES,
+  ...NOAH_PASS_MESSAGES,
   ...NOAH_MANAGEMENT_MESSAGES,
   ...NOAH_USAGE_DASHBOARD_MESSAGES,
   ...NOAH_LINEAGE_MESSAGES,

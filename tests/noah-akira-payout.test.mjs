@@ -9,7 +9,8 @@ import { createNoahAkiraPayout } from '../lib/noah-akira-payout.ts';
 const DAY = 86_400_000;
 const KEY = 'sk_test_AkiraPayoutFixtureOnly';
 const MONTH = '2026-12';
-const OPEN = JSON.stringify({ payoutOpen: true });
+// 寄港日の決まり（2026-12-13）は、下の「寄港日」の試験で確かめる。ほかの試験は、日に関わらず動かすため portDayOnly を切る。
+const OPEN = JSON.stringify({ payoutOpen: true, portDayOnly: false });
 
 /** 偽の決済会社。state.transfer で送金の答え（ok・timeout・decline）を決める。 */
 function fakeStripe() {
@@ -203,7 +204,7 @@ void test('negative balances, own minimums, closed payouts and a broken ledger w
 });
 
 void test('bank transfers: the operator records the reference and the real fee; a smaller real fee is returned, a larger one is not taken', async (t) => {
-  const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true, payoutBankFeeMinor: 330 }) });
+  const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true, portDayOnly: false, payoutBankFeeMinor: 330 }) });
   for (const owner of ['m1', 'm2', 'zero']) await payout.setManual(owner, true);
   await credit(f, 'm1', 10_000);
   await credit(f, 'm2', 10_000);
@@ -235,7 +236,7 @@ void test('bank transfers: the operator records the reference and the real fee; 
 });
 
 void test('Stripe fee for the month: 35 yen above the real fee is split 18 and 17, once; a different amount is refused; a larger real fee returns nothing', async (t) => {
-  const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true, payoutStripeBps: 0, payoutStripeMonthlyMinor: 0, payoutStripePerPayoutMinor: 475 }) });
+  const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true, portDayOnly: false, payoutStripeBps: 0, payoutStripeMonthlyMinor: 0, payoutStripePerPayoutMinor: 475 }) });
   const shares = { p1: 475, p2: 460 };
   for (const owner of Object.keys(shares)) { seller(f, owner); await credit(f, owner, 10_000); await agree(f, owner); }
   nextMonth(f);
@@ -306,4 +307,31 @@ void test('the API: quote and payouts for the user, operator-only actions, J18 i
   const rows = JSON.stringify(f.sql.prepare('SELECT * FROM noah_akira_payouts').all());
   assert.doesNotMatch(rows, /口座|account_number|routing/u);
   await audited(f, payout);
+});
+
+// ---------------------------------------------------------------------------
+// 寄港日（task 278 の 1.2）。払い出しの実行は寄港日だけ。下書きは、いつでも見られる。
+// ---------------------------------------------------------------------------
+void test('portDayOnly: the run stops on an ordinary day and passes on a port day; the preview is always open and shows the port day', async (t) => {
+  const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true }) });
+  assert.equal(f.rules.portDayOnly, true);
+  seller(f, 'a');
+  await credit(f, 'a', 9_000);
+  await agree(f, 'a');
+  nextMonth(f);
+  const opens = Date.UTC(2027, 0, 22);
+  const preview = await payout.payoutPreview(MONTH);
+  assert.deepEqual(preview.portDay, { opensAt: opens, closesAt: opens + 2 * DAY });
+  assert.equal(preview.payCount, 1);
+  await assert.rejects(payout.payoutRun(MONTH, { actor: 'op' }), /寄港日.*次の寄港日: 2027-01-22/u);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_payouts').get().n, 0);
+  f.advance(opens - 1 - f.deps.now());
+  await assert.rejects(payout.payoutRun(MONTH, { actor: 'op' }), /寄港日/u);
+  f.advance(1);
+  assert.equal((await payout.payoutRun(MONTH, { actor: 'op' })).made, 1);
+  f.advance(2 * DAY - 1);
+  assert.equal((await payout.payoutRun(MONTH, { actor: 'op' })).made, 0, '閉じる 1 ミリ秒前までは通る');
+  f.advance(1);
+  await assert.rejects(payout.payoutRun(MONTH, { actor: 'op' }), /寄港日/u);
+  assert.equal((await payout.payoutPreview(MONTH)).payCount, 0, '下書きは、閉じた後も見られる');
 });
