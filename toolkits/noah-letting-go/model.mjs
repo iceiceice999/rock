@@ -203,7 +203,8 @@ export async function ollamaStatus({ env = process.env, fetchImpl = fetch } = {}
 
 /**
  * What /api/show says about a model: what it can do ("completion", "vision",
- * "thinking", ...; unknown -> ['completion']) and whether it runs on Ollama's cloud.
+ * "thinking", ...; unknown -> ['completion']), whether it runs on Ollama's cloud,
+ * and `state`: 'ok' (200), 'missing' (404) or 'unreachable' (anything else).
  */
 export async function modelInfo(tag, { env = process.env, fetchImpl = fetch } = {}) {
   try {
@@ -213,12 +214,13 @@ export async function modelInfo(tag, { env = process.env, fetchImpl = fetch } = 
       body: JSON.stringify({ model: tag }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) return { capabilities: ['completion'], remote: false };
+    if (response.status === 404) return { capabilities: ['completion'], remote: false, state: 'missing' };
+    if (response.status !== 200) return { capabilities: ['completion'], remote: false, state: 'unreachable' };
     const body = await response.json();
     const capabilities = Array.isArray(body?.capabilities) && body.capabilities.length ? body.capabilities.map(String) : ['completion'];
-    return { capabilities, remote: filled(body?.remote_host) || filled(body?.remote_model) };
+    return { capabilities, remote: filled(body?.remote_host) || filled(body?.remote_model), state: 'ok' };
   } catch {
-    return { capabilities: ['completion'], remote: false };
+    return { capabilities: ['completion'], remote: false, state: 'unreachable' };
   }
 }
 
@@ -263,6 +265,9 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
   if (isCloudModelTag(tag)) throw modelError('MODEL_NOT_LOCAL', { tag });
   const info = await modelInfo(tag, { env, fetchImpl });
   if (info.remote) throw modelError('MODEL_NOT_LOCAL', { tag });
+  // A model that cannot be confirmed as local is never sent a file (277 K-1).
+  if (info.state === 'missing') throw modelError('MODEL_MISSING', { recommend: tag, sizeGB: modelSizeGB(tag) });
+  if (info.state !== 'ok') throw modelError('OLLAMA_NOT_RUNNING', { recommend: tag, sizeGB: modelSizeGB(tag) });
   const capabilities = info.capabilities;
   const vision = capabilities.includes('vision');
   const thinking = capabilities.includes('thinking');

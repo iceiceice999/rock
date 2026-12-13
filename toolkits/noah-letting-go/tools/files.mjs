@@ -9,16 +9,20 @@ import { DEFAULT_MODEL, modelClient } from '../model.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
 import { doctorText, runDoctor } from '../doctor.mjs';
 
-/** The person-facing words when no model can be used (277 D-3, G-4). */
+/**
+ * The person-facing words when no model can be used (277 D-3, G-4, J-1, K-1).
+ * `recommend` is a ladder tag (with its size) or the tag the person chose
+ * (size unknown, so no size is said).
+ */
 export function modelProblem(error) {
   if (error?.code === 'MODEL_NOT_LOCAL') return { status: 'model-not-local', writes: 'none', tag: error.tag ?? null, message: notLocalMessage(error.tag ?? '') };
   const recommend = error?.recommend ?? null;
   const sizeGB = error?.sizeGB ?? modelSizeGB(recommend);
-  const fit = recommend ? `この PC には ${recommend}（約 ${sizeGB} GB）が合います。` : '';
+  const fit = !recommend ? '' : Number.isFinite(sizeGB) ? `この PC には ${recommend}（約 ${sizeGB} GB）が合います。` : `選んだ AI は ${recommend} です。`;
   if (error?.code === 'OLLAMA_NOT_RUNNING')
-    return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB, message: `判定の AI を動かす Ollama が動いていません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+    return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `判定の AI を動かす Ollama が動いていないか、答えません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
   if (error?.code === 'MODEL_MISSING')
-    return { status: 'model-missing', writes: 'none', recommend, sizeGB, message: `${fit}ターミナルで「ollama pull ${recommend}」を動かすか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+    return { status: 'model-missing', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `${Number.isFinite(sizeGB) || !recommend ? fit : `選んだ AI（${recommend}）は、この PC の Ollama に入っていません。`}ターミナルで「ollama pull ${recommend}」を動かすか、「Noah 手放す物を見分ける.command」を開き直してください。` };
   return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error).slice(0, 120) };
 }
 

@@ -14,6 +14,13 @@ import { memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.
 import { spotlightFacts } from './scan.mjs';
 import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
+// The same words as the tools (tools/files.mjs modelProblem); kept here so doctor stays free of the tool code.
+function modelProblemText(error, tag) {
+  if (error.code === 'MODEL_NOT_LOCAL') return notLocalMessage(error.tag ?? tag);
+  if (error.code === 'MODEL_MISSING') return `選んだ AI（${error.recommend ?? tag}）は、この PC の Ollama に入っていません。`;
+  return `判定の AI を動かす Ollama が、${error.recommend ?? tag} について答えませんでした。`;
+}
+
 export const SAMPLES = fileURLToPath(new URL('./samples/', import.meta.url));
 const SAMPLE_WORDS = 'CIRCLE WELCOME PARTY';
 const QUESTION_SCHEMA = Object.freeze({ type: 'object', properties: { answer: { type: 'string', enum: ['yes', 'no'] } }, required: ['answer'] });
@@ -97,7 +104,7 @@ export async function runDoctor({
       const answer = JSON.parse(reply)?.answer;
       asked = ['yes', 'no'].includes(answer) ? { ok: true, detail: `決めた形で返りました（${seconds} 秒）` } : { ok: false, detail: `決めた形で返りませんでした（${seconds} 秒）` };
     } catch (error) {
-      asked = { ok: false, detail: error?.code === 'MODEL_NOT_LOCAL' ? notLocalMessage(error.tag ?? pick.use) : `答えがありませんでした（${String(error?.message ?? error).slice(0, 40)}）` };
+      asked = { ok: false, detail: ['MODEL_NOT_LOCAL', 'MODEL_MISSING', 'OLLAMA_NOT_RUNNING'].includes(error?.code) ? modelProblemText(error, pick.use) : `答えがありませんでした（${String(error?.message ?? error).slice(0, 40)}）` };
     }
   }
   add('AI への短い 1 問', asked.ok, asked.detail);

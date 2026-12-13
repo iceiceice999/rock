@@ -93,7 +93,12 @@ export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabil
     const json = (value) => new Response(JSON.stringify(value), { status: 200 });
     if (target.pathname === '/api/version') return json({ version: '0.13.0' });
     if (target.pathname === '/api/tags') return json({ models: installed.map((entry) => (typeof entry === 'string' ? { name: entry } : entry)) });
-    if (target.pathname === '/api/show') return json({ capabilities, ...show?.(body?.model) });
+    if (target.pathname === '/api/show') {
+      // Like Ollama: a model that is not installed answers 404 (277 K-1).
+      const names = installed.map((entry) => (typeof entry === 'string' ? entry : entry.name));
+      if (!names.includes(body?.model)) return new Response(JSON.stringify({ error: 'model not found' }), { status: 404 });
+      return json({ capabilities, ...show?.(body?.model) });
+    }
     if (target.pathname === '/api/chat') return json({ message: { content: await Promise.resolve(reply(body)) } });
     return new Response('not found', { status: 404 });
   };

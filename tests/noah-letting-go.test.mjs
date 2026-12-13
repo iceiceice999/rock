@@ -231,7 +231,7 @@ void test('the model: only on this machine, never a cloud model, and the prompt 
   await assert.rejects(modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /UNKNOWN_MODEL_PROVIDER/);
   await assert.rejects(modelClient('ollama:qwen', { env: { SKY_OLLAMA_BASE_URL: 'http://example.com:11434' } }), /OLLAMA_MUST_BE_LOCAL/);
   assert.equal(await modelClient('none'), null);
-  assert.equal((await modelClient('ollama:qwen2.5:7b-instruct', { env: {}, fetchImpl: fakeOllama().fetchImpl })).local, true);
+  assert.equal((await modelClient('ollama:qwen2.5:7b-instruct', { env: {}, fetchImpl: fakeOllama({ installed: ['qwen2.5:7b-instruct'] }).fetchImpl })).local, true);
   assert.equal(parseReply('nope'), null);
   assert.deepEqual(parseReply('答え: {"q1":"no","q2":"not-taken","q3":"no","q4":"yes","q5":"no","q6":"yes","q8":"discard","reason":"r","question":""}').answers.q2, 'not-taken');
   const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['事業'] }, '2026-12-13');

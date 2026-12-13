@@ -197,3 +197,46 @@ void test('Ollama cloud models (277 J-1): known by name or by remote_host, never
   assert.equal(jobs.running, null);
   assert.equal(jobs.jobs.size, 0);
 });
+
+void test('a model that cannot be confirmed as local is never sent a file (277 K-1)', async () => {
+  const chats = (fake) => fake.requests.filter((request) => request.path === '/api/chat').length;
+  const answering = (status) => {
+    const requests = [];
+    const fetchImpl = async (url) => {
+      const path = new URL(String(url)).pathname;
+      requests.push({ path });
+      if (path === '/api/show') return new Response('{}', { status });
+      return new Response(JSON.stringify({ message: { content: '{}' } }), { status: 200 });
+    };
+    return { fetchImpl, requests };
+  };
+  // 1. /api/show answers 500: treated as Ollama not answering.
+  const broken = answering(500);
+  await assert.rejects(modelClient('ollama:gemma4:12b', { env: {}, fetchImpl: broken.fetchImpl }), (error) => error.code === 'OLLAMA_NOT_RUNNING' && error.recommend === 'gemma4:12b' && error.sizeGB === 8);
+  assert.equal(chats(broken), 0);
+  // 2. 404: the model is not installed.
+  const missing = answering(404);
+  await assert.rejects(modelClient('ollama:my-model:latest', { env: {}, fetchImpl: missing.fetchImpl }), (error) => error.code === 'MODEL_MISSING' && error.recommend === 'my-model:latest' && error.sizeGB === null);
+  assert.equal(chats(missing), 0);
+  // 3. fetch throws.
+  const thrown = { requests: [] };
+  thrown.fetchImpl = async (url) => {
+    thrown.requests.push({ path: new URL(String(url)).pathname });
+    throw new TypeError('fetch failed');
+  };
+  await assert.rejects(modelClient('ollama:gemma4:e4b', { env: {}, fetchImpl: thrown.fetchImpl }), (error) => error.code === 'OLLAMA_NOT_RUNNING');
+  assert.equal(chats(thrown), 0);
+  // 4. 200 without the remote fields: the client works as before.
+  const fine = fakeOllama({ installed: ['gemma4:e4b'], reply: () => '{"ok":true}' });
+  const client = await modelClient('ollama:gemma4:e4b', { env: {}, fetchImpl: fine.fetchImpl });
+  assert.equal(await client.ask([{ role: 'user', content: 'x' }]), '{"ok":true}');
+  assert.equal(chats(fine), 1);
+  // The words never say "約 null GB" for a tag off the ladder.
+  const { modelProblem } = await import('../toolkits/noah-letting-go/tools/files.mjs');
+  for (const code of ['MODEL_MISSING', 'OLLAMA_NOT_RUNNING']) {
+    const words = modelProblem(Object.assign(new Error(code), { code, recommend: 'my-model:latest', sizeGB: null }));
+    assert.ok(!/null|undefined|NaN/.test(words.message), words.message);
+    assert.ok(words.message.includes('my-model:latest'));
+  }
+  assert.match(modelProblem(Object.assign(new Error('x'), { code: 'MODEL_MISSING', recommend: 'gemma4:12b', sizeGB: 8 })).message, /約 8 GB/);
+});
