@@ -1,5 +1,14 @@
 ## 2026-12-14
 - 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、PR は本文を参照）。
+
+- Noah のホームで白虎を「シルバ」と呼び、押すとタイムラインの銘柄情報を開く。Eve を押すと Eve の Web 版を開く（[PR #367](https://github.com/iceiceice999/rock/pull/367)）。
+- Eye の運転タブに運営者サインインと本番への反映範囲を追加（作業票291、main直接反映）。
+- Eyeの運転タブから公開募集の探索・試作・停止を操作。みんなの計算の運営者枠と、一般語による募集の類似度判定を接続（作業票275・291、main直接反映）。
+- miiの確認音とキー受付を同期し、USBの分割応答を復元。実機でEnter許可とB却下の保存を確認（main 直接反映）。
+- miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
+- Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
+- NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。
+- Eve のMac用コマンドに登録スキルとココナラ公開募集の照合、試作、検査結果による再生成と停止を追加（作業票275、main 直接反映）。
 - mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
 - mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
 - mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
