@@ -26,6 +26,8 @@ import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahAsk from './noah-ask';
 import NoahWorkList from './noah-work-list';
 import NoahConnectButton from './noah-connect-button';
+import NoahPassLine from './noah-pass-line';
+import type { NoahPass } from '@/lib/noah-pass';
 import NoahTrialReport from './noah-trial-report';
 import { NoahTitleBox } from './noah-title-market';
 import NoahForecastLeague from './noah-forecast-league';
@@ -47,7 +49,9 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   /** Agent の家系図（指示書 160 の 4.12。/api/noah/intake の詳細の返事。lib/eve-agent-lineage-catalog.ts）。 */
   lineage?: EveLineageView;
   /** 家系図に出す、種族の顔（本人 2026-12-05。lib/noah-lineage-cast.ts）。 */
-  lineageCast?: NoahLineageCast };
+  lineageCast?: NoahLineageCast;
+  /** その Agent の Pass（枚数と、本人の番号。lib/noah-pass.ts）。載せている Agent だけ。 */
+  pass?: NoahPass };
 type Detail = NoahReadyDetailData;
 // A schematic waveform for the example, independent of calls or audio recordings.
 const WAVEFORM = [8, 14, 20, 10, 29, 44, 24, 17, 36, 56, 70, 51, 32, 59, 85, 68, 47, 29, 39, 72, 100, 78, 55, 74, 47, 28, 41, 66, 49, 33, 23, 39, 51, 30, 18, 11, 23, 16, 9, 5];
@@ -217,6 +221,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{t('依頼する')}</a>}
       <NoahConnectButton agentId={detail.id} listed={detail.listed} signedIn={signedIn} ownerScope={detail.ownerScope} connection={live} onChange={setConnection} resume askAs="none" packageId={from} initialTool={tool} onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect: (example) => rememberAsk(detail.id, example) }} />
+      {detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />}
     </>}
     intro={starterExample}
     listingInfo={<>

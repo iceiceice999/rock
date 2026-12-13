@@ -516,3 +516,9 @@ D1 への往復（1 文の実行か、1 回の batch。`scripts/check-noah-conne
 - 画面: カードの印の後に「n 人が利用」（0 人の時は出さない。大きい数は桁を区切る。文は `lib/noah-ready-view.ts` の `noahUsersText`）。詳細の「つなぎ方」にも、同じ文。未サインインの人にも、同じ数が出る（Codex の利用人数と同じく、公開の数）。
 - 試験: `tests/noah-ask.test.mjs` に 1 本（成果が出た人だけ・1 人 1 回・切った接続の分も・できなかった人と、つないだだけの人は数えない・一覧と詳細・未サインインにも・batch）、`tests/noah-ready-ui.test.mjs` に 1 本（カードと詳細・0 人の時は出さない・文の決まり）。わざと壊した 9 通りは、どれも落ちた。Noah の試験 663 件が通過。
 - 手元の実物（幅 390 の Chromium・手元の D1）: 「動いた」の 2 枚に「1 人が利用」が出た。詳細の「つなぎ方」にも出た。横のはみ出しは 0。
+
+### 11.11 追記（2026-12-13。Pass の番号・つなげる数は有料で無限・eSIM が有料。作業票 279）
+
+- Pass の番号: 「その Agent に、何番目につなげた人か」。接続の表（`noah_connections`）から、表も列も足さずに出す。`family_key` ごとに `owner_id` でまとめ、その人の一番古い `connected_at`（同じ時刻なら、その行の `id` の文字の順）で並べる。切った接続も数えるので、外しても戻っても同じ番号。枚数は `owner_id` の種類の数。純関数は `lib/noah-pass.ts`、1 回の問い合わせは `readNoahPass`（`lib/noah-connect.ts`）。詳細（`/api/noah/intake?id=`）と、つないでいる接続の返事に `pass: { number, holders }` を添える。画面は `components/noah-pass-line.tsx`（詳細の「接続」の下の 1 行）。
+- つなげる数: 無料は 6、有料は無限（`NOAH_PLAN_CARDS.paid` が `null`）。残りの枠の `limit` は `null` を取れる（agents だけ。円は描かず「無限」と出す）。1 分・1 日の柵（`connectPerMinute`・`connectPerDay`）は、そのまま効く。
+- 有料の読み方: 定期便の台帳か、eSIM の利用権（`esimCloudAccessStore.listActive`）の、どちらかが真なら有料（`lib/noah-plan-server.ts`・`noahPlanSourceWithEsim`）。切り替え `NOAH_PLAN_LIMITS` は、今も閉じている。開けるのは本人。
