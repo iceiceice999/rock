@@ -4,7 +4,6 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNoahEra } from './noah-era';
 import { useNoahLocale } from './noah-locale';
 import { useNoahIdle } from './use-noah-idle';
-import { startNoahMascotWalk } from '@/lib/noah-mascot-walk';
 import settingStyles from './noah-interaction.module.css';
 import styles from './noah-home-mascots.module.css';
 
@@ -80,7 +79,16 @@ export default function NoahHomeMascots({ eraParam }: { eraParam: string | null 
 
   useEffect(() => {
     if (!animate || !layer.current) return;
-    return startNoahMascotWalk(layer.current);
+    const element = layer.current;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import('@/lib/noah-mascot-walk').then(({ startNoahMascotWalk }) => {
+      if (!cancelled) stop = startNoahMascotWalk(element);
+    }, () => { /* The walk is decorative. */ });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
   }, [animate]);
 
   return animate ? <div ref={layer} className={styles.layer} data-noah-home-mascots="" aria-hidden="true">

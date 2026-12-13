@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { startNoahMascotWalk } from '../lib/noah-mascot-walk.ts';
 
-test('the walk sheets contain two rows of sixteen transparent poses', () => {
+void test('the walk sheets contain two rows of sixteen transparent poses', () => {
   for (const [name, frameWidth, frameHeight] of [['byakko', 112, 108], ['eve', 152, 184]]) {
     const bytes = readFileSync(new URL(`../public/noah/mascots/${name}-walk.png`, import.meta.url));
     assert.equal(bytes.readUInt32BE(16), 16 * frameWidth);
@@ -12,7 +12,7 @@ test('the walk sheets contain two rows of sixteen transparent poses', () => {
   }
 });
 
-test('both walkers stay inside the home layer, turn, and stop in a hidden tab', () => {
+void test('both walkers stay inside the home layer, turn, and stop in a hidden tab', () => {
   const originals = new Map();
   const listeners = new Map();
   let queued;
