@@ -140,7 +140,13 @@
 .modelOption small { display: block; }
 .modelPanel .modelOption:disabled { opacity: 1; color: var(--noah-theme-muted, #6b625a); }
 .modelPanel .modelOption:enabled:hover, .modelPanel .modelOption[aria-pressed='true'] { background: var(--noah-theme-raised, #f2f2f6); }
-.modelPanel .modelConnect {
+.modelPanel .modelConfirm { display: grid; gap: 8px; padding: 10px; background: var(--noah-theme-raised, #f2f2f6); border-radius: 8px; }
+.modelPanel .modelHint { display: grid; gap: 6px; padding: 8px 10px; font-size: .8rem; color: var(--noah-theme-muted, #6b625a); }
+.modelPanel .modelBack, .modelPanel .modelConnect {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  justify-content: flex-start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -151,4 +157,5 @@
   color: var(--noah-theme-link, #a44208);
   text-decoration: none;
 }
+.modelPanel .modelBack { border: 0; margin: 0; }
 .modelPanel .modelConnect:hover { text-decoration: underline; }

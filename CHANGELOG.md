@@ -1,5 +1,5 @@
 ## 2026-12-13
-- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
+- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ。「モデルを繋ぐ」でMacのモデルをその場で準備できる（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 
 - Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
 - お金の決まりを 4 つ直した（作業票 278）: 寄港日（満月の日と次の日の 48 時間。`lib/noah-port-day.ts`）にだけ払い出しの実行と月の請求の集金を行う（`portDayOnly`。月の明細の期限は寄港日から数え、待つ間に未請求がしきい値に届いた人は寄港日でなくても集める）、会社の取り分が 0% の行は決済の実費を受け取る側が持つ（`pspBearerZeroTake`）、名義を売った時の 16% の遺伝子の作者への内訳の式（`akiraLineageShares`。祖先の作者の記録が名義につながるまで、帳簿は動かさず `detail.lineage` に記録のみ）、手数料の最低 5,000 円を外す。「お金」の画面に次の寄港日を 1 行。D1・設定・Stripe の呼び方は変えていない（PR #334）。

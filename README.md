@@ -54,6 +54,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+開発版では入力欄の「＋」からビルド用のモデルを選べます。「＋ モデルを繋ぐ」で提供元と利用状況を確認できます。Macで起動したNoahでは、容量を確認してQwenを準備できます。
+
 作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。できたAgentは、同じ画面からNoahへの掲載を申請できます。
 
 <a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-ask.webp" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ" width="100%"></a>

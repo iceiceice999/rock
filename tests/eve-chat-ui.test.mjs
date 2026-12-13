@@ -7,11 +7,12 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
+    if (inventory && url === '/__noah/models') return inventory(method, body, headers);
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
     if (url === '/api/noah/personal-agents') {
@@ -173,8 +174,10 @@ void test('build home opens with the wish composer and examples, then returns to
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
+  await page.click('モデルを繋ぐ');
   assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
-  assert.equal(page.find('a', 'モデルをつなぐ')[0].props.href, '/noah/models');
+  await page.click('モデル選択に戻る');
+  assert.equal(page.find('a', 'モデルを繋ぐ').length, 0);
   assert.equal(page.find('button', 'GPT-OSS 120B').find(node => 'aria-pressed' in node.props).props['aria-pressed'], true);
   await page.click('この設計で自分用Agentを作る');
   const build = ui.calls.find(call => call.url === '/api/noah/personal-agents');
@@ -182,4 +185,44 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
 
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+void test('connect inside the composer preserves the draft and selects cloud without posting', async () => {
+  const { ui, page } = setup({ buildHome: true });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '週報をまとめたい');
+  await page.click('モデルを繋ぐ');
+  assert.match(page.text(), /Mac版のNoahが必要/);
+  await page.click('GPT-OSS 20B');
+  assert.equal(page.find('textarea')[0].props.value, '週報をまとめたい');
+  assert.match(page.text(), /ビルド用LLM · GPT-OSS 20B/);
+  assert.deepEqual(ui.visits, []);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('device preparation needs confirmation and a matching ready inventory before selection', async () => {
+  let state = 'absent';
+  const model = { id: 'qwen3:4b', digest: 'a'.repeat(64), bytes: 2497293931, license: 'Apache-2.0' };
+  const { ui, page } = setup({ buildHome: true, inventory(method, body, headers) {
+    if (method === 'POST') {
+      assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
+      assert.deepEqual(body, { action: 'prepare', model: model.id, digest: model.digest, accepted: true });
+      state = 'preparing';
+      return { status: 202, body: { ownerScope: scope, accepted: true } };
+    }
+    return { body: { ownerScope: scope, models: [{ ...model, state, prepared: state === 'ready' }] } };
+  } });
+  await page.flush();
+  await page.click('モデルを繋ぐ');
+  await page.click('Qwen 3 4B');
+  assert.match(page.text(), /2.33 GiB/);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  await page.click('ダウンロードして準備');
+  await page.flush();
+  assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
+  state = 'ready';
+  await page.tick(2100);
+  await page.click('Qwen 3 4B');
+  assert.match(page.text(), /ビルド用LLM · Qwen 3 4B/);
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
 });
