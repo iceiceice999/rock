@@ -333,6 +333,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "eve",
+      "title": "LLMの重複一覧を外す",
+      "detail": "カードで接続を確認し、利用可能なモデルはLLMタブを押して選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（LLM一覧の整理）"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-17a837"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
       "title": "LLMタイムラインからBuildへ戻る",
       "detail": "モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。",
       "source": {

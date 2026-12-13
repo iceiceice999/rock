@@ -654,6 +654,12 @@
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
         },
         {
+          "id": "trust",
+          "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
+          "words": ["trust"],
+          "design": ["docs/services/noah-trust.md"]
+        },
+        {
           "id": "community",
           "name": "コミュニティ・SNS・コンテスト・招待・意見",
           "words": [
