@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "character",
+      "title": "Noah のホームで白虎と Eve が歩く",
+      "detail": "元のドット絵を使い、利用者が散歩を止められるようにする。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Noah の実際のホームで、白虎と Eve のド"
+      },
+      "status": "code",
+      "evidence": "components/noah-home-mascots.tsx",
+      "id": "2026-12-14-character-b8f845"
+    },
+    {
       "date": "2026-12-13",
       "time": "21:49",
       "area": "noah-find",

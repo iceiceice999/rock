@@ -7,6 +7,8 @@ export const NOAH_THEATER_MESSAGES: Record<string, readonly [string, string, str
   "まだコメントはありません。": ["No comments yet.", "暂无评论。", "아직 댓글이 없습니다.", "Aún no hay comentarios.", "لا توجد تعليقات بعد."],
   "ホワイトモード": ["Light mode", "浅色模式", "라이트 모드", "Modo claro", "الوضع الفاتح"],
   "ダークモード": ["Dark mode", "深色模式", "다크 모드", "Modo oscuro", "الوضع الداكن"],
+  "キャラクターの散歩": ["Mascot walks", "角色散步", "캐릭터 산책", "Paseo de las mascotas", "تجوّل الشخصيات"],
+  "Noahのホームで白虎とEveが歩きます": ["Byakko and Eve walk around the Noah home page", "白虎与 Eve 会在 Noah 首页走动", "백호와 Eve가 Noah 홈 화면을 돌아다닙니다", "Byakko y Eve recorren la página de inicio de Noah", "يتجوّل بياكو وإيف في صفحة Noah الرئيسية"],
   "表示モード": ["Appearance", "显示模式", "화면 모드", "Apariencia", "المظهر"],
   "プラグインを追加": ["Add plugin", "添加插件", "플러그인 추가", "Añadir complemento", "إضافة ملحق"],
   "プラグインを開く": ["Open plugin", "打开插件", "플러그인 열기", "Abrir complemento", "فتح الملحق"],
