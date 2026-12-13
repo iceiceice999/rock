@@ -252,3 +252,21 @@ void test('decided rules: offset on, cap 0 until saved, 30,000 cap, due in 14 da
   assert.equal(closed.formed, 0);
   assert.equal(f.sql.prepare("SELECT state FROM noah_akira_lines WHERE reference='instant-1'").get().state, 'open');
 });
+
+// ---------------------------------------------------------------------------
+// 決済の実費を持つ人（task 278 の 1.3）。会社の取り分が 0% の行だけ、既定で受け取る側が持つ。
+// ---------------------------------------------------------------------------
+async function bearerOf(rules, creatorOwnerId) {
+  const f = akiraFixture({ after() {} }, { rules });
+  const added = await f.store.addLine({ ownerId: 'fan', kind: 'purchase', amountMinor: 3_000, reference: 'ref-1', label: '買い切り', month: MONTH, creatorOwnerId, agentRef: creatorOwnerId ? 'noah.agent-q@1.0.0' : undefined, instant: true });
+  assert.equal(added.ok, true);
+  return f.sql.prepare('SELECT psp_bearer, take_bps FROM noah_akira_lines WHERE id=?').get(added.line.id);
+}
+
+void test('pspBearerZeroTake: 0% take with a creator -> the creator bears it; take above 0% or no creator -> the company', async () => {
+  assert.equal(AKIRA_DECIDED.pspBearerZeroTake, 'creator');
+  assert.deepEqual({ ...(await bearerOf(JSON.stringify({ takeBps: 0 }), 'maker')) }, { psp_bearer: 'creator', take_bps: 0 });
+  assert.deepEqual({ ...(await bearerOf(JSON.stringify({ takeBps: 1_000 }), 'maker')) }, { psp_bearer: 'company', take_bps: 1_000 });
+  assert.deepEqual({ ...(await bearerOf(JSON.stringify({ takeBps: 0 }), null)) }, { psp_bearer: 'company', take_bps: 10_000 });
+  assert.equal((await bearerOf(JSON.stringify({ takeBps: 0, pspBearerZeroTake: 'company' }), 'maker')).psp_bearer, 'company');
+});
