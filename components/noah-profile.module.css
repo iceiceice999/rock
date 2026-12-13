@@ -584,6 +584,7 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
 .oddsTable td { font-variant-numeric: tabular-nums; }
 .oddsList { display: grid; gap: .25rem; margin: .75rem 0; padding: 0; list-style: none; }
 .oddsList li { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.oddsList li > span:last-child { flex: none; white-space: nowrap; }
 .closetList { display: grid; gap: .75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .closetList li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
 .closetFace {
@@ -607,6 +608,9 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
 }
 .closetWear[aria-pressed="true"] { color: var(--noah-theme-muted, #77717e); cursor: default; }
 .closetNotice { display: block; margin: 1rem 0 0; font-size: .875rem; }
+/* 割合の表は、.receipts（12px・small を段落にする）を使うが、星は同じ行に、字は読める大きさに。 */
+.closet .receipts { font-size: .875rem; }
+.closet .receipts :is(.oddsTable, .oddsList) small { display: inline; margin: 0 0 0 .25rem; }
 @media (max-width: 420px) {
   .closetList li { grid-template-columns: 3rem minmax(0, 1fr); }
   .closetList .closetWear { grid-column: 1 / -1; }
