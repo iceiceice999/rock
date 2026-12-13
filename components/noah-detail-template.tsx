@@ -182,12 +182,16 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   if (top) {
     const latest = feedbackPage?.comments.find((comment) => !comment.deleted && !comment.parentId) ?? null;
     // 表紙は、今の大きな表紙と同じ選び方（作品・研修の動画・割り当てた動画・作者の動画・図解）。箱の中の小さい枠に入れる。
-    const visual = media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
+    const moving = media ?? (film ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="auto" disablePictureInPicture
         aria-label={t(film.title)} poster={film.poster} src={film.video} />
       : assignedVideo ? <video className={styles.assignedVideo} autoPlay loop muted playsInline preload="auto" disablePictureInPicture poster={assignedVideo.poster} src={assignedVideo.url} aria-label={name} />
       : cover?.type.startsWith('video/') ? <video className={styles.screenVideo} autoPlay loop playsInline muted preload="metadata" disablePictureInPicture src={cover.url} aria-label={name} />
-      : <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
-        diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} />);
+      : null);
+    const visual = moving ?? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover}
+      diagram={pin ? { scene: pin.scene, tone: 0 } : undefined} />;
+    const appIcon = icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />;
+    // a の 80 px の小さい表紙: 動画か作者の絵。無い時は Agent の印（図解は横長なので、80 px の枠では切れる）。
+    const thumb = moving ?? (cover ? <NoahPinMotion id={id} name={name} summary={artSummary ?? summary} caption={summary} cover={cover} /> : appIcon);
     const mainAction = unavailable ? <div className={overview.unavailableActions}>
       {unavailable.sourceHref && <a className={styles.primary} href={unavailable.sourceHref} target="_blank" rel="noopener noreferrer nofollow">{t('配布元を開く')}</a>}
       <a className={overview.unavailableAction} href={unavailable.eveHref}>{t('Eve で似た物を作る')}</a>
@@ -199,7 +203,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
         <NoahDetailTop sample={top.sample} name={name} provider={privateAgent ? undefined : provider}
           meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
-          icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />} visual={visual}
+          icon={appIcon} visual={visual} thumb={thumb}
           line={top.line} demo={top.demo} uses={top.uses} holders={top.holders} comments={noahDetailComments(feedbackPage?.summary)}
           action={mainAction} actionNote={actionNote} connected={top.connected} />
         {unavailable && <p className={overview.unavailable}>{t('Noah の中では、まだ頼めません。配布元で使えます。')}</p>}

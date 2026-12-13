@@ -21,6 +21,8 @@ export type NoahDetailTopProps = {
   icon: ReactNode;
   /** 表紙（動画・図解・作者の絵）。b の 2 コマ目と、c の窓と、a の小さい表紙に使う。 */
   visual: ReactNode;
+  /** a の 80 px の小さい表紙（動画・作者の絵。無い時は Agent の印）。 */
+  thumb?: ReactNode;
   /** a の 1 文。 */
   line: { give: string; get: string } | { text: string } | null;
   /** b の材料。無い時は、呼ぶ側が a にする。 */
@@ -60,7 +62,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
   const { t, locale } = useNoahLocale();
   const [run, setRun] = useState(0);
   const [opened, setOpened] = useState(false);
-  const { sample, name, provider, meta, icon, visual, line, demo, uses, holders, comments, action, actionNote, connected } = props;
+  const { sample, name, provider, meta, icon, visual, thumb, line, demo, uses, holders, comments, action, actionNote, connected } = props;
 
   if (sample === 'b' && demo) return <section className={`${styles.top} ${styles.show}`} data-noah-detail-top="b" aria-label={name}>
     <div className={styles.showHead}>
@@ -101,7 +103,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
 
   return <section className={`${styles.top} ${styles.tag}`} data-noah-detail-top="a" aria-label={name}>
     <div className={styles.tagHead}>
-      <div className={styles.thumb} aria-hidden="true">{visual ?? icon}</div>
+      <div className={styles.thumb} aria-hidden="true">{thumb ?? icon}</div>
       <Who name={name} provider={provider} meta={meta} />
     </div>
     {line && ('text' in line ? <p className={styles.line}>{line.text}</p>

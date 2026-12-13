@@ -3,10 +3,10 @@
 .summary { display: flex; align-items: center; gap: 12px; min-height: 56px; cursor: pointer; list-style: none; }
 .summary::-webkit-details-marker { display: none; }
 .summary:focus-visible { outline: 3px solid #a94b0a; outline-offset: 3px; }
-.title { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 650; }
+.title { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 650; white-space: nowrap; }
 .spark { flex: none; width: 120px; height: 40px; overflow: visible; }
 .spark path { fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.outlook { flex: none; color: var(--noah-theme-muted, #55505f); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.outlook { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--noah-theme-muted, #55505f); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chevron { flex: none; color: var(--noah-theme-muted, #77717e); transition: transform 160ms ease; }
 .glance[open] .chevron { transform: rotate(180deg); }
 .body { display: grid; gap: 10px; padding: 4px 0 16px; }
@@ -18,7 +18,8 @@
 .open:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 520px) {
   .summary { gap: 8px; }
-  .spark { width: 84px; }
+  .spark { width: 56px; }
   .title { font-size: 14px; }
+  .outlook { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
