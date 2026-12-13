@@ -5,6 +5,7 @@ import struct
 import subprocess
 import time
 from approvals import DIR
+from history import LABELS
 
 for field, key in [("口座番号", "Enter"), ("本人確認", "B")]:
     print(f"テスト用 demo.example の「{field}」で {key} を押してください。", flush=True)
@@ -16,5 +17,9 @@ for field, key in [("口座番号", "Enter"), ("本人確認", "B")]:
     if answer.get("nonce") != nonce:
         print("接続を確認してください。")
         break
-    print("許可" if answer.get("allow") is True else "却下または時間切れ", flush=True)
+    print(LABELS.get(answer.get("reason"), "結果不明"), flush=True)
+    expected = "ALLOW" if key == "Enter" else "DENY"
+    if answer.get("reason") != expected or answer.get("allow") is not (key == "Enter"):
+        print("予定の操作を確認できなかったため試験を停止します。再試験は最初から行ってください。")
+        break
     time.sleep(2)

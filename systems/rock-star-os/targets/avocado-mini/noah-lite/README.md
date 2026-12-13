@@ -59,3 +59,7 @@ Macで動く eve.py がUSBを共有する。端末は登録先のホスト名と
 5. eve.py の待機中に `python demo_approval.py` で架空の2件を確認できる。実データの送信は行わない。
 
 音声用に ~/Documents/Eve-Cardputer/.voice にPython 3.12の仮想環境を作り、misaki[ja]==0.9.4、unidic-lite==1.0.8、onnxruntime、numpy、scipyを入れ、`python install_voice.py` でKokoroの日本語音声を準備する。画像は描画応答後、コードは保存後、回答・翻訳は冒頭を読み上げる。Delで再生を止める。音声合成に失敗したときはMac標準音声を使う。登録確認では値を音声処理へ渡さない。回答の機微情報の検出は語句による簡易判定のため、周囲に人がいる場所で秘密の依頼をしない。
+
+確認履歴はMacに自動で蓄積する。`python history.py` で直近80行を表示できる。期限切れとBの却下は別々に記録する。[設計と判定方法](../../../../../docs/mii/design/30-cardputer.md)を参照。
+
+ビープ音の後にEnterを短く押して離し、次の確認音で英字Bを押す。デモは時間切れや想定外の判断で止まる。履歴のKEY_ENTERとKEY_Bはデモでの押下検出。最終判断はALLOWまたはDENYと、同じIDのHOST_ALLOWまたはHOST_BLOCKで確認する。
