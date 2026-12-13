@@ -1,0 +1,445 @@
+#!/usr/bin/env node
+// 仕様の年表（data/spec-timeline.json）から、README の節・docs/timeline/・全体図を書き直す道具。
+// 使い方は docs/timeline/README.md と codex/tasks/277-spec-timeline.md。外の物は使わない（Node だけ）。
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const DATA_PATH = "data/spec-timeline.json";
+export const README_PATH = "README.md";
+export const TIMELINE_DIR = "docs/timeline";
+export const SVG_PATH = "docs/assets/spec-timeline.svg";
+export const DECISIONS_PATH = "docs/structure/07-decisions-from-minutes.md";
+export const MARK_START = "<!-- spec-timeline:start -->";
+export const MARK_END = "<!-- spec-timeline:end -->";
+
+export const AREAS = [
+  ["eve", "Eve の仕様"],
+  ["noah-find", "Noah の棚・検索・集める仕組み"],
+  ["noah-detail", "Agent の詳細（ディテール）"],
+  ["noah-connect", "つなげる・動かす・クラウド"],
+  ["chat", "チャット・音声"],
+  ["token", "トークン（ニューロン・計算枠）"],
+  ["market", "マーケットプレイス（売り買い・評価額・予測）"],
+  ["money", "お金（決済・払い出し・定期便）"],
+  ["character", "キャラクター・遺伝子"],
+  ["esim", "eSIM・料金・本人確認"],
+  ["compute", "みんなの計算・端末の LLM"],
+  ["earn", "稼ぐ仕組み"],
+  ["device", "mii・RockstarOS"],
+  ["safety", "安全・法律・規約"],
+  ["brand", "見た目・ブランド・入口"],
+  ["ops", "進め方・リポジトリの決まり"],
+  ["external", "取り入れた外の仕組み"],
+  ["other", "そのほか"],
+].map(([id, label]) => ({ id, label }));
+export const STATUSES = ["code", "docs", "none", "unchecked", "replaced"];
+export const STATUS_MARK = { code: "●", docs: "◐", none: "○", unchecked: "◌", replaced: "✕" };
+export const STATUS_WORD = { code: "コードあり", docs: "設計書だけ", none: "まだ無い", unchecked: "未確認", replaced: "置き換え済み" };
+const STATUS_COLOR = { code: "#1D9E75", docs: "#EF9F27", none: "#E24B4A", unchecked: "#B3B3B3", replaced: "#878787" };
+const SORT_NOTE = "手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。";
+
+// ---------- 純粋な関数（ファイルを読み書きしない） ----------
+
+export function makeId(date, area, title) {
+  return `${date}-${area}-${createHash("sha1").update(title).digest("hex").slice(0, 6)}`;
+}
+
+export function comparePoints(a, b) {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+  const ta = a.time ?? "";
+  const tb = b.time ?? "";
+  if (ta !== tb) return ta < tb ? 1 : -1; // 時刻の無い物は後
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** id の無い点に id を付ける（重なったら -2, -3）。元の配列は変えない。 */
+export function ensureIds(points) {
+  const used = new Set(points.filter((p) => p.id).map((p) => p.id));
+  return points.map((p) => {
+    if (p.id) return p;
+    const base = makeId(p.date, p.area, p.title);
+    let id = base;
+    for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
+    used.add(id);
+    return { ...p, id };
+  });
+}
+
+export function sortPoints(points) {
+  return [...points].sort(comparePoints);
+}
+
+export function normalizeData(data) {
+  return { version: 1, areas: AREAS, points: sortPoints(ensureIds(data.points)) };
+}
+
+export function addPoint(data, input) {
+  const p = {
+    date: input.date,
+    time: input.time ?? null,
+    area: input.area,
+    title: input.title,
+    detail: input.detail,
+    source: { file: input.sourceFile, key: input.sourceKey },
+    status: input.status,
+    evidence: input.evidence ?? "",
+  };
+  const merged = ensureIds([...data.points, p]);
+  return normalizeData({ ...data, points: merged });
+}
+
+export function escapeMd(text) {
+  return String(text ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/([|*_`[\]])/g, "\\$1")
+    .replace(/\r?\n/g, " ");
+}
+
+const dash = (p) => (p.detail ? `　— ${escapeMd(p.detail)}` : "");
+const when = (p) => `${p.date}${p.time ? ` ${p.time}` : ""}`;
+
+function groupByArea(points) {
+  const map = new Map(AREAS.map((a) => [a.id, []]));
+  for (const p of sortPoints(points)) map.get(p.area)?.push(p);
+  return map;
+}
+
+function statusCounts(points) {
+  const c = Object.fromEntries(STATUSES.map((s) => [s, 0]));
+  for (const p of points) c[p.status] += 1;
+  return c;
+}
+
+export function renderReadmeSection(points) {
+  const by = groupByArea(points);
+  const out = [];
+  out.push(MARK_START, '<a name="timeline"></a>', "## 仕様の年表", "");
+  out.push(
+    "話して決めた仕様を、分野ごとに、日付の点で並べた物です。● コードあり　◐ 設計書だけ　○ まだ無い　◌ 未確認　✕ 置き換え済み。状態は、言葉の検索で付けた粗い物です。全部の点は[年表の入口](docs/timeline/README.md)にあります。",
+    "",
+    "![仕様の年表の全体図](docs/assets/spec-timeline.svg)",
+    ""
+  );
+  for (const a of AREAS) {
+    const list = by.get(a.id);
+    if (!list.length) continue;
+    out.push("<details>", `<summary><b>${escapeMd(a.label)}</b>　点 ${list.length}・最新 ${list[0].date}</summary>`, "");
+    const shown = list.slice(0, 10);
+    shown.forEach((p, i) => {
+      out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}<br>`);
+      if (i < shown.length - 1) out.push("│<br>");
+    });
+    out.push("", `[この分野の全部の点（${list.length}）](docs/timeline/${a.id}.md)`, "", "</details>", "");
+  }
+  out.push(MARK_END);
+  return out.join("\n");
+}
+
+/** lineOf(point) は、出どころの行番号（見つからなければ null）を返す。 */
+export function renderAreaPage(area, list, lineOf = () => null) {
+  const out = [`# ${area.label}の年表`, "", `<!-- ${SORT_NOTE} -->`, "", `[年表の入口](README.md)　点 ${list.length}`, ""];
+  let month = "";
+  list.forEach((p, i) => {
+    if (p.date.slice(0, 7) !== month) {
+      if (i > 0) out.push("");
+      month = p.date.slice(0, 7);
+      out.push(`## ${month}`, "");
+    } else {
+      out.push("│<br>");
+    }
+    const ev = p.evidence ? `〔${STATUS_WORD[p.status]}: \`${p.evidence.replace(/`/g, "")}\`〕` : `〔${STATUS_WORD[p.status]}〕`;
+    const line = lineOf(p);
+    const rel = path.posix.relative(TIMELINE_DIR, p.source.file);
+    out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${String(line)}` : ""})<br>`);
+  });
+  out.push("");
+  return out.join("\n");
+}
+
+export function renderIndex(points) {
+  const by = groupByArea(points);
+  const out = [
+    "# 仕様の年表（入口）",
+    "",
+    `<!-- ${SORT_NOTE} -->`,
+    "",
+    "質問する前に、まずここで、その分野の年表を読んでください。決まっている事は聞き直しません。",
+    "",
+    "印の意味: ● コードあり　◐ 設計書だけ　○ まだ無い　◌ 未確認　✕ 置き換え済み。状態は、言葉の検索で付けた粗い物です。",
+    "",
+    "| 分野 | 点 | ● | ◐ | ○ | ◌ | ✕ | 最新 | ページ |",
+    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+  ];
+  for (const a of AREAS) {
+    const list = by.get(a.id);
+    if (!list.length) continue;
+    const c = statusCounts(list);
+    out.push(`| ${escapeMd(a.label)} | ${list.length} | ${c.code} | ${c.docs} | ${c.none} | ${c.unchecked} | ${c.replaced} | ${list[0].date} | [${a.id}.md](${a.id}.md) |`);
+  }
+  const t = statusCounts(points);
+  out.push(`| 合計 | ${points.length} | ${t.code} | ${t.docs} | ${t.none} | ${t.unchecked} | ${t.replaced} | | |`, "");
+  out.push(
+    "全体図は [spec-timeline.svg](../assets/spec-timeline.svg)。",
+    "",
+    "## 点の足し方",
+    "",
+    "会話で仕様が決まったら、決定の記録（`docs/structure/07-decisions-from-minutes.md`）に 1 行足し、次の命令で点を足します。決定 1 つに 1 点です。",
+    "",
+    "```",
+    'node scripts/spec-timeline.mjs add --date 2026-12-13 --time 18:54 --area market \\',
+    '  --title "題" --detail "説明" --status docs --evidence "docs/…" \\',
+    '  --source-file docs/structure/07-decisions-from-minutes.md --source-key "行の最初の 40 字"',
+    "npm run timeline:sync",
+    "```",
+    "",
+    "## 状態の直し方",
+    "",
+    "コードが入ったら、`data/spec-timeline.json` の点の `status` と `evidence` を直し、`npm run timeline:sync` を実行します。",
+    "まだコードになっていない決定は `node scripts/spec-timeline.mjs open [分野の id]` で見られます。",
+    "`npm run timeline:check` は、決定の記録に足した新しい行に点が無いと落ちます。",
+    ""
+  );
+  return out.join("\n");
+}
+
+const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const dayNum = (d) => Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
+const r1 = (n) => Math.round(n * 10) / 10;
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** 12px の字で書いた時の、おおよその幅（全角 12・半角 7）。 */
+const labelWidth = (t) => [...t].reduce((w, ch) => w + (ch.charCodeAt(0) < 0x2000 ? 7 : 12), 0);
+
+export function renderSvg(points) {
+  const by = groupByArea(points);
+  const rows = AREAS.filter((a) => by.get(a.id).length);
+  const W = 1000, LABEL = 250, ROW = 28, TOP = 40, LEFT = LABEL + 10, RIGHT = W - 20;
+  const dates = points.map((p) => p.date).sort(byText);
+  const first = dates[0] ?? "2026-01-01";
+  const last = dates[dates.length - 1] ?? first;
+  const [fy, fm] = [+first.slice(0, 4), +first.slice(5, 7)];
+  const [ly, lm] = [+last.slice(0, 4), +last.slice(5, 7)];
+  const t0 = dayNum(`${fy}-${String(fm).padStart(2, "0")}-01`);
+  const endY = lm === 12 ? ly + 1 : ly, endM = lm === 12 ? 1 : lm + 1;
+  const t1 = dayNum(`${endY}-${String(endM).padStart(2, "0")}-01`);
+  const x = (d) => r1(LEFT + ((dayNum(d) - t0) / (t1 - t0)) * (RIGHT - LEFT));
+  const H = TOP + rows.length * ROW + 40;
+  const o = [];
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t d" font-family="sans-serif" font-size="12">`);
+  o.push(`<title id="t">仕様の年表の全体図</title>`);
+  o.push(`<desc id="d">分野ごとに、決めた日を丸で並べた図。${first} から ${last} まで、点は ${points.length}。丸の色は、その日で一番多い状態。</desc>`);
+  // 月の目盛り
+  for (let y = fy, m = fm; y < endY || (y === endY && m < endM); m === 12 ? ((y += 1), (m = 1)) : (m += 1)) {
+    const d = `${y}-${String(m).padStart(2, "0")}-01`;
+    o.push(`<line x1="${x(d)}" y1="${TOP - 8}" x2="${x(d)}" y2="${TOP + rows.length * ROW}" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>`);
+    o.push(`<text x="${x(d) + 3}" y="${TOP - 14}" fill="#878787">${y}-${String(m).padStart(2, "0")}</text>`);
+  }
+  rows.forEach((a, i) => {
+    const list = by.get(a.id);
+    const cy = TOP + i * ROW + ROW / 2;
+    // 名前は切らない。幅 240 に入らない長い名前だけ、字の幅を縮めて入れる。
+    const fit = labelWidth(a.label) > 240 ? ' textLength="240" lengthAdjust="spacingAndGlyphs"' : "";
+    o.push(`<text x="${LABEL}" y="${cy + 4}" text-anchor="end" fill="#878787"${fit}>${xmlEsc(a.label)}</text>`);
+    const ds = list.map((p) => p.date).sort(byText);
+    o.push(`<line x1="${x(ds[0])}" y1="${cy}" x2="${x(ds[ds.length - 1])}" y2="${cy}" stroke="#878787" stroke-width="1"/>`);
+    const byDay = new Map();
+    for (const p of list) (byDay.get(p.date) ?? byDay.set(p.date, []).get(p.date)).push(p);
+    for (const [d, ps] of [...byDay].sort((p, q) => (p[0] < q[0] ? -1 : 1))) {
+      const c = statusCounts(ps);
+      const top = STATUSES.filter((s) => c[s] === Math.max(...Object.values(c))).sort((p, q) => STATUSES.indexOf(p) - STATUSES.indexOf(q))[0];
+      const r = r1(Math.min(10, 3 + 1.5 * Math.sqrt(ps.length)));
+      const fill = top === "replaced" ? 'fill="none" stroke="#878787" stroke-width="1.5"' : `fill="${STATUS_COLOR[top]}"`;
+      o.push(`<circle cx="${x(d)}" cy="${cy}" r="${r}" ${fill}><title>${xmlEsc(`${a.label} ${d}: ${ps.length} 点`)}</title></circle>`);
+    }
+  });
+  const ly0 = TOP + rows.length * ROW + 24;
+  let lx = LEFT;
+  for (const s of STATUSES) {
+    const fill = s === "replaced" ? 'fill="none" stroke="#878787" stroke-width="1.5"' : `fill="${STATUS_COLOR[s]}"`;
+    o.push(`<circle cx="${lx}" cy="${ly0 - 4}" r="5" ${fill}/>`);
+    o.push(`<text x="${lx + 10}" y="${ly0}" fill="#878787">${STATUS_WORD[s]}</text>`);
+    lx += 130;
+  }
+  o.push("</svg>", "");
+  return o.join("\n");
+}
+
+export function validateData(data) {
+  const errs = [];
+  if (!data || data.version !== 1) errs.push("version が 1 ではありません。");
+  if (!Array.isArray(data?.points)) return [...errs, "points が配列ではありません。"];
+  const areaIds = new Set(AREAS.map((a) => a.id));
+  const ids = new Set();
+  data.points.forEach((p, i) => {
+    const w = `点 ${i + 1}（${p?.title ?? "題なし"}）`;
+    for (const k of ["id", "date", "area", "title", "status", "source"]) if (p[k] === undefined || p[k] === null || p[k] === "") errs.push(`${w}: ${k} がありません。`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date ?? "")) errs.push(`${w}: date が YYYY-MM-DD ではありません（${p.date}）。`);
+    if (p.time !== null && !/^\d{2}:\d{2}$/.test(p.time ?? "")) errs.push(`${w}: time が HH:MM でも null でもありません。`);
+    if (!areaIds.has(p.area)) errs.push(`${w}: area「${p.area}」が表にありません。`);
+    if (!STATUSES.includes(p.status)) errs.push(`${w}: status「${p.status}」が 5 つのどれでもありません。`);
+    if (typeof p.detail !== "string") errs.push(`${w}: detail が文字列ではありません。`);
+    if (typeof p.evidence !== "string") errs.push(`${w}: evidence が文字列ではありません。`);
+    if (!p.source || !p.source.file || !p.source.key) errs.push(`${w}: source.file と source.key が要ります。`);
+    if (ids.has(p.id)) errs.push(`${w}: id が重なっています（${p.id}）。`);
+    ids.add(p.id);
+  });
+  return errs;
+}
+
+/** 決定の記録の行から、source.key に使う文字（先頭の「- 」か「| 」を除いた最初の 40 字）を作る。 */
+export function sourceKeyOf(line) {
+  return [...line.replace(/^(- |\| )/, "")].slice(0, 40).join("");
+}
+
+const shellQuote = (s) => `"${String(s).replace(/(["\\$`])/g, "\\$1")}"`;
+
+/** 検査 3 で落ちた行を、直し方（足す命令の例）つきの文にする。 */
+export function uncoveredMessage(u) {
+  const time = /（(\d{1,2}:\d{2})/.exec(u.text)?.[1];
+  return [
+    `決定の記録（${DECISIONS_PATH}）の ${u.line} 行目に、年表の点がありません: ${u.text}…`,
+    "  直し方: 行を読み、決定 1 つに 1 点で、次の命令で点を足してから `npm run timeline:sync` を実行する。",
+    "  --area は 18 の分野の id（docs/timeline/README.md の表）。--status は code・docs・none・unchecked・replaced（コードを確かめていなければ unchecked）。",
+    `  node scripts/spec-timeline.mjs add --date ${u.date}${time ? ` --time ${time.padStart(5, "0")}` : ""} --area <分野の id> --title "<題>" --detail "<説明>" --status unchecked --source-file ${DECISIONS_PATH} --source-key ${shellQuote(u.key)}`,
+  ].join("\n");
+}
+
+/** 決定の記録の、新しい日付（since 以降）の行で、どの点の source.key も含まない行を返す。 */
+export function findUncoveredLines(decisionsText, points, since = "2026-12-13") {
+  const keys = points.map((p) => p.source?.key).filter(Boolean);
+  const bad = [];
+  decisionsText.split("\n").forEach((line, i) => {
+    const m = /^- (\d{4}-\d{2}-\d{2})/.exec(line);
+    if (!m || m[1] < since) return;
+    if (!keys.some((k) => line.includes(k))) bad.push({ line: i + 1, date: m[1], text: line.slice(0, 60), key: sourceKeyOf(line) });
+  });
+  return bad;
+}
+
+export function recentOpen(points, today, days = 14) {
+  const lim = dayNum(today) - days;
+  return sortPoints(points).filter((p) => dayNum(p.date) >= lim && (p.status === "none" || p.status === "docs"));
+}
+
+export function replaceSection(readme, section) {
+  const s = readme.indexOf(MARK_START);
+  const e = readme.indexOf(MARK_END);
+  if (s === -1 || e === -1) return `${readme.replace(/\n*$/, "\n")}\n${section}\n`;
+  return readme.slice(0, s) + section + readme.slice(e + MARK_END.length);
+}
+
+// ---------- ファイルを読み書きする所 ----------
+
+const abs = (p) => path.join(ROOT, p);
+const readText = (p) => readFileSync(abs(p), "utf8");
+export const loadData = () => JSON.parse(readText(DATA_PATH));
+const saveData = (d) => writeFileSync(abs(DATA_PATH), `${JSON.stringify(d, null, 2)}\n`);
+
+function makeLineOf() {
+  const cache = new Map();
+  return (p) => {
+    const f = p.source.file;
+    if (!cache.has(f)) cache.set(f, existsSync(abs(f)) ? readText(f).split("\n") : []);
+    const i = cache.get(f).findIndex((l) => l.includes(p.source.key));
+    return i === -1 ? null : i + 1;
+  };
+}
+
+export function buildOutputs(data, readme) {
+  const lineOf = makeLineOf();
+  const by = groupByArea(data.points);
+  const files = {
+    [README_PATH]: replaceSection(readme, renderReadmeSection(data.points)),
+    [`${TIMELINE_DIR}/README.md`]: renderIndex(data.points),
+    [SVG_PATH]: renderSvg(data.points),
+  };
+  for (const a of AREAS) if (by.get(a.id).length) files[`${TIMELINE_DIR}/${a.id}.md`] = renderAreaPage(a, by.get(a.id), lineOf);
+  return files;
+}
+
+function sync() {
+  const data = normalizeData(loadData());
+  saveData(data);
+  const files = buildOutputs(data, readText(README_PATH));
+  mkdirSync(abs(TIMELINE_DIR), { recursive: true });
+  mkdirSync(abs(path.dirname(SVG_PATH)), { recursive: true });
+  for (const [p, c] of Object.entries(files)) writeFileSync(abs(p), c);
+  // 点が無くなった分野のページを消さない（手で消す）。作った数だけ知らせる。
+  console.log(`年表を書き直しました: 点 ${data.points.length}、ファイル ${Object.keys(files).length}`);
+}
+
+function check() {
+  const data = loadData();
+  const errs = validateData(data);
+  if (!errs.length) {
+    const norm = normalizeData(data);
+    if (JSON.stringify(norm) !== JSON.stringify(data)) errs.push("data/spec-timeline.json の並びか areas が決まりと違います。`npm run timeline:sync` を実行してください。");
+    const files = buildOutputs(norm, readText(README_PATH));
+    // 分野のページの「出どころ」の行番号（#L13）は、決定の記録に行が足されるとずれる。
+    // ずれだけでは落とさない（別々の PR が 07 に行を足して main に入ると、main が落ちるため）。知らせて、sync で直す。
+    const dropLines = (t) => t.replace(/#L\d+\)/g, ")");
+    let drift = 0;
+    for (const [p, c] of Object.entries(files)) {
+      const now = existsSync(abs(p)) ? readText(p) : null;
+      if (now === c) continue;
+      if (now !== null && p.startsWith(`${TIMELINE_DIR}/`) && dropLines(now) === dropLines(c)) drift += 1;
+      else errs.push(`${p} が、データと合っていません。\`npm run timeline:sync\` を実行してください。`);
+    }
+    if (drift) console.log(`知らせ: ${drift} 個の分野のページで、出どころの行番号がずれています。\`npm run timeline:sync\` で直ります。`);
+    for (const f of existsSync(abs(TIMELINE_DIR)) ? readdirSync(abs(TIMELINE_DIR)) : []) {
+      if (!files[`${TIMELINE_DIR}/${f}`]) errs.push(`${TIMELINE_DIR}/${f} は、データに無い分野のページです。`);
+    }
+    for (const u of findUncoveredLines(readText(DECISIONS_PATH), data.points)) {
+      errs.push(uncoveredMessage(u));
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const open = recentOpen(data.points, today);
+    if (open.length) console.log(`知らせ: 直近 14 日で、まだコードになっていない点が ${open.length} 個。${open.slice(0, 10).map((p) => `「${p.title}」`).join("")}`);
+  }
+  if (errs.length) {
+    console.error(`年表の検査: ${errs.length} 件だめでした。`);
+    for (const e of errs.slice(0, 30)) console.error(`- ${e}`);
+    process.exit(1);
+  }
+  console.log("年表の検査: 通りました。");
+}
+
+function open(areaId) {
+  const data = loadData();
+  const list = sortPoints(data.points).filter((p) => (p.status === "none" || p.status === "docs") && (!areaId || p.area === areaId));
+  console.log(`まだコードになっていない決定: ${list.length}${areaId ? `（${areaId}）` : ""}`);
+  for (const p of list) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}${p.evidence ? `（${p.evidence}）` : ""}`);
+}
+
+function add(argv) {
+  const { values: v } = parseArgs({
+    args: argv,
+    options: Object.fromEntries(["date", "time", "area", "title", "detail", "status", "evidence", "source-file", "source-key"].map((k) => [k, { type: "string" }])),
+  });
+  for (const k of ["date", "area", "title", "detail", "status", "source-file", "source-key"]) {
+    if (!v[k]) { console.error(`--${k} が要ります。`); process.exit(1); }
+  }
+  const data = addPoint(loadData(), {
+    date: v.date, time: v.time ?? null, area: v.area, title: v.title, detail: v.detail,
+    status: v.status, evidence: v.evidence ?? "", sourceFile: v["source-file"], sourceKey: v["source-key"],
+  });
+  const errs = validateData(data);
+  if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
+  saveData(data);
+  console.log("点を足しました。`npm run timeline:sync` を実行してください。");
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === "sync") sync();
+  else if (cmd === "check") check();
+  else if (cmd === "open") open(rest[0]);
+  else if (cmd === "add") add(rest);
+  else { console.error("使い方: node scripts/spec-timeline.mjs sync | check | open [分野] | add --date …"); process.exit(1); }
+}

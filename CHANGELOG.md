@@ -1,7 +1,12 @@
 ## 2026-12-13
 - Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ（task 194）。
 
+- 仕様の年表を足した（task 277）。決定の記録の 813 点を分野ごとに並べ、README の一番下・`docs/timeline/`・全体図に出す。`scripts/spec-timeline.mjs`（sync・check・open・add）と試験を足し、`repository:check` に検査を入れた（PR #332）。
+- 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #331）。
+- 「持っている人だけがつなげる」を負けない形にする案の下書きを足した（本人の依頼 15:26 の音声メモ。`docs/noah/drafts/stake-ark-esim-character-20261213.md`）。つなげるために持つ物と値上がりを待って持つ物を分け、生まれた時に持つ物を全部の Agent の束（定期便を受ける権利）にし、会社の利益を eSIM、大きく払う所をキャラクターに置く案。本人への質問 16 件。決定ではない。コード・試験・本番は変えていない（PR は本人の返事の後）。
+- Noah の Agent 詳細で、確認日を端末の時刻帯で表示する処理を初回描画の後に移し、サーバーとの日付の違いで React #418 が出る問題を修正（main へ直接反映）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
+- avoado.si Sites の保存版 399（source `d04f7a12926847d41d5795026dc870819b8b83c0`、最新 main `ea48879b0353d352b5d89ac0827bd5443f889657`、tree `35cc16535352d67422be52daabbec092983f1ad3`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - README の Eve の節に「エージェントエンジニアリング」の定義を足した（本人の指示）。定義（つなぎ目と、困りごとが消えた証拠までを設計する技術）、公式、3 つの層、他社の同じ言葉との違い、設計書へのリンク。目次にも 1 つ足した。README は 199 行。`docs/products/eve.md` に記録。実装は変えていない。
 - 掲載中の Agent の詳細を、予測市場の詳細ページの並びに変えた（題名 → 月の札 → チャート → 月の行 → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 下に貼り付く「つなげる」の帯。幅 1024 px 以上は右に売り買いのカード、狭い時は下からの板）。予測市場の入口に、読むだけの履歴・量・持ち高の上位・新しい注文・ほかの Agent の市場を足した。掲載していない Agent の詳細は変えていない。migration なし。公開と本番の確かめはまだ（task 276・[PR #323](https://github.com/iceiceice999/rock/pull/323)）。
 - Eve の Agent 作成役を、負の台帳・解消の証拠・道の選定から始める手順に修正し、不足する部品を既存の Eve ビルドで生成できるようにした（作業票 275、main へ直接反映）。
