@@ -1,5 +1,6 @@
 ## 2026-12-13
 
+- 続けて任せる Agent（自分用 Agent を、決めた時刻と出来事で、くり返し動かす）を足した（作業票 290、PR #340）。表 5 つの migration `0083_noah_standing.sql`（`drizzle/`・`drizzle-main/`）、本体 `lib/noah-standing-engine.ts`・保存・入口 `/api/noah/standing`（Agent の絞り込みは `personalAgentId`）・合図（`/api/noah/automation/tick`）、画面の部品 3 つ（自分用 Agent の画面・実行中の画面・開いている間だけ進める部品）。設定 `NOAH_STANDING` は閉じたまま。本番の D1 には、まだ当てていない（[設計](docs/noah/standing-agent-20261213.md)・[仕様書 290](docs/noah/spec-290-standing-agent.md)・[サービスの設計書](docs/services/noah-standing.md)）。
 - キャラクターのたまご（割合 5/25/70・天井 30）と毎日のパズル（9 枚・22 日以内）の、データ・純関数・表 6 つ（migration 0082）・入口 `/api/noah/characters`・かぶりのニューロンを足した（作業票 281、PR #335。設定 `NOAH_CHARACTERS` は閉じたまま。画面は次の PR）。
 - 白虎20絵柄と Eve 3絵柄の作画、[比較ページ](design/noah-mascot/index.html)、[作画記録](design/noah-mascot/README.md) を追加（作業票 282、[PR #338](https://github.com/iceiceice999/rock/pull/338)）。
 - 2 つ目の波の作業票を足した（283 ニューロンの有料の仕組み・284 応援・285 Cabin・286 こどもの Ark と年輪・287 予測の賞・289 年表の「まだ無い」「設計書だけ」を確かめて作る）。設計書 `docs/noah/pass-cabin-ark-20261213.md` の 4 章に、貯まるニューロンの台帳は今ある計算枠の台帳である事と、使う順を足した。コード・試験・本番は変えていない（PR #336）。

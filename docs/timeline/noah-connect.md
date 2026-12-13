@@ -6,19 +6,19 @@
 
 ## 2026-12
 
-◐ 2026-12-13 20:03　**続けて任せる: 設定は閉じたまま。今の無料クラウドで動かす**　— Claude の決め。NOAH\_STANDING と NOAH\_STANDING\_KEY。Workers Paid は申し込まない（11-24 のまま）。開くのは本人。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
+● 2026-12-13 20:03　**続けて任せる: 設定は閉じたまま。今の無料クラウドで動かす**　— Claude の決め。NOAH\_STANDING と NOAH\_STANDING\_KEY。Workers Paid は申し込まない（11-24 のまま）。開くのは本人。　〔コードあり: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ**　— Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
+● 2026-12-13 20:03　**続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ**　— Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。　〔コードあり: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める**　— Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
+● 2026-12-13 20:03　**続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める**　— Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける**　— Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L17)<br>
+● 2026-12-13 20:03　**続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける**　— Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L17)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止**　— Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+● 2026-12-13 20:03　**続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止**　— Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す**　— Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
+● 2026-12-13 20:03　**続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す**　— Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
 │<br>
-◐ 2026-12-13 20:03　**続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる**　— Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。　〔設計書だけ: `docs/noah/standing-agent-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
+● 2026-12-13 20:03　**続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる**　— Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。　〔コードあり: `lib/noah-standing-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
 │<br>
 ◐ 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔設計書だけ: `codex/tasks/279-noah-pass.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
 │<br>

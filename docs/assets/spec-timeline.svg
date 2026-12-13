@@ -93,7 +93,7 @@
 <circle cx="852.9" cy="138" r="7.2" fill="#1D9E75"><title>つなげる・動かす・クラウド 2026-12-05: 8 点</title></circle>
 <circle cx="867.1" cy="138" r="4.5" fill="#1D9E75"><title>つなげる・動かす・クラウド 2026-12-08: 1 点</title></circle>
 <circle cx="881.2" cy="138" r="5.1" fill="#1D9E75"><title>つなげる・動かす・クラウド 2026-12-11: 2 点</title></circle>
-<circle cx="890.6" cy="138" r="7.2" fill="#EF9F27"><title>つなげる・動かす・クラウド 2026-12-13: 8 点</title></circle>
+<circle cx="890.6" cy="138" r="7.2" fill="#1D9E75"><title>つなげる・動かす・クラウド 2026-12-13: 8 点</title></circle>
 <text x="250" y="170" text-anchor="end" fill="#878787">チャット・音声</text>
 <line x1="669.4" y1="166" x2="852.9" y2="166" stroke="#878787" stroke-width="1"/>
 <circle cx="669.4" cy="166" r="4.5" fill="#B3B3B3"><title>チャット・音声 2026-10-27: 1 点</title></circle>
@@ -324,7 +324,7 @@
 <text x="250" y="506" text-anchor="end" fill="#878787">取り入れた外の仕組み</text>
 <line x1="420" y1="502" x2="890.6" y2="502" stroke="#878787" stroke-width="1"/>
 <circle cx="420" cy="502" r="4.5" fill="#B3B3B3"><title>取り入れた外の仕組み 2026-09-04: 1 点</title></circle>
-<circle cx="890.6" cy="502" r="4.5" fill="#EF9F27"><title>取り入れた外の仕組み 2026-12-13: 1 点</title></circle>
+<circle cx="890.6" cy="502" r="4.5" fill="#1D9E75"><title>取り入れた外の仕組み 2026-12-13: 1 点</title></circle>
 <text x="250" y="534" text-anchor="end" fill="#878787">そのほか</text>
 <line x1="363.5" y1="530" x2="824.7" y2="530" stroke="#878787" stroke-width="1"/>
 <circle cx="363.5" cy="530" r="5.1" fill="#B3B3B3"><title>そのほか 2026-08-23: 2 点</title></circle>

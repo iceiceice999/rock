@@ -309,7 +309,7 @@
 | 280 | [280-noah-era-screens.md](280-noah-era-screens.md) | 無料の画面を「昭和のパソコン」に、eSIM の画面を「2027」にする（`?era=` で見比べ。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 281 | [281-noah-egg-and-puzzle.md](281-noah-egg-and-puzzle.md) | キャラクターのたまご（ガチャ）と、毎日のパズル（9 枚でそろう。表を 6 つ足す。設定は閉じたまま）。2026-12-13 本人指示 | ✅ PR #335（画面は次の PR） |
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | Codex へ渡す |
-| 290 | [290-noah-standing-agent.md](290-noah-standing-agent.md) | 続けて任せる Agent（出来事の箱・予定・記憶・聞いて待つ・知らせ。表を 5 つ足す。設定は閉じたまま。作業票 92 の続き）。2026-12-13 本人指示 | 実装中（Opus） |
+| 290 | [290-noah-standing-agent.md](290-noah-standing-agent.md) | 続けて任せる Agent（出来事の箱・予定・記憶・聞いて待つ・知らせ。表を 5 つ足す。設定は閉じたまま。作業票 92 の続き）。2026-12-13 本人指示 | ✅ PR #340（設定は閉じたまま。本番の D1 は未適用） |
 | 281 | [281-noah-egg-and-puzzle.md](281-noah-egg-and-puzzle.md) | キャラクターのたまご（ガチャ）と、毎日のパズル（9 枚でそろう。表を 6 つ足す。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | ✅ 白虎20枚・Eve 3枚と比較ページ（[PR #338](https://github.com/iceiceice999/rock/pull/338)） |
 | 283 | [283-neuron-paid.md](283-neuron-paid.md) | ニューロンの有料の仕組み（eSIM に月 100,000・台帳は計算枠・超えた分は後払いで実費 + 5.5%・呼び名を「ニューロン」に）。2026-12-13 本人指示 | 277〜281 が main に入った後 |

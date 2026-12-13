@@ -85,8 +85,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（20:03。続けて任せる Agent）。19:4"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-external-eaba78"
     },
     {
@@ -99,8 +99,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。開け方とお"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-server.ts",
       "id": "2026-12-13-noah-connect-009a23"
     },
     {
@@ -113,8 +113,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。だれが閉じ"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-server.ts",
       "id": "2026-12-13-noah-connect-2a69da"
     },
     {
@@ -127,8 +127,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。失敗した時"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-4fea93"
     },
     {
@@ -141,8 +141,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。Agent"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-74e1df"
     },
     {
@@ -155,8 +155,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。いつまで続"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-abf1ad"
     },
     {
@@ -169,8 +169,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。知らせ）。"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-d2e7b6"
     },
     {
@@ -183,8 +183,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。記憶）。記"
       },
-      "status": "docs",
-      "evidence": "docs/noah/standing-agent-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-standing-store.ts",
       "id": "2026-12-13-noah-connect-dd1b63"
     },
     {
