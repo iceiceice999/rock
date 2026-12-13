@@ -218,3 +218,5 @@
 .shortcutList li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--noah-theme-line, #e5e5e8); }
 .shortcutList button { padding-inline: 12px; cursor: pointer; }
 .identityRow .primary[aria-controls="noah-space-run"] { white-space: normal; }
+/* 絵の無い詳細は、最初の子（本文かパンくず）を上の帯の高さぶん下げる。題が帯の下に隠れないように（277 K-2。絵のある詳細は変えない）。 */
+.fullscreenDetail > :first-child:not(.screen) { padding-top: calc(var(--noah-detail-header-height, 72px) + 14px); }
