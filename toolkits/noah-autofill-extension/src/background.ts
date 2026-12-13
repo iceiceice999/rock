@@ -12,7 +12,7 @@
  * - noah:deep-ask: /noah/deep の橋が、届き方が extension の場所（arXiv）へのたずねを頼む。受け取るのは場所の id と言葉だけで、
  *   頁から URL は受け取らない。URL は接続口の式（lib/noah-deep-connectors.ts）が作る。
  */
-import { classifyAutofillForm, type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
+import { type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
 import { autofillNoahOwnOrigin, autofillOriginSecure, planAutofillLearning } from '../../../lib/noah-autofill-plan.ts';
 import { noahDeepPlace } from '../../../lib/noah-deep-places.ts';
 import { type NoahDeepPlaceResult, noahDeepRunner, noahDeepSleep } from '../../../lib/noah-deep-run.ts';
@@ -139,21 +139,17 @@ async function handle(request: Request, origin: string): Promise<unknown> {
   const pageAutomatic = !autofillNoahOwnOrigin(origin) && autofillOriginSecure(origin) && pageAutofillEnabled(settings);
   switch (request.type) {
     case 'noah:state':
-      return { active, inline: active && settings.inlineSuggest, pageAutomatic };
+      return { active, inline: active && settings.inlineSuggest, pageAutomatic, ...(settings.cardputer && pageAutomatic ? {device: true} : {}) };
     case 'noah:page-fill': {
-      if (!pageAutomatic || !isPageRegistration(request.fields)) return null;
-      const classes = classifyAutofillForm(request.fields);
-      const plan = await planForm(origin, request.fields, 'basic');
+      if (!pageAutomatic || !isPageRegistration(request.fields, settings.cardputer)) return null;
+      const plan = await planForm(origin, request.fields, 'basic', 'auto', PAGE_FIELDS);
       const current = await getSettings();
       if (!plan || !pageAutofillEnabled(current) || current.companionScope !== settings.companionScope) return null;
-      return plan.fills.filter(fill => {
-        const field = classes[fill.index];
-        return field?.kind === 'fill' && PAGE_FIELDS.has(field.key);
-      });
+      return plan.fills;
     }
     case 'noah:preview': {
       if (!active || !settings.inlineSuggest) return { show: false };
-      const plan = await planForm(origin, request.fields, 'basic');
+      const plan = await planForm(origin, request.fields, 'basic', 'preview');
       if (!plan || (!plan.fills.length && !plan.waiting.length)) return { show: false };
       return { show: true, host: plan.host, basic: plan.fills.length, waiting: plan.waiting };
     }
