@@ -92,48 +92,6 @@
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "device",
-      "title": "mii 試作機の Noah 登録確認は、許可・却下・時間切れを分けて Mac に貯める",
-      "detail": "過去の判断を使い回さない。Eve の音声操作と合わせて 30 章に記録。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-14 本人指示。mii試作機のNoah登録確認は許可・却下・時間"
-      },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-14-device-3b6fc4"
-    },
-    {
-      "date": "2026-12-14",
-      "time": null,
-      "area": "earn",
-      "title": "収益案件の探索から改善までを、Noah のクラウドで止めるまで回す",
-      "detail": "Mac を閉じても止まらないよう、探索・試作・改善を Noah のクラウドで、止めるまで繰り返す。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-14 本人指示。収益案件の探索・試作・改善は、Macを閉じても止"
-      },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-14-earn-1bee33"
-    },
-    {
-      "date": "2026-12-14",
-      "time": null,
-      "area": "earn",
-      "title": "登録情報Agentで、仕事の発見から改善までを繰り返す",
-      "detail": "収益につながる仕事の発見、Agentの生成、実行、改善を、本人が止めるまで繰り返す。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-14 本人指示（C）。登録情報Agentを使い、収益につながる仕"
-      },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-14-earn-a5d84e"
-    },
-    {
-      "date": "2026-12-14",
-      "time": null,
       "area": "eve",
       "title": "タイムラインのLLMタブへ直接移動",
       "detail": "すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。",
