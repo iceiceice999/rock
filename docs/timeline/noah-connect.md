@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔設計書だけ: `codex/tasks/279-noah-pass.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
+● 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
 │<br>
 ● 2026-12-13 18:26　**手放す Agent の判定の AI は PC の中だけ（Gemma 4）**　— クラウドを選ぶ道を消す。Mac のメモリーで e2b・e4b・12b・26b から選ぶ。　〔コードあり: `toolkits/noah-letting-go/model.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>

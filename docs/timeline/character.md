@@ -8,9 +8,9 @@
 
 ◐ 2026-12-13 18:54　**外の権利元の候補: IPX・サンリオ・クリプトン**　— 「自分で考えて。サンリオとかいいよね…そういうの探して」。問い合わせを送るのは本人の許可の後。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L34)<br>
 │<br>
-◐ 2026-12-13 18:54　**キャラクターは、たまご（ガチャ）と毎日のパズルで手に入れる**　— 「九個のパズルピースに直して毎日ログインするたびにパズルピースが引かれて（ダブりは超微量のトークンに変わる）九枚揃うとそのキャラクターが使える」　〔設計書だけ: `codex/tasks/281-noah-egg-and-puzzle.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L30)<br>
+● 2026-12-13 18:54　**キャラクターは、たまご（ガチャ）と毎日のパズルで手に入れる**　— 「九個のパズルピースに直して毎日ログインするたびにパズルピースが引かれて（ダブりは超微量のトークンに変わる）九枚揃うとそのキャラクターが使える」　〔コードあり: `lib/noah-egg.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L30)<br>
 │<br>
-◐ 2026-12-13 18:54　**Noah のトラは白虎。20 の絵柄を Codex が作る**　— 「うん白虎、デザイン考えてからcodexで作って２０案バカかっこいいやつ色々絵柄」。5 つの印を全部の絵柄で守る。　〔設計書だけ: `codex/tasks/282-byakko-20-styles.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L32)<br>
+● 2026-12-13 18:54　**Noah のトラは白虎。20 の絵柄を Codex が作る**　— 「うん白虎、デザイン考えてからcodexで作って２０案バカかっこいいやつ色々絵柄」。5 つの印を全部の絵柄で守る。　〔コードあり: `design/noah-mascot/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L32)<br>
 │<br>
 ● 2026-12-06 00:07　**合成獣の絵は十二支12枚の絵のセットにする**　— 図形の絵は代わりとして残す。素材サイトの見本はリポジトリに入れない。　〔コードあり: `lib/noah-creature-art.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L92)<br>
 │<br>
