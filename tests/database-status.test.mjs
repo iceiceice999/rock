@@ -34,7 +34,7 @@ void test('database status inventories every boundary and keeps production readb
     'OWNER_ACCESS_BLOCKED',
   );
   assert.equal(report.webSchema.tableCount, 268);
-  assert.equal(report.webSchema.migrationCount, 70);
+  assert.equal(report.webSchema.migrationCount, 71);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -89,7 +89,7 @@ void test('database status inventories every boundary and keeps production readb
   for (const name of ['noah_inbox_items', 'noah_inbox_keys', 'noah_sns_provider_quota', 'noah_sns_x_opt_outs']) {
     assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes(name)).map(boundary => boundary.id), ['web-d1'], name);
   }
-  assert.equal(report.webSchema.latestMigration, '0090_noah_trust.sql');
+  assert.equal(report.webSchema.latestMigration, '0091_noah_compute_express.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);

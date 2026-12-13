@@ -1,4 +1,5 @@
 ## 2026-12-14
+- みんなの計算に「速い便」を足した（作業票 300、PR #366）: 依頼の速さ `normal`／`express`／`express-wide`、利用者の速い便を先に配る・1 台多く重ねて先にそろった 2 台で合格・上乗せを預かりから払い余りを返す・1 人の幅 5／30。`lib/noah-compute-pool-*.ts`・画面の 3 択と見積もり・`docs/services/noah-compute-pool.md` の節・試験 `tests/noah-compute-pool-express.test.mjs`。切り替え `NOAH_COMPUTE_EXPRESS` は閉。migration `0091_noah_compute_express`（列 2 つを足すだけ）は本番に当てていない。
 - Noah のホームの Eve から、公開中の相談画面 `/noah/engineering` を開くよう案内を修正（[PR #371](https://github.com/iceiceice999/rock/pull/371)）。
 - 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。
 - 年表の検査を、止めるから自分で直るに変えた。点の無い決定の行は `npm run timeline:sync` が仮の点（そのほか・未確認）を足し、`check` は知らせだけ（`--strict` で失敗）。main の 2026-12-14 の 2 行に点を足した（scripts/spec-timeline.mjs、PR #363）。

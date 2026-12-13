@@ -298,4 +298,42 @@ export const NOAH_POOL_MESSAGES: Record<string, readonly [string, string, string
 
   // Complete legacy label retained from the supplied pool key list.
   いま参加している端末: ['Devices currently participating', '当前参与的设备', '현재 참여 중인 기기', 'Dispositivos participantes ahora', 'الأجهزة المشاركة حاليًا'],
+
+  // 速い便（2026-12-14、作業票 300）。
+  速さ: ['Speed', '速度', '속도', 'Velocidad', 'السرعة'],
+  ふつう: ['Normal', '普通', '보통', 'Normal', 'عادي'],
+  速い便: ['Express', '快速', '빠른 편', 'Exprés', 'سريع'],
+  もっと速く: ['Even faster', '更快', '더 빠르게', 'Aún más rápido', 'أسرع'],
+  '{amount} 枠': ['{amount} points', '{amount} 点', '{amount} 포인트', '{amount} puntos', '{amount} نقطة'],
+  '最大 {amount} 枠': ['Up to {amount} points', '最多 {amount} 点', '최대 {amount} 포인트', 'Hasta {amount} puntos', 'حتى {amount} نقطة'],
+  '今までの順番で配ります。': ['Handed out in the usual order.', '按原来的顺序分配。', '지금까지의 순서로 나눠 줍니다.', 'Se reparte en el orden habitual.', 'يُوزَّع بالترتيب المعتاد.'],
+  '先に配り、{hedge} 台多く重ねます。同時に {width} ロットまで。合格したロットごとに上乗せ {percent}%。使わなかった分は戻ります。': [
+    'Handed out first and sent to {hedge} extra device(s). Up to {width} lots at once. A {percent}% surcharge for each lot that passes. Anything unused comes back.',
+    '优先分配，并多派给 {hedge} 台设备。同时最多 {width} 个批次。每个通过的批次加收 {percent}%。未用的部分会退回。',
+    '먼저 나눠 주고 {hedge}대에 더 겹쳐 보냅니다. 동시에 {width}개 로트까지. 합격한 로트마다 {percent}% 추가. 쓰지 않은 만큼은 돌아옵니다.',
+    'Se reparte primero y se envía a {hedge} dispositivo(s) más. Hasta {width} lotes a la vez. Un recargo del {percent}% por cada lote que se acepta. Lo que no se use se devuelve.',
+    'يُوزَّع أولًا ويُرسَل إلى {hedge} جهاز إضافي. حتى {width} دفعات في الوقت نفسه. رسم إضافي {percent}% لكل دفعة مقبولة. ما لا يُستخدم يُعاد.',
+  ],
+  '速い便は、Noah用eSIMの利用権がある人だけが選べます。鍵やログインが要る工程は、ほかの人の端末へ出しません。': [
+    'Only people with a Noah eSIM entitlement can choose express. Steps that need keys or a sign-in are never sent to other people\'s devices.',
+    '只有拥有 Noah eSIM 使用权的人可以选择快速。需要密钥或登录的步骤不会发送到他人的设备。',
+    '빠른 편은 Noah용 eSIM 이용권이 있는 사람만 선택할 수 있습니다. 키나 로그인이 필요한 공정은 다른 사람의 기기로 보내지 않습니다.',
+    'Solo quien tiene el derecho de uso de la eSIM de Noah puede elegir exprés. Los pasos que necesitan claves o un inicio de sesión nunca se envían a dispositivos de otras personas.',
+    'لا يمكن اختيار السريع إلا لمن لديه حق استخدام شريحة eSIM الخاصة بـ Noah. لا تُرسَل الخطوات التي تحتاج إلى مفاتيح أو تسجيل دخول إلى أجهزة الآخرين.',
+  ],
+  '速い便は、いま受け付けていません。': ['Express is not being accepted right now.', '目前不接受快速。', '지금은 빠른 편을 받지 않습니다.', 'Ahora no se acepta el exprés.', 'لا يُقبَل السريع الآن.'],
+  '速い便は、Noah用eSIMの利用権がある人だけが選べます。ふつうの速さなら依頼できます。': [
+    'Only people with a Noah eSIM entitlement can choose express. You can still request at normal speed.',
+    '只有拥有 Noah eSIM 使用权的人可以选择快速。仍可按普通速度请求。',
+    '빠른 편은 Noah용 eSIM 이용권이 있는 사람만 선택할 수 있습니다. 보통 속도로는 요청할 수 있습니다.',
+    'Solo quien tiene el derecho de uso de la eSIM de Noah puede elegir exprés. Aún puedes pedirlo a velocidad normal.',
+    'لا يمكن اختيار السريع إلا لمن لديه حق استخدام شريحة eSIM الخاصة بـ Noah. لا يزال بإمكانك الطلب بالسرعة العادية.',
+  ],
+  'ほかの人の端末へ送れるのは、公開してよい入力だけです。鍵・ログインした状態・本人だけの資料は送れません。': [
+    'Only input you may make public can go to other people\'s devices. Keys, signed-in sessions and your own private material cannot be sent.',
+    '只有可以公开的输入才能发送到他人的设备。密钥、登录状态和仅限本人的资料不能发送。',
+    '다른 사람의 기기로 보낼 수 있는 것은 공개해도 되는 입력뿐입니다. 키, 로그인한 상태, 본인만의 자료는 보낼 수 없습니다.',
+    'Solo la entrada que puede hacerse pública puede ir a dispositivos de otras personas. No se pueden enviar claves, sesiones iniciadas ni material privado propio.',
+    'لا يمكن إرسال إلا المدخلات التي يجوز نشرها إلى أجهزة الآخرين. لا يمكن إرسال المفاتيح أو جلسات تسجيل الدخول أو موادك الخاصة.',
+  ],
 };

@@ -604,7 +604,7 @@
             "docs/products/compute.md", "docs/noah/compute-pool-design.md", "docs/noah/compute-pool-next-20261206.md",
             "docs/services/noah-compute-pool.md"
           ],
-          "also": ["計算共有", "計算枠", "おすそわけ", "タンク"]
+          "also": ["計算共有", "計算枠", "おすそわけ", "タンク", "速い便", "もっと速く", "express"]
         },
         {
           "id": "deep",
