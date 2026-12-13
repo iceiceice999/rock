@@ -8,7 +8,7 @@ const characters = data.characters;
 const banner = data.banners[0];
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 
-test('the data has 20 characters, 4 puzzle ones and 16 egg ones, and the egg never holds a puzzle character', () => {
+void test('the data has 20 characters, 4 puzzle ones and 16 egg ones, and the egg never holds a puzzle character', () => {
   assert.equal(characters.length, 20);
   assert.deepEqual(characters.filter((c) => c.track === 'puzzle').map((c) => c.id), data.puzzles.order);
   assert.equal(data.puzzles.order.length, 4);
@@ -23,7 +23,7 @@ test('the data has 20 characters, 4 puzzle ones and 16 egg ones, and the egg nev
   assert.ok(characters.every((c) => /^byakko-\d\d-[a-z-]+$/.test(c.id) && c.holder === 'avokado'));
 });
 
-test('odds add up to 1 and match 5 / 25 / 70 percent', () => {
+void test('odds add up to 1 and match 5 / 25 / 70 percent', () => {
   const odds = noahEggOdds(banner, characters);
   assert.ok(Math.abs(sum(odds.rarities.map((r) => r.rate)) - 1) < 1e-12);
   assert.ok(Math.abs(sum(odds.characters.map((c) => c.rate)) - 1) < 1e-12);
@@ -32,7 +32,7 @@ test('odds add up to 1 and match 5 / 25 / 70 percent', () => {
   assert.equal(odds.pityAt, 30);
 });
 
-test('a star with no character gives its share to the others at the current ratio', () => {
+void test('a star with no character gives its share to the others at the current ratio', () => {
   const noStar3 = characters.filter((c) => c.rarity !== 3);
   const odds = noahEggOdds(banner, noStar3);
   assert.equal(odds.rarities[0].rate, 0);
@@ -44,7 +44,7 @@ test('a star with no character gives its share to the others at the current rati
   assert.equal(draw.rarity, 2);
 });
 
-test('rand boundaries pick the right star and character', () => {
+void test('rand boundaries pick the right star and character', () => {
   const draw = (rand, misses = 0, owned = []) => noahEggDraw({ banner, characters, owned, misses, rand });
   assert.equal(draw(0).rarity, 3);
   assert.equal(draw(0).characterId, 'byakko-10-synth-record');
@@ -61,7 +61,7 @@ test('rand boundaries pick the right star and character', () => {
   assert.throws(() => draw(0.5, -1), RangeError);
 });
 
-test('misses 29 always gives a star 3, and a star 3 resets the count', () => {
+void test('misses 29 always gives a star 3, and a star 3 resets the count', () => {
   for (let i = 0; i < 100; i++) {
     const draw = noahEggDraw({ banner, characters, owned: [], misses: NOAH_EGG_PITY_AT, rand: i / 100 });
     assert.equal(draw.rarity, 3);
@@ -80,12 +80,12 @@ test('misses 29 always gives a star 3, and a star 3 resets the count', () => {
   assert.equal(count, 30);
 });
 
-test('duplicates are detected from the owned set', () => {
+void test('duplicates are detected from the owned set', () => {
   assert.equal(noahEggDraw({ banner, characters, owned: ['byakko-02-woodblock'], misses: 0, rand: 0.05 }).duplicate, true);
   assert.equal(noahEggDraw({ banner, characters, owned: new Set(['byakko-03-inkwash']), misses: 0, rand: 0.05 }).duplicate, false);
 });
 
-test('100000 evenly spaced numbers give the star counts of the odds, and never a puzzle character', () => {
+void test('100000 evenly spaced numbers give the star counts of the odds, and never a puzzle character', () => {
   const N = 100_000, count = { 1: 0, 2: 0, 3: 0 }, seen = new Map();
   for (let i = 0; i < N; i++) {
     const draw = noahEggDraw({ banner, characters, owned: [], misses: 0, rand: i / N });
@@ -103,7 +103,7 @@ test('100000 evenly spaced numbers give the star counts of the odds, and never a
   }
 });
 
-test('a banner that lists a puzzle character still never hatches it', () => {
+void test('a banner that lists a puzzle character still never hatches it', () => {
   const wide = { id: 'x', name: 'x', characters: characters.map((c) => c.id) };
   for (let i = 0; i < 1000; i++) {
     const draw = noahEggDraw({ banner: wide, characters, owned: [], misses: 0, rand: i / 1000 });
@@ -111,7 +111,7 @@ test('a banner that lists a puzzle character still never hatches it', () => {
   }
 });
 
-test('no randomness source is used inside the pure files', () => {
+void test('no randomness source is used inside the pure files', () => {
   for (const file of ['noah-egg.ts', 'noah-puzzle.ts']) {
     assert.doesNotMatch(readFileSync(new URL(`../lib/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''), /Math\.random|getRandomValues/, file);
   }

@@ -67,7 +67,7 @@ function setup(t, options = {}) {
   return { sql, state, call, grantTickets };
 }
 
-test('closed: GET says open false, POST is 404, nothing is touched', async (t) => {
+void test('closed: GET says open false, POST is 404, nothing is touched', async (t) => {
   const f = setup(t, { open: false });
   assert.deepEqual(await f.call('u1', 'GET'), { status: 200, body: { open: false } });
   assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 404);
@@ -75,7 +75,7 @@ test('closed: GET says open false, POST is 404, nothing is touched', async (t) =
   assert.equal(f.state.randCalls, 0);
 });
 
-test('open: GET shows the characters, odds and today\'s puzzle', async (t) => {
+void test('open: GET shows the characters, odds and today\'s puzzle', async (t) => {
   const f = setup(t);
   assert.equal((await f.call(null, 'GET')).status, 401);
   const { status, body } = await f.call('u1', 'GET');
@@ -91,7 +91,7 @@ test('open: GET shows the characters, odds and today\'s puzzle', async (t) => {
   assert.ok(body.characters.filter((c) => c.track === 'puzzle').some((c) => c.id === body.puzzle.characterId));
 });
 
-test('puzzle: one piece a day, 409 the second time, nine pieces make the character, a held piece pays neurons', async (t) => {
+void test('puzzle: one piece a day, 409 the second time, nine pieces make the character, a held piece pays neurons', async (t) => {
   const f = setup(t);
   const first = await f.call('u1', 'POST', { action: 'puzzle.draw' });
   assert.equal(first.status, 200);
@@ -128,7 +128,7 @@ test('puzzle: one piece a day, 409 the second time, nine pieces make the charact
   assert.equal(next.canDrawToday, true);
 });
 
-test('puzzle: a capped neuron grant is reported', async (t) => {
+void test('puzzle: a capped neuron grant is reported', async (t) => {
   const f = setup(t, { granted: 0 });
   f.state.rand = 0;
   await f.call('u1', 'POST', { action: 'puzzle.draw' });
@@ -138,13 +138,13 @@ test('puzzle: a capped neuron grant is reported', async (t) => {
   assert.deepEqual([second.body.granted, second.body.capped], [0, true]);
 });
 
-test('egg: zero tickets is 409 and writes nothing', async (t) => {
+void test('egg: zero tickets is 409 and writes nothing', async (t) => {
   const f = setup(t);
   assert.equal((await f.call('u1', 'POST', { action: 'egg.draw' })).status, 409);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 0);
 });
 
-test('egg: a ticket hatches one egg, records it, keeps it, and a duplicate pays 20 coins of neurons', async (t) => {
+void test('egg: a ticket hatches one egg, records it, keeps it, and a duplicate pays 20 coins of neurons', async (t) => {
   const f = setup(t);
   f.grantTickets('u1', 2);
   f.state.rand = 0.05; // ★2 の 1 体目
@@ -169,7 +169,7 @@ test('egg: a ticket hatches one egg, records it, keeps it, and a duplicate pays 
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_character_items WHERE owner_id='u1'").get().n, 1);
 });
 
-test('egg: the 30th draw without a star 3 is a star 3, and the count goes back to 0', async (t) => {
+void test('egg: the 30th draw without a star 3 is a star 3, and the count goes back to 0', async (t) => {
   const f = setup(t);
   f.grantTickets('u1', 100);
   f.state.rand = 0.99;
@@ -183,7 +183,7 @@ test('egg: the 30th draw without a star 3 is a star 3, and the count goes back t
   assert.equal(f.sql.prepare("SELECT misses FROM noah_egg_pity WHERE owner_id='u1'").get().misses, 0);
 });
 
-test('egg: the egg never gives a puzzle character, whatever the number', async (t) => {
+void test('egg: the egg never gives a puzzle character, whatever the number', async (t) => {
   const f = setup(t);
   f.grantTickets('u1', 400);
   const puzzleIds = new Set((await f.call('u1', 'GET')).body.characters.filter((c) => c.track === 'puzzle').map((c) => c.id));
@@ -197,7 +197,7 @@ test('egg: the egg never gives a puzzle character, whatever the number', async (
   assert.ok(held.every((row) => !puzzleIds.has(row.character_id)));
 });
 
-test('egg: a batch that stops halfway leaves the ticket and the history unchanged', async (t) => {
+void test('egg: a batch that stops halfway leaves the ticket and the history unchanged', async (t) => {
   const f = setup(t, { failAt: 2 });
   f.grantTickets('u1', 1);
   const draw = await f.call('u1', 'POST', { action: 'egg.draw' });
@@ -208,7 +208,7 @@ test('egg: a batch that stops halfway leaves the ticket and the history unchange
   assert.equal(f.state.grants.length, 0);
 });
 
-test('egg: the draw history cannot be changed or deleted', async (t) => {
+void test('egg: the draw history cannot be changed or deleted', async (t) => {
   const f = setup(t);
   f.grantTickets('u1', 1);
   await f.call('u1', 'POST', { action: 'egg.draw' });
@@ -218,7 +218,7 @@ test('egg: the draw history cannot be changed or deleted', async (t) => {
   assert.throws(() => f.sql.exec("INSERT INTO noah_egg_tickets VALUES('neg',-1,1)"), /CHECK/);
 });
 
-test('wear: only held characters, and an Agent slot only for an Agent the person connected', async (t) => {
+void test('wear: only held characters, and an Agent slot only for an Agent the person connected', async (t) => {
   const f = setup(t);
   f.grantTickets('u1', 1); f.state.rand = 0.05;
   assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: 'byakko-02-woodblock' })).status, 403);
@@ -235,7 +235,7 @@ test('wear: only held characters, and an Agent slot only for an Agent the person
   assert.deepEqual(cleared.body.worn, { 'agent:fam.1': 'byakko-02-woodblock' });
 });
 
-test('tickets: only a reviewer can give them, and a person cannot raise their own', async (t) => {
+void test('tickets: only a reviewer can give them, and a person cannot raise their own', async (t) => {
   const f = setup(t);
   const ask = (who, body) => f.call(who, 'POST', { action: 'tickets.grant', ownerId: 'u1', count: 3, reason: 'test', ...body });
   assert.equal((await ask('u1')).status, 403);
@@ -248,7 +248,7 @@ test('tickets: only a reviewer can give them, and a person cannot raise their ow
   assert.equal((await f.call('u1', 'GET')).body.tickets, 6);
 });
 
-test('other origins and bad bodies are refused', async (t) => {
+void test('other origins and bad bodies are refused', async (t) => {
   const f = setup(t);
   const response = await createNoahCharacterApi({
     db: {}, now: () => AT, rand: () => 0, open: true, reviewers: [], grantNeurons: async () => ({ granted: 0 }), authenticate: async () => 'u1',
