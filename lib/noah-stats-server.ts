@@ -88,5 +88,5 @@ export async function noahStatsServer(now = Date.now()): Promise<NoahStatsServer
   } catch { /* 台帳が読めない時は、台帳の節だけ出さない。 */ }
   let marketReadiness: NoahMarketReadiness | null = null;
   try { marketReadiness = noahMarketReadinessFromRows(await readinessRows(database(), entries, now)); } catch { /* 掲載中の系列が読めない時は、この行だけ出さない。 */ }
-  return { ...noahStatsReport({ entries, pairs, kindOf, now }), intake, homeSignals, marketReadiness };
+  return { ...noahStatsReport({ entries, pairs, kindOf, now }), marketReadiness, intake, homeSignals };
 }
