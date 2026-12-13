@@ -2,9 +2,9 @@
  * Asks a language model to answer the questions of
  * docs/noah/letting-go-philosophy.md about one file.
  *
- * The default model runs on this machine (Ollama on 127.0.0.1), so the
- * file's words never leave it. A cloud model (Anthropic) is used only when
- * the person turned it on with `allowCloud`, because the excerpt is sent out.
+ * The model runs on this machine only (Ollama on 127.0.0.1), so the file's
+ * words never leave it. There is no cloud model: "nothing leaves this PC" is
+ * a promise of the product, not a setting (codex/tasks/277 2.1).
  * The model only answers; record.mjs `classify` decides the split.
  */
 import { JUDGE_VERSION, QUESTIONS, normaliseAnswers, shortText } from './record.mjs';
@@ -98,10 +98,10 @@ export function parseReply(text) {
 
 /**
  * Makes the `ask(messages) -> text` function for a model spec:
- * "ollama:<name>" (this machine), "anthropic:<name>" (cloud, needs allowCloud),
- * or "none". Returns null for "none".
+ * "ollama:<name>" (this machine) or "none". Returns null for "none".
+ * Any other provider (a cloud model) is refused.
  */
-export function modelClient(spec, { allowCloud = false, env = process.env, fetchImpl = fetch } = {}) {
+export function modelClient(spec, { env = process.env, fetchImpl = fetch } = {}) {
   if (!spec || spec === 'none') return null;
   const [provider, ...rest] = String(spec).split(':');
   const name = rest.join(':');
@@ -122,33 +122,6 @@ export function modelClient(spec, { allowCloud = false, env = process.env, fetch
         if (!response.ok) throw new Error(`OLLAMA_${response.status}`);
         const body = await response.json();
         return body?.message?.content ?? '';
-      },
-    };
-  }
-  if (provider === 'anthropic') {
-    if (!allowCloud) throw new Error('CLOUD_MODEL_NEEDS_CONSENT');
-    const key = env.ANTHROPIC_API_KEY;
-    if (!key) throw new Error('ANTHROPIC_API_KEY_MISSING');
-    return {
-      spec,
-      local: false,
-      async ask(messages) {
-        const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
-        const response = await fetchImpl('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({
-            model: name,
-            max_tokens: 400,
-            temperature: 0,
-            system,
-            messages: messages.filter((m) => m.role !== 'system'),
-          }),
-          signal: AbortSignal.timeout(120_000),
-        });
-        if (!response.ok) throw new Error(`ANTHROPIC_${response.status}`);
-        const body = await response.json();
-        return (body?.content ?? []).filter((part) => part.type === 'text').map((part) => part.text).join('');
       },
     };
   }

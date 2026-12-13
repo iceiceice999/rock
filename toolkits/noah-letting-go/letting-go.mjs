@@ -5,7 +5,7 @@
  *
  *   node letting-go.mjs profile                       今のわたし を見る
  *   node letting-go.mjs profile --set card.json       今のわたし を書く
- *   node letting-go.mjs look <folder...> [--model ollama:qwen2.5:7b-instruct|none] [--allow-cloud] [--max 5000] [--json]
+ *   node letting-go.mjs look <folder...> [--model ollama:qwen2.5:7b-instruct|none] [--max 5000] [--json]
  *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
@@ -62,10 +62,9 @@ async function main(argv) {
   if (command === 'look') {
     const model = option(args, '--model', DEFAULT_LOCAL_MODEL);
     const max = Number(option(args, '--max', '5000'));
-    const allowCloud = flag(args, '--allow-cloud');
     const json = flag(args, '--json');
     if (!args.length) throw new Error('見るフォルダを書いてください。');
-    const client = modelClient(model, { allowCloud });
+    const client = modelClient(model);
     const report = await lookOver({
       roots: args,
       client,

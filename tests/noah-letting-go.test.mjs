@@ -311,12 +311,12 @@ void test('restoring never overwrites a file that took the original place', asyn
   assert.equal(await readFile(join(docs, 'university', 'circles', 'tennis.docx'), 'utf8'), 'a new file with the same name');
 });
 
-void test('the model: local by default, the cloud only with consent, and the prompt carries the questions', () => {
-  assert.throws(() => modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /CLOUD_MODEL_NEEDS_CONSENT/);
+void test('the model: only on this machine, never a cloud model, and the prompt carries the questions', () => {
+  // 277 A: there is no cloud path at all, even with a key in the environment.
+  assert.throws(() => modelClient('anthropic:claude-x', { env: { ANTHROPIC_API_KEY: 'k' } }), /UNKNOWN_MODEL_PROVIDER/);
   assert.throws(() => modelClient('ollama:qwen', { env: { SKY_OLLAMA_BASE_URL: 'http://example.com:11434' } }), /OLLAMA_MUST_BE_LOCAL/);
   assert.equal(modelClient('none'), null);
   assert.equal(modelClient('ollama:qwen2.5:7b-instruct', { env: {} }).local, true);
-  assert.equal(modelClient('anthropic:claude-x', { allowCloud: true, env: { ANTHROPIC_API_KEY: 'k' } }).local, false);
   assert.equal(parseReply('nope'), null);
   assert.deepEqual(parseReply('答え: {"q1":"no","q2":"not-taken","q3":"no","q4":"yes","q5":"no","q6":"yes","q8":"discard","reason":"r","question":""}').answers.q2, 'not-taken');
   const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['事業'] }, '2026-12-13');
@@ -421,4 +421,25 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   assert.equal(listed.batches.length, 1);
   const restored = await call(TOOL_NAMES.restore, { folder: docs, batch: listed.batches[0].batch });
   assert.equal(restored.status, 'restored');
+});
+
+void test('nothing leaves this PC: every model request goes to a loopback host, and only model.mjs and start.mjs call fetch', async (t) => {
+  const { docs, state } = await fixture(t);
+  const hosts = [];
+  const fetchImpl = async (url) => {
+    hosts.push(new URL(String(url)).hostname);
+    return new Response(JSON.stringify({ message: { content: '{"q1":"unknown","q2":"unknown","q3":"unknown","q4":"unknown","q5":"no","q6":"no","q8":"unknown"}' } }), { status: 200 });
+  };
+  const client = modelClient('ollama:gemma4:e4b', { env: {}, fetchImpl });
+  await lookOver({ roots: [docs], client, dir: state, now: NOW, platform: 'linux' });
+  assert.ok(hosts.length > 0);
+  assert.ok(hosts.every((host) => ['127.0.0.1', 'localhost', '[::1]'].includes(host)), hosts.join(','));
+  const toolkit = new URL('../toolkits/noah-letting-go/', import.meta.url);
+  const sources = (await readdir(toolkit, { recursive: true })).filter((name) => name.endsWith('.mjs'));
+  const callers = [];
+  for (const name of sources) {
+    const text = await readFile(new URL(name, toolkit), 'utf8');
+    if (/\bfetch(Impl)?\s*\(/.test(text)) callers.push(name.split('/').pop());
+  }
+  assert.deepEqual(callers.filter((name) => !['model.mjs', 'start.mjs'].includes(name)), [], callers.join(','));
 });

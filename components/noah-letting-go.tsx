@@ -76,7 +76,6 @@ const CARD_FIELDS: { key: keyof Omit<Card, 'name' | 'updatedAt'>; label: string;
 const MODELS = [
   { value: 'ollama:qwen2.5:7b-instruct', label: 'この PC の中のモデル（Ollama・qwen2.5 7B）', note: '中身は PC の外へ出ません。' },
   { value: 'none', label: 'モデルを使わない', note: '同じ物の写しとインストーラーだけを見分けます。' },
-  { value: 'anthropic:claude-haiku-5-5', label: 'クラウドのモデル（Claude Haiku）', note: '抜き出した文（最大 3,000 字）を Anthropic へ送ります。PC に ANTHROPIC_API_KEY が要ります。' },
 ];
 const ORDER = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
 const SKIP_TEXT: Record<string, string> = {
@@ -131,7 +130,6 @@ export default function NoahLettingGo() {
   const [card, setCard] = useState<Record<string, string>>({});
   const [cardName, setCardName] = useState('');
   const [model, setModel] = useState(MODELS[0].value);
-  const [cloudConsent, setCloudConsent] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -227,10 +225,9 @@ export default function NoahLettingGo() {
     guarded(async () => {
       if (!allFolders.length) throw new Error('見る場所を 1 つ以上選んでください。');
       if (!cardFilled) throw new Error('先に「今のわたし」を 1 行以上書いて、保存してください。今の人生が分からないと、いらない物も決められません。');
-      if (model.startsWith('anthropic:') && !cloudConsent) throw new Error('クラウドのモデルへ送ってよいかを確かめてください。');
       setReport(null);
       setPending(null);
-      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model, allowCloud: model.startsWith('anthropic:') && cloudConsent });
+      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model });
       if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');
       setProgress({ done: 0, total: 0 });
       await poll(started.jobId);
@@ -386,12 +383,6 @@ export default function NoahLettingGo() {
                   </span>
                 </label>
               ))}
-              {model.startsWith('anthropic:') && (
-                <label className={shared.choice}>
-                  <input type="checkbox" checked={cloudConsent} onChange={(event) => setCloudConsent(event.target.checked)} />
-                  ファイルから抜き出した文とフォルダの中の場所を、クラウドのモデルへ送ってよい
-                </label>
-              )}
             </fieldset>
             <div className={shared.actions}>
               <button type="button" className={styles.primary} disabled={busy || !allFolders.length} onClick={() => void look()}>

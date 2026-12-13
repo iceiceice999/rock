@@ -22,7 +22,7 @@ export { APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES };
 
 const price = {
   model: 'free',
-  note: '判定はこのコンピューターの中のモデルで行います。中身は外へ送りません（クラウドのモデルを本人が選んだ時だけ、抜き出した文を送ります）。',
+  note: '判定はこのコンピューターの中のモデルで行います。ファイルの中身は外へ送りません。',
 };
 const outputSchema = {
   type: 'object',
@@ -186,7 +186,6 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
         properties: {
           folders,
           model: { type: 'string', description: `判定に使うモデル。既定は ${DEFAULT_LOCAL_MODEL}（このコンピューターの中）。"none" で決まった処理だけ` },
-          allowCloud: { type: 'boolean', description: 'クラウドのモデルへ、ファイルから抜き出した文を送ってよいか' },
           maxFiles: { type: 'integer', minimum: 1, maximum: 20000 },
         },
         required: ['folders'],
@@ -203,7 +202,7 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
         if (running) return { status: 'already-running', writes: 'none', message: '前の見分けがまだ動いています。終わってから始めてください。', jobId: running };
         let client;
         try {
-          client = options.client !== undefined ? options.client : modelClient(args.model ?? DEFAULT_LOCAL_MODEL, { allowCloud: args.allowCloud === true });
+          client = options.client !== undefined ? options.client : modelClient(args.model ?? DEFAULT_LOCAL_MODEL);
         } catch (error) {
           return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error) };
         }
