@@ -1,4 +1,5 @@
 ## 2026-12-14
+- 03:15 JST、avoado.si の Sites 版402（main `203a931c42f`、PR #359）を公開。LLMタブから相談へ戻る操作を390px・1280pxで確認。承認済みの `0087_noah_forecast_prizes.sql` と `0088_noah_cabins.sql` を含む。空のDBで各2回の定義一致、配備成功、公開前後に取得できた50表の名前の一致を確認。追加6表の本番定義の直接照合は未確認。機能設定は変更なし。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
 - 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
