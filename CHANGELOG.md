@@ -1,4 +1,5 @@
 ## 2026-12-14
+- 2026-12-14 の音声メモ（2 人の会話）と本人指示（03:56）の設計書 `docs/noah/memo-20261214-design.md` を入れた（設計書だけ）。中身は、掲載中の詳細を片手間にする見本 3 つ、売り買いの第 2 段階の門と物差し、任せ方、Dove の選び方（見方の組み合わせ）、速い便、端末だけで Agent を作る・許可する、mii の箱と通信。同じ日の Dove の設計書（PR #363）と同じ物を 2 つ作らない形にした（身分証の書類は投函口の箱へ寄せる）。作業票 297〜303 の 7 枚、決定の記録 11 行、年表の点 11 個、地図を足した。コード・試験・本番は変えていない（PR #362）。
 - 売り場の印（道・登録に要る段・顔の確認・自動にしてよい根拠。ココナラ・A8.net・もしも・Agentboard）と、設計図ごとの「本人が触る工程の数」を `lib/noah-business.ts`・`scripts/noah-blueprint-touch.mjs`・`/noah/review/business` に足した。2026-12-14 の数: 今 3018 → 委任の後 3018。残る理由のうち未確認 1948・決まり 130。データでは自動だが決まりで止まる工程 12（作業票 294、PR #364）。
 - Noah のホームの Eve から、公開中の相談画面 `/noah/engineering` を開くよう案内を修正（[PR #371](https://github.com/iceiceice999/rock/pull/371)）。
 - 任せ方（種類ごとに、たずねる・知らせる・任せる）を実装。決め方 `lib/noah-trust.ts`、表 `drizzle/0090_noah_trust.sql`（本番未適用）、入口 `/api/noah/trust`、内部の `request`・`consume`、「操作の設定」の節「任せ方」、`docs/services/noah-trust.md`。設定 `NOAH_TRUST` は閉じたまま（作業票 298、[PR #365](https://github.com/iceiceice999/rock/pull/365)）。

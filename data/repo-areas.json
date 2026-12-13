@@ -488,9 +488,9 @@
           "name": "Agent の詳細とプロフィール（説明・ラベル・評価・共有）",
           "words": [
             "detail", "profile", "explanation", "explain", "label", "labels", "summary", "human", "growth", "usability", "requirements",
-            "availability", "office", "share"
+            "availability", "office", "share", "memo"
           ],
-          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md"]
+          "design": ["docs/noah/spec-127-agent-explain.md", "docs/noah/spec-127-label-pipeline.md", "docs/noah/memo-20261214-design.md"]
         },
         {
           "id": "market",
