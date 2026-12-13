@@ -249,6 +249,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "device",
+      "title": "mii 試作機の Noah 登録確認は、許可・却下・時間切れを区別して Mac に残す",
+      "detail": "過去の判断を再利用しない。Eve の音声操作と合わせて mii の設計書 30 章に記録（main のコミット 8fd2304・59ff53c の決定。年表の点はこの PR で補った。コードは確かめていない）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "mii試作機のNoah登録確認は許可・却下・時間切れを区別して"
+      },
+      "status": "unchecked",
+      "evidence": "docs/mii/design/30-cardputer.md",
+      "id": "2026-12-14-device-711d85"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "earn",
       "title": "収益案件の探索・試作・改善を Noah のクラウドで止まるまで繰り返す",
       "detail": "Mac を閉じても止まらないよう、Noah のクラウドで、本人が止めるまで繰り返す（main のコミット 1c6dc31 の決定。年表の点はこの PR で補った。コードは確かめていない）。",

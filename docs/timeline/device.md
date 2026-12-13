@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 70
+[年表の入口](README.md)　点 71
 
 ## 2026-12
 
@@ -11,6 +11,8 @@
 ◐ 2026-12-14 03:56　**mii は押したら 1 つできる。通信の行き先は Eve と Noah だけ**　— 箱を開けて最初の成果まで 3 分。端末の回線の行き先は Eve と Noah の受け口だけ。案（設計書 11 章、作業票 302）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
 │<br>
 ◐ 2026-12-14 03:56　**端末だけで Agent を作り、端末で許可を出す**　— Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 301）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
+│<br>
+◌ 2026-12-14　**mii 試作機の Noah 登録確認は、許可・却下・時間切れを区別して Mac に残す**　— 過去の判断を再利用しない。Eve の音声操作と合わせて mii の設計書 30 章に記録（main のコミット 8fd2304・59ff53c の決定。年表の点はこの PR で補った。コードは確かめていない）。　〔未確認: `docs/mii/design/30-cardputer.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1202)<br>
 │<br>
 ◐ 2026-12-12　**miiの内部設計と受入順を再設計する**　— MacとESP32-S3のUSB双方向実測を入口に整理。部品の最終採用と製品受入は実測後に扱う。　〔設計書だけ: `docs/mii/design/29-internal-architecture.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
 │<br>
