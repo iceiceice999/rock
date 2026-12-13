@@ -125,9 +125,25 @@ void test('task 279: a paid person (eSIM) connects the 51st and beyond; a free p
   const outcomes = [];
   for (let family = 10; family <= 21; family++) {
     const planned = await quick.plan(familyId(family));
-    outcomes.push((await quick.raw({ id: uuid(800 + family), agentId: familyId(family), planSha256: planned.body.planSha256 })).status);
+    const reply = await quick.raw({ id: uuid(800 + family), agentId: familyId(family), planSha256: planned.body.planSha256 });
+    outcomes.push([reply.status, reply.body.error ?? null]);
   }
-  assert.ok(outcomes.includes(429), outcomes.join(','));
+  // 10 本は通り、11 本目から、1 分の柵（noahConnectGate の minute）で止まる。数の上限（live）では止まらない。
+  assert.deepEqual(outcomes.slice(0, 10).map(([status]) => status), Array(10).fill(200), JSON.stringify(outcomes));
+  assert.deepEqual(outcomes[10], [429, '続けてつなぎすぎています。少し待ってから試してください。'], JSON.stringify(outcomes));
+});
+
+void test('task 279: while the switch NOAH_PLAN_LIMITS is closed, an eSIM holder keeps today\'s limit (50), not unlimited', async (t) => {
+  const esimOnly = noahPlanSourceWithEsim(null, async () => true);
+  const { w, connect } = await plans(t, { open: false, source: esimOnly }, 54);
+  let connected = 0;
+  for (let family = 1; family <= 54 && connected < 50; family++) {
+    if (family === 7 || family === 8) continue;
+    assert.equal((await connect('owner-e', family)).body.state, 'connected', `family ${family}`);
+    connected += 1;
+  }
+  assert.deepEqual(state(await connect('owner-e', 54)), [409, null, 'つながっているものが多すぎます。使っていないものを切ってください。'], 'the 51st stops at today\'s limit');
+  assert.equal('cards' in (await w.as('owner-e').list()).body, false, 'no card counts while closed');
 });
 
 void test('task 279: paid is read from the teikibin ledger OR the eSIM entitlement; the switch NOAH_PLAN_LIMITS stays closed', async () => {
@@ -194,8 +210,6 @@ void test('the screen: "6 個のうち 2 個" on the connected heading, and the 
   assert.ok(!closed.text().includes('個のうち'));
 });
 
-// 定期便の台帳の読み方は、要る D1 の表がまだ無い間、null（今は読めない）を返す（lib/noah-teikibin-store.ts の teikibinPlanSource）。
-// その間は、読み方が無い時と同じ: 今の上限のまま、カードの行も数も出さない（全員を無料に倒さない）。
 void test('task 279, the screen: the detail shows the Pass line (the count first, my number once connected, "No.1" when nobody has connected)', async (t) => {
   const { w, connect } = await plans(t);
   await connect('owner-a', 1);
@@ -225,6 +239,8 @@ void test('task 279, the screen: the detail shows the Pass line (the count first
   assert.ok(!signedOut.text().includes('Pass No.') && signedOut.text().includes('この Agent の Pass は 2 枚。つなげると'), signedOut.text());
 });
 
+// 定期便の台帳の読み方は、要る D1 の表がまだ無い間、null（今は読めない）を返す（lib/noah-teikibin-store.ts の teikibinPlanSource）。
+// その間は、読み方が無い時と同じ: 今の上限のまま、カードの行も数も出さない（全員を無料に倒さない）。
 void test('a plan reader that cannot read yet is treated like no reader: today\'s limit, no card rows, no card counts', async (t) => {
   const { w, connect } = await plans(t, { open: true, source: async () => null });
   for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-f', family, family === 1 ? 'pkg:pair' : undefined)).body.state, 'connected');
