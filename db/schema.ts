@@ -4152,3 +4152,53 @@ export const noahPointOrders = sqliteTable('noah_point_orders', {
   foreignKey({ columns: [t.agentRef, t.month], foreignColumns: [noahPointMarkets.agentRef, noahPointMarkets.month] }),
   index('noah_point_orders_market').on(t.agentRef, t.month, t.side),
 ]);
+
+// キャラクターのたまごと、毎日のパズル（作業票 281）。DDL は drizzle/0082_noah_characters.sql。
+export const noahCharacterItems = sqliteTable('noah_character_items', {
+  ownerId: text('owner_id').notNull(),
+  characterId: text('character_id').notNull(),
+  source: text('source').notNull(),
+  obtainedAt: integer('obtained_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.characterId] })]);
+
+export const noahCharacterWorn = sqliteTable('noah_character_worn', {
+  ownerId: text('owner_id').notNull(),
+  slot: text('slot').notNull(),
+  characterId: text('character_id').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.slot] })]);
+
+export const noahEggTickets = sqliteTable('noah_egg_tickets', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  tickets: integer('tickets').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+export const noahEggPity = sqliteTable('noah_egg_pity', {
+  ownerId: text('owner_id').notNull(),
+  bannerId: text('banner_id').notNull(),
+  misses: integer('misses').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.bannerId] })]);
+
+export const noahEggDraws = sqliteTable('noah_egg_draws', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  bannerId: text('banner_id').notNull(),
+  characterId: text('character_id').notNull(),
+  rarity: integer('rarity').notNull(),
+  duplicate: integer('duplicate').notNull(),
+  paidWith: text('paid_with').notNull(),
+  priceMinor: integer('price_minor').notNull(),
+  missesBefore: integer('misses_before').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [index('noah_egg_draws_owner').on(t.ownerId, t.createdAt)]);
+
+export const noahPuzzleProgress = sqliteTable('noah_puzzle_progress', {
+  ownerId: text('owner_id').notNull(),
+  periodIndex: integer('period_index').notNull(),
+  characterId: text('character_id').notNull(),
+  pieces: integer('pieces').notNull(),
+  duplicates: integer('duplicates').notNull(),
+  lastDay: text('last_day').notNull(),
+  completedAt: integer('completed_at'),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.periodIndex] })]);
