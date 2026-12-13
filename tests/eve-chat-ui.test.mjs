@@ -315,7 +315,7 @@ void test('timeline returns to the saved design, with only the selected model se
   const url = new URL(ui.visits.at(-1), 'https://noah.test');
   assert.equal(url.pathname, '/noah');
   assert.equal(url.searchParams.get('q'), 'LLM');
-  assert.equal(url.hash, '#timeline');
+  assert.equal(url.hash, '#timeline-llm');
   const token = url.searchParams.get('evePick');
   const key = 'noah.eve.timeline-model';
   assert.ok(token);

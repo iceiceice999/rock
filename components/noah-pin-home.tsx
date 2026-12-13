@@ -135,7 +135,28 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   },[browserReady,early,pageScope,key]);
   // 保存先か本人の印を待っている間（保存と「表示しない」は押せて、印が入ってから送る）。
   const scopeWaiting=pageScope===null && (!browserReady || (early && scopeSettled!==key));
+  const llmQuery = searchQuery.trim().toLowerCase() === 'llm';
+  const llmTab = llmQuery && !source && !topic;
+  const picker = params.get('evePick');
+  function navigateTab(href: string) {
+    // 「相談に戻る」は直前のタブを経由せず、元のEveを開く。
+    if (picker) window.location.replace(href);
+    else window.location.assign(href);
+  }
+  function openLlmTab() {
+    if (llmTab) return;
+    const next = new URLSearchParams({ q: 'LLM' });
+    if (picker) next.set('evePick', picker);
+    navigateTab('/noah?' + next + '#timeline-llm');
+  }
+  function leaveLlmTab(key: 'collectionSource' | 'collectionTopic', value: string) {
+    const next = new URLSearchParams(params.toString());
+    for (const name of ['q', 'collectionQuery', 'collectionSource', 'collectionTopic']) next.delete(name);
+    if (value) next.set(key, value);
+    navigateTab('/noah' + (next.size ? '?' + next : '') + '#timeline');
+  }
   function chooseSource(value:string){
+    if (llmQuery) return leaveLlmTab('collectionSource', value);
     setSource(value);setTopic('');
     const url=new URL(window.location.href);
     if(view === 'discover') url.searchParams.set('view', 'discover');
@@ -144,6 +165,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     window.history.replaceState(window.history.state,'',url);
   }
   function chooseTopic(value:string){
+    if (llmQuery) return leaveLlmTab('collectionTopic', value);
     setTopic(value); if(value)setSource('');
     const url=new URL(window.location.href);
     if(value){url.searchParams.set('collectionTopic',value);url.searchParams.delete('collectionSource');}
@@ -329,12 +351,14 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     </section>;
   }
   const availableJobs=current?.page?.firstJobs?.filter((job):job is NoahFirstJob & {href:string}=>job.href!==null);
-  const tools = <div className={styles.timelineTools}>
+  const tools = <div className={styles.timelineTools} id={llmTab ? 'timeline-llm' : undefined}>
       <div className={styles.timelineTabs} aria-label={t('Agentを絞り込む')}>
         {!view && mobileHome && phone && !searchQuery && wishHome && !singleCard &&
           <button type="button" onClick={() => changeHomeLayout(true)}>{t('なにが ほしい？')}</button>}
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
-        {[['','すべて'],['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>chooseSource(value)}>{t(label)}</button>)}
+        <button type="button" aria-pressed={!source && !topic && !llmTab} onClick={()=>chooseSource('')}>{t('すべて')}</button>
+        <button type="button" aria-pressed={llmTab} onClick={openLlmTab}>LLM</button>
+        {[['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>chooseSource(value)}>{t(label)}</button>)}
         {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>chooseTopic(id)}>{t(label)}</button>)}
       </div>
       <details className={styles.timelineOptions}>
@@ -388,13 +412,12 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const showHowto = showFirstJobs && !searchQuery && !source && !topic && howto.show;
   const lead = showHowto ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li> : undefined;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
-  {searchQuery.toLowerCase() === "llm" && params.get("evePick") && <NoahTimelineModels key={params.get("evePick")} token={params.get("evePick")!} items={items} />}
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && packages}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
-    {searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} />}
+    {!llmTab && searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} />}
     {!mobile && wishHome && <div className={styles.desktopWish}><NoahWishHero compact /></div>}
     {!mobile && frontPage && <div id="noah-mobile-feed-controls" data-noah-feed-controls="" className={styles.feedControls} popover={controlsInPopover ? 'auto' : undefined}
       role={controlsInPopover ? 'region' : undefined} aria-label={controlsInPopover ? t('一覧の表示設定') : undefined}>
@@ -403,7 +426,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       {adult}
     </div>}
     {!mobile && !frontPage && tools}
-    {!mobile && clear}
+    {llmTab && picker && <NoahTimelineModels key={picker} token={picker} items={items} />}
+    {!mobile && !llmTab && clear}
     {!mobile && needPanel}
     {!mobile && !frontPage && adult}
     {view && !phone && packages && <div data-noah-packages-before-cards="">{packages}</div>}

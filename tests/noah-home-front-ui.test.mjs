@@ -14,9 +14,9 @@ const introduced = { id: 'project-intro', feedbackId: 'project-intro', name: 'Fo
   oneTap: false, topic: 'work', shape: 1, savedIn: [], external: true, introduced: true, sources: [] };
 const plainCard = { id: 'family-plain', name: 'Plain Agent', summary: 'Plain', provider: 'maker', host: 'plain.example', users: 0, oneTap: true, topic: 'work', shape: 1, savedIn: [] };
 
-function home({ items, locale = 'ja', matchMedia, props = {}, nextCursor = null }) {
+function home({ items, search, locale = 'ja', matchMedia, props = {}, nextCursor = null }) {
   const ui = screen({
-    locale,
+    locale, search,
     matchMedia,
     modules: {
       './noah-home-signals': {
@@ -118,4 +118,19 @@ void test('スマホの格子の数え方は、「使い方」のカードを数
   // 「使い方」の 2 列分は、スマホの格子だけ（PC の格子の決まりには無い）。
   const desktop = css.slice(0, css.indexOf('.mobileVideoName { display: none; }'));
   assert.doesNotMatch(desktop, /data-noah-howto/);
+});
+
+void test('LLMタブから一覧を開き、すべてに戻るとLLM検索を解除する。Eveへの戻り先は維持する', async () => {
+  const start = home({ items: [plainCard], search: '?collectionSource=noah&evePick=example' });
+  await start.page.flush();
+  await start.page.click('LLM');
+  assert.equal(start.ui.visits.at(-1), '/noah?q=LLM&evePick=example#timeline-llm');
+  const { page, ui } = home({ items: [plainCard], search: '?q=LLM&evePick=example', props: { searchQuery: 'LLM', mobileHome: true } });
+  await page.flush();
+  assert.equal(page.find('button','LLM')[0].props['aria-pressed'], true);
+  assert.equal(page.find('button','すべて')[0].props['aria-pressed'], false);
+  assert.ok(page.text().indexOf('すべて') < page.text().indexOf('Buildに使うLLM'));
+  assert.equal(discover(ui)[0].get('q'), 'LLM');
+  await page.click('すべて');
+  assert.equal(ui.visits.at(-1), '/noah?evePick=example#timeline');
 });
