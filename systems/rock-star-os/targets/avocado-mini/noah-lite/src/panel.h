@@ -169,10 +169,24 @@ static bool receive(char *line) {
         strcpy(ticket, id);
         strcpy(site, host);
         approval = {};
-        change(APPROVE, field);
-        paint();
         mic.end();
         bool sound = speaker.begin();
+        // Drain keys from the previous screen before showing the prompt.
+        uint32_t guard = millis();
+        do {
+            M5Cardputer.update();
+            delay(2);
+        } while (millis() - guard < 350);
+        M5Cardputer.update();
+        if (M5Cardputer.Keyboard.isPressed() || !linked()) {
+            speaker.end();
+            Serial.println("REG BUSY");
+            return true;
+        }
+        approval.ready = true;  // Guard elapsed with all keys released at the end.
+        wasDown = false;
+        change(APPROVE, field);
+        paint();
         if (sound) {
             speaker.setVolume(96);
             sound = speaker.tone(1250, 240);
@@ -232,6 +246,10 @@ static void tick() {
     wasDown = down;
     if (mode == APPROVE) {
         bool reject = M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
+        // Diagnostics for the fictitious two-field test only. Never report text.
+        if (!strcmp(site, "demo.example") && (press || reject)) {
+            Serial.printf("REG KEY %s %s\n", ticket, reject ? "B" : "ENTER");
+        }
         auto decision = approval.update(millis()-started, linked(), down, reject);
         if (decision != Approval::WAIT) {
             speaker.end();
