@@ -309,3 +309,4 @@
 | 280 | [280-noah-era-screens.md](280-noah-era-screens.md) | 無料の画面を「昭和のパソコン」に、eSIM の画面を「2027」にする（`?era=` で見比べ。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 281 | [281-noah-egg-and-puzzle.md](281-noah-egg-and-puzzle.md) | キャラクターのたまご（ガチャ）と、毎日のパズル（9 枚でそろう。表を 6 つ足す。設定は閉じたまま）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | Codex へ渡す |
+| 290 | [290-noah-standing-agent.md](290-noah-standing-agent.md) | 続けて任せる Agent（出来事の箱・予定・記憶・聞いて待つ・知らせ。表を 5 つ足す。設定は閉じたまま。作業票 92 の続き）。2026-12-13 本人指示 | 実装中（Opus） |
