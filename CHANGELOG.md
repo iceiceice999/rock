@@ -1,4 +1,8 @@
+## 2026-12-14
+- Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
+
 ## 2026-12-13
+- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ。「モデルを繋ぐ」でMacのモデルを準備でき、接続済みMCPの文章生成ツールを選び、確認した返答を手順に使える。Mac限定でHuihui Qwen3 4Bの版別同意・試用・手動ビルドを追加（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 
 - 予測の賞を足した（作業票 287）: 純関数 `lib/noah-forecast-prize.ts`（月の順位・1 人 16,000 円分と合計は eSIM の売上の見込みの 2% の上限）、表 `noah_forecast_prizes`・`noah_egg_ticket_grants`（migration 0087）、入口 `/api/noah/point-market?prizes=YYYY-MM`（GET・運営の `prizes.preview`・寄港日だけの `prizes.grant`。ニューロンは計算枠の台帳の発行 `grant`、口は送れない「もらった枠」、たまご券は月と人で 1 回だけ）、詳細の市場の行の下の「今月の順位」の 1 行。設定 `NOAH_FORECAST_PRIZES` は閉じたまま（[PR #349](https://github.com/iceiceice999/rock/pull/349)）。
 - 毎日のパズルの期間を、UTC の暦の月から、寄港日から次の寄港日まで（29 日か 30 日）に替えた。`lib/noah-port-day.ts` に `noahPortPeriod`（期間の番号・始まり・終わり）を足し、`noahPuzzlePeriod` はそれを呼ぶだけにした。表と migration は変えない（本番にパズルの記録はまだ無い）。

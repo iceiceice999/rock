@@ -105,6 +105,16 @@
 .buildUtilities .toolbar { justify-content: center; }
 .buildModel { display: grid; gap: 6px; justify-items: start; margin: 16px 0; }
 .buildModel > span { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
+.buildComposer .composerModel { flex: none; }
+.buildComposer .composerModel .modelTrigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--noah-theme-raised, #f2f2f6);
+}
+.buildComposer .composerModelChoice { margin-inline: 10px; font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
 .buildModel .modelTrigger { justify-content: space-between; gap: 16px; max-width: 100%; text-align: start; }
 .modelPanel {
   width: min(22rem, calc(100vw - 24px));
@@ -130,7 +140,13 @@
 .modelOption small { display: block; }
 .modelPanel .modelOption:disabled { opacity: 1; color: var(--noah-theme-muted, #6b625a); }
 .modelPanel .modelOption:enabled:hover, .modelPanel .modelOption[aria-pressed='true'] { background: var(--noah-theme-raised, #f2f2f6); }
-.modelPanel .modelConnect {
+.modelPanel .modelConfirm { display: grid; gap: 8px; padding: 10px; background: var(--noah-theme-raised, #f2f2f6); border-radius: 8px; }
+.modelPanel .modelHint { display: grid; gap: 6px; padding: 8px 10px; font-size: .8rem; color: var(--noah-theme-muted, #6b625a); }
+.modelPanel .modelBack, .modelPanel .modelConnect {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  justify-content: flex-start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -141,4 +157,26 @@
   color: var(--noah-theme-link, #a44208);
   text-decoration: none;
 }
+.modelPanel .modelBack { border: 0; margin: 0; }
 .modelPanel .modelConnect:hover { text-decoration: underline; }
+
+.modelPanel .modelGroup .modelSearch { box-sizing: border-box; width: 100%; min-height: 44px; border-radius: 10px; background: var(--noah-theme-raised, #f2f2f6); color: inherit; border: 1px solid var(--noah-theme-line, #ddd); padding: 8px; font: inherit; font-size: 16px; }
+.modelFilters { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 5px; }
+.modelPanel .modelFilters button { flex: auto; font-size: .82rem; padding: 4px 7px; min-height: 44px; }
+.modelFilters button[aria-pressed='true'] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
+.modelPanel, .modelTrigger, .composerModelChoice, .mcpResult { overflow-wrap: anywhere; }
+.mcpResult { white-space: pre-wrap; font: inherit; }
+
+.modelPanel .modelConfirm ul { display: grid; gap: 5px; list-style: disc; margin: 0; padding-inline-start: 20px; font-size: .84rem; }
+.modelPanel .modelConfirm label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.modelPanel .modelConfirm input[type=checkbox] { appearance: auto; width: 20px; height: 20px; flex: none; }
+.modelPanel .modelConfirm textarea { width: 100%; min-height: 72px; border: 1px solid var(--noah-theme-line, #ddd); border-radius: 8px; padding: 8px; font-size: 16px; }
+
+.timelineModels { margin: 16px auto; max-width: 960px; padding: 16px; border: 1px solid var(--noah-theme-line, #8886); border-radius: 20px; overflow-wrap: anywhere; }
+.timelineModels header, .timelineModels > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.timelineModels header { justify-content: space-between; font-size: 18px; }
+.timelineModels h2 { font-size: 16px; margin: 16px 0 8px; }
+.timelineModels p { font-size: 14px; margin: 8px 0 12px; }
+.timelineModels > div > div { min-width: 0; }
+.timelineModels button { min-height: 44px; max-width: 100%; border-radius: 22px; border: 1px solid var(--noah-theme-line, #8886); color: inherit; background: transparent; padding: 8px 14px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.timelineModels button:hover, .timelineModels button[aria-expanded=true] { border-color: #ee852d; background: #ee852d18; }
