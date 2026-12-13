@@ -30,9 +30,9 @@ const buildModelNames: Record<EveBuildModel, string> = {
 };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-function BuildModelPicker({ id, selected, localModels, cloudReady, disabled, onChange }: {
+function BuildModelPicker({ id, selected, localModels, cloudReady, disabled, onChange, compact = false }: {
   id: string; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; cloudReady: boolean; disabled: boolean;
-  onChange: (model?: EveBuildModel) => void;
+  onChange: (model?: EveBuildModel) => void; compact?: boolean;
 }) {
   const { t } = useNoahLocale();
   const panel = useRef<HTMLDivElement>(null);
@@ -51,12 +51,13 @@ function BuildModelPicker({ id, selected, localModels, cloudReady, disabled, onC
       {selected === model && <Check size={17} aria-hidden="true" />}
     </button>;
   }
-  return <div className={styles.buildModel}>
-    <span id={menuId + '-label'}>{t('ビルド用LLM')}</span>
+  return <div className={compact ? styles.composerModel : styles.buildModel}>
+    <span className={compact ? styles.srOnly : undefined} id={menuId + '-label'}>{t('ビルド用LLM')}</span>
     <button ref={trigger} type="button" id={menuId + '-trigger'} className={styles.modelTrigger}
       aria-labelledby={menuId + '-label ' + menuId + '-choice'} popoverTarget={menuId} disabled={disabled}>
-      <span id={menuId + '-choice'}>{selected ? buildModelNames[selected] : automatic}</span>
-      <ChevronDown size={17} aria-hidden="true" />
+      {compact && <Plus size={20} aria-hidden="true" />}
+      <span className={compact ? styles.srOnly : undefined} id={menuId + '-choice'}>{selected ? buildModelNames[selected] : automatic}</span>
+      {!compact && <ChevronDown size={17} aria-hidden="true" />}
     </button>
     <div ref={panel} id={menuId} popover="auto" className={styles.modelPanel}>
       {option(undefined, true, t('例題に通った最小のモデルを使う'))}
@@ -96,6 +97,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const voiceGeneration = useRef(0);
   const question = useRef<HTMLTextAreaElement>(null);
   const [buildModels, setBuildModels] = useState<Record<string, EveBuildModel | undefined>>({});
+  const [conversationModels, setConversationModels] = useState<Record<string, EveBuildModel | undefined>>({});
+  const conversationModel = chat ? conversationModels[chat.id] : undefined;
+  const modelForDesign = (id: string) => Object.hasOwn(buildModels, id) ? buildModels[id] : conversationModel;
   const [localInventory, setLocalInventory] = useState<{ owner: string; models: EveLocalBuildModel[] }>();
   const ownerScope = chat?.owner;
   const localModels = localInventory?.owner === ownerScope ? localInventory?.models ?? [] : [];
@@ -325,7 +329,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     sending.current = true; setBusy(true); setBuildingId(designId); setError('');
     try {
       const headers = { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner };
-      const buildModel = buildModels[designId];
+      const buildModel = modelForDesign(designId);
       const id = await evePersonalBuildId(designId, buildModel);
       const localModel = isEveLocalBuildModel(buildModel) ? buildModel : undefined;
       const local = isDeviceHost();
@@ -463,7 +467,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
-          <BuildModelPicker id={message.id} selected={buildModels[message.id]} localModels={localModels} cloudReady={ready}
+          <BuildModelPicker id={message.id} selected={modelForDesign(message.id)} localModels={localModels} cloudReady={ready}
             disabled={busy || !!storageError} onChange={model => setBuildModels(current => ({ ...current, [message.id]: model }))} />
           <button type="button" className={styles.primary} disabled={busy || !!storageError}
             onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
@@ -487,6 +491,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <form className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
       <label className={buildLanding ? styles.srOnly : undefined} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
+        {buildLanding && chat && <BuildModelPicker id={`composer-${chat.id}`} selected={conversationModel}
+          localModels={localModels} cloudReady={ready} disabled={busy || !!storageError} compact
+          onChange={model => setConversationModels(previous => ({ ...previous, [chat.id]: model }))} />}
         <textarea ref={question} id="eve-question" rows={buildLanding ? 1 : 3} maxLength={3000} value={draft} disabled={busy || (buildLanding && voiceState !== 'idle')}
           onKeyDown={event => {
             if (!buildLanding || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -500,6 +507,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button>
         </>}
       </div>
+      {buildLanding && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {buildModelNames[conversationModel]}</output>}
       {buildLanding && voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
       {!buildLanding && <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>}
       {buildLanding && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>

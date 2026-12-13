@@ -105,6 +105,16 @@
 .buildUtilities .toolbar { justify-content: center; }
 .buildModel { display: grid; gap: 6px; justify-items: start; margin: 16px 0; }
 .buildModel > span { font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
+.buildComposer .composerModel { flex: none; }
+.buildComposer .composerModel .modelTrigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--noah-theme-raised, #f2f2f6);
+}
+.buildComposer .composerModelChoice { margin-inline: 10px; font-size: .85rem; color: var(--noah-theme-muted, #6b625a); }
 .buildModel .modelTrigger { justify-content: space-between; gap: 16px; max-width: 100%; text-align: start; }
 .modelPanel {
   width: min(22rem, calc(100vw - 24px));
