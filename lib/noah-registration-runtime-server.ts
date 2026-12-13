@@ -9,13 +9,13 @@ import { createNoahRegisteredMcpFetch } from './noah-registered-mcp';
 import { createNoahBrowserRegistration } from './noah-browser-registration';
 import { parseRegistrationProviders } from './noah-registration';
 import { createNoahIdentityHandovers } from './noah-identity-seal-store';
-import { noahIdentitySealEnabled } from './noah-identity-seal-server';
+import { noahIdentitySealEnabled, noahIdentitySealStore } from './noah-identity-seal-server';
 export function noahRegistrationRuntime(){
   const config=env as unknown as {BUCKET?:R2Bucket;DB?:D1Database;NOAH_PROFILE_KEYS?:string;NOAH_REGISTRATION_NATIVE?:string;NOAH_REGISTRATION_PROVIDERS?:string;NOAH_REGISTRATION_BROWSER_URL?:string;NOAH_REGISTRATION_BROWSER_KEY?:string};
   const store=createNoahExternalAccountStore(config.BUCKET,profileKeys(config.NOAH_PROFILE_KEYS));
   const enabled=config.NOAH_REGISTRATION_NATIVE==='agentboard'&&store.available;
   const configured=parseRegistrationProviders(config.NOAH_REGISTRATION_PROVIDERS);
-  const browser=createNoahBrowserRegistration({url:config.NOAH_REGISTRATION_BROWSER_URL,key:config.NOAH_REGISTRATION_BROWSER_KEY,providers:configured,store,authenticate:requestUser,handovers:noahIdentitySealEnabled()?createNoahIdentityHandovers(config.DB):undefined});
+  const browser=createNoahBrowserRegistration({url:config.NOAH_REGISTRATION_BROWSER_URL,key:config.NOAH_REGISTRATION_BROWSER_KEY,providers:configured,store,authenticate:requestUser,handovers:noahIdentitySealEnabled()?createNoahIdentityHandovers(config.DB):undefined,seals:noahIdentitySealEnabled()?noahIdentitySealStore():undefined});
   const native=enabled?createNoahNativeRegistration({store,authenticate:requestUser,recoverUnsentLegacy:true,observe:event=>console.info('noah_registration_native',event)}):undefined;
   const accountStates=createRegistrationAccountStates({store,authenticate:requestUser});
   return {accountStates,providers:[...(enabled?[AGENTBOARD_PROVIDER]:[]),...configured.filter(p=>p.execution==='browser'&&browser.available&&p.executorUrl===config.NOAH_REGISTRATION_BROWSER_URL)],executor:async(request:Request,provider:import('./noah-registration').ConfiguredRegistration)=>(await browser.executor(request,provider))??(await native?.(request,provider)),

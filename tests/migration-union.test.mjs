@@ -628,10 +628,10 @@ await test('fresh and current production D1 databases converge without losing re
       // The Akira ledger, title and forecast-league migration only adds schema. Its triggers
       // guard its own rows: the trigger body may only refuse a write (RAISE) and never changes data.
       const created = [...sql.matchAll(/CREATE (?:UNIQUE )?(?:TABLE|INDEX|TRIGGER)( IF NOT EXISTS)? [a-z0-9_]+/g)];
-      assert.equal(created.length, { '0081_noah_point_market.sql': 8, '0082_noah_characters.sql': 9, '0086_noah_supports.sql': 3, '0087_noah_forecast_prizes.sql': 6, '0088_noah_cabins.sql': 8, '0089_noah_identity_seals.sql': 11 }[name] ?? 55);
+      assert.equal(created.length, { '0081_noah_point_market.sql': 8, '0082_noah_characters.sql': 9, '0086_noah_supports.sql': 3, '0087_noah_forecast_prizes.sql': 6, '0088_noah_cabins.sql': 8, '0089_noah_identity_seals.sql': 13 }[name] ?? 55);
       for (const match of created) assert.equal(match[1], ' IF NOT EXISTS', match[0]);
       const bodies = [...sql.matchAll(/\bBEGIN\b([\s\S]*?)\bEND;/g)].map(match => match[1].trim());
-      assert.equal(bodies.length, { '0081_noah_point_market.sql': 4, '0082_noah_characters.sql': 2, '0086_noah_supports.sql': 0, '0087_noah_forecast_prizes.sql': 4, '0088_noah_cabins.sql': 2, '0089_noah_identity_seals.sql': 6 }[name] ?? 11);
+      assert.equal(bodies.length, { '0081_noah_point_market.sql': 4, '0082_noah_characters.sql': 2, '0086_noah_supports.sql': 0, '0087_noah_forecast_prizes.sql': 4, '0088_noah_cabins.sql': 2, '0089_noah_identity_seals.sql': 8 }[name] ?? 11);
       for (const body of bodies) assert.match(body, /^SELECT RAISE\(ABORT, ?'[^']+'\);$/);
       assert.doesNotMatch(
         sql.replace(/^\s*--(?!>).*$/gm, '').replace(/BEFORE (?:INSERT|UPDATE|DELETE) ON [a-z0-9_]+/g, ''),

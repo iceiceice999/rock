@@ -34,9 +34,10 @@ export function createNoahIdentityHandovers(db: SealDb | undefined, now: () => n
       if (!db) return false;
       const result = await db.prepare(`INSERT OR IGNORE INTO noah_identity_handovers(id,owner_id,seal_id,destination,destination_revision,level,fields,mandate_id,state,created_at)
         SELECT ?,?,?,?,?,'document',?,?,'started',?
-        WHERE NOT EXISTS (SELECT 1 FROM noah_identity_handovers WHERE owner_id=? AND destination=? AND seal_id IS ? AND state IN ('started','unknown'))`)
+        WHERE NOT EXISTS (SELECT 1 FROM noah_identity_handovers WHERE owner_id=? AND destination=? AND seal_id IS ? AND state IN ('started','unknown'))
+          AND NOT EXISTS (SELECT 1 FROM noah_identity_handovers WHERE id=?)`)
         .bind(input.id, input.ownerId, input.sealId, input.destination, input.revision, JSON.stringify(input.fields), input.mandateId ?? null, now(),
-          input.ownerId, input.destination, input.sealId).run();
+          input.ownerId, input.destination, input.sealId, input.id).run();
       return result.meta.changes === 1;
     },
     /** started の行を、sent・failed・unknown のどれかにする。started 以外は変えない（trigger も止める）。 */
@@ -45,6 +46,12 @@ export function createNoahIdentityHandovers(db: SealDb | undefined, now: () => n
       const result = await db.prepare("UPDATE noah_identity_handovers SET state=?, settled_at=? WHERE id=? AND owner_id=? AND state='started'")
         .bind(state, now(), id, ownerId).run();
       return result.meta.changes === 1;
+    },
+    /** 1 つの仕事の渡した記録（本人のものだけ）。値は入っていない。 */
+    async get(id: string, ownerId: string): Promise<{ sealId: string | null; state: string } | null> {
+      if (!db) return null;
+      const row = await db.prepare('SELECT seal_id, state FROM noah_identity_handovers WHERE id=? AND owner_id=?').bind(id, ownerId).first<{ seal_id: string | null; state: string }>();
+      return row ? { sealId: row.seal_id, state: row.state } : null;
     },
     async recent(ownerId: string, limit = 20): Promise<NoahHandoverSummary[]> {
       if (!db) return [];
@@ -107,9 +114,15 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
     if (sealed.expiresOn < today(now())) fail('有効期限が過ぎた書類は預かれません。');
     if (await liveRow(owner, sealed.sealId)) fail('同じ書類は、もう預かっています。', 409);
     const { pending, etag } = await readPending(owner);
-    const fresh = pending.items.filter(item => now() - item.at < NOAH_SEAL_PENDING_MS);
-    for (const item of pending.items) if (!fresh.includes(item)) await removeObjects(owner, item.sealId);
+    // 仮の印の掃除。表に生きている行がある封（commit は済んだが、仮の印から外し損ねた物）は、消さずに仮の印から外すだけ。
+    const fresh: Pending['items'] = [];
+    for (const item of pending.items) {
+      if (await liveRow(owner, item.sealId)) continue;
+      if (now() - item.at < NOAH_SEAL_PENDING_MS) fresh.push(item);
+      else await removeObjects(owner, item.sealId);
+    }
     if (fresh.some(item => item.sealId === sealed.sealId)) fail('同じ書類を、もう受け付けています。', 409);
+    // 表と仮の印の両方に在る封は、上で仮の印から外したので、二重には数えない。
     if ((await list(owner)).length + fresh.length >= NOAH_SEAL_LIMIT) fail(`本人確認の書類は ${NOAH_SEAL_LIMIT} 件まで預かれます。古い物を消してから入れてください。`, 409);
     // 先に仮の印を書く（CAS）。同時の begin は、どちらか 1 つだけが通る。
     await writePending(owner, { items: [...fresh, { sealId: sealed.sealId, at: now() }] }, etag);
@@ -134,6 +147,10 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
     const sealId = sealIdOf(sealIdValue);
     const existing = await liveRow(owner, sealId);
     if (existing) return existing.deleted_at === null ? undefined : fail('この書類は消しました。', 409);
+    // 同じ id を、ほかの本人が先に使っている時は、成功を返さない。
+    const owned = async () => (await need().db.prepare('SELECT owner_id FROM noah_identity_seals WHERE id=?').bind(sealId).first<{ owner_id: string }>())?.owner_id;
+    const holder = await owned();
+    if (holder !== undefined && holder !== owner) fail('書類を選び直してください。', 409);
     if (!await pendingOf(owner, sealId)) fail('受け付けの期限が過ぎました。もう一度入れてください。', 409);
     const envelope = await envelopeOf(owner, sealId);
     for (const spec of envelope.parts) {
@@ -141,14 +158,22 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
       if (!item || item.size !== spec.bytes) fail('まだ届いていない部品があります。', 409);
     }
     try {
-      await need().db.prepare('INSERT OR IGNORE INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES (?,?,?,?,?,?,?,?)')
+      await need().db.prepare('INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES (?,?,?,?,?,?,?,?)')
         .bind(sealId, owner, envelope.kid, envelope.kind, envelope.country, sealTotalBytes(envelope), envelope.expiresOn, now()).run();
     } catch {
-      // trigger（1 人 2 件まで）か、同じ commit の同時の 2 回目。行が在れば成功と同じに扱う。
-      if (!await liveRow(owner, sealId)) fail(`本人確認の書類は ${NOAH_SEAL_LIMIT} 件まで預かれます。`, 409);
+      // trigger（1 人 2 件まで・同じ id）か、同じ commit の同時の 2 回目。自分の生きた行が在れば成功と同じに扱う。
+      const row = await liveRow(owner, sealId);
+      if (!row || row.deleted_at !== null) fail(`本人確認の書類は ${NOAH_SEAL_LIMIT} 件まで預かれます。`, 409);
     }
-    const { pending, etag } = await readPending(owner);
-    await writePending(owner, { items: pending.items.filter(item => item.sealId !== sealId) }, etag).catch(() => { /* 仮の印は、期限で消える */ });
+    if (await owned() !== owner) fail('書類を選び直してください。', 409);
+    // 仮の印から外す。ぶつかったら 1 回だけやり直す。それでもだめでも、掃除が表の行を見て外すので、壊れない。
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const { pending, etag } = await readPending(owner);
+        await writePending(owner, { items: pending.items.filter(item => item.sealId !== sealId) }, etag);
+        break;
+      } catch { /* 次の 1 回か、次の begin の掃除 */ }
+    }
   }
   /** R2 の物を消し、表に deleted_at を付ける。 */
   async function remove(owner: string, sealIdValue: unknown) {

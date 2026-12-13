@@ -185,11 +185,11 @@ void test('the screen server never reads the opening key or calls unsealIdentity
   assert.deepEqual(offenders, []);
   const sealed = readFileSync(new URL('lib/noah-identity-seal.ts', root), 'utf8');
   assert.doesNotMatch(sealed, /^import /m, 'the seal format imports nothing, so it adds no server key reader');
-  // 封をした物を読む所（sealedFor）は、登録への渡し方だけ。入口（app/api）からは呼ばない。
+  // 封をした物を読む所（sealedFor）は、登録への渡し方（依頼の時と、本人が「続ける」を押した時）だけ。入口（app/api）からは呼ばない。
   const readers = [];
   const scan = (dir) => { for (const name of readdirSync(dir)) { const path = join(dir, name); if (statSync(path).isDirectory()) scan(path); else if (/\.(?:ts|tsx)$/.test(name) && /sealedFor\(/.test(readFileSync(path, 'utf8'))) readers.push(path.slice(new URL('.', root).pathname.length)); } };
   for (const dir of ['lib', 'app', 'components']) scan(new URL(dir, root).pathname);
-  assert.deepEqual(readers.sort((x, y) => x.localeCompare(y)), ['lib/noah-identity-seal-store.ts', 'lib/noah-registration-profile.ts']);
+  assert.deepEqual(readers.sort((x, y) => x.localeCompare(y)), ['lib/noah-browser-registration.ts', 'lib/noah-identity-seal-store.ts', 'lib/noah-registration-profile.ts']);
 });
 
 void test('deposit stores only sealed objects; no plaintext number or image in any input, stored object, row or reply; no read-back path', async (t) => {
@@ -316,12 +316,16 @@ async function browserFixture(t, provider) {
   const fetcher = async (url, init) => {
     assert.equal(String(url), endpoint);
     assert.equal(await authenticate(key, new Request(endpoint, { method: 'POST', headers: init.headers }), init.body), true);
-    const body = JSON.parse(init.body); bodies.push(body);
+    const body = JSON.parse(init.body); bodies.push({ ...body, headers: { ...init.headers } });
+    assert.equal(init.headers['Content-Length'], String(new TextEncoder().encode(init.body).length));
+    assert.equal(init.headers['X-Noah-Sealed'] === '1', body.sealed !== undefined, 'the sealed header goes with a seal, and only then');
     if (mode === 'lost') throw Error('lost response');
-    return Response.json({ id: body.id, state: 'needs_user', sequence: 0, ...(body.sealed ? { seal: mode, requiresReview: mode !== 'filled' } : {}) });
+    if (mode === 'busy') return Response.json({ state: 'rejected', reason: 'busy' }, { status: 429 });
+    if (mode === 'down') return new Response('unavailable', { status: 503 });
+    return Response.json({ id: body.id, state: body.sealed && mode !== 'pending' ? (mode === 'filled' ? 'completed' : 'failed') : 'needs_user', sequence: 0, ...(body.sealed ? { seal: mode } : {}) });
   };
   const handovers = createNoahIdentityHandovers(f.data.db);
-  const runtime = createNoahBrowserRegistration({ url: endpoint, key, store: createNoahExternalAccountStore(bucket, { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } }), providers: [provider], authenticate: async r => r.headers.get('x-user'), fetcher, handovers });
+  const runtime = createNoahBrowserRegistration({ url: endpoint, key, store: createNoahExternalAccountStore(bucket, { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } }), providers: [provider], authenticate: async r => r.headers.get('x-user'), fetcher, handovers, seals: f.store });
   const request = async (user = 'alice') => new Request('https://avoado.si/api/noah/registration', { method: 'POST', headers: { 'x-user': user, 'X-Rock-Owner-Scope': await ownerScopeFor(user) } });
   const sealedFor = async (user = 'alice') => { const found = await f.store.sealedFor(user, done.sealId); return { ownerId: user, ownerScope: await ownerScopeFor(user), envelope: found.envelope, parts: found.parts, fields: ['passport', 'document'] }; };
   return { ...f, done, bodies, runtime, request, sealedFor, setMode: (value) => { mode = value; } };
@@ -331,7 +335,8 @@ void test('the sealed document goes only to a browser registration with a fresh 
   const f = await browserFixture(t, browserProvider());
   const execute = await f.runtime.executor(await f.request(), browserProvider());
   const id = randomUUID();
-  assert.equal(await execute(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()), 'needs_user');
+  // 送れた後に鍵を確かめられない時、Noah は「完了」と言わずに「結果不明」と扱う（今までの決まり）。
+  assert.equal(await execute(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()), 'unknown');
   assert.equal(f.bodies.length, 1); assert.ok(f.bodies[0].sealed);
   assert.equal(f.bodies[0].sealed.envelope.sealId, f.done.sealId);
   assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(`${NUMBER}|${MARKER}`));
@@ -377,4 +382,97 @@ void test('the screen words exist in six languages and never claim that nobody, 
   assert.doesNotMatch(words, /だれも読め|誰も読め|運営も読め|ゼロ知識|zero[- ]knowledge|no one can read|nobody can read/i);
   assert.ok(Object.hasOwn(NOAH_IDENTITY_SEAL_MESSAGES, 'マイナンバー（個人番号）が写った画像は入れないでください（マイナンバーカードの裏面・通知カード・個人番号入りの住民票）。法律で、預かれません。'));
   assert.doesNotMatch(readFileSync(new URL('lib/noah-identity-seal.ts', root), 'utf8'), /my_?number/i, 'no My Number Card in the kinds');
+});
+
+void test('(h) a refusal before any work marks the record failed (the seal may be asked for again); an unmarked error stays unknown', async (t) => {
+  for (const [mode, expected] of [['busy', 'failed'], ['down', 'unknown']]) {
+    const f = await browserFixture(t, browserProvider());
+    f.setMode(mode);
+    const id = randomUUID();
+    await assert.rejects(async () => (await f.runtime.executor(await f.request(), browserProvider()))(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()));
+    assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, expected, mode);
+  }
+  const f = await browserFixture(t, browserProvider());
+  f.setMode('busy');
+  await assert.rejects(async () => (await f.runtime.executor(await f.request(), browserProvider()))(randomUUID(), { email: 'a@provider.test' }, undefined, await f.sealedFor()));
+  f.setMode('filled');
+  const again = randomUUID();
+  // 別の登録先の口座に移っていないので、同じ登録先の新しい仕事は、口座の側で止まる。記録の側は、次の依頼を止めない（started・unknown が無い）。
+  assert.equal(await createNoahIdentityHandovers(f.data.db).start({ id: again, ownerId: 'alice', sealId: f.done.sealId, destination: 'example', revision: 1, fields: ['passport'] }), true);
+});
+
+void test('a pending seal stays started; only the owner pressing continue sends it again, sealed, and settles the record', async (t) => {
+  const f = await browserFixture(t, browserProvider());
+  f.setMode('pending');
+  const id = randomUUID();
+  assert.equal(await (await f.runtime.executor(await f.request(), browserProvider()))(id, { email: 'a@provider.test' }, undefined, await f.sealedFor()), 'needs_user');
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'started');
+  const control = async (body) => f.runtime.control(new Request(`https://avoado.si/api/noah/registration/browser?job=${id}&provider=example`, { method: body ? 'POST' : 'GET', headers: { 'x-user': 'alice', origin: 'https://avoado.si', 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor('alice') }, ...(body ? { body: JSON.stringify(body) } : {}) }));
+  await control();
+  assert.equal(f.bodies.at(-1).sealed, undefined, 'looking at the screen never sends the seal');
+  f.setMode('after_submit');
+  const reply = await (await control({ action: 'resume' })).json();
+  assert.ok(f.bodies.at(-1).sealed, 'continue sends the seal again, still sealed');
+  assert.deepEqual(f.bodies.at(-1).sealFields, [{ key: 'passport', seal: 'number' }, { key: 'document', seal: 'file1' }]);
+  assert.doesNotMatch(JSON.stringify(f.bodies), new RegExp(`${NUMBER}|${MARKER}`));
+  assert.equal(reply.reason, 'after_submit');
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'unknown');
+  const count = f.bodies.filter(b => b.sealed).length;
+  await control({ action: 'resume' });
+  assert.equal(f.bodies.filter(b => b.sealed).length, count, 'after an unknown result the seal is never sent again');
+});
+
+void test('(g) size limits: a part over the encrypted size and any other action over 8 KiB are refused with 413', async (t) => {
+  const f = await fixture(t);
+  const big = 'A'.repeat(Math.ceil((5 * 1024 * 1024 + 16) / 3) * 4 + 1024);
+  assert.equal((await f.call('alice', 'POST', { action: 'part', sealId: randomUUID(), name: 'file1', data: big })).status, 413);
+  assert.equal((await f.call('alice', 'POST', { action: 'commit', sealId: `${randomUUID()}${' '.repeat(9000)}` })).status, 413);
+  assert.equal(f.bucket.records.size, 0);
+});
+
+void test('(i) cleanup never deletes a committed seal whose pending mark was left behind, and does not count it twice', async (t) => {
+  let clock = Date.now();
+  const f = await fixture(t, { now: () => clock });
+  const first = await f.deposit();
+  // commit は済んだが、仮の印から外し損ねた（別のタブとぶつかった）形を作る。
+  const pendingKey = [...f.bucket.records.keys()].find(k => k.endsWith('/pending.json'));
+  await f.bucket.put(pendingKey, JSON.stringify({ items: [{ sealId: first.sealId, at: clock }] }));
+  // 1 時間の中: 二重に数えないので、2 件目を入れられる。
+  assert.equal((await f.deposit('alice', { kind: 'drivers_license', number: '123456789012' })).status, 200);
+  await f.call('alice', 'POST', { action: 'delete', sealId: (await f.call('alice', 'GET')).body.seals.find(seal => seal.id !== first.sealId).id });
+  await f.bucket.put(pendingKey, JSON.stringify({ items: [{ sealId: first.sealId, at: clock }] }));
+  clock += NOAH_SEAL_PENDING_MS + 1;
+  assert.equal((await f.deposit('alice', { kind: 'drivers_license', number: '123456789012' })).status, 200);
+  assert.ok([...f.bucket.records.keys()].some(k => k.endsWith(`${first.sealId}/envelope.json`)), 'the committed seal is kept');
+  assert.ok(await f.store.sealedFor('alice', first.sealId), 'and still usable');
+});
+
+void test('(j) REPLACE cannot rewrite the append-only records or revive a deleted seal; (k) commit never succeeds on an id held by someone else', async (t) => {
+  const { sql, db } = database(t);
+  const handovers = createNoahIdentityHandovers(db, () => 1000);
+  await handovers.start({ id: 'h1', ownerId: 'alice', sealId: 's1', destination: 'example', revision: 1, fields: ['passport'] });
+  await handovers.settle('h1', 'alice', 'unknown');
+  let passed = 0;
+  for (const statement of [
+    "INSERT OR REPLACE INTO noah_identity_handovers(id,owner_id,seal_id,destination,destination_revision,level,fields,state,created_at) VALUES ('h1','alice','s1','example',1,'document','[]','started',2)",
+    "REPLACE INTO noah_identity_handovers(id,owner_id,seal_id,destination,destination_revision,level,fields,state,created_at) VALUES ('h1','alice','s1','example',1,'document','[]','started',2)",
+  ]) { try { sql.prepare(statement).run(); passed += 1; } catch { /* refused */ } }
+  sql.prepare("INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES ('s9','alice','k1','passport','JP',10,'2031-01-01',1)").run();
+  sql.prepare("UPDATE noah_identity_seals SET deleted_at=5 WHERE id='s9'").run();
+  for (const statement of ["REPLACE INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES ('s9','alice','k1','passport','JP',10,'2031-01-01',1)", "INSERT OR REPLACE INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES ('s9','bob','k1','passport','JP',10,'2031-01-01',1)"]) {
+    try { sql.prepare(statement).run(); passed += 1; } catch { /* refused */ }
+  }
+  assert.equal(passed, 0);
+  assert.equal(sql.prepare("SELECT state FROM noah_identity_handovers WHERE id='h1'").get().state, 'unknown');
+  assert.equal(sql.prepare("SELECT deleted_at FROM noah_identity_seals WHERE id='s9'").get().deleted_at, 5);
+  assert.equal(await handovers.start({ id: 'h1', ownerId: 'alice', sealId: 's2', destination: 'other', revision: 1, fields: [] }), false, 'a taken id is not reused');
+  // (k)
+  const f = await fixture(t);
+  const bob = await f.call('bob', 'GET');
+  const { envelope, blobs } = await sealIdentity(bob.body.keys[0], { ownerScope: bob.body.ownerScope, sealId: randomUUID(), kind: 'passport', country: 'JP', number: NUMBER, expiresOn: '2031-01-01', files: [png()], createdAt: Date.now() });
+  assert.equal((await f.call('bob', 'POST', { action: 'begin', envelope, consentVersion: NOAH_SEAL_CONSENT_VERSION })).status, 200);
+  for (const part of envelope.parts) await f.call('bob', 'POST', { action: 'part', sealId: envelope.sealId, name: part.name, data: sealBase64(blobs[part.name]) });
+  f.data.sql.prepare("INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES (?,'mallory','k1','passport','JP',10,'2031-01-01',1)").run(envelope.sealId);
+  assert.equal((await f.call('bob', 'POST', { action: 'commit', sealId: envelope.sealId })).status, 409);
+  assert.deepEqual((await f.call('bob', 'GET')).body.seals, []);
 });

@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS noah_identity_seals (
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_identity_seals_owner ON noah_identity_seals(owner_id, deleted_at);
 --> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_identity_seals_new_id BEFORE INSERT ON noah_identity_seals
+WHEN EXISTS (SELECT 1 FROM noah_identity_seals WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT,'identity seal id is taken'); END;
+--> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_identity_seals_limit BEFORE INSERT ON noah_identity_seals
 WHEN (SELECT COUNT(*) FROM noah_identity_seals WHERE owner_id = NEW.owner_id AND deleted_at IS NULL) >= 2
 BEGIN SELECT RAISE(ABORT,'identity seal limit'); END;
@@ -43,6 +47,10 @@ CREATE TABLE IF NOT EXISTS noah_identity_handovers (
 CREATE INDEX IF NOT EXISTS noah_identity_handovers_owner ON noah_identity_handovers(owner_id, created_at);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_identity_handovers_seal ON noah_identity_handovers(owner_id, destination, seal_id);
+--> statement-breakpoint
+CREATE TRIGGER IF NOT EXISTS noah_identity_handovers_new_id BEFORE INSERT ON noah_identity_handovers
+WHEN EXISTS (SELECT 1 FROM noah_identity_handovers WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT,'immutable identity handover'); END;
 --> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_identity_handovers_begin BEFORE INSERT ON noah_identity_handovers
 WHEN NEW.state <> 'started'

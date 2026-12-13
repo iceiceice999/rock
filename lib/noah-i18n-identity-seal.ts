@@ -35,4 +35,5 @@ export const NOAH_IDENTITY_SEAL_MESSAGES = {
   '有効期限が過ぎた書類は預かれません。': ['We cannot hold an expired document.', '无法保管已过期的文件。', '유효기한이 지난 서류는 맡을 수 없습니다.', 'No podemos guardar un documento vencido.', 'لا يمكننا الاحتفاظ بوثيقة منتهية الصلاحية.'],
   '書類の画像を 1〜2 枚選んでください。': ['Choose one or two images of the document.', '请选择 1 到 2 张文件图片。', '서류 이미지를 1~2장 골라 주세요.', 'Elige una o dos imágenes del documento.', 'اختر صورة أو صورتين للوثيقة.'],
   '5MB 以内の PNG・JPEG・PDF を選んでください。': ['Choose a PNG, JPEG or PDF of 5 MB or less.', '请选择 5MB 以内的 PNG、JPEG 或 PDF。', '5MB 이내의 PNG·JPEG·PDF를 골라 주세요.', 'Elige un PNG, JPEG o PDF de 5 MB o menos.', 'اختر ملف PNG أو JPEG أو PDF بحجم 5 ميغابايت أو أقل.'],
+  '登録先のサイトで、自分で続きをしてください。': ['Please continue on the registration site yourself.', '请在注册网站上自行继续。', '등록할 사이트에서 직접 이어서 진행해 주세요.', 'Continúa tú mismo en el sitio de registro.', 'يرجى المتابعة بنفسك على موقع التسجيل.'],
 } as const;

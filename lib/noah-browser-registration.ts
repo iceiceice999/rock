@@ -5,13 +5,19 @@ import type { NoahExternalAccountStore } from './noah-external-account-store.ts'
 import type { ConfiguredRegistration,RegistrationExecutor } from './noah-registration.ts';
 import type { RegistrationState } from './noah-registration-contract.ts';
 import { boundedJson,signature,validInput } from '../services/noah-registration-browser/protocol.mjs';
-import type { NoahIdentityHandovers, NoahHandoverState } from './noah-identity-seal-store.ts';
+import type { NoahIdentityHandovers, NoahHandoverState, NoahIdentitySealStore } from './noah-identity-seal-store.ts';
 import { sealDeliverable, type SealedRegistration } from './noah-registration-profile.ts';
 
-type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:'filled'|'cleared'|'rejected'};
-type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch;handovers?:NoahIdentityHandovers;now?:()=>number};
-/** Worker の返事から、渡した記録の終わりの状態を決める。分からない時は unknown（送り直さない）。 */
-const handoverState=(reply:BrowserReply):NoahHandoverState=>reply.seal==='filled'&&!reply.requiresReview?'sent':reply.seal==='cleared'||reply.seal==='rejected'?'failed':'unknown';
+type SealOutcome='filled'|'after_submit'|'pending'|'withheld'|'cleared'|'rejected'|'host';
+type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:SealOutcome;reason?:string};
+type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch;handovers?:NoahIdentityHandovers;seals?:Pick<NoahIdentitySealStore,'sealedFor'>;now?:()=>number};
+/** Worker が仕事を受ける前に断った（混雑・根拠・ホスト・大きさなど）。封は開いていないので、渡した記録は failed にしてよい。 */
+export class NoahBrowserRejected extends NoahAgentError { readonly reason:string; constructor(message:string,status:number,reason:string){super(message,status);this.reason=reason;} }
+/**
+ * Worker の返事から、渡した記録の終わりの状態を決める。pending は、まだ終わっていない（started のまま）。
+ * 送信ボタンを押した後にページが移らなかった・返事に印が無い時は unknown（送り直さない）。
+ */
+export const handoverState=(reply:BrowserReply):NoahHandoverState|null=>reply.seal==='pending'?null:reply.seal==='filled'?'sent':reply.seal==='withheld'||reply.seal==='cleared'||reply.seal==='rejected'||reply.seal==='host'?'failed':'unknown';
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 export function createNoahBrowserRegistration(deps:Dependencies){
   const fetcher=deps.fetcher??fetch;
@@ -23,9 +29,18 @@ export function createNoahBrowserRegistration(deps:Dependencies){
     if(request.method==='POST'&&request.headers.get(OWNER_SCOPE_HEADER)!==await ownerScopeFor(user))throw new NoahAgentError('アカウントが変わりました。画面を開き直してください。',409);return user;}
   async function call(user:string,provider:ConfiguredRegistration,id:string,action:string,extra:Record<string,unknown>={}):Promise<BrowserReply>{
     if(!available||!matches(provider))throw new NoahAgentError('登録の実行環境は準備中です。',503);
-    const body=JSON.stringify({id,owner:await sha256Hex(user),providerId:provider.id,action,...extra}),time=String(Date.now());
-    const response=await fetcher(endpoint!,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json','X-Noah-Time':time,'X-Noah-Signature':await signature(deps.key!,time,body)},body});
-    if(!response.ok){await response.body?.cancel();throw new NoahAgentError(response.status===429?'登録用ブラウザが混み合っています。時間をおいて確認してください。':'登録の状態を確認できません。同じ仕事を開き直してください。',response.status===429?429:503);}
+    const sealed=extra.sealed!==undefined;
+    // 封つきの要求は、Worker が根拠・版・封の欄を自分で照らすので、版と封の欄の名前（値は無い）も送る。
+    const body=JSON.stringify({id,owner:await sha256Hex(user),providerId:provider.id,action,...extra,...(sealed?{revision:provider.revision,sealFields:provider.fields.filter(f=>f.seal).map(f=>({key:f.key,seal:f.seal}))}:{})}),time=String(Date.now());
+    const headers:Record<string,string>={'Content-Type':'application/json','Content-Length':String(new TextEncoder().encode(body).length),'X-Noah-Time':time,'X-Noah-Signature':await signature(deps.key!,time,body)};
+    if(sealed)headers['X-Noah-Sealed']='1';
+    const response=await fetcher(endpoint!,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(sealed?60000:20000),headers,body});
+    if(!response.ok){
+      const message=response.status===429?'登録用ブラウザが混み合っています。時間をおいて確認してください。':'登録の状態を確認できません。同じ仕事を開き直してください。';
+      const refused=await boundedJson(response,1024).catch(()=>null) as {state?:unknown;reason?:unknown}|null;
+      if(refused?.state==='rejected'&&typeof refused.reason==='string'&&/^[a-z_]{1,20}$/.test(refused.reason))throw new NoahBrowserRejected(message,response.status===429?429:503,refused.reason);
+      throw new NoahAgentError(message,response.status===429?429:503);
+    }
     const reply=await boundedJson(response,1_048_576) as BrowserReply;
     if(reply.id!==id||!['running','needs_user','completed','failed','unknown'].includes(reply.state))throw new NoahAgentError('登録の応答を確認できません。',503);
     return reply;
@@ -57,8 +72,8 @@ export function createNoahBrowserRegistration(deps:Dependencies){
           handover=await deps.handovers.start({id,ownerId:user,sealId:sealed.envelope.sealId,destination:provider.id,revision:provider.revision,fields:sealed.fields});
         let reply:BrowserReply;
         try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts}}:{})});}
-        catch(e){if(handover)await deps.handovers!.settle(id,user,'unknown').catch(()=>{});throw e;}
-        if(handover)await deps.handovers!.settle(id,user,handoverState(reply));
+        catch(e){if(handover)await deps.handovers!.settle(id,user,e instanceof NoahBrowserRejected?'failed':'unknown').catch(()=>{});throw e;}
+        if(handover){const state=handoverState(reply);if(state)await deps.handovers!.settle(id,user,state);}
         return finish(user,provider,id,reply);
       }
       if(slot.account?.job!==id||slot.account.configurationDigest!==await digest(provider))return 'unknown';
@@ -81,10 +96,20 @@ export function createNoahBrowserRegistration(deps:Dependencies){
       if(!data||!['input','resume','cancel'].includes(data.action??''))return json({error:'操作を確認してください。'},400);
       action=data.action!;if(action==='input'){if(!validInput(data.input))return json({error:'入力を確認してください。'},400);extra={input:data.input};}
     }
-    const reply=await call(user,provider,id,action,extra);
+    // 本人が「続ける」を押した時だけ、まだ終わっていない封の渡しを、封をしたまま、もう 1 回送る（状態の確かめの自動の resume では送らない）。
+    let handover=false;
+    if(action==='resume'&&deps.handovers?.available&&deps.seals&&sealDeliverable(provider,(deps.now??Date.now)())){
+      const row=await deps.handovers.get(id,user);
+      const found=row?.state==='started'&&row.sealId?await deps.seals.sealedFor(user,row.sealId).catch(()=>null):null;
+      if(found){handover=true;extra={sealed:{ownerScope:await ownerScopeFor(user),envelope:found.envelope,parts:found.parts}};}
+    }
+    let reply:BrowserReply;
+    try{reply=await call(user,provider,id,action,extra);}
+    catch(e){if(handover)await deps.handovers!.settle(id,user,e instanceof NoahBrowserRejected?'failed':'unknown').catch(()=>{});throw e;}
+    if(handover){const settled=handoverState(reply);if(settled)await deps.handovers!.settle(id,user,settled);}
     const state=action==='resume'?await finish(user,provider,id,reply):reply.state;
     // Never return the service credential, remote session ID, target URLs, or internal verification reply.
-    return json({id,state,expiresAt:reply.expiresAt,sequence:reply.sequence,requiresReview:Boolean(reply.requiresReview),...(action==='frame'&&reply.image&&reply.image.length<=900_000?{image:reply.image,width:390,height:640}:{})});
+    return json({id,state,expiresAt:reply.expiresAt,sequence:reply.sequence,requiresReview:Boolean(reply.requiresReview),...(reply.reason==='after_submit'||reply.seal==='after_submit'?{reason:'after_submit'}:{}),...(action==='frame'&&reply.image&&reply.image.length<=900_000?{image:reply.image,width:390,height:640}:{})});
   }catch(e){return json({error:e instanceof NoahAgentError?e.message:'登録の画面を確認できません。'},e instanceof NoahAgentError?e.status:503);}}
   function ownerFetch(user:string,url:string):typeof fetch|undefined{
     const provider=deps.providers.find(p=>matches(p)&&p.mcpUrl===url);if(!provider)return undefined;
