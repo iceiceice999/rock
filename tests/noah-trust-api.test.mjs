@@ -237,7 +237,7 @@ void test('合格: 表と知らせに、値そのものが入らない', async (
   const row = w.rows('noah_trust_requests')[0];
   assert.deepEqual(JSON.parse(row.items), ['bankHolder', 'bankNumber']);
   assert.equal(row.target, 'クラウドワークス');
-  assert.deepEqual(w.pushes, [{ owner: OWNER, source: `noah-trust:${row.id}` }], 'push の source は行の id だけ');
+  assert.deepEqual(w.pushes, [{ owner: OWNER, source: `noah-trust:${String(row.id)}` }], 'push の source は行の id だけ');
 });
 
 void test('知らせ: tell の push は 1 日 20 件まで。次の日に「ほか n 件」を 1 回', async (t) => {
