@@ -35,3 +35,4 @@
 .plot .weight { grid-template-columns: minmax(0,1fr) 78px 55px; }
 
 .plot { scroll-margin-block: 110px; }
+.panel summary { cursor: pointer; min-height: 44px; padding-block: 10px; box-sizing: border-box; }

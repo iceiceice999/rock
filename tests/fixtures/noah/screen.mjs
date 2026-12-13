@@ -71,6 +71,8 @@ import * as noahNeedStore from '../../../lib/noah-need-store.ts';
 import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
 import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
 // 予測市場の詳細の式（task 276。通信も保存もしない）。本物をそのまま渡す。
+import * as marketIndex from '../../../lib/eve-market-index.ts';
+import * as marketConsult from '../../../lib/eve-market-consult.ts';
 import * as values from '../../../lib/eve-market-values.ts';
 import * as analysis from '../../../lib/noah-market-analysis.ts';
 import * as marketView from '../../../lib/noah-market-view.ts';
@@ -293,6 +295,8 @@ export function screen(options = {}) {
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/components/noah-home-mascots') return load('components/noah-home-mascots.tsx');
       if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
+      if (id === '@/lib/eve-market-index') return marketIndex;
+      if (id === '@/lib/eve-market-consult') return marketConsult;
       if (id === '@/lib/eve-market-values') return values;
       if (id === '@/lib/noah-market-analysis') return analysis;
       if (id === '@/lib/noah-market-view') return marketView;

@@ -4444,3 +4444,12 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   firstSale: integer('first_sale').notNull(),
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
+
+export const noahIndices = sqliteTable('noah_indices', {
+  id: text('id').primaryKey().notNull(), agent: text('agent').notNull(), owner: text('owner').notNull(),
+  formula: text('formula').notNull(), createdAt: integer('created_at').notNull(),
+}, t => [uniqueIndex('noah_indices_formula').on(t.agent,t.owner,t.formula)]);
+export const noahIndexFollows = sqliteTable('noah_index_follows', {
+  indexId: text('index_id').notNull().references(() => noahIndices.id, {onDelete:'cascade'}),
+  follower: text('follower').notNull(),
+}, t => [primaryKey({columns:[t.indexId,t.follower]})]);

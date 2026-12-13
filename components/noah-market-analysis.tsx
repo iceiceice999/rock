@@ -1,5 +1,8 @@
 'use client';
 
+import {IndexShelf} from './noah-index-shelf';
+import {consultCloud} from '@/lib/eve-market-consult';
+import {localIndex, formulaOf, type Observation} from '@/lib/eve-market-index';
 import { valuePlan, valueScore, valueLabels, type ValueFacts, type Perspective } from '@/lib/eve-market-values';
 import type { EveIndicator } from '@/lib/eve-market-indicators';
 import { useState, useRef } from 'react';
@@ -38,13 +41,15 @@ function Editor({ agentRef, market, facts, probability, marketStatus }: Props) {
   });
   const [config, set] = useState<Setup>({ ...blank, market: !!market?.daily?.length });
   const [lens, setLens] = useState<Perspective | null>(null);
+  const [extra,observations]=useState<Observation[]>([]);
+  const [reason,explain]=useState('');
   const [periods, setPeriods] = useState<ValueFacts>({});
   const lensKey = 'noah:perspectives:v1:' + agentRef;
   const [plans, setPlans] = useState<Perspective[]>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(lensKey) ?? '[]');
       return Array.isArray(stored) ? stored.filter(p => typeof p?.title === 'string' && Array.isArray(p.weights)
-        && p.weights.length === valueLabels.length && p.weights.every((n: number) => Number.isInteger(n) && Math.abs(n) <= 100)) : [];
+        && formulaOf({...p,keys:p.keys??[]})) : [];
     } catch { return []; }
   });
   const [asOf, stamp] = useState(0);
@@ -68,17 +73,30 @@ function Editor({ agentRef, market, facts, probability, marketStatus }: Props) {
     set({ ...config, ...change, ...('text' in change && !change.sources ? { sources: undefined, period: undefined } : {}) });
     message('');
   };
-  async function consult(question: string, savedPlan?: Perspective) {
+  async function consult(question: string, savedPlan?: Perspective, cloud=false) {
     if (active.current) active.current.abort();
     const controller = new AbortController();
     active.current = controller;
     busy(true); notify(''); ask(question);
     try {
-      const plan = savedPlan ?? valuePlan(question);
+      const advice=cloud?await consultCloud(question,AbortSignal.any([controller.signal,AbortSignal.timeout(65000)])):null;
+      if(controller.signal.aborted)return;
+      explain(advice?.reason??'');
+      const plan = savedPlan ?? advice?.plan ?? localIndex(question) ?? valuePlan(question);
       if (plan) {
         stamp(Date.now());
         setLens(plan);
         setPeriods({});
+        observations([]);
+        const rows=await Promise.all((plan.keys??[]).map(async key=>{
+          try{
+            const res=await fetch('/api/noah/eve-chat/observations?'+new URLSearchParams({key}),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(16000)])});
+            if(!res.ok) throw Error();
+            return await res.json() as Observation;
+          }catch{return {key,label:key,score:null,reason:'データを取得できませんでした'};}
+        }));
+        if(controller.signal.aborted)return;
+        observations(rows);
         if (facts?.users != null && facts.users >= 3) {
           try {
             const response = await fetch('/api/noah/eve-chat/value-facts?' + new URLSearchParams({ agent:agentRef }), { signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)]) });
@@ -102,8 +120,8 @@ function Editor({ agentRef, market, facts, probability, marketStatus }: Props) {
       if (!response.ok || !data || typeof data.text !== 'string') { notify((data && data.error) || '取得できませんでした。'); return; }
       set({ ...data, example: false });
       message('');
-    } catch {
-      if (!controller.signal.aborted) notify('通信できませんでした。もう一度お試しください。');
+    } catch (e) {
+      if (!controller.signal.aborted) notify(cloud && e instanceof Error ? e.message : '通信できませんでした。もう一度お試しください。');
     } finally { if (!controller.signal.aborted) busy(false); }
   }
   const { name, text, lag, example } = config;
@@ -143,13 +161,21 @@ function Editor({ agentRef, market, facts, probability, marketStatus }: Props) {
       <button type="button" disabled={pending} onClick={() => void consult('成長と安定を3対1で評価')}>成長と安定</button>
       <button type="button" disabled={pending} onClick={() => void consult('直近60日の東京の気温とドル円を比較して')}>東京の気温 × ドル円</button>
     </div>
+    <div className={styles.row}>
+      <button type="button" disabled={pending||!prompt.trim()} onClick={()=>void consult(prompt,undefined,true)}>分野を問わずEveに相談</button>
+      <button type="button" disabled={pending} onClick={()=>void consult('日本の穀物の収量を重視')}>日本の穀物収量</button>
+    </div>
+    <small>「分野を問わずEveに相談」は相談文をクラウドに送り、使える統計を選びます。取得先には国・統計コードや記事名などが送られます。個人情報は入力しないでください。</small>
     <small>気温・降水量、ドル円・ユーロ円、Wikipedia「記事名」に対応。外部には地域の座標、通貨、記事名、期間のうち必要なものだけを送ります。</small>
     {plans.length > 0 && <select aria-label="保存した評価方法" value="" disabled={pending} onChange={e => {
       const plan = plans[Number(e.target.value)]; void consult(plan.title, plan);
     }}><option disabled value="">保存した評価方法を開く</option>{plans.map((p,i) => <option key={p.title} value={i}>{p.title}</option>)}</select>}
-    {lens && <ValueComparison plan={lens} facts={{ ...facts, ...periods }} now={asOf} marketStatus={marketStatus} market={market} probability={probability}
+    {reason && <p>Eveの仮説　{reason}</p>}
+    {lens && <ValueComparison extra={extra} plan={lens} facts={{ ...facts, ...periods }} now={asOf} marketStatus={marketStatus} market={market} probability={probability}
       busy={pending} change={setLens} save={saveLens} exists={plans.some(p => p.title === lens.title.trim())} />}
     {notice && <output>{notice}{!lens && text && ' 下は前の結果です。'}</output>}
+    <IndexShelf agent={agentRef} plan={lens && !pending && valueScore({...facts,...periods},lens.weights,asOf,extra).score!==null ? lens:null}
+      busy={pending} open={p=>void consult(p.title,p)} />
     {lens && <button type="button" onClick={() => { update({}); setLens(null); }}>時系列の相関分析に戻る</button>}
     {!lens && <>
     {automatic && <>
@@ -234,11 +260,11 @@ function Plot({ result: { points, r }, name, target, lag, count, labels, weights
   </section>;
 }
 
-function ValueComparison({ plan, facts, now, probability, marketStatus, market, change, save, exists, busy }: {
-  plan: Perspective; facts: ValueFacts; now: number; marketStatus?: string; probability?: number | null; market: Props['market'];
+function ValueComparison({ extra, plan, facts, now, probability, marketStatus, market, change, save, exists, busy }: {
+  extra: Observation[]; plan: Perspective; facts: ValueFacts; now: number; marketStatus?: string; probability?: number | null; market: Props['market'];
   change: (p:Perspective) => void; save: (p:Perspective, remove?:boolean) => void; exists:boolean; busy:boolean;
 }) {
-  const { rows, score, total } = valueScore(facts,plan.weights,now);
+  const { rows, score, total } = valueScore(facts,plan.weights,now,extra);
   const excluded = rows.filter(row => row.w && row.score == null);
   const weakest = rows.filter(row => row.w && row.score != null).sort((a,b) => Number(a.score)-Number(b.score))[0];
   return <section className={styles.plot} aria-label="市場と私の評価">
@@ -251,7 +277,8 @@ function ValueComparison({ plan, facts, now, probability, marketStatus, market, 
     {!busy && excluded.length > 0 && <p>データ不足で除外　{excluded.map(r => r.label).join('・')}。{score == null ? '別の項目に重みを付けてください。' : '残りの重みで再計算しました。'}</p>}
     {!busy && weakest && Number(weakest.score) < 50 && <p>評価を下げた項目　{weakest.label}（{weakest.score?.toFixed(1)}点）</p>}
     <small>重みの比で平均します。マイナスは評価を反転、0は除外します。</small>
-    {rows.map(({label,score:part,reason,w},i) => (w !== 0 || part !== null || i < 7) && <div key={label}>
+    {extra.length>0 && <small>外部統計は直近20年または90日の最小を0、最大を100として最新値を換算。閲覧数は関心度の目安です。</small>}
+    {rows.map(({label,score:part,reason,w},i) => (w !== 0 || part !== null || i < 7 || i >= valueLabels.length) && <div key={label}>
       <label className={styles.weight}>{label}
         <input type="number" min={-100} max={100} value={w || ''} placeholder="0" disabled={busy} onChange={e => change({ ...plan, weights:plan.weights.map((v,j) =>
           i === j ? Math.max(-100,Math.min(100,Math.trunc(Number(e.target.value)))) : v) })} />

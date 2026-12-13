@@ -15,7 +15,7 @@ const rules = [
   ['遺伝子', /遺伝子|血統|親Agent/u], ['信頼性', /信頼性|障害率|成功率|品質/u],
 ] as const;
 export const valueLabels = rules.map(([label]) => label);
-export type Perspective = { title: string; weights: number[] };
+export type Perspective = { title: string; weights: number[]; keys?: string[] };
 export function valuePlan(input: string): Perspective | null {
   const q = input.normalize('NFKC').replace(/\s+/gu,'');
   if (/気温|降水|雨量|ドル円|ユーロ円|Wikipedia|ウィキペディア|閲覧数|USD|EUR/iu.test(q)) return null;
@@ -43,7 +43,7 @@ export function valuePlan(input: string): Perspective | null {
   return { title: (negative ? '下振れ · ' : '') + order.map(i => valueLabels[i]).join('＋'), weights };
 }
 
-export function valueScore(f: ValueFacts, weights: number[], now: number) {
+export function valueScore(f: ValueFacts, weights: number[], now: number, extra: {label:string;reason:string;score:number|null}[] = []) {
   const age = f.updated && f.updated <= now ? Math.floor((now-f.updated)/86400000) : null;
   const evidence: [number | null, string][] = [
     [f.users == null ? null : f.users * 5, '累計完了者 '+f.users+'人 / 基準20人'],
@@ -55,13 +55,14 @@ export function valueScore(f: ValueFacts, weights: number[], now: number) {
     [f.active == null ? null : f.active*100/30, '直近30日のうち完了があった日 '+f.active+'日'],
   ];
   let total = 0, sum = 0;
-  const rows = valueLabels.map((label,i) => {
-    const [v,reason] = evidence[i] ?? [null,''];
+  const rows = [...valueLabels,...extra.map(x=>x.label)].map((label,i) => {
+    const ext = extra[i-valueLabels.length];
+    const [v,reason] = evidence[i] ?? [ext?.score ?? null,ext?.reason ?? ''];
     const w = weights[i] || 0;
     const raw = v == null || !Number.isFinite(v) ? null : Math.max(0,Math.min(100,v));
     const score = raw == null ? null : w < 0 ? 100-raw : raw;
     if (score !== null) { total += Math.abs(w); sum += score*Math.abs(w); }
-    return { label, w, score, reason: score === null ? (i===5 || i===6 ? '期間ごとに完了者3人以上の公開集計が必要' : '確認できる公開データなし') : reason };
+    return { label, w, score, reason: score === null && !ext ? (i===5 || i===6 ? '期間ごとに完了者3人以上の公開集計が必要' : '確認できる公開データなし') : reason };
   });
   return { rows, total, score: total ? sum/total : null };
 }

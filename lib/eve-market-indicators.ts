@@ -9,6 +9,7 @@ type City = keyof typeof cities;
 type Column = { label: string; source: string; values: Map<string, number>; index: number };
 type Activity = { day: number; jobs: number; people: number };
 type Dependencies = {
+  single?: boolean;
   fetcher: typeof fetch;
   activity: (agent: string, start: number, end: number) => Promise<Activity[]>;
   now: number;
@@ -94,7 +95,7 @@ export async function eveIndicator(prompt: string, agent: string, marketEnd: num
     })());
   }
   await Promise.all(tasks);
-  if (users || jobs || (!market && columns.length === 1)) {
+  if (users || jobs || (!deps.single && !market && columns.length === 1)) {
     const rows = await deps.activity(agent, start*DAY-jst, (end+1)*DAY-jst);
     if (!rows.length) throw new IndicatorError('このAgentに比較可能な公開実績がありません。気温とドル円など2つの外部指標を指定できます。');
     const add = column(users ? '完了した利用者数' : '完了件数','Noah · 完了実績（日本時間、完了者3人以上の日）',-1);
