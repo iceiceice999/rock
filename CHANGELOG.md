@@ -1,5 +1,6 @@
 ## 2026-12-13
 
+- メール用の Noah の画像 6 枚を `docs/assets/readme/mail/` に足した（本物のホーム画面を写した `noah-live-site-1472.jpg`、Noah の印 `noah-lockup.png`、金属の鍵が回ってボタンが出る `noah-master-key.gif`、小さい印 `noah-admin-structure.png`・`noah-admin-change.png`・`noah-admin-spider.png`）。コードは変えていない。PR #328。
 - mii の画像 4 枚の JPG 版を `docs/assets/readme/mail/` に足した（WebP を表示できないメールの読み手でも出るように。元の WebP・PNG は変えていない）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - avoado.si Sites の保存版 399（source `d04f7a12926847d41d5795026dc870819b8b83c0`、最新 main `ea48879b0353d352b5d89ac0827bd5443f889657`、tree `35cc16535352d67422be52daabbec092983f1ad3`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
