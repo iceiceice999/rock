@@ -1,3 +1,4 @@
+import { NOAH_EVE_HERMES_PROJECT } from '../lib/noah-cloud-contract.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -249,6 +250,100 @@ async function worker(db, token) {
   }
 }
 
+async function cloudControl(action) {
+  const browser = await openBrowser(true);
+  const origin = 'https://avoado.si';
+  const path = '/api/noah/eve-revenue';
+  let scope;
+  async function call(url, data) {
+    const response = await browser.request.fetch(origin + url, {
+      method: data ? 'POST' : 'GET',
+      maxRedirects: 0,
+      timeout: 75000,
+      ...(data && {
+        data,
+        headers: { Origin: origin, 'X-Rock-Owner-Scope': scope },
+      }),
+    });
+    try {
+      if (response.status() === 403 || response.status() === 401)
+        throw Error('Noahの運営本人でサインインしてください');
+      if (!response.ok())
+        throw Error('Noah ' + url.split('?')[0] + ' HTTP ' + response.status());
+      return await response.json();
+    } finally {
+      await response.dispose();
+    }
+  }
+  try {
+    await browser
+      .pages()[0]
+      .goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
+    let state;
+    for (let attempt = 0; attempt < 120; attempt++) {
+      try {
+        state = await call(path);
+        break;
+      } catch (error) {
+        if (!error.message.includes('サインイン')) throw error;
+        if (!attempt) console.log(error.message);
+        await sleep(5000);
+      }
+    }
+    if (!state) throw Error('サインイン待ちのため操作は未実施です');
+    scope = state.ownerScope;
+    if (action === 'cloud-stop') state = await call(path, { action: 'stop' });
+    if (action === 'cloud-start' && !state.running) {
+      const view = await call('/api/noah/profile');
+      if (view.ownerScope !== scope) throw Error('本人が変わりました');
+      registration(view);
+      const id = '203eabfb-9025-45a1-9b99-4143f2b41d0d';
+      const projectId = NOAH_EVE_HERMES_PROJECT;
+      const plan = {
+        name: 'Eve 公開募集の試作',
+        summary: '有償募集を読み、試作と提案を本人用に準備する。',
+        input: '公開募集の概要',
+        outcome: '課題・試作・検収・提案・確認事項',
+        acceptance: '外部へ送らず募集の課題に応えた試作がある。',
+        steps: [
+          { role: '依頼を読む', output: '課題と検収条件' },
+          { role: '試作する', output: '成果案と提案文' },
+        ],
+      };
+      const agents = await call('/api/noah/personal-agents');
+      const found = agents.agents.find((a) => a.id === id);
+      if (found && found.name !== plan.name)
+        throw Error('登録済みAgentを確認してください');
+      if (!found)
+        await call('/api/noah/personal-agents', { id, plan, confirm: true });
+      const endpoint = '/api/noah/cloud-agents';
+      const connection = await call(
+        endpoint +
+          '?' +
+          new URLSearchParams({ projectId, personalAgentId: id }),
+      );
+      if (connection.connection?.state !== 'connected')
+        await call(endpoint, {
+          action: 'connect',
+          id: randomUUID(),
+          projectId,
+          personalAgentId: id,
+          confirm: false,
+        });
+      state = await call(path, { action: 'start', agentId: id, confirm: true });
+    }
+    console.log({
+      running: state.running,
+      state: state.state,
+      turns: state.turns,
+      due: state.due,
+    });
+    if (action === 'cloud-review') console.log(state.results);
+  } finally {
+    await browser.close();
+  }
+}
+
 async function main(action, arg) {
   process.umask(0o077);
   const path = join(root, 'work.sqlite');
@@ -273,6 +368,19 @@ async function main(action, arg) {
     DELETE FROM reviews WHERE expires<unixepoch()*1000;
     CREATE TABLE IF NOT EXISTS runner(id INTEGER PRIMARY KEY,token TEXT,heartbeat INTEGER,state TEXT,owner TEXT,turn INTEGER,last TEXT);
     INSERT OR IGNORE INTO runner VALUES(1,NULL,0,'停止中',NULL,0,NULL);`);
+  if (
+    ['cloud-start', 'cloud-stop', 'cloud-status', 'cloud-review'].includes(
+      action,
+    )
+  ) {
+    if (
+      db
+        .prepare('SELECT 1 FROM runner WHERE token IS NOT NULL AND heartbeat>?')
+        .get(Date.now() - 30000)
+    )
+      throw Error('先にMacの運転をstopで停止してください');
+    return cloudControl(action);
+  }
   if (action === 'worker' && arg) return worker(db, arg);
   if (action === 'start') {
     const token = randomUUID();
