@@ -22,7 +22,9 @@ void test('decided rules match all 30 contract values and the marketplace policy
   const { rules } = JSON.parse(contract('rules.json'));
   assert.equal(Object.keys(rules).length, 30);
   assert.deepEqual(AKIRA_DECIDED, rules);
-  assert.equal(AKIRA_DECIDED.takeBps, SKY_MARKETPLACE_COMMISSION_BPS);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の使用・買い切りの会社の取り分は 0%）で、10%（SKY_MARKETPLACE_COMMISSION_BPS）から 0 に変わった。Sky の Stripe の道は 10% のまま。
+  assert.equal(AKIRA_DECIDED.takeBps, 0);
+  assert.equal(SKY_MARKETPLACE_COMMISSION_BPS, 1_000);
 });
 
 void test('missing rules and flags preserve closed feature defaults', () => {

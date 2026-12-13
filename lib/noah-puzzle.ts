@@ -4,6 +4,8 @@
  * 期間の 15 日目からは、持っていないピースだけが出る（毎日引く人は 22 日目までに必ずそろう）。
  * お金や券でピースを早く集める道は、作らない（9.4）。乱数 rand は、入口で 1 回作った 0 以上 1 未満の数。
  */
+import { noahPortPeriod } from './noah-port-day.ts';
+
 export const NOAH_PUZZLE_PIECES = 9;
 export const NOAH_PUZZLE_FULL = (1 << NOAH_PUZZLE_PIECES) - 1; // 511
 /** この日から、持っていないピースだけが出る。 */
@@ -35,14 +37,12 @@ export function noahPuzzleFor(periodIndex: number, order: readonly string[]) {
 const DAY_MS = 86_400_000;
 
 /**
- * パズルの期間（1 つの口）。寄港日の関数（lib/noah-port-day.ts。作業票 278）がまだ無いので、今は UTC の月を 1 つの期間にする。
- * 278 が main に入った後で、ここだけを、寄港日から次の寄港日までに替える。
+ * パズルの期間（1 つの口）。寄港日から次の寄港日まで（lib/noah-port-day.ts の noahPortPeriod。設計 9.3）。
+ * dayIndex は、期間の始まり（寄港日の 1 日目の UTC 0 時）を 1 日目とした日数で、29 か 30 まで。
  */
 export function noahPuzzlePeriod(now: number) {
-  const date = new Date(now);
-  const year = date.getUTCFullYear(), month = date.getUTCMonth();
-  const startsAt = Date.UTC(year, month, 1), endsAt = Date.UTC(year, month + 1, 1);
-  return { index: (year - 1970) * 12 + month, startsAt, endsAt, dayIndex: Math.floor((now - startsAt) / DAY_MS) + 1 };
+  const period = noahPortPeriod(now);
+  return { ...period, dayIndex: Math.floor((now - period.startsAt) / DAY_MS) + 1 };
 }
 
 /** 1 日（UTC）の印。引いた日の記録に使う。 */

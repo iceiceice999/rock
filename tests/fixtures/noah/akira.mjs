@@ -2,6 +2,7 @@
 // batch は 1 回 50 文・1 文 100 個の値まで（D1 の上限と同じ）。hooks.failBatch が真を返す batch は、途中で失敗させる。
 // options.tables = false で、表の無い DB を作る（閉の試験）。options.rules・options.realm・options.flags で設定を変える。
 // 売り場（task 222）は options.market（NOAH_MARKET_RULES の JSON）と options.agentFacts（Agent の外の記録の偽物）。
+// options.support（応援。作業票 284）は { open, pool }。
 // options.titleControl = true で、売り買いの終わりに運用の権限を渡す（task 223 の段 2。包みなどの表は、試験が自分で作る）。
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
@@ -79,6 +80,7 @@ export function akiraFixture(t, options = {}) {
     market: parseNoahMarketRules(options.market),
     agentFacts: options.agentFacts ?? null,
     titleControl: options.titleControl === true,
+    ...(options.support ? { support: options.support } : {}),
   });
   async function call(who, method, query = '', body, headers = {}) {
     const base = { origin: 'https://noah.test', 'content-type': 'application/json' };
