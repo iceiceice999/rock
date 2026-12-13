@@ -5,7 +5,7 @@
  * 未サインインの人が「接続」を押した後、サインインから戻った時は、この画面が、同じ操作 ID で続ける（押し直さない）。
  * 仕様: docs/noah/spec-74-one-click-connect.md の 11.4・11.5。
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNoahLocale } from './noah-locale';
 import NoahAgentVisual from './noah-agent-visual';
 import NoahDetailTemplate from './noah-detail-template';
@@ -53,6 +53,7 @@ type Detail = NoahReadyDetailData;
 const WAVEFORM = [8, 14, 20, 10, 29, 44, 24, 17, 36, 56, 70, 51, 32, 59, 85, 68, 47, 29, 39, 72, 100, 78, 55, 74, 47, 28, 41, 66, 49, 33, 23, 39, 51, 30, 18, 11, 23, 16, 9, 5];
 type Loaded = { state: 'loading' } | { state: 'missing' } | { state: 'error' } | { state: 'ready'; detail: Detail };
 const requestTarget = 'noah-agent-request';
+const subscribeCheckedDate = () => () => {};
 const askIntentKey = (id: string) => `noah-agent-first-request:${id}`;
 
 /** tool: 最初に選んでおく道具（棚のカードから来た時。/noah/ready/agent?tool=…）。from: そのカードの ID（試行の本人の報告を、下に出す）。 */
@@ -74,6 +75,12 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 形の違う ID は、問い合わせずに「見つかりません」。
   const valid = id.length >= 3 && id.length <= 400;
   const loaded: Loaded = !valid ? { state: 'missing' } : result?.attempt === attempt ? result.loaded : { state: 'loading' };
+  // 確認日は端末の時刻で表示する。サーバーと初回描画では同じ空の値を使う。
+  const checked = useSyncExternalStore(
+    subscribeCheckedDate,
+    () => loaded.state === 'ready' ? noahCheckedText(loaded.detail.checkedAt) : null,
+    () => null,
+  );
   const connectedId = connection?.state === 'connected' ? connection.id : null;
   const activeAgentId = loaded.state === 'ready' ? loaded.detail.id : null;
 
@@ -130,7 +137,6 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // スマホのカード（noah-swipe-card）と同じ決まり: ブラウザだけの本人でも、その場で接続できる。押せるかどうかを決めるのは API の側。
   const signedIn = hasWorkspace;
   const live = connection && connection.state !== 'disconnected' ? connection : null;
-  const checked = noahCheckedText(detail.checkedAt);
   const guide = noahDetailGuide(detail.id, locale);
   const preview = guide?.examples[0];
   const starter = !from && !tool ? noahDetailStarter(detail.id, detail.host, locale) : null;
