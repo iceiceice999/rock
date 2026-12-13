@@ -123,6 +123,9 @@ test('the split table: obligation beats the model, the model only answers, disag
   // "unknown" is never read as "no".
   assert.equal(classify({ answers: a({ q1: 'unknown', q2: 'not-taken', q3: 'no' }) }).category, CATEGORIES.unsure);
   assert.equal(classify({ answers: null }).category, CATEGORIES.unjudged);
+  // An installer is let go unless the model says it is the person's trace or serves now.
+  assert.deepEqual(classify({ reobtainableType: true, answers: a({}) }), { category: CATEGORIES.letGo, basis: 'installer' });
+  assert.equal(classify({ reobtainableType: true, answers: a({ q3: 'yes' }) }).category, CATEGORIES.keep);
   assert.equal(classify({ answers: null, reobtainableType: true }).category, CATEGORIES.letGo);
   assert.deepEqual(normaliseAnswers({ q1: 'maybe', q2: 'lived', extra: 1 }).q1, 'unknown');
 });
@@ -192,6 +195,8 @@ test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守�
   const copy = byName(report, 'fieldtrip copy.jpg');
   assert.equal(copy.category, CATEGORIES.letGo);
   assert.equal(copy.basis, 'duplicate');
+  assert.equal(copy.signals.duplicateOf, 'Documents/research/fieldtrip.jpg');
+  assert.ok(report.items.every((item) => !item.reason.includes(docs)), 'no reason shows a full path');
   const piano = byName(report, 'piano.txt');
   assert.equal(piano.category, CATEGORIES.unsure);
   assert.match(piano.question, /ピアノは今も続けていますか。.*いつか使うかもしれないから/);

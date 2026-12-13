@@ -6,7 +6,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   AGENT_VERSION,
   CATEGORIES,
@@ -96,6 +96,8 @@ export async function lookOver({
   const today = localDate(now);
   const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits });
   const duplicates = await (deps.findDuplicates ?? findDuplicates)(walk.files, { limits });
+  // How a kept copy is named to the person: the searched folder's name and the place inside it, never the full path.
+  const shownPath = new Map(walk.files.map((file) => [file.path, `${basename(file.root)}/${file.rel}`]));
   const items = [];
   let modelCalls = 0;
   let modelFailures = 0;
@@ -112,7 +114,7 @@ export async function lookOver({
       notTakenWords: notTakenWordsIn(searchable),
       dates,
       datesAllPast: allDatesPast(dates, today),
-      duplicateOf: duplicates.get(file.path) ?? null,
+      duplicateOf: duplicates.has(file.path) ? shownPath.get(duplicates.get(file.path)) ?? basename(duplicates.get(file.path)) : null,
       reobtainableType: isReobtainableType(file.name),
     };
     const subject = { ...file, facts, excerpt, signals };

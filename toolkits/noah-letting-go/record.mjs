@@ -202,6 +202,8 @@ export function classify({ protectWords = [], duplicateOf = null, answers = null
     if (answers.q8 === 'discard') return { category: CATEGORIES.unsure, basis: 'conflict-keep-vs-discard' };
     return { category: CATEGORIES.keep, basis: trace ? 'trace' : 'serves-now' };
   }
+  // An installer holds nothing of the person and can be downloaded again (philosophy 2.3).
+  if (reobtainableType) return { category: CATEGORIES.letGo, basis: 'installer' };
   const reason = answers.q2 === 'not-taken' || answers.q6 === 'yes' || answers.q4 === 'yes' || reobtainableType;
   if (answers.q1 === 'no' && answers.q3 === 'no' && reason) {
     // Never let go of something whose content was not read (philosophy 4 章 の 4).
