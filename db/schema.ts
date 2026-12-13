@@ -4454,6 +4454,7 @@ export const noahMandates = sqliteTable('noah_mandates', {
   hands: text('hands').notNull(),
   level: text('level').notNull(),
   destinations: text('destinations').notNull(),
+  future: text('future').notNull(),
   sendsPerDay: integer('sends_per_day').notNull(),
   signupsPerMonth: integer('signups_per_month').notNull(),
   mode: text('mode').notNull(),
@@ -4467,6 +4468,7 @@ export const noahMandates = sqliteTable('noah_mandates', {
   index('noah_mandates_owner').on(t.ownerId, t.agentId, t.agreedAt),
   check('noah_mandates_level', sql`${t.level} IN ('none', 'contact', 'payout', 'document')`),
   check('noah_mandates_mode', sql`${t.mode} IN ('auto', 'confirm')`),
+  check('noah_mandates_future', sql`${t.future} IN ('ask', 'auto')`),
 ]);
 
 export const noahHandCalls = sqliteTable('noah_hand_calls', {
@@ -4514,3 +4516,17 @@ export const noahHandRuns = sqliteTable('noah_hand_runs', {
   designDigest: text('design_digest').notNull(),
   createdAt: integer('created_at').notNull(),
 });
+
+// 読んだ募集（作業票 293 の直し 1.7）。応募の手は、ここに「出してよい」で在る募集にだけ出る。依頼者の名前と本文は置かない。
+export const noahHandPostings = sqliteTable('noah_hand_postings', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  source: text('source').notNull(),
+  posting: text('posting').notNull(),
+  decision: text('decision').notNull(),
+  floorYen: integer('floor_yen'),
+  readAt: integer('read_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.ownerId, t.agentId, t.source, t.posting] }),
+  check('noah_hand_postings_decision', sql`${t.decision} IN ('propose', 'skip')`),
+]);

@@ -24,6 +24,8 @@ export type NoahHandsApiDeps = {
   agents: { get(owner: string, agentId: string): Promise<{ plan: Record<string, unknown> } | null> };
   /** 確かめた登録先（ID と要る段）。 */
   destinations: () => { id: string; level: HandLevel }[];
+  /** 手が頼んだ登録の、仕事ごとの受付の鍵（lib/noah-hands-server.ts）。無い時は registration.open が 404。 */
+  registrationKey?: (owner: string, jobId: string) => Promise<string>;
   /** 運営か（brake.set・brake.clear）。 */
   isOperator: (owner: string) => Promise<boolean>;
   /** 相手の決まり（作業票 296 がつなぐ）。渡さない間、acks には何も入れられない。 */
@@ -34,12 +36,19 @@ export type NoahHandsApiDeps = {
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie, Authorization' } });
 const fail = (message: string, status = 400): never => { throw new NoahAgentError(message, status); };
 const KEYS: Record<string, string[]> = {
-  'mandate.agree': ['agentId', 'hands', 'level', 'destinations', 'sendsPerDay', 'signupsPerMonth', 'months', 'mode', 'acks', 'textVersion'],
+  'mandate.agree': ['agentId', 'hands', 'level', 'destinations', 'future', 'sendsPerDay', 'signupsPerMonth', 'months', 'mode', 'acks', 'textVersion'],
   'mandate.revoke': ['agentId'],
+  'registration.open': ['callId'],
   'brake.set': ['scope', 'reason'],
   'brake.clear': ['scope'],
 };
-const BRAKE_SCOPE = /^(?:all|destination:[a-z0-9][a-z0-9_-]{0,79}|owner:[^\s:]{1,200}|pair:[^\s:]{1,200}:[a-z0-9][a-z0-9_-]{0,79})$/u;
+/**
+ * ブレーキの範囲。本人 ID は `:` を含む（例: `sites-email-sha256:<hex>`）ので、本人の部分は `:` を許す。
+ * pair: は、最後の `:` の後ろを相手とみなす（相手 ID は HAND_DESTINATION の形で、`:` を含まない）。
+ */
+const BRAKE_SCOPE = /^(?:all|destination:[a-z0-9][a-z0-9_-]{0,79}|owner:[^\s]{1,200}|pair:[^\s]{1,200}:[a-z0-9][a-z0-9_-]{0,79})$/u;
+/** 手が頼んだ登録を開ける時間（登録の入口の仕事の期限と同じ 1 日）。 */
+const REGISTRATION_OPEN_MS = 86_400_000;
 const int = (value: unknown, min: number, max: number, message: string) => (Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max ? value as number : fail(message));
 
 export function createNoahHandsApi(deps: NoahHandsApiDeps) {
@@ -47,7 +56,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   const known = () => new Map<string, HandLevel>([...Object.keys(NOAH_HAND_SOURCES).map((id) => [id, 'none'] as const), ...deps.destinations().map((d) => [d.id, d.level] as const)]);
   const mandateView = (m: HandMandate) => ({
     id: m.id, agentId: m.agentId, hands: m.hands, level: m.level, destinations: m.destinations, sendsPerDay: m.sendsPerDay, signupsPerMonth: m.signupsPerMonth,
-    mode: m.mode, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, revokedAt: m.revokedAt,
+    mode: m.mode, future: m.future, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, revokedAt: m.revokedAt,
   });
 
   async function view(owner: string, ownerScope: string, agentId: string | null) {
@@ -79,9 +88,11 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const hands = NOAH_HAND_NAMES.filter((h) => (b.hands as unknown[]).includes(h));
     if (!isHandLevel(b.level)) fail('本人情報の段を確認してください。');
     const table = known();
+    // 相手は、同意した時の一覧で固める（後から広がる値は受けない）。
     const listed = Array.isArray(b.destinations) && b.destinations.length >= 1 && b.destinations.length <= L.destinationsPerMandate
       && new Set(b.destinations).size === b.destinations.length && b.destinations.every((d) => typeof d === 'string' && HAND_DESTINATION.test(d) && table.has(d));
-    const destinations: 'verified' | string[] = b.destinations === 'verified' ? 'verified' : listed ? b.destinations as string[] : fail('相手を確認してください。');
+    const destinations: string[] = listed ? [...b.destinations as string[]].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)) : fail('相手を確認してください。');
+    if (b.future !== 'ask' && b.future !== 'auto') fail('後から足された相手の扱いを確認してください。');
     const sendsPerDay = int(b.sendsPerDay, 0, L.sendsPerDayMax, `1 日の数は 0〜${L.sendsPerDayMax} にしてください。`);
     const signupsPerMonth = int(b.signupsPerMonth, 0, L.signupsPerMonthMax, `月の登録の数は 0〜${L.signupsPerMonthMax} にしてください。`);
     const months = int(b.months, 1, L.monthsMax, `期限は 1〜${L.monthsMax} か月にしてください。`);
@@ -94,7 +105,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     }
     const at = now();
     await deps.store.agree({
-      id: uuid(), ownerId: owner, agentId, designDigest: await handDesignDigest(record!.plan), hands, level: b.level as HandLevel, destinations,
+      id: uuid(), ownerId: owner, agentId, designDigest: await handDesignDigest(record!.plan), hands, level: b.level as HandLevel, destinations, future: b.future as 'ask' | 'auto',
       sendsPerDay, signupsPerMonth, mode: b.mode as 'auto' | 'confirm', acks: (b.acks as string[]).map((destination) => ({ destination, version: NOAH_MANDATE_ACK_VERSION })),
       textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: at, expiresAt: handMonthsLater(at, months),
     });
@@ -124,6 +135,12 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
         const agentId = noahCloudId(b.agentId) ? b.agentId as string : fail('Agent を確認してください。');
         if (!await deps.store.revoke(owner, agentId, now())) fail('止めていない委任状が見つかりません。', 404);
         return json(await view(owner, ownerScope, agentId));
+      }
+      if (action === 'registration.open') {
+        // 手が頼んだ登録を、本人が今ある登録の画面で開くための、その仕事だけの鍵（本人の行だけ。別の本人には、あるか無いかも教えない）。
+        const call = typeof b.callId === 'string' ? await deps.store.call(owner, b.callId) : null;
+        if (!call || call.hand !== 'registration.start' || call.state !== 'sent' || now() - call.createdAt > REGISTRATION_OPEN_MS || !deps.registrationKey) fail('開ける登録が見つかりません。', 404);
+        return json({ jobId: call!.id, providerId: call!.destination, key: await deps.registrationKey!(owner, call!.id), expiresAt: call!.createdAt + REGISTRATION_OPEN_MS });
       }
       // ブレーキは運営だけ（本人でない人には、あるか無いかも教えない）。
       if (!await deps.isOperator(owner).catch(() => false)) fail('not_found', 404);

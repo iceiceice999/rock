@@ -34,14 +34,30 @@
 
 ## 3. 門の印（上から順。最初に欠けた所）
 
-`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope` → `unverified`・`rule_silent`・`rule_forbidden` → `brake` → `already` → `content` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。委任状が「範囲の外の時だけ聞く」で、欠けたのが `out_of_scope` だけの時は `ask`（知らせ `hands:ask`）。
+`closed`・`unbound` → `not_in_design`・`design_changed` → `no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_denied`・`owner_confirm`・`changed` → `unverified`・`rule_silent`・`rule_forbidden` → `brake` → `already` → `content`・`not_read` → `cap`。台帳の検査で落ちた物は `ledger`（記録はせず、出来事にだけ書く）。
+
+聞く（`ask`）のは、欠けたのが「聞いてよい印」（`new_destination`・`owner_confirm`・`changed`。委任状が「範囲の外の時だけ聞く」の時は `out_of_scope` も）だけの時です。手は動かさず、知らせ `hands:ask` を、同じ委任状・同じ印・同じ相手につき 1 回だけ出します。ほかの印が 1 つでも欠けたら `skip` で、聞きません・鳴らしません。
+
+**毎回確かめる（`confirm`）は、今は知らせるだけです。本人が承認して、その 1 回を動かす仕組みは、まだありません。** 範囲を広げる時は、委任状を出し直します。
+
+## 3.1 2026-12-14 の守りの確かめで足した決まり（直し 1）
+
+- **止める・ブレーキは、途中の手にも効く。** 手を 1 つ動かすたびに、委任状とブレーキを読み直します。`claim` の 1 つの文が、「委任状が止めていなくて期限の内」と「範囲（全体・相手・本人・組）に外していないブレーキが無い」を見るので、止める操作と同時に来ても閉じます。
+- **本人が登録先ごとに決めた事を、委任状は越えない。** 委任状が飛ばしてよいのは、本人がその登録先について、まだ何も決めていない時の最初の確かめだけです。「任せない」・すべての委任の停止 → `owner_denied`（通さない）。「毎回確かめる」→ `owner_confirm`（聞く）。登録先の条件が、本人が前に確かめた時から変わった → `changed`（聞く）。手の道は、今ある登録の解決を「確かめ済み」にしないで呼びます（`registrationProfileResolver` の 3 つ目の引数 `false`）。画面から送る道は今のままです。
+- **委任状の相手は、同意した時の一覧で固める。** `destinations` は、いつも同意した時の相手の ID の一覧です。同意の後に運営が足した相手は、`future` で決めます。`auto` は聞かずに進めます。`ask` は 1 回知らせて、本人が委任状に足すまで進めません（`new_destination`）。**本人確認の段（`document`）が要る相手は、`future` が `auto` でも、一覧に無ければ聞きます。** 画面の初めの値は `auto` です。
+- **応募は、読んで「出してよい」となった募集にだけ。** `earn.sources.read` は、読んだ募集ごとに、本人・Agent・源・募集の ID・判定・型の最低額・読んだ時刻を `noah_hand_postings` に置きます（依頼者の名前と本文は置きません）。`earn.proposal.send` は、そこに「出してよい」で在り、読んでから 14 日以内で、置いた最低額以上の時だけ通ります（`not_read`）。
+- **対象の鍵は決まった形だけ。** 募集の ID は源ごとの形（ココナラは `coconala_<先頭が 0 でない数字>`）。相手の ID は小文字・`:` なし。合わない物は直さずに拒みます。
+- **1 日・1 か月は、その Agent の時刻の地域で数える**（地域が無い時は UTC）。
+- **閉じている時は、手を持つ設計を保存しない**（自分用 Agent の入口が 400）。
+- **手が頼んだ登録は、本人が開ける。** 手の記録の行から `registration.open` を押すと、その仕事だけの鍵（本人と仕事の ID からの HMAC。1 日まで）を受け取り、今ある登録の入口で状況を読み、確かめの頁へ進みます。別の本人は開けません。
+- **足すだけの表は、REPLACE でも置き換えられない**（`BEFORE INSERT` の trigger）。
 
 ## 4. 表と入口
 
 | 物 | 名前 |
 | --- | --- |
-| 表 | `noah_mandates`・`noah_hand_calls`・`noah_hand_brakes`・`noah_hand_runs`（`drizzle/0090_noah_hands.sql`） |
-| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`。運営だけ `brake.set`・`brake.clear`） |
+| 表 | `noah_mandates`・`noah_hand_calls`・`noah_hand_brakes`・`noah_hand_runs`・`noah_hand_postings`（`drizzle/0090_noah_hands.sql`） |
+| 入口 | `GET`・`POST /api/noah/hands`（`mandate.agree`・`mandate.revoke`・`registration.open`。運営だけ `brake.set`・`brake.clear`。範囲の本人の部分は `:` を含んでよい） |
 | 設定 | `NOAH_HANDS`（`on` で開く） |
 | 作業票 296 がつなぐ所 | `createNoahHandsRunner` の `rule(hand, destination) => 'allowed' \| 'accepted' \| 'silent' \| 'forbidden' \| 'unknown'` と `executors['earn.proposal.send']: (ctx, args) => Promise<{ state, summary }>`、入口の `rule` |
 

@@ -5,6 +5,7 @@
 -- 本番 D1 への適用は、AGENTS.md §6 の「足す migration」の手順で行う（この作業では当てない）。設定（NOAH_HANDS）は閉じたまま。
 
 -- 委任状。1 つの Agent に、止めていない委任状は 1 つ（新しく同意する時は、前の物に revoked_at を入れてから足す）。
+-- destinations は、同意した時の相手の ID の一覧（後から広がる値は置かない）。future は、同意の後に運営が足した相手の扱い（ask・auto）。
 CREATE TABLE IF NOT EXISTS noah_mandates (
   id TEXT PRIMARY KEY NOT NULL CHECK (length(id) = 36),
   owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 200),
@@ -12,7 +13,8 @@ CREATE TABLE IF NOT EXISTS noah_mandates (
   design_digest TEXT NOT NULL CHECK (length(design_digest) = 64),
   hands TEXT NOT NULL CHECK (json_valid(hands) AND json_type(hands) = 'array' AND length(hands) <= 400),
   level TEXT NOT NULL CHECK (level IN ('none', 'contact', 'payout', 'document')),
-  destinations TEXT NOT NULL CHECK (destinations = '"verified"' OR (json_valid(destinations) AND json_type(destinations) = 'array' AND length(destinations) <= 2000)),
+  destinations TEXT NOT NULL CHECK (json_valid(destinations) AND json_type(destinations) = 'array' AND length(destinations) <= 2000),
+  future TEXT NOT NULL CHECK (future IN ('ask', 'auto')),
   sends_per_day INTEGER NOT NULL CHECK (sends_per_day BETWEEN 0 AND 30),
   signups_per_month INTEGER NOT NULL CHECK (signups_per_month BETWEEN 0 AND 10),
   mode TEXT NOT NULL CHECK (mode IN ('auto', 'confirm')),
@@ -28,6 +30,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS noah_mandates_live ON noah_mandates(owner_id, 
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_mandates_owner ON noah_mandates(owner_id, agent_id, agreed_at);
 --> statement-breakpoint
+-- REPLACE（古い行を消してから足す）で、止めた委任状を生き返らせない。
+CREATE TRIGGER IF NOT EXISTS noah_mandates_no_replace BEFORE INSERT ON noah_mandates
+WHEN EXISTS (SELECT 1 FROM noah_mandates m WHERE m.id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'noah_mandates rows cannot be replaced');
+END;
+--> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_mandates_no_delete BEFORE DELETE ON noah_mandates
 BEGIN
   SELECT RAISE(ABORT, 'noah_mandates is append-only');
@@ -36,7 +45,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS noah_mandates_frozen BEFORE UPDATE ON noah_mandates
 WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL OR NEW.id IS NOT OLD.id OR NEW.owner_id IS NOT OLD.owner_id OR NEW.agent_id IS NOT OLD.agent_id
   OR NEW.design_digest IS NOT OLD.design_digest OR NEW.hands IS NOT OLD.hands OR NEW.level IS NOT OLD.level OR NEW.destinations IS NOT OLD.destinations
-  OR NEW.sends_per_day IS NOT OLD.sends_per_day OR NEW.signups_per_month IS NOT OLD.signups_per_month OR NEW.mode IS NOT OLD.mode OR NEW.acks IS NOT OLD.acks
+  OR NEW.sends_per_day IS NOT OLD.sends_per_day OR NEW.signups_per_month IS NOT OLD.signups_per_month OR NEW.mode IS NOT OLD.mode OR NEW.acks IS NOT OLD.acks OR NEW.future IS NOT OLD.future
   OR NEW.text_version IS NOT OLD.text_version OR NEW.agreed_at IS NOT OLD.agreed_at OR NEW.expires_at IS NOT OLD.expires_at
 BEGIN
   SELECT RAISE(ABORT, 'noah_mandates only records revoked_at once');
@@ -70,6 +79,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS noah_hand_calls_target ON noah_hand_calls(owne
 CREATE INDEX IF NOT EXISTS noah_hand_calls_owner ON noah_hand_calls(owner_id, created_at);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_hand_calls_claimed ON noah_hand_calls(state, owner_id) WHERE state = 'claimed';
+--> statement-breakpoint
+-- REPLACE（古い行を消してから足す）で、unknown の行を置き換えさせない。
+CREATE TRIGGER IF NOT EXISTS noah_hand_calls_no_replace BEFORE INSERT ON noah_hand_calls
+WHEN EXISTS (SELECT 1 FROM noah_hand_calls c WHERE c.id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'noah_hand_calls rows cannot be replaced');
+END;
 --> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_hand_calls_no_delete BEFORE DELETE ON noah_hand_calls
 BEGIN
@@ -105,4 +121,17 @@ CREATE TABLE IF NOT EXISTS noah_hand_runs (
   mandate_id TEXT NOT NULL CHECK (length(mandate_id) = 36),
   design_digest TEXT NOT NULL CHECK (length(design_digest) = 64),
   created_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+-- 読んだ募集（earn.sources.read が置く）。応募の手は、ここに「出してよい」で在り、読んでから 14 日以内の募集にだけ出る。
+-- 依頼者の名前と本文は置かない。同じ募集を読み直したら、判定と時刻を新しくする。
+CREATE TABLE IF NOT EXISTS noah_hand_postings (
+  owner_id TEXT NOT NULL CHECK (length(owner_id) BETWEEN 1 AND 200),
+  agent_id TEXT NOT NULL CHECK (length(agent_id) = 36),
+  source TEXT NOT NULL CHECK (length(source) BETWEEN 1 AND 80),
+  posting TEXT NOT NULL CHECK (length(posting) BETWEEN 1 AND 96),
+  decision TEXT NOT NULL CHECK (decision IN ('propose', 'skip')),
+  floor_yen INTEGER CHECK (floor_yen IS NULL OR floor_yen >= 0),
+  read_at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, agent_id, source, posting)
 );

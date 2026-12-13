@@ -4,22 +4,32 @@
  * skip は本人に聞かない・鳴らさない。ask は、委任状が「毎回確かめる」で、欠けたのが範囲（out_of_scope）だけの時。
  */
 import {
-  NOAH_HANDS_LIMITS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
+  NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
 } from './noah-hands.ts';
 
 export type HandGateReason =
   | 'closed' | 'unbound'
   | 'not_in_design' | 'design_changed'
-  | 'no_mandate' | 'expired' | 'revoked' | 'out_of_scope'
+  | 'no_mandate' | 'expired' | 'revoked' | 'out_of_scope' | 'new_destination' | 'owner_denied' | 'owner_confirm' | 'changed'
   | 'unverified' | 'rule_silent' | 'rule_forbidden'
   | 'brake'
   | 'already'
-  | 'content'
+  | 'content' | 'not_read'
   | 'cap';
 export const HAND_GATE_REASONS: readonly HandGateReason[] = [
-  'closed', 'unbound', 'not_in_design', 'design_changed', 'no_mandate', 'expired', 'revoked', 'out_of_scope',
-  'unverified', 'rule_silent', 'rule_forbidden', 'brake', 'already', 'content', 'cap',
+  'closed', 'unbound', 'not_in_design', 'design_changed', 'no_mandate', 'expired', 'revoked', 'out_of_scope', 'new_destination',
+  'owner_denied', 'owner_confirm', 'changed', 'unverified', 'rule_silent', 'rule_forbidden', 'brake', 'already', 'content', 'not_read', 'cap',
 ];
+/**
+ * 本人がその登録先について決めた事（登録情報の「任せる範囲」。lib/noah-profile-store.ts の authorizeRevision と同じ読み方）。
+ * none: まだ何も決めていない（委任状が、最初の確かめだけを飛ばしてよい）。allow: 任せる。deny: 任せない。confirm: 毎回確かめる。
+ * changed: 登録先の条件の digest が、本人が前に確かめた時から変わった。paused: 本人がすべての委任を止めている。
+ */
+export type HandOwnerSetting = 'none' | 'allow' | 'deny' | 'confirm' | 'changed' | 'paused';
+/** 読んだ募集の記録（noah_hand_postings）。 */
+export type HandPostingRecord = { decision: 'propose' | 'skip'; floorYen: number | null; readAt: number };
+/** 聞く（ask）にしてよい印。これだけが欠けた時は、手は動かさずに本人に知らせる。 */
+const ASKABLE: readonly HandGateReason[] = ['new_destination', 'owner_confirm', 'changed'];
 /** 相手の決まりの判定（作業票 294 の売り場の印から、296 がつなぐ）。 */
 export type HandRuleVerdict = 'allowed' | 'accepted' | 'silent' | 'forbidden' | 'unknown';
 export type HandCallState = 'claimed' | 'sent' | 'failed' | 'unknown' | 'skipped';
@@ -39,8 +49,12 @@ export type HandGateInput = {
   target: { destination: string; targetKey: string } | null;
   /** この手で要る本人情報の段。 */
   level: HandLevel;
-  /** 相手が、確かめた相手の一覧（委任状の "verified"）に入っているか。 */
+  /** 相手が、今の確かめた相手の一覧に入っているか。 */
   known: boolean;
+  /** 名乗る手の時: 本人がその登録先について決めた事。省くと none。 */
+  owner?: HandOwnerSetting;
+  /** 応募の手の時: その本人・その Agent が読んだ募集の記録（無ければ null）。 */
+  posting?: HandPostingRecord | null;
   /** 2. 今の設計の手と digest。 */
   design: { hands: readonly string[]; digest: string };
   /** 3. 生きている（止めていない）委任状。無ければ、いちばん新しい物（期限切れ・止めた物を見分けるため）か null。 */
@@ -92,8 +106,17 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   else if (m.revokedAt !== null) failures.push('revoked');
   else if (m.expiresAt <= input.now) failures.push('expired');
   else {
-    const destinationOk = m.destinations === 'verified' ? input.known : m.destinations.includes(input.destination) && input.known;
-    if (!m.hands.includes(input.hand) || !destinationOk || handLevelRank(input.level) > handLevelRank(m.level)) failures.push('out_of_scope');
+    // 相手は、同意した時の一覧で固める。後から足された相手は、future が auto で、本人確認の段でない時だけ聞かずに進む。
+    const listed = m.destinations.includes(input.destination) && input.known;
+    if (!m.hands.includes(input.hand) || !input.known || handLevelRank(input.level) > handLevelRank(m.level)) failures.push('out_of_scope');
+    else if (!listed && (m.future !== 'auto' || input.level === 'document')) failures.push('new_destination');
+  }
+  // 本人が登録先ごとに決めた事を、委任状は越えない（飛ばしてよいのは、まだ何も決めていない時の最初の確かめだけ）。
+  if (kind === 'identity') {
+    const owner = input.owner ?? 'none';
+    if (owner === 'deny' || owner === 'paused') failures.push('owner_denied');
+    else if (owner === 'confirm') failures.push('owner_confirm');
+    else if (owner === 'changed') failures.push('changed');
   }
   // 4
   if (input.rule === undefined) {
@@ -108,7 +131,13 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   let previous: HandCallState | undefined;
   if (input.target && input.previous && input.previous !== 'skipped') { failures.push('already'); previous = input.previous; }
   // 7
-  if (input.hand === 'earn.proposal.send' && !proposalContentOk(input.args as ProposalSendArgs, input.today, input.offerFloorYen ?? (() => null))) failures.push('content');
+  if (input.hand === 'earn.proposal.send') {
+    const args = input.args as ProposalSendArgs;
+    if (!proposalContentOk(args, input.today, input.offerFloorYen ?? (() => null))) failures.push('content');
+    // 読んで「出してよい」となった募集にだけ（読んでから 14 日以内・置いた最低額以上）。
+    const p = input.posting;
+    if (!p || p.decision !== 'propose' || input.now - p.readAt > NOAH_HAND_POSTING_DAYS * 86_400_000 || p.readAt > input.now || (p.floorYen !== null && args.priceYen < p.floorYen)) failures.push('not_read');
+  }
   // 8
   const L = NOAH_HANDS_LIMITS;
   if (input.counts.runsThisRun >= L.usesPerRun
@@ -122,6 +151,8 @@ export function handGate(input: HandGateInput): HandGateResult {
   const { failures, previous } = handGateFailures(input);
   if (!failures.length) return { decision: 'run', reason: null };
   const reason = failures[0];
-  const ask = input.mandate?.mode === 'confirm' && failures.length === 1 && reason === 'out_of_scope';
+  // 聞くのは、欠けたのが「聞いてよい印」だけの時（委任状が confirm の時は、範囲の外も聞く）。ほかが 1 つでも欠けたら skip。
+  const askable = (r: HandGateReason) => ASKABLE.includes(r) || (r === 'out_of_scope' && input.mandate?.mode === 'confirm');
+  const ask = failures.every(askable);
   return { decision: ask ? 'ask' : 'skip', reason, ...(previous ? { previous } : {}) };
 }

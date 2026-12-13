@@ -18,7 +18,7 @@ type HandsView = {
   destinations: { id: string; level: Level; label: string }[];
   mandate: { text: string; textVersion: string; ackText: string };
   limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
-  mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: 'verified' | string[]; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
+  mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
   calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number }[];
 };
 const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
@@ -30,6 +30,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   const [picked, setPicked] = useState<string[] | null>(null), [level, setLevel] = useState<Level>('contact');
   const [sends, setSends] = useState<number | null>(null), [signups, setSignups] = useState<number | null>(null), [months, setMonths] = useState<number | null>(null);
   const [mode, setMode] = useState<'auto' | 'confirm'>('auto'), [agreed, setAgreed] = useState(false);
+  // 同意の後に Noah が足した相手の扱い。初めの値は auto（本人の言葉「もう全く俺は触らん」）。
+  const [future, setFuture] = useState<'ask' | 'auto'>('auto'), [notice, setNotice] = useState('');
   // 委任状が生きているかは、読んだ時刻で見る（描く時に時計を読まない）。
   const [readAt, setReadAt] = useState(0);
   const endpoint = useMemo(() => '/api/noah/hands?' + new URLSearchParams({ agentId: personalAgentId }), [personalAgentId]);
@@ -43,6 +45,24 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
     } catch { /* 読めない時は何も出さない */ }
   }, [endpoint]);
   useEffect(() => { const id = setTimeout(() => void read(), 0); return () => clearTimeout(id); }, [read]);
+
+  /** 手が頼んだ登録を、今ある登録の画面で開く（その仕事だけの鍵を受け取り、登録の入口に状況を聞く）。 */
+  async function openRegistration(callId: string) {
+    if (!view || pending) return;
+    setPending(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/noah/hands', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope }, body: JSON.stringify({ action: 'registration.open', callId }),
+      });
+      const ticket = await response.json().catch(() => null) as { jobId?: string; key?: string; error?: unknown } | null;
+      if (!response.ok || !ticket?.jobId || !ticket.key) { setError(typeof ticket?.error === 'string' ? ticket.error : '開ける登録が見つかりません。'); return; }
+      const status = await fetch('/api/noah/registration?' + new URLSearchParams({ job: ticket.jobId }), { cache: 'no-store', headers: { 'X-Noah-Registration-Key': ticket.key } });
+      const job = (await status.json().catch(() => null) as { job?: { verificationUrl?: unknown } } | null)?.job;
+      if (typeof job?.verificationUrl === 'string' && job.verificationUrl) window.location.assign(job.verificationUrl);
+      else setNotice('本人の確かめは、今は要りません。');
+    } catch { setError('開ける登録が見つかりません。'); } finally { setPending(false); }
+  }
 
   async function act(body: Record<string, unknown>) {
     if (!view || pending) return false;
@@ -75,10 +95,11 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
     <h4>{t('この Agent が持つ手')}</h4>
     <ul>{hands.map(name => <li key={name}>{label(name)}</li>)}</ul>
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {notice && <p className={styles.note}>{t(notice)}</p>}
     {!live ? <form onSubmit={event => {
       event.preventDefault();
       if (!ready) return;
-      void act({ action: 'mandate.agree', agentId: personalAgentId, hands: chosen, level, destinations: 'verified', sendsPerDay: sendsValue, signupsPerMonth: signupsValue, months: monthsValue, mode, acks: [], textVersion: view.mandate.textVersion })
+      void act({ action: 'mandate.agree', agentId: personalAgentId, hands: chosen, level, destinations: view.destinations.map(d => d.id), future, sendsPerDay: sendsValue, signupsPerMonth: signupsValue, months: monthsValue, mode, acks: [], textVersion: view.mandate.textVersion })
         .then(done => { if (done) setAgreed(false); });
     }}>
       <h5>{t('委任状')}</h5>
@@ -90,7 +111,10 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <label>{t('どの段の本人情報まで')}<select value={level} disabled={pending} onChange={event => { setLevel(event.target.value as Level); setAgreed(false); }}>
         {(Object.keys(LEVEL_LABEL) as Level[]).map(value => <option key={value} value={value}>{t(LEVEL_LABEL[value])}</option>)}
       </select></label>
-      <p className={styles.note}>{t('相手: 確かめた相手の全部')}</p>
+      <p className={styles.note}>{t('相手: 今、確かめた相手の全部')}</p>
+      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
+      <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
+        onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
       <label>{t('1 日の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('月の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
@@ -116,6 +140,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
         <span>{time(call.createdAt)}</span>
         <span>{call.destination}</span>
         <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
+        {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
+          && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
       </li>)}</ul>
     </>}
   </div>;

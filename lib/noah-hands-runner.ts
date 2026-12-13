@@ -8,17 +8,22 @@
  * - skip は本人に聞かない・鳴らさない（出来事にだけ入れる）。
  * - 出来事・記録・ログに、本人情報の値を入れない（記録は引数の SHA-256 だけ。まとめは実行する役が作る、公開してよい短い文）。
  */
-import { handGate, type HandCallState, type HandRuleVerdict } from './noah-hand-gate.ts';
+import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
+import { standingLocal } from './noah-standing-contract.ts';
 import {
-  NOAH_HANDS_LIMITS as L, NOAH_HAND_SOURCES, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines,
-  handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type RegistrationStartArgs,
+  NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDayStart, handDesignDigest, handDestination, handEventKey, handKind, handMonthStart, handPromptLines,
+  handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
 
 export type HandExecutorContext = { ownerId: string; agentId: string; callId: string; destination: string; level: HandLevel; now: number; today: string };
-export type HandExecutorResult = { state: 'sent' | 'failed' | 'unknown'; summary: string };
+export type HandExecutorResult = {
+  state: 'sent' | 'failed' | 'unknown'; summary: string;
+  /** earn.sources.read だけ: 読んだ募集ごとの判定（noah_hand_postings に置く。依頼者の名前と本文は入れない）。 */
+  postings?: { posting: string; propose: boolean; floorYen: number | null }[];
+};
 /** 実行する役（外から渡す。この作業票でつなぐのは earn.sources.read と registration.start だけ）。 */
 export type HandExecutor = (ctx: HandExecutorContext, args: HandArgs) => Promise<HandExecutorResult>;
 
@@ -31,8 +36,10 @@ export type NoahHandsRunnerDeps = {
   executors: Partial<Record<HandName, HandExecutor>>;
   /** 確かめた相手か・要る本人情報の段（登録先の項目から）。知らない相手は null。 */
   destination: (hand: HandName, destination: string) => { level: HandLevel } | null;
-  /** v2 の文に出す、名前を出してよい相手（委任状が "verified" の時）。 */
+  /** 画面に出す、今の確かめた相手（使わない時は省く）。 */
   knownDestinations?: () => string[];
+  /** 名乗る手: 本人がその登録先について決めた事（lib/noah-hands-executors.ts の registrationOwnerSetting）。省くと none。 */
+  ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
   /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
   rule?: (hand: HandName, destination: string) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
@@ -45,7 +52,7 @@ export type HandRunNotice = { code: 'hands:ask' | 'hands:document' | 'hands:brak
 export type StandingHands = {
   prepare(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan }): Promise<{ version: string; render: (plan: SavedPersonalPlan, context: string) => string } | null>;
   isV2(ownerId: string, agentId: string, runId: string): Promise<boolean>;
-  act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
+  act(input: { ownerId: string; agentId: string; runId: string; timeZone?: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
 };
 
 const today = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -74,10 +81,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     if (!mandate || mandate.revokedAt !== null || mandate.expiresAt <= now) return null;
     await store.staleToUnknown(input.ownerId, input.runId, now);
     await store.markRun({ runId: input.runId, ownerId: input.ownerId, agentId: input.agentId, mandateId: mandate.id, designDigest: await handDesignDigest(input.plan), now });
-    const named = mandate.destinations === 'verified'
-      ? [...Object.keys(NOAH_HAND_SOURCES), ...(deps.knownDestinations?.() ?? [])]
-      : mandate.destinations;
-    const destinations = [...new Set(named)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const destinations = [...new Set(mandate.destinations)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     return {
       version: NOAH_STANDING_PROMPT_VERSION_V2,
       render: (plan: SavedPersonalPlan, context: string) => personalStandingPromptV2(plan, context, handPromptLines(designHands(plan.hands) ?? []), destinations),
@@ -88,14 +92,11 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     return (await store.run(ownerId, agentId, runId)) !== null;
   }
 
-  async function act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }) {
+  async function act(input: { ownerId: string; agentId: string; runId: string; timeZone?: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }) {
     const events: HandRunEvent[] = [], notices: HandRunNotice[] = [];
-    const owner = input.ownerId, agentId = input.agentId, runId = input.runId;
-    const now = deps.now(), day = today(now);
-    await store.staleToUnknown(owner, runId, now);
-    const mandate = await store.mandate(owner, agentId);
+    const owner = input.ownerId, agentId = input.agentId, runId = input.runId, zone = input.timeZone ?? 'UTC';
+    await store.staleToUnknown(owner, runId, deps.now());
     const design = { hands: designHands(input.plan?.hands) ?? [], digest: input.plan ? await handDesignDigest(input.plan) : '' };
-    const brakes = (await store.brakes()).map((b) => b.scope);
     let runs = 0;
     const push = (seq: number, text: string) => events.push({ eventKey: handEventKey(runId, seq), text });
     for (const [seq, use] of input.uses.slice(0, L.usesPerRun).entries()) {
@@ -105,15 +106,23 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         push(seq, handResultText({ hand: use.hand, destination: null, targetKey: null, state: 'skipped', reason: 'ledger' }));
         continue;
       }
+      // 委任状・ブレーキ・数は、手を 1 つ動かすたびに読み直す（途中で止めた後に、残りの手を通さない）。
+      const now = deps.now(), day = standingLocal(now, zone).day;
+      const mandate = await store.mandate(owner, agentId);
+      const brakes = (await store.brakes()).map((b) => b.scope);
       const hand = use.hand;
       const destination = handDestination(hand, args), target = handTarget(hand, args);
       const info = deps.destination(hand, destination);
       const level: HandLevel = hand === 'registration.start' ? maxLevel([(args as RegistrationStartArgs).level, info?.level ?? 'none']) : 'none';
       const previous = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
-      const counts = await store.counts(owner, now);
+      const bounds = { dayStart: handDayStart(now, zone), monthStart: handMonthStart(now, zone) };
+      const counts = await store.counts(owner, bounds);
+      const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
+      const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
         design, mandate, rule: deps.rule?.(hand, destination), brakes, previous, today: day, offerFloorYen: floor,
+        ...(owned ? { owner: owned } : {}), ...(posting !== undefined ? { posting } : {}),
         counts: { ...counts, runsThisRun: runs },
       });
       const call = {
@@ -123,7 +132,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const skip = async (reason: string, decision: 'skip' | 'ask', prev?: HandCallState) => {
         if (!await store.record({ ...call, decision, reason, state: 'skipped' })) return (await store.bySeq(runId, seq)) ? 'replay' : 'gone';
         push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'skipped', reason, previous: prev }));
-        if (decision === 'ask') notices.push({ code: 'hands:ask', key: `hands:ask:${call.id}`, immediate: false });
+        // 聞く時は、同じ委任状・同じ印・同じ相手につき 1 回だけ知らせる。
+        if (decision === 'ask') notices.push({ code: 'hands:ask', key: `hands:ask:${mandate?.id ?? '-'}:${reason}:${destination}`, immediate: false });
         return 'recorded';
       };
       if (gate.decision !== 'run') {
@@ -131,11 +141,15 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         if (done === 'gone') break; // 実行の印が外れた（もう受け終えた）。後の手も足さない。
         continue;
       }
-      if (!await store.claim(call, { sendsPerDay: mandate!.sendsPerDay, signupsPerMonth: mandate!.signupsPerMonth })) {
-        // 同じ実行の同じ番がもうある（2 回受けた）→ 何もしない。そうでなければ、同時に来た物が先に対象か数を取った。
+      const brakeScopes = ['all', `destination:${destination}`, `owner:${owner}`, `pair:${owner}:${destination}`];
+      if (!await store.claim(call, { mandateId: mandate!.id, now, brakeScopes, sendsPerDay: mandate!.sendsPerDay, signupsPerMonth: mandate!.signupsPerMonth, ...bounds })) {
+        // 同じ実行の同じ番がもうある（2 回受けた）→ 何もしない。そうでなければ、同時に来た物（止める・ブレーキ・同じ対象・数）が先に入った。
         if (await store.bySeq(runId, seq)) continue;
+        const fresh = await store.mandate(owner, agentId);
+        const braked = (await store.brakes()).some((b) => brakeScopes.includes(b.scope));
         const raced = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
-        const done = await skip(raced ? 'already' : 'cap', 'skip', raced ?? undefined);
+        const reason = !fresh || fresh.revokedAt !== null ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
+        const done = await skip(reason, 'skip', raced ?? undefined);
         if (done === 'gone') break;
         continue;
       }
@@ -143,9 +157,13 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       let out: HandExecutorResult;
       try {
         const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day }, args);
-        out = ['sent', 'failed', 'unknown'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '' } : { state: 'unknown', summary: '' };
+        out = ['sent', 'failed', 'unknown'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
       await store.settle(call.id, out.state, deps.now());
+      // 読んだ募集の判定を置く（応募の手は、ここに「出してよい」で在る募集にだけ出る）。
+      if (hand === 'earn.sources.read' && out.postings?.length) {
+        await store.putPostings({ ownerId: owner, agentId, source: destination, now: deps.now(), postings: out.postings }).catch(() => log({ stage: 'postings', outcome: 'error' }));
+      }
       push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: out.state, reason: null, summary: out.summary }));
       log({ stage: 'hand', hand, kind: handKind(hand), outcome: out.state });
       // 本人確認の段の登録を出した時は、すぐ知らせる（夜の決まりの外）。
@@ -154,9 +172,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       if (out.state !== 'sent') {
         const streak = await store.streak(owner, destination, L.harmStreak);
         if (streak.length >= L.harmStreak && streak.every((s) => s === 'failed' || s === 'unknown')) {
-          const scope = `pair:${owner}:${destination}`;
-          if (await store.setBrake({ id: uuid(), scope, reason: 'harm-streak', setBy: 'auto', now: deps.now() })) {
-            brakes.push(scope);
+          if (await store.setBrake({ id: uuid(), scope: `pair:${owner}:${destination}`, reason: 'harm-streak', setBy: 'auto', now: deps.now() })) {
             notices.push({ code: 'hands:brake', key: `hands:brake:${destination}:${today(deps.now())}`, immediate: true });
             log({ stage: 'brake', outcome: 'auto' });
           }

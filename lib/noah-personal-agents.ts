@@ -110,6 +110,8 @@ export function createNoahPersonalAgentsApi(deps: {
   runtime: (body: Record<string, unknown>) => Promise<Response>;
   /** つなげる LLM を棚から選ぶ（lib/eve-shelf-server.ts）。無い時・null の時・投げた時は、今の動きのまま。 */
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
+  /** 設定 NOAH_HANDS が開いているか（作業票 293）。閉じている時は、手を持つ設計を保存させない。 */
+  handsOpen?: boolean;
 }) {
   return async (request: Request) => {
     try {
@@ -133,7 +135,7 @@ export function createNoahPersonalAgentsApi(deps: {
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
       if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId'].includes(k))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
       const plan = evePersonalPlan(body.plan);
-      if (!plan) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
+      if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
       const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;
       const localModel = isEveLocalBuildModel(body.buildModel) ? body.buildModel : undefined;
       if (body.buildModel !== undefined && !cloudModel && !localModel) throw new NoahAgentError('ビルド用LLMを選び直してください。');

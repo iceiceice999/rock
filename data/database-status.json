@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 347,
+    "tableCount": 348,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 270,
+    "tableCount": 271,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -151,6 +151,7 @@
       "noah_forecast_prizes",
       "noah_hand_brakes",
       "noah_hand_calls",
+      "noah_hand_postings",
       "noah_hand_runs",
       "noah_inbox_items",
       "noah_inbox_keys",
@@ -438,6 +439,7 @@
           "noah_forecast_prizes",
           "noah_hand_brakes",
           "noah_hand_calls",
+          "noah_hand_postings",
           "noah_hand_runs",
           "noah_inbox_items",
           "noah_inbox_keys",
@@ -556,7 +558,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 193
+        "tableCount": 194
       },
       {
         "id": "marketplace",
@@ -760,6 +762,7 @@
         "noah_forecast_prizes",
         "noah_hand_brakes",
         "noah_hand_calls",
+        "noah_hand_postings",
         "noah_hand_runs",
         "noah_inbox_items",
         "noah_inbox_keys",
@@ -901,7 +904,7 @@
         "work_jobs"
       ],
       "expectedAppliedThrough": "0090_noah_hands.sql",
-      "tableCount": 270,
+      "tableCount": 271,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",

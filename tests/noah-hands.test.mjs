@@ -15,7 +15,7 @@ const OWNER = 'user-owner-1';
 const DIGEST = 'd'.repeat(64);
 const mandate = (over = {}) => ({
   id: '00000000-0000-4000-8000-0000000000aa', ownerId: OWNER, agentId: '11111111-1111-4111-8111-111111111111', designDigest: DIGEST,
-  hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], level: 'contact', destinations: 'verified', sendsPerDay: 10, signupsPerMonth: 5,
+  hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests', 'kyc-site', 'test-site'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5,
   mode: 'auto', acks: [], textVersion: 'v', agreedAt: NOW - 1000, expiresAt: handMonthsLater(NOW, 12), revokedAt: null, ...over,
 });
 /** 8 つの条件を全部満たす入力（応募の手）。 */
@@ -25,7 +25,7 @@ const passing = (over = {}) => {
     now: NOW, open: true, bound: true, ownerId: OWNER, hand: 'earn.proposal.send', args, destination: 'coconala-requests',
     target: handTarget('earn.proposal.send', args), level: 'none', known: true,
     design: { hands: ['earn.sources.read', 'registration.start', 'earn.proposal.send'], digest: DIGEST }, mandate: mandate(), rule: 'allowed', brakes: [], previous: null,
-    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, ...over,
+    today: '2026-12-13', offerFloorYen: (offer) => (offer === 'csv-cleanup' ? 3000 : null), posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 1000 }, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 }, ...over,
   };
 };
 
@@ -48,6 +48,16 @@ void test('registration.start の引数に、値を入れられる鍵は 0', () 
     assert.equal(handArgs('registration.start', { destination: 'test-site', level: 'contact', [key]: 'x' }), null, key);
   }
   assert.equal(handArgs('registration.start', { destination: 'test-site', level: 'none' }), null);
+});
+
+void test('直し 1.6: 対象の鍵は決まった形だけ（大文字・先頭の 0・前後の空白・知らない源は、直さずに拒む）', () => {
+  assert.ok(handArgs('earn.proposal.send', proposal('coconala_123')));
+  for (const posting of ['COCONALA_123', 'coconala_0123', ' coconala_123', 'coconala_123 ', 'Coconala_123', 'coconala_', 'coconala_1234567890123']) {
+    assert.equal(handArgs('earn.proposal.send', proposal(posting)), null, posting);
+  }
+  assert.equal(handArgs('earn.proposal.send', proposal('coconala_1', { source: 'other-board' })), null);
+  for (const destination of ['Test-Site', ' test-site', 'test-site ', 'a:b', 'test.site']) assert.equal(handArgs('registration.start', { destination, level: 'contact' }), null, destination);
+  for (const source of ['Coconala-Requests', 'a:b']) assert.equal(handArgs('earn.sources.read', { source }), null, source);
 });
 
 void test('2 回出さない鍵: 応募は source と posting、登録は destination、読む手は作らない', () => {
@@ -117,7 +127,7 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
     ['revoked', { mandate: mandate({ revokedAt: NOW - 1 }) }],
     ['out_of_scope', { mandate: mandate({ hands: ['earn.sources.read'] }) }],
     ['out_of_scope', { known: false }],
-    ['out_of_scope', { mandate: mandate({ destinations: ['other-site'] }) }],
+    ['new_destination', { mandate: mandate({ destinations: ['other-site'], future: 'ask' }) }],
     ['unverified', { rule: undefined }],
     ['unverified', { rule: 'unknown' }],
     ['rule_silent', { rule: 'silent' }],
@@ -132,16 +142,33 @@ void test('門: 条件を 1 つだけ欠くと、その印で skip（条件ご�
     ['content', { args: proposal('coconala_100', { dueOn: '2026-12-13' }) }],
     ['content', { args: proposal('coconala_100', { text: PROPOSAL_TEXT + ' https://example.com' }) }],
     ['content', { args: proposal('coconala_100', { offer: 'no-such-offer' }) }],
+    ['not_read', { posting: null }],
+    ['not_read', { posting: { decision: 'skip', floorYen: 3000, readAt: NOW - 1000 } }],
+    ['not_read', { posting: { decision: 'propose', floorYen: 3000, readAt: NOW - 15 * 86_400_000 } }],
+    ['not_read', { posting: { decision: 'propose', floorYen: 9000, readAt: NOW - 1000 } }],
     ['cap', { counts: { sendsToday: 10, signupsThisMonth: 0, runsThisRun: 0 } }],
     ['cap', { counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 3 } }],
   ];
+  const regArgs = { destination: 'test-site', level: 'contact' };
+  const registration = (over) => ({ hand: 'registration.start', args: regArgs, destination: 'test-site', target: handTarget('registration.start', regArgs), level: 'contact', posting: undefined, ...over });
+  cases.push(['owner_denied', registration({ owner: 'deny' })], ['owner_denied', registration({ owner: 'paused' })]);
+  // 後から足された相手: future が auto でも、本人確認の段なら聞く。auto で段が低ければ通る。
+  const kyc = { destination: 'kyc-site', level: 'document' };
+  assert.deepEqual(handGate(passing(registration({ args: kyc, destination: 'kyc-site', target: handTarget('registration.start', kyc), level: 'document', mandate: mandate({ destinations: ['coconala-requests'], level: 'document' }) }))), { decision: 'ask', reason: 'new_destination' });
+  assert.equal(handGate(passing({ mandate: mandate({ destinations: ['other-site'] }) })).decision, 'run');
   for (const [reason, over] of cases) {
     const result = handGate(passing(over));
-    assert.equal(result.decision, 'skip', reason);
+    assert.equal(result.decision, reason === 'new_destination' ? 'ask' : 'skip', reason);
     assert.equal(result.reason, reason, JSON.stringify(over).slice(0, 80));
   }
   assert.deepEqual(handGate(passing({ previous: 'unknown' })).previous, 'unknown');
-  assert.equal(new Set(cases.map(([r]) => r)).size, HAND_GATE_REASONS.length);
+  // 聞く印（本人の「毎回確かめる」・条件の変更）。名乗る手で、ほかが全部満たされた時。
+  assert.deepEqual(handGate(passing(registration({ owner: 'confirm' }))), { decision: 'ask', reason: 'owner_confirm' });
+  assert.deepEqual(handGate(passing(registration({ owner: 'changed' }))), { decision: 'ask', reason: 'changed' });
+  assert.deepEqual(handGate(passing(registration({ owner: 'none' }))), { decision: 'run', reason: null });
+  // 聞く印でも、ほかが 1 つ欠けたら skip（ブレーキの時は聞かない）。
+  assert.equal(handGate(passing(registration({ owner: 'confirm', brakes: ['all'] }))).decision, 'skip');
+  assert.equal(new Set([...cases.map(([r]) => r), 'owner_confirm', 'changed']).size, HAND_GATE_REASONS.length);
 });
 
 void test('門: 名乗る手の段・月の数。読む手は、決まりの関数が無くても通る', () => {

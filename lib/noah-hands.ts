@@ -1,3 +1,4 @@
+import { standingLocal, standingLocalDayStart, standingLocalToUtc } from './noah-standing-contract.ts';
 /**
  * Agent の「手」の台帳（作業票 293・設計 docs/noah/dove-and-registration-20261214.md 6 章）。
  * 手は、Agent が外に起こせる操作 1 つ。モデルは返事の最後に `use: <手> || <JSON>` と書くだけで、動かすのは AMC（lib/noah-hands-runner.ts）。
@@ -76,9 +77,12 @@ export const isHandName = (value: unknown): value is HandName => typeof value ==
 export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';
 export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
 
-/** 確かめた源（公開の募集を読む所）。今は、ココナラの公開の募集だけ。 */
-export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string }>> = Object.freeze({
-  'coconala-requests': { label: 'ココナラの公開の募集' },
+/**
+ * 確かめた源（公開の募集を読む所）。今は、ココナラの公開の募集だけ。
+ * posting は、その源の募集の ID の決まった形（2 回出さない鍵になるので、合わない物は直さずに拒む）。
+ */
+export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp }>> = Object.freeze({
+  'coconala-requests': { label: 'ココナラの公開の募集', posting: /^coconala_[1-9][0-9]{0,11}$/u },
 });
 
 /** 出来事の出どころ（モデルに見せる名前）。表の CHECK は変えないので、箱には work_returned と鍵の頭 `hand:` で入れる。 */
@@ -96,9 +100,8 @@ export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const exactKeys = (v: Record<string, unknown>, required: string[], optional: string[] = []) =>
   required.every((k) => Object.hasOwn(v, k)) && Object.keys(v).every((k) => required.includes(k) || optional.includes(k));
-/** 相手の ID（源・登録先）。登録先の ID（lib/noah-registration.ts の identifier）と同じ形。 */
+/** 相手の ID（源・登録先）。登録先の ID（lib/noah-registration.ts の identifier）と同じ形。小文字だけ・`:` を含まない（ブレーキの範囲 pair:<本人>:<相手> の区切りが一意に決まる）。 */
 export const HAND_DESTINATION = /^[a-z0-9][a-z0-9_-]{0,79}$/u;
-const POSTING = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/u;
 const OFFER = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,95}$/u;
 const chars = (value: string) => Array.from(value).length;
 const validDay = (value: unknown): value is string => {
@@ -131,8 +134,8 @@ export function handArgs(hand: unknown, value: unknown): HandArgs | null {
   // earn.proposal.send
   if (!exactKeys(value, ['source', 'posting', 'offer', 'priceYen', 'dueOn', 'text'])) return null;
   const { source, posting, offer, priceYen, dueOn, text } = value;
-  if (typeof source !== 'string' || !HAND_DESTINATION.test(source)) return null;
-  if (typeof posting !== 'string' || !POSTING.test(posting)) return null;
+  if (typeof source !== 'string' || !Object.hasOwn(NOAH_HAND_SOURCES, source)) return null;
+  if (typeof posting !== 'string' || !NOAH_HAND_SOURCES[source].posting.test(posting)) return null;
   if (typeof offer !== 'string' || !OFFER.test(offer)) return null;
   if (!Number.isSafeInteger(priceYen) || (priceYen as number) < 1 || (priceYen as number) > L.priceMaxYen) return null;
   if (!validDay(dueOn)) return null;
@@ -192,7 +195,8 @@ export async function handDesignDigest(plan: Record<string, unknown>): Promise<s
 // ---------------- 委任状 ----------------
 export type HandMandate = {
   id: string; ownerId: string; agentId: string; designDigest: string; hands: HandName[]; level: HandLevel;
-  destinations: 'verified' | string[]; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm';
+  /** 同意した時の相手の ID の一覧。future は、同意の後に運営が足した相手の扱い。 */
+  destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm';
   acks: { destination: string; version: string }[]; textVersion: string; agreedAt: number; expiresAt: number; revokedAt: number | null;
 };
 
@@ -207,9 +211,11 @@ export function maxLevel(levels: readonly HandLevel[]): HandLevel {
   return levels.reduce<HandLevel>((top, level) => (handLevelRank(level) > handLevelRank(top) ? level : top), 'none');
 }
 
-/** 1 日（UTC）の始まりと、月（UTC）の始まり。数は、この境で数える。 */
-export const handDayStart = (ms: number) => Math.floor(ms / 86_400_000) * 86_400_000;
-export const handMonthStart = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
+/** 1 日と 1 か月の始まり。その Agent の時刻の地域で数える（地域が無い・正しくない時は UTC）。 */
+export const handDayStart = (ms: number, timeZone = 'UTC') => standingLocalDayStart(ms, timeZone);
+export const handMonthStart = (ms: number, timeZone = 'UTC') => standingLocalToUtc(`${standingLocal(ms, timeZone).day.slice(0, 7)}-01`, 0, timeZone);
+/** 読んだ募集に応募してよい日数。 */
+export const NOAH_HAND_POSTING_DAYS = 14;
 /** 期限（同意した時から n か月）。 */
 export const handMonthsLater = (ms: number, months: number) => { const d = new Date(ms); d.setUTCMonth(d.getUTCMonth() + months); return d.getTime(); };
 

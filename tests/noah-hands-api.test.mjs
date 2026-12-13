@@ -6,17 +6,18 @@ import { readFileSync } from 'node:fs';
 import { handsFixture, OWNER, OTHER, AGENT, PLAN, PLAN_H, NOW } from './fixtures/noah/hands.mjs';
 import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
 import { createNoahHandsStore } from '../lib/noah-hands-store.ts';
-import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel } from '../lib/noah-hands-executors.ts';
+import { createRegistrationExecutor, createSourcesReadExecutor, registrationDestinationLevel, registrationOwnerSetting } from '../lib/noah-hands-executors.ts';
 import { NOAH_MANDATE_TEXT_VERSION } from '../lib/noah-hands.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const ORIGIN = 'https://noah.test';
-function api(f, { open = true, owner = OWNER, operator = false, rule } = {}) {
+function api(f, { open = true, owner = OWNER, operator = false, rule, registrationKey } = {}) {
   const agents = new Map([[`${OWNER}:${AGENT}`, PLAN_H], [`${OTHER}:${AGENT}`, PLAN]]);
   const handle = createNoahHandsApi({
     open, authenticate: async () => owner, store: createNoahHandsStore({ db: f.db }),
     agents: { async get(o, id) { const plan = agents.get(`${o}:${id}`); return plan ? { plan } : null; } },
     destinations: () => [{ id: 'test-site', level: 'contact' }], isOperator: async () => operator, rule, now: () => NOW, uuid: f.uuid,
+    ...(registrationKey ? { registrationKey } : {}),
   });
   return {
     get: async (query = '') => handle(new Request(`${ORIGIN}/api/noah/hands${query}`)),
@@ -27,7 +28,7 @@ function api(f, { open = true, owner = OWNER, operator = false, rule } = {}) {
   };
 }
 const agreeBody = (over = {}) => ({
-  action: 'mandate.agree', agentId: AGENT, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: 'verified',
+  action: 'mandate.agree', agentId: AGENT, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests', 'test-site'], future: 'auto',
   sendsPerDay: 10, signupsPerMonth: 5, months: 12, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, ...over,
 });
 
@@ -50,7 +51,7 @@ void test('mandate.agree: 本人の Agent・持つ手・数の上限・文の版
   for (const [over, status] of [
     [{ sendsPerDay: 31 }, 400], [{ signupsPerMonth: 11 }, 400], [{ months: 13 }, 400], [{ months: 0 }, 400],
     [{ hands: ['earn.reply.send'] }, 400], [{ hands: [] }, 400], [{ textVersion: 'old' }, 409], [{ destinations: ['nowhere'] }, 400],
-    [{ level: 'everything' }, 400], [{ mode: 'yolo' }, 400], [{ agentId: '22222222-2222-4222-8222-222222222222' }, 404], [{ extra: 1 }, 400],
+    [{ level: 'everything' }, 400], [{ mode: 'yolo' }, 400], [{ destinations: 'verified' }, 400], [{ destinations: [] }, 400], [{ future: 'always' }, 400], [{ agentId: '22222222-2222-4222-8222-222222222222' }, 404], [{ extra: 1 }, 400],
   ]) assert.equal((await a.post(agreeBody(over))).status, status, JSON.stringify(over));
   // 2 回目の同意は、前の物を止めてから置く。
   await a.post(agreeBody({ sendsPerDay: 3 }));
@@ -159,4 +160,92 @@ void test('画面の文: 手の部品の文は全部、6 つの言葉の辞書�
   for (const text of [...used, ...labels, ...Object.values(NOAH_HAND_LEDGER).map((e) => e.label), NOAH_MANDATE_TEXT]) {
     assert.notEqual(noahTranslate('en', text), text, `not in the dictionary: ${text}`);
   }
+});
+
+void test('直し 1.4: 委任状は、同意した時の相手の一覧と future を固めて置く', async (t) => {
+  const f = handsFixture(t);
+  await api(f).post(agreeBody({ destinations: ['test-site', 'coconala-requests'], future: 'ask' }));
+  const [row] = f.rows('noah_mandates');
+  assert.equal(row.destinations, '["coconala-requests","test-site"]');
+  assert.equal(row.future, 'ask');
+});
+
+void test('直し 1.2: 本番の形の本人 ID（`:` を含む）で、本人ごと・組ごとのブレーキを掛けて外せる。自動で掛かった物も外せる', async (t) => {
+  const f = handsFixture(t);
+  const op = api(f, { operator: true });
+  const prod = 'sites-email-sha256:' + 'ab'.repeat(32);
+  for (const scope of [`owner:${prod}`, `pair:${prod}:coconala-requests`, 'owner:local-preview:x1', `pair:local-preview:x1:test-site`]) {
+    assert.equal((await op.post({ action: 'brake.set', scope, reason: '確かめ' })).status, 200, scope);
+    assert.equal(f.count('noah_hand_brakes', 'scope = ? AND cleared_at IS NULL', scope), 1, scope);
+    assert.equal((await op.post({ action: 'brake.clear', scope })).status, 200, scope);
+    assert.equal(f.count('noah_hand_brakes', 'scope = ? AND cleared_at IS NULL', scope), 0, scope);
+  }
+  await f.handsStore.setBrake({ id: f.uuid(), scope: `pair:${prod}:coconala-requests`, reason: 'harm-streak', setBy: 'auto', now: NOW });
+  assert.equal((await op.post({ action: 'brake.clear', scope: `pair:${prod}:coconala-requests` })).status, 200);
+  assert.equal(f.count('noah_hand_brakes', 'cleared_at IS NULL'), 0);
+  // 相手の部分に `:` や大文字は入らない（区切りが一意に決まる）。
+  for (const scope of [`pair:${prod}:Bad`, `pair:${prod}:`, 'destination:a:b', 'owner:', 'owner:a b']) assert.equal((await op.post({ action: 'brake.set', scope, reason: 'x' })).status, 400, scope);
+});
+
+void test('直し 1.5: 手が頼んだ登録は、本人だけが、その仕事だけの鍵で開ける', async (t) => {
+  const f = handsFixture(t);
+  await f.entrust(); await f.agree();
+  await f.round(['x', '@@noah', 'use: registration.start || {"destination":"test-site","level":"contact"}'].join('\n'));
+  const [call] = f.rows('noah_hand_calls');
+  assert.equal(call.state, 'sent');
+  const keys = [];
+  const registrationKey = async (owner, jobId) => { keys.push([owner, jobId]); return 'f'.repeat(64); };
+  const mine = await api(f, { registrationKey }).post({ action: 'registration.open', callId: call.id });
+  assert.equal(mine.status, 200);
+  assert.deepEqual(await mine.json(), { jobId: call.id, providerId: 'test-site', key: 'f'.repeat(64), expiresAt: call.created_at + 86_400_000 });
+  assert.deepEqual(keys, [[OWNER, call.id]]);
+  // 別の本人・読む手の行・鍵の無い組み立ては、開けない。
+  assert.equal((await api(f, { owner: OTHER, registrationKey }).post({ action: 'registration.open', callId: call.id })).status, 404);
+  assert.equal((await api(f).post({ action: 'registration.open', callId: call.id })).status, 404);
+  assert.equal((await api(f, { registrationKey }).post({ action: 'registration.open', callId: 'nope' })).status, 404);
+  assert.equal(keys.length, 1);
+});
+
+void test('直し 1.3: 本人が登録先ごとに決めた事の読み方（値は読まない）', () => {
+  const grant = (mode, digest = 'd1') => ({ target: 'registration:test-site', name: 'x', action: 'register', label: 'x', digest, mode });
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [] }, 'registration:test-site', 'd1'), 'none');
+  assert.equal(registrationOwnerSetting({ paused: true, grants: [] }, 'registration:test-site', 'd1'), 'paused');
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [grant('allow')] }, 'registration:test-site', 'd1'), 'allow');
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [grant('confirm')] }, 'registration:test-site', 'd1'), 'confirm');
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [grant('allow', 'old')] }, 'registration:test-site', 'd1'), 'changed');
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [grant('allow'), grant('deny', 'old')] }, 'registration:test-site', 'd1'), 'deny');
+  assert.equal(registrationOwnerSetting({ paused: false, grants: [{ ...grant('deny'), target: 'registration:other' }] }, 'registration:test-site', 'd1'), 'none');
+});
+
+void test('直し 1.3: 手の道は、登録の解決を「確かめ済み」にしないで呼ぶ（画面の道は今のまま）', async () => {
+  const { registrationProfileResolver } = await import('../lib/noah-registration-profile.ts');
+  const seen = [];
+  const store = { authorize: async (...args) => { seen.push(args[4]); if (!args[4]) throw Object.assign(new Error('confirm'), { status: 409 }); }, load: async () => ({ profile: { revision: 1, fields: {}, documents: [], grants: [], paused: false, reuseEnabled: true, consents: [] } }) };
+  const provider = { id: 'test-site', fields: [] };
+  const request = async () => new Request('https://noah.test/', { headers: { [OWNER_SCOPE_HEADER]: await ownerScopeFor(OWNER) } });
+  await registrationProfileResolver(store, async () => OWNER)(await request(), provider, undefined);
+  await assert.rejects(registrationProfileResolver(store, async () => OWNER, false)(await request(), provider, undefined), /confirm/u);
+  assert.deepEqual(seen, [true, false]);
+});
+
+void test('直し 1.10: NOAH_HANDS が閉じている時、自分用 Agent の入口は、手を持つ設計を保存しない（手の無い設計は今のまま）', async () => {
+  const { createNoahPersonalAgentsApi } = await import('../lib/noah-personal-agents.ts');
+  const plan = { name: '鳩', summary: '仕事を取ってくる', input: '募集', outcome: '応募', acceptance: '1 件', workload: 'plan', steps: [{ role: '選ぶ', output: '一覧', agentId: null }] };
+  const touched = [];
+  const call = async (handsOpen, body) => createNoahPersonalAgentsApi({
+    authenticate: async () => OWNER, db: { prepare: () => { touched.push('db'); throw new Error('db'); } }, authorizeBuild: async () => {}, runtime: async () => { touched.push('runtime'); return Response.json({}); },
+    ...(handsOpen === undefined ? {} : { handsOpen }),
+  })(new Request(`${ORIGIN}/api/noah/personal-agents`, {
+    method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(OWNER) },
+    body: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', plan: body, confirm: true }),
+  }));
+  for (const open of [undefined, false]) {
+    const closed = await call(open, { ...plan, hands: ['earn.sources.read'] });
+    assert.equal(closed.status, 400);
+    assert.deepEqual(touched, []);
+  }
+  // 手の無い設計と、開いている時の手を持つ設計は、門を越えて次へ進む（ここでは偽の D1 で止まる）。
+  assert.notEqual((await call(false, plan)).status, 400);
+  assert.notEqual((await call(true, { ...plan, hands: ['earn.sources.read'] })).status, 400);
+  assert.ok(touched.includes('db'));
 });

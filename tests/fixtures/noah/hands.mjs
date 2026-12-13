@@ -23,7 +23,7 @@ export const proposal = (posting = 'coconala_100', extra = {}) => ({ source: 'co
 export const handLine = (hand, args) => `use: ${hand} || ${JSON.stringify(args)}`;
 export const reply = (...lines) => ['今日の分です。', '@@noah', ...lines].join('\n');
 
-export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify } = {}) {
+export function handsFixture(t, { open = true, rule = () => 'allowed', executors, destination, plan = PLAN_H, hands = true, notify, ownerSetting } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   for (const name of ['0083_noah_standing.sql', '0090_noah_hands.sql']) {
     const ddl = readFileSync(new URL(`../../../drizzle/${name}`, import.meta.url), 'utf8');
@@ -66,6 +66,7 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
     open, store: handsStore, now: () => clock, uuid, executors: ex, rule,
     destination: destination ?? ((hand, id) => (id === 'coconala-requests' ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : id === 'kyc-site' ? { level: 'document' } : null)),
     knownDestinations: () => ['test-site', 'kyc-site'],
+    ...(ownerSetting ? { ownerSetting } : {}),
     log: (line) => logs.push(line),
   });
   const engine = createNoahStandingEngine({
@@ -78,10 +79,10 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
     const timerId = uuid();
     await store.replaceOwnerSchedule({ id: timerId, ownerId: owner, agentId, dueAt: clock + 30 * DAY - MIN, everyMs: 0, untilAt: null, requestCipher: await cipher.seal(owner, standingTimerAad(agentId, timerId), { text: '仕事を取ってきて' }), now: clock });
   }
-  async function agree({ owner = OWNER, agentId = AGENT, hands: list = HANDS, level = 'contact', destinations = 'verified', sendsPerDay = 10, signupsPerMonth = 5, mode = 'auto', acks = [], months = 12, revoked = false } = {}) {
+  async function agree({ owner = OWNER, agentId = AGENT, hands: list = HANDS, level = 'contact', destinations = ['coconala-requests', 'kyc-site', 'test-site'], future = 'auto', sendsPerDay = 10, signupsPerMonth = 5, mode = 'auto', acks = [], months = 12, revoked = false } = {}) {
     const record = agents.get(`${owner}:${agentId}`);
     const id = uuid();
-    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) });
+    await handsStore.agree({ id, ownerId: owner, agentId, designDigest: await handDesignDigest(record.plan), hands: list, level, destinations, future, sendsPerDay, signupsPerMonth, mode, acks, textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: clock, expiresAt: handMonthsLater(clock, months) });
     if (revoked) await handsStore.revoke(owner, agentId, clock);
     return id;
   }
@@ -94,10 +95,13 @@ export function handsFixture(t, { open = true, rule = () => 'allowed', executors
     await engine.tick();
     return start;
   }
+  /** 読んだ募集を置く（応募の手は、ここに「出してよい」で在る募集にだけ出る）。 */
+  const read = (ids, { owner = OWNER, agentId = AGENT, propose = true, floorYen = 3000, at = clock } = {}) =>
+    handsStore.putPostings({ ownerId: owner, agentId, source: 'coconala-requests', now: at, postings: ids.map((posting) => ({ posting, propose, floorYen })) });
   const context = (i = rt.starts.length - 1) => JSON.parse(rt.starts[i].prompt.split('\n').find((l) => l.startsWith('Standing context: ')).slice('Standing context: '.length));
   return {
     sql, db, store, handsStore, cipher, engine, runner, rt, agents, calls, notices, logs, uuid, fakeExecutor,
-    entrust, agree, round, context,
+    entrust, agree, round, context, read, set: (ms) => { clock = ms; },
     advance: (ms) => { clock += ms; }, time: () => clock,
     rows: (table, where = '1 = 1', ...args) => sql.prepare(`SELECT * FROM ${table} WHERE ${where}`).all(...args),
     count: (table, where = '1 = 1', ...args) => Number(sql.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${where}`).get(...args).n),

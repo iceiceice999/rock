@@ -17,7 +17,7 @@ const view = (patch = {}) => ({
   limits: { sendsPerDayDefault: 10, sendsPerDayMax: 30, signupsPerMonthDefault: 5, signupsPerMonthMax: 10, monthsDefault: 12, monthsMax: 12 },
   mandates: [], calls: [], ...patch,
 });
-const live = { id: 'm', agentId, hands: ['earn.sources.read'], level: 'contact', destinations: 'verified', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto', expiresAt: NOW + 86_400_000, revokedAt: null };
+const live = { id: 'm', agentId, hands: ['earn.sources.read'], level: 'contact', destinations: ['coconala-requests'], future: 'auto', sendsPerDay: 10, signupsPerMonth: 5, mode: 'auto', expiresAt: NOW + 86_400_000, revokedAt: null };
 
 void test('閉じている時・読めない時・手を持たない Agent: HTML に何も足さない', async () => {
   for (const reply of [{ body: { open: false } }, { status: 500, body: { error: 'x' } }, { body: view({ agentHands: [] }) }]) {
@@ -42,6 +42,8 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   const page = ui.mount('components/noah-hands.tsx', { personalAgentId: agentId });
   await page.tick(0);
   assert.match(page.text(), /この Agent が持つ手/);
+  assert.match(page.text(), /同意の後に Noah が足した相手にも、聞かずに進める/);
+  assert.match(page.text(), /ココナラの公開の募集/);
   assert.match(page.text(), /範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。/);
   const submit = () => page.find('button').find((node) => page.text(node) === '同意する');
   assert.equal(submit().props.disabled, true);
@@ -52,7 +54,7 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   await page.submit(page.find('form')[0]);
   const post = ui.calls.find((call) => call.method === 'POST');
   assert.deepEqual(post.body, {
-    action: 'mandate.agree', agentId, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: 'verified',
+    action: 'mandate.agree', agentId, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests'], future: 'auto',
     sendsPerDay: 10, signupsPerMonth: 5, months: 12, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION,
   });
   await page.tick(0);
@@ -63,4 +65,22 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   await page.tick(0);
   assert.equal(ui.calls.filter((call) => call.method === 'POST').at(-1).body.action, 'mandate.revoke');
   assert.ok(page.find('button').some((node) => page.text(node) === '同意する'));
+});
+
+void test('直し 1.5: 手が頼んだ登録の行にだけ「登録の続きを開く」。押すと、その仕事だけの鍵で状況を読み、確かめの頁へ進む', async () => {
+  const calls = [{ id: 'c1', hand: 'registration.start', destination: 'test-site', target: 'test-site', decision: 'run', reason: null, state: 'sent', createdAt: NOW - 1000 },
+    { id: 'c2', hand: 'earn.sources.read', destination: 'coconala-requests', target: null, decision: 'run', reason: null, state: 'sent', createdAt: NOW - 1000 }];
+  const ui = screen({ now: NOW, fetch({ method, url, body, headers }) {
+    if (method === 'POST') { assert.deepEqual(body, { action: 'registration.open', callId: 'c1' }); return { body: { jobId: 'c1', key: 'f'.repeat(64), providerId: 'test-site', expiresAt: NOW } }; }
+    if (url.startsWith('/api/noah/registration')) { assert.equal(headers['X-Noah-Registration-Key'], 'f'.repeat(64)); return { body: { job: { verificationUrl: 'https://t.example/v' } } }; }
+    return { body: view({ mandates: [live], calls }) };
+  } });
+  const page = ui.mount('components/noah-hands.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const buttons = page.find('button').filter((node) => page.text(node) === '登録の続きを開く');
+  assert.equal(buttons.length, 1);
+  buttons[0].props.onClick();
+  await page.tick(0);
+  assert.ok(ui.calls.some((call) => call.url.startsWith('/api/noah/registration?job=c1')));
+  assert.deepEqual(ui.visits, ['https://t.example/v']);
 });

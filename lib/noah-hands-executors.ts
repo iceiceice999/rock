@@ -6,7 +6,9 @@
  *   渡すのは、登録先の ID と項目の名前だけ。値は、今ある registrationProfileResolver が送る直前に入れる。
  * - earn.proposal.send は、つながない（unbound）。作業票 296 がつなぐ。
  */
+import type { HandOwnerSetting } from './noah-hand-gate.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
+import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { COCONALA_BOARD_URL, postingFromCoconalaPage, readCoconalaBoard, readCoconalaRequest } from './noah-coconala-pages.ts';
 import { pickPostingsToRead } from './noah-work-share.ts';
@@ -25,10 +27,13 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
     if (args.source !== 'coconala-requests') return { state: 'failed', summary: 'この源は、まだ読めません。' };
     const cards = readCoconalaBoard(await readPage(COCONALA_BOARD_URL));
     const lines: string[] = [];
+    const postings: { posting: string; propose: boolean; floorYen: number | null }[] = [];
     for (const card of pickPostingsToRead(cards, [], args.max ?? NOAH_HANDS_LIMITS.readMax)) {
       try {
         const posting = postingFromCoconalaPage(readCoconalaRequest(await readPage(card.url), card.url));
         const triage = triageGig({ posting, offers: SKY_GIG_OFFERS, capabilities: SKY_GIG_CAPABILITIES, policy: COCONALA_DESK_POLICY, today: ctx.today });
+        // 判定を置く（本人・Agent・源・募集の ID・判定・型の最低額・読んだ時刻。名前と本文は置かない）。
+        postings.push({ posting: posting.id, propose: triage.decision === 'propose', floorYen: SKY_GIG_OFFERS.find((o) => o.id === triage.offerId)?.floorYen ?? null });
         const budget = posting.budgetMinYen === null && posting.budgetMaxYen === null ? '?' : `${posting.budgetMinYen ?? '?'}-${posting.budgetMaxYen ?? '?'}`;
         lines.push(JSON.stringify({
           id: posting.id, title: head(posting.title, 60), budgetYen: budget, closesOn: posting.closesOn, propose: triage.decision === 'propose',
@@ -36,7 +41,7 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
         }));
       } catch { lines.push(JSON.stringify({ id: `coconala_${card.requestId}`, error: 'read' })); }
     }
-    return { state: 'sent', summary: lines.length ? lines.join('\n') : 'no-new-postings' };
+    return { state: 'sent', summary: lines.length ? lines.join('\n') : 'no-new-postings', postings };
   };
 }
 
@@ -84,4 +89,17 @@ export function createRegistrationExecutor(deps: {
     if (reply.status >= 400 && reply.status < 500) return { state: 'failed', summary: `${provider.name}: 受け付けられませんでした（${reply.status}）。` };
     return { state: 'unknown', summary: `${provider.name}: 結果を確かめられませんでした。送り直していません。` };
   };
+}
+
+/**
+ * 本人がその登録先について決めた事を読む（lib/noah-profile-store.ts の authorizeRevision と同じ読み方。値は読まない）。
+ * target は `registration:<登録先の ID>`、digest は登録先の条件の digest（今ある登録の入口と同じ作り方）。
+ */
+export function registrationOwnerSetting(profile: Pick<NoahProfile, 'paused' | 'grants'>, target: string, digest: string): HandOwnerSetting {
+  if (profile.paused) return 'paused';
+  const grants = profile.grants.filter((g) => g.target === target && g.action === 'register');
+  if (grants.some((g) => g.mode === 'deny')) return 'deny';
+  const grant = grants.find((g) => g.digest === digest);
+  if (grant) return grant.mode === 'confirm' ? 'confirm' : 'allow';
+  return grants.length ? 'changed' : 'none';
 }
