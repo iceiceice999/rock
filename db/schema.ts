@@ -4444,3 +4444,73 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   firstSale: integer('first_sale').notNull(),
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
+
+// Agent の「手」（委任状・手の記録・ブレーキ・手を持つ実行。作業票 293）。DDL は drizzle/0090_noah_hands.sql（消せない・書き換えられない守りは trigger）。
+export const noahMandates = sqliteTable('noah_mandates', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  designDigest: text('design_digest').notNull(),
+  hands: text('hands').notNull(),
+  level: text('level').notNull(),
+  destinations: text('destinations').notNull(),
+  sendsPerDay: integer('sends_per_day').notNull(),
+  signupsPerMonth: integer('signups_per_month').notNull(),
+  mode: text('mode').notNull(),
+  acks: text('acks').notNull().default('[]'),
+  textVersion: text('text_version').notNull(),
+  agreedAt: integer('agreed_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  revokedAt: integer('revoked_at'),
+}, (t) => [
+  uniqueIndex('noah_mandates_live').on(t.ownerId, t.agentId).where(sql`${t.revokedAt} IS NULL`),
+  index('noah_mandates_owner').on(t.ownerId, t.agentId, t.agreedAt),
+  check('noah_mandates_level', sql`${t.level} IN ('none', 'contact', 'payout', 'document')`),
+  check('noah_mandates_mode', sql`${t.mode} IN ('auto', 'confirm')`),
+]);
+
+export const noahHandCalls = sqliteTable('noah_hand_calls', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id').notNull(),
+  seq: integer('seq').notNull(),
+  hand: text('hand').notNull(),
+  destination: text('destination').notNull(),
+  targetKey: text('target_key'),
+  argsDigest: text('args_digest').notNull(),
+  mandateId: text('mandate_id'),
+  decision: text('decision').notNull(),
+  reason: text('reason'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_calls_run_seq').on(t.runId, t.seq),
+  uniqueIndex('noah_hand_calls_target').on(t.ownerId, t.hand, t.destination, t.targetKey).where(sql`${t.targetKey} IS NOT NULL AND ${t.state} <> 'skipped'`),
+  index('noah_hand_calls_owner').on(t.ownerId, t.createdAt),
+  index('noah_hand_calls_claimed').on(t.state, t.ownerId).where(sql`${t.state} = 'claimed'`),
+  check('noah_hand_calls_decision', sql`${t.decision} IN ('run', 'skip', 'ask')`),
+  check('noah_hand_calls_state', sql`${t.state} IN ('claimed', 'sent', 'failed', 'unknown', 'skipped')`),
+]);
+
+export const noahHandBrakes = sqliteTable('noah_hand_brakes', {
+  id: text('id').primaryKey().notNull(),
+  scope: text('scope').notNull(),
+  reason: text('reason').notNull(),
+  setBy: text('set_by').notNull(),
+  setAt: integer('set_at').notNull(),
+  clearedAt: integer('cleared_at'),
+}, (t) => [
+  uniqueIndex('noah_hand_brakes_active').on(t.scope).where(sql`${t.clearedAt} IS NULL`),
+  check('noah_hand_brakes_set_by', sql`${t.setBy} IN ('operator', 'auto')`),
+]);
+
+export const noahHandRuns = sqliteTable('noah_hand_runs', {
+  runId: text('run_id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  mandateId: text('mandate_id').notNull(),
+  designDigest: text('design_digest').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
