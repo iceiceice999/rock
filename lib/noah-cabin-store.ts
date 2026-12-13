@@ -131,6 +131,17 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
     return series(familyKey);
   }
 
+  /**
+   * 1 回の売り買いの batch を流す。D1 の batch は 1 つの取引なので、1 つの文が落ちると全部が戻る。
+   * UNIQUE・CHECK にぶつかって落ちた時は（同時の買いなど）、500 にせず 409 にする（何も変わっていない）。
+   */
+  async function settle(statements: D1PreparedStatement[]) {
+    try { return await db.batch(statements); } catch (error) {
+      if (error instanceof Error && /constraint/iu.test(error.message)) throw new NoahAgentError('今は買えませんでした。読み直してください。', 409);
+      throw error;
+    }
+  }
+
   /** 台帳の文: spend → 預かり口 → earn（人ごと）→ tank_in。spendOpId の行が、この batch で書けた時だけ、後ろが動く。 */
   function ledgerStatements(input: { tradeId: string; buyer: string; price: number; payouts: { ownerId: string; neurons: number }[]; tank: number; now: number }) {
     const ref = `cabin:${input.tradeId}`;
@@ -140,7 +151,12 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
     const statements: D1PreparedStatement[] = [
       ledger.opStatement(
         { id: spendOpId, owner: input.buyer, kind: 'spend', amount: input.price, ref, counterparty: input.tradeId, now: input.now },
-        { sql: 'EXISTS(SELECT 1 FROM noah_cabin_trades WHERE id=?)', bind: [input.tradeId] },
+        // 取引の行が在り、その席の行が買い手の持ち物として在る時だけ（席の無いまま、ニューロンだけが動く事を止める）。
+        {
+          sql: `EXISTS(SELECT 1 FROM noah_cabin_trades t JOIN noah_cabins c ON c.id=t.cabin_id
+            WHERE t.id=? AND c.owner_id=t.buyer_owner_id)`,
+          bind: [input.tradeId],
+        },
       ),
       ...ledger.debitStatements(spendOpId, input.buyer, input.price, input.now),
       ...ledger.creditStatements(spendOpId, ledger.escrowLot(escrow, input.price, input.now)),
@@ -214,7 +230,7 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
     const creatorNeurons = self ? split.price : split.creatorNeurons;
     const lineageNeurons = self ? 0 : split.lineageNeurons;
     const funds = self ? { sql: '1', bind: [] as Bind[] } : ledger.fundsCond(input.buyer, split.price, input.now);
-    const [made] = await db.batch([
+    const [made] = await settle([
       q(
         `INSERT INTO noah_cabin_trades(id, cabin_id, family_key, seller_owner_id, buyer_owner_id, price_neurons, creator_neurons, lineage_neurons, first_sale, created_at)
           SELECT ?, s.family_key || '#' || ((SELECT COUNT(*) FROM noah_cabins WHERE family_key=s.family_key) + 1), s.family_key, s.creator_owner_id, ?, ?, ?, ?, 1, ?
@@ -227,11 +243,13 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
         id, input.buyer, split.price, creatorNeurons, lineageNeurons, input.now,
         input.familyKey, split.price, head.creatorOwnerId, input.buyer, ...funds.bind,
       ),
+      // 席の行。通し番号は取引の行の席の id から取る。黙って飲むのは、同じ依頼の送り直し（同じ席の id）だけ。
+      // 通し番号・1 人 1 つの UNIQUE にぶつかった時は、誤りを投げて batch の全部を取り消す（ニューロンだけ動く事は起きない）。
       q(
         `INSERT INTO noah_cabins(id, family_key, serial, owner_id, acquired_at)
-          SELECT t.cabin_id, t.family_key, (SELECT COUNT(*) FROM noah_cabins WHERE family_key=t.family_key) + 1, t.buyer_owner_id, t.created_at
+          SELECT t.cabin_id, t.family_key, CAST(substr(t.cabin_id, length(t.family_key) + 2) AS INTEGER), t.buyer_owner_id, t.created_at
           FROM noah_cabin_trades t WHERE t.id=? AND t.first_sale=1
-          ON CONFLICT DO NOTHING`, id,
+          ON CONFLICT(id) DO NOTHING`, id,
       ),
       ...(self ? [] : ledgerStatements({ tradeId: id, buyer: input.buyer, price: split.price, payouts: split.payouts, tank: split.tankNeurons, now: input.now })),
     ]);
@@ -260,7 +278,7 @@ export function createNoahCabinStore(db: Database, config: PoolConfig, deps: {
       generations: await lineageOf(cabin.familyKey),
     });
     const funds = ledger.fundsCond(input.buyer, split.price, input.now);
-    const [made] = await db.batch([
+    const [made] = await settle([
       q(
         `INSERT INTO noah_cabin_trades(id, cabin_id, family_key, seller_owner_id, buyer_owner_id, price_neurons, creator_neurons, lineage_neurons, first_sale, created_at)
           SELECT ?, c.id, c.family_key, l.seller_owner_id, ?, l.price_neurons, ?, ?, 0, ?

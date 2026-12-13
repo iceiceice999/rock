@@ -505,3 +505,36 @@ void test('one shared split: Cabin\'s 5% and the title\'s 16% use akiraLineageSp
     assert.equal(cabin.tankNeurons, shared.tankMinor);
   }
 });
+
+// ---- 席の行がぶつかった時（見張る役の指摘）----
+void test('a serial clash on the seat row undoes the whole batch: 409, no trade, no neurons move, audit passes', async (t) => {
+  const s = await setup(t);
+  await s.open(100, 1000);
+  await s.give('alice', 1000);
+  // 席は 1 つ（数えると 1）。次に付く通し番号は 2。その 2 を、先に手で入れておく（id は別の物）。
+  s.f.sql.prepare('INSERT INTO noah_cabins(id, family_key, serial, owner_id, acquired_at) VALUES (?, ?, 2, ?, ?)').run(`${FAMILY}#odd`, FAMILY, 'squatter', s.f.time());
+  const before = s.counts();
+  const totals = async () => [await s.total('alice'), await s.total('maker'), await s.total(POOL_SYSTEM.tank)];
+  const had = await totals();
+  await s.fails(s.store.buyFirst({ familyKey: FAMILY, buyer: 'alice', priceNeurons: 1000, requestId: s.rid(), now: s.f.time() }), 409, /今は買えませんでした/);
+  assert.deepEqual(s.counts(), before);
+  assert.equal(s.f.sql.prepare('SELECT COUNT(*) AS n FROM noah_cabin_trades').get().n, 0);
+  assert.deepEqual(await totals(), had);
+  await s.balanced();
+});
+
+void test('the same request sent again still works once and returns the same trade (after the seat-row fix)', async (t) => {
+  const s = await setup(t);
+  await s.open(100, 1000);
+  await s.give('alice', 3000);
+  const requestId = s.rid();
+  const one = await s.store.buyFirst({ familyKey: FAMILY, buyer: 'alice', priceNeurons: 1000, requestId, now: s.f.time() });
+  const counts = s.counts();
+  const two = await s.store.buyFirst({ familyKey: FAMILY, buyer: 'alice', priceNeurons: 1000, requestId, now: s.f.time() });
+  assert.equal(two.already, true);
+  assert.equal(two.trade.id, one.trade.id);
+  assert.deepEqual(s.counts(), counts);
+  assert.equal(await s.total('alice'), 2000);
+  assert.equal(s.f.sql.prepare('SELECT serial, owner_id AS o FROM noah_cabins').get().o, 'alice');
+  await s.balanced();
+});
