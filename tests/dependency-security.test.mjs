@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const braces = require(process.env.BRACES_SECURITY_TEST_MODULE || '../vendor/braces');
@@ -33,9 +35,23 @@ void test('normal glob semantics, escaped braces, ranges and invalid braces rema
   assert.equal(braces.compile('\\{'.repeat(150) + 'a' + '\\}'.repeat(150)), '{'.repeat(150) + 'a' + '}'.repeat(150));
   assert.doesNotThrow(() => braces.compile('{'.repeat(90) + 'a,b' + '}'.repeat(90)));
 });
-void test('all micromatch consumers resolve the reviewed braces implementation', () => {
+void test('micromatch resolves registry braces 3.0.3 that is byte-identical to the reviewed patch base', () => {
   const micromatchRequire = createRequire(require.resolve('micromatch'));
-  assert.equal(micromatchRequire.resolve('braces'), require.resolve('../vendor/braces'));
+  const installedEntry = micromatchRequire.resolve('braces');
+  assert.equal(installedEntry, require.resolve('../node_modules/braces'));
+  const installedDir = dirname(installedEntry);
+  assert.equal(JSON.parse(readFileSync(join(installedDir, 'package.json'))).version, '3.0.3');
+  const manifest = JSON.parse(readFileSync(new URL('../vendor/braces/ROCKSTAR-PATCH.json', import.meta.url)));
+  assert.equal(manifest.upstream.version, '3.0.3');
+  assert.ok(manifest.files.length > 0);
+  for (const file of manifest.files) {
+    const installedPath = join(installedDir, file.path);
+    if (file.upstreamSha256 === null) {
+      assert.equal(existsSync(installedPath), false, file.path + ' must not exist upstream');
+    } else {
+      assert.equal(createHash('sha256').update(readFileSync(installedPath)).digest('hex'), file.upstreamSha256, file.path);
+    }
+  }
   assert.deepEqual(require('micromatch')(['a.js', 'b.ts', 'c.txt'], '*.{js,ts}'), ['a.js', 'b.ts']);
 });
 const request = { url: 'https://fixture.invalid/private', method: 'GET', headers: {} };
@@ -70,9 +86,15 @@ void test('public, private-cache and ordinary stale reuse preserve intended beha
   assert.equal(policy({ 'cache-control': 'private, max-age=3600' }, { shared: false }).satisfiesWithoutRevalidation(request), true);
   assert.equal(policy({ 'cache-control': 'public, max-age=0' }).satisfiesWithoutRevalidation({ ...request, headers: { 'cache-control': 'max-stale=3600' } }), true);
 });
-void test('lockfiles retain explicit local fork identities without vulnerable registry copies', () => {
+void test('root lock pins registry braces 3.0.3 and the avocado-mini lock keeps its local http-cache-semantics fork', () => {
+  const rootLock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url)));
+  assert.equal(rootLock.packages['vendor/braces'], undefined);
+  const rootBraces = rootLock.packages['node_modules/braces'];
+  assert.equal(rootBraces.version, '3.0.3');
+  assert.equal(rootBraces.resolved, 'https://registry.npmjs.org/braces/-/braces-3.0.3.tgz');
+  assert.match(rootBraces.integrity, /^sha512-/);
+  assert.equal(rootBraces.link, undefined);
   for (const [lockPath, name, fork] of [
-    ['../package-lock.json', 'braces', '@rockstar/braces'],
     ['../sites/avocado-mini/package-lock.json', 'http-cache-semantics', '@rockstar/http-cache-semantics'],
   ]) {
     const lock = JSON.parse(readFileSync(new URL(lockPath, import.meta.url)));
