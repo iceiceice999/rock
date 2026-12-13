@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('registration approval never sends field values and fails closed', async () => {
+void test('registration approval never sends field values and fails closed', async () => {
   const settings = {enabled:true,consented:true,globalAutofillConsent:true,cardputer:true,reviewFields:['email']};
   const calls = [];
   let action = 'ALLOW';
