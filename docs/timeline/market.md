@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-14 03:56　**売り買いは第 2 段階。NOAH\_MARKET\_PHASE と物差し**　— 第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
+● 2026-12-14 03:56　**売り買いは第 2 段階。NOAH\_MARKET\_PHASE と物差し**　— 第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。　〔コードあり: `lib/noah-market-phase.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
 │<br>
 ● 2026-12-13 18:54　**上がる下がるは無料ポイントのまま。賞は会社が出す物**　— 「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。　〔コードあり: `lib/noah-forecast-prize.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L79)<br>
 │<br>
