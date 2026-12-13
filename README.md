@@ -118,7 +118,7 @@ Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続け�
 
 <a href="https://avocadomini.si/#technology"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/mii-tower-on-dock.webp"><img src="docs/assets/readme/mii-body-motion.webp" alt="円形ドックに載ったmiiの全景から、筐体の内部に寄っていく公式デザイン映像" width="100%"></picture></a>
 
-*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
+*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [Eveの音声操作とNoahの確認履歴](docs/mii/design/30-cardputer.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
 
 <table>
 <tr>
@@ -535,8 +535,10 @@ npm run dev
 </details>
 
 <details>
-<summary><b>mii・RockstarOS</b>　点 67・最新 2026-12-12</summary>
+<summary><b>mii・RockstarOS</b>　点 68・最新 2026-12-14</summary>
 
+◌ 2026-12-14　**mii試作機の登録確認履歴**　— 許可・却下・時間切れを区別してMacに記録し、過去の判断は再利用しない。<br>
+│<br>
 ◐ 2026-12-12　**miiの内部設計と受入順を再設計する**　— MacとESP32-S3のUSB双方向実測を入口に整理。部品の最終採用と製品受入は実測後に扱う。<br>
 │<br>
 ○ 2026-12-05　**Pixelの接続管理も丸い会社ロゴで切り替え。表示名は「Nöah」**　— Androidのアプリと自動入力サービスの表示名は添付どおり「Nöah」。<br>
@@ -554,10 +556,8 @@ npm run dev
 ○ 2026-12-05　**PixelのNöah接続画面もスクリーンセーバー写真を背景にする**　— iPhoneと同じ写真。<br>
 │<br>
 ○ 2026-12-05　**Pixel 10で相棒の登録情報をAndroid標準の自動入力から使う**　— 外部サイトと他アプリで、相棒に保存した基本の登録情報を自動入力から使えるようにする。<br>
-│<br>
-◐ 2026-12-04　**登録Agentを Noah の外でも働かせる（どこでも自動入力）**　— ON の間は、よその入力欄へ登録情報を入れ、よそで入力した情報も覚える。月額800円を目指す。個人番号などは未決。<br>
 
-[この分野の全部の点（67）](docs/timeline/device.md)
+[この分野の全部の点（68）](docs/timeline/device.md)
 
 </details>
 

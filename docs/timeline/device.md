@@ -2,10 +2,12 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 67
+[年表の入口](README.md)　点 68
 
 ## 2026-12
 
+◌ 2026-12-14　**mii試作機の登録確認履歴**　— 許可・却下・時間切れを区別してMacに記録し、過去の判断は再利用しない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1192)<br>
+│<br>
 ◐ 2026-12-12　**miiの内部設計と受入順を再設計する**　— MacとESP32-S3のUSB双方向実測を入口に整理。部品の最終採用と製品受入は実測後に扱う。　〔設計書だけ: `docs/mii/design/29-internal-architecture.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)<br>
 │<br>
 ○ 2026-12-05　**Pixelの接続管理も丸い会社ロゴで切り替え。表示名は「Nöah」**　— Androidのアプリと自動入力サービスの表示名は添付どおり「Nöah」。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L191)<br>
