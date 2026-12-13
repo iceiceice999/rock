@@ -238,7 +238,7 @@
 
 | 193 | [193-readme-front.md](193-readme-front.md) | README を、初めて読む人と投資家・提携先のための入口に作り直す。画像を公開サイトの今の実画面に替え、検証記録の長い段落を `docs/products/` へ原文のまま移す（撮影・画像選び・移動の手順書を兼ねる） | ✅ [PR #246](https://github.com/iceiceice999/rock/pull/246) |
 
-| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続し、提供元・利用状況とモデル管理を選択メニューに表示（本番クラウドの実モデル受入待ち）。✅ LLMタブへの直接移動（[PR #359](https://github.com/iceiceice999/rock/pull/359)）。✅ 相談入力欄の「＋」からタイムラインでビルド用LLMを選択・接続して元の設計案に復帰・Macで準備・Huihuiの試用と手動選択・MCPで手順を生成（[PR #327](https://github.com/iceiceice999/rock/pull/327)） |
+| 194 | [194-eve-any-device.md](194-eve-any-device.md) | Eve を、どんな端末にもつなげる（2〜5 段目）。端末の自己紹介（`rockstar-device-profile/1`）、Pixel 以外の承認した端末とも仕事を同期、端末の予算の中で例題に通る一番小さい LLM を選ぶ、動かす場所を選ぶ関数。D1 の移行は足さない | ✅ [PR #307](https://github.com/iceiceice999/rock/pull/307) main merge `5a9ee6394`。A〜D、実装・focused tests・typecheck/lint、focused 30、verify `48848193730` と全 gates は成功。署名実機・dispatch UI は §D.15 外で、実機・本番は未受入。✅ 12月13日追補、クラウド・Macの通常ビルドを固定例題による選定へ接続し、提供元・利用状況とモデル管理を選択メニューに表示（本番クラウドの実モデル受入待ち）。✅ 重複一覧の削除とカードでの接続確認（[PR #361](https://github.com/iceiceice999/rock/pull/361)）。✅ LLMタブへの直接移動（[PR #359](https://github.com/iceiceice999/rock/pull/359)）。✅ 相談入力欄の「＋」からタイムラインでビルド用LLMを選択・接続して元の設計案に復帰・Macで準備・Huihuiの試用と手動選択・MCPで手順を生成（[PR #327](https://github.com/iceiceice999/rock/pull/327)） |
 
 | 200 | [200-noah-creature-screens.md](200-noah-creature-screens.md) | 合成獣の姿を、画面につなぐ（カード・家系図・Agent の詳細。分野に「健康・食・運動」を足す。点の絵の種族の顔を置き換える。式と設計は PR #238） | 未着手（式と検査だけ、[PR #238](https://github.com/iceiceice999/rock/pull/238)） |
 
@@ -345,7 +345,7 @@
 | 295 | [295-eve-build-record.md](295-eve-build-record.md) | Eve の精度の表（毎週 4 つの数・Eve の穴）と、「会社は、まず Eve で作る」決まり。2026-12-14 03:52 本人の音声メモ | 未着手 |
 | 296 | [296-noah-dove.md](296-noah-dove.md) | Dove（仕事を取ってくる Agent）を Eve で作り、応募の手を本人の端末の接続プログラムにつなぐ。2026-12-14 03:52 本人の音声メモ | 293・294 の後 |
 | 297 | [297-noah-detail-glance.md](297-noah-detail-glance.md) | 掲載中の詳細を片手間に（一番上の見本 3 つ・相場とニュース・売り買いは第 2 段階の門 `NOAH_MARKET_PHASE`・開けられるかの物差し）。2026-12-14 音声メモと本人指示（設計書 3・4 章） | 未着手 |
-| 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | 未着手 |
+| 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | 未着手 |
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | 未着手 |
 | 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後） |

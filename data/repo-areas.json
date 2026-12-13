@@ -545,7 +545,7 @@
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
           "words": [
             "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
-            "gradio", "user", "trust"
+            "gradio", "user"
           ],
           "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]
         },
@@ -652,6 +652,12 @@
             "operation", "operations", "activity", "automation", "data", "processing", "standing"
           ],
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md"]
+        },
+        {
+          "id": "trust",
+          "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
+          "words": ["trust"],
+          "design": ["docs/services/noah-trust.md"]
         },
         {
           "id": "community",

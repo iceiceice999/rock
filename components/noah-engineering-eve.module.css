@@ -180,3 +180,10 @@
 .timelineModels > div > div { min-width: 0; }
 .timelineModels button { min-height: 44px; max-width: 100%; border-radius: 22px; border: 1px solid var(--noah-theme-line, #8886); color: inherit; background: transparent; padding: 8px 14px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .timelineModels button:hover, .timelineModels button[aria-expanded=true] { border-color: #ee852d; background: #ee852d18; }
+
+.modelPanel[popover] .modelOption { min-height: 44px; display: flex; align-items: center; background: transparent; color: inherit; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+.modelDialog { width: min(360px, 90vw); box-sizing: border-box; border: 1px solid var(--noah-theme-line, #8886); border-radius: 18px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #232129); padding: 20px; overflow-wrap: anywhere; }
+.modelDialog::backdrop { background: #0008; }
+.modelDialog button { min-height: 44px; cursor: pointer; }
+.modelDialog > button, .modelDialog > div > button { display: block; width: 100%; margin-top: 12px; background: transparent; color: inherit; border: 1px solid var(--noah-theme-line, #8886); border-radius: 12px; font: inherit; }
+.modelDialog strong { display: block; margin-bottom: 12px; }

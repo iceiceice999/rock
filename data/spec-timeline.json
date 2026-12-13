@@ -223,13 +223,13 @@
       "time": "03:56",
       "area": "safety",
       "title": "任せ方: 種類ごとに、たずねる・知らせる・任せる",
-      "detail": "8 つの種類ごとに本人が段を決める。既定は 11-18 の「完全自動化する」に合わせて待たずに進める段に寄せ、たずねるのは支払いと、本人が「たずねる」にした種類だけ。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。門が読む本人の好みで、委任状の代わりにはしない。切り替え NOAH_TRUST（設計書 6 章、作業票 298）。",
+      "detail": "8 つの種類ごとに本人が段を決める。既定は 11-18 の「完全自動化する」に合わせて待たずに進める段に寄せ、たずねるのは支払いと、本人が「たずねる」にした種類だけ。口座・身分証・支払いは「知らせる」より下げない床（設計した人の判断。本人の確かめ待ち）。門が読む本人の好みで、委任状の代わりにはしない。切り替え NOAH_TRUST（設計書 6 章、作業票 298）。 実装は PR #365（設定は閉じたまま）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "任せ方: 種類ごとに、たずねる・知らせる・任せるを本人が決める"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-trust.ts",
       "id": "2026-12-14-safety-7d872e"
     },
     {
@@ -485,6 +485,20 @@
       "status": "code",
       "evidence": "components/noah-pin-home.tsx",
       "id": "2026-12-14-eve-0238bc"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "LLMの重複一覧を外す",
+      "detail": "カードで接続を確認し、利用可能なモデルはLLMタブを押して選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（LLM一覧の整理）"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-17a837"
     },
     {
       "date": "2026-12-14",

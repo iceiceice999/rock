@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { timelineVisit, timelineVisitKey, modelDirectory, type TimelineModel, type TimelineVisit, type ModelConnection } from '@/lib/eve-model-source';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import type { NoahProjectDetail } from '@/lib/noah-project-view';
@@ -52,11 +52,14 @@ function Candidate({ card, owner, select }: { card: NoahAgentCard; owner: string
   </div>;
 }
 
-export default function NoahTimelineModels({ token, items }: { token: string; items: NoahAgentCard[] }) {
+export default function NoahTimelineModels({ token, card, onClose }: { token: string; card?: NoahAgentCard; onClose: () => void }) {
   const { t } = useNoahLocale();
   const [visit, setVisit] = useState<TimelineVisit>();
   const [connections, setConnections] = useState<ModelConnection[]>([]);
-  const [picked, setPicked] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (card && !dialog.current?.open) dialog.current?.showModal();
+  }, [card]);
   const [error, setError] = useState('');
   useEffect(() => {
     let mounted = true;
@@ -82,22 +85,23 @@ export default function NoahTimelineModels({ token, items }: { token: string; it
     } catch { setError('選択を保存できません。ブラウザーの保存設定を確認してください。'); return; }
     window.location.replace('/noah/engineering?' + params + (active.design ? '#eve-imported-' + encodeURIComponent(active.design) : ''));
   }
-  const candidates = items.filter(card => !card.introduced && !card.marketplace && !connections.some(c => c.agentId === card.id));
-  return <section className={styles.timelineModels} aria-label={t('ビルド用LLM')}>
-    <header><strong>{t('Buildに使うLLM')}</strong><button type="button" onClick={() => window.history.back()}>{t('相談に戻る')}</button></header>
-    {error && <p role="alert">{t(error)}</p>}
-    {visit && <>
-      <p>{t('選ぶと元の相談に戻ります。Buildの前に内容を確認できます。')}</p>
-      <div>{visit.available.map(model => <button type="button" key={model.id} onClick={() => select({ model: model.id })}>{model.label}</button>)}</div>
-      {connections.length > 0 && <><h2>{t('接続済みMCP')}</h2><div>{connections.map(c =>
-        <button type="button" key={c.id} onClick={() => select({ connectionId: c.id })}>{c.name}</button>)}</div></>}
-      {candidates.length > 0 && <><h2>{t('タイムラインの候補')}</h2>
-      <p>{t('名前を押すと接続先を確認します。Buildには文章生成ツールが必要です。')}</p>
-      <div>{candidates.map(card => <div key={card.id}>
-        <button type="button" aria-expanded={picked === card.id} onClick={() => setPicked(picked === card.id ? '' : card.id)}>
-          {card.name} · {card.provider}</button>
-        {picked === card.id && <Candidate card={card} owner={visit.owner} select={select} />}
-      </div>)}</div></>}
-    </>}
-  </section>;
+  const connected = card && connections.find(c => c.agentId === card.id);
+  return <>
+    <div id="noah-llm-choices" popover="auto" className={styles.modelPanel} aria-label={t('ビルド用LLM')}>
+      {error && <p role="alert">{t(error)}</p>}
+      {visit?.available.map(model => <button type="button" className={styles.modelOption} key={model.id}
+        onClick={() => select({ model: model.id })}>{model.label}</button>)}
+      {connections.map(c => <button type="button" className={styles.modelOption} key={c.id}
+        onClick={() => select({ connectionId: c.id })}>{c.name} <small>MCP</small></button>)}
+      <button type="button" className={styles.modelBack} onClick={() => window.history.back()}>{t('相談に戻る')}</button>
+    </div>
+    {card && <dialog ref={dialog} className={styles.modelDialog} aria-label={card.name} onClose={onClose}>
+      <strong>{card.name}</strong>
+      {error && <p role="alert">{t(error)}</p>}
+      {visit && (connected
+        ? <button type="button" onClick={() => select({ connectionId: connected.id })}>{t('この接続を使う')}</button>
+        : <Candidate key={card.id} card={card} owner={visit.owner} select={select} />)}
+      <button type="button" onClick={() => dialog.current?.close()}>{t('閉じる')}</button>
+    </dialog>}
+  </>;
 }
