@@ -1,6 +1,10 @@
 ## 2026-12-13
 
 - 予測の賞を足した（作業票 287）: 純関数 `lib/noah-forecast-prize.ts`（月の順位・1 人 16,000 円分と合計は eSIM の売上の見込みの 2% の上限）、表 `noah_forecast_prizes`・`noah_egg_ticket_grants`（migration 0083）、入口 `/api/noah/point-market?prizes=YYYY-MM`（GET・運営の `prizes.preview`・寄港日だけの `prizes.grant`。ニューロンは計算枠の台帳の発行 `grant`、口は送れない「もらった枠」、たまご券は月と人で 1 回だけ）、詳細の市場の行の下の「今月の順位」の 1 行。設定 `NOAH_FORECAST_PRIZES` は閉じたまま（[PR #349](https://github.com/iceiceice999/rock/pull/349)）。
+- Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
+
+- たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。
+- mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
 - 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。
 - Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
 - お金の決まりを 4 つ直した（作業票 278）: 寄港日（満月の日と次の日の 48 時間。`lib/noah-port-day.ts`）にだけ払い出しの実行と月の請求の集金を行う（`portDayOnly`。月の明細の期限は寄港日から数え、待つ間に未請求がしきい値に届いた人は寄港日でなくても集める）、会社の取り分が 0% の行は決済の実費を受け取る側が持つ（`pspBearerZeroTake`）、名義を売った時の 16% の遺伝子の作者への内訳の式（`akiraLineageShares`。祖先の作者の記録が名義につながるまで、帳簿は動かさず `detail.lineage` に記録のみ）、手数料の最低 5,000 円を外す。「お金」の画面に次の寄港日を 1 行。D1・設定・Stripe の呼び方は変えていない（PR #334）。
