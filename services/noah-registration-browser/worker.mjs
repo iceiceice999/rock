@@ -1,17 +1,34 @@
 import puppeteer from '@cloudflare/puppeteer';
-import { SESSION_MS, authenticate, boundedJson, json, recipes, validEnvelope, validInput, validValues } from './protocol.mjs';
+import { SEALED_BODY_MAX, SESSION_MS, authenticate, boundedText, json, recipes, sealPrivateKeys, validEnvelope, validInput, validSealed, validValues } from './protocol.mjs';
+import { sealBase64, sealFromBase64, unsealIdentity } from '../../lib/noah-identity-seal.ts';
 
-const fixture = { id: 'fixture', revision: 1, domains: [], fields: [{ key: 'name', selector: '#name', required: true }], submit: '#start' };
+// 内部の試験用の流れ。番号の欄とファイルの欄（投函口の箱の封から入れる）も持つ。
+const fixture = { id: 'fixture', revision: 1, domains: [], fields: [{ key: 'name', selector: '#name', required: true }, { key: 'passport', selector: '#passport', required: false, seal: 'number' }, { key: 'document', selector: '#document', required: false, seal: 'file1' }], submit: '#start' };
+const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf' };
+/**
+ * 封を開ける。開けられない・形が違う・知らない kid の時は null（使わない）。
+ * 開けた中身は、この関数の呼び手の変数にだけ置く。Durable Object・ログ・返事には入れない。
+ */
+export async function openSealed(env, sealed) {
+  try {
+    if (!validSealed(sealed)) return null;
+    const blobs = {}; for (const [name, text] of Object.entries(sealed.parts)) blobs[name] = sealFromBase64(text);
+    return await unsealIdentity(sealPrivateKeys(env.NOAH_SEAL_PRIVATE_JWKS), sealed.envelope, blobs, sealed.ownerScope);
+  } catch { return null; }
+}
 const worker = {
   async fetch(request, env) {
     if (new URL(request.url).pathname === '/health' && request.method === 'GET') return json({ service: 'noah-registration-browser', version: 1 });
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/v1/session') return json({ error: 'not_found' }, 404);
     try {
-      const body = await boundedJson(request);
-      if (!await authenticate(env.NOAH_BROWSER_KEY, request, JSON.stringify(body))) return json({ error: 'unauthorized' }, 401);
+      // 署名は、届いた文字列そのものに対して確かめる（封を含む登録は大きいので、上限は SEALED_BODY_MAX）。
+      const raw = await boundedText(request, SEALED_BODY_MAX);
+      if (!await authenticate(env.NOAH_BROWSER_KEY, request, raw)) return json({ error: 'unauthorized' }, 401);
+      const body = JSON.parse(raw);
       if (!validEnvelope(body)) return json({ error: 'invalid_request' }, 400);
       const recipe = body.providerId === 'fixture' ? fixture : recipes(env.NOAH_BROWSER_RECIPES).find(r => r.id === body.providerId);
-      if (!recipe || (body.action === 'register' && (body.revision !== recipe.revision || !validValues(recipe, body.values)))) return json({ error: 'unavailable_provider' }, 400);
+      if (!recipe || (body.action === 'register' && (body.revision !== recipe.revision || !validValues(recipe, body.values) || (body.sealed !== undefined && !validSealed(body.sealed))))) return json({ error: 'unavailable_provider' }, 400);
+      if (body.action !== 'register' && body.sealed !== undefined) return json({ error: 'invalid_request' }, 400);
       const session = env.SESSIONS.get(env.SESSIONS.idFromName(`${body.owner}:${body.id}`));
       return session.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ ...body, recipe }) }));
     } catch { return json({ error: 'unavailable' }, 503); }
@@ -79,8 +96,13 @@ export class RegistrationSession {
         for (const other of await browser.pages()) if (other !== page) await other.close();
         record.session = browser.sessionId();
         await this.ctx.storage.put('record', record);
-        if (recipe.id === 'fixture') await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:18px sans-serif;padding:24px;color:#222}input,button{font:inherit;padding:12px;margin:12px 0;max-width:280px}button{background:#6f42c1;color:white;border:0;border-radius:10px}</style><h1>Noah 登録テスト</h1><p>外部サービスには登録しません。</p><input id="name" aria-label="名前"><button id="start" onclick="this.hidden=true;document.getElementById(\'confirm\').hidden=false">登録を進める</button><button id="confirm" hidden onclick="this.textContent=\'確認しました\';this.dataset.done=\'yes\'">本人確認を完了</button>');
+        if (recipe.id === 'fixture') await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><style>body{font:18px sans-serif;padding:24px;color:#222}input,button{font:inherit;padding:12px;margin:12px 0;max-width:280px}button{background:#6f42c1;color:white;border:0;border-radius:10px}</style><h1>Noah 登録テスト</h1><p>外部サービスには登録しません。</p><input id="name" aria-label="名前"><input id="passport" aria-label="書類の番号"><input id="document" type="file" aria-label="書類の画像"><button id="start" onclick="this.hidden=true;document.getElementById(\'confirm\').hidden=false">登録を進める</button><button id="confirm" hidden onclick="this.textContent=\'確認しました\';this.dataset.done=\'yes\'">本人確認を完了</button>');
         else await page.goto(recipe.startUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
+        // 封（投函口の箱）: 署名つきの道で届いた物だけを、ここで開ける。開けた中身は、この変数にだけ置く。
+        const hasSealFields = recipe.fields.some(field => field.seal);
+        let unsealed = input.sealed && hasSealFields ? await openSealed(this.env, input.sealed) : null;
+        const sealOffered = input.sealed !== undefined; input.sealed = undefined;
+        const sealValue = field => !unsealed || !field.seal ? null : field.seal === 'number' ? unsealed.number : unsealed.files[field.seal === 'file1' ? 0 : 1] ?? null;
         // Inspect the live form first. A changed registration page must not receive a guessed value or an automatic submit.
         const form = await page.evaluate(({ fields, submit }) => {
           const button = document.querySelector(submit);
@@ -92,7 +114,8 @@ export class RegistrationSession {
             if (!matches.length && !field.required && !field.hasValue) continue;
             if (matches.length !== 1) return { safe: false, keys: [] };
             const element = matches[0];
-            if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || element.type === 'file' || element.type === 'password' && !field.hasValue) return { safe: false, keys: [] };
+            const fileField = field.seal === 'file1' || field.seal === 'file2';
+            if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || (element.type === 'file') !== fileField || element.type === 'password' && (!field.hasValue || field.seal)) return { safe: false, keys: [] };
             if (field.hasValue) { mapped.add(element); keys.push(field.key); }
           }
           for (const element of root.querySelectorAll('input, textarea, select')) {
@@ -101,12 +124,13 @@ export class RegistrationSession {
             if (!mapped.has(element) && (element.required || element.value?.trim())) return { safe: false, keys: [] };
           }
           return { safe: true, keys };
-        }, { fields: recipe.fields.map(field => ({ key: field.key, selector: field.selector, required: Boolean(field.required), hasValue: typeof input.values[field.key] === 'string' && Boolean(input.values[field.key].trim()) })), submit: recipe.submit }).catch(() => ({ safe: false, keys: [] }));
+        }, { fields: recipe.fields.map(field => ({ key: field.key, selector: field.selector, required: Boolean(field.required), seal: field.seal, hasValue: field.seal ? Boolean(sealValue(field)) : typeof input.values[field.key] === 'string' && Boolean(input.values[field.key].trim()) })), submit: recipe.submit }).catch(() => ({ safe: false, keys: [] }));
         let filled = false;
+        const sealFields = recipe.fields.filter(field => field.seal && form.keys.includes(field.key));
         if (form.safe) {
           try {
             for (const field of recipe.fields) {
-              if (!form.keys.includes(field.key)) continue;
+              if (!form.keys.includes(field.key) || field.seal) continue;
               await page.$eval(field.selector, (element, value) => {
                 if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) throw Error('field');
                 Object.getOwnPropertyDescriptor(element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype, 'value').set.call(element, value);
@@ -116,13 +140,38 @@ export class RegistrationSession {
             filled = await page.evaluate(fields => fields.every(field => {
               const element = document.querySelector(field.selector);
               return (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && element.value === field.value;
-            }), recipe.fields.filter(field => form.keys.includes(field.key)).map(field => ({ selector: field.selector, value: input.values[field.key] })));
-          } catch { /* A changed field is handed to the owner without submitting. */ }
+            }), recipe.fields.filter(field => form.keys.includes(field.key) && !field.seal).map(field => ({ selector: field.selector, value: input.values[field.key] })));
+            // 封の項目: 番号は文字の入力と同じ。画像は、ページの中で DataTransfer と File を作って input.files に入れ、change を起こす。
+            for (const field of filled ? sealFields : []) {
+              const value = sealValue(field);
+              if (typeof value === 'string') await page.$eval(field.selector, (element, text) => {
+                if (!(element instanceof HTMLInputElement) || element.type === 'file') throw Error('field');
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, text);
+                element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
+              }, value);
+              else await page.$eval(field.selector, (element, file) => {
+                if (!(element instanceof HTMLInputElement) || element.type !== 'file') throw Error('field');
+                const bytes = Uint8Array.from(atob(file.data), c => c.charCodeAt(0)); const transfer = new DataTransfer();
+                transfer.items.add(new File([bytes], file.name, { type: file.mime })); element.files = transfer.files;
+                element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true }));
+              }, { data: sealBase64(value.bytes), mime: value.mime, name: `document.${extension[value.mime]}` });
+            }
+            if (filled && sealFields.length) filled = await page.evaluate(checks => checks.every(check => {
+              const element = document.querySelector(check.selector);
+              if (!(element instanceof HTMLInputElement)) return false;
+              return check.size === undefined ? element.value === check.value : element.files?.length === 1 && element.files[0].size === check.size;
+            }), sealFields.map(field => { const value = sealValue(field); return typeof value === 'string' ? { selector: field.selector, value } : { selector: field.selector, size: value.bytes.length }; })) === true;
+          } catch { filled = false; /* A changed field is handed to the owner without submitting. */ }
+          // 封の値を入れたのに送れない時は、本人に画面を渡す前に、封の欄を空にする（画面に番号や画像を残さない）。
+          if (!filled && sealFields.length) await page.evaluate(selectors => { for (const selector of selectors) { const element = document.querySelector(selector); if (!(element instanceof HTMLInputElement)) continue; if (element.type === 'file') element.files = new DataTransfer().files; else element.value = ''; } }, sealFields.map(field => field.selector)).catch(() => {});
           if (filled) await page.click(recipe.submit);
         }
+        const seal = sealOffered ? (!unsealed ? 'rejected' : filled && sealFields.length ? 'filled' : 'cleared') : undefined;
+        // 使い終わった中身を捨てる。
+        if (unsealed) { for (const file of unsealed.files) file.bytes.fill(0); unsealed = null; }
         record.requiresReview = !form.safe || !filled;
         record.state = 'needs_user'; await this.ctx.storage.put('record', record);
-        return json(present());
+        return json({ ...present(), ...(seal ? { seal } : {}) });
       }
       if (!record) return json({ error: 'not_found' }, 404);
       if (record.expiresAt <= Date.now()) { await this.close(record); record.state = 'unknown'; record.session = null; await this.ctx.storage.put('record', record); return json(present(), 410); }

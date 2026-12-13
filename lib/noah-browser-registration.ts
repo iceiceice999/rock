@@ -5,9 +5,13 @@ import type { NoahExternalAccountStore } from './noah-external-account-store.ts'
 import type { ConfiguredRegistration,RegistrationExecutor } from './noah-registration.ts';
 import type { RegistrationState } from './noah-registration-contract.ts';
 import { boundedJson,signature,validInput } from '../services/noah-registration-browser/protocol.mjs';
+import type { NoahIdentityHandovers, NoahHandoverState } from './noah-identity-seal-store.ts';
+import { sealDeliverable, type SealedRegistration } from './noah-registration-profile.ts';
 
-type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string}};
-type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch};
+type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:'filled'|'cleared'|'rejected'};
+type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch;handovers?:NoahIdentityHandovers;now?:()=>number};
+/** Worker の返事から、渡した記録の終わりの状態を決める。分からない時は unknown（送り直さない）。 */
+const handoverState=(reply:BrowserReply):NoahHandoverState=>reply.seal==='filled'&&!reply.requiresReview?'sent':reply.seal==='cleared'||reply.seal==='rejected'?'failed':'unknown';
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 export function createNoahBrowserRegistration(deps:Dependencies){
   const fetcher=deps.fetcher??fetch;
@@ -39,7 +43,7 @@ export function createNoahBrowserRegistration(deps:Dependencies){
     if(provider.execution!=='browser')return undefined;
     if(!available||!matches(provider))throw new NoahAgentError('登録の実行環境は準備中です。',503);
     const user=await owner(request);
-    return async(id,values,documents)=>{
+    return async(id,values,documents,sealed?:SealedRegistration)=>{
       if(documents&&Object.keys(documents).length)throw new NoahAgentError('この登録先は書類の自動提出にまだ対応していません。');
       let slot=await deps.store.load(user,provider.id);
       if(slot.account&&slot.account.configurationDigest!==await digest(provider))return 'unknown';
@@ -47,7 +51,15 @@ export function createNoahBrowserRegistration(deps:Dependencies){
       if(values){
         if(slot.account)return slot.account.job===id?finish(user,provider,id,await call(user,provider,id,'resume')):'unknown';
         slot=await deps.store.save(user,provider.id,slot,{version:1,job:id,state:'registering',configurationDigest:await digest(provider),updatedAt:Date.now()});
-        return finish(user,provider,id,await call(user,provider,id,'register',{revision:provider.revision,values}));
+        // 封（投函口の箱）: 本人・登録先・根拠の日付を確かめ、渡す直前に started の行を足す。足せない（前の結果が不明など）時は、封を渡さない。
+        let handover=false;
+        if(sealed&&sealed.ownerId===user&&sealed.fields.length&&deps.handovers?.available&&sealDeliverable(provider,(deps.now??Date.now)()))
+          handover=await deps.handovers.start({id,ownerId:user,sealId:sealed.envelope.sealId,destination:provider.id,revision:provider.revision,fields:sealed.fields});
+        let reply:BrowserReply;
+        try{reply=await call(user,provider,id,'register',{revision:provider.revision,values,...(handover&&sealed?{sealed:{ownerScope:sealed.ownerScope,envelope:sealed.envelope,parts:sealed.parts}}:{})});}
+        catch(e){if(handover)await deps.handovers!.settle(id,user,'unknown').catch(()=>{});throw e;}
+        if(handover)await deps.handovers!.settle(id,user,handoverState(reply));
+        return finish(user,provider,id,reply);
       }
       if(slot.account?.job!==id||slot.account.configurationDigest!==await digest(provider))return 'unknown';
       const status=await call(user,provider,id,'status');
