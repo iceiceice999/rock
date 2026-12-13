@@ -102,3 +102,14 @@ void test('昭和の 1 行は、6 つの言葉がある', async () => {
   const { NOAH_ERA_MESSAGES } = await import('../lib/noah-i18n-era.ts');
   for (const [key, value] of Object.entries(NOAH_ERA_MESSAGES)) assert.equal(value.length, 5, key);
 });
+
+void test('有料かは、作業票 279 の読み方（noahPlanSource）で、切り替えが開いている時だけ読む。分からない時は無料', () => {
+  const server = source('lib/noah-era-server.ts');
+  assert.match(server, /noahPlanSource\(config\)\(owner\)\) === true/);
+  assert.match(server, /catch \{ return false; \}\s*\}\s*$/);
+  const layout = source('app/noah/layout.tsx');
+  assert.match(layout, /const eraPaid = splitOpen \? await noahEraPaid\(\) : false;/);
+  assert.match(layout, /noahEraFirstPaintScript\(splitOpen && !eraPaid\)/);
+  assert.match(layout, /<NoahEraProvider splitOpen=\{splitOpen\} paid=\{eraPaid\}>/);
+  assert.match(layout, /<NoahEraRoot splitOpen=\{noahEraSplitOpen\(\)\}>/);
+});
