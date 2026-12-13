@@ -5,7 +5,7 @@
  * - 口座の番号を受ける入力を作らない（R19）。相手の本人の ID を返さない。利回り・見込みを出さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageShares, akiraMonthOf } from './noah-akira.ts';
+import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageSplit, akiraMonthOf } from './noah-akira.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
 import type { NoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { noahMarketRelatedParties } from './noah-market-related-parties.ts';
@@ -18,8 +18,6 @@ const FACTS_MONTHS = 12;
 const NOTE_MIN = 10;
 /** 16% の遺伝子の作者の分を受け取る人の上限（行の中身は 2,000 字まで。lib/noah-akira-store.ts の addLine）。 */
 export const AKIRA_LINEAGE_OWNERS_MAX = 20;
-/** 代の中で作者がいない分を受ける印（本物の owner の id にならない形。行には書かない）。 */
-const TANK = '\u0000tank';
 
 type Actor = 'seller' | 'buyer' | 'operator';
 type Action = 'title.agree' | 'title.deposit.sent' | 'title.deposit.received' | 'title.balance.sent' | 'title.balance.received' | 'title.cancel' | 'title.freeze';
@@ -125,22 +123,15 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   async function lineageSplit(trade: AkiraTradeRow) {
     const shareBps = rules.brokerLineageShareBps;
     const found = shareBps > 0 && deps.lineage ? await deps.lineage(trade.agent_ref) : [];
-    const generations = found.map((members) => {
-      const rest = 1 - members.reduce((sum, member) => sum + member.weight, 0);
-      return rest * 1_000_000 >= 0.5 ? [...members, { ownerId: TANK, weight: rest }] : members;
-    });
-    const shares = akiraLineageShares({ feeMinor: trade.fee_minor, shareBps, generations });
-    const ranked = shares.toOwners.filter((row) => row.ownerId !== TANK)
-      .sort((a, b) => b.minor - a.minor || (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
-    const owners = ranked.slice(0, AKIRA_LINEAGE_OWNERS_MAX);
-    const ownersMinor = owners.reduce((sum, row) => sum + row.minor, 0);
-    const tankMinor = trade.fee_minor - shares.companyMinor - ownersMinor;
+    // 分け方は Cabin（task 285）と共通（lib/noah-akira.ts の akiraLineageSplit）。
+    const split = akiraLineageSplit({ feeMinor: trade.fee_minor, shareBps, generations: found, maxOwners: AKIRA_LINEAGE_OWNERS_MAX });
     return {
-      shareBps, tankMinor, companyMinor: shares.companyMinor, ownersMinor, booked: owners.length > 0,
-      ...(owners.length ? { owners: owners.map((row) => [row.ownerId, row.minor]) } : {}),
-      ...(ranked.length > owners.length ? { cut: ranked.length - owners.length } : {}),
+      shareBps, tankMinor: split.tankMinor, companyMinor: split.companyMinor, ownersMinor: split.ownersMinor, booked: split.owners.length > 0,
+      ...(split.owners.length ? { owners: split.owners.map((row) => [row.ownerId, row.minor]) } : {}),
+      ...(split.cut > 0 ? { cut: split.cut } : {}),
     };
   }
+
 
   /** 手数料の行と、その行だけの明細（相殺は、本人が止めていなければ使う）。相殺だけで足りれば、その場で入金にする。 */
   async function feeLine(trade: AkiraTradeRow) {
