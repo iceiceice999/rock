@@ -2,131 +2,20 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crc32 } from 'node:zlib';
 import test from 'node:test';
+import { NOW, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
 import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { lookOver, loadReport } from '../toolkits/noah-letting-go/judge.mjs';
 import { readExcerpt, readZipDirectory } from '../toolkits/noah-letting-go/extract.mjs';
 import { factsFromPlist, findDuplicates, walkRoots } from '../toolkits/noah-letting-go/scan.mjs';
-import { buildMessages, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
+import { buildMessages, modelClient, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES, allowedFolder, createLettingGoApp, expandHome, usualPlaces } from '../toolkits/noah-letting-go/app.mjs';
 import { createConnector } from '../toolkits/sky-mcp-connector/server.mjs';
 
 const { CATEGORIES, classify, normaliseAnswers } = record;
-const NOW = new Date('2026-12-13T05:50:00Z');
 
-/** A stored (uncompressed) zip, enough to make a real .docx for the reader. */
-function zip(files) {
-  const locals = [];
-  const centrals = [];
-  let offset = 0;
-  for (const [name, text] of Object.entries(files)) {
-    const nameBytes = Buffer.from(name);
-    const data = Buffer.from(text);
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(data.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(nameBytes.length, 28);
-    central.writeUInt32LE(offset, 42);
-    locals.push(local, nameBytes, data);
-    centrals.push(central, nameBytes);
-    offset += 30 + nameBytes.length + data.length;
-  }
-  const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(Object.keys(files).length, 8);
-  end.writeUInt16LE(Object.keys(files).length, 10);
-  end.writeUInt32LE(centralSize, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, ...centrals, end]);
-}
 
-const docx = (text) =>
-  zip({
-    '[Content_Types].xml': '<Types/>',
-    'word/document.xml': `<w:document><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
-  });
-
-/**
- * A fake model that answers like the prompt asks, from the words it is shown.
- * It also says "discard" for the tax paper, to prove the fixed rules win.
- */
-function fakeModel() {
-  const seen = [];
-  return {
-    seen,
-    client: {
-      spec: 'fake:judge',
-      local: true,
-      async ask(messages) {
-        const text = messages.map((m) => m.content).join('\n');
-        seen.push(text);
-        if (text.includes('テニスサークル')) return JSON.stringify({ q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', reason: '入らなかったサークルの新歓のパンフレットで、今のあなたとつながっていません。', question: '' });
-        if (text.includes('私の修士論文')) return JSON.stringify({ q1: 'yes', q2: 'lived', q3: 'no', q4: 'no', q5: 'no', q6: 'no', q8: 'keep', reason: 'あなたが書いた修士論文のメモです。', question: '' });
-        if (text.includes('税理士')) return JSON.stringify({ q1: 'no', q2: 'neither', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', reason: 'いらない', question: '' });
-        if (text.includes('ピアノ教室')) return JSON.stringify({ q1: 'unknown', q2: 'unknown', q3: 'unknown', q4: 'unknown', q5: 'no', q6: 'no', q8: 'unknown', reason: '', question: 'ピアノは今も続けていますか。' });
-        return 'すみません、JSON ではありません';
-      },
-    },
-  };
-}
-
-/**
- * A fake Ollama on 127.0.0.1: answers /api/version, /api/tags, /api/show and
- * /api/chat, and records every request so the body can be checked.
- */
-function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabilities = ['completion'], reply = () => '{}' } = {}) {
-  const requests = [];
-  const fetchImpl = async (url, init = {}) => {
-    const target = new URL(String(url));
-    const body = init.body ? JSON.parse(init.body) : null;
-    requests.push({ host: target.hostname, path: target.pathname, body });
-    if (!running) throw new TypeError('fetch failed');
-    const json = (value) => new Response(JSON.stringify(value), { status: 200 });
-    if (target.pathname === '/api/version') return json({ version: '0.13.0' });
-    if (target.pathname === '/api/tags') return json({ models: installed.map((name) => ({ name })) });
-    if (target.pathname === '/api/show') return json({ capabilities });
-    if (target.pathname === '/api/chat') return json({ message: { content: await Promise.resolve(reply(body)) } });
-    return new Response('not found', { status: 404 });
-  };
-  return { fetchImpl, requests };
-}
-
-async function fixture(t) {
-  const home = await mkdtemp(join(tmpdir(), 'noah-letting-go-'));
-  t.after(() => rm(home, { recursive: true, force: true }));
-  const docs = join(home, 'Documents');
-  const state = join(home, '.state');
-  await mkdir(join(docs, 'university', 'circles'), { recursive: true });
-  await mkdir(join(docs, 'research'), { recursive: true });
-  await mkdir(join(docs, 'Downloads'), { recursive: true });
-  await mkdir(join(docs, 'tax'), { recursive: true });
-  await writeFile(join(docs, 'university', 'circles', 'tennis.docx'), docx('テニスサークル 新歓 説明会 2019年4月5日 部員募集'));
-  await writeFile(join(docs, 'research', 'thesis-notes.md'), '# 私の修士論文のメモ\nキャビテーションの泡の数値計算');
-  await writeFile(join(docs, 'tax', '2023.txt'), '確定申告 2023年 控え 税理士へ送った物');
-  await writeFile(join(docs, 'Downloads', 'Zoom.dmg'), 'installer bytes');
-  await writeFile(join(docs, 'piano.txt'), 'ピアノ教室の月謝の表');
-  const photo = 'same photo bytes '.repeat(50);
-  await writeFile(join(docs, 'research', 'fieldtrip.jpg'), photo);
-  await writeFile(join(docs, 'Downloads', 'fieldtrip copy.jpg'), photo);
-  return { home, docs, state };
-}
-
-const byName = (report, name) => report.items.find((item) => item.name === name);
 
 void test('the split table: obligation beats the model, the model only answers, disagreement is 迷う', () => {
   const a = (values) => normaliseAnswers(values);
@@ -220,7 +109,12 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   assert.ok(report.items.every((item) => !item.reason.includes(docs)), 'no reason shows a full path');
   const piano = byName(report, 'piano.txt');
   assert.equal(piano.category, CATEGORIES.unsure);
-  assert.match(piano.question, /ピアノは今も続けていますか。.*いつか使うかもしれないから/);
+  // 277 C: the question is the model's own sentence; the three answer buttons replace the long tail of 1.0.
+  assert.equal(piano.question, 'ピアノは今も続けていますか。');
+  // The quote is shown only when it really is in the file; a made-up one is dropped.
+  assert.equal(pamphlet.evidence, 'テニスサークル 新歓');
+  assert.equal(pamphlet.what, 'テニスサークルの新歓のパンフレット');
+  assert.equal(byName(report, 'thesis-notes.md').evidence, '');
   // The protected file and the copy were never shown to the model.
   assert.ok(!model.seen.some((text) => text.includes('税理士')));
   // The full path never reaches the model; the place inside the folder does.
@@ -465,46 +359,3 @@ void test('nothing leaves this PC: every model request goes to a loopback host, 
   assert.deepEqual(callers.filter((name) => !['model.mjs', 'start.mjs'].includes(name)), [], callers.join(','));
 });
 
-void test('choosing the model: the largest step that fits this PC, among the ones installed', () => {
-  const pick = record.pickModel;
-  const all = record.MODEL_LADDER.map((step) => step.tag);
-  assert.deepEqual(pick({ totalGB: 8, installed: [] }), { use: null, recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
-  assert.deepEqual(pick({ totalGB: 8, installed: all }), { use: 'gemma4:e4b', recommend: 'gemma4:e4b', better: null });
-  assert.deepEqual(pick({ totalGB: 8, installed: ['gemma4:e2b'] }), { use: 'gemma4:e2b', recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
-  assert.deepEqual(pick({ totalGB: 16, installed: all }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
-  assert.deepEqual(pick({ totalGB: 16, installed: ['gemma4:26b', 'gemma4:e4b'] }), { use: 'gemma4:e4b', recommend: 'gemma4:12b', better: 'gemma4:12b' }, 'a step too big for the memory is never used');
-  assert.deepEqual(pick({ totalGB: 32, installed: all }), { use: 'gemma4:26b', recommend: 'gemma4:26b', better: null });
-  assert.deepEqual(pick({ totalGB: 32, installed: ['qwen3.5:9b'] }), { use: null, recommend: 'gemma4:26b', better: 'gemma4:26b' });
-  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { use: 'gemma4:12b', recommend: 'gemma4:26b', better: 'gemma4:26b' });
-  assert.deepEqual(pick({ totalGB: 4, installed: all }), { use: 'gemma4:e2b', recommend: 'gemma4:e2b', better: null });
-  assert.equal(record.modelSizeGB('gemma4:12b'), 8);
-});
-
-void test('the Ollama client: auto picks a model, think and images only where the model has them, and a stopped Ollama does not throw', async () => {
-  const stopped = fakeOllama({ running: false });
-  assert.deepEqual(await ollamaStatus({ env: {}, fetchImpl: stopped.fetchImpl }), { running: false, version: null, installed: [] });
-  await assert.rejects(modelClient('auto', { env: {}, fetchImpl: stopped.fetchImpl, totalGB: 16 }), (error) => error.code === 'OLLAMA_NOT_RUNNING' && error.recommend === 'gemma4:12b' && error.sizeGB === 8);
-  await assert.rejects(modelClient('auto', { env: {}, fetchImpl: fakeOllama({ installed: ['llama3:8b'] }).fetchImpl, totalGB: 16 }), (error) => error.code === 'MODEL_MISSING' && error.recommend === 'gemma4:12b');
-
-  const plain = fakeOllama({ installed: ['gemma4:e2b'], capabilities: ['completion'] });
-  const textOnly = await modelClient('auto', { env: {}, fetchImpl: plain.fetchImpl, totalGB: 8 });
-  assert.equal(textOnly.spec, 'ollama:gemma4:e2b');
-  assert.equal(textOnly.vision, false);
-  await textOnly.ask([{ role: 'system', content: 's' }, { role: 'user', content: 'u' }], { schema: { type: 'object' }, images: ['AAAA'] });
-  const sent = plain.requests.find((request) => request.path === '/api/chat').body;
-  assert.equal('think' in sent, false);
-  assert.equal(sent.messages.some((message) => 'images' in message), false, 'a model that cannot see gets no picture');
-  assert.deepEqual(sent.format, { type: 'object' });
-  assert.equal(sent.stream, false);
-  assert.equal(sent.keep_alive, '30m');
-  assert.deepEqual(sent.options, { temperature: 0, seed: 7, num_ctx: 8192 });
-
-  const seeing = fakeOllama({ installed: ['gemma4:12b'], capabilities: ['completion', 'vision', 'thinking'] });
-  const vision = await modelClient('ollama:gemma4:12b', { env: {}, fetchImpl: seeing.fetchImpl });
-  assert.equal(vision.vision, true);
-  await vision.ask([{ role: 'system', content: 's' }, { role: 'user', content: 'u1' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'u2' }], { images: ['AAAA'] });
-  const body = seeing.requests.find((request) => request.path === '/api/chat').body;
-  assert.equal(body.think, false);
-  assert.deepEqual(body.messages.map((message) => message.images ?? null), [null, null, null, ['AAAA']]);
-  assert.ok(seeing.requests.every((request) => request.host === '127.0.0.1'));
-});

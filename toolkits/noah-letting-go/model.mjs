@@ -13,30 +13,62 @@ import { JUDGE_VERSION, QUESTIONS, modelSizeGB, normaliseAnswers, pickModel, sho
 export const DEFAULT_MODEL = 'auto';
 const OLLAMA_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 
+/** The answer's shape, given to Ollama as `format`. The model writes in this order. */
+export const ANSWER_SCHEMA = Object.freeze({
+  type: 'object',
+  properties: {
+    what: { type: 'string' },
+    evidence: { type: 'string' },
+    q1: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q2: { type: 'string', enum: ['lived', 'not-taken', 'neither', 'unknown'] },
+    q3: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q4: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q5: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q6: { type: 'string', enum: ['yes', 'no', 'unknown'] },
+    q8: { type: 'string', enum: ['keep', 'discard', 'unknown'] },
+    question: { type: 'string' },
+  },
+  required: ['what', 'evidence', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q8', 'question'],
+});
+
+/** Excerpt length on the first look, and on the second look of a 迷う item. */
+export const EXCERPT_FIRST = 1500;
+export const EXCERPT_REVIEW = 3000;
+
 export const SYSTEM_PROMPT = `あなたは「手放す物を見分ける」Agent の判定係です。本人のパソコンにある 1 つのファイルについて、決まった問いに答えます。
-決める事は「この物の中に、今の本人がいるか」です。古い・開いていない、だけでは理由にしません。
+決める事は 1 つです。「この物の中に、今の本人がいるか」。古い・開いていない、だけでは理由にしません。
+画像が付いている時は、そのファイルの 1 ページ目か、その画像そのものです。画像と「中身」の両方を見て答えます。
+
+先に what と evidence を書き、その後で問いに答えます。
+- what: これは何かを、名詞で終わる 40 字までの日本語で書く。例:「テニスサークルの新歓のパンフレット」「2023 年の確定申告の控え」「友人との旅行の写真」。分からない時は「中身が分からないファイル」。
+- evidence: 判断の決め手になった言葉を、「中身」からそのまま 30 字まで抜き出す。中身に無い言葉を書かない。抜き出せない時は空の文字。
 
 問い（答えは決まった値だけ）:
 - q1: ${QUESTIONS.q1} → "yes" | "no" | "unknown"
-  本人が書いた・作った・写っている・本人が選んで集めた・本人に宛てられた物なら yes。大量に配られた物（チラシ・パンフレット・広告・公開の資料）は no。
+  本人が書いた・作った・写っている・本人が選んで集めた・本人に宛てられた物なら yes。大勢に配られた物（チラシ・パンフレット・広告・公開の資料・説明書）は no。人や場所や出来事を写した写真は yes。スクリーンショットは、写した中身で決める（広告や配布物の画面なら no）。
 - q2: ${QUESTIONS.q2} → "lived" | "not-taken" | "neither" | "unknown"
-  実際に参加した・決めた・作った事の跡なら lived。入らなかったサークル、行かなかった説明会、申し込まなかった募集の資料のように、本人がその道を生きていないなら not-taken。どちらでもない道具（説明書など）は neither。
+  本人が実際に参加した・決めた・作った事の跡なら lived。入らなかったサークル、行かなかった説明会、申し込まなかった募集の資料のように、本人がその道を生きていないなら not-taken。どちらでもない道具（説明書・インストーラー）は neither。参加したかどうかが分からない時は unknown。
 - q3: ${QUESTIONS.q3} → "yes" | "no" | "unknown"
-  下の「今のわたし」の、今している事・まだ生きている計画に役立つなら yes。終わった事にだけ関わるなら no。
+  下の「今のわたし」の、今している事・まだ生きている計画に役立つなら yes。「もう終わった事」にだけ関わるなら no。「今のわたし」が書かれていない時は unknown。
 - q4: ${QUESTIONS.q4} → "yes" | "no" | "unknown"
   公開の資料・説明書・インストーラー・配布物なら yes。本人だけが持つ一つしかない物なら no。
 - q5: ${QUESTIONS.q5} → "yes" | "no" | "unknown"
   税・会計・契約・身分・資格・健康・医療・他の人の個人情報・預かり物なら yes。
 - q6: ${QUESTIONS.q6} → "yes" | "no" | "unknown"
-  書かれた日付がすべて過ぎ、その日のためだけの物（説明会・募集・クーポン・イベント案内）なら yes。行ったイベントの記録は no。
+  書かれた日付がすべて過ぎ、その日のためだけの物（説明会・募集・クーポン・イベントの案内）なら yes。本人が行ったイベントの記録は no。
 - q8: ${QUESTIONS.q8} → "keep" | "discard" | "unknown"
 
+迷いやすい所:
+- 配られた物でも、「今のわたし」の大事な人の名前があるか、本人の書き込みがあれば、q1 は "unknown" にする。
+- 合格の通知・受験票・申込の控えのように、本人が実際に通った道の物は、q2 を "lived"、q8 を "unknown" にする（本人に聞く）。
+- 「本人が前に決めた例」に似た物は、その決めに合わせる。
+- つらい出来事の物に見えても、それを理由に q8 を "discard" にしない。
+
 決まり:
-- わからない時は "unknown"。推測で "no" にしない。
+- 分からない時は "unknown"。推測で "no" にしない。
 - 本人を責める言葉、本人の気持ちを決めつける言葉を書かない。
-- reason は、本人が読んで納得できる日本語の 1 文（80 字まで）。どの問いが決め手かがわかるように書く。
-- question は、迷った時に本人へ聞く 1 文（60 字まで）。迷っていなければ空の文字。
-- 出力は JSON だけ: {"q1":..,"q2":..,"q3":..,"q4":..,"q5":..,"q6":..,"q8":..,"reason":"..","question":".."}`;
+- question は、迷った時に本人へ聞く日本語の 1 文（60 字まで）。答えが出れば分けが決まる事を聞く。迷っていなければ空の文字。
+- 出力は、決められた JSON だけ。`;
 
 /** The person's card, as the model reads it. */
 export function profileText(profile) {
@@ -54,28 +86,54 @@ export function profileText(profile) {
   return lines.length ? lines.join('\n') : '（まだ書かれていません。q3 は "unknown" にする）';
 }
 
-/** The facts about one file, as the model reads them. The full path stays out; the folder names are kept. */
-export function fileText(file, today) {
+/**
+ * The facts about one file, as the model reads them. The full path stays
+ * out; the place inside the searched folder and the other names in the same
+ * folder are kept.
+ */
+export function fileText(file, today, { excerptChars = EXCERPT_FIRST } = {}) {
   const lines = [
     `今日: ${today}`,
     `置き場所: ${shortText(file.rel, 200)}`,
-    `大きさ: ${file.size} バイト`,
-    `最後に変えた日: ${file.modifiedAt?.slice(0, 10) ?? '不明'}`,
   ];
+  const siblings = (file.siblings ?? []).slice(0, 8).map((name) => shortText(String(name), 40));
+  if (siblings.length) lines.push(`同じフォルダにある他の名前: ${siblings.join('、')}`);
+  lines.push(`大きさ: ${file.size} バイト`, `最後に変えた日: ${file.modifiedAt?.slice(0, 10) ?? '不明'}`);
   if (file.createdAt) lines.push(`作った日: ${file.createdAt.slice(0, 10)}`);
   if (file.facts?.lastOpenedAt) lines.push(`最後に開いた日: ${file.facts.lastOpenedAt.slice(0, 10)}`);
   if (file.facts?.downloadedFrom?.length) lines.push(`ダウンロード元: ${file.facts.downloadedFrom.join(', ')}`);
   if (file.facts?.authors?.length) lines.push(`作者の記録: ${file.facts.authors.join(', ')}`);
   if (file.signals?.notTakenWords?.length) lines.push(`勧誘・配布の言葉: ${file.signals.notTakenWords.join('、')}`);
   if (file.signals?.dates?.length) lines.push(`中の日付: ${file.signals.dates.slice(-5).join(', ')}`);
-  lines.push(`中身（${file.excerpt?.method ?? '未読'}）: ${file.excerpt?.text ? file.excerpt.text : '（読めていない）'}`);
+  const text = (file.excerpt?.text ?? '').slice(0, excerptChars);
+  lines.push(`中身（${file.excerpt?.method ?? '未読'}）: ${text || '（読めていない）'}`);
   return lines.join('\n');
 }
 
-export function buildMessages(file, profile, today) {
+/** The person's earlier decisions, newest first, as examples for the model (12 at most). */
+export function decisionsText(decisions) {
+  return (decisions ?? [])
+    .slice(0, 12)
+    .map((entry) => {
+      const verdict = entry.decision === 'keep' ? '残す' : '手放す';
+      const note = shortText(entry.note ?? '', 80);
+      return `「${shortText(entry.what || entry.name || 'この物', 40)}」→ ${verdict}${note ? `（${note}）` : ''}`;
+    })
+    .join('\n');
+}
+
+/**
+ * System text, then the user text in a fixed order (the card, the person's
+ * examples, the file), so Ollama can reuse the work on the same beginning.
+ */
+export function buildMessages(file, profile, today, { decisions = [], excerptChars = EXCERPT_FIRST } = {}) {
+  const parts = [`今のわたし:\n${profileText(profile)}`];
+  const examples = decisionsText(decisions);
+  if (examples) parts.push(`本人が前に決めた例:\n${examples}`);
+  parts.push(`ファイル:\n${fileText(file, today, { excerptChars })}`);
   return [
     { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: `今のわたし:\n${profileText(profile)}\n\nファイル:\n${fileText(file, today)}` },
+    { role: 'user', content: parts.join('\n\n') },
   ];
 }
 
@@ -87,11 +145,8 @@ export function parseReply(text) {
   if (start < 0 || end <= start) return null;
   try {
     const raw = JSON.parse(value.slice(start, end + 1));
-    return {
-      answers: normaliseAnswers(raw),
-      reason: shortText(typeof raw.reason === 'string' ? raw.reason : '', 140),
-      question: shortText(typeof raw.question === 'string' ? raw.question : '', 120),
-    };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return { answers: normaliseAnswers(raw) };
   } catch {
     return null;
   }
@@ -220,13 +275,18 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
   };
 }
 
-/** Asks once, and once more if the reply is not valid JSON. Returns null when both fail. */
-export async function askQuestions(client, file, profile, today) {
-  const messages = buildMessages(file, profile, today);
+/**
+ * Asks once, and once more if the reply is not valid JSON. Returns
+ * { answers, model, judgeVersion, withImage }, or { error } / null when both fail.
+ * `images` reach the model only when it can see.
+ */
+export async function askQuestions(client, file, profile, today, { decisions = [], images = [], excerptChars = EXCERPT_FIRST } = {}) {
+  const messages = buildMessages(file, profile, today, { decisions, excerptChars });
+  const withImage = Boolean(client.vision && images.length);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const parsed = parseReply(await client.ask(messages));
-      if (parsed) return { ...parsed, model: client.spec, judgeVersion: JUDGE_VERSION };
+      const parsed = parseReply(await client.ask(messages, { schema: ANSWER_SCHEMA, ...(withImage ? { images } : {}) }));
+      if (parsed) return { ...parsed, model: client.spec, judgeVersion: JUDGE_VERSION, withImage };
     } catch (error) {
       if (attempt === 1) return { error: String(error?.message ?? error).slice(0, 80) };
     }

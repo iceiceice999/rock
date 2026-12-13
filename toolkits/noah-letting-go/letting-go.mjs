@@ -9,12 +9,14 @@
  *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
+ *   node letting-go.mjs bench [--model <名前>] [--json]       評価の組（40 件）で判定の AI を測る
  */
 import { readFile } from 'node:fs/promises';
 import { CATEGORY_LABELS } from './record.mjs';
-import { loadProfile, lookOver, publicReport, saveProfile } from './judge.mjs';
+import { loadProfile, lookOver, publicItem, reportPage, saveProfile } from './judge.mjs';
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
+import { benchText, loadCases, runBench } from './bench.mjs';
 
 function option(args, name, fallback) {
   const index = args.indexOf(name);
@@ -75,7 +77,7 @@ async function main(argv) {
     });
     process.stderr.write('\n');
     if (report.modelStopped) process.stderr.write('モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度試してください。\n');
-    return json ? print(publicReport(report, { limit: Infinity })) : printReport(publicReport(report, { limit: Infinity }));
+    return json ? print(report.items.map(publicItem)) : printReport(reportPage(report, { limit: 100 }));
   }
   if (command === 'move') {
     const confirmation = option(args, '--confirm');
@@ -83,11 +85,22 @@ async function main(argv) {
     return print(await moveToCandidates({ reportId, itemIds: String(ids ?? '').split(',').filter(Boolean), confirmation }));
   }
   if (command === 'moves') return print(await listMoves({ roots: args }));
+  if (command === 'bench') {
+    const model = option(args, '--model');
+    const json = flag(args, '--json');
+    const client = await modelClient(model ? (model.startsWith('ollama:') ? model : `ollama:${model}`) : DEFAULT_MODEL);
+    const result = await runBench({
+      data: await loadCases(),
+      client,
+      onCase: (row) => process.stderr.write(`${row.id}: ${row.category}${row.seconds === null ? '' : `（${row.seconds.toFixed(1)} 秒）`}\n`),
+    });
+    return json ? print(result) : process.stdout.write(`${benchText(result)}\n`);
+  }
   if (command === 'restore') {
     const [root, batch, ids] = args;
     return print(await restoreBatch({ root, batch, itemIds: ids ? ids.split(',') : undefined }));
   }
-  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch>\n');
+  process.stderr.write('使い方: profile | look <folder...> | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>]\n');
   process.exitCode = 2;
 }
 

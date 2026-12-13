@@ -10,7 +10,9 @@
  * opened (the caller checks `cloudOnly` first).
  */
 import { execFile } from 'node:child_process';
-import { open } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { basename, join, relative, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import { extensionOf } from './record.mjs';
@@ -215,4 +217,61 @@ async function pdfText(path, { platform, exec }) {
 async function imageText(path, { exec }) {
   const { stdout } = await exec('/usr/bin/osascript', ['-l', 'JavaScript', '-e', OCR_SCRIPT, path], { timeout: 30_000, maxBuffer: 1024 * 1024 });
   return stdout;
+}
+
+// Pictures a model can take as they are, without a converter.
+const DIRECT_PICTURES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+
+/**
+ * A small picture of a file's first page (or the image itself), made on this
+ * machine. Returns { jpegBase64, bytes, mime } or null. Never throws.
+ *
+ * - macOS: Quick Look makes the picture (`qlmanage -t`; PDF, images, HEIC,
+ *   Word, PowerPoint, Excel, Pages, Numbers, Keynote), and `sips` turns it
+ *   into a JPEG. Not checked on a real Mac yet (task 278).
+ * - Elsewhere: jpg/jpeg/png/webp/gif up to 4 MB as they are; a PDF's first
+ *   page with `pdftoppm` where it exists; anything else gives null.
+ *
+ * Work files go into a new folder under `tmpDir` (~/.noah-letting-go/tmp)
+ * and that folder is removed afterwards. Nothing else is ever removed.
+ * The caller never asks for a file that lives only in the cloud.
+ */
+export async function pageImage(path, name, { platform = process.platform, exec = run, tmpDir, size = 1024, quality = 70, maxDirectBytes = 4 * 1024 ** 2, fs = { mkdir, readFile, rm, stat } } = {}) {
+  const ext = extensionOf(name);
+  const work = tmpDir ? join(tmpDir, randomUUID()) : null;
+  const picture = (buffer, mime) => (buffer.length ? { jpegBase64: buffer.toString('base64'), bytes: buffer.length, mime } : null);
+  const options = { timeout: 20_000, maxBuffer: 1024 * 1024 };
+  try {
+    if (platform === 'darwin') {
+      if (!work) return null;
+      await fs.mkdir(work, { recursive: true, mode: 0o700 });
+      await exec('/usr/bin/qlmanage', ['-t', '-s', String(size), '-o', work, path], options);
+      const png = join(work, `${basename(path)}.png`);
+      const jpg = join(work, 'page.jpg');
+      await exec('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(quality), '-Z', String(size), png, '--out', jpg], options);
+      return picture(await fs.readFile(jpg), 'image/jpeg');
+    }
+    if (ext in DIRECT_PICTURES) {
+      if ((await fs.stat(path)).size > maxDirectBytes) return null;
+      return picture(await fs.readFile(path), DIRECT_PICTURES[ext]);
+    }
+    if (ext === 'pdf' && work) {
+      await fs.mkdir(work, { recursive: true, mode: 0o700 });
+      const scale = size >= 1024 ? ['-r', '60'] : ['-scale-to', String(size)];
+      await exec('pdftoppm', ['-jpeg', '-jpegopt', `quality=${quality}`, ...scale, '-f', '1', '-l', '1', '-singlefile', path, join(work, 'page')], options);
+      return picture(await fs.readFile(join(work, 'page.jpg')), 'image/jpeg');
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (work) await removeOwnWork(work, tmpDir, fs);
+  }
+}
+
+// The one place this agent removes anything: its own work folder inside its own tmp folder.
+async function removeOwnWork(work, tmpDir, fs) {
+  const rel = relative(tmpDir, work);
+  if (!rel || rel.startsWith('..') || rel.includes(sep)) return;
+  await fs.rm(work, { recursive: true, force: true }).catch(() => {});
 }

@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createSkyToolApp } from '../sky-tool-sdk/src/index.mjs';
 import { AGENT_VERSION, APP_ID, APP_NAME, LOCAL_SERVER_ID, TOOL_NAMES } from './record.mjs';
-import { loadProfile, lookOver, publicReport, saveProfile, stateDirectory } from './judge.mjs';
+import { loadProfile, lookOver, reportPage, saveProfile, stateDirectory } from './judge.mjs';
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 
@@ -224,7 +224,7 @@ export function createLettingGoApp({ options = {}, localToolDirectory, logger } 
         })
           .then((report) => {
             job.state = 'judged';
-            job.report = publicReport(report);
+            job.report = reportPage(report);
             job.message = report.modelStopped
               ? 'モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度見てください。'
               : `${report.items.length} 件を見ました。ファイルは動かしていません。`;

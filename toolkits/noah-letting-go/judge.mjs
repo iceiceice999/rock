@@ -1,12 +1,18 @@
 /**
- * One look over the chosen folders: walk -> facts -> excerpt -> questions ->
- * split. Reads only. The report is saved on this machine (owner-only) so a
- * later move can be checked against exactly what the person saw.
+ * One look over the chosen folders (codex/tasks/277 C・D):
+ * walk -> copies -> the fixed-rule files first -> the rest, most likely to
+ * be let go first, one by one (facts -> content or picture -> fixed rules ->
+ * model -> split) -> a second look at the 迷う ones. Reads only.
+ *
+ * Each decided item is handed to `onItem` at once, so the page can show the
+ * first results within a minute. `shouldStop` ends the look early; the
+ * report then holds only what was looked at. The report is saved on this
+ * machine (owner-only) so a later move can be checked against exactly what
+ * the person saw.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile, rename } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import {
   AGENT_VERSION,
   CATEGORIES,
@@ -14,8 +20,11 @@ import {
   PROFILE_SCHEMA,
   REPORT_SCHEMA,
   allDatesPast,
+  checkedEvidence,
   classify,
   datesIn,
+  earlyScore,
+  extensionOf,
   isReobtainableType,
   normaliseProfile,
   notTakenWordsIn,
@@ -25,43 +34,29 @@ import {
   summarise,
 } from './record.mjs';
 import { DEFAULT_LIMITS, findDuplicates, spotlightFacts, walkRoots } from './scan.mjs';
-import { readExcerpt } from './extract.mjs';
-import { askQuestions } from './model.mjs';
+import { contentKind, pageImage, readExcerpt } from './extract.mjs';
+import { EXCERPT_FIRST, EXCERPT_REVIEW, askQuestions } from './model.mjs';
+import {
+  ensureState,
+  loadProfile,
+  localDate,
+  profileFingerprint,
+  recentDecisions,
+  saveProfile,
+  stateDirectory,
+  tmpDirectory,
+  writePrivate,
+} from './state.mjs';
 
-export function stateDirectory(env = process.env) {
-  return env.NOAH_LETTING_GO_HOME || join(homedir(), '.noah-letting-go');
-}
+export { loadProfile, localDate, saveProfile, stateDirectory };
 
-async function ensureState(dir) {
-  await mkdir(join(dir, 'reports'), { recursive: true, mode: 0o700 });
-  await chmod(dir, 0o700).catch(() => {});
-}
-
-async function writePrivate(path, value) {
-  const temp = `${path}.${randomUUID()}.tmp`;
-  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-  await rename(temp, path);
-}
-
-export async function loadProfile({ dir = stateDirectory() } = {}) {
-  try {
-    return normaliseProfile(JSON.parse(await readFile(join(dir, 'profile.json'), 'utf8')));
-  } catch {
-    return normaliseProfile({});
-  }
-}
-
-export async function saveProfile(raw, { dir = stateDirectory(), now = new Date() } = {}) {
-  await ensureState(dir);
-  const profile = normaliseProfile({ ...raw, updatedAt: now.toISOString() });
-  await writePrivate(join(dir, 'profile.json'), profile);
-  return profile;
-}
-
-export function localDate(now = new Date()) {
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
+/** A picture goes with the question when the model can see and the words are few (277 C). */
+export const FEW_WORDS = 200;
+const SECOND_LOOK_BASES = new Set(['undecided', 'unread', 'conflict-keep-vs-discard', 'conflict-discard-vs-keep']);
+const DISPLAY_ORDER = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
+/** One reply of the connector is cut at 1,000,000 bytes; a page of items stays well below. */
+export const PAGE_ITEMS = 100;
+export const PAGE_BYTES = 400_000;
 
 function itemId(file) {
   return createHash('sha256').update(file.path).digest('hex').slice(0, 16);
@@ -74,117 +69,236 @@ export function reportFingerprint(items) {
   return hash.digest('hex').slice(0, 24);
 }
 
+/** The fixed-rule signals of one file (no model). */
+export function signalsFor(file, excerpt, today, duplicateOf = null) {
+  const searchable = `${file.rel}\n${excerpt.text}`;
+  const dates = datesIn(excerpt.text);
+  return {
+    protectWords: protectWordsIn(searchable),
+    notTakenWords: notTakenWordsIn(searchable),
+    dates,
+    datesAllPast: allDatesPast(dates, today),
+    duplicateOf,
+    reobtainableType: isReobtainableType(file.name),
+  };
+}
+
+/** One report item from a file and the model's answer (or none). The fixed table decides. */
+export function makeItem(subject, { answer = null, needsModel = false, client = null } = {}) {
+  const { excerpt, signals, facts = {} } = subject;
+  const answers = answer?.answers ?? null;
+  const withImage = Boolean(answer?.withImage);
+  // A picture the model looked at counts as reading the content.
+  const readable = excerpt.readable || withImage;
+  const split = classify({ protectWords: signals.protectWords, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType });
+  const basis = needsModel && client && !answers && split.category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
+  const item = {
+    id: itemId(subject),
+    path: subject.path,
+    root: subject.root,
+    rel: subject.rel,
+    name: subject.name,
+    size: subject.size,
+    mtimeMs: subject.mtimeMs,
+    modifiedAt: subject.modifiedAt,
+    lastOpenedAt: facts.lastOpenedAt ?? null,
+    downloadedFrom: facts.downloadedFrom ?? [],
+    cloudOnly: subject.cloudOnly,
+    read: { kind: excerpt.kind, method: excerpt.method, readable },
+    signals,
+    answers,
+    what: answers?.what ?? '',
+    // A quote that is not really in the file is never shown (277 C).
+    evidence: answers ? checkedEvidence(answers.evidence, subject.rel, excerpt.text) : '',
+    withImage,
+    model: answer?.model ?? null,
+    category: split.category,
+    basis,
+  };
+  item.reason = reasonFor(item);
+  item.question = item.category === CATEGORIES.unsure ? questionFor(item) : '';
+  return item;
+}
+
+/** Remembered answers (277 D-4): one owner-only file per key, under ~/.noah-letting-go/cache. */
+export function cacheKey(file, { tag, profile }) {
+  return createHash('sha256')
+    .update([file.path, file.size, file.mtimeMs, JUDGE_VERSION, tag, profileFingerprint(profile)].join('|'))
+    .digest('hex');
+}
+
+async function readCache(dir, key) {
+  try {
+    const value = JSON.parse(await readFile(join(dir, 'cache', `${key}.json`), 'utf8'));
+    return value?.answer?.answers ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCache(dir, key, value) {
+  await ensureState(dir, 'cache');
+  await writePrivate(join(dir, 'cache', `${key}.json`), value);
+}
+
 /**
  * @param {object} input
  * @param {string[]} input.roots  folders the person chose
  * @param {object|null} [input.client]  model client from model.mjs, or null for rules only
  * @param {object} [input.profile]  the 「今のわたし」 card; read from the state folder when absent
+ * @param {object[]} [input.decisions]  the person's earlier decisions; read from the state folder when absent
+ * @param {(item: object) => void} [input.onItem]  called when an item is decided, and again when the second look changes it
+ * @param {() => boolean} [input.shouldStop]  true ends the look; the report holds what was looked at
  */
 export async function lookOver({
   roots,
   client = null,
   profile,
   dir = stateDirectory(),
+  decisions,
   limits = DEFAULT_LIMITS,
   now = new Date(),
   platform = process.platform,
   deps = {},
   onProgress,
+  onItem,
+  shouldStop = () => false,
+  remember = true,
 } = {}) {
   if (!Array.isArray(roots) || !roots.length) throw new Error('ROOTS_MISSING');
   const card = normaliseProfile(profile ?? (await loadProfile({ dir })));
+  const examples = decisions ?? (await recentDecisions({ dir }));
   const today = localDate(now);
+  const tmpDir = tmpDirectory(dir);
+  if (client?.vision) await ensureState(dir, 'tmp');
   const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits });
   const duplicates = await (deps.findDuplicates ?? findDuplicates)(walk.files, { limits });
   // How a kept copy is named to the person: the searched folder's name and the place inside it, never the full path.
   const shownPath = new Map(walk.files.map((file) => [file.path, `${basename(file.root)}/${file.rel}`]));
+  const namesByFolder = new Map();
+  for (const file of walk.files) namesByFolder.set(dirname(file.path), [...(namesByFolder.get(dirname(file.path)) ?? []), file.name]);
+  const duplicateOf = (file) => (duplicates.has(file.path) ? shownPath.get(duplicates.get(file.path)) ?? basename(duplicates.get(file.path)) : null);
+  const picture = (file) => (deps.pageImage ?? pageImage)(file.path, file.name, { platform, tmpDir });
+  const tag = client?.tag ?? client?.spec ?? null;
+
+  // 277 D-2: copies, protect words in the name and installers need no model; they come out first.
+  // The rest is looked at in the order most likely to be let go, then oldest first.
+  const fixedFirst = (file) => Boolean(duplicateOf(file)) || protectWordsIn(file.rel).length > 0 || isReobtainableType(file.name);
+  const scored = new Map(walk.files.map((file) => [file.path, earlyScore(file, today)]));
+  const order = [
+    ...walk.files.filter(fixedFirst),
+    ...walk.files.filter((file) => !fixedFirst(file)).sort((a, b) => scored.get(b.path) - scored.get(a.path) || a.mtimeMs - b.mtimeMs || (a.path < b.path ? -1 : 1)),
+  ];
+
   const items = [];
+  const subjects = new Map();
   let modelCalls = 0;
   let modelFailures = 0;
-  for (const [index, file] of walk.files.entries()) {
-    onProgress?.({ done: index, total: walk.files.length });
-    const facts = await (deps.spotlightFacts ?? spotlightFacts)(file.path, { platform });
-    const excerpt = file.cloudOnly
-      ? { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' }
-      : await (deps.readExcerpt ?? readExcerpt)(file.path, file.name, { platform });
-    const searchable = `${file.rel}\n${excerpt.text}`;
-    const dates = datesIn(excerpt.text);
-    const signals = {
-      protectWords: protectWordsIn(searchable),
-      notTakenWords: notTakenWordsIn(searchable),
-      dates,
-      datesAllPast: allDatesPast(dates, today),
-      duplicateOf: duplicates.has(file.path) ? shownPath.get(duplicates.get(file.path)) ?? basename(duplicates.get(file.path)) : null,
-      reobtainableType: isReobtainableType(file.name),
-    };
-    const subject = { ...file, facts, excerpt, signals };
-    // The model is asked only when its answer can change the split.
-    let model = null;
-    // Stop asking when the first answers all failed (the model is not running).
-    const modelDown = modelFailures >= 3 && modelFailures === modelCalls;
-    const needsModel = Boolean(client) && !signals.protectWords.length && !signals.duplicateOf;
-    if (needsModel && !modelDown) {
-      modelCalls++;
-      model = await askQuestions(client, subject, card, today);
-      if (!model || model.error) modelFailures++;
+  let remembered = 0;
+  let stopped = false;
+  const modelDown = () => modelFailures >= 3 && modelFailures === modelCalls;
+  const ask = async (subject, options) => {
+    modelCalls++;
+    const answer = await askQuestions(client, subject, card, today, { decisions: examples, ...options });
+    if (!answer || answer.error) modelFailures++;
+    return answer && !answer.error ? answer : null;
+  };
+
+  for (const [index, file] of order.entries()) {
+    if (shouldStop()) {
+      stopped = true;
+      break;
     }
-    const answers = model && !model.error ? model.answers : null;
-    const split = classify({
-      protectWords: signals.protectWords,
-      duplicateOf: signals.duplicateOf,
-      answers,
-      readable: excerpt.readable,
-      reobtainableType: signals.reobtainableType,
-    });
-    const category = split.category;
-    const basis = needsModel && !answers && category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
-    const item = {
-      id: itemId(file),
-      path: file.path,
-      root: file.root,
-      rel: file.rel,
-      name: file.name,
-      size: file.size,
-      mtimeMs: file.mtimeMs,
-      modifiedAt: file.modifiedAt,
-      lastOpenedAt: facts.lastOpenedAt ?? null,
-      downloadedFrom: facts.downloadedFrom ?? [],
-      cloudOnly: file.cloudOnly,
-      read: { kind: excerpt.kind, method: excerpt.method, readable: excerpt.readable },
-      signals,
-      answers,
-      modelReason: model?.reason ?? '',
-      modelQuestion: model?.question ?? '',
-      category,
-      basis,
-    };
-    item.reason = reasonFor(item);
-    item.question = category === CATEGORIES.unsure ? questionFor(item) : '';
+    onProgress?.({ done: index, total: order.length });
+    const facts = await (deps.spotlightFacts ?? spotlightFacts)(file.path, { platform });
+    const copyOf = duplicateOf(file);
+    const askable = Boolean(client) && !copyOf && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
+    // A model that can see reads an image file from its picture; the text recognizer is skipped (277 C).
+    let image = null;
+    let excerpt;
+    if (file.cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
+    else if (isReobtainableType(file.name)) excerpt = { kind: 'other', text: '', readable: false, method: 'installer' };
+    else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { kind: 'image', text: '', readable: true, method: 'picture' };
+    else excerpt = await (deps.readExcerpt ?? readExcerpt)(file.path, file.name, { platform });
+    const signals = signalsFor(file, excerpt, today, copyOf);
+    const subject = { ...file, facts, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
+    // The model is asked only when its answer can change the split.
+    const needsModel = askable && !signals.protectWords.length;
+    let answer = null;
+    let reviewed = false;
+    if (needsModel) {
+      const key = cacheKey(file, { tag, profile: card });
+      const cached = remember ? await readCache(dir, key) : null;
+      if (cached) {
+        answer = cached.answer;
+        reviewed = cached.reviewed === true;
+        remembered++;
+      } else if (!modelDown()) {
+        if (!image && !file.cloudOnly && client.vision && excerpt.text.length < FEW_WORDS) image = await picture(file);
+        answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_FIRST });
+        if (answer && remember) await writeCache(dir, key, { answer, reviewed: false });
+      }
+    }
+    const item = { ...makeItem(subject, { answer, needsModel, client }), ...(reviewed ? { reviewed: true } : {}) };
+    subjects.set(item.id, subject);
     items.push(item);
+    onItem?.(item);
   }
-  onProgress?.({ done: walk.files.length, total: walk.files.length });
+
+  // Second look (277 C): a 迷う item asked without a picture is asked once more,
+  // with the picture (when there is one) and more words. Only once.
+  for (const [index, item] of items.entries()) {
+    if (stopped || !client || modelDown()) break;
+    if (shouldStop()) {
+      stopped = true;
+      break;
+    }
+    if (item.withImage || item.reviewed || !SECOND_LOOK_BASES.has(item.basis)) continue;
+    const subject = subjects.get(item.id);
+    if (subject.cloudOnly) continue;
+    const image = client.vision ? await picture(subject) : null;
+    const answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_REVIEW });
+    if (!answer) continue;
+    if (remember) await writeCache(dir, cacheKey(subject, { tag, profile: card }), { answer, reviewed: true });
+    const second = { ...makeItem(subject, { answer, needsModel: true, client }), reviewed: true };
+    items[index] = second;
+    if (second.category !== item.category || second.basis !== item.basis) onItem?.(second);
+  }
+  onProgress?.({ done: items.length, total: order.length });
+
   const report = {
     schema: REPORT_SCHEMA,
     agentVersion: AGENT_VERSION,
     judgeVersion: JUDGE_VERSION,
     createdAt: now.toISOString(),
     today,
+    status: stopped ? 'cancelled' : 'judged',
     roots: [...new Set(walk.files.map((file) => file.root))],
-    model: client ? { spec: client.spec, local: client.local } : null,
+    model: client ? { spec: client.spec, local: true, vision: Boolean(client.vision) } : null,
     profileSchema: PROFILE_SCHEMA,
     profileUpdatedAt: card.updatedAt,
     truncated: walk.truncated,
     skipped: walk.skipped.slice(0, 50),
+    bundles: (walk.bundles ?? []).slice(0, 50),
+    bundleCount: (walk.bundles ?? []).length,
+    cloudOnlyCount: walk.files.filter((file) => file.cloudOnly).length,
+    total: order.length,
     modelCalls,
     modelFailures,
-    modelStopped: modelFailures >= 3 && modelFailures === modelCalls,
+    remembered,
+    modelStopped: modelDown(),
     summary: summarise(items),
     items,
   };
-  report.reportId = reportFingerprint(items);
-  await ensureState(dir);
-  await writePrivate(join(dir, 'reports', `${report.reportId}.json`), report);
-  return report;
+  return saveReport(report, { dir });
+}
+
+/** Saves a report under its fingerprint and returns it (with `reportId`). */
+export async function saveReport(report, { dir = stateDirectory() } = {}) {
+  const saved = { ...report, summary: summarise(report.items), reportId: reportFingerprint(report.items) };
+  await ensureState(dir, 'reports');
+  await writePrivate(join(dir, 'reports', `${saved.reportId}.json`), saved);
+  return saved;
 }
 
 export async function loadReport(reportId, { dir = stateDirectory() } = {}) {
@@ -194,37 +308,67 @@ export async function loadReport(reportId, { dir = stateDirectory() } = {}) {
   return report;
 }
 
-/** What the person sees: everything except the full excerpt and the absolute paths' home part. */
-export function publicReport(report, { limit = 400 } = {}) {
-  const order = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
-  const items = [...report.items]
-    .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || (a.rel < b.rel ? -1 : 1))
-    .slice(0, limit)
-    .map((item) => ({
-      id: item.id,
-      rel: item.rel,
-      rootName: item.root.split('/').filter(Boolean).pop() ?? item.root,
-      name: item.name,
-      size: item.size,
-      modifiedAt: item.modifiedAt,
-      lastOpenedAt: item.lastOpenedAt,
-      category: item.category,
-      basis: item.basis,
-      reason: item.reason,
-      question: item.question,
-      cloudOnly: item.cloudOnly,
-      readable: item.read.readable,
-    }));
+/** What the page sees of one item: no absolute path, no excerpt. */
+export function publicItem(item) {
+  return {
+    id: item.id,
+    rel: item.rel,
+    rootName: item.root.split('/').filter(Boolean).pop() ?? item.root,
+    name: item.name,
+    ext: extensionOf(item.name),
+    size: item.size,
+    modifiedAt: item.modifiedAt,
+    lastOpenedAt: item.lastOpenedAt,
+    category: item.category,
+    basis: item.basis,
+    what: item.what ?? '',
+    evidence: item.evidence ?? '',
+    reason: item.reason,
+    question: item.question,
+    later: item.later === true,
+    cloudOnly: item.cloudOnly,
+    readable: item.read.readable,
+  };
+}
+
+/** Takes items from the front while the JSON stays under `maxBytes` and `limit` items. */
+export function fitItems(items, { limit = PAGE_ITEMS, maxBytes = PAGE_BYTES } = {}) {
+  const out = [];
+  let bytes = 2;
+  for (const item of items) {
+    if (out.length >= limit) break;
+    const size = Buffer.byteLength(JSON.stringify(item)) + 1;
+    if (out.length && bytes + size > maxBytes) break;
+    bytes += size;
+    out.push(item);
+  }
+  return out;
+}
+
+/** The facts of a report without its items, for the page. */
+export function reportHead(report) {
   return {
     reportId: report.reportId,
     createdAt: report.createdAt,
+    status: report.status ?? 'judged',
     model: report.model,
     truncated: report.truncated,
+    bundles: report.bundles ?? [],
+    bundleCount: report.bundleCount ?? 0,
+    cloudOnlyCount: report.cloudOnlyCount ?? 0,
     modelCalls: report.modelCalls,
     modelFailures: report.modelFailures,
     summary: report.summary,
-    shown: items.length,
     total: report.items.length,
-    items,
   };
+}
+
+/** One page of a saved report, in display order (277 D-3: up to 100 items, under 400,000 bytes). */
+export function reportPage(report, { offset = 0, limit = PAGE_ITEMS } = {}) {
+  const start = Math.max(0, Math.trunc(Number(offset) || 0));
+  const size = Math.min(PAGE_ITEMS, Math.max(1, Math.trunc(Number(limit) || PAGE_ITEMS)));
+  const sorted = [...report.items].sort((a, b) => DISPLAY_ORDER.indexOf(a.category) - DISPLAY_ORDER.indexOf(b.category) || (a.rel < b.rel ? -1 : 1));
+  const items = fitItems(sorted.slice(start).map(publicItem), { limit: size });
+  const next = start + items.length < sorted.length ? start + items.length : null;
+  return { ...reportHead(report), offset: start, items, next };
 }

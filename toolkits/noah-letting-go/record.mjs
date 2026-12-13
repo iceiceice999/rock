@@ -7,12 +7,12 @@
  * docs/noah/letting-go-philosophy.md. Change that document first.
  */
 export const AGENT_ID = 'noah-letting-go';
-export const AGENT_VERSION = '1.0.0';
+export const AGENT_VERSION = '1.1.0';
 export const REPORT_SCHEMA = 'noah.letting-go-report/1';
 export const MANIFEST_SCHEMA = 'noah.letting-go-moves/1';
 export const PROFILE_SCHEMA = 'noah.letting-go-profile/1';
 /** Bump when the questions, prompt or split rules change, so old answers are not reused. */
-export const JUDGE_VERSION = 'letting-go-judge/1';
+export const JUDGE_VERSION = 'letting-go-judge/2';
 
 /** The local tool's app id. The connector lists it as `sdk-` + sha256(APP_ID)[0..24]. */
 export const APP_ID = 'si.avoado.noah.letting-go';
@@ -188,14 +188,35 @@ export function allDatesPast(dates, today) {
   return Array.isArray(dates) && dates.length > 0 && dates.every((date) => date < today);
 }
 
-/** Checks and normalises the model's answers. Anything unexpected becomes 'unknown'. */
+/** Cuts a text to `max` characters (no ellipsis), after folding spaces. */
+export function cutText(text, max) {
+  return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+/**
+ * Checks and normalises the model's answers. Anything unexpected becomes
+ * 'unknown'. `what` (what the thing is), `evidence` (the deciding words) and
+ * `question` (one question for the person) are short texts.
+ */
 export function normaliseAnswers(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
   const answers = {};
-  for (const [key, allowed] of Object.entries(ANSWER_VALUES)) {
-    const value = raw && typeof raw === 'object' ? raw[key] : undefined;
-    answers[key] = allowed.includes(value) ? value : 'unknown';
-  }
+  for (const [key, allowed] of Object.entries(ANSWER_VALUES)) answers[key] = allowed.includes(value[key]) ? value[key] : 'unknown';
+  answers.what = cutText(value.what, 40);
+  answers.evidence = cutText(value.evidence, 30);
+  answers.question = shortText(typeof value.question === 'string' ? value.question : '', 80);
   return answers;
+}
+
+/**
+ * Keeps the model's quoted words only when they really are in the file's
+ * place or content (NFKC, all spaces removed). A made-up quote becomes ''.
+ */
+export function checkedEvidence(evidence, ...sources) {
+  const squash = (text) => (typeof text === 'string' ? text.normalize('NFKC').replace(/\s+/g, '') : '');
+  const quote = squash(evidence);
+  if (!quote) return '';
+  return squash(sources.filter((source) => typeof source === 'string').join('')).includes(quote) ? evidence.trim() : '';
 }
 
 export function shortText(text, max = 140) {
@@ -246,9 +267,9 @@ export function classify({ protectWords = [], duplicateOf = null, answers = null
 }
 
 const BASIS_REASONS = Object.freeze({
-  'protect-words': (item) => `法律・身分・健康などの書類の言葉（${item.signals.protectWords.slice(0, 3).join('・')}）があるため、守ります。`,
+  'protect-words': (item) => `法律・身分・健康などの書類の言葉（${(item.signals?.protectWords ?? []).slice(0, 3).join('・')}）があるため、守ります。`,
   'model-obligation': () => '持っている務めがある物（法律・契約・他の人の物）と読んだため、守ります。',
-  duplicate: (item) => `中身が全く同じ物が「${item.signals.duplicateOf}」にあります。そちらを残します。`,
+  duplicate: (item) => `中身が全く同じ物が「${item.signals?.duplicateOf ?? ''}」にあります。そちらを残します。`,
   installer: () => 'アプリのインストーラーです。必要になれば、作った所からまた手に入ります。',
   'no-model': () => '中身を判断するモデルにつないでいないため、まだ判定していません。',
   'model-failed': () => 'モデルが答えを返さなかったため、まだ判定していません。',
@@ -257,27 +278,74 @@ const BASIS_REASONS = Object.freeze({
   'conflict-keep-vs-discard': () => '残す理由がありますが、紙なら取っておかないとも読めました。本人に聞きます。',
   'conflict-discard-vs-keep': () => '手放す理由がありますが、紙なら取っておくとも読めました。本人に聞きます。',
   undecided: () => '今のあなたとのつながりを、中身から決められませんでした。本人に聞きます。',
+  // The reasons below name the thing; the model never writes the sentence (philosophy 8.1・8.7).
+  'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。`,
+  expired: (item) => `「${whatOf(item)}」は、過ぎた日のための物です。役目を終えています。`,
+  reobtainable: (item) => `「${whatOf(item)}」は、必要になればまた手に入る物です。今のあなたとつながっていません。`,
+  trace: (item) => `「${whatOf(item)}」は、あなたが生きた跡です。残します。`,
+  'serves-now': (item) => `「${whatOf(item)}」は、今している事か、これからの計画に使う物です。残します。`,
+  'person-keep': () => 'あなたが「残す」と決めました。',
+  'person-let-go': () => 'あなたが「手放す」と決めました。',
 });
 
-/** The one-sentence reason shown to the person. The model's own sentence is used when it agrees with the table. */
-export function reasonFor(item) {
-  const fixed = BASIS_REASONS[item.basis];
-  const own = shortText(item.modelReason ?? '', 140);
-  const modelBases = ['trace', 'serves-now', 'not-taken', 'expired', 'reobtainable'];
-  if (modelBases.includes(item.basis) && own) return own;
-  if (fixed) return fixed(item);
-  if (item.basis === 'trace') return 'あなたが書いた・写っている・あなたに宛てられた物と読みました。';
-  if (item.basis === 'serves-now') return '今進めている事か、まだ生きている計画に仕える物と読みました。';
-  if (item.basis === 'not-taken') return '選ばなかった道の資料で、今のあなたとつながっていないと読みました。';
-  if (item.basis === 'expired') return '過ぎた日のためだけの物で、今のあなたとつながっていないと読みました。';
-  return 'また手に入る物で、今のあなたとつながっていないと読みました。';
+function whatOf(item) {
+  return cutText(item.what ?? item.answers?.what ?? '', 40) || 'この物';
 }
 
-/** The one question asked for a 迷う item (philosophy 2.6 の問い 7 を添える). */
+/** The one-sentence reason shown to the person, from a fixed form (codex/tasks/277 C). */
+export function reasonFor(item) {
+  const fixed = BASIS_REASONS[item.basis];
+  return fixed ? fixed(item) : BASIS_REASONS.undecided(item);
+}
+
+/** The one question asked for a 迷う item. The answer is one of three buttons (philosophy 8.3). */
 export function questionFor(item) {
-  const own = shortText(item.modelQuestion ?? '', 120);
-  const base = own || 'これは、今のあなたにとって何のための物ですか。';
-  return `${base} 残したいのは、今のあなたとつながっているからですか。それとも、いつか使うかもしれないからですか。`;
+  const own = shortText(item.answers?.question ?? '', 80);
+  if (own) return own;
+  if (item.basis === 'conflict-keep-vs-discard') return 'これは、もう渡り終えた川の筏ですか。';
+  return 'これは、今のあなたにとって何のための物ですか。';
+}
+
+const LOOSE_PLACES = /(^|\/)(Downloads|Desktop|ダウンロード|デスクトップ)(\/|$)/i;
+
+/**
+ * A score from the name and place only, before any content is read (277 D-2).
+ * Higher means more likely to be let go, so it is looked at sooner:
+ * +2 per not-taken word in the name or place (6 at most), +3 for an
+ * installer, +1 in Downloads or Desktop, +1 when last changed over 3 years ago.
+ */
+export function earlyScore(file, today) {
+  const root = typeof file.root === 'string' ? file.root : '';
+  const place = `${root.split('/').filter(Boolean).pop() ?? ''}/${file.rel ?? file.name ?? ''}`;
+  let score = Math.min(6, 2 * notTakenWordsIn(place).length);
+  if (isReobtainableType(file.name)) score += 3;
+  if (LOOSE_PLACES.test(`${root}/${file.rel ?? ''}`)) score += 1;
+  const match = /^(\d{4})(-\d{2}-\d{2})/.exec(typeof today === 'string' ? today : '');
+  if (match && typeof file.modifiedAt === 'string' && file.modifiedAt.slice(0, 10) < `${Number(match[1]) - 3}${match[2]}`) score += 1;
+  return score;
+}
+
+const FAREWELL = [
+  { bases: ['not-taken'], line: (n) => `選ばなかった道の資料 ${n} 件。あの時、選ぶための役目を果たしました。` },
+  { bases: ['expired'], line: (n) => `過ぎた日の案内 ${n} 件。その日まで、知らせる役目を果たしました。` },
+  { bases: ['reobtainable', 'installer'], line: (n) => `また手に入る物 ${n} 件。届ける役目は終わりました。` },
+  { bases: ['duplicate'], line: (n) => `同じ物の写し ${n} 件。元の 1 つが残ります。` },
+  { bases: ['person-let-go'], line: (n) => `あなたが手放すと決めた物 ${n} 件。` },
+];
+
+/**
+ * The words of farewell shown before a move and kept in moves.json
+ * (philosophy 8.7). Fixed forms only; the model never writes them.
+ */
+export function farewellLines(items) {
+  const list = Array.isArray(items) ? items : [];
+  const lines = [];
+  for (const group of FAREWELL) {
+    const count = list.filter((item) => group.bases.includes(item?.basis)).length;
+    if (count) lines.push(group.line(count));
+  }
+  if (lines.length) lines.push('役目を終えた物を、送ります。');
+  return lines;
 }
 
 /** Normalises the 「今のわたし」 card. Unknown keys are dropped; every list is short text. */
