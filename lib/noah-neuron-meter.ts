@@ -31,7 +31,11 @@ const DAY = 86_400_000;
 export const NOAH_NEURON_CAP_HREF = '/noah/manage/cloud?view=money';
 
 /** 仕事に覚えておく、ニューロンの払い方。無料の 1 日の分で動く仕事には付けない（今の動きのまま）。 */
-export type NoahNeuronFunding = { funding: 'ledger'; plan: 'esim' | 'free'; reserved: number; overageMax: number };
+/**
+ * settled は、確定の印（lib/noah-cloud-api.ts の claimNeurons）。1 つの仕事の確定は「使った（used）」か「全部戻した（released）」の、
+ * 先に決まった方が勝つ。後から来た方は、台帳にも後払いの明細にも何も書かない（取り置き 0 の仕事は台帳に跡が残らないので、印を仕事の記録に置く）。
+ */
+export type NoahNeuronFunding = { funding: 'ledger'; plan: 'esim' | 'free'; reserved: number; overageMax: number; settled?: 'used' | 'released' };
 
 /** 後払いの口（アキラ決済）。閉じている・表が無い時は null で、後払いにならない。 */
 export type NoahNeuronPostpay = {

@@ -49,12 +49,14 @@ async function world(t, options = {}) {
     runtime: async (input) => {
       if (input.action === 'owner-usage') { usageCalls.push(input); await gate(); return Response.json(day); }
       if (input.action === 'start') {
+        await gate();
         starts.push(input); receipt = input.receipt;
         if (admission !== 200) return Response.json({ error: '利用枠が埋まっています' }, { status: admission });
-        if (!records.has(input.jobId)) records.set(input.jobId, { id: input.jobId, profile: 'hermes', version, distribution, mode: 'run', state: 'running', calls: 0 });
+        if (!records.has(input.jobId)) records.set(input.jobId, { id: input.jobId, profile: 'hermes', version, distribution, mode: 'run', state: options.initialState ?? 'running', calls: 0 });
         return Response.json(records.get(input.jobId));
       }
       if (input.action === 'stop' && records.has(input.jobId)) { const stopped = { ...records.get(input.jobId), state: 'cancelled' }; records.set(input.jobId, stopped); return Response.json(stopped); }
+      if (input.action === 'job') await gate();
       if (input.action === 'job') return records.has(input.jobId) ? Response.json(records.get(input.jobId)) : Response.json({ error: 'not_found' }, { status: 404 });
       return Response.json({ connection: null });
     },
@@ -72,6 +74,8 @@ async function world(t, options = {}) {
     f, ledger, meter, starts, usageCalls, records, start, request, deliver, returned, total, audit, method, pauseNext,
     startWith: (n, prompt) => request({ action: 'start', jobId: id(n), connectionId: id(900), prompt }),
     lineRows: () => f.sql.prepare("SELECT owner_id, amount_minor, detail FROM noah_akira_lines WHERE kind='cloud_usage'").all(),
+    jobRow: (n) => JSON.parse(f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(id(n)).payload),
+    setState: (n, state) => records.set(id(n), { ...records.get(id(n)), state }),
     owner: (value) => { owner = value; }, admission: (status) => { admission = status; }, day: (value) => { day = value; },
   };
 }
@@ -265,6 +269,116 @@ for (const mode of ['paused', 'together']) {
     assert.deepEqual(rows.map((row) => JSON.parse(row.detail).neurons), [1150, 1150]);
     assert.equal(await w.total('eve'), 0);
     assert.equal(await w.total(POOL_SYSTEM.escrow), 0);
+    await w.audit();
+  });
+}
+
+// 確定の印（PR #343 の 2 つ目の指摘）: 1 つの仕事の確定は「使った」か「全部戻した」の、先に決まった方が勝つ。後から来た方は、台帳にも後払いにも書かない。
+// 台帳の残りを: 'mixed'＝1,000（取り置き 1,000・後払いの枠 200）、'postpay'＝0（取り置き 0・全部が後払いの枠）にする。
+async function drained(w, kind) {
+  const scope = await ownerScopeFor('eve');
+  await w.meter.ensureBase('eve', scope, w.f.time());
+  for (let i = 0; i < (kind === 'mixed' ? 99 : 100); i++) await w.ledger.tankDeposit(scope, 1000, `tank-${i}`, w.f.time());
+  w.method('eve', 100_000);
+  return kind === 'mixed' ? 1000 : 0;
+}
+
+for (const kind of ['mixed', 'postpay']) {
+  void test(`「不明」で全部戻した仕事に、遅れて結果が届いても、台帳も後払いの明細も変わらない（${kind}）`, async (t) => {
+    const w = await world(t);
+    const have = await drained(w, kind);
+    assert.equal((await w.start(1)).status, 202);
+    assert.equal(w.jobRow(1).noahRemote.cloud.neuron.reserved, have);
+    w.records.delete(id(1));
+    w.f.advance(10 * 60_000);
+    assert.equal((await w.request({ action: 'job', jobId: id(1) })).status, 200);
+    assert.equal(w.jobRow(1).noahRemote.state, 'unknown');
+    assert.equal(w.jobRow(1).noahRemote.cloud.neuron.settled, 'released');
+    assert.equal(await w.total('eve'), have);
+    // 遅れて届いた結果（取り置きを超えて使った）。先に「全部戻した」と決まったので、何も書かない。会社が持つ。
+    assert.equal((await w.deliver(w.returned(1, 1150))).status, 200);
+    assert.equal((await w.deliver(w.returned(1, 1150))).status, 200);
+    assert.equal(w.lineRows().length, 0, '後払いの行は書かない');
+    assert.equal(await w.total('eve'), have);
+    assert.equal(await w.total(POOL_SYSTEM.escrow), 0);
+    assert.equal(await w.total(POOL_SYSTEM.treasury), 0);
+    assert.equal(w.jobRow(1).noahRemote.state, 'unknown');
+    assert.equal(w.jobRow(1).noahRemote.cloud.neuron.settled, 'released');
+    await w.audit();
+  });
+
+  void test(`逆の順: 結果で確定した後に、時間切れの戻しが来ても、何も変わらない（${kind}）`, async (t) => {
+    const w = await world(t);
+    const have = await drained(w, kind);
+    assert.equal((await w.start(1)).status, 202);
+    // 見に行く要求は、仕事を「動いている」と読んだ後、実行器の返事の所で止まる。その間に結果が届いて確定する。
+    const pause = w.pauseNext();
+    const poll = w.request({ action: 'job', jobId: id(1) });
+    await pause.reached;
+    assert.equal((await w.deliver(w.returned(1, 1150))).status, 200);
+    const lines = w.lineRows();
+    assert.equal(lines.length, 1);
+    assert.equal(w.jobRow(1).noahRemote.cloud.neuron.settled, 'used');
+    const after = { eve: await w.total('eve'), treasury: await w.total(POOL_SYSTEM.treasury) };
+    assert.deepEqual(after, { eve: 0, treasury: have });
+    // 実行器は記録を無くし、期限も過ぎた。止まっていた要求は「不明」にしようとするが、版が変わったので書けず、全部戻さない。
+    w.records.delete(id(1));
+    w.f.advance(10 * 60_000);
+    pause.release();
+    assert.equal((await poll).status, 200);
+    assert.deepEqual(w.lineRows(), lines, '行は 1 件のまま、額も変わらない');
+    assert.deepEqual({ eve: await w.total('eve'), treasury: await w.total(POOL_SYSTEM.treasury) }, after);
+    assert.equal(await w.total(POOL_SYSTEM.escrow), 0);
+    assert.equal(w.jobRow(1).noahRemote.state, 'returned');
+    await w.audit();
+  });
+}
+
+// 前の直しの 3: 「失敗」「不明」に書き換えられた時だけ全部戻す。止まっている間に、ほかの呼び出しが仕事を「動いている」に進めた（版が変わった）時は戻さず、
+// 動いている仕事は、ふつうに確定する。
+void test('受付で断られた送り直し: 止まっている間に仕事が動き出したら、全部戻さない', async (t) => {
+  const w = await world(t, { initialState: 'queued' });
+  assert.equal((await w.start(1)).status, 202);
+  assert.equal(w.jobRow(1).noahRemote.state, 'queued');
+  const pause = w.pauseNext();
+  const resend = w.start(1);
+  await pause.reached;
+  w.setState(1, 'running');
+  assert.equal((await w.request({ action: 'job', jobId: id(1) })).status, 200);
+  assert.equal(w.jobRow(1).noahRemote.state, 'running');
+  w.admission(429);
+  pause.release();
+  assert.equal((await resend).status, 429);
+  assert.equal(w.jobRow(1).noahRemote.state, 'running', '動いている仕事を「失敗」にしない');
+  assert.equal(await w.total('eve'), NOAH_NEURON_MONTHLY_INCLUDED - JOB, '取り置きは戻さない');
+  assert.equal(await w.total(POOL_SYSTEM.escrow), JOB);
+  assert.equal((await w.deliver(w.returned(1, 300))).status, 200);
+  assert.equal(await w.total('eve'), NOAH_NEURON_MONTHLY_INCLUDED - 300);
+  assert.equal(await w.total(POOL_SYSTEM.treasury), 300);
+  await w.audit();
+});
+
+for (const path of ['job', 'start']) {
+  void test(`期限切れで「不明」にする所（${path}）: 止まっている間に仕事が動き出したら、全部戻さない`, async (t) => {
+    const w = await world(t, { initialState: 'queued' });
+    assert.equal((await w.start(1)).status, 202);
+    const pause = w.pauseNext();
+    w.f.advance(10 * 60_000);
+    // job: 見に行く要求。start: 期限を過ぎた送り直し（実行器の記録を読んでから「不明」にする）。どちらも実行器の返事の所で止まる。
+    const late = path === 'job' ? w.request({ action: 'job', jobId: id(1) }) : w.start(1);
+    await pause.reached;
+    w.setState(1, 'running');
+    assert.equal((await w.request({ action: 'job', jobId: id(1) })).status, 200);
+    assert.equal(w.jobRow(1).noahRemote.state, 'running');
+    w.records.delete(id(1));
+    pause.release();
+    assert.equal((await late).status, 200);
+    assert.equal(w.jobRow(1).noahRemote.state, 'running', '動いている仕事を「不明」にしない');
+    assert.equal(await w.total('eve'), NOAH_NEURON_MONTHLY_INCLUDED - JOB, '取り置きは戻さない');
+    assert.equal(await w.total(POOL_SYSTEM.escrow), JOB);
+    assert.equal((await w.deliver(w.returned(1, 300))).status, 200);
+    assert.equal(await w.total('eve'), NOAH_NEURON_MONTHLY_INCLUDED - 300);
+    assert.equal(await w.total(POOL_SYSTEM.treasury), 300);
     await w.audit();
   });
 }

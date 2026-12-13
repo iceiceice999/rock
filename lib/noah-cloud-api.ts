@@ -65,17 +65,35 @@ export function noahCloudRuntime(config: { url?: string; key?: string; timeoutMs
   };
 }
 /** 台帳で払った仕事の確定（作業票 283）。使った量が無い時は、返した仕事なら取り置いた分を使った事にし（少なく数えない）、ほかは全部戻す。 */
+function neuronsUsed(funding: NoahNeuronFunding, remote: NoahCloudJob | null) {
+  const usage = remote ? noahCloudUsageOf((remote as { usage?: unknown }).usage) : null;
+  return usage ? usage.neurons : remote?.state === 'returned' ? funding.reserved : null;
+}
 async function settleNeurons(neurons: NoahCloudNeurons | undefined, owner: string, work: WorkJob, remote: NoahCloudJob | null, now: number) {
   const funding = work.noahRemote?.cloud?.neuron;
   if (!neurons || !funding) return;
-  const usage = remote ? noahCloudUsageOf((remote as { usage?: unknown }).usage) : null;
-  const used = usage ? usage.neurons : remote?.state === 'returned' ? funding.reserved : null;
-  await neurons.settle({ user: owner, scope: await ownerScopeFor(owner), jobId: work.id, funding, used, now });
+  await neurons.settle({ user: owner, scope: await ownerScopeFor(owner), jobId: work.id, funding, used: neuronsUsed(funding, remote), now });
+}
+/** 全部戻す時の仕事の記録に、確定の印「全部戻した」を付ける（状態を書き換える同じ更新で書くので、先に決まった方が勝つ）。 */
+function releasedWork(job: WorkJob): WorkJob {
+  const cloud = job.noahRemote?.cloud;
+  if (!cloud?.neuron) return job;
+  return { ...job, noahRemote: { ...job.noahRemote!, cloud: { ...cloud, neuron: { ...cloud.neuron, settled: 'released' } } } };
+}
+/**
+ * 確定の印を、仕事ごとに 1 回だけ決める。印が無いか、同じ決めの時だけ書け（知らせの送り直しで、同じ確定を続けられる）、版を 1 つ上げる
+ * （古い版を読んだ「失敗」「不明」への書き換えは成り立たなくなる）。書けた時は、印の付いた仕事を返す。違う決めが先なら null。
+ */
+async function claimNeurons(db: Dependencies['db'], owner: string, work: WorkJob, decision: 'used' | 'released') {
+  const result = await db.prepare(`UPDATE work_jobs SET payload=json_set(payload,'$.noahRemote.cloud.neuron.settled',?,'$.revision',revision+1),revision=revision+1
+    WHERE user_id=? AND id=? AND json_type(payload,'$.noahRemote.cloud.neuron')='object'
+    AND COALESCE(json_extract(payload,'$.noahRemote.cloud.neuron.settled'),?)=?`).bind(decision, owner, work.id, decision, decision).run();
+  return result.meta.changes === 1 ? workStore(db).get(owner, work.id) : null;
 }
 async function receive(db: Dependencies['db'], owner: string, work: WorkJob, remote: NoahCloudJob, now: () => number, requireSettlement = false, stepShadow?: Dependencies['stepShadow'], neurons?: NoahCloudNeurons) {
     const jobs = workStore(db);
     if (remote.id !== work.id || remote.profile !== work.noahRemote?.cloud?.profile || remote.mode !== 'run' || remote.distribution !== work.noahRemote.digest || remote.version !== work.noahRemote.cloud.version) throw new NoahAgentError('実行結果の宛先または配布版が一致しません。', 502);
-    const cloud = work.noahRemote.cloud;
+    let cloud = work.noahRemote.cloud;
     if (cloud.runtimePurpose === NOAH_THINKING_DIRECT_PURPOSE) throw new NoahAgentError('この依頼はNoah内で処理します。', 409);
     if (remote.purpose !== cloud.runtimePurpose) throw new NoahAgentError('依頼の実行方式が一致しません。', 502);
     if (cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE && (!cloud.personalAgentId || !isNoahPersonalModel(cloud.runtimeModel) || remote.model !== cloud.runtimeModel)) throw new NoahAgentError('依頼の実行モデルが一致しません。', 502);
@@ -86,11 +104,19 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
     if (requireSettlement) await settlement;
     else await settlement.catch(() => {});
   }
-  if (neurons && work.noahRemote.cloud.neuron && ['returned', 'failed', 'cancelled', 'unknown'].includes(remote.state)) {
+  if (neurons && cloud.neuron && ['returned', 'failed', 'cancelled', 'unknown'].includes(remote.state)) {
     // 実行器の知らせは、何度でも届く。確定は 1 回だけ効くので、毎回呼ぶ（失敗した時は、知らせの送り直しで続ける）。
-    const settlement = settleNeurons(neurons, owner, work, remote, now());
-    if (requireSettlement) await settlement;
-    else await settlement.catch((error: unknown) => console.warn(JSON.stringify({ event: 'noah_neuron_settle_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' })));
+    // 先に確定の印を決める。「全部戻した」が先に決まった仕事（不明・時間切れ）には、遅れて届いた結果で、台帳にも後払いにも書かない（会社が持つ）。
+    const warn = (error: unknown) => console.warn(JSON.stringify({ event: 'noah_neuron_settle_failure', workId: work.id, detail: error instanceof Error ? error.message.slice(0, 200) : 'unknown' }));
+    let claimed: WorkJob | null = null;
+    try { claimed = await claimNeurons(db, owner, work, neuronsUsed(cloud.neuron, remote) === null ? 'released' : 'used'); }
+    catch (error) { if (requireSettlement) throw error; warn(error); }
+    if (claimed?.noahRemote?.cloud) {
+      work = claimed; cloud = claimed.noahRemote.cloud;
+      const settlement = settleNeurons(neurons, owner, claimed, remote, now());
+      if (requireSettlement) await settlement;
+      else await settlement.catch(warn);
+    }
   }
     if (!active(work)) return work;
     let next = work;
@@ -329,7 +355,7 @@ export function createNoahCloudApi(deps: Dependencies) {
             const remote = await call({ action: 'job', jobId: work.id });
             return json({ job: view(await receive(deps.db, owner, work, remote as unknown as NoahCloudJob, now, false, deps.stepShadow, deps.neurons)), ownerScope: scope });
           } catch (error) { if (!(error instanceof NoahAgentError) || error.status !== 404) throw error; }
-          const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '受付の期限を過ぎました。二重実行を避けるため自動再送していません。' }, now());
+          const unknown = releasedWork(finishNoahRemoteWork(work, { state: 'unknown', error: '受付の期限を過ぎました。二重実行を避けるため自動再送していません。' }, now()));
           // 書き換えられなかった時は、ほかの呼び出し（実行器の知らせなど）が先に状態を変えて確定した。全部戻さない。
           if (await jobs.update(owner, unknown, work.revision)) await settleNeurons(deps.neurons, owner, work, null, now());
           return json({ job: view(unknown), ownerScope: scope });
@@ -343,7 +369,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {
-            const failed = finishNoahRemoteWork(work, { state: 'failed', error: error.message }, now());
+            const failed = releasedWork(finishNoahRemoteWork(work, { state: 'failed', error: error.message }, now()));
             // 同じ依頼の別の送り直しが、もう動かした仕事（状態が変わった）は、全部戻さない。
             if (await jobs.update(owner, failed, work.revision)) await settleNeurons(deps.neurons, owner, work, null, now());
           }
@@ -367,7 +393,7 @@ export function createNoahCloudApi(deps: Dependencies) {
       try { remote = await call({ action, jobId: work.id }); }
       catch (error) {
         if (error instanceof NoahAgentError && error.status === 404 && now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
-          const unknown = finishNoahRemoteWork(work, { state: 'unknown', error: '実行結果を確認できません。自動で再実行していません。' }, now());
+          const unknown = releasedWork(finishNoahRemoteWork(work, { state: 'unknown', error: '実行結果を確認できません。自動で再実行していません。' }, now()));
           // 書き換えられなかった時は、ほかの呼び出し（実行器の知らせなど）が先に状態を変えて確定した。全部戻さない。
           if (await jobs.update(owner, unknown, work.revision)) await settleNeurons(deps.neurons, owner, work, null, now());
           return json({ job: view(unknown), ownerScope: scope });
