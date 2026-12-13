@@ -4444,3 +4444,34 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   firstSale: integer('first_sale').notNull(),
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
+
+// 本人確認の書類の「投函口の箱」（作業票 292）。封をした中身は R2。表は、種類・国・期限・大きさだけ。DDL は drizzle/0089_noah_identity_seals.sql。
+export const noahIdentitySeals = sqliteTable('noah_identity_seals', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  kid: text('kid').notNull(),
+  kind: text('kind').notNull(),
+  country: text('country').notNull(),
+  bytes: integer('bytes').notNull(),
+  expiresOn: text('expires_on').notNull(),
+  createdAt: integer('created_at').notNull(),
+  deletedAt: integer('deleted_at'),
+}, (t) => [index('noah_identity_seals_owner').on(t.ownerId, t.deletedAt)]);
+
+// 渡した記録（足すだけ。値は入れない。state は started からだけ変えられる）。
+export const noahIdentityHandovers = sqliteTable('noah_identity_handovers', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  sealId: text('seal_id'),
+  destination: text('destination').notNull(),
+  destinationRevision: integer('destination_revision').notNull(),
+  level: text('level').notNull(),
+  fields: text('fields').notNull(),
+  mandateId: text('mandate_id'),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+  settledAt: integer('settled_at'),
+}, (t) => [
+  index('noah_identity_handovers_owner').on(t.ownerId, t.createdAt),
+  index('noah_identity_handovers_seal').on(t.ownerId, t.destination, t.sealId),
+]);
