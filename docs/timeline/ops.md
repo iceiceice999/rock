@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-13 18:54　**決定の記録は 1 行に 1 つの話題。決定 1 つを 1 つの点にする**　— 「原因解明と2度とそういうことが起こらないようにして」。年表を README の一番下に出す。質問の前に年表を読む。　〔設計書だけ: `codex/tasks/277-spec-timeline.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
+● 2026-12-13 18:54　**決定の記録は 1 行に 1 つの話題。決定 1 つを 1 つの点にする**　— 「原因解明と2度とそういうことが起こらないようにして」。年表を README の一番下に出す。質問の前に年表を読む。　〔コードあり: `scripts/spec-timeline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ◐ 2026-12-13 18:54　**設計は Fable、実装は Sonnet、見る役は Opus**　— 「全部まずfableが考えて、実装はopus監視役のsonnetとかにして。sonnetで足りない部分はopusにしてね」　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
