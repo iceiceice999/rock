@@ -98,11 +98,10 @@ export function escapeMd(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/([|*_`\[\]])/g, "\\$1")
+    .replace(/([|*_`[\]])/g, "\\$1")
     .replace(/\r?\n/g, " ");
 }
 
-const areaLabel = (id) => AREAS.find((a) => a.id === id)?.label ?? id;
 const dash = (p) => (p.detail ? `　— ${escapeMd(p.detail)}` : "");
 const when = (p) => `${p.date}${p.time ? ` ${p.time}` : ""}`;
 
@@ -158,7 +157,7 @@ export function renderAreaPage(area, list, lineOf = () => null) {
     const ev = p.evidence ? `〔${STATUS_WORD[p.status]}: \`${p.evidence.replace(/`/g, "")}\`〕` : `〔${STATUS_WORD[p.status]}〕`;
     const line = lineOf(p);
     const rel = path.posix.relative(TIMELINE_DIR, p.source.file);
-    out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${line}` : ""})<br>`);
+    out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${String(line)}` : ""})<br>`);
   });
   out.push("");
   return out.join("\n");
@@ -213,12 +212,13 @@ export function renderIndex(points) {
 const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const dayNum = (d) => Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000);
 const r1 = (n) => Math.round(n * 10) / 10;
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function renderSvg(points) {
   const by = groupByArea(points);
   const rows = AREAS.filter((a) => by.get(a.id).length);
   const W = 1000, LABEL = 250, ROW = 28, TOP = 40, LEFT = LABEL + 10, RIGHT = W - 20;
-  const dates = points.map((p) => p.date).sort();
+  const dates = points.map((p) => p.date).sort(byText);
   const first = dates[0] ?? "2026-01-01";
   const last = dates[dates.length - 1] ?? first;
   const [fy, fm] = [+first.slice(0, 4), +first.slice(5, 7)];
@@ -242,7 +242,7 @@ export function renderSvg(points) {
     const list = by.get(a.id);
     const cy = TOP + i * ROW + ROW / 2;
     o.push(`<text x="${LABEL}" y="${cy + 4}" text-anchor="end" fill="#878787">${xmlEsc(a.label.length > 17 ? a.label.slice(0, 16) + "…" : a.label)}</text>`);
-    const ds = list.map((p) => p.date).sort();
+    const ds = list.map((p) => p.date).sort(byText);
     o.push(`<line x1="${x(ds[0])}" y1="${cy}" x2="${x(ds[ds.length - 1])}" y2="${cy}" stroke="#878787" stroke-width="1"/>`);
     const byDay = new Map();
     for (const p of list) (byDay.get(p.date) ?? byDay.set(p.date, []).get(p.date)).push(p);
@@ -288,6 +288,24 @@ export function validateData(data) {
   return errs;
 }
 
+/** 決定の記録の行から、source.key に使う文字（先頭の「- 」か「| 」を除いた最初の 40 字）を作る。 */
+export function sourceKeyOf(line) {
+  return [...line.replace(/^(- |\| )/, "")].slice(0, 40).join("");
+}
+
+const shellQuote = (s) => `"${String(s).replace(/(["\\$`])/g, "\\$1")}"`;
+
+/** 検査 3 で落ちた行を、直し方（足す命令の例）つきの文にする。 */
+export function uncoveredMessage(u) {
+  const time = /（(\d{1,2}:\d{2})/.exec(u.text)?.[1];
+  return [
+    `決定の記録（${DECISIONS_PATH}）の ${u.line} 行目に、年表の点がありません: ${u.text}…`,
+    "  直し方: 行を読み、決定 1 つに 1 点で、次の命令で点を足してから `npm run timeline:sync` を実行する。",
+    "  --area は 18 の分野の id（docs/timeline/README.md の表）。--status は code・docs・none・unchecked・replaced（コードを確かめていなければ unchecked）。",
+    `  node scripts/spec-timeline.mjs add --date ${u.date}${time ? ` --time ${time.padStart(5, "0")}` : ""} --area <分野の id> --title "<題>" --detail "<説明>" --status unchecked --source-file ${DECISIONS_PATH} --source-key ${shellQuote(u.key)}`,
+  ].join("\n");
+}
+
 /** 決定の記録の、新しい日付（since 以降）の行で、どの点の source.key も含まない行を返す。 */
 export function findUncoveredLines(decisionsText, points, since = "2026-12-13") {
   const keys = points.map((p) => p.source?.key).filter(Boolean);
@@ -295,7 +313,7 @@ export function findUncoveredLines(decisionsText, points, since = "2026-12-13") 
   decisionsText.split("\n").forEach((line, i) => {
     const m = /^- (\d{4}-\d{2}-\d{2})/.exec(line);
     if (!m || m[1] < since) return;
-    if (!keys.some((k) => line.includes(k))) bad.push({ line: i + 1, text: line.slice(0, 60) });
+    if (!keys.some((k) => line.includes(k))) bad.push({ line: i + 1, date: m[1], text: line.slice(0, 60), key: sourceKeyOf(line) });
   });
   return bad;
 }
@@ -359,14 +377,22 @@ function check() {
     const norm = normalizeData(data);
     if (JSON.stringify(norm) !== JSON.stringify(data)) errs.push("data/spec-timeline.json の並びか areas が決まりと違います。`npm run timeline:sync` を実行してください。");
     const files = buildOutputs(norm, readText(README_PATH));
+    // 分野のページの「出どころ」の行番号（#L13）は、決定の記録に行が足されるとずれる。
+    // ずれだけでは落とさない（別々の PR が 07 に行を足して main に入ると、main が落ちるため）。知らせて、sync で直す。
+    const dropLines = (t) => t.replace(/#L\d+\)/g, ")");
+    let drift = 0;
     for (const [p, c] of Object.entries(files)) {
-      if (!existsSync(abs(p)) || readText(p) !== c) errs.push(`${p} が、データと合っていません。\`npm run timeline:sync\` を実行してください。`);
+      const now = existsSync(abs(p)) ? readText(p) : null;
+      if (now === c) continue;
+      if (now !== null && p.startsWith(`${TIMELINE_DIR}/`) && dropLines(now) === dropLines(c)) drift += 1;
+      else errs.push(`${p} が、データと合っていません。\`npm run timeline:sync\` を実行してください。`);
     }
+    if (drift) console.log(`知らせ: ${drift} 個の分野のページで、出どころの行番号がずれています。\`npm run timeline:sync\` で直ります。`);
     for (const f of existsSync(abs(TIMELINE_DIR)) ? readdirSync(abs(TIMELINE_DIR)) : []) {
       if (!files[`${TIMELINE_DIR}/${f}`]) errs.push(`${TIMELINE_DIR}/${f} は、データに無い分野のページです。`);
     }
     for (const u of findUncoveredLines(readText(DECISIONS_PATH), data.points)) {
-      errs.push(`決定の記録 ${u.line} 行目に点がありません（${u.text}…）。\`node scripts/spec-timeline.mjs add\` で点を足してください。`);
+      errs.push(uncoveredMessage(u));
     }
     const today = new Date().toISOString().slice(0, 10);
     const open = recentOpen(data.points, today);

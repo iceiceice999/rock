@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addPoint, buildOutputs, escapeMd, findUncoveredLines, normalizeData, renderAreaPage, renderIndex,
-  renderReadmeSection, renderSvg, replaceSection, validateData, MARK_START, MARK_END, AREAS,
+  renderReadmeSection, renderSvg, replaceSection, sourceKeyOf, uncoveredMessage, validateData, MARK_START, MARK_END, AREAS,
 } from "../scripts/spec-timeline.mjs";
 
 const src = { file: "docs/structure/07-decisions-from-minutes.md", key: "2026-12-13 本人指示" };
@@ -15,7 +15,7 @@ const sample = () => normalizeData({ points: [
   mk("2026-09-15", "09:00", "eve", "置き換えた話", "replaced"),
 ] });
 
-test("見本のデータから、README の節・分野のページ・SVG が決まった形になる", () => {
+void test("見本のデータから、README の節・分野のページ・SVG が決まった形になる", () => {
   const d = sample();
   assert.deepEqual(validateData(d), []);
   assert.equal(d.points[0].title, "Eve の最初"); // 新しい順
@@ -38,7 +38,7 @@ test("見本のデータから、README の節・分野のページ・SVG が決
   assert.ok(renderIndex(d.points).includes("| 合計 | 5 |"));
 });
 
-test("sync を 2 回続けても 2 回目は何も変わらない", () => {
+void test("sync を 2 回続けても 2 回目は何も変わらない", () => {
   const d = sample();
   const readme = `前の文\n\n</details>\n`;
   const once = buildOutputs(d, readme);
@@ -48,7 +48,7 @@ test("sync を 2 回続けても 2 回目は何も変わらない", () => {
   assert.equal(replaceSection(once["README.md"], "X"), `${readme}\nX\n`.replace("\n\nX\n", "\n\nX\n"));
 });
 
-test("題に | や < が入っても出力が壊れない", () => {
+void test("題に | や < が入っても出力が壊れない", () => {
   const d = normalizeData({ points: [mk("2026-12-13", null, "eve", "a|b <script> *強調* _x_", "code", "lib/a.ts")] });
   const sec = renderReadmeSection(d.points);
   assert.ok(sec.includes("a\\|b &lt;script&gt; \\*強調\\* \\_x\\_"));
@@ -58,7 +58,7 @@ test("題に | や < が入っても出力が壊れない", () => {
   assert.ok(!svg.includes("<script>"));
 });
 
-test("add が id を付けて並べ直し、同じ題の 2 回目に -2 を付ける", () => {
+void test("add が id を付けて並べ直し、同じ題の 2 回目に -2 を付ける", () => {
   let d = sample();
   const input = { date: "2026-12-14", time: "10:00", area: "chat", title: "新しい点", detail: "d", status: "docs", evidence: "", sourceFile: src.file, sourceKey: src.key };
   d = addPoint(d, input);
@@ -71,15 +71,27 @@ test("add が id を付けて並べ直し、同じ題の 2 回目に -2 を付�
   assert.deepEqual(validateData(d), []);
 });
 
-test("検査 3: 点の無い新しい行を見つける", () => {
+void test("検査 3: 点の無い新しい行を見つける", () => {
   const d = sample();
   const text = ["# 07", "- 2026-12-13 本人指示（18:54）。点がある行", "- 2026-12-14 新しい決定。点が無い", "- 2026-12-12 古い行。数えない"].join("\n");
   const bad = findUncoveredLines(text, d.points);
   assert.equal(bad.length, 1);
   assert.equal(bad[0].line, 3);
+  // 落ちた時の文だけで直せる: 行番号と、足す命令の例（行の最初の 40 字を source-key に）が出る
+  const msg = uncoveredMessage(bad[0]);
+  assert.ok(msg.includes("3 行目"));
+  assert.ok(msg.includes('node scripts/spec-timeline.mjs add --date 2026-12-14 --area <分野の id>'));
+  assert.ok(msg.includes('--source-file docs/structure/07-decisions-from-minutes.md --source-key "2026-12-14 新しい決定。点が無い"'));
+  const long = "- 2026-12-15 本人指示（9:05。$HOME）。`a|b` と \"引用\" が入る、四十字を超える長い行の試しです。ここは切れる。";
+  const [u] = findUncoveredLines(long, d.points);
+  assert.equal(u.key, sourceKeyOf(long));
+  assert.equal([...u.key].length, 40);
+  assert.ok(long.includes(u.key));
+  assert.ok(uncoveredMessage(u).includes("--time 09:05"));
+  assert.ok(uncoveredMessage(u).includes('\\`a|b\\`') && uncoveredMessage(u).includes('\\$HOME') && uncoveredMessage(u).includes('\\"引用\\"'));
 });
 
-test("検査 1: 形の違いを落とす", () => {
+void test("検査 1: 形の違いを落とす", () => {
   const d = sample();
   d.points[0].area = "nowhere";
   d.points[1].date = "12/11";
