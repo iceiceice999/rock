@@ -169,8 +169,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "売り買いは第 2 段階（メモ「もっといいエージェントできてから"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "lib/noah-market-phase.ts",
       "id": "2026-12-14-market-faa6c3"
     },
     {
@@ -183,8 +183,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "掲載中の Agent の詳細で、チャートと売り買いを主役にしない"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "components/noah-detail-top.tsx",
       "id": "2026-12-14-noah-detail-280504"
     },
     {

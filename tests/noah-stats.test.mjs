@@ -73,6 +73,8 @@ void test('public requests reuse the cached totals without reading usage or revi
     ['./noah-stats', { NOAH_USE_PAIRS_SQL, noahPublicStatsReport }],
     ['./owner-intent', {}],
     ['./noah-home-signals-server', {}],
+    // 作業票 297: 審査者だけの集計の物差し（読むだけ）。公開の集計は使わない。
+    ['./noah-market-readiness', {}],
   ]));
   const storage = { open: async name => {
     assert.equal(name, 'noah-public-stats');

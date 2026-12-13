@@ -18,6 +18,7 @@ import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
 import { noahPinTopic } from './noah-pins';
 import { readPoolConfig } from './noah-compute-pool-config';
+import { noahMarketPhase } from './noah-market-phase';
 export function noahIntakeDependencies() {
   const config = env as unknown as Record<string, string | undefined> & { BUCKET?: R2Bucket; NOAH_PINS_PUBLIC?: string };
   const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
@@ -29,6 +30,8 @@ export function noahIntakeDependencies() {
     flags: parseNoahFlags(config), wakeKey: config.NOAH_PATROL_WAKE_KEY,
     // Cabin の箱（task 285）。開いている時だけ、詳細の返事に cabins: true を足す。
     cabinsOpen: config.NOAH_CABINS === 'on' && readPoolConfig(config) !== null,
+    // 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。'2' の時だけ 2。詳細の返事に marketPhase を足す。
+    marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
     explainPublic: config.NOAH_EXPLAIN_PUBLIC === 'true',
     generatedPinsPublic: () => noahGeneratedPinsPublic(config.BUCKET, config),
     explainLabels: config.NOAH_EXPLAIN_LABELS === 'true',

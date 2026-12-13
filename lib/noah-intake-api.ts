@@ -13,6 +13,7 @@ import type { NoahExplanation } from './noah-agent-explanation.ts';
 import type { EveLineageView } from './eve-agent-lineage.ts';
 import type { NoahLineageCast } from './noah-lineage-cast.ts';
 import { noahBundledSummaryJa, noahWithSummaryJa } from './noah-summary-ja.ts';
+import type { NoahMarketPhase } from './noah-market-phase.ts';
 export type IntakeApiDependencies = IntakeDependencies & {
   authenticate: (request: Request) => Promise<string>; reviewers: string[]; flags: NoahFlags; wakeKey?: string;
   explainPublic?: boolean;
@@ -27,6 +28,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   lineageCast?: (view: EveLineageView, agent: { id: string; name: string; summary: string }) => NoahLineageCast | null;
   /** Cabin（作業票 285）の箱を出すか。NOAH_CABINS=on の時だけ true。偽の時は、詳細の返事に何も足さない（画面は箱を描かず、入口も読まない）。 */
   cabinsOpen?: boolean;
+  /** 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。掲載中の詳細の返事に marketPhase を足す。渡さない時は足さない（画面は 1 として扱う）。 */
+  marketPhase?: NoahMarketPhase;
   /** 棚の、載せるかの見直し（lib/noah-shelf-store.ts の recheckIfDue）。無ければ行わない。失敗しても、合図の結果は変えない。 */
   shelfRecheck?: () => Promise<unknown>;
   providerRecheck?: () => Promise<unknown>;
@@ -76,7 +79,7 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         if (lineage) try { lineageCast = deps.lineageCast?.(lineage, { id: detail.id, name: detail.name, summary: detail.summary }) ?? null; } catch { lineageCast = null; }
         // Pass（lib/noah-pass.ts）: 載せている Agent だけ。本人の番号と、その Agent の枚数だけを返す（ほかの人の名前は返さない）。本人が分からない時は、枚数だけ。
         const pass = detail.listed ? await readNoahPass(deps.db, detail.id, owner) : null;
-        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ownerScope, accountSignedIn });
+        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ownerScope, accountSignedIn });
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);
