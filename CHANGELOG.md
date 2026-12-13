@@ -3,6 +3,9 @@
 - mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
+- 共通の管理者画面 Eye を、本物の Noah の頁の上で動くようにした。入口 `/eye`（`next.config.ts`・`services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）、門 `components/eye-gate.tsx`（`app/noah/layout.tsx`）、本体 `lib/eye/`、試験 `tests/noah-eye.test.mjs`、ブラウザの受入 `npm run noah:eye:check`。変えた物はブラウザの中だけ（作業票 291、[PR #356](https://github.com/iceiceice999/rock/pull/356)。本番には未公開）。
+
+## 2026-12-13
 - 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
 - Cabin（数に限りのある席。ニューロンだけで売り買い。現金に替えない・分け前なし・1 人 1 つ・30 日は売りに出せない）を足した（作業票 285）: 表 4 つ（migration 0088）・入口 `/api/noah/cabins`・取り分 85 / 10 / 5（最初は 95 / 5。`lib/noah-cabin.ts`）・計算枠の台帳の spend → 預かり口 → earn（`lib/noah-cabin-store.ts`）・詳細の箱（`components/noah-cabin-box.tsx`）・範囲の門（1 日の回数）。設定 `NOAH_CABINS` は閉じたまま。[PR #351](https://github.com/iceiceice999/rock/pull/351)。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。
