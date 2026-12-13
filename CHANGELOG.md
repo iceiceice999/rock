@@ -2,6 +2,8 @@
 
 - アキラ決済の、利用者が作った Agent の使用（`agent_usage`）と買い切り（`purchase`）の会社の取り分を 10% から 0% にした（2026-12-11 の本人の決定「ゼロでいい。こっちは」。`AKIRA_DECIDED.takeBps` = 0、決済の実費は受け取る側。作業票 220 の範囲 A）。テスト台帳の注文の取り分も同じ率（`lib/sky-commerce.ts`）。Sky の Stripe の道は 10% のまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
 - 応援を足した（作業票 284）: 額は自由（1 円〜100,000 円・後払いの月の上限の中）、行き先は作った人、会社の取り分 0（決済の実費は受け取る側）、後払いの明細に載せて寄港日にまとめて請求、お礼はニューロン（1 人 1 日 10,000 まで）。表 `noah_supports`（migration 0083）・`lib/noah-support*.ts`・入口 `support.create`/`support.cancel`/`support.summary`（`/api/noah/akira`）・詳細の「応援する」（`components/noah-support-line.tsx`）。設定 `NOAH_SUPPORT` は閉じたまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
+- Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
+
 - たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。
 - mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
 - 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。

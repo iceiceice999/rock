@@ -6,166 +6,166 @@
 
 ## 2026-12
 
-● 2026-12-13 18:54　**名前: Pass・Cabin・Ark・寄港日**　— 「自由にブランドイメージに沿って考えてつけちゃって」。方舟に乗る券・船室・船・港でそろえた。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
+● 2026-12-13 18:54　**名前: Pass・Cabin・Ark・寄港日**　— 「自由にブランドイメージに沿って考えてつけちゃって」。方舟に乗る券・船室・船・港でそろえた。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
 │<br>
-● 2026-12-13 18:54　**無料の画面は昭和のパソコン、eSIM の画面は 2027**　— 「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。　〔コードあり: `lib/noah-era.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
+● 2026-12-13 18:54　**無料の画面は昭和のパソコン、eSIM の画面は 2027**　— 「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。　〔コードあり: `lib/noah-era.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
 │<br>
-◐ 2026-12-12　**機能は使われる既存ページの中に置く（部屋に家具）**　— Noah／Eve のフロントは機能を既存ページの中に置き、詳しさはページ内の子画面で開く。基準は画面構成の正本に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
+◐ 2026-12-12　**機能は使われる既存ページの中に置く（部屋に家具）**　— Noah／Eve のフロントは機能を既存ページの中に置き、詳しさはページ内の子画面で開く。基準は画面構成の正本に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
 │<br>
-○ 2026-12-11 03:41　**外への言い方：Eve はビルドする道具、Noah は名義と取引の場**　— 本人「うん」。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
+○ 2026-12-11 03:41　**外への言い方：Eve はビルドする道具、Noah は名義と取引の場**　— 本人「うん」。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)<br>
 │<br>
-● 2026-12-11 03:32　**戻るリンクを統一。人数・王冠・コメント数は5人未満で隠す**　— Noah内は「ホームへ戻る」、外は「Noahへ戻る」。　〔コードあり: `components/noah-inbox.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L74)<br>
+● 2026-12-11 03:32　**戻るリンクを統一。人数・王冠・コメント数は5人未満で隠す**　— Noah内は「ホームへ戻る」、外は「Noahへ戻る」。　〔コードあり: `components/noah-inbox.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L75)<br>
 │<br>
-● 2026-12-08　**README を初見・投資家向けの入口に作り直す（task 193）**　— Noah・Eve・みんなの計算・mii を同格に。「公開中／試行中／設計中」の札。　〔コードあり: `README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L81)<br>
+● 2026-12-08　**README を初見・投資家向けの入口に作り直す（task 193）**　— Noah・Eve・みんなの計算・mii を同格に。「公開中／試行中／設計中」の札。　〔コードあり: `README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
 │<br>
-○ 2026-12-08　**入口のページを Apple の製品ページのような形で作る**　— 要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L35)<br>
+○ 2026-12-08　**入口のページを Apple の製品ページのような形で作る**　— 要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L36)<br>
 │<br>
-◐ 2026-12-06　**共通アカウントメニューからコンテストを外し Eve の末尾へ**　— 「コンテストに参加しませんか？」を Eve ページの最後に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L92)<br>
+◐ 2026-12-06　**共通アカウントメニューからコンテストを外し Eve の末尾へ**　— 「コンテストに参加しませんか？」を Eve ページの最後に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L93)<br>
 │<br>
-○ 2026-12-05　**avoado.siの公開ソースは検証後にSitesへ反映**　— プロフィールの作品欄は既存のキャラクター素材を使い、未割当のAgentもIDからドット絵を表示。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L176)<br>
+○ 2026-12-05　**avoado.siの公開ソースは検証後にSitesへ反映**　— プロフィールの作品欄は既存のキャラクター素材を使い、未割当のAgentもIDからドット絵を表示。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L177)<br>
 │<br>
-● 2026-12-05　**Noahの共通ヘッダーを「Nöah」「学ぶ」に統一**　— Eveの相談を除く全画面。ホームの街角アンケートの表示と投票受付を終了。　〔コードあり: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L113)<br>
+● 2026-12-05　**Noahの共通ヘッダーを「Nöah」「学ぶ」に統一**　— Eveの相談を除く全画面。ホームの街角アンケートの表示と投票受付を終了。　〔コードあり: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L114)<br>
 │<br>
-● 2026-12-05　**Noahの「端末・接続」の6項目を「操作の設定」にまとめる**　〔コードあり: `app/noah/preferences/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L139)<br>
+● 2026-12-05　**Noahの「端末・接続」の6項目を「操作の設定」にまとめる**　〔コードあり: `app/noah/preferences/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L140)<br>
 │<br>
-◐ 2026-12-05　**公開ページのアカウントメニューの項目と順序を揃える**　— ホーム・プロフィールを含む。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)<br>
+◐ 2026-12-05　**公開ページのアカウントメニューの項目と順序を揃える**　— ホーム・プロフィールを含む。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L124)<br>
 │<br>
-◐ 2026-12-04　**監査の残りの判断を決めた（暗い表示・呼び名ほか）**　— 暗い表示のまま帯も黒・/noah の呼び名は「ホーム」・先頭の動画17本はそのまま・スマホの検索結果は一覧・WebPを先に出す。　〔設計書だけ: `docs/noah/audit-20261204.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L218)<br>
+◐ 2026-12-04　**監査の残りの判断を決めた（暗い表示・呼び名ほか）**　— 暗い表示のまま帯も黒・/noah の呼び名は「ホーム」・先頭の動画17本はそのまま・スマホの検索結果は一覧・WebPを先に出す。　〔設計書だけ: `docs/noah/audit-20261204.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L219)<br>
 
 ## 2026-11
 
-● 2026-11-29　**指定15 URLはavoado.siで公開終了**　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1127)<br>
+● 2026-11-29　**指定15 URLはavoado.siで公開終了**　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1128)<br>
 │<br>
-◐ 2026-11-29　**読み込みは花形ロゴが反時計回りにオレンジ**　— 文字は読み上げ用に残す。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L291)<br>
+◐ 2026-11-29　**読み込みは花形ロゴが反時計回りにオレンジ**　— 文字は読み上げ用に残す。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L292)<br>
 │<br>
-● 2026-11-29　**プロフィール上部で表示名と画像を編集する**　— 外部登録の情報や再利用の同意は個別に管理する。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1134)<br>
+● 2026-11-29　**プロフィール上部で表示名と画像を編集する**　— 外部登録の情報や再利用の同意は個別に管理する。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1135)<br>
 │<br>
-● 2026-11-29　**プロフィールは表示名と本人用の入口を先に表示し、外部登録情報と権限は折りたたむ**　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1133)<br>
+● 2026-11-29　**プロフィールは表示名と本人用の入口を先に表示し、外部登録情報と権限は折りたたむ**　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1134)<br>
 │<br>
-● 2026-11-29　**仕事の状況・送信履歴・保存の入口をプロフィールに置く**　— 使い方・制限は操作の設定から開く。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1130)<br>
+● 2026-11-29　**仕事の状況・送信履歴・保存の入口をプロフィールに置く**　— 使い方・制限は操作の設定から開く。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1131)<br>
 │<br>
-◐ 2026-11-29　**Noahのヘッダーは三点ボタンにまとめる**　〔設計書だけ: `docs/noah/spec-129-usage-ring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L301)<br>
+◐ 2026-11-29　**Noahのヘッダーは三点ボタンにまとめる**　〔設計書だけ: `docs/noah/spec-129-usage-ring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L302)<br>
 │<br>
-● 2026-11-29　**10画面への入口をNoahプロフィールにまとめる**　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1126)<br>
+● 2026-11-29　**10画面への入口をNoahプロフィールにまとめる**　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1127)<br>
 │<br>
-● 2026-11-27　**登録情報(/aries)上部の「← タイムライン」を撤去**　— 見出しから表示。一覧への移動は共通ヘッダーのロゴを使う。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1086)<br>
+● 2026-11-27　**登録情報(/aries)上部の「← タイムライン」を撤去**　— 見出しから表示。一覧への移動は共通ヘッダーのロゴを使う。　〔コードあり: `components/noah-profile.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1087)<br>
 │<br>
-● 2026-11-26 22:26　**タイガーはオフライン時だけ表示。オンライン読込は専用の小さな表示**　— 一覧内をゲームで置き換えない。dotsy詳細の重さは重複取得を整理して改善。　〔コードあり: `scripts/noah-offline-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1075)<br>
+● 2026-11-26 22:26　**タイガーはオフライン時だけ表示。オンライン読込は専用の小さな表示**　— 一覧内をゲームで置き換えない。dotsy詳細の重さは重複取得を整理して改善。　〔コードあり: `scripts/noah-offline-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1076)<br>
 │<br>
-● 2026-11-26　**avoado.siの公開画面を必要なページだけに整理**　— 別企画・旧OS・テスト画面は公開しない。旧URLは条件を保って転送。task139。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L360)<br>
+● 2026-11-26　**avoado.siの公開画面を必要なページだけに整理**　— 別企画・旧OS・テスト画面は公開しない。旧URLは条件を保って転送。task139。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L361)<br>
 │<br>
-○ 2026-11-26　**黒・白の表示モードを全Noah画面に反映する**　— 公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1060)<br>
+○ 2026-11-26　**黒・白の表示モードを全Noah画面に反映する**　— 公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1061)<br>
 │<br>
-● 2026-11-26　**既存画面12か所に星座名の短いURL**　— 人型アイコンから開く登録情報は \`/aries\`。　〔コードあり: `scripts/test-noah-profile-autofill-browser.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L342)<br>
+● 2026-11-26　**既存画面12か所に星座名の短いURL**　— 人型アイコンから開く登録情報は \`/aries\`。　〔コードあり: `scripts/test-noah-profile-autofill-browser.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L343)<br>
 │<br>
-✕ 2026-11-26　**読み込み画面は既存のタイガーだけに統一**　— ロゴ・進捗バー・カード骨組みの別演出を撤去。行内待機は状態文のみ。　〔置き換え済み: `line 1041`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1073)<br>
+✕ 2026-11-26　**読み込み画面は既存のタイガーだけに統一**　— ロゴ・進捗バー・カード骨組みの別演出を撤去。行内待機は状態文のみ。　〔置き換え済み: `line 1041`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1074)<br>
 │<br>
-● 2026-11-26　**Noahの戻るボタンを外し、Nöahロゴから一覧へ戻る**　— Agent詳細のヘッダーと表紙の境界をなくし、表紙の上にロゴ・検索・メニューを重ねる。　〔コードあり: `scripts/build-noah-offline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1069)<br>
+● 2026-11-26　**Noahの戻るボタンを外し、Nöahロゴから一覧へ戻る**　— Agent詳細のヘッダーと表紙の境界をなくし、表紙の上にロゴ・検索・メニューを重ねる。　〔コードあり: `scripts/build-noah-offline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1070)<br>
 │<br>
-◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ（3回目）**　— 左ナビと常設下タブを再導入しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L329)<br>
+◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ（3回目）**　— 左ナビと常設下タブを再導入しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L330)<br>
 │<br>
-◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ（再掲）**　— 295行と同じ内容。左ナビと常設下タブを再導入しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L329)<br>
+◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ（再掲）**　— 295行と同じ内容。左ナビと常設下タブを再導入しない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L330)<br>
 │<br>
-◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ**　— Agentエンジニアリングもホームを含む共通メニューへ。左ナビと下タブは入れない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L329)<br>
+◐ 2026-11-26　**左側アイコン列を撤去し全項目を「…メニュー」へ**　— Agentエンジニアリングもホームを含む共通メニューへ。左ナビと下タブは入れない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L330)<br>
 │<br>
-◐ 2026-11-26　**盾／スライダーの重複メニューを外し人型アイコンへ統一**　— ココナラ専用メニューを外す。権限設定は保持。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L350)<br>
+◐ 2026-11-26　**盾／スライダーの重複メニューを外し人型アイコンへ統一**　— ココナラ専用メニューを外す。権限設定は保持。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L351)<br>
 │<br>
-◐ 2026-11-26　**公開ストアのヘッダー表記を Nöah にする**　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L364)<br>
+◐ 2026-11-26　**公開ストアのヘッダー表記を Nöah にする**　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L365)<br>
 │<br>
-● 2026-11-26　**黒白切替を /noah/preferences の「表示モード」へ移す**　— 映像上の太陽・月ボタンは撤去。既存の端末保存値を引き継ぐ。　〔コードあり: `scripts/test-noah-tap-feedback-browser.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1058)<br>
+● 2026-11-26　**黒白切替を /noah/preferences の「表示モード」へ移す**　— 映像上の太陽・月ボタンは撤去。既存の端末保存値を引き継ぐ。　〔コードあり: `scripts/test-noah-tap-feedback-browser.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1059)<br>
 │<br>
-◐ 2026-11-24　**Noah の旧ロゴを透過の現行ロゴに更新**　— favicon・Appleアイコン・公開Webの名前もNoah／Eveにそろえる。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L398)<br>
+◐ 2026-11-24　**Noah の旧ロゴを透過の現行ロゴに更新**　— favicon・Appleアイコン・公開Webの名前もNoah／Eveにそろえる。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L399)<br>
 │<br>
-◐ 2026-11-24　**avoado.si の公開サービスは Noah と Eve だけ**　— Mac接続・本人確認・戻り先にも RockstarOS／Rockstar ID を公開名として出さない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L402)<br>
+◐ 2026-11-24　**avoado.si の公開サービスは Noah と Eve だけ**　— Mac接続・本人確認・戻り先にも RockstarOS／Rockstar ID を公開名として出さない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L403)<br>
 │<br>
-● 2026-11-24　**ストア特集と作者画面に黄金比（約1.618対1）**　— 特集・注目欄、Eveの作者画面の主列と操作列。狭い幅では一列で読める。　〔コードあり: `components/noah-engineering-columns.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L410)<br>
+● 2026-11-24　**ストア特集と作者画面に黄金比（約1.618対1）**　— 特集・注目欄、Eveの作者画面の主列と操作列。狭い幅では一列で読める。　〔コードあり: `components/noah-engineering-columns.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L411)<br>
 │<br>
-● 2026-11-23　**Noahのブランドカラーはオレンジ。下部は「マイAgent」に集約**　— App Store のように特集・一覧・詳細で選ぶ。「Agent」「実行中」「保存」を「マイAgent」に。　〔コードあり: `components/noah-store-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L443)<br>
+● 2026-11-23　**Noahのブランドカラーはオレンジ。下部は「マイAgent」に集約**　— App Store のように特集・一覧・詳細で選ぶ。「Agent」「実行中」「保存」を「マイAgent」に。　〔コードあり: `components/noah-store-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L444)<br>
 │<br>
-● 2026-11-22　**NoahのURL共有にOpen GraphとXの大型画像カードを設定**　— / と /noah の初期HTMLに画像・タイトル・説明を出し、画像を未認証で配信。　〔コードあり: `lib/noah-share-metadata.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L961)<br>
+● 2026-11-22　**NoahのURL共有にOpen GraphとXの大型画像カードを設定**　— / と /noah の初期HTMLに画像・タイトル・説明を出し、画像を未認証で配信。　〔コードあり: `lib/noah-share-metadata.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L962)<br>
 │<br>
-○ 2026-11-22　**Noahのブラウザタブは透過版の正式花形ロゴ**　— 元画像を保持したSVGで薄い白背景も除く。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L510)<br>
+○ 2026-11-22　**Noahのブラウザタブは透過版の正式花形ロゴ**　— 元画像を保持したSVGで薄い白背景も除く。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L511)<br>
 │<br>
-● 2026-11-22　**ローディングは花形ロゴだけ。タップと成功に振動**　— タップは短い振動と押し込み、成功は二連の振動。振動無効と動きを減らす設定に対応。ゲーム・おすすめは足さない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L523)<br>
+● 2026-11-22　**ローディングは花形ロゴだけ。タップと成功に振動**　— タップは短い振動と押し込み、成功は二連の振動。振動無効と動きを減らす設定に対応。ゲーム・おすすめは足さない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L524)<br>
 │<br>
-● 2026-11-22　**接続中は花形ロゴの待機画面、成功時だけポコ音と振動**　— 失敗・再表示では成功音を鳴らさない。音と振動は端末別に解除できる。　〔コードあり: `lib/noah-haptics.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L970)<br>
+● 2026-11-22　**接続中は花形ロゴの待機画面、成功時だけポコ音と振動**　— 失敗・再表示では成功音を鳴らさない。音と振動は端末別に解除できる。　〔コードあり: `lib/noah-haptics.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L971)<br>
 │<br>
-● 2026-11-22　**ロード画面を静かなスケルトンと小さなロゴに変更**　— 大きく揺れるロゴと光彩背景を廃止。動きを減らす設定を保持。　〔コードあり: `components/noah-sns.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L965)<br>
+● 2026-11-22　**ロード画面を静かなスケルトンと小さなロゴに変更**　— 大きく揺れるロゴと光彩背景を廃止。動きを減らす設定を保持。　〔コードあり: `components/noah-sns.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L966)<br>
 │<br>
-● 2026-11-22　**通常タップにも短い音・振動・押し込みの反応**　— 連打・無効操作では重ねない。「MCP公式台帳」ラベルはカードから外し詳細へ。　〔コードあり: `lib/noah-haptics.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L980)<br>
+● 2026-11-22　**通常タップにも短い音・振動・押し込みの反応**　— 連打・無効操作では重ねない。「MCP公式台帳」ラベルはカードから外し詳細へ。　〔コードあり: `lib/noah-haptics.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L981)<br>
 │<br>
-○ 2026-11-22　**ホームから法人向け導入準備と組合せガイドの告知枠を撤去**　— Agentを探して使う共通一覧へ統一。案内ページ・データは維持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L963)<br>
+○ 2026-11-22　**ホームから法人向け導入準備と組合せガイドの告知枠を撤去**　— Agentを探して使う共通一覧へ統一。案内ページ・データは維持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L964)<br>
 │<br>
-● 2026-11-22　**本人採用の12画面にNoahを統一（4タブ・6言語・RTL）**　— 常設4タブ（タイムライン・Agent・実行中・成果）、委任設定、花形ロゴloading、短い振動。　〔コードあり: `scripts/build-noah-locale-tables.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L949)<br>
+● 2026-11-22　**本人採用の12画面にNoahを統一（4タブ・6言語・RTL）**　— 常設4タブ（タイムライン・Agent・実行中・成果）、委任設定、花形ロゴloading、短い振動。　〔コードあり: `scripts/build-noah-locale-tables.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L950)<br>
 │<br>
-○ 2026-11-21　**Noahの説明文を削減し、詳細は項目別に開く**　— Mac接続は3ステップとコマンドのコピー操作に整理。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L947)<br>
+○ 2026-11-21　**Noahの説明文を削減し、詳細は項目別に開く**　— Mac接続は3ステップとコマンドのコピー操作に整理。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L948)<br>
 │<br>
-● 2026-11-21　**OS なしで avoado.si/noah の独立サービスにする**　— OS runtime・コミュニティーOSを起動しない。タイムライン→Agent探索→実行中→成果が主導線。Mac/OS導入を条件にしない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L533)<br>
+● 2026-11-21　**OS なしで avoado.si/noah の独立サービスにする**　— OS runtime・コミュニティーOSを起動しない。タイムライン→Agent探索→実行中→成果が主導線。Mac/OS導入を条件にしない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L534)<br>
 │<br>
-● 2026-11-21　**Noahのマークは会社のロゴ（avokado花形ロゴ）**　— 独自のn.マークを廃止し public/company-mark.png を使う。白・チャコール＋紫の操作色。　〔コードあり: `scripts/build-company-brand.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L931)<br>
+● 2026-11-21　**Noahのマークは会社のロゴ（avokado花形ロゴ）**　— 独自のn.マークを廃止し public/company-mark.png を使う。白・チャコール＋紫の操作色。　〔コードあり: `scripts/build-company-brand.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L932)<br>
 │<br>
-◐ 2026-11-20　**メニューは白地・細い区切り線のコンパクトな一覧**　— 大きな角丸カード・紫の面を減らす。紫は現在地と主要操作だけ。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L925)<br>
+◐ 2026-11-20　**メニューは白地・細い区切り線のコンパクトな一覧**　— 大きな角丸カード・紫の面を減らす。紫は現在地と主要操作だけ。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L926)<br>
 │<br>
-✕ 2026-11-20　**「xと同じフロント」: 左ナビ・中央タイムライン・右検索の3カラム**　— 白地と紫のアクセント、下線タブ、区切り線の投稿、モバイル下部ナビ。　〔置き換え済み: `line 916`〕　[出どころ](../structure/07-decisions-from-minutes.md#L917)<br>
+✕ 2026-11-20　**「xと同じフロント」: 左ナビ・中央タイムライン・右検索の3カラム**　— 白地と紫のアクセント、下線タブ、区切り線の投稿、モバイル下部ナビ。　〔置き換え済み: `line 916`〕　[出どころ](../structure/07-decisions-from-minutes.md#L918)<br>
 │<br>
-● 2026-11-20　**「機能一覧いらない」: 機能一覧ページと入口を廃止**　— 旧 /noah/features はタイムラインへ戻す。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L929)<br>
+● 2026-11-20　**「機能一覧いらない」: 機能一覧ページと入口を廃止**　— 旧 /noah/features はタイムラインへ戻す。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L930)<br>
 │<br>
-● 2026-11-20　**機能一覧の「追加機能とヘルプ」を廃止しヘルプ導線も外す**　— 保存内容・共通機能の実装は削除しない。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L927)<br>
+● 2026-11-20　**機能一覧の「追加機能とヘルプ」を廃止しヘルプ導線も外す**　— 保存内容・共通機能の実装は削除しない。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L928)<br>
 │<br>
-◐ 2026-11-20　**下部5項目を「メニュー」1ボタンにまとめる**　— 現在地を併記し、開くと5項目をアイコン・短い説明付きで選べる。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L919)<br>
+◐ 2026-11-20　**下部5項目を「メニュー」1ボタンにまとめる**　— 現在地を併記し、開くと5項目をアイコン・短い説明付きで選べる。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L920)<br>
 │<br>
-◐ 2026-11-20　**Noah単体は共通基盤を使い専用のトップ・メニューで完結**　— 紫を基調とする。リポジトリ・配備先の分離や本番切り替えは今回しない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L911)<br>
+◐ 2026-11-20　**Noah単体は共通基盤を使い専用のトップ・メニューで完結**　— 紫を基調とする。リポジトリ・配備先の分離や本番切り替えは今回しない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L912)<br>
 │<br>
-◐ 2026-11-19　**「Sky」などの名前は廃止。README に反映し古い情報を整理**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔設計書だけ: `docs/structure/06-naming.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L35)<br>
+◐ 2026-11-19　**「Sky」などの名前は廃止。README に反映し古い情報を整理**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔設計書だけ: `docs/structure/06-naming.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L36)<br>
 │<br>
-◌ 2026-11-18　**avoado.si の Noah は準備までで公開しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L557)<br>
+◌ 2026-11-18　**avoado.si の Noah は準備までで公開しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L558)<br>
 │<br>
-◌ 2026-11-18　**avoado.si/noah に公開カタログ・検索・詳細を追加**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L559)<br>
+◌ 2026-11-18　**avoado.si/noah に公開カタログ・検索・詳細を追加**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L560)<br>
 │<br>
-◌ 2026-11-18　**Noah 統一：ニュース・投稿・Agent検索を同じ Noah に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L555)<br>
+◌ 2026-11-18　**Noah 統一：ニュース・投稿・Agent検索を同じ Noah に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L556)<br>
 │<br>
-◌ 2026-11-18　**統合タイムラインを avoado.si に公開してよい**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L551)<br>
+◌ 2026-11-18　**統合タイムラインを avoado.si に公開してよい**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L552)<br>
 │<br>
-◌ 2026-11-18　**公開版の配信ヘッダーを直し、PR #319 を main へ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L549)<br>
+◌ 2026-11-18　**公開版の配信ヘッダーを直し、PR #319 を main へ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L550)<br>
 │<br>
-◌ 2026-11-18　**Noah と Eve の上段切替を同じ「Noah / Eve」に統一**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L545)<br>
+◌ 2026-11-18　**Noah と Eve の上段切替を同じ「Noah / Eve」に統一**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L546)<br>
 │<br>
-◌ 2026-11-18　**旧 Noah・Sky の公開画面を現行 Noah の共通シェルへ統合**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L547)<br>
+◌ 2026-11-18　**旧 Noah・Sky の公開画面を現行 Noah の共通シェルへ統合**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L548)<br>
 │<br>
-◌ 2026-11-18　**ニュース・投稿・Agent紹介を一本の混合タイムラインにする**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L553)<br>
+◌ 2026-11-18　**ニュース・投稿・Agent紹介を一本の混合タイムラインにする**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L554)<br>
 │<br>
-◌ 2026-11-02　**公開入口は Eve と Noah の2つ。Jennifer は復活しない**　— Noah から Eve へ往復できる導線を保つ。内部名とAPI/D1識別子は互換維持。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L903)<br>
+◌ 2026-11-02　**公開入口は Eve と Noah の2つ。Jennifer は復活しない**　— Noah から Eve へ往復できる導線を保つ。内部名とAPI/D1識別子は互換維持。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L904)<br>
 
 ## 2026-10
 
-◌ 2026-10-28　**CM：柱・儀式モチーフを動画ごとに隠し考察させる**　— フリーメイソンの儀式を少しずつ隠す。インスタも要素を隠す。参考：1984年CM。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L822)<br>
+◌ 2026-10-28　**CM：柱・儀式モチーフを動画ごとに隠し考察させる**　— フリーメイソンの儀式を少しずつ隠す。インスタも要素を隠す。参考：1984年CM。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L823)<br>
 │<br>
-◌ 2026-10-27　**ミニでなくミー（MII）にしたい（商標懸念）**　— ドメインはそのまま。壁に映ったアボカドを柄に。カーテンは赤。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L815)<br>
+◌ 2026-10-27　**ミニでなくミー（MII）にしたい（商標懸念）**　— ドメインはそのまま。壁に映ったアボカドを柄に。カーテンは赤。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L816)<br>
 │<br>
-◌ 2026-10-27　**CM：Eyes Wide Shutオマージュ30秒、サイトで自動再生**　— 赤カーテン中央にアボカドロゴ→プロビデンスの目。今できる機能（音声・バイブコーディング）を説明。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L816)<br>
+◌ 2026-10-27　**CM：Eyes Wide Shutオマージュ30秒、サイトで自動再生**　— 赤カーテン中央にアボカドロゴ→プロビデンスの目。今できる機能（音声・バイブコーディング）を説明。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L817)<br>
 │<br>
-◌ 2026-10-27　**書類上は「アボカドとミニだけ出す」**　— RockstarOSは増える。表記を統一（Apple→iPhone→Siriのように階層）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L821)<br>
+◌ 2026-10-27　**書類上は「アボカドとミニだけ出す」**　— RockstarOSは増える。表記を統一（Apple→iPhone→Siriのように階層）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L822)<br>
 │<br>
-◌ 2026-10-07　**ドメインavocadomini.siを取得**　— サイトはまだ。いらんページが多すぎる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L777)<br>
+◌ 2026-10-07　**ドメインavocadomini.siを取得**　— サイトはまだ。いらんページが多すぎる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L778)<br>
 
 ## 2026-09
 
-◌ 2026-09-12　**CM最後の10秒でOSの中身を説明、黒画面演出**　— 40秒なら最初の5秒を変えるだけで量産できる（7割は5秒で離脱）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L693)<br>
+◌ 2026-09-12　**CM最後の10秒でOSの中身を説明、黒画面演出**　— 40秒なら最初の5秒を変えるだけで量産できる（7割は5秒で離脱）。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L694)<br>
 │<br>
-◌ 2026-09-12　**動画・Webサイトは全部英語（海外市場向け）**　— 日本国内向けではなく海外市場向け。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L692)<br>
+◌ 2026-09-12　**動画・Webサイトは全部英語（海外市場向け）**　— 日本国内向けではなく海外市場向け。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L693)<br>
 │<br>
-◌ 2026-09-12　**CMは1本完成後、1本20ドル程度で量産へ**　— 今作るのは「ナポレオン」動画の最後に載せる約40秒の単体動画。オレンジアイコンのアカウントの人物で作る。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L691)<br>
+◌ 2026-09-12　**CMは1本完成後、1本20ドル程度で量産へ**　— 今作るのは「ナポレオン」動画の最後に載せる約40秒の単体動画。オレンジアイコンのアカウントの人物で作る。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L692)<br>
 │<br>
-◌ 2026-09-12　**アカウント名「Noah」はノエルの英語圏の別名**　— コロナ抗体症界隈の偽名。docs 04のNoa（道具をつなぐ役）とは別物。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L703)<br>
+◌ 2026-09-12　**アカウント名「Noah」はノエルの英語圏の別名**　— コロナ抗体症界隈の偽名。docs 04のNoa（道具をつなぐ役）とは別物。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L704)<br>
 │<br>
-◌ 2026-09-12　**ロゴは「目だけ」のフクロウ（プロビデンスの目）**　— 黄金比で作るリポを使う。動物は未決。陰謀論向けOSならキングギドラ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L700)<br>
+◌ 2026-09-12　**ロゴは「目だけ」のフクロウ（プロビデンスの目）**　— 黄金比で作るリポを使う。動物は未決。陰謀論向けOSならキングギドラ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L701)<br>
 │<br>
-◌ 2026-09-03　**オンサロ課金「アボカド Pro」とavocadomini.ai**　— オンサロ課金、「アボカド🥑 Pro」、avocadomini.ai。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L665)<br>
+◌ 2026-09-03　**オンサロ課金「アボカド Pro」とavocadomini.ai**　— オンサロ課金、「アボカド🥑 Pro」、avocadomini.ai。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L666)<br>
 │<br>
-◌ 2026-09-02　**最低限必要：ボタン・動画・3つのドメイン**　— 機能が使えるボタン、動画、avocadopro.ai / avocadomini.ai / avocadomax.ai。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L659)<br>
+◌ 2026-09-02　**最低限必要：ボタン・動画・3つのドメイン**　— 機能が使えるボタン、動画、avocadopro.ai / avocadomini.ai / avocadomax.ai。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L660)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**広告はカッコよく。12本×10秒動画**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L653)<br>
+◌ 2026-08-31　**広告はカッコよく。12本×10秒動画**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L654)<br>
 │<br>
-◌ 2026-08-30　**LifeManagerを違う名前に変えて限定路線**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L648)<br>
+◌ 2026-08-30　**LifeManagerを違う名前に変えて限定路線**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L649)<br>
