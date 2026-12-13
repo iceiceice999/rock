@@ -240,3 +240,42 @@ void test('a closed share (0 bps) does not read ancestors and books nothing to t
   assert.equal(f.balances()['person:alice'], undefined);
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_moves WHERE kind='credit'").get().n, 0);
 });
+
+void test('refunding the fee keeps the ancestors paid, the company bears it, and no creator account goes negative', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  withParents(f);
+  const trade = await tradeWithFee(f);
+  const line = feeLine(f, trade);
+  const paid = await f.operator({ action: 'collect', statement: line.statement_id, rail: 'akira_test' });
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  const before = f.balances();
+  await f.store.refundLine(line.id, 'operator-1');
+  const after = f.balances();
+  for (const owner of ['alice', 'bob', 'seller']) assert.equal(after[`person:${owner}`], before[`person:${owner}`], `${owner} の口は戻らない`);
+  for (const [account, value] of Object.entries(after)) if (account.startsWith('person:')) assert.ok(value >= 0 || account === 'person:buyer' || account === 'person:seller', account);
+  assert.equal(after.company, before.company - 160_000, '会社が手数料の全額を戻す');
+  assert.equal(Object.values(after).reduce((sum, value) => sum + value, 0), 0);
+  const audit = await f.store.audit();
+  assert.equal(audit.J1, 0);
+});
+
+void test('a malformed owners list in the fee line stops the paid notice and writes nothing', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  withParents(f);
+  const trade = await tradeWithFee(f);
+  const line = feeLine(f, trade);
+  const detail = JSON.parse(line.detail);
+  detail.lineage.owners = [['alice', 'many']];
+  f.sql.prepare('UPDATE noah_akira_lines SET detail=? WHERE id=?').run(JSON.stringify(detail), line.id);
+  const collection = await f.store.startCollection(line.statement_id, { rail: 'akira_test', presence: 'off_session' });
+  await assert.rejects(f.store.settleCollection(collection.id, { outcome: 'succeeded', providerRef: `akira_test:${collection.id}`, feeMinor: 0 }), /malformed/u);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_entries WHERE kind='statement_paid'").get().n, 0);
+  assert.equal(f.sql.prepare("SELECT state FROM noah_akira_statements WHERE id=?").get(line.statement_id).state !== 'paid', true);
+});
+
+void test('only a missing table is swallowed; other DB errors are thrown', async () => {
+  const failing = (message) => ({ prepare: () => ({ bind: () => ({ all: async () => { throw new Error(message); } }) }), batch: async () => [] });
+  assert.deepEqual(await noahLineageCreators(failing('D1_ERROR: no such table: noah_agent_parents: SQLITE_ERROR'))('kid'), []);
+  await assert.rejects(noahLineageCreators(failing('D1_ERROR: network connection lost'))('kid'), /network/u);
+  await assert.rejects(noahLineageCreators(failing('D1_ERROR: no such table: noah_akira_lines'))('kid'), /noah_akira_lines/u);
+});
