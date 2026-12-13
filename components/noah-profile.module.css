@@ -575,6 +575,12 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
   color: #fff;
   font-weight: 650;
 }
+/* 持っているピースは絵の切り出し。番号は読み上げ（aria-label）に任せ、絵の上には出さない。 */
+.puzzleGrid li[data-picture] { border-color: transparent; background-color: var(--noah-theme-raised, #f6f3f9); }
+.puzzleGrid li[data-picture] > span { visibility: hidden; }
+/* 9 枚そろった時の、切れ目の無い 1 枚の絵（3 × 3 の箱と同じ大きさ）。 */
+.puzzleWhole { display: block; width: min(100%, 15rem); height: auto; aspect-ratio: 1; margin: 1rem 0; border-radius: 8px; object-fit: cover; }
+.puzzleWhole[hidden] { display: none; }
 .closetActions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin: .75rem 0; }
 .closet .primary { min-height: 44px; background: var(--noah-action, #a14206); }
 .closetNote { font-size: .8125rem; line-height: 1.7; color: var(--noah-theme-muted, #716a7d); margin: .5rem 0 0; }
@@ -596,7 +602,12 @@ a.usageSummary:focus-visible { outline: 2px solid var(--noah-theme-link, var(--n
   background: var(--noah-theme-raised, #f6f3f9) center / cover no-repeat;
   color: var(--noah-theme-muted, #77717e);
   font-size: .625rem;
+  position: relative;
+  overflow: hidden;
 }
+/* 絵が読めない時は <img> を外すので、塗った箱と真ん中の星だけに戻る。絵がある時だけ、星を下の帯に出す。 */
+.closetFace img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.closetFace img + span { position: absolute; inset: auto 0 0; padding: 1px 0; background: rgb(0 0 0 / .55); color: #fff; text-align: center; line-height: 1.3; }
 .closetWear {
   min-height: 44px;
   padding: 0 1rem;
