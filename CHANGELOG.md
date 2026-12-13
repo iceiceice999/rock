@@ -1,5 +1,6 @@
 ## 2026-12-13
 
+- mii の画像 4 枚の JPG 版を `docs/assets/readme/mail/` に足した（WebP を表示できないメールの読み手でも出るように。元の WebP・PNG は変えていない）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - README の Eve の節に「エージェントエンジニアリング」の定義を足した（本人の指示）。定義（つなぎ目と、困りごとが消えた証拠までを設計する技術）、公式、3 つの層、他社の同じ言葉との違い、設計書へのリンク。目次にも 1 つ足した。README は 199 行。`docs/products/eve.md` に記録。実装は変えていない。
 - 掲載中の Agent の詳細を、予測市場の詳細ページの並びに変えた（題名 → 月の札 → チャート → 月の行 → ルール → 口コミ・持ち高・売り買いの記録 → 今ある節 → 下に貼り付く「つなげる」の帯。幅 1024 px 以上は右に売り買いのカード、狭い時は下からの板）。予測市場の入口に、読むだけの履歴・量・持ち高の上位・新しい注文・ほかの Agent の市場を足した。掲載していない Agent の詳細は変えていない。migration なし。公開と本番の確かめはまだ（task 276・[PR #323](https://github.com/iceiceice999/rock/pull/323)）。
