@@ -35,9 +35,15 @@
 
 ## Macでの選択と画像表示
 
-Apple Silicon Macの専用仮想環境で実行する。最初に `python -m pip install -r requirements-cardputer.txt` と `python install_image.py` を実行する。後者は [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) の固定版を約2.6 GiB取得し、重みのSHA-256を確認する。実行時の画像生成はローカルのみ。MacでOllamaを起動し、同じ環境で上記の eve.py を実行する。
+Apple Silicon Macの専用仮想環境で実行する。最初に `python -m pip install -r requirements-cardputer.txt` と `python install_image.py` を実行する。後者は [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) と [CLIP ViT-B/32](https://huggingface.co/openai/clip-vit-base-patch32) の固定版を合計約3.2 GiB取得し、重みのSHA-256を確認する。実行時の画像生成はローカルのみ。MacでOllamaを起動し、同じ環境で上記の eve.py を実行する。
 
 - route.mjs で日本語の語句と直前のコードの有無を判定。翻訳や説明、アプリ作成の明示を画像の語句より優先する。対応する依頼は毎回Ollamaの一覧とEveのカタログでダイジェストを照合し、物理メモリの4分の1までのモデルを候補にする。無制限に任意のツールを実行しない。
 - 画像用の英訳・翻訳は小さいモデル優先。HTMLは先のカウンター変更試験を踏まえ小さいモデル優先。一般回答は推論向け優先。出力の形式不備や接続失敗時は候補を順に試す。全依頼で最適なモデルを実測したわけではない。検索・動画・音楽などの専用ツールは未接続。
 - 画像は認識結果を確認してEnterで実行する。「夕焼けの海の画像を生成して」のように被写体を伝える。512×320のPNGを検査し、240×135に中央トリミングして送る。転送は80バイトずつ受領を照合する。64,800バイトとCRC32の一致後に画面へ描き、描画完了応答を受けた時だけMacでSHOWNを記録する。EnterまたはDelで戻る。元画像はMacに残る。
 - 試験は `node --experimental-strip-types tests/route.mjs`、`python tests/voice.py`、`python test.py`、`pio run`。実機では本体マイクの受信、EVE BUILD、選択結果、PNG、SHOWNと目視を別々に確認する。
+
+### 画像の検査
+
+旧版から更新したMacでも、専用環境で `python install_image.py` を再実行してCLIPを用意する。短い海の指示は画像用の具体的な描写に変換する。CLIPは表示範囲で被写体と縞・空白・ノイズの類似度を比べる。被写体が優位にならなければ乱数を変え、最大3回で打ち切る。内容や画質の完全な保証はできない。PNGに乱数、試行回数、スコア差を記録する。音声や依頼文はPNGに記録しない。
+
+`python tests/image_check.py` で指示変換と空白の検査を実行する。旧版で崩れた画像と正常な海の画像がある場合は、同じコマンドの末尾に2つのPNGパスをこの順で渡す。
