@@ -4,6 +4,7 @@
 
 ## 2026-12-13
 
+- 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
 - Cabin（数に限りのある席。ニューロンだけで売り買い。現金に替えない・分け前なし・1 人 1 つ・30 日は売りに出せない）を足した（作業票 285）: 表 4 つ（migration 0088）・入口 `/api/noah/cabins`・取り分 85 / 10 / 5（最初は 95 / 5。`lib/noah-cabin.ts`）・計算枠の台帳の spend → 預かり口 → earn（`lib/noah-cabin-store.ts`）・詳細の箱（`components/noah-cabin-box.tsx`）・範囲の門（1 日の回数）。設定 `NOAH_CABINS` は閉じたまま。[PR #351](https://github.com/iceiceice999/rock/pull/351)。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。
 - Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
