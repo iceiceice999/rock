@@ -92,6 +92,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "earn",
+      "title": "登録情報Agentで、仕事の発見から改善までを繰り返す",
+      "detail": "収益につながる仕事の発見、Agentの生成、実行、改善を、本人が止めるまで繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（C）。登録情報Agentを使い、収益につながる仕"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-a5d84e"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "eve",
       "title": "タイムラインのLLMタブへ直接移動",
       "detail": "すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。",
