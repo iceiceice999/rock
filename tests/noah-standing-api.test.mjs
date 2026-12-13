@@ -110,7 +110,7 @@ void test('GET は何も変えない。仕事を始めない。「読んだ」�
   const before = w.snapshot(), starts = w.f.rt.starts.length;
   w.f.advance(10 * MIN); // 予定の時刻も過ぎている
   const all = await w.get();
-  const one = await w.get(`?agent=${AGENT}&memory=1`);
+  const one = await w.get(`?personalAgentId=${AGENT}&memory=1`);
   assert.equal(w.snapshot(), before);
   assert.equal(w.f.rt.starts.length, starts);
   assert.equal(all.headers.get('cache-control'), 'private, no-store');
@@ -125,7 +125,7 @@ void test('GET は何も変えない。仕事を始めない。「読んだ」�
   assert.deepEqual(one.body.memory.find((m) => m.path === 'reported').items.map((i) => i.title), ['知らせ']);
   assert.equal(one.body.memory.find((m) => m.path === 'progress/kondate').text, '月曜は魚');
   assert.equal((await w.get('?memory=1')).body.memory, undefined, 'memory=1 は agent がある時だけ');
-  assert.equal((await w.get('?agent=bad')).status, 400);
+  assert.equal((await w.get('?personalAgentId=bad')).status, 400);
   // 開けられない行は、題名と本文を空にして返す（行は隠さない）。
   w.f.sql.prepare("UPDATE noah_standing_messages SET content_cipher = '{\"v\":1,\"iv\":\"AAAA\",\"cipher\":\"AAAA\"}' WHERE kind = 'report'").run();
   const broken = (await w.get()).body.messages.find((m) => m.kind === 'report');
@@ -215,7 +215,7 @@ void test('answer・read・ownerNotes・confirmNote・forget・cancelTimer・pum
   // ownerNotes
   assert.equal((await w.post({ action: 'ownerNotes', agentId: AGENT, text: 'あ'.repeat(2001) })).status, 400);
   await w.post({ action: 'ownerNotes', agentId: AGENT, text: '辛い物は避ける' });
-  const memory = (await w.get(`?agent=${AGENT}&memory=1`)).body.memory;
+  const memory = (await w.get(`?personalAgentId=${AGENT}&memory=1`)).body.memory;
   assert.deepEqual(memory.find((m) => m.path === 'owner-notes'), { path: 'owner-notes', text: '辛い物は避ける', writtenBy: 'owner', confirmed: true, updatedAt: w.f.time() });
   await w.post({ action: 'ownerNotes', agentId: AGENT, text: '' });
   assert.equal(w.f.count('noah_standing_memory', "path = 'owner-notes'"), 0);
@@ -260,7 +260,7 @@ void test('別の本人: 読めない・変えられない（404）', async (t) 
   w.as(OTHER);
   const view = await w.get();
   assert.deepEqual([view.body.agents, view.body.messages], [[], []]);
-  assert.deepEqual((await w.get(`?agent=${AGENT}&memory=1`)).body.memory, []);
+  assert.deepEqual((await w.get(`?personalAgentId=${AGENT}&memory=1`)).body.memory, []);
   for (const body of [
     { action: 'pause', agentId: AGENT, revision: row.revision },
     { action: 'stop', agentId: AGENT, revision: row.revision },

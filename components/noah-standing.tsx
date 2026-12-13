@@ -121,7 +121,7 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
   const [consent, setConsent] = useState('');
   const [memory, setMemory] = useState<StandingMemory[] | null>(null), [notes, setNotes] = useState<string | null>(null);
   const generation = useRef(0), readSent = useRef(false), command = useRef<string | null>(null);
-  const endpoint = useMemo(() => '/api/noah/standing?' + new URLSearchParams({ agent: personalAgentId }), [personalAgentId]);
+  const endpoint = useMemo(() => '/api/noah/standing?' + new URLSearchParams({ personalAgentId }), [personalAgentId]);
 
   const read = useCallback(async () => {
     const n = ++generation.current;

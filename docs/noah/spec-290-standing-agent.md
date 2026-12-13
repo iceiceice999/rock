@@ -484,7 +484,7 @@ workMark?: { standing: true };
 
 ### 7.1 GET
 
-`?agent=<id>` と `?memory=1` は、どちらも任意。
+`?personalAgentId=<id>` と `?memory=1` は、どちらも任意。
 
 ```json
 {
@@ -502,7 +502,7 @@ workMark?: { standing: true };
 }
 ```
 
-- `agent` がある時は、その Agent だけ。`memory=1` は、`agent` がある時だけ返す。`reported` は `items` を、そのまま `text` の代わりに `items` で返す。
+- `personalAgentId` がある時は、その Agent だけ（名前は、クラウドの入口 `/api/noah/cloud-agents` と同じ）。`memory=1` は、`personalAgentId` がある時だけ返す。`reported` は `items` を、そのまま `text` の代わりに `items` で返す。
 - `messages` は新しい順に `messagesInList` 件。暗号を開けて返す。開けられない行は、`title` を空、`body` を空にして返す（行は隠さない）。
 - GET は、何も変えない。仕事を始めない。「読んだ」印も付けない。
 - 開いていない時は `{ "open": false }`。
@@ -527,7 +527,7 @@ workMark?: { standing: true };
 
 - 成功した POST は、GET と同じ形を返す（その `agentId` に絞った物。`pump` は全部）。`enable` は 201、ほかは 200。`runNow` は `result: { accepted, duplicate? }`、`pump` は `result: { ran }` が付く。
 - やめた（`stopped`）Agent への `resume` と `update` は 409（始め直しは `enable`）。Agent が置いた物でない予定への `cancelTimer` は 404。
-- まだ任せていない Agent を `?agent=<id>` で読んだ時、`agents` は `[]`（404 にしない）。
+- まだ任せていない Agent を `?personalAgentId=<id>` で読んだ時、`agents` は `[]`（404 にしない）。
 - 版が合わない時（`revision`）は 409。本人の物でない id は 404（あるか無いかを、他人に教えない）。
 - どの `action` も、同じ body を 2 回送って、2 回目が害にならない形にする。
 

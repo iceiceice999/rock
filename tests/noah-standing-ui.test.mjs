@@ -186,7 +186,7 @@ void test('memory: opening reads ?memory=1, "OK to remember" confirms only that 
   const ui = screen({ now: NOW, localStorage: memoryStore(), fetch({ method, url, body }) {
     if (method === 'GET') {
       const params = new URL(url, 'https://noah.test').searchParams;
-      assert.equal(params.get('agent'), agentId);
+      assert.equal(params.get('personalAgentId'), agentId);
       return { body: view({ agents: [agent()], ...(params.get('memory') === '1' ? { memory } : {}) }) };
     }
     if (body.action === 'confirmNote') memory = memory.map(m => m.path === body.path ? { ...m, confirmed: true } : m);

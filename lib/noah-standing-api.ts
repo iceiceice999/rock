@@ -252,7 +252,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       if (!['GET', 'POST'].includes(request.method)) return json({ error: '対応しない操作です。' }, 405);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner), url = new URL(request.url);
       if (request.method === 'GET') {
-        const agentId = url.searchParams.get('agent');
+        const agentId = url.searchParams.get('personalAgentId');
         if (agentId !== null && !noahCloudId(agentId)) fail('Agent を確認してください。');
         return json(await view(owner, ownerScope, { agentId: agentId ?? undefined, memory: url.searchParams.get('memory') === '1' }));
       }
