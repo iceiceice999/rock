@@ -3,6 +3,9 @@
 [見比べるページ](index.html) に白虎 20 案と Eve 3 案を並べています。画像を選ぶと個別の PNG が開きます。
 [作業票 282](../../codex/tasks/282-byakko-20-styles.md) · [キャラクター設計](../../docs/noah/byakko-and-eve-character-20261213.md)
 
+たまごと毎日のパズルで使う白虎の絵は `public/noah/characters/<データの id>.webp` にあります（`data/noah-characters.json` の `image`。512 × 512 の WebP。20 の文字の絵だけは 768 × 768 の可逆 WebP）。
+元の絵はここ（`byakko/`）です。絵を直す時はここを直し、番号（01〜20）で合わせて `public/` の WebP を作り直します。
+
 2026-12-13 のノエルの指示に合わせ、生成にはこのチャットの ImageGen を使いました。手作業で白虎の 01・04・12・20 と Eve の 02 を作りました。白虎 01 は 24 × 24 px、Eve 02 は 32 × 32 px、生成案は比較用の 640 × 640 px PNG です。
 
 ## 白虎の5つの印
