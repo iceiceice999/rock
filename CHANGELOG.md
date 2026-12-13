@@ -1,4 +1,5 @@
 ## 2026-12-14
+- 登録エージェントが本人確認の書類まで預かる「投函口の箱」を追加（作業票 292。設定 `NOAH_IDENTITY_SEAL` は閉、公開鍵のファイルは空）。ブラウザで封をして置くだけの `/api/noah/profile/seal`、表 `0089_noah_identity_seals`（封と、足すだけの渡した記録）、登録を実行する Worker が封を開けて番号と画像を入れる道（`lib/noah-identity-seal*.ts`・`services/noah-registration-browser/seal.mjs`、PR #PRNUM）。
 - mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
 - mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
 - mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
