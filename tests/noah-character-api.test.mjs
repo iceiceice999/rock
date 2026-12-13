@@ -307,7 +307,7 @@ void test('egg: two hatches at once with one ticket give one character and never
   f.grantTickets('u1', 1);
   f.state.rand = 0.5;
   const [a, b] = await Promise.all([f.call('u1', 'POST', { action: 'egg.draw' }), f.call('u1', 'POST', { action: 'egg.draw' })]);
-  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.deepEqual([a.status, b.status].sort((x, y) => x - y), [200, 409]);
   assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 0);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 1);
 });
@@ -315,7 +315,7 @@ void test('egg: two hatches at once with one ticket give one character and never
 void test('puzzle: two draws at once on the same day write one piece', async (t) => {
   const f = setup(t);
   const [a, b] = await Promise.all([f.call('u1', 'POST', { action: 'puzzle.draw' }), f.call('u1', 'POST', { action: 'puzzle.draw' })]);
-  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.deepEqual([a.status, b.status].sort((x, y) => x - y), [200, 409]);
   const row = f.sql.prepare("SELECT pieces,duplicates FROM noah_puzzle_progress WHERE owner_id='u1'").get();
   assert.equal(row.duplicates, 0);
   assert.equal(row.pieces.toString(2).replaceAll('0', '').length, 1);
