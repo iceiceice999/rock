@@ -14,6 +14,7 @@ import {
 } from './noah-cloud-contract';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
 import { eveStepShadowHook } from './eve-step-shadow-server';
+import { noahCabinRangeReader } from './noah-cabin-server';
 import { NoahAgentError } from './noah-agent-upload';
 import {
   createNoahSchedules,
@@ -36,6 +37,8 @@ export function noahCloudDependencies(authenticate = requestUser) {
     db,
     // 影の計算（task 247）。EVE_STEP_PRICE_SHADOW が閉なら undefined。
     stepShadow: eveStepShadowHook(db),
+    // Cabin の範囲（task 285）。NOAH_CABINS が閉なら undefined（何も読まない）。
+    cabinRange: noahCabinRangeReader(),
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,
