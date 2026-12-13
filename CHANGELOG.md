@@ -3,7 +3,16 @@
 - 共通の管理者画面 Eye を、本物の Noah の頁の上で動くようにした。入口 `/eye`（`next.config.ts`・`services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）、門 `components/eye-gate.tsx`（`app/noah/layout.tsx`）、本体 `lib/eye/`、試験 `tests/noah-eye.test.mjs`、ブラウザの受入 `npm run noah:eye:check`。変えた物はブラウザの中だけ（作業票 291、PR #未定。本番には未公開）。
 
 ## 2026-12-13
+- Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
 
+## 2026-12-13
+- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ。「モデルを繋ぐ」でMacのモデルを準備でき、接続済みMCPの文章生成ツールを選び、確認した返答を手順に使える。Mac限定でHuihui Qwen3 4Bの版別同意・試用・手動ビルドを追加（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
+
+- 毎日のパズルの期間を、UTC の暦の月から、寄港日から次の寄港日まで（29 日か 30 日）に替えた。`lib/noah-port-day.ts` に `noahPortPeriod`（期間の番号・始まり・終わり）を足し、`noahPuzzlePeriod` はそれを呼ぶだけにした。表と migration は変えない（本番にパズルの記録はまだ無い）。
+- アキラ決済の、利用者が作った Agent の使用（`agent_usage`）と買い切り（`purchase`）の会社の取り分を 10% から 0% にした（2026-12-11 の本人の決定「ゼロでいい。こっちは」。`AKIRA_DECIDED.takeBps` = 0、決済の実費は受け取る側。作業票 220 の範囲 A）。テスト台帳の注文の取り分も同じ率（`lib/sky-commerce.ts`）。Sky の Stripe の道は 10% のまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
+- 応援を足した（作業票 284）: 額は自由（1 円〜100,000 円・後払いの月の上限の中）、行き先は作った人、会社の取り分 0（決済の実費は受け取る側）、後払いの明細に載せて寄港日にまとめて請求、お礼はニューロン（1 人 1 日 10,000 まで）。表 `noah_supports`（migration 0086）・`lib/noah-support*.ts`・入口 `support.create`/`support.cancel`/`support.summary`（`/api/noah/akira`）・詳細の「応援する」（`components/noah-support-line.tsx`）。設定 `NOAH_SUPPORT` は閉じたまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
+- 名義を売った時の 16% のうち、遺伝子の作者の分を帳簿につないだ（作業票 290）: 親と子を結ぶ表 `noah_agent_parents`（migration 0085。足すだけ）、祖先の作者を代ごとに引く `lib/noah-lineage-creators.ts`（5 代まで・1 代 1 回の問い合わせ・輪で止まる・作者の無い親の分はタンク）、手数料の入金の取引の中で会社の口から作者の口へ渡す（`markPaid`）。今ある記録（登録した組み合わせ）から行を作る道具 `scripts/noah-agent-parents-backfill.mjs`（確かめと SQL を作るだけ。当てていない）。本番の流れで親子を書く所は、まだ無い（PR 本文の「本人が決める事」）。設定・本番 D1 は触っていない（PR #346）。
+- 作業票 290（祖先の作者を引く関数と、足りない記録。作業票 278 で帳簿につなげなかった「遺伝子の作者の分」の土台）を足した。文書だけ（main へ直接ではなく PR）。
 - こどもの Ark と年輪を足した: 親（eSIM の人）が、呼び名と生まれた年月だけで、こどもを 6 人まで登録する。年輪は月に 1 つ、18 歳の誕生月まで。設定 `NOAH_ARK_CHILDREN` が開いている時だけ、こども 1 人を定期便の等分の 1 人として数え、その分を親の受け取りに足す（閉じている時の締めは今と同じ）。表 2 つ（migration 0084 `noah_ark_children`・`noah_ark_rings`）・入口 `/api/noah/ark`・定期便の画面の「Ark」の箱・専門家への質問 Q57〜Q59（作業票 286、[PR #344](https://github.com/iceiceice999/rock/pull/344)。設定は閉じたまま。本番の D1 には当てていない）。
 - 続けて任せる Agent（自分用 Agent を、決めた時刻と出来事で、くり返し動かす）を足した（作業票 290、PR #340）。表 5 つの migration `0083_noah_standing.sql`（`drizzle/`・`drizzle-main/`）、本体 `lib/noah-standing-engine.ts`・保存・入口 `/api/noah/standing`（Agent の絞り込みは `personalAgentId`）・合図（`/api/noah/automation/tick`）、画面の部品 3 つ（自分用 Agent の画面・実行中の画面・開いている間だけ進める部品）。設定 `NOAH_STANDING` は閉じたまま。本番の D1 には、まだ当てていない（[設計](docs/noah/standing-agent-20261213.md)・[仕様書 290](docs/noah/spec-290-standing-agent.md)・[サービスの設計書](docs/services/noah-standing.md)）。
 - Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。

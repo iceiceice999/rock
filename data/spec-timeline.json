@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "LLMタイムラインからBuildへ戻る",
+      "detail": "モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eveの「＋ モデルを繋ぐ」"
+      },
+      "status": "code",
+      "evidence": "components/noah-timeline-models.tsx",
+      "id": "2026-12-14-eve-98d53e"
+    },
+    {
       "date": "2026-12-13",
       "time": "23:54",
       "area": "ops",
@@ -364,8 +378,8 @@
       "area": "market",
       "title": "名義の 16% は残す。その中から遺伝子の作者へ分ける",
       "detail": "「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。",
-      "status": "docs",
-      "evidence": "codex/tasks/278-money-rules-port-day.md",
+      "status": "code",
+      "evidence": "lib/noah-lineage-creators.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。名義の 16%）"
@@ -483,6 +497,34 @@
         "key": "2026-12-13 本人指示（18:54。ニューロン）"
       },
       "id": "2026-12-13-token-a7df2f"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "15:26",
+      "area": "money",
+      "title": "応援は額が自由。作った人へ、会社の取り分0%、寄港日にまとめて請求",
+      "detail": "「それ以上は自分の思った金額を出せる」。お礼はニューロン。応援の合計で使える範囲を広げる門は作業票285。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（15:26。応援）"
+      },
+      "status": "code",
+      "evidence": "lib/noah-support-store.ts",
+      "id": "2026-12-13-money-8b13c4"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "eve",
+      "title": "入力欄の「＋」からビルド用LLMを選ぶ",
+      "detail": "選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（Eveの入力欄）"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-13-eve-3f0c0e"
     },
     {
       "date": "2026-12-13",
@@ -650,8 +692,8 @@
       "area": "money",
       "title": "利用者が作ったAgentの使用・買い切りでの会社の取り分は0%",
       "detail": "「ゼロでいい。こっちは」。作者の分 20%・売り買いの率 10% を上書き。会社が回す Agent は今のまま。",
-      "status": "docs",
-      "evidence": "docs/noah/agent-market-handover-20261211.md",
+      "status": "code",
+      "evidence": "lib/noah-akira-config.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（17:08・17:59・18:17。17:59 "

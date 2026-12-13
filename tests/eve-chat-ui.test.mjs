@@ -7,11 +7,13 @@ import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
+    if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
+    if (inventory && url.startsWith('/__noah/models')) return inventory(method, body, headers, url);
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
     if (url === '/api/noah/personal-agents') {
@@ -164,15 +166,19 @@ void test('build home opens with the wish composer and examples, then returns to
   await page.click(example);
   assert.equal(page.find('textarea')[0].props.value, example);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.ok(page.find('button').some(node => node.props.popoverTarget?.startsWith('eve-build-model-composer-')));
+  await page.click('GPT-OSS 120B');
+  assert.ok(page.text().includes('ビルド用LLM · GPT-OSS 120B'));
   await page.submit(page.find('form')[0]);
   await page.flush();
   assert.equal(page.find('h1', 'what do u want？').length, 0);
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
-  assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], true);
+  assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
+  await page.click('このMac・MCPの設定');
   assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
-  assert.equal(page.find('a', 'モデルをつなぐ')[0].props.href, '/noah/models');
-  await page.click('GPT-OSS 120B');
+  await page.click('モデル選択に戻る');
+  assert.equal(page.find('a', 'モデルを繋ぐ').length, 0);
   assert.equal(page.find('button', 'GPT-OSS 120B').find(node => 'aria-pressed' in node.props).props['aria-pressed'], true);
   await page.click('この設計で自分用Agentを作る');
   const build = ui.calls.find(call => call.url === '/api/noah/personal-agents');
@@ -180,4 +186,162 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
 
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+void test('connect inside the composer preserves the draft and selects cloud without posting', async () => {
+  const { ui, page } = setup({ buildHome: true });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '週報をまとめたい');
+  await page.click('このMac・MCPの設定');
+  assert.match(page.text(), /Mac版のNoahが必要/);
+  await page.click('GPT-OSS 20B');
+  assert.equal(page.find('textarea')[0].props.value, '週報をまとめたい');
+  assert.match(page.text(), /ビルド用LLM · GPT-OSS 20B/);
+  assert.deepEqual(ui.visits, []);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('device preparation needs confirmation and a matching ready inventory before selection', async () => {
+  let state = 'absent';
+  const model = { id: 'qwen3:4b', digest: 'a'.repeat(64), bytes: 2497293931, license: 'Apache-2.0' };
+  const { ui, page } = setup({ buildHome: true, inventory(method, body, headers) {
+    if (method === 'POST') {
+      assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
+      assert.deepEqual(body, { action: 'prepare', model: model.id, digest: model.digest, accepted: true });
+      state = 'preparing';
+      return { status: 202, body: { ownerScope: scope, accepted: true } };
+    }
+    return { body: { ownerScope: scope, models: [{ ...model, state, prepared: state === 'ready' }] } };
+  } });
+  await page.flush();
+  await page.click('このMac・MCPの設定');
+  await page.click('Qwen 3 4B');
+  assert.match(page.text(), /2.33 GiB/);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  await page.click('ダウンロードして準備');
+  await page.flush();
+  assert.equal(page.find('button', 'Qwen 3 4B')[0].props.disabled, true);
+  state = 'ready';
+  await page.tick(2100);
+  await page.click('Qwen 3 4B');
+  assert.match(page.text(), /ビルド用LLM · Qwen 3 4B/);
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
+});
+void test('selecting an MCP generation tool only reads the chosen connection and preserves the draft', async () => {
+  const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
+  const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, omitted:0, fields:[{name:'prompt',label:'prompt',help:'',kind:'text',required:true}] } };
+  let operation;
+  const { ui,page } = setup({buildHome:true, mcp:(url,body)=>{
+    if (url.endsWith('/profile')) return {body:{ownerScope:scope,grants:[],available:true}};
+    if (url.endsWith('/ask')) { operation=body.id; return {status:202,body:{ownerScope:scope}}; }
+    if (url.endsWith('/ask/'+operation)) return {body:{ownerScope:scope,id:operation,mode:'form',connectionId:'one',host:'example.test',tool:tool.name,state:'succeeded',result:{text:'確認する手順',attachments:0,truncated:false}}};
+    return {body:{ownerScope:scope,...(url.endsWith('/tools') ? {host:'example.test',tools:[tool]} : {connections:[connection,{...connection,id:'two',name:'Gemini'}]})}};
+  }});
+  await page.flush();
+  await page.change(page.find('textarea')[0], 'テストの下書き');
+  await page.click('このMac・MCPの設定');
+  await page.click('Claude');
+  await page.click('Claude bridge');
+  await page.click('generate_text');
+  assert.match(page.text(),/example.test · generate_text/);
+  assert.equal(page.find('textarea')[0].props.value,'テストの下書き');
+  assert.ok(ui.calls.every(call=>call.method==='GET'));
+  assert.deepEqual(ui.calls.filter(c=>c.url.endsWith('/tools')).map(c=>c.url), ['/api/noah/connect/one/tools']);
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  const form=page.find('form').find(node=>node.props.noValidate);
+  assert.ok(form);
+  await page.submit(form);
+  assert.equal(operation,undefined);
+  await page.click('確かめて頼む');
+  await page.flush();
+  const posted=ui.calls.find(call=>call.url==='/api/noah/ask');
+  assert.ok(posted.body.form.input.prompt.includes(plan.name));
+  assert.ok(!posted.body.form.input.prompt.includes('テストの下書き'));
+  assert.match(page.text(), /確認する手順/);
+  assert.ok(!ui.calls.some(call=>call.url==='/api/noah/personal-agents'));
+  await page.click('この手順で自分用Agentを作る');
+  assert.equal(ui.calls.at(-1).body.mcpAskId,operation);
+});
+
+void test('manual model requires a versioned opt-in and local trial never submits the composer', async () => {
+  const { NOAH_MODELS, NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE } = await import('../lib/noah-model-catalog.mjs');
+  const model = NOAH_MODELS.find(m => m.unfiltered);
+  let ready = false;
+  const { ui,page } = setup({buildHome:true, inventory(method,body,headers,url) {
+    if (url.endsWith('/trial')) {
+      assert.equal(body.prompt,'短い例');
+      assert.equal(body.model,model.id);
+      assert.equal(headers[intent.OWNER_SCOPE_HEADER],scope);
+      return {body:{ownerScope:scope,answer:'このMacからの返答'}};
+    }
+    if (method==='POST') {
+      assert.equal(body.consent,NOAH_UNFILTERED_CONSENT);
+      assert.equal(body.digest,model.digest);
+      ready=true;
+      return {status:202,body:{ownerScope:scope,accepted:true}};
+    }
+    return {body:{ownerScope:scope,models:[{...model,consented:ready,prepared:ready,state:ready?'ready':'absent'}]}};
+  }});
+  await page.flush();
+  await page.change(page.find('textarea')[0],'相談の下書き');
+  await page.click('このMac・MCPの設定');
+  await page.click('Huihui');
+  assert.ok(NOAH_UNFILTERED_NOTICE.every(line=>page.text().includes(line)));
+  assert.ok(page.find('button','ダウンロードして準備')[0].props.disabled);
+  assert.ok(ui.calls.every(call=>call.method==='GET'));
+  page.find('input').find(node=>node.props.type==='checkbox').props.onChange({target:{checked:true}});
+  await page.flush();
+  await page.click('ダウンロードして準備');
+  await page.flush();
+  await page.change(page.find('textarea').find(n=>n.props['aria-label']==='試す文章'),'短い例');
+  await page.click('このMacで試す');
+  assert.match(page.text(),/このMacからの返答/);
+  assert.ok(ui.calls.filter(c=>c.method==='POST').every(c=>c.url.startsWith('/__noah/models')));
+  await page.click('Huihui');
+  assert.match(page.text(),/ビルド用LLM · Huihui/);
+  assert.equal(page.find('textarea').find(n=>n.props.id==='eve-question').props.value,'相談の下書き');
+});
+
+void test('timeline returns to the saved design, with only the selected model sent on explicit Build', async () => {
+  const { ui, page, storage } = setup({ buildHome: true });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '会議の担当者を決める');
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  await page.change(page.find('textarea')[0], '未送信のメモ');
+  await page.click('モデルを繋ぐ');
+  await page.flush();
+  const url = new URL(ui.visits.at(-1), 'https://noah.test');
+  assert.equal(url.pathname, '/noah');
+  assert.equal(url.searchParams.get('q'), 'LLM');
+  assert.equal(url.hash, '#timeline');
+  const token = url.searchParams.get('evePick');
+  const key = 'noah.eve.timeline-model';
+  assert.ok(token);
+  assert.ok(!ui.storage.get(key).includes('未送信'));
+  const saved = [...storage.values()];
+  assert.equal(JSON.parse(ui.storage.get(key)).design, saved[0].messages.at(-1).id);
+  const timeline = screen({ storage: Object.fromEntries(ui.storage), fetch: () => ({ body: { ownerScope: scope, connections: [] } }) });
+  const list = timeline.mount('components/noah-timeline-models.tsx', { token, items: [] });
+  await list.flush();
+  await list.click('GPT-OSS 120B');
+  const back = new URL(timeline.visits.at(-1), 'https://noah.test');
+  assert.equal(back.pathname, '/noah/engineering');
+  const restored = setup({ saved, search: back.search, session: Object.fromEntries(timeline.storage), buildHome: true });
+  await restored.page.flush();
+  assert.equal(restored.page.find('textarea')[0].props.value, '未送信のメモ');
+  assert.equal(restored.ui.storage.has(key), false);
+  assert.ok(restored.ui.calls.every(call => call.method === 'GET'));
+  await restored.page.click('この設計で自分用Agentを作る');
+  assert.equal(restored.ui.calls.find(call => call.url === '/api/noah/personal-agents').body.buildModel, '@cf/openai/gpt-oss-120b');
+});
+
+void test('timeline selection rejects another owner before inspecting MCP tools', async () => {
+  const saved = [local.newEveChat(scope)];
+  const visit = { token: 'test', owner: 'other', chat: saved[0].id, expires: Date.now()+60000, available: [], selection: { connectionId: 'one' } };
+  const { page, ui } = setup({ saved, search: '?eveChat='+visit.chat+'&eveSelection=test', session: { 'noah.eve.timeline-model': JSON.stringify(visit) } });
+  await page.flush();
+  assert.match(page.text(), /選んだモデルを確認できません/);
+  assert.ok(!ui.calls.some(call => call.url.includes('/connect')));
 });

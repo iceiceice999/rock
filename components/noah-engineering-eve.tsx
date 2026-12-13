@@ -2,13 +2,15 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
-import { eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
+import { LocalModelTrial } from './noah-local-model-trial';
+import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/lib/noah-model-catalog.mjs';
+import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { eveChatContext, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveLocalStore, newEveChat, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
@@ -16,62 +18,145 @@ import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { noahNeedRemember } from '@/lib/noah-need-store';
 import { useNoahLocale } from './noah-locale';
+import { McpPicker, type Directory } from './noah-mcp-picker';
+import { McpBuildReview } from './noah-mcp-build';
+import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
 import wish from './noah-wish.module.css';
 import styles from './noah-engineering-eve.module.css';
 
+const eventTime = () => Date.now();
 const designTextLimit = 3000;
 const buildModelNames: Record<EveBuildModel, string> = {
   '@cf/openai/gpt-oss-20b': 'GPT-OSS 20B',
   '@cf/openai/gpt-oss-120b': 'GPT-OSS 120B',
   'qwen2.5:1.5b': 'Qwen 2.5 1.5B',
   'qwen3:4b': 'Qwen 3 4B',
+  [eveManualModel]: 'Huihui Qwen3 4B · 無検閲',
 };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-function BuildModelPicker({ id, selected, localModels, cloudReady, disabled, onChange }: {
-  id: string; selected?: EveBuildModel; localModels: EveLocalBuildModel[]; cloudReady: boolean; disabled: boolean;
-  onChange: (model?: EveBuildModel) => void;
+type DeviceModel = {
+  id: EveLocalBuildModel; digest: string; bytes: number; license: string;
+  sourceAvailable: boolean; prepared: boolean; state: string; unfiltered?: boolean; consented?: boolean; message?: string;
+};
+const usable = (model: DeviceModel) => model.prepared && model.state === 'ready' && (model.id !== eveManualModel || model.consented === true);
+const working = (model: DeviceModel) => ['preparing', 'removing'].includes(model.state);
+
+type Choice = EveBuildModel | McpChoice;
+const choiceLabel = (value: Choice) => typeof value === 'string' ? buildModelNames[value] : value.host + ' · ' + value.tool.name;
+
+function BuildModelPicker({ openTimeline, id, selected, directory, device, cloudReady, disabled, onChange, compact = false }: {
+  openTimeline: () => void; id: string; selected?: Choice; directory: Directory; device: {
+    models: DeviceModel[]; pending: boolean; error: string; refresh: () => void; prepare: (model: DeviceModel) => void;
+  }; cloudReady: boolean; disabled: boolean;
+  onChange: (model?: Choice) => void; compact?: boolean;
 }) {
   const { t } = useNoahLocale();
-  const panel = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const [connect, setConnect] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [confirm, setConfirm] = useState<DeviceModel>();
+  const back = useRef<HTMLButtonElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  function switchView(next: boolean) {
+    setConfirm(undefined); setAgreed(false);
+    setConnect(next);
+    if (next) device.refresh();
+    requestAnimationFrame(() => (next ? back : add).current?.focus());
+  }
   const menuId = 'eve-build-model-' + id;
   const automatic = t('自動選択（おすすめ）');
-  function choose(model?: EveBuildModel) {
+  function choose(model?: Choice) {
+    setConnect(false);
+    if (typeof model === 'object') directory.remember(model);
     onChange(model);
-    panel.current?.hidePopover();
-    trigger.current?.focus();
+    document.getElementById?.(menuId)?.hidePopover();
+    document.getElementById?.(menuId + '-trigger')?.focus();
   }
   function option(model: EveBuildModel | undefined, available: boolean, detail?: string) {
     return <button key={model ?? 'automatic'} type="button" className={styles.modelOption}
       aria-pressed={selected === model} disabled={disabled || !available} onClick={() => choose(model)}>
-      <span>{model ? buildModelNames[model] : automatic}{detail && <small>{detail}</small>}</span>
+      <span>{model ? choiceLabel(model) : automatic}{detail && <small>{detail}</small>}</span>
       {selected === model && <Check size={17} aria-hidden="true" />}
     </button>;
   }
-  return <div className={styles.buildModel}>
-    <span id={menuId + '-label'}>{t('ビルド用LLM')}</span>
-    <button ref={trigger} type="button" id={menuId + '-trigger'} className={styles.modelTrigger}
+  function localOption(id: EveLocalBuildModel) {
+    const model = device.models.find(item => item.id === id);
+    const manual = id === eveManualModel;
+    if (manual && connect && (!model || usable(model))) return <div key={id}>
+      {option(id, !!model, model ? t('準備完了 · ビルドに使う') : t('約2.33 GiB · Mac版のNoahが必要です'))}
+      {model && <LocalModelTrial key={directory.owner} owner={directory.owner} digest={model.digest} />}
+    </div>;
+    if (model && usable(model)) return option(id, true, manual ? t('手動選択のみ') : connect ? t('準備完了') : undefined);
+    if (!connect) return null;
+    if (!model) return option(id, false, t('Mac版のNoahが必要です'));
+    if (working(model)) return <div key={id}>
+      {option(id, false, model.state === 'preparing' ? t('準備中…') : t('削除中…'))}</div>;
+    const size = (model.bytes / 1024 ** 3).toFixed(2) + ' GiB';
+    const expanded = confirm?.id === id && confirm.digest === model.digest;
+    return <div key={id}>
+      <button type="button" className={styles.modelOption} disabled={disabled || device.pending}
+        aria-expanded={expanded} onClick={() => { setAgreed(false); setConfirm(expanded ? undefined : model); }}>
+        <span>{buildModelNames[id]}<small>{model.sourceAvailable ? t('このMacに取得済み') : size} · {model.license}</small></span>
+        <ChevronDown size={17} aria-hidden="true" />
+      </button>
+      {expanded && <div className={styles.modelConfirm}>
+        <small>{model.sourceAvailable ? t('このMacにあるモデルを使います。') : t('このMacにモデルをダウンロードします。') + ' ' + size}</small>
+        {model.state === 'failed' && <small role="alert">{model.message || t('準備できませんでした。')}</small>}
+        {manual && !model.consented && <>
+          <ul>{NOAH_UNFILTERED_NOTICE.map(line => <li key={line}>{t(line)}</li>)}</ul>
+          <label><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} /> {t('注意を読み、同意します')}</label>
+        </>}
+        <button type="button" disabled={disabled || device.pending || (manual && !model.consented && !agreed)} onClick={() => device.prepare(model)}>
+          {model.sourceAvailable ? t('このMacで準備する') : t('ダウンロードして準備')}
+        </button>
+      </div>}
+    </div>;
+  }
+  return <div className={compact ? styles.composerModel : styles.buildModel}>
+    <span className={compact ? styles.srOnly : undefined} id={menuId + '-label'}>{t('ビルド用LLM')}</span>
+    <button type="button" id={menuId + '-trigger'} className={styles.modelTrigger}
       aria-labelledby={menuId + '-label ' + menuId + '-choice'} popoverTarget={menuId} disabled={disabled}>
-      <span id={menuId + '-choice'}>{selected ? buildModelNames[selected] : automatic}</span>
-      <ChevronDown size={17} aria-hidden="true" />
+      {compact && <Plus size={20} aria-hidden="true" />}
+      <span className={compact ? styles.srOnly : undefined} id={menuId + '-choice'}>{selected ? choiceLabel(selected) : automatic}</span>
+      {!compact && <ChevronDown size={17} aria-hidden="true" />}
     </button>
-    <div ref={panel} id={menuId} popover="auto" className={styles.modelPanel}>
-      {option(undefined, true, t('例題に通った最小のモデルを使う'))}
+    <div id={menuId} popover="auto" className={styles.modelPanel}
+      onBeforeToggle={event => { if (event.newState === 'open') void directory.load(directory.owner).catch(() => {});
+        if (event.newState === 'closed') { setConnect(false); setConfirm(undefined); setAgreed(false); } }}>
+      {connect ? <button type="button" ref={back} className={styles.modelBack} onClick={() => switchView(false)}>
+        <ArrowLeft size={18} aria-hidden="true" />{t('モデル選択に戻る')}
+      </button> : option(undefined, true, t('例題に通った最小のモデルを使う'))}
+      {!connect && directory.recent && typeof selected !== 'object' &&
+        <button type="button" className={styles.modelOption} disabled={disabled} onClick={() => choose(directory.recent)}>
+          <span>{choiceLabel(directory.recent)}<small>{t('最近使ったMCP')}</small></span>
+        </button>}
+      {connect && <section className={styles.modelGroup}>
+        <div className={styles.modelProvider}>{t('このMac限定')} <small>{t('手動選択のみ')}</small></div>
+        {localOption(eveManualModel)}
+      </section>}
+      {connect && <McpPicker key={directory.owner} directory={directory} choose={choose} />}
+      {!connect && typeof selected === 'object' && <button type="button" className={styles.modelOption} aria-pressed="true" onClick={() => switchView(true)}>
+        <span>{choiceLabel(selected)}<small>MCP</small></span><Check size={17} /></button>}
       <section className={styles.modelGroup} aria-labelledby={menuId + '-cloud'}>
         <div className={styles.modelProvider} id={menuId + '-cloud'}>OpenAI <small>Cloudflare Workers AI</small></div>
-        {eveCloudBuildModels.map(model => option(model, cloudReady, cloudReady ? undefined : t('現在は利用できません')))}
+        {eveCloudBuildModels.map(model => option(model, cloudReady, cloudReady ? (connect ? t('設定なしで使えます') : undefined) : t('現在は利用できません')))}
       </section>
-      <section className={styles.modelGroup} aria-labelledby={menuId + '-mac'}>
-        <div className={styles.modelProvider} id={menuId + '-mac'}>Qwen <small>{t('このMac')} · Ollama</small></div>
-        {eveLocalBuildModels.map(model => option(model, localModels.includes(model), localModels.includes(model) ? undefined : t('このMacで準備が必要')))}
-      </section>
-      <a className={styles.modelConnect} href="/noah/models" target="_blank" rel="noopener"
-        onClick={() => panel.current?.hidePopover()}>
-        <Plus size={18} aria-hidden="true" />{t('モデルをつなぐ')}
-      </a>
+      {(connect || device.models.some(usable)) && <section className={styles.modelGroup} aria-labelledby={menuId + '-mac'}>
+        <div className={styles.modelProvider} id={menuId + '-mac'}>Qwen <small>Ollama</small></div>
+        {eveLocalBuildModels.filter(id => !connect || id !== eveManualModel).map(localOption)}
+        {connect && <output className={styles.modelHint}>
+          {device.error || (device.models.some(working) ? t('準備が終わるとここで選べます。') : t('このMacで利用するモデルです。'))}
+          {device.error && <button type="button" onClick={device.refresh}>{t('状態を再確認')}</button>}
+        </output>}
+      </section>}
+      {!connect && <button ref={add} type="button" className={styles.modelConnect} disabled={disabled} onClick={openTimeline}>
+        <Plus size={18} aria-hidden="true" />{t('モデルを繋ぐ')}
+      </button>}
+      {!connect && <button type="button" className={styles.modelBack} onClick={() => switchView(true)}>
+        {t('このMac・MCPの設定')}
+      </button>}
     </div>
   </div>;
 }
@@ -95,35 +180,80 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const stopVoice = useRef<(() => void) | null>(null);
   const voiceGeneration = useRef(0);
   const question = useRef<HTMLTextAreaElement>(null);
-  const [buildModels, setBuildModels] = useState<Record<string, EveBuildModel | undefined>>({});
-  const [localInventory, setLocalInventory] = useState<{ owner: string; models: EveLocalBuildModel[] }>();
+  const [buildModels, setBuildModels] = useState<Record<string, Choice | undefined>>({});
+  const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
+  const conversationModel = chat ? conversationModels[chat.id] : undefined;
+  const modelForDesign = (id: string) => Object.hasOwn(buildModels, id) ? buildModels[id] : conversationModel;
+  const [localInventory, setLocalInventory] = useState<{ owner: string; models: DeviceModel[] }>();
+  const [revision, refresh] = useState(0);
+  const [deviceError, setDeviceError] = useState('');
+  const [preparing, setPreparing] = useState(false);
   const ownerScope = chat?.owner;
-  const localModels = localInventory?.owner === ownerScope ? localInventory?.models ?? [] : [];
+  const [loadDirectory] = useState(() => modelDirectory());
+  const [recent, remember] = useState<McpChoice>();
+  const directory = { owner: ownerScope ?? '', load: loadDirectory, remember,
+    recent: recent?.owner === ownerScope ? recent : undefined };
+  const device = {
+    models: localInventory?.owner === ownerScope ? localInventory?.models ?? [] : [],
+    pending: preparing, error: deviceError === 'offline' ? t('このMacのモデル管理に接続できません。') : deviceError,
+    refresh: () => { setDeviceError(''); refresh(n => n + 1); },
+    async prepare(model: DeviceModel) {
+      if (!ownerScope || !isDeviceHost() || preparing || !device.models.includes(model) || working(model)) return;
+      setPreparing(true);
+      setDeviceError('');
+      try {
+        const response = await fetch('/__noah/models', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
+          body: JSON.stringify({ action: 'prepare', model: model.id, digest: model.digest, accepted: true, ...(model.id === eveManualModel ? { consent: NOAH_UNFILTERED_CONSENT } : {}) }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok || (await response.json() as { ownerScope?: string }).ownerScope !== ownerScope) throw Error();
+      } catch {
+        setDeviceError(t('準備の受付を確認できません。状態を再確認してください。'));
+      } finally {
+        setPreparing(false);
+        refresh(n => n + 1);
+      }
+    },
+  };
   useEffect(() => {
     if (!ownerScope || !isDeviceHost()) return;
     let controller: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     function refreshModels() {
+      clearTimeout(timer);
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      void fetch('/__noah/models', { cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]) }).then(async response => {
-        if (!response.ok) throw Error('Model list unavailable');
-        const data = await response.json() as { ownerScope?: string; models?: { id: string; prepared: boolean; state: string }[] };
+      void fetch('/__noah/models?view=picker', { cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]) }).then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json() as { ownerScope?: string; models?: DeviceModel[] };
         if (request.signal.aborted) return;
-        if (typeof data.ownerScope !== 'string' || data.ownerScope !== ownerScope || !Array.isArray(data.models)) { setLocalInventory(undefined); return; }
-        setLocalInventory({ owner: data.ownerScope, models: eveLocalBuildModels.filter(id => data.models?.some(model => model.id === id && model.prepared && model.state === 'ready')) });
-      }).catch(() => { if (!request.signal.aborted) setLocalInventory(undefined); });
+        if (!data.ownerScope || data.ownerScope !== ownerScope || !Array.isArray(data.models)) throw Error();
+        const models = data.models.filter(model => isEveLocalBuildModel(model.id) &&
+          (model.id === eveManualModel ? model.unfiltered === true && model.digest === noahModel(eveManualModel)?.digest : !model.unfiltered) &&
+          /^[a-f0-9]{64}$/.test(model.digest) && Number.isSafeInteger(model.bytes) && model.bytes > 0);
+        setLocalInventory({ owner: data.ownerScope, models });
+        setDeviceError(previous => previous === 'offline' ? '' : previous);
+        if (models.some(working)) timer = setTimeout(refreshModels, 2000);
+      }).catch(() => {
+        if (request.signal.aborted) return;
+        setLocalInventory(undefined);
+        setDeviceError('offline');
+      });
     }
     refreshModels();
     window.addEventListener('focus', refreshModels);
     return () => {
+      clearTimeout(timer);
       controller?.abort();
       window.removeEventListener('focus', refreshModels);
     };
-  }, [ownerScope]);
+  }, [ownerScope, revision]);
 
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
+  const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
   const editedWhileOpening = useRef(false);
   const current = useRef<EveLocalChat | null>(null), sending = useRef(false);
   const store = useRef<ReturnType<typeof eveLocalStore> | null>(null);
@@ -133,6 +263,28 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const revisions = useRef(new Map<string, number>());
   const pending = useRef<{ id: string; messages: ReturnType<typeof eveChatContext> } | null>(null);
   const mounted = useRef(true);
+  function applyChoice(chatId: string, design: string | undefined, choice: Choice) {
+    if (current.current?.id !== chatId) return;
+    if (typeof choice === 'object') remember(choice);
+    if (design) setBuildModels(old => ({ ...old, [design]: choice }));
+    else setConversationModels(old => ({ ...old, [chatId]: choice }));
+    setPendingTools(undefined);
+  }
+  async function openTimeline(design?: string) {
+    const active = current.current;
+    if (!active || busy || storageError) return;
+    setBusy(true);
+    try {
+      if (!await persist({ ...active, draft }) || current.current?.id !== active.id || !mounted.current) return;
+      const token = crypto.randomUUID();
+      const available = [...(ready ? eveCloudBuildModels : []), ...device.models.filter(usable).map(m => m.id)]
+        .map(id => ({ id, label: buildModelNames[id] }));
+      window.sessionStorage.setItem(timelineVisitKey, JSON.stringify({ token, owner: active.owner, chat: active.id,
+        design, available, expires: eventTime() + 30 * 60 * 1000 }));
+      window.location.assign('/noah?q=LLM&evePick=' + token + '#timeline');
+    } catch { setError(t('モデル選択を開けません。ブラウザーの保存設定を確認してください。')); }
+    finally { setBusy(false); }
+  }
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
@@ -168,13 +320,48 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         try { window.sessionStorage.removeItem(NOAH_WISH_EVE_KEY); } catch { /* 次に開いた時にも入るだけ。 */ }
       }
       const canonical = new URL(window.location.href);
+      const token = canonical.searchParams.get('eveSelection');
+      canonical.searchParams.delete('eveSelection');
       canonical.searchParams.delete('eveStart');
       noahReplaceUrl(eveChatHref(canonical.href, initial.id));
       setReady(status.available === true);
       if (!status.available) setError('Eveのクラウドは準備中です。');
+      if (!token) return;
+      setBusy(true);
+      try {
+        const visit = timelineVisit(token, window.sessionStorage);
+        if (!found || !visit?.selection || visit.owner !== status.ownerScope || visit.chat !== found.id ||
+            (visit.design && !found.messages.some(m => m.id === visit.design && m.plan))) throw Error();
+        window.sessionStorage.removeItem(timelineVisitKey);
+        const { selection, design } = visit;
+        if ('model' in selection) {
+          const model = selection.model;
+          if (!visit.available.some(row => row.id === model)) throw Error();
+          if (isEveCloudBuildModel(model) ? !status.available : !isEveLocalBuildModel(model) || !isDeviceHost()) throw Error();
+          if (isEveCloudBuildModel(model) || isEveLocalBuildModel(model)) applyChoice(found.id, design, model);
+          return;
+        }
+        const owner = found.owner;
+        const list = await loadDirectory(owner, undefined, true);
+        const connection = list.connections?.find(c => c.id === selection.connectionId && c.state === 'connected');
+        if (!connection || controller.signal.aborted) throw Error();
+        const data = await loadDirectory(owner, connection);
+        if (controller.signal.aborted || current.current?.id !== found.id) return;
+        const tools = data.tools!.flatMap(tool => {
+          const field = generationField(tool);
+          return field ? [{ owner, connection, host: data.host!, tool, field }] : [];
+        });
+        if (tools.length === 1) applyChoice(found.id, design, tools[0]);
+        else setPendingTools({ chat: found.id, design, tools });
+      } catch {
+        if (!controller.signal.aborted) {
+          setPendingTools({ chat: initial.id, tools: [] });
+          setError('選んだモデルを確認できません。モデルを選び直してください。');
+        }
+      } finally { if (!controller.signal.aborted) setBusy(false); }
     })().catch(() => { if (!controller.signal.aborted) setError('Eveに接続できません。接続を確認して画面を読み直してください。'); });
     return () => { mounted.current = false; controller.abort(); };
-  }, [starter]);
+  }, [starter, loadDirectory]);
   const resumedDesign = useRef('');
   useEffect(() => {
     const hash = window.location.hash;
@@ -213,7 +400,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const starting = current.current;
     try {
       if (!confirmed) {
-        void noahNeedRemember({ source: 'eve-talk', text: draft.trim(), at: Date.now() });
+        void noahNeedRemember({ source: 'eve-talk', text: draft.trim(), at: eventTime() });
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draft.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draft.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
@@ -257,7 +444,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const openChatId = chat?.id ?? null;
   useEffect(() => {
     const target = eveChatToOpen(urlChat, openChatId);
-    if (target && openChatId && !busy) void choose(target, 'none');
+    if (!target || !openChatId || busy) return;
+    let active = true;
+    void Promise.resolve().then(() => { if (active) void choose(target, 'none'); });
+    return () => { active = false; };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- choose reads the latest refs; only the URL, the open chat and the reply state decide a switch.
   }, [urlChat, openChatId, busy]);
   useEffect(() => {
@@ -319,19 +509,21 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!plan) throw Error(result.reply || 'Agentの入力、成果、手順、合格条件を追記してもう一度お試しください。');
     return plan;
   }
-  async function createPersonalAgent(designId: string, plan: EveChatPlan) {
+  async function createPersonalAgent(designId: string, plan: EveChatPlan, mcpAskId?: string) {
     const owner = current.current?.owner;
     if (!owner || sending.current) return;
     sending.current = true; setBusy(true); setBuildingId(designId); setError('');
     try {
       const headers = { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner };
-      const buildModel = buildModels[designId];
-      const id = await evePersonalBuildId(designId, buildModel);
+      const choice = modelForDesign(designId);
+      if (typeof choice === 'object' && (choice.owner !== owner || !mcpAskId)) throw Error('MCPの結果を確認してください。');
+      const buildModel = typeof choice === 'string' ? choice : undefined;
+      const id = await evePersonalBuildId(designId, mcpAskId ? `mcp:${mcpAskId}` : buildModel);
       const localModel = isEveLocalBuildModel(buildModel) ? buildModel : undefined;
       const local = isDeviceHost();
       if (localModel && !local) throw Error('指定した端末モデルを使うには、このMacのNoahを開いてください。');
       let deviceBuild;
-      if (local && !isEveCloudBuildModel(buildModel)) {
+      if (!mcpAskId && local && !isEveCloudBuildModel(buildModel)) {
         const saved = await fetch('/api/noah/personal-agents?' + new URLSearchParams({ id }), {
           cache: 'no-store', signal: AbortSignal.timeout(15000),
         });
@@ -357,7 +549,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (localModel && !deviceBuild) throw Error('指定した端末モデルでビルドできませんでした。');
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
-        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel }), signal: AbortSignal.timeout(65000),
+        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId }), signal: AbortSignal.timeout(65000),
       });
       const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
       if (!response.ok) throw Error(result.error || '自分用Agentを保存できませんでした。');
@@ -406,6 +598,35 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       setVoiceNotice(error instanceof Error ? error.message : '');
       question.current?.focus();
     }
+  }
+  function toolOptions(design?: string) {
+    if (!pendingTools || pendingTools.chat !== chat?.id || pendingTools.design !== design) return null;
+    return <section className={styles.timelineModels}>
+      <strong>{t(pendingTools.tools.length ? '文章生成ツールを選択' : '利用できる文章生成ツールがありません。')}</strong>
+      <div>{pendingTools.tools.map(choice => <button key={choice.tool.sha256} type="button"
+        onClick={() => applyChoice(pendingTools.chat, design, choice)}>{choiceLabel(choice)}</button>)}
+        <button type="button" onClick={() => void openTimeline(design)}>{t('別のモデルを探す')}</button>
+        <button type="button" onClick={() => setPendingTools(undefined)}>{t('自動選択に戻す')}</button>
+      </div>
+    </section>;
+  }
+  function buildAction(designId: string, plan: EveChatPlan) {
+    if (pendingTools?.chat === chat?.id && pendingTools && (!pendingTools.design || pendingTools.design === designId)) return toolOptions(designId);
+    const choice = modelForDesign(designId);
+    if (typeof choice === 'object') return choice.owner === ownerScope && <McpBuildReview
+      key={JSON.stringify([designId, choice.connection.id, choice.tool.sha256])} choice={choice} plan={plan}
+      onChanged={() => {
+        remember(undefined);
+        setBuildModels(current => ({ ...current, [designId]: undefined }));
+        void loadDirectory(choice.owner, choice.connection, true).catch(() => {});
+        setError(t('ツールの定義が変わりました。「モデルを繋ぐ」から選び直してください。'));
+      }}
+      disabled={busy || !!storageError} save={askId => void createPersonalAgent(designId, plan, askId)} />;
+    return <>
+      {choice === eveManualModel && <p className={styles.note}>{t('手順をこのMacで生成し、設計案と手順をNoahに保存します。相談と完成後の実行はクラウドを使います。')}</p>}
+      <button type="button" className={styles.primary} disabled={busy || !!storageError}
+        onClick={() => void createPersonalAgent(designId, plan)}>{t('この設計で自分用Agentを作る')}</button>
+    </>;
   }
   const toolbar = <div className={styles.toolbar}>
       <span className={styles.eve}>Eve</span>
@@ -463,10 +684,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             {step.agentId ? <a href={eveCandidateHref(step.agentId)}>{message.candidates?.find(item => item.id === step.agentId)?.name ?? t('候補のAgentを確認')}</a> : <span>{t('新しく開発する部分')}</span>}
           </li>)}</ol>
           <p className={styles.note}>{t('設計案です。Agent同士の接続や動作は、まだ確認していません。')}</p>
-          <BuildModelPicker id={message.id} selected={buildModels[message.id]} localModels={localModels} cloudReady={ready}
-            disabled={busy || !!storageError} onChange={model => setBuildModels(current => ({ ...current, [message.id]: model }))} />
-          <button type="button" className={styles.primary} disabled={busy || !!storageError}
-            onClick={() => void createPersonalAgent(message.id, message.plan!)}>{t('この設計で自分用Agentを作る')}</button>
+          <BuildModelPicker openTimeline={() => void openTimeline(message.id)} id={message.id} selected={modelForDesign(message.id)} directory={directory} device={device} cloudReady={ready}
+            disabled={busy || !!storageError} onChange={model => { setPendingTools(undefined); setBuildModels(current => ({ ...current, [message.id]: model })); }} />
+          {buildAction(message.id, message.plan)}
           {buildingId === message.id && <output className={styles.note}>{t('EveがAgentをビルド中…')}</output>}
           <EveParticipantRun key={message.participantRequestId ?? message.id} plan={message.plan} candidates={message.candidates ?? []} owner={chat.owner} requestId={message.participantRequestId ?? message.id}
             onNewRun={() => {
@@ -483,10 +703,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {busy && <output className={styles.note}>{t('Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {toolOptions()}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
     <form className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
       <label className={buildLanding ? styles.srOnly : undefined} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
+        {buildLanding && chat && <BuildModelPicker openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
+          directory={directory} device={device} cloudReady={ready} disabled={busy || !!storageError} compact
+          onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
         <textarea ref={question} id="eve-question" rows={buildLanding ? 1 : 3} maxLength={3000} value={draft} disabled={busy || (buildLanding && voiceState !== 'idle')}
           onKeyDown={event => {
             if (!buildLanding || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -500,6 +724,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || voiceState !== 'idle' || !!storageError}><ArrowRight size={20} aria-hidden="true" /></button>
         </>}
       </div>
+      {buildLanding && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {buildLanding && voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
       {!buildLanding && <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>}
       {buildLanding && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>

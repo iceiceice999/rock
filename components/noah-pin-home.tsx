@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import NoahTimelineModels from "./noah-timeline-models";
 import { useSearchParams } from 'next/navigation';
 import type { NoahFirstJob } from '@/lib/noah-first-jobs';
 import { useNoahLocale } from './noah-locale';
@@ -385,6 +386,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const showHowto = showFirstJobs && !searchQuery && !source && !topic && howto.show;
   const lead = showHowto ? <li key="noah-howto" data-noah-howto=""><NoahHowtoCard onClose={howto.dismiss} /></li> : undefined;
   return <><span id="timeline" /><span id="first-jobs" tabIndex={-1} />
+  {searchQuery.toLowerCase() === "llm" && params.get("evePick") && <NoahTimelineModels key={params.get("evePick")} token={params.get("evePick")!} items={items} />}
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && packages}
