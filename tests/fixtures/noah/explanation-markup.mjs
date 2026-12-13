@@ -24,7 +24,8 @@ export const NOAH_EXPLANATION_FIXTURES = {
   key: { name: '鍵付きの CSV 検査', summary: '認証が必要なツールで、整えた CSV を検査します。', tools: [check], signedIn: true, secrets: ['API_KEY'] },
 };
 
-export async function renderNoahExplanationFixture(sample, { locale = 'ja', noLabels = false, explanation } = {}) {
+// view: 'market' で、掲載中の Agent を作業票 276 の並び（市場のページ）で描く（作業票 297 から、既定は一番上の箱の並び）。
+export async function renderNoahExplanationFixture(sample, { locale = 'ja', noLabels = false, explanation, view } = {}) {
   const { name, summary, tools, signedIn, secrets } = NOAH_EXPLANATION_FIXTURES[sample];
   const req = { surface: 'none', places: ['provider'], services: [], secrets, model: { use: 'none' } };
   const state = noahLaunchPlanState({ signedIn, connectSha256: 'a'.repeat(64), level: 1, consentedSha256: null });
@@ -76,7 +77,7 @@ export async function renderNoahExplanationFixture(sample, { locale = 'ja', noLa
     return exports;
   }
   const { default: page } = load(resolve(root, 'app/noah/ready/agent/page.tsx'));
-  const markup = await page({ searchParams: Promise.resolve({ id }) });
+  const markup = await page({ searchParams: Promise.resolve({ id, ...(view ? { view } : {}) }) });
   return renderToStaticMarkup(markup);
 }
 

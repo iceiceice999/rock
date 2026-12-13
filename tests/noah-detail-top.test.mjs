@@ -1,0 +1,105 @@
+// 掲載中の Agent の詳細の「一番上の箱」と「相場とニュース」の式（lib/noah-detail-top.ts）と、売り買いの段階（lib/noah-market-phase.ts）。
+// 作業票 297（旧 292）。設計: docs/noah/memo-20261214-design.md の 3 章・4.1。
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  NOAH_DETAIL_TOP_DEFAULT, NOAH_DETAIL_TOP_SAMPLES, noahClip, noahDetailComments, noahDetailDemo, noahDetailHolders, noahDetailLine,
+  noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahGlanceNews, noahGlanceOutlook, noahGlanceShown, noahJstMonth, noahSparkPath,
+} from '../lib/noah-detail-top.ts';
+import { NOAH_MARKET_PHASE_ERROR, noahMarketOrderAllowed, noahMarketPhase } from '../lib/noah-market-phase.ts';
+
+const NOW = Date.UTC(2026, 11, 14, 3);
+
+void test('297: the samples are a, b and c; the default is a; unknown values fall back to the default', () => {
+  assert.deepEqual(NOAH_DETAIL_TOP_SAMPLES, ['a', 'b', 'c']);
+  assert.equal(NOAH_DETAIL_TOP_DEFAULT, 'a');
+  for (const value of ['a', 'b', 'c']) assert.equal(noahDetailTopParam(value), value);
+  for (const value of ['', 'd', 'A', null, undefined, ['a'], 1]) assert.equal(noahDetailTopParam(value), null);
+  assert.equal(noahDetailTopSample(null, { demo: null }), 'a');
+  assert.equal(noahDetailView('market'), 'market');
+  for (const value of ['Market', '', undefined, ['market']]) assert.equal(noahDetailView(value), null);
+});
+
+void test('297: sample b falls back to a when the Agent has no example, starter or pin; the material order is example, starter, pin', () => {
+  const pin = { give: '写真', get: '動く絵' };
+  const example = { input: '東京駅から次の電車', output: '10:02 発 山手線' };
+  assert.deepEqual(noahDetailDemo({ example, starter: { input: 'x' }, pin }), { give: example.input, get: example.output, source: 'example' });
+  assert.deepEqual(noahDetailDemo({ starter: { input: '家を探して' }, pin }), { give: '家を探して', get: '動く絵', source: 'starter' });
+  assert.deepEqual(noahDetailDemo({ starter: { input: '家を探して' }, summary: 'Finds homes.' }), { give: '家を探して', get: 'Finds homes.', source: 'starter' });
+  assert.deepEqual(noahDetailDemo({ pin }), { give: '写真', get: '動く絵', source: 'pin' });
+  assert.equal(noahDetailDemo({ summary: 'Only a summary.' }), null);
+  assert.equal(noahDetailTopSample('b', { demo: null }), 'a');
+  assert.equal(noahDetailTopSample('b', { demo: noahDetailDemo({ pin }) }), 'b');
+  assert.equal(noahDetailTopSample('c', { demo: null }), 'c');
+});
+
+void test('297: counts are never invented: holders come from the Pass, else users, and hide under 1; comments come from the feedback summary', () => {
+  assert.equal(noahDetailHolders({ pass: { holders: 12 }, users: 40 }), 12);
+  assert.equal(noahDetailHolders({ pass: null, users: 3 }), 3);
+  assert.equal(noahDetailHolders({ pass: { holders: 0 }, users: 40 }), null);
+  assert.equal(noahDetailHolders({ users: 0 }), null);
+  assert.equal(noahDetailHolders({}), null);
+  assert.equal(noahDetailHolders({ users: 1.5 }), null);
+  assert.equal(noahDetailComments({ comments: 7 }), 7);
+  assert.equal(noahDetailComments({ comments: 0 }), 0);
+  assert.equal(noahDetailComments(null), null);
+  assert.equal(noahDetailComments({ comments: -1 }), null);
+});
+
+void test('297: the one sentence of sample a is the pin exchange, else the first 60 characters of the description', () => {
+  assert.deepEqual(noahDetailLine({ pin: { give: 'A', get: 'B' }, summary: 'x' }), { give: 'A', get: 'B' });
+  const long = 'あ'.repeat(80);
+  assert.deepEqual(noahDetailLine({ summary: long }), { text: `${'あ'.repeat(60)}…` });
+  assert.deepEqual(noahDetailLine({ summary: '短い説明。' }), { text: '短い説明。' });
+  assert.equal(noahDetailLine({ summary: '  ' }), null);
+  assert.equal(noahClip('a  b\nc', 10), 'a b c');
+});
+
+void test('297: the box of sample c lists at most three distinct uses', () => {
+  assert.deepEqual(noahDetailUses(['検索', null, '検索', ' 予約 ', '', '取消', '変更']), ['検索', '予約', '取消']);
+  assert.deepEqual(noahDetailUses([]), []);
+});
+
+void test('297: the glance shows the outlook of the default month and says 今月 only for the current Japan month', () => {
+  const market = (month, extra = {}) => ({ month, closesAt: NOW + 1e9, resolvesAt: NOW + 2e9, outcome: null, open: true, yes: 0, no: 0, revision: 0, heldYes: 0, heldNo: 0, threshold: 20, ...extra });
+  assert.equal(noahJstMonth(Date.UTC(2026, 11, 31, 16)), '2027-01');
+  const next = noahGlanceOutlook([market('2027-01')], NOW);
+  assert.deepEqual([next.month, next.percent, next.current], ['2027-01', 50, false]);
+  const current = noahGlanceOutlook([market('2026-12', { yes: 30 })], NOW);
+  assert.equal(current.current, true);
+  assert.ok(current.percent > 50);
+  assert.equal(noahGlanceOutlook([], NOW), null);
+});
+
+void test('297: news lines come only from records, newest first, at most three; the version line has no date and comes last', () => {
+  const activity = [
+    { side: 'yes', quantity: 10, costMilli: 5000, placedAt: NOW - 1000 },
+    { side: 'no', quantity: -2, costMilli: -800, placedAt: NOW - 5000 },
+    { side: 'yes', quantity: 0, costMilli: 0, placedAt: NOW },
+  ];
+  const news = noahGlanceNews({ activity, comment: { content: 'とても便利でした。'.repeat(10), createdAt: NOW - 3000 }, version: 3 });
+  assert.deepEqual(news.map((line) => line.kind), ['trade', 'comment', 'trade']);
+  assert.deepEqual(news[0], { kind: 'trade', at: NOW - 1000, buy: true, side: 'yes', units: 10 });
+  assert.equal(news[2].buy, false);
+  assert.equal(Array.from(news[1].text).length, 41);
+  assert.deepEqual(noahGlanceNews({ version: 2 }), [{ kind: 'version', at: null, version: 2 }]);
+  assert.deepEqual(noahGlanceNews({ version: 1 }), []);
+  assert.deepEqual(noahGlanceNews({}), []);
+  assert.equal(noahGlanceShown({ markets: [], news: [] }), false);
+  assert.equal(noahGlanceShown({ markets: [], news: [{ kind: 'version', at: null, version: 2 }] }), true);
+});
+
+void test('297: the sparkline stays inside its box and draws a flat middle line without history', () => {
+  assert.equal(noahSparkPath([], 120, 40), 'M0,20L120,20');
+  const d = noahSparkPath([{ t: 0, p: 0 }, { t: 5, p: 1 }, { t: 10, p: 0.5 }], 120, 40);
+  assert.equal(d, 'M0,38L60,2L120,20');
+});
+
+void test('297: only NOAH_MARKET_PHASE=2 opens phase 2; phase 1 lets holders sell but refuses buys with market-phase', () => {
+  assert.equal(noahMarketPhase('2'), 2);
+  for (const value of [undefined, '', '1', 'on', 'true', 2, ' 3']) assert.equal(noahMarketPhase(value), 1);
+  assert.equal(noahMarketOrderAllowed(1, 5), false);
+  assert.equal(noahMarketOrderAllowed(1, -5), true);
+  assert.equal(noahMarketOrderAllowed(2, 5), true);
+  assert.equal(NOAH_MARKET_PHASE_ERROR, 'market-phase');
+});

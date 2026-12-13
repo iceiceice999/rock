@@ -291,7 +291,10 @@ export function screen(options = {}) {
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
       if (id === '@/components/noah-home-mascots') return load('components/noah-home-mascots.tsx');
       if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
-      if (id === '@/lib/noah-market-view') return marketView;
+      if (id === '@/lib/noah-market-view' || id === './noah-market-view.ts') return marketView;
+      // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
+      if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;

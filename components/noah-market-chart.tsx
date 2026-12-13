@@ -10,9 +10,10 @@ import type { PointMarketPoint } from '@/lib/noah-point-market';
 import styles from './noah-market-detail.module.css';
 
 export type NoahMarketSeries = { id: string; name: string; color: string; points: PointMarketPoint[] };
-const HEIGHT = 240, TOP = 8, BOTTOM = 24, AXIS = 40;
+const CHART_HEIGHT = 240, TOP = 8, BOTTOM = 24, AXIS = 40;
 
-export default function NoahMarketChart({ series, start, end }: { series: NoahMarketSeries[]; start: number; end: number }) {
+/** height: 絵の高さ（px）。市場のページは 240。詳細の「相場とニュース」は 160 まで（作業票 297）。 */
+export default function NoahMarketChart({ series, start, end, height: HEIGHT = CHART_HEIGHT }: { series: NoahMarketSeries[]; start: number; end: number; height?: number }) {
   const { t, locale } = useNoahLocale();
   const clip = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
   const box = useRef<HTMLElement>(null);
@@ -44,8 +45,9 @@ export default function NoahMarketChart({ series, start, end }: { series: NoahMa
   }
 
   // 絵の意味（今の確率）は figure の名前で読む。縦の線と値の札は、カーソルと指の位置で出す見た目の助け。
-  return <figure className={styles.chart} ref={box} aria-label={label}>
-    <svg width={width} height={HEIGHT} aria-hidden="true" focusable="false" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
+  const sized = HEIGHT !== CHART_HEIGHT ? { height: HEIGHT } : undefined;
+  return <figure className={styles.chart} ref={box} aria-label={label} style={sized}>
+    <svg width={width} height={HEIGHT} style={sized} aria-hidden="true" focusable="false" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
       <defs><clipPath id={`${clip}-seen`}><rect x={0} y={0} width={hover ?? plot + 8} height={HEIGHT} /></clipPath></defs>
       {ticks.map((tick) => <g key={tick}>
         <line className={styles.grid} x1={0} x2={plot} y1={y(tick)} y2={y(tick)} />
