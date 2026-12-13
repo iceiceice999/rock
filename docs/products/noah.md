@@ -6,7 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-13 Sites 保存版 397（source `f17ecde6156ba0ab974eb8de265fef87d6521cca`、main `ef13a51bcd5be861ffc32025fe85d13059216873`、tree `d9acdbe57bad03176c07500cd042203e5c698e64`）を作成したが、`file:vendor/braces` の Sites 依存関係検査で公開に失敗。本番は版 396 のまま、`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
+- 2026-12-13 Sites 保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、`file:vendor/braces` の Sites 依存関係検査で公開に失敗。本番は版 396 のまま、`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
 - 2026-12-13 掲載中の Agent の詳細を、予測市場の詳細の並びにした。上から題名・月の札・「はい」の確率のチャート・月の行（「購入 はい」「購入 いいえ」）・ルールと市場コンテキスト・口コミ／トップホルダー／ポジション／アクティビティ・今までの節で、「接続」は画面の下に貼り付く帯。PC は右に売り買いのカード、スマホは下から出る板。売り買いは今までと同じ無料ポイント。公開はまだ（task 276・[PR #323](https://github.com/iceiceice999/rock/pull/323)）。
 - 2026-12-12 Agent詳細に無料ポイントの予測市場を追加。条件を満たした公開Agentで、本人が「はい」「いいえ」を売買し、月間の仕事実績で精算する（[PR #317](https://github.com/iceiceice999/rock/pull/317)）。
 
