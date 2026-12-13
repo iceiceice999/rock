@@ -194,6 +194,14 @@ fieldset.ranges, fieldset.sides { margin: 0; }
   .root .sideButton { flex: 1; width: auto; height: 44px; }
 }
 
+/* 予測の賞の 1 行（作業票 287）。市場の行の下。押すと上位 10 人。 */
+.prize { margin-top: 12px; }
+.root .prizeLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 44px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--market-line); background: none; color: inherit; font: inherit; font-size: 14px; line-height: 20px; text-align: left; cursor: pointer; }
+.root .prizeLine strong { font-weight: 600; }
+.root .prizeLine span { color: var(--market-muted); }
+.root .prizeLine span:last-child { margin-left: auto; }
+.prizeMore { display: grid; gap: 8px; padding: 8px 0 4px; }
+
 /* 見出しを兼ねたタブ（2.7・2.8）。 */
 .section { margin-top: 60px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 16px; }
