@@ -4202,3 +4202,19 @@ export const noahPuzzleProgress = sqliteTable('noah_puzzle_progress', {
   lastDay: text('last_day').notNull(),
   completedAt: integer('completed_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.periodIndex] })]);
+
+// こどもの Ark と年輪（作業票 286）。DDL は drizzle/0083_noah_ark_children.sql。
+export const noahArkChildren = sqliteTable('noah_ark_children', {
+  id: text('id').primaryKey().notNull(),
+  parentOwnerId: text('parent_owner_id'),
+  label: text('label'),
+  birthMonth: text('birth_month'),
+  registeredAt: integer('registered_at').notNull(),
+  state: text('state').notNull(),
+  removedAt: integer('removed_at'),
+}, (t) => [index('noah_ark_children_parent').on(t.parentOwnerId, t.state)]);
+
+export const noahArkRings = sqliteTable('noah_ark_rings', {
+  childId: text('child_id').notNull(),
+  month: text('month').notNull(),
+}, (t) => [primaryKey({ columns: [t.childId, t.month] })]);
