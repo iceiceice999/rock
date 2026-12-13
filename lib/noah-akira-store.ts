@@ -5,6 +5,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
+import { noahPortDayForMonth } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -503,13 +504,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
 
     const id = uuid();
     const at = now();
+    // 月の明細は、寄港日に初めて集める（portDayOnly）。期限は、その寄港日から数える（集める前に期限が過ぎて、1 回の失敗ですぐ止めないため）。
+    const dueFrom = input.cause === 'month' && month && rules.portDayOnly ? Math.max(at, noahPortDayForMonth(month).opensAt) : at;
     const digest = await sha256(JSON.stringify({ realm, ownerId, cause: input.cause, month, lines: lines.map(line => [line.id, line.amount_minor]), offset: plan.offsetMinor, collect: plan.collectMinor }));
     const statements = [
       stmt(
         `INSERT INTO noah_akira_statements (id, realm, owner_id, cause, month, line_count, total_minor, offset_minor, collect_minor,
           state, due_at, attempts, digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 0, ?, ?)`,
         id, realm, ownerId, input.cause, month, lines.length, totalMinor, plan.offsetMinor, plan.collectMinor,
-        at + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
+        dueFrom + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
       ),
       ...chunks(lines.map(line => line.id), AKIRA_LIMITS.idsPerStatement).map(ids => stmt(
         `UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`,

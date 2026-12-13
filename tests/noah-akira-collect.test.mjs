@@ -479,3 +479,20 @@ void test('portDayOnly: a threshold statement is still collected on an ordinary 
   assert.equal((await collect.collectDue()).collected, 1);
   assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
 });
+
+void test('portDayOnly: the month statement is due 14 days after its port day, so one failed charge there does not restrict at once', async (t) => {
+  const { f } = setup(t, { rules: SAMPLE_RULES });
+  const statement = await monthStatement(f);
+  assert.equal(statement.due_at, PORT_DAY_OPENS + f.rules.graceDays * 86_400_000);
+});
+
+void test('portDayOnly: a port day with no run is caught up on the next port day', async (t) => {
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES });
+  const statement = await monthStatement(f);
+  // 2026-12-24〜26 の寄港日に、一度も動かなかった。次の寄港日（2027-01-22）の前日までは集めない。
+  f.advance(Date.UTC(2027, 0, 21) - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 0);
+  f.advance(Date.UTC(2027, 0, 22) - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+});
