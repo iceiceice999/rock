@@ -16,6 +16,7 @@ import { NOAH_POOL_MESSAGES } from './noah-i18n-pool.ts';
 import { NOAH_PUBLIC_LABEL_MESSAGES } from './noah-i18n-public-labels.ts';
 import { NOAH_SCHEDULE_MESSAGES } from './noah-i18n-schedules.ts';
 import { NOAH_STANDING_MESSAGES } from './noah-i18n-standing.ts';
+import { NOAH_TRUST_MESSAGES } from './noah-i18n-trust.ts';
 import { NOAH_OFFLINE_MESSAGES } from './noah-i18n-offline.ts';
 import { NOAH_COMPANION_MESSAGES } from './noah-i18n-companion.ts';
 import { NOAH_CHARACTER_MESSAGES } from './noah-i18n-characters.ts';
@@ -75,6 +76,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_SEARCH_MAKE_MESSAGES,
   ...NOAH_SCHEDULE_MESSAGES,
   ...NOAH_STANDING_MESSAGES,
+  ...NOAH_TRUST_MESSAGES,
   ...NOAH_PUBLIC_LABEL_MESSAGES,
   ...NOAH_COMPUTE_SHARE_MESSAGES,
   ...NOAH_POOL_MESSAGES,

@@ -1,5 +1,6 @@
 'use client';
 import NoahPushSettings from '@/components/noah-push-settings';
+import NoahTrustSettings from '@/components/noah-trust-settings';
 import NoahOAuthSettings from '@/components/noah-oauth-settings';
 import NoahEnvironmentSettings from '@/components/noah-environment';
 import Link from 'next/link';
@@ -42,6 +43,7 @@ export default function NoahPreferences() {
     <NoahMascotMotionSetting />
     <NoahHapticsSetting />
     <NoahAdultSetting />
+    <NoahTrustSettings />
     <NoahPushSettings />
     <NoahOAuthSettings />
     <NoahEnvironmentSettings />

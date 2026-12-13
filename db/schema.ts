@@ -4449,3 +4449,39 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   firstSale: integer('first_sale').notNull(),
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
+
+// 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 298）。DDL は drizzle/0090_noah_trust.sql。値そのものは入れない。
+export const noahTrustSettings = sqliteTable('noah_trust_settings', {
+  ownerId: text('owner_id').notNull(),
+  category: text('category').notNull(),
+  level: text('level').notNull(),
+  capMinor: integer('cap_minor'),
+  revision: integer('revision').notNull().default(1),
+  updatedAt: integer('updated_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.category] })]);
+
+export const noahTrustRequests = sqliteTable('noah_trust_requests', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  category: text('category').notNull(),
+  kind: text('kind').notNull(),
+  state: text('state').notNull(),
+  source: text('source').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  actionKey: text('action_key').notNull(),
+  target: text('target').notNull(),
+  items: text('items').notNull().default('[]'),
+  amountMinor: integer('amount_minor'),
+  currency: text('currency'),
+  decidedVia: text('decided_via'),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  decidedAt: integer('decided_at'),
+  usedAt: integer('used_at'),
+  revision: integer('revision').notNull().default(1),
+}, (t) => [
+  uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
+  index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
+  index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
+  index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
+]);

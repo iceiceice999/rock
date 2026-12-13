@@ -488,6 +488,13 @@
     {
       "idx": 69,
       "version": "6",
+      "when": 4102444800062,
+      "tag": "0090_noah_trust",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
       "when": 4102444800064,
       "tag": "0091_noah_compute_express",
       "breakpoints": true
