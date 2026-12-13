@@ -261,7 +261,11 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         await failRun(agent, runId, 'unknown'); return 'unknown';
       }
     }
-    if (!result) { await failRun(agent, runId, 'unknown'); return 'unknown'; }
+    if (!result) {
+      // 始めた直後は、仕事の記録がまだ無い（受付の途中）。5 分までは待つ。
+      if (now - (agent.runningSince ?? now) < L.missingGraceMs) return 'waiting';
+      await failRun(agent, runId, 'unknown'); return 'unknown';
+    }
     if (['queued', 'running'].includes(result.state)) {
       if (!stuck) return 'waiting';
       await failRun(agent, runId, 'unknown'); return 'unknown';

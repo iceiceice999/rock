@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { standingFixture, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, HOUR, DAY, CONN, DIGEST } from './fixtures/noah/standing.mjs';
 import { createNoahStandingStore } from '../lib/noah-standing-store.ts';
 import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
-import { standingMemoryAad, standingNextUtcMidnight, NOAH_STANDING_LABEL } from '../lib/noah-standing-contract.ts';
+import { standingMemoryAad, standingNextUtcMidnight, NOAH_STANDING_LABEL, NOAH_STANDING_LIMITS } from '../lib/noah-standing-contract.ts';
+
+const MISSING_GRACE = NOAH_STANDING_LIMITS.missingGraceMs;
 
 const reports = (f, where = '1 = 1') => f.rows('noah_standing_messages', `kind = 'report' AND ${where}`);
 const notice = (f, code) => f.count('noah_standing_messages', "kind = 'notice' AND code = ?", code);
@@ -325,7 +327,9 @@ void test('19. uncertain の後、結果が分からない: 出来事は unknown
   await f.engine.tick();
   assert.ok(f.agentRow().running_run_id, '印はそのまま');
   assert.equal(f.rows('noah_standing_events')[0].status, 'claimed');
-  await f.engine.tick(); // 受ける段が仕事を見つけられない
+  // 受ける段が仕事を見つけられない。始めた直後は待ち、5 分（missingGraceMs）たったら unknown。
+  f.advance(MISSING_GRACE);
+  await f.engine.tick();
   assert.equal(f.rows('noah_standing_events')[0].status, 'unknown');
   assert.equal(f.agentRow().running_run_id, null);
   assert.equal(notice(f, 'unknown-run'), 1);
@@ -600,4 +604,46 @@ void test('とても長い返事でも、成果を書ける（知らせの中身
   const shown = (await f.opened()).find((m) => m.kind === 'report');
   assert.equal(shown.title, '長い知らせ');
   assert.ok(shown.body.length > 1000 && '長'.repeat(40_000).startsWith(shown.body));
+});
+
+void test('30. 始めた直後（印はある。poll は null）に受ける役が動いても、実行を捨てない。後から返った成果は書かれる', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: NOW + 10 * DAY });
+  f.rt.outcomes.push({ kind: 'uncertain' }); // 受付の返事がまだ無い（実行器が受け付ける前）
+  await f.message();
+  await f.engine.tick();
+  const runId = f.rt.starts[0].runId;
+  // 別の合図と、画面からの「進めて」が、受付の途中で受ける役を回す。
+  await f.engine.settleRuns({});
+  f.advance(MISSING_GRACE - 1);
+  await f.engine.tick();
+  assert.equal(f.agentRow().running_run_id, runId, '印はそのまま');
+  assert.equal(f.rows('noah_standing_events')[0].status, 'claimed');
+  assert.equal(notice(f, 'unknown-run'), 0);
+  // その後、実行器が受け付けて、成果を返した。
+  f.rt.jobs.set(runId, { state: 'returned', text: '遅れて届いた成果' });
+  await f.engine.tick();
+  assert.equal(f.agentRow().running_run_id, null);
+  assert.equal(f.rows('noah_standing_events')[0].status, 'done');
+  assert.equal(reports(f).length, 1);
+  assert.equal((await f.opened()).find((m) => m.kind === 'report').body, '遅れて届いた成果');
+  assert.equal(f.rt.starts.length, 1);
+});
+
+void test('31. poll が null のまま 5 分たつと unknown。自動のやり直しは 0。知らせ unknown-run', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: NOW + 10 * DAY });
+  f.rt.outcomes.push({ kind: 'uncertain' });
+  await f.message();
+  await f.engine.tick();
+  f.advance(MISSING_GRACE - 1);
+  await f.engine.tick();
+  assert.equal(f.rows('noah_standing_events')[0].status, 'claimed');
+  f.advance(1);
+  await f.engine.tick();
+  assert.equal(f.rows('noah_standing_events')[0].status, 'unknown');
+  assert.equal(f.agentRow().running_run_id, null);
+  assert.equal(notice(f, 'unknown-run'), 1);
+  for (let i = 0; i < 3; i += 1) { f.advance(10 * MIN); await f.engine.tick(); }
+  assert.equal(f.rt.starts.length, 1);
 });

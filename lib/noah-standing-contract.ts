@@ -15,6 +15,8 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   startRetries: 2,
   startRetryMs: 10 * 60_000,
   leaseStuckMs: 15 * 60_000,
+  /** 仕事が見つからない（poll が null）時に待つ時間。始めてから実行器が受け付けるまでの間に、受ける役が実行を捨てないように。クラウドの入口が自分で unknown にする 240 秒より長くする。 */
+  missingGraceMs: 5 * 60_000,
   timersPerTick: 100,
   startsPerTick: 3,
   settlesPerTick: 20,
