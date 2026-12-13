@@ -88,6 +88,8 @@ export function screen(options = {}) {
   const startTime = options.now ?? Date.UTC(2026, 10, 21, 3);
   let clock = startTime, timerId = 0, uuid = 0, inflight = 0;
   const timers = new Map();
+  /** 台の外（別の thread）で進む仕事を、終わるまで「通信中」として数える。flush は、これが 0 になるまで落ち着いたと見なさない。 */
+  const pending = async (work) => { inflight++; try { return await work; } finally { inflight--; } };
   // 描いている途中の部品・描いた後に動かす effect・状態が変わった印。画面（mount）ごとの物は、mount の中に持つ。
   let current = null, effects = [], dirty = false, mounts = 0;
 
@@ -260,7 +262,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-bot-notice') return noahbotnotice;
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
-      if (id === '@/lib/eve-personal-build') return evePersonalBuild;
+      // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
+      if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
