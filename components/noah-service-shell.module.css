@@ -636,3 +636,119 @@
   }
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="discover"] .gridBrand strong { font-size: 23px; }
 }
+
+/*
+ * 昭和のパソコン（作業票 280。見本は design/references/components/noah-era-showa.html）。
+ * この節の決まりは、全部 .shell[data-era="showa"]（と html[data-noah-era="showa"] の下の .shell）の下にある。2027（今の画面）には、1 つも効かない。
+ * 色は 8 色だけ: #000000 #0000FF #FF0000 #FF00FF #00FF00 #00FFFF #FFFF00 #FFFFFF。
+ * 部品ごとの CSS が直に書いた色（暗い表示の時だけの #aaa など）・角丸・影・動きにも勝たせるため、見た目の上書き（字の色・線の色も）には !important を使う。大きさ（44px 以上）と並びの機能には触れない。
+ * 明るい・暗いのどちらの時も、この節が勝つ（.shell[data-theme] より詳しい選択子で、ファイルの最後に置く）。
+ * html[data-noah-era="showa"] は、app/noah/layout.tsx の最初の script が、React が動く前に付ける印。同じタブで選んだ昭和を、読み直した最初の描画から出す（今の画面が一瞬見えない）。
+ * 殻が描かれた後は、殻が html の印を、殻の data-era と同じ値に合わせる。
+ */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) {
+  --noah-color-scheme: dark;
+  --noah-theme-text: #FFFFFF;
+  --noah-theme-muted: #00FFFF;
+  --noah-pin-summary: #00FFFF;
+  --noah-pin-meta: #00FFFF;
+  --noah-theme-panel: #000000;
+  --noah-theme-raised: #000000;
+  --noah-theme-line: #FFFFFF;
+  --noah-theme-link: #FFFF00;
+  --noah-theme-danger: #FF0000;
+  --noah-theme-success: #00FF00;
+  --noah-theme-info: #00FFFF;
+  --noah-theme-warning: #FFFF00;
+  --noah-brand: #FFFF00;
+  --noah-ink: #FFFF00;
+  --noah-action: #FFFF00;
+  --noah-on-action: #000000;
+  --noah-soft: #000000;
+  --noah-raised: #000000;
+  --sky-text: #FFFFFF;
+  --sky-muted: #00FFFF;
+  --sky-line: #FFFFFF;
+  --sky-panel: #000000;
+  --sky-accent: #FFFF00;
+  --os-bg: #000000;
+  --os-text: #FFFFFF;
+  --os-muted: #00FFFF;
+  --os-line: #FFFFFF;
+  --os-panel: #000000;
+  --os-raised: #000000;
+  --os-accent: #FFFF00;
+  --os-accent-ink: #000000;
+  --radius: 0;
+  color: #FFFFFF !important;
+  background: #000000;
+  color-scheme: dark;
+  font: 16px/1.6 "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, monospace;
+}
+/* 箱・字の形・動き: 角丸 0・影 0・重ねの色 0・字は全部ふつうの太さの 16px・動きは止める。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) *,
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) *::before,
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) *::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  backdrop-filter: none !important;
+}
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) *:not(svg, svg *) {
+  font-family: "MS Gothic", "Osaka-Mono", "Noto Sans Mono CJK JP", ui-monospace, monospace !important;
+  font-weight: 400 !important;
+  font-size: 16px !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+}
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) *:not(img, video, canvas, picture, svg, svg *) {
+  background-image: none !important;
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+  border-color: #FFFFFF !important;
+}
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(h1, h2, h3, h4, h5, h6)::before { content: "■ "; }
+/* 弱い字は水色。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(small, figcaption, time, [class*="muted" i], [class*="summary" i], [class*="meta" i], [class*="caption" i], [class*="hint" i]) { color: #00FFFF !important; }
+/* リンクと押す所の字は黄。押している間は、地が黄・字が黒（大きさは変えない）。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(a, button, summary, [role="button"], [role="tab"], select, input:is([type="button"], [type="submit"])) { color: #FFFF00 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(button, summary, [role="button"], [role="tab"], select, input:is([type="button"], [type="submit"])) { border: 1px solid #FFFF00 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) a { text-decoration: underline; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(a, button, summary, [role="button"], [role="tab"], [aria-pressed="true"]):is(:active, [aria-pressed="true"], [aria-current="page"]):not(a:not([role="button"])),
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(a, button, summary, [role="button"], [role="tab"], [aria-pressed="true"]):is(:active, [aria-pressed="true"], [aria-current="page"]):not(a:not([role="button"])) *:not(svg, svg *) {
+  background-color: #FFFF00 !important;
+  color: #000000 !important;
+}
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(a, button, summary, [role="button"], [role="tab"]):active { background-color: #FFFF00 !important; color: #000000 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(a, button, summary, [role="button"], [role="tab"]):active * { background-color: #FFFF00 !important; color: #000000 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(input, textarea, select) { background-color: #000000 !important; color: #FFFFFF !important; border: 1px solid #FFFFFF !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(input, textarea)::placeholder { color: #00FFFF !important; opacity: 1; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is([role="alert"], [class*="error" i], [class*="danger" i], [aria-invalid="true"]) { color: #FF0000 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is([class*="success" i], [class*="done" i]) { color: #00FF00 !important; }
+/* 箱: 黒地・白い 1px の線。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(article, section > header, aside, dialog, [popover], [role="dialog"], [role="menu"], fieldset, details, table, th, td, li > article) { border: 1px solid #FFFFFF !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .gridTopbar { border-bottom: 1px solid #FFFFFF !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .gridMenuPanel { border: 1px solid #FFFFFF !important; }
+/* 絵・動画は、荒い白黒。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :is(img, video, canvas, picture) { filter: grayscale(1) contrast(1.6); image-rendering: pixelated; }
+/* 並び: 一覧は 1 列にして、前に 01:・02: の番号を出す。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) [data-agent-pin-grid] { grid-template-columns: minmax(0, 1fr) !important; counter-reset: noah-era-card; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) [data-agent-pin-grid] > li { counter-increment: noah-era-card; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) [data-agent-pin-grid] > li::before { content: counter(noah-era-card, decimal-leading-zero) ":"; display: block; color: #00FFFF !important; }
+/* 一番上の 1 行（components/noah-era-banner.tsx）。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .eraBanner { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 0; padding: 4px 16px; border-bottom: 1px solid #FFFFFF !important; color: #00FFFF !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .eraBanner > span:first-child { white-space: pre; color: #FFFFFF !important; }
+/* 部品が直に書いた字の色のうち、黒地で読めなくなる物（メニューの「eSIMへ」は、緑の地に暗い緑の字だった）。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .creditsActionCta { color: #FFFF00 !important; border: 1px solid #FFFF00 !important; }
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) .eraBanner a { display: inline-flex; align-items: center; min-height: 44px; }
+/* キーボードで選んだ時の輪は、黄の 2px。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) :focus-visible { outline: 2px solid #FFFF00 !important; outline-offset: 2px; }
+/* 動きは全部止める。例外は、ページの題の後ろで点滅する四角いカーソルだけ（1 秒に 1 回。動きを減らす設定の時は点滅しない）。 */
+:is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) h1::after { content: "█"; color: #FFFFFF !important; animation: noahEraBlink 1s steps(1) infinite !important; }
+@keyframes noahEraBlink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) h1::after { animation: none !important; }
+}
