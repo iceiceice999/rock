@@ -66,6 +66,8 @@ function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterial
         <h2 id="touch">本人が触る工程</h2>
         <p>今 {touch.now} → 委任の後 {touch.after}。{TOUCH_NOTE}</p>
         {touch.left.length > 0 && <ul>{touch.left.map((l) => <li key={l.step}>{l.step}（{NOAH_TOUCH_WHY_LABELS[l.why]}）: {l.reason}</li>)}</ul>}
+        <p>データでは自動だが、相手の決まりで止まる工程: {touch.conflicts.length}</p>
+        {touch.conflicts.length > 0 && <ul>{touch.conflicts.map((c) => <li key={c.step}>{c.step}: {c.reason}</li>)}</ul>}
       </section>
       <NoahBlueprintLevels steps={plan.steps} showMaterials={showMaterials} />
       {notes.length > 0 && (
@@ -83,12 +85,12 @@ function Detail({ plan, showMaterials }: { plan: NoahBlueprintPlan; showMaterial
 function List({ plans }: { plans: readonly NoahBlueprintPlan[] }) {
   const models = Object.keys(MODELS) as NoahBlueprint['model'][];
   const touches = new Map(plans.map((p) => [p.id, touchOf(p)]));
-  const totalNow = [...touches.values()].reduce((sum, t) => sum + t.now, 0), totalAfter = [...touches.values()].reduce((sum, t) => sum + t.after, 0);
+  const totalNow = [...touches.values()].reduce((sum, t) => sum + t.now, 0), totalAfter = [...touches.values()].reduce((sum, t) => sum + t.after, 0), totalConflicts = [...touches.values()].reduce((sum, t) => sum + t.conflicts.length, 0);
   return (
     <main className={styles.page}>
       <h1>稼ぎ方の設計図</h1>
       <p className={own.summary}>上ほど、お金と手間が少なく、すぐ回せる物です（並びの式は spec-122 の 4 章）。会社で受けられる物と、売り場を通さない物には、点を足しています（4.1 章）。押すと、工程を「何を待つか」で段に並べた説明が開きます。</p>
-      <p className={own.summary}>本人が触る工程の合計: 今 {totalNow} → 委任の後 {totalAfter}。{TOUCH_NOTE}</p>
+      <p className={own.summary}>本人が触る工程の合計: 今 {totalNow} → 委任の後 {totalAfter}。データでは自動だが、相手の決まりで止まる工程: {totalConflicts}。{TOUCH_NOTE}</p>
       {models.map((model, index) => {
         const rows = plans.filter((p) => p.model === model);
         return (

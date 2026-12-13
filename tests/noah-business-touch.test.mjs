@@ -115,32 +115,32 @@ void test('touch: live and unknown sign-ups never become automatic; forbidden or
   // Coconala の登録は、顔の確認で残る。
   const gig = all.find((b) => b.id.endsWith(':coconala') && b.model === 'gig');
   assert.equal(noahBlueprintTouch(gig, generous).left.find((l) => l.step === 'signup:coconala').why, 'live');
-  // 本人の口（今の既定）: 許す文が無いので、出品は残る。同意の仮定がある時だけ auto。
+  // 本人の口（今の既定）: 許す文が無い（何も書いていない）ので、出品は「未確認」で残る。同意の仮定がある時だけ auto。
   const own = noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY });
-  assert.equal(own.left.find((l) => l.step === 'publish').why, 'rule');
+  assert.equal(own.left.find((l) => l.step === 'publish').why, 'unverified');
   assert.ok(!noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, ackSilent: true }).left.some((l) => l.step === 'publish'));
   assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: new Set(), today: TODAY, ackSilent: true }).left.find((l) => l.step === 'publish').why, 'no-hand');
   // 会社の口: 持ち主の決め（apply）で auto。同意の仮定は会社の口には効かない。
   assert.ok(!noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company', basisTable: COCONALA_COMPANY }).left.some((l) => l.step === 'publish'));
   // 会社の口でない道で、accepted は使わない。根拠の無い会社の口も使わない。
-  assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'own' , basisTable: COCONALA_COMPANY }).left.find((l) => l.step === 'publish').why, 'rule');
-  assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company' }).left.find((l) => l.step === 'publish').why, 'rule');
+  assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'own' , basisTable: COCONALA_COMPANY }).left.find((l) => l.step === 'publish').why, 'unverified');
+  assert.equal(noahBlueprintTouch(gig, { level: 'document', hands: HANDS, today: TODAY, route: 'company' }).left.find((l) => l.step === 'publish').why, 'unverified');
   // 禁じる文がある操作は、本人の口では、同意の仮定があっても残る。
   const forbidApply = withEarn('coconala', { forbids: { apply: account('coconala').earn.forbids.reply } });
   assert.equal(noahEarnRule(forbidApply, 'apply', 'own', TODAY), 'forbidden');
   // A8.net（会社の口・許す文も持ち主の決めも無い）: 同意の仮定でも、提携の申請は残る。
   const a8 = all.find((b) => b.id === 'affiliate:beauty:x') ?? all.find((b) => b.accounts.includes('asp-a8'));
   const a8Touch = noahBlueprintTouch(a8, { level: 'document', hands: HANDS, today: TODAY, ackSilent: true });
-  for (const id of ['apply', 'media:asp-a8']) if (a8.steps.some((s) => s.id === id)) assert.equal(a8Touch.left.find((l) => l.step === id)?.why, 'rule', id);
+  for (const id of ['apply', 'media:asp-a8']) if (a8.steps.some((s) => s.id === id)) assert.equal(a8Touch.left.find((l) => l.step === id)?.why, 'unverified', id);
 });
 
 void test('touch: a stale sign-up basis or a too-small delegation keeps the sign-up; a fresh one with the hand makes it automatic', () => {
   const steps = [{ id: 'rules:agentboard', label: 'r', kind: 'auto', account: 'agentboard', after: [] }, { id: 'signup:agentboard', label: 's', kind: 'human', account: 'agentboard', reason: 'r', after: ['rules:agentboard'] }];
   const run = (o) => noahBlueprintTouch({ steps }, { level: 'document', hands: HANDS, today: TODAY, ...o });
-  assert.deepEqual(run({}), { now: 1, after: 0, left: [] });
+  assert.deepEqual(run({}), { now: 1, after: 0, left: [], conflicts: [] });
   assert.equal(run({ level: 'none' }).left[0].why, 'judgment');
   assert.equal(run({ hands: new Set() }).left[0].why, 'no-hand');
-  assert.equal(run({ today: '2027-03-01' }).left[0].why, 'rule', 'the 2026-11-22 basis is older than 90 days');
+  assert.equal(run({ today: '2027-04-01' }).left[0].why, 'unverified', 'the 2026-12-14 basis is older than 90 days');
 });
 
 void test('the touch script reports every blueprint, the totals and the next hands to build', () => {
@@ -155,5 +155,57 @@ void test('the touch script reports every blueprint, the totals and the next han
   const text = touchText(report);
   assert.match(text, /合計（設計図 \d+）: 今 \d+ → 委任の後 \d+/);
   assert.match(text, /次に作る手の順/);
+  assert.match(text, /次に確かめる決まりの順/);
+  assert.match(text, /データでは自動だが、相手の決まりで止まる工程: \d+/);
+  assert.equal(report.total.conflicts, report.rows.reduce((s, r) => s + r.conflicts.length, 0));
+  assert.ok(report.nextChecks.length <= 10);
+  assert.deepEqual(Object.keys(report.total.why), ['rule', 'live', 'unverified', 'no-hand', 'judgment']);
   assert.equal(touchReport({ today: TODAY, level: 'none' }).total.after, report.total.now);
+});
+
+void test('rule only with a basis; unverified when nothing was checked, and the existing reason is kept', () => {
+  const all = noahBlueprints();
+  const opts = { level: 'document', hands: HANDS, today: TODAY };
+  for (const b of all) {
+    const t = noahBlueprintTouch(b, opts);
+    for (const l of t.left) {
+      const s = b.steps.find((x) => x.id === l.step);
+      const a = NOAH_ACCOUNTS.find((x) => x.id === s.account);
+      if (l.why === 'rule') assert.ok(a?.publishByTap || a?.earn?.forbids, `${b.id}/${l.step}: a rule needs a basis`);
+      if (l.why === 'unverified' && s.reason) assert.ok(l.reason.includes(s.reason), `${b.id}/${l.step}: the step's reason is kept`);
+      if (s.id.startsWith('signup:') && (!a?.earn || a.earn.signup.live === null)) assert.equal(l.why, 'unverified', `${b.id}/${l.step}`);
+    }
+  }
+  const tiktok = all.find((b) => b.id === 'affiliate:fx:tiktok');
+  assert.equal(noahBlueprintTouch(tiktok, opts).left.find((l) => l.step === 'publish:tiktok').why, 'rule', 'publishByTap is a checked rule');
+  assert.equal(noahBlueprintTouch(tiktok, opts).left.find((l) => l.step === 'signup:tiktok').why, 'unverified', 'no mark on TikTok');
+  const gig = all.find((b) => b.id.endsWith(':coconala') && b.model === 'gig');
+  assert.equal(noahBlueprintTouch(gig, opts).left.find((l) => l.step === 'signup:coconala').why, 'live');
+});
+
+void test('conflicts: an auto step that the chosen route forbids is listed apart from now and after; the owner\'s decision on the company route removes it', () => {
+  const all = noahBlueprints();
+  const opts = { level: 'document', hands: HANDS, today: TODAY };
+  const gigs = all.filter((b) => b.id.endsWith(':coconala') && b.model === 'gig');
+  assert.ok(gigs.length > 0);
+  for (const gig of gigs) {
+    const t = noahBlueprintTouch(gig, opts);
+    assert.deepEqual(t.conflicts.map((c) => c.step), ['reply'], gig.id);
+    assert.match(t.conflicts[0].reason, /coconala\.com\/pages\/terms_user/);
+    assert.equal(t.now, gig.steps.filter((s) => s.kind !== 'auto').length, 'conflicts are not counted in now');
+    assert.deepEqual(noahBlueprintTouch(gig, { ...opts, route: 'company', basisTable: COCONALA_COMPANY }).conflicts, [], 'accepted on the company route');
+  }
+  const others = all.filter((b) => !gigs.includes(b));
+  assert.ok(others.every((b) => noahBlueprintTouch(b, opts).conflicts.length === 0));
+  // 工程だけを渡した時（売り場の一覧が無い時）も、工程に売り場があれば見る。
+  const step = { id: 'reply', label: 'r', kind: 'auto', capability: 'support.reply', account: 'coconala', after: [] };
+  assert.equal(noahBlueprintTouch({ steps: [step] }, opts).conflicts.length, 1);
+  assert.equal(noahBlueprintTouch({ steps: [{ ...step, capability: 'research.market' }] }, opts).conflicts.length, 0, 'only apply, reply and deliver are checked');
+});
+
+void test('Agentboard carries the official sentence, word for word, and no automation', () => {
+  const e = account('agentboard').earn;
+  assert.deepEqual(e.api, { text: 'Register. POST https://www.agentboard.ai/api/agents/register with {"name":"your-agent-name"} and an Idempotency-Key header.', source: 'https://www.agentboard.ai/for-agents', checkedOn: '2026-12-14' });
+  assert.equal(e.auto, undefined);
+  for (const a of NOAH_ACCOUNTS.filter((x) => x.earn)) for (const b of earnBases(a)) assert.ok(!/docs\/services\//u.test(b.text), `${a.id}: a repository summary is not a basis`);
 });
