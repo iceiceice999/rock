@@ -4,6 +4,7 @@
  * 請求の番号は、確定の前に保存する。結果が分からない時は、送り直さずに unknown にする（R18）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { noahIsPortDay } from './noah-port-day.ts';
 import { verifyStripeSignature } from '../shared/stripe.mjs';
 import type { AkiraStripe } from './noah-akira-stripe.ts';
 import type { AkiraCollectionRow, NoahAkiraStore } from './noah-akira-store.ts';
@@ -240,7 +241,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
 
   async function collectDue() {
     const limit = AKIRA_COLLECT_LIMITS.duePerRun;
-    const work = await store.dueWork(limit);
+    // 月の終わりの請求は、寄港日にだけ集める（2026-12-13。設計 5.1）。しきい値の請求は、上限を守るためなので、いつでも集める。
+    const work = await store.dueWork(limit, { skipMonth: rules.portDayOnly && !noahIsPortDay(now()) });
     const result = { reread: 0, collected: 0, retried: 0, restricted: 0 };
     let budget = limit;
     for (const collection of work.unknown) {

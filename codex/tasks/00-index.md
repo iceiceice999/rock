@@ -306,6 +306,8 @@
 | 277 | [277-noah-letting-go-complete.md](277-noah-letting-go-complete.md) | Noah「手放す物を見分ける」を完成品にする（判定の AI を PC の中の Gemma 4 だけに・1 回のダブルクリックで起動・結果を来た順に・本人が三択で決める・お別れのことば・部屋の物の写真） | ✅ [PR #329](https://github.com/iceiceice999/rock/pull/329)（main へは本人の承認の後。Mac の受入は 278）|
 | 278 | [278-noah-letting-go-mac-acceptance.md](278-noah-letting-go-mac-acceptance.md) | 「手放す物を見分ける」を本人の Mac で確かめる（doctor・Gemma 4 を入れる・評価の組・読むだけの見分け・公開） | 未着手（Mac の Codex）|
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
+| 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | 実装中（Sonnet） |
+| 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示 | ✅ PR #334 |
 | 277 | [277-spec-timeline.md](277-spec-timeline.md) | 仕様の年表を作る（決定 1 つを 1 つの点にして、分野ごとに README の一番下と `docs/timeline/` に出す。まだコードになっていない決定の一覧と、点の無い新しい決定を落とす検査）。2026-12-13 本人指示 | ✅ PR #332 |
 | 278 | [278-money-rules-port-day.md](278-money-rules-port-day.md) | お金の決まり 4 つ（寄港日＝満月の日にだけ出し入れ・決済の実費は取り分 0% なら受け取る側・16% の内訳に遺伝子の作者・最低 5,000 円を外す）。2026-12-13 本人指示 | 実装中（Sonnet） |
 | 279 | [279-noah-pass.md](279-noah-pass.md) | Pass（つなげると付く番号つきの券）と、接続枠（無料 6・eSIM 無限。有料の読み方に eSIM を足す）。2026-12-13 本人指示 | ✅ PR #337 |

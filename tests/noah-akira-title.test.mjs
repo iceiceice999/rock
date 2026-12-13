@@ -51,6 +51,20 @@ void test('fee formula: one tier and three tiers, and broken tiers close the ser
   }
 });
 
+void test('a small sale pays exactly 16%, and the fee line records how the 16% would be shared (no ancestor records are wired yet)', async (t) => {
+  const f = akiraFixture(t, { rules: OPEN });
+  await sell(f);
+  assert.equal(f.rules.brokerFeeMinMinor, 0);
+  assert.equal(f.rules.brokerLineageShareBps, 5_000);
+  const trade = await offer(f, 1_000, 0);
+  assert.equal(trade.feeMinor, 160);
+  assert.equal((await agree(f, trade)).status, 200);
+  const line = f.sql.prepare('SELECT amount_minor, detail FROM noah_akira_lines WHERE reference=?').get(`broker:${trade.id}`);
+  assert.equal(line.amount_minor, 160);
+  // 祖先の作者が引けないので、渡す分（80）の全部がタンクと数えられ、会社の行は 16% のまま。帳簿の動きは変えない。
+  assert.deepEqual(JSON.parse(line.detail).lineage, { shareBps: 5_000, tankMinor: 80, companyMinor: 80, ownersMinor: 0, booked: false });
+});
+
 void test('the first title record is written once and cannot be changed', async (t) => {
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
@@ -196,10 +210,11 @@ void test('legacy B1: a buyer-pays override keeps the task 217 cycle at 3%', asy
   assert.equal(owner(f), 'buyer');
 });
 
-void test('minimum fee, and the closed switch hides every user action', async (t) => {
+void test('no minimum fee, and the closed switch hides every user action', async (t) => {
   const f = akiraFixture(t, { rules: OPEN });
   await sell(f);
-  assert.equal((await offer(f, 30_000, 0)).feeMinor, 5_000);
+  // 2026-12-11 の決定「手数料の最低 5,000 円を外す」（task 278）。以前の期待は 5,000 だった。
+  assert.equal((await offer(f, 30_000, 0)).feeMinor, 4_800);
   const closed = akiraFixture(t, { rules: JSON.stringify({ titleOpen: false }) });
   await sell(closed);
   assert.equal(closed.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_titles').get().n, 0, '閉の時は、記録を足さない');
