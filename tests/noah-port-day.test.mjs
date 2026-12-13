@@ -17,7 +17,7 @@ const NASA_FULL_MOONS = [
 ];
 const HOUR = 3_600_000;
 
-test('17 個の満月が、NASA の表と 3 分以内で合う', () => {
+void test('17 個の満月が、NASA の表と 3 分以内で合う', () => {
   for (const text of NASA_FULL_MOONS) {
     const expected = Date.parse(text);
     const got = noahFullMoonAfter(expected - 5 * 24 * HOUR);
@@ -25,7 +25,7 @@ test('17 個の満月が、NASA の表と 3 分以内で合う', () => {
   }
 });
 
-test('寄港日の境目', () => {
+void test('寄港日の境目', () => {
   const day = noahPortDay(Date.parse('2026-12-20T00:00Z'));
   assert.equal(new Date(day.opensAt).toISOString(), '2026-12-24T00:00:00.000Z');
   assert.equal(new Date(day.closesAt).toISOString(), '2026-12-26T00:00:00.000Z');
@@ -36,7 +36,7 @@ test('寄港日の境目', () => {
   assert.deepEqual(noahPortDay(day.opensAt + HOUR), day);
 });
 
-test('月を締めた後の最初の寄港日', () => {
+void test('月を締めた後の最初の寄港日', () => {
   assert.equal(new Date(noahPortDayForMonth('2026-11').opensAt).toISOString().slice(0, 10), '2026-12-24');
   assert.equal(new Date(noahPortDayForMonth('2026-12').opensAt).toISOString().slice(0, 10), '2027-01-22');
   assert.throws(() => noahPortDayForMonth('2026-13'));
