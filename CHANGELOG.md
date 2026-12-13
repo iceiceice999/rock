@@ -1,6 +1,6 @@
 ## 2026-12-13
 
-- 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #PRNUM）。
+- 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #331）。
 - 「持っている人だけがつなげる」を負けない形にする案の下書きを足した（本人の依頼 15:26 の音声メモ。`docs/noah/drafts/stake-ark-esim-character-20261213.md`）。つなげるために持つ物と値上がりを待って持つ物を分け、生まれた時に持つ物を全部の Agent の束（定期便を受ける権利）にし、会社の利益を eSIM、大きく払う所をキャラクターに置く案。本人への質問 16 件。決定ではない。コード・試験・本番は変えていない（PR は本人の返事の後）。
 - Noah の Agent 詳細で、確認日を端末の時刻帯で表示する処理を初回描画の後に移し、サーバーとの日付の違いで React #418 が出る問題を修正（main へ直接反映）。
 - avoado.si Sites の保存版 398（source `8fddec46518691e61fb47843c1cf8a5d4218eb6b`、最新 main `5156e4fab923baaf12a5d3beadc56ac0c4e9b806`、tree `98793347b3ae31460c4d19bc70b54f5bdb8670c6`）を作成したが、Sites の依存関係検査で公開失敗（`file:vendor/braces` が unsupported）し、本番は版 396 のまま。`noah:prod:check` は Playwright 不在で開始できず、390/1280 px の本番受入は未測定。
