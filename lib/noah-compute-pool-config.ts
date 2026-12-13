@@ -43,6 +43,18 @@ export type PoolConfig = {
   maxDevices: number;
   idleDeviceMs: number;
   submitPerMinute: number;
+  /** 速い便（2026-12-14、作業票 295）。NOAH_COMPUTE_EXPRESS=on で、受付が開いている時だけ真。 */
+  expressEnabled: boolean;
+  /** 速い便の上乗せ（1 万分率）。採用した端末の持ち主へ、依頼した人の預かりから払う。 */
+  expressSurchargeBps: number;
+  /** もっと速くの上乗せ（1 万分率）。 */
+  expressWideSurchargeBps: number;
+  /** 1 人の、同時に速い便として進むロットの数（幅）。 */
+  expressWidth: number;
+  /** もっと速くの幅。 */
+  expressWideWidth: number;
+  /** 速い便のロットを、最初から何台多く出すか（重ねがけ）。 */
+  expressHedge: number;
 };
 
 const DAY = 24 * 60 * 60_000;
@@ -83,6 +95,12 @@ export const POOL_DEFAULTS: Omit<PoolConfig, 'cohort' | 'owners'> =
     maxDevices: 8,
     idleDeviceMs: 7 * DAY,
     submitPerMinute: 30,
+    expressEnabled: false,
+    expressSurchargeBps: 5000,
+    expressWideSurchargeBps: 10000,
+    expressWidth: 5,
+    expressWideWidth: 30,
+    expressHedge: 1,
   });
 
 export const POOL_SYSTEM = Object.freeze({
@@ -153,9 +171,30 @@ export function readPoolConfig(
     monthlyPoints,
     companyMintDaily: companyMintDaily ?? 0,
     companyBacklogMax: companyBacklogMax ?? 0,
+    // 速い便は、みんなの計算そのものが開いている（on）時だけ効く。drain・閉の時は効かない。
+    expressEnabled: mode === 'on' && env.NOAH_COMPUTE_EXPRESS === 'on',
     ...overrides,
   };
 }
+
+/** 依頼の速さ。normal は今までのまま。 */
+export const POOL_SPEEDS = ['normal', 'express', 'express-wide'] as const;
+export type PoolSpeed = (typeof POOL_SPEEDS)[number];
+export const isPoolSpeed = (value: unknown): value is PoolSpeed =>
+  typeof value === 'string' && (POOL_SPEEDS as readonly string[]).includes(value);
+
+/** 速さごとの上乗せ（1 万分率）と幅。ふつうは上乗せ 0・幅 0。 */
+export function poolSpeedTerms(config: PoolConfig, speed: PoolSpeed) {
+  if (speed === 'express')
+    return { surchargeBps: config.expressSurchargeBps, width: config.expressWidth };
+  if (speed === 'express-wide')
+    return { surchargeBps: config.expressWideSurchargeBps, width: config.expressWideWidth };
+  return { surchargeBps: 0, width: 0 };
+}
+
+/** 1 ロットの上乗せ。端数は切り捨てる（依頼した人に多く払わせない）。SQL の整数の割り算と同じ値。 */
+export const poolSurcharge = (lotCost: number, surchargeBps: number) =>
+  Math.floor((lotCost * surchargeBps) / 10_000);
 
 export function poolAdmits(config: PoolConfig, owner: string) {
   return !config.owners || config.owners.includes(owner);

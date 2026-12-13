@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { database } from './fund-store';
-import { authenticateEsimCloudRequest } from './esim-cloud-access';
+import { authenticateEsimCloudRequest, esimCloudAccessStore } from './esim-cloud-access';
 import { createComputePoolApi } from './noah-compute-pool-api';
 import { subscriptionBase } from './noah-compute-pool-base';
 import { readPoolConfig } from './noah-compute-pool-config';
@@ -26,6 +26,9 @@ export function noahComputePoolHandler() {
     monthlyBase: subscriptionBase(db, readComputeBillingScope(settings), config),
     authorize: noahProfileStore().authorizeRevision,
     authenticate: (request) => authenticateEsimCloudRequest(request, db, env),
+    // 速い便は、eSIM の利用権がある人だけ（lib/noah-plan-server.ts と同じ読み方）。
+    expressEntitled: async (user, now) =>
+      (await esimCloudAccessStore(db, env).listActive(user, now)).length > 0,
     report: (error) =>
       console.error(
         JSON.stringify({

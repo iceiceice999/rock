@@ -5,7 +5,10 @@ import {
   jstMonthEnd,
   jstMonthStart,
   poolAdmits,
+  poolSpeedTerms,
+  poolSurcharge,
   type PoolConfig,
+  type PoolSpeed,
 } from './noah-compute-pool-config.ts';
 import { createPointsLedger, wholePoints } from './noah-compute-points.ts';
 import type { ExecutionPlacement } from './sky-company-order.ts';
@@ -298,24 +301,48 @@ export function createComputePoolStore(
     return { workload, lots, cost, inputHash };
   }
 
-  async function existingJob(owner: string, requestId: string, inputHash: string) {
+  async function existingJob(owner: string, requestId: string, inputHash: string, speed: PoolSpeed = 'normal') {
+    // The speed columns exist only after migration 0091; they are read only while express is on.
+    const express = config.expressEnabled;
     const job = await q(
-      'SELECT id,cohort,input_hash AS inputHash,cost,lot_count AS lots FROM noah_compute_pool_jobs WHERE owner_scope=? AND request_id=?',
+      `SELECT id,cohort,input_hash AS inputHash,cost,lot_count AS lots${express ? ',speed,surcharge_bps AS surchargeBps' : ''}
+      FROM noah_compute_pool_jobs WHERE owner_scope=? AND request_id=?`,
       owner,
       requestId,
-    ).first<{ id: string; cohort: string; inputHash: string; cost: number; lots: number }>();
+    ).first<{ id: string; cohort: string; inputHash: string; cost: number; lots: number; speed?: PoolSpeed; surchargeBps?: number }>();
     if (!job) return null;
-    if (job.inputHash !== inputHash || (owner === POOL_SYSTEM.company && job.cohort !== cohort))
+    if (
+      job.inputHash !== inputHash ||
+      (owner === POOL_SYSTEM.company && job.cohort !== cohort) ||
+      (express && (job.speed ?? 'normal') !== speed)
+    )
       throw new NoahAgentError('同じ依頼番号の内容を変更できません。', 409);
-    return { jobId: job.id, cost: job.cost, lots: job.lots };
+    if (!express || job.speed === 'normal' || job.speed === undefined)
+      return { jobId: job.id, cost: job.cost, lots: job.lots };
+    const reserve = await q(
+      'SELECT COALESCE(SUM(cost*?/10000),0) AS n FROM noah_compute_pool_lots WHERE job_id=?',
+      job.surchargeBps ?? 0,
+      job.id,
+    ).first<{ n: number }>();
+    return { jobId: job.id, cost: job.cost, lots: job.lots, speed: job.speed, surcharge: reserve?.n ?? 0 };
   }
 
+  /** The most the surcharge of a whole job can be: the sum of every lot's surcharge. */
+  const surchargeReserve = (lots: { cost: number }[], surchargeBps: number) =>
+    lots.reduce((sum, lot) => sum + poolSurcharge(lot.cost, surchargeBps), 0);
+
   /** Both queues reserve the same points and create the same escrow and lots. */
-  async function writeJob({ owner, requestId, job, consentVersion, revision, now, deadline, guard }: {
+  async function writeJob({ owner, requestId, job, consentVersion, revision, now, deadline, guard, speed = 'normal' }: {
     owner: string; requestId: string; job: Awaited<ReturnType<typeof prepareJob>>;
-    consentVersion: string; revision: number; now: number; deadline: number; guard: Condition;
+    consentVersion: string; revision: number; now: number; deadline: number; guard: Condition; speed?: PoolSpeed;
   }) {
-    const { workload, inputHash, cost, lots } = job;
+    const { workload, inputHash, cost: base, lots } = job;
+    // An express job holds its base cost and its largest possible surcharge from the start.
+    // What is not paid out is refunded when the job is settled.
+    const { surchargeBps } = poolSpeedTerms(config, speed);
+    const surcharge = surchargeReserve(lots, surchargeBps);
+    const cost = base + surcharge;
+    const withSpeed = config.expressEnabled && speed !== 'normal';
     const jobId = crypto.randomUUID(),
       opId = crypto.randomUUID();
     const rows = JSON.stringify(
@@ -353,8 +380,8 @@ export function createComputePoolStore(
       ),
       q(
         `INSERT INTO noah_compute_pool_jobs(id,cohort,owner_scope,request_id,workload,artifact_hash,input_hash,lot_count,cost,
-          consent_version,profile_revision,created_at,deadline,status)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'open' WHERE EXISTS(SELECT 1 FROM noah_compute_point_ops WHERE id=?)`,
+          consent_version,profile_revision,created_at,deadline,status${withSpeed ? ',speed,surcharge_bps' : ''})
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,'open'${withSpeed ? ',?,?' : ''} WHERE EXISTS(SELECT 1 FROM noah_compute_point_ops WHERE id=?)`,
         jobId,
         cohort,
         owner,
@@ -363,11 +390,12 @@ export function createComputePoolStore(
         workload.artifactSha256,
         inputHash,
         lots.length,
-        cost,
+        base,
         consentVersion,
         revision,
         now,
         deadline,
+        ...(withSpeed ? [speed, surchargeBps] : []),
         opId,
       ),
       q(
@@ -382,7 +410,10 @@ export function createComputePoolStore(
         jobId,
       ),
     ]);
-    return op.meta.changes === 1 ? { jobId, cost, lots: lots.length } : null;
+    if (op.meta.changes !== 1) return null;
+    return withSpeed
+      ? { jobId, cost: base, lots: lots.length, speed, surcharge }
+      : { jobId, cost: base, lots: lots.length };
   }
 
   async function submit(
@@ -392,15 +423,19 @@ export function createComputePoolStore(
     rawLots: unknown,
     revision: number,
     now: number,
+    speed: PoolSpeed = 'normal',
   ) {
     admit(owner);
     if (!config.accepting) throw draining('新しい依頼の受付');
+    // Who may choose express (the eSIM entitlement) is checked by the API before this call.
+    if (speed !== 'normal' && !config.expressEnabled) throw draining('速い便の受付');
     const job = await prepareJob(workloadId, rawLots);
-    const { cost, inputHash } = job;
-    const prior = await existingJob(owner, requestId, inputHash);
+    const { inputHash } = job;
+    const cost = job.cost + surchargeReserve(job.lots, poolSpeedTerms(config, speed).surchargeBps);
+    const prior = await existingJob(owner, requestId, inputHash, speed);
     if (prior) return prior;
     const created = await writeJob({
-      owner, requestId, job, consentVersion: POOL_JOB_CONSENT, revision, now,
+      owner, requestId, job, consentVersion: POOL_JOB_CONSENT, revision, now, speed,
       deadline: now + config.jobTtlMs,
       guard: {
         sql: `${FENCE}
@@ -409,7 +444,7 @@ export function createComputePoolStore(
       },
     });
     if (created) return created;
-    const raced = await existingJob(owner, requestId, inputHash);
+    const raced = await existingJob(owner, requestId, inputHash, speed);
     if (raced) return raced;
     if (
       !(await q(`SELECT 1 WHERE ${FENCE}`, owner, 'run', revision).first())
@@ -422,6 +457,25 @@ export function createComputePoolStore(
         409,
       );
     throw new NoahAgentError('短時間の受付上限に達しました。', 429);
+  }
+
+  /** What a request would hold, before the person commits: normal n points, express at most m. */
+  async function estimate(workloadId: unknown, rawLots: unknown) {
+    const job = await prepareJob(workloadId, rawLots);
+    const normal = { cost: job.cost, surcharge: 0, total: job.cost };
+    if (!config.expressEnabled) return { lots: job.lots.length, normal };
+    const of = (speed: PoolSpeed) => {
+      const terms = poolSpeedTerms(config, speed);
+      const surcharge = surchargeReserve(job.lots, terms.surchargeBps);
+      return { cost: job.cost, surcharge, total: job.cost + surcharge, surchargeBps: terms.surchargeBps, width: terms.width };
+    };
+    return {
+      lots: job.lots.length,
+      normal,
+      express: of('express'),
+      expressWide: of('express-wide'),
+      hedge: config.expressHedge,
+    };
   }
 
   function companyAdmit() {
@@ -704,11 +758,37 @@ export function createComputePoolStore(
     const lot = 'r.job_id=l.job_id AND r.seq=l.seq';
     const readyOrder = `(SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot} AND r.status='returned') DESC`;
     const sharesCompany = config.companyEnabled === true;
-    const laneOrder = sharesCompany ? 'CASE WHEN j.owner_scope=? THEN 1 ELSE 0 END,j.deadline,' : '';
-    const laneBind = sharesCompany ? [POOL_SYSTEM.company] : [];
+    // Express (2026-12-14): a lot is "fast" while it is among the first `width` open express
+    // lots of its requester (oldest first). Fast lots go before every other user lot and are
+    // leased to `expressHedge` extra devices. The requester's later express lots wait in the
+    // normal order; they are not blocked. With express off, none of this is in the SQL.
+    const express = config.expressEnabled === true;
+    const fast: Condition = express
+      ? {
+          sql: `(j.speed<>'normal' AND (SELECT count(*) FROM noah_compute_pool_lots l2 JOIN noah_compute_pool_jobs j2 ON j2.id=l2.job_id
+            WHERE j2.cohort=j.cohort AND j2.owner_scope=j.owner_scope AND j2.speed<>'normal' AND j2.canary=0
+              AND j2.status='open' AND j2.deadline>? AND l2.status='open'
+              AND (j2.created_at<j.created_at OR (j2.created_at=j.created_at
+                AND (j2.id<j.id OR (j2.id=j.id AND l2.seq<l.seq)))))
+            < CASE j.speed WHEN 'express-wide' THEN ? ELSE ? END)`,
+          bind: [now, config.expressWideWidth, config.expressWidth],
+        }
+      : { sql: '0', bind: [] };
+    const hedge = express
+      ? { sql: `+CASE WHEN ${fast.sql} THEN ? ELSE 0 END`, bind: [...fast.bind, config.expressHedge] }
+      : { sql: '', bind: [] };
+    const fastOrder = express
+      ? { sql: `CASE WHEN ${fast.sql} THEN 0 ELSE 1 END,`, bind: fast.bind }
+      : { sql: '', bind: [] };
+    const companyOrder = sharesCompany ? 'CASE WHEN j.owner_scope=? THEN 1 ELSE 0 END,' : '';
+    const deadlineOrder = sharesCompany ? 'j.deadline,' : '';
+    const laneOrder = `${companyOrder}${fastOrder.sql}${deadlineOrder}`;
+    const laneBind = [...(sharesCompany ? [POOL_SYSTEM.company] : []), ...fastOrder.bind];
+    const readbackFirst = express ? "CASE WHEN j.speed<>'normal' THEN 0 ELSE 1 END," : '';
     const readbackOrder = sharesCompany
-      ? `${laneOrder}${readyOrder},l.seq,l.created_at,l.job_id,r.id`
-      : 'l.seq,r.id';
+      ? `${companyOrder}${readbackFirst}${deadlineOrder}${readyOrder},l.seq,l.created_at,l.job_id,r.id`
+      : `${readbackFirst}l.seq,r.id`;
+    const readbackBind = sharesCompany ? [POOL_SYSTEM.company] : [];
 
     // A trusted device may be the only one to compute a new lot, except for random audits.
     const alone =
@@ -739,7 +819,7 @@ export function createComputePoolStore(
           AND NOT EXISTS (SELECT 1 FROM noah_compute_pool_runs r WHERE ${lot} AND r.owner_scope=?
             AND r.status IN ('leased','returned','accepted','rejected'))
           AND (SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot}
-            AND (r.status='returned' OR (r.status='leased' AND r.lease_until>?)))<l.replication
+            AND (r.status='returned' OR (r.status='leased' AND r.lease_until>?)))<l.replication${hedge.sql}
           AND (SELECT count(*) FROM noah_compute_pool_runs r WHERE ${lot})<?
           AND ${ACTIVE_DEVICE}
           AND NOT EXISTS (SELECT 1 FROM noah_compute_delegation_fences f JOIN noah_compute_devices d ON d.owner_scope=f.owner_scope
@@ -760,6 +840,7 @@ export function createComputePoolStore(
         ...supported,
         device.ownerScope,
         now,
+        ...hedge.bind,
         config.maxRunsPerLot,
         device.id,
         device.tokenHash,
@@ -804,7 +885,7 @@ export function createComputePoolStore(
       WHERE r.device_id=? AND r.leased_at=? AND r.status='leased' AND j.canary=0 ORDER BY ${readbackOrder}`,
       device.id,
       now,
-      ...laneBind,
+      ...readbackBind,
     ).all<{
       runId: string;
       leaseId: string;
@@ -940,11 +1021,13 @@ export function createComputePoolStore(
   async function judge(jobId: string, seq: number, now: number, force = false) {
     const lot = await q(
       `SELECT l.status,l.replication,l.expected_hash AS expected,l.cost,l.input_json AS input,
-        j.workload,j.canary,j.status AS jobStatus,j.deadline
+        j.workload,j.canary,j.status AS jobStatus,j.deadline${config.expressEnabled ? ',j.speed,j.surcharge_bps AS surchargeBps' : ''}
       FROM noah_compute_pool_lots l JOIN noah_compute_pool_jobs j ON j.id=l.job_id WHERE l.job_id=? AND l.seq=?`,
       jobId,
       seq,
     ).first<{
+      speed?: PoolSpeed;
+      surchargeBps?: number;
       status: string;
       replication: number;
       expected: string | null;
@@ -1132,6 +1215,38 @@ export function createComputePoolStore(
       );
       paid = lot.cost;
     }
+    // Express: the accepted owners also get the surcharge, from the same escrow. It was held
+    // in full at submit, so it can never pay out more than was held. An uneven remainder goes
+    // to the pool's own account like the base cost's remainder.
+    const express = !!(config.expressEnabled && !lot.canary && lot.speed && lot.speed !== 'normal');
+    const surcharge = express && accepted.length ? poolSurcharge(lot.cost, lot.surchargeBps ?? 0) : 0;
+    if (surcharge > 0) {
+      const extra = Math.floor(surcharge / accepted.length);
+      for (const run of accepted) {
+        if (extra <= 0) break;
+        const opId = crypto.randomUUID();
+        statements.push(
+          ledger.opStatement(
+            { id: opId, owner: run.owner, kind: 'earn', amount: extra, ref: `express:${run.id}`, counterparty: jobId, now },
+            guard(run.id),
+          ),
+          ...ledger.debitLotStatements(opId, escrow, extra),
+          ...ledger.creditStatements(opId, ledger.earnedLot(run.owner, extra, now)),
+        );
+      }
+      const rest = surcharge - extra * accepted.length;
+      if (rest > 0) {
+        const opId = crypto.randomUUID();
+        statements.push(
+          ledger.opStatement(
+            { id: opId, owner: POOL_SYSTEM.treasury, kind: 'fee', amount: rest, ref: `express:${jobId}:${seq}`, counterparty: jobId, now },
+            guard(accepted[0].id),
+          ),
+          ...ledger.debitLotStatements(opId, escrow, rest),
+          ...ledger.creditStatements(opId, ledger.treasuryLot(rest, now)),
+        );
+      }
+    }
     // 2. The lot.
     if (accepted.length) {
       statements.push(
@@ -1155,10 +1270,14 @@ export function createComputePoolStore(
         q(
           `UPDATE noah_compute_pool_jobs SET verified_lots=verified_lots+1,paid=paid+?,
             status=CASE WHEN verified_lots+1=lot_count THEN 'done' ELSE status END,
-            settled=CASE WHEN verified_lots+1=lot_count THEN 1 ELSE settled END,
+            settled=CASE WHEN verified_lots+1=lot_count
+              AND COALESCE((SELECT remaining FROM noah_compute_point_lots WHERE id=?),0)=0 THEN 1 ELSE settled END,
             finished_at=CASE WHEN verified_lots+1=lot_count THEN ? ELSE finished_at END
           WHERE id=? AND status='open' AND EXISTS(SELECT 1 FROM noah_compute_pool_lots WHERE job_id=? AND seq=? AND receipt_id=?)`,
           lot.canary ? 0 : paid,
+          // A finished job whose escrow still holds points (an express surcharge that was not
+          // paid) stays unsettled, so the next sweep refunds the rest. Otherwise it is 0 here.
+          escrow,
           now,
           jobId,
           jobId,
@@ -1197,6 +1316,21 @@ export function createComputePoolStore(
         q(
           `UPDATE noah_compute_pool_runs SET status='rejected',result_json=NULL WHERE id=? AND status='returned'`,
           run.id,
+        ),
+      );
+    // Express hedge: the slower extra device is not waited for. Its lease ends here, so it
+    // stops (its next call is answered "this assignment has ended") and no lapse is counted.
+    if (express && accepted.length)
+      statements.push(
+        q(
+          `UPDATE noah_compute_pool_runs SET status='released',finished_at=? WHERE job_id=? AND seq=? AND status='leased'
+          AND EXISTS(SELECT 1 FROM noah_compute_pool_lots WHERE job_id=? AND seq=? AND receipt_id=?)`,
+          now,
+          jobId,
+          seq,
+          jobId,
+          seq,
+          receiptId,
         ),
       );
     await db.batch(statements);
@@ -1380,8 +1514,11 @@ export function createComputePoolStore(
         }>(),
         q(
           `SELECT id,request_id AS requestId,workload,status,lot_count AS lots,verified_lots AS verifiedLots,cost,paid,
-            created_at AS createdAt,deadline,finished_at AS finishedAt
-          FROM noah_compute_pool_jobs WHERE owner_scope=? AND cohort=? ${requestId ? 'AND request_id=?' : ''}
+            created_at AS createdAt,deadline,finished_at AS finishedAt${config.expressEnabled ? `,speed,
+            (SELECT COALESCE(SUM(l.cost*j.surcharge_bps/10000),0) FROM noah_compute_pool_lots l WHERE l.job_id=j.id) AS surcharge,
+            (SELECT COALESCE(SUM(o.amount),0) FROM noah_compute_point_ops o
+              WHERE o.cohort=j.cohort AND o.owner_scope=j.owner_scope AND o.kind='refund' AND o.ref=j.id) AS refundedPoints` : ''}
+          FROM noah_compute_pool_jobs j WHERE owner_scope=? AND cohort=? ${requestId ? 'AND request_id=?' : ''}
           ORDER BY created_at DESC,rowid DESC LIMIT 20`,
           owner,
           cohort,
@@ -1398,6 +1535,9 @@ export function createComputePoolStore(
           createdAt: number;
           deadline: number;
           finishedAt: number | null;
+          speed?: PoolSpeed;
+          surcharge?: number;
+          refundedPoints?: number;
         }>(),
         q(
           `SELECT COALESCE(SUM(amount),0) AS n FROM noah_compute_point_ops
@@ -1475,11 +1615,29 @@ export function createComputePoolStore(
         quarantinedUntil: d.quarantinedUntil > now ? d.quarantinedUntil : null,
         lastClaimAt: d.lastClaimAt || null,
       })),
-      jobs: jobs.results.map((job) => ({
+      jobs: jobs.results.map(({ refundedPoints, ...job }) => ({
         ...job,
         title: poolWorkload(job.workload).title,
-        refunded: job.status === 'open' ? 0 : job.cost - job.paid,
+        // An express job held its surcharge too; what came back is the refund on the books.
+        refunded:
+          job.status === 'open'
+            ? 0
+            : job.speed && job.speed !== 'normal'
+              ? (refundedPoints ?? 0)
+              : job.cost - job.paid,
       })),
+      // Present only while the express switch is on: the screen draws the speed choice from it.
+      ...(config.expressEnabled
+        ? {
+            express: {
+              surchargeBps: config.expressSurchargeBps,
+              wideSurchargeBps: config.expressWideSurchargeBps,
+              width: config.expressWidth,
+              wideWidth: config.expressWideWidth,
+              hedge: config.expressHedge,
+            },
+          }
+        : {}),
       results,
       pool: pool ?? {
         devices: 0,
@@ -1503,6 +1661,7 @@ export function createComputePoolStore(
     authenticateDevice,
     deviceStatus,
     submit,
+    estimate,
     submitCompany,
     mintCompany,
     companyMetrics,

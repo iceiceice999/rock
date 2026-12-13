@@ -22,6 +22,11 @@ export function poolFixture(t) {
     f.sql.exec(sql);
     f.sql.exec(sql); // every statement is IF NOT EXISTS: replaying is harmless
   }
+  // 0091 adds two columns (ALTER TABLE has no IF NOT EXISTS). The migrator records it and
+  // applies it once; the closed express switch never reads these columns.
+  const express = readFileSync(new URL('../../../drizzle/0091_noah_compute_express.sql', import.meta.url), 'utf8');
+  assert.equal(express, readFileSync(new URL('../../../drizzle-main/0091_noah_compute_express.sql', import.meta.url), 'utf8'));
+  f.sql.exec(express);
   return f;
 }
 
@@ -70,6 +75,7 @@ export function poolApp(t, overrides = {}, options = {}) {
   const api = createComputePoolApi({
     db: f.db, config, store, now: f.time, random,
     monthlyBase: options.monthlyBase,
+    expressEntitled: options.expressEntitled,
     report: (error) => errors.push(error),
     authenticate: (req) => requestUser(req, { allowEsimCloudIdentity: false, allowDeviceSession: false }),
     authorize: profiles.authorizeRevision,
