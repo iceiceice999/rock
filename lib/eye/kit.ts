@@ -9,6 +9,7 @@
  * - 訪問者にすると、頁は普通のサイトと同じに動く（Eye は押した物を横取りしない）。
  * - 打った文字は、いつも textContent・Text の data で入れる。HTML として入れない。
  */
+import { showOperations } from './operations.ts';
 import { makeKeyholeDoor, type KeyholeDoor } from './door.ts';
 import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
@@ -104,10 +105,10 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     '<div class="cmd" id="cmd" hidden role="dialog" data-sa="aria-label:cmdAria"><div class="in">' + I.spark + '<input id="ci" autocomplete="off" spellcheck="false" maxlength="600" data-sa="aria-label:inputAria"><span class="kbd">esc</span></div>' +
     '<div class="meta"><span class="k" id="mk"></span><a id="ms" target="_blank" rel="noopener noreferrer"></a></div><div class="rows" id="rows" role="listbox"></div>' +
     '<div class="foot"><span data-f="choose"><b class="kbd">↑↓</b> </span><span data-f="run"><b class="kbd">↵</b> </span><span class="say" id="say"></span></div></div>' +
-    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button></div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
+    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button>' + (dev ? '<button type="button" data-tab="ops" aria-pressed="false">運転</button>' : '') + '</div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
     '<div class="pane" id="p-chg"><ul class="chg" id="chg"></ul><p class="other" id="other" hidden></p><div class="acts"><button class="btn go" id="bCopy" type="button" data-s="copy"></button><button class="btn" id="bUndo" type="button" data-s="undoLast"></button><button class="btn" id="bReset" type="button" data-s="resetAll"></button>' + (dev ? '<button class="btn wide" id="bTicket" type="button" data-s="ticket"></button>' : '') + '</div><p class="note" id="note"></p><p class="note"><b data-s="localNote"></b></p></div>' +
     '<div class="pane" id="p-str" hidden><div class="tree" id="tree"></div></div>' +
-    '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div></aside>' +
+    '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div><div class="pane" id="p-ops" hidden></div></aside>' +
     '<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo" data-s="undo"></button></div>' +
     '<div class="spot" id="spot"></div><div class="tip" id="tip" hidden role="dialog" aria-labelledby="tH"><div class="eye" id="tEye"></div><h2 id="tH"></h2><div id="tB"></div><div class="trow"><div class="dots" id="tDots"></div><button class="tlink" id="tSkip" type="button">Skip</button><button class="tbtn ghost" id="tBack" type="button">Back</button><button class="tbtn" id="tNext" type="button">Next</button></div></div>';
   const $ = <T = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
@@ -400,14 +401,18 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   });
 
   /* ── panel: changes, structure, spider ── */
+  let releaseOps:(()=>void)|undefined;
+  const clearOps=()=>{releaseOps?.();releaseOps=undefined;};
+  cleanups.push(clearOps);
   function panel(tab: string) {
+    clearOps();
     const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    ['chg', 'str', 'spi'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
+    ['chg', 'str', 'spi', 'ops'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
     $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
-    if (!same) { drawTree(); spider(); }
+    if (!same) { drawTree(); spider(); if (tab==='ops' && dev && A.dev) releaseOps=showOperations($('#p-ops')); }
   }
-  const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
+  const closePanel = () => { clearOps(); $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
   $$('[data-tab]').forEach(b => { b.onclick = () => { $('#panel').hidden = true; panel(b.dataset.tab ?? 'chg'); }; });
   function drawTree() {
@@ -509,7 +514,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   $('#tNext').onclick = tourNext; $('#tBack').onclick = () => tourShow(Math.max(0, tour.i - 1)); $('#tSkip').onclick = tourEnd; $('#bTour').onclick = () => tourShow(0);
 
   /* ── developer: see what another audience sees, in place (its language, welcome card and tour) ── */
-  function previewAudience(k: EyeAudience) { const a = pool[k]; if (!a || a === A) return; if (tour.on) tourEnd(); close(); closePanel(); applyAudience(a); paint(); setMode(true); drawLog(); tourShow(0); }
+  function previewAudience(k: EyeAudience) { const a = pool[k]; if (!a || a === A) return; if (tour.on) tourEnd(); close(); closePanel(); applyAudience(a); const operationsTab=root.querySelector<HTMLElement>('[data-tab="ops"]'); if(operationsTab)operationsTab.hidden=!a.dev; paint(); setMode(true); drawLog(); tourShow(0); }
   if (dev) { $$('[data-aud]').forEach(b => { b.onclick = () => previewAudience(b.dataset.aud as EyeAudience); }); $<HTMLSelectElement>('#pvs').onchange = () => previewAudience($<HTMLSelectElement>('#pvs').value as EyeAudience); }
 
   /* ── sticky header under the strip, the phone keyboard ── */
