@@ -43,7 +43,7 @@ export type PoolConfig = {
   maxDevices: number;
   idleDeviceMs: number;
   submitPerMinute: number;
-  /** 速い便（2026-12-14、作業票 295）。NOAH_COMPUTE_EXPRESS=on で、受付が開いている時だけ真。 */
+  /** 速い便（2026-12-14、作業票 300）。NOAH_COMPUTE_EXPRESS=on で、受付が開いている時だけ真。 */
   expressEnabled: boolean;
   /** 速い便の上乗せ（1 万分率）。採用した端末の持ち主へ、依頼した人の預かりから払う。 */
   expressSurchargeBps: number;

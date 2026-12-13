@@ -6,7 +6,7 @@ import { createComputePoolStore } from '../lib/noah-compute-pool-store.ts';
 import { decideExecutionPlacement } from '../lib/sky-company-order.ts';
 import { jobConsent, poolApp } from './fixtures/noah/compute-pool.mjs';
 
-// 速い便（2026-12-14、作業票 295。docs/noah/memo-20261214-design.md の 9 章）。
+// 速い便（2026-12-14、作業票 300。docs/noah/memo-20261214-design.md の 9 章）。
 // Every acceptance condition of design 9.4 has a test here that fails when the condition breaks.
 
 const EXPRESS = { canaryReward: 0, expressEnabled: true };
@@ -312,7 +312,7 @@ void test('width: at most `expressWidth` express lots of one person go first; th
   const devices = names.map((name) => all[name]);
   const late = all.late;
   const ann = await ownerScopeFor('ann');
-  const normal = await submitted(app, 'bob', 2);
+  await submitted(app, 'bob', 2);
   app.f.advance(1000);
   const express = await submitted(app, 'ann', 5, 'express');
   const order = [];

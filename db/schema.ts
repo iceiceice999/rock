@@ -3501,7 +3501,7 @@ export const noahComputePoolJobs = sqliteTable('noah_compute_pool_jobs', {
   status: text('status').notNull(),
   settled: integer('settled').notNull().default(0),
   finishedAt: integer('finished_at'),
-  // 速い便（drizzle/0091_noah_compute_express.sql、作業票 295）。
+  // 速い便（drizzle/0091_noah_compute_express.sql、作業票 300）。
   speed: text('speed').notNull().default('normal'),
   surchargeBps: integer('surcharge_bps').notNull().default(0),
 }, t => [
