@@ -118,7 +118,7 @@ Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続け�
 
 <a href="https://avocadomini.si/#technology"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/mii-tower-on-dock.webp"><img src="docs/assets/readme/mii-body-motion.webp" alt="円形ドックに載ったmiiの全景から、筐体の内部に寄っていく公式デザイン映像" width="100%"></picture></a>
 
-*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
+*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [Eveの音声操作とNoahの確認履歴](docs/mii/design/30-cardputer.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
 
 <table>
 <tr>
