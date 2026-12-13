@@ -92,6 +92,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "compute",
+      "title": "みんなの計算を収益 Agent に使い、/eye から動かす",
+      "detail": "「みんなの計算」を収益 Agent に使い、運営者は共通の管理画面 /eye から動かす。運営本人の確認には、今あるサーバーの登録を使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。「みんなの計算」を収益Agentに使い、運営者は"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-compute-93485d"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "device",
       "title": "mii 試作機の登録確認の判断を区別して残す",
       "detail": "mii 試作機の Noah 登録確認は、許可・却下・時間切れを区別して Mac に蓄積し、過去の判断を再利用しない。",
