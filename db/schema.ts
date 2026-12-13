@@ -4203,7 +4203,166 @@ export const noahPuzzleProgress = sqliteTable('noah_puzzle_progress', {
   completedAt: integer('completed_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.periodIndex] })]);
 
-// Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。作業票 285）。DDL は drizzle/0083_noah_cabins.sql。
+// こどもの Ark と年輪（作業票 286）。DDL は drizzle/0084_noah_ark_children.sql。
+export const noahArkChildren = sqliteTable('noah_ark_children', {
+  id: text('id').primaryKey().notNull(),
+  parentOwnerId: text('parent_owner_id'),
+  label: text('label'),
+  birthMonth: text('birth_month'),
+  registeredAt: integer('registered_at').notNull(),
+  state: text('state').notNull(),
+  removedAt: integer('removed_at'),
+}, (t) => [index('noah_ark_children_parent').on(t.parentOwnerId, t.state)]);
+
+export const noahArkRings = sqliteTable('noah_ark_rings', {
+  childId: text('child_id').notNull(),
+  month: text('month').notNull(),
+}, (t) => [primaryKey({ columns: [t.childId, t.month] })]);
+
+// 続けて任せる Agent（作業票 290。drizzle/0083_noah_standing.sql）。本人の文は *_cipher（暗号）の中にだけ置く。
+export const noahStandingAgents = sqliteTable('noah_standing_agents', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  state: text('state').notNull(),
+  reason: text('reason'),
+  connectionId: text('connection_id').notNull(),
+  profileDigest: text('profile_digest').notNull(),
+  agentRevision: integer('agent_revision').notNull(),
+  timeZone: text('time_zone').notNull(),
+  dailyRuns: integer('daily_runs').notNull(),
+  runningRunId: text('running_run_id'),
+  runningSince: integer('running_since'),
+  runDay: text('run_day').notNull().default(''),
+  runCount: integer('run_count').notNull().default(0),
+  failStreak: integer('fail_streak').notNull().default(0),
+  lastRunAt: integer('last_run_at'),
+  lastOpenedAt: integer('last_opened_at').notNull(),
+  pumpedAt: integer('pumped_at').notNull().default(0),
+  approvedAt: integer('approved_at').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.agentId] }),
+  index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
+  index('noah_standing_agents_state').on(t.state, t.updatedAt),
+  check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
+  check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
+  check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),
+]);
+export const noahStandingEvents = sqliteTable('noah_standing_events', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  source: text('source').notNull(),
+  eventKey: text('event_key').notNull(),
+  payloadCipher: text('payload_cipher'),
+  status: text('status').notNull(),
+  reason: text('reason'),
+  runId: text('run_id'),
+  attempts: integer('attempts').notNull().default(0),
+  notBefore: integer('not_before').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  claimedAt: integer('claimed_at'),
+  finishedAt: integer('finished_at'),
+}, t => [
+  uniqueIndex('noah_standing_events_key').on(t.ownerId, t.agentId, t.eventKey),
+  index('noah_standing_events_due').on(t.status, t.notBefore, t.createdAt),
+  index('noah_standing_events_run').on(t.runId),
+  check('noah_standing_events_source_values', sql`${t.source} IN ('schedule', 'follow_up', 'owner_reply', 'owner_message', 'work_returned', 'sns', 'x_like', 'share')`),
+  check('noah_standing_events_status_values', sql`${t.status} IN ('pending', 'claimed', 'done', 'skipped', 'failed', 'unknown')`),
+  check('noah_standing_events_payload', sql`${t.status} IN ('pending', 'claimed') OR ${t.payloadCipher} IS NULL`),
+  check('noah_standing_events_claimed_run', sql`${t.status} <> 'claimed' OR ${t.runId} IS NOT NULL`),
+]);
+export const noahStandingTimers = sqliteTable('noah_standing_timers', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  kind: text('kind').notNull(),
+  setBy: text('set_by').notNull(),
+  dueAt: integer('due_at').notNull(),
+  everyMs: integer('every_ms').notNull(),
+  untilAt: integer('until_at'),
+  note: text('note').notNull().default(''),
+  requestCipher: text('request_cipher'),
+  state: text('state').notNull(),
+  firedCount: integer('fired_count').notNull().default(0),
+  createdRunId: text('created_run_id'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  index('noah_standing_timers_due').on(t.state, t.dueAt),
+  index('noah_standing_timers_agent').on(t.ownerId, t.agentId, t.state),
+  uniqueIndex('noah_standing_timers_run').on(t.createdRunId).where(sql`${t.createdRunId} IS NOT NULL`),
+  uniqueIndex('noah_standing_timers_owner_schedule').on(t.ownerId, t.agentId).where(sql`${t.kind} = 'schedule' AND ${t.setBy} = 'owner' AND ${t.state} <> 'done'`),
+  check('noah_standing_timers_kind_values', sql`${t.kind} IN ('schedule', 'follow_up')`),
+  check('noah_standing_timers_every_values', sql`${t.everyMs} IN (0, 3600000, 86400000, 604800000)`),
+  check('noah_standing_timers_state_values', sql`${t.state} IN ('active', 'paused', 'done')`),
+  check('noah_standing_timers_follow_up_once', sql`${t.kind} <> 'follow_up' OR ${t.everyMs} = 0`),
+  check('noah_standing_timers_agent_follow_up', sql`${t.setBy} <> 'agent' OR (${t.kind} = 'follow_up' AND ${t.createdRunId} IS NOT NULL)`),
+]);
+export const noahStandingMemory = sqliteTable('noah_standing_memory', {
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  path: text('path').notNull(),
+  bodyCipher: text('body_cipher').notNull(),
+  bytes: integer('bytes').notNull(),
+  writtenBy: text('written_by').notNull(),
+  confirmed: integer('confirmed').notNull().default(1),
+  runId: text('run_id'),
+  updatedAt: integer('updated_at').notNull(),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.agentId, t.path] }),
+  check('noah_standing_memory_written_by_values', sql`${t.writtenBy} IN ('owner', 'agent', 'system')`),
+  check('noah_standing_memory_bytes', sql`${t.bytes} BETWEEN 0 AND 8192`),
+]);
+export const noahStandingMessages = sqliteTable('noah_standing_messages', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  runId: text('run_id'),
+  dedupeKey: text('dedupe_key').notNull(),
+  kind: text('kind').notNull(),
+  code: text('code'),
+  contentCipher: text('content_cipher'),
+  bodySha256: text('body_sha256'),
+  answerCipher: text('answer_cipher'),
+  usedRunId: text('used_run_id'),
+  askExpiresAt: integer('ask_expires_at'),
+  state: text('state').notNull(),
+  push: text('push').notNull(),
+  pushAfter: integer('push_after').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+  readAt: integer('read_at'),
+  answeredAt: integer('answered_at'),
+  revision: integer('revision').notNull().default(1),
+}, t => [
+  uniqueIndex('noah_standing_messages_key').on(t.ownerId, t.agentId, t.dedupeKey),
+  index('noah_standing_messages_owner').on(t.ownerId, t.createdAt),
+  index('noah_standing_messages_push').on(t.push, t.pushAfter),
+  check('noah_standing_messages_kind_values', sql`${t.kind} IN ('report', 'ask', 'notice')`),
+  check('noah_standing_messages_state_values', sql`${t.state} IN ('new', 'read', 'answered', 'expired', 'dropped')`),
+  check('noah_standing_messages_push_values', sql`${t.push} IN ('none', 'pending', 'sent', 'skipped')`),
+  check('noah_standing_messages_notice_code', sql`${t.kind} <> 'notice' OR ${t.code} IS NOT NULL`),
+  check('noah_standing_messages_content', sql`${t.kind} = 'notice' OR ${t.contentCipher} IS NOT NULL`),
+]);
+
+// 親と子を結ぶ表（作業票 290。祖先の作者を引く）。DDL は drizzle/0085_noah_agent_parents.sql。読み書きは lib/noah-lineage-creators.ts。
+export const noahAgentParents = sqliteTable('noah_agent_parents', {
+  familyKey: text('family_key').notNull(),
+  parentFamilyKey: text('parent_family_key').notNull(),
+  weightNum: integer('weight_num').notNull(),
+  weightDen: integer('weight_den').notNull(),
+  parentOwnerId: text('parent_owner_id'),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.familyKey, t.parentFamilyKey] }),
+  index('noah_agent_parents_parent').on(t.parentFamilyKey),
+]);
+
+// Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。作業票 285）。DDL は drizzle/0086_noah_cabins.sql。
 export const noahCabinSeries = sqliteTable('noah_cabin_series', {
   familyKey: text('family_key').primaryKey().notNull(),
   creatorOwnerId: text('creator_owner_id').notNull(),

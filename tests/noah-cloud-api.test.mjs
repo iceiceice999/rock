@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNoahCloudApi, createNoahCloudResultApi, noahCloudRuntime } from '../lib/noah-cloud-api.ts';
-import { createNoahPersonalAgentsApi, personalAgents } from '../lib/noah-personal-agents.ts';
+import { createNoahPersonalAgentsApi, personalAgents, personalWorkPrompt } from '../lib/noah-personal-agents.ts';
 import { eveAdviceProposal, eveReturnedProposal } from '../lib/eve-consultation-proposal.ts';
 import { noahProjectDetail } from '../lib/noah-project-api.ts';
 import { createNoahAskApi } from '../lib/noah-ask.ts';
@@ -523,6 +523,33 @@ void test('a personal Hermes work from before text-only execution reuses its adm
   const result = (await (await w.request(start)).json()).job;
   assert.equal(result.result.text, '以前の実行結果');
   assert.equal(result.runtimePurpose, undefined);
+});
+
+// 続けて任せる Agent（作業票 290・仕様書 6.1）: personalPrompt と workMark を渡した時だけ、文と印が変わる。渡さない時は、今と 1 字も変わらない。
+void test('only a server-side standing run changes the personal prompt and marks the Work; the default path is unchanged', async t => {
+  const plan = { name: '献立', summary: '献立を考える', input: '材料', outcome: '献立', acceptance: '3品', steps: [{ role: '考える', output: '献立' }] };
+  const personalAgentId = id(150), label = '続けて任せた回';
+  const run = async (extra) => {
+    const w = await world(t, true, extra), store = personalAgents(w.f.db);
+    await store.create('owner-a', store.record(personalAgentId, plan, plan.name), 32);
+    const response = await w.request({ action: 'start', connectionId: id(6), jobId: id(151), personalAgentId, prompt: label });
+    assert.equal(response.status, 202);
+    const stored = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(id(151)).payload);
+    return { dispatched: w.starts.at(-1), stored, job: (await response.json()).job };
+  };
+  const plain = await run({});
+  assert.equal(plain.dispatched.prompt, personalWorkPrompt(plan, label));
+  assert.equal(plain.stored.noahRemote.cloud.standing, undefined);
+  assert.equal(plain.job.standing, false);
+  const standing = await run({ personalPrompt: (saved, input) => `STANDING ${saved.name} ${input}`, workMark: { standing: true } });
+  assert.equal(standing.dispatched.prompt, `STANDING ${plan.name} ${label}`);
+  assert.equal(standing.stored.noahRemote.cloud.standing, true);
+  assert.equal(standing.job.standing, true);
+  assert.equal(standing.stored.noahRemote.prompt, label, 'the Work keeps only the fixed label, never the standing context');
+  assert.notEqual(standing.stored.noahRemote.inputSha256, plain.stored.noahRemote.inputSha256, 'the standing prompt version is part of the fingerprint');
+  // body からは渡せない（許す鍵の一覧は変えていない）。
+  const w = await world(t, true);
+  assert.equal((await w.request({ action: 'start', connectionId: id(6), jobId: id(152), personalAgentId, prompt: label, workMark: { standing: true } })).status, 400);
 });
 
 void test('Cabin range (task 285): only a holder\'s start carries the maker\'s rulers; without the gate nothing is added', async t => {

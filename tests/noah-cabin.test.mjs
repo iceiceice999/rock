@@ -14,10 +14,10 @@ import { poolConfig, poolFixture } from './fixtures/noah/compute-pool.mjs';
 const DAY = 86_400_000;
 const FAMILY = 'mcp-registry:test.provider/agent-1';
 const PERKS = { dailyRuns: 40, priority: true, heavyModel: false, commercial: true };
-const migration = readFileSync(new URL('../drizzle/0083_noah_cabins.sql', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../drizzle/0086_noah_cabins.sql', import.meta.url), 'utf8');
 
 void test('the migration is the same in both lineages, only adds, and runs twice without change', () => {
-  assert.equal(migration, readFileSync(new URL('../drizzle-main/0083_noah_cabins.sql', import.meta.url), 'utf8'));
+  assert.equal(migration, readFileSync(new URL('../drizzle-main/0086_noah_cabins.sql', import.meta.url), 'utf8'));
   assert.doesNotMatch(migration.replace(/BEFORE (?:UPDATE|DELETE) ON [a-z_]+/g, ''), /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER)\b/i);
 });
 
