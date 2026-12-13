@@ -1,83 +1,24 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectDevice, deviceToken } from '@/lib/device';
 import { connectMcp, executeApprovedMcpTool, listMcpConnections, prepareMcpTool } from '@/lib/mcp-hub';
-import {
-  APP_NAME,
-  BULK_MOVE_THRESHOLD,
-  CANDIDATE_DIR,
-  CATEGORIES,
-  CATEGORY_LABELS,
-  LOCAL_SERVER_ID,
-  QUESTIONS,
-  TOOL_NAMES,
-  bulkConfirmation,
-} from '@/toolkits/noah-letting-go/record.mjs';
+import { APP_NAME, BULK_MOVE_THRESHOLD, CANDIDATE_DIR, CATEGORIES, LOCAL_SERVER_ID, TOOL_NAMES, bulkConfirmation, farewellLines } from '@/toolkits/noah-letting-go/record.mjs';
+import { CARD_FIELDS, CARD_STALE_DAYS, LettingGoCard } from './noah-letting-go-card';
+import { LettingGoConnect, LettingGoConnected } from './noah-letting-go-connect';
+import { LettingGoPlaces, type ModelProblem, type Progress } from './noah-letting-go-places';
+import { LettingGoResults, type Decision } from './noah-letting-go-results';
+import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, Item, Place } from './noah-letting-go-types';
+import { createCallQueue, day, daysSince, lines, messageOf, readResult } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
 import shared from './noah-print-queue-recovery.module.css';
 import own from './noah-letting-go.module.css';
 
-type Place = { label: string; kind: 'home' | 'cloud' | 'external'; folder: string };
-type Card = { name: string; doingNow: string[]; livePlans: string[]; people: string[]; finished: string[]; letGoExamples: string[]; keepExamples: string[]; updatedAt: string | null };
-type Item = {
-  id: string;
-  rel: string;
-  rootName: string;
-  name: string;
-  size: number;
-  modifiedAt: string;
-  lastOpenedAt: string | null;
-  category: string;
-  basis: string;
-  reason: string;
-  question: string;
-  cloudOnly: boolean;
-  readable: boolean;
-};
-type Report = {
-  reportId: string;
-  createdAt: string;
-  model: { spec: string; local: boolean } | null;
-  truncated: boolean;
-  summary: { category: string; label: string; count: number }[];
-  shown: number;
-  total: number;
-  items: Item[];
-};
-type Batch = { root: string; batch: string; movedAt: string; count: number; askToEmpty: boolean };
-type ToolResult = {
-  status: string;
-  writes: string;
-  message?: string;
-  places?: Place[];
-  profile?: Card;
-  jobId?: string;
-  done?: number;
-  total?: number;
-  report?: Report;
-  moved?: { id: string }[];
-  skipped?: { id: string; reason: string }[];
-  batches?: Batch[];
-  restored?: { id: string }[];
-};
 type Pending = { tool: string; args: Record<string, unknown>; token: string; lines: string[]; after: 'move' | 'restore' };
-
-const CARD_FIELDS: { key: keyof Omit<Card, 'name' | 'updatedAt'>; label: string; hint: string }[] = [
-  { key: 'doingNow', label: '今している事', hint: '例: iOS アプリ開発 / avokado の事業' },
-  { key: 'livePlans', label: 'まだ生きている計画', hint: '例: 東大文学部の学士入学 / 大学院の出願' },
-  { key: 'finished', label: 'もう終わった事', hint: '例: 大学 1 年のサークル選び / 修士（2026 年 3 月修了）' },
-  { key: 'people', label: '大事な人', hint: 'その人が写っている・その人からの物は、残す寄りにします' },
-  { key: 'letGoExamples', label: '手放してよい物の例', hint: '例: 入らなかったサークルのパンフレット' },
-  { key: 'keepExamples', label: '絶対に残す物の例', hint: '例: 研究のデータ / 家族の写真' },
-];
-const MODELS = [
-  { value: 'ollama:qwen2.5:7b-instruct', label: 'この PC の中のモデル（Ollama・qwen2.5 7B）', note: '中身は PC の外へ出ません。' },
-  { value: 'none', label: 'モデルを使わない', note: '同じ物の写しとインストーラーだけを見分けます。' },
-];
-const ORDER = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
+type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; model: string | null };
+const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, model: null };
 const SKIP_TEXT: Record<string, string> = {
   'changed-since-report': '見た後に変わった',
   'other-disk': '別のディスクには移さない',
@@ -87,36 +28,31 @@ const SKIP_TEXT: Record<string, string> = {
   'not-in-candidates': '候補フォルダに無い',
 };
 
-function readResult(value: unknown): ToolResult {
-  const structured = (value as { structuredContent?: unknown } | null)?.structuredContent;
-  if (!structured || typeof structured !== 'object' || Array.isArray(structured) || typeof (structured as ToolResult).status !== 'string')
-    throw new Error(`${APP_NAME}から、読める答えが返りませんでした。`);
-  return structured as ToolResult;
-}
-
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : '操作を完了できませんでした。';
-}
-
 function focusOnMount(node: HTMLElement | null) {
   node?.focus();
 }
 
-function lines(text: string) {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-function day(value: string | null) {
-  return value ? value.slice(0, 10) : '—';
+/** Replaces items by id (an item the second look changed comes again) and keeps the order they came in. */
+function merge(current: Item[], incoming: Item[]) {
+  if (!incoming.length) return current;
+  const next = [...current];
+  const index = new Map(next.map((item, position) => [item.id, position]));
+  for (const item of incoming) {
+    const at = index.get(item.id);
+    if (at === undefined) {
+      index.set(item.id, next.length);
+      next.push(item);
+    } else next[at] = item;
+  }
+  return next;
 }
 
 /**
- * The Noah side of the letting-go agent. Reading (places, the card, a look)
- * runs on one click and changes no file. Moving to the candidate folder and
- * moving back show exactly what will happen and run once after "承認して実行".
+ * The Noah side of the letting-go agent (codex/tasks/277 G). Reading (the
+ * places, the card, a look, a small picture) runs on one click and changes no
+ * file. Moving and moving back show exactly what will happen, with the words
+ * of farewell, and run once after "承認して実行". The file's content never
+ * leaves the PC: the judging model runs there.
  */
 export default function NoahLettingGo() {
   const [connected, setConnected] = useState(false);
@@ -124,36 +60,50 @@ export default function NoahLettingGo() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [doctor, setDoctor] = useState<{ rows: DoctorRow[]; model: DoctorModel | null } | null>(null);
   const [places, setPlaces] = useState<Place[]>([]);
   const [folders, setFolders] = useState<string[]>([]);
   const [extraFolder, setExtraFolder] = useState('');
   const [card, setCard] = useState<Record<string, string>>({});
   const [cardName, setCardName] = useState('');
-  const [model, setModel] = useState(MODELS[0].value);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [report, setReport] = useState<Report | null>(null);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [cardUpdatedAt, setCardUpdatedAt] = useState<string | null>(null);
+  const [model, setModel] = useState('auto');
+  const [problem, setProblem] = useState<ModelProblem | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [head, setHead] = useState<Head>(EMPTY_HEAD);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [unchosen, setUnchosen] = useState<string[]>([]);
   const [bulkUnderstood, setBulkUnderstood] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [batches, setBatches] = useState<Batch[]>([]);
   const polling = useRef(false);
+  const queue = useRef(createCallQueue()).current;
 
   useEffect(() => () => {
     polling.current = false;
   }, []);
 
-  const grouped = useMemo(() => {
-    const groups = new Map<string, Item[]>();
-    for (const item of report?.items ?? []) groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
-    return ORDER.map((category) => ({ category, items: groups.get(category) ?? [] })).filter((group) => group.items.length);
-  }, [report]);
   const allFolders = useMemo(() => [...new Set([...folders, ...lines(extraFolder)])], [folders, extraFolder]);
   const cardFilled = CARD_FIELDS.some((field) => ['doingNow', 'livePlans', 'finished'].includes(field.key) && lines(card[field.key] ?? '').length);
+  const counts = useMemo<Counts | null>(() => {
+    if (!items.length && !jobId) return null;
+    const out: Counts = { 'let-go': 0, unsure: 0, keep: 0, protect: 0, unjudged: 0 };
+    for (const item of items) out[item.category as keyof Counts] += 1;
+    return out;
+  }, [items, jobId]);
+  const age = daysSince(cardUpdatedAt);
 
-  async function call(tool: string, args: Record<string, unknown>) {
-    const approval = await prepareMcpTool(LOCAL_SERVER_ID, tool, args);
-    return readResult(await executeApprovedMcpTool(LOCAL_SERVER_ID, tool, args, approval.approvalToken));
-  }
+  const call = useCallback(
+    (tool: string, args: Record<string, unknown>, background = false) =>
+      queue(async () => {
+        const approval = await prepareMcpTool(LOCAL_SERVER_ID, tool, args);
+        return readResult(await executeApprovedMcpTool(LOCAL_SERVER_ID, tool, args, approval.approvalToken));
+      }, { background }),
+    [queue],
+  );
 
   async function guarded(action: () => Promise<void>) {
     setBusy(true);
@@ -181,9 +131,9 @@ export default function NoahLettingGo() {
   const connect = () =>
     guarded(async () => {
       if (!deviceToken()) await connectDevice();
-      const server = (await servers()).find((item) => item.id === LOCAL_SERVER_ID);
-      if (!server) throw new Error(`「${APP_NAME}」が見つかりません。下の手順 2 で起動してから、もう一度押してください。`);
-      const passport = server.state === 'connected' && server.passport ? server.passport : await connectMcp(LOCAL_SERVER_ID);
+      const server = (await queue(servers)).find((item) => item.id === LOCAL_SERVER_ID);
+      if (!server) throw new Error(`「${APP_NAME}」が見つかりません。手順 1 で「Noah 手放す物を見分ける.command」を開いてから、もう一度押してください。`);
+      const passport = server.state === 'connected' && server.passport ? server.passport : await queue(() => connectMcp(LOCAL_SERVER_ID));
       setVersion(passport.server.version);
       setConnected(true);
       const [found, profile] = [await call(TOOL_NAMES.places, {}), await call(TOOL_NAMES.profile, {})];
@@ -191,64 +141,134 @@ export default function NoahLettingGo() {
       setFolders((found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder));
       if (profile.profile) {
         setCardName(profile.profile.name);
+        setCardUpdatedAt(profile.profile.updatedAt);
         setCard(Object.fromEntries(CARD_FIELDS.map((field) => [field.key, (profile.profile?.[field.key] ?? []).join('\n')])));
       }
+      // What this PC can do; it asks the model one short question, so it runs beside the rest.
+      void call(TOOL_NAMES.doctor, {}).then(
+        (result) => setDoctor({ rows: result.rows ?? [], model: (result.model as DoctorModel | undefined) ?? null }),
+        () => setDoctor({ rows: [], model: null }),
+      );
     });
 
   const saveCard = () =>
     guarded(async () => {
       const value = Object.fromEntries(CARD_FIELDS.map((field) => [field.key, lines(card[field.key] ?? '')]));
       const saved = await call(TOOL_NAMES.profile, { card: { name: cardName, ...value } });
+      setCardUpdatedAt(saved.profile?.updatedAt ?? null);
       setNotice(saved.message ?? '保存しました。');
     });
 
-  async function poll(jobId: string) {
+  async function poll(id: string) {
     polling.current = true;
+    let since = 0;
     while (polling.current) {
-      const status = await call(TOOL_NAMES.scanStatus, { jobId });
-      if (status.status === 'running') {
-        setProgress({ done: status.done ?? 0, total: status.total ?? 0 });
-        await new Promise((done) => setTimeout(done, 2_000));
+      const status = await call(TOOL_NAMES.scanStatus, { jobId: id, since });
+      if (status.status === 'unknown-job') throw new Error(status.message ?? '見分けが見つかりません。');
+      const incoming = status.items ?? [];
+      setItems((current) => merge(current, incoming));
+      since = status.next ?? since;
+      setHead((current) => ({ ...current, bundles: status.bundles ?? [], bundleCount: status.bundleCount ?? 0, cloudOnlyCount: status.cloudOnlyCount ?? 0 }));
+      setProgress({ done: status.done ?? 0, total: status.total ?? 0, perHour: status.perHour ?? null });
+      if (status.status === 'running' || status.more) {
+        if (!status.more) await new Promise((done) => setTimeout(done, 1_500));
         continue;
       }
       polling.current = false;
       setProgress(null);
-      if (status.status !== 'judged' || !status.report) throw new Error(status.message ?? '見分けられませんでした。');
-      setReport(status.report);
-      setChosen(status.report.items.filter((item) => item.category === CATEGORIES.letGo).map((item) => item.id));
+      setJobId(null);
+      setStopping(false);
+      if (status.status === 'failed') throw new Error(status.message ?? '見分けられませんでした。');
+      setReportId(status.reportId ?? null);
       setBulkUnderstood(false);
       setNotice(status.message ?? '');
     }
   }
 
-  const look = () =>
+  const look = (override?: string) =>
     guarded(async () => {
       if (!allFolders.length) throw new Error('見る場所を 1 つ以上選んでください。');
       if (!cardFilled) throw new Error('先に「今のわたし」を 1 行以上書いて、保存してください。今の人生が分からないと、いらない物も決められません。');
-      setReport(null);
+      setItems([]);
+      setReportId(null);
+      setUnchosen([]);
       setPending(null);
-      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model });
+      setProblem(null);
+      setHead(EMPTY_HEAD);
+      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model: override ?? model });
+      if (started.status === 'model-missing' || started.status === 'ollama-not-running') {
+        setProblem({ status: started.status, recommend: started.recommend ?? null, sizeGB: started.sizeGB ?? null, message: started.message ?? '' });
+        return;
+      }
       if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');
-      setProgress({ done: 0, total: 0 });
+      setJobId(started.jobId);
+      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null });
+      setProgress({ done: 0, total: 0, perHour: null });
       await poll(started.jobId);
       const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
       setBatches(listed.batches ?? []);
     });
 
+  // Stopping runs beside the look (which keeps reading until the report is saved).
+  async function stop() {
+    if (!jobId) return;
+    setStopping(true);
+    try {
+      const result = await call(TOOL_NAMES.scanCancel, { jobId });
+      setNotice(result.message ?? '');
+    } catch (reason) {
+      setError(messageOf(reason));
+      setStopping(false);
+    }
+  }
+
+  const decide = (id: string, decision: Decision, note?: string) =>
+    guarded(async () => {
+      if (!reportId) return;
+      const result = await call(TOOL_NAMES.decide, { reportId, itemId: id, decision, ...(note?.trim() ? { note: note.trim() } : {}) });
+      if (result.status !== 'decided' || !result.item || !result.reportId) {
+        setNotice(result.message ?? '変えていません。');
+        return;
+      }
+      const decided = result.item;
+      setReportId(result.reportId);
+      setItems((current) => merge(current, [decided]));
+      if (decided.category === CATEGORIES.letGo) setUnchosen((ids) => ids.filter((value) => value !== id));
+      setNotice(result.message ?? '');
+    });
+
+  const reveal = (id: string) =>
+    guarded(async () => {
+      if (!reportId) return;
+      setNotice((await call(TOOL_NAMES.reveal, { reportId, itemId: id })).message ?? '');
+    });
+
+  const preview = useCallback(
+    async (id: string) => {
+      if (!reportId) return null;
+      const result = await call(TOOL_NAMES.preview, { reportId, itemId: id }, true);
+      return result.status === 'ok' && result.dataBase64 ? `data:${result.mime ?? 'image/jpeg'};base64,${result.dataBase64}` : null;
+    },
+    [call, reportId],
+  );
+
+  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !unchosen.includes(item.id));
+
   const prepareMove = () =>
     guarded(async () => {
-      if (!report || !chosen.length) throw new Error('移す物を選んでください。');
-      const bulk = chosen.length > BULK_MOVE_THRESHOLD;
-      if (bulk && !bulkUnderstood) throw new Error(`${chosen.length} 件をまとめて移す事を確かめてください。`);
-      const args = { reportId: report.reportId, itemIds: chosen, ...(bulk ? { confirmation: bulkConfirmation(chosen.length) } : {}) };
-      const approval = await prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.move, args);
+      if (!reportId || !chosenItems.length) throw new Error('移す物を選んでください。');
+      const bulk = chosenItems.length > BULK_MOVE_THRESHOLD;
+      if (bulk && !bulkUnderstood) throw new Error(`${chosenItems.length} 件をまとめて移す事を確かめてください。`);
+      const args = { reportId, itemIds: chosenItems.map((item) => item.id), ...(bulk ? { confirmation: bulkConfirmation(chosenItems.length) } : {}) };
+      const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.move, args));
       setPending({
         tool: TOOL_NAMES.move,
         args,
         token: approval.approvalToken,
         after: 'move',
         lines: [
-          `選んだ ${chosen.length} 件を、見たフォルダの中の「${CANDIDATE_DIR}」へ移します。`,
+          ...farewellLines(chosenItems),
+          `選んだ ${chosenItems.length} 件を、見たフォルダの中の「${CANDIDATE_DIR}」へ移します。`,
           '消しません。上書きしません。別のディスクへは移しません。',
           '見た後に変わったファイルは移しません。移した物は、いつでも元に戻せます。',
         ],
@@ -258,7 +278,7 @@ export default function NoahLettingGo() {
   const prepareRestore = (batch: Batch) =>
     guarded(async () => {
       const args = { folder: batch.root, batch: batch.batch };
-      const approval = await prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.restore, args);
+      const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.restore, args));
       setPending({
         tool: TOOL_NAMES.restore,
         args,
@@ -268,18 +288,22 @@ export default function NoahLettingGo() {
       });
     });
 
+  const revealBatch = (batch: Batch) =>
+    guarded(async () => {
+      setNotice((await call(TOOL_NAMES.reveal, { folder: batch.root, batch: batch.batch })).message ?? '');
+    });
+
   const approve = () =>
     guarded(async () => {
       const current = pending;
       if (!current) return;
       setPending(null);
-      const result = readResult(await executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token));
+      const result = readResult(await queue(() => executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token)));
       const skipped = (result.skipped ?? []).filter((item) => !item.reason.startsWith('category-'));
       setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `移していない: ${SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
-      if (current.after === 'move' && report) {
+      if (current.after === 'move') {
         const moved = new Set((result.moved ?? []).map((item) => item.id));
-        setReport({ ...report, items: report.items.filter((item) => !moved.has(item.id)) });
-        setChosen((ids) => ids.filter((id) => !moved.has(id)));
+        setItems((list) => list.filter((item) => !moved.has(item.id)));
       }
       const listed = await call(TOOL_NAMES.moves, { folders: allFolders });
       setBatches(listed.batches ?? []);
@@ -287,181 +311,63 @@ export default function NoahLettingGo() {
 
   return (
     <section className={styles.connection} aria-label={APP_NAME} aria-busy={busy}>
-      {!connected && (
-        <>
-          <h2>PC につなぐ</h2>
-          <p>この Agent は、ファイルのある PC の中で、ファイルを読んで見分けます。ファイルのある PC のブラウザで、この画面を開いてください（スマホからは PC のファイルに届きません）。</p>
-          <ol className={plain.steps}>
-            <li>
-              <strong>判定のモデルを入れる（一度だけ）</strong>
-              <span>
-                Ollama を入れて、ターミナルで <code className={shared.code}>ollama pull qwen2.5:7b-instruct</code>。入れない時は、同じ物の写しとインストーラーだけを見分けます。
-              </span>
-            </li>
-            <li>
-              <strong>「Sky MCP 接続」と「手放す物を見分ける」を起動する</strong>
-              <span>
-                下の配布パックを開き、Mac は「Sky MCP接続.command」と「Noah 手放す物を見分ける.command」、Linux は <code className={shared.code}>node noah-letting-go/app.mjs</code> を動かします。
-              </span>
-            </li>
-            <li>
-              <strong>下の「このPCを接続」を押す</strong>
-              <span>Noah へのサインインが要ります。ブラウザがこの PC への接続を尋ねたら許可します。</span>
-            </li>
-          </ol>
-          <div className={shared.actions}>
-            <a className={`${overview.starterAction} ${shared.download}`} href="/toolkits/sky-mcp-connector.zip" download>
-              配布パックを保存する（sky-mcp-connector.zip）
-            </a>
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => void connect()}>
-              {busy ? '接続しています…' : 'このPCを接続'}
-            </button>
-          </div>
-        </>
-      )}
+      {!connected && <LettingGoConnect busy={busy} onConnect={() => void connect()} />}
 
       {connected && (
         <>
-          <p className={styles.muted}>
-            接続中: {APP_NAME} {version}
-          </p>
-
-          <section className={plain.section} aria-label="今のわたし">
-            <h2>1. 今のわたし</h2>
-            <p>「今の人生にいらない」を決めるには、今の人生を知る必要があります。この PC の中にだけ保存します。</p>
-            <label className={own.field}>
-              <span>呼び名</span>
-              <input value={cardName} onChange={(event) => setCardName(event.target.value)} maxLength={40} />
-            </label>
-            {CARD_FIELDS.map((field) => (
-              <label key={field.key} className={own.field}>
-                <span>{field.label}（1 行に 1 つ）</span>
-                <textarea rows={2} value={card[field.key] ?? ''} placeholder={field.hint} onChange={(event) => setCard((current) => ({ ...current, [field.key]: event.target.value }))} />
-              </label>
-            ))}
-            <div className={shared.actions}>
-              <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy} onClick={() => void saveCard()}>
-                「今のわたし」を保存する
-              </button>
-            </div>
-          </section>
-
-          <section className={plain.section} aria-label="見る場所">
-            <h2>2. 見る場所</h2>
-            {places.length ? (
-              <fieldset className={shared.choices}>
-                <legend>この PC にある場所</legend>
-                {places.map((place) => (
-                  <label key={place.folder} className={shared.choice}>
-                    <input
-                      type="checkbox"
-                      checked={folders.includes(place.folder)}
-                      onChange={(event) => setFolders((current) => (event.target.checked ? [...current, place.folder] : current.filter((folder) => folder !== place.folder)))}
-                    />
-                    <span>
-                      {place.label}
-                      <span className={own.path}>{place.folder}</span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            ) : (
-              <p>よく使う場所が見つかりませんでした。下に書いてください。</p>
-            )}
-            <label className={own.field}>
-              <span>ほかのフォルダ（1 行に 1 つ。~/ から、または /Volumes/ から）</span>
-              <textarea rows={2} value={extraFolder} placeholder="~/Documents/大学" onChange={(event) => setExtraFolder(event.target.value)} />
-            </label>
-            <fieldset className={shared.choices}>
-              <legend>判定のモデル</legend>
-              {MODELS.map((option) => (
-                <label key={option.value} className={shared.choice}>
-                  <input type="radio" name="noah-letting-go-model" checked={model === option.value} onChange={() => setModel(option.value)} />
-                  <span>
-                    {option.label}
-                    <span className={own.path}>{option.note}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-            <div className={shared.actions}>
-              <button type="button" className={styles.primary} disabled={busy || !allFolders.length} onClick={() => void look()}>
-                {progress ? `見分けています… ${progress.done} / ${progress.total || '?'} 件` : '見分ける（ファイルは動かしません）'}
-              </button>
-            </div>
-          </section>
+          <LettingGoConnected version={version} model={doctor?.model ?? null} rows={doctor ? doctor.rows : null} />
+          <LettingGoCard
+            busy={busy}
+            name={cardName}
+            values={card}
+            updatedAt={cardUpdatedAt}
+            onName={setCardName}
+            onField={(key, value) => setCard((current) => ({ ...current, [key]: value }))}
+            onSave={() => void saveCard()}
+          />
+          <LettingGoPlaces
+            busy={busy}
+            running={Boolean(jobId)}
+            stopping={stopping}
+            places={places}
+            folders={folders}
+            extraFolder={extraFolder}
+            model={model}
+            installed={doctor?.model?.installed ?? []}
+            problem={problem}
+            staleDays={age !== null && age >= CARD_STALE_DAYS ? age : null}
+            progress={progress}
+            canLook={allFolders.length > 0}
+            onFolders={setFolders}
+            onExtraFolder={setExtraFolder}
+            onModel={setModel}
+            onLook={(override) => void look(override)}
+            onStop={() => void stop()}
+          />
         </>
       )}
 
-      {report && (
-        <section className={plain.section} aria-label="見分けた結果" aria-live="polite">
-          <h2>3. 見分けた結果</h2>
-          <ul className={own.summary}>
-            {report.summary.map((row) => (
-              <li key={row.category} data-category={row.category}>
-                <strong>{row.count}</strong> {row.label}
-              </li>
-            ))}
-          </ul>
-          {report.truncated && <p className={styles.muted}>件数の上限で、途中までを見ました。フォルダを分けて、もう一度見てください。</p>}
-          {report.shown < report.total && <p className={styles.muted}>{report.total} 件のうち、手放すと迷うを先に {report.shown} 件まで表示しています。</p>}
-          {grouped.map((group) => (
-            <details key={group.category} className={shared.disclosure} open={group.category === CATEGORIES.letGo || group.category === CATEGORIES.unsure}>
-              <summary>
-                {CATEGORY_LABELS[group.category as keyof typeof CATEGORY_LABELS]}（{group.items.length} 件）
-              </summary>
-              <ul className={own.items}>
-                {group.items.map((item) => (
-                  <li key={item.id}>
-                    {group.category === CATEGORIES.letGo ? (
-                      <label className={shared.choice}>
-                        <input
-                          type="checkbox"
-                          checked={chosen.includes(item.id)}
-                          onChange={(event) => setChosen((ids) => (event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id)))}
-                        />
-                        <span className={own.name}>{item.name}</span>
-                      </label>
-                    ) : (
-                      <span className={own.name}>{item.name}</span>
-                    )}
-                    <span className={own.path}>
-                      {item.rootName}/{item.rel} · 変えた日 {day(item.modifiedAt)}
-                      {item.lastOpenedAt ? ` · 最後に開いた日 ${day(item.lastOpenedAt)}` : ''}
-                      {item.cloudOnly ? ' · 雲の上だけ（開いていません）' : ''}
-                    </span>
-                    <span>{item.reason}</span>
-                    {item.question && <span className={own.question}>問い: {item.question}</span>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
-          {grouped.some((group) => group.category === CATEGORIES.letGo) && (
-            <div className={shared.actions}>
-              {chosen.length > BULK_MOVE_THRESHOLD && (
-                <label className={shared.choice}>
-                  <input type="checkbox" checked={bulkUnderstood} onChange={(event) => setBulkUnderstood(event.target.checked)} />
-                  {chosen.length} 件をまとめて移す事を確かめました
-                </label>
-              )}
-              <button type="button" className={styles.primary} disabled={busy || Boolean(pending) || !chosen.length} onClick={() => void prepareMove()}>
-                選んだ {chosen.length} 件を移す内容を確かめる
-              </button>
-            </div>
-          )}
-          <details className={shared.disclosure}>
-            <summary>どう見分けたか（8 つの問い）</summary>
-            <ol className={shared.numbered}>
-              {Object.entries(QUESTIONS).map(([key, text]) => (
-                <li key={key}>{text}</li>
-              ))}
-            </ol>
-            <p className={styles.muted}>
-              法律・身分・健康・他の人の物は、モデルが何と言っても「守る」にします。中身を読めていない物は、名前だけで「手放す」にしません。7 つ目の問いは、Agent は答えず、迷った物であなたに聞きます。判定のモデル: {report.model?.spec ?? 'なし'}。
-            </p>
-          </details>
-        </section>
+      {(items.length > 0 || jobId || reportId) && (
+        <LettingGoResults
+          items={items}
+          reportId={reportId}
+          running={Boolean(jobId)}
+          busy={busy}
+          modelSpec={head.model}
+          counts={counts}
+          bundles={head.bundles}
+          bundleCount={head.bundleCount}
+          cloudOnlyCount={head.cloudOnlyCount}
+          unchosen={unchosen}
+          bulkUnderstood={bulkUnderstood}
+          pendingOpen={Boolean(pending)}
+          onToggle={(id, chosen) => setUnchosen((ids) => (chosen ? ids.filter((value) => value !== id) : [...ids, id]))}
+          onBulkUnderstood={setBulkUnderstood}
+          onDecide={(id, decision, note) => void decide(id, decision, note)}
+          onReveal={(id) => void reveal(id)}
+          onPreview={preview}
+          onPrepareMove={() => void prepareMove()}
+        />
       )}
 
       {pending && (
@@ -504,6 +410,9 @@ export default function NoahLettingGo() {
                 </span>
                 {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。困らなければ、このフォルダを Finder でゴミ箱へ入れてください。消すのはあなたです。</span>}
                 <div className={shared.actions}>
+                  <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void revealBatch(batch)}>
+                    Finder で開く
+                  </button>
                   <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestore(batch)}>
                     元に戻す内容を確かめる
                   </button>

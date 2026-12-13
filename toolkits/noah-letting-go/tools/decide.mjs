@@ -47,7 +47,7 @@ export function addDecideTools(sky, { dir, folderOptions, options = {} }) {
       permissions: ['read_files'],
       price,
       timeoutSeconds: 30,
-      handler: (args) => readable(() => preview({ ...args, dir, platform, ...(options.exec ? { exec: options.exec } : {}) })),
+      handler: (args) => readable(() => preview({ ...args, dir, platform })),
     })
     .tool({
       name: TOOL_NAMES.reveal,
@@ -67,9 +67,9 @@ export function addDecideTools(sky, { dir, folderOptions, options = {} }) {
         if (args.folder) {
           const refused = checkFolders([args.folder], folderOptions);
           if (refused) return refused;
-          return reveal({ folder: expandHome(args.folder, folderOptions.home), batch: args.batch, dir, platform, ...(options.exec ? { exec: options.exec } : {}) });
+          return reveal({ folder: expandHome(args.folder, folderOptions.home), batch: args.batch, dir, platform, ...(options.revealExec ? { exec: options.revealExec } : {}) });
         }
-        return readable(() => reveal({ reportId: args.reportId, itemId: args.itemId, dir, platform, ...(options.exec ? { exec: options.exec } : {}) }));
+        return readable(() => reveal({ reportId: args.reportId, itemId: args.itemId, dir, platform, ...(options.revealExec ? { exec: options.revealExec } : {}) }));
       },
     });
 }

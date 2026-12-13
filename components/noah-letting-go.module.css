@@ -19,3 +19,16 @@
 @media (max-width: 520px) {
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* 1.1: 約束の 1 行、AI の案内、1 件の行（小さい絵と本文）。 */
+.promise { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--noah-theme-raised, #f6ebe1); font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+.notice { display: grid; gap: 6px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.row { grid-template-columns: 64px minmax(0, 1fr); align-items: start; column-gap: 12px; }
+.items > li.row { display: grid; }
+.body { display: grid; gap: 4px; min-width: 0; }
+/* 小さい絵。絵が無い時は種類の文字（PDF・DOCX など）。 */
+.thumb { display: grid; place-items: center; width: 64px; height: 64px; overflow: hidden; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 10px; background: var(--noah-theme-raised, #f6ebe1); color: var(--noah-theme-muted, #6b6475); font-size: 12px; font-weight: 700; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 520px) {
+  .row { grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; }
+  .thumb { width: 48px; height: 48px; }
+}

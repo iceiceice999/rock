@@ -162,7 +162,8 @@ export async function listMoves({ roots, now = new Date() } = {}) {
     for (const name of names.sort()) {
       try {
         const manifest = JSON.parse(await readFile(join(candidateRoot, name, 'moves.json'), 'utf8'));
-        if (manifest.schema !== MANIFEST_SCHEMA) continue;
+        // A batch that was moved back in full is empty; it is not shown again.
+        if (manifest.schema !== MANIFEST_SCHEMA || !manifest.entries.length) continue;
         batches.push({
           root: resolve(root),
           batch: manifest.batch,

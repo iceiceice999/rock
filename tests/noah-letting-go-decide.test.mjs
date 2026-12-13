@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { loadReport, lookOver } from '../toolkits/noah-letting-go/judge.mjs';
 import { decide, preview, reveal } from '../toolkits/noah-letting-go/decide.mjs';
-import { moveToCandidates } from '../toolkits/noah-letting-go/move.mjs';
+import { listMoves, moveToCandidates, restoreBatch } from '../toolkits/noah-letting-go/move.mjs';
 import { recentDecisions } from '../toolkits/noah-letting-go/state.mjs';
 import { NOW, byName, fakeModel, fixture } from './noah-letting-go-fixtures.mjs';
 
@@ -135,4 +135,12 @@ void test('reveal: only a path in a report or a moved batch, with open -R on a M
   await reveal({ folder: docs, batch: moved.batch, dir: state, platform: 'linux', exec });
   assert.deepEqual(calls[2], ['xdg-open', join(docs, record.CANDIDATE_DIR, moved.batch)]);
   assert.equal(calls.length, 3);
+});
+
+void test('a batch moved back in full is no longer listed', async (t) => {
+  const { docs, state, report } = await looked(t);
+  const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'tennis.docx').id], dir: state, now: NOW });
+  assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 1);
+  await restoreBatch({ root: docs, batch: moved.batch });
+  assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 0);
 });
