@@ -29,6 +29,8 @@
 .thumb :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
 .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 2px 0 0; font-size: clamp(19px, 2.6vw, 24px); font-weight: 700; line-height: 1.45; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .arrow { color: var(--noah-theme-link, #a14206); }
+/* 右から読む言葉では、矢印も右から左へ向ける。 */
+:global([dir="rtl"]) .arrow { display: inline-block; transform: scaleX(-1); }
 .tag .action :is(button, a) { min-width: 160px; }
 
 /* b「やってみせる」: 3 コマが 1 回だけ順に進む。 */
