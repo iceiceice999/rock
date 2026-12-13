@@ -255,3 +255,18 @@ void test('知らせ: tell の push は 1 日 20 件まで。次の日に「ほ�
   await w.service.tick();
   assert.equal(w.pushes.at(-1).source, 'noah-trust:more:2026-12-14:3', '同じ source（push の側で 2 回目は送らない）');
 });
+
+void test('合格: 切り替えが閉じている時、今ある登録・自動入力・続けて任せる・任せる範囲の動きの差分 0（任せ方を呼んでいない）', () => {
+  const files = ['noah-identity-fill.ts', 'noah-identity-fill-server.ts', 'noah-profile-store.ts', 'noah-profile-api.ts', 'noah-profile-server.ts',
+    'noah-registration.ts', 'noah-registration-server.ts', 'noah-registration-runtime-server.ts', 'noah-registration-profile.ts',
+    'noah-standing-api.ts', 'noah-standing-engine.ts', 'noah-standing-server.ts', 'noah-standing-store.ts'];
+  for (const file of files) assert.doesNotMatch(readFileSync(new URL(`../lib/${file}`, import.meta.url), 'utf8'), /noah-trust/, file);
+  // 入口は standing と同じ形で、閉じている時は組み立ても D1 に触らない。
+  const server = readFileSync(new URL('../lib/noah-trust-server.ts', import.meta.url), 'utf8');
+  assert.deepEqual([...new Set(server.match(/config\.NOAH_[A-Z_]+/g))].sort(), ['config.NOAH_TRUST']);
+  assert.match(server, /if \(config\.NOAH_TRUST !== 'on' \|\| !config\.DB\) return closedNoahTrust\(\);/);
+  const route = readFileSync(new URL('../app/api/noah/trust/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /export const GET = \(request: Request\) => noahTrustService\(\)\.handle\(request\);/);
+  assert.match(route, /export const POST = \(request: Request\) => noahTrustService\(\)\.handle\(request\);/);
+  assert.match(readFileSync(new URL('../.env.example', import.meta.url), 'utf8'), /^NOAH_TRUST=$/m);
+});
