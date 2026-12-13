@@ -21,7 +21,7 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 <a name="contents"></a>
 
-[Noah](#noah) · [Eve](#eve) · [みんなの計算](#compute) · [稼ぎを分け合う](#sharing) · [eSIM](#esim) · [mii](#mii) · [全体のつながり](#architecture) · [今どこまで動くか](#status) · [この1か月](#recent) · [もっと詳しく](#more) · [開発する](#development)
+[Noah](#noah) · [Eve](#eve) · [エージェントエンジニアリング](#agent-engineering) · [みんなの計算](#compute) · [稼ぎを分け合う](#sharing) · [eSIM](#esim) · [mii](#mii) · [全体のつながり](#architecture) · [今どこまで動くか](#status) · [この1か月](#recent) · [もっと詳しく](#more) · [開発する](#development)
 
 <a name="noah"></a><a name="catalog"></a><a name="noah-public"></a><a name="noah-tools"></a>
 ## Noah — Agentを見つけて、仕事を任せる <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
@@ -69,6 +69,16 @@ Eveは、複数のAgentを工程としてつなげます。組み合わせには
 <img src="docs/assets/readme/2026-12/eve-lineage.webp" alt="組み合わせ例の家系図。親にあたる元の組み合わせと部品のAgentが並び、その下に「このAgent」と版の流れ、子、孫が続く" width="100%">
 
 *組み合わせ例の家系図。元にした組み合わせと部品から、能力を受け継ぎます。* [組み合わせ例](https://avoado.si/noah/engineering/combinations) · [系統の決まり](docs/services/agent-engineering-rules.md#9-系統と分け前)
+
+### <a name="agent-engineering"></a>エージェントエンジニアリング — つなぎ目と、証拠までを設計する
+
+Eveが扱う技術に、avokadoは名前を付けています。**エージェントエンジニアリングは、あるAgentの出力を次のAgentの入力につなぎ、最後に「困りごとが消えた証拠」が出る流れを作る技術です。** 賢いAgentを1つ作る事が目的ではありません。Agentが仕事を渡し合う「つなぎ目」と、仕事が本当に終わったと言える「出口」を設計します。出口になる証拠は3種類と決めています。入金や承認のような外の記録、機械による判定、そして本人が「これでいい」と採る事です。だから、お金を生むAgentも、暮らしの手間を消すAgentも、同じ1つの式で書けます。
+
+> **スキーム** ＝ 解く（ 持ち物 → 証拠 ｜ 使える部品、費用の数え方 ）<br>**Agent** ＝ そのスキームを、困りごとが起きる前に、くり返し動かす物
+
+大事なのは、スキーム（仕事の段取り）が、人の出す入力ではなく、計算で出る答えの側にある事です。使う人が言うのは、今持っている物と、欲しい成果だけです。段取りはEveが出します。段取りを組める人は、Eveがまだ見つけていない道を登録できます。その道は次から全員の答えの候補になり、道を見つけた人には分け前が入る設計です。道の良さは「検収に通る成果を1つ得るまでの期待総額」で比べます。自分でやるより安く困りごとを消せた時に、初めて価値があると数えます。この技術は3つの層でできています。Agentを**つなぐ**（組み合わせ）、足りないAgentを**作る**（仕事・入出力・合格条件の設計）、そして選ぶ・測る・分ける・生むの**決まり**です。Agentは入れ替わります。「この困りごとは、この証拠で、この道で消えた」という記録は残り、増え続けます。
+
+*同じ言葉は他社も使いますが、1つのAgentの質を上げる話か、コードを書く作り方の話です。つなぎ目と証拠までを設計する意味で使うのは、avokadoの定義です（2026年11月24日に定め、12月4日に「入金」から「証拠」へ広げました）。* [定義と他社との違い](docs/services/eve-si-design.md#1-言葉の定義と他社の同じ言葉との違い) · [公式と決まり](docs/services/agent-engineering-rules.md) · [Eveの設計](docs/services/eve-si.md)
 
 <a name="compute"></a>
 ## みんなの計算 — 使っていない端末の力を持ち寄る <img src="docs/assets/readme/2026-12/badge-trial.svg" alt="試行中" height="22">
