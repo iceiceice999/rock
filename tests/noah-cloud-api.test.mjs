@@ -18,11 +18,11 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const distribution = NOAH_CLOUD_PROFILES.hermes.sha256, version = NOAH_CLOUD_PROFILES.hermes.version;
 const project = NOAH_EVE_HERMES_PROJECT, origin = 'https://noah.test';
 const entry = { cloudProfile: 'hermes', card: { id: project, feedbackId: project, href: 'https://github.com/NousResearch/hermes-agent', name: 'Hermes', sources: [] }, families: [] };
-async function world(t, freeRuntime = false) {
+async function world(t, freeRuntime = false, extra = {}) {
   const f = fixture(t); let owner = 'owner-a', listed = true, denied = false, confirmRequired = false, count = 0, admissionStatus = 200, receipt;
   const secret = crypto.randomUUID() + crypto.randomUUID();
   const records = new Map(), starts = [];
-  const api = createNoahCloudApi({ db: f.db, now: f.time, receiptKey: secret, freeRuntime, authenticate: async () => owner, directory: async () => listed ? [entry, { ...entry, cloudProfile: 'memory', card: { ...entry.card, id: 'project-' + 'b'.repeat(64), feedbackId: 'project-' + 'b'.repeat(64), href: NOAH_CLOUD_PROFILES.memory.repository } }] : [], authorize: async (_owner, _target, _action, _digest, confirmed) => { if (denied) throw Error('DENIED'); if (confirmRequired && !confirmed) throw new NoahAgentError('毎回確認してください', 409); }, runtime: async input => {
+  const api = createNoahCloudApi({ ...extra, db: f.db, now: f.time, receiptKey: secret, freeRuntime, authenticate: async () => owner, directory: async () => listed ? [entry, { ...entry, cloudProfile: 'memory', card: { ...entry.card, id: 'project-' + 'b'.repeat(64), feedbackId: 'project-' + 'b'.repeat(64), href: NOAH_CLOUD_PROFILES.memory.repository } }] : [], authorize: async (_owner, _target, _action, _digest, confirmed) => { if (denied) throw Error('DENIED'); if (confirmRequired && !confirmed) throw new NoahAgentError('毎回確認してください', 409); }, runtime: async input => {
     count++;
     if (input.action === 'start') { starts.push(input); receipt = input.receipt; if (admissionStatus !== 200) return Response.json({ error: '利用枠が埋まっています' }, { status: admissionStatus }); const old = records.get(input.jobId); if (!old) records.set(input.jobId, { id: input.jobId, purpose: input.purpose, model: input.model, profile: input.profile, version, distribution, mode: 'run', state: 'running', calls: 0 }); return Response.json(records.get(input.jobId)); }
     if (input.action === 'stop' && records.has(input.jobId)) { const stopped = {...records.get(input.jobId),state:'cancelled'}; records.set(input.jobId,stopped); return Response.json(stopped); }
@@ -523,4 +523,23 @@ void test('a personal Hermes work from before text-only execution reuses its adm
   const result = (await (await w.request(start)).json()).job;
   assert.equal(result.result.text, '以前の実行結果');
   assert.equal(result.runtimePurpose, undefined);
+});
+
+void test('Cabin range (task 285): only a holder\'s start carries the maker\'s rulers; without the gate nothing is added', async t => {
+  const input = { action: 'start', jobId: id(1), connectionId: id(2), prompt: 'hello' };
+  const none = await world(t);
+  assert.equal((await none.request(input)).status, 202);
+  assert.equal('range' in none.starts[0], false, 'closed setting: the runtime body is unchanged');
+  const seen = [];
+  const gate = { cabinRange: async (owner, families) => { seen.push([owner, families]); return owner === 'owner-a' ? { tier: 'cabin', dailyRuns: 40, priority: true, heavyModel: true, commercial: false } : null; } };
+  const held = await world(t, false, gate);
+  assert.equal((await held.request(input)).status, 202);
+  assert.deepEqual(held.starts[0].range, { dailyRuns: 40, priority: true });
+  assert.deepEqual(seen[0], ['owner-a', []]);
+  held.owner('owner-b');
+  assert.equal((await held.request({ ...input, jobId: id(3) })).status, 202);
+  assert.equal('range' in held.starts[1], false, 'no seat: nothing is added');
+  const broken = await world(t, false, { cabinRange: async () => { throw Error('db down'); } });
+  assert.equal((await broken.request(input)).status, 202, 'a failing gate never blocks the present behaviour');
+  assert.equal('range' in broken.starts[0], false);
 });

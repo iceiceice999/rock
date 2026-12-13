@@ -442,6 +442,13 @@
       "when": 4102444800055,
       "tag": "0082_noah_characters",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 4102444800056,
+      "tag": "0083_noah_cabins",
+      "breakpoints": true
     }
   ]
 }

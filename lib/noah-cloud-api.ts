@@ -13,6 +13,7 @@ import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
 import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
 import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
+import type { NoahAgentRange } from './noah-cabin.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -30,6 +31,11 @@ type Dependencies = {
    * 1 件の実行が終わった後に、仕事の記録とは別の表へ 1 行を足すだけ。請求と仕事の記録は変えない。
    */
   stepShadow?: (owner: string, work: WorkJob) => Promise<void>;
+  /**
+   * Cabin の範囲の門（作業票 285。lib/noah-cabin-server.ts の noahCabinRangeReader）。NOAH_CABINS が閉じている時は undefined で、何も読まない。
+   * Cabin を持つ人にだけ、作った人が決めた物差し（1 日の回数・先に通す）を、実行の受付に添える。今ある動きは、せまくしない。
+   */
+  cabinRange?: (owner: string, familyKeys: readonly string[]) => Promise<NoahAgentRange | null>;
 };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 const active = (job: WorkJob) => ['queued', 'running'].includes(job.noahRemote?.state ?? '');
@@ -287,7 +293,10 @@ export function createNoahCloudApi(deps: Dependencies) {
         const jobId = work.id;
         const runtimePurpose = work.noahRemote?.cloud?.runtimePurpose;
         const personalRun = runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE ? { model: work.noahRemote?.cloud?.runtimeModel, personalAgentId: personalId } : {};
-        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
+        // Cabin の範囲（作業票 285）。読めない・持っていない時は、何も添えない（今の動きのまま）。
+        const range = !personal && !consultation && entry && deps.cabinRange ? await deps.cabinRange(owner, entry.families).catch(() => null) : null;
+        const cabinRun = range && (range.dailyRuns !== null || range.priority) ? { range: { dailyRuns: range.dailyRuns, priority: range.priority } } : {};
+        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {
