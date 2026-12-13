@@ -234,6 +234,85 @@
     },
     {
       "date": "2026-12-14",
+      "time": "03:52",
+      "area": "earn",
+      "title": "仕事を取ってくる Agent を完全自動にする（Dove）",
+      "detail": "外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の音声メモ（03:52）。仕事を取ってくる Age"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-14-earn-998282"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "03:52",
+      "area": "esim",
+      "title": "登録エージェントが、パスポートまで預かる（投函口の箱）",
+      "detail": "ブラウザの中で封。開けるのは登録を実行する役だけ。だれにも表示しない。マイナンバーは預からない。作業票 292。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の音声メモ（03:52。2 人の会話。決定は会話の"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-14-esim-552198"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "03:52",
+      "area": "eve",
+      "title": "Eve が、手を持つ Agent を作れるようにする",
+      "detail": "返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "id": "2026-12-14-eve-2d4090"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "03:52",
+      "area": "eve",
+      "title": "会社は、まず Eve で作る。Eve の精度を 4 つの数で出す",
+      "detail": "作れなかった時は「Eve の穴」を記録。作業票 295。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "id": "2026-12-14-eve-744a63"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "03:52",
+      "area": "noah-connect",
+      "title": "委任状の範囲の中は、初めての相手でも聞かずに進める",
+      "detail": "1 回だけ同意。渡した時に知らせる。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の音声メモ（03:52）。委任状:「もう全く俺は触"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-14-noah-connect-2c78ef"
+    },
+    {
+      "date": "2026-12-14",
       "time": null,
       "area": "character",
       "title": "Eve のキャラクターから Web 版の Eve を開く",
@@ -305,6 +384,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "device",
+      "title": "mii 試作機の Noah 登録の確かめを、許可・却下・時間切れに分けて Mac に残す",
+      "detail": "登録の確かめの結果を、許可・却下・時間切れに分けて Mac に追記で残す。過去の判断を、次の許可に使い回さない。Eve の音声操作と合わせて mii の設計 30 章に書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。mii試作機のNoah登録確認は許可・却下・時間"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/history.py",
+      "id": "2026-12-14-device-89043d"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "earn",
       "title": "登録情報 Agent を使って収益の試作を繰り返す",
       "detail": "仕事の発見、Agent の生成、実行、改善を利用者が止めるまで繰り返す。",
@@ -315,6 +408,55 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-14-earn-62e21a"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "売り場への道は 3 本（会社の口・Agent 向けの口・本人の口）",
+      "detail": "本人の口は、手が本人の端末で動く時だけ。確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 Claude の決め（売り場への道。本人の確認待ち）。"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "id": "2026-12-14-earn-67bee3"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "登録情報 Agent で、仕事の発見・Agent の生成・実行・改善を繰り返す",
+      "detail": "本人が止めるまで繰り返す。作業票 275 の続き。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（C）。登録情報Agentを使い、収益につながる仕"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-loop.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-14-earn-826cb0"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "収益案件の探索・試作・改善を、Noah のクラウドで止めるまで繰り返す",
+      "detail": "Mac を閉じても止まらない。作業票 275 の続き。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。収益案件の探索・試作・改善は、Macを閉じても止"
+      },
+      "status": "code",
+      "evidence": "lib/eve-revenue-cloud.ts",
+      "also": [
+        "eve",
+        "noah-connect"
+      ],
+      "id": "2026-12-14-earn-85155b"
     },
     {
       "date": "2026-12-14",
@@ -357,6 +499,20 @@
       "status": "code",
       "evidence": "components/noah-timeline-models.tsx",
       "id": "2026-12-14-eve-98d53e"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "ops",
+      "title": "進め方の訂正: 実装は Opus、見張る役は Sonnet",
+      "detail": "2026-12-13 18:54 の行の読み違いを直す。設計と作業票は Fable。読みが合っているかは本人に確認中。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 訂正（進め方）。2026-12-13 18:54 の行の「"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/07-decisions-from-minutes.md",
+      "id": "2026-12-14-ops-26def8"
     },
     {
       "date": "2026-12-13",
@@ -812,6 +968,23 @@
     {
       "date": "2026-12-13",
       "time": null,
+      "area": "market",
+      "title": "Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）",
+      "detail": "掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（Cabin。作業票 285。本人"
+      },
+      "status": "code",
+      "evidence": "lib/noah-cabin.ts",
+      "also": [
+        "token"
+      ],
+      "id": "2026-12-13-market-e26b1b"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
       "area": "noah-detail",
       "title": "掲載中のAgent詳細を予測市場の詳細ページの並びにする",
       "detail": "「フロントのエージェントディティールを…の仕様と全く同じにしたい」。掲載していないAgentの詳細は変えない。task 276・PR #323。",
@@ -822,6 +995,23 @@
         "key": "2026-12-13 本人指示「フロントのエージェントディティールを…の仕様と全"
       },
       "id": "2026-12-13-noah-detail-b5d0a3"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "token",
+      "title": "失敗と見えた仕事には、円を請求しない",
+      "detail": "使ったと返したは先に決まった方が勝つ。実費は会社が持つ。作業票 283。PR #343（main 未入り）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（ニューロンの有料。作業票 283"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/07-decisions-from-minutes.md",
+      "also": [
+        "market"
+      ],
+      "id": "2026-12-13-token-0741d2"
     },
     {
       "date": "2026-12-12",

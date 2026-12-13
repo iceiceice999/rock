@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  addPoint, buildOutputs, escapeMd, findUncoveredLines, normalizeData, renderAreaPage, renderIndex,
+  addPoint, autoPointFor, autoTitleOf, buildOutputs, coverageReport, escapeMd, healData, isAutoPoint, findUncoveredLines, normalizeData, renderAreaPage, renderIndex,
   renderReadmeSection, renderSvg, replaceSection, sourceKeyOf, uncoveredMessage, validateData, MARK_START, MARK_END, AREAS,
 } from "../scripts/spec-timeline.mjs";
 
@@ -146,4 +146,61 @@ void test("add --also が also を付ける", () => {
   assert.deepEqual(validateData(d), []);
   const plain = addPoint(sample(), { ...input, also: [] });
   assert.equal("also" in plain.points[0], false);
+});
+
+void test("点の無い行: --strict の時だけ失敗、無い時は知らせだけ", () => {
+  const text = ["# 07", "- 2026-12-14 新しい決定。点が無い"].join("\n");
+  const bad = findUncoveredLines(text, sample().points);
+  const strict = coverageReport(bad, true);
+  assert.equal(strict.errors.length, 1);
+  assert.equal(strict.errors[0], uncoveredMessage(bad[0]));
+  const soft = coverageReport(bad, false);
+  assert.deepEqual(soft.errors, []);
+  assert.ok(soft.notice.includes("決定の記録の 1 行に、年表の点がありません"));
+  assert.ok(soft.notice.includes("2 行目: - 2026-12-14 新しい決定。点が無い"));
+  assert.deepEqual(coverageReport([], false), { errors: [], notice: null });
+});
+
+void test("仮の点は決まった形で出来て、同じ行からは同じ点になる", () => {
+  const line = "- 2026-12-14 本人指示（10:05）。みんなの計算を収益Agentに使う";
+  const [u] = findUncoveredLines(line, []);
+  const a = autoPointFor(u, line);
+  assert.deepEqual(a, {
+    date: "2026-12-14", time: "10:05", area: "other", title: "みんなの計算を収益Agentに使う",
+    detail: "仮の点（自動）。行を読んで、題・分野・状態を直す。", status: "unchecked", evidence: "",
+    sourceFile: "docs/structure/07-decisions-from-minutes.md", sourceKey: sourceKeyOf(line),
+  });
+  assert.deepEqual(autoPointFor(u, line), a);
+  const d1 = healData(sample(), line).data;
+  const d2 = healData(sample(), line).data;
+  assert.deepEqual(d1, d2);
+  const p = d1.points.find(isAutoPoint);
+  assert.match(p.id, /^2026-12-14-other-[0-9a-f]{6}$/);
+  assert.deepEqual(validateData(d1), []);
+});
+
+void test("前置きの除き方と、題が空になる行", () => {
+  assert.equal(autoTitleOf("- 2026-12-14 本人指示。棚を 3 列にする"), "棚を 3 列にする");
+  assert.equal(autoTitleOf("- 2026-12-14 本人指示（C）。棚を 3 列にする"), "棚を 3 列にする");
+  assert.equal(autoTitleOf("- 2026-12-14 本人の音声メモ（03:52）。棚を 3 列にする"), "棚を 3 列にする");
+  assert.equal(autoTitleOf("- 2026-12-14 Claude の決め（ノエル不在。仮）。棚を 3 列にする"), "棚を 3 列にする");
+  assert.equal(autoTitleOf("- 2026-12-14 訂正: 棚は 4 列"), "棚は 4 列");
+  assert.equal(autoTitleOf("- 2026-12-14 棚を 3 列にする。理由は見やすさ"), "棚を 3 列にする。理由は見やすさ"); // 前置きが無い行は切らない
+  const longHead = `- 2026-12-14 本人指示${"あ".repeat(45)}。残り`;
+  assert.equal(autoTitleOf(longHead), `本人指示${"あ".repeat(36)}`); // 前置きが 40 字を超える時は切らない
+  assert.equal(autoTitleOf(`- 2026-12-14 本人指示。${"い".repeat(60)}`), "い".repeat(40));
+  assert.equal(autoTitleOf("- 2026-12-14 本人指示。"), "2026-12-14 本人指示。"); // 空になる時は行の最初の 40 字
+});
+
+void test("sync の仮の点: 2 回流しても増えず、点がある行には足さない", () => {
+  const text = ["# 07", "- 2026-12-13 本人指示（18:54）。点がある行", "- 2026-12-14 本人指示。点が無い行 A", "- 2026-12-14 本人指示。点が無い行 B", "- 2026-12-12 古い行。数えない"].join("\n");
+  const once = healData(sample(), text);
+  assert.equal(once.added, 2);
+  assert.equal(once.data.points.length, 7);
+  assert.deepEqual(findUncoveredLines(text, once.data.points), []);
+  const twice = healData(once.data, text);
+  assert.equal(twice.added, 0);
+  assert.deepEqual(twice.data, once.data);
+  assert.equal(healData(sample(), "- 2026-12-13 本人指示（18:54）。点がある行").added, 0);
+  assert.deepEqual(validateData(once.data), []);
 });

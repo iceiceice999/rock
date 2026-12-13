@@ -211,7 +211,10 @@ export function renderIndex(points) {
     "",
     "コードが入ったら、`data/spec-timeline.json` の点の `status` と `evidence` を直し、`npm run timeline:sync` を実行します。",
     "まだコードになっていない決定は `node scripts/spec-timeline.mjs open [分野の id]` で見られます。",
-    "`npm run timeline:check` は、決定の記録に足した新しい行に点が無いと落ちます。",
+    "決定の記録に足した行に点を足し忘れても、`npm run timeline:sync` が、その行に仮の点を足します。",
+    "仮の点は「そのほか」の分野に、「未確認」の状態で出ます（説明が「仮の点（自動）」で始まります）。",
+    "仮の点を見つけた人が、行を読んで、題・分野・状態を直し、`npm run timeline:sync` を実行します。",
+    "`npm run timeline:check` は、点が無い行を知らせるだけです。`node scripts/spec-timeline.mjs check --strict` で、足し忘れを失敗にできます。",
     ""
   );
   return out.join("\n");
@@ -341,6 +344,76 @@ export function findUncoveredLines(decisionsText, points, since = "2026-12-13") 
   return bad;
 }
 
+export const AUTO_DETAIL = "仮の点（自動）。行を読んで、題・分野・状態を直す。";
+const AUTO_PREFIX_HEADS = ["本人", "Claude", "訂正", "補足", "追記", "Fable", "Codex", "Opus", "Sonnet"];
+
+/** 行の日付の後ろの文から、前置き（「本人指示。」「Claude の決め（…）。」など）を除いた題を作る。 */
+export function autoTitleOf(fullLine) {
+  const body = fullLine.replace(/^(- |\| )/, "").replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
+  let rest = body;
+  if (AUTO_PREFIX_HEADS.some((h) => body.startsWith(h))) {
+    // 括弧の中の「:」（03:52 など）では切らない。
+    let depth = 0;
+    const chars = [...body];
+    for (let i = 0; i < chars.length && i <= 40; i += 1) {
+      const ch = chars[i];
+      if (ch === "（" || ch === "(") depth += 1;
+      else if ((ch === "）" || ch === ")") && depth > 0) depth -= 1;
+      else if (depth === 0 && (ch === "。" || ch === ":" || ch === "：")) {
+        rest = chars.slice(i + 1).join("");
+        break;
+      }
+    }
+  }
+  const clean = (t) => [...t.replace(/\s+/g, " ").trim()].slice(0, 40).join("").trim();
+  return clean(rest) || clean(fullLine.replace(/^(- |\| )/, ""));
+}
+
+/** 点が無い行（findUncoveredLines の 1 つ）から、仮の点（その他・未確認）の入力を作る。同じ入力なら、いつも同じ物。 */
+export function autoPointFor(u, fullLine) {
+  const time = /（(\d{1,2}:\d{2})/.exec(fullLine)?.[1];
+  return {
+    date: u.date,
+    time: time ? time.padStart(5, "0") : null,
+    area: "other",
+    title: autoTitleOf(fullLine),
+    detail: AUTO_DETAIL,
+    status: "unchecked",
+    evidence: "",
+    sourceFile: DECISIONS_PATH,
+    sourceKey: u.key,
+  };
+}
+
+export const isAutoPoint = (p) => p.area === "other" && p.status === "unchecked" && String(p.detail ?? "").startsWith("仮の点（自動）");
+
+/** 点が無い行それぞれに、仮の点を足す。もう点がある行には足さない。 */
+export function healData(data, decisionsText) {
+  const lines = decisionsText.split("\n");
+  let next = data;
+  let added = 0;
+  for (const u of findUncoveredLines(decisionsText, data.points)) {
+    if (findUncoveredLines(lines[u.line - 1], next.points).length === 0) continue; // 同じ key の行が前にあった
+    next = addPoint(next, autoPointFor(u, lines[u.line - 1]));
+    added += 1;
+  }
+  return { data: normalizeData(next), added };
+}
+
+/** check の知らせ（失敗にしない時）の文。 */
+export function uncoveredNotice(bad) {
+  return [
+    `知らせ: 決定の記録の ${bad.length} 行に、年表の点がありません。\`npm run timeline:sync\` を流すと、仮の点（その他・未確認）が足されます。`,
+    ...bad.slice(0, 10).map((u) => `  ${u.line} 行目: ${u.text}`),
+  ].join("\n");
+}
+
+/** 点の無い行の扱い。strict の時は失敗（errors）、そうでない時は知らせ（notice）だけ。 */
+export function coverageReport(bad, strict = false) {
+  if (strict) return { errors: bad.map(uncoveredMessage), notice: null };
+  return { errors: [], notice: bad.length ? uncoveredNotice(bad) : null };
+}
+
 export function recentOpen(points, today, days = 14) {
   const lim = dayNum(today) - days;
   return sortPoints(points).filter((p) => dayNum(p.date) >= lim && (p.status === "none" || p.status === "docs"));
@@ -383,7 +456,9 @@ export function buildOutputs(data, readme) {
 }
 
 function sync() {
-  const data = normalizeData(loadData());
+  const healed = healData(normalizeData(loadData()), readText(DECISIONS_PATH));
+  const data = healed.data;
+  if (healed.added) console.log(`知らせ: 仮の点を ${healed.added} 個足しました。`);
   saveData(data);
   const files = buildOutputs(data, readText(README_PATH));
   mkdirSync(abs(TIMELINE_DIR), { recursive: true });
@@ -393,7 +468,7 @@ function sync() {
   console.log(`年表を書き直しました: 点 ${data.points.length}、ファイル ${Object.keys(files).length}`);
 }
 
-function check() {
+function check(strict = false) {
   const data = loadData();
   const errs = validateData(data);
   if (!errs.length) {
@@ -414,9 +489,10 @@ function check() {
     for (const f of existsSync(abs(TIMELINE_DIR)) ? readdirSync(abs(TIMELINE_DIR)) : []) {
       if (!files[`${TIMELINE_DIR}/${f}`]) errs.push(`${TIMELINE_DIR}/${f} は、データに無い分野のページです。`);
     }
-    for (const u of findUncoveredLines(readText(DECISIONS_PATH), data.points)) {
-      errs.push(uncoveredMessage(u));
-    }
+    // 点の無い行は、だれかが sync を流せば仮の点で直る。--strict の時だけ失敗にする。
+    const cov = coverageReport(findUncoveredLines(readText(DECISIONS_PATH), data.points), strict);
+    errs.push(...cov.errors);
+    if (cov.notice) console.log(cov.notice);
     const today = new Date().toISOString().slice(0, 10);
     const open = recentOpen(data.points, today);
     if (open.length) console.log(`知らせ: 直近 14 日で、まだコードになっていない点が ${open.length} 個。${open.slice(0, 10).map((p) => `「${p.title}」`).join("")}`);
@@ -431,7 +507,13 @@ function check() {
 
 function open(areaId) {
   const data = loadData();
-  const list = sortPoints(data.points).filter((p) => (p.status === "none" || p.status === "docs") && (!areaId || p.area === areaId || (p.also ?? []).includes(areaId)));
+  const inArea = (p) => !areaId || p.area === areaId || (p.also ?? []).includes(areaId);
+  const auto = sortPoints(data.points).filter((p) => isAutoPoint(p) && inArea(p));
+  if (auto.length) {
+    console.log(`先に直す仮の点: ${auto.length} 個`);
+    for (const p of auto) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}（出どころ: ${p.source.key}）`);
+  }
+  const list = sortPoints(data.points).filter((p) => (p.status === "none" || p.status === "docs") && inArea(p));
   console.log(`まだコードになっていない決定: ${list.length}${areaId ? `（${areaId}）` : ""}`);
   for (const p of list) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}${p.evidence ? `（${p.evidence}）` : ""}`);
 }
@@ -457,8 +539,8 @@ function add(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "sync") sync();
-  else if (cmd === "check") check();
+  else if (cmd === "check") check(rest.includes("--strict"));
   else if (cmd === "open") open(rest[0]);
   else if (cmd === "add") add(rest);
-  else { console.error("使い方: node scripts/spec-timeline.mjs sync | check | open [分野] | add --date …"); process.exit(1); }
+  else { console.error("使い方: node scripts/spec-timeline.mjs sync | check [--strict] | open [分野] | add --date …"); process.exit(1); }
 }
