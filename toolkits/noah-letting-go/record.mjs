@@ -64,6 +64,16 @@ export function pickModel({ totalGB, installed }) {
   return { use, recommend, better: use !== recommend ? recommend : null };
 }
 
+/** True for an Ollama tag that runs on Ollama's cloud (the local Ollama forwards the request to ollama.com). */
+export function isCloudModelTag(tag) {
+  return /(^|[:\-_])cloud$/.test(typeof tag === 'string' ? tag.normalize('NFKC').trim().toLowerCase() : '');
+}
+
+/** The message when a model runs on Ollama's cloud (codex/tasks/277 J-1). */
+export function notLocalMessage(tag) {
+  return `その AI（${tag}）は、Ollama のクラウドで動く物です。ファイルの中身が PC の外へ出るので、この Agent では使いません。`;
+}
+
 /** The download size of a ladder tag in GB, or null for another model. */
 export function modelSizeGB(tag) {
   return MODEL_LADDER.find((step) => step.tag === tag)?.sizeGB ?? null;

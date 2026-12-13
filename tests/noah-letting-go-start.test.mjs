@@ -158,3 +158,16 @@ void test('doctor: passes here, the Mac-only rows are null, and the one question
   assert.equal(down.rows.find((entry) => entry.name === 'AI への短い 1 問').ok, false);
   assert.equal(down.model.recommend, 'gemma4:e4b');
 });
+
+void test('doctor: a cloud model in Ollama adds one row and is never chosen (277 J-1)', async (t) => {
+  const { state } = await fixture(t);
+  const ollama = fakeOllama({ installed: ['gemma4:e4b', 'gemma4:cloud', 'gpt-oss:120b-cloud'], capabilities: ['completion', 'vision'], reply: () => '{"answer":"yes"}' });
+  const result = await runDoctor({ platform: 'linux', env: {}, fetchImpl: ollama.fetchImpl, totalGB: 8, dir: state });
+  const cloud = result.rows.find((row) => row.name === 'クラウドの AI');
+  assert.equal(cloud.ok, true);
+  assert.equal(cloud.detail, 'Ollama に、クラウドで動く AI が 2 個あります（gemma4:cloud、gpt-oss:120b-cloud）。この Agent は使いません。');
+  assert.equal(result.rows.find((row) => row.name === '入っているモデル').detail, 'gemma4:e4b');
+  assert.equal(result.rows.length, 15);
+  const plain = await runDoctor({ platform: 'linux', env: {}, fetchImpl: fakeOllama({ installed: ['gemma4:e4b'] }).fetchImpl, totalGB: 8, dir: state });
+  assert.equal(plain.rows.length, 14);
+});

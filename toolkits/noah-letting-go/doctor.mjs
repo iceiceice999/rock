@@ -8,7 +8,7 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { modelSizeGB, pickModel } from './record.mjs';
+import { modelSizeGB, notLocalMessage, pickModel } from './record.mjs';
 import { pageImage, readExcerpt } from './extract.mjs';
 import { memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
 import { spotlightFacts } from './scan.mjs';
@@ -49,6 +49,9 @@ export async function runDoctor({
   const status = await ollamaStatus({ env, fetchImpl });
   add('Ollama', status.running, status.running ? `動いています（${status.version}）` : '動いていません。https://ollama.com/download から入れて、起動してください');
   add('入っているモデル', status.running ? status.installed.length > 0 : false, status.installed.length ? status.installed.join('、') : 'ありません');
+  // A model on Ollama's cloud would send the file out; it is named here and never used (277 J-1).
+  const remote = status.remote ?? [];
+  if (remote.length) add('クラウドの AI', true, `Ollama に、クラウドで動く AI が ${remote.length} 個あります（${remote.slice(0, 3).join('、')}）。この Agent は使いません。`);
   const pick = pickModel({ totalGB, installed: status.installed });
   const capabilities = pick.use ? await modelCapabilities(pick.use, { env, fetchImpl }) : [];
   const vision = capabilities.includes('vision');
@@ -94,14 +97,14 @@ export async function runDoctor({
       const answer = JSON.parse(reply)?.answer;
       asked = ['yes', 'no'].includes(answer) ? { ok: true, detail: `決めた形で返りました（${seconds} 秒）` } : { ok: false, detail: `決めた形で返りませんでした（${seconds} 秒）` };
     } catch (error) {
-      asked = { ok: false, detail: `答えがありませんでした（${String(error?.message ?? error).slice(0, 40)}）` };
+      asked = { ok: false, detail: error?.code === 'MODEL_NOT_LOCAL' ? notLocalMessage(error.tag ?? pick.use) : `答えがありませんでした（${String(error?.message ?? error).slice(0, 40)}）` };
     }
   }
   add('AI への短い 1 問', asked.ok, asked.detail);
 
   return {
     rows,
-    model: { running: status.running, version: status.version, installed: status.installed, use: pick.use, recommend: pick.recommend, better: pick.better, sizeGB: modelSizeGB(pick.recommend), vision },
+    model: { running: status.running, version: status.version, installed: status.installed, remote, use: pick.use, recommend: pick.recommend, better: pick.better, sizeGB: modelSizeGB(pick.recommend), vision },
   };
 }
 

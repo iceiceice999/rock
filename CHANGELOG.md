@@ -1,6 +1,6 @@
 ## 2026-12-13
 
-- Noah の Agent「手放す物を見分ける」を足し、版 1.1 で完成品にした。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の AI は PC の中の Ollama の Gemma 4 だけ（メモリーで自動に選ぶ。クラウドの道は消した）。結果は来た順に出て止められ、迷う物は本人が三択で決め、移す前にお別れのことばを出す。起動は「Noah 手放す物を見分ける.command」1 回。部屋の物を写真で見分けるメモも足した。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入は作業票 278（[PR #329](https://github.com/iceiceice999/rock/pull/329)、作業票 277）。
+- Noah の Agent「手放す物を見分ける」を足し、版 1.1 で完成品にした。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の AI は PC の中の Ollama の Gemma 4 だけ（メモリーで自動に選ぶ。クラウドの道は消し、Ollama のクラウドのモデルは断る）。結果は来た順に出て止められ、迷う物は本人が三択で決め、移す前にお別れのことばを出す。起動は「Noah 手放す物を見分ける.command」1 回。部屋の物を写真で見分けるメモも足した。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入は作業票 278（[PR #329](https://github.com/iceiceice999/rock/pull/329)、作業票 277）。
 - キャラクターのたまご（割合 5/25/70・天井 30）と毎日のパズル（9 枚・22 日以内）の、データ・純関数・表 6 つ（migration 0082）・入口 `/api/noah/characters`・かぶりのニューロンを足した（作業票 281、PR #335。設定 `NOAH_CHARACTERS` は閉じたまま。画面は次の PR）。
 - 白虎20絵柄と Eve 3絵柄の作画、[比較ページ](design/noah-mascot/index.html)、[作画記録](design/noah-mascot/README.md) を追加（作業票 282、[PR #338](https://github.com/iceiceice999/rock/pull/338)）。
 - 2 つ目の波の作業票を足した（283 ニューロンの有料の仕組み・284 応援・285 Cabin・286 こどもの Ark と年輪・287 予測の賞・289 年表の「まだ無い」「設計書だけ」を確かめて作る）。設計書 `docs/noah/pass-cabin-ark-20261213.md` の 4 章に、貯まるニューロンの台帳は今ある計算枠の台帳である事と、使う順を足した。コード・試験・本番は変えていない（PR #336）。

@@ -197,8 +197,10 @@ export default function NoahLettingGo() {
       setProblem(null);
       setHead(EMPTY_HEAD);
       const started = await call(TOOL_NAMES.scan, { folders: allFolders, model: override ?? model });
-      if (started.status === 'model-missing' || started.status === 'ollama-not-running') {
+      if (started.status === 'model-missing' || started.status === 'ollama-not-running' || started.status === 'model-not-local') {
         setProblem({ status: started.status, recommend: started.recommend ?? null, sizeGB: started.sizeGB ?? null, message: started.message ?? '' });
+        // A model on Ollama's cloud is never used; the choice goes back to the one that fits this PC (277 J-1).
+        if (started.status === 'model-not-local') setModel('auto');
         return;
       }
       if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');

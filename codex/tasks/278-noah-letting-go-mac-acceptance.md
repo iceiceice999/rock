@@ -103,6 +103,7 @@
 | `.command` の PATH（Homebrew の node）・`open -a Ollama`・`ollama pull` の流れ・接続を配布パックから起こす | `start.mjs` | (f) |
 | `open -R <file>`（Finder で選んで開く） | `decide.mjs` の `reveal` | (f) |
 | 連係カメラ（ファイルの選ぶ画面から iPhone で撮る） | `components/noah-letting-go-things.tsx` | (f) |
+| Ollama のクラウドのモデルを使わない（`/api/tags` の 1 件にある `remote_host`・`remote_model` という欄の名前は Ollama の文書から読んだ物で、実物では未確認）。確かめ方: `ollama list` に `cloud` で終わる名前がある時だけ、`curl -s http://127.0.0.1:11434/api/tags` のその 1 件に `remote_host` があるかを見て、画面の「判定の AI」の一覧にその名前が出ない事を見る。無ければ「該当なし」と書く。**確かめのためにクラウドのモデルを入れない** | `model.mjs` の `ollamaStatus`・`modelInfo` | (b)・(f) |
 | 雲の上だけのファイル（iCloud・Google ドライブ）を開かない | `scan.mjs` の `isCloudOnly` | (e) で件数が出れば足りる |
 
 ## 3. 記録（ここへ日付と一緒に書き足す）

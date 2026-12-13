@@ -13,7 +13,7 @@
  *   node letting-go.mjs doctor [--json]                      この PC でできる事を調べる
  */
 import { readFile } from 'node:fs/promises';
-import { CATEGORY_LABELS } from './record.mjs';
+import { CATEGORY_LABELS, notLocalMessage } from './record.mjs';
 import { loadProfile, lookOver, publicItem, reportPage, saveProfile } from './judge.mjs';
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
@@ -115,6 +115,12 @@ async function main(argv) {
 }
 
 main(process.argv.slice(2)).catch((error) => {
+  // A model on Ollama's cloud is refused in plain words (codex/tasks/277 J-1).
+  if (error?.code === 'MODEL_NOT_LOCAL') {
+    process.stderr.write(`${notLocalMessage(error.tag ?? '')}\n`);
+    process.exitCode = 1;
+    return;
+  }
   process.stderr.write(`${error?.message ?? error}\n`);
   process.exitCode = 1;
 });

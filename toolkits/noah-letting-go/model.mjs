@@ -5,10 +5,12 @@
  * The model runs on this machine only (Ollama on 127.0.0.1), so the file's
  * words never leave it. There is no cloud model: "nothing leaves this PC" is
  * a promise of the product, not a setting (codex/tasks/277 2.1).
+ * Ollama can also forward a request to its own cloud ("…:cloud", "…-cloud", or a
+ * model with remote_host / remote_model): such a model is never listed or used (277 J-1).
  * The model only answers; record.mjs `classify` decides the split.
  */
 import { totalmem } from 'node:os';
-import { JUDGE_VERSION, QUESTIONS, modelSizeGB, normaliseAnswers, pickModel, shortText } from './record.mjs';
+import { JUDGE_VERSION, QUESTIONS, isCloudModelTag, modelSizeGB, normaliseAnswers, pickModel, shortText } from './record.mjs';
 
 export const DEFAULT_MODEL = 'auto';
 const OLLAMA_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
@@ -164,31 +166,46 @@ export function memoryGB(bytes = totalmem()) {
   return Math.round((bytes / 1024 ** 3) * 10) / 10;
 }
 
+const filled = (value) => typeof value === 'string' && value.trim() !== '';
+
 /**
  * Is Ollama running here, and which models does it have? Never throws for a
- * stopped Ollama: { running: false, version: null, installed: [] }.
+ * stopped Ollama: { running: false, version: null, installed: [], remote: [] }.
+ * A model that runs on Ollama's cloud is left out of `installed` and named in `remote`.
  */
 export async function ollamaStatus({ env = process.env, fetchImpl = fetch } = {}) {
   const base = ollamaBase(env);
+  const stopped = { running: false, version: null, installed: [], remote: [] };
   try {
     const response = await fetchImpl(new URL('/api/version', base), { signal: AbortSignal.timeout(2_000) });
-    if (!response.ok) return { running: false, version: null, installed: [] };
+    if (!response.ok) return stopped;
     const version = String((await response.json())?.version ?? '');
-    let installed = [];
+    const installed = [];
+    const remote = [];
     try {
       const tags = await fetchImpl(new URL('/api/tags', base), { signal: AbortSignal.timeout(4_000) });
-      if (tags.ok) installed = ((await tags.json())?.models ?? []).map((model) => String(model?.name ?? '')).filter(Boolean);
+      if (tags.ok) {
+        for (const model of (await tags.json())?.models ?? []) {
+          const name = String(model?.name ?? '');
+          if (!name) continue;
+          if (isCloudModelTag(name) || filled(model?.remote_host) || filled(model?.remote_model)) remote.push(name);
+          else installed.push(name);
+        }
+      }
     } catch {
-      installed = [];
+      installed.length = 0;
     }
-    return { running: true, version, installed };
+    return { running: true, version, installed, remote };
   } catch {
-    return { running: false, version: null, installed: [] };
+    return stopped;
   }
 }
 
-/** What a model can do ("completion", "vision", "thinking", ...). Unknown -> ['completion']. */
-export async function modelCapabilities(tag, { env = process.env, fetchImpl = fetch } = {}) {
+/**
+ * What /api/show says about a model: what it can do ("completion", "vision",
+ * "thinking", ...; unknown -> ['completion']) and whether it runs on Ollama's cloud.
+ */
+export async function modelInfo(tag, { env = process.env, fetchImpl = fetch } = {}) {
   try {
     const response = await fetchImpl(new URL('/api/show', ollamaBase(env)), {
       method: 'POST',
@@ -196,12 +213,18 @@ export async function modelCapabilities(tag, { env = process.env, fetchImpl = fe
       body: JSON.stringify({ model: tag }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) return ['completion'];
-    const capabilities = (await response.json())?.capabilities;
-    return Array.isArray(capabilities) && capabilities.length ? capabilities.map(String) : ['completion'];
+    if (!response.ok) return { capabilities: ['completion'], remote: false };
+    const body = await response.json();
+    const capabilities = Array.isArray(body?.capabilities) && body.capabilities.length ? body.capabilities.map(String) : ['completion'];
+    return { capabilities, remote: filled(body?.remote_host) || filled(body?.remote_model) };
   } catch {
-    return ['completion'];
+    return { capabilities: ['completion'], remote: false };
   }
+}
+
+/** What a model can do. Unknown -> ['completion']. */
+export async function modelCapabilities(tag, options = {}) {
+  return (await modelInfo(tag, options)).capabilities;
 }
 
 function modelError(code, extra) {
@@ -214,7 +237,8 @@ function modelError(code, extra) {
  *   Throws OLLAMA_NOT_RUNNING or MODEL_MISSING (with `recommend` and `sizeGB`).
  * - "ollama:<tag>": that model on this machine.
  * - "none": no model (returns null).
- * Any other provider is refused: there is no cloud model.
+ * Any other provider is refused: there is no cloud model. A model that runs on
+ * Ollama's cloud is refused with MODEL_NOT_LOCAL before any chat request.
  *
  * client.ask(messages, { schema, images }) -> the reply text.
  */
@@ -236,7 +260,10 @@ export async function modelClient(spec = 'auto', { env = process.env, fetchImpl 
     if (!tag) throw new Error('MODEL_NAME_MISSING');
   }
   const base = ollamaBase(env);
-  const capabilities = await modelCapabilities(tag, { env, fetchImpl });
+  if (isCloudModelTag(tag)) throw modelError('MODEL_NOT_LOCAL', { tag });
+  const info = await modelInfo(tag, { env, fetchImpl });
+  if (info.remote) throw modelError('MODEL_NOT_LOCAL', { tag });
+  const capabilities = info.capabilities;
   const vision = capabilities.includes('vision');
   const thinking = capabilities.includes('thinking');
   return {

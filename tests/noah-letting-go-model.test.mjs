@@ -7,6 +7,8 @@ import { lookOver } from '../toolkits/noah-letting-go/judge.mjs';
 import { ANSWER_SCHEMA, SYSTEM_PROMPT, buildMessages, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { BENCH_LINES, loadCases, runBench } from '../toolkits/noah-letting-go/bench.mjs';
 import { NOW, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
+import { createJobs } from '../toolkits/noah-letting-go/jobs.mjs';
+import { addFileTools } from '../toolkits/noah-letting-go/tools/files.mjs';
 
 const { CATEGORIES } = record;
 
@@ -27,7 +29,7 @@ void test('choosing the model: the largest step that fits this PC, among the one
 
 void test('the Ollama client: auto picks a model, think and images only where the model has them, and a stopped Ollama does not throw', async () => {
   const stopped = fakeOllama({ running: false });
-  assert.deepEqual(await ollamaStatus({ env: {}, fetchImpl: stopped.fetchImpl }), { running: false, version: null, installed: [] });
+  assert.deepEqual(await ollamaStatus({ env: {}, fetchImpl: stopped.fetchImpl }), { running: false, version: null, installed: [], remote: [] });
   await assert.rejects(modelClient('auto', { env: {}, fetchImpl: stopped.fetchImpl, totalGB: 16 }), (error) => error.code === 'OLLAMA_NOT_RUNNING' && error.recommend === 'gemma4:12b' && error.sizeGB === 8);
   await assert.rejects(modelClient('auto', { env: {}, fetchImpl: fakeOllama({ installed: ['llama3:8b'] }).fetchImpl, totalGB: 16 }), (error) => error.code === 'MODEL_MISSING' && error.recommend === 'gemma4:12b');
 
@@ -157,4 +159,41 @@ void test('the evaluation set: 40 made-up examples of every kind, and bench coun
   // The duty papers are protected by the fixed rules, whatever the model says.
   assert.ok(result.results.filter((row) => row.id.startsWith('duty-')).every((row) => row.category === CATEGORIES.protect));
   assert.deepEqual(BENCH_LINES, { letGoErrors: 0, unsureRate: 0.35, matchRate: 0.8 });
+});
+
+void test('Ollama cloud models (277 J-1): known by name or by remote_host, never listed, never chosen, refused before any chat', async (t) => {
+  for (const tag of ['gemma4:cloud', 'gpt-oss:120b-cloud', 'Gemma4:Cloud']) assert.equal(record.isCloudModelTag(tag), true, tag);
+  for (const tag of ['gemma4:12b', 'cloudy:7b', 'mycloud:latest']) assert.equal(record.isCloudModelTag(tag), false, tag);
+
+  const mixed = fakeOllama({ installed: ['gemma4:e4b', 'gemma4:cloud', { name: 'kimi:latest', remote_host: 'https://ollama.com:443', remote_model: 'kimi-k2.5' }] });
+  const status = await ollamaStatus({ env: {}, fetchImpl: mixed.fetchImpl });
+  assert.deepEqual(status.installed, ['gemma4:e4b']);
+  assert.deepEqual(status.remote, ['gemma4:cloud', 'kimi:latest']);
+  assert.deepEqual((await ollamaStatus({ env: {}, fetchImpl: fakeOllama({ running: false }).fetchImpl })).remote, []);
+
+  // By name: refused before /api/show and /api/chat.
+  const byNameOllama = fakeOllama({ installed: ['gemma4:cloud'] });
+  await assert.rejects(modelClient('ollama:gemma4:cloud', { env: {}, fetchImpl: byNameOllama.fetchImpl }), (error) => error.code === 'MODEL_NOT_LOCAL' && error.tag === 'gemma4:cloud');
+  assert.equal(byNameOllama.requests.filter((request) => request.path === '/api/chat' || request.path === '/api/show').length, 0);
+
+  // By /api/show: a normal name that runs on the cloud.
+  const shown = fakeOllama({ installed: ['my-model:latest'], show: (tag) => (tag === 'my-model:latest' ? { remote_host: 'https://ollama.com:443' } : {}) });
+  await assert.rejects(modelClient('ollama:my-model:latest', { env: {}, fetchImpl: shown.fetchImpl }), (error) => error.code === 'MODEL_NOT_LOCAL');
+  assert.equal(shown.requests.filter((request) => request.path === '/api/chat').length, 0);
+
+  // auto never picks a cloud model, even one whose name is on the ladder.
+  await assert.rejects(modelClient('auto', { env: {}, fetchImpl: fakeOllama({ installed: ['gemma4:cloud', { name: 'gemma4:12b', remote_host: 'https://ollama.com:443' }] }).fetchImpl, totalGB: 16 }), (error) => error.code === 'MODEL_MISSING');
+
+  // The scan tool answers in plain words and starts no job.
+  const { home, state } = await fixture(t);
+  const jobs = createJobs({ dir: state });
+  const tools = new Map();
+  const sky = { tool(definition) { tools.set(definition.name, definition); return sky; } };
+  addFileTools(sky, { dir: state, folderOptions: { home, platform: 'linux' }, options: { ollama: { env: {}, fetchImpl: fakeOllama({ installed: ['gemma4:cloud'] }).fetchImpl } }, jobs });
+  const refused = await tools.get(record.TOOL_NAMES.scan).handler({ folders: ['~/Documents'], model: 'ollama:gemma4:cloud' });
+  assert.equal(refused.status, 'model-not-local');
+  assert.equal(refused.writes, 'none');
+  assert.equal(refused.message, 'その AI（gemma4:cloud）は、Ollama のクラウドで動く物です。ファイルの中身が PC の外へ出るので、この Agent では使いません。');
+  assert.equal(jobs.running, null);
+  assert.equal(jobs.jobs.size, 0);
 });

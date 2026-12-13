@@ -83,7 +83,7 @@ export function fakeModel() {
  * A fake Ollama on 127.0.0.1: answers /api/version, /api/tags, /api/show and
  * /api/chat, and records every request so the body can be checked.
  */
-export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabilities = ['completion'], reply = () => '{}' } = {}) {
+export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabilities = ['completion'], reply = () => '{}', show } = {}) {
   const requests = [];
   const fetchImpl = async (url, init = {}) => {
     const target = new URL(String(url));
@@ -92,8 +92,8 @@ export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabil
     if (!running) throw new TypeError('fetch failed');
     const json = (value) => new Response(JSON.stringify(value), { status: 200 });
     if (target.pathname === '/api/version') return json({ version: '0.13.0' });
-    if (target.pathname === '/api/tags') return json({ models: installed.map((name) => ({ name })) });
-    if (target.pathname === '/api/show') return json({ capabilities });
+    if (target.pathname === '/api/tags') return json({ models: installed.map((entry) => (typeof entry === 'string' ? { name: entry } : entry)) });
+    if (target.pathname === '/api/show') return json({ capabilities, ...show?.(body?.model) });
     if (target.pathname === '/api/chat') return json({ message: { content: await Promise.resolve(reply(body)) } });
     return new Response('not found', { status: 404 });
   };

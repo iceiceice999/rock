@@ -3,7 +3,7 @@
  * folders (start, read its progress piece by piece, stop, read a saved report).
  * None of them changes a file.
  */
-import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB } from '../record.mjs';
+import { REPORT_ID_PATTERN, TOOL_NAMES, modelSizeGB, notLocalMessage } from '../record.mjs';
 import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
 import { DEFAULT_MODEL, modelClient } from '../model.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
@@ -11,6 +11,7 @@ import { doctorText, runDoctor } from '../doctor.mjs';
 
 /** The person-facing words when no model can be used (277 D-3, G-4). */
 export function modelProblem(error) {
+  if (error?.code === 'MODEL_NOT_LOCAL') return { status: 'model-not-local', writes: 'none', tag: error.tag ?? null, message: notLocalMessage(error.tag ?? '') };
   const recommend = error?.recommend ?? null;
   const sizeGB = error?.sizeGB ?? modelSizeGB(recommend);
   const fit = recommend ? `この PC には ${recommend}（約 ${sizeGB} GB）が合います。` : '';

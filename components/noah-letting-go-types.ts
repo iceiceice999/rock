@@ -38,6 +38,7 @@ export type DoctorModel = {
   running: boolean;
   version: string | null;
   installed: string[];
+  remote?: string[];
   use: string | null;
   recommend: string;
   better: string | null;
