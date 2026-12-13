@@ -9,6 +9,8 @@ import stat
 
 DIR = Path.home() / "Library/Application Support/NoahCardputer"
 LABELS = {
+    "USB_ACTIVE": "確認中のUSB応答あり", "USB_TIMEOUT": "MacでUSB応答待ち時間切れ",
+    "KEY_ENTER": "試験でEnter押下を検出", "KEY_B": "試験でB押下を検出",
     "REQUEST": "受付", "SENT": "端末へ送信", "READY": "確認画面を表示",
     "ALLOW": "Enterで許可", "DENY": "Bで却下", "EXPIRE": "時間切れ",
     "BUSY": "端末使用中", "CANCEL": "要求元が切断", "ERROR": "通信・照合エラー",
