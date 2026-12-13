@@ -1286,6 +1286,8 @@
         "project.md",
         "SECURITY.md",
         "docs/README.md",
+        "docs/timeline/**",
+        "scripts/spec-timeline.mjs",
         "docs/structure/**",
         "docs/history/**",
         "docs/product-*.md",
