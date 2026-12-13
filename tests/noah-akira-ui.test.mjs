@@ -126,4 +126,14 @@ void test('port day: one line with the next port day, and the creator receipt na
   });
   assert.match(shown.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]108/u);
   assert.match(shown.text(), /受け取る額[￥¥]2,892/u);
+  // 買った人の側: 会社の取り分 0 の時は「Noah へ 0 円のうち」と読める文を出さない（作業票 220 の確かめ。2026-12-14）。
+  const payerZero = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 289 }, { key: 'toCompany', amountMinor: 0 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.doesNotMatch(payerZero.text(), /このうち、Noah が決済会社へ払う額/u);
+  assert.match(payerZero.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]11/u);
+  const payerTen = screen({ modules }).mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'payer', receipt: [{ key: 'paid', amountMinor: 300 }, { key: 'toCreator', amountMinor: 270 }, { key: 'toCompany', amountMinor: 30 }, { key: 'toPsp', amountMinor: 11 }],
+  });
+  assert.match(payerTen.text(), /このうち、Noah が決済会社へ払う額[￥¥]11/u);
 });

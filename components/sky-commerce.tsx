@@ -234,6 +234,12 @@ const statusLabels: Record<string, string> = {
   expired: '決済の期限切れ', failed: '支払い未完了', refund_pending: '返金手続き中',
 };
 
+/** 売り手の受取分。分け前レシート（task 212）がある注文は、レシートの受け取る額（決済の実費を引いた後）。無い注文（前の注文・Stripe の道）は、値段 − 会社の取り分（作業票 220 の手順 5）。 */
+function sellerReceive(order: Purchase) {
+  const receive = order.receipt?.find(row => row.key === 'receive');
+  return receive ? receive.amountMinor : order.amountMinor - order.commissionMinor;
+}
+
 function OrderCard({ order, seller = false, showEsim = true, busy = false, onRefresh, onRefund }: {
   order: Purchase; seller?: boolean; showEsim?: boolean; busy?: boolean; onRefresh?: () => void; onRefund?: () => void;
 }) {
@@ -254,7 +260,7 @@ function OrderCard({ order, seller = false, showEsim = true, busy = false, onRef
   }
   return <article className={styles.order}>
     <div className={styles.orderHeading}><div className={styles.orderIcon}><Package size={23} /></div><div className={styles.orderName}><h3>{order.name}</h3><p>{new Date(order.createdAt).toLocaleDateString('ja-JP')} · 注文 {order.id.slice(0, 8)}</p></div><span className={styles.status} data-status={order.status}>{statusLabels[order.status] || '確認中'}</span></div>
-    <div className={styles.orderAmount}><strong>{commerceAmount(order.amountMinor, order.currency)}</strong>{seller && order.status === 'paid' && <span>受取分 {commerceAmount(order.amountMinor - order.commissionMinor, order.currency)} · {order.commissionMinor === 0 ? '手数料0%' : '手数料10%'}</span>}{order.refundedMinor > 0 && <span>返金済み {commerceAmount(order.refundedMinor, order.currency)}</span>}</div>
+    <div className={styles.orderAmount}><strong>{commerceAmount(order.amountMinor, order.currency)}</strong>{seller && order.status === 'paid' && <span>受取分 {commerceAmount(sellerReceive(order), order.currency)} · {order.commissionMinor === 0 ? '手数料0%' : '手数料10%'}</span>}{order.refundedMinor > 0 && <span>返金済み {commerceAmount(order.refundedMinor, order.currency)}</span>}</div>
     <div className={styles.actions}>
       {!seller && order.access && order.endpointUrl && <><button className={styles.primary} type="button" onClick={() => void copyEndpoint()}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'コピーしました' : 'MCP接続先をコピー'}</button><Link href="/noah/network" className={styles.secondary}>siと接続する <ArrowRight size={16} /></Link></>}
       {!seller && order.status === 'pending' && checkout && <a href={checkout} className={styles.primary}>支払いを続ける <ArrowRight size={16} /></a>}
@@ -392,7 +398,7 @@ export function OfferEditor({ item, offer, ready, onSave, sandbox = false }: { i
     {(offer?.revision ?? 0) > expectedRevision && !saved && <p className={styles.notice}>表示後に販売条件が更新されています。入力は編集開始時の版を基に保持しています。</p>}
     <fieldset disabled={saving || reviewing} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
     <label>販売価格（円・買い切り）<input type="number" min="50" max="99999999" step="1" required inputMode="numeric" placeholder="例：1,000" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
-    {validPrice && <div className={styles.feeBreakdown}><div><span>あなたの受取分</span><strong>{commerceAmount(amountMinor - commission, 'jpy')}</strong></div><div><span>{sandbox ? 'Noah手数料 0%' : 'Noah手数料 10%'}</span><span>{commerceAmount(commission, 'jpy')}</span></div></div>}
+    {validPrice && <div className={styles.feeBreakdown}><div><span>{sandbox ? 'あなたの受取分（決済の実費を引く前）' : 'あなたの受取分'}</span><strong>{commerceAmount(amountMinor - commission, 'jpy')}</strong></div><div><span>{sandbox ? 'Noah手数料 0%' : 'Noah手数料 10%'}</span><span>{commerceAmount(commission, 'jpy')}</span></div></div>}
     <p className={styles.subtle}>{sandbox ? '決済会社の実費（実額）は、あなたの受取分から引きます。額は、売れた後の分け前レシートに出ます。' : '決済処理の費用はNoahの手数料から負担します。'}</p>
     <label>利用・販売条件のURL<input type="url" pattern="https://.*" required placeholder="https://…" value={termsUrl} onChange={(event) => setTermsUrl(event.target.value)} /></label>
     <label>返金条件<textarea required minLength={1} maxLength={2000} rows={3} placeholder="返金できる条件と、問い合わせ方法" value={refundPolicy} onChange={(event) => setRefundPolicy(event.target.value)} /></label>
@@ -480,7 +486,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
         {!sandbox && !data.seller?.connected && <label className={styles.selectLabel}>Stripeに登録するメール<input type="email" autoComplete="email" maxLength={254} value={sellerEmail} onChange={event => setSellerEmail(event.target.value)} /></label>}
         <div className={styles.actions}>{!data.seller?.ready && <button type="button" className={styles.primary} disabled={pending || (!sandbox && !data.seller?.connected && !sellerEmail.trim())} onClick={() => void onboard()}>{pending ? '準備中…' : sandbox ? 'テスト用受取先を登録' : data.seller?.connected ? '受取先の登録を続ける' : '売上の受取先を登録'} <ArrowRight size={16} /></button>}<button type="button" className={styles.secondary} disabled={loading || pending} onClick={() => void refresh()}><RefreshCw size={15} />{loading ? '確認中…' : '接続を確認'}</button></div>
       </section>
-      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>手数料 10%</span></div>
+      <section className={styles.panel} aria-labelledby="seller-offers"><div className={styles.panelHeading}><div><h2 id="seller-offers">買い切り販売</h2><p>あなたが登録した審査済みツール・LLMを販売できます。</p></div><span className={styles.feeBadge}>{sandbox ? '手数料 0%' : '手数料 10%'}</span></div>
         {selected ? <><label className={styles.selectLabel}>ツールを選択<select value={selected.packageKey} onChange={(event) => setSelectedKey(event.target.value)}>{salePackages.map((item) => <option key={item.packageKey} value={item.packageKey}>{item.name}</option>)}</select></label>{selectedOffer && selectedOffer.currency.toLowerCase() !== 'jpy' ? <p className={styles.notice}>この商品の価格は{commerceAmount(selectedOffer.amountMinor, selectedOffer.currency)}です。この画面での価格設定は現在、日本円の販売に対応しています。</p> : <OfferEditor key={selected.packageKey} item={selected} offer={selectedOffer} ready={data.seller?.ready === true} onSave={refresh} sandbox={sandbox} />}</> : <div className={styles.noTools}><p>買い切り条件で登録した、審査済みのツールがここに表示されます。定額・従量プランは現在準備中です。</p><Link href="/noah/register" className={styles.secondary}>ツールを登録 <ArrowRight size={16} /></Link></div>}
       </section>
     </>}
