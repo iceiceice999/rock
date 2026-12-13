@@ -1,3 +1,4 @@
+import { noahStaffSignInHref } from '../noah-navigation.ts';
 import { OWNER_SCOPE_HEADER } from '../owner-intent.ts';
 import { connectRevenue } from '../eve-revenue-connect.ts';
 
@@ -23,6 +24,7 @@ type Resource = {
 const path = '/api/noah/eve-revenue';
 export function showOperations(container: HTMLElement) {
   const controller = new AbortController();
+  let needsSignIn = false;
   let scope = '';
   const node = (tag: string, text: string, cls = '') => {
     const el = document.createElement(tag);
@@ -54,8 +56,10 @@ export function showOperations(container: HTMLElement) {
       ownerScope?: string;
     };
     if (!response.ok) {
-      if (response.status === 403 || response.status === 401)
+      if (response.status === 403 || response.status === 401) {
+        needsSignIn = true;
         throw Error('Noahの運営者アカウントでサインインしてください。');
+      }
       if (data.error === 'skills')
         throw Error('登録情報でスキルと再利用の設定を確認してください。');
       throw Error(
@@ -95,6 +99,7 @@ export function showOperations(container: HTMLElement) {
   for (const part of [info, actions, links, results])
     container.appendChild(part);
   async function run(action: 'start' | 'stop' | 'status') {
+    needsSignIn = false;
     actions.replaceChildren();
     results.replaceChildren();
     info.replaceChildren();
@@ -189,7 +194,12 @@ export function showOperations(container: HTMLElement) {
       if (controller.signal.aborted) return;
       note.textContent =
         error instanceof Error ? error.message : '状態を取得できません。';
-      actions.replaceChildren(refresh);
+      if (needsSignIn) {
+        const login = document.createElement('a');
+        login.href = noahStaffSignInHref('/eye');
+        login.textContent = '運営者サインイン';
+        actions.replaceChildren(login, refresh);
+      } else actions.replaceChildren(refresh);
     }
   }
   void run('status');

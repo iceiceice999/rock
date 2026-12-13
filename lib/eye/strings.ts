@@ -155,7 +155,7 @@ export const EYE_STRINGS: Record<EyeLang, EyeWords> = {
     allBack: '全部、元に戻しました',
     noChanges: 'まだ何も変えていません',
     emptyHint: 'カード、見出し、リンク、ボタンを押してください。押した所に、バーが出ます。',
-    localNote: '変えた物は、このブラウザの中だけに保存します。サーバーには何も送りません。本番のサイトは変わりません。',
+    localNote: '画面の編集は、このブラウザの中だけに保存します。本番の画面は変わりません。',
     onOtherPage: 'ほかのページに {n} 件',
     copyHead: '{site} への変更（管理者ページ）',
     copyFail: 'ここではコピーできませんでした。上の一覧を選んで、手でコピーしてください。',
