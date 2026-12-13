@@ -92,6 +92,10 @@ for (const [width, height, name, mobile] of WIDTHS) {
     // 3. 名前を変える。
     await row('名前を変える'); await page.locator('#eye-host >> #ci').fill('Eye 試験の名前'); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
     check('rename', (await cardName(id)) === 'Eye 試験の名前', `${original} -> ${await cardName(id)}`);
+    // 表紙（サイトの描く仕組みで描いた絵）を覚えておく。読み込み直した後も、同じ絵（変えた名前の絵）になっているかを見る。
+    const cover = () => page.evaluate(([sel, id]) => { const c = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"] [data-agent-art] canvas`); return c && c.width ? c.toDataURL() : null; }, [CARD, id]);
+    await page.waitForTimeout(400);
+    const renamedCover = await cover();
     await shot('5-renamed');
     // 4. 次のカードを読み込む（下まで送る）。名前は残る。
     const before = await page.locator(CARD).count();
@@ -105,6 +109,11 @@ for (const [width, height, name, mobile] of WIDTHS) {
     check('reloadKeepsEyeNoDoor', !(await sh("!!s.querySelector('.khd-black')")));
     await page.waitForTimeout(500);
     check('renameSurvivesReload', (await cardName(id)) === 'Eye 試験の名前');
+    if (renamedCover) {
+      await page.locator(`${CARD}[data-agent-pin-id="${id}"]`).scrollIntoViewIfNeeded(); await page.waitForTimeout(3000);
+      const now = await cover();
+      check('coverSurvivesReload', now === renamedCover, now ? 'pixels differ' : 'no cover');
+    } else results.coverSurvivesReload = 'SKIP（このカードの表紙は、描く仕組みの絵ではない）';
     // 6. 「このページを開く」で詳細へ。帯はそのまま。詳細の題名を押すとバー。
     // 手元では /noah/ready/agent の中身を読めない時があるので、/noah/discover/agent のカードを探す（無ければ、下へ送って次のカードを読む）。
     let index = -1;
@@ -122,7 +131,6 @@ for (const [width, height, name, mobile] of WIDTHS) {
     check('openReachesDetailWithStrip', DETAIL.test(page.url()) && await sh("!!s.querySelector('#strip')"), page.url());
     // 見えている題名だけを使う。手元で詳細の中身を読めない Agent（「見つかりませんでした」）の時は、理由を書いて飛ばす。
     const visibleTitle = await page.waitForFunction(() => [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].some(e => e.getBoundingClientRect().height > 0), null, { timeout: 30_000 }).then(() => true, () => false);
-    const title = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
     if (!visibleTitle) { results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; }
     else {
       await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
@@ -139,12 +147,17 @@ for (const [width, height, name, mobile] of WIDTHS) {
       // 頭の帯の下端と題名の間（参考）。頁そのものの並びでも重なる事があるので、合否は本番の頁で Eye の有無を比べて決める（docs/services/noah-eye.md）。
       results.detailTitleGap = overlap;
       // 題名そのものを押す（手元では中身の足りない詳細の並びがあるので、画面の位置ではなく、題名の要素に押す事を送る）。
-      await title.evaluate(e => { const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + r.height / 2 })); });
-      await page.waitForTimeout(500); check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
+      const pressed = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0); if (!e) return false; const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + r.height / 2 })); return true; });
+      await page.waitForTimeout(500);
+      if (!pressed) results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; else check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
     check('noOverflowDetail', await noOverflow());
     // 7. 戻る。帯と名前はそのまま。
     await page.goBack(); await waitCards();
     check('backKeepsEye', await sh("!!s.querySelector('#strip')") && (await cardName(id)) === 'Eye 試験の名前');
+    if (renamedCover) {
+      await page.locator(`${CARD}[data-agent-pin-id="${id}"]`).scrollIntoViewIfNeeded(); await page.waitForTimeout(3000);
+      check('coverSurvivesBack', (await cover()) === renamedCover, 'pixels differ');
+    }
     // 8. 2 回押すと、リンク先へ進む。
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
     const second = page.locator(CARD).nth(await detailCard(1)); await second.scrollIntoViewIfNeeded();
