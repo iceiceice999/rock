@@ -10,6 +10,8 @@ import { chrome } from './chrome.ts';
 
 export type ExtensionSettings = {
   agentPowerScope?: string;
+  cardputer?: boolean;
+  reviewFields?: AutofillKey[];
   /** 最初の説明を読んで、使い始める事に同意した。 */
   consented: boolean;
   /** Agent の ON / OFF。 */

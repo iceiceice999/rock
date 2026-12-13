@@ -1,0 +1,265 @@
+import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
+import { engineeringInstructions } from './eve-agent-engineering.ts';
+import {
+  noahGenomeFuse,
+  noahGenomeRoot,
+  type NoahGenome,
+} from './noah-genome.ts';
+import {
+  hasCurrentProfileConsent,
+  type NoahProfile,
+} from './noah-profile-contract.ts';
+import {
+  COCONALA_BOARD_URL,
+  readCoconalaBoard,
+  readCoconalaPublicPage,
+  readCoconalaRequest,
+} from './noah-coconala-pages.ts';
+import type { StandingRuntime } from './noah-standing-engine.ts';
+
+const interval = 900000;
+type Listing = {
+  id: string;
+  title: string;
+  brief: string;
+  budget: string;
+  role: string;
+};
+type Version = { genome: NoahGenome; feedback: string; version: number };
+type Trial = {
+  listing: Listing;
+  runId: string;
+  since: number;
+  revision: number;
+  candidate: Version;
+  retry: boolean;
+};
+export type RevenueState = {
+  owner: string;
+  agentId: string;
+  connectionId: string;
+  digest: string;
+  running: boolean;
+  due: number;
+  state: string;
+  turns: number;
+  seen: string[];
+  versions: Record<string, Version>;
+  pending?: Trial;
+  results: {
+    id: string;
+    title: string;
+    budget: string;
+    result: string;
+    ref: string;
+  }[];
+};
+export type RevenueDeps = {
+  read(): Promise<{ value: RevenueState; etag: string } | null>;
+  save(value: RevenueState, etag: string | null): Promise<string | null>;
+  profile(owner: string): Promise<NoahProfile | null>;
+  runtime: StandingRuntime;
+  discover(
+    skills: string[],
+    seen: string[],
+    turn: number,
+  ): Promise<Listing | undefined>;
+  now(): number;
+};
+
+export function revenueSkills(profile: NoahProfile | null) {
+  if (
+    !profile ||
+    profile.paused ||
+    !profile.reuseEnabled ||
+    !hasCurrentProfileConsent(profile)
+  )
+    return [];
+  return roles
+    .filter(([, re]) => re.test(profile.fields.skills ?? ''))
+    .map(([key]) => key);
+}
+export async function discoverRevenue(
+  skills: string[],
+  seen: string[],
+  turn: number,
+) {
+  const cards = readCoconalaBoard(
+    await readCoconalaPublicPage(COCONALA_BOARD_URL),
+  ).filter((c) => c.open && !seen.includes(c.requestId));
+  const start = (turn * 4) % Math.max(cards.length, 1);
+  for (const card of [...cards.slice(start), ...cards.slice(0, start)].slice(
+    0,
+    4,
+  )) {
+    const page = readCoconalaRequest(
+      await readCoconalaPublicPage(card.url),
+      card.url,
+    );
+    const brief = page.brief;
+    const text = [page.title, page.category, brief, ...page.remarks].join(' ');
+    if (
+      !page.open ||
+      page.title !== card.title ||
+      page.orderRate === null ||
+      !brief ||
+      !/[1-9１-９].*円/.test(page.budgetText) ||
+      /AI.{0,12}(禁止|不可|お断り)|秘密保持|NDA|本人確認書類|アカウント貸|代理購入|外部連絡|医療行為|成人向け|武器|不正アクセス/iu.test(
+        text,
+      )
+    )
+      continue;
+    const role = roles.find(
+      ([key, re]) => skills.includes(key) && re.test(text),
+    );
+    if (role)
+      return {
+        id: page.requestId,
+        title: page.title.slice(0, 200),
+        budget: page.budgetText.slice(0, 100),
+        brief: brief.slice(0, 1500),
+        role: role[0],
+      };
+  }
+}
+
+export async function revenueTick(deps: RevenueDeps) {
+  const row = await deps.read(),
+    now = deps.now();
+  if (!row?.value.running || row.value.due > now) return;
+  const s = row.value;
+  s.due = now + 300000;
+  const lease = await deps.save(s, row.etag);
+  if (!lease) return;
+  const finish = async (state: string, delay = interval) => {
+    s.state = state;
+    s.due = deps.now() + delay;
+    if (!delay) s.running = false;
+    await deps.save(s, lease);
+  };
+  const profile = await deps.profile(s.owner);
+  const skills = revenueSkills(profile);
+  if (!profile || !skills.length) return finish('登録情報の利用停止', 0);
+  const connection = await deps.runtime.inspect(s.owner, s.agentId);
+  if (
+    !connection.connected ||
+    connection.digest !== s.digest ||
+    connection.connectionId !== s.connectionId
+  )
+    return finish('接続の変更', 0);
+  let listing: Listing | undefined,
+    candidate: Version | undefined,
+    retry = false;
+  if (s.pending) {
+    const p = s.pending;
+    if (p.revision !== profile.revision) return finish('登録情報の変更', 0);
+    const job = await deps.runtime.poll(s.owner, {
+      agentId: s.agentId,
+      runId: p.runId,
+    });
+    if (
+      !job ||
+      !['returned', 'failed', 'cancelled', 'unknown'].includes(job.state)
+    ) {
+      return now - p.since > 1800000
+        ? finish('実行結果不明', 0)
+        : finish('実行中', 60000);
+    }
+    if (job.state === 'unknown') return finish('実行結果不明', 0);
+    if ((await deps.profile(s.owner))?.revision !== p.revision)
+      return finish('登録情報の変更', 0);
+    listing = p.listing;
+    const result =
+      job.state === 'returned' ? (job.text?.trim().slice(0, 2500) ?? '') : '';
+    const errors = inspectDraft(result, listing.brief);
+    delete s.pending;
+    if (!errors.length || p.retry || !result) {
+      s.seen = [listing.id, ...s.seen].slice(0, 1000);
+      if (!errors.length) s.versions[listing.role] = p.candidate;
+      s.results.unshift({
+        id: listing.id,
+        title: listing.title,
+        budget: listing.budget,
+        result: errors.length ? '要再設計' : result,
+        ref: p.candidate.genome.ref,
+      });
+      s.results.length = Math.min(s.results.length, 10);
+      return finish(errors.length ? '要再設計' : '本人確認待ち');
+    }
+    retry = true;
+    const version = p.candidate.version + 1;
+    const previous = p.candidate.genome;
+    candidate = {
+      version,
+      feedback: errors.join('。'),
+      genome: noahGenomeFuse({
+        ref: 'eve-offer-' + listing.role + '@' + version,
+        previous,
+        born: new Date(now).toISOString().slice(0, 10),
+        maker: 'eve',
+        topic: listing.role,
+        units: [
+          { key: 'self', inherit: previous.active[0].origin },
+          { key: 'revision-' + version },
+        ],
+      }),
+    };
+  } else {
+    listing = await deps.discover(skills, s.seen, s.turns++);
+    if (!listing) return finish('次回待ち');
+    candidate = s.versions[listing.role] ?? {
+      version: 1,
+      feedback: '',
+      genome: noahGenomeRoot({
+        ref: 'eve-offer-' + listing.role + '@1',
+        born: new Date(now).toISOString().slice(0, 10),
+        maker: 'eve',
+        topic: listing.role,
+      }),
+    };
+  }
+  const role = roles.find(
+    ([key]) => key === listing.role && skills.includes(key),
+  );
+  if (!role) return finish('対応外', 0);
+  const instructions = engineeringInstructions(
+    revenueRules(role, candidate.feedback),
+  );
+  const prompt =
+    instructions +
+    '\n公開資料 ' +
+    JSON.stringify({ title: listing.title, brief: listing.brief });
+  const runId = crypto.randomUUID();
+  s.pending = {
+    listing,
+    runId,
+    since: deps.now(),
+    revision: profile.revision,
+    candidate,
+    retry,
+  };
+  s.state = '実行中';
+  s.due = deps.now() + 60000;
+  // Persist the id before dispatch. An interrupted request can only be polled.
+  const ticket = await deps.save(s, lease);
+  if (
+    !ticket ||
+    (await deps.profile(s.owner))?.revision !== profile.revision ||
+    (await deps.read())?.etag !== ticket
+  )
+    return;
+  const result = await deps.runtime.start(s.owner, {
+    agentId: s.agentId,
+    connectionId: s.connectionId,
+    runId,
+    label: '募集の試作',
+    prompt: () => prompt,
+  });
+  if (result.kind === 'attention' || result.kind === 'not-started') {
+    delete s.pending;
+    s.running = result.kind === 'not-started' && result.why !== 'other';
+    s.state = result.why;
+    s.due = deps.now() + interval;
+    await deps.save(s, ticket);
+  }
+}
