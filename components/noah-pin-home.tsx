@@ -12,7 +12,7 @@ import NoahRecommendations from './noah-recommendations';
 import NoahPinGrid, {type NoahPinView} from './noah-pin-grid';
 import { NoahRevenuePackCard, NoahRevenuePackDetail } from './noah-revenue-pack';
 import Link from 'next/link';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, ChevronDown } from 'lucide-react';
 import RevenueAgentDetail from './noah-combination-entry';
 import type { ServiceCombination } from '@/lib/noah-combinations';
 import NoahLoading from './noah-loading';
@@ -138,6 +138,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const llmQuery = searchQuery.trim().toLowerCase() === 'llm';
   const llmTab = llmQuery && !source && !topic;
   const picker = params.get('evePick');
+  const [pickedCard, setPickedCard] = useState<NoahPinView>();
+  const selecting = Boolean(llmTab && picker);
   function navigateTab(href: string) {
     // 「相談に戻る」は直前のタブを経由せず、元のEveを開く。
     if (picker) window.location.replace(href);
@@ -357,7 +359,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
           <button type="button" onClick={() => changeHomeLayout(true)}>{t('なにが ほしい？')}</button>}
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
         <button type="button" aria-pressed={!source && !topic && !llmTab} onClick={()=>chooseSource('')}>{t('すべて')}</button>
-        <button type="button" aria-pressed={llmTab} onClick={openLlmTab}>LLM</button>
+        <button type="button" aria-pressed={llmTab} popoverTarget={selecting ? 'noah-llm-choices' : undefined} onClick={openLlmTab}>LLM{selecting && <ChevronDown size={14} aria-hidden="true" />}</button>
         {[['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>chooseSource(value)}>{t(label)}</button>)}
         {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>chooseTopic(id)}>{t(label)}</button>)}
       </div>
@@ -426,7 +428,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       {adult}
     </div>}
     {!mobile && !frontPage && tools}
-    {llmTab && picker && <NoahTimelineModels key={picker} token={picker} items={items} />}
+    {llmTab && picker && <NoahTimelineModels key={picker} token={picker} card={items.find(item => item.id === pickedCard?.id)} onClose={() => setPickedCard(undefined)} />}
     {!mobile && !llmTab && clear}
     {!mobile && needPanel}
     {!mobile && !frontPage && adult}
@@ -449,7 +451,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
       </>} />}
     {mobile && lastPassed && undoHidden !== passed.length && <div className={wish.undo}><output>{lastPassed.skipped ? t('{agent}を見送りました', { agent: lastPassed.name }) : lastPassed.name}</output>
       <button type="button" onClick={() => setPassed(previous => previous.slice(0, -1))}>{t('元に戻す')}</button></div>}
-    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} waitingScope={scopeWaiting} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
+    {!mobile && (current?.page || timelineEntries.length > 0) && <div className={styles.desktopGrid} data-search-results={searchQuery ? '' : undefined}><NoahPinGrid onPickModel={selecting ? setPickedCard : undefined} mobileHome={mobileFeed && !searchQuery} insert={view === 'discover' ? undefined : packagesSlot} lead={lead} entries={timelineEntries} entriesAfter={FEATURED_AFTER} jobs={availableJobs} items={items} signedIn={Boolean(current?.page?.ownerScope)} waitingScope={scopeWaiting} ownerScope={current?.page?.ownerScope ?? null} onChange={(id,savedIn)=>setState(old=>old?.key===key && old.page?{...old,page:{...old.page,items:old.page.items.map(i=>i.id===id?{...i,savedIn}:i)}}:old)} onHide={id=>void hide(id)}/></div>}
     {!mobile && feedEnd}
     {current?.error && !current.page && fallback}
   </section></>;
