@@ -14,6 +14,7 @@ import {
   CATEGORIES,
   MANIFEST_SCHEMA,
   bulkConfirmation,
+  farewellLines,
 } from './record.mjs';
 import { loadReport, stateDirectory } from './judge.mjs';
 
@@ -128,6 +129,8 @@ export async function moveToCandidates({ reportId, itemIds, confirmation, dir = 
       reportId,
       askToEmptyAfter: new Date(now.getTime() + ASK_TO_EMPTY_AFTER_DAYS * 86_400_000).toISOString(),
       root,
+      // The words of farewell (philosophy 8.7), fixed forms only.
+      farewell: farewellLines(entries),
       entries,
     };
     await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
@@ -139,6 +142,7 @@ export async function moveToCandidates({ reportId, itemIds, confirmation, dir = 
     writes: moved.length ? 'moved-files' : 'none',
     message: `${moved.length} 件を「${CANDIDATE_DIR}」へ移しました。消してはいません。${skipped.length ? `${skipped.length} 件は移していません。` : ''}`,
     batch,
+    farewell: farewellLines(moved),
     moved: moved.map(({ id, from, to, basis }) => ({ id, from, to, basis })),
     skipped,
   };
