@@ -17,7 +17,7 @@ import { teikibinClose } from '../lib/noah-teikibin.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { TEIKIBIN_MIGRATIONS, teikibinFixture } from './fixtures/noah/teikibin.mjs';
 
-const ARK_MIGRATIONS = [...TEIKIBIN_MIGRATIONS, '0083_noah_ark_children.sql'];
+const ARK_MIGRATIONS = [...TEIKIBIN_MIGRATIONS, '0084_noah_ark_children.sql'];
 /** 日本時間のその日の 12:00。 */
 const jst = (year, month, day) => Date.UTC(year, month - 1, day, 3);
 const DAY = 24 * 60 * 60 * 1000;
