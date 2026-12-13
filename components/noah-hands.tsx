@@ -1,0 +1,148 @@
+'use client';
+/**
+ * Agent の手と委任状（作業票 293 の 3.7）。続けて任せる（noah-standing.tsx）の中に置く。新しいページは作らない。
+ * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
+ * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
+ * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import { useNoahLocale } from './noah-locale';
+import styles from './noah-standing.module.css';
+
+type Level = 'none' | 'contact' | 'payout' | 'document';
+type HandsView = {
+  open: true; ownerScope: string;
+  ledger: { name: string; kind: string; status: string; label: string; summary: string }[];
+  agentHands?: string[];
+  destinations: { id: string; level: Level; label: string }[];
+  mandate: { text: string; textVersion: string; ackText: string };
+  limits: { sendsPerDayDefault: number; sendsPerDayMax: number; signupsPerMonthDefault: number; signupsPerMonthMax: number; monthsDefault: number; monthsMax: number };
+  mandates: { id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null }[];
+  calls: { id: string; hand: string; destination: string; target: string | null; decision: string; reason: string | null; state: string; createdAt: number }[];
+};
+const LEVEL_LABEL: Record<Level, string> = { none: '本人情報を渡さない', contact: '連絡先まで', payout: '受取口座まで', document: '本人確認の書類まで' };
+const STATE_LABEL: Record<string, string> = { claimed: '動かしています', sent: '渡しました', failed: '失敗しました', unknown: '結果が分かりません（送り直していません）', skipped: '見送りました' };
+
+export default function NoahHands({ personalAgentId }: { personalAgentId: string }) {
+  const { t, locale } = useNoahLocale();
+  const [view, setView] = useState<HandsView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
+  const [picked, setPicked] = useState<string[] | null>(null), [level, setLevel] = useState<Level>('contact');
+  const [sends, setSends] = useState<number | null>(null), [signups, setSignups] = useState<number | null>(null), [months, setMonths] = useState<number | null>(null);
+  const [mode, setMode] = useState<'auto' | 'confirm'>('auto'), [agreed, setAgreed] = useState(false);
+  // 同意の後に Noah が足した相手の扱い。初めの値は auto（本人の言葉「もう全く俺は触らん」）。
+  const [future, setFuture] = useState<'ask' | 'auto'>('auto'), [notice, setNotice] = useState('');
+  // 委任状が生きているかは、読んだ時刻で見る（描く時に時計を読まない）。
+  const [readAt, setReadAt] = useState(0);
+  const endpoint = useMemo(() => '/api/noah/hands?' + new URLSearchParams({ agentId: personalAgentId }), [personalAgentId]);
+
+  const read = useCallback(async () => {
+    try {
+      const response = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
+      const body = await response.json().catch(() => null) as { open?: unknown } | null;
+      setReadAt(Date.now());
+      setView(response.ok && body?.open === true ? body as HandsView : null);
+    } catch { /* 読めない時は何も出さない */ }
+  }, [endpoint]);
+  useEffect(() => { const id = setTimeout(() => void read(), 0); return () => clearTimeout(id); }, [read]);
+
+  /** 手が頼んだ登録を、今ある登録の画面で開く（その仕事だけの鍵を受け取り、登録の入口に状況を聞く）。 */
+  async function openRegistration(callId: string) {
+    if (!view || pending) return;
+    setPending(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/noah/hands', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope }, body: JSON.stringify({ action: 'registration.open', callId }),
+      });
+      const ticket = await response.json().catch(() => null) as { jobId?: string; key?: string; error?: unknown } | null;
+      if (!response.ok || !ticket?.jobId || !ticket.key) { setError(typeof ticket?.error === 'string' ? ticket.error : '開ける登録が見つかりません。'); return; }
+      const status = await fetch('/api/noah/registration?' + new URLSearchParams({ job: ticket.jobId }), { cache: 'no-store', headers: { 'X-Noah-Registration-Key': ticket.key } });
+      const job = (await status.json().catch(() => null) as { job?: { verificationUrl?: unknown } } | null)?.job;
+      if (typeof job?.verificationUrl === 'string' && job.verificationUrl) window.location.assign(job.verificationUrl);
+      else setNotice('本人の確かめは、今は要りません。');
+    } catch { setError('開ける登録が見つかりません。'); } finally { setPending(false); }
+  }
+
+  async function act(body: Record<string, unknown>) {
+    if (!view || pending) return false;
+    setPending(true); setError('');
+    try {
+      const response = await fetch('/api/noah/hands', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: view.ownerScope }, body: JSON.stringify(body),
+      });
+      const next = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) { setError(typeof next?.error === 'string' ? next.error : '保存できませんでした。'); return false; }
+      setReadAt(Date.now());
+      setView(next as unknown as HandsView);
+      return true;
+    } catch { setError('保存できませんでした。'); return false; } finally { setPending(false); }
+  }
+
+  const hands = view?.agentHands ?? [];
+  if (!view || !hands.length) return null;
+  const live = view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.expiresAt > readAt);
+  const label = (name: string) => t(view.ledger.find(h => h.name === name)?.label ?? name);
+  const chosen = picked ?? hands;
+  const L = view.limits;
+  const sendsValue = sends ?? L.sendsPerDayDefault, signupsValue = signups ?? L.signupsPerMonthDefault, monthsValue = months ?? L.monthsDefault;
+  const ready = chosen.length > 0 && agreed && Number.isInteger(sendsValue) && sendsValue >= 0 && sendsValue <= L.sendsPerDayMax
+    && Number.isInteger(signupsValue) && signupsValue >= 0 && signupsValue <= L.signupsPerMonthMax && Number.isInteger(monthsValue) && monthsValue >= 1 && monthsValue <= L.monthsMax;
+  const time = (ms: number) => new Date(ms).toLocaleString(locale);
+
+  return <div className={styles.messages} data-noah-hands="">
+    <h4>{t('この Agent が持つ手')}</h4>
+    <ul>{hands.map(name => <li key={name}>{label(name)}</li>)}</ul>
+    {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {notice && <p className={styles.note}>{t(notice)}</p>}
+    {!live ? <form onSubmit={event => {
+      event.preventDefault();
+      if (!ready) return;
+      void act({ action: 'mandate.agree', agentId: personalAgentId, hands: chosen, level, destinations: view.destinations.map(d => d.id), future, sendsPerDay: sendsValue, signupsPerMonth: signupsValue, months: monthsValue, mode, acks: [], textVersion: view.mandate.textVersion })
+        .then(done => { if (done) setAgreed(false); });
+    }}>
+      <h5>{t('委任状')}</h5>
+      <fieldset className={styles.choices}>
+        <legend>{t('任せる手')}</legend>
+        {hands.map(name => <label key={name} className={styles.check}><input type="checkbox" checked={chosen.includes(name)} disabled={pending}
+          onChange={event => { setPicked(event.target.checked ? [...chosen, name] : chosen.filter(h => h !== name)); setAgreed(false); }} />{label(name)}</label>)}
+      </fieldset>
+      <label>{t('どの段の本人情報まで')}<select value={level} disabled={pending} onChange={event => { setLevel(event.target.value as Level); setAgreed(false); }}>
+        {(Object.keys(LEVEL_LABEL) as Level[]).map(value => <option key={value} value={value}>{t(LEVEL_LABEL[value])}</option>)}
+      </select></label>
+      <p className={styles.note}>{t('相手: 今、確かめた相手の全部')}</p>
+      <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
+      <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
+        onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
+      <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('30 日の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('進め方')}<select value={mode} disabled={pending} onChange={event => { setMode(event.target.value === 'confirm' ? 'confirm' : 'auto'); setAgreed(false); }}>
+        <option value="auto">{t('範囲の中は聞かずに進める')}</option>
+        <option value="confirm">{t('範囲の外の時だけ聞く')}</option>
+      </select></label>
+      <p className={styles.body}>{t(view.mandate.text)}</p>
+      <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
+      <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
+    </form> : <div className={styles.status}>
+      <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
+        hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
+      })}</p>
+      <div className={styles.actions}>
+        <button type="button" disabled={pending} onClick={() => void act({ action: 'mandate.revoke', agentId: personalAgentId })}>{t('委任状を止める')}</button>
+      </div>
+    </div>}
+    {!!view.calls.length && <>
+      <h5>{t('手の記録')}</h5>
+      <ul className={styles.rows}>{view.calls.map(call => <li key={call.id} className={styles.row} data-hand-state={call.state}>
+        <strong>{label(call.hand)}</strong>
+        <span>{time(call.createdAt)}</span>
+        <span>{call.destination}</span>
+        <span>{t(STATE_LABEL[call.state] ?? call.state)}</span>
+        {call.hand === 'registration.start' && call.state === 'sent' && readAt - call.createdAt < 86_400_000
+          && <button type="button" disabled={pending} onClick={() => void openRegistration(call.id)}>{t('登録の続きを開く')}</button>}
+      </li>)}</ul>
+    </>}
+  </div>;
+}
