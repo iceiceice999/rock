@@ -3,7 +3,9 @@ import { database, requestUser } from './fund-store';
 import { noahCloudRuntime } from './noah-cloud-api';
 import { noahCloudDigest } from './noah-cloud-contract';
 import { noahReviewerAccess } from './noah-reviewer';
-import type { NoahCharacterDependencies } from './noah-character-api';
+import { NOAH_COIN_NEURONS, type NoahCharacterDependencies } from './noah-character-api';
+import { noahNeuronMeter } from './noah-neuron-server';
+import { ownerScopeFor } from './owner-intent';
 
 /**
  * キャラクターの入口の依存（作業票 281）。環境変数を読むのは、この file だけ。
@@ -22,6 +24,9 @@ export function noahCharacterDependencies(): NoahCharacterDependencies {
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
     // かぶりのニューロン。トラのゲームのごほうびと同じ、無料クラウドの月の上限の中へ足す。使えない時は 0。
     grantNeurons: async (owner, run, coins) => {
+      // 作業票 283: NOAH_NEURON_PAID が開いている時は、計算枠の台帳（grant。運営が出す、もらった分）で渡す。閉じている時は、今のまま。
+      const meter = noahNeuronMeter();
+      if (meter) return { granted: await meter.grantCharacter(await ownerScopeFor(owner), run, coins * NOAH_COIN_NEURONS, Date.now()) };
       const { NOAH_CLOUD_MODE, NOAH_CLOUD_URL, NOAH_CLOUD_KEY } = config;
       if (NOAH_CLOUD_MODE !== 'free') return { granted: 0 };
       const response = await noahCloudRuntime({ url: NOAH_CLOUD_URL, key: NOAH_CLOUD_KEY })({

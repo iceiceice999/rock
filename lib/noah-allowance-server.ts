@@ -55,6 +55,10 @@ export function noahAllowanceDependencies(): NoahAllowanceDependencies {
       return { live: counts?.live ?? 0, limit: flags.askLimits.connectLive };
     },
   };
+  // ニューロンのカード（作業票 283）。NOAH_NEURON_PAID が閉じている時は付けない（部品も読み込まない）。画面を開いた時に、eSIM の人の今月の基本枠を配る。
+  if (config.NOAH_NEURON_PAID === 'on') {
+    dependencies.neurons = async (owner) => (await import('./noah-neuron-server')).noahNeuronView(owner);
+  }
   if (freeCloud) {
     dependencies.cloudDay = async (owner) => {
       const runtime = noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY });
