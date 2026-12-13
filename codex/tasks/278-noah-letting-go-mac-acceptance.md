@@ -7,29 +7,48 @@
 - 対象は `toolkits/noah-letting-go/`（版 1.1）。設計は [277 の票](277-noah-letting-go-complete.md) と [設計の 1 枚](../../docs/services/noah-letting-go.md)。
 - Linux では、試験・画面（390 px と 1280 px）・偽の AI での一周が通っている。**Mac の物は 1 つも確かめていない。** この票は、Mac だけの所を確かめる。
 - やってはいけない事: ファイルを消す・動かす操作（この票の見分けは読むだけ）。`~/Downloads` 以外のフォルダを見る事。force push。main へ直接 push。外部サービスへの申込。AGENTS.md §6 の事。
-- 結果は、この票の最後の「記録」の節に、日付と一緒に書き足して、PR にする（枝は `codex/noah-letting-go-mac-278`）。CHANGELOG.md の先頭にも 1 行。
+- 結果は、この票の最後の「記録」の節に、日付と一緒に書き足して、PR にする（枝は `codex/noah-letting-go-mac-278`。`<WORK>` の中で `git switch -c codex/noah-letting-go-mac-278` してから書き、commit・push する。`<REPO>` の本人の作業中の枝では書かない）。CHANGELOG.md の先頭にも 1 行。
+- **PR #329 が main に入っていなくても、(a)〜(f) は PR の枝で確かめられる。(g) の公開だけは main に入った後。**
+- 以下では、リポジトリのある場所を `<REPO>`、確かめに使う作業フォルダを `<WORK>` と書く。(a) で決まる。
 
 ## 1. 手順
 
-### (a) PR #329 が main に入っている事を確かめる
+### (a) 確かめる版を用意する（main か、PR の枝か）
 
-1. 動かす: `gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'`
-   - 期待: `true`
-   - `false` の時: **ここで止める。** 本人に「PR #329 がまだ main に入っていません。入れてよいか確かめてください」と知らせる。先へ進まない。
-2. 動かす: `cd ~/rock && git fetch origin main && git switch main && git pull --ff-only origin main`
-   - 期待: エラーが無い。`git log --oneline -1` に main の最新が出る。
-   - 失敗した時: 出た文を貼って止める。
-3. 動かす: `ls toolkits/noah-letting-go/start.mjs toolkits/noah-letting-go/doctor.mjs toolkits/noah-letting-go/samples/sample.pdf`
-   - 期待: 3 つとも出る。
-   - 出ない時: 出た文を貼って止める。
+1. リポジトリの場所を探す。動かす: `ls -d ~/rock ~/github/rock ~/projects/rock 2>/dev/null`
+   - 期待: 1 つ以上の行が出る。最初に出た物を `<REPO>` とする（例: `~/rock`）。
+   - 何も出ない時: 本人に「rock のリポジトリはどこにありますか」と聞き、答えの場所を `<REPO>` とする。
+2. 動かす: `gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'`
+   - `true` の時は 3 へ。`false` の時は 4 へ。どちらでも止まらない。
+3. **main に入っている時。** `<WORK>` は `<REPO>` そのもの。
+   1. 動かす: `cd <REPO> && git status --short`
+      - 何か出た時（本人の作業中の変更がある）: **その変更に触らない。** 4 の手順（別の作業フォルダ）で確かめる。
+      - 何も出ない時: 次へ。
+   2. 動かす: `git fetch origin main && git switch main && git pull --ff-only origin main`
+      - 期待: エラーが無い。失敗した時: 出た文を貼って止める。
+4. **main に入っていない時（または 3-1 で変更があった時）。** 本人の `<REPO>` の作業中の物に触らないよう、別の作業フォルダ（worktree）を使う。`<WORK>` は `~/rock-letting-go-278`。
+   - `<REPO>` の中の未保存の変更を、`git stash`・`git reset`・`git checkout` で**動かさない。**
+   1. 動かす: `ls -d ~/rock-letting-go-278 2>/dev/null`
+   2. 何も出ない時（まだ無い）: `cd <REPO> && git fetch origin claude/noah-letting-go-20261213 && git worktree add ~/rock-letting-go-278 FETCH_HEAD`
+      - 期待: `Preparing worktree (detached HEAD …)` の行が出る。失敗した時: 出た文を貼って止める。
+   3. もうある時: `cd ~/rock-letting-go-278 && git fetch origin claude/noah-letting-go-20261213 && git checkout --detach FETCH_HEAD`
+   4. 以後の手順は、全部 `~/rock-letting-go-278` の中で動かす（コマンドの `cd <WORK>` は `cd ~/rock-letting-go-278`）。
+5. 動かす: `cd <WORK> && git rev-parse HEAD`。出た SHA と、「main」か「PR の枝」かを「記録」に書く。
+6. 動かす: `ls toolkits/noah-letting-go/start.mjs toolkits/noah-letting-go/doctor.mjs toolkits/noah-letting-go/samples/sample.pdf`
+   - 期待: 3 つとも出る。出ない時: 出た文を貼って止める。
+7. 依存を入れる。動かす: `cd <WORK> && npm ci`
+   - 期待: 最後に `added … packages` が出る（数分かかる）。worktree では必ず要る。`<REPO>` で main を使う時も、`node_modules` が無ければ要る。
+   - 失敗した時: 出た文の最後の 30 行を貼って止める。
 
 ### (b) この Mac でできる事を調べる
+
+(b) から (e) までのコマンドは、全部 `cd <WORK>` してから動かす（`node toolkits/…` は `<WORK>` の中から見た場所）。
 
 1. 動かす: `node --version`
    - 期待: `v20` 以上（`v22.13` 以上が望ましい。Sky MCP 接続がそれを求める）。
    - 20 より古い時: 本人に「Node.js を https://nodejs.org から入れ直してください」と知らせて止める。
-2. 動かす: `node toolkits/noah-letting-go/letting-go.mjs doctor`
-   - 期待: 14 行の表が出る。Mac では「使わない」の行が 0 行になる（Linux では 2 行あった）。
+2. 動かす: `cd <WORK> && node toolkits/noah-letting-go/letting-go.mjs doctor`
+   - 期待: 14 行の表が出る。Ollama にクラウドで動く AI（名前の終わりが `cloud` の物）がある時だけ、「クラウドの AI」の行が 1 つ増えて 15 行になる。Mac では「使わない」の行が 0 行になる（Linux では 2 行あった）。
    - **出た表を、全部そのまま「記録」に貼る。**
 3. 次の行が「できない」の時は、行の名前と詳しい文を「記録」の「落ちた行」に書く（直さない）:
    - 「文字の読み取り（pdf）」（PDFKit）
@@ -72,17 +91,58 @@
 
 ### (f) 画面と起動を確かめる（本人と一緒に）
 
-1. 動かす: `open "toolkits/noah-letting-go/Noah 手放す物を見分ける.command"`
-   - 期待: ターミナルが開き、`1/6` から `6/6` までの行が出て、ブラウザで `https://avoado.si/noah/tools/noah-letting-go` が開く。（avoado.si がまだ版 1.1 でない時は、`NOAH_ORIGIN=http://127.0.0.1:3459 node toolkits/noah-letting-go/start.mjs` と `npm run dev` で手元の画面を使う。）
-   - 出た 6 行を貼る。
-2. 本人に、ページで次を 1 回ずつしてもらい、できたか（はい・いいえ）だけを書く:
-   - 「このPCを接続」→ 一番上に「ファイルの中身は、この PC の外へ出ません。判定の AI: gemma4:…（この PC の中）」が出る。
-   - 「この PC でできる事」を開くと、(c)-4 と同じ表が出る。
-   - `~/Downloads` だけを選んで「見分ける」→ 1 分以内に最初の結果が出て、件数が増えていく。「止める」で止まる。
-   - 結果の行に、PDF や写真の小さい絵が出る（Quick Look）。「Finder で見る」で、Finder がそのファイルを選んだ状態で開く。
-   - 迷うの行で「まだ決めない」を押すと、その行が「まだ決めない」の枠へ移る。**「残す」「手放す」と「移す」は押さない**（この票では動かさない）。
-   - 「部屋の物を写真で見る」→「カメラで撮る」で、選ぶ画面の右クリックの「iPhone から読み込む」→「写真を撮る」が出るか（連係カメラ）。出たら、身の回りの物を 1 枚撮り、「これは〜ですね」と問いが出るか。
-3. 終わったら、ターミナルで Ctrl+C を押す。期待: 接続と Agent が止まる。Ollama は動いたまま（`curl -s http://127.0.0.1:11434/api/version` が答える）。
+まず、どの画面で確かめるかを決める。
+
+1. 動かす: `curl -s https://avoado.si/toolkits/sky-mcp-connector.zip -o /tmp/pack-278.zip && unzip -l /tmp/pack-278.zip | grep -c 'noah-letting-go/start.mjs'`
+   - `1` の時: 本番の avoado.si はもう版 1.1。**A**（本番の画面）で確かめる。
+   - `0` の時（まだ公開されていない。PR の枝で確かめる時は、たいていこちら）: **B**（手元の画面）で確かめる。
+
+**A. 本番の画面で確かめる**
+
+1. 動かす: `open "<WORK>/toolkits/noah-letting-go/Noah 手放す物を見分ける.command"`
+   - 期待: ターミナルが開き、`1/6` から `6/6` までの行が出て、ブラウザで `https://avoado.si/noah/tools/noah-letting-go` が開く。
+   - 出た 6 行を「記録」に貼る。
+2. 下の「C. 画面でしてもらう事」へ。
+
+**B. 手元の画面で確かめる**（2026-12-13 に Claude が Linux で、この順のまま動かし、「このPCを接続」が通る所まで確かめた）
+
+Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://localhost:3000`・`http://127.0.0.1:3001`・`http://localhost:3001` だけを許す（`toolkits/sky-mcp-connector/server.mjs` の `ORIGINS`。変える設定や環境変数は無い）。だから手元の画面は、必ず **3000 番** で起こす。
+
+1. ターミナルの窓を 1 つ開き（窓 1）、手元のサイトの準備をする。動かす: `cd <WORK> && npm run predev`
+   - 期待: エラーが無い。失敗した時: 出た文の最後の 30 行を貼って止める。
+2. 窓 1 で、手元のデータベース（このフォルダの `.wrangler/` の中だけ。本番ではない）に表を作る。動かす: `npx wrangler d1 execute DB --local --config wrangler.local.jsonc --file drizzle/0021_sites_schema_convergence.sql`
+   - 期待: 最後に `"success": true` を含む JSON が出る。2 回目以降も同じでよい（何度流しても同じ表になる文）。
+   - これをしないと、「このPCを接続」で「PC接続の保存を確認できません。再接続してください。」と出る（手元のデータベースが空のため）。
+   - `npx wrangler d1 migrations apply …` は使わない（空のデータベースには途中で `no such table: agent_delegations` で止まる。`drizzle/README.md` のとおり、空からの組み立て用ではない）。
+   - 失敗した時: 出た文を貼って止める。
+3. 窓 1 で、手元のサイトを 3000 番で起こす。動かす: `npx vinext dev --port 3000 --host 127.0.0.1`
+   - 期待: しばらくして `Local:   http://localhost:3000/` が出る。この窓は開いたままにする。
+   - `Sites local sign-in: …@sites.test` の行が出る。手元のサイトは、試しの人として自分でサインインする。**本物のアカウントでサインインしない。パスワードを入れない。**
+4. もう 1 つ窓を開き（窓 2）、Agent を手元のサイト向けに起こす。動かす: `cd <WORK> && NOAH_ORIGIN=http://127.0.0.1:3000 node toolkits/noah-letting-go/start.mjs`
+   - 期待: `1/6` から `6/6` までの行が出て、ブラウザで `http://127.0.0.1:3000/noah/tools/noah-letting-go` が開く（開かない時は、その URL を Safari か Chrome で開く）。最初の表示は、組み立てに 1〜3 分かかる事がある。
+   - 出た 6 行を「記録」に貼る。
+5. ページで「PCにつないで見分ける」を押し、出てきた「このPCを接続」を押す。
+   - 期待: 一番上に「ファイルの中身は、この PC の外へ出ません。判定の AI: gemma4:…（この PC の中）」が出て、「1. 今のわたし」の見出しが出る。
+   - 「PC接続の保存を確認できません」と出た時: 2 をやり直してから、ページを開き直す。
+   - ほかの文が出た時: 出た文を貼って止める。
+6. 「C. 画面でしてもらう事」へ。
+
+**C. 画面でしてもらう事**
+
+本人に、ページで次を 1 回ずつしてもらい、できたか（はい・いいえ）だけを書く:
+
+- 「この PC でできる事」を開くと、(c)-4 と同じ表が出る。
+- 「判定の AI」の一覧に、名前の終わりが `cloud` の AI が出ない。
+- `~/Downloads` だけを選んで「見分ける」→ 1 分以内に最初の結果が出て、件数が増えていく。「止める」で止まる。
+- 結果の行に、PDF や写真の小さい絵が出る（Quick Look）。「Finder で見る」で、Finder がそのファイルを選んだ状態で開く。
+- 迷うの行で「まだ決めない」を押すと、その行が「まだ決めない」の枠へ移る。**「残す」「手放す」と「移す」は押さない**（この票では動かさない）。
+- 「部屋の物を写真で見る」→「カメラで撮る」で、選ぶ画面の右クリックの「iPhone から読み込む」→「写真を撮る」が出るか（連係カメラ）。出たら、身の回りの物を 1 枚撮り、「これは〜ですね」と問いが出るか。
+
+**D. 片付け**
+
+1. 窓 2（Agent）で Ctrl+C を押す。期待: 接続と Agent が止まる。Ollama は動いたまま（`curl -s http://127.0.0.1:11434/api/version` が答える）。
+2. B で確かめた時は、窓 1（手元のサイト）でも Ctrl+C を押す。
+3. worktree（`~/rock-letting-go-278`）は消さずに残す（次の確かめで使う。消すかは本人が決める）。
 
 ### (g) 公開（条件がそろった時だけ）
 
