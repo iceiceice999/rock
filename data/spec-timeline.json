@@ -77,6 +77,146 @@
   "points": [
     {
       "date": "2026-12-13",
+      "time": "21:49",
+      "area": "noah-find",
+      "title": "動く表紙（動画・GIF）のカードを、ホームの一番上に全部集める",
+      "detail": "日本語も英語も、登録の有無を問わない。2 組の中は今の並び。oneTap と home: false では絞らない。仕様書 251 の 1.3・1.4 を置き換え。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（21:49。Noah のホームの並び）。「gifの動画がつい"
+      },
+      "status": "code",
+      "evidence": "lib/noah-agent-directory-api.ts",
+      "id": "2026-12-13-noah-find-73e9a5"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "external",
+      "title": "記事「Building always-on agents」を、Noah の「続けて任せる」として入れる",
+      "detail": "「もっと全力で考えた上でどう導入できるか設計書作ってそれをopusに実装させて」「でgithubにpush merge」。出来事の箱・予定・記憶・聞いて待つ・知らせを足す（仕様書 290・作業票 290）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（20:03。続けて任せる Agent）。19:4"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
+      "id": "2026-12-13-external-eaba78"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 設定は閉じたまま。今の無料クラウドで動かす",
+      "detail": "Claude の決め。NOAH_STANDING と NOAH_STANDING_KEY。Workers Paid は申し込まない（11-24 のまま）。開くのは本人。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。開け方とお"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-server.ts",
+      "id": "2026-12-13-noah-connect-009a23"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ",
+      "detail": "Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。だれが閉じ"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-server.ts",
+      "id": "2026-12-13-noah-connect-2a69da"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める",
+      "detail": "Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。失敗した時"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
+      "id": "2026-12-13-noah-connect-4fea93"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける",
+      "detail": "Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。Agent"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
+      "id": "2026-12-13-noah-connect-74e1df"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止",
+      "detail": "Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。いつまで続"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
+      "id": "2026-12-13-noah-connect-abf1ad"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す",
+      "detail": "Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。知らせ）。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-engine.ts",
+      "id": "2026-12-13-noah-connect-d2e7b6"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "noah-connect",
+      "title": "続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる",
+      "detail": "Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 Claude の決め（続けて任せる Agent。記憶）。記"
+      },
+      "status": "code",
+      "evidence": "lib/noah-standing-store.ts",
+      "id": "2026-12-13-noah-connect-dd1b63"
+    },
+    {
+      "date": "2026-12-13",
+      "time": "20:03",
+      "area": "ops",
+      "title": "続けて任せる Agent は、設計が Fable、実装が Opus",
+      "detail": "「それをopusに実装させて」。18:54 の「実装は Sonnet」は、ほかの作業票ではそのまま。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（20:03。続けて任せる Agent の進め方）"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/standing-agent-20261213.md",
+      "id": "2026-12-13-ops-b06720"
+    },
+    {
+      "date": "2026-12-13",
       "time": "18:54",
       "area": "brand",
       "title": "名前: Pass・Cabin・Ark・寄港日",
@@ -207,8 +347,8 @@
       "area": "market",
       "title": "名義の 16% は残す。その中から遺伝子の作者へ分ける",
       "detail": "「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。",
-      "status": "docs",
-      "evidence": "codex/tasks/278-money-rules-port-day.md",
+      "status": "code",
+      "evidence": "lib/noah-lineage-creators.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。名義の 16%）"
@@ -249,8 +389,8 @@
       "area": "money",
       "title": "こどもも最初から Ark に入れる（18 歳までは年輪を記録）",
       "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-ark.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。こども）"
