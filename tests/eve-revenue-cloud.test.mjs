@@ -72,7 +72,7 @@ function fixture() {
     },
   };
 }
-test('independent ticks overlap, resume a pending run, refine once and skip the completed listing', async () => {
+void test('independent ticks overlap, resume a pending run, refine once and skip the completed listing', async () => {
   const f = fixture();
   await Promise.all([revenueTick(f.deps), revenueTick(f.deps)]);
   assert.equal(f.calls.length, 1);
@@ -86,7 +86,7 @@ test('independent ticks overlap, resume a pending run, refine once and skip the 
   assert.equal(f.calls.length, 2);
   assert.equal(f.state().turns, 2);
 });
-test('stop during discovery fences dispatch and subsequent turns', async () => {
+void test('stop during discovery fences dispatch and subsequent turns', async () => {
   const f = fixture();
   f.deps.discover = async () => {
     const row = await f.deps.read();
@@ -97,7 +97,7 @@ test('stop during discovery fences dispatch and subsequent turns', async () => {
   await f.tick(900001);
   assert.equal(f.calls.length, 0);
 });
-test('revocation and connection changes stop execution', async () => {
+void test('revocation and connection changes stop execution', async () => {
   for (const change of ['profile', 'connection']) {
     const f = fixture();
     await f.tick();
@@ -108,7 +108,7 @@ test('revocation and connection changes stop execution', async () => {
     assert.equal(f.calls.length, 1);
   }
 });
-test('lost response never causes second dispatch', async () => {
+void test('lost response never causes second dispatch', async () => {
   const f = fixture();
   f.deps.runtime.start = async () => {
     f.calls.push('sent');

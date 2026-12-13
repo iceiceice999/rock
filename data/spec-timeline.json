@@ -79,6 +79,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "character",
+      "title": "Eve のキャラクターから Web 版の Eve を開く",
+      "detail": "Noah のホームで Eve を押すと Web 版の Eve を開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Noah のホームで歩く Eve を押す"
+      },
+      "status": "code",
+      "evidence": "components/noah-home-mascots.tsx",
+      "id": "2026-12-14-character-3b31b9"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "character",
       "title": "Noah のホームで白虎と Eve が歩く",
       "detail": "元のドット絵を使い、利用者が散歩を止められるようにする。",
       "source": {
@@ -88,6 +102,76 @@
       "status": "code",
       "evidence": "components/noah-home-mascots.tsx",
       "id": "2026-12-14-character-b8f845"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "character",
+      "title": "シルバからタイムラインの銘柄を見る",
+      "detail": "白虎の名前はシルバ。押すとホームのタイムラインにある Agent の銘柄情報と詳細へのリンクを表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Noah の白虎の名前は「シルバ」。ホー"
+      },
+      "status": "code",
+      "evidence": "components/noah-home-mascots.tsx",
+      "id": "2026-12-14-character-e95ffa"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "compute",
+      "title": "収益Agentの計算を共通管理画面から運用する",
+      "detail": "収益Agentにみんなの計算を使い、運営者はEyeからクラウドの動作を確認して操作する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。「みんなの計算」を収益Agentに使い、運営者は"
+      },
+      "status": "code",
+      "evidence": "lib/eve-revenue-pool.ts",
+      "id": "2026-12-14-compute-0cd680"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "device",
+      "title": "mii 試作機の登録確認の結果を Mac で記録する",
+      "detail": "許可・却下・時間切れを区別して記録し、次の確認で過去の判断を再利用しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。mii試作機のNoah登録確認は許可・却"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/history.py",
+      "id": "2026-12-14-device-11705c"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "登録情報 Agent を使って収益の試作を繰り返す",
+      "detail": "仕事の発見、Agent の生成、実行、改善を利用者が止めるまで繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示（C）。登録情報Agentを使い、収益につ"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-earn-62e21a"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "earn",
+      "title": "Noah のクラウドで収益案件の探索と試作を続ける",
+      "detail": "Mac を閉じても、利用者が止めるまで収益案件の探索・試作・改善を繰り返す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。収益案件の探索・試作・改善は、Macを閉"
+      },
+      "status": "code",
+      "evidence": "lib/eve-revenue-cloud.ts",
+      "id": "2026-12-14-earn-b8c0be"
     },
     {
       "date": "2026-12-14",
