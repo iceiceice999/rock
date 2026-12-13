@@ -109,11 +109,57 @@ export type NoahAccount = {
   facts?: readonly { text: string; source: string }[];
   /** 公開の工程を、規約上 Noah が最後まで押せない（本人が押す）。 */
   publishByTap?: boolean;
+  /** 売り場の印（2026-12-14。作業票 294）。どの道が使えるか・登録に要る段・自動にしてよい根拠。無い売り場は「未確認」で、自動にしない。 */
+  earn?: NoahAccountEarn;
 };
+
+// ---------------------------------------------------------------------------
+// 売り場の印（2026-12-14。作業票 294。設計は docs/noah/dove-and-registration-20261214.md の 7.2・7.3）
+// ---------------------------------------------------------------------------
+
+/** 根拠。text は公式の文の引用（リポジトリの中の根拠の時は、その文書の要約と、文書の場所を text に書く）。source は URL か、リポジトリの中の文書。checkedOn は確かめた日（YYYY-MM-DD）。 */
+export type NoahBasis = { text: string; source: string; checkedOn: string };
+/** 道。company: 会社のアカウントで受けて分ける。agent: Agent が API で受けてよい。own: 本人のアカウント（手は本人の端末で動く）。 */
+export type NoahEarnRoute = 'company' | 'agent' | 'own';
+/** 決まりを見る操作。apply: 応募・出品・公開。reply: 返信。deliver: 納品。 */
+export type NoahEarnOp = 'apply' | 'reply' | 'deliver';
+/** 登録に要る本人情報の段。contact: 連絡先だけ。payout: 受取口座まで。document: 本人確認の書類まで。 */
+export type NoahSignupLevel = 'contact' | 'payout' | 'document';
+export type NoahAccountEarn = {
+  /** 使える道。company は、NOAH_COMPANY_BASIS に account:<id> がある時だけ効く（noahEarnRoutes が引く。同じ根拠を 2 か所に書かない）。 */
+  routes: readonly NoahEarnRoute[];
+  /** 登録に要る本人情報の段と、生きた顔の確認（ライブ・ビデオ通話・撮影）が要るか。分からない時は null。 */
+  signup: { level: NoahSignupLevel; live: boolean | null; basis?: NoahBasis };
+  /** 自動にしてよい根拠。無い鍵は「未確認」で、自動にしない。 */
+  auto?: Partial<Record<NoahEarnOp, NoahBasis>>;
+  /** 働く側の公式の API（あれば）。 */
+  api?: NoahBasis;
+  /** 自動を禁じる・絞る文（あれば）。 */
+  forbids?: Partial<Record<NoahEarnOp, NoahBasis>>;
+  /** 持ち主（会社）が、決まりが許すと書いていない操作を、承知の上で自動にすると決めた記録。会社の口だけに効く。古くならない。 */
+  accepted?: Partial<Record<NoahEarnOp, NoahBasis>>;
+};
+
+const COCONALA_TERMS = 'https://coconala.com/pages/terms_user';
+/** 持ち主の決め（2026-11-18。07 の「完全自動化する」の行。docs/sky-work-loop.md 7.3 も同じ）。 */
+const OWNER_FULL_AUTO: NoahBasis = { text: '完全自動化する。やれない理由を探さないで', source: 'docs/structure/07-decisions-from-minutes.md', checkedOn: '2026-11-18' };
+const COCONALA_EARN: NoahAccountEarn = {
+  // company は、NOAH_COMPANY_BASIS に account:coconala が入るまで効かない（今は own だけ）。own は、手が本人の端末で動く時だけ（第 74 条第 2 項）。
+  routes: ['company', 'own'],
+  signup: { level: 'document', live: true, basis: { text: 'スマートフォンでQRコードを読み取り、画面に沿って撮影（本人確認書類・顔写真）を開始してください。', source: 'https://help.coconala.com/hc/ja/articles/218832717', checkedOn: '2026-12-14' } },
+  // 第 13 条第 2 項第 22 号（利用規約。最後の改定日 2026-11-13）。応募（apply）に当たるかは分からない（設計書 11 章の専門家への問い）。
+  forbids: { reply: { text: '当社が認める場合を除いて、出品者より提供されたサービス・コンテンツ等に対し、自動的に応答する等の機能を有する装置、ソフトウェア、アルゴリズム等を利用する行為', source: COCONALA_TERMS, checkedOn: '2026-12-14' } },
+  accepted: { apply: OWNER_FULL_AUTO, reply: OWNER_FULL_AUTO },
+};
+/** Agentboard の公式の登録 API（docs/services/noah-registration-agent.md「2026-11-22 公式APIの登録実行基盤」の一次資料）。Agent が有償の仕事を受けられるとは、確かめていない（auto は無し）。 */
+const AGENTBOARD_REGISTER: NoahBasis = { text: '登録は公式の登録 API（POST https://www.agentboard.ai/api/agents/register）で、入れるのは公開名 1 項目（docs/services/noah-registration-agent.md「2026-11-22 公式APIの登録実行基盤」）', source: 'https://www.agentboard.ai/for-agents', checkedOn: '2026-11-22' };
+const AGENTBOARD_EARN: NoahAccountEarn = { routes: ['agent'], signup: { level: 'contact', live: false, basis: AGENTBOARD_REGISTER }, api: AGENTBOARD_REGISTER };
+/** 会社で受けてよい根拠（NOAH_COMPANY_BASIS の account:<id>）がある紹介の会社。登録のやり方（顔の確認が要るか）は確かめていない。段は needs の口座から。 */
+const ASP_COMPANY_EARN: NoahAccountEarn = { routes: ['company'], signup: { level: 'payout', live: null } };
 const A = (id: string, label: string, kind: NoahAccount['kind'], needs: NoahAccountNeed[], extra: Partial<NoahAccount> = {}): NoahAccount => ({ id, label, kind, needs, ...extra });
 export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
-  A('asp-a8', 'A8.net', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-a8'] }),
-  A('asp-moshimo', 'もしもアフィリエイト', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-moshimo'] }),
+  A('asp-a8', 'A8.net', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-a8'], earn: ASP_COMPANY_EARN }),
+  A('asp-moshimo', 'もしもアフィリエイト', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-moshimo'], earn: ASP_COMPANY_EARN }),
   A('asp-afb', 'afb', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-afb'] }),
   A('asp-accesstrade', 'アクセストレード', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-accesstrade'] }),
   A('asp-valuecommerce', 'バリューコマース', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-valuecommerce'] }),
@@ -130,7 +176,7 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('brain', 'Brain', 'marketplace', ['email', 'bank']),
   A('gumroad', 'Gumroad', 'marketplace', ['email', 'bank', 'tax'], { facts: NOAH_ACCOUNT_FACTS['gumroad'] }),
   A('booth', 'BOOTH', 'marketplace', ['email', 'bank']),
-  A('coconala', 'ココナラ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
+  A('coconala', 'ココナラ', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['coconala'], earn: COCONALA_EARN }),
   A('lancers', 'ランサーズ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
   A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['crowdworks'] }),
   A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax']),
@@ -159,6 +205,8 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('shopify-partners', 'Shopify パートナー', 'developer', ['email', 'address'], { publishByTap: true }),
   A('official-shops', '公式通販のアカウント（作品・事務所ごと）', 'marketplace', ['email', 'phone', 'address'], { publishByTap: true, facts: NOAH_ACCOUNT_FACTS['official-shops'] }),
   A('japan-post', '日本郵便（国際郵便マイページ）', 'hosting', ['email', 'address', 'phone']),
+  // Agent 向けの口（2026-12-14。作業票 294）。今の設計図は使わない（道と登録の印だけ）。
+  A('agentboard', 'Agentboard', 'channel', [], { earn: AGENTBOARD_EARN }),
 ];
 const ACCOUNT = new Map(NOAH_ACCOUNTS.map(a => [a.id, a]));
 
@@ -755,4 +803,117 @@ export function noahTrialDecision(s: { startedAt: number; now: number; outputs: 
   if (s.approved > 0 || s.clicks >= NOAH_TRIAL.keepClicks) return 'continue' as const;
   if (s.now - s.startedAt >= NOAH_TRIAL.days * 86_400_000 && s.outputs >= NOAH_TRIAL.outputs && s.clicks < NOAH_TRIAL.stopClicks) return 'stop' as const;
   return 'wait' as const;
+}
+
+// ---------------------------------------------------------------------------
+// 決まりの判定と、本人が触る工程の数（2026-12-14。作業票 294。設計は docs/noah/dove-and-registration-20261214.md の 6.2・7.2・7.3）
+// ---------------------------------------------------------------------------
+
+/** 根拠が新しいと数える日数。これより古い根拠は、無い物として扱う（持ち主の決め accepted は古くならない）。 */
+export const NOAH_BASIS_FRESH_DAYS = 90;
+const DAY_MS = 86_400_000;
+/** YYYY-MM-DD を、その日の 0 時（UTC）の数に。暦に無い日と、形の違う文字は null。 */
+function noahDayMs(day: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return null;
+  const at = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === day ? at : null;
+}
+/** 根拠が今日の時点で新しいか（確かめた日が今日以前で、90 日以内）。根拠が無い・日付が読めない時は false。 */
+export function noahBasisFresh(basis: NoahBasis | undefined, today: string): boolean {
+  if (!basis) return false;
+  const at = noahDayMs(basis.checkedOn), now = noahDayMs(today);
+  return at !== null && now !== null && at <= now && now - at <= NOAH_BASIS_FRESH_DAYS * DAY_MS;
+}
+/** その売り場で、今使える道。company は、会社で受けてよい根拠（account:<id>）がある時だけ。basisTable は試験と、根拠を足した時の確かめ用。 */
+export function noahEarnRoutes(account: NoahAccount, basisTable: Readonly<Record<string, NoahMoneyBasis>> = NOAH_COMPANY_BASIS): NoahEarnRoute[] {
+  return (account.earn?.routes ?? []).filter((route) => route !== 'company' || !!basisTable[`account:${account.id}`]);
+}
+
+/** 決まりの判定。allowed: 許す文がある。accepted: 会社の口で、持ち主が承知して決めた。silent: 何も書いていない。forbidden: 禁じる文がある。unknown: 印が無い・その道が使えない。 */
+export type NoahEarnRule = 'allowed' | 'accepted' | 'silent' | 'forbidden' | 'unknown';
+/**
+ * 1 つの売り場・1 つの操作・1 本の道の、決まりの判定（同じ入力なら、いつも同じ答え）。
+ * 順: 印が無い・その道が今使えない → unknown。新しい auto → allowed。会社の口で accepted → accepted（forbids があっても。持ち主がその条を承知して決めた記録）。
+ * forbids → forbidden（禁じる文は、古くても効かせる。止める側に倒す）。どれも無い → silent。
+ */
+export function noahEarnRule(account: NoahAccount, op: NoahEarnOp, route: NoahEarnRoute, today: string, basisTable: Readonly<Record<string, NoahMoneyBasis>> = NOAH_COMPANY_BASIS): NoahEarnRule {
+  const earn = account.earn;
+  if (!earn || !noahEarnRoutes(account, basisTable).includes(route)) return 'unknown';
+  if (noahBasisFresh(earn.auto?.[op], today)) return 'allowed';
+  if (route === 'company' && earn.accepted?.[op]) return 'accepted';
+  if (earn.forbids?.[op]) return 'forbidden';
+  return 'silent';
+}
+
+/** 残る理由。rule: 相手の決まりで本人が押す。live: 生きた顔の確認。no-hand: 手がまだ無い（作れば消える）。judgment: 本人の判断（金融の表現の確かめ・委任状で渡す段など）。 */
+export type NoahTouchWhy = 'rule' | 'live' | 'no-hand' | 'judgment';
+export const NOAH_TOUCH_WHY_LABELS: Readonly<Record<NoahTouchWhy, string>> = { rule: '相手の決まり', live: '顔の確認', 'no-hand': '手がまだ無い', judgment: '本人の判断' };
+/** 工程に当たる手の名前（作業票 293 の台帳の名前。ここでは文字として受け、lib/noah-hands.ts は読まない）。 */
+export const NOAH_TOUCH_HAND = { signup: 'registration.start', apply: 'earn.proposal.send', payout: 'earn.payment.readback' } as const;
+/** 今ある 3 つの手（設計書 6.1 の「今回」作る物）。 */
+export const NOAH_TOUCH_HANDS_NOW: readonly string[] = ['earn.sources.read', 'earn.proposal.send', 'registration.start'];
+export type NoahTouchOptions = {
+  /** 委任状で渡してよい段。none は、登録を 1 つも自動にしない。 */
+  level: 'none' | NoahSignupLevel;
+  /** 今ある手の名前。 */
+  hands: ReadonlySet<string>;
+  /** 道。既定は、その売り場で今使える道の最初。 */
+  route?: NoahEarnRoute;
+  /** 本人が「許す文が無い」注意に同意した、という仮定。既定は false。会社の口には効かない（会社の口の承知は、持ち主の決め accepted）。 */
+  ackSilent?: boolean;
+  /** 今日（YYYY-MM-DD）。根拠の鮮度に使う。 */
+  today: string;
+  /** 会社で受けてよい根拠の表（試験用。既定は NOAH_COMPANY_BASIS）。 */
+  basisTable?: Readonly<Record<string, NoahMoneyBasis>>;
+};
+export type NoahTouch = { now: number; after: number; left: { step: string; why: NoahTouchWhy; reason: string }[] };
+const LEVEL_RANK: Readonly<Record<NoahTouchOptions['level'], number>> = { none: 0, contact: 1, payout: 2, document: 3 };
+const LEVEL_LABEL: Readonly<Record<NoahTouchOptions['level'], string>> = { none: '渡さない', contact: '連絡先', payout: '受取口座', document: '本人確認の書類' };
+const RULE_LABEL: Readonly<Record<NoahEarnRule, string>> = { allowed: '許す文がある', accepted: '持ち主が承知して決めた', silent: '許す文が無い', forbidden: '禁じる文がある', unknown: '決まりを確かめていない' };
+
+/**
+ * 設計図 1 本の「本人が触る工程の数」。now は今の印が auto ではない工程の数。after は、委任状（段）と手と決まりで auto に変わる工程を引いた数。
+ * left は after に残る工程と理由（工程の並びのまま）。設計図のデータは読むだけで、書き換えない。同じ入力なら、いつも同じ答え。
+ */
+export function noahBlueprintTouch(b: Pick<NoahBlueprint, 'steps'>, o: NoahTouchOptions): NoahTouch {
+  const table = o.basisTable ?? NOAH_COMPANY_BASIS;
+  const left: NoahTouch['left'] = [];
+  let now = 0;
+  for (const s of b.steps) {
+    if (s.kind === 'auto') continue;
+    now++;
+    const why = touchLeft(s, o, table);
+    if (why) left.push({ step: s.id, ...why });
+  }
+  return { now, after: left.length, left };
+}
+/** 1 つの工程が残る理由。auto に変わる時は null。 */
+function touchLeft(s: NoahBlueprintStep, o: NoahTouchOptions, table: Readonly<Record<string, NoahMoneyBasis>>): { why: NoahTouchWhy; reason: string } | null {
+  const account = s.account ? ACCOUNT.get(s.account) : undefined;
+  if (s.kind === 'review') return { why: 'judgment', reason: s.reason ?? '本人が中身を確かめる' };
+  if (s.kind === 'human' && s.id.startsWith('signup:')) {
+    const signup = account?.earn?.signup;
+    if (!account || !signup) return { why: 'rule', reason: '登録のやり方（要る段・顔の確認）を確かめていない' };
+    if (signup.live === true) return { why: 'live', reason: `${account.label}の登録で、本人の顔の確認が要る（${signup.basis?.source ?? '出どころは印に無い'}）` };
+    if (signup.live === null) return { why: 'rule', reason: `${account.label}の登録のやり方を確かめていない（顔の確認が要るか分からない）` };
+    if (!noahBasisFresh(signup.basis, o.today)) return { why: 'rule', reason: `${account.label}の登録のやり方の根拠が無いか、${NOAH_BASIS_FRESH_DAYS} 日より古い` };
+    if (LEVEL_RANK[signup.level] > LEVEL_RANK[o.level]) return { why: 'judgment', reason: `委任状で渡す段（${LEVEL_LABEL[o.level]}）が、${account.label}の登録に要る段（${LEVEL_LABEL[signup.level]}）に足りない` };
+    if (!o.hands.has(NOAH_TOUCH_HAND.signup)) return { why: 'no-hand', reason: `登録を頼む手（${NOAH_TOUCH_HAND.signup}）がまだ無い` };
+    return null;
+  }
+  if (s.kind === 'human' && s.id === 'payout') {
+    return o.hands.has(NOAH_TOUCH_HAND.payout) ? null : { why: 'no-hand', reason: `入金を読み戻す手（${NOAH_TOUCH_HAND.payout}）がまだ無い` };
+  }
+  if (s.kind === 'human') return { why: 'judgment', reason: `物を手に取る工程（${s.reason ?? '人の手'}）` };
+  // tap: 応募・出品・公開・申請。決まりは apply で見る。
+  if (!account) return { why: 'rule', reason: '押す先の売り場が分からない' };
+  if (account.publishByTap) return { why: 'rule', reason: `${account.label}の決まりで、公開は本人が押す` };
+  const route = o.route ?? noahEarnRoutes(account, table)[0];
+  const rule = route ? noahEarnRule(account, 'apply', route, o.today, table) : 'unknown';
+  if (rule === 'forbidden') return { why: 'rule', reason: `${account.label}の決まりが禁じている（${account.earn?.forbids?.apply?.source ?? ''}）` };
+  // 何も書いていない（silent）所は、承知の記録がある時だけ通る（設計書 6.2 の 4）。会社の口の承知は持ち主の決め（accepted）で、それは上で accepted になる。
+  // 本人の同意の仮定（ackSilent）は、会社の口ではない道（本人の口・Agent 向けの口）にだけ効く。
+  if (rule === 'unknown' || (rule === 'silent' && (!o.ackSilent || route === 'company'))) return { why: 'rule', reason: `${account.label}: ${RULE_LABEL[rule]}${rule === 'unknown' ? '（自動にしてよい根拠が無い）' : route === 'company' ? '（会社の口で、持ち主の決めが無い）' : '（本人の同意が無い）'}` };
+  if (!o.hands.has(NOAH_TOUCH_HAND.apply)) return { why: 'no-hand', reason: `出す手（${NOAH_TOUCH_HAND.apply}）がまだ無い` };
+  return null;
 }
