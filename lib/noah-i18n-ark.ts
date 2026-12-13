@@ -1,4 +1,5 @@
 // こどもの Ark（components/noah-ark.tsx。作業票 286）の文。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
+// 「消す」「やめる」は、ほかの画面と同じ訳を使う（ここに足すと、ほかの画面の訳を上書きする）。
 // 額や暮らしの約束（「18 歳で生活できる」「将来 ○ 円」）は、どの言葉でも書かない。
 export const NOAH_ARK_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   Ark: ['Ark', 'Ark', 'Ark', 'Ark', 'Ark'],
@@ -33,9 +34,7 @@ export const NOAH_ARK_MESSAGES: Record<string, readonly [string, string, string,
   '20 字まで。本名でなくてよい': ['Up to 20 characters. It does not have to be a real name', '最多 20 个字，不必是真名', '20자까지. 실명이 아니어도 됩니다', 'Hasta 20 caracteres. No tiene que ser el nombre real', 'حتى 20 حرفًا. لا يلزم أن يكون الاسم الحقيقي'],
   生まれた年と月: ['Year and month of birth', '出生年月', '태어난 해와 달', 'Año y mes de nacimiento', 'سنة وشهر الميلاد'],
   登録する: ['Register', '登记', '등록하기', 'Registrar', 'تسجيل'],
-  やめる: ['Cancel', '取消', '취소', 'Cancelar', 'إلغاء'],
   登録を消す: ['Remove registration', '删除登记', '등록 삭제', 'Eliminar registro', 'حذف التسجيل'],
-  消す: ['Remove', '删除', '삭제', 'Eliminar', 'حذف'],
   '消すと、呼び名と生まれた年月を消し、年輪の数だけを、だれの物か分からない形で残します。': [
     'Removing deletes the nickname and birth month and keeps only the ring count, in a form that cannot be traced to anyone.',
     '删除后，称呼和出生年月将被删除，只以无法识别归属的形式保留年轮数。',
