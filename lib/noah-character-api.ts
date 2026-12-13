@@ -25,7 +25,8 @@ export const NOAH_COIN_NEURONS = Math.floor(NOAH_FREE_CLOUD_LIMITS.ownerDailyNeu
 
 export type NoahCharacterGrant = (owner: string, run: string, coins: number) => Promise<{ granted: number }>;
 export type NoahCharacterDependencies = {
-  db: D1Database; now: () => number; uuid?: () => string;
+  /** 開いている時だけ渡す。閉じている時は null（DB に触らない）。 */
+  db: D1Database | null; now: () => number; uuid?: () => string;
   /** 0 以上 1 未満の数を返す。入口の中で、1 回の要求につき 1 回だけ呼ぶ。 */
   rand: () => number;
   open: boolean;
@@ -38,14 +39,18 @@ export type NoahCharacterDependencies = {
 
 const HEADERS = { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
-const SLOT = /^(?:companion|agent:[A-Za-z0-9._:-]{1,200})$/u;
+/** 着せる所。agent: の後は、Agent の家族の鍵（noah_intake_families.id。3〜400 字。'mcp-registry:ac.mizan/registry' や 'bulk:ns@host' の形）。空白と制御文字は入れない。 */
+const SLOT = /^(?:companion|agent:[\x21-\x7e]{3,400})$/u;
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/u;
 
 export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
   const characters = deps.characters ?? NOAH_CHARACTERS;
   const banners = deps.banners ?? NOAH_BANNERS;
-  const order = deps.puzzleOrder ?? NOAH_PUZZLE_ORDER;
-  const store = createNoahCharacterStore(deps.db);
+  // パズルに回すのは、track が puzzle の物だけ（データを間違えても、たまごの物をパズルに混ぜない）。
+  const puzzleIds = new Set(characters.filter((character) => character.track === 'puzzle').map((character) => character.id));
+  const order = (deps.puzzleOrder ?? NOAH_PUZZLE_ORDER).filter((id) => puzzleIds.has(id));
+  // 閉じている時は、DB に触らない（db は開いている時だけ渡される）。
+  const store = createNoahCharacterStore(deps.db as D1Database);
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const byId = new Map(characters.map((character) => [character.id, character]));
 

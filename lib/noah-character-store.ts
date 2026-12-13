@@ -40,7 +40,8 @@ export function createNoahCharacterStore(db: Db) {
       return this.tickets(owner);
     },
     /**
-     * たまご 1 個。券が 1 枚以上あり、天井の数が読んだ時と同じ時だけ書く（同時に 2 回来ても、片方は書かない）。
+     * たまご 1 個。券が 1 枚以上あり、天井の数と「持っているか」が読んだ時と同じ時だけ書く
+     * （同時に 2 回来ても、片方は書かない。かぶりの印が、うそにならない）。
      * 書いたら true。
      */
     async hatchEgg(input: {
@@ -52,8 +53,10 @@ export function createNoahCharacterStore(db: Db) {
       const results = await db.batch([
         sql(`INSERT INTO noah_egg_draws(id,owner_id,banner_id,character_id,rarity,duplicate,paid_with,price_minor,misses_before,created_at)
           SELECT ?,?,?,?,?,?,'ticket',0,?,? WHERE COALESCE((SELECT tickets FROM noah_egg_tickets WHERE owner_id=?),0)>=1
-          AND COALESCE((SELECT misses FROM noah_egg_pity WHERE owner_id=? AND banner_id=?),0)=?`,
-          id, owner, banner, characterId, input.rarity, input.duplicate ? 1 : 0, input.missesBefore, now, owner, owner, banner, input.missesBefore),
+          AND COALESCE((SELECT misses FROM noah_egg_pity WHERE owner_id=? AND banner_id=?),0)=?
+          AND EXISTS(SELECT 1 FROM noah_character_items WHERE owner_id=? AND character_id=?)=?`,
+          id, owner, banner, characterId, input.rarity, input.duplicate ? 1 : 0, input.missesBefore, now, owner, owner, banner, input.missesBefore,
+          owner, characterId, input.duplicate ? 1 : 0),
         sql(`UPDATE noah_egg_tickets SET tickets=tickets-1, updated_at=? WHERE owner_id=? AND tickets>=1 AND ${written}`, now, owner, id),
         sql(`INSERT INTO noah_character_items(owner_id,character_id,source,obtained_at)
           SELECT ?,?,'egg',? WHERE ${written} ON CONFLICT(owner_id,character_id) DO NOTHING`, owner, characterId, now, id),

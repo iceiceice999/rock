@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createNoahCharacterApi, NOAH_COIN_NEURONS } from '../lib/noah-character-api.ts';
+import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
 
 const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
 const base = 'https://noah.test';
@@ -19,7 +20,7 @@ function setup(t, options = {}) {
   assert.deepEqual(schema(), first, 'running the migration twice changes nothing');
   sql.exec('CREATE TABLE noah_connections(id TEXT PRIMARY KEY, owner_id TEXT, family_key TEXT)');
   const wrap = (query, args = []) => ({
-    query,
+    query, args,
     bind: (...values) => wrap(query, values),
     async first() { return sql.prepare(query).get(...args) ?? null; },
     async all() { return { results: sql.prepare(query).all(...args) }; },
@@ -27,13 +28,14 @@ function setup(t, options = {}) {
   });
   const db = {
     prepare: (query) => wrap(query),
+    // D1 の batch は 1 つのまとまりで、ほかの batch と混ざらない。ここでも await を挟まずに流す。
     async batch(statements) {
       sql.exec('BEGIN');
       try {
         const results = [];
         for (const [index, statement] of statements.entries()) {
           if (options.failAt === index) throw Error('Synthetic batch failure');
-          results.push(await statement.run());
+          results.push({ meta: { changes: Number(sql.prepare(statement.query).run(...statement.args).changes) } });
         }
         sql.exec('COMMIT');
         return results;
@@ -52,6 +54,7 @@ function setup(t, options = {}) {
       return user;
     },
     reviewers: [REVIEWER],
+    ...(options.puzzleOrder ? { puzzleOrder: options.puzzleOrder } : {}),
     grantNeurons: async (owner, run, coins) => {
       state.grants.push({ owner, run, coins });
       return { granted: state.granted ?? coins * NOAH_COIN_NEURONS };
@@ -64,7 +67,7 @@ function setup(t, options = {}) {
     return { status: response.status, body: await response.json() };
   }
   const grantTickets = (who, count) => sql.prepare('INSERT INTO noah_egg_tickets VALUES(?,?,?) ON CONFLICT(owner_id) DO UPDATE SET tickets=excluded.tickets').run(who, count, AT);
-  return { sql, state, call, grantTickets };
+  return { sql, db, state, call, grantTickets };
 }
 
 void test('closed: GET says open false, POST is 404, nothing is touched', async (t) => {
@@ -255,4 +258,73 @@ void test('other origins and bad bodies are refused', async (t) => {
   })(new Request(`${base}/api/noah/characters`, { method: 'POST', headers: { origin: 'https://evil.test', 'content-type': 'application/json' }, body: '{}' }));
   assert.equal(response.status, 403);
   assert.equal((await f.call('u1', 'POST', { action: 'nope' })).status, 400);
+});
+
+void test('closed: the API works without a database handle at all', async () => {
+  const api = createNoahCharacterApi({
+    db: null, now: () => AT, rand: () => { throw Error('no random number when closed'); }, open: false, reviewers: [],
+    grantNeurons: async () => { throw Error('no grant when closed'); },
+    authenticate: async () => { throw Error('no sign-in check when closed'); },
+  });
+  const get = await api(new Request(`${base}/api/noah/characters`));
+  assert.deepEqual([get.status, await get.json()], [200, { open: false }]);
+  const post = await api(new Request(`${base}/api/noah/characters`, { method: 'POST', headers: { origin: base, 'content-type': 'application/json' }, body: '{"action":"egg.draw"}' }));
+  assert.equal(post.status, 404);
+});
+
+void test('wear: real Agent family keys (with / and @) can be worn, odd slots cannot', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1); f.state.rand = 0.05;
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  const keys = ['mcp-registry:ac.mizan/registry', 'bulk:io.github.foo@registry.example', 'repo:github.com/a/b'];
+  for (const [index, key] of keys.entries()) f.sql.prepare('INSERT INTO noah_connections VALUES (?,?,?)').run(`c${index}`, 'u1', key);
+  for (const key of keys) {
+    assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: `agent:${key}`, characterId: 'byakko-02-woodblock' })).status, 200, key);
+  }
+  for (const slot of ['agent:', 'agent:ab', 'agent:a b c', 'agent:a\nb', `agent:${'x'.repeat(401)}`, 'Companion', 'agent:ａｂｃ']) {
+    assert.equal((await f.call('u1', 'POST', { action: 'wear', slot, characterId: 'byakko-02-woodblock' })).status, 400, slot);
+  }
+});
+
+void test('egg: a stale "held or not" read cannot write a wrong duplicate mark', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 2);
+  const store = createNoahCharacterStore(f.db);
+  const hatch = (id, duplicate) => store.hatchEgg({
+    id, owner: 'u1', banner: 'byakko-first', characterId: 'byakko-10-synth-record', rarity: 3, duplicate, missesBefore: 0, nextMisses: 0, now: AT,
+  });
+  assert.equal(await hatch('a', false), true);
+  // 同時に来たもう 1 つは、まだ持っていないと読んだ。今は持っているので、書かない（券も減らない）。
+  assert.equal(await hatch('b', false), false);
+  assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 1);
+  assert.equal(await hatch('c', true), true);
+  assert.deepEqual(f.sql.prepare('SELECT id,duplicate FROM noah_egg_draws ORDER BY id').all().map((row) => [row.id, row.duplicate]), [['a', 0], ['c', 1]]);
+  assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 0);
+});
+
+void test('egg: two hatches at once with one ticket give one character and never a negative count', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1);
+  f.state.rand = 0.5;
+  const [a, b] = await Promise.all([f.call('u1', 'POST', { action: 'egg.draw' }), f.call('u1', 'POST', { action: 'egg.draw' })]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.equal(f.sql.prepare("SELECT tickets FROM noah_egg_tickets WHERE owner_id='u1'").get().tickets, 0);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, 1);
+});
+
+void test('puzzle: two draws at once on the same day write one piece', async (t) => {
+  const f = setup(t);
+  const [a, b] = await Promise.all([f.call('u1', 'POST', { action: 'puzzle.draw' }), f.call('u1', 'POST', { action: 'puzzle.draw' })]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  const row = f.sql.prepare("SELECT pieces,duplicates FROM noah_puzzle_progress WHERE owner_id='u1'").get();
+  assert.equal(row.duplicates, 0);
+  assert.equal(row.pieces.toString(2).replaceAll('0', '').length, 1);
+});
+
+void test('puzzle: an egg character listed in the puzzle order by mistake is skipped', async (t) => {
+  const f = setup(t, { puzzleOrder: ['byakko-02-woodblock', 'byakko-01-pixel', 'byakko-10-synth-record'] });
+  for (const month of [0, 1, 2, 3]) {
+    f.state.at = Date.UTC(2027, month, 2);
+    assert.equal((await f.call('u1', 'GET')).body.puzzle.characterId, 'byakko-01-pixel');
+  }
 });

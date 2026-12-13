@@ -12,11 +12,13 @@ import type { NoahCharacterDependencies } from './noah-character-api';
  */
 export function noahCharacterDependencies(): NoahCharacterDependencies {
   const config = env as unknown as Record<string, string | undefined>;
+  const open = config.NOAH_CHARACTERS === 'on';
   return {
-    db: database(),
+    // 閉じている時は、DB の口も取らない（GET は { open: false } だけ、POST は 404）。
+    db: open ? database() : null,
     now: Date.now,
     rand: () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296,
-    open: config.NOAH_CHARACTERS === 'on',
+    open,
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
     // かぶりのニューロン。トラのゲームのごほうびと同じ、無料クラウドの月の上限の中へ足す。使えない時は 0。
     grantNeurons: async (owner, run, coins) => {
