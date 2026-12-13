@@ -263,8 +263,8 @@
       "area": "money",
       "title": "決済の実費は、取り分 0% の売上なら受け取る側が持つ",
       "detail": "「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。",
-      "status": "docs",
-      "evidence": "codex/tasks/278-money-rules-port-day.md",
+      "status": "code",
+      "evidence": "lib/noah-akira-store.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。決済の実費）"
@@ -501,8 +501,8 @@
       "area": "money",
       "title": "利用者が作ったAgentの使用・買い切りでの会社の取り分は0%",
       "detail": "「ゼロでいい。こっちは」。作者の分 20%・売り買いの率 10% を上書き。会社が回す Agent は今のまま。",
-      "status": "docs",
-      "evidence": "docs/noah/agent-market-handover-20261211.md",
+      "status": "code",
+      "evidence": "lib/noah-akira-config.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（17:08・17:59・18:17。17:59 "

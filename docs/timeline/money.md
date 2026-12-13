@@ -10,13 +10,13 @@
 │<br>
 ◐ 2026-12-13 18:54　**こどもも最初から Ark に入れる（18 歳までは年輪を記録）**　— 「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L27)<br>
 │<br>
-◐ 2026-12-13 18:54　**決済の実費は、取り分 0% の売上なら受け取る側が持つ**　— 「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。　〔設計書だけ: `codex/tasks/278-money-rules-port-day.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
+● 2026-12-13 18:54　**決済の実費は、取り分 0% の売上なら受け取る側が持つ**　— 「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。　〔コードあり: `lib/noah-akira-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
 │<br>
 ● 2026-12-13 15:26　**応援は額が自由。作った人へ、会社の取り分0%、寄港日にまとめて請求**　— 「それ以上は自分の思った金額を出せる」。お礼はニューロン。応援の合計で使える範囲を広げる門は作業票285。　〔コードあり: `lib/noah-support-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ◐ 2026-12-11 18:17　**代金は会社が預かり月1回払い出す。Stripeは使わず、最初の国は米国**　— 日をずらして払い出す。決済の会社は未定。応援のお礼はトークン。　〔設計書だけ: `docs/noah/agent-market-go-live-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L47)<br>
 │<br>
-◐ 2026-12-11 17:59　**利用者が作ったAgentの使用・買い切りでの会社の取り分は0%**　— 「ゼロでいい。こっちは」。作者の分 20%・売り買いの率 10% を上書き。会社が回す Agent は今のまま。　〔設計書だけ: `docs/noah/agent-market-handover-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L47)<br>
+● 2026-12-11 17:59　**利用者が作ったAgentの使用・買い切りでの会社の取り分は0%**　— 「ゼロでいい。こっちは」。作者の分 20%・売り買いの率 10% を上書き。会社が回す Agent は今のまま。　〔コードあり: `lib/noah-akira-config.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L47)<br>
 │<br>
 ● 2026-12-06 00:12　**後払いの上限は初期3,000円・最大30,000円。期限14日**　— やり直しは3日後と7日後。　〔コードあり: `docs/contracts/noah-akira-v1.rules.json`〕　[出どころ](../structure/07-decisions-from-minutes.md#L89)<br>
 │<br>

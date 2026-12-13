@@ -236,6 +236,14 @@ export function akiraPayoutPlan({ balanceNowMinor, balanceAtCutoffMinor, minMino
   return { action: 'pay', amountMinor, costShareMinor, netMinor, estimatedCostMinor } as const;
 }
 
+/**
+ * アキラ決済の買い切りの注文の、会社の取り分（作業票 220 の手順 3。2026-12-11 の本人の決定で、決めた率は 0）。
+ * 帳簿の purchasePaid が、行の take_bps で同じ計算をして照らす（切り捨て）。Stripe の道の注文は、これを使わない。
+ */
+export function akiraCommissionMinor(amountMinor: number, rules: { takeBps: number }): number {
+  return floorBps(integer(amountMinor, 0, AKIRA_MAX_AMOUNT_MINOR), rules.takeBps);
+}
+
 export function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number): number {
   return Math.max(integer(minMinor), floorBps(priceMinor, bps));
 }

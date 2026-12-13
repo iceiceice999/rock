@@ -272,3 +272,28 @@ void test('the support panel: every text is in the dictionary of 6 languages, an
   assert.match(source, /if \(!summary\) return null;/);
   assert.match(source, /response\.status !== 200\) return;/);
 });
+
+void test('rate switch (2026-12-11 decision): new creator lines take 0%; a line made at 10% keeps its split; lines without a creator stay 100%', async (t) => {
+  const { createNoahAkiraStore } = await import('../lib/noah-akira-store.ts');
+  const { parseAkiraRules, AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
+  const f = akiraFixture(t);
+  f.method('payer');
+  await f.store.saveSettings('payer', { capMinor: 5_000 });
+  assert.equal(AKIRA_DECIDED.takeBps, 0);
+  const before = createNoahAkiraStore({ ...f.deps, rules: parseAkiraRules(JSON.stringify({ takeBps: 1_000 })), realm: 'test' });
+  const old = await before.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'old', label: 'old', month: '2026-12', creatorOwnerId: 'maker-a' });
+  const now = await f.store.addLine({ ownerId: 'payer', kind: 'agent_usage', amountMinor: 300, reference: 'new', label: 'new', month: '2026-12', creatorOwnerId: 'maker-b' });
+  const plan = await f.store.addLine({ ownerId: 'payer', kind: 'plan', amountMinor: 300, reference: 'plan', label: 'plan', month: '2026-12' });
+  assert.deepEqual([old.line.take_bps, old.line.psp_bearer], [1_000, 'company']);
+  assert.deepEqual([now.line.take_bps, now.line.psp_bearer], [0, 'creator']);
+  assert.equal(plan.line.take_bps, 10_000);
+  const formed = await f.store.formStatement({ ownerId: 'payer', cause: 'threshold' });
+  await f.store.simulateCollection(formed.statement.id);
+  const take = (lineId) => f.sql.prepare("SELECT COALESCE(SUM(amount_minor), 0) AS n FROM noah_akira_moves WHERE kind='market_take' AND line_id=?").get(lineId).n;
+  assert.equal(take(old.line.id), 30);
+  assert.equal(take(now.line.id), 0);
+  const b = f.balances();
+  assert.equal(b['person:maker-a'], 270);
+  assert.ok(b['person:maker-b'] > 270 && b['person:maker-b'] < 300);
+  assert.equal(Object.values(b).reduce((a, c) => a + c, 0), 0);
+});
