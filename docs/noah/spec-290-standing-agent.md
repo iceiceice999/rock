@@ -22,7 +22,7 @@
 
 ### 今あるファイルに足す所（6 章。ここに書いた所だけ）
 
-`lib/noah-cloud-api.ts`・`lib/noah-remote-work.ts`・`lib/noah-personal-agents.ts`・`lib/noah-push.ts`・`lib/noah-sns-accounts.ts`・`lib/noah-browser-session.ts`・`app/api/noah/automation/tick/route.ts`・`components/noah-cloud-agent.tsx`・`components/noah-work-page.tsx`・`components/noah-shell.tsx`・辞書（`lib/noah-i18n*.ts`）・`db/schema.ts`・migration の一覧と表の一覧（2.6）。
+`lib/noah-cloud-api.ts`・`lib/noah-remote-work.ts`・`lib/noah-personal-agents.ts`・`lib/noah-push.ts`・`lib/noah-sns-accounts.ts`・`lib/noah-browser-session.ts`・`app/api/noah/automation/tick/route.ts`・`components/noah-cloud-agent.tsx`・`components/noah-work-page.tsx`・`app/noah/layout.tsx`・`components/os-home-entry.tsx`・辞書（`lib/noah-i18n*.ts`）・`db/schema.ts`・migration の一覧と表の一覧（2.6）。
 
 ### 変えない事
 
@@ -236,7 +236,7 @@ migration を足す時に今のリポジトリが求める物を、全部そろ�
 - 鍵は環境変数 `NOAH_STANDING_KEY`（16 進 64 文字）。SNS の鍵とは別の値にする。
 - 追加の認証データ（`aad`）: 出来事は `<agent_id>\0event:<event_key>`、予定の依頼は `<agent_id>\0timer:<timer_id>`、記憶は `<agent_id>\0memory:<path>`、知らせは `<agent_id>\0message:<id>`、答えは `<agent_id>\0answer:<id>`。本人は `seal`・`open` の 1 つ目の引数。
 - 開いているか（`open`）: `NOAH_STANDING === 'on'` で、`NOAH_STANDING_KEY` が正しい形で、無料クラウドが使える時（`noahCloudDependencies().freeRuntime`）だけ真。どれかが欠けたら、GET は `{ open: false }`、POST は 404、合図は何もしないで `{ disabled: true }`（D1 に触らない）。例外を外に出さない（手本: `lib/noah-sns-server.ts`）。
-- 「閉じても続く」人か（`closedRuns(owner)`）: 有料の人か、運営の人。有料は、今ある 1 か所の読み方で読む（`lib/noah-plan.ts` と、それを組み立てている所。`lib/noah-teikibin-server.ts` の `noahTeikibinPlanSource`。作業を始めた時の main に、eSIM の利用権も数える読み方〔作業票 279・PR #337〕が入っていれば、それを使う）。読み方が無い・読めない時は偽。運営は、今ある見分け方（`noahReviewerAccess`。`NOAH_REVIEWER_USER_IDS`・`NOAH_REVIEWER_OWNER_SCOPES`）。
+- 「閉じても続く」人か（`closedRuns(owner)`）: 有料の人か、運営の人。有料は、本番の正式な読み方 `noahPlanSource(config)`（`lib/noah-plan-server.ts`。作業票 279・PR #337）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真（2026-12-13 に、この読み方へ替えた）。読めない時・例外の時は偽。運営は、今ある見分け方（`noahReviewerAccess`。`NOAH_REVIEWER_USER_IDS`・`NOAH_REVIEWER_OWNER_SCOPES`）。
 - 新しい環境変数は `NOAH_STANDING` と `NOAH_STANDING_KEY` の 2 つだけ。`.env.example` に、値を入れずに 2 行足す。
 
 ## 4. 1 回の実行の入力と、返事の読み取り
@@ -554,7 +554,9 @@ workMark?: { standing: true };
 
 ### 8.3 `components/noah-standing-pump.tsx`（開いている間だけ進める）
 
-置く所: `components/noah-shell.tsx`（全部の Noah の頁に出る殻）。何も描かない部品。
+置く所: `app/noah/layout.tsx`（Noah の全部の頁）と `components/os-home-entry.tsx`（avoado.si の `/` のホーム）の 2 か所。どちらも殻 `<NoahShell>` のすぐ後ろ（殻の外）に置く。何も描かない部品。
+
+殻 `components/noah-shell.tsx` には置かない（2026-12-13 に直した）。殻は `scripts/web-security-evidence.mjs` の安全の測定の入力なので、中身を変えると測り直しが要り、自動検査の `release:check` が落ちるからです。
 
 - この端末の保存（`localStorage` の `noah.standing.on`。値は `ownerScope`）がある時だけ動く。印は、8.1・8.2 の部品が、`on` の Agent が 1 つ以上ある時に書き、0 になった時に消す。
 - 動く時: 頁が見えている間（`document.visibilityState === 'visible'`）、60 秒ごとに `POST /api/noah/standing`（`{ "action": "pump" }`）。返事の `agents` に `on` が無ければ、印を消して止まる。401・404 でも止まる。

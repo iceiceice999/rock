@@ -20,7 +20,7 @@
 ### 段 B — 画面と記録（仕様書 8 章・9.3 の後半・11 章）
 
 1. 部品 3 つと CSS、6 つの言葉の文。
-2. 置く所 3 つ（`noah-cloud-agent.tsx`・`noah-work-page.tsx`・`noah-shell.tsx`）。
+2. 置く所 3 つ（`noah-cloud-agent.tsx`・`noah-work-page.tsx`・開いている間だけ進める部品は `app/noah/layout.tsx` と `os-home-entry.tsx` の殻のすぐ後ろ）。2026-12-13 段 D: 殻 `noah-shell.tsx` には置かない。殻は `scripts/web-security-evidence.mjs` の測定の入力だから。
 3. 画面の試験と、390 px・1280 px の確かめ。
 4. 記録（11 章）と、地図（6.5）。
 
