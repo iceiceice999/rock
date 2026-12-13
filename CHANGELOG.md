@@ -1,6 +1,7 @@
 ## 2026-12-13
 
 - 毎日のパズルの期間を、UTC の暦の月から、寄港日から次の寄港日まで（29 日か 30 日）に替えた。`lib/noah-port-day.ts` に `noahPortPeriod`（期間の番号・始まり・終わり）を足し、`noahPuzzlePeriod` はそれを呼ぶだけにした。表と migration は変えない（本番にパズルの記録はまだ無い）。
+- こどもの Ark と年輪を足した: 親（eSIM の人）が、呼び名と生まれた年月だけで、こどもを 6 人まで登録する。年輪は月に 1 つ、18 歳の誕生月まで。設定 `NOAH_ARK_CHILDREN` が開いている時だけ、こども 1 人を定期便の等分の 1 人として数え、その分を親の受け取りに足す（閉じている時の締めは今と同じ）。表 2 つ（migration 0084 `noah_ark_children`・`noah_ark_rings`）・入口 `/api/noah/ark`・定期便の画面の「Ark」の箱・専門家への質問 Q57〜Q59（作業票 286、[PR #344](https://github.com/iceiceice999/rock/pull/344)。設定は閉じたまま。本番の D1 には当てていない）。
 - 続けて任せる Agent（自分用 Agent を、決めた時刻と出来事で、くり返し動かす）を足した（作業票 290、PR #340）。表 5 つの migration `0083_noah_standing.sql`（`drizzle/`・`drizzle-main/`）、本体 `lib/noah-standing-engine.ts`・保存・入口 `/api/noah/standing`（Agent の絞り込みは `personalAgentId`）・合図（`/api/noah/automation/tick`）、画面の部品 3 つ（自分用 Agent の画面・実行中の画面・開いている間だけ進める部品）。設定 `NOAH_STANDING` は閉じたまま。本番の D1 には、まだ当てていない（[設計](docs/noah/standing-agent-20261213.md)・[仕様書 290](docs/noah/spec-290-standing-agent.md)・[サービスの設計書](docs/services/noah-standing.md)）。
 - Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
 
