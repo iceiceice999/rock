@@ -496,3 +496,14 @@ void test('portDayOnly: a port day with no run is caught up on the next port day
   assert.equal((await collect.collectDue()).collected, 1);
   assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
 });
+
+void test('portDayOnly: while the month statement waits, reaching the threshold still collects it on an ordinary day', async (t) => {
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES });
+  const statement = await monthStatement(f);
+  await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 600, reference: 'payer-more-1', label: 'more', month: '2026-12' });
+  assert.equal((await collect.collectDue()).collected, 0, '月の明細の後の未請求は 600。しきい値より少ない');
+  const more = await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 400, reference: 'payer-more-2', label: 'more', month: '2026-12' });
+  assert.equal(more.statement?.id, statement.id, '開いている月の明細があるので、しきい値の明細は作られない（今の明細が返る）');
+  assert.equal((await collect.collectDue()).collected, 1, '未請求が 1,000 に届いたので、寄港日でなくても月の明細を集める');
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+});

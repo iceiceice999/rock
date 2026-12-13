@@ -843,9 +843,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
     );
+    // skipMonth（寄港日でない日）でも、月の明細の後に増えた未請求の行が、しきい値に届いた人の月の明細は集める（addLine のしきい値と同じ数え方）。
+    // 月の明細が開いている間は、しきい値の明細を作れない（formStatement が今の明細を返す）ので、ここで集めないと上限の守りが止まる。
+    const skipMonth = input.skipMonth
+      ? ` AND (s.cause<>'month' OR (SELECT COALESCE(SUM(l.amount_minor), 0) FROM noah_akira_lines l
+          WHERE l.realm=s.realm AND l.owner_id=s.owner_id AND l.state='open' AND ${NOT_INSTANT.replace('detail', 'l.detail')}) >= ?)`
+      : '';
     const open = await all<AkiraStatementRow>(
-      `SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant'${input.skipMonth ? " AND cause<>'month'" : ''} ORDER BY created_at LIMIT ?`,
-      realm, rules.minChargeMinor, limit,
+      `SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.collect_minor>=? AND s.cause<>'instant'${skipMonth} ORDER BY s.created_at LIMIT ?`,
+      ...(input.skipMonth ? [realm, rules.minChargeMinor, rules.thresholdMinor, limit] : [realm, rules.minChargeMinor, limit]),
     );
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
       `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,
