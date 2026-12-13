@@ -1,6 +1,7 @@
 ## 2026-12-13
 
 - Cabin（数に限りのある席。ニューロンだけで売り買い。現金に替えない・分け前なし・1 人 1 つ・30 日は売りに出せない）を足した（作業票 285）: 表 4 つ（migration 0083）・入口 `/api/noah/cabins`・取り分 85 / 10 / 5（最初は 95 / 5。`lib/noah-cabin.ts`）・計算枠の台帳の spend → 預かり口 → earn（`lib/noah-cabin-store.ts`）・詳細の箱（`components/noah-cabin-box.tsx`）・範囲の門（1 日の回数）。設定 `NOAH_CABINS` は閉じたまま。PR #PRNUM。
+- たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。
 - mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
 - 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。
 - Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
