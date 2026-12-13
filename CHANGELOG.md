@@ -1,5 +1,6 @@
 ## 2026-12-14
 - みんなの計算に「速い便」を足した（作業票 300、PR #366）: 依頼の速さ `normal`／`express`／`express-wide`、利用者の速い便を先に配る・1 台多く重ねて先にそろった 2 台で合格・上乗せを預かりから払い余りを返す・1 人の幅 5／30。`lib/noah-compute-pool-*.ts`・画面の 3 択と見積もり・`docs/services/noah-compute-pool.md` の節・試験 `tests/noah-compute-pool-express.test.mjs`。切り替え `NOAH_COMPUTE_EXPRESS` は閉。migration `0091_noah_compute_express`（列 2 つを足すだけ）は本番に当てていない。
+- miiの確認音とキー受付を同期し、USBの分割応答を復元。実機でEnter許可とB却下の保存を確認（main 直接反映）。
 - miiの設計書30章にEve音声操作とNoah登録確認を記載。Macに判断履歴を保存（main 直接反映）。
 - Eve の公開募集の試作を Noah のクラウドで繰り返す入口と、暗号化した記録・停止・再照会を追加（作業票275、main 直接反映）。
 - NoahのChrome登録AgentにCardputerでの入力確認を追加。Eveの成果を本体スピーカーで日本語通知（main 直接反映）。

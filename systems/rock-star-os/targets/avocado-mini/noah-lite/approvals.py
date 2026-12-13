@@ -14,7 +14,9 @@ def decide(port, client, host, field, record, expires):
     if not re.fullmatch(r"[a-z0-9.-]{1,40}", host) or not re.fullmatch(r"[一-龠ァ-ヶぁ-んー・（）A-Za-z]{1,13}", field):
         return "ERROR"
     token = secrets.token_hex(16)
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + 3  # initial READY timeout
+    partial = b''
+    heartbeat = False
     ping = 0
     port.write(f"EVE ASKREG {token} {host} {field}\n".encode())
     record("SENT")
@@ -26,7 +28,16 @@ def decide(port, client, host, field, record, expires):
             if time.monotonic() - ping > 1:
                 port.write(b"EVE PING\n")
                 ping = time.monotonic()
-            line = port.read_until(b"\n", 192).strip().split()
+            partial += port.read_until(b"\n", 192 - len(partial))
+            if not partial.endswith(b"\n"):
+                if len(partial) >= 192:
+                    return "ERROR"
+                continue
+            line = partial.split()
+            partial = b""
+            if ready and not heartbeat and line[:2] == [b"EVE", b"READY"] and line[5:6] == [b"9"]:
+                heartbeat = True
+                record("USB_ACTIVE")
             if line[:1] != [b"REG"]:
                 continue
             if line == [b"REG", b"BUSY"]:
@@ -37,14 +48,17 @@ def decide(port, client, host, field, record, expires):
                 if ready or line[3:] != [b"1"]:
                     return "TONE_ERROR"
                 ready = True
+                deadline = time.monotonic() + 45.5  # allow delivery of device EXPIRE
                 record("READY")
+            elif ready and host == "demo.example" and line[1] == b"KEY" and line[3:] in ([b"ENTER"], [b"B"]):
+                record("KEY_" + line[3].decode())
             elif ready and len(line) == 3 and line[1] in (b"ALLOW", b"DENY", b"EXPIRE"):
-                if line[1] != b"EXPIRE" and (time.monotonic() >= deadline or time.time() >= expires):
+                if line[1] != b"EXPIRE" and (time.monotonic() >= deadline - 0.5 or time.time() >= expires):
                     return "LATE"
                 return line[1].decode()
             else:
                 return "ERROR"
-        return "EXPIRE"
+        return "USB_TIMEOUT"
     finally:
         port.write(f"EVE CANCELREG {token}\n".encode())
 
