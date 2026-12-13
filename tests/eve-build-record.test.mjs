@@ -232,6 +232,9 @@ void test('the record function refuses rows it cannot type: bad digest, bad id, 
     assert.equal(await eveBuildRecord(db, { kind: 'gap', ownerDigest: digest, designId: id(2), reason: 'no_hand', note }), false, note);
   }
   assert.equal(eveBuildGapNoteProblem('外の予約サイトに手を出せない'), null);
+  for (const note of ['外に手を出せないので、応募ができなかった', '2026 年 12 月の分は例題に 3 回落ちた', '2026年12月14日に例題へ3回落ちた', 'Node.js の例題に通らない']) {
+    assert.equal(eveBuildGapNoteProblem(note), null, note);
+  }
   assert.equal(await eveBuildRecord(db, { kind: 'gap', ownerDigest: digest, designId: id(2), reason: 'no_hand', note: '外の予約サイトに手を出せない' }), true);
   assert.equal(await eveBuildRecord(db, { kind: 'gap', ownerDigest: digest, designId: id(3), reason: 'nope', note: 'x' }), false);
 });
