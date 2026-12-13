@@ -14,6 +14,7 @@ import { noahCloudDependencies } from './noah-cloud-server';
 import { personalAgents } from './noah-personal-agents';
 import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
+import { noahHandsRunner } from './noah-hands-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
@@ -73,7 +74,7 @@ export function standingCloudRuntime(base: CloudBase): StandingRuntime {
     },
     async start(owner, input) {
       try {
-        const call = api(owner, { personalPrompt: (plan) => input.prompt(plan), workMark: { standing: true } });
+        const call = api(owner, { personalPrompt: (plan) => input.prompt(plan), workMark: { standing: true }, ...(input.promptVersion ? { promptVersion: input.promptVersion } : {}) });
         const response = await call(new Request(CLOUD_URL, {
           method: 'POST',
           headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) },
@@ -137,8 +138,10 @@ export function noahStandingService() {
         return record ? { name: record.title, revision: record.revision, plan: record.noahAutomation.value } : null;
       },
     };
+    // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
+    const hands = noahHandsRunner(db);
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns,
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
     const digestTarget = NOAH_EVE_HERMES_PROJECT;

@@ -21,6 +21,8 @@ async function load({ env = {}, cloud = null, push = null, plan = null, planSour
   deps.set('./fund-store', { requestUser: async () => 'owner-a', database: () => { touched.n += 1; throw new Error('D1'); } });
   deps.set('./noah-cloud-server', { noahCloudDependencies: () => { touched.n += 1; if (!cloud) throw new Error('no cloud'); return cloud; } });
   deps.set('./noah-push-server', { noahPushService: () => push ?? { notifyOwner: async () => false } });
+  // 手（作業票 293）: NOAH_HANDS が閉じている時と同じく、本体には何も渡さない。
+  deps.set('./noah-hands-server', { noahHandsRunner: () => undefined });
   // 有料の読み方（lib/noah-plan-server.ts の noahPlanSource）の偽物。plan が無い時は「読めない」（null を返す読み方）にする。
   deps.set('./noah-plan-server', { noahPlanSource: planSource ?? (() => plan ?? (async () => null)) });
   return loadRouteFixture(new URL('../lib/noah-standing-server.ts', import.meta.url), deps);
