@@ -1,4 +1,5 @@
 ## 2026-12-14
+- mii の Noah 軽量版で専用8 KiBを交互に使い、実機再起動後の仕事IDと8値を確認。障害箇所と未同期の理由を noah-lite/troubleshooting.md に記録（main 直接反映）。
 - Noahの「すべて」の右に「LLM」タブを追加し、Eveの「＋ モデルを繋ぐ」から直接開く（PR #359）。
 
 - 時々落ちていた試験 `tests/eve-chat-ui.test.mjs` を根本から直した。モデルを選んで作る時の ID の計算（`crypto.subtle`、別の thread）を、画面の試験の台（`tests/fixtures/noah/screen.mjs`）が待たずに「落ち着いた」と見ていた。台がこの計算を通信と同じく待つ仕事として数える。部品は変えていない（[PR #358](https://github.com/iceiceice999/rock/pull/358)）。
