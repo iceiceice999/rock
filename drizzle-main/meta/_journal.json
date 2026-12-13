@@ -477,6 +477,13 @@
       "when": 4102444800060,
       "tag": "0087_noah_forecast_prizes",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 4102444800061,
+      "tag": "0088_noah_cabins",
+      "breakpoints": true
     }
   ]
 }

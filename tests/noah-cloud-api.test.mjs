@@ -551,3 +551,22 @@ void test('only a server-side standing run changes the personal prompt and marks
   const w = await world(t, true);
   assert.equal((await w.request({ action: 'start', connectionId: id(6), jobId: id(152), personalAgentId, prompt: label, workMark: { standing: true } })).status, 400);
 });
+
+void test('Cabin range (task 285): only a holder\'s start carries the maker\'s rulers; without the gate nothing is added', async t => {
+  const input = { action: 'start', jobId: id(1), connectionId: id(2), prompt: 'hello' };
+  const none = await world(t);
+  assert.equal((await none.request(input)).status, 202);
+  assert.equal('range' in none.starts[0], false, 'closed setting: the runtime body is unchanged');
+  const seen = [];
+  const gate = { cabinRange: async (owner, families) => { seen.push([owner, families]); return owner === 'owner-a' ? { tier: 'cabin', dailyRuns: 40, priority: true, heavyModel: true, commercial: false } : null; } };
+  const held = await world(t, false, gate);
+  assert.equal((await held.request(input)).status, 202);
+  assert.deepEqual(held.starts[0].range, { dailyRuns: 40, priority: true });
+  assert.deepEqual(seen[0], ['owner-a', []]);
+  held.owner('owner-b');
+  assert.equal((await held.request({ ...input, jobId: id(3) })).status, 202);
+  assert.equal('range' in held.starts[1], false, 'no seat: nothing is added');
+  const broken = await world(t, false, { cabinRange: async () => { throw Error('db down'); } });
+  assert.equal((await broken.request(input)).status, 202, 'a failing gate never blocks the present behaviour');
+  assert.equal('range' in broken.starts[0], false);
+});
