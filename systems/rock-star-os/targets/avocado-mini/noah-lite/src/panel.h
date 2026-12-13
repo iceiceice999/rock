@@ -1,10 +1,15 @@
 #pragma once
 #include <M5Cardputer.h>
 #include "hold.h"
+#include "approval.h"
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE };
+static Approval approval;
+static char ticket[33], site[41];
+static bool muteHold;
+static auto &speaker = M5Cardputer.Speaker;
 static Frame frame;
 static Mode mode = HOME;
 static Hold hold;
@@ -39,11 +44,18 @@ static void paint() {
     if (dirty || state != previous) {
         lcd.fillScreen(paper);
         lcd.setFont(&fonts::lgfxJapanGothic_16);
-        label(9, 5, mode == HOME ? "Noah" : "Eve");
+        label(9, 5, mode == APPROVE ? "Noah  入力確認" : mode == HOME ? "Noah" : "Eve");
         label(152, 5, linked() ? "Mac  ON" : "Mac  OFF", linked() ? green : ink);
         lcd.drawFastHLine(9, 27, 222, ink);
         const char *bottom = "Enter 5秒で Eve";
-        if (mode == HOME) {
+        if (mode == APPROVE) {
+            char row[21]{};
+            strncpy(row, site, 20);
+            label(9, 32, row);
+            if (strlen(site) > 20) label(9, 50, site+20);
+            label(9, 72, message, 0xb140);
+            bottom = "Enter 許可   B 却下";
+        } else if (mode == HOME) {
             char info[48];
             snprintf(info, sizeof(info), "%s    %d / 8", healthy ? names[job.phase] : "ERROR", job.count);
             label(10, 41, info);
@@ -68,6 +80,10 @@ static void paint() {
     }
     painted = now;
     lcd.fillRect(8, 95, 224, 6, 0xe71c);
+    if (mode == APPROVE) {
+        lcd.fillRect(8, 95, 224 - min(224u, unsigned((now-started)*224/45000)), 6, orange);
+        return;
+    }
     unsigned pos = (now/12)%193;
     if (mode == RECORD) {
         lcd.fillRect(10, 70, 220, 10, 0xe71c);
@@ -80,11 +96,52 @@ static void paint() {
 
 static void begin() {
     auto cfg = M5.config();
-    cfg.internal_spk = false;
+    cfg.internal_spk = true;
     M5Cardputer.begin(cfg);
+    speaker.end();
     if (lcd.width() < lcd.height()) lcd.setRotation((lcd.getRotation()+1) % 4);
     lcd.setBrightness(100);
     paint();
+}
+
+// Bounded signed 8-bit PCM. Three buffers keep the two speaker slots alive.
+static void speak(size_t bytes) {
+    if ((mode != HOME && mode != IMAGE && mode != SAVED && mode != ERROR)
+        || !bytes || bytes > 160000) {
+        Serial.println("VOICE BUSY");
+        return;
+    }
+    mic.end();
+    if (!speaker.begin()) {
+        Serial.println("VOICE ERROR");
+        return;
+    }
+    speaker.setVolume(100);
+    static int8_t wave[3][1024];
+    Serial.setTimeout(900);
+    size_t pos = 0;
+    bool ok = true;
+    while (pos < bytes) {
+        size_t count = min(sizeof(wave[0]), bytes - pos);
+        auto data = wave[(pos / 1024) % 3];
+        Serial.printf("VOICE RX %u\n", unsigned(pos));
+        if (Serial.readBytes(reinterpret_cast<char*>(data), count) != count) { ok = false; break; }
+        uint32_t at = millis();
+        while (speaker.isPlaying(0) >= 2 && millis()-at < 500) delay(1);
+        if (speaker.isPlaying(0) >= 2 || !speaker.playRaw(data, count, 16000, false, 1, 0)) {
+            ok = false;
+            break;
+        }
+        pos += count;
+        pollSensor();
+        M5Cardputer.update();
+        if (M5Cardputer.Keyboard.keysState().del) { ok = false; break; }
+    }
+    uint32_t at = millis();
+    while (speaker.isPlaying(0) && millis()-at < 800) delay(1);
+    ok = ok && !speaker.isPlaying(0);
+    speaker.end();
+    Serial.printf("VOICE %s %u\n", ok ? "DONE" : "STOP", unsigned(pos));
 }
 
 static bool receive(char *line) {
@@ -93,6 +150,37 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
+    } else if (!strncmp(cmd, "SAY ", 4)) {
+        speak(strtoul(cmd+4, nullptr, 10));
+    } else if (!strncmp(cmd, "ASKREG ", 7)) {
+        char *id = line + 11;
+        char *host = strchr(id, ' ');
+        if (!host) return true;
+        *host++ = 0;
+        char *field = strchr(host, ' ');
+        if (!field) return true;
+        *field++ = 0;
+        if (!validId(id) || !*host || strlen(host)>40 ||
+            strspn(host, "abcdefghijklmnopqrstuvwxyz0123456789.:-") != strlen(host) ||
+            !*field || strlen(field)>39 || !linked() || (mode != HOME && mode != IMAGE && mode != SAVED)) {
+            Serial.println("REG BUSY");
+            return true;
+        }
+        strcpy(ticket, id);
+        strcpy(site, host);
+        approval = {};
+        change(APPROVE, field);
+        paint();
+        mic.end();
+        bool sound = speaker.begin();
+        if (sound) {
+            speaker.setVolume(96);
+            sound = speaker.tone(1250, 240);
+        }
+        Serial.printf("REG READY %s %d\n", ticket, sound);
+    } else if (!strncmp(cmd, "CANCELREG ", 10) && mode == APPROVE && !strcmp(cmd+10, ticket)) {
+        speaker.end();
+        change(HOME);
     } else if (!strcmp(cmd, "FRAME") && (mode == BUILD || mode == HOME || mode == TRANSFER)) {
         if (lcd.width() == 240 && lcd.height() == 135 && frame.begin()) {
             change(TRANSFER);
@@ -142,7 +230,23 @@ static void tick() {
     bool down = keys.enter;
     bool press = down && !wasDown;
     wasDown = down;
-    bool fire = hold.update(down, millis());
+    if (mode == APPROVE) {
+        bool reject = M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
+        auto decision = approval.update(millis()-started, linked(), down, reject);
+        if (decision != Approval::WAIT) {
+            speaker.end();
+            Serial.printf("REG %s %s\n", decision == Approval::ALLOW ? "ALLOW" :
+                          decision == Approval::DENY ? "DENY" : "EXPIRE", ticket);
+            change(SAVED, decision == Approval::ALLOW ? "今回のみ許可" :
+                   decision == Approval::DENY ? "却下しました" : "確認期限切れ");
+        }
+        muteHold = true;
+        hold.update(false, millis());
+        paint();
+        return;
+    }
+    if (!down) muteHold = false;
+    bool fire = hold.update(down && !muteHold, millis());
     if (mode == IMAGE && (press || keys.del)) change(HOME);
     else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");
     else if (mode == HOME && fire) {
