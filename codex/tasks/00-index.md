@@ -315,8 +315,13 @@
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | Codex へ渡す |
 | 282 | [282-byakko-20-styles.md](282-byakko-20-styles.md) | 白虎の絵を 20 の絵柄で作る。Eve の絵を 3 つ作る（Codex）。2026-12-13 本人指示 | ✅ 白虎20枚・Eve 3枚と比較ページ（[PR #338](https://github.com/iceiceice999/rock/pull/338)） |
 | 283 | [283-neuron-paid.md](283-neuron-paid.md) | ニューロンの有料の仕組み（eSIM に月 100,000・台帳は計算枠・超えた分は後払いで実費 + 5.5%・呼び名を「ニューロン」に）。2026-12-13 本人指示 | 277〜281 が main に入った後 |
+| 284 | [284-noah-support.md](284-noah-support.md) | 応援（額は自由・作った人へ・会社の取り分 0・寄港日にまとめて請求・お礼はニューロン）。2026-12-13 本人指示 | 278 の後 |
+| 285 | [285-noah-cabin.md](285-noah-cabin.md) | Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。分け前なし。1 人 1 つ。30 日は売れない）。2026-12-13 本人指示 | ✅ PR #351 |
+| 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | 279 の後 |
 | 284 | [284-noah-support.md](284-noah-support.md) | 応援（額は自由・作った人へ・会社の取り分 0・寄港日にまとめて請求・お礼はニューロン）。2026-12-13 本人指示 | ✅ PR #347 |
 | 285 | [285-noah-cabin.md](285-noah-cabin.md) | Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。分け前なし。1 人 1 つ。30 日は売れない）。2026-12-13 本人指示 | 283 の後 |
+| 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | 279 の後 |
+| 287 | [287-noah-forecast-prizes.md](287-noah-forecast-prizes.md) | 予測の賞（無料ポイントのまま。賞はニューロンとたまご券。1 人 16,000 円分まで・合計は eSIM の売上の 2% まで）。2026-12-13 本人指示 | ✅ [PR #349](https://github.com/iceiceice999/rock/pull/349) |
 | 286 | [286-noah-ark-children.md](286-noah-ark-children.md) | こどもの Ark と年輪（親の eSIM に登録。呼び名と生まれた年月だけ。定期便の人数に入れる）。2026-12-13 本人指示 | ✅ PR #344 |
 | 287 | [287-noah-forecast-prizes.md](287-noah-forecast-prizes.md) | 予測の賞（無料ポイントのまま。賞はニューロンとたまご券。1 人 16,000 円分まで・合計は eSIM の売上の 2% まで）。2026-12-13 本人指示 | 278・281・283 の後 |
 | 289 | [289-timeline-open-sweep.md](289-timeline-open-sweep.md) | 年表の「まだ無い」「設計書だけ」の点を、新しい順に 5 つずつ、確かめて、作る（続けて回す）。2026-12-13 本人指示 | 277 の後（Codex へ渡す） |

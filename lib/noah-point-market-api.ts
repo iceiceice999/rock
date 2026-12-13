@@ -2,6 +2,7 @@ import { akiraMonthOf, akiraMonthStart } from './noah-akira.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE, pointMarketHistory, pointMarketHolders, pointMarketQuote } from './noah-point-market.ts';
+import { createNoahForecastPrizeHandler, type NoahForecastPrizeDeps } from './noah-forecast-prize-api.ts';
 
 const MIN_PEOPLE = POINT_MARKET_MIN_PEOPLE;
 const GRANT_MILLI = POINT_MARKET_GRANT_MILLI;
@@ -28,6 +29,8 @@ export function createNoahPointMarketApi(deps: {
   db: D1Database;
   authenticate: () => Promise<Identity | null>;
   now?: () => number;
+  /** 予測の賞（作業票 287）。無い時・open が偽の時は、今の予測市場のまま（返事に何も足さない）。 */
+  prizes?: NoahForecastPrizeDeps;
 }) {
   const { db, authenticate, now = Date.now } = deps;
   const sql = (statement: string, ...args: (string | number | null)[]) => db.prepare(statement).bind(...args);
@@ -130,8 +133,21 @@ export function createNoahPointMarketApi(deps: {
     return o;
   }
 
+  const prizes = deps.prizes ? createNoahForecastPrizeHandler(deps.prizes, {
+    db, sql, now, settle,
+    isRelated: async (agent, owner) => !!await sql(related, ...relatedArgs(agent, owner)).first(),
+  }) : null;
+  const prizesOpen = !!deps.prizes?.open;
+
   return async (request: Request) => {
     const url = new URL(request.url);
+    if (url.searchParams.has('prizes')) {
+      if (!prizes || !prizesOpen) return respond({ error: 'not_found' }, 404);
+      try {
+        const identity = await authenticate();
+        return await prizes.handle(request, identity ? await ownerScopeFor(identity.owner) : null);
+      } catch { return respond({ error: 'unavailable' }, 503); }
+    }
     const agent = url.searchParams.get('agentRef');
     if (!agent || agent.length > 400 || Array.from(agent).some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return respond({ error: 'invalid_agent' }, 400);
     try {
@@ -165,6 +181,8 @@ export function createNoahPointMarketApi(deps: {
               activity: lines.slice(-ACTIVITY).reverse().map((line) => ({ side: line.side, quantity: line.quantity, costMilli: line.cost_milli, placedAt: line.placed_at })) };
           })),
           related: await relatedMarkets(agent, at),
+          // 予測の賞の 1 行（作業票 287）。設定が閉じている時は、この項目を返さない。読めない時も返さない。
+          ...(prizes && prizesOpen ? await prizes.line(scope, at).then((line) => ({ prizes: line }), () => ({})) : {}),
         });
       }
       if (request.method !== 'POST') return respond({ error: 'method' }, 405);

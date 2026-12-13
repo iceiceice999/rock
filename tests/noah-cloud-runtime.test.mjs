@@ -310,3 +310,22 @@ void test('character grants (egg and puzzle duplicates) share the tiger monthly 
   assert.equal(capped.granted, 744 - 504, 'the December cap of the tiger game (24 x 31) still holds');
   assert.equal((await grant('egg:c', 20)).granted, 0);
 });
+
+void test('a Cabin holder\'s daily runs (task 285) only raise the owner\'s own daily count; bad values and other limits stay', async t => {
+  t.mock.method(Date, 'now', () => Date.UTC(2026, 11, 13, 3));
+  const ctx = context(), budget = new NoahCloudBudget(ctx, {});
+  // 同時に動く数（2）に当たらないよう、受け付けた後に毎回外す。
+  const run = async (n, who, extra = {}) => {
+    const response = await budget.fetch(request({ id: id(n), owner: who, mode: 'run', ...extra }));
+    await budget.fetch(request({ action: 'release', id: id(n) }));
+    return response.status;
+  };
+  const plain = 'c'.repeat(64), holder = 'd'.repeat(64);
+  for (let n = 1; n <= 10; n++) assert.equal(await run(n, plain), 200);
+  assert.equal(await run(11, plain), 429, 'the present limit (10 a day) stays for everyone else');
+  assert.equal(await run(12, plain, { ownerDailyJobs: 'x' }), 429);
+  assert.equal(await run(13, plain, { ownerDailyJobs: 5000 }), 429, 'over 1000 is ignored');
+  assert.equal(await run(14, plain, { ownerDailyJobs: 3 }), 429, 'a smaller number never narrows, and never widens');
+  for (let n = 20; n < 32; n++) assert.equal(await run(n, holder, { ownerDailyJobs: 12 }), 200);
+  assert.equal(await run(40, holder, { ownerDailyJobs: 12 }), 429);
+});

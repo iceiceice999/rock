@@ -4380,3 +4380,67 @@ export const noahSupports = sqliteTable('noah_supports', {
   index('noah_supports_family').on(t.familyKey, t.state),
   index('noah_supports_owner').on(t.ownerId, t.createdAt),
 ]);
+
+// 予測の賞（作業票 287）。DDL は drizzle/0087_noah_forecast_prizes.sql。
+export const noahForecastPrizes = sqliteTable('noah_forecast_prizes', {
+  month: text('month').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  rank: integer('rank').notNull(),
+  gainMilli: integer('gain_milli').notNull(),
+  neurons: integer('neurons').notNull(),
+  eggTickets: integer('egg_tickets').notNull(),
+  valueMinor: integer('value_minor').notNull(),
+  createdAt: integer('created_at').notNull(),
+  grantedAt: integer('granted_at'),
+}, (t) => [primaryKey({ columns: [t.month, t.ownerScope] }), uniqueIndex('noah_forecast_prizes_month_rank').on(t.month, t.rank)]);
+
+export const noahEggTicketGrants = sqliteTable('noah_egg_ticket_grants', {
+  ownerId: text('owner_id').notNull(),
+  ref: text('ref').notNull(),
+  tickets: integer('tickets').notNull(),
+  nonce: text('nonce').notNull(),
+  grantedAt: integer('granted_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.ref] })]);
+
+// Cabin（数に限りのある席。ニューロンで売り買い。現金に替えない。作業票 285）。DDL は drizzle/0088_noah_cabins.sql。
+export const noahCabinSeries = sqliteTable('noah_cabin_series', {
+  familyKey: text('family_key').primaryKey().notNull(),
+  creatorOwnerId: text('creator_owner_id').notNull(),
+  supply: integer('supply').notNull(),
+  priceNeurons: integer('price_neurons').notNull(),
+  perks: text('perks').notNull(),
+  state: text('state').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const noahCabins = sqliteTable('noah_cabins', {
+  id: text('id').primaryKey().notNull(),
+  familyKey: text('family_key').notNull(),
+  serial: integer('serial').notNull(),
+  ownerId: text('owner_id'),
+  acquiredAt: integer('acquired_at'),
+}, (t) => [
+  uniqueIndex('noah_cabins_family_serial').on(t.familyKey, t.serial),
+  uniqueIndex('noah_cabins_family_owner').on(t.familyKey, t.ownerId),
+  index('noah_cabins_owner').on(t.ownerId),
+]);
+
+export const noahCabinListings = sqliteTable('noah_cabin_listings', {
+  cabinId: text('cabin_id').primaryKey().notNull(),
+  sellerOwnerId: text('seller_owner_id').notNull(),
+  priceNeurons: integer('price_neurons').notNull(),
+  listedAt: integer('listed_at').notNull(),
+});
+
+export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
+  id: text('id').primaryKey().notNull(),
+  cabinId: text('cabin_id').notNull(),
+  familyKey: text('family_key').notNull(),
+  sellerOwnerId: text('seller_owner_id').notNull(),
+  buyerOwnerId: text('buyer_owner_id').notNull(),
+  priceNeurons: integer('price_neurons').notNull(),
+  creatorNeurons: integer('creator_neurons').notNull(),
+  lineageNeurons: integer('lineage_neurons').notNull(),
+  firstSale: integer('first_sale').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);

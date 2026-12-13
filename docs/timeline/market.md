@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-◐ 2026-12-13 18:54　**上がる下がるは無料ポイントのまま。賞は会社が出す物**　— 「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
+● 2026-12-13 18:54　**上がる下がるは無料ポイントのまま。賞は会社が出す物**　— 「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。　〔コードあり: `lib/noah-forecast-prize.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
 │<br>
 ● 2026-12-13 18:54　**名義の 16% は残す。その中から遺伝子の作者へ分ける**　— 「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。　〔コードあり: `lib/noah-lineage-creators.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L42)<br>
 │<br>
-◐ 2026-12-13 18:54　**Cabin: 証券に当たらない形（ニューロンで売り買いする席）**　— 「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L44)<br>
+● 2026-12-13 18:54　**Cabin: 証券に当たらない形（ニューロンで売り買いする席）**　— 「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。　〔コードあり: `lib/noah-cabin-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L44)<br>
 │<br>
 ● 2026-12-12　**無料ポイント予測市場は初回は1人以上、2回目以降は20人**　— 各掲載Agentの初回に限り、仕事を完了した利用者が1人以上いれば開く。2回目以降の市場開始と答え合わせの人数は20人。　〔コードあり: `components/noah-market-ticket.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L66)<br>
 │<br>

@@ -31,6 +31,7 @@ import type { NoahPass } from '@/lib/noah-pass';
 import NoahTrialReport from './noah-trial-report';
 import { NoahTitleBox } from './noah-title-market';
 import NoahSupportLine from './noah-support-line';
+import NoahCabinBox from './noah-cabin-box';
 import NoahForecastLeague from './noah-forecast-league';
 import marketStyles from './noah-akira-money.module.css';
 import NoahPinExtras from './noah-pin-extras';
@@ -47,6 +48,8 @@ import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
 export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: string | null; connection: NoahReadyConnection | null; ownerScope: string | null; accountSignedIn?: boolean; explanation?: NoahExplanation; summaryJa?: string | null; error?: string;
+  /** Cabin の箱を出すか（task 285。NOAH_CABINS=on の時だけ true。無い時は、箱を描かず、入口も読まない）。 */
+  cabins?: boolean;
   /** Agent の家系図（指示書 160 の 4.12。/api/noah/intake の詳細の返事。lib/eve-agent-lineage-catalog.ts）。 */
   lineage?: EveLineageView;
   /** 家系図に出す、種族の顔（本人 2026-12-05。lib/noah-lineage-cast.ts）。 */
@@ -232,6 +235,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
       {detail.listed && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />}
+      {detail.cabins && <NoahCabinBox key={`cabin:${detail.id}`} familyKey={detail.id} />}
       {detail.listed && signedIn && <AgentForecast key={detail.id} agentRef={detail.id} />}
     </>}
     requestForm={connected && <div id={requestTarget} ref={request} tabIndex={-1} className={pageStyles.request}>
