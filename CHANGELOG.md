@@ -1,5 +1,7 @@
 ## 2026-12-14
 - みんなの計算に「速い便」を足した（作業票 300、PR #366）: 依頼の速さ `normal`／`express`／`express-wide`、利用者の速い便を先に配る・1 台多く重ねて先にそろった 2 台で合格・上乗せを預かりから払い余りを返す・1 人の幅 5／30。`lib/noah-compute-pool-*.ts`・画面の 3 択と見積もり・`docs/services/noah-compute-pool.md` の節・試験 `tests/noah-compute-pool-express.test.mjs`。切り替え `NOAH_COMPUTE_EXPRESS` は閉。migration `0091_noah_compute_express`（列 2 つを足すだけ）は本番に当てていない。
+
+- Noah のホームで白虎を「シルバ」と呼び、押すとタイムラインの銘柄情報を開く。Eve を押すと Eve の Web 版を開く（[PR #367](https://github.com/iceiceice999/rock/pull/367)）。
 - Eye の運転タブに運営者サインインと本番への反映範囲を追加（作業票291、main直接反映）。
 - Eyeの運転タブから公開募集の探索・試作・停止を操作。みんなの計算の運営者枠と、一般語による募集の類似度判定を接続（作業票275・291、main直接反映）。
 - miiの確認音とキー受付を同期し、USBの分割応答を復元。実機でEnter許可とB却下の保存を確認（main 直接反映）。
