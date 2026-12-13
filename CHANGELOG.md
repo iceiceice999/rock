@@ -1,5 +1,5 @@
 ## 2026-12-13
-- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ（task 194）。
+- Eveの相談入力欄に「＋」を追加し、選んだビルド用LLMを設計案に引き継ぐ（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 
 - 仕様の年表を足した（task 277）。決定の記録の 813 点を分野ごとに並べ、README の一番下・`docs/timeline/`・全体図に出す。`scripts/spec-timeline.mjs`（sync・check・open・add）と試験を足し、`repository:check` に検査を入れた（PR #332）。
 - 本人の答え（18:54）を受けた設計の正本を足した。[Pass・Cabin・Ark・寄港日](docs/noah/pass-cabin-ark-20261213.md)（名前、無料と eSIM の画面、ニューロンの有料の仕組み、寄港日、決済の実費、16% の内訳、証券に当たらない Cabin、こども、たまごとパズル、予測の賞）、[白虎と Eve のキャラクター](docs/noah/byakko-and-eve-character-20261213.md)、[なぜ決めた事を見落としたか](docs/noah/why-a-decision-was-missed-20261213.md)。決定の記録に 16 行（1 行に 1 つの話題。会話だけに残っていた 7 件の補いを含む）。作業票 277〜282。コード・試験・本番は、この変更では変えていない（PR #331）。

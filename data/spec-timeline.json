@@ -331,6 +331,20 @@
       "date": "2026-12-13",
       "time": null,
       "area": "eve",
+      "title": "入力欄の「＋」からビルド用LLMを選ぶ",
+      "detail": "選んだモデルは会話の設計案に引き継ぎ、案ごとに変更できる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人指示（Eveの入力欄）"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-13-eve-3f0c0e"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "eve",
       "title": "自分用Agentのビルドにビルド用LLMの例題選定をつなぐ",
       "detail": "「開発して」。自分用Agentの通常ビルドに、12月8日に決めたビルド用LLMの例題による選定をつなぐ。",
       "status": "code",

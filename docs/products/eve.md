@@ -8,6 +8,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-13 Eveの相談入力欄の左の「＋」からビルド用LLMを選べる。設定は開いている会話の設計案に引き継ぎ、案ごとに変更できる（task 194・[PR #327](https://github.com/iceiceice999/rock/pull/327)）。
 - 2026-12-13 README の Eve の節に「エージェントエンジニアリング」の定義を足した（本人の指示）。定義・公式・3 つの層・他社の同じ言葉との違い。元は `docs/services/eve-si-design.md` 1 章と `docs/services/agent-engineering-rules.md` 0・2・3 章。実装は変えていない。
 - 2026-12-12 Eve の端末自己紹介（暗号化 presence）、`run-on-device` 同期、端末予算に基づくモデル選択、依頼元→本人端末→クラウドの配置判断を追加した（task 194・[PR #307](https://github.com/iceiceice999/rock/pull/307)）。旧 Pixel 経路は維持。端末/署名/本番は未受入。
 - 2026-12-11 学習の入口の第 2 段を作った。成果データの画面に「専門家の学習に使ってよい」の節（注意の文 `eve-learning-notice/1`・工程・期間・確かめる欄・同意と取り消し・自分の記録の結果）と本人用の API `/api/noah/learning`、判定の保存を足した。設定 `EVE_LEARNING_GATE` は閉のままなので、画面も動きもまだ変わっていない。表の移行 0072 は本番の D1 に当てていない。詳しくは [学習の入口](../services/eve-learning-gate.md)（task 248）。
