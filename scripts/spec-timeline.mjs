@@ -87,6 +87,7 @@ export function addPoint(data, input) {
     source: { file: input.sourceFile, key: input.sourceKey },
     status: input.status,
     evidence: input.evidence ?? "",
+    ...(input.also?.length ? { also: input.also } : {}),
   };
   const merged = ensureIds([...data.points, p]);
   return normalizeData({ ...data, points: merged });
@@ -103,11 +104,17 @@ export function escapeMd(text) {
 }
 
 const dash = (p) => (p.detail ? `　— ${escapeMd(p.detail)}` : "");
+const labelOf = (id) => AREAS.find((a) => a.id === id)?.label ?? id;
+/** 2 つ目の分野として出る行の最後に付ける文。主な分野のページでは付けない。 */
+const mainNote = (p, areaId) => (p.area === areaId ? "" : `　（主な分野: ${escapeMd(labelOf(p.area))}）`);
 const when = (p) => `${p.date}${p.time ? ` ${p.time}` : ""}`;
 
 function groupByArea(points) {
   const map = new Map(AREAS.map((a) => [a.id, []]));
-  for (const p of sortPoints(points)) map.get(p.area)?.push(p);
+  for (const p of sortPoints(points)) {
+    map.get(p.area)?.push(p);
+    for (const id of p.also ?? []) if (id !== p.area) map.get(id)?.push(p);
+  }
   return map;
 }
 
@@ -133,7 +140,7 @@ export function renderReadmeSection(points) {
     out.push("<details>", `<summary><b>${escapeMd(a.label)}</b>　点 ${list.length}・最新 ${list[0].date}</summary>`, "");
     const shown = list.slice(0, 10);
     shown.forEach((p, i) => {
-      out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}<br>`);
+      out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}${mainNote(p, a.id)}<br>`);
       if (i < shown.length - 1) out.push("│<br>");
     });
     out.push("", `[この分野の全部の点（${list.length}）](docs/timeline/${a.id}.md)`, "", "</details>", "");
@@ -157,7 +164,7 @@ export function renderAreaPage(area, list, lineOf = () => null) {
     const ev = p.evidence ? `〔${STATUS_WORD[p.status]}: \`${p.evidence.replace(/`/g, "")}\`〕` : `〔${STATUS_WORD[p.status]}〕`;
     const line = lineOf(p);
     const rel = path.posix.relative(TIMELINE_DIR, p.source.file);
-    out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${String(line)}` : ""})<br>`);
+    out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${String(line)}` : ""})${mainNote(p, area.id)}<br>`);
   });
   out.push("");
   return out.join("\n");
@@ -185,6 +192,7 @@ export function renderIndex(points) {
   }
   const t = statusCounts(points);
   out.push(`| 合計 | ${points.length} | ${t.code} | ${t.docs} | ${t.none} | ${t.unchecked} | ${t.replaced} | | |`, "");
+  out.push("1 つの点が 2 つの分野に出る事があります。合計は、点を 1 回だけ数えた数です。", "");
   out.push(
     "全体図は [spec-timeline.svg](../assets/spec-timeline.svg)。",
     "",
@@ -194,7 +202,7 @@ export function renderIndex(points) {
     "",
     "```",
     'node scripts/spec-timeline.mjs add --date 2026-12-13 --time 18:54 --area market \\',
-    '  --title "題" --detail "説明" --status docs --evidence "docs/…" \\',
+    '  --title "題" --detail "説明" --status docs --evidence "docs/…" [--also <分野の id>,<分野の id>] \\',
     '  --source-file docs/structure/07-decisions-from-minutes.md --source-key "行の最初の 40 字"',
     "npm run timeline:sync",
     "```",
@@ -284,6 +292,17 @@ export function validateData(data) {
     if (!areaIds.has(p.area)) errs.push(`${w}: area「${p.area}」が表にありません。`);
     if (!STATUSES.includes(p.status)) errs.push(`${w}: status「${p.status}」が 5 つのどれでもありません。`);
     if (typeof p.detail !== "string") errs.push(`${w}: detail が文字列ではありません。`);
+    if (p.also !== undefined) {
+      if (!Array.isArray(p.also)) errs.push(`${w}: also が配列ではありません。`);
+      else {
+        if (p.also.length > 3) errs.push(`${w}: also は 3 個までです。`);
+        for (const id of p.also) {
+          if (!areaIds.has(id)) errs.push(`${w}: also「${id}」が表にありません。`);
+          else if (id === p.area) errs.push(`${w}: also に area と同じ「${id}」は入れません。`);
+        }
+        if (new Set(p.also).size !== p.also.length) errs.push(`${w}: also が重なっています。`);
+      }
+    }
     if (typeof p.evidence !== "string") errs.push(`${w}: evidence が文字列ではありません。`);
     if (!p.source || !p.source.file || !p.source.key) errs.push(`${w}: source.file と source.key が要ります。`);
     if (ids.has(p.id)) errs.push(`${w}: id が重なっています（${p.id}）。`);
@@ -412,7 +431,7 @@ function check() {
 
 function open(areaId) {
   const data = loadData();
-  const list = sortPoints(data.points).filter((p) => (p.status === "none" || p.status === "docs") && (!areaId || p.area === areaId));
+  const list = sortPoints(data.points).filter((p) => (p.status === "none" || p.status === "docs") && (!areaId || p.area === areaId || (p.also ?? []).includes(areaId)));
   console.log(`まだコードになっていない決定: ${list.length}${areaId ? `（${areaId}）` : ""}`);
   for (const p of list) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}${p.evidence ? `（${p.evidence}）` : ""}`);
 }
@@ -420,14 +439,14 @@ function open(areaId) {
 function add(argv) {
   const { values: v } = parseArgs({
     args: argv,
-    options: Object.fromEntries(["date", "time", "area", "title", "detail", "status", "evidence", "source-file", "source-key"].map((k) => [k, { type: "string" }])),
+    options: Object.fromEntries(["date", "time", "area", "title", "detail", "status", "evidence", "also", "source-file", "source-key"].map((k) => [k, { type: "string" }])),
   });
   for (const k of ["date", "area", "title", "detail", "status", "source-file", "source-key"]) {
     if (!v[k]) { console.error(`--${k} が要ります。`); process.exit(1); }
   }
   const data = addPoint(loadData(), {
     date: v.date, time: v.time ?? null, area: v.area, title: v.title, detail: v.detail,
-    status: v.status, evidence: v.evidence ?? "", sourceFile: v["source-file"], sourceKey: v["source-key"],
+    status: v.status, evidence: v.evidence ?? "", also: v.also ? v.also.split(",").map((x) => x.trim()).filter(Boolean) : [], sourceFile: v["source-file"], sourceKey: v["source-key"],
   });
   const errs = validateData(data);
   if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
