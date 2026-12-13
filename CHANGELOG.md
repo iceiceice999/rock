@@ -1,4 +1,5 @@
 ## 2026-12-14
+- 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、PR は本文を参照）。
 - mii のEveで海の描写を補い、CLIPで画像の崩れを検査。青い海のPNGと実機の描画応答を照合（main 直接反映）。
 - mii のEveが依頼に応じてMacのモデルとツールを選択。生成PNGをCardputer ADVに送り、描画応答とCRC32を照合（main 直接反映）。
 - mii の Cardputer ADV に Noah の動作表示と Enter 5秒で始まる Eve の音声入力を追加。Mac内で日本語からHTMLを作成・修正（main 直接反映、実機での発話試験は未確認）。
