@@ -97,7 +97,10 @@ export const standingAnswerAad = (agentId: string, id: string) => `${agentId}\0a
 export const standingChars = (value: string) => Array.from(value).length;
 export const standingHead = (value: string, chars: number) => Array.from(value).slice(0, Math.max(0, chars)).join('');
 /** 制御文字を取る（改行とタブは残す）。 */
-export const standingClean = (value: string) => value.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/gu, '');
+export const standingClean = (value: string) => Array.from(value).filter((c) => {
+  const code = c.codePointAt(0) ?? 0;
+  return code === 9 || code === 10 || !(code < 32 || (code >= 127 && code <= 159));
+}).join('');
 const bytes = (value: string) => new TextEncoder().encode(value).length;
 
 // ---------------- 時刻 ----------------

@@ -248,7 +248,7 @@ void test('15. 開いている ask がある間、2 つ目の ask は足され�
   await f.engine.tick();
   const ask = f.rows('noah_standing_messages', "kind = 'ask'")[0];
   assert.equal(ask.state, 'expired');
-  assert.equal(f.count('noah_standing_messages', "kind = 'notice' AND code = 'ask-expired' AND dedupe_key = ?", `ask-expired:${ask.id}`), 1);
+  assert.equal(f.count('noah_standing_messages', "kind = 'notice' AND code = 'ask-expired' AND dedupe_key = ?", 'ask-expired:' + String(ask.id)), 1);
   // 期限切れの ask には答えられない。
   assert.equal(await f.answer(ask.id, '2人'), false);
 });
@@ -545,7 +545,7 @@ void test('27. 30 日開かれず、知らせが 3 件以上 → paused（idle�
   assert.equal(f.agentRow(OWNER, AGENT2).state, 'on');
 });
 
-void test('28. 設定が閉じている時、tick は D1 に触らない', async (t) => {
+void test('28. 設定が閉じている時、tick は D1 に触らない', async () => {
   let touched = 0;
   const db = new Proxy({}, { get() { touched += 1; throw new Error('D1 に触った'); } });
   const engine = createNoahStandingEngine({
