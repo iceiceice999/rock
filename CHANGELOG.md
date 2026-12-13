@@ -1,5 +1,6 @@
 ## 2026-12-14
 
+- 公開を止めていた `file:vendor/braces` の依存を外した。ルートの `package.json` の braces の override を npm の `3.0.3` に固定し、`package-lock.json` は braces の 3 か所だけ直した。fork（`vendor/braces/`）と回帰試験は残し、配線の試験 2 件を新しい形に合わせた（`tests/dependency-security.test.mjs`・`vendor/braces/ROCKSTAR-PATCH.md`）。本人の決定待ちで、main へ入れていない。公開もまだ（[PR #357](https://github.com/iceiceice999/rock/pull/357)）。
 - Noah のホームで、白虎と Eve のドット絵が歩き回るようにした。ホームと「操作の設定」に散歩の切り替えを追加（[PR #355](https://github.com/iceiceice999/rock/pull/355)）。
 - Eveの「＋ モデルを繋ぐ」からNoahのLLMタイムラインへ移り、モデルやMCPを元の相談・設計案のBuildに引き継ぐ（PR #327）。
 
