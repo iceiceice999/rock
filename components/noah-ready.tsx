@@ -21,7 +21,7 @@ import styles from './noah-ready.module.css';
 type ListReply = { items?: NoahReadyItem[]; nextCursor?: string | null; counts?: { ran: number; new: number }; ownerScope?: string | null; accountSignedIn?: boolean; error?: string };
 type Mine = NoahReadyConnection & { agentId: string; name: string; placeLabel: string | null };
 /** つなげる数を、料金ごとのカードの数にしている時だけ、入口が返す（task 113）。 */
-type Cards = { live: number; limit: number };
+type Cards = { live: number; limit: number | null };
 type Page = { state: 'loading' | 'ready' | 'closed' | 'error'; items: NoahReadyItem[]; nextCursor: string | null; counts: { ran: number; new: number } | null; ownerScope: string | null; accountSignedIn: boolean; more: boolean };
 const EMPTY: Page = { state: 'loading', items: [], nextCursor: null, counts: null, ownerScope: null, accountSignedIn: false, more: false };
 
@@ -94,7 +94,7 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
     void fetch('/api/noah/connect', { cache: 'no-store' }).then(async (response) => {
       const body = await response.json() as { connections?: Mine[]; cards?: Cards };
       const list = body.connections;
-      if (!stopped && response.status === 200 && Array.isArray(list)) setMineOf({ scope, list, cards: body.cards && Number.isSafeInteger(body.cards.live) && Number.isSafeInteger(body.cards.limit) ? body.cards : null });
+      if (!stopped && response.status === 200 && Array.isArray(list)) setMineOf({ scope, list, cards: body.cards && Number.isSafeInteger(body.cards.live) && (body.cards.limit === null || Number.isSafeInteger(body.cards.limit)) ? body.cards : null });
     }).catch(() => undefined);
     return () => { stopped = true; };
   }, [scope]);
@@ -137,7 +137,7 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
       {!search&&shelf&&<details className={styles.curated}><summary>{t('関連するAgent')}</summary>{shelf}</details>}
 
       {working.length > 0 && !search && <section className={styles.section} aria-labelledby="noah-ready-connected">
-        <h2 id="noah-ready-connected">{t(NOAH_READY_TEXT.connected)}{planCards ? <small>{planCards.limit} {t("個のうち")} {planCards.live} {t("個")}</small> : null}</h2>
+        <h2 id="noah-ready-connected">{t(NOAH_READY_TEXT.connected)}{planCards ? <small>{planCards.limit === null ? <>{planCards.live} {t("個")}（{t("無限")}）</> : <>{planCards.limit} {t("個のうち")} {planCards.live} {t("個")}</>}</small> : null}</h2>
         {connections(working)}
       </section>}
       {broken.length > 0 && !search && <section className={styles.section} aria-labelledby="noah-ready-broken">

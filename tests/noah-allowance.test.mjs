@@ -41,6 +41,11 @@ void test('agent slots are full exactly at the limit and keep only a known plan'
   assert.equal('plan' in allowance.noahAgentSlotsAllowance({ live: 1, limit: 50, plan: 'gold' }), false);
   assert.equal(allowance.noahAgentSlotsAllowance({ live: 1, limit: 0 }), null);
   assert.equal(allowance.noahAgentSlotsAllowance({ live: null, limit: 6 }), null);
+  assert.equal(allowance.noahAgentSlotsAllowance({ live: 1 }), null, 'a missing limit is not "unlimited"');
+  // 無限（limit: null）: いつも始められる。数は、何個でも持てる。
+  assert.deepEqual(allowance.noahAgentSlotsAllowance({ live: 120, limit: null, plan: 'paid' }), { kind: 'agents', used: 120, limit: null, canStart: true, resetsAt: null, plan: 'paid' });
+  assert.equal(allowance.noahAgentSlotsAllowance({ live: 0, limit: null }).canStart, true);
+  assert.equal(allowance.noahAgentSlotsAllowance({ live: -1, limit: null }), null);
 });
 
 const terms = { schema: 'sky.linux-terms/1', version: 'v1', currency: 'USD', baseMinor: 1600, cpuUnitMs: 60_000, cpuUnitMinor: 5, includedCpuMs: 3_600_000, monthlyCapMinor: 5000, graceDays: 7, leaseSeconds: 60, retentionDays: 30, termsUrl: 'https://example.test/terms' };
@@ -155,7 +160,7 @@ function server(env, { owner = 'owner-a', live = 4, cards = 3, paid = false, lin
     ['./noah-plan', plan],
     ['./noah-reviewer', reviewer],
     ['./noah-shelf', shelf],
-    ['./noah-teikibin-server', { noahTeikibinPlanSource: () => async () => paid }],
+    ['./noah-plan-server', { noahPlanSource: () => async () => paid }],
     ['./sky-linux-service-store', { linuxServiceStore: () => ({ ownerResponse: async () => linux ?? { workspace: null, access: null } }) }],
   ]);
   const loaded = loadRouteFixture(new URL('../lib/noah-allowance-server.ts', import.meta.url), deps);
