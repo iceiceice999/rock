@@ -1,6 +1,8 @@
 ## 2026-12-13
 
 - こどもの Ark と年輪を足した: 親（eSIM の人）が、呼び名と生まれた年月だけで、こどもを 6 人まで登録する。年輪は月に 1 つ、18 歳の誕生月まで。設定 `NOAH_ARK_CHILDREN` が開いている時だけ、こども 1 人を定期便の等分の 1 人として数え、その分を親の受け取りに足す（閉じている時の締めは今と同じ）。表 2 つ（migration 0083 `noah_ark_children`・`noah_ark_rings`）・入口 `/api/noah/ark`・定期便の画面の「Ark」の箱・専門家への質問 Q57〜Q59（作業票 286、[PR #344](https://github.com/iceiceice999/rock/pull/344)。設定は閉じたまま。本番の D1 には当てていない）。
+- Noah のホームの既定の一覧で、動く表紙（動画・GIF）のカードを、言葉と登録の有無を問わず、全部、一番上に集めた（本人指示 21:49。`lib/noah-agent-directory-api.ts`・`lib/noah-pin-video.ts`・仕様書 251 の 1.3・1.4・試験。[PR #348](https://github.com/iceiceice999/rock/pull/348)）。
+
 - たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。
 - mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
 - 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。

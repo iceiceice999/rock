@@ -23,6 +23,18 @@ export const NOAH_PIN_VIDEO_SECONDS = { min: 5, max: 8 } as const;
 /** 縦と横の比（横 3・縦 4）。 */
 export const NOAH_PIN_VIDEO_RATIO = { width: 3, height: 4 } as const;
 
+/**
+ * カードが、動く表紙（動画・GIF）を見せるか（2026-12-13 の本人決定「gifの動画がついてるものをメインの一番上に集めて」）。
+ * カードの絵（components/noah-art-motion.tsx の NoahPinMotion）と同じ順で見る: 作者の表紙（marketplace.cover）があれば、それだけを見せる。
+ * 作者の表紙は、動画の型（video/mp4・video/webm）か GIF（image/gif）の時に動くと見なす。PNG・JPEG・WebP は止まった絵と見なす（WebP は中身を読まないと動くか分からないため）。
+ * 作者の表紙が無ければ、ピンの動画（本人が配った動画、または Noah が作ったキャラクターの動画）がある時に動く。
+ */
+export function noahHasMovingCover(card: { pinVideo?: unknown; marketplace?: { cover?: { type: string } } }): boolean {
+  const cover = card.marketplace?.cover;
+  if (cover) return cover.type.startsWith('video/') || cover.type === 'image/gif';
+  return Boolean(card.pinVideo);
+}
+
 export function isNoahWidePinVideo(size: Pick<NoahPinVideo, 'width' | 'height'>): boolean {
   return size.width * 9 === size.height * 16;
 }
