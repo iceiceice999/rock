@@ -43,15 +43,20 @@ export const noahPassCount = (rows: readonly NoahPassRow[]): number => firstRows
 /**
  * 1 つの系列について、枚数と、本人の番号を、1 回の問い合わせで出す（?1 = 系列、?2 = 本人。索引 noah_connections_family を使う）。
  * 並びの決め方は、上の純関数と同じ。本人が分からない（?2 が null）時は、mine が 0 になり、番号は null。
+ * 並べ替えも、人ごとの行の組み立てもしない。数だけを数える（接続が 10 万行ある Agent でも、一時の表を作らない）:
+ * - me = 本人の最初の行（本人と系列で絞る。1 行）。
+ * - 自分より早い人の数 = 自分の最初の行より早い行を 1 つでも持つ人の数（その人の最初の行は、その行より早いか同じなので、これで足りる。本人の行は、本人の最初の行より早くならない）。
  */
-export const NOAH_PASS_SQL = `WITH ranked AS (
-  SELECT owner_id, connected_at, id, ROW_NUMBER() OVER (PARTITION BY owner_id ORDER BY connected_at, id) AS rn
-    FROM noah_connections WHERE family_key = ?1 AND connected_at IS NOT NULL
-), first AS (SELECT owner_id, connected_at, id FROM ranked WHERE rn = 1)
-SELECT (SELECT COUNT(*) FROM first) AS holders,
-  (SELECT COUNT(*) + 1 FROM first x, first me
-    WHERE me.owner_id = ?2 AND (x.connected_at < me.connected_at OR (x.connected_at = me.connected_at AND x.id < me.id))) AS number,
-  EXISTS (SELECT 1 FROM first WHERE owner_id = ?2) AS mine`;
+export const NOAH_PASS_SQL = `WITH me AS (
+  SELECT connected_at, id FROM noah_connections
+   WHERE owner_id = ?2 AND family_key = ?1 AND connected_at IS NOT NULL
+   ORDER BY connected_at, id LIMIT 1
+)
+SELECT (SELECT COUNT(DISTINCT owner_id) FROM noah_connections WHERE family_key = ?1 AND connected_at IS NOT NULL) AS holders,
+  (SELECT COUNT(DISTINCT c.owner_id) + 1 FROM noah_connections c, me
+    WHERE c.family_key = ?1 AND c.connected_at IS NOT NULL
+      AND (c.connected_at < me.connected_at OR (c.connected_at = me.connected_at AND c.id < me.id))) AS number,
+  EXISTS (SELECT 1 FROM me) AS mine`;
 
 /** SQL の 1 行を、Pass の形にする（本人が first に居ない時は number を null にする）。 */
 export function noahPassFromRow(row: { holders?: unknown; number?: unknown; mine?: unknown } | null | undefined): NoahPass {
