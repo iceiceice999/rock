@@ -422,6 +422,21 @@ iPhoneは、今もアプリが画面に出ている間だけです。OSが変わ
 | `tankNeedBelow` | 100 | タンクから出せる人の、自分の残りの上限 |
 | `tankMonthlyCap` | 300 | 1か月にタンクから出せる量 |
 
+#### 2026-12-13 ニューロン（作業票 283）
+
+1 ニューロン ＝ この台帳の 1 点。台帳も表も増やさない。全部、設定 `NOAH_NEURON_PAID`（`on` の時だけ。既定は閉）の後ろ（`lib/noah-neuron.ts`・`lib/noah-neuron-meter.ts`）。数は全部候補。
+
+| 値 | 既定 | 意味 |
+| --- | --- | --- |
+| `NOAH_NEURON_MONTHLY_INCLUDED` | 100,000 | eSIM の人の月の基本枠（`grant`/`base`、参照 `base:YYYY-MM`、UTC の月に 1 回。期限は次の月の終わり。画面を開いた時かクラウドの仕事を始めた時に配る） |
+| `NOAH_NEURON_USD` | 0.000011 ドル | 1 ニューロンの実費（`NOAH_CLOUD_NEURONS.usdPerThousand` から出す） |
+| `NOAH_NEURON_OVERAGE_BPS` | 550（5.5%） | 超えた分の上乗せ。後払い（アキラ決済の `cloud_usage` の行。月の上限の中） |
+| `NOAH_NEURON_BILLING_YEN_PER_USD` | 157 | 超えた分の請求に使う 1 ドルの円 |
+| 1 件の取り置き | 1,200 | `NOAH_FREE_CLOUD_LIMITS.jobNeurons`。受付で `spend`（本人 → 預かり口 `neuron:<本人>:<依頼>`）、確定で `fee`（預かり口 → 運営の口）と `refund`（余り → 本人。払った口の一番遅い期限、少なくとも 7 日後） |
+| かぶりのニューロン | 1 コイン 24 | `grant`（参照 `character:<回>`、口は `earned`・送れない・180 日）。月の上限はトラのゲームと同じ式で、別に数える |
+
+使う順: 今日の無料の分（無料の人。台帳の外）→ 台帳の残り（期限の早い口から）→ 後払い（eSIM の人だけ。上限 0 なら止まる）。
+
 ### 8.3 仕事と検収
 
 | 値 | 既定 | 意味 |

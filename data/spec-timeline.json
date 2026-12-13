@@ -319,8 +319,8 @@
       "area": "token",
       "title": "ニューロンの有料の仕組み（月 100,000・超えた分は後払い）",
       "detail": "「詳細に有料枠まで仕組みと点数計算みたいなの考えて、一般的なサイトと同じくらいの平均価格になるように」。実費 + 5.5%。",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-neuron-meter.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。ニューロン）"
