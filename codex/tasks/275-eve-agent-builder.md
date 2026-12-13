@@ -50,3 +50,21 @@ Eveの設計票から分野ごとのZIPを作り、生成したAgentのメッセ
 Mac内の ~/Library/Application Support/Noah/eve-revenue に専用Chromeの状態とSQLite台帳を置く。運転中の review は本人の再照合後に直近20件を表示する。完了した募集IDは再処理しない。各周の後に15分待つ。通信やモデルの失敗時は5分後に再試行する。停止時は実行権を取り消し、保存済みの成果を残す。スリープ中は動かず、再起動後は start が必要。サーバーへの配備は不要。
 
 検証は node --test tests/eve-revenue-cycle.test.mjs tests/eve-agent-engineering.test.mjs tests/eve-agent-ecosystem.test.mjs tests/noah-genome.test.mjs（33件）、npm --prefix toolkits/noah-coconala test（3件）、npm run bot:check が通過。公開一覧31件から候補2件を取得。架空のPython募集で実モデルの試作が本人確認待ちまで進んだ。本人の登録情報を使う実案件の試験と全体の npm run verify は未実施。
+
+## クラウド運転
+
+2026-12-14。既存の運営本人用。Noahの定期実行が有効で、本人の登録情報の再利用、対応するスキル、無料クラウドの接続が必要。Macの運転を止めてから一度だけ専用Chromeでサインインする。接続後はMacと独立して動く。開始、状態、直近の成果、停止を次の順で操作する。
+
+```sh
+node scripts/eve-revenue-loop.mjs stop
+node scripts/eve-revenue-loop.mjs cloud-start
+node scripts/eve-revenue-loop.mjs cloud-status
+node scripts/eve-revenue-loop.mjs cloud-review
+node scripts/eve-revenue-loop.mjs cloud-stop
+```
+
+専用の自分用Agentを保存し、Noahの既存の接続・無料枠・委任の条件を通す。開始後の予定は /api/noah/automation/tick で確認する。公開一覧のうち詳細を最大4件、試作を1件ずつ扱う。試作の入力は募集の題名と本文の抜粋、分野別の指示。プロフィール本文とブラウザのCookieはモデルに渡さない。成果は本人のWorkに残る。応募や支払いは実行しない。
+
+/api/noah/eve-revenue は運営本人1人の専用枠。R2の暗号化した記録をETagで更新する。15分後を次の探索予定とし、実行中は1分ごとに同じIDを照会する。結果不明のときは再発注しない。接続や登録情報の変更、委任停止で保留する。停止は次の実行と遅れて届く結果の取り込みを止める。受け付け済みの推論はWork側で終わることがある。停止後の再開時は未確定のIDの照会を優先する。Macの旧台帳はアップロードしない。
+
+検証は node --test tests/eve-revenue*.test.mjs tests/noah-standing*.test.mjs tests/eve-agent-engineering.test.mjs tests/noah-genome.test.mjs で96件通過。型検査、変更箇所のlint、ココナラの公開一覧と詳細の取得を確認。本人接続後の実行数・次回予定は cloud-status で確かめる。配備だけでは開始にならない。
