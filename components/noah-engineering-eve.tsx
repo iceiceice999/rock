@@ -281,7 +281,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         .map(id => ({ id, label: buildModelNames[id] }));
       window.sessionStorage.setItem(timelineVisitKey, JSON.stringify({ token, owner: active.owner, chat: active.id,
         design, available, expires: eventTime() + 30 * 60 * 1000 }));
-      window.location.assign('/noah?q=LLM&evePick=' + token + '#timeline');
+      window.location.assign('/noah?q=LLM&evePick=' + token + '#timeline-llm');
     } catch { setError(t('モデル選択を開けません。ブラウザーの保存設定を確認してください。')); }
     finally { setBusy(false); }
   }
