@@ -68,3 +68,9 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 /api/noah/eve-revenue は運営本人1人の専用枠。R2の暗号化した記録をETagで更新する。15分後を次の探索予定とし、実行中は1分ごとに同じIDを照会する。結果不明のときは再発注しない。接続や登録情報の変更、委任停止で保留する。停止は次の実行と遅れて届く結果の取り込みを止める。受け付け済みの推論はWork側で終わることがある。停止後の再開時は未確定のIDの照会を優先する。Macの旧台帳はアップロードしない。
 
 検証は node --test tests/eve-revenue*.test.mjs tests/noah-standing*.test.mjs tests/eve-agent-engineering.test.mjs tests/noah-genome.test.mjs で96件通過。型検査、変更箇所のlint、ココナラの公開一覧と詳細の取得を確認。本人接続後の実行数・次回予定は cloud-status で確かめる。配備だけでは開始にならない。
+
+## 2026-12-14 Eye とみんなの計算
+
+[管理画面](https://avoado.si/eye)の「変更」→「運転」から操作する。公開一覧の比較、資源不足時の処理、権限は[運営者枠の仕様](../../docs/services/noah-compute-pool.md)を参照。tests/eve-revenue-pool.test.mjs で異なる持ち主2人の模擬端末、一般語だけの入力、検収番号の再利用、取り消しと計算枠の返却を確認。スマホ390pxとPC1280pxで状態表示・開始・停止の模擬操作を確認。本番の本人確認と端末による実行は未確認。
+
+型検査は通過。node --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/noah-compute-pool*.test.mjs tests/noah-work-share*.test.mjs tests/noah-compute-points.test.mjs の112件中111件通過。残りは tests/noah-compute-pool-runner.test.mjs の実プロセス試験。Macがバッテリー使用中で参加条件を満たさず、3プロセスが辞退したので、電源接続時に再検証する。

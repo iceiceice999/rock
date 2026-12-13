@@ -120,6 +120,20 @@
     {
       "date": "2026-12-14",
       "time": null,
+      "area": "compute",
+      "title": "収益Agentの計算を共通管理画面から運用する",
+      "detail": "収益Agentにみんなの計算を使い、運営者はEyeからクラウドの動作を確認して操作する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。「みんなの計算」を収益Agentに使い、運営者は"
+      },
+      "status": "code",
+      "evidence": "lib/eve-revenue-pool.ts",
+      "id": "2026-12-14-compute-0cd680"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
       "area": "device",
       "title": "mii 試作機の登録確認の結果を Mac で記録する",
       "detail": "許可・却下・時間切れを区別して記録し、次の確認で過去の判断を再利用しない。",

@@ -1,3 +1,4 @@
+import type { RankBoard, PoolReport } from './eve-revenue-pool.ts';
 import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
 import { engineeringInstructions } from './eve-agent-engineering.ts';
 import {
@@ -46,6 +47,7 @@ export type RevenueState = {
   seen: string[];
   versions: Record<string, Version>;
   pending?: Trial;
+  pool?: PoolReport;
   results: {
     id: string;
     title: string;
@@ -59,10 +61,15 @@ export type RevenueDeps = {
   save(value: RevenueState, etag: string | null): Promise<string | null>;
   profile(owner: string): Promise<NoahProfile | null>;
   runtime: StandingRuntime;
+  rank?: RankBoard;
+  cancelPool?: (report?: PoolReport) => Promise<void>;
   discover(
     skills: string[],
     seen: string[],
     turn: number,
+    rank?: (
+      cards: ReturnType<typeof readCoconalaBoard>,
+    ) => Promise<ReturnType<typeof readCoconalaBoard>>,
   ): Promise<Listing | undefined>;
   now(): number;
 };
@@ -83,10 +90,16 @@ export async function discoverRevenue(
   skills: string[],
   seen: string[],
   turn: number,
+  rank?: (
+    cards: ReturnType<typeof readCoconalaBoard>,
+  ) => Promise<ReturnType<typeof readCoconalaBoard>>,
 ) {
-  const cards = readCoconalaBoard(
+  const board = readCoconalaBoard(
     await readCoconalaPublicPage(COCONALA_BOARD_URL),
-  ).filter((c) => c.open && !seen.includes(c.requestId));
+  ).filter((c) => c.open);
+  const cards = (rank ? await rank(board) : board).filter(
+    (c) => !seen.includes(c.requestId),
+  );
   const start = (turn * 4) % Math.max(cards.length, 1);
   for (const card of [...cards.slice(start), ...cards.slice(0, start)].slice(
     0,
@@ -134,7 +147,10 @@ export async function revenueTick(deps: RevenueDeps) {
   const finish = async (state: string, delay = interval) => {
     s.state = state;
     s.due = deps.now() + delay;
-    if (!delay) s.running = false;
+    if (!delay) {
+      s.running = false;
+      await deps.cancelPool?.(s.pool);
+    }
     await deps.save(s, lease);
   };
   const profile = await deps.profile(s.owner);
@@ -205,7 +221,31 @@ export async function revenueTick(deps: RevenueDeps) {
       }),
     };
   } else {
-    listing = await deps.discover(skills, s.seen, s.turns++);
+    listing = await deps.discover(
+      skills,
+      s.seen,
+      s.turns,
+      deps.rank
+        ? async (cards) => {
+            const result = await deps.rank!(
+              cards,
+              s.pool,
+              async () =>
+                (await deps.read())?.etag === lease &&
+                (await deps.profile(s.owner))?.revision === profile.revision,
+            );
+            s.pool = result.report;
+            return result.cards;
+          }
+        : undefined,
+    );
+    if (s.pool?.via === 'waiting') {
+      s.state = s.pool.reason;
+      s.due = deps.now() + 60000;
+      if (!(await deps.save(s, lease))) await deps.cancelPool?.(s.pool);
+      return;
+    }
+    s.turns++;
     if (!listing) return finish('次回待ち');
     candidate = s.versions[listing.role] ?? {
       version: 1,
