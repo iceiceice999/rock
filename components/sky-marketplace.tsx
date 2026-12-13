@@ -1,6 +1,5 @@
 'use client';
 
-import NoahMarketAnalysis from './noah-market-analysis';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
@@ -262,7 +261,8 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
         actionNote="料金・利用条件と、この端末で使えるかを確認できます。"
         cover={manifest.cover ? { type: manifest.cover.type, url: noahReleaseCoverUrl(packageKey, manifestSha256) } : undefined}
         facts={['審査済み', activePackagePrice]}
-        analysis={(isNoahAgentPackage(manifest) || manifest.id === 'dev.noah-akira.agent') && <NoahMarketAnalysis key={manifest.id} agentRef={manifest.id} />}
+        market={isNoahAgentPackage(manifest) || manifest.id === 'dev.noah-akira.agent'}
+        marketPath={`/noah?${new URLSearchParams({ package: packageKey })}`}
         intro={<>{back}{isNoahAgentPackage(manifest) && <NoahLinkPagePin packageKey={packageKey} settingsHref={`${noahManagementHref('cloud', 'profile')}#profile-sharing-title`} />}{manifest.source.artifact && <NoahReleaseDownloads packageKey={packageKey} digest={manifestSha256} />}</>}
         uses={[{ name: '成果の合格条件', description: manifest.verification.successCondition }]}
         steps={['料金と実行環境を確認する', '利用権や購入条件を確認する', '対応する接続先で使う']}

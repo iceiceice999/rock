@@ -408,12 +408,12 @@ void test('the training detail loops silently, switches themes and only adds a p
   const page = ui.mount(projectDetail, { id: trainingId });
   assert.equal(page.find('video').length, 0);
   await page.flush();
-  assertTrainingVideo(page, true);
+  assertTrainingVideo(page, true, true);
   assert.equal(page.find('h2', 'Noahで使う').length, 0);
   assert.equal(page.find('button', '使う').length, 0);
   assert.equal(page.find('summary', '利用設定').length, 0);
   assert.equal(page.find('button', 'プラグインを追加').length, 1);
-  assert.ok(page.nodes().indexOf(page.find('h2', '詳細')[0]) < page.nodes().indexOf(page.find('h2', '口コミ・評価')[0]));
+  assert.ok(page.nodes().indexOf(page.find('button', '市場コンテキスト')[0]) < page.nodes().indexOf(page.find('h2', '口コミ・評価')[0]));
   const theme = () => page.nodes().find(node => node.props['data-noah-fullscreen-detail'])?.props['data-theme'];
   assert.equal(theme(), 'dark');
   assert.equal(page.find('button').some(node => ['ホワイトモード', 'ダークモード'].includes(node.props['aria-label'])), false);
@@ -651,7 +651,7 @@ void test('LTX Motion Studio keeps its HD cover above the guide, with listing in
   assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
   assert.equal(video.props.controls, undefined);
   assert.equal(video.props.loop, true);
-  const names = ['LTX Motion Studio', 'こんな用途に使えます', '画像を動かします。', '実行する場所', '写真を選ぶ', '口コミ・評価', '掲載元と確認日'];
+  const names = ['LTX Motion Studio', '市場コンテキスト', '画像を動かします。', '口コミ・評価', 'こんな用途に使えます', '実行する場所', '写真を選ぶ', '掲載元と確認日'];
   const text = page.text();
   const positions = names.map(name => text.indexOf(name));
   assert.equal(positions[0] >= 0, true);

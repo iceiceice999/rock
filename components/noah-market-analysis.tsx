@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import type { EveIndicator } from '@/lib/eve-market-indicators';
+import { useState, useRef } from 'react';
 import { analyze, iso, readSeries, type Daily } from '@/lib/noah-market-analysis';
 import styles from './noah-market-analysis.module.css';
 
@@ -12,7 +13,7 @@ const sample = `日付,完了件数,健康食品の検索数,更新回数,出来
 2026-12-05,35,50,0,
 2026-12-06,31,71,1,特集記事
 2026-12-07,42,63,2,`;
-type Setup = { name: string; text: string; weights: number[]; target: number; lag: number; example: boolean; market: boolean };
+type Setup = { sources?: string[]; period?: string; name: string; text: string; weights: number[]; target: number; lag: number; example: boolean; market: boolean };
 const blank: Setup = { name: '', text: '', weights: [], target: 0, lag: 0, example: false, market: false };
 type Props = { agentRef: string; market?: { month: string; daily?: Daily[] } | null };
 export default function NoahMarketAnalysis(props: Props) {
@@ -36,7 +37,39 @@ function Editor({ agentRef, market }: Props) {
   });
   const [config, set] = useState<Setup>({ ...blank, market: !!market?.daily?.length });
   const [status, message] = useState('');
-  const update = (change: Partial<Setup>) => { set({ ...config, ...change }); message(''); };
+  const [prompt, ask] = useState('');
+  const [pending, busy] = useState(false);
+  const [notice, notify] = useState('');
+  const active = useRef<AbortController | null>(null);
+  const update = (change: Partial<Setup>) => {
+    if (active.current) active.current.abort();
+    busy(false);
+    notify('');
+    set({ ...config, ...change, ...('text' in change && !change.sources ? { sources: undefined, period: undefined } : {}) });
+    message('');
+  };
+  async function consult(question: string) {
+    if (active.current) active.current.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    busy(true); notify(''); ask(question);
+    try {
+      const days = market && market.daily;
+      const last = days && days.length ? days[days.length-1].date : null;
+      const response = await fetch('/api/noah/eve-chat/indicators', {
+        method: 'POST', headers: { 'Content-Type':'application/json' },
+        body: JSON.stringify({ prompt: question, agent: agentRef, marketEnd: last ? Date.parse(last) / 86400000 : null }),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+      });
+      const data = await response.json() as EveIndicator & { error?: string };
+      if (controller.signal.aborted) return;
+      if (!response.ok || !data || typeof data.text !== 'string') { notify((data && data.error) || '取得できませんでした。'); return; }
+      set({ ...data, example: false });
+      message('');
+    } catch {
+      if (!controller.signal.aborted) notify('通信できませんでした。もう一度お試しください。');
+    } finally { if (!controller.signal.aborted) busy(false); }
+  }
   const { name, text, lag, example } = config;
   const daily = config.market ? market?.daily : undefined;
   let error = '', labels: string[] = [], result: ReturnType<typeof analyze> | undefined;
@@ -61,7 +94,23 @@ function Editor({ agentRef, market }: Props) {
     } catch { message('保存領域を確認してください。変更を保存できませんでした。'); }
   }
   const existing = saved.some(s => s.name === name.trim());
+  const plot = result && <Plot result={result} count={count} target={labels[target]} name={(example ? '架空例 · ' : '') + (name || '自分の指標')} lag={lag} labels={labels} weights={weights} />;
+  const automatic = Array.isArray(config.sources) && config.sources.every(v => typeof v === 'string') && typeof config.period === 'string';
   return <div className={styles.editor}>
+    <label><strong>Eveに相関分析を依頼</strong>
+      <textarea rows={2} value={prompt} maxLength={300} disabled={pending} placeholder="東京の気温とこのAgentの完了件数を直近90日で比べて"
+        onChange={e => ask(e.target.value)} />
+    </label>
+    <div className={styles.row}>
+      <button type="button" className={styles.run} disabled={pending || !prompt.trim()} onClick={() => void consult(prompt)}>{pending ? '取得中…' : 'Eveで分析'}</button>
+      <button type="button" disabled={pending} onClick={() => void consult('直近60日の東京の気温とドル円を比較して')}>東京の気温 × ドル円</button>
+    </div>
+    <small>気温・降水量、ドル円・ユーロ円、Wikipedia「記事名」に対応。外部には地域の座標、通貨、記事名、期間のうち必要なものだけを送ります。</small>
+    {notice && <div role="alert">{notice}{text && ' 下は前の結果です。'}</div>}
+    {automatic && <>
+      <small>{config.period} · {(config.sources ?? []).join(' ／ ')}</small>
+      {plot}
+    </>}
     <div className={styles.row}>
       <button type="button" onClick={() => update({ ...blank, example: true, name: '健康と開発', text: sample, lag: 1, weights: [0, 3, 1] })}>架空例で試す</button>
       <button type="button" onClick={() => update(blank)}>新規作成</button>
@@ -92,7 +141,7 @@ function Editor({ agentRef, market }: Props) {
         <b>{weights[i]}</b></label>)}
     </>}
     {error && <p role="alert">{error}</p>}
-    {result && <Plot result={result} count={count} target={labels[target]} name={(example ? '架空例 · ' : '') + (name || '自分の指標')} lag={lag} labels={labels} weights={weights} />}
+    {!automatic && plot}
     <small>表と設定はこのブラウザに保存します。共有端末では他の人も閲覧できます。</small>
     <div className={styles.row}>
       <button type="button" disabled={!name.trim() || !result} onClick={() => persist(false)}>{existing ? '上書き保存' : '指標を保存'}</button>

@@ -28,3 +28,5 @@
 .plot { border-block: 1px solid var(--rule); gap: 6px; font-variant-numeric: tabular-nums; }
 .plot strong { font-size: 18px; }
 .plot p { margin: 0; }
+.panel .run { background: #1960ad; color: white; border: 0; font-weight: 600; }
+.panel .run:hover { background: #175ca9; }

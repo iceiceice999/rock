@@ -4,8 +4,8 @@ import { Share2, Copy } from 'lucide-react';
 import { noahAgentShareUrl } from '@/lib/noah-agent-share';
 import styles from './noah-agent-share.module.css';
 
-export default function NoahAgentShare({ id, name, summary }: { id: string; name: string; summary: string }) {
-  const url = noahAgentShareUrl(id);
+export default function NoahAgentShare({ id, name, summary, shareUrl }: { id: string; name: string; summary: string; shareUrl?: string }) {
+  const url = shareUrl ?? noahAgentShareUrl(id);
   const [message, setMessage] = useState('');
   const [manual, setManual] = useState(false);
   async function copy() {

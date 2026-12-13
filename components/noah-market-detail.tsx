@@ -34,8 +34,8 @@ async function readMarket(response: Response): Promise<MarketView> {
   return body;
 }
 
-export default function NoahMarketDetail({ agentRef, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
-  agentRef: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
+export default function NoahMarketDetail({ agentRef, marketPath, name, icon, topic, provider, meta, context, feedback, action: connectAction, actionNote, children }: {
+  agentRef: string; marketPath?: string; name: string; icon: ReactNode; topic: string; provider?: string; meta?: ReactNode;
   /** 「市場コンテキスト」の本文（キャラクターの 1 行・分野の行・Agent の説明・原文）。 */
   context: ReactNode;
   /** 「口コミ・評価」の中身（今ある口コミ・評価）。 */
@@ -44,9 +44,10 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   action: ReactNode; actionNote?: ReactNode; children?: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
+  const shareUrl = marketPath ? 'https://avoado.si' + marketPath : undefined;
   const endpoint = `/api/noah/point-market?agentRef=${encodeURIComponent(agentRef)}`;
-  const [view, setView] = useState<MarketView | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<MarketView | null>(marketPath ? NO_MARKET : null);
+  const [loading, setLoading] = useState(!marketPath);
   const [failed, setFailed] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [side, setSide] = useState<MarketSide>('yes');
@@ -81,13 +82,14 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
     try { await load(); } catch { setFailed(true); } finally { setLoading(false); }
   }
   useEffect(() => {
+    if (marketPath) return;
     let alive = true;
     void fetch(endpoint, { cache: 'no-store' }).then(readMarket)
       .then((body) => { if (alive) { setView(body); setFailed(false); } })
       .catch(() => { if (alive) setFailed(true); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [endpoint]);
+  }, [endpoint, marketPath]);
 
   // 2 列にするか（幅 1024 px 以上）。最初の描画は狭い形（サーバーの HTML と同じ）にして、ブラウザで合わせる。
   useEffect(() => {
@@ -170,7 +172,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
   async function copyLink() {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard');
-      await navigator.clipboard.writeText(noahAgentShareUrl(agentRef));
+      await navigator.clipboard.writeText(shareUrl ?? noahAgentShareUrl(agentRef));
       setCopied(t('このAgentのURLをコピーしました。'));
     } catch { setSharing(true); setCopied(''); }
   }
@@ -221,7 +223,7 @@ export default function NoahMarketDetail({ agentRef, name, icon, topic, provider
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
         {copied && <output className={styles.status}>{copied}</output>}
-        {sharing && <div className={styles.shareBox}><NoahAgentShare id={agentRef} name={name} summary={name} /></div>}
+        {sharing && <div className={styles.shareBox}><NoahAgentShare shareUrl={shareUrl} id={agentRef} name={name} summary={name} /></div>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
           {chips.past.length > 0 && <button type="button" className={`${styles.chip} ${styles.hit}`} aria-expanded={pastOpen} onClick={() => setPastOpen((open) => !open)}>{t('過去')} ▾</button>}
