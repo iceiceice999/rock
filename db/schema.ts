@@ -4380,3 +4380,24 @@ export const noahSupports = sqliteTable('noah_supports', {
   index('noah_supports_family').on(t.familyKey, t.state),
   index('noah_supports_owner').on(t.ownerId, t.createdAt),
 ]);
+
+// 予測の賞（作業票 287）。DDL は drizzle/0087_noah_forecast_prizes.sql。
+export const noahForecastPrizes = sqliteTable('noah_forecast_prizes', {
+  month: text('month').notNull(),
+  ownerScope: text('owner_scope').notNull(),
+  rank: integer('rank').notNull(),
+  gainMilli: integer('gain_milli').notNull(),
+  neurons: integer('neurons').notNull(),
+  eggTickets: integer('egg_tickets').notNull(),
+  valueMinor: integer('value_minor').notNull(),
+  createdAt: integer('created_at').notNull(),
+  grantedAt: integer('granted_at'),
+}, (t) => [primaryKey({ columns: [t.month, t.ownerScope] }), uniqueIndex('noah_forecast_prizes_month_rank').on(t.month, t.rank)]);
+
+export const noahEggTicketGrants = sqliteTable('noah_egg_ticket_grants', {
+  ownerId: text('owner_id').notNull(),
+  ref: text('ref').notNull(),
+  tickets: integer('tickets').notNull(),
+  nonce: text('nonce').notNull(),
+  grantedAt: integer('granted_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.ownerId, t.ref] })]);

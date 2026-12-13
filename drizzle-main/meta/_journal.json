@@ -470,6 +470,13 @@
       "when": 4102444800059,
       "tag": "0086_noah_supports",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 4102444800060,
+      "tag": "0087_noah_forecast_prizes",
+      "breakpoints": true
     }
   ]
 }
