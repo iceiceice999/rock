@@ -12,6 +12,8 @@ import type { SkyToolPackage } from './sky-tool-package.ts';
 import { includedSkyPackage } from './sky-package-entitlement.ts';
 import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-connection.ts';
 import { noahAkiraPurchaseHook, type NoahAkiraPurchaseHook } from './noah-akira-purchase.ts';
+import { parseAkiraRules, type AkiraRules } from './noah-akira-config.ts';
+import { akiraCommissionMinor } from './noah-akira.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Runtime = Record<string, unknown>;
@@ -67,6 +69,8 @@ export function skyCommerce(
   connection?: ReturnType<typeof skyPurchaseConnection>,
   // アキラ決済の帳簿（task 212）。テスト台帳の確定と返金を書く。無ければ、今までどおり。
   ledger?: NoahAkiraPurchaseHook | null,
+  // アキラ決済の決まり（NOAH_AKIRA_RULES）。テスト台帳の注文の会社の取り分を、帳簿と同じ率で作る（作業票 220 の手順 3）。
+  akiraRules: AkiraRules = parseAkiraRules(undefined),
 ) {
   const store = skyCommerceStore(db);
   const local = 'provider' in config;
@@ -297,7 +301,7 @@ export function skyCommerce(
         const now = Date.now();
         order = await store.reserveOrder({ id: crypto.randomUUID(), buyerUserId: userId, sellerUserId: item.userId, mode,
           packageKey, manifestSha256: item.manifestSha256, name: item.definition.name, amountMinor: offer.amountMinor,
-          commissionMinor: marketplaceCommissionMinor(offer.amountMinor), currency: offer.currency,
+          commissionMinor: local ? akiraCommissionMinor(offer.amountMinor, akiraRules) : marketplaceCommissionMinor(offer.amountMinor), currency: offer.currency,
           refundedMinor: 0,
           accountId: seller.accountId, offerRevision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy,
           status: 'pending', createdAt: now, updatedAt: now });
@@ -451,6 +455,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
         : undefined,
       connection,
       await noahAkiraPurchaseHook(runtime, db),
+      parseAkiraRules(runtime.NOAH_AKIRA_RULES),
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();

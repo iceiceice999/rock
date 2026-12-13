@@ -1,5 +1,7 @@
 ## 2026-12-13
 
+- アキラ決済の、利用者が作った Agent の使用（`agent_usage`）と買い切り（`purchase`）の会社の取り分を 10% から 0% にした（2026-12-11 の本人の決定「ゼロでいい。こっちは」。`AKIRA_DECIDED.takeBps` = 0、決済の実費は受け取る側。作業票 220 の範囲 A）。テスト台帳の注文の取り分も同じ率（`lib/sky-commerce.ts`）。Sky の Stripe の道は 10% のまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
+- 応援を足した（作業票 284）: 額は自由（1 円〜100,000 円・後払いの月の上限の中）、行き先は作った人、会社の取り分 0（決済の実費は受け取る側）、後払いの明細に載せて寄港日にまとめて請求、お礼はニューロン（1 人 1 日 10,000 まで）。表 `noah_supports`（migration 0086）・`lib/noah-support*.ts`・入口 `support.create`/`support.cancel`/`support.summary`（`/api/noah/akira`）・詳細の「応援する」（`components/noah-support-line.tsx`）。設定 `NOAH_SUPPORT` は閉じたまま。[PR #347](https://github.com/iceiceice999/rock/pull/347)
 - 名義を売った時の 16% のうち、遺伝子の作者の分を帳簿につないだ（作業票 290）: 親と子を結ぶ表 `noah_agent_parents`（migration 0085。足すだけ）、祖先の作者を代ごとに引く `lib/noah-lineage-creators.ts`（5 代まで・1 代 1 回の問い合わせ・輪で止まる・作者の無い親の分はタンク）、手数料の入金の取引の中で会社の口から作者の口へ渡す（`markPaid`）。今ある記録（登録した組み合わせ）から行を作る道具 `scripts/noah-agent-parents-backfill.mjs`（確かめと SQL を作るだけ。当てていない）。本番の流れで親子を書く所は、まだ無い（PR 本文の「本人が決める事」）。設定・本番 D1 は触っていない（PR #346）。
 - 作業票 290（祖先の作者を引く関数と、足りない記録。作業票 278 で帳簿につなげなかった「遺伝子の作者の分」の土台）を足した。文書だけ（main へ直接ではなく PR）。
 - こどもの Ark と年輪を足した: 親（eSIM の人）が、呼び名と生まれた年月だけで、こどもを 6 人まで登録する。年輪は月に 1 つ、18 歳の誕生月まで。設定 `NOAH_ARK_CHILDREN` が開いている時だけ、こども 1 人を定期便の等分の 1 人として数え、その分を親の受け取りに足す（閉じている時の締めは今と同じ）。表 2 つ（migration 0084 `noah_ark_children`・`noah_ark_rings`）・入口 `/api/noah/ark`・定期便の画面の「Ark」の箱・専門家への質問 Q57〜Q59（作業票 286、[PR #344](https://github.com/iceiceice999/rock/pull/344)。設定は閉じたまま。本番の D1 には当てていない）。

@@ -129,14 +129,15 @@ void test('P3: a 300 yen purchase writes one line, one instant statement, one te
   assert.equal(f.count('noah_akira_collections', "rail='akira_test' AND fee_minor=11"), 1);
   assert.equal(f.count('noah_akira_entries', "kind='statement_paid' AND state='posted'"), 1);
   const b = f.balances();
-  assert.equal(b['person:seller'], 270);
-  assert.equal(b.company, 19);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(b['person:seller'], 289);
+  assert.equal(b.company, 0);
   assert.equal(b['psp:akira_test'], -289);
   assert.equal(Object.values(b).reduce((sum, value) => sum + value, 0), 0);
   const take = f.sqlite.prepare("SELECT SUM(amount_minor) AS n FROM noah_akira_moves WHERE kind='market_take'").get().n;
   const order = f.sqlite.prepare('SELECT commission_minor FROM sky_commerce_orders WHERE id=?').get(orderId);
-  assert.equal(order.commission_minor, 30);
-  assert.equal(take, 30);
+  assert.equal(order.commission_minor, 0);
+  assert.equal(take ?? 0, 0);
   const line = f.sqlite.prepare('SELECT agent_ref FROM noah_akira_lines').get();
   assert.equal(line.agent_ref, akiraAgentRef(f.saved.packageKey));
   assert.ok(!line.agent_ref.includes('@'), '名義の単位は、版を含まない tool_id（判断 1）');
@@ -176,8 +177,9 @@ void test('refund returns every share and the company keeps the processor fee', 
   const refunded = await f.call('refund', { orderId }, { user: 'seller' });
   assert.equal(refunded.data.purchase.status, 'refunded');
   const b = f.balances();
-  assert.equal(b['person:seller'], 0);
-  assert.equal(b.company, -11);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(b['person:seller'], -11);
+  assert.equal(b.company, 0);
   assert.equal(b['person:buyer'], 0);
   assert.equal(b['psp:akira_test'], 11);
   assert.equal(Object.values(b).reduce((sum, value) => sum + value, 0), 0);
@@ -195,13 +197,14 @@ void test('receipts show each side its own split and hide the buyer from the sel
   await f.call('reconcile', { orderId });
   const purchases = await f.call('purchases', {}, { method: 'GET' });
   const payer = Object.fromEntries(purchases.data.purchases[0].receipt.map(row => [row.key, row.amountMinor]));
-  assert.equal(payer.toCreator, 270);
-  assert.equal(payer.toCompany, 30);
+  // 2026-12-11 の本人の決定（利用者が作った Agent の買い切りの会社の取り分 0%・決済の実費は受け取る側）で、作業票 220 の手順 6 の表の数に直した。
+  assert.equal(payer.toCreator, 289);
+  assert.equal(payer.toCompany, 0);
   assert.equal(payer.toPsp, 11);
   const seller = await f.call('seller', {}, { method: 'GET', user: 'seller' });
   const sale = seller.data.sales[0];
   const creator = Object.fromEntries(sale.receipt.map(row => [row.key, row.amountMinor]));
-  assert.deepEqual(creator, { sold: 300, company: 30, pspShare: 0, receive: 270 });
+  assert.deepEqual(creator, { sold: 300, company: 0, pspShare: 11, receive: 289 });
   assert.equal(JSON.stringify(sale).includes('buyer'), false);
 });
 
@@ -246,7 +249,7 @@ void test('a failing ledger does not stop the purchase and catches up on the nex
   assert.equal(used.data.result.content[0].text, 'ok');
   await f.call('reconcile', { orderId });
   assert.equal((await f.store().audit()).J16, 0);
-  assert.equal(f.balances()['person:seller'], 270);
+  assert.equal(f.balances()['person:seller'], 289); // 作業票 220 の表（会社の取り分 0・実費は受け取る側）
 });
 
 void test('the Stripe path never calls the ledger', async (t) => {
