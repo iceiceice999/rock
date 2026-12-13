@@ -312,3 +312,33 @@ void test('the operator entrance: closed or not a reviewer is 404; reviewers rea
   const noTable = createEveBuildRecordApi({ open: true, db: bare.db, now: bare.time, reviewers: ['reviewer'], authenticate: async () => 'reviewer' });
   assert.equal((await (await noTable(new Request(url))).json()).state, 'preparing');
 });
+
+void test('screen: every sentence has the five other languages, nothing renders while closed, and controls are 44px', async () => {
+  const { NOAH_EVE_BUILD_RECORD_MESSAGES } = await import('../lib/noah-i18n-eve-build-record.ts');
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const panel = read('../components/eve-build-record-panel.tsx');
+  const used = [
+    ...[...panel.matchAll(/text=\{'([^']+)'\}/g)].map(m => m[1]),
+    ...[...panel.matchAll(/\bt\('([^']+)'/g)].map(m => m[1]),
+    ...[...panel.matchAll(/^\s+[a-z_]+: '([^']+)',?$/gm)].map(m => m[1]),
+    ...[...panel.matchAll(/[a-z_]+: '([^']+)'/g)].map(m => m[1]).filter(text => /[ぁ-んァ-ヶ一-龠]/.test(text)),
+  ];
+  assert.ok(used.length >= 25);
+  for (const text of new Set(used)) {
+    const row = NOAH_EVE_BUILD_RECORD_MESSAGES[text];
+    assert.ok(row, `訳がありません: ${text}`);
+    assert.equal(row.length, 5);
+    for (const value of row) assert.ok(value.trim(), text);
+  }
+  // 閉じている時は、表を読まずに null。画面は null の時に何も置かない。
+  const server = read('../lib/eve-build-record-server.ts');
+  assert.match(server, /values\.EVE_BUILD_RECORD === 'on'/);
+  assert.match(server, /eveBuildRecordPanelData\(requestHeaders: Headers\)[^\n]*\n  if \(!eveBuildRecordOpen\(\)\) return null;/);
+  assert.match(server, /return eveBuildRecordOpen\(\) \? \{ db, waitUntil, now: Date\.now \} : undefined;/);
+  const page = read('../app/noah/review/stats/internal/page.tsx');
+  assert.ok(page.includes("{buildRecord ? <EveBuildRecordPanel ownerScope={buildRecord.ownerScope} initial={buildRecord.initial} /> : null}"));
+  // 押す所と入れる所は 44px 以上。
+  assert.match(read('../components/eve-build-record-panel.module.css'), /\.form select, \.form input, \.form button \{ min-height:44px;/);
+  // 利用者の画面（自分用 Agent の部品）は変えない。
+  assert.doesNotMatch(read('../components/noah-personal-agents.tsx'), /build-record/);
+});

@@ -2,7 +2,9 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { noahReviewerAccess } from './noah-reviewer';
 import { eveStepShadowHook } from './eve-step-shadow-server';
-import { eveBuildFirstResultHook, type EveBuildRecorder } from './eve-build-record';
+import { eveBuildFirstResultHook, eveBuildWeeks, type EveBuildRecorder } from './eve-build-record';
+import { eveBuildRecordRead, type EveBuildRecordView } from './eve-build-record-api';
+import { ownerScopeFor } from './owner-intent';
 import type { WorkJob } from './workflow';
 
 /**
@@ -39,4 +41,19 @@ export function eveBuildRecordApiDependencies() {
     now: Date.now,
     ...noahReviewerAccess(requestUser, values.NOAH_REVIEWER_USER_IDS, values.NOAH_REVIEWER_OWNER_SCOPES),
   };
+}
+
+/**
+ * 運営の画面（/noah/review/stats/internal）に置く表の中身。EVE_BUILD_RECORD が閉か、審査者でなければ null（何も読まない。画面に何も出さない）。
+ */
+export async function eveBuildRecordPanelData(requestHeaders: Headers): Promise<{ ownerScope: string; initial: EveBuildRecordView } | null> {
+  if (!eveBuildRecordOpen()) return null;
+  const deps = eveBuildRecordApiDependencies();
+  const owner = await deps.authenticate(new Request('https://avoado.si/noah/review/stats/internal', { headers: requestHeaders }));
+  if (!deps.reviewers.includes(owner)) return null;
+  const now = deps.now(), read = await eveBuildRecordRead(deps.db, now);
+  const initial: EveBuildRecordView = read === 'missing'
+    ? { schema: 'eve-build-record/1', state: 'preparing' }
+    : { schema: 'eve-build-record/1', state: 'ready', now, weeks: eveBuildWeeks(read.events, read.works, now) };
+  return { ownerScope: await ownerScopeFor(owner), initial };
 }
