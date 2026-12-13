@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NOAH_STANDING_LIMITS, parseStandingResult, standingContext, standingIso, standingLocal, standingNextDue,
-  standingPushAfter, standingQuiet, standingNextUtcMidnight, standingMemoryPath, standingTimeZone,
+  standingPushAfter, standingQuiet, standingNextUtcMidnight, standingMemoryPath, standingTimeZone, standingFitReport,
 } from '../lib/noah-standing-contract.ts';
 
 const H = 3_600_000, D = 86_400_000;
@@ -215,4 +215,14 @@ void test('決まりの数は 1 か所にある', () => {
   assert.equal(NOAH_STANDING_LIMITS.agentsPerOwner, 5);
   assert.equal(NOAH_STANDING_LIMITS.quietFromMinute, 1320);
   assert.ok(Object.isFrozen(NOAH_STANDING_LIMITS));
+});
+
+void test('standingFitReport: 知らせの中身は、暗号にした後で content_cipher の上限に入る大きさまで切る', () => {
+  assert.equal(standingFitReport('題', '短い本文'), '短い本文');
+  for (const body of ['あ'.repeat(50_000), '\n'.repeat(50_000), '"'.repeat(50_000), '😀'.repeat(20_000)]) {
+    const fitted = standingFitReport('題'.repeat(60), body);
+    assert.ok(body.startsWith(fitted));
+    assert.ok(new TextEncoder().encode(JSON.stringify({ title: '題'.repeat(60), body: fitted })).length <= NOAH_STANDING_LIMITS.reportJsonBytes);
+    assert.ok(fitted.length > 1000);
+  }
 });

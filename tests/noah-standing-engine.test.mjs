@@ -586,3 +586,18 @@ void test('29. ログと通知に、本人の文（依頼・記憶・知らせ�
   assert.ok(f.logs.every((line) => !JSON.stringify(line).includes(OWNER)), 'ログに本人の id を出さない');
   void CONN;
 });
+
+void test('とても長い返事でも、成果を書ける（知らせの中身を暗号の上限に入る大きさで切る）', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust();
+  await f.message();
+  await f.engine.tick();
+  f.finish('長'.repeat(40_000) + '\n@@noah\ntitle: 長い知らせ');
+  await f.engine.tick();
+  assert.equal(f.agentRow().running_run_id, null);
+  const report = reports(f)[0];
+  assert.ok(report.content_cipher.length <= 32768);
+  const shown = (await f.opened()).find((m) => m.kind === 'report');
+  assert.equal(shown.title, '長い知らせ');
+  assert.ok(shown.body.length > 1000 && '長'.repeat(40_000).startsWith(shown.body));
+});

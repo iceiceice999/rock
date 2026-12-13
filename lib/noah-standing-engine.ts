@@ -12,7 +12,7 @@ import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { personalStandingPrompt, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import {
   NOAH_STANDING_LABEL, NOAH_STANDING_LIMITS as L, NOAH_STANDING_SOURCES, parseStandingResult, standingAnswerAad, standingContext,
-  standingEventAad, standingHead, standingLocalDayStart, standingMemoryAad, standingMessageAad, standingNextDue, standingNextUtcMidnight,
+  standingEventAad, standingFitReport, standingHead, standingLocalDayStart, standingMemoryAad, standingMessageAad, standingNextDue, standingNextUtcMidnight,
   standingPushAfter, standingTimerAad, standingUtcDay, type NoahStandingSource,
 } from './noah-standing-contract.ts';
 import type { NoahStandingStore, StandingAgentRow, StandingMessageRow, StandingNewMessage } from './noah-standing-store.ts';
@@ -293,11 +293,11 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       };
     }
     if (parsed.say && parsed.body) {
-      const reportId = uuid(), sha = await sha256(parsed.body);
+      const reportId = uuid(), reportBody = standingFitReport(title, parsed.body), sha = await sha256(reportBody);
       const dropped = (await store.lastReportSha(owner, id)) === sha;
       report = {
         id: reportId, ownerId: owner, agentId: id, runId, dedupeKey: `${runId}:report`, kind: 'report', code: null,
-        contentCipher: await cipher.seal(owner, standingMessageAad(id, reportId), { title, body: parsed.body }), bodySha256: sha, askExpiresAt: null,
+        contentCipher: await cipher.seal(owner, standingMessageAad(id, reportId), { title, body: reportBody }), bodySha256: sha, askExpiresAt: null,
         state: dropped ? 'dropped' : 'new', push: dropped ? 'none' : 'pending', pushAfter: dropped ? 0 : pushAfter, createdAt: now,
       };
       if (!dropped) {

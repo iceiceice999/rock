@@ -49,6 +49,8 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   progressInInput: 3,
   notesInInput: 3,
   lastResultChars: 800,
+  /** 知らせ（report）の中身の JSON の大きさ。暗号にした後で content_cipher の上限（32,768 文字）に入る大きさ。 */
+  reportJsonBytes: 24_000,
   messagesInList: 30,
   pumpMinMs: 20_000,
   promptMarginBytes: 200,
@@ -173,6 +175,19 @@ export function standingNextDue(dueAt: number, now: number, everyMs: number): nu
 export const standingUtcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /** 次の UTC 0 時。 */
 export const standingNextUtcMidnight = (ms: number) => Math.floor(ms / DAY) * DAY + DAY;
+
+/** 知らせ（report）の本文を、{ title, body } の JSON が reportJsonBytes 以下になるよう、後ろを切る。 */
+export function standingFitReport(title: string, body: string): string {
+  const fits = (value: string) => bytes(JSON.stringify({ title, body: value })) <= NOAH_STANDING_LIMITS.reportJsonBytes;
+  if (fits(body)) return body;
+  const chars = Array.from(body);
+  let lo = 0, hi = chars.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (fits(chars.slice(0, mid).join(''))) lo = mid; else hi = mid - 1;
+  }
+  return chars.slice(0, lo).join('');
+}
 
 // ---------------- 4.2 入力の組み立て ----------------
 export type StandingContextInput = {
