@@ -34,7 +34,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
       price,
       timeoutSeconds: 55,
       handler: async () => {
-        const result = await runDoctor({ dir, platform: folderOptions.platform ?? process.platform, ...(options.ollama ?? {}), ...(options.doctor ?? {}) });
+        const result = await runDoctor({ dir, platform: folderOptions.platform ?? process.platform, ...options.ollama, ...options.doctor });
         return { status: 'checked', writes: 'none', message: doctorText(result), ...result };
       },
     })

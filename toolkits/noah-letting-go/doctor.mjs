@@ -24,7 +24,7 @@ function withTimeout(promise, ms) {
 }
 
 /**
- * @returns {{ rows: {name: string, ok: boolean|null, detail: string}[], model: object }}
+ * @returns {Promise<{ rows: {name: string, ok: boolean|null, detail: string}[], model: object }>}
  */
 export async function runDoctor({
   platform = process.platform,
