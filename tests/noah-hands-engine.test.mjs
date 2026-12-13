@@ -240,17 +240,18 @@ void test('別の本人の委任状は、門で使われない', async (t) => {
 // ---------------- 守りの確かめを受けた直し（作業票 293 の直し 1） ----------------
 
 void test('直し 1.1: 1 つ目の手が動いている間に委任状を止める・ブレーキを掛けると、2 つ目と 3 つ目は動かない', async (t) => {
-  let f;
+  const box = {};
   const reads = [];
-  const revoking = async () => { reads.push(1); if (reads.length === 1) await f.handsStore.revoke(OWNER, AGENT, f.time()); return { state: 'sent', summary: 'ok' }; };
-  f = handsFixture(t, { executors: { 'earn.sources.read': revoking } });
+  const revoking = async () => { reads.push(1); if (reads.length === 1) await box.f.handsStore.revoke(OWNER, AGENT, box.f.time()); return { state: 'sent', summary: 'ok' }; };
+  const f = handsFixture(t, { executors: { 'earn.sources.read': revoking } });
+  box.f = f;
   await f.entrust(); await f.agree();
   await f.round(reply(READ, READ, READ));
   assert.equal(reads.length, 1);
   assert.deepEqual(f.rows('noah_hand_calls', 'seq > 0 ORDER BY seq').map((r) => [r.state, r.reason]), [['skipped', 'revoked'], ['skipped', 'revoked']]);
-  let g;
   const braking = [];
-  g = handsFixture(t, { executors: { 'earn.sources.read': async () => { braking.push(1); if (braking.length === 1) await g.handsStore.setBrake({ id: g.uuid(), scope: 'all', reason: '運営', setBy: 'operator', now: g.time() }); return { state: 'sent', summary: 'ok' }; } } });
+  const g = handsFixture(t, { executors: { 'earn.sources.read': async () => { braking.push(1); if (braking.length === 1) await box.g.handsStore.setBrake({ id: box.g.uuid(), scope: 'all', reason: '運営', setBy: 'operator', now: box.g.time() }); return { state: 'sent', summary: 'ok' }; } } });
+  box.g = g;
   await g.entrust(); await g.agree();
   await g.round(reply(READ, READ, READ));
   assert.equal(braking.length, 1);
