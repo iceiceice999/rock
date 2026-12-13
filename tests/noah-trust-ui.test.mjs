@@ -1,4 +1,4 @@
-// 任せ方の画面（作業票 293・docs/services/noah-trust.md の「画面」）。ブラウザなしの画面の台（tests/fixtures/noah/screen.mjs）で確かめる。
+// 任せ方の画面（作業票 298・docs/services/noah-trust.md の「画面」）。ブラウザなしの画面の台（tests/fixtures/noah/screen.mjs）で確かめる。
 // 確かめる事: 開いていない時は何も出ない。待ちの一覧と「許可する」「やめる」の body。8 行と 3 つの段。床より下は押せない。上限額の欄。6 つの言葉。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { NOAH_TRUST_MESSAGES } from '../lib/noah-i18n-trust.ts';
 const owner = await intent.ownerScopeFor('trust-ui');
 const NOW = Date.UTC(2026, 11, 14, 3);
 const RID = 'a1f0a4b2-1111-4222-8333-444455556666';
-const categories = (patch = {}) => NOAH_TRUST_CATEGORIES.map(r => ({ category: r.category, level: r.defaultLevel, defaultLevel: r.defaultLevel, floor: r.floor, trustNeedsCap: r.trustNeedsCap, capMinor: null, revision: 0, ...(patch[r.category] ?? {}) }));
+const categories = (patch = {}) => NOAH_TRUST_CATEGORIES.map(r => ({ category: r.category, level: r.defaultLevel, defaultLevel: r.defaultLevel, floor: r.floor, trustNeedsCap: r.trustNeedsCap, capMinor: null, revision: 0, ...patch[r.category] }));
 const waiting = [{ id: RID, category: 'identity', kind: 'ask', state: 'waiting', source: 'reward-scout', target: 'lancers.jp', items: ['identityDocument', 'name'], amountMinor: null, currency: null, createdAt: NOW - 60_000, expiresAt: NOW + 3_600_000, decidedAt: null, decidedVia: null, usedAt: null, revision: 1 }];
 const view = (patch = {}) => ({ open: true, ownerScope: owner, categories: categories(), waiting: [], recent: [], ...patch });
 const posts = calls => calls.filter(call => call.method === 'POST');
@@ -69,7 +69,8 @@ void test('8 行と 3 つの段。床より下の段は押せず、理由が 1 �
   }
   for (const category of ['personal', 'signup', 'send', 'publish', 'work', 'money_out'])
     assert.equal(button(page, '任せる', rowOf(page, category)).props.disabled, false, category);
-  assert.equal(button(page, 'たずねる', rowOf(page, 'identity')).props['aria-pressed'], true);
+  assert.equal(button(page, '知らせる', rowOf(page, 'identity')).props['aria-pressed'], true, '既定は知らせる（K7）');
+  assert.equal(button(page, 'たずねる', rowOf(page, 'money_out')).props['aria-pressed'], true, '支払いだけは既定でたずねる');
   await page.press(button(page, 'たずねる', rowOf(page, 'send')));
   await page.tick(0);
   assert.deepEqual(posts(ui.calls)[0].body, { action: 'set', category: 'send', level: 'ask', revision: 0 });
@@ -109,4 +110,8 @@ void test('6 つの言葉: 画面の文は全部、5 つの訳がある', async 
   assert.match(page.text(), /How much to leave to agents/);
   assert.match(page.text(), /1 waiting for your OK/);
   assert.doesNotMatch(page.text(), /たずねる|知らせる|任せる|許可する/);
+  assert.match(page.text(), /Ask firstTell meJust do it/, '段の名前は、この辞書の訳（任せるを Allow にしない）');
+  const ar = screen({ now: NOW, locale: 'ar', fetch: () => ({ body: view() }) }).mount('components/noah-trust-settings.tsx');
+  await ar.tick(0);
+  assert.doesNotMatch(ar.text(), /السماح/);
 });

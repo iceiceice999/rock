@@ -1,4 +1,4 @@
-// 任せ方の決め方の式（作業票 293・docs/services/noah-trust.md の「決め方」）。通信しない式だけを、全部の組み合わせで確かめる。
+// 任せ方の決め方の式（作業票 298・docs/services/noah-trust.md の「決め方」）。通信しない式だけを、全部の組み合わせで確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -11,12 +11,12 @@ void test('種類の表は設計書 6.1 のとおり（符号・名前・既定�
   assert.deepEqual(NOAH_TRUST_CATEGORY_CODES, ['money_out', 'payout_account', 'identity', 'personal', 'signup', 'send', 'publish', 'work']);
   assert.deepEqual(NOAH_TRUST_CATEGORIES.map(r => [r.category, r.label, r.example, r.defaultLevel, r.floor, r.trustNeedsCap]), [
     ['money_out', 'お金を払う・送る', '購入・広告費・送金', 'ask', 'tell', true],
-    ['payout_account', '受け取り口座を出す・変える', '報酬の受け取り口座の登録', 'ask', 'tell', false],
-    ['identity', '身分証・本人確認の書類を出す', '身分証の画像の提出', 'ask', 'tell', false],
-    ['personal', '名前・住所・電話・メールを出す', '会員登録の欄', 'tell', null, false],
-    ['signup', '新しいサービスに登録する・規約に同意する', '仕事のサイトへの登録', 'ask', null, false],
-    ['send', '応募・返信・納品を送る', '案件への応募', 'tell', null, false],
-    ['publish', '人に見える所へ出す', '記事・投稿・出品', 'ask', null, false],
+    ['payout_account', '受け取り口座を出す・変える', '報酬の受け取り口座の登録', 'tell', 'tell', false],
+    ['identity', '身分証・本人確認の書類を出す', '身分証の画像の提出', 'tell', 'tell', false],
+    ['personal', '名前・住所・電話・メールを出す', '会員登録の欄', 'trust', null, false],
+    ['signup', '新しいサービスに登録する・規約に同意する', '仕事のサイトへの登録', 'tell', null, false],
+    ['send', '応募・返信・納品を送る', '案件への応募', 'trust', null, false],
+    ['publish', '人に見える所へ出す', '記事・投稿・出品', 'tell', null, false],
     ['work', '下ごしらえ', '調べる・下書き・加工', 'trust', null, false],
   ]);
   assert.equal(NOAH_TRUST_WAIT_MS, 24 * 3_600_000);
@@ -65,14 +65,16 @@ void test('決め方: 手で書いた代表の答え', () => {
   assert.equal(noahTrustDecide({ category: 'work', delegation: 'confirm' }), 'ask');
   assert.equal(noahTrustDecide({ category: 'work', delegation: 'allow' }), 'trust');
   assert.equal(noahTrustDecide({ category: 'identity', level: 'trust' }), 'tell', '保存されていなくても床が効く');
-  assert.equal(noahTrustDecide({ category: 'payout_account' }), 'ask');
+  assert.equal(noahTrustDecide({ category: 'payout_account' }), 'tell');
+  assert.equal(noahTrustDecide({ category: 'money_out' }), 'ask', '支払いだけは既定でたずねる');
+  assert.deepEqual(NOAH_TRUST_CATEGORIES.filter(r => noahTrustDecide({ category: r.category }) === 'ask').map(r => r.category), ['money_out'], '既定は待たずに進める段（K7）');
   assert.equal(noahTrustDecide({ category: 'money_out', level: 'trust', capMinor: 5000, amountMinor: 5000 }), 'tell', '上限の中でも知らせは届く');
   assert.equal(noahTrustDecide({ category: 'money_out', level: 'trust', capMinor: 5000, amountMinor: 5001 }), 'ask');
   assert.equal(noahTrustDecide({ category: 'money_out', level: 'trust', capMinor: 5000 }), 'ask', '額が分からない時はたずねる');
   assert.equal(noahTrustDecide({ category: 'money_out', level: 'trust', capMinor: null, amountMinor: 1 }), 'ask', '上限の無い任せるは無い物と同じ');
   assert.equal(noahTrustDecide({ category: 'money_out', level: 'tell', capMinor: null, amountMinor: 99999 }), 'tell');
   assert.equal(noahTrustDecide({ category: 'signup', level: 'trust' }), 'trust');
-  assert.equal(noahTrustDecide({ category: 'publish', level: 'bogus' }), 'ask', '知らない段は既定');
+  assert.equal(noahTrustDecide({ category: 'publish', level: 'bogus' }), 'tell', '知らない段は既定');
 });
 
 void test('保存してよい段: 床より低い段はだめ。money_out の任せるは上限額がある時だけ', () => {

@@ -1,7 +1,9 @@
 /**
- * 任せ方（作業票 293・設計書 docs/noah/memo-20261214-design.md の 6 章・サービス定義 docs/services/noah-trust.md）。通信しない決まりだけ。
+ * 任せ方（作業票 298・設計書 docs/noah/memo-20261214-design.md の 6 章・サービス定義 docs/services/noah-trust.md）。通信しない決まりだけ。
  * Agent が本人の代わりに何かをする時、その「種類」ごとに、本人が段（たずねる・知らせる・任せる）を決める。
  * noahTrustDecide は、本人の段・種類の床・接続ごとの任せる範囲・上限額のうち、いちばん厳しい段を返す。
+ * 任せ方は、門（Dove の設計書 docs/noah/dove-and-registration-20261214.md の 6.2）が委任状（同 6.3）を見た後に読む本人の好み。
+ * 委任状の無い動きを通す力は持たない（設計書 2 章 K6）。
  * 表にも知らせにも、値そのもの（名前・口座番号・書類）は入れない。ここの確かめ（noahTrustTarget・noahTrustItems）がその門。
  */
 import { NOAH_PROFILE_FIELDS, type DelegationMode } from './noah-profile-contract.ts';
@@ -29,20 +31,23 @@ export type NoahTrustCategoryRule = {
   trustNeedsCap: boolean;
 };
 
-/** 種類の表（設計書 6.1。既定と床は候補。変えるのは本人）。 */
+/**
+ * 種類の表（設計書 6.1。既定と床は候補。変えるのは本人）。既定は 11-18 の決定（「完全自動化する」。送信は自動を初期値）に合わせ、
+ * 待たずに進める段に寄せてある（設計書 2 章 K7）。たずねるのは、本人がその種類を「たずねる」にした時と、支払いだけ。
+ */
 export const NOAH_TRUST_CATEGORIES: readonly NoahTrustCategoryRule[] = [
   { category: 'money_out', label: 'お金を払う・送る', example: '購入・広告費・送金', defaultLevel: 'ask', floor: 'tell', trustNeedsCap: true },
-  { category: 'payout_account', label: '受け取り口座を出す・変える', example: '報酬の受け取り口座の登録', defaultLevel: 'ask', floor: 'tell', trustNeedsCap: false },
-  { category: 'identity', label: '身分証・本人確認の書類を出す', example: '身分証の画像の提出', defaultLevel: 'ask', floor: 'tell', trustNeedsCap: false },
-  { category: 'personal', label: '名前・住所・電話・メールを出す', example: '会員登録の欄', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
-  { category: 'signup', label: '新しいサービスに登録する・規約に同意する', example: '仕事のサイトへの登録', defaultLevel: 'ask', floor: null, trustNeedsCap: false },
-  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
-  { category: 'publish', label: '人に見える所へ出す', example: '記事・投稿・出品', defaultLevel: 'ask', floor: null, trustNeedsCap: false },
+  { category: 'payout_account', label: '受け取り口座を出す・変える', example: '報酬の受け取り口座の登録', defaultLevel: 'tell', floor: 'tell', trustNeedsCap: false },
+  { category: 'identity', label: '身分証・本人確認の書類を出す', example: '身分証の画像の提出', defaultLevel: 'tell', floor: 'tell', trustNeedsCap: false },
+  { category: 'personal', label: '名前・住所・電話・メールを出す', example: '会員登録の欄', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
+  { category: 'signup', label: '新しいサービスに登録する・規約に同意する', example: '仕事のサイトへの登録', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
+  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
+  { category: 'publish', label: '人に見える所へ出す', example: '記事・投稿・出品', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
   { category: 'work', label: '下ごしらえ', example: '調べる・下書き・加工', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
 ];
 
 /** 段の順と名前（日本語が元）。 */
-export const NOAH_TRUST_LEVEL_LABELS: Record<NoahTrustLevel, string> = { ask: 'たずねる', tell: '知らせる', trust: '任せる' };
+export const NOAH_TRUST_LEVEL_LABELS = { ask: 'たずねる', tell: '知らせる', trust: '任せる' } as const satisfies Record<NoahTrustLevel, string>;
 
 /** 待ちの期限（候補。設計書 6.3）。許可も、この期限の後には使えない。 */
 export const NOAH_TRUST_WAIT_MS = 24 * 60 * 60 * 1000;

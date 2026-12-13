@@ -1,4 +1,4 @@
-/* 任せ方（作業票 293）。新しい色・字・影は足さず、Noah の面・線・薄い字の変数と、
+/* 任せ方（作業票 298）。新しい色・字・影は足さず、Noah の面・線・薄い字の変数と、
    noah-standing.module.css の形（角 12〜20px・押す所 44px 以上）だけを使う。 */
 .panel{margin:24px 0;padding:20px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:20px;background:var(--noah-theme-panel, #fff);min-width:0;overflow-wrap:anywhere;line-height:1.7}
 .panel h2,.panel h3{margin:0 0 8px;font-size:19px}
@@ -21,7 +21,7 @@
 .rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 0;min-width:0}
 .label{display:flex;flex-direction:column;min-width:0}
 .label span{font-size:14px;color:var(--noah-theme-muted, #706979)}
-.levels{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.levels{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .rows .reason,.cap{grid-column:1/-1}
 .cap{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 .cap .reason{flex:1 1 100%}

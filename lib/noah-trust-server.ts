@@ -1,5 +1,5 @@
 /**
- * 任せ方の組み立て（作業票 293・docs/services/noah-trust.md）。環境変数・D1・知らせ・接続ごとの任せる範囲をつなぐ。
+ * 任せ方の組み立て（作業票 298・docs/services/noah-trust.md）。環境変数・D1・知らせ・接続ごとの任せる範囲をつなぐ。
  * 開いているのは、NOAH_TRUST === 'on' で、D1 がある時だけ。それ以外は closedNoahTrust（D1 に触らない）。例外を外に出さない。
  * ほかの仕組み（報酬さがし・端末の許可など）は、サーバーの中から noahTrustService().request(owner, {...}) と .consume(owner, requestId) を呼ぶ。
  */

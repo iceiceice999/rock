@@ -4445,7 +4445,7 @@ export const noahCabinTrades = sqliteTable('noah_cabin_trades', {
   createdAt: integer('created_at').notNull(),
 }, (t) => [index('noah_cabin_trades_family').on(t.familyKey, t.createdAt)]);
 
-// 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 293）。DDL は drizzle/0090_noah_trust.sql。値そのものは入れない。
+// 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 298）。DDL は drizzle/0090_noah_trust.sql。値そのものは入れない。
 export const noahTrustSettings = sqliteTable('noah_trust_settings', {
   ownerId: text('owner_id').notNull(),
   category: text('category').notNull(),

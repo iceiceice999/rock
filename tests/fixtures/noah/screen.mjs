@@ -35,6 +35,7 @@ import * as workView from '../../../lib/noah-work-view.ts';
 import * as profileLinks from '../../../lib/noah-profile-links.ts';
 import * as profileContract from '../../../lib/noah-profile-contract.ts';
 import * as trustRules from '../../../lib/noah-trust.ts';
+import * as trustText from '../../../lib/noah-i18n-trust.ts';
 import * as profileAgentView from '../../../lib/noah-profile-agent-view.ts';
 import * as noahPublicationForm from '../../../lib/noah-publication-form.ts';
 import * as explanation from '../../../lib/noah-agent-explanation.ts';
@@ -269,8 +270,9 @@ export function screen(options = {}) {
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
-      // 任せ方の決まり（作業票 293）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-i18n-trust') return trustText;
       if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
       if (id === '@/lib/noah-detail-plain') return load('lib/noah-detail-plain.ts');

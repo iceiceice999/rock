@@ -1,4 +1,5 @@
-// 任せ方の画面の文（作業票 293・docs/services/noah-trust.md の「画面」）。日本語が元。英語・中国語・韓国語・スペイン語・アラビア語の順。
+// 任せ方の画面の文（作業票 298・docs/services/noah-trust.md の「画面」）。日本語が元。英語・中国語・韓国語・スペイン語・アラビア語の順。
+import { NOAH_LOCALES } from './noah-i18n-core.ts';
 export const NOAH_TRUST_MESSAGES = {
   '任せ方': ['How much to leave to agents', '委托方式', '맡기는 방식', 'Cuánto delegar', 'مقدار التفويض'],
   'Agent があなたの代わりに何かをする時、種類ごとに、たずねるか・知らせるか・任せるかを決めます。': ['When an agent does something for you, choose for each kind whether it asks first, tells you, or just does it.', '当 Agent 代你做事时，按种类决定是先询问、事后告知，还是直接交给它。', 'Agent가 대신 무언가를 할 때, 종류마다 먼저 묻기·알리기·맡기기를 정합니다.', 'Cuando un agente hace algo por ti, elige para cada tipo si pregunta antes, te avisa o simplemente lo hace.', 'عندما يقوم وكيل بشيء نيابةً عنك، اختر لكل نوع: أن يسأل أولًا، أو يخبرك، أو ينفذه مباشرة.'],
@@ -44,5 +45,13 @@ export const NOAH_TRUST_MESSAGES = {
   '支払う額': ['Amount to pay', '支付金额', '지불 금액', 'Importe a pagar', 'المبلغ المدفوع'],
   '文': ['Text', '文字', '글', 'Texto', 'النص'],
   'ファイル': ['File', '文件', '파일', 'Archivo', 'الملف'],
-  '受取口座': ['Payout account', '收款账户', '받는 계좌', 'Cuenta de cobro', 'حساب الاستلام'],
 } as const;
+
+/**
+ * 段の名前（たずねる・知らせる・任せる）。「任せる」は、ほかの辞書（接続ごとの任せる範囲）で「Allow」と訳されていて、
+ * 「許可する」と並ぶと紛れるので、段の名前だけは、この辞書の訳を直接使う。
+ */
+export function noahTrustLevelText(source: 'たずねる' | '知らせる' | '任せる', locale: string): string {
+  const index = (NOAH_LOCALES as readonly string[]).indexOf(locale) - 1;
+  return index >= 0 ? NOAH_TRUST_MESSAGES[source][index] ?? source : source;
+}

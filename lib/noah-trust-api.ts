@@ -1,5 +1,5 @@
 /**
- * 任せ方の入口と、仕組みの側が呼ぶ関数（作業票 293・docs/services/noah-trust.md の「入口」）。
+ * 任せ方の入口と、仕組みの側が呼ぶ関数（作業票 298・docs/services/noah-trust.md の「入口」）。
  * 本人の確かめ・同じ Noah からの操作か・OWNER_SCOPE_HEADER・JSON だけ・Cache-Control・body の大きさは、/api/noah/standing と同じ形。
  * 開いていない時（open: false）は、GET が { open: false }、POST が 404。request は work に trust、ほかに ask（via: 'screen-only'）を返し、D1 に触らない。
  * 他人の行の id は 404（あるか無いかを教えない）。版（revision）が合わない時と、待ちでない物に答えた時は 409。

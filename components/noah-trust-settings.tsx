@@ -1,6 +1,6 @@
 'use client';
 /**
- * 任せ方（作業票 293・docs/services/noah-trust.md の「画面」）。操作の設定（app/noah/preferences/page.tsx）の中の節。
+ * 任せ方（作業票 298・docs/services/noah-trust.md の「画面」）。操作の設定（app/noah/preferences/page.tsx）の中の節。
  * 一番上に「許可を待っている事 n 件」と一覧（種類・送り先・項目の種類・額・「許可する」「やめる」）。その下に 8 つの種類の行と、3 つの段の切り替え。
  * 床より下の段は押せない（理由を 1 行で出す）。お金を払う・送るには、1 回の上限額の欄。
  * 開いていない時（GET が { open: false }）・読み込み中・読めない時は、HTML に何も足さない。変える操作は全部 POST（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。
@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_PROFILE_FIELDS } from '@/lib/noah-profile-contract';
 import { NOAH_TRUST_CAP_MAX, NOAH_TRUST_LEVELS, NOAH_TRUST_LEVEL_LABELS, noahTrustDisabledLevels, noahTrustRule, type NoahTrustCategory, type NoahTrustLevel } from '@/lib/noah-trust';
+import { noahTrustLevelText } from '@/lib/noah-i18n-trust';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-trust-settings.module.css';
 
@@ -116,10 +117,10 @@ export default function NoahTrustSettings() {
         const reason = Object.values(disabled)[0];
         return <li key={row.category} data-trust-category={row.category}>
           <div className={styles.label}><strong>{t(rule.label)}</strong><span>{t(rule.example)}</span></div>
-          <div className={styles.levels} role="group" aria-label={t(rule.label)}>
+          <fieldset className={styles.levels} aria-label={t(rule.label)}>
             {NOAH_TRUST_LEVELS.map(level => <button key={level} type="button" aria-pressed={row.level === level}
-              disabled={pending || !!disabled[level]} onClick={() => choose(row, level)}>{t(NOAH_TRUST_LEVEL_LABELS[level])}</button>)}
-          </div>
+              disabled={pending || !!disabled[level]} onClick={() => choose(row, level)}>{noahTrustLevelText(NOAH_TRUST_LEVEL_LABELS[level], locale)}</button>)}
+          </fieldset>
           {reason && <p className={styles.reason}>{t(reason)}</p>}
           {row.trustNeedsCap && <div className={styles.cap}>
             <p className={styles.reason}>{t('任せても、知らせは必ず届きます。上限額を超える時は、たずねます。')}</p>

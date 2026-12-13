@@ -1,4 +1,4 @@
--- Noah: 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 293。docs/services/noah-trust.md・設計書 docs/noah/memo-20261214-design.md の 6.3）。
+-- Noah: 任せ方（種類ごとに、たずねる・知らせる・任せる。作業票 298。docs/services/noah-trust.md・設計書 docs/noah/memo-20261214-design.md の 6.3）。
 -- 表を足すだけ。既存の表は変えない。何も入っていない DB に 2 回流しても、定義は変わらない。
 -- 値そのもの（名前・口座番号・書類）は入れない。target は送り先の名前（ドメインかサービス名）、items は項目の種類の名前だけ。
 -- 本番 D1 への適用は、AGENTS.md §6 の「足す migration」の手順で行う（この作業では当てない）。設定（NOAH_TRUST）は閉じたまま。

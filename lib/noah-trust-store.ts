@@ -1,5 +1,5 @@
 /**
- * 任せ方の保存（作業票 293・docs/services/noah-trust.md）。表は drizzle/0090_noah_trust.sql。
+ * 任せ方の保存（作業票 298・docs/services/noah-trust.md）。表は drizzle/0090_noah_trust.sql。
  * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は 503 setup-required を返す。例外を外に出さない。
  * 状態を変える書き込みは、全部「今の状態と版が合う時だけ」の 1 文。2 回目は変わらない（changes = 0）。
  */
