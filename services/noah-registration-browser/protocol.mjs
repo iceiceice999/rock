@@ -11,13 +11,32 @@ export const SEALED_HEADER = 'X-Noah-Sealed';
  * 本文を読む前の確かめ。Content-Length が在って上限以下、時刻が 30 秒の窓の中、署名の形が正しい事。
  * どれかがだめなら、読まずに断る。返すのは { limit } か { reject: [本文, status] }。
  */
-export function preflight(request, now = Date.now()) {
+export const HEAD_SIGNATURE_HEADER = 'X-Noah-Head-Signature';
+/** ヘッダーだけの署名の文字列。本文を読む前に確かめられる（時刻・長さ・封の印・method・path）。 */
+const headText = (time, length, sealed, method, path) => `noah-head/1\n${time}\n${length}\n${sealed ? 1 : 0}\n${method}\n${path}`;
+export async function headSignature(secret, time, length, sealed, method = 'POST', path = '/v1/session') {
+  return signature(secret, 'head', headText(time, length, sealed, method, path));
+}
+/**
+ * 本文を読む前の確かめ。Content-Length が在って上限以下、時刻が 30 秒の窓の中、署名の形が正しい事。
+ * 16MiB の上限を使う要求（X-Noah-Sealed: 1）は、ヘッダーだけの署名も、ここで確かめる（鍵を持たない人に、大きい本文を読ませない）。
+ * どれかがだめなら、読まずに断る。返すのは { limit, sealed } か { reject: [本文, status] }。
+ */
+export async function preflight(request, secret, now = Date.now()) {
   const sealed = request.headers.get(SEALED_HEADER) === '1';
   const limit = sealed ? SEALED_BODY_MAX : SMALL_BODY_MAX;
   const length = request.headers.get('content-length');
   if (!/^\d{1,9}$/.test(length ?? '') || Number(length) > limit) return { reject: [{ state: 'rejected', reason: 'size' }, 413] };
   const time = request.headers.get('X-Noah-Time'), sig = request.headers.get('X-Noah-Signature');
   if (!/^\d{13}$/.test(time ?? '') || Math.abs(now - Number(time)) > 30_000 || !/^[a-f0-9]{64}$/.test(sig ?? '')) return { reject: [{ error: 'unauthorized' }, 401] };
+  if (sealed) {
+    const head = request.headers.get(HEAD_SIGNATURE_HEADER);
+    if (!secret || secret.length < 32 || !/^[a-f0-9]{64}$/.test(head ?? '')) return { reject: [{ error: 'unauthorized' }, 401] };
+    const url = new URL(request.url);
+    const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('HMAC', key, Uint8Array.from(head.match(/../g), x => parseInt(x, 16)), enc.encode(`head\n${headText(time, length, true, request.method, url.pathname)}`));
+    if (!ok) return { reject: [{ error: 'unauthorized' }, 401] };
+  }
   return { limit, sealed };
 }
 export async function boundedText(request, maximum) {

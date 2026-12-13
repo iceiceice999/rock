@@ -35,7 +35,7 @@ const worker = {
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/v1/session') return json({ error: 'not_found' }, 404);
     try {
       // 読む前に、大きさ・時刻・署名の形を確かめる。16MiB を使えるのは X-Noah-Sealed: 1 の要求だけ。
-      const checked = preflight(request);
+      const checked = await preflight(request, env.NOAH_BROWSER_KEY);
       if (checked.reject) return json(...checked.reject);
       let raw;
       try { raw = await boundedText(request, checked.limit); } catch { return rejected('size', 413); }
@@ -69,14 +69,49 @@ export class BrowserBudget {
   }
 }
 
-/** ページのホストと、送信ボタンのフォームの送り先のホスト。ページの中で調べる。 */
-const hostsOf = (page, submit) => page.evaluate(selector => {
+/**
+ * ページのホストと、送信の送り先のホスト。ページの中で調べる。送信ボタンの formaction を先に見る。
+ * フォームは、ボタンの form（form 属性で別のフォームに結び付いた物も）。封の欄が、そのフォームと違う所にあれば sameForm は false。
+ * action が無い・# のフォームと、フォームの無いページ（JavaScript で送る形）は、ページのホストを送り先とする。
+ */
+export const hostsOf = (page, submit, sealSelectors = []) => page.evaluate(({ selector, seals }) => {
   const button = document.querySelector(selector);
-  const form = button instanceof HTMLElement ? button.closest('form') : null;
+  const form = button && 'form' in button ? button.form : null;
+  const target = (raw, base) => { if (raw === null || raw.trim() === '' || raw.trim().startsWith('#')) return location.hostname; try { return new URL(raw, base).hostname; } catch { return ''; } };
   let action = location.hostname;
-  try { if (form) action = new URL(form.action || location.href, location.href).hostname; } catch { action = ''; }
-  return { page: location.hostname, action };
-}, submit).catch(() => ({ page: '', action: '' }));
+  if (button instanceof HTMLElement && button.hasAttribute('formaction')) action = target(button.getAttribute('formaction'), location.href);
+  else if (form) action = target(form.getAttribute('action'), location.href);
+  const sameForm = seals.every(s => { const element = document.querySelector(s); return Boolean(element) && 'form' in element && element.form === form; });
+  return { page: location.hostname, action, sameForm };
+}, { selector: submit, seals: sealSelectors }).catch(() => ({ page: '', action: '', sameForm: false }));
+/**
+ * 送る前のフォームの確かめ（register と「続ける」の両方で同じ）。設定したセレクターに合う、見えている欄が 1 つずつか。
+ * 未対応の必須の欄・設定の外の入力済みの欄が無いか。afterPerson（本人の工程の後）は、設定の封でない欄に本人が入れた値を認める。
+ */
+const inspectForm = (page, recipe, { values, sealParts, afterPerson }) => page.evaluate(({ fields, submit }) => {
+  const button = document.querySelector(submit);
+  if (!(button instanceof HTMLElement) || button.hasAttribute('disabled') || !button.getClientRects().length) return { safe: false, keys: [] };
+  const root = button.closest('form') ?? document;
+  const mapped = new Set(); const keys = [];
+  for (const field of fields) {
+    const matches = [...document.querySelectorAll(field.selector)];
+    if (!matches.length && !field.required && !field.hasValue) continue;
+    if (matches.length !== 1) return { safe: false, keys: [] };
+    const element = matches[0];
+    const fileField = field.seal === 'file1' || field.seal === 'file2';
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || (element.type === 'file') !== fileField || element.type === 'password' && (field.seal || (!field.hasValue && !field.keep))) return { safe: false, keys: [] };
+    if (field.hasValue || field.keep) mapped.add(element);
+    if (field.hasValue) keys.push(field.key);
+  }
+  for (const element of root.querySelectorAll('input, textarea, select')) {
+    if (element instanceof HTMLInputElement && ['checkbox', 'radio'].includes(element.type)) { if (element.required) return { safe: false, keys: [] }; continue; }
+    if (element instanceof HTMLInputElement && ['hidden', 'submit', 'button'].includes(element.type)) continue;
+    if (!mapped.has(element) && (element.required || element.value?.trim())) return { safe: false, keys: [] };
+  }
+  return { safe: true, keys };
+}, { fields: recipe.fields.map(field => ({ key: field.key, selector: field.selector, required: Boolean(field.required), seal: field.seal,
+  hasValue: field.seal ? Boolean(sealParts) && (field.seal === 'number' || Boolean(sealParts[field.seal])) : Boolean(values) && typeof values[field.key] === 'string' && Boolean(values[field.key].trim()),
+  keep: Boolean(afterPerson) && !field.seal })), submit: recipe.submit }).catch(() => ({ safe: false, keys: [] }));
 /** 封の欄を空にする（できなくてもよい。どの道でも、この後ブラウザを閉じる）。 */
 const clearSealFields = (page, selectors) => page.evaluate(list => {
   for (const selector of list) { const element = document.querySelector(selector); if (!(element instanceof HTMLInputElement)) continue; if (element.type === 'file') element.files = new DataTransfer().files; else element.value = ''; }
@@ -122,7 +157,8 @@ export class RegistrationSession {
    * values が在る時（register）は、封でない欄も、ここで一緒に入れる。
    */
   async sealAndSubmit({ page, browser, record, input, recipe, values }) {
-    const present = () => ({ id: input.id, state: record.state, expiresAt: record.expiresAt, sequence: record.sequence ?? 0, requiresReview: Boolean(record.requiresReview) });
+    // sealEntered: 封の値を 1 つでもページに入れたか（値は無い）。ended: ブラウザの session が終わったか。
+    const present = () => ({ id: input.id, state: record.state, expiresAt: record.expiresAt, sequence: record.sequence ?? 0, requiresReview: Boolean(record.requiresReview), sealEntered: Boolean(record.sealed), ended: !record.session });
     const offered = input.sealed; input.sealed = undefined;
     const sealFields = recipe.fields.filter(field => field.seal && (field.seal === 'number' || offered.parts[field.seal]));
     const selectors = sealFields.map(field => field.selector);
@@ -133,9 +169,11 @@ export class RegistrationSession {
       await this.ctx.storage.put('record', record); await this.ctx.storage.deleteAlarm();
       return json({ ...present(), seal, ...(reason ? { reason } : {}), ...extra });
     };
-    const hostsAllowed = async () => { const hosts = await hostsOf(page, recipe.submit); return recipe.domains.includes(hosts.page) && recipe.domains.includes(hosts.action) && recipe.domains.includes(new URL(page.url()).hostname); };
-    // ① 開ける前に、ページとフォームの送り先が、recipe のホストか。
+    const hostsAllowed = async () => { const hosts = await hostsOf(page, recipe.submit, selectors); return hosts.sameForm && recipe.domains.includes(hosts.page) && recipe.domains.includes(hosts.action) && recipe.domains.includes(new URL(page.url()).hostname); };
+    // ① 開ける前に、ページとフォームの送り先が、recipe のホストか。封の欄が、送信ボタンと同じフォームにあるか。
     if (!await hostsAllowed()) return finish('failed', 'host', 'host');
+    // 本人の工程の後（「続ける」）は、最初と同じフォームの確かめを、もう 1 回行う。落ちたら、開けずに閉じる。
+    if (!values && !(await inspectForm(page, recipe, { values: null, sealParts: offered.parts, afterPerson: true })).safe) return finish('failed', 'form', 'form');
     let unsealed = await openSealed(this.env, offered);
     if (!unsealed) {
       // 開けられない・検査に落ちた。何も入れていないので、本人に画面を渡す（封の欄は空）。
@@ -205,7 +243,7 @@ export class RegistrationSession {
   async handle(request) {
     const input = await request.json(); const { recipe } = input;
     let record = await this.ctx.storage.get('record'); let browser;
-    const present = () => ({ id: input.id, state: record.state, expiresAt: record.expiresAt, sequence: record.sequence ?? 0, requiresReview: Boolean(record.requiresReview) });
+    const present = () => ({ id: input.id, state: record.state, expiresAt: record.expiresAt, sequence: record.sequence ?? 0, requiresReview: Boolean(record.requiresReview), sealEntered: Boolean(record.sealed), ended: !record.session });
     try {
       if (record && (record.providerId !== input.providerId || record.revision !== recipe.revision || record.owner !== input.owner)) return json({ error: 'session_mismatch' }, 409);
       if (input.action === 'register') {
@@ -225,27 +263,7 @@ export class RegistrationSession {
         else await page.goto(recipe.startUrl, { waitUntil: 'domcontentloaded', timeout: 15_000 });
         const sealOffered = input.sealed !== undefined;
         // Inspect the live form first. A changed registration page must not receive a guessed value or an automatic submit.
-        const form = await page.evaluate(({ fields, submit }) => {
-          const button = document.querySelector(submit);
-          if (!(button instanceof HTMLElement) || button.hasAttribute('disabled') || !button.getClientRects().length) return { safe: false, keys: [] };
-          const root = button.closest('form') ?? document;
-          const mapped = new Set(); const keys = [];
-          for (const field of fields) {
-            const matches = [...document.querySelectorAll(field.selector)];
-            if (!matches.length && !field.required && !field.hasValue) continue;
-            if (matches.length !== 1) return { safe: false, keys: [] };
-            const element = matches[0];
-            const fileField = field.seal === 'file1' || field.seal === 'file2';
-            if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) || !root.contains(element) || element.disabled || element.readOnly || !element.getClientRects().length || element.type === 'hidden' || (element.type === 'file') !== fileField || element.type === 'password' && (!field.hasValue || field.seal)) return { safe: false, keys: [] };
-            if (field.hasValue) { mapped.add(element); keys.push(field.key); }
-          }
-          for (const element of root.querySelectorAll('input, textarea, select')) {
-            if (element instanceof HTMLInputElement && ['checkbox', 'radio'].includes(element.type)) { if (element.required) return { safe: false, keys: [] }; continue; }
-            if (element instanceof HTMLInputElement && ['hidden', 'submit', 'button'].includes(element.type)) continue;
-            if (!mapped.has(element) && (element.required || element.value?.trim())) return { safe: false, keys: [] };
-          }
-          return { safe: true, keys };
-        }, { fields: recipe.fields.map(field => ({ key: field.key, selector: field.selector, required: Boolean(field.required), seal: field.seal, hasValue: field.seal ? sealOffered && (field.seal === 'number' || Boolean(input.sealed.parts[field.seal])) : typeof input.values[field.key] === 'string' && Boolean(input.values[field.key].trim()) })), submit: recipe.submit }).catch(() => ({ safe: false, keys: [] }));
+        const form = await inspectForm(page, recipe, { values: input.values, sealParts: sealOffered ? input.sealed.parts : null, afterPerson: false });
         if (sealOffered) {
           // 封つき: フォームが 1 回で済む形なら、その場で最後の一続きを行う。人の工程が要る形なら、封の欄を空のまま本人に画面を渡し、
           // 本人が「続ける」を押した時（resume。Noah がもう 1 回、封をしたまま送る）に、最後の一続きを行う。

@@ -4,20 +4,29 @@ import { canonicalJson,sha256Hex } from './noah-connect-requirements.ts';
 import type { NoahExternalAccountStore } from './noah-external-account-store.ts';
 import type { ConfiguredRegistration,RegistrationExecutor } from './noah-registration.ts';
 import type { RegistrationState } from './noah-registration-contract.ts';
-import { boundedJson,signature,validInput } from '../services/noah-registration-browser/protocol.mjs';
+import { boundedJson,headSignature,signature,validInput } from '../services/noah-registration-browser/protocol.mjs';
 import type { NoahIdentityHandovers, NoahHandoverState, NoahIdentitySealStore } from './noah-identity-seal-store.ts';
 import { sealDeliverable, type SealedRegistration } from './noah-registration-profile.ts';
 
-type SealOutcome='filled'|'after_submit'|'pending'|'withheld'|'cleared'|'rejected'|'host';
-type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:SealOutcome;reason?:string};
+type SealOutcome='filled'|'after_submit'|'pending'|'withheld'|'cleared'|'rejected'|'host'|'form';
+type BrowserReply={id:string;state:RegistrationState;expiresAt?:number;sequence?:number;requiresReview?:boolean;image?:string;width?:number;height?:number;verified?:{credential:string;externalId:string};seal?:SealOutcome;reason?:string;sealEntered?:boolean;ended?:boolean};
 type Dependencies={url?:string;key?:string;store:NoahExternalAccountStore;providers:ConfiguredRegistration[];authenticate:(r:Request)=>Promise<string>;fetcher?:typeof fetch;handovers?:NoahIdentityHandovers;seals?:Pick<NoahIdentitySealStore,'sealedFor'>;now?:()=>number};
 /** Worker が仕事を受ける前に断った（混雑・根拠・ホスト・大きさなど）。封は開いていないので、渡した記録は failed にしてよい。 */
 export class NoahBrowserRejected extends NoahAgentError { readonly reason:string; constructor(message:string,status:number,reason:string){super(message,status);this.reason=reason;} }
 /**
- * Worker の返事から、渡した記録の終わりの状態を決める。pending は、まだ終わっていない（started のまま）。
- * 送信ボタンを押した後にページが移らなかった・返事に印が無い時は unknown（送り直さない）。
+ * Worker の返事から、渡した記録の終わりの状態を決める。
+ * - pending（本人の「続ける」待ち）と withheld（この要求では封を使わなかった）は、記録を変えない（null）。
+ * - filled（送れた）は sent。
+ * - failed にしてよいのは、Worker が「封の値を 1 つも入れていない」（sealEntered === false）とはっきり言い、
+ *   開ける前・入れる前に止まった時（rejected・host・form）だけ。
+ * - 値を入れた後の終わり方（cleared・2 回目の host・after_submit）と、印が無い・読めない返事は、全部 unknown（送り直さない）。
  */
-export const handoverState=(reply:BrowserReply):NoahHandoverState|null=>reply.seal==='pending'?null:reply.seal==='filled'?'sent':reply.seal==='withheld'||reply.seal==='cleared'||reply.seal==='rejected'||reply.seal==='host'?'failed':'unknown';
+export const handoverState=(reply:BrowserReply):NoahHandoverState|null=>{
+  if(reply.seal==='pending'||reply.seal==='withheld')return null;
+  if(reply.seal==='filled')return 'sent';
+  if(reply.sealEntered===false&&(reply.seal==='rejected'||reply.seal==='host'||reply.seal==='form'))return 'failed';
+  return 'unknown';
+};
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
 export function createNoahBrowserRegistration(deps:Dependencies){
   const fetcher=deps.fetcher??fetch;
@@ -27,22 +36,33 @@ export function createNoahBrowserRegistration(deps:Dependencies){
   const matches=(p:ConfiguredRegistration)=>p.execution==='browser'&&p.executorUrl===endpoint?.href;
   async function owner(request:Request){let user:string;try{user=await deps.authenticate(request);}catch{throw new NoahAgentError('Noahにサインインしてください。',401);}
     if(request.method==='POST'&&request.headers.get(OWNER_SCOPE_HEADER)!==await ownerScopeFor(user))throw new NoahAgentError('アカウントが変わりました。画面を開き直してください。',409);return user;}
+  /**
+   * 封の値を入れる前に session が終わった（本人が「続ける」を押さなかった・時間切れ・取り消し・開ける前の断り）と Worker が言う時は、
+   * started の渡した記録を failed にする（次の依頼を止め続けないため）。Worker に聞けない時は、変えない。
+   */
+  async function notFilled(user:string,id:string,reply:{id?:unknown;ended?:unknown;sealEntered?:unknown}){
+    if(!deps.handovers?.available||reply.id!==id||reply.ended!==true||reply.sealEntered!==false)return;
+    const row=await deps.handovers.get(id,user).catch(()=>null);
+    if(row?.state==='started')await deps.handovers.settle(id,user,'failed').catch(()=>{});
+  }
   async function call(user:string,provider:ConfiguredRegistration,id:string,action:string,extra:Record<string,unknown>={}):Promise<BrowserReply>{
     if(!available||!matches(provider))throw new NoahAgentError('登録の実行環境は準備中です。',503);
     const sealed=extra.sealed!==undefined;
     // 封つきの要求は、Worker が根拠・版・封の欄を自分で照らすので、版と封の欄の名前（値は無い）も送る。
     const body=JSON.stringify({id,owner:await sha256Hex(user),providerId:provider.id,action,...extra,...(sealed?{revision:provider.revision,sealFields:provider.fields.filter(f=>f.seal).map(f=>({key:f.key,seal:f.seal}))}:{})}),time=String(Date.now());
     const headers:Record<string,string>={'Content-Type':'application/json','Content-Length':String(new TextEncoder().encode(body).length),'X-Noah-Time':time,'X-Noah-Signature':await signature(deps.key!,time,body)};
-    if(sealed)headers['X-Noah-Sealed']='1';
+    if(sealed){headers['X-Noah-Sealed']='1';headers['X-Noah-Head-Signature']=await headSignature(deps.key!,time,headers['Content-Length'],true,'POST',endpoint!.pathname);}
     const response=await fetcher(endpoint!,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(sealed?60000:20000),headers,body});
     if(!response.ok){
       const message=response.status===429?'登録用ブラウザが混み合っています。時間をおいて確認してください。':'登録の状態を確認できません。同じ仕事を開き直してください。';
-      const refused=await boundedJson(response,1024).catch(()=>null) as {state?:unknown;reason?:unknown}|null;
+      const refused=await boundedJson(response,2048).catch(()=>null) as (Omit<BrowserReply,'state'>&{state?:unknown;reason?:unknown})|null;
       if(refused?.state==='rejected'&&typeof refused.reason==='string'&&/^[a-z_]{1,20}$/.test(refused.reason))throw new NoahBrowserRejected(message,response.status===429?429:503,refused.reason);
+      if(refused)await notFilled(user,id,refused);
       throw new NoahAgentError(message,response.status===429?429:503);
     }
     const reply=await boundedJson(response,1_048_576) as BrowserReply;
     if(reply.id!==id||!['running','needs_user','completed','failed','unknown'].includes(reply.state))throw new NoahAgentError('登録の応答を確認できません。',503);
+    await notFilled(user,id,reply);
     return reply;
   }
   async function finish(user:string,provider:ConfiguredRegistration,id:string,reply:BrowserReply):Promise<RegistrationState>{

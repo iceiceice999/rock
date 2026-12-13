@@ -15,10 +15,10 @@ import { createNoahIdentitySealStore, createNoahIdentityHandovers, NOAH_SEAL_PEN
 import { createNoahIdentitySealApi } from '../lib/noah-identity-seal-api.ts';
 import { parseRegistrationProviders } from '../lib/noah-registration.ts';
 import { sealDeliverable } from '../lib/noah-registration-profile.ts';
-import { createNoahBrowserRegistration } from '../lib/noah-browser-registration.ts';
+import { createNoahBrowserRegistration, handoverState } from '../lib/noah-browser-registration.ts';
 import { createNoahExternalAccountStore } from '../lib/noah-external-account-store.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
-import { authenticate } from '../services/noah-registration-browser/protocol.mjs';
+import { authenticate, headSignature } from '../services/noah-registration-browser/protocol.mjs';
 import { openSealed, sealPrivateKeys } from '../services/noah-registration-browser/seal.mjs';
 import { NOAH_IDENTITY_SEAL_MESSAGES } from '../lib/noah-i18n-identity-seal.ts';
 
@@ -310,7 +310,7 @@ void test('provider settings: seal only on browser providers, never with a saved
 async function browserFixture(t, provider) {
   const f = await fixture(t);
   const done = await f.deposit();
-  const records = new Map(); let etag = 0; const bodies = []; let mode = 'filled';
+  const records = new Map(); let etag = 0; const bodies = []; let mode = 'filled'; let sealedSeen = 0;
   const bucket = { get: async k => { const o = records.get(k); return o ? { ...o, size: o.data.length, text: async () => o.data } : null; }, put: async (k, data, options) => { const old = records.get(k); if (options.onlyIf.etagMatches && old?.etag !== options.onlyIf.etagMatches || options.onlyIf.etagDoesNotMatch && old) return null; const obj = { data, etag: String(++etag) }; records.set(k, obj); return obj; } };
   const key = randomBytes(32).toString('hex');
   const fetcher = async (url, init) => {
@@ -319,10 +319,18 @@ async function browserFixture(t, provider) {
     const body = JSON.parse(init.body); bodies.push({ ...body, headers: { ...init.headers } });
     assert.equal(init.headers['Content-Length'], String(new TextEncoder().encode(init.body).length));
     assert.equal(init.headers['X-Noah-Sealed'] === '1', body.sealed !== undefined, 'the sealed header goes with a seal, and only then');
+    if (body.sealed) assert.equal(init.headers['X-Noah-Head-Signature'], await headSignature(key, init.headers['X-Noah-Time'], init.headers['Content-Length'], true));
     if (mode === 'lost') throw Error('lost response');
     if (mode === 'busy') return Response.json({ state: 'rejected', reason: 'busy' }, { status: 429 });
     if (mode === 'down') return new Response('unavailable', { status: 503 });
-    return Response.json({ id: body.id, state: body.sealed && mode !== 'pending' ? (mode === 'filled' ? 'completed' : 'failed') : 'needs_user', sequence: 0, ...(body.sealed ? { seal: mode } : {}) });
+    // 偽の Worker: 値を入れた後の終わり方（filled・cleared・after_submit）は sealEntered: true、入れる前（rejected・host・form・pending）は false。
+    const entered = ['filled', 'cleared', 'after_submit', 'host_after'].includes(mode);
+    const seal = mode === 'host_after' ? 'host' : mode;
+    if (mode === 'nomark' && body.sealed) return Response.json({ id: body.id, state: 'failed', sequence: 0 });
+    if (mode === 'ended') return Response.json({ id: body.id, state: 'unknown', sequence: 0, sealEntered: false, ended: true }, { status: 410 });
+    if (mode === 'first_filled' && body.sealed) { sealedSeen += 1; return Response.json({ id: body.id, state: sealedSeen === 1 ? 'completed' : 'completed', sequence: 0, seal: sealedSeen === 1 ? 'filled' : 'withheld', sealEntered: true, ended: true }); }
+    if (mode === 'withheld' && body.sealed) return Response.json({ id: body.id, state: 'completed', sequence: 0, seal: 'withheld', sealEntered: true, ended: true });
+    return Response.json({ id: body.id, state: body.sealed && mode !== 'pending' ? (mode === 'filled' ? 'completed' : 'failed') : 'needs_user', sequence: 0, ...(body.sealed ? { seal, sealEntered: entered, ended: mode !== 'pending' } : {}) });
   };
   const handovers = createNoahIdentityHandovers(f.data.db);
   const runtime = createNoahBrowserRegistration({ url: endpoint, key, store: createNoahExternalAccountStore(bucket, { active: 'v1', keys: { v1: randomBytes(32).toString('hex') } }), providers: [provider], authenticate: async r => r.headers.get('x-user'), fetcher, handovers, seals: f.store });
@@ -475,4 +483,45 @@ void test('(j) REPLACE cannot rewrite the append-only records or revive a delete
   f.data.sql.prepare("INSERT INTO noah_identity_seals(id,owner_id,kid,kind,country,bytes,expires_on,created_at) VALUES (?,'mallory','k1','passport','JP',10,'2031-01-01',1)").run(envelope.sealId);
   assert.equal((await f.call('bob', 'POST', { action: 'commit', sealId: envelope.sealId })).status, 409);
   assert.deepEqual((await f.call('bob', 'GET')).body.seals, []);
+});
+
+void test('(1.1) after a sealed value is entered, every ending other than sent is unknown; failed only when nothing was entered', async (t) => {
+  for (const [mode, expected] of [['filled', 'sent'], ['cleared', 'unknown'], ['after_submit', 'unknown'], ['host_after', 'unknown'], ['rejected', 'failed'], ['host', 'failed'], ['form', 'failed'], ['nomark', 'unknown'], ['pending', 'started']]) {
+    const f = await browserFixture(t, browserProvider());
+    f.setMode(mode);
+    const id = randomUUID();
+    await (await f.runtime.executor(await f.request(), browserProvider()))(id, { email: 'a@provider.test' }, undefined, await f.sealedFor());
+    assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, expected, mode);
+  }
+  assert.equal(handoverState({ id: 'x', state: 'failed', seal: 'host' }), 'unknown', 'without an explicit sealEntered: false the result is unknown');
+  assert.equal(handoverState({ id: 'x', state: 'failed', seal: 'withheld', sealEntered: true }), null);
+});
+
+void test('(1.1) pressing continue twice, one after the other or at the same time, never turns a sent record into failed or sends the seal after it was sent', async (t) => {
+  const f = await browserFixture(t, browserProvider());
+  f.setMode('pending');
+  const id = randomUUID();
+  await (await f.runtime.executor(await f.request(), browserProvider()))(id, { email: 'a@provider.test' }, undefined, await f.sealedFor());
+  const control = async () => f.runtime.control(new Request(`https://avoado.si/api/noah/registration/browser?job=${id}&provider=example`, { method: 'POST', headers: { 'x-user': 'alice', origin: 'https://avoado.si', 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': await ownerScopeFor('alice') }, body: JSON.stringify({ action: 'resume' }) }));
+  // 同時: Worker は同じ仕事を 1 回だけ使う（1 回目 filled、2 回目 withheld）。
+  f.setMode('first_filled');
+  await Promise.all([control(), control()]);
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'sent');
+  const sent = f.bodies.filter(b => b.sealed).length;
+  await control();
+  assert.equal(f.bodies.filter(b => b.sealed).length, sent, 'after sent, continue never carries the seal again');
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'sent');
+});
+
+void test('(1.6) a session that ended before any sealed value was entered frees the record; when the Worker cannot be asked, it stays started', async (t) => {
+  const f = await browserFixture(t, browserProvider());
+  f.setMode('pending');
+  const id = randomUUID();
+  await (await f.runtime.executor(await f.request(), browserProvider()))(id, { email: 'a@provider.test' }, undefined, await f.sealedFor());
+  const look = async () => f.runtime.control(new Request(`https://avoado.si/api/noah/registration/browser?job=${id}&provider=example`, { headers: { 'x-user': 'alice' } }));
+  f.setMode('down'); await look();
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'started', 'unknown to us: keep it');
+  f.setMode('ended'); await look();
+  assert.equal(f.data.sql.prepare('SELECT state FROM noah_identity_handovers WHERE id=?').get(id).state, 'failed');
+  assert.equal(await createNoahIdentityHandovers(f.data.db).start({ id: randomUUID(), ownerId: 'alice', sealId: f.done.sealId, destination: 'example', revision: 1, fields: ['passport'] }), true, 'the next request is no longer blocked');
 });

@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import puppeteer from '@cloudflare/puppeteer';
-import worker, { RegistrationSession, BrowserBudget, routeRequest } from '../worker.mjs';
-import { preflight, recipes, signature } from '../protocol.mjs';
+import worker, { RegistrationSession, BrowserBudget, hostsOf, routeRequest } from '../worker.mjs';
+import { headSignature, preflight, recipes, signature } from '../protocol.mjs';
 import { sealBase64, sealIdentity } from '../../../lib/noah-identity-seal.ts';
 import { ownerScopeFor } from '../../../lib/owner-intent.ts';
 
@@ -30,14 +30,14 @@ async function sealed(owner = 'alice') {
   return { priv, payload: { ownerScope, envelope, parts: Object.fromEntries(Object.entries(blobs).map(([k, v]) => [k, sealBase64(v)])) } };
 }
 /** 偽のページ。ページのホスト・送り先のホスト・フォームの形・送信の後にページが移るかを、試験ごとに決める。 */
-function fakeBrowser({ safe = true, host = HOST, action = HOST, sealVerify = true, navigates = true } = {}) {
-  const seen = { evals: [], clears: [], submits: 0, closed: 0, shots: 0, navigationsWaited: 0 };
+function fakeBrowser({ safe = true, resumeSafe = true, host = HOST, action = HOST, sameForm = true, sealVerify = true, navigates = true } = {}) {
+  const seen = { evals: [], clears: [], submits: 0, closed: 0, shots: 0, navigationsWaited: 0, inspections: [], hostChecks: [] };
   const page = {
     url: () => `https://${host}/join`,
     setViewport: async () => {}, setContent: async () => {}, goto: async () => {}, close: async () => {},
     evaluate: async (_fn, arg) => {
-      if (arg && arg.fields) return { safe, keys: safe ? arg.fields.filter(f => f.hasValue).map(f => f.key) : [] };
-      if (typeof arg === 'string') return { page: host, action };
+      if (arg && arg.fields) { seen.inspections.push(arg.fields); const ok = arg.fields.some(f => f.keep) ? resumeSafe : safe; return { safe: ok, keys: ok ? arg.fields.filter(f => f.hasValue).map(f => f.key) : [] }; }
+      if (arg && typeof arg.selector === 'string' && Array.isArray(arg.seals)) { seen.hostChecks.push(arg.seals); return { page: host, action, sameForm }; }
       if (Array.isArray(arg) && arg.every(item => typeof item === 'string')) { seen.clears.push(arg); return undefined; }
       if (Array.isArray(arg) && arg.some(item => 'size' in item || item.selector === '#passport')) return sealVerify;
       return true;
@@ -172,11 +172,12 @@ void test('(f) nothing is read before the size, time and signature shape are che
   const { payload } = await sealed();
   const forwarded = [];
   const env = { NOAH_BROWSER_KEY: key, NOAH_BROWSER_RECIPES: JSON.stringify([recipe()]), SESSIONS: { idFromName: v => v, get: () => ({ fetch: async r => { forwarded.push(await r.json()); return Response.json({ ok: true }); } }) } };
-  const make = async (body, { signed = true, sealedHeader = true, length, time = String(Date.now()) } = {}) => {
+  const make = async (body, { signed = true, sealedHeader = true, length, time = String(Date.now()), head } = {}) => {
     const text = JSON.stringify(body);
     const headers = { 'X-Noah-Time': time, 'X-Noah-Signature': signed ? await signature(key, time, text) : 'f'.repeat(64) };
     if (sealedHeader) headers['X-Noah-Sealed'] = '1';
     if (length !== null) headers['Content-Length'] = String(length ?? new TextEncoder().encode(text).length);
+    if (sealedHeader && head !== null && length !== null) headers['X-Noah-Head-Signature'] = head ?? await headSignature(key, time, headers['Content-Length'], true);
     return new Request('https://worker.example/v1/session', { method: 'POST', headers, body: text });
   };
   const base = { id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', revision: 3, values: { name: 'Kaiya' }, action: 'register', sealed: payload, sealFields };
@@ -188,7 +189,14 @@ void test('(f) nothing is read before the size, time and signature shape are che
     if (status === 413 || options.time) assert.equal(request.bodyUsed, false, 'refused before reading the body');
   }
   const bad = await make(base); bad.headers.set('X-Noah-Signature', 'not-hex');
-  assert.equal(preflight(bad).reject[1], 401);
+  assert.equal((await preflight(bad, key)).reject[1], 401);
+  // (1.3) 鍵を持たない人が X-Noah-Sealed を付けても、ヘッダーの署名が無い・違えば、16MiB を読まずに断る。
+  for (const head of [null, 'f'.repeat(64)]) {
+    const request = await make(base, { head, signed: false, length: 15 * 1024 * 1024 });
+    assert.equal((await worker.fetch(request, env)).status, 401); assert.equal(request.bodyUsed, false);
+  }
+  const moved = await make(base); moved.headers.set('Content-Length', String(Number(moved.headers.get('Content-Length')) + 1));
+  assert.equal((await preflight(moved, key)).reject[1], 401, 'the head signature binds the length');
   assert.equal(forwarded.length, 1);
   // 封の無い小さい要求は、今までどおり 16KiB まで。
   const small = { id: randomUUID(), owner: 'a'.repeat(64), providerId: 'fixture', action: 'status' };
@@ -202,4 +210,50 @@ void test('busy is a refusal before any work, marked so Noah knows the seal was 
   const { payload } = await sealed();
   const response = await runtime.fetch(new Request('https://session.invalid', { method: 'POST', body: JSON.stringify({ id: randomUUID(), owner: 'a'.repeat(64), providerId: 'kyc', recipe: recipe(), action: 'register', values: { name: 'Kaiya' }, sealed: payload }) }));
   assert.equal(response.status, 429); assert.deepEqual(await response.json(), { state: 'rejected', reason: 'busy' });
+});
+
+void test('(1.1) every reply says whether a sealed value was entered: false before entering, true after', async () => {
+  const { priv, payload } = await sealed();
+  const env = { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) };
+  for (const [options, seal, entered] of [[{}, 'filled', true], [{ sealVerify: false }, 'cleared', true], [{ navigates: false }, 'after_submit', true], [{ host: 'evil.example.com' }, 'host', false], [{ sameForm: false }, 'host', false]]) {
+    const s = await session(options, env);
+    await withPuppeteer(s, async () => {
+      const r = await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 });
+      assert.equal(r.reply.seal, seal, JSON.stringify(options)); assert.equal(r.reply.sealEntered, entered, JSON.stringify(options)); assert.equal(r.reply.ended, true);
+    });
+  }
+});
+
+void test('(1.4) after the person step, the same form check runs again before opening; a changed form is closed without opening', async () => {
+  const { priv, payload } = await sealed();
+  const s = await session({ safe: false, resumeSafe: false }, { NOAH_SEAL_PRIVATE_JWKS: JSON.stringify({ k1: priv }) });
+  await withPuppeteer(s, async () => {
+    assert.equal((await s.send('register', { values: { name: 'Kaiya' }, sealed: payload, sealFields, revision: 3 })).reply.seal, 'pending');
+    const r = await s.send('resume', { sealed: payload, sealFields, revision: 3 });
+    assert.equal(r.reply.seal, 'form'); assert.equal(r.reply.sealEntered, false); assert.equal(r.reply.state, 'failed');
+    assert.deepEqual(s.seen.evals, []); assert.equal(s.seen.submits, 0); assert.equal(s.seen.closed, 1);
+    assert.ok(s.seen.inspections.at(-1).filter(f => !f.seal).every(f => f.keep === true), 'values the person typed into configured fields are allowed');
+  });
+});
+
+void test('(1.5) the host check reads formaction, the button\'s own form, and a seal field outside that form', async () => {
+  const previous = { document: globalThis.document, location: globalThis.location, HTMLElement: globalThis.HTMLElement };
+  class Element { constructor(attrs = {}, form = null) { this.attrs = attrs; this.form = form; } hasAttribute(n) { return Object.hasOwn(this.attrs, n); } getAttribute(n) { return this.attrs[n] ?? null; } }
+  globalThis.HTMLElement = Element;
+  globalThis.location = { hostname: HOST, href: `https://${HOST}/join` };
+  const run = async (dom) => {
+    // oxlint-disable-next-line typescript/no-deprecated -- The fixture implements the browser DOM method used by the worker.
+    globalThis.document = { ['querySelector']: selector => dom[selector] ?? null };
+    return hostsOfFor(['#passport']);
+  };
+  const hostsOfFor = (seals) => hostsOf({ evaluate: async (fn, arg) => fn(arg) }, '#submit', seals);
+  try {
+    const form = new Element({ action: '/register' }), other = new Element({ action: `https://${HOST}/x` });
+    assert.deepEqual(await run({ '#submit': new Element({}, form), '#passport': new Element({}, form) }), { page: HOST, action: HOST, sameForm: true });
+    assert.equal((await run({ '#submit': new Element({ formaction: 'https://collector.example.net/take' }, form), '#passport': new Element({}, form) })).action, 'collector.example.net');
+    assert.equal((await run({ '#submit': new Element({}, other), '#passport': new Element({}, form) })).sameForm, false, 'the button belongs to another form');
+    assert.equal((await run({ '#submit': new Element({}, form), '#passport': new Element({}, null) })).sameForm, false, 'the seal field is outside the form');
+    assert.equal((await run({ '#submit': new Element({}, new Element({ action: '#' })), '#passport': new Element({}, null) })).action, HOST);
+    assert.equal((await run({ '#submit': new Element({}, new Element({ action: 'https://elsewhere.example.net/go' })), '#passport': new Element({}, null) })).action, 'elsewhere.example.net');
+  } finally { for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete globalThis[k]; else globalThis[k] = v; } }
 });
