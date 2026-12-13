@@ -30,6 +30,8 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 /** 応援の行（アキラ決済の行の中の、応援の印）。 */
 const SUPPORT_LINE = "kind='purchase' AND json_extract(detail, '$.support')=1";
 const SETTLE_BATCH = 50;
+/** 1 回の settle で、続きの 50 件へ進む回数の上限（無限に回らない）。 */
+const SETTLE_PAGES = 4;
 
 function agentRefOf(value: unknown) {
   if (typeof value !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
@@ -176,17 +178,38 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
         WHERE state='pending' AND line_id IN (SELECT id FROM noah_akira_lines WHERE realm=? AND state='paid')`,
     ).bind(at, at, realm).run();
     if (!ledger || !deps.pool) return { thanked: 0 };
-    const rows = await all<NoahSupportRow>(
-      "SELECT * FROM noah_supports WHERE state='charged' AND thanks_at IS NULL ORDER BY settled_at, id LIMIT ?", SETTLE_BATCH,
-    );
+    // 今日もう上限に当たった人の行は、取らない（その人の行が先頭を占めても、後ろの人が待たされない）。
+    // 上限は、本人の範囲（ownerScopeFor。SQL では作れない）で数えるので、1 つの問い合わせでは外せない。
+    // だから、取った 50 件で 1 件も渡せず、まだ後ろに行がある時は、上限に当たった人を外して、続きの 50 件へ進む（1 回の呼び出しで最大 SETTLE_PAGES 回）。
+    const capped = new Set<string>();
+    let after: { settledAt: number; id: string } | null = null;
     let thanked = 0;
-    for (const row of rows) thanked += await giveThanks(row, at);
+    for (let page = 0; page < SETTLE_PAGES; page += 1) {
+      const rows: NoahSupportRow[] = await all<NoahSupportRow>(
+        `SELECT * FROM noah_supports WHERE state='charged' AND thanks_at IS NULL
+            AND owner_id NOT IN (SELECT value FROM json_each(?))
+            AND (? IS NULL OR settled_at > ? OR (settled_at = ? AND id > ?))
+          ORDER BY settled_at, id LIMIT ?`,
+        JSON.stringify([...capped]), after?.settledAt ?? null, after?.settledAt ?? null, after?.settledAt ?? null, after?.id ?? null, SETTLE_BATCH,
+      );
+      let given = 0;
+      for (const row of rows) {
+        if (capped.has(row.owner_id)) continue;
+        const result = await giveThanks(row, at);
+        given += result.given;
+        if (result.capped) capped.add(row.owner_id);
+      }
+      thanked += given;
+      const last = rows.at(-1);
+      if (given > 0 || rows.length < SETTLE_BATCH || !last) break;
+      after = { settledAt: Number(last.settled_at ?? 0), id: last.id };
+    }
     return { thanked };
   }
 
-  /** 1 つの応援のお礼を、今日の上限の中で渡す。渡した数を返す。 */
-  async function giveThanks(row: NoahSupportRow, at: number): Promise<number> {
-    if (!ledger || !deps.pool) return 0;
+  /** 1 つの応援のお礼を、今日の上限の中で渡す。渡した数と、その人が今日の上限に当たっているかを返す。 */
+  async function giveThanks(row: NoahSupportRow, at: number): Promise<{ given: number; capped: boolean }> {
+    if (!ledger || !deps.pool) return { given: 0, capped: false };
     const scope = await ownerScopeFor(row.owner_id);
     const cohort = deps.pool.cohort;
     const dayStart = jstDayStart(at);
@@ -195,8 +218,9 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
       WHERE cohort=? AND owner_scope=? AND kind='grant' AND ref LIKE '${NOAH_SUPPORT_THANKS_REF}%' AND created_at>=?)`;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const used = Number((await one<{ n: number }>(`SELECT ${usedSql} AS n`, cohort, scope, dayStart))?.n ?? 0);
+      if (used >= NOAH_SUPPORT_THANKS_DAILY_CAP) return { given: 0, capped: true };
       const give = Math.min(row.thanks_neurons - row.thanks_given, NOAH_SUPPORT_THANKS_DAILY_CAP - used);
-      if (give <= 0) return 0;
+      if (give <= 0) return { given: 0, capped: false };
       const opId = crypto.randomUUID();
       const [op] = await db.batch([
         ledger.opStatement(
@@ -213,12 +237,12 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
           give, at, row.id, opId,
         ),
       ]);
-      if (op.meta.changes === 1) return give;
+      if (op.meta.changes === 1) return { given: give, capped: used + give >= NOAH_SUPPORT_THANKS_DAILY_CAP };
       // 今日の分は、もう渡した（別の呼び出しが先に渡した）。
-      if (await ledger.findOp(scope, 'grant', ref)) return 0;
+      if (await ledger.findOp(scope, 'grant', ref)) return { given: 0, capped: false };
       // 同じ人の別の応援が、同時に今日の上限を使った。数え直す。
     }
-    return 0;
+    return { given: 0, capped: false };
   }
 
   /** その Agent の応援の合計・人数と、本人の合計（作業票 284 の 2.3）。合計の額は、使える範囲を広げる元になる（設計 6.2。門は作業票 285）。 */
