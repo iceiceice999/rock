@@ -1,3 +1,5 @@
+import { revenuePool } from './eve-revenue-pool';
+import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
 import { requestUser } from './fund-store';
 import { noahCloudDependencies } from './noah-cloud-server';
@@ -34,7 +36,7 @@ async function operator(owner: string) {
   await access.authenticate(new Request('https://avoado.si/'));
   return access.reviewers.includes(owner);
 }
-function service(): RevenueDeps {
+async function service(): Promise<RevenueDeps> {
   const bucket = config.BUCKET,
     keys = profileKeys(config.NOAH_PROFILE_KEYS);
   if (!bucket || !keys) throw Error('storage');
@@ -42,7 +44,10 @@ function service(): RevenueDeps {
     noahSnsCipher(keys.keys[key], 'eve-revenue-v1')!;
   const base = noahCloudDependencies();
   if (!base.freeRuntime) throw Error('runtime');
+  const pool = revenuePool(base.db, await noahComputePoolConfig());
   return {
+    rank: pool.rank,
+    cancelPool: pool.cancel,
     now: Date.now,
     runtime: standingCloudRuntime(base),
     discover: discoverRevenue,
@@ -73,7 +78,7 @@ function service(): RevenueDeps {
   };
 }
 export async function tickRevenue() {
-  await revenueTick(service());
+  await revenueTick(await service());
 }
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -84,25 +89,33 @@ const json = (body: unknown, status = 200) =>
     },
   });
 export async function revenueRequest(request: Request) {
-  const owner = await requestUser(request).catch(() => null);
+  const owner = await requestUser(request, { allowDeviceSession: false }).catch(
+    () => null,
+  );
   if (!owner || !(await operator(owner)))
     return json({ error: 'forbidden' }, 403);
   try {
-    const deps = service(),
+    const deps = await service(),
       row = await deps.read();
     if (row && row.value.owner !== owner)
       return json({ error: 'occupied' }, 409);
     const ownerScope = await ownerScopeFor(owner);
-    const show = (s?: RevenueState) =>
+    const show = (s?: RevenueState, ready?: boolean) =>
       json({
         ownerScope,
+        ready,
         running: s?.running ?? false,
         state: s?.state ?? '停止中',
         turns: s?.turns ?? 0,
+        compute: s?.pool ?? null,
         results: s?.results ?? [],
         due: s?.due ?? null,
       });
-    if (request.method === 'GET') return show(row?.value);
+    if (request.method === 'GET')
+      return show(
+        row?.value,
+        revenueSkills(await deps.profile(owner)).length > 0,
+      );
     if (
       request.method !== 'POST' ||
       request.headers.get('origin') !== 'https://avoado.si' ||
@@ -119,6 +132,7 @@ export async function revenueRequest(request: Request) {
       row.value.state = '停止中';
       if (!(await deps.save(row.value, row.etag)))
         return json({ error: 'retry' }, 409);
+      await deps.cancelPool?.(row.value.pool);
       return show(row.value);
     }
     if (
