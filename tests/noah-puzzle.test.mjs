@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   noahPuzzleDay, noahPuzzleDraw, noahPuzzleFor, noahPuzzlePeriod, NOAH_PUZZLE_FULL,
 } from '../lib/noah-puzzle.ts';
+import { noahIsPortDay, noahPortPeriod } from '../lib/noah-port-day.ts';
 
 const order = ['a', 'b', 'c', 'd'];
 
@@ -55,17 +56,48 @@ void test('invalid input is refused', () => {
   assert.throws(() => noahPuzzleDraw({ pieces: 0, dayIndex: 1, rand: 1 }), RangeError);
 });
 
-void test('the period changes with the month, the character rotates, and the day counts from 1', () => {
-  const first = noahPuzzlePeriod(Date.UTC(2026, 11, 1));
-  assert.equal(first.dayIndex, 1);
-  assert.equal(first.startsAt, Date.UTC(2026, 11, 1));
-  assert.equal(first.endsAt, Date.UTC(2027, 0, 1));
-  assert.equal(noahPuzzlePeriod(Date.UTC(2026, 11, 31, 23, 59, 59)).dayIndex, 31);
-  assert.equal(noahPuzzlePeriod(Date.UTC(2026, 11, 31, 23, 59, 59)).index, first.index);
-  const next = noahPuzzlePeriod(Date.UTC(2027, 0, 1));
+void test('the period runs from one port day to the next, the character rotates, and the day counts from 1', () => {
+  const first = noahPuzzlePeriod(Date.UTC(2026, 11, 20));
+  assert.equal(first.dayIndex, Math.floor((Date.UTC(2026, 11, 20) - first.startsAt) / 86_400_000) + 1);
+  assert.ok(first.index > 300 && first.index < 400, 'index counts lunations from 2000-01');
+  assert.equal(noahPuzzlePeriod(first.startsAt).dayIndex, 1);
+  assert.equal(noahPuzzlePeriod(first.startsAt).index, first.index);
+  assert.equal(noahPuzzlePeriod(first.endsAt - 1).index, first.index);
+  assert.ok([29, 30].includes(noahPuzzlePeriod(first.endsAt - 1).dayIndex));
+  const next = noahPuzzlePeriod(first.endsAt);
   assert.equal(next.index, first.index + 1);
+  assert.equal(next.startsAt, first.endsAt);
   assert.equal(next.dayIndex, 1);
   assert.notEqual(noahPuzzleFor(first.index, order), noahPuzzleFor(next.index, order));
   assert.equal(noahPuzzleFor(first.index + 4, order), noahPuzzleFor(first.index, order));
   assert.equal(noahPuzzleDay(Date.UTC(2026, 11, 13, 23, 59)), '2026-12-13');
+});
+
+void test('every period from 2026-12 to 2028-12 is 29 or 30 whole days, joined end to start, 22 days or more', () => {
+  const DAY = 86_400_000;
+  let at = Date.UTC(2026, 11, 1);
+  const stop = Date.UTC(2028, 11, 31);
+  let previous = null;
+  let count = 0;
+  while (at < stop) {
+    const period = noahPortPeriod(at);
+    const days = (period.endsAt - period.startsAt) / DAY;
+    assert.ok(days === 29 || days === 30, `period ${period.index} is ${days} days`);
+    assert.ok(days >= 22);
+    assert.equal(period.startsAt % DAY, 0);
+    assert.equal(noahIsPortDay(period.startsAt), true);
+    assert.equal(noahPortPeriod(period.startsAt - 1).index, period.index - 1);
+    assert.equal(noahPortPeriod(period.startsAt - 1).endsAt, period.startsAt);
+    assert.equal(noahPortPeriod(period.startsAt).index, period.index);
+    assert.equal(noahPuzzlePeriod(period.startsAt).dayIndex, 1);
+    assert.equal(noahPuzzlePeriod(period.endsAt - 1).dayIndex, days);
+    if (previous) {
+      assert.equal(period.startsAt, previous.endsAt);
+      assert.equal(period.index, previous.index + 1);
+    }
+    previous = period;
+    count += 1;
+    at = period.endsAt;
+  }
+  assert.ok(count >= 25 && count <= 27, `periods: ${count}`);
 });
