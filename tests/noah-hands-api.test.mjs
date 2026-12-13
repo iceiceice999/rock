@@ -11,12 +11,12 @@ import { NOAH_MANDATE_TEXT_VERSION } from '../lib/noah-hands.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const ORIGIN = 'https://noah.test';
-function api(f, { open = true, owner = OWNER, operator = false, rule, registrationKey } = {}) {
+function api(f, { open = true, owner = OWNER, operator = false, rule, registrationKey, now = NOW } = {}) {
   const agents = new Map([[`${OWNER}:${AGENT}`, PLAN_H], [`${OTHER}:${AGENT}`, PLAN]]);
   const handle = createNoahHandsApi({
     open, authenticate: async () => owner, store: createNoahHandsStore({ db: f.db }),
     agents: { async get(o, id) { const plan = agents.get(`${o}:${id}`); return plan ? { plan } : null; } },
-    destinations: () => [{ id: 'test-site', level: 'contact' }], isOperator: async () => operator, rule, now: () => NOW, uuid: f.uuid,
+    destinations: () => [{ id: 'test-site', level: 'contact' }], isOperator: async () => operator, rule, now: () => now, uuid: f.uuid,
     ...(registrationKey ? { registrationKey } : {}),
   });
   return {
@@ -248,4 +248,27 @@ void test('直し 1.10: NOAH_HANDS が閉じている時、自分用 Agent の�
   assert.notEqual((await call(false, plan)).status, 400);
   assert.notEqual((await call(true, { ...plan, hands: ['earn.sources.read'] })).status, 400);
   assert.ok(touched.includes('db'));
+});
+
+void test('直し 2-4: 手が頼んだ登録を開けるのは 24 時間以内だけ。登録の入口も、期限を過ぎた仕事は、仕事ごとの鍵でも読ませない', async (t) => {
+  const f = handsFixture(t);
+  await f.entrust(); await f.agree();
+  await f.round(['x', '@@noah', 'use: registration.start || {"destination":"test-site","level":"contact"}'].join('\n'));
+  const [call] = f.rows('noah_hand_calls');
+  const registrationKey = async () => 'f'.repeat(64);
+  assert.equal((await api(f, { registrationKey, now: call.created_at + 86_400_000 - 1 }).post({ action: 'registration.open', callId: call.id })).status, 200);
+  assert.equal((await api(f, { registrationKey, now: call.created_at + 86_400_000 + 1 }).post({ action: 'registration.open', callId: call.id })).status, 404);
+  // 鍵を前に受け取っていても、登録の入口は、仕事の期限（1 日）を過ぎた物を読ませない。
+  const { DatabaseSync } = await import('node:sqlite');
+  const { d1 } = await import('./fixtures/noah/sns.mjs');
+  const { createNoahRegistrationApi } = await import('../lib/noah-registration.ts');
+  const { sha256Hex } = await import('../lib/noah-connect-requirements.ts');
+  const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
+  sql.exec('CREATE TABLE work_jobs (id TEXT, user_id TEXT, payload TEXT, revision INTEGER, updated_at TEXT, PRIMARY KEY (user_id, id))');
+  const key = 'f'.repeat(64), jobId = '00000000-0000-4000-8000-000000000777', at = NOW;
+  const job = { id: jobId, templateId: 'noah-registration', revision: 0, noahRegistration: { providerId: 'gone', providerName: 'テスト登録先', providerOrigin: 'https://t.example', agentId: 'agent-x', state: 'needs_user', startedAt: at, lastCheckedAt: at, expiresAt: at + 86_400_000 } };
+  sql.prepare('INSERT INTO work_jobs VALUES (?, ?, ?, 0, ?)').run(jobId, `noah-registration:${await sha256Hex(key)}`, JSON.stringify(job), new Date(at).toISOString());
+  const read = (now) => createNoahRegistrationApi({ db: d1(sql).db, providers: [], token: 't'.repeat(40), now: () => now })(new Request(`${ORIGIN}/api/noah/registration?job=${jobId}`, { headers: { 'X-Noah-Registration-Key': key } }));
+  assert.equal((await read(at + 1000)).status, 200);
+  assert.equal((await read(at + 86_400_000)).status, 410);
 });

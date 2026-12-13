@@ -293,7 +293,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     if (v2 && deps.hands) {
       // 手（作業票 293）: 受け終える前に、use: を 1 つずつ門に通す。2 回受けても、同じ実行の同じ番は 1 回だけ動く。
       try {
-        const acted = await deps.hands.act({ ownerId: owner, agentId: id, runId, timeZone: agent.timeZone, plan: record?.plan ?? null, uses: parsed.uses });
+        const acted = await deps.hands.act({ ownerId: owner, agentId: id, runId, plan: record?.plan ?? null, uses: parsed.uses });
         for (const event of acted.events) await enqueue({ ownerId: owner, agentId: id, source: 'work_returned', eventKey: event.eventKey, payload: { at: now, text: event.text } });
         for (const n of acted.notices) await notice(agent, n.code, n.key, n.immediate);
       } catch { log({ stage: 'hands', outcome: 'error' }); }

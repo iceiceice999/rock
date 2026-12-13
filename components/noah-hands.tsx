@@ -2,7 +2,7 @@
 /**
  * Agent の手と委任状（作業票 293 の 3.7）。続けて任せる（noah-standing.tsx）の中に置く。新しいページは作らない。
  * 開いていない時（GET が { open: false }）・読み込み中・この Agent が手を持たない時は、HTML に何も足さない。
- * 委任状の段: 持つ手・どの段の本人情報まで・相手・1 日の数・月の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
+ * 委任状の段: 持つ手・どの段の本人情報まで・相手・24 時間の数・30 日の登録の数・期限・進め方。同意すると、範囲の中は聞かずに進む。
  * 手の記録（いつ・どの手・どこに・結果）と、止めるボタン（mandate.revoke）。押す所は 44px 以上（noah-standing.module.css）。
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -115,8 +115,8 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <ul>{view.destinations.map(d => <li key={d.id}>{d.label}</li>)}</ul>
       <label className={styles.check}><input type="checkbox" checked={future === 'auto'} disabled={pending}
         onChange={event => { setFuture(event.target.checked ? 'auto' : 'ask'); setAgreed(false); }} />{t('同意の後に Noah が足した相手にも、聞かずに進める（本人確認の書類を渡す相手は、1 回だけ知らせます）')}</label>
-      <label>{t('1 日の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
-      <label>{t('月の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('24 時間の数（応募）')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label>{t('30 日の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
       <label>{t('進め方')}<select value={mode} disabled={pending} onChange={event => { setMode(event.target.value === 'confirm' ? 'confirm' : 'auto'); setAgreed(false); }}>
         <option value="auto">{t('範囲の中は聞かずに進める')}</option>
@@ -126,7 +126,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <button type="submit" disabled={!ready || pending}>{t('同意する')}</button>
     </form> : <div className={styles.status}>
-      <p>{t('委任状: {hands}。{level}。1 日 {sends} 件・月 {signups} 件まで。{date} まで。', {
+      <p>{t('委任状: {hands}。{level}。24 時間に {sends} 件・30 日に {signups} 件まで。{date} まで。', {
         hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
       })}</p>
       <div className={styles.actions}>

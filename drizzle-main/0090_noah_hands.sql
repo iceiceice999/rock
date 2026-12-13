@@ -37,6 +37,14 @@ BEGIN
   SELECT RAISE(ABORT, 'noah_mandates rows cannot be replaced');
 END;
 --> statement-breakpoint
+-- 別の id の REPLACE でも、生きている委任状を消させない（同じ本人・同じ Agent に生きている委任状が在る時、新しい生きている行は入らない。
+-- REPLACE が古い行を消す前に止まる。ON CONFLICT DO NOTHING と同じ「入らない」になる）。作り直しは、古い物を止めてから足す。
+CREATE TRIGGER IF NOT EXISTS noah_mandates_live_ignore BEFORE INSERT ON noah_mandates
+WHEN NEW.revoked_at IS NULL AND EXISTS (SELECT 1 FROM noah_mandates m WHERE m.owner_id = NEW.owner_id AND m.agent_id = NEW.agent_id AND m.revoked_at IS NULL)
+BEGIN
+  SELECT RAISE(IGNORE);
+END;
+--> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_mandates_no_delete BEFORE DELETE ON noah_mandates
 BEGIN
   SELECT RAISE(ABORT, 'noah_mandates is append-only');
@@ -85,6 +93,16 @@ CREATE TRIGGER IF NOT EXISTS noah_hand_calls_no_replace BEFORE INSERT ON noah_ha
 WHEN EXISTS (SELECT 1 FROM noah_hand_calls c WHERE c.id = NEW.id)
 BEGIN
   SELECT RAISE(ABORT, 'noah_hand_calls rows cannot be replaced');
+END;
+--> statement-breakpoint
+-- 別の id の REPLACE でも、前の行を消させない。一意の索引（同じ実行の同じ番・同じ対象）に当たる行がもう在る時は、その行は入らない
+-- （REPLACE が古い行を消す前に止まる。claim の ON CONFLICT DO NOTHING と同じ「入らない。変わった行は 0」）。
+CREATE TRIGGER IF NOT EXISTS noah_hand_calls_unique_ignore BEFORE INSERT ON noah_hand_calls
+WHEN EXISTS (SELECT 1 FROM noah_hand_calls c WHERE c.run_id = NEW.run_id AND c.seq = NEW.seq)
+  OR (NEW.target_key IS NOT NULL AND NEW.state <> 'skipped' AND EXISTS (SELECT 1 FROM noah_hand_calls c
+    WHERE c.owner_id = NEW.owner_id AND c.hand = NEW.hand AND c.destination = NEW.destination AND c.target_key = NEW.target_key AND c.state <> 'skipped'))
+BEGIN
+  SELECT RAISE(IGNORE);
 END;
 --> statement-breakpoint
 CREATE TRIGGER IF NOT EXISTS noah_hand_calls_no_delete BEFORE DELETE ON noah_hand_calls

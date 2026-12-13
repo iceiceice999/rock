@@ -1,4 +1,3 @@
-import { standingLocal, standingLocalDayStart, standingLocalToUtc } from './noah-standing-contract.ts';
 /**
  * Agent の「手」の台帳（作業票 293・設計 docs/noah/dove-and-registration-20261214.md 6 章）。
  * 手は、Agent が外に起こせる操作 1 つ。モデルは返事の最後に `use: <手> || <JSON>` と書くだけで、動かすのは AMC（lib/noah-hands-runner.ts）。
@@ -211,9 +210,13 @@ export function maxLevel(levels: readonly HandLevel[]): HandLevel {
   return levels.reduce<HandLevel>((top, level) => (handLevelRank(level) > handLevelRank(top) ? level : top), 'none');
 }
 
-/** 1 日と 1 か月の始まり。その Agent の時刻の地域で数える（地域が無い・正しくない時は UTC）。 */
-export const handDayStart = (ms: number, timeZone = 'UTC') => standingLocalDayStart(ms, timeZone);
-export const handMonthStart = (ms: number, timeZone = 'UTC') => standingLocalToUtc(`${standingLocal(ms, timeZone).day.slice(0, 7)}-01`, 0, timeZone);
+/**
+ * 数える幅。応募は「直前の 24 時間」、新しい登録は「直前の 30 日」で、本人と Agent ごとに数える。
+ * 地域の日や月で区切らない（本人が地域を変えるだけで、数をやり直せないように）。委任状を作り直しても、数は戻らない。
+ */
+export const HAND_SEND_WINDOW_MS = 24 * 3_600_000;
+export const HAND_SIGNUP_WINDOW_MS = 30 * 86_400_000;
+export const handWindows = (now: number) => ({ sendsSince: now - HAND_SEND_WINDOW_MS, signupsSince: now - HAND_SIGNUP_WINDOW_MS });
 /** 読んだ募集に応募してよい日数。 */
 export const NOAH_HAND_POSTING_DAYS = 14;
 /** 期限（同意した時から n か月）。 */

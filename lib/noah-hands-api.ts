@@ -93,8 +93,8 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       && new Set(b.destinations).size === b.destinations.length && b.destinations.every((d) => typeof d === 'string' && HAND_DESTINATION.test(d) && table.has(d));
     const destinations: string[] = listed ? [...b.destinations as string[]].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)) : fail('相手を確認してください。');
     if (b.future !== 'ask' && b.future !== 'auto') fail('後から足された相手の扱いを確認してください。');
-    const sendsPerDay = int(b.sendsPerDay, 0, L.sendsPerDayMax, `1 日の数は 0〜${L.sendsPerDayMax} にしてください。`);
-    const signupsPerMonth = int(b.signupsPerMonth, 0, L.signupsPerMonthMax, `月の登録の数は 0〜${L.signupsPerMonthMax} にしてください。`);
+    const sendsPerDay = int(b.sendsPerDay, 0, L.sendsPerDayMax, `24 時間の数は 0〜${L.sendsPerDayMax} にしてください。`);
+    const signupsPerMonth = int(b.signupsPerMonth, 0, L.signupsPerMonthMax, `30 日の登録の数は 0〜${L.signupsPerMonthMax} にしてください。`);
     const months = int(b.months, 1, L.monthsMax, `期限は 1〜${L.monthsMax} か月にしてください。`);
     if (b.mode !== 'auto' && b.mode !== 'confirm') fail('進め方を確認してください。');
     if (b.textVersion !== NOAH_MANDATE_TEXT_VERSION) fail('委任状の文が更新されました。読み直して同意してください。', 409);

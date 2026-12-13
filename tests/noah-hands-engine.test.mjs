@@ -111,7 +111,7 @@ void test('同時に 2 つ来た同じ対象: 一意の索引で 1 つだけ入�
   // 2 つの Agent に実行中の印を付ける（本体は 1 本人 1 つだが、表の守りだけを確かめる）。
   await f.entrust(); await f.entrust({ agentId: AGENT2 });
   const mandateId = await f.agree();
-  const guard = { mandateId, now: NOW, brakeScopes: ['all'], sendsPerDay: 10, signupsPerMonth: 5, dayStart: 0, monthStart: 0 };
+  const guard = { mandateId, now: NOW, brakeScopes: ['all'], sendsPerDay: 10, signupsPerMonth: 5, sendsSince: 0, signupsSince: 0 };
   f.sql.prepare("UPDATE noah_standing_agents SET running_run_id = ?, running_since = ? WHERE agent_id = ?").run('00000000-0000-4000-8000-00000000aaa1', NOW, AGENT);
   f.sql.prepare("UPDATE noah_standing_agents SET running_run_id = ?, running_since = ? WHERE agent_id = ?").run('00000000-0000-4000-8000-00000000aaa2', NOW, AGENT2);
   const call = (agentId, runId, id) => ({ id, ownerId: OWNER, agentId, runId, seq: 0, hand: 'earn.proposal.send', destination: 'coconala-requests', targetKey: 'coconala_9', argsDigest: 'a'.repeat(64), mandateId: null, decision: 'run', reason: null, state: 'claimed', createdAt: NOW });
@@ -264,7 +264,7 @@ void test('直し 1.1: 止める操作と同時に来ても、claim の 1 つの
   const mandateId = await f.agree();
   f.sql.prepare('UPDATE noah_standing_agents SET running_run_id = ?, running_since = ? WHERE agent_id = ?').run('00000000-0000-4000-8000-00000000ddd0', NOW, AGENT);
   const call = (id, seq) => ({ id, ownerId: OWNER, agentId: AGENT, runId: '00000000-0000-4000-8000-00000000ddd0', seq, hand: 'earn.sources.read', destination: 'coconala-requests', targetKey: null, argsDigest: 'a'.repeat(64), mandateId, decision: 'run', reason: null, state: 'claimed', createdAt: NOW });
-  const guard = { mandateId, now: NOW, brakeScopes: ['all', 'destination:coconala-requests', `owner:${OWNER}`, `pair:${OWNER}:coconala-requests`], sendsPerDay: 10, signupsPerMonth: 5, dayStart: 0, monthStart: 0 };
+  const guard = { mandateId, now: NOW, brakeScopes: ['all', 'destination:coconala-requests', `owner:${OWNER}`, `pair:${OWNER}:coconala-requests`], sendsPerDay: 10, signupsPerMonth: 5, sendsSince: 0, signupsSince: 0 };
   assert.equal(await f.handsStore.claim(call('00000000-0000-4000-8000-00000000ddd1', 0), guard), true);
   await f.handsStore.setBrake({ id: '00000000-0000-4000-8000-00000000ddd9', scope: `owner:${OWNER}`, reason: 'x', setBy: 'operator', now: NOW });
   assert.equal(await f.handsStore.claim(call('00000000-0000-4000-8000-00000000ddd2', 1), guard), false);
@@ -279,9 +279,14 @@ void test('直し 1.11: REPLACE で、手の記録の unknown の行と、止め
   const mandateId = await f.agree({ revoked: true });
   f.sql.prepare(`INSERT INTO noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
     VALUES ('00000000-0000-4000-8000-00000000eee1', ?, ?, '00000000-0000-4000-8000-00000000eee0', 0, 'earn.proposal.send', 'coconala-requests', 'coconala_9', ?, NULL, 'run', NULL, 'unknown', ?, ?)`).run(OWNER, AGENT, 'b'.repeat(64), NOW, NOW);
+  // 同じ id で、同じ実行の同じ番に当たる時は、一意の索引の trigger が先に黙って捨てる（直し 2-2）。どちらでも行は変わらない。
+  const refused = (run) => { try { return run().changes === 0; } catch (error) { return /cannot be replaced/u.test(error.message); } };
   for (const verb of ['INSERT OR REPLACE INTO', 'REPLACE INTO']) {
+    assert.ok(refused(() => f.sql.prepare(`${verb} noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
+      VALUES ('00000000-0000-4000-8000-00000000eee1', ?, ?, '00000000-0000-4000-8000-00000000eee0', 0, 'earn.proposal.send', 'coconala-requests', 'coconala_9', ?, NULL, 'skip', 'x', 'skipped', ?, NULL)`).run(OWNER, AGENT, 'b'.repeat(64), NOW)));
+    // 同じ id で、ほかの一意の索引に当たらない時は、id の trigger が止める。
     assert.throws(() => f.sql.prepare(`${verb} noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
-      VALUES ('00000000-0000-4000-8000-00000000eee1', ?, ?, '00000000-0000-4000-8000-00000000eee0', 0, 'earn.proposal.send', 'coconala-requests', 'coconala_9', ?, NULL, 'skip', 'x', 'skipped', ?, NULL)`).run(OWNER, AGENT, 'b'.repeat(64), NOW), /cannot be replaced/u);
+      VALUES ('00000000-0000-4000-8000-00000000eee1', ?, ?, '00000000-0000-4000-8000-00000000eee9', 1, 'earn.sources.read', 'coconala-requests', NULL, ?, NULL, 'skip', 'x', 'skipped', ?, NULL)`).run(OWNER, AGENT, 'b'.repeat(64), NOW), /cannot be replaced/u);
     assert.throws(() => f.sql.prepare(`${verb} noah_mandates (id, owner_id, agent_id, design_digest, hands, level, destinations, future, sends_per_day, signups_per_month, mode, acks, text_version, agreed_at, expires_at, revoked_at)
       VALUES (?, ?, ?, ?, '[]', 'none', '[]', 'ask', 1, 1, 'auto', '[]', 'v', 1, 2, NULL)`).run(mandateId, OWNER, AGENT, 'c'.repeat(64)), /cannot be replaced/u);
   }
@@ -289,16 +294,77 @@ void test('直し 1.11: REPLACE で、手の記録の unknown の行と、止め
   assert.notEqual(f.rows('noah_mandates')[0].revoked_at, null);
 });
 
-void test('直し 1.9: 1 日の数は、その Agent の地域（東京）の 0 時で戻る', async (t) => {
+void test('直し 2-1: 応募の数は直前の 24 時間で数える。地域を変えても・委任状を作り直しても戻らない。24 時間たつと戻る', async (t) => {
   const f = handsFixture(t);
-  f.set(Date.UTC(2026, 11, 14, 14, 58)); // 東京の 23:58
-  await f.entrust(); await f.agree({ sendsPerDay: 1 }); await f.read(['coconala_31', 'coconala_32', 'coconala_33']);
-  await f.round(reply(handLine('earn.proposal.send', proposal('coconala_31', { dueOn: '2026-12-25' }))));
-  await f.round(reply(handLine('earn.proposal.send', proposal('coconala_32', { dueOn: '2026-12-25' }))));
-  assert.equal(f.rows('noah_hand_calls', "target_key = 'coconala_32'")[0].reason, 'cap');
-  f.set(Date.UTC(2026, 11, 14, 15, 1)); // 東京の 0:01（UTC ではまだ 14 日）
-  await f.round(reply(handLine('earn.proposal.send', proposal('coconala_33', { dueOn: '2026-12-25' }))));
-  assert.equal(f.rows('noah_hand_calls', "target_key = 'coconala_33'")[0].state, 'sent');
+  await f.entrust(); await f.agree({ sendsPerDay: 1 }); await f.read(['coconala_31', 'coconala_32', 'coconala_33', 'coconala_34']);
+  const send = (id) => f.round(reply(handLine('earn.proposal.send', proposal(id))));
+  const reasonOf = (id) => f.rows('noah_hand_calls', 'target_key = ? ORDER BY created_at DESC', id)[0];
+  await send('coconala_31');
+  assert.equal(reasonOf('coconala_31').state, 'sent');
+  // 本人が地域を「0 時を過ぎたばかり」の所に変えても、数は戻らない。
+  for (const zone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+    f.sql.prepare('UPDATE noah_standing_agents SET time_zone = ? WHERE agent_id = ?').run(zone, AGENT);
+    await send('coconala_32');
+  }
+  assert.deepEqual(f.rows('noah_hand_calls', "target_key = 'coconala_32'").map((r) => r.reason), ['cap', 'cap']);
+  // 委任状を止めて作り直しても、数は戻らない（本人と Agent ごとに数える）。
+  await f.handsStore.revoke(OWNER, AGENT, f.time());
+  await f.agree({ sendsPerDay: 1 });
+  await send('coconala_33');
+  assert.equal(reasonOf('coconala_33').reason, 'cap');
+  // 24 時間たつと戻る。
+  f.advance(24 * 3_600_000 + 1);
+  await f.read(['coconala_34']);
+  await send('coconala_34');
+  assert.equal(reasonOf('coconala_34').state, 'sent');
+});
+
+void test('直し 2-1: 新しい登録の数は直前の 30 日で数える', async (t) => {
+  const f = handsFixture(t);
+  await f.entrust(); await f.agree({ signupsPerMonth: 1, level: 'document', months: 3 });
+  const signup = (destination, level) => f.round(reply(handLine('registration.start', { destination, level })));
+  await signup('test-site', 'contact');
+  f.advance(29 * DAY);
+  await signup('kyc-site', 'document');
+  assert.equal(f.rows('noah_hand_calls', "destination = 'kyc-site'")[0].reason, 'cap');
+  f.advance(DAY + 1);
+  await signup('kyc-site', 'document');
+  assert.deepEqual(f.rows('noah_hand_calls', "destination = 'kyc-site' ORDER BY created_at").map((r) => r.state), ['skipped', 'sent']);
+});
+
+void test('直し 2-2: 別の id の REPLACE でも、手の記録の行と、生きている委任状を消せない。今ある道は前と同じ', async (t) => {
+  const f = handsFixture(t);
+  await f.entrust();
+  const mandateId = await f.agree();
+  const insert = (verb, id, run, seq, target, state, decision = 'run', settled = NOW) => f.sql.prepare(`${verb} noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
+    VALUES (?, ?, ?, ?, ?, 'earn.proposal.send', 'coconala-requests', ?, ?, NULL, ?, NULL, ?, ?, ?)`).run(id, OWNER, AGENT, run, seq, target, 'b'.repeat(64), decision, state, NOW, state === 'claimed' || state === 'skipped' ? null : settled);
+  const R = (n) => `00000000-0000-4000-8000-0000000a${String(n).padStart(4, '0')}`;
+  insert('INSERT INTO', R(1), R(100), 0, 'coconala_7', 'unknown');
+  insert('INSERT INTO', R(2), R(101), 0, 'coconala_8', 'sent');
+  for (const verb of ['INSERT OR REPLACE INTO', 'REPLACE INTO']) {
+    // (a) 同じ実行の同じ番・(b) 同じ対象を、新しい id で置き換えようとしても、何も変わらない。
+    assert.equal(insert(verb, R(3), R(100), 0, null, 'skipped', 'skip').changes, 0);
+    assert.equal(insert(verb, R(4), R(999), 0, 'coconala_8', 'sent').changes, 0);
+    // (c) 生きている委任状を、新しい id で置き換えようとしても、何も変わらない。
+    assert.equal(f.sql.prepare(`${verb} noah_mandates (id, owner_id, agent_id, design_digest, hands, level, destinations, future, sends_per_day, signups_per_month, mode, acks, text_version, agreed_at, expires_at, revoked_at)
+      VALUES (?, ?, ?, ?, '[]', 'none', '[]', 'ask', 1, 1, 'auto', '[]', 'v', 1, 2, NULL)`).run(R(5), OWNER, AGENT, 'c'.repeat(64)).changes, 0);
+  }
+  assert.deepEqual(f.rows('noah_hand_calls', '1 = 1 ORDER BY id').map((r) => [r.id, r.state]), [[R(1), 'unknown'], [R(2), 'sent']]);
+  assert.deepEqual(f.rows('noah_mandates').map((r) => [r.id, r.revoked_at]), [[mandateId, null]]);
+  // 今ある道: 作り直し（古い物を止めてから足す）は入る。同じ対象の skipped の行は入る。
+  const again = await f.agree();
+  assert.deepEqual(f.rows('noah_mandates', 'revoked_at IS NULL').map((r) => r.id), [again]);
+  assert.equal(insert('INSERT INTO', R(6), R(102), 0, 'coconala_8', 'skipped', 'skip').changes, 1);
+});
+
+void test('直し 2-3: 聞く知らせの鍵は、相手の ID が長くても切れずに別々になる', async (t) => {
+  const long = (c) => 'x'.repeat(70) + c;
+  const f = handsFixture(t, { destination: (hand, id) => (id.startsWith('x') ? { level: 'contact' } : id === 'coconala-requests' ? { level: 'none' } : null) });
+  await f.entrust(); await f.agree({ destinations: ['coconala-requests'], future: 'ask' });
+  await f.round(reply(handLine('registration.start', { destination: long('a'), level: 'contact' }), handLine('registration.start', { destination: long('b'), level: 'contact' })));
+  const keys = f.rows('noah_standing_messages', "code = 'hands:ask'").map((r) => r.dedupe_key);
+  assert.equal(keys.length, 2);
+  assert.ok(keys.every((k) => /^hands:ask:[0-9a-f]{64}$/u.test(k)));
 });
 
 void test('直し 1.3: 本人が登録先ごとに決めた事を、手の道は越えない', async (t) => {

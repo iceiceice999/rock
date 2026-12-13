@@ -9,9 +9,8 @@
  * - 出来事・記録・ログに、本人情報の値を入れない（記録は引数の SHA-256 だけ。まとめは実行する役が作る、公開してよい短い文）。
  */
 import { handGate, type HandCallState, type HandOwnerSetting, type HandRuleVerdict } from './noah-hand-gate.ts';
-import { standingLocal } from './noah-standing-contract.ts';
 import {
-  NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDayStart, handDesignDigest, handDestination, handEventKey, handKind, handMonthStart, handPromptLines,
+  NOAH_HANDS_LIMITS as L, designHands, handArgs, handArgsDigest, handDesignDigest, handDestination, handEventKey, handKind, handPromptLines, handWindows, sha256,
   handReady, handTarget, maxLevel, type HandArgs, type HandLevel, type HandName, type ProposalSendArgs, type RegistrationStartArgs,
 } from './noah-hands.ts';
 import type { NoahHandsStore } from './noah-hands-store.ts';
@@ -52,7 +51,7 @@ export type HandRunNotice = { code: 'hands:ask' | 'hands:document' | 'hands:brak
 export type StandingHands = {
   prepare(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan }): Promise<{ version: string; render: (plan: SavedPersonalPlan, context: string) => string } | null>;
   isV2(ownerId: string, agentId: string, runId: string): Promise<boolean>;
-  act(input: { ownerId: string; agentId: string; runId: string; timeZone?: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
+  act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
 };
 
 const today = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -92,9 +91,9 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     return (await store.run(ownerId, agentId, runId)) !== null;
   }
 
-  async function act(input: { ownerId: string; agentId: string; runId: string; timeZone?: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }) {
+  async function act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }) {
     const events: HandRunEvent[] = [], notices: HandRunNotice[] = [];
-    const owner = input.ownerId, agentId = input.agentId, runId = input.runId, zone = input.timeZone ?? 'UTC';
+    const owner = input.ownerId, agentId = input.agentId, runId = input.runId;
     await store.staleToUnknown(owner, runId, deps.now());
     const design = { hands: designHands(input.plan?.hands) ?? [], digest: input.plan ? await handDesignDigest(input.plan) : '' };
     let runs = 0;
@@ -107,7 +106,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         continue;
       }
       // 委任状・ブレーキ・数は、手を 1 つ動かすたびに読み直す（途中で止めた後に、残りの手を通さない）。
-      const now = deps.now(), day = standingLocal(now, zone).day;
+      const now = deps.now(), day = today(now);
       const mandate = await store.mandate(owner, agentId);
       const brakes = (await store.brakes()).map((b) => b.scope);
       const hand = use.hand;
@@ -115,8 +114,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const info = deps.destination(hand, destination);
       const level: HandLevel = hand === 'registration.start' ? maxLevel([(args as RegistrationStartArgs).level, info?.level ?? 'none']) : 'none';
       const previous = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
-      const bounds = { dayStart: handDayStart(now, zone), monthStart: handMonthStart(now, zone) };
-      const counts = await store.counts(owner, bounds);
+      const bounds = handWindows(now);
+      const counts = await store.counts(owner, agentId, bounds);
       const owned = handKind(hand) === 'identity' && deps.ownerSetting ? await deps.ownerSetting(owner, hand, destination).catch(() => 'paused' as const) : undefined;
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
       const gate = handGate({
@@ -133,7 +132,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         if (!await store.record({ ...call, decision, reason, state: 'skipped' })) return (await store.bySeq(runId, seq)) ? 'replay' : 'gone';
         push(seq, handResultText({ hand, destination, targetKey: call.targetKey, state: 'skipped', reason, previous: prev }));
         // 聞く時は、同じ委任状・同じ印・同じ相手につき 1 回だけ知らせる。
-        if (decision === 'ask') notices.push({ code: 'hands:ask', key: `hands:ask:${mandate?.id ?? '-'}:${reason}:${destination}`, immediate: false });
+        // 鍵は切らずに SHA-256 にする（相手の ID が長くても、別の知らせと同じ鍵にならない）。
+        if (decision === 'ask') notices.push({ code: 'hands:ask', key: `hands:ask:${await sha256(JSON.stringify([mandate?.id ?? null, reason, destination]))}`, immediate: false });
         return 'recorded';
       };
       if (gate.decision !== 'run') {

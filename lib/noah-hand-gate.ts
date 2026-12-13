@@ -1,7 +1,7 @@
 /**
  * 手の門（作業票 293 の 3.4・設計 6.2）。純粋な関数。上から順に 8 つの条件を見て、最初に欠けた所の印を返す。
  * 判定は Agent の返事ではなく、このコードがする（AGENTS.md §7「Eve は自分が作った組み合わせを合格にしない」）。
- * skip は本人に聞かない・鳴らさない。ask は、委任状が「毎回確かめる」で、欠けたのが範囲（out_of_scope）だけの時。
+ * skip は本人に聞かない・鳴らさない。ask は、欠けたのが「聞いてよい印」（new_destination・owner_confirm・changed。委任状が confirm の時は out_of_scope も）だけの時。
  */
 import {
   NOAH_HANDS_LIMITS, NOAH_HAND_POSTING_DAYS, handKind, handLevelRank, type HandArgs, type HandLevel, type HandMandate, type HandName, type ProposalSendArgs,
@@ -146,7 +146,7 @@ export function handGateFailures(input: HandGateInput): { failures: HandGateReas
   return previous ? { failures, previous } : { failures };
 }
 
-/** 門の判定。全部満たす → run。confirm の委任状で、欠けたのが範囲だけ → ask。それ以外 → skip。 */
+/** 門の判定。全部満たす → run。欠けたのが「聞いてよい印」だけ → ask。それ以外 → skip。 */
 export function handGate(input: HandGateInput): HandGateResult {
   const { failures, previous } = handGateFailures(input);
   if (!failures.length) return { decision: 'run', reason: null };
