@@ -1,6 +1,8 @@
 ## 2026-12-13
 
 - ニューロンの有料の仕組みを足した: 数え方（実費 ÷ 0.000011 ドル、超えた分は実費 ＋ 5.5%）・eSIM の人に月 100,000（計算枠の台帳の grant/base、月に 1 回）・クラウドの仕事の取り置きと確定（spend → 預かり口 → fee・refund）・超えた分をアキラ決済の cloud_usage の行へ・かぶりのニューロンを台帳へ・メニューのニューロンのカードの 3 つの数（`lib/noah-neuron.ts`・`lib/noah-neuron-meter.ts`・`lib/noah-cloud-api.ts`・実行器の `funding: 'ledger'`）。設定 `NOAH_NEURON_PAID` は閉じたまま（作業票 283、[PR #343](https://github.com/iceiceice999/rock/pull/343)）。
+- mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
+- 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。
 - Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
 - お金の決まりを 4 つ直した（作業票 278）: 寄港日（満月の日と次の日の 48 時間。`lib/noah-port-day.ts`）にだけ払い出しの実行と月の請求の集金を行う（`portDayOnly`。月の明細の期限は寄港日から数え、待つ間に未請求がしきい値に届いた人は寄港日でなくても集める）、会社の取り分が 0% の行は決済の実費を受け取る側が持つ（`pspBearerZeroTake`）、名義を売った時の 16% の遺伝子の作者への内訳の式（`akiraLineageShares`。祖先の作者の記録が名義につながるまで、帳簿は動かさず `detail.lineage` に記録のみ）、手数料の最低 5,000 円を外す。「お金」の画面に次の寄港日を 1 行。D1・設定・Stripe の呼び方は変えていない（PR #334）。
 - Pass（つなげると付く番号つきの券）を足した: 詳細の「接続」の下に「Pass No.○・枚数」の 1 行（`lib/noah-pass.ts`・`components/noah-pass-line.tsx`。接続の表だけから数え、表も列も足さない）。つなげる数は有料で無限（`NOAH_PLAN_CARDS.paid` を `null` に、残りの枠の `limit` は `null` 可）。有料の読み方に eSIM の利用権を足した（`lib/noah-plan-server.ts`。切り替え `NOAH_PLAN_LIMITS` は閉じたまま）（作業票 279、PR #337）。
