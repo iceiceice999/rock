@@ -369,12 +369,14 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (input.instant) detailObject.instant = true;
     const detail = JSON.stringify(detailObject);
     if (detail.length > 2000) throw new NoahAgentError('行の中身が大きすぎます。', 400);
+    const takeBps = creatorOwnerId === null ? 10_000 : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
       agentRef: akiraAgentRef(optionalText(input.agentRef, 3, 300, 'Agent の番号')), titleTradeId, detail, instant: input.instant === true,
-      takeBps: creatorOwnerId === null ? 10_000 : rules.takeBps,
-      pspBearer: creatorOwnerId === null ? 'company' as const : rules.pspBearer,
+      takeBps,
+      // 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ（2026-12-13。設計 5.4）。
+      pspBearer: creatorOwnerId === null ? 'company' as const : takeBps === 0 ? rules.pspBearerZeroTake : rules.pspBearer,
     };
   }
 
@@ -834,12 +836,12 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   );
 
   /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。 */
-  async function dueWork(limit: number) {
+  async function dueWork(limit: number, input: { skipMonth?: boolean } = {}) {
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
     );
     const open = await all<AkiraStatementRow>(
-      "SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant' ORDER BY created_at LIMIT ?",
+      `SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant'${input.skipMonth ? " AND cause<>'month'" : ''} ORDER BY created_at LIMIT ?`,
       realm, rules.minChargeMinor, limit,
     );
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(

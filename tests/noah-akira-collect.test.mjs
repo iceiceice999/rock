@@ -436,3 +436,46 @@ void test('bank transfer: offered from 50,000 yen, waits without failing, pays l
   assert.equal(closed.body.result.collection.state, 'canceled');
   assert.equal([...fake.state.sessions.values()].pop().status, 'expired');
 });
+
+// ---------------------------------------------------------------------------
+// 寄港日（task 278 の 1.2）。月の終わりの請求は、寄港日にだけ集める。しきい値の請求は、いつでも。
+// ---------------------------------------------------------------------------
+const PORT_DAY_OPENS = Date.UTC(2026, 11, 24);
+
+async function monthStatement(f, owner = 'payer') {
+  await withMethod(f, owner);
+  const add = (kind, amountMinor, reference) => f.store.addLine({ ownerId: owner, kind, amountMinor, reference: `${owner}-${reference}`, label: reference, month: '2026-11' });
+  await add('plan', 800, 'plan');
+  assert.equal((await add('cloud_usage', 123, 'cloud')).statement, null, '1,000 円より少ないので、しきい値の請求は作らない');
+  const closed = await f.store.closeMonth('2026-11', { actor: 'op' });
+  assert.equal(closed.formed, 1);
+  return f.sql.prepare("SELECT * FROM noah_akira_statements WHERE cause='month'").get();
+}
+
+void test('portDayOnly: the month statement is collected on a port day only', async (t) => {
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES });
+  assert.equal(f.rules.portDayOnly, true);
+  const statement = await monthStatement(f);
+  assert.equal((await collect.collectDue()).collected, 0, '2026-12-05 は寄港日ではない');
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'open');
+  f.advance(PORT_DAY_OPENS - 1 - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 0, '開く 1 ミリ秒前');
+  f.advance(1);
+  assert.equal((await collect.collectDue()).collected, 1, '開いた時');
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+});
+
+void test('portDayOnly off: the month statement is collected any day', async (t) => {
+  const { f, collect } = setup(t, { rules: JSON.stringify({ takeBps: 0, pspBearer: 'creator', portDayOnly: false }) });
+  await monthStatement(f);
+  assert.equal((await collect.collectDue()).collected, 1);
+});
+
+void test('portDayOnly: a threshold statement is still collected on an ordinary day', async (t) => {
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  const statement = await p4(f);
+  assert.equal(f.sql.prepare('SELECT cause FROM noah_akira_statements WHERE id=?').get(statement.id).cause, 'threshold');
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+});

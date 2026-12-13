@@ -5,7 +5,7 @@
  * 文に入れる数は、入口の limits から読む。画面の file に、決めた数を書かない。
  * 入口が { open: false } の時は「準備中です。」だけを出す。タブ「お金」は、open が真の時だけ出す。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Wallet } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -13,6 +13,7 @@ import { useNoahLocale } from './noah-locale';
 import NoahAkiraTitle, { type AkiraTitleLimits, type AkiraTradeItem } from './noah-akira-title';
 import NoahTitleCare from './noah-title-care';
 import styles from './noah-akira-money.module.css';
+import { noahPortDay } from '@/lib/noah-port-day';
 
 type ReceiptRow = { key: string; amountMinor: number };
 type Statement = {
@@ -28,7 +29,7 @@ type Limits = {
   payoutBankFeeMinor: number; bankFromMinor?: number | null;
 } & AkiraTitleLimits;
 export type AkiraView = {
-  open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; limits?: Limits; ownerScope?: string;
+  open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; limits?: Limits; ownerScope?: string;
   me?: {
     balanceMinor: number; offset: boolean; capMinor: number; usageThisMonthMinor: number; unpaidMinor: number;
     method: { label: string } | null; restricted: boolean; payoutMinMinor: number | null; payoutAgreed: boolean;
@@ -46,6 +47,11 @@ const STATEMENT_STATES: Record<Statement['state'], string> = {
 const PAYOUT_STATES: Record<string, string> = {
   pending: '振込待ち', requested: '送金中', paid: '振込済み', failed: 'やり直し待ち', held: '保留', unknown: '確認中',
 };
+const subscribeNothing = () => () => {};
+/** 次の寄港日の満月の時刻（文字）。サーバーと初回の描画は空で、描画の後に端末の時刻で出す。 */
+const nextPortDaySnapshot = () => String(noahPortDay(Date.now()).fullMoonAt);
+const nextPortDayServerSnapshot = () => null;
+
 const PAYER_KEYS = [['paid', '払った額'], ['toCreator', '作者へ'], ['toCompany', 'Noah へ']] as const;
 const CREATOR_KEYS = [['sold', '売れた額'], ['company', 'Noah の分'], ['pspShare', '決済の実費'], ['receive', '受け取る額']] as const;
 
@@ -81,6 +87,9 @@ export function AkiraReceipt({ receipt, view, className }: { receipt: ReceiptRow
       {keys.map(([key, label]) => (
         <div key={key} className={styles.receiptRow}><dt>{t(label)}</dt><dd>{yen(value(key))}</dd></div>
       ))}
+      {view === 'creator' && value('company') === 0 && value('pspShare') > 0 && (
+        <div className={styles.receiptRow} data-sub="true"><dt>{t('会社の取り分 0 円・決済の会社の実費 {cost}', { cost: yen(value('pspShare')) })}</dt><dd /></div>
+      )}
       {view === 'payer' && value('toPsp') > 0 && (
         <div className={styles.receiptRow} data-sub="true"><dt>{t('このうち、Noah が決済会社へ払う額')}</dt><dd>{yen(value('toPsp'))}</dd></div>
       )}
@@ -119,6 +128,7 @@ export default function NoahAkiraMoney() {
   const [salesMonth, setSalesMonth] = useState('');
   const [sales, setSales] = useState<{ month: string; lines: (Line & { receipt: ReceiptRow[] })[] } | null>(null);
   const [tradeId, setTradeId] = useState<string | null>(null);
+  const portDayMoon = useSyncExternalStore(subscribeNothing, nextPortDaySnapshot, nextPortDayServerSnapshot);
 
   useEffect(() => {
     let stopped = false;
@@ -235,6 +245,10 @@ export default function NoahAkiraMoney() {
         <strong className={styles.balance}>{yen(Math.abs(me.balanceMinor))}</strong>
         {view.realm === 'test' && <span className={styles.badge}>{t('テスト取引（お金は動きません）')}</span>}
       </section>
+
+      {view.portDayOnly && portDayMoon !== null && (
+        <p className={styles.muted}>{t('次の寄港日: {date}（満月）', { date: new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' }).format(new Date(Number(portDayMoon))) })}</p>
+      )}
 
       <section className={styles.box}>
         <h2>{t('今月の利用')}</h2>

@@ -8,6 +8,8 @@ export const NOAH_AKIRA_MESSAGES: Record<string, readonly [string, string, strin
   売れた額: ['Sold for', '售出金额', '판매 금액', 'Vendido por', 'مبلغ البيع'],
   'Noah の分': ['Noah’s share', 'Noah 的部分', 'Noah 몫', 'Parte de Noah', 'حصة Noah'],
   決済の実費: ['Payment cost', '支付实际费用', '결제 실비', 'Coste del pago', 'تكلفة الدفع الفعلية'],
+  '次の寄港日: {date}（満月）': ['Next port day: {date} (full moon)', '下一个寄港日：{date}（满月）', '다음 입항일: {date} (보름달)', 'Próximo día de puerto: {date} (luna llena)', 'يوم الميناء التالي: {date} (البدر)'],
+  '会社の取り分 0 円・決済の会社の実費 {cost}': ['Company share ¥0 · payment company’s actual cost {cost}', '公司分成 0 日元・支付公司的实际费用 {cost}', '회사 몫 0엔 · 결제 회사의 실비 {cost}', 'Parte de la empresa 0 ¥ · coste real de la empresa de pagos {cost}', 'حصة الشركة 0 ين · التكلفة الفعلية لشركة الدفع {cost}'],
   受け取る額: ['You receive', '你收到的金额', '받는 금액', 'Recibes', 'المبلغ الذي تستلمه'],
   "お金": ["Money", "资金", "돈", "Dinero", "المال"],
   "{date} の明細": ["Statement of {date}", "{date} 的账单", "{date} 명세서", "Extracto del {date}", "كشف {date}"],
