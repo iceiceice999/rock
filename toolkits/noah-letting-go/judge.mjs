@@ -77,7 +77,7 @@ export function reportFingerprint(items) {
 /**
  * @param {object} input
  * @param {string[]} input.roots  folders the person chose
- * @param {object|null} input.client  model client from model.mjs, or null for rules only
+ * @param {object|null} [input.client]  model client from model.mjs, or null for rules only
  * @param {object} [input.profile]  the 「今のわたし」 card; read from the state folder when absent
  */
 export async function lookOver({
@@ -127,14 +127,15 @@ export async function lookOver({
       if (!model || model.error) modelFailures++;
     }
     const answers = model && !model.error ? model.answers : null;
-    let { category, basis } = classify({
+    const split = classify({
       protectWords: signals.protectWords,
       duplicateOf: signals.duplicateOf,
       answers,
       readable: excerpt.readable,
       reobtainableType: signals.reobtainableType,
     });
-    if (needsModel && !answers && category === CATEGORIES.unjudged) basis = 'model-failed';
+    const category = split.category;
+    const basis = needsModel && !answers && category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
     const item = {
       id: itemId(file),
       path: file.path,

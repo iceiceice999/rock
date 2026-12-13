@@ -16,7 +16,7 @@ import { loadProfile, lookOver, publicReport, saveProfile } from './judge.mjs';
 import { DEFAULT_LOCAL_MODEL, modelClient } from './model.mjs';
 import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
 
-function option(args, name, fallback = undefined) {
+function option(args, name, fallback) {
   const index = args.indexOf(name);
   if (index < 0) return fallback;
   const value = args[index + 1];

@@ -150,7 +150,7 @@ export function datesIn(text) {
     if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) continue;
     found.add(date.toISOString().slice(0, 10));
   }
-  return [...found].sort();
+  return [...found].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** True when the text has dates and every one of them is before `today` (YYYY-MM-DD). */
@@ -180,11 +180,11 @@ export function shortText(text, max = 140) {
  * the table makes the file 迷う, never 手放す.
  *
  * @param {object} input
- * @param {string[]} input.protectWords  words found by the fixed rules
- * @param {string|null} input.duplicateOf  path of the copy that is kept
- * @param {object|null} input.answers  normalised model answers, or null when no model ran
- * @param {boolean} input.readable  false when the content could not be read
- * @param {boolean} input.reobtainableType  installer and similar
+ * @param {string[]} [input.protectWords]  words found by the fixed rules
+ * @param {string|null} [input.duplicateOf]  path of the copy that is kept
+ * @param {object|null} [input.answers]  normalised model answers, or null when no model ran
+ * @param {boolean} [input.readable]  false when the content could not be read
+ * @param {boolean} [input.reobtainableType]  installer and similar
  * @returns {{category: string, basis: string}}
  */
 export function classify({ protectWords = [], duplicateOf = null, answers = null, readable = true, reobtainableType = false }) {

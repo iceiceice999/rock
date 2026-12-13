@@ -1,0 +1,21 @@
+/* 手放す物を見分ける（components/noah-letting-go.tsx）。共通の部分は noah-print-queue-recovery.module.css を使い、ここには足りない物だけ置く。
+   色と線は Noah の表示モードの変数に合わせる。 */
+.field { display: grid; gap: 6px; margin: 12px 0 0; min-width: 0; }
+.field > span { font-weight: 700; }
+.field input,
+.field textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 12px; background: transparent; color: inherit; font: inherit; line-height: 1.5; }
+.field textarea { resize: vertical; }
+/* 場所・日付・注意の小さい行。長いパスははみ出さずに折り返す。 */
+.path { display: block; color: var(--noah-theme-muted, #6b6475); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.name { font-weight: 700; overflow-wrap: anywhere; }
+.question { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--noah-theme-raised, rgba(127, 92, 170, 0.08)); line-height: 1.5; }
+.items { display: grid; gap: 12px; margin: 8px 0 0; padding: 0; list-style: none; }
+.items > li { display: grid; gap: 4px; min-width: 0; padding-block: 10px; border-top: 1px solid var(--noah-theme-line, #e5e5e8); line-height: 1.6; }
+.items > li:first-child { border-top: 0; }
+/* 4 つの分けの件数。狭い幅では 2 列にする。 */
+.summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 8px 0 12px; padding: 0; list-style: none; }
+.summary li { min-width: 0; padding: 10px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 12px; text-align: center; overflow-wrap: anywhere; }
+.summary strong { display: block; font-size: 22px; line-height: 1.2; }
+@media (max-width: 520px) {
+  .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

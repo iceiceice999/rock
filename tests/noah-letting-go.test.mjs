@@ -164,7 +164,7 @@ test('walking skips app bundles, hidden folders and the candidate folder; copies
   await mkdir(join(docs, record.CANDIDATE_DIR), { recursive: true });
   await writeFile(join(docs, record.CANDIDATE_DIR, 'z.txt'), 'already moved');
   const { files } = await walkRoots([docs]);
-  const names = files.map((file) => file.rel).sort();
+  const names = files.map((file) => file.rel).sort((a, b) => (a < b ? -1 : 1));
   assert.deepEqual(names, ['Downloads/Zoom.dmg', 'Downloads/fieldtrip copy.jpg', 'piano.txt', 'research/fieldtrip.jpg', 'research/thesis-notes.md', 'tax/2023.txt', 'university/circles/tennis.docx']);
   const duplicates = await findDuplicates(files);
   assert.deepEqual([...duplicates], [[join(docs, 'Downloads', 'fieldtrip copy.jpg'), join(docs, 'research', 'fieldtrip.jpg')]]);
@@ -256,7 +256,7 @@ test('moving: only 手放す files move, nothing is deleted, changed files stay,
   // The person ticks everything; only the 手放す ones may move.
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: ids, dir: state, now: NOW });
   assert.equal(moved.status, 'moved');
-  assert.deepEqual(moved.moved.map((entry) => entry.basis).sort(), ['duplicate', 'installer', 'not-taken']);
+  assert.deepEqual(moved.moved.map((entry) => entry.basis).sort((a, b) => (a < b ? -1 : 1)), ['duplicate', 'installer', 'not-taken']);
   assert.ok(moved.skipped.some((entry) => entry.reason === 'category-protect'));
   assert.ok(moved.skipped.some((entry) => entry.reason === 'category-keep'));
   const batchDir = join(docs, record.CANDIDATE_DIR, moved.batch);
