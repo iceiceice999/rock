@@ -5,6 +5,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
+import { noahPortDayForMonth } from './noah-port-day.ts';
 import type { AkiraRules } from './noah-akira-config.ts';
 import {
   AKIRA_LINE_KINDS, akiraAccounts, akiraAmount, akiraCanCharge, akiraHoldMoves, akiraLabel, akiraMonth, akiraMonthOf,
@@ -369,12 +370,14 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     if (input.instant) detailObject.instant = true;
     const detail = JSON.stringify(detailObject);
     if (detail.length > 2000) throw new NoahAgentError('行の中身が大きすぎます。', 400);
+    const takeBps = creatorOwnerId === null ? 10_000 : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
       label: akiraLabel(input.label), month: akiraMonth(input.month), creatorOwnerId,
       agentRef: akiraAgentRef(optionalText(input.agentRef, 3, 300, 'Agent の番号')), titleTradeId, detail, instant: input.instant === true,
-      takeBps: creatorOwnerId === null ? 10_000 : rules.takeBps,
-      pspBearer: creatorOwnerId === null ? 'company' as const : rules.pspBearer,
+      takeBps,
+      // 会社の取り分が 0% の行は、決済の実費を受け取る側が持つ（2026-12-13。設計 5.4）。
+      pspBearer: creatorOwnerId === null ? 'company' as const : takeBps === 0 ? rules.pspBearerZeroTake : rules.pspBearer,
     };
   }
 
@@ -501,13 +504,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
 
     const id = uuid();
     const at = now();
+    // 月の明細は、寄港日に初めて集める（portDayOnly）。期限は、その寄港日から数える（集める前に期限が過ぎて、1 回の失敗ですぐ止めないため）。
+    const dueFrom = input.cause === 'month' && month && rules.portDayOnly ? Math.max(at, noahPortDayForMonth(month).opensAt) : at;
     const digest = await sha256(JSON.stringify({ realm, ownerId, cause: input.cause, month, lines: lines.map(line => [line.id, line.amount_minor]), offset: plan.offsetMinor, collect: plan.collectMinor }));
     const statements = [
       stmt(
         `INSERT INTO noah_akira_statements (id, realm, owner_id, cause, month, line_count, total_minor, offset_minor, collect_minor,
           state, due_at, attempts, digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, 0, ?, ?)`,
         id, realm, ownerId, input.cause, month, lines.length, totalMinor, plan.offsetMinor, plan.collectMinor,
-        at + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
+        dueFrom + rules.graceDays * AKIRA_LIMITS.dayMs, digest, at,
       ),
       ...chunks(lines.map(line => line.id), AKIRA_LIMITS.idsPerStatement).map(ids => stmt(
         `UPDATE noah_akira_lines SET state='billed', statement_id=? WHERE realm=? AND state='open' AND id IN (${ids.map(() => '?').join(', ')})`,
@@ -834,13 +839,19 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   );
 
   /** 期限とやり直しの対象（運営の collect.due。1 回に limit 件まで）。 */
-  async function dueWork(limit: number) {
+  async function dueWork(limit: number, input: { skipMonth?: boolean } = {}) {
     const unknown = await all<AkiraCollectionRow>(
       "SELECT * FROM noah_akira_collections WHERE realm=? AND state IN ('unknown', 'requested') AND rail<>'akira_test' ORDER BY requested_at LIMIT ?", realm, limit,
     );
+    // skipMonth（寄港日でない日）でも、月の明細の後に増えた未請求の行が、しきい値に届いた人の月の明細は集める（addLine のしきい値と同じ数え方）。
+    // 月の明細が開いている間は、しきい値の明細を作れない（formStatement が今の明細を返す）ので、ここで集めないと上限の守りが止まる。
+    const skipMonth = input.skipMonth
+      ? ` AND (s.cause<>'month' OR (SELECT COALESCE(SUM(l.amount_minor), 0) FROM noah_akira_lines l
+          WHERE l.realm=s.realm AND l.owner_id=s.owner_id AND l.state='open' AND ${NOT_INSTANT.replace('detail', 'l.detail')}) >= ?)`
+      : '';
     const open = await all<AkiraStatementRow>(
-      "SELECT * FROM noah_akira_statements WHERE realm=? AND state='open' AND collect_minor>=? AND cause<>'instant' ORDER BY created_at LIMIT ?",
-      realm, rules.minChargeMinor, limit,
+      `SELECT s.* FROM noah_akira_statements s WHERE s.realm=? AND s.state='open' AND s.collect_minor>=? AND s.cause<>'instant'${skipMonth} ORDER BY s.created_at LIMIT ?`,
+      ...(input.skipMonth ? [realm, rules.minChargeMinor, rules.thresholdMinor, limit] : [realm, rules.minChargeMinor, limit]),
     );
     const pastDue = await all<AkiraStatementRow & { first_failed: number | null; off_session: number }>(
       `SELECT s.*, (SELECT MIN(c.settled_at) FROM noah_akira_collections c WHERE c.statement_id=s.id AND c.state IN ('failed', 'canceled')) AS first_failed,

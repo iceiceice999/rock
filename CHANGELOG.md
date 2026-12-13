@@ -1,6 +1,7 @@
 ## 2026-12-13
 
 - ニューロンの有料の仕組みを足した: 数え方（実費 ÷ 0.000011 ドル、超えた分は実費 ＋ 5.5%）・eSIM の人に月 100,000（計算枠の台帳の grant/base、月に 1 回）・クラウドの仕事の取り置きと確定（spend → 預かり口 → fee・refund）・超えた分をアキラ決済の cloud_usage の行へ・かぶりのニューロンを台帳へ・メニューのニューロンのカードの 3 つの数（`lib/noah-neuron.ts`・`lib/noah-neuron-meter.ts`・`lib/noah-cloud-api.ts`・実行器の `funding: 'ledger'`）。設定 `NOAH_NEURON_PAID` は閉じたまま（作業票 283、PR #PRNUM）。
+- お金の決まりを 4 つ直した（作業票 278）: 寄港日（満月の日と次の日の 48 時間。`lib/noah-port-day.ts`）にだけ払い出しの実行と月の請求の集金を行う（`portDayOnly`。月の明細の期限は寄港日から数え、待つ間に未請求がしきい値に届いた人は寄港日でなくても集める）、会社の取り分が 0% の行は決済の実費を受け取る側が持つ（`pspBearerZeroTake`）、名義を売った時の 16% の遺伝子の作者への内訳の式（`akiraLineageShares`。祖先の作者の記録が名義につながるまで、帳簿は動かさず `detail.lineage` に記録のみ）、手数料の最低 5,000 円を外す。「お金」の画面に次の寄港日を 1 行。D1・設定・Stripe の呼び方は変えていない（PR #334）。
 - Pass（つなげると付く番号つきの券）を足した: 詳細の「接続」の下に「Pass No.○・枚数」の 1 行（`lib/noah-pass.ts`・`components/noah-pass-line.tsx`。接続の表だけから数え、表も列も足さない）。つなげる数は有料で無限（`NOAH_PLAN_CARDS.paid` を `null` に、残りの枠の `limit` は `null` 可）。有料の読み方に eSIM の利用権を足した（`lib/noah-plan-server.ts`。切り替え `NOAH_PLAN_LIMITS` は閉じたまま）（作業票 279、PR #337）。
 - 相棒のページ（`/aries?from=companion`）に、毎日のパズル（3 × 3・今日のピース・残りの日数）、たまご（券・かえす・出る割合の表）、持っているキャラクターと「相棒に着せる」を出した。設定 `NOAH_CHARACTERS` が閉じている時は何も描かない（作業票 281 の 2.5、[PR #339](https://github.com/iceiceice999/rock/pull/339)）。
 - キャラクターのたまご（割合 5/25/70・天井 30）と毎日のパズル（9 枚・22 日以内）の、データ・純関数・表 6 つ（migration 0082）・入口 `/api/noah/characters`・かぶりのニューロンを足した（作業票 281、PR #335。設定 `NOAH_CHARACTERS` は閉じたまま。画面は次の PR）。

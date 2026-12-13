@@ -134,9 +134,14 @@ export default function NoahAkiraTitle({ limits, ownerScope, trades = [], titles
 
   const feeRule = (payer: 'seller' | 'buyer', feeMinor: number | null) => (
     <ul className={styles.terms}>
-      <li>{payer === 'seller'
-        ? t('仲介の手数料（売り手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })
-        : t('仲介の手数料（買い手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })}
+      {/* 最低額が 0（2026-12-11 に外した）の時は、「最低」を出さない。 */}
+      <li>{(limits?.brokerFeeMinMinor ?? 0) > 0
+        ? payer === 'seller'
+          ? t('仲介の手数料（売り手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })
+          : t('仲介の手数料（買い手が払います）: {rates}。最低 {min}。', { rates, min: yen(limits?.brokerFeeMinMinor ?? 0) })
+        : payer === 'seller'
+          ? t('仲介の手数料（売り手が払います）: {rates}。', { rates })
+          : t('仲介の手数料（買い手が払います）: {rates}。', { rates })}
       {feeMinor !== null && <> {t('この売り買いでは {fee}。', { fee: yen(feeMinor) })}</>}</li>
       {payer === 'seller' && <li>{t('手数料は、買い手が残金を送る前に、払います。')}</li>}
       {payer === 'seller' && <li>{t('手付は、手数料より多い額をおすすめします。')}</li>}

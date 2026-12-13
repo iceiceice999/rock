@@ -109,3 +109,21 @@ void test('open: balance, the due statement, the consent terms with numbers from
   assert.match(en.text(), /Balance to receive/u);
   assert.match(en.text(), /Noah charges a 0 yen fee for payouts\./u);
 });
+
+void test('port day: one line with the next port day, and the creator receipt names a 0 yen company share and the payment company cost', async () => {
+  const open = { ...OPEN, portDayOnly: true, payoutOpen: true };
+  const ui = screen({ modules, fetch: async () => ({ body: open }) });
+  const page = ui.mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /次の寄港日: .+（満月）/u);
+  const off = screen({ modules, fetch: async () => ({ body: { ...OPEN, portDayOnly: false } }) });
+  const quiet = off.mount('components/noah-akira-money.tsx', {});
+  await quiet.flush();
+  assert.doesNotMatch(quiet.text(), /寄港日/u);
+  const receipt = screen({ modules });
+  const shown = receipt.mount('components/noah-akira-money.tsx#AkiraReceipt', {
+    view: 'creator', receipt: [{ key: 'sold', amountMinor: 3_000 }, { key: 'company', amountMinor: 0 }, { key: 'pspShare', amountMinor: 108 }, { key: 'receive', amountMinor: 2_892 }],
+  });
+  assert.match(shown.text(), /会社の取り分 0 円・決済の会社の実費 [￥¥]108/u);
+  assert.match(shown.text(), /受け取る額[￥¥]2,892/u);
+});
