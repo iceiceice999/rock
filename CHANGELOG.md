@@ -1,3 +1,7 @@
+## 2026-12-14
+
+- Noah の Agent「手放す物を見分ける」の Mac 受入（作業票 278）は、空き容量不足で (a)-4-2 の worktree 準備まで進めず停止。エラーと未実施の手順を[作業票の記録](codex/tasks/278-noah-letting-go-mac-acceptance.md#3-記録ここへ日付と一緒に書き足す)に追記。
+
 ## 2026-12-13
 
 - Noah の Agent「手放す物を見分ける」を足し、版 1.1 で完成品にした。本人の PC のファイルを「今のわたし」のカードと 8 つの問いで「手放す・迷う・残す・守る」に分け、承認した物だけ `_手放す候補` へ移す（消さない・元に戻せる）。判定の AI は PC の中の Ollama の Gemma 4 だけ（メモリーで自動に選ぶ。クラウドの道は消し、Ollama のクラウドのモデルと、この PC の中の物と確かめられない AI は断る）。結果は来た順に出て止められ、迷う物は本人が三択で決め、移す前にお別れのことばを出す。起動は「Noah 手放す物を見分ける.command」1 回。部屋の物を写真で見分けるメモも足した。考え方は `docs/noah/letting-go-philosophy.md`、実装は `toolkits/noah-letting-go/`、詳細は `/noah/tools/noah-letting-go`。Mac での受入は作業票 278（[PR #329](https://github.com/iceiceice999/rock/pull/329)、作業票 277）。
