@@ -104,12 +104,12 @@ void test('the same shared feedback ID has one owner vote, supports undo, and ne
   const undo=await post(false,1);assert.equal(undo.status,200);assert.equal((await undo.json()).summary.crowns,0);
 });
 
-void test('default home leads with the assigned video cards on a single paginated list', async t => {
+void test('default home leads with every moving-cover card on a single paginated list', async t => {
   const w = await world(t, []);
   const entries = await readNoahDirectory({ db: db([]), bucket: bucket({
     github: Array.from({ length: 25 }, (_, i) => collected('github', 'https://github.com/a/tool-' + i, { id: 'github-' + i })),
   }), now: () => NOW, listed: true });
-  // 仕様書 251 の 1.3・1.4: 前に出すのは、すぐ試せる（oneTap）カードで、割り当ての表に home: false と書いていない動画だけ。
+  // 2026-12-13 の本人決定: 動く表紙（動画・GIF）のカードは、全部、前に出す（割り当ての表の動画でなくても、動画が見えるなら前）。
   const [projectId, pinVideo] = [...noahAssignedPinVideos].find(([id]) => noahAssignedPinVideoLabels.get(id)?.home);
   entries.at(-1).card = { ...entries.at(-1).card, feedbackId: projectId, pinVideo, oneTap: true };
   entries[0].card.pinVideo = { ...pinVideo, url: '/different.mp4' };
@@ -120,9 +120,14 @@ void test('default home leads with the assigned video cards on a single paginate
     return response.json();
   };
   const first = await get('homeVideos=1');
-  assert.equal(first.items[0].feedbackId, projectId);
-  assert.equal(first.items[0].homeVideo, true);
-  assert.equal(first.items.filter(card => card.homeVideo).length, 1);
+  // 動くカード 2 枚が先頭に、今の並び（homeVideos の無い一覧での順）のまま並ぶ。
+  const plainFirst = await get('');
+  const plain = [...plainFirst.items, ...(await get('cursor=' + plainFirst.nextCursor)).items].map(card => card.feedbackId);
+  const moving = plain.filter(id => id === projectId || id === entries[0].card.feedbackId);
+  assert.equal(moving.length, 2);
+  assert.deepEqual(first.items.slice(0, 2).map(card => card.feedbackId), moving);
+  assert.ok(first.items.slice(0, 2).every(card => card.homeVideo === true));
+  assert.equal(first.items.filter(card => card.homeVideo).length, 2);
   const second = await get('homeVideos=1&cursor=' + first.nextCursor);
   assert.equal(new Set([...first.items, ...second.items].map(card => card.feedbackId)).size, 25);
   for (const query of ['', 'homeVideos=1&q=documents', 'homeVideos=1&order=new', 'homeVideos=1&source=github']) {
