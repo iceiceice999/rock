@@ -13,7 +13,7 @@
 1. 通信しない関数（`lib/noah-standing-contract.ts`）と、その試験（9.1）。
 2. migration と、一緒に直す物（2 章）。
 3. D1 の読み書き（`lib/noah-standing-store.ts`）。
-4. 本体（`lib/noah-standing-engine.ts`）と、その試験（9.2 の 1〜29）。
+4. 本体（`lib/noah-standing-engine.ts`）と、その試験（9.2 の 1〜31）。
 5. 今あるコードへの足し方（6.1〜6.3）と、今ある試験への足し（9.3）。
 6. 組み立て（`lib/noah-standing-server.ts`）・入口（`lib/noah-standing-api.ts`・`app/api/noah/standing/route.ts`）・合図（6.5）と、その試験（9.3）。
 
@@ -26,7 +26,7 @@
 
 ## 2. 終わったと言える時
 
-- 仕様書 9.2 の 29 個の試験が、全部通る。
+- 仕様書 9.2 の 31 個の試験が、全部通る。
 - `tests/noah-cloud-api.test.mjs`・通知の試験・SNS の試験・予定の試験が、前と同じに通る（消していない。ゆるめていない）。
 - `npx tsc --noEmit -p .` と `npm run lint:product` が通る。
 - `npm run verify` で、自分の変更のせいで落ちる段が無い（前から落ちている段は、PR 本文に分けて書く）。

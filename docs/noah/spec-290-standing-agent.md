@@ -44,6 +44,8 @@
 | `pendingTtlMs` | 24 時間 | 待ちの出来事を捨てるまで |
 | `startRetries`・`startRetryMs` | 2・10 分 | 「始めていない」と分かった時のやり直し |
 | `leaseStuckMs` | 15 分 | 実行の結果を待つ限り |
+| `missingGraceMs` | 5 分 | 始めた直後に「仕事が見つからない」と返っても、待つ限り（クラウドの入口が自分で結果不明にする 240 秒より長い） |
+| `reportJsonBytes` | 24000 | 知らせ（`report`）の `{ title, body }` の大きさ。越える分は、本文の後ろを切る |
 | `timersPerTick`・`startsPerTick`・`settlesPerTick`・`dispatchPerTick` | 100・3・20・50 | 1 回の合図で扱う数 |
 | `followUps`・`followUpMinMinutes`・`followUpMaxMinutes` | 3・60・43200 | Agent が自分で置く予定 |
 | `askTtlMs`・`askChoices` | 72 時間・4 | 聞いた事の期限と、選択肢の数 |
@@ -388,7 +390,8 @@ type StartOutcome =
 | `queued`・`running` で、`running_since` から `leaseStuckMs` たっていない | 何もしない |
 | `returned` で、文がある | 下の「成果を書く」 |
 | `failed`・`cancelled` | 出来事を `failed`。`fail_streak` を 1 足す。印を外す |
-| `unknown`、または `leaseStuckMs` たっても終わらない、または仕事が見つからない | 出来事を `unknown`。`fail_streak` を 1 足す。印を外す。知らせ `unknown-run`（1 日 1 回）。**送り直さない** |
+| 仕事が見つからない（`poll` が `null`）で、`running_since` から `missingGraceMs` たっていない | 何もしない（始める役が、まだ受付の途中かもしれない。ここで結果不明にすると、後から返る成果を捨ててしまう） |
+| `unknown`、または `leaseStuckMs` たっても終わらない、または `missingGraceMs` たっても仕事が見つからない | 出来事を `unknown`。`fail_streak` を 1 足す。印を外す。知らせ `unknown-run`（1 日 1 回）。**送り直さない** |
 
 `fail_streak` が `failuresToPause` に達したら、`state = 'paused'`、`reason = 'failures'`。知らせ `paused:failures`。
 
@@ -413,7 +416,7 @@ type StartOutcome =
 - 足す時の `push`: `report`・`ask`・`notice` は `pending`。`dropped` は `none`。
 - 足す時の `push_after`: その Agent の `time_zone` で、今が `quietFromMinute`〜`quietToMinute` の間（日をまたぐ）なら、次の `quietToMinute` の時刻。そうでなければ今。
 - 合図ごとに、`push = 'pending' AND push_after <= now` の知らせを `dispatchPerTick` 件まで見る。
-  - `report`: その Agent で、その土地の今日、もう `sent` の `report` が `pushPerAgentDaily` 件あれば `skipped`。本人 1 人で `sent` が `pushPerOwnerDaily` 件あれば `skipped`。そうでなければ鳴らして `sent`。
+  - `report`: その Agent で、その土地の今日、もう `sent` の `report` が `pushPerAgentDaily` 件あれば `skipped`（「今日」は、`push_after` がその土地の今日の 0 時以後の物として数える。鳴らした時刻の列は持たない）。本人 1 人で `sent` が `pushPerOwnerDaily` 件あれば `skipped`。そうでなければ鳴らして `sent`。
   - `ask`・`notice`: 鳴らして `sent`。
 - 鳴らす: `deps.notify(owner, 'standing:' + message.id)`。`notify` が無い時・失敗した時は `skipped`（送り直さない）。通知の中身は、今までどおり空（`public/sw.js` は変えない）。
 
@@ -462,7 +465,7 @@ workMark?: { standing: true };
 - `noahStandingService()` が、`{ handle(request), tick(), enqueue(input) }` を返す。
 - `runtime.inspect`・`start`・`poll` は、`lib/noah-cloud-server.ts` の `noahScheduleService` の `call` と同じやり方で、`createNoahCloudApi` を、サーバーの中から呼ぶ。`authenticate: async () => owner`。`projectId` は `NOAH_EVE_HERMES_PROJECT`。`personalAgentId` は Agent の番号。`confirm: false`。
 - `start` の時だけ、`createNoahCloudApi({ …base, authenticate, personalPrompt: plan => input.prompt(plan), workMark: { standing: true } })` を作る。body の `prompt` は `input.label`。記憶や出来事の中身は、body の `prompt` に入れない（仕事の記録に、暗号でない形で残るため）。
-- `start` の返事の読み方: 2xx で仕事が返れば `admitted`。`NoahAgentError` の 429 は `not-started`（文に無料の枠の言葉があれば `quota`、無ければ `busy`）。409 で `confirmationRequired` か、403 は `attention`（`authorize`）。409 で接続の文（「もう一度接続してください」）は `attention`（`connection`）。「配布版が更新されました」は `attention`（`version`）。404 で自分用 Agent が無いは `attention`（`agent-missing`）。初回の仕事の実行枠（`noahFirstEarningStore` の `reserve`）が断った時は `attention`（`trial`）。400 は `not-started`（`other`）。そのほか（5xx・時間切れ・投げられた物）は `uncertain`。文の見分けは、`lib/noah-cloud-api.ts` と `services/noah-cloud-agents/worker.mjs` が今返している文を読んで、1 か所の関数にまとめ、試験を書く。
+- `start` の返事の読み方: 2xx で仕事が返れば `admitted`。`NoahAgentError` の 429 は `not-started`（文に無料の枠の言葉があれば `quota`、無ければ `busy`）。409 で `confirmationRequired` か、403 は `attention`（`authorize`）。409 で接続の文（「もう一度接続してください」）は `attention`（`connection`）。「配布版が更新されました」は `attention`（`version`）。404 で自分用 Agent が無いは `attention`（`agent-missing`）。初回の仕事の実行枠（`noahFirstEarningStore` の `reserve`）が断った時と、実行器が `trialNotStarted` を付けた時は `attention`（`trial`）。実行器の 409「前の依頼が終わるか、停止するまで待ってください。」は `not-started`（`busy`）。409「同じ依頼IDの内容は変更できません。」と、404「このAgentのクラウド実行は現在利用できません。」は `uncertain`。400 は `not-started`（`other`）。そのほか（5xx・時間切れ・投げられた物）は `uncertain`。文の見分けは、`lib/noah-cloud-api.ts` と `services/noah-cloud-agents/worker.mjs` が今返している文を読んで、1 か所の関数にまとめ、試験を書く。
 - `poll`: `action` なしの GET（`jobId` 付き）と同じ道。404 は `null`。
 - `notify`: `noahPushService().notifyOwner`。
 - `closedRuns`: 3 章。
@@ -491,7 +494,7 @@ workMark?: { standing: true };
     "agentId": "…", "name": "…", "state": "on", "reason": null, "revision": 3,
     "running": false, "runsToday": 1, "dailyRuns": 4, "timeZone": "Asia/Tokyo",
     "schedule": { "id": "…", "dueAt": 0, "everyMs": 86400000, "untilAt": null, "request": "…", "state": "active" },
-    "followUps": [{ "id": "…", "dueAt": 0, "note": "…" }],
+    "followUps": [{ "id": "…", "dueAt": 0, "note": "…", "revision": 1 }],
     "unread": 2
   }],
   "messages": [{ "id": "…", "agentId": "…", "kind": "report", "code": null, "title": "…", "body": "…", "question": null, "choices": [], "answer": null, "state": "new", "revision": 1, "createdAt": 0, "askExpiresAt": null }],
@@ -522,6 +525,9 @@ workMark?: { standing: true };
 | `cancelTimer` | `timerId`・`revision` | Agent が置いた予定を `done` にする |
 | `pump` | なし | 5.7 の `pump(owner)`。返す物は GET と同じ形 |
 
+- 成功した POST は、GET と同じ形を返す（その `agentId` に絞った物。`pump` は全部）。`enable` は 201、ほかは 200。`runNow` は `result: { accepted, duplicate? }`、`pump` は `result: { ran }` が付く。
+- やめた（`stopped`）Agent への `resume` と `update` は 409（始め直しは `enable`）。Agent が置いた物でない予定への `cancelTimer` は 404。
+- まだ任せていない Agent を `?agent=<id>` で読んだ時、`agents` は `[]`（404 にしない）。
 - 版が合わない時（`revision`）は 409。本人の物でない id は 404（あるか無いかを、他人に教えない）。
 - どの `action` も、同じ body を 2 回送って、2 回目が害にならない形にする。
 
@@ -613,6 +619,8 @@ D1 は、手元の記憶の中の SQLite で確かめる（手本: `tests/noah-s
 27. 30 日開かれず、知らせが 3 件以上 → `paused`（`idle`）。
 28. 設定が閉じている時、`tick` は D1 に触らない。
 29. ログと通知に、本人の文（依頼・記憶・知らせの本文）が出ない。
+30. 始めた直後に、受ける役が「仕事が見つからない」を受けても、出来事と印はそのまま。その後に成果が返ると、成果が書かれる。
+31. 5 分たっても仕事が見つからなければ、出来事は `unknown`。自動のやり直しは 0。
 
 ### 9.3 入口・今あるコード・画面
 
@@ -625,7 +633,7 @@ D1 は、手元の記憶の中の SQLite で確かめる（手本: `tests/noah-s
 
 ## 10. Jev の合格条件（数と真偽）
 
-9.2 の 1〜29 が、そのまま合格条件です。まとめると、次の数が全部 0 か、決めた数以下である事です。
+9.2 の 1〜31 が、そのまま合格条件です。まとめると、次の数が全部 0 か、決めた数以下である事です。
 
 | 条件 | 合格 |
 | --- | --- |
