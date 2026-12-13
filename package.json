@@ -39,6 +39,7 @@
     "noah:inplace:build": "node toolkits/noah-in-place-extension/build.mjs",
     "noah:inplace:test": "node scripts/test-noah-in-place-extension.mjs",
     "noah:store:check": "node scripts/noah-store-flow-check.mjs",
+    "noah:eye:check": "node scripts/noah-eye-check.mjs",
     "noah:launch:record": "node --experimental-strip-types scripts/noah-launch-record.mjs",
     "noah:keepalive": "node scripts/noah-prod-keepalive.mjs",
     "timeline:sync": "node scripts/spec-timeline.mjs sync",
