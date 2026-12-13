@@ -2,6 +2,7 @@
 
 - 名義を売った時の 16% のうち、遺伝子の作者の分を帳簿につないだ（作業票 290）: 親と子を結ぶ表 `noah_agent_parents`（migration 0083。足すだけ）、祖先の作者を代ごとに引く `lib/noah-lineage-creators.ts`（5 代まで・1 代 1 回の問い合わせ・輪で止まる・作者の無い親の分はタンク）、手数料の入金の取引の中で会社の口から作者の口へ渡す（`markPaid`）。今ある記録（登録した組み合わせ）から行を作る道具 `scripts/noah-agent-parents-backfill.mjs`（確かめと SQL を作るだけ。当てていない）。本番の流れで親子を書く所は、まだ無い（PR 本文の「本人が決める事」）。設定・本番 D1 は触っていない（PR #346）。
 - 作業票 290（祖先の作者を引く関数と、足りない記録。作業票 278 で帳簿につなげなかった「遺伝子の作者の分」の土台）を足した。文書だけ（main へ直接ではなく PR）。
+- たまごとパズルの白虎 20 枚の絵を `public/noah/characters/`（WebP、合計 約 483KB）に置き、相棒のページのパズル（1 枚の絵を `background-size: 300%` で 9 つに切る。そろったら 1 枚の絵）と持っているキャラクターの箱に絵を出した。絵が読めない時は塗った箱に戻る（作業票 281・282 の続き、[PR #341](https://github.com/iceiceice999/rock/pull/341)）。
 - mii の noah-lite にUSB切断中のADC測定・保存とMacでの同一Job回収を追加（main直接反映用、仮想USBで検証。実機未接続）。
 - 仕様の年表: 今日入った実装に合わせて 8 点の状態を「コードあり」に直し、点に「2 つ目の分野」（`also`）を付けられるようにした。外のサービスを手本にした決定 51 点と、チャット・音声の決定 21 点が、その分野のページにも出る（`add --also`・`open`・`check` も対応。合計は点を 1 回だけ数える）。
 - Noah に画面の「時代」（`data-era`）を足した。`?era=showa` で昭和のパソコン（黒地・8 色・等幅・1 列に番号・一番上の 1 行）、`?era=2027` で今の画面（`lib/noah-era.ts`、`components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節、`components/noah-era-banner.tsx`、見本 `design/references/components/noah-era-showa.html`）。設定 `NOAH_ERA_SPLIT` は閉じたまま（作業票 280、PR #333）。
