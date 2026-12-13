@@ -1,0 +1,3 @@
+/* Pass の 1 行。色は、置かれた所の文字色を引き継ぎ、少しだけ薄くする。幅が足りない時は折り返す（はみ出さない）。 */
+.line { flex: 1 0 100%; order: -1; box-sizing: border-box; max-width: 100%; margin: 0; font-size: 13px; line-height: 18px; opacity: 0.72; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: end; }
+@media (min-width: 1024px) { .line { text-align: start; } }

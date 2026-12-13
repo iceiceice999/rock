@@ -24,6 +24,7 @@ import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import type { IntakeDependencies } from './noah-intake-sync.ts';
 import { NOAH_CARD_OF_FAMILY, NOAH_LIVE_CARDS, NOAH_SAME_PACKAGE, noahPlanActive, noahPlanOf, type NoahPlanLimits } from './noah-plan.ts';
+import { NOAH_PASS_SQL, noahPassFromRow, type NoahPass } from './noah-pass.ts';
 import { NOAH_PLAN_CARDS, noahPlanConnectGate } from './noah-shelf.ts';
 import { createNoahUserHandshake, type NoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -138,6 +139,16 @@ function confirmedTools(raw: string): NoahConfirmedTool[] {
   }
 }
 
+/**
+ * その Agent の Pass（枚数と、本人の番号）。1 回の問い合わせ（lib/noah-pass.ts の NOAH_PASS_SQL）。owner が null なら、枚数だけ（番号は null）。
+ * 表を読めなかった時は null（呼ぶ側は、Pass の行を出さないだけで、詳細・接続は今までどおり返す）。
+ */
+export async function readNoahPass(db: NoahConnectDependencies['db'], familyKey: string, owner: string | null): Promise<NoahPass | null> {
+  try {
+    return noahPassFromRow(await db.prepare(NOAH_PASS_SQL).bind(familyKey, owner).first<{ holders: number; number: number | null; mine: number }>());
+  } catch { return null; }
+}
+
 export function createNoahConnectService(deps: NoahConnectDependencies) {
   const { db, flags } = deps, now = deps.now ?? Date.now;
   const prepare = (sql: string, ...args: (string | number | null)[]) => db.prepare(sql).bind(...args);
@@ -145,6 +156,11 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
   // ブラウザだけの本人を全員まとめた、1 日の新しい接続の上限（task 129 の D1）。
   const browserQuota = createNoahBrowserQuota(db, now);
   const readOne = (owner: string, id: string) => prepare(ONE, id, owner).first<Row>();
+  /** つないでいる接続には、その Agent の Pass を添える（つないだ直後の詳細に、番号を出すため。読めなければ添えない）。 */
+  const shown = async (row: Row) => {
+    const pass = row.state === 'connected' ? await readNoahPass(db, row.family_key, row.owner_id) : null;
+    return { ...view(row), ...(pass ? { pass } : {}) };
+  };
   /** セッションを閉じる要求は、本人を待たせない（結果と状態を書き終えた後に送る。届かなくても、結果は変わらない）。 */
   const afterwards = async (work: Promise<unknown>) => { if (deps.waitUntil) deps.waitUntil(work); else await work; };
 
@@ -181,7 +197,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // 同じ操作 ID の再送は、今の行を返す（握手をやり直さない。1 回目が一覧や計画を変えた後でも、同じ応答になる）。
     const again = async () => {
       const row = await readOne(owner, input.id);
-      return row ? (row.request_sha256 === requestSha256 ? reply(200, view(row)) : failed(409, NOAH_CONNECT_MESSAGES.changedRequest)) : null;
+      return row ? (row.request_sha256 === requestSha256 ? reply(200, await shown(row)) : failed(409, NOAH_CONNECT_MESSAGES.changedRequest)) : null;
     };
     const repeated = await again();
     if (repeated) return repeated;
@@ -192,7 +208,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     if (!subject.listing.listed || !target) return failed(422, NOAH_CONNECT_MESSAGES.unlisted);
     // 同じ系列の、切っていない接続（前に同意した接続要件も、ここから読む）。
     const existing = () => prepare(LIVE, owner, subject.familyId).first<Row>();
-    const same = (row: Row) => (row.digest === subject.digest ? reply(200, view(row)) : failed(409, NOAH_CONNECT_MESSAGES.newerVersion));
+    const same = async (row: Row) => (row.digest === subject.digest ? reply(200, await shown(row)) : failed(409, NOAH_CONNECT_MESSAGES.newerVersion));
     const live = await existing();
     const { plan, view: planned } = await planNoahSubject(deps, owner, { ...subject, target }, live?.connect_sha256 ?? null);
     if (planned.planSha256 !== input.planSha256) return failed(409, NOAH_CONNECT_MESSAGES.changedPlan, { plan: planned });
@@ -240,13 +256,13 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
       place: 'provider', state: advance('planned', ...PREPARE), error: null, revision: 2, created_at: at, updated_at: at, connected_at: null, last_used_at: null, disconnected_at: null,
       agent_name: subject.name, target_url: target.url,
     };
-    return reply(200, view(await probe(row, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
+    return reply(200, await shown(await probe(row, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
   }
 
   /** 1 件。別の本人の ID は、無い物として扱う。 */
   async function get(owner: string, id: string): Promise<NoahConnectReply> {
     const row = await readOne(owner, id);
-    return row ? reply(200, view(row)) : failed(404, NOAH_CONNECT_MESSAGES.missing);
+    return row ? reply(200, await shown(row)) : failed(404, NOAH_CONNECT_MESSAGES.missing);
   }
 
   /** 本人の、切っていない接続（新しい順）。 */

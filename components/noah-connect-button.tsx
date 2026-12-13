@@ -18,11 +18,13 @@ import styles from './noah-ready.module.css';
 import NoahLoading from './noah-loading';
 import { noahHaptic } from '@/lib/noah-haptics';
 import { prepareNoahConnectionSound, type NoahConnectionSound } from '@/lib/noah-connection-sound';
+import type { NoahPass } from '@/lib/noah-pass';
 import overview from './noah-detail-overview.module.css';
 
-type Reply = Partial<NoahPlanView> & { ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; connection?: NoahReadyConnection };
+type Reply = Partial<NoahPlanView> & { ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; connection?: NoahReadyConnection; pass?: NoahPass };
+const validPass = (value: unknown): value is NoahPass => !!value && typeof value === 'object' && Number.isSafeInteger((value as NoahPass).holders) && ((value as NoahPass).number === null || Number.isSafeInteger((value as NoahPass).number));
 const asConnection = (body: Reply): NoahReadyConnection | null =>
-  typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null } : null;
+  typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null, ...(validPass(body.pass) ? { pass: body.pass } : {}) } : null;
 
 export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline }: {
   /** 系列の ID。 */

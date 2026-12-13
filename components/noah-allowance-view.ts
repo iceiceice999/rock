@@ -38,7 +38,7 @@ function isAllowance(value: unknown): value is NoahAllowance {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
   return KINDS.includes(item.kind as NoahAllowanceKind)
-    && integer(item.used) && integer(item.limit, 1) && typeof item.canStart === 'boolean'
+    && integer(item.used) && (integer(item.limit, 1) || (item.kind === 'agents' && item.limit === null)) && typeof item.canStart === 'boolean'
     && (item.resetsAt === null || integer(item.resetsAt))
     && (item.reserve === undefined || integer(item.reserve))
     && (item.plan === undefined || item.plan === 'free' || item.plan === 'paid');
@@ -58,9 +58,12 @@ export function readNoahAllowances(value: unknown): NoahAllowancesView | null {
   return { allowances, checkedAt: body.checkedAt as number, partial: body.partial === true || allowances.length !== body.allowances.length };
 }
 
-/** 残りの割合（0〜1）。 */
+/** 残りの割合（0〜1）。上限が無い（無限の）枠は、いつも 1。 */
 export const noahAllowanceLeft = (allowance: NoahAllowance): number =>
-  Math.max(0, Math.min(1, (allowance.limit - allowance.used) / allowance.limit));
+  allowance.limit === null ? 1 : Math.max(0, Math.min(1, (allowance.limit - allowance.used) / allowance.limit));
+
+/** 上限が無い（無限の）枠か。円は描かず、数だけ出す。 */
+export const noahAllowanceUnlimited = (allowance: NoahAllowance): boolean => allowance.limit === null;
 
 /**
  * 円に出す 1 つを選ぶ。計算の枠（今日のクラウド・今月の計算・今月の上限額）のうち、始められない物を先に、次に残りの少ない物。
@@ -68,7 +71,7 @@ export const noahAllowanceLeft = (allowance: NoahAllowance): number =>
  */
 export function noahPrimaryAllowance(list: readonly NoahAllowance[]): NoahAllowance | null {
   const spend = list.some(item => item.kind === 'spend-month');
-  const compute = list.filter(item => item.kind !== 'agents' && !(item.kind === 'compute-month' && spend && item.used >= item.limit));
+  const compute = list.filter(item => item.kind !== 'agents' && !(item.kind === 'compute-month' && spend && item.limit !== null && item.used >= item.limit));
   const pool = compute.length ? compute : list;
   const score = (item: NoahAllowance) => (item.canStart ? noahAllowanceLeft(item) : -1);
   let best: NoahAllowance | null = null;
@@ -91,8 +94,9 @@ export function noahAllowancePercent(fraction: number, locale: string): string {
   return floored === 0 && fraction > 0 ? `<${format.format(0.01)}` : format.format(floored);
 }
 
-/** 円の中や、大きい数字に出す値（Agent は残りの個数、ほかは残りの割合）。 */
+/** 円の中や、大きい数字に出す値（Agent は残りの個数、ほかは残りの割合。無限の枠は ∞）。 */
 export function noahAllowanceFigure(allowance: NoahAllowance, locale: string): string {
+  if (allowance.limit === null) return '∞';
   return allowance.kind === 'agents'
     ? new Intl.NumberFormat(locale).format(Math.max(0, allowance.limit - allowance.used))
     : noahAllowancePercent(noahAllowanceLeft(allowance), locale);
@@ -128,6 +132,7 @@ export function noahAllowanceStatus(allowance: NoahAllowance, t: Translate, loca
     if (allowance.kind === 'spend-month') return t('今月の上限に達しました');
     if (allowance.kind === 'agents') return t('空きがありません');
   }
+  if (allowance.limit === null) return t('無限');
   return allowance.kind === 'agents'
     ? t('残り {count} 個', { count: noahAllowanceFigure(allowance, locale) })
     : t('残り {value}', { value: noahAllowanceFigure(allowance, locale) });
@@ -153,14 +158,15 @@ export function noahAllowanceAmount(allowance: NoahAllowance, t: Translate, loca
   const number = new Intl.NumberFormat(locale);
   switch (allowance.kind) {
     case 'cloud-day':
-      return t('{used} / {limit} neuron', { used: number.format(allowance.used), limit: number.format(allowance.limit) });
+      return t('{used} / {limit} neuron', { used: number.format(allowance.used), limit: number.format(allowance.limit ?? 0) });
     case 'compute-month':
-      return t('CPU {used} / {limit}', { used: duration(allowance.used, locale), limit: duration(allowance.limit, locale) });
+      return t('CPU {used} / {limit}', { used: duration(allowance.used, locale), limit: duration(allowance.limit ?? 0, locale) });
     case 'spend-month': {
       const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
-      return t('{used} / {limit}（基本料を除く）', { used: usd.format(allowance.used / 100), limit: usd.format(allowance.limit / 100) });
+      return t('{used} / {limit}（基本料を除く）', { used: usd.format(allowance.used / 100), limit: usd.format((allowance.limit ?? 0) / 100) });
     }
     case 'agents':
+      if (allowance.limit === null) return t('{used} 個をつないでいます（上限なし）', { used: number.format(allowance.used) });
       return t('{limit} 個のうち {used} 個をつないでいます', { used: number.format(allowance.used), limit: number.format(allowance.limit) });
   }
 }
@@ -168,17 +174,20 @@ export function noahAllowanceAmount(allowance: NoahAllowance, t: Translate, loca
 /** 料金ごとの数が開いている時（plan がある時）だけ、パッケージの中の接続を 1 個と数える（lib/noah-plan.ts の NOAH_LIVE_CARDS）。 */
 const NOAH_AGENTS_BY_CARD = 'いまつないでいるAgentの数です。同じパッケージの中の接続は、まとめて1個と数えます。';
 
+/** 上限が無い時（eSIM の人）。つなげる数は無限。1 分・1 日の安全のための柵だけは、そのまま効く。 */
+const NOAH_AGENTS_UNLIMITED = 'いまつないでいるAgentの数です。eSIMの人は、つなげる数に上限がありません。同じパッケージの中の接続は、まとめて1個と数えます。';
+
 /** その枠が何を数えるかの説明（状態によらない）。今日のクラウドは、1 件で取り置く割合も書く。 */
 export function noahAllowanceAbout(allowance: NoahAllowance, t: Translate, locale: string): string {
-  if (allowance.kind === 'agents' && allowance.plan) return t(NOAH_AGENTS_BY_CARD);
-  const percent = allowance.reserve === undefined ? '' : noahAllowancePercent(Math.min(1, allowance.reserve / allowance.limit), locale);
+  if (allowance.kind === 'agents' && allowance.plan) return t(allowance.limit === null ? NOAH_AGENTS_UNLIMITED : NOAH_AGENTS_BY_CARD);
+  const percent = allowance.reserve === undefined || allowance.limit === null ? '' : noahAllowancePercent(Math.min(1, allowance.reserve / allowance.limit), locale);
   return t(NOAH_ALLOWANCE_TEXT[allowance.kind].about, { percent });
 }
 
 /** 注意が要る時だけの 1 文。今の状態で何が起きるか（なぜ始められないか・何が続くか）だけを書き、説明や状態の文と同じ事は繰り返さない。 */
 export function noahAllowanceNote(allowance: NoahAllowance, t: Translate): string | null {
   if (allowance.kind === 'cloud-day' && !allowance.canStart) return t('残りが1件分より少ないため、新しい依頼は次のリセットまで始められません。実行中の依頼は続きます。');
-  if (allowance.kind === 'compute-month' && allowance.used >= allowance.limit) return t('含まれる分を使い切りました。今の計算は従量で、今月の上限額から引かれます。');
+  if (allowance.kind === 'compute-month' && allowance.limit !== null && allowance.used >= allowance.limit) return t('含まれる分を使い切りました。今の計算は従量で、今月の上限額から引かれます。');
   if (allowance.kind === 'spend-month' && !allowance.canStart) return t('今月の上限額に達したため、新しい実行は来月まで始まりません。');
   if (allowance.kind === 'agents' && !allowance.canStart) return t('新しいAgentは、どれかを切るまでつなげません。');
   return null;
@@ -187,5 +196,5 @@ export function noahAllowanceNote(allowance: NoahAllowance, t: Translate): strin
 /** プロフィールの「今日の無料クラウド枠の残り」に渡す形（今日のクラウドがある時だけ）。 */
 export function noahCloudDayMeter(list: readonly NoahAllowance[]): { used: number; limit: number; resetsAt: number } | null {
   const day = list.find(item => item.kind === 'cloud-day');
-  return day && day.resetsAt !== null ? { used: day.used, limit: day.limit, resetsAt: day.resetsAt } : null;
+  return day && day.resetsAt !== null && day.limit !== null ? { used: day.used, limit: day.limit, resetsAt: day.resetsAt } : null;
 }

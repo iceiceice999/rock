@@ -7,6 +7,7 @@ import { createNoahLaunchStatus } from './noah-launch-status.ts';
 import { createNoahSweep, noSweep, noahSweepTotal } from './noah-sweep.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { readNoahPass } from './noah-connect.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import type { NoahExplanation } from './noah-agent-explanation.ts';
 import type { EveLineageView } from './eve-agent-lineage.ts';
@@ -71,7 +72,9 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         try { lineage = deps.lineage?.(detail.id) ?? null; } catch { lineage = null; }
         let lineageCast: NoahLineageCast | null = null;
         if (lineage) try { lineageCast = deps.lineageCast?.(lineage, { id: detail.id, name: detail.name, summary: detail.summary }) ?? null; } catch { lineageCast = null; }
-        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ownerScope, accountSignedIn });
+        // Pass（lib/noah-pass.ts）: 載せている Agent だけ。本人の番号と、その Agent の枚数だけを返す（ほかの人の名前は返さない）。本人が分からない時は、枚数だけ。
+        const pass = detail.listed ? await readNoahPass(deps.db, detail.id, owner) : null;
+        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ownerScope, accountSignedIn });
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);

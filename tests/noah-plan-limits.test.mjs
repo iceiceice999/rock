@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { noahToolSha256 } from '../lib/noah-form.ts';
 import { createNoahShelfApi } from '../lib/noah-shelf-api.ts';
 import { parseNoahFlags } from '../lib/noah-flags.ts';
-import { NOAH_PLAN_SOURCE, noahPlanActive } from '../lib/noah-plan.ts';
+import { NOAH_PLAN_SOURCE, noahPlanActive, noahPlanSourceWithEsim } from '../lib/noah-plan.ts';
 import { parseNoahShelfFlags } from '../lib/noah-shelf.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
 import * as askView from '../lib/noah-ask-view.ts';
@@ -29,9 +29,9 @@ const lookup = () => tool('lookup', true, { description: 'Looks up a player.', i
 const shaOf = (d) => noahToolSha256({ name: d.name, description: d.description ?? '', inputSchema: d.inputSchema, readOnly: d.annotations?.readOnlyHint === true });
 
 /** 9 つの系列。系列 7 と 8 を、審査者が動かして、2 つの工程をつなぐカード（pkg:pair）にしてある。 */
-async function plans(t, planLimits = OPEN_PLAN) {
+async function plans(t, planLimits = OPEN_PLAN, count = 9) {
   const definition = lookup();
-  const servers = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [hostOf(i + 1), mcpServer({ tools: [definition] })]));
+  const servers = Object.fromEntries(Array.from({ length: count }, (_, i) => [hostOf(i + 1), mcpServer({ tools: [definition] })]));
   const w = await world(t, servers, { reviewers: [REVIEWER], env: { ...OPEN, NOAH_SHELF_PUBLIC: 'true' }, planLimits });
   const waiting = [], reviewer = w.as(REVIEWER, { waitUntil: (work) => { waiting.push(work); } });
   for (const family of [7, 8]) {
@@ -99,13 +99,64 @@ void test('done (113): a free person connects six cards, the seventh is 409 with
 void test('a paid person goes past six; a card that does not hold that agent counts as its own; a malformed card ID is refused', async (t) => {
   const { w, connect } = await plans(t);
   for (const family of [1, 2, 3, 4, 5, 6, 9]) assert.deepEqual(state(await connect('owner-p', family)), [200, 'connected', null], `family ${family}`);
-  assert.deepEqual((await w.as('owner-p').list()).body.cards, { live: 7, limit: 50, plan: 'paid' });
+  assert.deepEqual((await w.as('owner-p').list()).body.cards, { live: 7, limit: null, plan: 'paid' });
   // 系列 1 を持たないカードの ID を付けても、カードの中の接続にはならない。
   for (const family of [1, 2, 3, 4, 5]) await connect('owner-f', family, 'pkg:pair');
   assert.equal(w.f.sql.prepare("SELECT COUNT(*) n FROM noah_package_connections p JOIN noah_connections c ON c.id = p.connection_id WHERE c.owner_id='owner-f'").get().n, 0);
   assert.deepEqual((await w.as('owner-f').list()).body.cards, { live: 5, limit: 6, plan: 'free' });
   assert.equal((await connect('owner-f', 6, 'pkg:Bad')).status, 400);
   assert.equal((await connect('owner-f', 6, 42)).status, 400);
+});
+
+void test('task 279: a paid person (eSIM) connects the 51st and beyond; a free person still stops at the seventh; the safety fences stay', async (t) => {
+  const { w, connect } = await plans(t, OPEN_PLAN, 56);
+  for (let family = 1; family <= 55; family++) {
+    if (family === 7 || family === 8) continue; // 7 と 8 は、準備で、審査者が使っている系列
+    assert.equal((await connect('owner-p', family)).body.state, 'connected', `family ${family}`);
+  }
+  const cards = (await w.as('owner-p').list()).body.cards;
+  assert.deepEqual(cards, { live: 53, limit: null, plan: 'paid' }, 'past 50 without a limit');
+  // 無料は、同じ世界でも 7 個目で止まる（無料の 6 は変えない）。
+  for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-f', family)).body.state, 'connected');
+  assert.deepEqual(state(await connect('owner-f', 9)), [409, null, FULL]);
+  // 安全のための柵（1 分に 10 本）は、有料でも効く: 時計を進めずに続けると、11 本目で止まる。
+  PAID.add('owner-q');
+  const quick = w.as('owner-q');
+  const outcomes = [];
+  for (let family = 10; family <= 21; family++) {
+    const planned = await quick.plan(familyId(family));
+    outcomes.push((await quick.raw({ id: uuid(800 + family), agentId: familyId(family), planSha256: planned.body.planSha256 })).status);
+  }
+  assert.ok(outcomes.includes(429), outcomes.join(','));
+});
+
+void test('task 279: paid is read from the teikibin ledger OR the eSIM entitlement; the switch NOAH_PLAN_LIMITS stays closed', async () => {
+  const ledger = (answer) => async () => answer;
+  const esim = (answer) => async () => { if (answer instanceof Error) throw answer; return answer; };
+  // eSIM だけ（定期便の台帳は、読み方なし・読めない・無料）でも有料。
+  assert.equal(await noahPlanSourceWithEsim(null, esim(true))('o'), true);
+  assert.equal(await noahPlanSourceWithEsim(ledger(null), esim(true))('o'), true);
+  assert.equal(await noahPlanSourceWithEsim(ledger(false), esim(true))('o'), true);
+  // 定期便の台帳だけでも有料（今までどおり）。
+  assert.equal(await noahPlanSourceWithEsim(ledger(true), esim(false))('o'), true);
+  assert.equal(await noahPlanSourceWithEsim(ledger(true), esim(new Error('table missing')))('o'), true, 'eSIM を読めなくても、台帳の答えは使う');
+  // どちらでもない。台帳が false なら無料。台帳が読めない・無い時は null（全員を無料に倒さない）。
+  assert.equal(await noahPlanSourceWithEsim(ledger(false), esim(false))('o'), false);
+  assert.equal(await noahPlanSourceWithEsim(ledger(null), esim(false))('o'), null);
+  assert.equal(await noahPlanSourceWithEsim(null, esim(false))('o'), null);
+  assert.equal(await noahPlanSourceWithEsim(null, esim(new Error('x')))('o'), null);
+  // 切り替えは、ここでは開かない: 本番の読み方（NOAH_PLAN_SOURCE）は、今も無いまま。
+  assert.equal(NOAH_PLAN_SOURCE, null);
+});
+
+void test('task 279: with the eSIM reader in front, a person who only holds an eSIM entitlement is paid on the real connect door', async (t) => {
+  const holders = new Set(['owner-e']);
+  const source = noahPlanSourceWithEsim(async () => false, async (owner) => holders.has(owner));
+  const { w, connect } = await plans(t, { open: true, source });
+  for (const family of [1, 2, 3, 4, 5, 6, 9]) assert.equal((await connect('owner-e', family)).body.state, 'connected');
+  assert.deepEqual((await w.as('owner-e').list()).body.cards, { live: 7, limit: null, plan: 'paid' });
+  for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-n', family)).body.state, 'connected');
+  assert.deepEqual(state(await connect('owner-n', 9)), [409, null, FULL]);
 });
 
 void test('closed, or open without a way to read the plan: today\'s limit, no card rows, no card counts', async (t) => {
@@ -145,6 +196,35 @@ void test('the screen: "6 個のうち 2 個" on the connected heading, and the 
 
 // 定期便の台帳の読み方は、要る D1 の表がまだ無い間、null（今は読めない）を返す（lib/noah-teikibin-store.ts の teikibinPlanSource）。
 // その間は、読み方が無い時と同じ: 今の上限のまま、カードの行も数も出さない（全員を無料に倒さない）。
+void test('task 279, the screen: the detail shows the Pass line (the count first, my number once connected, "No.1" when nobody has connected)', async (t) => {
+  const { w, connect } = await plans(t);
+  await connect('owner-a', 1);
+  const user = { user: 'owner-b' };
+  const ui = screen({ fetch: w.browser(user, { env: { ...OPEN, NOAH_SHELF_PUBLIC: 'true' }, reviewers: [REVIEWER], planLimits: OPEN_PLAN }), modules: MODULES, now: w.f.time() });
+  // まだだれもつなげていない Agent。
+  const empty = ui.mount('components/noah-ready-detail.tsx', { id: familyId(3) });
+  await empty.flush();
+  assert.ok(empty.text().includes('つなげると、Pass No.1 です'), empty.text());
+  // 1 人がつなげた Agent: 本人の番号はまだ無いので、枚数と、つなげると番号が付く事を出す。
+  w.f.advance(MINUTE);
+  const detail = ui.mount('components/noah-ready-detail.tsx', { id: familyId(1) });
+  await detail.flush();
+  assert.ok(detail.text().includes('この Agent の Pass は 1 枚。つなげると、あなたの番号が付きます'), detail.text());
+  assert.ok(!detail.text().includes('owner-a'));
+  // つなぐと、2 番目の番号が、その場で出る。
+  await detail.click('接続');
+  assert.ok(detail.text().includes('Pass No.2 ・ この Agent の Pass は 2 枚'), detail.text());
+  assert.equal(w.rows("owner_id='owner-b' AND family_key=?", familyId(1))[0].state, 'connected');
+  // 開き直しても同じ番号（サインインしていない時は、枚数だけ）。
+  const again = ui.mount('components/noah-ready-detail.tsx', { id: familyId(1) });
+  await again.flush();
+  assert.ok(again.text().includes('Pass No.2 ・ この Agent の Pass は 2 枚'), again.text());
+  user.user = null;
+  const signedOut = screen({ fetch: w.browser(user, { env: OPEN, reviewers: [], planLimits: OPEN_PLAN }), modules: MODULES, now: w.f.time() }).mount('components/noah-ready-detail.tsx', { id: familyId(1) });
+  await signedOut.flush();
+  assert.ok(!signedOut.text().includes('Pass No.') && signedOut.text().includes('この Agent の Pass は 2 枚。つなげると'), signedOut.text());
+});
+
 void test('a plan reader that cannot read yet is treated like no reader: today\'s limit, no card rows, no card counts', async (t) => {
   const { w, connect } = await plans(t, { open: true, source: async () => null });
   for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-f', family, family === 1 ? 'pkg:pair' : undefined)).body.state, 'connected');
