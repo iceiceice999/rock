@@ -40,6 +40,24 @@ export function createNoahCharacterStore(db: Db) {
       return this.tickets(owner);
     },
     /**
+     * 同じ持ち主・同じ ref では 1 回だけ、券を配る文（作業票 287 の予測の賞。表は noah_egg_ticket_grants）。
+     * 1 つ目の文が、配った印を「guard が真で、まだ無い時だけ」書く。2 つ目の文は、この nonce の印がある時だけ券を足す。
+     * だから、2 回目・guard が偽の時は、券が増えない。呼ぶ側が、ほかの文と 1 つの batch にまとめる。
+     */
+    eggTicketGrantStatements(input: { owner: string; count: number; ref: string; nonce: string; now: number },
+      guard: { sql: string; bind: (string | number | null)[] } = { sql: '1', bind: [] }) {
+      const { owner, count, ref, nonce, now } = input;
+      if (!Number.isSafeInteger(count) || count < 1 || count > 1000) throw new RangeError('count must be 1..1000');
+      return [
+        sql(`INSERT INTO noah_egg_ticket_grants(owner_id,ref,tickets,nonce,granted_at) SELECT ?,?,?,?,? WHERE ${guard.sql}
+          ON CONFLICT(owner_id,ref) DO NOTHING`, owner, ref, count, nonce, now, ...guard.bind),
+        sql(`INSERT INTO noah_egg_tickets(owner_id,tickets,updated_at)
+          SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM noah_egg_ticket_grants WHERE owner_id=? AND ref=? AND nonce=?)
+          ON CONFLICT(owner_id) DO UPDATE SET tickets=tickets+excluded.tickets, updated_at=excluded.updated_at`,
+        owner, count, now, owner, ref, nonce),
+      ];
+    },
+    /**
      * たまご 1 個。券が 1 枚以上あり、天井の数と「持っているか」が読んだ時と同じ時だけ書く
      * （同時に 2 回来ても、片方は書かない。かぶりの印が、うそにならない）。
      * 書いたら true。

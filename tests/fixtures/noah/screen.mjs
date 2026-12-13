@@ -1,7 +1,13 @@
+import * as noahbotnotice from '../../../lib/noah-bot-notice.ts';
+import * as noahreadyview from '../../../lib/noah-ready-view.ts';
+import * as noahaskview from '../../../lib/noah-ask-view.ts';
+import * as noahform from '../../../lib/noah-form.ts';
 import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
+import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
@@ -156,7 +162,7 @@ export function screen(options = {}) {
   context.window = {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
-    location: { assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
+    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
@@ -249,6 +255,12 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
+      if (id === '@/lib/noah-form') return noahform;
+      if (id === '@/lib/noah-ask-view') return noahaskview;
+      if (id === '@/lib/noah-ready-view') return noahreadyview;
+      if (id === '@/lib/noah-bot-notice') return noahbotnotice;
+      if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
+      if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       if (id === '@/lib/eve-personal-build') return evePersonalBuild;
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
       if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
@@ -275,6 +287,7 @@ export function screen(options = {}) {
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-adult') return load('lib/noah-adult.ts');
       if (id === '@/components/noah-adult') return load('components/noah-adult.tsx');
+      if (id === '@/components/noah-home-mascots') return load('components/noah-home-mascots.tsx');
       if (id === '@/lib/noah-point-market') return load('lib/noah-point-market.ts');
       if (id === '@/lib/noah-market-analysis') return analysis;
       if (id === '@/lib/noah-market-view') return marketView;

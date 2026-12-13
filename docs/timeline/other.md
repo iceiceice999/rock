@@ -6,24 +6,24 @@
 
 ## 2026-11
 
-◐ 2026-11-29　**事業の目標は「全ての人一人一人にagentを」**　— Eveで作る人もNoahで選ぶ人も、用事を任せ成果を受け取り次も使える事を目指す。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L327)<br>
+◐ 2026-11-29　**事業の目標は「全ての人一人一人にagentを」**　— Eveで作る人もNoahで選ぶ人も、用事を任せ成果を受け取り次も使える事を目指す。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L331)<br>
 │<br>
-● 2026-11-26　**オフラインでも点のトラのスケボーで遊べる**　— 難易度は中くらい。1/404でアイテム、魔法使いで無敵。　〔コードあり: `components/noah-tiger-game.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L357)<br>
+● 2026-11-26　**オフラインでも点のトラのスケボーで遊べる**　— 難易度は中くらい。1/404でアイテム、魔法使いで無敵。　〔コードあり: `components/noah-tiger-game.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L361)<br>
 │<br>
-◐ 2026-11-20 21:51　**目的：まず教育と身の回りの生活を便利にする**　— 「わかりやすく便利になるものが残っていく」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L636)<br>
+◐ 2026-11-20 21:51　**目的：まず教育と身の回りの生活を便利にする**　— 「わかりやすく便利になるものが残っていく」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L640)<br>
 
 ## 2026-10
 
-◌ 2026-10-16　**これからは通信事業になる**　— 「通信事業になる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L828)<br>
+◌ 2026-10-16　**これからは通信事業になる**　— 「通信事業になる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L832)<br>
 │<br>
-◌ 2026-10-07　**OS以上の最適解をClaudeと考える**　— 今のところOS以外思いつかない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L799)<br>
+◌ 2026-10-07　**OS以上の最適解をClaudeと考える**　— 今のところOS以外思いつかない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L803)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**特許：アマゾンのワンクリック決済を確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L673)<br>
+◌ 2026-08-31　**特許：アマゾンのワンクリック決済を確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L677)<br>
 │<br>
-◌ 2026-08-27　**特許：ハブが根幹（bot・決済を繋ぐ）**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L669)<br>
+◌ 2026-08-27　**特許：ハブが根幹（bot・決済を繋ぐ）**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L673)<br>
 │<br>
-◌ 2026-08-23　**人類がインターネットが出た時の衝撃を目指す**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L666)<br>
+◌ 2026-08-23　**人類がインターネットが出た時の衝撃を目指す**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L670)<br>
 │<br>
-◌ 2026-08-23　**10億円で最強LLMを作れるなら今すぐ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L665)<br>
+◌ 2026-08-23　**10億円で最強LLMを作れるなら今すぐ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L669)<br>

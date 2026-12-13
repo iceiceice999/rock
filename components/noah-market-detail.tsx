@@ -17,7 +17,7 @@ import { noahAgentShareUrl } from '@/lib/noah-agent-share';
 import { POINT_MARKET_GRANT_MILLI, POINT_MARKET_MIN_PEOPLE } from '@/lib/noah-point-market';
 import { MARKET_LINE_COLORS, MARKET_RANGES, marketChange24h, marketChips, marketDefaultMonth, marketOutcomeLabel, marketPercent, marketPointsNumber,
   marketPointsText, marketProbability, marketSliceHistory, marketTicketAmounts, marketTicketState, marketUnitPrice,
-  type MarketAction, type MarketItem, type MarketRange, type MarketSide, type MarketView } from '@/lib/noah-market-view';
+  type MarketAction, type MarketItem, type MarketPrizeTop, type MarketRange, type MarketSide, type MarketView } from '@/lib/noah-market-view';
 import styles from './noah-market-detail.module.css';
 
 type Order = { id: string; month: string; side: MarketSide; quantity: number; revision: number; costMilli: number };
@@ -69,6 +69,10 @@ export default function NoahMarketDetail({ agentRef, marketPath, name, icon, top
   const [stuck, setStuck] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [copied, setCopied] = useState('');
+  // 予測の賞（作業票 287）。押した時だけ、上位 10 人を読む。
+  const [prizeOpen, setPrizeOpen] = useState(false);
+  const [prizeTop, setPrizeTop] = useState<MarketPrizeTop[] | null>(null);
+  const [prizeFailed, setPrizeFailed] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const [now] = useState(() => Date.now());
@@ -167,6 +171,19 @@ export default function NoahMarketDetail({ agentRef, marketPath, name, icon, top
       await load();
     } catch { setNotice(t('接続を確認できませんでした。表示を更新するか、同じ注文の結果を確認してください。')); }
     finally { setBusy(false); }
+  }
+
+  async function togglePrizes() {
+    const next = !prizeOpen;
+    setPrizeOpen(next);
+    if (!next || prizeTop || !view?.prizes) return;
+    setPrizeFailed(false);
+    try {
+      const response = await fetch(`/api/noah/point-market?${new URLSearchParams({ prizes: view.prizes.month })}`, { credentials: 'same-origin', cache: 'no-store' });
+      const body = response.ok ? await response.json() as { top?: MarketPrizeTop[] } : null;
+      if (!body || !Array.isArray(body.top)) throw new Error('prizes');
+      setPrizeTop(body.top);
+    } catch { setPrizeFailed(true); }
   }
 
   async function copyLink() {
@@ -294,6 +311,31 @@ export default function NoahMarketDetail({ agentRef, marketPath, name, icon, top
             {resolvedOpen && chips.past.map((item) => <div key={item.month} className={styles.resolvedRow}><span>{rowName(item)}</span><b>{t(marketOutcomeLabel(item.outcome) ?? '')}</b></div>)}
           </>}
         </div>}
+
+        {view?.prizes && (() => {
+          const line = view.prizes, prizeText = (prize: { neurons: number; eggTickets: number }) => prize.neurons > 0
+            ? t('ニューロン {neurons}・たまご券 {tickets} 枚', { neurons: prize.neurons.toLocaleString(locale), tickets: prize.eggTickets })
+            : t('たまご券 {tickets} 枚', { tickets: prize.eggTickets });
+          return <section className={styles.prize} data-noah-market-section="prizes" aria-label={t('予測の賞')}>
+            <button type="button" className={styles.prizeLine} aria-expanded={prizeOpen} aria-controls="noah-market-prizes" onClick={() => void togglePrizes()}>
+              <Trophy size={16} aria-hidden="true" />
+              <strong>{line.rank ? t('今月の順位 {rank} 位', { rank: line.rank }) : t('今月の順位 まだありません')}</strong>
+              <span>{t('1 位の賞: {prize}', { prize: prizeText(line.first) })}</span>
+              <span aria-hidden="true">{prizeOpen ? '▴' : '▾'}</span>
+            </button>
+            {prizeOpen && <div id="noah-market-prizes" className={styles.prizeMore}>
+              {prizeFailed ? <p className={styles.quiet} role="alert">{t('順位を読み込めませんでした。')}</p>
+                : !prizeTop ? <p className={styles.quiet}>{t('読み込み中…')}</p>
+                : prizeTop.length ? <ol className={styles.list}>{prizeTop.map((row) => <li key={row.rank}>
+                  <span>{t('{rank} 位', { rank: row.rank })} · {t('+{points} pt', { points: marketPointsNumber(row.gainMilli).toLocaleString(locale) })}</span>
+                  <span>{prizeText(row)}</span>
+                </li>)}</ol> : <p className={styles.quiet}>{t('まだ順位はありません。')}</p>}
+              <p className={styles.quiet}>{t('その月に結果が出た市場で、ポイントが多く増えた順です。取引が 3 件より少ない人と、Agent の関係者は入りません。')}</p>
+              {line.provisional && <p className={styles.quiet}>{t('今の順位です。賞を受け取る人は、月の締めの後に決まります。')}</p>}
+              <p className={styles.quiet}>{t('賞は、ニューロンとたまご券です。現金は出ません。')} {t('ポイントは買えません。')}</p>
+            </div>}
+          </section>;
+        })()}
 
         <section className={styles.section} data-noah-market-section="rules">
           <div className={styles.tabs} role="tablist" aria-label={t('ルール')}>
