@@ -8,6 +8,7 @@
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+✅ mii・Eveの標準を男性声③に変更（40b56018b30）。install_voice.py で重み照合、tests/voice.py と tests/decision.py、実機 VOICE DONE 53637。
 ✅ mii・Eveの日本語音声の間と抑揚を調整（2a86024237a）。tests/voice.py、tests/decision.py、tests/focus.mjs 合格。実機 VOICE DONE 52900、聞き取り評価は未実施。
 ✅ mii・ローカルNoahで集中タイマーの同一ID改版とブラウザの操作試験（d2ba2174057）。実機の発話試験は別途。
 ✅ mii・自宅Wi-Fiの選択機能と実機での一致診断（1d650706f24）。受信の合否は別途確認。
