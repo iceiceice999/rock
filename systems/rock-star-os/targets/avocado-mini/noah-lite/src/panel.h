@@ -10,6 +10,7 @@ namespace panel {
 enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE };
 static LocalFocus local;
 static bool localTone;
+static bool wasA;
 static bool wasT, wasV, armedKey, notice;
 static uint32_t vSince, noticeAt;
 static Approval approval;
@@ -54,7 +55,7 @@ static void paint() {
         label(9, 5, mode == APPROVE ? "Noah  入力確認" : mode == HOME ? "Noah" : "Eve");
         label(152, 5, linked() ? "Mac  ON" : "Mac  OFF", linked() ? green : ink);
         lcd.drawFastHLine(9, 27, 222, ink);
-        const char *bottom = vibrator::enabled ? "T 集中   V 振動ON   Enter Eve" : "T 集中   Enter 5秒 Eve";
+        const char *bottom = vibrator::enabled ? "T 集中   V 振動ON   Enter Eve" : "A 常駐  T 集中  Enter Eve";
         if (mode == APPROVE) {
             char row[21]{};
             strncpy(row, site, 20);
@@ -68,7 +69,7 @@ static void paint() {
             bottom="離すとキャンセル";
         } else if (mode == HOME && notice) {
             label(9,38,message,green);
-            bottom="T 集中   Enter 5秒 Eve";
+            bottom="A 常駐  T 集中  Enter Eve";
         } else if (mode == HOME && local.active) {
             char line[48];
             snprintf(line,sizeof(line),"%s   %02lu:%02lu",local.paused?"停止中":local.test?"TEST":local.resting?"休憩":"集中",
@@ -77,6 +78,15 @@ static void paint() {
             snprintf(line,sizeof(line),"LOCAL   #%lu   %s",(unsigned long)local.rounds,vibrator::enabled?"U059 ON":"");
             label(9,66,line);
             bottom=local.paused?"T 再開    Del 終了":"T 一時停止    Del 終了";
+        } else if (mode==HOME && storage.agent.running) {
+            auto &a=storage.agent;
+            char line[50];
+            snprintf(line,sizeof line,"LOCAL   %08lx",(unsigned long)a.id);
+            label(9,35,healthy?line:"保存・計測エラー",healthy?green:orange);
+            snprintf(line,sizeof line,"ADC %u   N %lu   USB- %lu",a.live.last,
+                    (unsigned long)a.live.count,(unsigned long)a.live.offline);
+            label(9,64,line);
+            bottom="A 停止   T 集中   Enter Eve";
         } else if (mode == HOME && inbox::run.length()) {
             if(inbox::result.length()){
                 label(9,38,("Noah  在庫合計 "+inbox::result.substring(42)+"個").c_str(),green);
@@ -284,6 +294,12 @@ static void tick() {
     bool press = down && !wasDown;
     wasDown = down;
     uint32_t now=millis();
+    bool a=M5Cardputer.Keyboard.isKeyPressed('a');
+    if (mode==HOME && a && !wasA && !down && !local.active && !keys.del) {
+        if (!resident::toggle()) { change(HOME,"LOCAL BUSY"); notice=true; noticeAt=now; }
+        else notice=false;
+    }
+    wasA=a;
     bool t=M5Cardputer.Keyboard.isKeyPressed('t');
     bool v=M5Cardputer.Keyboard.isKeyPressed('v');
     if (localTone && (!speaker.isPlaying() || down)) { speaker.end(); localTone=false; }

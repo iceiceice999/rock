@@ -12,11 +12,13 @@ static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED",
 
 static void pollSensor();
 #include "inbox.h"
+#include "agent.h"
 #include "panel.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
     uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
+    resident::tick(frame);
     if (timing.due(millis(), frame) && healthy && job.phase == WAITING) {
         uint32_t raw = 0;
         sample(job, temp_sensor_read_raw(&raw) == ESP_OK ? static_cast<int>(raw) : -1);
@@ -25,6 +27,10 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (resident::receive(line)) return;
+    if (storage.agent.running && !strncmp(line,"MII ",4) && strcmp(line,"MII STATE")) {
+        Serial.println("MII LOCAL"); return;
+    }
     if (inbox::receive(line)) { panel::dirty=true; return; }
     if (panel::receive(line)) return;
     char *space = strchr(line, ' ');
@@ -73,6 +79,7 @@ void setup() {
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
     panel::begin();
     inbox::begin();
+    if (storage.agent.running) WiFi.mode(WIFI_OFF);
     timing.lastFrameAt = millis();
 }
 
@@ -94,7 +101,8 @@ void loop() {
         }
     }
     pollSensor();
-    if(inbox::tick(panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
+    if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
+    if(inbox::tick(!storage.agent.running && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     delay(2);
 }

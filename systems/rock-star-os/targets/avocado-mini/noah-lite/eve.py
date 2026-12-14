@@ -12,6 +12,7 @@ import sys
 from display import send_image
 from focus import build_focus
 import approvals
+import resident
 from speech import outcome, speak
 import wave
 
@@ -72,7 +73,7 @@ def generate(request, previous, folder):
 def session(port, pool, server=None):
     pcm = pending = task = None
     previous = ""
-    last_ping = ready = 0
+    last_ping = ready = last_pull = 0
     busy = False
     while True:
         now = time.monotonic()
@@ -115,6 +116,17 @@ def session(port, pool, server=None):
             busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
             if line.split()[5:6] == [b"0"] and not task:
                 pending = None
+            if (line.split()[5:6] == [b"0"] and not task and pcm is None
+                    and not pending and now-last_pull > 5):
+                last_pull = now
+                port.write(b"LOCAL PULL\n")
+        elif line.startswith(b"RESULT "):
+            try:
+                ack = resident.collect(ROOT, line)
+            except (OSError, ValueError) as error:
+                print("Noah local receipt retained:", type(error).__name__, flush=True)
+            else:
+                port.write(ack)
         elif line == b"EVE START" and now-ready < 4 and not task:
             pcm, pending = bytearray(), None
             print("Recording", flush=True)
