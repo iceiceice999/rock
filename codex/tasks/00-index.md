@@ -8,6 +8,7 @@
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+✅ mii・本体集中タイマー（8c4bae785b3）。pio run、test.py、tests/local_device.py 合格。実機5.01秒、音受付あり、Noah・クラウド保存区画一致。電池運転、25分実時間、外付け振動未検証。
 ✅ mii・Eveの標準を男性声③に変更（40b56018b30）。install_voice.py で重み照合、tests/voice.py と tests/decision.py、実機 VOICE DONE 53637。
 ✅ mii・Eveの日本語音声の間と抑揚を調整（2a86024237a）。tests/voice.py、tests/decision.py、tests/focus.mjs 合格。実機 VOICE DONE 52900、聞き取り評価は未実施。
 ✅ mii・ローカルNoahで集中タイマーの同一ID改版とブラウザの操作試験（d2ba2174057）。実機の発話試験は別途。
