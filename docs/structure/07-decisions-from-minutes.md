@@ -1223,3 +1223,5 @@
 2026-12-14 通常のNoahではEyeを起動しない。/eyeは管理メニュー、/eye/operationsは収益Agent、/eye/previewは画面編集専用とする。
 
 - 2026-12-14 本人指示。Macとmiiが停止中もAgentを実行し、再起動後に結果を得る。[30章](../mii/design/30-cardputer.md)の公開サンプルで、実行先、参加者の検証、成果の取得を個別に判定する。
+
+- 2026-12-14 本人許可。miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保存する。標準NVSからの復元失敗を[実機記録](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)に記載。

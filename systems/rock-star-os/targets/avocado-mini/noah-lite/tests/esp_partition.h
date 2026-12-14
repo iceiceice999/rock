@@ -7,10 +7,12 @@ static uint8_t flash[8192];
 static bool interruptWrite;
 using spi_flash_mmap_handle_t = unsigned;
 using esp_partition_subtype_t = unsigned;
-struct esp_partition_t { size_t size; };
+struct esp_partition_t { size_t size; size_t address; };
 enum { ESP_OK, ESP_PARTITION_TYPE_DATA, SPI_FLASH_MMAP_DATA };
 inline esp_partition_t *esp_partition_find_first(int, unsigned subtype, const char *name) {
-    static esp_partition_t part{sizeof(flash)};
+    static esp_partition_t part{sizeof(flash),0x41c000};
+    static esp_partition_t cloud{sizeof(flash),0x41e000};
+    if (subtype==0x43 && !strcmp(name,"mii_cloud")) return &cloud;
     return subtype == 0x42 && !strcmp(name, "noah") ? &part : nullptr;
 }
 inline int esp_partition_mmap(const esp_partition_t *, size_t offset, size_t, int,
