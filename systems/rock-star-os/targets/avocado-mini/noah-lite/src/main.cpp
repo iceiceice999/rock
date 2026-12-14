@@ -11,6 +11,7 @@ static bool healthy;
 static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED", "FAILED"};
 
 static void pollSensor();
+#include "inbox.h"
 #include "panel.h"
 
 static void pollSensor() {
@@ -24,6 +25,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (inbox::receive(line)) { panel::dirty=true; return; }
     if (panel::receive(line)) return;
     char *space = strchr(line, ' ');
     if (!healthy || !space) {
@@ -70,11 +72,12 @@ void setup() {
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
     panel::begin();
+    inbox::begin();
     timing.lastFrameAt = millis();
 }
 
 void loop() {
-    static char line[192];
+    static char line[224];
     static size_t used = 0;
     while (Serial.available()) {
         int c = Serial.read();
@@ -91,6 +94,7 @@ void loop() {
         }
     }
     pollSensor();
+    if(inbox::tick(panel::mode==panel::HOME)) panel::dirty=true;
     panel::tick();
     delay(2);
 }
