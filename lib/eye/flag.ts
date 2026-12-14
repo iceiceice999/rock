@@ -1,13 +1,16 @@
 /**
- * Eye（共通の管理者画面）の入口の印。docs/services/noah-eye.md。
+ * Eye（共通の管理者画面）の入口の決め方。docs/services/noah-eye.md。住所だけで決める（2026-12-14。作業票 304）。
  * この file は、Noah のどの頁でも読み込まれる部品（components/eye-gate.tsx）から import する。
  * 小さく保つ: 管理者画面の本体（lib/eye/start.ts 以下）は import しない。DOM・通信・React も使わない。
  */
 
-/** 入口の住所。https://avoado.si/eye。中身は Noah のホームと同じ（next.config.ts と services/sky-web/noah-page-routes.mjs が /noah へ向ける）。 */
+/** 入口の住所。https://avoado.si/eye がホームの管理者画面、/eye/<普通の住所> がその頁の管理者画面（作業票 304）。
+ * 中身は普通の頁と同じ（next.config.ts と services/sky-web/noah-page-routes.mjs の書き換え）。 */
 export const EYE_PATH = '/eye';
-/** この端末の印の名前（localStorage）。値は EyeState の JSON。 */
-export const EYE_STORAGE_KEY = 'noah.eye.on';
+/** このタブで選んだ見る人（sessionStorage）。値は EyeState の JSON。タブを閉じると消える。 */
+export const EYE_STORAGE_KEY = 'noah.eye.tab';
+/** 2026-12-14 より前の印（localStorage）。どの Noah の頁でも Eye を出していた。今は読まず、見つけたら消す。 */
+export const EYE_LEGACY_STORAGE_KEY = 'noah.eye.on';
 /** Eye の時に html に付ける印（頁の CSS が、帯の分だけ下げるのに使う）。 */
 export const EYE_ROOT_ATTRIBUTE = 'data-eye';
 
@@ -17,24 +20,44 @@ export const EYE_AUDIENCES: readonly EyeAudience[] = ['avokado', 'salon', 'guest
 
 export type EyeState = { audience: EyeAudience; since: number };
 
-/** 何をするか。none: 何もしない。off: 印を消して普通のサイトへ。enter: 扉から入る。resume: 扉なしで、帯だけ出す。 */
+/** 何をするか。none: 何もしない（普通のサイト）。off: 普通のサイトへ。enter: Eye（/eye そのものなら扉から）。 */
 export type EyeDecision =
   | { kind: 'none' }
   | { kind: 'off' }
-  | { kind: 'enter'; audience: EyeAudience }
-  | { kind: 'resume'; audience: EyeAudience };
+  | { kind: 'enter'; audience: EyeAudience };
 
 /** ?for= の値を、見る人に直す。知らない値・無い時は avokado。 */
 export function eyeAudience(value: string | null | undefined): EyeAudience {
   return EYE_AUDIENCES.find(audience => audience === value) ?? 'avokado';
 }
 
-/** /eye と /eye/ を同じにする。 */
+/** Eye の住所か（/eye・/eye/・/eye/…）。 */
 export function isEyePath(pathname: string | null | undefined): boolean {
+  const path = (pathname ?? '').replace(/\/+$/, '');
+  return path === EYE_PATH || path.startsWith(EYE_PATH + '/');
+}
+/** Eye のホーム（/eye そのもの）か。扉は、ここで、そのタブの最初の 1 回だけ。 */
+export function isEyeHome(pathname: string | null | undefined): boolean {
   return (pathname ?? '').replace(/\/+$/, '') === EYE_PATH;
 }
+/** Eye の住所から、普通の住所を作る（/eye → /noah、/eye/noah/x → /noah/x）。for・key・off は外す。 */
+export function eyeNormalHref(pathname: string, search: string | URLSearchParams = ''): string {
+  const path = pathname.replace(/\/+$/, '');
+  const inner = path === EYE_PATH ? '/noah' : path.startsWith(EYE_PATH + '/') ? path.slice(EYE_PATH.length) : path || '/';
+  const params = new URLSearchParams(search);
+  for (const name of ['for', 'key', 'off']) params.delete(name);
+  const query = params.toString();
+  return inner + (query ? '?' + query : '');
+}
+/** 普通の住所を、Eye の住所にする（/noah → /eye、/noah/x?y → /eye/noah/x?y、短い住所 /aries → /eye/aries）。Eye の住所はそのまま。 */
+export function eyeHref(href: string): string {
+  const at = href.search(/[?#]/), path = at < 0 ? href : href.slice(0, at), rest = at < 0 ? '' : href.slice(at);
+  if (isEyePath(path)) return href;
+  if (path === '/noah' || path === '/noah/') return EYE_PATH + rest;
+  return EYE_PATH + path + rest;
+}
 
-/** 保存した印を読む。壊れた値・読めない端末は、無い物として扱う。 */
+/** 保存した見る人を読む。壊れた値・読めない端末は、無い物として扱う。 */
 export function parseEyeState(raw: string | null | undefined): EyeState | null {
   if (!raw || raw.length > 200) return null;
   try {
@@ -44,33 +67,38 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
   } catch { return null; }
 }
 
-/** 住所と保存した印から、何をするかを決める。通信も DOM も使わない（試験: tests/noah-eye.test.mjs）。 */
+/** 住所だけで決める（保存した物で Eye を出す事はない）。stored は、このタブで選んだ見る人（?for= が無い時に使う）。通信も DOM も使わない。 */
 export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
-  if (isEyePath(pathname)) {
-    if (search.get('off') === '1') return { kind: 'off' };
-    return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
-  }
-  return stored ? { kind: 'resume', audience: stored.audience } : { kind: 'none' };
+  if (!isEyePath(pathname)) return { kind: 'none' };
+  if (search.get('off') === '1') return { kind: 'off' };
+  return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 function storage(): StorageLike | null {
   try { return typeof window === 'undefined' ? null : window.localStorage ?? null; } catch { return null; }
 }
-export function readEyeState(store: StorageLike | null = storage()): EyeState | null {
+function tabStorage(): StorageLike | null {
+  try { return typeof window === 'undefined' ? null : window.sessionStorage ?? null; } catch { return null; }
+}
+export function readEyeState(store: StorageLike | null = tabStorage()): EyeState | null {
   try { return parseEyeState(store?.getItem(EYE_STORAGE_KEY)); } catch { return null; }
 }
-export function writeEyeState(audience: EyeAudience, store: StorageLike | null = storage(), now = Date.now()) {
-  try { store?.setItem(EYE_STORAGE_KEY, JSON.stringify({ audience, since: now } satisfies EyeState)); } catch { /* 書けない端末では、この頁の間だけ Eye になる。 */ }
+export function writeEyeState(audience: EyeAudience, store: StorageLike | null = tabStorage(), now = Date.now()) {
+  try { store?.setItem(EYE_STORAGE_KEY, JSON.stringify({ audience, since: now } satisfies EyeState)); } catch { /* 書けない端末では、?for= が無い時は avokado。 */ }
 }
-export function clearEyeState(store: StorageLike | null = storage()) {
+export function clearEyeState(store: StorageLike | null = tabStorage()) {
   try { store?.removeItem(EYE_STORAGE_KEY); } catch { /* 同上 */ }
+}
+/** 前の印（localStorage の noah.eye.on）を消す。前の版では、この印があると普通の頁にも Eye が出た。変えた物（noah.eye.ops）は消さない。 */
+export function clearLegacyEyeFlag(store: StorageLike | null = storage()) {
+  try { if (store?.getItem(EYE_LEGACY_STORAGE_KEY) !== null) store?.removeItem(EYE_LEGACY_STORAGE_KEY); } catch { /* 読めない端末では、何もしない。 */ }
 }
 
 /* ── 扉は、1 つのタブで 1 回だけ（2026-12-14。戻る・読み込み直しで扉をもう一度出さない） ── */
 /** このタブで扉を見た印（sessionStorage）。タブを閉じると消える。 */
 export const EYE_DOOR_SEEN_KEY = 'noah.eye.door';
-type SessionLike = Pick<Storage, 'getItem' | 'setItem'>;
+type SessionLike = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
 function session(): SessionLike | null {
   try { return typeof window === 'undefined' ? null : window.sessionStorage ?? null; } catch { return null; }
 }
@@ -79,6 +107,10 @@ export function eyeDoorSeen(store: SessionLike | null = session()): boolean {
 }
 export function markEyeDoorSeen(store: SessionLike | null = session()) {
   try { store?.setItem(EYE_DOOR_SEEN_KEY, '1'); } catch { /* 書けない端末では、扉がもう一度出るだけ。 */ }
+}
+/** 「出る」・?off=1 で、自分から Eye を出た時だけ消す（次に /eye から入る時は、また扉から）。 */
+export function clearEyeDoorSeen(store: SessionLike | null = session()) {
+  try { store?.removeItem?.(EYE_DOOR_SEEN_KEY); } catch { /* 同上 */ }
 }
 
 /* ── 招いた人の鍵（段 2。docs/services/noah-eye.md の 5 章）。この端末にだけ置き、Eye の書き込みの時だけ送る ── */

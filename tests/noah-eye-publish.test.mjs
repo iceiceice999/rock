@@ -9,7 +9,7 @@ import { d1 } from './fixtures/noah/sns.mjs';
 import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService, closedNoahEye } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_RATE, EYE_KEY_TYPES, EYE_OWNER_TYPES, eyeKeyHash, eyeNewKey, eyePublishInput, eyePublishedFrom, eyeWrite } from '../lib/eye/publish.ts';
-import { EYE_DOOR_SEEN_KEY, EYE_KEY_HEADER, EYE_KEY_PATTERN, eyeDoorSeen, eyeKeyFromSearch, eyeUrlWithoutKey, markEyeDoorSeen, readEyeKey, writeEyeKey, clearEyeKey } from '../lib/eye/flag.ts';
+import { EYE_DOOR_SEEN_KEY, EYE_KEY_HEADER, EYE_KEY_PATTERN, clearEyeDoorSeen, eyeDoorSeen, eyeKeyFromSearch, eyeUrlWithoutKey, markEyeDoorSeen, readEyeKey, writeEyeKey, clearEyeKey } from '../lib/eye/flag.ts';
 import { EyeOpsStore } from '../lib/eye/ops.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
@@ -268,6 +268,9 @@ void test('入口: 鍵は ?key= から読み、この端末に置き、住所か
   markEyeDoorSeen(session);
   assert.equal(eyeDoorSeen(session), true);
   assert.equal(session.getItem(EYE_DOOR_SEEN_KEY), '1');
+  // 「出る」の後だけ、次の入り口でまた扉から。
+  clearEyeDoorSeen(session);
+  assert.equal(eyeDoorSeen(session), false);
   // 読めない端末では、扉が出るだけ（壊れない）。
   const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
   assert.equal(eyeDoorSeen(broken), false);
@@ -294,4 +297,37 @@ void test('門と頁: 設定の印（meta）が無い時は何も読まない。
   assert.doesNotMatch(remote, /[?&]key=/);
   for (const file of ['../lib/noah-eye-api.ts', '../lib/noah-eye-store.ts', '../lib/noah-eye-server.ts', '../lib/eye/remote.ts', '../lib/eye/kit.ts'])
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /console\.(log|info|warn|error)/, file);
+});
+
+void test('住所だけで決める（2026-12-14 15:05）: 普通の住所では保存した物があっても Eye を出さない。/eye/<住所> がその頁の Eye。前の印は消す', async () => {
+  const { eyeDecision, eyeHref, eyeNormalHref, isEyePath, isEyeHome, clearLegacyEyeFlag, EYE_LEGACY_STORAGE_KEY } = await import('../lib/eye/flag.ts');
+  const { noahShortPageDestination } = await import('../services/sky-web/noah-page-routes.mjs');
+  const stored = { audience: 'guest', since: 1 };
+  for (const path of ['/', '/noah', '/noah/ready/agent', '/aries', '/noah/help']) assert.deepEqual(eyeDecision(path, new URLSearchParams(), stored), { kind: 'none' }, path);
+  assert.deepEqual(eyeDecision('/eye/noah/ready/agent', new URLSearchParams('id=x'), stored), { kind: 'enter', audience: 'guest' });
+  assert.deepEqual(eyeDecision('/eye/noah/help', new URLSearchParams('for=salon&key=k'), null), { kind: 'enter', audience: 'salon' });
+  assert.equal(isEyePath('/eyeball'), false);
+  assert.equal(isEyeHome('/eye/'), true);
+  assert.equal(isEyeHome('/eye/noah'), false);
+  assert.equal(eyeHref('/noah'), '/eye');
+  assert.equal(eyeHref('/noah?tab=x#t'), '/eye?tab=x#t');
+  assert.equal(eyeHref('/noah/ready/agent?id=a%3Ab'), '/eye/noah/ready/agent?id=a%3Ab');
+  assert.equal(eyeHref('/aries'), '/eye/aries');
+  assert.equal(eyeHref('/eye/noah/help'), '/eye/noah/help');
+  assert.equal(eyeNormalHref('/eye', 'for=guest&tab=x'), '/noah?tab=x');
+  assert.equal(eyeNormalHref('/eye/noah/ready/agent', '?id=1&key=k'), '/noah/ready/agent?id=1');
+  assert.equal(eyeNormalHref('/noah/help', ''), '/noah/help');
+  // 書き換えの行き先: Noah の頁と短い住所だけ。ほかの住所は /eye の下に作らない。
+  assert.equal(noahShortPageDestination('/eye/noah/ready/agent'), '/noah/ready/agent');
+  assert.equal(noahShortPageDestination('/eye/aries'), '/noah/profile');
+  assert.equal(noahShortPageDestination('/eye/os/eve'), null);
+  assert.equal(noahShortPageDestination('/eye'), '/noah');
+  const store = new FakeStorage();
+  store.setItem(EYE_LEGACY_STORAGE_KEY, '{"audience":"avokado","since":1}');
+  store.setItem('noah.eye.ops', '{"v":1,"ops":[]}');
+  clearLegacyEyeFlag(store);
+  assert.equal(store.getItem(EYE_LEGACY_STORAGE_KEY), null);
+  assert.equal(store.getItem('noah.eye.ops'), '{"v":1,"ops":[]}');
+  const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /\.\.\.NOAH_EYE_INNER_PAGES/);
 });

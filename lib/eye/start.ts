@@ -8,7 +8,7 @@ import { repaintEyeCover } from './cover.ts';
 
 export { repaintEyeCover };
 export type EyeController = { audience: EyeAudience; navigated(path: string): void; stop(): void };
-export type EyeStartOptions = { audience: EyeAudience; door: boolean; path: string; navigate: (href: string) => void; exit: () => void; publish?: boolean; key?: string };
+export type EyeStartOptions = { audience: EyeAudience; door: boolean; path: string; navigate: (href: string) => void; exit: () => void; openNormal?: () => void; publish?: boolean; key?: string };
 
 export function startEye(options: EyeStartOptions): EyeController {
   const kit = startEyeKit({ ...options, repaint: repaintEyeCover });

@@ -77,6 +77,74 @@
   "points": [
     {
       "date": "2026-12-14",
+      "time": "15:05",
+      "area": "ops",
+      "title": "Eye は自分の住所（/eye/…）の中だけ。普通の頁には出さない",
+      "detail": "普通の住所には保存した物があっても Eye を出さず、前の印は消す。/eye/<住所> がその頁の Eye。Eye の中で進んだ先も /eye/… のまま、アカウント無しで全部変えられる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 15:05 本人指示「mainページと管理者ページが混合"
+      },
+      "status": "code",
+      "evidence": "lib/eye/flag.ts",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-ops-259da3"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "14:32",
+      "area": "ops",
+      "title": "鍵を渡した人も、Eye の変更を公開できる",
+      "detail": "運営者が作る鍵（期限・取り消し・すぐ公開か承認のあと）。文字と並びの変更だけ。どの鍵の変更かを残し、鍵ごとに全部戻せる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 14:32 本人指示「いやprincetonにも共有する」。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-eye-store.ts",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-ops-be8087"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "14:23",
+      "area": "ops",
+      "title": "Eye の変更を、運営者が本番へ公開する",
+      "detail": "運営者が「公開する」を押すと全員の画面に出る。アカウントの無い人の変更はほかの人を変えない。設定 NOAH_EYE_PUBLISH（既定は閉）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 14:23 本人指示（同じ言葉の後半）。Eye の変更は"
+      },
+      "status": "code",
+      "evidence": "lib/noah-eye-api.ts",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-ops-59d563"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "14:23",
+      "area": "ops",
+      "title": "Eye で、押せばほかの頁へ進み、どの頁も変えられる",
+      "detail": "選んだ部分をもう一度押すと（間が空いても）開くか押す。バーの 1 行目に開く・押す。帯の「ページ」でほかの頁へ。扉は 1 タブで 1 回。短い文字も選べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 14:23 本人指示「eyeがmainpageから他のpageに移動"
+      },
+      "status": "code",
+      "evidence": "lib/eye/kit.ts",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-ops-5cec1f"
+    },
+    {
+      "date": "2026-12-14",
       "time": "03:56",
       "area": "compute",
       "title": "鍵を使う工程は、人の端末へ出さない",

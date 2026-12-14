@@ -20,14 +20,19 @@ import { parseEyeRequest } from './ask.ts';
 import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeIsDetail, eyePageName, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
 import { EYE_KEY_TYPES, type EyeKeyProblem, type EyeKeyView, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
 import { eyeRemote } from './remote.ts';
-import { EYE_ROOT_ATTRIBUTE, type EyeAudience } from './flag.ts';
+import { EYE_ROOT_ATTRIBUTE, eyeHref, eyeNormalHref, isEyePath, type EyeAudience } from './flag.ts';
+import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
 
 export type EyeKitOptions = {
   audience: EyeAudience;
   door: boolean;
   path: string;
+  /** 同じタブで進む（門が /eye/… の住所にする）。 */
   navigate: (href: string) => void;
+  /** 出る: 今の頁の普通の住所へ（このタブの見る人と扉の印も消す）。 */
   exit: () => void;
+  /** 訪問者の「普通のサイトで開く」: 今の頁の普通の住所へ。 */
+  openNormal?: () => void;
   /** 名前を変えたカードの表紙を、サイトの描く仕組みで描き直す（lib/eye/start.ts）。 */
   repaint?: (target: EyeTarget, name: string | null) => void;
   /** 段 2 の設定が開いている（頁に <meta name="noah-eye-publish">）。偽なら、通信は 1 回もしない（今までと同じ）。 */
@@ -118,7 +123,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   try { lastDetail = sessionStorage.getItem(DETAIL_MEMO) ?? ''; } catch { lastDetail = ''; }
   function drawPages() {
     const sel = root.querySelector('#pg') as unknown as HTMLSelectElement | null; if (!sel) return;
-    const lang = A.lang, here = location.pathname + location.search, list: Array<[string, string]> = [];
+    const lang = A.lang, here = eyeNormalHref(location.pathname, location.search), list: Array<[string, string]> = [];
     const firstCard = doc.querySelector<HTMLAnchorElement>('li[data-agent-pin-id] a[href^="/noah/"]')?.getAttribute('href') ?? '';
     for (const entry of EYE_PAGES) list.push([entry.href, entry[lang]]);
     const detail = lastDetail || firstCard;
@@ -135,7 +140,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     '<button class="tb" id="bTour" type="button" data-sa="aria-label:tour"><span data-s="tour"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2M12 17h.01"/></svg></button><button class="tb" id="bChg" type="button" aria-pressed="false" data-sa="aria-label:changes"><span data-s="changes"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><i id="nChg"></i></button><button class="tb" id="bStr" type="button" aria-pressed="false" data-sa="aria-label:structure"><span data-s="structure"></span>' + I.lines.replace('<svg', '<svg width="15" height="15"') + '</button>' +
     (dev ? '<div class="seg pv" role="group" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<button type="button" data-aud="' + k + '"></button>').join('') + '</div><select class="pvs" id="pvs" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<option value="' + k + '"></option>').join('') + '</select>' : '') +
     '<div class="seg" role="group" data-sa="aria-label:viewAria"><button type="button" id="mAdm" aria-pressed="true" data-s="admin"></button><button type="button" id="mVis" aria-pressed="false" data-s="visitor"></button></div>' +
-    '<button class="exit" id="bExit" type="button" data-s="exit" data-sa="aria-label:exitAria"></button></div>' +
+    '<button class="tb" id="bNormal" type="button" hidden data-s="openNormal"></button><button class="exit" id="bExit" type="button" data-s="exit" data-sa="aria-label:exitAria"></button></div>' +
     '<div class="box hov" id="hov"><span class="tag"></span></div><div class="box sel" id="sel"><span class="tag"></span></div>' +
     '<div class="cmd" id="cmd" hidden role="dialog" data-sa="aria-label:cmdAria"><div class="in">' + I.spark + '<input id="ci" autocomplete="off" spellcheck="false" maxlength="600" data-sa="aria-label:inputAria"><span class="kbd">esc</span></div>' +
     '<div class="meta"><span class="k" id="mk"></span><a id="ms" target="_blank" rel="noopener noreferrer"></a></div><div class="rows" id="rows" role="listbox"></div>' +
@@ -172,7 +177,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   paint();
   $<HTMLSelectElement>('#pg').onchange = () => {
     const value = $<HTMLSelectElement>('#pg').value;
-    if (!value || value === location.pathname + location.search) return;
+    if (!value || eyeHref(value) === location.pathname + location.search) return;
     if (tour.on) tourEnd();
     close(); closePanel(); options.navigate(value);
   };
@@ -573,6 +578,36 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     if ((e.altKey || again) && (linkOf(p) || useOf(p))) { lastPress = { el: null, at: 0 }; act(p); return; }
     open(p, e.clientX, e.clientY);
   }, { capture: true });
+  /* Eye の中で進んだ先も Eye のまま（2026-12-14。作業票 304）。サイトのリンクはサイトのまま動かし、
+     サイトが自分で扱わなかったリンク（頁を丸ごと読み込む物）だけ、ここで止めて、同じ頁の /eye/… へ進む。
+     サイトが自分で進んだ時（Link・router）は、門が /eye/… へ戻す。新しいタブ・別のサイト・ダウンロードは、ブラウザのまま。 */
+  const wraps = (path: string) => path === '/noah' || path.startsWith('/noah/') || isEyePath(path) || !!noahShortPageDestination(path);
+  on(window, 'click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const start = e.composedPath()[0] as Element | undefined;
+    const a = start instanceof Element ? start.closest('a[href]') : null;
+    if (!(a instanceof HTMLAnchorElement) || a.closest('#eye-host') || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || !wraps(url.pathname)) return;
+    e.preventDefault();
+    options.navigate(eyeHref(url.pathname + url.search + url.hash));
+  });
+  /* サイトが自分で頁を丸ごと読み込む時（location.assign など。例: ホームの LLM のタブ）も、同じ頁の /eye/… で開く。
+     ブラウザの Navigation API（Chrome・Edge・Safari 26.2 以降）がある時だけ。戻る・進む（traverse）・同じ頁の中の移動・送信は、そのまま。 */
+  type NavigateEvent = Event & { navigationType: string; cancelable: boolean; downloadRequest: string | null; formData: FormData | null; destination: { url: string; sameDocument: boolean } };
+  const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
+  if (navigation?.addEventListener) {
+    const onNavigate = (event: Event) => {
+      const e = event as NavigateEvent;
+      if (e.navigationType === 'traverse' || e.destination.sameDocument || e.downloadRequest !== null || e.formData || !e.cancelable) return;
+      const url = new URL(e.destination.url);
+      if (url.origin !== location.origin || isEyePath(url.pathname) || !wraps(url.pathname)) return;
+      e.preventDefault();
+      location.assign(eyeHref(url.pathname + url.search + url.hash));
+    };
+    navigation.addEventListener('navigate', onNavigate);
+    cleanups.push(() => navigation.removeEventListener('navigate', onNavigate));
+  }
   // 管理者の時は、リンクの中ボタン・新しいタブで開く操作も横取りしない（Ctrl・⌘ を押しながらの押し方は、ブラウザのまま）。
   on(window, 'keydown', e => {
     if (e.key === 'Escape' && tour.on && $('#cmd').hidden) { tourEnd(); return; }
@@ -652,10 +687,11 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     $('#mAdm').setAttribute('aria-pressed', String(onAdmin)); $('#mVis').setAttribute('aria-pressed', String(!onAdmin));
     $('#hint').textContent = onAdmin ? t('hint') : t('hintVisitor'); $('#bChg').hidden = $('#bStr').hidden = !onAdmin;
     if (!onAdmin) { if (tour.on) tourEnd(); close(); closePanel(); hovered = null; }
-    $('#bTour').hidden = !onAdmin; place();
+    $('#bTour').hidden = !onAdmin; $('#bNormal').hidden = onAdmin || !options.openNormal; place();
   }
   $('#mAdm').onclick = () => setMode(true); $('#mVis').onclick = () => setMode(false);
   $('#bExit').onclick = () => options.exit();
+  $('#bNormal').onclick = () => options.openNormal?.();
 
   /* ── the tour: a welcome card, steps that point at parts by key, a closing card. The words come from the audience. ── */
   const steps = (): EyeTourStep[] => [{ ...A.welcome, mid: true }, ...A.steps, { ...A.closing, mid: true }];
@@ -730,7 +766,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); cleanups.push(() => { vv.removeEventListener('resize', kb); vv.removeEventListener('scroll', kb); });
   }
   setMode(true); drawLog();
-  if (eyeIsDetail(page)) { lastDetail = location.pathname + location.search; try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 同上 */ } }
+  if (eyeIsDetail(page)) { lastDetail = eyeNormalHref(location.pathname, location.search); try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 同上 */ } }
   void refresh();
 
   /* ── the opening: a small door, a key that goes into its keyhole, and then the viewer passes through the keyhole ── */
@@ -753,7 +789,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     navigated(next: string) {
       if (next === path) return;
       path = next; page = eyePageOf(next);
-      if (eyeIsDetail(page)) { lastDetail = location.pathname + location.search; try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 覚えられない端末では、最初のカードを出す */ } }
+      if (eyeIsDetail(page)) { lastDetail = eyeNormalHref(location.pathname, location.search); try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 覚えられない端末では、最初のカードを出す */ } }
       if (tour.on) tourEnd();
       close(); picked = null; hovered = null; lastPress = { el: null, at: 0 };
       if (options.publish) { published = []; void remote.published(location.pathname).then(list => { if (page === eyePageOf(next)) { published = list; applyNow(); drawLog(); } }); }

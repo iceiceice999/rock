@@ -235,7 +235,7 @@ void test('typed requests are understood in English always and in Japanese for a
   assert.deepEqual(parseEyeRequest('これは隠して', 'en'), { type: 'request' });
 });
 
-void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns it off, other pages follow the stored mark', () => {
+void test('the entrance: /eye and /eye/… turn eye mode on with an audience, ?off=1 turns it off, normal pages never show Eye', () => {
   const none = new URLSearchParams();
   assert.deepEqual(eyeDecision('/noah', none, null), { kind: 'none' });
   assert.deepEqual(eyeDecision('/eye', none, null), { kind: 'enter', audience: 'avokado' });
@@ -244,7 +244,9 @@ void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns i
   assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=unknown'), null), { kind: 'enter', audience: 'avokado' });
   assert.deepEqual(eyeDecision('/eye', none, { audience: 'guest', since: 1 }), { kind: 'enter', audience: 'guest' });
   assert.deepEqual(eyeDecision('/eye', new URLSearchParams('off=1'), { audience: 'guest', since: 1 }), { kind: 'off' });
-  assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'resume', audience: 'salon' });
+  // 2026-12-14 本人指示（15:05）で変えた: 普通の住所では、保存した物があっても Eye を出さない（前は resume だった）。Eye の住所の中だけ。
+  assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'none' });
+  assert.deepEqual(eyeDecision('/eye/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'enter', audience: 'salon' });
   assert.equal(eyeAudience(null), 'avokado');
   assert.equal(parseEyeState('{"audience":"root"}'), null);
   assert.equal(parseEyeState('{'), null);

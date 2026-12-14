@@ -1,4 +1,5 @@
 ## 2026-12-14
+- Eye を自分の住所（`/eye` と `/eye/<普通の住所>`）の中だけにし、普通の頁には何が保存されていても出さないようにした（前の印 `noah.eye.on` は消す）。Eye でほかの頁へ移って変えられるようにし（もう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回）、運営者と鍵を持つ人が変更を本番へ公開する段 2 を足した（表 `drizzle-main/0093_noah_eye.sql`・`/api/noah/eye`・`lib/eye/published.ts`。設定 `NOAH_EYE_PUBLISH` は閉、本番 D1 には未適用。作業票 304、PR 準備中）
 - Eyeの運転でavokadoの既存アカウントを直接認証し、端末内の相談から選んだ分野を案件探索で優先する（作業票275、mainへの直接反映）。
 - 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、[PR #372](https://github.com/iceiceice999/rock/pull/372)）。
 - 2026-12-14 の音声メモ（2 人の会話）と本人指示（03:56）の設計書 `docs/noah/memo-20261214-design.md` を入れた（設計書だけ）。中身は、掲載中の詳細を片手間にする見本 3 つ、売り買いの第 2 段階の門と物差し、任せ方、Dove の選び方（見方の組み合わせ）、速い便、端末だけで Agent を作る・許可する、mii の箱と通信。同じ日の Dove の設計書（PR #363）と同じ物を 2 つ作らない形にした（身分証の書類は投函口の箱へ寄せる）。作業票 297〜303 の 7 枚、決定の記録 11 行、年表の点 11 個、地図を足した。コード・試験・本番は変えていない（PR #362）。

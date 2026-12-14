@@ -201,4 +201,5 @@ svg{display:block}
 .once{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(48,209,88,.1);margin-bottom:12px}
 .once .btn{height:44px}
 @media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:96px;font-size:12px;padding:0 4px}.loc.live{max-width:84px}}
+.strip [hidden]{display:none!important}
 `;
