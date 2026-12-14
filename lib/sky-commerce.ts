@@ -436,9 +436,6 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       throw error;
     }
     const hosted = 'provider' in config && config.packageKey && demoSecret;
-    // The hosted demo has no seller account. Report availability without reading merchant data.
-    if (hosted && action === 'seller' && request.method === 'GET')
-      return json({ configured: false, mode: null, offers: [], packages: [], seller: null, sales: [] });
     if (hosted && (action === 'seller' || action === 'refund' || action === 'webhook' ||
       (action === 'offers' && request.method !== 'GET'))) return json({ error: '操作が見つかりません。' }, 404);
     const connection = hosted
