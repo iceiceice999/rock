@@ -74,3 +74,5 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 [管理画面](https://avoado.si/eye)の「変更」→「運転」から操作する。公開一覧の比較、資源不足時の処理、権限は[運営者枠の仕様](../../docs/services/noah-compute-pool.md)を参照。tests/eve-revenue-pool.test.mjs で異なる持ち主2人の模擬端末、一般語だけの入力、検収番号の再利用、取り消しと計算枠の返却を確認。スマホ390pxとPC1280pxで状態表示・開始・停止の模擬操作を確認。本番の本人確認と端末による実行は未確認。
 
 型検査は通過。node --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/noah-compute-pool*.test.mjs tests/noah-work-share*.test.mjs tests/noah-compute-points.test.mjs の112件中111件通過。残りは tests/noah-compute-pool-runner.test.mjs の実プロセス試験。Macがバッテリー使用中で参加条件を満たさず、3プロセスが辞退したので、電源接続時に再検証する。
+
+2026-12-14 3b28e85a8ca。Eye の運転は既存アカウントの本人確認と運営者照合を行う。端末内の許可済みイベントから選択した職種のみを停止まで案件の並べ替えに使う。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/rockstar-password.test.mjs は37件合格。390/1280px 模擬ログイン合格。実際の本人認証、開始、次周は本番の運転表示で別途確認する。
