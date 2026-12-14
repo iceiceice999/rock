@@ -37,8 +37,9 @@ def main():
     if args.command == 'wifi':
         if not sys.stdin.isatty():
             raise SystemExit('端末から直接入力してください')
-        print("2.4 GHzのSSIDとパスワードを本体のNVSに保存します。どちらも入力中は非表示です。")
-        ssid = getpass('SSID: ').encode()
+        print("Wi-Fi名は手元の画面に表示します。パスワードは非表示です。")
+        print("2.4 GHz用の名前を正確に入力し、設定後はこのウィンドウを閉じてください。")
+        ssid = input('Wi-Fi名 (SSID): ').encode()
         key = getpass('Wi-Fi password: ').encode()
         if not (1 <= len(ssid) <= 32 and 8 <= len(key) <= 63) or b'\0' in ssid+key:
             raise SystemExit('長さを確認してください')
