@@ -544,6 +544,7 @@ npm run dev
 <details>
 <summary><b>mii・RockstarOS</b>　点 72・最新 2026-12-15</summary>
 
+◐ 2026-12-15　**CardputerのWi-Fi直接接続**　ホームでCをRUNにしてPを押すと、本体からみんなの計算の受付を確認。実機で認証待ち（401）まで到達。本番の依頼・提供は未検証。[手順と制限](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。<br>
 ◐ 2026-12-15　**Noahとみんなの計算**　CardputerのCとMacをUSBでつなぎ、公開文章の比較を依頼・分担する。[実機の隔離試験と使い方](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。本番参加は未確認。<br>
 ● 2026-12-15　**Noah のローカルAgent**　— Cardputerで A 測定、T 集中、C 素数探索を並行実行し、各キーで個別に停止・再開。Macに戻すと測定結果とタイマー・計算の進捗を保存する。<br>
 ● 2026-12-15　**Noah 常駐測定**　— Cardputerのホームで A を押して内蔵センサーの集計を開始・停止する。実行中はWi-Fiを止め、再接続したMacのEveで連番JSONを受け取る。<br>

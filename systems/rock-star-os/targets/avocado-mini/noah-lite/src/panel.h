@@ -83,7 +83,7 @@ static void paint() {
             label(8,52,line,p.focusOn()?green:ink);
             snprintf(line,sizeof line,"C  %-4s   PRIME %lu",p.computing?"RUN":"HOLD",(unsigned long)p.largest);
             label(8,73,line,p.computing?green:ink);
-            bottom="A / T / C   停止・再開";
+            bottom=poolLabel();
         } else if (mode == HOME && local.active) {
             char line[48];
             snprintf(line,sizeof(line),"%s   %02lu:%02lu",local.paused?"停止中":local.test?"TEST":local.resting?"休憩":"集中",

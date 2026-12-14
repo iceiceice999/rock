@@ -13,8 +13,10 @@ static const char *names[] = {"EMPTY", "WAITING", "DONE", "RELEASED", "STOPPED",
 static void pollSensor();
 #include "inbox.h"
 #include "agent.h"
+static const char *poolLabel();
 #include "panel.h"
 #include "share.h"
+#include "direct.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
@@ -28,6 +30,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (direct::receive(line)) return;
     if (share::receive(line)) return;
     if (resident::receive(line)) return;
     if (resident::running() && !strncmp(line,"MII ",4) && strcmp(line,"MII STATE")) {
@@ -97,6 +100,7 @@ void loop() {
             if (used && used < sizeof(line)) {
                 line[used] = 0;
                 respond(line);
+                explicit_bzero(line,sizeof line);
             }
             used = 0;
         } else if (c < 32 || c == 127) {
@@ -107,8 +111,9 @@ void loop() {
     }
     pollSensor();
     if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
-    if(inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
+    if(!direct::active && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     share::tick();
+    direct::tick();
     delay(2);
 }
