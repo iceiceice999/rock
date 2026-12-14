@@ -1,4 +1,3 @@
-import { accountForm } from './account.ts';
 import { suggestedRoles } from './needs.ts';
 import { roles } from '../eve-revenue-roles.ts';
 import { noahNeedStoreLoad } from '../noah-need-store.ts';
@@ -28,7 +27,7 @@ type Resource = {
 const path = '/api/noah/eve-revenue';
 export function showOperations(container: HTMLElement) {
   const controller = new AbortController();
-  let needsSignIn = false;
+  let needsLine = false;
   let scope = '';
   const node = (tag: string, text: string, cls = '') => {
     const el = document.createElement(tag);
@@ -36,7 +35,7 @@ export function showOperations(container: HTMLElement) {
     el.className = cls;
     return el;
   };
-  const note = node('p', '運営者アカウントを確認しています。');
+  const note = node('p', '利用権を確認しています。');
   note.setAttribute('role', 'status');
   container.replaceChildren(node('h2', '収益Agent'), note);
   async function request<T>(url: string, body?: unknown): Promise<T> {
@@ -61,11 +60,11 @@ export function showOperations(container: HTMLElement) {
     };
     if (!response.ok) {
       if (response.status === 401) {
-        needsSignIn = true;
-        throw Error('avokadoの運営者アカウントでログインしてください。');
+        needsLine = true;
+        throw Error('この端末でeSIMの利用権を確認できません。開通済みの端末でEyeを開き、更新してください。');
       }
       if (response.status === 403 && data.error === 'forbidden')
-        throw Error('このアカウントには運営者権限がありません。');
+        throw Error('この会員には運転権限がありません。');
       if (data.error === 'skills')
         throw Error('登録情報でスキルと再利用の設定を確認してください。');
       throw Error(
@@ -105,7 +104,7 @@ export function showOperations(container: HTMLElement) {
   for (const part of [info, actions, links, results])
     container.appendChild(part);
   async function run(action: 'start' | 'stop' | 'status', priority?: string) {
-    needsSignIn = false;
+    needsLine = false;
     actions.replaceChildren();
     results.replaceChildren();
     info.replaceChildren();
@@ -245,14 +244,14 @@ export function showOperations(container: HTMLElement) {
       if (controller.signal.aborted) return;
       note.textContent =
         error instanceof Error ? error.message : '状態を取得できません。';
-      if (needsSignIn) {
-        actions.replaceChildren(
-          accountForm(controller.signal, note, () => {
-            scope = '';
-            void run('status');
-          }),
-        );
-      } else actions.replaceChildren(refresh);
+      actions.replaceChildren(refresh);
+      if (needsLine) {
+        const line = document.createElement('a');
+        line.href = '/noah/esim';
+        line.textContent = 'eSIMの案内';
+        line.className = 'btn';
+        actions.appendChild(line);
+      }
     }
   }
   void run('status');
