@@ -204,4 +204,7 @@ svg{display:block}
 @media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:74px;font-size:12px;padding:0 4px;flex:0 1 74px;min-width:44px}.strip .loc{max-width:70px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;overflow:hidden;max-height:35px}.strip .tb{min-width:44px;justify-content:center}.strip .seg button,.strip .exit{min-width:44px}}
 .strip [hidden]{display:none!important}
 .note:empty{display:none}
+/* ── 2026-12-14: the strip fits narrow phones with any number of changes. The count sits on the icon (the button keeps one width), and the mark shrinks with the page menu. ── */
+@media(max-width:520px){.strip #bChg i{position:absolute;top:-6px;right:-2px;min-width:16px;height:16px;padding:0 4px;font-size:10px;box-shadow:0 0 0 2px #000}.strip .loc{flex:0 1 70px;min-width:44px}}
+@media(max-width:359px){.strip{gap:4px;padding-left:8px;padding-right:6px}.strip .loc{font-size:10px;line-height:1.1;max-height:34px}.strip .seg button{padding:0 4px}}
 `;
