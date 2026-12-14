@@ -15,7 +15,7 @@ import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
 import { EYE_STRINGS } from './strings.ts';
 import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
-import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeOpOnPage, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
+import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeCleanText, eyeOpOnPage, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
 import { parseEyeRequest } from './ask.ts';
 import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeIsDetail, eyePageName, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
 import { EYE_KEY_TYPES, type EyeKeyProblem, type EyeKeyView, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
@@ -244,7 +244,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   /** 押すと何かが起きる物（ボタン・タブ・開閉）。リンクの無い部品だけ。大きなまとまり（節・並び・帯）は、中の物を選んでから押す。 */
   const ACTIONABLE = 'button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"], input[type="submit"]';
   const BIG = new Set(['page', 'section', 'grid', 'tabs', 'header', 'bar', 'detail', 'block', 'menu']);
-  const useOf = (p: EyePart): HTMLElement | null => {
+  const pressOf = (p: EyePart): HTMLElement | null => {
     if (BIG.has(p.type) || linkOf(p)) return null;
     const own = p.el.closest(ACTIONABLE);
     return own instanceof HTMLElement && !own.closest('#eye-host') && !(own as HTMLButtonElement).disabled ? own : null;
@@ -289,7 +289,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字と並びの 6 つの型だけ）。 */
   const publishable = () => role === 'none' ? [] : store.ops.filter(op => role === 'owner' || EYE_KEY_TYPES.includes(op.type));
-  const clean = (x: string | undefined, n: number) => x === undefined ? undefined : x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const clean = (x: string | undefined, n: number) => x === undefined ? undefined : eyeCleanText(x, n);
   async function publishNow() {
     const list = publishable(); if (!list.length) return;
     const button = $<HTMLButtonElement>('#bPub'); button.disabled = true;
@@ -466,15 +466,15 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
 
   /** ボタンを、サイトのまま 1 回押す（検索を開く・メニューを開く・タブを切り替える等）。Eye の横取りは、この 1 回だけ外す。 */
-  function use(p: EyePart): boolean {
-    const target = useOf(p); if (!target) return false;
+  function pressPart(p: EyePart): boolean {
+    const target = pressOf(p); if (!target) return false;
     close();
     bypass = true;
     try { target.click(); } finally { bypass = false; }
     return true;
   }
   /** 開く（リンク）か、押す（ボタン）。どちらも無ければ偽。 */
-  const act = (p: EyePart) => follow(p) || use(p);
+  const act = (p: EyePart) => follow(p) || pressPart(p);
 
   /** 行き先の短い表示（/noah を省き、長い物は切る）。 */
   const shortPath = (url: URL) => { const v = (url.pathname.replace(/^\/noah(?=\/|$)/, '') || '/') + url.search; return v.length > 28 ? v.slice(0, 27) + '…' : v; };
@@ -495,12 +495,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       r.setAttribute('role', 'option'); r.run = run; r.onclick = e => { e.preventDefault(); run(); }; r.onmousemove = () => setActive(rowsNow.indexOf(r)); put(box, r); rowsNow.push(r);
     };
     // 開く・押すは、いつもいちばん上（押してすぐ見える所。Enter でも進む）。もう一度その部分を押しても同じ。
-    const a = linkOf(p), b = a ? null : useOf(p);
+    const a = linkOf(p), b = a ? null : pressOf(p);
     if (a) {
       const url = new URL(a.href, location.href), same = url.origin === location.origin;
       const text = same ? t('openHere') : t('openOut', { host: url.host });
       if (!qy || text.toLowerCase().includes(qy)) add(same ? 'go' : 'out', text, same ? shortPath(url) : t('openAgain'), () => { follow(p); }, 'open');
-    } else if (b && (!qy || t('use').toLowerCase().includes(qy))) add('press', t('use'), t('openAgain'), () => { use(p); }, 'open');
+    } else if (b && (!qy || t('use').toLowerCase().includes(qy))) add('press', t('use'), t('openAgain'), () => { pressPart(p); }, 'open');
     for (const k in OPS) { const o = OPS[k]; if (o.when(p) && (!qy || t(o.label).toLowerCase().includes(qy))) add(o.icon, t(o.label), '', () => { o.run(p); if (!o.keep) close(true); }); }
     if (rowsNow.length) put(box, el('div', 'sep'));
     add('spark', qy ? t('aiWith', { text: $<HTMLInputElement>('#ci').value.trim() }) : t('aiEmpty'), qy ? '↵' : '', () => {
@@ -593,7 +593,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const selected = !$('#cmd').hidden && picked !== null && picked.el === p.el;
     const again = selected || (lastPress.el === p.el && now - lastPress.at < DOUBLE_PRESS_MS);
     lastPress = { el: p.el, at: now };
-    if ((e.altKey || again) && (linkOf(p) || useOf(p))) { lastPress = { el: null, at: 0 }; act(p); return; }
+    if ((e.altKey || again) && (linkOf(p) || pressOf(p))) { lastPress = { el: null, at: 0 }; act(p); return; }
     open(p, e.clientX, e.clientY);
   }, { capture: true });
   /* Eye の中で進んだ先も Eye のまま（2026-12-14。作業票 304）。サイトのリンクはサイトのまま動かし、

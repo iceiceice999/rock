@@ -51,8 +51,9 @@ const PAGE = /^(?:\*|\/noah(?:\/[A-Za-z0-9._~%:@!$&'()*+,;=\-[\]]+)*)$/;
 export function eyePageValid(page: unknown): page is string {
   return typeof page === 'string' && page.length <= 200 && PAGE.test(page);
 }
-const KEY_TEXT = /^[^\u0000-\u001f\u007f]{1,400}$/;
-const plain = (value: unknown, limit: number) => typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value);
+/** 制御文字（0〜31 と 127）を含むか。 */
+export const eyeHasControl = (value: string) => Array.from(value).some(ch => { const code = ch.charCodeAt(0); return code < 32 || code === 127; });
+const plain = (value: unknown, limit: number) => typeof value === 'string' && value.length <= limit && !eyeHasControl(value);
 
 /**
  * 送られた 1 件を確かめて、保存する形に整える。合わない時は、理由の短い言葉を返す。
@@ -65,7 +66,7 @@ export function eyePublishInput(value: unknown, allowed: readonly EyeOpType[]): 
   if (!allowed.includes(v.type as EyeOpType)) return 'type';
   const type = v.type as EyeOpType;
   if (typeof v.clientId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(v.clientId)) return 'clientId';
-  if (typeof v.key !== 'string' || !KEY_TEXT.test(v.key)) return 'key';
+  if (typeof v.key !== 'string' || !v.key || !plain(v.key, 400)) return 'key';
   if (!eyePageValid(v.page)) return 'page';
   if (!plain(v.kind, 40) || !/^[a-z]{1,40}$/.test(v.kind as string)) return 'kind';
   if (!plain(v.name, 400) || !plain(v.src, 300)) return 'name';
