@@ -235,16 +235,16 @@ void test('typed requests are understood in English always and in Japanese for a
   assert.deepEqual(parseEyeRequest('これは隠して', 'en'), { type: 'request' });
 });
 
-void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns it off, other pages follow the stored mark', () => {
+void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns it off, other pages ignore the stored mark', () => {
   const none = new URLSearchParams();
   assert.deepEqual(eyeDecision('/noah', none, null), { kind: 'none' });
-  assert.deepEqual(eyeDecision('/eye', none, null), { kind: 'enter', audience: 'avokado' });
-  assert.deepEqual(eyeDecision('/eye/', new URLSearchParams('for=salon'), null), { kind: 'enter', audience: 'salon' });
-  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=guest'), null), { kind: 'enter', audience: 'guest' });
-  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=unknown'), null), { kind: 'enter', audience: 'avokado' });
-  assert.deepEqual(eyeDecision('/eye', none, { audience: 'guest', since: 1 }), { kind: 'enter', audience: 'guest' });
-  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('off=1'), { audience: 'guest', since: 1 }), { kind: 'off' });
-  assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'resume', audience: 'salon' });
+  assert.deepEqual(eyeDecision('/eye/preview', none, null), { kind: 'enter', audience: 'avokado' });
+  assert.deepEqual(eyeDecision('/eye/preview/', new URLSearchParams('for=salon'), null), { kind: 'enter', audience: 'salon' });
+  assert.deepEqual(eyeDecision('/eye/preview', new URLSearchParams('for=guest'), null), { kind: 'enter', audience: 'guest' });
+  assert.deepEqual(eyeDecision('/eye/preview', new URLSearchParams('for=unknown'), null), { kind: 'enter', audience: 'avokado' });
+  assert.deepEqual(eyeDecision('/eye/preview', none, { audience: 'guest', since: 1 }), { kind: 'enter', audience: 'guest' });
+  assert.deepEqual(eyeDecision('/eye/preview', new URLSearchParams('off=1'), { audience: 'guest', since: 1 }), { kind: 'off' });
+  assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'none' });
   assert.equal(eyeAudience(null), 'avokado');
   assert.equal(parseEyeState('{"audience":"root"}'), null);
   assert.equal(parseEyeState('{'), null);
@@ -271,13 +271,17 @@ void test('eye mode off costs nothing: the gate renders nothing, imports only th
   const flag = readFileSync(new URL('../lib/eye/flag.ts', import.meta.url), 'utf8');
   assert.equal(/^import\s/m.test(flag), false, 'the flag module imports nothing');
   const layout = readFileSync(new URL('../app/noah/layout.tsx', import.meta.url), 'utf8');
-  assert.match(layout, /<NoahShell mode="public">\{children\}<\/NoahShell><NoahStandingPump \/><EyeGate \/>/);
+  assert.doesNotMatch(layout, /EyeGate|eye-host/);
+  assert.match(readFileSync(new URL('../app/eye/preview/page.tsx', import.meta.url), 'utf8'), /<EyeGate/);
+  for (const path of ['/noah','/noah/activity','/eye','/eye/operations','/gemini']) {
+    assert.deepEqual(eyeDecision(path,new URLSearchParams('for=avokado'),{audience:'avokado',since:1}), {kind:'none'});
+  }
   assert.doesNotMatch(layout, /Suspense/, 'no boundary markers are added to the HTML');
 });
 
-void test('/eye reaches the Noah home through the same route as the short pages, without becoming a short page', async () => {
-  assert.equal(noahShortPageDestination('/eye'), '/noah');
-  assert.equal(noahShortPageDestination('/eye/'), '/noah');
+void test('Eye is separate from Noah and public short pages', async () => {
+  assert.equal(noahShortPageDestination('/eye'), null);
+  assert.equal(noahShortPageDestination('/eye/'), null);
   assert.equal(NOAH_SHORT_PAGES.some(([short]) => short === '/eye'), false);
   const seen = [];
   const app = withMiniSite({ fetch: request => { seen.push(new URL(request.url).pathname + new URL(request.url).search); return new Response('ok'); } }, () => assert.fail('unexpected Mini proxy'));
@@ -285,7 +289,11 @@ void test('/eye reaches the Noah home through the same route as the short pages,
   assert.equal(response.status, 200);
   assert.deepEqual(seen, ['/eye?for=guest']);
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
-  assert.match(config, /\[\.\.\.NOAH_SHORT_PAGES, NOAH_EYE_PAGE\]/);
+  assert.doesNotMatch(config, /NOAH_EYE_PAGE/);
+  for (const path of ['/eye/operations','/eye/preview']) {
+    assert.equal((await app.fetch(new Request('https://avoado.si'+path), {}, {})).status, 200);
+    assert.equal(seen.at(-1),path);
+  }
 });
 
 void test('the words: every audience has its language, the guest audience is English, and nothing added names Princeton', () => {

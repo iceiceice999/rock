@@ -70,7 +70,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
     const off = await page.evaluate(() => ({ host: !!document.getElementById('eye-host'), style: !!document.getElementById('eye-page-css'), attrs: document.querySelectorAll('[data-eye-k],[data-eye-o],[data-eye-gone]').length, root: document.documentElement.hasAttribute('data-eye') }));
     check('offNoEffect', !off.host && !off.style && !off.attrs && !off.root && !requests.some(eyeRequest), JSON.stringify(off));
     // 1. /eye: 扉 → 押して入る → 最初の案内 → 飛ばす → 帯のあるホーム。
-    await page.goto(origin + '/eye?for=avokado', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
     await page.waitForTimeout(2200); await shot('1-door');
     if (mobile) await page.touchscreen.tap(width / 2, height * 0.8); else await page.mouse.click(width / 2, height * 0.8);
@@ -103,11 +103,16 @@ for (const [width, height, name, mobile] of WIDTHS) {
     const after = await page.locator(CARD).count();
     check('renameSurvivesPaging', (await cardName(id)) === 'Eye 試験の名前', `cards ${before} -> ${after}`);
     results.cardsLoaded = `${before} -> ${after}`;
-    // 5. 読み込み直す（/noah を開き直す）。扉なしで帯が出て、名前は残る。
-    await page.goto(origin + '/noah', { waitUntil: 'domcontentloaded' }); await waitCards();
-    await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 });
-    check('reloadKeepsEyeNoDoor', !(await sh("!!s.querySelector('.khd-black')")));
-    await page.waitForTimeout(500);
+    // 保存済みでも通常画面に編集UI・変更を持ち込まない。
+    const clean = () => page.evaluate(() => !document.getElementById('eye-host') && !document.documentElement.hasAttribute('data-eye'));
+    await page.goto(origin + '/noah', {waitUntil:'domcontentloaded'}); await waitCards();
+    check('publicHomeIsolated', await clean() && (await cardName(id)) !== 'Eye 試験の名前');
+    const resume = async () => {
+      await waitCards();
+      if (await page.locator('#dskip').isVisible()) await page.locator('#dskip').click();
+      if (await page.locator('#tSkip').isVisible()) await page.locator('#tSkip').click();
+    };
+    await page.goto(origin + '/eye/preview?for=avokado', {waitUntil:'domcontentloaded'}); await resume();
     check('renameSurvivesReload', (await cardName(id)) === 'Eye 試験の名前');
     if (renamedCover) {
       await page.locator(`${CARD}[data-agent-pin-id="${id}"]`).scrollIntoViewIfNeeded(); await page.waitForTimeout(3000);
@@ -128,7 +133,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
     await page.waitForSelector('[data-noah-fullscreen-detail] h1', { timeout: 60_000 }).catch(() => undefined);
     await page.waitForTimeout(800); await shot('6-detail');
-    check('openReachesDetailWithStrip', DETAIL.test(page.url()) && await sh("!!s.querySelector('#strip')"), page.url());
+    check('openReachesDetailWithoutStrip', DETAIL.test(page.url()) && await clean(), page.url());
     // 見えている題名だけを使う。手元で詳細の中身を読めない Agent（「見つかりませんでした」）の時は、理由を書いて飛ばす。
     const visibleTitle = await page.waitForFunction(() => [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].some(e => e.getBoundingClientRect().height > 0), null, { timeout: 30_000 }).then(() => true, () => false);
     if (!visibleTitle) { results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; }
@@ -149,10 +154,10 @@ for (const [width, height, name, mobile] of WIDTHS) {
       // 題名そのものを押す（手元では中身の足りない詳細の並びがあるので、画面の位置ではなく、題名の要素に押す事を送る）。
       const pressed = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-noah-fullscreen-detail] h1')].find(e => e.getBoundingClientRect().height > 0); if (!e) return false; const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: r.top + r.height / 2 })); return true; });
       await page.waitForTimeout(500);
-      if (!pressed) results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; else check('detailPartsSelectable', await sh("!s.querySelector('#cmd').hidden") && (await sh("s.querySelector('#mk').textContent")) === '題名'); await shot('7-detail-bar'); await page.keyboard.press('Escape'); }
+      if (!pressed) results.detailPartsSelectable = 'SKIP（この環境では、この Agent の詳細の中身を読めない）'; else check('detailDoesNotOpenEditor', await clean()); }
     check('noOverflowDetail', await noOverflow());
     // 7. 戻る。帯と名前はそのまま。
-    await page.goBack(); await waitCards();
+    await page.goBack(); await resume();
     check('backKeepsEye', await sh("!!s.querySelector('#strip')") && (await cardName(id)) === 'Eye 試験の名前');
     if (renamedCover) {
       await page.locator(`${CARD}[data-agent-pin-id="${id}"]`).scrollIntoViewIfNeeded(); await page.waitForTimeout(3000);
@@ -165,14 +170,14 @@ for (const [width, height, name, mobile] of WIDTHS) {
     else await second.dblclick({ position: { x: 30, y: 40 } });
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
     check('doublePressFollows', DETAIL.test(page.url()), page.url());
-    await page.goBack(); await waitCards();
+    await page.goBack(); await resume();
     // 9. 訪問者: 押すと普通に詳細が開き、バーは出ない。
     await sh("s.querySelector('#mVis').click()"); await page.waitForTimeout(300);
     await shot('8-visitor');
     await pressCard(await detailCard(2));
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
-    check('visitorLikeNormalSite', DETAIL.test(page.url()) && await sh("s.querySelector('#cmd').hidden"), page.url());
-    await page.goBack(); await waitCards();
+    check('visitorLikeNormalSite', DETAIL.test(page.url()) && await clean(), page.url());
+    await page.goBack(); await resume();
     await sh("s.querySelector('#mAdm').click()"); await page.waitForTimeout(300);
     // 10. 取り消す: 変更の欄で「1 つ戻す」。元の名前に戻る。
     await sh("s.querySelector('#bChg').click()"); await page.waitForTimeout(500); await shot('9-panel');
@@ -189,10 +194,10 @@ for (const [width, height, name, mobile] of WIDTHS) {
     await page.goto(origin + '/noah', { waitUntil: 'domcontentloaded' }); await waitCards(); await page.waitForTimeout(1500);
     check('afterExitNoKitRequest', !requests.some(eyeRequest) && !(await page.evaluate(() => !!document.getElementById('eye-host'))));
     // 12. 英語の見る人と、?off=1。
-    await page.goto(origin + '/eye?for=guest', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye/preview?for=guest', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
     check('guestIsEnglish', (await page.evaluate(() => document.getElementById('eye-host').getAttribute('lang'))) === 'en' && (await sh("s.querySelector('.loc').textContent")) === 'This browser only');
-    await page.goto(origin + '/eye?off=1', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye/preview?off=1', { waitUntil: 'domcontentloaded' });
     await page.waitForURL(url => new URL(url).pathname === '/noah', { timeout: 30_000 }).catch(() => undefined);
     await page.waitForTimeout(800);
     check('offParamTurnsOff', !(await page.evaluate(() => !!document.getElementById('eye-host') || !!localStorage.getItem('noah.eye.on'))));
