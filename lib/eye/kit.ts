@@ -564,8 +564,19 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   onDoc('mousemove', e => { if (!mode || tour.on) return; const target = e.target as Element; const p = target === host ? null : partOf(target); if ((p && p.el) !== (hovered && hovered.el)) { hovered = p; place(); } }, { passive: true });
   onDoc('mouseleave', () => { hovered = null; place(); });
   let lastPress = { el: null as Element | null, at: 0 };
+  /** 押した所が、このサイトの Noah の頁へのリンクなら、その /eye/… の住所（新しいタブ・修飾キー・ダウンロード・別のサイトは null）。 */
+  const steerTo = (e: MouseEvent): string | null => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+    const start = e.composedPath()[0];
+    const a = start instanceof Element ? start.closest('a[href]') : null;
+    if (!(a instanceof HTMLAnchorElement) || a.closest('#eye-host') || (a.target && a.target !== '_self') || a.hasAttribute('download')) return null;
+    const url = new URL(a.href, location.href);
+    return url.origin === location.origin && wraps(url.pathname) ? eyeHref(url.pathname + url.search + url.hash) : null;
+  };
+  /** リンクの行き先だけを /eye/… に変える。サイトの押した時の動き（詳細の先読みなど）は、そのまま動かす。 */
+  const steer = (e: MouseEvent) => { const to = steerTo(e); if (!to) return false; e.preventDefault(); window.setTimeout(() => options.navigate(to), 0); return true; };
   on(window, 'click', e => {
-    if (bypass) return;
+    if (bypass) { steer(e); return; }
     const target = e.target as Element | null;
     if (!target || target === host) return;
     if (tour.on) {
@@ -574,7 +585,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       // 案内の途中でも、頁を押したら、案内を閉じて押した所を扱う（押しても何も起きない、を作らない。2026-12-14）。
       tourEnd();
     }
-    if (!mode) return; // 訪問者: サイトのまま
+    if (!mode) { steer(e); return; } // 訪問者: サイトのまま（住所だけ /eye/… のまま）
     e.preventDefault(); e.stopPropagation();
     const p = partOf(target); if (!p) return;
     // 選んだ部分をもう一度押すと、間が空いても、開く（リンク）か押す（ボタン）。速い 2 回押し・Alt を押しながらも同じ。
