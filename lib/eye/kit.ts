@@ -17,7 +17,9 @@ import { EYE_STRINGS } from './strings.ts';
 import { EYE_AUDIENCE_TEXT, type EyeAudienceText, type EyeTourStep } from './audiences.ts';
 import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE, eyeOpOnPage, type EyeOp, type EyeOpInput, type EyeTarget } from './ops.ts';
 import { parseEyeRequest } from './ask.ts';
-import { EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
+import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeIsDetail, eyePageName, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
+import { EYE_KEY_TYPES, type EyeKeyProblem, type EyeKeyView, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
+import { eyeRemote } from './remote.ts';
 import { EYE_ROOT_ATTRIBUTE, type EyeAudience } from './flag.ts';
 
 export type EyeKitOptions = {
@@ -28,6 +30,10 @@ export type EyeKitOptions = {
   exit: () => void;
   /** 名前を変えたカードの表紙を、サイトの描く仕組みで描き直す（lib/eye/start.ts）。 */
   repaint?: (target: EyeTarget, name: string | null) => void;
+  /** 段 2 の設定が開いている（頁に <meta name="noah-eye-publish">）。偽なら、通信は 1 回もしない（今までと同じ）。 */
+  publish?: boolean;
+  /** 招いた人の鍵（この端末に置いた物）。Eye の書き込みと立場を聞く時だけ送る。 */
+  key?: string;
 };
 export type EyeKit = { navigated(path: string): void; stop(): void };
 
@@ -41,6 +47,7 @@ const I: Record<string, string> = {
   end: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h14M12 4v11M7 11l5 5 5-5"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   cols: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>',
+  press: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a2 2 0 0 1 4 0v6M13 10a2 2 0 0 1 4 0v1M17 11a2 2 0 0 1 4 0v4a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L5 15a2 2 0 0 1 3-2.6L9 14"/></svg>',
   go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -94,9 +101,37 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   applyAudience(base);
 
+  /* ── 段 2: この人の立場（運営者・鍵を持つ人・どちらでもない）。設定が閉じている時は、いつも none で、通信しない ── */
+  let role: EyeRole = 'none', keyProblem: EyeKeyProblem | undefined, ownerName: string | null = null;
+  let rows: EyeRowView[] = [], keyList: EyeKeyView[] = [], published: EyePublishedOp[] = [];
+  const remote = eyeRemote(options.key ?? '');
+  /** この人の変更がどこまで届くかの文（本当の事だけ）。 */
+  const reach = () => t(role === 'owner' ? 'reach.owner' : role === 'key-publish' ? 'reach.keyNow' : role === 'key-approval' ? 'reach.keyWait'
+    : keyProblem && keyProblem !== 'missing' ? 'reach.badKey' : 'reach.none');
+  const escapeHtml = (x: string) => x.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+  /** 案内の文の {reach} を、この人の文にする（決まった文だけ。打った文は入らない）。 */
+  const honest = (html: string) => html.replace(/\{reach\}/g, escapeHtml(reach()));
+
+  /* ── 帯の「ページ」: 今の頁の名前と、移れる Noah の頁（押して選ぶだけ。隠れた押し方は要らない） ── */
+  const DETAIL_MEMO = 'noah.eye.lastDetail';
+  let lastDetail = '';
+  try { lastDetail = sessionStorage.getItem(DETAIL_MEMO) ?? ''; } catch { lastDetail = ''; }
+  function drawPages() {
+    const sel = root.querySelector('#pg') as unknown as HTMLSelectElement | null; if (!sel) return;
+    const lang = A.lang, here = location.pathname + location.search, list: Array<[string, string]> = [];
+    const firstCard = doc.querySelector<HTMLAnchorElement>('li[data-agent-pin-id] a[href^="/noah/"]')?.getAttribute('href') ?? '';
+    for (const entry of EYE_PAGES) list.push([entry.href, entry[lang]]);
+    const detail = lastDetail || firstCard;
+    if (detail && !eyeIsDetail(page)) list.push([detail, t(lastDetail ? 'pageDetailLast' : 'pageDetailFirst')]);
+    const current = list.find(([href]) => eyePageOf(href.split('?')[0]) === page && (href.includes('?') ? href === here : true));
+    if (!current) list.unshift([here, eyePageName(page, lang)]);
+    sel.textContent = '';
+    for (const [href, name] of list) { const o = doc.createElement('option'); o.value = href; o.textContent = name; o.selected = current ? href === current[0] : href === here; sel.appendChild(o); }
+  }
+
   root.innerHTML = '<style>' + EYE_KIT_CSS + '</style>' +
     (dev && options.door ? '<button class="dskip" id="dskip" type="button" data-s="doorSkip"></button>' : '') +
-    '<div class="strip" id="strip">' + I.key + '<b data-s="stripTitle"></b><span class="chip" data-s="stripChip"></span><span class="loc" data-s="localShort"></span><span class="hint" id="hint"></span>' +
+    '<div class="strip" id="strip">' + I.key + '<select class="pg" id="pg" data-sa="aria-label:pageAria"></select><b data-s="stripTitle"></b><span class="chip" data-s="stripChip"></span><span class="loc" data-s="localShort"></span><span class="hint" id="hint"></span>' +
     '<button class="tb" id="bTour" type="button" data-sa="aria-label:tour"><span data-s="tour"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2M12 17h.01"/></svg></button><button class="tb" id="bChg" type="button" aria-pressed="false" data-sa="aria-label:changes"><span data-s="changes"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><i id="nChg"></i></button><button class="tb" id="bStr" type="button" aria-pressed="false" data-sa="aria-label:structure"><span data-s="structure"></span>' + I.lines.replace('<svg', '<svg width="15" height="15"') + '</button>' +
     (dev ? '<div class="seg pv" role="group" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<button type="button" data-aud="' + k + '"></button>').join('') + '</div><select class="pvs" id="pvs" data-sa="aria-label:previewAria">' + Object.keys(pool).map(k => '<option value="' + k + '"></option>').join('') + '</select>' : '') +
     '<div class="seg" role="group" data-sa="aria-label:viewAria"><button type="button" id="mAdm" aria-pressed="true" data-s="admin"></button><button type="button" id="mVis" aria-pressed="false" data-s="visitor"></button></div>' +
@@ -105,10 +140,10 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     '<div class="cmd" id="cmd" hidden role="dialog" data-sa="aria-label:cmdAria"><div class="in">' + I.spark + '<input id="ci" autocomplete="off" spellcheck="false" maxlength="600" data-sa="aria-label:inputAria"><span class="kbd">esc</span></div>' +
     '<div class="meta"><span class="k" id="mk"></span><a id="ms" target="_blank" rel="noopener noreferrer"></a></div><div class="rows" id="rows" role="listbox"></div>' +
     '<div class="foot"><span data-f="choose"><b class="kbd">↑↓</b> </span><span data-f="run"><b class="kbd">↵</b> </span><span class="say" id="say"></span></div></div>' +
-    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button>' + (dev ? '<button type="button" data-tab="ops" aria-pressed="false">運転</button>' : '') + '</div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
-    '<div class="pane" id="p-chg"><ul class="chg" id="chg"></ul><p class="other" id="other" hidden></p><div class="acts"><button class="btn go" id="bCopy" type="button" data-s="copy"></button><button class="btn" id="bUndo" type="button" data-s="undoLast"></button><button class="btn" id="bReset" type="button" data-s="resetAll"></button>' + (dev ? '<button class="btn wide" id="bTicket" type="button" data-s="ticket"></button>' : '') + '</div><p class="note" id="note"></p><p class="note"><b data-s="localNote"></b></p></div>' +
+    '<aside class="panel" id="panel" hidden data-sa="aria-label:panelAria"><header><div class="seg" role="tablist"><button type="button" data-tab="chg" aria-pressed="true" data-s="changes"></button><button type="button" data-tab="str" aria-pressed="false" data-s="structure"></button><button type="button" data-tab="spi" aria-pressed="false" data-s="spider"></button>' + (dev ? '<button type="button" data-tab="ops" aria-pressed="false">運転</button>' : '') + '<button type="button" data-tab="key" aria-pressed="false" data-s="keys" hidden></button></div><button class="x" id="px" type="button" data-sa="aria-label:closePanel">' + I.x + '</button></header>' +
+    '<div class="pane" id="p-chg"><ul class="chg" id="chg"></ul><p class="other" id="other" hidden></p><div class="acts"><button class="btn go wide" id="bPub" type="button" hidden></button><button class="btn go" id="bCopy" type="button" data-s="copy"></button><button class="btn" id="bUndo" type="button" data-s="undoLast"></button><button class="btn" id="bReset" type="button" data-s="resetAll"></button>' + (dev ? '<button class="btn wide" id="bTicket" type="button" data-s="ticket"></button>' : '') + '</div><p class="note" id="note"></p><p class="note"><b id="reachNote"></b></p><div class="remote" id="remote" hidden></div></div>' +
     '<div class="pane" id="p-str" hidden><div class="tree" id="tree"></div></div>' +
-    '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div><div class="pane" id="p-ops" hidden></div></aside>' +
+    '<div class="pane" id="p-spi" hidden><div class="spider">' + I.spider + '<div><b data-s="spider"></b><span data-s="spiderText"></span></div></div><ul class="chk" id="chk"></ul></div><div class="pane" id="p-ops" hidden></div><div class="pane" id="p-key" hidden></div></aside>' +
     '<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo" data-s="undo"></button></div>' +
     '<div class="spot" id="spot"></div><div class="tip" id="tip" hidden role="dialog" aria-labelledby="tH"><div class="eye" id="tEye"></div><h2 id="tH"></h2><div id="tB"></div><div class="trow"><div class="dots" id="tDots"></div><button class="tlink" id="tSkip" type="button">Skip</button><button class="tbtn ghost" id="tBack" type="button">Back</button><button class="tbtn" id="tNext" type="button">Next</button></div></div>';
   const $ = <T = HTMLElement>(s: string) => root.querySelector(s) as unknown as T;
@@ -121,7 +156,13 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     $$('[data-s]').forEach(e => { e.textContent = t(e.dataset.s ?? ''); });
     $$('[data-f]').forEach(e => { if (e.lastChild) e.lastChild.textContent = ' ' + t(e.dataset.f ?? ''); });
     $$('[data-sa]').forEach(e => { const [a, k] = (e.dataset.sa ?? '').split(':'); e.setAttribute(a, t(k)); });
-    $('#note').textContent = t('note');
+    $('#note').textContent = role === 'none' && !(keyProblem && keyProblem !== 'missing') ? t('note') : reach();
+    $('#reachNote').textContent = reach();
+    const loc = $('.loc');
+    loc.textContent = role === 'owner' ? (ownerName ? t('loc.owner', { name: ownerName }) : t('loc.ownerNoName')) : role === 'key-publish' ? t('loc.keyNow') : role === 'key-approval' ? t('loc.keyWait') : t('localShort');
+    loc.classList.toggle('live', role !== 'none');
+    const keyTab = root.querySelector<HTMLElement>('[data-tab="key"]'); if (keyTab) keyTab.hidden = role !== 'owner';
+    drawPages();
     if (dev) {
       $$('[data-aud]').forEach(b => { const a = pool[b.dataset.aud as EyeAudience]; b.textContent = a.label; b.setAttribute('aria-pressed', String(a === A)); });
       $$<HTMLOptionElement>('#pvs option').forEach(o => { o.textContent = pool[o.value as EyeAudience].label; });
@@ -129,12 +170,24 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     }
   }
   paint();
+  $<HTMLSelectElement>('#pg').onchange = () => {
+    const value = $<HTMLSelectElement>('#pg').value;
+    if (!value || value === location.pathname + location.search) return;
+    if (tour.on) tourEnd();
+    close(); closePanel(); options.navigate(value);
+  };
+  // カードは後から読み込まれるので、「最初のカード」の行は少し後にも作り直す。
+  const pagesTimer = window.setTimeout(drawPages, 2500);
+  cleanups.push(() => clearTimeout(pagesTimer));
 
   /* ── the operations list and the applier: changes are re-applied whenever the page re-renders ── */
   let storage: Storage | null = null;
   try { storage = window.localStorage; } catch { storage = null; }
   const store = new EyeOpsStore(storage);
-  const applier = new EyeApplier(store, {
+  /** 当てる並び: 公開中の物（全員に見える）→ 鍵の人の承認待ち（この人にだけ）→ このブラウザの物。後の物が勝つ。 */
+  const pendingMine = (): EyeOp[] => role === 'key-approval' ? rows.filter(row => row.state === 'pending').map(row => ({ ...row, at: row.at })) : [];
+  const view = { get ops(): readonly EyeOp[] { return [...published, ...pendingMine(), ...store.ops]; } };
+  const applier = new EyeApplier(view, {
     page: () => page,
     find: key => eyeFind(key, page, doc),
     appearanceTargets: () => [R, ...Array.from(doc.querySelectorAll('[data-theme]'))],
@@ -182,6 +235,14 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const own = p.el.closest('a[href]') ?? p.el.querySelector('a[href]');
     return own instanceof HTMLAnchorElement && !own.closest('#eye-host') ? own : null;
   };
+  /** 押すと何かが起きる物（ボタン・タブ・開閉）。リンクの無い部品だけ。大きなまとまり（節・並び・帯）は、中の物を選んでから押す。 */
+  const ACTIONABLE = 'button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], input[type="checkbox"], input[type="radio"], input[type="submit"]';
+  const BIG = new Set(['page', 'section', 'grid', 'tabs', 'header', 'bar', 'detail', 'block', 'menu']);
+  const useOf = (p: EyePart): HTMLElement | null => {
+    if (BIG.has(p.type) || linkOf(p)) return null;
+    const own = p.el.closest(ACTIONABLE);
+    return own instanceof HTMLElement && !own.closest('#eye-host') && !(own as HTMLButtonElement).disabled ? own : null;
+  };
 
   /* ── change list ── */
   let mode = true, picked: EyePart | null = null, hovered: EyePart | null = null;
@@ -209,11 +270,115 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const ul = $('#chg'); ul.textContent = '';
     const here = opsHere(), elsewhere = store.ops.length - here.length;
     if (!here.length) { const d = el('div', 'empty'); put(d, el('b', '', t('noChanges')), t('emptyHint')); put(ul, d); }
-    here.forEach(op => { const li = el('li', op.type === 'request' ? 'req' : ''); put(li, el('small', '', t('kind.' + op.kind) + ' · ' + op.name + (op.type === 'request' ? t('reqTag') : '')), say(op)); put(ul, li); });
+    here.forEach(op => { const li = el('li', op.type === 'request' ? 'req' : ''); put(li, el('small', '', t('kind.' + op.kind) + ' · ' + op.name + (op.type === 'request' ? t('reqTag') : '')), say(op)); if (role !== 'none') put(li, el('span', 'state local', t('tag.local'))); put(ul, li); });
     const other = $('#other'); other.hidden = !elsewhere; other.textContent = elsewhere ? t('onOtherPage', { n: elsewhere }) : '';
     const n = store.ops.length;
     $('#nChg').textContent = n ? String(n) : '';
     for (const id of ['#bCopy', '#bReset', '#bUndo'].concat(dev ? ['#bTicket'] : [])) ($(id) as HTMLButtonElement).disabled = !n;
+    // 段 2: 公開する（運営者・鍵の人だけ。どちらでもない人には、このボタンも一覧も出ない）。
+    const pub = $<HTMLButtonElement>('#bPub'), sendable = publishable().length;
+    pub.hidden = role === 'none' || !sendable;
+    pub.textContent = t(role === 'key-approval' ? 'askN' : 'publishN', { n: sendable });
+    drawRemote();
+  }
+  /** このブラウザの並びのうち、この人が出せる物（鍵の人は、文字と並びの 6 つの型だけ）。 */
+  const publishable = () => role === 'none' ? [] : store.ops.filter(op => role === 'owner' || EYE_KEY_TYPES.includes(op.type));
+  const clean = (x: string | undefined, n: number) => x === undefined ? undefined : x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  async function publishNow() {
+    const list = publishable(); if (!list.length) return;
+    const button = $<HTMLButtonElement>('#bPub'); button.disabled = true;
+    const result = await remote.write({ action: 'publish', ops: list.map(op => ({ clientId: op.id, type: op.type, key: op.key, page: op.page, kind: op.kind, name: clean(op.name, 400) ?? '', src: clean(op.src, 300) ?? '', ...(op.value !== undefined ? { value: op.value } : {}), ...(op.before !== undefined ? { before: clean(op.before, 2000) } : {}) })) });
+    button.disabled = false;
+    if (result.ok) {
+      store.removeIds(list.map(op => op.id));
+      await refresh();
+      const left = store.ops.some(op => op.type === 'request');
+      toast(t(role === 'key-approval' ? 'didAsk' : 'didPublish', { n: list.length }) + (left && role !== 'owner' ? ' ' + t('requestsStay') : ''), false);
+    } else if (result.status === 429) toast(t('rateLimited'), false);
+    else if (result.status === 403) { await refresh(); toast(t('keyRefused'), false); }
+    else toast(t('publishFail'), false);
+  }
+  async function decide(action: 'withdraw' | 'approve' | 'reject', ids: string[]) {
+    const result = await remote.write({ action, ids });
+    await refresh();
+    toast(result.ok ? t(action === 'withdraw' ? 'didWithdraw' : action === 'approve' ? 'didApprove' : 'didReject') : result.status === 403 ? t('keyRefused') : t('publishFail'), false);
+  }
+  /** 公開した物・送った物（運営者は全部、鍵の人はその鍵の物）。この頁の物だけ並べ、ほかの頁は数だけ。 */
+  function drawRemote() {
+    const box = $('#remote'); box.textContent = '';
+    box.hidden = role === 'none' || !rows.length;
+    if (box.hidden) return;
+    const here = rows.filter(row => row.page === '*' || row.page === page);
+    put(box, el('h3', '', t('remoteHead') + ' · ' + t('remoteHere', { n: here.length })));
+    const ul = el('ul', 'chg'); put(box, ul);
+    for (const row of here) {
+      const li = el('li', row.state === 'withdrawn' || row.state === 'rejected' ? 'gone' : '');
+      const who = role === 'owner' ? ' · ' + (row.author === 'owner' ? t('by.owner') : t('by.key', { label: row.keyLabel ?? '' })) : '';
+      put(li, el('small', '', t('kind.' + row.kind) + ' · ' + row.name + who), say(row as unknown as EyeOp), el('span', 'state ' + row.state, t('tag.' + row.state)));
+      const acts = el('span', 'racts');
+      const button = (label: string, run: () => void) => { const b = el('button', 'btn sm', t(label)) as HTMLButtonElement; b.type = 'button'; b.onclick = run; put(acts, b); };
+      if (row.state === 'published' || row.state === 'pending' || (role === 'owner' && row.state === 'request')) button('withdraw', () => { void decide('withdraw', [row.id]); });
+      if (role === 'owner' && row.state === 'pending') { button('approve', () => { void decide('approve', [row.id]); }); button('reject', () => { void decide('reject', [row.id]); }); }
+      if (acts.childNodes.length) put(li, acts);
+      put(ul, li);
+    }
+    const elsewhere = rows.length - here.length;
+    if (elsewhere) put(box, el('p', 'other', t('onOtherPage', { n: elsewhere })));
+  }
+  /** 鍵（運営者だけ）: 作る・一覧・取り消す・その鍵の変更を全部戻す。鍵の文字は、作った時に 1 回だけ出す。 */
+  function drawKeys(shown?: string) {
+    const pane = $('#p-key'); pane.textContent = '';
+    if (role !== 'owner') return;
+    put(pane, el('p', 'note', t('keyHelp')));
+    const form = el('form', 'keyform') as HTMLFormElement;
+    const field = (label: string, input: HTMLElement) => { const l = el('label', ''); put(l, el('span', '', t(label)), input); put(form, l); return input; };
+    const name = field('keyLabel', Object.assign(doc.createElement('input'), { maxLength: 80, required: true, autocomplete: 'off' })) as HTMLInputElement;
+    const who = field('keyAudience', doc.createElement('select') as unknown as HTMLElement) as unknown as HTMLSelectElement;
+    for (const k of Object.keys(pool) as EyeAudience[]) { const o = doc.createElement('option'); o.value = k; o.textContent = pool[k].label; who.appendChild(o); }
+    who.value = 'guest';
+    const how = field('keyMode', doc.createElement('select') as unknown as HTMLElement) as unknown as HTMLSelectElement;
+    for (const [v, label] of [['approval', 'modeWait'], ['publish', 'modeNow']]) { const o = doc.createElement('option'); o.value = v; o.textContent = t(label); how.appendChild(o); }
+    const days = field('keyDays', Object.assign(doc.createElement('input'), { type: 'number', min: '1', max: '90', value: '30' })) as HTMLInputElement;
+    const make = el('button', 'btn go', t('keyCreate')) as HTMLButtonElement; make.type = 'submit'; put(form, make);
+    form.onsubmit = async event => {
+      event.preventDefault(); make.disabled = true;
+      const result = await remote.write({ action: 'createKey', label: name.value, audience: who.value, mode: how.value, days: Number(days.value) || 30 });
+      make.disabled = false;
+      if (!result.ok || typeof result.data.link !== 'string') { toast(t('publishFail'), false); return; }
+      await refresh(); drawKeys(location.origin + result.data.link);
+    };
+    put(pane, form);
+    if (shown) {
+      const once = el('div', 'once'); put(once, el('p', 'note', t('keyOnce')));
+      const out = Object.assign(doc.createElement('input'), { readOnly: true, value: shown }) as HTMLInputElement; put(once, out);
+      const copy = el('button', 'btn', t('keyCopy')) as HTMLButtonElement; copy.type = 'button';
+      copy.onclick = () => { out.select(); clip(shown, () => toast(t('copied'), false), () => toast(t('copyFail'), false)); };
+      put(once, copy); put(pane, once);
+    }
+    const day = (ms: number | null) => ms ? new Date(ms).toLocaleDateString(A.lang === 'ja' ? 'ja-JP' : 'en-US') : t('never');
+    if (!keyList.length) put(pane, el('p', 'note', t('keyNone')));
+    const ul = el('ul', 'chg'); put(pane, ul);
+    for (const key of keyList) {
+      const dead = key.revokedAt !== null ? t('keyRevoked') : key.expiresAt <= Date.now() ? t('keyExpired') : '';
+      const li = el('li', dead ? 'gone' : '');
+      put(li, el('small', '', pool[key.audience]?.label + ' · ' + t(key.mode === 'publish' ? 'modeNow' : 'modeWait') + (dead ? ' · ' + dead : '')), key.label, el('span', 'state', t('keyStats', { made: day(key.createdAt), used: day(key.lastUsedAt), n: key.changes })));
+      const acts = el('span', 'racts');
+      const button = (label: string, run: () => Promise<unknown>) => { const b = el('button', 'btn sm', t(label)) as HTMLButtonElement; b.type = 'button'; b.onclick = async () => { b.disabled = true; await run(); await refresh(); drawKeys(); }; put(acts, b); };
+      if (key.revokedAt === null) button('keyRevoke', () => remote.write({ action: 'revokeKey', keyId: key.id }));
+      if (key.changes) button('keyUndoAll', () => remote.write({ action: 'withdrawKey', keyId: key.id }));
+      put(li, acts); put(ul, li);
+    }
+  }
+  /** 立場と公開中の物を読み直す（設定が閉じている時は何もしない）。 */
+  let announced = false;
+  async function refresh() {
+    if (!options.publish) return;
+    const [who, list] = await Promise.all([remote.who(), remote.published(location.pathname)]);
+    role = who.open ? who.role : 'none'; keyProblem = who.keyProblem; ownerName = who.name ?? null;
+    rows = who.rows ?? []; keyList = who.keys ?? []; published = list;
+    paint(); applyNow(); drawLog(); place();
+    if (tour.on) $('#tB').innerHTML = honest(steps()[tour.i].html);
+    if (!announced && keyProblem && keyProblem !== 'missing') { announced = true; toast(t('reach.badKey'), false); }
   }
   let toastTimer = 0;
   function toast(msg: string, canUndo: boolean) { $('#tmsg').textContent = msg; $('#tundo').hidden = !canUndo; $('#toast').setAttribute('data-on', ''); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => $('#toast').removeAttribute('data-on'), 3600); }
@@ -294,6 +459,17 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     return true;
   }
 
+  /** ボタンを、サイトのまま 1 回押す（検索を開く・メニューを開く・タブを切り替える等）。Eye の横取りは、この 1 回だけ外す。 */
+  function use(p: EyePart): boolean {
+    const target = useOf(p); if (!target) return false;
+    close();
+    bypass = true;
+    try { target.click(); } finally { bypass = false; }
+    return true;
+  }
+  /** 開く（リンク）か、押す（ボタン）。どちらも無ければ偽。 */
+  const act = (p: EyePart) => follow(p) || use(p);
+
   /** 行き先の短い表示（/noah を省き、長い物は切る）。 */
   const shortPath = (url: URL) => { const v = (url.pathname.replace(/^\/noah(?=\/|$)/, '') || '/') + url.search; return v.length > 28 ? v.slice(0, 27) + '…' : v; };
 
@@ -312,13 +488,14 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       const r = el('button', 'row' + (cls ? ' ' + cls : '')) as Row & HTMLButtonElement; r.type = 'button'; r.innerHTML = I[icon]; put(r, el('span', '', text)); if (hint) put(r, el('em', '', hint));
       r.setAttribute('role', 'option'); r.run = run; r.onclick = e => { e.preventDefault(); run(); }; r.onmousemove = () => setActive(rowsNow.indexOf(r)); put(box, r); rowsNow.push(r);
     };
-    for (const k in OPS) { const o = OPS[k]; if (o.when(p) && (!qy || t(o.label).toLowerCase().includes(qy))) add(o.icon, t(o.label), '', () => { o.run(p); if (!o.keep) close(true); }); }
-    const a = linkOf(p);
+    // 開く・押すは、いつもいちばん上（押してすぐ見える所。Enter でも進む）。もう一度その部分を押しても同じ。
+    const a = linkOf(p), b = a ? null : useOf(p);
     if (a) {
       const url = new URL(a.href, location.href), same = url.origin === location.origin;
       const text = same ? t('openHere') : t('openOut', { host: url.host });
-      if (!qy || text.toLowerCase().includes(qy)) add(same ? 'go' : 'out', text, same ? shortPath(url) : '', () => { follow(p); });
-    }
+      if (!qy || text.toLowerCase().includes(qy)) add(same ? 'go' : 'out', text, same ? shortPath(url) : t('openAgain'), () => { follow(p); }, 'open');
+    } else if (b && (!qy || t('use').toLowerCase().includes(qy))) add('press', t('use'), t('openAgain'), () => { use(p); }, 'open');
+    for (const k in OPS) { const o = OPS[k]; if (o.when(p) && (!qy || t(o.label).toLowerCase().includes(qy))) add(o.icon, t(o.label), '', () => { o.run(p); if (!o.keep) close(true); }); }
     if (rowsNow.length) put(box, el('div', 'sep'));
     add('spark', qy ? t('aiWith', { text: $<HTMLInputElement>('#ci').value.trim() }) : t('aiEmpty'), qy ? '↵' : '', () => {
       const v = $<HTMLInputElement>('#ci').value.trim();
@@ -380,24 +557,28 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const target = e.target as Element | null;
     if (!target || target === host) return;
     if (tour.on) {
-      e.preventDefault(); e.stopPropagation();
       const p = partOf(target);
-      if (tour.act && p && tour.el && tour.el.contains(target)) { open(p.el === tour.el ? p : partOf(tour.el) ?? p, e.clientX, e.clientY); tourShow(tour.i + 1); }
-      return;
+      if (tour.act && p && tour.el && tour.el.contains(target)) { e.preventDefault(); e.stopPropagation(); open(p.el === tour.el ? p : partOf(tour.el) ?? p, e.clientX, e.clientY); tourShow(tour.i + 1); return; }
+      // 案内の途中でも、頁を押したら、案内を閉じて押した所を扱う（押しても何も起きない、を作らない。2026-12-14）。
+      tourEnd();
     }
     if (!mode) return; // 訪問者: サイトのまま
     e.preventDefault(); e.stopPropagation();
     const p = partOf(target); if (!p) return;
-    const now = performance.now(), again = lastPress.el === p.el && now - lastPress.at < DOUBLE_PRESS_MS;
+    // 選んだ部分をもう一度押すと、間が空いても、開く（リンク）か押す（ボタン）。速い 2 回押し・Alt を押しながらも同じ。
+    const now = performance.now();
+    const selected = !$('#cmd').hidden && picked !== null && picked.el === p.el;
+    const again = selected || (lastPress.el === p.el && now - lastPress.at < DOUBLE_PRESS_MS);
     lastPress = { el: p.el, at: now };
-    if ((e.altKey || again) && linkOf(p)) { lastPress = { el: null, at: 0 }; follow(p); return; }
+    if ((e.altKey || again) && (linkOf(p) || useOf(p))) { lastPress = { el: null, at: 0 }; act(p); return; }
     open(p, e.clientX, e.clientY);
   }, { capture: true });
   // 管理者の時は、リンクの中ボタン・新しいタブで開く操作も横取りしない（Ctrl・⌘ を押しながらの押し方は、ブラウザのまま）。
   on(window, 'keydown', e => {
     if (e.key === 'Escape' && tour.on && $('#cmd').hidden) { tourEnd(); return; }
     if (e.key === 'Escape' && !$('#cmd').hidden) close();
-    if ((e.metaKey || e.ctrlKey) && e.key === 'z' && mode && store.ops.length && $('#cmd').hidden && !(e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) { e.preventDefault(); undoLast(); }
+    const typing = ((e.composedPath()[0] ?? e.target) as Element | null)?.closest?.('input, textarea, select, [contenteditable]');
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z' && mode && store.ops.length && $('#cmd').hidden && !typing) { e.preventDefault(); undoLast(); }
   });
 
   /* ── panel: changes, structure, spider ── */
@@ -408,9 +589,9 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     clearOps();
     const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    ['chg', 'str', 'spi', 'ops'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
+    ['chg', 'str', 'spi', 'ops', 'key'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
     $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
-    if (!same) { drawTree(); spider(); if (tab==='ops' && dev && A.dev) releaseOps=showOperations($('#p-ops')); }
+    if (!same) { drawTree(); spider(); if (tab==='ops' && dev && A.dev) releaseOps=showOperations($('#p-ops')); if (tab === 'key') drawKeys(); }
   }
   const closePanel = () => { clearOps(); $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
@@ -434,6 +615,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   }
   const clip = (text: string, ok: () => void, fail: () => void) => { if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, fail); else fail(); };
   $('#bUndo').onclick = undoLast;
+  $('#bPub').onclick = () => { void publishNow(); };
   $('#bReset').onclick = () => { store.clear(); place(); toast(t('allBack'), false); };
   $('#bCopy').onclick = () => {
     const tx = t('copyHead') + '\n\n' + store.ops.map(op => '- ' + t('kind.' + op.kind) + ' · ' + op.name + ': ' + say(op) + (op.type === 'request' ? t('reqMark') : '') + (op.page !== '*' ? ' (' + op.page + ')' : '')).join('\n');
@@ -489,7 +671,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     tour.el = tg; tour.page = !!(tg && !s.bar && !s.panel);
     // この頁に指す部品が無い時（ホーム以外）は、真ん中の札にする。押す歩みも、押さずに進める。
     const mid = !!s.mid || !tg; if (!tg) tour.act = false;
-    $('#tEye').textContent = s.eye; $('#tH').textContent = s.h; $('#tB').innerHTML = s.html; $('#tDots').innerHTML = TOUR.map((_, j) => '<i' + (j === i ? ' class="on"' : '') + '></i>').join('');
+    $('#tEye').textContent = s.eye; $('#tH').textContent = s.h; $('#tB').innerHTML = honest(s.html); $('#tDots').innerHTML = TOUR.map((_, j) => '<i' + (j === i ? ' class="on"' : '') + '></i>').join('');
     $('#tNext').textContent = s.next || t('next'); $('#tBack').textContent = t('back'); $('#tBack').hidden = i === 0; $('#tSkip').hidden = last; $('#tSkip').textContent = s.skip || t('skip');
     tipEl.hidden = false; tipEl.classList.toggle('mid', mid); tipEl.classList.toggle('top', small() && !!(s.bar || s.panel)); spot.style.display = 'block';
     if (tour.page && tg) { const r = tg.getBoundingClientRect(), want = small() ? 60 : 150, room = innerHeight - (small() ? 300 : 40); if (r.top < want - 20 || r.top + Math.min(r.height, 240) > room) scrollBy({ top: r.top - want, behavior: still ? 'auto' : 'smooth' }); }
@@ -548,6 +730,8 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); cleanups.push(() => { vv.removeEventListener('resize', kb); vv.removeEventListener('scroll', kb); });
   }
   setMode(true); drawLog();
+  if (eyeIsDetail(page)) { lastDetail = location.pathname + location.search; try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 同上 */ } }
+  void refresh();
 
   /* ── the opening: a small door, a key that goes into its keyhole, and then the viewer passes through the keyhole ── */
   let door: KeyholeDoor | null = null;
@@ -569,9 +753,11 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     navigated(next: string) {
       if (next === path) return;
       path = next; page = eyePageOf(next);
+      if (eyeIsDetail(page)) { lastDetail = location.pathname + location.search; try { sessionStorage.setItem(DETAIL_MEMO, lastDetail); } catch { /* 覚えられない端末では、最初のカードを出す */ } }
       if (tour.on) tourEnd();
       close(); picked = null; hovered = null; lastPress = { el: null, at: 0 };
-      applyNow(); fitHeader(); stickySoon(); drawLog(); drawTree(); spider(); place();
+      if (options.publish) { published = []; void remote.published(location.pathname).then(list => { if (page === eyePageOf(next)) { published = list; applyNow(); drawLog(); } }); }
+      applyNow(); fitHeader(); stickySoon(); drawLog(); drawTree(); spider(); place(); drawPages(); window.setTimeout(drawPages, 2000);
     },
     stop() {
       while (cleanups.length) { try { cleanups.pop()?.(); } catch { /* 外す時の失敗は、ほかの片付けを止めない */ } }

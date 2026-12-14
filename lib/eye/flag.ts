@@ -66,3 +66,50 @@ export function writeEyeState(audience: EyeAudience, store: StorageLike | null =
 export function clearEyeState(store: StorageLike | null = storage()) {
   try { store?.removeItem(EYE_STORAGE_KEY); } catch { /* 同上 */ }
 }
+
+/* ── 扉は、1 つのタブで 1 回だけ（2026-12-14。戻る・読み込み直しで扉をもう一度出さない） ── */
+/** このタブで扉を見た印（sessionStorage）。タブを閉じると消える。 */
+export const EYE_DOOR_SEEN_KEY = 'noah.eye.door';
+type SessionLike = Pick<Storage, 'getItem' | 'setItem'>;
+function session(): SessionLike | null {
+  try { return typeof window === 'undefined' ? null : window.sessionStorage ?? null; } catch { return null; }
+}
+export function eyeDoorSeen(store: SessionLike | null = session()): boolean {
+  try { return store?.getItem(EYE_DOOR_SEEN_KEY) === '1'; } catch { return false; }
+}
+export function markEyeDoorSeen(store: SessionLike | null = session()) {
+  try { store?.setItem(EYE_DOOR_SEEN_KEY, '1'); } catch { /* 書けない端末では、扉がもう一度出るだけ。 */ }
+}
+
+/* ── 招いた人の鍵（段 2。docs/services/noah-eye.md の 5 章）。この端末にだけ置き、Eye の書き込みの時だけ送る ── */
+/** 鍵の形: ek1. と、32 バイトの乱数を base64url にした 43 字。 */
+export const EYE_KEY_PATTERN = /^ek1\.[A-Za-z0-9_-]{43}$/;
+/** この端末に置く鍵の名前（localStorage）。 */
+export const EYE_KEY_STORAGE_KEY = 'noah.eye.key';
+/** 鍵を送る見出しの名前（Eye の書き込みと、自分の立場を聞く時だけ）。 */
+export const EYE_KEY_HEADER = 'X-Noah-Eye-Key';
+/** 公開の機能が開いている時だけ、app/noah/layout.tsx が置く印（<meta name="noah-eye-publish" content="on">）。 */
+export const EYE_PUBLISH_META = 'noah-eye-publish';
+
+/** 住所の ?key= を読む。形が違う物は捨てる（空文字を返す）。 */
+export function eyeKeyFromSearch(search: URLSearchParams): string {
+  const value = search.get('key') ?? '';
+  return EYE_KEY_PATTERN.test(value) ? value : '';
+}
+/** 住所から key を外した形（同じ頁のまま、履歴を書き換えるのに使う）。 */
+export function eyeUrlWithoutKey(pathname: string, search: URLSearchParams, hash = ''): string {
+  const rest = new URLSearchParams(search);
+  rest.delete('key');
+  const query = rest.toString();
+  return pathname + (query ? '?' + query : '') + hash;
+}
+export function readEyeKey(store: StorageLike | null = storage()): string {
+  try { const value = store?.getItem(EYE_KEY_STORAGE_KEY) ?? ''; return EYE_KEY_PATTERN.test(value) ? value : ''; } catch { return ''; }
+}
+export function writeEyeKey(key: string, store: StorageLike | null = storage()) {
+  if (!EYE_KEY_PATTERN.test(key)) return;
+  try { store?.setItem(EYE_KEY_STORAGE_KEY, key); } catch { /* 置けない端末では、鍵は使えない（このブラウザだけのまま）。 */ }
+}
+export function clearEyeKey(store: StorageLike | null = storage()) {
+  try { store?.removeItem(EYE_KEY_STORAGE_KEY); } catch { /* 同上 */ }
+}

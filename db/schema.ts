@@ -4480,3 +4480,41 @@ export const noahTrustRequests = sqliteTable('noah_trust_requests', {
   index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
   index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
 ]);
+
+// Eye（共通の管理者画面）の段 2。押して変えた物を本番へ出す（作業票 304）。DDL は drizzle/0093_noah_eye.sql。行は消さず、state を変えるだけ。鍵そのものは入れない。
+export const noahEyeKeys = sqliteTable('noah_eye_keys', {
+  id: text('id').primaryKey().notNull(),
+  keyHash: text('key_hash').notNull().unique(),
+  label: text('label').notNull(),
+  audience: text('audience').notNull(),
+  mode: text('mode').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+  revokedAt: integer('revoked_at'),
+  revokedBy: text('revoked_by'),
+  lastUsedAt: integer('last_used_at'),
+});
+export const noahEyeOps = sqliteTable('noah_eye_ops', {
+  id: text('id').primaryKey().notNull(),
+  clientId: text('client_id').notNull(),
+  page: text('page').notNull(),
+  partKey: text('part_key').notNull(),
+  type: text('type').notNull(),
+  kind: text('kind').notNull(),
+  name: text('name').notNull(),
+  src: text('src').notNull(),
+  value: text('value'),
+  beforeValue: text('before_value'),
+  state: text('state').notNull(),
+  author: text('author').notNull(),
+  authorId: text('author_id'),
+  keyId: text('key_id').references(() => noahEyeKeys.id),
+  createdAt: integer('created_at').notNull(),
+  decidedAt: integer('decided_at'),
+  decidedBy: text('decided_by'),
+}, (t) => [
+  index('noah_eye_ops_page_state').on(t.page, t.state, t.createdAt),
+  index('noah_eye_ops_key_created').on(t.keyId, t.createdAt),
+  index('noah_eye_ops_state_created').on(t.state, t.createdAt),
+]);

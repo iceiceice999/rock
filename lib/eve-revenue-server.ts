@@ -1,12 +1,11 @@
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
-import { hasRockstarPasswordCookie } from './rockstar-password';
 import { requestUser } from './request-auth';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
 import { profileKeys } from './noah-profile-store';
-import { noahReviewerAccess } from './noah-reviewer';
+import { noahAccountCookie, noahIsOperator } from './noah-operator';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { standingCloudRuntime } from './noah-standing-server';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
@@ -28,14 +27,7 @@ const config = env as unknown as {
   NOAH_REVIEWER_OWNER_SCOPES?: string;
 };
 async function operator(owner: string) {
-  if (!owner || owner.startsWith('noah-browser:')) return false;
-  const access = noahReviewerAccess(
-    async () => owner,
-    config.NOAH_REVIEWER_USER_IDS,
-    config.NOAH_REVIEWER_OWNER_SCOPES,
-  );
-  await access.authenticate(new Request('https://avoado.si/'));
-  return access.reviewers.includes(owner);
+  return noahIsOperator(owner, config);
 }
 async function service(): Promise<RevenueDeps> {
   const bucket = config.BUCKET,
@@ -90,12 +82,7 @@ const json = (body: unknown, status = 200) =>
     },
   });
 export async function revenueRequest(request: Request) {
-  const local =
-    hasRockstarPasswordCookie(request) ||
-    /(?:^|;\s*)(?:__Host-)?jennifer_access=/.test(
-      request.headers.get('cookie') ?? '',
-    );
-  if (!local) return json({ error: 'account' }, 401);
+  if (!noahAccountCookie(request)) return json({ error: 'account' }, 401);
   const owner = await requestUser(request, {
     allowDeviceSession: false,
     allowEsimCloudIdentity: false,

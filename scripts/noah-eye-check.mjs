@@ -3,7 +3,8 @@
 // 1280px と 390px で: Eye でない時は Eye の通信が 0・印も 0 → /eye で扉 → 帯のあるホーム → カードを押すとバー → 名前を変える →
 // 次のカードを読み込んでも・読み込み直しても残る → 「このページを開く」で詳細（帯はそのまま）→ 戻る → 2 回押すと詳細 →
 // 訪問者では普通のサイトと同じ（押すと詳細が開く・バーは出ない）→ 取り消すと元の名前 → 「出る」で普通のサイト → Eye の通信 0。
-// 使い方: node scripts/noah-eye-check.mjs [origin] [--out=<Git の外の dir>]
+// 使い方: node scripts/noah-eye-check.mjs [origin] [--out=<Git の外の dir>] [--no-publish]
+// 2026-12-14（作業票 304）: 最後に、ほかの頁へ移る確かめ（movePhase。salon=日本語・guest=英語）と、段 2 の公開の確かめ（publishPhase。設定が開いた手元の dev サーバーだけ）を足した。
 // 手元: NOAH_PREVIEW_PUBLIC_CATALOG=1 npm run dev -- --port 5180（一覧は本番の公開の一覧を読むだけ）→ node scripts/noah-eye-check.mjs http://localhost:5180 --out=/tmp/eye
 // WebGL は Chromium の SwiftShader で動かす（--use-angle=swiftshader）。
 // --compare-live: 本番に出す前の確かめ。この branch の lib/eye を esbuild でまとめ、公開中の https://avoado.si の頁に、この試験のブラウザの中だけで差し込む。
@@ -204,9 +205,257 @@ for (const [width, height, name, mobile] of WIDTHS) {
   report.push({ width, ...results });
   await context.close();
 }
+// 2026-12-14（作業票 304）: ほかの頁へ移る・部品を選ぶ（ja と en、1280 と 390）。段 2（公開）は、設定が開いている所でだけ。
+for (const [width, height, name, mobile] of WIDTHS) for (const audience of ['salon', 'guest']) await movePhase(width, height, name, mobile, audience);
+if (!args.includes('--no-publish')) await publishPhase();
 await browser.close();
 console.log(JSON.stringify(report, null, 2));
 process.exit(failed ? 1 : 0);
+
+/** 押すと進む、が隠れた押し方なしで出来るか（本番で詰まった所の全部。2026-12-14 の再現）。 */
+async function movePhase(width, height, name, mobile, audience) {
+  const ja = audience !== 'guest';
+  const W = ja ? { open: 'このページを開く', use: 'このボタンを押す', rename: '名前を変える', hide: '隠す', local: 'このブラウザだけ' } : { open: 'Open this page', use: 'Press this button', rename: 'Rename', hide: 'Hide', local: 'This browser only' };
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, locale: ja ? 'ja-JP' : 'en-US' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  const errors = []; page.on('pageerror', error => errors.push(String(error).slice(0, 240)));
+  const results = { width, phase: 'move', audience };
+  const check = (key, ok, detail) => { results[key] = ok ? 'PASS' : `FAIL ${detail ?? ''}`.trim(); if (!ok) failed++; };
+  const shot = async label => { if (outDir) await page.screenshot({ path: join(outDir, `eye-move-${audience}-${name}-${label}.png`) }); };
+  const sh = js => page.evaluate(`(()=>{const s=${SH}; if (!s) return null; return ${js};})()`);
+  const tap = async (x, y) => { if (mobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+  const pressEl = async (locator, pause = 700) => { await locator.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); const b = await locator.boundingBox(); await tap(b.x + Math.min(24, b.width / 2), b.y + Math.min(24, b.height / 2)); await page.waitForTimeout(pause); return b; };
+  const rows = () => sh("[...s.querySelectorAll('#rows .row')].map(r=>r.textContent.trim())");
+  const barOpen = () => sh("!s.querySelector('#cmd').hidden");
+  const kind = () => sh("s.querySelector('#cmd').hidden?null:s.querySelector('#mk').textContent");
+  const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(250); };
+  const strip = () => sh("!!s.querySelector('#strip')");
+  const door = () => sh("!!s.querySelector('.khd-black')");
+  const stripFits = () => sh("(()=>{const st=s.querySelector('#strip');return st.scrollWidth<=st.clientWidth+1 && [...st.children].filter(e=>getComputedStyle(e).display!=='none').every(e=>{const r=e.getBoundingClientRect();return r.right<=innerWidth+1&&r.left>=-1})})()");
+  try {
+    await page.goto(origin + '/eye?for=' + audience, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
+    await page.waitForTimeout(1800);
+    await tap(width / 2, height * 0.8);
+    await page.waitForFunction(`${SH}?.querySelector('#tip') && !${SH}.querySelector('#tip').hidden`, null, { timeout: 20_000 });
+    await page.waitForSelector(CARD, { timeout: 60_000 }); await page.waitForTimeout(800);
+    // 1. 最初の案内が出ている間に、頁のカードを押す: 案内が閉じて、押した所のバーが出る（押しても何も起きない、が無い）。
+    const card = page.locator(CARD).nth(1); const cb = await card.boundingBox();
+    await tap(cb.x + 30, Math.min(cb.y + 40, height - 30)); await page.waitForTimeout(700);
+    check('pressDuringWelcomeOpensBar', !(await sh("!s.querySelector('#tip').hidden")) && await barOpen(), JSON.stringify({ kind: await kind() }));
+    await shot('1-welcome-press');
+    // 2. バーのいちばん上が「このページを開く」。
+    const firstRows = await rows();
+    check('openRowFirst', firstRows?.[0]?.startsWith(W.open), JSON.stringify(firstRows));
+    check('stripFits', await stripFits());
+    await escape();
+    // 3. 1 回押す → 間を空けて（0.9 秒）もう一度押す → 詳細へ。帯はそのまま。
+    const target = page.locator(CARD).nth(2);
+    await pressEl(target, 900);
+    check('firstPressOnlySelects', await barOpen() && !DETAIL.test(page.url()));
+    await shot('2-selected');
+    await pressEl(target, 200);
+    await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    check('slowSecondPressFollows', DETAIL.test(page.url()) && await strip(), page.url());
+    await shot('3-detail');
+    // 4. 詳細の中: 題名・リンク・ボタンを選べる。題名は名前を変えられる。
+    const h1 = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
+    if (await h1.count()) { await pressEl(h1); check('detailTitleRename', (await rows())?.some(r => r.startsWith(W.rename)), JSON.stringify(await rows())); await escape(); }
+    else results.detailTitleRename = 'SKIP（この環境では、この Agent の詳細の中身を読めない）';
+    // 5. 戻る: 扉は出ない。帯がある。/eye を読み込み直しても、このタブでは扉は出ない。
+    await page.goBack(); await page.waitForTimeout(2500);
+    check('backNoDoor', await strip() && !(await door()), page.url());
+    await page.goto(origin + '/eye?for=' + audience, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 }); await page.waitForTimeout(2500);
+    check('reloadEyeNoDoor', !(await door()));
+    await sh("s.querySelector('#tip').hidden || s.querySelector('#tSkip').click()"); await page.waitForTimeout(300);
+    await page.waitForSelector(CARD, { timeout: 60_000 });
+    // 6. 頭の帯の検索とアカウント: 1 回目はバー（いちばん上に「このボタンを押す」）。2 回目はサイトのまま開く。
+    const search = page.locator('header[data-public-navigation] [class*="_trigger_"]').filter({ visible: true }).first();
+    if (await search.count()) {
+      await pressEl(search);
+      check('searchUseRow', (await rows())?.[0]?.startsWith(W.use), JSON.stringify(await rows()));
+      await pressEl(search, 900);
+      check('searchSecondPressOpens', await page.evaluate(() => !!document.querySelector('[role="dialog"], dialog[open], input[type="search"]:not([hidden])')), 'no dialog');
+      await shot('4-search'); await escape(); await escape();
+    }
+    const account = page.locator('[class*="_accountTrigger_"]').filter({ visible: true }).first();
+    if (await account.count()) {
+      await pressEl(account); await pressEl(account, 700);
+      check('accountSecondPressOpens', await page.evaluate(() => { try { return !!document.querySelector(':popover-open'); } catch { return false; } }));
+      await shot('5-account'); await escape();
+      await page.evaluate(() => { try { document.querySelectorAll(':popover-open').forEach(e => e.hidePopover()); } catch { /* */ } });
+    }
+    // 7. 絞り込みのタブ: 2 回目で切り替わる（押した印が変わる）。
+    const tab = page.locator('[class*="_timelineTabs_"] > *').filter({ visible: true }).nth(2);
+    if (await tab.count()) {
+      const before = await tab.evaluate(e => e.outerHTML.length + '|' + (e.getAttribute('aria-selected') ?? e.getAttribute('aria-pressed') ?? e.className));
+      await pressEl(tab); await pressEl(tab, 1200);
+      const after = await tab.evaluate(e => e.outerHTML.length + '|' + (e.getAttribute('aria-selected') ?? e.getAttribute('aria-pressed') ?? e.className));
+      check('tabSecondPressSwitches', before !== after || /[?&](tab|view|topic)=/.test(page.url()), before + ' -> ' + after);
+      await escape();
+    }
+    // 8. 帯の「ページ」から、ほかの頁へ（隠れた押し方なし）。
+    const options = await sh("[...s.querySelectorAll('#pg option')].map(o=>o.value)");
+    check('pageSwitcherListsPages', Array.isArray(options) && options.includes('/noah/help') && options.includes('/noah/learn'), JSON.stringify(options));
+    await page.locator('#eye-host >> #pg').selectOption('/noah/help');
+    await page.waitForURL(url => new URL(url).pathname === '/noah/help', { timeout: 30_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    check('pageSwitcherNavigates', new URL(page.url()).pathname === '/noah/help' && await strip(), page.url());
+    // 9. 5 つのほかの頁: 見出しと文字を選べて、名前を変えられ、隠せる。取り消すと戻る。
+    results.pages = {};
+    for (const path of ['/noah/help', '/noah/learn', '/noah/saved', '/noah/devices', '/noah/activity']) {
+      if (new URL(page.url()).pathname !== path) { await page.locator('#eye-host >> #pg').selectOption(path).catch(async () => { await page.goto(origin + path, { waitUntil: 'domcontentloaded' }); }); await page.waitForURL(url => new URL(url).pathname === path, { timeout: 30_000 }).catch(() => undefined); }
+      await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 }); await page.waitForTimeout(1800);
+      const heading = page.locator('main h1, main h2, h1').filter({ visible: true }).first();
+      const outcome = { };
+      if (await heading.count()) {
+        const original = (await heading.textContent()).trim();
+        await pressEl(heading);
+        outcome.kind = await kind();
+        const canRename = (await rows())?.some(r => r.startsWith(W.rename));
+        if (canRename) {
+          await sh(`[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith(${JSON.stringify(W.rename)})).click()`);
+          await page.locator('#eye-host >> #ci').fill('Eye ' + path.split('/').pop()); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
+          outcome.renamed = (await heading.textContent()).trim() === 'Eye ' + path.split('/').pop();
+        }
+        // 見出しの次の、短い文字か段落を隠す。
+        const other = page.locator('main p, main li, main span, main a').filter({ visible: true }).nth(1);
+        if (await other.count()) {
+          await pressEl(other);
+          outcome.otherKind = await kind();
+          const hid = (await rows())?.some(r => r.startsWith(W.hide));
+          if (hid) { await sh(`[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith(${JSON.stringify(W.hide)})).click()`); await page.waitForTimeout(500); outcome.hidden = await page.evaluate(() => document.querySelectorAll('[data-eye-gone]').length > 0); }
+        }
+        await shot('6-page-' + path.split('/').pop());
+        while (await sh("s.querySelector('#bUndo') && !s.querySelector('#bUndo').disabled")) { await sh("s.querySelector('#bUndo').click()"); await page.waitForTimeout(250); }
+        outcome.restored = (await heading.textContent()).trim() === original && await page.evaluate(() => !document.querySelectorAll('[data-eye-gone]').length);
+      }
+      results.pages[path] = outcome;
+      check('pageEditable ' + path, outcome.renamed && outcome.hidden && outcome.restored, JSON.stringify(outcome));
+    }
+    check('noOverflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    check('stripSaysLocalForVisitor', (await sh("s.querySelector('.loc').textContent")) === W.local);
+  } catch (error) { failed++; results.error = String(error).slice(0, 400); await shot('error').catch(() => undefined); }
+  results.pageErrors = errors.slice(0, 5);
+  report.push(results);
+  await context.close();
+}
+
+/**
+ * 段 2: 運営者が名前を変えて公開する → 何も持たない新しいブラウザ（Eye なし）に出る → 取り下げると消える。
+ * 誰でもない人は公開できない。鍵（承認待ち）は誰にも見えず、運営者の承認の後に見える。
+ * 手元の確かめ用（設定 NOAH_EYE_PUBLISH=on・運営者 NOAH_REVIEWER_USER_IDS=local-preview:rockstar-owner の dev サーバー）。本番では動かさない。
+ */
+async function publishPhase() {
+  const results = { phase: 'publish' };
+  const check = (key, ok, detail) => { results[key] = ok ? 'PASS' : `FAIL ${detail ?? ''}`.trim(); if (!ok) failed++; };
+  if (/avoado\.si/.test(origin)) { results.skipped = 'production: the publishing phase never runs against the live site'; report.push(results); return; }
+  const probe = await (await fetch(origin + '/api/noah/eye?path=/noah')).json().catch(() => ({}));
+  if (!probe.open) { results.skipped = 'NOAH_EYE_PUBLISH is closed here'; report.push(results); return; }
+  const shotOf = page => async label => { if (outDir) await page.screenshot({ path: join(outDir, `eye-publish-${label}.png`) }); };
+  const owner = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
+  const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
+  const anon = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
+  try {
+    const op = await owner.newPage(); op.setDefaultTimeout(30_000);
+    const sh = (p, js) => p.evaluate(`(()=>{const s=${SH}; if (!s) return null; return ${js};})()`);
+    await op.goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
+    // 運営者としてログイン（今ある avokado のアカウントのログイン。手元の dev サーバーの本人に、パスワードを足す）。
+    const signed = await op.evaluate(async () => { const r = await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'add', handle: 'eyecheck_owner', password: 'Eye-check-owner-2026' }) }); if (r.ok) return true; const again = await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'login', handle: 'eyecheck_owner', password: 'Eye-check-owner-2026' }) }); return again.ok; });
+    check('ownerSignedIn', signed);
+    await op.goto(origin + '/eye?for=avokado', { waitUntil: 'domcontentloaded' });
+    await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
+    await sh(op, "s.querySelector('#dskip')?.click()"); await op.waitForTimeout(800);
+    await sh(op, "s.querySelector('#tSkip') && !s.querySelector('#tip').hidden && s.querySelector('#tSkip').click()");
+    await op.waitForFunction(`${SH}.querySelector('.loc').classList.contains('live')`, null, { timeout: 30_000 }).catch(() => undefined);
+    const loc = await sh(op, "s.querySelector('.loc').textContent");
+    check('stripSaysOwner', /運営者/.test(loc ?? ''), loc);
+    await op.waitForSelector(CARD, { timeout: 60_000 }); await op.waitForTimeout(800);
+    const id = await op.locator(CARD).nth(0).getAttribute('data-agent-pin-id');
+    const nameOf = p => p.evaluate(([sel, id]) => { const li = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"]`); const el = li?.querySelector('[class*="_name_"], [class*="_mobileVideoName_"], [class*="_wideCoverName_"]'); return el ? el.textContent.trim() : null; }, [CARD, id]);
+    const original = await nameOf(op);
+    await op.locator(CARD).nth(0).click({ position: { x: 30, y: 40 } }); await op.waitForTimeout(500);
+    await sh(op, "[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith('名前を変える')).click()");
+    await op.locator('#eye-host >> #ci').fill('公開の試験の名前'); await op.locator('#eye-host >> #ci').press('Enter'); await op.waitForTimeout(500);
+    await sh(op, "s.querySelector('#bChg').click()"); await op.waitForTimeout(400);
+    check('ownerSeesLocalTag', (await sh(op, "s.querySelector('#chg').textContent")).includes('このブラウザだけ'));
+    check('panelHonestForOwner', (await sh(op, "s.querySelector('#reachNote').textContent")).includes('公開する'));
+    await shotOf(op)('1-owner-before');
+    await sh(op, "s.querySelector('#bPub').click()"); await op.waitForTimeout(1500);
+    await shotOf(op)('2-owner-published');
+    check('ownerPublished', (await sh(op, "s.querySelector('#remote').textContent")).includes('公開中'));
+    // 何も持たない新しいブラウザ（Eye なし）に出る。
+    const vp = await visitor.newPage();
+    const kitRequests = []; vp.on('request', r => { if (eyeRequest(r.url())) kitRequests.push(r.url()); });
+    await vp.goto(origin + '/noah', { waitUntil: 'domcontentloaded' }); await vp.waitForSelector(CARD, { timeout: 60_000 });
+    await vp.waitForFunction(([sel, id]) => { const li = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"]`); return li && li.textContent.includes('公開の試験の名前'); }, [CARD, id], { timeout: 20_000 }).catch(() => undefined);
+    check('freshVisitorSeesPublished', (await nameOf(vp)) === '公開の試験の名前', String(await nameOf(vp)));
+    check('freshVisitorNoKit', !kitRequests.some(u => !/published|ops|noah-parts|publish|cover|flag/.test(u)) && !(await vp.evaluate(() => !!document.getElementById('eye-host'))), JSON.stringify(kitRequests.slice(0, 5)));
+    if (outDir) await vp.screenshot({ path: join(outDir, 'eye-publish-3-visitor.png') });
+    // 誰でもない人は公開できない（403）。画面には何も足されない。
+    const ap = await anon.newPage();
+    await ap.goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
+    const refused = await ap.evaluate(async () => (await fetch('/api/noah/eye', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish', ops: [{ clientId: 'anon1', type: 'rename', key: 'card:x', page: '*', kind: 'card', name: 'x', src: 'x', value: 'hacked' }] }) })).status);
+    check('anonymousCannotPublish', refused === 403, String(refused));
+    // 取り下げると、元の名前に戻る。
+    await sh(op, "[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='取り下げる').click()"); await op.waitForTimeout(1500);
+    await vp.goto(origin + '/noah?fresh=' + Date.now(), { waitUntil: 'domcontentloaded' }); await vp.waitForSelector(CARD, { timeout: 60_000 }); await vp.waitForTimeout(2500);
+    check('undoRemovesForVisitor', (await nameOf(vp)) === original, `${await nameOf(vp)} vs ${original}`);
+    // 鍵（承認待ち）: 運営者が作る → 招いた人が開く（住所から鍵が消える）→ 承認を頼む → 誰にも見えない → 承認すると見える。
+    await sh(op, "s.querySelector('[data-tab=\"key\"]').click()"); await op.waitForTimeout(500);
+    await op.locator('#eye-host >> .keyform input').first().fill('check key');
+    await op.locator('#eye-host >> .keyform select').nth(1).selectOption('approval');
+    await sh(op, "s.querySelector('.keyform .btn').click()"); await op.waitForTimeout(1500);
+    const link = await sh(op, "s.querySelector('.once input')?.value");
+    check('keyLinkShownOnce', /\/eye\?for=guest&key=ek1\./.test(link ?? ''), String(link).slice(0, 40));
+    await shotOf(op)('4-owner-key');
+    const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'en-US' });
+    const gp = await guest.newPage();
+    await gp.goto(link, { waitUntil: 'domcontentloaded' });
+    await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(1200);
+    check('keyStrippedFromUrl', !gp.url().includes('key='), gp.url());
+    await sh(gp, "s.querySelector('#dskip')?.click()"); await gp.waitForTimeout(600);
+    await gp.waitForFunction(`${SH}.querySelector('.loc').classList.contains('live')`, null, { timeout: 30_000 }).catch(() => undefined);
+    check('stripSaysKeyApproval', (await sh(gp, "s.querySelector('.loc').textContent")) === 'Key · after approval');
+    await sh(gp, "!s.querySelector('#tip').hidden && s.querySelector('#tSkip').click()"); await gp.waitForTimeout(300);
+    await gp.waitForSelector(CARD, { timeout: 60_000 });
+    const gcard = gp.locator(CARD).nth(1); await gcard.scrollIntoViewIfNeeded(); const gb = await gcard.boundingBox(); await gp.touchscreen.tap(gb.x + 30, gb.y + 40); await gp.waitForTimeout(600);
+    const gid = await gcard.getAttribute('data-agent-pin-id');
+    await sh(gp, "[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith('Rename')).click()");
+    await gp.locator('#eye-host >> #ci').fill('Guest wording'); await gp.locator('#eye-host >> #ci').press('Enter'); await gp.waitForTimeout(500);
+    await sh(gp, "s.querySelector('#bChg').click()"); await gp.waitForTimeout(400);
+    check('panelHonestForKeyApproval', (await sh(gp, "s.querySelector('#reachNote').textContent")).includes('approves'));
+    await sh(gp, "s.querySelector('#bPub').click()"); await gp.waitForTimeout(1500);
+    if (outDir) await gp.screenshot({ path: join(outDir, 'eye-publish-5-guest-pending.png') });
+    const named = (p, cardId) => p.evaluate(([sel, cardId]) => document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(cardId)}"]`)?.textContent.includes('Guest wording') ?? false, [CARD, cardId]);
+    await vp.goto(origin + '/noah?p=' + Date.now(), { waitUntil: 'domcontentloaded' }); await vp.waitForSelector(CARD, { timeout: 60_000 }); await vp.waitForTimeout(2500);
+    check('pendingHiddenFromVisitors', !(await named(vp, gid)));
+    await sh(op, "s.querySelector('[data-tab=\"chg\"]').click()"); await op.reload({ waitUntil: 'domcontentloaded' });
+    await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await op.waitForTimeout(2500);
+    await sh(op, "s.querySelector('#bChg').click()"); await op.waitForTimeout(500);
+    const approved = await sh(op, "(()=>{const b=[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='承認する'); if(!b) return false; b.click(); return true})()");
+    await op.waitForTimeout(1500);
+    await vp.goto(origin + '/noah?q2=' + Date.now(), { waitUntil: 'domcontentloaded' }); await vp.waitForSelector(CARD, { timeout: 60_000 }); await vp.waitForTimeout(2500);
+    check('approvedShownToVisitors', approved && await named(vp, gid));
+    // 鍵の変更を全部戻す・鍵を取り消す。
+    await sh(op, "s.querySelector('[data-tab=\"key\"]').click()"); await op.waitForTimeout(800);
+    await sh(op, "[...s.querySelectorAll('#p-key .btn')].find(b=>b.textContent==='この鍵の変更を全部戻す')?.click()"); await op.waitForTimeout(1500);
+    await sh(op, "[...s.querySelectorAll('#p-key .btn')].find(b=>b.textContent==='取り消す')?.click()"); await op.waitForTimeout(1500);
+    await vp.goto(origin + '/noah?q3=' + Date.now(), { waitUntil: 'domcontentloaded' }); await vp.waitForSelector(CARD, { timeout: 60_000 }); await vp.waitForTimeout(2500);
+    check('keyUndoAllRemoves', !(await named(vp, gid)));
+    const refusedKey = await gp.evaluate(async () => (await fetch('/api/noah/eye', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Noah-Eye-Key': localStorage.getItem('noah.eye.key') }, body: JSON.stringify({ action: 'publish', ops: [{ clientId: 'after1', type: 'hide', key: 'card:x', page: '*', kind: 'card', name: 'x', src: 'x' }] }) })).status);
+    check('revokedKeyRefused', refusedKey === 403, String(refusedKey));
+    await gp.reload({ waitUntil: 'domcontentloaded' }); await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(2500);
+    check('revokedKeyBackToBrowserOnly', (await sh(gp, "s.querySelector('.loc').textContent")) === 'This browser only' && (await sh(gp, "s.querySelector('#reachNote').textContent")).includes('cannot be used'));
+    if (outDir) await gp.screenshot({ path: join(outDir, 'eye-publish-6-guest-revoked.png') });
+    await guest.close();
+  } catch (error) { failed++; results.error = String(error).slice(0, 400); }
+  report.push(results);
+  await owner.close(); await visitor.close(); await anon.close();
+}
 
 /** --compare-live（上の説明）。 */
 async function compareLive() {
