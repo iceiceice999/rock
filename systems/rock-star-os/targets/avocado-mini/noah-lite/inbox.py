@@ -9,13 +9,23 @@ from serial.tools.list_ports import comports
 
 
 def exchange(port, command):
+    for _ in range(8):
+        port.write(b'EVE PING\n')
+        time.sleep(.45)
+        if any(line.startswith(b'EVE READY ') for line in port.read_all().splitlines()):
+            break
+    else:
+        raise TimeoutError('端末の起動を確認できません')
     port.write(command + b'\n')
-    end = time.monotonic() + 6
-    while time.monotonic() < end:
-        line = port.readline().strip()
-        if line.startswith(b'MII '):
-            return line.decode('ascii')
-    raise TimeoutError("マイコンからの応答がありません")
+    pending = bytearray()
+    for _ in range(30):
+        time.sleep(.2)
+        pending.extend(port.read_all())
+        while b'\n' in pending:
+            line, _, pending = pending.partition(b'\n')
+            if line.startswith(b'MII '):
+                return line.strip().decode('ascii')
+    raise TimeoutError('マイコンからの応答がありません')
 
 
 def main():

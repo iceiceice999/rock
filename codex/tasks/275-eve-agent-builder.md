@@ -78,3 +78,5 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 2026-12-14 3b28e85a8ca。Eye の運転は既存アカウントの本人確認と運営者照合を行う。端末内の許可済みイベントから選択した職種のみを停止まで案件の並べ替えに使う。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/rockstar-password.test.mjs は37件合格。390/1280px 模擬ログイン合格。実際の本人認証、開始、次周は本番の運転表示で別途確認する。
 
 2026-12-14 88079567d39。Eyeの収益Agentで共通認証を先に照合する。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/request-auth.test.mjs tests/rockstar-password.test.mjs は48件合格。運転開始と自動周回は、運営者の本番記録で判定する。
+
+2026-12-14 Eyeの /eye/operations はeSIMの会員登録を引き継ぐ。本人確認と運転権限を分け、端末だけの登録では開始しない。本番の発行・周回は未確認。

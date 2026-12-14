@@ -5,7 +5,7 @@ export async function revenueAccount(request: Request, authenticate = requestUse
   try {
     const owner = await authenticate(request, {
       allowDeviceSession: false,
-      allowEsimCloudIdentity: false,
+      allowEsimCloudIdentity: true,
     });
     return owner && !owner.startsWith('noah-browser:') ? owner : null;
   } catch (error) {

@@ -8,7 +8,7 @@ void test('verified account works without an Eye cookie and never takes device a
   assert.equal(await revenueAccount(fixture), 'verified');
   assert.equal(await revenueAccount(request, async (req, options) => {
     assert.equal(req, request);
-    assert.deepEqual(options, {allowDeviceSession:false, allowEsimCloudIdentity:false});
+    assert.deepEqual(options, {allowDeviceSession:false, allowEsimCloudIdentity:true});
     return 'noah-browser:example';
   }), null);
 });

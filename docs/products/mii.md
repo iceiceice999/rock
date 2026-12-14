@@ -8,6 +8,7 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-14 [クラウド試験の実行番号復元とUSB表示](../mii/design/30-cardputer.md)を実機で確認。
 - 2026-12-14 [miiの電源を切った間の仕事と成果の再取得](../mii/design/30-cardputer.md)を追加。公開サンプル用。
 - 2026-12-14 [Noahの実機試験](../mii/design/30-cardputer.md)でEnter許可とB却下をMacの受信履歴まで確認。
 - 2026-12-14 [CardputerとMacの設計](../mii/design/30-cardputer.md)を追加。登録確認をMacに蓄積し、許可・却下・時間切れを区別。

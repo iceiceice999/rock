@@ -2,13 +2,13 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
-#include <Preferences.h>
+#include "inbox_store.h"
 #include <ArduinoJson.h>
 #include "mii_ca.h"
 
 // Only fixed public trial results. Never provision a GitHub token or a Noah cookie.
 namespace inbox {
-static Preferences prefs;
+static InboxStore prefs;
 static String run, result, last;
 static bool enabled, busy;
 static uint32_t nextPoll;
@@ -29,7 +29,7 @@ static bool valid(const char* s) {
 static String fetchResult() {
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
-    WiFi.begin(prefs.getString("ssid").c_str(),prefs.getString("pass").c_str());
+    WiFi.begin(prefs.current.ssid,prefs.current.pass);
     for(int i=0;i<60 && WiFi.status()!=WL_CONNECTED;i++) delay(250);
     if(WiFi.status()!=WL_CONNECTED) return "WIFI";
     configTime(0,0,"time.cloudflare.com","time.google.com");
@@ -67,16 +67,14 @@ static void worker(void*) {
 }
 static void begin() {
     replies=xQueueCreate(1,sizeof(Reply));
-    enabled=replies && prefs.begin("mii_cloud",false);
-    if(!enabled) return;
-    run=prefs.getString("run","");
-    String cached=prefs.getString("receipt","");
-    if(run.length() && cached.startsWith(run+":") && valid(cached.c_str()+run.length()+1))
-        result=cached.substring(run.length()+1);
+    enabled=replies && prefs.begin();
+    if(!enabled) {last="STORE";return;}
+    run=prefs.current.run;
+    if(digits(run.c_str()) && valid(prefs.current.receipt)) result=prefs.current.receipt;
     nextPoll=millis()+2500;
 }
 static void status() {
-    Serial.printf("MII STATE %d %s %s\n",enabled && prefs.isKey("ssid"),run.length()?run.c_str():"-",
+    Serial.printf("MII STATE %d %s %s\n",enabled && prefs.current.ssid[0]!=0,run.length()?run.c_str():"-",
                   result.length()?result.c_str():busy?"FETCH":last.length()?last.c_str():"IDLE");
 }
 static bool receive(char *line) {
@@ -100,13 +98,12 @@ static bool receive(char *line) {
                 }
             }
             if(ssid.length()>=1 && ssid.length()<=32 && pass.length()>=8 && pass.length()<=63){
-                prefs.remove("ssid");
-                if(prefs.putString("pass",pass) && prefs.putString("ssid",ssid)){
+                if(prefs.wifi(ssid,pass)){
                     Serial.println("MII CONFIGURED");nextPoll=millis()+1000;return true;
                 }
             }
         }
-    } else if(!strncmp(cmd,"RUN ",4) && digits(cmd+4) && prefs.putString("run",cmd+4)){
+    } else if(!strncmp(cmd,"RUN ",4) && digits(cmd+4) && prefs.selectRun(cmd+4)){
         run=cmd+4; result=""; last=""; nextPoll=millis()+1200;
         status(); return true;
     } else if(!strcmp(cmd,"CLEAR") && prefs.clear()){
@@ -120,14 +117,14 @@ static bool tick(bool available){
     if(busy && xQueueReceive(replies,&r,0)){
         busy=false;last=r.outcome;
         if(valid(r.outcome)){
-            if(prefs.putString("receipt",run+":"+last)) result=last;
+            if(prefs.received(r.outcome)) result=last;
             else last="SAVE";
         }
         nextPoll=millis()+((last=="WAIT")?90000:300000);
         status();return true;
     }
     if(available && !busy && digits(run.c_str()) && !result.length() && last!="FAILED" &&
-       int32_t(millis()-nextPoll)>=0 && prefs.isKey("ssid")){
+       int32_t(millis()-nextPoll)>=0 && prefs.current.ssid[0]!=0){
         nextPoll=millis()+90000;busy=true;
         if(xTaskCreate(worker,"mii-cloud",12288,nullptr,1,nullptr)!=pdPASS) {busy=false;last="RAM";}
         return true;
