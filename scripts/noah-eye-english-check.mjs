@@ -32,7 +32,7 @@ try {
         document.querySelector('#eye-host')?.lang === 'en' &&
         document.body.innerText.includes('Skip to content'));
       await capture(name);
-    assert.doesNotMatch(await page.locator('body').innerText(), /Agent not found/i);
+      assert.doesNotMatch(await page.locator('body').innerText(), /Agent not found/i);
       assert.equal(await page.evaluate(() => localStorage.getItem('noah-language-v1')), 'ja');
       assert.doesNotMatch(await page.locator('body').innerText(), /[ぁ-ヿ一-龥]/u);
     };

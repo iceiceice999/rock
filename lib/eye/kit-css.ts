@@ -201,7 +201,7 @@ svg{display:block}
 .keyform .btn{height:44px}
 .once{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(48,209,88,.1);margin-bottom:12px}
 .once .btn{height:44px}
-@media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:74px;font-size:12px;padding:0 4px;flex:0 1 74px;min-width:44px}.strip .loc{max-width:62px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;overflow:hidden;max-height:35px}.strip .tb{min-width:44px;justify-content:center}.strip .seg button,.strip .exit{min-width:44px}}
+@media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:74px;font-size:12px;padding:0 4px;flex:0 1 74px;min-width:44px}.strip .loc{max-width:70px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;overflow:hidden;max-height:35px}.strip .tb{min-width:44px;justify-content:center}.strip .seg button,.strip .exit{min-width:44px}}
 .strip [hidden]{display:none!important}
 .note:empty{display:none}
 `;

@@ -67,7 +67,6 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
   useEffect(() => {
     let active = true;
     if (locale === 'ja') return () => { active = false; };
-    setLoadFailed(false);
     const load = locale === 'en'
       ? import('@/lib/generated/noah-locale-en.json')
       : locale === 'zh-CN'
@@ -77,7 +76,11 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
           : locale === 'es'
             ? import('@/lib/generated/noah-locale-es.json')
             : import('@/lib/generated/noah-locale-ar.json');
-    void load.then(module => { if (active) setLoadedTable({ locale, table: module.default as NoahMessageTable }); }).catch(() => { if (active) setLoadFailed(true); });
+    void load.then(module => {
+      if (!active) return;
+      setLoadFailed(false);
+      setLoadedTable({ locale, table: module.default as NoahMessageTable });
+    }).catch(() => { if (active && locale === 'en') setLoadFailed(true); });
     return () => { active = false; };
   }, [locale]);
   const change = (value: string) => {
