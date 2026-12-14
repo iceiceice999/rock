@@ -405,7 +405,7 @@ async function movePhase(width, height, name, mobile, audience) {
 /**
  * 段 2: 運営者が名前を変えて公開する → 何も持たない新しいブラウザ（Eye なし）に出る → 取り下げると消える。
  * 誰でもない人は公開できない。鍵（承認待ち）は誰にも見えず、運営者の承認の後に見える。
- * 手元の確かめ用（設定 NOAH_EYE_PUBLISH=on・運営者 NOAH_REVIEWER_USER_IDS=local-preview:rockstar-owner の dev サーバー）。本番では動かさない。
+ * 手元の確かめ用（設定 NOAH_EYE_PUBLISH=on の dev サーバー。運営者の用意は下の説明）。本番では動かさない。運営者のパスワードは環境変数 EYE_CHECK_OWNER_PASSWORD。
  */
 async function publishPhase() {
   const results = { phase: 'publish' };
@@ -414,7 +414,8 @@ async function publishPhase() {
   const probe = await (await fetch(origin + '/api/noah/eye?path=/noah')).json().catch(() => ({}));
   if (!probe.open) { results.skipped = 'NOAH_EYE_PUBLISH is closed here'; report.push(results); return; }
   const shotOf = page => async label => { if (outDir) await page.screenshot({ path: join(outDir, `eye-publish-${label}.png`) }); };
-  // 運営者: 手元の dev サーバーの本人（ROCKSTAR_LOCAL_DEVELOPMENT_USER_ID）を、.env の NOAH_REVIEWER_USER_IDS に入れて運営者にする。
+  // 運営者: 手元の dev サーバーでは、avokado のアカウント（ユーザーID eyecheckowner）でログインした本人を運営者にする。
+  // 用意: .env に ROCKSTAR_LOCAL_DEVELOPMENT_USER_ID=（空。誰でもない人を作るため）、そのアカウントを 1 回作り、その本人を NOAH_REVIEWER_USER_IDS に入れる。
   const owner = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
   const anon = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
@@ -422,6 +423,8 @@ async function publishPhase() {
     const op = await owner.newPage(); op.setDefaultTimeout(30_000);
     const sh = (p, js) => p.evaluate(`(()=>{const s=${SH}; if (!s) return null; return ${js};})()`);
     await op.goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
+    const ownerLogin = process.env.EYE_CHECK_OWNER_PASSWORD ?? '';
+    await op.evaluate(async password => { await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'login', handle: 'eyecheckowner', password }) }); }, ownerLogin);
     check('ownerSignedIn', (await op.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role)) === 'owner');
     await op.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded' });
     await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
