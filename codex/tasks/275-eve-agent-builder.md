@@ -76,3 +76,5 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 型検査は通過。node --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/noah-compute-pool*.test.mjs tests/noah-work-share*.test.mjs tests/noah-compute-points.test.mjs の112件中111件通過。残りは tests/noah-compute-pool-runner.test.mjs の実プロセス試験。Macがバッテリー使用中で参加条件を満たさず、3プロセスが辞退したので、電源接続時に再検証する。
 
 2026-12-14 3b28e85a8ca。Eye の運転は既存アカウントの本人確認と運営者照合を行う。端末内の許可済みイベントから選択した職種のみを停止まで案件の並べ替えに使う。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/rockstar-password.test.mjs は37件合格。390/1280px 模擬ログイン合格。実際の本人認証、開始、次周は本番の運転表示で別途確認する。
+
+2026-12-14 88079567d39。Eyeの収益Agentで共通認証を先に照合する。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/request-auth.test.mjs tests/rockstar-password.test.mjs は48件合格。運転開始と自動周回は、運営者の本番記録で判定する。

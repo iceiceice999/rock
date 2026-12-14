@@ -1,8 +1,7 @@
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
-import { hasRockstarPasswordCookie } from './rockstar-password';
-import { requestUser } from './request-auth';
+import { revenueAccount } from './eve-revenue-identity';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
 import { profileKeys } from './noah-profile-store';
@@ -90,19 +89,10 @@ const json = (body: unknown, status = 200) =>
     },
   });
 export async function revenueRequest(request: Request) {
-  const local =
-    hasRockstarPasswordCookie(request) ||
-    /(?:^|;\s*)(?:__Host-)?jennifer_access=/.test(
-      request.headers.get('cookie') ?? '',
-    );
-  if (!local) return json({ error: 'account' }, 401);
-  const owner = await requestUser(request, {
-    allowDeviceSession: false,
-    allowEsimCloudIdentity: false,
-  }).catch(() => null);
-  if (!owner) return json({ error: 'account' }, 401);
-  if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
   try {
+    const owner = await revenueAccount(request);
+    if (!owner) return json({ error: 'account' }, 401);
+    if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
     const deps = await service(),
       row = await deps.read();
     if (row && row.value.owner !== owner)
