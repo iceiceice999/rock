@@ -1,5 +1,5 @@
 'use client';
-// Mounted only by /eye/preview.
+// Mounted only inside the Eye preview, including the guest entry.
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { clearEyeState, eyeDecision, readEyeState, writeEyeState, type EyeAudience } from '@/lib/eye/flag';

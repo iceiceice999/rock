@@ -54,7 +54,7 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-[avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲストメニューが開きます。
+[avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト用の扉が開きます。扉を押すと「This is Noah.」から案内が始まります。
 
 avokadoにログイン済みの運営者は [Eye](https://avoado.si/eye?for=avokado) の[収益Agentの運転](https://avoado.si/eye/operations)で再ログインせず、端末内の許可済みの相談から優先分野を選べます。ここで収益Agentを開始・停止し、計算先と成果を確認できます。
 

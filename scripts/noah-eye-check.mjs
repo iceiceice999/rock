@@ -194,7 +194,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
     await page.goto(origin + '/noah', { waitUntil: 'domcontentloaded' }); await waitCards(); await page.waitForTimeout(1500);
     check('afterExitNoKitRequest', !requests.some(eyeRequest) && !(await page.evaluate(() => !!document.getElementById('eye-host'))));
     // 12. 英語の見る人と、?off=1。
-    await page.goto(origin + '/eye/preview', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Master key.*click to enter/i }).click({ timeout: 30_000 });
     await page.getByRole('heading', { name: 'This is Noah.', exact: true }).waitFor({ timeout: 15_000 });
     check('defaultEnglishGuest', await sh("!s.querySelector('[data-tab=ops]') && !s.querySelector('#bTicket')"));

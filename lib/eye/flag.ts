@@ -39,7 +39,8 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
 
 /** 住所と保存した印から、何をするかを決める。通信も DOM も使わない（試験: tests/noah-eye.test.mjs）。 */
 export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, _stored: EyeState | null): EyeDecision {
-  if (isEyePath(pathname)) {
+  const sharedGuest = pathname?.replace(/\/+$/, '') === '/eye' && eyeAudience(search.get('for')) === 'guest';
+  if (sharedGuest || isEyePath(pathname)) {
     if (search.get('off') === '1') return { kind: 'off' };
     return { kind: 'enter', audience: eyeAudience(search.get('for')) };
   }
