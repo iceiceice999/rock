@@ -10,7 +10,7 @@ export default function Operations() {
     <main className={styles.page}>
       <div className={styles.wrap}>
         <nav>
-          <Link prefetch={false} href="/eye">
+          <Link prefetch={false} href="/eye?for=avokado">
             ← Eye
           </Link>
           <Link prefetch={false} href="/noah">

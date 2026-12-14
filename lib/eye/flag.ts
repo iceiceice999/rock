@@ -17,9 +17,9 @@ export type EyeDecision =
   | { kind: 'off' }
   | { kind: 'enter'; audience: EyeAudience };
 
-/** ?for= の値を、見る人に直す。知らない値・無い時は avokado。 */
+/** ?for= の値を、見る人に直す。知らない値・無い時は guest。 */
 export function eyeAudience(value: string | null | undefined): EyeAudience {
-  return EYE_AUDIENCES.find(audience => audience === value) ?? 'avokado';
+  return EYE_AUDIENCES.find(audience => audience === value) ?? 'guest';
 }
 
 /** /eye/preview と /eye/preview/ を同じにする。 */
@@ -38,10 +38,10 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
 }
 
 /** 住所と保存した印から、何をするかを決める。通信も DOM も使わない（試験: tests/noah-eye.test.mjs）。 */
-export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
+export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, _stored: EyeState | null): EyeDecision {
   if (isEyePath(pathname)) {
     if (search.get('off') === '1') return { kind: 'off' };
-    return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
+    return { kind: 'enter', audience: eyeAudience(search.get('for')) };
   }
   return { kind: 'none' };
 }
