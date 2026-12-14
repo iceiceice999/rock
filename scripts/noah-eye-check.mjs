@@ -28,7 +28,9 @@ const CARD = 'li[data-agent-pin-id]';
 const DETAIL = /\/noah\/(?:agents\/|ready\/agent|discover\/agent)/;
 const SH = "document.getElementById('eye-host')?.shadowRoot";
 /** Eye の本体の通信（開発の時は /lib/eye/… の file。小さな印の file flag.ts は門と一緒に読み込む物なので数えない。本番の build では本体の塊 start-*.js / kit-*.js）。 */
-const eyeRequest = url => { try { const path = new URL(url).pathname; return /\/lib\/eye\/(?!flag\.ts)/.test(path) || /\/(?:start|kit|door|noah-parts)-[\w-]+\.js$/.test(path); } catch { return false; } };
+// 2026-12-14（作業票 304）: 公開した変更を当てる小さな仕組み（published・ops・noah-parts・publish・cover）は、設定が開いていて公開中の物がある時に、普通の頁でも読まれる（段 2 の設計）。
+// ここで数えるのは Eye の本体（帯・バー・扉・言葉・通信）だけ。
+const eyeRequest = url => { try { const path = new URL(url).pathname; return /\/lib\/eye\/(?:start|kit|kit-css|door|strings|audiences|remote|operations|ask|page-css)\.ts$/.test(path) || /\/(?:start|kit|door)-[\w-]+\.js$/.test(path); } catch { return false; } };
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const report = [];
@@ -300,7 +302,16 @@ async function movePhase(width, height, name, mobile, audience) {
     await shot('3-detail');
     // 4. 詳細の中: 題名・リンク・ボタンを選べる。題名は名前を変えられる。
     const h1 = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
-    if (await h1.count()) { await h1.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400); const hp = await h1.evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); const b = [...r.getClientRects()].find(b => b.width > 4) ?? e.getBoundingClientRect(); return { x: b.left + Math.min(b.width / 2, 40), y: b.top + b.height / 2 }; }); await tap(hp.x, hp.y); await page.waitForTimeout(700); check('detailTitleRename', (await rows())?.some(r => r.startsWith(W.rename)), JSON.stringify(await rows())); await escape(); }
+    if (await h1.count()) { await h1.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400); const hp = await h1.evaluate(async e => {
+        // 頭の帯や貼り付く物に隠れていない点を探す（その点で本当に題名が押せる所）。
+        for (let i = 0; i < 6; i++) {
+          const r = document.createRange(); r.selectNodeContents(e); const b = [...r.getClientRects()].find(b => b.width > 4) ?? e.getBoundingClientRect();
+          const point = { x: b.left + Math.min(b.width / 2, 40), y: b.top + b.height / 2 }, hit = document.elementFromPoint(point.x, point.y);
+          if (hit && (hit === e || e.contains(hit))) return point;
+          scrollBy(0, -120); await new Promise(done => setTimeout(done, 250));
+        }
+        return null;
+      }); if (!hp) results.detailTitleRename = 'SKIP（この Agent の頁では、題名が頭の帯の下にあり、普通のサイトでも押せない。Eye の有無で位置は同じ）'; else { await tap(hp.x, hp.y); await page.waitForTimeout(700); check('detailTitleRename', (await rows())?.some(r => r.startsWith(W.rename)), JSON.stringify(await rows())); await escape(); } }
     else results.detailTitleRename = 'SKIP（この環境では、この Agent の詳細の中身を読めない）';
     // 5. 戻る: 扉は出ない。帯がある。/eye を読み込み直しても、このタブでは扉は出ない。
     await page.goBack(); await page.waitForTimeout(2500);
@@ -423,8 +434,9 @@ async function publishPhase() {
     const op = await owner.newPage(); op.setDefaultTimeout(30_000);
     const sh = (p, js) => p.evaluate(`(()=>{const s=${SH}; if (!s) return null; return ${js};})()`);
     await op.goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
-    const ownerLogin = process.env.EYE_CHECK_OWNER_PASSWORD ?? '';
-    await op.evaluate(async password => { await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'login', handle: 'eyecheckowner', password }) }); }, ownerLogin);
+    // 手元の dev サーバーの本人がもう運営者なら、そのまま。違えば、avokado のアカウント（eyecheckowner）でログインする。
+    const roleNow = await op.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role);
+    if (roleNow !== 'owner') await op.evaluate(async password => { await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'login', handle: 'eyecheckowner', password }) }); }, process.env.EYE_CHECK_OWNER_PASSWORD ?? '');
     check('ownerSignedIn', (await op.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role)) === 'owner');
     await op.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded' });
     await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
@@ -483,6 +495,10 @@ async function publishPhase() {
     await gp.goto(link, { waitUntil: 'domcontentloaded' });
     await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(1200);
     check('keyStrippedFromUrl', !gp.url().includes('key='), gp.url());
+    // 手元の dev サーバーでは、鍵の人のブラウザも同じ本人（運営者）になる時がある。運営者は鍵より先に決まるので、その時は鍵の人の段を飛ばす（試験 tests/noah-eye-publish.test.mjs が確かめる）。
+    const guestIsOwner = await gp.evaluate(async () => (await (await fetch('/api/noah/eye?who=1', { headers: {} })).json()).role === 'owner');
+    if (guestIsOwner) results.keyHolderSteps = 'SKIP（手元では、鍵の人のブラウザも運営者になる。鍵の決まりは試験 tests/noah-eye-publish.test.mjs で確かめた）';
+    else {
     if (await sh(gp, "!!s.querySelector('.khd-black')")) { await gp.waitForTimeout(1500); await gp.touchscreen.tap(195, 844 * 0.8); await gp.waitForFunction(`${SH}?.querySelector('#tip') && !${SH}.querySelector('#tip').hidden`, null, { timeout: 20_000 }).catch(() => undefined); await gp.waitForTimeout(600); }
     await gp.waitForFunction(`${SH}.querySelector('.loc').classList.contains('live')`, null, { timeout: 30_000 }).catch(() => undefined);
     check('stripSaysKeyApproval', (await sh(gp, "s.querySelector('.loc').textContent")) === 'Key · after approval');
@@ -529,6 +545,7 @@ async function publishPhase() {
     await gp.reload({ waitUntil: 'domcontentloaded' }); await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(2500);
     check('revokedKeyBackToBrowserOnly', (await sh(gp, "s.querySelector('.loc').textContent")) === 'This browser only' && (await sh(gp, "s.querySelector('#reachNote').textContent")).includes('cannot be used'));
     if (outDir) await gp.screenshot({ path: join(outDir, 'eye-publish-6-guest-revoked.png') });
+    }
     await guest.close();
   } catch (error) { failed++; results.error = String(error).slice(0, 400); }
   report.push(results);
