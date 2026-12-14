@@ -492,7 +492,7 @@ export function SkySeller({ embedded = false }: { embedded?: boolean } = {}) {
   }
   if (data?.identity === 'esim') {
     return <CommercePage embedded={embedded} title="ツールを販売する" description="現在は購入テストのみ利用できます。">
-      <section className={styles.empty} role="status">
+      <section className={styles.empty} aria-live="polite">
         <h2>現在、販売を受け付けていません</h2>
         <Link className={styles.secondary} href="/noah/engineering?step=publish&manage=listings#engineering-work">掲載を管理する <ArrowRight size={16} /></Link>
       </section>
