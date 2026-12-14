@@ -61,6 +61,8 @@ svg{display:block}
 
 /* ── panel ── */
 #p-ops{font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+#p-ops form{display:grid;gap:10px;width:100%;min-width:0}
+#p-ops input,#p-ops select{box-sizing:border-box;width:100%;min-width:0;height:46px;border:1px solid var(--line);background:#222;color:white;border-radius:10px;padding:0 10px;font-size:16px}
 #p-ops h2{font-size:20px;margin:0}
 #p-ops p{margin:10px 0;white-space:pre-wrap}
 #p-ops .op-info{color:var(--mut)}

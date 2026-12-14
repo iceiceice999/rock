@@ -1,7 +1,8 @@
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
-import { requestUser } from './fund-store';
+import { hasRockstarPasswordCookie } from './rockstar-password';
+import { requestUser } from './request-auth';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
 import { profileKeys } from './noah-profile-store';
@@ -89,11 +90,18 @@ const json = (body: unknown, status = 200) =>
     },
   });
 export async function revenueRequest(request: Request) {
-  const owner = await requestUser(request, { allowDeviceSession: false }).catch(
-    () => null,
-  );
-  if (!owner || !(await operator(owner)))
-    return json({ error: 'forbidden' }, 403);
+  const local =
+    hasRockstarPasswordCookie(request) ||
+    /(?:^|;\s*)(?:__Host-)?jennifer_access=/.test(
+      request.headers.get('cookie') ?? '',
+    );
+  if (!local) return json({ error: 'account' }, 401);
+  const owner = await requestUser(request, {
+    allowDeviceSession: false,
+    allowEsimCloudIdentity: false,
+  }).catch(() => null);
+  if (!owner) return json({ error: 'account' }, 401);
+  if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
   try {
     const deps = await service(),
       row = await deps.read();
@@ -104,6 +112,7 @@ export async function revenueRequest(request: Request) {
       json({
         ownerScope,
         ready,
+        priority: s?.priority,
         running: s?.running ?? false,
         state: s?.state ?? '停止中',
         turns: s?.turns ?? 0,
@@ -128,6 +137,7 @@ export async function revenueRequest(request: Request) {
     );
     if (input.action === 'stop') {
       if (!row || !row.value.running) return show(row?.value);
+      delete row.value.priority;
       row.value.running = false;
       row.value.state = '停止中';
       if (!(await deps.save(row.value, row.etag)))
@@ -142,8 +152,10 @@ export async function revenueRequest(request: Request) {
     )
       return json({ error: 'request' }, 400);
     if (row?.value.running) return show(row.value);
-    if (!revenueSkills(await deps.profile(owner)).length)
+    const skills = revenueSkills(await deps.profile(owner));
+    if (input.priority !== undefined && !skills.includes(input.priority))
       return json({ error: 'skills' }, 409);
+    if (!skills.length) return json({ error: 'skills' }, 409);
     const agentId = input.agentId;
     const { connectionId, connected, digest } = await deps.runtime.inspect(
       owner,
@@ -169,6 +181,7 @@ export async function revenueRequest(request: Request) {
       results: [],
       seen: [],
       ...old,
+      priority: input.priority,
       running: true,
       due: Date.now(),
       state: '開始待ち',
