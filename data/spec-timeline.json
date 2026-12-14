@@ -628,6 +628,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "other",
+      "title": "Eye のゲストは案内、ホーム、詳細を英語に固定。退出後の通常サイトには保存済み",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eye のゲストは案内、ホーム、詳細を英語に固定"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-8cf52b"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
       "title": "eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {

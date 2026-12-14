@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 16
+[年表の入口](README.md)　点 17
 
 ## 2026-12
 
@@ -13,6 +13,8 @@
 ◌ 2026-12-14　**共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
 │<br>
 ◌ 2026-12-14　**miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1232)<br>
+│<br>
+◌ 2026-12-14　**Eye のゲストは案内、ホーム、詳細を英語に固定。退出後の通常サイトには保存済み**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1233)<br>
 │<br>
 ◌ 2026-12-14　**eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>
