@@ -159,6 +159,8 @@ def main():
             device = next((p.device for p in comports() if (p.vid,p.pid)==(0x303a,0x1001)
                            and p.serial_number == args.serial), None)
             if device:
+                # Allow a final on-device checkpoint before macOS opens DTR.
+                time.sleep(1.5)
                 try:
                     with Serial(None, 115200, timeout=.35, write_timeout=1, exclusive=True) as port:
                         port.dtr = port.rts = False

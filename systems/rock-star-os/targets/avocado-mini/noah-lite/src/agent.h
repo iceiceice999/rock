@@ -3,9 +3,13 @@
 namespace resident {
 static Resident &a=storage.agent;
 static uint32_t sampled, savedAt, frameAt, lastFrame;
-static bool dirty, fault;
+static bool dirty;
+static uint32_t isolationAt;
+static bool isolating;
+static uint32_t lastSavedOffline;
 static bool save() {
-    if (!healthy || !storage.save(job)) { healthy=false; fault=true; return false; }
+    if (!healthy || !storage.save(job)) { healthy=false; return false; }
+    lastSavedOffline=a.live.offline;
     savedAt=millis();
     return true;
 }
@@ -20,7 +24,18 @@ static bool toggle() {
 }
 static void tick(uint32_t frame) {
     uint32_t now=millis();
-    if (frame!=lastFrame) { frameAt=now; lastFrame=frame; }
+    if (isolating && now-isolationAt>=30000) {
+        // Commit before re-enumeration: opening a USB serial port can reset the S3.
+        if (healthy && a.live.offline!=lastSavedOffline) save();
+        isolating=false;
+        REG_SET_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+    }
+    if (frame!=lastFrame) {
+        if (a.running && healthy && now-frameAt>=1500 && a.live.offline &&
+            a.live.offline!=lastSavedOffline) save();
+        frameAt=now;
+        lastFrame=frame;
+    }
     if (!healthy || !a.running || now-sampled<1000) return;
     sampled=now;
     uint32_t raw=0;
@@ -34,8 +49,16 @@ static bool receive(char *line) {
     if (strncmp(line,"LOCAL ",6)) return false;
     const char *cmd=line+6;
     if (!healthy) { Serial.println("LOCAL FAULT"); return true; }
+    if (!strcmp(cmd,"ISOLATE30") && a.running && !isolating && !inbox::busy &&
+        WiFi.getMode()==WIFI_OFF) {
+        // A local diagnostic only. Do not block the normal loop or fake USB frame counts.
+        isolationAt=millis();
+        isolating=true;
+        REG_CLR_BIT(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+        return true;
+    }
     if (!strcmp(cmd,"START") || !strcmp(cmd,"STOP")) {
-        if ((cmd[2]=='A')!=a.running && !toggle()) {
+        if ((!strcmp(cmd,"START"))!=a.running && !toggle()) {
             Serial.println("LOCAL BUSY"); return true;
         }
     } else if (!strcmp(cmd,"PULL")) {
