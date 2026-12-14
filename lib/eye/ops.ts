@@ -108,6 +108,12 @@ export class EyeOpsStore {
     return last;
   }
   clear() { if (this.list.length) { this.list = []; this.changed(); } }
+  /** 決まった番号の操作だけを外す（段 2 で公開できた物を、この端末の並びから外す）。 */
+  removeIds(ids: readonly string[]) {
+    const drop = new Set(ids);
+    const next = this.list.filter(op => !drop.has(op.id));
+    if (next.length !== this.list.length) { this.list = next; this.changed(); }
+  }
   private changed() {
     try { this.storage?.setItem(EYE_OPS_STORAGE_KEY, serializeEyeOps(this.list)); } catch { /* 保存できない端末では、この頁の間だけ残る。 */ }
     for (const listener of this.listeners) listener();

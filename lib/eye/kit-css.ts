@@ -178,4 +178,29 @@ svg{display:block}
 .note b{color:var(--ink);font-weight:600}
 .other{font-size:12px;color:var(--mut);margin:8px 2px 0}
 @media(max-width:760px){.strip b[data-s=stripTitle]{display:none}.loc{margin-right:auto}.strip .seg button{padding:0 8px}.exit{padding:0 9px}}
-@media(max-width:520px){.strip{gap:5px;padding-left:10px;padding-right:8px}.strip .key{width:16px;height:16px}.tb{padding:0 6px}.loc{font-size:10px}.strip .seg button{padding:0 7px;font-size:12px}.exit{padding:0 8px;font-size:12px}.pvs,.strip:has(.pvs) .pvs{display:none}}`;
+@media(max-width:520px){.strip{gap:5px;padding-left:10px;padding-right:8px}.strip .key{width:16px;height:16px}.tb{padding:0 6px}.loc{font-size:10px}.strip .seg button{padding:0 7px;font-size:12px}.exit{padding:0 8px;font-size:12px}.pvs,.strip:has(.pvs) .pvs{display:none}}
+/* ── 2026-12-14: moving between pages, publishing (phase 2) ── */
+.pg{height:30px;max-width:150px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.1);color:var(--ink);font:inherit;font-size:13px;font-weight:600;color-scheme:dark;flex:none;text-overflow:ellipsis}
+.loc.live{color:#30d158;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.row.open{font-weight:600}
+.row.open:not([aria-selected=true]) svg{color:var(--blue)}
+.chg li .state{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(255,255,255,.1);color:var(--mut)}
+.chg li .state.local{color:#ffd60a}
+.chg li .state.published{color:#30d158}
+.chg li .state.pending{color:#ffb86b}
+.chg li.gone{opacity:.55}
+.racts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btn.sm{height:32px;min-width:44px;padding:0 10px;font-size:12px}
+.remote{margin-top:16px}
+.remote h3{font-size:12px;font-weight:600;color:var(--mut);margin:0 2px 8px;letter-spacing:.02em}
+#p-key{font-size:13px;line-height:1.5}
+.keyform{display:grid;gap:10px;margin:12px 0}
+.keyform label{display:grid;gap:4px;font-size:12px;color:var(--mut)}
+.keyform input,.keyform select,.once input{box-sizing:border-box;width:100%;min-width:0;height:44px;border:1px solid var(--line);background:#222;color:#fff;border-radius:10px;padding:0 10px;font-size:16px;color-scheme:dark}
+.keyform .btn{height:44px}
+.once{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(48,209,88,.1);margin-bottom:12px}
+.once .btn{height:44px}
+@media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:96px;font-size:12px;padding:0 4px}.loc.live{max-width:84px}}
+.strip [hidden]{display:none!important}
+.note:empty{display:none}
+`;

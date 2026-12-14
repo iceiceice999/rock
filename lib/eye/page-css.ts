@@ -6,4 +6,5 @@ export const EYE_PAGE_CSS = `html[data-eye] body{padding-top:44px}
 html[data-eye-stick] header[data-public-navigation]{top:44px!important}
 [data-eye-gone]{display:none!important}
 html[data-eye-on] body{cursor:default}
+@media(max-width:700px){html[data-eye-bar] body{padding-bottom:62svh!important}}
 html[data-eye-on] body :is(a,button,summary,li[data-agent-pin-id] *,h1,h2,h3,h4,img,p,section,article){cursor:pointer!important}`;

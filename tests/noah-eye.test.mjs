@@ -253,6 +253,8 @@ void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns i
   assert.deepEqual(eyeDecision('/eye/preview', none, { audience: 'guest', since: 1 }), { kind: 'enter', audience: 'guest' });
   assert.deepEqual(eyeDecision('/eye/preview', new URLSearchParams('off=1'), { audience: 'guest', since: 1 }), { kind: 'off' });
   assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'none' });
+  // 2026-12-14 15:05（作業票 304）: /eye/<普通の住所> は、その頁の編集。?for= が無ければ、このタブで選んだ見る人。
+  assert.deepEqual(eyeDecision('/eye/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'enter', audience: 'salon' });
   assert.equal(eyeAudience(null), 'guest');
   assert.equal(parseEyeState('{"audience":"root"}'), null);
   assert.equal(parseEyeState('{'), null);
@@ -279,7 +281,10 @@ void test('eye mode off costs nothing: the gate renders nothing, imports only th
   const flag = readFileSync(new URL('../lib/eye/flag.ts', import.meta.url), 'utf8');
   assert.equal(/^import\s/m.test(flag), false, 'the flag module imports nothing');
   const layout = readFileSync(new URL('../app/noah/layout.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(layout, /EyeGate|eye-host/);
+  // 2026-12-14 15:05（作業票 304）で変えた: /eye/<普通の住所> の編集と、公開した変更を当てるために、門は Noah の殻の隣に戻した。
+  // 門は住所だけで決めるので、普通の住所では何もしない（下の none の確かめ）。Eye の本体（eye-host）は殻に入れない。
+  assert.match(layout, /<NoahStandingPump \/><EyeGate \/>/);
+  assert.doesNotMatch(layout, /eye-host/);
   assert.match(readFileSync(new URL('../app/eye/preview/page.tsx', import.meta.url), 'utf8'), /<EyeGate/);
   for (const path of ['/noah','/noah/activity','/eye','/eye/operations','/gemini']) {
     assert.deepEqual(eyeDecision(path,new URLSearchParams('for=avokado'),{audience:'avokado',since:1}), {kind:'none'});

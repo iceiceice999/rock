@@ -5,7 +5,7 @@ import { revenueAccount } from './eve-revenue-identity';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
 import { profileKeys } from './noah-profile-store';
-import { noahReviewerAccess } from './noah-reviewer';
+import { noahIsOperator } from './noah-operator';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { standingCloudRuntime } from './noah-standing-server';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
@@ -27,14 +27,7 @@ const config = env as unknown as {
   NOAH_REVIEWER_OWNER_SCOPES?: string;
 };
 async function operator(owner: string) {
-  if (!owner || owner.startsWith('noah-browser:')) return false;
-  const access = noahReviewerAccess(
-    async () => owner,
-    config.NOAH_REVIEWER_USER_IDS,
-    config.NOAH_REVIEWER_OWNER_SCOPES,
-  );
-  await access.authenticate(new Request('https://avoado.si/'));
-  return access.reviewers.includes(owner);
+  return noahIsOperator(owner, config);
 }
 async function service(): Promise<RevenueDeps> {
   const bucket = config.BUCKET,
