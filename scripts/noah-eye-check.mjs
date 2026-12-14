@@ -209,7 +209,8 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     await page.getByRole('heading', { name: 'This is Noah.', exact: true }).waitFor({ timeout: 15_000 });
     check('defaultEnglishGuest', await sh("!s.querySelector('[data-tab=ops]') && !s.querySelector('#bTicket')"));
     await page.goto(origin + '/eye/preview?for=guest', { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
+    // 同じタブで扉はもう見たので、扉なしで帯が出る（扉は 1 タブで 1 回）。
+    await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
     check('guestIsEnglish', (await page.evaluate(() => document.getElementById('eye-host').getAttribute('lang'))) === 'en' && (await sh("s.querySelector('.loc').textContent")) === 'This browser only');
     await page.goto(origin + '/eye/preview?off=1', { waitUntil: 'domcontentloaded' });
     await page.waitForURL(url => new URL(url).pathname === '/noah', { timeout: 30_000 }).catch(() => undefined);
@@ -299,7 +300,7 @@ async function movePhase(width, height, name, mobile, audience) {
     await shot('3-detail');
     // 4. 詳細の中: 題名・リンク・ボタンを選べる。題名は名前を変えられる。
     const h1 = page.locator('[data-noah-fullscreen-detail] h1').filter({ visible: true }).first();
-    if (await h1.count()) { await pressEl(h1); check('detailTitleRename', (await rows())?.some(r => r.startsWith(W.rename)), JSON.stringify(await rows())); await escape(); }
+    if (await h1.count()) { await h1.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400); const hp = await h1.evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); const b = [...r.getClientRects()].find(b => b.width > 4) ?? e.getBoundingClientRect(); return { x: b.left + Math.min(b.width / 2, 40), y: b.top + b.height / 2 }; }); await tap(hp.x, hp.y); await page.waitForTimeout(700); check('detailTitleRename', (await rows())?.some(r => r.startsWith(W.rename)), JSON.stringify(await rows())); await escape(); }
     else results.detailTitleRename = 'SKIP（この環境では、この Agent の詳細の中身を読めない）';
     // 5. 戻る: 扉は出ない。帯がある。/eye を読み込み直しても、このタブでは扉は出ない。
     await page.goBack(); await page.waitForTimeout(2500);
@@ -356,7 +357,7 @@ async function movePhase(width, height, name, mobile, audience) {
           e.scrollIntoView({ block: 'center' });
           const range = document.createRange(); range.selectNodeContents(e); const r = [...range.getClientRects()].find(r => r.width > 4 && r.height > 4) ?? e.getBoundingClientRect();
           const x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
-          if (y < Math.max(strip, header) + 4 || y > innerHeight * 0.55 || x < 2 || x > innerWidth - 2) continue;
+          if (y < Math.max(strip, header) + 4 || y > innerHeight * (kind === 'h' ? 0.55 : 0.75) || x < 2 || x > innerWidth - 2) continue;
           const hit = document.elementFromPoint(x, y);
           if (hit && (hit === e || e.contains(hit))) { e.setAttribute('data-eye-check', kind); return { x, y, text: e.textContent.trim().slice(0, 40) }; }
         }
@@ -413,8 +414,8 @@ async function publishPhase() {
   const probe = await (await fetch(origin + '/api/noah/eye?path=/noah')).json().catch(() => ({}));
   if (!probe.open) { results.skipped = 'NOAH_EYE_PUBLISH is closed here'; report.push(results); return; }
   const shotOf = page => async label => { if (outDir) await page.screenshot({ path: join(outDir, `eye-publish-${label}.png`) }); };
-  // 運営者: 手元の dev サーバーでは、本人の見出し（oai-authenticated-user-id。loopback だけで効く）で本人を決める。dev サーバーの .env に NOAH_REVIEWER_USER_IDS=eye-check-owner。
-  const owner = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP', extraHTTPHeaders: { 'oai-authenticated-user-id': 'eye-check-owner' } });
+  // 運営者: 手元の dev サーバーの本人（ROCKSTAR_LOCAL_DEVELOPMENT_USER_ID）を、.env の NOAH_REVIEWER_USER_IDS に入れて運営者にする。
+  const owner = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
   const anon = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ja-JP' });
   try {
@@ -454,8 +455,10 @@ async function publishPhase() {
     // 誰でもない人は公開できない（403）。画面には何も足されない。
     const ap = await anon.newPage();
     await ap.goto(origin + '/noah', { waitUntil: 'domcontentloaded' });
-    const refused = await ap.evaluate(async () => (await fetch('/api/noah/eye', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish', ops: [{ clientId: 'anon1', type: 'rename', key: 'card:x', page: '*', kind: 'card', name: 'x', src: 'x', value: 'hacked' }] }) })).status);
-    check('anonymousCannotPublish', refused === 403, String(refused));
+    const refused = await ap.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role === 'owner' ? 0 : (await fetch('/api/noah/eye', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish', ops: [{ clientId: 'anon1', type: 'rename', key: 'card:x', page: '*', kind: 'card', name: 'x', src: 'x', value: 'hacked' }] }) })).status);
+    // 手元の dev サーバーでは、どのブラウザも同じ本人（ROCKSTAR_LOCAL_DEVELOPMENT_USER_ID）になるので、誰でもない人を作れない時は飛ばす（試験 tests/noah-eye-publish.test.mjs が確かめる）。
+    if (refused === 0) results.anonymousCannotPublish = 'SKIP（手元では、どのブラウザも同じ本人。試験 tests/noah-eye-publish.test.mjs で確かめた）';
+    else check('anonymousCannotPublish', refused === 403, String(refused));
     // 取り下げると、元の名前に戻る。
     const withdrew = await sh(op, "(()=>{const b=[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='取り下げる'); if(!b) return s.querySelector('#remote')?.textContent?.slice(0,200) ?? 'no remote'; b.click(); return true})()"); await op.waitForTimeout(1500);
     check('ownerWithdrawButton', withdrew === true, String(withdrew));
