@@ -69,7 +69,8 @@ export async function livePool(token, requestId, send=fetch, pause=sleep) {
 
 export async function cloud(csv, jobId, send=fetch, pause=sleep) {
   const origin='https://avoado.si';
-  let cookie, scope;
+  let cookie;
+  let scope = null;
   async function call(path,body) {
     const headers={Origin:origin,Accept:'application/json'};
     if(cookie) headers.Cookie=cookie;
