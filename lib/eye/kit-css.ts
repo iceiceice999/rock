@@ -176,7 +176,8 @@ svg{display:block}
 .loc{font-size:11px;font-weight:600;color:#ffd60a;white-space:nowrap;flex:none}
 .strip > b,.strip .chip,.strip .tb,.strip .seg{flex:none}
 .note b{color:var(--ink);font-weight:600}
-.other{font-size:12px;color:var(--mut);margin:8px 2px 0}
+.chg li small.stamp{margin-top:5px;color:var(--mut);font-weight:400}
+#p-chg .btn{min-height:44px}
 @media(max-width:760px){.strip b[data-s=stripTitle]{display:none}.loc{margin-right:auto}.strip .seg button{padding:0 8px}.exit{padding:0 9px}}
 @media(max-width:520px){.strip{gap:5px;padding-left:10px;padding-right:8px}.strip .key{width:16px;height:16px}.tb{padding:0 6px}.loc{font-size:10px}.strip .seg button{padding:0 7px;font-size:12px}.exit{padding:0 8px;font-size:12px}.pvs,.strip:has(.pvs) .pvs{display:none}}
 /* ── 2026-12-14: moving between pages, publishing (phase 2) ── */
@@ -200,7 +201,7 @@ svg{display:block}
 .keyform .btn{height:44px}
 .once{display:grid;gap:8px;padding:12px;border-radius:12px;background:rgba(48,209,88,.1);margin-bottom:12px}
 .once .btn{height:44px}
-@media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:96px;font-size:12px;padding:0 4px}.loc.live{max-width:84px}}
+@media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:74px;font-size:12px;padding:0 4px;flex:0 1 74px;min-width:44px}.strip .loc{max-width:62px;white-space:normal;line-height:1.15;overflow-wrap:anywhere;overflow:hidden;max-height:35px}.strip .tb{min-width:44px;justify-content:center}.strip .seg button,.strip .exit{min-width:44px}}
 .strip [hidden]{display:none!important}
 .note:empty{display:none}
 `;

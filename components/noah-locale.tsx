@@ -27,6 +27,7 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
   const [choice, setChoice] = useState('auto'),
     [preferred, setPreferred] = useState<NoahLocale>('ja');
   const locale = locked ? 'en' : preferred;
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loadedTable, setLoadedTable] = useState<{ locale: NoahLocale; table: NoahMessageTable }>({ locale: 'ja', table: {} });
   useEffect(() => {
     const read = () => {
@@ -66,6 +67,7 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
   useEffect(() => {
     let active = true;
     if (locale === 'ja') return () => { active = false; };
+    setLoadFailed(false);
     const load = locale === 'en'
       ? import('@/lib/generated/noah-locale-en.json')
       : locale === 'zh-CN'
@@ -75,7 +77,7 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
           : locale === 'es'
             ? import('@/lib/generated/noah-locale-es.json')
             : import('@/lib/generated/noah-locale-ar.json');
-    void load.then(module => { if (active) setLoadedTable({ locale, table: module.default as NoahMessageTable }); }).catch(() => undefined);
+    void load.then(module => { if (active) setLoadedTable({ locale, table: module.default as NoahMessageTable }); }).catch(() => { if (active) setLoadFailed(true); });
     return () => { active = false; };
   }, [locale]);
   const change = (value: string) => {
@@ -95,7 +97,7 @@ export function NoahLocaleProvider({ children, locked = false }: { children: Rea
   };
   return (
     <LocaleContext.Provider value={{ locale, locked, choice: locked ? 'en' : choice, setChoice: change, table: loadedTable.locale === locale ? loadedTable.table : {} }}>
-      <div lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+      <div lang={locale} style={locked && loadedTable.locale !== 'en' && !loadFailed ? { visibility: 'hidden' } : undefined} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
         {children}
       </div>
     </LocaleContext.Provider>

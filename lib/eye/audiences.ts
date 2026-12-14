@@ -67,7 +67,7 @@ export const EYE_AUDIENCE_TEXT: Record<EyeAudience, EyeAudienceText> = {
     dev: false,
     door: ['MASTER KEY', 'CLICK TO ENTER'],
     strip: { title: 'Admin view', chip: 'Shared with you', hint: 'Press a part to change it. Press it again to open it.' },
-    note: 'Your changes stay in this browser. The live site at avoado.si does not change. To send them, copy and paste into a reply to the email this link came in.',
+    note: 'To share edits from this browser, copy the list and paste it into your reply.',
     copied: 'Copied. Paste it into a reply to the email this link came in.',
     welcome: { eye: 'ADMIN VIEW · SHARED WITH YOU', h: 'This is Noah.', next: 'Take the 1-minute tour', skip: 'Skip',
       html: '<p>My co-founder and I are building a store for AI agents. Tell Noah what you need, find an agent, and give it a job.</p><div class="why"><b>Try your key</b><p>Pick a card. Choose “Rename” and give the agent a new name. Reload the page and you’ll still see your edit.</p></div><p class="fine">{reach}</p>' },

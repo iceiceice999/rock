@@ -36,3 +36,25 @@ export function noahEyeService() {
     return closedNoahEye();
   }
 }
+
+/** 0093 の適用前後の照合専用。check-0093 の間も公開は閉。行、表名、SQL は返さない。 */
+export async function eyeMigrationReceipt(): Promise<Response | null> {
+  const config = env as unknown as Config;
+  if (config.NOAH_EYE_PUBLISH !== 'check-0093' || !config.DB) return null;
+  const result = await config.DB.prepare(
+    "SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name"
+  ).all<{ name: string; sql: string | null }>();
+  if (!result.success || !result.results.length) return new Response(null, { status: 503 });
+  const digest = async (s: string) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+  };
+  const targets = ['noah_eye_keys', 'noah_eye_ops'];
+  const existing = result.results.filter(r => !targets.includes(r.name));
+  return Response.json({
+    open: false,
+    eye: targets.map(name => result.results.some(r => r.name === name)),
+    tables: await Promise.all(existing.map(r => digest(r.name))),
+    definitions: await digest(JSON.stringify(existing.map(r => [r.name, r.sql]))),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
