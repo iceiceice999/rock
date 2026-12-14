@@ -94,7 +94,7 @@ void loop() {
         }
     }
     pollSensor();
-    if(inbox::tick(panel::mode==panel::HOME)) panel::dirty=true;
+    if(inbox::tick(panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     delay(2);
 }

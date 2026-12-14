@@ -1,11 +1,17 @@
 #pragma once
 #include <M5Cardputer.h>
 #include "hold.h"
+#include "local_focus.h"
+#include "vibrator.h"
 #include "approval.h"
 #include "frame.h"
 
 namespace panel {
 enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE };
+static LocalFocus local;
+static bool localTone;
+static bool wasT, wasV, armedKey, notice;
+static uint32_t vSince, noticeAt;
 static Approval approval;
 static char ticket[33], site[41];
 static bool muteHold;
@@ -25,6 +31,7 @@ static constexpr uint16_t ink = 0x1083, paper = 0xffde, orange = 0xfc20, green =
 
 static bool linked() { return ping && millis() - ping < 3500; }
 static void change(Mode next, const char *text = "") {
+    if (next!=HOME && localTone) { speaker.end(); localTone=false; }
     if (next != TRANSFER) frame.drop();
     mode = next;
     started = millis();
@@ -47,7 +54,7 @@ static void paint() {
         label(9, 5, mode == APPROVE ? "Noah  入力確認" : mode == HOME ? "Noah" : "Eve");
         label(152, 5, linked() ? "Mac  ON" : "Mac  OFF", linked() ? green : ink);
         lcd.drawFastHLine(9, 27, 222, ink);
-        const char *bottom = "Enter 5秒で Eve";
+        const char *bottom = vibrator::enabled ? "T 集中   V 振動ON   Enter Eve" : "T 集中   Enter 5秒 Eve";
         if (mode == APPROVE) {
             char row[21]{};
             strncpy(row, site, 20);
@@ -55,6 +62,21 @@ static void paint() {
             if (strlen(site) > 20) label(9, 50, site+20);
             label(9, 72, message, 0xb140);
             bottom = "Enter 許可   B 却下";
+        } else if (mode == HOME && armedKey) {
+            label(9,38,"U059 外付け振動のみ");
+            label(9,65,"V 2秒長押しで切替");
+            bottom="離すとキャンセル";
+        } else if (mode == HOME && notice) {
+            label(9,38,message,green);
+            bottom="T 集中   Enter 5秒 Eve";
+        } else if (mode == HOME && local.active) {
+            char line[48];
+            snprintf(line,sizeof(line),"%s   %02lu:%02lu",local.paused?"停止中":local.test?"TEST":local.resting?"休憩":"集中",
+                     (unsigned long)((local.left+999)/1000/60),(unsigned long)((local.left+999)/1000%60));
+            label(9,37,line,green);
+            snprintf(line,sizeof(line),"LOCAL   #%lu   %s",(unsigned long)local.rounds,vibrator::enabled?"U059 ON":"");
+            label(9,66,line);
+            bottom=local.paused?"T 再開    Del 終了":"T 一時停止    Del 終了";
         } else if (mode == HOME && inbox::run.length()) {
             if(inbox::result.length()){
                 label(9,38,("Noah  在庫合計 "+inbox::result.substring(42)+"個").c_str(),green);
@@ -97,6 +119,8 @@ static void paint() {
         lcd.fillRect(10, 70, 220, 10, 0xe71c);
         lcd.fillRect(10, 70, min(220, level / 35), 10, green);
         lcd.fillRect(8, 95, chunks*224/200, 6, orange);
+    } else if (mode==HOME && local.active && !hold.down) {
+        lcd.fillRect(8,95,local.left*224/(local.test?5000:local.resting?LocalFocus::rest:LocalFocus::work),6,green);
     } else if (hold.down && !hold.fired && mode == HOME) {
         lcd.fillRect(8, 95, min(224u, unsigned((now-hold.start)*224/5000)), 6, orange);
     } else lcd.fillRect(8+pos, 95, 31, 6, orange);
@@ -120,6 +144,7 @@ static void speak(size_t bytes) {
         return;
     }
     mic.end();
+    localTone=false;
     if (!speaker.begin()) {
         Serial.println("VOICE ERROR");
         return;
@@ -158,6 +183,10 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
+    } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
+        local.start(millis(),true);
+        dirty=true;
+        Serial.println("LOCAL START 5");
     } else if (!strncmp(cmd, "SAY ", 4)) {
         speak(strtoul(cmd+4, nullptr, 10));
     } else if (!strncmp(cmd, "ASKREG ", 7)) {
@@ -178,6 +207,7 @@ static bool receive(char *line) {
         strcpy(site, host);
         approval = {};
         mic.end();
+        localTone=false;
         bool sound = speaker.begin();
         // Drain keys from the previous screen before showing the prompt.
         uint32_t guard = millis();
@@ -194,6 +224,7 @@ static bool receive(char *line) {
         approval.ready = true;  // Guard elapsed with all keys released at the end.
         wasDown = false;
         change(APPROVE, field);
+        vibrator::pulse();
         paint();
         if (sound) {
             speaker.setVolume(96);
@@ -252,6 +283,44 @@ static void tick() {
     bool down = keys.enter;
     bool press = down && !wasDown;
     wasDown = down;
+    uint32_t now=millis();
+    bool t=M5Cardputer.Keyboard.isKeyPressed('t');
+    bool v=M5Cardputer.Keyboard.isKeyPressed('v');
+    if (localTone && (!speaker.isPlaying() || down)) { speaker.end(); localTone=false; }
+    if (mode!=HOME || down || keys.del || t || !v) {
+        if (armedKey) dirty=true;
+        armedKey=false;
+    } else if (!wasV) {
+        armedKey=true; vSince=now; dirty=true;
+    } else if (armedKey && now-vSince>=2000) {
+        armedKey=false;
+        if (vibrator::enabled) { vibrator::off(); change(HOME,"U059 OFF"); }
+        else change(HOME,vibrator::arm() && vibrator::pulse()?"U059 ON":"U059 ERROR");
+        notice=true; noticeAt=now;
+    }
+    if (mode!=HOME || (notice && now-noticeAt>2200)) {
+        if (notice) dirty=true;
+        notice=false;
+    }
+    if (mode==HOME && keys.del && local.active) {
+        local=LocalFocus{}; dirty=true; notice=false;
+    } else if (mode==HOME && !down && !keys.del && !v && t && !wasT && !local.test) {
+        local.toggle(now); dirty=true; notice=false;
+    }
+    wasT=t; wasV=v;
+    auto before=(local.left+999)/1000;
+    if (local.tick(now)) {
+        bool buzz=vibrator::pulse();
+        bool beep=mode==HOME && !down && speaker.begin();
+        localTone=beep;
+        if (beep) { speaker.setVolume(96); beep=speaker.tone(990,200); }
+        if (local.test && mode==HOME) {
+            change(HOME,"LOCAL TEST OK");
+            notice=true; noticeAt=now;
+        }
+        Serial.printf("LOCAL DONE %u %u %u\n",unsigned(local.rounds),unsigned(beep),unsigned(buzz));
+    }
+    if (mode==HOME && before!=(local.left+999)/1000) dirty=true;
     if (mode == APPROVE) {
         bool reject = M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
         // Diagnostics for the fictitious two-field test only. Never report text.
