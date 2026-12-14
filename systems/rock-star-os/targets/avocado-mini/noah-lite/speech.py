@@ -45,7 +45,7 @@ def speak(port, text):
         raise ValueError("Silent speech")
     port.write(f"EVE SAY {len(audio)}\n".encode())
     pos = 0
-    deadline = time.monotonic()+15
+    deadline = time.monotonic()+35
     while time.monotonic() < deadline:
         line = port.read_until(b"\n", 192).strip()
         if not line.startswith(b"VOICE "):
