@@ -213,7 +213,7 @@ export default function NoahDeepBridge() {
   const termWords = [...terms.ja, ...terms.latin].join(' ');
 
   return <main className={styles.page}>
-    <Link className={styles.back} href="/noah"><NoahText text="Noahに戻る" /></Link>
+    <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
     <header className={styles.heading}><h1><NoahText text="検索に出ない所から探す" /></h1></header>
     <p className={own.lead}><NoahText text="気になった投稿や文を貼ると、その話の元になる資料を、検索に出てこない正規の場所から探します。Noah は、正しいか誤りかを決めません。出どころを並べるだけです。" /></p>
     <div className={styles.groups}>

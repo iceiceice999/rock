@@ -4,15 +4,15 @@ import {randomUUID} from 'node:crypto';
 import {cloud,isolatedPool,livePool} from '../scripts/mii-offline-trial.mjs';
 
 const csv='item,qty\r\napple,3\r\npear,4\r\n';
-test('isolated ledger and two participants verify the CSV',async()=>{
+void test('isolated ledger and two participants verify the CSV',async()=>{
   const r=await isolatedPool();
   assert.equal(r.mode,'isolated');
   assert.equal(r.text,csv);
 });
-test('closed pool never silently uses the fixture',async()=>{
+void test('closed pool never silently uses the fixture',async()=>{
   await assert.rejects(livePool('rock_esim_test',randomUUID(),async()=>new Response('',{status:401})),/401/);
 });
-test('only quorum verified results cross from a live pool',async()=>{
+void test('only quorum verified results cross from a live pool',async()=>{
   const requestId=randomUUID();
   const board={open:true,accepting:true,ownerScope:'owner',jobConsentVersion:'pool-requester-v1',jobs:[]};
   let submits=0;
@@ -28,7 +28,7 @@ test('only quorum verified results cross from a live pool',async()=>{
   await assert.rejects(livePool('rock_esim_test',requestId,send),/quorum/);
   assert.equal(submits,1);
 });
-test('Noah gets the same id, starts once and rejects incorrect totals',async()=>{
+void test('Noah gets the same id, starts once and rejects incorrect totals',async()=>{
   let n=0,connection,starts=0;
   const id=randomUUID();
   const send=async(url,init)=>{

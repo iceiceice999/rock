@@ -114,6 +114,7 @@ export function readSkyEveSelection(params: {
 export function skyEveDevicePath(
   selection: SkyEveDeviceSelection | SkyEveRuntimeSelection,
   threadId = '',
+  surface: 'noah' | 'sky' = 'sky',
 ): string {
   const params = new URLSearchParams({
     device: selection.deviceId,
@@ -126,6 +127,7 @@ export function skyEveDevicePath(
     params.set('modelScheme', selection.modelScheme);
   }
   if (threadId) params.set('thread', threadId);
+  if (surface === 'noah') return `/noah/engineering?mode=device&${params}#eve-compose`;
   return `/os/eve?${params}`;
 }
 

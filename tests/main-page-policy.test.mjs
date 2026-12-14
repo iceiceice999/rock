@@ -117,3 +117,12 @@ void test('retiring exact documents preserves child workflows and redirects do n
     assert.ok(!MAIN_DISCOVERY_PATHS.includes(path + '/'));
   }
 });
+
+void test('closed league and market pages can explain availability without sitemap discovery', () => {
+  for (const path of ['/noah/league', '/noah/market']) {
+    assert.equal(mainPageStatus(path), 200);
+    assert.equal(mainPageStatus(path + '/extra'), 404);
+    assert.equal(MAIN_DISCOVERY_PATHS.includes(path), false);
+  }
+  assert.equal(mainPageStatus('/os/eve'), 410);
+});
