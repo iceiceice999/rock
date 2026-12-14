@@ -120,9 +120,10 @@ def session(port, pool, server=None):
                     and not pending and now-last_pull > 5):
                 last_pull = now
                 port.write(b"LOCAL PULL\n")
-        elif line.startswith(b"RESULT "):
+        elif line.startswith((b"RESULT ", b"TEAM ")):
             try:
-                ack = resident.collect(ROOT, line)
+                collect = resident.collect_team if line.startswith(b"TEAM ") else resident.collect
+                ack = collect(ROOT, line)
             except (OSError, ValueError) as error:
                 print("Noah local receipt retained:", type(error).__name__, flush=True)
             else:

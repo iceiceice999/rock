@@ -28,7 +28,7 @@ static void pollSensor() {
 
 static void respond(char *line) {
     if (resident::receive(line)) return;
-    if (storage.agent.running && !strncmp(line,"MII ",4) && strcmp(line,"MII STATE")) {
+    if (resident::running() && !strncmp(line,"MII ",4) && strcmp(line,"MII STATE")) {
         Serial.println("MII LOCAL"); return;
     }
     if (inbox::receive(line)) { panel::dirty=true; return; }
@@ -77,9 +77,12 @@ void setup() {
     healthy = storage.restore(job);
     temp_sensor_config_t config = TSENS_CONFIG_DEFAULT();
     healthy = healthy && temp_sensor_set_config(config) == ESP_OK && temp_sensor_start() == ESP_OK;
+    auto &timer=storage.team.live.timer;
+    if (timer.test) timer=LocalFocus{};
+    timer.last=millis();
     panel::begin();
     inbox::begin();
-    if (storage.agent.running) WiFi.mode(WIFI_OFF);
+    if (resident::running()) WiFi.mode(WIFI_OFF);
     timing.lastFrameAt = millis();
 }
 
@@ -102,7 +105,7 @@ void loop() {
     }
     pollSensor();
     if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
-    if(inbox::tick(!storage.agent.running && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
+    if(inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     delay(2);
 }

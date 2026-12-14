@@ -8,7 +8,8 @@
 
 namespace panel {
 enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE };
-static LocalFocus local;
+static LocalFocus &local=storage.team.live.timer;
+static bool wasC;
 static bool localTone;
 static bool wasA;
 static bool wasT, wasV, armedKey, notice;
@@ -70,6 +71,19 @@ static void paint() {
         } else if (mode == HOME && notice) {
             label(9,38,message,green);
             bottom="A 常駐  T 集中  Enter Eve";
+        } else if (mode==HOME && storage.team.registered && !local.test) {
+            const auto &p=storage.team.live;
+            char line[64];
+            snprintf(line,sizeof line,"A  %-4s   ADC %u   x%lu",storage.agent.running?"RUN":"HOLD",
+                     storage.agent.live.last,(unsigned long)storage.agent.live.count);
+            label(8,31,healthy?line:"Noah STORE ERROR",healthy?ink:orange);
+            unsigned seconds=(local.left+999)/1000;
+            snprintf(line,sizeof line,"T  %-4s   %02u:%02u   #%lu",!p.focusOn()?"HOLD":local.resting?"REST":"RUN",
+                     seconds/60,seconds%60,(unsigned long)local.rounds);
+            label(8,52,line,p.focusOn()?green:ink);
+            snprintf(line,sizeof line,"C  %-4s   PRIME %lu",p.computing?"RUN":"HOLD",(unsigned long)p.largest);
+            label(8,73,line,p.computing?green:ink);
+            bottom="A / T / C   停止・再開";
         } else if (mode == HOME && local.active) {
             char line[48];
             snprintf(line,sizeof(line),"%s   %02lu:%02lu",local.paused?"停止中":local.test?"TEST":local.resting?"休憩":"集中",
@@ -294,8 +308,15 @@ static void tick() {
     bool press = down && !wasDown;
     wasDown = down;
     uint32_t now=millis();
+    bool c=M5Cardputer.Keyboard.isKeyPressed('c');
+    if (mode==HOME && c && !wasC && !down && !keys.del && !local.test) {
+        if (!resident::control('C',!storage.team.live.computing)) {
+            change(HOME,"LOCAL BUSY"); notice=true; noticeAt=now;
+        }
+    }
+    wasC=c;
     bool a=M5Cardputer.Keyboard.isKeyPressed('a');
-    if (mode==HOME && a && !wasA && !down && !local.active && !keys.del) {
+    if (mode==HOME && a && !wasA && !down && !local.test && !keys.del) {
         if (!resident::toggle()) { change(HOME,"LOCAL BUSY"); notice=true; noticeAt=now; }
         else notice=false;
     }
@@ -319,13 +340,18 @@ static void tick() {
         notice=false;
     }
     if (mode==HOME && keys.del && local.active) {
+        bool test=local.test;
         local=LocalFocus{}; dirty=true; notice=false;
+        if (!test) { storage.team.changed=true; resident::save(); }
     } else if (mode==HOME && !down && !keys.del && !v && t && !wasT && !local.test) {
-        local.toggle(now); dirty=true; notice=false;
+        if (!resident::control('T',!storage.team.live.focusOn())) {
+            change(HOME,"LOCAL BUSY"); notice=true; noticeAt=now;
+        } else notice=false;
     }
     wasT=t; wasV=v;
     auto before=(local.left+999)/1000;
     if (local.tick(now)) {
+        if (!local.test) { storage.team.changed=true; resident::save(); }
         bool buzz=vibrator::pulse();
         bool beep=mode==HOME && !down && speaker.begin();
         localTone=beep;
@@ -336,6 +362,7 @@ static void tick() {
         }
         Serial.printf("LOCAL DONE %u %u %u\n",unsigned(local.rounds),unsigned(beep),unsigned(buzz));
     }
+    if (local.test && !local.active) local=LocalFocus{};
     if (mode==HOME && before!=(local.left+999)/1000) dirty=true;
     if (mode == APPROVE) {
         bool reject = M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');

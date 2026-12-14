@@ -1,6 +1,7 @@
 #pragma once
 #include "job.h"
 #include "resident.h"
+#include "team.h"
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 
@@ -18,6 +19,12 @@ struct Extension {
     uint32_t seq, crc;
 };
 static_assert(sizeof(Extension)==72, "Unexpected resident format");
+
+struct TeamRecord {
+    Team data;
+    uint32_t seq, crc;
+};
+static_assert(160+sizeof(TeamRecord)<4096, "Noah sector limit");
 
 class Store {
     const esp_partition_t *part = nullptr;
@@ -41,6 +48,7 @@ class Store {
 
 public:
     Resident agent{};
+    Team team{};
     bool restore(Job &job) {
         part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
             static_cast<esp_partition_subtype_t>(0x42), "noah");
@@ -56,8 +64,12 @@ public:
             if (r.magic != magic || !r.seq || (r.seq & 1) != slot || r.crc != checksum(r)) continue;
             if (r.seq > seq) {
                 Extension e{};
-                if (r.extension && (r.extension!=1 || !read(slot,e,64) ||
+                if (r.extension && (r.extension>2 || !read(slot,e,64) ||
                     e.seq!=r.seq || e.crc!=checksum(e) || !e.state.id)) continue;
+                TeamRecord tr{};
+                if (r.extension==2 && (!read(slot,tr,160) || tr.seq!=r.seq ||
+                    tr.crc!=checksum(tr) || !tr.data.registered)) continue;
+                team=tr.data;
                 agent=e.state;
                 seq = r.seq;
                 job = r.job;
@@ -73,13 +85,18 @@ public:
 
     bool save(const Job &job) {
         if (!part || seq == UINT32_MAX) return false;
-        Record r{magic, seq + 1, job, uint8_t(agent.id!=0), 0}, saved{};
+        Record r{magic, seq + 1, job, uint8_t(team.registered?2:(agent.id!=0)), 0}, saved{};
         Extension e{agent, r.seq, 0}, copy{};
+        if (team.registered && !agent.id) return false;
+        TeamRecord tr{team,r.seq,0}, readback{};
+        tr.crc=checksum(tr);
         e.crc=checksum(e);
         r.crc = checksum(r);
         unsigned slot = r.seq & 1;
         // Keep the previous valid sector until the replacement passes readback.
         if (esp_partition_erase_range(part, sector * slot, sector) != ESP_OK ||
+            (team.registered && (esp_partition_write(part,sector*slot+160,&tr,sizeof tr)!=ESP_OK ||
+                !read(slot,readback,160) || memcmp(&tr,&readback,sizeof tr))) ||
             (agent.id && (esp_partition_write(part, sector*slot+64, &e, sizeof e)!=ESP_OK ||
                 !read(slot,copy,64) || memcmp(&copy,&e,sizeof e))) ||
             esp_partition_write(part, sector * slot, &r, sizeof(r)) != ESP_OK ||
