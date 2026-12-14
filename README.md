@@ -54,6 +54,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+[avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト案内が始まります。
+
 avokadoにログイン済みの運営者は [Eye](https://avoado.si/eye?for=avokado) の「変更」→「運転」で再ログインせず、端末内の許可済みの相談から優先分野を選べます。ここで収益Agentを開始・停止し、計算先と成果を確認できます。
 
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。

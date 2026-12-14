@@ -238,14 +238,18 @@ void test('typed requests are understood in English always and in Japanese for a
 void test('the entrance: /eye turns eye mode on with an audience, ?off=1 turns it off, other pages follow the stored mark', () => {
   const none = new URLSearchParams();
   assert.deepEqual(eyeDecision('/noah', none, null), { kind: 'none' });
-  assert.deepEqual(eyeDecision('/eye', none, null), { kind: 'enter', audience: 'avokado' });
+  assert.deepEqual(eyeDecision('/eye', none, null), { kind: 'enter', audience: 'guest' });
+  for (const audience of ['avokado', 'salon']) {
+    assert.deepEqual(eyeDecision('/eye/', none, { audience, since: 1 }), { kind: 'enter', audience: 'guest' });
+    assert.deepEqual(eyeDecision('/eye', new URLSearchParams({ for: audience }), { audience: 'guest', since: 1 }), { kind: 'enter', audience });
+  }
   assert.deepEqual(eyeDecision('/eye/', new URLSearchParams('for=salon'), null), { kind: 'enter', audience: 'salon' });
   assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=guest'), null), { kind: 'enter', audience: 'guest' });
-  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=unknown'), null), { kind: 'enter', audience: 'avokado' });
+  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=unknown'), null), { kind: 'enter', audience: 'guest' });
   assert.deepEqual(eyeDecision('/eye', none, { audience: 'guest', since: 1 }), { kind: 'enter', audience: 'guest' });
   assert.deepEqual(eyeDecision('/eye', new URLSearchParams('off=1'), { audience: 'guest', since: 1 }), { kind: 'off' });
   assert.deepEqual(eyeDecision('/noah/agents/x', none, { audience: 'salon', since: 1 }), { kind: 'resume', audience: 'salon' });
-  assert.equal(eyeAudience(null), 'avokado');
+  assert.equal(eyeAudience(null), 'guest');
   assert.equal(parseEyeState('{"audience":"root"}'), null);
   assert.equal(parseEyeState('{'), null);
   const storage = new FakeStorage();

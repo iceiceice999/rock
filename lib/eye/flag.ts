@@ -24,9 +24,9 @@ export type EyeDecision =
   | { kind: 'enter'; audience: EyeAudience }
   | { kind: 'resume'; audience: EyeAudience };
 
-/** ?for= の値を、見る人に直す。知らない値・無い時は avokado。 */
+/** ?for= の値を、見る人に直す。知らない値・無い時は guest。 */
 export function eyeAudience(value: string | null | undefined): EyeAudience {
-  return EYE_AUDIENCES.find(audience => audience === value) ?? 'avokado';
+  return EYE_AUDIENCES.find(audience => audience === value) ?? 'guest';
 }
 
 /** /eye と /eye/ を同じにする。 */
@@ -48,7 +48,7 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
 export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
   if (isEyePath(pathname)) {
     if (search.get('off') === '1') return { kind: 'off' };
-    return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
+    return { kind: 'enter', audience: eyeAudience(search.get('for')) };
   }
   return stored ? { kind: 'resume', audience: stored.audience } : { kind: 'none' };
 }
