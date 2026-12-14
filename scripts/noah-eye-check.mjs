@@ -3,7 +3,7 @@
 // 1280px と 390px で: Eye でない時は Eye の通信が 0・印も 0 → /eye で扉 → 帯のあるホーム → カードを押すとバー → 名前を変える →
 // 次のカードを読み込んでも・読み込み直しても残る → 「このページを開く」で詳細（帯はそのまま）→ 戻る → 2 回押すと詳細 →
 // 訪問者では普通のサイトと同じ（押すと詳細が開く・バーは出ない）→ 取り消すと元の名前 → 「出る」で普通のサイト → Eye の通信 0。
-// 使い方: node scripts/noah-eye-check.mjs [origin] [--out=<Git の外の dir>] [--no-publish]
+// 使い方: node scripts/noah-eye-check.mjs [origin] [--out=<Git の外の dir>] [--no-publish] [--only=base,move,publish]
 // 2026-12-14（作業票 304）: 最後に、ほかの頁へ移る確かめ（movePhase。salon=日本語・guest=英語）と、段 2 の公開の確かめ（publishPhase。設定が開いた手元の dev サーバーだけ）を足した。
 // 手元: NOAH_PREVIEW_PUBLIC_CATALOG=1 npm run dev -- --port 5180（一覧は本番の公開の一覧を読むだけ）→ node scripts/noah-eye-check.mjs http://localhost:5180 --out=/tmp/eye
 // WebGL は Chromium の SwiftShader で動かす（--use-angle=swiftshader）。
@@ -34,7 +34,9 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const report = [];
 let failed = 0;
 if (args.includes('--compare-live')) { await compareLive(); process.exit(failed ? 1 : 0); }
-for (const [width, height, name, mobile] of WIDTHS) {
+// --only=base|move|publish（区切りは ,）で、確かめる段を絞れる（既定は全部）。
+const only = args.find(value => value.startsWith('--only='))?.slice(7).split(',') ?? ['base', 'move', 'publish'];
+for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('base'))) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: mobile ? 2 : 1, isMobile: mobile, hasTouch: mobile, locale: 'ja-JP' });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
@@ -50,7 +52,8 @@ for (const [width, height, name, mobile] of WIDTHS) {
   const cardName = id => page.evaluate(([sel, id]) => { const li = document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(id)}"]`); const el = li?.querySelector('[class*="_name_"], [class*="_mobileVideoName_"], [class*="_wideCoverName_"]'); return el ? el.textContent.trim() : null; }, [CARD, id]);
   const pressCard = async index => {
     const card = page.locator(CARD).nth(index);
-    await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+    // 真ん中へ送る（下の帯やバーに隠れた所を押さない）。
+    await card.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
     const box = await card.boundingBox();
     await press(card, { x: Math.min(40, (box?.width ?? 80) / 2), y: Math.min(60, (box?.height ?? 120) / 2) });
     await page.waitForTimeout(500);
@@ -59,7 +62,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
   /** Agent の詳細へのリンクを持つカードの順番（n 番目）。/noah/discover/agent を先にする（手元の確かめでは、公開の一覧と同じ所から詳細を読める）。 */
   const detailCard = n => page.evaluate(([sel, n]) => {
     const href = li => li.querySelector('a[href]')?.getAttribute('href') ?? '';
-    const all = [...document.querySelectorAll(sel)].map((li, i) => [i, href(li)]);
+    const all = [...document.querySelectorAll(sel)].map((li, i) => [i, li.getBoundingClientRect().height > 0 ? href(li) : '']);
     const hits = [...all.filter(([, h]) => h.startsWith('/noah/discover/agent')), ...all.filter(([, h]) => /^\/noah\/(?:agents\/|ready\/agent)/.test(h))].map(([i]) => i);
     // 手元の一覧では、詳細へのカードが少ない時がある（ホームの多くが「その場で答える」カード）。足りない時は、最後の詳細のカードを使う。
     return hits[n] ?? hits[hits.length - 1] ?? -1;
@@ -165,7 +168,7 @@ for (const [width, height, name, mobile] of WIDTHS) {
     }
     // 8. 2 回押すと、リンク先へ進む。
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
-    const second = page.locator(CARD).nth(await detailCard(1)); await second.scrollIntoViewIfNeeded();
+    const second = page.locator(CARD).nth(await detailCard(1)); await second.evaluate(e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
     if (mobile) { await second.tap({ position: { x: 30, y: 40 } }); await page.waitForTimeout(120); await second.tap({ position: { x: 30, y: 40 } }); }
     else await second.dblclick({ position: { x: 30, y: 40 } });
     await page.waitForURL(DETAIL, { timeout: 30_000 }).catch(() => undefined);
@@ -211,8 +214,8 @@ for (const [width, height, name, mobile] of WIDTHS) {
   await context.close();
 }
 // 2026-12-14（作業票 304）: ほかの頁へ移る・部品を選ぶ（ja と en、1280 と 390）。段 2（公開）は、設定が開いている所でだけ。
-for (const [width, height, name, mobile] of WIDTHS) for (const audience of ['salon', 'guest']) await movePhase(width, height, name, mobile, audience);
-if (!args.includes('--no-publish')) await publishPhase();
+if (only.includes('move')) for (const [width, height, name, mobile] of WIDTHS) for (const audience of ['salon', 'guest']) await movePhase(width, height, name, mobile, audience);
+if (only.includes('publish') && !args.includes('--no-publish')) await publishPhase();
 await browser.close();
 console.log(JSON.stringify(report, null, 2));
 process.exit(failed ? 1 : 0);
@@ -318,6 +321,7 @@ async function movePhase(width, height, name, mobile, audience) {
       const before = await tab.evaluate(e => e.outerHTML.length + '|' + (e.getAttribute('aria-selected') ?? e.getAttribute('aria-pressed') ?? e.className));
       await pressEl(tab); await pressEl(tab, 1200);
       const after = await tab.evaluate(e => e.outerHTML.length + '|' + (e.getAttribute('aria-selected') ?? e.getAttribute('aria-pressed') ?? e.className));
+      await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 }).catch(() => undefined); await page.waitForTimeout(800);
       check('tabSecondPressSwitches', (before !== after || /[?&](tab|view|topic|q|collection\w*)=/.test(page.url())) && new URL(page.url()).pathname.startsWith('/eye') && await strip(), before + ' -> ' + after + ' ' + page.url());
       await escape();
     }
@@ -333,18 +337,29 @@ async function movePhase(width, height, name, mobile, audience) {
     for (const path of ['/noah/help', '/noah/learn', '/noah/saved', '/noah/devices', '/noah/activity']) {
       if (new URL(page.url()).pathname !== '/eye' + path) { await page.locator('#eye-host >> #pg').selectOption(path).catch(async () => { await page.goto(origin + '/eye' + path, { waitUntil: 'domcontentloaded' }); }); await page.waitForURL(url => new URL(url).pathname === '/eye' + path, { timeout: 30_000 }).catch(() => undefined); }
       await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 }); await page.waitForTimeout(1800);
-      // 頭の帯の外の、最初の見出しと、その後の文字（試験の印を付けて選ぶ）。
-      await page.evaluate(() => {
-        document.querySelectorAll('[data-eye-check]').forEach(e => e.removeAttribute('data-eye-check'));
-        const out = e => !e.closest('header[data-public-navigation], [class*="_mobileHomeNav_"], #eye-host') && e.getBoundingClientRect().height > 0;
-        const h = [...document.querySelectorAll('h1, h2')].find(out); if (h) h.setAttribute('data-eye-check', 'h');
-        const t = [...document.querySelectorAll('p, li, span, strong, a')].find(e => out(e) && (!h || (!h.contains(e) && !e.contains(h))) && e.textContent.trim().length > 1 && !e.closest('button')); if (t) t.setAttribute('data-eye-check', 't');
-      });
+      // 頭の帯の外の、画面の真ん中に出せて、その点で本当に押せる見出しと文字を選ぶ（試験の印を付ける）。押すのは、その文字の真ん中。
+      const pick = (kind) => page.evaluate(kind => {
+        const strip = 46, header = document.querySelector('header[data-public-navigation]')?.getBoundingClientRect().bottom ?? 0;
+        const out = e => !e.closest('header[data-public-navigation], [class*="_mobileHomeNav_"], #eye-host, nav, button, [data-eye-check="h"]') && e.getBoundingClientRect().height > 0;
+        const list = kind === 'h' ? [...document.querySelectorAll('h1, h2')] : [...document.querySelectorAll('p, li, span, strong, dd, td')].filter(e => e.textContent.trim().length > 1 && !e.querySelector('h1, h2'));
+        for (const e of list.filter(out)) {
+          e.scrollIntoView({ block: 'center' });
+          const range = document.createRange(); range.selectNodeContents(e); const r = [...range.getClientRects()].find(r => r.width > 4 && r.height > 4) ?? e.getBoundingClientRect();
+          const x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
+          if (y < Math.max(strip, header) + 4 || y > innerHeight * 0.55 || x < 2 || x > innerWidth - 2) continue;
+          const hit = document.elementFromPoint(x, y);
+          if (hit && (hit === e || e.contains(hit))) { e.setAttribute('data-eye-check', kind); return { x, y, text: e.textContent.trim().slice(0, 40) }; }
+        }
+        return null;
+      }, kind);
+      await page.evaluate(() => document.querySelectorAll('[data-eye-check]').forEach(e => e.removeAttribute('data-eye-check')));
+      const tapPoint = async point => { await tap(point.x, point.y); await page.waitForTimeout(700); };
+      const headingPoint = await pick('h');
       const heading = page.locator('[data-eye-check="h"]');
       const outcome = { };
-      if (await heading.count()) {
+      if (headingPoint) {
         const original = (await heading.textContent()).trim();
-        await pressEl(heading);
+        await tapPoint(headingPoint);
         outcome.kind = await kind();
         const canRename = (await rows())?.some(r => r.startsWith(W.rename));
         if (canRename) {
@@ -352,11 +367,12 @@ async function movePhase(width, height, name, mobile, audience) {
           await page.locator('#eye-host >> #ci').fill('Eye ' + path.split('/').pop()); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
           outcome.renamed = (await heading.textContent()).trim() === 'Eye ' + path.split('/').pop();
         }
-        // 見出しの次の、短い文字か段落を隠す。
-        const other = page.locator('[data-eye-check="t"]');
-        if (await other.count()) {
-          await pressEl(other);
-          outcome.otherKind = await kind();
+        await escape(); await page.waitForTimeout(1000);
+        // 見出しとは別の文字を隠す。
+        const otherPoint = await pick('t');
+        if (otherPoint) {
+          await tapPoint(otherPoint);
+          outcome.otherKind = await kind(); outcome.other = otherPoint.text;
           const hid = (await rows())?.some(r => r.startsWith(W.hide));
           if (hid) { await sh(`[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith(${JSON.stringify(W.hide)})).click()`); await page.waitForTimeout(500); outcome.hidden = await page.evaluate(() => document.querySelectorAll('[data-eye-gone]').length > 0); }
         }
@@ -446,40 +462,53 @@ async function publishPhase() {
     const link = await sh(op, "s.querySelector('.once input')?.value");
     check('keyLinkShownOnce', /\/eye\?for=guest&key=ek1\./.test(link ?? ''), String(link).slice(0, 40));
     await shotOf(op)('4-owner-key');
-    const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'en-US' });
+    // 鍵の人の Eye は英語（見る人 guest）。サイトの一覧は端末の言葉で変わるので、訪問者と同じ ja-JP にして同じカードを見る。
+    const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
     const gp = await guest.newPage();
     await gp.goto(link, { waitUntil: 'domcontentloaded' });
     await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(1200);
     check('keyStrippedFromUrl', !gp.url().includes('key='), gp.url());
-    if (await sh(gp, "!!s.querySelector('.khd-black')")) { await gp.waitForTimeout(1500); await gp.touchscreen.tap(195, 844 * 0.8); await gp.waitForTimeout(1500); }
+    if (await sh(gp, "!!s.querySelector('.khd-black')")) { await gp.waitForTimeout(1500); await gp.touchscreen.tap(195, 844 * 0.8); await gp.waitForFunction(`${SH}?.querySelector('#tip') && !${SH}.querySelector('#tip').hidden`, null, { timeout: 20_000 }).catch(() => undefined); await gp.waitForTimeout(600); }
     await gp.waitForFunction(`${SH}.querySelector('.loc').classList.contains('live')`, null, { timeout: 30_000 }).catch(() => undefined);
     check('stripSaysKeyApproval', (await sh(gp, "s.querySelector('.loc').textContent")) === 'Key · after approval');
     await sh(gp, "!s.querySelector('#tip').hidden && s.querySelector('#tSkip').click()"); await gp.waitForTimeout(300);
     await gp.waitForSelector(CARD, { timeout: 60_000 });
-    const gcard = gp.locator(CARD).nth(1); await gcard.scrollIntoViewIfNeeded(); const gb = await gcard.boundingBox(); await gp.touchscreen.tap(gb.x + 30, gb.y + 40); await gp.waitForTimeout(600);
+    await gp.waitForFunction(`${SH}?.querySelector('#tip')?.hidden !== false`, null, { timeout: 10_000 }).catch(() => undefined);
+    // 運営者の試験と同じカード（どの訪問でも最初の画面にある物）を使う。
+    const gcard = gp.locator(`${CARD}[data-agent-pin-id="${id}"]`).first(); await gcard.evaluate(e => e.scrollIntoView({ block: 'center' })); await gp.waitForTimeout(500);
+    const gb = await gcard.boundingBox(); await gp.touchscreen.tap(gb.x + 30, gb.y + Math.min(40, gb.height / 3)); await gp.waitForTimeout(800);
     const gid = await gcard.getAttribute('data-agent-pin-id');
-    await sh(gp, "[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith('Rename')).click()");
+    const renameRow = await sh(gp, "(()=>{const r=[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith('Rename')); if(!r) return JSON.stringify({rows:[...s.querySelectorAll('#rows .row')].map(r=>r.textContent.trim()), tip: !s.querySelector('#tip').hidden, door: !!s.querySelector('.khd-black')}); r.click(); return true})()");
+    check('keyHolderCanRename', renameRow === true, String(renameRow));
     await gp.locator('#eye-host >> #ci').fill('Guest wording'); await gp.locator('#eye-host >> #ci').press('Enter'); await gp.waitForTimeout(500);
     await sh(gp, "s.querySelector('#bChg').click()"); await gp.waitForTimeout(400);
     check('panelHonestForKeyApproval', (await sh(gp, "s.querySelector('#reachNote').textContent")).includes('approves'));
     await sh(gp, "s.querySelector('#bPub').click()"); await gp.waitForTimeout(1500);
     if (outDir) await gp.screenshot({ path: join(outDir, 'eye-publish-5-guest-pending.png') });
-    const named = (p, cardId) => p.evaluate(([sel, cardId]) => document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(cardId)}"]`)?.textContent.includes('Guest wording') ?? false, [CARD, cardId]);
+    // カードの並びは訪問ごとに変わるので、そのカードが出るまで下へ送る。出なければ null（合否に使わない）。
+    const named = async (p, cardId) => {
+      for (let i = 0; i < 10; i++) {
+        const text = await p.evaluate(([sel, cardId]) => document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(cardId)}"]`)?.textContent ?? null, [CARD, cardId]);
+        if (text !== null) { await p.waitForTimeout(1200); return p.evaluate(([sel, cardId]) => document.querySelector(`${sel}[data-agent-pin-id="${CSS.escape(cardId)}"]`).textContent.includes('Guest wording'), [CARD, cardId]); }
+        await p.mouse.wheel(0, 3000); await p.waitForTimeout(900);
+      }
+      return null;
+    };
     fresh = await freshVisitor(); const pendingSeen = await named(fresh.p, gid); await fresh.close();
-    check('pendingHiddenFromVisitors', !pendingSeen);
+    check('pendingHiddenFromVisitors', pendingSeen === false, String(pendingSeen));
     await op.reload({ waitUntil: 'domcontentloaded' });
     await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await op.waitForTimeout(2500);
     await sh(op, "s.querySelector('#bChg').click()"); await op.waitForTimeout(500);
     const approved = await sh(op, "(()=>{const b=[...s.querySelectorAll('#remote .btn')].find(b=>b.textContent==='承認する'); if(!b) return false; b.click(); return true})()");
     await op.waitForTimeout(1500);
     fresh = await freshVisitor(); const approvedSeen = await named(fresh.p, gid); await fresh.close();
-    check('approvedShownToVisitors', approved && approvedSeen, String(approved));
+    check('approvedShownToVisitors', approved && approvedSeen === true, `${approved} ${approvedSeen}`);
     // 鍵の変更を全部戻す・鍵を取り消す。
     await sh(op, "s.querySelector('[data-tab=\"key\"]').click()"); await op.waitForTimeout(800);
     await sh(op, "[...s.querySelectorAll('#p-key .btn')].find(b=>b.textContent==='この鍵の変更を全部戻す')?.click()"); await op.waitForTimeout(1500);
     await sh(op, "[...s.querySelectorAll('#p-key .btn')].find(b=>b.textContent==='取り消す')?.click()"); await op.waitForTimeout(1500);
     fresh = await freshVisitor(); const afterUndo = await named(fresh.p, gid); await fresh.close();
-    check('keyUndoAllRemoves', !afterUndo);
+    check('keyUndoAllRemoves', afterUndo === false, String(afterUndo));
     const refusedKey = await gp.evaluate(async () => (await fetch('/api/noah/eye', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Noah-Eye-Key': localStorage.getItem('noah.eye.key') }, body: JSON.stringify({ action: 'publish', ops: [{ clientId: 'after1', type: 'hide', key: 'card:x', page: '*', kind: 'card', name: 'x', src: 'x' }] }) })).status);
     check('revokedKeyRefused', refusedKey === 403, String(refusedKey));
     await gp.reload({ waitUntil: 'domcontentloaded' }); await gp.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await gp.waitForTimeout(2500);

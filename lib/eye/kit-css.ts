@@ -202,4 +202,5 @@ svg{display:block}
 .once .btn{height:44px}
 @media(max-width:520px){.strip .key,#bTour,#bStr{display:none}.pg{max-width:96px;font-size:12px;padding:0 4px}.loc.live{max-width:84px}}
 .strip [hidden]{display:none!important}
+.note:empty{display:none}
 `;

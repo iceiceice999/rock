@@ -161,7 +161,8 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     $$('[data-s]').forEach(e => { e.textContent = t(e.dataset.s ?? ''); });
     $$('[data-f]').forEach(e => { if (e.lastChild) e.lastChild.textContent = ' ' + t(e.dataset.f ?? ''); });
     $$('[data-sa]').forEach(e => { const [a, k] = (e.dataset.sa ?? '').split(':'); e.setAttribute(a, t(k)); });
-    $('#note').textContent = role === 'none' && !(keyProblem && keyProblem !== 'missing') ? t('note') : reach();
+    // 見る人ごとの注意（このブラウザだけ、の言い方）は、立場が none の時だけ。ほかの立場では、下の 1 文（reach）だけにする（同じ事を 2 回書かない）。
+    $('#note').textContent = role === 'none' && !(keyProblem && keyProblem !== 'missing') ? t('note') : '';
     $('#reachNote').textContent = reach();
     const loc = $('.loc');
     loc.textContent = role === 'owner' ? (ownerName ? t('loc.owner', { name: ownerName }) : t('loc.ownerNoName')) : role === 'key-publish' ? t('loc.keyNow') : role === 'key-approval' ? t('loc.keyWait') : t('localShort');
@@ -524,13 +525,19 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     if (innerWidth > 700) { c.style.left = left + 'px'; c.style.top = top + 'px'; c.style.transformOrigin = (left > r.left ? '0' : '100%') + ' 20px'; ci.focus({ preventScroll: true }); }
     else {
       c.style.left = c.style.top = ''; const room = innerHeight - h - 56;
-      if (p.type !== 'page' && p.type !== 'bar' && getComputedStyle(p.el).position !== 'fixed' && (r.top < 56 || r.top + Math.min(r.height, room) > innerHeight - h - 8)) scrollBy({ top: r.top - 64, behavior: still ? 'auto' : 'smooth' });
+      // スマホ: バーが下から出る間は、頁の下に余白を足す（一覧の最後の部分でも、バーの上へ送れる）。
+      // 送るのは 2 回押しの間（DOUBLE_PRESS_MS）の後。すぐ 2 回目を押した人は、同じ所を押せる。
+      R.setAttribute('data-eye-bar', '');
+      if (p.type !== 'page' && p.type !== 'bar' && getComputedStyle(p.el).position !== 'fixed' && (r.top < 56 || r.top + Math.min(r.height, room) > innerHeight - h - 8)) {
+        const was = p.el;
+        window.setTimeout(() => { if (picked?.el !== was || $('#cmd').hidden) return; const now = was.getBoundingClientRect(); if (now.top < 56 || now.top + Math.min(now.height, room) > innerHeight - h - 8) scrollBy({ top: now.top - 64, behavior: still ? 'auto' : 'smooth' }); }, DOUBLE_PRESS_MS);
+      }
     }
     place(); drawTree();
   }
   function close(keepSel?: boolean) {
     if (editing) commitEdit(false);
-    $('#cmd').hidden = true; const was = picked;
+    $('#cmd').hidden = true; const was = picked; R.removeAttribute('data-eye-bar');
     if (!keepSel) picked = null;
     else window.setTimeout(() => { if (picked === was && $('#cmd').hidden) { picked = null; place(); drawTree(); } }, 900);
     place(); drawTree();
@@ -798,7 +805,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     stop() {
       while (cleanups.length) { try { cleanups.pop()?.(); } catch { /* 外す時の失敗は、ほかの片付けを止めない */ } }
       host.remove(); pageStyle.remove();
-      for (const name of [EYE_ROOT_ATTRIBUTE, 'data-eye-on', 'data-eye-stick', 'data-eye-tour']) R.removeAttribute(name);
+      for (const name of [EYE_ROOT_ATTRIBUTE, 'data-eye-on', 'data-eye-stick', 'data-eye-tour', 'data-eye-bar']) R.removeAttribute(name);
       doc.querySelectorAll('[data-eye-k]').forEach(e => e.removeAttribute('data-eye-k'));
     },
   };
