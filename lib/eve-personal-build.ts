@@ -6,6 +6,7 @@ import { orderEveBuildCandidates, selectEveBuildModel } from './eve-build-model-
 
 export type PersonalPlan = Omit<EveChatPlan, 'steps'> & { steps: { role: string; output: string }[] };
 export const EVE_BUILD_INSTRUCTIONS_LIMIT = 900;
+export { NOAH_EVE_HERMES_PROJECT } from './noah-cloud-contract.ts';
 export const eveCloudBuildModels = [NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL] as const;
 export const eveManualModel = 'huihui-qwen3-4b-2507-abliterated:q4km-instruct-v1';
 export const eveLocalBuildModels = ['qwen2.5:1.5b', 'qwen3:4b', eveManualModel] as const;
@@ -65,7 +66,8 @@ export function readEveDeviceBuild(value: unknown, preferredModel?: EveLocalBuil
 }
 
 /** A distinct choice creates a new build of the same design; retrying one choice keeps its ID. */
-export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel | `mcp:${string}`) {
+export async function evePersonalBuildId(designId: string, preferredModel?: EveBuildModel | `mcp:${string}`, runModel?: EveCloudBuildModel) {
+  if (runModel) return evePersonalBuildId(JSON.stringify(['run', designId, runModel]), preferredModel ?? runModel);
   if (!preferredModel) return designId;
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([designId, preferredModel]))));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
