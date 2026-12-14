@@ -1,5 +1,6 @@
 #pragma once
 #include <WiFi.h>
+#include <atomic>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include "inbox_store.h"
@@ -26,12 +27,33 @@ static bool valid(const char* s) {
     }
     return true;
 }
+// Record only the driver's stage, never a network identifier or key.
+static std::atomic<int> station{0};
+static void stationEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+    if(event==ARDUINO_EVENT_WIFI_STA_CONNECTED) station.store(-1);
+    if(event==ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+        station.store(info.wifi_sta_disconnected.reason);
+}
 static String fetchResult() {
     WiFi.persistent(false);
-    WiFi.mode(WIFI_STA);
+    if(!WiFi.mode(WIFI_STA)) return "RADIO";
+    station.store(0);
+    const auto listener=WiFi.onEvent(stationEvent);
     WiFi.begin(prefs.current.ssid,prefs.current.pass);
-    for(int i=0;i<60 && WiFi.status()!=WL_CONNECTED;i++) delay(250);
-    if(WiFi.status()!=WL_CONNECTED) return "WIFI";
+    for(int i=0;i<100 && WiFi.status()!=WL_CONNECTED;i++) delay(250);
+    WiFi.removeEvent(listener);
+    if(WiFi.status()!=WL_CONNECTED) {
+        const int reason=station.load();
+        switch(reason) {
+            case -1: return "DHCP";
+            case WIFI_REASON_NO_AP_FOUND: return "NO_AP";
+            case WIFI_REASON_AUTH_FAIL: return "AUTH";
+            case WIFI_REASON_HANDSHAKE_TIMEOUT:
+            case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT: return "HANDSHAKE";
+            case WIFI_REASON_ASSOC_FAIL: return "ASSOC";
+            default: return "WIFI-"+String(reason);
+        }
+    }
     configTime(0,0,"time.cloudflare.com","time.google.com");
     for(int i=0;i<40 && time(nullptr)<1767225600;i++) delay(250);
     if(time(nullptr)<1767225600) return "CLOCK";
