@@ -1,4 +1,5 @@
 ## 2026-12-14
+- Eyeの画面分離とブラウザ内編集をavoado.siの417版で公開（PR #374、main 5cec95df236e1af2904c7a127db061e9dd996d41）。390px・1280pxで通常画面、英語の扉、詳細の改名、退出を確認。本番92画面×4条件で表示検査合格。新規migrationなし。0093と編集の本番反映は保留。
 - Eye の編集を、main の画面分離（`/eye`・`/eye/preview`・`/eye/operations`）に加えて `/eye/<普通の住所>`（詳細やほかの頁）でもできるようにし、普通の頁には何が保存されていても出さないようにした（前の印 `noah.eye.on` は消す）。Eye でほかの頁へ移って変えられるようにし（もう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回）、運営者と鍵を持つ人が変更を本番へ公開する段 2 を足した（表 `drizzle-main/0093_noah_eye.sql`・`/api/noah/eye`・`lib/eye/published.ts`。設定 `NOAH_EYE_PUBLISH` は閉、本番 D1 には未適用。作業票 304、[PR #374](https://github.com/iceiceice999/rock/pull/374)）
 - mii の自宅Wi-Fi選択と保存名の一致診断を追加。実機で初回53件・一致0件、NO_AP。Noah領域の一致を確認（main 直接反映）。
 - miiの設定時にSSIDを手元で確認できるようにし、Wi-Fiパスワードの非表示を維持（main 直接反映）。
