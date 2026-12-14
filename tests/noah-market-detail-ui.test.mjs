@@ -152,3 +152,10 @@ void test('276: no screen, comment or style name carries the reference company n
   // 動きは、動きを減らす設定の時に止める。
   assert.match(read('components/noah-market-detail.module.css'), /@media \(prefers-reduced-motion: reduce\)/u);
 });
+
+void test('market actions reserve 44px on the control, including unavailable trades', () => {
+  const css = read('components/noah-market-detail.module.css');
+  assert.match(css, /\.root \.hit \{[^}]*min-width: 44px[^}]*min-height: 44px/u);
+  assert.match(css, /\.root \.trade \{[^}]*min-height: 44px/u);
+  assert.doesNotMatch(css, /\.root \.(?:actionTab|quickButton|tab|range|chip|more) \{[^}]*min-(?:height|width): (?:0 |[1-3]\dpx)/u);
+});

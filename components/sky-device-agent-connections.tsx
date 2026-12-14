@@ -14,9 +14,9 @@ import styles from './sky-device-agent-connections.module.css';
 
 /** Reuse Eve's authenticated presence. Do not install, copy, or run agents here. */
 export default function SkyDeviceAgentConnections({
-  ownerUserId, pinView = false,
+  ownerUserId, pinView = false, noah = false,
 }: {
-  ownerUserId: string; pinView?: boolean;
+  ownerUserId: string; pinView?: boolean; noah?: boolean;
 }) {
   const [devices, setDevices] = useState<EveExecutionPresence[]>([]);
   const [notice, setNotice] = useState('端末の担当を確認しています…');
@@ -117,7 +117,7 @@ export default function SkyDeviceAgentConnections({
             const href = model ? skyEveDevicePath({
               deviceId: device.deviceId, agentId: agent.id, agentSha256: agent.sha256, modelSha256: model.sha256,
               ...(isEveRuntimePresence(device) && 'scheme' in model ? { modelScheme: model.scheme } : {}),
-            }) : undefined;
+            }, '', noah ? 'noah' : 'sky') : undefined;
             if (pinView) return <NoahAgentPin key={agent.id} id={agent.id} name={agent.name} href={href} prefetch={false}
               meta={<>基盤モデル · {model?.name ?? '未確認'}<br />実行先 · {device.name}<br />{state.label}{href && <> · この担当をEveで開く</>}</>} />;
             return <article key={agent.id}>
@@ -132,7 +132,7 @@ export default function SkyDeviceAgentConnections({
           })}</AgentList>
         </div>
       ))}
-      <Link href="/connect/device">端末を接続・解除する</Link>
+      <Link href={noah ? '/noah/preferences?view=pair' : '/connect/device'}>端末を接続・解除する</Link>
       <p>
         開くだけでは実行しません。Eveで依頼と送信先を確認し、成果と停止も同じ仕事で扱います。
       </p>

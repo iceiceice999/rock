@@ -252,7 +252,7 @@ export default function NoahClipMenu() {
   }
 
   return <main className={`${shared.page} ${styles.page}`}>
-    <Link className={shared.back} href="/noah"><NoahText text="Noahに戻る" /></Link>
+    <Link className={shared.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
     <header className={shared.heading}><div><h1><NoahText text="保存した動画を、今日の分に組む" /></h1></div></header>
     <p className={styles.lead}><NoahText text="動画の URL を貼ると、棚に分けて、今日やる分だけを、続けて流します。動画は保存しません。この端末の中だけで動きます。" /></p>
     {error && <div className={styles.notice} data-tone="error" role="alert"><span>{error}</span><button type="button" className={shared.secondary} onClick={() => setError('')} aria-label={t('閉じる')}><X size={16} /></button></div>}

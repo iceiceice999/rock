@@ -965,3 +965,16 @@ void test('public Akira demo fails closed while eSIM verification is unconfigure
   assert.equal((await response.json()).code, 'akira_esim_unavailable');
   assert.deepEqual(f.stripe.calls, []);
 });
+
+void test('hosted seller reads show unavailable while mutations stay closed', async t => {
+  const f = await setup(t);
+  const { AKIRA_DEMO_ORIGIN } = await import('../lib/sky-akira-demo.ts');
+  const config = { SKY_AKIRA_HOSTED_TEST: 'true', SKY_AKIRA_DEMO_KEY: 'fedcba9876543210'.repeat(4) };
+  const call = method => handleSkyCommerce(new Request(AKIRA_DEMO_ORIGIN + '/api/sky/commerce/seller',
+    { method, headers: {origin: AKIRA_DEMO_ORIGIN} }), 'seller', f.db, config, f.stripe.fetcher);
+  const read = await call('GET');
+  assert.equal(read.status, 200);
+  assert.deepEqual(await read.json(), { configured: false, mode: null, offers: [], packages: [], seller: null, sales: [] });
+  assert.equal((await call('POST')).status, 404);
+  assert.deepEqual(f.stripe.calls, []);
+});

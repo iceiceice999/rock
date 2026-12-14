@@ -81,7 +81,7 @@ export default function SkyConnectedRuntime({ initialAgent, embedded = false }: 
           </p>
         )}
         {status === 'ready' && (
-          <SkyDeviceAgentConnections key={owner} ownerUserId={owner} />
+          <SkyDeviceAgentConnections key={owner} ownerUserId={owner} noah={embedded} />
         )}
       </section>
       <NoahMacHandoff initialAgent={initialAgent} />
