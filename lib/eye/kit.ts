@@ -9,7 +9,6 @@
  * - 訪問者にすると、頁は普通のサイトと同じに動く（Eye は押した物を横取りしない）。
  * - 打った文字は、いつも textContent・Text の data で入れる。HTML として入れない。
  */
-import { showOperations } from './operations.ts';
 import { makeKeyholeDoor, type KeyholeDoor } from './door.ts';
 import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
@@ -401,18 +400,15 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   });
 
   /* ── panel: changes, structure, spider ── */
-  let releaseOps:(()=>void)|undefined;
-  const clearOps=()=>{releaseOps?.();releaseOps=undefined;};
-  cleanups.push(clearOps);
   function panel(tab: string) {
-    clearOps();
+    if (tab === 'ops' && dev && A.dev) { window.location.assign('/eye/operations'); return; }
     const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     ['chg', 'str', 'spi', 'ops'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
     $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
-    if (!same) { drawTree(); spider(); if (tab==='ops' && dev && A.dev) releaseOps=showOperations($('#p-ops')); }
+    if (!same) { drawTree(); spider(); }
   }
-  const closePanel = () => { clearOps(); $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
+  const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
   $$('[data-tab]').forEach(b => { b.onclick = () => { $('#panel').hidden = true; panel(b.dataset.tab ?? 'chg'); }; });
   function drawTree() {

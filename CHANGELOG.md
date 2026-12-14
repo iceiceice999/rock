@@ -1,5 +1,7 @@
 ## 2026-12-14
 - Noahのリーグ・売り場・受け取り箱のエラー、戻る文言、詳細の押下範囲、Eveの端末と販売管理の入口を修正（PR #373）。
+- 通常のNoahからEyeを外し、管理メニュー、運転、プレビューを専用ページに分離（作業票291、mainへの直接反映）。
+- Eye の共有入口 /eye を英語のゲスト表示に統一（lib/eye/flag.ts、作業票291、mainへの直接反映）。
 - Eyeの運転で共通の本人確認を引き継ぎ、特定のCookieを先に要求する処理を削除（作業票275、mainへの直接反映）。
 - Eyeの運転でavokadoの既存アカウントを直接認証し、端末内の相談から選んだ分野を案件探索で優先する（作業票275、mainへの直接反映）。
 - 掲載中の Agent の詳細を「片手間」に組み替えた（作業票 297。旧 292）: 一番上を見本 3 つ（`?top=a|b|c`。既定 a）の箱にし、チャートは口コミの下の閉じた「相場とニュース」へ。作業票 276 の並びは `?view=market` に残した。売り買いは `NOAH_MARKET_PHASE`（未設定は第 1 段階。買う注文は 409、手放すのは通す）の後ろへ。運営の統計に「売り買いを開けられる Agent」の 1 行（`components/noah-detail-top.tsx`・`components/noah-market-glance.tsx`・`lib/noah-detail-top.ts`・`lib/noah-market-phase.ts`・`lib/noah-market-readiness.ts`、[PR #372](https://github.com/iceiceice999/rock/pull/372)）。

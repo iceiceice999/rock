@@ -338,7 +338,7 @@
 | 289 | [289-timeline-open-sweep.md](289-timeline-open-sweep.md) | 年表の「まだ無い」「設計書だけ」の点を、新しい順に 5 つずつ、確かめて、作る（続けて回す）。2026-12-13 本人指示 | 277 の後（Codex へ渡す） |
 | 290 | [290-lineage-creators.md](290-lineage-creators.md) | 祖先の作者を引く関数と、足りない記録（名義・Cabin・応援の「遺伝子の作者の分」を帳簿につなぐ土台）。2026-12-13 本人指示（278 の残り） | ✅ PR #346 |
 | 290 | [290-noah-standing-agent.md](290-noah-standing-agent.md) | 続けて任せる Agent（出来事の箱・予定・記憶・聞いて待つ・知らせ。表を 5 つ足す。設定は閉じたまま。作業票 92 の続き）。2026-12-13 本人指示 | ✅ PR #340（設定は閉じたまま。本番の D1 は未適用） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示 | PR #356（本番には未公開） |
+| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8 |
 | 292 | [292-noah-identity-seal.md](292-noah-identity-seal.md) | 登録エージェントの「投函口の箱」（本人確認の書類を本人のブラウザの中で封をして預かる。開けるのは登録を実行する役だけ。だれにも表示しない）と、渡した記録。2026-12-14 03:52 本人の音声メモ | 未着手 |
 | 293 | [293-noah-hands.md](293-noah-hands.md) | Agent が「手」を持つ（手の台帳・門 8 条件・委任状・手の記録・続けて任せるの `use:`）。2026-12-14 03:52 本人の音声メモ | 未着手 |
 | 294 | [294-noah-earn-accounts-touch.md](294-noah-earn-accounts-touch.md) | 売り場の印（道・自動にしてよい根拠・登録に要る段）と、設計図ごとの「本人が触る回数」。2026-12-14 03:52 本人の音声メモ | ✅ PR #364 |
@@ -351,5 +351,5 @@
 | 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 未着手（許可の部分は 298 の後） |
 | 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | 未着手 |
 | 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | 未着手（300 の後） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ main直接反映 | PR #356（本番には未公開） |
-| 291 | [291-noah-eye.md](291-noah-eye.md) | 共通の管理者画面 Eye を本物の avoado.si の頁の上で動かす（入口 `/eye`・詳細やほかの頁へ Eye のまま進む・変えた物はブラウザの中だけ。段 2 の保存は作らない）。2026-12-13 23:54 本人指示。運営者の運転タブ ✅ 297f0c57eda | PR #356（本番には未公開） |
+| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8 |
+| 291 | [291-noah-eye.md](291-noah-eye.md) | Eye の共有入口は英語、運営者メニューは /eye?for=avokado、運転は /eye/operations、編集は /eye/preview | ✅ PR #356、4d3c18c3645、分離 d962ed54cf8 |

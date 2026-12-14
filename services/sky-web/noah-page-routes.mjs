@@ -29,13 +29,8 @@ export const NOAH_SHORT_PAGES = [
   ['/pisces', '/noah/help'],
 ];
 
-// Eye（共通の管理者画面）の入口。中身は Noah のホームと同じ頁（docs/services/noah-eye.md）。
-// 星座の短い住所（NOAH_SHORT_PAGES）とは別に置く。印の付け外しは components/eye-gate.tsx がする。
-export const NOAH_EYE_PAGE = ['/eye', '/noah'];
-
 export function noahShortPageDestination(pathname) {
   const path = pathname.replace(/\/$/, '');
-  if (path === NOAH_EYE_PAGE[0]) return NOAH_EYE_PAGE[1];
   return NOAH_SHORT_PAGES.find(([source]) => source === path)?.[1] ?? null;
 }
 

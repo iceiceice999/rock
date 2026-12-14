@@ -1,11 +1,5 @@
-/**
- * Eye（共通の管理者画面）の入口の印。docs/services/noah-eye.md。
- * この file は、Noah のどの頁でも読み込まれる部品（components/eye-gate.tsx）から import する。
- * 小さく保つ: 管理者画面の本体（lib/eye/start.ts 以下）は import しない。DOM・通信・React も使わない。
- */
-
-/** 入口の住所。https://avoado.si/eye。中身は Noah のホームと同じ（next.config.ts と services/sky-web/noah-page-routes.mjs が /noah へ向ける）。 */
-export const EYE_PATH = '/eye';
+/** 編集権限を持たないプレビュー用の表示設定。 */
+export const EYE_PATH = '/eye/preview';
 /** この端末の印の名前（localStorage）。値は EyeState の JSON。 */
 export const EYE_STORAGE_KEY = 'noah.eye.on';
 /** Eye の時に html に付ける印（頁の CSS が、帯の分だけ下げるのに使う）。 */
@@ -17,19 +11,18 @@ export const EYE_AUDIENCES: readonly EyeAudience[] = ['avokado', 'salon', 'guest
 
 export type EyeState = { audience: EyeAudience; since: number };
 
-/** 何をするか。none: 何もしない。off: 印を消して普通のサイトへ。enter: 扉から入る。resume: 扉なしで、帯だけ出す。 */
+/** 何をするか。none: 何もしない。off: 印を消して普通のサイトへ。enter: 扉から入る。 */
 export type EyeDecision =
   | { kind: 'none' }
   | { kind: 'off' }
-  | { kind: 'enter'; audience: EyeAudience }
-  | { kind: 'resume'; audience: EyeAudience };
+  | { kind: 'enter'; audience: EyeAudience };
 
-/** ?for= の値を、見る人に直す。知らない値・無い時は avokado。 */
+/** ?for= の値を、見る人に直す。知らない値・無い時は guest。 */
 export function eyeAudience(value: string | null | undefined): EyeAudience {
-  return EYE_AUDIENCES.find(audience => audience === value) ?? 'avokado';
+  return EYE_AUDIENCES.find(audience => audience === value) ?? 'guest';
 }
 
-/** /eye と /eye/ を同じにする。 */
+/** /eye/preview と /eye/preview/ を同じにする。 */
 export function isEyePath(pathname: string | null | undefined): boolean {
   return (pathname ?? '').replace(/\/+$/, '') === EYE_PATH;
 }
@@ -45,12 +38,12 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
 }
 
 /** 住所と保存した印から、何をするかを決める。通信も DOM も使わない（試験: tests/noah-eye.test.mjs）。 */
-export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
+export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, _stored: EyeState | null): EyeDecision {
   if (isEyePath(pathname)) {
     if (search.get('off') === '1') return { kind: 'off' };
-    return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
+    return { kind: 'enter', audience: eyeAudience(search.get('for')) };
   }
-  return stored ? { kind: 'resume', audience: stored.audience } : { kind: 'none' };
+  return { kind: 'none' };
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

@@ -1,5 +1,7 @@
 # 291 — Eye（共通の管理者画面を、本物の avoado.si の上で。入口は /eye）
 
+2026-12-14 追補（以下の旧仕様より優先） d962ed54cf8。/eye は管理メニュー、/eye/operations は運転、/eye/preview は編集専用。通常のNoahにはEyeGateを置かない。node --experimental-strip-types --test tests/noah-eye.test.mjs tests/eve-revenue-*.test.mjs で30件合格。ローカルで390pxと1280pxのプレビュー利用後に通常画面の分離を確認。運転の実績は本番で別途確認する。
+
 作成: 2026-12-14（Claude）。設計の正本は [docs/services/noah-eye.md](../../docs/services/noah-eye.md)。
 
 本人の指示（2026-12-13 23:54）:「これ本番最新に反映されないわ、あとディティールにも他のpageにも飛べないからそこの問題を解決してほしいんだけど、あと本番ドメインにavoado.si/eyeで本番反映して」。前の指示（21:49〜21:54）:「管理者画面は全て共通のものにして」「avokadoもprincetonもオンさろも」。

@@ -98,6 +98,7 @@ export function normalizedMainPath(path) {
 export function mainPageStatus(pathname) {
   const path = normalizedMainPath(pathname);
   if (!path) return 404;
+  if (['/eye','/eye/preview','/eye/operations'].includes(path)) return 200;
   const handlePath = /^\/u\/([^/]+)$/.exec(path);
   const publicHandle = handlePath && /^[a-z][a-z0-9_]{2,29}$/i.test(handlePath[1].trim());
   if (retiredExact.has(path) || RETIRED_MAIN_PAGE_ROOTS.some(root => below(path, root))) return 410;

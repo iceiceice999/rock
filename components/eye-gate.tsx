@@ -1,10 +1,5 @@
 'use client';
-/**
- * Eye（共通の管理者画面）の門。何も描かない。docs/services/noah-eye.md・作業票 291。
- * 印（localStorage の noah.eye.on）が無く、住所が /eye でもない時は、印を 1 回読むだけで、ほかに何もしない。
- * 管理者画面の本体（lib/eye/start.ts 以下）は、Eye の時だけ import() で読み込む。普通の訪問者には、本体の通信が 1 回も起きない。
- * app/noah/layout.tsx が、殻（components/noah-shell.tsx）の外のすぐ隣に置く。殻は触らない。
- */
+// Mounted only by /eye/preview.
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { clearEyeState, eyeDecision, readEyeState, writeEyeState, type EyeAudience } from '@/lib/eye/flag';
@@ -54,7 +49,7 @@ export default function EyeGate() {
     }).catch(() => { if (starting.current === ticket) starting.current = null; });
   }, [pathname, query]);
 
-  // Noah の頁を離れたら（この部品が外れたら）、管理者画面も外す。印は残すので、戻ると帯が出る。
+  // Noah の頁を離れたら（この部品が外れたら）、管理者画面も外す。
   useEffect(() => () => {
     if (starting.current) starting.current.cancelled = true;
     controller.current?.stop();
