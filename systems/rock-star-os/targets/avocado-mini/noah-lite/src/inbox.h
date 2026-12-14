@@ -99,11 +99,40 @@ static void status() {
     Serial.printf("MII STATE %d %s %s\n",enabled && prefs.current.ssid[0]!=0,run.length()?run.c_str():"-",
                   result.length()?result.c_str():busy?"FETCH":last.length()?last.c_str():"IDLE");
 }
+// Only on explicit USB setup. Never send names in diagnostics or background traffic.
+static void scanHome(bool list) {
+    WiFi.persistent(false);
+    int n=WiFi.mode(WIFI_STA) ? WiFi.scanNetworks(false,false,true,350) : -2;
+    bool match=false;
+    int count=0;
+    if(n<0) Serial.println("MII SCAN_FAILED");
+    else {
+        if(list) Serial.print("MII NAMES");
+        for(int i=0;i<n;i++){
+            String name=WiFi.SSID(i);
+            if(!name.length() || name.length()>32) continue;
+            if(name==prefs.current.ssid) match=true;
+            count++;
+            if(list) {
+                Serial.print(' ');
+                for(size_t j=0;j<name.length();j++) Serial.printf("%02x",(unsigned char)name[j]);
+            }
+        }
+        if(list) Serial.println();
+        else Serial.printf("MII SCAN %d %d\n",count,match);
+    }
+    WiFi.scanDelete();
+    WiFi.disconnect(true,false);
+    nextPoll=millis()+(list?180000:2500);
+}
 static bool receive(char *line) {
     if(strncmp(line,"MII ",4)) return false;
     char *cmd=line+4;
     if(!strcmp(cmd,"STATE")) { status(); return true; }
     if(!enabled || busy) {Serial.println("MII BUSY"); return true;}
+    if(!strcmp(cmd,"SCAN") || !strcmp(cmd,"NAMES")){
+        scanHome(!strcmp(cmd,"NAMES"));return true;
+    }
     if(!strncmp(cmd,"WIFI ",5)){
         char* sep=strchr(cmd+5,' ');
         if(sep){
