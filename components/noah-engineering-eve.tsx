@@ -460,19 +460,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!next) return;
     revisions.current.set(next.id, next.revision);
     current.current = next; setChat(next); setDraft(next.draft); setError(''); setConfirmation(false); pending.current = null;
+    setTesting(undefined);setReviewed(undefined);
     if (history === 'push') noahPushUrl(eveChatHref(window.location.href, next.id));
   }
   // 戻る・進むでURLの会話が変わったら、その会話を開く。返答を待っている間は、終わってから切り替える。
   const openChatId = chat?.id ?? null;
-  useEffect(()=>{setTrialBusy(false);setTesting(undefined);setReviewed(undefined);},[openChatId]);
   useEffect(() => {
     const target = eveChatToOpen(urlChat, openChatId);
-    if (!target || !openChatId || busy) return;
+    if (!target || !openChatId || busy || trialBusy) return;
     let active = true;
     void Promise.resolve().then(() => { if (active) void choose(target, 'none'); });
     return () => { active = false; };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- choose reads the latest refs; only the URL, the open chat and the reply state decide a switch.
-  }, [urlChat, openChatId, busy]);
+  }, [urlChat, openChatId, busy, trialBusy]);
   useEffect(() => {
     if (openChatId && importedDesign.current?.chatId === openChatId) {
       document.getElementById?.('eve-imported-' + importedDesign.current.messageId)?.focus();
@@ -648,7 +648,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       disabled={busy || trialBusy || !!storageError} save={askId => void createPersonalAgent(designId, plan, askId)} />;
     return <>
       {choice === eveManualModel && <p className={styles.note}>{t('手順をこのMacで生成し、設計案と手順をNoahに保存します。相談と完成後の実行はクラウドを使います。')}</p>}
-      <button type="button" className={styles.primary} disabled={busy || trialBusy || !!storageError}
+      <button type="button" className={reviewed===designId ? styles.primary : undefined} disabled={busy || trialBusy || !!storageError}
         onClick={() => void createPersonalAgent(designId, plan)}><span className={styles.srOnly}>{t('この設計で自分用Agentを作る')}</span><span aria-hidden="true">Build · {t('自分用に作成')}</span><ArrowRight size={16} aria-hidden="true"/></button>
     </>;
   }
@@ -749,13 +749,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           <button type="button" disabled={busy} onClick={()=>suggest('「'+message.plan!.name+'」の入力元と必要な接続先を確認し、未接続でも試せる工程を提案してください。')}>{t('必要な接続をEveに相談')}</button>
           </details>
           <BuildModelPicker openTimeline={() => void openTimeline(message.id)} id={message.id} selected={modelForDesign(message.id)} directory={directory} device={device} cloudReady={ready}
-            disabled={busy || !!storageError} onChange={model => { setPendingTools(undefined); setBuildModels(current => ({ ...current, [message.id]: model })); }} />
+            disabled={busy || trialBusy || !!storageError} onChange={model => { setPendingTools(undefined); setBuildModels(current => ({ ...current, [message.id]: model })); }} />
           <small className={styles.note}>{t('実行先')} · {runModels[message.id] ? buildModelNames[runModels[message.id]!] : t('無料クラウド（標準）')}</small>
           {testing===message.id && <EveTrial onPending={setTrialBusy} key={message.id} owner={chat.owner} plan={message.plan} selected={runModels[message.id]}
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)}/>}
           <div className={styles.actions}>
-            <button type="button" aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
+            <button type="button" className={testing!==message.id && reviewed!==message.id ? styles.primary : undefined} aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
             {buildAction(message.id, message.plan)}
           </div>
           {latest?.id===message.id && reactions}

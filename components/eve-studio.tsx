@@ -42,7 +42,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   const [rows,setRows]=useState<Row[]>([]);
   const [pending,setPending]=useState('');
   const active=useRef<AbortController|null>(null);
-  useEffect(()=>()=>active.current?.abort(),[]);
+  useEffect(()=>()=>{if(active.current){active.current.abort();onPending?.(false);}},[onPending]);
   async function run(models:readonly Model[], resume?:Row) {
     if(active.current || disabled || !sample.trim()) return;
     const controller=new AbortController();
@@ -103,7 +103,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
       </select>
     </label>
     <div className={styles.actions}>
-      <button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button>
+      <button type="button" className={rows.length ? undefined : styles.primary} disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button>
       <button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run(eveCloudBuildModels)}>{t('20Bと120Bを比較')}</button>
     </div>
     {pending && <output>{pending} · {t('試運転中…')}</output>}
@@ -187,7 +187,7 @@ export function EveReactions({owner,disabled,onDraft,candidates=[]}:{
       {error && <p role="alert">{error}</p>}
       {!loading&&!targets.length&&!error&&<p>{t('利用者の反応を表示できる掲載版はまだありません。自分用Agentは非公開です。')}</p>}
       {page && <>
-        <strong>{own?t('自分の掲載版'):t('接続候補の反応です。作成中のAgentの評価には含みません。')}</strong>
+        <strong>{own?t('自分の掲載版')+' · '+title:t('接続候補の反応です。作成中のAgentの評価には含みません。')}</strong>
         <p>{t('利用者')} {page.summary.users} · {t('王冠')} {page.summary.crowns} · {t('コメント')} {page.summary.comments}</p>
         <p className={styles.next}>{t(comments.length?'次は、気になる声を選んで再現テストを作りましょう。':page.summary.users?'次は、分かりづらかった点を利用者に聞いてみましょう。':'次は、使い方と入力例を掲載ページで確認しましょう。')}</p>
         {!!topics.length && <div>

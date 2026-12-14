@@ -489,7 +489,6 @@ npm run dev
 <details>
 <summary><b>みんなの計算・端末の LLM</b>　点 25・最新 2026-12-14</summary>
 
-◐ miiの音声で[海辺の集中タイマー](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を作成・修正。MacのNoah workspaceで同じIDの版を保存し、Chromeで動作、本体に静止画を表示。<br>
 ◐ 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。<br>
 │<br>
 ◐ 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。<br>
@@ -542,14 +541,8 @@ npm run dev
 </details>
 
 <details>
-<summary><b>mii・RockstarOS</b>　点 72・最新 2026-12-15</summary>
+<summary><b>mii・RockstarOS</b>　点 72・最新 2026-12-14</summary>
 
-◐ 2026-12-15　**CardputerのWi-Fi直接接続**　ホームでCをRUNにしてPを押すと、本体からみんなの計算の受付を確認。実機で認証待ち（401）まで到達。本番の依頼・提供は未検証。[手順と制限](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。<br>
-◐ 2026-12-15　**Noahとみんなの計算**　CardputerのCとMacをUSBでつなぎ、公開文章の比較を依頼・分担する。[実機の隔離試験と使い方](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。本番参加は未確認。<br>
-● 2026-12-15　**Noah のローカルAgent**　— Cardputerで A 測定、T 集中、C 素数探索を並行実行し、各キーで個別に停止・再開。Macに戻すと測定結果とタイマー・計算の進捗を保存する。<br>
-● 2026-12-15　**Noah 常駐測定**　— Cardputerのホームで A を押して内蔵センサーの集計を開始・停止する。実行中はWi-Fiを止め、再接続したMacのEveで連番JSONを受け取る。<br>
-● 2026-12-15　**mii 本体の集中タイマー**　— ホームで T を押すと25分集中・5分休憩を反復。T で一時停止・再開、Del で終了。外付け振動は未検証。<br>
-● 2026-12-15　**mii 試作機の読み上げ**　— Mac の Eve が標準の男性声で日本語の返答を文ごとに合成し、短い間を入れて Cardputer で再生する。<br>
 ◐ 2026-12-14 03:56　**身分証の書類は、投函口の箱に寄せる**　— 身分証の書類は Dove の設計書 5 章の投函口の箱（Dove の作業票 292）に寄せる。拡張機能が書類を持つ形は作らない。この設計書では作業票を作らない（設計書 10 章）。<br>
 │<br>
 ◐ 2026-12-14 03:56　**mii は押したら 1 つできる。通信の行き先は Eve と Noah だけ**　— 箱を開けて最初の成果まで 3 分。端末の回線の行き先は Eve と Noah の受け口だけ。案（設計書 11 章、作業票 302）。<br>
@@ -710,3 +703,13 @@ npm run dev
 </details>
 
 <!-- spec-timeline:end -->
+
+### mii 本体での操作と検証
+
+◐ miiの音声で[海辺の集中タイマー](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を作成・修正。MacのNoah workspaceで同じIDの版を保存し、Chromeで動作、本体に静止画を表示。<br>
+◐ 2026-12-15　**CardputerのWi-Fi直接接続**　ホームでCをRUNにしてPを押すと、本体からみんなの計算の受付を確認。実機で認証待ち（401）まで到達。本番の依頼・提供は未検証。[手順と制限](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。<br>
+◐ 2026-12-15　**Noahとみんなの計算**　CardputerのCとMacをUSBでつなぎ、公開文章の比較を依頼・分担する。[実機の隔離試験と使い方](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。本番参加は未確認。<br>
+● 2026-12-15　**Noah のローカルAgent**　— Cardputerで A 測定、T 集中、C 素数探索を並行実行し、各キーで個別に停止・再開。Macに戻すと測定結果とタイマー・計算の進捗を保存する。<br>
+● 2026-12-15　**Noah 常駐測定**　— Cardputerのホームで A を押して内蔵センサーの集計を開始・停止する。実行中はWi-Fiを止め、再接続したMacのEveで連番JSONを受け取る。<br>
+● 2026-12-15　**mii 本体の集中タイマー**　— ホームで T を押すと25分集中・5分休憩を反復。T で一時停止・再開、Del で終了。外付け振動は未検証。<br>
+● 2026-12-15　**mii 試作機の読み上げ**　— Mac の Eve が標準の男性声で日本語の返答を文ごとに合成し、短い間を入れて Cardputer で再生する。<br>
