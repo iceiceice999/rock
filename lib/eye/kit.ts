@@ -527,9 +527,12 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       // スマホ: バーが下から出る間は、頁の下に余白を足す（一覧の最後の部分でも、バーの上へ送れる）。
       // 送るのは 2 回押しの間（DOUBLE_PRESS_MS）の後。すぐ 2 回目を押した人は、同じ所を押せる。
       R.setAttribute('data-eye-bar', '');
-      if (p.type !== 'page' && p.type !== 'bar' && getComputedStyle(p.el).position !== 'fixed' && (r.top < 56 || r.top + Math.min(r.height, room) > innerHeight - h - 8)) {
+      // 送る先は、帯と、貼り付いたサイトの頭の帯の下（その上に送ると、部分が頭の帯に隠れる）。
+      const below = () => { const hd = doc.querySelector('header[data-public-navigation]'); const hb = hd && getComputedStyle(hd).position !== 'static' ? hd.getBoundingClientRect().bottom : 0; return Math.max(56, hb + 8); };
+      const top = below();
+      if (p.type !== 'page' && p.type !== 'bar' && p.type !== 'header' && !p.el.closest('header[data-public-navigation]') && getComputedStyle(p.el).position !== 'fixed' && (r.top < top || r.top + Math.min(r.height, room) > innerHeight - h - 8)) {
         const was = p.el;
-        window.setTimeout(() => { if (picked?.el !== was || $('#cmd').hidden) return; const now = was.getBoundingClientRect(); if (now.top < 56 || now.top + Math.min(now.height, room) > innerHeight - h - 8) scrollBy({ top: now.top - 64, behavior: still ? 'auto' : 'smooth' }); }, DOUBLE_PRESS_MS);
+        window.setTimeout(() => { if (picked?.el !== was || $('#cmd').hidden) return; const now = was.getBoundingClientRect(), edge = below(); if (now.top < edge || now.top + Math.min(now.height, room) > innerHeight - h - 8) scrollBy({ top: now.top - edge, behavior: still ? 'auto' : 'smooth' }); }, DOUBLE_PRESS_MS);
       }
     }
     place(); drawTree();

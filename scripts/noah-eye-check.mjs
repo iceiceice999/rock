@@ -363,7 +363,7 @@ async function movePhase(width, height, name, mobile, audience) {
       const pick = (kind) => page.evaluate(kind => {
         const strip = 46, header = document.querySelector('header[data-public-navigation]')?.getBoundingClientRect().bottom ?? 0;
         const out = e => !e.closest('header[data-public-navigation], [class*="_mobileHomeNav_"], #eye-host, nav, button, [data-eye-check="h"]') && e.getBoundingClientRect().height > 0;
-        const list = kind === 'h' ? [...document.querySelectorAll('h1, h2')] : [...document.querySelectorAll('p, li, span, strong, dd, td')].filter(e => e.textContent.trim().length > 1 && !e.querySelector('h1, h2'));
+        const list = kind === 'h' ? [...document.querySelectorAll('h1, h2')] : [...document.querySelectorAll('p, li, span, strong, dd, td, a[href]')].filter(e => e.textContent.trim().length > 1 && !e.querySelector('h1, h2'));
         for (const e of list.filter(out)) {
           e.scrollIntoView({ block: 'center' });
           const range = document.createRange(); range.selectNodeContents(e); const r = [...range.getClientRects()].find(r => r.width > 4 && r.height > 4) ?? e.getBoundingClientRect();
@@ -374,6 +374,8 @@ async function movePhase(width, height, name, mobile, audience) {
         }
         return null;
       }, kind);
+      // 頁の中身（頭の帯の外の見出し）が出るまで待つ。
+      await page.waitForFunction(() => [...document.querySelectorAll('h1, h2')].some(e => !e.closest('header[data-public-navigation], #eye-host') && e.getBoundingClientRect().height > 0), null, { timeout: 15_000 }).catch(() => undefined);
       await page.evaluate(() => document.querySelectorAll('[data-eye-check]').forEach(e => e.removeAttribute('data-eye-check')));
       const tapPoint = async point => { await tap(point.x, point.y); await page.waitForTimeout(700); };
       const headingPoint = await pick('h');
