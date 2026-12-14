@@ -22,7 +22,7 @@ const PACKAGE_KEY_LIMIT = 256;
  */
 export const NOAH_LINK_HANDLE_RESERVED: ReadonlySet<string> = new Set([
   // 設計書 3 章
-  'noah', 'eve', 'avoado', 'avokado', 'admin', 'official', 'support', 'help', 'api', 'www', 'u', 'login', 'settings', 'terms', 'privacy',
+  'noah', 'eve', 'eye', 'avoado', 'avokado', 'admin', 'official', 'support', 'help', 'api', 'www', 'u', 'login', 'settings', 'terms', 'privacy',
   // 運営・公式と紛らわしい名前
   'administrator', 'root', 'system', 'staff', 'team', 'noah_official', 'noah_support', 'avokado_official', 'security', 'safety',
   'logout', 'signin', 'signup', 'register', 'account', 'accounts', 'billing', 'payment', 'payments', 'contact', 'about', 'legal',
