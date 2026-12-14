@@ -600,6 +600,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "other",
+      "title": "Eye の変更一覧はページをまたいで表示。運営者には送信時刻と運営者または編集鍵",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eye の変更一覧はページをまたいで表示。運営者"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-3ad99a"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
       "title": "共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -628,6 +642,20 @@
       "date": "2026-12-14",
       "time": null,
       "area": "other",
+      "title": "Eye のゲストは案内、ホーム、詳細を英語に固定。退出後の通常サイトには保存済み",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Eye のゲストは案内、ホーム、詳細を英語に固定"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-8cf52b"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
       "title": "eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
       "source": {
@@ -637,6 +665,20 @@
       "status": "unchecked",
       "evidence": "",
       "id": "2026-12-14-other-8f04be"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "新規の個別鍵は即時公開を既定にし、公開を取り消した後も履歴を残す。",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。新規の個別鍵は即時公開を既定にし、公開を取り消し"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-ab5393"
     },
     {
       "date": "2026-12-14",
