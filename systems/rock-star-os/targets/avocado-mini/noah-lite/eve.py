@@ -10,6 +10,7 @@ import time
 import uuid
 import sys
 from display import send_image
+from focus import build_focus
 import approvals
 from speech import outcome, speak
 import wave
@@ -38,6 +39,9 @@ def transcribe(pcm):
 
 
 def generate(request, previous, folder):
+    focus = build_focus(request, previous, folder)
+    if focus:
+        return focus
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
                             input=json.dumps(dict(request=request, previous=previous)),
                             text=True, capture_output=True, timeout=155, check=True)
@@ -82,6 +86,8 @@ def session(port, pool, server=None):
                 if pending:
                     result, spoken = task.result()
                     if isinstance(result, Path):
+                        if result.name == "preview.png":
+                            previous = ""
                         send_image(port, result)
                     else:
                         previous = result

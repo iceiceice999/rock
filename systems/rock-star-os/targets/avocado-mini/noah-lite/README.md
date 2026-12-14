@@ -78,3 +78,11 @@ USBを使うEveを止める。Cardputer ADV上のアプリで、センサー仕�
 Wi-Fiがない場合はMacでGitHub CLIに接続した後、`python receive_usb.py --serial <USBシリアル> <実行番号>` で公開試験の受領票と本体の実行番号を照合し、画像をUSB転送できる。これはMacによる中継であり、Wi-Fi単独受信の検証には含めない。表示中はDelで待機画面に戻る。
 
 設定保存後は本体の受信状態を確認する。NO_AP は設定したWi-Fiを検出できない状態。2.4 GHzのアクセスポイントを有効にして名前を確認し、再起動か次の再試行を待つ。[その他のエラーと実機記録](troubleshooting.md)も参照。
+
+## 声で海辺の集中タイマーを作る
+
+MacでEveを起動し、マイコンで「青い海の集中タイマーを作って」と録音して、認識文をEnterで確定する。MacのChromeで初版が開き、本体に仕事IDの先頭8桁・版・設定時間の静止画が出る。Enterで戻り、次の依頼を同じ手順で確定する。「ダークモードを追加して残り時間を円形で表示して」「15分に変更して」に対応。初期値は25分、時間指定は数字で1〜180分。作成し直すと新しいIDになる。
+
+Macのローカル専用。Noahのworkspaceで条件と生成ファイルを照合し、~/Documents/Eve-Cardputer/Noah-Focus/ の仕事ID・版ごとに認識文を含むjob.json、index.html、preview.pngを保存する。再接続後の編集は最後のタイマーが対象。以前のHTMLのハッシュが一致しない場合は中断する。自動で開くのは同梱テンプレートから生成したタイマーだけ。一般のモデル生成HTML、Noah本番や登録Agentの実行、タイマーの本体内実行は対象外。
+
+検証は node --experimental-strip-types tests/focus.mjs と python tests/voice.py。初版と第2版の開始・停止・再開・終了・リセットを390pxと1280pxのChromiumで確認。音声の実機確認は本体で両版のIDと表示を照合する。
