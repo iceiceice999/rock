@@ -4,9 +4,14 @@
  * 小さく保つ: 管理者画面の本体（lib/eye/start.ts 以下）は import しない。DOM・通信・React も使わない。
  */
 
-/** 入口の住所。https://avoado.si/eye がホームの管理者画面、/eye/<普通の住所> がその頁の管理者画面（作業票 304）。
- * 中身は普通の頁と同じ（next.config.ts と services/sky-web/noah-page-routes.mjs の書き換え）。 */
+/** Eye の住所（Noah と別。app/eye）。/eye は招いた人の扉（英語の guest。?for=avokado|salon の時はメニュー）、
+ * /eye/preview はホームの編集、/eye/operations は運転（Eye の帯は出さない）。
+ * 2026-12-14 15:05（作業票 304）: /eye/<普通の住所> がその頁の編集（next.config.ts と services/sky-web/noah-page-routes.mjs の書き換え）。 */
 export const EYE_PATH = '/eye';
+/** ホームの編集。 */
+export const EYE_PREVIEW_PATH = '/eye/preview';
+/** 運転の頁（帯は出さない）。 */
+export const EYE_OPERATIONS_PATH = '/eye/operations';
 /** このタブで選んだ見る人（sessionStorage）。値は EyeState の JSON。タブを閉じると消える。 */
 export const EYE_STORAGE_KEY = 'noah.eye.tab';
 /** 2026-12-14 より前の印（localStorage）。どの Noah の頁でも Eye を出していた。今は読まず、見つけたら消す。 */
@@ -26,35 +31,41 @@ export type EyeDecision =
   | { kind: 'off' }
   | { kind: 'enter'; audience: EyeAudience };
 
-/** ?for= の値を、見る人に直す。知らない値・無い時は avokado。 */
+/** ?for= の値を、見る人に直す。知らない値・無い時は guest（招いた人。英語）。 */
 export function eyeAudience(value: string | null | undefined): EyeAudience {
-  return EYE_AUDIENCES.find(audience => audience === value) ?? 'avokado';
+  return EYE_AUDIENCES.find(audience => audience === value) ?? 'guest';
 }
 
-/** Eye の住所か（/eye・/eye/・/eye/…）。 */
+const trimmed = (pathname: string | null | undefined) => (pathname ?? '').replace(/\/+$/, '') || '/';
+/** Eye の帯が出うる住所か（/eye・/eye/preview・/eye/<普通の住所>）。/eye/operations は違う。 */
 export function isEyePath(pathname: string | null | undefined): boolean {
-  const path = (pathname ?? '').replace(/\/+$/, '');
-  return path === EYE_PATH || path.startsWith(EYE_PATH + '/');
+  const path = trimmed(pathname);
+  return path === EYE_PATH || (path.startsWith(EYE_PATH + '/') && path !== EYE_OPERATIONS_PATH && !path.startsWith(EYE_OPERATIONS_PATH + '/'));
 }
-/** Eye のホーム（/eye そのもの）か。扉は、ここで、そのタブの最初の 1 回だけ。 */
+/** Eye のホーム（/eye・/eye/preview）か。扉は、ここで、そのタブの最初の 1 回だけ。 */
 export function isEyeHome(pathname: string | null | undefined): boolean {
-  return (pathname ?? '').replace(/\/+$/, '') === EYE_PATH;
+  const path = trimmed(pathname);
+  return path === EYE_PATH || path === EYE_PREVIEW_PATH;
 }
-/** Eye の住所から、普通の住所を作る（/eye → /noah、/eye/noah/x → /noah/x）。for・key・off は外す。 */
+/** Eye の住所から、普通の住所を作る（/eye・/eye/preview → /noah、/eye/noah/x → /noah/x）。for・key・off は外す。 */
 export function eyeNormalHref(pathname: string, search: string | URLSearchParams = ''): string {
   const path = pathname.replace(/\/+$/, '');
-  const inner = path === EYE_PATH ? '/noah' : path.startsWith(EYE_PATH + '/') ? path.slice(EYE_PATH.length) : path || '/';
+  const inner = path === EYE_PATH || path === EYE_PREVIEW_PATH ? '/noah' : path.startsWith(EYE_PATH + '/') ? path.slice(EYE_PATH.length) : path || '/';
   const params = new URLSearchParams(search);
   for (const name of ['for', 'key', 'off']) params.delete(name);
   const query = params.toString();
   return inner + (query ? '?' + query : '');
 }
-/** 普通の住所を、Eye の住所にする（/noah → /eye、/noah/x?y → /eye/noah/x?y、短い住所 /aries → /eye/aries）。Eye の住所はそのまま。 */
-export function eyeHref(href: string): string {
+/** 普通の住所を、Eye の住所にする（/noah → /eye/preview、/noah/x?y → /eye/noah/x?y、短い住所 /aries → /eye/aries）。Eye の住所はそのまま。
+ * ホームの編集（/eye/preview）は ?for= が無いと guest になるので、audience を渡すと ?for= を足す。 */
+export function eyeHref(href: string, audience?: EyeAudience): string {
   const at = href.search(/[?#]/), path = at < 0 ? href : href.slice(0, at), rest = at < 0 ? '' : href.slice(at);
   if (isEyePath(path)) return href;
-  if (path === '/noah' || path === '/noah/') return EYE_PATH + rest;
-  return EYE_PATH + path + rest;
+  if (path !== '/noah' && path !== '/noah/') return EYE_PATH + path + rest;
+  const hash = rest.includes('#') ? rest.slice(rest.indexOf('#')) : '', query = new URLSearchParams(rest.split('#')[0]);
+  if (audience && !query.has('for')) query.set('for', audience);
+  const text = query.toString();
+  return EYE_PREVIEW_PATH + (text ? '?' + text : '') + hash;
 }
 
 /** 保存した見る人を読む。壊れた値・読めない端末は、無い物として扱う。 */
@@ -67,11 +78,17 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
   } catch { return null; }
 }
 
-/** 住所だけで決める（保存した物で Eye を出す事はない）。stored は、このタブで選んだ見る人（?for= が無い時に使う）。通信も DOM も使わない。 */
+/** 住所だけで決める（保存した物で Eye を出す事はない）。通信も DOM も使わない。
+ * /eye: ?for=avokado|salon はメニュー（none）、ほかは英語の guest の扉。/eye/preview: ?for= が無ければ guest。
+ * /eye/<普通の住所>: ?for= が無ければ、このタブで前に選んだ見る人（stored）、無ければ guest。 */
 export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
   if (!isEyePath(pathname)) return { kind: 'none' };
+  const path = trimmed(pathname), asked = search.get('for');
+  if (path === EYE_PATH && (asked === 'avokado' || asked === 'salon')) return { kind: 'none' };
   if (search.get('off') === '1') return { kind: 'off' };
-  return { kind: 'enter', audience: search.has('for') ? eyeAudience(search.get('for')) : stored?.audience ?? 'avokado' };
+  if (path === EYE_PATH) return { kind: 'enter', audience: 'guest' };
+  if (path === EYE_PREVIEW_PATH) return { kind: 'enter', audience: eyeAudience(asked) };
+  return { kind: 'enter', audience: asked !== null ? eyeAudience(asked) : stored?.audience ?? 'guest' };
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

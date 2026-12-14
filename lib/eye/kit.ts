@@ -9,7 +9,6 @@
  * - 訪問者にすると、頁は普通のサイトと同じに動く（Eye は押した物を横取りしない）。
  * - 打った文字は、いつも textContent・Text の data で入れる。HTML として入れない。
  */
-import { showOperations } from './operations.ts';
 import { makeKeyholeDoor, type KeyholeDoor } from './door.ts';
 import { EYE_KIT_CSS } from './kit-css.ts';
 import { EYE_PAGE_CSS } from './page-css.ts';
@@ -178,7 +177,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   paint();
   $<HTMLSelectElement>('#pg').onchange = () => {
     const value = $<HTMLSelectElement>('#pg').value;
-    if (!value || eyeHref(value) === location.pathname + location.search) return;
+    if (!value || eyeHref(value, options.audience) === location.pathname + location.search) return;
     if (tour.on) tourEnd();
     close(); closePanel(); options.navigate(value);
   };
@@ -571,7 +570,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const a = start instanceof Element ? start.closest('a[href]') : null;
     if (!(a instanceof HTMLAnchorElement) || a.closest('#eye-host') || (a.target && a.target !== '_self') || a.hasAttribute('download')) return null;
     const url = new URL(a.href, location.href);
-    return url.origin === location.origin && wraps(url.pathname) ? eyeHref(url.pathname + url.search + url.hash) : null;
+    return url.origin === location.origin && wraps(url.pathname) ? url.pathname + url.search + url.hash : null;
   };
   /** リンクの行き先だけを /eye/… に変える。サイトの押した時の動き（詳細の先読みなど）は、そのまま動かす。 */
   const steer = (e: MouseEvent) => { const to = steerTo(e); if (!to) return false; e.preventDefault(); window.setTimeout(() => options.navigate(to), 0); return true; };
@@ -608,7 +607,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     const url = new URL(a.href, location.href);
     if (url.origin !== location.origin || !wraps(url.pathname)) return;
     e.preventDefault();
-    options.navigate(eyeHref(url.pathname + url.search + url.hash));
+    options.navigate(url.pathname + url.search + url.hash);
   });
   /* サイトが自分で頁を丸ごと読み込む時（location.assign など。例: ホームの LLM のタブ）も、同じ頁の /eye/… で開く。
      ブラウザの Navigation API（Chrome・Edge・Safari 26.2 以降）がある時だけ。戻る・進む（traverse）・同じ頁の中の移動・送信は、そのまま。 */
@@ -621,7 +620,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
       const url = new URL(e.destination.url);
       if (url.origin !== location.origin || isEyePath(url.pathname) || !wraps(url.pathname)) return;
       e.preventDefault();
-      location.assign(eyeHref(url.pathname + url.search + url.hash));
+      location.assign(eyeHref(url.pathname + url.search + url.hash, options.audience));
     };
     navigation.addEventListener('navigate', onNavigate);
     cleanups.push(() => navigation.removeEventListener('navigate', onNavigate));
@@ -635,18 +634,15 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   });
 
   /* ── panel: changes, structure, spider ── */
-  let releaseOps:(()=>void)|undefined;
-  const clearOps=()=>{releaseOps?.();releaseOps=undefined;};
-  cleanups.push(clearOps);
   function panel(tab: string) {
-    clearOps();
+    if (tab === 'ops' && dev && A.dev) { window.location.assign('/eye/operations'); return; }
     const p = $('#panel'), same = !p.hidden && p.dataset.tab === tab; p.hidden = same; p.dataset.tab = tab;
     $$('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
     ['chg', 'str', 'spi', 'ops', 'key'].forEach(x => { $('#p-' + x).hidden = x !== tab; });
     $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
-    if (!same) { drawTree(); spider(); if (tab==='ops' && dev && A.dev) releaseOps=showOperations($('#p-ops')); if (tab === 'key') drawKeys(); }
+    if (!same) { drawTree(); spider(); if (tab === 'key') drawKeys(); }
   }
-  const closePanel = () => { clearOps(); $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
+  const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
   $$('[data-tab]').forEach(b => { b.onclick = () => { $('#panel').hidden = true; panel(b.dataset.tab ?? 'chg'); }; });
   function drawTree() {

@@ -54,7 +54,9 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-運営者は既存のavokadoユーザーIDとパスワードで [Eye](https://avoado.si/eye) の「変更」→「運転」にログインし、端末内の許可済みの相談から優先分野を選べます。ここで収益Agentを開始・停止し、計算先と成果を確認できます。
+[avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト用の扉が開きます。扉を押すと「This is Noah.」から案内が始まります。
+
+eSIMで会員登録済みの運営者は [Eye](https://avoado.si/eye?for=avokado) の[収益Agentの運転](https://avoado.si/eye/operations)で再ログインせず、端末内の許可済みの相談から優先分野を選べます。ここで収益Agentを開始・停止し、計算先と成果を確認できます。
 
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。
 
@@ -120,7 +122,7 @@ Noahは、今のWi-FiやSIMのままで使えます。専用のeSIMは、続け�
 
 <a href="https://avocadomini.si/#technology"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/mii-tower-on-dock.webp"><img src="docs/assets/readme/mii-body-motion.webp" alt="円形ドックに載ったmiiの全景から、筐体の内部に寄っていく公式デザイン映像" width="100%"></picture></a>
 
-*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [Eveの音声操作とNoahの確認履歴](docs/mii/design/30-cardputer.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
+*外観と内部構造を描いたコンセプト映像。* [公式サイト](https://avocadomini.si) · [miiの構造](docs/structure/01-mii.md) · [電源を切った間の仕事](docs/mii/design/30-cardputer.md#電源を切った間の仕事と再取得2026-12-14) · [Eveの音声操作とNoahの確認履歴](docs/mii/design/30-cardputer.md) · [R5設計](docs/avocado-mini-r5/README.md) · [くわしい記録](docs/products/mii.md)
 
 <table>
 <tr>
@@ -672,29 +674,29 @@ npm run dev
 </details>
 
 <details>
-<summary><b>そのほか</b>　点 11・最新 2026-12-14</summary>
+<summary><b>そのほか</b>　点 16・最新 2026-12-14</summary>
 
 ◐ 2026-12-14 03:56　**MVP は「つなげる」と「作る」。Noah はここまでの表（案）**　— Noah の機能に線を引き、画面を足し続けない。表は案で、本人の確かめ待ち（設計書 5 章）。<br>
 │<br>
 ◐ 2026-12-14 03:56　**同じ日の 2 つの音声メモは、同じ物を 2 つ作らない形にまとめる**　— 03:52 のメモ（Dove と登録エージェント。PR #363）と、この設計書のメモを 1 つにまとめる。取りに行く Agent は Dove、選び方は見方、通知の好みは任せ方（門が読む本人の好み）。作業票は 297〜303。設計書 2 章の K6・K7（設計した人の判断。本人の確かめ待ち）。<br>
+│<br>
+◌ 2026-12-14　**共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。<br>
+│<br>
+◌ 2026-12-14　**miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。<br>
+│<br>
+◌ 2026-12-14　**eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。<br>
+│<br>
+◌ 2026-12-14　**Macとmiiが停止中もAgentを実行し、再起動後に結果を得る。\[30章\](.**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。<br>
+│<br>
+◌ 2026-12-14　**画面分離後も /eye はメニューを挟まず英語のゲスト用の扉を直接開く。**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。<br>
 │<br>
 ◐ 2026-11-29　**事業の目標は「全ての人一人一人にagentを」**　— Eveで作る人もNoahで選ぶ人も、用事を任せ成果を受け取り次も使える事を目指す。<br>
 │<br>
 ● 2026-11-26　**オフラインでも点のトラのスケボーで遊べる**　— 難易度は中くらい。1/404でアイテム、魔法使いで無敵。<br>
 │<br>
 ◐ 2026-11-20 21:51　**目的：まず教育と身の回りの生活を便利にする**　— 「わかりやすく便利になるものが残っていく」。<br>
-│<br>
-◌ 2026-10-16　**これからは通信事業になる**　— 「通信事業になる」。<br>
-│<br>
-◌ 2026-10-07　**OS以上の最適解をClaudeと考える**　— 今のところOS以外思いつかない。<br>
-│<br>
-◌ 2026-08-31　**特許：アマゾンのワンクリック決済を確認**<br>
-│<br>
-◌ 2026-08-27　**特許：ハブが根幹（bot・決済を繋ぐ）**<br>
-│<br>
-◌ 2026-08-23　**人類がインターネットが出た時の衝撃を目指す**<br>
 
-[この分野の全部の点（11）](docs/timeline/other.md)
+[この分野の全部の点（16）](docs/timeline/other.md)
 
 </details>
 

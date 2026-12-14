@@ -19,6 +19,8 @@ import { EYE_PUBLISH_META, clearEyeDoorSeen, clearEyeState, clearLegacyEyeFlag, 
 type EyeController = { audience: EyeAudience; navigated(path: string): void; stop(): void };
 /** 公開した変更を当てる仕組み（lib/eye/published.ts と同じ形。型だけ）。 */
 type PublishedController = { update(path: string, body: unknown): void; stop(): void };
+/** 動いている門は 1 つだけ（/eye/preview は Noah の殻の門と、頁の門の 2 つを置くので、先に付いた方だけが動く）。 */
+let activeGate: object | null = null;
 
 export default function EyeGate() {
   const pathname = usePathname();
@@ -29,10 +31,13 @@ export default function EyeGate() {
   const starting = useRef<{ audience: EyeAudience; cancelled: boolean } | null>(null);
   const published = useRef<PublishedController | null>(null);
   const routerRef = useRef(router);
+  const me = useRef<object>({});
+  const mine = () => { if (activeGate === null) activeGate = me.current; return activeGate === me.current; };
   useEffect(() => { routerRef.current = router; }, [router]);
   useEffect(() => { clearLegacyEyeFlag(); }, []);
 
   useEffect(() => {
+    if (!mine()) return;
     const decision = eyeDecision(pathname, new URLSearchParams(query), readEyeState());
     const stopAll = () => {
       if (starting.current) starting.current.cancelled = true;
@@ -41,7 +46,8 @@ export default function EyeGate() {
       controller.current = null;
     };
     // Eye の間に、サイトが自分で普通の住所へ移った: 同じ頁の Eye の住所へ戻す（Eye のまま。本体は止めない）。
-    if (decision.kind === 'none' && (controller.current || starting.current) && pathname) { routerRef.current.replace(eyeHref(pathname + (query ? '?' + query : '') + window.location.hash)); return; }
+    const runningAudience = controller.current?.audience ?? starting.current?.audience;
+    if (decision.kind === 'none' && runningAudience && pathname && !isEyePath(pathname) && !pathname.startsWith('/eye')) { routerRef.current.replace(eyeHref(pathname + (query ? '?' + query : '') + window.location.hash, runningAudience)); return; }
     if (decision.kind === 'none') { stopAll(); return; }
     if (decision.kind === 'off') { clearEyeState(); clearEyeDoorSeen(); stopAll(); routerRef.current.replace(eyeNormalHref(pathname ?? '/eye', query)); return; }
     const { audience } = decision;
@@ -79,7 +85,7 @@ export default function EyeGate() {
         audience,
         door,
         path: window.location.pathname,
-        navigate: href => routerRef.current.push(eyeHref(href)),
+        navigate: href => routerRef.current.push(eyeHref(href, audience)),
         exit: () => leave(true),
         openNormal: () => leave(false),
         publish: !!document.querySelector(`meta[name="${EYE_PUBLISH_META}"]`),
@@ -90,7 +96,7 @@ export default function EyeGate() {
 
   // 段 2: Eye でない時に、公開した変更を当てる。印（meta）が無い時は何もしない（通信もしない）。
   useEffect(() => {
-    if (controller.current || starting.current || isEyePath(pathname)) return;
+    if (!mine() || controller.current || starting.current || pathname?.startsWith('/eye')) return;
     if (!document.querySelector(`meta[name="${EYE_PUBLISH_META}"]`)) return;
     const path = pathname ?? '/noah';
     let cancelled = false;
@@ -112,6 +118,7 @@ export default function EyeGate() {
 
   // Noah の頁を離れたら（この部品が外れたら）、管理者画面も外す。
   useEffect(() => () => {
+    if (activeGate === me.current) activeGate = null;
     if (starting.current) starting.current.cancelled = true;
     controller.current?.stop();
     controller.current = null;

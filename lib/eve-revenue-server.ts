@@ -1,11 +1,11 @@
 import { revenuePool } from './eve-revenue-pool';
 import { noahComputePoolConfig } from './noah-compute-pool-server';
 import { env } from 'cloudflare:workers';
-import { requestUser } from './request-auth';
+import { revenueAccount } from './eve-revenue-identity';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { noahProfileStore } from './noah-profile-server';
 import { profileKeys } from './noah-profile-store';
-import { noahAccountCookie, noahIsOperator } from './noah-operator';
+import { noahIsOperator } from './noah-operator';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { standingCloudRuntime } from './noah-standing-server';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
@@ -82,14 +82,10 @@ const json = (body: unknown, status = 200) =>
     },
   });
 export async function revenueRequest(request: Request) {
-  if (!noahAccountCookie(request)) return json({ error: 'account' }, 401);
-  const owner = await requestUser(request, {
-    allowDeviceSession: false,
-    allowEsimCloudIdentity: false,
-  }).catch(() => null);
-  if (!owner) return json({ error: 'account' }, 401);
-  if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
   try {
+    const owner = await revenueAccount(request);
+    if (!owner) return json({ error: 'account' }, 401);
+    if (!(await operator(owner))) return json({ error: 'forbidden' }, 403);
     const deps = await service(),
       row = await deps.read();
     if (row && row.value.owner !== owner)

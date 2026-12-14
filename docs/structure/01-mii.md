@@ -1,6 +1,6 @@
 # 01 mii — 建築に埋め込む RockstarOS 端末の構造（2026-11-02）
 
-[30章　Cardputer ADVとMacの設計](../mii/design/30-cardputer.md)にEveの音声操作、Noahの登録確認、判断履歴と実機試験の範囲を記す。
+[30章　Cardputer ADVとMacの設計](../mii/design/30-cardputer.md)にEveの音声操作、Noahの登録確認、判断履歴、起動後のWi-Fi受信と実機試験の範囲を記す。
 
 **2026-12-12 内部設計の改訂:** [29章](../mii/design/29-internal-architecture.md)に、TowerのセンサーとMCU、固定Hubと可搬Core、共通RockstarOS上のEve・Noah、独立停止を含む実機の受入順を記載。MacとESP32-S3のUSBエコーは108往復を実測。ESP32-S3の内蔵温度入力からEve・Noahの同じJob保存・再開・取消までをMac上で実測。Tower本体のセンサー統合、4台同期、部屋全体の表示は後続の実機試験。
 

@@ -63,3 +63,18 @@ Macで動く eve.py がUSBを共有する。端末は登録先のホスト名と
 確認履歴はMacに自動で蓄積する。`python history.py` で直近80行を表示できる。期限切れとBの却下は別々に記録する。[設計と判定方法](../../../../../docs/mii/design/30-cardputer.md)を参照。
 
 ビープ音の後にEnterを短く押して離し、次の確認音で英字Bを押す。デモは時間切れや想定外の判断で止まる。履歴のKEY_ENTERとKEY_Bはデモでの押下検出。最終判断はALLOWまたはDENYと、同じIDのHOST_ALLOWまたはHOST_BLOCKで確認する。
+
+## 起動後に公開試験の成果を受け取る
+
+USBを使うEveを止める。Cardputer ADV上のアプリで、センサー仕事用の専用領域とは別に0x41e000 から8 KiBの mii_cloud を使う。設定は暗号化されないため試験用の2.4 GHz回線を推奨する。Wi-Fi名は設定中のターミナルにだけ表示する。認証情報をGitや診断ログに残さない。
+
+1. このディレクトリで `python inbox.py --serial <USBシリアル> wifi` を実行し、手元の端末でSSIDを入力し、パスワードは非表示で入力。MII CONFIGUREDを確認。候補から選ぶ場合は wifi を choose に変更する。USBで明示的に検索した時だけ本体から周囲のWi-Fi名を取得し、一時画面で選択する。保存後は state で受信結果を確認する。
+2. `gh workflow run mii-offline.yml --ref main` で公開サンプル1件を開始し、返された実行番号を `python inbox.py --serial <USBシリアル> run <実行番号>` で設定する。MII STATE 1 と番号を確認。実行番号が出なければActionsで確認し、重複起動しない。
+3. USBを抜き本体をOFFにする。実行終了後に本体をONにし、在庫と仕事UUID先頭8桁を照合。`state` で同じ番号と応答を確認できる。Wi-Fi再設定も同じ番号を維持する。`clear` でWi-Fiと試験結果の設定を削除する。過去の結果はGitHubの保持期間を過ぎると再取得できない。
+4. 認可済みの非公開環境のみ、ルートで `node scripts/mii-offline-trial.mjs --share-public-sample <UUIDv4>` がMII_ESIM_TOKENを使って固定の公開CSVを本番に1件送る。計算枠を使う。秘密はコマンド行や端末へ入れない。出力は作業場所のmii-result.json。非公開モードでは公開受領票を自動作成しない。
+
+旧版から移す場合はパーティション表の更新を伴う。実機ID・退避・既存7項目と新規範囲の全バイトが未使用であることを確認した基板に限る。既に設定がある場合は mii_cloud を再初期化しない。2区画を交互に使い、書き込み後にマッピング経由で照合する。古い設定を残したくない場合は再設定の前に clear を使う。
+
+Wi-Fiがない場合はMacでGitHub CLIに接続した後、`python receive_usb.py --serial <USBシリアル> <実行番号>` で公開試験の受領票と本体の実行番号を照合し、画像をUSB転送できる。これはMacによる中継であり、Wi-Fi単独受信の検証には含めない。表示中はDelで待機画面に戻る。
+
+設定保存後は本体の受信状態を確認する。NO_AP は設定したWi-Fiを検出できない状態。2.4 GHzのアクセスポイントを有効にして名前を確認し、再起動か次の再試行を待つ。[その他のエラーと実機記録](troubleshooting.md)も参照。

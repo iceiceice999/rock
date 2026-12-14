@@ -29,12 +29,9 @@ export const NOAH_SHORT_PAGES = [
   ['/pisces', '/noah/help'],
 ];
 
-// Eye（共通の管理者画面）の入口。中身は Noah のホームと同じ頁（docs/services/noah-eye.md）。
-// 星座の短い住所（NOAH_SHORT_PAGES）とは別に置く。印の付け外しは components/eye-gate.tsx がする。
-export const NOAH_EYE_PAGE = ['/eye', '/noah'];
-// 2026-12-14（作業票 304）: Eye は自分の住所の中だけ。/eye/<普通の住所> が、その頁の管理者画面（例 /eye/noah/ready/agent?id=…）。
-// 普通の住所（/noah・/noah/…・星座の短い住所）には、何が保存されていても Eye は出ない。
-// 書き換えは、Noah の頁（/noah と /noah/…）と星座の短い住所だけ。ほかの住所は /eye/ の下に作らない（404 のまま）。
+// Eye（共通の管理者画面）は Noah と別の住所（app/eye）。/eye は扉とメニュー、/eye/preview はホームの編集、/eye/operations は運転。
+// 2026-12-14 15:05（作業票 304）: /eye/<普通の住所> が、その頁の管理者画面（例 /eye/noah/ready/agent?id=…）。中身は普通の頁で、住所だけ /eye のまま。
+// 書き換えは Noah の頁（/noah/…）と星座の短い住所だけ。ほかの /eye/… は作らない。普通の住所には、何が保存されていても Eye は出ない。
 export const NOAH_EYE_INNER_PAGES = [
   ...NOAH_SHORT_PAGES.map(([source, destination]) => ['/eye' + source, destination]),
   ['/eye/noah', '/noah'],
@@ -43,9 +40,8 @@ export const NOAH_EYE_INNER_PAGES = [
 
 export function noahShortPageDestination(pathname) {
   const path = pathname.replace(/\/$/, '');
-  if (path === NOAH_EYE_PAGE[0]) return NOAH_EYE_PAGE[1];
-  if (path.startsWith(NOAH_EYE_PAGE[0] + '/')) {
-    const inner = path.slice(NOAH_EYE_PAGE[0].length);
+  if (path.startsWith('/eye/')) {
+    const inner = path.slice('/eye'.length);
     if (inner === '/noah' || inner.startsWith('/noah/')) return inner;
     return NOAH_SHORT_PAGES.find(([source]) => source === inner)?.[1] ?? null;
   }

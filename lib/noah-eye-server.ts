@@ -3,9 +3,9 @@
  * 開いているのは、NOAH_EYE_PUBLISH === 'on' で、D1 がある時だけ。それ以外は closedNoahEye（D1 に触らない）。例外を外に出さない。
  */
 import { env } from 'cloudflare:workers';
-import { requestUser } from './request-auth';
+import { revenueAccount } from './eve-revenue-identity';
 import { noahProfileStore } from './noah-profile-server';
-import { noahAccountCookie, noahIsOperator, type NoahOperatorConfig } from './noah-operator';
+import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { closedNoahEye, createNoahEyeService } from './noah-eye-api';
 import { createNoahEyeStore } from './noah-eye-store';
 
@@ -24,9 +24,8 @@ export function noahEyeService() {
       open: true,
       store: createNoahEyeStore({ db: config.DB }),
       owner: async request => {
-        // 運営者の画面（「運転」）と同じ確かめ方。cookie が無い人は、本人を確かめに行かない。
-        if (!noahAccountCookie(request)) return null;
-        const owner = await requestUser(request, { allowDeviceSession: false, allowEsimCloudIdentity: false }).catch(() => null);
+        // 運営者の画面（「運転」・/eye/operations）と同じ確かめ方（Noah と同じ本人。もう一度のログインは求めない）。
+        const owner = await revenueAccount(request).catch(() => null);
         if (!owner || !(await noahIsOperator(owner, config).catch(() => false))) return null;
         let name: string | null = null;
         try { name = (await noahProfileStore().load(owner)).profile.fields.displayName?.trim() || null; } catch { name = null; }

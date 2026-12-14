@@ -55,6 +55,14 @@ static void paint() {
             if (strlen(site) > 20) label(9, 50, site+20);
             label(9, 72, message, 0xb140);
             bottom = "Enter 許可   B 却下";
+        } else if (mode == HOME && inbox::run.length()) {
+            if(inbox::result.length()){
+                label(9,38,("Noah  在庫合計 "+inbox::result.substring(42)+"個").c_str(),green);
+                label(9,66,("Job  "+inbox::result.substring(5,13)).c_str());
+            } else {
+                label(9,38,("Run "+inbox::run).c_str());
+                label(9,66,inbox::busy?"Wi-Fi  取得中":inbox::last.length()?inbox::last.c_str():"成果待ち");
+            }
         } else if (mode == HOME) {
             char info[48];
             snprintf(info, sizeof(info), "%s    %d / 8", healthy ? names[job.phase] : "ERROR", job.count);

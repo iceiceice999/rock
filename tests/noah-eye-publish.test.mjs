@@ -306,22 +306,29 @@ void test('住所だけで決める（2026-12-14 15:05）: 普通の住所では
   for (const path of ['/', '/noah', '/noah/ready/agent', '/aries', '/noah/help']) assert.deepEqual(eyeDecision(path, new URLSearchParams(), stored), { kind: 'none' }, path);
   assert.deepEqual(eyeDecision('/eye/noah/ready/agent', new URLSearchParams('id=x'), stored), { kind: 'enter', audience: 'guest' });
   assert.deepEqual(eyeDecision('/eye/noah/help', new URLSearchParams('for=salon&key=k'), null), { kind: 'enter', audience: 'salon' });
+  assert.deepEqual(eyeDecision('/eye', new URLSearchParams('for=guest&key=k'), stored), { kind: 'enter', audience: 'guest' });
   assert.equal(isEyePath('/eyeball'), false);
   assert.equal(isEyeHome('/eye/'), true);
   assert.equal(isEyeHome('/eye/noah'), false);
-  assert.equal(eyeHref('/noah'), '/eye');
-  assert.equal(eyeHref('/noah?tab=x#t'), '/eye?tab=x#t');
+  assert.equal(isEyeHome('/eye/preview'), true);
+  assert.equal(isEyePath('/eye/operations'), false);
+  // ホームの編集は /eye/preview（main の画面分離）。見る人を渡すと ?for= を足す（無いと guest になるため）。
+  assert.equal(eyeHref('/noah'), '/eye/preview');
+  assert.equal(eyeHref('/noah?tab=x#t', 'salon'), '/eye/preview?tab=x&for=salon#t');
+  assert.equal(eyeHref('/noah/help', 'salon'), '/eye/noah/help');
   assert.equal(eyeHref('/noah/ready/agent?id=a%3Ab'), '/eye/noah/ready/agent?id=a%3Ab');
   assert.equal(eyeHref('/aries'), '/eye/aries');
   assert.equal(eyeHref('/eye/noah/help'), '/eye/noah/help');
   assert.equal(eyeNormalHref('/eye', 'for=guest&tab=x'), '/noah?tab=x');
+  assert.equal(eyeNormalHref('/eye/preview', 'for=avokado'), '/noah');
   assert.equal(eyeNormalHref('/eye/noah/ready/agent', '?id=1&key=k'), '/noah/ready/agent?id=1');
   assert.equal(eyeNormalHref('/noah/help', ''), '/noah/help');
   // 書き換えの行き先: Noah の頁と短い住所だけ。ほかの住所は /eye の下に作らない。
   assert.equal(noahShortPageDestination('/eye/noah/ready/agent'), '/noah/ready/agent');
   assert.equal(noahShortPageDestination('/eye/aries'), '/noah/profile');
   assert.equal(noahShortPageDestination('/eye/os/eve'), null);
-  assert.equal(noahShortPageDestination('/eye'), '/noah');
+  assert.equal(noahShortPageDestination('/eye'), null);
+  assert.equal(noahShortPageDestination('/eye/preview'), null);
   const store = new FakeStorage();
   store.setItem(EYE_LEGACY_STORAGE_KEY, '{"audience":"avokado","since":1}');
   store.setItem('noah.eye.ops', '{"v":1,"ops":[]}');

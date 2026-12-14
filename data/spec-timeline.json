@@ -597,6 +597,76 @@
       "id": "2026-12-14-ops-26def8"
     },
     {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。共有用の /eye は保存済みの表示にかかわらず"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-47d8f0"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人許可。miiの既存7区画を保ち、空きの8 KiBにWi"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-58e42b"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。eSIMの利用開始時に会員登録も済ませる。Eye"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-8f04be"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "Macとmiiが停止中もAgentを実行し、再起動後に結果を得る。[30章](.",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。Macとmiiが停止中もAgentを実行し、再起"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-af412b"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "other",
+      "title": "画面分離後も /eye はメニューを挟まず英語のゲスト用の扉を直接開く。",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人指示。画面分離後も /eye はメニューを挟まず英語の"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-14-other-d11831"
+    },
+    {
       "date": "2026-12-13",
       "time": "23:54",
       "area": "ops",

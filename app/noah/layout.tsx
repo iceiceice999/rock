@@ -33,6 +33,6 @@ async function NoahEraRoot({ splitOpen, children }: { splitOpen: boolean; childr
 }
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
 // 続けて任せる Agent を開いている間だけ進める部品（作業票 290）は、殻の外のすぐ隣に置く。殻は scripts/web-security-evidence.mjs の測定の入力なので、触らない。
-// Eye（共通の管理者画面。作業票 291）の門も、同じく殻の外のすぐ隣。何も描かない。印が無い時は、印を 1 回読むだけ。
-// 段 2（作業票 304）の設定 NOAH_EYE_PUBLISH が開いている時だけ、印 <meta name="noah-eye-publish"> を置く。門はこの印を見て、公開中の変更を 1 回だけ読む。閉じている時は何も足さない。
+// Eye の門（作業票 304）も殻の外のすぐ隣。住所だけで決め、普通の住所（/noah・/noah/…・短い住所）では、何が保存されていても Eye を出さない。
+// Eye が動くのは /eye/<普通の住所>（書き換えでこの殻の中に来る）だけ。設定 NOAH_EYE_PUBLISH が開いている時だけ、印 <meta name="noah-eye-publish"> を置き、門が公開中の変更を 1 回読む（Eye の本体は読まない）。
 export default function Layout({children}:{children:React.ReactNode}) {return <><style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate />{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}</NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}

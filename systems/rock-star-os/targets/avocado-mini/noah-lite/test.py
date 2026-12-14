@@ -65,6 +65,8 @@ def test(tmp, restart):
     subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Itests", "tests/storage.cpp", "-lz", "-o", binary], check=True)
     subprocess.run([binary], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Itests", "tests/inbox.cpp", "-lz", "-o", binary], check=True)
+    subprocess.run([binary], check=True)
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "test.cpp", "-o", binary], check=True)
     server = subprocess.Popen(["node", "--experimental-strip-types", "--input-type=module", "-e", SERVER],
                               cwd=ROOT, stdout=subprocess.PIPE)

@@ -43,7 +43,7 @@ const originalText = (el: Element) => el.getAttribute(EYE_ORIGINAL_ATTRIBUTE) ??
 /** 住所を、操作の頁に直す。/eye と短い住所（/gemini など）は、行き先の頁。 */
 export function eyePageOf(pathname: string): string {
   const path = (pathname || '/').split('?')[0].replace(/\/+$/, '') || '/';
-  if (path === '/eye') return '/noah';
+  if (path === '/eye' || path === '/eye/preview') return '/noah';
   return (noahShortPageDestination(path)?.split('?')[0] ?? path) || '/';
 }
 

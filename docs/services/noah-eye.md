@@ -1,5 +1,11 @@
 # Noah — Eye（共通の管理者画面。avoado.si/eye）
 
+## 2026-12-14 画面分離（以下の旧仕様より優先）
+
+/eye は英語のゲスト用の扉を直接表示し、/eye/preview と同じブラウザ内の編集を使う。管理メニューは /eye?for=avokado、収益Agentは /eye/operations。Noahのホーム・詳細・短縮URLは保存済みの印があっても編集UIを起動しない。運転APIは共通認証と運営者権限を照合する。
+
+2026-12-14 15:05 の本人指示（作業票 304）で足した事: 詳細やほかの頁も、Eye の住所の中で編集できる。`/eye/<普通の住所>`（例 `/eye/noah/ready/agent?id=…`）がその頁の編集で、Eye の中で進んだ先は `/eye/…` のまま。普通の住所（ホーム・詳細・短縮URL）は、今までどおり編集UIを起動しない。
+
 2026-12-14 作成（作業票 291）。この文書は、ブランチ `claude/noah-admin-view-20261213` の下書き `docs/services/noah-admin-view.md`（PR #330。main には入っていない）に代わる。下書きの「3 つの段」と「操作の型」は、そのまま引き継ぐ。段 1（ブラウザの中だけ）は作った。**段 2（本番へ出す）は、2026-12-14 に一部を作った（作業票 304・5 章）: 運営者と、運営者が渡した鍵を持つ人が公開できる。設定 `NOAH_EYE_PUBLISH` は閉じたまま。** ほかの人の変更を運営者が承認する仕組みは、鍵の「承認のあと公開」だけを作った。誰でも出せる仕組みは作らない。
 
 本人の言葉（2026-12-13）:
@@ -17,7 +23,7 @@
 - Goal（Eve が作る）: 目的＝Noah のどの頁でも、見えているままの状態で、押した所を変えて試す。変えた物を作業票にして、Codex や Opus に渡す / 入力＝押した部品と、選んだ操作か、言葉の頼み / 期待成果＝操作の並び（2 章）と、その人の画面への反映 / 予算上限＝0 円（言葉の頼みは、この端末の中の決まった読み方だけで読む。LLM を呼ばない）/ 要る権限＝無し（この端末の localStorage だけ）。
 - Eve がつなぐもの: 新規: 門 `components/eye-gate.tsx`（`app/noah/layout.tsx` が殻の外のすぐ隣に置く）、本体 `lib/eye/`（帯・押した所のバー・右の欄・扉・当てる仕組み・部品の表）、入口 `/eye`（`next.config.ts` の書き換えと `services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_PAGE`）。今ある物: Noah の頁そのもの、表紙を描く仕組み `lib/noah-card-video-paint.ts`。
 - AMC の工程:
-  1. 入口（担当: 固定処理 `lib/eye/flag.ts`）— 合格条件（2026-12-14 15:05 に変えた）: 住所だけで決める。`/eye` がホームの Eye、`/eye/<普通の住所>`（例 `/eye/noah/ready/agent?id=…`・`/eye/noah/help`・`/eye/taurus`）がその頁の Eye。普通の住所（`/`・`/noah`・`/noah/…`・星座の短い住所）では、何が保存されていても Eye を出さない。前の版の印（localStorage `noah.eye.on`）は、見つけたら消す（変えた物 `noah.eye.ops` は残す）。扉は `/eye` そのものの、そのタブの最初の 1 回だけ。`?for=avokado|salon|guest`（無い時はそのタブで前に選んだ物、無ければ avokado。sessionStorage `noah.eye.tab`）と `?key=` は、どの `/eye/…` でも効く。`?off=1` と帯の「出る」は、今の頁の普通の住所へ。書き換えは `next.config.ts` と `services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_INNER_PAGES`（Noah の頁と短い住所だけ。ほかの `/eye/…` は 404）。
+  1. 入口（担当: 固定処理 `lib/eye/flag.ts`）— 合格条件（2026-12-14 15:05 に変えた。上の「画面分離」と合わせる）: 住所だけで決める。`/eye` は英語の guest の扉（`?for=avokado|salon` はメニュー）、`/eye/preview` はホームの編集（`?for=` が無ければ guest）、`/eye/operations` は運転（帯は出さない）。`/eye/<普通の住所>`（例 `/eye/noah/ready/agent?id=…`・`/eye/noah/help`・`/eye/taurus`）がその頁の編集で、`?for=` が無ければそのタブで前に選んだ見る人（sessionStorage `noah.eye.tab`）。普通の住所（`/`・`/noah`・`/noah/…`・星座の短い住所）では、何が保存されていても Eye を出さない。前の版の印（localStorage `noah.eye.on`）は、見つけたら消す（変えた物 `noah.eye.ops` は残す）。扉は `/eye` と `/eye/preview` の、そのタブの最初の 1 回だけ。`?key=` は、どの Eye の住所でも効く。`?off=1` と帯の「出る」は、今の頁の普通の住所へ。書き換えは `next.config.ts` と `services/sky-web/noah-page-routes.mjs` の `NOAH_EYE_INNER_PAGES`（Noah の頁と短い住所だけ）。
   2. 部品を選ぶ（担当: 画面 `lib/eye/noah-parts.ts`）— 合格条件: ホーム・Agent の詳細・頭の帯は表の部品。それ以外の頁でも、見出し・リンク・ボタン・画像・まとまり・節を選べる。部品の名前・種類・元のファイル名（推定は `≈`）がバーに出る。
   3. 操作を当てる（担当: 固定処理 `lib/eye/ops.ts`）— 合格条件: 操作は 2 章の型だけ。React が描き直しても、次のカードを読み込んでも、頁を移っても、読み込み直しても、当て直す。取り消すと元に戻る。
   4. 言葉の頼みを操作に直す（担当: 固定処理 `lib/eye/ask.ts`）— 合格条件: 英語はいつも、日本語は日本語の見る人の時に読む。読めない頼みは request として残し、何も変えない。
@@ -25,7 +31,7 @@
   6. 見張る（担当: Spider。読むだけ）— 合格条件: カード・表紙・画像・リンク・見出しの数を出す。書き込み 0。
 - Jev の合格条件（数と真偽。`tests/noah-eye.test.mjs` と `scripts/noah-eye-check.mjs`）:
   - Eye でない時: 本体（`lib/eye/` の `flag.ts` 以外）の通信 0、`#eye-host` 0、`data-eye*` の印 0。門は何も描かない（HTML の差 0。Suspense の印も足さない）。
-  - （2026-12-14 15:05）localStorage に前の印 `noah.eye.on` と sessionStorage に見る人がある端末で、`/noah` と `/noah/help` を開いても `#eye-host` 0・本体の通信 0（真）。前の印は消え、`noah.eye.ops` は残る（真）。同じタブで Eye を使った後に `/noah` を開いても Eye 0（真）。`/eye/noah/help` で、扉なしで帯が出る（真）。ホーム・Agent の詳細・5 つのほかの頁（`/eye/noah/help`・`/eye/noah/learn`・`/eye/noah/saved`・`/eye/noah/devices`・`/eye/noah/activity`）で帯が出る（各頁で真）。Eye の中で「このページを開く」・2 回目の押し・訪問者のリンクで進んだ先の住所が `/eye/` で始まる（真）。メールの住所 `https://avoado.si/eye?for=guest` は今までどおり扉から入る（真）。
+  - （2026-12-14 15:05）localStorage に前の印 `noah.eye.on` と sessionStorage に見る人がある端末で、`/noah` と `/noah/help` を開いても `#eye-host` 0・本体の通信 0（真）。前の印は消え、`noah.eye.ops` は残る（真）。同じタブで Eye を使った後に `/noah` を開いても Eye 0（真）。`/eye/noah/help` で、扉なしで帯が出る（真）。ホーム（`/eye/preview`）・Agent の詳細・5 つのほかの頁（`/eye/noah/help`・`/eye/noah/learn`・`/eye/noah/saved`・`/eye/noah/devices`・`/eye/noah/activity`）で帯が出る（各頁で真）。Eye の中で「このページを開く」・2 回目の押し・訪問者のリンクで進んだ先の住所が `/eye/` で始まる（真）。メールの住所 `https://avoado.si/eye?for=guest` と `/eye` は、今までどおり英語の guest の扉から入る（真）。
   - `/eye` を開くと扉 → 最初の案内 → 帯のあるホーム（真）。カードを押すとバーが出て、種類は「カード」（真）。
   - 名前を変えると、カードの名前と表紙の字が変わる。下へ送って次のカードを読み込んでも（真）、`/noah` を開き直しても（真）残る。取り消すと元の名前（真）。
   - 「このページを開く」で Agent の詳細（`/noah/ready/agent`・`/noah/discover/agent`・`/noah/agents/…`）に着き、帯がある（真）。詳細の題名を押すと、種類「題名」のバー（真）。戻ると帯と名前がある（真）。
