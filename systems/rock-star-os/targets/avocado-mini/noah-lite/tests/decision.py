@@ -89,3 +89,7 @@ with left, right:
         events = []
         assert approvals.ask(SplitDevice(answer), left, "demo.example", "氏名", events.append) == (answer == b"ALLOW")
         assert events == ["SENT", "READY", "USB_ACTIVE", key, answer.decode()]
+
+assert outcome("answer", "挨拶して", "こんにちは。") == "こんにちは。"
+assert outcome("code", "作って", "").count("。") == 2
+assert "秘密" not in outcome("answer", "挨拶して", "秘密の暗証番号")

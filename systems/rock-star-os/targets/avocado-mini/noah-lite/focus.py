@@ -36,4 +36,4 @@ def build_focus(request, previous, folder):
     label(263, job['id'][:8]+'   /   v'+str(job['revision'])+'   /   ENTER: BACK', 21)
     card = path.with_name('preview.png')
     im.save(card)
-    return card, 'ノアに集中タイマーの初版を保存したよ。' if job['revision']==1 else 'ノアにタイマーの変更を保存したよ。'
+    return card, '集中タイマーができました。初版はノアに保存してあります。' if job['revision']==1 else 'タイマーを更新しました。変更はノアに保存してあります。'
