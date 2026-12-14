@@ -8,6 +8,7 @@
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+✅ mii・Noah常駐測定と自動受領（ebdf3b080d8、9658b016fde）。pio run、test.py、tests/voice.py、tests/receipt.py 合格。実機でUSB給電を保ち、Wi-Fi OFF・USB通信30秒停止を2回。各28件を通信停止中に測定し、再接続で連番JSONを受領。電池での長期稼働は未検証。
 ✅ mii・本体集中タイマー（8c4bae785b3）。pio run、test.py、tests/local_device.py 合格。実機5.01秒、音受付あり、Noah・クラウド保存区画一致。電池運転、25分実時間、外付け振動未検証。
 ✅ mii・Eveの標準を男性声③に変更（40b56018b30）。install_voice.py で重み照合、tests/voice.py と tests/decision.py、実機 VOICE DONE 53637。
 ✅ mii・Eveの日本語音声の間と抑揚を調整（2a86024237a）。tests/voice.py、tests/decision.py、tests/focus.mjs 合格。実機 VOICE DONE 52900、聞き取り評価は未実施。
