@@ -3,12 +3,13 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- ✅ Noahの公開リンク別SNSカード（2026-12-16、main 直接反映）。
+- ✅ Noahの公開リンク別SNSカード（2026-12-16、81a22d2885e）。関連38件・型検査・画像取得が合格。npm run verify のローカル通信タイムアウトは対象を直列再実行し合格。
 
 11月26日17:06の公開は第244版（main `13f2c6dd97`、[PR #81](https://github.com/iceiceice999/rock/pull/81)）。旧タスクの一括照合は2026-11-23 に main `16a9eae6dac5a40ab0f1bfacc4ecad2de9e34617` と GitHub PR/CI を照合した。現在の開発項目と残件は [project.md](../../project.md)。✅ は記載した範囲の確認済みを表し、タスク全体・全Agent・一般公開の合格を意味しない。空欄は未照合であり、未着手と断定しない。
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+◐ mii・Eveの手振り起動とタイマー音声照合（68e7f0bde2c）。pio run、tests/word.cpp、tests/motion.cpp、tests/direct_math.py、test.py合格。初版で声の登録と電波による起動2回、音声一致0回。単発雑音と再接続を修正し実機アプリ更新・保存領域照合済み。修正版はtests/hand_device.pyで本人の発声による停止・再開の確認待ち。
 ✅ mii・NoahのWi-Fi CSI動作検知（15ff406f7f4）。pio run、tests/motion.cpp、test.py、tests/direct_math.py 合格。実機アプリ更新と保存領域照合済み。USBでCSI STATEを連続観測し、READY後15.5秒は326フレーム・通知0回。歩行試験で40.17秒と45.32秒に検知し、本人が表示・音を確認。停止後はWi-Fi OFF。
 ✅ mii・NoahのWi-Fi直接接続（049aaf1e18e）。pio run、test.py、tests/direct_math.py（16件・隔離API双方向）、tests/direct_device.py、tests/shared.mjs、receipt・voice・decision合格。実機はUSB開始後に自宅Wi-FiでTLS接続、HTTP 401。観測75秒でA +75、T +75、C +2400。本番依頼と提供は認証待ち。
 ✅ mii・Noah共有計算のUSB連携と隔離実機試験（a9a3768b9ef）。pio run、test.py、node tests/shared.mjs、shared.py trial 合格。外部192文147組、提供48文の参加試験と6文の依頼が一致。USB再試行2回、A +3、T +3、C +96。実在の参加者との本番検収は認証待ち。

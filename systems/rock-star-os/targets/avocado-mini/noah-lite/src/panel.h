@@ -7,7 +7,7 @@
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND };
 static LocalFocus &local=storage.team.live.timer;
 static bool wasC;
 static bool localTone;
@@ -116,6 +116,10 @@ static void paint() {
             label(10, 68, !healthy ? "保存・センサー異常" :
                   job.phase == DONE ? "測定完了・保存済み" :
                   job.phase == WAITING ? "測定待機中" : "動作中");
+        } else if (mode == HAND) {
+            label(10,37,message,green);
+            if(mic.isRecording()) label(10,65,"「タイマー」と発声",orange);
+            bottom="W 中止    端末内のみ";
         } else if (mode == RECORD) {
             label(10, 36, "録音中   MIC", 0xc180);
             bottom = "Enter 終了   Del 取消";
@@ -208,6 +212,7 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
+    } else if (mode==HAND) { Serial.println("EVE BUSY");
     } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
         local.start(millis(),true);
         dirty=true;

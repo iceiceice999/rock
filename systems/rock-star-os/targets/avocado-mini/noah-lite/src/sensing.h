@@ -93,7 +93,7 @@ static void tick() {
     }
     held=m;
     if(!active()) { if(direct::active) label[0]=0; return; }
-    if(panel::mode!=panel::HOME || !healthy) { stop(); return; }
+    if((panel::mode!=panel::HOME && panel::mode!=panel::HAND) || !healthy) { stop(); return; }
     uint32_t now=millis();
     if(phase==JOIN) {
         if(WiFi.status()==WL_CONNECTED) listen();
@@ -110,7 +110,7 @@ static void tick() {
     window=now;
     if(detector.count>=2) good=now;
     if(now-good>4000 || (phase==CAL && now-since>20000)) { stop("NO CSI"); return; }
-    if(detector.finish(now)) {
+    if(detector.finish(now) && !waveEnabled()) {
         if(!panel::localTone && !panel::hold.down && panel::speaker.begin()) {
             panel::speaker.setVolume(84);
             panel::localTone=true;
