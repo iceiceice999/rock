@@ -128,6 +128,7 @@ static void paint() {
             label(10, 44, mode == DECODE ? "音声を認識中" : mode == BUILD ? "Eve が処理中" : mode == TRANSFER ? "画像を受信中" : message);
             bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : "Mac で処理中";
         }
+        if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         label(9, 111, bottom);
         dirty = false;
         previous = state;
