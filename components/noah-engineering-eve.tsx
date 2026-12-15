@@ -2,7 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square, Sparkles } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
@@ -268,7 +268,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const importedDesign = useRef<{ chatId: string; messageId: string } | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const revisions = useRef(new Map<string, number>());
-  const pending = useRef<{ id: string; messages: ReturnType<typeof eveChatContext> } | null>(null);
+  const pending = useRef<{ id: string; assist?: boolean; messages: ReturnType<typeof eveChatContext> } | null>(null);
   const mounted = useRef(true);
   function applyChoice(chatId: string, design: string | undefined, choice: Choice) {
     if (current.current?.id !== chatId) return;
@@ -426,7 +426,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draft.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draft.trim().slice(0, 40), draft: '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
-        pending.current = { id: crypto.randomUUID(), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
+        pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
         setDraft('');
       }
       if (!pending.current) return;
@@ -692,6 +692,31 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <a href="/noah/contests">{t('コンテストを見る')}</a>
   </details>;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
+  const coachingDisabled = !ready || busy || trialBusy || confirmation || !!storageError || voiceState !== 'idle';
+  const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
+    <button type="button" aria-pressed={!!chat.assist} disabled={coachingDisabled}
+      onClick={() => void persist({ ...chat, draft, assist: !chat.assist })}>
+      <Sparkles size={17} aria-hidden="true" />{t('Agent作成アシスタント')}
+      <span>{chat.assist ? 'ON' : 'OFF'}</span>
+    </button>
+    {chat.assist && <div className={styles.coachBody}>
+      <p>{latest?.plan ? t('今の設計で、どこが気になりますか？') :
+        chat.messages.length ? t('Eveの質問に答えるか、次に相談したいことを選んでください。') :
+        t('誰の、どんな手間を減らしたいですか？ ひとことで大丈夫です。')}</p>
+      <div className={styles.actions}>
+        {(latest?.plan ? [
+          ['弱点を探す', '設計で一番失敗しやすいところを、具体例と直し方を添えて教えてください。'],
+          ['テストを作る', '正常・入力不足・矛盾の3ケースで、試す入力と期待する結果を作ってください。'],
+          ['設計を改善する', '今までの指摘をもとに設計を改良し、変更点と確認方法を教えてください。'],
+        ] : [
+          ['質問から始める', 'どんなAgentが役立つか、私の普段の作業について一問ずつ聞いてください。'],
+          ['設計案にまとめる', '要望から最小限の設計案を作り、入力例と合格条件を示してください。'],
+        ]).map(([label, request]) => <button type="button" key={label} disabled={coachingDisabled}
+          onClick={() => suggest(t(request))}>{t(label)}</button>)}
+      </div>
+      <small>{t('選ぶと入力欄に追加します。送信後、Eveが直近の相談をもとに答えます。')}</small>
+    </div>}
+  </div>;
   const reactions=chat && <EveReactions key={chat.id+(latest?.id??'')} owner={chat.owner} candidates={candidates}
     disabled={busy||confirmation||!!storageError} onDraft={suggest}/>;
   return <section id="eve-compose" className={styles.consultation} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
@@ -774,10 +799,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         </div>}
       </article>)}
     </div>
-    {busy && <output className={styles.note}>{t('Eveが考えています…')}</output>}
+    {busy && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
+    {coaching}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={() => void send(true)}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={() => { setDraft(pending.current?.messages.at(-1)?.content ?? ''); pending.current = null; setConfirmation(false); }}>{t('編集に戻る')}</button></div> :
     <form className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); void send(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
@@ -811,12 +837,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
       {!buildLanding && <button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button>}
-      {buildLanding && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
+      {buildLanding && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
         {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}
       </ul>}
     </form>}
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}{reactions}</div>}
-    {!buildLanding && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
+    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
