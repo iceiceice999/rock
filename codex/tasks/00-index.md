@@ -8,6 +8,7 @@
 
 旧PR #342・#344〜#347 は未マージで閉じられているが、そのHEADは現在のmainの祖先に含まれる。旧PRの状態と、コードのmain統合を区別する。過去のCI履歴検出を現在の失敗として扱わず、対象SHAの検証結果を参照する。
 
+◐ mii・NoahのWi-Fi CSI動作検知（15ff406f7f4）。pio run、tests/motion.cpp、test.py、tests/direct_math.py 合格。USB未認識のため未書込。tests/motion_device.pyで静止・歩行各15秒の検証と通知音確認が残る。
 ✅ mii・NoahのWi-Fi直接接続（049aaf1e18e）。pio run、test.py、tests/direct_math.py（16件・隔離API双方向）、tests/direct_device.py、tests/shared.mjs、receipt・voice・decision合格。実機はUSB開始後に自宅Wi-FiでTLS接続、HTTP 401。観測75秒でA +75、T +75、C +2400。本番依頼と提供は認証待ち。
 ✅ mii・Noah共有計算のUSB連携と隔離実機試験（a9a3768b9ef）。pio run、test.py、node tests/shared.mjs、shared.py trial 合格。外部192文147組、提供48文の参加試験と6文の依頼が一致。USB再試行2回、A +3、T +3、C +96。実在の参加者との本番検収は認証待ち。
 ✅ mii・Noahの3Agent並行実行（beac84ae8fb）。pio run、test.py、tests/receipt.py、tests/team_device.py、tests/verify_team.py 合格。実機Wi-Fi OFF、USB通信停止中に測定28件・集中28回・整数896個。再接続で測定5番、team 2番を回収。電池単独時の切断ログは別途照合。

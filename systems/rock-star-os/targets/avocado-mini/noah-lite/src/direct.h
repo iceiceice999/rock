@@ -254,5 +254,5 @@ static void tick() {
 }
 }
 static const char *poolLabel() {
-    return direct::active?"P Stop  Wi-Fi...":direct::last.text[0]?direct::last.text:"A/T/C  P Wi-Fi";
+    return direct::active?"P Stop  Wi-Fi...":direct::last.text[0]?direct::last.text:"A/T/C  P Wi-Fi  M CSI";
 }

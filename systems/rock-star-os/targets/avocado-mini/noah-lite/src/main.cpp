@@ -14,9 +14,11 @@ static void pollSensor();
 #include "inbox.h"
 #include "agent.h"
 static const char *poolLabel();
+static const char *motionLabel();
 #include "panel.h"
 #include "share.h"
 #include "direct.h"
+#include "sensing.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
@@ -30,6 +32,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (sensing::receive(line)) return;
     if (direct::receive(line)) return;
     if (share::receive(line)) return;
     if (resident::receive(line)) return;
@@ -111,9 +114,10 @@ void loop() {
     }
     pollSensor();
     if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
-    if(!direct::active && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
+    if(!sensing::active() && !direct::active && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     share::tick();
     direct::tick();
+    sensing::tick();
     delay(2);
 }
