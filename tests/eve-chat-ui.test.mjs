@@ -409,7 +409,7 @@ void test('creation assistant is chat-local, preserves user input and only reque
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
   await page.submit(page.find('form')[0]); await page.flush();
   assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
-  assert.match(ui.calls.at(-1).body.messages[2].content, /入力不足/);
+  assert.match(ui.calls.at(-1).body.messages[2].content, /具体的な入力例と期待する出力例.*正常.*入力不足.*矛盾/);
   await page.click('Agent作成アシスタント');
   await page.change(page.find('textarea')[0], '普通の相談');
   await page.submit(page.find('form')[0]); await page.flush();
