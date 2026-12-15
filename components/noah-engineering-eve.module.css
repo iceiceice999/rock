@@ -242,3 +242,12 @@
   .composer:has(.conversationField) > button[type=submit] { width:44px; height:44px; border-radius:50%; padding:0; font-size:0; gap:0; }
   .quick { gap:4px; }
 }
+
+.coach { width: min(100%, 920px); margin: 12px auto; text-align: start; }
+.coach > button { border-radius: 999px; gap: 9px; font-size: .92rem; }
+.coach > button span { font-size: .75rem; letter-spacing: .04em; opacity: .8; }
+.coach > button[aria-pressed="true"] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
+.coachBody { padding: 12px 4px 6px; overflow-wrap: anywhere; }
+.coachBody p { font-weight: 600; margin: 0 0 10px; line-height: 1.6; }
+.coachBody small { display: block; margin-top: 8px; color: var(--noah-theme-muted, #6b625a); }
+.coachBody button { font-size: .9rem; }

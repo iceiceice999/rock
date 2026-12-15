@@ -391,3 +391,28 @@ void test('published feedback uses an owned release, hides deleted and own voice
   assert.match(draft[0],/担当が空/);
   assert.ok(ui.calls.every(c=>c.method==='GET'));
 });
+
+void test('creation assistant is chat-local, preserves user input and only requests advice on submit', async () => {
+  const { ui, page, storage } = setup({buildHome: true});
+  await page.flush();
+  await page.change(page.find('textarea')[0], '会議を整理');
+  await page.click('Agent作成アシスタント');
+  await page.click('質問から始める');
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.match(page.find('textarea')[0].props.value, /^会議を整理\n.*一問ずつ/);
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.equal(ui.calls.at(-1).body.assist, true);
+  const saved = [...storage.values()][0];
+  assert.equal(saved.assist, true);
+  assert.equal(saved.messages[0].content, ui.calls.at(-1).body.messages[0].content);
+  await page.click('テストを作る');
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
+  assert.match(ui.calls.at(-1).body.messages[2].content, /入力不足/);
+  await page.click('Agent作成アシスタント');
+  await page.change(page.find('textarea')[0], '普通の相談');
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.equal(ui.calls.at(-1).body.assist, undefined);
+  assert.ok(ui.calls.filter(call => call.method === 'POST').every(call => call.url === '/api/noah/eve-chat'));
+});

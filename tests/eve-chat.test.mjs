@@ -61,6 +61,16 @@ void test('stateless API checks owner/origin/delegation before sending bounded c
   const sent = calls.find(c => c[0] === 'runtime')[1];
   assert.equal(sent.action, 'chat'); assert.deepEqual(sent.messages, body.messages); assert.equal(sent.candidates[0].id, project);
   assert.equal(sent.receipt, undefined); assert.equal(sent.prompt, undefined);
+  assert.equal((await api(request({ ...body, assist: 'true' }))).status, 400);
+  assert.equal((await api(request({ ...body, assist: true }))).status, 409);
+  assert.equal(calls.filter(c => c[0] === 'runtime').length, 1);
+  assert.equal((await api(request({ ...body, assist: true, confirm: true }))).status, 200);
+  const coached = calls.at(-1)[1];
+  assert.equal(coached.action, 'chat');
+  assert.match(coached.messages.at(-1).content, /Agent creation coach/);
+  assert.match(coached.messages.at(-1).content, /会議メモを整理$/);
+  assert.ok(validEveMessages(coached.messages));
+  assert.deepEqual(coached.candidates, sent.candidates);
 });
 
 void test('Eve finds actual Noah tools from natural article and CSV requests, keeps their normal detail destinations', async () => {
