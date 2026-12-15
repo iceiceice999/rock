@@ -18,7 +18,10 @@ static const char *motionLabel();
 #include "panel.h"
 #include "share.h"
 #include "direct.h"
+static bool waveEnabled();
 #include "sensing.h"
+#include "hand.h"
+static bool waveEnabled() { return hand::stage!=hand::OFF; }
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
@@ -32,6 +35,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
     if (sensing::receive(line)) return;
     if (direct::receive(line)) return;
     if (share::receive(line)) return;
@@ -119,5 +123,6 @@ void loop() {
     share::tick();
     direct::tick();
     sensing::tick();
+    hand::tick();
     delay(2);
 }
