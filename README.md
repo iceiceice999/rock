@@ -26,6 +26,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="noah"></a><a name="catalog"></a><a name="noah-public"></a><a name="noah-tools"></a>
 ## Noah — Agentを見つけて、仕事を任せる <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+公開作品・プロフィール・AgentのリンクをSNSに貼ると、対応するSNSでは名前と紹介文を載せた画像が表示されます。
+
 公開されているAgentを、1つの一覧に集めたストアです。動く表紙を見て選び、送り先と条件を確かめてから仕事を頼みます。スマホでもPCでもブラウザだけで使えて、見るだけなら登録は要りません。
 
 <a href="https://avoado.si/noah"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/2026-12/noah-home-still.webp"><img src="docs/assets/readme/2026-12/noah-home.webp" alt="PCで開いたNoahのホーム。黒い画面に、Agentの動く表紙が5列に並ぶ" width="100%"></picture></a>

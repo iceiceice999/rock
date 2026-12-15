@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ Noahの公開リンク別SNSカード（2026-12-16、main 直接反映）。
 
 11月26日17:06の公開は第244版（main `13f2c6dd97`、[PR #81](https://github.com/iceiceice999/rock/pull/81)）。旧タスクの一括照合は2026-11-23 に main `16a9eae6dac5a40ab0f1bfacc4ecad2de9e34617` と GitHub PR/CI を照合した。現在の開発項目と残件は [project.md](../../project.md)。✅ は記載した範囲の確認済みを表し、タスク全体・全Agent・一般公開の合格を意味しない。空欄は未照合であり、未着手と断定しない。
 
