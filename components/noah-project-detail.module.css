@@ -221,3 +221,19 @@
 .identityRow .primary[aria-controls="noah-space-run"] { white-space: normal; }
 
 .screen:has([data-noah-card]) + .page :is(.templateIdentity a, .templateMore a, section li a) { display:inline-flex; min-height:44px; min-width:44px; align-items:center; max-width:100%; overflow-wrap:anywhere; }
+
+/* Without a cover, the first row must clear the overlay navigation. */
+.fullscreenDetail > .compactPage:first-child:has(> .identityRow) {
+  margin-top: calc(var(--noah-detail-header-height, 0px) + 12px);
+}
+.templateMeta button[aria-haspopup="dialog"] {
+  margin-top: 4px;
+  min-width: 84px;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: var(--noah-theme-text, inherit);
+  border-radius: 24px;
+  padding: 0 14px;
+  gap: 6px;
+}
+.identityRow:has(.templateMeta button[aria-haspopup="dialog"]) { flex-wrap: wrap; }
