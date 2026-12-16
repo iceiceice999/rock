@@ -1,3 +1,6 @@
+## 2026-12-17
+- miiの試作でCardputerとMacを使うEveの声の照合モードを追加。USB接続からの手順と障害・再試験を[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に整理（main 直接反映）。
+
 ## 2026-12-16
 - Noahの「Agentの見本帳」に12件の詳細直結カード、再生・操作例・X共有・MP4保存を追加。公開カタログの共有メタデータの読み取りも修正（main 直接反映）。
 - RockstarOS の全体図と役割表を設計書 00・02・04 に整理。Eve と Noah の使い分け、実行前の許可と予算、成果の検査、Cardputer の試験範囲を明記（main 直接反映）。
