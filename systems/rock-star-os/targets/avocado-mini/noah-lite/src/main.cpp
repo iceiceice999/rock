@@ -23,9 +23,11 @@ static bool waveEnabled();
 #include "hand.h"
 static bool waveEnabled() { return hand::stage!=hand::OFF; }
 
+#include "mini.h"
+
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
-    uint32_t frame = REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
+    uint32_t frame = mini::active ? resident::lastFrame : REG_READ(USB_SERIAL_JTAG_FRAM_NUM_REG) & 0x7ff;
     resident::tick(frame);
     if (timing.due(millis(), frame) && healthy && job.phase == WAITING) {
         uint32_t raw = 0;
@@ -35,6 +37,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (!strcmp(line,"MINI STATE")) { mini::report(); return; }
     if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
     if (sensing::receive(line)) return;
     if (direct::receive(line)) return;
@@ -84,6 +87,8 @@ static void respond(char *line) {
 }
 
 void setup() {
+    // Reclaim the internal PHY after a software restart out of USB host mode.
+    mini_restore_serial();
     Serial.setRxBufferSize(4096);
     Serial.begin(115200);
     healthy = storage.restore(job);
@@ -99,6 +104,7 @@ void setup() {
 }
 
 void loop() {
+    if (mini::active) { pollSensor(); mini::tick(); delay(2); return; }
     static char line[224];
     static size_t used = 0;
     while (Serial.available()) {
@@ -124,5 +130,6 @@ void loop() {
     direct::tick();
     sensing::tick();
     hand::tick();
+    mini::enterIfRequested();
     delay(2);
 }

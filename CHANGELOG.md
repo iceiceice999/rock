@@ -1,4 +1,5 @@
 ## 2026-12-17
+- Cardputer ADVにDJI Mic Mini向けUSBホストとオフラインの呼びかけ・集中タイマー操作を試作。実機の試験範囲は[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に記載（main 直接反映）。
 - miiの試作でCardputerとMacを使うEveの声の照合モードを追加。USB接続からの手順と障害・再試験を[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に整理（main 直接反映）。
 
 ## 2026-12-16
