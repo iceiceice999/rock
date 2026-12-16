@@ -25,6 +25,42 @@ static Converter converter;
 static Block partial;
 static unsigned have;
 
+// This is the controller's attach/enable state, not a VBUS voltage reading.
+extern "C" unsigned mini_port_sample();
+enum Port : unsigned {
+    ATTACHED=1, ENABLED=2, SEEN=4, WAS_ENABLED=8, HOST_UP=16, BY_LIST=32
+};
+static std::atomic<unsigned> portState{0};
+
+static void samplePort(unsigned sample) {
+    unsigned state=portState.load() & (SEEN|WAS_ENABLED|BY_LIST);
+    if(sample & ATTACHED) state|=SEEN;
+    if(sample & ENABLED) state|=WAS_ENABLED;
+    portState=HOST_UP | state | (sample & (ATTACHED|ENABLED));
+}
+
+// When the client receives no NEW_DEV notification, check whether the root
+// port already has a configured address. Never assume an address or skip
+// the Mic Mini device and format checks in startRx.
+static void checkAddress() {
+    if(address || link!=WAIT_RX) return;
+    uint8_t found=0;
+    int count=0;
+    if(usb_host_device_addr_list_fill(1,&found,&count)==ESP_OK &&
+       count==1 && found>0 && found<128) {
+        address=found;
+        portState.fetch_or(BY_LIST);
+    }
+}
+
+static const char *displayStatus(Link state, unsigned port, bool live, uint32_t age) {
+    if(state==STREAM && !live) return "NO AUDIO";
+    if(state!=WAIT_RX || age<5000) return linkText(state);
+    if(!(port & HOST_UP)) return "HOST WAIT";
+    if(port & ATTACHED) return "USB ENUM";
+    return port & SEEN ? "USB LOST" : "NO LINK";
+}
+
 static void notice(const usb_host_client_event_msg_t *msg,void*) {
     if(msg->event==USB_HOST_CLIENT_EVENT_NEW_DEV) address=msg->new_dev.address;
     if(msg->event==USB_HOST_CLIENT_EVENT_DEV_GONE) link=UNPLUGGED;
@@ -129,7 +165,16 @@ static void host(void*) {
         vTaskDelete(nullptr);
         return;
     }
-    while(!address) process();
+    uint32_t checked=millis();
+    while(!address) {
+        samplePort(mini_port_sample());
+        process();
+        if(millis()-checked>=500) {
+            checked=millis();
+            checkAddress();
+        }
+    }
+    samplePort(mini_port_sample());
     Link next=startRx();
     if(link!=UNPLUGGED) link=next;
     // Never attach a replacement microphone mid-session. Del or D returns

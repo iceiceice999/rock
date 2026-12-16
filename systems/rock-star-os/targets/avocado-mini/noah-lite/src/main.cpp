@@ -37,6 +37,7 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if (!strcmp(line,"MINI PORT")) { mini::report(true); return; }
     if (!strcmp(line,"MINI STATE")) { mini::report(); return; }
     if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
     if (sensing::receive(line)) return;

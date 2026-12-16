@@ -10,6 +10,48 @@
 #include "usb/usb_host.h"
 #include "mini_usb.h"
 #include <array>
+extern "C" unsigned mini_port_sample() {return 0;}
+static int listResult, listed;
+static uint8_t candidate;
+int usb_host_device_addr_list_fill(int size,uint8_t *addr,int *count) {
+    assert(size==1);
+    *addr=candidate;
+    *count=listed;
+    return listResult;
+}
+
+static void discovery() {
+    using namespace mini;
+    auto screen=[](unsigned ms) {return displayStatus(WAIT_RX,portState,false,ms);};
+    assert(!strcmp(screen(4999),"PLUG RX"));
+    assert(!strcmp(screen(5000),"HOST WAIT"));
+    samplePort(0);
+    assert(!strcmp(screen(5000),"NO LINK"));
+    samplePort(ATTACHED);
+    assert(!strcmp(screen(5600),"USB ENUM"));
+    samplePort(ATTACHED|ENABLED);
+    samplePort(0);
+    assert(!strcmp(screen(5900),"USB LOST"));
+    assert(portState==(HOST_UP|SEEN|WAS_ENABLED));
+    assert(!strcmp(displayStatus(STREAM,portState,false,6000),"NO AUDIO"));
+    assert(!strcmp(displayStatus(STREAM,portState,true,6100),"LIVE"));
+    assert(!strcmp(displayStatus(PIPE_ERROR,portState,false,6100),"PIPE"));
+    candidate=2; listResult=1; listed=1;
+    checkAddress(); assert(!address);
+    listResult=ESP_OK; listed=0;
+    checkAddress(); assert(!address);
+    listed=1; candidate=0;
+    checkAddress(); assert(!address);
+    candidate=3; checkAddress(); assert(address==3 && (portState&BY_LIST));
+    candidate=4; checkAddress(); assert(address==3);
+    address=0; mini::link=UNPLUGGED; checkAddress(); assert(!address);
+    mini::link=WAIT_RX; portState=0;
+    usb_host_client_event_msg_t ev{};
+    ev.event=USB_HOST_CLIENT_EVENT_NEW_DEV;
+    ev.new_dev.address=5;
+    notice(&ev,nullptr); checkAddress(); assert(address==5 && !(portState&BY_LIST));
+}
+
 static unsigned phase=0;
 static int alt=0, nReads=0;
 static uint32_t hz=44100;
@@ -49,6 +91,7 @@ int xQueueSend(int,const void *s,int){
 }
 int main(){
  using namespace mini;
+ discovery();
  assert(startRx()==STREAM);
  assert(nReads==2 && alt==1 && audio.size()==4);
  mini::link=STREAM;
@@ -65,5 +108,7 @@ int main(){
  usb_host_client_event_msg_t m{};m.event=USB_HOST_CLIENT_EVENT_DEV_GONE;notice(&m,nullptr);
  t->callback(t);
  assert(mini::link==UNPLUGGED && frames==1007 && done.empty());
+ puts("Port state, missing event recovery and live indicator OK");
  puts("Simulated UAC2: rate 44100 -> 48000, alt 1, 1000 packets -> 40 blocks; gap and unplug OK");
+ return 0;
 }

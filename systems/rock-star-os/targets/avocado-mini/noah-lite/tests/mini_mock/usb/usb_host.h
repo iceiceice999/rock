@@ -28,3 +28,4 @@ int usb_host_transfer_alloc(int,int,usb_transfer_t**);
 int usb_host_transfer_submit_control(int,usb_transfer_t*);
 int usb_host_transfer_submit(usb_transfer_t*);
 int xQueueSend(int,const void*,int);
+int usb_host_device_addr_list_fill(int,uint8_t*,int*);

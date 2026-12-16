@@ -7,15 +7,22 @@ namespace mini {
 // reboot. A power loss can clear them. No audio, templates, Wi-Fi or identity.
 struct Receipt {
     uint32_t magic, packets, drops, enrolled, wakes, actions, paused, resumed;
-    uint32_t status, input, rejects, crc;
+    uint32_t status, input, rejects, port, crc;
 };
 static RTC_NOINIT_ATTR Receipt receipt;
 static uint32_t checksum() {
     return esp_rom_crc32_le(0,reinterpret_cast<const uint8_t*>(&receipt),offsetof(Receipt,crc));
 }
-static void report() {
-    if(receipt.magic!=0x44524a32 || checksum()!=receipt.crc) {
+static void report(bool portOnly=false) {
+    if(receipt.magic!=0x44524a33 || checksum()!=receipt.crc) {
         Serial.println("MINI NONE"); return;
+    }
+    if(portOnly) {
+        Serial.printf("MINI PORT %u %u %u %u %u %u\n",
+            unsigned(!!(receipt.port & HOST_UP)), unsigned(!!(receipt.port & SEEN)),
+            unsigned(!!(receipt.port & WAS_ENABLED)), unsigned(!!(receipt.port & ATTACHED)),
+            unsigned(!!(receipt.port & BY_LIST)), unsigned(receipt.status));
+        return;
     }
     Serial.printf("MINI RX %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu\n",
         (unsigned long)receipt.packets,(unsigned long)receipt.drops,
@@ -32,6 +39,7 @@ static const char *note="";
 static bool oldD;
 static void stamp() {
     receipt.packets=frames.load(); receipt.drops=lost.load();
+    receipt.port=portState.load();
     receipt.status=unsigned(link.load()); receipt.crc=checksum();
 }
 static void feedback(const char *s,unsigned duration=1050) {
@@ -60,7 +68,7 @@ static void finish() {
 static void begin() {
     panel::mic.end(); panel::speaker.end(); panel::localTone=false;
     if(!WiFi.mode(WIFI_OFF)) return;
-    receipt={}; receipt.magic=0x44524a32;
+    receipt={}; receipt.magic=0x44524a33;
     active=true; held=true; startAt=millis();
     voice=new(std::nothrow) Voice;
     seg=new(std::nothrow) Segment;
@@ -97,13 +105,27 @@ static void paint(uint32_t now, bool live) {
     lcd.fillScreen(panel::paper);
     lcd.setFont(&fonts::lgfxJapanGothic_16);
     panel::label(8,5,"Eve   /   DJI");
-    panel::label(137,5,linkText(link.load()),live?panel::green:panel::ink);
+    Link state=link.load();
+    unsigned port=receipt.port;
+    const char *status=displayStatus(state,port,live,now-startAt);
+    panel::label(137,5,status,live?panel::green:panel::ink);
     lcd.drawFastHLine(8,26,224,panel::ink);
     const char *title="受信機を接続";
     const char *help="USB-C   /   Mic Mini";
-    if(link>=NO_RAM) { title="受信を停止"; help="D で終了後に再接続"; }
-    else if(!live && now-startAt>5000) {
-        title="音声データ待ち"; help="端子と受信機を確認";
+    if(state>=NO_RAM) { title="受信を停止"; help="D で終了後に再接続"; }
+    else if(state==WAIT_RX && now-startAt>=5000) {
+        if(!(port & HOST_UP)) {
+            title="USB ホスト準備中"; help="続く場合は D で終了";
+        } else if(port & ATTACHED) {
+            title="USB 機器を確認中"; help="識別が終わるまで待つ";
+        } else {
+            title=port & SEEN?"USB 接続が切れました":"USB 接続信号なし";
+            help="受信機の接続を確認";
+        }
+    } else if(!live && state==STREAM) {
+        title="音声データ待ち"; help="受信機を確認";
+    } else if(!live && state!=WAIT_RX) {
+        title="USB 設定中"; help="受信開始まで待つ";
     } else if(live) {
         bool prompt=voice->mode<READY;
         if(voice->mode==ENROLL_WAKE) title="1/2   イヴ 起きて";
@@ -122,6 +144,8 @@ static void paint(uint32_t now, bool live) {
     char line[48];
     snprintf(line,sizeof line,"Wake %u   Timer %u  %s",unsigned(receipt.wakes),unsigned(receipt.actions),
         storage.team.live.focusOn()?"RUN":"HOLD");
+    if(state==WAIT_RX && now-startAt>=5000)
+        snprintf(line,sizeof line,"USB   Seen %u   En %u",unsigned(!!(port&SEEN)),unsigned(!!(port&WAS_ENABLED)));
     panel::label(8,88,line);
     panel::label(8,111,"D 終了    R 再登録");
 }
