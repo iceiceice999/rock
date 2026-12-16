@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ RockstarOS の役割と引き継ぎを設計書 00・02・04 に整理（2026-12-16、6c0b07b3ae7）。baseline・design・system:composition・llm:architecture・map・timeline・android:architecture・device-support の各 :check、追加リンク20件、Mermaid 3図の描画を確認。実機や本番の動作変更なし。
+
 - ✅ Noahの公開リンク別SNSカード（2026-12-16、81a22d2885e）。関連38件・型検査・画像取得が合格。npm run verify のローカル通信タイムアウトは対象を直列再実行し合格。
 
 11月26日17:06の公開は第244版（main `13f2c6dd97`、[PR #81](https://github.com/iceiceice999/rock/pull/81)）。旧タスクの一括照合は2026-11-23 に main `16a9eae6dac5a40ab0f1bfacc4ecad2de9e34617` と GitHub PR/CI を照合した。現在の開発項目と残件は [project.md](../../project.md)。✅ は記載した範囲の確認済みを表し、タスク全体・全Agent・一般公開の合格を意味しない。空欄は未照合であり、未着手と断定しない。
