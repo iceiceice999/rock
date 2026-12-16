@@ -73,6 +73,7 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
   const [sheet, setSheet] = useState(false);
   const [stuck, setStuck] = useState(false);
   const [copied, setCopied] = useState('');
+  const [manualUrl, setManualUrl] = useState('');
   // 予測の賞（作業票 287）。押した時だけ、上位 10 人を読む。
   const [prizeOpen, setPrizeOpen] = useState(false);
   const [prizeTop, setPrizeTop] = useState<MarketPrizeTop[] | null>(null);
@@ -201,13 +202,14 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
     } catch { setPrizeFailed(true); }
   }
 
-  const shareUrl = shareProjectId ? NOAH_PUBLIC_ORIGIN + noahProjectHref(shareProjectId) : noahAgentShareUrl(agentRef);
   async function copyLink() {
+    const shareUrl = shareProjectId ? NOAH_PUBLIC_ORIGIN + noahProjectHref(shareProjectId) : noahAgentShareUrl(agentRef);
+    setManualUrl('');
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard');
       await navigator.clipboard.writeText(shareUrl);
       setCopied(t('このAgentのURLをコピーしました。'));
-    } catch { setCopied(shareUrl); }
+    } catch { setManualUrl(shareUrl); setCopied(''); }
   }
 
   const ticket = <NoahMarketTicket icon={icon} agentName={name} question={market ? rowName(market) : null} view={failed ? null : view} market={market} state={state}
@@ -257,7 +259,7 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
           </div>
         </header>
         {meta && <div className={styles.meta}>{meta}</div>}
-        {copied === shareUrl ? <input aria-label={t('リンクを写す')} readOnly value={shareUrl} onFocus={event => event.currentTarget.select()} style={{ width: '100%', minHeight: 44, boxSizing: 'border-box' }} /> : copied && <output className={styles.status}>{copied}</output>}
+        {manualUrl ? <input aria-label={t('リンクを写す')} readOnly value={manualUrl} onFocus={event => event.currentTarget.select()} style={{ width: '100%', minHeight: 44, boxSizing: 'border-box' }} /> : copied && <output className={styles.status}>{copied}</output>}
 
         {chips.current.length + chips.past.length > 0 && <fieldset className={styles.chips} aria-label={t('月')} data-noah-market-section="months">
           {chips.past.length > 0 && <button type="button" className={`${styles.chip} ${styles.hit}`} aria-expanded={pastOpen} onClick={() => setPastOpen((open) => !open)}>{t('過去')} ▾</button>}
