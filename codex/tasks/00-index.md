@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ NoahのAgent見本帳12件を公開詳細URLへ接続（2026-12-16、75aa684a621）。X用の静止画・再生用MP4・操作例を収録。「学ぶ」から開く。関連28件、390pxと1280px、Web配布検査が合格。npm run verifyのメニュー2件は修正後の再試験に合格。共有計算の通信1件はバッテリー駆動により単独再試験でも未合格。
 - ✅ RockstarOS の役割と引き継ぎを設計書 00・02・04 に整理（2026-12-16、6c0b07b3ae7）。baseline・design・system:composition・llm:architecture・map・timeline・android:architecture・device-support の各 :check、追加リンク20件、Mermaid 3図の描画を確認。実機や本番の動作変更なし。
 
 - ✅ Noahの公開リンク別SNSカード（2026-12-16、81a22d2885e）。関連38件・型検査・画像取得が合格。npm run verify のローカル通信タイムアウトは対象を直列再実行し合格。

@@ -26,7 +26,7 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="noah"></a><a name="catalog"></a><a name="noah-public"></a><a name="noah-tools"></a>
 ## Noah — Agentを見つけて、仕事を任せる <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-「[Agentの見本帳](https://avoado.si/noah/cards)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。「共有」で詳細URLをコピーするかXの投稿画面を開けます。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
+「学ぶ」にある「[Agentの見本帳](https://avoado.si/noah/cards)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。「共有」で詳細URLをコピーするかXの投稿画面を開けます。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
 
 公開作品・プロフィール・AgentのリンクをSNSに貼ると、対応するSNSでは名前と紹介文を載せた画像が表示されます。
 
