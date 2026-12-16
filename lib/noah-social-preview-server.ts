@@ -2,7 +2,7 @@ import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin';
 import { profilePreview, type Preview } from './noah-social-preview';
 import { noahExternalToolId } from './noah-page-routes';
 import type { NoahProjectDetail } from './noah-project-view';
-import type { ResearchDetail } from './noah-research-types';
+import type { ResearchSummary } from './noah-research-types';
 import type { StoredSkyToolPackage } from './sky-tool-package-store';
 
 // Page metadata and PNG requests independently resolve the current anonymous public view.
@@ -38,8 +38,8 @@ export async function publicPreview(kind: string, id: string): Promise<Preview |
     const { GET } = await import('@/app/api/noah/public-catalog/[id]/route');
     const result = await GET(new Request(`${NOAH_PUBLIC_ORIGIN}/api/noah/public-catalog/${encodeURIComponent(id)}`), { params: Promise.resolve({ id }) });
     if (!result.ok) return null;
-    const entry = await result.json() as ResearchDetail;
-    return entry.id === id ? { name: entry.name, summary: entry.summary, provider: entry.author, label: 'Agent' } : null;
+    const { entry } = await result.json() as { entry?: ResearchSummary };
+    return entry?.id === id ? { name: entry.name, summary: entry.summary, provider: entry.author, label: 'Agent' } : null;
   }
   return null;
 }
