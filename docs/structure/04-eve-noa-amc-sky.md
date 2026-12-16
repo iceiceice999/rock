@@ -262,42 +262,74 @@ Noahのクラウドを選んだ仕事は、本人のMacが閉じていても、N
 
 ## 1. 一周の流れ（公開入口は Eve と Noah）
 
+ここでは、本人が Eve と新しい Agent を組み立て、Noah で仕事を追う例を示す。すでに使いたい Agent が決まっている場合は、Noah で選んで依頼できる。どちらから始めても、実行前の許可と予算の確認は同じ。
+
+**依頼から仕事の登録まで**
+
 ```mermaid
 sequenceDiagram
-  participant U as 本人（mii / スマホ / Pro）
-  participant E as Eve（目的の相談・道具とAgentの組み合わせ）
-  participant A as AMC（工程・担当・合格条件）
-  participant S as Sky（Agent/Tool/情報の市場）
-  participant W as Work（Job・Receipt）
-  participant J as Jev（独立評価）
-  participant WA as Wallet
-  U->>E: 「ヨガの姿勢直して」「このボルト交換どうやる」「来月の請求書作って」
-  E->>E: Goal = 目的・入力・期待成果・予算・権限
-  E->>S: 必要な Tool / Agent / 情報を検索・接続
-  S-->>E: 候補（価格・権限・評価）
-  E->>A: 担当の組み合わせ案
-  A->>W: Job を発行（合格条件つき）
-  W->>W: 実行（local / cloud / 他人の Agent）
-  W->>J: 成果
-  J-->>A: 合格 / 不合格 / 差し戻し
-  A-->>E: 結果
-  E-->>U: 見せる（mii なら空間に、スマホなら画面に）
-  W->>WA: Receipt（費用・天引き・報酬）
-  Note over E,J: Spider は常時巡回。権限逸脱・不具合を見つけたら Jev に報告
+  participant U as 本人
+  participant E as Eve
+  participant S as Sky
+  participant A as AMC
+  participant W as Work
+  participant N as Noah
+  U->>E: 目的と条件を相談
+  E->>S: 候補を探す
+  S-->>E: 価格・権限・評価
+  E->>A: 目的と担当案
+  A->>W: 合格条件付きで<br/>Job を発行
+  W-->>N: 進捗と確認事項
+  N-->>U: 状況を表示し、停止・再開を受け付ける
 ```
+
+**実行から検査、受け取りまで**
+
+```mermaid
+sequenceDiagram
+  participant W as Work
+  participant B as Broker
+  participant L as Wallet
+  participant R as 実行担当
+  participant J as Jev
+  participant A as AMC
+  W->>B: 許可・利用権と<br/>予算を確認
+  opt 確認済みの有料操作
+    B->>L: 必要額を予約
+    L-->>B: 予約結果
+  end
+  alt 許可・利用権・予算・必要な予約がそろった
+    B->>R: 許可された範囲で実行
+    R-->>W: 成果・実行記録・使用量
+    W->>J: 成果と合格条件
+    J-->>A: 合否と根拠
+    A-->>W: 判定を記録し、必要なら差し戻す
+    opt 費用の予約がある
+      W->>L: 実行記録に基づく精算・予約の解除
+    end
+  else 条件が足りない
+    B-->>W: 実行せず理由を返す
+  end
+```
+
+- 本人は Eve や Noah から同じ Job の状態を確認し、成果と Receipt を受け取る。確認が必要な操作は本人の判断を待つ。却下された操作は実行しない。
+- Spider は接続先やコードを読み、異常を Jev に報告する。修正が必要なら AMC が担当に戻し、再実行でも権限と予算を確認する。
+- 実行先からの完了通知、Jev の検査結果、本人の承認は別々に記録する。実機での確認が条件なら、その証拠も必要になる。
 
 | 役割 | 一言 | 持ってよいもの | 持ってはいけないもの |
 | --- | --- | --- | --- |
 | **Eve** | 本人と話し、Goal を作る。道具・Agent・実行先をつないで「担当」と組み合わせを形にする（2026-11-24 に Noa を統合） | 会話文脈、Memory、本人の好み、Sky の検索、接続の提案、需要の台帳 | 実行権限、お金、本人の承認なしの実行、自分が作った組み合わせの合格判定 |
+| **Noah** | Agent を探して接続・依頼し、進捗と成果を受け取る。選んだ候補を Eve に渡せる | 本人に許された依頼・停止・再開、確認画面、成果の表示 | 本人に代わる許可、検査なしの合格判定 |
 | ~~Noa~~ | 2026-11-24 に Eve へ統合（本人決定）。つなぐ役は Eve が持つ | — | — |
 | **AMC** | 工程に分解、担当・順序・合格条件を決め、進行を見る（Jennifer を吸収） | Job の発行、進捗、差し戻し | 評価の最終判断（Jev の仕事） |
 | **Jev** | 成果を独立に評価。権限は持たない | 合格条件、過去の評価 | 実行、変更 |
 | **Spider** | コード・接続先を巡回し、不具合と権限逸脱を探す | 読み取り | 書き込み |
 | **Sky** | Agent・Tool・情報を見つけ、つなぐ場所。MCP / A2A / SDK | カタログ、価格、評価、手数料 | 本人の予算の決定 |
-| **Broker** | 本人の承認・予算・端末権限を実行に渡す門番 | 承認、予算枠 | — |
+| **Work・Job・Receipt** | 仕事を登録し、同じ Job の進捗を追い、Receipt に結果を残す | 実行状態、成果への参照、費用の記録 | 本人の承認や独立評価の代行 |
+| **Broker** | 実行前に本人の許可・予算・端末権限を照合する | 承認の記録、予算枠の参照、許可範囲内の実行の取り次ぎ | 本人の許可や予算の拡大 |
 | **Wallet** | 残高・予約・台帳・精算・天引き | お金 | 仕事の判断 |
 
-**内部構造として AMC / Eve を一つに潰さない**（本人の指示）。2026-11-24 の本人決定で Noa は Eve にまとめた。AMC と Jev は分けたまま（作った者が合格を出さないため）。公開UIでは Eve と Noah を表示し、NoahからEveへ選択したTool・記事・担当を渡す。ウェイクワードは「ヘイ、エヴァ」（議事録 10-27）。
+**Noah と旧 Noa の違い**　Noah は現在の公開サービス。旧 Noa が担当していた接続の組み立ては、2026-11-24 の本人決定で Eve に統合した。本人の指示に従い Eve と AMC の担当は分ける。AMC と Jev は分けたまま（作った者が合格を出さないため）。公開UIでは Eve と Noah を表示し、NoahからEveへ選択したTool・記事・担当を渡す。ウェイクワードは「ヘイ、エヴァ」（議事録 10-27）。
 
 注: 議事録 10-07 の「ジェニファーが最上位（データ許可）、下にプロジェクト管理・データ管理・データ探索の3人」は、この表では Jennifer＝AMC、3人＝AMC 内の役割（.codex/agents の amc / amc-worker / amc-reviewer）として読む。現行の責任分担はAMCへ統合する。互換API・保存識別子に残る`jennifer`は別製品を意味しない。
 
