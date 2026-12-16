@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import NoahAgentShare from "./noah-agent-share";
 import Link from "next/link";
-import { Download, Link2, Pause, Play, ScanLine, Share2, X } from "lucide-react";
+import { Pause, Play, ScanLine } from "lucide-react";
 import { featuredCards, type FeaturedCard } from "@/lib/noah-featured-cards";
 import styles from "./noah-featured-cards.module.css";
 
@@ -123,16 +123,6 @@ export function NoahCardGallery() {
 
 export function NoahFeaturedMedia({ card }: { card: FeaturedCard }) {
   const [motion, setMotion] = useMotion();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [result, setResult] = useState("");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(card.url);
-      setResult("詳細リンクをコピーしました");
-    } catch {
-      setResult("下のリンクを選んでコピーしてください");
-    }
-  };
   return (
     <div className={styles.media} data-noah-card={card.key}>
       <a className={styles.try} href={card.play} aria-label={card.category + "の操作例を試す"}>
@@ -143,65 +133,8 @@ export function NoahFeaturedMedia({ card }: { card: FeaturedCard }) {
         <a className={styles.primary} href={card.play}>
           カードを試す
         </a>
-        <button
-          type="button"
-          onClick={() => {
-            setResult("");
-            dialog.current?.showModal();
-          }}
-        >
-          <Share2 size={18} />
-          共有
-        </button>
+        <NoahAgentShare id={card.id} name={card.name} summary={card.example} kind="catalog" />
       </div>
-      <dialog ref={dialog} aria-label="Agentを共有" className={styles.share}>
-        <header>
-          <h2>{card.name}</h2>
-          <button type="button" aria-label="閉じる" onClick={() => dialog.current?.close()}>
-            <X size={22} />
-          </button>
-        </header>
-        <p>リンクカードを押すと、このAgentの詳細が開きます。</p>
-        <a href={card.url} className={styles.sample}>
-          <Image unoptimized width={1200} height={630} src={card.poster} alt={card.category + "の" + card.form} />
-          <span>
-            {card.name} · {card.category} — Nöah
-          </span>
-        </a>
-        <small>Xでの表示例 · avoado.si</small>
-        <div className={styles.shareActions}>
-          <a
-            className={styles.primary}
-            href={
-              "https://twitter.com/intent/tweet?" +
-              new URLSearchParams({ text: card.name + " · " + card.category, url: card.url })
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Xで共有
-          </a>
-          <button type="button" onClick={copy}>
-            <Link2 size={18} />
-            リンクをコピー
-          </button>
-        </div>
-        <output>{result}</output>
-        {result && (
-          <input
-            readOnly
-            value={card.url}
-            aria-label="詳細リンク"
-            onFocus={(e) => e.target.select()}
-          />
-        )}
-        <p>
-          Xのリンクカードは静止画です。動きを見せたいときは、動画を投稿に添付して本文に詳細リンクを貼ってください。
-        </p>
-        <a className={styles.save} href={card.movie} download={"noah-" + card.key + ".mp4"}>
-          <Download size={18} /> 動画を保存（MP4）
-        </a>
-      </dialog>
     </div>
   );
 }

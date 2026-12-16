@@ -1,4 +1,5 @@
 'use client';
+import NoahAgentShare from './noah-agent-share';
 import { featuredCard } from '@/lib/noah-featured-cards';
 import { NoahFeaturedMedia } from './noah-featured-cards';
 import NoahLoading from './noah-loading';
@@ -55,6 +56,7 @@ export default function NoahPublicDetail({ id }: { id: string; basePath?: string
     </>}
   </div></div>;
   return entry ? <NoahDetailTemplate id={id} name={entry.name} provider={entry.author} summary={entry.summary}
+    meta={(!card || card.name !== entry.name) && <NoahAgentShare kind="catalog" id={id} name={entry.name} summary={entry.summary} />}
     media={card && card.name === entry.name ? <NoahFeaturedMedia key={card.id} card={card} /> : undefined}
     category={t(researchKindLabels[entry.kind])} feedbackId={agent ? id : undefined}
     listingInfo={<>

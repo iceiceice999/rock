@@ -23,6 +23,9 @@ import * as pinScene from '../../../lib/noah-pin-scene.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
+import * as detailShare from '../../../lib/noah-detail-share.ts';
+import * as featuredCards from '../../../lib/noah-featured-cards.ts';
+import * as publicOrigin from '../../../lib/noah-public-origin.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -301,6 +304,10 @@ export function screen(options = {}) {
       // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
       if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
+      if (id === 'react-dom') return { createPortal: children => children };
+      if (id === '@/lib/noah-detail-share') return detailShare;
+      if (id === '@/lib/noah-featured-cards') return featuredCards;
+      if (id === '@/lib/noah-public-origin') return publicOrigin;
       if (id === '@/lib/noah-agent-share') return agentShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;

@@ -134,16 +134,30 @@ export const featuredCards = selections.map(([key, hash, name, category, form, g
 export type FeaturedCard = (typeof featuredCards)[number];
 export const featuredCard = (id: string) => featuredCards.find((card) => card.id === id);
 
-export function featuredMetadata(card: FeaturedCard) {
+export const musicEditions = [
+  { key: "red", label: "ポートレート", alt: "赤い背景にヘッドホンを着けた人物の横顔" },
+  { key: "flower", label: "フラワー", alt: "ユリの花に絡む銀のイヤホン" },
+] as const;
+
+// The link can only select artwork belonging to this exact public Agent.
+export function featuredEdition(card: FeaturedCard, cover?: unknown) {
+  const art = card.key === "music" ? musicEditions.find((item) => item.key === cover) : undefined;
+  if (!art) return { poster: card.poster, url: card.url, movie: card.movie, alt: card.category + "の" + card.form };
+  const path = "/noah/cards/ace-" + art.key;
+  return { poster: path + ".jpg", url: card.url + "?cover=" + art.key, movie: path + ".mp4", alt: art.alt };
+}
+
+export function featuredMetadata(card: FeaturedCard, cover?: unknown) {
+  const edition = featuredEdition(card, cover);
   const title = card.name + " · " + card.category + " — Nöah";
   const description = "Nöahの体験例。" + card.example;
   const images = [
     {
-      url: NOAH_PUBLIC_ORIGIN + card.poster,
+      url: NOAH_PUBLIC_ORIGIN + edition.poster,
       width: 1200,
       height: 630,
       type: "image/jpeg",
-      alt: card.category + "の" + card.form + "。" + card.example,
+      alt: edition.alt + "。" + card.example,
     },
   ];
   return {
@@ -155,7 +169,7 @@ export function featuredMetadata(card: FeaturedCard) {
       type: "website" as const,
       title,
       description,
-      url: card.url,
+      url: edition.url,
       siteName: "Nöah",
       locale: "ja_JP",
       images,
