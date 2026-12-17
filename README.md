@@ -68,7 +68,7 @@ eSIMで会員登録済みの運営者は [Eye](https://avoado.si/eye?for=avokado
 
 [Cardputer ADV の Noah](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) は R で仕事画面を開き、本体で公開募集を分類して作例や商品の下書きを作ります。公開一覧の更新時に Wi-Fi が必要です。応募・契約・入金は扱いません。
 
-Macで[公開募集から制作担当を作る](codex/tasks/275-eve-agent-builder.md#local-service-agents)と、誰に何をいくらで提供するかの案、本人用の Noah Agent、架空の入力による試作例を確認できます。Macでは[工程ごとにモデルを選ぶ](codex/tasks/275-eve-agent-builder.md#operation-model)こともできます。
+Macで[公開募集から制作担当を作る](codex/tasks/275-eve-agent-builder.md#local-service-agents)と、誰に何をいくらで提供するかの案、本人用の Noah Agent、架空の入力による試作例を確認できます。Macでは[工程ごとにモデルを選ぶ](codex/tasks/275-eve-agent-builder.md#operation-model)こともできます。[案件別の運転](codex/tasks/275-eve-agent-builder.md#revenue-run)では、提案の試算と確認済みの入金を分けて表示します。
 
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。
 
@@ -524,8 +524,10 @@ npm run dev
 </details>
 
 <details>
-<summary><b>稼ぐ仕組み</b>　点 71・最新 2026-12-14</summary>
+<summary><b>稼ぐ仕組み</b>　点 72・最新 2026-12-18</summary>
 
+● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。<br>
+│<br>
 ◐ 2026-12-14 03:56　**Dove の選び方: 見方の組み合わせ**　— Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH\_REWARD\_LENS（設計書 7 章、作業票 299）。<br>
 │<br>
 ◐ 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。<br>
@@ -543,10 +545,8 @@ npm run dev
 ● 2026-12-10 21:03　**Eveでインスタ予約投稿・コメント自動返信のような「方程式」を作れる設計案**　— 公式の答えが無い時はEveに送って「作る」を押せば使える流れ。決定ではない。<br>
 │<br>
 ● 2026-12-09　**利用者がXでいいねした投稿を「いいね係」Agentが読み自動で進める**　— 取り込む・作業依頼・内容に合わせるの3道。お金・送信・公開は除く。like.createの通知が主。<br>
-│<br>
-● 2026-12-05　**プロフィールにココナラを作品として載せる**　— 自作Agentは保存先ごとに読み込んで作品として表示する。<br>
 
-[この分野の全部の点（71）](docs/timeline/earn.md)
+[この分野の全部の点（72）](docs/timeline/earn.md)
 
 </details>
 

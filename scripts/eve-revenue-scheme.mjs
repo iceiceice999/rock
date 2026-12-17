@@ -296,7 +296,7 @@ export async function draftFromArchive(id, bytes, prompt, infer, signal) {
   // Keep the assignment and corrections, but omit the demonstration.
   const style =
     type.key === 'copy'
-      ? '商品名Aは機能、Bは色や場面から考える。コピーは「〇〇できる、△△。」の形で、〇〇を説明にある動作、△△を主題語に置き換える。理由は「Aは〇〇、Bは△△を表す。」の形で2案の意味だけを書く。確認事項には未定の情報だけを書く。'
+      ? '商品名Aは機能、Bは色や場面から考える。コピーは「〇〇、△△。」の形で、〇〇を説明にある動作、△△を主題語に置き換える。名詞に「できる」を足さない。理由は「Aは〇〇、Bは△△を表す。」の形で2案の意味だけを書く。確認事項には未定の情報だけを書く。'
       : '';
   const instructions = engineeringInstructions({
     ...rules,
@@ -336,6 +336,8 @@ function checkDraft(type, prompt, text, anchor, fixture) {
   if (unsupported(type, prompt, text))
     errors.push('資料にない数値・機能・寸法や確認済みという断定を加えない。入力の特徴をそのまま使う');
   const body = type.key === 'copy' ? (parts[2] ?? '') : text.split('確認事項　')[0];
+  if (type.key === 'copy' && anchor && body.includes(anchor + 'できる'))
+    errors.push('主題語の直後に「できる」を足さず、説明にある動作を主題語の前に置く');
   if (text.length < 80 || !body.includes(anchor))
     errors.push('入力にある主題語を原稿本文にそのまま入れ、全体は80字以上にする');
   if (

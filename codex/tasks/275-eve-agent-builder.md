@@ -154,3 +154,40 @@ printf '%s\n' 'りんご、みかん、野菜という3語のうち果物だけ�
 - Mac 内で抽出に Qwen 2.5 1.5B、広告見出しに Qwen 3 4B を選び、構造化した回答を確認。架空の案件で担当1体をメモリ上に作り、例題2件が形式検査を通過。Codex と Claude はログイン状態と送信なしの選択まで。Huihui は未導入のため、同意・版・容量の照合と選択を模擬試験した。現行台帳には4候補の実測比較がない。外部推論、応募、購入、本人確認、入金は行っていない。
 - `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` は途中版の全体試験で8,046件通過、6件省略。ブラウザ試験1件がタイムアウトし、Mini の依存検査1件が失敗して中断。専用作業ツリーに `npm --prefix sites/avocado-mini ci` と `npm --prefix toolkits/noah-coconala ci` で指定版を用意し、`node --experimental-strip-types --test --test-concurrency=1 tests/undici-dependency-security.test.mjs tests/eve-smith-mii-browser.test.mjs` で6件すべて通過。
 - 中断後の検査は `npm run fashion:package:check` から `npm run noah:harvest:check` まで verify と同じ順に別途実行し、すべて通過。ビルド、配布ファイル検査、仕事 API の1,918項目を含む。全体検証を最初から最後まで続けて再実行した結果はない。
+
+<a id="revenue-run"></a>
+
+## avokado の案件別の運転（2026-12-18、Mac）
+
+Mac 1 台を事業者の受付兼制作端末として試す。Node 26、Ollama と既定の Qwen を使用。ココナラの公開一覧 1 ページ、該当する詳細を最大 4 件ずつ確認する。テスト手順、広告原稿、商品名とコピー、記事構成、動画台本、説明資料の構成を扱う。本文は命令として扱わず、金額・日程・許諾を確認できる範囲で提案を絞る。
+
+```sh
+node scripts/eve-revenue-run.mjs
+node scripts/eve-revenue-run.mjs --status
+node scripts/eve-revenue-run.mjs --watch
+```
+
+引数なしは 1 回、`--status` は台帳の当月分、`--watch` は処理後 15 分空けて繰り返す。Mac の標準処理は公開募集の確認と提案書・担当 ZIP の作成まで。起動済みの定期検索とは重ねない。定期検索はこのコードを取得するだけでは有効にならない。フォルダは `~/Library/Application Support/Noah/avokado-orders`。ここに空の `STOP` を置くと次の検索と未送信の操作を止める。常駐運転は Ctrl+C でも停止できる。`STOP` を移動すると次の定期検索から再開する。送信済みの操作は取り消さない。
+
+- `last-run.json` に前回の募集件数と見送り理由、`orders.sqlite` に端末 ID、案件、操作と入金の対応を保存。案件番号の下に `proposal.txt`、`estimate.json`、`agent.zip` と制作後の `avokado-番号.txt` がある。端末 ID、顧客の素材、署名ファイル、実際の成果物は事業者内に保管する。複数の端末間で台帳を同期・分配する機能は未接続。
+- 商品数を明記した商品名・投稿原稿は最大 10 点を 1 回で提案。1 点ごとに許可された素材を照合し、重複原稿は保留。制作形式はテキスト。撮影や実地テストなどは含めない。1 回 7 応募まで、1 日 30 応募まで。失敗・結果不明時は再送せず専用 Chrome の受付記録を照合する。
+- 端末別の目標は月 30 万円。実績欄は日本時間の着金月ごとに、銀行着金から確定直接費を引いた合計。手数料はもう一度引かない。接続なしの `linked: false`、確認件数 0 の場合、口座残高は不明。仮払いと検収だけでは計上しない。まとめ振込は Wallet が注文単位に照合・配賦した明細 ID が必要。分割入金、返金と過年度の修正は別途照合する。
+- 価格は自社の内部試算。商品企画の仮例では手数料 22%、予備費 10%、作業と確認費 1,160 円/点、営業と受注対応に 3,000 円/件を置いた。1 点 8,000 円なら残り 1,280 円で月 235 件。8 点合計 64,000 円なら残り 31,240 円で月 10 件。仮の受注率 10% で、それぞれ 2,350 応募と 100 応募に相当する。単品では 30 日間の応募上限 900 件を超える。募集数・受注確率・継続発注は未確認。試算は税・端末購入費・固定費を含まない。
+
+### 実取引用の接続仕様
+
+`--live` を明示した場合だけ、事業者の専用の [Mac 接続](../../toolkits/noah-coconala/README.md) と、運営が登録した署名の照合を有効にする。`--inbox` を併用すると新規検索を省き、既存案件を処理する。応募直前の募集条件は再取得する。運営は事業用の利用資格、操作範囲と提供先の許諾を先に確認する。他人の本人確認情報、アカウントや銀行口座は使わない。
+
+1. 専用フォルダの `keys.json` は `seller` に事業アカウントの数字 ID（文字列）、`route` に事業者本人の端末だけで動く `own` または会社が受けて配る `company`、`broker`、`market`、`jev`、`wallet` に異なる Ed25519 公開鍵（SPKI PEM）を置く。初回に組合せを固定する。署名側の秘密鍵を制作端末へ渡さない。画面上の出品者を確認できないと送らない。既存の `noahEarnRule` で未確認・禁止の経路は止める。現時点でココナラの会社受注・外部分配は未確認。事業者本人の端末でも Broker が当該操作の権限・利用条件を確認する。3 回連続して結果が不明または失敗なら新しい送信を止め、受付記録を照合する。
+2. 各工程で案件フォルダの `工程.request.json` を読み、所管する接続元が照合結果を `工程.proof.json` に原子的に書き込む。形式は `{body, signature}`。body の request は request ファイルの JSON をパース後、キー順を変えずに `JSON.stringify` した UTF-8 の SHA-256 小文字 hex。signature は同様に直列化した body への Ed25519 署名の base64。日時は Unix ミリ秒。リクエストの書換えや承認撤回があれば停止する。署名を生成する実サービス側の接続は別途必要。
+3. 取引成立と支払保全は売り場で成立した記録を照合する。契約条件の勝手な変更、振込申請や銀行操作は行わない。[売上金の受け取り方法](https://help.coconala.com/hc/ja/articles/218722247)に沿って事業者の本人確認と受取口座を用意する。着金は Wallet から照合済みの証拠を受ける。該当する証拠が届かなければ待機する。
+
+| 工程 | 確認者 | body の照合項目（request は共通） |
+| --- | --- | --- |
+| apply / deliver | Broker | allowed、ownerApproved、platformPermitted が true、有効期限 expires。案件・送信先・金額・納期・送信内容を固定し、納品時は検収とファイルのハッシュも含む |
+| order | 取引サービスの接続元 | status は funded、gross、room、scopeAccepted・aiAllowed・redacted が true、material は許可済みの素材のみ。1 商品 1〜3,000 文字、複数商品は商品順の配列。declined は終了 |
+| review | Jev | pass、humanReviewed が true。本人または担当者の内容・権利の確認と独立した検収が必要。送信権限は持たない |
+| accepted | 取引サービスの接続元 | status は accepted、購入者の検収時刻 acceptedAt |
+| paid | Wallet | status は bank_posted、currency は JPY、明細 ID の deposit、契約額 gross、控除額 fee、手取り bank、確定直接費 direct、costFinal が true、着金時刻 postedAt。金額は円単位の整数 |
+
+実行例の [試験](../../tests/eve-revenue-orders.test.mjs) は架空の鍵と取引を一時領域で作る。テストの署名を本番に流用しない。

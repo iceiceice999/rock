@@ -78,6 +78,20 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "earn",
+      "title": "案件別の担当と着金の照合",
+      "detail": "Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。avokado が一括して募集を探し、案件別の "
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-run.mjs",
+      "id": "2026-12-18-earn-7695a7"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "eve",
       "title": "操作ごとに推論先を選ぶ",
       "detail": "Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。",

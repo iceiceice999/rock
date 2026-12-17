@@ -100,7 +100,7 @@ function storeResult(root, scheme, result) {
   return name;
 }
 
-export async function search({ turn = 0, today = day(), read = readCoconalaPublicPage, signal }) {
+export async function search({ turn = 0, today = day(), read = readCoconalaPublicPage, signal, prepare = schemeFor }) {
   signal.throwIfAborted();
   const board = readCoconalaBoard(await read(COCONALA_BOARD_URL));
   if (!board.length) throw Error('募集一覧の形式を確認できません。');
@@ -117,7 +117,7 @@ export async function search({ turn = 0, today = day(), read = readCoconalaPubli
         excluded.push(c.requestId);
         continue;
       }
-      const scheme = schemeFor(p, today);
+      const scheme = prepare(p, today);
       if (scheme) results.push(scheme);
       else excluded.push(c.requestId);
     } catch {
