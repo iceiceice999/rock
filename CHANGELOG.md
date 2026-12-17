@@ -1,4 +1,6 @@
 ## 2026-12-18
+- Mac の [avokado 案件運転](codex/tasks/275-eve-agent-builder.md#revenue-run)を追加。公開募集の選定、案件別の担当生成、応募・納品の許可と取引記録、端末ごとの着金を照合。実取引は未接続（main 直接反映、b9dc05d0121）。
+- [RockstarOS の正式設計](docs/structure/02-rockstaros.md#native-contract)に端末内実行・復旧・更新と[Noah 内の Sky と Eve の役割](docs/structure/04-eve-noa-amc-sky.md#integrated-roles)を反映。[受入試験12件](codex/tasks/306-rockstaros-android-acceptance.md#cases)を定義。設計者の評価は74点から96点。実機未実施（main 直接反映、9543904430e）。
 - [AMC のページ・ファイル担当表](codex/tasks/305-amc-owners.md)を追加。Git 管理下の 9,348 件から 18 の専門担当と独立検収者を引き、共有・保護領域を個別の編集依頼から分離（main 直接反映、4fedb241720）。
 - Mac の Eve が[制作担当の試作・下書き・修正ごとにモデルを選択](codex/tasks/275-eve-agent-builder.md#operation-model)。候補と根拠を表示し、試作時の選択を記録（main 直接反映、ed846851e6f）。
 

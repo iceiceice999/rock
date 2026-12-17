@@ -4,6 +4,39 @@
 
 公開募集から Eve が担当を作り、AMC が案件と担当端末を一度だけ結び付ける。応募は事業者の権限と条件、制作は取引成立・決済保全と素材利用の許諾、納品は独立した Jev の合格と権限を照合する。取引先の検収を経て、Wallet が照合した着金を一つの端末に帰属させる。月 30 万円は目標。初期集計は日本時間の月ごとに手数料控除後の入金から直接費を引いた額。[運転と接続条件](../../codex/tasks/275-eve-agent-builder.md#revenue-run)
 
+<a id="integrated-roles"></a>
+## 2026-12-18　Noah に統合した機能と、Eve が引き受ける仕事
+
+**本人が使うのは Noah と Eve。** Noah で探し、必要ならその場で Eve に相談し、同じ Noah で仕事を追う。Eve は単独で相談から始めてもよい。画面をまとめた後も、作成者・実行者・承認者・検査者を分ける。[OS の実行・復旧条件](02-rockstaros.md#native-contract)を全経路に適用する。
+
+| いまの責任範囲 | 統合された機能 | 引き継がないもの |
+| --- | --- | --- |
+| Noah の探索・接続・掲載・受取 | 旧 Sky の公開画面。カタログ、Tool、MCP・A2A の接続、SDK は Sky の内部実装を使う。Noah 独自の Agent・提供元の経路もある | 掲載、購入、候補の選択、接続済み表示だけで外部操作や支出を許可しない |
+| Eve の相談・Agent 作成 | 旧 Smith → Noa の組み合わせ作成。Noah から候補を受け取り、入力、実行先、期待成果を具体化する。Noah と旧 Noa は別の役割 | 会話を自動で仕事にしない。設計案の保存は実行・公開・合格の証拠にならない |
+| AMC の進行管理 | 旧 Jennifer の段取り。複数工程なら順序、担当、合格条件を定め、差し戻す | 進行担当に本人の承認や Jev の判定を代行させない |
+| Work・Job・Receipt | 旧 Zema の仕事管理。仕事、工程、成果、費用、実行記録を結ぶ。旧名の保存識別子は維持する | 終了通知、Jev の判定、本人の受領、Wallet の精算は別々に記録する |
+
+### コードで追える経路
+
+| 入口 | 実際の受け渡し | 境界 |
+| --- | --- | --- |
+| [Noah の道具一覧](../../app/noah/page.tsx) | `/noah?tab=tools` → [SkyWorkspace](../../components/sky-workspace.tsx) → [接続 API](../../app/api/sky/connections/route.ts) → [operations](../../lib/operations.ts) の `sky_connections` | Tool ごとの利用者・範囲・同意版。[端末](../../app/noah/devices/page.tsx)と[掲載](../../app/noah/publish/page.tsx)も既存部品を使う |
+| [外部 Agent への接続](../../app/api/noah/connect/route.ts)と[一回の依頼](../../app/api/noah/ask/route.ts) | [接続](../../lib/noah-connect.ts)の `noah_connections` → [依頼](../../lib/noah-ask.ts)の `noah_asks` → [Work](../../lib/work-store.ts) の `work_jobs`。外部 Tool の本文・成果は Work に置く | 同じ操作の再受付で呼び直さない。未検査の返答は `review`。停止後の返答を成果に採用しない。後から判明した外部作用は別に照合する |
+| [Eve の相談と作成](../../app/noah/engineering/page.tsx) | 通常の相談、本人用 Agent、端末の指定を分岐。端末指定には `readSkyEveSelection` を使う。別経路の [Noah から Eve の実行](../../app/api/noah/eve/route.ts)は既存の Agent 一覧と Work を参照 | 開発相談のブラウザー内履歴と、明示した実行の記録を混ぜない。選択を示す URL を許可に使わない |
+| [本人の端末で動かす](../../app/api/noah/instances/route.ts) | [端末ごとの設定](../../lib/noah-instances.ts)は `noah_instances`。[端末の申告](../../lib/rockstar-device-profile.ts)と[実行状態の同期](../../lib/eve-runtime-sync.ts)はそれぞれ照合する | 端末の追加だけで別端末の鍵や予約を移さない。中継端末は直接実行できない |
+
+**開発相談の保存先と送信先。** [Eve の相談画面](../../components/noah-engineering-eve.tsx)は[ブラウザーの IndexedDB](../../lib/eve-chat-local.ts)に履歴を保存する。本人が送信すると、[直近10メッセージ以内かつ容量上限内](../../lib/eve-chat.ts)の文脈を[返答用 API](../../app/api/noah/eve-chat/route.ts)に渡す。端末に履歴を残すことと、端末内だけで推論することを区別する。[既存の履歴 API](../../app/api/eve/history/route.ts)を、この相談や端末交代の自動同期先にしない。
+
+**同じ画面に見えることを理由に保存先を統合しない。** 例として、Tool の接続を解除した時はその許可に依存する未送信の工程を止める。別の Agent の接続記録を消さず、それを代替の許可としても使わない。共通の本人資格が失効した場合は、その資格に依存する全経路で新規実行を拒否する。上表は経路別の実装例。全ての依頼が Sky、AMC、Jev を順番に通っているという実装保証はない。
+
+### 旧 URL と現行の入口
+
+[公開ページの判定](../../services/sky-web/main-page-policy.mjs)と[ドメインの処理](../../services/sky-web/domain-router.mjs)を、[転送表](../../services/sky-web/noah-page-routes.mjs)と一緒に読む。avoado.si で 2026-12-18 に公開 URL の HEAD 応答を確認した。
+
+- `/noah` と `/noah/engineering` は 200。旧 `/sky`、`/os/sky` は 308 で `/noah` へ、`/sky/outputs` は `/noah/saved?tab=files` へ、`/sky/devices` は `/noah/devices` へ移る。
+- `/os/eve`、`/amc`、`/zema/amc` は 410。転送表に候補が残っていても、移動先が廃止された公開ページなら案内しない。仕事の管理は `/noah/manage/work` から `/noah/manage/cloud?view=usage#active-work` に移る。
+- 公開ページの転送規則を API や更新要求へ広げない。`/api/sky/*`、`/api/noah/*`、既存の識別子・保存データは維持する。認証済み操作の成否は HTTP のページ応答と別に確かめる。
+
 ## Eve が操作ごとに推論先を選ぶ（2026-12-18、Mac）
 
 制作担当の試作、下書き、修正の直前に、呼び出し元が工程を決める。許可された送信先と起動できる候補を照合し、工程の測定記録があれば既存の品質・検収済み単価・所要時間で選ぶ。未測定なら工程別の優先順であることを明記する。標準は端末内。単発の創作には本人が今回指定して注意に同意した Huihui も使える。共有の棚と常駐処理には入れない。送信後のエラーや拒否で別のモデルに転送しない。推論結果は下書きにとどめ、応募、送信、支払いの許可には使わない。[操作方法](../../codex/tasks/275-eve-agent-builder.md#operation-model)。
@@ -280,7 +313,7 @@ Noahのクラウドを選んだ仕事は、本人のMacが閉じていても、N
 
 ## 1. 一周の流れ（公開入口は Eve と Noah）
 
-ここでは、本人が Eve と新しい Agent を組み立て、Noah で仕事を追う例を示す。すでに使いたい Agent が決まっている場合は、Noah で選んで依頼できる。どちらから始めても、実行前の許可と予算の確認は同じ。
+ここでは、本人が Eve と新しい Agent を組み立て、Noah で仕事を追う設計例を示す。図中の Sky は Noah に統合した内部機能で、利用者が別に開く画面はない。すでに使いたい Agent が決まっている場合は、Noah で選んで依頼できる。どちらから始めても、実行前の許可と予算の確認は同じ。
 
 **依頼から仕事の登録まで**
 
@@ -288,7 +321,7 @@ Noahのクラウドを選んだ仕事は、本人のMacが閉じていても、N
 sequenceDiagram
   participant U as 本人
   participant E as Eve
-  participant S as Sky
+  participant S as Sky（Noah 内部）
   participant A as AMC
   participant W as Work
   participant N as Noah
@@ -342,7 +375,7 @@ sequenceDiagram
 | **AMC** | 工程に分解、担当・順序・合格条件を決め、進行を見る（Jennifer を吸収） | Job の発行、進捗、差し戻し | 評価の最終判断（Jev の仕事） |
 | **Jev** | 成果を独立に評価。権限は持たない | 合格条件、過去の評価 | 実行、変更 |
 | **Spider** | コード・接続先を巡回し、不具合と権限逸脱を探す | 読み取り | 書き込み |
-| **Sky** | Agent・Tool・情報を見つけ、つなぐ場所。MCP / A2A / SDK | カタログ、価格、評価、手数料 | 本人の予算の決定 |
+| **Sky（Noah の内部機能）** | Agent・Tool・情報の探索と接続。MCP / A2A / SDK | カタログ、価格、評価、手数料 | 本人の予算の決定 |
 | **Work・Job・Receipt** | 仕事を登録し、同じ Job の進捗を追い、Receipt に結果を残す | 実行状態、成果への参照、費用の記録 | 本人の承認や独立評価の代行 |
 | **Broker** | 実行前に本人の許可・予算・端末権限を照合する | 承認の記録、予算枠の参照、許可範囲内の実行の取り次ぎ | 本人の許可や予算の拡大 |
 | **Wallet** | 残高・予約・台帳・精算・天引き | お金 | 仕事の判断 |
@@ -361,13 +394,14 @@ sequenceDiagram
 
 | 役割 | lib | app / api | 備考 |
 | --- | --- | --- | --- |
-| Eve | lib/eve-*.ts, lib/zema-chat-session.ts | app/chat, app/zema, app/api/eve | zema-chat-session は Eve 配下へ（task 04） |
+| Noah | lib/noah-connect.ts, lib/noah-ask.ts, lib/noah-instances.ts | app/noah, app/api/noah | 本人の接続・依頼・端末を管理。旧 Sky から引き継ぐ機能は下の行と[対応表](#integrated-roles)を参照 |
+| Eve | lib/eve-*.ts, lib/zema-chat-session.ts | app/noah/engineering, app/api/noah/eve-chat, app/api/noah/eve, app/api/eve | 相談と仕事の API を使い分ける。app/chat と app/zema は旧経路 |
 | Eve のつなぐ役（旧 Noa） | lib/eve-agent-proposal.ts, eve-agent-creation.ts, eve-agent-origin.ts, components/eve-object-agent-creator.tsx | app/api/llm/local-agent | 2026-11-24 に Eve へ統合。ファイル名は既に eve-。コード内の `smith`・`noa` の識別子と API は変えない |
-| AMC | lib/amc-*.ts, lib/jennifer-amc-*.ts, lib/jennifer-*.ts | app/amc, app/api/amc, app/api/jennifer | 内部名と互換入口の整理はtask40。移動だけを機能統合の完了としない |
+| AMC | lib/amc-*.ts, lib/jennifer-amc-*.ts, lib/jennifer-*.ts | app/amc, app/api/amc, app/api/jennifer | app/amc は旧経路。公開ページの廃止と内部の進行管理を区別する |
 | Jev | lib/jev-evaluation.ts, jev-transport.ts, android/jev-provider | app/api/jev-evaluation | — |
 | Spider | lib/spider-*.ts, toolkits/spider-guard | — | .github/workflows/spider-codeql.yml |
-| Sky | lib/sky-*.ts | app/sky, app/api/sky, services/sky-* | 接続契約を保持。フォルダ整理はtask08 |
-| Work | lib/work-*.ts, lib/workflow.ts | app/work, app/api/work-jobs, app/api/jobs | — |
+| Noah 内の Sky | lib/sky-*.ts, lib/operations.ts | components/sky-workspace.tsx, app/api/sky, services/sky-* | app/sky は旧経路。内部の接続契約を保持する |
+| Work | lib/work-*.ts, lib/workflow.ts | app/noah/manage/[group], app/api/work-jobs, app/api/jobs | Noah の管理画面で進行中の仕事を追う。app/work は旧経路 |
 | Broker | lib/a2a-broker-*.ts, lib/agent-control-plane.ts | app/api/agent-control-plane | — |
 | Wallet | lib/wallet*.ts, lib/settlement.ts | app/wallet, app/api/wallet, app/api/earnings, services/sky-billing | — |
 

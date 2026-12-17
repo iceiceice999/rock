@@ -1,3 +1,5 @@
+> **2026-12-18　公開画面の統合**　[設計02 §6〜10](structure/02-rockstaros.md#native-contract) と [設計04 の統合範囲](structure/04-eve-noa-amc-sky.md#integrated-roles)を優先する。Noah の中で旧 Sky の探索・接続・掲載・受取を扱い、Eve は相談と組み立てを担う。旧 URL や API の名前から独立した公開サービスを追加しない。 以下の旧単独版と当時の起動先は履歴として残す。
+
 ## タイムラインでコードを共有する
 
 Skyの「コード」から、エージェントのコードとlicenseを明示公開する。更新は新しいコミットになり、全文・履歴・差分を確認できる。標準のSPIDERは所有者がSecret Checkへ変更、または取り外し可能。各版の保護範囲を表示し、コード公開を実行許可や審査済みToolとして扱わない。[保存・復旧・権限の契約](sky-tools-complete-design.md#skyタイムラインのエージェントコードと交換可能な保護)。

@@ -191,3 +191,10 @@ node scripts/eve-revenue-run.mjs --watch
 | paid | Wallet | status は bank_posted、currency は JPY、明細 ID の deposit、契約額 gross、控除額 fee、手取り bank、確定直接費 direct、costFinal が true、着金時刻 postedAt。金額は円単位の整数 |
 
 実行例の [試験](../../tests/eve-revenue-orders.test.mjs) は架空の鍵と取引を一時領域で作る。テストの署名を本番に流用しない。
+
+### 運転と検査の記録（2026-12-18）
+
+- 事業者側の Mac で、公開募集だけを 6 時間ごとに確認するユーザー単位の定期実行を登録。コマンドは上記の引数なし。初回終了コード 0。公開一覧 40 件から 3 件の詳細を確認し、1 件は条件外、残りは応募数と納期のため見送り。応募、実受注、納品、出金操作なし。実際の入金は未確認。
+- 非公開の模擬環境で Qwen による試作のやり直しと新規原稿作成を実行。模擬署名で応募、受注、独立検収、納品、購入者検収、入金を照合。事業者の台帳とは分離。別プロセスの同時起動を拒否し、終了後に同じ端末として再開できた。実取引の署名発行元、本人・売り場での運転許諾、振込先の接続と複数端末への割当は未確認。
+- `node --test tests/eve-revenue-*.test.mjs tests/eve-operation*.test.mjs toolkits/noah-coconala/test/background.test.mjs` は最終差分で 52 件合格。型、lint、設計、年表、担当、リポジトリを照合。
+- `npm run verify` の主試験は 8,060 件通過、6 件省略、既存の復旧試験 2 件が一時領域の容量不足と DB ファイルのオープン失敗で中断。テストの削除なし。`TMPDIR=/private/tmp node --test tests/sites-owner-workspace-recovery.test.mjs` で同ファイル 6 件がすべて通過。後続の各検査を分割実行。ローカルの API 試験でも空き容量不足が発生し、dist 複製時に Node の COPYFILE_FICLONE を指定して再実行。仕事 API 1,918 項目、CSV 385 項目に合格。ほかの後続検査も通過。全体の一括合格は未確認。
