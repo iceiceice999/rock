@@ -42,3 +42,10 @@
 - 環境はホスト、仮想機、試験アプリ、実機 OS、配布候補に分ける。機種や版の異なる結果は別行にする。実機の初期値は全件未実施。
 - 未測定・未検査・条件未確定は合格に含めない。成果を作った担当は独立検収を兼ねない。設計の点数が上がっても配布を自動許可しない。
 - この設計に対応する既存の回帰試験は `tests/noah-route-unification.test.mjs`、`tests/noah-ask.test.mjs`、`tests/eve-operation-model.test.mjs`、`systems/rock-star-os/tests/test_os_runner_control.py` など。公開ルートと API、送信、停止、結果不明を別々に確認する。
+
+## 改訂時の検証記録（2026-12-18、9543904430e）
+
+- `npm run verify` は型検査、lint、主テスト（8,057件成功、6件スキップ、失敗0）、ビルド、配信ファイルの参照検査まで通過。`test:api` の一時領域の作成時に空き容量が不足。ビルド終了後、同じビルドを使い、`node scripts/check-work-api.mjs` は1,918項目成功。CSV 検査も一時領域不足で中断したため、作業用のビルド依存を整理し、`node scripts/check-csv-storage.mjs` が385項目成功。続いて `npm run mission:check && npm run work:check && npm run bot:check && npm run noah:harvest:check` が通過。
+- 主テストのうち Noah・Eve・端末連携の9ファイル81件と、開発相談・履歴の6ファイル42件を個別にも再実行し、全件成功。`systems/rock-star-os` で `PYTHONPATH=src:os:tests python3 -B -m unittest -v test_storage test_os_runner_control test_managed_restore_interruptions test_managed_restore test_os_platform` は60件成功。ホスト上の模擬データで確認した。
+- `npm run design:check`、`npm run timeline:check`、`npm run sky:check`、`npm run android:architecture:check` で設計と構成を照合。20項目の再集計と全12件への対応を確認。公開 URL は HEAD 応答のみを確認した。
+- `npm run android:first-flash:check` の判定は **0/4、書き込み不可**。署名鍵の実運用、旧版拒否、純正復旧ファイル、鍵喪失時の復元の証拠が必要。今回の検証に実機書き込み・配布・本番での認証済み操作は含まない。
