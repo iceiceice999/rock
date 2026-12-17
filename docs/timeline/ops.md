@@ -2,13 +2,15 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 116
+[年表の入口](README.md)　点 117
 
 ## 2026-12
 
-● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
+● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
 ● 2026-12-18　**各ページとファイル群の担当を決めて AMC が統括する**　— Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。　〔コードあり: `scripts/amc-owners.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
+│<br>
+◐ 2026-12-18　**avokado に核融合エネルギー研究部門を設置**　— 宇宙の居住区の電源を長期目標に、材料研究担当と独立検証担当が公開文献の比較から始める。　〔設計書だけ: `docs/research/fusion-energy-material-review.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ● 2026-12-14 15:05　**Eye は自分の住所（/eye/…）の中だけ。普通の頁には出さない**　— 普通の住所には保存した物があっても Eye を出さず、前の印は消す。/eye/&lt;住所&gt; がその頁の Eye。Eye の中で進んだ先も /eye/… のまま、アカウント無しで全部変えられる。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L16)<br>
 │<br>

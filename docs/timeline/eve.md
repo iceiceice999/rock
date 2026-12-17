@@ -8,7 +8,7 @@
 
 ● 2026-12-18　**操作ごとに推論先を選ぶ**　— Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。　〔コードあり: `lib/eve-operation-model.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
 │<br>
-◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)　（主な分野: つなげる・動かす・クラウド）<br>
+◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
 ◐ 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔設計書だけ: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L43)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
