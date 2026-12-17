@@ -41,7 +41,7 @@
 
 読み方の決まり:
 
-- ページ・ファイルの担当は `npm run amc:owners -- plan <URLのパスまたはファイル> …` で引く。AMC が担当別に分け、共用ファイルは現担当に集約し、実装者と別の人員が検収する（[手順](docs/structure/09-repo-layout.md#amc-owners)）。
+- ページ・ファイルの担当は `npm run amc:owners -- plan <URLのパスまたはファイル> …` で引く。AMC が担当別に分け、共用ファイルは現担当に集約し、実装者と別の人員が検収する（[手順](docs/structure/09-repo-layout.md#amc-owners)・[常時巡回](codex/tasks/307-amc-patrol.md)）。
 - 検索は `rg` を使い、地図が示したパスに絞る（例: `rg -n "語" lib/noah-teikibin*.ts`）。`grep -R`・`git grep`・`find`・`ls lib` で全体をなめない。ルートの `.ignore` が、歴史（archive/, docs/evidence/ など）と 1 行が巨大なデータを `rg` から外している。歴史を調べる必要がある task だけ `--no-ignore`。
 - 追記する文書は、書く所だけ読む。`CHANGELOG.md` は先頭 15 行。`docs/structure/07-decisions-from-minutes.md`（311KB）は先頭 5 行を読み、見出しのすぐ下に足す。`codex/tasks/00-index.md`（87KB）は `rg -n` で該当の行を探し、その行だけ直す。
 - `data/` の大きい JSON は全部読まない。`jq` か `rg` で要る所だけ取り出す。

@@ -70,6 +70,27 @@ await test('具体的な URL、ルートグループ、固定リンク、可変�
   assert.throws(() => tasks());
 });
 
+await test('URL の先頭に近い固定の節を優先し、同順位なら担当を確定しない', () => {
+  assert.deepEqual(tasks('/api/noah/sns/rules/callback')[0].paths, [
+    'app/api/noah/sns/rules/[id]/route.ts',
+  ]);
+  assert.deepEqual(tasks('/api/noah/sns/example/callback')[0].paths, [
+    'app/api/noah/sns/[provider]/callback/route.ts',
+  ]);
+  const routes = [
+    'app/noah/[id]/page.tsx',
+    'app/noah/[...rest]/page.tsx',
+    'app/noah/[id]/[[...more]]/page.tsx',
+  ];
+  for (const paths of [routes, [...routes].reverse()]) {
+    assert.deepEqual(plan(inventory(paths), ['/noah/example']).tasks[0].paths, [
+      'app/noah/[id]/page.tsx',
+    ]);
+  }
+  const ambiguous = inventory([...routes, 'app/noah/[slug]/page.tsx']);
+  assert.throws(() => plan(ambiguous, ['/noah/example']), /正確なパス/);
+});
+
 await test('AMC はページ別・機能別の編集範囲を分け、料金・権限の検収は DEV10 に回す', () => {
   const draft = plan(index, [
     '/noah/profile',

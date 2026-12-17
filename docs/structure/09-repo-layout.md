@@ -41,6 +41,8 @@
 - `npm run amc:owners -- plan /noah/profile components/noah-profile.tsx` で指定した範囲だけの担当・検収者・検証方法を引く。担当の照会では起動や承認を行わない。
 - パスを追加したら Git に登録し、`npm run amc:owners -- check` で担当漏れを確かめる。`npm run verify` でも同じ検査が走る。
 
+[AMC の常時巡回](../../codex/tasks/307-amc-patrol.md) はこの担当表の個別担当だけを順番に取り上げる。`npm run amc:patrol -- status` で実行中の範囲、次の候補、本人の選択待ちと直近の結果を確認できる。
+
 ### 2.2 一覧をファイルに書いて残さない理由
 
 ファイルの一覧・行数・行の範囲は、編集のたびに変わる。文書に書いて残すと古くなり、並行して進む作業の枝どうしでぶつかる。だから、毎回 Git の追跡ファイルから作る。手で保つのは `data/repo-areas.json` だけで、中身は置き場所と呼び名なので、めったに変わらない。

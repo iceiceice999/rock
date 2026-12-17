@@ -253,7 +253,8 @@ function lookup({ paths, routes }, key) {
   const parts = url.split('/');
   if (parts.some((part) => part === '.' || part === '..'))
     throw new Error('不正なパス: ' + key);
-  const matches = [];
+  let bestPriority = '';
+  let match;
   for (const [route, row] of routes) {
     const pattern = route.split('/');
     const tail = pattern.at(-1);
@@ -267,16 +268,25 @@ function lookup({ paths, routes }, key) {
     )
       continue;
     if (
-      pattern.every(
+      !pattern.every(
         (part, i) =>
           part === parts[i] || (/^\[[^\]]+\]$/.test(part) && parts[i]),
       )
     )
-      matches.push(row);
+      continue;
+    // 左から最初に異なる節で決める。終端 > 固定 > 可変 1 節 > 可変長。
+    const priority =
+      pattern.map((part) => (part.startsWith('[') ? '1' : '2')).join('') +
+      (catchAll ? '0' : '3');
+    if (priority > bestPriority) {
+      bestPriority = priority;
+      match = row;
+    } else if (priority === bestPriority) {
+      match = undefined;
+    }
   }
-  if (matches.length !== 1)
-    throw new Error('正確なパスまたはルートを指定: ' + key);
-  return matches[0];
+  if (!match) throw new Error('正確なパスまたはルートを指定: ' + key);
+  return match;
 }
 
 export function plan(index, targets) {

@@ -44,7 +44,7 @@ npm run --silent amc:owners -- files > /tmp/amc-files.tsv
 1. [司令官](../../data/amc/agent-definitions.json) が目的、版、対象パス、依存、成果物、合格条件を固定する。割当結果は下書きで、権限や本人の承認を与えない。`handoffs` は通常の編集依頼から外す。
 2. [現行の分担](../../docs/workstreams/10-git-ci-operations.md) と実行枠を照合する。統括・検収を含めて同時に最大 3。編集中のファイル、共用ファイル、依存のある作業は順に進める。専門 Agent を使えない場合は担当と編集範囲を AMC の実行担当に明示する。
 3. 実装者が差分と試験結果を提出する。別担当が同じ版と合格条件で確認する。通常は DEV11、権限・課金・統合などは DEV10。失敗は該当担当に返す。本人には結果、未確認の事項、判断が必要な場合の選択肢と推奨理由を返す。
-4. `npm run amc:owners -- check` は未分類、担当定義の不一致、ルートの重複、自己検収を検出する。`npm run repository:check` と `npm run verify` でも実行する。既存の AMC を呼び出して使う。常駐プロセスや新しい進捗台帳は増やさない。
+4. `npm run amc:owners -- check` は未分類、担当定義の不一致、ルートの重複、自己検収を検出する。`npm run repository:check` と `npm run verify` でも実行する。既存の AMC を呼び出して使う。[常時巡回の運用](307-amc-patrol.md)も同じ担当表を使う。
 
 ## 2026-12-18 の検収記録
 
