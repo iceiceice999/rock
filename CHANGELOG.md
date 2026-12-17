@@ -1,4 +1,5 @@
 ## 2026-12-17
+- 宇宙を旅する居住可能なコロニーを作るという長期目標を README と設計文書の全体像・決定記録に明記（main 直接反映）。
 - CardputerのDJI直結でPLUG RXのまま進まない症状を記録。USB接続の段階表示、認識済み機器の再確認、音声受信表示の判定を追加（main 直接反映）。
 - Cardputer ADVにDJI Mic Mini向けUSBホストとオフラインの呼びかけ・集中タイマー操作を試作。実機の試験範囲は[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に記載（main 直接反映）。
 - Noahの公開Agent詳細に共有ボタンを設置。X・LINE・端末共有、画像と動画の保存、ACE-Stepの表紙選択に対応（main 直接反映）。
