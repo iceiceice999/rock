@@ -4,6 +4,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { report as reinvestment } from '../scripts/eve-reinvestment.mjs';
 import {
   advance,
   digest,
@@ -167,7 +168,7 @@ await test('信頼先の分離。公開募集だけでは何も送信しない�
 });
 
 await test('応募・仮払い・制作・独立検収・納品・購入者検収・着金を分け、銀行の差引額を日本時間で一度だけ計上', async (t) => {
-  const { run, row, next, sent, options, proof } = setup(t);
+  const { run, row, next, sent, options, proof, config } = setup(t);
   await run();
   await next('apply', grant);
   assert.equal(row().state, 'applied');
@@ -208,6 +209,25 @@ await test('応募・仮払い・制作・独立検収・納品・購入者検�
   const total = options.ledger.report(now);
   assert.equal(total.confirmed, 1);
   assert.equal(total.net, payment.bank - payment.direct);
+  const base = mkdtempSync(join(tmpdir(), 'order-handoff-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const { cpSync } = await import('node:fs');
+  const copy = join(base, 'avokado-orders');
+  cpSync(options.root, copy, { recursive: true });
+  writeFileSync(join(copy, 'keys.json'), JSON.stringify(config), {
+    mode: 0o600,
+  });
+  const pending = reinvestment(base, now);
+  assert.equal(pending.accounts.own.status, 'owner');
+  writeFileSync(
+    join(copy, 'reinvestment-owner.json'),
+    JSON.stringify({ owner: 'own', scope: pending.awaitingOwner[0].scope }),
+    { mode: 0o600 },
+  );
+  const report = reinvestment(base, now);
+  assert.equal(report.accounts.own.netYen, total.net);
+  assert.equal(report.accounts.own.status, 'conditions');
+  assert.equal(report.accounts.company.netYen, null);
   assert.equal(total.gap, 300000 - total.net);
   assert.equal(
     options.ledger.report(Date.parse('2026-12-31T15:00:00Z')).net,
