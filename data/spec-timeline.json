@@ -166,6 +166,20 @@
       "date": "2026-12-18",
       "time": null,
       "area": "ops",
+      "title": "avokado に核融合エネルギー研究部門を設置",
+      "detail": "宇宙の居住区の電源を長期目標に、材料研究担当と独立検証担当が公開文献の比較から始める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "avokado に核融合エネルギー研究部門を設置する。"
+      },
+      "status": "docs",
+      "evidence": "docs/research/fusion-energy-material-review.md",
+      "id": "2026-12-18-ops-5bfde7"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "ops",
       "title": "Eve が作業に適した LLM を選び、トークンの消費を抑える",
       "detail": "AMC の巡回はクラウドとオフラインに対応し、Eve は作業・検収の品質とトークン数を比べる。",
       "source": {

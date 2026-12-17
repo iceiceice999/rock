@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { entryPoint, inventory, plan } from '../scripts/amc-owners.mjs';
 import { loadDefinition, trackedFiles } from '../scripts/map.mjs';
 import { launchArgs } from '../scripts/amc-agent.mjs';
@@ -7,6 +8,28 @@ import { launchArgs } from '../scripts/amc-agent.mjs';
 const files = trackedFiles();
 const index = inventory(files);
 const tasks = (...targets) => plan(index, targets).tasks;
+
+await test('核融合エネルギー研究部門の文献評価を全社役割台帳どおりに分担する', () => {
+  const company = JSON.parse(
+    readFileSync(new URL('../data/company-role-map.json', import.meta.url), 'utf8'),
+  );
+  const departments = company.companyFunctions.filter(
+    (row) => row.area === '核融合エネルギー研究部門',
+  );
+  assert.equal(departments.length, 1);
+  const { charter, lead, reviewer, support, accountable } = departments[0];
+  assert.equal(accountable, 'CEO');
+  assert.equal(lead, 'DEV20');
+  assert.equal(reviewer, 'DEV11');
+  assert.deepEqual(
+    tasks(charter).map((task) => [task.roleId, task.reviewerRoleId]),
+    [[lead, reviewer]],
+  );
+  const catalog = JSON.parse(
+    readFileSync(new URL('../data/amc/company-roles.json', import.meta.url), 'utf8'),
+  );
+  for (const id of support) assert.ok(catalog.roles.some((role) => role.id === id), id);
+});
 
 await test('Git の全パスを一度だけ数え、保全・対象外を除く全件に実在する担当と別の検収者を付ける', () => {
   assert.equal(files.length, index.paths.size);

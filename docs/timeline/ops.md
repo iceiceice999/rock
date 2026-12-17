@@ -2,13 +2,15 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 117
+[年表の入口](README.md)　点 118
 
 ## 2026-12
 
-● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
+● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)<br>
 │<br>
 ● 2026-12-18　**各ページとファイル群の担当を決めて AMC が統括する**　— Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。　〔コードあり: `scripts/amc-owners.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+│<br>
+◐ 2026-12-18　**avokado に核融合エネルギー研究部門を設置**　— 宇宙の居住区の電源を長期目標に、材料研究担当と独立検証担当が公開文献の比較から始める。　〔設計書だけ: `docs/research/fusion-energy-material-review.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
 │<br>
 ● 2026-12-18　**Eve が作業に適した LLM を選び、トークンの消費を抑える**　— AMC の巡回はクラウドとオフラインに対応し、Eve は作業・検収の品質とトークン数を比べる。　〔コードあり: `scripts/amc-eve-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
