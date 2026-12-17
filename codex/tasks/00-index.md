@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ RockstarOS を使うコロニーのロードマップを作成（2026-12-17、2414b65269b）。npm run project:check、npm run repository:check、内部リンク先、git diff --check、C0.1 runtime の python3 run_checks.py（模擬35件）合格。G1のOS統合・実機試験は未実施。
+
 - ✅ avokado の長期目標「宇宙を旅する居住可能なコロニーを作る」を README と設計文書に記録（2026-12-17、75a104ed5d4）。git diff --check 合格。npm run verify は lib/noah-depth-gif-worker.ts の onnxruntime-web/wasm を解決できず型検査で停止。
 
 - ✅ CardputerのUSB接続診断と音声受信表示を実装（2026-12-17、098fe142741）。ビルド、C++ 12本、Python 4本、関連8検査に合格。初版の実機は受信機点灯後もPLUG RXで停止。診断版の実機検証とDJI経由の音声操作は未確認。
