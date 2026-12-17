@@ -41,7 +41,7 @@ export function discover(seen, turn, signal) {
   });
 }
 
-export async function infer(model, messages, signal) {
+export async function infer(model, messages, signal, fields = ['課題', '試作', '検収', '提案', '確認事項']) {
   const local = async (path, body) => {
     const res = await fetch('http://127.0.0.1:11434/api/' + path, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]),
@@ -63,7 +63,6 @@ export async function infer(model, messages, signal) {
     )
   )
     throw Error('固定モデル待ち');
-  const fields = ['課題', '試作', '検収', '提案', '確認事項'];
   const reply = await local('chat', {
     model,
     messages,

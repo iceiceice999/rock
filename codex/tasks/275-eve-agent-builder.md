@@ -80,3 +80,32 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 2026-12-14 88079567d39。Eyeの収益Agentで共通認証を先に照合する。node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/noah-eye.test.mjs tests/request-auth.test.mjs tests/rockstar-password.test.mjs は48件合格。運転開始と自動周回は、運営者の本番記録で判定する。
 
 2026-12-14 Eyeの /eye/operations はeSIMの会員登録を引き継ぐ。本人確認と運転権限を分け、端末だけの登録では開始しない。本番の発行・周回は未確認。
+
+<a id="local-service-agents"></a>
+
+## Macで公開募集から制作担当を作る
+
+Node 26、Ollama と既存の Eve が指定する qwen3:4b のモデル版を使う。プロジェクトのルートで次のいずれかを実行する。
+
+```sh
+# 1回検索して試作する
+node --experimental-strip-types scripts/eve-revenue-factory.mjs
+# 検索を繰り返す。停止は Ctrl+C
+node --experimental-strip-types scripts/eve-revenue-factory.mjs --watch
+# 作成済みの担当に新しい依頼を1行で渡す。末尾は saved または reused の name
+node --experimental-strip-types scripts/eve-revenue-factory.mjs --run copy-audience
+```
+
+- 1回につきココナラの公開一覧1ページ、候補の詳細を最大4件読む。継続時は処理後15分待つ。端末内の処理は1件ずつ、次の候補まで最低1秒あける。Macの電源とネット接続が必要。自動起動や外部への書き込みは行わない。
+- 商品名・コピー、投稿原稿、記事構成、動画台本、資料構成、テスト手順の6種類で、用途に応じた指示を選ぶ。秘密情報、生成利用の禁止、期限切れなどを検出した案件は除外する。判定は文字列に基づくため条件の最終確認は本人が行う。
+- 原案件の採否と、成果物の一部分を別途提供する案を分ける。手数料や本人の確認時間は既存の Sky の仮定を使う。営業、追加修正、税は試算に含めない。入金は未確認のままにする。
+- 保存先は `~/Documents/Eve-Cardputer/Noah-Agents/services/<担当ID>/`。提供条件を `scheme.json` と `report.md` に残す。架空の1題（コピーと投稿は2題）で形式、重要語、一部の不用意な断定を調べ、失敗時は指示を直して1回だけ再試行する。合格したときだけ ZIP と試作例を残す。同種の担当は再利用し、失敗した同じ募集の再試作は見送る。
+- `--run` は ZIP のルールをデータとして読み、入力を Mac 内のモデルに渡す。新しい依頼では文体見本を外し、試作と共通の形式・重要語・一部の断定を検査する。1回再試行しても違反が残ると表示を保留する。この検査は Mac のコマンドにあり、ZIP 単体での実行には含まれない。新しい下書きはターミナルに表示する。本人が事実、表現、許諾、権利、納期を確認する。応募、契約、納品、請求、決済、公開登録には接続しない。
+
+### 試験記録（2026-12-17）
+
+初版では主機能の脱落、語順だけの違い、入力にない効能の付加を確認。別の題材と広告表示を含む検査を追加した。公開募集から作った担当の試験には架空の文具、雑貨、携帯タイマーを使った。40件中4件の詳細を取得し、2件を除外。残る2件の元案件も応募数と納期で見送り。商品名・投稿原稿に限った2体で4回の試作、ZIP内のテストと結果ファイルの照合を実施。新しい題材で文体見本のボタン機能や未確認の収納性を加えた例があり、検査を追加した。外部の受注・入金や販売品質の合格は確認していない。
+
+```sh
+node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/eve-agent-builder.test.mjs tests/eve-agent-engineering.test.mjs tests/sky-recipe-planner.test.mjs tests/sky-gig-desk.test.mjs
+```
