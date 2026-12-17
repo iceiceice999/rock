@@ -714,6 +714,8 @@ npm run dev
 
 ### mii 本体での操作と検証
 
+◐ Cardputer ADV から [Mac の Codex・Claude に質問する](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#codex-と-claude-に声で質問する)。呼び名で選び、送信先と質問を本体で確認。回答全文はMacに保存。<br>
+
 ◐ miiの音声で[海辺の集中タイマー](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)を作成・修正。MacのNoah workspaceで同じIDの版を保存し、Chromeで動作、本体に静止画を表示。<br>
 ◐ 2026-12-16　**手振りでEveを起動する試作**　Wで「タイマー」の見本を登録。Wi-Fiの変化で起動して声を照合し、タイマーの停止・再開を本体で行う。[操作と限界](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。<br>
 ◐ 2026-12-16　**NoahのWi-Fi動作検知**　CardputerでMを押し、ルーターからの電波の変化に画面と音で反応する試作。[手順と制限](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md)。実機で歩行時の表示とビープ音を確認。人以外の動きにも反応する。<br>
