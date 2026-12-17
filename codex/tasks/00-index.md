@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ avokado の長期目標「宇宙を旅する居住可能なコロニーを作る」を README と設計文書に記録（2026-12-17、75a104ed5d4）。git diff --check 合格。npm run verify は lib/noah-depth-gif-worker.ts の onnxruntime-web/wasm を解決できず型検査で停止。
+
 - ✅ CardputerのUSB接続診断と音声受信表示を実装（2026-12-17、098fe142741）。ビルド、C++ 12本、Python 4本、関連8検査に合格。初版の実機は受信機点灯後もPLUG RXで停止。診断版の実機検証とDJI経由の音声操作は未確認。
 
 - ✅ Cardputer ADVのDJI Mic Mini用USBホスト試作と実機へのアプリ更新（2026-12-17、6c2d12cfe96）。C++ 12本、Python 4本、模擬音声での停止と再開、書き込み前後の領域照合と通常起動を確認。実際の受信機から本体への音声入力と声だけでの操作は未確認。
