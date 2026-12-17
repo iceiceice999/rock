@@ -1,3 +1,6 @@
+## 2026-12-18
+- Mac の Eve が[制作担当の試作・下書き・修正ごとにモデルを選択](codex/tasks/275-eve-agent-builder.md#operation-model)。候補と根拠を表示し、試作時の選択を記録（main 直接反映、ed846851e6f）。
+
 ## 2026-12-17
 - Cardputer ADV の Noah に公開募集の定期検索、6分野の作例と本人用下書き、端末内保存・USB読取を追加。[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)（main 直接反映）。
 - Cardputer ADV に Mac の Codex・Claude を声で選び、本体で確認後に質問する専用起動モードを追加。USB応答とCodexの短文応答を個別確認。Claudeは残高不足、実音声の往復は未確認（main 直接反映）。

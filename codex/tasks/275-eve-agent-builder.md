@@ -85,7 +85,7 @@ node scripts/eve-revenue-loop.mjs cloud-stop
 
 ## Macで公開募集から制作担当を作る
 
-Node 26、Ollama と既存の Eve が指定する qwen3:4b のモデル版を使う。プロジェクトのルートで次のいずれかを実行する。
+Node 26 と、既定では Ollama に用意した Eve の指定版 qwen3:4b または qwen2.5:1.5b を使う。プロジェクトのルートで次のいずれかを実行する。
 
 ```sh
 # 1回検索して試作する
@@ -100,7 +100,7 @@ node --experimental-strip-types scripts/eve-revenue-factory.mjs --run copy-audie
 - 商品名・コピー、投稿原稿、記事構成、動画台本、資料構成、テスト手順の6種類で、用途に応じた指示を選ぶ。秘密情報、生成利用の禁止、期限切れなどを検出した案件は除外する。判定は文字列に基づくため条件の最終確認は本人が行う。
 - 原案件の採否と、成果物の一部分を別途提供する案を分ける。手数料や本人の確認時間は既存の Sky の仮定を使う。営業、追加修正、税は試算に含めない。入金は未確認のままにする。
 - 保存先は `~/Documents/Eve-Cardputer/Noah-Agents/services/<担当ID>/`。提供条件を `scheme.json` と `report.md` に残す。架空の1題（コピーと投稿は2題）で形式、重要語、一部の不用意な断定を調べ、失敗時は指示を直して1回だけ再試行する。合格したときだけ ZIP と試作例を残す。同種の担当は再利用し、失敗した同じ募集の再試作は見送る。
-- `--run` は ZIP のルールをデータとして読み、入力を Mac 内のモデルに渡す。新しい依頼では文体見本を外し、試作と共通の形式・重要語・一部の断定を検査する。1回再試行しても違反が残ると表示を保留する。この検査は Mac のコマンドにあり、ZIP 単体での実行には含まれない。新しい下書きはターミナルに表示する。本人が事実、表現、許諾、権利、納期を確認する。応募、契約、納品、請求、決済、公開登録には接続しない。
+- `--run` は ZIP のルールをデータとして読み、既定では入力を Mac 内のモデルに渡す。新しい依頼では文体見本を外し、試作と共通の形式・重要語・一部の断定を検査する。1回再試行しても違反が残ると表示を保留する。この検査は Mac のコマンドにあり、ZIP 単体での実行には含まれない。新しい下書きはターミナルに表示する。本人が事実、表現、許諾、権利、納期を確認する。応募、契約、納品、請求、決済、公開登録には接続しない。
 
 ### 試験記録（2026-12-17）
 
@@ -109,3 +109,48 @@ node --experimental-strip-types scripts/eve-revenue-factory.mjs --run copy-audie
 ```sh
 node --experimental-strip-types --test tests/eve-revenue-*.test.mjs tests/eve-agent-builder.test.mjs tests/eve-agent-engineering.test.mjs tests/sky-recipe-planner.test.mjs tests/sky-gig-desk.test.mjs
 ```
+
+
+<a id="operation-model"></a>
+
+## Mac の Eve で操作ごとにモデルを選ぶ（2026-12-18）
+
+プロジェクトのルートで Node 26 を使う。まず `--preview` で工程、候補、選択結果、理由を表示できる。入力を読まず、推論も発注しない。
+
+```sh
+node scripts/eve-operation.mjs extract --preview
+node scripts/eve-operation.mjs code --allow-codex --allow-claude --preview
+node scripts/eve-operation.mjs creative --allow-huihui --preview
+printf '%s\n' 'りんご、みかん、野菜という3語のうち果物だけを抽出して。' | node scripts/eve-operation.mjs extract
+```
+
+### どの工程に使うか
+
+- Mac で制作担当を作るときと `--run` で下書きを作るときに、推論の直前に毎回選ぶ。テスト手順は code、記事や資料の構成は plan、コピー・投稿・台本は creative、検査で指示を直した回は revise。候補と理由を標準エラーに出す。試作時の各回の工程、モデル名と理由は担当の `scheme.json` と `report.md` にも残る。ZIP にある単体実行用の設定は変えない。
+- 単独の工程も実行できる。標準入力は許可済みの文章を3,000文字まで。既定では Mac の Ollama だけを使う。準備済みで版の一致するモデルのうち、ファイル容量が搭載メモリの4分の1以内のものを候補にする。
+- 単発の実行で `--allow-codex`、`--allow-claude` を指定した場合に限り、該当 CLI のログイン状態を調べる。例は `node scripts/eve-revenue-factory.mjs --run copy-audience --allow-codex --allow-claude`。作成済みの担当 ID を使う。許可した外部サービスに選ばれた回の入力と指示が送られ、利用枠を消費する場合がある。ログイン成功から残高や応答成功は判断できない。外部へ出せない資料では指定しない。
+- `--allow-huihui` は単発の創作に限る。先に同じ作業フォルダの Noah で Huihui Qwen3 4B の注意に同意して準備する。保存した同意、準備状態、専用の名前とモデル版を照合する。指定しても未準備なら候補から外れる。共有の評価台帳には載せない。
+- `--watch` と `eve-revenue-loop.mjs start` の常駐処理は通常のローカルモデルだけ。Mac のコマンドからクラウド定期実行、ブラウザの設定、既存 ZIP の実行先は変わらない。
+
+### 選択理由の読み方
+
+`measured` は月次台帳の工程・実行場所・モデル名が一致し、同じ例題に合格した候補から、既存の品質基準、検収済み1件の費用、応答時間で選んだ場合。利用可能な合格候補がなく上限指定もないときは、未計測の候補から次の優先順で選び `preference` と表示する。これは初期設定で、実測順位ではない。例題に不合格の候補を未計測扱いで再利用しない。
+
+| 工程 | 未計測時の優先順 |
+| --- | --- |
+| 分類 classify・抽出 extract | 小さいローカルモデルから、Claude、Codex |
+| コード・試験手順 code、修正 revise | Codex、Claude、ローカル |
+| 計画 plan | Claude、Codex、ローカル |
+| 要約 synthesize | Claude、ローカル、Codex |
+| 創作 creative | 指定済みの Huihui、Claude、通常のローカル、Codex |
+
+`--max-median-ms=3000` は応答時間の中央値3秒まで、`--max-milli-yen=500` は検収済み1件の平均費用0.5円までの比較条件。どちらも過去の測定値で絞り込む。指定した値が未計測なら除外し、候補がなくなれば送信前に止まる。実際の利用料や待ち時間の上限を保証する機能はない。
+
+依頼文やモデルの出力から、接続先の追加や権限の変更はできない。拒否を検知したとき、通信に失敗したとき、応答の形式を確認できないときは自動転送しない。下書きは本人が内容を確認する。ツールの実行、応募、本人確認、決済はこのコマンドの対象外。
+
+### 検証記録（2026-12-18、ed846851e6f）
+
+- `node --test --test-concurrency=2 tests/eve-*.test.mjs tests/noah-model-manager.test.mjs` で778件通過。模擬応答で初稿に Claude、検査後の修正に Codex が選ばれ、拒否・中断・応答不良では自動転送されないことを確認。`npm run typecheck`、`npm run lint:product`、`npm run design:check`、`npm run repository:check`、`npm run project:check` も通過。
+- Mac 内で抽出に Qwen 2.5 1.5B、広告見出しに Qwen 3 4B を選び、構造化した回答を確認。架空の案件で担当1体をメモリ上に作り、例題2件が形式検査を通過。Codex と Claude はログイン状態と送信なしの選択まで。Huihui は未導入のため、同意・版・容量の照合と選択を模擬試験した。現行台帳には4候補の実測比較がない。外部推論、応募、購入、本人確認、入金は行っていない。
+- `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` は途中版の全体試験で8,046件通過、6件省略。ブラウザ試験1件がタイムアウトし、Mini の依存検査1件が失敗して中断。専用作業ツリーに `npm --prefix sites/avocado-mini ci` と `npm --prefix toolkits/noah-coconala ci` で指定版を用意し、`node --experimental-strip-types --test --test-concurrency=1 tests/undici-dependency-security.test.mjs tests/eve-smith-mii-browser.test.mjs` で6件すべて通過。
+- 中断後の検査は `npm run fashion:package:check` から `npm run noah:harvest:check` まで verify と同じ順に別途実行し、すべて通過。ビルド、配布ファイル検査、仕事 API の1,918項目を含む。全体検証を最初から最後まで続けて再実行した結果はない。

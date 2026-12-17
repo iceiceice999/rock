@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [275 Mac の Eve で推論のたびにモデルを選択](275-eve-agent-builder.md#operation-model)（2026-12-18、ed846851e6f）。Eve・モデル管理の778件、型検査、lint、設計検査を通過。Qwen 2種で実行し、架空の案件で担当1体・作例2件を確認。Codex・Claude は送信なしの選択と模擬試験、Huihui は模擬試験のみ。全体試験の中断と再検査は作業票参照。
+
 - ✅ Cardputerで行う募集の分類・本人用原稿・作例の常駐処理と保存を実装（2026-12-17、6ef2ca22650）。C++13本、Python読取2件、Eve関連64件、音声ブリッジ・受領の回帰試験を通過。アプリ領域の実機照合まで。USB競合のため書込後の全域照合、本体のみの検索と再起動後の動作は[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)を参照。実収益は未確認。
 
 - ✅ Cardputer ADV の質問モードと専用起動ファイルを追加（2026-12-17、cba901c557d）。tests/assistant_bridge.py・voice.py・receipt.py・decision.py と project:check・repository:check に合格。USBのEVE READYとMacのCodex応答は個別確認。Claudeは残高不足。実際の音声入力から本体読み上げまでの通し試験は未実施。

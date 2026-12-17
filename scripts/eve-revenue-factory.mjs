@@ -1,4 +1,4 @@
-// Manual, local-only mode. Public pages in, private Noah ZIPs out.
+// Manual, local inference by default. Public pages in, private Noah ZIPs out.
 import {
   existsSync,
   readFileSync,
@@ -19,7 +19,7 @@ import {
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
 import { draftFromArchive, opportunityType, schemeFor, trial } from './eve-revenue-scheme.mjs';
-import { infer } from './eve-revenue-loop.mjs';
+import { operationOptions, operationRunner } from './eve-operation.mjs';
 
 const day = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 const save = (root, file, value) => writeFileSync(join(root, file), value, { flag: 'wx', mode: 0o600 });
@@ -66,6 +66,7 @@ function report(plan, result) {
     '',
     '## 試作の確認',
     result.compiled ? '形式検査済み。内容は本人の確認待ち。' : '検査不通過。配布用ZIPなし。',
+    ...result.selections.map(s => '試行 ' + s.attempt + '　' + s.operation + '　' + s.model + '　' + s.reason),
     ...result.checks.map(
       (errors, i) => '試行 ' + (i + 1) + '　' + (errors.join('、') || '形式検査を通過'),
     ),
@@ -86,7 +87,7 @@ function storeResult(root, scheme, result) {
     scheme.key + '-' + scheme.variant + (result.compiled ? '' : '-failed-' + scheme.source.id);
   const temp = mkdtempSync(join(root, '.building-'));
   try {
-    save(temp, 'scheme.json', json({ ...scheme, checks: result.checks }));
+    save(temp, 'scheme.json', json({ ...scheme, checks: result.checks, selections: result.selections }));
     save(temp, 'report.md', report(scheme, result));
     if (result.compiled) {
       save(temp, result.compiled.name, result.compiled.bytes);
@@ -129,7 +130,7 @@ export async function search({ turn = 0, today = day(), read = readCoconalaPubli
 
 // The queue runs serially. One local opportunity per second at most, never
 // one marketplace or model call per second. Reuse the first good worker per type.
-export async function pass({ root, signal, model = infer, pause = sleep, ...options }) {
+export async function pass({ root, signal, model = operationRunner().infer, pause = sleep, ...options }) {
   const { results, ...summary } = await search({ signal, ...options });
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const saved = [];
@@ -157,7 +158,10 @@ export async function pass({ root, signal, model = infer, pause = sleep, ...opti
 }
 
 if (import.meta.main) {
-  const opts = process.argv.slice(2);
+  const { rest: opts, policy } = operationOptions(process.argv.slice(2));
+  if (opts[0] === '--watch' && (policy.codex || policy.claude || policy.huihui))
+    throw Error('常駐運転では通常のローカルモデルだけを使います。');
+  const { infer } = operationRunner(policy);
   const run = opts[0] === '--run' && opts.length === 2 && /^[a-z]{2,12}-[a-z]{2,12}$/.test(opts[1]);
   if (!run && (opts.length > 1 || (opts.length && opts[0] !== '--watch')))
     throw Error('引数は --watch または --run 担当ID。省略すると1回検索。');
@@ -175,6 +179,7 @@ if (import.meta.main) {
       let input;
       try {
         input = await rl.question(
+          (policy.codex || policy.claude ? '今回許可した外部CLIに入力と担当のルールを送る場合があります。\n' : '') +
           '許可のある資料の要点と希望を1行で入力してください。個人情報や機密の入力は避けてください。\n',
           { signal: control.signal },
         );
@@ -183,11 +188,11 @@ if (import.meta.main) {
       }
       const draft = await draftFromArchive(id, readFileSync(file), input, infer, control.signal);
       console.log(
-        '下書きです。事実・権利・表現は本人が確認してください。外部送信はありません。\n' + draft,
+        '下書きです。事実・権利・表現は本人が確認してください。応募・公開はしていません。\n' + draft,
       );
     } else
       do {
-        const result = await pass({ root, signal: control.signal, turn: turn++ });
+        const result = await pass({ root, signal: control.signal, turn: turn++, model: infer });
         console.log(json({ root, ...result }));
         if (!opts.length) break;
         await sleep(900000, undefined, { signal: control.signal });

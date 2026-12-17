@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { operationRunner } from '../scripts/eve-operation.mjs';
 import { pass, search } from '../scripts/eve-revenue-factory.mjs';
 import { draftFromArchive, schemeFor, trial } from '../scripts/eve-revenue-scheme.mjs';
 import { readNoahArchive } from '../lib/noah-source-archive.ts';
@@ -136,9 +137,11 @@ void test('limited public discovery, title check and per-detail failures', async
 
 void test('retry once on duplicated names, test compiled child and exclude listing data', async (t) => {
   let call = 0;
+  const operations = [];
   const result = await trial(
     schemeFor(page, today),
-    async (model, messages, signal, fields) => {
+    async (model, messages, signal, fields, operation) => {
+      operations.push(operation);
       assert.equal(model, 'qwen3:4b');
       assert.ok(!JSON.stringify(messages).includes('無関係な文字列'));
       assert.equal(fields.length, 5);
@@ -148,6 +151,7 @@ void test('retry once on duplicated names, test compiled child and exclude listi
     fixture(t).signal,
   );
   assert.equal(call, 3);
+  assert.deepEqual(operations, ['creative', 'revise', 'revise']);
   assert.equal(result.outputs[0].text, good);
   const files = readNoahArchive(result.compiled.bytes);
   assert.ok(files.some((f) => f.name === 'main.mjs'));
@@ -314,4 +318,25 @@ void test('new orders reuse trial guards and allow only one correction', async (
     /保留/,
   );
   assert.equal(failures, 2);
+});
+
+
+void test('a compiled worker can change providers for a correction and retain only routing metadata', async t => {
+  const { signal } = fixture(t);
+  const calls = [];
+  const { infer } = operationRunner({ claude: true, codex: true }, {
+    available: () => ({ installed: [], maxModelBytes: 0, claude: true, codex: true }),
+    shelf: () => null, trace: () => {},
+    run: (target, messages) => {
+      calls.push(target.provider);
+      const output = calls.length === 1 ? good.replace('朝の青', '片手ノート') : sample(messages);
+      return JSON.stringify(Object.fromEntries(output.split('\n').map(line => line.split('　'))));
+    },
+  });
+  const result = await trial(schemeFor(page, today), infer, signal);
+  assert.equal(result.outputs.length, 2);
+  assert.deepEqual(calls, ['claude', 'codex', 'codex']);
+  assert.deepEqual(result.selections.map(s => s.model), calls);
+  assert.deepEqual(result.selections.map(s => s.attempt), [1, 2, 2]);
+  assert.doesNotMatch(JSON.stringify(result.selections), /片手ノート|無関係な文字列/);
 });
