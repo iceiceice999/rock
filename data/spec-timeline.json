@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "ops",
+      "title": "各ページとファイル群の担当を決めて AMC が統括する",
+      "detail": "Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。各ページと機能ごとのファイル群に担当 Agent"
+      },
+      "status": "code",
+      "evidence": "scripts/amc-owners.mjs",
+      "id": "2026-12-18-ops-20477a"
+    },
+    {
       "date": "2026-12-14",
       "time": "15:05",
       "area": "ops",
