@@ -219,6 +219,7 @@ void test('reuse a private worker locally on new input, reject mismatched worker
     count++;
     assert.equal(msg[1].content, prompt);
     assert.match(msg[0].content, /想定読者/);
+    assert.match(msg[0].content, /〇〇を説明にある動作/);
     assert.equal(m, 'qwen3:4b');
     assert.equal(fields[0], '商品名案A');
     return good;

@@ -286,9 +286,13 @@ export async function draftFromArchive(id, bytes, prompt, infer, signal) {
   signal.throwIfAborted();
   // A new order may describe the same kind of product as the style guide.
   // Keep the assignment and corrections, but omit the demonstration.
+  const style =
+    type.key === 'copy'
+      ? '商品名Aは機能、Bは色や場面から考える。コピーは「〇〇できる、△△。」の形で、〇〇を説明にある動作、△△を主題語に置き換える。理由は「Aは〇〇、Bは△△を表す。」の形で2案の意味だけを書く。確認事項には未定の情報だけを書く。'
+      : '';
   const instructions = engineeringInstructions({
     ...rules,
-    rules: rules.rules.replace(exampleFor(type), ''),
+    rules: rules.rules.replace(exampleFor(type), '') + style,
   });
   const anchor = prompt.match(/主題語「([^」]+)」/u)?.[1] ?? '';
   let issues = [];
