@@ -163,6 +163,20 @@
       "id": "2026-12-18-ops-20477a"
     },
     {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "ops",
+      "title": "Eve が作業に適した LLM を選び、トークンの消費を抑える",
+      "detail": "AMC の巡回はクラウドとオフラインに対応し、Eve は作業・検収の品質とトークン数を比べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "AMC の巡回を Mac の電源から独立"
+      },
+      "status": "code",
+      "evidence": "scripts/amc-eve-patrol.mjs",
+      "id": "2026-12-18-ops-6b5837"
+    },
+    {
       "date": "2026-12-14",
       "time": "15:05",
       "area": "ops",

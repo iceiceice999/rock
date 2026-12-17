@@ -41,7 +41,7 @@
 - `npm run amc:owners -- plan /noah/profile components/noah-profile.tsx` で指定した範囲だけの担当・検収者・検証方法を引く。担当の照会では起動や承認を行わない。
 - パスを追加したら Git に登録し、`npm run amc:owners -- check` で担当漏れを確かめる。`npm run verify` でも同じ検査が走る。
 
-[AMC の常時巡回](../../codex/tasks/307-amc-patrol.md) はこの担当表の個別担当だけを順番に取り上げる。`npm run amc:patrol -- status` で実行中の範囲、次の候補、本人の選択待ちと直近の結果を確認できる。
+[クラウドでの巡回と Eve のモデル選定](../../codex/tasks/308-amc-cloud.md)を通常運用とする。[AMC の常時巡回](../../codex/tasks/307-amc-patrol.md) はこの担当表の個別担当だけを順番に取り上げる。`npm run amc:patrol -- status` で実行中の範囲、次の候補、本人の選択待ちと直近の結果を確認できる。
 
 ### 2.2 一覧をファイルに書いて残さない理由
 
