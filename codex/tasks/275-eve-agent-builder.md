@@ -147,3 +147,10 @@ printf '%s\n' 'りんご、みかん、野菜という3語のうち果物だけ�
 `--max-median-ms=3000` は応答時間の中央値3秒まで、`--max-milli-yen=500` は検収済み1件の平均費用0.5円までの比較条件。どちらも過去の測定値で絞り込む。指定した値が未計測なら除外し、候補がなくなれば送信前に止まる。実際の利用料や待ち時間の上限を保証する機能はない。
 
 依頼文やモデルの出力から、接続先の追加や権限の変更はできない。拒否を検知したとき、通信に失敗したとき、応答の形式を確認できないときは自動転送しない。下書きは本人が内容を確認する。ツールの実行、応募、本人確認、決済はこのコマンドの対象外。
+
+### 検証記録（2026-12-18、ed846851e6f）
+
+- `node --test --test-concurrency=2 tests/eve-*.test.mjs tests/noah-model-manager.test.mjs` で778件通過。模擬応答で初稿に Claude、検査後の修正に Codex が選ばれ、拒否・中断・応答不良では自動転送されないことを確認。`npm run typecheck`、`npm run lint:product`、`npm run design:check`、`npm run repository:check`、`npm run project:check` も通過。
+- Mac 内で抽出に Qwen 2.5 1.5B、広告見出しに Qwen 3 4B を選び、構造化した回答を確認。架空の案件で担当1体をメモリ上に作り、例題2件が形式検査を通過。Codex と Claude はログイン状態と送信なしの選択まで。Huihui は未導入のため、同意・版・容量の照合と選択を模擬試験した。現行台帳には4候補の実測比較がない。外部推論、応募、購入、本人確認、入金は行っていない。
+- `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH npm run verify` は途中版の全体試験で8,046件通過、6件省略。ブラウザ試験1件がタイムアウトし、Mini の依存検査1件が失敗して中断。専用作業ツリーに `npm --prefix sites/avocado-mini ci` と `npm --prefix toolkits/noah-coconala ci` で指定版を用意し、`node --experimental-strip-types --test --test-concurrency=1 tests/undici-dependency-security.test.mjs tests/eve-smith-mii-browser.test.mjs` で6件すべて通過。
+- 中断後の検査は `npm run fashion:package:check` から `npm run noah:harvest:check` まで verify と同じ順に別途実行し、すべて通過。ビルド、配布ファイル検査、仕事 API の1,918項目を含む。全体検証を最初から最後まで続けて再実行した結果はない。
