@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ Cardputer ADV の質問モードと専用起動ファイルを追加（2026-12-17、cba901c557d）。tests/assistant_bridge.py・voice.py・receipt.py・decision.py と project:check・repository:check に合格。USBのEVE READYとMacのCodex応答は個別確認。Claudeは残高不足。実際の音声入力から本体読み上げまでの通し試験は未実施。
+
 - ✅ [275 公開募集から提供条件を組み立て、本人用の制作担当を生成](275-eve-agent-builder.md#local-service-agents)（2026-12-17、a240ae42f54、94f3fd64fc7）。Macで2体・試作4件と新規依頼を確認。関連64件に合格。npm run verify は8,040件合格、6件省略、1件失敗。既存の noah-compute-pool-runner の HTTP 試験は電池駆動の判定で3端末が参加できず、単独再試験も同様。応募、公開、取引、入金なし。
 
 - ✅ コロニーの7段階の期間と資金計画案を追加（2026-12-17、00486656f9d）。git diff --check、npm run project:check、npm run repository:check、自由資金率0・5・10％の再計算を確認。実際の残高、顧客数、機器見積もり、負担先は未確認。

@@ -70,7 +70,8 @@ def generate(request, previous, folder):
     return (content if kind == "code" else previous), outcome(kind, request, content)
 
 
-def session(port, pool, server=None):
+def session(port, pool, server=None, assistant=None):
+    expires = 0
     pcm = pending = task = None
     previous = ""
     last_ping = ready = last_pull = 0
@@ -100,9 +101,14 @@ def session(port, pool, server=None):
                         print("Speech unavailable, result retained", flush=True)
                 else:
                     pending = task.result()
+                    if assistant:
+                        pending = assistant.confirm(pending)
+                        expires = time.monotonic() + 60
                     port.write(("EVE ASK "+pending+"\n").encode())
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)
+                if assistant and type(exc) is ValueError:
+                    print(str(exc), flush=True)
                 if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
                     print(str(exc.stderr)[-350:], flush=True)
                 pending = None
@@ -137,7 +143,7 @@ def session(port, pool, server=None):
                 raise SerialException("Incomplete PCM")
             if pcm is not None and len(pcm) < 320000:
                 pcm.extend(block)
-        elif line == b"EVE CANCEL":
+        elif line == b"EVE CANCEL" and (not assistant or not task):
             pcm = pending = None
         elif line == b"EVE END" and pcm is not None and not task:
             print("Captured", len(pcm)//2, "samples", flush=True)
@@ -145,13 +151,23 @@ def session(port, pool, server=None):
             pcm = None
         elif line == b"EVE BUILD" and pending and not task:
             print("EVE BUILD confirmed", flush=True)
-            task = pool.submit(generate, pending, previous, ROOT)
+            if assistant and (time.monotonic() >= expires or time.monotonic()-ready >= 4):
+                pending = None
+                port.write(b"EVE FAIL\n")
+                continue
+            task = pool.submit(assistant.generate if assistant else generate, pending, previous, ROOT)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
+    parser.add_argument("--assistants", action="store_true")
     args = parser.parse_args()
+    assistant = None
+    if args.assistants:
+        import assistants as assistant
+        print("Enterを5秒長押し。「コーデックス、質問」または「クロード、質問」。"
+              "Enterで録音終了。送信先と質問を確認しEnterで外部送信、Delで取消。利用枠を消費します。", flush=True)
     os.umask(0o077)
     if not MODEL.is_file():
         raise SystemExit("Missing Whisper model")
@@ -167,10 +183,14 @@ def main():
                         port.dtr = port.rts = False
                         port.port = device
                         port.open()
-                        with approvals.listen() as server:
-                            session(port, pool, server)
-                except (OSError, SerialException):
-                    pass
+                        if assistant:
+                            session(port, pool, assistant=assistant)
+                        else:
+                            with approvals.listen() as server:
+                                session(port, pool, server)
+                except (OSError, SerialException) as exc:
+                    if assistant:
+                        print("USB接続待ち。ほかのEveを終了してください。", type(exc).__name__, flush=True)
             time.sleep(1)
 
 

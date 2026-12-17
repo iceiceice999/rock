@@ -4,6 +4,19 @@
 
 [制作記録](build-log.md) · [実機の障害記録と再試験手順](troubleshooting.md)
 
+## Codex と Claude に声で質問する
+
+登録済みCardputer ADVのUSB接続とMac版Eveの音声認識を使う。通常のEveと声の照合モードを終了し、Macで `Start-Codex-Claude.command` を開く。通常のEveの設定は変更しない。
+
+1. ホームの Mac ON を確認してEnterを5秒長押しする。録音が始まったら離す。
+2. 「コーデックス、配列の使い方を教えて」「クロード、この言葉を英訳して、ありがとう」のように、呼び名のあとに短い質問を話す。質問は28文字まで。Enterで録音終了。
+3. 画面に出た「Codex送信」または「Claude送信」と質問を確認し、Enterでその1件を外部送信する。Delまたは60秒放置で破棄。音声の文字起こしはMac内。機密情報を含めない。通信と各サービスの利用枠が必要。
+4. 回答は `~/Documents/Eve-Cardputer/` にサービス名で始まるTXTで保存。冒頭を本体で読み上げる。数字や個人情報を含む場合などは保存の案内に留める。Mac側のCtrl+Cで終了。
+
+毎回独立した質問で、過去の回答や音声を質問に添付しない。コードは例文として扱い、端末への書き込みや自動実行は行わない。送信後の停止では送信済みの内容を取り消せない。失敗時はMacの表示と選んだCLIのログイン・利用枠を確認する。別のサービスへの再送はしない。
+
+開発用にはこのフォルダの起動ファイルを直接使える。既存の `~/Documents/Eve-Cardputer/Start-Eve.command` 末尾の登録シリアル、同じ場所の .venv と Whisper モデル、Macでログインした各CLIが必要。既存のEveに対応する本体ファームを利用する。オフライン試験は同じPythonで `python -B tests/assistant_bridge.py` と `python -B tests/voice.py`。
+
 このフォルダで `python3 Mii-Log.command --init` を実行すると、Macの `~/Documents/Eve-Cardputer/mii-制作記録.txt` にその時点の記録を1回だけ複製する。以後は `Mii-Log.command` を開き、試したこと、結果、必要なら次に試すことを入力する。手元の記録に時刻と番号順で追加する。既存の手元の記録を上書きしたり、Gitへ自動転送したりしない。
 
 実機の再起動後に待機と測定結果の復元を確認。後の3つのAgentを使う版では電池運転とMacでの受領を確認した。初期の仕事を元のNoahへ同期する試験は未確認。画面の見方は下のCardputer ADVの節を参照。

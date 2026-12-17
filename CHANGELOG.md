@@ -1,5 +1,6 @@
 ## 2026-12-17
 - Cardputer ADV の Noah に公開募集の定期検索、6分野の作例と本人用下書き、端末内保存・USB読取を追加。[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)（main 直接反映）。
+- Cardputer ADV に Mac の Codex・Claude を声で選び、本体で確認後に質問する専用起動モードを追加。USB応答とCodexの短文応答を個別確認。Claudeは残高不足、実音声の往復は未確認（main 直接反映）。
 - Eve にココナラの公開募集から提供範囲と採算を試算し、本人用 Noah Agent を生成・試運転する [Mac 用コマンド](codex/tasks/275-eve-agent-builder.md#local-service-agents)を追加（main 直接反映）。
 - コロニーのロードマップに7段階の年数・予算幅、事業収入からの拠出と共同負担の試算、最初の90日分の資金計画を追加（main 直接反映）。
 - 現在の事業から居住区ごとの宇宙航行までの7段階と、RockstarOS の役割、最初の90日案を docs/structure/10 に追加（main 直接反映）。
