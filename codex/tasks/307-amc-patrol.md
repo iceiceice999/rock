@@ -34,3 +34,10 @@ npm run amc:patrol -- choose ID B
 - `busy` は前回の任務が残っている状態。2時間以上経つと `inspect`。稼働中なら重ねて起動しない。停止済みなら Git の実物と結果を照合し、報告または中断を記録する。結果が分からなければ再実行しない。短時間の書込ロックが残った場合だけ `npm run amc:patrol -- recover` で元プロセスが終了したことを検査する。任務は消えない。
 - 監視の起動状態は `launchctl print "gui/$(id -u)/si.avoado.amc-patrol"`、終了は `launchctl bootout "gui/$(id -u)/si.avoado.amc-patrol"`。恒久停止は本人の依頼で定期呼び出しも停止し、ログイン項目の plist を LaunchAgents 外へ退避する。再開時は元の位置に戻し、`launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/si.avoado.amc-patrol.plist"`。実行ファイルは `~/Library/Application Support/avokado/AMC/amc-patrol-watch.mjs`。更新は検証済みの版と照合してから行う。
 - `status` の monitor.fresh は監視出力の鮮度。missed は待機中に1時間超、引受・報告がなかった印。最新 main に合わせた後に `npm run amc:patrol -- init` で巡回位置を保ったまま一覧を更新できる。
+
+## 2026-12-18 の検証記録
+
+- 実装は `30243203d3c`。同日追加された RockstarOS の設計を取り込み、既存の年表を全件保って `23b26c69f3d` を main に直接反映。監視コードはインストールしたものと同じ SHA-256。実際のログイン環境で毎分の出力、停止中の引受拒否、再開を確認。Codex の「AMC 担当別の継続改善」は30分間隔で有効。24時間連続の実測は未了。
+- `npm run amc:owners -- check` で初回起動時の Git 管理下9,353件、うち個別担当7,223件を確認。実際の巡回は18担当、1,037組。模擬巡回で一巡の重複がないことと、最初の18回で全担当に届くことを確認。URL の固定部分と可変部分が重なる3件を修正し、独立検収で全511ルートを照合。選択後のファイル削除と再試行待ちの範囲も検査。
+- `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH TMPDIR=/private/tmp npm run verify` は主テスト8,066件合格、失敗0、スキップ6。ビルド後の参照634件は欠落0。空き容量が減り API 試験の SQLite 書き込みで中断したため、同じビルドで `npm run test:api`（仕事1,918項目、CSV 385項目）、`mission:check`、`work:check`、`bot:check`、`noah:harvest:check` を再実行し、すべて通過。統合後に `repository:check`、`timeline:check` と担当・巡回・地図のテスト28件も通過。
+- 実際のキューから手動で1件目を引き受けた。対象は `/noah/shared-compute/embed`。端末担当が初期描画と `node --experimental-strip-types --test tests/noah-compute-pool-embed.test.mjs tests/noah-sharing-rules.test.mjs` の14件を確認。独立QAが同じ版のビルドで URL 4形式と子URLの404、検索除外、端末連携コードを照合。修正不要で記録し、次の `/account` に移った。定期実行による自動起動、実機、本番の確認はこの時点で未実施。
