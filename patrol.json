@@ -1,0 +1,25 @@
+{
+ "schema": "amc-eve/1",
+ "patrol": {
+  "schema": "amc-patrol/1",
+  "paused": false,
+  "turn": 1,
+  "active": null,
+  "owners": {
+   "DEV04": 1
+  },
+  "visits": {
+   "page:/noah/shared-compute/embed": {
+    "turn": 1,
+    "retryAfter": 0
+   }
+  },
+  "decisions": [],
+  "recent": [],
+  "lastContact": 1797532812331
+ },
+ "cache": {},
+ "cursor": {},
+ "history": [],
+ "patches": {}
+}
