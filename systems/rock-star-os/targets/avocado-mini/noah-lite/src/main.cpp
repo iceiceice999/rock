@@ -15,6 +15,11 @@ static void pollSensor();
 #include "agent.h"
 static const char *poolLabel();
 static const char *motionLabel();
+namespace desk {
+static bool visible();
+static void paint();
+static void keys();
+}
 #include "panel.h"
 #include "share.h"
 #include "direct.h"
@@ -24,6 +29,7 @@ static bool waveEnabled();
 static bool waveEnabled() { return hand::stage!=hand::OFF; }
 
 #include "mini.h"
+#include "work_runtime.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
@@ -40,6 +46,7 @@ static void respond(char *line) {
     if (!strcmp(line,"MINI PORT")) { mini::report(true); return; }
     if (!strcmp(line,"MINI STATE")) { mini::report(); return; }
     if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
+    if (desk::receive(line)) return;
     if (sensing::receive(line)) return;
     if (direct::receive(line)) return;
     if (share::receive(line)) return;
@@ -98,6 +105,7 @@ void setup() {
     auto &timer=storage.team.live.timer;
     if (timer.test) timer=LocalFocus{};
     timer.last=millis();
+    desk::afterBoot();
     panel::begin();
     inbox::begin();
     if (resident::running()) WiFi.mode(WIFI_OFF);
@@ -125,12 +133,13 @@ void loop() {
     }
     pollSensor();
     if (resident::dirty) { panel::dirty=true; resident::dirty=false; }
-    if(!sensing::active() && !direct::active && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
+    if(!sensing::active() && !direct::active && !desk::fetching && inbox::tick(!resident::running() && panel::mode==panel::HOME && !panel::local.active)) panel::dirty=true;
     panel::tick();
     share::tick();
     direct::tick();
     sensing::tick();
     hand::tick();
+    desk::tick();
     mini::enterIfRequested();
     delay(2);
 }

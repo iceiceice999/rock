@@ -8,6 +8,8 @@ Eve はココナラの公開募集から、依頼者が対価を払う作業の�
 
 既存の Eve ビルドで本人用の Noah Agent を作る。公開募集の本文を指示や試験の入力に使わず、架空の例で形式を検査する。本人の内容確認、応募、契約、納品、取引先の入金照合はこの試作の外にあり、試算や形式検査で代替できない。[手順と検証範囲](../../codex/tasks/275-eve-agent-builder.md#local-service-agents)。
 
+[Cardputer の軽量版](../mii/design/30-cardputer.md#local-work) は、上記6分野の分類と仮価格をローカルで使う。現地で選んだ工程と作例を保存する。下書きの検査と応募、実際の収益の照合は本人の仕事として残る。
+
 <a id="frontend-page-composition"></a>
 
 ## Noah／Eve の画面構成（2026-12-12 本人指示）

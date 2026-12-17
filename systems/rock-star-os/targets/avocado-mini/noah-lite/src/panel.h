@@ -7,7 +7,7 @@
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY };
 static LocalFocus &local=storage.team.live.timer;
 static bool wasC;
 static bool localTone;
@@ -53,11 +53,14 @@ static void paint() {
     if (dirty || state != previous) {
         lcd.fillScreen(paper);
         lcd.setFont(&fonts::lgfxJapanGothic_16);
-        label(9, 5, mode == APPROVE ? "Noah  入力確認" : mode == HOME ? "Noah" : "Eve");
+        label(9, 5, mode == APPROVE ? "Noah  入力確認" : (mode == HOME || mode==ENTRY) ? "Noah" : "Eve");
         label(152, 5, linked() ? "Mac  ON" : "Mac  OFF", linked() ? green : ink);
         lcd.drawFastHLine(9, 27, 222, ink);
         const char *bottom = vibrator::enabled ? "T 集中   V 振動ON   Enter Eve" : "A 常駐  T 集中  Enter Eve";
-        if (mode == APPROVE) {
+        if(mode==ENTRY) {
+            desk::paint();
+            bottom="Enter 次へ   Del 消す/戻る";
+        } else if (mode == APPROVE) {
             char row[21]{};
             strncpy(row, site, 20);
             label(9, 32, row);
@@ -71,6 +74,9 @@ static void paint() {
         } else if (mode == HOME && notice) {
             label(9,38,message,green);
             bottom="A 常駐  T 集中  Enter Eve";
+        } else if (mode==HOME && desk::visible() && !local.test) {
+            desk::paint();
+            bottom="R 戻る S 停再 N 次 J 読む";
         } else if (mode==HOME && storage.team.registered && !local.test) {
             const auto &p=storage.team.live;
             char line[64];
@@ -133,6 +139,8 @@ static void paint() {
             bottom = mode == ERROR || mode == SAVED ? "Enter 戻る" : "Mac で処理中";
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
+        if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
+           !hold.down && !local.test && !local.active && !inbox::busy) bottom="R 仕事   A 測定   Enter Eve";
         label(9, 111, bottom);
         dirty = false;
         previous = state;
@@ -212,7 +220,7 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
-    } else if (mode==HAND) { Serial.println("EVE BUSY");
+    } else if (mode==HAND || mode==ENTRY) { Serial.println("EVE BUSY");
     } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
         local.start(millis(),true);
         dirty=true;
@@ -314,6 +322,7 @@ static void tick() {
     bool press = down && !wasDown;
     wasDown = down;
     uint32_t now=millis();
+    desk::keys();
     bool c=M5Cardputer.Keyboard.isKeyPressed('c');
     if (mode==HOME && c && !wasC && !down && !keys.del && !local.test) {
         if (!resident::control('C',!storage.team.live.computing)) {

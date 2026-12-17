@@ -2,6 +2,7 @@
 #include "job.h"
 #include "resident.h"
 #include "team.h"
+#include "work.h"
 #include <esp_partition.h>
 #include <esp_rom_crc.h>
 
@@ -24,7 +25,13 @@ struct TeamRecord {
     Team data;
     uint32_t seq, crc;
 };
-static_assert(160+sizeof(TeamRecord)<4096, "Noah sector limit");
+static_assert(160+sizeof(TeamRecord)<=512, "Team limit");
+struct WorkRecord {
+    uint32_t signature, seq;
+    work::Book book;
+    uint32_t crc;
+};
+static_assert(512+sizeof(WorkRecord)<=4096, "Noah sector limit");
 
 class Store {
     const esp_partition_t *part = nullptr;
@@ -49,6 +56,15 @@ class Store {
 public:
     Resident agent{};
     Team team{};
+    // Existing slots have erased bytes after the team. Keep the original
+    // record layout readable, and commit the sector header last as before.
+    WorkRecord workState{};
+    static constexpr uint32_t workSignature=0x314b5257;
+    bool activeBook() const { return workState.signature==workSignature; }
+    bool saveBook(const Job &job) {
+        workState.signature=workSignature;
+        return save(job);
+    }
     bool restore(Job &job) {
         part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
             static_cast<esp_partition_subtype_t>(0x42), "noah");
@@ -69,6 +85,19 @@ public:
                 TeamRecord tr{};
                 if (r.extension==2 && (!read(slot,tr,160) || tr.seq!=r.seq ||
                     tr.crc!=checksum(tr) || !tr.data.registered)) continue;
+                static WorkRecord archive;
+                if (!read(slot,archive,512)) return false;
+                if (archive.signature==UINT32_MAX) {
+                    const uint8_t *bytes=reinterpret_cast<const uint8_t*>(&archive);
+                    size_t i=0;
+                    while(i<sizeof archive && bytes[i]==255) ++i;
+                    if(i!=sizeof archive) continue;
+                    workState=WorkRecord{};
+                } else {
+                    if(archive.signature!=workSignature || archive.seq!=r.seq ||
+                       archive.crc!=checksum(archive) || !archive.book.sane()) continue;
+                    workState=archive;
+                }
                 team=tr.data;
                 agent=e.state;
                 seq = r.seq;
@@ -76,7 +105,7 @@ public:
             }
         }
         if (!seq) return blank;
-        if (job.phase==EMPTY) return agent.id && !job.id[0] && !job.count;
+        if (job.phase==EMPTY) return (agent.id || activeBook()) && !job.id[0] && !job.count;
         return job.id[32] == 0 && validId(job.id) && job.phase >= WAITING
             && job.phase <= FAILED && job.count <= 8
             && (job.phase != WAITING || job.count < 8)
@@ -93,8 +122,16 @@ public:
         e.crc=checksum(e);
         r.crc = checksum(r);
         unsigned slot = r.seq & 1;
+        static WorkRecord verified;
+        if(activeBook()) {
+            if(!workState.book.sane()) return false;
+            workState.seq=r.seq;
+            workState.crc=checksum(workState);
+        }
         // Keep the previous valid sector until the replacement passes readback.
         if (esp_partition_erase_range(part, sector * slot, sector) != ESP_OK ||
+            (activeBook() && (esp_partition_write(part,sector*slot+512,&workState,sizeof workState)!=ESP_OK ||
+                !read(slot,verified,512) || memcmp(&verified,&workState,sizeof workState))) ||
             (team.registered && (esp_partition_write(part,sector*slot+160,&tr,sizeof tr)!=ESP_OK ||
                 !read(slot,readback,160) || memcmp(&tr,&readback,sizeof tr))) ||
             (agent.id && (esp_partition_write(part, sector*slot+64, &e, sizeof e)!=ESP_OK ||

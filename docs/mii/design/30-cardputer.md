@@ -2,6 +2,14 @@
 
 2026-12-17 更新　[内部設計](29-internal-architecture.md)のうち、1台の試作機で動く範囲。[導入手順と実装](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md) · [障害記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)
 
+<a id="local-work"></a>
+
+## 本体で探せる仕事と作れる原稿
+
+電源がある間は本体が候補の分類、採算の試算、作例や入力した商品の原稿作成を進める。Wi-Fi が使えるときに本体からココナラの公開一覧を取りに行く。オフラインでは保存済みの作業と本人入力を処理する。実際の契約・納品・入金や他の人の反応は、作業件数からは判断できない。
+
+[本体のキーと読み出し方](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) · [実機記録](../../../systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)
+
 ## 1台でいつでも使うための構成案（2026-12-17）
 
 mii の操作を1台で試す。電源がある間は本体の仕事を続け、通信できるときに他の端末へ渡す。RockstarOSの[共通設計](../../structure/02-rockstaros.md)では、仕事はアカウントに属し、端末は途中経過を持つ。現在の試作で自動保存先まで確認したものにはMac内のファイルもある。

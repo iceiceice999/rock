@@ -66,6 +66,8 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 
 eSIMで会員登録済みの運営者は [Eye](https://avoado.si/eye?for=avokado) の[収益Agentの運転](https://avoado.si/eye/operations)で再ログインせず、端末内の許可済みの相談から優先分野を選べます。ここで収益Agentを開始・停止し、計算先と成果を確認できます。
 
+[Cardputer ADV の Noah](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) は R で仕事画面を開き、本体で公開募集を分類して作例や商品の下書きを作ります。公開一覧の更新時に Wi-Fi が必要です。応募・契約・入金は扱いません。
+
 Macで[公開募集から制作担当を作る](codex/tasks/275-eve-agent-builder.md#local-service-agents)と、誰に何をいくらで提供するかの案、本人用の Noah Agent、架空の入力による試作例を確認できます。
 
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。
