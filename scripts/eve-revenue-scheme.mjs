@@ -245,7 +245,7 @@ export function buildWorker(scheme, feedback = '') {
   });
   const compiled = buildEngineeringAgent(rules, {
     model: 'qwen3:4b',
-    reason: 'Macの固定ローカルモデルで文章を作成',
+    reason: 'ZIP単体で実行するときの固定ローカルモデル',
   });
   return { compiled, rules };
 }
@@ -273,7 +273,15 @@ function unsupported(type, prompt, text) {
   );
 }
 
-// Reuse the private package for new local inputs. Its rules are data. Never
+// Tasks and attempts come from trusted control flow, never from listing text or a ZIP.
+function operationFor(type, attempt) {
+  if (attempt) return 'revise';
+  if (type.key === 'qa') return 'code';
+  if (type.key === 'article' || type.key === 'slides') return 'plan';
+  return 'creative';
+}
+
+// Reuse the private package for new inputs. Its rules are data. Never
 // evaluate a program from disk or accept a supplied endpoint or model.
 export async function draftFromArchive(id, bytes, prompt, infer, signal) {
   const type = types.find((t) => id.startsWith(t.key + '-'));
@@ -306,6 +314,7 @@ export async function draftFromArchive(id, bytes, prompt, infer, signal) {
       ],
       signal,
       type.fields,
+      operationFor(type, i),
     );
     signal.throwIfAborted();
     issues = checkDraft(type, prompt, text, anchor, false);
@@ -372,6 +381,7 @@ function checkDraft(type, prompt, text, anchor, fixture) {
 export async function trial(scheme, infer, signal) {
   const type = types.find((t) => t.key === scheme.key);
   const checks = [];
+  const selections = [];
   for (let i = 0; i < 2; i++) {
     signal.throwIfAborted();
     const { compiled, rules } = buildWorker(scheme, checks.at(-1)?.join('。'));
@@ -383,14 +393,17 @@ export async function trial(scheme, infer, signal) {
     const errors = [];
     for (const { prompt, anchor } of examples(type)) {
       signal.throwIfAborted();
-      const text = await infer(compiled.selection.model, messages(prompt), signal, type.fields);
+      const text = await infer(
+        compiled.selection.model, messages(prompt), signal, type.fields, operationFor(type, i),
+        ({ operation, model, basis, reason }) => selections.push({ attempt: i + 1, operation, model, basis, reason }),
+      );
       signal.throwIfAborted();
       errors.push(...checkDraft(type, prompt, text, anchor, true));
       if (errors.length) break;
       outputs.push({ prompt, text });
     }
     checks.push(errors);
-    if (!errors.length) return { compiled, rules, outputs, checks };
+    if (!errors.length) return { compiled, rules, outputs, checks, selections };
   }
-  return { checks };
+  return { checks, selections };
 }

@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "eve",
+      "title": "操作ごとに推論先を選ぶ",
+      "detail": "Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。Eve は Agent の推論ごとに Codex"
+      },
+      "status": "code",
+      "evidence": "lib/eve-operation-model.ts",
+      "id": "2026-12-18-eve-c11c28"
+    },
+    {
       "date": "2026-12-14",
       "time": "15:05",
       "area": "ops",
