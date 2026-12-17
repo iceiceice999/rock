@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ コロニーの7段階の期間と資金計画案を追加（2026-12-17、00486656f9d）。git diff --check、npm run project:check、npm run repository:check、自由資金率0・5・10％の再計算を確認。実際の残高、顧客数、機器見積もり、負担先は未確認。
+
 - ✅ RockstarOS を使うコロニーのロードマップを作成（2026-12-17、2414b65269b）。npm run project:check、npm run repository:check、内部リンク先、git diff --check、C0.1 runtime の python3 run_checks.py（模擬35件）合格。G1のOS統合・実機試験は未実施。
 
 - ✅ avokado の長期目標「宇宙を旅する居住可能なコロニーを作る」を README と設計文書に記録（2026-12-17、75a104ed5d4）。git diff --check 合格。npm run verify は lib/noah-depth-gif-worker.ts の onnxruntime-web/wasm を解決できず型検査で停止。
