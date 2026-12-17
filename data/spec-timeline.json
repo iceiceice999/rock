@@ -93,6 +93,20 @@
       "date": "2026-12-18",
       "time": null,
       "area": "ops",
+      "title": "AMC が24時間、担当別に改善を続ける",
+      "detail": "担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。AMC が24時間常駐"
+      },
+      "status": "code",
+      "evidence": "scripts/amc-patrol.mjs",
+      "id": "2026-12-18-ops-091e01"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "ops",
       "title": "各ページとファイル群の担当を決めて AMC が統括する",
       "detail": "Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。",
       "source": {

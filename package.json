@@ -108,6 +108,7 @@
     "sky:launch:check": "node scripts/check-sky-launch.mjs",
     "amc:codex": "node scripts/amc-codex.mjs",
     "amc:parallel": "node scripts/amc-parallel.mjs",
+    "amc:patrol": "node scripts/amc-patrol.mjs",
     "amc:owners": "node scripts/amc-owners.mjs",
     "amc:agent": "node scripts/amc-agent.mjs",
     "amc:cycle": "node scripts/amc-goal-cycle-cli.mjs",
