@@ -51,3 +51,6 @@ npm run --silent amc:owners -- files > /tmp/amc-files.tsv
 - `node --experimental-strip-types --test --test-concurrency=2 tests/amc-*.test.mjs tests/repo-map.test.mjs tests/spec-timeline.test.mjs` は 356 件合格。うち担当割当は 8 件。掲載した 511 ルートを照会し、同じ元ファイルが返ることを確認した。
 - 独立検収で指摘された Astro のトップ、移行ファイルと進捗台帳、鍵・決済・eSIM の検収先を修正して再検収した。AMC の読取確認ではプロフィール、料金、共用ファイルの例 6 件を 4 作業と 2 引継ぎに分けた。実装や公開を依頼する試験はしていない。
 - `npm run repository:check`、`npm run design:check`、`npm run mission:check`、`npm run bot:check` と課金機能のドライランが通った。設計の検査名はこの版の package.json に合わせた。年表は今回の決定のみを収録した。
+- `2603e7256fd` に最新 main の `0328b03c597` を統合した `4fedb241720` で `PATH=/opt/homebrew/opt/openssl@3/bin:$PATH TMPDIR=/private/tmp npm run verify` が最後まで通過。主テスト 8,057 件合格、失敗 0、スキップ 6。配布ファイルの参照は 634 件、欠落 0。仕事 API は 1,918 項目通過。途中版で失敗した PC 引用の後処理は単独・統合後の両方で再検査して通過した。
+- 統合時の Git 管理 9,348 件のうち 7,733 件に担当と独立検収者を確認。個別担当 7,218、共用 319、設定保護 102、原本確認 94。残りは保全 1,552、対象外 63。ページ 193、Astro 14、HTML 22 のうち対象外 3 を除く 226 件に担当を付けた。最新の一覧はコマンドで引き直す。
+- `git ls-remote origin refs/heads/main` で実装の反映先が `4fedb2417209bc431e218d13f10003049052356c` に一致した。

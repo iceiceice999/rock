@@ -1,4 +1,5 @@
 ## 2026-12-18
+- [AMC のページ・ファイル担当表](codex/tasks/305-amc-owners.md)を追加。Git 管理下の 9,348 件から 18 の専門担当と独立検収者を引き、共有・保護領域を個別の編集依頼から分離（main 直接反映、4fedb241720）。
 - Mac の Eve が[制作担当の試作・下書き・修正ごとにモデルを選択](codex/tasks/275-eve-agent-builder.md#operation-model)。候補と根拠を表示し、試作時の選択を記録（main 直接反映、ed846851e6f）。
 
 ## 2026-12-17
