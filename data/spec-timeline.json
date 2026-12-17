@@ -78,6 +78,20 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "device",
+      "title": "RockstarOS の端末内実行と復旧を設計する",
+      "detail": "Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。RockstarOS は前回の20項目で設計評価95点以上を目指し"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/02-rockstaros.md",
+      "id": "2026-12-18-device-dde25b"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "eve",
       "title": "操作ごとに推論先を選ぶ",
       "detail": "Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。",
@@ -88,6 +102,23 @@
       "status": "code",
       "evidence": "lib/eve-operation-model.ts",
       "id": "2026-12-18-eve-c11c28"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "noah-connect",
+      "title": "Noah に統合した Sky の範囲を明記する",
+      "detail": "Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人補足。Sky などの統合済み機能を実装から確認し"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/04-eve-noa-amc-sky.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-18-noah-connect-f1b989"
     },
     {
       "date": "2026-12-18",

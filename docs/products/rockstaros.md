@@ -8,6 +8,8 @@ RockstarOS、対応端末、製品どうしのつながりの説明と、確認�
 
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
+- 2026-12-18　[独自 OS の実行・復旧条件](../structure/02-rockstaros.md#native-contract)と[Noah に統合した機能](../structure/04-eve-noa-amc-sky.md#integrated-roles)を改訂。Eve の相談は [/noah/engineering](https://avoado.si/noah/engineering)。下記の過去の案内は当時の記録。[試験票306](../../codex/tasks/306-rockstaros-android-acceptance.md#cases)は実機未実施。
+
 ## 2026-12-08 にREADMEから移した記録
 
 以下は、2026年12月8日までREADMEにあった文章です。文は変えずに、リンクの行き先だけをこのページの場所に合わせて直しています。
