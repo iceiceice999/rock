@@ -2,7 +2,7 @@
 
 # avokado
 
-avokadoは、人が暮らしながら宇宙を旅できるコロニーを作ることを目指しています。
+avokadoは、人が暮らしながら宇宙を旅できるコロニーを作ることを目指しています。 [ロードマップ](docs/structure/10-colony-roadmap.md)
 
 **すべての人に、一人ひとりのAgentを。**
 

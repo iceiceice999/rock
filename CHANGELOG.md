@@ -1,4 +1,5 @@
 ## 2026-12-17
+- 現在の事業から居住区ごとの宇宙航行までの7段階と、RockstarOS の役割、最初の90日案を docs/structure/10 に追加（main 直接反映）。
 - 宇宙を旅する居住可能なコロニーを作るという長期目標を README と設計文書の全体像・決定記録に明記（main 直接反映）。
 - CardputerのDJI直結でPLUG RXのまま進まない症状を記録。USB接続の段階表示、認識済み機器の再確認、音声受信表示の判定を追加（main 直接反映）。
 - Cardputer ADVにDJI Mic Mini向けUSBホストとオフラインの呼びかけ・集中タイマー操作を試作。実機の試験範囲は[制作記録](systems/rock-star-os/targets/avocado-mini/noah-lite/build-log.md)に記載（main 直接反映）。
