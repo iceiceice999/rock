@@ -35,7 +35,7 @@ function fake() {
     },
   };
 }
-test('Eve caches only measured choices by operation, model hash, time and runtime', async () => {
+await test('Eve caches only measured choices by operation, model hash, time and runtime', async () => {
   const store = {},
     env = fake(),
     usage = { calls: 0, input: 0, output: 0 };
@@ -53,7 +53,7 @@ test('Eve caches only measured choices by operation, model hash, time and runtim
     false,
   );
 });
-test('no private history is exported; owner and reviewer run in separate calls', async () => {
+await test('no private history is exported; owner and reviewer run in separate calls', async () => {
   const local = startState(0);
   local.recent.push({ note: 'private' });
   const state = newCloudState(local);
@@ -66,7 +66,7 @@ test('no private history is exported; owner and reviewer run in separate calls',
   assert.equal(state.patrol.active, null);
   assert.throws(() => newCloudState({ ...local, active: {} }));
 });
-test('the only unattended edit is a verified local let annotation with identical JS', async () => {
+await test('the only unattended edit is a verified local let annotation with identical JS', async () => {
   const src = 'function count() {\n  let n: number = 0;\n  return ++n;\n}';
   const edit = await safeChange('lib/compute.ts', src, excerpt(src));
   assert.equal(applyEdit(src, edit), src.replace(': number', ''));
@@ -86,7 +86,7 @@ test('the only unattended edit is a verified local let annotation with identical
   assert.throws(() => applyEdit('different', edit));
   assert.throws(() => applyEdit(src, { ...edit, after: 'one\ntwo' }));
 });
-test('invalid decisions, import edits, out-of-scope paths and stale patches are rejected', async () => {
+await test('invalid decisions, import edits, out-of-scope paths and stale patches are rejected', async () => {
   const state = newCloudState(startState(0));
   assert.throws(() => answerDecision(state, 'x', 'A'));
   for (const after of [
@@ -110,7 +110,7 @@ test('invalid decisions, import edits, out-of-scope paths and stale patches are 
     ),
   );
 });
-test('no long input is sent whole, the next excerpt resumes at the right line', () => {
+await test('no long input is sent whole, the next excerpt resumes at the right line', () => {
   const src = Array.from({ length: 100 }, (_, i) => 'a'.repeat(88) + i).join(
     '\n',
   );
@@ -118,7 +118,7 @@ test('no long input is sent whole, the next excerpt resumes at the right line', 
   assert.ok(first.more && first.body.length <= 3000);
   assert.ok(excerpt(src, first.end).body.startsWith(first.end + 1 + ' | '));
 });
-test('only the isolated publisher has write scope', () => {
+await test('only the isolated publisher has write scope', () => {
   const y = readFileSync(
     new URL('../.github/workflows/amc-cloud.yml', import.meta.url),
     'utf8',

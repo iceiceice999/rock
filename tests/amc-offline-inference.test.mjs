@@ -64,7 +64,7 @@ function simulate(t, responses, memory = 16 * 1024 ** 3) {
   return calls;
 }
 
-test('ローカルの固定版・容量と搭載メモリの1/4を照合する', async (t) => {
+await test('ローカルの固定版・容量と搭載メモリの1/4を照合する', async (t) => {
   const models = [
     tag(small),
     { ...tag(large), digest: 'sha256:' + large.digest },
@@ -91,7 +91,7 @@ test('ローカルの固定版・容量と搭載メモリの1/4を照合する',
   for (let i = 0; i < 5; i++) assert.deepEqual(await offlineModels(), []);
 });
 
-test('ローカルの固定URLにだけJSONを送り、前後で版を検査しトークン実測を返す', async (t) => {
+await test('ローカルの固定URLにだけJSONを送り、前後で版を検査しトークン実測を返す', async (t) => {
   const calls = simulate(t, [
     { models: [{ ...tag(small), digest: 'sha256:' + small.digest }] },
     reply,
@@ -125,14 +125,17 @@ test('ローカルの固定URLにだけJSONを送り、前後で版を検査し�
   });
 });
 
-test('未許可名・不正な上限は送信前に拒否。停止や転送時も別経路に移らない', async (t) => {
+await test('未許可名・不正な上限は送信前に拒否。停止や転送時も別経路に移らない', async (t) => {
   const calls = simulate(t, [
     { statusCode: 307, location: 'https://example.invalid' },
     Error('private data'),
     { models: [] },
   ]);
   for (const id of ['claude', 'codex', 'huihui-qwen3:4b', 'qwen3:cloud'])
-    await assert.rejects(withOfflineModel('.', id, assert.fail), /unsupported/);
+    await assert.rejects(
+      withOfflineModel('.', id, () => assert.fail('must not start model')),
+      /unsupported/,
+    );
   for (const max of [0, 769, -1, 1.2])
     await assert.rejects(ask(undefined, max), /maxTokens/);
   assert.equal(calls.length, 0);
@@ -145,7 +148,7 @@ test('未許可名・不正な上限は送信前に拒否。停止や転送時�
   );
 });
 
-test('モデルすり替え・途中終了・ツール・形式不一致でも実測のみを記録し応答を捨てる', async (t) => {
+await test('モデルすり替え・途中終了・ツール・形式不一致でも実測のみを記録し応答を捨てる', async (t) => {
   const invalid = [
     { done: false },
     { done_reason: 'length' },
