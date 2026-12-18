@@ -16,7 +16,8 @@ def build_focus(request, previous, folder):
         return None
     path = Path(job['path'])
     print('NOAH FOCUS', job['id'], job['revision'], flush=True)
-    if folder == Path.home() / 'Documents' / 'Eve-Cardputer':
+    # 聞き分けありでは、話した人ごとの People/<ID>/ や Guest/ が保存先になる。
+    if Path.home() / 'Documents' / 'Eve-Cardputer' in (folder, *folder.parents):
         try:
             subprocess.run(['open', '-a', 'Google Chrome', str(path)], check=True, timeout=5)
         except (OSError, subprocess.SubprocessError):

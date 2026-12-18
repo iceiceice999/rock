@@ -26,8 +26,9 @@ uv pip install --python "$py" --only-binary :all: --target "$tmp/deps" "${packag
 export PYTHONPATH="$tmp/deps:$PYTHONPATH"
 "$py" -B -c 'from eve_speaker import Encoder; Encoder()'
 "$py" -B tests/test_speaker.py
+"$py" -B tests/test_household.py
 mkdir -p "$dest/deps"
 cp -R "$tmp/deps/." "$dest/deps/"
-install -m600 eve_speaker.py speaker_session.py display.py "$dest/"
+install -m600 eve_speaker.py eve_household.py speaker_session.py display.py "$dest/"
 install -m700 Start-Eve-Voice.command Forget-Eve-Voice.command "$base/"
 echo 'Start-Eve-Voice.command で開始できます。'
