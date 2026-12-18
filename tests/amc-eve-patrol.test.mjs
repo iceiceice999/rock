@@ -28,8 +28,7 @@ function fake() {
       return run(async (system, user, schema) => {
         onUsage({ input: 12, output: 4 });
         if (schema.properties.answer) return { answer: 'ACBA'[count++] };
-        if (schema.properties.defect)
-          return { defect: 'none', line: 0, reason: 'OK' };
+        if (schema.properties.line) return { line: 0 };
         return { verdict: 'agree', reason: 'OK' };
       });
     },
@@ -61,6 +60,11 @@ await test('no private history is exported; owner and reviewer run in separate c
   assert.equal((await investigate(state, fake(), '1')).kind, 'checked');
   const r = state.history[0];
   assert.notEqual(r.owner, r.reviewer);
+  assert.equal(r.work, 'page');
+  assert.deepEqual(r.evidence, {
+    owner: { line: 0 },
+    reviewer: { verdict: 'agree' },
+  });
   assert.equal(r.usage.work.calls, 1);
   assert.equal(r.usage.review.calls, 1);
   assert.equal(state.patrol.active, null);

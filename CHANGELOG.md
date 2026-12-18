@@ -1,4 +1,5 @@
 ## 2026-12-18
+- [Eve の工程別モデル選定と AMC の巡回](codex/tasks/309-amc-cloud.md)を GitHub Actions とオフラインの Mac で実装。比較結果を再利用し、消費トークンを工程別に記録（main 直接反映、f4c40aa95f3、6b9ec857dc5）。
 - [Noahの端末内計算体験](toolkits/noah-compute-trial/README.md)に買い物メモ、架空の募集比較とQR配布を追加（5afa8ad934d）。[対象試験と未確認の範囲](codex/tasks/310-noah-compute-trial.md)。
 - [Mac 版の登録Agentと端末内開発](codex/tasks/275-eve-agent-builder.md#local-registration)を追加。Eveからの作者登録・外部向け下書きと、Noahの事業用接続を照合。外部登録・実取引は未確認（main 直接反映、2769fffd08a）。
 - [核融合エネルギー研究部門](docs/research/fusion-energy-material-review.md)を全社役割台帳に登録。居住区の電源計画に接続し、材料の文献評価と独立検証を分担（main 直接反映、a6ec39b6a82）。

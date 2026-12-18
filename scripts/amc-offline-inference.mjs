@@ -24,7 +24,7 @@ function ollama(body) {
         agent: new http.Agent({ keepAlive: false, proxyEnv: {} }),
         method: body ? 'POST' : 'GET',
         path: body ? '/api/chat' : '/api/tags',
-        signal: AbortSignal.timeout(body ? 180_000 : 3_000),
+        signal: AbortSignal.timeout(body ? 180_000 : 20_000),
         headers: { 'content-type': 'application/json' },
       },
       (response) => {

@@ -3,6 +3,28 @@
 import { chooseShelfModel } from '../lib/eve-model-shelf.ts';
 
 const probes = {
+  page: {
+    owner: [
+      [
+        'Next.js: redirect() throws and never returns. function Page(){redirect("/news")} Is a return needed?\nA: no\nB: yes\nC: must return false',
+        'A',
+      ],
+      [
+        'JSX: import Card from "./card"; function Page(){return <Card/>} Which component is imported?\nA: List\nB: Page\nC: Card',
+        'C',
+      ],
+    ],
+    reviewer: [
+      [
+        'Review: a link to /home now points to /help. What changed?\nA: color\nB: destination\nC: font',
+        'B',
+      ],
+      [
+        'A disabled submit button must remain disabled while saving. Which JSX preserves that?\nA: disabled={saving}\nB: disabled={!saving}\nC: disabled={false}',
+        'A',
+      ],
+    ],
+  },
   code: {
     owner: [
       [
@@ -100,7 +122,7 @@ async function measure(questions, infer, now, charges) {
 
 function choose(scores, stage, work, owner) {
   const label =
-    (work === 'code' ? 'コード' : '文章') +
+    { page: 'ページ', code: 'コード', writing: '文章' }[work] +
     (stage === 'owner' ? '修正' : '検収');
   const rows = scores.flatMap(({ id, [stage]: score }) =>
     !score?.passed
@@ -144,7 +166,7 @@ function choose(scores, stage, work, owner) {
   );
   const id = (
     tied.find(
-      (row) => row.modelRef.includes('-coder-') === (work === 'code'),
+      (row) => row.modelRef.includes('-coder-') === (work !== 'writing'),
     ) ?? fastest
   ).modelRef;
   const { passed, total, medianMs, usage } = scores.find(
@@ -164,7 +186,7 @@ function choose(scores, stage, work, owner) {
             ? '同点で消費トークンが最少'
             : tied.length === 1
               ? '同点で応答が最短'
-              : work === 'code'
+              : work !== 'writing'
                 ? '同点・同じ秒数でコード特化を優先'
                 : '同点・同じ秒数で汎用モデルを優先';
   return {
@@ -181,7 +203,7 @@ export async function selectCloudModels({
   now = () => performance.now(),
 }) {
   if (typeof work !== 'string' || !Object.hasOwn(probes, work))
-    throw Error('Eve の比較対象は code または writing です。');
+    throw Error('Eve の比較対象は page、code、writing です。');
   if (new Set(models.map((m) => m.id)).size !== models.length)
     throw Error('候補のモデル名が重複しています。');
   const scores = [];
