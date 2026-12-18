@@ -176,9 +176,9 @@ node scripts/eve-revenue-run.mjs --watch
 
 ### 実取引用の接続仕様
 
-`--live` を明示した場合だけ、事業者の専用の [Mac 接続](../../toolkits/noah-coconala/README.md) と、運営が登録した署名の照合を有効にする。`--inbox` を併用すると新規検索を省き、既存案件を処理する。応募直前の募集条件は再取得する。運営は事業用の利用資格、操作範囲と提供先の許諾を先に確認する。他人の本人確認情報、アカウントや銀行口座は使わない。
+`--live` を明示した場合、または[取引接続](#noah-connection)で定期運転を許可して `--scheduled` を指定した場合、事業者の専用の [Mac 接続](../../toolkits/noah-coconala/README.md) と、運営が登録した署名の照合を有効にする。`--inbox` を併用すると新規検索を省き、既存案件を処理する。応募直前の募集条件は再取得する。運営は事業用の利用資格、操作範囲と提供先の許諾を先に確認する。他人の本人確認情報、アカウントや銀行口座は使わない。
 
-1. 専用フォルダの `keys.json` は `seller` に事業アカウントの数字 ID（文字列）、`route` に事業者本人の端末だけで動く `own` または会社が受けて配る `company`、`broker`、`market`、`jev`、`wallet` に異なる Ed25519 公開鍵（SPKI PEM）を置く。初回に組合せを固定する。署名側の秘密鍵を制作端末へ渡さない。画面上の出品者を確認できないと送らない。既存の `noahEarnRule` で未確認・禁止の経路は止める。現時点でココナラの会社受注・外部分配は未確認。事業者本人の端末でも Broker が当該操作の権限・利用条件を確認する。3 回連続して結果が不明または失敗なら新しい送信を止め、受付記録を照合する。
+1. 初回登録で生成される専用フォルダの `keys.json` は `seller` に事業アカウントの数字 ID（文字列）、`route` に事業者本人の端末だけで動く `own` または会社が受けて配る `company`、`broker`、`market`、`jev`、`wallet` に異なる Ed25519 公開鍵（SPKI PEM）を置く。初回に組合せを固定する。署名側の秘密鍵を制作端末へ渡さない。画面上の出品者を確認できないと送らない。既存の `noahEarnRule` で未確認・禁止の経路は止める。現時点でココナラの会社受注・外部分配は未確認。事業者本人の端末でも Broker が当該操作の権限・利用条件を確認する。3 回連続して結果が不明または失敗なら新しい送信を止め、受付記録を照合する。
 2. 各工程で案件フォルダの `工程.request.json` を読み、所管する接続元が照合結果を `工程.proof.json` に原子的に書き込む。形式は `{body, signature}`。body の request は request ファイルの JSON をパース後、キー順を変えずに `JSON.stringify` した UTF-8 の SHA-256 小文字 hex。signature は同様に直列化した body への Ed25519 署名の base64。日時は Unix ミリ秒。リクエストの書換えや承認撤回があれば停止する。署名を生成する実サービス側の接続は別途必要。
 3. 取引成立と支払保全は売り場で成立した記録を照合する。契約条件の勝手な変更、振込申請や銀行操作は行わない。[売上金の受け取り方法](https://help.coconala.com/hc/ja/articles/218722247)に沿って事業者の本人確認と受取口座を用意する。着金は Wallet から照合済みの証拠を受ける。該当する証拠が届かなければ待機する。
 
@@ -198,3 +198,32 @@ node scripts/eve-revenue-run.mjs --watch
 - 非公開の模擬環境で Qwen による試作のやり直しと新規原稿作成を実行。模擬署名で応募、受注、独立検収、納品、購入者検収、入金を照合。事業者の台帳とは分離。別プロセスの同時起動を拒否し、終了後に同じ端末として再開できた。実取引の署名発行元、本人・売り場での運転許諾、振込先の接続と複数端末への割当は未確認。
 - `node --test tests/eve-revenue-*.test.mjs tests/eve-operation*.test.mjs toolkits/noah-coconala/test/background.test.mjs` は最終差分で 52 件合格。型、lint、設計、年表、担当、リポジトリを照合。
 - `npm run verify` の主試験は 8,060 件通過、6 件省略、既存の復旧試験 2 件が一時領域の容量不足と DB ファイルのオープン失敗で中断。テストの削除なし。`TMPDIR=/private/tmp node --test tests/sites-owner-workspace-recovery.test.mjs` で同ファイル 6 件がすべて通過。後続の各検査を分割実行。ローカルの API 試験でも空き容量不足が発生し、dist 複製時に Node の COPYFILE_FICLONE を指定して再実行。仕事 API 1,918 項目、CSV 385 項目に合格。ほかの後続検査も通過。全体の一括合格は未確認。
+
+<a id="local-registration"></a>
+
+## Macの登録Agentとオフライン開発（2026-12-18）
+
+[登録設定・開発・停止と削除の手順](../../toolkits/noah-registration/README.md)。端末内のEveが一文から文章処理Agentの設計票を組み立て、架空の例で試し、既存のNoahのビルドを使う。登録先は本人の選択から固定する。モデルが作るのは文章のみ。ローカルでの登録と外部サービスへの登録を区別する。
+
+既存の設計票からも登録依頼を追加できる。以下はリポジトリのルートで実行する。ZIP作成時に同名ファイルを上書きしない。設計票からのビルドには推論も通信も要らない。
+
+```sh
+node scripts/noah-registration-local.mjs init
+node scripts/noah-registration-local.mjs setup
+node scripts/eve-agent-builder.mjs --rules examples/eve-agent-engineering/meeting-actions.json meeting-actions.zip --register local
+node scripts/noah-registration-local.mjs status
+```
+
+- `--register` の省略時は登録しない。`local` はMac内の作者登録、`agentboard` と `coconala` は本人が選んだ用途の下書き。既存の [Noahの外部登録](../../docs/services/noah-registration-agent.md) への送信やアカウントの自動作成は行わない。
+- `~/Library/Application Support/Noah/registration/queue.sqlite` に登録先、ZIPのSHA-256、処理状態、登録情報の版だけを保存する。利用未設定なら `needs_setup` または `needs_profile`。保存後は登録Agentが保留中の依頼を再確認する。同じ登録先・同じZIPは1件にまとめる。再確認で以前の登録情報と版が違えば保留する。
+- `registered_local` はこのMacでの登録。`draft_offline` は外部向け未提出。`paused`、`not_permitted`、`locked` は利用不可。`unavailable` は登録依頼の保存自体ができなかった場合。開発したZIPは残る。営業の運転と情報の再利用は別々に停止する。
+
+<a id="noah-connection"></a>
+
+## Noahでの取引接続と再開（2026-12-18）
+
+1. Macの事業者本人が `npm --prefix toolkits/noah-coconala run login` で専用ブラウザにログインして閉じる。[ココナラの本人確認](https://help.coconala.com/hc/ja/articles/218832717) と [受取口座の登録](https://help.coconala.com/hc/ja/articles/218722247) は公式の手順で行う。Noahはマイナンバーカードを読み取らない。
+2. `node scripts/eve-revenue-run.mjs --connection` は照合だけを行う。結果は `~/Library/Application Support/Noah/avokado-orders/connection.json`。未登録のときは同じ場所に初回用の `connection-request.json` を作る。専用ブラウザを使用中なら `profile_busy`。取得できなかった表示は不明のままにする。
+3. 接続担当が各発行元を別経路で確認し、依頼の `site`、`device`、`challenge` と、前述の `seller`、`route`、公開鍵4件、定期運転の許可 `scheduled`（真偽値）を単一のJSONにまとめる。依頼の一致は発行元の真正性を証明しない。秘密鍵や個人情報は不要。運営が確認したファイルで `node scripts/eve-revenue-run.mjs --install-connection <ファイル>` を実行する。出品者が一致した初回だけ登録する。中断時は同じ設定で再実行できる。登録操作では送信しない。
+4. `--scheduled` は未接続または定期運転の許可がない間は公開案件の確認と端末内の準備だけを行う。提案ができると登録Agentに下書きを依頼する。接続後も本人確認済み・受取口座登録済みの両方の表示が読み取れない場合は応募と納品を止める。権限を持つBrokerの案件別の確認、受注記録、納品前の独立検収など各工程の条件も必要。機械で読み取れる表示やCSVの形式は、実アカウントで未確認。
+5. [公式の売上CSV](https://help.coconala.com/hc/ja/articles/900000064326) を同一サイトの確認済みリンクから読める場合は、台帳上の納品・検収済み取引に対応する行だけを照合する。売上や振込表示で入金を確定しない。明細と着金の照合にはWalletの接続が必要。送信結果が不明な場合は自動で再送しない。`avokado-orders/STOP` があれば新規運転を止める。
