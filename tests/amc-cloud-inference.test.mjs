@@ -25,7 +25,7 @@ const reply = (value) => ({
   ],
 });
 
-test('Eve は固定したコード・多言語の2モデルから選ぶ。未知のIDでは何も起動しない', async () => {
+await test('Eve は固定したコード・多言語の2モデルから選ぶ。未知のIDでは何も起動しない', async () => {
   assert.deepEqual(
     cloudModels.map((m) => m.id),
     ['qwen2.5-coder-1.5b-instruct', 'qwen2.5-1.5b-instruct'],
@@ -36,10 +36,13 @@ test('Eve は固定したコード・多言語の2モデルから選ぶ。未知
     assert.match(m.sha256, /^[a-f0-9]{64}$/);
     assert.ok(m.bytes > 0 && Object.isFrozen(m));
   }
-  await assert.rejects(withModel('.', 'other', assert.fail), /unknown model/);
+  await assert.rejects(
+    withModel('.', 'other', () => assert.fail('must not start model')),
+    /unknown model/,
+  );
 });
 
-test('重みと実行物は再利用時も長さとSHA-256の両方が必要', async () => {
+await test('重みと実行物は再利用時も長さとSHA-256の両方が必要', async () => {
   const file = new URL(import.meta.url);
   const data = await readFile(file);
   const bytes = data.length;
@@ -55,7 +58,7 @@ test('重みと実行物は再利用時も長さとSHA-256の両方が必要', a
   );
 });
 
-test('推論は依頼ごとに独立。入力から接続先・ツール・任意の参照を渡さない', () => {
+await test('推論は依頼ごとに独立。入力から接続先・ツール・任意の参照を渡さない', () => {
   const body = completionRequest('方針', '資料', {
     ...contract,
     $ref: 'file:///unsafe',
@@ -78,7 +81,7 @@ test('推論は依頼ごとに独立。入力から接続先・ツール・任�
   );
 });
 
-test('推論結果は指定フィールドだけを受け取り、切断・別の選択・余分な操作を拒否する', async () => {
+await test('推論結果は指定フィールドだけを受け取り、切断・別の選択・余分な操作を拒否する', async () => {
   assert.deepEqual(await checkedCompletion(reply(answer), contract), answer);
   for (const invalid of [
     null,
@@ -98,20 +101,25 @@ test('推論結果は指定フィールドだけを受け取り、切断・別�
   await assert.rejects(checkedCompletion(response, contract));
 });
 
-test('出力上限の1〜768をサーバーへ渡し、範囲外はモデル起動前に拒否', async () => {
+await test('出力上限の1〜768をサーバーへ渡し、範囲外はモデル起動前に拒否', async () => {
   for (const n of [1, 48, 768]) {
     assert.equal(completionRequest('a', 'b', contract, n).max_tokens, n);
   }
   assert.equal(completionRequest('a', 'b', contract).max_tokens, 768);
   for (const maxTokens of [0, -1, 1.5, NaN, Infinity, 769, '7', null]) {
     await assert.rejects(
-      withModel('.', cloudModels[0].id, assert.fail, { maxTokens }),
+      withModel(
+        '.',
+        cloudModels[0].id,
+        () => assert.fail('must not start model'),
+        { maxTokens },
+      ),
       /maxTokens/,
     );
   }
 });
 
-test('完了・上限打ち切り・不正JSON・HTTP失敗でも本文を調べる前に実測分だけを記録', async () => {
+await test('完了・上限打ち切り・不正JSON・HTTP失敗でも本文を調べる前に実測分だけを記録', async () => {
   const recorded = [];
   const options = {
     maxTokens: 9,
@@ -143,7 +151,7 @@ test('完了・上限打ち切り・不正JSON・HTTP失敗でも本文を調べ
   assert.deepEqual(recorded, Array(5).fill({ input: 18, output: 9 }));
 });
 
-test('使用量の欠落や不正値はゼロに置換せず停止。計測値がゼロの出力はそのまま記録', async () => {
+await test('使用量の欠落や不正値はゼロに置換せず停止。計測値がゼロの出力はそのまま記録', async () => {
   const record = [];
   const options = { onUsage: (usage) => record.push(usage) };
   const response = reply(answer);

@@ -30,7 +30,7 @@ function simulate(work, candidates, log = []) {
   });
 }
 
-test('Eve gives the same four independent probes to both models and keeps only timings and scores', async () => {
+await test('Eve gives the same four independent probes to both models and keeps only timings and scores', async () => {
   const log = [];
   const result = await simulate(
     'code',
@@ -63,7 +63,7 @@ test('Eve gives the same four independent probes to both models and keeps only t
   assert.match(result.reviewer.reason, /異なるモデル/);
 });
 
-test('Eve uses the writing probes and prefers the generalist for tied writing results regardless of inventory order', async () => {
+await test('Eve uses the writing probes and prefers the generalist for tied writing results regardless of inventory order', async () => {
   for (const order of [
     [coder, general],
     [general, coder],
@@ -78,7 +78,7 @@ test('Eve uses the writing probes and prefers the generalist for tied writing re
   }
 });
 
-test('Quality beats speed and specialty. Reviewer quality beats model diversity', async () => {
+await test('Quality beats speed and specialty. Reviewer quality beats model diversity', async () => {
   const result = await simulate('code', {
     [coder]: { answers: 'AABB' },
     [general]: { answers: code, ms: 3500 },
@@ -89,7 +89,7 @@ test('Quality beats speed and specialty. Reviewer quality beats model diversity'
   assert.equal(result.scores[0].reviewer.passed, 1);
 });
 
-test('Latency breaks ties, but review selects a different equally qualified candidate', async () => {
+await test('Latency breaks ties, but review selects a different equally qualified candidate', async () => {
   const result = await simulate('code', {
     [coder]: { answers: code, ms: 3100 },
     [general]: { answers: code, ms: 460 },
@@ -99,7 +99,7 @@ test('Latency breaks ties, but review selects a different equally qualified cand
   assert.equal(result.reviewer.id, coder);
 });
 
-test('An unavailable model or invalid output cannot win and raw messages never reach score records', async () => {
+await test('An unavailable model or invalid output cannot win and raw messages never reach score records', async () => {
   for (const failure of [
     { error: Error('PRIVATE detail') },
     { answers: [{ answer: 'A', detail: 'PRIVATE' }] },
@@ -115,7 +115,7 @@ test('An unavailable model or invalid output cannot win and raw messages never r
   }
 });
 
-test('Each stage must have a qualifying candidate and cancellation is not a fallback request', async () => {
+await test('Each stage must have a qualifying candidate and cancellation is not a fallback request', async () => {
   await assert.rejects(
     simulate('code', { [coder]: { answers: 'BCAC' } }),
     /コード検収/,
@@ -145,7 +145,7 @@ test('Each stage must have a qualifying candidate and cancellation is not a fall
   );
 });
 
-test('Eve measures input and output separately per stage and minimizes total tokens before latency', async () => {
+await test('Eve measures input and output separately per stage and minimizes total tokens before latency', async () => {
   const result = await simulate('code', {
     [general]: {
       answers: code,
@@ -170,7 +170,7 @@ test('Eve measures input and output separately per stage and minimizes total tok
   assert.equal(result.reviewer.id, coder);
 });
 
-test('Quality and independent review outrank token savings', async () => {
+await test('Quality and independent review outrank token savings', async () => {
   const cheap = { ms: 10, usage: Array(4).fill({ input: 8, output: 5 }) };
   const expensive = {
     ms: 2300,
@@ -188,7 +188,7 @@ test('Quality and independent review outrank token savings', async () => {
   assert.equal(tied.reviewer.id, general);
 });
 
-test('Partial, invalid and missing usage do not count as zero tokens', async () => {
+await test('Partial, invalid and missing usage do not count as zero tokens', async () => {
   const valid = { input: 30, output: 8 };
   for (const entry of [
     null,
