@@ -256,3 +256,18 @@ node scripts/eve-agent-builder.mjs --conversation "$HOME/Downloads/eve-conversat
 - **例題**　`--examples` は1〜3件の例題の配列か、`examples` を含む設計票。設計票を渡しても例題だけを読む。省略時は端末内で一つの項目の値を用意し、その値がある場合、欠けた場合、別の値と食い違う場合を試す。自動生成した例題や期待語が目的とずれることがある。保存された `rules.json` の `examples` を確認・修正し、次回は `--examples ./my-trial/rules.json` と新しい保存先を指定すると同じ条件で比較できる。
 - **回答の照合**　`trial.json` の `index` は0から始まる例題番号。`answer` はそのモデルの回答、`missing` は足りない語、`forbidden` は含まれた禁止語、`echo` は入力の復唱。`incomplete` はモデルの版、応答、完了などの確認ができなかった状態。例題の採点語を回答生成の指示に足さない。
 - **結果**　端末の固定版モデルを比べ、全例の語句条件を満たした候補のうち応答時間の合計が最短のものを `agent.zip` に指定する。該当なしなら終了コード1で、設計票と試作記録を残す。`matched` は例題の照合だけを示し、`evaluated` は常にfalse。登録依頼・外部送信・掲載・請求は行わない。ZIPには設計票と例題を含み、回答は別ファイルにだけ保存する。
+
+### 試作の確認記録（2026-12-19、b80b17ad700）
+
+Macで上の会議例を実行し、次に `--examples` を省いて別の保存先で実行した。各値はこのMacで一度測った結果。合格条件の一部を語句で確認したもので、一般的な精度や独立した検収結果を表さない。
+
+| 例題 | Qwen 2.5 1.5B | Qwen 3 4B |
+| --- | --- | --- |
+| 指定した会議メモ2件 | 0/2、合計3.5秒 | 2/2、合計121.3秒 |
+| 自動生成した期限の例3件 | 1/3、合計4.6秒 | 3/3、合計92.2秒 |
+
+どちらもQwen 3 4Bを指定したZIPを作成した。期限が4月8日なら原文の「4月8日」、期限がない場合と4月8日・4月9日が同じ作業に指定された場合は「要確認」と返った。ZIP内の固定テストは各2件通過。5件の保存済み応答を実行入口に渡し、送る手順と入力、受け取る本文と `result.txt` の内容・SHA-256を照合した。別の仕事での検収、配布、作者登録は未実施。
+
+- `node --experimental-strip-types --test --test-concurrency=2 tests/eve-*.test.mjs` は809件成功、失敗・スキップ0。独立検収で別モデルの回答、中断、例題修正後の再試行を確認し、修正後に再検収した。
+- `npm run design:check`、`npm run map:check`、`npm run timeline:check`、型検査、製品lintは通過。年表はEveの1件を追加し、既存の出典リンクを更新した。12月17日の既存5件に対する仮の点の自動追加は今回の記録に含めていない。
+- `npm run verify` はOpenSSL 3とローカル待受を使用。全体のNode試験8,202件は8,195件成功、6件スキップ、Miniサイトの依存関係が未導入で1件失敗。`npm --prefix sites/avocado-mini ci --offline --ignore-scripts` の後、`node --test tests/undici-dependency-security.test.mjs` で当該試験を含む4件が通った。残りの検査は `fashion:package:check` から `noah:harvest:check` まで順に実行し、ビルド、仕事APIの1,918項目を含めて通過。全体の一括再実行はしていない。
