@@ -1,4 +1,4 @@
-# 310　個人と会社の事業再投資
+# 311　個人と会社の事業再投資
 
 [担当の仕様](../../docs/services/eve-reinvestment.md) ・ [会話で使う担当](../../.codex/agents/avokado-reinvestment.toml) ・ [案件と着金の確認](275-eve-agent-builder.md#revenue-run)
 
