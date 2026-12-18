@@ -78,6 +78,20 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "compute",
+      "title": "高齢の方にも渡せる端末内の計算体験",
+      "detail": "買い物メモと募集の比較を各自の端末で実行。eSIM経由の参加、計算枠、受取を確認した収益を区別する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "高齢の方にも渡せる形にし、各自の端末での計算を優先する"
+      },
+      "status": "code",
+      "evidence": "toolkits/noah-compute-trial/tasks.mjs",
+      "id": "2026-12-18-compute-9be51b"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "device",
       "title": "RockstarOS の端末内実行と復旧を設計する",
       "detail": "Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。",
