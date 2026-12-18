@@ -235,3 +235,24 @@ node scripts/noah-registration-local.mjs status
 - 先に設置したMacの6時間ごとの検索を `--scheduled` に変更。起動時の終了コード0。公開一覧40件から候補3件を確認し、新規応募0。初回接続依頼を生成。専用Chromeは使用中。実取引の接続4件・本人確認・口座は未確認。実応募・受注・納品・着金の確認なし。
 - `node --test --test-concurrency=1 tests/eve-revenue-*.test.mjs tests/eve-operation*.test.mjs tests/eve-local-development.test.mjs tests/eve-agent-builder.test.mjs tests/noah-registration-local.test.mjs tests/noah-coconala.test.mjs toolkits/noah-coconala/test/background.test.mjs` は84件すべて合格。設計・年表・担当・リポジトリ・接続・課金・Botの検査も合格。
 - `npm run verify` の再実行で型検査とlintを通過。主試験は同時実行中に時間切れが続いたため途中で停止した。そこで失敗したAMC・課金復旧の2ファイルは `node --test --test-concurrency=1 tests/amc-goal-cycle.test.mjs tests/billing-process-recovery.test.mjs` で46件、模擬回線の1件は `node --test --test-name-pattern='運営Dockの指定を本人の模擬回線' tests/esim-noah-free-trial.test.mjs` で再確認し、すべて通過。並行してmainに入ったテスト修正4ファイルはmain版で26件を再確認。後続検査のうち公開プレビューまで通過。専用ツリーのWebビルドは容量不足で失敗、再実行中に空きが約270MBになり停止した。全体検査の残りとビルド後のAPI検査は空き容量と負荷が落ち着いてから再確認が必要。Webサイトの変更・配信なし。
+
+<a id="conversation-trial"></a>
+
+## 相談で決めた設計をMacで試す（2026-12-19）
+
+[Eveの相談](https://avoado.si/noah/engineering)で設計案を作り、「会話を書き出す」で保存した `eve-conversation.json` を使う。文章を受け取り、文章を返す本人用Agentが対象。操作はMacのターミナルで行う。Node 26と、Ollamaに準備した通常版のQwenが必要。リポジトリのルートで以下を実行すると、[架空の会話](../../examples/eve-agent-engineering/meeting-conversation.json)から試せる。
+
+```sh
+node scripts/eve-agent-builder.mjs --conversation examples/eve-agent-engineering/meeting-conversation.json ./meeting-trial --examples examples/eve-agent-engineering/meeting-actions.json
+```
+
+手元の相談を試す場合は、実際の保存場所に合わせて最初のファイル名を変える。設計本文も成果物に入るので、顧客の情報や秘密がないことを先に確認する。既存フォルダには書き込まない。
+
+```sh
+node scripts/eve-agent-builder.mjs --conversation "$HOME/Downloads/eve-conversation.json" ./my-trial
+```
+
+- **設計の範囲**　画面と同じ読み方で、最新の設計案を持つEveの返信を使う。JSONは1 MiB、会話は100件まで。会話本文、下書き、候補の識別子、接続の設定は使わない。目的・入力・成果・工程・合格条件が[設計票](../../docs/services/eve-agent-build.md#設計に使う雛形)に収まらない場合は、Eveで短くして書き出し直す。
+- **例題**　`--examples` は1〜3件の例題の配列か、`examples` を含む設計票。設計票を渡しても例題だけを読む。省略時は端末内で一つの項目の値を用意し、その値がある場合、欠けた場合、別の値と食い違う場合を試す。自動生成した例題や期待語が目的とずれることがある。保存された `rules.json` の `examples` を確認・修正し、次回は `--examples ./my-trial/rules.json` と新しい保存先を指定すると同じ条件で比較できる。
+- **回答の照合**　`trial.json` の `index` は0から始まる例題番号。`answer` はそのモデルの回答、`missing` は足りない語、`forbidden` は含まれた禁止語、`echo` は入力の復唱。`incomplete` はモデルの版、応答、完了などの確認ができなかった状態。例題の採点語を回答生成の指示に足さない。
+- **結果**　端末の固定版モデルを比べ、全例の語句条件を満たした候補のうち応答時間の合計が最短のものを `agent.zip` に指定する。該当なしなら終了コード1で、設計票と試作記録を残す。`matched` は例題の照合だけを示し、`evaluated` は常にfalse。登録依頼・外部送信・掲載・請求は行わない。ZIPには設計票と例題を含み、回答は別ファイルにだけ保存する。

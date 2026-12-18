@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "eve",
+      "title": "Eveの相談で決めた設計をMacで試す",
+      "detail": "最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "書き出した相談の最新設計案をMacで試作"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-conversation-trial.mjs",
+      "id": "2026-12-19-eve-c4783e"
+    },
+    {
       "date": "2026-12-18",
       "time": null,
       "area": "compute",
