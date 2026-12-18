@@ -1,4 +1,5 @@
 ## 2026-12-18
+- [Noahの端末内計算体験](toolkits/noah-compute-trial/README.md)に買い物メモ、架空の募集比較とQR配布を追加（5afa8ad934d）。[対象試験と未確認の範囲](codex/tasks/310-noah-compute-trial.md)。
 - [核融合エネルギー研究部門](docs/research/fusion-energy-material-review.md)を全社役割台帳に登録。居住区の電源計画に接続し、材料の文献評価と独立検証を分担（main 直接反映、a6ec39b6a82）。
 - [AMC の常時巡回](codex/tasks/307-amc-patrol.md)を開始。18担当がページ・ファイル群を順番に確認し、独立検収と本人の選択待ちを記録。URL の担当判定も修正（main 直接反映、23b26c69f3d）。
 - Mac の [avokado 案件運転](codex/tasks/275-eve-agent-builder.md#revenue-run)を追加。公開募集の選定、案件別の担当生成、応募・納品の許可と取引記録、端末ごとの着金を照合。実取引は未接続（main 直接反映、b9dc05d0121）。
