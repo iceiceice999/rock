@@ -227,3 +227,11 @@ node scripts/noah-registration-local.mjs status
 3. 接続担当が各発行元を別経路で確認し、依頼の `site`、`device`、`challenge` と、前述の `seller`、`route`、公開鍵4件、定期運転の許可 `scheduled`（真偽値）を単一のJSONにまとめる。依頼の一致は発行元の真正性を証明しない。秘密鍵や個人情報は不要。運営が確認したファイルで `node scripts/eve-revenue-run.mjs --install-connection <ファイル>` を実行する。出品者が一致した初回だけ登録する。中断時は同じ設定で再実行できる。登録操作では送信しない。
 4. `--scheduled` は未接続または定期運転の許可がない間は公開案件の確認と端末内の準備だけを行う。提案ができると登録Agentに下書きを依頼する。接続後も本人確認済み・受取口座登録済みの両方の表示が読み取れない場合は応募と納品を止める。権限を持つBrokerの案件別の確認、受注記録、納品前の独立検収など各工程の条件も必要。機械で読み取れる表示やCSVの形式は、実アカウントで未確認。
 5. [公式の売上CSV](https://help.coconala.com/hc/ja/articles/900000064326) を同一サイトの確認済みリンクから読める場合は、台帳上の納品・検収済み取引に対応する行だけを照合する。売上や振込表示で入金を確定しない。明細と着金の照合にはWalletの接続が必要。送信結果が不明な場合は自動で再送しない。`avokado-orders/STOP` があれば新規運転を止める。
+
+### Macでの確認記録（2026-12-18）
+
+- `node scripts/noah-registration-local.mjs init` で専用実行ファイルを設置し、`status` で `needs_profile` を確認。本人の情報は未入力。Swift の `-D TEST_REGISTRATION` で架空の登録先別の利用、無効化、表示直前の失効を試験。未構築状態の停止・削除も対話なしでは成功と返さない。実際のキーチェーンへの本人情報の保存とMacの生体認証は未実施。
+- 外部ネットワーク権限のないNodeで既存の会議メモ用設計票からZIPを作成し、保留中の登録1件を照合。さらに独立した一時フォルダで `Agent開発.command` を実行。端末内の Qwen 3 4B が一文から設計・試作し、会議メモの架空例の担当者名、日付、作業内容が一致した。入力例を変えた品質評価は未実施。ZIPの整合性と同梱の固定テスト2件が通過。実際の取引・本人の登録簿とは分離した。
+- 先に設置したMacの6時間ごとの検索を `--scheduled` に変更。起動時の終了コード0。公開一覧40件から候補3件を確認し、新規応募0。初回接続依頼を生成。専用Chromeは使用中。実取引の接続4件・本人確認・口座は未確認。実応募・受注・納品・着金の確認なし。
+- `node --test --test-concurrency=1 tests/eve-revenue-*.test.mjs tests/eve-operation*.test.mjs tests/eve-local-development.test.mjs tests/eve-agent-builder.test.mjs tests/noah-registration-local.test.mjs tests/noah-coconala.test.mjs toolkits/noah-coconala/test/background.test.mjs` は84件すべて合格。設計・年表・担当・リポジトリ・接続・課金・Botの検査も合格。
+- `npm run verify` の再実行で型検査とlintを通過。主試験は同時実行中に時間切れが続いたため途中で停止した。そこで失敗したAMC・課金復旧の2ファイルは `node --test --test-concurrency=1 tests/amc-goal-cycle.test.mjs tests/billing-process-recovery.test.mjs` で46件、模擬回線の1件は `node --test --test-name-pattern='運営Dockの指定を本人の模擬回線' tests/esim-noah-free-trial.test.mjs` で再確認し、すべて通過。並行してmainに入ったテスト修正4ファイルはmain版で26件を再確認。後続検査のうち公開プレビューまで通過。専用ツリーのWebビルドは容量不足で失敗、再実行中に空きが約270MBになり停止した。全体検査の残りとビルド後のAPI検査は空き容量と負荷が落ち着いてから再確認が必要。Webサイトの変更・配信なし。
