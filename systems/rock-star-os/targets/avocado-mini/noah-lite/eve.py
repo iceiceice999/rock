@@ -70,10 +70,15 @@ def generate(request, previous, folder):
     return (content if kind == "code" else previous), outcome(kind, request, content)
 
 
-def session(port, pool, server=None, assistant=None):
+def session(port, pool, server=None, assistant=None, household=None):
+    """household があれば、話した人を見分けて、その人の保存先と直前の成果を使う。
+
+    見分けは記憶の振り分けだけに使う。確定は今までどおり本体の Enter が要る。
+    """
     expires = 0
     pcm = pending = task = None
     previous = ""
+    who = None
     last_ping = ready = last_pull = 0
     busy = False
     while True:
@@ -85,7 +90,23 @@ def session(port, pool, server=None, assistant=None):
             approvals.poll(server, port, now-ready < 4)
         if task and task.done():
             try:
-                if pending:
+                if pending and household:
+                    result, spoken = task.result()
+                    slot = household.spaces.key(who)
+                    if isinstance(result, Path):
+                        if result.name == "preview.png":
+                            household.spaces.keep(slot, "")
+                        send_image(port, result)
+                    else:
+                        household.spaces.keep(slot, result)
+                        port.write(b"EVE SAVED\n")
+                    household.spaces.remember(slot, pending)
+                    pending = who = None
+                    try:
+                        speak(port, spoken)
+                    except (OSError, ValueError, subprocess.SubprocessError):
+                        print("Speech unavailable, result retained", flush=True)
+                elif pending:
                     result, spoken = task.result()
                     if isinstance(result, Path):
                         if result.name == "preview.png":
@@ -99,6 +120,12 @@ def session(port, pool, server=None, assistant=None):
                         speak(port, spoken)
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable, result retained", flush=True)
+                elif household:
+                    pending, who = task.result()
+                    if assistant:
+                        pending = assistant.confirm(pending)
+                        expires = time.monotonic() + 60
+                    port.write(("EVE ASK "+household.line(who, pending)+"\n").encode())
                 else:
                     pending = task.result()
                     if assistant:
@@ -111,7 +138,7 @@ def session(port, pool, server=None, assistant=None):
                     print(str(exc), flush=True)
                 if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
                     print(str(exc.stderr)[-350:], flush=True)
-                pending = None
+                pending = who = None
                 port.write(b"EVE FAIL\n")
             task = None
         line = port.read_until(b"\n", 192).strip()
@@ -121,7 +148,7 @@ def session(port, pool, server=None, assistant=None):
             ready = now
             busy = line.split()[5:6] not in ([b"0"], [b"8"], [b"5"])
             if line.split()[5:6] == [b"0"] and not task:
-                pending = None
+                pending = who = None
             if (line.split()[5:6] == [b"0"] and not task and pcm is None
                     and not pending and now-last_pull > 5):
                 last_pull = now
@@ -144,16 +171,25 @@ def session(port, pool, server=None, assistant=None):
             if pcm is not None and len(pcm) < 320000:
                 pcm.extend(block)
         elif line == b"EVE CANCEL" and (not assistant or not task):
-            pcm = pending = None
+            pcm = pending = who = None
         elif line == b"EVE END" and pcm is not None and not task:
             print("Captured", len(pcm)//2, "samples", flush=True)
-            task = pool.submit(transcribe, bytes(pcm))
+            if household:
+                task = pool.submit(household.hear, bytes(pcm), transcribe)
+            else:
+                task = pool.submit(transcribe, bytes(pcm))
             pcm = None
         elif line == b"EVE BUILD" and pending and not task:
             print("EVE BUILD confirmed", flush=True)
             if assistant and (time.monotonic() >= expires or time.monotonic()-ready >= 4):
-                pending = None
+                pending = who = None
                 port.write(b"EVE FAIL\n")
+                continue
+            if household:
+                # 「ノエルさん？」の聞き返しは、本人が Enter で確かめた時だけ、その人として受ける。
+                slot = household.spaces.key(who)
+                task = pool.submit(assistant.generate if assistant else generate, pending,
+                                   household.spaces.last(slot), household.spaces.folder(slot))
                 continue
             task = pool.submit(assistant.generate if assistant else generate, pending, previous, ROOT)
 
@@ -162,8 +198,24 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--serial", required=True)
     parser.add_argument("--assistants", action="store_true")
+    parser.add_argument("--household", action="store_true",
+                        help="登録した家族の誰が話したかを見分け、その人の保存先と直前の成果を使う")
     args = parser.parse_args()
     assistant = None
+    household = None
+    if args.household:
+        # 声の照合と同じ部品（install_speaker.sh が入れる場所）を使う。
+        speaker = Path.home() / "Library/Application Support/NoahCardputer/EveSpeaker"
+        sys.path.insert(0, str(speaker / "deps"))
+        import eve_household
+        from eve_speaker import Encoder
+        members = eve_household.Household()
+        if not members.members:
+            raise SystemExit("家族の声が未登録です。Start-Eve-Voice.command --member 呼び名 で登録してください。")
+        household = eve_household.Listener(members, Encoder(), ROOT)
+        print("聞き分けあり。登録した家族:", len(members.members), "人。"
+              "名前の後に「？」が出たら、その人で合っている時だけEnter。違う時はDelで消し、"
+              "「名前です、依頼」と言い直してください。", flush=True)
     if args.assistants:
         import assistants as assistant
         print("Enterを5秒長押し。「コーデックス、質問」または「クロード、質問」。"
@@ -184,10 +236,10 @@ def main():
                         port.port = device
                         port.open()
                         if assistant:
-                            session(port, pool, assistant=assistant)
+                            session(port, pool, assistant=assistant, household=household)
                         else:
                             with approvals.listen() as server:
-                                session(port, pool, server)
+                                session(port, pool, server, household=household)
                 except (OSError, SerialException) as exc:
                     if assistant:
                         print("USB接続待ち。ほかのEveを終了してください。", type(exc).__name__, flush=True)

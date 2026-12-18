@@ -1,3 +1,6 @@
+## 2026-12-19
+- [話した人の見分け](docs/services/eve-who-spoke.md)を Cardputer と Mac の Eve に追加。登録した家族のうち話した人の保存先・直前の成果・履歴へ振り分け、迷ったら名前に「？」を付けて聞き返す。承認・支払・署名には使わない。合成の特徴と模擬 USB の試験 23 本。実機の 2 人の試験は未実施（PR 本文）。
+
 ## 2026-12-18
 - [詐欺チェック](docs/services/noah-scam-guard.md)で端末内の確認と、同意した相手への危険通知・確認・解除を追加（main 直接反映、39f451359dc）。[検証記録](codex/tasks/312-noah-scam-guard.md)。
 - [Mac の事業再投資担当](codex/tasks/311-eve-reinvestment.md)を追加。名義別に照合済みの利益から事業への再投資案を定期計算。実入金は未接続、送金・発注なし（main 直接反映、021bec64236、0966e86d57d）。

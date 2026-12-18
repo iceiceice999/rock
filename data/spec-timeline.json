@@ -76,6 +76,24 @@
   ],
   "points": [
     {
+      "date": "2026-12-19",
+      "time": "02:27",
+      "area": "eve",
+      "title": "話した人を声で見分けて、その人の保存先と履歴へ振り分ける",
+      "detail": "Cardputer と Mac の Eve。迷ったら名前に「？」を付けて聞き返す。見分けは承認・支払・署名・鍵に使わない。Wi-Fi は在室の候補を減らすだけ。クラウドの記憶へのつなぎは次の段。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人依頼。1 台の Eve を家族で使う時、話した人を"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py",
+      "also": [
+        "device",
+        "safety"
+      ],
+      "id": "2026-12-19-eve-5c0e5f"
+    },
+    {
       "date": "2026-12-18",
       "time": null,
       "area": "compute",
@@ -262,6 +280,76 @@
       "status": "code",
       "evidence": "lib/noah-scam-guard.ts",
       "id": "2026-12-18-safety-eeeee9"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "経済面でも自給自足を目指し、[Cardputer 上の Noah](../mii",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。経済面でも自給自足を目指し、[Cardputer"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-3882c2"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "Eve で公開募集を調べ、報酬が発生する条件と実行手順を組み立て、その仕事を担う",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。Eve で公開募集を調べ、報酬が発生する条件と実"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-42ccee"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "宇宙を旅する居住可能なコロニーの運用には共通の RockstarOS を使う。[",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人指定。宇宙を旅する居住可能なコロニーの運用には共通の "
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-a11aa0"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "avokado プロジェクトの長期目標は、宇宙を旅する居住可能なコロニーを作るこ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人決定。avokado プロジェクトの長期目標は、宇宙を"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-e3c6fc"
+    },
+    {
+      "date": "2026-12-16",
+      "time": null,
+      "area": "other",
+      "title": "本人の質問「rockstarosは全てでしょ？」と役割整理の依頼を受け、既存の設",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-16 本人の質問「rockstarosは全てでしょ？」と役割整理"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-16-other-41832f"
     },
     {
       "date": "2026-12-14",
