@@ -162,6 +162,23 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "money",
+      "title": "個人と会社を分けた事業への再投資",
+      "detail": "Mac で着金と費用を照合し、名義ごとの留保と上限を守って事業への再投資案を作る。支出は行わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人決定。稼いだお金は個人と会社を別々に管理し、それぞれ事"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-reinvestment.mjs",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-18-money-4e9a36"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "noah-connect",
       "title": "Noah に統合した Sky の範囲を明記する",
       "detail": "Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。",
