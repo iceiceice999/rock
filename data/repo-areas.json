@@ -695,8 +695,8 @@
           "id": "trust",
           "ownerRole": "DEV03",
           "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
-          "words": ["trust"],
-          "design": ["docs/services/noah-trust.md"]
+          "words": ["trust", "scam"],
+          "design": ["docs/services/noah-trust.md", "docs/services/noah-scam-guard.md"]
         },
         {
           "id": "community",

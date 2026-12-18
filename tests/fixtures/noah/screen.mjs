@@ -274,6 +274,8 @@ export function screen(options = {}) {
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract') return load('lib/noah-standing-contract.ts');
       // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
+      if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
       if (id === '@/lib/noah-trust') return trustRules;
       if (id === '@/lib/noah-i18n-trust') return trustText;
       if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
