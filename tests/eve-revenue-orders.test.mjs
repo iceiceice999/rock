@@ -415,3 +415,114 @@ await test('定期検索と手動実行が重なっても同じ起動先では�
   }
   assert.equal((await cycle({ ...options, scan: false })).jobs.length, 1);
 });
+void test('送信開始前の添付準備の失敗からは再開し、受付不明では同じ納品を再送しない', async (t) => {
+  const { run, next, row, proof } = setup(t);
+  await run();
+  await next('apply', grant);
+  await next('order', order);
+  await next('review', review);
+  proof('deliver', grant);
+  const broken = {
+    transact: async () => {
+      throw Error('stage failed');
+    },
+  };
+  await assert.rejects(run({ connector: broken }), /stage failed/);
+  assert.equal(row().state, 'draft');
+  let n = 0;
+  const started = {
+    transact: async (_id, _action, _file, _seller, begin) => {
+      n++;
+      begin();
+      return { state: 'unknown' };
+    },
+  };
+  await run({ connector: started });
+  assert.equal(row().state, 'deliver_check');
+  await run({ connector: started });
+  assert.equal(n, 1);
+});
+
+void test('署名の撤回で送信前に止まった応募は新しい許可と照合してから一度だけ進む', async (t) => {
+  const { run, row, proof } = setup(t);
+  await run();
+  proof('apply', grant);
+  let n = 0;
+  const connector = {
+    transact: async (_id, _a, _p, _s, begin) => {
+      n++;
+      if (n === 1) return { state: 'blocked' };
+      begin();
+      return { state: 'completed' };
+    },
+  };
+  await run({ connector });
+  assert.equal(row().state, 'proposal');
+  assert.equal(row().appliedAt, undefined);
+  await run({ connector });
+  assert.equal(n, 1);
+  proof('apply', { ...grant, expires: grant.expires + 10 });
+  await run({ connector });
+  assert.equal(row().state, 'applied');
+  assert.equal(n, 2);
+});
+
+void test('Noahの定期運転は接続未確認の間は送信手段を開かず、照合後に準備済みの提案を引き継ぐ', async (t) => {
+  const { options, config, run, row, path } = setup(t);
+  await run({ trust: null, connector: undefined });
+  const id = row().apply;
+  const { ledger, root, signal, clock } = options;
+  const common = {
+    root,
+    ledger,
+    signal,
+    clock,
+    mode: 'scheduled',
+    scan: false,
+  };
+  let opens = 0,
+    closes = 0;
+  const open = async () => {
+    opens++;
+    return {
+      close: () => {
+        closes++;
+      },
+    };
+  };
+  const before = await cycle({
+    ...common,
+    open,
+    inspect: async () => ({ session: 'login_required' }),
+  });
+  assert.equal(before.connection, 'keys_missing');
+  writeFileSync(
+    join(root, 'keys.json'),
+    JSON.stringify({ ...config, scheduled: true }),
+    { mode: 0o600 },
+  );
+  await cycle({
+    ...common,
+    open,
+    inspect: async () => ({ session: 'different_account' }),
+  });
+  assert.equal(opens, 0);
+  ledger.bind(options.trust);
+  const after = await cycle({
+    ...common,
+    open,
+    inspect: async () => ({
+      session: 'matched',
+      revenue: 'reachable',
+      identity: 'approved_displayed',
+      bank: 'registered_displayed',
+    }),
+  });
+  assert.equal(after.connection, 'awaiting_signed_actions');
+  assert.equal(opens, 1);
+  assert.equal(closes, 1);
+  const req = JSON.parse(readFileSync(path('apply.request.json'), 'utf8'));
+  assert.equal(req.seller, config.seller);
+  assert.equal(req.requestId, id);
+  assert.equal(row().state, 'proposal');
+});

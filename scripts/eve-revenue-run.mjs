@@ -10,18 +10,22 @@ import {
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
 import { search } from './eve-revenue-factory.mjs';
+import {
+  checkConnection,
+  beforeSending,
+  installConnection,
+} from './eve-revenue-connection.mjs';
+import { registerBuild } from './noah-registration-local.mjs';
 import { operationRunner } from './eve-operation.mjs';
 import {
   advance,
   day,
   journal,
   offerFor,
-  readInput,
   save,
-  trustFor,
 } from './eve-revenue-orders.mjs';
 
-async function macConnector() {
+async function macConnector(guard, enabled) {
   const { stateDirectory } =
     await import('../toolkits/noah-coconala/server.mjs');
   const { runBrowserJob } =
@@ -32,7 +36,10 @@ async function macConnector() {
   return {
     close: () => store.close(),
     status: (id) => store.status(id),
-    async send(id, action, file, seller, validate) {
+    enabled,
+    async transact(id, action, file, seller, validate) {
+      if (!enabled) throw Error('接続待ち');
+      guard();
       if (file) {
         const staged = await stageFile(profile, file);
         if (
@@ -46,6 +53,7 @@ async function macConnector() {
           profile,
           job,
           () => {
+            guard();
             validate();
             begin();
           },
@@ -68,7 +76,25 @@ export async function cycle(options) {
       if (e.errcode === 5) return { busy: true };
       throw e;
     }
-    return await runCycle(options);
+    if (!options.mode) return await runCycle(options);
+    const { root, ledger, mode, open = macConnector } = options;
+    if (mode === 'install') return await installConnection(options);
+    const { report, trust } = await checkConnection(options);
+    if (mode === 'check') return report;
+    let connector;
+    try {
+      if (trust) {
+        ledger.bind(trust);
+        connector = await open(
+          () => beforeSending(root, ledger, trust, mode),
+          report.sendEnabled,
+        );
+      }
+      const summary = await runCycle({ ...options, connector, trust });
+      return { ...summary, connection: report.reason };
+    } finally {
+      connector?.close();
+    }
   } finally {
     lock.close();
   }
@@ -82,6 +108,7 @@ async function runCycle({
   connector,
   trust,
   scan = true,
+  register,
   read = readCoconalaPublicPage,
   clock = Date.now,
 }) {
@@ -150,6 +177,9 @@ async function runCycle({
           refresh,
           clock,
         });
+        if (register && r.state === 'proposal' && r.agent) {
+          result.registration = register('coconala', r.agent);
+        }
       } finally {
         if (!before && r.applied) applies++;
       }
@@ -169,7 +199,11 @@ async function runCycle({
 if (import.meta.main) {
   process.umask(0o077);
   const args = process.argv.slice(2);
-  const flags = new Set(args);
+  const install =
+    args[0] === '--install-connection' &&
+    args.length === 2 &&
+    !args[1].startsWith('-');
+  const flags = new Set(install ? [] : args);
   const root = join(
     homedir(),
     'Library',
@@ -178,30 +212,45 @@ if (import.meta.main) {
     'avokado-orders',
   );
   if (
-    args.some(
-      (a) => !['--watch', '--status', '--live', '--inbox'].includes(a),
-    ) ||
-    (flags.has('--status') && args.length !== 1)
+    (!install &&
+      args.some(
+        (a) =>
+          ![
+            '--watch',
+            '--status',
+            '--live',
+            '--inbox',
+            '--scheduled',
+            '--connection',
+          ].includes(a),
+      )) ||
+    (!install &&
+      args.some((a) =>
+        ['--status', '--connection', '--scheduled'].includes(a),
+      ) &&
+      args.length !== 1)
   )
     throw Error(
-      '引数は --status または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
+      '引数は --install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
     );
-  const ledger = journal(root);
+  const ledger = journal(root, { readOnly: flags.has('--status') });
   const control = new AbortController();
   const signal = control.signal;
   for (const event of ['SIGINT', 'SIGTERM'])
     process.once(event, () => control.abort());
-  let connector;
   try {
     if (flags.has('--status'))
       console.log(JSON.stringify(ledger.report(Date.now()), null, 2));
     else {
-      const live = flags.has('--live');
-      const trust = live ? trustFor(readInput(join(root, 'keys.json'))) : null;
-      if (trust) {
-        ledger.bind(trust);
-        connector = await macConnector();
-      }
+      const mode = install
+        ? 'install'
+        : flags.has('--live')
+          ? 'live'
+          : flags.has('--scheduled')
+            ? 'scheduled'
+            : flags.has('--connection')
+              ? 'check'
+              : null;
       const { infer } = operationRunner({ localOnly: true });
       do {
         const summary = await cycle({
@@ -209,11 +258,14 @@ if (import.meta.main) {
           ledger,
           signal,
           infer,
-          connector,
-          trust,
+          mode,
+          register: registerBuild,
+          manifest: install ? args[1] : undefined,
           scan: !flags.has('--inbox'),
         });
-        console.log(JSON.stringify(summary));
+        console.log(
+          JSON.stringify(summary, null, mode === 'check' ? 2 : undefined),
+        );
         if (!flags.has('--watch') || summary.stopped) break;
         await sleep(15 * 60 * 1000, undefined, { signal });
       } while (!signal.aborted);
@@ -221,7 +273,6 @@ if (import.meta.main) {
   } catch (e) {
     if (!signal.aborted) throw e;
   } finally {
-    connector?.close();
     ledger.close();
   }
 }

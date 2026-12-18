@@ -120,6 +120,34 @@
     {
       "date": "2026-12-18",
       "time": null,
+      "area": "earn",
+      "title": "Noah の取引接続の確認",
+      "detail": "Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。受注から受け取りまでの接続を Noah で進め、"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-connection.mjs",
+      "id": "2026-12-18-earn-f50212"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
+      "area": "eve",
+      "title": "登録Agentとオフラインでの開発",
+      "detail": "本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-18 本人依頼。登録Agentに本人が情報を一度預け、開発Age"
+      },
+      "status": "code",
+      "evidence": "scripts/noah-registration-local.mjs",
+      "id": "2026-12-18-eve-8d7b36"
+    },
+    {
+      "date": "2026-12-18",
+      "time": null,
       "area": "eve",
       "title": "操作ごとに推論先を選ぶ",
       "detail": "Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。",
