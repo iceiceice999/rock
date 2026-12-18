@@ -7,6 +7,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 ## 新しい記録（上が新しい）
 
 - 2026-12-18　Mac の[事業への再投資担当](../../codex/tasks/310-eve-reinvestment.md)が個人と会社で別々に着金を確認し、手元に残すお金と事業に回す案を示す。支払い・売買は行わない。
+- 2026-12-18　[Macの登録Agentとオフライン開発](../../codex/tasks/275-eve-agent-builder.md#local-registration)を追加。文章の依頼から端末内で設計・試作し、本人が許可した用途で作者登録や外部向けの下書きができる。[取引の接続](../../codex/tasks/275-eve-agent-builder.md#noah-connection)は事業用の設定と別途照合する。
+
 - 2026-12-18　Mac の [avokado の案件別の運転](../../codex/tasks/275-eve-agent-builder.md#revenue-run)を追加。公開募集の検索・見積もり・担当の作成、事業用アカウントと許可の照合、受注後の制作・納品・検収と着金の記録。実取引用の署名元は未接続。
 
 - 2026-12-18　Mac の Eve が[操作ごとに推論先を選ぶ](../../codex/tasks/275-eve-agent-builder.md#operation-model)。通常は端末内で動く。単発で許可した Codex・Claude と、本人が準備して今回指定した創作用の Huihui も比較できる。モデルの選択と外部操作の許可は別に扱う。

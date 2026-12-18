@@ -68,7 +68,7 @@ eSIMで会員登録済みの運営者は [Eye](https://avoado.si/eye?for=avokado
 
 [Cardputer ADV の Noah](systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#local-work) は R で仕事画面を開き、本体で公開募集を分類して作例や商品の下書きを作ります。公開一覧の更新時に Wi-Fi が必要です。応募・契約・入金は扱いません。
 
-Macで[公開募集から制作担当を作る](codex/tasks/275-eve-agent-builder.md#local-service-agents)と、誰に何をいくらで提供するかの案、本人用の Noah Agent、架空の入力による試作例を確認できます。Macでは[工程ごとにモデルを選ぶ](codex/tasks/275-eve-agent-builder.md#operation-model)こともできます。[案件別の運転](codex/tasks/275-eve-agent-builder.md#revenue-run)では、提案の試算と確認済みの入金を分けて表示します。
+Macで[公開募集から制作担当を作る](codex/tasks/275-eve-agent-builder.md#local-service-agents)と、誰に何をいくらで提供するかの案、本人用の Noah Agent、架空の入力による試作例を確認できます。Macでは[工程ごとにモデルを選ぶ](codex/tasks/275-eve-agent-builder.md#operation-model)こともできます。[案件別の運転](codex/tasks/275-eve-agent-builder.md#revenue-run)では、提案の試算と確認済みの入金を分けて表示します。[Macでのオフライン開発と作者登録](toolkits/noah-registration/README.md)も使えます。
 
 Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.md#macで公開募集を調べる)と、Noahに登録したスキルに合う案件の試作と提案文を確認できます。応募は本人が行います。運営本人向けの[クラウド運転](codex/tasks/275-eve-agent-builder.md#クラウド運転)は開始後にMacを閉じられます。
 
@@ -227,8 +227,10 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 70・最新 2026-12-18</summary>
+<summary><b>Eve の仕様</b>　点 71・最新 2026-12-18</summary>
 
+● 2026-12-18　**登録Agentとオフラインでの開発**　— 本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。<br>
+│<br>
 ● 2026-12-18　**操作ごとに推論先を選ぶ**　— Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。<br>
 │<br>
 ◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　（主な分野: つなげる・動かす・クラウド）<br>
@@ -246,10 +248,8 @@ npm run dev
 ● 2026-12-14　**タイムラインのLLMタブへ直接移動**　— すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。<br>
 │<br>
 ● 2026-12-14　**LLMの重複一覧を外す**　— カードで接続を確認し、利用可能なモデルはLLMタブを押して選ぶ。<br>
-│<br>
-● 2026-12-14　**LLMタイムラインからBuildへ戻る**　— モデルを繋ぐで候補を開き、選んだモデルを元の相談・設計案に引き継ぐ。<br>
 
-[この分野の全部の点（70）](docs/timeline/eve.md)
+[この分野の全部の点（71）](docs/timeline/eve.md)
 
 </details>
 
@@ -524,9 +524,11 @@ npm run dev
 </details>
 
 <details>
-<summary><b>稼ぐ仕組み</b>　点 73・最新 2026-12-18</summary>
+<summary><b>稼ぐ仕組み</b>　点 74・最新 2026-12-18</summary>
 
 ● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。<br>
+│<br>
+● 2026-12-18　**Noah の取引接続の確認**　— Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。<br>
 │<br>
 ● 2026-12-18　**個人と会社を分けた事業への再投資**　— Mac で着金と費用を照合し、名義ごとの留保と上限を守って事業への再投資案を作る。支出は行わない。　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
@@ -543,10 +545,8 @@ npm run dev
 ● 2026-12-14　**収益案件の探索・試作・改善を、Noah のクラウドで止めるまで繰り返す**　— Mac を閉じても止まらない。作業票 275 の続き。<br>
 │<br>
 ● 2026-12-14　**Noah のクラウドで収益案件の探索と試作を続ける**　— Mac を閉じても、利用者が止めるまで収益案件の探索・試作・改善を繰り返す。<br>
-│<br>
-● 2026-12-10 21:03　**Eveでインスタ予約投稿・コメント自動返信のような「方程式」を作れる設計案**　— 公式の答えが無い時はEveに送って「作る」を押せば使える流れ。決定ではない。<br>
 
-[この分野の全部の点（73）](docs/timeline/earn.md)
+[この分野の全部の点（74）](docs/timeline/earn.md)
 
 </details>
 

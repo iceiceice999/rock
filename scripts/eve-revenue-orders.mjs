@@ -17,6 +17,7 @@ import {
 export {
   day,
   digest,
+  issuer,
   privateDir,
   readInput,
   save,
@@ -145,20 +146,28 @@ function ticket(dir, trust, request, verified) {
   return body;
 }
 
-export function journal(root) {
-  const db = new DatabaseSync(join(privateDir(root), 'orders.sqlite'));
-  db.exec(
-    'PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS jobs(' +
-      'id TEXT PRIMARY KEY, state TEXT NOT NULL, record TEXT NOT NULL, room TEXT UNIQUE,' +
-      'deposit TEXT UNIQUE, applied TEXT, revision INTEGER NOT NULL DEFAULT 0);' +
-      'CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value TEXT NOT NULL)',
+export function journal(root, { readOnly = false } = {}) {
+  const db = new DatabaseSync(
+    join(readOnly ? root : privateDir(root), 'orders.sqlite'),
+    { readOnly },
   );
+  if (!readOnly)
+    db.exec(
+      'PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS jobs(' +
+        'id TEXT PRIMARY KEY, state TEXT NOT NULL, record TEXT NOT NULL, room TEXT UNIQUE,' +
+        'deposit TEXT UNIQUE, applied TEXT, revision INTEGER NOT NULL DEFAULT 0);' +
+        'CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value TEXT NOT NULL)',
+    );
   function setting(name, initial) {
-    db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(name, initial);
+    if (!readOnly)
+      db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(
+        name,
+        initial,
+      );
     return db.prepare('SELECT value FROM settings WHERE name=?').get(name)
       .value;
   }
-  const device = setting('device', randomUUID());
+  const device = setting('device', readOnly ? null : randomUUID());
   const rows = () =>
     db
       .prepare('SELECT record FROM jobs ORDER BY rowid')
@@ -268,6 +277,12 @@ export function journal(root) {
     rows,
     paused,
     report,
+    identityMatches: (trust) => {
+      const registered = db
+        .prepare("SELECT value FROM settings WHERE name='identity'")
+        .get();
+      return !registered || registered.value === trust.pin;
+    },
     update,
     close: () => db.close(),
     bind: (trust) =>
@@ -360,6 +375,35 @@ export async function advance(
     );
     grant(proof, clock());
   }
+  // The Mac connector has a durable journal. Reserve the desk only after
+  // staging and after the browser's receipt exists, just before its send.
+  async function dispatch(key, action, path, proof, deadline, reserve) {
+    const validate = () => authorize(proof, deadline);
+    if (connector.transact) {
+      let reserved = false;
+      const receipt = await connector.transact(
+        key,
+        action,
+        path,
+        trust.seller,
+        () => {
+          validate();
+          reserve();
+          reserved = true;
+        },
+      );
+      if (!reserved) {
+        if (receipt.state === 'blocked') {
+          change(r.state, { blockedGrant: digest(proof), receipt: 'blocked' });
+          return null;
+        }
+        throw Error('送信前の受付状態を確認してください');
+      }
+      return receipt;
+    }
+    reserve();
+    return connector.send(key, action, path, trust.seller, validate);
+  }
   // A crash can leave the browser receipt ahead of the desk journal. Read it,
   // never call send again, even when the connector has no matching entry.
   if (
@@ -416,7 +460,8 @@ export async function advance(
       requestId: r.apply,
       source: o.source.url,
     });
-    if (!proof || !connector) return;
+    if (!proof || !connector || connector.enabled === false) return;
+    if (r.blockedGrant === digest(proof)) return;
     permit(action.kind, proof);
     const current = await refresh(o.source.url);
     check(
@@ -431,17 +476,18 @@ export async function advance(
     signal.throwIfAborted();
     grant(proof, clock());
     check(day(clock()) <= o.source.closesOn, '募集期限を過ぎています');
-    ledger.reserve(r, clock(), digest(action));
-    const receipt = await connector.send(
+    const receipt = await dispatch(
       r.apply,
       action,
       null,
-      trust.seller,
-      () => authorize(proof, o.source.closesOn),
+      proof,
+      o.source.closesOn,
+      () => ledger.reserve(r, clock(), digest(action)),
     );
+    if (!receipt) return;
     if (receipt.state !== 'completed')
       return change('apply_check', { receipt: receipt.state });
-    change('applied');
+    change('applied', { receipt: 'completed' });
   }
   if (r.state === 'applied') {
     const proof = orderProof();
@@ -518,20 +564,17 @@ export async function advance(
       requestId: r.deliver,
       action,
     });
-    if (!proof || !connector) return;
+    if (!proof || !connector || connector.enabled === false) return;
+    if (r.blockedGrant === digest(proof)) return;
     permit(action.kind, proof);
     signal.throwIfAborted();
-    change('delivering', { deliveryAt: clock() });
-    const receipt = await connector.send(
-      r.deliver,
-      action,
-      file,
-      trust.seller,
-      () => authorize(proof, o.due),
+    const receipt = await dispatch(r.deliver, action, file, proof, o.due, () =>
+      change('delivering', { deliveryAt: clock() }),
     );
+    if (!receipt) return;
     if (receipt.state !== 'completed')
       return change('deliver_check', { receipt: receipt.state });
-    change('delivered');
+    change('delivered', { receipt: 'completed' });
   }
   if (r.state === 'delivered') {
     const proof = ask('accepted', { ...work, requestId: r.deliver });

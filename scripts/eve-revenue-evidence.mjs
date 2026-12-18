@@ -50,14 +50,14 @@ export function readInput(file) {
 }
 
 // Pin four independent public keys. No signing key belongs on a production worker.
-const issuer = {
+export const issuer = Object.freeze({
   apply: 'broker',
   order: 'market',
   review: 'jev',
   deliver: 'broker',
   accepted: 'market',
   paid: 'wallet',
-};
+});
 export function trustFor(config) {
   check(numeric(config?.seller), '事業用の出品者IDが未設定です');
   check(
