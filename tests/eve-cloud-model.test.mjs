@@ -209,3 +209,17 @@ await test('Partial, invalid and missing usage do not count as zero tokens', asy
     assert.match(result.owner.reason, /確認できた/);
   }
 });
+
+await test('Eve measures page-specific imports, navigation and regression cases separately', async () => {
+  const log = [];
+  const route = await simulate(
+    'page',
+    { [coder]: { answers: 'BBBA' }, [general]: { answers: 'ACCA' } },
+    log,
+  );
+  assert.equal(route.owner.id, general);
+  assert.equal(route.reviewer.id, coder);
+  assert.match(route.owner.reason, /ページ修正/);
+  assert.match(log[0].prompt, /redirect/);
+  assert.match(log[1].prompt, /import Card/);
+});
