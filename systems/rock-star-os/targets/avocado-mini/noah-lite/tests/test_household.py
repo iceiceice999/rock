@@ -185,6 +185,11 @@ class RegistryTest(unittest.TestCase):
         self.assertIsNone(eh.Household(self.dir).find("人0"))
         self.assertEqual(len(eh.Household(self.dir).members), eh.MAX_MEMBERS - 1)
 
+    def test_aliases_that_differ_only_in_letter_form_do_not_lock_the_registry(self):
+        a = self.enroll("ノエル", 0, ["Noelle", "noelle", "ＮＯＥＬＬＥ", "のえる"])
+        self.assertEqual(a.aliases, ("Noelle",))
+        self.assertEqual(eh.Household(self.dir).find("NOELLE").id, a.id)
+
     def test_adopt_an_existing_single_owner_without_recording_again(self):
         owner = es.unit(E[5])
         m = self.home.adopt("ノエル", owner, ["noelle"])
@@ -197,9 +202,13 @@ class RegistryTest(unittest.TestCase):
         b = self.enroll("かいや", 1)
         self.assertEqual(self.home.declared("ノエルです、タイマー作って"), (a.id, "タイマー作って"))
         self.assertEqual(self.home.declared("のえるだよ。15分に変更して"), (a.id, "15分に変更して"))
-        self.assertEqual(self.home.declared("Noelle, ダークモードにして"), (a.id, "ダークモードにして"))
+        self.assertEqual(self.home.declared("Noelle です, ダークモードにして"), (a.id, "ダークモードにして"))
         self.assertEqual(self.home.declared("かいやさんです 画像を作って"), (b.id, "画像を作って"))
-        for plain in ["ノエルタイマー作って", "ノートです、メモして", "ノエルです", "タイマー作って"]:
+        self.assertEqual(self.home.declared("かいやとして、メモして"), (b.id, "メモして"))
+        # 人の話・呼びかけ・言い差しは名乗りにしない。
+        for plain in ["ノエルタイマー作って", "ノートです、メモして", "ノエルです", "タイマー作って",
+                      "ノエルは、どこにいる？", "ノエル、これ見て", "Noelle, ダークモードにして",
+                      "ノエルから、メッセージ送って", "かいやが、作ったやつ見せて"]:
             self.assertEqual(self.home.declared(plain)[0], None, plain)
 
     def test_presence_only_from_a_fresh_private_well_formed_note(self):
@@ -240,9 +249,16 @@ class ScreenAndSpacesTest(unittest.TestCase):
             self.assertEqual(s.key(eh.Decision("ask", A)), A)
             s.remember(A, "タイマー作って")
             s.remember(A, "口座番号を入れて")
+            s.remember(A, "15分に変更して")
+            s.remember(A, "090-1234-5678に電話して")
+            s.remember(A, "ｎｏｅｌｌｅ＠example.comへ")
             s.remember("guest", "ゲストの依頼")
             lines = [json.loads(x) for x in (Path(tmp) / "People" / A / "history.jsonl").read_text().splitlines()]
-            self.assertEqual([x["request"] for x in lines], ["タイマー作って", "（内容は記録しません）"])
+            hidden = "（内容は記録しません）"
+            self.assertEqual([x["request"] for x in lines], ["タイマー作って", hidden, "15分に変更して", hidden, hidden])
+            s.keep(A, "<html>A</html>")
+            s.keep("guest", "<html>guest</html>")
+            self.assertEqual((s.last(A), s.last("guest"), s.last(B)), ("<html>A</html>", "", ""))
             self.assertEqual(stat.S_IMODE((Path(tmp) / "People" / A / "history.jsonl").stat().st_mode), 0o600)
             self.assertFalse((Path(tmp) / "Guest" / "history.jsonl").exists())
             self.assertEqual(s.folder("guest"), Path(tmp) / "Guest")
@@ -349,10 +365,13 @@ class EveSessionTest(unittest.TestCase):
         self.assertNotIn("タイマー", history)
 
     def test_ask_then_cancel_runs_nothing_and_guest_keeps_no_history(self):
-        listener = self.listener([full(probe(.6, .55)), full(probe(.1, .05))])
-        asks = self.run_session(listener, ["タイマー作って", "天気は？"], [b"EVE CANCEL", b"EVE BUILD"])
-        self.assertEqual(asks, ["EVE ASK ノエルさん？｜タイマー作って", "EVE ASK ゲスト｜天気は？"])
-        self.assertEqual(self.calls, [("天気は？", "", self.base / "Guest")])
+        listener = self.listener([full(probe(.6, .55)), full(probe(.1, .05)), full(probe(.1, .05))])
+        asks = self.run_session(listener, ["タイマー作って", "天気は？", "15分に変更して"],
+                                [b"EVE CANCEL", b"EVE BUILD", b"EVE BUILD"])
+        self.assertEqual(asks, ["EVE ASK ノエルさん？｜タイマー作って", "EVE ASK ゲスト｜天気は？",
+                                "EVE ASK ゲスト｜15分に変更して"])
+        # ゲストは直前の成果を持ち越さない。
+        self.assertEqual(self.calls, [("天気は？", "", self.base / "Guest"), ("15分に変更して", "", self.base / "Guest")])
         self.assertFalse(any((self.base / "People").glob("*/history.jsonl")) if (self.base / "People").exists() else False)
         self.assertFalse((self.base / "Guest" / "history.jsonl").exists())
 

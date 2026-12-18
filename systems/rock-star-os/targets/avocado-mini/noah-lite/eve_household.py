@@ -29,8 +29,10 @@ PRESENCE_TTL = 600
 NAME_LIMIT = 8
 BAD_NAME = re.compile(r"[\s｜|:：/\\]")
 MEMBER_ID = re.compile(r"[0-9a-f]{16}")
+# 名乗りは「ノエルです」「ノエルだよ」「ノエルとして」の形だけを受ける。「ノエルは、…」「ノエル、…」は
+# 人の話や呼びかけでもあるので、名乗りにしない（声が保留の時に、その人の記憶へ入らないように）。
 HONORIFIC = r"(?:さん|ちゃん|くん|様|さま)?"
-TAIL = r"(?:です|でーす|だよ|だけど|だけれど|より|から|として|が|は|で)?"
+TAIL = r"(?:です|でーす|だよ|だけど|だけれど|として)"
 SEPARATOR = r"[、,。.!！?？\s]+"
 
 
@@ -173,7 +175,11 @@ class Household:
         if len(self.members) >= MAX_MEMBERS:
             raise ValueError(f"登録できるのは {MAX_MEMBERS} 人までです")
         name = check_name(name)
-        aliases = tuple(dict.fromkeys(check_name(a) for a in aliases if fold(check_name(a)) != fold(name)))
+        # 別名は字形をそろえた形で重複を除く。重複が残ると、次の読み込みで登録簿全体が止まる。
+        unique = {fold(name): None}
+        for alias in map(check_name, aliases):
+            unique.setdefault(fold(alias), alias)
+        aliases = tuple(a for a in unique.values() if a is not None)
         if len(aliases) > 4:
             raise ValueError("別名は 4 つまでです")
         for word in (name, *aliases):
@@ -242,7 +248,7 @@ class Household:
         best = None
         for member in self.members.values():
             for word in (member.name, *member.aliases):
-                match = re.match(re.escape(fold(word)) + HONORIFIC + TAIL + SEPARATOR + r"(?=\S)", folded)
+                match = re.match(re.escape(fold(word)) + r"\s*" + HONORIFIC + TAIL + SEPARATOR + r"(?=\S)", folded)
                 if match and (best is None or match.end() > best[1]):
                     best = (member.id, match.end())
         if best is None:
@@ -382,7 +388,8 @@ def screen_line(household, decision, request):
     return head + body
 
 
-SENSITIVE = re.compile(r"銀行|口座|本人確認|パスポート|暗証|住所|メール|電話|カード|認証|パスワード|[0-9０-９@]|kyc|password|https?", re.I)
+# 履歴に文を残さない依頼。電話・口座・カードのような 4 桁以上の数字の並びも伏せる（「15分」は残す）。
+SENSITIVE = re.compile(r"銀行|口座|本人確認|パスポート|暗証|住所|メール|電話|カード|認証|パスワード|[0-9０-９]{4,}|[@＠]|kyc|password|https?", re.I)
 
 
 class Spaces:
@@ -399,6 +406,14 @@ class Spaces:
         if decision.kind == "guest" or not confirmed:
             return "guest"
         return decision.member
+
+    def keep(self, key, value):
+        """直前の成果を、その人の分として持つ。ゲストは持ち越さない。"""
+        if key != "guest":
+            self.previous[key] = value
+
+    def last(self, key):
+        return "" if key == "guest" else self.previous.get(key, "")
 
     def folder(self, key):
         path = self.base / ("Guest" if key == "guest" else Path("People") / key)

@@ -95,10 +95,10 @@ def session(port, pool, server=None, assistant=None, household=None):
                     slot = household.spaces.key(who)
                     if isinstance(result, Path):
                         if result.name == "preview.png":
-                            household.spaces.previous[slot] = ""
+                            household.spaces.keep(slot, "")
                         send_image(port, result)
                     else:
-                        household.spaces.previous[slot] = result
+                        household.spaces.keep(slot, result)
                         port.write(b"EVE SAVED\n")
                     household.spaces.remember(slot, pending)
                     pending = who = None
@@ -189,7 +189,7 @@ def session(port, pool, server=None, assistant=None, household=None):
                 # 「ノエルさん？」の聞き返しは、本人が Enter で確かめた時だけ、その人として受ける。
                 slot = household.spaces.key(who)
                 task = pool.submit(assistant.generate if assistant else generate, pending,
-                                   household.spaces.previous.get(slot, ""), household.spaces.folder(slot))
+                                   household.spaces.last(slot), household.spaces.folder(slot))
                 continue
             task = pool.submit(assistant.generate if assistant else generate, pending, previous, ROOT)
 
