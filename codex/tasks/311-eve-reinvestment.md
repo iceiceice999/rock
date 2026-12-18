@@ -67,3 +67,6 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/si.avokado.eve-re
 - 2026-12-18 の初回は終了コード 0。本人以外が読めない報告書を確認。個人・会社とも照合先が未接続で提案 0 円。口座残高と実着金は不明。取引先・銀行・証券への送信、発注、支出は 0 件。
 - `node --test tests/eve-reinvestment.test.mjs tests/eve-revenue-orders.test.mjs` は独立再検収を含め 22 件合格。実際の受注経路から名義を決めず、応募処理の追加起動もしないことを確認。
 - `node --test tests/eve-revenue-*.test.mjs tests/eve-reinvestment.test.mjs tests/eve-operation*.test.mjs toolkits/noah-coconala/test/background.test.mjs` はローカルの模擬接続を許可して 62 件合格。
+- 最新の Noah 登録担当との統合後、上記の対象に `tests/eve-local-development.test.mjs` と `tests/noah-registration-local.test.mjs` を追加して 84 件合格。最新の署名照合コードを Mac に反映し、定期実行の再起動で終了コード 0 とファイル一致を確認。差引額と月上限を変えた 1,900 通りの予算検算も通過。
+- `npm run verify` は分割再試行。OpenSSL 3 の指定、依存パッケージの参照先の修正、並行して入ったテストの修正を取り込み、型・lint・設計・リポジトリ・課金ドライラン・ビルドと配布物の検査を通過。API は単独再試験で仕事 1,918 項目、CSV 385 項目に合格。設計検査の現行コマンドは `npm run design:check`。
+- 統合中に実行した `npm test` は 8,121 件中 8,107 件合格、6 件省略、4 件失敗、4 件中断。個別再試験で AMC デモ、mii の署名とブラウザ、Noah のブラウザ・移行復旧・資料の再取込、利用許可の 7 件合格。残る `tests/noah-compute-pool-runner.test.mjs:217` はランナーが電池駆動と判定して停止。外部電源を認識した状態で `node --test tests/noah-compute-pool-runner.test.mjs` を再確認する。電源の条件・試験の内容は変更していない。全体の一括合格は未確認。
