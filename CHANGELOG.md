@@ -1,3 +1,6 @@
+## 2026-12-19
+- [詐欺チェック](codex/tasks/312-noah-scam-guard.md)の招待と通知を、Noah の署名済みブラウザセッションでも利用できるようにした（main 直接反映）。
+
 ## 2026-12-18
 - [詐欺チェック](docs/services/noah-scam-guard.md)で端末内の確認と、同意した相手への危険通知・確認・解除を追加（main 直接反映、39f451359dc）。[検証記録](codex/tasks/312-noah-scam-guard.md)。
 - [Mac の事業再投資担当](codex/tasks/311-eve-reinvestment.md)を追加。名義別に照合済みの利益から事業への再投資案を定期計算。実入金は未接続、送金・発注なし（main 直接反映、021bec64236、0966e86d57d）。

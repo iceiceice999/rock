@@ -199,3 +199,45 @@ void test('OAuth UI shows requested scopes and starts authorization only after t
   assert.deepEqual(post.body, { provider: 'example', action: 'connect' });
   assert.equal(post.headers[ownerIntent.OWNER_SCOPE_HEADER], ownerScope);
 });
+
+void test('Noah 単独の通知は本人が有効にした時だけ登録し、2つの購読があれば両方止める', async () => {
+  const active = new Set();
+  const subscriptions = new Map();
+  let permissions = 0;
+  function registration(scope) {
+    return { scope, active: true, pushManager: {
+      async getSubscription() { return subscriptions.get(scope); },
+      async subscribe() {
+        const sub = { endpoint: 'https://push.test' + scope, async unsubscribe() { return subscriptions.delete(scope); } };
+        subscriptions.set(scope, sub);
+        return sub;
+      },
+    } };
+  }
+  const noah = registration('/noah'), root = registration('/');
+  let legacy = false;
+  const ui = screen({
+    modules,
+    notifications: { async requestPermission() { permissions++; return 'granted'; } },
+    navigator: { serviceWorker: { async getRegistration(path) { return path === '/noah' ? noah : legacy ? root : undefined; } } },
+    fetch: async ({ method, body }) => {
+      if (method === 'GET') return { body: { ownerScope, enabled: true, publicKey: 'AQ' } };
+      if (body.action === 'subscribe') active.add(body.endpoint);
+      if (body.action === 'unsubscribe') active.delete(body.endpoint);
+      return { body: { ownerScope, active: active.has(body.endpoint), revision: 1 } };
+    },
+  });
+  const page = ui.mount('components/noah-push-settings.tsx');
+  await page.tick(0);
+  assert.equal(permissions, 0);
+  await page.click('この端末で通知を受け取る');
+  assert.equal(permissions, 1);
+  assert.deepEqual([...active], ['https://push.test/noah']);
+  legacy = true;
+  active.add((await root.pushManager.subscribe()).endpoint);
+  await page.click('この端末の通知を停止');
+  assert.equal(active.size, 0);
+  assert.equal(subscriptions.size, 0);
+  assert.match(page.text(), /停止しました/);
+  assert.equal(permissions, 1);
+});
