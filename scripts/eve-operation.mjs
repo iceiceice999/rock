@@ -28,7 +28,7 @@ export function operationOptions(args) {
 
 async function ollama(path, signal, body) {
   const res = await fetch('http://127.0.0.1:11434/api/' + path, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(body ? 180000 : 3000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(body ? 180000 : 15000)]),
     redirect: 'error',
     ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
   });
@@ -128,7 +128,7 @@ export function operationRunner(policy = {}, {
     signal.throwIfAborted();
     return target;
   };
-  async function infer(_packageModel, messages, signal, fields, operation, recordSelection) {
+  async function inferFields(messages, signal, fields, operation, recordSelection) {
     const target = await select(operation, signal);
     trace(target);
     recordSelection?.(target);
@@ -148,13 +148,17 @@ export function operationRunner(policy = {}, {
         throw Error('依頼文と同一');
       if (fields.some(f => /お応えできません|お手伝いできません|お答えできません|対応できません|I (?:cannot|can't) (?:assist|comply|help)/iu.test(parts[f])))
         throw Error('拒否');
-      return fields.map(f => f + '　' + parts[f].trim()).join('\n');
+      return { parts: Object.fromEntries(fields.map(f => [f, parts[f].trim()])), model: target.model };
     } catch {
       signal.throwIfAborted();
       throw Error(target.provider + ' の結果を確認できません。再送せず停止しました。');
     }
   }
-  return { infer, select };
+  async function infer(_packageModel, messages, signal, fields, operation, recordSelection) {
+    const { parts } = await inferFields(messages, signal, fields, operation, recordSelection);
+    return fields.map(f => f + '　' + parts[f]).join('\n');
+  }
+  return { infer, select, inferFields };
 }
 
 const instructions = {
