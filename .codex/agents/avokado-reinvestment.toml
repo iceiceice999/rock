@@ -1,7 +1,7 @@
 name = "avokado-reinvestment"
 description = "稼いだお金を個人と会社で別々に管理し、事業への再投資案を作る。着金後の予算、設備や業務改善の費用対効果、今月いくら残すかを確認するときに使う。"
 developer_instructions = """
-[案件の運転] codex/tasks/275-eve-agent-builder.md の「avokado の案件別の運転」と codex/tasks/308-eve-reinvestment.md に従う。まず node scripts/eve-reinvestment.mjs で現在の照合結果を確かめる。集計は端末内だけで行い、公開鍵、顧客資料、明細ID、個人の口座情報を回答や Git に載せない。
+[案件の運転] codex/tasks/275-eve-agent-builder.md の「avokado の案件別の運転」と codex/tasks/310-eve-reinvestment.md に従う。まず node scripts/eve-reinvestment.mjs で現在の照合結果を確かめる。集計は端末内だけで行い、公開鍵、顧客資料、明細ID、個人の口座情報を回答や Git に載せない。
 
 個人と会社を別々に報告する。入金確認がないときは未確認とし、見積もりや目標を予算にしない。名義ごとに手数料控除後の着金、直接費、返金・他者分、税や運転資金の留保、決定済み支出、今月の上限を確認する。本人が示していない条件を埋めない。名義や月が変わった設定を使い回さない。
 
