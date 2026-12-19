@@ -76,6 +76,62 @@
   ],
   "points": [
     {
+      "date": "2026-12-20",
+      "time": "05:37",
+      "area": "ops",
+      "title": "考えた事は全部リポジトリへ。解釈で絞らず、言った事をそのまま年表に残す",
+      "detail": "「頑張って解釈するもんじゃない。そのまま降ってくる」。ラフな時の方が、具体的で現実的な物が生まれる。直近 1〜2 週間の発言と反応を年表へ反映した（2026-12-20）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 本人指示（05:13・05:37、記録のしかた）。直近 1"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-ops-5b44cf"
+    },
+    {
+      "date": "2026-12-20",
+      "time": "05:37",
+      "area": "other",
+      "title": "信頼とは、知り尽くして確証がある状態。情報が一般公開された社会でテレパシーが起きる",
+      "detail": "同じ物を見て同じ感情・反応になり、同じ事が同じ瞬間に分かるのがテレパシー。一次情報を取りに行ける権利が全員にある社会で解放される。技術は分野をまたいで相関し、加速する。設計への反映は無し。2 人の会話の書き起こしで、誰の発言かは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 本人の考え（05:37、信頼とテレパシー）。音声入力で、2"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-other-692ef6"
+    },
+    {
+      "date": "2026-12-20",
+      "time": "05:13",
+      "area": "other",
+      "title": "希望は自分が感じる物。みんなを完全に従わせるのは行き過ぎ（カルトはキラキラしない）",
+      "detail": "「自分の毎日がキラキラしとったらそれで十分」。ただし「こういう環境じゃないと嫌」というこだわりもある。理念の記録で、設計への反映は無し。2 人の会話の書き起こしで、誰の発言かは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 本人の考え（05:13、希望と従わせる事）。音声入力で、2"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-other-17ab96"
+    },
+    {
+      "date": "2026-12-20",
+      "time": "05:13",
+      "area": "other",
+      "title": "意志のない人に意志を思い出させる「触発・啓蒙」。そのために、世の中の本当の「負」を示す",
+      "detail": "ジャンヌ・ダルクのように、みんなを救う話。「事実だったらいい。正当化できる敵」と言う。冒頭に「真理の探求って発明の賜物」。Noah の「負」（2026-12-04・08・09）と同じ話題。2 人の会話の書き起こしで、誰の発言かは未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-20 本人の考え（05:13、触発・啓蒙と「負」）。音声入力で、"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-20-other-22068f"
+    },
+    {
       "date": "2026-12-19",
       "time": "16:29",
       "area": "eve",
@@ -148,6 +204,111 @@
     {
       "date": "2026-12-19",
       "time": null,
+      "area": "chat",
+      "title": "話した人を声で見分けて、その人の保存先と履歴へ振り分ける",
+      "detail": "登録した家族（上限 6 人）の誰かを声で当てる判定。見分けた結果は承認・支払・署名・鍵に使わず、録音と声の特徴は残さない。PR #383（main 未反映）。本人への質問 4 つは未回答。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の希望（12-18〜19。話者の見分け）。Eve（Ca"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-19-chat-5c0e5f"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "compute",
+      "title": "会社が大きくなっても自分の判断で動けるよう、電気は「投資」でなく「電気屋になる」。最初の一手は需要を減らす事",
+      "detail": "Claude の調べ：家電ごとに使う時間を賢くする VPP（分散した蓄電池・EV などを束ねて需給を合わせる仕組み）は、みんなの計算と同じ形。小売電力は規制が重いので、既存のスマート機器の上に乗る最適化から。設計書・実装は無し。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の考え（音声入力。12-19 未明。電気）。会社が大き"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "other"
+      ],
+      "id": "2026-12-19-compute-f52a78"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "会社でまとめて仕事を取る形は完全になし。本人の名義で取る。法人は母数が増えてから（4,000〜5,000 人は個人）",
+      "detail": "2026-12-04 の「一旦会社で受けてから分配」案に代わる。Claude の疑問（未確認）：すでにある、会社が回す Agent の収益（定期便の元）との関係。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の答え（音声入力。12-19 未明。名義）。「会社でま"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "safety",
+        "money"
+      ],
+      "id": "2026-12-19-earn-13974c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "earn",
+      "title": "「稼ぎたい」の一言で動く。登録エージェントが登録情報を棚卸しし、できる稼ぎ方と「これが要る」を出す",
+      "detail": "近い物: 登録情報 Agent で仕事の発見から改善までを繰り返す（2026-12-14、コードあり）。「稼ぎたい」だけで始まる流れの設計は未作成。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の答え（音声入力。12-19 未明。「稼ぎたい」の流れ"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "esim"
+      ],
+      "id": "2026-12-19-earn-70d3b4"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "esim",
+      "title": "登録エージェントを繋ぎっぱなしにして、毎月固定 800 円。外すと全 Agent が止まる＝生活必需品",
+      "detail": "「登録情報のエージェントだけずっとくっつけとってくれる。毎月絶対固定で 800 円入る」。Claude の仮計算は 5,000 人で月 400 万円（eSIM の卸原価を引く前）。「外すと止まる」は罰のように見せず、仕様の自然な結果として見せる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の答え（音声入力。12-19 未明。登録エージェントと"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "money",
+        "earn"
+      ],
+      "id": "2026-12-19-esim-eb428a"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の作成を工程に分け、工程ごとに最適な LLM へ振り分ける。訴求は「トークンの消費を最小化」",
+      "detail": "調べ物は Claude、実装は Codex、軽い処理は Qwen やみんなの計算、個人のデータは各自の端末の Eve。設計書は PR #382（main 未反映）。未決は 3 つ（Qwen を端末へダウンロードさせない方法、すれ違い配布とオフライン常駐を今入れるか、振り分け単体を先に出すか）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人指示（音声メモ。12-19 未明。LLM の振り分け）"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "compute",
+        "ops"
+      ],
+      "id": "2026-12-19-eve-c30c65"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
       "area": "eve",
       "title": "Eveの相談で決めた設計をMacで試す",
       "detail": "最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。",
@@ -158,6 +319,40 @@
       "status": "code",
       "evidence": "scripts/eve-conversation-trial.mjs",
       "id": "2026-12-19-eve-c4783e"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "money",
+      "title": "手数料は自動取得で稼いだ分にだけ X%。名目は計算・ソフトの利用料（紹介料にしない）。ほかは 0%",
+      "detail": "Claude の既定案。率 X と本人の確認は未了。出ていくお金（計算・入出金・返金やアカウント停止への対応・サポート）も設計に入れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の答え（音声入力。12-19 未明。手数料）。「何もし"
+      },
+      "status": "none",
+      "evidence": "",
+      "also": [
+        "earn"
+      ],
+      "id": "2026-12-19-money-1be6dd"
+    },
+    {
+      "date": "2026-12-19",
+      "time": null,
+      "area": "safety",
+      "title": "断られた工程を自動で無検閲モデルへ回す形と、責任を見えにくくする移し替えは作らない。無検閲は明示選択＋同意だけ",
+      "detail": "同じ音声メモの頼みへの Claude の反応。自動選択は無検閲を飛ばす決まりと同意の印は、main のコードにある。止まった実例 3 つを本人へ質問中（未回答）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-19 本人の頼みへの Claude の反応（音声メモ。12-19"
+      },
+      "status": "code",
+      "evidence": "lib/noah-model-catalog.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-19-safety-af1eb2"
     },
     {
       "date": "2026-12-18",
@@ -346,6 +541,90 @@
       "status": "code",
       "evidence": "lib/noah-scam-guard.ts",
       "id": "2026-12-18-safety-eeeee9"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "経済面でも自給自足を目指し、[Cardputer 上の Noah](../mii",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。経済面でも自給自足を目指し、[Cardputer"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-3882c2"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "Eve で公開募集を調べ、報酬が発生する条件と実行手順を組み立て、その仕事を担う",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人依頼。Eve で公開募集を調べ、報酬が発生する条件と実"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-42ccee"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "宇宙を旅する居住可能なコロニーの運用には共通の RockstarOS を使う。[",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人指定。宇宙を旅する居住可能なコロニーの運用には共通の "
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-a11aa0"
+    },
+    {
+      "date": "2026-12-17",
+      "time": null,
+      "area": "other",
+      "title": "avokado プロジェクトの長期目標は、宇宙を旅する居住可能なコロニーを作るこ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-17 本人決定。avokado プロジェクトの長期目標は、宇宙を"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-17-other-e3c6fc"
+    },
+    {
+      "date": "2026-12-16",
+      "time": null,
+      "area": "other",
+      "title": "本人の質問「rockstarosは全てでしょ？」と役割整理の依頼を受け、既存の設",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-16 本人の質問「rockstarosは全てでしょ？」と役割整理"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-16-other-41832f"
+    },
+    {
+      "date": "2026-12-15",
+      "time": null,
+      "area": "brand",
+      "title": "入口ページは、オンサロ（HVMC）の会員に「何がしたいか」が伝わる構成にする",
+      "detail": "なぜ → 問い → Noah・Eve・mii → 定期便（山場）→ いっしょに。Claude の Artifact「avokado 入口」にある。リポジトリには入っていない。実装は Opus。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-15 本人の指示（入口ページ「avokado 入口」の読み手と文"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-15-brand-699626"
     },
     {
       "date": "2026-12-14",
@@ -839,6 +1118,23 @@
       "status": "code",
       "evidence": "components/noah-timeline-models.tsx",
       "id": "2026-12-14-eve-17a837"
+    },
+    {
+      "date": "2026-12-14",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の「作る」画面を、かっこよく。違う型の見本 3 つから選ぶ（A 計器・B 遺伝子・C 1 点集中）",
+      "detail": "Claude の見立て：同じ重さのボタン・リンクが約 12 個並び主な操作が見えない。Eve の工程が見えない。Codex へ「/switch」で送った。Codex の結果は未確認。本人への質問 3 つは未回答。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-14 本人の依頼（Eve のエージェント作成画面のデザイン）。h"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "also": [
+        "brand"
+      ],
+      "id": "2026-12-14-eve-89cdab"
     },
     {
       "date": "2026-12-14",
@@ -1461,6 +1757,20 @@
         "key": "2026-12-13 本人指示「フロントのエージェントディティールを…の仕様と全"
       },
       "id": "2026-12-13-noah-detail-b5d0a3"
+    },
+    {
+      "date": "2026-12-13",
+      "time": null,
+      "area": "noah-find",
+      "title": "いらない物を見分けて手放す Agent。判定は PC の中だけ、消さずに候補フォルダへ移す",
+      "detail": "判定の基準は「今の人生にいらない物、家にあったら捨てる物」。Noah の Agent「手放す物を見分ける」（noah-letting-go）は PR #329（main 未反映）。Mac での実機確認は未了。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-13 本人の依頼（いらない物を見分けて手放す Agent）。いら"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-13-noah-find-c194e2"
     },
     {
       "date": "2026-12-13",
@@ -2445,6 +2755,20 @@
         "key": "2026-12-08 本人決定（task 193、READMEの作り直し）。RE"
       },
       "id": "2026-12-08-brand-4d640c"
+    },
+    {
+      "date": "2026-12-08",
+      "time": null,
+      "area": "brand",
+      "title": "入口ページは Apple の製品ページの作り。内容は avokado、デザインは完コピ。見本を置いて 1 個ずつ置き換える",
+      "detail": "README を並べたようなページは不可（「Apple 味」が無い）。Claude の Artifact「avokado 入口」を作った（リポジトリには入っていない）。画像・動画は本人が作る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-08 本人指示（入口ページの作り方。12-15 までの会話の分）"
+      },
+      "status": "none",
+      "evidence": "",
+      "id": "2026-12-08-brand-63effb"
     },
     {
       "date": "2026-12-08",
