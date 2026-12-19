@@ -78,7 +78,7 @@ Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.m
 
 <a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-ask.webp" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ" width="100%"></a>
 
-*Eveの相談画面。入力欄の下に、相談の例が並びます。* [Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [くわしい記録](docs/products/eve.md)
+*Eveの相談画面。入力欄の下に、相談の例が並びます。* [Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [Eve言語を試す](docs/services/eve-language.md) · [くわしい記録](docs/products/eve.md)
 
 自分用Agentを作るとき、自動選択は用途別の例題に通った最小の対応モデルで手順を生成します。使ったモデルはAgentの詳細に表示されます。
 
@@ -227,8 +227,10 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 72・最新 2026-12-19</summary>
+<summary><b>Eve の仕様</b>　点 73・最新 2026-12-19</summary>
 
+● 2026-12-19 15:54　**Agentエンジニアリングに特化したEve言語を作る**　— 必要な項目と担当を宣言し、根拠と異なる回答を除いて上限内で手順を組み直す。構造化した資料で試作する。<br>
+│<br>
 ● 2026-12-19　**Eveの相談で決めた設計をMacで試す**　— 最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。<br>
 │<br>
 ● 2026-12-18　**登録Agentとオフラインでの開発**　— 本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。<br>
@@ -246,10 +248,8 @@ npm run dev
 ● 2026-12-14　**登録情報 Agent で、仕事の発見・Agent の生成・実行・改善を繰り返す**　— 本人が止めるまで繰り返す。作業票 275 の続き。　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-14　**収益案件の探索・試作・改善を、Noah のクラウドで止めるまで繰り返す**　— Mac を閉じても止まらない。作業票 275 の続き。　（主な分野: 稼ぐ仕組み）<br>
-│<br>
-● 2026-12-14　**タイムラインのLLMタブへ直接移動**　— すべての右にLLMを追加し、Eveから候補一覧の先頭へ移動する。<br>
 
-[この分野の全部の点（72）](docs/timeline/eve.md)
+[この分野の全部の点（73）](docs/timeline/eve.md)
 
 </details>
 

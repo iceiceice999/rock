@@ -1,0 +1,98 @@
+# Eve 言語 1　Agent の仕事を根拠から組み立てる
+
+2026-12-19 の試作。利用者は結果に必要な事実を指定し、作者は担当が何を必要とし何を返せるかを書く。Eve が目標に届く段取りを求める。[Agent ＝ スキーム × 目標](eve-si.md#agentの公式)のうち、同じキーに関する複数の資料を照合する仕事を扱う。
+
+## ひとつ書く
+
+[宿題係のソース](../../examples/eve-agent-engineering/meeting.eve)には、失敗時の手順や実行順は書かない。
+
+```eve
+eve 1
+agent 宿題係 {
+  goal "作業ごとに担当と期限を示す。決まらない欄は本人に返す。"
+  prove 作業 -> 担当?, 期限?
+  budget 4
+
+  skill 日程係 via resolve cost 1 needs 担当 gives 期限
+  skill 一括係 via agent   cost 1 gives 担当, 期限
+  skill 担当係 via resolve cost 2 gives 担当
+}
+```
+
+`prove 作業 -> 担当?, 期限?` は、**元の表の作業を一つずつ漏れなく返し、それぞれに結び付く担当と期限を証拠に合わせる**という宣言。検査では同じ人名と日付が回答のどこかにあるだけでは通らない。
+
+| 資料の作業 | 担当 | 期限 | 一括係の模擬回答 |
+|---|---|---|---|
+| 見積書を提出する | 森さん | 金曜 | 林さん・金曜 |
+| 招待状を送る | 林さん | 水曜 | 森さん・水曜 |
+
+最初は費用1の一括係を選ぶ。担当の取り違えを検出すると、その回答を丸ごと捨てる。残り3で、担当係が担当を確定し、日程係が期限を補う。結果には作業に対応する資料の行番号を添える。最後まで取り違えが解消しない場合は、結果を確定しない。
+
+## 試す
+
+リポジトリのルートで Node.js 26 を使用。下の例は通信・モデル・追加パッケージ不要。入力は UTF-8 の通常ファイル、各1 MiBまで。配列の要素が1行。結果は標準出力に出る。データには架空の資料を使う。
+
+```sh
+cd examples/eve-agent-engineering
+node ../../scripts/eve-language.mjs check meeting.eve
+node ../../scripts/eve-language.mjs plan meeting.eve
+node ../../scripts/eve-language.mjs run meeting.eve meeting-input.json --replay meeting-replay.json
+node ../../scripts/eve-language.mjs run meeting.eve meeting-review.json
+node ../../scripts/eve-language.mjs run catalog.eve catalog-input.json
+node ../../scripts/eve-language.mjs verify meeting.eve meeting-input.json meeting-input.json
+```
+
+| 操作 | 結果 |
+|---|---|
+| check | 文法と意味を検査し、型付きの宣言 `eve-language/1` を表示 |
+| plan | 宣言した全員を使える前提で最初の最小費用と手順を表示 |
+| run と --replay | 架空の回答を担当名で渡す。最初の失敗と再計画を `trace` に、結果を `output` に記録 |
+| run と meeting-review | 期限の矛盾と担当の欠落を `doubts` に分けて返す。終了値3 |
+| run と catalog | [商品台帳](../../examples/eve-agent-engineering/catalog.eve)の必須の色が同じSKUで異なる。実行前に停止。終了値1 |
+| verify | 元資料と、別に用意した結果の配列を照合。例では正しい結果が元資料と同じ。試作報告の全体ではなく `output` に相当する配列を指定する |
+
+終了値は 0 が照合一致または検査・計画成功、1 が停止または不一致、2 がソース・入力・起動の誤り、3 が確認待ち。停止時の `output` は null。試作は常に `evaluated: false`。Jev の独立検収、本人の承認、外部の受領を示す値は作らない。
+
+### モデルを使う場合
+
+リポジトリ本体の通常の開発環境で、準備済みの通常版モデルを使う場合のみ、同じフォルダで次を実行する。
+
+```sh
+node ../../scripts/eve-language.mjs run meeting.eve meeting-input.json --model qwen3:4b
+```
+
+`--model` は全ての `via agent` を指定した端末内モデルに割り当てる。既存のEveの一覧で固定された版・容量を照合し、回答完了を確認する。モデルの自動取得はしない。機械による照合は必ず行う。無応答や不正なJSONなどは `provider_error`、内容の違いは `mismatch` になる。代替経路があれば、最終結果が一致しても最初のエラーは履歴に残る。
+
+`--replay` と `--model` の省略時は、`via resolve` だけを使って初めから経路を求める。再生ファイルに宣言のない担当を指定するとエラー。再生時に選んだ担当の回答が欠けていれば、その試行を失敗として扱う。
+
+## 文法
+
+```ebnf
+program = "eve" "1" "agent" name "{"
+          "goal" string "prove" name "->" fact { "," fact }
+          "budget" integer skill { skill } "}" ;
+fact    = name [ "?" ] ;
+skill   = "skill" name "via" ("agent" | "resolve") "cost" integer
+          [ "needs" names ] "gives" names ;
+names   = name { "," name } ;
+```
+
+- 識別子は文字または下線から始まる。続きには数字と結合文字も使える。大文字と小文字は区別し、正規化はしない。キーワードと `__proto__`・`prototype`・`constructor` は使えない。
+- `goal` はJSONの文字列1個で、利用者や担当が読む目的。実行可否と照合は `prove` と `skill` の宣言から求める。空白と改行で区切り、文字列の外の `#` から行末まではコメント。
+- 正の整数は1〜999999、先頭ゼロなし。ソース32768、識別子64、目的400、値512が長さの上限（UTF-16単位）。目標の項目は1〜10、担当は1〜32、入力は1〜256行。
+- 1プログラムに1Agent。未宣言の項目、重複、同じ担当の前提と成果の重なり、到達不能な目標、最安経路が上限を超える計画を拒否する。
+
+## 実行規則
+
+1. **証拠**　入力はキーと宣言した項目に限る。値は前後に空白のない文字列。キーは必須で、他の欄は欠落または null も可。作業名が重複する資料で別の仕事を区別する場合は、固有の作業番号をキーに選ぶ。
+2. **照合**　同じキーの同じ項目にある null 以外の値を集める。異なる値が1個ならその値。0個なら不足、2個以上なら矛盾。必須欄が決まらなければ停止。末尾に `?` がある欄は null と理由を残して確認待ちにする。任意欄でも推測は許さない。
+3. **合成**　確かめた項目の集合を状態とする。初期状態は空。前提を全て満たし、新しい項目を1個以上追加する担当を辺とする。確認待ちと確定した null も前提に渡せる。最小の費用、次に最少の工程数、最後に宣言順の辞書式で経路を選ぶ。状態は最大1024通り。
+4. **権限と費用**　`budget` と `cost` は整数の試行枠。実際の請求や予算予約は発生しない。各担当にはキーと自分が返す欄の元資料、キーと前提の確認済みの値を渡す。任意コード、URL、ファイル操作、外部ツールを言語から指定できない。
+5. **担当**　`resolve` は資料の値を規則通りにまとめる組込み処理。`agent` はホスト側が与える候補生成処理。回答にはキーごとに1行、キーと `gives` の全項目だけを要求する。余分な作業・重複・欠落・値の置換を拒否する。担当が返す行の順序は問わない。
+6. **やり直し**　呼出し時に費用を消費し、同じ担当は二度呼ばない。失敗した工程の回答は捨て、確かめた項目を保持して残りの経路を再計算する。経路なしなら `no_path`、残りの上限を超えれば `budget` で停止。成功時は資料のキーの初出順で返す。
+
+## 使える範囲と検証
+
+[コンパイラ](../../lib/eve-language.ts)・[実行と照合](../../lib/eve-language-run.ts)・[CLI](../../scripts/eve-language.mjs)・[試験](../../tests/eve-language.test.mjs)。JavaScriptからは `runEve(source, rows, propose)` に信頼できる非同期関数を渡す。外部の関数自体を隔離する機能はない。キャンセルと時間制限はホスト側が持つ。
+
+初版で扱うのは構造化済みの資料から裏付けられる表。自由文の読み取りの正しさ、資料の真偽、創作の質は判定できない。明らかな集約は組込み処理だけで足りる。複数の候補を比較する場合に外部から担当を差し込める。既存の文章用 `eve-agent-rules/1`、業務用 `eve-combination/1`、変換用 `eve-glue/1` はそのまま保持する。実行結果から登録・公開・送信・課金には進まない。

@@ -6,46 +6,46 @@
 
 ## 2026-12
 
-◐ 2026-12-14 03:56　**MVP は「つなげる」と「作る」。Noah はここまでの表（案）**　— Noah の機能に線を引き、画面を足し続けない。表は案で、本人の確かめ待ち（設計書 5 章）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L40)<br>
+◐ 2026-12-14 03:56　**MVP は「つなげる」と「作る」。Noah はここまでの表（案）**　— Noah の機能に線を引き、画面を足し続けない。表は案で、本人の確かめ待ち（設計書 5 章）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L41)<br>
 │<br>
-◐ 2026-12-14 03:56　**同じ日の 2 つの音声メモは、同じ物を 2 つ作らない形にまとめる**　— 03:52 のメモ（Dove と登録エージェント。PR #363）と、この設計書のメモを 1 つにまとめる。取りに行く Agent は Dove、選び方は見方、通知の好みは任せ方（門が読む本人の好み）。作業票は 297〜303。設計書 2 章の K6・K7（設計した人の判断。本人の確かめ待ち）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L48)<br>
+◐ 2026-12-14 03:56　**同じ日の 2 つの音声メモは、同じ物を 2 つ作らない形にまとめる**　— 03:52 のメモ（Dove と登録エージェント。PR #363）と、この設計書のメモを 1 つにまとめる。取りに行く Agent は Dove、選び方は見方、通知の好みは任せ方（門が読む本人の好み）。作業票は 297〜303。設計書 2 章の K6・K7（設計した人の判断。本人の確かめ待ち）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L49)<br>
 │<br>
-◌ 2026-12-14　**Eye の変更一覧はページをまたいで表示。運営者には送信時刻と運営者または編集鍵**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1254)<br>
+◌ 2026-12-14　**Eye の変更一覧はページをまたいで表示。運営者には送信時刻と運営者または編集鍵**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1255)<br>
 │<br>
-◌ 2026-12-14　**共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
+◌ 2026-12-14　**共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L30)<br>
 │<br>
-◌ 2026-12-14　**miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1252)<br>
+◌ 2026-12-14　**miiの既存7区画を保ち、空きの8 KiBにWi-Fi設定と実行番号・受領票を保**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1253)<br>
 │<br>
-◌ 2026-12-14　**Eye のゲストは案内、ホーム、詳細を英語に固定。退出後の通常サイトには保存済み**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1253)<br>
+◌ 2026-12-14　**Eye のゲストは案内、ホーム、詳細を英語に固定。退出後の通常サイトには保存済み**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1254)<br>
 │<br>
-◌ 2026-12-14　**eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L27)<br>
+◌ 2026-12-14　**eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L28)<br>
 │<br>
-◌ 2026-12-14　**新規の個別鍵は即時公開を既定にし、公開を取り消した後も履歴を残す。**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1255)<br>
+◌ 2026-12-14　**新規の個別鍵は即時公開を既定にし、公開を取り消した後も履歴を残す。**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1256)<br>
 │<br>
-◌ 2026-12-14　**Macとmiiが停止中もAgentを実行し、再起動後に結果を得る。\[30章\](.**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1250)<br>
+◌ 2026-12-14　**Macとmiiが停止中もAgentを実行し、再起動後に結果を得る。\[30章\](.**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1251)<br>
 │<br>
-◌ 2026-12-14　**画面分離後も /eye はメニューを挟まず英語のゲスト用の扉を直接開く。**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L28)<br>
+◌ 2026-12-14　**画面分離後も /eye はメニューを挟まず英語のゲスト用の扉を直接開く。**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
 
 ## 2026-11
 
-◐ 2026-11-29　**事業の目標は「全ての人一人一人にagentを」**　— Eveで作る人もNoahで選ぶ人も、用事を任せ成果を受け取り次も使える事を目指す。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L386)<br>
+◐ 2026-11-29　**事業の目標は「全ての人一人一人にagentを」**　— Eveで作る人もNoahで選ぶ人も、用事を任せ成果を受け取り次も使える事を目指す。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L387)<br>
 │<br>
-● 2026-11-26　**オフラインでも点のトラのスケボーで遊べる**　— 難易度は中くらい。1/404でアイテム、魔法使いで無敵。　〔コードあり: `components/noah-tiger-game.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L416)<br>
+● 2026-11-26　**オフラインでも点のトラのスケボーで遊べる**　— 難易度は中くらい。1/404でアイテム、魔法使いで無敵。　〔コードあり: `components/noah-tiger-game.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L417)<br>
 │<br>
-◐ 2026-11-20 21:51　**目的：まず教育と身の回りの生活を便利にする**　— 「わかりやすく便利になるものが残っていく」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L695)<br>
+◐ 2026-11-20 21:51　**目的：まず教育と身の回りの生活を便利にする**　— 「わかりやすく便利になるものが残っていく」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L696)<br>
 
 ## 2026-10
 
-◌ 2026-10-16　**これからは通信事業になる**　— 「通信事業になる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L887)<br>
+◌ 2026-10-16　**これからは通信事業になる**　— 「通信事業になる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L888)<br>
 │<br>
-◌ 2026-10-07　**OS以上の最適解をClaudeと考える**　— 今のところOS以外思いつかない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L858)<br>
+◌ 2026-10-07　**OS以上の最適解をClaudeと考える**　— 今のところOS以外思いつかない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L859)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**特許：アマゾンのワンクリック決済を確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L732)<br>
+◌ 2026-08-31　**特許：アマゾンのワンクリック決済を確認**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L733)<br>
 │<br>
-◌ 2026-08-27　**特許：ハブが根幹（bot・決済を繋ぐ）**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L728)<br>
+◌ 2026-08-27　**特許：ハブが根幹（bot・決済を繋ぐ）**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L729)<br>
 │<br>
-◌ 2026-08-23　**人類がインターネットが出た時の衝撃を目指す**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L725)<br>
+◌ 2026-08-23　**人類がインターネットが出た時の衝撃を目指す**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L726)<br>
 │<br>
-◌ 2026-08-23　**10億円で最強LLMを作れるなら今すぐ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L724)<br>
+◌ 2026-08-23　**10億円で最強LLMを作れるなら今すぐ**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L725)<br>

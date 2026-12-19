@@ -400,7 +400,7 @@
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si", "conversation"
+            "adapt", "si", "conversation", "language"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",

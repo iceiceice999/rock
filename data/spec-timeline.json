@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-19",
+      "time": "15:54",
+      "area": "eve",
+      "title": "Agentエンジニアリングに特化したEve言語を作る",
+      "detail": "必要な項目と担当を宣言し、根拠と異なる回答を除いて上限内で手順を組み直す。構造化した資料で試作する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveを開発の最優先にし、Agentエンジニアリング"
+      },
+      "status": "code",
+      "evidence": "lib/eve-language.ts",
+      "id": "2026-12-19-eve-b215c8"
+    },
+    {
+      "date": "2026-12-19",
       "time": null,
       "area": "eve",
       "title": "Eveの相談で決めた設計をMacで試す",
