@@ -108,7 +108,8 @@ export function checkEveAnswer(source: string, data: unknown, answer: unknown) {
   return { matched, issue, evidence, doubts, evaluated: false };
 }
 
-export async function runEve(source: string, data: unknown, propose?: EveProposer) {
+export async function runEve(source: string, data: unknown, propose?: EveProposer,
+  { deferFirstRepair = false }: { deferFirstRepair?: boolean } = {}) {
   const p = compileEve(source);
   const { rows, groups, evidence, doubts } = prepare(p, data);
   const trace: Array<{ path: string[]; skill: string; cost: number; issue: Issue | null }> = [];
@@ -141,6 +142,9 @@ export async function runEve(source: string, data: unknown, propose?: EvePropose
       issue = { reason: 'provider_error' };
     }
     trace.push({ path: path.steps, skill: skill.name, cost: skill.cost, issue });
+    // AMC can review the failed batch before starting a separately recorded repair.
+    if (issue && deferFirstRepair && trace.length === 1 && path.steps.length === 1)
+      return report('blocked', 'replan', null);
     // A verified column equals its canonical source projection. Never forward the provider's object.
     if (!issue) for (const f of skill.gives) if (!known.includes(f)) known.push(f);
   }

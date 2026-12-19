@@ -1,5 +1,5 @@
 ## 2026-12-19
-- [Eve言語の試作](docs/services/eve-language.md)を追加。目標から担当を選び、表の根拠に合わない結果を除いて再計画する（作業票313、main直接反映用）。
+- [Eve言語](docs/services/eve-language.md)を追加。端末内モデルが指示から表を照合するAgentを設計し、AMCが結果を検査して、残りの枠で差し戻しと再開を行う（作業票313、main直接反映用）。
 - [Eveの現在の設計](docs/products/eve.md#現在の設計)をまとめ、相談で決めた設計をMacで試して本人用ZIPを作れるようにした（[作業票275](codex/tasks/275-eve-agent-builder.md#conversation-trial)、main 直接反映）。
 - [詐欺チェック](codex/tasks/312-noah-scam-guard.md)の招待と通知を、Noah の署名済みブラウザセッションでも利用できるようにした（main 直接反映）。
 

@@ -77,6 +77,34 @@
   "points": [
     {
       "date": "2026-12-19",
+      "time": "16:10",
+      "area": "eve",
+      "title": "Eve言語とAMCを接続する",
+      "detail": "AMCが表の全行を照合し、残りの試行枠で差し戻す。停止後は結果を照合して同じ依頼を再開する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve言語とAMCを接続し"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-amc.mjs",
+      "id": "2026-12-19-eve-b1dabc"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:09",
+      "area": "eve",
+      "title": "日本語の指示から端末内でAgentを設計する",
+      "detail": "本人が準備したモデルを設計時と実行時に選び、Eve言語の案を確認してから表を照合する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveが依頼からAgentを設計し"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-language-local.mjs",
+      "id": "2026-12-19-eve-23993c"
+    },
+    {
+      "date": "2026-12-19",
       "time": "15:54",
       "area": "eve",
       "title": "Agentエンジニアリングに特化したEve言語を作る",

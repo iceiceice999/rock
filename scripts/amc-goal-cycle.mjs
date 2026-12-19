@@ -156,7 +156,7 @@ function checkedState(state) {
   );
   validateBackwardPlan(state.plan, state.catalog);
   ensure(
-    ['codex', 'local-demo'].includes(state.mode) &&
+    ['codex', 'local-demo', 'eve-local'].includes(state.mode) &&
       state.contractHash ===
         hash({
           plan: state.plan,
@@ -251,7 +251,7 @@ export async function createGoalCycle({
   now,
 }) {
   ensure(
-    ['codex', 'local-demo'].includes(mode),
+    ['codex', 'local-demo', 'eve-local'].includes(mode),
     'Explicit executor mode required',
   );
   const repoPath = realpathSync(resolve(repo));
@@ -311,13 +311,30 @@ export function stopGoalCycle(directory) {
   }
   syncDirectory(directory);
 }
+// Eve can pause after a durable submission or a recorded rejection. Resume
+// only at that exact boundary, never by replaying an unresolved intent.
+function savedEveBoundary(state, directory) {
+  const op = state.operation;
+  if (state.mode !== 'eve-local' || op?.status !== 'result' ||
+      !/^[0-9a-f-]{36}$/u.test(op.id) || op.receipt !== 'operations/' + op.id + '.json')
+    return false;
+  const task = state.goal.tasks.find(item => item.id === op.taskId);
+  const submitted = op.kind === 'worker' && task?.status === 'submitted' && op.result.status === 'completed';
+  const rejected = op.kind === 'reviewer' && task?.status === 'failed' && op.result.accepted === false;
+  if (!submitted && !rejected) return false;
+  const receipt = readCycleJson(join(directory, op.receipt));
+  const spec = state.plan.tasks.find(item => item.id === op.taskId);
+  return stable({ ...receipt.operation, status:'result', result:receipt.result, receipt:op.receipt }) === stable(op)
+    && stable(receipt.artifacts) === stable(artifactManifest(state.repo, spec));
+}
+
 export async function resumeGoalCycle({ directory, expectedRevision }) {
   return mutate(directory, (get, save) => {
     const state = get();
     ensure(
       state.revision === expectedRevision &&
         state.phase === 'paused' &&
-        !state.operation,
+        (!state.operation || savedEveBoundary(state, directory)),
       'Only a clean boundary stop can resume; unknown effects require reconciliation',
     );
     // Publish ready before removing control: a crash leaves stop in place.

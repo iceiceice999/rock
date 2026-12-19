@@ -55,15 +55,39 @@ node ../../scripts/eve-language.mjs verify meeting.eve meeting-input.json meetin
 
 ### モデルを使う場合
 
-リポジトリ本体の通常の開発環境で、準備済みの通常版モデルを使う場合のみ、同じフォルダで次を実行する。
+同じフォルダから、端末内に準備したモデルで[日本語の指示](../../examples/eve-agent-engineering/meeting-instruction.txt)を設計案に変える。出力先は新しいファイルを選ぶ。
 
 ```sh
-node ../../scripts/eve-language.mjs run meeting.eve meeting-input.json --model qwen3:4b
+node ../../scripts/eve-language.mjs design meeting-instruction.txt --model qwen2.5:1.5b > draft.eve
+node ../../scripts/eve-language.mjs check draft.eve
+node ../../scripts/eve-language.mjs run draft.eve meeting-input.json --model qwen2.5:1.5b
 ```
+
+最初の命令は設計案を出力する。実行前に `prove 作業 -> 担当?, 期限?` を確認する。モデルには担当名・キー・成果欄だけを提案させ、元の目的、各欄の照合担当と試行枠は実行環境が書く。「作業をキーに担当と期限を一覧にする。担当と期限は未定を許す。」のような定型文は指定列を照合する。自由文を正しく理解できたかは本人が確かめる。
+
+通常版のほか、このリポジトリのNoahで本人が注意に同意して準備したHuihuiを使うときは、設計時・実行時それぞれで `--model huihui` と明示する。本人用の名前、版、容量、同意が照合できなければ呼び出さない。モデルを自動で切り替えない。別フォルダへの同意の移し替えもしない。
 
 `--model` は全ての `via agent` を指定した端末内モデルに割り当てる。既存のEveの一覧で固定された版・容量を照合し、回答完了を確認する。モデルの自動取得はしない。機械による照合は必ず行う。無応答や不正なJSONなどは `provider_error`、内容の違いは `mismatch` になる。代替経路があれば、最終結果が一致しても最初のエラーは履歴に残る。
 
 `--replay` と `--model` の省略時は、`via resolve` だけを使って初めから経路を求める。再生ファイルに宣言のない担当を指定するとエラー。再生時に選んだ担当の回答が欠けていれば、その試行を失敗として扱う。
+
+## AMCで差し戻しと再開を試す
+
+リポジトリのルートで実行する。下の例では架空の資料と模擬回答を使う。新しい作業用フォルダを指定する。`init` で作った `request.json` と `state.json` を読み、計画を採用するときに限り `approve` を実行する。`0` は計画の版、`synthetic-test` はこの例での試験用の名前。
+
+```sh
+node scripts/eve-amc.mjs init ./meeting-job examples/eve-agent-engineering/meeting.eve examples/eve-agent-engineering/meeting-input.json --replay examples/eve-agent-engineering/meeting-replay.json
+node scripts/eve-amc.mjs approve ./meeting-job 0 synthetic-test
+node scripts/eve-amc.mjs run ./meeting-job
+node scripts/eve-amc.mjs status ./meeting-job
+```
+
+1. [AMCの実行処理](../../scripts/eve-amc.mjs)が目標・入力・モデルの版・試行枠を固定する。実行担当が表を保存し、別の検査処理が `result.json` を開いて元資料に照らす。記録は `operations/` に残る。これらは本人の端末内で保管する。
+2. 一括回答を差し戻すと、残りの枠で組込み照合が完結できる場合にAMCが同じ依頼を再開する。例では消費1と再計画後の消費3で合計4。AMCの実行と検査は各2回まで。複数工程の組み直しはEveが未試行の担当を使って行う。最後まで照合できたら `awaiting_owner_acceptance` で本人に返す。最終受入済みにはしない。
+3. 不足・矛盾・予算切れでは `handoff` で止まる。未定を許す欄でも不足があれば進めない。入力を補ったら新しい計画として採用する。`run DIR1 DIR2` は2件ずつ進め、他の依頼の保留に影響されない。
+4. `stop DIR` で停止を要求する。工程間で停止して `paused` になったら、`status DIR` の `revision` を使って `resume DIR 版番号`、続いて `run DIR` を実行する。成否不明の中断は自動で繰り返さない。バックグラウンドの常駐処理は起動しない。
+
+承認の名前はローカルでの作業記録。ログインの証明や外部操作の権限には使えない。入力と成果はローカルの平文ファイルに残る。試験には架空の資料を使う。
 
 ## 文法
 
