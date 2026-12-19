@@ -4,7 +4,8 @@ import { compileTeam, runTeam } from '../lib/eve-team.ts';
 import { checkEveAnswer, runEve } from '../lib/eve-language-run.ts';
 
 const help = [
-  'node scripts/eve-language.mjs design INSTRUCTION.txt --model MODEL',
+  'node scripts/eve-language.mjs design "GOAL" [--model MODEL]',
+  'node scripts/eve-language.mjs design-table INSTRUCTION.txt --model MODEL',
   'node scripts/eve-language.mjs check FILE.eve',
   'node scripts/eve-language.mjs plan FILE.eve',
   'node scripts/eve-language.mjs run TEAM.eve [--replay ANSWERS.json]',
@@ -14,9 +15,14 @@ const help = [
 
 async function main([mode, file, ...args]) {
   if (mode === '--help') return console.log(help);
-  if (!file || !['check','plan','run','verify','design'].includes(mode)) throw Error(help);
-  const source = read(file);
+  if (!file || !['check','plan','run','verify','design','design-table'].includes(mode)) throw Error(help);
   if (mode === 'design') {
+    if (args.length && (args.length !== 2 || args[0] !== '--model')) throw Error(help);
+    const { designTeam } = await import('./eve-team-design.mjs');
+    return console.log(await designTeam(file,args[1] ?? 'auto',{onEngine:e=>console.error('設計　' + e.model + '　' + e.reason)}));
+  }
+  const source = read(file);
+  if (mode === 'design-table') {
     if (args.length !== 2 || args[0] !== '--model') throw Error(help);
     const { designAgent } = await import('./eve-language-local.mjs');
     return console.log(await designAgent(source, args[1]));

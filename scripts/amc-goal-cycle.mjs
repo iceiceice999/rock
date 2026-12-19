@@ -583,6 +583,15 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       const failed = state.goal.tasks.find((task) => task.status === 'failed');
       if (failed) {
         const last = state.operation;
+        if (state.mode === 'eve-local' && state.plan.tasks.length > 1 &&
+            last?.kind === 'reviewer' && last.taskId === failed.id &&
+            last.result?.safeForLocalRework === false) {
+          save({
+            goal: event('block_task', failed.id, last.actor, { reason:last.result.summary }),
+            phase:'ready', operation:null,
+          }, 'Keep the unresolved child on hold while independent tasks run');
+          continue;
+        }
         if (
           last?.kind !== 'reviewer' ||
           last.taskId !== failed.id ||

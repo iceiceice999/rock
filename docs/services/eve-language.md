@@ -2,7 +2,34 @@
 
 ひとつの目標を持つAgentの中で、子Agentを作り、目標を与え、確認できた成果を次の担当に渡す言語。**Agent ＝ スキーム × 目標** のスキームを `scheme` として定義し、`spawn` で同じスキームから別々のAgentを作る。実行時に渡す入力は名前で指定する。機械で確認する条件と、人が読んで確かめる条件を分ける。
 
-### 例　架空のマイコン設計メモから引き継ぎ書を作る
+## 目標だけ伝える
+
+端末に対応する通常版Qwenが準備済みなら、次の一文からEveが担当者と分担を提案し、AMCが計画を保存する。保存先はまだ存在しないフォルダを選ぶ。モデルを持っていない場合は次節の例から試せる。
+
+```sh
+node scripts/eve-amc.mjs goal ./my-team "マイコン設計の引き継ぎ書を作る。決定事項と未解決の課題をそれぞれ原文から抜き出し、両方を踏まえて次の試験を一つ提案する。決定事項はUSB給電を採用する。未解決の課題は待機電流の実測値がないこと。"
+```
+
+この例は架空。入力は1行1200文字まで。出力は `my-team/agent.eve` と計画、担当、依存先、完成条件、モデルと選択理由。推論が必要な役割は最大6件。最後の取りまとめはEveが追加する。自分の意図が反映され、権限の範囲に収まっていることを確認してから計画を採用する。実機試験や外部送信の実行機能はない。
+
+| 機能 | 動作 |
+| --- | --- |
+| エンジン自動選択 | 制作工程ごとに適したモデルを選択。端末の準備状態、版、容量と工程別の比較記録を照合する |
+| 比較記録がない場合 | 設計・提案は出力上限2048トークンに合わせて小型版、抽出・分類も小型版、統合は大きい版を優先し、比較記録がないことを表示する |
+| 手動指定 | `--model qwen2.5:1.5b` などで固定。Huihuiは端末での同意と明示指定が必要 |
+| 差し戻し | 失敗した担当に検査の指摘を伝え、試行枠があれば同じモデルでやり直す。準備不足・応答未完了は保留する |
+
+```sh
+node scripts/eve-amc.mjs status ./my-team
+node scripts/eve-amc.mjs approve ./my-team 0 synthetic-test
+node scripts/eve-amc.mjs run ./my-team
+```
+
+ここで `synthetic-test` は試験用の記録名。承認後は設計、モデルの版、目的、上限が固定される。別の条件を試すときは新しい計画を作る。各成果は `child1.json` などに残り、検査済みの出力だけが後続に渡る。検査を通った場合は `output` と完成条件を見て本人が内容を確かめる。合格の自動宣言はしない。目標文、履歴、出力は平文で保存する。
+
+設計案だけを表示するには `node scripts/eve-language.mjs design "目標"`。既存のファイルからAMCを使うには `node scripts/eve-amc.mjs init ./my-team examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json`。停止・再開の方法は[AMCの手順](#amcで差し戻しと再開を試す)と共通。
+
+## 例　架空のマイコン設計メモから引き継ぎ書を作る
 
 [この例の全文](../../examples/eve-agent-engineering/handoff.eve)はモデルも通信も使わない。入力にある「USB給電」と「待機電流」を一文ずつ抽出し、まとめる。実際のハードウェアに関する決定や測定値は含まない。
 
@@ -51,7 +78,7 @@ primitive = "think" | "pick" | "render" | "bundle" ;
 ```
 
 - `依頼` は目標の原文。`spawn` の入力は依頼または先に定義した担当の成果。引数は宣言順に束縛する。全担当から `return` に至る経路が必要。循環、同名の再定義、見えない入力の参照を拒否する。
-- `role` は役割、`for` はその担当の目的、`expect` は人が読む完成条件。`quote` は出力全体が入力の連続した抜粋、`carries` は入力全文を出力に保持、`contains` は指定語を含むことを検査する。引用の一致だけで意味の正しさは決められない。
+- `role` は役割、`for` はその担当の目的、`expect` は人が読む完成条件。`quote` は出力全体が入力の一文と一致、`carries` は入力全文を出力に保持、`contains` は指定語を含むことを検査する。文は句点、感嘆符、疑問符、改行で区切る。引用の一致だけで意味の正しさは決められない。
 - `think` はホスト側の推論担当に依頼する。`pick` は指定語が全て入った一文が一意ならそれを返す。`render` は `format` の波括弧に入力を差し込む。`bundle` は入力順に見出しを付けて連結する。ソース内でURLやシェル命令を実行する構文はない。
 - `tries` は担当の試行上限。名前付きスキームは定義から上限と規則を引き継ぐ。子Agentは12件、推論は各5回、組込み処理は各1回、全体の `budget` は60回まで。未着手の担当の初回分を残して再試行する。判定が通らなければ、後続に失敗した文章を渡さない。独立した担当は続行する。
 - [言語本体](../../lib/eve-team.ts)の `runTeam(source, think)` は実行ごとに新しい状態を作る。ホスト関数には担当、入力、試行番号、前回の回答と差し戻し理由を渡す。全件の機械検査後は `review`、未達なら `waiting`。どちらも `evaluated: false`。[回帰試験](../../tests/eve-language-team.test.mjs)。
@@ -116,7 +143,7 @@ node ../../scripts/eve-language.mjs verify meeting.eve meeting-input.json meetin
 同じフォルダから、端末内に準備したモデルで[日本語の指示](../../examples/eve-agent-engineering/meeting-instruction.txt)を設計案に変える。出力先は新しいファイルを選ぶ。
 
 ```sh
-node ../../scripts/eve-language.mjs design meeting-instruction.txt --model qwen2.5:1.5b > draft.eve
+node ../../scripts/eve-language.mjs design-table meeting-instruction.txt --model qwen2.5:1.5b > draft.eve
 node ../../scripts/eve-language.mjs check draft.eve
 node ../../scripts/eve-language.mjs run draft.eve meeting-input.json --model qwen2.5:1.5b
 ```

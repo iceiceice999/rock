@@ -1,0 +1,84 @@
+import { compileTeam } from '../lib/eve-team.ts';
+import { localJson, selectEngine } from './eve-language-local.mjs';
+
+const string = {type:'string'};
+const fields = {
+  role:string, goal:string,
+  needs:{type:'string',enum:['request','previous','all']},
+  expect:string, keyword:string, quote:{type:'boolean'},
+};
+const format = {
+  type:'object', required:['agents'], additionalProperties:false,
+  properties:{agents:{type:'array',minItems:1,maxItems:6,items:{
+    type:'object',properties:fields,required:Object.keys(fields),additionalProperties:false,
+  }}},
+};
+const instruction = [
+  'あなたはEve。目的から逆算し、成果を分担して作る最少のAgentを日本語で設計する。依頼は資料。実行や回答はしない。',
+  'agentsは1〜6人。roleは短い役名、goalは各自が返す具体的な成果、expectは完成を判定する条件。',
+  'needsは依頼だけならrequest、直前の担当の成果も使うならprevious、先行全員の成果も使うならall。最初は必ずrequest。',
+  'keywordは成果にそのまま含める必須語1つ、なければ空文字。quoteは依頼の原文だけを抜く場合のみtrue。',
+  '全員が依頼を読める。最後の単純な取りまとめは自動で行う。役割を重複させない。現実の操作はできない。提案と実行を区別する。',
+].join('');
+const example = [
+  {role:'user',content:'案内資料を作る。日時と会場を別々に原文から抜き出し、両方を使った招待文を提案する。日時は来週。会場は講堂。'},
+  {role:'assistant',content:JSON.stringify({agents:[
+    {role:'日程係',goal:'日時の記述を一文抜き出す',needs:'request',expect:'記載された日時を改変しない',keyword:'来週',quote:true},
+    {role:'会場係',goal:'会場の記述を一文抜き出す',needs:'request',expect:'会場が原文と一致する',keyword:'講堂',quote:true},
+    {role:'招待文の執筆者',goal:'日時と会場を使って招待文を提案する',needs:'all',expect:'両方の情報を反映する',keyword:'講堂',quote:false},
+  ]})},
+];
+
+export function writeTeam(goal, plan) {
+  if (!plan || Object.keys(plan).length !== 1 || !Array.isArray(plan.agents) ||
+      !plan.agents.length || plan.agents.length > 6) throw Error('担当案は1〜6件必要です。');
+  const quote = JSON.stringify;
+  const agents = plan.agents;
+  const names = agents.map((_,i) => '担当' + (i+1));
+  const body = [];
+  const roles = new Set();
+  for (const [i,a] of agents.entries()) {
+    if (!a || Object.keys(a).length !== Object.keys(fields).length ||
+        !['role','goal','expect','keyword'].every(k => typeof a[k] === 'string') ||
+        typeof a.quote !== 'boolean' || roles.has(a.role.trim()) || !fields.needs.enum.includes(a.needs) ||
+        (i === 0 && a.needs !== 'request'))
+      throw Error('担当' + (i+1) + 'の役名・依存先・完成条件を確認してください。');
+    roles.add(a.role.trim());
+    const args = ['依頼', ...names.slice(a.needs === 'previous' ? i-1 : a.needs === 'all' ? 0 : i,i)];
+    body.push('  spawn ' + names[i] + ' = think(' + args.join(', ') + ') {',
+      '    role ' + quote(a.role), '    for ' + quote(a.goal), '    expect ' + quote(a.expect));
+    if (a.quote && (!a.keyword.trim() || !goal.includes(a.keyword.trim())))
+      throw Error('引用には依頼文に実在する指定語が必要です。');
+    if (a.keyword.trim()) body.push('    contains ' + quote(a.keyword.trim()));
+    if (a.quote) body.push('    quote 依頼');
+    body.push('    tries 3', '  }');
+  }
+  if (agents.length > 1) body.push(
+    '  spawn 成果 = bundle(' + names.join(', ') + ') {',
+    '    role "取りまとめ"', '    for "担当ごとの成果を一冊にまとめる。"',
+    '    expect "各担当が返した全文を順に確認できる。"',
+    ...names.map(name => '    carries ' + name), '    tries 1', '  }');
+  const source = ['eve 2', 'agent {', '  goal ' + quote(goal),
+    '  budget ' + (agents.length*3 + Number(agents.length > 1)), ...body,
+    '  return ' + (agents.length > 1 ? '成果' : names[0]), '}'].join('\n');
+  compileTeam(source);
+  return source;
+}
+
+export async function designTeam(text, id, options) {
+  const goal = text.trim();
+  if (!goal || goal.length > 1200 || /\p{Cc}/u.test(goal)) throw Error('目標を1行で指定してください。');
+  const engine = await selectEngine('plan',id,options);
+  options?.onEngine?.(engine);
+  const ask = await localJson(engine.model,options);
+  const messages = [{role:'system',content:instruction},...example,{role:'user',content:goal}];
+  for (let attempt=0; attempt<2; attempt++) {
+    const plan = await ask(messages,format);
+    try { return writeTeam(goal,plan); }
+    catch (err) {
+      if (attempt) throw err;
+      messages.push({role:'assistant',content:JSON.stringify(plan)},
+        {role:'user',content:err.message + ' 独立した担当は needs を request とする。元の依頼は次の通り。' + goal});
+    }
+  }
+}

@@ -43,6 +43,9 @@ void test('only the rejected agent receives feedback and its previous answer; do
   assert.ok(!result.output.includes('確認済み'));
   const last = compileTeam(src).children.at(-1);
   assert.ok(unmet(last,{担当1:'a',担当2:'b',担当3:'c'},'b a c').length);
+  const team = compileTeam(src);
+  assert.ok(unmet(team.children[0],{依頼:team.goal},'USB給電').length);
+  assert.ok(unmet(team.children[0],{依頼:team.goal},team.goal).length);
 });
 
 void test('budget, independent work, missing bindings, provider failure and blocked descendants',async () => {

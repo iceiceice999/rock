@@ -77,6 +77,34 @@
   "points": [
     {
       "date": "2026-12-19",
+      "time": "16:29",
+      "area": "eve",
+      "title": "目標から分担を設計し、制作工程ごとにモデルを選ぶ",
+      "detail": "端末内の候補を調べ、設計・抽出・提案などの工程ごとにモデルと選択理由を計画に残す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "エンジン自動選択"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-team-design.mjs",
+      "id": "2026-12-19-eve-33953c"
+    },
+    {
+      "date": "2026-12-19",
+      "time": "16:23",
+      "area": "eve",
+      "title": "Eve言語で子Agentを作って成果を渡す",
+      "detail": "同じスキームから別の目標を持つ担当を作れるようにする。確認済みの仕事を保って、不足した担当だけに修正を求める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人から表の照合に限った初版"
+      },
+      "status": "code",
+      "evidence": "lib/eve-team.ts",
+      "id": "2026-12-19-eve-b2858b"
+    },
+    {
+      "date": "2026-12-19",
       "time": "16:10",
       "area": "eve",
       "title": "Eve言語とAMCを接続する",

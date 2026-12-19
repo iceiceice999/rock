@@ -4,6 +4,8 @@ import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT } from '../lib/noah-model-catalog.
 import { compileEve } from '../lib/eve-language.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { inventory } from './eve-operation.mjs';
+import { chooseOperationModel } from '../lib/eve-operation-model.ts';
+import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { localModel } from './noah-isolated-runtime.mjs';
 
 export function selectedModel(id) {
@@ -14,7 +16,32 @@ export function selectedModel(id) {
   return model;
 }
 
-async function localJson(id, { list = inventory, infer = localModel, transport = fetch, signal: parent } = {}) {
+export async function selectEngine(operation, id = 'auto', options = {}) {
+  if (id !== 'auto') return {
+    operation, model:id, digest:selectedModel(id).digest, basis:'fixed', reason:'本人の指定を固定',
+  };
+  const { list = inventory, shelf = eveShelfCurrent, signal = AbortSignal.timeout(10000) } = options;
+  const policy = { localOnly:true };
+  const live = await list(policy,signal);
+  const installed = live.installed.filter(row => engineeringModels.some(m => m.id === row.name && row.size === m.bytes));
+  const records = await shelf(Date.now());
+  const chosen = chooseOperationModel(operation,policy,{ ...live,installed },records);
+  // Prefer the smaller planning model within this interpreter's 2048-token limit.
+  // A measured shelf choice still wins. No switching after a request starts.
+  if (operation === 'plan' && chosen.basis === 'preference') {
+    const small = installed.filter(r=>r.name==='qwen2.5:1.5b');
+    if (small.length) {
+      try {
+        const candidate = chooseOperationModel(operation,policy,{ ...live,installed:small },records);
+        return {operation,model:candidate.model,digest:candidate.digest,basis:'preference',
+          reason:'工程の比較記録がないため、出力上限2048トークンで設計・提案に使える小型版を優先'};
+      } catch { /* Not eligible in the current shelf. Keep the original selection. */ }
+    }
+  }
+  return {operation,model:chosen.model,digest:chosen.digest,basis:chosen.basis,reason:chosen.reason};
+}
+
+export async function localCompletion(id, { list = inventory, infer = localModel, transport = fetch, signal: parent } = {}) {
   const model = selectedModel(id);
   const signal = AbortSignal.any([AbortSignal.timeout(180_000), ...(parent ? [parent] : [])]);
   let pinned;
@@ -39,14 +66,19 @@ async function localJson(id, { list = inventory, infer = localModel, transport =
     const structured = (url, options) => transport(url, {
       ...options, body: JSON.stringify({ ...JSON.parse(options.body), format }),
     });
-    const response = await infer({ messages }, signal, structured, model.id, 2048,
+    const response = await infer({ messages }, signal, format ? structured : transport, model.id, 2048,
       { model: pinned, validate }, { requireCompletedText: true });
     await validate();
     const choice = response.choices[0];
     if (choice.finish_reason !== 'stop' || choice.message.refusal || choice.message.tool_calls?.length)
       throw Error('応答を確認できません。');
-    return parseEveJson(choice.message.content);
+    return choice.message.content;
   };
+}
+
+export async function localJson(id, options) {
+  const complete = await localCompletion(id,options);
+  return async (messages, format) => parseEveJson(await complete(messages,format));
 }
 
 const object = properties => ({ type:'object', properties, required:Object.keys(properties), additionalProperties:false });

@@ -1,6 +1,6 @@
-// Eve table agents use the existing AMC local Goal cycle, receipts and stop control.
+// Eve agents use the existing AMC local Goal cycle, receipts and stop control.
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, realpathSync, renameSync } from 'node:fs';
+import { mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -8,6 +8,8 @@ import { compileEve, planEve } from '../lib/eve-language.ts';
 import { checkEveAnswer, parseEveJson, runEve } from '../lib/eve-language-run.ts';
 import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
+import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
+import { designTeam } from './eve-team-design.mjs';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
 import {
   approveGoalCycle, createGoalCycle, goalCycleStatus, readCycleJson, readGoalCycle,
@@ -16,11 +18,13 @@ import {
 
 const mode = 'eve-local';
 const artifact = 'result.json';
+const isTeam = source => /^\s*(?:#[^\n]*\n\s*)*eve\s+2\b/u.test(source);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const catalog = readCycleJson(fileURLToPath(new URL('../data/amc/company-roles.json', import.meta.url)));
 
 function contract(request) {
   const { source, data, replay, model } = request;
+  if (isTeam(source)) return teamContract(request);
   const p = compileEve(source);
   if (model !== undefined && replay !== undefined) throw Error('モデルと模擬回答は併用できません。');
   if (replay !== undefined) replayProposer(p, replay);
@@ -46,8 +50,10 @@ function contract(request) {
 }
 
 export async function draft(directory, request) {
+  if (isTeam(request.source)) request = await pinTeam(request);
   const { plan } = contract(request);
   mkdirSync(directory, { mode:0o700 });
+  if (isTeam(request.source)) writeFileSync(join(directory,'agent.eve'),request.source,{flag:'wx',mode:0o600});
   writeCycleJson(join(directory,'request.json'), request);
   return createGoalCycle({ directory, repo:directory, plan, catalog, mode });
 }
@@ -56,6 +62,8 @@ function openJob(directory) {
   const state = readGoalCycle(directory);
   const request = parseEveJson(read(join(directory,'request.json'), 5_000_000));
   const { plan, p } = contract(request);
+  if (p.schema === 'eve-language/2' && read(join(directory,'agent.eve')) !== request.source)
+    throw Error('Eveの設計案が変更されています。新しい計画として保存してください。');
   if (state.mode !== mode || realpathSync(directory) !== state.repo || !isDeepStrictEqual(state.plan, plan))
     throw Error('AMCの計画と資料、モデル、保存場所が一致しません。');
   return { state, request, p };
@@ -71,6 +79,7 @@ function inspect({ source, data }, p, report) {
 
 export function eveAdapters(directory) {
   const { request, p } = openJob(directory);
+  if (p.schema === 'eve-language/2') return teamAdapters(request,p);
   const { source, data, replay, model } = request;
   const first = planEve(p);
   const resolve = planEve(p, [], p.skills.filter(s => s.via === 'agent').map(s => s.name));
@@ -130,6 +139,7 @@ export function eveAdapters(directory) {
 export function status(directory) {
   const { state, request, p } = openJob(directory);
   const result = goalCycleStatus(state);
+  if (p.schema === 'eve-language/2') return { ...result, ...teamStatus(state,p,request) };
   if (['accepted','awaiting_owner_acceptance'].includes(state.phase)) {
     const ref = state.goal.tasks[0].review.evidence[0];
     if (!/^operations\/[0-9a-f-]+\.json$/u.test(ref)) throw Error('照合記録を確認できません。');
@@ -165,6 +175,8 @@ export async function runJobs(directories) {
 }
 
 const help = [
+  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL]',
+  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --replay ANSWERS.json]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
@@ -174,12 +186,22 @@ const help = [
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
   if (!directory) throw Error(help);
-  if (command === 'init') {
-    const [file, input, flag, value] = args;
-    if (args.length !== 2 && !(args.length === 4 && ['--model','--replay'].includes(flag))) throw Error(help);
-    const request = { source:read(file), data:json(input) };
-    if (flag === '--model') request.model = value;
-    if (flag === '--replay') request.replay = json(value);
+  if (command === 'goal') {
+    if (args.length !== 1 && !(args.length === 3 && args[1] === '--model')) throw Error(help);
+    const model = args[2] ?? 'auto';
+    let designer;
+    const source = await designTeam(args[0],model,{onEngine:e=>{designer=e;}});
+    await draft(directory,{source,model,designer});
+  } else if (command === 'init') {
+    if (!args.length) throw Error(help);
+    const source = read(args.shift());
+    const team = isTeam(source);
+    if (!team && !args.length) throw Error(help);
+    const request = team ? {source} : {source,data:json(args.shift())};
+    if (args.length && !(args.length === 2 && ['--model','--replay'].includes(args[0]))) throw Error(help);
+    if (args[0] === '--model') request.model = args[1];
+    else if (args[0] === '--replay') request.replay = json(args[1]);
+    else if (team) request.model = 'auto';
     await draft(directory, request);
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);

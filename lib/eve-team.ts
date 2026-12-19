@@ -153,12 +153,16 @@ export function bundle(inputs:Record<string,string>) {
   return Object.entries(inputs).map(([label,value]) => '## ' + label + '\n' + value).join('\n\n');
 }
 
+export function sentences(input:string) {
+  return input.split(/(?<=[。！？!?])|\n/u).map(s=>s.trim()).filter(Boolean);
+}
+
 export function compute(child:EveChild, inputs:Record<string,string>) {
   if (child.scheme === 'bundle') return bundle(inputs);
   if (child.scheme === 'render') return child.template!.replace(/\{([^{}]*)\}/gu,(_,key:string)=>inputs[key]);
   if (child.scheme !== 'pick') throw Error('think には推論担当が必要です。');
   const terms = child.rules.filter(r=>r.kind==='contains').map(r=>r.value);
-  const lines = inputs[child.inputs[0]].split(/(?<=[。！？!?])|\n/u).map(s=>s.trim()).filter(Boolean);
+  const lines = sentences(inputs[child.inputs[0]]);
   const matches = lines.filter(s=>terms.every(term=>s.includes(term)));
   return matches.length === 1 ? matches[0] : '';
 }
@@ -171,7 +175,7 @@ export function unmet(child:EveChild, inputs:Record<string,string>, answer:unkno
   if (child.scheme !== 'think' && answer !== compute(child,inputs)) missing.push('組込み処理の結果が一致しません。');
   for (const rule of child.rules) {
     if (rule.kind === 'contains' && !answer.includes(rule.value)) missing.push('「' + rule.value + '」を含める。');
-    if (rule.kind === 'quote' && !inputs[rule.value].includes(answer)) missing.push(rule.value + 'の連続した原文をそのまま抜き出す。');
+    if (rule.kind === 'quote' && !sentences(inputs[rule.value]).includes(answer)) missing.push(rule.value + 'の原文から一文をそのまま抜き出す。');
     if (rule.kind === 'carries' && !answer.includes(inputs[rule.value])) missing.push(rule.value + 'の全文を残す。');
   }
   return missing;
