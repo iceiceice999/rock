@@ -27,11 +27,11 @@ function fail(at: Token, message: string): never {
   throw new SyntaxError(at.line + '行' + at.column + '列　' + message);
 }
 
-function lex(source: string) {
+export function lexEve(source: string) {
   if (source.length > 32_768) throw new RangeError('ソースは32768文字までです。');
   const tokens: Token[] = [];
   const lines = source.split(/\r\n?|\n/u);
-  const part = /\s+|#[^\n]*|"(?:[^"\\]|\\.)*"|->|[{},?]|[0-9]+|[\p{L}_][\p{L}\p{M}\p{N}_]*/uy;
+  const part = /\s+|#[^\n]*|"(?:[^"\\]|\\.)*"|->|[{}(),?=]|[0-9]+|[\p{L}_][\p{L}\p{M}\p{N}_]*/uy;
   for (const [i, line] of lines.entries()) {
     let column = 1;
     for (let offset = 0; offset < line.length;) {
@@ -86,7 +86,7 @@ export function planEve(program: EveProgram, known: string[] = [], excluded: str
 }
 
 export function compileEve(source: string): EveProgram {
-  const tokens = lex(source);
+  const tokens = lexEve(source);
   let pos = 0;
   const peek = () => tokens[pos];
   function accept(word: string) {

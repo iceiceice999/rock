@@ -1,11 +1,13 @@
 import { read, json, replayProposer } from './eve-language-files.mjs';
 import { compileEve, planEve } from '../lib/eve-language.ts';
+import { compileTeam, runTeam } from '../lib/eve-team.ts';
 import { checkEveAnswer, runEve } from '../lib/eve-language-run.ts';
 
 const help = [
   'node scripts/eve-language.mjs design INSTRUCTION.txt --model MODEL',
   'node scripts/eve-language.mjs check FILE.eve',
   'node scripts/eve-language.mjs plan FILE.eve',
+  'node scripts/eve-language.mjs run TEAM.eve [--replay ANSWERS.json]',
   'node scripts/eve-language.mjs run FILE.eve INPUT.json [--replay ANSWERS.json | --model MODEL]',
   'node scripts/eve-language.mjs verify FILE.eve INPUT.json OUTPUT.json',
 ].join('\n');
@@ -19,8 +21,27 @@ async function main([mode, file, ...args]) {
     const { designAgent } = await import('./eve-language-local.mjs');
     return console.log(await designAgent(source, args[1]));
   }
-  const program = compileEve(source);
   const output = value => console.log(JSON.stringify(value, null, 2));
+  if (/^\s*(?:#[^\n]*\n\s*)*eve\s+2\b/u.test(source)) {
+    const team = compileTeam(source);
+    if (mode === 'check' && !args.length) return output(team);
+    if (mode === 'plan' && !args.length) return output(team.children.map(child => ({
+      role:child.role, name:child.name, for:child.goal, from:child.inputs, expect:child.expect, tries:child.tries,
+    })));
+    if (mode !== 'run' || (args.length && (args.length !== 2 || args[0] !== '--replay'))) throw Error(help);
+    const replies = args.length ? json(args[1]) : undefined;
+    if (args.length && (!replies || typeof replies !== 'object' || Array.isArray(replies) ||
+      Object.entries(replies).some(([name,values]) => !team.children.some(c=>c.scheme==='think' &&
+        c.name === name && Array.isArray(values) && values.length <= c.tries && values.every(v=>typeof v==='string')))))
+      throw Error('推論担当名ごとに試行順の文字列を配列で指定してください。');
+    const result = await runTeam(source, replies ? async ({child,attempt}) => {
+      if (!Object.hasOwn(replies,child.name) || attempt > replies[child.name].length) throw Error('模擬回答なし');
+      return replies[child.name][attempt-1];
+    } : undefined);
+    if (result.status === 'waiting') process.exitCode = 3;
+    return output(result);
+  }
+  const program = compileEve(source);
   if (mode === 'check' && !args.length) return output(program);
   if (mode === 'plan' && !args.length) return output(planEve(program));
   if (mode === 'verify' && args.length === 2) {

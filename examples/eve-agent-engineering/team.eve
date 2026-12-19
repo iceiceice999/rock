@@ -1,0 +1,38 @@
+eve 2
+agent {
+  goal "マイコン設計の引き継ぎ書を作る。決定事項と未解決の課題をそれぞれ原文から抜き出し、両方を踏まえて次の試験を一つ提案する。決定事項はUSB給電を採用する。未解決の課題は待機電流の実測値がないこと。"
+  budget 10
+  spawn 担当1 = think(依頼) {
+    role "決定事項係"
+    for "決定事項を抜き出す"
+    expect "決定事項が原文と一致する"
+    contains "USB給電"
+    quote 依頼
+    tries 3
+  }
+  spawn 担当2 = think(依頼) {
+    role "未解決課題係"
+    for "未解決課題を抜き出す"
+    expect "未解決課題が原文と一致する"
+    contains "待機電流"
+    quote 依頼
+    tries 3
+  }
+  spawn 担当3 = think(依頼, 担当1, 担当2) {
+    role "提案者"
+    for "決定事項と未解決課題を踏まえて次の試験を提案する"
+    expect "提案が決定事項と未解決課題を反映する"
+    contains "待機電流"
+    tries 3
+  }
+  spawn 成果 = bundle(担当1, 担当2, 担当3) {
+    role "取りまとめ"
+    for "担当ごとの成果を一冊にまとめる。"
+    expect "各担当が返した全文を順に確認できる。"
+    carries 担当1
+    carries 担当2
+    carries 担当3
+    tries 1
+  }
+  return 成果
+}

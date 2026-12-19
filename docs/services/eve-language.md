@@ -1,4 +1,62 @@
-# Eve 言語 1　Agent の仕事を根拠から組み立てる
+# Eve 言語 2　目標からAgentを作る
+
+ひとつの目標を持つAgentの中で、子Agentを作り、目標を与え、確認できた成果を次の担当に渡す言語。**Agent ＝ スキーム × 目標** のスキームを `scheme` として定義し、`spawn` で同じスキームから別々のAgentを作る。実行時に渡す入力は名前で指定する。機械で確認する条件と、人が読んで確かめる条件を分ける。
+
+### 例　架空のマイコン設計メモから引き継ぎ書を作る
+
+[この例の全文](../../examples/eve-agent-engineering/handoff.eve)はモデルも通信も使わない。入力にある「USB給電」と「待機電流」を一文ずつ抽出し、まとめる。実際のハードウェアに関する決定や測定値は含まない。
+
+```eve
+eve 2
+scheme 原文係(資料) = pick {
+  quote 資料
+  tries 1
+}
+agent {
+  goal "給電方式を報告する。USB給電を採用する。"
+  budget 1
+  spawn 決定 = 原文係(依頼) {
+    role "設計担当"
+    for "決定した給電方法を抜き出す"
+    expect "原文の決定と一致する"
+    contains "USB給電"
+  }
+  return 決定
+}
+```
+
+Node.js 26で、ルートから以下を実行する。
+
+```sh
+node scripts/eve-language.mjs check examples/eve-agent-engineering/handoff.eve
+node scripts/eve-language.mjs plan examples/eve-agent-engineering/team.eve
+node scripts/eve-language.mjs run examples/eve-agent-engineering/handoff.eve
+node scripts/eve-language.mjs run examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json
+```
+
+[もう一つのプログラム](../../examples/eve-agent-engineering/team.eve)では、計画を作る担当が決定と課題を受け取って次の試験を提案する。再生例では「待機電流は確認済み。」という[模擬回答](../../examples/eve-agent-engineering/team-replay.json)を原文と照合して拒否する。決定事項の担当は1回、課題の担当は2回、提案と取りまとめは各1回。計5回で本人の確認待ちになる。
+
+### 文法と実行の規則
+
+```ebnf
+program = "eve" "2" { scheme } "agent" "{" "goal" string "budget" n
+          spawn { spawn } "return" name "}" ;
+scheme  = "scheme" name args "=" primitive "{" { rule } "tries" n "}" ;
+spawn   = "spawn" name "=" (name | primitive) args "{"
+          "role" string "for" string "expect" string
+          [ "format" string ] { rule } [ "tries" n ] "}" ;
+args    = "(" name { "," name } ")" ;
+rule    = "quote" name | "carries" name | "contains" string ;
+primitive = "think" | "pick" | "render" | "bundle" ;
+```
+
+- `依頼` は目標の原文。`spawn` の入力は依頼または先に定義した担当の成果。引数は宣言順に束縛する。全担当から `return` に至る経路が必要。循環、同名の再定義、見えない入力の参照を拒否する。
+- `role` は役割、`for` はその担当の目的、`expect` は人が読む完成条件。`quote` は出力全体が入力の連続した抜粋、`carries` は入力全文を出力に保持、`contains` は指定語を含むことを検査する。引用の一致だけで意味の正しさは決められない。
+- `think` はホスト側の推論担当に依頼する。`pick` は指定語が全て入った一文が一意ならそれを返す。`render` は `format` の波括弧に入力を差し込む。`bundle` は入力順に見出しを付けて連結する。ソース内でURLやシェル命令を実行する構文はない。
+- `tries` は担当の試行上限。名前付きスキームは定義から上限と規則を引き継ぐ。子Agentは12件、推論は各5回、組込み処理は各1回、全体の `budget` は60回まで。未着手の担当の初回分を残して再試行する。判定が通らなければ、後続に失敗した文章を渡さない。独立した担当は続行する。
+- [言語本体](../../lib/eve-team.ts)の `runTeam(source, think)` は実行ごとに新しい状態を作る。ホスト関数には担当、入力、試行番号、前回の回答と差し戻し理由を渡す。全件の機械検査後は `review`、未達なら `waiting`。どちらも `evaluated: false`。[回帰試験](../../tests/eve-language-team.test.mjs)。
+
+## Eve 言語 1　表を照合する試作
 
 2026-12-19 の試作。利用者は結果に必要な事実を指定し、作者は担当が何を必要とし何を返せるかを書く。Eve が目標に届く段取りを求める。[Agent ＝ スキーム × 目標](eve-si.md#agentの公式)のうち、同じキーに関する複数の資料を照合する仕事を扱う。
 
