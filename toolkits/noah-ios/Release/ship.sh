@@ -34,7 +34,8 @@ if [[ "$action" == register ]]; then
       --bundle-id "$bundle" --sku NOAH-IPHONE-01 --platform IOS --auto-rename=false
     app="$(lookup)"
   fi
-  test -n "$app" && echo "App ID: $app"
+  [[ -n "$app" ]] || { echo "Registration not confirmed by Apple"; exit 1; }
+  echo "App ID: $app"
   exit 0
 fi
 [[ -n "$app" ]] || { echo "No App Store record for $bundle"; exit 1; }
@@ -47,11 +48,26 @@ case "$action" in
     asc versions update --version-id "$ver" --release-type MANUAL
     asc metadata push --app "$app" --platform IOS --version "$version" --dir "$meta"
     ;;
+  review-notes)
+    notes="$(cat Release/ReviewNotes.txt)"
+    if [[ "${CREATE_REVIEW_DETAIL:-0}" = 1 ]]; then
+      asc review details-create --version-id "$ver" --notes "$notes" --demo-account-required=false \
+        --contact-first-name "${REVIEW_FIRST_NAME:?}" --contact-last-name "${REVIEW_LAST_NAME:?}" \
+        --contact-phone "${REVIEW_PHONE:?}" --contact-email "${REVIEW_EMAIL:?}" >/dev/null
+    else
+      detail="$(asc review details-for-version --version-id "$ver" --output json | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])')"
+      [[ -n "$detail" ]] || exit 1
+      asc review details-update --id "$detail" --notes "$notes" --demo-account-required=false >/dev/null
+    fi
+    echo "Review instructions updated."
+    ;;
   upload)
     : "${DEVELOPMENT_TEAM:?Set the verified Apple Developer team}"
     : "${BUILD_NUMBER:?Set an unused numeric build number}"
     [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
-    bash prepare.sh
+    if [[ -f prepare.sh ]]; then bash prepare.sh
+    else test -d Noah.xcodeproj && test -f Noah/Media.xcassets/AppIcon.appiconset/Noah.png || exit 1
+    fi
     build="$(mktemp -d "${TMPDIR:-/tmp}/NoahRelease.XXXXXXXX")"
     echo "Archive folder: $build"
     asc xcode archive --project Noah.xcodeproj --scheme Noah --configuration Release --archive-path "$build/Noah.xcarchive" \
@@ -78,10 +94,10 @@ case "$action" in
     : "${BUILD_NUMBER:?Select the exact reviewed build number}"
     id="$(asc builds list --app "$app" --platform IOS --version "$version" --build-number "$BUILD_NUMBER" --processing-state VALID --exclude-expired --output json | exact_id)"
     asc versions update --version-id "$ver" --release-type MANUAL
-    asc versions attach-build --version-id "$ver" --build "$id"
+    asc versions attach-build --version-id "$ver" --build-id "$id"
     asc validate --app "$app" --version-id "$ver" --platform IOS --strict
     asc review submit --app "$app" --version-id "$ver" --build "$id" --confirm
     asc status --app "$app" --include builds,submission
     ;;
-  *) echo "Usage: bash Release/ship.sh check|register|metadata|upload|screenshots|validate|submit|status"; exit 2 ;;
+  *) echo "Usage: bash Release/ship.sh check|register|metadata|review-notes|upload|screenshots|validate|submit|status"; exit 2 ;;
 esac

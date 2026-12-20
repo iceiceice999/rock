@@ -17,7 +17,7 @@ struct WorkshopView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("ログイン不要", systemImage: "lock.open")
                     .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mint)
-                Text("何を作りますか？").font(.title.bold())
+                Text("何を作りますか？").font(.title.bold()).accessibilityIdentifier("workshop-title")
                 Text("選んだ写真や入力した内容は、このiPhoneの中で処理します。")
                     .font(.subheadline).foregroundStyle(Ink.caption)
             }

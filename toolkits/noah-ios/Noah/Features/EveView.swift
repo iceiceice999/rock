@@ -144,6 +144,7 @@ struct EveView: View {
                         .padding(.horizontal,14).padding(.vertical,13).frame(minHeight:48)
                         .background(Color.panel,in:RoundedRectangle(cornerRadius:15))
                 }.foregroundStyle(.white).disabled(model.busy)
+                    .accessibilityIdentifier("example-" + example)
             }
             Text("例文を選ぶと入力欄に入ります。送信は確認後です。").font(.footnote).foregroundStyle(.secondary)
             }

@@ -79,7 +79,7 @@ struct WebRow: View {
                 Image(systemName:"arrow.up.right").font(.caption).foregroundStyle(.secondary)
             }.foregroundStyle(.primary).frame(minHeight:44).contentShape(Rectangle())
         }
-        .accessibilityHint("Noahのウェブページを開きます")
+        .accessibilityHint("ウェブページを開きます")
         .sheet(item:$target) { NoahWeb(destination:$0).ignoresSafeArea() }
     }
 }

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-if [[ -d Build/Export ]]; then mv Build/Export "Build/previous-$(date +%s)-$"; fi
+if [[ -d Build/Export ]]; then mv Build/Export "Build/previous-$(date +%s)-$$"; fi
 mkdir -p Build/Export
 export NSUnbufferedIO=YES
 select_device() {
@@ -21,7 +21,7 @@ derived="$(mktemp -d "${TMPDIR:-/tmp}/NoahTest.XXXXXXXX")"
 trap 'rm -rf "$derived"' EXIT
 args=(-project Noah.xcodeproj -scheme Noah -derivedDataPath "$derived" -parallel-testing-enabled NO)
 ditto -c -k --keepParent Noah.xcodeproj Build/Export/Project.zip
-if [[ -d Build/Source ]]; then mv Build/Source "Build/previous-source-$(date +%s)-$"; fi
+if [[ -d Build/Source ]]; then mv Build/Source "Build/previous-source-$(date +%s)-$$"; fi
 mkdir -p Build/Source/Noah-iPhone
 for file in Noah.xcodeproj Noah NoahTests NoahUITests Release; do
   if [ -e "$file" ]; then ditto "$file" "Build/Source/Noah-iPhone/$file"; fi
@@ -34,8 +34,15 @@ xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulato
 ditto -c -k --keepParent "$derived/Build/Products/Debug-iphonesimulator/Noah.app" Build/Export/Noah-Simulator.zip
 for id in "$phone" "$large"; do
   results="$PWD/Build/$id-$(date +%s).xcresult"
-  extra=(-quiet)
+  extra=(-test-timeouts-enabled YES -default-test-execution-time-allowance 240)
   if [[ "$id" == "$large" ]]; then extra+=(-only-testing:NoahUITests); fi
-  xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$id" -testLanguage ja -testRegion JP -resultBundlePath "$results" "${extra[@]}" test-without-building 2>&1 | tee "Build/$id.log"
-  xcrun xcresulttool export attachments --path "$results" --output-path "Build/Export/screens-$id"
+  rc=0
+  xcrun simctl bootstatus "$id" -b
+  xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$id" -testLanguage ja -testRegion JP -resultBundlePath "$results" "${extra[@]}" test-without-building 2>&1 | tee "Build/$id.log" || rc=$?
+  if [[ -d "$results" ]]; then
+    xcrun xcresulttool get test-results summary --path "$results" >"Build/Export/summary-$id.json" || true
+    xcrun xcresulttool get test-results tests --path "$results" >"Build/Export/tests-$id.json" || true
+    xcrun xcresulttool export attachments --path "$results" --output-path "Build/Export/screens-$id" || rc=1
+  fi
+  if [[ "$rc" != 0 ]]; then exit "$rc"; fi
 done

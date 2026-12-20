@@ -37,7 +37,7 @@ struct MoreView: View {
             }
             Section("サポート") {
                 NavigationLink("アプリでのデータの扱い") { PrivacyView() }
-                WebRow("プライバシーポリシー","hand.raised","/privacy")
+                WebRow("プライバシーポリシー","hand.raised",url:URL(string:"https://github.com/iceiceice999/rock/blob/main/toolkits/noah-ios/PRIVACY.md")!)
                 WebRow("利用規約","doc.plaintext","/noah/terms")
                 WebRow("ヘルプ","questionmark.circle","/noah/help")
                 Link("サポートに連絡",destination:URL(string:"mailto:smash@avoado.si")!)
@@ -62,7 +62,7 @@ struct PrivacyView: View {
                 Text("一覧、検索した言葉、選んだカテゴリや表紙の取得先はavoado.siです。検索は検索ボタンを押すと送信します。")
                 Text("Eveでは、相談のたびに確認してから、最大4往復の会話と入力をNoah経由でCloudflare上のAIへ送ります。会話はアプリのメモリ内に残り、「会話を消す」で一時セッションとともに消せます。")
                 Text("Web版には別の保存先があり、ログインや外部サービスの利用には各画面に表示される条件が適用されます。")
-                WebRow("プライバシーポリシー","hand.raised","/privacy")
+                WebRow("プライバシーポリシー","hand.raised",url:URL(string:"https://github.com/iceiceice999/rock/blob/main/toolkits/noah-ios/PRIVACY.md")!)
             }
         }.navigationTitle("データの扱い")
     }

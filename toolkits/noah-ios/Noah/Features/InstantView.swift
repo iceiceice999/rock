@@ -128,7 +128,7 @@ private struct InstantWorkspace: View {
                 } label: {
                     Label("入力例を使う", systemImage: "square.and.pencil")
                         .frame(minHeight: 44)
-                }
+                }.accessibilityIdentifier("instant-example")
             } else {
                 Button {
                     input = ""
@@ -148,6 +148,7 @@ private struct InstantWorkspace: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(input.instantTrimmed.isEmpty && !example.automatic)
+            .accessibilityIdentifier("instant-run")
         }
     }
 
@@ -191,6 +192,7 @@ private struct InstantOutput: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(detail).font(.subheadline).foregroundStyle(.secondary)
                 Text(title)
+                    .accessibilityIdentifier("instant-result")
                     .font(.system(.title, design: .rounded, weight: .bold))
                     .foregroundStyle(.tint)
                     .textSelection(.enabled)

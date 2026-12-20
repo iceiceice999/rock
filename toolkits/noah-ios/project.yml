@@ -25,6 +25,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: si.avoado.noah
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_NAME: Noah
         INFOPLIST_KEY_CFBundleDisplayName: Noah
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
