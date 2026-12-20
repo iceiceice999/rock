@@ -519,6 +519,39 @@ async function invoke({
   }
 }
 
+// A crash can leave a fully written local submission one rename ahead of
+// state.json. Only recover the submission, never a verdict or permission.
+function savedEveSubmission(state, directory) {
+  const op = state.operation;
+  if (state.mode !== 'eve-local' || state.phase !== 'executing' ||
+      op.kind !== 'worker' || !state.adapterIds || typeof op.id !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(op.id) ||
+      op.contractHash !== state.contractHash || op.attempt !== state.attempts[op.taskId] ||
+      !op.attempt || realpathSync(directory) !== state.repo) return null;
+  // Each earlier attempt has one worker and one review. The current attempt
+  // has reserved only its worker call, even if the process exited mid-write.
+  if (state.totalAttempts !== Object.values(state.attempts).reduce((n, v) => n + v, 0) ||
+      state.invocations !== 2 * state.totalAttempts - 1) return null;
+  const spec = state.plan.tasks.find(t => t.id === op.taskId);
+  const task = state.goal.tasks.find(t => t.id === op.taskId);
+  if (spec?.execution !== 'local' || task?.status !== 'running' ||
+      op.roleId !== spec.roleId || op.reviewerRoleId !== spec.reviewerRoleId ||
+      task.startedBy !== op.actor || op.actor !== spec.roleId + ':' + state.adapterIds.worker)
+    return null;
+  const receipt = 'operations/' + op.id + '.json';
+  try {
+    const file = join(state.repo, receipt);
+    if (realpathSync(file) !== file) return null;
+    const {operation, result, artifacts} = readCycleJson(file);
+    if (stable(operation) !== stable(op) || result?.status !== 'completed' ||
+        typeof result.summary !== 'string' || !result.summary.trim() ||
+        stable(artifacts) !== stable(artifactManifest(state.repo, spec))) return null;
+    return {result, artifacts, receipt};
+  } catch {
+    return null;
+  }
+}
+
 export async function runGoalCycle({ directory, worker, reviewer, signal }) {
   ensure(
     worker?.id &&
@@ -550,14 +583,6 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       'Executor identity changed',
     );
     const handoff = (reason) => save({ phase: 'handoff', reason }, reason);
-    if (state.operation?.status === 'intent')
-      return handoff(
-        'Unfinished operation has unknown effects; automatic replay disabled',
-      );
-    if (!state.adapterIds) {
-      save({ adapterIds }, 'Bound executor identities');
-      state = get();
-    }
     const event = (type, taskId, actor, extra = {}) =>
       applyGoalEvent(get().goal, {
         id: randomUUID(),
@@ -567,6 +592,33 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
         expectedRevision: get().goal.revision,
         ...extra,
       });
+    const submit = (operation, {result, artifacts, receipt}, recovered = false) => {
+      save(
+        {
+          goal: event('submit_result', operation.taskId, operation.actor, {
+            outcome: 'succeeded',
+            summary: result.summary,
+            deliverables: artifacts.map((item) => item.path),
+            evidence: [receipt],
+          }),
+          phase: 'ready',
+          operation: { ...operation, status: 'result', result, receipt },
+        },
+        `${recovered ? 'Recovered' : 'Submitted'} ${operation.taskId}; independent review pending`,
+      );
+    };
+    if (state.operation?.status === 'intent') {
+      const saved = savedEveSubmission(state, directory);
+      if (!saved) return handoff(
+        'Unfinished operation has unknown effects; automatic replay disabled',
+      );
+      try {
+        submit(state.operation, saved, true);
+      } catch {
+        return handoff('Local submission could not be restored; manual reconciliation required');
+      }
+    }
+    if (!state.adapterIds) save({ adapterIds }, 'Bound executor identities');
     while (true) {
       state = get();
       if (signal?.aborted || readAutonomyControl(directory))
@@ -660,6 +712,9 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
         roleId: spec.roleId,
         reviewerRoleId: spec.reviewerRoleId,
         actor: `${kind === 'worker' ? spec.roleId : spec.reviewerRoleId}:${kind === 'worker' ? worker.id : reviewer.id}`,
+        ...(state.mode === 'eve-local' && kind === 'worker'
+          ? {contractHash:state.contractHash, attempt:(state.attempts[task.id] || 0) + 1}
+          : {}),
       };
       let before = null;
       if (submitted) {
@@ -766,19 +821,7 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
               },
               'Worker failure or question; reconcile before retry',
             );
-          save(
-            {
-              goal: event('submit_result', task.id, operation.actor, {
-                outcome: 'succeeded',
-                summary: result.summary,
-                deliverables: artifacts.map((item) => item.path),
-                evidence: [receipt],
-              }),
-              phase: 'ready',
-              operation: { ...operation, status: 'result', result, receipt },
-            },
-            `Submitted ${task.id}; independent review pending`,
-          );
+          submit(operation, {result, artifacts, receipt});
         } else {
           ensure(
             typeof result.accepted === 'boolean' &&
