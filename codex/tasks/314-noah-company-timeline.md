@@ -25,3 +25,4 @@
 - 名前は[設計](../../docs/structure/04-eve-noa-amc-sky.md#agent-company)を参照。選択中のジャンルを一覧APIの抽出と続きの取得に使う。公開版は最新の一枚に版を表示する。自分の依頼と読み込んだEveの記録は同じ画面から本人が開く。
 - 独立検収で見つかった初期表示への復帰、スマホの1枚表示で目的外のカードを挟む問題、収益パックと空表示の重複を修正。Chromeで390px・1280pxの一覧にページの横はみ出しなし。ボタンの高さ48px。該当がないときは条件の解除とEveの案内を確認。
 - `npm run verify` の一括実行では、以前の操作を前提にしたテストと0件時の表示などで失敗。修正後の検査を分けて実行。分散計算のHTTP試験は再実行でもMacがバッテリー駆動のため参加を停止。電源条件を変えていない。
+- 実装は `3ab6d879ecd`。`npm run typecheck`、`npm run lint:product`、`npm run timeline:check`、`npm run map:check`、`npm run sky:check` が成功。修正後の一覧・検索・公開版・活動記録・モバイルの関連13ファイルを `node --experimental-strip-types --test` で再検査し、126件すべて成功。
