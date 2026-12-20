@@ -1,4 +1,4 @@
-# 315　複数工程の仕事を引き継ぎ、検査して受け取る
+# 316　複数工程の仕事を引き継ぎ、検査して受け取る
 
 2026-12-21　[設計](../../docs/structure/04-eve-noa-amc-sky.md#durable-execution) · [3枚の設計図](https://x.com/szw666888/status/2133561953167753709) · [GOのiOS向けMCP](https://techblog.goinc.jp/entry/2026/12/20/090000)
 

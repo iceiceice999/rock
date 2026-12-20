@@ -110,6 +110,24 @@
     {
       "date": "2026-12-21",
       "time": null,
+      "area": "device",
+      "title": "RockstarOSの自社ビルドをZwordで比較する",
+      "detail": "Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-21 本人指示。Zword"
+      },
+      "status": "code",
+      "evidence": "scripts/rockstar-zword.mjs",
+      "also": [
+        "eve",
+        "safety"
+      ],
+      "id": "2026-12-21-device-ce5695"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
       "area": "noah-connect",
       "title": "Noahの依頼を画面を閉じても続け、保存した成果を検査する",
       "detail": "仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。",

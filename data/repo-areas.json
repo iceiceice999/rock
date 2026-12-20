@@ -874,6 +874,8 @@
         "android/**",
         "os/**",
         "lib/rockstar-*",
+        "scripts/rockstar-zword.mjs",
+        "codex/tasks/*rockstaros-zword*",
         "lib/os-*",
         "lib/device.ts",
         "lib/android-*",

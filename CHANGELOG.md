@@ -1,4 +1,6 @@
 ## 2026-12-21
+- [Noahの工程再開・検収・本人受領と成果の再利用](codex/tasks/316-noah-durable-work.md)、Eveの並行処理、iOSの開発用MCPを追加（実装 fb0aded4e4c）。
+- [RockstarOSの自社ビルド比較](codex/tasks/315-rockstaros-zword.md)をMacに導入。Zwordの変更候補と未解析範囲をSpiderで検査しEveが再試験を案内。関連117件成功、全体検証は型検査で容量不足のため中断（main直接反映、4e1ad0bf66d）。
 - NoahのタイムラインでAgent会社とLLMを一緒に表示し、七つの目的で絞り込み。会社ごとの履歴は「活動記録」にまとめた（[作業票314](codex/tasks/314-noah-company-timeline.md)、main直接反映、3ab6d879ecd）。
 - Noahに[Agent会社のタイムライン](codex/tasks/314-noah-company-timeline.md)を追加。公開情報、自分の依頼、MacでEveが担当を編成した仕事の成果と試行回数を分けて表示する（main直接反映、a4634f62374）。
 
