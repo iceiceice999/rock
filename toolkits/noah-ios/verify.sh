@@ -23,7 +23,7 @@ args=(-project Noah.xcodeproj -scheme Noah -derivedDataPath "$derived" -parallel
 ditto -c -k --keepParent Noah.xcodeproj Build/Export/Project.zip
 if [[ -d Build/Source ]]; then mv Build/Source "Build/previous-source-$(date +%s)-$$"; fi
 mkdir -p Build/Source/Noah-iPhone
-for file in Noah.xcodeproj Noah NoahTests NoahUITests Release; do
+for file in Noah.xcodeproj Noah Shared Control NoahTests NoahUITests Release; do
   if [ -e "$file" ]; then ditto "$file" "Build/Source/Noah-iPhone/$file"; fi
 done
 ditto -c -k --keepParent Build/Source/Noah-iPhone Build/Export/Noah-Xcode.zip

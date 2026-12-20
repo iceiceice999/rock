@@ -12,6 +12,9 @@ enum SectionTab: Hashable { case discover, tools, eve, saved, more }
 
 @main
 struct NoahApp: App {
+    @UIApplicationDelegateAdaptor(ChargeDelegate.self) var chargeDelegate
+    @Environment(\.scenePhase) private var scene
+    @State private var compute = ComputeManager.shared
     @State private var shelf = Shelf()
     @State private var directory = Directory()
     @State private var tab = SectionTab.discover
@@ -37,6 +40,20 @@ struct NoahApp: App {
                     .tabItem { Label("メニュー",systemImage:"line.3.horizontal") }.tag(SectionTab.more)
             }
             .environment(shelf)
+            .environment(compute)
+            .onChange(of:scene, initial:true) { _, phase in compute.activity(phase == .active) }
+            .sheet(isPresented:$compute.presented, onDismiss:{ compute.pause() }) {
+                NavigationStack {
+                    ComputeView(compute:compute)
+                        .toolbar {
+                            ToolbarItem(placement:.cancellationAction) {
+                                Button("閉じる") { compute.presented = false }
+                            }
+                        }
+                }
+                .preferredColorScheme(.dark)
+                .tint(.sea)
+            }
             .preferredColorScheme(.dark)
             .tint(.sea)
             .alert("このiPhoneに保存できませんでした",isPresented:Binding(get:{ shelf.failure },set:{ shelf.failure = $0 })) {
