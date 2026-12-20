@@ -77,6 +77,23 @@
   "points": [
     {
       "date": "2026-12-21",
+      "time": "05:21",
+      "area": "money",
+      "title": "EveとNoahの日常利用を無料にする",
+      "detail": "料金は完成した製品の代金、eSIM利用料、Agent会社のM&A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "運営が料金を受け取るのは、完成した製品の代金"
+      },
+      "status": "docs",
+      "evidence": "docs/structure/05-business.md",
+      "also": [
+        "market"
+      ],
+      "id": "2026-12-21-money-77d4aa"
+    },
+    {
+      "date": "2026-12-21",
       "time": "03:31",
       "area": "noah-find",
       "title": "七つの目的から選ぶタイムライン",

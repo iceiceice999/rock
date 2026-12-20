@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-● 2026-12-21 03:31　**七つの目的から選ぶタイムライン**　— Agent会社とLLMを同じ一覧に並べる。七つの大罪に対応する欲求を目的の名前にして、同じ画面で活動記録も開ける。　〔コードあり: `components/noah-pin-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
+● 2026-12-21 03:31　**七つの目的から選ぶタイムライン**　— Agent会社とLLMを同じ一覧に並べる。七つの大罪に対応する欲求を目的の名前にして、同じ画面で活動記録も開ける。　〔コードあり: `components/noah-pin-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
-● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
+● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)<br>
 │<br>
 ● 2026-12-13 21:49　**動く表紙（動画・GIF）のカードを、ホームの一番上に全部集める**　— 日本語も英語も、登録の有無を問わない。2 組の中は今の並び。oneTap と home: false では絞らない。仕様書 251 の 1.3・1.4 を置き換え。　〔コードあり: `lib/noah-agent-directory-api.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L92)<br>
 │<br>

@@ -1,4 +1,5 @@
 ## 2026-12-21
+- [EveとNoahの料金方針](docs/structure/05-business.md#noah-fees)を記録。日常利用は無料とし、運営が受け取る料金は製品代、eSIM利用料、M&A成立時の16%に限定（設計のみ、main直接反映）。
 - [Eveの端末内実行](codex/tasks/316-eve-submission-recovery.md)で提出直後の中断から再実行せず検査に進めるようにし、同じ依頼の重複指定とNoahの件数を照合（main直接反映、2fa83d0fd10）。
 - [RockstarOSの自社ビルド比較](codex/tasks/315-rockstaros-zword.md)をMacに導入。Zwordの変更候補と未解析範囲をSpiderで検査しEveが再試験を案内。関連117件成功、全体検証は型検査で容量不足のため中断（main直接反映、4e1ad0bf66d）。
 - NoahのタイムラインでAgent会社とLLMを一緒に表示し、七つの目的で絞り込み。会社ごとの履歴は「活動記録」にまとめた（[作業票314](codex/tasks/314-noah-company-timeline.md)、main直接反映、3ab6d879ecd）。

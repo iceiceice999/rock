@@ -2,11 +2,13 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 27
+[年表の入口](README.md)　点 28
 
 ## 2026-12
 
-● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+◐ 2026-12-21 05:21　**EveとNoahの日常利用を無料にする**　— 料金は完成した製品の代金、eSIM利用料、Agent会社のM&amp;A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)　（主な分野: お金（決済・払い出し・定期便））<br>
+│<br>
+● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
 ● 2026-12-14 03:56　**売り買いは第 2 段階。NOAH\_MARKET\_PHASE と物差し**　— 第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。　〔コードあり: `lib/noah-market-phase.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L47)<br>
 │<br>

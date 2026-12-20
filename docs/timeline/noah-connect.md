@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L22)<br>
+◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L23)<br>
 │<br>
 ◐ 2026-12-14 03:52　**委任状の範囲の中は、初めての相手でも聞かずに進める**　— 1 回だけ同意。渡した時に知らせる。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。　〔設計書だけ: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L59)<br>
 │<br>

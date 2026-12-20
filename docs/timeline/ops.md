@@ -6,13 +6,13 @@
 
 ## 2026-12
 
-● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L20)<br>
+● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L21)<br>
 │<br>
-● 2026-12-18　**各ページとファイル群の担当を決めて AMC が統括する**　— Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。　〔コードあり: `scripts/amc-owners.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L23)<br>
+● 2026-12-18　**各ページとファイル群の担当を決めて AMC が統括する**　— Git のパスから主担当と独立検収者を引き、共用ファイルの変更は現担当に集約する。　〔コードあり: `scripts/amc-owners.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L24)<br>
 │<br>
-◐ 2026-12-18　**avokado に核融合エネルギー研究部門を設置**　— 宇宙の居住区の電源を長期目標に、材料研究担当と独立検証担当が公開文献の比較から始める。　〔設計書だけ: `docs/research/fusion-energy-material-review.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L18)<br>
+◐ 2026-12-18　**avokado に核融合エネルギー研究部門を設置**　— 宇宙の居住区の電源を長期目標に、材料研究担当と独立検証担当が公開文献の比較から始める。　〔設計書だけ: `docs/research/fusion-energy-material-review.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L19)<br>
 │<br>
-● 2026-12-18　**Eve が作業に適した LLM を選び、トークンの消費を抑える**　— AMC の巡回はクラウドとオフラインに対応し、Eve は作業・検収の品質とトークン数を比べる。　〔コードあり: `scripts/amc-eve-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L17)<br>
+● 2026-12-18　**Eve が作業に適した LLM を選び、トークンの消費を抑える**　— AMC の巡回はクラウドとオフラインに対応し、Eve は作業・検収の品質とトークン数を比べる。　〔コードあり: `scripts/amc-eve-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L18)<br>
 │<br>
 ● 2026-12-14 15:05　**Eye は自分の住所（/eye/…）の中だけ。普通の頁には出さない**　— 普通の住所には保存した物があっても Eye を出さず、前の印は消す。/eye/&lt;住所&gt; がその頁の Eye。Eye の中で進んだ先も /eye/… のまま、アカウント無しで全部変えられる。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L31)<br>
 │<br>

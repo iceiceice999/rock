@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-● 2026-12-18　**高齢の方にも渡せる端末内の計算体験**　— 買い物メモと募集の比較を各自の端末で実行。eSIM経由の参加、計算枠、受取を確認した収益を区別する。　〔コードあり: `toolkits/noah-compute-trial/tasks.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)<br>
+● 2026-12-18　**高齢の方にも渡せる端末内の計算体験**　— 買い物メモと募集の比較を各自の端末で実行。eSIM経由の参加、計算枠、受取を確認した収益を区別する。　〔コードあり: `toolkits/noah-compute-trial/tasks.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
 │<br>
 ◐ 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L52)<br>
 │<br>

@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)　（主な分野: mii・RockstarOS）<br>
+● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)　（主な分野: mii・RockstarOS）<br>
 │<br>
-● 2026-12-18　**大切な人の詐欺チェックと連絡**　— 本人が選んだ内容を端末で確認し、同意した組だけに危険の種類と時刻を知らせる。　〔コードあり: `lib/noah-scam-guard.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
+● 2026-12-18　**大切な人の詐欺チェックと連絡**　— 本人が選んだ内容を端末で確認し、同意した組だけに危険の種類と時刻を知らせる。　〔コードあり: `lib/noah-scam-guard.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
 │<br>
 ◐ 2026-12-14 03:56　**同じ日の 2 つの音声メモは、同じ物を 2 つ作らない形にまとめる**　— 03:52 のメモ（Dove と登録エージェント。PR #363）と、この設計書のメモを 1 つにまとめる。取りに行く Agent は Dove、選び方は見方、通知の好みは任せ方（門が読む本人の好み）。作業票は 297〜303。設計書 2 章の K6・K7（設計した人の判断。本人の確かめ待ち）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L56)　（主な分野: そのほか）<br>
 │<br>

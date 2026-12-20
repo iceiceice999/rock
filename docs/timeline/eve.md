@@ -6,27 +6,27 @@
 
 ## 2026-12
 
-● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)　（主な分野: mii・RockstarOS）<br>
+● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)　（主な分野: mii・RockstarOS）<br>
 │<br>
-● 2026-12-19 16:29　**目標から分担を設計し、制作工程ごとにモデルを選ぶ**　— 端末内の候補を調べ、設計・抽出・提案などの工程ごとにモデルと選択理由を計画に残す。　〔コードあり: `scripts/eve-team-design.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)<br>
+● 2026-12-19 16:29　**目標から分担を設計し、制作工程ごとにモデルを選ぶ**　— 端末内の候補を調べ、設計・抽出・提案などの工程ごとにモデルと選択理由を計画に残す。　〔コードあり: `scripts/eve-team-design.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
 │<br>
-● 2026-12-19 16:23　**Eve言語で子Agentを作って成果を渡す**　— 同じスキームから別の目標を持つ担当を作れるようにする。確認済みの仕事を保って、不足した担当だけに修正を求める。　〔コードあり: `lib/eve-team.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
+● 2026-12-19 16:23　**Eve言語で子Agentを作って成果を渡す**　— 同じスキームから別の目標を持つ担当を作れるようにする。確認済みの仕事を保って、不足した担当だけに修正を求める。　〔コードあり: `lib/eve-team.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
 │<br>
-● 2026-12-19 16:10　**Eve言語とAMCを接続する**　— AMCが表の全行を照合し、残りの試行枠で差し戻す。停止後は結果を照合して同じ依頼を再開する。　〔コードあり: `scripts/eve-amc.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L8)<br>
+● 2026-12-19 16:10　**Eve言語とAMCを接続する**　— AMCが表の全行を照合し、残りの試行枠で差し戻す。停止後は結果を照合して同じ依頼を再開する。　〔コードあり: `scripts/eve-amc.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
 │<br>
-● 2026-12-19 16:09　**日本語の指示から端末内でAgentを設計する**　— 本人が準備したモデルを設計時と実行時に選び、Eve言語の案を確認してから表を照合する。　〔コードあり: `scripts/eve-language-local.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+● 2026-12-19 16:09　**日本語の指示から端末内でAgentを設計する**　— 本人が準備したモデルを設計時と実行時に選び、Eve言語の案を確認してから表を照合する。　〔コードあり: `scripts/eve-language-local.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L10)<br>
 │<br>
-● 2026-12-19 15:54　**Agentエンジニアリングに特化したEve言語を作る**　— 必要な項目と担当を宣言し、根拠と異なる回答を除いて上限内で手順を組み直す。構造化した資料で試作する。　〔コードあり: `lib/eve-language.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L10)<br>
+● 2026-12-19 15:54　**Agentエンジニアリングに特化したEve言語を作る**　— 必要な項目と担当を宣言し、根拠と異なる回答を除いて上限内で手順を組み直す。構造化した資料で試作する。　〔コードあり: `lib/eve-language.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
 │<br>
-● 2026-12-19　**Eveの相談で決めた設計をMacで試す**　— 最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。　〔コードあり: `scripts/eve-conversation-trial.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L11)<br>
+● 2026-12-19　**Eveの相談で決めた設計をMacで試す**　— 最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。　〔コードあり: `scripts/eve-conversation-trial.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
 │<br>
-● 2026-12-18　**登録Agentとオフラインでの開発**　— 本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。　〔コードあり: `scripts/noah-registration-local.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)<br>
+● 2026-12-18　**登録Agentとオフラインでの開発**　— 本人が許可した項目で、この Mac だけで作者登録や外部向けの下書きを準備。開発Agentは状態だけを受け取る。　〔コードあり: `scripts/noah-registration-local.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L16)<br>
 │<br>
-● 2026-12-18　**操作ごとに推論先を選ぶ**　— Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。　〔コードあり: `lib/eve-operation-model.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L24)<br>
+● 2026-12-18　**操作ごとに推論先を選ぶ**　— Mac の制作担当が許可、工程、モデルの版と利用可否から推論先を選ぶ。　〔コードあり: `lib/eve-operation-model.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L25)<br>
 │<br>
-◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L22)　（主な分野: つなげる・動かす・クラウド）<br>
+◐ 2026-12-18　**Noah に統合した Sky の範囲を明記する**　— Eve・Noah の入口と、内部の接続・依頼・保存・検査を区別する。画面が一つでも許可は引き継がない。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L23)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
 ◐ 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔設計書だけ: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L58)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
