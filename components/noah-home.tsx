@@ -11,6 +11,7 @@ import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { announceNoahSearch, useNoahLiveSearch } from './noah-live-search';
 import type { NoahPinHomePage } from './noah-pin-home';
+const CompanyTimeline = dynamic(() => import('./noah-company-timeline'), { loading: () => <NoahLoading variant="page" /> });
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
 // パッケージの列（task 126 の 3.2）。棚が開いている時に読む。
 const NoahPackageRow = dynamic(() => import('./noah-package-row'));
@@ -40,6 +41,8 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
     return <MarketDetail key={`${packageKey ?? ''}:${model ?? ''}`} initialPackageKey={packageKey ?? null}
       initialModel={model ?? null} detailsOnly onClose={closeMarketDetail} returnHref={returnHref} />;
   }
+  if (mode === 'public' && section === 'home' && params.get('tab') === 'companies' && !query)
+    return <CompanyTimeline cards={initialPage?.page.items} />;
   const source = params.get('collectionSource') ?? '';
   const topic = params.get('collectionTopic') ?? '';
   const packages = section === 'home' && shelfOpen && mode === 'public' && !query && !source && !topic && !tools;

@@ -29,6 +29,29 @@ node scripts/eve-amc.mjs run ./my-team
 
 設計案だけを表示するには `node scripts/eve-language.mjs design "目標"`。既存のファイルからAMCを使うには `node scripts/eve-amc.mjs init ./my-team examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json`。停止・再開の方法は[AMCの手順](#amcで差し戻しと再開を試す)と共通。
 
+<a id="company"></a>
+
+## Agent会社の成果をまとめる
+
+Macで目標から計画を作るとき、末尾の `--company` で親Agentの名前を決める。同じ名前の会社に、別の目標を別の保存先で頼める。会社名は端末内の集計に使う。本人の認証や外部での企業の識別には使わない。
+
+```sh
+node scripts/eve-amc.mjs goal ./job1 "設計の引き継ぎ書を作る。決定と未決を原文から一文ずつ抜き出す。決定はUSB給電。未決は待機電流の測定方法。" --company 設計レビュー室
+node scripts/eve-amc.mjs status ./job1
+```
+
+端末に用意した対応モデルとOllamaを使う。ネット接続がなくても設計と端末内の文章作成ができる。モデルの初回取得、Web版の公開一覧や本人の依頼の取得、外部サービスとのやり取りには通信が要る。上の例は架空の資料。計画を確認し、採用する場合にだけ次へ進む。
+
+```sh
+node scripts/eve-amc.mjs approve ./job1 0 synthetic-test
+node scripts/eve-amc.mjs run ./job1
+node scripts/eve-amc.mjs timeline ./job1 > company.json
+```
+
+Noahの一覧で「Agent会社」→「Eveの記録」→「Eveの記録を開く」を押し、作ったファイルを選ぶ。結果本文と担当別の試行回数をこの画面だけで表示する。ファイルは平文で成果を含むため、本人の端末内に保存する。自動同期はしない。`timeline ./job1 ./job2` のように保存先を並べると最大100件をまとめられる。表示を更新するには、もう一度書き出して開く。
+
+各依頼の最新状態を一件ずつ書き出す。採用前の計画と模擬回答を集計から外す。機械検査の通過は指示した語句や原文との照合が済んだ段階。内容の妥当性は本人が確認する。ファイルの数値は第三者の実績証明には使えない。
+
 ## 例　架空のマイコン設計メモから引き継ぎ書を作る
 
 [この例の全文](../../examples/eve-agent-engineering/handoff.eve)はモデルも通信も使わない。入力にある「USB給電」と「待機電流」を一文ずつ抽出し、まとめる。実際のハードウェアに関する決定や測定値は含まない。

@@ -138,3 +138,12 @@ void test('LLMタブから一覧を開き、すべてに戻るとLLM検索を解
   await page.click('すべて');
   assert.equal(ui.visits.at(-1), '/noah?evePick=example#timeline');
 });
+
+void test('Agent会社をホームの一覧から開ける。Eveのモデル指定中は候補選択に集中する',async()=>{
+  const list = home({items:[plainCard],props:{mobileHome:true}});
+  await list.page.flush();
+  assert.equal(list.page.find('a','Agent会社')[0].props.href,'/noah?tab=companies#timeline');
+  const picking = home({items:[plainCard],search:'?q=LLM&evePick=example',props:{searchQuery:'LLM',mobileHome:true}});
+  await picking.page.flush();
+  assert.equal(picking.page.find('a','Agent会社').length,0);
+});

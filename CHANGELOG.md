@@ -1,3 +1,6 @@
+## 2026-12-21
+- Noahに[Agent会社のタイムライン](codex/tasks/314-noah-company-timeline.md)を追加。公開情報、自分の依頼、MacでEveが担当を編成した仕事の成果と試行回数を分けて表示する（main直接反映用）。
+
 ## 2026-12-19
 - [Eve言語](docs/services/eve-language.md)を追加。目標からAgentの分担を設計し、制作工程ごとにモデルを選ぶ。AMCが成果の引き渡し、差し戻し、再開を記録する（作業票313、main直接反映用）。
 - [Eveの現在の設計](docs/products/eve.md#現在の設計)をまとめ、相談で決めた設計をMacで試して本人用ZIPを作れるようにした（[作業票275](codex/tasks/275-eve-agent-builder.md#conversation-trial)、main 直接反映）。

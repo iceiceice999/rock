@@ -24,6 +24,9 @@ const catalog = readCycleJson(fileURLToPath(new URL('../data/amc/company-roles.j
 
 function contract(request) {
   const { source, data, replay, model } = request;
+  if (request.company !== undefined && (!isTeam(source) || typeof request.company !== 'string' ||
+    !request.company.trim() || request.company.length > 100 || /\p{Cc}/u.test(request.company)))
+    throw Error('Eve 2 の会社名は1〜100文字の1行で指定してください。');
   if (isTeam(source)) return teamContract(request);
   const p = compileEve(source);
   if (model !== undefined && replay !== undefined) throw Error('モデルと模擬回答は併用できません。');
@@ -154,6 +157,29 @@ export function status(directory) {
   return result;
 }
 
+// A private snapshot for Noah. Re-read each receipt and the final artifact before
+// exporting. Never include source material, prompts, owner, paths or engine config.
+export function companyReport(directories) {
+  const rows = new Map();
+  if (!directories.length || directories.length > 100) throw Error('対象は1〜100件です。');
+  for (const directory of directories) {
+    const { state, request, p } = openJob(directory);
+    if (p.schema !== 'eve-language/2') throw Error('会社の記録には Eve 2 の依頼を指定してください。');
+    const result = teamStatus(state, p, request);
+    const id = state.contractHash;
+    rows.set(id, {
+      id, company: request.company?.trim() || state.plan.id,
+      phase: state.phase, replay: request.replay !== undefined,
+      at: state.history.at(-1)?.at ?? state.goal.createdAt,
+      roles: result.agents.map(({role, attempts}) => ({role, attempts})),
+      ...(typeof result.output === 'string' ? {output:result.output} : {}),
+    });
+  }
+  const report = {schema:'eve-company/1', jobs:[...rows.values()]};
+  if (Buffer.byteLength(JSON.stringify(report)) > 4000000) throw Error('成果が大きいため依頼を分けてください。');
+  return report;
+}
+
 export async function runJobs(directories) {
   const results = [];
   let next = 0;
@@ -175,23 +201,30 @@ export async function runJobs(directories) {
 }
 
 const help = [
-  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL]',
-  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --replay ANSWERS.json]',
+  'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL] [--company NAME]',
+  'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
+  'node scripts/eve-amc.mjs timeline DIR [DIR ...]',
   'node scripts/eve-amc.mjs status DIR | stop DIR | resume DIR REVISION',
 ].join('\n');
 
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
   if (!directory) throw Error(help);
+  if (command === 'timeline') return console.log(JSON.stringify(companyReport([directory,...args])));
+  let identity = {};
+  if (['init','goal'].includes(command) && args.length >= 3 && args.at(-2) === '--company') {
+    identity = {company:args.at(-1).trim()};
+    args.splice(-2);
+  }
   if (command === 'goal') {
     if (args.length !== 1 && !(args.length === 3 && args[1] === '--model')) throw Error(help);
     const model = args[2] ?? 'auto';
     let designer;
     const source = await designTeam(args[0],model,{onEngine:e=>{designer=e;}});
-    await draft(directory,{source,model,designer});
+    await draft(directory,{source,model,designer,...identity});
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
@@ -202,7 +235,7 @@ async function main([command, directory, ...args]) {
     if (args[0] === '--model') request.model = args[1];
     else if (args[0] === '--replay') request.replay = json(args[1]);
     else if (team) request.model = 'auto';
-    await draft(directory, request);
+    await draft(directory, {...request,...identity});
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);
     if (results.some(r => ['error','handoff'].includes(r.phase))) process.exitCode = 1;

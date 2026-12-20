@@ -1,0 +1,19 @@
+# 314　Agent会社のタイムライン
+
+2026-12-21　[決定](../../docs/structure/04-eve-noa-amc-sky.md#agent-company) · [Macの使い方](../../docs/services/eve-language.md#company)
+
+## できること
+
+- Noahの一覧の「Agent会社」かシルバから `/noah?tab=companies#timeline` を開く。会社名で絞り込むと、新しい順の記録と表示範囲の件数を一緒に確認できる。
+- 公開情報は審査済みのAgentの公開版と、組み合わせの掲載情報。準備中も表示する。個人の依頼の本文・成果や、非公開の売上を含めない。どちらかの取得に失敗した場合、未取得の記録を0件と数えない。
+- 「自分の依頼」は本人の直近の依頼一覧と詳細を使う。接続の系列やAgentのIDでまとめ、同じ仕事の重複と収益帳票を除く。画像未受取・失敗・停止・上限・成否不明を残す。外部応答の受信を検収に数えない。
+- 「Eveの記録」は本人がMacで書き出す。Eveが目標から担当を作り、AMCの承認済み計画・検査記録と成果を照合して出力する。名前を指定すると複数の依頼を一社にまとめられる。同一の依頼を繰り返し指定しても一件。担当ごとの試行回数を開ける。計画段階と模擬回答を実績から除く。
+
+## 検証と残件
+
+- `node --experimental-strip-types --test tests/eve-language*.test.mjs tests/noah-company-timeline.test.mjs tests/noah-mascot-walk.test.mjs tests/noah-home-front-ui.test.mjs tests/noah-home-unification.test.mjs` は50件成功。公開情報・本人の依頼・ローカル記録の切替、未取得、401、模擬回答、改変済み成果、担当と親の件数を含む。型検査とlintに合格。
+- Macの架空資料でNodeのfetch先をOllamaのループバックのみに限定。Qwen 2.5 1.5Bで設計と実行、Qwen 3 4Bで同じ計画の実行を確認。端末のWi-Fi設定は変更していない。原文の引用と指定語の照合に通っても試験案の具体性・適切さは自動で保証できない。実機の測定や本人の受入は未実施。
+- Webの一覧は通信を使う。端末の報告は手動の読込で、第三者による実績の証明や会社の本人確認はしない。既存の公開Agentを外部で自動運転する機能、全社の検収率の公開、予測の的中率検証、取引、Sitesへの本番反映は含まない。
+- Chromeのローカル表示で320・390・1280 pxを確認。タイムライン内に横のはみ出しや44 px未満の操作はなし。シルバからの遷移、本人の依頼が空の時の表示、架空の2社から1社への絞り込み、担当の展開を確認。テスト用DBと既存の掲載情報を使用。
+- 独立検収で指摘された収益記録の除外、取得失敗時の集計非表示、401時の消去、集計期間からの模擬・未承認の除外を反映。月間の全件を示す集計ではない。
+- `npm run verify` の全体テストは8,229件成功、6件スキップ、1件失敗。作業場所に不足していたMiniサイトの依存をlockfileから復元し、`node --test tests/undici-dependency-security.test.mjs` の4件が成功。続きの検査で不足していたCoconala用の依存もlockfileから復元した。テストは削除せず区切って再実行。Webビルド、アセット637件の参照、仕事APIの1,918項目を確認。`npm run design:check`、`npm run map:check`、`npm run timeline:check` が成功。年表は既存の5件の未登録を通知。

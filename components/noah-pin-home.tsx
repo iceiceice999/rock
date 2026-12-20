@@ -361,6 +361,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
         <Link className={styles.painEntry} href="/noah/pain">{t('困りごとから選ぶ')}</Link>
         <button type="button" aria-pressed={!source && !topic && !llmTab} onClick={()=>chooseSource('')}>{t('すべて')}</button>
         <button type="button" aria-pressed={llmTab} popoverTarget={selecting ? 'noah-llm-choices' : undefined} onClick={openLlmTab}>LLM{selecting && <ChevronDown size={14} aria-hidden="true" />}</button>
+        {mobileHome && !selecting && <Link className={styles.painEntry} href="/noah?tab=companies#timeline">{t('Agent会社')}</Link>}
         {[['noah','接続できる'],['discovered','新しく見つかった']].map(([value,label])=><button key={value} type="button" aria-pressed={source===value && !topic} onClick={()=>chooseSource(value)}>{t(label)}</button>)}
         {Object.entries(NOAH_PIN_TOPIC_LABELS).map(([id,label])=><button key={id} type="button" aria-pressed={topic===id} onClick={()=>chooseTopic(id)}>{t(label)}</button>)}
       </div>

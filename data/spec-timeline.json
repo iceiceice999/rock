@@ -76,6 +76,24 @@
   ],
   "points": [
     {
+      "date": "2026-12-21",
+      "time": "03:03",
+      "area": "noah-find",
+      "title": "一つのAgentを一社として成果と稼働をタイムラインで見る",
+      "detail": "目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Agent会社のタイムライン"
+      },
+      "status": "code",
+      "evidence": "components/noah-company-timeline.tsx",
+      "also": [
+        "eve",
+        "market"
+      ],
+      "id": "2026-12-21-noah-find-739452"
+    },
+    {
       "date": "2026-12-19",
       "time": "16:29",
       "area": "eve",
