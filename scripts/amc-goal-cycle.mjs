@@ -548,6 +548,42 @@ async function invoke({
   }
 }
 
+// A crash can leave a fully written local submission one rename ahead of
+// state.json. Only recover the submission, never a verdict or permission.
+function savedEveSubmission(state, directory, op, count, index) {
+  if (state.mode !== 'eve-local' || state.phase !== 'executing' ||
+      op?.status !== 'intent' || op.kind !== 'worker' || !state.adapterIds || typeof op.id !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(op.id) ||
+      op.contractHash !== state.contractHash || op.attempt !== state.attempts[op.taskId] ||
+      !op.attempt || realpathSync(directory) !== state.repo) return null;
+  // Each previous attempt was reviewed. The interrupted batch reserved only
+  // its worker calls. A partial receipt set is never published as submitted.
+  if (state.totalAttempts !== Object.values(state.attempts).reduce((n, v) => n + v, 0) ||
+      state.invocations !== 2 * state.totalAttempts - count) return null;
+  const team = state.goal.maxParallel === 2;
+  if (team && (op.reserved !== state.totalAttempts - count + index + 1 ||
+      !Number.isFinite(Date.parse(op.startedAt)))) return null;
+  const spec = state.plan.tasks.find(t => t.id === op.taskId);
+  const task = state.goal.tasks.find(t => t.id === op.taskId);
+  if (spec?.execution !== 'local' || task?.status !== 'running' ||
+      op.roleId !== spec.roleId || op.reviewerRoleId !== spec.reviewerRoleId ||
+      task.startedBy !== op.actor || op.actor !== spec.roleId + ':' + state.adapterIds.worker)
+    return null;
+  const receipt = 'operations/' + op.id + '.json';
+  try {
+    const file = join(state.repo, receipt);
+    if (realpathSync(file) !== file) return null;
+    const {operation, result, artifacts, at} = readCycleJson(file);
+    if (team && !Number.isFinite(Date.parse(at))) return null;
+    if (stable(operation) !== stable(op) || result?.status !== 'completed' ||
+        typeof result.summary !== 'string' || !result.summary.trim() ||
+        stable(artifacts) !== stable(artifactManifest(state.repo, spec))) return null;
+    return {result, artifacts, receipt};
+  } catch {
+    return null;
+  }
+}
+
 export async function runGoalCycle({ directory, worker, reviewer, signal }) {
   ensure(
     worker?.id &&
@@ -579,14 +615,6 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       'Executor identity changed',
     );
     const handoff = (reason) => save({ phase: 'handoff', reason }, reason);
-    if (state.operation?.status === 'intent' || state.concurrentIntent)
-      return handoff(
-        'Unfinished operation has unknown effects; automatic replay disabled',
-      );
-    if (!state.adapterIds) {
-      save({ adapterIds }, 'Bound executor identities');
-      state = get();
-    }
     const team = state.mode === 'eve-local' && state.goal.maxParallel === 2;
     const event = (type, taskId, actor, extra = {}, goal = get().goal) =>
       applyGoalEvent(goal, {
@@ -597,6 +625,31 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
         expectedRevision: goal.revision,
         ...extra,
       });
+    if (state.operation?.status === 'intent' || state.concurrentIntent) {
+      const ops = state.concurrentIntent ? [state.operation, state.concurrentIntent] : [state.operation];
+      if ((ops.length > 1 && !team) || new Set(ops.map(op => op?.taskId)).size !== ops.length ||
+          state.goal.tasks.filter(t => t.status === 'running').length !== ops.length)
+        return handoff('Unfinished operation has unknown effects; automatic replay disabled');
+      try {
+        let goal = state.goal;
+        let primary;
+        for (const [i, op] of ops.entries()) {
+          const saved = savedEveSubmission(state, directory, op, ops.length, i);
+          if (!saved) return handoff('Unfinished operation has unknown effects; automatic replay disabled');
+          const { result, artifacts, receipt } = saved;
+          goal = event('submit_result', op.taskId, op.actor, {
+            outcome: 'succeeded', summary: result.summary,
+            deliverables: artifacts.map(a => a.path), evidence: [receipt],
+          }, goal);
+          primary ??= { ...op, status: 'result', result, receipt };
+        }
+        save({ goal, phase: 'ready', operation: primary, ...(team ? { concurrentIntent: null } : {}) },
+          'Recovered ' + ops.map(op => op.taskId).join(', ') + '; independent review pending');
+      } catch {
+        return handoff('Local submission could not be restored; manual reconciliation required');
+      }
+    }
+    if (!state.adapterIds) save({ adapterIds }, 'Bound executor identities');
     while (true) {
       state = get();
       if (signal?.aborted || readAutonomyControl(directory))
@@ -693,7 +746,10 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
         if (!submitted) {
           goal = event('start_task', item.id, operation.actor, {}, goal);
           attempts[item.id] = (attempts[item.id] || 0) + 1;
-          if (team) Object.assign(operation, { attempt: attempts[item.id],
+          if (state.mode === 'eve-local') Object.assign(operation, {
+            contractHash: state.contractHash, attempt: attempts[item.id],
+          });
+          if (team) Object.assign(operation, {
             reserved: state.totalAttempts + i + 1, startedAt: new Date().toISOString() });
         }
         return { item, spec, roleId, operation };

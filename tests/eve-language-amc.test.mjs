@@ -5,9 +5,10 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { draft, status, runJobs, eveAdapters } from '../scripts/eve-amc.mjs';
+import { companyReport, draft, status, runJobs, eveAdapters } from '../scripts/eve-amc.mjs';
+import { eveCompanies, companyStats } from '../lib/noah-company-timeline.ts';
 import { designAgent, selectedModel, localProposer } from '../scripts/eve-language-local.mjs';
-import { approveGoalCycle, readGoalCycle, stopGoalCycle, resumeGoalCycle, runGoalCycle } from '../scripts/amc-goal-cycle.mjs';
+import { approveGoalCycle, readGoalCycle, recoverGoalCycleLock, stopGoalCycle, resumeGoalCycle, runGoalCycle } from '../scripts/amc-goal-cycle.mjs';
 import { compileEve } from '../lib/eve-language.ts';
 import { NOAH_UNFILTERED_CONSENT } from '../lib/noah-model-catalog.mjs';
 
@@ -25,6 +26,92 @@ const base = t => {
   return dir;
 };
 const approve = directory => approveGoalCycle({ directory, owner:'synthetic-test', expectedRevision:0 });
+
+// Terminate a separate process after the receipt is durable but before the
+// corresponding state rename. This also leaves a real stale supervisor lock.
+async function interrupted(t, kind = 'worker', request = meeting) {
+  const directory = join(fs.realpathSync(base(t)),'interrupted');
+  await draft(directory,request);
+  await approve(directory);
+  const child = spawnSync(process.execPath,['--input-type=module','-e',`
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { join } from 'node:path';
+    import { runJobs } from './scripts/eve-amc.mjs';
+    const [directory,kind] = process.argv.slice(1);
+    const rename = fs.renameSync;
+    fs.renameSync = (src,dst) => {
+      if (dst === join(directory,'state.json')) {
+        const op = JSON.parse(fs.readFileSync(dst)).operation;
+        if (op?.status === 'intent' && op.kind === kind &&
+            fs.existsSync(join(directory,'operations',op.id+'.json'))) process.exit(73);
+      }
+      rename(src,dst);
+    };
+    syncBuiltinESMExports();
+    await runJobs([directory]);
+  `,directory,kind],{cwd:root,encoding:'utf8',timeout:15000});
+  assert.equal(child.status,73,child.stderr);
+  const state = recoverGoalCycleLock(directory);
+  assert.equal(state.operation.status,'intent');
+  return {directory,receipt:join(directory,'operations',state.operation.id+'.json')};
+}
+
+void test('a saved Eve submission goes to review once, retaining stop, attempt and Noah company identity',async t=>{
+  const {directory} = await interrupted(t,'worker',{source:read('handoff.eve'),model:'auto',company:'検証室'});
+  stopGoalCycle(directory);
+  const [paused] = await runJobs([directory]);
+  assert.equal(paused.phase,'paused');
+  assert.equal(paused.tasks[0].status,'submitted');
+  // handoff.eve has two independent workers. Both reservations and submissions survive.
+  assert.equal(paused.tasks[1].status,'submitted');
+  assert.equal(paused.invocations,'2/6');
+  await resumeGoalCycle({directory,expectedRevision:paused.revision});
+  const alias = directory+'/.';
+  const [done,duplicate] = await runJobs([directory,alias]);
+  assert.equal(done.phase,'awaiting_owner_acceptance');
+  assert.deepEqual(duplicate,{...done,directory:alias});
+  assert.deepEqual(done.agents.map(a=>a.attempts),[1,1,1]);
+  assert.equal(done.invocations,'6/6');
+  const rows = eveCompanies(JSON.stringify(companyReport([directory,alias])));
+  assert.deepEqual(Object.fromEntries(companyStats(rows,'eve')),{'依頼':1,'検査済み':1,'本人受入':0,'未検査・保留':0});
+  assert.match(rows[0].text,/USB給電/);
+});
+
+void test('recovered table still faces normal rejection and budgeted rework',async t=>{
+  const {directory} = await interrupted(t);
+  const [result] = await runJobs([directory]);
+  assert.equal(result.phase,'awaiting_owner_acceptance');
+  assert.equal(result.spent,4);
+  assert.equal(result.invocations,'4/4');
+  assert.deepEqual(result.output,data);
+});
+
+void test('ambiguous, altered or reviewing operations never run again or count as accepted',async t=>{
+  for (const fault of ['missing','malformed','wrong operation','changed output','reviewer',
+    'invocations','totalAttempts','oversized']) {
+    const {directory,receipt} = await interrupted(t,fault==='reviewer'?'reviewer':'worker');
+    if (fault==='missing') fs.unlinkSync(receipt);
+    if (fault==='malformed') writeFileSync(receipt,'{');
+    if (fault==='wrong operation') writeFileSync(receipt,JSON.stringify({...json(receipt),operation:{}}));
+    if (fault==='changed output') writeFileSync(join(directory,'result.json'),'{}');
+    if (fault==='invocations' || fault==='totalAttempts') {
+      const file = join(directory,'state.json');
+      writeFileSync(file,JSON.stringify({...json(file),[fault]:0}));
+    }
+    if (fault==='oversized') {
+      const record = json(receipt);
+      record.result.summary = 'a'.repeat(1_500_000);
+      writeFileSync(receipt,JSON.stringify(record));
+    }
+    const before = readGoalCycle(directory);
+    const [result] = await runJobs([directory]);
+    assert.equal(result.phase,'handoff',fault);
+    assert.equal(result.output,undefined);
+    assert.equal(readGoalCycle(directory).invocations,before.invocations);
+    assert.equal((await runJobs([directory]))[0].revision,result.revision);
+  }
+});
 
 void test('a local design is a compiled draft; it cannot choose an operation or insert syntax', async () => {
   const id = 'qwen2.5:1.5b';

@@ -1,4 +1,4 @@
-# 316　複数工程の仕事を引き継ぎ、検査して受け取る
+# 317　複数工程の仕事を引き継ぎ、検査して受け取る
 
 2026-12-21　[設計](../../docs/structure/04-eve-noa-amc-sky.md#durable-execution) · [3枚の設計図](https://x.com/szw666888/status/2133561953167753709) · [GOのiOS向けMCP](https://techblog.goinc.jp/entry/2026/12/20/090000)
 
@@ -31,3 +31,6 @@
 - Macでの `npm run verify` は一括では未完走。依存の参照先を分け、型検査は成功。共有計算の既存テストは電池駆動を検出して参加を停止。空き容量が減ったためリントを中断し、メモリ使用量を制限して単独再実行した。
 - 統合元の[Linuxの検査](https://github.com/iceiceice999/rock/actions/runs/50669058739)が指摘した `tests/spider-zword.test.mjs` の10か所のテスト登録を、ほかの試験と同じ `void test(...)` に統一した。試験本体と判定は保持し、該当ファイルの21件が成功。
 - 同じmain更新で追加された `spider-guard/zword-review.mjs` がSky MCPのZIPで欠けていたため、`npm run mcp:package` で同期した。既存89ファイルの中身に変更が無いことと `npm run mcp:package:check` の成功を確認した。
+
+- `5bf11ef01bf` の[提出直後の復旧](316-eve-submission-recovery.md)を統合。2人分の枠を先に取り、全員の記録と成果を照合してから同時に検査待ちへ進める。別プロセスを1件目と2件目の記録直後にそれぞれ終了させ、片方だけなら保留、両方そろえば再実行なしで検査へ進むことを確認。担当2人を同時に起動する例では試行枠を2件と数え、両方の提出状態と最後の合計6呼出しを検査した。
+- 統合後、前述の229件の試験ファイルと `tests/spider-zword.test.mjs` をまとめて再実行し、新しい試験を含む254件が成功。別途、手元で `verify` 後半のパッケージ検査からWebビルド、全637参照の確認、仕事・CSVのAPI試験、`noah:harvest:check` まで分割して成功。

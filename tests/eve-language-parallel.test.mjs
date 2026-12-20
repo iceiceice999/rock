@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -6,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runTeam } from '../lib/eve-team.ts';
 import { draft, eveAdapters, runJobs, status } from '../scripts/eve-amc.mjs';
-import { approveGoalCycle, readGoalCycle, resumeGoalCycle, runGoalCycle, stopGoalCycle } from '../scripts/amc-goal-cycle.mjs';
+import { approveGoalCycle, readGoalCycle, recoverGoalCycleLock, resumeGoalCycle, runGoalCycle, stopGoalCycle } from '../scripts/amc-goal-cycle.mjs';
 
 const read = name => readFileSync(new URL('../examples/eve-agent-engineering/' + name, import.meta.url),'utf8');
 const source = read('team.eve');
@@ -122,4 +123,54 @@ void test('an interrupted pair retains both intents for reconciliation and canno
   await runGoalCycle({directory,...adapters});
   assert.equal(calls,2);
   await assert.rejects(resumeGoalCycle({directory,expectedRevision:interrupted.revision}));
+});
+
+void test('recover the pair only if both durable submissions survive a real supervisor exit', async t => {
+  for (const count of [1, 2]) {
+    const directory = fs.realpathSync(await ready(t));
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import fs from 'node:fs';
+      import { join } from 'node:path';
+      import { syncBuiltinESMExports } from 'node:module';
+      import { runJobs } from './scripts/eve-amc.mjs';
+      const [directory, count] = process.argv.slice(1);
+      const open = fs.openSync, close = fs.closeSync;
+      let written = 0, operations;
+      fs.openSync = (path, ...args) => {
+        const fd = open(path, ...args);
+        if (path === join(directory,'operations')) operations = fd;
+        return fd;
+      };
+      fs.closeSync = fd => {
+        close(fd);
+        if (fd !== operations) return;
+        operations = undefined;
+        if (++written === Number(count)) process.exit(73);
+      };
+      syncBuiltinESMExports();
+      await runJobs([directory]);
+    `, directory, String(count)], {timeout:15000,encoding:'utf8'});
+    assert.equal(child.status,73,child.stderr);
+    const before = recoverGoalCycleLock(directory);
+    assert.equal(before.totalAttempts,2);
+    assert.equal(before.invocations,2);
+    stopGoalCycle(directory);
+    const [paused] = await runJobs([directory]);
+    assert.equal(paused.phase,count === 2 ? 'paused' : 'handoff');
+    const saved = readGoalCycle(directory);
+    assert.equal(saved.invocations,2);
+    assert.equal(saved.goal.tasks.filter(item => item.status === 'submitted').length,count === 2 ? 2 : 0);
+    if (count === 1) {
+      assert.equal((await runJobs([directory]))[0].phase,'handoff');
+      assert.equal(readGoalCycle(directory).invocations,2);
+      continue;
+    }
+    await resumeGoalCycle({directory,expectedRevision:saved.revision});
+    const [done] = await runJobs([directory]);
+    assert.equal(done.phase,'awaiting_owner_acceptance');
+    assert.equal(done.spent,5);
+    assert.equal(readGoalCycle(directory).invocations,10);
+    assert.deepEqual(done.trace.slice(0,2).map(row => row.startedAt),
+      [before.operation.startedAt,before.concurrentIntent.startedAt]);
+  }
 });
