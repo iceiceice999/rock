@@ -37,8 +37,10 @@ for id in "$phone" "$large"; do
   extra=(-test-timeouts-enabled YES -default-test-execution-time-allowance 240)
   if [[ "$id" == "$large" ]]; then extra+=(-only-testing:NoahUITests); fi
   rc=0
-  xcrun simctl bootstatus "$id" -b
-  xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$id" -testLanguage ja -testRegion JP -resultBundlePath "$results" "${extra[@]}" test-without-building 2>&1 | tee "Build/$id.log" || rc=$?
+  # Let xcodebuild start the selected simulator, as it does in Xcode. An
+  # independent bootstatus -b can hang on first-boot data migration in CI.
+  echo "Running tests on $id"
+  xcodebuild "${args[@]}" -destination-timeout 180 -configuration Debug -destination "platform=iOS Simulator,id=$id" -testLanguage ja -testRegion JP -resultBundlePath "$results" "${extra[@]}" test-without-building 2>&1 | tee "Build/$id.log" || rc=$?
   if [[ -d "$results" ]]; then
     xcrun xcresulttool get test-results summary --path "$results" >"Build/Export/summary-$id.json" || true
     xcrun xcresulttool get test-results tests --path "$results" >"Build/Export/tests-$id.json" || true
