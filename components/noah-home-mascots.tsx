@@ -129,7 +129,7 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
       </header>
       {open && <>
       <div className={pinStyles.firstJobLinks}>
-        <Link href="/noah?tab=companies#timeline" onClick={()=>dialog.current?.close()}>{t('Agent会社のタイムライン')}</Link>
+        <Link href="/noah?tab=activity#noah-activity" onClick={()=>dialog.current?.close()}>{t('活動記録')}</Link>
       </div>
       {loading && <output>{t('読み込んでいます…')}</output>}
       {error && <output>{t(error)}</output>}

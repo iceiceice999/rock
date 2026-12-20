@@ -4,7 +4,7 @@
   --accent: var(--noah-theme-link,#994511);
   width: min(100%,760px);
   margin-inline: auto;
-  padding: 8px 12px 100px;
+  padding: 8px 12px 24px;
   box-sizing: border-box;
   color: var(--noah-theme-text,#202024);
   scroll-margin-top: 90px;
@@ -18,9 +18,9 @@
 .page button { background:none; border:none; font:inherit; }
 .page :is(a,button,select,summary,.action):focus-visible,.action:focus-within { outline:2px solid currentColor; outline-offset:2px; }
 .page a:hover,.meta button:hover { text-decoration:underline; }
-.page .back,.body a,.page summary { font-size:14px; font-weight:550; }
+.body a,.page summary { font-size:14px; font-weight:550; }
 .heading,.filter,.meta,.import { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.heading h1 { margin:4px 0 14px; font-size:clamp(20px,4.9vw,28px); line-height:1.35; letter-spacing:-.035em; }
+.heading h2 { margin:4px 0 14px; font-size:clamp(20px,4.9vw,28px); line-height:1.35; letter-spacing:-.035em; }
 .heading button { min-width:44px; border-radius:50%; }
 .note,.filter small,.meta time,.stats dt,.import details { color:var(--quiet); font-size:13px; }
 .note { margin:0 0 20px; }

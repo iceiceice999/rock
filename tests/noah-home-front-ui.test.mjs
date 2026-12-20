@@ -103,6 +103,9 @@ void test('スマホの 1 枚ずつの並び: 小さな Agent は小さな Agent
   const old = home({ items: [plainCard, { ...plainCard, id: 'family-plain-2', name: 'Plain Agent 2' }], matchMedia });
   await old.page.flush();
   assert.ok(old.page.nodes().some(node => node.props?.['data-noah-helper-page'] !== undefined));
+  const filtered = home({items:[],matchMedia,search:'?collectionTopic=lust'});
+  await filtered.page.flush();
+  assert.ok(!filtered.page.nodes().some(node => node.props?.['data-noah-helper-page'] !== undefined));
 });
 
 void test('スマホの格子の数え方は、「使い方」のカードを数えない。「使い方」は 2 列分。小さな Agent の絵はそろえる', () => {
@@ -139,11 +142,52 @@ void test('LLMタブから一覧を開き、すべてに戻るとLLM検索を解
   assert.equal(ui.visits.at(-1), '/noah?evePick=example#timeline');
 });
 
-void test('Agent会社をホームの一覧から開ける。Eveのモデル指定中は候補選択に集中する',async()=>{
-  const list = home({items:[plainCard],props:{mobileHome:true}});
+void test('一覧は七つの目的で絞り込み、活動記録を同じ画面で開く。LLMの選択はEveからだけ',async()=>{
+  const list = home({items:[plainCard],props:{mobileHome:true,activity:'本人の活動'}});
   await list.page.flush();
-  assert.equal(list.page.find('a','Agent会社')[0].props.href,'/noah?tab=companies#timeline');
+  assert.equal(list.page.find('a','Agent会社').length,0);
+  assert.equal(list.page.find('button','LLM').length,0);
+  assert.doesNotMatch(list.page.text(), /本人の活動/);
+  await list.page.click('活動記録');
+  assert.match(list.page.text(), /本人の活動/);
+  await list.page.click('活動記録');
+  const labels = ['認められたい','稼ぎたい','憧れに近づきたい','モヤモヤを晴らしたい','恋をしたい','おいしく食べたい','手間を減らしたい'];
+  for (const label of labels) assert.equal(list.page.find('button',label).length,1,label);
+  await list.page.click('おいしく食べたい');
+  assert.equal(discover(list.ui).at(-1).get('topic'),'gluttony');
+  assert.equal(list.page.find('button','おいしく食べたい')[0].props['aria-pressed'],true);
+  await list.page.click('すべて');
+  assert.equal(discover(list.ui).at(-1).has('topic'),false);
+  const legacy = home({items:[plainCard],search:'?tab=companies',props:{mobileHome:true,activity:'本人の活動'}});
+  await legacy.page.flush();
+  assert.match(legacy.page.text(), /本人の活動/);
+  assert.equal(legacy.page.find('button','すべて').length,1);
   const picking = home({items:[plainCard],search:'?q=LLM&evePick=example',props:{searchQuery:'LLM',mobileHome:true}});
   await picking.page.flush();
   assert.equal(picking.page.find('a','Agent会社').length,0);
+});
+
+void test('初期ページを使ったホームでジャンルからすべてに戻ると一覧を再取得する', async () => {
+  const initialPage = {key:'q=&source=&order=hot&cursor=0&lang=ja&firstJobs=1&homeVideos=1',
+    page:{items:[plainCard],total:1,nextCursor:null,ownerScope:null}};
+  const {page,ui} = home({items:[plainCard],props:{mobileHome:true,initialPage,packages:'特集パッケージ'}});
+  await page.flush();
+  assert.equal(discover(ui).length,0);
+  await page.click('稼ぎたい');
+  assert.equal(discover(ui).at(-1).get('topic'),'greed');
+  assert.doesNotMatch(page.text(), /特集パッケージ/);
+  await page.click('すべて');
+  assert.equal(discover(ui).at(-1).toString(),initialPage.key);
+  assert.match(page.text(), /Plain Agent/);
+});
+
+void test('目的に合うカードがない時はその目的と戻り方を示し、収益パックがある時は空表示を出さない', async () => {
+  const {page,ui} = home({items:[],props:{mobileHome:true}});
+  await page.flush();
+  await page.click('恋をしたい');
+  assert.match(page.text(),/「恋をしたい」に合う/);
+  await page.click('検索条件をクリア');
+  assert.equal(discover(ui).at(-1).has('topic'),false);
+  await page.click('稼ぎたい');
+  assert.doesNotMatch(page.text(),/まだありません/);
 });

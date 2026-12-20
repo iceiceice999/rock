@@ -9,7 +9,7 @@ import { ownerScopeFor } from './owner-intent.ts';
 import type { PinsApiDependencies } from './noah-pins-api.ts';
 import { noahFirstJobs } from './noah-first-jobs.ts';
 import { noahAllowed } from './noah-flags.ts';
-import { NOAH_PIN_TOPIC_LABELS } from './noah-pins.ts';
+import { NOAH_DESIRE_LABELS, NOAH_PIN_TOPIC_LABELS, noahDesireGenre } from './noah-pins.ts';
 import { NOAH_LOCALES } from './noah-i18n.ts';
 import { NOAH_INSTANT_IDS } from './noah-wish-instant.ts';
 import { noahWishCastDirectory } from './noah-wish-cast-directory.ts';
@@ -40,7 +40,8 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       }
       const source=params.get('source')??'', q=params.get('q')??'', cursor=params.get('cursor')??'0';
       const order=params.get('order')??'hot', topic=params.get('topic')??'', lang=params.get('lang')??'';
-      if(topic && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
+      const genre = Object.hasOwn(NOAH_DESIRE_LABELS, topic);
+      if(topic && !genre && !Object.hasOwn(NOAH_PIN_TOPIC_LABELS,topic)) return json({error:'カテゴリを確認してください。'},400);
       // 言葉（仕様書 251 の 1.1）。無い時は「言葉の指定なし」で、今と同じ動き。
       if(params.has('lang') && !(NOAH_LOCALES as readonly string[]).includes(lang)) return json({error:'言葉を確認してください。'},400);
       if (!['','noah','discovered',...NOAH_COLLECTION_SOURCES].includes(source) || q.length>200 || !/^(0|[1-9]\d{0,5})(?:\.[a-f0-9]{64})?$/.test(cursor) || (order!=='hot' && order!=='new')) return json({error:'一覧の条件を確認してください。'},400);
@@ -55,7 +56,8 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         .filter(e=>!e.families.some(id=>hidden.has(id)) && (reviewer || !isAkiraDemo(e)));
       // 小さな Agent 12 個は、日本語の時だけ一覧の前に足す（仕様書 251 の 1.2。/noah?helper= の画面は日本語の時だけ開くため）。
       const visible=ja ? [...noahWishCastDirectory(), ...listed] : listed;
-      const matching=topic?visible.filter(entry=>entry.card.topic===topic):visible;
+      const matching = topic ? visible.filter(({ card }) =>
+        (genre ? noahDesireGenre(card) : card.topic) === topic) : visible;
       const store=createNoahBoardsStore({...deps,decoratePins:undefined});
       const searching = q.trim().length > 0;
       const selectedSearch = searchNoahDirectory(matching,source,q,order);

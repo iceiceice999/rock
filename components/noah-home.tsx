@@ -41,8 +41,6 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
     return <MarketDetail key={`${packageKey ?? ''}:${model ?? ''}`} initialPackageKey={packageKey ?? null}
       initialModel={model ?? null} detailsOnly onClose={closeMarketDetail} returnHref={returnHref} />;
   }
-  if (mode === 'public' && section === 'home' && params.get('tab') === 'companies' && !query)
-    return <CompanyTimeline cards={initialPage?.page.items} />;
   const source = params.get('collectionSource') ?? '';
   const topic = params.get('collectionTopic') ?? '';
   const packages = section === 'home' && shelfOpen && mode === 'public' && !query && !source && !topic && !tools;
@@ -66,7 +64,8 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
   return <>
     {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
         旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
-    <NoahPinHome key={`${section}:${view ?? ''}:${source}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
+    <NoahPinHome key={`${section}:${view ?? ''}:${source}:${params.get('tab') ?? ''}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
+      activity={mode === 'public' && section === 'home' && !query && !tools ? <CompanyTimeline cards={initialPage?.page.items} /> : undefined}
       mascotEra={mascots ? eraParam : undefined}
       packages={packages ? <NoahPackageRow/> : undefined}
       packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>

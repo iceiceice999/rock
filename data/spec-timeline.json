@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-21",
+      "time": "03:31",
+      "area": "noah-find",
+      "title": "七つの目的から選ぶタイムライン",
+      "detail": "Agent会社とLLMを同じ一覧に並べる。七つの大罪に対応する欲求を目的の名前にして、同じ画面で活動記録も開ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "七つの大罪に対応する欲求をかなえる目的でジャンルを選ぶ"
+      },
+      "status": "code",
+      "evidence": "components/noah-pin-home.tsx",
+      "id": "2026-12-21-noah-find-55b6bd"
+    },
+    {
+      "date": "2026-12-21",
       "time": "03:03",
       "area": "noah-find",
       "title": "一つのAgentを一社として成果と稼働をタイムラインで見る",
