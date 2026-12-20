@@ -137,14 +137,16 @@ struct EveView: View {
             Text("何を任せたいですか？").font(.title.bold())
             Text("困っていることを教えてください。Eveが進め方や使えるAgentを提案します。")
                 .foregroundStyle(.secondary).lineSpacing(4)
+            if model.input.isEmpty {
             ForEach(["旅行の持ち物を一緒に整理したい","議事録から次にやることを拾いたい","写真から文章を読み取る方法を教えて"],id:\.self) { example in
-                Button { model.input = example; focus = true } label: {
+                Button { model.input = example; focus = false } label: {
                     HStack { Text(example).multilineTextAlignment(.leading); Spacer(); Image(systemName:"arrow.down.left") }
                         .padding(.horizontal,14).padding(.vertical,13).frame(minHeight:48)
                         .background(Color.panel,in:RoundedRectangle(cornerRadius:15))
                 }.foregroundStyle(.white).disabled(model.busy)
             }
             Text("例文を選ぶと入力欄に入ります。送信は確認後です。").font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
     private var composer: some View {

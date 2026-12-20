@@ -17,7 +17,9 @@ for name in sys.argv[1:]:
     raise SystemExit(0)
 raise SystemExit("iOS 26 Simulator runtime unavailable")' "$@"
 }
-args=(-project Noah.xcodeproj -scheme Noah -derivedDataPath "$PWD/Build/Derived" -parallel-testing-enabled NO)
+derived="$(mktemp -d "${TMPDIR:-/tmp}/NoahTest.XXXXXXXX")"
+trap 'rm -rf "$derived"' EXIT
+args=(-project Noah.xcodeproj -scheme Noah -derivedDataPath "$derived" -parallel-testing-enabled NO)
 ditto -c -k --keepParent Noah.xcodeproj Build/Export/Project.zip
 if [[ -d Build/Source ]]; then mv Build/Source "Build/previous-source-$(date +%s)-$"; fi
 mkdir -p Build/Source/Noah-iPhone
@@ -29,7 +31,7 @@ xcodebuild "${args[@]}" -configuration Release -destination 'generic/platform=iO
 phone=$(select_device "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 15 Pro" "iPhone 17")
 large=$(select_device "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone 15 Pro Max")
 xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$phone" build-for-testing 2>&1 | tee Build/debug.log
-ditto -c -k --keepParent Build/Derived/Build/Products/Debug-iphonesimulator/Noah.app Build/Export/Noah-Simulator.zip
+ditto -c -k --keepParent "$derived/Build/Products/Debug-iphonesimulator/Noah.app" Build/Export/Noah-Simulator.zip
 for id in "$phone" "$large"; do
   results="$PWD/Build/$id-$(date +%s).xcresult"
   extra=(-quiet)

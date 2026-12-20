@@ -11,9 +11,9 @@ struct Discover: View {
     @AppStorage("hide.examples") private var hideExamples = false
     @State private var showSearch = false
     @State private var draft = ""
+    @State private var tooLong = false
     @State private var web: WebDestination?
     @FocusState private var searching: Bool
-    @Environment(\.dynamicTypeSize) private var size
     private var local: [Helper] {
         Helper.all.filter { directory.request.matches($0.card) && shelf.visible($0.card) }
     }
@@ -24,7 +24,10 @@ struct Discover: View {
     var body: some View {
         VStack(spacing:0) {
             header
-            if showSearch { searchBar }
+            if showSearch {
+                searchBar
+                if tooLong { Text("200文字以内で検索してください。").font(.footnote).foregroundStyle(.orange).padding(.top,6) }
+            }
             topics
             ScrollViewReader { reader in
                 ScrollView {
@@ -45,7 +48,7 @@ struct Discover: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .toolbar(.hidden, for:.navigationBar)
-        .task(id:directory.request) { await directory.update() }
+        .task(id:directory.request) { await directory.loadIfNeeded() }
         .sheet(item:$web) { NoahWeb(destination:$0).ignoresSafeArea() }
         .onChange(of:shelf.saved.count) { _,count in if count > 0 { bookmarked = true } }
     }
@@ -83,7 +86,8 @@ struct Discover: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($searching).submitLabel(.search).onSubmit { search() }
                 .accessibilityIdentifier("search-field")
-                .onAppear { searching = true }
+                .onAppear { searching = true; tooLong = false }
+                .onChange(of:draft) { _,value in if tooLong && value.utf16.count <= 200 { tooLong = false } }
             if !draft.isEmpty {
                 Button { draft = ""; directory.request.text = "" } label: {
                     Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary).frame(width:44,height:44)
@@ -95,8 +99,9 @@ struct Discover: View {
     }
     private func search() {
         searching = false
-        var value = draft.trimmingCharacters(in:.whitespacesAndNewlines)
-        while value.utf16.count > 200 { value.removeLast() }
+        let value = draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        tooLong = value.utf16.count > 200
+        guard !tooLong else { return }
         draft = value
         directory.request.text = value
     }

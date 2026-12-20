@@ -148,6 +148,11 @@ final class Directory {
     private var generation = 0
     private var loaded = Query()
 
+    private var completed: Query?
+    func loadIfNeeded() async {
+        if completed != request { await update() }
+    }
+
     func update(more: Bool = false) async {
         let q = request
         if more && (loading || cursor == nil || q != loaded) { return }
@@ -156,7 +161,7 @@ final class Directory {
         loading = true
         message = nil
         if !more {
-            if loaded != q { cards = []; near = false; examples = false }
+            if loaded != q { cards = []; near = false; examples = false; completed = nil }
             cursor = nil
         }
         defer { if generation == token { loading = false } }
@@ -171,6 +176,7 @@ final class Directory {
             cards = more ? cards + fresh : fresh
             near = page.near ?? false
             loaded = q
+            completed = q
             cursor = page.nextCursor
             examples = false
         } catch {
@@ -183,6 +189,7 @@ final class Directory {
             } else if !more && (cards.isEmpty || examples) {
                 cards = Agent.examples.filter(q.matches)
                 loaded = q
+                completed = q
                 examples = true
                 message = "オフライン用の見本を表示中"
             } else {

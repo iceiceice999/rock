@@ -23,6 +23,7 @@ final class NoahUITests: XCTestCase {
         tap(first)
         tap(app.buttons["入力例を使う"])
         tap(app.buttons["計算する"])
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@", "3,000円")).firstMatch.waitForExistence(timeout:4))
         snap("02-Split")
         tap(app.tabBars.buttons["ツール"])
         snap("03-Tools")
@@ -34,6 +35,8 @@ final class NoahUITests: XCTestCase {
         tap(app.buttons["eve-send"])
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout:4))
         tap(app.alerts.buttons["キャンセル"])
+        let draft = app.descendants(matching:.any)["eve-prompt"].firstMatch
+        XCTAssertTrue((draft.value as? String)?.contains("旅行の持ち物") == true)
         tap(app.tabBars.buttons["保存"])
         snap("06-Saved")
     }

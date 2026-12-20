@@ -1,0 +1,10 @@
+Noah for iPhone is a Japanese discovery and productivity client for avoado.si/noah.
+No registration is needed for the native catalog, bookmarks or on-device tools.
+
+1. On 探す, open わりかん, choose 入力例を使う, then 計算する. The per-person result is ¥3,000.
+2. In ツール, open 写真・QR・文章. The PHPicker/PhotosPicker selection, QR encoding and text cleanup run locally. No photo library access authorization is required.
+3. Tap a bookmark and open 保存. The saved list and recent history are local to this iPhone.
+4. Eve is an optional cloud consultation service. Select an example, edit it and tap the up arrow. Confirm to send the text and recent context via Noah to its Cloudflare-hosted AI service. Cancel to keep the draft. This does not run or publish a job. Service availability and quota are checked by the server.
+5. Web destinations open in Safari Services, separately from the app's ephemeral consultation session. The native client does not download or execute third-party tools. A detail view offers hiding a listing and composing a report.
+
+The native tools work without a connection. When the directory is unavailable, an explicitly labeled selection of examples is available.

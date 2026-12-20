@@ -26,7 +26,7 @@ final class Shelf {
     func toggle(_ a: Agent) {
         var next = data
         if contains(a) { next.saved.removeAll { $0.key == a.key } }
-        else { next.saved.insert(a,at:0) }
+        else { next.hidden.removeAll { $0 == a.key }; next.saved.insert(a,at:0) }
         save(next)
     }
     func viewed(_ a: Agent) {

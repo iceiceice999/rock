@@ -124,7 +124,7 @@ private struct InstantWorkspace: View {
                 Button {
                     input = example.text
                     result = nil
-                    editing = true
+                    editing = false
                 } label: {
                     Label("入力例を使う", systemImage: "square.and.pencil")
                         .frame(minHeight: 44)

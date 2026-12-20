@@ -66,10 +66,12 @@ struct AgentGrid: View {
                 } label: {
                     VStack(alignment:.leading,spacing:7) {
                         Cover(agent:agent,ratio:0.86)
+                            .overlay {
+                                LinearGradient(colors:[.clear,.black.opacity(0.8)],startPoint:.center,endPoint:.bottom)
+                            }
                             .overlay(alignment:.bottomLeading) {
-                                LinearGradient(colors:[.clear,.black.opacity(0.74)],startPoint:.center,endPoint:.bottom)
-                                Text(agent.notice == "noah-ad" ? "広告を含む" : agent.category.title)
-                                    .font(.caption.weight(.medium)).shadow(radius:3).padding(11)
+                                Text(agent.notice == "noah-ad" ? "広告を含む" : (agent.localID != nil ? "端末内" : agent.category.title))
+                                    .font(.caption.weight(.semibold)).shadow(radius:3).padding(12)
                             }.clipShape(RoundedRectangle(cornerRadius:18))
                         Text(agent.name).font(.subheadline.bold()).lineLimit(2).multilineTextAlignment(.leading)
                         Text(agent.introduced == true ? "紹介 · " + agent.info : agent.info)

@@ -13,7 +13,7 @@ private enum Ink {
 
 struct WorkshopView: View {
     var body: some View {
-        WorkshopPage(title: "ツール") {
+        WorkshopPage(title: "写真・QR・文章") {
             VStack(alignment: .leading, spacing: 10) {
                 Label("ログイン不要", systemImage: "lock.open")
                     .font(.subheadline.weight(.medium)).foregroundStyle(Ink.mint)
