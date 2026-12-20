@@ -2,6 +2,13 @@ import XCTest
 @testable import Noah
 
 final class ComputeTests: XCTestCase {
+    func testLineAccessStaysWithinKnownDestinations() throws {
+        let yes = ["https://avoado.si/noah/purchases", "https://avoado.si/signin-with-chatgpt?return_to=%2Fnoah%2Fpurchases", "https://auth.openai.com/"]
+        let no = ["https://avoado.si.invalid/noah/purchases", "http://avoado.si/noah/purchases", "https://avoado.si:8888/noah/purchases", "https://avoado.si/noah/other", "https://user@avoado.si/noah/purchases", "https://auth.openai.com.invalid/"]
+        for link in yes { XCTAssertTrue(LineNavigation.accepts(try XCTUnwrap(URL(string:link)))) }
+        for link in no { XCTAssertFalse(LineNavigation.accepts(try XCTUnwrap(URL(string:link)))) }
+    }
+
     func testParticipantStateCannotClaimInventedWork() throws {
         func parsed(_ phase:String = "sharing", _ active:Int = 1, v:Int = 1) -> PoolState? {
             PoolState.parse("""
@@ -45,6 +52,9 @@ final class ComputeTests: XCTestCase {
         XCTAssertFalse(manager.needsConsent)
         manager.open(fromControl:true)
         XCTAssertFalse(manager.enabled)
+        manager.resume()
+        XCTAssertTrue(manager.status.contains("初回"))
+        manager.pause()
         manager.start()
         XCTAssertTrue(manager.needsConsent)
         XCTAssertNil(manager.browser)

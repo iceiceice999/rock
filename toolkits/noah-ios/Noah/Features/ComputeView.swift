@@ -5,6 +5,7 @@ struct ComputeView: View {
     @Bindable var compute: ComputeManager
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lineSettings = false
     @State private var showSteps = false
 
     private var stateTitle: String {
@@ -17,6 +18,7 @@ struct ComputeView: View {
             VStack(spacing: 20) {
                 participation
                 reminders
+                if compute.pool?.phase != .signedOut { lineButton }
             }
             .frame(maxWidth: 560)
             .padding(.horizontal, 18)
@@ -27,6 +29,9 @@ struct ComputeView: View {
         .navigationTitle("みんなの計算")
         .navigationBarTitleDisplayMode(.inline)
         .tint(.sea)
+        .sheet(isPresented:$lineSettings, onDismiss: { compute.resume() }) {
+            LineSettings()
+        }
         .onAppear { compute.resume() }
         .onDisappear { compute.pause() }
         .confirmationDialog("みんなの計算に参加しますか？", isPresented:$compute.needsConsent, titleVisibility:.visible) {
@@ -100,6 +105,9 @@ struct ComputeView: View {
             } else {
                 ComputeSlide { compute.start() }
             }
+            if compute.pool?.phase == .signedOut {
+                lineButton
+            }
             if compute.completed > 0 {
                 Label("今日の合格　\(compute.completed)件", systemImage: "checkmark.circle.fill")
                     .font(.subheadline.monospacedDigit())
@@ -117,6 +125,17 @@ struct ComputeView: View {
                                              center: .init(x: 0.5, y: 0.23), startRadius: 5, endRadius: 175))
                 }
         }
+    }
+
+    private var lineButton: some View {
+        Button {
+            compute.pause()
+            lineSettings = true
+        } label: {
+            Label("登録済みのeSIMを確認", systemImage:"simcard")
+                .font(.subheadline.bold()).frame(minHeight:44)
+        }
+        .accessibilityIdentifier("compute-line")
     }
 
     private var reminders: some View {

@@ -40,6 +40,7 @@ final class ComputeManager {
     static let shared = ComputeManager()
     var presented = false
     var needsConsent = false
+    private var controlIntro = false
     private(set) var enabled = false
     private(set) var connected = false
     private(set) var reminders = false
@@ -97,11 +98,13 @@ final class ComputeManager {
     func pause() { visible = false; refresh() }
     func open(fromControl:Bool = false) {
         presented = true
+        controlIntro = fromControl && !prefs.bool(forKey:ChargeReminder.consent)
         if fromControl && prefs.bool(forKey:ChargeReminder.consent) { start() }
         else if fromControl { status = "初回は規約を確認して、右にスライドしてください。" }
     }
     func start() {
         guard prefs.bool(forKey:ChargeReminder.consent) else { needsConsent = true; return }
+        controlIntro = false
         enabled = true
         prefs.set(true, forKey:ChargeReminder.on)
         ChargeReminder.clear()
@@ -148,7 +151,7 @@ final class ComputeManager {
             } else if !connected { ChargeReminder.clear() }
             previouslyPlugged = connected
         }
-        guard enabled else { finish(""); return }
+        guard enabled else { finish(controlIntro ? "初回は規約を確認して、右にスライドしてください。" : ""); return }
         let info = ProcessInfo.processInfo
         if info.thermalState == .serious || info.thermalState == .critical {
             coolUntil = Date().addingTimeInterval(300)
@@ -219,11 +222,15 @@ final class ComputeManager {
         web.isOpaque = false
         web.backgroundColor = .clear
     }
-    func load() {
+    private func armTimeout(seconds:Int) {
+        timeout?.cancel()
         timeout = Task { [weak self] in
-            do { try await Task.sleep(for:.seconds(35)) } catch { return }
+            do { try await Task.sleep(for:.seconds(seconds)) } catch { return }
             self?.receive?(nil)
         }
+    }
+    func load() {
+        armTimeout(seconds:35)
         var request = URLRequest(url:Self.url)
         request.allowsCellularAccess = false
         request.allowsExpensiveNetworkAccess = false
@@ -260,6 +267,10 @@ final class ComputeManager {
               origin.protocol == "https", origin.host == "avoado.si", web.url == Self.url,
               let json = message.body as? String, let state = PoolState.parse(json) else { return }
         timeout?.cancel()
+        // The embed sends a tick every five seconds while sharing. Avoid
+        // reporting old work as active when its WebKit process stalls.
+        if state.phase == .sharing { armTimeout(seconds:25) }
+        if state.phase == .starting || state.phase == .idle { armTimeout(seconds:55) }
         receive?(state)
     }
 }
