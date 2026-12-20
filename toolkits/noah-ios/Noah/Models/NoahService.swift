@@ -32,7 +32,7 @@ struct RequestBody: Encodable {
     let confirm: Bool
     let assist: Bool
     static func context(_ history: [ChatLine], prompt: String) throws -> [ChatLine] {
-        guard !prompt.isEmpty, prompt.utf16.count <= 6000 else { throw LinkFailure.oversize }
+        guard !prompt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, prompt.utf16.count <= 6000 else { throw LinkFailure.oversize }
         var lines = Array(history.suffix(8)) + [ChatLine(role:"user",content:prompt)]
         while try JSONEncoder().encode(lines).count > 17_500 {
             guard lines.count > 2 else { throw LinkFailure.oversize }
@@ -68,6 +68,7 @@ actor NoahService {
     private var revision = UUID()
 
     func page(_ query: Query, cursor: String?) async throws -> DirectoryPage {
+        guard query.text.utf16.count <= 200 else { throw LinkFailure.oversize }
         let (bytes, response) = try await publicSession.data(from:query.url(cursor:cursor))
         try Task.checkCancellation()
         let status = (response as? HTTPURLResponse)?.statusCode
@@ -104,6 +105,7 @@ actor NoahService {
     }
 
     func ask(_ prompt: String, history: [ChatLine], id: UUID, confirm: Bool, assist: Bool) async throws -> ChatAnswer {
+        guard !assist || prompt.utf16.count <= 4500 else { throw LinkFailure.oversize }
         let rev = revision
         let messages = try RequestBody.context(history,prompt:prompt)
         let body = try JSONEncoder().encode(RequestBody(id:id.uuidString.lowercased(),messages:messages,confirm:confirm,assist:assist))
@@ -173,7 +175,9 @@ final class Directory {
             examples = false
         } catch {
             guard !Task.isCancelled, generation == token, request == q else { return }
-            if case LinkFailure.restart = error {
+            if case LinkFailure.oversize = error {
+                message = "200文字以内で検索してください。"
+            } else if case LinkFailure.restart = error {
                 cursor = nil
                 message = LinkFailure.restart.localizedDescription
             } else if !more && (cards.isEmpty || examples) {

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ -d Build/Export ]]; then mv Build/Export "Build/previous-$(date +%s)-$"; fi
 mkdir -p Build/Export
 export NSUnbufferedIO=YES
 select_device() {
@@ -16,16 +17,17 @@ for name in sys.argv[1:]:
     raise SystemExit(0)
 raise SystemExit("iOS 26 Simulator runtime unavailable")' "$@"
 }
-phone=$(select_device "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 15 Pro" "iPhone 17")
-large=$(select_device "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone 15 Pro Max")
 args=(-project Noah.xcodeproj -scheme Noah -derivedDataPath "$PWD/Build/Derived" -parallel-testing-enabled NO)
 ditto -c -k --keepParent Noah.xcodeproj Build/Export/Project.zip
+if [[ -d Build/Source ]]; then mv Build/Source "Build/previous-source-$(date +%s)-$"; fi
 mkdir -p Build/Source/Noah-iPhone
 for file in Noah.xcodeproj Noah NoahTests NoahUITests Release; do
   if [ -e "$file" ]; then ditto "$file" "Build/Source/Noah-iPhone/$file"; fi
 done
 ditto -c -k --keepParent Build/Source/Noah-iPhone Build/Export/Noah-Xcode.zip
 xcodebuild "${args[@]}" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee Build/release.log
+phone=$(select_device "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 15 Pro" "iPhone 17")
+large=$(select_device "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone 15 Pro Max")
 xcodebuild "${args[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$phone" build-for-testing 2>&1 | tee Build/debug.log
 ditto -c -k --keepParent Build/Derived/Build/Products/Debug-iphonesimulator/Noah.app Build/Export/Noah-Simulator.zip
 for id in "$phone" "$large"; do

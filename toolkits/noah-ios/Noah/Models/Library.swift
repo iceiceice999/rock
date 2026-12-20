@@ -10,11 +10,12 @@ final class Shelf {
     private var data = Values()
     private let file: URL
     var failure = false
+    private var protectedRead = false
     init(file: URL = URL.applicationSupportDirectory.appending(path:"Noah-Shelf.json")) {
         self.file = file
         if FileManager.default.fileExists(atPath:file.path) {
             do { data = try JSONDecoder().decode(Values.self, from: Data(contentsOf:file)) }
-            catch { failure = true }
+            catch { protectedRead = true; failure = true }
         }
     }
     var saved: [Agent] { data.saved.filter(visible) }
@@ -45,12 +46,20 @@ final class Shelf {
     }
     func clearHistory() { var next = data; next.recent = []; save(next) }
     func unhide() { var next = data; next.hidden = []; save(next) }
-    func erase() { save(Values()) }
-    private func save(_ next: Values) {
+    func erase() { save(Values(), replacing:true) }
+    @discardableResult private func save(_ next: Values, replacing: Bool = false) -> Bool {
+        if protectedRead && !replacing { failure = true; return false }
         do {
             try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
             try JSONEncoder().encode(next).write(to:file,options:[.atomic,.completeFileProtection])
             data = next
-        } catch { failure = true }
+            protectedRead = false
+            failure = false
+            var local = file
+            var options = URLResourceValues()
+            options.isExcludedFromBackup = true
+            try? local.setResourceValues(options)
+            return true
+        } catch { failure = true; return false }
     }
 }

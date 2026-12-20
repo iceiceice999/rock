@@ -7,7 +7,7 @@ enum NoahURL {
         u.scheme = "https"
         u.host = "avoado.si"
         u.path = path
-        if !query.isEmpty { u.queryItems = query }
+        if !query.isEmpty { u.queryItems = query; u.percentEncodedQuery = u.percentEncodedQuery?.replacingOccurrences(of:"+", with:"%2B") }
         return u.url ?? URL(string: "https://avoado.si/noah")!
     }
     static func media(_ value: String?) -> URL? {

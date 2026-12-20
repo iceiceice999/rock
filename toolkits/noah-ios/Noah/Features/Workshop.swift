@@ -426,11 +426,12 @@ private struct TextWorkshop: View {
                     Text("整理後").font(.headline)
                     Text("\(text.count)文字 → \(cleaned.count)文字  ·  \(WorkshopText.lineCount(cleaned))行")
                         .font(.subheadline.monospacedDigit()).foregroundStyle(Ink.mint)
-                    Text(cleaned).textSelection(.enabled)
+                    Text(verbatim:String(cleaned.prefix(400))).lineLimit(8).textSelection(.enabled)
+                    if cleaned.count > 400 { Text("先頭を表示中。コピーすると全文を取れます。").font(.caption) }
                 }
                 .workshopPanel()
                 Button {
-                    UIPasteboard.general.string = cleaned
+                    UIPasteboard.general.setItems([[UTType.plainText.identifier: cleaned]], options:[.localOnly:true])
                     copied = cleaned
                     UIAccessibility.post(notification: .announcement, argument: "コピーしました")
                 } label: {
