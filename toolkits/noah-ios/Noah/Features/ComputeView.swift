@@ -57,10 +57,14 @@ struct ComputeView: View {
             .font(.subheadline.weight(.medium))
 
             ComputeBuddy(active: compute.running)
-            Text(compute.enabled ? "ご協力ありがとうございます" : "オンにしていいですか？🥹")
-                .font(.title3.bold())
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 4) {
+                Text(compute.enabled ? "ご協力ありがとうございます" : "オンにしていいですか？")
+                    .font(.title3.bold())
+                    .multilineTextAlignment(.center)
+                if !compute.enabled { HopefulFace().accessibilityHidden(true) }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
 
             Text(compute.detail)
                 .font(.subheadline)
@@ -123,7 +127,7 @@ struct ComputeView: View {
             }
             .frame(minHeight: 44)
             .accessibilityIdentifier("compute-reminders")
-            Text("参加がオフのときだけ、「みんなの計算をオンにしていいですか？🥹」とお知らせします。通知をタップしても自動では始まりません。")
+            Text("参加がオフのときだけ、充電を始めるとお知らせします。通知を開いて右にスライドするまで、計算は始まりません。")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if compute.notificationDenied {
@@ -258,5 +262,37 @@ private struct ComputeBuddy: View {
         }
         .frame(width: 160, height: 82)
         .accessibilityHidden(true)
+    }
+}
+
+// Vector artwork also renders when a Simulator runtime lacks Apple Color Emoji.
+private struct HopefulFace: View {
+    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 25
+    var body: some View {
+        Canvas { context, bounds in
+            context.scaleBy(x: bounds.width / 32, y: bounds.height / 32)
+            let face = Path(ellipseIn: CGRect(x: 0, y: 0, width: 32, height: 32))
+            context.fill(face, with: .linearGradient(Gradient(colors: [
+                Color(red: 1, green: 0.92, blue: 0.44), .orange
+            ]), startPoint: CGPoint(x: 16, y: 0), endPoint: CGPoint(x: 16, y: 32)))
+            let ink = Color(red: 0.21, green: 0.13, blue: 0.09)
+            for x: CGFloat in [9, 23] {
+                func oval(_ dx: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) {
+                    let rect = CGRect(x: x + dx - w / 2, y: y, width: w, height: h)
+                    context.fill(Path(ellipseIn: rect), with: .color(color))
+                }
+                oval(x < 16 ? -2 : 2, 18, 8, 4, Color.pink.opacity(0.38))
+                oval(0, 8.5, 9, 11, ink)
+                oval(-1.3, 10, 3.7, 3.7, .white)
+                oval(2, 13, 1.6, 1.6, .white)
+                oval(0, 16, 9, 4, .cyan)
+                oval(-0.4, 16.3, 6.6, 1.5, Color.white.opacity(0.95))
+            }
+            var smile = Path()
+            smile.move(to: CGPoint(x: 11.5, y: 23))
+            smile.addQuadCurve(to: CGPoint(x: 20.5, y: 23), control: CGPoint(x: 16, y: 27.7))
+            context.stroke(smile, with: .color(ink), style: .init(lineWidth: 1.9, lineCap: .round))
+        }
+        .frame(width: size, height: size)
     }
 }
