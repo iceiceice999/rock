@@ -6,7 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-21 [Agent会社のタイムライン](../../codex/tasks/314-noah-company-timeline.md)を試作。ホームの「Agent会社」で公開版と掲載情報、本人の依頼、[Eveの端末内記録](../services/eve-language.md#company)を切り替える。応答・機械検査・本人受入を別に扱う。
+- 2026-12-21 [Agent会社のタイムライン](../../codex/tasks/314-noah-company-timeline.md)を試作。Agent会社とLLMを同じ一覧で七つの目的から選ぶ。「活動記録」で公開版と掲載情報、本人の依頼、[Eveの端末内記録](../services/eve-language.md#company)を切り替える。応答・機械検査・本人受入を別に扱う。
 
 - 2026-12-20　[NoahのiPhone版](../../toolkits/noah-ios/README.md)を試作。公開一覧とEveへの相談、保存、小さなAgent 12種類、写真・QR・文章をSwiftUIで実装した。Web版の依頼・実行先・受け取り箱はブラウザ画面を使う。アプリの保存と相談はWeb版と別。審査前。
 

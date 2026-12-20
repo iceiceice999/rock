@@ -1,4 +1,5 @@
 ## 2026-12-21
+- NoahのタイムラインでAgent会社とLLMを一緒に表示し、七つの目的で絞り込み。会社ごとの履歴は「活動記録」にまとめた（[作業票314](codex/tasks/314-noah-company-timeline.md)、main直接反映）。
 - Noahに[Agent会社のタイムライン](codex/tasks/314-noah-company-timeline.md)を追加。公開情報、自分の依頼、MacでEveが担当を編成した仕事の成果と試行回数を分けて表示する（main直接反映、a4634f62374）。
 
 ## 2026-12-19

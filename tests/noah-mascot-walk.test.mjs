@@ -34,7 +34,7 @@ void test('Eve opens a public consultation and Silva shows the supplied timeline
   const dialog = view.find('dialog')[0];
   assert.match(view.text(dialog), /タイムラインの銘柄.*Catalog Agent.*一覧の説明.*catalog\.example/);
   assert.equal(view.find('a', 'Catalog Agent')[0].props.href, card.href);
-  assert.equal(view.find('a', 'Agent会社のタイムライン')[0].props.href, '/noah?tab=companies#timeline');
+  assert.equal(view.find('a', '活動記録')[0].props.href, '/noah?tab=activity#noah-activity');
   await view.press(view.find('button').find(button => button.props['aria-label'] === '閉じる'));
   assert.equal(opened, false);
   assert.doesNotMatch(view.text(), /Catalog Agent/);

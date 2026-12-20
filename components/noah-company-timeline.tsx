@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowUpRight, RefreshCw, FolderOpen } from 'lucide-react';
+import { ArrowUpRight, RefreshCw, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { companyStats, companyTimeline, eveCompanies, measuredRows, myCompanies, publicCompanies,
@@ -24,10 +24,9 @@ export default function NoahCompanyTimeline({cards}:Directory) {
   const {t} = useNoahLocale();
   const [source,setSource] = useState<CompanySource>('public');
   const [revision,refresh] = useState(0);
-  return <section id="timeline" className={styles.page} aria-labelledby="company-heading">
-    <Link href="/noah#timeline" className={styles.back}><ArrowLeft size={16}/>{t('Agent一覧')}</Link>
+  return <section className={styles.page} aria-labelledby="company-heading">
     <header className={styles.heading}>
-      <h1 id="company-heading">{t('Agent会社のタイムライン')}</h1>
+      <h2 id="company-heading">{t('活動記録')}</h2>
       {source !== 'eve' && <button type="button" aria-label={t('更新')} onClick={()=>refresh(n=>n+1)}><RefreshCw size={17}/></button>}
     </header>
     <div className={pins.timelineTools}><fieldset className={pins.timelineTabs} aria-label={t('表示する記録')}>
@@ -167,7 +166,7 @@ function CompanyList({source,retry,cards}:Directory & {source:CompanySource;retr
         <p>{t('読み込んだ内容は第三者の検収証明には使えません。')}</p>
       </details>
     </div>}
-    {signedOut && <Link className={styles.action} href={noahEsimAccessHref('/noah?tab=companies')}>{t('サインイン')}</Link>}
+    {signedOut && <Link className={styles.action} href={noahEsimAccessHref('/noah?tab=activity#noah-activity')}>{t('サインイン')}</Link>}
     {message && <div role="alert">{t(message)} {source !== 'eve' && <button className={styles.action} type="button" onClick={retry}>{t('再試行')}</button>}</div>}
     {rows.length > 0 && <>
       <div className={styles.filter}>
