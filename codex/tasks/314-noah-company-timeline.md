@@ -17,3 +17,4 @@
 - Chromeのローカル表示で320・390・1280 pxを確認。タイムライン内に横のはみ出しや44 px未満の操作はなし。シルバからの遷移、本人の依頼が空の時の表示、架空の2社から1社への絞り込み、担当の展開を確認。テスト用DBと既存の掲載情報を使用。
 - 独立検収で指摘された収益記録の除外、取得失敗時の集計非表示、401時の消去、集計期間からの模擬・未承認の除外を反映。月間の全件を示す集計ではない。
 - `npm run verify` の全体テストは8,229件成功、6件スキップ、1件失敗。作業場所に不足していたMiniサイトの依存をlockfileから復元し、`node --test tests/undici-dependency-security.test.mjs` の4件が成功。続きの検査で不足していたCoconala用の依存もlockfileから復元した。テストは削除せず区切って再実行。Webビルド、アセット637件の参照、仕事APIの1,918項目を確認。`npm run design:check`、`npm run map:check`、`npm run timeline:check` が成功。年表は既存の5件の未登録を通知。
+- 実装は `a4634f62374`。依存を復元した後、`npm run verify` の残りを `test:noah-coconala` から `noah:harvest:check` まで通した。全工程の一括再実行はしていない。
