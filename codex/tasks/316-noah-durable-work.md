@@ -24,3 +24,10 @@
 - ローカルのChromeで合成データを使い、パッケージ画面の入力・再利用・受領を確認。390pxと1280pxで横のはみ出しが無く、確認した操作部は高さ44px以上。
 - Xcode 16.4、iOS 18.5、iPhone 16 Pro Simulatorで `python3 Scripts/check-debug-mcp.py` を実行。全11ツールと認証・Origin・起動IDの拒否を確認。XCTestを専用の一時ディレクトリで再実行し、xcresulttoolで成功24件、失敗・スキップ0件と確認。署名なしのiOS向けReleaseビルドでデバッグ用の文字列が入らないことを確認。
 - 本番での巡回、実機、iOS 26での試験は未確認。既存の巡回設定と定期呼出しが必要。本人待ち、旧版の仕事には巡回で手を付けない。停止は各実行の「止める」を使う。巡回全体の停止は既存の収集にも影響する。運用前にJSON検索の読み取り量と処理時間を測る。本番D1の変更や新たな設定の有効化は行っていない。
+
+## 統合時の確認（[PR #387](https://github.com/iceiceice999/rock/pull/387)）
+
+- mainの `9bc30f729dc` を取り込み、上の試験に `noah-directory-home-front`、`noah-marketplace-unified`、`noah-shelf-packages-home`、`noah-home-front-ui` を追加して229件成功。地図と年表の検査は成功。年表の既存の未登録5行は変更なし。
+- Macでの `npm run verify` は一括では未完走。依存の参照先を分け、型検査は成功。共有計算の既存テストは電池駆動を検出して参加を停止。空き容量が減ったためリントを中断し、メモリ使用量を制限して単独再実行した。
+- 統合元の[Linuxの検査](https://github.com/iceiceice999/rock/actions/runs/50669058739)が指摘した `tests/spider-zword.test.mjs` の10か所のテスト登録を、ほかの試験と同じ `void test(...)` に統一した。試験本体と判定は保持し、該当ファイルの21件が成功。
+- 同じmain更新で追加された `spider-guard/zword-review.mjs` がSky MCPのZIPで欠けていたため、`npm run mcp:package` で同期した。既存89ファイルの中身に変更が無いことと `npm run mcp:package:check` の成功を確認した。

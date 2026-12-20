@@ -50,7 +50,7 @@ function fixture(n = 1) {
         }),
   });
 }
-test('collect pages beyond the top ten, expose only fixed hints, keep Work open', async () => {
+void test('collect pages beyond the top ten, expose only fixed hints, keep Work open', async () => {
   const result = inspectRockd(fixture(65), a, b);
   assert.equal(result.counts.changed, 65);
   assert.deepEqual(result.testGroups, ['persistence']);
@@ -65,7 +65,7 @@ test('collect pages beyond the top ten, expose only fixed hints, keep Work open'
   assert.equal(report.releaseApproved, false);
   assert.equal(report.deviceTested, false);
 });
-test('partial with a valid evidence reference still needs review', async () => {
+void test('partial with a valid evidence reference still needs review', async () => {
   const result = inspectRockd(
     (...args) => ({ ...fixture()(...args), status: 'partial', partial: ['raw private text'] }),
     a,
@@ -76,12 +76,12 @@ test('partial with a valid evidence reference still needs review', async () => {
   assert.equal(review.eve.status, 'review');
   assert.doesNotMatch(JSON.stringify(review), /raw private/);
 });
-test('Eve compares actual subjects against both input records', async () => {
+void test('Eve compares actual subjects against both input records', async () => {
   const result = inspectRockd(fixture(), a, b);
   await assert.rejects(explainComparison(beginComparison(), [...inputs].reverse(), result, 1));
   await assert.rejects(explainComparison(beginComparison(), inputs, { ...result, subjects: null }, 1));
 });
-test('an ambiguous match remains limited even if the command completed', () => {
+void test('an ambiguous match remains limited even if the command completed', () => {
   const response = fixture(0);
   const result = inspectRockd(
     (v, i) => {
@@ -97,7 +97,7 @@ test('an ambiguous match remains limited even if the command completed', () => {
   assert.equal(result.coverageLimited, true);
   assert.equal(result.outcome, 'needs_review');
 });
-test('identical bytes and complete coverage only finish the comparison', async () => {
+void test('identical bytes and complete coverage only finish the comparison', async () => {
   const result = inspectRockd((...args) => ({ ...fixture(0)(...args), new: { binary_id: a } }), a, a);
   assert.equal(result.outcome, 'passed');
   const review = await explainComparison(beginComparison(), [inputs[0], inputs[0]], result, 8);
@@ -105,7 +105,7 @@ test('identical bytes and complete coverage only finish the comparison', async (
   assert.equal(review.releaseApproved, false);
 });
 for (const status of ['preparing', 'unsupported', 'failed', 'error']) {
-  test(status + ' never becomes a successful inspection', () => {
+  void test(status + ' never becomes a successful inspection', () => {
     let attempts = 0;
     const report = inspectRockd(
       () => {
@@ -131,7 +131,7 @@ for (const [name, change] of Object.entries({
   wrongView: (r) => (r.view = 'added'),
   wrongStatus: (r) => (r.status = 'partial'),
 }))
-  test('reject ' + name, () => {
+  void test('reject ' + name, () => {
     const response = fixture(65);
     assert.throws(() =>
       inspectRockd(
@@ -145,7 +145,7 @@ for (const [name, change] of Object.entries({
       ),
     );
   });
-test('DEX totals account for failed, pending and unsupported methods without promoting APK', async () => {
+void test('DEX totals account for failed, pending and unsupported methods without promoting APK', async () => {
   const stats = {
     binary_id: a,
     sweep_id: d,
@@ -165,12 +165,12 @@ test('DEX totals account for failed, pending and unsupported methods without pro
   assert.equal(result.eve.status, 'review');
   assert.match(result.eve.text, /失敗2/);
 });
-test('receiver refuses stale and cancelled jobs', () => {
+void test('receiver refuses stale and cancelled jobs', () => {
   const job = beginComparison();
   assert.throws(() => recordSpiderBuildReview({ ...job, status: 'cancelled' }, 25, false));
   assert.throws(() => recordSpiderBuildReview(recordSpiderBuildReview(job, 2, true), 25, true));
 });
-test('export binds the file to a separate digest and rejects links and changed bytes', (t) => {
+void test('export binds the file to a separate digest and rejects links and changed bytes', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'rock-review-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   const sample = Buffer.alloc(80);
