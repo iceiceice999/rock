@@ -26,3 +26,19 @@ export function acknowledgeSpiderInspection(job: WorkJob): WorkJob {
 export function cancelSpiderInspection(job: WorkJob): WorkJob {
   return applyWorkCommand(job, { id: crypto.randomUUID(), action: 'cancel' }, job.revision);
 }
+
+// A host observation cannot complete an inspection through the public command
+// parser. Keep the inspection open for independent review even on identical files.
+export function recordSpiderBuildReview(job: WorkJob, durationMs: number, sample: boolean): WorkJob {
+  if (job.templateId !== 'spider-security' || job.status !== 'active' ||
+      job.events.length !== 0 || !Number.isFinite(durationMs) || durationMs < 0)
+    throw new Error('未使用の検査記録が必要です。');
+  const at = new Date().toISOString();
+  return {
+    ...job, updatedAt: at, revision: job.revision + 1,
+    events: [{ at, command: {
+      id: crypto.randomUUID(), action: 'record', stepId: 'inspect', tool: 'rockstar-spider',
+      transport: 'terminal', sample, outcome: 'needs_review', durationMs: Math.min(300000, Math.round(durationMs)),
+    } }],
+  };
+}
