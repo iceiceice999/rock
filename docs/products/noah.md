@@ -6,6 +6,8 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-21 [複数工程の仕事の再開と受領](../../codex/tasks/315-noah-durable-work.md)を実装。巡回で進め、検査済みの結果を本人が受領すると次回の入力に選べる。iPhone版の開発用Simulatorで、電源や通信の変化、失敗、承認待ちをMCPから再現できる。本番・実機は未確認。
+
 - 2026-12-21 [Agent会社のタイムライン](../../codex/tasks/314-noah-company-timeline.md)を試作。ホームの「Agent会社」で公開版と掲載情報、本人の依頼、[Eveの端末内記録](../services/eve-language.md#company)を切り替える。応答・機械検査・本人受入を別に扱う。
 
 - 2026-12-20　[NoahのiPhone版](../../toolkits/noah-ios/README.md)を試作。公開一覧とEveへの相談、保存、小さなAgent 12種類、写真・QR・文章をSwiftUIで実装した。Web版の依頼・実行先・受け取り箱はブラウザ画面を使う。アプリの保存と相談はWeb版と別。審査前。

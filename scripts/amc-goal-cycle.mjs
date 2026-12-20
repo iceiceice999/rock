@@ -199,6 +199,10 @@ function checkedState(state) {
     ),
     'Invalid task attempts',
   );
+  if (state.mode === 'eve-local' && state.goal.maxParallel === 2) {
+    ensure(Object.values(state.attempts).reduce((sum, n) => sum + n, 0) === state.totalAttempts,
+      'Inconsistent team reservations');
+  }
   return state;
 }
 export const readGoalCycle = (directory) =>
@@ -248,6 +252,7 @@ export async function createGoalCycle({
   plan,
   catalog,
   mode = 'codex',
+  eveTeam = false,
   now,
 }) {
   ensure(
@@ -256,6 +261,12 @@ export async function createGoalCycle({
   );
   const repoPath = realpathSync(resolve(repo));
   const goal = compileBackwardPlan(plan, catalog, { createdAt: now });
+  // Only new, local Eve teams opt in before approval. Persist the limit in
+  // the Goal contract. Older and non-team approvals retain one slot.
+  if (eveTeam) {
+    ensure(mode === 'eve-local' && plan.tasks.every(task => task.execution === 'local'), 'Local team required');
+    goal.maxParallel = 2;
+  }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   return withAutonomyLock(directory, () => {
     const state = checkedState({
@@ -328,6 +339,20 @@ function savedEveBoundary(state, directory) {
     && stable(receipt.artifacts) === stable(artifactManifest(state.repo, spec));
 }
 
+// Every submitted child has its own worker receipt. A sibling can be under
+// review, or already re-planned, when the supervisor pauses.
+function verifyTeamSubmission(state, directory, task) {
+  const ref = task.result?.evidence?.[0];
+  ensure(/^operations\/[0-9a-f-]{36}\.json$/u.test(ref), 'Missing team submission');
+  const { operation, result, artifacts } = readCycleJson(join(directory, ref));
+  const spec = state.plan.tasks.find(item => item.id === task.id);
+  ensure(operation.kind === 'worker' && operation.taskId === task.id &&
+    operation.actor === task.startedBy && operation.attempt === state.attempts[task.id] &&
+    ref === 'operations/' + operation.id + '.json' && result.status === 'completed' &&
+    result.summary === task.result.summary && stable(artifacts) === stable(artifactManifest(state.repo, spec)),
+    'Team artifacts changed after submission');
+}
+
 export async function resumeGoalCycle({ directory, expectedRevision }) {
   return mutate(directory, (get, save) => {
     const state = get();
@@ -337,6 +362,10 @@ export async function resumeGoalCycle({ directory, expectedRevision }) {
         (!state.operation || savedEveBoundary(state, directory)),
       'Only a clean boundary stop can resume; unknown effects require reconciliation',
     );
+    if (state.mode === 'eve-local' && state.goal.maxParallel === 2) {
+      for (const task of state.goal.tasks.filter(t => ['submitted','done'].includes(t.status)))
+        verifyTeamSubmission(state, directory, task);
+    }
     // Publish ready before removing control: a crash leaves stop in place.
     const next = save(
       { phase: 'ready' },
@@ -550,7 +579,7 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       'Executor identity changed',
     );
     const handoff = (reason) => save({ phase: 'handoff', reason }, reason);
-    if (state.operation?.status === 'intent')
+    if (state.operation?.status === 'intent' || state.concurrentIntent)
       return handoff(
         'Unfinished operation has unknown effects; automatic replay disabled',
       );
@@ -558,13 +587,14 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       save({ adapterIds }, 'Bound executor identities');
       state = get();
     }
-    const event = (type, taskId, actor, extra = {}) =>
-      applyGoalEvent(get().goal, {
+    const team = state.mode === 'eve-local' && state.goal.maxParallel === 2;
+    const event = (type, taskId, actor, extra = {}, goal = get().goal) =>
+      applyGoalEvent(goal, {
         id: randomUUID(),
         type,
         taskId,
         actor,
-        expectedRevision: get().goal.revision,
+        expectedRevision: goal.revision,
         ...extra,
       });
     while (true) {
@@ -630,156 +660,113 @@ export async function runGoalCycle({ directory, worker, reviewer, signal }) {
       const submitted = state.goal.tasks.find(
         (task) => task.status === 'submitted',
       );
-      const task =
-        submitted ||
-        state.goal.tasks.find((item) =>
-          summarizeGoal(state.goal).readyTaskIds.includes(item.id),
-        );
+      const ready = summarizeGoal(state.goal).readyTaskIds;
+      const task = submitted || state.goal.tasks.find(item => ready.includes(item.id));
       if (!task)
         return handoff(
           'No eligible task; unresolved dependency, owner action or scope decision',
         );
-      if (state.invocations >= state.plan.policy.maxInvocations)
-        return handoff(
-          'Invocation budget reached; actual model charges require separate metering',
-        );
-      const spec = state.plan.tasks.find((item) => item.id === task.id);
       const kind = submitted ? 'reviewer' : 'worker';
-      if (
-        kind === 'worker' &&
-        ((state.attempts[task.id] || 0) >=
-          state.plan.policy.maxAttemptsPerTask ||
-          state.totalAttempts >= state.plan.policy.maxTotalAttempts)
-      )
+      const { maxAttemptsPerTask, maxTotalAttempts, maxInvocations, stepTimeoutMs } = state.plan.policy;
+      if (state.invocations >= maxInvocations)
+        return handoff('Invocation budget reached; actual model charges require separate metering');
+      const batch = [task];
+      // Review serially. summarizeGoal already excludes unresolved inputs,
+      // holds, overlapping output paths and required external authority.
+      if (team && !submitted && ready.length > 1 &&
+          state.totalAttempts + 2 <= maxTotalAttempts && state.invocations + 4 <= maxInvocations)
+        batch.push(state.goal.tasks.find(item => item.id === ready[1]));
+      if (!submitted && (state.totalAttempts + batch.length > maxTotalAttempts ||
+        batch.some(item => (state.attempts[item.id] || 0) >= maxAttemptsPerTask)))
         return handoff('Attempt budget reached');
-      const operation = {
-        id: randomUUID(),
-        status: 'intent',
-        kind,
-        taskId: task.id,
-        roleId: spec.roleId,
-        reviewerRoleId: spec.reviewerRoleId,
-        actor: `${kind === 'worker' ? spec.roleId : spec.reviewerRoleId}:${kind === 'worker' ? worker.id : reviewer.id}`,
-      };
+
+      const attempts = { ...state.attempts };
+      let goal = state.goal;
+      const work = batch.map((item, i) => {
+        const spec = state.plan.tasks.find(t => t.id === item.id);
+        const roleId = submitted ? spec.reviewerRoleId : spec.roleId;
+        const operation = {
+          id: randomUUID(), status: 'intent', kind, taskId: item.id,
+          roleId: spec.roleId, reviewerRoleId: spec.reviewerRoleId,
+          actor: roleId + ':' + (submitted ? reviewer.id : worker.id),
+        };
+        if (!submitted) {
+          goal = event('start_task', item.id, operation.actor, {}, goal);
+          attempts[item.id] = (attempts[item.id] || 0) + 1;
+          if (team) Object.assign(operation, { attempt: attempts[item.id],
+            reserved: state.totalAttempts + i + 1, startedAt: new Date().toISOString() });
+        }
+        return { item, spec, roleId, operation };
+      });
       let before = null;
       if (submitted) {
         try {
-          before = artifactManifest(state.repo, spec);
-          ensure(
-            state.operation?.kind === 'worker' &&
-              state.operation.taskId === task.id &&
-              state.operation.status === 'result',
-            'Submitted task requires its worker receipt',
-          );
-          ensure(
-            stable(before) ===
-              stable(
-                readCycleJson(join(directory, state.operation.receipt))
-                  .artifacts,
-              ),
-            'Artifacts changed after submission',
-          );
+          before = artifactManifest(state.repo, work[0].spec);
+          if (team) verifyTeamSubmission(state, directory, submitted);
+          else {
+            ensure(state.operation?.kind === 'worker' &&
+              state.operation.taskId === task.id && state.operation.status === 'result',
+              'Submitted task requires its worker receipt');
+            ensure(stable(before) === stable(readCycleJson(join(directory, state.operation.receipt)).artifacts),
+              'Artifacts changed after submission');
+          }
         } catch (error) {
-          return handoff(
-            `Submitted evidence requires reconciliation: ${error.message}`,
-          );
+          return handoff('Submitted evidence requires reconciliation: ' + error.message);
         }
       }
-      // Intent is durable before any adapter call, including budget reservation.
-      save(
-        {
-          goal: submitted
-            ? state.goal
-            : event('start_task', task.id, operation.actor),
-          phase: submitted ? 'reviewing' : 'executing',
-          operation,
-          invocations: state.invocations + 1,
-          attempts: submitted
-            ? state.attempts
-            : {
-                ...state.attempts,
-                [task.id]: (state.attempts[task.id] || 0) + 1,
-              },
-          totalAttempts: state.totalAttempts + (submitted ? 0 : 1),
-        },
-        `${kind} intent for ${task.id}`,
-      );
-      const priorReceipt = task.attempts.at(-1)?.resumeEvidence?.[0];
-      const feedback = priorReceipt
-        ? readCycleJson(join(directory, priorReceipt)).result
-        : null;
-      const context = structuredClone({
-        repo: state.repo,
-        goal: get().goal,
-        task: get().goal.tasks.find((item) => item.id === task.id),
-        spec,
-        role: state.catalog.roles.find(
-          (role) => role.id === (submitted ? spec.reviewerRoleId : spec.roleId),
-        ),
-        attempt: get().attempts[task.id],
-        operationId: operation.id,
-        feedback,
-        runDirectory: directory,
-      });
-      const outcome = await invoke({
-        adapter: submitted ? reviewer : worker,
-        method: submitted ? 'review' : 'run',
-        context,
-        directory,
-        timeoutMs: state.plan.policy.stepTimeoutMs,
-        signal,
-      });
-      if (outcome.kind !== 'result') return handoff(outcome.reason);
-      const result = outcome.value;
+      // Atomically reserve all intents before making any call. A crash while
+      // the batch is in flight leaves an unresolved intent and forbids replay.
+      save({
+        goal, phase: submitted ? 'reviewing' : 'executing',
+        operation: work[0].operation,
+        ...(team ? { concurrentIntent: work[1]?.operation ?? null } : {}),
+        invocations: state.invocations + work.length, attempts,
+        totalAttempts: state.totalAttempts + (submitted ? 0 : work.length),
+      }, kind + ' intent for ' + batch.map(t => t.id).join(', '));
+
       try {
-        ensure(
-          result && typeof result.summary === 'string' && result.summary.trim(),
-          'Structured result with summary required',
-        );
-        const artifacts =
-          kind === 'reviewer' || result.status === 'completed'
-            ? artifactManifest(state.repo, spec)
-            : [];
-        if (submitted)
-          ensure(
-            stable(before) === stable(artifacts),
-            'Artifacts changed during independent review',
-          );
-        const receipt = `operations/${operation.id}.json`;
-        mkdirSync(join(directory, 'operations'), {
-          recursive: true,
-          mode: 0o700,
+        const calls = work.map(({item, spec, roleId, operation}) => {
+          const prior = item.attempts.at(-1)?.resumeEvidence?.[0];
+          const feedback = prior ? readCycleJson(join(directory, prior)).result : null;
+          return structuredClone({ repo: state.repo, goal, task: goal.tasks.find(t => t.id === item.id),
+            spec, role: state.catalog.roles.find(r => r.id === roleId), attempt: attempts[item.id],
+            operationId: operation.id, feedback, runDirectory: directory });
         });
-        writeCycleJson(join(directory, receipt), {
-          operation,
-          result,
-          artifacts,
-          at: new Date().toISOString(),
-        });
-        syncDirectory(join(directory, 'operations'));
-        if (kind === 'worker') {
-          if (result.status !== 'completed')
-            return save(
-              {
-                phase: 'handoff',
-                operation: { ...operation, status: 'result', result, receipt },
-              },
-              'Worker failure or question; reconcile before retry',
-            );
-          save(
-            {
-              goal: event('submit_result', task.id, operation.actor, {
-                outcome: 'succeeded',
-                summary: result.summary,
-                deliverables: artifacts.map((item) => item.path),
-                evidence: [receipt],
-              }),
-              phase: 'ready',
-              operation: { ...operation, status: 'result', result, receipt },
-            },
-            `Submitted ${task.id}; independent review pending`,
-          );
+        const outcomes = await Promise.all(calls.map(async context => {
+          const outcome = await invoke({ adapter: submitted ? reviewer : worker,
+            method: submitted ? 'review' : 'run', context, directory, timeoutMs: stepTimeoutMs, signal });
+          return { ...outcome, at: new Date().toISOString() };
+        }));
+        let primary;
+        for (const [i, {item, operation, spec}] of work.entries()) {
+          const outcome = outcomes[i];
+          if (outcome.kind !== 'result') return handoff(outcome.reason);
+          const result = outcome.value;
+          ensure(result && typeof result.summary === 'string' && result.summary.trim(),
+            'Structured result with summary required');
+          const artifacts = submitted || result.status === 'completed' ? artifactManifest(state.repo, spec) : [];
+          if (submitted) ensure(stable(before) === stable(artifacts), 'Artifacts changed during independent review');
+          const receipt = 'operations/' + operation.id + '.json';
+          mkdirSync(join(directory, 'operations'), { recursive: true, mode: 0o700 });
+          writeCycleJson(join(directory, receipt), { operation, result, artifacts, at: outcome.at });
+          syncDirectory(join(directory, 'operations'));
+          const completed = { ...operation, status: 'result', result, receipt };
+          primary ??= completed;
+          if (!submitted) {
+            if (result.status !== 'completed') return save({ phase: 'handoff', operation: completed },
+              'Worker failure or question; reconcile before retry');
+            goal = event('submit_result', item.id, operation.actor, {
+              outcome: 'succeeded', summary: result.summary, deliverables: artifacts.map(a => a.path),
+              evidence: [receipt],
+            }, goal);
+          }
+        }
+        if (!submitted) {
+          save({ goal, phase: 'ready', operation: primary, ...(team ? { concurrentIntent: null } : {}) },
+            'Submitted ' + batch.map(t => t.id).join(', ') + '; independent review pending');
         } else {
+          const { result, receipt } = primary;
+          const { operation } = work[0];
           ensure(
             typeof result.accepted === 'boolean' &&
               typeof result.safeForLocalRework === 'boolean' &&

@@ -85,6 +85,12 @@ final class ComputeManager {
 
     func activity(_ active:Bool) {
         foreground = active
+        #if DEBUG && !PRODUCTION && targetEnvironment(simulator)
+        if let session = DebugMCP.shared {
+            session.onChange = { [weak self] in self?.refresh() }
+            session.activity(active)
+        }
+        #endif
         refresh()
         if active && (reminders || notificationDenied) {
             Task {
@@ -144,6 +150,15 @@ final class ComputeManager {
     }
 
     private func refresh() {
+        #if DEBUG && !PRODUCTION && targetEnvironment(simulator)
+        // Never instantiate the real participant bridge in a fixture session.
+        if let fixture = DebugMCP.shared?.fixture {
+            connected = fixture.plugged
+            let reason = fixture.reason(active: foreground && visible && presented)
+            finish("テスト用　" + (reason ?? fixture.blocked ?? "計算接続なし"))
+            return
+        }
+        #endif
         connected = ChargeReminder.connected
         if UIDevice.current.batteryState != .unknown {
             if previouslyPlugged == false && connected && reminders && !enabled {

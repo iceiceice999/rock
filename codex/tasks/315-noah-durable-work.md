@@ -1,0 +1,26 @@
+# 315　複数工程の仕事を引き継ぎ、検査して受け取る
+
+2026-12-21　[設計](../../docs/structure/04-eve-noa-amc-sky.md#durable-execution) · [3枚の設計図](https://x.com/szw666888/status/2133561953167753709) · [GOのiOS向けMCP](https://techblog.goinc.jp/entry/2026/12/20/090000)
+
+## P0　再開、重複防止、検収
+
+- [Noahのパッケージ](../../docs/noah/spec-110-shelf.md)の工程と次の再開時刻を同じWorkに保存。署名済みの巡回から[担当を取得](../../lib/noah-package-worker.ts)し、版と期限を照合して続ける。応答を失った書き込みは本人に確認する。外部サービスでの実行回数を保証する仕組みは各サービスに依存する。
+- 送信前に停止、期限、親の依頼と版、権限を確かめる。試行回数の上限と期限を指定可能。複数回の送信や候補の変更は既存の確認手順を通す。
+- [Jev](../../lib/jev-noah-package.ts)は工程、保存原本の識別子とハッシュ、最終文に必要な語を検査する。本人による受領時にも再照合する。内容の正しさや支払いの判断は自動化しない。
+
+## P1　開発用MCP、並行実行と追跡
+
+- [起動手順](../../toolkits/noah-ios/README.md#simulator-debugging-with-mcp)に従い、前面の開発用SimulatorにHTTPで接続する。認証と起動ごとのIDで操作先を確かめる。11個のツールで状態の読取、電源・通信・発熱、応答、失敗、復旧、承認待ちを再現する。サンプルの状態はメモリ内に限定。実際のクラウド依頼、課金、本人承認を変更するツールはない。
+- [Eve言語2](../../docs/services/eve-language.md)ではAMCが独立した担当を2人まで並行して動かす。先に枠を確保し、検査で差し戻した担当だけを再試行する。検査と受領は順に行う。Noahの工程間で前の出力を次へ渡す場合は引き続き直列。
+- 進捗はNoahの実行APIと端末のEveの実行記録で確認する。判断理由・経過時間・試行枠を記録し、金額を報告しない接続先の費用は未報告として扱う。
+
+## P2　受領した成果を次に使う
+
+[受領済みの記録](../../lib/noah-package-memory.ts)から同じ本人・同じパッケージの直近5件を調べる。最終Agentの原文が省略・変更されていなければ選べる。画面では自由記述欄が1つの時だけ表示する。編集後は新しい入力となる。送信前に本人が内容を確認する。
+
+## 検証と運用
+
+- `node --experimental-strip-types --test --test-concurrency=2 tests/{dependency-security,noah-package-run,noah-continuous-work,noah-provider-mcp,noah-ask,noah-intake-api,noah-patrol,jev-noah-package,workflow,eve-language*,amc-goal-cycle*,noah-company-timeline}.test.mjs` で186件成功。署名の拒否、同時取得、途中停止、原本の変更、本人・カードの取り違え、試行枠の枯渇を含む。
+- ローカルのChromeで合成データを使い、パッケージ画面の入力・再利用・受領を確認。390pxと1280pxで横のはみ出しが無く、確認した操作部は高さ44px以上。
+- Xcode 16.4、iOS 18.5、iPhone 16 Pro Simulatorで `python3 Scripts/check-debug-mcp.py` を実行。全11ツールと認証・Origin・起動IDの拒否を確認。XCTestを専用の一時ディレクトリで再実行し、xcresulttoolで成功24件、失敗・スキップ0件と確認。署名なしのiOS向けReleaseビルドでデバッグ用の文字列が入らないことを確認。
+- 本番での巡回、実機、iOS 26での試験は未確認。既存の巡回設定と定期呼出しが必要。本人待ち、旧版の仕事には巡回で手を付けない。停止は各実行の「止める」を使う。巡回全体の停止は既存の収集にも影響する。運用前にJSON検索の読み取り量と処理時間を測る。本番D1の変更や新たな設定の有効化は行っていない。

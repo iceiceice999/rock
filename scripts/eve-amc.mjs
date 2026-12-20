@@ -58,7 +58,7 @@ export async function draft(directory, request) {
   mkdirSync(directory, { mode:0o700 });
   if (isTeam(request.source)) writeFileSync(join(directory,'agent.eve'),request.source,{flag:'wx',mode:0o600});
   writeCycleJson(join(directory,'request.json'), request);
-  return createGoalCycle({ directory, repo:directory, plan, catalog, mode });
+  return createGoalCycle({ directory, repo:directory, plan, catalog, mode, eveTeam:isTeam(request.source) });
 }
 
 function openJob(directory) {

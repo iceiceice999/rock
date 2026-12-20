@@ -68,6 +68,9 @@ actor NoahService {
     private var revision = UUID()
 
     func page(_ query: Query, cursor: String?) async throws -> DirectoryPage {
+        #if DEBUG && !PRODUCTION && targetEnvironment(simulator)
+        if await MainActor.run(body: { DebugMCP.shared != nil }) { throw LinkFailure.unavailable }
+        #endif
         guard query.text.utf16.count <= 200 else { throw LinkFailure.oversize }
         let (bytes, response) = try await publicSession.data(from:query.url(cursor:cursor))
         try Task.checkCancellation()
@@ -110,6 +113,11 @@ actor NoahService {
         let messages = try RequestBody.context(history,prompt:prompt)
         let body = try JSONEncoder().encode(RequestBody(id:id.uuidString.lowercased(),messages:messages,confirm:confirm,assist:assist))
         guard body.count <= 20_000 else { throw LinkFailure.oversize }
+        #if DEBUG && !PRODUCTION && targetEnvironment(simulator)
+        if let mock = try await MainActor.run(body: { try DebugMCP.shared?.answer(confirmed:confirm) }) {
+            return mock
+        }
+        #endif
         let decoder = JSONDecoder()
         if owner == nil {
             let opened = try await call("session",post:true)

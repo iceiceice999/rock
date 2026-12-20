@@ -189,39 +189,65 @@ export type EveThink = (request:{
 export async function runTeam(source:string, think?:EveThink) {
   const p = compileTeam(source);
   const known = new Map([['依頼',p.goal]]);
-  const trace:Array<{name:string;attempt:number;missing:string[]}> = [];
-  const waiting:Array<{name:string;reason:string}> = [];
+  const trace:Array<{name:string; attempt:number; missing:string[]; spent:number; remaining:number; elapsedMs:number}> = [];
+  const pending = new Set(p.children);
+  const blocked = new Map<string,string>();
+  const rejected = new Map<string,{attempt:number; feedback:string[]; previous:string|null}>();
   let spent = 0;
-  for (const [i,c] of p.children.entries()) {
-    if (!c.inputs.every(k=>known.has(k))) {
-      waiting.push({name:c.name,reason:'依存する成果を待っています。'});
-      continue;
-    }
-    const inputs = Object.fromEntries(c.inputs.map(k=>[k,known.get(k)!]));
-    let feedback:string[] = [];
-    let previous:string|null = null;
-    // Every remaining declaration retains one opportunity before any retry.
-    const limit = p.budget - (p.children.length-i-1);
-    for (let attempt=1; attempt<=c.tries && spent<limit; attempt++) {
-      if (c.scheme==='think' && !think) { feedback=['推論担当が未接続です。']; break; }
-      spent++;
-      let answer:unknown;
-      try {
-        answer = c.scheme === 'think'
-          ? await think!(structuredClone({child:c, inputs, attempt, feedback, previous}))
-          : compute(c,inputs);
-      } catch {
-        feedback = ['担当の応答を確認できません。'];
-        trace.push({name:c.name,attempt,missing:feedback});
-        break;
+
+  // Reserve attempts in declaration order, without relying on response timing.
+  // Failed children retain their own feedback and never populate shared inputs.
+  while (pending.size) {
+    const ready = [...pending].filter(c => c.inputs.every(k => known.has(k)));
+    if (!ready.length) break;
+    const batch = [];
+    let untried = [...pending].filter(c => !rejected.has(c.name)).length;
+    for (const child of ready) {
+      const retry = rejected.get(child.name);
+      if (child.scheme === 'think' && !think) {
+        blocked.set(child.name, '推論担当が未接続です。');
+        pending.delete(child);
+        untried--;
+        continue;
       }
-      feedback = unmet(c,inputs,answer);
-      trace.push({name:c.name,attempt,missing:feedback});
-      if (!feedback.length) { known.set(c.name,answer as string); break; }
-      previous = typeof answer === 'string' && answer.length<=32000 ? answer : null;
+      if (retry && spent + untried >= p.budget) {
+        blocked.set(child.name, retry.feedback.join(' '));
+        pending.delete(child);
+        continue;
+      }
+      if (!retry) untried--;
+      const inputs:Record<string,string> = Object.fromEntries(child.inputs.map(k=>[k,known.get(k)!]));
+      batch.push({child, inputs, attempt:(retry?.attempt ?? 0)+1, feedback:retry?.feedback ?? [],
+        previous:retry?.previous ?? null, spent:++spent});
+      if (batch.length === 2) break;
     }
-    if (!known.has(c.name)) waiting.push({name:c.name, reason:feedback.join(' ') || '試行枠がありません。'});
+    const answers = await Promise.all(batch.map(async ({spent:reserved, ...request}) => {
+      const start = Date.now();
+      let answer:unknown, missing:string[], interrupted = false;
+      try {
+        answer = request.child.scheme === 'think'
+          ? await think!(structuredClone(request))
+          : compute(request.child, request.inputs);
+        missing = unmet(request.child, request.inputs, answer);
+      } catch {
+        interrupted = true;
+        missing = ['担当の応答を確認できません。'];
+      }
+      return { ...request, answer, missing, interrupted, reserved, elapsedMs:Math.max(0,Date.now()-start) };
+    }));
+    for (const {child, attempt, answer, missing, interrupted, reserved, elapsedMs} of answers) {
+      trace.push({name:child.name, attempt, missing, spent:reserved, remaining:p.budget-reserved, elapsedMs});
+      if (!missing.length) known.set(child.name, answer as string);
+      else if (!interrupted && attempt < child.tries) {
+        rejected.set(child.name, {attempt, feedback:missing, previous:typeof answer === 'string' && answer.length<=32000 ? answer : null});
+        continue;
+      } else blocked.set(child.name,missing.join(' '));
+      pending.delete(child);
+    }
   }
+  const waiting = p.children.filter(c=>!known.has(c.name)).map(c=>({
+    name:c.name, reason:blocked.get(c.name) ?? '依存する成果を待っています。',
+  }));
   return {status:known.has(p.deliver) ? 'review' : 'waiting', goal:p.goal, spent, trace, waiting,
     output:known.get(p.deliver) ?? null, evaluated:false};
 }

@@ -55,6 +55,9 @@ export type NoahRunAttempt = {
   sent: string;
   error: string | null;
   at: number;
+  completedAt?: number;
+  toolCalls?: number;
+  confirmed?: boolean;
 };
 /** 人が押す所・待つ所。 */
 export type NoahRunWait =
@@ -86,10 +89,18 @@ export type NoahRunStep = {
   /** 本人が入れた送る物（その候補の入力欄の値）。成果が返るか、候補を替えるまで使う。 */
   given: Record<string, unknown> | null;
   /** 成果（正本は依頼の Work。ここは画面に出す先頭だけ）。 */
-  output: { askId: string; excerpt: string; truncated: boolean } | null;
+  output: { askId: string; excerpt: string; truncated: boolean; textSha256?: string } | null;
 };
 export type NoahPackageRun = {
   schema: typeof NOAH_PACKAGE_RUN_SCHEMA;
+  memory?: import('./noah-package-memory.ts').NoahMemorySelection;
+  requestDigest?: string;
+  criteria?: string[];
+  maxCalls?: number;
+  deadline?: number;
+  trace?: { at: number; revision: number; step: number; candidate: number; attempt: number; reason: string; state: string }[];
+  inspection?: { passed: boolean; reasons: string[]; at: number };
+  queue?: { due: number; lease?: string; expires?: number; claims: number };
   packageId: string;
   /** 始めた時のカードの版（同じ登録版で動かす。途中でカードが書き換わっても、この実行は始めた時の工程のまま）。 */
   packageRevision: number;
@@ -243,11 +254,11 @@ const AGENT_MESSAGES = [
 const INPUT_MESSAGES = ['相手のサーバーが、この入力を受け付けませんでした。', '入力の形が、道具の定義と合いません。'];
 export function noahRunFailure(state: 'failed' | 'unknown' | 'stopped', error: string | null, readOnly: boolean, sent = true): NoahRunFailure {
   if (state === 'stopped') return 'stopped';
+  if (!readOnly && (state === 'unknown' || sent)) return 'person';
   const text = error ?? '';
   if (AGENT_MESSAGES.some((message) => text.startsWith(message))) return 'agent';
   if (INPUT_MESSAGES.some((message) => text.startsWith(message))) return 'input';
   // 自動でもう 1 回頼むのは、読み取りだけの道具か、相手へ送っていないと分かっている時だけ（支払い・送信・公開を、人が押さずに進めない）。
-  if (!readOnly && (state === 'unknown' || sent)) return 'person';
   return 'transient';
 }
 
@@ -276,7 +287,7 @@ export function noahRunWait(run: NoahPackageRun, wait: NoahRunWait): NoahPackage
 /** 頼む前（握手など）で、その候補が使えなかった。依頼の終わりと同じ決まりで、次を決める。 */
 export function noahRunRefused(run: NoahPackageRun, at: number, error: string, kind: 'transient' | 'agent'): NoahPackageRun {
   const step = run.steps[run.current];
-  const attempt: NoahRunAttempt = { askId: null, candidate: step.candidate, state: 'failed', readOnly: true, sent: '', error, at };
+  const attempt: NoahRunAttempt = { completedAt: at, toolCalls: 0, askId: null, candidate: step.candidate, state: 'failed', readOnly: true, sent: '', error, at };
   const next = replaceStep(run, { ...step, attempts: [...step.attempts, attempt] });
   return afterFailure(next, at, kind, error);
 }
@@ -304,13 +315,13 @@ function afterFailure(run: NoahPackageRun, at: number, kind: NoahRunFailure, err
  * 進んでいる頼み（最後の attempt が running）が無ければ、変えずに返す。
  */
 export function noahRunAfterAttempt(run: NoahPackageRun, at: number, outcome:
-  | { state: 'succeeded'; excerpt: string; truncated: boolean }
+  | { state: 'succeeded'; excerpt: string; truncated: boolean; textSha256?: string }
   | { state: 'failed' | 'unknown' | 'stopped'; error: string | null; /** 相手へ送ったか（依頼の tool_calls）。分からなければ送った物とする。 */ sent?: boolean }): NoahPackageRun {
   const step = run.steps[run.current], last = step?.attempts.at(-1);
   if (!step || !last || last.state !== 'running' || !last.askId) return run;
-  const attempts = [...step.attempts.slice(0, -1), { ...last, state: outcome.state, error: outcome.state === 'succeeded' ? null : outcome.error }];
+  const attempts = [...step.attempts.slice(0, -1), { ...last, completedAt: at, state: outcome.state, error: outcome.state === 'succeeded' ? null : outcome.error }];
   if (outcome.state === 'succeeded') {
-    const done: NoahRunStep = { ...step, attempts, state: 'succeeded', wait: null, given: null, output: { askId: last.askId, excerpt: outcome.excerpt, truncated: outcome.truncated } };
+    const done: NoahRunStep = { ...step, attempts, state: 'succeeded', wait: null, given: null, output: { askId: last.askId, excerpt: outcome.excerpt, truncated: outcome.truncated, textSha256: outcome.textSha256 } };
     const next = { ...replaceStep(run, done), current: run.current + 1 };
     if (next.current >= next.steps.length) return settled(next, at, 'succeeded', null);
     // 止める事が頼まれていれば、次の工程を始めない（返った成果は残す）。
@@ -380,7 +391,7 @@ export function noahPackageRun(input: {
   return {
     schema: NOAH_PACKAGE_RUN_SCHEMA, packageId: input.packageId, packageRevision: input.packageRevision, title: input.title, state: 'running', current: 0,
     steps: input.steps.map((step) => ({ ...step, candidate: 0, state: 'pending', wait: null, attempts: [], given: null, output: null })),
-    input: input.input, stopRequested: false, error: null, startedAt: at, finishedAt: null,
+    queue: { due: at + NOAH_PACKAGE_RUN_LIMITS.queuedMs, claims: 0 }, input: input.input, stopRequested: false, error: null, startedAt: at, finishedAt: null,
   };
 }
 const status = (run: NoahPackageRun): WorkJob['status'] => (run.state === 'stopped' ? 'cancelled' : run.state === 'succeeded' || run.state === 'failed' ? 'review' : 'active');
@@ -393,6 +404,24 @@ export function noahPackageRunWork(id: string, run: NoahPackageRun, at: number):
 }
 /** 実行を書き換えた Work（版を 1 つ進める）。 */
 export function noahPackageRunNext(job: WorkJob, run: NoahPackageRun, at: number): WorkJob {
+  const step = run.steps[run.current];
+  const index = job.noahPackageRun?.current ?? run.current;
+  const observed = run.steps[index];
+  if (observed) {
+    const attempt = observed.attempts.at(-1);
+    const reason = run.inspection ? (run.inspection.passed ? 'verified' : 'rejected')
+      : run.stopRequested ? 'stop' : observed.wait?.reason ?? (observed.state === 'succeeded' ? 'completed'
+        : observed.candidate !== job.noahPackageRun?.steps[index]?.candidate ? 'fallback'
+        : attempt?.state === 'running' ? (attempt.confirmed ? 'confirmed' : 'dispatch')
+        : attempt?.state ?? observed.state);
+    const event = { at, revision: job.revision + 1, step: index, candidate: observed.candidate,
+      attempt: observed.attempts.length, reason, state: run.state };
+    run = { ...run, trace: [...(run.trace ?? []), event].slice(-256) };
+  }
+  if (run.queue) {
+    const due = step?.wait?.reason === 'busy' ? step.wait.until : at + (step?.state === 'running' ? NOAH_PACKAGE_RUN_LIMITS.queuedMs : NOAH_PACKAGE_RUN_LIMITS.chainMs);
+    run = { ...run, queue: run.state === 'running' ? { ...run.queue, due } : { due: 0, claims: run.queue.claims } };
+  }
   return { ...job, noahPackageRun: run, status: status(run), revision: job.revision + 1, updatedAt: iso(at) };
 }
 export const isNoahPackageRun = (job: WorkJob | null | undefined): job is WorkJob & { noahPackageRun: NoahPackageRun } =>

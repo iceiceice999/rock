@@ -105,10 +105,53 @@ function collect(child,outputs) {
   }));
 }
 
+// Reconstruct the timeline from private, per-attempt evidence. The unit is
+// one local trial; it is never presented as a currency charge or acceptance.
+function executionTrace(state, p) {
+  const rows = [];
+  function receipt(record, task, kind) {
+    const ref = record.evidence?.[0];
+    if (!/^operations\/[0-9a-f-]{36}\.json$/u.test(ref)) throw Error('試行記録がありません。');
+    const saved = readCycleJson(join(state.repo, ref));
+    if (saved.operation.kind !== kind || saved.operation.taskId !== task.id ||
+        ref !== 'operations/' + saved.operation.id + '.json') throw Error('試行記録が一致しません。');
+    return saved;
+  }
+  for (const [i, task] of state.goal.tasks.entries()) {
+    const child = p.children[i];
+    for (const [n, entry] of [...task.attempts, task].entries()) {
+      if (!entry.result) continue;
+      const {operation, at} = receipt(entry.result, task, 'worker');
+      const review = entry.review && receipt(entry.review, task, 'reviewer');
+      const elapsed = Date.parse(at) - Date.parse(operation.startedAt);
+      if (operation.attempt !== n+1 || !Number.isFinite(elapsed) ||
+          !Number.isInteger(operation.reserved) || operation.reserved < 1 || operation.reserved > state.totalAttempts ||
+          (review && review.result.accepted !== entry.review.accepted)) throw Error('試行枠と検査記録が一致しません。');
+      rows.push({name:child.name, role:child.role, attempt:operation.attempt, startedAt:operation.startedAt,
+        elapsedMs:Math.max(0,elapsed), spent:operation.reserved, remaining:p.budget-operation.reserved,
+        decision:!review ? 'pending' : review.result.accepted ? 'matched' : review.result.safeForLocalRework ? 'retry' : 'hold',
+        reason:review?.result.summary ?? '機械検査待ち'});
+    }
+  }
+  for (const op of [state.operation,state.concurrentIntent]) {
+    if (op?.kind !== 'worker' || op.status !== 'intent') continue;
+    const child = p.children[state.goal.tasks.findIndex(t=>t.id===op.taskId)];
+    const unknown = state.phase === 'handoff';
+    rows.push({name:child.name, role:child.role, attempt:op.attempt, startedAt:op.startedAt,
+      elapsedMs:null, spent:op.reserved, remaining:p.budget-op.reserved,
+      decision:unknown ? 'unknown' : 'running', reason:unknown ? '結果の照合待ち' : '実行中'});
+  }
+  rows.sort((a,b)=>a.spent-b.spent);
+  if (rows.some((row,i)=>row.spent!==i+1)) throw Error('試行記録が欠落または重複しています。');
+  return rows;
+}
+
 export function teamStatus(state,p,request) {
   const outputs = verifiedOutputs(state,p);
   return {
     goal:p.goal, spent:state.totalAttempts, budget:p.budget, evaluated:false, designer:request.designer,
+    parallelism:state.goal.maxParallel, remaining:p.budget-state.totalAttempts,
+    ...(state.goal.maxParallel === 2 ? {trace:executionTrace(state,p)} : {}),
     agents:p.children.map((c,i) => ({
       name:c.name,role:c.role,goal:c.goal,inputs:c.inputs,expect:c.expect,checks:c.rules,engine:request.engines[i],
       status:state.goal.tasks[i].status,reason:state.goal.tasks[i].blockReason,

@@ -94,6 +94,24 @@
       "id": "2026-12-21-noah-find-739452"
     },
     {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "noah-connect",
+      "title": "Noahの依頼を画面を閉じても続け、保存した成果を検査する",
+      "detail": "仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人指示。[仕事の継続と検収]"
+      },
+      "status": "code",
+      "evidence": "lib/noah-package-worker.ts",
+      "also": [
+        "eve",
+        "ops"
+      ],
+      "id": "2026-12-21-noah-connect-ba2abd"
+    },
+    {
       "date": "2026-12-19",
       "time": "16:29",
       "area": "eve",
