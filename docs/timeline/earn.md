@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。　〔コードあり: `scripts/eve-revenue-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L20)<br>
+● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。　〔コードあり: `scripts/eve-revenue-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L21)<br>
 │<br>
-● 2026-12-18　**Noah の取引接続の確認**　— Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。　〔コードあり: `scripts/eve-revenue-connection.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L17)<br>
+● 2026-12-18　**Noah の取引接続の確認**　— Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。　〔コードあり: `scripts/eve-revenue-connection.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L18)<br>
 │<br>
-● 2026-12-18　**個人と会社を分けた事業への再投資**　— Mac で着金と費用を照合し、名義ごとの留保と上限を守って事業への再投資案を作る。支出は行わない。　〔コードあり: `scripts/eve-reinvestment.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L14)　（主な分野: お金（決済・払い出し・定期便））<br>
+● 2026-12-18　**個人と会社を分けた事業への再投資**　— Mac で着金と費用を照合し、名義ごとの留保と上限を守って事業への再投資案を作る。支出は行わない。　〔コードあり: `scripts/eve-reinvestment.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L15)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
 ◐ 2026-12-14 03:56　**Dove の選び方: 見方の組み合わせ**　— Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH\_REWARD\_LENS（設計書 7 章、作業票 299）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L51)<br>
 │<br>

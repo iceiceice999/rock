@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
+● 2026-12-21　**RockstarOSの自社ビルドをZwordで比較する**　— Spiderは未解析範囲を報告し、Eveが変更候補と再試験を説明する。　〔コードあり: `scripts/rockstar-zword.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
-◐ 2026-12-18　**RockstarOS の端末内実行と復旧を設計する**　— Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。　〔設計書だけ: `docs/structure/02-rockstaros.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L22)<br>
+◐ 2026-12-18　**RockstarOS の端末内実行と復旧を設計する**　— Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。　〔設計書だけ: `docs/structure/02-rockstaros.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L23)<br>
 │<br>
 ◐ 2026-12-14 03:56　**身分証の書類は、投函口の箱に寄せる**　— 身分証の書類は Dove の設計書 5 章の投函口の箱（Dove の作業票 292）に寄せる。拡張機能が書類を持つ形は作らない。この設計書では作業票を作らない（設計書 10 章）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L55)<br>
 │<br>
