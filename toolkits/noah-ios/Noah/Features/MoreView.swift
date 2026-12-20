@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MoreView: View {
+    @Environment(ComputeManager.self) private var compute
     let chat: Conversation
     @Environment(Shelf.self) private var shelf
     @AppStorage("intro.dismissed") private var dismissed = false
@@ -8,6 +9,16 @@ struct MoreView: View {
     @State private var erase = false
     var body: some View {
         List {
+            Section {
+                Button { compute.open() } label: {
+                    HStack {
+                        Label("みんなの計算", systemImage:"atom")
+                        Spacer()
+                        Text(compute.running ? "計算中" : compute.enabled ? "オン" : "オフ").foregroundStyle(.secondary)
+                        Image(systemName:"chevron.forward").font(.caption)
+                    }.frame(minHeight:44)
+                }.accessibilityIdentifier("compute-open")
+            }
             Section {
                 WebRow("Noah ホーム","globe","/noah")
                 WebRow("実行中の仕事","clock","/noah/manage/work")

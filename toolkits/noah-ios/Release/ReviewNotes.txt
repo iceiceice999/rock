@@ -8,3 +8,6 @@ No registration is needed for the native catalog, bookmarks or on-device tools.
 5. Web destinations open in Safari Services, separately from the app's ephemeral consultation session. The native client does not download or execute third-party tools. A detail view offers hiding a listing and composing a report.
 
 The native tools work without a connection. When the directory is unavailable, an explicitly labeled selection of examples is available.
+
+6. Menu (メニュー) > みんなの計算 is optional. It offers separate, opt-in foreground participation in Noah's shared computing service. The status and consent UI can be inspected without enrolling. Eligibility requires a Noah eSIM and an open server cohort. The service may be closed. The dedicated first-party WebKit page handles enrollment and fixed browser workloads. The app pauses on leaving the page, locking, unplugging, thermal pressure, low power mode or loss of unmetered Wi-Fi. There is no background mining, cash payout or purchase in this flow.
+7. The iOS 18+ Control Center button opens the participant screen and enables participation after first-use consent. Optional local notifications can also be triggered by a user-configured Charger automation via the ChargeCheckIntent shortcut. Opening the notification never enrolls the device.
