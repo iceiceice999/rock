@@ -1,0 +1,48 @@
+name: Noah iPhone
+on:
+  push:
+    branches: ['codex/noah-iphone-*', main]
+    paths: ['toolkits/noah-ios/**', '.github/workflows/noah-iphone.yml']
+  pull_request:
+    paths: ['toolkits/noah-ios/**', '.github/workflows/noah-iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: noah-iphone-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 28
+    defaults:
+      run:
+        working-directory: toolkits/noah-ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            toolkits/noah-ios
+            public/brand
+            public/noah/assigned-clips
+      - name: Xcode and Swift
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep 'iPhone'
+          command -v xcodegen || brew install xcodegen
+          xcodegen --version
+      - name: Generate project
+        run: bash prepare.sh
+      - name: Run on Simulator
+        run: bash verify.sh
+      - name: Collect the project, simulator app and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noah-iPhone-${{ github.run_number }}
+          path: |
+            toolkits/noah-ios/Build/Export/
+            toolkits/noah-ios/Build/*.log
+          if-no-files-found: warn
+          retention-days: 14
