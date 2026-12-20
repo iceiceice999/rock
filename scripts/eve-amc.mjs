@@ -182,17 +182,31 @@ export function companyReport(directories) {
 
 export async function runJobs(directories) {
   const results = [];
+  // A repeated path or alias in this batch is the same job. Keep one result
+  // per argument without competing for the same supervisor lock.
+  const jobs = new Map();
+  for (const [i, directory] of directories.entries()) {
+    try {
+      const path = realpathSync(directory);
+      if (!jobs.has(path)) jobs.set(path, []);
+      jobs.get(path).push(i);
+    } catch (error) {
+      results[i] = { directory, phase:'error', reason:error.message };
+    }
+  }
+  const queue = [...jobs];
   let next = 0;
   async function dispatch() {
-    while (next < directories.length) {
-      const i = next++;
-      const directory = directories[i];
+    while (next < queue.length) {
+      const [directory, indices] = queue[next++];
+      let result;
       try {
         await runGoalCycle({ directory, ...eveAdapters(directory) });
-        results[i] = { directory, ...status(directory) };
+        result = status(directory);
       } catch (error) {
-        results[i] = { directory, phase:'error', reason:error.message };
+        result = { phase:'error', reason:error.message };
       }
+      for (const i of indices) results[i] = { directory:directories[i], ...result };
     }
   }
   // Leave a second slot for independent work during inference.
