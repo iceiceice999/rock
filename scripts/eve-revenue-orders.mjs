@@ -34,7 +34,7 @@ import { noahWorkRevenueReceipt } from '../lib/noah-work-revenue-receipt.ts';
 import { actionInput, sha } from '../toolkits/noah-coconala/jobs.mjs';
 import { draftFromArchive, schemeFor, trial } from './eve-revenue-scheme.mjs';
 
-const target = 300000;
+import { monthlyPlan, monthlyTarget as target, quote } from './eve-revenue-plan.mjs';
 function check(valid, reason) {
   if (!valid) throw Error(reason);
 }
@@ -45,51 +45,28 @@ export function offerFor(page, today) {
   const { source, decision, estimate: e } = scheme;
   if (decision.status === '見送り') return { source, skip: decision.reasons };
   const posting = postingFromCoconalaPage(page);
-  // Price only the named deliverable. Include the expected cost of lost proposals.
-  const sales =
-    policy.ownerMinuteValueYen *
-    (policy.ownerMinutesPerOrder +
-      Math.ceil(policy.ownerMinutesPerProposal / proposalWinRate()));
-  const unitCost = e.minutes * e.minuteYen + e.work;
   // A product count is not a count of words, revisions or posts. Never infer
   // volume from the advertised budget. Ambiguous counts need a new quote.
-  const counts = ['copy', 'social'].includes(scheme.key)
-    ? [
-        ...new Set(
-          Array.from(
-            (page.title + ' ' + page.brief)
-              .normalize('NFKC')
-              .matchAll(/商品(?:数|合計|全)?\s*[：:]?\s*(\d+)\s*(?:点|種類)/gu),
-            (m) => Number(m[1]),
-          ),
-        ),
-      ]
-    : [];
-  const quantity = counts[0] ?? 1;
-  if (counts.length > 1 || quantity < 1 || quantity > 10)
-    return { source, skip: ['商品数が不明確または1回の制作上限を超過'] };
+  if (!Number.isInteger(page.applicants) || page.applicants < 0)
+    return { source, skip: ['応募人数を確認できない'] };
+  let quantity = 1;
+  if (['copy', 'social'].includes(scheme.key)) {
+    const text = (page.title + ' ' + page.brief).normalize('NFKC').replace(/\s+/gu, '');
+    const ambiguous = /(?:商品(?:数|合計|全)?:?)?(?:約|およそ|複数|数|[一二三四五六七八九十]+)(?:\d+)?(?:点|種類|商品)|\d+(?:点|種類|商品)?(?:〜|~|-|から|～)\d+(?:点|種類|商品)|\d+(?:点|種類|商品)(?:以上|以下|前後|程度|ほど)|\d+(?:点|種類)の商品/u;
+    const counts = new Set(Array.from(text.matchAll(/商品(?:数|合計|全)?:?(\d+)(?:点|種類)|(\d+)商品/gu),
+      match => Number(match[1] ?? match[2])));
+    quantity = [...counts][0] ?? 1;
+    if (ambiguous.test(text) || counts.size > 1 || quantity < 1 || quantity > 10)
+      return { source, skip: ['商品数が不明確または1回の制作上限を超過'] };
+  }
   const unit =
     quantity === 1 ? scheme.unit : scheme.unit.replace('1点', quantity + '点');
-  const cost = sales + quantity * unitCost;
-  const keep = 10000 - policy.platformFeeBps - policy.reserveBps;
-  const price =
-    quantity *
-    Math.max(
-      e.price,
-      Math.ceil(
-        ((sales + unitCost + policy.minimumMarginYen) * 10000) / keep / 500,
-      ) * 500,
-    );
+  const { price, projected, assumptions } = quote(e, quantity);
   if (posting.budgetMaxYen === null || price > posting.budgetMaxYen)
     return {
       source,
       skip: ['提案単位で営業費を含む価格が予算内に収まるか未確認'],
     };
-  const projected =
-    price -
-    cost -
-    Math.ceil((price * policy.platformFeeBps) / 10000) -
-    Math.ceil((price * policy.reserveBps) / 10000);
   const due = day(
     Date.parse(source.closesOn + 'T00:00:00+09:00') +
       (3 + Math.floor((quantity - 1) / 3)) * 86400000,
@@ -125,13 +102,7 @@ export function offerFor(page, today) {
     applicationsForTarget: Math.ceil(
       Math.ceil(target / projected) / proposalWinRate(),
     ),
-    assumptions: {
-      winRate: proposalWinRate(),
-      saleCost: sales,
-      unitCost,
-      feeBps: policy.platformFeeBps,
-      reserveBps: policy.reserveBps,
-    },
+    assumptions,
   };
 }
 
@@ -248,16 +219,18 @@ export function journal(root, { readOnly = false } = {}) {
       (r) => r.state === 'paid' && r.month === month && r.device === device,
     );
     const net = paid.reduce((n, r) => n + r.net, 0);
+    const linked = !!db.prepare("SELECT 1 FROM settings WHERE name='identity'").get();
+    const gap = Math.max(0, target - net);
+    const usedToday = jobs.filter((r) => r.applied === day(now)).length;
     return {
       device,
       month,
       target,
       confirmed: paid.length,
-      net,
-      linked: !!db
-        .prepare("SELECT 1 FROM settings WHERE name='identity'")
-        .get(),
-      gap: Math.max(0, target - net),
+      net: linked ? net : null,
+      linked,
+      gap: linked ? gap : null,
+      plan: monthlyPlan(now, linked ? gap : target, usedToday),
       outboundPaused: paused(),
       jobs: jobs.map(({ id, state, offer, receipt }) => ({
         id,
@@ -267,7 +240,7 @@ export function journal(root, { readOnly = false } = {}) {
         quantity: offer.quantity,
         projected: offer.projected,
         neededIfSameMargin: Math.ceil(
-          Math.max(0, target - net) / offer.projected,
+          gap / offer.projected,
         ),
       })),
     };

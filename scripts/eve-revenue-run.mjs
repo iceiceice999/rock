@@ -9,6 +9,8 @@ import {
   readCoconalaPublicPage,
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
+import { relay } from './eve-revenue-cardputer.mjs';
+import { rememberLeads, monthlyText } from './eve-revenue-plan.mjs';
 import { search } from './eve-revenue-factory.mjs';
 import {
   checkConnection,
@@ -108,6 +110,7 @@ async function runCycle({
   connector,
   trust,
   scan = true,
+  cardputer,
   register,
   read = readCoconalaPublicPage,
   clock = Date.now,
@@ -188,10 +191,30 @@ async function runCycle({
       result.held.push({ id: r.id, state: r.state });
     }
   }
-  const summary = { ...result, ...ledger.report(clock()) };
+  // Deliver at most one new, public opportunity. Never open a transaction connector here.
+  const development = result.discovery?.development ?? [];
+  const firstSeen = new Set();
+  if (development.length && !stopped()) {
+    try {
+      for (const id of rememberLeads(root, development, clock())) firstSeen.add(id);
+    } catch {
+      result.leadHistoryHeld = true;
+    }
+  }
+  const lead = result.added[0]?.id ?? development.find(d => d.ceiling && firstSeen.has(d.id))?.id;
+  if (cardputer && lead && !stopped()) {
+    try {
+      result.cardputer = await cardputer(lead, root);
+    } catch {
+      result.cardputer = 'held';
+    }
+  }
+  const at = clock();
+  const summary = { ...result, ...ledger.report(at) };
+  save(join(root, 'monthly.txt'), monthlyText(summary, at));
   save(
     join(root, 'last-run.json'),
-    JSON.stringify({ at: clock(), ...summary }, null, 2) + '\n',
+    JSON.stringify({ at, ...summary }, null, 2) + '\n',
   );
   return summary;
 }
@@ -217,6 +240,7 @@ if (import.meta.main) {
         (a) =>
           ![
             '--watch',
+            '--cardputer',
             '--status',
             '--live',
             '--inbox',
@@ -226,12 +250,12 @@ if (import.meta.main) {
       )) ||
     (!install &&
       args.some((a) =>
-        ['--status', '--connection', '--scheduled'].includes(a),
+        ['--status', '--connection', '--scheduled', '--cardputer'].includes(a),
       ) &&
       args.length !== 1)
   )
     throw Error(
-      '引数は --install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
+      '引数は --cardputer、--install-connection <file>、--status、--connection、--scheduled または --watch、--inbox、--live の組合せです。省略時は公開募集を1回確認します。',
     );
   const ledger = journal(root, { readOnly: flags.has('--status') });
   const control = new AbortController();
@@ -260,6 +284,7 @@ if (import.meta.main) {
           infer,
           mode,
           register: registerBuild,
+          cardputer: flags.has('--cardputer') ? relay : null,
           manifest: install ? args[1] : undefined,
           scan: !flags.has('--inbox'),
         });

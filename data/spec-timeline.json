@@ -145,6 +145,23 @@
     {
       "date": "2026-12-21",
       "time": null,
+      "area": "earn",
+      "title": "案件を探すAgentと月70万円の目標",
+      "detail": "Cardputer ADVとMacで案件探しと下書きを進める。月ごとの必要件数と照合済みの着金を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-21 本人指示。案件を探すAgentを動かし、月70万円を目標にしてマイコンでも動かす"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-orders.mjs",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-21-earn-aa0e81"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
       "area": "noah-connect",
       "title": "Noahの依頼を画面を閉じても続け、保存した成果を検査する",
       "detail": "仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。",

@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from work_report import snapshot, report
+from work_relay import deliver
 
 
 class Device:
@@ -15,6 +16,8 @@ class Device:
     def write(self, cmd):
         if cmd == b'WORK STATE\n':
             self.lines.append(b'WORK STATE 1 1 1 OK 2 40 5 5 0 0 UNVERIFIED\n')
+        elif cmd == b'WORK LEAD dev 456 50000 5 8 1800000000\n':
+            self.lines.append(b'WORK RECEIVED 123 REVIEW\n' if self.bad_id else b'WORK RECEIVED 456 REVIEW\n')
         elif cmd == b'WORK LIST\n':
             self.lines.extend([b'WORK ROW 0 1 123 copy SKIP 30000 15 2 1800000000 3500 1220 0\n',
                                b'WORK ROW 7 5 0 social DRAFT 0 0 0 0 3500 1220 1\n',
@@ -31,6 +34,14 @@ class Device:
 
 
 class ReportTest(unittest.TestCase):
+    def test_usb_relay(self):
+        fields = 'dev 456 50000 5 8 1800000000'.split()
+        self.assertEqual(deliver(Device(), fields), 'REVIEW')
+        with self.assertRaises(ValueError):
+            deliver(Device(True), fields)
+        with self.assertRaises(ValueError):
+            deliver(Device(), fields + ['WORK OFF'])
+
     def test_report(self):
         data = snapshot(Device())
         self.assertIsNone(data['received_yen'])

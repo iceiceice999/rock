@@ -143,7 +143,7 @@ function setup(t, plan = offer) {
 
 await test('採算は1件分。応募過多・AI禁止・低予算は送信候補にしない', () => {
   assert.ok(offer.projected > 0 && offer.price < 10000);
-  assert.equal(offer.jobsForTarget, Math.ceil(300000 / offer.projected));
+  assert.equal(offer.jobsForTarget, Math.ceil(700000 / offer.projected));
   assert.match(offer.message, /生成AI/);
   assert.ok(offerFor({ ...page, applicants: 127 }, today).skip);
   assert.ok(offerFor({ ...page, budgetText: '5000円未満' }, today).skip);
@@ -228,7 +228,7 @@ await test('応募・仮払い・制作・独立検収・納品・購入者検�
   assert.equal(report.accounts.own.netYen, total.net);
   assert.equal(report.accounts.own.status, 'conditions');
   assert.equal(report.accounts.company.netYen, null);
-  assert.equal(total.gap, 300000 - total.net);
+  assert.equal(total.gap, 700000 - total.net);
   assert.equal(
     options.ledger.report(Date.parse('2026-12-31T15:00:00Z')).net,
     0,
@@ -349,7 +349,8 @@ await test('商品数が明示された一括提案だけを積算し、素材�
   const eight = many(8);
   assert.equal(eight.quantity, 8);
   assert.equal(eight.price, 8 * offer.price);
-  assert.equal(eight.jobsForTarget, 10);
+  assert.equal(eight.jobsForTarget, 23);
+  assert.equal(eight.applicationsForTarget, 230);
   assert.ok(many(11).skip);
   const two = many(2);
   const { run, next, proof, options, row, path } = setup(t, two);

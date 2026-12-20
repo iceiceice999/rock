@@ -18,7 +18,7 @@ import {
   readCoconalaPublicPage,
   readCoconalaRequest,
 } from '../lib/noah-coconala-pages.ts';
-import { draftFromArchive, opportunityType, schemeFor, trial } from './eve-revenue-scheme.mjs';
+import { developmentLeads, draftFromArchive, opportunityType, schemeFor, trial } from './eve-revenue-scheme.mjs';
 import { operationOptions, operationRunner } from './eve-operation.mjs';
 
 const day = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
@@ -125,7 +125,7 @@ export async function search({ turn = 0, today = day(), read = readCoconalaPubli
       failures.push(c.requestId);
     }
   }
-  return { scanned: board.length, candidates: candidates.length, failures, excluded, results };
+  return { scanned: board.length, candidates: candidates.length, failures, excluded, development: developmentLeads(board), results };
 }
 
 // The queue runs serially. One local opportunity per second at most, never
