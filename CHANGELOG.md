@@ -1,4 +1,5 @@
 ## 2026-12-21
+- [Eveの案件検索と月次報告](codex/tasks/318-eve-monthly-orders.md)をMacで運転し、Cardputer ADVで月70万円の試算とUSB受信を確認。実取引は未接続（main直接反映、b2b5e65039c）。
 - [Noahの工程再開・検収・本人受領と成果の再利用](codex/tasks/317-noah-durable-work.md)、Eveの並行処理、iOSの開発用MCPを追加（[PR #387](https://github.com/iceiceice999/rock/pull/387)、実装 fb0aded4e4c）。
 - [EveとNoahの料金方針](docs/structure/05-business.md#noah-fees)を記録。日常利用は無料とし、運営が受け取る料金は製品代、eSIM利用料、M&A成立時の16%に限定（設計のみ、main直接反映、fc011d21839）。
 - [Eveの端末内実行](codex/tasks/316-eve-submission-recovery.md)で提出直後の中断から再実行せず検査に進めるようにし、同じ依頼の重複指定とNoahの件数を照合（main直接反映、2fa83d0fd10）。
