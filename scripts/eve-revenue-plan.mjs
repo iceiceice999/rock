@@ -2,6 +2,7 @@
 import { COCONALA_DESK_POLICY as policy, proposalWinRate } from '../lib/sky-gig-desk.ts';
 import { join } from 'node:path';
 import { day, readInput, save } from './eve-revenue-evidence.mjs';
+import { feedbackText } from './eve-revenue-feedback.mjs';
 import { servicePlan } from './eve-revenue-scheme.mjs';
 
 export const monthlyTarget = 700_000;
@@ -71,6 +72,7 @@ export function monthlyText(report, now) {
       : '今回は検索なし'),
     ...(report.cardputer ? ['本体への転送　' + report.cardputer] : []),
     '提案の確認待ち ' + ready.length + '件　処理保留 ' + report.held.length + '件',
+    ...feedbackText(report.feedback),
     ...ready.map(job => 'https://coconala.com/requests/' + job.id + '　' + yen(job.price) + '　' + job.id + '/proposal.txt'),
     '開発の個別見積候補 ' + (scan?.development?.length ?? 0) + '件（一覧のみ。本文、対象範囲、納期、利用条件は未確認）',
     report.leadHistoryHeld ? '候補の履歴保存を保留' : '過去の開発候補は development.json に最大100件。受付状況は原文で再確認。',

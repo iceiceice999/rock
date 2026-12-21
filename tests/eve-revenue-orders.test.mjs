@@ -547,3 +547,205 @@ void test('Noahの定期運転は接続未確認の間は送信手段を開か�
   assert.equal(req.requestId, id);
   assert.equal(row().state, 'proposal');
 });
+
+// Run the actual state machine with four independent test signers. No HTTP,
+// personal data, real credentials, money or application submission.
+function learningDesk(t) {
+  const ctx = setup(t);
+  const { options, row, next, run, config } = ctx;
+  const keys = join(options.root, 'keys.json');
+  writeFileSync(keys, JSON.stringify(config), { mode: 0o600 });
+  const feedback = () => options.ledger.feedback(options.clock());
+  let seq = 123;
+  function add() {
+    const id = String(++seq);
+    const plan = offerFor({ ...page, requestId: id, url: 'https://coconala.com/requests/' + id }, today);
+    assert.equal(options.ledger.add(plan), true);
+    options.refresh = async () => plan;
+  }
+  async function finish(net) {
+    if (row().state !== 'trial') add();
+    const id = row().id;
+    await run();
+    const method = row().decision.method;
+    await next('apply', grant);
+    if (net === null) await next('order', { status: 'declined' });
+    else {
+      await next('order', { ...order, room: id });
+      await next('review', review);
+      await next('deliver', grant);
+      await next('accepted', { status: 'accepted', acceptedAt: now });
+      await next('paid', { ...payment, direct: payment.bank - net, deposit: 'bank-' + id });
+    }
+    assert.equal(row().state, net === null ? 'declined' : 'paid');
+    assert.equal(feedback().report.state, 'ready');
+    return method;
+  }
+  return { ...ctx, keys, feedback, add, finish };
+}
+
+await test('着金3件から新版を1件比較。失注は分母、未決着と試算は利益に含めない', async t => {
+  const { finish, feedback, add, run, row, options, sent } = learningDesk(t);
+  assert.equal(feedback().report.state, 'held');
+  for (let i = 0; i < 3; i++) assert.equal(await finish(1000), 'standard');
+  const other = { ...offer, quantity: 2, price: offer.price * 2 };
+  assert.equal(feedback().select(other).method, 'standard');
+  assert.equal(feedback().select(offer).method, 'specific-v1');
+  const first = row();
+  add();
+  await run();
+  assert.equal(row().decision.method, 'specific-v1');
+  assert.notEqual(row().agent, first.agent);
+  assert.deepEqual(row().offer.message.split('\n').sort(), offer.message.split('\n').sort());
+  assert.equal(row().offer.price, offer.price);
+  assert.equal(row().offer.due, offer.due);
+  assert.equal(feedback().select(offer).method, 'standard');
+  const entry = feedback().report.groups[0];
+  assert.equal(entry.pending, 1);
+  assert.equal(entry.specific.perProposalYen, null);
+  assert.equal(entry.standard.netYen, 3000);
+  const response = await cycle({ ...options, scan: false, connector: undefined });
+  assert.deepEqual(response.feedback, feedback().report);
+  assert.match(readFileSync(join(options.root, 'monthly.txt'), 'utf8'), /新版の結果待ち/);
+  assert.equal(sent.length, 6);
+  assert.equal(await finish(null), 'standard');
+  const { standard } = feedback().select(offer);
+  assert.deepEqual(standard, { decided: 4, paid: 3, declined: 1, netYen: 3000, perProposalYen: 750 });
+});
+
+await test('実益で新版を優先し対照を残す。赤字なら次の案件を標準版へ戻し再起動後も再現', async t => {
+  const { finish, feedback, row, options, sent, add, run } = learningDesk(t);
+  for (let i = 0; i < 12; i++) {
+    const selected = feedback().select(offer).method;
+    assert.equal(await finish(selected === 'standard' ? 1000 : 2500), selected);
+  }
+  const before = feedback().report;
+  assert.equal(before.groups[0].specific.paid, 5);
+  assert.equal(before.groups[0].preferred, 'specific-v1');
+  assert.equal(before.groups[0].method, 'specific-v1');
+  options.ledger.close();
+  options.ledger = journal(options.root);
+  assert.deepEqual(feedback().report, before);
+  assert.doesNotMatch(JSON.stringify(before), /ノート|bank-|992|avokado-orders/);
+  assert.equal(await finish(-100), 'specific-v1');
+  assert.equal(row().net, -100);
+  const loss = feedback().report.groups[0];
+  assert.equal(loss.specific.netYen, 12400);
+  assert.equal(loss.preferred, 'standard');
+  assert.match(loss.reason, /赤字/);
+  add();
+  await run();
+  assert.equal(row().decision.method, 'standard');
+  assert.equal(sent.length, 26);
+});
+
+await test('標準版の実績が優位なら維持。確定前の見積りも一度の高利益も昇格根拠にならない', async t => {
+  const { finish, feedback } = learningDesk(t);
+  for (let i = 0; i < 12; i++) {
+    const specific = feedback().select(offer).method === 'specific-v1';
+    await finish(!specific ? 1000 : i === 3 ? 6000 : 700);
+  }
+  const g = feedback().report.groups[0];
+  assert.ok(g.specific.perProposalYen > g.standard.perProposalYen);
+  assert.equal(g.preferred, 'standard');
+});
+
+await test('一つでも証拠が無効、署名者変更、原本差替え、停止指定なら学習を保留する', async t => {
+  const { feedback, finish, path, keys, config, options } = learningDesk(t);
+  for (let i = 0; i < 3; i++) await finish(1000);
+  const clean = feedback().report;
+  for (const file of ['apply', 'order', 'review', 'deliver', 'accepted', 'paid'].map(x => path(x + '.proof.json')).concat(path('agent.zip'), keys)) {
+    const content = readFileSync(file);
+    writeFileSync(file, file === keys ? JSON.stringify({ ...config, seller: '993' }) : '{}');
+    assert.equal(feedback().report.state, 'held');
+    assert.equal(feedback().select(offer).method, 'standard');
+    writeFileSync(file, content);
+    assert.deepEqual(feedback().report, clean);
+  }
+  writeFileSync(join(options.root, 'STOP-FEEDBACK'), '');
+  assert.equal(feedback().select(offer).method, 'standard');
+  assert.match(feedback().report.reason, /停止/);
+});
+
+await test('失注の署名と台帳上の金額・版を再照合し、別の担当に実益を移さない', async t => {
+  const { feedback, finish, proof, row, options } = learningDesk(t);
+  await finish(null);
+  proof('order', { status: 'funded' });
+  assert.equal(feedback().report.state, 'held');
+  proof('order', { status: 'declined' });
+  await finish(1000);
+  const r = row();
+  options.ledger.update(r, 'paid', { net: 500000 });
+  assert.equal(feedback().report.state, 'held');
+  options.ledger.update(r, 'paid', { net: 1000, offer: { ...r.offer, scheme: { ...r.offer.scheme, method: 'specific-v1' } } });
+  assert.equal(feedback().report.state, 'held');
+});
+
+await test('送信を無効にした定期検索でも名義の一致した着金と失注だけを取り込み、再実行で増えない', async t => {
+  const { run, proof, next, options, sent, add, row } = learningDesk(t);
+  const reconcile = () => cycle({
+    ...options, scan: false, trust: undefined, connector: undefined,
+    infer: () => assert.fail('照合中に制作を開始'),
+    read: () => assert.fail('照合中に通信'),
+  });
+  await run();
+  await next('apply', grant);
+  proof('order', order);
+  await reconcile();
+  assert.equal(row().state, 'applied');
+  await run();
+  await next('review', review);
+  await next('deliver', grant);
+  proof('accepted', { status: 'accepted', acceptedAt: now });
+  await reconcile();
+  assert.equal(row().state, 'accepted');
+  proof('paid', payment);
+  const a = await reconcile();
+  assert.equal(a.feedback.groups[0].standard.netYen, payment.bank - payment.direct);
+  assert.deepEqual((await reconcile()).feedback, a.feedback);
+  add();
+  await run();
+  await next('apply', grant);
+  proof('order', { status: 'declined' });
+  const final = await reconcile();
+  assert.equal(final.feedback.groups[0].standard.declined, 1);
+  assert.equal(sent.length, 3);
+});
+
+await test('優先後の連続受付でも対照を残し、署名後の版の付け替えは認めない', async t => {
+  const { finish, feedback, row, options, add, run } = learningDesk(t);
+  for (let i = 0; i < 12; i++)
+    await finish(feedback().select(offer).method === 'standard' ? 1000 : 2500);
+  const assigned = [];
+  for (let i = 0; i < 5; i++) {
+    add();
+    await run();
+    assigned.push(row().decision.method);
+  }
+  assert.equal(assigned.filter(m => m === 'standard').length, 1);
+  const older = options.ledger.rows().find(r => r.offer.scheme.method && r.state === 'paid');
+  // A changed version label or unsigned retry metadata cannot relabel the signed proposal.
+  const unchanged = { ...older.offer.scheme, method: undefined };
+  options.ledger.update(older, 'paid', { offer: { ...older.offer, scheme: unchanged } });
+  assert.equal(feedback().report.state, 'held');
+});
+
+await test('古い募集の赤字確定を、その後の募集が既に5件確定していても取りこぼさない', async t => {
+  const { finish, feedback, options, row, add, run, next, proof } = learningDesk(t);
+  for (let i = 0; i < 3; i++) await finish(1000);
+  add();
+  await run();
+  assert.equal(row().decision.method, 'specific-v1');
+  await next('apply', grant);
+  await next('order', order);
+  await next('review', review);
+  await next('deliver', grant);
+  await next('accepted', { status: 'accepted', acceptedAt: now });
+  const late = row();
+  proof('paid', { ...payment, direct: payment.bank + 100, postedAt: now + 1000 });
+  for (let i = 0; i < 6; i++) await finish(1000);
+  options.clock = () => now + 1000;
+  await advance(late, options);
+  assert.equal(late.net, -100);
+  assert.match(feedback().select(offer).reason, /赤字/);
+});

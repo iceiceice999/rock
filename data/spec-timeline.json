@@ -146,6 +146,23 @@
       "date": "2026-12-21",
       "time": null,
       "area": "earn",
+      "title": "実利益からAgentの提案と制作手順を選ぶ",
+      "detail": "同条件の案件で着金と確定直接費、失注を比較し、新規の仕事だけに反映する。根拠の撤回と赤字で標準版に戻す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "本人指示。実際に稼いだ利益をもとに"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-revenue-feedback.mjs",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-21-earn-6209f8"
+    },
+    {
+      "date": "2026-12-21",
+      "time": null,
+      "area": "earn",
       "title": "案件を探すAgentと月70万円の目標",
       "detail": "Cardputer ADVとMacで案件探しと下書きを進める。月ごとの必要件数と照合済みの着金を分ける。",
       "source": {

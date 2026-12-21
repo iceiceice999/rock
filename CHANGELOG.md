@@ -1,4 +1,5 @@
 ## 2026-12-21
+- [Eveの実利益による担当選択](codex/tasks/319-eve-profit-feedback.md)をMacの案件検索に追加。着金・確定直接費・失注を照合して新規案件の提案と制作手順を選ぶ（mainへ直接反映）。
 - [Eveの案件検索と月次報告](codex/tasks/318-eve-monthly-orders.md)をMacで運転し、Cardputer ADVで月70万円の試算とUSB受信を確認。実取引は未接続（main直接反映、b2b5e65039c）。
 - [Noahの工程再開・検収・本人受領と成果の再利用](codex/tasks/317-noah-durable-work.md)、Eveの並行処理、iOSの開発用MCPを追加（[PR #387](https://github.com/iceiceice999/rock/pull/387)、実装 fb0aded4e4c）。
 - [EveとNoahの料金方針](docs/structure/05-business.md#noah-fees)を記録。日常利用は無料とし、運営が受け取る料金は製品代、eSIM利用料、M&A成立時の16%に限定（設計のみ、main直接反映、fc011d21839）。

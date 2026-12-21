@@ -14,6 +14,7 @@ import { rememberLeads, monthlyText } from './eve-revenue-plan.mjs';
 import { search } from './eve-revenue-factory.mjs';
 import {
   checkConnection,
+  configuration,
   beforeSending,
   installConnection,
 } from './eve-revenue-connection.mjs';
@@ -157,6 +158,10 @@ async function runCycle({
     .filter(
       (r) => !['paid', 'failed_trial', 'expired', 'declined'].includes(r.state),
     );
+  // The hourly worker can reconcile signed outcomes already on disk, even
+  // with no signed-in browser. Never give those keys to a sending operation.
+  const receipts = !trust && active.some(r => ['applied', 'delivered', 'accepted'].includes(r.state))
+    ? configuration(root, ledger).trust : null;
   active.sort(
     (a, b) =>
       Number(a.state === 'trial') - Number(b.state === 'trial') ||
@@ -170,13 +175,15 @@ async function runCycle({
       if (applies >= 7 && ['proposal', 'trial'].includes(r.state)) continue;
       const before = r.applied;
       try {
+        const settleOnly = !!receipts && ['applied', 'delivered', 'accepted'].includes(r.state);
         await advance(r, {
           ledger,
           root,
           signal,
           infer,
-          connector,
-          trust,
+          connector: settleOnly ? undefined : connector,
+          trust: settleOnly ? receipts : trust,
+          settleOnly,
           refresh,
           clock,
         });
@@ -210,7 +217,7 @@ async function runCycle({
     }
   }
   const at = clock();
-  const summary = { ...result, ...ledger.report(at) };
+  const summary = { ...result, ...ledger.report(at), feedback: ledger.feedback(at).report };
   save(join(root, 'monthly.txt'), monthlyText(summary, at));
   save(
     join(root, 'last-run.json'),
@@ -263,8 +270,10 @@ if (import.meta.main) {
   for (const event of ['SIGINT', 'SIGTERM'])
     process.once(event, () => control.abort());
   try {
-    if (flags.has('--status'))
-      console.log(JSON.stringify(ledger.report(Date.now()), null, 2));
+    if (flags.has('--status')) {
+      const now = Date.now();
+      console.log(JSON.stringify({ ...ledger.report(now), feedback: ledger.feedback(now).report }, null, 2));
+    }
     else {
       const mode = install
         ? 'install'

@@ -31,8 +31,10 @@ import {
 import { postingFromCoconalaPage } from '../lib/noah-coconala-pages.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from '../lib/noah-business.ts';
 import { noahWorkRevenueReceipt } from '../lib/noah-work-revenue-receipt.ts';
-import { actionInput, sha } from '../toolkits/noah-coconala/jobs.mjs';
+import { sha } from '../toolkits/noah-coconala/jobs.mjs';
+import { applyAction, deliverAction } from './eve-revenue-actions.mjs';
 import { draftFromArchive, schemeFor, trial } from './eve-revenue-scheme.mjs';
+import { profitFeedback, specificOffer } from './eve-revenue-feedback.mjs';
 
 import { monthlyPlan, monthlyTarget as target, quote } from './eve-revenue-plan.mjs';
 function check(valid, reason) {
@@ -139,6 +141,13 @@ export function journal(root, { readOnly = false } = {}) {
       .value;
   }
   const device = setting('device', readOnly ? null : randomUUID());
+  // Read the pin and the journal from the same account. Never bind an identity
+  // or open a connector when evaluating results.
+  function feedback(now) {
+    const pin = db.prepare("SELECT value FROM settings WHERE name='identity'").get()?.value;
+    return profitFeedback(root, device, pin, () =>
+      db.prepare('SELECT id,state,record,deposit,room,revision FROM jobs ORDER BY rowid').iterate(), now);
+  }
   const rows = () =>
     db
       .prepare('SELECT record FROM jobs ORDER BY rowid')
@@ -248,6 +257,7 @@ export function journal(root, { readOnly = false } = {}) {
   return {
     add,
     rows,
+    feedback,
     paused,
     report,
     identityMatches: (trust) => {
@@ -302,11 +312,15 @@ function grant(proof, now) {
 
 export async function advance(
   r,
-  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now },
+  { ledger, root, trust, connector, refresh, infer, signal, clock = Date.now, settleOnly = false },
 ) {
-  const { id, offer: o } = r;
+  if (settleOnly && (connector || !['applied', 'delivered', 'accepted'].includes(r.state))) return;
+  const { id } = r;
+  let o = r.offer;
   const dir = privateDir(join(root, id));
-  const change = (state, fields) => ledger.update(r, state, fields);
+  const change = (state, fields) => ledger.update(r, state,
+    ['paid', 'declined', 'failed_trial'].includes(state)
+      ? { ...fields, settledAt: clock() } : fields);
   const zip = join(dir, 'agent.zip');
   const file = join(dir, 'avokado-' + id + '.txt');
   const verified = [];
@@ -390,9 +404,11 @@ export async function advance(
   }
   if (r.state === 'trial') {
     if (day(clock()) > o.source.closesOn) return change('expired');
+    const decision = ledger.feedback(clock()).select(o);
+    if (decision.method === 'specific-v1') o = specificOffer(o);
     const result = await trial(o.scheme, infer, signal);
     if (!result.compiled)
-      return change('failed_trial', { checks: result.checks });
+      return change('failed_trial', { offer: o, decision, checks: result.checks });
     save(zip, result.compiled.bytes);
     save(join(dir, 'proposal.txt'), o.message + '\n');
     save(
@@ -405,6 +421,7 @@ export async function advance(
           price: o.price,
           projected: o.projected,
           assumptions: o.assumptions,
+          decision,
           jobsForTarget: o.jobsForTarget,
           applicationsForTarget: o.applicationsForTarget,
           paidYen: null,
@@ -414,6 +431,8 @@ export async function advance(
       ) + '\n',
     );
     change('proposal', {
+      offer: o,
+      decision,
       agent: sha(result.compiled.bytes),
       checks: result.checks,
       selections: result.selections,
@@ -421,13 +440,7 @@ export async function advance(
   }
   if (r.state === 'proposal') {
     if (day(clock()) > o.source.closesOn) return change('expired');
-    const action = actionInput('apply', {
-      requestId: r.apply,
-      target: id,
-      message: o.message,
-      price: o.price,
-      due: o.due,
-    });
+    const action = applyAction(r);
     const proof = ask('apply', {
       action,
       requestId: r.apply,
@@ -436,7 +449,9 @@ export async function advance(
     if (!proof || !connector || connector.enabled === false) return;
     if (r.blockedGrant === digest(proof)) return;
     permit(action.kind, proof);
-    const current = await refresh(o.source.url);
+    const refreshed = await refresh(o.source.url);
+    const current = o.scheme.method === 'specific-v1' && refreshed && !refreshed.skip
+      ? specificOffer(refreshed) : refreshed;
     check(
       current?.terms === o.terms &&
         current.message === o.message &&
@@ -466,6 +481,7 @@ export async function advance(
     const proof = orderProof();
     if (!proof) return;
     if (proof.status === 'declined') return change('declined');
+    if (settleOnly) return;
     const inputs = [proof.material].flat();
     check(
       proof.status === 'funded' &&
@@ -524,13 +540,7 @@ export async function advance(
       review.pass === true && review.humanReviewed === true,
       '独立検収待ち',
     );
-    const action = actionInput('deliver', {
-      requestId: r.deliver,
-      target: r.room,
-      message: 'ご依頼の' + o.unit + 'をお送りします。内容をご確認ください。',
-      filename: 'avokado-' + id + '.txt',
-      sha256: r.artifact,
-    });
+    const action = deliverAction(r);
     const proof = ask('deliver', {
       ...work,
       review: digest(review),
