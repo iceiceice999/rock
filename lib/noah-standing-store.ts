@@ -188,12 +188,12 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       return write(async () => changed(await db().prepare(`UPDATE noah_standing_agents SET state = 'paused', reason = 'failures', updated_at = ?, revision = revision + 1
         WHERE owner_id = ? AND agent_id = ? AND state = 'on' AND fail_streak >= ?`).bind(now, ownerId, agentId, limit).run()));
     },
-    /** 始める候補: on・印なし・時の来た待ちの出来事がある Agent（いちばん古い出来事の順）。 */
+    /** 始める候補: on・印なし・時の来た待ちの出来事がある Agent（いちばん古い出来事の順）。手の結果（鍵の頭 hand:。作業票 293）だけでは起こさない（次に起きた時に届く）。 */
     async candidates(now: number, limit: number, ownerId?: string): Promise<StandingAgentRow[]> {
       const d = readDb(); if (!d) return [];
       const s = scoped(ownerId, 'a.owner_id');
       return read(async () => (await all(d.prepare(`SELECT ${AGENT_COLUMNS.split(', ').map((c) => `a.${c}`).join(', ')}, min(e.created_at) AS oldest FROM noah_standing_agents a
-        JOIN noah_standing_events e ON e.owner_id = a.owner_id AND e.agent_id = a.agent_id AND e.status = 'pending' AND e.not_before <= ?
+        JOIN noah_standing_events e ON e.owner_id = a.owner_id AND e.agent_id = a.agent_id AND e.status = 'pending' AND e.not_before <= ? AND e.event_key NOT LIKE 'hand:%'
         WHERE a.state = 'on' AND a.running_run_id IS NULL${s.sql}
         GROUP BY a.owner_id, a.agent_id ORDER BY oldest, a.owner_id, a.agent_id LIMIT ?`).bind(now, ...s.args, limit))).map(agentOf), []);
     },

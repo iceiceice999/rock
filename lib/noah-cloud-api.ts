@@ -36,6 +36,8 @@ type Dependencies = {
   personalPrompt?: (plan: SavedPersonalPlan, input: string) => string;
   /** 仕事の記録の cloud に足す印（続けて任せた回だけ）。 */
   workMark?: { standing: true };
+  /** 続けて任せた回の文の版（手を持つ回だけ noah-standing-v2。作業票 293）。省くと NOAH_STANDING_PROMPT_VERSION（v1）。 */
+  promptVersion?: string;
   /**
    * Cabin の範囲の門（作業票 285。lib/noah-cabin-server.ts の noahCabinRangeReader）。NOAH_CABINS が閉じている時は undefined で、何も読まない。
    * Cabin を持つ人にだけ、作った人が決めた物差し（1 日の回数・先に通す）を、実行の受付に添える。今ある動きは、せまくしない。
@@ -227,7 +229,7 @@ export function createNoahCloudApi(deps: Dependencies) {
         const hashParts = [project, profile, NOAH_CLOUD_PROFILES[profile].sha256, input.connectionId, input.prompt];
         if (design) hashParts.push('eve-trial-v1', JSON.stringify(design));
         if (personal) hashParts.push('noah-personal-v1', personal.id, String(personal.revision));
-        if (deps.personalPrompt) hashParts.push(NOAH_STANDING_PROMPT_VERSION);
+        if (deps.personalPrompt) hashParts.push(deps.promptVersion ?? NOAH_STANDING_PROMPT_VERSION);
         if (language) hashParts.push('eve-combination', language as NoahLocale);
         const hash = await noahCloudDigest(JSON.stringify(hashParts));
         if (work && (work.noahRemote?.cloud?.projectId !== project || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud.purpose !== input.purpose)) throw new NoahAgentError('同じ依頼IDの内容は変更できません。', 409);
