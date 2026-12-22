@@ -1070,6 +1070,7 @@
         "data/material-*",
         "data/ecosystem-research.json",
         "toolkits/fashion-brand-ops/**",
+        "toolkits/youtube-mp3/**",
         "tests/csv-*",
         "tests/campus-*",
         "tests/coconala-*",
