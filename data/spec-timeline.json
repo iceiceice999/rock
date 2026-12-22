@@ -76,6 +76,23 @@
   ],
   "points": [
     {
+      "date": "2026-12-22",
+      "time": "17:05",
+      "area": "eve",
+      "title": "iPhoneで声をかけてDJIマイクの録音を始める・終える",
+      "detail": "選んだ入力で日本語の合図を待ち、録音と認識できた文字をアプリ内に保存する。DJI実機は未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "iPhoneのEveでDJIマイクを使い、声で録音を開始・終了する"
+      },
+      "status": "code",
+      "evidence": "toolkits/eve-voice-ios/App/Recorder.swift",
+      "also": [
+        "device"
+      ],
+      "id": "2026-12-22-eve-10835f"
+    },
+    {
       "date": "2026-12-21",
       "time": "05:21",
       "area": "money",
