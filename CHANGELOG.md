@@ -1,5 +1,5 @@
 ## 2026-12-22
-- [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映）。
+- [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映、3e7b78db88e）。
 - [ChromeのMP3ボタン](codex/tasks/321-youtube-mp3.md)を `toolkits/youtube-mp3/` に追加し、MacでのMP3変換を自作音声で確認（main直接反映、5443b79bf17）。
 - [Eve メモ](toolkits/eve-voice-ios/README.md)のiPhone版を試作。外部マイクの選択、日本語の合図での録音・保存、再生、音声と文字の共有に対応。DJI受信機での実機確認は未実施（[作業票320](codex/tasks/320-eve-voice-ios.md)、main直接反映、2e9c351f924）。
 
