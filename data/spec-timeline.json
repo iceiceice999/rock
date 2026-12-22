@@ -95,6 +95,25 @@
     {
       "date": "2026-12-22",
       "time": null,
+      "area": "eve",
+      "title": "Eveで制作と学習を分担し、モデルの条件を比較する",
+      "detail": "端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "資料のうちavokadoで活かせるものを"
+      },
+      "status": "code",
+      "evidence": "lib/eve-workshop.ts",
+      "also": [
+        "compute",
+        "device",
+        "esim"
+      ],
+      "id": "2026-12-22-eve-26e978"
+    },
+    {
+      "date": "2026-12-22",
+      "time": null,
       "area": "other",
       "title": "ChromeのYouTube動画下にMP3ボタンを追加",
       "detail": "本人が音質と保存方法を選び、Macで変換する。Chromeへの追加は手動。",

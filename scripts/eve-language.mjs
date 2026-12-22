@@ -4,6 +4,7 @@ import { compileTeam, runTeam } from '../lib/eve-team.ts';
 import { checkEveAnswer, runEve } from '../lib/eve-language-run.ts';
 
 const help = [
+  'node scripts/eve-language.mjs studio OUTPUT.html',
   'node scripts/eve-language.mjs design "GOAL" [--model MODEL]',
   'node scripts/eve-language.mjs design-table INSTRUCTION.txt --model MODEL',
   'node scripts/eve-language.mjs check FILE.eve',
@@ -15,6 +16,11 @@ const help = [
 
 async function main([mode, file, ...args]) {
   if (mode === '--help') return console.log(help);
+  if (mode === 'studio' && file?.endsWith('.html') && !args.length) {
+    const { writeFile } = await import('node:fs/promises');
+    const { buildWorkshop } = await import('./eve-workshop.mjs');
+    return writeFile(file, await buildWorkshop(), { flag:'wx', mode:0o600 });
+  }
   if (!file || !['check','plan','run','verify','design','design-table'].includes(mode)) throw Error(help);
   if (mode === 'design') {
     if (args.length && (args.length !== 2 || args[0] !== '--model')) throw Error(help);

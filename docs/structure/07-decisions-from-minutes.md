@@ -1,5 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
 
+- 2026-12-22 本人指示。資料のうちavokadoで活かせるものを[既存の機能と試験](../../codex/tasks/322-avokado-adoption.md)に取り入れる。無料枠を比較し、Eveの制作・読み上げ・学習と事前確認を支援する。miiの距離計とeSIMは試験に限る。
 - 2026-12-22 本人依頼。ChromeのYouTube動画の下に[MP3ボタン](../../toolkits/youtube-mp3/)を作り、このMacに変換用の補助プログラムを登録する。Chromeへの拡張追加は本人が行う。
 
 - 2026-12-22 本人依頼。まず[iPhoneのEveでDJIマイクを使い、声で録音を開始・終了する](04-eve-noa-amc-sky.md#eve-voice-ios)。
