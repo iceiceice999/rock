@@ -1,3 +1,6 @@
+## 2026-12-22
+- [ChromeのMP3ボタン](codex/tasks/321-youtube-mp3.md)を `toolkits/youtube-mp3/` に追加し、MacでのMP3変換を自作音声で確認（main直接反映、5443b79bf17）。
+
 ## 2026-12-21
 - [Eveの実利益による担当選択](codex/tasks/319-eve-profit-feedback.md)をMacの案件検索に追加。着金・確定直接費・失注を照合して新規案件の提案と制作手順を選ぶ（mainへ直接反映）。
 - [Eveの案件検索と月次報告](codex/tasks/318-eve-monthly-orders.md)をMacで運転し、Cardputer ADVで月70万円の試算とUSB受信を確認。実取引は未接続（main直接反映、b2b5e65039c）。

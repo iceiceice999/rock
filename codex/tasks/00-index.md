@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
 - ✅ [318 案件検索とCardputer ADVの月70万円の試算](318-eve-monthly-orders.md)（2026-12-21、b2b5e65039c）。Macの定期検索と実機のUSB受信を確認。単独Wi-Fi、実取引と収益は未確認。
 - ✅ [317 Noahの工程再開と検収、Eveの並行処理とiOSの開発用MCP](317-noah-durable-work.md)（2026-12-21、fb0aded4e4c）。受領した成果の再利用まで実装。本番・実機は未確認。
