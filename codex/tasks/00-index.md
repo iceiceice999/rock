@@ -4,6 +4,11 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - ✅ [322 Eveの制作室とmii・eSIMの記録照合](322-avokado-adoption.md)（2026-12-22、3e7b78db88e）。端末内で設計、読み上げ、モデル比較と学習を支援。実機は未確認。
+- 進行中 [323 12月22日の音声メモの記録](323-noah-memo-20261222-records.md)。決定の記録・年表・索引を更新。
+- 未着手 [324 Agent 詳細の見本 d「成果」](324-noah-detail-outcome.md)。照合済みの着金を表示。
+- 未着手 [325 給付の申請もれを探す Agent](325-noah-benefit-finder.md)。9 つの答えを端末内で照合。
+- 未着手 [326 お年寄り 5 人の試行の道具](326-noah-pilot-seniors.md)。325 の後。
+- 未着手 [327 eSIM 実回線の Endorse 実験](327-esim-endorse-live.md)。本人が使う手順書と確認用の道具。
 - ✅ [321 ChromeのYouTube動画下にMP3ボタンを追加](321-youtube-mp3.md)（2026-12-22、5443b79bf17）。Mac用の補助プログラムを登録。実際のYouTube音声の保存は未確認。
 - ✅ [320 iPhone版Eve メモ](320-eve-voice-ios.md)（2026-12-22、2e9c351f924）。声による録音開始・終了を実装。シミュレータ6件と署名なしビルド成功。DJI実機は未確認。
 - ✅ [319 実利益をもとにAgentの提案と制作手順を改善](319-eve-profit-feedback.md)（2026-12-21、c1f7f595b3a）。Macの定期検索に反映。実取引の署名元登録待ち。増益は未確認。
