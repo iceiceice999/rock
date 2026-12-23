@@ -66,15 +66,15 @@ export async function bunshinConfirm(generate, question: string, judgement: Buns
 `ask` の順（設計書 5.5 の 1〜19）:
 
 1. 組が `active` で期限の内、本人の行が `frozen` でない。違えば 409「この相手には、今は聞けません。」。
-2. （3 の後に見る）回数。組ごとに、直近 24 時間で 10 問・10 分で 3 問。超えたら 429「今日は、もう聞けません。明日、聞いてください。」。取り下げた質問も数える。
-3. 7 日以内の、同じ組の質問で `bunshinOverlap >= 0.6` の物があれば、それを返す（`asked: { id, repeated: true }`）。新しい行・知らせ・モデルの呼び出しは 0。`withdrawn` は見ない。
+2. 7 日以内の、同じ組の質問で `bunshinOverlap >= 0.6` の物があれば、それを返す（`asked: { id, repeated: true }`）。新しい行・知らせ・モデルの呼び出しは 0。`withdrawn` は見ない。
+3. 回数。組ごとに、直近 24 時間で 10 問・10 分で 3 問。超えたら 429「今日は、もう聞けません。明日、聞いてください。」。取り下げた質問も数える。
 4. 休み → `resting`。`pending` の材料か `new` の言葉がある → `reading`。語の種類が必ず本人の物 → `topic`。この 3 つはモデルを呼ばない。
 5. 候補（設計書の 7・8）→ `bunshinMatch` → `bunshinConfirm` → `bunshinDecide`。
 6. 予想は、`decidedOpen: true`・`provisionalOpen: true`・`openProvisionals: 0` で計算した物。`predicted_*` に入れる。
 7. この票では、返事はいつも `answer_kind = 'ask'`・`shadow = 1`・`state = 'waiting'`・`ask_expires_at` は 72 時間後。
 8. 行を書いた後で、本人に `notify(owner, 'bunshin-ask:<id>')`。1 日 5 回まで（数えるのは表の行。`tick` で数え直さない）。知らせが失敗しても、行は残す。
 
-- 回数は、`noah_bunshin_questions` の行の数で数える。同じ質問の繰り返し（3）は行を作らないので、回数に入らない。答えも費用も増えないので、これでよい。回数の確かめ（2）は、同じ質問の確かめ（3）の**後**に行う。
+- 回数は、`noah_bunshin_questions` の行の数で数える。同じ質問の繰り返し（2）は行を作らないので、回数に入らない。答えも費用も増えないので、これでよい。順番を入れ替えない。
 - 質問・戻し方・一言・引用は、本人の鍵で暗号にする。`aad` は `question:<id>`・`undo:<id>`・`note:<id>`・`quotes:<id>`。
 - `evidence` の列には、言葉の id・種類・新しさ・日付だけを入れる。引用の文字は `quotes_cipher` だけ。
 

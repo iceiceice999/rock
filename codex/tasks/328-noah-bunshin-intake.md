@@ -41,7 +41,7 @@
 2. `drizzle/meta/_journal.json` と `drizzle-main/meta/_journal.json` の `entries` の最後に、1 行ずつ足す。`idx` は最後の行 + 1、`version` は `"6"`、`when` は最後の行の `when` + 1、`tag` は `"0095_noah_bunshin"`、`breakpoints` は `true`。
 3. `db/schema.ts` の最後に、表 7 つと索引 19 個を `sqliteTable` で書く。書き方は同じ file の `noahTrustSettings`・`noahTrustRequests`（4448 行の近く）を手本にする。変数名は `noahBunshinOwners`・`noahBunshinPairs`・`noahBunshinSources`・`noahBunshinStatements`・`noahBunshinQuestions`・`noahBunshinGates`・`noahBunshinChecks`。
 4. `tests/migration-union.test.mjs` に新しい file 名を足す。274 行の近くの一覧と、627〜636 行の近くの分岐。足し方は `0090_noah_trust.sql` と同じにする（trigger は 0 個）。
-5. `node scripts/database-status.mjs --help` と `package.json` の `database:` で始まる命令を見て、`data/database-status.json` と `docs/database-status.md` を作り直す。手で数字を書かない。
+5. `npm run database:status` で、`data/database-status.json` と `docs/database-status.md` を作り直す。手で数字を書かない。
 6. `tests/database-status.test.mjs` の期待を、足した分だけ変える。`tableCount` は 352 → 359、`migrationCount` は 72 → 73、`latestMigration` は `0095_noah_bunshin.sql`。main が進んでいて元の数が違う時は、「今の main の数 + 7」「+ 1」にする。
 7. `npm run schema:check`・`npm run database:check`・`node --experimental-strip-types --test tests/migration-union.test.mjs tests/database-status.test.mjs` が通るまで、次へ進まない。
 
