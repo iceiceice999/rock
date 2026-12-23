@@ -217,7 +217,7 @@ export async function runJobs(directories) {
 }
 
 const help = [
-  'node scripts/eve-amc.mjs crew [claude | mix | local][+code=codex ...]',
+  'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
@@ -230,7 +230,7 @@ const help = [
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
   if (command === 'crew' && !args.length) {
-    const rows = await crewStatus(readCrew(directory ?? 'claude'));
+    const rows = await crewStatus(readCrew(directory ?? 'qwen'));
     if (rows.some(row => !row.ready)) process.exitCode = 3;
     return console.log(JSON.stringify(rows,null,2));
   }

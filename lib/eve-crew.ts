@@ -1,41 +1,45 @@
 // 本人が選ぶ役割表。仕事の種類ごとに頭脳を1つ割り当てる。
 // 依頼文・Agentの設計案・モデルの返答は、仕事の種類だけを書ける。モデル名や接続先は書けない。
+import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
+
 export const CREW_WORK = ['design', 'code', 'write', 'search', 'chores'] as const;
 export type CrewWork = (typeof CREW_WORK)[number];
 export const CREW_WORK_LABEL: Record<CrewWork, string> = {
   design: '設計・判断・見直し',
   code: 'コードと操作手順',
   write: '文章',
-  search: 'ウェブの検索',
+  search: '調べ物（百科事典の検索）',
   chores: '抜き出し・分類・整形',
 };
 
 export type CrewEngine = {
-  provider: 'claude' | 'codex' | 'local' | 'huihui';
-  model: string; // local の auto は、端末にある通常版から工程別に選ぶ
+  provider: 'local' | 'huihui' | 'codex';
+  model: string; // auto は、端末にある通常版のQwenから仕事の種類で選ぶ
   external: boolean;
-  search: boolean;
 };
-const claude = (model: string): CrewEngine => ({ provider: 'claude', model, external: true, search: true });
-const local = (model: string): CrewEngine => ({ provider: 'local', model, external: false, search: false });
+const local = (model: string): CrewEngine => ({ provider: 'local', model, external: false });
 export const CREW_ENGINES: Readonly<Record<string, CrewEngine>> = Object.freeze({
-  fable: claude('claude-fable-5-2'),
-  opus: claude('claude-opus-5-6'),
-  sonnet: claude('claude-sonnet-5-6'),
-  haiku: claude('claude-haiku-5-5'),
-  codex: { provider: 'codex', model: 'codex', external: true, search: false },
   qwen: local('auto'),
   'qwen2.5:1.5b': local('qwen2.5:1.5b'),
   'qwen3:4b': local('qwen3:4b'),
   // 同意と版の照合が済んだ物だけ。ここに書いてあっても、同意がなければ動かない。
-  huihui: { provider: 'huihui', model: 'huihui', external: false, search: false },
+  huihui: { provider: 'huihui', model: 'huihui', external: false },
+  codex: { provider: 'codex', model: 'codex', external: true },
 });
+// ollama/gemma3:4b のように、本人が端末に入れたほかのモデルも名前で選べる。
+// 制限を外したモデルは同意が要るため huihui だけ。-cloud は端末の外で動くため使わない。
+export function crewEngine(seat: unknown): CrewEngine | null {
+  if (typeof seat !== 'string') return null;
+  if (Object.hasOwn(CREW_ENGINES, seat)) return CREW_ENGINES[seat];
+  const model = /^ollama\/([a-z0-9][a-z0-9._/-]{0,80}:[a-z0-9][a-z0-9._-]{0,60})$/iu.exec(seat)?.[1];
+  return model && !/cloud/iu.test(model) && !isNoahUnfilteredModelName(model) ? local(model) : null;
+}
 
-export type Crew = { name: string; seats: Partial<Record<CrewWork, string>> };
+export type Crew = { name: string; seats: Record<CrewWork, string> };
+const all = (seat: string) => Object.fromEntries(CREW_WORK.map(work => [work, seat])) as Crew['seats'];
 export const CREWS: Readonly<Record<string, Crew['seats']>> = Object.freeze({
-  claude: { design: 'fable', code: 'opus', write: 'opus', search: 'sonnet', chores: 'sonnet' },
-  mix: { design: 'huihui', code: 'codex', write: 'opus', search: 'sonnet', chores: 'qwen' },
-  local: { design: 'qwen', code: 'qwen', write: 'qwen', chores: 'qwen' },
+  qwen: all('qwen'),
+  huihui: { ...all('qwen'), design: 'huihui' },
 });
 
 export const isCrewWork = (value: unknown): value is CrewWork =>
@@ -44,26 +48,21 @@ export const isCrewWork = (value: unknown): value is CrewWork =>
 export function checkCrew(crew: Crew): Crew {
   if (!crew || typeof crew !== 'object' || typeof crew.name !== 'string' || !crew.seats ||
       Object.keys(crew).length !== 2) throw Error('役割表の形を確認してください。');
-  for (const [work, engine] of Object.entries(crew.seats)) {
-    if (!isCrewWork(work)) throw Error('役割は ' + CREW_WORK.join(' / ') + ' から選んでください。');
-    if (!Object.hasOwn(CREW_ENGINES, engine))
-      throw Error('モデルは ' + Object.keys(CREW_ENGINES).join(' / ') + ' から選んでください。');
-    if (work === 'search' && !CREW_ENGINES[engine].search) throw Error(engine + ' は検索の担当にできません。');
-  }
-  for (const work of CREW_WORK) {
-    if (work !== 'search' && !crew.seats[work]) throw Error(work + ' の担当がありません。');
-  }
+  if (Object.keys(crew.seats).length !== CREW_WORK.length || !CREW_WORK.every(work => Object.hasOwn(crew.seats, work)))
+    throw Error('役割は ' + CREW_WORK.join(' / ') + ' を1つずつ指定してください。');
+  for (const work of CREW_WORK) if (!crewEngine(crew.seats[work]))
+    throw Error('モデルは ' + Object.keys(CREW_ENGINES).join(' / ') + ' / ollama/モデル名:版 から選んでください。');
   return crew;
 }
 
-// 例: claude ／ mix ／ claude+code=codex+chores=qwen
+// 例: qwen ／ huihui ／ qwen+code=ollama/qwen2.5-coder:7b
 export function readCrew(spec: string): Crew {
   const [name, ...changes] = spec.split('+');
   if (!Object.hasOwn(CREWS, name)) throw Error('役割表は ' + Object.keys(CREWS).join(' / ') + ' から選んでください。');
   const seats = { ...CREWS[name] };
   for (const change of changes) {
     const [work, engine, ...rest] = change.split('=');
-    if (!isCrewWork(work) || !engine || rest.length) throw Error('入れ替えは +code=codex の形で指定してください。');
+    if (!isCrewWork(work) || !engine || rest.length) throw Error('入れ替えは +code=qwen3:4b の形で指定してください。');
     seats[work] = engine;
   }
   return checkCrew({ name: spec, seats });

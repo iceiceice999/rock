@@ -1,5 +1,5 @@
-## 2026-12-23
-- Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・検索・雑用を別々のモデルに任せ、`--crew claude` などで切り替える（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。
+## 2026-12-24
+- Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・調べ物・雑用を、Qwenと本人が端末に入れたほかのモデルに分けて任せる（[PR #389](https://github.com/iceiceice999/rock/pull/389)）。
 
 ## 2026-12-22
 - [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映、3e7b78db88e）。

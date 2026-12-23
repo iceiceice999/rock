@@ -33,12 +33,19 @@ const example = [
 ];
 
 // With a crew, the designer also names the kind of work. It never names a model.
-const crewWorks = crew => CREW_WORK.filter(work => crew.seats[work]);
-const crewInstruction = crew => instruction + 'workは仕事の種類。' +
-  crewWorks(crew).map(work => work + 'は' + CREW_WORK_LABEL[work]).join('、') + '。' +
+const crewInstruction = instruction + 'workは仕事の種類。' +
+  CREW_WORK.map(work => work + 'は' + CREW_WORK_LABEL[work]).join('、') + '。' +
   '仕事の種類が変わる所で担当を分ける。goalには、別のモデルがそれだけ読んで作業できるよう、目的・範囲・返す形を省かず書く。' +
   'keywordは依頼に指定がある語に限り、なければ空文字。' +
-  (crew.seats.search ? '最新の事実や相場が要る時だけsearchを置く。searchのquoteはfalse。' : 'ウェブの検索はできない。');
+  'searchは外の知識が要る時だけ置く。searchのquoteはfalse。';
+const crewExample = [
+  {role:'user',content:'QRコードの仕組みを調べて、文字をQRコードにする小さなコマンドを作り、使い方を書く。'},
+  {role:'assistant',content:JSON.stringify({agents:[
+    {role:'調査係',goal:'QRコードの仕組みと扱える文字の種類を調べ、作る時に要る事実を箇条書きで返す',needs:'request',expect:'仕組みと文字の種類が出どころ付きで分かる',keyword:'',quote:false,work:'search'},
+    {role:'実装係',goal:'文字を受け取りQRコードを表示するコマンドの全文を書く。実行方法も付ける',needs:'previous',expect:'省略のない全文と実行方法がある',keyword:'',quote:false,work:'code'},
+    {role:'説明係',goal:'コードを読み、使い方を3行で説明する',needs:'previous',expect:'コードにある機能だけを3行で説明している',keyword:'',quote:false,work:'write'},
+  ]})},
+];
 
 export function writeTeam(goal, plan, crew) {
   if (!plan || Object.keys(plan).length !== 1 || !Array.isArray(plan.agents) ||
@@ -50,7 +57,7 @@ export function writeTeam(goal, plan, crew) {
   const roles = new Set();
   for (const [i,a] of agents.entries()) {
     if (!a || Object.keys(a).length !== Object.keys(fields).length + Number(!!crew) ||
-        (crew && !crewWorks(crew).includes(a.work)) ||
+        (crew && !CREW_WORK.includes(a.work)) ||
         !['role','goal','expect','keyword'].every(k => typeof a[k] === 'string') ||
         typeof a.quote !== 'boolean' || roles.has(a.role.trim()) || !fields.needs.enum.includes(a.needs) ||
         (i === 0 && a.needs !== 'request'))
@@ -85,9 +92,9 @@ export async function designTeam(text, id, options) {
   const engine = crew ? await seatEngine(crew,'design',options) : await selectEngine('plan',id,options);
   options?.onEngine?.(engine);
   const ask = crew ? (options.chat ?? crewChat)(engine,options) : await localJson(engine.model,options);
-  const shape = crew ? planFormat({...fields,work:{type:'string',enum:crewWorks(crew)}}) : format;
+  const shape = crew ? planFormat({...fields,work:{type:'string',enum:[...CREW_WORK]}}) : format;
   const messages = crew
-    ? [{role:'system',content:crewInstruction(crew)},{role:'user',content:goal}]
+    ? [{role:'system',content:crewInstruction},...crewExample,{role:'user',content:goal}]
     : [{role:'system',content:instruction},...example,{role:'user',content:goal}];
   for (let attempt=0; attempt<2; attempt++) {
     const plan = await ask(messages,shape);
