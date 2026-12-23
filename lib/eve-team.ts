@@ -1,4 +1,5 @@
 import { lexEve } from './eve-language.ts';
+import { CREW_WORK, isCrewWork, type CrewWork } from './eve-crew.ts';
 
 // Each spawn is a separate AMC task. Names are local bindings, never file paths.
 export type EveChild = {
@@ -6,6 +7,7 @@ export type EveChild = {
   role: string;
   scheme: 'think' | 'bundle' | 'pick' | 'render';
   template?:string;
+  work?:CrewWork;
   inputs: string[];
   goal: string;
   expect: string;
@@ -120,6 +122,13 @@ export function compileTeam(source:string): EveTeam {
     want('role'); const role = literal(80);
     want('for'); const purpose = literal();
     want('expect'); const expect = literal();
+    let work:CrewWork | undefined;
+    if (scheme === 'think' && accept('work')) {
+      const value = at().text;
+      if (!isCrewWork(value)) return fail('仕事の種類は ' + CREW_WORK.join(' / ') + ' です。');
+      work = value;
+      i++;
+    }
     const template = scheme === 'render' ? (want('format'), literal(1000)) : undefined;
     if (template) {
       const refs = [...template.matchAll(/\{([^{}]*)\}/gu)].map(m=>m[1]);
@@ -130,10 +139,12 @@ export function compileTeam(source:string): EveTeam {
       inputs[definition.inputs.indexOf(r.value)] })) ?? [];
     const rules = [...inherited,...conditions(inputs)];
     if (scheme === 'pick' && !rules.some(r=>r.kind==='contains')) fail('pick の検索語を contains で指定してください。');
+    if (work === 'search' && rules.some(r=>r.kind==='quote')) fail('検索の成果は入力の原文と照合できません。');
     const tries = definition?.tries ?? (want('tries'),count(scheme === 'think' ? 5 : 1));
     want('}');
     if (scheme === 'bundle' && inputs.includes('依頼')) fail('まとめる対象には子Agentの成果を指定してください。');
-    children.push({ name:binding, scheme, role, goal:purpose, expect, rules, inputs, tries, ...(template ? {template} : {}) });
+    children.push({ name:binding, scheme, role, goal:purpose, expect, rules, inputs, tries,
+      ...(work ? {work} : {}), ...(template ? {template} : {}) });
     available.add(binding);
   }
   want('return'); const deliver = name();
@@ -172,6 +183,7 @@ export function unmet(child:EveChild, inputs:Record<string,string>, answer:unkno
   if (typeof answer !== 'string' || !answer.trim() || answer.length > 32000 || /\p{Cc}/u.test(answer.replace(/[\n\t]/gu,'')))
     return ['成果が空か、形式または長さが不正です。'];
   const missing:string[] = [];
+  if (child.work === 'search' && !/https?:\/\/[^\s]+\.[^\s]+/u.test(answer)) missing.push('確かめたページのURLを1件以上付ける。');
   if (child.scheme !== 'think' && answer !== compute(child,inputs)) missing.push('組込み処理の結果が一致しません。');
   for (const rule of child.rules) {
     if (rule.kind === 'contains' && !answer.includes(rule.value)) missing.push('「' + rule.value + '」を含める。');

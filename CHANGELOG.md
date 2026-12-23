@@ -1,3 +1,6 @@
+## 2026-12-23
+- Eveに[役割表](docs/services/eve-language.md#crew)を追加。設計・コード・文章・検索・雑用を別々のモデルに任せ、`--crew claude` などで切り替える（PR 番号は作成後に記入）。
+
 ## 2026-12-22
 - [Eveの制作室](codex/tasks/322-avokado-adoption.md)に分担、読み上げ、モデル比較、学習と事前確認を追加。miiとeSIMで試験記録を照合できるようにした（main直接反映、3e7b78db88e）。
 - [ChromeのMP3ボタン](codex/tasks/321-youtube-mp3.md)を `toolkits/youtube-mp3/` に追加し、MacでのMP3変換を自作音声で確認（main直接反映、5443b79bf17）。

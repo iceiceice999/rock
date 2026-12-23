@@ -35,6 +35,39 @@ node scripts/eve-amc.mjs run ./my-team
 
 設計案だけを表示するには `node scripts/eve-language.mjs design "目標"`。既存のファイルからAMCを使うには `node scripts/eve-amc.mjs init ./my-team examples/eve-agent-engineering/team.eve --replay examples/eve-agent-engineering/team-replay.json`。停止・再開の方法は[AMCの手順](#amcで差し戻しと再開を試す)と共通。
 
+<a id="crew"></a>
+
+## 役割表で頭脳を切り替える
+
+設計はFable、コードはOpus、検索はSonnetのように、仕事の種類ごとに頭脳を分ける。本人が役割表を1つ選ぶ。設計役は目標を分担に割り、担当ごとに仕事の種類を書く。どのモデルが動くかは役割表だけで決まる。設計案にモデル名や接続先は書けない。
+
+| 仕事の種類 | `claude` | `mix` | `local` |
+| --- | --- | --- | --- |
+| `design` 設計・判断・見直し | Fable 5.2 | 無検閲（Huihui、端末内） | Qwen |
+| `code` コードと操作手順 | Opus 5.6 | Codex | Qwen |
+| `write` 文章 | Opus 5.6 | Opus 5.6 | Qwen |
+| `search` ウェブの検索 | Sonnet 5.6 | Sonnet 5.6 | なし |
+| `chores` 抜き出し・分類・整形 | Sonnet 5.6 | Qwen（端末内） | Qwen |
+
+```sh
+node scripts/eve-amc.mjs crew claude
+node scripts/eve-amc.mjs goal ./my-tool "為替レートを表示する小さなコマンドを作る。使う公開APIをウェブで調べて選び、コードと使い方を書く。" --crew claude
+node scripts/eve-amc.mjs approve ./my-tool 0 synthetic-test
+node scripts/eve-amc.mjs run ./my-tool
+```
+
+1つだけ入れ替える時は `--crew claude+code=codex` や `--crew mix+chores=sonnet` と書く。使える名前は `fable`・`opus`・`sonnet`・`haiku`・`codex`・`qwen`・`qwen2.5:1.5b`・`qwen3:4b`・`huihui`。表の正本は [lib/eve-crew.ts](../../lib/eve-crew.ts)。
+
+- `crew` は、この端末で各担当が使えるかを調べて表示する。使えない担当が1つでもあれば、終了値は3。
+- ClaudeとCodexの担当には、目標と前の担当の成果が外へ送られる。設計は `goal` の時点で送る。送り先は採用前の計画の `scope` で確かめる。外へ出したくない仕事は `local` を使う。`--crew` を付けなければ、今までどおり端末内だけで動く。
+- 使う分は、この端末でログインしているClaudeとCodexの利用枠から減る。
+- Huihuiは、Noahのモデル管理で本人が同意して準備した物だけを使う。未準備なら、設計の前に止まる。
+- モデルが断った工程と、応答を確認できない工程は、その場で止めて理由を残す。別のモデルや無検閲モデルへ自動では回さない。計画と違うモデルが答えた時も使わない。
+- `search` の担当だけがウェブ検索を使える。成果に出どころのURLがなければ差し戻す。ほかの担当は、道具もファイルの操作も持たない。コードは文章として返し、実行はしない。
+- `.eve` では `expect` の次に `work code` のように書く。省くと、引用と分類は `chores`、計画は `design`、ほかは `write` になる。
+
+2026-12-23に、上の為替コマンドを `--crew claude` で実際に動かした。Fableが3人の担当を設計し、Sonnetの検索、Opusのコード、Opusの文章が、それぞれ1回で機械検査を通って本人確認待ちになった。設計は約12秒、実行は約52秒。できたコードの実行、Codexの担当、Huihuiの担当は未確認。[試験](../../tests/eve-crew.test.mjs)
+
 <a id="company"></a>
 
 ## Agent会社の成果をまとめる
@@ -100,9 +133,10 @@ program = "eve" "2" { scheme } "agent" "{" "goal" string "budget" n
 scheme  = "scheme" name args "=" primitive "{" { rule } "tries" n "}" ;
 spawn   = "spawn" name "=" (name | primitive) args "{"
           "role" string "for" string "expect" string
-          [ "format" string ] { rule } [ "tries" n ] "}" ;
+          [ "work" work ] [ "format" string ] { rule } [ "tries" n ] "}" ;
 args    = "(" name { "," name } ")" ;
 rule    = "quote" name | "carries" name | "contains" string ;
+work    = "design" | "code" | "write" | "search" | "chores" ;
 primitive = "think" | "pick" | "render" | "bundle" ;
 ```
 
