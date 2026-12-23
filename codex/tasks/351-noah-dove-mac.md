@@ -21,7 +21,7 @@
 1. `stateDirectory()/STOP` があれば、何もしない。
 2. 前の回の「報告していない結果」（`dove-pending.json`）があれば、先に `jobStore.status(callId)` を見て `report` する。
 3. `take`。`null` なら終わり。
-4. 受け取った `action` を `actionInput('apply', { requestId: callId, … })` に通す。通らなければ `failed` で報告。`sha(JSON.stringify(action))` が、サーバーの `sha256` と違えば `failed`。鍵の順番は `actionInput` の返す順に固定し、350 の側も同じ関数で作る。
+4. 受け取った `action` の `target`・`message`・`price`・`due` と `requestId: callId` を `actionInput('apply', …)` に通す。通らなければ `failed` で報告。返った物の `sha(JSON.stringify(…))` が、サーバーの `sha256` と違えば `failed`。
 5. `dove-pending.json` に `callId` だけを書く。
 6. `store.run(callId, action, execute)`。`execute` は `runBrowserJob`。**この中だけが送る。** 試験では必ず偽の `execute` を渡す。
 7. 状態を直す: `completed`・`owner_confirmed` → `sent`、`blocked` → `failed`、`unknown` → `unknown`、例外 → `jobStore` に行が無ければ `failed`、あれば `unknown`。

@@ -38,8 +38,9 @@ journal・schema・database-status・`tests/migration-union.test.mjs` の足し�
 
 ### 4. 実行する役 `lib/noah-hands-dispatch.ts`
 
-- `createProposalDispatchExecutor({ store, cipher, hasDevice })`。生きている端末が無い時は `{ state: 'failed', summary: '本人のパソコンがつながっていません。' }`。ただし**先に**、端末が無い時は `executors` に入れない事はできない（本人ごとに違う）ので、`bound` ではなくここで返す。`failed` は同じ募集へ二度と出せなくなるので、`prepare` の中で「端末が無い本人には、この手の行を出さない」を足す。
-- payload は `actionInput('apply', …)` に渡せる形: `{ kind: 'apply', requestId: callId, target: '<募集番号の数字だけ>', message, price, due }`。`posting` の `coconala_` を外す。数字だけでなければ `failed`。
+- `createProposalDispatchExecutor({ store, cipher, hasDevice })`。生きている端末が無い本人には、`prepare` の中で `earn.proposal.send` の行を Agent の文に出さない。それでも来た時は `{ state: 'failed', summary: '本人のパソコンがつながっていません。' }` を返す（`failed` の募集には、もう出せない。だから先に文から外す）。
+- 渡す中身は `{ kind: 'apply', target, message, price, due }` の 5 つで、**この順番**。`target` は `posting` の `coconala_` を外した数字だけ（1〜20 桁。違えば `failed`）。`message` は前後の空白を取る。`toolkits/noah-coconala/jobs.mjs` の `actionInput('apply', …)` が返す形と同じ。あの file は Node の部品を使うので、サーバーからは呼ばない。形が同じ事は、試験の中で両方を作って比べる。
+- `payload_sha256` は、その 5 つの `JSON.stringify` の SHA-256。
 - 暗号は `noahSnsCipher(NOAH_HANDS_KEY, 'noah-hand-dispatch-v1')`。`aad` は `dispatch:<callId>`。鍵が無ければ、この役をつながない（今と同じ `unbound`）。
 - `expires_at` は 6 時間後（候補）。
 
@@ -49,7 +50,7 @@ journal・schema・database-status・`tests/migration-union.test.mjs` の足し�
 
 | `action` | する事 |
 | --- | --- |
-| `take` | 自分の `taken` で `lease_until` の内の行があれば、それをもう一度返す。無ければ、いちばん古い `waiting` を 1 つ。渡す前に、`noah_hand_calls` が `claimed`・委任状が生きている・4 つの範囲にブレーキが無い事を、**`taken` にする同じ 1 つの UPDATE 文**で確かめる。合わない行は `expired`（call は `failed`）。`lease_until` は 10 分後。返事は `{ job: null }` か `{ job: { callId, action, sha256 } }` |
+| `take` | 自分の `taken` で `lease_until` の内の行があれば、それをもう一度返す。無ければ、いちばん古い `waiting` を 1 つ。渡す前に、`noah_hand_calls` が `claimed`・委任状が生きている・4 つの範囲にブレーキが無い事を、**`taken` にする同じ 1 つの UPDATE 文**で確かめる。合わない行は `expired`（call は `failed`）。`lease_until` は 10 分後。返事は `{ job: null }` か `{ job: { callId, action, sha256 } }`（`action` は上の 5 つ） |
 | `report` | `callId`・`result`（`sent`・`failed`・`unknown`）。自分が取った行だけ。`settle` → 行を `done` → 続けて任せるに出来事を入れる。2 回目は、同じ結果なら 200、違えば 409 |
 
 - 出来事: `noahStandingService().enqueue({ source: 'work_returned', eventKey: \`${handEventKey(runId, seq)}:done\`, … })`。
