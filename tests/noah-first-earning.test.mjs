@@ -75,8 +75,16 @@ void test('only an independently checked bank deposit unlocks the offer; seller 
   assert.equal((await confirmation.json()).confirmationRequired, true);
   assert.equal((await start(id(81), true)).status, 202);
   assert.equal(starts[0].trial.ms, 1000);
-  assert.equal((await start(id(82), true)).status, 429);
-  assert.equal(starts.length, 1);
+  // お試しの枠が切れても、使う事は無料のまま（2026-12-25、R-noah-free-paid-01）。枠を付けずに、ふつうの無料のクラウドで受け付ける。
+  assert.equal((await start(id(82), true)).status, 202);
+  assert.equal(starts.length, 2);
+  assert.equal('trial' in starts[1], false);
+  // 応答を失って送り直しても、後から枠が付いて中身が変わる事は無い（空きができていても同じ）。
+  w.f.sql.prepare('UPDATE noah_first_earning_runs SET charged_ms = 0 WHERE job_id = ?').run(id(100));
+  assert.equal((await start(id(82), true)).status, 202);
+  assert.equal('trial' in starts[2], false);
+  assert.equal(await w.store.reserved(w.scope, id(82)), false);
+  w.f.sql.prepare('UPDATE noah_first_earning_runs SET charged_ms = 240000 WHERE job_id = ?').run(id(100));
   const result = createNoahCloudResultApi({ db: w.f.db, receiptKey: key, now: w.f.time });
   const receipt = (activeMs = 1000, text = '成果物') => result(new Request(origin + cloudPath + '/result', {
     method: 'POST', headers: { Authorization: `Bearer ${key}` },

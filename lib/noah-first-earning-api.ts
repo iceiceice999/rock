@@ -8,7 +8,7 @@ const respond = (body: unknown, status = 200) => Response.json(body, {
 });
 
 export function createNoahFirstEarningApi(deps: {
-  db: Pick<D1Database, 'prepare'>;
+  db: Pick<D1Database, 'prepare'> & Partial<Pick<D1Database, 'batch'>>;
   authenticate: (request: Request) => Promise<string>;
   reviewers: string[];
   open: boolean;
@@ -26,6 +26,8 @@ export function createNoahFirstEarningApi(deps: {
       if (request.method === 'GET') {
         const target = url.searchParams.get('scope');
         if (target !== null && (!reviewer || !readOwnerScope(target))) return respond({ error: '確認する利用者が見つかりません。' }, 404);
+        // アキラ決済の払い出し・応援の受け取りは、決済の記録から数える。読めない時も、進捗は出す。
+        if (!target || target === ownerScope) await store.recordAkira(owner, ownerScope, (deps.now ?? Date.now)()).catch(() => {});
         return respond({ ownerScope, reviewer, firstEarning: await store.status(target ?? ownerScope) });
       }
       if (request.method !== 'POST') return respond({ error: '対応しない操作です。' }, 405);

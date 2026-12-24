@@ -292,7 +292,14 @@ export function createNoahCloudApi(deps: Dependencies) {
           if (!deps.receiptKey || (await call({ action: 'status', checkTrial: true })).trialProtocol !== 1) {
             throw new NoahAgentError('試行用のクラウド計測を準備しています。', 503);
           }
-          trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
+          try {
+            // 取り置き無しで受け付けた依頼の送り直しには、後から枠を付けない（同じ依頼の中身が変わらないようにする）。
+            if (!work || await pilot.reserved(scope, input.jobId)) trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
+          } catch (error) {
+            // お試しの枠が終わっても、使う事は無料のまま続く（R-noah-free-paid-01）。無料のクラウドでは、ほかの無料の人と同じ枠
+            // （services/noah-cloud-agents/worker.mjs のニューロンの確かめ）で受け付ける。
+            if (!(deps.freeRuntime && error instanceof NoahAgentError && error.status === 429)) throw error;
+          }
         }
         if (!work) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
